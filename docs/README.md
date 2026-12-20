@@ -14,6 +14,7 @@ you need their evidence; this directory is not a collection to load wholesale.
 | Remaining portability work | [Portability status](../PORTABILITY_TODO.md) |
 | Latest local package test | [2026-11-02 smoke test](PORTABLE_SMOKE_TEST_20261102.md) |
 | Performance defaults and qualification | [Render Boost status](../ATW_RENDER_BOOST.md) |
+| 240 Hz frame intervals, Vulkan and Metal | [Renderer roadmap and hardware probe](RENDER_BACKEND_ROADMAP.md) |
 | Weave changes and deployment | [Mod development](../MODS.md) |
 | Native architecture and deferred work | [Architecture status](../ARCHITECTURE_TODO.md) |
 | Apple-Silicon app, download and build | [Mac status and download](MAC_TEST_READY.md) |

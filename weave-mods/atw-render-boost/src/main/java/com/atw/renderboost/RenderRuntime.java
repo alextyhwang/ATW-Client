@@ -367,6 +367,9 @@ public final class RenderRuntime {
         properties.setProperty("medianMs", String.valueOf(s.medianMs));
         properties.setProperty("p95Ms", String.valueOf(s.p95Ms));
         properties.setProperty("p99Ms", String.valueOf(s.p99Ms));
+        properties.setProperty("intervalsOver240HzBudget", String.valueOf(s.over240Hz));
+        properties.setProperty("intervalsOver120HzBudget", String.valueOf(s.over120Hz));
+        properties.setProperty("intervalsOver60HzBudget", String.valueOf(s.over60Hz));
         properties.setProperty("averageFps", String.valueOf(s.averageFps));
         properties.setProperty("meanGameLoopMs", String.valueOf(workSum / (1e6 * s.samples)));
         properties.setProperty("meanHudScopeMs", String.valueOf(hudSum / (1e6 * s.samples)));
@@ -415,6 +418,8 @@ public final class RenderRuntime {
                 s.samples, s.medianMs, s.p95Ms, s.p99Ms, s.averageFps);
         session = null; scene = null;
         message(result);
+        message("Intervals over 1 / 2 / 4 refresh periods at 240 Hz: "
+                + s.over240Hz + " / " + s.over120Hz + " / " + s.over60Hz);
         exporting = true;
         long[] data = finished.samples();
         EXPORT.execute(() -> {

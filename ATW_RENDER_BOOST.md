@@ -1,10 +1,13 @@
 # ATW performance status
 
-Current as of 2026-11-02 for the independent Performance checkout.
+Updated 2026-12-20 for the independent Performance checkout.
 Runtime: Lunar Minecraft 1.8.9, Java 17, Weave 1.4.1. This summary records
 deployment and evidence; it is not an instruction to enable experiments.
 
 ## Retained behavior
+
+See the [240 Hz analysis and backend probe](docs/RENDER_BACKEND_ROADMAP.md)
+for the frame budget counts, current Vulkan evidence and Metal test path.
 
 - Guarded name parse cache: installed, independently ON by default. Moving
   Bedwars Practice tests observed 473 to 532 FPS (+12.6%) at windowed 2560x1421;
@@ -39,9 +42,9 @@ linked reports before touching these paths. No Vulkan renderer was implemented.
 ## Latest package checks
 
 Microsoft sign-in, Lunar account retention and Bedwars Practice joins passed
-on BLACKBOX with both normal and fresh Minecraft settings. Hypixel still
-disconnects there despite successful status/account checks; it joined on
-Alayna's PC on the same network. Different-network coverage remains open.
+on BLACKBOX with both normal and fresh Minecraft settings. A later Hypixel
+session succeeded with the November package on December 20. The unified
+package and different-network coverage remain open.
 The fresh-settings FPS sample was VSync-capped, not an optimization comparison.
 See [2026-11-02 test](docs/PORTABLE_SMOKE_TEST_20261102.md) and
 [portability status](PORTABILITY_TODO.md).

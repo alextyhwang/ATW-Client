@@ -4,6 +4,15 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class BenchmarkTest {
+    @Test void countsOnlyMeasuredIntervalsBeyondExactRefreshBudgets() {
+        long[] data = {4_166_666, 4_166_667, 8_333_333, 8_333_334,
+                16_666_666, 16_666_667, Long.MAX_VALUE, 20_000_000};
+        FrameStatistics s = new FrameStatistics(data, 7);
+        assertEquals(6, s.over240Hz);
+        assertEquals(4, s.over120Hz);
+        assertEquals(2, s.over60Hz);
+    }
+
     @Test void percentilesUseNearestRankAndFpsUsesTotalTime() {
         long[] data = new long[100];
         for (int i = 0; i < 100; i++) data[i] = (100 - i) * 1_000_000L;

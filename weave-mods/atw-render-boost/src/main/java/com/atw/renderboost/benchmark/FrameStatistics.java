@@ -4,15 +4,24 @@ import java.util.Arrays;
 
 public final class FrameStatistics {
     public final int samples;
+    public final int over240Hz, over120Hz, over60Hz;
     public final double medianMs, p95Ms, p99Ms, averageFps;
     public FrameStatistics(long[] nanos, int count) {
         if (count < 1 || count > nanos.length) throw new IllegalArgumentException("No valid samples");
         long[] sorted = Arrays.copyOf(nanos, count);
         double total = 0;
+        int over240 = 0, over120 = 0, over60 = 0;
         for (long n : sorted) {
             if (n <= 0) throw new IllegalArgumentException("Frame interval must be positive");
             total += n;
+            // Integer division floors each budget. Count strictly longer intervals.
+            if (n > 1_000_000_000L / 240) over240++;
+            if (n > 1_000_000_000L / 120) over120++;
+            if (n > 1_000_000_000L / 60) over60++;
         }
+        over240Hz = over240;
+        over120Hz = over120;
+        over60Hz = over60;
         Arrays.sort(sorted);
         samples = count;
         medianMs = percentile(sorted, 0.50) / 1e6;

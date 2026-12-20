@@ -574,6 +574,12 @@ resolution, fullscreen, FPS cap, VSync, VBO, render distance, fancy graphics,
 GUI scale, FOV, particles, anaglyph, and view bobbing. Other Lunar/OptiFine/mod
 settings and changing entities/weather/time still require manual control.
 
+The summary counts intervals longer than one, two and four refresh periods
+at 240 Hz. The exported keys are `intervalsOver240HzBudget`,
+`intervalsOver120HzBudget` and `intervalsOver60HzBudget`. Counts overlap.
+Divide each by `samples` for a frame fraction or by elapsed seconds for a rate.
+These are frame-start measurements. Displayed frames require a separate trace.
+
 Successful runs report sample count, nearest-rank median/p95/p99 frame time,
 and **average FPS = sample count / total measured time**. Frame-start intervals
 include the normal limiter/presentation waits; these are CPU wall times, **not
