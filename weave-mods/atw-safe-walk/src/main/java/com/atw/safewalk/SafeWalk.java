@@ -2,21 +2,27 @@ package com.atw.safewalk;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
+import net.minecraft.network.play.server.S08PacketPlayerPosLook;
 import net.minecraft.util.ChatComponentText;
 import net.weavemc.api.ModInitializer;
 import net.weavemc.api.command.Command;
 import net.weavemc.api.command.CommandBus;
 import net.weavemc.api.event.EventBus;
 import net.weavemc.api.event.KeyboardEvent;
+import net.weavemc.api.event.PacketEvent;
 import org.lwjgl.input.Keyboard;
 
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public final class SafeWalk implements ModInitializer {
     private static boolean enabled;
+    // The receive event can run on Netty. Publish only the counter for the active interval.
+    private static volatile AtomicInteger positionUpdates;
 
     @Override
     public void init() {
+        EventBus.subscribe(PacketEvent.Receive.class, SafeWalk::observePosition);
         CommandBus.register(new Command("safewalk") {
             @Override
             public void execute(String[] args) {
@@ -29,6 +35,12 @@ public final class SafeWalk implements ModInitializer {
             Minecraft game = Minecraft.getMinecraft();
             if (game.currentScreen == null && game.inGameHasFocus && game.thePlayer != null) apply("toggle");
         });
+    }
+
+    static void observePosition(PacketEvent.Receive event) {
+        if (!(event.getPacket() instanceof S08PacketPlayerPosLook) || event.isCancelled()) return;
+        AtomicInteger interval = positionUpdates;
+        if (interval != null) System.out.println("[Safe Walk] Server position/look #" + interval.incrementAndGet());
     }
 
     static void apply(String action) {
@@ -44,7 +56,13 @@ public final class SafeWalk implements ModInitializer {
                 return;
             }
         }
-        player.addChatMessage(new ChatComponentText("Safe Walk " + (enabled ? "\u00a7aON" : "\u00a7cOFF")));
+        boolean status = "status".equalsIgnoreCase(action);
+        if (!status || positionUpdates == null) {
+            positionUpdates = new AtomicInteger();
+            System.out.println("[Safe Walk] Monitoring server position/look updates, enabled=" + enabled);
+        }
+        String detail = status ? "\u00a77 | Server position/look updates: " + positionUpdates.get() : "";
+        player.addChatMessage(new ChatComponentText("Safe Walk " + (enabled ? "\u00a7aON" : "\u00a7cOFF") + detail));
     }
 
     // Vanilla has already combined the ground, sneak and player checks here.

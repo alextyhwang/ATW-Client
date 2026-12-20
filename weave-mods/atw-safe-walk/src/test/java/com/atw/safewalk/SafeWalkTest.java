@@ -3,7 +3,11 @@ package com.atw.safewalk;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.entity.player.PlayerCapabilities;
+import net.minecraft.network.play.server.S08PacketPlayerPosLook;
+import net.minecraft.network.play.server.S00PacketKeepAlive;
+import net.minecraft.util.IChatComponent;
 import net.weavemc.api.Hook;
+import net.weavemc.api.event.PacketEvent;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
@@ -101,6 +105,30 @@ class SafeWalkTest {
             int size = move.instructions.size();
             new LedgeHook().transform(entity, mock(Hook.AssemblerConfig.class));
             assertEquals(size, move.instructions.size());
+        }
+    }
+
+    @Test
+    void serverPositionCounterIsReadOnlyAndResetsBetweenComparisons() {
+        try (var game = mockStatic(Minecraft.class)) {
+            Minecraft client = mock(Minecraft.class);
+            game.when(Minecraft::getMinecraft).thenReturn(client);
+            EntityPlayerSP player = client.thePlayer = mock(EntityPlayerSP.class);
+            SafeWalk.apply("on");
+            var position = new S08PacketPlayerPosLook();
+            var event = new PacketEvent.Receive(position);
+            SafeWalk.observePosition(event);
+            assertSame(position, event.getPacket());
+            assertFalse(event.isCancelled());
+            SafeWalk.observePosition(new PacketEvent.Receive(new S00PacketKeepAlive()));
+            SafeWalk.apply("status");
+            SafeWalk.apply("status");
+            verify(player, times(2)).addChatMessage(argThat((IChatComponent c) ->
+                    c.getUnformattedText().endsWith("updates: 1")));
+            SafeWalk.apply("off");
+            SafeWalk.apply("status");
+            verify(player).addChatMessage(argThat((IChatComponent c) ->
+                    c.getUnformattedText().endsWith("updates: 0")));
         }
     }
 

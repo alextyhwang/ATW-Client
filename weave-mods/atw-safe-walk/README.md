@@ -18,7 +18,11 @@ no matching branch or several candidates, the hook leaves movement alone.
 Safe Walk sends no packets of its own. Minecraft still reports the resulting
 position to multiplayer servers, which can correct it. To investigate a
 snapback, compare the same ledge with Safe Walk off, with manual sneak, and
-with Safe Walk on. Check the server's movement logs at those times.
+with Safe Walk on. Each toggle or explicit on/off command starts a new
+counter. Use `/safewalk status` before the next toggle to read it. The
+first status also starts a count if needed. The client logs the mode and
+numbered server position/look events without coordinates. These include
+teleports and spawn changes, so compare timestamps with server logs.
 
 Build and test with PowerShell 7 from the checkout root using
 `./scripts/build_mods.ps1 -Modules atw-safe-walk`. Add `-Install` to refresh
