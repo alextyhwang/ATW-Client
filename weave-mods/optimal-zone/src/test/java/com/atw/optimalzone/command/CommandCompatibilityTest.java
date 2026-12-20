@@ -93,6 +93,25 @@ class CommandCompatibilityTest {
     }
 
     @Test
+    void mapStyleIsLocalAndValidatesBothModes() {
+        for (String suffix : new String[]{"", " classic", " DIORAMA", " unknown", " classic extra"}) {
+            MOD.actions.clear();
+            ChatEvent.Sent event = new ChatEvent.Sent("/atwoverlay mapstyle" + suffix);
+            EventBus.postEvent(event);
+            assertTrue(event.isCancelled());
+            assertEquals(1, MOD.actions.size());
+            if (suffix.contains("unknown") || suffix.contains("extra")) {
+                assertTrue(MOD.actions.get(0).contains("Usage: /atwoverlay mapstyle"));
+            } else {
+                assertEquals("style:" + suffix.trim().toLowerCase(java.util.Locale.ROOT), MOD.actions.get(0));
+            }
+        }
+        OverlayCommand command = new OverlayCommand(MOD, "atwoverlay", OverlayCommand.Action.STATUS);
+        assertArrayEquals(new String[]{"mapstyle"}, command.getSuggestions(new String[]{"mapst"}, null));
+        assertArrayEquals(new String[]{"classic", "diorama"}, command.getSuggestions(new String[]{"mapstyle", ""}, null));
+    }
+
+    @Test
     void trajectoryPreparationValidatesActionsWithoutTogglingFeatures() {
         for (String action : new String[]{"on", "off", "status", "clear", "ON"}) {
             MOD.actions.clear();
@@ -131,6 +150,7 @@ class CommandCompatibilityTest {
         @Override public void toggleMinimap() { actions.add("minimap"); }
         @Override public void toggleBigMap() { actions.add("bigmap"); }
         @Override public void toggleMinimapTerrain() { actions.add("terrain"); }
+        @Override public void setMinimapStyle(String style) { actions.add("style:" + style); }
         @Override public void sendMinimapPerformance() { actions.add("perf"); }
         @Override public void resetMinimapPerformance() { actions.add("perfreset"); }
         @Override public void toggleInvisOverlay() { actions.add("invis"); }

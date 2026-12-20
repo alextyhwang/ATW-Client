@@ -188,6 +188,14 @@ public class PlayerMinimapRenderer {
         return terrainManager.isTerrainEnabled();
     }
 
+    public String mapStyle() {
+        return terrainManager.mapStyle();
+    }
+
+    public void setDiorama(boolean enabled) {
+        terrainManager.setDiorama(enabled);
+    }
+
     public String performanceSummary() {
         return terrainManager.performanceSummary();
     }

@@ -191,6 +191,12 @@ public class OptimalZoneMod implements ModInitializer {
                 + (enabled ? "enabled." : "disabled (markers only)."));
     }
 
+    public void setMinimapStyle(String style) {
+        boolean diorama = style.isEmpty() ? "classic".equals(minimapRenderer.mapStyle()) : "diorama".equals(style);
+        minimapRenderer.setDiorama(diorama);
+        sendChat(EnumChatFormatting.YELLOW + "Minimap style set to " + minimapRenderer.mapStyle() + ".");
+    }
+
     public void sendMinimapPerformance() {
         String[] lines = minimapRenderer.performanceSummaryLines();
         for (String line : lines) {
@@ -223,6 +229,7 @@ public class OptimalZoneMod implements ModInitializer {
                 + EnumChatFormatting.YELLOW + "Big Map: " + state(minimapRenderer.isExpandedMapOpen())
                 + EnumChatFormatting.GRAY + " | "
                 + EnumChatFormatting.YELLOW + "Terrain: " + state(minimapRenderer.isTerrainEnabled())
+                + " (" + minimapRenderer.mapStyle() + ")"
                 + EnumChatFormatting.GRAY + " | "
                 + EnumChatFormatting.YELLOW + "Invis Overlay: " + state(invisOverlayEnabled));
         sendTrajectoryPreparationStatus();

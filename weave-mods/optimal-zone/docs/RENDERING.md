@@ -179,9 +179,16 @@ Rendering details:
   only when the active terrain tick has headroom, use a much smaller sample cap
   and time budget than the visible map, and expose `prewarm*`/`expandedWarm`
   counters for A/B testing.
-- Terrain colors include subtle cached relief shadows based on neighboring
-  solid sample heights. Void, unloaded, and invalid neighbors are treated as
-  neutral so one-wide bridges over void do not gain dark halos.
+- Classic terrain uses the original east/south relief. Diorama reads up to
+  three cached samples north for cliff faces and west for soft shadows.
+  Both stop at void, unloaded or invalid neighbors to keep thin bridges clear.
+  Recompose the inverse footprint when a caster changes or disappears.
+  This lighting stays fixed in world space as the terrain texture turns.
+- Changing `mapstyle` schedules both texture caches for recoloring in physical
+  ring order. Each pass uses at most twice the sample cap in cached pixels
+  and checks a quarter of the remaining sampling budget every 32 pixels.
+  Let pending recoloring prevent idle backoff. Clear the cursor when
+  initializing a new world.
 - Keep terrain generation block/sample-aligned so it behaves like a vanilla map
   pixel raster. Rotation is applied through texture coordinates over the cached
   world texture, while the HUD quad stays axis-aligned.
@@ -208,6 +215,9 @@ Rendering details:
   overlapping pixels and samples only newly exposed rows/columns. Upload only
   dirty rectangles with `TextureUtil.uploadTextureSub`; do not shift CPU buffers
   or upload the full texture during normal play.
+- Include up to three adjacent cached pixels in a new strip's dirty rectangle
+  so breaks in a shadow don't each require an upload. For edits to an existing
+  sample and style changes, mark only pixels whose color changed.
 - Log a `[Minimap Perf]` summary roughly every 10 seconds while the minimap is
   visible. Keep this aggregation low-overhead and use it to catch regressions in
   average or worst-case HUD/terrain update time.
@@ -237,6 +247,7 @@ Rendering details:
   mixing them with `GlStateManager` would desynchronize Minecraft's cached
   state.
 - Reuse chunk loaded checks and references within each terrain pixel's small
-  footprint. Do not retain those references across pixels, ticks, or worlds.
+  footprint. Resolve color only for the highest column, keeping the first
+  column on ties. Do not retain chunk references across pixels, ticks, or worlds.
 - Keep terrain sampling local to blocks the client already has loaded. Do not
   request, infer, or cache hidden world data.
