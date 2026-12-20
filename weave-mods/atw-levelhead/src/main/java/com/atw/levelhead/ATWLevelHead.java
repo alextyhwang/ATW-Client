@@ -23,6 +23,7 @@ import net.minecraft.network.play.client.C01PacketChatMessage;
 import net.minecraft.scoreboard.ScorePlayerTeam;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.util.IChatComponent;
 import net.weavemc.api.ModInitializer;
 import net.weavemc.api.command.CommandBus;
 import net.weavemc.api.event.ChatEvent;
@@ -314,15 +315,17 @@ public class ATWLevelHead implements ModInitializer {
     }
 
     public void queuePlayer(EntityPlayer player) {
-        if (player == null || !hypixel || isHypixelNpc(player)) {
-            return;
-        }
+        if (player != null && hypixel) queuePlayer(player, formattedName(player));
+    }
 
-        String visibleName = player.getDisplayName() == null ? player.getName() : player.getDisplayName().getFormattedText();
-        if (isBedwarsStatsActive()) {
-            rememberBedwarsGamePlayer(player);
-        }
-        queueUuid(player.getUniqueID(), visibleName);
+    public void queuePlayer(EntityPlayer player, String formattedName) {
+        if (player != null && hypixel) processPlayer(player, formattedName, isBedwarsStatsActive());
+    }
+
+    private void processPlayer(EntityPlayer player, String name, boolean remember) {
+        if (isHypixelNpcName(player.getName()) || isHypixelNpcDisplayName(name)) return;
+        if (remember) recordPlayer(player, name);
+        if (hypixel) queueUuid(player.getUniqueID(), name == null ? player.getName() : name);
     }
 
     public void queuePlayer(UUID uuid) {
@@ -384,16 +387,34 @@ public class ATWLevelHead implements ModInitializer {
             return false;
         }
 
-        return isHypixelNpcName(player.getName())
-                || player.getDisplayName() != null && isHypixelNpcDisplayName(player.getDisplayName().getFormattedText());
+        return isHypixelNpcName(player.getName()) || isHypixelNpcDisplayName(formattedName(player));
+    }
+
+    // Lunar builds a new component tree for every call. Reuse only within this render or scan.
+    public static String formattedName(EntityPlayer player) {
+        IChatComponent component = player.getDisplayName();
+        return component == null ? null : component.getFormattedText();
     }
 
     public static boolean isHypixelNpcName(String name) {
-        return name != null && HYPIXEL_NPC_NAME.matcher(name).matches();
+        return name != null && name.length() == 10 && HYPIXEL_NPC_NAME.matcher(name).matches();
     }
 
     public static boolean isHypixelNpcDisplayName(String displayName) {
-        return displayName != null && displayName.replaceAll("\u00a7.", "").startsWith("[NPC]");
+        if (displayName == null) return false;
+        String prefix = "[NPC]";
+        int matched = 0;
+        for (int i = 0; i < displayName.length(); i++) {
+            char c = displayName.charAt(i);
+            if (c == '\u00a7') {
+                i++;
+            } else if (c != prefix.charAt(matched)) {
+                return false;
+            } else if (++matched == prefix.length()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public void sendChat(String message) {
@@ -632,8 +653,7 @@ public class ATWLevelHead implements ModInitializer {
         for (Object object : mc.theWorld.playerEntities) {
             if (object instanceof EntityPlayer) {
                 EntityPlayer player = (EntityPlayer) object;
-                rememberBedwarsGamePlayer(player);
-                queuePlayer(player);
+                processPlayer(player, formattedName(player), true);
             }
         }
     }
@@ -1206,11 +1226,14 @@ public class ATWLevelHead implements ModInitializer {
     }
 
     private void rememberBedwarsGamePlayer(EntityPlayer player) {
-        if (player == null || player.getUniqueID() == null || isHypixelNpc(player)) {
-            return;
-        }
+        if (player == null || isHypixelNpcName(player.getName())) return;
+        String name = formattedName(player);
+        if (!isHypixelNpcDisplayName(name)) recordPlayer(player, name);
+    }
 
-        String formattedName = player.getDisplayName() == null ? "" : player.getDisplayName().getFormattedText();
+    private void recordPlayer(EntityPlayer player, String name) {
+        if (player.getUniqueID() == null) return;
+        String formattedName = name == null ? "" : name;
         rememberVisibleName(player.getUniqueID(), formattedName, player.getName());
         BedwarsGamePlayer livePlayer = BedwarsGamePlayer.from(player.getName(), formattedName);
         bedwarsGamePlayers.merge(player.getUniqueID(), livePlayer, BedwarsGamePlayer::preferKnownTeam);

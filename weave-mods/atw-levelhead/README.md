@@ -80,6 +80,12 @@ retained pending Hypixel coverage. Read
 [qualification](../../docs/MULTIPLAYER_QUALIFICATION.md) before using `-Install`;
 that switch updates both package mod stores. Restart Minecraft after installation.
 
+The source also reuses the formatted player name within one render or roster
+scan. A crowded BedWars lobby recording showed repeated display-name construction
+in the NPC and visibility checks. Names are read again on the next render so
+team and disguise changes remain visible. Verify NPC filtering, team changes,
+obfuscated names and missing-tag lookups on Hypixel before promoting this build.
+
 BedWars FKDR/star lookups require your own Hypixel developer API key:
 
 ```text

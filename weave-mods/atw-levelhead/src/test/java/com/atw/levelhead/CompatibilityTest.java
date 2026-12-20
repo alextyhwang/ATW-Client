@@ -26,6 +26,26 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class CompatibilityTest {
+    @Test void npcFilterHandlesFormattingInsideThePrefix() {
+        assertTrue(ATWLevelHead.isHypixelNpcName("a12n123456"));
+        assertFalse(ATWLevelHead.isHypixelNpcName("a12n12345"));
+        assertTrue(ATWLevelHead.isHypixelNpcDisplayName("\u00a7e[N\u00a7aPC] Shopkeeper"));
+        assertFalse(ATWLevelHead.isHypixelNpcDisplayName("\u00a7b[MVP+] [NPC]"));
+        assertFalse(ATWLevelHead.isHypixelNpcDisplayName("[NP\u00a7"));
+        assertFalse(ATWLevelHead.isHypixelNpcDisplayName(null));
+    }
+
+    @Test void nameIsReadOnceAndNeverReusedAcrossFrames() {
+        net.minecraft.entity.player.EntityPlayer player = mock(net.minecraft.entity.player.EntityPlayer.class);
+        net.minecraft.util.IChatComponent name = mock(net.minecraft.util.IChatComponent.class);
+        when(player.getDisplayName()).thenReturn(name, null);
+        when(name.getFormattedText()).thenReturn("Alex");
+        assertEquals("Alex", ATWLevelHead.formattedName(player));
+        verify(player).getDisplayName();
+        assertNull(ATWLevelHead.formattedName(player));
+        verify(player, times(2)).getDisplayName();
+    }
+
     @Test void commandNameIsRemovedBeforeExistingSubcommandHandling() {
         ATWLevelHead mod = mock(ATWLevelHead.class);
         LevelHeadConfig config = mock(LevelHeadConfig.class);

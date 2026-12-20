@@ -37,13 +37,15 @@ public class AboveHeadRenderer {
         }
 
         EntityPlayer player = (EntityPlayer) entity;
-        if (!shouldRender(player)) {
+        if (!shouldRender(player)) return;
+        String name = ATWLevelHead.formattedName(player);
+        if (name == null || name.contains("\u00a7k") || ATWLevelHead.isHypixelNpcDisplayName(name)) {
             return;
         }
 
         LevelTag tag = mod.getTag(player.getUniqueID());
         if (tag == null) {
-            mod.queuePlayer(player);
+            mod.queuePlayer(player, name);
             return;
         }
 
@@ -60,7 +62,8 @@ public class AboveHeadRenderer {
 
     private boolean shouldRender(EntityPlayer player) {
         Minecraft mc = Minecraft.getMinecraft();
-        if (mc.thePlayer == null || player == mc.thePlayer || mod.isSelf(player) || mod.isHypixelNpc(player)) {
+        if (mc.thePlayer == null || player == mc.thePlayer || mod.isSelf(player)
+                || ATWLevelHead.isHypixelNpcName(player.getName())) {
             return false;
         }
         if (player.isInvisible() || player.isInvisibleToPlayer(mc.thePlayer) || player.isSneaking()) {
@@ -69,7 +72,7 @@ public class AboveHeadRenderer {
         if (player.isPotionActive(Potion.invisibility)) {
             return false;
         }
-        if (player.riddenByEntity != null || player.getDisplayName() == null || player.getDisplayName().getFormattedText().contains("\u00a7k")) {
+        if (player.riddenByEntity != null) {
             return false;
         }
         if (player.getDistanceSqToEntity(mc.thePlayer) > 4096.0D) {
