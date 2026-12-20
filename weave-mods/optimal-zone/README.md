@@ -108,6 +108,13 @@ both maps and restores adaptive zoom. The same commands are
 `/atwoverlay zoom in`, `/atwoverlay zoom out` and `/atwoverlay zoom auto`.
 Manual scales last until reset or exit. The mouse wheel still selects items.
 
+The corner map shows the nearest whole-block difference beside each head.
+**↑6** means six blocks above you and **↓3** means three below. Players at
+your height have no number. Press **M** for the expanded map to see the
+actual block Y at each player's feet, such as **Y72**. These values use
+interpolated positions even beyond the terrain's ten-block relief limit.
+Heads take priority when there is no space for a label.
+
 Each HUD draw uses the world renderer's partial tick and live camera yaw. The
 same heading turns terrain, base zones, players and fireball directions. Only
 adaptive zoom eases between values. Player metadata and terrain stay on ticks.

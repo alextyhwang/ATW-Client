@@ -131,10 +131,12 @@ Behavior goals:
 - Draw a center arrow in the middle of the map to indicate the local player.
 - Draw player markers as skin-head squares with borders using the same team
   colors that previously filled the dots.
-- Keep the team border tight around the head, with a thin black outline around
-  both the team border and the height arrow. Draw a small team-colored arrow
-  above or below the head when the player is meaningfully above or below the
-  local player. Vertical distance must not remove a player from the minimap;
+- Keep the team border tight around the head, with a thin black outline.
+  Use interpolated feet Y for the height arrow and number. Round relative
+  distances symmetrically on the corner map and floor absolute Y on the
+  expanded map. Draw labels as a single untextured batch after reserving
+  marker and center positions. Skip labels that cannot fit.
+  Vertical distance must not remove a player from the minimap;
   player range checks are horizontal X/Z only. If a marker player's interpolated
   Y position is below 0, keep the marker visible but draw its border and height
   arrow in neutral gray to signal that player is voiding.
