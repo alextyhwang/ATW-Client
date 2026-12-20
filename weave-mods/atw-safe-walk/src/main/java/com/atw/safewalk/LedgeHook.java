@@ -17,19 +17,18 @@ public final class LedgeHook extends Hook {
     public void transform(ClassNode node, AssemblerConfig config) {
         for (MethodNode method : node.methods) {
             if (!method.name.equals("moveEntity") || !method.desc.equals("(DDD)V")) continue;
-            MethodInsnNode gate = null;
+            VarInsnNode gate = null;
             for (AbstractInsnNode instruction : method.instructions) {
-                if (!(instruction instanceof MethodInsnNode call)) continue;
-                if (call.owner.equals(SAFE_WALK)) return;
-                if (call.getOpcode() == Opcodes.INVOKEVIRTUAL && call.owner.equals(ENTITY)
-                        && call.name.equals("isSneaking") && call.desc.equals("()Z")
-                        && isLedgeCheck(call)) {
-                    if (gate != null) {
-                        System.err.println("[Safe Walk] Ambiguous ledge check, skipping hook.");
-                        return;
-                    }
-                    gate = call;
+                if (instruction instanceof MethodInsnNode call && call.owner.equals(SAFE_WALK)) return;
+                if (!(instruction instanceof FieldInsnNode field) || field.getOpcode() != Opcodes.GETFIELD
+                        || !field.owner.equals(ENTITY) || !field.name.equals("onGround") || !field.desc.equals("Z")) continue;
+                VarInsnNode read = ledgeRead(field);
+                if (read == null) continue;
+                if (gate != null) {
+                    System.err.println("[Safe Walk] Ambiguous ledge check, skipping hook.");
+                    return;
                 }
+                gate = read;
             }
             if (gate == null) break;
             // Stack already contains the original boolean. The second double argument
@@ -47,19 +46,28 @@ public final class LedgeHook extends Hook {
         System.err.println("[Safe Walk] Ledge check missing, skipping hook.");
     }
 
-    private static boolean isLedgeCheck(MethodInsnNode call) {
-        AbstractInsnNode receiver = previous(call);
-        if (!(receiver instanceof VarInsnNode load) || load.getOpcode() != Opcodes.ALOAD || load.var != 0)
-            return false;
-        AbstractInsnNode branch = previous(receiver);
-        if (!(branch instanceof JumpInsnNode) || branch.getOpcode() != Opcodes.IFEQ) return false;
-        return previous(branch) instanceof FieldInsnNode field && field.getOpcode() == Opcodes.GETFIELD
-                && field.owner.equals(ENTITY) && field.name.equals("onGround") && field.desc.equals("Z");
+    // Follow the shared false branch of onGround && isSneaking() to the stored
+    // flag. Only change its first read. The second read controls walking effects.
+    private static VarInsnNode ledgeRead(FieldInsnNode ground) {
+        if (!(next(ground) instanceof JumpInsnNode offGround) || offGround.getOpcode() != Opcodes.IFEQ
+                || !(next(offGround) instanceof VarInsnNode self) || self.getOpcode() != Opcodes.ALOAD || self.var != 0
+                || !(next(self) instanceof MethodInsnNode call) || call.getOpcode() != Opcodes.INVOKEVIRTUAL
+                || !call.owner.equals(ENTITY) || !call.name.equals("isSneaking") || !call.desc.equals("()Z")
+                || !(next(call) instanceof JumpInsnNode upright) || upright.getOpcode() != Opcodes.IFEQ
+                || upright.label != offGround.label) return null;
+
+        AbstractInsnNode zero = next(offGround.label);
+        if (zero == null || zero.getOpcode() != Opcodes.ICONST_0
+                || !(next(zero) instanceof VarInsnNode store) || store.getOpcode() != Opcodes.ISTORE
+                || !(next(store) instanceof VarInsnNode read) || read.getOpcode() != Opcodes.ILOAD || read.var != store.var
+                || !(next(read) instanceof JumpInsnNode skip) || skip.getOpcode() != Opcodes.IFEQ
+                || !(next(skip) instanceof LdcInsnNode step) || !Double.valueOf(0.05).equals(step.cst)) return null;
+        return read;
     }
 
-    private static AbstractInsnNode previous(AbstractInsnNode instruction) {
-        AbstractInsnNode cursor = instruction.getPrevious();
-        while (cursor != null && cursor.getOpcode() < 0) cursor = cursor.getPrevious();
+    private static AbstractInsnNode next(AbstractInsnNode instruction) {
+        AbstractInsnNode cursor = instruction.getNext();
+        while (cursor != null && cursor.getOpcode() < 0) cursor = cursor.getNext();
         return cursor;
     }
 }

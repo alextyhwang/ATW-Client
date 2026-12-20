@@ -47,13 +47,12 @@ public final class SafeWalk implements ModInitializer {
         player.addChatMessage(new ChatComponentText("Safe Walk " + (enabled ? "\u00a7aON" : "\u00a7cOFF")));
     }
 
-    // Called on the existing onGround path only. Keep the vanilla result for every
-    // other entity, including the integrated server's copy of the player.
-    public static boolean guardEdge(boolean sneaking, Object entity, double verticalMotion) {
-        if (sneaking || !enabled || verticalMotion > 0 || !(entity instanceof EntityPlayerSP player)) {
-            return sneaking;
+    // Vanilla has already combined the ground, sneak and player checks here.
+    public static boolean guardEdge(boolean vanillaGuard, Object entity, double verticalMotion) {
+        if (vanillaGuard || !enabled || verticalMotion > 0 || !(entity instanceof EntityPlayerSP player)) {
+            return vanillaGuard;
         }
-        return player == Minecraft.getMinecraft().thePlayer && !player.capabilities.isFlying
+        return player.onGround && player == Minecraft.getMinecraft().thePlayer && !player.capabilities.isFlying
                 && !player.isRiding() && !player.isSpectator();
     }
 }

@@ -17,13 +17,23 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class SafeWalkTest {
-    @Test
-    void mappedMovementHasOneVerifiableGuardEvenOnRepeat() throws Exception {
+    private ClassNode mappedEntity() throws Exception {
         ClassNode entity = new ClassNode();
         try (InputStream stream = getClass().getResourceAsStream("/net/minecraft/entity/Entity.class")) {
             assertNotNull(stream);
             new ClassReader(stream).accept(entity, 0);
         }
+        return entity;
+    }
+
+    private static MethodNode movement(ClassNode entity) {
+        return entity.methods.stream().filter(m -> m.name.equals("moveEntity") && m.desc.equals("(DDD)V"))
+                .findFirst().orElseThrow();
+    }
+
+    @Test
+    void mappedMovementHasOneVerifiableGuardEvenOnRepeat() throws Exception {
+        ClassNode entity = mappedEntity();
         LedgeHook hook = new LedgeHook();
         Hook.AssemblerConfig config = mock(Hook.AssemblerConfig.class);
         hook.transform(entity, config);
@@ -44,12 +54,64 @@ class SafeWalkTest {
     }
 
     @Test
+    void guardOnlyChangesTheLedgeBranchAndPreservesTheWalkingEffectsFlag() throws Exception {
+        ClassNode entity = mappedEntity();
+        MethodNode move = movement(entity);
+        var instructions = move.instructions;
+        VarInsnNode edge = null, walking = null;
+        for (AbstractInsnNode instruction : instructions) {
+            if (!(instruction instanceof VarInsnNode read) || read.getOpcode() != Opcodes.ILOAD) continue;
+            if (edge == null && read.getNext().getOpcode() == Opcodes.IFEQ
+                    && nextOpcode(read.getNext()) instanceof LdcInsnNode step && step.cst.equals(0.05d)) {
+                edge = read;
+            } else if (edge != null && read.var == edge.var) {
+                walking = read;
+                break;
+            }
+        }
+        assertNotNull(edge);
+        assertNotNull(walking);
+        var edgeBranch = edge.getNext();
+        var walkingBranch = walking.getNext();
+        assertEquals(Opcodes.IFNE, walkingBranch.getOpcode());
+        new LedgeHook().transform(entity, mock(Hook.AssemblerConfig.class));
+        assertSame(walkingBranch, walking.getNext());
+        var guard = assertInstanceOf(MethodInsnNode.class, edgeBranch.getPrevious());
+        assertEquals("guardEdge", guard.name);
+        assertSame(edge, guard.getPrevious().getPrevious().getPrevious());
+    }
+
+    private static AbstractInsnNode nextOpcode(AbstractInsnNode instruction) {
+        do instruction = instruction.getNext(); while (instruction.getOpcode() < 0);
+        return instruction;
+    }
+
+    @Test
+    void skipsUnrecognizedOrAmbiguousMovement() throws Exception {
+        for (boolean duplicate : new boolean[]{false, true}) {
+            ClassNode entity = mappedEntity();
+            MethodNode move = movement(entity);
+            if (duplicate) {
+                move.instructions.add(movement(mappedEntity()).instructions);
+            } else {
+                for (AbstractInsnNode instruction : move.instructions) {
+                    if (instruction instanceof LdcInsnNode step && step.cst.equals(0.05d)) step.cst = 0.1d;
+                }
+            }
+            int size = move.instructions.size();
+            new LedgeHook().transform(entity, mock(Hook.AssemblerConfig.class));
+            assertEquals(size, move.instructions.size());
+        }
+    }
+
+    @Test
     void toggleProtectsLocalWalkingButAllowsJumpFlightRidingAndSpectating() {
         try (var game = mockStatic(Minecraft.class)) {
             Minecraft client = mock(Minecraft.class);
             game.when(Minecraft::getMinecraft).thenReturn(client);
             EntityPlayerSP player = mock(EntityPlayerSP.class);
             client.thePlayer = player;
+            player.onGround = true;
             player.capabilities = new PlayerCapabilities();
             SafeWalk.apply("off");
             assertFalse(SafeWalk.guardEdge(false, player, 0));
@@ -58,8 +120,14 @@ class SafeWalkTest {
             assertTrue(SafeWalk.guardEdge(false, player, -0.08));
             assertTrue(SafeWalk.guardEdge(false, player, 0));
             assertFalse(SafeWalk.guardEdge(false, new Object(), 0));
-            assertFalse(SafeWalk.guardEdge(false, mock(EntityPlayerSP.class), 0));
+            EntityPlayerSP other = mock(EntityPlayerSP.class);
+            other.onGround = true;
+            assertFalse(SafeWalk.guardEdge(false, other, 0));
             assertFalse(SafeWalk.guardEdge(false, player, 0.42));
+            player.onGround = false;
+            assertFalse(SafeWalk.guardEdge(false, player, -0.08));
+            assertFalse(SafeWalk.guardEdge(false, player, 0));
+            player.onGround = true;
             player.capabilities.isFlying = true;
             assertFalse(SafeWalk.guardEdge(false, player, 0));
             player.capabilities.isFlying = false;

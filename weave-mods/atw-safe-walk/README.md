@@ -10,6 +10,16 @@ for the local player. Normal walking speed and actual sneak input still come
 from Minecraft. Jump to cross the edge. Flight, riding, spectating and
 airborne movement bypass the added check.
 
+Safe Walk changes only the branch into the ledge check. Minecraft also uses
+the original grounded sneak flag for footsteps, walking distance and block
+callbacks, so the hook leaves that flag intact. If the movement method has
+no matching branch or several candidates, the hook leaves movement alone.
+
+Safe Walk sends no packets of its own. Minecraft still reports the resulting
+position to multiplayer servers, which can correct it. To investigate a
+snapback, compare the same ledge with Safe Walk off, with manual sneak, and
+with Safe Walk on. Check the server's movement logs at those times.
+
 Build and test with PowerShell 7 from the checkout root using
 `./scripts/build_mods.ps1 -Modules atw-safe-walk`. Add `-Install` to refresh
 the two seed copies. The tests inspect the real mapped movement method,
