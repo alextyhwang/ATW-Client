@@ -71,6 +71,131 @@ class RebrandTest {
         new Analyzer<>(new BasicVerifier()).analyze(node.name, draw);
     }
 
+    private static MethodNode sessionLogInit() {
+        MethodNode init = new MethodNode(Opcodes.ACC_PUBLIC, "<init>", "()V", null, null);
+        InsnList code = init.instructions;
+        String sb = "java/lang/StringBuilder";
+        String append = "(Ljava/lang/String;)Ljava/lang/StringBuilder;";
+        code.add(new FieldInsnNode(Opcodes.GETSTATIC, "net/minecraft/client/Minecraft", "logger", "Lorg/apache/logging/log4j/Logger;"));
+        code.add(new TypeInsnNode(Opcodes.NEW, sb)); code.add(new InsnNode(Opcodes.DUP));
+        code.add(new MethodInsnNode(Opcodes.INVOKESPECIAL, sb, "<init>", "()V", false));
+        code.add(new LdcInsnNode("(Session ID is "));
+        code.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, sb, "append", append, false));
+        code.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        code.add(new FieldInsnNode(Opcodes.GETFIELD, "net/minecraft/client/Minecraft", "session", "Lnet/minecraft/util/Session;"));
+        code.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, "net/minecraft/util/Session", "getSessionID", "()Ljava/lang/String;", false));
+        code.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, sb, "append", append, false));
+        code.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, sb, "toString", "()Ljava/lang/String;", false));
+        code.add(new MethodInsnNode(Opcodes.INVOKEINTERFACE, "org/apache/logging/log4j/Logger", "info", "(Ljava/lang/String;)V", true));
+        // A later, unrelated getSessionID call must stay.
+        code.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        code.add(new FieldInsnNode(Opcodes.GETFIELD, "net/minecraft/client/Minecraft", "session", "Lnet/minecraft/util/Session;"));
+        code.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, "net/minecraft/util/Session", "getSessionID", "()Ljava/lang/String;", false));
+        code.add(new InsnNode(Opcodes.POP));
+        code.add(new InsnNode(Opcodes.RETURN));
+        init.maxLocals = 1; init.maxStack = 4;
+        return init;
+    }
+
+    private static long count(MethodNode method, java.util.function.Predicate<AbstractInsnNode> test) {
+        return java.util.Arrays.stream(method.instructions.toArray()).filter(test).count();
+    }
+
+    private static boolean isCall(AbstractInsnNode insn, String name) {
+        return insn instanceof MethodInsnNode && ((MethodInsnNode) insn).name.equals(name);
+    }
+
+    @Test void sessionTokenIsRedactedOnlyInTheLogLine() throws Exception {
+        ClassNode node = new ClassNode(); node.name = "net/minecraft/client/Minecraft"; node.superName = "java/lang/Object";
+        MethodNode init = sessionLogInit(); node.methods.add(init);
+        com.atw.rebrand.hook.SessionLogRedactionHook hook = new com.atw.rebrand.hook.SessionLogRedactionHook();
+        hook.transform(node, mock(Hook.AssemblerConfig.class));
+        assertEquals(1, count(init, i -> isCall(i, "getSessionID")), "only the logged call is replaced");
+        assertEquals(1, count(init, i -> i instanceof LdcInsnNode && "<redacted by ATW>".equals(((LdcInsnNode) i).cst)));
+        int size = init.instructions.size();
+        hook.transform(node, mock(Hook.AssemblerConfig.class));
+        assertEquals(size, init.instructions.size(), "idempotent");
+        new Analyzer<>(new BasicVerifier()).analyze(node.name, init);
+    }
+
+    private static MethodNode itemEntityGetter() {
+        MethodNode method = new MethodNode(Opcodes.ACC_PUBLIC, "getEntityItem", "()Lnet/minecraft/item/ItemStack;", null, null);
+        InsnList code = method.instructions;
+        String sb = "java/lang/StringBuilder";
+        LabelNode present = new LabelNode(), noWorld = new LabelNode(), line = new LabelNode();
+        code.add(new InsnNode(Opcodes.ACONST_NULL)); code.add(new VarInsnNode(Opcodes.ASTORE, 1));
+        code.add(new VarInsnNode(Opcodes.ALOAD, 1)); code.add(new JumpInsnNode(Opcodes.IFNONNULL, present));
+        code.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        code.add(new FieldInsnNode(Opcodes.GETFIELD, "net/minecraft/entity/item/EntityItem", "worldObj", "Lnet/minecraft/world/World;"));
+        code.add(new JumpInsnNode(Opcodes.IFNULL, noWorld));
+        code.add(line); code.add(new LineNumberNode(299, line));
+        code.add(new FieldInsnNode(Opcodes.GETSTATIC, "net/minecraft/entity/item/EntityItem", "logger", "Lorg/apache/logging/log4j/Logger;"));
+        code.add(new TypeInsnNode(Opcodes.NEW, sb)); code.add(new InsnNode(Opcodes.DUP));
+        code.add(new MethodInsnNode(Opcodes.INVOKESPECIAL, sb, "<init>", "()V", false));
+        code.add(new LdcInsnNode("Item entity "));
+        code.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, sb, "append", "(Ljava/lang/String;)Ljava/lang/StringBuilder;", false));
+        code.add(new InsnNode(Opcodes.ICONST_5));
+        code.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, sb, "append", "(I)Ljava/lang/StringBuilder;", false));
+        code.add(new LdcInsnNode(" has no item?!"));
+        code.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, sb, "append", "(Ljava/lang/String;)Ljava/lang/StringBuilder;", false));
+        code.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, sb, "toString", "()Ljava/lang/String;", false));
+        code.add(new MethodInsnNode(Opcodes.INVOKEINTERFACE, "org/apache/logging/log4j/Logger", "error", "(Ljava/lang/String;)V", true));
+        code.add(noWorld);
+        code.add(new InsnNode(Opcodes.ACONST_NULL)); code.add(new InsnNode(Opcodes.ARETURN));
+        code.add(present);
+        code.add(new VarInsnNode(Opcodes.ALOAD, 1)); code.add(new InsnNode(Opcodes.ARETURN));
+        method.maxLocals = 2; method.maxStack = 3;
+        return method;
+    }
+
+    @Test void itemEntityErrorSpamIsRemovedButThePlaceholderPathStays() throws Exception {
+        ClassNode node = new ClassNode(); node.name = "net/minecraft/entity/item/EntityItem"; node.superName = "java/lang/Object";
+        MethodNode method = itemEntityGetter(); node.methods.add(method);
+        Hook.AssemblerConfig cfg = mock(Hook.AssemblerConfig.class);
+        com.atw.rebrand.hook.ItemEntityLogHook hook = new com.atw.rebrand.hook.ItemEntityLogHook();
+        hook.transform(node, cfg);
+        verify(cfg).computeFrames();
+        assertEquals(0, count(method, i -> isCall(i, "error")));
+        assertEquals(0, count(method, i -> i instanceof TypeInsnNode), "no StringBuilder is built");
+        assertEquals(2, count(method, i -> i.getOpcode() == Opcodes.ARETURN));
+        assertEquals(1, count(method, i -> i instanceof LineNumberNode), "labels and line numbers are kept");
+        int size = method.instructions.size();
+        hook.transform(node, mock(Hook.AssemblerConfig.class));
+        assertEquals(size, method.instructions.size(), "idempotent");
+        new Analyzer<>(new BasicVerifier()).analyze(node.name, method);
+    }
+
+    /** Optional: run both hooks on the real mcp-named 1.8.9 classes when ATW_NAMED_JAR points at them. */
+    @Test void hooksMatchRealMinecraftClassesWhenAvailable() throws Exception {
+        String jar = System.getProperty("atw.namedJar", "");
+        org.junit.jupiter.api.Assumptions.assumeTrue(!jar.isEmpty() && new java.io.File(jar).isFile(), "ATW_NAMED_JAR not set");
+        try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(jar)) {
+            ClassNode minecraft = read(zip, "net/minecraft/client/Minecraft.class");
+            new com.atw.rebrand.hook.SessionLogRedactionHook().transform(minecraft, mock(Hook.AssemblerConfig.class));
+            MethodNode init = minecraft.methods.stream().filter(m -> m.name.equals("<init>")).findFirst().orElseThrow();
+            assertEquals(0, count(init, i -> isCall(i, "getSessionID")));
+            assertEquals(1, count(init, i -> i instanceof LdcInsnNode && "<redacted by ATW>".equals(((LdcInsnNode) i).cst)));
+            new Analyzer<>(new BasicVerifier()).analyze(minecraft.name, init);
+
+            ClassNode item = read(zip, "net/minecraft/entity/item/EntityItem.class");
+            Hook.AssemblerConfig cfg = mock(Hook.AssemblerConfig.class);
+            new com.atw.rebrand.hook.ItemEntityLogHook().transform(item, cfg);
+            verify(cfg).computeFrames();
+            MethodNode getter = item.methods.stream().filter(m -> m.name.equals("getEntityItem")).findFirst().orElseThrow();
+            assertEquals(0, count(getter, i -> isCall(i, "error")));
+            assertEquals(0, count(getter, i -> i instanceof LdcInsnNode && " has no item?!".equals(((LdcInsnNode) i).cst)));
+            new Analyzer<>(new BasicVerifier()).analyze(item.name, getter);
+        }
+    }
+
+    private static ClassNode read(java.util.zip.ZipFile zip, String entry) throws Exception {
+        try (java.io.InputStream in = zip.getInputStream(zip.getEntry(entry))) {
+            ClassNode node = new ClassNode();
+            new org.objectweb.asm.ClassReader(in).accept(node, 0);
+            return node;
+        }
+    }
+
     @Test void recoveredInactiveLogoHookOnlyMatchesTheOriginalExactResource() {
         ClassNode lunar = new ClassNode(); lunar.name = "com/moonsworth/lunar/Test";
         MethodNode method = new MethodNode();

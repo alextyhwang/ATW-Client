@@ -1,6 +1,6 @@
 # Portability status
 
-Current as of 2026-11-02. Use [the portable guide](docs/PORTABLE.md) for packaging,
+Current as of 2026-12-20. Use [the portable guide](docs/PORTABLE.md) for packaging,
 sign-in, download and diagnostics.
 
 ## Verified
@@ -20,11 +20,14 @@ sign-in, download and diagnostics.
   See [the size audit](docs/PACKAGE_SIZE.md). The Mac app followed in 1.0.4
   (archive about 875 MB down to 364 MB; package 1,179 MB down to 558 MB).
 
+- BLACKBOX now joins Hypixel: on 2026-12-20 the 2026-11-11 package played about
+  30 minutes of Bed Wars on `mc.hypixel.net` (game log evidence). The earlier
+  “Disconnected” results no longer reproduce; the cause was not identified.
+
 ## Open
 
-- Hypixel joins on BLACKBOX still return “Disconnected” in both tested profiles,
-  despite successful status and account readiness checks. No local Hypixel FPS
-  baseline exists; success on Alayna's PC does not resolve this.
+- No benchmarked Hypixel FPS baseline exists yet (the 2026-12-20 session was
+  normal play, not a `/atwboost bench` run).
 - Validate on a different network.
 - Measure the Hypixel FPS baseline on Alayna's PC with the game focused.
 - External window-close requests remain ineffective. Quit using Lunar's in-game

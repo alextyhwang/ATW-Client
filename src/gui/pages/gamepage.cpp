@@ -24,22 +24,7 @@
 
 #include "util/fs.h"
 
-#ifndef _WIN32
-#include <unistd.h>
-unsigned long long getSystemMemory() {
-	long pages = sysconf(_SC_PHYS_PAGES);
-	long pageSize = sysconf(_SC_PAGE_SIZE);
-	return pages * pageSize;
-}
-#else
-#include <windows.h>
-unsigned long long getSystemMemory() {
-	MEMORYSTATUSEX status;
-	status.dwLength = sizeof(status);
-	GlobalMemoryStatusEx(&status);
-	return status.ullTotalPhys;
-}
-#endif
+#include "util/systemmemory.h"
 
 using namespace AtwTheme;
 
@@ -49,9 +34,10 @@ GamePage::GamePage(Config& config, QWidget *parent) : ConfigurationPage(config, 
     mainLayout->setSpacing(Metrics::GroupGap);
     mainLayout->setContentsMargins(0, 0, 0, 0);
 
-    unsigned long long systemMemory = getSystemMemory();
+    unsigned long long systemMemory = Atw::systemMemoryBytes();
     size_t mibMemory = (size_t)(systemMemory / 1024 / 1024);
-    size_t pageStep = (size_t)(mibMemory / 16);
+    // Fixed 512 MiB steps; RAM/16 steps produced odd sizes such as 4067 MiB.
+    size_t pageStep = 512;
 
     QHBoxLayout* memLabelLayout = new QHBoxLayout();
     memLabelLayout->setSpacing(0);

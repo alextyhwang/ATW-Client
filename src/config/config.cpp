@@ -15,6 +15,7 @@
 #include <QApplication>
 
 #include "core/mods/weavemods.h"
+#include "util/systemmemory.h"
 
 #if defined(ATW_TEST_PORTABLE) || defined(ATW_PACKAGE_MODE)
 #define ATW_LOCAL_PACKAGE_PATHS
@@ -198,8 +199,8 @@ Config Config::load() {
         jsonObj["version"].toString("1.8.9"),
         jsonObj["modLoader"].toString("Optifine"),
         jsonObj["keepMemorySame"].toBool(true),
-        jsonObj["initialMemory"].toInt(3072),
-        jsonObj["maxMemory"].toInt(3072),
+        jsonObj["initialMemory"].toInt(Atw::recommendedHeapMb(Atw::systemMemoryBytes())),
+        jsonObj["maxMemory"].toInt(Atw::recommendedHeapMb(Atw::systemMemoryBytes())),
         jsonObj["useCustomJre"].toBool(
 #ifdef ATW_PACKAGE_MODE
             true

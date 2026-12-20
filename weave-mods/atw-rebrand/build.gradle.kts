@@ -9,7 +9,13 @@ weave {
         modId = "atw-rebrand"
         entryPoints = listOf("com.atw.rebrand.ATWRebrand")
         // Append only logo resources after user packs; no per-frame hook.
-        hooks = listOf("com.atw.rebrand.hook.BrandingResourcesHook")
+        // The two log hooks keep the access token and Hypixel's item-entity
+        // error spam out of latest.log; both patch one log statement only.
+        hooks = listOf(
+            "com.atw.rebrand.hook.BrandingResourcesHook",
+            "com.atw.rebrand.hook.SessionLogRedactionHook",
+            "com.atw.rebrand.hook.ItemEntityLogHook"
+        )
         mcpMappings()
     }
     version("1.8.9")
@@ -47,6 +53,8 @@ tasks.test {
     useJUnitPlatform()
     // Keep config/cache writes from tests inside this staged module.
     systemProperty("user.home", layout.buildDirectory.dir("test-home").get().asFile.absolutePath)
+    // Optional real-class check: point ATW_NAMED_JAR at Weave's mcp-named 1.8.9 jar.
+    systemProperty("atw.namedJar", System.getenv("ATW_NAMED_JAR") ?: "")
 }
 
 tasks.named<Jar>("sourcesJar") {
