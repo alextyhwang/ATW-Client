@@ -13,6 +13,13 @@ deployment and evidence; it is not an instruction to enable experiments.
   terrain blocks observed 626 to 1,017 FPS (+62.5%), with p99 3.05 to 2.01 ms.
   This is a separate comparison, not additive to the name-cache gain or universal.
   [Qualification](docs/RENDER_REGIONS_QUALIFICATION.md).
+- Lean chunk buffers (2026-12-20): Lunar keeps about 30% of the heap as
+  preallocated chunk-build buffers (93 builders of ~10 MB with a 3 GB heap).
+  `ChunkBufferHook` starts each buffer smaller; vanilla growth enlarges it on
+  demand. Same-timing A/B at the menu: direct memory 977 to 256 MB, process
+  private memory ~5,420 to ~4,690 MB. A new singleplayer world rendered fully
+  with 275 MB direct, no buffer growth and no exceptions. FPS effect not
+  measured. Turn off with `-Datw.renderboost.leanChunkBuffers=false`.
 - RawInput atomic handoff/vanilla fallback/epoch recovery and minimap UUID
   bookkeeping: installed and tested; no additional FPS, ping or physical
   input-latency gain established. [Multiplayer](docs/MULTIPLAYER_QUALIFICATION.md)

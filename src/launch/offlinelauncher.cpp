@@ -968,7 +968,16 @@ QStringList OfflineLauncher::sanitizeJvmArgs(const QStringList& args, QStringLis
             arg.startsWith(QStringLiteral("-XX:SurvivorRatio=")) ||
             arg.startsWith(QStringLiteral("-XX:G1HeapRegionSize=")) ||
             arg.startsWith(QStringLiteral("-XX:G1MixedGCCountTarget=")) ||
-            arg.startsWith(QStringLiteral("-XX:G1MixedGCLiveThresholdPercent="))) {
+            arg.startsWith(QStringLiteral("-XX:G1MixedGCLiveThresholdPercent=")) ||
+            // Young-generation caps and GC thread counts, for RAM-tiered and low-core tuning.
+            arg.startsWith(QStringLiteral("-XX:G1NewSizePercent=")) ||
+            arg.startsWith(QStringLiteral("-XX:G1MaxNewSizePercent=")) ||
+            arg.startsWith(QStringLiteral("-XX:ParallelGCThreads=")) ||
+            arg.startsWith(QStringLiteral("-XX:ConcGCThreads=")) ||
+            // Opt-in diagnostics: memory attribution (jcmd VM.native_memory) and GC logs.
+            arg == QStringLiteral("-XX:NativeMemoryTracking=summary") ||
+            arg == QStringLiteral("-XX:NativeMemoryTracking=off") ||
+            arg.startsWith(QStringLiteral("-Xlog:gc"))) {
             filteredArgs << arg;
         } else if (arg.startsWith(QStringLiteral("-D")) && !arg.startsWith(QStringLiteral("-Dgraal."))) {
             filteredArgs << arg;
