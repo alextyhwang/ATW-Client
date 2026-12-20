@@ -956,15 +956,19 @@ final class MinimapTerrainManager {
                 return setSample(sampleX, sampleZ, sawLoadedColumn ? TERRAIN_VOID : TERRAIN_UNLOADED, -1, 0);
             }
             IBlockState state = directBlockState(bestChunk, bestX & 15, bestSurfaceY, bestZ & 15);
-            int rgb = surfaceColor(currentWorld, state, bestX, bestSurfaceY, bestZ);
+            int rgb = surfaceColor(currentWorld, bestChunk, state, bestX, bestSurfaceY, bestZ);
             return setSample(sampleX, sampleZ, TERRAIN_SOLID, bestSurfaceY, shadeTerrain(rgb, bestSurfaceY));
         }
 
-        private int surfaceColor(World currentWorld, IBlockState state, int blockX, int surfaceY, int blockZ) {
+        private int surfaceColor(World currentWorld, Chunk chunk, IBlockState state, int blockX, int surfaceY, int blockZ) {
             Block block = state.getBlock();
             Material material = block.getMaterial();
-            if (material == Material.water
-                    || material == Material.grass
+            if (material == Material.water) {
+                // 1.8.9 biome water tints are white; the blue is in the texture.
+                int tint = block.colorMultiplier(currentWorld, surfacePos.set(blockX, surfaceY, blockZ), 0);
+                return waterColor(chunk, tint, blockX & 15, surfaceY, blockZ & 15);
+            }
+            if (material == Material.grass
                     || material == Material.leaves
                     || material == Material.plants
                     || material == Material.vine) {
@@ -972,6 +976,24 @@ final class MinimapTerrainManager {
             }
             MapColor mapColor = block.getMapColor(state);
             return mapColor == null || mapColor == MapColor.airColor ? UNKNOWN_BLOCK_COLOR : mapColor.colorValue;
+        }
+
+        private int waterColor(Chunk chunk, int tint, int localX, int surfaceY, int localZ) {
+            for (int depth = 1; depth <= MinimapWater.MAX_DEPTH; depth++) {
+                IBlockState below = directBlockState(chunk, localX, surfaceY - depth, localZ);
+                if (below == null) {
+                    break;
+                }
+                Block floor = below.getBlock();
+                Material floorMaterial = floor.getMaterial();
+                if (floorMaterial == Material.water || floorMaterial == Material.air) {
+                    continue;
+                }
+                MapColor floorColor = floor.getMapColor(below);
+                int floorRgb = floorColor == null || floorColor == MapColor.airColor ? -1 : floorColor.colorValue;
+                return MinimapWater.color(tint, depth, floorRgb);
+            }
+            return MinimapWater.color(tint, MinimapWater.MAX_DEPTH, -1);
         }
 
         private int highestStoredSurfaceY(Chunk chunk, int localX, int localZ) {
