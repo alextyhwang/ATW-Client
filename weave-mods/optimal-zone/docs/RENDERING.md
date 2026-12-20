@@ -94,10 +94,9 @@ The minimap is a lightweight HUD overlay, not a persistent world map.
 Behavior goals:
 
 - Render from `RenderGameOverlayEvent.Post`.
-- Subscribe `PlayerMinimapRenderer.onTick` to `TickEvent.Post` so the minimap
-  has a lightweight frame clock. The render path derives partial ticks from
-  `System.nanoTime()` since the last client tick and uses the Weave/Minecraft
-  partial tick only as a startup fallback.
+- Subscribe `PlayerMinimapRenderer.onTick` to `TickEvent.Post` for snapshots,
+  adaptive zoom and terrain work. Skip drawing across world changes until the
+  first snapshot for the new world is ready.
 - Use a fixed top-left square, 128 by 128 pixels, with a 10 pixel screen margin.
 - Press `M` during gameplay to toggle a centered circular expanded map up to 252
   HUD pixels wide. Keyboard polling is edge-triggered and disabled while a GUI
@@ -142,19 +141,15 @@ Rendering details:
 
 - Use HUD-space 2D primitives only; do not use world render state or terrain
   rendering.
-- Use the minimap frame clock when available, falling back to
-  `Minecraft.timer.renderPartialTicks` / Weave event partial ticks only before
-  the first client tick has been observed. This avoids Lunar/Weave HUD partial
-  tick staleness making the minimap feel like it updates below game FPS.
-- Use the current render-view entity `rotationYaw` for heading-up map rotation;
-  do not interpolate yaw from `prevRotationYaw`, because camera yaw changes
-  between ticks and may not be identical to `mc.thePlayer` in all client camera
-  modes.
-- Rotation has its own tick-sampled yaw predictor. `onTick` stores previous and
-  current camera yaw, and render extrapolates by the minimap frame partial tick
-  with `MathHelper.wrapAngleTo180_float` so 359/0 degree wraparound stays
-  stable. If Lunar provides a fresher per-frame camera yaw, the renderer uses
-  that live value instead.
+- Read `Minecraft.timer.renderPartialTicks` once per HUD draw, with the Weave
+  event fraction as a fallback. Use it for all positions and match the live
+  render-view entity yaw calculation in 1.8.9's `EntityRenderer.orientCamera`.
+  `Entity.setAngles` applies mouse motion to both yaw endpoints before world
+  rendering, including when RawInput supplies the deltas. A minimap tick
+  predictor or low-pass filter would introduce a second, delayed heading.
+- Share one sine/cosine pair across terrain UVs, base zones, markers and
+  projectile directions. The front-facing third-person view adds 180 degrees.
+  All expanded circles reuse the same closed unit ring.
 - Use float-coordinate GL primitives for minimap markers and the center arrow.
   Avoid `Gui.drawRect` for moving markers because it rounds to integer pixels
   and makes interpolated player movement look tick-snapped.
@@ -232,9 +227,7 @@ Rendering details:
 - Keep the minimap frame axis-aligned. Do not rotate the terrain quad itself;
   rotate the texture coordinates over a larger backing texture so the terrain
   rotates inside the square without exposing a rotated square edge.
-- Apply only very short time-based smoothing to the render yaw. This masks
-  uneven Lunar/Weave camera-yaw samples without making the minimap feel delayed;
-  large yaw jumps snap immediately.
+- Keep time-based smoothing confined to adaptive zoom.
 - Do not add delayed low-pass smoothing for markers by default. It can hide
   pixel-snapping but makes markers feel like they update below the game's frame
   rate.

@@ -24,7 +24,6 @@ final class MinimapTerrainManager {
     private static final int TEXTURE_HALF_SIZE = TEXTURE_SIZE / 2;
     private static final int NORMAL_VISIBLE_HALF_SIZE = 92;
     private static final int EXPANDED_VISIBLE_HALF_SIZE = TEXTURE_HALF_SIZE - 2;
-    private static final int EXPANDED_MAP_SEGMENTS = 128;
     private static final double NORMAL_BLOCKS_PER_PIXEL = 1.5D;
     private static final double EXPANDED_BLOCKS_PER_PIXEL = 2.0D;
     private static final int NEAR_REFRESH_RADIUS = 24;
@@ -468,10 +467,9 @@ final class MinimapTerrainManager {
         GL11.glBegin(GL11.GL_TRIANGLE_FAN);
         setTerrainTexCoord(cache, 0.0F, 0.0F, localX, localZ, yawSin, yawCos, displayBlocksPerPixel);
         GL11.glVertex2f(centerX, centerY);
-        for (int segment = 0; segment <= EXPANDED_MAP_SEGMENTS; segment++) {
-            double angle = Math.PI * 2.0D * segment / EXPANDED_MAP_SEGMENTS;
-            float offsetX = (float) Math.cos(angle) * mapRadius;
-            float offsetY = (float) Math.sin(angle) * mapRadius;
+        for (int segment = 0; segment <= MinimapCircle.SEGMENTS; segment++) {
+            float offsetX = MinimapCircle.x(segment) * mapRadius;
+            float offsetY = MinimapCircle.y(segment) * mapRadius;
             setTerrainTexCoord(cache, offsetX, offsetY, localX, localZ, yawSin, yawCos, displayBlocksPerPixel);
             GL11.glVertex2f(centerX + offsetX, centerY + offsetY);
         }

@@ -95,6 +95,19 @@ checks do not qualify Lunar-transformed `offset`/`expand` methods. Status theref
 always says `liveQualified=false`. No FPS, ping, or hit benefit has been measured.
 See [experiment evidence](../../docs/PVP_TRAJECTORY_EXPERIMENT.md) for qualification limits.
 
+## Minimap motion
+
+Each HUD draw uses the world renderer's partial tick and live camera yaw. The
+same heading turns terrain, base zones, players and fireball directions. Only
+adaptive zoom eases between values. Player metadata and terrain stay on ticks.
+
+[MapWriter](https://github.com/daveyliam/mapwriter/blob/15cab7a02f6cd55e02f47eea10a1de85ffdba44f/src/main/java/mapwriter/map/MapRenderer.java#L60-L73)
+uses a shared map rotation with a fixed player arrow.
+[JustMap](https://github.com/Bulldog83/JustMap/blob/2495c511ef986310c97f0855d36404bf729ef187/src/main/java/ru/bulldog/justmap/client/render/FastMiniMapRenderer.java#L49-L74)
+passes the draw's rotation to its icons. Overlay applies those ideas with
+rotated texture coordinates and floating-point marker positions, keeping
+the HUD frame fixed. No upstream code was copied.
+
 ## Rendering reference
 
 Before changing chams, entity classification, minimap sampling/interpolation or
