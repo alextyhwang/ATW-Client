@@ -6,9 +6,13 @@ param(
     # Background music is 83 MB of already-compressed audio. The shipped options set the
     # music volume to 0, and Minecraft never opens a sound file at volume 0.
     [switch]$IncludeMusic,
+    # Complete ATW package with music, default Weave mods and the ATW pack.
+    [switch]$Full,
     # Ship config/account.dat so a fresh download unlocks with the master password.
     # Only a version 2 (master-password) file is accepted; it holds no readable token.
-    [switch]$IncludeEncryptedAccount
+    [switch]$IncludeEncryptedAccount,
+    # LZX-compress the extracted runtime on NTFS. ZIP files store plain file contents.
+    [switch]$CompactRuntime
 )
 # Builds a slim, account-free Minecraft 1.8.9 package from the build's private home.
 # Only 1.8.9 files, configs, settings, Weave mods and enabled resource packs are copied.
@@ -19,10 +23,16 @@ $OutputDir = [IO.Path]::GetFullPath($OutputDir)
 if ((Test-Path -LiteralPath $OutputDir) -or (Test-Path -LiteralPath "$OutputDir.zip")) {
     throw "Use a new output folder and archive name: $OutputDir"
 }
-if (!$SettingsPath) { $SettingsPath = Join-Path $BuildDir 'config/settings.json' }
+$useTargetMemory = !$SettingsPath
+if ($useTargetMemory) { $SettingsPath = Join-Path $BuildDir 'config/settings.json' }
 $settings = if (Test-Path -LiteralPath $SettingsPath) {
     Get-Content -LiteralPath $SettingsPath -Raw | ConvertFrom-Json
 } else { [pscustomobject]@{} }
+if ($useTargetMemory) {
+    # Let Config::load choose a heap for the target machine on first launch.
+    $settings.PSObject.Properties.Remove('initialMemory')
+    $settings.PSObject.Properties.Remove('maxMemory')
+}
 
 $sourceHome = Join-Path $BuildDir 'data/home'
 $sourceLunar = Join-Path $sourceHome '.lunarclient'
@@ -70,7 +80,7 @@ function Copy-AssetIndex([string]$SourceAssets, [string]$TargetAssets, [string]$
     $objects = (Get-Content -LiteralPath $index -Raw | ConvertFrom-Json).objects.PSObject.Properties
     foreach ($object in $objects) {
         $name = $object.Name
-        if ($SkipPrefixes | Where-Object { $name.StartsWith($_) }) { continue }
+        if ($SkipPrefixes -and ($SkipPrefixes | Where-Object { $name.StartsWith($_) })) { continue }
         $hash = $object.Value.hash
         $relative = 'objects/' + $hash.Substring(0, 2) + '/' + $hash
         Copy-File (Join-Path $SourceAssets $relative) (Join-Path $TargetAssets $relative)
@@ -147,6 +157,8 @@ foreach ($dir in @('licenses', 'textures')) {
 
 Write-Host 'Copying Lunar settings and 1.8 profile (no accounts)'
 Copy-Tree (Join-Path $sourceLunar 'settings/game') (Join-Path $targetLunar 'settings/game')
+& python (Join-Path $PSScriptRoot 'set_hud_defaults.py') $OutputDir
+if ($LASTEXITCODE -ne 0) { throw 'Could not set the packaged Lunar HUD defaults.' }
 Copy-Optional (Join-Path $sourceLunar 'profiles/lunar/1.8') (Join-Path $targetLunar 'profiles/lunar/1.8')
 
 Write-Host 'Copying Minecraft 1.8.9 game settings, mods and enabled resource packs'
@@ -167,19 +179,30 @@ $packageTypes = @()
 New-Item -ItemType Directory -Path (Join-Path $targetGame 'resourcepacks') -Force | Out-Null
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 foreach ($pack in $enabledPacks) {
+    if (!$pack -or $pack -in @('.', '..') -or $pack.IndexOfAny([IO.Path]::GetInvalidFileNameChars()) -ge 0) {
+        throw 'Expected a resource pack filename inside resourcepacks.'
+    }
     $source = Join-Path $sourceGame "resourcepacks/$pack"
     if (Test-Path -LiteralPath $source -PathType Container) {
         # Folder packs have deep paths that Windows' built-in unzip cannot extract
         # without long-path support, so ship them as a zip pack with the same content.
         Write-Host "  resource pack (zipped): $pack"
-        [IO.Compression.ZipFile]::CreateFromDirectory($source, (Join-Path $targetGame "resourcepacks/$pack.zip"),
-            [IO.Compression.CompressionLevel]::Optimal, $false)
+        $packDestination = Join-Path $targetGame "resourcepacks/$pack.zip"
+        if ($pack -like "*ATW's Pack*") {
+            # PowerShell 5.1's CreateFromDirectory uses backslashes. Java needs assets/minecraft/.
+            # The writer also checks legacy nested backups before omitting a duplicate.
+            & python (Join-Path $PSScriptRoot 'optimize_atw_pack.py') $source $packDestination
+            if ($LASTEXITCODE -ne 0) { throw "ATW resource pack verification failed" }
+        } else {
+            [IO.Compression.ZipFile]::CreateFromDirectory($source, $packDestination,
+                [IO.Compression.CompressionLevel]::Optimal, $false)
+        }
         $packageTypes += "$pack.zip"
     } elseif (Test-Path -LiteralPath $source -PathType Leaf) {
         Write-Host "  resource pack: $pack"
         Copy-File $source (Join-Path $targetGame "resourcepacks/$pack")
         $packageTypes += $pack
-    } else { Write-Warning "Enabled resource pack not found: $pack" }
+    } else { throw "Enabled resource pack not found: $pack" }
 }
 $ansi = [Text.Encoding]::GetEncoding(1252)
 $optionsPath = Join-Path $targetGame 'options.txt'
@@ -190,7 +213,7 @@ $optionsLines = [IO.File]::ReadAllLines($optionsPath, $ansi) | ForEach-Object {
 
 Write-Host 'Copying Minecraft 1.8 assets and 1.8.9 version files'
 # Lunar reads assets from the game directory; a launch test read none from the parent copy.
-$skipAssets = if ($IncludeMusic) { @() } else { @('minecraft/sounds/music/') }
+$skipAssets = if ($Full -or $IncludeMusic) { @() } else { @('minecraft/sounds/music/') }
 Copy-AssetIndex (Join-Path $sourceGame 'assets') (Join-Path $targetGame 'assets') '1.8' $skipAssets
 Copy-Tree (Join-Path $sourceMinecraft 'versions/1.8.9') (Join-Path $targetMinecraft 'versions/1.8.9')
 $versionJson = Get-Content -LiteralPath (Join-Path $sourceMinecraft 'versions/1.8.9/1.8.9.json') -Raw | ConvertFrom-Json
@@ -235,6 +258,7 @@ $settings | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath (Join-Path $Outp
 
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../docs/PORTABLE.md') -Destination (Join-Path $OutputDir 'README.md')
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'verify_portable_bundle.ps1') -Destination $OutputDir
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'compact_portable_runtime.ps1') -Destination $OutputDir
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'diagnose_server_reachability.ps1') -Destination $OutputDir
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'portable/Start ATW.cmd') -Destination $OutputDir
 if ($IncludeEncryptedAccount) {
@@ -247,10 +271,13 @@ if ($IncludeEncryptedAccount) {
     Copy-Item -LiteralPath $accountSource -Destination (Join-Path $OutputDir 'config/account.dat')
     Write-Host "Included the master-password sign-in for $($account.name)."
 }
-& (Join-Path $PSScriptRoot 'verify_portable_bundle.ps1') -BundleDir $OutputDir -Release
+if ($CompactRuntime) {
+    & (Join-Path $PSScriptRoot 'compact_portable_runtime.ps1') -BundleDir $OutputDir
+}
+& (Join-Path $PSScriptRoot 'verify_portable_bundle.ps1') -BundleDir $OutputDir -Release -Full:$Full
 
 $files = Get-ChildItem -LiteralPath $OutputDir -Recurse -File -Force
-Write-Host ('Package: {0:N0} files, {1:N0} MB' -f $files.Count, (($files | Measure-Object Length -Sum).Sum / 1MB))
+Write-Host ('Package: {0:N0} files, {1:N0} MiB logical' -f $files.Count, (($files | Measure-Object Length -Sum).Sum / 1MB))
 
 if ($Zip) {
     Write-Host 'Compressing the portable archive.'
@@ -259,7 +286,7 @@ if ($Zip) {
     if (Test-Path -LiteralPath $sevenZip) {
         Push-Location (Split-Path $OutputDir -Parent)
         try {
-            & $sevenZip a -tzip -mx=5 -mmt=on "$OutputDir.zip" (Split-Path $OutputDir -Leaf) | Out-Null
+            & $sevenZip a -tzip -mx=7 -mmt=on "$OutputDir.zip" (Split-Path $OutputDir -Leaf) | Out-Null
             if ($LASTEXITCODE -ne 0) { throw "7-Zip failed: $LASTEXITCODE" }
         } finally { Pop-Location }
     } else {
@@ -269,7 +296,7 @@ if ($Zip) {
     $zipFile = Get-Item -LiteralPath "$OutputDir.zip"
     $hash = (Get-FileHash -LiteralPath $zipFile.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
     Set-Content -LiteralPath "$($zipFile.FullName).sha256" -Value "$hash  $($zipFile.Name)" -Encoding ASCII
-    Write-Host ('Archive: {0} ({1:N0} MB)' -f $zipFile.FullName, ($zipFile.Length / 1MB))
+    Write-Host ('Archive: {0} ({1:N0} MiB)' -f $zipFile.FullName, ($zipFile.Length / 1MB))
     # GitHub release assets are limited to 2 GiB each.
     if ($zipFile.Length -ge 2GB) { Write-Warning 'Archive exceeds the 2 GiB GitHub release asset limit.' }
 }

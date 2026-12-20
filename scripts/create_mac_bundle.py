@@ -15,6 +15,11 @@ import shutil
 import subprocess
 import sys
 
+if __package__:
+    from .set_hud_defaults import set_hud_defaults
+else:
+    from set_hud_defaults import set_hud_defaults
+
 
 GAME = "data/home/AppData/Roaming/.minecraft/lunarclient"
 REQUIRED = (
@@ -242,6 +247,7 @@ def main():
         (output / relative).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source / relative, output / relative)
     stage_weave_vanilla_lookup(output)
+    set_hud_defaults(output)
     settings.update(version="1.8.9", useWeave=True, weaveOffline=True,
                     useCustomJre=True, customJrePath="runtime/java/bin/java",
                     useCustomMinecraftDir=True, customMinecraftDir=GAME)

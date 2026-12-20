@@ -1,5 +1,74 @@
 # Package size audit
 
+## Unified Windows package
+
+The full December 20 export contains 1,692 files (619,092,140 bytes).
+The standard ZIP is 388,513,545 bytes and solid 7z is 337,855,915 bytes.
+The ZIP extraction matched every staged SHA-256 in a new folder with spaces.
+The full verifier rejected a missing Safe Walk jar, ATW pack or music object
+in separate negative checks. The account-free extraction used bundled Java
+17 and selected a 3 GiB heap on the test PC. The game reached the main menu,
+loaded the ATW pack and reported the ledge hook and lean chunk buffers.
+Lunar required Microsoft sign-in for world entry. The host had no active
+playback endpoint, so audio and gameplay remain unverified on this export.
+
+## Complete Windows build (2026-12-20)
+
+The private 1.8.9 build includes all 734 indexed asset entries, including
+the 29 music tracks, nine Weave jars and all 3,113 files in the ATW pack.
+Its 1,692 files total 590.4 MiB, or 398.8 MiB stored after NTFS compression.
+The ZIP is 370.5 MiB. The baseline solid 7z archive is 322.2 MiB. The latest
+HUD-refresh 7z artifact is 323.4 MiB. Both archives were extracted and every
+file matched the staged package byte for byte.
+
+To reproduce the smaller archive, run the following from the repository root
+with a new output name and 7-Zip installed. Keep the archive private.
+
+```powershell
+./scripts/create_portable_bundle.ps1 -OutputDir releases/ATW-Full -Full -CompactRuntime
+Push-Location releases
+try {
+    & "$env:ProgramFiles/7-Zip/7z.exe" a -t7z -mx=9 -mmt=4 -md=64m -ms=on ATW-Full.7z ATW-Full
+    if ($LASTEXITCODE) { throw '7-Zip failed' }
+} finally { Pop-Location }
+```
+
+An access-time trace of the extracted copy through offline world loading
+showed zero reads of the music objects at the default muted volume. The
+launcher passes the 1.8 asset index to the game, which resolves sounds from
+the game folder. This build includes them so the music slider works offline.
+
+The ATW pack fell from 27,751,974 to 20,762,063 bytes after lossless PNG
+compression. Java 17 ImageIO returned identical pixels for 2,777 PNGs, and
+the other 336 files matched byte for byte. The development seed also held
+a 27,961,604-byte backup ZIP containing exactly the same files. The pack
+writer checks the paths and file contents before omitting such a backup.
+
+## Windows runtime storage (2026-12-20)
+
+On NTFS, `scripts/compact_portable_runtime.ps1 -BundleDir <folder>` uses
+Windows' built-in `compact.exe /C /EXE:LZX` on large read-mostly launcher,
+Qt, Java and Lunar files. It checks SHA-256 before and after. The operation
+is repeatable and `-Undo` decompresses the selected files. The bundle builder
+also accepts `-CompactRuntime` for its local output directory. A ZIP carries
+the original file contents, so run the included helper once after extraction.
+
+In a scratch extraction of the November Windows release with the account
+omitted, 29 files went from 298,310,846 to 97,394,688 stored bytes in about
+seven seconds. Across all 1,660 files, the sum of Windows
+`GetCompressedFileSizeW` values fell from 569,795,931 to 368,879,773 bytes,
+saving 191.6 MiB (35.3%). This measure excludes directory and other filesystem
+overhead. Every path and SHA-256 matched after compression and again after
+restoring. The dependency checks, Java 17 startup and Lunar account contract
+passed on the compressed copy.
+
+With the same 1,660 files, 7-Zip at `-mx=7` produced a 340,246,563-byte ZIP
+in 34 seconds, saving 1.6 MiB over `-mx=5` (341,923,134 bytes in 11 seconds).
+The builder now uses level 7 when 7-Zip is installed and keeps the .NET
+fallback. Both ZIPs used only Store and Deflate entries.
+
+## Earlier Windows packaging changes
+
 On 2026-11-03 the Windows download shrank from 618 MB to 326 MB (47%). Extracted,
 it went from 925 MB to 543 MB and from 8,937 files to 1,660.
 `scripts/create_portable_bundle.ps1` applies every rule below. The Mac app

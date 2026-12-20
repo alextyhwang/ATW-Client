@@ -47,11 +47,20 @@ and runs on Java 17 with Weave 1.4.1.
 | [ATW's Overlay](weave-mods/optimal-zone/README.md) | Client-side visual overlays: closest-hitbox marker, bow and pearl trajectory, minimap, player and invisible-player highlights |
 | [RawInput](weave-mods/raw-input/README.md) | Raw mouse input on Windows; a Weave 1.4.1 reconstruction of koxx12dev's RawInput 1.0.1 |
 | NoHitDelay | Removes the 10-tick delay after a missed click |
+| [Safe Walk](weave-mods/atw-safe-walk/README.md) | Press K to stop walking over ledges. Jump to leave a block. Starts off |
+| [Audio Follow](weave-mods/atw-audio-follow/README.md) | Optional Windows sound reload when the output device disconnects or AirSwitch signals a change |
 | [Render Boost](weave-mods/atw-render-boost/README.md) | Name parse cache (on by default), a frame benchmark, and optional experiments that stay off |
 | [Rebrand](weave-mods/atw-rebrand/README.md) | Puts the ATW logo in the game menus without touching your resource packs |
 | [Dispatch](weave-mods/atw-event-dispatch/README.md) | Optional event-dispatch experiment; off and not in the default build |
 
-Measured gains so far, each from its own test and not additive:
+The minimap turns with each camera frame. Use `/atwoverlay mapstyle classic`
+to switch from the default Diorama lighting to classic terrain.
+
+![Coast](branding/screenshots/atw-minimap-diorama-coast.png)
+![After rotating](branding/screenshots/atw-minimap-diorama-rotation.png)
+![Forest](branding/screenshots/atw-minimap-diorama-forest.png)
+
+Each of these measurements comes from a separate test.
 
 - The name parse cache raised average FPS from 473 to 532 (+12.6%) in moving
   Bed Wars Practice tests at windowed 2560x1421.

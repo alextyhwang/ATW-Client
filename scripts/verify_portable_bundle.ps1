@@ -1,4 +1,4 @@
-param([string]$BundleDir = $PSScriptRoot, [switch]$Release)
+param([string]$BundleDir = $PSScriptRoot, [switch]$Release, [switch]$Full)
 $ErrorActionPreference = 'Stop'
 $BundleDir = [IO.Path]::GetFullPath($BundleDir)
 function Require-File([string]$Relative) {
@@ -38,6 +38,31 @@ $links = @(Get-ChildItem -LiteralPath $BundleDir -Recurse -Force -Attributes Rep
 if ($links.Count) { throw 'Package contains links/junctions; use actual files.' }
 $mods = @(Get-ChildItem -LiteralPath (Join-Path $BundleDir 'data/home/.weave/mods') -Filter '*.jar' -File)
 if ($settings.useWeave -and !$mods.Count) { throw 'No bundled Weave mods.' }
+if ($Full) {
+    if (!$settings.useWeave -or !$settings.weaveOffline) { throw 'Full package requires offline Weave.' }
+    foreach ($prefix in @('ATWLevelHead', 'ATWRebrand', 'RawInput', 'WeaveNoHitDelay', 'ATWOverlay',
+                           'ATWRenderBoost', 'ATWSafeWalk')) {
+        if (@($mods | Where-Object { $_.Name -like "$prefix-*.jar" }).Count -ne 1) {
+            throw "Expected one enabled $prefix jar."
+        }
+    }
+    $game = Join-Path $BundleDir $settings.customMinecraftDir
+    $packLine = [IO.File]::ReadAllLines((Join-Path $game 'options.txt'), [Text.Encoding]::GetEncoding(1252)) |
+        Where-Object { $_ -like 'resourcePacks:*' } | Select-Object -First 1
+    if (!$packLine) { throw 'Missing enabled resource pack list.' }
+    $packs = @($packLine.Substring('resourcePacks:'.Length) | ConvertFrom-Json)
+    if ($packs.Count -ne 1 -or $packs[0] -notlike "*ATW's Pack*.zip" -or
+        $packs[0].IndexOfAny([IO.Path]::GetInvalidFileNameChars()) -ge 0) {
+        throw 'Expected the ATW pack as the only enabled resource pack.'
+    }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $pack = [IO.Compression.ZipFile]::OpenRead((Join-Path $game "resourcepacks/$($packs[0])"))
+    try {
+        if (!$pack.GetEntry('pack.mcmeta') -or !($pack.Entries.FullName -clike 'assets/minecraft/textures/*')) {
+            throw 'ATW pack metadata or textures missing.'
+        }
+    } finally { $pack.Dispose() }
+}
 $pinned = @{
     'runtime/weave/Weave-Loader-Agent-1.4.1.jar' = '9fbcada12fc031426eb80613b02b9be31d83add6a116720b7e17e4439d28b4c8'
     'runtime/weave/vanilla-1.8.9.jar' = '14f0d96d1a56fb4f5c3b2233d00699525893fe5ce3dcf181e7de59120595d298'
@@ -52,16 +77,21 @@ foreach ($relative in $pinned.Keys) {
 $assetRoots = @((Join-Path $BundleDir ($settings.customMinecraftDir + '/assets')),
     (Join-Path $BundleDir 'data/home/AppData/Roaming/.minecraft/assets'))
 $validAssets = $false
+if ($Full) { $assetRoots = @($assetRoots[0]) }
 foreach ($root in $assetRoots) {
     $index = Join-Path $root 'indexes/1.8.json'
     if (!(Test-Path -LiteralPath $index)) { continue }
     $objects = (Get-Content -LiteralPath $index -Raw | ConvertFrom-Json).objects
     # Background music is left out on purpose (create_portable_bundle.ps1 -IncludeMusic adds it);
     # every other referenced object, including all game sounds and records, must be present.
+    if (!$objects -or !@($objects.PSObject.Properties).Count) { continue }
     $missing = @($objects.PSObject.Properties | Where-Object {
         $hash = $_.Value.hash
-        !$_.Name.StartsWith('minecraft/sounds/music/') -and
-            !(Test-Path -LiteralPath (Join-Path $root ('objects/' + $hash.Substring(0,2) + '/' + $hash)))
+        if ($Full -or !$_.Name.StartsWith('minecraft/sounds/music/')) {
+            $path = Join-Path $root ('objects/' + $hash.Substring(0,2) + '/' + $hash)
+            !(Test-Path -LiteralPath $path -PathType Leaf) -or
+                ($Full -and (Get-FileHash -LiteralPath $path -Algorithm SHA1).Hash -ine $hash)
+        }
     })
     if (!$missing.Count) { $validAssets = $true; break }
 }

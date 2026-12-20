@@ -1,0 +1,5 @@
+accessWidener v2 mcp-named
+
+# Reload only the OpenAL sound system (SoundManager.reloadSoundSystem), without
+# re-reading every sounds.json the way SoundHandler.onResourceManagerReload does.
+accessible field net/minecraft/client/audio/SoundHandler sndManager Lnet/minecraft/client/audio/SoundManager;

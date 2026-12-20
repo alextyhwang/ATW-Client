@@ -18,8 +18,9 @@ module being changed. `-Install` refreshes both `weave-mods/runtime` and
 Restart Minecraft to load replacements. Keep global `%USERPROFILE%/.weave`
 separate from this package.
 
-The default build set is LevelHead, Rebrand, RawInput, NoHitDelay, Overlay and
-Render Boost. Dispatch is optional: select `-Modules atw-event-dispatch`.
+The default build set is LevelHead, Rebrand, RawInput, NoHitDelay, Overlay,
+Render Boost and Safe Walk. Select optional Dispatch and Audio Follow with
+`-Modules atw-event-dispatch` or `-Modules atw-audio-follow`.
 Use `-JavaHome` for another Java 17 JDK; `-Offline` requires populated caches.
 Builds use canonical sources and need no `upgrade-work` staging sources.
 
@@ -50,8 +51,11 @@ it. Keep optional experiments OFF unless the task calls for testing them.
 - LevelHead commands/config: [module README](weave-mods/atw-levelhead/README.md).
 - Overlay rendering: [scoped instructions](weave-mods/optimal-zone/AGENTS.md).
 - RawInput continuity: [module README](weave-mods/raw-input/README.md).
+- Safe Walk controls and movement hook in the [module README](weave-mods/atw-safe-walk/README.md).
 - Render Boost hooks/benchmark: [module README](weave-mods/atw-render-boost/README.md).
 - Dispatch controls: [module README](weave-mods/atw-event-dispatch/README.md).
+- Audio output follow (reload sound on default-device change, optional build):
+  [module README](weave-mods/atw-audio-follow/README.md).
 - Current performance/deployment summary: [ATW_RENDER_BOOST.md](ATW_RENDER_BOOST.md).
 
 Game logs are under `data/home/.lunarclient/offline/multiver/logs/latest.log`;

@@ -258,8 +258,10 @@ secrets.*
 !/weave-mods/atw-rebrand/
 !/weave-mods/raw-input/
 !/weave-mods/no-hit-delay/
+!/weave-mods/atw-safe-walk/
 !/weave-mods/atw-render-boost/
 !/weave-mods/atw-event-dispatch/
+!/weave-mods/atw-audio-follow/
 /weave-mods/*/*
 !/weave-mods/*/src/
 !/weave-mods/*/gradle/

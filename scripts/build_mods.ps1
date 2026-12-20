@@ -1,8 +1,8 @@
 #Requires -Version 7.0
 # Builds canonical sources without requiring upgrade-work staging artifacts.
 param(
-    [ValidateSet('atw-levelhead','atw-rebrand','raw-input','no-hit-delay','optimal-zone','atw-render-boost','atw-event-dispatch')]
-    [string[]]$Modules = @('atw-levelhead','atw-rebrand','raw-input','no-hit-delay','optimal-zone','atw-render-boost'),
+    [ValidateSet('atw-levelhead','atw-rebrand','raw-input','no-hit-delay','optimal-zone','atw-render-boost','atw-safe-walk','atw-event-dispatch','atw-audio-follow')]
+    [string[]]$Modules = @('atw-levelhead','atw-rebrand','raw-input','no-hit-delay','optimal-zone','atw-render-boost','atw-safe-walk'),
     [string]$JavaHome = (Join-Path $PSScriptRoot '../runtime/java'),
     [string]$GradleUserHome,
     [string]$PackageBuildDir,
@@ -45,8 +45,11 @@ $outputs = @{
     'no-hit-delay' = 'WeaveNoHitDelay-2.0-atw-weave1.4.1.jar'
     'optimal-zone' = 'ATWOverlay-0.1.0.jar'
     'atw-render-boost' = 'ATWRenderBoost-0.1.0.jar'
-    # Optional experiment: select explicitly; retain the six-module default.
+    'atw-safe-walk' = 'ATWSafeWalk-0.1.0.jar'
+    # Optional experiment: select explicitly.
     'atw-event-dispatch' = 'ATWDispatchExperiment-0.1.0.jar'
+    # Optional: select explicitly with -Modules atw-audio-follow.
+    'atw-audio-follow' = 'ATWAudioFollow-0.1.0-atw-weave1.4.1.jar'
 }
 foreach ($module in $Modules) {
     $moduleRoot = Join-Path $repositoryRoot "weave-mods/$module"

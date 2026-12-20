@@ -2,29 +2,84 @@ package io.github.nilsen84.nohitdelay;
 
 import net.weavemc.api.Hook;
 import org.junit.jupiter.api.Test;
+import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
-import org.objectweb.asm.tree.*;
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
+import org.objectweb.asm.tree.AbstractInsnNode;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.FieldInsnNode;
+import org.objectweb.asm.tree.IntInsnNode;
+import org.objectweb.asm.tree.LabelNode;
+import org.objectweb.asm.tree.MethodNode;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.mockito.Mockito.mock;
 
 class MinecraftHookTest {
-    @Test void replacesOnlyTenTickConstantsInsideClickMouse() {
+    private static final String CLIENT = "net/minecraft/client/Minecraft";
+    private final MinecraftHook hook = new MinecraftHook();
+    private final Hook.AssemblerConfig config = mock(Hook.AssemblerConfig.class);
+
+    @Test
+    void removesBothDelaysInMappedMinecraft() throws IOException {
         ClassNode node = new ClassNode();
-        node.name = "net/minecraft/client/Minecraft";
-        MethodNode click = new MethodNode(Opcodes.ACC_PUBLIC, "clickMouse", "()V", null, null);
-        IntInsnNode delay = new IntInsnNode(Opcodes.BIPUSH, 10);
-        IntInsnNode unrelatedConstant = new IntInsnNode(Opcodes.BIPUSH, 6);
-        click.instructions.add(delay); click.instructions.add(unrelatedConstant);
+        try (InputStream bytes = getClass().getResourceAsStream("/" + CLIENT + ".class")) {
+            assertNotNull(bytes);
+            new ClassReader(bytes).accept(node, 0);
+        }
+        MethodNode click = node.methods.stream()
+                .filter(method -> method.name.equals("clickMouse") && method.desc.equals("()V"))
+                .findFirst().orElseThrow();
+        List<IntInsnNode> delays = new ArrayList<>();
+        for (AbstractInsnNode instruction : click.instructions) {
+            if (instruction instanceof FieldInsnNode field && field.getOpcode() == Opcodes.PUTFIELD
+                    && field.name.equals("leftClickCounter")) {
+                delays.add((IntInsnNode) field.getPrevious());
+            }
+        }
+        assertEquals(2, delays.size());
+        delays.forEach(delay -> assertEquals(10, delay.operand));
+        hook.transform(node, config);
+        hook.transform(node, config);
+        delays.forEach(delay -> assertEquals(0, delay.operand));
+    }
+
+    @Test
+    void preservesOtherFieldsOverloadsAndConstants() {
+        ClassNode node = new ClassNode();
+        node.name = CLIENT;
+        MethodNode overload = new MethodNode(Opcodes.ACC_PUBLIC, "clickMouse", "(I)V", null, null);
+        node.methods.add(overload);
+        IntInsnNode overloadDelay = write(overload, CLIENT, "leftClickCounter", 10);
         MethodNode other = new MethodNode(Opcodes.ACC_PUBLIC, "other", "()V", null, null);
-        IntInsnNode otherDelay = new IntInsnNode(Opcodes.BIPUSH, 10);
-        other.instructions.add(otherDelay);
-        node.methods.add(click); node.methods.add(other);
-        MinecraftHook hook = new MinecraftHook();
-        hook.transform(node, mock(Hook.AssemblerConfig.class));
+        node.methods.add(other);
+        IntInsnNode otherDelay = write(other, CLIENT, "leftClickCounter", 10);
+        MethodNode click = new MethodNode(Opcodes.ACC_PUBLIC, "clickMouse", "()V", null, null);
+        node.methods.add(click);
+        IntInsnNode delay = write(click, CLIENT, "leftClickCounter", 10);
+        IntInsnNode shorterDelay = write(click, CLIENT, "leftClickCounter", 6);
+        IntInsnNode otherField = write(click, CLIENT, "other", 10);
+        IntInsnNode otherOwner = write(click, "example/Other", "leftClickCounter", 10);
+
+        hook.transform(node, config);
         assertEquals(0, delay.operand);
-        assertEquals(6, unrelatedConstant.operand);
+        assertEquals(6, shorterDelay.operand);
+        assertEquals(10, otherField.operand);
+        assertEquals(10, otherOwner.operand);
+        assertEquals(10, overloadDelay.operand);
         assertEquals(10, otherDelay.operand);
-        hook.transform(node, mock(Hook.AssemblerConfig.class));
-        assertEquals(0, delay.operand);
+    }
+
+    private static IntInsnNode write(MethodNode method, String owner, String field, int ticks) {
+        IntInsnNode value = new IntInsnNode(Opcodes.BIPUSH, ticks);
+        method.instructions.add(value);
+        method.instructions.add(new LabelNode());
+        method.instructions.add(new FieldInsnNode(Opcodes.PUTFIELD, owner, field, "I"));
+        return value;
     }
 }

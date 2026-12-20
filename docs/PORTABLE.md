@@ -1,7 +1,9 @@
 # ATW portable package
 
 ATW Client for Minecraft 1.8.9 (Lunar + Weave) in one folder. No installer and
-no administrator rights are needed.
+no administrator rights are needed. Java 17 is bundled. The standard Windows
+export chooses the heap on first launch from the destination PC's RAM.
+Pass an explicit `-SettingsPath` when building to retain custom heap settings.
 
 ## Using it on a Windows PC
 
@@ -52,6 +54,12 @@ reduced in `atw-config.exe` or with `atw-launch.exe --xmx 3072`.
 Run `powershell -ExecutionPolicy Bypass -File .\verify_portable_bundle.ps1`
 from the extracted folder to check dependencies.
 
+To save about 192 MiB on a local NTFS drive, close ATW and run
+`powershell -NoProfile -ExecutionPolicy Bypass -File .\compact_portable_runtime.ps1`
+once in the extracted folder. Windows reads these files directly. Add `-Undo`
+to restore ordinary storage. If a file is busy, close ATW and repeat the command.
+Each new extraction needs its own pass.
+
 ## Checking online play
 
 If a server will not let you in, run these from the extracted folder. Neither
@@ -83,6 +91,24 @@ profile, `options*.txt`, `servers.dat`, keystrokes and the enabled resource pack
 Folder resource packs are shipped as zip packs, because their deep paths cannot
 be extracted by Windows without long-path support.
 
+Building a portable package requires Python 3.9+ on the build machine.
+The default Lunar profile puts compact FPS and ping counters on one matching
+row in the upper right beneath the movement indicator. CPS uses the same
+compact text scale and a center-aware bottom anchor. The minimap stays in the
+upper left.
+
+The ATW resource pack writer
+uses forward slashes so Java can find the assets even on Windows PowerShell 5.1.
+It omits a same-named ZIP inside the pack only after matching all paths and
+file contents against the folder. Distinct resources stay at their original
+paths even when they share identical bytes.
+
+For a new version of the private ATW pack, install Pillow and pyoxipng on the
+build machine and run `python scripts/optimize_atw_pack.py "<pack folder>" "<new zip>" --optimize-png`.
+This checks decoded RGBA pixels and keeps PNG metadata intact. Use the verified
+contents as the next build seed under the original folder name. The game
+reads the finished pack directly.
+
 It never contains worlds, screenshots, replays, logs, caches, other Minecraft
 versions or any account file (`accounts.json`, `launcher_lc_msa.json`,
 `launcher_accounts.json`, `account.dat`). The build fails if one is present or
@@ -104,9 +130,16 @@ From the repository, build `atw-launch` and `atw-config` in `cmake-build-weave14
 copy both executables into `build/`, then run:
 
 ```powershell
-./scripts/create_portable_bundle.ps1 -Zip
+./scripts/create_portable_bundle.ps1 -Full -Zip
 ./scripts/publish_portable_release.ps1
 ```
+
+Use `-Full` to include music and require all indexed game assets by hash,
+the default Weave mods and the ATW pack. Repeat the dependency check with
+`-Full` on an extraction to enforce those requirements again.
+Add `-CompactRuntime` to the build command to compress the output folder on
+NTFS. The ZIP uses standard Deflate and contains the helper for use after
+extraction.
 
 Before packaging, run the regression tests with Windows PowerShell 5.1, the
 version on a stock Windows PC:
