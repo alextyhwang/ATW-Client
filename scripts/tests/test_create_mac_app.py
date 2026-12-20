@@ -1,4 +1,5 @@
 import importlib.util
+import json
 from pathlib import Path
 import tempfile
 import os
@@ -72,6 +73,47 @@ class MacAppTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "credential"):
             app.create_app(self.package, destination)
         self.assertFalse(destination.exists())
+
+    def write_account(self, **fields):
+        data = {"version": 2, "kdf": "pbkdf2-sha256", "iterations": 200000, "name": "AtwTest",
+                "localId": "id", "clientId": "", "salt": "c2FsdA==", "nonce": "bm9uY2U=",
+                "secret": "c2VjcmV0", "tag": "dGFn"}
+        data.update(fields)
+        data = {key: value for key, value in data.items() if value is not None}
+        path = self.root / "account.dat"
+        path.write_text(json.dumps(data))
+        return path
+
+    def test_encrypted_account_is_seeded_and_counted(self):
+        account = self.write_account()
+        plain = app.create_app(self.package, self.root / "plain.app")
+        destination = self.root / "account.app"
+        with_account = app.create_app(self.package, destination, encrypted_account=account)
+        self.assertNotEqual(plain, with_account)
+        seeded = destination / "Contents/Resources/package/config/account.dat"
+        self.assertEqual(seeded.read_bytes(), account.read_bytes())
+        manifest = json.loads((destination / "Contents/Resources/package-manifest.json").read_text())
+        self.assertIn("config/account.dat", [entry["path"] for entry in manifest])
+        self.assertFalse((self.package / "config/account.dat").exists())
+        self.assertEqual(app.inventory(destination / "Contents/Resources/package", True), manifest)
+
+    def test_only_master_password_account_can_be_seeded(self):
+        for fields in ({"version": 1}, {"kdf": "dpapi"}, {"tag": None}, {"salt": ""},
+                       {"refreshToken": "plain"}):
+            with self.subTest(fields=fields):
+                account = self.write_account(**fields)
+                destination = self.root / "rejected.app"
+                with self.assertRaisesRegex(ValueError, "account"):
+                    app.create_app(self.package, destination, encrypted_account=account)
+                self.assertFalse(destination.exists())
+        (self.root / "account.dat").write_text("not json")
+        with self.assertRaisesRegex(ValueError, "JSON"):
+            app.create_app(self.package, self.root / "garbage.app", encrypted_account=self.root / "account.dat")
+
+    def test_encrypted_account_flag_allows_only_config_account(self):
+        (self.package / "account.dat").write_text(self.write_account().read_text())
+        with self.assertRaisesRegex(ValueError, "credential"):
+            app.inventory(self.package, allow_encrypted_account=True)
 
     def test_full_private_policy_and_backup_directories(self):
         for name in sorted(app.PRIVATE_NAMES):

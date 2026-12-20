@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Wrap a prepared, credential-free Mac package in one relocatable .app.
 
+Optionally seed a master-password (version 2) account.dat, which holds no
+readable token, so a new install signs in by typing the master password.
+
 The app seeds a private writable package in Application Support on first open.
 Java, Qt, Lunar and Weave come from the app; no developer tools or existing
 Minecraft installation are used on the destination Mac. Signing/notarization
@@ -31,6 +34,33 @@ PRIVATE_NAMES = {
     "bytecode-captures", "hookstage", "evidence", ".ds_store",
 }
 PRIVATE_NAMES.add("account.dat")
+
+ENCRYPTED_ACCOUNT = "config/account.dat"
+
+
+def validate_encrypted_account(path):
+    """Accept only a version 2 account.dat, sealed with the owner's master password.
+
+    It holds no readable token: the refresh token is encrypted (PBKDF2-SHA256
+    key, authenticated with a tag) and is unusable without the password.
+    Version 1 files (DPAPI blob or Keychain reference) are refused.
+    """
+    path = Path(path)
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > 65536:
+        raise ValueError("Encrypted account must be a small regular file")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise ValueError("Encrypted account is not valid JSON") from None
+    if not isinstance(data, dict) or data.get("version") != 2 or data.get("kdf") != "pbkdf2-sha256":
+        raise ValueError("Encrypted account is not a master-password (version 2) account.dat")
+    for field in ("salt", "nonce", "secret", "tag"):
+        if not isinstance(data.get(field), str) or not data[field]:
+            raise ValueError(f"Encrypted account is missing {field}")
+    if any(key.casefold() in ("refreshtoken", "accesstoken", "token", "minecrafttoken") for key in data):
+        raise ValueError("Encrypted account contains a readable token")
+    return data
+
 
 GENESIS_JAR = "data/home/.lunarclient/offline/multiver/genesis-0.1.0-SNAPSHOT-all.jar"
 MAC_LIBRARIES = "data/home/Library/Application Support/minecraft/libraries"
@@ -218,14 +248,20 @@ exec "$package/atw-launch.app/Contents/MacOS/atw-launch" "$@"
 '''
 
 
-def inventory(root):
-    """Hash the exact seed, rejecting account files and escaping links."""
+def inventory(root, allow_encrypted_account=False):
+    """Hash the exact seed, rejecting account files and escaping links.
+
+    With allow_encrypted_account, config/account.dat may be present only as a
+    master-password (version 2) file.
+    """
     entries = []
     for directory, dirs, files in os.walk(root, followlinks=False):
         for name in sorted(dirs + files):
             path = Path(directory) / name
             relative = path.relative_to(root).as_posix()
-            if any(name.casefold() == private + suffix
+            if allow_encrypted_account and relative == ENCRYPTED_ACCOUNT:
+                validate_encrypted_account(path)
+            elif any(name.casefold() == private + suffix
                    for private in PRIVATE_NAMES for suffix in ("", ".bak", ".old", ".backup")):
                 raise ValueError(f"Account/credential file cannot be distributed: {relative}")
             if path.is_symlink():
@@ -246,7 +282,8 @@ def inventory(root):
     return sorted(entries, key=lambda entry: entry["path"])
 
 
-def create_app(package, output, updater_helper=None, version="1.0.0", channel="stable"):
+def create_app(package, output, updater_helper=None, version="1.0.0", channel="stable",
+               encrypted_account=None):
     if not re.fullmatch(r"(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})", version):
         raise ValueError("Release version must contain three numeric components")
     if channel not in ("stable", "beta"):
@@ -264,16 +301,25 @@ def create_app(package, output, updater_helper=None, version="1.0.0", channel="s
             raise ValueError(f"Missing prepared package input: {relative}")
     entries = inventory(package)
     validate_genesis_libraries(package)
-    encoded = json.dumps(entries, sort_keys=True, separators=(",", ":")).encode()
-    release_id = hashlib.sha256(encoded).hexdigest()
+    if encrypted_account is not None:
+        validate_encrypted_account(encrypted_account)
     contents = output / "Contents"
     resources = contents / "Resources"
     (contents / "MacOS").mkdir(parents=True)
     resources.mkdir()
     shutil.copy2(Path(__file__).resolve().parents[1] / "res/branding/atw.icns", resources / "atw.icns")
     shutil.copytree(package, resources / "package", symlinks=True)
-    if inventory(resources / "package") != entries:
+    if encrypted_account is not None:
+        # Seeded on first install only: an installed package keeps its own config.
+        seeded = resources / "package" / ENCRYPTED_ACCOUNT
+        shutil.copyfile(encrypted_account, seeded)
+        seeded.chmod(0o600)
+    copied = inventory(resources / "package", allow_encrypted_account=encrypted_account is not None)
+    if [entry for entry in copied if entry["path"] != ENCRYPTED_ACCOUNT] != entries:
         raise ValueError("Copied app payload differs from its input")
+    entries = copied
+    encoded = json.dumps(entries, sort_keys=True, separators=(",", ":")).encode()
+    release_id = hashlib.sha256(encoded).hexdigest()
     executable = contents / "MacOS/ATW Client"
     executable.write_bytes(BOOTSTRAP.encode("utf-8"))
     executable.chmod(0o755)
@@ -337,10 +383,14 @@ def main():
                         help="Standalone arm64 atw-update built on macOS")
     parser.add_argument("--version", required=True, help="Monotonically increasing release version, e.g. 1.0.1")
     parser.add_argument("--channel", choices=("stable", "beta"), default="stable")
+    parser.add_argument("--encrypted-account", type=Path,
+                        help="Ship this master-password (version 2) account.dat so a new "
+                             "install signs in by typing the master password")
     parser.add_argument("--archive", type=Path,
                         help="Create and CRC-verify a new release ZIP atomically (macOS only)")
     args = parser.parse_args()
-    release_id = create_app(args.package, args.output, args.updater_helper, args.version, args.channel)
+    release_id = create_app(args.package, args.output, args.updater_helper, args.version, args.channel,
+                            args.encrypted_account)
     print(f"Created {args.output}; private package ID {release_id}")
     if args.archive:
         create_archive(args.output, args.archive)
