@@ -2,6 +2,7 @@ package com.atw.optimalzone;
 
 import com.atw.optimalzone.command.OverlayCommand;
 import com.atw.optimalzone.render.BedwarsBaseAlertManager;
+import com.atw.optimalzone.render.MinimapFrames;
 import com.atw.optimalzone.render.OccludedPlayerRenderer;
 import com.atw.optimalzone.render.OptimalZoneRenderer;
 import com.atw.optimalzone.render.PlayerMinimapRenderer;
@@ -25,6 +26,7 @@ import net.weavemc.api.ModInitializer;
 import net.weavemc.api.command.CommandBus;
 import net.weavemc.api.event.ChatEvent;
 import net.weavemc.api.event.EventBus;
+import net.weavemc.api.event.KeyboardEvent;
 import net.weavemc.api.event.RenderGameOverlayEvent;
 import net.weavemc.api.event.RenderLivingEvent;
 import net.weavemc.api.event.RenderWorldEvent;
@@ -78,6 +80,8 @@ public class OptimalZoneMod implements ModInitializer {
         EventBus.subscribe(RenderLivingEvent.Post.class, optimalZoneRenderer::render);
         EventBus.subscribe(RenderWorldEvent.class, trajectoryRenderer::render);
         EventBus.subscribe(RenderGameOverlayEvent.Post.class, minimapRenderer::render);
+        MinimapFrames.register(minimapRenderer::renderFrame);
+        EventBus.subscribe(KeyboardEvent.class, minimapRenderer::onKey);
         EventBus.subscribe(TickEvent.Post.class, minimapRenderer::onTick);
         EventBus.subscribe(TickEvent.Post.class, bedwarsBaseAlertManager::onTick);
         EventBus.subscribe(ChatEvent.Received.class, bedwarsBaseAlertManager::onChatReceived);
@@ -183,6 +187,10 @@ public class OptimalZoneMod implements ModInitializer {
         minimapRenderer.toggleExpandedMap();
         sendChat(EnumChatFormatting.YELLOW + "Expanded map "
                 + (minimapRenderer.isExpandedMapOpen() ? "opened." : "closed."));
+    }
+
+    public void zoomMap(String action) {
+        sendChat(EnumChatFormatting.YELLOW + "Map zoom " + minimapRenderer.zoom(action));
     }
 
     public void toggleMinimapTerrain() {

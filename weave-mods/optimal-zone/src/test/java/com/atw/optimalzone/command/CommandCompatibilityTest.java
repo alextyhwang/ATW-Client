@@ -34,6 +34,22 @@ class CommandCompatibilityTest {
     }
 
     @Test
+    void zoomCommandsStayLocalAndRequireAValidStep() {
+        for (String suffix : new String[]{" in", " OUT", " auto", "", " invalid", " out extra"}) {
+            MOD.actions.clear();
+            ChatEvent.Sent event = new ChatEvent.Sent("/atwoverlay zoom" + suffix);
+            EventBus.postEvent(event);
+            assertTrue(event.isCancelled());
+            assertEquals(1, MOD.actions.size());
+            if (suffix.isEmpty() || suffix.contains("invalid") || suffix.contains("extra")) {
+                assertTrue(MOD.actions.get(0).contains("Usage: /atwoverlay zoom"));
+            } else {
+                assertEquals("zoom:" + suffix.trim().toLowerCase(java.util.Locale.ROOT), MOD.actions.get(0));
+            }
+        }
+    }
+
+    @Test
     void manualCommandsUseArgumentAfterCommandName() {
         String[][] groups = {
                 {"toggle", "master"}, {"optimal", "optimalzone", "zone"},
@@ -149,6 +165,7 @@ class CommandCompatibilityTest {
         @Override public void toggleChams() { actions.add("chams"); }
         @Override public void toggleMinimap() { actions.add("minimap"); }
         @Override public void toggleBigMap() { actions.add("bigmap"); }
+        @Override public void zoomMap(String step) { actions.add("zoom:" + step); }
         @Override public void toggleMinimapTerrain() { actions.add("terrain"); }
         @Override public void setMinimapStyle(String style) { actions.add("style:" + style); }
         @Override public void sendMinimapPerformance() { actions.add("perf"); }

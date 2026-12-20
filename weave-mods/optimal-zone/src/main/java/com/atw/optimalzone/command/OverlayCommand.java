@@ -45,6 +45,10 @@ public class OverlayCommand extends Command {
             mod.toggleMinimap();
         } else if ("bigmap".equals(action) || "expandedmap".equals(action) || "fullscreenmap".equals(action)) {
             mod.toggleBigMap();
+        } else if ("zoom".equals(action)) {
+            String step = args.length == 3 ? args[2].toLowerCase(Locale.ROOT) : "";
+            if ("in".equals(step) || "out".equals(step) || "auto".equals(step)) mod.zoomMap(step);
+            else mod.sendChat(EnumChatFormatting.YELLOW + "Usage: /atwoverlay zoom in|out|auto");
         } else if ("terrain".equals(action) || "mapterrain".equals(action)) {
             mod.toggleMinimapTerrain();
         } else if ("mapstyle".equals(action)) {
@@ -66,7 +70,7 @@ public class OverlayCommand extends Command {
         } else if ("status".equals(action)) {
             mod.sendStatus();
         } else {
-            mod.sendChat(EnumChatFormatting.YELLOW + "Usage: /atwoverlay [toggle|optimalzone|projectiles|trajectoryprep on|off|status|clear|chams|minimap|bigmap|terrain|mapstyle|perf|perfreset|invis|debugtarget|status]");
+            mod.sendChat(EnumChatFormatting.YELLOW + "Usage: /atwoverlay [toggle|optimalzone|projectiles|trajectoryprep on|off|status|clear|chams|minimap|bigmap|zoom|terrain|mapstyle|perf|perfreset|invis|debugtarget|status]");
         }
     }
 
@@ -76,7 +80,9 @@ public class OverlayCommand extends Command {
         // Unlike execute(), Weave's completion callback removes the command name.
         if (args.length == 1) {
             choices = new String[]{"toggle", "optimalzone", "projectiles", "trajectoryprep", "chams", "minimap",
-                    "bigmap", "terrain", "mapstyle", "perf", "perfreset", "invis", "debugtarget", "status"};
+                    "bigmap", "zoom", "terrain", "mapstyle", "perf", "perfreset", "invis", "debugtarget", "status"};
+        } else if (args.length == 2 && "zoom".equalsIgnoreCase(args[0])) {
+            choices = new String[]{"in", "out", "auto"};
         } else if (args.length == 2 && "mapstyle".equalsIgnoreCase(args[0])) {
             choices = new String[]{"classic", "diorama"};
         } else if (args.length == 2 && "trajectoryprep".equalsIgnoreCase(args[0])) {

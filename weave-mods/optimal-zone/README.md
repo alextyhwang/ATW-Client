@@ -97,6 +97,17 @@ See [experiment evidence](../../docs/PVP_TRAJECTORY_EXPERIMENT.md) for qualifica
 
 ## Minimap motion
 
+Leave Lunar HUD Caching on. The map draws after the camera pass, independently
+of cached HUD refreshes. It hides during menus other than chat. If the camera
+pass cannot be located, the previous HUD callback stays active. To force that
+fallback, start with `-Datwoverlay.frameMap=false`.
+
+Press **M** to switch between the corner and expanded maps. **=** or keypad
+**+** zooms in and **-** zooms out on the current map. **Backslash** resets
+both maps and restores adaptive zoom. The same commands are
+`/atwoverlay zoom in`, `/atwoverlay zoom out` and `/atwoverlay zoom auto`.
+Manual scales last until reset or exit. The mouse wheel still selects items.
+
 Each HUD draw uses the world renderer's partial tick and live camera yaw. The
 same heading turns terrain, base zones, players and fireball directions. Only
 adaptive zoom eases between values. Player metadata and terrain stay on ticks.

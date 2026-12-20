@@ -93,15 +93,23 @@ The minimap is a lightweight HUD overlay, not a persistent world map.
 
 Behavior goals:
 
-- Render from `RenderGameOverlayEvent.Post`.
+- Wrap the unique 1.8.9 `EntityRenderer.updateCameraAndRender(FJ)V` call in
+  `Minecraft.runGameLoop`. Suppress `RenderGameOverlayEvent.Post` for the
+  map before the first cached HUD update. Draw the map once after the camera
+  pass while the game framebuffer is bound, restoring the projection, modelview,
+  viewport and attribute state. Retain the HUD event fallback when the hook
+  is missing, ambiguous or disabled. The overlay skips menus except chat.
 - Subscribe `PlayerMinimapRenderer.onTick` to `TickEvent.Post` for snapshots,
   adaptive zoom and terrain work. Skip drawing across world changes until the
   first snapshot for the new world is ready.
 - Use a fixed top-left square, 128 by 128 pixels, with a 10 pixel screen margin.
 - Press `M` during gameplay to toggle a centered circular expanded map up to 252
-  HUD pixels wide. Keyboard polling is edge-triggered and disabled while a GUI
+  HUD pixels wide. Keyboard events ignore repeats and are disabled while a GUI
   screen is open, so typing in chat does not toggle it. Keep `/atwoverlay
   bigmap` and `/togglebigmap` as fallbacks for Lunar key conflicts.
+- Manual zoom uses the active map's own step between 0.5 and 1.5 blocks per
+  pixel for the corner map or 0.5 and 2.0 for the expanded map. Keep the
+  existing terrain caches and sampling budgets unchanged.
 - BedWars incoming-base alerts should not write per-alert chat messages. Display
   them through title/subtitle UI, with the main title colored using the incoming
   player's resolved BedWars team color.

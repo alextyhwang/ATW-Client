@@ -5,6 +5,7 @@ import com.atw.optimalzone.OverlayPlayerClassifier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.gui.GuiChat;
 import net.minecraft.client.network.NetHandlerPlayClient;
 import net.minecraft.client.network.NetworkPlayerInfo;
 import net.minecraft.client.renderer.OpenGlHelper;
@@ -15,9 +16,11 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.projectile.EntityFireball;
 import net.minecraft.util.ResourceLocation;
 import net.weavemc.api.event.RenderGameOverlayEvent;
+import net.weavemc.api.event.KeyboardEvent;
 import net.weavemc.api.event.TickEvent;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 
 import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
@@ -34,7 +37,6 @@ public class PlayerMinimapRenderer {
     private static final double MINIMAP_BLOCKS_PER_PIXEL = 1.5D;
     private static final double NEARBY_MINIMAP_BLOCKS_PER_PIXEL = 1.0D;
     private static final double CROWDED_MINIMAP_BLOCKS_PER_PIXEL = 0.75D;
-    private static final double EXPANDED_MAP_BLOCKS_PER_PIXEL = 2.0D;
     private static final int CROWDED_PLAYER_THRESHOLD = 3;
     private static final double ADAPTIVE_ZOOM_ENTER_RADIUS = 28.0D;
     private static final double ADAPTIVE_ZOOM_EXIT_RADIUS = 36.0D;
@@ -78,7 +80,7 @@ public class PlayerMinimapRenderer {
             | GL11.GL_COLOR_BUFFER_BIT
             | GL11.GL_DEPTH_BUFFER_BIT
             | GL11.GL_TEXTURE_BIT
-            | GL11.GL_CURRENT_BIT;
+            | GL11.GL_CURRENT_BIT | GL11.GL_TRANSFORM_BIT | GL11.GL_VIEWPORT_BIT;
 
     private final OptimalZoneMod mod;
     private final BedwarsBaseAlertManager bedwarsBaseAlerts;
@@ -103,7 +105,7 @@ public class PlayerMinimapRenderer {
     private int adaptiveZoomClearChecks;
     private int adaptiveZoomTier;
     private boolean expandedMapOpen;
-    private boolean expandedMapKeyDown;
+    private final MapZoom zoom = new MapZoom();
     private long lastProfileRenderStartNanos;
     private long profileFrameIntervalTotalNanos;
     private long profileFrameIntervalMaxNanos;
@@ -255,19 +257,26 @@ public class PlayerMinimapRenderer {
         terrainManager.resetPerformance();
     }
 
+    public void onKey(KeyboardEvent event) {
+        if (!event.getKeyState() || Keyboard.isRepeatEvent()) return;
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null || mc.currentScreen != null || !mc.inGameHasFocus
+                || mc.thePlayer == null || mc.theWorld == null) return;
+        switch (event.getKeyCode()) {
+            case Keyboard.KEY_M -> mod.toggleBigMap();
+            case Keyboard.KEY_EQUALS, Keyboard.KEY_ADD -> mod.zoomMap("in");
+            case Keyboard.KEY_MINUS, Keyboard.KEY_SUBTRACT -> mod.zoomMap("out");
+            case Keyboard.KEY_BACKSLASH -> mod.zoomMap("auto");
+        }
+    }
+
+    public String zoom(String action) {
+        return zoom.change(action, expandedMapOpen, automaticScale());
+    }
+
     public void onTick(TickEvent.Post event) {
         long tickStartNanos = System.nanoTime();
         Minecraft mc = Minecraft.getMinecraft();
-        boolean keyDown = Keyboard.isKeyDown(Keyboard.KEY_M);
-        if (mc != null
-                && mc.currentScreen == null
-                && mc.thePlayer != null
-                && mc.theWorld != null
-                && keyDown
-                && !expandedMapKeyDown) {
-            mod.toggleBigMap();
-        }
-        expandedMapKeyDown = keyDown;
 
         if (mc == null || mc.thePlayer == null || mc.theWorld == null) {
             if (tickWorld != null) {
@@ -317,6 +326,15 @@ public class PlayerMinimapRenderer {
     }
 
     public void render(RenderGameOverlayEvent.Post event) {
+        if (MinimapFrames.active()) return;
+        renderMap(event, false);
+    }
+
+    public void renderFrame() {
+        renderMap(null, true);
+    }
+
+    private void renderMap(RenderGameOverlayEvent.Post event, boolean direct) {
         long renderStartNanos = System.nanoTime();
         recordFrameInterval(renderStartNanos);
         if (!mod.shouldRenderMinimap()) {
@@ -329,16 +347,37 @@ public class PlayerMinimapRenderer {
             return;
         }
 
-        float partialTicks = framePartialTicks(mc, event.getPartialTicks());
+        if (direct && mc.currentScreen != null && !(mc.currentScreen instanceof GuiChat)) return;
+        float partialTicks = framePartialTicks(mc, direct ? 0.0F : event.getPartialTicks());
         float yaw = cameraYaw(mc, partialTicks);
         resetCurrentRenderProfile();
 
         GL11.glPushAttrib(HUD_STATE_MASK);
+        GL11.glMatrixMode(GL11.GL_PROJECTION);
+        GL11.glPushMatrix();
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glPushMatrix();
         try {
+            if (direct) {
+                ScaledResolution size = expandedResolution(mc);
+                GL11.glViewport(0, 0, mc.displayWidth, mc.displayHeight);
+                GL11.glMatrixMode(GL11.GL_PROJECTION);
+                GL11.glLoadIdentity();
+                GL11.glOrtho(0, size.getScaledWidth_double(), size.getScaledHeight_double(), 0, -1, 1);
+                GL11.glMatrixMode(GL11.GL_MODELVIEW);
+                GL11.glLoadIdentity();
+                GL13.glActiveTexture(GL13.GL_TEXTURE0);
+                GL11.glDisable(GL11.GL_FOG);
+                GL11.glDisable(GL11.GL_LIGHTING);
+                GL11.glDisable(GL11.GL_SCISSOR_TEST);
+                GL11.glDisable(GL11.GL_STENCIL_TEST);
+                GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
+            }
             setupHudState();
             drawMinimap(mc, partialTicks, yaw, smoothMinimapBlocksPerPixel(renderStartNanos));
         } finally {
+            GL11.glPopMatrix();
+            GL11.glMatrixMode(GL11.GL_PROJECTION);
             GL11.glPopMatrix();
             GL11.glPopAttrib();
         }
@@ -362,7 +401,7 @@ public class PlayerMinimapRenderer {
         float centerX = left + mapSize * 0.5F;
         float centerY = top + mapSize * 0.5F;
         float mapRadius = mapSize * 0.5F - INNER_PADDING;
-        double blocksPerPixel = expanded ? EXPANDED_MAP_BLOCKS_PER_PIXEL : normalBlocksPerPixel;
+        double blocksPerPixel = expanded ? zoom.expandedScale() : normalBlocksPerPixel;
         float pixelsPerBlock = (float) (1.0D / blocksPerPixel);
 
         EntityPlayerSP localPlayer = mc.thePlayer;
@@ -546,6 +585,11 @@ public class PlayerMinimapRenderer {
         return nearbyPlayers > 0 ? 1 : 0;
     }
 
+    private double automaticScale() {
+        return adaptiveZoomTier >= 2 ? CROWDED_MINIMAP_BLOCKS_PER_PIXEL
+                : adaptiveZoomTier == 1 ? NEARBY_MINIMAP_BLOCKS_PER_PIXEL : MINIMAP_BLOCKS_PER_PIXEL;
+    }
+
     private double smoothMinimapBlocksPerPixel(long nowNanos) {
         if (lastZoomSmoothingNanos <= 0L) {
             lastZoomSmoothingNanos = nowNanos;
@@ -558,9 +602,8 @@ public class PlayerMinimapRenderer {
             return smoothedMinimapBlocksPerPixel;
         }
 
-        double target = adaptiveZoomTier >= 2
-                ? CROWDED_MINIMAP_BLOCKS_PER_PIXEL
-                : adaptiveZoomTier == 1 ? NEARBY_MINIMAP_BLOCKS_PER_PIXEL : MINIMAP_BLOCKS_PER_PIXEL;
+        double target = zoom.normalScale(automaticScale());
+        if (target == smoothedMinimapBlocksPerPixel) return target;
         double alpha = 1.0D - Math.exp(-ADAPTIVE_ZOOM_SMOOTHING_RESPONSE * elapsedSeconds);
         smoothedMinimapBlocksPerPixel += (target - smoothedMinimapBlocksPerPixel) * Math.min(1.0D, alpha);
         if (Math.abs(target - smoothedMinimapBlocksPerPixel) < 0.0001D) {
@@ -1144,7 +1187,7 @@ public class PlayerMinimapRenderer {
         boolean expanded = expandedMapOpen;
         float mapSize = expanded ? expandedMapSize(expandedResolution(mc)) : MAP_SIZE;
         float mapRadius = mapSize * 0.5F - INNER_PADDING;
-        double blocksPerPixel = expanded ? EXPANDED_MAP_BLOCKS_PER_PIXEL : smoothedMinimapBlocksPerPixel;
+        double blocksPerPixel = expanded ? zoom.expandedScale() : smoothedMinimapBlocksPerPixel;
         double markerRadiusPixels = expanded
                 ? mapRadius - PLAYER_HEAD_SIZE * 0.5F - PLAYER_HEAD_BORDER - PLAYER_HEAD_OUTLINE
                 : mapRadius;

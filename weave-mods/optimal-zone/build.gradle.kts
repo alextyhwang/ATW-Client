@@ -11,6 +11,7 @@ weave {
         name = "ATW's Overlay"
         modId = "atw-overlay"
         entryPoints = listOf("com.atw.optimalzone.OverlayInitializer")
+        hooks = listOf("com.atw.optimalzone.hook.MinimapFrameHook")
         accessWideners = listOf("atwoverlay.accesswidener")
         mcpMappings()
     }

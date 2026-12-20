@@ -22,6 +22,23 @@ class MinimapFrameTest {
     private Minecraft mc;
     private Entity camera;
 
+    @Test void manualZoomStartsAtTheCurrentTierAndResetRestoresBothMaps() {
+        MapZoom zoom = new MapZoom();
+        assertEquals(1.5, zoom.normalScale(1.5));
+        zoom.change("in", false, 1.0);
+        assertEquals(0.75, zoom.normalScale(1.5));
+        zoom.change("in", true, 1.5);
+        assertEquals(1.5, zoom.expandedScale());
+        for (int i = 0; i < 8; i++) zoom.change("in", false, 0.75);
+        assertEquals(0.5, zoom.normalScale(1.5));
+        for (int i = 0; i < 8; i++) zoom.change("out", false, 0.75);
+        assertEquals(1.5, zoom.normalScale(0.75));
+        zoom.change("auto", true, 1.0);
+        assertEquals(2.0, zoom.expandedScale());
+        assertEquals(0.75, zoom.normalScale(0.75));
+        assertEquals(1.5, zoom.normalScale(1.5));
+    }
+
     @BeforeAll static void bootstrap() {
         Bootstrap.register();
     }
