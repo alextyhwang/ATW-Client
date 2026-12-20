@@ -1,0 +1,13 @@
+ATW Vulkan 1.8.9 | Private experimental build
+VulkanMod-LWJGL3-1.8.9
+Original author: Héctor Octavio Piccone Pacheco
+https://github.com/hopccne/VulkanMod-LWJGL3-1.8.9
+HOP Noncommercial License 1.0.0 included in vulkan/LICENSE-HOP.txt
+
+ATW changes include renderer fixes, profiling, platform support, HUD,
+launcher integration and movement controls. Right Shift opens settings.
+M hides or shows the map. K toggles Safe Walk. Use only where permitted.
+Windows includes sign-in. The Mac preview is offline only.
+On Windows, run Start ATW Vulkan.cmd (add --offline to skip sign-in).
+On Apple silicon, install arm64 Java 17 and run Start ATW Vulkan.command.
+Use a fresh folder. Keep saves and sign-in files private.

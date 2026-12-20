@@ -37,7 +37,8 @@ name preparation, synchronous dispatch and trajectory preparation are optional
 experiments. Local screens did not establish additional gains. Nameprep and
 dispatch passed limited live admission; active bow/pearl trajectory coverage
 remains pending. Use [testing controls](docs/PVP_EXPERIMENT_TESTING.md) and the
-linked reports before touching these paths. No Vulkan renderer was implemented.
+linked reports before touching these paths. The [Vulkan experiment](docs/VULKAN.md)
+uses a separate profile and leaves the retained Lunar build in place.
 
 ## Latest package checks
 

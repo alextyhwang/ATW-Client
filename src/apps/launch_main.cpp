@@ -313,6 +313,8 @@ int main(int argc, char *argv[]) {
     QCommandLineOption offlineOption("offline",
         QCoreApplication::translate("offline", "Start offline without signing in"));
     parser.addOption(offlineOption);
+    QCommandLineOption vulkanOption("vulkan", QStringLiteral("Launch the separate ATW Vulkan profile"));
+    parser.addOption(vulkanOption);
 
     QCommandLineOption authSelfTestOption("auth-selftest",
         QCoreApplication::translate("authSelfTest", "Check Microsoft sign-in endpoints and exit"));
@@ -387,9 +389,9 @@ int main(int argc, char *argv[]) {
     });
     QObject::connect(&launcher, &OfflineLauncher::processFinished, &app, &QCoreApplication::quit);
 
-    auto startGame = [&app, &launcher](bool offline) {
+    auto startGame = [&app, &launcher, vulkan = parser.isSet(vulkanOption)](bool offline) {
         launcher.setOfflineMode(offline);
-        if (!launcher.launch())
+        if (!(vulkan ? launcher.launchVulkan() : launcher.launch()))
             app.exit(1);
     };
 

@@ -519,6 +519,52 @@ bool OfflineLauncher::isPidRunning(qint64 pid) {
 #endif
 }
 
+bool OfflineLauncher::launchVulkan() {
+    const QDir root(FS::getPackageRoot());
+    const QString java = resolveJavaExecutable(root.filePath("runtime/java"));
+    const QDir game(root.filePath("vulkan"));
+    if (isProcessRunning() || !QFileInfo(java).isExecutable() ||
+        !game.exists("launch.args") || !game.exists("mods/atw-vulkan.jar") ||
+        !game.mkpath("home") || !game.mkpath("tmp") || !game.mkpath("logs")) {
+        emit error("ATW Vulkan needs its own extracted package, bundled Java and a writable game folder.");
+        return false;
+    }
+    QStringList args{"-Duser.home=" + game.filePath("home"), "-Djava.io.tmpdir=" + game.filePath("tmp"),
+                     "-Dfabric.gameJarPath=" + game.filePath("minecraft-1.8.9.jar")};
+    QString token, username, uuid, properties;
+    if (!offlineMode) {
+        loadActiveAccount(token, username, uuid, properties);
+        if (token.isEmpty() || username.isEmpty() || uuid.isEmpty()) {
+            emit error("Vulkan sign-in is incomplete. Sign in again or choose offline play.");
+            return false;
+        }
+        args << "-Datw.session.stdin=true";
+    }
+    args << "@launch.args" << "--username" << (offlineMode ? QStringLiteral("ATWPlayer") : username);
+    if (!offlineMode) args << "--uuid" << uuid << "--userType" << "mojang";
+
+    process = new QProcess(this);
+    connect(process, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
+            this, &OfflineLauncher::onProcessFinished);
+    process->setWorkingDirectory(game.absolutePath());
+    process->setProcessEnvironment(cleanJavaEnvironment());
+    process->setProcessChannelMode(QProcess::MergedChannels);
+    process->setStandardOutputFile(game.filePath("logs/startup.log"), QIODevice::Truncate);
+    process->start(java, args);
+    if (!process->waitForStarted(5000)) {
+        emit error("Vulkan could not start Java: " + process->errorString());
+        process->deleteLater();
+        process = nullptr;
+        return false;
+    }
+    // Keep credentials out of process listings, Fabric arguments and argument files.
+    if (!offlineMode) process->write(token.toUtf8() + '\n');
+    process->closeWriteChannel();
+    launchedPid = process->processId();
+    emit processStarted();
+    return true;
+}
+
 bool OfflineLauncher::launch() {
     if (config.gameVersion.isEmpty()) {
         emit error("No version selected!\nDo you have lunar installed?");

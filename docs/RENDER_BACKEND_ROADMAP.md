@@ -62,6 +62,16 @@ This is a reanalysis of prior runs. The unified build needs fresh captures.
 
 ## How to try Vulkan and Metal
 
+The [private Vulkan profile](VULKAN.md) now boots a 1.8.9 world on Windows.
+It uses Legacy Fabric and LWJGL 3 alongside the existing Lunar installation.
+Prioritize a matched gameplay comparison and Mac hardware validation before
+considering the other backend experiments below.
+
+The [RTX 4070 terrain replay](benchmarks/RTX4070_VULKAN.md) measured both
+backends on the same two views. The 432-draw Vulkan pass saved about
+0.016 ms at 1440p. The highest-value remaining question is how much time
+Lunar spends preparing and submitting each frame on the CPU.
+
 The shipping game uses [LWJGL 2 desktop OpenGL](research/WEAVE_RENDER_CONSTRAINTS.md).
 Lunar and OptiFine use legacy state, display lists and custom transformations.
 ATW's hidden-player pass reads populated world depth, preserves a stencil mask

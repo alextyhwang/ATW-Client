@@ -17,6 +17,7 @@ public:
     explicit OfflineLauncher(const Config& config, const bool useCustomAssetIndex, const QString& customAssetIndex, QObject* parent = nullptr);
 
     bool launch();
+    bool launchVulkan();
     // Skips accounts.json and starts with the offline "0" token.
     void setOfflineMode(bool offline) { offlineMode = offline; }
     bool isProcessRunning() const;
