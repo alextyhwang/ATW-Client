@@ -402,7 +402,6 @@ public class PlayerMinimapRenderer {
         float centerY = top + mapSize * 0.5F;
         float mapRadius = mapSize * 0.5F - INNER_PADDING;
         double blocksPerPixel = expanded ? zoom.expandedScale() : normalBlocksPerPixel;
-        float pixelsPerBlock = (float) (1.0D / blocksPerPixel);
 
         EntityPlayerSP localPlayer = mc.thePlayer;
         double localX = OptimalZoneMod.interpolate(localPlayer.lastTickPosX, localPlayer.posX, partialTicks);
@@ -418,20 +417,22 @@ public class PlayerMinimapRenderer {
             drawRect(left, top, right, bottom, 0x88000000);
         }
         long terrainDrawStartNanos = System.nanoTime();
-        terrainManager.draw(
+        MapProjection view = terrainManager.draw(
                 expanded,
                 centerX,
                 centerY,
                 mapRadius,
                 localX,
+                localY,
                 localZ,
                 yawSin,
                 yawCos,
                 blocksPerPixel
         );
         currentTerrainDrawNanos += System.nanoTime() - terrainDrawStartNanos;
+        float pixelsPerBlock = (float) (view.scale / blocksPerPixel);
         if (expanded) {
-            drawBaseZones(centerX, centerY, mapRadius, localX, localZ, yawSin, yawCos, pixelsPerBlock);
+            drawBaseZones(centerX, centerY, mapRadius, localX, localY, localZ, yawSin, yawCos, pixelsPerBlock, view);
         }
         if (expanded) {
             drawCircleRing(centerX, centerY, mapRadius + 1.5F, mapRadius, 0xE8FFFFFF);
@@ -449,20 +450,28 @@ public class PlayerMinimapRenderer {
             double deltaX = playerX - localX;
             double deltaZ = playerZ - localZ;
             float mapX = (float) ((-deltaX * yawCos - deltaZ * yawSin) * pixelsPerBlock);
-            float mapY = (float) ((deltaX * yawSin - deltaZ * yawCos) * pixelsPerBlock);
+            float mapY = (float) (view.screenY(deltaX * yawSin - deltaZ * yawCos, playerY - localY) * pixelsPerBlock);
+            float fit = view.markerFit(mapX, mapY, mapRadius, expanded);
             currentMarkersDrawn++;
-            drawPlayerHead(marker, centerX + mapX, centerY + mapY, playerY - localY, playerY < VOIDING_PLAYER_Y_THRESHOLD);
+            drawPlayerHead(marker, centerX + mapX * fit, centerY + mapY * fit, playerY - localY, playerY < VOIDING_PLAYER_Y_THRESHOLD);
         }
         for (int index = 0; index < fireballSnapshotCount; index++) {
             FireballSnapshot fireball = fireballSnapshots[index];
             double fireballX = OptimalZoneMod.interpolate(fireball.lastX, fireball.x, partialTicks);
+            double fireballY = OptimalZoneMod.interpolate(fireball.lastY, fireball.y, partialTicks);
             double fireballZ = OptimalZoneMod.interpolate(fireball.lastZ, fireball.z, partialTicks);
             double deltaX = fireballX - localX;
             double deltaZ = fireballZ - localZ;
             float mapX = (float) ((-deltaX * yawCos - deltaZ * yawSin) * pixelsPerBlock);
-            float mapY = (float) ((deltaX * yawSin - deltaZ * yawCos) * pixelsPerBlock);
+            double height = fireballY - localY;
+            double ground = deltaX * yawSin - deltaZ * yawCos;
+            float mapY = (float) (view.screenY(ground, height) * pixelsPerBlock);
+            float fit = view.markerFit(mapX, mapY, mapRadius, expanded);
             currentFireballMarkersDrawn++;
-            drawFireballMarker(fireball, centerX + mapX, centerY + mapY, yawSin, yawCos, pixelsPerBlock);
+            double velocityX = -fireball.motionX * yawCos - fireball.motionZ * yawSin;
+            double velocityY = view.screenY(fireball.motionX * yawSin - fireball.motionZ * yawCos, height + fireball.motionY)
+                    - view.screenY(0, height);
+            drawFireballMarker(centerX + mapX * fit, centerY + mapY * fit, velocityX, velocityY);
         }
         currentMarkerNanos += System.nanoTime() - markerStartNanos;
 
@@ -755,7 +764,7 @@ public class PlayerMinimapRenderer {
         drawRect(right - 1.0F, top, right, bottom, 0xAAFFFFFF);
     }
 
-    private void drawBaseZones(float centerX, float centerY, float mapRadius, double localX, double localZ, double yawSin, double yawCos, float pixelsPerBlock) {
+    private void drawBaseZones(float centerX, float centerY, float mapRadius, double localX, double localY, double localZ, double yawSin, double yawCos, float pixelsPerBlock, MapProjection view) {
         BedwarsBaseAlertManager.BaseLocation base = bedwarsBaseAlerts.baseLocation();
         if (base == null) {
             return;
@@ -764,9 +773,9 @@ public class PlayerMinimapRenderer {
         double deltaX = base.x - localX;
         double deltaZ = base.z - localZ;
         float baseMapX = centerX + (float) ((-deltaX * yawCos - deltaZ * yawSin) * pixelsPerBlock);
-        float baseMapY = centerY + (float) ((deltaX * yawSin - deltaZ * yawCos) * pixelsPerBlock);
-        drawClippedWorldRing(centerX, centerY, mapRadius, baseMapX, baseMapY, (float) (bedwarsBaseAlerts.outerZoneBlocks() * pixelsPerBlock), BASE_ZONE_RING_THICKNESS, BASE_OUTER_ZONE_COLOR);
-        drawClippedWorldRing(centerX, centerY, mapRadius, baseMapX, baseMapY, (float) (bedwarsBaseAlerts.innerZoneBlocks() * pixelsPerBlock), BASE_ZONE_RING_THICKNESS, BASE_INNER_ZONE_COLOR);
+        float baseMapY = centerY + (float) (view.screenY(deltaX * yawSin - deltaZ * yawCos, base.y - localY) * pixelsPerBlock);
+        drawClippedWorldRing(centerX, centerY, mapRadius, baseMapX, baseMapY, (float) (bedwarsBaseAlerts.outerZoneBlocks() * pixelsPerBlock), (float) view.depth, BASE_OUTER_ZONE_COLOR);
+        drawClippedWorldRing(centerX, centerY, mapRadius, baseMapX, baseMapY, (float) (bedwarsBaseAlerts.innerZoneBlocks() * pixelsPerBlock), (float) view.depth, BASE_INNER_ZONE_COLOR);
     }
 
     private void drawPlayerHead(MarkerSnapshot marker, float centerX, float centerY, double heightDelta, boolean voiding) {
@@ -826,9 +835,7 @@ public class PlayerMinimapRenderer {
         }
     }
 
-    private void drawFireballMarker(FireballSnapshot fireball, float centerX, float centerY, double yawSin, double yawCos, float pixelsPerBlock) {
-        double velocityX = (-fireball.motionX * yawCos - fireball.motionZ * yawSin) * pixelsPerBlock;
-        double velocityY = (fireball.motionX * yawSin - fireball.motionZ * yawCos) * pixelsPerBlock;
+    private void drawFireballMarker(float centerX, float centerY, double velocityX, double velocityY) {
         double velocityLength = Math.sqrt(velocityX * velocityX + velocityY * velocityY);
         if (velocityLength > FIREBALL_DIRECTION_EPSILON) {
             float directionX = (float) (velocityX / velocityLength);
@@ -924,8 +931,8 @@ public class PlayerMinimapRenderer {
         GL11.glEnd();
     }
 
-    private void drawClippedWorldRing(float mapCenterX, float mapCenterY, float clipRadius, float ringCenterX, float ringCenterY, float ringRadius, float thickness, int color) {
-        float halfThickness = thickness * 0.5F;
+    private void drawClippedWorldRing(float mapCenterX, float mapCenterY, float clipRadius, float ringCenterX, float ringCenterY, float ringRadius, float depth, int color) {
+        float halfThickness = BASE_ZONE_RING_THICKNESS * 0.5F;
         float innerRadius = Math.max(0.0F, ringRadius - halfThickness);
         float outerRadius = ringRadius + halfThickness;
         float clipRadiusSquared = clipRadius * clipRadius;
@@ -933,9 +940,9 @@ public class PlayerMinimapRenderer {
         GL11.glBegin(GL11.GL_QUADS);
         for (int segment = 0; segment < MinimapCircle.SEGMENTS; segment++) {
             float cos1 = MinimapCircle.x(segment);
-            float sin1 = MinimapCircle.y(segment);
+            float sin1 = MinimapCircle.y(segment) * depth;
             float cos2 = MinimapCircle.x(segment + 1);
-            float sin2 = MinimapCircle.y(segment + 1);
+            float sin2 = MinimapCircle.y(segment + 1) * depth;
             float outerX1 = ringCenterX + cos1 * outerRadius;
             float outerY1 = ringCenterY + sin1 * outerRadius;
             float outerX2 = ringCenterX + cos2 * outerRadius;
@@ -1255,6 +1262,9 @@ public class PlayerMinimapRenderer {
     }
 
     private static final class FireballSnapshot {
+        private double lastY;
+        private double y;
+        private double motionY;
         private double lastX;
         private double lastZ;
         private double x;
@@ -1263,6 +1273,9 @@ public class PlayerMinimapRenderer {
         private double motionZ;
 
         private void update(EntityFireball fireball) {
+            lastY = fireball.lastTickPosY;
+            y = fireball.posY;
+            motionY = fireball.motionY;
             lastX = fireball.lastTickPosX;
             lastZ = fireball.lastTickPosZ;
             x = fireball.posX;

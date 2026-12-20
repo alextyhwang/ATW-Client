@@ -14,6 +14,7 @@ import net.minecraft.world.World;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.storage.ExtendedBlockStorage;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 
 import java.util.ArrayDeque;
 import java.util.Arrays;
@@ -42,8 +43,8 @@ final class MinimapTerrainManager {
     private static final int NEAR_REFRESH_DIVISOR = 5;
     private static final int HEIGHTMAP_FALLBACK_DEPTH = 4;
     private static final long PERFORMANCE_LOG_INTERVAL_NANOS = 10000000000L;
-    private static final int VOID_COLOR = 0xF0101018;
-    private static final int UNLOADED_COLOR = 0xF0181820;
+    private static final int VOID_COLOR = 0x101018;
+    private static final int UNLOADED_COLOR = 0x181820;
     private static final int UNKNOWN_BLOCK_COLOR = 0xF05A5A5A;
     private static final byte TERRAIN_INVALID = 0;
     private static final byte TERRAIN_SOLID = 1;
@@ -58,6 +59,8 @@ final class MinimapTerrainManager {
     private final UploadResult prewarmUploadResult = new UploadResult();
 
     private boolean terrainEnabled = true;
+    private final DioramaShader shader = new DioramaShader();
+    private MapProjection projection = MapProjection.FLAT;
     private boolean diorama = !"classic".equalsIgnoreCase(System.getProperty("atwoverlay.mapStyle"));
     private long performanceWindowStartNanos;
     private long hudRenderTotalNanos;
@@ -119,6 +122,7 @@ final class MinimapTerrainManager {
     }
 
     void reset() {
+        projection = MapProjection.FLAT;
         normalCache.reset();
         expandedCache.reset();
     }
@@ -172,35 +176,50 @@ final class MinimapTerrainManager {
         maybeLogPerformance(tickEndNanos);
     }
 
-    void draw(
+    MapProjection draw(
             boolean expanded,
             float centerX,
             float centerY,
             float mapRadius,
             double localX,
+            double localY,
             double localZ,
             double yawSin,
             double yawCos,
             double displayBlocksPerPixel
     ) {
-        if (!terrainEnabled) {
-            return;
-        }
-
         TerrainCache cache = expanded ? expandedCache : normalCache;
-        if (!cache.canDraw()) {
-            return;
-        }
+        projection = MapProjection.FLAT;
+        if (!terrainEnabled || !cache.canDraw()) return projection;
 
         GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, cache.texture.getGlTextureId());
-        if (expanded) {
-            drawTerrainCircle(cache, centerX, centerY, mapRadius, localX, localZ, yawSin, yawCos, displayBlocksPerPixel);
+        MapProjection view = expanded ? MapProjection.EXPANDED : MapProjection.CORNER;
+        if (diorama && shader.begin(view, localY, yawSin, yawCos, cache.blocksPerPixel)) {
+            projection = view;
         } else {
-            drawTerrainQuad(cache, centerX, centerY, mapRadius, localX, localZ, yawSin, yawCos, displayBlocksPerPixel);
+            // Classic and shader fallback use the same RGB, ignoring the packed height.
+            GL11.glPushAttrib(GL11.GL_TEXTURE_BIT);
+            GL11.glColor4f(1, 1, 1, 240 / 255.0F);
+            GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL11.GL_TEXTURE_ENV_MODE, GL13.GL_COMBINE);
+            GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL13.GL_COMBINE_RGB, GL11.GL_REPLACE);
+            GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL13.GL_SOURCE0_RGB, GL11.GL_TEXTURE);
+            GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL13.GL_COMBINE_ALPHA, GL11.GL_REPLACE);
+            GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL13.GL_SOURCE0_ALPHA, GL13.GL_PRIMARY_COLOR);
         }
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        try {
+            double scale = displayBlocksPerPixel / projection.scale;
+            if (expanded) {
+                drawTerrainCircle(cache, centerX, centerY, mapRadius, localX, localZ, yawSin, yawCos, scale);
+            } else {
+                drawTerrainQuad(cache, centerX, centerY, mapRadius, localX, localZ, yawSin, yawCos, scale);
+            }
+        } finally {
+            if (projection == MapProjection.FLAT) GL11.glPopAttrib();
+            else shader.end();
+            GL11.glDisable(GL11.GL_TEXTURE_2D);
+        }
+        return projection;
     }
 
     void recordHudRender(long renderNanos) {
@@ -418,7 +437,7 @@ final class MinimapTerrainManager {
             prewarmUploadTickCount = 0;
         }
 
-        return summary + " style=" + mapStyle();
+        return summary + " style=" + mapStyle() + " projection=" + projection;
     }
 
     private static double averageMillis(long totalNanos, int count) {
@@ -498,7 +517,7 @@ final class MinimapTerrainManager {
         double localSampleZ = localZ / cache.blocksPerPixel;
         double texturePixelsPerMapPixel = displayBlocksPerPixel / cache.blocksPerPixel;
         double samplePixelX = mapPixelX * texturePixelsPerMapPixel;
-        double samplePixelY = mapPixelY * texturePixelsPerMapPixel;
+        double samplePixelY = projection.groundY(mapPixelY) * texturePixelsPerMapPixel;
         double textureX = cache.physicalBaseX
                 + TEXTURE_HALF_SIZE
                 + localSampleX - cache.centerSampleX
@@ -1093,9 +1112,9 @@ final class MinimapTerrainManager {
                 // Include the short lighting footprint in the incoming strip's dirty
                 // rectangle. Otherwise every break in a shadow can cost an upload.
                 // Edits to existing samples still mark only changed colours.
+                recomposePixel(sampleX, sampleZ + 1, newStrip);
                 for (int distance = 1; distance <= 3; distance++) {
                     recomposePixel(sampleX + distance, sampleZ, newStrip);
-                    recomposePixel(sampleX, sampleZ + distance, newStrip);
                 }
             } else {
                 recomposePixel(sampleX - 1, sampleZ, false);
@@ -1131,39 +1150,23 @@ final class MinimapTerrainManager {
                 return VOID_COLOR;
             }
 
-            if (diorama) {
-                return 0xF0000000 | dioramaColor(sampleX, sampleZ, index);
-            }
+            // Keep elevations in both styles so a style change never reads stale heights.
+            int height = Math.min(255, surfaceHeights[index] + 1) << 24;
+            if (diorama) return height | dioramaColor(sampleX, sampleZ, index);
             float relief = terrainRelief(sampleX, sampleZ, surfaceHeights[index]);
-            return 0xF0000000 | applyRelief(baseRgbs[index], relief);
+            return height | applyRelief(baseRgbs[index], relief);
         }
 
         private int dioramaColor(int x, int z, int index) {
             int y = surfaceHeights[index];
-            // Compress the south-facing wall into at most three texels of lower ground.
-            // Stop at the first gap so voids and unloaded columns never acquire faces.
-            int north = 0;
-            int face = 0;
-            int wallRgb = 0;
-            for (int distance = 1; distance <= 3; distance++) {
-                int source = solidIndex(x, z - distance);
-                if (source < 0) break;
-                int rise = surfaceHeights[source] - y;
-                if (distance == 1) north = rise;
-                if (rise >= 3 + (distance - 1) * 6) {
-                    face = distance;
-                    wallRgb = baseRgbs[source];
-                    break;
-                }
-            }
+            int north = solidIndex(x, z - 1);
             int west = solidIndex(x - 1, z);
             int west2 = west < 0 ? -1 : solidIndex(x - 2, z);
             int west3 = west2 < 0 ? -1 : solidIndex(x - 3, z);
-            return DioramaLighting.shade(baseRgbs[index], north,
+            return DioramaLighting.shade(baseRgbs[index], north < 0 ? 0 : surfaceHeights[north] - y,
                     west < 0 ? 0 : surfaceHeights[west] - y,
                     west2 < 0 ? 0 : surfaceHeights[west2] - y,
-                    west3 < 0 ? 0 : surfaceHeights[west3] - y,
-                    face, wallRgb);
+                    west3 < 0 ? 0 : surfaceHeights[west3] - y);
         }
 
         private int solidIndex(int x, int z) {

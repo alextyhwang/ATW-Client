@@ -138,7 +138,7 @@ Behavior goals:
   player range checks are horizontal X/Z only. If a marker player's interpolated
   Y position is below 0, keep the marker visible but draw its border and height
   arrow in neutral gray to signal that player is voiding.
-- Draw a simple top-down terrain sample under the markers using already-loaded
+- Draw a projected terrain sample under the markers using already-loaded
   block states only, with zoom controlled by the normal/adaptive/expanded map settings below.
 - Use `OverlayColorResolver.colorFor(player)` so Bedwars/team colors match the
   chams overlay.
@@ -187,11 +187,22 @@ Rendering details:
   only when the active terrain tick has headroom, use a much smaller sample cap
   and time budget than the visible map, and expose `prewarm*`/`expandedWarm`
   counters for A/B testing.
-- Classic terrain uses the original east/south relief. Diorama reads up to
-  three cached samples north for cliff faces and west for soft shadows.
+- Classic terrain uses the original east/south relief. Diorama reads one
+  cached sample north for corners and up to three west for soft shadows.
   Both stop at void, unloaded or invalid neighbors to keep thin bridges clear.
   Recompose the inverse footprint when a caster changes or disappears.
   This lighting stays fixed in world space as the terrain texture turns.
+- Store surface top in the alpha byte of both ring textures. Zero indicates
+  void or unloaded terrain. The top two build layers share the value 255.
+  Classic restores constant opacity with the texture combiner. Diorama uses
+  a compatibility fragment shader to traverse at most 17 cells per pixel,
+  shade the nearest visible wall and limit overhang over void. Restore the
+  previous program explicitly. No additional terrain draws or uploads are
+  required for a turn. Height-only changes now dirty the affected texel.
+- Use the same MapProjection for terrain, heads, fireballs and base rings.
+  Clamp relief to ten blocks either side of interpolated player feet.
+  Keep horizontal detection ranges and pin projected edge markers to the
+  frame. On shader failure both terrain and markers must stay flat.
 - Changing `mapstyle` schedules both texture caches for recoloring in physical
   ring order. Each pass uses at most twice the sample cap in cached pixels
   and checks a quarter of the remaining sampling budget every 32 pixels.
@@ -211,7 +222,7 @@ Rendering details:
   area without exposing square texture corners during rotation. Switching modes
   wakes that mode's terrain cache so it can catch up under the normal sampling
   budget; BedWars prewarm may already have that cache mostly ready before the
-  user presses `M`. Camera rotation still only changes texture coordinates.
+  user presses `M`. Camera rotation changes UVs and the viewing direction.
 - Anchor the terrain texture to minimap sample coordinates, not whole Minecraft
   block coordinates. With non-integer zoom, block-centered anchoring causes the
   raster phase to alternate as the player crosses block boundaries.

@@ -55,26 +55,26 @@ class MinimapTerrainTest {
         assertTrue(red(cache.color(2, 0)) < red(cache.color(3, 0)));
         assertTrue(red(cache.color(3, 0)) < red(sun));
         assertEquals(sun, cache.color(4, 0));
-        assertEquals(3, field(cache.target, "dirtyCount"));
+        assertEquals(4, field(cache.target, "dirtyCount")); // Three shadows and the height byte.
         cache.putSolid(0, 0, 64, GREY);
         for (int x = 1; x <= 4; x++) assertEquals(sun, cache.color(x, 0));
     }
 
-    @Test void facesUseTheCliffColourAndDoNotCoverVoidOrUnloadedPixels() throws Exception {
+    @Test void heightsTravelWithTheTextureWithoutPaintingWallsOntoAdjacentGround() throws Exception {
         Cache cache = new Cache(true);
         for (int z = 0; z <= 4; z++) cache.putSolid(0, z, 64, GREY);
         int ground = cache.color(0, 4);
         cache.putSolid(0, 0, 80, 0xE04020);
-        assertTrue(red(cache.color(0, 1)) > blue(cache.color(0, 1)) * 2);
-        assertTrue(red(cache.color(0, 2)) > blue(cache.color(0, 2)) * 2);
-        assertTrue(red(cache.color(0, 1)) > red(cache.color(0, 2)));
-        assertTrue(red(cache.color(0, 2)) > red(cache.color(0, 3)));
+        assertEquals(81, cache.color(0, 0) >>> 24);
+        assertEquals(65, cache.color(0, 1) >>> 24);
+        assertEquals(ground, cache.color(0, 2));
+        assertEquals(ground, cache.color(0, 3));
         assertEquals(ground, cache.color(0, 4));
         cache.set.invoke(cache.target, 0, 1, VOID, -1, 0);
-        assertEquals(0xF0101018, cache.color(0, 1));
+        assertEquals(0x101018, cache.color(0, 1));
         assertEquals(ground, cache.color(0, 2));
         cache.set.invoke(cache.target, 0, 1, UNLOADED, -1, 0);
-        assertEquals(0xF0181820, cache.color(0, 1));
+        assertEquals(0x181820, cache.color(0, 1));
         assertEquals(ground, cache.color(0, 2));
         cache.putSolid(0, 1, 64, GREY);
         cache.putSolid(0, 0, 64, GREY);
@@ -108,7 +108,7 @@ class MinimapTerrainTest {
         section.set(2, 10, 2, Blocks.sand.getDefaultState());
         chunk.getHeightMap()[34] = 91;
         sample.invoke(cache.target, scene, 1, 1, false);
-        int sand = 0xF0000000 | Blocks.sand.getMapColor(Blocks.sand.getDefaultState()).colorValue;
+        int sand = (91 << 24) | Blocks.sand.getMapColor(Blocks.sand.getDefaultState()).colorValue;
         assertEquals(sand, cache.color(1, 1));
         section.set(1, 9, 1, Blocks.stone.getDefaultState());
         chunk.getHeightMap()[17] = 90;
@@ -117,7 +117,7 @@ class MinimapTerrainTest {
         section.set(1, 10, 1, Blocks.stone.getDefaultState());
         chunk.getHeightMap()[17] = 91;
         sample.invoke(cache.target, scene, 1, 1, false);
-        int stone = 0xF0000000 | Blocks.stone.getMapColor(Blocks.stone.getDefaultState()).colorValue;
+        int stone = (91 << 24) | Blocks.stone.getMapColor(Blocks.stone.getDefaultState()).colorValue;
         assertEquals(stone, cache.color(1, 1));
         for (Chunk cached : (Chunk[]) field(cache.target, "footprintChunks")) assertNull(cached);
     }
@@ -162,7 +162,7 @@ class MinimapTerrainTest {
             Cache cache = new Cache(false, name);
             cache.putSolid(0, 0, 64, GREY);
             int classic = cache.color(0, 0);
-            assertEquals(0xF0909090, classic);
+            assertEquals(0x41909090, classic);
             cache.clearDirty();
             cache.manager.setDiorama(true);
             assertEquals("diorama", cache.manager.mapStyle());
@@ -179,7 +179,7 @@ class MinimapTerrainTest {
             assertEquals(classic, cache.color(0, 0));
             cache.manager.reset();
             assertNull(field(cache.target, "world"));
-            assertEquals(0xF0101018, cache.color(0, 0));
+            assertEquals(0x101018, cache.color(0, 0));
         }
     }
 

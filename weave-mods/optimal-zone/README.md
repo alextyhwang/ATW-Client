@@ -126,16 +126,23 @@ Use `/atwoverlay mapstyle` to switch styles, or name a style explicitly.
 Both `status` and `perf` show the selected style. Changes last for the session.
 Set the JVM option `-Datwoverlay.mapStyle=classic` to start in classic mode.
 
-**Diorama** is the default. It uses warmer highlights, cool fading shadows,
-darker corners and short south-facing cliff faces. The inspiration was
+**Diorama** is the default. It tilts both maps about 37 degrees from overhead.
+Towers rise above the ground and the visible faces change as you turn.
+The inspiration was
 [Dara Adedeji's Diorama](https://github.com/SunkenInTime/diorama) (MIT),
 especially its [lighting](https://github.com/SunkenInTime/diorama/blob/bcd44d0819c0802c3207b8a5d603dbb15b374ae7/src/main/java/dev/diorama/bake/Lighting.java)
 and [shared minimap turn](https://github.com/SunkenInTime/diorama/blob/bcd44d0819c0802c3207b8a5d603dbb15b374ae7/src/main/java/dev/diorama/MinimapHud.java#L249-L317).
-Overlay approximates depth in a top-down texture with its own height-based
-lighting. It keeps distances, marker positions and the map frame unchanged.
-**Classic** keeps the original two-neighbor relief. Both styles draw one
-cached terrain surface per frame. After a switch, colors update progressively
-as each cache gets time on client ticks.
+Overlay draws one surface per frame using a custom height-field shader. The
+height range extends ten blocks above and below your feet. The angled view
+crops the sides slightly to keep rotated corners inside the terrain cache.
+Markers near the edge stay inside the frame. The map uses the highest sampled
+surface, so it cannot show caves or separate floors underneath a roof.
+
+**Classic** stays top-down with the original two-neighbor relief. Switching
+changes projection immediately and recolors each cache progressively on ticks.
+If the shader cannot compile, the map and markers fall back to flat together.
+Check the last draw in `/atwoverlay perf` for `projection=CORNER` or
+`projection=EXPANDED` when angled, or `projection=FLAT` for the flat path.
 
 `MinimapTerrainTest.compareSamplingCost` measures the sampler on synthetic
 stone and sand chunks with the mapped 1.8.9 storage classes. The test report
