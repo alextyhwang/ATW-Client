@@ -23,10 +23,9 @@ ATW's Overlay combines several client-side visual training overlays:
   darker outline only where the player is behind world geometry. Normally
   visible fragments are left unchanged, and player-shaped NPCs are skipped when
   they are missing real network player info.
-- Minimap renders a top-left square HUD radar with nearby loaded players within
-  25 blocks as skin-head markers with team-colored borders, using the same
-  real-player filter as chams, over a simple top-down sample of already-loaded
-  blocks with subtle height-relief shadows.
+- Minimap renders nearby loaded players as skin heads with team-colored borders,
+  using the same real-player filter as chams. The square HUD map and expanded
+  circular map shade terrain from already-loaded blocks.
 - Invis Overlay draws a cyan body-shaped silhouette through blocks for loaded
   invisible players.
 
@@ -60,6 +59,7 @@ restart Minecraft afterward. See [../../MODS.md](../../MODS.md).
 - `/atwoverlay minimap`
 - `/atwoverlay bigmap`
 - `/atwoverlay terrain`
+- `/atwoverlay mapstyle [classic|diorama]`
 - `/atwoverlay perf`
 - `/atwoverlay perfreset`
 - `/atwoverlay invis`
@@ -94,6 +94,46 @@ preparations. Counters saturate; callbacks are not labelled frames. Exact class
 checks do not qualify Lunar-transformed `offset`/`expand` methods. Status therefore
 always says `liveQualified=false`. No FPS, ping, or hit benefit has been measured.
 See [experiment evidence](../../docs/PVP_TRAJECTORY_EXPERIMENT.md) for qualification limits.
+
+## Minimap motion
+
+Each HUD draw uses the world renderer's partial tick and live camera yaw. The
+same heading turns terrain, base zones, players and fireball directions. Only
+adaptive zoom eases between values. Player metadata and terrain stay on ticks.
+
+[MapWriter](https://github.com/daveyliam/mapwriter/blob/15cab7a02f6cd55e02f47eea10a1de85ffdba44f/src/main/java/mapwriter/map/MapRenderer.java#L60-L73)
+uses a shared map rotation with a fixed player arrow.
+[JustMap](https://github.com/Bulldog83/JustMap/blob/2495c511ef986310c97f0855d36404bf729ef187/src/main/java/ru/bulldog/justmap/client/render/FastMiniMapRenderer.java#L49-L74)
+passes the draw's rotation to its icons. Overlay applies those ideas with
+rotated texture coordinates and floating-point marker positions, keeping
+the HUD frame fixed. No upstream code was copied.
+
+## Minimap terrain
+
+Use `/atwoverlay mapstyle` to switch styles, or name a style explicitly.
+`/atwoverlay terrain` still toggles terrain visibility independently.
+Both `status` and `perf` show the selected style. Changes last for the session.
+Set the JVM option `-Datwoverlay.mapStyle=classic` to start in classic mode.
+
+**Diorama** is the default. It uses warmer highlights, cool fading shadows,
+darker corners and short south-facing cliff faces. The inspiration was
+[Dara Adedeji's Diorama](https://github.com/SunkenInTime/diorama) (MIT),
+especially its [lighting](https://github.com/SunkenInTime/diorama/blob/bcd44d0819c0802c3207b8a5d603dbb15b374ae7/src/main/java/dev/diorama/bake/Lighting.java)
+and [shared minimap turn](https://github.com/SunkenInTime/diorama/blob/bcd44d0819c0802c3207b8a5d603dbb15b374ae7/src/main/java/dev/diorama/MinimapHud.java#L249-L317).
+Overlay approximates depth in a top-down texture with its own height-based
+lighting. It keeps distances, marker positions and the map frame unchanged.
+**Classic** keeps the original two-neighbor relief. Both styles draw one
+cached terrain surface per frame. After a switch, colors update progressively
+as each cache gets time on client ticks.
+
+`MinimapTerrainTest.compareSamplingCost` measures the sampler on synthetic
+stone and sand chunks with the mapped 1.8.9 storage classes. The test report
+prints the median of nine runs per style after warmup, alternating the run
+order. Each phase averages 45 batches of 768 samples. Movement exposes one
+185-pixel column per batch. The test times ring movement separately and
+excludes uploads and HUD rendering. For a live comparison, let recoloring
+finish, run `/atwoverlay perfreset`, repeat the same route for each style
+and compare `/atwoverlay perf`.
 
 ## Rendering reference
 

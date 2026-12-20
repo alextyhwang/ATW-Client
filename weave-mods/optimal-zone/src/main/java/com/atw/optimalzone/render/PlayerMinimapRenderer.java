@@ -10,9 +10,9 @@ import net.minecraft.client.network.NetworkPlayerInfo;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.texture.ITextureObject;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.passive.EntityAnimal;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.projectile.EntityFireball;
-import net.minecraft.util.MathHelper;
 import net.minecraft.util.ResourceLocation;
 import net.weavemc.api.event.RenderGameOverlayEvent;
 import net.weavemc.api.event.TickEvent;
@@ -31,7 +31,6 @@ public class PlayerMinimapRenderer {
     private static final int INNER_PADDING = 2;
     private static final int EXPANDED_MAP_MAX_SIZE = 252;
     private static final int EXPANDED_MAP_SCREEN_MARGIN = 24;
-    private static final int EXPANDED_MAP_SEGMENTS = 128;
     private static final double MINIMAP_BLOCKS_PER_PIXEL = 1.5D;
     private static final double NEARBY_MINIMAP_BLOCKS_PER_PIXEL = 1.0D;
     private static final double CROWDED_MINIMAP_BLOCKS_PER_PIXEL = 0.75D;
@@ -67,9 +66,7 @@ public class PlayerMinimapRenderer {
     private static final int BASE_OUTER_ZONE_COLOR = 0xC8FFE066;
     private static final int BASE_INNER_ZONE_COLOR = 0xD8FF6060;
     private static final float BASE_ZONE_RING_THICKNESS = 1.35F;
-    private static final double NANOS_PER_CLIENT_TICK = 50000000.0D;
-    private static final float ROTATION_SMOOTHING_RESPONSE = 55.0F;
-    private static final float ROTATION_SNAP_DEGREES = 35.0F;
+    private static final OverlayColorResolver.Color VOID_COLOR = OverlayColorResolver.voidingPlayer();
     private static final int MARKER_OUTLINE_COLOR = 0xD0000000;
     private static final int PLAYER_FILTER_OK = 0;
     private static final int PLAYER_FILTER_NULL = 1;
@@ -95,13 +92,11 @@ public class PlayerMinimapRenderer {
     private int markerSnapshotCount;
     private int fireballSnapshotCount;
     private Object tickWorld;
-    private long lastClientTickNanos;
-    private boolean hasYawSamples;
-    private boolean hasSmoothedYaw;
-    private float previousTickYaw;
-    private float currentTickYaw;
-    private float smoothedYaw;
-    private long lastSmoothedYawNanos;
+    private ScaledResolution expandedResolution;
+    private int displayWidth;
+    private int displayHeight;
+    private int guiScale;
+    private boolean unicode;
     private double smoothedMinimapBlocksPerPixel = MINIMAP_BLOCKS_PER_PIXEL;
     private long lastZoomSmoothingNanos;
     private int adaptiveZoomCheckCountdown;
@@ -193,6 +188,14 @@ public class PlayerMinimapRenderer {
         return terrainManager.isTerrainEnabled();
     }
 
+    public String mapStyle() {
+        return terrainManager.mapStyle();
+    }
+
+    public void setDiorama(boolean enabled) {
+        terrainManager.setDiorama(enabled);
+    }
+
     public String performanceSummary() {
         return terrainManager.performanceSummary();
     }
@@ -271,35 +274,18 @@ public class PlayerMinimapRenderer {
                 terrainManager.reset();
             }
             tickWorld = null;
-            lastClientTickNanos = 0L;
-            hasYawSamples = false;
-            hasSmoothedYaw = false;
             resetAdaptiveZoom();
             clearPlayerTracking();
             return;
         }
 
-        Entity camera = cameraEntity(mc);
         if (tickWorld != mc.theWorld) {
             tickWorld = mc.theWorld;
             terrainManager.reset();
-            previousTickYaw = camera.rotationYaw;
-            currentTickYaw = camera.rotationYaw;
-            hasYawSamples = true;
-            hasSmoothedYaw = false;
             resetAdaptiveZoom();
             seedPlayerTracking(mc);
-        } else if (!hasYawSamples) {
-            previousTickYaw = camera.rotationYaw;
-            currentTickYaw = camera.rotationYaw;
-            hasYawSamples = true;
-            hasSmoothedYaw = false;
-        } else {
-            previousTickYaw = currentTickYaw;
-            currentTickYaw = camera.rotationYaw;
         }
 
-        lastClientTickNanos = System.nanoTime();
         recordLoadedPlayerSnapshot(mc);
         if (mod.shouldRenderMinimap()) {
             long adaptiveStartNanos = System.nanoTime();
@@ -338,24 +324,20 @@ public class PlayerMinimapRenderer {
         }
 
         Minecraft mc = Minecraft.getMinecraft();
-        if (mc == null || mc.thePlayer == null || mc.theWorld == null) {
+        // A world may change before its first snapshot tick. Never draw the previous world's map.
+        if (mc == null || mc.thePlayer == null || mc.theWorld == null || mc.theWorld != tickWorld) {
             return;
         }
 
-        long nowNanos = renderStartNanos;
-        float partialTicks = framePartialTicks(mc, event.getPartialTicks(), nowNanos);
+        float partialTicks = framePartialTicks(mc, event.getPartialTicks());
+        float yaw = cameraYaw(mc, partialTicks);
         resetCurrentRenderProfile();
 
         GL11.glPushAttrib(HUD_STATE_MASK);
         GL11.glPushMatrix();
         try {
             setupHudState();
-            drawMinimap(
-                    mc,
-                    partialTicks,
-                    smoothRenderYaw(renderYaw(mc, partialTicks), nowNanos),
-                    smoothMinimapBlocksPerPixel(nowNanos)
-            );
+            drawMinimap(mc, partialTicks, yaw, smoothMinimapBlocksPerPixel(renderStartNanos));
         } finally {
             GL11.glPopMatrix();
             GL11.glPopAttrib();
@@ -366,8 +348,8 @@ public class PlayerMinimapRenderer {
     }
 
     private void drawMinimap(Minecraft mc, float partialTicks, float yaw, double normalBlocksPerPixel) {
-        ScaledResolution resolution = new ScaledResolution(mc);
         boolean expanded = expandedMapOpen;
+        ScaledResolution resolution = expanded ? expandedResolution(mc) : null;
         float mapSize = expanded ? expandedMapSize(resolution) : MAP_SIZE;
         float left = expanded
                 ? (resolution.getScaledWidth() - mapSize) * 0.5F
@@ -454,76 +436,39 @@ public class PlayerMinimapRenderer {
         return Math.min(EXPANDED_MAP_MAX_SIZE, Math.min(availableWidth, availableHeight));
     }
 
-    private Entity cameraEntity(Minecraft mc) {
+    private ScaledResolution expandedResolution(Minecraft mc) {
+        if (expandedResolution == null || displayWidth != mc.displayWidth || displayHeight != mc.displayHeight
+                || guiScale != mc.gameSettings.guiScale || unicode != mc.isUnicode()) {
+            expandedResolution = new ScaledResolution(mc);
+            displayWidth = mc.displayWidth;
+            displayHeight = mc.displayHeight;
+            guiScale = mc.gameSettings.guiScale;
+            unicode = mc.isUnicode();
+        }
+        return expandedResolution;
+    }
+
+    static float framePartialTicks(Minecraft mc, float eventPartialTicks) {
+        // The timer supplies updateCameraAndRender's argument, including while paused.
+        float partialTicks = mc.timer == null ? eventPartialTicks : mc.timer.renderPartialTicks;
+        return Math.max(0.0F, Math.min(1.0F, partialTicks));
+    }
+
+    static float cameraYaw(Minecraft mc, float partialTicks) {
         Entity camera = mc.getRenderViewEntity();
-        return camera == null ? mc.thePlayer : camera;
-    }
-
-    private float framePartialTicks(Minecraft mc, float eventPartialTicks, long now) {
-        float timerPartialTicks = eventPartialTicks;
-        if (mc.timer != null) {
-            timerPartialTicks = mc.timer.renderPartialTicks;
+        if (camera == null) {
+            camera = mc.thePlayer;
         }
-
-        float frameClockPartialTicks = -1.0F;
-        if (lastClientTickNanos > 0L && tickWorld == mc.theWorld) {
-            frameClockPartialTicks = (float) ((now - lastClientTickNanos) / NANOS_PER_CLIENT_TICK);
+        // Match EntityRenderer.orientCamera. Entity.setAngles shifts BOTH endpoints
+        // by this frame's mouse delta. These are live fields, not saved tick samples.
+        float previous = camera.prevRotationYaw;
+        float current = camera.rotationYaw;
+        if (camera instanceof EntityAnimal animal) {
+            previous = animal.prevRotationYawHead;
+            current = animal.rotationYawHead;
         }
-
-        float partialTicks = frameClockPartialTicks >= 0.0F ? frameClockPartialTicks : timerPartialTicks;
-
-        if (partialTicks < 0.0F) {
-            return 0.0F;
-        }
-
-        if (partialTicks > 1.0F) {
-            return 1.0F;
-        }
-
-        return partialTicks;
-    }
-
-    private float renderYaw(Minecraft mc, float partialTicks) {
-        Entity camera = cameraEntity(mc);
-        float cameraYaw = camera.rotationYaw;
-        if (!hasYawSamples || tickWorld != mc.theWorld) {
-            return cameraYaw;
-        }
-
-        float cameraDeltaFromTick = MathHelper.wrapAngleTo180_float(cameraYaw - currentTickYaw);
-        if (Math.abs(cameraDeltaFromTick) > 0.001F) {
-            return cameraYaw;
-        }
-
-        float yawDeltaPerTick = MathHelper.wrapAngleTo180_float(currentTickYaw - previousTickYaw);
-        return currentTickYaw + yawDeltaPerTick * partialTicks;
-    }
-
-    private float smoothRenderYaw(float rawYaw, long nowNanos) {
-        if (!hasSmoothedYaw || lastSmoothedYawNanos <= 0L) {
-            smoothedYaw = rawYaw;
-            lastSmoothedYawNanos = nowNanos;
-            hasSmoothedYaw = true;
-            return rawYaw;
-        }
-
-        float yawDelta = MathHelper.wrapAngleTo180_float(rawYaw - smoothedYaw);
-        if (Math.abs(yawDelta) > ROTATION_SNAP_DEGREES) {
-            smoothedYaw = rawYaw;
-            lastSmoothedYawNanos = nowNanos;
-            return rawYaw;
-        }
-
-        float elapsedSeconds = (float) ((nowNanos - lastSmoothedYawNanos) / 1000000000.0D);
-        lastSmoothedYawNanos = nowNanos;
-        if (elapsedSeconds <= 0.0F) {
-            return smoothedYaw;
-        }
-
-        float alpha = 1.0F - (float) Math.exp(-ROTATION_SMOOTHING_RESPONSE * elapsedSeconds);
-        alpha = MathHelper.clamp_float(alpha, 0.0F, 1.0F);
-        smoothedYaw += yawDelta * alpha;
-        return smoothedYaw;
+        float yaw = previous + (current - previous) * partialTicks;
+        return mc.gameSettings.thirdPersonView == 2 ? yaw + 180.0F : yaw;
     }
 
     private void updateAdaptiveZoom(Minecraft mc) {
@@ -783,7 +728,7 @@ public class PlayerMinimapRenderer {
 
     private void drawPlayerHead(MarkerSnapshot marker, float centerX, float centerY, double heightDelta, boolean voiding) {
         OverlayColorResolver.Color markerColor = marker.color;
-        OverlayColorResolver.Color borderColor = voiding ? OverlayColorResolver.voidingPlayer() : markerColor;
+        OverlayColorResolver.Color borderColor = voiding ? VOID_COLOR : markerColor;
         float halfHead = PLAYER_HEAD_SIZE * 0.5F;
         float borderLeft = centerX - halfHead - PLAYER_HEAD_BORDER;
         float borderTop = centerY - halfHead - PLAYER_HEAD_BORDER;
@@ -800,7 +745,7 @@ public class PlayerMinimapRenderer {
 
         if (marker.skinTextureId <= 0) {
             currentFallbackHeads++;
-            drawColorRect(centerX - halfHead, centerY - halfHead, centerX + halfHead, centerY + halfHead, markerColor.darker(0.72F), 1.0F);
+            drawColorRect(centerX - halfHead, centerY - halfHead, centerX + halfHead, centerY + halfHead, marker.fallbackColor, 1.0F);
             drawHeightIndicator(centerX, centerY, halfHead, heightDelta, borderColor);
             return;
         }
@@ -915,11 +860,10 @@ public class PlayerMinimapRenderer {
         setColor(color);
         GL11.glBegin(GL11.GL_TRIANGLE_FAN);
         GL11.glVertex2f(centerX, centerY);
-        for (int segment = 0; segment <= EXPANDED_MAP_SEGMENTS; segment++) {
-            double angle = Math.PI * 2.0D * segment / EXPANDED_MAP_SEGMENTS;
+        for (int segment = 0; segment <= MinimapCircle.SEGMENTS; segment++) {
             GL11.glVertex2f(
-                    centerX + (float) Math.cos(angle) * radius,
-                    centerY + (float) Math.sin(angle) * radius
+                    centerX + MinimapCircle.x(segment) * radius,
+                    centerY + MinimapCircle.y(segment) * radius
             );
         }
         GL11.glEnd();
@@ -928,10 +872,9 @@ public class PlayerMinimapRenderer {
     private void drawCircleRing(float centerX, float centerY, float outerRadius, float innerRadius, int color) {
         setColor(color);
         GL11.glBegin(GL11.GL_TRIANGLE_STRIP);
-        for (int segment = 0; segment <= EXPANDED_MAP_SEGMENTS; segment++) {
-            double angle = Math.PI * 2.0D * segment / EXPANDED_MAP_SEGMENTS;
-            float cos = (float) Math.cos(angle);
-            float sin = (float) Math.sin(angle);
+        for (int segment = 0; segment <= MinimapCircle.SEGMENTS; segment++) {
+            float cos = MinimapCircle.x(segment);
+            float sin = MinimapCircle.y(segment);
             GL11.glVertex2f(centerX + cos * outerRadius, centerY + sin * outerRadius);
             GL11.glVertex2f(centerX + cos * innerRadius, centerY + sin * innerRadius);
         }
@@ -945,13 +888,11 @@ public class PlayerMinimapRenderer {
         float clipRadiusSquared = clipRadius * clipRadius;
         setColor(color);
         GL11.glBegin(GL11.GL_QUADS);
-        for (int segment = 0; segment < EXPANDED_MAP_SEGMENTS; segment++) {
-            double angle1 = Math.PI * 2.0D * segment / EXPANDED_MAP_SEGMENTS;
-            double angle2 = Math.PI * 2.0D * (segment + 1) / EXPANDED_MAP_SEGMENTS;
-            float cos1 = (float) Math.cos(angle1);
-            float sin1 = (float) Math.sin(angle1);
-            float cos2 = (float) Math.cos(angle2);
-            float sin2 = (float) Math.sin(angle2);
+        for (int segment = 0; segment < MinimapCircle.SEGMENTS; segment++) {
+            float cos1 = MinimapCircle.x(segment);
+            float sin1 = MinimapCircle.y(segment);
+            float cos2 = MinimapCircle.x(segment + 1);
+            float sin2 = MinimapCircle.y(segment + 1);
             float outerX1 = ringCenterX + cos1 * outerRadius;
             float outerY1 = ringCenterY + sin1 * outerRadius;
             float outerX2 = ringCenterX + cos2 * outerRadius;
@@ -1201,7 +1142,7 @@ public class PlayerMinimapRenderer {
 
     private double currentMarkerRadiusSquared(Minecraft mc) {
         boolean expanded = expandedMapOpen;
-        float mapSize = expanded ? expandedMapSize(new ScaledResolution(mc)) : MAP_SIZE;
+        float mapSize = expanded ? expandedMapSize(expandedResolution(mc)) : MAP_SIZE;
         float mapRadius = mapSize * 0.5F - INNER_PADDING;
         double blocksPerPixel = expanded ? EXPANDED_MAP_BLOCKS_PER_PIXEL : smoothedMinimapBlocksPerPixel;
         double markerRadiusPixels = expanded
@@ -1252,6 +1193,7 @@ public class PlayerMinimapRenderer {
         private double y;
         private double z;
         private OverlayColorResolver.Color color = OverlayColorResolver.fallback();
+        private OverlayColorResolver.Color fallbackColor;
         private int skinTextureId = -1;
         private boolean invisible;
 
@@ -1264,6 +1206,7 @@ public class PlayerMinimapRenderer {
             z = player.posZ;
             this.color = color;
             this.skinTextureId = skinTextureId;
+            this.fallbackColor = skinTextureId <= 0 ? color.darker(0.72F) : null;
             this.invisible = invisible;
         }
     }

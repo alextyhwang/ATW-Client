@@ -24,7 +24,6 @@ final class MinimapTerrainManager {
     private static final int TEXTURE_HALF_SIZE = TEXTURE_SIZE / 2;
     private static final int NORMAL_VISIBLE_HALF_SIZE = 92;
     private static final int EXPANDED_VISIBLE_HALF_SIZE = TEXTURE_HALF_SIZE - 2;
-    private static final int EXPANDED_MAP_SEGMENTS = 128;
     private static final double NORMAL_BLOCKS_PER_PIXEL = 1.5D;
     private static final double EXPANDED_BLOCKS_PER_PIXEL = 2.0D;
     private static final int NEAR_REFRESH_RADIUS = 24;
@@ -52,11 +51,6 @@ final class MinimapTerrainManager {
     private static final byte TERRAIN_UNLOADED = 3;
     private static final float RELIEF_SHADE_PER_BLOCK = 0.035F;
     private static final float RELIEF_SHADE_LIMIT = 0.16F;
-    private static final int COLUMN_UNLOADED = 0;
-    private static final int COLUMN_EMPTY = 1;
-    private static final int COLUMN_SOLID = 2;
-    private static final long COLUMN_UNLOADED_SAMPLE = packColumnSample(COLUMN_UNLOADED, -1, 0);
-    private static final long COLUMN_EMPTY_SAMPLE = packColumnSample(COLUMN_EMPTY, -1, 0);
 
     private final TerrainCache normalCache = new TerrainCache(NORMAL_BLOCKS_PER_PIXEL, NORMAL_VISIBLE_HALF_SIZE);
     private final TerrainCache expandedCache = new TerrainCache(EXPANDED_BLOCKS_PER_PIXEL, EXPANDED_VISIBLE_HALF_SIZE);
@@ -64,6 +58,7 @@ final class MinimapTerrainManager {
     private final UploadResult prewarmUploadResult = new UploadResult();
 
     private boolean terrainEnabled = true;
+    private boolean diorama = !"classic".equalsIgnoreCase(System.getProperty("atwoverlay.mapStyle"));
     private long performanceWindowStartNanos;
     private long hudRenderTotalNanos;
     private long hudRenderMaxNanos;
@@ -109,6 +104,18 @@ final class MinimapTerrainManager {
     boolean toggleTerrain() {
         terrainEnabled = !terrainEnabled;
         return terrainEnabled;
+    }
+
+    String mapStyle() {
+        return diorama ? "diorama" : "classic";
+    }
+
+    void setDiorama(boolean enabled) {
+        if (diorama != enabled) {
+            diorama = enabled;
+            normalCache.relightCursor = 0;
+            expandedCache.relightCursor = 0;
+        }
     }
 
     void reset() {
@@ -411,7 +418,7 @@ final class MinimapTerrainManager {
             prewarmUploadTickCount = 0;
         }
 
-        return summary;
+        return summary + " style=" + mapStyle();
     }
 
     private static double averageMillis(long totalNanos, int count) {
@@ -468,10 +475,9 @@ final class MinimapTerrainManager {
         GL11.glBegin(GL11.GL_TRIANGLE_FAN);
         setTerrainTexCoord(cache, 0.0F, 0.0F, localX, localZ, yawSin, yawCos, displayBlocksPerPixel);
         GL11.glVertex2f(centerX, centerY);
-        for (int segment = 0; segment <= EXPANDED_MAP_SEGMENTS; segment++) {
-            double angle = Math.PI * 2.0D * segment / EXPANDED_MAP_SEGMENTS;
-            float offsetX = (float) Math.cos(angle) * mapRadius;
-            float offsetY = (float) Math.sin(angle) * mapRadius;
+        for (int segment = 0; segment <= MinimapCircle.SEGMENTS; segment++) {
+            float offsetX = MinimapCircle.x(segment) * mapRadius;
+            float offsetY = MinimapCircle.y(segment) * mapRadius;
             setTerrainTexCoord(cache, offsetX, offsetY, localX, localZ, yawSin, yawCos, displayBlocksPerPixel);
             GL11.glVertex2f(centerX + offsetX, centerY + offsetY);
         }
@@ -504,7 +510,7 @@ final class MinimapTerrainManager {
         GL11.glTexCoord2d((textureX + 0.5D) / TEXTURE_SIZE, (textureY + 0.5D) / TEXTURE_SIZE);
     }
 
-    private static final class TerrainCache {
+    private final class TerrainCache {
         private static final int FOOTPRINT_CHUNK_CACHE_SIZE = 4;
 
         private final double blocksPerPixel;
@@ -532,6 +538,7 @@ final class MinimapTerrainManager {
         private int farRefreshCursor;
         private int refreshSelector;
         private int dirtyCount;
+        private int relightCursor = valid.length;
         private int footprintChunkCount;
         private int stableRefreshTicks;
         private boolean needsFullUpload;
@@ -548,15 +555,17 @@ final class MinimapTerrainManager {
         }
 
         private boolean canDraw() {
-            return texture != null && !failed;
+            return texture != null && world != null && !failed;
         }
 
         private boolean isWarm() {
-            return canDraw() && world != null && pendingTasks.isEmpty() && !needsFullUpload && dirtyCount == 0;
+            return canDraw() && !needsFullSpeedRefresh();
         }
 
         private void reset() {
             world = null;
+            relightCursor = valid.length;
+            Arrays.fill(footprintChunks, null);
             pendingTasks.clear();
             Arrays.fill(valid, false);
             Arrays.fill(dirty, false);
@@ -610,6 +619,7 @@ final class MinimapTerrainManager {
 
         private void initializeForWorld(World currentWorld, int targetCenterX, int targetCenterZ) {
             world = currentWorld;
+            relightCursor = valid.length;
             centerSampleX = targetCenterX;
             centerSampleZ = targetCenterZ;
             physicalBaseX = 0;
@@ -746,7 +756,8 @@ final class MinimapTerrainManager {
                         pixels[index] = VOID_COLOR;
                         markDirty(index);
                     }
-                    recomposeDependentPixels(sampleX, sampleZ);
+                    // This strip was outside the previous view, so no retained pixel
+                    // depended on it. setSample updates its neighbours once it arrives.
                 }
             }
             enqueueTask(minX, maxX, minZ, maxZ);
@@ -776,7 +787,8 @@ final class MinimapTerrainManager {
         }
 
         private boolean needsFullSpeedRefresh() {
-            return movedThisTick || needsFullUpload || dirtyCount > 0 || !pendingTasks.isEmpty();
+            return movedThisTick || needsFullUpload || dirtyCount > 0 || !pendingTasks.isEmpty()
+                    || relightCursor < valid.length;
         }
 
         private int idleBackoffTier() {
@@ -814,6 +826,9 @@ final class MinimapTerrainManager {
                 return packSampleResult(0, 0);
             }
 
+            if (relightCursor < valid.length) {
+                relightCachedTerrain(deadlineNanos, maxSamples);
+            }
             int samples = 0;
             int changed = 0;
             while (samples < maxSamples && System.nanoTime() < deadlineNanos) {
@@ -831,12 +846,32 @@ final class MinimapTerrainManager {
                         changed++;
                     }
                 } catch (Throwable throwable) {
+                    Arrays.fill(footprintChunks, null);
                     fail("sample", throwable);
                     break;
                 }
                 samples++;
             }
             return packSampleResult(samples, changed);
+        }
+
+        // A style switch reuses sampled heights and colours. Work in physical texture
+        // order so moving the ring during a switch can't skip a retained pixel.
+        private void relightCachedTerrain(long deadlineNanos, int maxSamples) {
+            long now = System.nanoTime();
+            long stop = now + (deadlineNanos - now) / 4;
+            int end = Math.min(valid.length, relightCursor + maxSamples * 2);
+            while (relightCursor < end && System.nanoTime() < stop) {
+                int batchEnd = Math.min(end, relightCursor + 32);
+                for (; relightCursor < batchEnd; relightCursor++) {
+                    if (sampleKinds[relightCursor] != TERRAIN_SOLID) {
+                        continue;
+                    }
+                    int x = floorMod(relightCursor % TEXTURE_SIZE - physicalBaseX, TEXTURE_SIZE);
+                    int z = floorMod(relightCursor / TEXTURE_SIZE - physicalBaseZ, TEXTURE_SIZE);
+                    recomposePixel(centerSampleX + x - TEXTURE_HALF_SIZE, centerSampleZ + z - TEXTURE_HALF_SIZE, false);
+                }
+            }
         }
 
         private long nextSampleCoordinate() {
@@ -885,76 +920,58 @@ final class MinimapTerrainManager {
             int startBlockZ = MathHelper.floor_double(centerBlockZ - (footprintSize - 1) * 0.5D);
             footprintChunkCount = 0;
 
-            boolean hasBestSample = false;
+            // Find the top of the footprint before resolving biome tint or colour.
+            // The first column still wins ties, including one-block bridges.
+            Chunk bestChunk = null;
             int bestSurfaceY = -1;
-            int bestBaseRgb = 0;
+            int bestX = 0;
+            int bestZ = 0;
             boolean sawLoadedColumn = false;
             for (int offsetZ = 0; offsetZ < footprintSize; offsetZ++) {
+                int blockZ = startBlockZ + offsetZ;
                 for (int offsetX = 0; offsetX < footprintSize; offsetX++) {
-                    long sample = terrainColumnSample(
-                            currentWorld,
-                            startBlockX + offsetX,
-                            startBlockZ + offsetZ,
-                            topRepairScan
-                    );
-                    int kind = columnKind(sample);
-                    if (kind == COLUMN_UNLOADED) {
+                    int blockX = startBlockX + offsetX;
+                    Chunk chunk = footprintChunk(currentWorld, blockX >> 4, blockZ >> 4);
+                    if (chunk == null) {
                         continue;
                     }
                     sawLoadedColumn = true;
-                    if (kind == COLUMN_SOLID) {
-                        int surfaceY = columnSurfaceY(sample);
-                        if (!hasBestSample || surfaceY > bestSurfaceY) {
-                            hasBestSample = true;
-                            bestSurfaceY = surfaceY;
-                            bestBaseRgb = columnBaseRgb(sample);
-                        }
+                    int x = blockX & 15;
+                    int z = blockZ & 15;
+                    int surfaceY = surfaceYAtOrBelow(chunk, x, z, chunk.getHeightValue(x, z) - 1);
+                    if (surfaceY < 0 && topRepairScan) {
+                        surfaceY = highestStoredSurfaceY(chunk, x, z);
+                    }
+                    if (surfaceY > bestSurfaceY) {
+                        bestChunk = chunk;
+                        bestSurfaceY = surfaceY;
+                        bestX = blockX;
+                        bestZ = blockZ;
                     }
                 }
             }
+            Arrays.fill(footprintChunks, 0, footprintChunkCount, null);
 
-            if (hasBestSample) {
-                return setSample(sampleX, sampleZ, TERRAIN_SOLID, bestSurfaceY, bestBaseRgb);
-            } else if (sawLoadedColumn) {
-                return setSample(sampleX, sampleZ, TERRAIN_VOID, -1, 0);
-            } else {
-                return setSample(sampleX, sampleZ, TERRAIN_UNLOADED, -1, 0);
+            if (bestChunk == null) {
+                return setSample(sampleX, sampleZ, sawLoadedColumn ? TERRAIN_VOID : TERRAIN_UNLOADED, -1, 0);
             }
+            IBlockState state = directBlockState(bestChunk, bestX & 15, bestSurfaceY, bestZ & 15);
+            int rgb = surfaceColor(currentWorld, state, bestX, bestSurfaceY, bestZ);
+            return setSample(sampleX, sampleZ, TERRAIN_SOLID, bestSurfaceY, shadeTerrain(rgb, bestSurfaceY));
         }
 
-        private long terrainColumnSample(World currentWorld, int blockX, int blockZ, boolean topRepairScan) {
-            Chunk chunk = footprintChunk(currentWorld, blockX >> 4, blockZ >> 4);
-            if (chunk == null) {
-                return COLUMN_UNLOADED_SAMPLE;
-            }
-
-            int localX = blockX & 15;
-            int localZ = blockZ & 15;
-            int surfaceY = chunk.getHeightValue(localX, localZ) - 1;
-            surfaceY = surfaceYAtOrBelow(chunk, localX, localZ, surfaceY);
-            if (surfaceY < 0 && topRepairScan) {
-                surfaceY = highestStoredSurfaceY(chunk, localX, localZ);
-            }
-            if (surfaceY < 0) {
-                return COLUMN_EMPTY_SAMPLE;
-            }
-            IBlockState state = directBlockState(chunk, localX, surfaceY, localZ);
-
+        private int surfaceColor(World currentWorld, IBlockState state, int blockX, int surfaceY, int blockZ) {
             Block block = state.getBlock();
             Material material = block.getMaterial();
-            int rgb;
             if (material == Material.water
                     || material == Material.grass
                     || material == Material.leaves
                     || material == Material.plants
                     || material == Material.vine) {
-                rgb = block.colorMultiplier(currentWorld, surfacePos.set(blockX, surfaceY, blockZ), 0);
-            } else {
-                MapColor mapColor = block.getMapColor(state);
-                rgb = mapColor == null || mapColor == MapColor.airColor ? UNKNOWN_BLOCK_COLOR : mapColor.colorValue;
+                return block.colorMultiplier(currentWorld, surfacePos.set(blockX, surfaceY, blockZ), 0);
             }
-
-            return packColumnSample(COLUMN_SOLID, surfaceY, shadeTerrain(rgb, surfaceY));
+            MapColor mapColor = block.getMapColor(state);
+            return mapColor == null || mapColor == MapColor.airColor ? UNKNOWN_BLOCK_COLOR : mapColor.colorValue;
         }
 
         private int highestStoredSurfaceY(Chunk chunk, int localX, int localZ) {
@@ -1030,13 +1047,13 @@ final class MinimapTerrainManager {
 
         private boolean setSample(int sampleX, int sampleZ, byte kind, int surfaceY, int baseRgb) {
             int index = physicalIndex(sampleX, sampleZ);
-            boolean changed = !valid[index]
+            boolean fresh = !valid[index];
+            boolean changed = fresh
                     || sampleKinds[index] != kind
                     || surfaceHeights[index] != surfaceY
                     || baseRgbs[index] != baseRgb;
 
             if (!changed) {
-                valid[index] = true;
                 return false;
             }
 
@@ -1044,34 +1061,43 @@ final class MinimapTerrainManager {
             surfaceHeights[index] = surfaceY;
             baseRgbs[index] = baseRgb;
             valid[index] = true;
-            recomposePixel(sampleX, sampleZ);
-            recomposeDependentPixels(sampleX, sampleZ);
+            recomposePixel(sampleX, sampleZ, false);
+            recomposeDependentPixels(sampleX, sampleZ, fresh && dirty[index]);
             return true;
         }
 
-        private void recomposeDependentPixels(int sampleX, int sampleZ) {
-            recomposePixel(sampleX - 1, sampleZ);
-            recomposePixel(sampleX, sampleZ - 1);
+        private void recomposeDependentPixels(int sampleX, int sampleZ, boolean newStrip) {
+            if (diorama) {
+                // Include the short lighting footprint in the incoming strip's dirty
+                // rectangle. Otherwise every break in a shadow can cost an upload.
+                // Edits to existing samples still mark only changed colours.
+                for (int distance = 1; distance <= 3; distance++) {
+                    recomposePixel(sampleX + distance, sampleZ, newStrip);
+                    recomposePixel(sampleX, sampleZ + distance, newStrip);
+                }
+            } else {
+                recomposePixel(sampleX - 1, sampleZ, false);
+                recomposePixel(sampleX, sampleZ - 1, false);
+            }
         }
 
-        private void recomposePixel(int sampleX, int sampleZ) {
+        private void recomposePixel(int sampleX, int sampleZ, boolean includeInStrip) {
             if (!isWithinVisibleRange(sampleX, sampleZ)) {
                 return;
             }
 
             int index = physicalIndex(sampleX, sampleZ);
+            if (!valid[index]) {
+                return;
+            }
             int color = composedColor(sampleX, sampleZ, index);
-            if (pixels[index] != color) {
+            if (includeInStrip || pixels[index] != color) {
                 pixels[index] = color;
                 markDirty(index);
             }
         }
 
         private int composedColor(int sampleX, int sampleZ, int index) {
-            if (!valid[index]) {
-                return VOID_COLOR;
-            }
-
             byte kind = sampleKinds[index];
             if (kind == TERRAIN_VOID) {
                 return VOID_COLOR;
@@ -1083,17 +1109,58 @@ final class MinimapTerrainManager {
                 return VOID_COLOR;
             }
 
+            if (diorama) {
+                return 0xF0000000 | dioramaColor(sampleX, sampleZ, index);
+            }
             float relief = terrainRelief(sampleX, sampleZ, surfaceHeights[index]);
             return 0xF0000000 | applyRelief(baseRgbs[index], relief);
         }
 
+        private int dioramaColor(int x, int z, int index) {
+            int y = surfaceHeights[index];
+            // Compress the south-facing wall into at most three texels of lower ground.
+            // Stop at the first gap so voids and unloaded columns never acquire faces.
+            int north = 0;
+            int face = 0;
+            int wallRgb = 0;
+            for (int distance = 1; distance <= 3; distance++) {
+                int source = solidIndex(x, z - distance);
+                if (source < 0) break;
+                int rise = surfaceHeights[source] - y;
+                if (distance == 1) north = rise;
+                if (rise >= 3 + (distance - 1) * 6) {
+                    face = distance;
+                    wallRgb = baseRgbs[source];
+                    break;
+                }
+            }
+            int west = solidIndex(x - 1, z);
+            int west2 = west < 0 ? -1 : solidIndex(x - 2, z);
+            int west3 = west2 < 0 ? -1 : solidIndex(x - 3, z);
+            return DioramaLighting.shade(baseRgbs[index], north,
+                    west < 0 ? 0 : surfaceHeights[west] - y,
+                    west2 < 0 ? 0 : surfaceHeights[west2] - y,
+                    west3 < 0 ? 0 : surfaceHeights[west3] - y,
+                    face, wallRgb);
+        }
+
+        private int solidIndex(int x, int z) {
+            if (!isWithinVisibleRange(x, z)) {
+                return -1;
+            }
+            int index = physicalIndex(x, z);
+            return valid[index] && sampleKinds[index] == TERRAIN_SOLID ? index : -1;
+        }
+
         private float terrainRelief(int sampleX, int sampleZ, int surfaceY) {
             float heightDelta = 0.0F;
-            if (isSolidSample(sampleX + 1, sampleZ)) {
-                heightDelta += surfaceY - surfaceHeights[physicalIndex(sampleX + 1, sampleZ)];
+            int east = solidIndex(sampleX + 1, sampleZ);
+            int south = solidIndex(sampleX, sampleZ + 1);
+            if (east >= 0) {
+                heightDelta += surfaceY - surfaceHeights[east];
             }
-            if (isSolidSample(sampleX, sampleZ + 1)) {
-                heightDelta += surfaceY - surfaceHeights[physicalIndex(sampleX, sampleZ + 1)];
+            if (south >= 0) {
+                heightDelta += surfaceY - surfaceHeights[south];
             }
 
             return MathHelper.clamp_float(
@@ -1101,15 +1168,6 @@ final class MinimapTerrainManager {
                     -RELIEF_SHADE_LIMIT,
                     RELIEF_SHADE_LIMIT
             );
-        }
-
-        private boolean isSolidSample(int sampleX, int sampleZ) {
-            if (!isWithinVisibleRange(sampleX, sampleZ)) {
-                return false;
-            }
-
-            int index = physicalIndex(sampleX, sampleZ);
-            return valid[index] && sampleKinds[index] == TERRAIN_SOLID;
         }
 
         private int applyRelief(int rgb, float relief) {
@@ -1131,14 +1189,9 @@ final class MinimapTerrainManager {
         }
 
         private int physicalIndex(int sampleX, int sampleZ) {
-            int textureX = floorMod(
-                    physicalBaseX + sampleX - (centerSampleX - TEXTURE_HALF_SIZE),
-                    TEXTURE_SIZE
-            );
-            int textureZ = floorMod(
-                    physicalBaseZ + sampleZ - (centerSampleZ - TEXTURE_HALF_SIZE),
-                    TEXTURE_SIZE
-            );
+            // The power-of-two ring wraps negative coordinates with the same mask.
+            int textureX = (physicalBaseX + sampleX - centerSampleX + TEXTURE_HALF_SIZE) & (TEXTURE_SIZE - 1);
+            int textureZ = (physicalBaseZ + sampleZ - centerSampleZ + TEXTURE_HALF_SIZE) & (TEXTURE_SIZE - 1);
             return textureZ * TEXTURE_SIZE + textureX;
         }
 
@@ -1281,24 +1334,6 @@ final class MinimapTerrainManager {
             rectangles = 0;
             fullUploads = 0;
         }
-    }
-
-    private static long packColumnSample(int kind, int surfaceY, int baseRgb) {
-        return ((long) kind << 40)
-                | ((long) (surfaceY & 0xFFFF) << 24)
-                | (baseRgb & 0xFFFFFFL);
-    }
-
-    private static int columnKind(long sample) {
-        return (int) (sample >>> 40);
-    }
-
-    private static int columnSurfaceY(long sample) {
-        return (int) ((sample >>> 24) & 0xFFFFL);
-    }
-
-    private static int columnBaseRgb(long sample) {
-        return (int) (sample & 0xFFFFFFL);
     }
 
     private static long packSampleResult(int samples, int changed) {
