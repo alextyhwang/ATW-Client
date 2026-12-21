@@ -152,9 +152,17 @@ the direct super call can report a successful draw to the outer method.
 `ATW_GPU_BODY=0` restores Lunar's textured draws. The older CPU stream remains
 opt-in with `ATW_BODY_BATCH=1`. Non-Zink launches keep the original defaults.
 
-The stencil resolve draws opposite-winding outline and fill quads with
-independent stencil references. Clipped bounds or an unsupported camera use
-the original two covers. Set `ATW_DUAL_RESOLVE=0` to force that fallback.
+The stencil resolve draws the outline and fill with opposite windings and
+independent stencil references. On Zink, a vertex shader generates both
+rectangles as a single strip in eye space. The fixed-function fragment
+stage still applies the lightmap, alpha test and blending. Look for
+`GPU stencil color resolve` in the log. The shader requires OpenGL 4.0
+compatibility, the default active texture unit, no display-list recording
+and no bound program pipeline. Unsupported states use the original pair
+of immediate-mode quads. A shader failure keeps that path for the current
+context. Set `ATW_SHADER_RESOLVE=0` before launch to use the quads.
+Clipped bounds or an unsupported camera use the original two separate
+covers. Set `ATW_DUAL_RESOLVE=0` to force that fallback.
 
 Zink enables width reuse at Lunar's Adventure label call. Override it with
 `ATW_NAME_WIDTH=0` or `1` before starting the game.
@@ -169,6 +177,25 @@ formatted text from equal immutable Adventure components and clears the table
 on world unload. A direct background quad requires a recognized Lunar layout,
 an idle untranslated buffer and no shader program. Unsupported cases keep
 the corresponding original call.
+
+Lunar asks for a second display component only to check if the player's
+name is empty. On Zink, `ATW_FAST_LABEL_ROOT` checks the live team-formatted
+name directly for standard remote players. The hook must recognize the
+display method, both client subclasses and the exact use of the result.
+Empty names, custom teams or incompatible code keep the original check.
+The visible label, scoreboard and badge still use Lunar's live data.
+Look for `Using live team text for Lunar label root` in the log.
+Use `ATW_FAST_LABEL_ROOT=0` to turn off just this shortcut.
+
+Zink also reuses Lunar's first conversion to an immutable Adventure text
+component before label events. The 512-slot cache requires the same world,
+local and remote ticks, player object, UUID, name, team-formatted text and
+hover type. World unload releases the references. Unsupported display or
+hover methods keep Lunar's conversion. Events and both text draws still run.
+Look for `Reusing Lunar label bridge` or set `ATW_CACHE_LABEL_BRIDGE=0`
+to disable reuse. With `ATW_LAB_DISPOSABLE=1` and `ATW_LAB_VERIFY_BRIDGE=1`,
+the original conversion runs on every hit for comparison. A mismatch
+disables the cache for the session.
 
 See the [player rendering measurements](../../../docs/research/PLAYER_RENDERING_360.md).
 

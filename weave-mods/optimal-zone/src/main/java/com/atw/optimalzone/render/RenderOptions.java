@@ -8,7 +8,10 @@ public final class RenderOptions {
     public static final boolean INSTANCED_MASK = enabled("ATW_INSTANCED_MASK", ZINK);
     public static final boolean JOIN_SKIN = enabled("ATW_JOIN_SKIN", ZINK);
     public static final boolean DUAL_RESOLVE = enabled("ATW_DUAL_RESOLVE", ZINK);
+    public static final boolean SHADER_RESOLVE = enabled("ATW_SHADER_RESOLVE", ZINK);
     public static final boolean FAST_LABELS = enabled("ATW_FAST_LABELS", ZINK);
+    public static final boolean FAST_LABEL_ROOT = enabled("ATW_FAST_LABEL_ROOT", ZINK);
+    public static final boolean CACHE_LABEL_BRIDGE = enabled("ATW_CACHE_LABEL_BRIDGE", ZINK);
     public static final boolean FAST_TERRAIN = enabled("ATW_FAST_TERRAIN", false);
 
     private RenderOptions() {}

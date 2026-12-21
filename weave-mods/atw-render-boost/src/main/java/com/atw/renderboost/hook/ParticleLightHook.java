@@ -14,7 +14,7 @@ public final class ParticleLightHook extends Hook {
     public ParticleLightHook() { super(ENTITY, EFFECT); }
 
     @Override public void transform(ClassNode node, AssemblerConfig config) {
-        if (!"1".equals(System.getenv("ATW_PARTICLE_LIGHT"))) return;
+        if (!HookSupport.zinkFeature("ATW_PARTICLE_LIGHT")) return;
         boolean active = patch(node);
         if (active) config.computeFrames();
         System.out.println("[ATW Render Boost] Light hook " + node.name + (active ? " ready" : " unavailable"));

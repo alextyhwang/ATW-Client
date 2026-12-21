@@ -16,13 +16,26 @@ public final class FastLabelHook extends Hook implements Opcodes {
     private static final String COLOR = "net/kyori/adventure/text/format/TextColor";
 
     public FastLabelHook() {
-        super(RENDER + "entity/RendererLivingEntity");
+        super(RENDER + "entity/RendererLivingEntity", LabelRootHook.PLAYER, LabelRootHook.CLIENT,
+                LabelRootHook.REMOTE, LabelBridgeHook.LIVING, LabelBridgeHook.ENTITY);
     }
 
     @Override public void transform(ClassNode node, AssemblerConfig config) {
-        if (!RenderOptions.FAST_LABELS) return;
+        if (!node.name.equals(RENDER + "entity/RendererLivingEntity")) {
+            if (RenderOptions.FAST_LABEL_ROOT || RenderOptions.CACHE_LABEL_BRIDGE) LabelRootHook.mark(node);
+            if (RenderOptions.CACHE_LABEL_BRIDGE) LabelBridgeHook.mark(node);
+            return;
+        }
         for (MethodNode m : node.methods) {
-            if (m.name.endsWith("impl$drawLabel") && m.desc.equals(
+            if (RenderOptions.CACHE_LABEL_BRIDGE && LabelBridgeHook.install(m)) {
+                config.computeFrames();
+                System.out.println("[ATW Overlay] Installed Lunar label bridge cache");
+            }
+            if (RenderOptions.FAST_LABEL_ROOT && LabelRootHook.install(m)) {
+                config.computeFrames();
+                System.out.println("[ATW Overlay] Installed Lunar label root check");
+            }
+            if (RenderOptions.FAST_LABELS && m.name.endsWith("impl$drawLabel") && m.desc.equals(
                     "(Lnet/minecraft/entity/EntityLivingBase;Lnet/kyori/adventure/text/TextComponent;DDDZ)D")
                     && install(m)) {
                 if (format(m)) System.out.println("[ATW Overlay] Installed Lunar label formatting cache");
@@ -183,6 +196,12 @@ public final class FastLabelHook extends Hook implements Opcodes {
         boolean call(String owner, String name, String desc) {
             return take() instanceof MethodInsnNode n && n.owner.equals(owner)
                     && n.name.equals(name) && n.desc.equals(desc);
+        }
+        boolean call(int opcode, String owner, String name, String desc) {
+            return call(owner, name, desc) && current.getOpcode() == opcode;
+        }
+        boolean type(int opcode, String name) {
+            return take() instanceof TypeInsnNode n && n.getOpcode() == opcode && n.desc.equals(name);
         }
     }
 }

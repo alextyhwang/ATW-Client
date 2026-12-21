@@ -34,6 +34,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include "rendercore_win.h"
 #endif
 
 #ifdef Q_OS_WIN
@@ -160,6 +161,38 @@ static void appendLauncherLog(const QString& line) {
         logFile.write((line + QStringLiteral("\n")).toUtf8());
     }
 }
+
+#ifdef Q_OS_WIN
+void OfflineLauncher::scheduleRenderCore() {
+    if (!process || process->state() != QProcess::Running || process->processId() != launchedPid)
+        return;
+    // Hold the original child object for both callbacks. A PID alone could
+    // identify another application after the game exits.
+    const auto pid = static_cast<DWORD>(launchedPid);
+    const HANDLE child = OpenProcess(PROCESS_QUERY_INFORMATION | SYNCHRONIZE, FALSE, pid);
+    if (!child)
+        return;
+    const std::shared_ptr<void> game(child, CloseHandle);
+    if (GetProcessId(game.get()) != pid)
+        return;
+    const DWORD_PTR core = RenderCore::measuredCore();
+    if (!core)
+        return;
+
+    // Lunar names its client thread during startup. Check again for workers
+    // created during world loading. No monitoring remains in the frame loop.
+    for (int delay : {16000, 35000}) {
+        QTimer::singleShot(delay, process, [game, core] {
+            const int count = RenderCore::apply(game.get(), core);
+            if (count >= 0)
+                appendLauncherLog(QStringLiteral("[RenderCore] Client thread on CPU 6, core mask 0x%1, %2 workers moved.")
+                                      .arg(qulonglong(core), 0, 16).arg(count));
+            else
+                appendLauncherLog(QStringLiteral("[RenderCore] Skipped affinity pass."));
+        });
+    }
+}
+#endif
 
 // The game opens at the saved --width/--height. A size as large as the screen
 // (for example 2560x1440 copied from the owner's monitor) opens maximized or

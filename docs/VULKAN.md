@@ -9,6 +9,16 @@ translates the existing desktop OpenGL calls into Vulkan. This keeps the
 Lunar rendering hooks in place. No Fabric or additional gameplay mod is
 needed. The normal shortcut still uses the original Java directory and driver.
 
+On the tested Windows Ryzen 7 7800X3D with eight physical cores and
+16 logical processors, the Lunar Vulkan launcher assigns the Java
+`Client thread` to logical CPU 6. It moves unrestricted game workers
+off that physical core and its SMT sibling. The two startup passes
+use the OS topology and the launched child's handle. They leave other
+processes, power plans and global CPU settings alone. A different CPU,
+an unexpected layout or an already restricted process keeps Windows
+scheduling. Look for `[RenderCore]` in the launcher log. Set
+`ATW_RENDER_CORE=0` before launch to disable both passes.
+
 This option targets Windows x64 with NVIDIA Vulkan. Build `atw-launch` first.
 Setup uses Python 3.12 and 7-Zip, verifies the [Mesa Windows release](https://github.com/pal1000/mesa-dist-win/releases/tag/26.3.2)
 and both extracted DLLs, and refuses to overwrite existing files.
@@ -318,15 +328,17 @@ when comparing different index buffers.
 
 Both spread trials exceeded 360 FPS on average, with about 13.6% of
 frames over budget. The front trials missed the budget on every frame.
-Even the faster front control needs to shed about 1.38 ms per frame
-to average 360 FPS. For a live comparison, use the multiplayer logger's
+The faster front control needed to shed about 1.38 ms per frame
+to average 360 FPS. The [later combined tests](research/PLAYER_RENDERING_360.md#production-runs-at-1440p)
+use the same front workload. For a live comparison, use the multiplayer logger's
 `drawsPerFrame` alongside the loaded player count. The December live
 session predates this counter. No uncapped server result was obtained.
 
 The controls retain the previously qualified Zink optimizations. The
 new light cache matched the first 101,178 checked hits in a separate
-comparison, but did not improve the crowded run. It stays opt-in via
-`ATW_PARTICLE_LIGHT=1`. Comparing whole stencil vertex buffers found
+comparison, but did not improve that early crowded run. Later paired
+trials with grouped particles favored reuse. Zink now enables it by
+default. Set `ATW_PARTICLE_LIGHT=0` to turn it off. Comparing whole stencil vertex buffers found
 no identical uploads and was removed. Requesting `mesa_glthread=true`
 did not show a gain, and driver acceptance was unverified. Small differences
 between runs cannot establish an improvement. No change to defaults removes

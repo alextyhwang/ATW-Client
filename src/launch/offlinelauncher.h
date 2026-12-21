@@ -18,6 +18,9 @@ public:
 
     bool launch();
     bool launchVulkan();
+#ifdef Q_OS_WIN
+    void scheduleRenderCore();
+#endif
     // Skips accounts.json and starts with the offline "0" token.
     void setOfflineMode(bool offline) { offlineMode = offline; }
     bool isProcessRunning() const;

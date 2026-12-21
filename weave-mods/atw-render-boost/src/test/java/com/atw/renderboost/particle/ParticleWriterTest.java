@@ -7,6 +7,30 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ParticleWriterTest {
+    @Test void groupedStoreMatchesFourPackedCornersIncludingAdjacentBytesAndCursor() {
+        ByteBuffer actual = ByteBuffer.allocateDirect(336).order(ByteOrder.LITTLE_ENDIAN);
+        ByteBuffer expected = ByteBuffer.allocate(336).order(ByteOrder.LITTLE_ENDIAN);
+        Random r = new Random(104);
+        float[] v = new float[20];
+        for (int n = 0; n < 1024; n++) {
+            for (int i = 0; i < v.length; i++) v[i] = r.nextFloat() * 20f - 10f;
+            v[n % v.length] = -0f;
+            float red = r.nextFloat() * 3, green = -r.nextFloat(), blue = r.nextFloat(), alpha = r.nextFloat();
+            int sky = r.nextInt(), block = r.nextInt();
+            int offset = 112 * (n % 3);
+            for (int i = 0; i < 4; i++) {
+                int base = i * 5;
+                ParticleWriter.pack(expected, offset + i * 28, v[base], v[base+1], v[base+2], v[base+3], v[base+4],
+                        red, green, blue, alpha, sky, block);
+            }
+            ParticleWriter.packQuad(actual, offset, v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9],
+                    v[10], v[11], v[12], v[13], v[14], v[15], v[16], v[17], v[18], v[19],
+                    ParticleWriter.colorLight(red, green, blue, alpha, sky, block));
+            assertEquals(0, actual.position());
+            assertEquals(expected, actual);
+        }
+    }
+
     @Test void wideStoresMatchTheExistingWriterAcrossQuadAlignmentAndColorRanges() {
         ByteBuffer actual = ByteBuffer.allocateDirect(112).order(ByteOrder.LITTLE_ENDIAN);
         ByteBuffer expected = ByteBuffer.allocate(112).order(ByteOrder.LITTLE_ENDIAN);

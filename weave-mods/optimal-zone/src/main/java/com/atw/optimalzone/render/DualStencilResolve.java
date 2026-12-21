@@ -4,14 +4,39 @@ import net.minecraft.client.renderer.ActiveRenderInfo;
 import net.minecraft.client.renderer.GlStateManager;
 import net.weavemc.api.event.RenderLivingEvent;
 import org.lwjgl.BufferUtils;
+import org.lwjgl.opengl.ContextCapabilities;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL20;
+import org.lwjgl.opengl.GL30;
+import org.lwjgl.opengl.GL41;
 import org.lwjgl.opengl.GLContext;
 
 import java.nio.FloatBuffer;
 
-/** Experimental fixed-function resolve. Enter with culling off and both faces set to outline. */
+/** Enter with program zero, culling off and both stencil faces set to outline. */
 final class DualStencilResolve {
+    // The caller supplies the outline via gl_Color. Keep Lunar's lightmap and
+    // fixed-function fragment stage, including alpha testing and blending.
+    private static final String VERTEX = """
+            #version 400 compatibility
+            uniform vec4 bounds;
+            uniform float depth;
+            uniform vec4 fill;
+            void main() {
+                // BL BR TL TR, TR BR TL BL. The repeated TR joins opposite
+                // windings with two degenerate triangles, so colors never mix.
+                int bit = 1 << gl_VertexID;
+                float x = (bit & 0x3a) == 0 ? bounds.x : bounds.z;
+                float y = (bit & 0x5c) == 0 ? bounds.y : bounds.w;
+                gl_Position = gl_ProjectionMatrix * vec4(x, y, depth, 1);
+                gl_FrontColor = gl_BackColor = gl_VertexID < 4 ? gl_Color : fill;
+                gl_TexCoord[1] = gl_TextureMatrix[1] * gl_MultiTexCoord1;
+            }
+            """;
+    private static ContextCapabilities context;
+    private static int program, vao, boundsLocation, depthLocation, fillLocation;
+    private static boolean shaderFailed;
     private static final FloatBuffer MATRIX = BufferUtils.createFloatBuffer(16);
     private static final float[] VIEW = new float[16];
     private static Object camera;
@@ -27,6 +52,13 @@ final class DualStencilResolve {
         // including a third-person view. Use its identity, never its numerical position.
         Object current = ActiveRenderInfo.getPosition();
         if (current == null) return false;
+        ContextCapabilities caps = GLContext.getCapabilities();
+        if (context != caps) {
+            context = caps;
+            camera = null;
+            program = vao = 0;
+            shaderFailed = false;
+        }
         if (current != camera) {
             camera = current;
             usable = prepareView();
@@ -56,6 +88,32 @@ final class DualStencilResolve {
         // The original outline reference and color are already live. The caller's
         // normal glStencilFunc restore resets both faces, including the fill side.
         GL20.glStencilFuncSeparate(fillFace, GL11.GL_EQUAL, fillRef, 0xFF);
+        if (RenderOptions.SHADER_RESOLVE && caps.OpenGL40 && !shaderFailed
+                && GL11.glGetInteger(GL11.GL_LIST_INDEX) == 0
+                && GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE) == GL13.GL_TEXTURE0
+                && (!(caps.OpenGL41 || caps.GL_ARB_separate_shader_objects)
+                    || GL11.glGetInteger(GL41.GL_PROGRAM_PIPELINE_BINDING) == 0)) {
+            try {
+                if (program == 0) compile();
+                int previous = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
+                try {
+                    GL30.glBindVertexArray(vao);
+                    GL20.glUseProgram(program);
+                    GL20.glUniform4f(boundsLocation, l, b, r, t);
+                    GL20.glUniform1f(depthLocation, -d);
+                    GL20.glUniform4f(fillLocation, fill.red, fill.green, fill.blue, alpha);
+                    GL11.glDrawArrays(GL11.GL_TRIANGLE_STRIP, 0, 8);
+                    return true;
+                } finally {
+                    GL20.glUseProgram(0);
+                    GL30.glBindVertexArray(previous);
+                    GlStateManager.resetColor();
+                }
+            } catch (RuntimeException | LinkageError error) {
+                shaderFailed = true;
+                System.out.println("[ATW Overlay] Stencil resolve shader disabled: " + error.getMessage());
+            }
+        }
         GL11.glPushMatrix();
         try {
             GL11.glLoadIdentity();
@@ -75,6 +133,33 @@ final class DualStencilResolve {
             GlStateManager.resetColor();
         }
         return true;
+    }
+
+    private static void compile() {
+        int shader = GL20.glCreateShader(GL20.GL_VERTEX_SHADER);
+        int candidate = GL20.glCreateProgram();
+        try {
+            GL20.glShaderSource(shader, VERTEX);
+            GL20.glCompileShader(shader);
+            if (GL20.glGetShaderi(shader, GL20.GL_COMPILE_STATUS) == 0)
+                throw new IllegalStateException(GL20.glGetShaderInfoLog(shader, 512));
+            GL20.glAttachShader(candidate, shader);
+            GL20.glLinkProgram(candidate);
+            if (GL20.glGetProgrami(candidate, GL20.GL_LINK_STATUS) == 0)
+                throw new IllegalStateException(GL20.glGetProgramInfoLog(candidate, 512));
+            boundsLocation = GL20.glGetUniformLocation(candidate, "bounds");
+            depthLocation = GL20.glGetUniformLocation(candidate, "depth");
+            fillLocation = GL20.glGetUniformLocation(candidate, "fill");
+            if (boundsLocation < 0 || depthLocation < 0 || fillLocation < 0)
+                throw new IllegalStateException("missing stencil resolve uniform");
+            vao = GL30.glGenVertexArrays();
+            if (vao == 0) throw new IllegalStateException("stencil resolve array allocation");
+            program = candidate;
+            System.out.println("[ATW Overlay] GPU stencil color resolve");
+        } finally {
+            if (program == 0) GL20.glDeleteProgram(candidate);
+            GL20.glDeleteShader(shader);
+        }
     }
 
     private static boolean prepareView() {

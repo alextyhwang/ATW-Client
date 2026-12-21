@@ -44,16 +44,24 @@ for the frame budget counts, current Vulkan evidence and Metal test path.
   uses static GPU meshes, joined compatible skin draws and cached Lunar
   nametag widths on Zink. [Instanced player masks](docs/research/PLAYER_RENDERING_360.md#sustained-comparison-and-installation)
   gained about 2.1% in two sustained comparisons within the same process.
-  Separate launches were inconclusive. The 80-player front scene is still
-  above the 2.778 ms frame budget.
+  Separate launches were inconclusive.
+- The [combined Zink tests](docs/research/PLAYER_RENDERING_360.md#production-runs-at-1440p)
+  use grouped particle vertices, per-pass light reuse, a shader for team
+  colors and two shortcuts for Lunar nametags. On the measured Windows
+  Ryzen 7 7800X3D, the Vulkan launcher also moves game workers off the
+  client thread's core. Other CPU models keep their prior scheduling.
+  The offline test averages **362.7 FPS** with 80 simulated players
+  and 2,000 particles per frame at 1440p. Some frames exceed 2.778 ms.
+  Live multiplayer remains unmeasured with these changes. The temporary
+  override used in the lab leaves the regular 237 FPS limit intact.
 
 ## Experiments remain OFF
 
 The [360 FPS investigation](docs/VULKAN.md#360-fps-investigation) measured
 the same 80 loaded players at different camera angles with a temporary
 driver override. The spread scene averaged over 360 FPS, while drawing all
-80 in front averaged 233.8–240.6 FPS. The new particle light cache stays
-off. The multiplayer logger now records player render events per frame
+80 in front averaged 233.8–240.6 FPS. The multiplayer logger
+records player render events per frame
 and intervals over 1/360 second separately from loaded population.
 
 Terrain VAO, glyph geometry, GL error polling, reverse encoding, forward hover,

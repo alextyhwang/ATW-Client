@@ -26,20 +26,27 @@ Use `-Datw.renderboost.uniqueChunks=false` to leave the method unchanged.
 
 ### Windows Lunar Vulkan
 
-The Zink launcher selects two optimizations through its child process
-environment. Ordinary launches keep the original paths. Set either switch
+The Zink launcher selects optimizations through its child process
+environment. Ordinary launches keep the original paths. Set a switch
 to `0` to disable that feature for a diagnostic launch or `1` to force it
 on for comparison. Restart after changing switches.
 
 - `ATW_PACKED_PARTICLES` writes the four ordinary EntityFX billboard
   vertices directly into Minecraft's existing particle batch. The original
-  camera math, lighting, texture coordinates, colors and end-of-vertex
-  callbacks still execute. The hook requires a recognized instruction
+  camera math, lighting, texture coordinates and colors still apply.
+  The hook requires a recognized instruction
   sequence, an unshifted 28-byte format and compatible buffer state.
-  Unknown formats and specialized paths keep Minecraft's writer. Check
-  for `Packed particle vertices active` after entering a world.
+  Unknown formats and specialized paths keep Minecraft's writer.
+- `ATW_QUAD_PARTICLES` defaults on under Zink with packed particles.
+  It packs four corners into one buffer and combines vertex accounting
+  only when the shader-off path has no callbacks and the int view has
+  enough room to avoid growth. The fourth completion runs the original
+  cursor reset. Changed bytecode or insufficient capacity keeps all four
+  completions. Look for `Grouped particle quads active` or set
+  `ATW_QUAD_PARTICLES=0` to restore `Packed particle vertices active`.
 - `ATW_FAST_PARTICLES=1` opts into an experimental variant of the packed
-  writer. It requires `ATW_PACKED_PARTICLES` to be active. For standard
+  writer. It takes precedence over grouped quads and requires
+  `ATW_PACKED_PARTICLES` to be active. For standard
   billboards with identical color fields and light locals on all corners,
   it packs color and light once per quad and writes each vertex with four
   buffer stores. Each vertex still calls `endVertex`. The Lunar cancellation
@@ -51,9 +58,11 @@ on for comparison. Restart after changing switches.
   image classes and nonstandard region requests use `getRGB`. Upload
   order and texture lifetime are unchanged. Check for `Fast texture read active`.
 
-### Particle light experiment
+### Particle light reuse
 
-`ATW_PARTICLE_LIGHT=1` enables a separate experiment, off by default.
+Zink enables this independently of the vertex writer. Use
+`ATW_PARTICLE_LIGHT=0` to disable it, or `1` to opt in on other drivers.
+Look for `Particle light reuse active` on the first hit.
 During one particle pass the render thread can reuse a combined light value
 for the same block in the same client world. Each particle still computes
 its own brightness and checks whether the block is loaded. Nonzero minimum

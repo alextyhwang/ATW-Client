@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.vertex.VertexFormat;
 /** Reuse the current particle batch. All camera, animation and lighting math stays in EntityFX. */
 public final class ParticleWriter {
     private static boolean reported;
+    private static boolean reportedQuad;
 
     private ParticleWriter() {}
 
@@ -40,10 +41,6 @@ public final class ParticleWriter {
     }
 
     public static long colorLight(float red, float green, float blue, float alpha, int sky, int block) {
-        if (!reported) {
-            reported = true;
-            System.out.println("[ATW Render Boost] Fast particle vertices active");
-        }
         int rgba = ((int)(red * 255f) & 255) | (((int)(green * 255f) & 255) << 8)
                 | (((int)(blue * 255f) & 255) << 16) | ((int)(alpha * 255f) << 24);
         return (rgba & 0xffffffffL) | ((block & 65535L) << 32) | ((long)sky << 48);
@@ -52,6 +49,38 @@ public final class ParticleWriter {
     public static void emitWide(WorldRenderer renderer, float x, float y, float z, float u, float v, long colorLight) {
         packWide(renderer.getByteBuffer(), renderer.getVertexCount() * 28, x, y, z, u, v, colorLight);
         renderer.endVertex();
+        if (!reported) {
+            reported = true;
+            System.out.println("[ATW Render Boost] Fast particle vertices active");
+        }
+    }
+
+    // eligible has already established the byte limit, vertex alignment and shader state.
+    // Absolute writes never advance the int view used by growBuffer.
+    public static boolean canCommitQuad(WorldRenderer renderer) {
+        return renderer instanceof ParticleBufferAccess.Quad && renderer.getVertexFormat().getIntegerSize() == 7
+                && ((ParticleBufferAccess.Quad)renderer).atwboost$remainingInts() >= 7;
+    }
+
+    public static void emitQuad(WorldRenderer renderer,
+            float x0, float y0, float z0, float u0, float v0, float x1, float y1, float z1, float u1, float v1,
+            float x2, float y2, float z2, float u2, float v2, float x3, float y3, float z3, float u3, float v3, long lit) {
+        packQuad(renderer.getByteBuffer(), renderer.getVertexCount() * 28,
+                x0, y0, z0, u0, v0, x1, y1, z1, u1, v1, x2, y2, z2, u2, v2, x3, y3, z3, u3, v3, lit);
+        ((ParticleBufferAccess.Quad)renderer).atwboost$commitQuad();
+        if (!reportedQuad) {
+            reportedQuad = true;
+            System.out.println("[ATW Render Boost] Grouped particle quads active");
+        }
+    }
+
+    static void packQuad(ByteBuffer bytes, int offset,
+            float x0, float y0, float z0, float u0, float v0, float x1, float y1, float z1, float u1, float v1,
+            float x2, float y2, float z2, float u2, float v2, float x3, float y3, float z3, float u3, float v3, long lit) {
+        packWide(bytes, offset, x0, y0, z0, u0, v0, lit);
+        packWide(bytes, offset + 28, x1, y1, z1, u1, v1, lit);
+        packWide(bytes, offset + 56, x2, y2, z2, u2, v2, lit);
+        packWide(bytes, offset + 84, x3, y3, z3, u3, v3, lit);
     }
 
     static void packWide(ByteBuffer bytes, int offset, float x, float y, float z, float u, float v, long colorLight) {

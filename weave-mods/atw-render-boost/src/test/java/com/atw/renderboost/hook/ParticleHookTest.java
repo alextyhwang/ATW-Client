@@ -77,6 +77,93 @@ class ParticleHookTest {
         assertEquals(4, fallback);
     }
 
+    @Test void quadWriterRetainsThePackedAndOriginalBranchesAfterOneBrightnessRead() throws Exception {
+        ClassNode node = read("particle/EntityFX");
+        assertTrue(ParticleHook.patchBillboard(node, false, true));
+        assertFalse(ParticleHook.patchBillboard(node, false, true));
+        MethodNode render = method(node, "renderParticle");
+        new Analyzer<>(new BasicVerifier()).analyze(node.name, render);
+        assertEquals(1, calls(render, "getBrightnessForRender"));
+        assertEquals(1, calls(render, "canCommitQuad"));
+        assertEquals(1, calls(render, "colorLight"));
+        assertEquals(1, calls(render, "emitQuad"));
+        assertEquals(4, calls(render, "emit"));
+        assertEquals(4, calls(render, "endVertex"));
+    }
+
+    @Test void onlyKnownCompletionAndGrowthChecksCanBeCombined() throws Exception {
+        ClassNode renderer = optifineBuilder();
+        assertTrue(ParticleHook.addGuard(renderer, true));
+        MethodNode commit = method(renderer, "atwboost$commitQuad");
+        assertEquals(1, calls(commit, "endVertex"));
+        assertEquals(ICONST_3, commit.instructions.get(3).getOpcode());
+        for (MethodNode m : renderer.methods) if (m.name.startsWith("atwboost$"))
+            new Analyzer<>(new BasicVerifier()).analyze(renderer.name, m);
+
+        for (String name : new String[]{"endVertex", "growBuffer"}) {
+            ClassNode changed = optifineBuilder();
+            method(changed, name).instructions.insert(
+                    new MethodInsnNode(INVOKESTATIC, "other/Mod", "callback", "()V", false));
+            assertTrue(ParticleHook.addGuard(changed, true));
+            assertFalse(changed.methods.stream().anyMatch(m -> "atwboost$commitQuad".equals(m.name)));
+            assertEquals(1, calls(method(changed, name), "callback"));
+        }
+        renderer = optifineBuilder();
+        assertTrue(ParticleHook.addGuard(renderer, false));
+        assertFalse(renderer.methods.stream().anyMatch(m -> "atwboost$commitQuad".equals(m.name)));
+    }
+
+    private static MethodNode method(ClassNode owner, String name) {
+        return owner.methods.stream().filter(m -> name.equals(m.name)).findFirst().get();
+    }
+
+    private static int calls(MethodNode method, String name) {
+        int count = 0;
+        for (AbstractInsnNode n : method.instructions)
+            if (n instanceof MethodInsnNode && name.equals(((MethodInsnNode)n).name)) ++count;
+        return count;
+    }
+
+    // Build the known OptiFine capacity branch and index reset on the public MCP fixture.
+    private static ClassNode optifineBuilder() throws Exception {
+        ClassNode node = read("renderer/WorldRenderer");
+        String format = "net/minecraft/client/renderer/vertex/VertexFormat";
+        String element = "Lnet/minecraft/client/renderer/vertex/VertexFormatElement;";
+        MethodNode grow = method(node, "growBuffer");
+        for (AbstractInsnNode n : grow.instructions) {
+            if (n.getOpcode() == IF_ICMPGT) {
+                LabelNode enough = new LabelNode();
+                grow.instructions.insertBefore(n, new JumpInsnNode(IF_ICMPLE, enough));
+                grow.instructions.set(n, new JumpInsnNode(GOTO, ((JumpInsnNode)n).label));
+                grow.instructions.add(enough);
+                grow.instructions.add(new InsnNode(RETURN));
+                break;
+            }
+        }
+        InsnList reset = new InsnList();
+        reset.add(new VarInsnNode(ALOAD, 0));
+        reset.add(new InsnNode(ICONST_0));
+        reset.add(new FieldInsnNode(PUTFIELD, node.name, "vertexFormatIndex", "I"));
+        reset.add(new VarInsnNode(ALOAD, 0));
+        reset.add(new VarInsnNode(ALOAD, 0));
+        reset.add(new FieldInsnNode(GETFIELD, node.name, "vertexFormat", "L" + format + ";"));
+        reset.add(new VarInsnNode(ALOAD, 0));
+        reset.add(new FieldInsnNode(GETFIELD, node.name, "vertexFormatIndex", "I"));
+        reset.add(new MethodInsnNode(INVOKEVIRTUAL, format, "getElement", "(I)" + element, false));
+        reset.add(new FieldInsnNode(PUTFIELD, node.name, "vertexFormatElement", element));
+        reset.add(new MethodInsnNode(INVOKESTATIC, "net/optifine/Config", "isShaders", "()Z", false));
+        LabelNode done = new LabelNode();
+        reset.add(new JumpInsnNode(IFEQ, done));
+        reset.add(new MethodInsnNode(INVOKESTATIC, "other/Mod", "shaderCallback", "()V", false));
+        reset.add(done);
+        InsnList end = method(node, "endVertex").instructions;
+        for (AbstractInsnNode n : end) if (n.getOpcode() == RETURN) {
+            end.insertBefore(n, reset);
+            break;
+        }
+        return node;
+    }
+
     @Test void unknownVertexSideEffectsLeaveOriginalMethodIntact() throws Exception {
         ClassNode node = read("particle/EntityFX");
         MethodNode render = node.methods.stream().filter(m -> "renderParticle".equals(m.name)).findFirst().get();

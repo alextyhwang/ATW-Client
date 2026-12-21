@@ -1,12 +1,16 @@
 # Where 1.8.9 spends time drawing players
 
-December 20, 2026 · Windows · Lunar 1.8.9 · OptiFine · Weave 1.4.1 · Java 17 · Mesa Zink · NVIDIA RTX 4070
+December 20–21, 2026 · Windows · Lunar 1.8.9 · OptiFine · Weave 1.4.1 · Java 17 · Mesa Zink · NVIDIA RTX 4070
+
+**December 21 result.** The [installed defaults](#production-runs-at-1440p)
+averaged **362.7 FPS** across three uncapped 30-second offline runs.
+The regular NVIDIA profile still limits play to 237 FPS.
 
 ## Goal and decision
 
-Average 360 FPS at 2560 × 1440 with 12 chunks, the ATW pack, all nine mods, 80 nearby players and 2,000 particles. Keep normal skins, armor, equipment, cosmetics, labels, the minimap and the exact through-wall silhouette. Preserve motion interpolation, depth order and callbacks. A frame has **2.778 ms**. The faster [uncapped front control](../VULKAN.md#360-fps-investigation) took 4.156 ms on average. It needs to lose **1.38 ms**, roughly 17 µs per player if the whole gain comes from drawing 80 players. Report p99 and missed budgets separately from the mean.
+Average 360 FPS at 2560 × 1440 with 12 chunks, the ATW pack, all nine mods, 80 nearby players and 2,000 particles. Keep normal skins, armor, equipment, cosmetics, labels, the minimap and the exact through-wall silhouette. Preserve motion interpolation, depth order and callbacks. A frame has **2.778 ms**. The faster [uncapped front control](../VULKAN.md#360-fps-investigation) took 4.156 ms on average. That baseline needed to lose **1.38 ms**, roughly 17 µs per player if the whole gain comes from drawing 80 players. Report p99 and missed budgets separately from the mean.
 
-**Start with the mask that ATW builds for each player.** Measure a second change inside the ordinary textured body draw. Keep the surrounding Lunar renderer. Removing chams altogether gets close to the budget in this test, but it loses a required feature. Making the mask cheaper will recover only part of the measured difference. The measurements below informed the [implementation and qualification](#implementation-and-qualification) at the end of this report.
+**Initial approach.** Start with the mask that ATW builds for each player. Measure a second change inside the ordinary textured body draw. Keep the surrounding Lunar renderer. Removing chams altogether gets close to the budget in this test, but it loses a required feature. Making the mask cheaper will recover only part of the measured difference. The measurements below informed the [implementation and qualification](#implementation-and-qualification) at the end of this report.
 
 ## What the 1.8.9 code actually does
 
@@ -545,3 +549,120 @@ library check](https://github.com/chaotic-cx/mesa-mirror/blob/mesa-26.3.2/src/ga
 pass either way. This does not establish the actual pipeline selected
 for each shader. The fastest process averaged 3.124 ms, still about
 0.347 ms over budget. Its result cannot be attributed to a driver change.
+
+### Color resolve, particles and display names
+
+These trials continued on the same 80-player front scene with normal
+priority, all nine mods, the ATW pack, 12 chunks, 2,000 billboards and
+presentation at 2560 × 1440. The new baseline used instanced masks.
+The first separate 30-second control averaged 283.7 FPS with p99
+7.930 ms. To reduce launch noise the trials below used four five-second
+blocks per path in the same JVM. Each row compares a single change with
+its own control. The repeats reverse all eight blocks.
+
+| Candidate | Control FPS | Trial FPS | Control p99 ms | Trial p99 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Vertex shader for the two stencil colors | 298.67 | 314.37 | 6.333 | 5.615 |
+| Color shader repeat | 311.29 | 333.77 | 5.399 | 4.690 |
+| Four particle vertices per writer call | 307.24 | 326.55 | 6.015 | 4.704 |
+| Grouped writer repeat | 299.61 | 321.99 | 5.537 | 4.787 |
+| Reuse component matcher result | 308.76 | 309.89 | 5.470 | 6.202 |
+| Reuse first Adventure conversion within a tick | 314.54 | 314.88 | 4.923 | 5.315 |
+| Skip redundant display component for empty check | 285.93 | 296.02 | 6.771 | 6.427 |
+| Display component repeat | 289.88 | 311.95 | 5.910 | 4.917 |
+
+The shader won seven of eight adjacent pairs, the grouped writer eight
+and the display-name shortcut six. The matcher was dropped. The Adventure conversion alone
+was inconclusive and was retested with the other changes below. A separate 30-second run of the two rendering
+prototypes together produced 9,829 frames at 327.6 FPS, p50 2.890 ms,
+p95 4.250 ms and p99 4.927 ms. Only 217 intervals met the 360 FPS budget.
+
+Correctness checks ran outside scoring. The original and shader-based
+team-color resolves matched across 318,965 affected pixels, then 352,393
+with the particle prototype present. The integrated resolve matched
+329,911 pixels across 32 nonempty comparisons with zero residual stencil
+samples. The particle prototype compared 100,000 quads with the old
+writer in the game. All bytes and vertex counts matched. The name
+shortcut checked more than a million live calls against the original
+display text without a mismatch in the synthetic scene.
+
+
+### Scheduling and combined tests on the 7800X3D
+
+In the same alternating test, reserving one physical core for the client
+thread won all eight adjacent pairs. The tests used normal priority,
+the new shader and grouped particles, with the original label conversions.
+
+| Pass | Windows FPS | Reserved FPS | Windows p50 / p95 / p99 ms | Reserved p50 / p95 / p99 ms |
+| --- | ---: | ---: | --- | --- |
+| First | 308.11 | 335.38 | 2.999 / 4.656 / 5.567 | 2.889 / 4.141 / 4.448 |
+| Reversed | 311.34 | 333.50 | 2.988 / 4.574 / 5.572 | 2.901 / 4.169 / 4.446 |
+
+The Windows Lunar Vulkan launcher now checks the CPU model and topology.
+At 16 and 35 seconds it assigns the client thread to CPU 6 and excludes
+both siblings from unrestricted workers in that game. The second pass
+covers workers created during startup. Set `ATW_RENDER_CORE=0` to skip
+both passes. There is no priority change or per-frame polling.
+
+With the display-name shortcut, the integrated renderer reached 332.3 FPS.
+The prototype adding the Adventure cache reached 354.8 FPS. A diagnostic
+flight recording attributed 198 of 751 particle stack samples to chunk
+lookup. This motivated retesting the existing per-pass light cache.
+The prototype with light reuse reached 368.3 FPS (11,049 frames).
+These are separate launches and cannot isolate individual gains.
+
+In a separate verification run, the production hooks compared at least
+1,048,576 immutable label conversions and 101,178 particle light hits
+against Lunar. No mismatches were logged. The verification paths return
+the original results and are excluded from timing.
+
+### Production runs at 1440p
+
+Every launch used the same normal-priority Windows client, 15 seconds of
+warmup and a 30-second measurement with the front camera moving. The lab
+checks player draws, particle count and display updates every frame. Each
+frame included 80 simulated players, 2,000 billboards, the ATW pack and
+12 chunks. The client used all nine regular mods plus the disposable probe.
+The temporary driver override applied only to the test executable. FPS
+counts client frames with presentation enabled. It does not measure monitor
+scanout, network activity or live Hypixel frame times.
+
+| Light reuse in launch order | Frames | FPS | p50 ms | p95 ms | p99 ms | Over 2.778 ms | Over 4.167 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Off | 11,127 | 370.9 | 2.585 | 3.965 | 4.421 | 1,017 | 253 |
+| On | 10,742 | 358.1 | 2.674 | 4.167 | 4.593 | 1,476 | 538 |
+| On | 10,953 | 365.1 | 2.630 | 4.076 | 4.468 | 1,128 | 425 |
+| Off | 10,785 | 359.5 | 2.672 | 4.096 | 4.499 | 1,603 | 414 |
+| On, confirmation | 10,945 | 364.8 | 2.628 | 4.045 | 4.429 | 1,187 | 312 |
+
+The three unflagged runs of the installed configuration produced 32,640
+frames in about 90 seconds, **362.7 FPS** overall. Of those intervals,
+3,791 (11.6%) exceeded the 360 FPS budget and 1,275 (3.9%) exceeded the
+240 FPS budget. The two longest stalls were 41.854 and 43.448 ms.
+There was one frame above 25 ms in each of those runs.
+
+The first two launches per path averaged 365.2 FPS without light reuse
+and 361.6 with it. To check this against launch variance, a disposable
+build alternated the light lookup and direct world call within a single
+process. Both paths retained the light hook and pass bookkeeping. Each
+used four five-second blocks. The reverse order repeated the comparison.
+
+| Paired test | Direct FPS | Cache FPS | Direct p99 ms | Cache p99 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Direct first | 353.09 | 362.15 | 4.734 | 4.569 |
+| Cache first | 361.18 | 365.91 | 4.524 | 4.415 |
+
+Light reuse won six of eight adjacent pairs and improved pooled p99 in
+both orders. Keep it on for Zink. The gain is small compared to variation
+across launches. Set `ATW_PARTICLE_LIGHT=0` for custom lighting that
+changes during the particle pass. Other independent opt-outs are
+`ATW_QUAD_PARTICLES=0`, `ATW_SHADER_RESOLVE=0`, `ATW_CACHE_LABEL_BRIDGE=0`,
+`ATW_FAST_LABEL_ROOT=0` and `ATW_RENDER_CORE=0`.
+
+The pinned Windows installation matches the tested SHA-256 values.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Vulkan launcher | `BCFA6539C02E8F6035B1FCC69FD596364F8DA1A33454FAB7B8A68B5B0EB98853` |
+| Overlay | `7E7EA26BE23B3AC62D42516A5227C18796B9E4DFC929710C0F41E3F5E6E9AA23` |
+| Render Boost | `CAC25D979595F2715DAE63D2FFEBDBDBDBBAF4524ED09FFE368B77E669084654` |

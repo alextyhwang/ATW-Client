@@ -404,6 +404,11 @@ int main(int argc, char *argv[]) {
         config.initialMemory = config.maximumMemory;
 
     OfflineLauncher launcher(config, parser.isSet(assetIndexOption), parser.value(assetIndexOption), &app);
+#ifdef Q_OS_WIN
+    if (parser.isSet(lunarVulkanOption) && qgetenv("ATW_RENDER_CORE") != "0")
+        QObject::connect(&launcher, &OfflineLauncher::processStarted,
+                         &launcher, &OfflineLauncher::scheduleRenderCore);
+#endif
     QObject::connect(&launcher, &OfflineLauncher::error, [&app](const QString& message) {
         QDir().mkpath(FS::getLunarLogsPath());
         QFile logFile(FS::combinePaths(FS::getLunarLogsPath(), QStringLiteral("main.log")));

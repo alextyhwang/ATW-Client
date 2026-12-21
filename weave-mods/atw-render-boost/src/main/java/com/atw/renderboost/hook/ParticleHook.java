@@ -20,12 +20,17 @@ public final class ParticleHook extends Hook {
     @Override public void transform(ClassNode node, AssemblerConfig config) {
         if (!HookSupport.zinkFeature("ATW_PACKED_PARTICLES")) return;
         boolean wide = "1".equals(System.getenv("ATW_FAST_PARTICLES"));
-        boolean ok = WR.equals(node.name) ? addGuard(node) : FX.equals(node.name) && patchBillboard(node, wide);
+        boolean quad = !wide && HookSupport.zinkFeature("ATW_QUAD_PARTICLES");
+        boolean ok = WR.equals(node.name) ? addGuard(node, quad) : FX.equals(node.name) && patchBillboard(node, wide, quad);
         if (ok) config.computeFrames();
         System.out.println("[ATW Render Boost] Particle hook " + node.name + (ok ? " ready" : " unavailable"));
     }
 
     static boolean addGuard(ClassNode node) {
+        return addGuard(node, false);
+    }
+
+    static boolean addGuard(ClassNode node, boolean quad) {
         if (node.interfaces.contains(ACCESS)) return false;
         MethodNode guard = new MethodNode(ACC_PUBLIC | ACC_SYNTHETIC, "atwboost$particleReady", "()Z", null, null);
         LabelNode reject = new LabelNode();
@@ -75,6 +80,7 @@ public final class ParticleHook extends Hook {
         guard.maxLocals = 1;
         node.methods.add(guard);
         node.interfaces.add(ACCESS);
+        if (quad) ParticleQuadGuard.install(node, shaders);
         return true;
     }
 
@@ -83,6 +89,10 @@ public final class ParticleHook extends Hook {
     }
 
     static boolean patchBillboard(ClassNode node, boolean wide) {
+        return patchBillboard(node, wide, false);
+    }
+
+    static boolean patchBillboard(ClassNode node, boolean wide, boolean quad) {
         for (MethodNode method : node.methods) {
             if (!"renderParticle".equals(method.name) || !method.desc.equals("(" + BUFFER + "Lnet/minecraft/entity/Entity;FFFFFF)V")) continue;
             AbstractInsnNode start = null;
@@ -100,9 +110,6 @@ public final class ParticleHook extends Hook {
             if (start == null) return false;
             LabelNode original = new LabelNode(), done = new LabelNode();
             InsnList fast = new InsnList();
-            fast.add(new VarInsnNode(ALOAD, 1));
-            fast.add(new MethodInsnNode(INVOKESTATIC, WRITER, "eligible", "(" + BUFFER + ")Z", false));
-            fast.add(new JumpInsnNode(IFEQ, original));
             int callIndex = 0, loads = 0;
             for (AbstractInsnNode i = start; i != null; i = i.getNext()) {
                 int op = i.getOpcode();
@@ -115,7 +122,17 @@ public final class ParticleHook extends Hook {
                     fast.add(new MethodInsnNode(INVOKESTATIC, WRITER, "emit", "(" + BUFFER + "DDDDDFFFFII)V", false));
                     if (callIndex == 20) {
                         if (loads != 4) return false;
-                        if (wide && specialize(fast, method.maxLocals)) method.maxLocals += 2;
+                        InsnList head = new InsnList();
+                        head.add(new VarInsnNode(ALOAD, 1));
+                        head.add(new MethodInsnNode(INVOKESTATIC, WRITER, "eligible", "(" + BUFFER + ")Z", false));
+                        head.add(new JumpInsnNode(IFEQ, original));
+                        if (wide && specialize(fast, method.maxLocals, false)) method.maxLocals += 2;
+                        else if (quad && addQuad(head, fast, method.maxLocals, done)) {
+                            method.maxLocals += 2;
+                            // Up to three previous sets of five floats remain on the stack.
+                            method.maxStack = Math.max(20, method.maxStack) + 15;
+                        }
+                        fast.insert(head);
                         fast.add(new JumpInsnNode(GOTO, done));
                         fast.add(original);
                         method.instructions.insertBefore(start, fast);
@@ -135,9 +152,23 @@ public final class ParticleHook extends Hook {
         return false;
     }
 
+    private static boolean addQuad(InsnList head, InsnList packed, int slot, LabelNode done) {
+        InsnList quad = new InsnList();
+        for (AbstractInsnNode insn : packed) quad.add(insn.clone(null));
+        if (!specialize(quad, slot, true)) return false;
+        LabelNode separate = new LabelNode();
+        head.add(new VarInsnNode(ALOAD, 1));
+        head.add(new MethodInsnNode(INVOKESTATIC, WRITER, "canCommitQuad", "(" + BUFFER + ")Z", false));
+        head.add(new JumpInsnNode(IFEQ, separate));
+        head.add(quad);
+        head.add(new JumpInsnNode(GOTO, done));
+        head.add(separate);
+        return true;
+    }
+
     // Operate only on the detached, already validated fast branch. For the standard quad
     // all four colors come from this particle and both light values are unchanged locals.
-    private static boolean specialize(InsnList fast, int slot) {
+    private static boolean specialize(InsnList fast, int slot, boolean quad) {
         MethodInsnNode[] emits = new MethodInsnNode[4];
         String[] fields = {"particleRed", "particleGreen", "particleBlue", "particleAlpha"};
         int[] light = new int[2];
@@ -166,7 +197,9 @@ public final class ParticleHook extends Hook {
             emits[count++] = (MethodInsnNode)i;
         }
         if (count != 4) return false;
-        for (AbstractInsnNode i : fast.toArray()) if (i.getOpcode() == F2D) fast.remove(i);
+        for (AbstractInsnNode i : fast.toArray()) {
+            if (i.getOpcode() == F2D || (quad && i != fast.getFirst() && rendererLoad(i))) fast.remove(i);
+        }
         for (MethodInsnNode emit : emits) {
             if (emit == emits[0]) {
                 fast.insertBefore(emit, new MethodInsnNode(INVOKESTATIC, WRITER, "colorLight", "(FFFFII)J", false));
@@ -174,9 +207,13 @@ public final class ParticleHook extends Hook {
             } else {
                 for (int n = 0; n < 10; ++n) fast.remove(emit.getPrevious());
             }
-            fast.insertBefore(emit, new VarInsnNode(LLOAD, slot));
-            emit.name = "emitWide";
-            emit.desc = "(" + BUFFER + "FFFFFJ)V";
+            if (quad && emit != emits[3]) {
+                fast.remove(emit);
+            } else {
+                fast.insertBefore(emit, new VarInsnNode(LLOAD, slot));
+                emit.name = quad ? "emitQuad" : "emitWide";
+                emit.desc = "(" + BUFFER + (quad ? "FFFFFFFFFFFFFFFFFFFF" : "FFFFF") + "J)V";
+            }
         }
         return true;
     }
