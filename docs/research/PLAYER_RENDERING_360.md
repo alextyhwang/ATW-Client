@@ -520,3 +520,28 @@ SHA-256 is `1014C01F268EB4D538BC1B24DB27E594D803514AE6AA4DEBDA8CDBD553FB34E6`.
 All nine regular jars matched between the restored lab and pinned client.
 Only the lab had the probe. The temporary NVIDIA profile was absent
 after testing, with the global 237 FPS limit and sync settings intact.
+
+#### Driver checks with the installed jar
+
+Five more 30-second launches used the installed nine jars and only the
+lab probe in the disposable client. The driver override applied only to
+the lab process. All rows used the instanced mask. Every interval took
+longer than 2.778 ms.
+
+| Zink option in launch order | Frames | FPS | p50 ms | p95 ms | p99 ms | Over 4.167 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `noreorder` | 8,009 | 266.9 | 3.277 | 5.466 | 6.966 | 2,121 |
+| Automatic | 8,845 | 294.8 | 3.125 | 4.867 | 6.175 | 1,114 |
+| `gpl` | 9,119 | 304.0 | 2.998 | 4.826 | 6.205 | 1,091 |
+| `gpl` repeat | 9,301 | 310.0 | 3.010 | 4.579 | 5.781 | 904 |
+| Automatic repeat | 9,605 | 320.1 | 2.984 | 4.315 | 4.760 | 705 |
+
+Leave driver selection automatic. The two automatic launches pooled
+about 307.5 FPS and the two `gpl` launches about 307.0. The RTX 4070
+reported both `extendedDynamicState2PatchControlPoints` and
+`graphicsPipelineLibraryFastLinking` via vulkaninfo. With those values,
+the two flag-dependent conditions in [Mesa 26.3.2's graphics pipeline
+library check](https://github.com/chaotic-cx/mesa-mirror/blob/mesa-26.3.2/src/gallium/drivers/zink/zink_screen.c#L2831-L2840)
+pass either way. This does not establish the actual pipeline selected
+for each shader. The fastest process averaged 3.124 ms, still about
+0.347 ms over budget. Its result cannot be attributed to a driver change.
