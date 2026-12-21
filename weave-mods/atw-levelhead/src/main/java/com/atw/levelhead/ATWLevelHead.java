@@ -67,6 +67,7 @@ public class ATWLevelHead implements ModInitializer {
     private static final int BEDWARS_OVERVIEW_MAX_ATTEMPTS = 20;
 
     private static ATWLevelHead instance;
+    private final WaitingRoomFrame waitingRoomFrame = new WaitingRoomFrame();
 
     private final ConcurrentHashMap<String, LevelTag> cache = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<UUID, Boolean> queued = new ConcurrentHashMap<>();
@@ -294,6 +295,7 @@ public class ATWLevelHead implements ModInitializer {
     }
 
     public void clearSessionCache() {
+        waitingRoomFrame.clear();
         bedwarsGameGeneration++;
         cache.clear();
         queued.clear();
@@ -319,13 +321,17 @@ public class ATWLevelHead implements ModInitializer {
     }
 
     public void queuePlayer(EntityPlayer player, String formattedName) {
-        if (player != null && hypixel) processPlayer(player, formattedName, isBedwarsStatsActive());
+        if (player != null && hypixel) processPlayer(player, formattedName, isBedwarsStatsActive(), false);
     }
 
-    private void processPlayer(EntityPlayer player, String name, boolean remember) {
+    public void queueRenderedPlayer(EntityPlayer player, String formattedName) {
+        if (player != null && hypixel) processPlayer(player, formattedName, isBedwarsStatsActive(), true);
+    }
+
+    private void processPlayer(EntityPlayer player, String name, boolean remember, boolean rendered) {
         if (isHypixelNpcName(player.getName()) || isHypixelNpcDisplayName(name)) return;
         if (remember) recordPlayer(player, name);
-        if (hypixel) queueUuid(player.getUniqueID(), name == null ? player.getName() : name);
+        if (hypixel) queueUuid(player.getUniqueID(), name == null ? player.getName() : name, rendered);
     }
 
     public void queuePlayer(UUID uuid) {
@@ -337,13 +343,17 @@ public class ATWLevelHead implements ModInitializer {
     }
 
     private void queueUuid(UUID uuid, String visibleName) {
+        queueUuid(uuid, visibleName, false);
+    }
+
+    private void queueUuid(UUID uuid, String visibleName, boolean rendered) {
         if (uuid == null) {
             return;
         }
         boolean visibleNameChanged = rememberVisibleName(uuid, visibleName, null);
 
         String mode = cacheMode();
-        if (shouldBlockAutomaticBedwarsLookup()) {
+        if (rendered ? waitingDuringRender() : shouldBlockAutomaticBedwarsLookup()) {
             networkFetchStatus = "bedwars-waiting";
             return;
         }
@@ -653,7 +663,7 @@ public class ATWLevelHead implements ModInitializer {
         for (Object object : mc.theWorld.playerEntities) {
             if (object instanceof EntityPlayer) {
                 EntityPlayer player = (EntityPlayer) object;
-                processPlayer(player, formattedName(player), true);
+                processPlayer(player, formattedName(player), true, false);
             }
         }
     }
@@ -1463,9 +1473,22 @@ public class ATWLevelHead implements ModInitializer {
     }
 
     private boolean isBedwarsWaitingForStart() {
-        return hypixel && config.isBedwarsMode()
-                && !bedwarsGameStarted
-                && HypixelContextDetector.isBedwarsWaitingRoom(hypixel);
+        return needsWaitingRoomCheck() && HypixelContextDetector.isBedwarsWaitingRoom(true);
+    }
+
+    private boolean needsWaitingRoomCheck() {
+        return hypixel && config.isBedwarsMode() && !bedwarsGameStarted;
+    }
+
+    private boolean waitingDuringRender() {
+        if (!needsWaitingRoomCheck()) return false;
+        Minecraft mc = Minecraft.getMinecraft();
+        if (!mc.isCallingFromMinecraftThread() || mc.theWorld == null || mc.thePlayer == null) {
+            return isBedwarsWaitingForStart();
+        }
+        return waitingRoomFrame.check(mc.theWorld.getScoreboard().getObjectiveInDisplaySlot(1),
+                mc.thePlayer.ticksExisted, mc.getFrameTimer().getIndex(),
+                () -> HypixelContextDetector.isBedwarsWaitingRoom(true));
     }
 
     private boolean shouldBlockAutomaticBedwarsLookup() {

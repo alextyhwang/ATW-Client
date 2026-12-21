@@ -11,8 +11,10 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.regex.Pattern;
 
 public class HypixelContextDetector {
+    private static final Pattern FORMATTING = Pattern.compile("\u00a7.");
     public enum Context {
         NOT_HYPIXEL,
         BEDWARS_LOBBY,
@@ -175,7 +177,7 @@ public class HypixelContextDetector {
         if (value == null) {
             return "";
         }
-        return value.replaceAll("\u00a7.", "").trim().toUpperCase();
+        return (value.indexOf('\u00a7') < 0 ? value : FORMATTING.matcher(value).replaceAll("")).trim().toUpperCase();
     }
 
     public static class Snapshot {

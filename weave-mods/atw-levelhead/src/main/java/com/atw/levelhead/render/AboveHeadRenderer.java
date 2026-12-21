@@ -45,7 +45,7 @@ public class AboveHeadRenderer {
 
         LevelTag tag = mod.getTag(player.getUniqueID());
         if (tag == null) {
-            mod.queuePlayer(player, name);
+            mod.queueRenderedPlayer(player, name);
             return;
         }
 

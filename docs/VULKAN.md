@@ -138,6 +138,32 @@ loop time fell from 235 to 70 µs across nine warmed batches. With all players
 in one chunk, both took about 4 µs. These timings cover only a portion of
 each game tick. No whole-frame improvement from this change is established.
 
+### Live Hypixel lobby, December 20, 2026
+
+The pinned 1.8.9 Lunar client joined Hypixel using Mesa 26.3.2 Zink on
+the RTX 4070. It ran fullscreen at 2560 × 1440, 12 chunks, with Weave,
+the ATW pack and all nine client mods. No offline probe was installed.
+The camera stayed at the spawn view. The client logged focused frame-start
+intervals in ten-second windows. A local JFR recording sampled execution and
+allocation. Idle transfer and any frames after it are excluded.
+
+With the original LevelHead jar and the updated Render Boost, the first
+ten seconds averaged 151.1 FPS with a 262 ms maximum and 12 frames over
+25 ms. The following 100 seconds at 65–77 loaded player entities averaged
+183.7 FPS. Of 18,377 frames, 18,047 exceeded the 240 Hz budget, three took
+over 16.67 ms and none took over 25 ms. The worst warmed frame took
+20.546 ms. Individual window p99 values ranged from 7.872 to 11.113 ms.
+
+In a 90-second section of that warmed interval, entity rendering appeared
+in 50% of client execution samples and particle rendering in 29%. Spell,
+redstone dust and cloud particles dominated the particle samples. The
+waiting-room check accounted for an estimated 103 MB/s of 464 MB/s of
+sampled client-thread allocations. Allocation estimates are weighted JFR
+samples. The GPU averaged 54% utilization during the sampled subset, which
+includes all applications. The minimap averaged 0.128 ms of HUD time and
+17 µs of GPU time through the crowded interval. These results describe
+a stationary lobby on this machine and do not cover a match or a camera sweep.
+
 ## Independent Legacy Fabric experiment
 
 This experimental build uses [VulkanMod-LWJGL3-1.8.9 at 6873050](https://github.com/hopccne/VulkanMod-LWJGL3-1.8.9/tree/6873050bd0b3012780a268b908d04bc42abbcc04).

@@ -9,6 +9,15 @@ above heads and in tab, while BedWars lobbies and other Hypixel modes fall back
 to normal network LevelHead above heads and in tab. BedWars rows show stars and
 FKDR before player names with padding so the FKDR columns align consistently.
 
+## Lobby rendering
+
+Above-head labels waiting for stats share the BedWars waiting-room check
+within a rendered frame. The first lookup reads the sidebar, then the others
+reuse its yes/no result. A different objective, client tick, frame index or
+session forces a fresh check. A missing sidebar clears the result. Tab,
+chat, roster and worker lookups still read current state independently.
+Player names, network requests and per-mode stats keep their existing lifetimes.
+
 ## Screenshots
 
 ### BedWars Tab List
