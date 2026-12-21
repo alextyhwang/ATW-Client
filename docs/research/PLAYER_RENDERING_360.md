@@ -243,3 +243,110 @@ for the post pass averaged 249.5 FPS against 268.4 with the existing state
 guard. Keep the guard. An alternate Java 17 HotSpot runtime averaged 248.1
 FPS and was removed from the active lab path. No scheduling, JVM, driver
 or 3D Skins changes were applied to the user's client.
+
+### December 21 • full-height minimap and overhangs
+
+The disposable Zink client used the nine pinned mods from `0611673`, including
+Overlay `501EE954DE6EAAA835E20D27ADB3EAA6DF58193F20E817CFABA9EF5E5D0D7816`.
+Both fresh processes presented at 2560 × 1440 with 12 chunks, the ATW pack,
+80 front player events and 2,000 billboards per frame. Each trial measured
+30 seconds after a 15-second warmup.
+
+| Run | Frames | FPS | p50 ms | p95 ms | p99 ms | Over 2.778 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Pinned client | 7,778 | 259.3 | 3.518 | 5.680 | 7.195 | 7,778 |
+| Optional terrain precheck and wide particle writer | 7,616 | 253.8 | 3.528 | 5.833 | 7.548 | 7,616 |
+
+The first run averaged 3.857 ms per frame, including 0.184 ms in display
+updates. Meeting the target requires saving about 1.08 ms. The last periodic
+minimap report averaged 22 µs over 158 GPU samples, including warmup. This
+forest does not establish the cost of high-rise lobbies. The second process
+used the experimental Render Boost build. The log confirmed the terrain
+hook and the wide writer. This comparison cannot isolate either change.
+
+The next diagnostic alternated four modes across 16 five-second blocks,
+four blocks per mode with one-second transitions. Each mode occupied each
+position once in four groups of four. The probe checked player events,
+particle calls and display updates in each block. Using pooled frames over
+elapsed seconds, unchanged code reached 272.8 FPS, static reflective model
+fields 265.9, exact angle caching 261.2, and both 267.0. The unmodified
+blocks ranged from 3.421 to 4.144 ms. Neither change justified deployment.
+
+Two later switches tested stencil clear frequency and indexed player
+triangles. Another game started during these measurements. Discard both
+comparisons for performance decisions. No experimental renderer changes
+were installed.
+
+#### Process priority and stage timings
+
+The hidden desktop launched the Java game at Below Normal priority. Two
+further scored runs used Normal on the disposable game PID, without
+affinity changes. Both passed the stricter per-frame workload checks.
+
+| Normal priority, 30 seconds | Frames | FPS | p50 ms | p95 ms | p99 ms | Over 2.778 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Pinned mods | 8,920 | 297.3 | 3.199 | 4.544 | 5.185 | 8,920 |
+| Pinned mods, requested `ZINK_DESCRIPTORS=db` | 8,936 | 297.8 | 3.089 | 4.790 | 6.275 | 8,936 |
+
+The default Normal run averaged 3.363 ms per frame with 781 frames over
+4.167 ms. The [Mesa descriptor option](https://docs.mesa3d.org/drivers/zink.html#environment-variables)
+had a negligible average difference and worse tails. We did not verify
+that Mesa selected a different underlying implementation. Keep automatic
+selection. Neither the launcher nor the user's process priority was changed.
+
+The opt-in stage probe collected 282 complete frames in another Normal
+process. Mean wall times and intervals between GPU timestamps overlap.
+They include submission and possible stalls. Do not sum them or interpret
+the difference as pure CPU time.
+
+| Scope | Wall ms | GPU span ms |
+| --- | ---: | ---: |
+| Camera and rendering | 2.9250 | 1.3316 |
+| Entity rendering inside camera | 2.1188 | 0.8260 |
+| Particle rendering inside camera | 0.2955 | 0.0022 |
+
+Inside entity rendering, living names took 0.6169 ms per sampled frame,
+models 0.2750 ms and layers 0.0973 ms across 82.39 calls each on average.
+The living totals include other entities. The probe separately required
+80 remote player events. The remaining 1.1296 ms includes renderer
+dispatch, model setup, overlay callbacks and other work. It cannot all
+be attributed to the overlay. This diagnostic averaged 300.9 FPS with
+the extra instrumentation. An earlier Below Normal diagnostic reached
+only 186.6 FPS amid variable background activity. These two launches alone
+cannot establish a scheduling effect.
+
+To isolate scheduling we then alternated the priority of the same lab
+game PID in 18 five-second blocks. The controller verified the priority
+before each block. All six orders of the three priorities occurred once,
+with a one-second transition between blocks. The probe checked the
+workload totals in every block. FPS pools frames over elapsed time.
+Percentiles below are medians of the six block percentiles.
+
+| Priority | Frames | FPS | p50 ms | p95 ms | p99 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Below Normal | 8,933 | 297.6 | 3.170 | 4.474 | 4.935 |
+| Normal | 9,119 | 303.8 | 3.135 | 4.421 | 4.746 |
+| Above Normal | 9,244 | 308.0 | 3.134 | 4.409 | 4.691 |
+
+The median five-second means for Normal and Above Normal differed by
+only 0.0034 ms. One slow Normal block had a larger effect on the pooled
+result. Priority alone cannot explain the spread between earlier processes.
+No priority overrides persist after the disposable game exits.
+
+Two final 30-second trials reversed the initial order. Both used Above
+Normal priority with the stricter probe and presented every frame.
+
+| Above Normal, 30 seconds | Frames | FPS | p50 ms | p95 ms | p99 ms | Over 2.778 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Terrain precheck and wide particles | 8,850 | 295.0 | 3.112 | 4.927 | 6.401 | 8,850 |
+| Pinned mods | 8,725 | 290.8 | 3.234 | 4.708 | 5.797 | 8,725 |
+
+The combination reversed its earlier average result but again had a slower
+p99. Keep both options off. No continuous trial reached the target. The
+fastest scored process still needs about 0.58 ms less per frame. The next
+useful breakdown is the time in pre/post player callbacks within the entity
+interval and in the two name passes. The map took 21–31 µs of sampled GPU
+time in these scored runs at Normal and Above Normal priority.
+After the last process exited we verified that the temporary NVIDIA profile
+was absent, the global 237 FPS limit and sync settings were intact, and the
+nine non-probe jars matched the pinned client.

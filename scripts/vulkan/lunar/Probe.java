@@ -17,16 +17,49 @@ import net.weavemc.api.Hook;
 import net.weavemc.api.event.EventBus;
 import net.weavemc.api.event.RenderLivingEvent;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL15;
+import org.lwjgl.opengl.GL33;
+import org.lwjgl.opengl.GLContext;
 import org.lwjgl.opengl.Display;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.*;
 
 /** Test-only Weave hook for a disposable offline ATW copy. Never package this with a release. */
 public final class Probe extends Hook {
-    public Probe() { super("net/minecraft/client/Minecraft"); }
+    private static final String GAME = "net/minecraft/client/Minecraft";
+    private static final boolean STAGES = "1".equals(System.getenv("ATW_LAB_STAGES"));
+
+    public Probe() {
+        super(STAGES ? new String[]{GAME, "net/minecraft/client/renderer/EntityRenderer",
+                "net/minecraft/client/renderer/RenderGlobal", "net/minecraft/client/particle/EffectRenderer",
+                "net/minecraft/client/renderer/entity/RendererLivingEntity"}
+                : new String[]{GAME});
+    }
 
     @Override public void transform(ClassNode node, AssemblerConfig config) {
         if (!"1".equals(System.getenv("ATW_LAB_DISPOSABLE"))) return;
+        if (!node.name.equals(GAME)) {
+            if (!STAGES) return;
+            for (MethodNode method : node.methods) {
+                if ((method.access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_BRIDGE)) != 0) continue;
+                int group = switch (method.name) {
+                    case "updateCameraAndRender" -> 0;
+                    case "renderEntities" -> 1;
+                    case "renderParticles" -> 2;
+                    case "renderModel" -> 3;
+                    case "renderLayers" -> 4;
+                    case "$weave_potentialConflict$renderName" -> 5;
+                    default -> -1;
+                };
+                if (group < 0 || !method.desc.endsWith(")V")) continue;
+                for (AbstractInsnNode insn : method.instructions.toArray()) {
+                    if (insn.getOpcode() == Opcodes.RETURN)
+                        method.instructions.insertBefore(insn, stamp(group * 2 + 1));
+                }
+                method.instructions.insert(stamp(group * 2));
+            }
+            return;
+        }
         for (MethodNode method : node.methods) {
             if (!method.name.equals("runGameLoop") || !method.desc.equals("()V")) continue;
             for (AbstractInsnNode insn : method.instructions.toArray()) {
@@ -43,7 +76,92 @@ public final class Probe extends Hook {
         }
     }
 
+    private static InsnList stamp(int index) {
+        InsnList code = new InsnList();
+        code.add(new IntInsnNode(Opcodes.BIPUSH, index));
+        code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "lab/Probe$Run", "stamp", "(I)V", false));
+        return code;
+    }
+
     public static final class Run {
+        // The camera span includes entities and particles. Sample only complete,
+        // single-pass frames. GPU timestamps include any gaps in command delivery.
+        private static final int[] queries = new int[6];
+        private static final long[] wall = new long[6], gpu = new long[6];
+        private static final long[] wallSum = new long[3], gpuSum = new long[3];
+        // Per-player GPU queries would perturb command submission. Accumulate
+        // wall time only, counting calls so a missing Lunar hook is apparent.
+        private static final long[] begin = new long[3], elapsed = new long[3], totals = new long[3];
+        private static final int[] callsInFrame = new int[3], measuredCalls = new int[3];
+        private static int stamps, samples;
+        private static boolean recording, pending;
+
+        public static void stamp(int index) {
+            if (!recording) return;
+            if (index >= 6) {
+                int i = (index - 6) / 2;
+                if ((index & 1) == 0) begin[i] = System.nanoTime();
+                else {
+                    elapsed[i] += System.nanoTime() - begin[i];
+                    callsInFrame[i]++;
+                }
+                return;
+            }
+            int bit = 1 << index;
+            if ((stamps & bit) != 0) {
+                recording = false;
+                return;
+            }
+            stamps |= bit;
+            GL33.glQueryCounter(queries[index], GL33.GL_TIMESTAMP);
+            wall[index] = System.nanoTime();
+        }
+
+        private static void sampleStages() {
+            if (recording) {
+                pending = stamps == (1 << queries.length) - 1;
+                recording = false;
+            }
+            if ((count & 31) != 0 || !GLContext.getCapabilities().OpenGL33) return;
+            if (pending) {
+                for (int id : queries)
+                    if (GL15.glGetQueryObjecti(id, GL15.GL_QUERY_RESULT_AVAILABLE) == 0) return;
+                for (int i = 0; i < queries.length; ++i)
+                    gpu[i] = GL33.glGetQueryObjectui64(queries[i], GL15.GL_QUERY_RESULT);
+                for (int i = 0; i < 3; ++i) {
+                    int k = 2 * i;
+                    gpuSum[i] += gpu[k+1] - gpu[k];
+                    wallSum[i] += wall[k+1] - wall[k];
+                    totals[i] += elapsed[i];
+                    measuredCalls[i] += callsInFrame[i];
+                }
+                samples++;
+                pending = false;
+            }
+            if (queries[0] == 0)
+                for (int i = 0; i < queries.length; ++i) queries[i] = GL15.glGenQueries();
+            stamps = 0;
+            Arrays.fill(elapsed, 0);
+            Arrays.fill(callsInFrame, 0);
+            recording = true;
+        }
+
+        private static void reportStages() {
+            recording = false;
+            for (int id : queries) if (id != 0) GL15.glDeleteQueries(id);
+            if (samples == 0) {
+                System.out.println("[ATW Lab] No complete stage samples");
+                return;
+            }
+            String[] names = {"camera", "entities", "particles"};
+            for (int i = 0; i < names.length; ++i)
+                System.out.printf(Locale.ROOT, "[ATW Lab] stage=%s samples=%d wallMs=%.4f gpuSpanMs=%.4f%n",
+                        names[i], samples, wallSum[i] / 1e6 / samples, gpuSum[i] / 1e6 / samples);
+            String[] subpasses = {"model", "layers", "name"};
+            for (int i = 0; i < subpasses.length; ++i)
+                System.out.printf(Locale.ROOT, "[ATW Lab] subpass=%s callsPerFrame=%.2f wallMs=%.4f%n",
+                        subpasses[i], (double) measuredCalls[i] / samples, totals[i] / 1e6 / samples);
+        }
         private static final int crowd = Integer.parseInt(System.getenv().getOrDefault("ATW_LAB_CROWD", "0"));
         private static final boolean front = "1".equals(System.getenv("ATW_LAB_FRONT"));
         private static final boolean fullscreen = "1".equals(System.getenv("ATW_LAB_FULLSCREEN"));
@@ -162,8 +280,19 @@ public final class Probe extends Hook {
             }
             else times[count++] = now - previous;
             previous = now;
-            if (now - start < 30_000_000_000L && count < times.length) return;
+            if (front && (draws != crowd * count || billboards != (long)particles * count
+                    || mc.theWorld.playerEntities.size() != crowd + 1 || displayCount != count)) {
+                System.out.println("[ATW Lab] Front workload or display count changed, discarding trial");
+                done = true;
+                mc.shutdown();
+                return;
+            }
+            if (now - start < 30_000_000_000L && count < times.length) {
+                if (STAGES) sampleStages();
+                return;
+            }
             done = true;
+            if (STAGES) reportStages();
             if (offscreen && displayCount != count) {
                 System.out.println("[ATW Lab] Missing display hook, discarding offscreen trial");
                 mc.shutdown();

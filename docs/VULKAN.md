@@ -275,6 +275,19 @@ Spread trials kept 80 loaded around the camera and rotated a full turn
 every five seconds. These are different workloads. Each player's render
 event is counted even when subsequent depth testing hides fragments.
 
+The [December 21 runs](research/PLAYER_RENDERING_360.md#december-21--full-height-minimap-and-overhangs)
+include the full-height map. The updated offline probe rejects a front
+trial if player count, player events, billboard calls or display updates
+drift on any measured frame. Use the default probe for scored runs.
+
+For diagnostics, set `ATW_LAB_STAGES=1` in the disposable process only.
+This samples every 32nd frame and skips unavailable GPU query results.
+The camera interval contains the entity and particle intervals. GPU spans
+can include idle gaps while the CPU submits work. The model, layer and
+name measurements are wall times within entity rendering, summed across
+calls per sampled frame. Check call counts before interpreting a zero.
+Keep the diagnostic mod out of normal client and release folders.
+
 | Uncapped scene | Player draws/frame | FPS | p50 ms | p99 ms | Over 2.778 ms |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Forest without synthetic players or particles | 0 | 1,187.1 | 0.773 | 1.848 | 64 / 35,613 |
