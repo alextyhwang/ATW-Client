@@ -17,6 +17,8 @@ and runs on Java 17 with Weave 1.4.1.
 
 - `atw-launch.exe` signs in with Microsoft and starts the game.
 - `atw-config.exe` edits settings and manages the saved account.
+- [Lunar on Vulkan](docs/VULKAN.md#lunar-and-weave-on-windows) is an optional
+  Windows experiment that keeps the same Lunar core, OptiFine and Weave mods.
 
 ## Screenshots
 
@@ -53,7 +55,9 @@ and runs on Java 17 with Weave 1.4.1.
 | [Rebrand](weave-mods/atw-rebrand/README.md) | Puts the ATW logo in the game menus without touching your resource packs |
 | [Dispatch](weave-mods/atw-event-dispatch/README.md) | Optional event-dispatch experiment; off and not in the default build |
 
-The minimap turns with each camera frame. Use `/atwoverlay mapstyle classic`
+The minimap turns with each camera frame. The cyan pointer marks your position.
+Arrows show relative player height on both maps. Press **M** to expand,
+**=** or **-** to zoom and **\\** to reset. Use `/atwoverlay mapstyle classic`
 to switch from the default Diorama lighting to classic terrain.
 
 ![Coast](branding/screenshots/atw-minimap-diorama-coast.png)

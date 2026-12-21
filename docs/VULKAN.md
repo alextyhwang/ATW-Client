@@ -1,5 +1,74 @@
 # ATW Vulkan for Minecraft 1.8.9
 
+## Lunar and Weave on Windows
+
+Use **Start ATW Lunar Vulkan.cmd** in the existing ATW package. The launcher
+runs the same account gate, Lunar core, OptiFine, Weave 1.4.1, resource packs,
+settings and saves. [Mesa Zink](https://docs.mesa3d.org/drivers/zink.html)
+translates the existing desktop OpenGL calls into Vulkan. This keeps the
+Lunar rendering hooks in place. No Fabric or additional gameplay mod is
+needed. The normal shortcut still uses the original Java directory and driver.
+
+This option targets Windows x64 with NVIDIA Vulkan. Build `atw-launch` first.
+Setup uses Python 3.12 and 7-Zip, verifies the [Mesa Windows release](https://github.com/pal1000/mesa-dist-win/releases/tag/26.3.2)
+and both extracted DLLs, and refuses to overwrite existing files.
+
+```powershell
+cmake --build cmake-build-weave141 --target atw-launch
+python -B scripts/vulkan/lunar/test_prepare.py
+python -B scripts/vulkan/lunar/prepare.py <private-package-directory>
+```
+
+Use `--mesa <directory>` to supply the verified x64 DLLs locally. Setup adds
+`runtime/java-zink`, `atw-lunar-vulkan.exe` and the command file. It shares
+unchanged Java files using hard links where supported, adding about 60 MiB
+on NTFS. A filesystem without links needs another copy of Java. Do not edit
+shared runtime files. Remove only those three additions with the game closed
+to uninstall, or before refreshing the Java runtime. Keep the experiment out
+of release archives. The original driver and system Java stay untouched.
+
+Launch with `atw-lunar-vulkan.exe --lunar-vulkan` or the command file.
+The NVIDIA loader filter applies for this launch only. Confirm OptiFine's
+renderer line in `logs/launcher/renderer.log` contains both `zink Vulkan`
+and the expected NVIDIA GPU. If it fails, use the ordinary shortcut.
+The old `--vulkan` switch selects an independent game and cannot load Weave.
+
+### RTX 4070 Lunar camera test
+
+December 20, 2026, Windows x64, 1600 × 900, 12 chunks, ATW pack, VSync off.
+Each offline run rotated through the same forest at 72 degrees per second
+on a hidden desktop. The probe sampled client loop intervals for 30 seconds
+after 15 seconds of warmup. Displayed frames were not measured. Lunar core,
+OptiFine, Weave and the nine intended mod jars matched by SHA-256.
+
+| Renderer | Frames | FPS | p50 ms | p95 ms | p99 ms | Map GPU mean |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| NVIDIA 596.49 | 6,793 | 226.4 | 4.177 | 5.201 | 8.046 | 20 µs, 138 samples |
+| Zink 26.3.2 on NVIDIA Vulkan 1.4 | 6,919 | 230.6 | 4.230 | 4.876 | 6.167 | 23 µs, 140 samples |
+
+Map queries include the warmup. Zink improved the tail in this pair, while
+the median was slightly slower. Neither held 4.167 ms. One pair does not
+establish a reliable win. Leave the usual launch path intact pending repeated
+foreground and crowded multiplayer tests. Each mode also had one failed
+Weave bootstrap before mod discovery with the previously observed
+[`Long$LongCache` error](NAME_PARSE_PERFORMANCE.md). Both retries succeeded
+unchanged. Offline startup and rendering do not qualify multiplayer features.
+
+### Repeat the Lunar comparison
+
+Use only an account-free disposable copy. Build Overlay, run
+`scripts/vulkan/lunar/build_probe.ps1` in PowerShell 7, and place
+`build/vk-lab/ATWLab.jar` in that copy's private Weave mods directory.
+Provide a throwaway local save named `vulkanmod_test`. Set
+`ATW_LAB_DISPOSABLE=1`, `ATW_LAB_ROTATE=1` and `ALSOFT_DRIVERS=null`
+only in the child environment. Use `--offline` for both launches. Never
+install the probe in a real profile. It changes camera, time and settings,
+then exits. Copy the Windows options file byte-for-byte to preserve the
+pack's section signs. Check `ATWpack=true`, resolution and chunk distance.
+Exclude runs missing the pack or using different mods.
+
+## Independent Legacy Fabric experiment
+
 This experimental build uses [VulkanMod-LWJGL3-1.8.9 at 6873050](https://github.com/hopccne/VulkanMod-LWJGL3-1.8.9/tree/6873050bd0b3012780a268b908d04bc42abbcc04).
 
 Original author: Héctor Octavio Piccone Pacheco

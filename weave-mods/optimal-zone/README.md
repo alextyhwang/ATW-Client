@@ -108,12 +108,9 @@ both maps and restores adaptive zoom. The same commands are
 `/atwoverlay zoom in`, `/atwoverlay zoom out` and `/atwoverlay zoom auto`.
 Manual scales last until reset or exit. The mouse wheel still selects items.
 
-The corner map shows the nearest whole-block difference beside each head.
-**↑6** means six blocks above you and **↓3** means three below. Players at
-your height have no number. Press **M** for the expanded map to see the
-actual block Y at each player's feet, such as **Y72**. These values use
-interpolated positions even beyond the terrain's ten-block relief limit.
-Heads take priority when there is no space for a label.
+On both maps, the outlined cyan pointer marks your position. Team-colored
+arrows above or below heads show relative height. They move with the head
+and disappear near your elevation. Neither view draws numeric labels.
 
 Each HUD draw uses the world renderer's partial tick and live camera yaw. The
 same heading turns terrain, base zones, players and fireball directions. Only
@@ -140,7 +137,9 @@ The inspiration was
 especially its [lighting](https://github.com/SunkenInTime/diorama/blob/bcd44d0819c0802c3207b8a5d603dbb15b374ae7/src/main/java/dev/diorama/bake/Lighting.java)
 and [shared minimap turn](https://github.com/SunkenInTime/diorama/blob/bcd44d0819c0802c3207b8a5d603dbb15b374ae7/src/main/java/dev/diorama/MinimapHud.java#L249-L317).
 Overlay draws one surface per frame using a custom height-field shader. The
-height range extends ten blocks above and below your feet. The angled view
+height range extends 200 blocks above and below your feet. The first six
+blocks keep their normal scale and each additional block contributes 7%
+of the usual rise. The angled view
 crops the sides slightly to keep rotated corners inside the terrain cache.
 Markers near the edge stay inside the frame. The map uses the highest sampled
 surface, so it cannot show caves or separate floors underneath a roof.
@@ -150,6 +149,11 @@ changes projection immediately and recolors each cache progressively on ticks.
 If the shader cannot compile, the map and markers fall back to flat together.
 Check the last draw in `/atwoverlay perf` for `projection=CORNER` or
 `projection=EXPANDED` when angled, or `projection=FLAT` for the flat path.
+
+On OpenGL 3.3 drivers the map samples GPU timestamps every 64 draws.
+`gpuAvgUs` reports microseconds across `gpuSamples` completed pairs.
+An unavailable result is skipped without waiting. This measures map draw
+time separately from CPU terrain work and total GPU utilization.
 
 `MinimapTerrainTest.compareSamplingCost` measures the sampler on synthetic
 stone and sand chunks with the mapped 1.8.9 storage classes. The test report

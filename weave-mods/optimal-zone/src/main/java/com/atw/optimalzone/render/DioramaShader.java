@@ -13,7 +13,7 @@ final class DioramaShader {
             #version 120
             uniform sampler2D terrain;
             uniform vec2 towardCamera;
-            uniform vec3 elevation; // feet, texels per block of height, maximum offset
+            uniform vec4 elevation; // feet, texels per block, nearest and farthest offsets
             void main() {
                 vec2 origin = gl_TexCoord[0].xy * 256.0;
                 float entry = elevation.z;
@@ -24,12 +24,12 @@ final class DioramaShader {
                 vec2 edge = (0.5 + stepDir * (cell + 0.5 - start)) * stride;
                 float light = 1.0;
                 bool gap = false;
-                // At most 10 texels of travel, crossing at most 16 grid lines.
-                for (int i = 0; i < 17; ++i) {
+                // Even +/-200 blocks span less than 20 texels after compression.
+                for (int i = 0; i < 32; ++i) {
                     float leave = elevation.z - min(edge.x, edge.y);
                     vec4 column = texture2D(terrain, (cell + 0.5) / 256.0);
-                    float top = clamp((column.a * 255.0 - elevation.x) * elevation.y,
-                                      -elevation.z, elevation.z);
+                    float h = clamp(column.a * 255.0 - elevation.x, -200.0, 200.0);
+                    float top = (0.93 * clamp(h, -6.0, 6.0) + 0.07 * h) * elevation.y;
                     if (column.a > 0.0 && top >= leave) {
                         float below = top - entry;
                         // A bridge over void gets a short lip instead of a wall to the floor.
@@ -39,7 +39,7 @@ final class DioramaShader {
                             return;
                         }
                     }
-                    if (leave < -elevation.z) break;
+                    if (leave < elevation.w) break;
                     gap = column.a == 0.0 || (gap && top > entry);
                     entry = leave;
                     light = edge.x < edge.y ? 0.60 : 0.77;
@@ -55,7 +55,8 @@ final class DioramaShader {
     private int program, direction, elevation, previous;
     private boolean failed;
 
-    boolean begin(MapProjection view, double feet, double sin, double cos, double blocksPerSample) {
+    boolean begin(MapProjection view, double feet, double sin, double cos, double blocksPerSample,
+                  int minHeight, int maxHeight) {
         if (failed) return false;
         if (program == 0) {
             try {
@@ -71,7 +72,10 @@ final class DioramaShader {
         try {
             float slope = (float) (view.lift / view.depth / blocksPerSample);
             GL20.glUniform2f(direction, (float) sin, (float) -cos);
-            GL20.glUniform3f(elevation, (float) feet, slope, (float) (slope * MapProjection.MAX_RISE));
+            // Empty sky and void outside the cached height bounds need no traversal.
+            float near = (float) MapProjection.relief(maxHeight - feet) * slope;
+            float far = (float) MapProjection.relief(minHeight - feet) * slope;
+            GL20.glUniform4f(elevation, (float) feet, slope, near + 0.001F, far - 1.501F * slope);
             return true;
         } catch (RuntimeException | LinkageError error) {
             end();

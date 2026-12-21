@@ -62,10 +62,14 @@ This is a reanalysis of prior runs. The unified build needs fresh captures.
 
 ## How to try Vulkan and Metal
 
-The [private Vulkan profile](VULKAN.md) now boots a 1.8.9 world on Windows.
-It uses Legacy Fabric and LWJGL 3 alongside the existing Lunar installation.
-Prioritize a matched gameplay comparison and Mac hardware validation before
-considering the other backend experiments below.
+Keep Lunar 1.8.9, OptiFine and Weave together. The [Windows Zink path](VULKAN.md#lunar-and-weave-on-windows)
+uses the standard launcher flow and leaves the profile in place. The independent
+Legacy Fabric experiment cannot satisfy Lunar compatibility. For the next
+comparison, repeat the same route and camera turns in a busy lobby, controlling
+visible player count, cosmetics, display mode, pack, and HUD caching. Collect
+client p95/p99 and presented frames separately. Check tab, nametags, mouse
+input, hit delay, ledges, expanded map and reloads before changing defaults.
+Mac needs its own Lunar-compatible driver path and hardware validation.
 
 The [RTX 4070 terrain replay](benchmarks/RTX4070_VULKAN.md) measured both
 backends on the same two views. The 432-draw Vulkan pass saved about
@@ -82,7 +86,7 @@ available at startup and use one presenter.
 | Approach | Next decision |
 | --- | --- |
 | Windows OpenGL | Keep shipping it. Use the current client as the visual and timing control. |
-| [Mesa Zink](https://docs.mesa3d.org/drivers/zink.html) | First translation experiment if driver overhead dominates. It can translate desktop GL to Vulkan. In an isolated copy, verify Windows context creation, actual renderer string, driver features, compatibility functions, LWJGL extensions, shader compilation stalls and extra bytes. Avoid system-wide driver changes. ATW compatibility is unverified. |
+| [Mesa Zink](https://docs.mesa3d.org/drivers/zink.html) | Verified Windows context creation, NVIDIA Vulkan selection, live map shader and local world via Lunar. Measure first-use stalls, driver updates and multiplayer frame pacing. |
 | Native Vulkan or D3D12 | Test a recorded opaque terrain workload with identical geometry, fog, lighting, upload traffic and draw order. Compare CPU submission and GPU timestamps. A full replacement must also cover translucent geometry, entities, cosmetics, particles, hand, fonts, HUD and window lifecycle. |
 | [Metal](https://developer.apple.com/documentation/metal/migrating-opengl-code-to-metal) | Apple recommends migrating from deprecated OpenGL. Run the same test on Apple silicon, then validate Retina sizing, drawable lifetime, depth/stencil and sustained thermal performance against the [Mac integration map](MAC_RENDER_INTEGRATION.md). |
 | Vulkan over Metal | [Khronos recommends KosmicKrisp](https://www.khronos.org/blog/from-portability-to-conformance-a-new-chapter-for-layered-vulkan-on-apple) for supported Apple silicon. It takes Vulkan input, so the existing GL calls still need a frontend. |

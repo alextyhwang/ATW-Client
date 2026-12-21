@@ -60,6 +60,7 @@ final class MinimapTerrainManager {
 
     private boolean terrainEnabled = true;
     private final DioramaShader shader = new DioramaShader();
+    final MapGpuTimer gpuTimer = new MapGpuTimer();
     private MapProjection projection = MapProjection.FLAT;
     private boolean diorama = !"classic".equalsIgnoreCase(System.getProperty("atwoverlay.mapStyle"));
     private long performanceWindowStartNanos;
@@ -195,7 +196,8 @@ final class MinimapTerrainManager {
         GL11.glEnable(GL11.GL_TEXTURE_2D);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, cache.texture.getGlTextureId());
         MapProjection view = expanded ? MapProjection.EXPANDED : MapProjection.CORNER;
-        if (diorama && shader.begin(view, localY, yawSin, yawCos, cache.blocksPerPixel)) {
+        if (diorama && shader.begin(view, localY, yawSin, yawCos, cache.blocksPerPixel,
+                cache.heights.min(), cache.heights.max())) {
             projection = view;
         } else {
             // Classic and shader fallback use the same RGB, ignoring the packed height.
@@ -237,6 +239,7 @@ final class MinimapTerrainManager {
 
     void resetPerformance() {
         performanceSummary(true);
+        gpuTimer.reset();
     }
 
     private void recordTerrainTick(
@@ -437,7 +440,7 @@ final class MinimapTerrainManager {
             prewarmUploadTickCount = 0;
         }
 
-        return summary + " style=" + mapStyle() + " projection=" + projection;
+        return summary + " style=" + mapStyle() + " projection=" + projection + gpuTimer.summary();
     }
 
     private static double averageMillis(long totalNanos, int count) {
@@ -539,6 +542,7 @@ final class MinimapTerrainManager {
         private final boolean[] dirty = new boolean[TEXTURE_SIZE * TEXTURE_SIZE];
         private final byte[] sampleKinds = new byte[TEXTURE_SIZE * TEXTURE_SIZE];
         private final int[] surfaceHeights = new int[TEXTURE_SIZE * TEXTURE_SIZE];
+        private final HeightRange heights = new HeightRange();
         private final int[] baseRgbs = new int[TEXTURE_SIZE * TEXTURE_SIZE];
         private final int[] uploadBuffer = new int[TEXTURE_SIZE * TEXTURE_SIZE];
         private final int[] footprintChunkXs = new int[FOOTPRINT_CHUNK_CACHE_SIZE];
@@ -583,6 +587,7 @@ final class MinimapTerrainManager {
 
         private void reset() {
             world = null;
+            heights.clear();
             relightCursor = valid.length;
             Arrays.fill(footprintChunks, null);
             pendingTasks.clear();
@@ -638,6 +643,7 @@ final class MinimapTerrainManager {
 
         private void initializeForWorld(World currentWorld, int targetCenterX, int targetCenterZ) {
             world = currentWorld;
+            heights.clear();
             relightCursor = valid.length;
             centerSampleX = targetCenterX;
             centerSampleZ = targetCenterZ;
@@ -772,6 +778,7 @@ final class MinimapTerrainManager {
                     surfaceHeights[index] = 0;
                     baseRgbs[index] = 0;
                     if (pixels[index] != VOID_COLOR) {
+                        heights.replace(pixels[index], VOID_COLOR);
                         pixels[index] = VOID_COLOR;
                         markDirty(index);
                     }
@@ -1133,6 +1140,7 @@ final class MinimapTerrainManager {
             }
             int color = composedColor(sampleX, sampleZ, index);
             if (includeInStrip || pixels[index] != color) {
+                heights.replace(pixels[index], color);
                 pixels[index] = color;
                 markDirty(index);
             }

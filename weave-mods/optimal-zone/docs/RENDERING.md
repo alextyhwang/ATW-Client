@@ -132,10 +132,8 @@ Behavior goals:
 - Draw player markers as skin-head squares with borders using the same team
   colors that previously filled the dots.
 - Keep the team border tight around the head, with a thin black outline.
-  Use interpolated feet Y for the height arrow and number. Round relative
-  distances symmetrically on the corner map and floor absolute Y on the
-  expanded map. Draw labels as a single untextured batch after reserving
-  marker and center positions. Skip labels that cannot fit.
+  Use interpolated feet Y for the height arrow on both maps. Anchor it
+  directly to the head. Leave out numeric labels.
   Vertical distance must not remove a player from the minimap;
   player range checks are horizontal X/Z only. If a marker player's interpolated
   Y position is below 0, keep the marker visible but draw its border and height
@@ -197,12 +195,14 @@ Rendering details:
 - Store surface top in the alpha byte of both ring textures. Zero indicates
   void or unloaded terrain. The top two build layers share the value 255.
   Classic restores constant opacity with the texture combiner. Diorama uses
-  a compatibility fragment shader to traverse at most 17 cells per pixel,
+  a compatibility fragment shader to traverse at most 32 cells per pixel,
   shade the nearest visible wall and limit overhang over void. Restore the
   previous program explicitly. No additional terrain draws or uploads are
   required for a turn. Height-only changes now dirty the affected texel.
 - Use the same MapProjection for terrain, heads, fireballs and base rings.
-  Clamp relief to ten blocks either side of interpolated player feet.
+  Preserve the first six blocks of relief, compress the remainder to 7%
+  and clamp at 200 blocks either side of interpolated player feet.
+  Track occupied heights per ring as texels change so rays skip empty sky.
   Keep horizontal detection ranges and pin projected edge markers to the
   frame. On shader failure both terrain and markers must stay flat.
 - Changing `mapstyle` schedules both texture caches for recoloring in physical

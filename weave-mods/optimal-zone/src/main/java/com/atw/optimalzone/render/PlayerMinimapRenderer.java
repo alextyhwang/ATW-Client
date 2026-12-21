@@ -46,6 +46,11 @@ public class PlayerMinimapRenderer {
     private static final float PLAYER_HEAD_SIZE = 8.0F;
     private static final float PLAYER_HEAD_BORDER = 0.85F;
     private static final float PLAYER_HEAD_OUTLINE = 0.75F;
+    private static final double PLAYER_HEIGHT_ARROW_THRESHOLD = 1.5D;
+    private static final float PLAYER_HEIGHT_ARROW_WIDTH = 4.2F;
+    private static final float PLAYER_HEIGHT_ARROW_HEIGHT = 3.4F;
+    private static final float PLAYER_HEIGHT_ARROW_GAP = 1.6F;
+    private static final float PLAYER_HEIGHT_ARROW_OUTLINE = 1.0F;
     private static final double VOIDING_PLAYER_Y_THRESHOLD = 0.0D;
     private static final float FIREBALL_MARKER_RADIUS = 4.2F;
     private static final float FIREBALL_CORE_RADIUS = 1.85F;
@@ -84,7 +89,6 @@ public class PlayerMinimapRenderer {
     private final ProfileUuidSet currentLoadedPlayerIds = new ProfileUuidSet();
     private final ProfileUuidSet previousMarkerPlayerIds = new ProfileUuidSet();
     private final ProfileUuidSet currentMarkerPlayerIds = new ProfileUuidSet();
-    private final PlayerHeightLabels heightLabels = new PlayerHeightLabels();
     private MarkerSnapshot[] markerSnapshots = new MarkerSnapshot[16];
     private FireballSnapshot[] fireballSnapshots = new FireballSnapshot[8];
     private int markerSnapshotCount;
@@ -348,6 +352,7 @@ public class PlayerMinimapRenderer {
         float yaw = cameraYaw(mc, partialTicks);
         resetCurrentRenderProfile();
 
+        terrainManager.gpuTimer.begin();
         GL11.glPushAttrib(HUD_STATE_MASK);
         GL11.glMatrixMode(GL11.GL_PROJECTION);
         GL11.glPushMatrix();
@@ -376,6 +381,7 @@ public class PlayerMinimapRenderer {
             GL11.glMatrixMode(GL11.GL_PROJECTION);
             GL11.glPopMatrix();
             GL11.glPopAttrib();
+            terrainManager.gpuTimer.end();
         }
         long renderNanos = System.nanoTime() - renderStartNanos;
         terrainManager.recordHudRender(renderNanos);
@@ -438,7 +444,6 @@ public class PlayerMinimapRenderer {
         }
 
         long markerStartNanos = System.nanoTime();
-        if (markerSnapshotCount > 0) heightLabels.begin(expanded, mapRadius);
         for (int index = 0; index < markerSnapshotCount; index++) {
             MarkerSnapshot marker = markerSnapshots[index];
             double playerX = OptimalZoneMod.interpolate(marker.lastX, marker.x, partialTicks);
@@ -450,11 +455,7 @@ public class PlayerMinimapRenderer {
             float mapY = (float) (view.screenY(deltaX * yawSin - deltaZ * yawCos, playerY - localY) * pixelsPerBlock);
             float fit = view.markerFit(mapX, mapY, mapRadius, expanded);
             currentMarkersDrawn++;
-            marker.mapX = mapX * fit;
-            marker.mapY = mapY * fit;
-            marker.frameY = playerY;
-            heightLabels.reserve(marker.mapX, marker.mapY);
-            drawPlayerHead(marker, centerX + marker.mapX, centerY + marker.mapY, marker.frameColor());
+            drawPlayerHead(marker, centerX + mapX * fit, centerY + mapY * fit, playerY - localY, playerY < VOIDING_PLAYER_Y_THRESHOLD);
         }
         for (int index = 0; index < fireballSnapshotCount; index++) {
             FireballSnapshot fireball = fireballSnapshots[index];
@@ -469,22 +470,10 @@ public class PlayerMinimapRenderer {
             float mapY = (float) (view.screenY(ground, height) * pixelsPerBlock);
             float fit = view.markerFit(mapX, mapY, mapRadius, expanded);
             currentFireballMarkersDrawn++;
-            if (markerSnapshotCount > 0) heightLabels.reserve(mapX * fit, mapY * fit);
             double velocityX = -fireball.motionX * yawCos - fireball.motionZ * yawSin;
             double velocityY = view.screenY(fireball.motionX * yawSin - fireball.motionZ * yawCos, height + fireball.motionY)
                     - view.screenY(0, height);
             drawFireballMarker(centerX + mapX * fit, centerY + mapY * fit, velocityX, velocityY);
-        }
-        if (markerSnapshotCount > 0) {
-            GL11.glBegin(GL11.GL_QUADS);
-            try {
-                for (int i = 0; i < markerSnapshotCount; i++) {
-                    MarkerSnapshot marker = markerSnapshots[i];
-                    heightLabels.draw(centerX, centerY, marker.mapX, marker.mapY, marker.frameY, localY, marker.frameColor());
-                }
-            } finally {
-                GL11.glEnd();
-            }
         }
         currentMarkerNanos += System.nanoTime() - markerStartNanos;
 
@@ -791,7 +780,9 @@ public class PlayerMinimapRenderer {
         drawClippedWorldRing(centerX, centerY, mapRadius, baseMapX, baseMapY, (float) (bedwarsBaseAlerts.innerZoneBlocks() * pixelsPerBlock), (float) view.depth, BASE_INNER_ZONE_COLOR);
     }
 
-    private void drawPlayerHead(MarkerSnapshot marker, float centerX, float centerY, OverlayColorResolver.Color borderColor) {
+    private void drawPlayerHead(MarkerSnapshot marker, float centerX, float centerY, double heightDelta, boolean voiding) {
+        OverlayColorResolver.Color markerColor = marker.color;
+        OverlayColorResolver.Color borderColor = voiding ? VOID_COLOR : markerColor;
         float halfHead = PLAYER_HEAD_SIZE * 0.5F;
         float borderLeft = centerX - halfHead - PLAYER_HEAD_BORDER;
         float borderTop = centerY - halfHead - PLAYER_HEAD_BORDER;
@@ -809,6 +800,7 @@ public class PlayerMinimapRenderer {
         if (marker.skinTextureId <= 0) {
             currentFallbackHeads++;
             drawColorRect(centerX - halfHead, centerY - halfHead, centerX + halfHead, centerY + halfHead, marker.fallbackColor, 1.0F);
+            drawHeightIndicator(centerX, centerY, halfHead, heightDelta, borderColor);
             return;
         }
 
@@ -819,10 +811,30 @@ public class PlayerMinimapRenderer {
         drawSkinRegion(centerX - halfHead, centerY - halfHead, PLAYER_HEAD_SIZE, 8.0F, 8.0F, 8.0F, 8.0F);
         drawSkinRegion(centerX - halfHead, centerY - halfHead, PLAYER_HEAD_SIZE, 40.0F, 8.0F, 8.0F, 8.0F);
         GL11.glDisable(GL11.GL_TEXTURE_2D);
+        drawHeightIndicator(centerX, centerY, halfHead, heightDelta, borderColor);
     }
 
     private boolean isInvisibleToLocalPlayer(EntityPlayerSP localPlayer, EntityPlayer player) {
         return player.isInvisible() || player.isInvisibleToPlayer(localPlayer);
+    }
+
+    private void drawHeightIndicator(float centerX, float centerY, float halfHead, double heightDelta, OverlayColorResolver.Color color) {
+        if (Math.abs(heightDelta) < PLAYER_HEIGHT_ARROW_THRESHOLD) {
+            return;
+        }
+
+        float halfWidth = PLAYER_HEIGHT_ARROW_WIDTH * 0.5F;
+        if (heightDelta > 0.0D) {
+            float tipY = centerY - halfHead - PLAYER_HEAD_BORDER - PLAYER_HEIGHT_ARROW_GAP - PLAYER_HEIGHT_ARROW_HEIGHT;
+            float baseY = tipY + PLAYER_HEIGHT_ARROW_HEIGHT;
+            drawTriangle(centerX, tipY - PLAYER_HEIGHT_ARROW_OUTLINE, centerX - halfWidth - PLAYER_HEIGHT_ARROW_OUTLINE, baseY + PLAYER_HEIGHT_ARROW_OUTLINE, centerX + halfWidth + PLAYER_HEIGHT_ARROW_OUTLINE, baseY + PLAYER_HEIGHT_ARROW_OUTLINE, MARKER_OUTLINE_COLOR);
+            drawColorTriangle(centerX, tipY, centerX - halfWidth, baseY, centerX + halfWidth, baseY, color, 1.0F);
+        } else {
+            float tipY = centerY + halfHead + PLAYER_HEAD_BORDER + PLAYER_HEIGHT_ARROW_GAP + PLAYER_HEIGHT_ARROW_HEIGHT;
+            float baseY = tipY - PLAYER_HEIGHT_ARROW_HEIGHT;
+            drawTriangle(centerX, tipY + PLAYER_HEIGHT_ARROW_OUTLINE, centerX - halfWidth - PLAYER_HEIGHT_ARROW_OUTLINE, baseY - PLAYER_HEIGHT_ARROW_OUTLINE, centerX + halfWidth + PLAYER_HEIGHT_ARROW_OUTLINE, baseY - PLAYER_HEIGHT_ARROW_OUTLINE, MARKER_OUTLINE_COLOR);
+            drawColorTriangle(centerX, tipY, centerX - halfWidth, baseY, centerX + halfWidth, baseY, color, 1.0F);
+        }
     }
 
     private void drawFireballMarker(float centerX, float centerY, double velocityX, double velocityY) {
@@ -892,8 +904,24 @@ public class PlayerMinimapRenderer {
     }
 
     private void drawCenterArrow(float centerX, float centerY) {
-        drawTriangle(centerX, centerY - 5.6F, centerX - 4.1F, centerY + 3.7F, centerX + 4.1F, centerY + 3.7F, 0xF20D0D0D);
-        drawTriangle(centerX, centerY - 4.3F, centerX - 2.8F, centerY + 2.3F, centerX + 2.8F, centerY + 2.3F, 0xFFFFFFFF);
+        // Contrasting double keyline over both snow and void. All six triangles
+        // share one draw and the notch stays on the player's projected position.
+        GL11.glBegin(GL11.GL_TRIANGLES);
+        arrowWings(centerX, centerY, 9, 7, 6, 3, 0xFF07131F, 0xFF07131F);
+        arrowWings(centerX, centerY, 6.5F, 5, 4, 1.5F, 0xFFFFFFFF, 0xFFFFFFFF);
+        arrowWings(centerX, centerY, 4.5F, 3.2F, 2.3F, 0, 0xFF4EEBFF, 0xFF008BBE);
+        GL11.glEnd();
+    }
+
+    private void arrowWings(float x, float y, float tip, float span, float tail, float notch, int left, int right) {
+        setColor(left);
+        GL11.glVertex2f(x, y - tip);
+        GL11.glVertex2f(x - span, y + tail);
+        GL11.glVertex2f(x, y + notch);
+        setColor(right);
+        GL11.glVertex2f(x, y - tip);
+        GL11.glVertex2f(x, y + notch);
+        GL11.glVertex2f(x + span, y + tail);
     }
 
     private void drawCircle(float centerX, float centerY, float radius, int color) {
@@ -989,6 +1017,15 @@ public class PlayerMinimapRenderer {
         GL11.glVertex2f(centerX, centerY + radius);
         GL11.glVertex2f(centerX - radius, centerY);
         GL11.glVertex2f(centerX, centerY - radius);
+        GL11.glEnd();
+    }
+
+    private void drawColorTriangle(float x1, float y1, float x2, float y2, float x3, float y3, OverlayColorResolver.Color color, float alpha) {
+        GL11.glColor4f(color.red, color.green, color.blue, alpha);
+        GL11.glBegin(GL11.GL_TRIANGLES);
+        GL11.glVertex2f(x1, y1);
+        GL11.glVertex2f(x2, y2);
+        GL11.glVertex2f(x3, y3);
         GL11.glEnd();
     }
 
@@ -1217,13 +1254,6 @@ public class PlayerMinimapRenderer {
     }
 
     private static final class MarkerSnapshot {
-        private float mapX, mapY;
-        private double frameY;
-
-        private OverlayColorResolver.Color frameColor() {
-            return frameY < VOIDING_PLAYER_Y_THRESHOLD ? VOID_COLOR : color;
-        }
-
         private double lastX;
         private double lastY;
         private double lastZ;
