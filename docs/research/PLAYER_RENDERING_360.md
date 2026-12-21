@@ -1,0 +1,165 @@
+# Where 1.8.9 spends time drawing players
+
+December 20, 2026 · Windows · Lunar 1.8.9 · OptiFine · Weave 1.4.1 · Java 17 · Mesa Zink · NVIDIA RTX 4070
+
+## Goal and decision
+
+Average 360 FPS at 2560 × 1440 with 12 chunks, the ATW pack, all nine mods, 80 nearby players and 2,000 particles. Keep normal skins, armor, equipment, cosmetics, labels, the minimap and the exact through-wall silhouette. Preserve motion interpolation, depth order and callbacks. A frame has **2.778 ms**. The faster [uncapped front control](../VULKAN.md#360-fps-investigation) took 4.156 ms on average. It needs to lose **1.38 ms**, roughly 17 µs per player if the whole gain comes from drawing 80 players. Report p99 and missed budgets separately from the mean.
+
+**Start with the mask that ATW builds for each player.** Measure a second change inside the ordinary textured body draw. Keep the surrounding Lunar renderer. Removing chams altogether gets close to the budget in this test, but it loses a required feature. Making the mask cheaper will recover only part of the measured difference. The measurements below informed the [implementation and qualification](#implementation-and-qualification) at the end of this report.
+
+## What the 1.8.9 code actually does
+
+The mapped client used for inspection has SHA-256 `5AD2DBBB9B86929011A8F0BB30F892899C245919342C94976E9407E32B4FCEFF`. Reproduce the inspection locally using the JDK and the generated MCP bindings. Substitute the classes in the table below as needed.
+
+```powershell
+$game = 'weave-mods/optimal-zone/.gradle/weave/client-mcp-named.jar'
+& runtime/java/bin/javap.exe -classpath $game -c -p net.minecraft.client.renderer.entity.RenderPlayer
+```
+
+| Work | Methods to inspect | Implication |
+| --- | --- | --- |
+| Terrain | `EntityRenderer.renderWorldPass`, `RenderGlobal.setupTerrain`, `renderBlockLayer`, `RenderChunk.rebuildChunk`, `VboRenderList.renderChunkLayer` | Chunk rebuilds generate meshes. An unchanged view reuses buffers for visible sections grouped by render layer. Thousands of blocks do not each need a Java renderer call. Changes, uploads, transparency and long view distances still cost time. |
+| Player selection | `RenderGlobal.renderEntities`, `RenderManager.shouldRender`, `Render.shouldRender`, `renderEntitySimple`, `renderEntityStatic`, `doRenderEntity` | Distance and camera-frustum checks remove some work. A wall can hide pixels only after the CPU has already prepared a draw. The number of loaded players is a poor substitute for render activity. |
+| Player body | `RenderPlayer.doRender`, `RendererLivingEntity.doRender`, `renderModel`, `ModelPlayer.render`, `ModelBiped.render`, `ModelRenderer.render` | Skin visibility, pose, held-item state and transforms are specific to each draw. The mapped adult path can visit six primary parts, headwear and five more outer parts. It replays compiled lists. `ModelBox` and `TexturedQuad` generation in `compileDisplayList` is largely setup work. |
+| Extras | `RendererLivingEntity.renderLayers`, `Render.doRender`, `renderName`, `RenderManager.doRenderEntity` | Equipment, cape, head, arrows, labels, shadows and fire have different conditions. A bare synthetic player is a weak test of cosmetics and gear. |
+
+Twelve enabled parts times 80 players is up to 960 base part list calls on that vanilla path. It is **not a measured Vulkan draw count**. October local post-transformation captures show Lunar render redirects, component-based labels, Weave pre/post events and OptiFine branches. The installed stack can replace or bypass vanilla methods. [Mesa Zink](https://docs.mesa3d.org/drivers/zink.html) emits Vulkan commands from the existing graphics stream. It has no knowledge of which skin, skeleton, team or event may legally be combined with the next one.
+
+## What ATW adds
+
+[Overlay registration](../../weave-mods/optimal-zone/src/main/java/com/atw/optimalzone/OptimalZoneMod.java) keeps the minimap and the player render callbacks separate. [OccludedPlayerRenderer](../../weave-mods/optimal-zone/src/main/java/com/atw/optimalzone/render/OccludedPlayerRenderer.java) does the following for an eligible ordinary player.
+
+1. Before the normal draw, capture graphics state, clear stencil and test for fragments behind existing depth. Write a 1.07× outline and a 1.00× fill with color writes off.
+2. Keep Lunar's single textured render, including layers, inside the polygon offset. It is important for through-wall appearance.
+3. After the draw, resolve the two stencil values to team colors. The fast path uses two enclosing strips. Each successful stencil test zeros that sample. Fog, shaders and certain poses can require model replay. Clear stencil again and restore state.
+
+[StencilBatch](../../weave-mods/optimal-zone/src/main/java/com/atw/optimalzone/render/StencilBatch.java) already uploads 288 positions once for the two mask draws of an admitted player. With 80 admissions that is 276,480 bytes per frame, 80 streaming uploads and 160 mask draws. There can also be 160 regular stencil clears and 160 color strips in a fully eligible frame. These are structural counts. They do not imply full-screen memory writes or a measured stall for every driver call. Some players take the slower fallback. When Lunar initially hides the outer skin, a reference draw must demonstrate its transition within the current tick before batching is allowed. The [previous mask validation](../VULKAN.md#particle-and-crowd-stress-test) caught a real error here.
+
+## New measurements
+
+These are **offscreen client-frame intervals**. The global 237 FPS profile stayed in place. The [offline probe](../../scripts/vulkan/lunar/Probe.java) was extended only in local scratch space for this research. No swap was performed during sampling. Commands were flushed and messages pumped each frame, with GPU completion at measurement boundaries. This includes CPU and driver effects and does not isolate GPU time. No account, server, multiplayer automation or production settings were used.
+
+The disposable copy matched the nine pinned jars before instrumentation. It loaded the ATW pack, 12 chunks, 2560 × 1440, a five-second camera sweep, 80 default-skin player events and 2,000 particle draws in **every measured frame**. The runs warmed up for 15 seconds. Each condition ran for five seconds, with one second between blocks. Means pool elapsed time divided by frame count, with block ranges shown to expose variability. Each diagnostic comparison is within its own process. Avoid comparing the raw times to the earlier uncapped trials or adding deltas as if they were independent.
+
+### First run — ordinary mod settings
+
+Only the disposable instance's chams and minimap flags changed. Other features and mods were held fixed. Four blocks per combination, in order `ABCD DCBA BADC CDAB`.
+
+| Mode | Chams | Minimap | Frames | Mean ms | Five-second means, ms |
+| --- | --- | --- | ---: | ---: | ---: |
+| A | On | On | 4,276 | 4.680 | 4.171–5.198 |
+| B | Off | On | 6,845 | 2.924 | 2.661–3.412 |
+| C | Off | Off | 7,661 | 2.612 | 2.493–2.745 |
+| D | On | Off | 4,849 | 4.128 | 3.794–5.274 |
+
+With the map enabled, removing chams saved **1.76 ms** on average. With it disabled the difference was **1.52 ms**. The ranges overlap more for the map. This supports prioritizing chams. It does not assign the whole difference to any individual GL operation. Changing depth and polygon offset can change how much of the normal model reaches the framebuffer.
+
+### Second run — separating stages
+
+A disposable diagnostic overlay and test hook temporarily omitted individual calls. These deliberately incomplete images cannot be used for play. The full control ran at the start, middle and end. Other conditions ran twice in reverse order. The minimap stayed on.
+
+| Diagnostic | Mean ms | Five-second means, ms | Difference from full |
+| --- | ---: | ---: | ---: |
+| Full render | 4.154 | 3.914–4.558 | — |
+| Omit final stencil color drawing, keep mask | 3.807 | 3.639–3.992 | 0.35 ms |
+| Omit mask geometry after first clear and omit final color drawing | 2.994 | 2.801–3.215 | 1.16 ms |
+| Disable chams | 2.630 | 2.596–2.665 | 1.52 ms |
+| Omit ordinary `renderModel` call | 3.358 | 3.217–3.512 | 0.80 ms |
+| Omit `renderLayers` call | 4.108 | 3.731–4.569 | 0.05 ms |
+
+The model and layer tests each confirmed 80 omitted calls per frame. The label hook in this run intercepted zero calls and is excluded. The layer difference is smaller than the noise. The mask step alone accounts for about 0.81 ms between the two partial stencil modes. It includes setup, fallback work and downstream effects. Treat these numbers as prioritization evidence, not guaranteed savings.
+
+### Third run — check the diagnosis
+
+The same cadence used three full controls and two blocks for each other condition. For names, the probe counted and omitted 80 remote-player calls to base `Render.doRender` per frame. In the mapped jar it delegates to `renderName`. The previous Lunar capture places that call after model and layer rendering, before the Weave post event. The test includes anything Lunar adds at that entry point. It does **not** isolate text rasterization or disable the separate ATW LevelHead listener.
+
+| Diagnostic | Mean ms | Five-second means, ms | Difference from full |
+| --- | ---: | ---: | ---: |
+| Full render | 3.992 | 3.940–4.025 | — |
+| Omit just the first stencil clear | 3.952 | 3.894–4.011 | 0.04 ms |
+| Compute the batched mask vertices but omit submission | 3.618 | 3.567–3.671 | 0.37 ms |
+| Disable chams | 2.653 | 2.619–2.689 | 1.34 ms |
+| Omit base label entry | 3.203 | 3.193–3.213 | 0.79 ms |
+| Force batch admission past skin observation | 4.304 | 3.873–4.842 | −0.31 ms |
+| Omit preparation and submission for admitted mask draws | 4.156 | 3.951–4.385 | −0.16 ms |
+
+The last two tests are noisy and intentionally break correctness guarantees. Do not remove those guards. Omitting the first clear saved little relative to run variation. This weakens the case for starting with scissored clears. Omitting batch submission still leaves fallback model draws and changes subsequent stencil coverage. It does not measure upload time alone. These tests do not establish a CPU or GPU bottleneck in isolation.
+
+The clearest repeated observation is the cost of the complete chams feature with the map on. The three within-run differences were **1.76, 1.52 and 1.34 ms**. Some of that comes from the changed depth behavior of the normal textured draw. The player body and label results suggest that even a perfect optimization of one of those stages alone would not supply the whole frame budget.
+
+The diagnostic jars were restored in the lab after measurement and all nine regular jars hash-matched the pinned client. The production launcher, NVIDIA profile and mod settings were unchanged. All figures above are from local synthetic players, with no real cosmetics, network traffic, live scoreboard, or Hypixel player statistics. A live claim needs a separate session.
+
+## What to borrow from existing renderers
+
+| Reference | Useful approach for ATW | Integration limit |
+| --- | --- | --- |
+| [Patcher's 1.8.9 batch drawing](https://github.com/Sk1erLLC/Patcher/blob/4ce6e196e5ad1339f8a0ab96eb5680c2f6464583/src/main/java/club/sk1er/patcher/mixins/performance/ModelRendererMixin_BatchDrawing.java) | Combine quad emission during list compilation. | The existing geometry is cached. A compilation change may do little for the repeated warm-frame list calls. |
+| [Sodium's cuboid renderer](https://github.com/CaffeineMC/sodium/blob/aa9d23a023b9d501198eae4eca17d676ad8d8e94/common/src/main/java/net/caffeinemc/mods/sodium/client/render/immediate/model/EntityRenderer.java) and [VulkanMod's ModelPart mixin](https://github.com/xCollateral/VulkanMod/blob/087ef24e58e5522dec5ccb44f279768786bfb6da/src/main/java/net/vulkanmod/mixin/render/entity/model/ModelPartM.java) | Transform the eight corners once per cuboid, reuse face normals where legal and pack a stream in draw order. | Modern vertex paths differ from Lunar 1.8.9. Preserve its UVs, mirrored boxes, inflated skin, normal transformation, alpha, lightmap and active texture. |
+| [Flywheel instance uploads](https://github.com/Engine-Room/Flywheel/blob/0c7023679001b31e58bdda2a9cbd97b31b66b1cb/common/src/backend/java/dev/engine_room/flywheel/backend/engine/instancing/InstancedInstancer.java) and [vertex transforms](https://github.com/Engine-Room/Flywheel/blob/0c7023679001b31e58bdda2a9cbd97b31b66b1cb/common/src/lib/resources/assets/flywheel/flywheel/instance/transformed.vert) | Keep geometry static and send only changing transforms. | Scope a first prototype to one player's mask. Cross-player instancing adds texture, depth and event ordering problems. |
+| [ImmediatelyFast's batching rules](https://github.com/RaphiMC/ImmediatelyFast/blob/9cb6e51b3df29b6f51c62feb829b6c35aeea0350/common/src/main/java/net/raphimc/immediatelyfast/feature/core/BatchableBufferSource.java) | Group compatible text draw state while respecting layer order and explicit flushes. | Keep the two depth passes, colors, text effects and Lunar component handling. Test label changes separately. |
+
+These are algorithm references. No upstream implementation was copied. Check licenses and compatibility again before importing code. A full Vulkan renderer replacement would also have to reproduce Lunar's hooks, textures, framebuffers, resource reloads and cosmetics. The independent [Legacy Fabric build](../VULKAN.md#independent-legacy-fabric-experiment) does not satisfy those requirements.
+
+## Recommended implementation order
+
+1. **Split the measurement before optimizing.** Count admitted masks, fallbacks by reason, ordinary body and name calls. Time setup, pose, upload, draw submission and resolve separately on sampled frames, accounting for nesting. Use a small ring of GPU timer queries, checking [result availability](https://docs.gl/gl4/glGetQueryObject) in later frames. Discard a busy sample instead of waiting. Measure a control with profiling disabled. Include a forest control with the same 2,000 particles and no synthetic players.
+2. **Prototype one player's mask first.** Keep one static, indexed mesh for each compatible geometry layout. Supply the final part transforms at draw time, for example by selecting a matrix per vertex using a part index. For 12 parts, 12 affine 3×4 matrices would be 576 bytes before alignment versus 3,456 bytes of transformed positions. That is a payload comparison only. Try one upload per pose and reuse it for both scales. Preserve the original depth comparison, per-player order, team color resolve, single normal textured draw and fallback for modified geometry, layers, external shaders or unsupported states. Compare with a simpler CPU version that reuses the eight corner transforms within each cuboid. Retain the faster correct version only if it improves whole-frame results.
+3. **Attack the second large cost.** Within the ordinary body draw, batch compatible opaque and outer-skin parts in the current order, after Lunar sets pose and visibility. Keep bound skin, lighting and active layers intact. In parallel testing, isolate label component construction, width measurement and draw submission. Cache immutable prepared text and widths by effective formatted content, style, font and resource epoch. Keep position, visibility, team state, interpolation and the two text passes live. Invalidate on actual changes. [Prior label and HUD work](../NAME_PARSE_PERFORMANCE.md) does not prove that another cache will help.
+4. **Keep location and model visibility independent.** The [minimap](../../weave-mods/optimal-zone/src/main/java/com/atw/optimalzone/render/PlayerMinimapRenderer.java) consumes loaded entity snapshots. It can retain off-camera markers without rendering those players' models. In-frustum occlusion is different. A silhouette may be visible through a wall by design, along with the skin and gear. Do not turn off a player's entire render because a wall hides it. Nor can a visible head establish that the rest of the body is visible. Any later optimization that skips a hidden pass needs a conservative proof for the entire expanded pose against the correct depth at that point. Fall back on uncertainty.
+5. **Check quality separately from speed.** Compare the final color image as well as stencil masks for ordinary and slim skins, outer layers, equipment, names, overlapping players, partially occluded limbs, sneaking, invisible players, riding, death, camera clipping, fog, resource reloads, cosmetics and shader fallback. Then use repeated counterbalanced, uncapped, presented runs with identical camera, resolution, particle counts and player draw counts. Check p50, p95, p99, worst frames and over-360 counts in a crowded lobby and moving match. Keep all options reversible.
+
+A smaller first prototype is more defensible than a complete renderer replacement. If the isolated changes are insufficient, a larger renderer needs to explain how it preserves the ordering dependency between each player's pre-mask, ordinary textured render and color resolve. A global sort by skin texture can change which player is visible at overlaps.
+
+## Implementation and qualification
+
+The Windows Zink path keeps Lunar, OptiFine and Weave. The GPU stencil uses two static mesh slots populated from the actual face vertices. It submits 576 pose bytes per admitted player instead of 3,456 position bytes. Each draw still uses the previous admission rules, stencil references, scale, polygon offset and team-color pass. The normal textured draw, label passes, invisibility handling and minimap are independent of this optimization. The [rendering guide](../../weave-mods/optimal-zone/docs/RENDERING.md) describes the fallbacks and switches.
+
+The first comparison with the original model replay matched all 309,283 nonzero pixels across 32 masks. A second comparison with the experimental body hook active matched all 370,617 nonzero pixels across another 32 masks. The first pair of uncapped 30-second runs with presentation scored 243.6 FPS with CPU masks and 244.6 FPS with GPU masks. The p99 intervals were 6.512 and 6.873 ms respectively. This pair alone gives little evidence of a gain.
+
+### Textured skin experiment
+
+An isolated hook packs two compatible groups in the original order, after Lunar sets the pose. It keeps the fixed-function material and lightmap. A separate framebuffer compared the skin groups against the original draws. On the default skins, 16 body groups had small shading differences, at most 4/255 in two channels. The 16 outer groups were transparent. This does not qualify real cosmetic or voxel skin coverage.
+
+A disposable singleplayer client alternated four configurations during one process. Each block lasted five seconds after one second of transition, with four blocks per configuration following a 15-second initial warm-up. All had the label width cache active. These trials presented frames with a temporary cap override confined to the marked lab executable. All blocks drew 80 synthetic players and 2,000 billboards per frame, with 12 chunks and the ATW pack at 2560 × 1440. FPS pools frame counts over measured elapsed time. Percentiles below are medians of block percentiles.
+
+| Mask | Textured skin | Frames | FPS | p50 ms | p99 ms |
+| --- | --- | ---: | ---: | ---: | ---: |
+| CPU | Lunar | 4,230 | 211.4 | 4.297 | 9.092 |
+| GPU | Lunar | 4,874 | 243.5 | 3.751 | 6.568 |
+| CPU | Batched | 4,725 | 236.1 | 4.022 | 6.634 |
+| GPU | Batched | 4,512 | 225.5 | 3.976 | 7.837 |
+
+The additional textured stream lost to Lunar on the GPU path, so it remains optional. A repeat requesting 3D Skins off measured 240.3 FPS with GPU masks and normal Lunar draws. Lunar rewrote the setting and the disabled state could not be confirmed. The synthetic players also lacked downloaded skins. This is inconclusive and the user's 3D Skins setting remains unchanged.
+
+A further comparison used generated patterned 64×64 textures with transparent and opaque outer texels, with slim and regular assignments. All 32 masks agreed with 379,669 nonzero pixels. In the isolated color check 691 body and 2,257 outer RGBA channel samples differed by more than three levels, with maximum differences of 95 and 92 out of 255. This is a second reason to keep the normal body replacement off. The test compares separate groups in a scratch framebuffer. It cannot certify the composited image.
+
+### Nametag width experiment
+
+The Lunar label renderer calls a component-based width function. The hook reuses equal immutable Adventure text components within one player tick for the same font object. It leaves the scoreboard, layout, badge and rank decisions, both text passes and depth state live. The hook checks the transformed method signature and requires exactly one width call. Font resource reload, Unicode and bidirectional mode changes clear the table.
+
+With Lunar skin rendering and 3D Skins enabled, a separate process alternated the mask and width paths in 24 five-second blocks, six of each. This diagnostic kept the width hook present and forced misses without insertion in the off blocks. The sequence was 0321 2103 3012 1230 1302 2031, with modes numbered by row starting at zero. It used the same workload, one-second transitions and method of aggregation as above.
+
+| Mask | Width reuse | Frames | FPS | p50 ms | p95 ms | p99 ms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| CPU | Off | 6,760 | 225.2 | 4.023 | 6.204 | 7.587 |
+| GPU | Off | 6,714 | 223.7 | 4.018 | 6.474 | 7.915 |
+| CPU | On | 6,922 | 230.6 | 3.931 | 5.708 | 6.430 |
+| GPU | On | 7,160 | 238.5 | 3.879 | 6.132 | 7.261 |
+
+The combined path led on average, while CPU masks with width reuse had the best median block p99. The gain from GPU transforms alone varied in sign. These are local comparisons with substantial block variation. The new defaults apply only to Zink and both switches are independent.
+
+A separate shadow comparison recomputed 30,000 cached widths through Lunar's original function with zero differences. A fourth 32-mask sample with patterned skins and normal Lunar rendering had one different stencil byte, with 318,321 nonzero pixels for the shader and 318,322 for the original model. The existing strict disposable check rejected that sample. The check and fallback threshold remain unchanged.
+
+A follow-up disposable check drew each pose through all three paths, clearing and rereading stencil between draws. Over 128 comparisons, GPU and CPU masks agreed exactly with 1,000,598 nonzero pixels each. Both differed from model replay at the same single outline pixel (reference 1,000,597). This establishes parity with the previous batch for those poses. It does not establish pixel identity with model replay.
+
+### Final jar pair
+
+The tested Overlay jar has SHA-256 `1902F77228AE63AE4252177C394C5984CF6BBA4E0C3B731488D8D9B875277F5E`. The previous and new Overlay jars ran in fresh offline processes with the stock probe, no feature overrides and all eight other pinned jars unchanged. The new jar logged GPU mask drawing and label width hits. The textured hook stayed off. Each test presented frames for 30 seconds after warming up at 1440p, with 80 player draws and 2,000 billboards per frame. Both used the same temporary NVIDIA override on the marked Vulkan test executable. The override was removed and the global 237 FPS profile rechecked.
+
+| Overlay | Frames | FPS | p50 ms | p95 ms | p99 ms | Max ms | Over 4.167 ms | Over 2.778 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Previous | 6,547 | 218.2 | 4.201 | 6.584 | 8.134 | 59.748 | 3,526 | 6,547 |
+| New | 6,797 | 226.6 | 4.020 | 6.549 | 8.142 | 12.237 | 2,595 | 6,797 |
+
+This pair averaged 3.8% higher FPS with essentially unchanged p99. No frame met the 360 FPS budget. At 4.41 ms per frame the client still needs to save about 1.64 ms. The old jar also reached 243.6 FPS in an earlier process, so treat these as observations in a variable workload. These runs do not establish a live multiplayer improvement. Profile label construction and both draw passes on real ranked players and equipped skins before pursuing another body rewrite.

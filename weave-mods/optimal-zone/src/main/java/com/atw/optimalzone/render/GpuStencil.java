@@ -1,0 +1,158 @@
+package com.atw.optimalzone.render;
+
+import com.atw.optimalzone.OptimalZoneMod;
+import net.minecraft.client.model.*;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.util.Vec3;
+import org.lwjgl.BufferUtils;
+import org.lwjgl.opengl.*;
+
+import java.nio.FloatBuffer;
+
+/** Two static meshes (regular and slim), one pose upload per player. Enter with program zero. */
+final class GpuStencil {
+    private static final String VERTEX = """
+            #version 120
+            uniform vec4 rows[36];
+            void main() {
+                int i = int(gl_Vertex.w);
+                vec3 p = gl_Vertex.xyz;
+                vec3 v = vec3(rows[i].w, rows[i+1].w, rows[i+2].w)
+                       + vec3(rows[i].x, rows[i+1].x, rows[i+2].x) * p.x
+                       + vec3(rows[i].y, rows[i+1].y, rows[i+2].y) * p.y
+                       + vec3(rows[i].z, rows[i+1].z, rows[i+2].z) * p.z;
+                gl_Position = gl_ModelViewProjectionMatrix * vec4(v, 1.0);
+                gl_FrontColor = gl_BackColor = vec4(1.0);
+            }
+            """;
+    private static final int COUNT = 12 * 24;
+    private final FloatBuffer rows = BufferUtils.createFloatBuffer(12 * 12);
+    private final FloatBuffer vertices = BufferUtils.createFloatBuffer(COUNT * 4);
+    private final PartPose pose = new PartPose();
+    private final ModelRenderer[] parts = new ModelRenderer[12];
+    private final Mesh[] meshes = {new Mesh(), new Mesh()};
+    private ContextCapabilities context;
+    private int program, uniform;
+    private boolean reported;
+
+    static final class Mesh {
+        ModelPlayer model;
+        final Vec3[] positions = new Vec3[COUNT];
+        int vao, vbo;
+    }
+
+    boolean prepare(ModelPlayer m, float dy, float scale, Mesh mesh) {
+        if (mesh.model != null && mesh.model != m) return false;
+        parts[0] = m.bipedHead; parts[1] = m.bipedBody;
+        parts[2] = m.bipedRightArm; parts[3] = m.bipedLeftArm;
+        parts[4] = m.bipedRightLeg; parts[5] = m.bipedLeftLeg;
+        parts[6] = m.bipedHeadwear; parts[7] = m.bipedLeftLegwear;
+        parts[8] = m.bipedRightLegwear; parts[9] = m.bipedLeftArmwear;
+        parts[10] = m.bipedRightArmwear; parts[11] = m.bipedBodyWear;
+        rows.clear();
+        vertices.clear();
+        int index = 0;
+        for (int i = 0; i < parts.length; i++) {
+            ModelRenderer part = parts[i];
+            TexturedQuad[] faces = StencilBatch.faces(part, i >= 6);
+            if (faces == null) return false;
+            pose.set(part, dy, scale);
+            pose.write(rows);
+            for (TexturedQuad face : faces) {
+                if (!StencilBatch.valid(face)) return false;
+                for (PositionTextureVertex vertex : face.vertexPositions) {
+                    // Vec3 is immutable. Replaced geometry must go through the live CPU path.
+                    if (vertex == null || vertex.vector3D == null) return false;
+                    Vec3 p = vertex.vector3D;
+                    if (mesh.model == null) {
+                        mesh.positions[index] = p;
+                        vertices.put((float)p.xCoord * scale).put((float)p.yCoord * scale)
+                                .put((float)p.zCoord * scale).put(i * 3);
+                    } else if (mesh.positions[index] != p) return false;
+                    index++;
+                }
+            }
+        }
+        rows.flip();
+        vertices.flip();
+        return true;
+    }
+
+    boolean draw(ModelPlayer model, boolean sneak, float scale, float outline, int fillRef) {
+        if (scale != 0.0625F) return false;
+        ContextCapabilities current = GLContext.getCapabilities();
+        if (current != context) {
+            context = current;
+            program = 0;
+            for (Mesh mesh : meshes) mesh.model = null;
+        }
+        Mesh mesh = meshes[0].model == null || meshes[0].model == model ? meshes[0] : meshes[1];
+
+        if (!prepare(model, sneak ? 0.2F : 0, scale, mesh)) return false;
+        if (program == 0) compile();
+        int oldVao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
+        try {
+            if (mesh.model == null) upload(mesh, model);
+            GL30.glBindVertexArray(mesh.vao);
+            GL20.glUseProgram(program);
+            GL20.glUniform4(uniform, rows);
+            GlStateManager.pushMatrix();
+            try {
+                GlStateManager.scale(outline, outline, outline);
+                GL11.glDrawArrays(GL11.GL_QUADS, 0, COUNT);
+            } finally {
+                GlStateManager.popMatrix();
+            }
+            GL11.glStencilFunc(GL11.GL_ALWAYS, fillRef, 0xFF);
+            GL11.glDrawArrays(GL11.GL_QUADS, 0, COUNT);
+            if (!reported) {
+                reported = true;
+                OptimalZoneMod.log("[ATW Overlay] GPU player stencil, 576 pose bytes");
+            }
+            return true;
+        } finally {
+            GL20.glUseProgram(0);
+            GL30.glBindVertexArray(oldVao);
+        }
+    }
+
+    private void upload(Mesh mesh, ModelPlayer model) {
+        int oldBuffer = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING);
+        try {
+            mesh.vao = GL30.glGenVertexArrays();
+            mesh.vbo = GL15.glGenBuffers();
+            if (mesh.vao == 0 || mesh.vbo == 0) throw new IllegalStateException("stencil mesh allocation");
+            GL30.glBindVertexArray(mesh.vao);
+            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, mesh.vbo);
+            GL15.glBufferData(GL15.GL_ARRAY_BUFFER, vertices, GL15.GL_STATIC_DRAW);
+            if (GL15.glGetBufferParameteri(GL15.GL_ARRAY_BUFFER, GL15.GL_BUFFER_SIZE) != COUNT * 16)
+                throw new IllegalStateException("stencil mesh upload");
+            GL11.glVertexPointer(4, GL11.GL_FLOAT, 0, 0L);
+            GL11.glEnableClientState(GL11.GL_VERTEX_ARRAY);
+            mesh.model = model;
+        } finally {
+            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, oldBuffer);
+        }
+    }
+
+    private void compile() {
+        int shader = GL20.glCreateShader(GL20.GL_VERTEX_SHADER);
+        int candidate = GL20.glCreateProgram();
+        try {
+            GL20.glShaderSource(shader, VERTEX);
+            GL20.glCompileShader(shader);
+            if (GL20.glGetShaderi(shader, GL20.GL_COMPILE_STATUS) == 0)
+                throw new IllegalStateException(GL20.glGetShaderInfoLog(shader, 512));
+            GL20.glAttachShader(candidate, shader);
+            GL20.glLinkProgram(candidate);
+            if (GL20.glGetProgrami(candidate, GL20.GL_LINK_STATUS) == 0)
+                throw new IllegalStateException(GL20.glGetProgramInfoLog(candidate, 512));
+            uniform = GL20.glGetUniformLocation(candidate, "rows[0]");
+            if (uniform < 0) throw new IllegalStateException("missing pose uniform");
+            program = candidate;
+        } finally {
+            if (program == 0) GL20.glDeleteProgram(candidate);
+            GL20.glDeleteShader(shader);
+        }
+    }
+}

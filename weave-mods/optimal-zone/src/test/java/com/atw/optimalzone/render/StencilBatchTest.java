@@ -43,7 +43,9 @@ class StencilBatchTest {
         for (ModelRenderer part : new ModelRenderer[]{model.bipedHeadwear, model.bipedLeftArmwear, model.bipedRightLeg}) {
             TexturedQuad[] faces = part.cubeList.get(0).quadList;
             buffer.clear();
-            assertTrue(StencilBatch.appendFaces(buffer, faces, 1 / 16f, .25f, -.18f, 1.3f, rx, ry, rz));
+            PartPose pose = new PartPose();
+            pose.set(.25f, -.18f, 1.3f, rx, ry, rz);
+            assertTrue(StencilBatch.appendFaces(buffer, faces, 1 / 16f, pose));
             assertEquals(buffer.capacity(), buffer.position());
             buffer.flip();
             for (TexturedQuad face : faces) {

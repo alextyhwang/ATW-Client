@@ -19,7 +19,15 @@ import java.util.WeakHashMap;
 
 /** Only the color-masked geometry of the ordinary adult player. No skin or layer draws. */
 final class StencilBatch {
+    private final PartPose pose = new PartPose();
     private final FloatBuffer vertices = BufferUtils.createFloatBuffer(12 * 6 * 4 * 3);
+    private GpuStencil gpu = gpuEnabled() ? new GpuStencil() : null;
+
+    private static boolean gpuEnabled() {
+        String override = System.getenv("ATW_GPU_STENCIL");
+        return override == null ? "zink".equals(System.getenv("GALLIUM_DRIVER")) : "1".equals(override);
+    }
+
     private ContextCapabilities context;
     private int vao, vbo;
     private boolean disabled, reported;
@@ -73,6 +81,15 @@ final class StencilBatch {
 
     boolean draw(ModelPlayer model, boolean sneak, float scale, float outline, int fillRef) {
         try {
+            if (gpu != null) {
+                try {
+                    if (gpu.draw(model, sneak, scale, outline, fillRef)) return true;
+                } catch (RuntimeException | LinkageError error) {
+                    gpu = null;
+                    OptimalZoneMod.log("[ATW Overlay] GPU stencil disabled: " + error.getMessage());
+                    return false; // Caller clears any partial stencil before replay.
+                }
+            }
             if (!prepare(model, sneak, scale)) return false;
             return submit(outline, fillRef);
         } catch (RuntimeException | LinkageError e) {
@@ -100,33 +117,36 @@ final class StencilBatch {
     }
 
     private boolean append(ModelRenderer part, float y, float scale, boolean outer) {
-        if (part == null || part.getClass() != ModelRenderer.class) return false;
-        if (!outer && (part.isHidden || !part.showModel)) return false;
-        if ((part.childModels != null && !part.childModels.isEmpty()) || part.cubeList.size() != 1) return false;
+        TexturedQuad[] faces = faces(part, outer);
+        if (faces == null) return false;
+        pose.set(part, y, scale);
+        return appendFaces(vertices, faces, scale, pose);
+    }
+
+    static TexturedQuad[] faces(ModelRenderer part, boolean outer) {
+        if (part == null || part.getClass() != ModelRenderer.class) return null;
+        if (!outer && (part.isHidden || !part.showModel)) return null;
+        if ((part.childModels != null && !part.childModels.isEmpty()) || part.cubeList.size() != 1) return null;
         ModelBox box = part.cubeList.get(0);
-        if (box == null || box.getClass() != ModelBox.class || box.quadList == null || box.quadList.length != 6) return false;
-        return appendFaces(vertices, box.quadList, scale, part.offsetX + scale * part.rotationPointX,
-                y + part.offsetY + scale * part.rotationPointY, part.offsetZ + scale * part.rotationPointZ,
-                part.rotateAngleX, part.rotateAngleY, part.rotateAngleZ);
+        if (box == null || box.getClass() != ModelBox.class || box.quadList == null || box.quadList.length != 6) return null;
+        return box.quadList;
+    }
+
+    static boolean valid(TexturedQuad face) {
+        return face != null && face.getClass() == TexturedQuad.class && face.nVertices == 4
+                && face.vertexPositions != null && face.vertexPositions.length == 4;
     }
 
     // ModelRenderer applies T * Rz * Ry * Rx. Read the actual quad vertices, not
     // the nominal box bounds which omit the outer skin and hat inflation.
-    static boolean appendFaces(FloatBuffer out, TexturedQuad[] faces, float scale,
-                               float x, float y, float z, float rx, float ry, float rz) {
-        float cx = (float)Math.cos(rx), sx = (float)Math.sin(rx);
-        float cy = (float)Math.cos(ry), sy = (float)Math.sin(ry);
-        float cz = (float)Math.cos(rz), sz = (float)Math.sin(rz);
-        float xx = cz * cy, xy = cz * sy * sx - sz * cx, xz = cz * sy * cx + sz * sx;
-        float yx = sz * cy, yy = sz * sy * sx + cz * cx, yz = sz * sy * cx - cz * sx;
-        float zx = -sy, zy = cy * sx, zz = cy * cx;
+    static boolean appendFaces(FloatBuffer out, TexturedQuad[] faces, float scale, PartPose t) {
         for (TexturedQuad face : faces) {
-            if (face == null || face.getClass() != TexturedQuad.class || face.nVertices != 4
-                    || face.vertexPositions == null || face.vertexPositions.length != 4) return false;
+            if (!valid(face)) return false;
             for (PositionTextureVertex vertex : face.vertexPositions) {
                 Vec3 p = vertex.vector3D;
                 float a = (float)p.xCoord * scale, b = (float)p.yCoord * scale, c = (float)p.zCoord * scale;
-                out.put(x + xx*a + xy*b + xz*c).put(y + yx*a + yy*b + yz*c).put(z + zx*a + zy*b + zz*c);
+                out.put(t.x + t.xx*a + t.xy*b + t.xz*c).put(t.y + t.yx*a + t.yy*b + t.yz*c)
+                        .put(t.z + t.zx*a + t.zy*b + t.zz*c);
             }
         }
         return true;

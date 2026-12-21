@@ -67,14 +67,18 @@ Current implementation details:
 - Uses `RendererLivingEntity.getMainModel()` and `ModelBase.render(...)`
   directly. Avoid `event.getRenderer().doRender(...)` because that can render
   armor/layers/nametags and caused white or tinted armor in earlier tests.
-- The optional Windows Lunar Vulkan launcher enables a stencil batch that
-  prepares the ordinary adult player's base and outer skin faces in one
-  position buffer. It draws this buffer twice for the enlarged and normal
-  masks, retaining the original stencil order and depth test. The normal
-  textured draw and its layers stay with Lunar. Look for
-  `Batched player stencil` in the renderer log. Ordinary launches default
-  to original draws. Override with `ATW_OVERLAY_BATCH=0` or `1`, or set
-  `-Datwoverlay.batch=false` or `true` when the environment override is absent.
+- The Windows Lunar Vulkan launcher uses a static player mesh and a vertex
+  shader for the two stencil draws. Each compatible player sends twelve
+  3×4 affine transforms. The shader reads the actual inflated and mirrored
+  vertices and applies the same parent matrices at the two scales. Two
+  model slots cover regular and slim skins. A changed position reference
+  or a third layout uses the CPU stream. A shader failure clears any
+  partial mask, replays the model and uses the CPU stream thereafter.
+  Look for `GPU player stencil` or `Batched player stencil` in the log.
+  `ATW_GPU_STENCIL=0` selects the CPU stream. `ATW_OVERLAY_BATCH=0`
+  disables both. Ordinary launches default to model replay. Override the
+  batch with `ATW_OVERLAY_BATCH=1` or `-Datwoverlay.batch=true` and request
+  the shader with `ATW_GPU_STENCIL=1`. Environment overrides take priority.
   Custom model classes, child geometry, multiple boxes, partial skin layers,
   spectators, invisible players, riding, sleeping, death, active shaders
   and contexts without OpenGL 3.0 use model replay. If all six outer skin
@@ -118,6 +122,29 @@ Clear before building the next tick's snapshots, including on disconnect.
 Minecraft formatting color codes are resolved through
 `Minecraft.fontRendererObj.colorCode`, then brightened slightly so dark team
 colors remain visible through walls.
+
+## Player skins and nametags
+
+`ATW_BODY_BATCH=1` enables a separate, default-off textured skin experiment.
+The Weave hooks recognize consecutive adult part draws inside ModelBiped
+and ModelPlayer. They preserve the surrounding pose, matrix stack, Lunar
+callbacks, bound skin, fixed-function lighting, equipment and label order.
+An unsupported group continues to the original calls. Examples include
+OptiFine per-part textures, custom scale, model updaters, attached sprites,
+children and external shader programs. The original skin renderer remains
+the default because the GPU stencil ran faster with it and the experimental
+stream showed color differences on patterned outer layers. Use this switch
+only for comparisons in an isolated copy.
+
+Zink enables width reuse at Lunar's Adventure label call. Override it with
+`ATW_NAME_WIDTH=0` or `1` before starting the game.
+Only immutable text components with equal content and style, the same
+font object and the same client tick may hit. Font reloads, Unicode and
+bidirectional mode changes clear the 512 slots. A missing or ambiguous
+call site leaves Lunar in control. Label visibility, position, score,
+color and both draw passes are still evaluated live.
+
+See the [player rendering measurements](../../../docs/research/PLAYER_RENDERING_360.md).
 
 ## Minimap Renderer Design
 

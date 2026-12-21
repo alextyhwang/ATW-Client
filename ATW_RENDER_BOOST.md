@@ -40,6 +40,10 @@ for the frame budget counts, current Vulkan evidence and Metal test path.
   measured 235.3 FPS over 100 warmed seconds at 1440p with a 237 FPS cap.
   The earlier session measured 183.7 FPS. Player populations varied. A
   match, full cosmetic coverage and Apple silicon remain unverified.
+- [Player rendering](docs/research/PLAYER_RENDERING_360.md#implementation-and-qualification)
+  uses static GPU stencil meshes and reuses compatible Lunar nametag widths
+  on Zink. The textured body batch remains optional. The 80-player front
+  scene is still above the 2.778 ms frame budget.
 
 ## Experiments remain OFF
 
