@@ -41,7 +41,9 @@ public final class ActiveChunkHook extends Hook {
             if (!increment(next(exit), 1)) return false;
             if (!local(p = next(p), ILOAD, 5) || !op(p = next(p), INEG) || !local(p = next(p), ISTORE, 7)
                     || !local(p = next(p), ILOAD, 7) || !local(p = next(p), ILOAD, 5)
-                    || !op(p = next(p), IF_ICMPGT) || !local(p = next(p), ALOAD, 0)
+                    || !op(p = next(p), IF_ICMPGT)) return false;
+            AbstractInsnNode insertion = next(p);
+            if (!local(p = insertion, ALOAD, 0)
                     || !op(p = next(p), GETFIELD) || !"activeChunkSet".equals(((FieldInsnNode)p).name)
                     || !op(p = next(p), NEW) || !"net/minecraft/world/ChunkCoordIntPair".equals(((TypeInsnNode)p).desc)
                     || !op(p = next(p), DUP) || !local(p = next(p), ILOAD, 6) || !local(p = next(p), ILOAD, 3)
@@ -49,7 +51,9 @@ public final class ActiveChunkHook extends Hook {
                     || !op(p = next(p), IADD) || !op(p = next(p), INVOKESPECIAL)
                     || !op(p = next(p), INVOKEINTERFACE) || !"java/util/Set".equals(((MethodInsnNode)p).owner)
                     || !"add".equals(((MethodInsnNode)p).name) || !op(p = next(p), POP)
-                    || !increment(p = next(p), 7) || !op(p = next(p), GOTO) || !increment(p = next(p), 6)
+                    || !increment(p = next(p), 7)) return false;
+            AbstractInsnNode advance = p;
+            if (!op(p = next(p), GOTO) || !increment(p = next(p), 6)
                     || !op(p = next(p), GOTO) || next(p) != next(exit)) return false;
 
             int seen = method.maxLocals++;
@@ -65,6 +69,17 @@ public final class ActiveChunkHook extends Hook {
             test.add(new MethodInsnNode(INVOKESTATIC, CENTERS, "duplicate", "(L" + CENTERS + ";III)Z", false));
             test.add(new JumpInsnNode(IFNE, exit));
             method.instructions.insert(store, test);
+            // Skip only Set.add(new ChunkCoordIntPair(...)) when that chunk
+            // was already inserted. Both loops keep their original order.
+            LabelNode skip = new LabelNode();
+            method.instructions.insertBefore(advance, skip);
+            InsnList overlap = new InsnList();
+            overlap.add(new VarInsnNode(ALOAD, seen));
+            overlap.add(new VarInsnNode(ILOAD, 6));
+            overlap.add(new VarInsnNode(ILOAD, 7));
+            overlap.add(new MethodInsnNode(INVOKESTATIC, CENTERS, "covered", "(L" + CENTERS + ";II)Z", false));
+            overlap.add(new JumpInsnNode(IFNE, skip));
+            method.instructions.insertBefore(insertion, overlap);
             method.maxStack = Math.max(4, method.maxStack);
             return true;
         }

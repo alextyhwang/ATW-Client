@@ -78,6 +78,15 @@ Leave it unset for the spread-out scene. Confirm `players=81` and
 Weave's player render events. There is no multiplayer login, remote roster,
 real lobby map, cosmetic load, server scoreboard or network traffic to replay.
 
+For a controlled distance set `ATW_LAB_CHUNKS` to 2–32 in the disposable
+process. The probe sets it before loading the save and discards a run if
+the observed value changes. Check the actual dimensions in the world-ready
+line. The launcher can shrink a requested window to fit the desktop.
+The frame report includes the worst interval and the number of intervals over
+4.167 ms (240 Hz, evaluated at nanosecond precision) and 25 ms (40 Hz).
+For real multiplayer runs, leave the probe out and use
+[Render Boost's launch-only timing](../weave-mods/atw-render-boost/README.md#live-multiplayer-frame-timing).
+
 December 20, 2026 on the RTX 4070. The camera-test settings and timing
 above apply. All listed runs used 12 chunks, the ATW pack and 80 player
 render events per frame. Map wall and GPU timings include warmup. The
@@ -101,6 +110,33 @@ threaded GL and immediate presentation together scored 168.0 FPS on the
 original jars. Driver acceptance of those settings was unverified and they
 were left out. Windows thread CPU counters varied and exclude driver worker
 threads. They cannot establish a whole-process CPU reduction.
+
+### Larger window and frame budget checks
+
+On the same RTX 4070, the launcher fitted the requested 2560 × 1440 window
+to 2296 × 1292. Each row below is a warmed 30-second offline camera sweep
+with the ATW pack, Zink and 80 synthetic player draws per frame. All four
+runs used the duplicate-center optimization. The last run also skipped
+insertions overlapping a previously visited chunk square.
+
+| Chunks | Frames | FPS | p99 ms | Worst ms | Over 240 Hz budget | Over 40 Hz budget |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 12 | 6,606 | 220.2 | 6.766 | 11.290 | 4,933 | 0 |
+| 12, repeat | 6,445 | 214.8 | 7.565 | 45.906 | 4,796 | 1 |
+| 8 | 6,495 | 216.5 | 7.906 | 15.428 | 4,313 | 0 |
+| 12, overlap | 6,518 | 217.3 | 7.656 | 10.183 | 4,644 | 0 |
+
+The repeat used 12 chunks in game despite 8 in the options file. The next
+run set 8 before world load and verified it during sampling. The averages
+overlap, so these runs give no clear reason to lower the default distance.
+They also do not establish a sustained 240 FPS or a guaranteed 40 FPS floor.
+
+In a separate Java 17 loop test, 80 centers across a 9 × 9 chunk area at
+radius 12 required 36,875 attempted insertions with duplicate-center skipping
+and 2,771 with overlap skipping. Both produced the same 1,089 chunks. Median
+loop time fell from 235 to 70 µs across nine warmed batches. With all players
+in one chunk, both took about 4 µs. These timings cover only a portion of
+each game tick. No whole-frame improvement from this change is established.
 
 ## Independent Legacy Fabric experiment
 

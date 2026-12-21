@@ -25,11 +25,33 @@ class ActiveChunkHookTest {
                 for (int b = z-radius; b <= z+radius; b++) {
                     long key = ((long)a << 32) | (b & 0xffffffffL);
                     expected.add(key);
-                    if (!duplicate) actual.add(key);
+                    if (!duplicate && !ChunkCenters.covered(seen, a-x, b-z)) actual.add(key);
                 }
             }
         }
         assertEquals(new ArrayList<>(expected), new ArrayList<>(actual));
+    }
+
+    @Test void aOneChunkStepAddsExactlyOneNewStrip() {
+        ChunkCenters seen = ChunkCenters.begin(true);
+        assertFalse(ChunkCenters.duplicate(seen, -1, -2, 12));
+        assertFalse(ChunkCenters.covered(seen, 0, 0));
+        assertFalse(ChunkCenters.duplicate(seen, 0, -2, 12));
+        for (int x = -12; x <= 12; x++) {
+            for (int z = -12; z <= 12; z++) assertEquals(x != 12, ChunkCenters.covered(seen, x, z));
+        }
+        assertFalse(ChunkCenters.duplicate(seen, 0, -2, 8));
+        assertFalse(ChunkCenters.covered(seen, 0, 0));
+        assertFalse(ChunkCenters.covered(null, 0, 0));
+    }
+
+    @Test void distantCentersAndUnexpectedRadiiUseTheOriginalInsertions() {
+        ChunkCenters seen = ChunkCenters.begin(true);
+        for (int radius : new int[]{0, 12, 65}) {
+            assertFalse(ChunkCenters.duplicate(seen, Integer.MIN_VALUE, 0, radius));
+            assertFalse(ChunkCenters.duplicate(seen, Integer.MAX_VALUE, 0, radius));
+            assertFalse(ChunkCenters.covered(seen, 0, 0));
+        }
     }
 
     @Test void noServerOrCrossTickReuse() {

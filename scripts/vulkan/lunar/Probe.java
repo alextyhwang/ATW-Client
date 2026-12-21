@@ -37,6 +37,7 @@ public final class Probe extends Hook {
     public static final class Run {
         private static final int crowd = Integer.parseInt(System.getenv().getOrDefault("ATW_LAB_CROWD", "0"));
         private static final boolean front = "1".equals(System.getenv("ATW_LAB_FRONT"));
+        private static final int chunks = Integer.parseInt(System.getenv().getOrDefault("ATW_LAB_CHUNKS", "0"));
         private static int draws;
         private static long cpuStart;
         private static final long[] times = new long[65536];
@@ -62,6 +63,10 @@ public final class Probe extends Hook {
                 mc.gameSettings.enableVsync = false;
             }
             if (calls == 60 && mc.theWorld == null) {
+                if (chunks != 0) {
+                    if (chunks < 2 || chunks > 32) throw new IllegalArgumentException("ATW_LAB_CHUNKS out of range");
+                    mc.gameSettings.renderDistanceChunks = chunks;
+                }
                 mc.launchIntegratedServer("vulkanmod_test", "vulkanmod_test", null);
                 return;
             }
@@ -75,7 +80,7 @@ public final class Probe extends Hook {
                         .anyMatch(entry -> entry.getResourcePackName().contains("ATW"));
                 System.out.printf("[ATW Lab] world ready %dx%d rotate=%s chunks=%d ATWpack=%s%n",
                         mc.displayWidth, mc.displayHeight, rotate, mc.gameSettings.renderDistanceChunks, pack);
-                if (!pack) {
+                if (!pack || (chunks != 0 && chunks != mc.gameSettings.renderDistanceChunks)) {
                     done = true;
                     mc.shutdown();
                     return;
@@ -98,6 +103,12 @@ public final class Probe extends Hook {
             mc.thePlayer.prevRotationYaw = mc.thePlayer.rotationYaw = yaw;
             mc.thePlayer.prevRotationPitch = mc.thePlayer.rotationPitch = 5;
             if (now < start) return;
+            if (chunks != 0 && chunks != mc.gameSettings.renderDistanceChunks) {
+                System.out.println("[ATW Lab] render distance changed, discarding trial");
+                done = true;
+                mc.shutdown();
+                return;
+            }
             if (previous == 0) {
                 start = now;
                 draws = 0;
@@ -110,10 +121,17 @@ public final class Probe extends Hook {
             long cpu = ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime() - cpuStart;
             System.out.printf(Locale.ROOT, "[ATW Lab] players=%d front=%s drawsPerFrame=%.2f clientCpuMsPerFrame=%.3f%n",
                     mc.theWorld.playerEntities.size(), front, (double)draws / count, cpu / 1e6 / count);
+            int over240 = 0, over40 = 0;
+            for (int i = 0; i < count; i++) {
+                if (times[i] > 1_000_000_000L / 240) over240++;
+                if (times[i] > 25_000_000L) over40++;
+            }
             Arrays.sort(times, 0, count);
-            System.out.printf(Locale.ROOT, "[ATW Lab] frames=%d fps=%.1f p50=%.3f p95=%.3f p99=%.3f ms%n",
-                count, count * 1e9 / (now - start), times[count / 2] / 1e6,
-                times[count * 95 / 100] / 1e6, times[count * 99 / 100] / 1e6);
+            System.out.printf(Locale.ROOT, "[ATW Lab] frames=%d fps=%.1f p50=%.3f p95=%.3f p99=%.3f "
+                            + "max=%.3f ms over240=%d over40=%d%n",
+                count, count * 1e9 / (now - start), times[(count - 1) / 2] / 1e6,
+                times[(count * 95 - 1) / 100] / 1e6, times[(count * 99 - 1) / 100] / 1e6,
+                times[count - 1] / 1e6, over240, over40);
             mc.shutdown();
         }
 

@@ -60,6 +60,8 @@ public final class RenderRuntime {
     private static final ExecutorService EXPORT = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "ATW benchmark export"); t.setDaemon(true); return t;
     });
+    private static final LobbyTiming LOBBY = "1".equals(System.getenv("ATW_LOBBY_TIMING"))
+            ? new LobbyTiming(EXPORT, System.out::println) : null;
     private static volatile boolean exporting;
     private static final ConcurrentLinkedQueue<String> messages = new ConcurrentLinkedQueue<>();
     private static final GlyphCache CACHE = new GlyphCache(new GlyphCache.Backend() {
@@ -173,6 +175,13 @@ public final class RenderRuntime {
         NamePrepRuntime.frame(renderThread, Minecraft.getMinecraft().theWorld);
         com.atw.renderboost.terrain.TerrainRuntime.frameThread();
         long now = System.nanoTime();
+        if (LOBBY != null) {
+            Minecraft mc = Minecraft.getMinecraft();
+            boolean playing = mc.gameSettings != null && mc.theWorld != null && mc.thePlayer != null && mc.currentScreen == null
+                    && !mc.isSingleplayer() && !mc.isGamePaused() && Display.isActive();
+            LOBBY.frame(now, playing ? mc.theWorld : null, playing ? mc.theWorld.playerEntities.size() : 0,
+                    mc.displayWidth, mc.displayHeight, playing ? mc.gameSettings.renderDistanceChunks : 0);
+        }
         NameProbeRuntime.frame(now);
         exportNameProbe();
         frameStarted = now;

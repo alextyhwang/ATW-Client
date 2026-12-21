@@ -16,11 +16,31 @@ the captured Lunar font path is incompatible with this per-glyph cache.
 `ActiveChunkHook` recognizes the 1.8.9 nested chunk insertion loops inside
 `World.setActivePlayerChunksAndCheckLight`. Once a player has contributed
 the full square around a chunk, the same center and radius add nothing to
-the set. The client skips those duplicate loops. The first insertion order,
+the set. The client skips those duplicate loops. For a different center with
+a radius of 1–64, it also skips allocating and inserting coordinates inside
+the largest intersection with one previously completed square. The first insertion order,
 player list, visible distance, random light check and server behavior remain
 unchanged. Each invocation tracks up to 64 distinct centers. Additional
 uncached centers run the original loops. A changed radius resets the cache.
 Use `-Datw.renderboost.uniqueChunks=false` to leave the method unchanged.
+
+### Live multiplayer frame timing
+
+Set `ATW_LOBBY_TIMING=1` in the launcher process environment for a diagnostic
+session. It is off by default. The renderer log gets a line beginning with
+`[ATW Lobby]` for each ten seconds of focused multiplayer play without menus.
+An interruption, world change, resize or chunk distance change starts a fresh
+window. The sample buffer holds 65,536 intervals and flushes early if full.
+The benchmark worker formats results off the render thread. If the previous
+report is still pending, the next report is dropped.
+
+FPS uses total elapsed time. Percentiles and maximum are in milliseconds.
+`over240`, `over120`, `over60` and `over40` count frame intervals longer
+than the respective budgets, including any stalls. These are client loop
+intervals. They cannot measure displayed frames or input latency. The player
+range counts the local world's player entities, including self and any NPCs
+represented as players. The diagnostic does not log names, chat, server
+addresses or coordinates. Keep the full game logs private.
 
 ### Mac source integration status
 
