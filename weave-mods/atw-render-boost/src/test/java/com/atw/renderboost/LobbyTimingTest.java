@@ -19,7 +19,18 @@ class LobbyTimingTest {
         assertTrue(logs.isEmpty());
         timing.frame(now + 26_000_000L, world, 4, 2560, 1440, 12);
         assertEquals("[ATW Lobby] 2560x1440 chunks=12 players=1-8 frames=2485 fps=248.5 "
-                + "p50=4.000 p95=4.000 p99=4.000 max=26.000 over240=5 over120=4 over60=2 over40=1", logs.get(0));
+                + "p50=4.000 p95=4.000 p99=4.000 max=26.000 over240=5 over120=4 over60=2 over40=1"
+                + " over237=5 p999=15.000", logs.get(0));
+    }
+
+    @Test void distinguishesCapBudgetFromRefreshBudgetAtNanosecondBoundaries() {
+        long cap = SECOND / 237;
+        long hz = SECOND / 240;
+        com.atw.renderboost.benchmark.FrameStatistics stats =
+                new com.atw.renderboost.benchmark.FrameStatistics(new long[]{hz, hz+1, cap, cap+1}, 4);
+        assertEquals(3, stats.over240Hz);
+        assertEquals(1, stats.over237Hz);
+        assertEquals((cap+1) / 1e6, stats.p999Ms);
     }
 
     @Test void resetsOnInactivityWorldChangeResizeDistanceAndClockDiscontinuity() {

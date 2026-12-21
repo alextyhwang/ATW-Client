@@ -24,6 +24,26 @@ unchanged. Each invocation tracks up to 64 distinct centers. Additional
 uncached centers run the original loops. A changed radius resets the cache.
 Use `-Datw.renderboost.uniqueChunks=false` to leave the method unchanged.
 
+### Windows Lunar Vulkan
+
+The Zink launcher selects two optimizations through its child process
+environment. Ordinary launches keep the original paths. Set either switch
+to `0` to disable that feature for a diagnostic launch or `1` to force it
+on for comparison. Restart after changing switches.
+
+- `ATW_PACKED_PARTICLES` writes the four ordinary EntityFX billboard
+  vertices directly into Minecraft's existing particle batch. The original
+  camera math, lighting, texture coordinates, colors and end-of-vertex
+  callbacks still execute. The hook requires a recognized instruction
+  sequence, an unshifted 28-byte format and compatible buffer state.
+  Unknown formats and specialized paths keep Minecraft's writer. Check
+  for `Packed particle vertices active` after entering a world.
+- `ATW_FAST_TEXTURE_READ` converts standard sRGB image strips directly
+  into Minecraft's ARGB staging array. It supports integer RGB/ARGB and
+  byte BGR/ABGR images. Unsupported layouts, premultiplied alpha, custom
+  image classes and nonstandard region requests use `getRGB`. Upload
+  order and texture lifetime are unchanged. Check for `Fast texture read active`.
+
 ### Live multiplayer frame timing
 
 Set `ATW_LOBBY_TIMING=1` in the launcher process environment for a diagnostic
@@ -35,7 +55,7 @@ The benchmark worker formats results off the render thread. If the previous
 report is still pending, the next report is dropped.
 
 FPS uses total elapsed time. Percentiles and maximum are in milliseconds.
-`over240`, `over120`, `over60` and `over40` count frame intervals longer
+`over240`, `over237`, `over120`, `over60` and `over40` count frame intervals longer
 than the respective budgets, including any stalls. These are client loop
 intervals. They cannot measure displayed frames or input latency. The player
 range counts the local world's player entities, including self and any NPCs

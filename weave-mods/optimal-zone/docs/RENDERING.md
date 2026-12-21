@@ -67,6 +67,29 @@ Current implementation details:
 - Uses `RendererLivingEntity.getMainModel()` and `ModelBase.render(...)`
   directly. Avoid `event.getRenderer().doRender(...)` because that can render
   armor/layers/nametags and caused white or tinted armor in earlier tests.
+- The optional Windows Lunar Vulkan launcher enables a stencil batch that
+  prepares the ordinary adult player's base and outer skin faces in one
+  position buffer. It draws this buffer twice for the enlarged and normal
+  masks, retaining the original stencil order and depth test. The normal
+  textured draw and its layers stay with Lunar. Look for
+  `Batched player stencil` in the renderer log. Ordinary launches default
+  to original draws. Override with `ATW_OVERLAY_BATCH=0` or `1`, or set
+  `-Datwoverlay.batch=false` or `true` when the environment override is absent.
+  Custom model classes, child geometry, multiple boxes, partial skin layers,
+  spectators, invisible players, riding, sleeping, death, active shaders
+  and contexts without OpenGL 3.0 use model replay. If all six outer skin
+  parts initially have `showModel=false`, a reference draw must first
+  demonstrate Lunar turning them on. That observation applies only to the
+  same player object, model, tick, skin flags and sneak state.
+  Injected modifications to standard rendering methods need their own visual
+  checks. Set the override to zero and restart to disable batching.
+- To compare masks in a disposable singleplayer copy, enable batching,
+  `ATW_LAB_DISPOSABLE=1` and `ATW_LAB_COMPARE_STENCIL=1` together.
+  The first 32 batched stencils are read back, cleared and replaced with
+  the original draw. The `Stencil comparison` log reports nonzero pixels
+  and unequal stencil values across the sample. A mismatch, unreadable
+  buffer or empty sample keeps the original path for that offline run.
+  Use separate launches without readback for timing.
 - Prepares a packed depth-stencil renderbuffer for Minecraft's framebuffer if
   no stencil bits are available.
 - Uses a stencil mask so each screen pixel of the hidden silhouette is colored

@@ -1,5 +1,12 @@
 # Multiplayer candidate qualification — 2026-10-06
 
+**December 20 follow-up.** The [Hypixel lobby retest](VULKAN.md#live-retest-with-the-zink-defaults)
+exercised the label draw and waiting-room paths. The tested LevelHead jar
+(`53a05fc1f9998fca7ea1cd94c07d47e7f130fc4f0782e5c1563f0690ff615582`)
+is now installed in the pinned Windows client and both runtime folders.
+The deferral below describes the October session. Bedwars combat and
+mode transitions still need separate coverage.
+
 The first implementation batch produced three reviewed candidates and 66 passing
 tests. RawInput and minimap are retained in the local installation. LevelHead's
 candidate remains in source/build output, but its original runtime jar is restored

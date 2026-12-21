@@ -376,6 +376,8 @@ public final class RenderRuntime {
         properties.setProperty("medianMs", String.valueOf(s.medianMs));
         properties.setProperty("p95Ms", String.valueOf(s.p95Ms));
         properties.setProperty("p99Ms", String.valueOf(s.p99Ms));
+        properties.setProperty("p999Ms", String.valueOf(s.p999Ms));
+        properties.setProperty("intervalsOver237HzBudget", String.valueOf(s.over237Hz));
         properties.setProperty("intervalsOver240HzBudget", String.valueOf(s.over240Hz));
         properties.setProperty("intervalsOver120HzBudget", String.valueOf(s.over120Hz));
         properties.setProperty("intervalsOver60HzBudget", String.valueOf(s.over60Hz));

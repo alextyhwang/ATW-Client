@@ -65,8 +65,10 @@ final class LobbyTiming {
             worst = Math.max(worst, ns);
         }
         log.accept(String.format(Locale.ROOT, "[ATW Lobby] %dx%d chunks=%d players=%d-%d frames=%d "
-                        + "fps=%.1f p50=%.3f p95=%.3f p99=%.3f max=%.3f over240=%d over120=%d over60=%d over40=%d",
+                        + "fps=%.1f p50=%.3f p95=%.3f p99=%.3f max=%.3f over240=%d over120=%d over60=%d over40=%d"
+                        + " over237=%d p999=%.3f",
                 w, h, chunks, low, high, sample.length, stats.averageFps, stats.medianMs,
-                stats.p95Ms, stats.p99Ms, worst / 1e6, stats.over240Hz, stats.over120Hz, stats.over60Hz, over40));
+                stats.p95Ms, stats.p99Ms, worst / 1e6, stats.over240Hz, stats.over120Hz, stats.over60Hz, over40,
+                stats.over237Hz, stats.p999Ms));
     }
 }

@@ -10,6 +10,9 @@ import com.mojang.authlib.GameProfile;
 import net.minecraft.client.entity.EntityOtherPlayerMP;
 import net.minecraft.client.network.NetworkPlayerInfo;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.particle.EntityFX;
+import net.minecraft.client.renderer.WorldRenderer;
+import net.minecraft.entity.Entity;
 import net.weavemc.api.Hook;
 import net.weavemc.api.event.EventBus;
 import net.weavemc.api.event.RenderLivingEvent;
@@ -37,7 +40,11 @@ public final class Probe extends Hook {
     public static final class Run {
         private static final int crowd = Integer.parseInt(System.getenv().getOrDefault("ATW_LAB_CROWD", "0"));
         private static final boolean front = "1".equals(System.getenv("ATW_LAB_FRONT"));
+        private static final boolean fullscreen = "1".equals(System.getenv("ATW_LAB_FULLSCREEN"));
+        private static final boolean compareStencil = "1".equals(System.getenv("ATW_LAB_COMPARE_STENCIL"));
         private static final int chunks = Integer.parseInt(System.getenv().getOrDefault("ATW_LAB_CHUNKS", "0"));
+        private static final int particles = Integer.parseInt(System.getenv().getOrDefault("ATW_LAB_PARTICLES", "0"));
+        private static long billboards;
         private static int draws;
         private static long cpuStart;
         private static final long[] times = new long[65536];
@@ -61,6 +68,7 @@ public final class Probe extends Hook {
                 mc.gameSettings.pauseOnLostFocus = false;
                 mc.gameSettings.limitFramerate = 260;
                 mc.gameSettings.enableVsync = false;
+                if (fullscreen && !mc.isFullScreen()) mc.toggleFullscreen();
             }
             if (calls == 60 && mc.theWorld == null) {
                 if (chunks != 0) {
@@ -80,7 +88,8 @@ public final class Probe extends Hook {
                         .anyMatch(entry -> entry.getResourcePackName().contains("ATW"));
                 System.out.printf("[ATW Lab] world ready %dx%d rotate=%s chunks=%d ATWpack=%s%n",
                         mc.displayWidth, mc.displayHeight, rotate, mc.gameSettings.renderDistanceChunks, pack);
-                if (!pack || (chunks != 0 && chunks != mc.gameSettings.renderDistanceChunks)) {
+                if (!pack || (chunks != 0 && chunks != mc.gameSettings.renderDistanceChunks)
+                        || (fullscreen && !mc.isFullScreen())) {
                     done = true;
                     mc.shutdown();
                     return;
@@ -95,6 +104,8 @@ public final class Probe extends Hook {
                         return;
                     }
                 }
+                if (particles < 0 || particles > 3500) throw new IllegalArgumentException("ATW_LAB_PARTICLES out of range");
+                for (int i = 0; i < particles; i++) mc.effectRenderer.addEffect(new Billboard(mc, i));
                 start = System.nanoTime() + 15_000_000_000L;
             }
             // One full turn every five seconds, including three turns for warmup.
@@ -102,6 +113,12 @@ public final class Probe extends Hook {
                     : rotate ? 45 + (float) ((now - start) * 72e-9) : 45;
             mc.thePlayer.prevRotationYaw = mc.thePlayer.rotationYaw = yaw;
             mc.thePlayer.prevRotationPitch = mc.thePlayer.rotationPitch = 5;
+            if (compareStencil && now >= start - 12_000_000_000L) {
+                System.out.println("[ATW Lab] Stencil comparison only, timing skipped");
+                done = true;
+                mc.shutdown();
+                return;
+            }
             if (now < start) return;
             if (chunks != 0 && chunks != mc.gameSettings.renderDistanceChunks) {
                 System.out.println("[ATW Lab] render distance changed, discarding trial");
@@ -112,6 +129,7 @@ public final class Probe extends Hook {
             if (previous == 0) {
                 start = now;
                 draws = 0;
+                billboards = 0;
                 cpuStart = ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime();
             }
             else times[count++] = now - previous;
@@ -119,19 +137,30 @@ public final class Probe extends Hook {
             if (now - start < 30_000_000_000L && count < times.length) return;
             done = true;
             long cpu = ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime() - cpuStart;
+            if (particles != 0) {
+                System.out.printf(Locale.ROOT, "[ATW Lab] particles=%d billboardsPerFrame=%.2f%n",
+                        particles, (double)billboards / count);
+                if (billboards != (long)particles * count) {
+                    System.out.println("[ATW Lab] Unexpected particle workload, discarding trial");
+                    mc.shutdown();
+                    return;
+                }
+            }
             System.out.printf(Locale.ROOT, "[ATW Lab] players=%d front=%s drawsPerFrame=%.2f clientCpuMsPerFrame=%.3f%n",
                     mc.theWorld.playerEntities.size(), front, (double)draws / count, cpu / 1e6 / count);
-            int over240 = 0, over40 = 0;
+            int over240 = 0, over237 = 0, over120 = 0, over40 = 0;
             for (int i = 0; i < count; i++) {
                 if (times[i] > 1_000_000_000L / 240) over240++;
+                if (times[i] > 1_000_000_000L / 237) over237++;
+                if (times[i] > 1_000_000_000L / 120) over120++;
                 if (times[i] > 25_000_000L) over40++;
             }
             Arrays.sort(times, 0, count);
             System.out.printf(Locale.ROOT, "[ATW Lab] frames=%d fps=%.1f p50=%.3f p95=%.3f p99=%.3f "
-                            + "max=%.3f ms over240=%d over40=%d%n",
+                            + "max=%.3f ms over240=%d over40=%d over237=%d over120=%d p999=%.3f%n",
                 count, count * 1e9 / (now - start), times[(count - 1) / 2] / 1e6,
                 times[(count * 95 - 1) / 100] / 1e6, times[(count * 99 - 1) / 100] / 1e6,
-                times[count - 1] / 1e6, over240, over40);
+                times[count - 1] / 1e6, over240, over40, over237, over120, times[(count * 999 - 1) / 1000] / 1e6);
             mc.shutdown();
         }
 
@@ -167,6 +196,24 @@ public final class Probe extends Hook {
                 return;
             }
             throw new IllegalStateException("No local roster");
+        }
+    }
+
+    // Stable synthetic billboard population. Use Minecraft's own lighting and particle draw path.
+    public static final class Billboard extends EntityFX {
+        Billboard(Minecraft mc, int i) {
+            super(mc.theWorld, mc.thePlayer.posX + (i % 43 - 21) * 0.21,
+                    mc.thePlayer.posY + 0.4 + (i * 17 % 41) * 0.065,
+                    mc.thePlayer.posZ + 5.5 + (i * 31 % 97) * 0.09);
+            particleScale = 0.55F + (i % 7) * 0.08F;
+            setRBGColorF(0.9F, 0.35F + (i % 9) * 0.07F, 0.5F);
+            setParticleTextureIndex(i % 8);
+        }
+        @Override public void onUpdate() {}
+        @Override public void renderParticle(WorldRenderer buffer, Entity camera, float partial,
+                float x, float z, float yz, float xy, float xz) {
+            Run.billboards++;
+            super.renderParticle(buffer, camera, partial, x, z, yz, xy, xz);
         }
     }
 

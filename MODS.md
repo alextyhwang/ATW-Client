@@ -24,10 +24,10 @@ Render Boost and Safe Walk. Select optional Dispatch and Audio Follow with
 Use `-JavaHome` for another Java 17 JDK; `-Offline` requires populated caches.
 Builds use canonical sources and need no `upgrade-work` staging sources.
 
-**Source is not deployment approval.** LevelHead's label-cache candidate is
-present in source but its original runtime jar was retained pending Hypixel
-coverage. Read [qualification](docs/MULTIPLAYER_QUALIFICATION.md) before replacing
-it. Keep optional experiments OFF unless the task calls for testing them.
+The [December Hypixel run](docs/VULKAN.md#live-retest-with-the-zink-defaults)
+exercised LevelHead's label cache and per-frame sidebar check. The tested
+jar is installed in the pinned Windows client and both runtime folders.
+Keep optional experiments OFF unless the task calls for testing them.
 
 ## Shared runtime contracts
 
@@ -43,8 +43,9 @@ it. Keep optional experiments OFF unless the task calls for testing them.
   settings and cache belong under `data/home/.weave`; keys stay outside source.
 - Preserve Overlay's single normal player render, visible-player appearance and
   base-model-only hidden silhouette; read its scoped instructions before edits.
-- Name parse caching is independently ON by default. Other Render Boost
-  experiments are OFF; a built or installed jar is not evidence of a gain.
+- Name parse caching is independently ON by default. The optional Windows
+  Zink launcher also enables packed particles, fast texture reads and
+  Overlay stencil batching. See [performance status](ATW_RENDER_BOOST.md).
 
 ## Task-specific references
 

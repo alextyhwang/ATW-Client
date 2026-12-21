@@ -29,10 +29,17 @@ for the frame budget counts, current Vulkan evidence and Metal test path.
   and [PvP qualification](docs/PVP_RESULTS.md).
 - [Crowded scene](docs/VULKAN.md#crowded-lunar-scene) with 80 local players:
   reuse the hidden-player stencil mask, batch map heads, resolve player colors
-  once per client tick and skip redundant active chunk squares. A real lobby,
-  multiplayer cosmetics and Apple silicon remain unqualified.
-- LevelHead label caching: source exists, but the original runtime jar is
-  retained pending Hypixel coverage. A rebuild is not approval to install it.
+  once per client tick and skip redundant active chunk squares.
+- The optional Windows Lunar Vulkan launcher now batches player stencil
+  geometry, packs standard particle vertices and accelerates texture reads.
+  [Offline 1440p stress test](docs/VULKAN.md#particle-and-crowd-stress-test)
+  with 80 players and 2,000 particles measured 184.0 to 220.2 FPS with the
+  final jars. Ordinary launches default to the original rendering paths.
+- LevelHead caches label text and reuses the sidebar check within a frame.
+  The combined [Hypixel retest](docs/VULKAN.md#live-retest-with-the-zink-defaults)
+  measured 235.3 FPS over 100 warmed seconds at 1440p with a 237 FPS cap.
+  The earlier session measured 183.7 FPS. Player populations varied. A
+  match, full cosmetic coverage and Apple silicon remain unverified.
 
 ## Experiments remain OFF
 

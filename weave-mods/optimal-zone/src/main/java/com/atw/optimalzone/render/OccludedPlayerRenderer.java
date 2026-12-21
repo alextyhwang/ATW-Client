@@ -4,6 +4,7 @@ import com.atw.optimalzone.OptimalZoneMod;
 import com.atw.optimalzone.OverlayPlayerClassifier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.ModelBase;
+import net.minecraft.client.model.ModelPlayer;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.shader.Framebuffer;
 import net.minecraft.entity.EntityLivingBase;
@@ -30,6 +31,9 @@ public class OccludedPlayerRenderer {
             System.getProperty("atwoverlay.resolveMask", "true"));
 
     private final OptimalZoneMod mod;
+    private final StencilBatch batch = batchEnabled() ? new StencilBatch() : null;
+    private final StencilComparison comparison = batch != null && "1".equals(System.getenv("ATW_LAB_DISPOSABLE"))
+            && "1".equals(System.getenv("ATW_LAB_COMPARE_STENCIL")) ? new StencilComparison() : null;
     private boolean renderingOverlayPass;
     private boolean reportedResolve;
     private EntityPlayer texturedChamsPlayer;
@@ -41,6 +45,13 @@ public class OccludedPlayerRenderer {
 
     public OccludedPlayerRenderer(OptimalZoneMod mod) {
         this.mod = mod;
+    }
+
+    private static boolean batchEnabled() {
+        String override = System.getenv("ATW_OVERLAY_BATCH");
+        if (override != null) return "1".equals(override);
+        String defaultValue = "zink".equals(System.getenv("GALLIUM_DRIVER")) ? "true" : "false";
+        return Boolean.parseBoolean(System.getProperty("atwoverlay.batch", defaultValue));
     }
 
     public void renderPre(RenderLivingEvent.Pre event) {
@@ -187,10 +198,28 @@ public class OccludedPlayerRenderer {
         GlStateManager.colorMask(false, false, false, false);
         GlStateManager.depthFunc(maskDepthFunc);
         setupHiddenModelState(false, OverlayColorResolver.fallback(), 1.0F);
-        renderBasePlayerModelPass(event, player, OUTLINE_SCALE);
+        boolean compare = comparison != null && Minecraft.getMinecraft().isSingleplayer();
+        boolean batched = renderBasePlayerModelPass(event, player, OUTLINE_SCALE,
+                batch != null && (!compare || !comparison.failed));
+        if (batched) {
+            if (!compare || comparison.done) {
+                // Mirror the state transition observed on this player's reference draw.
+                ModelPlayer m = (ModelPlayer)event.getRenderer().getMainModel();
+                m.bipedHeadwear.showModel = m.bipedBodyWear.showModel = true;
+                m.bipedLeftLegwear.showModel = m.bipedRightLegwear.showModel = true;
+                m.bipedLeftArmwear.showModel = m.bipedRightArmwear.showModel = true;
+                return;
+            }
+            comparison.capture(false);
+            // Always leave the vanilla replay's mask for the real player pass.
+            GL11.glClear(GL11.GL_STENCIL_BUFFER_BIT);
+            GL11.glStencilFunc(GL11.GL_ALWAYS, OUTLINE_STENCIL_REF, 0xFF);
+            renderBasePlayerModelPass(event, player, OUTLINE_SCALE);
+        }
 
         GL11.glStencilFunc(GL11.GL_ALWAYS, FILL_STENCIL_REF, 0xFF);
         renderBasePlayerModelPass(event, player, NORMAL_SCALE);
+        if (batched && compare && !comparison.failed) comparison.capture(true);
     }
 
     private void drawStencilSilhouette(RenderLivingEvent event, EntityPlayer player, OverlayColorResolver.Color color,
@@ -272,9 +301,14 @@ public class OccludedPlayerRenderer {
     }
 
     private void renderBasePlayerModelPass(RenderLivingEvent event, EntityPlayer player, float renderScale) {
+        renderBasePlayerModelPass(event, player, renderScale, false);
+    }
+
+    private boolean renderBasePlayerModelPass(RenderLivingEvent event, EntityPlayer player, float renderScale,
+                                              boolean tryBatch) {
         GlStateManager.pushMatrix();
         try {
-            renderBasePlayerModel(event, player, renderScale);
+            return renderBasePlayerModel(event, player, renderScale, tryBatch);
         } finally {
             GlStateManager.popMatrix();
         }
@@ -352,7 +386,8 @@ public class OccludedPlayerRenderer {
         );
     }
 
-    private void renderBasePlayerModel(RenderLivingEvent event, EntityPlayer player, float renderScale) {
+    private boolean renderBasePlayerModel(RenderLivingEvent event, EntityPlayer player, float renderScale,
+                                          boolean tryBatch) {
         float partialTicks = event.getPartialTicks();
         float bodyYaw = event.getRenderer().interpolateRotation(player.prevRenderYawOffset, player.renderYawOffset, partialTicks);
         float headYaw = event.getRenderer().interpolateRotation(player.prevRotationYawHead, player.rotationYawHead, partialTicks);
@@ -381,12 +416,31 @@ public class OccludedPlayerRenderer {
         GlStateManager.scale(-1.0F, -1.0F, 1.0F);
         event.getRenderer().preRenderCallback(player, partialTicks);
         GlStateManager.translate(0.0F, -1.5078125F, 0.0F);
-        GlStateManager.scale(renderScale, renderScale, renderScale);
-
-        model.setLivingAnimations(player, limbSwing, limbSwingAmount, partialTicks);
-        model.setRotationAngles(limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, MODEL_SCALE, player);
-        model.render(player, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, MODEL_SCALE);
-        GlStateManager.disableRescaleNormal();
+        try {
+            boolean candidate = tryBatch && model.getClass() == ModelPlayer.class && !model.isChild
+                    && !model.isRiding && !player.isPlayerSleeping() && !player.isSpectator()
+                    && !player.isInvisible() && player.deathTime == 0 && batch.available();
+            boolean eligible = candidate && batch.admit((ModelPlayer)model, player);
+            if (!eligible) GlStateManager.scale(renderScale, renderScale, renderScale);
+            model.setLivingAnimations(player, limbSwing, limbSwingAmount, partialTicks);
+            model.setRotationAngles(limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, MODEL_SCALE, player);
+            if (eligible) {
+                // ModelBiped.render normally invokes setRotationAngles a second time.
+                model.setRotationAngles(limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, MODEL_SCALE, player);
+                if (batch.draw((ModelPlayer) model, player.isSneaking(), MODEL_SCALE, OUTLINE_SCALE, FILL_STENCIL_REF)) {
+                    return true;
+                }
+                // A rejected draw may have reached either stencil pass.
+                GL11.glClear(GL11.GL_STENCIL_BUFFER_BIT);
+                GL11.glStencilFunc(GL11.GL_ALWAYS, OUTLINE_STENCIL_REF, 0xFF);
+                GlStateManager.scale(renderScale, renderScale, renderScale);
+            }
+            model.render(player, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, MODEL_SCALE);
+            if (candidate && !eligible) batch.observe((ModelPlayer)model, player);
+            return false;
+        } finally {
+            GlStateManager.disableRescaleNormal();
+        }
     }
 
     private void cleanupTexturedChamsPass() {

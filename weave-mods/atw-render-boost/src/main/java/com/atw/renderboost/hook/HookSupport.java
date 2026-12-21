@@ -4,6 +4,12 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.*;
 
 final class HookSupport {
+    // Only the optional ATW Vulkan launcher sets this driver. Let explicit test switches win.
+    static boolean zinkFeature(String key) {
+        String value = System.getenv(key);
+        return value == null ? "zink".equals(System.getenv("GALLIUM_DRIVER")) : "1".equals(value);
+    }
+
     static final String RUNTIME = "com/atw/renderboost/RenderRuntime";
     static MethodInsnNode call(String name, String descriptor) {
         return new MethodInsnNode(Opcodes.INVOKESTATIC, RUNTIME, name, descriptor, false);

@@ -7,6 +7,8 @@ accessible method net/minecraft/client/renderer/entity/RendererLivingEntity getS
 accessible method net/minecraft/client/renderer/entity/RendererLivingEntity renderLivingAt (Lnet/minecraft/entity/EntityLivingBase;DDD)V
 accessible method net/minecraft/client/renderer/entity/RendererLivingEntity rotateCorpse (Lnet/minecraft/entity/EntityLivingBase;FFF)V
 accessible method net/minecraft/client/renderer/entity/RendererLivingEntity preRenderCallback (Lnet/minecraft/entity/EntityLivingBase;F)V
+# Read the actual inflated and mirrored faces only for the optional stencil batch.
+accessible field net/minecraft/client/model/ModelBox quadList [Lnet/minecraft/client/model/TexturedQuad;
 
 # Keep the original HUD interpolation fallback and scoreboard color resolution.
 accessible field net/minecraft/client/Minecraft timer Lnet/minecraft/util/Timer;

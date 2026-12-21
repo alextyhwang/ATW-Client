@@ -147,7 +147,8 @@ The camera stayed at the spawn view. The client logged focused frame-start
 intervals in ten-second windows. A local JFR recording sampled execution and
 allocation. Idle transfer and any frames after it are excluded.
 
-With the original LevelHead jar and the updated Render Boost, the first
+With the original LevelHead jar and Render Boost before the particle and
+texture changes, the first
 ten seconds averaged 151.1 FPS with a 262 ms maximum and 12 frames over
 25 ms. The following 100 seconds at 65–77 loaded player entities averaged
 183.7 FPS. Of 18,377 frames, 18,047 exceeded the 240 Hz budget, three took
@@ -163,6 +164,98 @@ samples. The GPU averaged 54% utilization during the sampled subset, which
 includes all applications. The minimap averaged 0.128 ms of HUD time and
 17 µs of GPU time through the crowded interval. These results describe
 a stationary lobby on this machine and do not cover a match or a camera sweep.
+
+### Live retest with the Zink defaults
+
+The same pinned launcher rejoined Hypixel with the updated Render Boost,
+Overlay and LevelHead jars. It retained the NVIDIA 237 FPS limit, 2560 × 1440
+fullscreen, 12 chunks, ATW pack and all nine mods. The log confirmed packed
+particle vertices, fast texture reads and batched player stencils. The
+startup window averaged 190.7 FPS with a 121.877 ms worst frame and ten
+intervals over 25 ms. The table excludes that first ten seconds and the
+subsequent transfer to the idle room in both sessions.
+
+| Stationary spawn view, 100 s | Loaded players | FPS | Range of 10 s p99s, ms | Over 8.33 ms | Over 16.67 ms | Worst ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Earlier session | 65–77 | 183.7 | 7.872–11.113 | 493 / 18,377 | 3 | 20.546 |
+| Retest | 55–77 | 235.3 | 4.836–7.251 | 19 / 23,532 | 1 | 24.959 |
+
+The observed average rose 28.1%. Crowds, cosmetics, particle activity and
+cache warmth can vary between connections. During the first 70 warmed seconds
+the retest had 65–77 players and averaged 234.7 FPS. Across the full retest
+the ten-second averages ranged from 226.7 to 237.0 FPS and medians from
+4.216 to 4.265 ms. Of 23,532 intervals, 11,884 exceeded 1/237 s and 15,496
+exceeded 1/240 s. None exceeded 25 ms. The results measure client frame
+starts on a private desktop. They do not establish a locked frame rate,
+display timing, input latency or Bedwars match performance.
+
+In the corresponding 90-second JFR sample, estimated client allocations
+fell from 464 to 214 MB/s. Samples attributed to the waiting-room check
+fell from 103 to 1.1 MB/s and those under above-head labels from 226 to
+22 MB/s. These categories overlap. The new session loaded LevelTag and
+sampled both WaitingRoomFrame.check and AboveHeadRenderer.drawText.
+Particles appeared in 15% and entity rendering in 64% of 331 client
+execution samples. GPU utilization across applications averaged 47% in
+43 samples. Neither these percentages nor the live-session difference
+is an isolated measurement of an individual change.
+
+### Particle and crowd stress test
+
+The offline probe accepts `ATW_LAB_PARTICLES=2000` to add 2,000 persistent
+synthetic billboards. They use the standard EntityFX geometry and light
+lookup with deterministic positions and no movement or respawn work. This
+isolates rendering costs. A run is discarded if any synthetic billboard
+does not render once per frame. Use `ATW_LAB_CROWD=80`, `ATW_LAB_FRONT=1`,
+`ATW_LAB_CHUNKS=12` and `ATW_LAB_FULLSCREEN=1` for the large-screen test.
+Verify `2560x1440`, `ATWpack=true`, `drawsPerFrame=80.00` and
+`billboardsPerFrame=2000.00`. Run on the disposable copy only.
+
+The Windows Vulkan launch now uses a packed vertex writer and fast texture
+conversion when supported. Compare the same jars with both
+`ATW_PACKED_PARTICLES=0` and `ATW_FAST_TEXTURE_READ=0` against the defaults.
+Set `ATW_OVERLAY_BATCH=0` to isolate these changes. Verify activation
+as described in [Render Boost](../weave-mods/atw-render-boost/README.md#windows-lunar-vulkan).
+The particle writer reuses the existing GPU batch and avoids repeated format
+dispatch on the CPU. Image conversion targets startup and texture uploads.
+
+At 237 FPS the budget is 4.219 ms compared with 4.167 ms at 240 Hz. Keep
+the NVIDIA profile unchanged. The probe and live diagnostics count
+`over237` and `over240` separately and report `p999` in milliseconds.
+Rounding and normal limiter jitter can cross either threshold. Use the
+longer frame counts and percentiles alongside them. PresentMon captured
+process submissions in a private desktop trial but returned no displayed
+timestamps. All timings below are client loop measurements.
+
+The third change batches the two stencil draws for each eligible player.
+One streamed position buffer holds the transformed model faces. Lunar still
+owns the normal textured draw, equipment, cosmetics and labels. See the
+[model guards and fallback](../weave-mods/optimal-zone/docs/RENDERING.md).
+All three switches default on with the optional Zink launcher and off with
+the ordinary launcher. LevelHead stayed at its original version in this test.
+
+Each row covers a 30-second sweep after 15 seconds of warmup, at 2560 × 1440
+on the RTX 4070. The last two rows reverse the order using identical jars.
+
+| Configuration | FPS | p50 ms | p95 ms | p99 ms | Worst ms | Intervals over 8.33 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| All three off | 172.8 | 5.330 | 8.341 | 9.871 | 14.245 | 261 / 5,184 |
+| Particle and texture only | 181.0 | 5.029 | 8.078 | 9.520 | 16.226 | 200 / 5,430 |
+| Particle and texture, original Overlay jar | 183.9 | 5.058 | 7.634 | 9.105 | 13.296 | 127 / 5,516 |
+| All three enabled explicitly | 220.6 | 4.219 | 6.397 | 7.914 | 48.363 | 46 / 6,619 |
+| Final Zink defaults | 220.2 | 4.221 | 6.487 | 7.946 | 11.739 | 51 / 6,608 |
+| Final jars, all three off | 184.0 | 4.963 | 8.036 | 9.526 | 49.099 | 202 / 5,521 |
+
+The final pair gained 19.7% in throughput. The share of intervals longer
+than 8.33 ms fell from 3.66% to 0.77%. On defaults, 3,315 of 6,608 frames
+exceeded the strict 237 FPS interval and p99.9 was 10.456 ms. The median
+was near the limiter, but the full run fell short of sustained 237 FPS.
+
+In a separate run set `ATW_LAB_COMPARE_STENCIL=1` and check for a completed
+comparison. Readback invalidates timing. An early prototype missed outer
+skin layers that Lunar activates inside its model draw. Its timings were
+discarded. The guarded implementation matched all 32 reference masks at
+1440p, with 309,641 nonzero pixels in each set and zero pixel differences.
+These synthetic players cannot validate every skin, animation or cosmetic.
 
 ## Independent Legacy Fabric experiment
 
