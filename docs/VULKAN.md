@@ -67,6 +67,41 @@ then exits. Copy the Windows options file byte-for-byte to preserve the
 pack's section signs. Check `ATWpack=true`, resolution and chunk distance.
 Exclude runs missing the pack or using different mods.
 
+### Crowded Lunar scene
+
+The disposable probe accepts `ATW_LAB_CROWD=80`. It adds 80 local
+`EntityOtherPlayerMP` instances to the client world and its roster,
+using synthetic profiles and default skins. `ATW_LAB_FRONT=1` arranges
+them in rows in front of the camera and sweeps ±12° every five seconds.
+Leave it unset for the spread-out scene. Confirm `players=81` and
+`drawsPerFrame=80.00` for the front-facing runs. The count measures
+Weave's player render events. There is no multiplayer login, remote roster,
+real lobby map, cosmetic load, server scoreboard or network traffic to replay.
+
+December 20, 2026 on the RTX 4070. The camera-test settings and timing
+above apply. All listed runs used 12 chunks, the ATW pack and 80 player
+render events per frame. Map wall and GPU timings include warmup. The
+initial profiled Vulkan run (158.9 FPS) was excluded from the comparison.
+
+| Driver and change | FPS | Median ms | p95 ms | p99 ms | Map wall ms | Map GPU µs |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| NVIDIA before | 121.3 | 7.742 | 11.784 | 13.597 | 0.298 | 40 |
+| NVIDIA with all changes | 171.0 | 5.566 | 7.924 | 9.499 | 0.057 | 20 |
+| Zink before, repeat without profiling | 161.4 | 5.613 | 9.303 | 11.804 | 0.391 | 111 |
+| Zink with stencil resolve | 192.4 | 4.790 | 7.411 | 9.063 | 0.374 | 111 |
+| Plus head batching | 190.7 | 4.733 | 7.827 | 9.820 | 0.166 | 17 |
+| Plus duplicate chunk suppression | 199.7 | 4.587 | 7.237 | 8.664 | 0.164 | 11 |
+| Plus per-tick color reuse | 214.9 | 4.398 | 6.117 | 7.752 | 0.165 | 11 |
+| Zink with all changes, repeat | 211.1 | 4.477 | 6.377 | 7.725 | 0.166 | 15 |
+
+Individual stages are single runs and can vary with warmup, animals in the
+scene, window composition and scheduling. Head batching reduced map costs
+without a clear average FPS increase in isolation. An earlier trial requesting
+threaded GL and immediate presentation together scored 168.0 FPS on the
+original jars. Driver acceptance of those settings was unverified and they
+were left out. Windows thread CPU counters varied and exclude driver worker
+threads. They cannot establish a whole-process CPU reduction.
+
 ## Independent Legacy Fabric experiment
 
 This experimental build uses [VulkanMod-LWJGL3-1.8.9 at 6873050](https://github.com/hopccne/VulkanMod-LWJGL3-1.8.9/tree/6873050bd0b3012780a268b908d04bc42abbcc04).

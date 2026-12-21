@@ -11,6 +11,17 @@ the captured Lunar font path is incompatible with this per-glyph cache.
 
 ## Exact behavior
 
+### Active chunks in crowded worlds
+
+`ActiveChunkHook` recognizes the 1.8.9 nested chunk insertion loops inside
+`World.setActivePlayerChunksAndCheckLight`. Once a player has contributed
+the full square around a chunk, the same center and radius add nothing to
+the set. The client skips those duplicate loops. The first insertion order,
+player list, visible distance, random light check and server behavior remain
+unchanged. Each invocation tracks up to 64 distinct centers. Additional
+uncached centers run the original loops. A changed radius resets the cache.
+Use `-Datw.renderboost.uniqueChunks=false` to leave the method unchanged.
+
 ### Mac source integration status
 
 The Mac copy retains Lunar/Weave 1.4.1, Minecraft 1.8.9, Java 17 and the complete

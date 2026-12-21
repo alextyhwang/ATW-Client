@@ -7,6 +7,8 @@ import net.minecraft.scoreboard.Team;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.IChatComponent;
 
+import java.util.IdentityHashMap;
+
 public final class OverlayColorResolver {
     private static final float FALLBACK_RED = 0.68F;
     private static final float FALLBACK_GREEN = 0.68F;
@@ -19,6 +21,13 @@ public final class OverlayColorResolver {
     private static final float VOIDING_BLUE = 0.58F;
     private static final String CHAT_COLOR_CODES = "0123456789abcdef";
     private static final float COLOR_BRIGHTEN_AMOUNT = 0.35F;
+    // Shared by tick snapshots and the following render frames on the client thread.
+    // Keep only resolved RGB, never the mutable display name or hover component.
+    private static final IdentityHashMap<EntityPlayer, Color> colors = new IdentityHashMap<>();
+
+    static void beginTick() {
+        colors.clear();
+    }
 
     private OverlayColorResolver() {
     }
@@ -28,6 +37,15 @@ public final class OverlayColorResolver {
             return fallback();
         }
 
+        Color color = colors.get(player);
+        if (color == null) {
+            color = resolve(player);
+            colors.put(player, color);
+        }
+        return color;
+    }
+
+    private static Color resolve(EntityPlayer player) {
         Color teamColor = colorFromTeam(player, player.getTeam());
         if (teamColor != null) {
             return teamColor;

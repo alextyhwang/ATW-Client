@@ -10,7 +10,7 @@ weave {
         name = "ATW Render Boost"
         modId = "atw-render-boost"
         entryPoints = listOf("com.atw.renderboost.RenderBoostMod")
-        hooks = listOf("com.atw.renderboost.hook.FrameHook", "com.atw.renderboost.hook.FrameErrorHook", "com.atw.renderboost.hook.FontHook", "com.atw.renderboost.hook.HudHook", "com.atw.renderboost.hook.TerrainHook", "com.atw.renderboost.hook.NameProbeHook", "com.atw.renderboost.hook.NameParseHook", "com.atw.renderboost.hook.NameEncodingHook", "com.atw.renderboost.hook.ForwardHoverHook", "com.atw.renderboost.hook.NamePrepHook", "com.atw.renderboost.hook.ChunkBufferHook")
+        hooks = listOf("com.atw.renderboost.hook.FrameHook", "com.atw.renderboost.hook.FrameErrorHook", "com.atw.renderboost.hook.FontHook", "com.atw.renderboost.hook.HudHook", "com.atw.renderboost.hook.TerrainHook", "com.atw.renderboost.hook.NameProbeHook", "com.atw.renderboost.hook.NameParseHook", "com.atw.renderboost.hook.NameEncodingHook", "com.atw.renderboost.hook.ForwardHoverHook", "com.atw.renderboost.hook.NamePrepHook", "com.atw.renderboost.hook.ChunkBufferHook", "com.atw.renderboost.hook.ActiveChunkHook")
         mcpMappings()
     }
     version("1.8.9")

@@ -7,7 +7,7 @@ $classes = Join-Path $lab 'probe-classes'
 $cache = Join-Path $root 'build/dependencies/gradle-home/caches/modules-2/files-2.1'
 $game = Join-Path $root 'weave-mods/optimal-zone/.gradle/weave/client-mcp-named.jar'
 New-Item -ItemType Directory -Path $classes -Force | Out-Null
-$jars = foreach ($name in 'api-1.4.1.jar','api-v1_8-1.4.1.jar','kotlin-stdlib-*.jar','lwjgl-2*.jar','asm-9*.jar','asm-tree-9*.jar') {
+$jars = foreach ($name in 'api-1.4.1.jar','api-v1_8-1.4.1.jar','authlib-1.5.21.jar','kotlin-stdlib-*.jar','lwjgl-2*.jar','asm-9*.jar','asm-tree-9*.jar') {
     $jar = Get-ChildItem $cache -Filter $name -Recurse | Select-Object -First 1
     if (!$jar) { throw "Build optimal-zone first. Missing $name" }
     $jar.FullName

@@ -27,6 +27,10 @@ for the frame budget counts, current Vulkan evidence and Metal test path.
   bookkeeping: installed and tested; no additional FPS, ping or physical
   input-latency gain established. [Multiplayer](docs/MULTIPLAYER_QUALIFICATION.md)
   and [PvP qualification](docs/PVP_RESULTS.md).
+- [Crowded scene](docs/VULKAN.md#crowded-lunar-scene) with 80 local players:
+  reuse the hidden-player stencil mask, batch map heads, resolve player colors
+  once per client tick and skip redundant active chunk squares. A real lobby,
+  multiplayer cosmetics and Apple silicon remain unqualified.
 - LevelHead label caching: source exists, but the original runtime jar is
   retained pending Hypixel coverage. A rebuild is not approval to install it.
 
@@ -37,8 +41,8 @@ name preparation, synchronous dispatch and trajectory preparation are optional
 experiments. Local screens did not establish additional gains. Nameprep and
 dispatch passed limited live admission; active bow/pearl trajectory coverage
 remains pending. Use [testing controls](docs/PVP_EXPERIMENT_TESTING.md) and the
-linked reports before touching these paths. The [Vulkan experiment](docs/VULKAN.md)
-uses a separate profile and leaves the retained Lunar build in place.
+linked reports before touching these paths. The [Lunar Vulkan option](docs/VULKAN.md)
+uses the same profile and Weave jars through a private Mesa Zink runtime.
 
 ## Latest package checks
 

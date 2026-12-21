@@ -84,6 +84,8 @@ public class PlayerMinimapRenderer {
 
     private final OptimalZoneMod mod;
     private final BedwarsBaseAlertManager bedwarsBaseAlerts;
+    private final HeadAtlas atlas = new HeadAtlas();
+    private boolean batchingHeads;
     private final MinimapTerrainManager terrainManager = new MinimapTerrainManager();
     private final ProfileUuidSet previousLoadedPlayerIds = new ProfileUuidSet();
     private final ProfileUuidSet currentLoadedPlayerIds = new ProfileUuidSet();
@@ -275,6 +277,7 @@ public class PlayerMinimapRenderer {
     }
 
     public void onTick(TickEvent.Post event) {
+        OverlayColorResolver.beginTick();
         long tickStartNanos = System.nanoTime();
         Minecraft mc = Minecraft.getMinecraft();
 
@@ -290,6 +293,7 @@ public class PlayerMinimapRenderer {
 
         if (tickWorld != mc.theWorld) {
             tickWorld = mc.theWorld;
+            atlas.worldChanged(mc.getResourceManager());
             terrainManager.reset();
             resetAdaptiveZoom();
             seedPlayerTracking(mc);
@@ -444,18 +448,35 @@ public class PlayerMinimapRenderer {
         }
 
         long markerStartNanos = System.nanoTime();
-        for (int index = 0; index < markerSnapshotCount; index++) {
-            MarkerSnapshot marker = markerSnapshots[index];
-            double playerX = OptimalZoneMod.interpolate(marker.lastX, marker.x, partialTicks);
-            double playerY = OptimalZoneMod.interpolate(marker.lastY, marker.y, partialTicks);
-            double playerZ = OptimalZoneMod.interpolate(marker.lastZ, marker.z, partialTicks);
-            double deltaX = playerX - localX;
-            double deltaZ = playerZ - localZ;
-            float mapX = (float) ((-deltaX * yawCos - deltaZ * yawSin) * pixelsPerBlock);
-            float mapY = (float) (view.screenY(deltaX * yawSin - deltaZ * yawCos, playerY - localY) * pixelsPerBlock);
-            float fit = view.markerFit(mapX, mapY, mapRadius, expanded);
-            currentMarkersDrawn++;
-            drawPlayerHead(marker, centerX + mapX * fit, centerY + mapY * fit, playerY - localY, playerY < VOIDING_PLAYER_Y_THRESHOLD);
+        batchingHeads = atlas.prepare(markerSnapshotCount);
+        for (int i = 0; batchingHeads && i < markerSnapshotCount; i++) {
+            batchingHeads = atlas.ensure(i, markerSnapshots[i].skinTextureId);
+        }
+        if (batchingHeads) {
+            GL11.glEnable(GL11.GL_TEXTURE_2D);
+            GL11.glBegin(GL11.GL_QUADS);
+            HeadAtlas.solid();
+        }
+        try {
+            for (int index = 0; index < markerSnapshotCount; index++) {
+                MarkerSnapshot marker = markerSnapshots[index];
+                double playerX = OptimalZoneMod.interpolate(marker.lastX, marker.x, partialTicks);
+                double playerY = OptimalZoneMod.interpolate(marker.lastY, marker.y, partialTicks);
+                double playerZ = OptimalZoneMod.interpolate(marker.lastZ, marker.z, partialTicks);
+                double deltaX = playerX - localX;
+                double deltaZ = playerZ - localZ;
+                float mapX = (float) ((-deltaX * yawCos - deltaZ * yawSin) * pixelsPerBlock);
+                float mapY = (float) (view.screenY(deltaX * yawSin - deltaZ * yawCos, playerY - localY) * pixelsPerBlock);
+                float fit = view.markerFit(mapX, mapY, mapRadius, expanded);
+                currentMarkersDrawn++;
+                drawPlayerHead(index, marker, centerX + mapX * fit, centerY + mapY * fit, playerY - localY, playerY < VOIDING_PLAYER_Y_THRESHOLD);
+            }
+        } finally {
+            if (batchingHeads) {
+                GL11.glEnd();
+                GL11.glDisable(GL11.GL_TEXTURE_2D);
+                batchingHeads = false;
+            }
         }
         for (int index = 0; index < fireballSnapshotCount; index++) {
             FireballSnapshot fireball = fireballSnapshots[index];
@@ -780,7 +801,7 @@ public class PlayerMinimapRenderer {
         drawClippedWorldRing(centerX, centerY, mapRadius, baseMapX, baseMapY, (float) (bedwarsBaseAlerts.innerZoneBlocks() * pixelsPerBlock), (float) view.depth, BASE_INNER_ZONE_COLOR);
     }
 
-    private void drawPlayerHead(MarkerSnapshot marker, float centerX, float centerY, double heightDelta, boolean voiding) {
+    private void drawPlayerHead(int slot, MarkerSnapshot marker, float centerX, float centerY, double heightDelta, boolean voiding) {
         OverlayColorResolver.Color markerColor = marker.color;
         OverlayColorResolver.Color borderColor = voiding ? VOID_COLOR : markerColor;
         float halfHead = PLAYER_HEAD_SIZE * 0.5F;
@@ -805,12 +826,24 @@ public class PlayerMinimapRenderer {
         }
 
         currentSkinHeads++;
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, marker.skinTextureId);
-        drawSkinRegion(centerX - halfHead, centerY - halfHead, PLAYER_HEAD_SIZE, 8.0F, 8.0F, 8.0F, 8.0F);
-        drawSkinRegion(centerX - halfHead, centerY - halfHead, PLAYER_HEAD_SIZE, 40.0F, 8.0F, 8.0F, 8.0F);
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        if (!batchingHeads) {
+            GL11.glEnable(GL11.GL_TEXTURE_2D);
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, marker.skinTextureId);
+            GL11.glBegin(GL11.GL_QUADS);
+        }
+        GL11.glColor4f(1, 1, 1, 1);
+        float x = centerX - halfHead, y = centerY - halfHead;
+        if (batchingHeads) {
+            int u = HeadAtlas.x(slot), v = HeadAtlas.y(slot);
+            skinQuad(x, y, u, v, HeadAtlas.WIDTH, HeadAtlas.HEIGHT);
+            skinQuad(x, y, u + 8, v, HeadAtlas.WIDTH, HeadAtlas.HEIGHT);
+            HeadAtlas.solid();
+        } else {
+            skinQuad(x, y, 8, 8, 64, 64);
+            skinQuad(x, y, 40, 8, 64, 64);
+            GL11.glEnd();
+            GL11.glDisable(GL11.GL_TEXTURE_2D);
+        }
         drawHeightIndicator(centerX, centerY, halfHead, heightDelta, borderColor);
     }
 
@@ -991,21 +1024,22 @@ public class PlayerMinimapRenderer {
 
     private void drawRect(float left, float top, float right, float bottom, int color) {
         setColor(color);
-        GL11.glBegin(GL11.GL_QUADS);
+        if (!batchingHeads) GL11.glBegin(GL11.GL_QUADS);
         GL11.glVertex2f(left, bottom);
         GL11.glVertex2f(right, bottom);
         GL11.glVertex2f(right, top);
         GL11.glVertex2f(left, top);
-        GL11.glEnd();
+        if (!batchingHeads) GL11.glEnd();
     }
 
     private void drawTriangle(float x1, float y1, float x2, float y2, float x3, float y3, int color) {
         setColor(color);
-        GL11.glBegin(GL11.GL_TRIANGLES);
+        if (!batchingHeads) GL11.glBegin(GL11.GL_TRIANGLES);
         GL11.glVertex2f(x1, y1);
         GL11.glVertex2f(x2, y2);
         GL11.glVertex2f(x3, y3);
-        GL11.glEnd();
+        if (batchingHeads) GL11.glVertex2f(x3, y3); // Degenerate fourth corner.
+        else GL11.glEnd();
     }
 
     private void drawDiamond(float centerX, float centerY, float radius, int color) {
@@ -1022,32 +1056,28 @@ public class PlayerMinimapRenderer {
 
     private void drawColorTriangle(float x1, float y1, float x2, float y2, float x3, float y3, OverlayColorResolver.Color color, float alpha) {
         GL11.glColor4f(color.red, color.green, color.blue, alpha);
-        GL11.glBegin(GL11.GL_TRIANGLES);
+        if (!batchingHeads) GL11.glBegin(GL11.GL_TRIANGLES);
         GL11.glVertex2f(x1, y1);
         GL11.glVertex2f(x2, y2);
         GL11.glVertex2f(x3, y3);
-        GL11.glEnd();
+        if (batchingHeads) GL11.glVertex2f(x3, y3); // Degenerate fourth corner.
+        else GL11.glEnd();
     }
 
     private void drawColorRect(float left, float top, float right, float bottom, OverlayColorResolver.Color color, float alpha) {
         GL11.glColor4f(color.red, color.green, color.blue, alpha);
-        GL11.glBegin(GL11.GL_QUADS);
+        if (!batchingHeads) GL11.glBegin(GL11.GL_QUADS);
         GL11.glVertex2f(left, bottom);
         GL11.glVertex2f(right, bottom);
         GL11.glVertex2f(right, top);
         GL11.glVertex2f(left, top);
-        GL11.glEnd();
+        if (!batchingHeads) GL11.glEnd();
     }
 
-    private void drawSkinRegion(float left, float top, float size, float textureX, float textureY, float textureWidth, float textureHeight) {
-        float right = left + size;
-        float bottom = top + size;
-        float u1 = textureX / 64.0F;
-        float v1 = textureY / 64.0F;
-        float u2 = (textureX + textureWidth) / 64.0F;
-        float v2 = (textureY + textureHeight) / 64.0F;
-
-        GL11.glBegin(GL11.GL_QUADS);
+    private static void skinQuad(float left, float top, int x, int y, float width, float height) {
+        float right = left + PLAYER_HEAD_SIZE, bottom = top + PLAYER_HEAD_SIZE;
+        float u1 = x / width, v1 = y / height;
+        float u2 = (x + 8) / width, v2 = (y + 8) / height;
         GL11.glTexCoord2f(u1, v2);
         GL11.glVertex2f(left, bottom);
         GL11.glTexCoord2f(u2, v2);
@@ -1056,7 +1086,6 @@ public class PlayerMinimapRenderer {
         GL11.glVertex2f(right, top);
         GL11.glTexCoord2f(u1, v1);
         GL11.glVertex2f(left, top);
-        GL11.glEnd();
     }
 
     private void setColor(int color) {

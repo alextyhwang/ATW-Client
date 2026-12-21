@@ -12,6 +12,7 @@ import net.weavemc.api.event.RenderLivingEvent;
 import org.lwjgl.opengl.EXTFramebufferObject;
 import org.lwjgl.opengl.EXTPackedDepthStencil;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL20;
 
 public class OccludedPlayerRenderer {
     private static final float HIDDEN_ALPHA = 0.44F;
@@ -25,9 +26,12 @@ public class OccludedPlayerRenderer {
     private static final float CHAMS_POLYGON_OFFSET_UNITS = -1100000.0F;
     private static final int FILL_STENCIL_REF = 1;
     private static final int OUTLINE_STENCIL_REF = 2;
+    private static final boolean RESOLVE_MASK = Boolean.parseBoolean(
+            System.getProperty("atwoverlay.resolveMask", "true"));
 
     private final OptimalZoneMod mod;
     private boolean renderingOverlayPass;
+    private boolean reportedResolve;
     private EntityPlayer texturedChamsPlayer;
     private boolean texturedChamsUsesStencil;
     private boolean polygonOffsetWasEnabled;
@@ -154,8 +158,13 @@ public class OccludedPlayerRenderer {
             float fillAlpha = invisible ? INVISIBLE_ALPHA : HIDDEN_ALPHA;
             float outlineAlpha = invisible ? INVISIBLE_OUTLINE_ALPHA : OUTLINE_ALPHA;
             if (prepareStencilBuffer()) {
-                writeSilhouetteStencil(event, player, maskDepthFunc);
-                drawStencilSilhouette(event, player, color, fillAlpha, outlineAlpha);
+                try {
+                    writeSilhouetteStencil(event, player, maskDepthFunc);
+                    drawStencilSilhouette(event, player, color, fillAlpha, outlineAlpha);
+                } finally {
+                    GL11.glStencilMask(0xFF);
+                    GL11.glClear(GL11.GL_STENCIL_BUFFER_BIT);
+                }
             } else {
                 drawDirectSilhouette(event, player, color, maskDepthFunc, fillAlpha, outlineAlpha);
             }
@@ -170,9 +179,9 @@ public class OccludedPlayerRenderer {
     private void writeSilhouetteStencil(RenderLivingEvent event, EntityPlayer player, int maskDepthFunc) {
         GL11.glEnable(GL11.GL_STENCIL_TEST);
         GL11.glClearStencil(0);
+        GL11.glStencilMask(0xFF);
         GL11.glClear(GL11.GL_STENCIL_BUFFER_BIT);
 
-        GL11.glStencilMask(0xFF);
         GL11.glStencilFunc(GL11.GL_ALWAYS, OUTLINE_STENCIL_REF, 0xFF);
         GL11.glStencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_REPLACE);
         GlStateManager.colorMask(false, false, false, false);
@@ -187,24 +196,53 @@ public class OccludedPlayerRenderer {
     private void drawStencilSilhouette(RenderLivingEvent event, EntityPlayer player, OverlayColorResolver.Color color,
                                        float fillAlpha, float outlineAlpha) {
         OverlayColorResolver.Color outlineColor = color.darker();
+        // Stencil already stores the exact outline and fill. Keep the original
+        // surface depth where fog, shaders or unusual poses may need it.
+        boolean resolve = RESOLVE_MASK && !GL11.glIsEnabled(GL11.GL_FOG)
+                && GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM) == 0
+                && !player.isPlayerSleeping() && !player.isRiding() && player.deathTime == 0;
+        if (resolve && !reportedResolve) {
+            reportedResolve = true;
+            OptimalZoneMod.log("[ATW Overlay] Resolving player colors from the stencil mask");
+        }
         GL11.glEnable(GL11.GL_STENCIL_TEST);
         GlStateManager.colorMask(true, true, true, true);
         GL11.glStencilFunc(GL11.GL_EQUAL, OUTLINE_STENCIL_REF, 0xFF);
         GL11.glStencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_ZERO);
         GlStateManager.depthFunc(GL11.GL_ALWAYS);
         setupHiddenModelState(true, outlineColor, outlineAlpha);
-        renderBasePlayerModelPass(event, player, OUTLINE_SCALE);
+        if (resolve) coverStencil(event);
+        else renderBasePlayerModelPass(event, player, OUTLINE_SCALE);
 
-        GlStateManager.colorMask(true, true, true, true);
         GL11.glStencilFunc(GL11.GL_EQUAL, FILL_STENCIL_REF, 0xFF);
-        GL11.glStencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_ZERO);
-        GlStateManager.depthFunc(GL11.GL_ALWAYS);
-        setupHiddenModelState(true, color, fillAlpha);
-        renderBasePlayerModelPass(event, player, NORMAL_SCALE);
+        if (resolve) {
+            GlStateManager.color(color.red, color.green, color.blue, fillAlpha);
+            coverStencil(event);
+        } else {
+            GlStateManager.colorMask(true, true, true, true);
+            GL11.glStencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_ZERO);
+            GlStateManager.depthFunc(GL11.GL_ALWAYS);
+            setupHiddenModelState(true, color, fillAlpha);
+            renderBasePlayerModelPass(event, player, NORMAL_SCALE);
+        }
+    }
 
-        GL11.glStencilMask(0xFF);
-        GL11.glClear(GL11.GL_STENCIL_BUFFER_BIT);
-        GL11.glDisable(GL11.GL_STENCIL_TEST);
+    // The closed strip covers the model even when the near plane cuts through it.
+    // Stencil rejects every pixel outside the silhouette and zeros each passing
+    // sample immediately, so overlapping faces cannot double-blend.
+    private static void coverStencil(RenderLivingEvent event) {
+        float x = (float)event.getX(), y = (float)event.getY(), z = (float)event.getZ();
+        float l = x - 1.25F, r = x + 1.25F, b = y - 0.4F, t = y + 2.4F;
+        float n = z - 1.25F, f = z + 1.25F;
+        GL11.glBegin(GL11.GL_TRIANGLE_STRIP);
+        GL11.glVertex3f(l,t,n); GL11.glVertex3f(r,t,n);
+        GL11.glVertex3f(l,b,n); GL11.glVertex3f(r,b,n);
+        GL11.glVertex3f(r,b,f); GL11.glVertex3f(r,t,n);
+        GL11.glVertex3f(r,t,f); GL11.glVertex3f(l,t,n);
+        GL11.glVertex3f(l,t,f); GL11.glVertex3f(l,b,n);
+        GL11.glVertex3f(l,b,f); GL11.glVertex3f(r,b,f);
+        GL11.glVertex3f(l,t,f); GL11.glVertex3f(r,t,f);
+        GL11.glEnd();
     }
 
     private void drawDirectSilhouette(RenderLivingEvent event, EntityPlayer player, OverlayColorResolver.Color color,

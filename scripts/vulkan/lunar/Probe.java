@@ -2,8 +2,17 @@ package lab;
 
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.lang.reflect.Field;
+import java.lang.management.ManagementFactory;
+import com.mojang.authlib.GameProfile;
+import net.minecraft.client.entity.EntityOtherPlayerMP;
+import net.minecraft.client.network.NetworkPlayerInfo;
 import net.minecraft.client.Minecraft;
 import net.weavemc.api.Hook;
+import net.weavemc.api.event.EventBus;
+import net.weavemc.api.event.RenderLivingEvent;
 import org.lwjgl.opengl.GL11;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.*;
@@ -26,10 +35,14 @@ public final class Probe extends Hook {
     }
 
     public static final class Run {
+        private static final int crowd = Integer.parseInt(System.getenv().getOrDefault("ATW_LAB_CROWD", "0"));
+        private static final boolean front = "1".equals(System.getenv("ATW_LAB_FRONT"));
+        private static int draws;
+        private static long cpuStart;
         private static final long[] times = new long[65536];
         private static final boolean rotate = "1".equals(System.getenv("ATW_LAB_ROTATE"));
         private static int calls, count;
-        private static long start, previous;
+        private static long start, previous, joined;
         private static boolean done;
 
         public static void frame() {
@@ -56,6 +69,8 @@ public final class Probe extends Hook {
             mc.theWorld.setWorldTime(6000);
             long now = System.nanoTime();
             if (start == 0) {
+                if (joined == 0) joined = now;
+                if (now - joined < 2_000_000_000L) return;
                 boolean pack = mc.getResourcePackRepository().getRepositoryEntries().stream()
                         .anyMatch(entry -> entry.getResourcePackName().contains("ATW"));
                 System.out.printf("[ATW Lab] world ready %dx%d rotate=%s chunks=%d ATWpack=%s%n",
@@ -65,23 +80,80 @@ public final class Probe extends Hook {
                     mc.shutdown();
                     return;
                 }
-                start = now + 15_000_000_000L;
+                if (crowd != 0) {
+                    try {
+                        addCrowd(mc);
+                    } catch (Exception error) {
+                        System.out.println("[ATW Lab] Crowd failed " + error);
+                        done = true;
+                        mc.shutdown();
+                        return;
+                    }
+                }
+                start = System.nanoTime() + 15_000_000_000L;
             }
             // One full turn every five seconds, including three turns for warmup.
-            float yaw = rotate ? 45 + (float) ((now - start) * 72e-9) : 45;
+            float yaw = front ? (float)(12 * Math.sin((now - start) * Math.PI * 4e-10))
+                    : rotate ? 45 + (float) ((now - start) * 72e-9) : 45;
             mc.thePlayer.prevRotationYaw = mc.thePlayer.rotationYaw = yaw;
             mc.thePlayer.prevRotationPitch = mc.thePlayer.rotationPitch = 5;
             if (now < start) return;
-            if (previous == 0) start = now;
+            if (previous == 0) {
+                start = now;
+                draws = 0;
+                cpuStart = ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime();
+            }
             else times[count++] = now - previous;
             previous = now;
             if (now - start < 30_000_000_000L && count < times.length) return;
             done = true;
+            long cpu = ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime() - cpuStart;
+            System.out.printf(Locale.ROOT, "[ATW Lab] players=%d front=%s drawsPerFrame=%.2f clientCpuMsPerFrame=%.3f%n",
+                    mc.theWorld.playerEntities.size(), front, (double)draws / count, cpu / 1e6 / count);
             Arrays.sort(times, 0, count);
             System.out.printf(Locale.ROOT, "[ATW Lab] frames=%d fps=%.1f p50=%.3f p95=%.3f p99=%.3f ms%n",
                 count, count * 1e9 / (now - start), times[count / 2] / 1e6,
                 times[count * 95 / 100] / 1e6, times[count * 99 / 100] / 1e6);
             mc.shutdown();
         }
+
+        // Isolated singleplayer only. No connections, packets or remote skins.
+        @SuppressWarnings("unchecked")
+        private static void addCrowd(Minecraft mc) throws ReflectiveOperationException {
+            if (crowd < 1 || crowd > 128 || !mc.isSingleplayer()) throw new IllegalArgumentException();
+            var handler = mc.getNetHandler();
+            EventBus.subscribe(RenderLivingEvent.Pre.class, event -> {
+                if (event.getEntity() instanceof EntityOtherPlayerMP) draws++;
+            });
+            UUID self = mc.thePlayer.getUniqueID();
+            for (Field field : net.minecraft.client.network.NetHandlerPlayClient.class.getDeclaredFields()) {
+                if (!Map.class.isAssignableFrom(field.getType())) continue;
+                field.setAccessible(true);
+                Map<UUID, NetworkPlayerInfo> roster = (Map<UUID, NetworkPlayerInfo>)field.get(handler);
+                if (roster == null || (roster.values() != handler.getPlayerInfoMap()
+                        && !(roster.get(self) instanceof NetworkPlayerInfo))) continue;
+                for (int i = 0; i < crowd; i++) {
+                    UUID id = UUID.nameUUIDFromBytes(("ATWLab" + i).getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+                    GameProfile profile = new GameProfile(id, "BenchPlayer" + i);
+                    roster.put(id, new LocalInfo(profile));
+                    EntityOtherPlayerMP player = new EntityOtherPlayerMP(mc.theWorld, profile);
+                    double angle = i * 2.399963229728653;
+                    double radius = 4 + (i % 8) * 1.3;
+                    double x = front ? (i % 12 - 5.5) * 1.05 : radius * Math.sin(angle);
+                    double z = front ? 6 + i / 12 * 1.5 : radius * Math.cos(angle);
+                    player.setPositionAndRotation(mc.thePlayer.posX + x, mc.thePlayer.posY,
+                            mc.thePlayer.posZ + z, (float)Math.toDegrees(angle), 0);
+                    mc.theWorld.addEntityToWorld(-30000 - i, player);
+                }
+                System.out.println("[ATW Lab] Added local players=" + crowd);
+                return;
+            }
+            throw new IllegalStateException("No local roster");
+        }
+    }
+
+    public static final class LocalInfo extends NetworkPlayerInfo {
+        public LocalInfo(GameProfile profile) { super(profile); }
+        @Override protected void loadPlayerTextures() {}
     }
 }

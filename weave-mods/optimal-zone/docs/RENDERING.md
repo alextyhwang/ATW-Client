@@ -58,6 +58,12 @@ Current implementation details:
   Tryflle's WeaveChamsMod, revealing its skin, armor, and held-item layers.
 - Applies the team-colored overlay from the saved stencil in
   `RenderLivingEvent.Post`, after the opaque textured pass, so it remains clear.
+  For ordinary poses in the fixed-function path with fog disabled, cover
+  the two stencil values with a closed triangle strip. Only pixels from the
+  original hidden base-model mask can pass. Each pass zeros the matching
+  sample immediately. Fog, active shader programs, sleeping, riding and
+  death keep the model replay. Set `-Datwoverlay.resolveMask=false` for
+  the original replay on every pose.
 - Uses `RendererLivingEntity.getMainModel()` and `ModelBase.render(...)`
   directly. Avoid `event.getRenderer().doRender(...)` because that can render
   armor/layers/nametags and caused white or tinted armor in earlier tests.
@@ -82,6 +88,9 @@ Color lookup order:
 4. Scoreboard team `getChatFormat()`.
 5. Player formatted display name.
 6. Light gray fallback.
+
+Cache just the resulting color by player identity between client ticks.
+Clear before building the next tick's snapshots, including on disconnect.
 
 Minecraft formatting color codes are resolved through
 `Minecraft.fontRendererObj.colorCode`, then brightened slightly so dark team
@@ -171,6 +180,12 @@ Rendering details:
 - Draw player heads by binding the `NetworkPlayerInfo` skin texture and sampling
   the vanilla 8 by 8 face and hat-layer regions. Fall back to a team-colored
   square if no skin texture is available.
+  For 8–255 markers on GL 3.0+, copy changed 64×64 skins' two regions into
+  a 128 KiB atlas. Copy at most eight slots per draw and restore the original
+  read framebuffer. Keep the direct path until ready, for other skin sizes
+  and for incompatible drivers. Reset slots on world or resource changes.
+  Emit heads, hats, borders, arrows and glows in marker order in one batch.
+  Set `-Datwoverlay.headAtlas=false` to force direct draws.
 - Draw terrain from separate normal and expanded world-oriented ring textures.
   Terrain discovery runs from `TickEvent.Post` under a 0.5 ms sampling budget;
   only the active map mode gets the full sample/upload path on each tick, and
