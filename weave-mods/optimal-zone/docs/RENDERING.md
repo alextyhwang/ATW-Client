@@ -76,7 +76,7 @@ Current implementation details:
   partial mask, replays the model and uses the CPU stream thereafter.
   Look for `GPU player stencil` or `Batched player stencil` in the log.
   `ATW_GPU_STENCIL=0` selects the CPU stream. `ATW_OVERLAY_BATCH=0`
-  disables both. Ordinary launches default to model replay. Override the
+  disables both. Non-Zink launches default to model replay. Override the
   batch with `ATW_OVERLAY_BATCH=1` or `-Datwoverlay.batch=true` and request
   the shader with `ATW_GPU_STENCIL=1`. Environment overrides take priority.
   Custom model classes, child geometry, multiple boxes, partial skin layers,

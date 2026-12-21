@@ -344,9 +344,16 @@ add_custom_target(CopyBundledJavaRuntime ALL
     VERBATIM
 )
 if(WIN32)
+    set(ATW_MESA_DIR "" CACHE PATH "Offline directory containing the pinned Mesa x64 DLLs")
+    set(ATW_MESA_ARGS)
+    if(ATW_MESA_DIR)
+        list(APPEND ATW_MESA_ARGS --mesa "${ATW_MESA_DIR}")
+    endif()
     add_custom_command(TARGET CopyBundledJavaRuntime POST_BUILD
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/scripts/brand_windows_java.py"
             "${BUNDLED_JAVA_RUNTIME_DEST}/bin"
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/scripts/vulkan/lunar/prepare.py"
+            "${CMAKE_BINARY_DIR}" ${ATW_MESA_ARGS}
         VERBATIM)
 endif()
 

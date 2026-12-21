@@ -47,8 +47,20 @@ that Minecraft 1.8.9 prints into its logs. Windows and graphics drivers can keep
 their own caches; deleting the folder removes ATW's files but is not a secure
 erasure of the computer.
 
-The PC needs a graphics driver and permission to run programs from your user
-folders. School or work PCs that block that cannot run ATW. Memory use can be
+The Windows x64 package needs a Vulkan graphics driver and permission to
+run programs from your user folders. The standard launcher uses [Mesa](https://docs.mesa3d.org/license.html) Zink
+26.3.2 in the bundled Java 17 runtime. No second Java installation or
+separate Vulkan shortcut is needed. On a dual-GPU Windows PC the launcher
+prefers NVIDIA when present. The tested GPU is an RTX 4070. Other GPUs
+have not been qualified. The launcher does not change system graphics
+settings. Confirm the renderer in `logs/launcher/renderer.log` by looking
+for `zink Vulkan` and the expected GPU name.
+
+The files `opengl32.dll` and `libgallium_wgl.dll` belong in
+`runtime/java/bin`. If verification reports a missing or modified file,
+extract a fresh copy and run the verifier again. Leave Windows system
+directories unchanged. Selecting an external JRE bypasses the bundled
+renderer. Memory use can be
 reduced in `atw-config.exe` or with `atw-launch.exe --xmx 3072`.
 
 Run `powershell -ExecutionPolicy Bypass -File .\verify_portable_bundle.ps1`
@@ -126,8 +138,21 @@ through the private release repository.
 
 ## Building and publishing
 
-From the repository, build `atw-launch` and `atw-config` in `cmake-build-weave141`,
-copy both executables into `build/`, then run:
+Build both executables in `cmake-build-weave141`. The Windows build
+downloads the pinned x64 Mesa archive once and verifies it. For offline
+builds configure CMake with `-DATW_MESA_DIR=<extracted-x64-directory>`.
+With ATW closed, back up the private seed's executables and runtime.
+Refresh the seed without replacing its private home or configuration.
+
+```powershell
+cmake --build cmake-build-weave141 --target atw-launch atw-config
+Copy-Item cmake-build-weave141/atw-launch.exe,cmake-build-weave141/atw-config.exe build/
+python -B scripts/vulkan/lunar/prepare.py build --mesa cmake-build-weave141/runtime/java/bin
+```
+
+Run the regression checks below before packaging. A release must contain
+the pinned DLLs and one Java runtime. Earlier size figures predate the
+59 MiB of uncompressed Mesa files. Publish only to the private repository.
 
 ```powershell
 ./scripts/create_portable_bundle.ps1 -Full -Zip
@@ -149,8 +174,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/tests/test_verify_po
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/tests/test_lunar_account_contract.ps1
 ```
 
-The first command writes `releases/ATW-Portable-<timestamp>` with its zip and
-SHA-256 file. The second uploads the newest archive to the private
+`create_portable_bundle.ps1 -Full -Zip` writes `releases/ATW-Portable-<timestamp>`
+with its ZIP and SHA-256 file. `publish_portable_release.ps1` uploads the newest archive to the private
 `alextyhwang/ATW-Client-Portable` repository. It refuses a public repository, an
 archive over GitHub's 2 GiB asset limit and any archive containing an account file.
 The old `create_atw_test_bundle.ps1` is for legacy development builds only.
@@ -167,20 +192,14 @@ Diagnostic launch options:
 - `--sign-in` and `--sign-out` manage the account without starting Minecraft.
 - `--import-account <file>` consumes a one-time private JSON transfer containing
   `clientId`, `uuid` and `refreshToken`, refreshes the session, checks its profile,
-  and saves it in the destination OS secret store. On Mac the input must be a
+  and saves it in the destination package. On Mac the input must be a
   regular nonsymlink file with mode 0600. Never distribute or log this file.
 
 `atw-launch` signs in with Microsoft's device-code flow, then Xbox Live, XSTS and
-Minecraft services. The refresh token is stored only in `config/account.dat`:
-Windows protects it with DPAPI, while the Mac branch stores the secret in the
-current user's macOS Keychain and leaves only a non-secret marker in that file.
-New Mac saves create a distinct Keychain item and put its random UUID reference
-in `account.dat`. A failed file replacement discards only the new item; a
-successful replacement retires the previous referenced item. Sign-out removes
-only the item referenced by that package. Legacy `keychain-v1` references remain
-readable, but their shared Keychain item is never deleted automatically because
-another installation may still depend on it. Scratch storage tests therefore
-cannot overwrite or delete an existing installation's secret.
+Minecraft services. Current Windows and Mac builds encrypt the saved account
+in `config/account.dat` with the master password. Older Windows DPAPI and Mac
+Keychain saves need the original computer and user session for conversion.
+Upgrade the account there before moving an older package to another PC.
 Temporary Keychain failures preserve the saved account. On Mac, `atw-config`
 reads only nonsecret account metadata and delegates account actions to
 `atw-launch`, keeping Keychain access under one executable identity. Run live

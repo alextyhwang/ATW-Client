@@ -4,7 +4,7 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.*;
 
 final class HookSupport {
-    // Only the optional ATW Vulkan launcher sets this driver. Let explicit test switches win.
+    // The Windows launcher selects Zink for bundled Java. Let explicit test switches win.
     static boolean zinkFeature(String key) {
         String value = System.getenv(key);
         return value == null ? "zink".equals(System.getenv("GALLIUM_DRIVER")) : "1".equals(value);

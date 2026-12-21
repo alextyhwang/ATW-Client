@@ -63,8 +63,8 @@ This is a reanalysis of prior runs. The unified build needs fresh captures.
 ## How to try Vulkan and Metal
 
 Keep Lunar 1.8.9, OptiFine and Weave together. The [Windows Zink path](VULKAN.md#lunar-and-weave-on-windows)
-uses the standard launcher flow and leaves the profile in place. The independent
-Legacy Fabric experiment cannot satisfy Lunar compatibility. For the next
+uses the standard launcher flow and leaves the profile in place. The retired
+Legacy Fabric experiment could not load Weave. For the next
 comparison, repeat the same route and camera turns in a busy lobby, controlling
 visible player count, cosmetics, display mode, pack, and HUD caching. Collect
 client p95/p99 and presented frames separately. Check tab, nametags, mouse
@@ -80,13 +80,12 @@ The shipping game uses [LWJGL 2 desktop OpenGL](research/WEAVE_RENDER_CONSTRAINT
 Lunar and OptiFine use legacy state, display lists and custom transformations.
 ATW's hidden-player pass reads populated world depth, preserves a stencil mask
 through the normal player draw and consumes it once. Blending a native terrain
-image with OpenGL entities loses that information. Keep the full OpenGL path
-available at startup and use one presenter.
+image with OpenGL entities loses that information. Zink translates the
+whole scene to Vulkan so the game and HUD share depth and stencil state.
 
 | Approach | Next decision |
 | --- | --- |
-| Windows OpenGL | Keep shipping it. Use the current client as the visual and timing control. |
-| [Mesa Zink](https://docs.mesa3d.org/drivers/zink.html) | Verified Windows context creation, NVIDIA Vulkan selection, live map shader and local world via Lunar. Measure first-use stalls, driver updates and multiplayer frame pacing. |
+| [Mesa Zink](https://docs.mesa3d.org/drivers/zink.html) | Standard Windows path. Measure first-use stalls, driver updates and [frame pacing after idle](VULKAN.md#uncapped-bed-wars-lobby-and-rejoin). |
 | Native Vulkan or D3D12 | Test a recorded opaque terrain workload with identical geometry, fog, lighting, upload traffic and draw order. Compare CPU submission and GPU timestamps. A full replacement must also cover translucent geometry, entities, cosmetics, particles, hand, fonts, HUD and window lifecycle. |
 | [Metal](https://developer.apple.com/documentation/metal/migrating-opengl-code-to-metal) | Apple recommends migrating from deprecated OpenGL. Run the same test on Apple silicon, then validate Retina sizing, drawable lifetime, depth/stencil and sustained thermal performance against the [Mac integration map](MAC_RENDER_INTEGRATION.md). |
 | Vulkan over Metal | [Khronos recommends KosmicKrisp](https://www.khronos.org/blog/from-portability-to-conformance-a-new-chapter-for-layered-vulkan-on-apple) for supported Apple silicon. It takes Vulkan input, so the existing GL calls still need a frontend. |

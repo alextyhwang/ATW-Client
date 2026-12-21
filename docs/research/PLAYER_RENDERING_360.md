@@ -598,11 +598,12 @@ the new shader and grouped particles, with the original label conversions.
 | First | 308.11 | 335.38 | 2.999 / 4.656 / 5.567 | 2.889 / 4.141 / 4.448 |
 | Reversed | 311.34 | 333.50 | 2.988 / 4.574 / 5.572 | 2.901 / 4.169 / 4.446 |
 
-The Windows Lunar Vulkan launcher now checks the CPU model and topology.
-At 16 and 35 seconds it assigns the client thread to CPU 6 and excludes
-both siblings from unrestricted workers in that game. The second pass
-covers workers created during startup. Set `ATW_RENDER_CORE=0` to skip
-both passes. There is no priority change or per-frame polling.
+These tests checked the CPU model and topology at startup. The launcher
+tried at 16 and 35 seconds to assign the client thread to CPU 6 and exclude
+both siblings from unrestricted workers in that game. The [current
+launcher](../VULKAN.md#scheduling-on-windows) retries when a cold start
+takes longer. Set `ATW_RENDER_CORE=0` to skip scheduling. There is no
+priority change or per-frame polling.
 
 With the display-name shortcut, the integrated renderer reached 332.3 FPS.
 The prototype adding the Adventure cache reached 354.8 FPS. A diagnostic

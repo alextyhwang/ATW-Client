@@ -26,8 +26,8 @@ Use `-Datw.renderboost.uniqueChunks=false` to leave the method unchanged.
 
 ### Windows Lunar Vulkan
 
-The Zink launcher selects optimizations through its child process
-environment. Ordinary launches keep the original paths. Set a switch
+The standard Windows launcher selects Zink optimizations through the
+bundled Java process environment. Set a switch
 to `0` to disable that feature for a diagnostic launch or `1` to force it
 on for comparison. Restart after changing switches.
 

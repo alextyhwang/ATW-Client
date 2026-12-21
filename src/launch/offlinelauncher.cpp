@@ -179,18 +179,29 @@ void OfflineLauncher::scheduleRenderCore() {
     if (!core)
         return;
 
-    // Lunar names its client thread during startup. Check again for workers
-    // created during world loading. No monitoring remains in the frame loop.
-    for (int delay : {16000, 35000}) {
-        QTimer::singleShot(delay, process, [game, core] {
-            const int count = RenderCore::apply(game.get(), core);
-            if (count >= 0)
-                appendLauncherLog(QStringLiteral("[RenderCore] Client thread on CPU 6, core mask 0x%1, %2 workers moved.")
-                                      .arg(qulonglong(core), 0, 16).arg(count));
-            else
-                appendLauncherLog(QStringLiteral("[RenderCore] Skipped affinity pass."));
-        });
-    }
+    // A cold Weave bootstrap can take longer than 35 seconds. Retry only
+    // while the client thread is missing, then catch late game workers once.
+    auto *timer = new QTimer(process);
+    timer->setSingleShot(true);
+    connect(timer, &QTimer::timeout, timer, [timer, game, core, retries = 20, applied = false]() mutable {
+        const int count = RenderCore::apply(game.get(), core);
+        if (count >= 0) {
+            appendLauncherLog(QStringLiteral("[RenderCore] Client thread on CPU 6, core mask 0x%1, %2 workers moved.")
+                                  .arg(qulonglong(core), 0, 16).arg(count));
+            if (!applied) {
+                applied = true;
+                timer->start(19000);
+                return;
+            }
+        } else if (count == RenderCore::clientPending && !applied && retries-- > 0) {
+            timer->start(5000);
+            return;
+        } else {
+            appendLauncherLog(QStringLiteral("[RenderCore] Skipped affinity pass."));
+        }
+        timer->deleteLater();
+    });
+    timer->start(16000);
 }
 #endif
 
@@ -552,52 +563,6 @@ bool OfflineLauncher::isPidRunning(qint64 pid) {
 #endif
 }
 
-bool OfflineLauncher::launchVulkan() {
-    const QDir root(FS::getPackageRoot());
-    const QString java = resolveJavaExecutable(root.filePath("runtime/java"));
-    const QDir game(root.filePath("vulkan"));
-    if (isProcessRunning() || !QFileInfo(java).isExecutable() ||
-        !game.exists("launch.args") || !game.exists("mods/atw-vulkan.jar") ||
-        !game.mkpath("home") || !game.mkpath("tmp") || !game.mkpath("logs")) {
-        emit error("ATW Vulkan needs its own extracted package, bundled Java and a writable game folder.");
-        return false;
-    }
-    QStringList args{"-Duser.home=" + game.filePath("home"), "-Djava.io.tmpdir=" + game.filePath("tmp"),
-                     "-Dfabric.gameJarPath=" + game.filePath("minecraft-1.8.9.jar")};
-    QString token, username, uuid, properties;
-    if (!offlineMode) {
-        loadActiveAccount(token, username, uuid, properties);
-        if (token.isEmpty() || username.isEmpty() || uuid.isEmpty()) {
-            emit error("Vulkan sign-in is incomplete. Sign in again or choose offline play.");
-            return false;
-        }
-        args << "-Datw.session.stdin=true";
-    }
-    args << "@launch.args" << "--username" << (offlineMode ? QStringLiteral("ATWPlayer") : username);
-    if (!offlineMode) args << "--uuid" << uuid << "--userType" << "mojang";
-
-    process = new QProcess(this);
-    connect(process, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
-            this, &OfflineLauncher::onProcessFinished);
-    process->setWorkingDirectory(game.absolutePath());
-    process->setProcessEnvironment(cleanJavaEnvironment());
-    process->setProcessChannelMode(QProcess::MergedChannels);
-    process->setStandardOutputFile(game.filePath("logs/startup.log"), QIODevice::Truncate);
-    process->start(java, args);
-    if (!process->waitForStarted(5000)) {
-        emit error("Vulkan could not start Java: " + process->errorString());
-        process->deleteLater();
-        process = nullptr;
-        return false;
-    }
-    // Keep credentials out of process listings, Fabric arguments and argument files.
-    if (!offlineMode) process->write(token.toUtf8() + '\n');
-    process->closeWriteChannel();
-    launchedPid = process->processId();
-    emit processStarted();
-    return true;
-}
-
 bool OfflineLauncher::launch() {
     if (config.gameVersion.isEmpty()) {
         emit error("No version selected!\nDo you have lunar installed?");
@@ -628,6 +593,21 @@ bool OfflineLauncher::launch() {
         process = nullptr;
         return false;
     }
+
+#ifdef Q_OS_WIN
+    // Limit Mesa to the game in the bundled runtime. Never change system Java,
+    // the Qt processes, or a JRE explicitly selected outside the package.
+    const QDir gameBin(QDir(FS::getPackageRoot()).filePath(QStringLiteral("runtime/java/bin")));
+    const bool bundled = !gameBin.canonicalPath().isEmpty() &&
+        QFileInfo(executable).canonicalPath().compare(gameBin.canonicalPath(), Qt::CaseInsensitive) == 0;
+    if (bundled && (!QFileInfo(gameBin.filePath("opengl32.dll")).isFile() ||
+                    !QFileInfo(gameBin.filePath("libgallium_wgl.dll")).isFile())) {
+        emit error("Missing Mesa Zink files in runtime/java/bin. Re-extract the complete ATW package.");
+        process->deleteLater();
+        process = nullptr;
+        return false;
+    }
+#endif
 
     QString logsDir = FS::getLunarLogsPath();
     QDir().mkpath(logsDir);
@@ -857,6 +837,22 @@ bool OfflineLauncher::launch() {
     process->setArguments(args);
 
     QProcessEnvironment env = cleanJavaEnvironment();
+#ifdef Q_OS_WIN
+    if (bundled) {
+        env.insert("GALLIUM_DRIVER", "zink");
+        env.insert("MESA_LOADER_DRIVER_OVERRIDE", "zink");
+        // Prefer NVIDIA over the integrated adapter on the tested dual-GPU PC.
+        // Leave the loader unfiltered on systems without an NVIDIA adapter.
+        DISPLAY_DEVICEW adapter{};
+        adapter.cb = sizeof(adapter);
+        for (DWORD i = 0; EnumDisplayDevicesW(nullptr, i, &adapter, 0); ++i) {
+            if (QString::fromWCharArray(adapter.DeviceID).startsWith("PCI\\VEN_10DE", Qt::CaseInsensitive)) {
+                env.insert("VK_LOADER_DRIVERS_SELECT", "nv*");
+                break;
+            }
+        }
+    }
+#endif
 #if defined(Q_OS_MACOS) && !defined(ATW_PACKAGE_MODE)
     // Mac private-home isolation also applies to legacy development targets.
     env.insert("HOME", FS::combinePaths(FS::getPackageRoot(), QStringLiteral("data/home")));
@@ -904,6 +900,10 @@ bool OfflineLauncher::launch() {
                               .arg(config.windowWidth).arg(config.windowHeight)
                               .arg(gameWindow.width()).arg(gameWindow.height()));
     scheduleMinecraftWindowIcon(launchedPid);
+#ifdef Q_OS_WIN
+    if (bundled && qgetenv("ATW_RENDER_CORE") != "0")
+        scheduleRenderCore();
+#endif
     emit processStarted();
 
     if (!config.helpers.isEmpty())
@@ -916,9 +916,9 @@ bool OfflineLauncher::launch() {
 }
 
 QString OfflineLauncher::findJavaExecutable(const QString& gameVersion) {
-#ifdef Q_OS_MACOS
+#if defined(Q_OS_MACOS) || (defined(Q_OS_WIN) && defined(ATW_PACKAGE_MODE))
     Q_UNUSED(gameVersion);
-    // No global Java discovery or guessed Lunar zulu8 fallback on Mac.
+    // Packaged builds use their own Java 17 when no custom path is selected.
     return resolveJavaExecutable(FS::combinePaths(FS::getPackageRoot(), QStringLiteral("runtime/java")));
 #else
     QDir jreDir = QDir(FS::combinePaths(FS::getLunarDirectory(), "jre"));

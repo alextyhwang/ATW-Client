@@ -9,7 +9,7 @@ function Require-File([string]$Relative) {
 foreach ($file in @('atw-launch.exe', 'atw-config.exe', 'Qt6Core.dll', 'Qt6Gui.dll', 'Qt6Widgets.dll',
     'Qt6Network.dll', 'Qt6Svg.dll', 'libgcc_s_seh-1.dll', 'libstdc++-6.dll', 'libwinpthread-1.dll',
     'platforms/qwindows.dll', 'runtime/java/bin/java.exe', 'runtime/java/bin/javaw.exe',
-    'runtime/java/bin/server/jvm.dll', 'runtime/java/lib/modules', 'config/settings.json',
+    'runtime/java/bin/ATW Client.exe', 'runtime/java/bin/server/jvm.dll', 'runtime/java/lib/modules', 'config/settings.json',
     'runtime/java/bin/msvcp140.dll', 'runtime/java/bin/vcruntime140.dll', 'runtime/java/bin/vcruntime140_1.dll',
     "agents (DON'T TOUCH)/NativesPrepare",
     'runtime/weave/Weave-Loader-Agent-1.4.1.jar', 'runtime/weave/vanilla-1.8.9.jar',
@@ -63,14 +63,22 @@ if ($Full) {
         }
     } finally { $pack.Dispose() }
 }
+if ($Release) {
+    foreach ($old in @('runtime/java-zink', 'atw-lunar-vulkan.exe', 'Start ATW Lunar Vulkan.cmd')) {
+        if (Test-Path -LiteralPath (Join-Path $BundleDir $old)) { throw "Duplicate Vulkan runtime: $old" }
+    }
+}
 $pinned = @{
+    'runtime/java/bin/opengl32.dll' = '3dee2306041540295002b30bb483ef6f48e34560426ce4d0eb56775e7c81fb87'
+    'runtime/java/bin/libgallium_wgl.dll' = '147042aa7180b59697a026632c6e69f0a041a74d041a68332d281f787435f4cf'
     'runtime/weave/Weave-Loader-Agent-1.4.1.jar' = '9fbcada12fc031426eb80613b02b9be31d83add6a116720b7e17e4439d28b4c8'
     'runtime/weave/vanilla-1.8.9.jar' = '14f0d96d1a56fb4f5c3b2233d00699525893fe5ce3dcf181e7de59120595d298'
     'data/home/.weave/.maven-repository/net/weavemc/api/api-v1_8/1.4.1/api-v1_8-1.4.1.jar' = 'a536d86e37d61a7ac730e598368cf1c128662c44fc5ae18936f1e529eacea8c9'
 }
 foreach ($relative in $pinned.Keys) {
+    Require-File $relative
     if ((Get-FileHash -LiteralPath (Join-Path $BundleDir $relative) -Algorithm SHA256).Hash -ine $pinned[$relative]) {
-        throw "Pinned Weave runtime hash mismatch: $relative"
+        throw "Pinned runtime hash mismatch: $relative"
     }
 }
 # Check every object referenced by the installed asset index, not just the index file.
