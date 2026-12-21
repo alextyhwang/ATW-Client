@@ -288,9 +288,19 @@ Rendering details:
   texture combiner. Diorama clips each ray to the populated cache square
   before sampling the repeating texture. Its 186-cell traversal bound covers
   the full diagonal height span at the finest terrain resolution. Shade
-  the nearest visible wall and limit overhang over void. Restore the
+  the nearest visible wall. Restore the
   previous program explicitly. No additional terrain draws or uploads are
   required for a turn. Height-only changes now dirty the affected texel.
+- For Diorama, sample the underside of the highest column in each footprint.
+  Search through up to 16 contiguous blocks, then skip empty sections to
+  locate the next surface below the gap. Deeper columns stay solid. Store
+  the deck bottom in red, floor top in alpha (zero for void) and floor
+  color in green and blue as RGB565. Include the lowest visible height
+  in ray bounds. Only side hits more than one block below the top require
+  the second texture lookup. Keep the whole terrain draw in one pass.
+  Upload the extra 256 by 256 texture only for rectangles with changed
+  underside data after initialization. The HUD texture guard restores
+  unit 1 after the minimap.
 - Use the same MapProjection for terrain, heads, fireballs and base rings.
   Project every block at the same vertical scale relative to interpolated
   player feet, even when a roof extends beyond the HUD frame.

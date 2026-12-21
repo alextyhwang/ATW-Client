@@ -138,12 +138,14 @@ especially its [lighting](https://github.com/SunkenInTime/diorama/blob/bcd44d081
 and [shared minimap turn](https://github.com/SunkenInTime/diorama/blob/bcd44d0819c0802c3207b8a5d603dbb15b374ae7/src/main/java/dev/diorama/MinimapHud.java#L249-L317).
 Outdoors, buildings rise at full scale across all 256 block layers. Very tall
 roofs can extend past the edge of the map. Markers stay inside the frame.
+Bridges, balconies and roof edges can show open air and the ground below.
+The angled view uses two cached surfaces per sample. It captures the first
+gap under up to 16 solid blocks, so deeper or stacked openings can look solid.
 
 When a block covers your position overhead, the map opens a cutout about
 10 blocks in radius around you. It shows the floor and low walls nearby
 while surrounding buildings keep their height. The opening follows you
-and closes when you walk back under open sky. Each map sample still shows
-only one surface at a time.
+and closes when you walk back under open sky.
 
 **Classic** stays top-down with the original two-neighbor relief. Switching
 changes projection immediately and recolors each cache progressively on ticks.

@@ -43,6 +43,7 @@ final class MinimapTerrainManager {
     private static final int IDLE_DEEP_TICKS = 200;
     private static final int NEAR_REFRESH_DIVISOR = 5;
     private static final int HEIGHTMAP_FALLBACK_DEPTH = 4;
+    private static final int MAX_DECK_THICKNESS = 16;
     private static final long PERFORMANCE_LOG_INTERVAL_NANOS = 10000000000L;
     private static final int VOID_COLOR = 0x101018;
     private static final int UNLOADED_COLOR = 0x181820;
@@ -199,10 +200,11 @@ final class MinimapTerrainManager {
         GL11.glEnable(GL11.GL_TEXTURE_2D);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, cache.texture.getGlTextureId());
         MapProjection view = expanded ? MapProjection.EXPANDED : MapProjection.CORNER;
-        if (diorama && shader.begin(view, localY, yawSin, yawCos, cache.blocksPerPixel,
+        if (diorama && cache.underTexture != null && shader.begin(view, localY, yawSin, yawCos, cache.blocksPerPixel,
                 cache.heights.min(), cache.heights.max(), cache.physicalBaseX, cache.physicalBaseZ,
                 cache.visibleHalfSize, localX / cache.blocksPerPixel - cache.centerSampleX,
-                localZ / cache.blocksPerPixel - cache.centerSampleZ, cache.cutY < 0 ? 0 : cache.cutRadius)) {
+                localZ / cache.blocksPerPixel - cache.centerSampleZ, cache.cutY < 0 ? 0 : cache.cutRadius,
+                cache.underTexture.getGlTextureId())) {
             projection = view;
         } else {
             // Classic and shader fallback use the same RGB, ignoring the packed height.
@@ -571,6 +573,7 @@ final class MinimapTerrainManager {
         private final ArrayDeque<SampleTask> pendingTasks = new ArrayDeque<SampleTask>();
         private final boolean[] valid = new boolean[TEXTURE_SIZE * TEXTURE_SIZE];
         private final boolean[] dirty = new boolean[TEXTURE_SIZE * TEXTURE_SIZE];
+        private final BitSet underDirty = new BitSet();
         private final byte[] sampleKinds = new byte[TEXTURE_SIZE * TEXTURE_SIZE];
         private final int[] surfaceHeights = new int[TEXTURE_SIZE * TEXTURE_SIZE];
         private final HeightRange heights = new HeightRange();
@@ -582,6 +585,8 @@ final class MinimapTerrainManager {
         private final BlockPos.MutableBlockPos surfacePos = new BlockPos.MutableBlockPos();
 
         private DynamicTexture texture;
+        private DynamicTexture underTexture;
+        private int[] under;
         private int[] pixels;
         private World world;
         private int centerSampleX;
@@ -619,6 +624,7 @@ final class MinimapTerrainManager {
 
         private void reset() {
             world = null;
+            clearUnder();
             cutY = -1;
             cutRefresh.clear();
             heights.clear();
@@ -665,18 +671,27 @@ final class MinimapTerrainManager {
         }
 
         private void ensureTexture() {
-            if (texture != null) {
-                return;
+            if (texture == null) {
+                texture = new DynamicTexture(TEXTURE_SIZE, TEXTURE_SIZE);
+                pixels = texture.getTextureData();
+                Arrays.fill(pixels, VOID_COLOR);
+                needsFullUpload = true;
             }
+            if (diorama && underTexture == null) {
+                underTexture = new DynamicTexture(TEXTURE_SIZE, TEXTURE_SIZE);
+                under = underTexture.getTextureData();
+                needsFullUpload = true;
+            }
+        }
 
-            texture = new DynamicTexture(TEXTURE_SIZE, TEXTURE_SIZE);
-            pixels = texture.getTextureData();
-            Arrays.fill(pixels, VOID_COLOR);
-            needsFullUpload = true;
+        private void clearUnder() {
+            underDirty.clear();
+            if (under != null) Arrays.fill(under, 0);
         }
 
         private void initializeForWorld(World currentWorld, int targetCenterX, int targetCenterZ) {
             world = currentWorld;
+            clearUnder();
             cutY = -1;
             cutRefresh.clear();
             heights.clear();
@@ -841,6 +856,7 @@ final class MinimapTerrainManager {
                     sampleKinds[index] = TERRAIN_INVALID;
                     surfaceHeights[index] = 0;
                     baseRgbs[index] = 0;
+                    updateUnder(index, 0);
                     if (pixels[index] != VOID_COLOR) {
                         heights.replace(pixels[index], VOID_COLOR);
                         pixels[index] = VOID_COLOR;
@@ -1055,7 +1071,27 @@ final class MinimapTerrainManager {
             }
             IBlockState state = directBlockState(bestChunk, bestX & 15, bestSurfaceY, bestZ & 15);
             int rgb = surfaceColor(currentWorld, bestChunk, state, bestX, bestSurfaceY, bestZ);
-            return setSample(sampleX, sampleZ, TERRAIN_SOLID, bestSurfaceY, shadeTerrain(rgb, bestSurfaceY));
+            int lower = diorama ? overhang(currentWorld, bestChunk, bestX, bestSurfaceY, bestZ) : 0;
+            return setSample(sampleX, sampleZ, TERRAIN_SOLID, bestSurfaceY, shadeTerrain(rgb, bestSurfaceY), lower);
+        }
+
+        // Only inspect the winning column. Stop in deep solid terrain and skip
+        // empty sections when looking for the first surface across an air gap.
+        private int overhang(World world, Chunk chunk, int x, int top, int z) {
+            int lx = x & 15, lz = z & 15;
+            for (int y = top - 1; y >= 0 && top - y <= MAX_DECK_THICKNESS; --y) {
+                IBlockState state = directBlockState(chunk, lx, y, lz);
+                if (state != null && state.getBlock().getMaterial() != Material.air) continue;
+                int floor = highestStoredSurfaceY(chunk, lx, lz, y - 1);
+                int bottom = y + 1;
+                if (floor < 0) return bottom << 16;
+                IBlockState below = directBlockState(chunk, lx, floor, lz);
+                int rgb = shadeTerrain(surfaceColor(world, chunk, below, x, floor, z), floor);
+                // A = floor top (0 for void), R = deck bottom, GB = RGB565.
+                return ((floor + 1) << 24) | (bottom << 16) | ((rgb >>> 8) & 0xf800)
+                        | ((rgb >>> 5) & 0x07e0) | ((rgb >>> 3) & 0x001f);
+            }
+            return 0;
         }
 
         private int surfaceColor(World currentWorld, Chunk chunk, IBlockState state, int blockX, int surfaceY, int blockZ) {
@@ -1098,7 +1134,7 @@ final class MinimapTerrainManager {
             ExtendedBlockStorage[] storages = chunk.getBlockStorageArray();
             for (int section = Math.min(ceiling >> 4, storages.length - 1); section >= 0; section--) {
                 ExtendedBlockStorage storage = storages[section];
-                if (storage == null) {
+                if (storage == null || storage.isEmpty()) {
                     continue;
                 }
 
@@ -1166,7 +1202,12 @@ final class MinimapTerrainManager {
         }
 
         private boolean setSample(int sampleX, int sampleZ, byte kind, int surfaceY, int baseRgb) {
+            return setSample(sampleX, sampleZ, kind, surfaceY, baseRgb, 0);
+        }
+
+        private boolean setSample(int sampleX, int sampleZ, byte kind, int surfaceY, int baseRgb, int lower) {
             int index = physicalIndex(sampleX, sampleZ);
+            boolean lowerChanged = updateUnder(index, lower);
             boolean fresh = !valid[index];
             boolean changed = fresh
                     || sampleKinds[index] != kind
@@ -1174,7 +1215,7 @@ final class MinimapTerrainManager {
                     || baseRgbs[index] != baseRgb;
 
             if (!changed) {
-                return false;
+                return lowerChanged;
             }
 
             sampleKinds[index] = kind;
@@ -1184,6 +1225,20 @@ final class MinimapTerrainManager {
             recomposePixel(sampleX, sampleZ, false);
             recomposeDependentPixels(sampleX, sampleZ, fresh && dirty[index]);
             return true;
+        }
+
+        private boolean updateUnder(int index, int next) {
+            if (under == null || under[index] == next) return false;
+            heights.replace(lowestTop(under[index]) << 24, lowestTop(next) << 24);
+            under[index] = next;
+            underDirty.set(index);
+            markDirty(index);
+            return true;
+        }
+
+        private int lowestTop(int packed) {
+            int floor = packed >>> 24;
+            return floor != 0 ? floor : (packed >>> 16) & 255;
         }
 
         private void recomposeDependentPixels(int sampleX, int sampleZ, boolean newStrip) {
@@ -1305,6 +1360,18 @@ final class MinimapTerrainManager {
                     && Math.abs(sampleZ - centerSampleZ) <= visibleHalfSize;
         }
 
+        private void uploadFull(DynamicTexture target, UploadResult result) {
+            target.updateDynamicTexture();
+            GlStateManager.bindTexture(target.getGlTextureId());
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL11.GL_REPEAT);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL11.GL_REPEAT);
+            result.uploadedPixels += TEXTURE_SIZE * TEXTURE_SIZE;
+            result.rectangles++;
+            result.fullUploads++;
+        }
+
         private void flushDirtyTexture(UploadResult result) {
             if (failed || texture == null) {
                 return;
@@ -1312,18 +1379,12 @@ final class MinimapTerrainManager {
 
             try {
                 if (needsFullUpload) {
-                    texture.updateDynamicTexture();
-                    GlStateManager.bindTexture(texture.getGlTextureId());
-                    GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
-                    GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
-                    GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL11.GL_REPEAT);
-                    GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL11.GL_REPEAT);
+                    if (underTexture != null) uploadFull(underTexture, result);
+                    uploadFull(texture, result);
+                    underDirty.clear();
                     Arrays.fill(dirty, false);
                     dirtyCount = 0;
                     needsFullUpload = false;
-                    result.uploadedPixels += TEXTURE_SIZE * TEXTURE_SIZE;
-                    result.rectangles++;
-                    result.fullUploads++;
                     return;
                 }
                 if (dirtyCount == 0) {
@@ -1346,24 +1407,36 @@ final class MinimapTerrainManager {
 
                     int width = endX - startX + 1;
                     int height = endY - startY + 1;
-                    int uploadIndex = 0;
+                    boolean includeUnder = false;
                     for (int y = startY; y <= endY; y++) {
                         int sourceIndex = y * TEXTURE_SIZE + startX;
-                        System.arraycopy(pixels, sourceIndex, uploadBuffer, uploadIndex, width);
+                        if (!includeUnder && !underDirty.isEmpty()) {
+                            int first = underDirty.nextSetBit(sourceIndex);
+                            includeUnder = first >= 0 && first < sourceIndex + width;
+                        }
                         Arrays.fill(dirty, sourceIndex, sourceIndex + width, false);
                         dirtyCount -= width;
-                        uploadIndex += width;
                     }
 
-                    TextureUtil.bindTexture(texture.getGlTextureId());
-                    TextureUtil.uploadTextureSub(0, uploadBuffer, width, height, startX, startY, false, false, false);
-                    result.uploadedPixels += width * height;
-                    result.rectangles++;
+                    if (includeUnder) uploadRect(underTexture, startX, startY, width, height, result);
+                    uploadRect(texture, startX, startY, width, height, result);
                     startIndex = dirtyCount == 0 ? -1 : firstDirtyIndex(startIndex + 1);
                 }
+                underDirty.clear();
             } catch (Throwable throwable) {
                 fail("upload", throwable);
             }
+        }
+
+        private void uploadRect(DynamicTexture target, int x, int y, int width, int height, UploadResult result) {
+            int[] data = target.getTextureData();
+            for (int row = 0; row < height; row++) {
+                System.arraycopy(data, (y + row) * TEXTURE_SIZE + x, uploadBuffer, row * width, width);
+            }
+            TextureUtil.bindTexture(target.getGlTextureId());
+            TextureUtil.uploadTextureSub(0, uploadBuffer, width, height, x, y, false, false, false);
+            result.uploadedPixels += width * height;
+            result.rectangles++;
         }
 
         private int firstDirtyIndex(int startAt) {

@@ -142,6 +142,75 @@ class MinimapTerrainTest {
         assertEquals(-1, MinimapTerrainManager.indoorSlice(room, 0.25, 65, 0.25));
     }
 
+    @Test void overhangHasAnUndersideAndTracksFloorChangesWithAnUnchangedRoof() throws Exception {
+        for (String name : new String[]{"normalCache", "expandedCache"}) {
+            TerrainWorld scene = allocate(TerrainWorld.class);
+            scene.chunks = new Chunk[16];
+            Chunk chunk = scene.chunks[0] = new Chunk(scene, 0, 0);
+            ExtendedBlockStorage deck = chunk.getBlockStorageArray()[15] = new ExtendedBlockStorage(240, false);
+            ExtendedBlockStorage floor = chunk.getBlockStorageArray()[0] = new ExtendedBlockStorage(0, false);
+            deck.set(1, 15, 1, Blocks.sand.getDefaultState());
+            deck.set(1, 14, 1, Blocks.stone.getDefaultState());
+            chunk.getHeightMap()[17] = 256;
+            floor.set(1, 0, 1, Blocks.stone.getDefaultState());
+            Cache cache = new Cache(true, name);
+            Method sample = method(cache.type, "sampleTerrain", World.class, int.class, int.class, boolean.class);
+            int index = (int) cache.index.invoke(cache.target, 1, 1);
+            int[] under = (int[]) field(cache.target, "under");
+            HeightRange range = (HeightRange) field(cache.target, "heights");
+            assertEquals(true, sample.invoke(cache.target, scene, 1, 1, false));
+            assertEquals(256, range.max());
+            assertEquals(1, range.min());
+            assertEquals(254, (under[index] >>> 16) & 255);
+            assertEquals(1, under[index] >>> 24);
+            int original = under[index];
+            cache.clearDirty();
+            floor.set(1, 0, 1, Blocks.sand.getDefaultState());
+            assertEquals(true, sample.invoke(cache.target, scene, 1, 1, false));
+            assertNotEquals(original, under[index]);
+            assertEquals(1, field(cache.target, "dirtyCount"));
+            assertEquals(false, sample.invoke(cache.target, scene, 1, 1, false));
+            floor.set(1, 0, 1, Blocks.air.getDefaultState());
+            sample.invoke(cache.target, scene, 1, 1, false);
+            assertEquals(254 << 16, under[index]);
+            assertEquals(254, range.min());
+            deck.set(1, 14, 1, Blocks.air.getDefaultState());
+            sample.invoke(cache.target, scene, 1, 1, false);
+            assertEquals(255 << 16, under[index]);
+            assertEquals(255, range.min());
+            deck.set(1, 15, 1, Blocks.air.getDefaultState());
+            sample.invoke(cache.target, scene, 1, 1, false);
+            assertEquals(0, under[index]);
+            assertEquals(0, range.min());
+            assertEquals(0, range.max());
+        }
+    }
+
+    @Test void solidPiersStaySolidAndReusedRingCellsLoseTheirOldUnderside() throws Exception {
+        TerrainWorld scene = allocate(TerrainWorld.class);
+        scene.chunks = new Chunk[16];
+        Chunk chunk = scene.chunks[0] = new Chunk(scene, 0, 0);
+        ExtendedBlockStorage pier = chunk.getBlockStorageArray()[4] = new ExtendedBlockStorage(64, false);
+        ExtendedBlockStorage cap = chunk.getBlockStorageArray()[5] = new ExtendedBlockStorage(80, false);
+        for (int y = 0; y < 16; y++) pier.set(1, y, 1, Blocks.stone.getDefaultState());
+        cap.set(1, 0, 1, Blocks.stone.getDefaultState());
+        chunk.getHeightMap()[17] = 81;
+        Cache cache = new Cache(true, "expandedCache");
+        Method sample = method(cache.type, "sampleTerrain", World.class, int.class, int.class, boolean.class);
+        int index = (int) cache.index.invoke(cache.target, 1, 1);
+        int[] under = (int[]) field(cache.target, "under");
+        sample.invoke(cache.target, scene, 1, 1, false);
+        assertEquals(0, under[index]);
+        pier.set(1, 0, 1, Blocks.air.getDefaultState());
+        sample.invoke(cache.target, scene, 1, 1, false);
+        assertEquals(65 << 16, under[index]);
+        cache.move.invoke(cache.target, 100, 0);
+        cache.move.invoke(cache.target, 131, 0);
+        assertEquals(index, cache.index.invoke(cache.target, 257, 1));
+        assertEquals(0, under[index]);
+        assertEquals(0, ((HeightRange) field(cache.target, "heights")).max());
+    }
+
     @Test void singleColumnBridgeWinsAndEqualHeightsKeepTheFirstColour() throws Exception {
         TerrainWorld scene = allocate(TerrainWorld.class);
         scene.chunks = new Chunk[16];
@@ -276,6 +345,7 @@ class MinimapTerrainTest {
             target = field(manager, name);
             type = target.getClass();
             put(target, type, "pixels", pixels);
+            put(target, type, "under", new int[pixels.length]);
             set = method(type, "setSample", int.class, int.class, byte.class, int.class, int.class);
             index = method(type, "physicalIndex", int.class, int.class);
             initialize = method(type, "initializeForWorld", World.class, int.class, int.class);

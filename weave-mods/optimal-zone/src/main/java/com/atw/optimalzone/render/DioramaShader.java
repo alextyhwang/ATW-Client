@@ -2,16 +2,18 @@ package com.atw.optimalzone.render;
 
 import com.atw.optimalzone.OptimalZoneMod;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GLContext;
 
-/** One compatibility-profile fragment pass over the existing nearest-filtered terrain texture. */
+/** One compatibility-profile fragment pass over cached terrain and overhangs. */
 final class DioramaShader {
     // The alpha byte holds the top of each block column. Zero means no surface.
     // Walk cell boundaries front to back so a diagonal, one-texel bridge cannot be skipped.
     private static final String SOURCE = """
             #version 120
             uniform sampler2D terrain;
+            uniform sampler2D underside;
             uniform vec2 towardCamera;
             uniform vec4 elevation; // feet, texels per block, nearest and farthest offsets
             uniform vec3 ring; // unwrapped center and populated half-width in texels
@@ -36,25 +38,39 @@ final class DioramaShader {
                 vec2 edge = (0.5 + stepDir * (cell + 0.5 - start)) * stride;
                 float first = entry;
                 float light = 1.0;
-                bool gap = false;
                 // At most (255 + 1.502) * 0.5 * sqrt(2) + 3 cells, including
                 // diagonal boundary crossings. Normally the occupied range is much shorter.
                 for (int i = 0; i < 186 && entry >= exitAt; ++i) {
                     float leave = first - min(edge.x, edge.y);
-                    vec4 column = texture2D(terrain, (cell + 0.5) / 256.0);
+                    vec2 uv = (cell + 0.5) / 256.0;
+                    vec4 column = texture2D(terrain, uv);
                     float h = floor(column.a * 255.0 + 0.5);
                     if (h == 255.0) h += mod(floor(column.b * 255.0 + 0.5), 2.0);
                     float top = (h - elevation.x) * elevation.y;
                     if (column.a > 0.0 && top >= leave) {
                         float below = top - entry;
-                        // A bridge over void gets a short lip instead of a wall to the floor.
-                        if (!gap || below < elevation.y * 1.5) {
-                            float shade = below > 0.0001 ? light : 1.0;
-                            gl_FragColor = vec4(column.rgb * shade, 240.0 / 255.0);
+                        // Top faces and the first block of a wall need no second fetch.
+                        if (below > elevation.y) {
+                            vec4 span = floor(texture2D(underside, uv) * 255.0 + 0.5);
+                            if (span.r > 0.0 && entry < (span.r - elevation.x) * elevation.y) {
+                                // We are under the deck. Either hit its floor or keep
+                                // tracing through the opening to the next column.
+                                top = (span.a - elevation.x) * elevation.y;
+                                if (span.a == 0.0) {
+                                    top = leave - 1.0;
+                                } else if (top >= leave) {
+                                    float rgb = span.g * 256.0 + span.b;
+                                    column.rgb = vec3(floor(rgb / 2048.0), mod(floor(rgb / 32.0), 64.0),
+                                                      mod(rgb, 32.0)) / vec3(31.0, 63.0, 31.0);
+                                    below = top - entry;
+                                }
+                            }
+                        }
+                        if (top >= leave) {
+                            gl_FragColor = vec4(column.rgb * (below > 0.0001 ? light : 1.0), 240.0 / 255.0);
                             return;
                         }
                     }
-                    gap = column.a == 0.0 || (gap && top > entry);
                     entry = leave;
                     light = edge.x < edge.y ? 0.60 : 0.77;
                     vec2 crossed = step(edge.xy, edge.yx);
@@ -72,7 +88,7 @@ final class DioramaShader {
 
     boolean begin(MapProjection view, double feet, double sin, double cos, double blocksPerSample,
                   int minHeight, int maxHeight, int baseX, int baseZ, int halfSize,
-                  double offsetX, double offsetZ, int cutRadius) {
+                  double offsetX, double offsetZ, int cutRadius, int underTexture) {
         if (failed) return false;
         if (program == 0) {
             try {
@@ -86,6 +102,15 @@ final class DioramaShader {
         previous = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         GL20.glUseProgram(program);
         try {
+            // The outer HUD guard saves GL_TEXTURE_BIT. Leave unit 1 disabled
+            // for fixed-function marker draws that follow this shader.
+            GL13.glActiveTexture(GL13.GL_TEXTURE1);
+            try {
+                GL11.glDisable(GL11.GL_TEXTURE_2D);
+                GL11.glBindTexture(GL11.GL_TEXTURE_2D, underTexture);
+            } finally {
+                GL13.glActiveTexture(GL13.GL_TEXTURE0);
+            }
             float slope = (float) (view.lift / view.depth / blocksPerSample);
             GL20.glUniform2f(direction, (float) sin, (float) -cos);
             // Empty sky and void outside the cached height bounds need no traversal.
@@ -126,8 +151,16 @@ final class DioramaShader {
             elevation = GL20.glGetUniformLocation(candidate, "elevation");
             ring = GL20.glGetUniformLocation(candidate, "ring");
             cutout = GL20.glGetUniformLocation(candidate, "cutout");
-            if (direction < 0 || elevation < 0 || ring < 0 || cutout < 0)
+            int underside = GL20.glGetUniformLocation(candidate, "underside");
+            if (direction < 0 || elevation < 0 || ring < 0 || cutout < 0 || underside < 0)
                 throw new IllegalStateException("Missing terrain uniforms");
+            int prior = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
+            GL20.glUseProgram(candidate);
+            try {
+                GL20.glUniform1i(underside, 1);
+            } finally {
+                GL20.glUseProgram(prior);
+            }
             GL20.glDetachShader(candidate, shader);
             program = candidate;
         } finally {
