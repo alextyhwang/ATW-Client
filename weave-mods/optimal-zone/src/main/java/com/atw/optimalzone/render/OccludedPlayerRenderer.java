@@ -200,7 +200,7 @@ public class OccludedPlayerRenderer {
         setupHiddenModelState(false, OverlayColorResolver.fallback(), 1.0F);
         boolean compare = comparison != null && Minecraft.getMinecraft().isSingleplayer();
         boolean batched = renderBasePlayerModelPass(event, player, OUTLINE_SCALE,
-                batch != null && (!compare || !comparison.failed));
+                batch != null && (!compare || !comparison.failed), !compare);
         if (batched) {
             if (!compare || comparison.done) {
                 // Mirror the state transition observed on this player's reference draw.
@@ -218,7 +218,7 @@ public class OccludedPlayerRenderer {
         }
 
         GL11.glStencilFunc(GL11.GL_ALWAYS, FILL_STENCIL_REF, 0xFF);
-        renderBasePlayerModelPass(event, player, NORMAL_SCALE);
+        renderBasePlayerModelPass(event, player, NORMAL_SCALE, false, !compare);
         if (batched && compare && !comparison.failed) comparison.capture(true);
     }
 
@@ -240,6 +240,7 @@ public class OccludedPlayerRenderer {
         GL11.glStencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_ZERO);
         GlStateManager.depthFunc(GL11.GL_ALWAYS);
         setupHiddenModelState(true, outlineColor, outlineAlpha);
+        if (resolve && DualStencilResolve.draw(event, color, fillAlpha, FILL_STENCIL_REF)) return;
         if (resolve) coverStencil(event);
         else renderBasePlayerModelPass(event, player, OUTLINE_SCALE);
 
@@ -301,14 +302,14 @@ public class OccludedPlayerRenderer {
     }
 
     private void renderBasePlayerModelPass(RenderLivingEvent event, EntityPlayer player, float renderScale) {
-        renderBasePlayerModelPass(event, player, renderScale, false);
+        renderBasePlayerModelPass(event, player, renderScale, false, false);
     }
 
     private boolean renderBasePlayerModelPass(RenderLivingEvent event, EntityPlayer player, float renderScale,
-                                              boolean tryBatch) {
+                                              boolean tryBatch, boolean observing) {
         GlStateManager.pushMatrix();
         try {
-            return renderBasePlayerModel(event, player, renderScale, tryBatch);
+            return renderBasePlayerModel(event, player, renderScale, tryBatch, observing);
         } finally {
             GlStateManager.popMatrix();
         }
@@ -387,7 +388,7 @@ public class OccludedPlayerRenderer {
     }
 
     private boolean renderBasePlayerModel(RenderLivingEvent event, EntityPlayer player, float renderScale,
-                                          boolean tryBatch) {
+                                          boolean tryBatch, boolean observing) {
         float partialTicks = event.getPartialTicks();
         float bodyYaw = event.getRenderer().interpolateRotation(player.prevRenderYawOffset, player.renderYawOffset, partialTicks);
         float headYaw = event.getRenderer().interpolateRotation(player.prevRotationYawHead, player.rotationYawHead, partialTicks);
@@ -435,7 +436,12 @@ public class OccludedPlayerRenderer {
                 GL11.glStencilFunc(GL11.GL_ALWAYS, OUTLINE_STENCIL_REF, 0xFF);
                 GlStateManager.scale(renderScale, renderScale, renderScale);
             }
-            model.render(player, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, MODEL_SCALE);
+            if (observing) SkinBatch.beginObservation(model, player);
+            try {
+                model.render(player, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, MODEL_SCALE);
+            } finally {
+                if (observing) SkinBatch.endObservation();
+            }
             if (candidate && !eligible) batch.observe((ModelPlayer)model, player);
             return false;
         } finally {

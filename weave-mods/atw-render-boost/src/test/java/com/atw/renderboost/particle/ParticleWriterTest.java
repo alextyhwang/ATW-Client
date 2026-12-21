@@ -7,6 +7,25 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ParticleWriterTest {
+    @Test void wideStoresMatchTheExistingWriterAcrossQuadAlignmentAndColorRanges() {
+        ByteBuffer actual = ByteBuffer.allocateDirect(112).order(ByteOrder.LITTLE_ENDIAN);
+        ByteBuffer expected = ByteBuffer.allocate(112).order(ByteOrder.LITTLE_ENDIAN);
+        Random r = new Random(123);
+        for (int n = 0; n < 1024; n++) {
+            float red = r.nextFloat() * 2, green = -r.nextFloat(), blue = r.nextFloat(), alpha = r.nextFloat();
+            int sky = r.nextInt(), block = r.nextInt();
+            long lit = ParticleWriter.colorLight(red, green, blue, alpha, sky, block);
+            for (int offset = 0; offset < 112; offset += 28) {
+                float x = n == 0 ? -0f : (float)r.nextGaussian(), y = -r.nextFloat(), z = r.nextFloat();
+                float u = n == 0 ? -0f : r.nextFloat(), v = r.nextFloat();
+                ParticleWriter.pack(expected, offset, x, y, z, u, v, red, green, blue, alpha, sky, block);
+                ParticleWriter.packWide(actual, offset, x, y, z, u, v, lit);
+            }
+            assertEquals(0, actual.position());
+            assertEquals(expected, actual);
+        }
+    }
+
     @Test void byteExactForPositionUvOverbrightColorsAndBothLightChannels() {
         ByteBuffer actual = ByteBuffer.allocateDirect(168).order(ByteOrder.LITTLE_ENDIAN);
         ByteBuffer expected = ByteBuffer.allocate(168).order(ByteOrder.LITTLE_ENDIAN);

@@ -13,32 +13,122 @@ import java.util.List;
 
 /** Render-thread only. Keep the fixed-function skin, lightmap, blend, depth and lighting active. */
 public final class SkinBatch {
-    private static final SkinBatch INSTANCE = new SkinBatch();
+    private static final boolean GPU_BODY = RenderOptions.GPU_BODY;
+    private static final SkinBatch BODY = GPU_BODY || "1".equals(System.getenv("ATW_BODY_BATCH"))
+            ? new SkinBatch(GPU_BODY, false) : null;
+    private static final SkinBatch OBSERVE = RenderOptions.GPU_OBSERVE
+            ? new SkinBatch(true, true) : null;
+    private static final Observation scope = new Observation();
     private final FloatBuffer stream = BufferUtils.createFloatBuffer(7 * 24 * 8);
     private final PartPose pose = new PartPose();
+    private final GpuSkin gpu;
+    private final boolean stencil;
+
+    private SkinBatch(boolean useGpu, boolean stencil) {
+        this.stencil = stencil;
+        gpu = useGpu ? new GpuSkin(stencil) : null;
+    }
+
+    // A nested model draw must not inherit the outer player's stencil path.
+    static final class Observation {
+        private int depth;
+        private Object model, player;
+
+        void begin(Object model, Object player) {
+            if (++depth == 1) {
+                this.model = model;
+                this.player = player;
+            }
+        }
+
+        boolean matches(Object model, Object player) {
+            return depth == 1 && this.model == model && this.player == player;
+        }
+
+        void end() {
+            if (--depth == 0) model = player = null;
+        }
+    }
+
+    static void beginObservation(Object model, Object player) {
+        if (OBSERVE != null) scope.begin(model, player);
+    }
+
+    static void endObservation() {
+        if (OBSERVE != null) scope.end();
+    }
+
     private ContextCapabilities context;
     private int vbo, vao;
     private boolean disabled, reported;
     private Field texture, updater, sprites, scaleX, scaleY, scaleZ;
 
+    // Only the direct super call may claim this ticket, before any pose callbacks.
+    // Nested ModelPlayer calls suspend the outer ticket, including its completion bit.
+    static final class Join {
+        private int depth;
+        private boolean pending, submitted;
+
+        void begin() {
+            if (++depth == 1) pending = true;
+        }
+
+        boolean claim() {
+            if (depth != 1 || !pending) return false;
+            pending = false;
+            return true;
+        }
+
+        void complete() {
+            submitted = true;
+        }
+
+        boolean end() {
+            if (--depth != 0) return false;
+            boolean result = submitted;
+            submitted = pending = false;
+            return result;
+        }
+    }
+
+    private static final ThreadLocal<Join> JOIN = ThreadLocal.withInitial(Join::new);
+
+    public static void beginJoin() { JOIN.get().begin(); }
+    public static boolean claimJoin() { return JOIN.get().claim(); }
+    public static boolean endJoin() { return JOIN.get().end(); }
+
+    public static boolean drawJoined(Object model, Object entity, float scale) {
+        if (!draw(model, entity, scale, false, true)) return false;
+        JOIN.get().complete();
+        return true;
+    }
+
     public static boolean draw(Object model, Object entity, float scale, boolean wear) {
-        if (INSTANCE.disabled || !(entity instanceof EntityOtherPlayerMP player)
+        return draw(model, entity, scale, wear, false);
+    }
+
+    private static boolean draw(Object model, Object entity, float scale, boolean wear, boolean joined) {
+        SkinBatch batch = scope.depth == 0 ? BODY : scope.matches(model, entity) ? OBSERVE : null;
+        if (batch == null || batch.disabled || (joined && batch.gpu == null)
+                || !(entity instanceof EntityOtherPlayerMP player)
                 || model.getClass() != ModelPlayer.class || scale != 0.0625F) return false;
         ModelPlayer m = (ModelPlayer) model;
         if (m.isChild || m.isRiding || player.isPlayerSleeping() || player.isSpectator()
                 || player.isInvisible() || player.deathTime != 0) return false;
         try {
-            return INSTANCE.render(m, wear, scale);
+            return batch.render(m, wear, scale, joined);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
-            INSTANCE.disabled = true;
+            batch.disabled = true;
             OptimalZoneMod.log("[ATW Overlay] Using original skin draws: " + error.getClass().getSimpleName());
             return false;
         }
     }
 
-    private boolean render(ModelPlayer m, boolean wear, float scale) throws ReflectiveOperationException {
-        if (!GLContext.getCapabilities().OpenGL30 || !GL11.glIsEnabled(GL11.GL_TEXTURE_2D)
-                || !GL11.glIsEnabled(GL11.GL_LIGHTING) || GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM) != 0
+    private boolean render(ModelPlayer m, boolean wear, float scale, boolean joined) throws ReflectiveOperationException {
+        if (!GLContext.getCapabilities().OpenGL30 || GL11.glIsEnabled(GL11.GL_TEXTURE_2D) == stencil
+                || GL11.glIsEnabled(GL11.GL_LIGHTING) == stencil
+                || (stencil && (!GL11.glIsEnabled(GL11.GL_STENCIL_TEST) || GL11.glIsEnabled(GL11.GL_BLEND)))
+                || GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM) != 0
                 || GL11.glGetInteger(GL11.GL_LIST_INDEX) != 0) return false;
         // OptiFine adds these fields at runtime. Unknown layouts use the unmodified group.
         if (texture == null) {
@@ -49,16 +139,16 @@ public final class SkinBatch {
             scaleY = ModelRenderer.class.getField("scaleY");
             scaleZ = ModelRenderer.class.getField("scaleZ");
         }
+        if (gpu != null && !gpu.begin(m, wear, joined)) return false;
         stream.clear();
-        boolean ok = wear
-                ? append(m.bipedLeftLegwear, scale) && append(m.bipedRightLegwear, scale)
-                    && append(m.bipedLeftArmwear, scale) && append(m.bipedRightArmwear, scale)
-                    && append(m.bipedBodyWear, scale)
-                : append(m.bipedHead, scale) && append(m.bipedBody, scale)
-                    && append(m.bipedRightArm, scale) && append(m.bipedLeftArm, scale)
-                    && append(m.bipedRightLeg, scale) && append(m.bipedLeftLeg, scale)
-                    && append(m.bipedHeadwear, scale);
-        if (!ok || stream.position() == 0) return false;
+        if (!wear && !(append(m.bipedHead, scale) && append(m.bipedBody, scale)
+                && append(m.bipedRightArm, scale) && append(m.bipedLeftArm, scale)
+                && append(m.bipedRightLeg, scale) && append(m.bipedLeftLeg, scale)
+                && append(m.bipedHeadwear, scale))) return false;
+        if ((wear || joined) && !(append(m.bipedLeftLegwear, scale) && append(m.bipedRightLegwear, scale)
+                && append(m.bipedLeftArmwear, scale) && append(m.bipedRightArmwear, scale)
+                && append(m.bipedBodyWear, scale))) return false;
+        if (gpu == null && stream.position() == 0) return false;
         stream.flip();
         submit();
         return true;
@@ -66,11 +156,12 @@ public final class SkinBatch {
 
     private boolean append(ModelRenderer part, float scale) throws IllegalAccessException {
         if (part == null || part.getClass() != ModelRenderer.class) return false;
-        if (part.isHidden || !part.showModel) return true;
+        if (part.isHidden || !part.showModel) return gpu == null;
         if (texture.get(part) != null || updater.get(part) != null || !((List<?>)sprites.get(part)).isEmpty()
                 || scaleX.getFloat(part) != 1 || scaleY.getFloat(part) != 1 || scaleZ.getFloat(part) != 1) return false;
         TexturedQuad[] faces = StencilBatch.faces(part, false);
         if (faces == null) return false;
+        if (gpu != null) return gpu.append(part, faces, scale);
         pose.set(part, 0, scale);
         for (TexturedQuad face : faces) {
             if (!StencilBatch.valid(face) || face.invertNormal) return false;
@@ -100,6 +191,10 @@ public final class SkinBatch {
     }
 
     private void submit() {
+        if (gpu != null) {
+            gpu.submit();
+            return;
+        }
         ContextCapabilities current = GLContext.getCapabilities();
         if (current != context) {
             context = current;

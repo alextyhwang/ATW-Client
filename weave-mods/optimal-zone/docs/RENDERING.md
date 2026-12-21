@@ -69,7 +69,7 @@ Current implementation details:
   armor/layers/nametags and caused white or tinted armor in earlier tests.
 - The Windows Lunar Vulkan launcher uses a static player mesh and a vertex
   shader for the two stencil draws. Each compatible player sends twelve
-  3×4 affine transforms. The shader reads the actual inflated and mirrored
+  48-byte part poses. The shader reads the actual inflated and mirrored
   vertices and applies the same parent matrices at the two scales. Two
   model slots cover regular and slim skins. A changed position reference
   or a third layout uses the CPU stream. A shader failure clears any
@@ -85,6 +85,11 @@ Current implementation details:
   parts initially have `showModel=false`, a reference draw must first
   demonstrate Lunar turning them on. That observation applies only to the
   same player object, model, tick, skin flags and sneak state.
+  On Zink, `ATW_GPU_OBSERVE=0` restores the original part calls during
+  observation and the earlier affine shader for admitted draws. With
+  observation acceleration enabled, the two paths use the same ordered
+  transform as the textured skin on OpenGL 4.0 compatibility contexts.
+  The lab comparison always keeps the reference draw unmodified.
   Injected modifications to standard rendering methods need their own visual
   checks. Set the override to zero and restart to disable batching.
 - To compare masks in a disposable singleplayer copy, enable batching,
@@ -125,16 +130,23 @@ colors remain visible through walls.
 
 ## Player skins and nametags
 
-`ATW_BODY_BATCH=1` enables a separate, default-off textured skin experiment.
-The Weave hooks recognize consecutive adult part draws inside ModelBiped
-and ModelPlayer. They preserve the surrounding pose, matrix stack, Lunar
-callbacks, bound skin, fixed-function lighting, equipment and label order.
-An unsupported group continues to the original calls. Examples include
-OptiFine per-part textures, custom scale, model updaters, attached sprites,
-children and external shader programs. The original skin renderer remains
-the default because the GPU stencil ran faster with it and the experimental
-stream showed color differences on patterned outer layers. Use this switch
-only for comparisons in an isolated copy.
+Zink defaults to `ATW_GPU_BODY=1`. For compatible remote adults, the vertex
+shader transforms a static regular or slim mesh with the current pose and
+evaluates Minecraft's two directional lights. The existing texture combiners,
+lightmap, depth, fog and alpha tests remain active. The renderer checks mutable
+UVs and position references before reuse. Modified geometry, per-part textures,
+custom scales, model updaters, sprites and external programs fall back to the
+original group. Armor, held items and Lunar layer callbacks stay in place.
+
+`ATW_JOIN_SKIN=0` separates the seven body and five wear parts. Joining requires
+both adult methods to match the expected transforms and callback order. Only
+the direct super call can report a successful draw to the outer method.
+`ATW_GPU_BODY=0` restores Lunar's textured draws. The older CPU stream remains
+opt-in with `ATW_BODY_BATCH=1`. Non-Zink launches keep the original defaults.
+
+The stencil resolve draws opposite-winding outline and fill quads with
+independent stencil references. Clipped bounds or an unsupported camera use
+the original two covers. Set `ATW_DUAL_RESOLVE=0` to force that fallback.
 
 Zink enables width reuse at Lunar's Adventure label call. Override it with
 `ATW_NAME_WIDTH=0` or `1` before starting the game.
@@ -144,7 +156,20 @@ bidirectional mode changes clear the 512 slots. A missing or ambiguous
 call site leaves Lunar in control. Label visibility, position, score,
 color and both draw passes are still evaluated live.
 
+The independent `ATW_FAST_LABELS` switch defaults on for Zink. It caches only
+formatted text from equal immutable Adventure components and clears the table
+on world unload. A direct background quad requires a recognized Lunar layout,
+an idle untranslated buffer and no shader program. Unsupported cases keep
+the corresponding original call.
+
 See the [player rendering measurements](../../../docs/research/PLAYER_RENDERING_360.md).
+
+## Optional terrain experiment
+
+`ATW_FAST_TERRAIN=1` allows an early rejection of an already visited
+OptiFine chunk before computing neighbor distance. Both the frame marker
+setter and the traversal bytecode must match. This stays off by default
+pending an isolated timing comparison. Render distance is unchanged.
 
 ## Minimap Renderer Design
 

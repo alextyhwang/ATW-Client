@@ -39,6 +39,31 @@ public final class ParticleWriter {
         }
     }
 
+    public static long colorLight(float red, float green, float blue, float alpha, int sky, int block) {
+        if (!reported) {
+            reported = true;
+            System.out.println("[ATW Render Boost] Fast particle vertices active");
+        }
+        int rgba = ((int)(red * 255f) & 255) | (((int)(green * 255f) & 255) << 8)
+                | (((int)(blue * 255f) & 255) << 16) | ((int)(alpha * 255f) << 24);
+        return (rgba & 0xffffffffL) | ((block & 65535L) << 32) | ((long)sky << 48);
+    }
+
+    public static void emitWide(WorldRenderer renderer, float x, float y, float z, float u, float v, long colorLight) {
+        packWide(renderer.getByteBuffer(), renderer.getVertexCount() * 28, x, y, z, u, v, colorLight);
+        renderer.endVertex();
+    }
+
+    static void packWide(ByteBuffer bytes, int offset, float x, float y, float z, float u, float v, long colorLight) {
+        // Position adds the same positive zero as the unshifted builder, including for -0f.
+        bytes.putLong(offset, pair(x + 0f, y + 0f)).putLong(offset + 8, pair(z + 0f, u))
+                .putFloat(offset + 16, v).putLong(offset + 20, colorLight);
+    }
+
+    private static long pair(float lo, float hi) {
+        return (Float.floatToRawIntBits(lo) & 0xffffffffL) | ((long)Float.floatToRawIntBits(hi) << 32);
+    }
+
     static void pack(ByteBuffer bytes, int offset, double x, double y, double z, double u, double v,
                      float red, float green, float blue, float alpha, int sky, int block) {
         // Match the ordinary float-to-byte cast, including overbright effects. Lightmap stores block first.

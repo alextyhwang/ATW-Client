@@ -19,7 +19,8 @@ public final class ParticleHook extends Hook {
 
     @Override public void transform(ClassNode node, AssemblerConfig config) {
         if (!HookSupport.zinkFeature("ATW_PACKED_PARTICLES")) return;
-        boolean ok = WR.equals(node.name) ? addGuard(node) : FX.equals(node.name) && patchBillboard(node);
+        boolean wide = "1".equals(System.getenv("ATW_FAST_PARTICLES"));
+        boolean ok = WR.equals(node.name) ? addGuard(node) : FX.equals(node.name) && patchBillboard(node, wide);
         if (ok) config.computeFrames();
         System.out.println("[ATW Render Boost] Particle hook " + node.name + (ok ? " ready" : " unavailable"));
     }
@@ -78,6 +79,10 @@ public final class ParticleHook extends Hook {
     }
 
     static boolean patchBillboard(ClassNode node) {
+        return patchBillboard(node, false);
+    }
+
+    static boolean patchBillboard(ClassNode node, boolean wide) {
         for (MethodNode method : node.methods) {
             if (!"renderParticle".equals(method.name) || !method.desc.equals("(" + BUFFER + "Lnet/minecraft/entity/Entity;FFFFFF)V")) continue;
             AbstractInsnNode start = null;
@@ -110,6 +115,7 @@ public final class ParticleHook extends Hook {
                     fast.add(new MethodInsnNode(INVOKESTATIC, WRITER, "emit", "(" + BUFFER + "DDDDDFFFFII)V", false));
                     if (callIndex == 20) {
                         if (loads != 4) return false;
+                        if (wide && specialize(fast, method.maxLocals)) method.maxLocals += 2;
                         fast.add(new JumpInsnNode(GOTO, done));
                         fast.add(original);
                         method.instructions.insertBefore(start, fast);
@@ -127,6 +133,52 @@ public final class ParticleHook extends Hook {
             }
         }
         return false;
+    }
+
+    // Operate only on the detached, already validated fast branch. For the standard quad
+    // all four colors come from this particle and both light values are unchanged locals.
+    private static boolean specialize(InsnList fast, int slot) {
+        MethodInsnNode[] emits = new MethodInsnNode[4];
+        String[] fields = {"particleRed", "particleGreen", "particleBlue", "particleAlpha"};
+        int[] light = new int[2];
+        int count = 0, conversions = 0;
+        for (AbstractInsnNode i : fast) {
+            if (i.getOpcode() == F2D) conversions++;
+            if (!(i instanceof MethodInsnNode) || !"emit".equals(((MethodInsnNode)i).name)) continue;
+            if (conversions != 5) return false;
+            conversions = 0;
+            AbstractInsnNode arg = i;
+            for (int n = 1; n >= 0; --n) {
+                arg = arg.getPrevious();
+                if (arg == null || arg.getOpcode() != ILOAD) return false;
+                int index = ((VarInsnNode)arg).var;
+                if (count != 0 && light[n] != index) return false;
+                light[n] = index;
+            }
+            for (int n = 3; n >= 0; --n) {
+                arg = arg.getPrevious();
+                if (arg == null || arg.getOpcode() != GETFIELD) return false;
+                FieldInsnNode field = (FieldInsnNode)arg;
+                if (!FX.equals(field.owner) || !fields[n].equals(field.name) || !"F".equals(field.desc)) return false;
+                arg = arg.getPrevious();
+                if (arg == null || arg.getOpcode() != ALOAD || ((VarInsnNode)arg).var != 0) return false;
+            }
+            emits[count++] = (MethodInsnNode)i;
+        }
+        if (count != 4) return false;
+        for (AbstractInsnNode i : fast.toArray()) if (i.getOpcode() == F2D) fast.remove(i);
+        for (MethodInsnNode emit : emits) {
+            if (emit == emits[0]) {
+                fast.insertBefore(emit, new MethodInsnNode(INVOKESTATIC, WRITER, "colorLight", "(FFFFII)J", false));
+                fast.insertBefore(emit, new VarInsnNode(LSTORE, slot));
+            } else {
+                for (int n = 0; n < 10; ++n) fast.remove(emit.getPrevious());
+            }
+            fast.insertBefore(emit, new VarInsnNode(LLOAD, slot));
+            emit.name = "emitWide";
+            emit.desc = "(" + BUFFER + "FFFFFJ)V";
+        }
+        return true;
     }
 
     private static boolean rendererLoad(AbstractInsnNode node) {

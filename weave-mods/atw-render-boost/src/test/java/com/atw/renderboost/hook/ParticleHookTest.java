@@ -57,6 +57,26 @@ class ParticleHookTest {
         assertEquals(1, brightness);
     }
 
+    @Test void widePathKeepsOneLightingReadAndFourVertexCompletions() throws Exception {
+        ClassNode node = read("particle/EntityFX");
+        assertTrue(ParticleHook.patchBillboard(node, true));
+        MethodNode render = node.methods.stream().filter(m -> "renderParticle".equals(m.name)).findFirst().get();
+        new Analyzer<>(new BasicVerifier()).analyze(node.name, render);
+        int wide = 0, packed = 0, brightness = 0, fallback = 0;
+        for (AbstractInsnNode i : render.instructions) {
+            if (!(i instanceof MethodInsnNode)) continue;
+            String name = ((MethodInsnNode)i).name;
+            if ("emitWide".equals(name)) wide++;
+            if ("colorLight".equals(name)) packed++;
+            if ("getBrightnessForRender".equals(name)) brightness++;
+            if ("endVertex".equals(name)) fallback++;
+        }
+        assertEquals(4, wide);
+        assertEquals(1, packed);
+        assertEquals(1, brightness);
+        assertEquals(4, fallback);
+    }
+
     @Test void unknownVertexSideEffectsLeaveOriginalMethodIntact() throws Exception {
         ClassNode node = read("particle/EntityFX");
         MethodNode render = node.methods.stream().filter(m -> "renderParticle".equals(m.name)).findFirst().get();

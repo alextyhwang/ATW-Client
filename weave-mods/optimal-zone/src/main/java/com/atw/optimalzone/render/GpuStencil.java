@@ -33,7 +33,7 @@ final class GpuStencil {
     private final Mesh[] meshes = {new Mesh(), new Mesh()};
     private ContextCapabilities context;
     private int program, uniform;
-    private boolean reported;
+    private boolean reported, ordered;
 
     static final class Mesh {
         ModelPlayer model;
@@ -56,8 +56,12 @@ final class GpuStencil {
             ModelRenderer part = parts[i];
             TexturedQuad[] faces = StencilBatch.faces(part, i >= 6);
             if (faces == null) return false;
-            pose.set(part, dy, scale);
-            pose.write(rows);
+            if (ordered) {
+                GpuSkin.writePose(rows, part, scale, dy);
+            } else {
+                pose.set(part, dy, scale);
+                pose.write(rows);
+            }
             for (TexturedQuad face : faces) {
                 if (!StencilBatch.valid(face)) return false;
                 for (PositionTextureVertex vertex : face.vertexPositions) {
@@ -83,6 +87,7 @@ final class GpuStencil {
         ContextCapabilities current = GLContext.getCapabilities();
         if (current != context) {
             context = current;
+            ordered = current.OpenGL40 && RenderOptions.GPU_OBSERVE;
             program = 0;
             for (Mesh mesh : meshes) mesh.model = null;
         }
@@ -139,7 +144,7 @@ final class GpuStencil {
         int shader = GL20.glCreateShader(GL20.GL_VERTEX_SHADER);
         int candidate = GL20.glCreateProgram();
         try {
-            GL20.glShaderSource(shader, VERTEX);
+            GL20.glShaderSource(shader, ordered ? GpuSkin.MASK : VERTEX);
             GL20.glCompileShader(shader);
             if (GL20.glGetShaderi(shader, GL20.GL_COMPILE_STATUS) == 0)
                 throw new IllegalStateException(GL20.glGetShaderInfoLog(shader, 512));

@@ -163,3 +163,83 @@ The tested Overlay jar has SHA-256 `1902F77228AE63AE4252177C394C5984CF6BBA4E0C3B
 | New | 6,797 | 226.6 | 4.020 | 6.549 | 8.142 | 12.237 | 2,595 | 6,797 |
 
 This pair averaged 3.8% higher FPS with essentially unchanged p99. No frame met the 360 FPS budget. At 4.41 ms per frame the client still needs to save about 1.64 ms. The old jar also reached 243.6 FPS in an earlier process, so treat these as observations in a variable workload. These runs do not establish a live multiplayer improvement. Profile label construction and both draw passes on real ranked players and equipped skins before pursuing another body rewrite.
+
+## Joined player draws and label formatting, December 2026
+
+The new Overlay defaults are specific to Lunar Vulkan through Zink. With compatible
+adult player models, the two Weave hooks let the direct ModelPlayer → ModelBiped
+call submit the entire 12-part mesh. Both methods must match, and the outer
+method skips its wear draw only after successful submission. A failed join keeps
+the separate groups. Rejected groups retain the original part calls. The pose
+and outer-layer callbacks still run. The first stencil observation of each tick
+also uses the group hooks, scoped to the exact model and entity.
+
+The shader follows the transform order in [Mesa matrix math](https://github.com/chaotic-cx/mesa-mirror/blob/mesa-26.3.2/src/mesa/math/m_matrix.c)
+and the accumulation order in [Mesa fixed-function vertex lowering](https://github.com/chaotic-cx/mesa-mirror/blob/mesa-26.3.2/src/mesa/state_tracker/st_nir_lower_position_invariant.c).
+The texture combiner, lightmap, equipment and label ordering remain under Lunar.
+The new label cache reuses formatted Adventure text, with a separate direct
+background path for a recognized idle buffer. The through-wall color pass uses
+opposite winding and two stencil references to combine the fill and outline.
+See [switches and fallbacks](../../weave-mods/optimal-zone/docs/RENDERING.md#player-skins-and-nametags).
+
+### Correctness checks
+
+Readbacks ran separately in the offline client. The skin and resolve probes
+replayed the same pose or source attachments for each comparison. Runs can
+sample different poses. They do not cover every live skin, lighting mode,
+cosmetic, rank badge or external shader.
+
+* On 32 joined patterned skin draws the earlier shader had 459 channels differing
+  by more than 3/255, with a maximum difference of 48/255. The fused version had
+  zero above 3/255 and a maximum difference of 2/255. There were still 334,761
+  differing channels, so the shader is not pixel-identical.
+* The fused observation shader matched 623,785 nonzero stencil pixels over 32
+  comparisons. The built jar passed the full original-model stencil comparison
+  on 318,239 nonzero pixels and then 333,051 in another 32 comparisons with
+  synthetic equipment, head poses, limb swings and sneaking. That test compares
+  the silhouette mask. It does not compare every pixel of the armor or sword.
+* In 32 nonempty resolve comparisons, 300,618 fill and 48,394 outline samples
+  yielded zero differing output pixels and zero residual stencil samples.
+
+### Presented frame times
+
+These runs used 2560 × 1440, 12 chunks, the ATW pack, a moving camera,
+80 frontal remote-player render events and 2,000 particle billboards per frame.
+All used the RTX 4070 with Zink 26.3.2. The timed interval was 30 seconds after
+15 seconds of warm-up. The synthetic players in the timing runs used the stock
+lab probe, without the equipment stress case. The private lab executable alone
+had the temporary NVIDIA override. The user's profile retains its 237 FPS cap.
+
+| Build or experiment | Frames | FPS | p50 ms | p95 ms | p99 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Previously installed Overlay, earlier run | 6,797 | 226.6 | 4.020 | 6.549 | 8.142 |
+| Separate groups with accelerated observation and optional terrain and particle changes | 7,931 | 264.3 | 3.471 | 5.483 | 6.948 |
+| Joined groups before final arithmetic, same two options | 8,335 | 277.8 | 3.307 | 5.263 | 6.669 |
+| Installed candidate with the other eight original jars, default switches | 7,839 | 261.3 | 3.531 | 5.470 | 6.782 |
+
+The installed Overlay SHA-256 is `33F68092B8A6FB1F274C3FD57BE5BB58F407AEEEB1493B83B75BFFD514C04476`.
+Its mean was 3.828 ms, including 0.187 ms in updateDisplay. 1,593 intervals
+exceeded 4.167 ms, and all 7,839 exceeded 2.778 ms. The longest was 61.030 ms.
+The 360 FPS target still requires about 1.05 ms less per frame. These launches
+were separated in time. The old jar has also reached 243.6 FPS. Do not treat
+the difference between two runs as a repeatable gain on a live server.
+
+Within one process, 18 five-second diagnostic blocks rotated through six modes
+with the earlier separate-group shader. Pooled FPS was 256.5 with all four
+player changes, 237.6 without the GPU body, 239.5 without label changes,
+264.4 without accelerated observation, 264.7 without the combined resolve
+and 234.8 without all four. Observation and the combined resolve had mixed
+results across tests. Observation reduced the median block p99 from 6.324
+to 5.882 ms. The combined resolve saved one draw per eligible player, with
+no clear isolated frame-time benefit. Each can be disabled independently.
+
+The terrain precheck and wider particle writer remain opt-in. Neither has
+an isolated speedup result. The installed Render Boost jar remains unchanged.
+A diagnostic label color verification run reached 279.8 FPS. The intended
+background list hook did not install in that run. Forcing list reuse and
+bypassing the color read in another process yielded 264.7 FPS. Those changes
+are excluded. In eight alternating blocks, using push/pop attribute state
+for the post pass averaged 249.5 FPS against 268.4 with the existing state
+guard. Keep the guard. An alternate Java 17 HotSpot runtime averaged 248.1
+FPS and was removed from the active lab path. No scheduling, JVM, driver
+or 3D Skins changes were applied to the user's client.

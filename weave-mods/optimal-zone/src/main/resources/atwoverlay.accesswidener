@@ -15,6 +15,12 @@ accessible field net/minecraft/client/model/ModelBox quadList [Lnet/minecraft/cl
 accessible field net/minecraft/client/Minecraft timer Lnet/minecraft/util/Timer;
 accessible field net/minecraft/client/gui/FontRenderer colorCode [I
 
+# Only bypass an idle, untranslated tessellator for an ordinary label background.
+accessible field net/minecraft/client/renderer/WorldRenderer xOffset D
+accessible field net/minecraft/client/renderer/WorldRenderer yOffset D
+accessible field net/minecraft/client/renderer/WorldRenderer zOffset D
+accessible field net/minecraft/client/renderer/WorldRenderer isDrawing Z
+
 # Retain loaded-chunk checks and the existing dirty-rectangle upload path.
 accessible method net/minecraft/world/World isChunkLoaded (IIZ)Z
 accessible method net/minecraft/client/renderer/texture/TextureUtil bindTexture (I)V

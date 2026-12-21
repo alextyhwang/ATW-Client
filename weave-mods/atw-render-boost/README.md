@@ -38,6 +38,13 @@ on for comparison. Restart after changing switches.
   sequence, an unshifted 28-byte format and compatible buffer state.
   Unknown formats and specialized paths keep Minecraft's writer. Check
   for `Packed particle vertices active` after entering a world.
+- `ATW_FAST_PARTICLES=1` opts into an experimental variant of the packed
+  writer. It requires `ATW_PACKED_PARTICLES` to be active. For standard
+  billboards with identical color fields and light locals on all corners,
+  it packs color and light once per quad and writes each vertex with four
+  buffer stores. Each vertex still calls `endVertex`. The Lunar cancellation
+  event and the particle's own brightness calculation stay in place.
+  Check for `Fast particle vertices active` to confirm the variant ran.
 - `ATW_FAST_TEXTURE_READ` converts standard sRGB image strips directly
   into Minecraft's ARGB staging array. It supports integer RGB/ARGB and
   byte BGR/ABGR images. Unsupported layouts, premultiplied alpha, custom
