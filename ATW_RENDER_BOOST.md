@@ -52,8 +52,10 @@ for the frame budget counts, current Vulkan evidence and Metal test path.
   client thread's core. Other CPU models keep their prior scheduling.
   The offline test averages **362.7 FPS** with 80 simulated players
   and 2,000 particles per frame at 1440p. Some frames exceed 2.778 ms.
-  Live multiplayer remains unmeasured with these changes. The temporary
-  override used in the lab leaves the regular 237 FPS limit intact.
+  The [live Bed Wars test](docs/VULKAN.md#uncapped-bed-wars-lobby-and-rejoin)
+  with the corrected map averaged 374.5 FPS on direct join and 192.5 FPS
+  after returning from the idle room. Both samples lasted 70 warmed seconds
+  with players visible. The regular 237 FPS limit remains intact.
 
 ## Experiments remain OFF
 

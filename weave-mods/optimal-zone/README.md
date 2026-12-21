@@ -139,8 +139,9 @@ and [shared minimap turn](https://github.com/SunkenInTime/diorama/blob/bcd44d081
 Outdoors, buildings rise at full scale across all 256 block layers. Very tall
 roofs can extend past the edge of the map. Markers stay inside the frame.
 Bridges, balconies and roof edges can show open air and the ground below.
-The angled view uses two cached surfaces per sample. It captures the first
-gap under up to 16 solid blocks, so deeper or stacked openings can look solid.
+The angled view tracks the top and bottom of the two highest solid spans
+per sample, including thick floating islands. Snow and grass on top no
+longer color an entire cliff. More deeply stacked surfaces can be omitted.
 
 When a block covers your position overhead, the map opens a cutout about
 10 blocks in radius around you. It shows the floor and low walls nearby

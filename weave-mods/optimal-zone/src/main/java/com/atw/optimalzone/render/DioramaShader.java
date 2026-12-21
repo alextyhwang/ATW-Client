@@ -51,12 +51,16 @@ final class DioramaShader {
                         float below = top - entry;
                         // Top faces and the first block of a wall need no second fetch.
                         if (below > elevation.y) {
-                            vec4 span = floor(texture2D(underside, uv) * 255.0 + 0.5);
-                            if (span.r > 0.0 && entry < (span.r - elevation.x) * elevation.y) {
+                            // Two adjacent 512-wide texels share each 256-wide column.
+                            vec2 halfTexel = vec2(0.25 / 256.0, 0.0);
+                            vec4 span = floor(texture2D(underside, uv - halfTexel) * 255.0 + 0.5);
+                            vec4 detail = texture2D(underside, uv + halfTexel);
+                            if (entry < (span.r - elevation.x) * elevation.y) {
                                 // We are under the deck. Either hit its floor or keep
                                 // tracing through the opening to the next column.
                                 top = (span.a - elevation.x) * elevation.y;
-                                if (span.a == 0.0) {
+                                float floorBottom = floor(detail.a * 255.0 + 0.5);
+                                if (span.a == 0.0 || entry < (floorBottom - elevation.x) * elevation.y) {
                                     top = leave - 1.0;
                                 } else if (top >= leave) {
                                     float rgb = span.g * 256.0 + span.b;
@@ -64,7 +68,12 @@ final class DioramaShader {
                                                       mod(rgb, 32.0)) / vec3(31.0, 63.0, 31.0);
                                     below = top - entry;
                                 }
+                            } else {
+                                column.rgb = detail.rgb;
                             }
+                            // Darken crevices relative to the hit surface, never
+                            // the tallest column elsewhere on the map.
+                            light *= 1.0 - 0.27 * clamp(below / (12.0 * elevation.y), 0.0, 1.0);
                         }
                         if (top >= leave) {
                             gl_FragColor = vec4(column.rgb * (below > 0.0001 ? light : 1.0), 240.0 / 255.0);

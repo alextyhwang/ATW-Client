@@ -161,26 +161,28 @@ class MinimapTerrainTest {
             assertEquals(true, sample.invoke(cache.target, scene, 1, 1, false));
             assertEquals(256, range.max());
             assertEquals(1, range.min());
-            assertEquals(254, (under[index] >>> 16) & 255);
-            assertEquals(1, under[index] >>> 24);
-            int original = under[index];
+            assertEquals(254, (under[2 * index] >>> 16) & 255);
+            assertEquals(1, under[2 * index] >>> 24);
+            int original = under[2 * index];
             cache.clearDirty();
             floor.set(1, 0, 1, Blocks.sand.getDefaultState());
             assertEquals(true, sample.invoke(cache.target, scene, 1, 1, false));
-            assertNotEquals(original, under[index]);
+            assertNotEquals(original, under[2 * index]);
             assertEquals(1, field(cache.target, "dirtyCount"));
             assertEquals(false, sample.invoke(cache.target, scene, 1, 1, false));
             floor.set(1, 0, 1, Blocks.air.getDefaultState());
             sample.invoke(cache.target, scene, 1, 1, false);
-            assertEquals(254 << 16, under[index]);
+            assertEquals(254 << 16, under[2 * index]);
+            assertNotEquals(0, under[2 * index + 1] & 0xffffff);
+            assertEquals(0, under[2 * index + 1] >>> 24);
             assertEquals(254, range.min());
             deck.set(1, 14, 1, Blocks.air.getDefaultState());
             sample.invoke(cache.target, scene, 1, 1, false);
-            assertEquals(255 << 16, under[index]);
+            assertEquals(255 << 16, under[2 * index]);
             assertEquals(255, range.min());
             deck.set(1, 15, 1, Blocks.air.getDefaultState());
             sample.invoke(cache.target, scene, 1, 1, false);
-            assertEquals(0, under[index]);
+            assertEquals(0, under[2 * index]);
             assertEquals(0, range.min());
             assertEquals(0, range.max());
         }
@@ -200,15 +202,52 @@ class MinimapTerrainTest {
         int index = (int) cache.index.invoke(cache.target, 1, 1);
         int[] under = (int[]) field(cache.target, "under");
         sample.invoke(cache.target, scene, 1, 1, false);
-        assertEquals(0, under[index]);
+        assertEquals(64 << 16, under[2 * index]);
+        assertEquals(64, ((HeightRange) field(cache.target, "heights")).min());
         pier.set(1, 0, 1, Blocks.air.getDefaultState());
         sample.invoke(cache.target, scene, 1, 1, false);
-        assertEquals(65 << 16, under[index]);
+        assertEquals(65 << 16, under[2 * index]);
         cache.move.invoke(cache.target, 100, 0);
         cache.move.invoke(cache.target, 131, 0);
         assertEquals(index, cache.index.invoke(cache.target, 257, 1));
-        assertEquals(0, under[index]);
+        assertEquals(0, under[2 * index]);
+        assertEquals(0, under[2 * index + 1]);
         assertEquals(0, ((HeightRange) field(cache.target, "heights")).max());
+    }
+
+    @Test void floatingSnowCoveredCliffAndLowerPlatformBothEndAtActualAir() throws Exception {
+        TerrainWorld scene = allocate(TerrainWorld.class);
+        scene.chunks = new Chunk[16];
+        Chunk chunk = scene.chunks[0] = new Chunk(scene, 0, 0);
+        ExtendedBlockStorage[] sections = chunk.getBlockStorageArray();
+        for (int i = 4; i <= 7; i++) sections[i] = new ExtendedBlockStorage(i << 4, false);
+        for (int y = 89; y <= 121; y++) sections[y >> 4].set(1, y & 15, 1, Blocks.stone.getDefaultState());
+        sections[7].set(1, 10, 1, Blocks.snow.getDefaultState());
+        sections[4].set(1, 1, 1, Blocks.stone.getDefaultState());
+        sections[4].set(1, 2, 1, Blocks.stone.getDefaultState());
+        chunk.getHeightMap()[17] = 123;
+        for (String name : new String[]{"normalCache", "expandedCache"}) {
+            Cache cache = new Cache(true, name);
+            Method sample = method(cache.type, "sampleTerrain", World.class, int.class, int.class, boolean.class);
+            int slot = 2 * (int) cache.index.invoke(cache.target, 1, 1);
+            int[] under = (int[]) field(cache.target, "under");
+            HeightRange range = (HeightRange) field(cache.target, "heights");
+            sample.invoke(cache.target, scene, 1, 1, false);
+            assertEquals(123, range.max());
+            assertEquals(89, (under[slot] >>> 16) & 255);
+            assertEquals(67, under[slot] >>> 24);
+            assertEquals(65, under[slot + 1] >>> 24);
+            assertEquals(65, range.min());
+            int wall = under[slot + 1] & 0xffffff;
+            assertNotEquals(0, wall);
+            assertNotEquals(cache.color(1, 1) & 0xffffff, wall);
+            cache.clearDirty();
+            sections[4].set(1, 1, 1, Blocks.air.getDefaultState());
+            assertEquals(true, sample.invoke(cache.target, scene, 1, 1, false));
+            assertEquals(66, range.min());
+            assertEquals(1, field(cache.target, "dirtyCount"));
+            sections[4].set(1, 1, 1, Blocks.stone.getDefaultState());
+        }
     }
 
     @Test void singleColumnBridgeWinsAndEqualHeightsKeepTheFirstColour() throws Exception {
@@ -345,7 +384,7 @@ class MinimapTerrainTest {
             target = field(manager, name);
             type = target.getClass();
             put(target, type, "pixels", pixels);
-            put(target, type, "under", new int[pixels.length]);
+            put(target, type, "under", new int[2 * pixels.length]);
             set = method(type, "setSample", int.class, int.class, byte.class, int.class, int.class);
             index = method(type, "physicalIndex", int.class, int.class);
             initialize = method(type, "initializeForWorld", World.class, int.class, int.class);

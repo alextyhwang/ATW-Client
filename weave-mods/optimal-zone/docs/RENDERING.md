@@ -326,16 +326,20 @@ Rendering details:
   the nearest visible wall. Restore the
   previous program explicitly. No additional terrain draws or uploads are
   required for a turn. Height-only changes now dirty the affected texel.
-- For Diorama, sample the underside of the highest column in each footprint.
-  Search through up to 16 contiguous blocks, then skip empty sections to
-  locate the next surface below the gap. Deeper columns stay solid. Store
-  the deck bottom in red, floor top in alpha (zero for void) and floor
-  color in green and blue as RGB565. Include the lowest visible height
-  in ray bounds. Only side hits more than one block below the top require
-  the second texture lookup. Keep the whole terrain draw in one pass.
-  Upload the extra 256 by 256 texture only for rectangles with changed
-  underside data after initialization. The HUD texture guard restores
-  unit 1 after the minimap.
+- Diorama tracks the first two runs of non-air blocks in the winning
+  column of each footprint. Find each bottom in the loaded 1.8.9 section
+  arrays and skip empty sections while looking for the lower surface.
+  Rays below either run keep moving through open air. A third surface
+  below the second gap is outside this representation. Track the lowest
+  nonzero bottom in the ray bounds. Buildings keep their full height.
+- Use adjacent texels in a 512 by 256 underside texture. The first stores
+  deck bottom in red, floor top in alpha (zero for void) and floor color
+  in green and blue as RGB565. The second stores the floor bottom in
+  alpha and a wall color sampled up to two blocks beneath the cap in RGB.
+  Side hits more than one block down read both texels and darken with
+  depth. Top faces still read only the main texture. Dirty rectangles
+  cover both halves of changed pairs in one upload. The draw uses the
+  same two texture units and one pass. The HUD guard restores unit 1.
 - Use the same MapProjection for terrain, heads, fireballs and base rings.
   Project every block at the same vertical scale relative to interpolated
   player feet, even when a roof extends beyond the HUD frame.

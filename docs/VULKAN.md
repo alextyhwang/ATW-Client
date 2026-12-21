@@ -209,6 +209,51 @@ execution samples. GPU utilization across applications averaged 47% in
 43 samples. Neither these percentages nor the live-session difference
 is an isolated measurement of an individual change.
 
+### Uncapped Bed Wars lobby and rejoin
+
+On December 21, 2026, the pinned Windows launcher ran two Hypixel
+sessions on the RTX 4070 with all nine mods, the ATW pack, fullscreen
+2560 × 1440 and 12 chunks. Both used normal priority and the live
+timing listener. Only the marked Vulkan executable had a temporary
+driver override. After both exits the temporary profile was absent
+and the global 237 FPS and sync settings were unchanged.
+
+Each row excludes the first ten seconds, idle rooms, menus and profiler
+runs. Players stayed visible. The main samples use seven consecutive
+ten-second windows before screenshot capture. The first return was
+shorter and included screenshot and hotbar input, so treat it as a
+diagnostic only. FPS pools client intervals, and p99 ranges cover
+the individual windows. Draws count remote player render submissions.
+
+| Spawn view | Seconds | Loaded | Draws/frame | Frames | FPS | p99 range, ms | Over 4.167 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Prior map, direct join | 70 | 67–79 | 59.87 | 22,744 | 324.9 | 4.58–16.90 | 1,844 |
+| Prior map, return from idle | 20 | 75–80 | 65.29 | 3,374 | 168.7 | 9.96–13.26 | 3,374 |
+| Corrected map, direct join | 70 | 65–81 | 50.62 | 26,219 | 374.5 | 4.28–10.71 | 1,158 |
+| Corrected map, return from idle | 70 | 69–79 | 54.14 | 13,481 | 192.5 | 7.61–9.63 | 13,481 |
+
+The corrected map averaged 361.6 FPS over the first 80 seconds including
+startup. In the 70 warmed seconds, 4,767 frames exceeded 2.778 ms and
+the worst interval was 66.0 ms. Every warmed interval on return exceeded
+4.167 ms. A separate ten-second F1 check on return reached 233.6 FPS.
+F1 changes several rendering paths at once. The slowdown recurred with
+both maps. Player counts, skins, cosmetics, particles, the hotbar and
+the view differed between connections. These runs cannot attribute the
+speed difference to the map or establish a match result.
+
+A separate 30-second diagnostic during a return with the prior map
+captured 572 client-thread execution and native samples. Of these, 292
+included entity rendering, 137 included name rendering, 71 included
+particles and 12 included minimap code. Categories overlap. The recording
+does not measure time blocked on the driver. Compare render and wait
+times across a transfer in the same process before attributing the drop.
+
+The corrected Overlay SHA-256 is
+`9C7D64A5C58927DF0AADAFC9AFF99BBF696E22B130F9C655EDF620CEE2AC11AC`.
+In the live spawn screenshots the snow-covered platform now ends above
+the void. The long red, gray and white bands below it disappeared.
+The two-span terrain format can still omit deeper stacked surfaces.
+
 ### Particle and crowd stress test
 
 The offline probe accepts `ATW_LAB_PARTICLES=2000` to add 2,000 persistent
@@ -332,7 +377,7 @@ The faster front control needed to shed about 1.38 ms per frame
 to average 360 FPS. The [later combined tests](research/PLAYER_RENDERING_360.md#production-runs-at-1440p)
 use the same front workload. For a live comparison, use the multiplayer logger's
 `drawsPerFrame` alongside the loaded player count. The December live
-session predates this counter. No uncapped server result was obtained.
+session predates this counter. That run was capped. See the [later uncapped test](#uncapped-bed-wars-lobby-and-rejoin).
 
 The controls retain the previously qualified Zink optimizations. The
 new light cache matched the first 101,178 checked hits in a separate

@@ -659,7 +659,9 @@ changes during the particle pass. Other independent opt-outs are
 `ATW_QUAD_PARTICLES=0`, `ATW_SHADER_RESOLVE=0`, `ATW_CACHE_LABEL_BRIDGE=0`,
 `ATW_FAST_LABEL_ROOT=0` and `ATW_RENDER_CORE=0`.
 
-The pinned Windows installation matches the tested SHA-256 values.
+These SHA-256 values identify the offline test build. The later
+[live minimap correction](../VULKAN.md#uncapped-bed-wars-lobby-and-rejoin)
+replaced only Overlay in the pinned Windows installation.
 
 | Artifact | SHA-256 |
 | --- | --- |
