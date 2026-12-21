@@ -68,7 +68,7 @@ Current implementation details:
   directly. Avoid `event.getRenderer().doRender(...)` because that can render
   armor/layers/nametags and caused white or tinted armor in earlier tests.
 - The Windows Lunar Vulkan launcher uses a static player mesh and a vertex
-  shader for the two stencil draws. Each compatible player sends twelve
+  shader for the two stencil scales. Each compatible player sends twelve
   48-byte part poses. The shader reads the actual inflated and mirrored
   vertices and applies the same parent matrices at the two scales. Two
   model slots cover regular and slim skins. A changed position reference
@@ -89,6 +89,14 @@ Current implementation details:
   observation and the earlier affine shader for admitted draws. With
   observation acceleration enabled, the two paths use the same ordered
   transform as the textured skin on OpenGL 4.0 compatibility contexts.
+  In that configuration Zink submits the outline and fill as two instances
+  of one indexed draw. The index buffer contains both windings of each
+  triangle. The fragment shader keeps front faces for the enlarged outline
+  and back faces for the fill, using separate stencil references. Both
+  instances therefore cover both sides of the original mesh. Culling must
+  stay disabled. The fill instance draws last. Look for
+  `GPU player stencil, instanced outline and fill` in the log.
+  Set `ATW_INSTANCED_MASK=0` to restore the two GPU draws on restart.
   The lab comparison always keeps the reference draw unmodified.
   Injected modifications to standard rendering methods need their own visual
   checks. Set the override to zero and restart to disable batching.

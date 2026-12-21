@@ -177,6 +177,22 @@ public final class Probe extends Hook {
         private static long start, previous, joined;
         private static boolean done;
         private static final boolean offscreen = "1".equals(System.getenv("ATW_LAB_NO_PRESENT"));
+        private static final String trial = System.getenv().getOrDefault("ATW_LAB_PAIRED", "");
+        private static final int[] ORDER = switch (trial) {
+            case "1" -> new int[]{0, 1, 1, 0, 1, 0, 0, 1};
+            case "reverse" -> new int[]{1, 0, 0, 1, 0, 1, 1, 0};
+            case "long" -> new int[]{1, 0, 0, 1};
+            case "long-reverse" -> new int[]{0, 1, 1, 0};
+            default -> null;
+        };
+        private static final boolean paired = ORDER != null;
+        // Only a disposable candidate reads this switch. The stock mods ignore it.
+        public static int mode;
+        private static int block;
+        private static final long BLOCK_NS = trial.startsWith("long") ? 30_000_000_000L : 5_000_000_000L;
+        private static final long[][] pooled = paired ? new long[2][times.length] : null;
+        private static final int[] frames = new int[2];
+        private static final long[] duration = new long[2];
         private static long displayNs;
         private static int displayCount;
 
@@ -197,6 +213,13 @@ public final class Probe extends Hook {
             if (done) return;
             Minecraft mc = Minecraft.getMinecraft();
             if (++calls == 10) {
+                if (paired && (!front || !fullscreen || !rotate || chunks != 12 || crowd != 80
+                        || particles != 2000 || offscreen || compareStencil || STAGES)) {
+                    System.out.println("[ATW Lab] Paired tests require the full presented crowd workload");
+                    done = true;
+                    mc.shutdown();
+                    return;
+                }
                 String renderer = GL11.glGetString(GL11.GL_RENDERER);
                 System.out.println("[ATW Lab] renderer=" + renderer + " version=" + GL11.glGetString(GL11.GL_VERSION));
                 if (!renderer.contains("RTX 4070") || (System.getenv("GALLIUM_DRIVER") != null
@@ -252,7 +275,10 @@ public final class Probe extends Hook {
                 if (particles < 0 || particles > 3500) throw new IllegalArgumentException("ATW_LAB_PARTICLES out of range");
                 for (int i = 0; i < particles; i++) mc.effectRenderer.addEffect(new Billboard(mc, i));
                 start = System.nanoTime() + 15_000_000_000L;
+                if (paired) mode = 1 - ORDER[0];
             }
+            // Warm both paths before the first scored sweep.
+            if (paired && block == 0 && now >= start - 7_500_000_000L) mode = ORDER[0];
             // One full turn every five seconds, including three turns for warmup.
             float yaw = front ? (float)(12 * Math.sin((now - start) * Math.PI * 4e-10))
                     : rotate ? 45 + (float) ((now - start) * 72e-9) : 45;
@@ -271,6 +297,19 @@ public final class Probe extends Hook {
                 mc.shutdown();
                 return;
             }
+            if (paired) {
+                if (!mc.isFullScreen() || mc.displayWidth != 2560 || mc.displayHeight != 1440
+                        || mode != ORDER[block]) {
+                    System.out.println("[ATW Lab] Paired scene or mode changed, discarding trial");
+                    done = true;
+                    mc.shutdown();
+                    return;
+                }
+                if (previous == 0 || now - start >= BLOCK_NS) {
+                    GL11.glFinish();
+                    now = System.nanoTime();
+                }
+            }
             if (previous == 0) {
                 if (offscreen) System.out.println("[ATW Lab] NO PRESENT: offscreen throughput only");
                 start = now;
@@ -285,6 +324,10 @@ public final class Probe extends Hook {
                 System.out.println("[ATW Lab] Front workload or display count changed, discarding trial");
                 done = true;
                 mc.shutdown();
+                return;
+            }
+            if (paired) {
+                if (now - start >= BLOCK_NS || count == times.length) finishBlock(mc, now - start);
                 return;
             }
             if (now - start < 30_000_000_000L && count < times.length) {
@@ -328,6 +371,44 @@ public final class Probe extends Hook {
                 count, offscreen ? "offscreenFps" : "fps", count * 1e9 / (now - start), times[(count - 1) / 2] / 1e6,
                 times[(count * 95 - 1) / 100] / 1e6, times[(count * 99 - 1) / 100] / 1e6,
                     times[count - 1] / 1e6, over240, over40, over237, over120, times[(count * 999 - 1) / 1000] / 1e6, over360);
+            mc.shutdown();
+        }
+
+        private static void finishBlock(Minecraft mc, long ns) {
+            if (ns < BLOCK_NS || frames[mode] + count > times.length) {
+                System.out.println("[ATW Lab] Pair sample capacity exceeded, discarding trial");
+                done = true;
+                mc.shutdown();
+                return;
+            }
+            System.arraycopy(times, 0, pooled[mode], frames[mode], count);
+            frames[mode] += count;
+            duration[mode] += ns;
+            Arrays.sort(times, 0, count);
+            System.out.printf(Locale.ROOT, "[ATW Lab] block=%d mode=%d frames=%d meanMs=%.5f "
+                            + "p50=%.3f p95=%.3f p99=%.3f%n", block, mode, count, ns / 1e6 / count,
+                    times[(count - 1) / 2] / 1e6, times[(count * 95 - 1) / 100] / 1e6,
+                    times[(count * 99 - 1) / 100] / 1e6);
+            if (++block < ORDER.length) {
+                mode = ORDER[block];
+                count = displayCount = 0;
+                previous = displayNs = 0;
+                start = System.nanoTime() + 1_000_000_000L;
+                return;
+            }
+            done = true;
+            mode = 0;
+            for (int i = 0; i < 2; i++) {
+                int n = frames[i];
+                long[] data = pooled[i];
+                Arrays.sort(data, 0, n);
+                int missed = 0;
+                for (int j = 0; j < n; j++) if (data[j] > 1_000_000_000L / 360) missed++;
+                System.out.printf(Locale.ROOT, "[ATW Lab] pairedMode=%d frames=%d fps=%.2f p50=%.3f "
+                                + "p95=%.3f p99=%.3f over360=%d%n", i, n, n * 1e9 / duration[i],
+                        data[(n - 1) / 2] / 1e6, data[(n * 95 - 1) / 100] / 1e6,
+                        data[(n * 99 - 1) / 100] / 1e6, missed);
+            }
             mc.shutdown();
         }
 

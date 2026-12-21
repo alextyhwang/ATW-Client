@@ -288,6 +288,23 @@ name measurements are wall times within entity rendering, summed across
 calls per sampled frame. Check call counts before interpreting a zero.
 Keep the diagnostic mod out of normal client and release folders.
 
+For a single-process comparison, a scratch candidate can read
+`lab.Probe.Run.mode` on the render thread. Use 0 for the unchanged path
+and 1 for exactly one change. The ordinary mods ignore this field.
+Set `ATW_LAB_PAIRED=1` with the full front workload, fullscreen, rotation
+and normal presentation. Leave stage timing and stencil comparison off.
+Check that the candidate actually ran in both modes before using its data.
+The probe warms both paths for 7.5 seconds each, drains at the boundaries
+of eight five-second sweeps in order 01101001, and gives each transition
+one second to settle. Only the two final `pairedMode` lines represent a
+complete trial. They pool the raw intervals within each mode. Inspect
+individual blocks for outliers, repeat promising changes with
+`ATW_LAB_PAIRED=reverse` and verify visual parity separately. Use
+`ATW_LAB_PAIRED=long` for four 30-second blocks in order 1001 or
+`ATW_LAB_PAIRED=long-reverse` for 0110. Check the ordinary integrated
+jars in separate launches before changing a default. Keep separate VAOs
+when comparing different index buffers.
+
 | Uncapped scene | Player draws/frame | FPS | p50 ms | p99 ms | Over 2.778 ms |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Forest without synthetic players or particles | 0 | 1,187.1 | 0.773 | 1.848 | 64 / 35,613 |

@@ -5,6 +5,7 @@ public final class RenderOptions {
     private static final boolean ZINK = "zink".equals(System.getenv("GALLIUM_DRIVER"));
     public static final boolean GPU_BODY = enabled("ATW_GPU_BODY", ZINK && !"1".equals(System.getenv("ATW_BODY_BATCH")));
     public static final boolean GPU_OBSERVE = enabled("ATW_GPU_OBSERVE", ZINK);
+    public static final boolean INSTANCED_MASK = enabled("ATW_INSTANCED_MASK", ZINK);
     public static final boolean JOIN_SKIN = enabled("ATW_JOIN_SKIN", ZINK);
     public static final boolean DUAL_RESOLVE = enabled("ATW_DUAL_RESOLVE", ZINK);
     public static final boolean FAST_LABELS = enabled("ATW_FAST_LABELS", ZINK);

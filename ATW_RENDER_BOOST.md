@@ -1,6 +1,6 @@
 # ATW performance status
 
-Updated 2026-12-20 for the independent Performance checkout.
+Updated 2026-12-21 for the independent Performance checkout.
 Runtime: Lunar Minecraft 1.8.9, Java 17, Weave 1.4.1. This summary records
 deployment and evidence; it is not an instruction to enable experiments.
 
@@ -41,9 +41,11 @@ for the frame budget counts, current Vulkan evidence and Metal test path.
   The earlier session measured 183.7 FPS. Player populations varied. A
   match, full cosmetic coverage and Apple silicon remain unverified.
 - [Player rendering](docs/research/PLAYER_RENDERING_360.md#implementation-and-qualification)
-  uses static GPU stencil meshes and reuses compatible Lunar nametag widths
-  on Zink. The textured body batch remains optional. The 80-player front
-  scene is still above the 2.778 ms frame budget.
+  uses static GPU meshes, joined compatible skin draws and cached Lunar
+  nametag widths on Zink. [Instanced player masks](docs/research/PLAYER_RENDERING_360.md#sustained-comparison-and-installation)
+  gained about 2.1% in two sustained comparisons within the same process.
+  Separate launches were inconclusive. The 80-player front scene is still
+  above the 2.778 ms frame budget.
 
 ## Experiments remain OFF
 

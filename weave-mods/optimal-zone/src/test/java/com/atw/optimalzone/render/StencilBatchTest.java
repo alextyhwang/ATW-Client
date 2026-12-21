@@ -13,6 +13,24 @@ import java.lang.reflect.Field;
 import static org.junit.jupiter.api.Assertions.*;
 
 class StencilBatchTest {
+    @Test void bothStencilInstancesCoverEachFaceInBothWindings() {
+        var indices = GpuStencil.indices();
+        for (int q = 0; q < 12 * 24; q += 4) {
+            for (int i = 0; i < 2; i++) {
+                int a = indices.get(), b = indices.get(), c = indices.get();
+                assertEquals(q + i, a);
+                assertEquals(q + i + 1, b);
+                assertEquals(q + 3, c);
+                int reversed = indices.position() + 3;
+                assertEquals(a, indices.get(reversed));
+                assertEquals(c, indices.get(reversed + 1));
+                assertEquals(b, indices.get(reversed + 2));
+            }
+            indices.position(indices.position() + 6);
+        }
+        assertFalse(indices.hasRemaining());
+    }
+
     @Test void preparesBothArmWidthsAndRejectsModifiedShapesBeforeAnyDraw() {
         StencilBatch batch = new StencilBatch();
         for (boolean slim : new boolean[]{true, false}) {

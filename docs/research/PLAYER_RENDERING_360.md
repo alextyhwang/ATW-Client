@@ -350,3 +350,173 @@ time in these scored runs at Normal and Above Normal priority.
 After the last process exited we verified that the temporary NVIDIA profile
 was absent, the global 237 FPS limit and sync settings were intact, and the
 nine non-probe jars matched the pinned client.
+
+### Isolating player costs and repeating the controls
+
+The next batch used Normal priority and the same presented 1440p workload
+on the RTX 4070. No server or account was involved. An instrumented copy
+of Overlay sampled 272 complete frames in a 290.8 FPS run. The following
+wall times include any stalls. The rows overlap, so do not add them.
+
+| Scope | Calls per sampled frame | Wall ms per sampled frame |
+| --- | ---: | ---: |
+| Entity rendering | 1 | 2.2856 |
+| Living names | 86.34 | 0.6632 |
+| First and second text bridge calls | 80 each | 0.1538 and 0.0957 |
+| Living model and layers | 86.34 each | 0.3013 and 0.1295 |
+| Overlay pre and post callbacks | 86.34 each | 0.4081 and 0.3046 |
+| Writing the stencil mask | 80 | 0.3618 |
+| GPU mask path, including preparation | 75 | 0.2225 |
+| Mask preparation | 75 | 0.0585 |
+| Skin mesh submission | 90 | 0.1429 |
+| Team color resolve | 80 | 0.2632 |
+
+The camera, entity and particle GPU timestamp spans were 1.3214, 0.8250
+and 0.0019 ms. Wall times were 3.1005, 2.2856 and 0.2977 ms respectively.
+The two text calls account for 0.2495 ms of the 0.6632 ms name interval.
+Even eliminating the cost of submitting that text would leave a gap to
+360 FPS. Preserve both passes and measure the surrounding work separately.
+
+The first four disposable candidates alternated with the unchanged path
+in eight five-second blocks per process. Each row has its own control.
+FPS pools frames over elapsed time. Here p99 is the median of four block
+p99s per mode. None improved the average.
+
+| Single change | Control FPS | Candidate FPS | Control p99 ms | Candidate p99 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Wide particle stores | 293.90 | 292.60 | 5.476 | 5.635 |
+| Move outline scaling to the vertex shader | 299.88 | 287.32 | 4.824 | 5.579 |
+| Label identity and color reuse | 301.31 | 298.54 | 4.711 | 4.748 |
+| Display list for team color geometry | 308.83 | 301.67 | 4.630 | 5.461 |
+
+The label trial confirmed identity hits. Reuse for colored component
+roots was unconfirmed. The next trials used the [paired probe](../VULKAN.md)
+and pooled individual intervals for percentiles within each mode.
+
+| Terrain neighbor precheck | Control FPS | Enabled FPS | Control p99 ms | Enabled p99 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Control first | 300.97 | 308.57 | 5.402 | 4.760 |
+| Enabled first | 300.33 | 302.73 | 5.504 | 5.134 |
+
+Both terrain hooks installed. One control block in the first process
+averaged 3.676 ms, versus 3.203–3.242 ms in the other three. The smaller
+reverse-order gain did not survive a fresh launch with the ordinary jars.
+All intervals in both paired runs exceeded 2.778 ms.
+
+The following 30-second runs used the nine pinned jars plus the lab
+probe, with a new process for each row. The two pairs reversed launch
+order. Other experiments ran between the first two rows and before the
+reverse pair. The [Mesa debug flag](https://docs.mesa3d.org/drivers/zink.html#debugging)
+requests disabling EXT_shader_object. We did not verify whether automatic
+selection used the extension.
+
+| Launch | Frames | FPS | p50 ms | p95 ms | p99 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Automatic | 8,603 | 286.8 | 3.250 | 4.832 | 5.910 |
+| `ZINK_DEBUG=noshobj` | 8,971 | 299.0 | 3.167 | 4.537 | 5.301 |
+| `ZINK_DEBUG=noshobj` repeat | 8,902 | 296.7 | 3.211 | 4.517 | 5.201 |
+| Automatic repeat | 9,201 | 306.7 | 3.126 | 4.411 | 4.801 |
+| Automatic with `ATW_FAST_TERRAIN=1` | 8,799 | 293.3 | 3.240 | 4.588 | 5.258 |
+
+All five processes exceeded the 360 FPS budget on every interval. Keep
+automatic Zink selection and leave the terrain precheck opt-in.
+
+### One draw for both stencil scales
+
+Each compatible player previously needed one outline draw and a second
+fill draw. The new path emits two ordered instances in one indexed draw.
+It repeats every triangle with reversed winding so a fragment shader can
+select one face direction per instance without dropping the back of a
+limb. This doubles the triangles submitted for the mask. It saves a draw
+and avoids changing the model matrix between scales. The two stencil
+references and subsequent team color resolve are unchanged.
+
+The scratch candidate used the [paired probe](../VULKAN.md), with both
+paths sharing a mesh and the same shader arithmetic. Both activation
+markers appeared in each process. The candidate had a lower mean frame
+time in all eight adjacent control/candidate pairs. Percentiles below
+pool all intervals for each mode in each run. These are short blocks.
+
+| First path | Path measured | Frames | FPS | p50 ms | p95 ms | p99 ms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Two draws | Two draws | 5,803 | 289.98 | 3.229 | 4.764 | 5.627 |
+| Two draws | Instanced | 6,220 | 310.73 | 3.099 | 4.398 | 4.714 |
+| Instanced | Two draws | 5,867 | 293.17 | 3.212 | 4.691 | 5.606 |
+| Instanced | Instanced | 6,225 | 311.06 | 3.093 | 4.371 | 4.736 |
+
+Independent stencil readbacks compared 32 masks per case with the
+original model replay. The prototype matched 309,584 nonzero samples
+in the ordinary case and 331,563 in the equipped case. The integrated
+jar matched 309,828 and 330,643 respectively, with zero mismatches.
+The equipped test varied head angles, limb swing, and sneaking, with
+swords, helmets and some chestplates. The comparison covers the mask
+only. It cannot certify every final skin, equipment, shader or cosmetic
+pixel. The normal skin and layer passes still run once.
+
+The integrated jar was then tested across four 30-second runs, each
+in a new process. The controls set `ATW_INSTANCED_MASK=0`. The one-draw
+tests used the integrated trial build's defaults. Log markers confirmed
+the selected path. All 35,300 intervals exceeded 2.778 ms.
+
+| Path in launch order | Frames | FPS | p50 ms | p95 ms | p99 ms | Over 4.167 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Two draws | 8,870 | 295.7 | 3.212 | 4.570 | 5.297 | 805 |
+| Instanced | 8,768 | 292.3 | 3.193 | 4.844 | 6.041 | 997 |
+| Instanced | 8,845 | 294.8 | 3.137 | 4.843 | 5.843 | 1,065 |
+| Two draws | 8,817 | 293.9 | 3.181 | 4.733 | 5.903 | 974 |
+
+The two controls pooled roughly 294.8 FPS and the two instanced runs
+293.5 FPS. Both one-draw runs had lower median frame times than their
+adjacent controls, but they also had more intervals over 4.167 ms.
+The original prototype shared a vertex array with an element buffer
+attached even for the two-draw path. The ordinary two-draw renderer
+does not bind that element buffer.
+
+A separate comparison therefore gave each path independent GPU meshes,
+vertex arrays, programs and pose buffers. It ran the integrated code in
+one process, alternating in eight five-second blocks and then reversing
+the order for eight more. The instanced mask won five of eight adjacent
+pairs. The median paired saving was 0.046 ms. Both modes missed the
+360 FPS budget on every interval.
+
+| Separate buffers | Frames | FPS | p50 ms | p95 ms | p99 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Two draws | 11,787 | 294.52 | 3.162 | 4.734 | 5.962 |
+| Instanced | 12,073 | 301.67 | 3.098 | 4.578 | 5.604 |
+
+A separate eight-block comparison kept the instanced mask active and
+tested indexed triangles for the ordinary GPU skin and stencil observation
+draws. It used separate mesh slots for quads and triangles. Quads reached
+281.86 FPS with p99 of 6.369 ms. Triangles reached 277.05 FPS with p99
+of 6.912 ms. Block means varied from 3.264 to 4.498 ms. Keep the quads.
+
+#### Sustained comparison and installation
+
+The independent-mesh probe then ran four 30-second blocks per process,
+first in order 1001 and then 0110. Each row pools one minute of presented
+frames. Each process warmed both paths before scoring. The second run
+reversed the order in the disposable probe source, now exposed as
+`ATW_LAB_PAIRED=long-reverse`.
+
+| First path | Path measured | Frames | FPS | p50 ms | p95 ms | p99 ms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Instanced | Two draws | 16,866 | 281.08 | 3.256 | 5.144 | 6.620 |
+| Instanced | Instanced | 17,228 | 287.12 | 3.163 | 4.944 | 6.293 |
+| Two draws | Two draws | 16,896 | 281.56 | 3.275 | 5.080 | 6.586 |
+| Two draws | Instanced | 17,254 | 287.52 | 3.194 | 5.001 | 6.407 |
+
+The instanced path won three of four adjacent pairs. Its pooled FPS
+was about 2.1% higher in each process. Both p95 and p99 improved in
+each process. The separate-launch comparison was inconclusive. Use the
+within-process estimate for this offline scene only. The instanced
+path still missed 2.778 ms on all 34,482 intervals and needs about
+0.70 ms less per frame on average. Live multiplayer remains unmeasured
+for this change.
+
+Based on the repeated within-process results and mask checks, Zink
+now defaults to the instanced path for compatible draws. Restart with
+`ATW_INSTANCED_MASK=0` for the two-draw path. The installed Overlay
+SHA-256 is `1014C01F268EB4D538BC1B24DB27E594D803514AE6AA4DEBDA8CDBD553FB34E6`.
+All nine regular jars matched between the restored lab and pinned client.
+Only the lab had the probe. The temporary NVIDIA profile was absent
+after testing, with the global 237 FPS limit and sync settings intact.

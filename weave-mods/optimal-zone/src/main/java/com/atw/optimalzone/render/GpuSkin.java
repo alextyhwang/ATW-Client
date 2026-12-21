@@ -15,8 +15,11 @@ import java.nio.FloatBuffer;
 final class GpuSkin {
     // Vertex stage only. Keep the driver's texture combiners, alpha test, lightmap and fog.
     // RenderHelper's two directional lights have no ambient or specular contribution.
+    private static final String HEADER = "#version 400 compatibility\n";
     private static final String TRANSFORM = """
-            #version 400 compatibility
+            #ifdef OUTLINE_SCALE
+            flat out int which;
+            #endif
             uniform vec4 rows[36];
             void main() {
                 int i = (gl_VertexID / 24) * 3;
@@ -24,6 +27,10 @@ final class GpuSkin {
                 // Reproduce Mesa m_matrix.c: translate, then postmultiply Z, Y and X
                 // separately. Prevent contraction until the fixed-function MVP is ready.
                 precise vec4 x = gl_ModelViewMatrix[0], y = gl_ModelViewMatrix[1], z = gl_ModelViewMatrix[2];
+                #ifdef OUTLINE_SCALE
+                which = gl_InstanceID;
+                if (which == 0) { x *= OUTLINE_SCALE; y *= OUTLINE_SCALE; z *= OUTLINE_SCALE; }
+                #endif
                 precise vec4 w = x*b.y + y*b.z + z*b.w + gl_ModelViewMatrix[3];
                 w = x*t.x + y*t.y + z*t.z + w;
                 precise vec4 tmp = x*a.x + y*t.w;
@@ -41,12 +48,18 @@ final class GpuSkin {
                 gl_Position = result;
                 gl_FogFragCoord = (mat4(x, y, z, w) * gl_Vertex).z;
             """;
-    static final String MASK = TRANSFORM + """
+    private static final String MASK_BODY = TRANSFORM + """
                 gl_FrontColor = gl_BackColor = gl_Color;
                 gl_TexCoord[1] = gl_TextureMatrix[1] * gl_MultiTexCoord1;
             }
             """;
-    private static final String VERTEX = TRANSFORM + """
+    static final String MASK = HEADER + MASK_BODY;
+
+    static String instancedMask(float outline) {
+        return HEADER + "#define OUTLINE_SCALE " + outline + "\n" + MASK_BODY;
+    }
+
+    private static final String VERTEX = HEADER + TRANSFORM + """
                 // ModelPlayer uses uniform scale, so normalizing the eye-space vector
                 // gives the same direction and length as GL_RESCALE_NORMAL.
                 vec3 n = normalize(mat3(x.xyz, y.xyz, z.xyz) * gl_Normal);

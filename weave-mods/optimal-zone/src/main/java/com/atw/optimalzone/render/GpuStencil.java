@@ -8,6 +8,7 @@ import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.*;
 
 import java.nio.FloatBuffer;
+import java.nio.ShortBuffer;
 
 /** Two static meshes (regular and slim), one pose upload per player. Enter with program zero. */
 final class GpuStencil {
@@ -25,7 +26,18 @@ final class GpuStencil {
                 gl_FrontColor = gl_BackColor = vec4(1.0);
             }
             """;
+    // Separate face references select the stencil value. Each instance keeps
+    // one winding of every triangle, even on mirrored or overlapping limbs.
+    private static final String FRAGMENT = """
+            #version 400 compatibility
+            flat in int which;
+            void main() {
+                if (gl_FrontFacing != (which == 0)) discard;
+                gl_FragColor = vec4(1.0);
+            }
+            """;
     private static final int COUNT = 12 * 24;
+    private static final int INDICES = COUNT / 4 * 12;
     private final FloatBuffer rows = BufferUtils.createFloatBuffer(12 * 12);
     private final FloatBuffer vertices = BufferUtils.createFloatBuffer(COUNT * 4);
     private final PartPose pose = new PartPose();
@@ -33,7 +45,8 @@ final class GpuStencil {
     private final Mesh[] meshes = {new Mesh(), new Mesh()};
     private ContextCapabilities context;
     private int program, uniform;
-    private boolean reported, ordered;
+    private boolean reported, ordered, instanced;
+    private float compiledOutline;
 
     static final class Mesh {
         ModelPlayer model;
@@ -88,19 +101,35 @@ final class GpuStencil {
         if (current != context) {
             context = current;
             ordered = current.OpenGL40 && RenderOptions.GPU_OBSERVE;
+            instanced = ordered && RenderOptions.INSTANCED_MASK;
             program = 0;
             for (Mesh mesh : meshes) mesh.model = null;
         }
         Mesh mesh = meshes[0].model == null || meshes[0].model == model ? meshes[0] : meshes[1];
 
         if (!prepare(model, sneak ? 0.2F : 0, scale, mesh)) return false;
-        if (program == 0) compile();
+        if (program == 0) compile(outline);
+        if (instanced && outline != compiledOutline) return false;
         int oldVao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
         try {
             if (mesh.model == null) upload(mesh, model);
             GL30.glBindVertexArray(mesh.vao);
             GL20.glUseProgram(program);
             GL20.glUniform4(uniform, rows);
+            if (instanced) {
+                // The caller already set the outline reference for both faces.
+                GL20.glStencilFuncSeparate(GL11.GL_BACK, GL11.GL_ALWAYS, fillRef, 0xFF);
+                try {
+                    GL31.glDrawElementsInstanced(GL11.GL_TRIANGLES, INDICES, GL11.GL_UNSIGNED_SHORT, 0L, 2);
+                } finally {
+                    GL11.glStencilFunc(GL11.GL_ALWAYS, fillRef, 0xFF);
+                }
+                if (!reported) {
+                    reported = true;
+                    OptimalZoneMod.log("[ATW Overlay] GPU player stencil, instanced outline and fill");
+                }
+                return true;
+            }
             GlStateManager.pushMatrix();
             try {
                 GlStateManager.scale(outline, outline, outline);
@@ -123,6 +152,7 @@ final class GpuStencil {
 
     private void upload(Mesh mesh, ModelPlayer model) {
         int oldBuffer = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING);
+        int ebo = 0;
         try {
             mesh.vao = GL30.glGenVertexArrays();
             mesh.vbo = GL15.glGenBuffers();
@@ -134,17 +164,51 @@ final class GpuStencil {
                 throw new IllegalStateException("stencil mesh upload");
             GL11.glVertexPointer(4, GL11.GL_FLOAT, 0, 0L);
             GL11.glEnableClientState(GL11.GL_VERTEX_ARRAY);
+            if (instanced) {
+                ebo = GL15.glGenBuffers();
+                if (ebo == 0) throw new IllegalStateException("stencil index allocation");
+                GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, ebo);
+                GL15.glBufferData(GL15.GL_ELEMENT_ARRAY_BUFFER, indices(), GL15.GL_STATIC_DRAW);
+                if (GL15.glGetBufferParameteri(GL15.GL_ELEMENT_ARRAY_BUFFER, GL15.GL_BUFFER_SIZE)
+                        != INDICES * Short.BYTES) throw new IllegalStateException("stencil index upload");
+            }
             mesh.model = model;
         } finally {
             GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, oldBuffer);
+            if (ebo != 0) {
+                // Only the mesh VAO should retain the index storage.
+                GL30.glBindVertexArray(0);
+                GL15.glDeleteBuffers(ebo);
+            }
+            if (mesh.model == null) {
+                if (mesh.vao != 0) GL30.glDeleteVertexArrays(mesh.vao);
+                if (mesh.vbo != 0) GL15.glDeleteBuffers(mesh.vbo);
+            }
         }
     }
 
-    private void compile() {
+    static ShortBuffer indices() {
+        ShortBuffer indices = BufferUtils.createShortBuffer(INDICES);
+        int[] corners = {0,1,3, 1,2,3, 0,3,1, 1,3,2};
+        for (int q = 0; q < COUNT; q += 4)
+            for (int corner : corners) indices.put((short)(q + corner));
+        return indices.flip();
+    }
+
+    private void compile(float outline) {
         int shader = GL20.glCreateShader(GL20.GL_VERTEX_SHADER);
+        int fragment = instanced ? GL20.glCreateShader(GL20.GL_FRAGMENT_SHADER) : 0;
         int candidate = GL20.glCreateProgram();
         try {
-            GL20.glShaderSource(shader, ordered ? GpuSkin.MASK : VERTEX);
+            if (instanced) {
+                GL20.glShaderSource(fragment, FRAGMENT);
+                GL20.glCompileShader(fragment);
+                if (GL20.glGetShaderi(fragment, GL20.GL_COMPILE_STATUS) == 0)
+                    throw new IllegalStateException(GL20.glGetShaderInfoLog(fragment, 512));
+                GL20.glAttachShader(candidate, fragment);
+                compiledOutline = outline;
+            }
+            GL20.glShaderSource(shader, instanced ? GpuSkin.instancedMask(outline) : ordered ? GpuSkin.MASK : VERTEX);
             GL20.glCompileShader(shader);
             if (GL20.glGetShaderi(shader, GL20.GL_COMPILE_STATUS) == 0)
                 throw new IllegalStateException(GL20.glGetShaderInfoLog(shader, 512));
@@ -156,6 +220,7 @@ final class GpuStencil {
             if (uniform < 0) throw new IllegalStateException("missing pose uniform");
             program = candidate;
         } finally {
+            if (fragment != 0) GL20.glDeleteShader(fragment);
             if (program == 0) GL20.glDeleteProgram(candidate);
             GL20.glDeleteShader(shader);
         }
