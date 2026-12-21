@@ -10,6 +10,7 @@
 #include <vector>
 
 namespace RenderCore {
+constexpr int clientPending = -2;
 constexpr DWORD_PTR all = 0xffff;
 constexpr DWORD_PTR client = 1u << 6;
 
@@ -105,7 +106,9 @@ inline int apply(HANDLE game, DWORD_PTR core) {
         }
     } while (Thread32Next(snapshot.get(), &entry));
 
-    if (!renderer || WaitForSingleObject(game, 0) != WAIT_TIMEOUT
+    if (!renderer)
+        return clientPending;
+    if (WaitForSingleObject(game, 0) != WAIT_TIMEOUT
             || !SetThreadAffinityMask(renderer.get(), client))
         return -1;
     int moved = 0;

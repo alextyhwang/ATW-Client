@@ -17,8 +17,9 @@ and runs on Java 17 with Weave 1.4.1.
 
 - `atw-launch.exe` signs in with Microsoft and starts the game.
 - `atw-config.exe` edits settings and manages the saved account.
-- [Lunar on Vulkan](docs/VULKAN.md#lunar-and-weave-on-windows) is an optional
-  Windows experiment that keeps the same Lunar core, OptiFine and Weave mods.
+- The standard Windows x64 package runs [Lunar on Vulkan](docs/VULKAN.md#lunar-and-weave-on-windows)
+  through Mesa Zink. It keeps OptiFine and the Weave mods in the same client.
+  Use the bundled Java runtime and a Vulkan-capable driver.
 
 ## Screenshots
 
@@ -51,7 +52,7 @@ and runs on Java 17 with Weave 1.4.1.
 | NoHitDelay | Removes the 10-tick delay after a missed click |
 | [Safe Walk](weave-mods/atw-safe-walk/README.md) | Press K to stop walking over ledges. Jump to leave a block. Starts off |
 | [Audio Follow](weave-mods/atw-audio-follow/README.md) | Optional Windows sound reload when the output device disconnects or AirSwitch signals a change |
-| [Render Boost](weave-mods/atw-render-boost/README.md) | Name parse cache (on by default), a frame benchmark, and optional experiments that stay off |
+| [Render Boost](weave-mods/atw-render-boost/README.md) | Caches parsed names and particle lighting, batches particle vertices and measures frame times on request |
 | [Rebrand](weave-mods/atw-rebrand/README.md) | Puts the ATW logo in the game menus without touching your resource packs |
 | [Dispatch](weave-mods/atw-event-dispatch/README.md) | Optional event-dispatch experiment; off and not in the default build |
 
@@ -64,7 +65,19 @@ to switch from the default Diorama lighting to classic terrain.
 ![After rotating](branding/screenshots/atw-minimap-diorama-rotation.png)
 ![Forest](branding/screenshots/atw-minimap-diorama-forest.png)
 
+The angled minimap keeps the real height of buildings. It samples the top
+two solid layers and the air below them, so a floating platform ends above
+the void. When indoors, a local cutout reveals the floor.
+
 Each of these measurements comes from a separate test.
+
+- [Windows Lunar benchmarks](docs/VULKAN.md#uncapped-bed-wars-lobby-and-rejoin)
+  on the RTX 4070 with a Ryzen 7 7800X3D reached 374.5 FPS on a direct
+  Hypixel Bed Wars lobby join and 192.5 FPS after returning from idle.
+  Both used 70 warmed seconds at 1440p with players visible. Three
+  [offline runs on the standard launcher](docs/VULKAN.md#standard-launcher-verification)
+  averaged 351.0 FPS with 80 simulated players and 2,000 particles.
+  The launcher keeps your driver frame cap intact.
 
 - The name parse cache raised average FPS from 473 to 532 (+12.6%) in moving
   Bed Wars Practice tests at windowed 2560x1421.
@@ -92,8 +105,8 @@ and what has been tested.
 ## Status
 
 The 2026-11-02 tests passed sign-in, account retention, relaunch and Bed Wars
-Practice joins, with both normal and fresh settings. Hypixel still disconnects
-on BLACKBOX; it joined on Alayna's PC on the same network.
+Practice joins, with both normal and fresh settings. The December 21 Windows tests joined the Hypixel Bed Wars lobby
+on BLACKBOX. Performance in a full match still needs qualification.
 [Portability status](PORTABILITY_TODO.md) lists the remaining checks, and the
 [documentation map](docs/README.md) points to task-specific guides and the
 dated test evidence.
@@ -101,7 +114,7 @@ dated test evidence.
 ## Build
 
 You need Windows, CMake 3.21+, a C++17 toolchain that works with Qt 5 or 6, Qt
-Core/Gui/Widgets/Svg/Network, and a Java 17 JDK. The public source doesn't
+Core/Gui/Widgets/Svg/Network, a Java 17 JDK, Python 3.12 and 7-Zip. The public source doesn't
 include the private Lunar/Minecraft payload, so packaging needs a working local
 installation.
 
@@ -127,7 +140,8 @@ Add your own Qt and compiler generator options when configuring a fresh tree.
   runtime package, not a reusable CMake tree. Avoid relocated CMake caches.
 - CMake deploys Qt on Windows. To refresh the existing package, close the game
   and launchers, back up its two executables, then copy verified replacements
-  from the CMake tree. Keep the package's data, settings and accounts.
+  from the CMake tree. Also [stage the verified Mesa DLLs](docs/PORTABLE.md#building-and-publishing).
+  Keep the package's data, settings and accounts.
 - The legacy `atw-client` and `atw-test-exe` targets need
   `-DATW_BUILD_LEGACY_TARGETS=ON` and don't ship by default. The legacy
   test-bundle script is not the portable release workflow.

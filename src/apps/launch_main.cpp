@@ -313,12 +313,6 @@ int main(int argc, char *argv[]) {
     QCommandLineOption offlineOption("offline",
         QCoreApplication::translate("offline", "Start offline without signing in"));
     parser.addOption(offlineOption);
-    QCommandLineOption vulkanOption("vulkan", QStringLiteral("Launch the separate ATW Vulkan profile"));
-    parser.addOption(vulkanOption);
-#ifdef Q_OS_WIN
-    QCommandLineOption lunarVulkanOption("lunar-vulkan", QStringLiteral("Run Lunar and Weave with the optional Mesa Zink runtime"));
-    parser.addOption(lunarVulkanOption);
-#endif
 
     QCommandLineOption authSelfTestOption("auth-selftest",
         QCoreApplication::translate("authSelfTest", "Check Microsoft sign-in endpoints and exit"));
@@ -373,28 +367,6 @@ int main(int argc, char *argv[]) {
     config.gameVersion = QStringLiteral("1.8.9");
     config.modLoader = QStringLiteral("Optifine");
     config.keepMemorySame = true;
-#ifdef Q_OS_WIN
-    if (parser.isSet(lunarVulkanOption)) {
-        if (parser.isSet(vulkanOption)) {
-            qCritical("Choose one Vulkan profile.");
-            return 2;
-        }
-        const QDir bin(QDir(FS::getPackageRoot()).filePath(QStringLiteral("runtime/java-zink/bin")));
-        for (const auto &file : {"ATW Client.exe", "opengl32.dll", "libgallium_wgl.dll"}) {
-            if (!QFileInfo(bin.filePath(QString::fromLatin1(file))).isFile()) {
-                qCritical("Run the ATW Lunar Vulkan setup before using --lunar-vulkan.");
-                return 2;
-            }
-        }
-        // Session-only. Let the original launcher, settings, account gate and Weave
-        // load exactly as usual. No driver changes in the default Java directory.
-        config.useCustomJre = true;
-        config.customJrePath = bin.filePath(QStringLiteral("ATW Client.exe"));
-        qputenv("GALLIUM_DRIVER", "zink");
-        qputenv("MESA_LOADER_DRIVER_OVERRIDE", "zink");
-        qputenv("VK_LOADER_DRIVERS_SELECT", "nv*");
-    }
-#endif
 
     if (parser.isSet(xmsOption))
         config.initialMemory = parser.value(xmsOption).toInt();
@@ -404,11 +376,6 @@ int main(int argc, char *argv[]) {
         config.initialMemory = config.maximumMemory;
 
     OfflineLauncher launcher(config, parser.isSet(assetIndexOption), parser.value(assetIndexOption), &app);
-#ifdef Q_OS_WIN
-    if (parser.isSet(lunarVulkanOption) && qgetenv("ATW_RENDER_CORE") != "0")
-        QObject::connect(&launcher, &OfflineLauncher::processStarted,
-                         &launcher, &OfflineLauncher::scheduleRenderCore);
-#endif
     QObject::connect(&launcher, &OfflineLauncher::error, [&app](const QString& message) {
         QDir().mkpath(FS::getLunarLogsPath());
         QFile logFile(FS::combinePaths(FS::getLunarLogsPath(), QStringLiteral("main.log")));
@@ -420,9 +387,9 @@ int main(int argc, char *argv[]) {
     });
     QObject::connect(&launcher, &OfflineLauncher::processFinished, &app, &QCoreApplication::quit);
 
-    auto startGame = [&app, &launcher, vulkan = parser.isSet(vulkanOption)](bool offline) {
+    auto startGame = [&app, &launcher](bool offline) {
         launcher.setOfflineMode(offline);
-        if (!(vulkan ? launcher.launchVulkan() : launcher.launch()))
+        if (!launcher.launch())
             app.exit(1);
     };
 

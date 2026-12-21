@@ -30,11 +30,11 @@ for the frame budget counts, current Vulkan evidence and Metal test path.
 - [Crowded scene](docs/VULKAN.md#crowded-lunar-scene) with 80 local players:
   reuse the hidden-player stencil mask, batch map heads, resolve player colors
   once per client tick and skip redundant active chunk squares.
-- The optional Windows Lunar Vulkan launcher now batches player stencil
+- The Windows launcher uses Mesa Zink by default. It batches player stencil
   geometry, packs standard particle vertices and accelerates texture reads.
   [Offline 1440p stress test](docs/VULKAN.md#particle-and-crowd-stress-test)
   with 80 players and 2,000 particles measured 184.0 to 220.2 FPS with the
-  final jars. Ordinary launches default to the original rendering paths.
+  earlier jars. The later combined tests below include additional changes.
 - LevelHead caches label text and reuses the sidebar check within a frame.
   The combined [Hypixel retest](docs/VULKAN.md#live-retest-with-the-zink-defaults)
   measured 235.3 FPS over 100 warmed seconds at 1440p with a 237 FPS cap.
@@ -50,14 +50,16 @@ for the frame budget counts, current Vulkan evidence and Metal test path.
   colors and two shortcuts for Lunar nametags. On the measured Windows
   Ryzen 7 7800X3D, the Vulkan launcher also moves game workers off the
   client thread's core. Other CPU models keep their prior scheduling.
-  The offline test averages **362.7 FPS** with 80 simulated players
-  and 2,000 particles per frame at 1440p. Some frames exceed 2.778 ms.
+  The earlier offline test averaged **362.7 FPS** with 80 simulated players
+  and 2,000 particles per frame at 1440p. [Three runs with the standard
+  launcher](docs/VULKAN.md#standard-launcher-verification) averaged **351.0 FPS**.
+  In the latter series 20.6% of frames exceeded 2.778 ms.
   The [live Bed Wars test](docs/VULKAN.md#uncapped-bed-wars-lobby-and-rejoin)
   with the corrected map averaged 374.5 FPS on direct join and 192.5 FPS
   after returning from the idle room. Both samples lasted 70 warmed seconds
   with players visible. The regular 237 FPS limit remains intact.
 
-## Experiments remain OFF
+## Other experiments and historical controls
 
 The [360 FPS investigation](docs/VULKAN.md#360-fps-investigation) measured
 the same 80 loaded players at different camera angles with a temporary
@@ -71,15 +73,16 @@ name preparation, synchronous dispatch and trajectory preparation are optional
 experiments. Local screens did not establish additional gains. Nameprep and
 dispatch passed limited live admission; active bow/pearl trajectory coverage
 remains pending. Use [testing controls](docs/PVP_EXPERIMENT_TESTING.md) and the
-linked reports before touching these paths. The [Lunar Vulkan option](docs/VULKAN.md)
+linked reports before touching these paths. The [Windows Vulkan runtime](docs/VULKAN.md)
 uses the same profile and Weave jars through a private Mesa Zink runtime.
 
 ## Latest package checks
 
 Microsoft sign-in, Lunar account retention and Bedwars Practice joins passed
 on BLACKBOX with both normal and fresh Minecraft settings. A later Hypixel
-session succeeded with the November package on December 20. The unified
-package and different-network coverage remain open.
+session succeeded with the November package on December 20. The standard
+Windows package passed full release verification and offline world tests.
+Live play with this exact launcher and different-network coverage remain open.
 The fresh-settings FPS sample was VSync-capped, not an optimization comparison.
 See [2026-11-02 test](docs/PORTABLE_SMOKE_TEST_20261102.md) and
 [portability status](PORTABILITY_TODO.md).

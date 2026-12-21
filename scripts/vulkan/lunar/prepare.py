@@ -1,11 +1,12 @@
-"""Install the optional per-application Mesa runtime in a Windows ATW package."""
+"""Stage verified x64 Mesa libraries in the game runtime, never in system Java."""
 import argparse
 import hashlib
 import os
-from pathlib import Path
 import shutil
+import stat
 import subprocess
 import tempfile
+from pathlib import Path
 from urllib.request import urlopen
 
 
@@ -16,7 +17,6 @@ DLLS = {
     "opengl32.dll": "3dee2306041540295002b30bb483ef6f48e34560426ce4d0eb56775e7c81fb87",
     "libgallium_wgl.dll": "147042aa7180b59697a026632c6e69f0a041a74d041a68332d281f787435f4cf",
 }
-DEFAULT_LAUNCHER = Path(__file__).resolve().parents[3] / "cmake-build-weave141/atw-launch.exe"
 
 
 def check(path, digest):
@@ -36,56 +36,49 @@ def extract(work):
     return work
 
 
-def link_or_copy(src, dst):
-    try:
-        os.link(src, dst)
-    except OSError:
-        shutil.copy2(src, dst)
+def reject_link(path):
+    # Avoid following junctions or writing through a driver symlink.
+    if path.is_symlink() or getattr(path.lstat(), "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+        raise ValueError(f"Unexpected runtime link: {path}")
 
 
-def install(package, launcher, mesa=None):
+def install(package, mesa=None):
     package = package.resolve(strict=True)
-    runtime = package / "runtime"
-    java = runtime / "java"
-    target = runtime / "java-zink"
-    exe = package / "atw-lunar-vulkan.exe"
-    cmd = package / "Start ATW Lunar Vulkan.cmd"
-    for path in (package / "atw-launch.exe", java / "bin/ATW Client.exe", launcher):
-        if not path.is_file():
-            raise FileNotFoundError(path)
-    for path in (target, exe, cmd, *(java / "bin" / name for name in DLLS)):
-        if os.path.lexists(path):
-            raise FileExistsError(path)
-    for path in (runtime, java, *java.rglob("*")):
-        if path.is_symlink() or path.is_junction():
-            raise ValueError(f"Unexpected link in bundled runtime: {path}")
-    with tempfile.TemporaryDirectory(dir=runtime) as tmp:
+    java = package / "runtime/java"
+    dest = java / "bin"
+    for path in (java.parent, java, dest, dest / "ATW Client.exe"):
+        reject_link(path)
+    if not (dest / "ATW Client.exe").is_file():
+        raise FileNotFoundError("Build the bundled ATW Java executable first")
+
+    missing = []
+    for name, digest in DLLS.items():
+        target = dest / name
+        if os.path.lexists(target):
+            reject_link(target)
+            check(target, digest)
+        else:
+            missing.append(name)
+    if not missing:
+        return
+
+    with tempfile.TemporaryDirectory(dir=java) as tmp:
         work = Path(tmp)
-        mesa = mesa or extract(work)
-        staged = work / target.name
-        shutil.copytree(java, staged, copy_function=link_or_copy)
-        for name, digest in DLLS.items():
-            dll = staged / "bin" / name
-            shutil.copyfile(mesa / name, dll)
-            check(dll, digest)
-        (staged / "ATW-Zink.txt").write_text(
-            f"Mesa Zink {VERSION} for Windows x64, packaged by pal1000\n{URL}\n"
-            "https://docs.mesa3d.org/license.html\nPrivate local experiment. "
-            "Java files may share storage with runtime/java. Do not edit them.\n")
-        shutil.copyfile(launcher, work / exe.name)
-        (work / cmd.name).write_text(
-            '@echo off\ncd /d "%~dp0"\n"%~dp0atw-lunar-vulkan.exe" --lunar-vulkan %*\n',
-            encoding="ascii", newline="\r\n")
-        staged.rename(target)
-        (work / exe.name).rename(exe)
-        (work / cmd.name).rename(cmd)
-    print(f"Installed {cmd}")
+        source = mesa or extract(work)
+        # Validate every missing file before installing either. A second build
+        # may safely finish a partial install, but never overwrites a foreign DLL.
+        for name in missing:
+            if source != work:
+                shutil.copyfile(source / name, work / name)
+            check(work / name, DLLS[name])
+        for name in missing:
+            (work / name).rename(dest / name)
+    print(f"Installed Mesa Zink {VERSION} in {dest}")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("package", type=Path)
-    parser.add_argument("--launcher", type=Path, default=DEFAULT_LAUNCHER)
-    parser.add_argument("--mesa", type=Path, help="Directory with the two pre-extracted x64 DLLs")
+    parser.add_argument("--mesa", type=Path, help="Offline source of both verified x64 DLLs")
     args = parser.parse_args()
-    install(args.package, args.launcher, args.mesa)
+    install(args.package, args.mesa)

@@ -1,6 +1,17 @@
 # Package size audit
 
-## Unified Windows package
+## Windows with Zink, December 21
+
+The full account-free package has 1,694 files totaling 681,136,343 bytes
+(649.6 MiB before compression). The two Mesa DLLs contribute 61,868,544
+bytes in the existing Java runtime. The test process loaded both from
+that directory. The export passed full release verification with all
+734 indexed assets, nine Weave mods and the 3,113-file ATW pack. A scratch
+copy failed verification as expected with a driver removed, a driver
+modified and an obsolete launcher added in separate checks.
+See [standard launcher verification](VULKAN.md#standard-launcher-verification).
+
+## Unified Windows package, December 20
 
 The full December 20 export contains 1,692 files (619,092,140 bytes).
 The standard ZIP is 388,513,545 bytes and solid 7z is 337,855,915 bytes.

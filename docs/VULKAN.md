@@ -2,46 +2,124 @@
 
 ## Lunar and Weave on Windows
 
-Use **Start ATW Lunar Vulkan.cmd** in the existing ATW package. The launcher
-runs the same account gate, Lunar core, OptiFine, Weave 1.4.1, resource packs,
-settings and saves. [Mesa Zink](https://docs.mesa3d.org/drivers/zink.html)
-translates the existing desktop OpenGL calls into Vulkan. This keeps the
-Lunar rendering hooks in place. No Fabric or additional gameplay mod is
-needed. The normal shortcut still uses the original Java directory and driver.
+Windows x64 uses **atw-launch.exe** and the packaged Java 17 runtime.
+Launch from **Start ATW.cmd**, the configuration window or the executable.
+All three use the same sign-in, Lunar 1.8.9, OptiFine, Weave 1.4.1,
+resource packs, settings and saves. For offline play use
+`atw-launch.exe --offline`. No graphics switch is needed.
 
-On the tested Windows Ryzen 7 7800X3D with eight physical cores and
-16 logical processors, the Lunar Vulkan launcher assigns the Java
-`Client thread` to logical CPU 6. It moves unrestricted game workers
-off that physical core and its SMT sibling. The two startup passes
-use the OS topology and the launched child's handle. They leave other
-processes, power plans and global CPU settings alone. A different CPU,
-an unexpected layout or an already restricted process keeps Windows
-scheduling. Look for `[RenderCore]` in the launcher log. Set
-`ATW_RENDER_CORE=0` before launch to disable both passes.
+[Mesa Zink](https://docs.mesa3d.org/drivers/zink.html) translates the
+OpenGL commands that Lunar and the mods already issue into Vulkan.
+The game process gets `GALLIUM_DRIVER=zink` and
+`MESA_LOADER_DRIVER_OVERRIDE=zink`. On PCs with an enumerated NVIDIA
+adapter it also gets `VK_LOADER_DRIVERS_SELECT=nv*` to avoid the integrated
+GPU. Other systems use the loader's device selection. Only the NVIDIA
+RTX 4070 has been qualified here. Use a current Vulkan driver.
 
-This option targets Windows x64 with NVIDIA Vulkan. Build `atw-launch` first.
-Setup uses Python 3.12 and 7-Zip, verifies the [Mesa Windows release](https://github.com/pal1000/mesa-dist-win/releases/tag/26.3.2)
-and both extracted DLLs, and refuses to overwrite existing files.
+These variables apply only to bundled game Java. A user-selected external
+JRE stays outside this setup. Qt, system Java, the macOS renderer and
+global graphics settings are unchanged. The launcher never removes a
+driver cap. The 360 FPS target describes the average during a benchmark.
+
+### Scheduling on Windows
+
+On the tested Ryzen 7 7800X3D with eight physical cores and 16 logical
+processors, the launcher assigns the Java `Client thread` to logical
+CPU 6. It moves unrestricted game workers off that physical core,
+including the SMT sibling. It checks the OS topology, the child process
+handle and the thread owner before changing affinity. Different CPUs,
+unexpected layouts and restricted processes keep their scheduling.
+
+The first pass runs 16 seconds after game startup. If the thread has
+not appeared yet, the launcher retries every five seconds up to 20 times.
+One final pass 19 seconds after the first success covers late workers.
+The timer stops after that pass or when the child exits. Set
+`ATW_RENDER_CORE=0` before launch to skip scheduling.
+
+### Build, verify and upgrade
+
+Windows builds use Python 3.12 and 7-Zip to fetch the
+[Mesa 26.3.2 x64 MSVC release](https://github.com/pal1000/mesa-dist-win/releases/tag/26.3.2).
+The build verifies the archive before extraction and SHA-256 of both
+DLLs before installation. For offline builds set the CMake cache variable
+`ATW_MESA_DIR` to a directory containing the two extracted files. The
+same file checks apply. Rebuilding a complete runtime needs no download.
 
 ```powershell
-cmake --build cmake-build-weave141 --target atw-launch
-python -B scripts/vulkan/lunar/test_prepare.py
-python -B scripts/vulkan/lunar/prepare.py <private-package-directory>
+python -B -m unittest discover -s scripts/vulkan/lunar -p "test*.py"
+cmake --build cmake-build-weave141 --target atw-launch atw-config
 ```
 
-Use `--mesa <directory>` to supply the verified x64 DLLs locally. Setup adds
-`runtime/java-zink`, `atw-lunar-vulkan.exe` and the command file. It shares
-unchanged Java files using hard links where supported, adding about 60 MiB
-on NTFS. A filesystem without links needs another copy of Java. Do not edit
-shared runtime files. Remove only those three additions with the game closed
-to uninstall, or before refreshing the Java runtime. Keep the experiment out
-of release archives. The original driver and system Java stay untouched.
+Follow the [portable build instructions](PORTABLE.md#building-and-publishing)
+to refresh the private seed. The only renderer binaries are
+`runtime/java/bin/opengl32.dll` and `runtime/java/bin/libgallium_wgl.dll`.
+Together they add about 59 MiB. A missing DLL blocks bundled play.
+An unexpected hash blocks setup or release verification. Restore a known
+good pair from a verified build. Never replace files in Windows System32.
 
-Launch with `atw-lunar-vulkan.exe --lunar-vulkan` or the command file.
-The NVIDIA loader filter applies for this launch only. Confirm OptiFine's
-renderer line in `logs/launcher/renderer.log` contains both `zink Vulkan`
-and the expected NVIDIA GPU. If it fails, use the ordinary shortcut.
-The old `--vulkan` switch selects an independent game and cannot load Weave.
+When upgrading an older private installation, close ATW, back up the
+launcher, runtime and shortcuts, and refresh the standard executable
+and bundled driver pair together. Keep the existing private home,
+configuration and account. Retarget shortcuts to `atw-launch.exe`
+without a renderer flag. Retire the old `runtime/java-zink` directory,
+`atw-lunar-vulkan.exe` and `Start ATW Lunar Vulkan.cmd` after checking the
+new launch. Move the directory as a unit because it can contain hard
+links to the main Java runtime. Restore the matching launcher, runtime
+and shortcut together if reverting.
+
+Check `logs/launcher/renderer.log` locally for `zink Vulkan` and the
+expected GPU. Look for `[RenderCore]` in `logs/launcher/main.log` on a
+matching CPU. The [performance summary](../ATW_RENDER_BOOST.md)
+links the individual changes, opt-outs and measurements. See the
+[live lobby comparison](#uncapped-bed-wars-lobby-and-rejoin) for the
+difference between an initial join and a return from idle.
+
+### What runs by default
+
+| Area | Active behavior | Implementation history |
+| --- | --- | --- |
+| Player models and outlines | Compatible skins use a static GPU mesh. Instanced stencils preserve the through-wall outline. Unusual models still use Lunar's draw calls. | `6adb037`, `f76e996`, `1d95fbc`, `3b33a83` |
+| Names and colors | Reuse sidebar checks, label widths and immutable text conversions. Resolve player colors on the GPU. | `81234cf`, `f76e996`, `419935c` |
+| World and particles | Skip repeated chunk insertions, group billboard vertices, reuse light within a pass and accelerate texture reads. | `a4b7db9`, `d1b6a4c`, `6adb037`, `419935c` |
+| Minimap | Draw outside the cached HUD. Show full-height buildings, an indoor cutaway and gaps beneath platforms. | `69f1f63`, `471584b`, `0611673`, `50750d3` |
+
+The [Overlay notes](../weave-mods/optimal-zone/docs/RENDERING.md)
+describe model eligibility and visual checks. [Render Boost](../weave-mods/atw-render-boost/README.md#windows-lunar-vulkan)
+lists the diagnostic switches. The [lab probe](../scripts/vulkan/lunar/Probe.java)
+checks the full workload each frame and stays out of the release.
+
+### Standard launcher verification
+
+On December 21, 2026 a disposable copy of the full Windows package ran
+`atw-launch.exe --offline` on a Ryzen 7 7800X3D and RTX 4070. The game
+loaded both Mesa DLLs from `runtime/java/bin` and reported Zink on NVIDIA
+Vulkan 1.4. Each run used normal priority, 2560 × 1440, 12 chunks, the ATW
+pack and nine mods plus the probe. The [front workload](#particle-and-crowd-stress-test)
+rendered 80 simulated players and 2,000 billboards per frame for 30 seconds
+after 15 seconds of warmup. The temporary driver override applied only
+to the test executable. The original global 237 FPS cap and sync settings
+were verified after testing.
+
+| Run | Frames | FPS | p50 ms | p95 ms | p99 ms | Over 2.778 ms | Over 4.167 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Cold start before retry | 10,585 | 352.8 | 2.635 | 4.134 | 4.836 | 2,737 | 490 |
+| Cold start with retry | 10,760 | 358.7 | 2.641 | 4.123 | 4.690 | 1,407 | 466 |
+| Repeat | 10,166 | 338.8 | 2.684 | 4.471 | 5.765 | 3,309 | 783 |
+| Repeat | 10,667 | 355.6 | 2.647 | 4.207 | 4.774 | 1,807 | 576 |
+
+On the first cold start the client thread appeared after both scheduled
+checks. With the retry, all three launches confirmed CPU 6. The three
+runs pooled **31,593 frames at 351.0 FPS**, with 20.6% over the 360 FPS
+budget and 5.8% over the 240 FPS budget. The earlier [362.7 FPS series](research/PLAYER_RENDERING_360.md#production-runs-at-1440p)
+used a previous launcher. These independent launches show variability
+and cannot isolate the scheduling change. They measure client loops.
+Displayed frames and live multiplayer on this exact launcher remain untested.
+
+## Measurement history
+
+The following experiments used earlier launchers unless explicitly
+marked otherwise. The native OpenGL and separate Zink launch commands
+in historical results have been retired.
 
 ### RTX 4070 Lunar camera test
 
@@ -58,20 +136,19 @@ OptiFine, Weave and the nine intended mod jars matched by SHA-256.
 
 Map queries include the warmup. Zink improved the tail in this pair, while
 the median was slightly slower. Neither held 4.167 ms. One pair does not
-establish a reliable win. Leave the usual launch path intact pending repeated
-foreground and crowded multiplayer tests. Each mode also had one failed
+establish a reliable win. Later tests added the crowded multiplayer workload. Each mode also had one failed
 Weave bootstrap before mod discovery with the previously observed
 [`Long$LongCache` error](NAME_PARSE_PERFORMANCE.md). Both retries succeeded
 unchanged. Offline startup and rendering do not qualify multiplayer features.
 
-### Repeat the Lunar comparison
+### Repeat the Lunar workload
 
 Use only an account-free disposable copy. Build Overlay, run
 `scripts/vulkan/lunar/build_probe.ps1` in PowerShell 7, and place
 `build/vk-lab/ATWLab.jar` in that copy's private Weave mods directory.
 Provide a throwaway local save named `vulkanmod_test`. Set
 `ATW_LAB_DISPOSABLE=1`, `ATW_LAB_ROTATE=1` and `ALSOFT_DRIVERS=null`
-only in the child environment. Use `--offline` for both launches. Never
+only in the child environment. Start `atw-launch.exe --offline`. Never
 install the probe in a real profile. It changes camera, time and settings,
 then exits. Copy the Windows options file byte-for-byte to preserve the
 pack's section signs. Check `ATWpack=true`, resolution and chunk distance.
@@ -241,6 +318,12 @@ both maps. Player counts, skins, cosmetics, particles, the hotbar and
 the view differed between connections. These runs cannot attribute the
 speed difference to the map or establish a match result.
 
+Loading chunks and rebuilding the player roster could explain an initial
+hitch. After discarding the first ten seconds, the next seven ten-second
+windows on return averaged 189.2, 192.8, 194.4, 186.3, 194.2, 195.4 and
+195.5 FPS. That slowdown lasted through the sample. The measurements
+do not show whether chunk uploads or player loading were still active.
+
 A separate 30-second diagnostic during a return with the prior map
 captured 572 client-thread execution and native samples. Of these, 292
 included entity rendering, 137 included name rendering, 71 included
@@ -285,8 +368,7 @@ The third change batches the two stencil draws for each eligible player.
 One streamed position buffer holds the transformed model faces. Lunar still
 owns the normal textured draw, equipment, cosmetics and labels. See the
 [model guards and fallback](../weave-mods/optimal-zone/docs/RENDERING.md).
-All three switches default on with the optional Zink launcher and off with
-the ordinary launcher. LevelHead stayed at its original version in this test.
+These three switches were enabled on Zink for this comparison. LevelHead stayed at its original version in this test.
 
 Each row covers a 30-second sweep after 15 seconds of warmup, at 2560 × 1440
 on the RTX 4070. The last two rows reverse the order using identical jars.
@@ -402,7 +484,7 @@ attributing the entire crowded-scene limit to display presentation.
 
 ## Independent Legacy Fabric experiment
 
-This experimental build uses [VulkanMod-LWJGL3-1.8.9 at 6873050](https://github.com/hopccne/VulkanMod-LWJGL3-1.8.9/tree/6873050bd0b3012780a268b908d04bc42abbcc04).
+The retired build used [VulkanMod-LWJGL3-1.8.9 at 6873050](https://github.com/hopccne/VulkanMod-LWJGL3-1.8.9/tree/6873050bd0b3012780a268b908d04bc42abbcc04).
 
 Original author: Héctor Octavio Piccone Pacheco
 
@@ -411,47 +493,14 @@ and attribution with the build. The source archive, remapped Minecraft game,
 ATW pack, assets and assembled packages stay private. Never upload them to the
 public source remote.
 
-## Scope
+The standalone Fabric prototype could not load Lunar or the Weave mods.
+Its separate launcher, native account handoff, build scripts and duplicate
+gameplay code have been retired. The prototype and original notices remain
+in the [historical source tree](https://github.com/alextyhwang/ATW-Client/tree/50750d3/scripts/vulkan).
+The measurements below concern that prototype only. The Apple silicon
+Lunar package still uses its own existing macOS rendering path.
 
-Legacy Fabric runs the named 1.8.9 game and LWJGL 3 renderer. Vulkan owns
-presentation. Upstream creates a hidden compatibility context for remaining
-GL calls. Windows selects the exact RTX 4070 in the generated argument file.
-Apple silicon uses MoltenVK and the same Java sources. The Mac launch script
-needs an arm64 Java 17 installation. Only staging has been checked on Windows.
-
-Right Shift opens settings. The minimap rotates a cached terrain texture
-each frame. M hides or shows it. K toggles Safe Walk, initially off.
-No Hit Delay changes the two miss penalties. FPS and ping share the upper
-right, with CPS centered. Singleplayer shows two dashes for ping.
-
-Weave jars cannot load directly. The map has a fixed scale and a limit of
-32 nearby player markers. Expanded view, Bedwars alerts, LevelHead, chams,
-trajectories and other Lunar features still need ports. Verify movement on
-edges, multiplayer markers and attack behavior before relying on them.
-The upstream AI, simulation and collision shortcuts are excluded.
-
-## Build from a clean private Windows seed
-
-Use Python 3.12, the repository JDK 17 and the configured Windows CMake tree.
-Use new output directories. The build checks its downloaded artifacts against
-the SHA-256 lock, compiles patched source in a temporary directory, checks
-the staging layout and optionally creates and CRC-checks each ZIP.
-
-```powershell
-cmake --build cmake-build-weave141 --target atw-launch
-$seed = 'releases/ATW-Portable-20261220-unified'
-python -B scripts/vulkan/build.py --seed $seed --target windows --out build/vk-lab/windows --zip
-python -B scripts/vulkan/build.py --seed $seed --target macos-arm64 --out build/vk-lab/mac --zip
-python -B scripts/vulkan/verify.py build/vk-lab/windows build/vk-lab/mac
-```
-
-Extract separately. On Windows run `Start ATW Vulkan.cmd` or use
-`atw-launch.exe --vulkan --offline`. The standard account gate passes the
-session token through a private pipe for online launches. Online play has
-not been tested. On the Mac run `Start ATW Vulkan.command` for offline play.
-Keep normal startup free of profiling and automated world loading.
-
-## RTX 4070 singleplayer observations
+### Archived RTX 4070 singleplayer observations
 
 Windows, December 20, 2026. The test used a hidden desktop, the same saved
 forest scene at 1600 × 900, eight chunks, ATW.zip, unlimited FPS, VSync
@@ -471,12 +520,10 @@ include waiting for presentation. They do not count displayed frames.
 The final runs followed a desktop focus change and several changes together,
 including indexing render-finished semaphores per swapchain image and
 uploading changed map strips. The improvement cannot be attributed to a
-single patch. Keep three requested images and Mailbox with Immediate and
-FIFO fallbacks. Neither mode held the 240 Hz budget. A matched Lunar
-comparison, foreground motion and crowded server tests remain outstanding.
+single patch. Neither mode held the 240 Hz budget.
 The [earlier GPU replay](benchmarks/RTX4070_VULKAN.md) measures a different workload.
 
-To repeat, use a disposable copy with a dedicated `vulkan/saves/vulkanmod_test`
+To reproduce the archived prototype only, use a disposable copy with a dedicated `vulkan/saves/vulkanmod_test`
 world. Prepend `-Dvulkanmod.autoworld=true` and `-Dvulkanmod.window=1600x900`
 on separate lines of `vulkan/launch.args`. AutoWorld changes camera and time.
 Use `-Datw.vulkan.present=immediate` for the alternate mode. Check the actual

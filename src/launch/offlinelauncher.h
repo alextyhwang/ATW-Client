@@ -17,10 +17,6 @@ public:
     explicit OfflineLauncher(const Config& config, const bool useCustomAssetIndex, const QString& customAssetIndex, QObject* parent = nullptr);
 
     bool launch();
-    bool launchVulkan();
-#ifdef Q_OS_WIN
-    void scheduleRenderCore();
-#endif
     // Skips accounts.json and starts with the offline "0" token.
     void setOfflineMode(bool offline) { offlineMode = offline; }
     bool isProcessRunning() const;
@@ -35,6 +31,9 @@ private slots:
     void onProcessFinished(int exitCode, QProcess::ExitStatus status);
 
 private:
+#ifdef Q_OS_WIN
+    void scheduleRenderCore();
+#endif
     static QString resolveJavaExecutable(const QString& path);
     static QString findJavaExecutable(const QString& gameVersion);
     static QStringList sanitizeJvmArgs(const QStringList& args, QStringList* removedArgs = nullptr);
