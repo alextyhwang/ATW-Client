@@ -283,15 +283,17 @@ Rendering details:
   Recompose the inverse footprint when a caster changes or disappears.
   This lighting stays fixed in world space as the terrain texture turns.
 - Store surface top in the alpha byte of both ring textures. Zero indicates
-  void or unloaded terrain. The top two build layers share the value 255.
-  Classic restores constant opacity with the texture combiner. Diorama uses
-  a compatibility fragment shader to traverse at most 32 cells per pixel,
-  shade the nearest visible wall and limit overhang over void. Restore the
+  void or unloaded terrain. At alpha 255 the low blue bit distinguishes
+  surface tops 255 and 256. Classic restores constant opacity with the
+  texture combiner. Diorama clips each ray to the populated cache square
+  before sampling the repeating texture. Its 186-cell traversal bound covers
+  the full diagonal height span at the finest terrain resolution. Shade
+  the nearest visible wall and limit overhang over void. Restore the
   previous program explicitly. No additional terrain draws or uploads are
   required for a turn. Height-only changes now dirty the affected texel.
 - Use the same MapProjection for terrain, heads, fireballs and base rings.
-  Preserve the first six blocks of relief, compress the remainder to 7%
-  and clamp at 200 blocks either side of interpolated player feet.
+  Project every block at the same vertical scale relative to interpolated
+  player feet, even when a roof extends beyond the HUD frame.
   Track occupied heights per ring as texels change so rays skip empty sky.
   Keep horizontal detection ranges and pin projected edge markers to the
   frame. On shader failure both terrain and markers must stay flat.
@@ -318,10 +320,13 @@ Rendering details:
 - Anchor the terrain texture to minimap sample coordinates, not whole Minecraft
   block coordinates. With non-integer zoom, block-centered anchoring causes the
   raster phase to alternate as the player crosses block boundaries.
-- Use chunk heightmaps and direct `ExtendedBlockStorage` access instead of deep
-  vertical world scans. Terrain pixels inspect the block footprint represented by their current zoom. Terrain surface selection must not depend on the local player's
-  current Y level; changing elevation should not switch the minimap to a
-  different vertical slice.
+- Use chunk heightmaps and direct `ExtendedBlockStorage` access. Classic
+  and outdoor Diorama use the highest surface regardless of player elevation.
+  Once per Diorama tick, check the loaded column above the player's head
+  for any non-air block. Under cover, sample up to floor(feet) + 1 within
+  roughly 10 blocks and keep foreground walls from obscuring the opening.
+  Refresh affected cells in each cache within its usual sampling budget.
+  Restore the previous footprint as the player moves or returns to open sky.
 - Keep terrain in repeat-wrapped 256 by 256 circular buffers. Movement reuses
   overlapping pixels and samples only newly exposed rows/columns. Upload only
   dirty rectangles with `TextureUtil.uploadTextureSub`; do not shift CPU buffers

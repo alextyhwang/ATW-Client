@@ -96,6 +96,52 @@ class MinimapTerrainTest {
         assertTrue(red(edge) < red(bridge));
     }
 
+    @Test void aRoofOpensOnlyAroundThePlayerAndRestoresAtTheDoor() throws Exception {
+        TerrainWorld room = allocate(TerrainWorld.class);
+        room.chunks = new Chunk[16];
+        Chunk chunk = room.chunks[0] = new Chunk(room, 0, 0);
+        ExtendedBlockStorage floor = new ExtendedBlockStorage(64, false);
+        ExtendedBlockStorage roof = new ExtendedBlockStorage(96, false);
+        chunk.getBlockStorageArray()[4] = floor;
+        chunk.getBlockStorageArray()[6] = roof;
+        for (int x = 0; x < 16; x++) {
+            floor.set(x, 0, 0, Blocks.stone.getDefaultState());
+            roof.set(x, 4, 0, Blocks.sand.getDefaultState());
+            chunk.getHeightMap()[x] = 101;
+        }
+        int slice = MinimapTerrainManager.indoorSlice(room, 0.25, 65, 0.25);
+        assertEquals(66, slice);
+        assertEquals(-1, MinimapTerrainManager.indoorSlice(room, 0.25, 101, 0.25));
+        assertEquals(-1, MinimapTerrainManager.indoorSlice(room, 0.25, 65, 1.25));
+        for (String name : new String[]{"normalCache", "expandedCache"}) {
+            Cache cache = new Cache(true, name);
+            cache.initialize.invoke(cache.target, room, 0, 0);
+            Method update = method(cache.type, "updateCutout", int.class);
+            Method sample = method(cache.type, "sampleTerrain", World.class, int.class, int.class, boolean.class);
+            sample.invoke(cache.target, room, 0, 0, true);
+            assertEquals(101, HeightRange.top(cache.color(0, 0)));
+            update.invoke(cache.target, slice);
+            cache.sample.invoke(cache.target, room, Long.MAX_VALUE, 225);
+            assertEquals(65, HeightRange.top(cache.color(0, 0)));
+            int outside = name.equals("normalCache") ? 8 : 6;
+            sample.invoke(cache.target, room, outside, 0, true);
+            assertEquals(101, HeightRange.top(cache.color(outside, 0)));
+            cache.move.invoke(cache.target, 1, 0);
+            update.invoke(cache.target, slice);
+            cache.sample.invoke(cache.target, room, Long.MAX_VALUE, 32);
+            assertEquals(65, HeightRange.top(cache.color(outside, 0)));
+            cache.move.invoke(cache.target, 0, 0);
+            update.invoke(cache.target, slice);
+            cache.sample.invoke(cache.target, room, Long.MAX_VALUE, 32);
+            assertEquals(101, HeightRange.top(cache.color(outside, 0)));
+            update.invoke(cache.target, -1);
+            cache.sample.invoke(cache.target, room, Long.MAX_VALUE, 225);
+            assertEquals(101, HeightRange.top(cache.color(0, 0)));
+        }
+        roof.set(0, 4, 0, Blocks.air.getDefaultState());
+        assertEquals(-1, MinimapTerrainManager.indoorSlice(room, 0.25, 65, 0.25));
+    }
+
     @Test void singleColumnBridgeWinsAndEqualHeightsKeepTheFirstColour() throws Exception {
         TerrainWorld scene = allocate(TerrainWorld.class);
         scene.chunks = new Chunk[16];

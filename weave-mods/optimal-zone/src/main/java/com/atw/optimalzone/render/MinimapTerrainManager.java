@@ -18,6 +18,7 @@ import org.lwjgl.opengl.GL13;
 
 import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.Locale;
 
 final class MinimapTerrainManager {
@@ -128,11 +129,11 @@ final class MinimapTerrainManager {
         expandedCache.reset();
     }
 
-    void tick(World world, double localX, double ignoredLocalY, double localZ, boolean expandedActive) {
-        tick(world, localX, ignoredLocalY, localZ, expandedActive, false);
+    void tick(World world, double localX, double localY, double localZ, boolean expandedActive) {
+        tick(world, localX, localY, localZ, expandedActive, false);
     }
 
-    void tick(World world, double localX, double ignoredLocalY, double localZ, boolean expandedActive, boolean prewarmExpanded) {
+    void tick(World world, double localX, double localY, double localZ, boolean expandedActive, boolean prewarmExpanded) {
         if (!terrainEnabled || world == null) {
             return;
         }
@@ -141,6 +142,8 @@ final class MinimapTerrainManager {
         TerrainCache activeCache = expandedActive ? expandedCache : normalCache;
         long prepareStartNanos = terrainTickStartNanos;
         activeCache.prepare(world, localX, localZ);
+        int cutY = diorama ? indoorSlice(world, localX, localY, localZ) : -1;
+        activeCache.updateCutout(cutY);
         long prepareEndNanos = System.nanoTime();
 
         long sampleStartNanos = prepareEndNanos;
@@ -172,7 +175,7 @@ final class MinimapTerrainManager {
         if (prewarmExpanded
                 && !expandedActive
                 && uploadEndNanos - terrainTickStartNanos <= BACKGROUND_PREWARM_ACTIVE_HEADROOM_NANOS) {
-            tickEndNanos = prewarmExpandedCache(world, localX, localZ);
+            tickEndNanos = prewarmExpandedCache(world, localX, localZ, cutY);
         }
         maybeLogPerformance(tickEndNanos);
     }
@@ -197,7 +200,9 @@ final class MinimapTerrainManager {
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, cache.texture.getGlTextureId());
         MapProjection view = expanded ? MapProjection.EXPANDED : MapProjection.CORNER;
         if (diorama && shader.begin(view, localY, yawSin, yawCos, cache.blocksPerPixel,
-                cache.heights.min(), cache.heights.max())) {
+                cache.heights.min(), cache.heights.max(), cache.physicalBaseX, cache.physicalBaseZ,
+                cache.visibleHalfSize, localX / cache.blocksPerPixel - cache.centerSampleX,
+                localZ / cache.blocksPerPixel - cache.centerSampleZ, cache.cutY < 0 ? 0 : cache.cutRadius)) {
             projection = view;
         } else {
             // Classic and shader fallback use the same RGB, ignoring the packed height.
@@ -279,9 +284,10 @@ final class MinimapTerrainManager {
         }
     }
 
-    private long prewarmExpandedCache(World world, double localX, double localZ) {
+    private long prewarmExpandedCache(World world, double localX, double localZ, int cutY) {
         long prewarmStartNanos = System.nanoTime();
         expandedCache.prepare(world, localX, localZ);
+        expandedCache.updateCutout(cutY);
         long prepareEndNanos = System.nanoTime();
 
         int sampleLimit = expandedCache.sampleLimit(BACKGROUND_PREWARM_MAX_SAMPLES_PER_TICK);
@@ -532,11 +538,36 @@ final class MinimapTerrainManager {
         GL11.glTexCoord2d((textureX + 0.5D) / TEXTURE_SIZE, (textureY + 0.5D) / TEXTURE_SIZE);
     }
 
+    // Check the exact player column once per tick. A room can be several
+    // blocks high, and a glass roof need not appear in a lighting heightmap.
+    static int indoorSlice(World world, double x, double feet, double z) {
+        if (feet < 0 || feet >= 254) return -1;
+        int bx = MathHelper.floor_double(x), bz = MathHelper.floor_double(z);
+        if (!world.isChunkLoaded(bx >> 4, bz >> 4, false)) return -1;
+        Chunk chunk = world.getChunkFromChunkCoords(bx >> 4, bz >> 4);
+        if (chunk == null) return -1;
+        int roofStart = (int) Math.ceil(feet + 1.8);
+        ExtendedBlockStorage[] sections = chunk.getBlockStorageArray();
+        for (int i = roofStart >> 4; i < sections.length; i++) {
+            ExtendedBlockStorage section = sections[i];
+            if (section == null || section.isEmpty()) continue;
+            for (int y = Math.max(0, roofStart - (i << 4)); y < 16; y++) {
+                IBlockState state = section.get(bx & 15, y, bz & 15);
+                if (state != null && state.getBlock().getMaterial() != Material.air)
+                    return MathHelper.floor_double(feet) + 1;
+            }
+        }
+        return -1;
+    }
+
     private final class TerrainCache {
         private static final int FOOTPRINT_CHUNK_CACHE_SIZE = 4;
 
         private final double blocksPerPixel;
         private final int visibleHalfSize;
+        private final int cutRadius;
+        private final BitSet cutRefresh = new BitSet();
+        private int cutY = -1, cutX, cutZ;
         private final ArrayDeque<SampleTask> pendingTasks = new ArrayDeque<SampleTask>();
         private final boolean[] valid = new boolean[TEXTURE_SIZE * TEXTURE_SIZE];
         private final boolean[] dirty = new boolean[TEXTURE_SIZE * TEXTURE_SIZE];
@@ -571,6 +602,7 @@ final class MinimapTerrainManager {
         private TerrainCache(double blocksPerPixel, int visibleHalfSize) {
             this.blocksPerPixel = blocksPerPixel;
             this.visibleHalfSize = visibleHalfSize;
+            cutRadius = (int) Math.ceil(10 / blocksPerPixel);
         }
 
         private boolean isStarted() {
@@ -587,6 +619,8 @@ final class MinimapTerrainManager {
 
         private void reset() {
             world = null;
+            cutY = -1;
+            cutRefresh.clear();
             heights.clear();
             relightCursor = valid.length;
             Arrays.fill(footprintChunks, null);
@@ -643,6 +677,8 @@ final class MinimapTerrainManager {
 
         private void initializeForWorld(World currentWorld, int targetCenterX, int targetCenterZ) {
             world = currentWorld;
+            cutY = -1;
+            cutRefresh.clear();
             heights.clear();
             relightCursor = valid.length;
             centerSampleX = targetCenterX;
@@ -664,6 +700,34 @@ final class MinimapTerrainManager {
             Arrays.fill(pixels, VOID_COLOR);
             needsFullUpload = true;
             enqueueInitialization();
+        }
+
+        // Refresh the old footprint too, so walking out restores the roof even
+        // while standing still. Work stays inside the existing tick budget.
+        private void updateCutout(int y) {
+            if (failed || world == null || (cutY == y && (y < 0 ||
+                    (cutX == centerSampleX && cutZ == centerSampleZ)))) return;
+            // When the player moves on the same floor, only refresh the two
+            // crescents that changed. A physical cell can be queued only once.
+            if (cutY >= 0) refreshCutout(cutX, cutZ, centerSampleX, centerSampleZ, cutY == y);
+            if (y >= 0) refreshCutout(centerSampleX, centerSampleZ, cutX, cutZ, cutY == y);
+            cutX = centerSampleX;
+            cutZ = centerSampleZ;
+            cutY = y;
+        }
+
+        private boolean insideCutout(int dx, int dz) {
+            return dx * dx + dz * dz <= cutRadius * cutRadius;
+        }
+
+        private void refreshCutout(int x, int z, int otherX, int otherZ, boolean skipOverlap) {
+            for (int dz = -cutRadius; dz <= cutRadius; dz++) {
+                for (int dx = -cutRadius; dx <= cutRadius; dx++) {
+                    if (!insideCutout(dx, dz)) continue;
+                    if (skipOverlap && insideCutout(x + dx - otherX, z + dz - otherZ)) continue;
+                    cutRefresh.set(physicalIndex(x + dx, z + dz));
+                }
+            }
         }
 
         private void enqueueInitialization() {
@@ -813,7 +877,7 @@ final class MinimapTerrainManager {
         }
 
         private boolean needsFullSpeedRefresh() {
-            return movedThisTick || needsFullUpload || dirtyCount > 0 || !pendingTasks.isEmpty()
+            return movedThisTick || needsFullUpload || dirtyCount > 0 || !pendingTasks.isEmpty() || !cutRefresh.isEmpty()
                     || relightCursor < valid.length;
         }
 
@@ -901,6 +965,13 @@ final class MinimapTerrainManager {
         }
 
         private long nextSampleCoordinate() {
+            if (!cutRefresh.isEmpty()) {
+                int index = cutRefresh.nextSetBit(0);
+                cutRefresh.clear(index);
+                int x = (index % TEXTURE_SIZE - physicalBaseX) & (TEXTURE_SIZE - 1);
+                int z = (index / TEXTURE_SIZE - physicalBaseZ) & (TEXTURE_SIZE - 1);
+                return pack(centerSampleX + x - TEXTURE_HALF_SIZE, centerSampleZ + z - TEXTURE_HALF_SIZE);
+            }
             while (!pendingTasks.isEmpty()) {
                 SampleTask task = pendingTasks.peekFirst();
                 long coordinate = task.next();
@@ -939,6 +1010,7 @@ final class MinimapTerrainManager {
         }
 
         private boolean sampleTerrain(World currentWorld, int sampleX, int sampleZ, boolean topRepairScan) {
+            boolean cut = cutY >= 0 && insideCutout(sampleX - cutX, sampleZ - cutZ);
             int footprintSize = Math.max(1, (int) Math.ceil(blocksPerPixel));
             double centerBlockX = sampleX * blocksPerPixel;
             double centerBlockZ = sampleZ * blocksPerPixel;
@@ -964,9 +1036,9 @@ final class MinimapTerrainManager {
                     sawLoadedColumn = true;
                     int x = blockX & 15;
                     int z = blockZ & 15;
-                    int surfaceY = surfaceYAtOrBelow(chunk, x, z, chunk.getHeightValue(x, z) - 1);
-                    if (surfaceY < 0 && topRepairScan) {
-                        surfaceY = highestStoredSurfaceY(chunk, x, z);
+                    int surfaceY = surfaceYAtOrBelow(chunk, x, z, cut ? cutY : chunk.getHeightValue(x, z) - 1);
+                    if (surfaceY < 0 && (cut || topRepairScan)) {
+                        surfaceY = highestStoredSurfaceY(chunk, x, z, cut ? cutY : 255);
                     }
                     if (surfaceY > bestSurfaceY) {
                         bestChunk = chunk;
@@ -1022,16 +1094,16 @@ final class MinimapTerrainManager {
             return MinimapWater.color(tint, MinimapWater.MAX_DEPTH, -1);
         }
 
-        private int highestStoredSurfaceY(Chunk chunk, int localX, int localZ) {
+        private int highestStoredSurfaceY(Chunk chunk, int localX, int localZ, int ceiling) {
             ExtendedBlockStorage[] storages = chunk.getBlockStorageArray();
-            for (int section = storages.length - 1; section >= 0; section--) {
+            for (int section = Math.min(ceiling >> 4, storages.length - 1); section >= 0; section--) {
                 ExtendedBlockStorage storage = storages[section];
                 if (storage == null) {
                     continue;
                 }
 
                 int sectionBaseY = section << 4;
-                for (int localY = 15; localY >= 0; localY--) {
+                for (int localY = Math.min(15, ceiling - sectionBaseY); localY >= 0; localY--) {
                     IBlockState state = storage.get(localX, localY, localZ);
                     if (state != null && state.getBlock().getMaterial() != Material.air) {
                         return sectionBaseY + localY;
@@ -1159,10 +1231,10 @@ final class MinimapTerrainManager {
             }
 
             // Keep elevations in both styles so a style change never reads stale heights.
-            int height = Math.min(255, surfaceHeights[index] + 1) << 24;
-            if (diorama) return height | dioramaColor(sampleX, sampleZ, index);
-            float relief = terrainRelief(sampleX, sampleZ, surfaceHeights[index]);
-            return height | applyRelief(baseRgbs[index], relief);
+            int y = surfaceHeights[index];
+            int rgb = diorama ? dioramaColor(sampleX, sampleZ, index)
+                    : applyRelief(baseRgbs[index], terrainRelief(sampleX, sampleZ, y));
+            return HeightRange.pack(y, rgb);
         }
 
         private int dioramaColor(int x, int z, int index) {

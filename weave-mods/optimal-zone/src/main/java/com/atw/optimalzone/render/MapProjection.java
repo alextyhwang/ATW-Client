@@ -6,8 +6,6 @@ enum MapProjection {
     CORNER(1.22, 0.80, 0.60),
     EXPANDED(1.35, 0.80, 0.60);
 
-    // Bound the ray and leave room for rotation inside the existing ring caches.
-    static final double MAX_RISE = 200;
     final double scale, depth, lift;
 
     MapProjection(double scale, double depth, double lift) {
@@ -17,14 +15,7 @@ enum MapProjection {
     }
 
     double screenY(double ground, double height) {
-        return depth * ground - lift * relief(height);
-    }
-
-    // Keep steps and bridges at true scale. Farther floors share the remaining
-    // vertical space with a continuous slope, so tall buildings keep their shape.
-    static double relief(double height) {
-        double h = Math.min(MAX_RISE, Math.abs(height));
-        return Math.copySign(Math.min(h, 6) + Math.max(h - 6, 0) * 0.07, height);
+        return depth * ground - lift * height;
     }
 
     double groundY(double screen) {

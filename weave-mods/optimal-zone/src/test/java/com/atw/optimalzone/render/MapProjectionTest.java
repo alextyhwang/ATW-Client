@@ -41,17 +41,29 @@ class MapProjectionTest {
         }
     }
 
-    @Test void bothViewsStayInsideTheRingAtMaximumZoomOutAndHeight() {
+    @Test void textureDistinguishesEverySurfaceAndVoidIncludingTheTopLayer() {
+        HeightRange range = new HeightRange();
+        int old = 0;
+        for (int y = 0; y < 256; y++) {
+            int pixel = HeightRange.pack(y, 0x556677);
+            assertEquals(y + 1, HeightRange.top(pixel));
+            range.replace(old, pixel);
+            assertEquals(y + 1, range.min());
+            assertEquals(y + 1, range.max());
+            old = pixel;
+        }
+        range.replace(old, 0x101018);
+        assertEquals(0, range.max());
+        assertEquals(0, range.min());
+    }
+
+    @Test void bothViewsKeepFullHeightWithoutFlatteningHighRoofs() {
         for (MapProjection view : new MapProjection[]{MapProjection.CORNER, MapProjection.EXPANDED}) {
             boolean circle = view == MapProjection.EXPANDED;
-            double radius = (circle ? 124 : 62) / view.scale;
-            double ray = (MapProjection.relief(MapProjection.MAX_RISE) + 1.501) * view.lift / view.depth / (circle ? 2 : 1.5);
-            assertTrue(ray <= 10.55);
-            double extent = Math.hypot(circle ? 0 : radius, view.groundY(radius) + ray);
-            assertTrue(extent + 2 < (circle ? 126 : 92));
-            assertTrue(view.screenY(0, 10) > view.screenY(0, 100));
-            assertTrue(view.screenY(0, 100) > view.screenY(0, 200));
-            assertEquals(view.screenY(0, 200), view.screenY(0, 256));
+            for (int h = -512; h < 512; h++) {
+                assertEquals(-view.lift, view.screenY(7, h + 1) - view.screenY(7, h), 1e-12);
+                assertEquals(7, view.groundY(view.screenY(7, h)) + h * view.lift / view.depth, 1e-10);
+            }
             assertEquals(-view.screenY(0, 150), view.screenY(0, -150));
             assertTrue(view.screenY(0, 5) < 0);
             assertTrue(view.markerFit(60, 60, 62, circle) < 1);

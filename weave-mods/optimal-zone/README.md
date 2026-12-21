@@ -136,13 +136,14 @@ The inspiration was
 [Dara Adedeji's Diorama](https://github.com/SunkenInTime/diorama) (MIT),
 especially its [lighting](https://github.com/SunkenInTime/diorama/blob/bcd44d0819c0802c3207b8a5d603dbb15b374ae7/src/main/java/dev/diorama/bake/Lighting.java)
 and [shared minimap turn](https://github.com/SunkenInTime/diorama/blob/bcd44d0819c0802c3207b8a5d603dbb15b374ae7/src/main/java/dev/diorama/MinimapHud.java#L249-L317).
-Overlay draws one surface per frame using a custom height-field shader. The
-height range extends 200 blocks above and below your feet. The first six
-blocks keep their normal scale and each additional block contributes 7%
-of the usual rise. The angled view
-crops the sides slightly to keep rotated corners inside the terrain cache.
-Markers near the edge stay inside the frame. The map uses the highest sampled
-surface, so it cannot show caves or separate floors underneath a roof.
+Outdoors, buildings rise at full scale across all 256 block layers. Very tall
+roofs can extend past the edge of the map. Markers stay inside the frame.
+
+When a block covers your position overhead, the map opens a cutout about
+10 blocks in radius around you. It shows the floor and low walls nearby
+while surrounding buildings keep their height. The opening follows you
+and closes when you walk back under open sky. Each map sample still shows
+only one surface at a time.
 
 **Classic** stays top-down with the original two-neighbor relief. Switching
 changes projection immediately and recolors each cache progressively on ticks.
