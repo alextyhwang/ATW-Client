@@ -257,6 +257,62 @@ discarded. The guarded implementation matched all 32 reference masks at
 1440p, with 309,641 nonzero pixels in each set and zero pixel differences.
 These synthetic players cannot validate every skin, animation or cosmetic.
 
+### 360 FPS investigation
+
+December 20, 2026 on Windows, RTX 4070 and Ryzen 7 7800X3D. The driver
+had a global 237 FPS limit and forced vertical sync. A temporary NVIDIA
+application profile matched only the marked ATW Vulkan test folder. It
+removed the limiter and let the game select vertical sync. G-SYNC stayed
+enabled. After testing we removed the profile and verified that the
+global 237 FPS, V-Sync and G-SYNC settings matched the original values.
+The live lobby result above was recorded with the original cap.
+
+The same offline forest at 2560 × 1440, 12 chunks, ATW pack, nine mods,
+15 seconds of warmup and 30 seconds per measurement was used throughout.
+The crowd trials rendered all 2,000 test particles every frame. Front
+trials placed all 80 synthetic players ahead and swept the camera ±12°.
+Spread trials kept 80 loaded around the camera and rotated a full turn
+every five seconds. These are different workloads. Each player's render
+event is counted even when subsequent depth testing hides fragments.
+
+| Uncapped scene | Player draws/frame | FPS | p50 ms | p99 ms | Over 2.778 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Forest without synthetic players or particles | 0 | 1,187.1 | 0.773 | 1.848 | 64 / 35,613 |
+| Front, control | 80 | 233.8 | 4.053 | 6.598 | 7,013 / 7,013 |
+| Front, light cache and upload comparison | 80 | 220.7 | 4.073 | 8.566 | 6,620 / 6,620 |
+| Front, light cache alone | 80 | 224.1 | 4.088 | 7.921 | 6,722 / 6,722 |
+| Front, threaded Mesa requested | 80 | 225.9 | 4.081 | 8.021 | 6,777 / 6,777 |
+| Front, control repeat | 80 | 240.6 | 3.919 | 6.681 | 7,220 / 7,220 |
+| Spread, control | 28.94 | 415.1 | 2.253 | 4.135 | 1,690 / 12,452 |
+| Spread, repeat with render event logging enabled | 28.95 | 418.6 | 2.217 | 4.261 | 1,702 / 12,558 |
+
+Both spread trials exceeded 360 FPS on average, with about 13.6% of
+frames over budget. The front trials missed the budget on every frame.
+Even the faster front control needs to shed about 1.38 ms per frame
+to average 360 FPS. For a live comparison, use the multiplayer logger's
+`drawsPerFrame` alongside the loaded player count. The December live
+session predates this counter. No uncapped server result was obtained.
+
+The controls retain the previously qualified Zink optimizations. The
+new light cache matched the first 101,178 checked hits in a separate
+comparison, but did not improve the crowded run. It stays opt-in via
+`ATW_PARTICLE_LIGHT=1`. Comparing whole stencil vertex buffers found
+no identical uploads and was removed. Requesting `mesa_glthread=true`
+did not show a gain, and driver acceptance was unverified. Small differences
+between runs cannot establish an improvement. No change to defaults removes
+the cap or guarantees the target in multiplayer.
+
+The probe and live logger now count `over360` at nanosecond precision.
+The probe also separates time inside `Minecraft.updateDisplay` from the
+rest of the frame. This can include event processing. Other calls may wait
+for the driver, so subtraction alone cannot estimate unlocked FPS.
+For diagnostics in a disposable copy only, `ATW_LAB_NO_PRESENT=1` flushes
+commands and pumps messages instead of swapping during the world sample.
+It drains the GPU at both measurement boundaries. Its `offscreenFps` metric
+does not measure playable FPS. The capped front test measured 219.6 FPS
+and the separate no-present run 208.4 offscreen FPS. Neither supports
+attributing the entire crowded-scene limit to display presentation.
+
 ## Independent Legacy Fabric experiment
 
 This experimental build uses [VulkanMod-LWJGL3-1.8.9 at 6873050](https://github.com/hopccne/VulkanMod-LWJGL3-1.8.9/tree/6873050bd0b3012780a268b908d04bc42abbcc04).

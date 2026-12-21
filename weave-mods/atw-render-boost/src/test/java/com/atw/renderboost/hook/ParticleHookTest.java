@@ -13,12 +13,29 @@ import static org.objectweb.asm.Opcodes.*;
 
 class ParticleHookTest {
     private static ClassNode read(String name) throws Exception {
+        return readMapped("client/" + name);
+    }
+
+    private static ClassNode readMapped(String name) throws Exception {
         ClassNode node = new ClassNode();
         try (ZipFile jar = new ZipFile(System.getProperty("atwboost.namePrepMappedJar"));
-             InputStream in = jar.getInputStream(jar.getEntry("net/minecraft/client/" + name + ".class"))) {
+             InputStream in = jar.getInputStream(jar.getEntry("net/minecraft/" + name + ".class"))) {
             new ClassReader(in).accept(node, 0);
         }
         return node;
+    }
+
+    @Test void scopesLightReuseToOneParticlePassIncludingExceptionalExit() throws Exception {
+        for (String name : new String[]{"entity/Entity", "client/particle/EffectRenderer"}) {
+            ClassNode node = readMapped(name);
+            assertTrue(ParticleLightHook.patch(node));
+            assertFalse(ParticleLightHook.patch(node));
+            boolean entity = name.startsWith("entity/");
+            String target = entity ? "getBrightnessForRender" : "renderParticles";
+            MethodNode method = node.methods.stream().filter(m -> target.equals(m.name)).findFirst().get();
+            new Analyzer<>(new BasicVerifier()).analyze(node.name, method);
+            if (!entity) assertNull(method.tryCatchBlocks.get(method.tryCatchBlocks.size()-1).type);
+        }
     }
 
     @Test void verifiesTheFourVerticesAndLeavesAllFallbackCalls() throws Exception {

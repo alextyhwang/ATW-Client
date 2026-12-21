@@ -20,7 +20,30 @@ class LobbyTimingTest {
         timing.frame(now + 26_000_000L, world, 4, 2560, 1440, 12);
         assertEquals("[ATW Lobby] 2560x1440 chunks=12 players=1-8 frames=2485 fps=248.5 "
                 + "p50=4.000 p95=4.000 p99=4.000 max=26.000 over240=5 over120=4 over60=2 over40=1"
-                + " over237=5 p999=15.000", logs.get(0));
+                + " over237=5 p999=15.000 over360=2485 drawsPerFrame=0.00", logs.get(0));
+    }
+
+    @Test void countsRenderEventsSeparatelyFromLoadedPlayersAndDropsInterruptedFrames() {
+        timing.frame(0, world, 80, 800, 600, 12);
+        timing.playerDraw();
+        timing.frame(SECOND, null, 0, 800, 600, 12);
+        timing.frame(2 * SECOND, world, 80, 800, 600, 12);
+        timing.playerDraw();
+        timing.frame(7 * SECOND, world, 80, 800, 600, 12);
+        timing.playerDraw();
+        timing.playerDraw();
+        timing.frame(12 * SECOND, world, 80, 800, 600, 12);
+        assertTrue(logs.get(0).endsWith("drawsPerFrame=1.50"));
+        timing.frame(22 * SECOND, world, 80, 800, 600, 12);
+        assertTrue(logs.get(1).endsWith("drawsPerFrame=0.00"));
+    }
+
+    @Test void checks360HzBeforeMillisecondRounding() {
+        long limit = SECOND / 360;
+        com.atw.renderboost.benchmark.FrameStatistics stats =
+                new com.atw.renderboost.benchmark.FrameStatistics(new long[]{limit, limit + 1}, 2);
+        assertEquals(1, stats.over360Hz);
+        assertEquals(0, stats.over240Hz);
     }
 
     @Test void distinguishesCapBudgetFromRefreshBudgetAtNanosecondBoundaries() {

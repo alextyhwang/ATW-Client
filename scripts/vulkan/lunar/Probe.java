@@ -17,6 +17,7 @@ import net.weavemc.api.Hook;
 import net.weavemc.api.event.EventBus;
 import net.weavemc.api.event.RenderLivingEvent;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.Display;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.*;
 
@@ -29,6 +30,11 @@ public final class Probe extends Hook {
         for (MethodNode method : node.methods) {
             if (!method.name.equals("runGameLoop") || !method.desc.equals("()V")) continue;
             for (AbstractInsnNode insn : method.instructions.toArray()) {
+                if (insn instanceof MethodInsnNode call && call.name.equals("updateDisplay")
+                        && call.owner.equals(node.name) && call.desc.equals("()V")) {
+                    method.instructions.set(call, new MethodInsnNode(Opcodes.INVOKESTATIC,
+                            "lab/Probe$Run", "display", "(Lnet/minecraft/client/Minecraft;)V", false));
+                }
                 if (insn.getOpcode() == Opcodes.RETURN) {
                     method.instructions.insertBefore(insn, new MethodInsnNode(Opcodes.INVOKESTATIC,
                         "lab/Probe$Run", "frame", "()V", false));
@@ -52,6 +58,22 @@ public final class Probe extends Hook {
         private static int calls, count;
         private static long start, previous, joined;
         private static boolean done;
+        private static final boolean offscreen = "1".equals(System.getenv("ATW_LAB_NO_PRESENT"));
+        private static long displayNs;
+        private static int displayCount;
+
+        public static void display(Minecraft mc) {
+            long displayStart = System.nanoTime();
+            if (offscreen && !done && start != 0 && mc.isSingleplayer() && mc.theWorld != null) {
+                GL11.glFlush();
+                Display.processMessages();
+            } else {
+                mc.updateDisplay();
+            }
+            if (previous == 0) return;
+            displayNs += System.nanoTime() - displayStart;
+            displayCount++;
+        }
 
         public static void frame() {
             if (done) return;
@@ -81,6 +103,11 @@ public final class Probe extends Hook {
             if (mc.theWorld == null || mc.thePlayer == null || !mc.isSingleplayer()) return;
             mc.theWorld.setWorldTime(6000);
             long now = System.nanoTime();
+            if (offscreen && start != 0 && now >= start && (previous == 0
+                    || now - start >= 30_000_000_000L || count == times.length - 1)) {
+                GL11.glFinish();
+                now = System.nanoTime();
+            }
             if (start == 0) {
                 if (joined == 0) joined = now;
                 if (now - joined < 2_000_000_000L) return;
@@ -127,6 +154,7 @@ public final class Probe extends Hook {
                 return;
             }
             if (previous == 0) {
+                if (offscreen) System.out.println("[ATW Lab] NO PRESENT: offscreen throughput only");
                 start = now;
                 draws = 0;
                 billboards = 0;
@@ -136,6 +164,11 @@ public final class Probe extends Hook {
             previous = now;
             if (now - start < 30_000_000_000L && count < times.length) return;
             done = true;
+            if (offscreen && displayCount != count) {
+                System.out.println("[ATW Lab] Missing display hook, discarding offscreen trial");
+                mc.shutdown();
+                return;
+            }
             long cpu = ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime() - cpuStart;
             if (particles != 0) {
                 System.out.printf(Locale.ROOT, "[ATW Lab] particles=%d billboardsPerFrame=%.2f%n",
@@ -148,19 +181,24 @@ public final class Probe extends Hook {
             }
             System.out.printf(Locale.ROOT, "[ATW Lab] players=%d front=%s drawsPerFrame=%.2f clientCpuMsPerFrame=%.3f%n",
                     mc.theWorld.playerEntities.size(), front, (double)draws / count, cpu / 1e6 / count);
-            int over240 = 0, over237 = 0, over120 = 0, over40 = 0;
+            if (displayCount == count) {
+                System.out.printf(Locale.ROOT, "[ATW Lab] meanUpdateDisplayMs=%.3f meanOutsideUpdateMs=%.3f%n",
+                        displayNs / 1e6 / count, (now - start - displayNs) / 1e6 / count);
+            }
+            int over360 = 0, over240 = 0, over237 = 0, over120 = 0, over40 = 0;
             for (int i = 0; i < count; i++) {
+                if (times[i] > 1_000_000_000L / 360) over360++;
                 if (times[i] > 1_000_000_000L / 240) over240++;
                 if (times[i] > 1_000_000_000L / 237) over237++;
                 if (times[i] > 1_000_000_000L / 120) over120++;
                 if (times[i] > 25_000_000L) over40++;
             }
             Arrays.sort(times, 0, count);
-            System.out.printf(Locale.ROOT, "[ATW Lab] frames=%d fps=%.1f p50=%.3f p95=%.3f p99=%.3f "
-                            + "max=%.3f ms over240=%d over40=%d over237=%d over120=%d p999=%.3f%n",
-                count, count * 1e9 / (now - start), times[(count - 1) / 2] / 1e6,
+            System.out.printf(Locale.ROOT, "[ATW Lab] frames=%d %s=%.1f p50=%.3f p95=%.3f p99=%.3f "
+                            + "max=%.3f ms over240=%d over40=%d over237=%d over120=%d p999=%.3f over360=%d%n",
+                count, offscreen ? "offscreenFps" : "fps", count * 1e9 / (now - start), times[(count - 1) / 2] / 1e6,
                 times[(count * 95 - 1) / 100] / 1e6, times[(count * 99 - 1) / 100] / 1e6,
-                times[count - 1] / 1e6, over240, over40, over237, over120, times[(count * 999 - 1) / 1000] / 1e6);
+                    times[count - 1] / 1e6, over240, over40, over237, over120, times[(count * 999 - 1) / 1000] / 1e6, over360);
             mc.shutdown();
         }
 

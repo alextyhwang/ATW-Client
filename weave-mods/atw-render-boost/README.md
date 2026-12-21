@@ -44,6 +44,21 @@ on for comparison. Restart after changing switches.
   image classes and nonstandard region requests use `getRGB`. Upload
   order and texture lifetime are unchanged. Check for `Fast texture read active`.
 
+### Particle light experiment
+
+`ATW_PARTICLE_LIGHT=1` enables a separate experiment, off by default.
+During one particle pass the render thread can reuse a combined light value
+for the same block in the same client world. Each particle still computes
+its own brightness and checks whether the block is loaded. Nonzero minimum
+light, nested passes and other worlds fall back to the game. Leaving the
+pass, including on exceptions, invalidates the samples.
+
+For correctness checks in the disposable lab only, also set
+`ATW_LAB_CHECK_LIGHT=1` and `ATW_LAB_DISPOSABLE=1`. This returns the
+original value on every hit, logs the first disagreement and reports a
+summary after 100,000 hits. Never use that run for timing. Custom light
+changes during a particle pass could invalidate cached results.
+
 ### Live multiplayer frame timing
 
 Set `ATW_LOBBY_TIMING=1` in the launcher process environment for a diagnostic
@@ -55,11 +70,15 @@ The benchmark worker formats results off the render thread. If the previous
 report is still pending, the next report is dropped.
 
 FPS uses total elapsed time. Percentiles and maximum are in milliseconds.
-`over240`, `over237`, `over120`, `over60` and `over40` count frame intervals longer
+`over360`, `over240`, `over237`, `over120`, `over60` and `over40` count frame intervals longer
 than the respective budgets, including any stalls. These are client loop
 intervals. They cannot measure displayed frames or input latency. The player
 range counts the local world's player entities, including self and any NPCs
-represented as players. The diagnostic does not log names, chat, server
+represented as players. `drawsPerFrame` counts Weave pre-render events for
+remote player entities per completed frame. These events measure render
+submissions, including any later cancelled or occluded, rather than unique
+players or GPU draw calls. This listener is registered only during timing.
+The diagnostic does not log names, chat, server
 addresses or coordinates. Keep the full game logs private.
 
 ### Mac source integration status

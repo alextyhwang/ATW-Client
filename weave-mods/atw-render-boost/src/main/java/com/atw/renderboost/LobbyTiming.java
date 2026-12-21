@@ -14,11 +14,15 @@ final class LobbyTiming {
     private volatile boolean exporting;
     private Object world;
     private int width, height, distance, count, min, max;
-    private long start, last;
+    private long start, last, draws;
 
     LobbyTiming(Executor executor, Consumer<String> log) {
         this.executor = executor;
         this.log = log;
+    }
+
+    void playerDraw() {
+        if (world != null) draws++;
     }
 
     void frame(long now, Object activeWorld, int players, int w, int h, int chunks) {
@@ -31,6 +35,7 @@ final class LobbyTiming {
             start = last = now;
             min = max = players;
             count = 0;
+            draws = 0;
             return;
         }
         min = Math.min(min, players);
@@ -42,10 +47,11 @@ final class LobbyTiming {
         if (!exporting) {
             long[] sample = Arrays.copyOf(times, count);
             int low = min, high = max;
+            double drawsPerFrame = (double)draws / count;
             exporting = true;
             executor.execute(() -> {
                 try {
-                    report(sample, w, h, chunks, low, high);
+                    report(sample, w, h, chunks, low, high, drawsPerFrame);
                 } finally {
                     exporting = false;
                 }
@@ -53,10 +59,11 @@ final class LobbyTiming {
         }
         min = max = players;
         count = 0;
+        draws = 0;
         start = now;
     }
 
-    private void report(long[] sample, int w, int h, int chunks, int low, int high) {
+    private void report(long[] sample, int w, int h, int chunks, int low, int high, double drawsPerFrame) {
         FrameStatistics stats = new FrameStatistics(sample, sample.length);
         int over40 = 0;
         long worst = 0;
@@ -66,9 +73,9 @@ final class LobbyTiming {
         }
         log.accept(String.format(Locale.ROOT, "[ATW Lobby] %dx%d chunks=%d players=%d-%d frames=%d "
                         + "fps=%.1f p50=%.3f p95=%.3f p99=%.3f max=%.3f over240=%d over120=%d over60=%d over40=%d"
-                        + " over237=%d p999=%.3f",
+                        + " over237=%d p999=%.3f over360=%d drawsPerFrame=%.2f",
                 w, h, chunks, low, high, sample.length, stats.averageFps, stats.medianMs,
                 stats.p95Ms, stats.p99Ms, worst / 1e6, stats.over240Hz, stats.over120Hz, stats.over60Hz, over40,
-                stats.over237Hz, stats.p999Ms));
+                stats.over237Hz, stats.p999Ms, stats.over360Hz, drawsPerFrame));
     }
 }

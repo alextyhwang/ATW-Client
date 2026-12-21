@@ -167,6 +167,10 @@ public final class RenderRuntime {
         if (Thread.currentThread() != renderThread || hudDepth == 0) return;
         if (--hudDepth == 0) hudNs += System.nanoTime() - hudStarted;
     }
+    static void playerDraw() {
+        if (LOBBY != null && Thread.currentThread() == renderThread) LOBBY.playerDraw();
+    }
+
     public static void frameStart() {
         renderThread = Thread.currentThread();
         NameParseRuntime.frame(renderThread, NameParseRuntime.requested ? Minecraft.getMinecraft().theWorld : null);
@@ -209,6 +213,9 @@ public final class RenderRuntime {
         while ((text = messages.poll()) != null) message(text);
         sample(now);
     }
+    public static void lightBegin() { com.atw.renderboost.particle.ParticleLight.begin(); }
+    public static void lightEnd() { com.atw.renderboost.particle.ParticleLight.end(); }
+
     public static void frameEnd() {
         lastWorkNs = System.nanoTime() - frameStarted;
         NameProbeRuntime.frameEnd(frameStarted + lastWorkNs);
@@ -379,6 +386,7 @@ public final class RenderRuntime {
         properties.setProperty("p999Ms", String.valueOf(s.p999Ms));
         properties.setProperty("intervalsOver237HzBudget", String.valueOf(s.over237Hz));
         properties.setProperty("intervalsOver240HzBudget", String.valueOf(s.over240Hz));
+        properties.setProperty("intervalsOver360HzBudget", String.valueOf(s.over360Hz));
         properties.setProperty("intervalsOver120HzBudget", String.valueOf(s.over120Hz));
         properties.setProperty("intervalsOver60HzBudget", String.valueOf(s.over60Hz));
         properties.setProperty("averageFps", String.valueOf(s.averageFps));

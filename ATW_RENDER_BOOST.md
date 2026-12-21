@@ -43,6 +43,13 @@ for the frame budget counts, current Vulkan evidence and Metal test path.
 
 ## Experiments remain OFF
 
+The [360 FPS investigation](docs/VULKAN.md#360-fps-investigation) measured
+the same 80 loaded players at different camera angles with a temporary
+driver override. The spread scene averaged over 360 FPS, while drawing all
+80 in front averaged 233.8–240.6 FPS. The new particle light cache stays
+off. The multiplayer logger now records player render events per frame
+and intervals over 1/360 second separately from loaded population.
+
 Terrain VAO, glyph geometry, GL error polling, reverse encoding, forward hover,
 name preparation, synchronous dispatch and trajectory preparation are optional
 experiments. Local screens did not establish additional gains. Nameprep and
