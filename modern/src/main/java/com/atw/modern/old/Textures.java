@@ -37,6 +37,12 @@ public final class Textures {
         return NUMBERS.computeIfAbsent(name, n -> add(n, null));
     }
 
+    /** The pixels behind a name. */
+    public static BufferedImage image(Object name) {
+        for (Map.Entry<Integer, Object> each : NAMES.entrySet()) if (each.getValue().equals(name)) return image((int) each.getKey());
+        return null;
+    }
+
     /** Its pixels, from memory or from the game's files. Null if neither has them. */
     public static BufferedImage image(int number) {
         if (IMAGES.containsKey(number)) return IMAGES.get(number);

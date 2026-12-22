@@ -1,8 +1,11 @@
 package com.atw.modern.mixin;
 
 import com.atw.modern.game.Canvas;
+import com.atw.modern.game.FirstFrames;
 import com.atw.modern.menu.Menus;
 import net.minecraft.client.gui.screens.LoadingOverlay;
+import net.minecraft.server.packs.resources.ReloadInstance;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -16,13 +19,21 @@ import net.minecraft.client.gui.GuiGraphics;
 import com.mojang.blaze3d.vertex.PoseStack;
 //#endif
 
-/** Our loading screen over the game's, which keeps doing the loading. */
+/** Our loading screen over the game's, which keeps doing the loading. The first one never gets here, see {@link FirstFrames}. */
 @Mixin(LoadingOverlay.class)
 public class LoadingMixin {
     @Shadow
     private float currentProgress;
     @Shadow
     private long fadeOutStart;
+    @Shadow
+    @Final
+    private ReloadInstance reload;
+
+    @Inject(method = "<init>", at = @At("TAIL"))
+    private void atw$loads(CallbackInfo info) {
+        FirstFrames.loads(reload);
+    }
 
     //#if MC >= 260400
     @Inject(method = "extractRenderState", at = @At("TAIL"))

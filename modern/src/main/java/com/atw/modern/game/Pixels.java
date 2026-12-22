@@ -77,6 +77,10 @@ public final class Pixels {
     }
 
     public void set(int x, int y, int argb) {
+        set(image, x, y, argb);
+    }
+
+    static void set(NativeImage image, int x, int y, int argb) {
         //#if MC >= 12102
         image.setPixel(x, y, argb);
         //#else

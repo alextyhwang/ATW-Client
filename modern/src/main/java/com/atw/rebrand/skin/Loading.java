@@ -9,14 +9,14 @@ public final class Loading {
     static float done;
     static long lastDrawn;
     private static String text = "Loading";
-    private static boolean broken;
+    private static boolean broken, taken;
     private static float base = -1;
 
     private Loading() {}
 
     /** Over the game's own startup picture. progress is what the game has loaded, 0 to 1. */
-    public static void draw(Canvas canvas, float progress) {
-        if (broken) return;
+    public static boolean draw(Canvas canvas, float progress) {
+        if (broken) return false;
         try {
             Minecraft.canvas = canvas;
             Paint.open();
@@ -34,21 +34,28 @@ public final class Loading {
                 if (bar >= 1) Surface.raised(Paint.x(435), Paint.y(474), Math.max(16 * s, bar), 15 * s, Surface.Size.SWITCH, Theme.accent(), 0, false, true);
                 footer();
             } finally { Paint.close(); }
+            return true;
         } catch (RuntimeException | LinkageError error) {
             broken = true;
             Atw.log("Loading screen left to the game: " + error);
+            return false;
         }
     }
 
     /**
-     * Before the first main menu. If the game never drew a loading screen of ours, the launcher still
-     * shows its own, so the menu takes over from that one as if it had been ours.
+     * Before the first main menu, which takes over from our loading screen however long ago its last
+     * picture was. If the game never drew one, the launcher still shows its own instead.
      */
     static void missed() {
-        if (lastDrawn != 0 || !Show.present()) return;
-        done = 1;
-        text = "Almost there";
-        lastDrawn = System.nanoTime();
+        if (taken) return;
+        taken = true;
+        if (lastDrawn == 0) {
+            if (!Show.present()) return;
+            done = 1;
+            text = "Almost there";
+        }
+        // Not when a server was joined first and left much later.
+        if (lastDrawn == 0 || System.nanoTime() - lastDrawn < 60_000_000_000L) lastDrawn = System.nanoTime();
     }
 
     /** Loading later on, such as new resource packs: from the start, and not the launcher's business. */

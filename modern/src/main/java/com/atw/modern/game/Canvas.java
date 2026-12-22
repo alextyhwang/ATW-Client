@@ -43,7 +43,12 @@ import com.mojang.blaze3d.systems.RenderSystem;
 //#endif
 
 /** Everything the client draws in two dimensions, the same on every Minecraft. */
-public final class Canvas {
+public class Canvas {
+    /** Without the game, see {@link Raster}. */
+    Canvas() {
+        g = null;
+    }
+
     //#if MC >= 260100
     private final GuiGraphicsExtractor g;
 

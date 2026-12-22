@@ -2,6 +2,7 @@ package com.atw.modern.mixin;
 
 import com.atw.modern.Atw;
 import com.atw.modern.Config;
+import com.atw.modern.game.FirstFrames;
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -16,6 +17,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class GameMixin {
     @Shadow
     protected int missTime;
+
+    @Inject(method = "runTick", at = @At("HEAD"))
+    private void atw$frame(boolean render, CallbackInfo info) {
+        FirstFrames.over();
+    }
 
     @Inject(method = "tick", at = @At("TAIL"))
     private void atw$tick(CallbackInfo info) {
