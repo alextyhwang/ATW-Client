@@ -145,6 +145,30 @@ class Converting(unittest.TestCase):
         self.assertIn("ipattern:*MLG*", text)
 
 
+class Installing(unittest.TestCase):
+    def test_a_removed_pack_stays_removed(self):
+        spec = importlib.util.spec_from_file_location("pack_install", HERE / "install.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as temp:
+            packs, package = Path(temp, "packs"), Path(temp, "package")
+            (packs / "1.21.4").mkdir(parents=True)
+            (packs / "1.21.4/My Pack.zip").write_bytes(b"one")
+            module.install(None, "1.21.4", package)
+            module.install(packs, "1.20.1", package)
+            self.assertFalse(package.exists())
+            target = package / "data/games/1.21.4/resourcepacks/My Pack.zip"
+            module.install(packs, "1.21.4", package)
+            self.assertEqual(target.read_bytes(), b"one")
+            (package / "data/games/1.21.4/options.txt").write_text("resourcePacks:[]")      # played since
+            (packs / "1.21.4/My Pack.zip").write_bytes(b"two")
+            module.install(packs, "1.21.4", package)
+            self.assertEqual(target.read_bytes(), b"two")
+            target.unlink()
+            module.install(packs, "1.21.4", package)
+            self.assertFalse(target.exists())
+
+
 @unittest.skipUnless(Image, "Pillow is not installed")
 class Tables(unittest.TestCase):
     def test_every_place_is_inside_its_sheet(self):
