@@ -13,5 +13,6 @@ modernfix modernfix-mvus
 scalablelux starlight phosphor
 lazydfu
 better-block-entities
-particle-core
+# particle-core works everywhere we tried it, but stays out until it is measured to help: with Kotlin and
+# Fzzy Config it is 11 MB for one 140 KB mod, and it moves particles to other threads.
 iris

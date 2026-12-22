@@ -76,37 +76,6 @@
    ]
   },
   {
-   "id": "fabric-language-kotlin",
-   "name": "Fabric Language Kotlin",
-   "file": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar",
-   "url": "https://cdn.modrinth.com/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-kotlin-1.14.4%2Bkotlin.2.5.0.jar",
-   "sha512": "abba59557a24f1a8d01d5d34106bea4ab3af5e20a3329ca09ec838247105eacdcadf8c6bbf8c94a7849623df6b28efab17dd6fbe3729a57c83af982db6e9aac7",
-   "size": 8344584
-  },
-  {
-   "id": "fzzy_config",
-   "name": "Fzzy Config",
-   "file": "fzzy_config-0.7.7+26.4.jar",
-   "url": "https://cdn.modrinth.com/data/hYykXjDp/versions/y3gu5Fw4/fzzy_config-0.7.7%2B26.4.jar",
-   "sha512": "e4a0ca02fd66e6d6dd7b3ca518616fb3cf1bb2853d1d05b0d5af54ba05e90ea026947bb85da9017b2e078943ce0a39e2cf2574d48a7a2348f14d46f39ab6f0ef",
-   "size": 2377950,
-   "needs": [
-    "fabric-language-kotlin"
-   ]
-  },
-  {
-   "id": "particle_core",
-   "name": "Particle Core",
-   "file": "particle_core-0.3.3+26.4.jar",
-   "url": "https://cdn.modrinth.com/data/RSeLon5O/versions/f2pDMBas/particle_core-0.3.3%2B26.4.jar",
-   "sha512": "92f89afe39d37a71581a1dcbfa70e329e691cc3992f7ac62d3e0b32230a3baae84a29001a4ccdca14f3e1e06efca2610927595040c794f4def1933107e4e0fb0",
-   "size": 139359,
-   "needs": [
-    "fabric-language-kotlin",
-    "fzzy_config"
-   ]
-  },
-  {
    "id": "iris",
    "name": "Iris Shaders",
    "file": "iris-fabric-1.12.5+mc26.4.1.jar",
@@ -219,37 +188,6 @@
    "size": 209869,
    "needs": [
     "sodium"
-   ]
-  },
-  {
-   "id": "fabric-language-kotlin",
-   "name": "Fabric Language Kotlin",
-   "file": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar",
-   "url": "https://cdn.modrinth.com/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-kotlin-1.14.4%2Bkotlin.2.5.0.jar",
-   "sha512": "abba59557a24f1a8d01d5d34106bea4ab3af5e20a3329ca09ec838247105eacdcadf8c6bbf8c94a7849623df6b28efab17dd6fbe3729a57c83af982db6e9aac7",
-   "size": 8344584
-  },
-  {
-   "id": "fzzy_config",
-   "name": "Fzzy Config",
-   "file": "fzzy_config-0.7.7+26.4.jar",
-   "url": "https://cdn.modrinth.com/data/hYykXjDp/versions/y3gu5Fw4/fzzy_config-0.7.7%2B26.4.jar",
-   "sha512": "e4a0ca02fd66e6d6dd7b3ca518616fb3cf1bb2853d1d05b0d5af54ba05e90ea026947bb85da9017b2e078943ce0a39e2cf2574d48a7a2348f14d46f39ab6f0ef",
-   "size": 2377950,
-   "needs": [
-    "fabric-language-kotlin"
-   ]
-  },
-  {
-   "id": "particle_core",
-   "name": "Particle Core",
-   "file": "particle_core-0.3.3+26.4.jar",
-   "url": "https://cdn.modrinth.com/data/RSeLon5O/versions/f2pDMBas/particle_core-0.3.3%2B26.4.jar",
-   "sha512": "92f89afe39d37a71581a1dcbfa70e329e691cc3992f7ac62d3e0b32230a3baae84a29001a4ccdca14f3e1e06efca2610927595040c794f4def1933107e4e0fb0",
-   "size": 139359,
-   "needs": [
-    "fabric-language-kotlin",
-    "fzzy_config"
    ]
   },
   {
@@ -368,37 +306,6 @@
    ]
   },
   {
-   "id": "fabric-language-kotlin",
-   "name": "Fabric Language Kotlin",
-   "file": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar",
-   "url": "https://cdn.modrinth.com/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-kotlin-1.14.4%2Bkotlin.2.5.0.jar",
-   "sha512": "abba59557a24f1a8d01d5d34106bea4ab3af5e20a3329ca09ec838247105eacdcadf8c6bbf8c94a7849623df6b28efab17dd6fbe3729a57c83af982db6e9aac7",
-   "size": 8344584
-  },
-  {
-   "id": "fzzy_config",
-   "name": "Fzzy Config",
-   "file": "fzzy_config-0.7.7+fix3+26.3.jar",
-   "url": "https://cdn.modrinth.com/data/hYykXjDp/versions/YkOumqzV/fzzy_config-0.7.7%2Bfix3%2B26.3.jar",
-   "sha512": "bbf47ab921fec1215d6e59ab0d875b565c22bbf039ae985b6e64313412b66835c443006c428ac9b8ef7ba396a4e0aa2bb0d65126c95a595bc56376655cb1c9ee",
-   "size": 2375413,
-   "needs": [
-    "fabric-language-kotlin"
-   ]
-  },
-  {
-   "id": "particle_core",
-   "name": "Particle Core",
-   "file": "particle_core-0.3.3+fix1+26.2.jar",
-   "url": "https://cdn.modrinth.com/data/RSeLon5O/versions/NPLw1nMG/particle_core-0.3.3%2Bfix1%2B26.2.jar",
-   "sha512": "7818227221913c2be92f7ef2882abfa85629e126fdd86c5715772df27334c1774aa30a87e88cd373d7d65cebdde2576592b10767ac62fcb5de2cf54d41a8bca5",
-   "size": 141191,
-   "needs": [
-    "fabric-language-kotlin",
-    "fzzy_config"
-   ]
-  },
-  {
    "id": "iris",
    "name": "Iris Shaders",
    "file": "iris-fabric-1.12.3+mc26.3.jar",
@@ -512,37 +419,6 @@
    "needs": [
     "sodium"
    ]
-  },
-  {
-   "id": "fabric-language-kotlin",
-   "name": "Fabric Language Kotlin",
-   "file": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar",
-   "url": "https://cdn.modrinth.com/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-kotlin-1.14.4%2Bkotlin.2.5.0.jar",
-   "sha512": "abba59557a24f1a8d01d5d34106bea4ab3af5e20a3329ca09ec838247105eacdcadf8c6bbf8c94a7849623df6b28efab17dd6fbe3729a57c83af982db6e9aac7",
-   "size": 8344584
-  },
-  {
-   "id": "fzzy_config",
-   "name": "Fzzy Config",
-   "file": "fzzy_config-0.7.7+26.2.jar",
-   "url": "https://cdn.modrinth.com/data/hYykXjDp/versions/tZ4vc79R/fzzy_config-0.7.7%2B26.2.jar",
-   "sha512": "fb8f7f838eaf469e5e545132f264a9f6cdc36bb99a4a7e1ce77f9915a2aa7b7e630692103169a64f55dbe5e5c9a224e0b026a98a027c6c13a819727ef2dde57e",
-   "size": 2395514,
-   "needs": [
-    "fabric-language-kotlin"
-   ]
-  },
-  {
-   "id": "particle_core",
-   "name": "Particle Core",
-   "file": "particle_core-0.3.3+fix1+26.2.jar",
-   "url": "https://cdn.modrinth.com/data/RSeLon5O/versions/NPLw1nMG/particle_core-0.3.3%2Bfix1%2B26.2.jar",
-   "sha512": "7818227221913c2be92f7ef2882abfa85629e126fdd86c5715772df27334c1774aa30a87e88cd373d7d65cebdde2576592b10767ac62fcb5de2cf54d41a8bca5",
-   "size": 141191,
-   "needs": [
-    "fabric-language-kotlin",
-    "fzzy_config"
-   ]
   }
  ],
  "26.1.2": [
@@ -617,37 +493,6 @@
    "url": "https://cdn.modrinth.com/data/Ps1zyz6x/versions/gYbHVCz8/ScalableLux-0.2.0%2Bfabric.2b63825-all.jar",
    "sha512": "48565a4d8a1cbd623f0044086d971f2c0cf1c40e1d0b6636a61d41512f4c1c1ddff35879d9dba24b088a670ee254e2d5842d13a30b6d76df23706fa94ea4a58b",
    "size": 183504
-  },
-  {
-   "id": "fabric-language-kotlin",
-   "name": "Fabric Language Kotlin",
-   "file": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar",
-   "url": "https://cdn.modrinth.com/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-kotlin-1.14.4%2Bkotlin.2.5.0.jar",
-   "sha512": "abba59557a24f1a8d01d5d34106bea4ab3af5e20a3329ca09ec838247105eacdcadf8c6bbf8c94a7849623df6b28efab17dd6fbe3729a57c83af982db6e9aac7",
-   "size": 8344584
-  },
-  {
-   "id": "fzzy_config",
-   "name": "Fzzy Config",
-   "file": "fzzy_config-0.7.7+26.1.jar",
-   "url": "https://cdn.modrinth.com/data/hYykXjDp/versions/Ugxie86a/fzzy_config-0.7.7%2B26.1.jar",
-   "sha512": "c5655807d1c80dd3cdd899435f7938ef9875c5cf5e86bae2313a5e0b2751ed33edeb6b2dce4a8ac4178fda90622008047524b92533466e44920dca4191fe4006",
-   "size": 2395002,
-   "needs": [
-    "fabric-language-kotlin"
-   ]
-  },
-  {
-   "id": "particle_core",
-   "name": "Particle Core",
-   "file": "particle_core-0.3.2+26.1.jar",
-   "url": "https://cdn.modrinth.com/data/RSeLon5O/versions/EkGqhJyz/particle_core-0.3.2%2B26.1.jar",
-   "sha512": "871a6f289d3b599f973ba121306d51811dbeb1a42bb800d4cd3cb00c8d41bd7f47d0694eb5ea8f67b82e466d74dcb0901482b08cabafacdb814e97294c0e746c",
-   "size": 141181,
-   "needs": [
-    "fabric-language-kotlin",
-    "fzzy_config"
-   ]
   }
  ],
  "26.1.1": [
@@ -751,37 +596,6 @@
    "size": 245908,
    "needs": [
     "sodium"
-   ]
-  },
-  {
-   "id": "fabric-language-kotlin",
-   "name": "Fabric Language Kotlin",
-   "file": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar",
-   "url": "https://cdn.modrinth.com/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-kotlin-1.14.4%2Bkotlin.2.5.0.jar",
-   "sha512": "abba59557a24f1a8d01d5d34106bea4ab3af5e20a3329ca09ec838247105eacdcadf8c6bbf8c94a7849623df6b28efab17dd6fbe3729a57c83af982db6e9aac7",
-   "size": 8344584
-  },
-  {
-   "id": "fzzy_config",
-   "name": "Fzzy Config",
-   "file": "fzzy_config-0.7.7+26.1.jar",
-   "url": "https://cdn.modrinth.com/data/hYykXjDp/versions/Ugxie86a/fzzy_config-0.7.7%2B26.1.jar",
-   "sha512": "c5655807d1c80dd3cdd899435f7938ef9875c5cf5e86bae2313a5e0b2751ed33edeb6b2dce4a8ac4178fda90622008047524b92533466e44920dca4191fe4006",
-   "size": 2395002,
-   "needs": [
-    "fabric-language-kotlin"
-   ]
-  },
-  {
-   "id": "particle_core",
-   "name": "Particle Core",
-   "file": "particle_core-0.3.2+26.1.jar",
-   "url": "https://cdn.modrinth.com/data/RSeLon5O/versions/EkGqhJyz/particle_core-0.3.2%2B26.1.jar",
-   "sha512": "871a6f289d3b599f973ba121306d51811dbeb1a42bb800d4cd3cb00c8d41bd7f47d0694eb5ea8f67b82e466d74dcb0901482b08cabafacdb814e97294c0e746c",
-   "size": 141181,
-   "needs": [
-    "fabric-language-kotlin",
-    "fzzy_config"
    ]
   },
   {
@@ -900,37 +714,6 @@
    ]
   },
   {
-   "id": "fabric-language-kotlin",
-   "name": "Fabric Language Kotlin",
-   "file": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar",
-   "url": "https://cdn.modrinth.com/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-kotlin-1.14.4%2Bkotlin.2.5.0.jar",
-   "sha512": "abba59557a24f1a8d01d5d34106bea4ab3af5e20a3329ca09ec838247105eacdcadf8c6bbf8c94a7849623df6b28efab17dd6fbe3729a57c83af982db6e9aac7",
-   "size": 8344584
-  },
-  {
-   "id": "fzzy_config",
-   "name": "Fzzy Config",
-   "file": "fzzy_config-0.7.7+26.1.jar",
-   "url": "https://cdn.modrinth.com/data/hYykXjDp/versions/Ugxie86a/fzzy_config-0.7.7%2B26.1.jar",
-   "sha512": "c5655807d1c80dd3cdd899435f7938ef9875c5cf5e86bae2313a5e0b2751ed33edeb6b2dce4a8ac4178fda90622008047524b92533466e44920dca4191fe4006",
-   "size": 2395002,
-   "needs": [
-    "fabric-language-kotlin"
-   ]
-  },
-  {
-   "id": "particle_core",
-   "name": "Particle Core",
-   "file": "particle_core-0.3.2+26.1.jar",
-   "url": "https://cdn.modrinth.com/data/RSeLon5O/versions/EkGqhJyz/particle_core-0.3.2%2B26.1.jar",
-   "sha512": "871a6f289d3b599f973ba121306d51811dbeb1a42bb800d4cd3cb00c8d41bd7f47d0694eb5ea8f67b82e466d74dcb0901482b08cabafacdb814e97294c0e746c",
-   "size": 141181,
-   "needs": [
-    "fabric-language-kotlin",
-    "fzzy_config"
-   ]
-  },
-  {
    "id": "iris",
    "name": "Iris Shaders",
    "file": "iris-fabric-1.10.9+mc26.1.1.jar",
@@ -1043,37 +826,6 @@
    "size": 243720,
    "needs": [
     "sodium"
-   ]
-  },
-  {
-   "id": "fabric-language-kotlin",
-   "name": "Fabric Language Kotlin",
-   "file": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar",
-   "url": "https://cdn.modrinth.com/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-kotlin-1.14.4%2Bkotlin.2.5.0.jar",
-   "sha512": "abba59557a24f1a8d01d5d34106bea4ab3af5e20a3329ca09ec838247105eacdcadf8c6bbf8c94a7849623df6b28efab17dd6fbe3729a57c83af982db6e9aac7",
-   "size": 8344584
-  },
-  {
-   "id": "fzzy_config",
-   "name": "Fzzy Config",
-   "file": "fzzy_config-0.7.7+1.21.11.jar",
-   "url": "https://cdn.modrinth.com/data/hYykXjDp/versions/5SSZmpdx/fzzy_config-0.7.7%2B1.21.11.jar",
-   "sha512": "4831d81b938eb379fffc355af19e24316cb8eb883daed7abedcdfa7d5a9392ca931b6b930b493fc9b4e4c4b16610b8079a53b561f15070312c697611743ef5b4",
-   "size": 2393199,
-   "needs": [
-    "fabric-language-kotlin"
-   ]
-  },
-  {
-   "id": "particle_core",
-   "name": "Particle Core",
-   "file": "particle_core-0.3.2+1.21.11.jar",
-   "url": "https://cdn.modrinth.com/data/RSeLon5O/versions/kIlv5noY/particle_core-0.3.2%2B1.21.11.jar",
-   "sha512": "a31cfc8cdf8be7f4a7a6351b3c8e48c6576334436c7bcd07db998fd84ca8aa65c061bd4480884fa866d9c4705890a20d7d007cbdc034361fc8c0fd83a3ff944e",
-   "size": 141221,
-   "needs": [
-    "fabric-language-kotlin",
-    "fzzy_config"
    ]
   },
   {
@@ -1192,37 +944,6 @@
    ]
   },
   {
-   "id": "fabric-language-kotlin",
-   "name": "Fabric Language Kotlin",
-   "file": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar",
-   "url": "https://cdn.modrinth.com/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-kotlin-1.14.4%2Bkotlin.2.5.0.jar",
-   "sha512": "abba59557a24f1a8d01d5d34106bea4ab3af5e20a3329ca09ec838247105eacdcadf8c6bbf8c94a7849623df6b28efab17dd6fbe3729a57c83af982db6e9aac7",
-   "size": 8344584
-  },
-  {
-   "id": "fzzy_config",
-   "name": "Fzzy Config",
-   "file": "fzzy_config-0.7.7+1.21.9.jar",
-   "url": "https://cdn.modrinth.com/data/hYykXjDp/versions/zxQQiUtX/fzzy_config-0.7.7%2B1.21.9.jar",
-   "sha512": "b2c73e277d4cf09e67fffda13d80a16029e3da5e83ea8cd3c2f623ba075469932abdd6b637db8f36178b4c25174520de5f943905b3772ce63aa511ba7716deb1",
-   "size": 2390080,
-   "needs": [
-    "fabric-language-kotlin"
-   ]
-  },
-  {
-   "id": "particle_core",
-   "name": "Particle Core",
-   "file": "particle_core-0.3.2+1.21.9.jar",
-   "url": "https://cdn.modrinth.com/data/RSeLon5O/versions/fnggOyEX/particle_core-0.3.2%2B1.21.9.jar",
-   "sha512": "26ae5fbc89d1cfb84ae3e641bacd3aed3c6ab26c34912f609ac97464f392e27688141c0939631671268c3ebb6d559271434a0e0c0cfdf96c2a4e22d497361444",
-   "size": 141205,
-   "needs": [
-    "fabric-language-kotlin",
-    "fzzy_config"
-   ]
-  },
-  {
    "id": "iris",
    "name": "Iris Shaders",
    "file": "iris-fabric-1.9.7+mc1.21.10.jar",
@@ -1335,37 +1056,6 @@
    "size": 119994,
    "needs": [
     "sodium"
-   ]
-  },
-  {
-   "id": "fabric-language-kotlin",
-   "name": "Fabric Language Kotlin",
-   "file": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar",
-   "url": "https://cdn.modrinth.com/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-kotlin-1.14.4%2Bkotlin.2.5.0.jar",
-   "sha512": "abba59557a24f1a8d01d5d34106bea4ab3af5e20a3329ca09ec838247105eacdcadf8c6bbf8c94a7849623df6b28efab17dd6fbe3729a57c83af982db6e9aac7",
-   "size": 8344584
-  },
-  {
-   "id": "fzzy_config",
-   "name": "Fzzy Config",
-   "file": "fzzy_config-0.7.7+1.21.9.jar",
-   "url": "https://cdn.modrinth.com/data/hYykXjDp/versions/zxQQiUtX/fzzy_config-0.7.7%2B1.21.9.jar",
-   "sha512": "b2c73e277d4cf09e67fffda13d80a16029e3da5e83ea8cd3c2f623ba075469932abdd6b637db8f36178b4c25174520de5f943905b3772ce63aa511ba7716deb1",
-   "size": 2390080,
-   "needs": [
-    "fabric-language-kotlin"
-   ]
-  },
-  {
-   "id": "particle_core",
-   "name": "Particle Core",
-   "file": "particle_core-0.3.2+1.21.9.jar",
-   "url": "https://cdn.modrinth.com/data/RSeLon5O/versions/fnggOyEX/particle_core-0.3.2%2B1.21.9.jar",
-   "sha512": "26ae5fbc89d1cfb84ae3e641bacd3aed3c6ab26c34912f609ac97464f392e27688141c0939631671268c3ebb6d559271434a0e0c0cfdf96c2a4e22d497361444",
-   "size": 141205,
-   "needs": [
-    "fabric-language-kotlin",
-    "fzzy_config"
    ]
   },
   {
@@ -1484,37 +1174,6 @@
    ]
   },
   {
-   "id": "fabric-language-kotlin",
-   "name": "Fabric Language Kotlin",
-   "file": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar",
-   "url": "https://cdn.modrinth.com/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-kotlin-1.14.4%2Bkotlin.2.5.0.jar",
-   "sha512": "abba59557a24f1a8d01d5d34106bea4ab3af5e20a3329ca09ec838247105eacdcadf8c6bbf8c94a7849623df6b28efab17dd6fbe3729a57c83af982db6e9aac7",
-   "size": 8344584
-  },
-  {
-   "id": "fzzy_config",
-   "name": "Fzzy Config",
-   "file": "fzzy_config-0.7.6+1.21.6.jar",
-   "url": "https://cdn.modrinth.com/data/hYykXjDp/versions/IiLyYcpl/fzzy_config-0.7.6%2B1.21.6.jar",
-   "sha512": "97c0a09344b85b25780810d80cb6bad60b3da84423970d6c1c40250c4bcf5dc65f478c60b051c04f87b949233c983bda340294d01757ab0cdd7fbddaa6bb8e91",
-   "size": 2368427,
-   "needs": [
-    "fabric-language-kotlin"
-   ]
-  },
-  {
-   "id": "particle_core",
-   "name": "Particle Core",
-   "file": "particle_core-0.3.3+1.21.6.jar",
-   "url": "https://cdn.modrinth.com/data/RSeLon5O/versions/Gjb9nYK0/particle_core-0.3.3%2B1.21.6.jar",
-   "sha512": "0a72fafcc1366a1d1f3a942758674028e2b2186f66334baf2b4a633d773784ccd363f60bc3055414be5810306767e55ee6532b331724f846a4b5e8c6c51a9bd9",
-   "size": 147547,
-   "needs": [
-    "fabric-language-kotlin",
-    "fzzy_config"
-   ]
-  },
-  {
    "id": "iris",
    "name": "Iris Shaders",
    "file": "iris-fabric-1.9.6+mc1.21.8.jar",
@@ -1627,37 +1286,6 @@
    "size": 120034,
    "needs": [
     "sodium"
-   ]
-  },
-  {
-   "id": "fabric-language-kotlin",
-   "name": "Fabric Language Kotlin",
-   "file": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar",
-   "url": "https://cdn.modrinth.com/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-kotlin-1.14.4%2Bkotlin.2.5.0.jar",
-   "sha512": "abba59557a24f1a8d01d5d34106bea4ab3af5e20a3329ca09ec838247105eacdcadf8c6bbf8c94a7849623df6b28efab17dd6fbe3729a57c83af982db6e9aac7",
-   "size": 8344584
-  },
-  {
-   "id": "fzzy_config",
-   "name": "Fzzy Config",
-   "file": "fzzy_config-0.7.6+1.21.6.jar",
-   "url": "https://cdn.modrinth.com/data/hYykXjDp/versions/IiLyYcpl/fzzy_config-0.7.6%2B1.21.6.jar",
-   "sha512": "97c0a09344b85b25780810d80cb6bad60b3da84423970d6c1c40250c4bcf5dc65f478c60b051c04f87b949233c983bda340294d01757ab0cdd7fbddaa6bb8e91",
-   "size": 2368427,
-   "needs": [
-    "fabric-language-kotlin"
-   ]
-  },
-  {
-   "id": "particle_core",
-   "name": "Particle Core",
-   "file": "particle_core-0.3.3+1.21.6.jar",
-   "url": "https://cdn.modrinth.com/data/RSeLon5O/versions/Gjb9nYK0/particle_core-0.3.3%2B1.21.6.jar",
-   "sha512": "0a72fafcc1366a1d1f3a942758674028e2b2186f66334baf2b4a633d773784ccd363f60bc3055414be5810306767e55ee6532b331724f846a4b5e8c6c51a9bd9",
-   "size": 147547,
-   "needs": [
-    "fabric-language-kotlin",
-    "fzzy_config"
    ]
   },
   {
@@ -1776,37 +1404,6 @@
    ]
   },
   {
-   "id": "fabric-language-kotlin",
-   "name": "Fabric Language Kotlin",
-   "file": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar",
-   "url": "https://cdn.modrinth.com/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-kotlin-1.14.4%2Bkotlin.2.5.0.jar",
-   "sha512": "abba59557a24f1a8d01d5d34106bea4ab3af5e20a3329ca09ec838247105eacdcadf8c6bbf8c94a7849623df6b28efab17dd6fbe3729a57c83af982db6e9aac7",
-   "size": 8344584
-  },
-  {
-   "id": "fzzy_config",
-   "name": "Fzzy Config",
-   "file": "fzzy_config-0.7.6+1.21.6.jar",
-   "url": "https://cdn.modrinth.com/data/hYykXjDp/versions/IiLyYcpl/fzzy_config-0.7.6%2B1.21.6.jar",
-   "sha512": "97c0a09344b85b25780810d80cb6bad60b3da84423970d6c1c40250c4bcf5dc65f478c60b051c04f87b949233c983bda340294d01757ab0cdd7fbddaa6bb8e91",
-   "size": 2368427,
-   "needs": [
-    "fabric-language-kotlin"
-   ]
-  },
-  {
-   "id": "particle_core",
-   "name": "Particle Core",
-   "file": "particle_core-0.3.3+1.21.6.jar",
-   "url": "https://cdn.modrinth.com/data/RSeLon5O/versions/Gjb9nYK0/particle_core-0.3.3%2B1.21.6.jar",
-   "sha512": "0a72fafcc1366a1d1f3a942758674028e2b2186f66334baf2b4a633d773784ccd363f60bc3055414be5810306767e55ee6532b331724f846a4b5e8c6c51a9bd9",
-   "size": 147547,
-   "needs": [
-    "fabric-language-kotlin",
-    "fzzy_config"
-   ]
-  },
-  {
    "id": "iris",
    "name": "Iris Shaders",
    "file": "iris-fabric-1.9.6+mc1.21.8.jar",
@@ -1909,37 +1506,6 @@
    "url": "https://cdn.modrinth.com/data/Ps1zyz6x/versions/HOeUVEEY/ScalableLux-0.1.3.1%2Bfabric.ce1e005-all.jar",
    "sha512": "243abfc8c2bc2a2ea27574888b5321604bd4c07335e85b869f077ab3b6fe55a80a7384f34fa0493b015b0c9b962ee077625ea151663dfc3b64b26b0c38492275",
    "size": 182569
-  },
-  {
-   "id": "fabric-language-kotlin",
-   "name": "Fabric Language Kotlin",
-   "file": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar",
-   "url": "https://cdn.modrinth.com/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-kotlin-1.14.4%2Bkotlin.2.5.0.jar",
-   "sha512": "abba59557a24f1a8d01d5d34106bea4ab3af5e20a3329ca09ec838247105eacdcadf8c6bbf8c94a7849623df6b28efab17dd6fbe3729a57c83af982db6e9aac7",
-   "size": 8344584
-  },
-  {
-   "id": "fzzy_config",
-   "name": "Fzzy Config",
-   "file": "fzzy_config-0.7.7+1.21.5.jar",
-   "url": "https://cdn.modrinth.com/data/hYykXjDp/versions/hmoqPBFx/fzzy_config-0.7.7%2B1.21.5.jar",
-   "sha512": "1f64a425a27494539173f71d609978b0b8a9a52f7e6d9906b82e06d87c31d166226359e485dd74e3a01a93e4805f7fc77f1ecd9c7fb835a663b4a4934755518c",
-   "size": 2387581,
-   "needs": [
-    "fabric-language-kotlin"
-   ]
-  },
-  {
-   "id": "particle_core",
-   "name": "Particle Core",
-   "file": "particle_core-0.3.3+1.21.5.jar",
-   "url": "https://cdn.modrinth.com/data/RSeLon5O/versions/vqe28fXr/particle_core-0.3.3%2B1.21.5.jar",
-   "sha512": "834ea4ab919ec430d30dbd6f5899ec4c276f53d7d5fc7575b9f243a5c83945523a2c9ba9aa8861ed04c304ecfe73b4854d2f5ef18495f5aeb33b471576634db3",
-   "size": 147432,
-   "needs": [
-    "fabric-language-kotlin",
-    "fzzy_config"
-   ]
   },
   {
    "id": "iris",
@@ -2046,37 +1612,6 @@
    "size": 182479
   },
   {
-   "id": "fabric-language-kotlin",
-   "name": "Fabric Language Kotlin",
-   "file": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar",
-   "url": "https://cdn.modrinth.com/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-kotlin-1.14.4%2Bkotlin.2.5.0.jar",
-   "sha512": "abba59557a24f1a8d01d5d34106bea4ab3af5e20a3329ca09ec838247105eacdcadf8c6bbf8c94a7849623df6b28efab17dd6fbe3729a57c83af982db6e9aac7",
-   "size": 8344584
-  },
-  {
-   "id": "fzzy_config",
-   "name": "Fzzy Config",
-   "file": "fzzy_config-0.7.7+1.21.3.jar",
-   "url": "https://cdn.modrinth.com/data/hYykXjDp/versions/xWTpuhvN/fzzy_config-0.7.7%2B1.21.3.jar",
-   "sha512": "1ac4a76c0f1df2668daeec0a60d90999d5cb93ddb16b09fcde3b26a648bc18e3f26e3afc40d5d418f0e9a0ca7ce5ad39a881c2196462719fea7f77f75012d1d8",
-   "size": 2388424,
-   "needs": [
-    "fabric-language-kotlin"
-   ]
-  },
-  {
-   "id": "particle_core",
-   "name": "Particle Core",
-   "file": "particle_core-0.3.3+1.21.4.jar",
-   "url": "https://cdn.modrinth.com/data/RSeLon5O/versions/8MSsUBJM/particle_core-0.3.3%2B1.21.4.jar",
-   "sha512": "bb21410cf28690cc996eb933ff680c7852b5f230ff3e8f3cb15c20f0cba4a6998edff37469b3f8d5613f049e526cb7fbd37faa0e17bf0799af8794ea69be80c3",
-   "size": 147396,
-   "needs": [
-    "fabric-language-kotlin",
-    "fzzy_config"
-   ]
-  },
-  {
    "id": "iris",
    "name": "Iris Shaders",
    "file": "iris-fabric-1.8.8+mc1.21.4.jar",
@@ -2171,37 +1706,6 @@
    "url": "https://cdn.modrinth.com/data/Ps1zyz6x/versions/DUpB8IQV/ScalableLux-0.1.1%2Bfabric.452731d-all.jar",
    "sha512": "2f985e3bcca07eea0771ab5a88eca433460510f11af0efdfa01d2ffeb5f8628b3a12100ec50db2d2aa9567dd11684e027d9442be16f7e658ce5946706d9e4f6b",
    "size": 139068
-  },
-  {
-   "id": "fabric-language-kotlin",
-   "name": "Fabric Language Kotlin",
-   "file": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar",
-   "url": "https://cdn.modrinth.com/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-kotlin-1.14.4%2Bkotlin.2.5.0.jar",
-   "sha512": "abba59557a24f1a8d01d5d34106bea4ab3af5e20a3329ca09ec838247105eacdcadf8c6bbf8c94a7849623df6b28efab17dd6fbe3729a57c83af982db6e9aac7",
-   "size": 8344584
-  },
-  {
-   "id": "fzzy_config",
-   "name": "Fzzy Config",
-   "file": "fzzy_config-0.7.7+1.21.3.jar",
-   "url": "https://cdn.modrinth.com/data/hYykXjDp/versions/xWTpuhvN/fzzy_config-0.7.7%2B1.21.3.jar",
-   "sha512": "1ac4a76c0f1df2668daeec0a60d90999d5cb93ddb16b09fcde3b26a648bc18e3f26e3afc40d5d418f0e9a0ca7ce5ad39a881c2196462719fea7f77f75012d1d8",
-   "size": 2388424,
-   "needs": [
-    "fabric-language-kotlin"
-   ]
-  },
-  {
-   "id": "particle_core",
-   "name": "Particle Core",
-   "file": "particle_core-0.3.3+1.21.2.jar",
-   "url": "https://cdn.modrinth.com/data/RSeLon5O/versions/8nURGsqe/particle_core-0.3.3%2B1.21.2.jar",
-   "sha512": "4a1a9837fb5a70f4a02026cabdc2c90aa6ae0c304c5742b8566b8b4fc29f65105cace9ae3db6dd90c5c1ba6bf9474154f9bf6fd2b25d0be115a00f11052ca174",
-   "size": 145518,
-   "needs": [
-    "fabric-language-kotlin",
-    "fzzy_config"
-   ]
   }
  ],
  "1.21.1": [
@@ -2305,37 +1809,6 @@
    "size": 179125,
    "needs": [
     "sodium"
-   ]
-  },
-  {
-   "id": "fabric-language-kotlin",
-   "name": "Fabric Language Kotlin",
-   "file": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar",
-   "url": "https://cdn.modrinth.com/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-kotlin-1.14.4%2Bkotlin.2.5.0.jar",
-   "sha512": "abba59557a24f1a8d01d5d34106bea4ab3af5e20a3329ca09ec838247105eacdcadf8c6bbf8c94a7849623df6b28efab17dd6fbe3729a57c83af982db6e9aac7",
-   "size": 8344584
-  },
-  {
-   "id": "fzzy_config",
-   "name": "Fzzy Config",
-   "file": "fzzy_config-0.7.7+1.21.jar",
-   "url": "https://cdn.modrinth.com/data/hYykXjDp/versions/zFccjYag/fzzy_config-0.7.7%2B1.21.jar",
-   "sha512": "a194badb7c3ab2f3d3ddbf2b2b101ea086b9d3a494f686ad19ed55622acface8de6568d4077021d4fa3314acf2c9d11df0693e64f2a316307b5c6ae883234e50",
-   "size": 2387721,
-   "needs": [
-    "fabric-language-kotlin"
-   ]
-  },
-  {
-   "id": "particle_core",
-   "name": "Particle Core",
-   "file": "particle_core-0.3.3+1.21.jar",
-   "url": "https://cdn.modrinth.com/data/RSeLon5O/versions/mau4pnKr/particle_core-0.3.3%2B1.21.jar",
-   "sha512": "2ab687c3bc7259b48f75502d9b9a78a197b4082497fcb42e3937521ee381aed938bc2dccfb53d4b54939c7918d8bce36fab4576569807d1f6ea215357eefb624",
-   "size": 147812,
-   "needs": [
-    "fabric-language-kotlin",
-    "fzzy_config"
    ]
   },
   {
@@ -2443,37 +1916,6 @@
    "size": 134591
   },
   {
-   "id": "fabric-language-kotlin",
-   "name": "Fabric Language Kotlin",
-   "file": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar",
-   "url": "https://cdn.modrinth.com/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-kotlin-1.14.4%2Bkotlin.2.5.0.jar",
-   "sha512": "abba59557a24f1a8d01d5d34106bea4ab3af5e20a3329ca09ec838247105eacdcadf8c6bbf8c94a7849623df6b28efab17dd6fbe3729a57c83af982db6e9aac7",
-   "size": 8344584
-  },
-  {
-   "id": "fzzy_config",
-   "name": "Fzzy Config",
-   "file": "fzzy_config-0.7.7+1.21.jar",
-   "url": "https://cdn.modrinth.com/data/hYykXjDp/versions/zFccjYag/fzzy_config-0.7.7%2B1.21.jar",
-   "sha512": "a194badb7c3ab2f3d3ddbf2b2b101ea086b9d3a494f686ad19ed55622acface8de6568d4077021d4fa3314acf2c9d11df0693e64f2a316307b5c6ae883234e50",
-   "size": 2387721,
-   "needs": [
-    "fabric-language-kotlin"
-   ]
-  },
-  {
-   "id": "particle_core",
-   "name": "Particle Core",
-   "file": "particle_core-0.3.3+1.21.jar",
-   "url": "https://cdn.modrinth.com/data/RSeLon5O/versions/mau4pnKr/particle_core-0.3.3%2B1.21.jar",
-   "sha512": "2ab687c3bc7259b48f75502d9b9a78a197b4082497fcb42e3937521ee381aed938bc2dccfb53d4b54939c7918d8bce36fab4576569807d1f6ea215357eefb624",
-   "size": 147812,
-   "needs": [
-    "fabric-language-kotlin",
-    "fzzy_config"
-   ]
-  },
-  {
    "id": "iris",
    "name": "Iris Shaders",
    "file": "iris-fabric-1.8.8+mc1.21.1.jar",
@@ -2578,37 +2020,6 @@
    "size": 14531
   },
   {
-   "id": "fabric-language-kotlin",
-   "name": "Fabric Language Kotlin",
-   "file": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar",
-   "url": "https://cdn.modrinth.com/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-kotlin-1.14.4%2Bkotlin.2.5.0.jar",
-   "sha512": "abba59557a24f1a8d01d5d34106bea4ab3af5e20a3329ca09ec838247105eacdcadf8c6bbf8c94a7849623df6b28efab17dd6fbe3729a57c83af982db6e9aac7",
-   "size": 8344584
-  },
-  {
-   "id": "fzzy_config",
-   "name": "Fzzy Config",
-   "file": "fzzy_config-0.5.9+1.20.6.jar",
-   "url": "https://cdn.modrinth.com/data/hYykXjDp/versions/Ozzrjblv/fzzy_config-0.5.9%2B1.20.6.jar",
-   "sha512": "d3dad4fd95250688b189d74a5d87ba63c926f29d5525e4538b255b313b82931ef2325ad5a8ca66b1c7cd435b218f270cd38b7dbde57305b55d6db43b53dd90fd",
-   "size": 1545346,
-   "needs": [
-    "fabric-language-kotlin"
-   ]
-  },
-  {
-   "id": "particle_core",
-   "name": "Particle Core",
-   "file": "particle_core-0.2.5+1.20.6.jar",
-   "url": "https://cdn.modrinth.com/data/RSeLon5O/versions/zeqPSIgy/particle_core-0.2.5%2B1.20.6.jar",
-   "sha512": "70392461749973c55cbc98f93e8522df8e525db217005ac320b978630a8d912658490f85f6439cd2784071e59cbe4f955e0122d8a6e37e851c26bec3256dd253",
-   "size": 94707,
-   "needs": [
-    "fabric-language-kotlin",
-    "fzzy_config"
-   ]
-  },
-  {
    "id": "iris",
    "name": "Iris Shaders",
    "file": "iris-1.7.2+mc1.20.6.jar",
@@ -2711,37 +2122,6 @@
    "url": "https://cdn.modrinth.com/data/hvFnDODi/versions/0.1.3/lazydfu-0.1.3.jar",
    "sha512": "dc3766352c645f6da92b13000dffa80584ee58093c925c2154eb3c125a2b2f9a3af298202e2658b039c6ee41e81ca9a2e9d4b942561f7085239dd4421e0cce0a",
    "size": 14531
-  },
-  {
-   "id": "fabric-language-kotlin",
-   "name": "Fabric Language Kotlin",
-   "file": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar",
-   "url": "https://cdn.modrinth.com/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-kotlin-1.14.4%2Bkotlin.2.5.0.jar",
-   "sha512": "abba59557a24f1a8d01d5d34106bea4ab3af5e20a3329ca09ec838247105eacdcadf8c6bbf8c94a7849623df6b28efab17dd6fbe3729a57c83af982db6e9aac7",
-   "size": 8344584
-  },
-  {
-   "id": "fzzy_config",
-   "name": "Fzzy Config",
-   "file": "fzzy_config-0.5.9+1.20.6.jar",
-   "url": "https://cdn.modrinth.com/data/hYykXjDp/versions/Ozzrjblv/fzzy_config-0.5.9%2B1.20.6.jar",
-   "sha512": "d3dad4fd95250688b189d74a5d87ba63c926f29d5525e4538b255b313b82931ef2325ad5a8ca66b1c7cd435b218f270cd38b7dbde57305b55d6db43b53dd90fd",
-   "size": 1545346,
-   "needs": [
-    "fabric-language-kotlin"
-   ]
-  },
-  {
-   "id": "particle_core",
-   "name": "Particle Core",
-   "file": "particle_core-0.2.5+1.20.6.jar",
-   "url": "https://cdn.modrinth.com/data/RSeLon5O/versions/zeqPSIgy/particle_core-0.2.5%2B1.20.6.jar",
-   "sha512": "70392461749973c55cbc98f93e8522df8e525db217005ac320b978630a8d912658490f85f6439cd2784071e59cbe4f955e0122d8a6e37e851c26bec3256dd253",
-   "size": 94707,
-   "needs": [
-    "fabric-language-kotlin",
-    "fzzy_config"
-   ]
   },
   {
    "id": "iris",
@@ -2853,37 +2233,6 @@
    "size": 14531
   },
   {
-   "id": "fabric-language-kotlin",
-   "name": "Fabric Language Kotlin",
-   "file": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar",
-   "url": "https://cdn.modrinth.com/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-kotlin-1.14.4%2Bkotlin.2.5.0.jar",
-   "sha512": "abba59557a24f1a8d01d5d34106bea4ab3af5e20a3329ca09ec838247105eacdcadf8c6bbf8c94a7849623df6b28efab17dd6fbe3729a57c83af982db6e9aac7",
-   "size": 8344584
-  },
-  {
-   "id": "fzzy_config",
-   "name": "Fzzy Config",
-   "file": "fzzy_config-0.5.9+1.20.4.jar",
-   "url": "https://cdn.modrinth.com/data/hYykXjDp/versions/3egGRmcp/fzzy_config-0.5.9%2B1.20.4.jar",
-   "sha512": "d309cfa6cdd1d6eeabe1209dd40973b21b973a5d5623b27f2c9e669c56027d2f197aaf4b5ef92cbe8ce17e6e43215bb5379cf87525bec63d84acb6ad6e711b98",
-   "size": 1538423,
-   "needs": [
-    "fabric-language-kotlin"
-   ]
-  },
-  {
-   "id": "particle_core",
-   "name": "Particle Core",
-   "file": "particle_core-0.2.5+1.20.4.jar",
-   "url": "https://cdn.modrinth.com/data/RSeLon5O/versions/r47BJu0V/particle_core-0.2.5%2B1.20.4.jar",
-   "sha512": "f40d992ee4ec9a2cc0d70e43915327179d9ae21b7adbc0db66101c167ff8a6d68e4f7046a2a59e9f8715dd68cdb84fd7fb47381d0028954b7e7d657b43a8d91b",
-   "size": 94845,
-   "needs": [
-    "fabric-language-kotlin",
-    "fzzy_config"
-   ]
-  },
-  {
    "id": "iris",
    "name": "Iris Shaders",
    "file": "iris-1.7.2+mc1.20.4.jar",
@@ -2978,25 +2327,6 @@
    "url": "https://cdn.modrinth.com/data/hvFnDODi/versions/0.1.3/lazydfu-0.1.3.jar",
    "sha512": "dc3766352c645f6da92b13000dffa80584ee58093c925c2154eb3c125a2b2f9a3af298202e2658b039c6ee41e81ca9a2e9d4b942561f7085239dd4421e0cce0a",
    "size": 14531
-  },
-  {
-   "id": "fabric-language-kotlin",
-   "name": "Fabric Language Kotlin",
-   "file": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar",
-   "url": "https://cdn.modrinth.com/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-kotlin-1.14.4%2Bkotlin.2.5.0.jar",
-   "sha512": "abba59557a24f1a8d01d5d34106bea4ab3af5e20a3329ca09ec838247105eacdcadf8c6bbf8c94a7849623df6b28efab17dd6fbe3729a57c83af982db6e9aac7",
-   "size": 8344584
-  },
-  {
-   "id": "particle_core",
-   "name": "Particle Core",
-   "file": "particle_core-0.1.2+1.20.jar",
-   "url": "https://cdn.modrinth.com/data/RSeLon5O/versions/UztNGcmd/particle_core-0.1.2%2B1.20.jar",
-   "sha512": "954a68cc61eef097afb04795e0a6588937873e9e057b17d55c78943b4056450c24d80c1c05d5b7e06fb8e569581c4dccd25df9393cb9ac2e3899f71650fb78e1",
-   "size": 278345,
-   "needs": [
-    "fabric-language-kotlin"
-   ]
   },
   {
    "id": "iris",
@@ -3111,25 +2441,6 @@
    "size": 14531
   },
   {
-   "id": "fabric-language-kotlin",
-   "name": "Fabric Language Kotlin",
-   "file": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar",
-   "url": "https://cdn.modrinth.com/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-kotlin-1.14.4%2Bkotlin.2.5.0.jar",
-   "sha512": "abba59557a24f1a8d01d5d34106bea4ab3af5e20a3329ca09ec838247105eacdcadf8c6bbf8c94a7849623df6b28efab17dd6fbe3729a57c83af982db6e9aac7",
-   "size": 8344584
-  },
-  {
-   "id": "particle_core",
-   "name": "Particle Core",
-   "file": "particle_core-0.1.2+1.20.jar",
-   "url": "https://cdn.modrinth.com/data/RSeLon5O/versions/UztNGcmd/particle_core-0.1.2%2B1.20.jar",
-   "sha512": "954a68cc61eef097afb04795e0a6588937873e9e057b17d55c78943b4056450c24d80c1c05d5b7e06fb8e569581c4dccd25df9393cb9ac2e3899f71650fb78e1",
-   "size": 278345,
-   "needs": [
-    "fabric-language-kotlin"
-   ]
-  },
-  {
    "id": "iris",
    "name": "Iris Shaders",
    "file": "iris-mc1.20.2-1.6.14.jar",
@@ -3242,37 +2553,6 @@
    "size": 14531
   },
   {
-   "id": "fabric-language-kotlin",
-   "name": "Fabric Language Kotlin",
-   "file": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar",
-   "url": "https://cdn.modrinth.com/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-kotlin-1.14.4%2Bkotlin.2.5.0.jar",
-   "sha512": "abba59557a24f1a8d01d5d34106bea4ab3af5e20a3329ca09ec838247105eacdcadf8c6bbf8c94a7849623df6b28efab17dd6fbe3729a57c83af982db6e9aac7",
-   "size": 8344584
-  },
-  {
-   "id": "fzzy_config",
-   "name": "Fzzy Config",
-   "file": "fzzy_config-0.7.7+1.20.1.jar",
-   "url": "https://cdn.modrinth.com/data/hYykXjDp/versions/JHYH0fYB/fzzy_config-0.7.7%2B1.20.1.jar",
-   "sha512": "3bea9ff4ea20f696780f7ee77b3faffb4f1a3d3a81199f2c987a0bbd4f16b02e09dde1d7c2f92a3fa4661c085c89f51650c8b219b58463d4b4f7ae17614ed161",
-   "size": 2395040,
-   "needs": [
-    "fabric-language-kotlin"
-   ]
-  },
-  {
-   "id": "particle_core",
-   "name": "Particle Core",
-   "file": "particle_core-0.3.3+1.20.1.jar",
-   "url": "https://cdn.modrinth.com/data/RSeLon5O/versions/6es9W10B/particle_core-0.3.3%2B1.20.1.jar",
-   "sha512": "80c841acdf2931ba0d4c367e235928d9476e69199974311ce429ec4f12bacb7c121d7655abe9bdc117f1f46d2ec18647068ee251f661210859d2a3c771d9073b",
-   "size": 148084,
-   "needs": [
-    "fabric-language-kotlin",
-    "fzzy_config"
-   ]
-  },
-  {
    "id": "iris",
    "name": "Iris Shaders",
    "file": "iris-1.7.6+mc1.20.1.jar",
@@ -3375,25 +2655,6 @@
    "url": "https://cdn.modrinth.com/data/hvFnDODi/versions/0.1.3/lazydfu-0.1.3.jar",
    "sha512": "dc3766352c645f6da92b13000dffa80584ee58093c925c2154eb3c125a2b2f9a3af298202e2658b039c6ee41e81ca9a2e9d4b942561f7085239dd4421e0cce0a",
    "size": 14531
-  },
-  {
-   "id": "fabric-language-kotlin",
-   "name": "Fabric Language Kotlin",
-   "file": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar",
-   "url": "https://cdn.modrinth.com/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-kotlin-1.14.4%2Bkotlin.2.5.0.jar",
-   "sha512": "abba59557a24f1a8d01d5d34106bea4ab3af5e20a3329ca09ec838247105eacdcadf8c6bbf8c94a7849623df6b28efab17dd6fbe3729a57c83af982db6e9aac7",
-   "size": 8344584
-  },
-  {
-   "id": "particle_core",
-   "name": "Particle Core",
-   "file": "particle_core-0.1.2+1.20.jar",
-   "url": "https://cdn.modrinth.com/data/RSeLon5O/versions/UztNGcmd/particle_core-0.1.2%2B1.20.jar",
-   "sha512": "954a68cc61eef097afb04795e0a6588937873e9e057b17d55c78943b4056450c24d80c1c05d5b7e06fb8e569581c4dccd25df9393cb9ac2e3899f71650fb78e1",
-   "size": 278345,
-   "needs": [
-    "fabric-language-kotlin"
-   ]
   },
   {
    "id": "iris",
