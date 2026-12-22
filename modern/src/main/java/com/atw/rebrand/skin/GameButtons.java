@@ -221,8 +221,7 @@ public final class GameButtons {
         Minecraft.canvas.push();
         Minecraft.canvas.translate(left, top);
         Minecraft.canvas.scale(size, size);
-        Minecraft.canvas.text(control.shown, 0, 1, Surface.TEXT_SHADOW, false);
-        Minecraft.canvas.text(control.shown, 0, 0, color, false);
+        Minecraft.canvas.label(control.shown, Surface.TEXT_SHADOW, color);
         Minecraft.canvas.pop();
         return true;
     }

@@ -146,6 +146,34 @@ public final class Canvas {
         //#endif
     }
 
+    /** A label with a shadow of its own color one row below. Older versions send every text on its own, so there both go in one. */
+    public void label(String text, int shadow, int argb) {
+        //#if MC >= 12102
+        text(text, 0, 1, shadow, false);
+        text(text, 0, 0, argb, false);
+        //#else
+        //#if MC >= 12000
+        var out = g.bufferSource();
+        var pose = g.pose().last().pose();
+        //#elif MC >= 11700
+        var out = net.minecraft.client.renderer.MultiBufferSource.immediate(Tesselator.getInstance().getBuilder());
+        var pose = g.last().pose();
+        //#else
+        RenderSystem.enableAlphaTest();
+        var out = net.minecraft.client.renderer.MultiBufferSource.immediate(Tesselator.getInstance().getBuilder());
+        var pose = g.last().pose();
+        //#endif
+        //#if MC >= 11904
+        font().drawInBatch(text, 0, 1, shadow, false, pose, out, Font.DisplayMode.NORMAL, 0, 15728880);
+        font().drawInBatch(text, 0, 0, argb, false, pose, out, Font.DisplayMode.NORMAL, 0, 15728880);
+        //#else
+        font().drawInBatch(text, 0, 1, shadow, false, pose, out, false, 0, 15728880);
+        font().drawInBatch(text, 0, 0, argb, false, pose, out, false, 0, 15728880);
+        //#endif
+        out.endBatch();
+        //#endif
+    }
+
     /** Part of a texture, stretched to w by h. The size of the whole texture is tw by th. */
     public void image(Object id, int x, int y, int w, int h, int u, int v, int uw, int vh, int tw, int th) {
         //#if MC >= 260400

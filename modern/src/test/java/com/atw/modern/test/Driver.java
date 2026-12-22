@@ -93,6 +93,21 @@ public final class Driver implements Runnable {
             case "row": say("row " + with + " " + pressRow(with)); break;
             case "open": open(with); break;
             case "cost": Cost.begin(Integer.parseInt(with)); break;
+            case "focus": {
+                for (GuiEventListener child : Mc.screen().children())
+                    if (child instanceof AbstractButton && ((AbstractButton) child).getMessage().getString().equals(with)) Mc.screen().setFocused(child);
+                break;
+            }
+            case "break": {
+                // A real fault in the drawing, to see the game's own look come back.
+                Class<?> face = Class.forName("com.atw.rebrand.skin.GameButtons$Face");
+                var faces = face.getDeclaredField("FACES");
+                var picture = face.getDeclaredField("picture");
+                faces.setAccessible(true);
+                picture.setAccessible(true);
+                for (Object one : ((java.util.Map<?, ?>) faces.get(null)).values()) picture.set(one, null);
+                break;
+            }
             case "style": {
                 // "style off" shows the game's own look, for comparison.
                 var failed = com.atw.rebrand.skin.GameButtons.class.getDeclaredField("failed");
@@ -328,6 +343,8 @@ public final class Driver implements Runnable {
         }
         Mc.open(what.equals("worlds") ? new net.minecraft.client.gui.screens.worldselection.SelectWorldScreen(from)
                 : what.equals("servers") ? new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(from)
+                : what.equals("inventory") ? new net.minecraft.client.gui.screens.inventory.InventoryScreen(Mc.mc().player)
+                : what.equals("safety") ? new net.minecraft.client.gui.screens.multiplayer.SafetyScreen(from)
                 : what.equals("confirm") ? new net.minecraft.client.gui.screens.ConfirmScreen(yes -> Mc.open(from), Mc.words("Delete this world?"), Mc.words("It will be gone for a long time."))
                 : com.atw.rebrand.skin.MainMenu.options(from));
     }
