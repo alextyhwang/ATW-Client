@@ -96,7 +96,9 @@ int chooseSkin() {
             if (each->geometry().topLeft() == QPoint(monitor.rcMonitor.left, monitor.rcMonitor.top))
                 screen = each->geometry();
 #endif
-    owner.setGeometry(QRect(screen.center(), QSize(1, 1)));
+    // The file window opens at its owner's corner and is about this large.
+    const QSize usual(1200, 720);
+    owner.setGeometry(QRect(screen.center() - QPoint(qMin(usual.width(), screen.width()), qMin(usual.height(), screen.height())) / 2, QSize(1, 1)));
     owner.setWindowOpacity(0);
     owner.show();
     owner.activateWindow();

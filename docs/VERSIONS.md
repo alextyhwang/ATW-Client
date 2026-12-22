@@ -30,6 +30,7 @@ python scripts/versions/pin.py 26.4.1            # ask Lunar which files the ver
 python modern/tools/setup.py CACHE 26.4.1        # Mojang's game and names, build tools
 python modern/tools/names.py CACHE JAVA17 26.4.1 # readable names, for versions before 26.1
 python modern/build.py --cache CACHE --out MODS --java JAVA25/bin/java.exe 26.4.1
+python scripts/versions/speedmods.py --cache JARS 26.4.1 # pick its speed mods, see below
 python scripts/versions/package.py PACKAGE --cache FILES --mods MODS
 ```
 
@@ -40,7 +41,12 @@ python scripts/versions/package.py PACKAGE --cache FILES --mods MODS
 - `setup.py` also fetches the Eclipse compiler: the repository's Java 17 cannot read the classes of newer games.
 - Lunar keeps old files for a while, not forever. Keep the cache of a release.
 - All versions together take about 6 GB, more than one GitHub release asset may have.
-- On its first start each version downloads Mojang's libraries and builds a class cache.
+- On its first start each version downloads its speed mods and Mojang's libraries, and Lunar builds a class
+  cache. That takes one to four minutes, and the cache is built again whenever the mods folder changes.
+- `versions/catalog.json` also carries `registry` (Lunar's class found by `lunarnames.py`), `speed` (the version's
+  entry in `speedmods.json`) and `ATW-look.jar` among the `mods`.
+- `package.py` copies Lunar's menu page `data/lunar/ui/<sha>` to `data/lunar/ui-atw/<sha>` with the files of `modern/ui/`
+  and our script tag in it. It makes that copy anew each time, so it follows the pin. Lunar's own folder stays as it is.
 
 Lunar's HUD caching fails on 1.21.6 and 1.21.7 and hides the hotbar with every HUD mod. The launcher
 turns it off for these two (`hudCaching` in the catalog). Check them again when their pins change.
@@ -76,6 +82,45 @@ Keep them inside `game/` and `mixin/`, where possible, so that features never as
 | Raw Input | Part of Minecraft since 1.13 |
 | Render Boost | Rewrites 1.8.9's renderer; not available |
 | Audio Follow | Part of Minecraft since 1.18 |
+
+## Speed mods
+
+Every version starts with the usual Fabric optimization mods, built around Sodium. `scripts/versions/speedmods.txt` lists
+them in order of importance; `speedmods.py` turns that into `speedmods.json` for all versions in about 20 seconds. For
+each mod it takes the newest release (then beta, then alpha) made for exactly that Minecraft, checks what the jar
+itself needs and breaks, and puts the libraries it requires in front. It prints what it left out and why. To drop a
+mod on one version, write `!1.21.11` behind it in the list and the reason above it.
+
+The files are not in the package, because of their licenses. `launch/speedmods.cpp` downloads what is missing from
+Modrinth before a start, all at once, checks size and SHA-512, and says how far it is in the launch animation and the
+launcher window. Without internet the game starts without them and the next start tries again.
+
+`core/mods/gamemods.cpp` owns `data/games/<version>/mods`:
+
+- `atw-speed.json` says which files are ours. A newer pick replaces our older file once it has arrived; a mod that is
+  no longer picked goes. A file whose hash is not the one we put there belongs to the player and is never touched.
+- A jar the player added with the same Fabric id counts instead of ours.
+- `atw-off.txt` lists the jars switched off, one name per line. The game's Mods page and the launcher's Mods tab
+  (Manage) both write it. Only a start renames files, `X.jar` to `X.jar.disabled` and back. A speed mod on the list is
+  not downloaded, also when the pick changes.
+- A speed mod whose library is off or missing waits for that start, because Fabric would refuse to start the game.
+
+## Launch animation
+
+The opening and the closing fade (`launch/launchshow.*`, `launch/closefade.*`) run for every version with our menus. Both
+sides speak through small files in `data/tmp/launch-show`, listed in `launchshow.h`. The window is found by its class:
+`LWJGL` on 1.8.9, `GLFW30`, and `SDL_app` from 26.3. How long a start takes is remembered per version.
+On 1.21.11 and 26.4.1 the game never draws its own loading screen at startup, Lunar's covers it. The menu then takes over
+from the launcher's picture (`Loading.missed`).
+
+## Accounts
+
+`data/lunar/settings/game/accounts.json` has the same form as the file of 1.8.9. The launcher writes both, always the
+same, without the `refreshToken` key, and takes over a switch made in either. This Lunar no longer talks to
+Microsoft: it asks its own launcher to renew an account before every switch and when one is added, and refuses without it.
+So `link/LunarAccounts` switches on Lunar's own objects, with the token our launcher has renewed. "Add account" in the
+game still needs Lunar's launcher and fails; accounts are added in ours. Because the key is missing, Lunar marks
+the current account as invalid, so the list goes by whether the token has expired.
 
 ## One page for every mod
 
