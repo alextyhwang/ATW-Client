@@ -109,3 +109,32 @@ void SignInDialog::onFailed(const QString& message) {
     codeLabel->setText(QStringLiteral("--------"));
     retryButton->show();
 }
+
+bool signInAccount(const QString& clientId, QWidget* parent) {
+    // One master password for all accounts: the one that opens the current account.
+    QString password;
+    bool keep = false;
+    AccountStore::SavedAccount saved;
+    if (AccountStore::load(saved) == AccountStore::LoadStatus::Locked) {
+        password = AccountStore::rememberedPassword(saved.localId);
+        keep = !password.isEmpty();
+        QString notice;
+        while (AccountStore::load(saved, password) != AccountStore::LoadStatus::Ok) {
+            PasswordDialog dialog(PasswordDialog::Mode::Unlock, saved.account.name, notice, false, parent);
+            if (dialog.exec() != QDialog::Accepted)
+                return false;
+            if (dialog.choice() != PasswordDialog::Choice::Password) {
+                // Forgotten: the new sign-in gets a password of its own.
+                password.clear();
+                break;
+            }
+            password = dialog.password();
+            keep = dialog.remember();
+            notice = QStringLiteral("That password didn't unlock the saved sign-in. Try again.");
+        }
+    }
+    SignInDialog dialog(clientId, false, QString(), parent);
+    if (!password.isEmpty())
+        dialog.useMasterPassword(password, keep);
+    return dialog.exec() == QDialog::Accepted;
+}

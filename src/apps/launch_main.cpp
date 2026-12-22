@@ -44,6 +44,7 @@
 #include <fcntl.h>
 #include <io.h>
 #include <windows.h>
+#include <userenv.h>
 #endif
 
 namespace {
@@ -81,11 +82,35 @@ int runShow(QApplication& app, const Config& config, const QRect& icon, qint64 o
     return QApplication::exec();
 }
 
-// The skin page of the newer games asks for the system's file window: Java has none there that
-// works beside the game. Prints the path; 1 when nothing was chosen.
-int chooseSkin() {
-    // An owner that stays on top, or the window could open behind a borderless game.
-    QWidget owner(nullptr, Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
+// The game has its user folder in the package, and what it starts inherits that. A browser or
+// the system's file window needs the player's own.
+void leaveGameEnvironment() {
+#ifdef Q_OS_WIN
+    const QString home = QDir::fromNativeSeparators(qEnvironmentVariable("USERPROFILE"));
+    if (!home.startsWith(QDir::fromNativeSeparators(FS::getPackageRoot()) + QLatin1Char('/'), Qt::CaseInsensitive))
+        return;
+    HANDLE user = nullptr;
+    void* block = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY | TOKEN_DUPLICATE, &user))
+        return;
+    if (CreateEnvironmentBlock(&block, user, FALSE)) {
+        _wputenv_s(L"HOME", L"");
+        for (const wchar_t* entry = static_cast<const wchar_t*>(block); *entry; entry += wcslen(entry) + 1) {
+            const QString line = QString::fromWCharArray(entry), name = line.section(QLatin1Char('='), 0, 0);
+            for (const char* moved : {"USERPROFILE", "HOME", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP"})
+                if (name.compare(QLatin1String(moved), Qt::CaseInsensitive) == 0)
+                    _wputenv_s(name.toStdWString().c_str(), line.mid(name.size() + 1).toStdWString().c_str());
+        }
+        DestroyEnvironmentBlock(block);
+    }
+    CloseHandle(user);
+#endif
+}
+
+// An owner that stays on top, or a window the game asks for could open behind a borderless game.
+// usual is the size of that window, if it opens at its owner's corner instead of over its middle.
+void placeOverGame(QWidget& owner, const QSize& usual = QSize()) {
+    owner.setWindowFlags(Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
     QRect screen = QGuiApplication::primaryScreen()->geometry();
 #ifdef Q_OS_WIN
     MONITORINFO monitor{};
@@ -96,12 +121,17 @@ int chooseSkin() {
             if (each->geometry().topLeft() == QPoint(monitor.rcMonitor.left, monitor.rcMonitor.top))
                 screen = each->geometry();
 #endif
-    // The file window opens at its owner's corner and is about this large.
-    const QSize usual(1200, 720);
     owner.setGeometry(QRect(screen.center() - QPoint(qMin(usual.width(), screen.width()), qMin(usual.height(), screen.height())) / 2, QSize(1, 1)));
     owner.setWindowOpacity(0);
     owner.show();
     owner.activateWindow();
+}
+
+// The skin page of the newer games asks for the system's file window: Java has none there that
+// works beside the game. Prints the path; 1 when nothing was chosen.
+int chooseSkin() {
+    QWidget owner;
+    placeOverGame(owner, QSize(1200, 720));
     const QString file = QFileDialog::getOpenFileName(&owner, QStringLiteral("Choose a skin"),
         QStandardPaths::writableLocation(QStandardPaths::DownloadLocation), QStringLiteral("Skins (*.png)"));
     if (file.isEmpty())
@@ -580,9 +610,14 @@ int main(int argc, char *argv[]) {
     QCommandLineOption chooseSkinOption("choose-skin", QStringLiteral("Show the system's file window for a skin and print the chosen path"));
     chooseSkinOption.setFlags(QCommandLineOption::HiddenFromHelp);
     parser.addOption(chooseSkinOption);
+    QCommandLineOption fromGameOption("from-game", QStringLiteral("Show the sign-in window over the running game"));
+    fromGameOption.setFlags(QCommandLineOption::HiddenFromHelp);
+    parser.addOption(fromGameOption);
 
     parser.process(app);
 
+    if (parser.isSet(chooseSkinOption) || parser.isSet(fromGameOption))
+        leaveGameEnvironment();
     if (parser.isSet(chooseSkinOption))
         return chooseSkin();
 
@@ -597,8 +632,11 @@ int main(int argc, char *argv[]) {
         return QFile::exists(AccountStore::accountFilePath()) ? 1 : 0;
     }
     if (parser.isSet(signInOption)) {
-        SignInDialog dialog(config.msaClientId, false, QString());
-        return dialog.exec() == QDialog::Accepted ? 0 : 1;
+        QWidget owner;
+        const bool fromGame = parser.isSet(fromGameOption);
+        if (fromGame)
+            placeOverGame(owner);
+        return signInAccount(config.msaClientId, fromGame ? &owner : nullptr) ? 0 : 1;
     }
     if (parser.isSet(authSelfTestOption))
         return runAuthSelfTest(app, config.msaClientId);

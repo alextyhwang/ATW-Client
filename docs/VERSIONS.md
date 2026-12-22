@@ -118,8 +118,10 @@ from the launcher's picture (`Loading.missed`).
 `data/lunar/settings/game/accounts.json` has the same form as the file of 1.8.9. The launcher writes both, always the
 same, without the `refreshToken` key, and takes over a switch made in either. This Lunar no longer talks to
 Microsoft: it asks its own launcher to renew an account before every switch and when one is added, and refuses without it.
-So `link/LunarAccounts` switches on Lunar's own objects, with the token our launcher has renewed. "Add account" in the
-game still needs Lunar's launcher and fails; accounts are added in ours. Because the key is missing, Lunar marks
+So `link/LunarAccounts` switches on Lunar's own objects, with the token our launcher has renewed. "Add account"
+starts `atw-launch --sign-in --from-game`: the same sign-in window as in the launcher, over the game. It writes the new
+account into both files, Lunar reads its file again and the game switches to it. "Sign in again" on an expired account
+goes the same way. Because the key is missing, Lunar marks
 the current account as invalid, so the list goes by whether the token has expired.
 
 ## One page for every mod

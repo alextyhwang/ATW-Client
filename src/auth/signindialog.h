@@ -45,4 +45,8 @@ private:
     bool rememberIt = false;
 };
 
+// Signs in one more account under the master password the saved ones have, which is asked for
+// if it is not remembered. True when an account was saved.
+bool signInAccount(const QString& clientId, QWidget* parent);
+
 #endif // ATW_AUTH_SIGNINDIALOG_H

@@ -263,7 +263,7 @@ target_sources(atw_core INTERFACE ${ATW_CORE_SOURCES} ${VERSION_FILE})
 target_include_directories(atw_core INTERFACE src ${CMAKE_BINARY_DIR})
 if(WIN32)
     # DPAPI (CryptProtectData) encrypts the saved Microsoft sign-in.
-    target_link_libraries(atw_core INTERFACE crypt32 winmm)
+    target_link_libraries(atw_core INTERFACE crypt32 winmm userenv)
 endif()
 
 # ----------------------------- Executable --------------------------------------

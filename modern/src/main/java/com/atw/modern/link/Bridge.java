@@ -41,7 +41,7 @@ public final class Bridge {
     private static final StringBuilder pending = new StringBuilder();
     public static List<Person> people = List.of();
     public static String current = "";
-    public static boolean busy;
+    private static boolean busy;
 
     public record Person(String uuid, String name, boolean valid) {}
 
@@ -192,7 +192,11 @@ public final class Bridge {
     }
 
     public static void addAccount() {
-        command("invoke", "accounts", "addAccount");
+        if (!LunarAccounts.add()) command("invoke", "accounts", "addAccount");
+    }
+
+    public static boolean signingIn() {
+        return busy || LunarAccounts.adding();
     }
 
     public static void remove(Person person) {

@@ -62,7 +62,7 @@ final class AccountList {
         first = Math.max(0, Math.min(others - MOST, first));
         rows.add(new Row(Kind.CURRENT, name, self));
         for (int i = first; i < Math.min(others, first + MOST); i++) rows.add(new Row(Kind.OTHER, rest.get(i).name(), rest.get(i)));
-        rows.add(new Row(Kind.ADD, Bridge.busy ? "Signing in..." : "Add account", null));
+        rows.add(new Row(Kind.ADD, Bridge.signingIn() ? "Signing in..." : "Add account", null));
 
         float widest = Type.width("Remove?", letters) + word("Yes") + word("No");
         for (Row row : rows) widest = Math.max(widest, Type.width(row.name, letters) + (row.person == null ? 0 : 34 * scale));
