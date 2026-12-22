@@ -226,6 +226,9 @@ python scripts/versions/package.py PACKAGE --cache FILES --mods MODS --packs PAC
   Where a screen still looks as in 1.8.9, the pack's own pixels are used.
 - Two things differ from 1.8.9 so that everything can be read: screens made of lines have a light dark ground, and their
   titles are light (`assets/atw/look.json`, read by the mod's `TitleMixin`; other packs keep dark titles).
+- Until 1.21.1 Minecraft draws most screens without transparency; with the pack on, `ClearScreenMixin` turns it on.
+- `--extras glass,mobs,sky` also adds the pack's connected glass, random mobs and sky under `assets/minecraft/optifine`, for
+  the mods that read them. The sky alone is 15 MB per version.
 - Left out: the pack's language file, blocks, chests, and mobs whose model unfolds differently today.
 - The launcher turns the pack on at the first start of a version (`PackSelection::applyDefault`), as on 1.8.9. A saved list,
   even an empty one, is a choice and stays.
@@ -236,6 +239,8 @@ small pack in memory (`CitPack`), and the game bakes it like its own, whatever t
 item first, and the answer stays on the stack until its name, lore, damage, count or enchantments change. Names and lore are turned
 back into text with color codes, because that is what rules are written for. Old names, numbers and damage values
 go through the tables Minecraft itself uses to update old worlds.
+Until 1.21.3 the game has to be told which models to bake (`CitBakeMixin`). Ours go in after its own items: Fabric's loader gets
+ready somewhere at the start of that list, at another place in each version, and turns earlier models into the pink and black one.
 
 Supported: `items`/`matchItems`, `damage`, `stackSize`, `enchantmentIDs`, `enchantmentLevels`, `nbt.display.Name`, `nbt.display.Lore`
 (plain, `pattern:`, `ipattern:`, `regex:`, `iregex:`, `!`), `weight`, `texture`, `texture.<name>`, `model`. Not supported: `type=armor`,
