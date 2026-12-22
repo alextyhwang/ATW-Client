@@ -62,6 +62,7 @@ public final class ModList {
         ALL.add(new Mod("Overlay", "Minimap, outlines through walls, projectile paths, the closest hit point and Bed Wars base alerts.", null)
                 .flip("Minimap", null, () -> c.minimap, v -> c.minimap = v)
                 .flip("Round map", null, () -> c.mapRound, v -> c.mapRound = v)
+                .flip("Map on the left", null, () -> c.mapLeft, v -> c.mapLeft = v)
                 .flip("Map turns with you", null, () -> c.mapTurns, v -> c.mapTurns = v)
                 .flip("Outlines through walls", null, () -> c.chams, v -> c.chams = v)
                 .flip("Outline invisible players", null, () -> c.invis, v -> c.invis = v)

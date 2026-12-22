@@ -144,14 +144,14 @@ bool OfflineLauncher::launchModern(const Account& account) {
          << "-Datw.theme.file=" + FS::combinePaths(root, QStringLiteral("config/theme.json"))
          << "-Datw.launcher=" + QCoreApplication::applicationFilePath();
     args << QStringLiteral("-cp") << classPath.join(QLatin1Char(';')) << version.mainClass
-         << "--version" << version.id << "--launcherVersion" << "3.8.10" << "--launcherFeatureFlags" << "[]"
+         << "--version" << version.id << "--launcherVersion" << "3.8.10" << "--launcherFeatureFlags" << "{}"
          << "--installationId" << installationId() << "--launchId" << QUuid::createUuid().toString(QUuid::WithoutBraces)
          << "--assetIndex" << version.assetIndex << "--gameDir" << gameDir
          << "--assetsDir" << FS::combinePaths(lunar, QStringLiteral("shared/assets")) << "--texturesDir" << FS::combinePaths(lunar, QStringLiteral("textures"))
          << "--uiDir" << FS::combinePaths(lunar, QStringLiteral("ui"), version.ui) << "--webosrDir" << natives
          << "--workingDirectory" << "." << "--classpathDir" << files
          << "--ichorClassPath" << version.classPath.join(QLatin1Char(',')) << "--ichorExternalFiles" << version.externalFiles.join(QLatin1Char(','));
-    const QString argsPath = FS::combinePaths(temp, QStringLiteral("java-args.txt"));
+    const QString argsPath = FS::combinePaths(temp, QStringLiteral("java-args-%1.txt").arg(version.id));
     QSaveFile argsFile(argsPath);
     QStringList lines;
     for (const QString& arg : args)
@@ -184,6 +184,14 @@ bool OfflineLauncher::launchModern(const Account& account) {
     env.insert("LOCALAPPDATA", QDir::toNativeSeparators(home + "/AppData/Local"));
     env.insert("TEMP", QDir::toNativeSeparators(temp));
     env.insert("TMP", QDir::toNativeSeparators(temp));
+    // OBS and Overwolf leave capture layers that Windows loads into every Vulkan game, even with
+    // both closed. OBS's hook from 2024 crashed 26.4.1 (graphics-hook64.dll), and Overwolf's layer
+    // brings the same file back in. These are their own switches. Recording these versions needs
+    // a window or screen capture; ATW_KEEP_CAPTURE_LAYERS in the environment leaves them on.
+    if (version.vulkan && !env.contains("ATW_KEEP_CAPTURE_LAYERS")) {
+        env.insert("DISABLE_VULKAN_OBS_CAPTURE", "1");
+        env.insert("DISABLE_VULKAN_OW_OBS_CAPTURE", "1");
+    }
 
     process = new QProcess(qApp);
     connect(process, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this, &OfflineLauncher::onProcessFinished);

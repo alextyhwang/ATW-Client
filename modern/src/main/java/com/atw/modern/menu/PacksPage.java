@@ -78,6 +78,18 @@ public final class PacksPage extends AtwScreen {
         Look.text(c, state.status(), 226, 702, 14, Look.OFF);
     }
 
+    /** For tests: what the buttons of a row do. */
+    public boolean press(String button, String pack) {
+        for (PackLink.Row row : link.state().rows()) {
+            if (!row.pack() || !row.plain().startsWith(pack)) continue;
+            if (button.equals("Use")) link.use(row);
+            else if (button.equals("Remove")) link.remove(row);
+            else link.move(row, button.equals("Up") ? 1 : -1);
+            return true;
+        }
+        return false;
+    }
+
     private void row(Canvas c, PackLink.Row row, int y, boolean live) {
         if (!row.pack()) {
             Look.text(c, row.text, 226, y + 12, 14, row.kind.equals("header") ? Look.QUIET : Look.OFF);

@@ -111,7 +111,8 @@ public final class Minimap {
         Config c = Config.get();
         if (!c.minimap || Mc.screen() != null && !Mc.screen().getClass().getSimpleName().equals("ChatScreen") && !Selftest.running()) return;
         int box = big ? Math.min(Canvas.height() - 40, 300) : Math.max(64, Math.min(110, Canvas.height() / 4));
-        int left = big ? (Canvas.width() - box) / 2 : 6, top = big ? (Canvas.height() - box) / 2 : 6;
+        // Lunar keeps its own readouts in the upper left.
+        int left = big ? (Canvas.width() - box) / 2 : c.mapLeft ? 6 : Canvas.width() - box - 6, top = big ? (Canvas.height() - box) / 2 : 6;
         boolean round = big || c.mapRound;
         double across = big ? Math.min(240, BLOCKS[c.mapZoom] * 2) : BLOCKS[c.mapZoom];
         if (big && large == null) large = new Pixels("big_map", LARGE, LARGE);
@@ -144,7 +145,9 @@ public final class Minimap {
         canvas.rotate(Math.toRadians(Mc.yaw() + 180) - turn);
         for (int i = 0; i < 2; i++) { // dark edge, then cyan
             double g = i == 0 ? 1.2 : 0;
-            for (int s = -1; s <= 1; s += 2) canvas.line(0, -4.5 - g, s * (3.4 + g), 3.6 + g, 2.4 + g, i == 0 ? 0xFF10202A : 0xFF45E0FF);
+            int ink = i == 0 ? 0xFF10202A : 0xFF45E0FF;
+            for (int s = -1; s <= 1; s += 2) canvas.line(0, -4.5 - g, s * (3.4 + g), 3.6 + g, 2.4 + g, ink);
+            canvas.line(0, -3, 0, 1.8 + g, 3 + g, ink);
         }
         canvas.pop();
     }

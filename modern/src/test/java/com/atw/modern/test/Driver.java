@@ -76,6 +76,7 @@ public final class Driver implements Runnable {
         switch (what) {
             case "wait": wait = Integer.parseInt(with); break;
             case "mark": say("MARK " + with); break;
+            case "row": say("row " + with + " " + pressRow(with)); break;
             case "press": say("press " + with + " " + press(with)); break;
             case "buttons": say("buttons " + buttons()); break;
             case "screen": say("screen " + (Mc.screen() == null ? "none" : Mc.screen().getClass().getName() + " \"" + Mc.screen().getTitle().getString() + "\"")); break;
@@ -186,6 +187,11 @@ public final class Driver implements Runnable {
         if (screen instanceof AtwScreen) return ((AtwScreen) screen).labels();
         if (screen != null) for (GuiEventListener child : screen.children()) if (child instanceof AbstractButton) out.add(((AbstractButton) child).getMessage().getString());
         return out;
+    }
+
+    /** row LABEL@TEXT: presses the button of the pack row that starts with TEXT. */
+    private static boolean pressRow(String what) {
+        return ((com.atw.modern.menu.PacksPage) Mc.screen()).press(what.split("@")[0], what.split("@")[1]);
     }
 
     private static boolean press(String label) {

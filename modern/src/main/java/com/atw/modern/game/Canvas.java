@@ -181,9 +181,18 @@ public final class Canvas {
         //#endif
     }
 
+    /** In window coordinates. Newer versions move the area by the current drawing position, so that is set aside. */
     public void clip(int x1, int y1, int x2, int y2) {
-        //#if MC >= 12000
+        //#if MC >= 12106
+        g.pose().pushMatrix();
+        g.pose().identity();
         g.enableScissor(x1, y1, x2, y2);
+        g.pose().popMatrix();
+        //#elif MC >= 12000
+        g.pose().pushPose();
+        g.pose().setIdentity();
+        g.enableScissor(x1, y1, x2, y2);
+        g.pose().popPose();
         //#else
         double s = scale();
         int bottom = Minecraft.getInstance().getWindow().getHeight();

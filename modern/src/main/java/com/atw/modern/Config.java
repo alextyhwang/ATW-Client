@@ -11,7 +11,7 @@ import java.nio.file.StandardCopyOption;
 /** Settings of the ATW mods, one file for every modern version. */
 public final class Config {
     public boolean minimap = true, chams = true, invis = true, projectiles = true, optimalZone = true, baseAlert = true;
-    public boolean safeWalk = false, noHitDelay = true, mapRound = false, mapTurns = true;
+    public boolean safeWalk = false, noHitDelay = true, mapRound = false, mapTurns = true, mapLeft = false;
     public int mapZoom = 1;
     public int keyBigMap = 77, keyZoomIn = 61, keyZoomOut = 45, keySafeWalk = 75;
 

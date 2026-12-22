@@ -56,7 +56,7 @@ public final class ModsPage extends AtwScreen {
                     else row.press.accept(0);
                 });
             }
-            line += row.text == null ? 46 : 54;
+            line += row.text == null ? 42 : 54;
         }
     }
 
