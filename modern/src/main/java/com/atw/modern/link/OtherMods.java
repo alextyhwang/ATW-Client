@@ -2,7 +2,6 @@ package com.atw.modern.link;
 
 import com.atw.modern.Atw;
 import com.atw.modern.game.Mc;
-import com.terraformersmc.modmenu.api.ConfigScreenFactory;
 import com.terraformersmc.modmenu.api.ModMenuApi;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -13,9 +12,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Function;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.entrypoint.EntrypointContainer;
+import net.fabricmc.loader.api.metadata.CustomValue;
+import net.fabricmc.loader.api.metadata.ModMetadata;
 import net.minecraft.client.gui.screens.Screen;
 
 /**
@@ -23,8 +25,11 @@ import net.minecraft.client.gui.screens.Screen;
  * hands over its own settings screen the same way it would to Mod Menu.
  */
 public final class OtherMods {
-    /** Parts every version starts with. */
-    private static final Set<String> HIDDEN = Set.of("atw", "atw-look", "fabric-api", "minecraft", "java", "fabricloader");
+    /** Parts every version starts with, and a library that does not call itself one. Fabric API was "fabric" up to 1.19. */
+    private static final Set<String> HIDDEN = Set.of("atw", "atw-look", "fabric-api", "fabric", "minecraft", "java", "fabricloader", "fabric-language-kotlin");
+    private static final Map<String, String> NAMES = Map.of("betterblockentities", "Better Block Entities");
+    /** Sodium has no entry for Mod Menu; its page is Minecraft's Video Settings. */
+    private static final String[] SODIUM = {"net.caffeinemc.mods.sodium.client.gui.VideoSettingsScreen", "net.caffeinemc.mods.sodium.client.gui.SodiumOptionsGUI", "me.jellysquid.mods.sodium.client.gui.SodiumOptionsGUI"};
     private static final Path FOLDER = Paths.get(System.getProperty("ichor.fabric.localModPath", "mods")).toAbsolutePath().normalize(), OFF = FOLDER.resolve("atw-off.txt");
     private static final Set<String> off = new TreeSet<>();
     private static List<Entry> all;
@@ -33,7 +38,7 @@ public final class OtherMods {
         public final String id, name, about, version, file;
         /** False for a file that was already off when the game started. */
         public final boolean running;
-        private ConfigScreenFactory<?> settings;
+        private Function<Screen, ? extends Screen> settings;
 
         Entry(String id, String name, String about, String version, String file, boolean running) {
             this.id = id;
@@ -67,13 +72,18 @@ public final class OtherMods {
             return settings != null;
         }
 
-        public void open() {
+        /** False when the mod has no page after all, or fails to make it. */
+        public boolean open() {
             Screen before = Mc.screen();
             try {
-                Screen screen = settings.create(before);
-                if (screen != null) Mc.open(screen);
+                Screen screen = settings.apply(before);
+                if (screen == null) return false;
+                Mc.open(screen);
+                return true;
             } catch (Throwable broken) {
                 Atw.log("Settings of " + id + " did not open: " + broken);
+                if (Mc.screen() != before) Mc.open(before);
+                return false;
             }
         }
     }
@@ -94,20 +104,29 @@ public final class OtherMods {
         }
         for (ModContainer mod : FabricLoader.getInstance().getAllMods()) {
             var about = mod.getMetadata();
-            String file = HIDDEN.contains(about.getId()) ? null : file(mod);
-            if (file != null) found.put(about.getId(), new Entry(about.getId(), about.getName(), about.getDescription(), about.getVersion().getFriendlyString(), file, true));
+            String file = HIDDEN.contains(about.getId()) || library(about) ? null : file(mod);
+            if (file != null) found.put(about.getId(), new Entry(about.getId(), name(about), about.getDescription(), about.getVersion().getFriendlyString(), file, true));
         }
-        for (EntrypointContainer<ModMenuApi> entry : entries()) {
+        //#if MC >= 11700
+        Class<?> api = ModMenuApi.class;
+        //#else
+        Class<?> api = com.terraformersmc.modmenu.util.ModMenuApiMarker.class;
+        //#endif
+        for (EntrypointContainer<?> entry : entries("modmenu", api)) {
             String id = entry.getProvider().getMetadata().getId();
             // One broken mod must not hide the others.
             try {
-                ModMenuApi api = entry.getEntrypoint();
-                if (found.containsKey(id)) found.get(id).settings = api.getModConfigScreenFactory();
-                api.getProvidedConfigScreenFactories().forEach((other, screen) -> {
-                    if (found.containsKey(other) && found.get(other).settings == null) found.get(other).settings = screen;
-                });
+                read(found, id, entry.getEntrypoint());
             } catch (Throwable broken) {
                 Atw.log("No settings from " + id + ": " + broken);
+            }
+        }
+        if (found.containsKey("sodium")) {
+            Function<Screen, Screen> page = sodium();
+            if (page != null) {
+                offer(found, "sodium", page);
+                // Mods with their options on a tab of Sodium's page.
+                for (EntrypointContainer<?> entry : entries("sodium:config_api_user", Object.class)) offer(found, entry.getProvider().getMetadata().getId(), page);
             }
         }
         for (String file : off) if (found.values().stream().noneMatch(e -> e.file.equals(file)) && Files.exists(FOLDER.resolve(file + ".disabled")))
@@ -116,13 +135,72 @@ public final class OtherMods {
         return new ArrayList<>(found.values());
     }
 
-    private static List<EntrypointContainer<ModMenuApi>> entries() {
+    private static void read(Map<String, Entry> found, String id, Object api) {
+        //#if MC < 11700
+        if (api instanceof io.github.prospector.modmenu.api.ModMenuApi) {
+            io.github.prospector.modmenu.api.ModMenuApi old = (io.github.prospector.modmenu.api.ModMenuApi) api;
+            var own = old.getModConfigScreenFactory();
+            if (found.containsKey(id)) found.get(id).settings = own::create;
+            old.getProvidedConfigScreenFactories().forEach((other, screen) -> offer(found, other, screen::create));
+            return;
+        }
+        //#endif
+        ModMenuApi mod = (ModMenuApi) api;
+        var own = mod.getModConfigScreenFactory();
+        if (found.containsKey(id) && own != null) found.get(id).settings = own::create;
+        mod.getProvidedConfigScreenFactories().forEach((other, screen) -> offer(found, other, screen::create));
+    }
+
+    /** Settings one mod has for another count only where the other has none itself. */
+    private static void offer(Map<String, Entry> found, String id, Function<Screen, ? extends Screen> screen) {
+        if (found.containsKey(id) && !found.get(id).hasSettings()) found.get(id).settings = screen;
+    }
+
+    private static Function<Screen, Screen> sodium() {
+        for (String name : SODIUM) {
+            try {
+                Class<?> page = Class.forName(name);
+                for (var way : page.getMethods()) if (way.getName().equals("createScreen") && way.getParameterCount() == 1) return before -> make(() -> way.invoke(null, before));
+                var way = page.getConstructor(Screen.class);
+                return before -> make(() -> way.newInstance(before));
+            } catch (ReflectiveOperationException | LinkageError other) {
+                // Another Sodium.
+            }
+        }
+        return null;
+    }
+
+    private static Screen make(java.util.concurrent.Callable<Object> way) {
         try {
-            return FabricLoader.getInstance().getEntrypointContainers("modmenu", ModMenuApi.class);
+            return (Screen) way.call();
+        } catch (Exception broken) {
+            throw new IllegalStateException(broken);
+        }
+    }
+
+    private static List<? extends EntrypointContainer<?>> entries(String kind, Class<?> type) {
+        try {
+            return FabricLoader.getInstance().getEntrypointContainers(kind, type);
         } catch (Throwable broken) {
-            Atw.log("Mod Menu settings are unavailable: " + broken);
+            Atw.log("Settings of kind " + kind + " are unavailable: " + broken);
             return List.of();
         }
+    }
+
+    /** Libraries carry this mark for Mod Menu, which hides them too. */
+    private static boolean library(ModMetadata about) {
+        try {
+            CustomValue menu = about.getCustomValue("modmenu"), badges = menu == null ? null : menu.getAsObject().get("badges");
+            if (badges != null) for (CustomValue badge : badges.getAsArray()) if (badge.getAsString().equals("library")) return true;
+        } catch (RuntimeException unusual) {
+            // Written differently, so no mark we know.
+        }
+        return false;
+    }
+
+    /** "EntityCulling-Fabric" is what its file for Fabric is called, not the mod. */
+    private static String name(ModMetadata about) {
+        return NAMES.getOrDefault(about.getId(), about.getName().replaceFirst("(?i)(?<=\\w)[-_ ]+[(\\[]?fabric[)\\]]?$", ""));
     }
 
     /** The jar's name if it lies in the mods folder itself; mods inside other mods have no path. */

@@ -48,6 +48,9 @@ final class ModsPage {
 
         String tip() { return null; }
 
+        /** What a click does, shown while the pointer is on the card. */
+        String action() { return "Options"; }
+
         boolean finds(String wanted) { return name.toLowerCase(Locale.ROOT).contains(wanted) || about.toLowerCase(Locale.ROOT).contains(wanted); }
     }
 
@@ -79,11 +82,12 @@ final class ModsPage {
             void turn(boolean on) { mod.turn(on); }
 
             void open() {
-                if (mod.hasSettings() && mod.running) mod.open();
-                else OptionRows.open(mod.name, mod.about + (mod.version.isEmpty() ? "" : "\nVersion " + mod.version), new ArrayList<>());
+                if (!mod.running || !mod.hasSettings() || !mod.open()) OptionRows.open(mod.name, mod.about + (mod.version.isEmpty() ? "" : "\nVersion " + mod.version), new ArrayList<>());
             }
 
             String note() { return mod.waits() ? "After a restart" : mod.version.isEmpty() ? "Yours" : mod.version; }
+
+            String action() { return mod.running && mod.hasSettings() ? "Options" : "About"; }
 
             String tip() { return mod.waits() ? "Switches " + (mod.on() ? "on" : "off") + " the next time the game starts." : mod.about; }
         };
@@ -235,7 +239,7 @@ final class ModsPage {
         Sprites.draw(card.id, Paint.x(x + 16), Paint.y(y + 27), 56 * s, true);
         float room = (card.switchable() ? 262 : 324) - 85, type = Type.canDraw(card.name) ? Math.max(16, Math.min(21, 21 * (room - 4) / Page.width(card.name, 21))) : 21;
         Page.text(Page.fit(card.name, type, room), x + 85, y + 28.7f + (21 - type) * 0.4f, type, Surface.TEXT);
-        Page.text(Page.fit(inside && !overSwitch ? "Options" : card.note(), 17, room), x + 85, y + 63.9f, 17, Surface.QUIET);
+        Page.text(Page.fit(inside && !overSwitch ? card.action() : card.note(), 17, room), x + 85, y + 63.9f, 17, Surface.QUIET);
         if (card.switchable()) Surface.toggle(Paint.x(x + 268), Paint.y(y + 43.5f), on, Surface.hover(card.name + card.group, on), overSwitch ? 1 : 0);
         if (inside && card.tip() != null) Page.tip(card.tip());
     }

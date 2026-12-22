@@ -21,6 +21,8 @@ SHARED = [LEVELHEAD / "com/atw/levelhead" / n for n in (
     "hook/LunarNames.java", "look/Account.java", "look/Body.java", "look/Look.java", "look/LookException.java", "look/Problem.java", "look/Profile.java", "look/ProfileApi.java",
     "look/RecentSkins.java", "look/SkinImage.java", "skin/Icon.java", "skin/LookPage.java", "skin/PackLink.java", "skin/PacksPage.java", "skin/Page.java", "skin/Reveal.java",
     "skin/Scroll.java", "skin/Surface.java", "skin/Theme.java", "skin/Type.java", "skin/Wordmark.java")]
+# Needed to compile our copy of Mod Menu's API, but only Mod Menu itself brings it to the game.
+ABSENT = {"UpdateChecker.class"}
 OLD = "com.atw.modern.old."
 RENAMES = {
     "net.minecraft.util.EnumChatFormatting": "com.atw.modern.game.EnumChatFormatting",
@@ -116,7 +118,8 @@ def build(version, options):
         named = work / "named.jar"
         with zipfile.ZipFile(named, "w", zipfile.ZIP_DEFLATED) as jar:
             for path in sorted((work / "classes").rglob("*.class")):
-                jar.write(path, path.relative_to(work / "classes").as_posix())
+                if path.name not in ABSENT:
+                    jar.write(path, path.relative_to(work / "classes").as_posix())
             jar.writestr("fabric.mod.json", json.dumps({
                 "schemaVersion": 1, "id": "atw", "version": "0.1.0", "name": "ATW Client", "environment": "client",
                 "mixins": ["atw.mixins.json"], "depends": {"minecraft": version, "atw-look": "*"}}, indent=1))
