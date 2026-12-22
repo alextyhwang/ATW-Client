@@ -91,7 +91,7 @@ public final class Menus {
         if (now != null && now == lunarHome && expecting() && ++asked % 6 == 0) com.atw.modern.link.Bridge.click("gui.components.btnMenu");
         if (playing) left = true;
         if (PLAIN || now == null || now instanceof AtwScreen) return;
-        if (playing && opened && page(now) != null && page(now).equals(home) && !expecting() && !edits) {
+        if (playing && opened && editor(now) && !expecting() && !edits) {
             ModsWindow.openMods(null);
             return;
         }
@@ -116,12 +116,27 @@ public final class Menus {
 
     /** Lunar shows all of its pages in one screen class. This is the class of the page inside, or null for other screens. */
     private static String page(Screen screen) {
-        if (!screen.getClass().getName().startsWith("com.moonsworth.")) return null;
-        for (java.lang.reflect.Field field : screen.getClass().getDeclaredFields()) {
+        Object inside = inside(screen);
+        return inside == null ? null : inside.getClass().getName();
+    }
+
+    private static Object inside(Screen screen) {
+        return !screen.getClass().getName().startsWith("com.moonsworth.") ? null : held(screen, value -> value.getClass().getName().startsWith("com.moonsworth."));
+    }
+
+    /** Whether this is what Lunar's menu key opens. Only that page keeps the key's setting, whose name is not scrambled. */
+    private static boolean editor(Screen screen) {
+        Object inside = inside(screen);
+        return inside != null && held(inside, value -> value instanceof Enum<?> && ((Enum<?>) value).name().equals("MOD_MENU_KEYBIND")) != null;
+    }
+
+    private static Object held(Object of, java.util.function.Predicate<Object> wanted) {
+        for (java.lang.reflect.Field field : of.getClass().getDeclaredFields()) {
             try {
+                if (java.lang.reflect.Modifier.isStatic(field.getModifiers())) continue;
                 field.setAccessible(true);
-                Object value = java.lang.reflect.Modifier.isStatic(field.getModifiers()) ? null : field.get(screen);
-                if (value != null && value.getClass().getName().startsWith("com.moonsworth.")) return value.getClass().getName();
+                Object value = field.get(of);
+                if (value != null && wanted.test(value)) return value;
             } catch (ReflectiveOperationException | RuntimeException closed) {
                 // Another field may still tell.
             }

@@ -39,6 +39,12 @@ public final class MainMenu extends AtwScreen {
 
     @Override protected void wheel(int amount) { AccountList.wheel(amount); }
 
+    @Override protected boolean key(int code) {
+        if (code != MENU_KEY) return false;
+        ModsWindow.openMods(this);
+        return true;
+    }
+
     @Override protected void paint() {
         Paint.open();
         try {

@@ -24,6 +24,8 @@ import net.minecraft.client.input.MouseButtonEvent;
 /** One of our screens: passes the frame, the pointer and the keys on to the pages, which work in real pixels. */
 public abstract class AtwScreen extends Screen {
     public static final int ESC = 256;
+    /** Right Shift, which opens the options everywhere. */
+    protected static final int MENU_KEY = 344;
     protected final Screen parent;
 
     protected AtwScreen(String title, Screen parent) {
