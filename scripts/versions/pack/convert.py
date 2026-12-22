@@ -445,6 +445,8 @@ def moved(out, look, jar, classic):
         for target in targets:
             if prefix + target + ".png" not in jar.names:
                 continue
+            if target == "misc/enchanted_glint_armor":              # laid on more strongly, so it is a darker picture
+                own = Image.merge("RGBA", [c.point(lambda v: v * 2 // 5) for c in own.split()[:3]] + [own.getchannel("A")])
             if kind == "entity" and not same_shape(classic.picture(name), jar.picture(target)):
                 continue
             out.picture(target, own, meta)
