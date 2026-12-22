@@ -403,7 +403,7 @@ public final class Mc {
 
     /** The game starts in a small window and only then fills the screen. */
     public static boolean fullScreenPending() {
-        //#if MC >= 260400
+        //#if MC >= 260300
         return mc().options.fullscreen().get() && !mc().getWindow().isExclusiveFullscreen() && mc().getWindow().getWidth() < 1600;
         //#else
         return fullScreenWanted() && !mc().getWindow().isFullscreen();
