@@ -1,0 +1,92 @@
+package com.atw.modern;
+
+import com.atw.modern.game.Mc;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+
+/** Every ATW mod with its settings on this version. */
+public final class ModList {
+    public static final class Row {
+        public final String name, text;
+        public final Supplier<Object> get;
+        public final Consumer<Integer> press;
+        public final boolean key;
+
+        Row(String name, String text, Supplier<Object> get, Consumer<Integer> press, boolean key) {
+            this.name = name;
+            this.text = text;
+            this.get = get;
+            this.press = press;
+            this.key = key;
+        }
+
+        public boolean toggle() {
+            return get.get() instanceof Boolean;
+        }
+    }
+
+    public static final class Mod {
+        public final String name, about, off;
+        public final List<Row> rows = new ArrayList<>();
+
+        Mod(String name, String about, String off) {
+            this.name = name;
+            this.about = about;
+            this.off = off;
+        }
+
+        public String state() {
+            return off == null ? "Works on this version" : off.startsWith("Built") ? "Built into Minecraft" : "Not available here";
+        }
+
+        Mod flip(String name, String text, Supplier<Boolean> get, Consumer<Boolean> set) {
+            rows.add(new Row(name, text, get::get, ignored -> {
+                set.accept(!get.get());
+                Config.get().save();
+            }, false));
+            return this;
+        }
+
+        Mod key(String name, Supplier<Integer> get, Consumer<Integer> set) {
+            rows.add(new Row(name, null, () -> Mc.keyName(get.get()), set, true));
+            return this;
+        }
+    }
+
+    public static final List<Mod> ALL = new ArrayList<>();
+
+    static {
+        Config c = Config.get();
+        ALL.add(new Mod("Overlay", "Minimap, outlines through walls, projectile paths, the closest hit point and Bed Wars base alerts.", null)
+                .flip("Minimap", null, () -> c.minimap, v -> c.minimap = v)
+                .flip("Round map", null, () -> c.mapRound, v -> c.mapRound = v)
+                .flip("Map turns with you", null, () -> c.mapTurns, v -> c.mapTurns = v)
+                .flip("Outlines through walls", null, () -> c.chams, v -> c.chams = v)
+                .flip("Outline invisible players", null, () -> c.invis, v -> c.invis = v)
+                .flip("Projectile paths", null, () -> c.projectiles, v -> c.projectiles = v)
+                .flip("Optimal zone", null, () -> c.optimalZone, v -> c.optimalZone = v)
+                .flip("Base alerts", null, () -> c.baseAlert, v -> c.baseAlert = v)
+                .key("Big map", () -> c.keyBigMap, v -> c.keyBigMap = v));
+        ALL.add(new Mod("Level Head", "Hypixel levels and Bed Wars stats above players. Needs your Hypixel API key: /levelhead apikey <key>.", null)
+                .flip("Show above players", null, () -> Atw.tags.enabled(), v -> Atw.tags.enabled(v)));
+        ALL.add(new Mod("Safe Walk", "Stops you at edges without sneaking. Starts off on each launch.", null)
+                .flip("Safe Walk", null, () -> c.safeWalk, v -> c.safeWalk = v)
+                .key("Key", () -> c.keySafeWalk, v -> c.keySafeWalk = v));
+        ALL.add(new Mod("No Hit Delay", "Removes the short wait after a missed click. The attack cooldown of 1.9 and newer stays: the server decides it.", null)
+                .flip("No Hit Delay", null, () -> c.noHitDelay, v -> c.noHitDelay = v));
+        ALL.add(new Mod("Raw Input", "Reads the mouse without Windows' acceleration.",
+                "Built into Minecraft since 1.13: Options, Controls, Mouse Settings, Raw Input."));
+        ALL.add(new Mod("Render Boost", "Speeds up how 1.8.9 draws names, particles and ground.",
+                "It rewrites 1.8.9's renderer, which this version no longer has."));
+        ALL.add(new Mod("Audio Follow", "Moves the sound to a new speaker or headset.",
+                //#if MC >= 11800
+                "Built into Minecraft since 1.18: sound follows the Windows default device."));
+                //#else
+                "It reloads 1.8.9's sound system, and this version has no such switch."));
+                //#endif
+    }
+
+    private ModList() {}
+}

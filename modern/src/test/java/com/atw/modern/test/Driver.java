@@ -1,0 +1,181 @@
+package com.atw.modern.test;
+
+import com.atw.levelhead.data.LevelTag;
+import com.atw.modern.Atw;
+import com.atw.modern.Config;
+import com.atw.modern.feature.Outline;
+import com.atw.modern.feature.Projectiles;
+import com.atw.modern.feature.Selftest;
+import com.atw.modern.game.Mc;
+import com.atw.modern.game.PackList;
+import com.atw.modern.menu.AtwScreen;
+import com.atw.modern.menu.Menus;
+import com.mojang.authlib.GameProfile;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.player.RemotePlayer;
+
+/** Runs steps from a file, one line each, and answers on the log. Only in test jars. */
+public final class Driver implements Runnable {
+    private final Path file = Paths.get(System.getProperty("atw.selftest"));
+    private final Deque<String> steps = new ArrayDeque<>();
+    private final List<RemotePlayer> fakes = new ArrayList<>();
+    private int wait;
+
+    public Driver() {
+        Selftest.players = p -> fakes.contains(p);
+        say("ready");
+    }
+
+    private static void say(String line) {
+        System.out.println("[ATWTEST] " + line);
+    }
+
+    @Override
+    public void run() {
+        if (wait > 0) {
+            wait--;
+            return;
+        }
+        if (steps.isEmpty()) {
+            try {
+                if (!Files.exists(file)) return;
+                steps.addAll(Files.readAllLines(file));
+                Files.delete(file);
+            } catch (Exception busy) {
+                return;
+            }
+        }
+        while (!steps.isEmpty() && wait == 0) {
+            String step = steps.poll().trim();
+            if (step.isEmpty()) continue;
+            try {
+                step(step.split(" ", 2)[0], step.contains(" ") ? step.split(" ", 2)[1] : "");
+            } catch (Throwable t) {
+                say("ERROR " + step + ": " + t);
+                t.printStackTrace();
+            }
+        }
+    }
+
+    private void step(String what, String with) throws Exception {
+        LocalPlayer me = Mc.mc().player;
+        Config c = Config.get();
+        switch (what) {
+            case "wait": wait = Integer.parseInt(with); break;
+            case "mark": say("MARK " + with); break;
+            case "press": say("press " + with + " " + press(with)); break;
+            case "buttons": say("buttons " + buttons()); break;
+            case "screen": say("screen " + (Mc.screen() == null ? "none" : Mc.screen().getClass().getName() + " \"" + Mc.screen().getTitle().getString() + "\"")); break;
+            case "close": Mc.open(null); break;
+            case "pause": Mc.mc().pauseGame(false); break;
+            case "server": server(with); break;
+            case "cmd": chat(with); break;
+            case "look": {
+                String[] w = with.split(" ");
+                turn(me, Float.parseFloat(w[0]), Float.parseFloat(w[1]));
+                break;
+            }
+            case "fake": fake(with.split(" ")); break;
+            case "hold": key(with).setDown(true); break;
+            case "release": key(with).setDown(false); break;
+            case "big": Atw.minimap.big = !Atw.minimap.big; break;
+            case "tag": Atw.tags.put(new LevelTag(fakes.get(0).getUUID(), "&7[&a212*&7] ", "&f4.21")); break;
+            case "packs": say("packs " + PackList.chosen()); break;
+            case "state":
+                say(String.format(Locale.ROOT, "state pos=%.2f,%.2f,%.2f ground=%b safewalk=%b fakes=%d glow=%s color=%s invisibleGlow=%s path=%s renderer=%s", me.getX(), me.getY(), me.getZ(),
+                        Mc.grounded(me), c.safeWalk, fakes.size(), fakes.isEmpty() ? "-" : Outline.glows(fakes.get(0)), fakes.isEmpty() ? "-" : Integer.toHexString(Outline.color(fakes.get(0))),
+                        fakes.stream().filter(f -> f.isInvisible()).map(Outline::glows).findFirst().orElse(null), Projectiles.path(1) == null ? "none" : "shown", System.getProperty("java.version")));
+                break;
+            case "miss": {
+                var attack = Mc.mc().getClass().getDeclaredMethods();
+                say("miss " + attack.length);
+                break;
+            }
+            case "quit": Mc.mc().stop(); break;
+            default: say("unknown " + what);
+        }
+    }
+
+    private static KeyMapping key(String name) {
+        var o = Mc.mc().options;
+        return name.equals("use") ? o.keyUse : name.equals("forward") ? o.keyUp : name.equals("attack") ? o.keyAttack : o.keyJump;
+    }
+
+    private static void turn(LocalPlayer me, float yaw, float pitch) {
+        //#if MC >= 11700
+        me.setYRot(yaw);
+        me.setXRot(pitch);
+        //#else
+        me.yRot = yaw;
+        me.xRot = pitch;
+        //#endif
+        me.yRotO = yaw;
+        me.xRotO = pitch;
+    }
+
+    private static void server(String line) {
+        var server = Mc.mc().getSingleplayerServer();
+        server.execute(() -> {
+            //#if MC >= 11900
+            server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), line);
+            //#else
+            server.getCommands().performCommand(server.createCommandSourceStack(), line);
+            //#endif
+        });
+    }
+
+    private static void chat(String line) {
+        //#if MC >= 11903
+        Mc.mc().getConnection().sendCommand(line);
+        //#else
+        Mc.mc().player.chat("/" + line);
+        //#endif
+    }
+
+    /** fake NAME dx dy dz [invisible]: a player only this client knows, beside us. */
+    private void fake(String[] w) {
+        LocalPlayer me = Mc.mc().player;
+        UUID id = UUID.nameUUIDFromBytes(w[0].getBytes());
+        RemotePlayer p = new RemotePlayer(Mc.mc().level, new GameProfile(id, w[0]));
+        double x = me.getX() + Double.parseDouble(w[1]), y = me.getY() + Double.parseDouble(w[2]), z = me.getZ() + Double.parseDouble(w[3]);
+        p.setPos(x, y, z);
+        p.xo = p.xOld = x;
+        p.yo = p.yOld = y;
+        p.zo = p.zOld = z;
+        p.setInvisible(w.length > 4);
+        //#if MC >= 12002
+        p.setId(-1000 - fakes.size());
+        Mc.mc().level.addEntity(p);
+        //#else
+        Mc.mc().level.addPlayer(-1000 - fakes.size(), p);
+        //#endif
+        fakes.add(p);
+        say("fake " + w[0]);
+    }
+
+    private static List<String> buttons() {
+        List<String> out = new ArrayList<>();
+        Screen screen = Mc.screen();
+        if (screen instanceof AtwScreen) return ((AtwScreen) screen).labels();
+        if (screen != null) for (GuiEventListener child : screen.children()) if (child instanceof AbstractButton) out.add(((AbstractButton) child).getMessage().getString());
+        return out;
+    }
+
+    private static boolean press(String label) {
+        Screen screen = Mc.screen();
+        return screen instanceof AtwScreen ? ((AtwScreen) screen).press(label) : screen != null && Menus.pressLabel(screen, label);
+    }
+}
