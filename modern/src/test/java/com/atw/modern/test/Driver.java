@@ -191,6 +191,7 @@ public final class Driver implements Runnable {
             case "fake": fake(with.split(" ")); break;
             case "hold": key(with).setDown(true); break;
             case "release": key(with).setDown(false); break;
+            case "tapkey": net.minecraft.client.KeyMapping.click(com.mojang.blaze3d.platform.InputConstants.getKey(key(with).saveString())); break;
             case "big": Atw.minimap.big = !Atw.minimap.big; break;
             case "tag": Atw.tags.put(new LevelTag(fakes.get(0).getUUID(), "&7[&a212*&7] ", "&f4.21")); break;
             case "packs": say("packs " + PackList.chosen()); break;
