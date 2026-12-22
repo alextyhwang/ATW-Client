@@ -178,9 +178,9 @@ public final class Bridge {
         Menus.openLunar();
     }
 
-    /** Presses one of the buttons of Lunar's home page. */
+    /** Presses one of the buttons of Lunar's home page. The page drops presses that reach it too late. */
     public static void click(String button) {
-        command("click", button);
+        command("click", button, String.valueOf(System.currentTimeMillis()));
     }
 
     public static String menuKey() {

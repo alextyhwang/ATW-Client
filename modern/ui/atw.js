@@ -30,11 +30,20 @@
   const accounts = async () => {
     try { tell('accounts', JSON.parse(await lunar.requestPayload('accounts', ''))); } catch (e) { /* asked again later */ }
   };
+  // The game asks again until something opens. A busy page hears all of that at once, and pressing
+  // every time would open the editor again after the player has closed it.
+  let pressed = 0;
+  const press = async (button, asked) => {
+    const now = Date.now();
+    if (now - asked > 1500 || now - pressed < 1500) return;
+    pressed = now;
+    await lunar.onClick(button);
+  };
   const run = async (command) => {
     if (command.do === 'mods') await mods();
     else if (command.do === 'options') await options(command.args[0], command.args[1] === 'fresh');
     else if (command.do === 'accounts') await accounts();
-    else if (command.do === 'click') await lunar.onClick(command.args[0]);
+    else if (command.do === 'click') await press(command.args[0], Number(command.args[1]));
     else if (command.do === 'invoke') { await invoke(...command.args); if (command.args[0] === 'accounts') await accounts(); }
   };
 
