@@ -151,6 +151,39 @@ removes the wait. Then Zink is as fast as NVIDIA's OpenGL on plain 1.21.11, and 
 From 1.21.2 Minecraft drops to 30 FPS after a minute without input. Set `inactivityFpsLimit` to
 `minimized` in both option files before measuring.
 
+## Speed mods
+
+Tested together with Lunar and ATW on December 22, 2026: outlines, HUD, menus, Packs page with a pack, Lunar's editor
+and every settings page. Measuring them is separate work. None of them needs a config of ours.
+
+| | 26.4.1 | 1.21.11 | 1.16.5 |
+| --- | --- | --- | --- |
+| Sodium, Lithium, Entity Culling, FerriteCore, ModernFix, Iris | yes | yes | yes |
+| ImmediatelyFast, BadOptimizations, ScalableLux, Better Block Entities, Particle Core | yes | yes | no build |
+| Krypton | no build | yes | yes |
+| More Culling, which needs Cloth Config | no build | yes | no build |
+| Phosphor (in place of ScalableLux; the two exclude each other), LazyDFU | | | yes |
+
+Particle Core needs Fzzy Config and Fabric Language Kotlin.
+
+- Outlines win over culling at the game's own two questions, not in any mod: `EntityCullMixin` answers after Sodium
+  whether an entity is in view, `SectionCullMixin` whether its part of the world was ever built. Entity Culling
+  asks for the glow itself. Don't use its whitelist function: on 1.16.5 a whitelisted player that was already
+  hidden stays hidden. `Culling` in the test driver (`culling`) reports what really reached the renderer.
+- ImmediatelyFast draws the plain copy of an invisible player's outline after the colored one, which made it white
+  from 1.21.9; `InvisibleTintMixin` colors both.
+- Fabric API for 1.16.5 to 1.18.2 comes from Modrinth. Lunar's mirror has files of the right name there without
+  any module, and mods that need them start halfway: Entity Culling then only works while the camera moves.
+- ImmediatelyFast's author lists Lunar as unsupported, without a reason. That outline is all we found broken.
+- VulkanMod 0.6.8 on 1.21.11 (instead of Sodium, Iris and Better Block Entities) runs with our menus, HUD and Lunar's
+  editor, but swaps red and blue in every outline, so a red team looks blue. Its mistake, not worked around.
+- Most mods keep their config in `data/lunar/offline/multiver/config`, the folder the game starts in, so one file
+  serves every version. Sodium on 1.16.5 uses the version's own folder.
+- The Mods page opens a mod's settings through Mod Menu's API, whose names ATW brings along. Our copy must have every
+  method of the real one, because with Mod Menu installed the game takes either for everybody. Libraries are
+  recognized by Mod Menu's own mark. Sodium has no entry, so its Video Settings page stands in, also for mods with
+  a tab there. BadOptimizations opens its text file instead of a page; that is all it has.
+
 ## Resource packs
 
 The launcher's Packs tab and the game's Packs page show the packs of the chosen version. The

@@ -82,7 +82,9 @@ final class ModsPage {
             void turn(boolean on) { mod.turn(on); }
 
             void open() {
-                if (!mod.running || !mod.hasSettings() || !mod.open()) OptionRows.open(mod.name, mod.about + (mod.version.isEmpty() ? "" : "\nVersion " + mod.version), new ArrayList<>());
+                boolean own = mod.running && mod.hasSettings();
+                if (own && mod.open()) return;
+                OptionRows.open(mod.name, mod.about + (mod.version.isEmpty() ? "" : "\nVersion " + mod.version) + (own ? "\nIts settings did not open." : ""), new ArrayList<>());
             }
 
             String note() { return mod.waits() ? "After a restart" : mod.version.isEmpty() ? "Yours" : mod.version; }
