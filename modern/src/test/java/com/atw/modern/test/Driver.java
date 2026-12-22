@@ -32,7 +32,7 @@ public final class Driver implements Runnable {
     private final Path file = Paths.get(System.getProperty("atw.selftest"));
     private final Deque<String> steps = new ArrayDeque<>();
     private final List<RemotePlayer> fakes = new ArrayList<>();
-    private int wait;
+    private int wait, fpsLeft, fpsSum, fpsCount;
 
     public Driver() {
         Selftest.players = p -> fakes.contains(p);
@@ -49,6 +49,15 @@ public final class Driver implements Runnable {
             wait--;
             return;
         }
+        //#if MC >= 12000
+        if (fpsLeft > 0) {
+            fpsSum += Mc.mc().getFps();
+            fpsCount++;
+            if (--fpsLeft == 0) say("fps " + fpsSum / fpsCount);
+            else wait = 19;
+            return;
+        }
+        //#endif
         if (steps.isEmpty()) {
             try {
                 if (!Files.exists(file)) return;
@@ -101,12 +110,26 @@ public final class Driver implements Runnable {
                         Mc.grounded(me), c.safeWalk, fakes.size(), fakes.isEmpty() ? "-" : Outline.glows(fakes.get(0)), fakes.isEmpty() ? "-" : Integer.toHexString(Outline.color(fakes.get(0))),
                         fakes.stream().filter(f -> f.isInvisible()).map(Outline::glows).findFirst().orElse(null), Projectiles.path(1) == null ? "none" : "shown", System.getProperty("java.version")));
                 break;
-            case "miss": {
-                var attack = Mc.mc().getClass().getDeclaredMethods();
-                say("miss " + attack.length);
+            case "quit": Mc.mc().stop(); break;
+            case "openworld": {
+                for (GuiEventListener child : Mc.screen().children()) if (child instanceof net.minecraft.client.gui.screens.worldselection.WorldSelectionList) {
+                    Object first = ((net.minecraft.client.gui.screens.worldselection.WorldSelectionList) child).children().get(0);
+                    ((net.minecraft.client.gui.screens.worldselection.WorldSelectionList.WorldListEntry) first).joinWorld();
+                    say("openworld");
+                    return;
+                }
                 break;
             }
-            case "quit": Mc.mc().stop(); break;
+            //#if MC >= 12000
+            case "unlimit": Mc.mc().options.framerateLimit().set(260); Mc.mc().options.enableVsync().set(false); break;
+            case "fps": {
+                // The mean of the game's own counter over the given seconds.
+                fpsLeft = Integer.parseInt(with);
+                fpsSum = fpsCount = 0;
+                wait = 20;
+                break;
+            }
+            //#endif
             default: say("unknown " + what);
         }
     }

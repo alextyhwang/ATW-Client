@@ -3,6 +3,7 @@ package com.atw.modern.menu;
 import com.atw.modern.Atw;
 import com.atw.modern.game.Mc;
 import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -72,8 +73,10 @@ public final class Menus {
         return false;
     }
 
-    public static boolean pressLabel(Screen screen, String label) {
+    public static boolean pressLabel(ContainerEventHandler screen, String label) {
         for (GuiEventListener child : screen.children()) {
+            // 1.19.3 keeps the pause menu's buttons in a grid.
+            if (child instanceof ContainerEventHandler && pressLabel((ContainerEventHandler) child, label)) return true;
             if (!(child instanceof AbstractButton)) continue;
             AbstractButton button = (AbstractButton) child;
             if (button.getMessage().getString().equals(label)) {

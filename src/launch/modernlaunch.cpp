@@ -17,6 +17,8 @@
 #include <QSaveFile>
 #include <QUuid>
 
+#include <functional>
+
 #include "core/packs/packselection.h"
 #include "core/versions/gameversions.h"
 #include "util/fs.h"
@@ -69,6 +71,55 @@ void firstOptions(const QString& gameDir, int maxFps) {
         return;
     file.write("maxFps:" + QByteArray::number(qBound(10, maxFps, 260)) + "\nenableVsync:false\nonboardAccessibility:false\n");
     file.commit();
+}
+
+// Lunar's settings are shared by all versions, but its HUD caching breaks on some and hides the hotbar.
+// It is turned off for those and given back to Lunar for the next other one. A choice of the player's own stays.
+void setHudCaching(bool works) {
+    const QString settings = FS::combinePaths(GameVersions::lunarDirectory(), QStringLiteral("settings/game"));
+    const QString markPath = FS::combinePaths(settings, QStringLiteral("atw-hud-caching"));
+    const QString key = QStringLiteral("hudCaching");
+    auto edit = [&](const QString& profile, const std::function<void(QJsonObject&)>& change) {
+        QFile file(FS::combinePaths(settings, profile, QStringLiteral("performance.json")));
+        QJsonObject values;
+        if (file.open(QIODevice::ReadOnly))
+            values = QJsonDocument::fromJson(file.readAll()).object();
+        file.close();
+        const QJsonObject before = values;
+        change(values);
+        QSaveFile out(file.fileName());
+        if (values != before && QDir().mkpath(QFileInfo(file).path()) && out.open(QIODevice::WriteOnly)) {
+            out.write(QJsonDocument(values).toJson(QJsonDocument::Compact));
+            out.commit();
+        }
+    };
+    QFile mark(markPath);
+    QStringList ours;
+    if (mark.open(QIODevice::ReadOnly))
+        ours = QString::fromUtf8(mark.readAll()).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    mark.close();
+    if (works) {
+        for (const QString& profile : ours)
+            if (QFileInfo::exists(FS::combinePaths(settings, profile)))
+                edit(profile, [&](QJsonObject& values) { values.remove(key); });
+        QFile::remove(markPath);
+        return;
+    }
+    // The first start has no profiles yet; Lunar makes "Default" and keeps what is there.
+    QStringList profiles{QStringLiteral("Default")};
+    for (const QFileInfo& entry : QDir(settings).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot))
+        if (QFileInfo::exists(entry.filePath() + QStringLiteral("/performance.json")) && !profiles.contains(entry.fileName()))
+            profiles << entry.fileName();
+    for (const QString& profile : profiles)
+        edit(profile, [&](QJsonObject& values) {
+            if (values.contains(key))
+                return;
+            values[key] = false;
+            if (!ours.contains(profile))
+                ours << profile;
+        });
+    if (mark.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        mark.write(ours.join(QLatin1Char('\n')).toUtf8());
 }
 
 // Lunar counts installations. This number belongs to the package folder and says nothing about the PC.
@@ -129,6 +180,7 @@ bool OfflineLauncher::launchModern(const Account& account) {
         return false;
     }
     firstOptions(gameDir, config.maxFps);
+    setHudCaching(version.hudCaching);
     PackSelection::applyDefault(gameDir);
 
     const QString natives = FS::combinePaths(files, QStringLiteral("natives"), version.natives);

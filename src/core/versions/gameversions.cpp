@@ -58,6 +58,7 @@ QVector<Version> load() {
         version.mods = strings(from["mods"]);
         version.packFormat = from["packFormat"].toInt();
         version.vulkan = from["vulkan"].toBool();
+        version.hudCaching = from["hudCaching"].toBool(true);
         QStringList paths = version.classPath + version.externalFiles + version.mods;
         paths << version.java << version.natives << version.ui;
         if (!name.match(version.id).hasMatch() || version.classic() || version.packFormat < 1 || version.mainClass.isEmpty()

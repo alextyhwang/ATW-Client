@@ -26,6 +26,8 @@ TEXTURES = "https://textures.lunarclientcdn.com/"
 MIRROR = "https://maven-cache.lunarclientprod.com/maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/"
 OBJECTS = "https://resources.download.minecraft.net/"
 VULKAN_SINCE = (26, 4)
+# Lunar logs "Failed to render the cached hud" on every frame of these and draws no hotbar (December 2026).
+BROKEN_HUD_CACHING = {"1.21.6", "1.21.7"}
 
 
 def order(version):
@@ -149,7 +151,8 @@ def main():
         elif pin["module"] == "fabric":
             raise SystemExit(f"Build the ATW mod for {version} first: {ours} is missing")
         catalog.append({"id": version, "java": f"runtime/java-{java['major']}", "assetIndex": assets["id"], "natives": native_key, "ui": ui["source"],
-                        "mainClass": pin["mainClass"], "packFormat": pin["packFormat"], "vulkan": order(version) >= VULKAN_SINCE, "jvm": pin["jvm"],
+                        "mainClass": pin["mainClass"], "packFormat": pin["packFormat"], "vulkan": order(version) >= VULKAN_SINCE, "hudCaching": version not in BROKEN_HUD_CACHING,
+                        "jvm": pin["jvm"],
                         "classPath": [n for k, n, *_ in pin["files"] if k == "CLASS_PATH"],
                         "externalFiles": [n for k, n, *_ in pin["files"] if k == "EXTERNAL_FILE"], "mods": mods})
     for major, java in javas.items():

@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-//#if MC >= 11700
+//#if MC >= 11800
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 //#endif
 
@@ -22,7 +22,7 @@ public class GameMixin {
         Atw.tick();
     }
 
-    //#if MC >= 11700
+    //#if MC >= 11800
     @Inject(method = "startAttack", at = @At("RETURN"))
     private void atw$noHitDelay(CallbackInfoReturnable<Boolean> info) {
     //#else

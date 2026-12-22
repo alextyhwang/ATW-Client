@@ -30,6 +30,7 @@ struct Version {
     QStringList mods;           // files in versions/mods, put into the game's mods folder
     int packFormat = 1;
     bool vulkan = false;        // the game's own Vulkan renderer is its default
+    bool hudCaching = true;     // false where Lunar's own HUD caching hides the hotbar
 
     bool classic() const;
     // The ATW mod exists for this version; without it Lunar starts with its own menus.

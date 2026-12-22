@@ -42,6 +42,9 @@ python scripts/versions/package.py PACKAGE --cache FILES --mods MODS
 - All versions together take about 6 GB, more than one GitHub release asset may have.
 - On its first start each version downloads Mojang's libraries and builds a class cache.
 
+Lunar's HUD caching fails on 1.21.6 and 1.21.7 and hides the hotbar with every HUD mod. The launcher
+turns it off for these two (`hudCaching` in the catalog). Check them again when their pins change.
+
 ## The mod
 
 One set of sources in `modern/src/main/java` serves every version. Lines between
@@ -71,6 +74,19 @@ Keep them inside `game/` and `mixin/`, where possible, so that features never as
 
 The launch animation, the closing fade, the skin page and switching accounts in the game also
 exist only on 1.8.9. Accounts are switched in the launcher.
+
+## Renderer
+
+Zink is for 1.8.9 only. On December 22, 2026 the same world and view were measured with the game's own
+FPS counter, 30 seconds each, on an RTX 4070 whose driver stops at 237 FPS:
+
+| | OpenGL | Zink 26.3.2 |
+| --- | ---: | ---: |
+| 1.20.1 | 236 | 189 |
+| 1.21.11 | 236 | 15 |
+
+From 1.21.2 Minecraft drops to 30 FPS after a minute without input. Set `inactivityFpsLimit` to
+`minimized` in both option files before measuring.
 
 ## Resource packs
 
