@@ -110,6 +110,18 @@ public final class Driver implements Runnable {
                         Mc.grounded(me), c.safeWalk, fakes.size(), fakes.isEmpty() ? "-" : Outline.glows(fakes.get(0)), fakes.isEmpty() ? "-" : Integer.toHexString(Outline.color(fakes.get(0))),
                         fakes.stream().filter(f -> f.isInvisible()).map(Outline::glows).findFirst().orElse(null), Projectiles.path(1) == null ? "none" : "shown", System.getProperty("java.version")));
                 break;
+            case "clickat": {
+                // Through the screen's own input method, as Minecraft's mouse handler calls it.
+                double x = Double.parseDouble(with.split(" ")[0]), y = Double.parseDouble(with.split(" ")[1]);
+                //#if MC >= 12109
+                boolean hit = Mc.screen().mouseClicked(new net.minecraft.client.input.MouseButtonEvent(x, y, new net.minecraft.client.input.MouseButtonInfo(0, 0)), false);
+                //#else
+                boolean hit = Mc.screen().mouseClicked(x, y, 0);
+                //#endif
+                say("clickat " + hit);
+                break;
+            }
+            case "gui": say("gui " + com.atw.modern.game.Canvas.width() + "x" + com.atw.modern.game.Canvas.height()); break;
             case "quit": Mc.mc().stop(); break;
             case "openworld": {
                 for (GuiEventListener child : Mc.screen().children()) if (child instanceof net.minecraft.client.gui.screens.worldselection.WorldSelectionList) {

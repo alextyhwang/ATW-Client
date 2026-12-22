@@ -64,7 +64,7 @@ Keep them inside `game/` and `mixin/`, where possible, so that features never as
 
 | Mod | Newer versions |
 | --- | --- |
-| Overlay | Minimap, outlines, invisible players, projectile paths, optimal zone, base alerts. The map is a flat one; the diorama style, the cutaway indoors and the filled silhouettes exist only on 1.8.9 |
+| Overlay | Big map on B, because M and N open Lunar's waypoints. Minimap, outlines, invisible players, projectile paths, optimal zone, base alerts. The map is a flat one; the diorama style, the cutaway indoors and the filled silhouettes exist only on 1.8.9 |
 | Level Head | Bed Wars stats above players. Tab list tags, chat lookups and the game overview exist only on 1.8.9 |
 | Safe Walk | Same edge check |
 | No Hit Delay | Removes the wait after a miss. The attack cooldown of 1.9 stays, because the server decides it |

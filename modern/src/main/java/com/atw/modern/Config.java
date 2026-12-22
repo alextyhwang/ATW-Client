@@ -13,7 +13,8 @@ public final class Config {
     public boolean minimap = true, chams = true, invis = true, projectiles = true, optimalZone = true, baseAlert = true;
     public boolean safeWalk = false, noHitDelay = true, mapRound = false, mapTurns = true, mapLeft = false;
     public int mapZoom = 1;
-    public int keyBigMap = 77, keyZoomIn = 61, keyZoomOut = 45, keySafeWalk = 75;
+    /** B, because M and N open Lunar's waypoints on these versions. */
+    public int keyBigMap = 66, keyZoomIn = 61, keyZoomOut = 45, keySafeWalk = 75;
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path FILE = Paths.get(System.getProperty("user.home"), ".weave", "atw-modern.json");
