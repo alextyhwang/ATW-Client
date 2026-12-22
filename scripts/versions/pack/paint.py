@@ -70,6 +70,11 @@ def frames(picture):
         for dx in range(-3, 4):
             for dy in range(-3, 4):
                 rim.add((x + dx, y + dy))
+    place = panel(picture, outer)
+    if place:                                               # also where another part of the sheet touches the panel
+        left, top, right, bottom = place
+        rim |= {(x, y) for x in range(left, right + 1) for y in range(top, bottom + 1) if min(x - left, right - x, y - top, bottom - y) < 3}
+        outer |= {(x, y) for x in range(left, right + 1) for y in range(top, bottom + 1) if min(x - left, right - x, y - top, bottom - y) == 0 and gray(pixels[x, y]) == V_BLACK}
     return outer, rim
 
 

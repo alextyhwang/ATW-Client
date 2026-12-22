@@ -178,8 +178,7 @@ class Look:
             result.paste(arrow, ((size[0] - arrow.width) // 2, (size[1] - arrow.height) // 2))
             return result
         if name.startswith("container/slot/"):
-            worn = self.pack.picture("items/empty_armor_slot_" + last)
-            return worn if worn is not None else paint.lines(vanilla, paint.ARROW)
+            return self.hint(last, vanilla)
         if name == "container/horse/chest_slots":
             return paint.screen(vanilla, True)
         if re.match(r"container/(horse|loom)/\w+_slot$", name):
@@ -250,6 +249,15 @@ class Look:
         if name.startswith("widget/tab") or name.startswith("friends/tab"):
             return paint.plate(vanilla, paint.PANEL, paint.BLUE if lit else paint.WHITE if chosen else paint.LINE)
         return badge(vanilla, paint.PANEL, paint.BLUE if lit else paint.WHITE if chosen else paint.BLACK if off else paint.LINE)
+
+    def hint(self, what, vanilla):
+        """The faint picture of what belongs into a slot. The shield goes with the pack's armor, the others are blue as its lapis is."""
+        own = self.pack.picture("items/empty_armor_slot_" + what)
+        if own is not None:
+            return own
+        helmet = self.pack.picture("items/empty_armor_slot_helmet")
+        inks = [c for _, c in sorted(helmet.getcolors(1024), reverse=True) if c[3] > 100] if helmet and what == "shield" else []
+        return paint.lines(vanilla, inks[0] if inks else paint.ARROW)
 
     def ring(self, vanilla, color):
         """Only the frame of a picture whose middle is open."""
@@ -450,6 +458,10 @@ def moved(out, look, jar, classic):
             if kind == "entity" and not same_shape(classic.picture(name), jar.picture(target)):
                 continue
             out.picture(target, own, meta)
+    for path in sorted(jar.names):                          # such hints were item pictures until 1.21.3
+        found = re.match(re.escape(prefix) + r"(item/empty_(?:armor_)?slot_(\w+))\.png$", path)
+        if found:
+            out.picture(found[1], look.hint(found[2], jar.picture(found[1])))
     frames(out, pack, jar, "clock", 64)
     frames(out, pack, jar, "compass", 32)
     cut(out, pack.picture("particle/particles"), names.PARTICLES, "particle/", 128, 8, jar)

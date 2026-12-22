@@ -212,6 +212,41 @@ public final class Driver implements Runnable {
             //#if MC >= 12000 && MC < 260000
             case "scale": Mc.mc().options.guiScale().set(Integer.parseInt(with)); Mc.mc().resizeDisplay(); break;
             //#endif
+            //#if MC >= 11903 && MC < 12104
+            case "citsprites": {
+                // Which picture the first finished models really carry.
+                int left = 4;
+                for (String name : com.atw.modern.cit.Cit.models()) {
+                    if (left-- == 0) break;
+                    //#if MC >= 12100
+                    var model = Mc.mc().getModelManager().getModel(net.minecraft.client.resources.model.ModelResourceLocation.inventory(Mc.id("atwcit", name)));
+                    //#else
+                    var model = Mc.mc().getModelManager().getModel(new net.minecraft.client.resources.model.ModelResourceLocation(Mc.id("atwcit", name), "inventory"));
+                    //#endif
+                    var quads = model.getQuads(null, null, net.minecraft.util.RandomSource.create());
+                    say("citsprite " + name + " missing=" + (model == Mc.mc().getModelManager().getMissingModel()) + " " + model.getClass().getName() + " icon " + model.getParticleIcon().contents().name()
+                        + " quads " + quads.size() + " " + (quads.isEmpty() ? "" : quads.get(0).getSprite().contents().name() + " file " + Mc.mc().getResourceManager().getResource(Mc.id("atwcit", "models/item/" + name + ".json")).isPresent()));
+                }
+                //#if MC == 12001
+                var manager = Mc.mc().getResourceManager();
+                var atlas = Mc.mc().getModelManager().getAtlas(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS);
+                int listed = 0, read = 0, stitched = 0;
+                var lister = new net.minecraft.client.renderer.texture.atlas.sources.DirectoryLister("item", "item/");
+                for (var made : net.minecraft.client.renderer.texture.atlas.SpriteResourceLoader.load(manager, Mc.id("minecraft", "blocks")).list(manager)) {
+                    var picture = made.get();
+                    if (picture != null && picture.name().getNamespace().equals("atwcit")) read++;
+                }
+                for (var e : manager.listResources("textures/item", id -> id.getNamespace().equals("atwcit")).entrySet()) {
+                    var id = Mc.id("atwcit", e.getKey().getPath().replace("textures/", "").replace(".png", ""));
+                    if (atlas.getSprite(id).contents().name().equals(id)) stitched++;
+                    if (listed++ == 0) say("citsprite first " + e.getKey() + " from " + e.getValue().sourcePackId() + " read " + net.minecraft.client.renderer.texture.SpriteLoader.loadSprite(id, e.getValue()));
+                }
+                say("citsprite atlas listed " + listed + " read " + read + " stitched " + stitched + " model text " + new String(manager.getResource(Mc.id("atwcit", "models/item/" + com.atw.modern.cit.Cit.models().iterator().next() + ".json")).get().open().readAllBytes()));
+                //#endif
+                say("citsprite pictures " + Mc.mc().getResourceManager().listResources("textures/item", id -> id.getNamespace().equals("atwcit")).size());
+                break;
+            }
+            //#endif
             case "inventory": Mc.open(new net.minecraft.client.gui.screens.inventory.InventoryScreen(me)); break;
             case "chat":
                 //#if MC >= 12109

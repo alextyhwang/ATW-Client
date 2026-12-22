@@ -20,7 +20,10 @@ import net.minecraft.client.resources.model.ModelBakery;
 import net.minecraft.resources.ResourceLocation;
 //#endif
 
-/** Until 1.21.3 the game bakes only the models of items it knows. Ours are added to that list. */
+/**
+ * Until 1.21.3 the game bakes only the models of items it knows. Ours are added to that list, after its first model:
+ * Fabric gets ready while that one loads, and any model before it silently becomes the missing one.
+ */
 //#if MC >= 12102
 @Mixin(ModelDiscovery.class)
 //#else
@@ -45,7 +48,7 @@ public abstract class CitBakeMixin {
     @Shadow
     private void loadItemModelAndDependencies(ResourceLocation id) {}
 
-    @Inject(method = "loadItemModelAndDependencies", at = @At("HEAD"))
+    @Inject(method = "loadItemModelAndDependencies", at = @At("RETURN"))
     private void atw$add(ResourceLocation id, CallbackInfo info) {
         if (atw$added) return;
         atw$added = true;
@@ -55,7 +58,7 @@ public abstract class CitBakeMixin {
     @Shadow
     private void loadTopLevel(ModelResourceLocation id) {}
 
-    @Inject(method = "loadTopLevel", at = @At("HEAD"))
+    @Inject(method = "loadTopLevel", at = @At("RETURN"))
     private void atw$add(ModelResourceLocation id, CallbackInfo info) {
         if (atw$added) return;
         atw$added = true;
