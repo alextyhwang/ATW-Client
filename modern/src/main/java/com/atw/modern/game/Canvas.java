@@ -403,6 +403,10 @@ public class Canvas {
         return true;
         //#elif MC >= 12102
         g.flush();
+        //#if MC < 12105
+        // Where the sky was only cleared its pixels are see-through, and blending would make them black.
+        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+        //#endif
         Minecraft.getInstance().gameRenderer.processBlurEffect();
         //#if MC < 12105
         Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
