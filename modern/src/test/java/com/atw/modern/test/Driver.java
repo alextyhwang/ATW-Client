@@ -70,6 +70,12 @@ public final class Driver implements Runnable {
         }
         while (!steps.isEmpty() && wait == 0) {
             String step = steps.poll().trim();
+            // A player clicks what is on screen; a busy computer may not have drawn it yet.
+            if ((step.startsWith("tap ") || step.startsWith("down ")) && Mc.screen() instanceof AtwScreen && !((AtwScreen) Mc.screen()).drawn()) {
+                steps.addFirst(step);
+                wait = 1;
+                return;
+            }
             if (step.isEmpty()) continue;
             try {
                 step(step.split(" ", 2)[0], step.contains(" ") ? step.split(" ", 2)[1] : "");

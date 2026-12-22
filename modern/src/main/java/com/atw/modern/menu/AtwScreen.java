@@ -27,6 +27,8 @@ public abstract class AtwScreen extends Screen {
     /** Right Shift, which opens the options everywhere. */
     protected static final int MENU_KEY = 344;
     protected final Screen parent;
+    /** The places to click come from the last frame, which until then is another screen's. */
+    private boolean drawn;
 
     protected AtwScreen(String title, Screen parent) {
         super(Mc.words(title));
@@ -67,12 +69,18 @@ public abstract class AtwScreen extends Screen {
         Minecraft.canvas = canvas;
         Atw.guard(getClass().getSimpleName(), () -> {
             canvas.above();
+            drawn = true;
             paint();
         });
     }
 
+    public boolean drawn() {
+        return drawn;
+    }
+
     /** Also for tests: x and y are the game's interface units. */
     public boolean click(double x, double y, int button) {
+        if (!drawn) return false;
         pointer(x, y);
         if (button == 0) Mouse.left = true;
         boolean[] done = {false};
@@ -114,6 +122,7 @@ public abstract class AtwScreen extends Screen {
 
     @Override
     public void removed() {
+        drawn = false;
         Mouse.left = false;
     }
 
