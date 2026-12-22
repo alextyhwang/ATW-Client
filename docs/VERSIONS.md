@@ -208,6 +208,42 @@ format comes from the game itself (`packFormat` in the catalog). Newer games wri
 `file/<name>` and accept a range of formats; `packselection.cpp` and `packbook.cpp` follow both
 ways. When a new version appears, add its format to `packversion.cpp` for the words in the list.
 
+## ATW pack and custom item textures
+
+1.8.9 starts with the private "ATW's Pack". `scripts/versions/pack/` turns that ZIP into an interface pack for each other
+version; blocks stay Minecraft's. **The pack and everything made from it is private: never commit it, not even a picture.**
+
+```powershell
+python scripts/versions/pack/convert.py "PACK.zip" --cache CACHE --classic 1.8.9.jar --out PACKS   # all versions in about 20 s
+python scripts/versions/package.py PACKAGE --cache FILES --mods MODS --packs PACKS
+```
+
+- `CACHE` is the folder of `modern/tools/setup.py`. The converter reads names, layouts and the pack format from each
+  version's own `client.jar` and refuses a file name the version does not know, so a new version needs no list.
+- `names.py`: what pictures were renamed to, and where the single pictures of 1.20.2 sat in the old sheets.
+- `paint.py`: how the pack draws. Minecraft's screens use the same few grays for panel, slot and edge everywhere; a screen the
+  pack never had is redrawn from those as lines (like the pack's crafting table) or as dark panels (chest, inventory).
+  Where a screen still looks as in 1.8.9, the pack's own pixels are used.
+- Two things differ from 1.8.9 so that everything can be read: screens made of lines have a light dark ground, and their
+  titles are light (`assets/atw/look.json`, read by the mod's `TitleMixin`; other packs keep dark titles).
+- Left out: the pack's language file, blocks, chests, and mobs whose model unfolds differently today.
+- The launcher turns the pack on at the first start of a version (`PackSelection::applyDefault`), as on 1.8.9. A saved list,
+  even an empty one, is a choice and stays.
+
+`modern/.../cit/` gives every version MCPatcher's and OptiFine's custom item textures, for any pack with
+`assets/minecraft/{mcpatcher,optifine}/cit`. When packs load, `Maker` turns each rule into an ordinary item model in a
+small pack in memory (`CitPack`), and the game bakes it like its own, whatever the renderer. `Cit.find` then only picks the model: by
+item first, and the answer stays on the stack until its name, lore, damage, count or enchantments change. Names and lore are turned
+back into text with color codes, because that is what rules are written for. Old names, numbers and damage values
+go through the tables Minecraft itself uses to update old worlds.
+
+Supported: `items`/`matchItems`, `damage`, `stackSize`, `enchantmentIDs`, `enchantmentLevels`, `nbt.display.Name`, `nbt.display.Lore`
+(plain, `pattern:`, `ipattern:`, `regex:`, `iregex:`, `!`), `weight`, `texture`, `texture.<name>`, `model`. Not supported: `type=armor`,
+`type=enchantment`, other `nbt.` rules, `damageMask`, `hand`; such a rule is left out and named in the log. A rule with only a
+picture also works on blocks, which OptiFine 1.8.9 ignores.
+
+Tests without Minecraft files: `scripts/tests/test_pack_convert.py` (needs Pillow) and `scripts/tests/test_cit_rules.py` (needs a JDK and Gson).
+
 ## Capture programs and Vulkan
 
 OBS and Overwolf install Vulkan layers that load into every Vulkan game, even while they are

@@ -129,6 +129,9 @@ class Look:
         x, y, w, h = (round(v * scale) for v in spot[1:])
         return sheet.crop((x, y, x + w, y + h))
 
+    def picture(self, path):
+        return Image.open(io.BytesIO(self.pack.read(path))).convert("RGBA") if path.endswith(".png") else None
+
     def button(self, state):
         return self.region(CLASSIC, "widget/button") if state == "" else self.region(CLASSIC, "widget/button_disabled") if state == "disabled" \
             else self.region(SHEETS, "widget/button_highlighted")
@@ -313,7 +316,8 @@ class Pack:
 def merged(new, old, pack, clear, bare=False, known=None):
     key = tuple(p and p.tobytes() for p in (new, old, pack)) + (clear,)
     if key not in MADE:
-        MADE[key] = mix(new, old, pack, clear, bare, known)
+        made = mix(new, old, pack, clear, bare, known)
+        MADE[key] = paint.backed(made, new) if clear else made
     return MADE[key].copy()
 
 
@@ -365,7 +369,10 @@ def interface(out, look, jar, classic, seven_tabs):
             out.picture(GUI + name, sheet(look, name, new, own if own is not None else pack.picture(GUI + "server_selection")))
         elif name.startswith("container/"):
             made = merged(new, before, own, short not in SOLID, short in BARE, BARE.get(short))
-            out.picture(GUI + name, pieces(look, name, new, made))
+            made = pieces(look, name, new, made)
+            if short == "inventory" and TEXTURES + "mob_effect/speed.png" not in jar.names:
+                made.paste(own.crop((0, 198, 144, 252)), (0, 198))      # effect icons were part of the inventory until 1.13
+            out.picture(GUI + name, made)
         elif name in ("slider", "bars"):
             out.picture(GUI + name, sheet(look, name, new, Image.new("RGBA", new.size)))
         else:
@@ -388,9 +395,16 @@ def tabs(look, new):
     return result
 
 
+# The recipe book's button stood in the screens themselves at first.
+BUTTONS = {sheet: [("recipe_book/button", x, y, 20, 18), ("recipe_book/button_highlighted", x, y + 19, 20, 18)]
+           for sheet, x, y in (("container/inventory", 178, 0), ("container/crafting_table", 0, 168))}
+
+
 def pieces(look, name, new, result):
     """The small parts beside a screen in the same sheet."""
-    for piece, x, y, w, h in PLACES.get(name, ()):
+    for piece, x, y, w, h in PLACES.get(name, []) + BUTTONS.get(name, []):
+        if "creative_inventory/tab_" in piece:
+            continue                                        # the pack's own row of tabs, or made by tabs()
         if x + w <= new.width and y + h <= new.height:
             part = new.crop((x, y, x + w, y + h))
             if part.getbbox():
@@ -511,21 +525,49 @@ def models(out, pack, jar):
         out.files[path] = json.dumps(model, indent=1).encode()
 
 
-def rules(out, pack):
-    """MCPatcher's folders under OptiFine's name, with the lower-case file names newer versions insist on."""
+COLORS = ("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black")
+
+
+def lower(name):
+    """A file name as newer versions insist on."""
+    return re.sub(r"[^a-z0-9/._-]", "_", name.lower())
+
+
+def rules(out, pack, look, jar, extras):
+    """MCPatcher's folders under OptiFine's names: item textures always; glass, mobs and sky only for the mods that read them."""
     start = ASSETS + "mcpatcher/"
-    lower = lambda n: re.sub(r"[^a-z0-9/._-]", "_", n.lower())
     for path in sorted(n for n in pack.names if n.startswith(start) and not n.endswith(("/", ".psd", ".ini", ".db"))):
         name = path[len(start):]
-        folder, data = name.split("/", 1)[0], pack.read(path)
-        if folder not in ("cit",):
-            continue
-        if name.endswith(".properties"):
-            text = data.decode("latin-1")
-            data = re.sub(r"(?m)^(\s*(?:texture|model|source)[^=\n]*=)([^\r\n]*)", lambda m: m[1] + lower(m[2].strip()), text).encode("latin-1")
-        elif name.endswith(".json"):
-            data = re.sub(r'("layer\d+"\s*:\s*")([^"]*)', lambda m: m[1] + lower(m[2]), data.decode("utf-8-sig")).encode()
-        out.files[ASSETS + "optifine/" + lower(name)] = data
+        folder = name.split("/", 1)[0]
+        if folder == "cit":
+            out.files[ASSETS + "optifine/" + lower(name)] = links(path, pack.read(path))
+        elif folder == "ctm" and "glass" in extras and name.startswith("ctm/glass"):
+            data = pack.read(path)
+            out.files[ASSETS + "optifine/" + lower(name)] = glass(data.decode("latin-1")).encode("latin-1") if name.endswith(".properties") else data
+        elif folder == "sky" and "sky" in extras:
+            out.files[ASSETS + "optifine/" + lower(name)] = links(path, pack.read(path))
+        elif folder == "mob" and "mobs" in extras:
+            base = re.sub(r"\d+$", "", name[4:-4])
+            for target in ("entity/" + base, *names.MOVED.get("entity/" + base, "").split()):
+                if TEXTURES + target + ".png" in jar.names and same_shape(look.picture(path), jar.picture(target)):
+                    out.files[ASSETS + "optifine/random/" + target + re.search(r"\d+$", name[:-4])[0] + ".png"] = pack.read(path)
+
+
+def links(path, data):
+    """The names inside a rule or model, spelled like the files now are."""
+    if path.endswith(".properties"):
+        return re.sub(r"(?m)^(\s*(?:texture|model|source)[^=\n]*=)([^\r\n]*)", lambda m: m[1] + lower(m[2].strip()), data.decode("latin-1")).encode("latin-1")
+    if path.endswith(".json"):
+        return re.sub(r'("layer\d+"\s*:\s*")([^"]*)', lambda m: m[1] + lower(m[2]), data.decode("utf-8-sig")).encode()
+    return data
+
+
+def glass(text):
+    """Stained glass was one block with a number and is sixteen blocks now."""
+    number = re.search(r"(?m)^metadata=(\d+)\s*$", text)
+    if number:
+        text = text.replace("matchBlocks=stained", "matchBlocks=" + COLORS[int(number[1])] + "_stained").replace(number[0], "")
+    return text.replace("matchTiles=glass", "matchBlocks=glass")
 
 
 def pack_format(jar, version):
@@ -539,7 +581,7 @@ def pack_format(jar, version):
     return value.get("resource_major", value.get("resource")), value.get("resource_minor", 0)
 
 
-def convert(source, version, jar_path, classic_path, target, index_path=None):
+def convert(source, version, jar_path, classic_path, target, index_path=None, extras=()):
     pack, jar, classic = Files(source), Files(jar_path), Files(classic_path)
     out, look = Pack(jar), Look(pack)
     major, minor = pack_format(jar, version)
@@ -549,7 +591,7 @@ def convert(source, version, jar_path, classic_path, target, index_path=None):
     fonts(out, pack, jar)
     words(out, pack, jar, index)
     models(out, pack, jar)
-    rules(out, pack)
+    rules(out, pack, look, jar, extras)
     meta = json.loads(pack.read("pack.mcmeta"))["pack"]
     about = {"pack_format": major, "description": meta["description"]}
     if major >= 65:
@@ -582,6 +624,7 @@ def main():
     parser.add_argument("--cache", type=Path, required=True)
     parser.add_argument("--classic", type=Path, required=True, help="the 1.8.9 client jar, to see what changed since")
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--extras", default="", help="glass, mobs, sky: files for Continuity, Entity Texture Features and a sky mod")
     parser.add_argument("--indexes", type=Path, help="folder with Mojang's asset indexes, to check sound names")
     parser.add_argument("versions", nargs="*")
     options = parser.parse_args()
@@ -590,7 +633,7 @@ def main():
     jobs = []
     for version in wanted:
         index = options.indexes / (pins[version]["assets"]["id"] + ".json") if options.indexes else None
-        jobs.append((options.pack, version, options.cache / version / "client.jar", options.classic, options.out / version, index if index and index.exists() else None))
+        jobs.append((options.pack, version, options.cache / version / "client.jar", options.classic, options.out / version, index if index and index.exists() else None, options.extras.split(",")))
     share = -(-len(jobs) // min(8, len(jobs)))
     with cf.ProcessPoolExecutor(min(8, len(jobs))) as pool:
         for done in pool.map(several, [jobs[i:i + share] for i in range(0, len(jobs), share)]):

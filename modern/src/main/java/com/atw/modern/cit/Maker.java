@@ -200,6 +200,7 @@ final class Maker {
                 model.addProperty("parent", SPACE + ":item/" + made);
             } else {
                 String plain = file(parent);
+                if (plain.equals("item/skull_char")) model.remove("display");      // heads were turned another way
                 model.addProperty("parent", "minecraft:" + (plain.equals("builtin/generated") ? "item/generated" : plain.equals("item/skull_char") ? definitions ? "item/template_skull" : "item/player_head" : plain));
             }
         }

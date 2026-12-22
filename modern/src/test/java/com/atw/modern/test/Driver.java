@@ -191,7 +191,14 @@ public final class Driver implements Runnable {
             case "fake": fake(with.split(" ")); break;
             case "hold": key(with).setDown(true); break;
             case "release": key(with).setDown(false); break;
-            case "tapkey": net.minecraft.client.KeyMapping.click(com.mojang.blaze3d.platform.InputConstants.getKey(key(with).saveString())); break;
+            case "inventory": Mc.open(new net.minecraft.client.gui.screens.inventory.InventoryScreen(me)); break;
+            case "chat":
+                //#if MC >= 12109
+                Mc.open(new net.minecraft.client.gui.screens.ChatScreen("", false));
+                //#else
+                Mc.open(new net.minecraft.client.gui.screens.ChatScreen(""));
+                //#endif
+                break;
             case "big": Atw.minimap.big = !Atw.minimap.big; break;
             case "tag": Atw.tags.put(new LevelTag(fakes.get(0).getUUID(), "&7[&a212*&7] ", "&f4.21")); break;
             case "packs": say("packs " + PackList.chosen()); break;

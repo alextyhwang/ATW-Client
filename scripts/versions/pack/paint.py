@@ -10,6 +10,7 @@ from functools import lru_cache
 from PIL import Image
 
 CLEAR = (0, 0, 0, 0)
+BACK = (0x0E, 0x0E, 0x10, 120)           # behind the lines of a clear screen, or a block right in front hides them
 LINE = (0x40, 0x40, 0x40, 255)
 ARROW = (0x00, 0x4A, 0x7F, 255)
 PANEL, WELL, LIGHT, DARK, WELL_EDGE, BLACK = ((r, g, b, 255) for r, g, b in (
@@ -156,20 +157,45 @@ def screen(picture, clear=True, bare=False, known=None):
     return result
 
 
-def square(result, source, outer):
-    """The pack's clear screens have a plain rectangle around them. Its size is read from the black rim,
-    because other parts of the sheet may touch it."""
+def panel(source, outer):
+    """Left, top, right and bottom of the screen itself, read from its black rim. None when there is no such rim.
+    Other parts of the sheet may touch it, so past the first line it only counts that a pixel is black."""
+    pixels, (width, height) = source.load(), source.size
+    black = lambda x, y: x < width and y < height and pixels[x, y][3] > 0 and gray(pixels[x, y]) == V_BLACK
     top = min((y for x, y in outer if x < 20), default=None)
-    if top is None or (40, top) not in outer:
-        return
-    left = min(x for x, y in outer if y == top + 40) if any(y == top + 40 for _, y in outer) else 0
-    end = 40
-    while (end + 1, top) in outer:
+    if top is None or not black(40, top):
+        return None
+    left = min((x for x, y in outer if y == top + 40), default=0)
+    end, low = 40, top + 40
+    while black(end + 1, top):
         end += 1
-    right = next((x for x in range(end, end + 8) if (x, top + 40) in outer), None)
-    bottom = max((y for x, y in outer if x == 40), default=None)
-    if right is None or bottom is None or bottom - top < 60:
+    while black(left, low + 1):
+        low += 1
+    right = next((x for x in range(end, end + 8) if black(x, top + 40)), None)
+    bottom = next((y for y in range(low, low + 8) if black(40, y)), None)
+    return None if right is None or bottom is None or bottom - top < 60 else (left, top, right, bottom)
+
+
+def backed(made, source):
+    """The clear screen with its dark ground."""
+    source = source.convert("RGBA")
+    place = panel(source, frames(source)[0])
+    if place:
+        left, top, right, bottom = place
+        out = made.load()
+        for y in range(top, bottom + 1):
+            for x in range(left, right + 1):
+                if not out[x, y][3]:
+                    out[x, y] = BACK
+    return made
+
+
+def square(result, source, outer):
+    """The pack's clear screens have a plain rectangle around them."""
+    place = panel(source, outer)
+    if place is None:
         return
+    left, top, right, bottom = place
     out = result.load()
     for x, y in outer:
         if left <= x <= right and top <= y <= bottom:

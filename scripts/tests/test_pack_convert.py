@@ -76,7 +76,7 @@ class Painting(unittest.TestCase):
         made = convert.merged(new, old, own, True)
         self.assertEqual(made.getpixel((12, 90)), (1, 2, 3, 255))
         self.assertEqual(made.getpixel((87, 28)), paint.LINE)
-        self.assertEqual(made.getpixel((75, 28)), paint.CLEAR)
+        self.assertEqual(made.getpixel((75, 28)), paint.BACK)
 
     def test_squeeze_keeps_both_rims(self):
         tab = Image.new("RGBA", (28, 4), (9, 9, 9, 255))
