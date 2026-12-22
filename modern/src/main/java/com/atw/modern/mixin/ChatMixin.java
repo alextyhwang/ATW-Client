@@ -14,6 +14,14 @@ public class ChatMixin {
         if (Atw.command(line)) info.cancel();
     }
 }
+//#elif MC >= 11900
+@Mixin(net.minecraft.client.player.LocalPlayer.class)
+public class ChatMixin {
+    @Inject(method = "commandSigned", at = @At("HEAD"), cancellable = true)
+    private void atw$command(String line, net.minecraft.network.chat.Component preview, CallbackInfo info) {
+        if (Atw.command(line)) info.cancel();
+    }
+}
 //#else
 @Mixin(net.minecraft.client.player.LocalPlayer.class)
 public class ChatMixin {

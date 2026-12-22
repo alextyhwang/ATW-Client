@@ -155,6 +155,8 @@ public final class Driver implements Runnable {
     private static void chat(String line) {
         //#if MC >= 11903
         Mc.mc().getConnection().sendCommand(line);
+        //#elif MC >= 11900
+        Mc.mc().player.commandSigned(line, null);
         //#else
         Mc.mc().player.chat("/" + line);
         //#endif
@@ -164,7 +166,11 @@ public final class Driver implements Runnable {
     private void fake(String[] w) {
         LocalPlayer me = Mc.mc().player;
         UUID id = UUID.nameUUIDFromBytes(w[0].getBytes());
+        //#if MC >= 11900 && MC < 11903
+        RemotePlayer p = new RemotePlayer(Mc.mc().level, new GameProfile(id, w[0]), null);
+        //#else
         RemotePlayer p = new RemotePlayer(Mc.mc().level, new GameProfile(id, w[0]));
+        //#endif
         double x = me.getX() + Double.parseDouble(w[1]), y = me.getY() + Double.parseDouble(w[2]), z = me.getZ() + Double.parseDouble(w[3]);
         p.setPos(x, y, z);
         p.xo = p.xOld = x;

@@ -19,6 +19,10 @@
         <file>res/mod-icons/atw-overlay.png</file>
         <file>res/mod-icons/atw-levelhead.png</file>
         <file>res/mod-icons/atw-safe-walk.png</file>
+        <file>res/mod-icons/nohitdelay.png</file>
+        <file>res/mod-icons/rawinput.png</file>
+        <file>res/mod-icons/atw-render-boost.png</file>
+        <file>res/mod-icons/atw-audio-follow.png</file>
         <file>res/mod-icons/avatar.png</file>
         <file>res/icons/log.svg</file>
         <file>res/ui/launch-button/label-launch.svg</file>

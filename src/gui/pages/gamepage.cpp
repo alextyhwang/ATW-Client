@@ -10,7 +10,9 @@
 #include <QFileDialog>
 #include <QGroupBox>
 #include <QCheckBox>
+#include <QAbstractItemView>
 #include <QComboBox>
+#include <QStyledItemDelegate>
 #include <QEvent>
 
 #include "gui/style/atwtheme.h"
@@ -48,7 +50,11 @@ GamePage::GamePage(Config& config, QWidget *parent) : ConfigurationPage(config, 
     version = new QComboBox();
     version->setAccessibleName(QStringLiteral("Minecraft Version"));
     version->setMinimumWidth(190);
-    version->setMaxVisibleItems(14);
+    version->setMaxVisibleItems(12);
+    // Opens below the field as a scrolling list instead of over it.
+    version->setItemDelegate(new QStyledItemDelegate(version));   // the style's own one ignores the row height
+    version->setStyleSheet(QStringLiteral("QComboBox { combobox-popup: 0; } QComboBox QAbstractItemView::item { min-height: 24px; padding-left: 4px; }"));
+    version->view()->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
     version->setCursor(Qt::PointingHandCursor);
     for (const GameVersions::Version& each : GameVersions::all()) {
         version->addItem(each.id + (each.hasMods() ? QString() : QStringLiteral("  (no ATW mods)")), each.id);

@@ -86,11 +86,12 @@ QString installationId() {
     return fresh;
 }
 
-// Flags that name a collector or its sizes were chosen for 1.8.9's Java and stop newer ones from starting.
+// Flags that name a collector or its sizes were chosen for 1.8.9's Java and stop newer ones from starting,
+// and a log path copied with the settings would write into another package.
 QStringList portableArgs(const QStringList& args) {
     QStringList kept;
     for (const QString& arg : args)
-        if (arg.startsWith(QStringLiteral("-D")) || arg.startsWith(QStringLiteral("-Xlog:gc")) || arg.startsWith(QStringLiteral("-XX:NativeMemoryTracking")))
+        if (arg.startsWith(QStringLiteral("-D")))
             kept << arg;
     return kept;
 }

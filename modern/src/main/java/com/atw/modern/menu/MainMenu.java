@@ -37,11 +37,12 @@ public final class MainMenu extends AtwScreen {
 
     @Override
     protected void page(Canvas c) {
-        Look.title(c, 720, 200, 474);
-        button(c, "Multiplayer", 483, 306, 474, 56, 24, true, () -> Mc.open(new JoinMultiplayerScreen(this)));
-        button(c, "Singleplayer", 483, 379, 474, 56, 24, false, () -> Mc.open(new SelectWorldScreen(this)));
-        button(c, "ATW Options", 483, 452, 474, 56, 24, false, () -> Mc.open(new ModsPage(this)));
-        button(c, "Minecraft Options", 483, 525, 474, 56, 24, false, () -> Mc.open(options(this)));
+        // The stack is drawn at 90% of the design page, as on 1.8.9.
+        Look.title(c, 720, 220, 427);
+        button(c, "Multiplayer", 507, 316, 427, 50, 22, true, () -> Mc.open(new JoinMultiplayerScreen(this)));
+        button(c, "Singleplayer", 507, 382, 427, 50, 22, false, () -> Mc.open(new SelectWorldScreen(this)));
+        button(c, "ATW Options", 507, 447, 427, 50, 22, false, () -> Mc.open(new ModsPage(this)));
+        button(c, "Minecraft Options", 507, 513, 427, 50, 22, false, () -> Mc.open(options(this)));
         button(c, "Packs", 1180, 28, 110, 40, 16, false, () -> Mc.open(new PacksPage(this)));
         button(c, "Quit", 1304, 28, 104, 40, 16, false, () -> Mc.mc().stop());
         Look.text(c, "ATW Client " + version(), 32, 757, 16, Look.TEXT);

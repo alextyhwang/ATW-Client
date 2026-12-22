@@ -13,6 +13,8 @@ public final class Menus {
     private static final boolean PLAIN = Boolean.getBoolean("atw.plainMenus");
     private static Screen last, original;
     private static String home;
+    /** Whether the Lunar page on screen was asked for, and whether a world was left since our menu was last shown. */
+    private static boolean chosen, left;
 
     private Menus() {}
 
@@ -31,17 +33,22 @@ public final class Menus {
     }
 
     public static void tick() {
+        boolean playing = Mc.mc().level != null;
         Screen now = Mc.screen();
-        if (now == last) return;
-        Screen before = last;
-        last = now;
-        Atw.log("screen " + (now == null ? "none" : now.getClass().getName()));
-        if (PLAIN || now == null || now instanceof AtwScreen || Mc.mc().level != null) return;
-        // At startup Lunar opens its main menu without passing Minecraft's title screen.
+        if (now != last) {
+            // A Lunar page opened over one of our menus by the player's own key stays.
+            chosen = last instanceof AtwScreen && !left;
+            last = now;
+            Atw.log("screen " + (now == null ? "none" : now.getClass().getName()));
+        }
+        if (playing) left = true;
+        if (PLAIN || now == null || now instanceof AtwScreen || playing) return;
+        // At startup and after leaving a world Lunar opens its main menu without asking.
         String page = page(now);
-        if (page == null) return;
-        if (home == null && !(before instanceof AtwScreen)) home = page;
-        if (page.equals(home) && !(before instanceof AtwScreen)) Mc.open(new MainMenu());
+        if (page == null || chosen && !page.equals(home)) return;
+        home = page;
+        left = false;
+        Mc.open(new MainMenu());
     }
 
     /** Lunar shows all of its pages in one screen class. This is the class of the page inside, or null for other screens. */

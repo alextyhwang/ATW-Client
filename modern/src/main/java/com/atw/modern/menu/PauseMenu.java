@@ -26,11 +26,12 @@ public final class PauseMenu extends AtwScreen {
     @Override
     protected void page(Canvas c) {
         boolean alone = Mc.mc().hasSingleplayerServer();
-        Look.title(c, 720, 200, 474);
-        button(c, "Back to Game", 483, 306, 474, 56, 24, true, this::close);
-        button(c, "ATW Options", 483, 379, 474, 56, 24, false, () -> Mc.open(new ModsPage(this)));
-        button(c, "Minecraft Options", 483, 452, 474, 56, 24, false, () -> Mc.open(MainMenu.options(this)));
-        button(c, alone ? "Save and Quit to Title" : "Disconnect", 483, 525, 474, 56, 24, false, this::leave);
+        // The stack is drawn at 90% of the design page, as on 1.8.9.
+        Look.title(c, 720, 220, 427);
+        button(c, "Back to Game", 507, 316, 427, 50, 22, true, this::close);
+        button(c, "ATW Options", 507, 382, 427, 50, 22, false, () -> Mc.open(new ModsPage(this)));
+        button(c, "Minecraft Options", 507, 447, 427, 50, 22, false, () -> Mc.open(MainMenu.options(this)));
+        button(c, alone ? "Save and Quit to Title" : "Disconnect", 507, 513, 427, 50, 22, false, this::leave);
         button(c, "Packs", 1304, 28, 104, 40, 16, false, () -> Mc.open(new PacksPage(this)));
         Look.text(c, "ATW Client " + MainMenu.version(), 32, 757, 16, Look.TEXT);
     }
