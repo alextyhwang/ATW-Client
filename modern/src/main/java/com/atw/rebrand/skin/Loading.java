@@ -40,6 +40,17 @@ public final class Loading {
         }
     }
 
+    /**
+     * Before the first main menu. If the game never drew a loading screen of ours, the launcher still
+     * shows its own, so the menu takes over from that one as if it had been ours.
+     */
+    static void missed() {
+        if (lastDrawn != 0 || !Show.present()) return;
+        done = 1;
+        text = "Almost there";
+        lastDrawn = System.nanoTime();
+    }
+
     /** Loading later on, such as new resource packs: from the start, and not the launcher's business. */
     public static void again() {
         done = 0;

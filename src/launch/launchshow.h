@@ -119,6 +119,7 @@ private:
     QString message;
     const QString gameVersion;
     QByteArray seconds;     // the file that says how long this version took last time
+    bool longStart = false; // the first of a newer version: Lunar prepares it and every mod for minutes
     QRect shape;
 
     QElapsedTimer clock, leaving, lastWatch, lastStep, lastNote, elsewhere;

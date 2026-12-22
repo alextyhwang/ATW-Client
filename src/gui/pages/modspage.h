@@ -10,9 +10,11 @@
 
 class AgentsModel;
 class AgentsView;
+class GameModsModel;
 class ModsModel;
 class ModsView;
 class QCheckBox;
+class QFileSystemWatcher;
 class QLabel;
 class QPushButton;
 
@@ -46,6 +48,11 @@ private:
     QWidget* createOthers();
     // Versions other than 1.8.9: one ATW mod holds all of them, so this only tells what works.
     QWidget* createModern();
+    // Their Fabric mods: the speed mods ATW picks and whatever the player added.
+    QWidget* createFabric();
+    void showFabric(bool fabric);
+    void refreshFabric();
+    QString fabricFolder() const;
     void showModern();
     void showOthers(bool others);
     void addMods(const QStringList& files);
@@ -56,6 +63,13 @@ private:
     QWidget* mainView;
     QWidget* othersView;
     QWidget* modernView;
+    QWidget* fabricView;
+    QLabel* fabricHeading;
+    QLabel* fabricCount;
+    QPushButton* fabricManage;
+    QPushButton* fabricBack;
+    GameModsModel* fabricModel;
+    QFileSystemWatcher* fabricWatcher;
     QLabel* modernHeading;
     QList<QLabel*> modernLines;
     QList<Row> rows;

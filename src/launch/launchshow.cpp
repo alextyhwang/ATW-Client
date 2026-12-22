@@ -250,8 +250,9 @@ LaunchShow::LaunchShow(const QRect& area, const Origin& start, const QString& ga
     s = std::max(.35f, std::min(game.width() / 1440.f, game.height() / 810.f));
     message = QStringLiteral("Starting Minecraft");
     usual = clamp(number(seconds), 6, 60);
+    longStart = !has(seconds) && gameVersion != QLatin1String(GameVersions::kClassic);
     if (!has(seconds))
-        usual = 20;
+        usual = longStart ? 150 : 20;
 
     const QSize size = game.size();
     const float titleWidth = 400 * s, scale = s;
@@ -542,7 +543,9 @@ void LaunchShow::sing() {
 void LaunchShow::watch() {
     if (leaving.isValid())
         return;
-    if (has("stop") || clock.elapsed() > 150000)
+    // The newer versions may need minutes when their mods have changed. If they end, someone says so.
+    const bool classic = gameVersion == QLatin1String(GameVersions::kClassic);
+    if (has("stop") || clock.elapsed() > (classic ? 150000 : 600000))
         return leave();
     if (!gameWindow)    // read again: a failed start is repeated once
         gamePid = qint64(number("pid"));
@@ -564,7 +567,8 @@ void LaunchShow::watch() {
         QFile doing(file("doing"));
         QString words = doing.open(QIODevice::ReadOnly) ? QString::fromUtf8(doing.readAll()) : QString();
         if (words.isEmpty())
-            words = QStringLiteral("Starting Minecraft");
+            words = longStart ? QStringLiteral("First start, this takes a few minutes")
+                : !classic && clock.elapsed() > 60000 ? QStringLiteral("Still starting, this can take minutes") : QStringLiteral("Starting Minecraft");
         if (words != message) {
             message = words;
             shownProgress = -1;

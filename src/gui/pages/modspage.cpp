@@ -3,6 +3,7 @@
 #include "core/mods/weavemods.h"
 #include "gui/agents/agentsmodel.h"
 #include "gui/agents/agentsview.h"
+#include "gui/mods/gamemodsmodel.h"
 #include "gui/mods/modsmodel.h"
 #include "gui/mods/modsview.h"
 #include "gui/style/atwtheme.h"
@@ -72,9 +73,11 @@ ModsPage::ModsPage(Config& config, QWidget* parent) : ConfigurationPage(config, 
     layout->addWidget(mainView = createMain(), 1);
     layout->addWidget(othersView = createOthers(), 1);
     layout->addWidget(modernView = createModern(), 1);
+    layout->addWidget(fabricView = createFabric(), 1);
     layout->addWidget(notice);
     othersView->hide();
     modernView->hide();
+    fabricView->hide();
     setAcceptDrops(true);
 
     // Follow changes made in the folder itself, once a copy has settled.
@@ -85,6 +88,14 @@ ModsPage::ModsPage(Config& config, QWidget* parent) : ConfigurationPage(config, 
     connect(settle, &QTimer::timeout, this, &ModsPage::refresh);
     QFileSystemWatcher* watcher = new QFileSystemWatcher({FS::getWeaveModsDirectory()}, this);
     connect(watcher, &QFileSystemWatcher::directoryChanged, settle, qOverload<>(&QTimer::start));
+    // The game's Mods page writes its list there while this window is open.
+    QTimer* fabricSettle = new QTimer(this);
+    fabricSettle->setSingleShot(true);
+    fabricSettle->setInterval(300);
+    connect(fabricSettle, &QTimer::timeout, this, &ModsPage::refreshFabric);
+    fabricWatcher = new QFileSystemWatcher(this);
+    connect(fabricWatcher, &QFileSystemWatcher::directoryChanged, fabricSettle, qOverload<>(&QTimer::start));
+    connect(fabricWatcher, &QFileSystemWatcher::fileChanged, fabricSettle, qOverload<>(&QTimer::start));
 }
 
 QWidget* ModsPage::createMain() {
@@ -184,20 +195,91 @@ QWidget* ModsPage::createModern() {
         layout->addLayout(row, 1);
     }
     layout->addSpacing(8);
-    QPushButton* folder = new QPushButton(QStringLiteral("Open Mods Folder"));
+    fabricManage = new QPushButton(QStringLiteral("Manage"));
+    fabricManage->setCursor(Qt::PointingHandCursor);
+    fabricManage->setAccessibleName(QStringLiteral("Manage speed mods and other Fabric mods"));
+    connect(fabricManage, &QPushButton::clicked, this, [this]() { showFabric(true); });
+    QHBoxLayout* footer = new QHBoxLayout();
+    footer->setContentsMargins(0, 0, 0, 0);
+    footer->addWidget(fabricCount = text(QString(), "setupStatus"), 1);
+    footer->addWidget(fabricManage);
+    layout->addLayout(footer);
+    return view;
+}
+
+QString ModsPage::fabricFolder() const {
+    return FS::combinePaths(GameVersions::gameDirectory(config), QStringLiteral("mods"));
+}
+
+QWidget* ModsPage::createFabric() {
+    QWidget* view = new QWidget();
+    fabricBack = new QPushButton(QStringLiteral("Back"));
+    fabricBack->setCursor(Qt::PointingHandCursor);
+    connect(fabricBack, &QPushButton::clicked, this, [this]() { showFabric(false); });
+    QHBoxLayout* header = new QHBoxLayout();
+    header->setContentsMargins(0, 0, 0, 0);
+    header->addWidget(fabricHeading = WidgetUtils::rowLabel(QString(), AtwTheme::Metrics::LabelBlock));
+    header->addStretch();
+    header->addWidget(fabricBack);
+
+    ModsView* list = new ModsView(this);
+    list->setModel(fabricModel = new GameModsModel(this));
+    list->setAccessibleName(QStringLiteral("Fabric mods"));
+    list->setMinimumHeight(72);
+    WidgetUtils::installEmptyHint(list, QStringLiteral("None. Put a Fabric mod into the folder."));
+    connect(fabricModel, &GameModsModel::changed, this, [this](const QString& problem) {
+        notice->setText(problem);
+        notice->setVisible(!problem.isEmpty());
+        refreshFabric();
+    }, Qt::QueuedConnection);
+
+    QPushButton* folder = new QPushButton(QStringLiteral("Open Folder"));
     folder->setCursor(Qt::PointingHandCursor);
     folder->setToolTip(QStringLiteral("Fabric mods you add there load with this version"));
     connect(folder, &QPushButton::clicked, this, [this]() {
-        const QString path = FS::combinePaths(GameVersions::gameDirectory(config), QStringLiteral("mods"));
-        QDir().mkpath(path);
-        QDesktopServices::openUrl(QUrl::fromLocalFile(path));
+        QDir().mkpath(fabricFolder());
+        QDesktopServices::openUrl(QUrl::fromLocalFile(fabricFolder()));
     });
     QHBoxLayout* footer = new QHBoxLayout();
     footer->setContentsMargins(0, 0, 0, 0);
-    footer->addWidget(text(QStringLiteral("Settings are in the game: ATW Options"), "setupStatus"), 1);
+    footer->addWidget(text(QStringLiteral("Changes apply at the next start"), "setupStatus"), 1);
     footer->addWidget(folder);
+
+    QVBoxLayout* layout = new QVBoxLayout(view);
+    layout->setSpacing(0);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->addLayout(header);
+    layout->addSpacing(4);
+    layout->addWidget(list, 1);
+    layout->addSpacing(6);
     layout->addLayout(footer);
     return view;
+}
+
+void ModsPage::showFabric(bool fabric) {
+    refreshFabric();
+    modernView->setVisible(!fabric);
+    fabricView->setVisible(fabric);
+    (fabric ? fabricBack : fabricManage)->setFocus(Qt::OtherFocusReason);
+}
+
+void ModsPage::refreshFabric() {
+    const GameVersions::Version& version = GameVersions::find(config.gameVersion);
+    if (version.classic())
+        return;
+    const QString folder = fabricFolder(), list = folder + QStringLiteral("/atw-off.txt");
+    fabricModel->show(version, folder);
+    const int number = fabricModel->rowCount();
+    fabricHeading->setText(QStringLiteral("Mods in Minecraft ") + version.id);
+    fabricCount->setText(!version.hasMods() ? QStringLiteral("Lunar loads no mods on this version")
+                         : QStringLiteral("Speed mods and your own: ") + (number ? QString::number(number) : QStringLiteral("none")));
+    fabricManage->setVisible(version.hasMods());
+    const QStringList watched = fabricWatcher->files() + fabricWatcher->directories();
+    if (!watched.isEmpty())
+        fabricWatcher->removePaths(watched);
+    for (const QString& path : {folder, list})
+        if (QFileInfo::exists(path))
+            fabricWatcher->addPath(path);
 }
 
 void ModsPage::showModern() {
@@ -205,9 +287,14 @@ void ModsPage::showModern() {
     modernView->setVisible(!version.classic());
     mainView->setVisible(version.classic());
     othersView->hide();
-    notice->setVisible(version.classic() && !notice->text().isEmpty());
+    fabricView->hide();
+    if (!version.classic())
+        notice->hide();
+    else
+        notice->setVisible(!notice->text().isEmpty());
     if (version.classic())
         return;
+    refreshFabric();
     modernHeading->setText(QStringLiteral("ATW mods in Minecraft ") + version.id);
     const QVersionNumber number = QVersionNumber::fromString(version.id);
     // The same words as in the game's own list, modern/src/main/java/com/atw/modern/ModList.java.
