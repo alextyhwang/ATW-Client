@@ -16,7 +16,9 @@ import zipfile
 from PIL import Image
 
 
-RUNTIME_JARS = ("lunar.jar", "legacy-0.1.0-SNAPSHOT-all.jar", "modern-0.1.0-SNAPSHOT-all.jar", "lunar-lang.jar")
+RUNTIME_JARS = ("lunar.jar", "legacy-0.1.0-SNAPSHOT-all.jar", "modern-0.1.0-SNAPSHOT-all.jar", "lunar-lang.jar",
+                # The Lunar of the newer versions names its two halves differently.
+                "legacy-0.1.0-SNAPSHOT-all-nomappings.jar", "modern-0.1.0-SNAPSHOT-all-nomappings.jar")
 
 
 def display_text(value):

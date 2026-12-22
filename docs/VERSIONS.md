@@ -153,6 +153,9 @@ sides speak through small files in `data/tmp/launch-show`, listed in `launchshow
 On 1.21.11 and 26.4.1 the game never draws its own loading screen at startup, Lunar's covers it. The menu then takes over
 from the launcher's picture (`Loading.missed`).
 
+`package.py` puts ATW's logo and name into Lunar's own files with `scripts/patch_lunar_branding.py`, as the build does for 1.8.9.
+A resource of the same name in our mod does not win over Lunar's.
+
 ## Accounts
 
 `data/lunar/settings/game/accounts.json` has the same form as the file of 1.8.9. The launcher writes both, always the

@@ -201,6 +201,8 @@ def main():
     for job in jobs.values():
         job.result()
     pool.shutdown()
+    # ATW's logo and name in Lunar's own menus, as on 1.8.9.
+    subprocess.run([sys.executable, str(HERE.parent / "patch_lunar_branding.py"), str(files)], check=True)
     linked = lunar / "ui-atw"
     if linked.exists():
         shutil.rmtree(linked)
