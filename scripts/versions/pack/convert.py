@@ -3,7 +3,7 @@
 python scripts/versions/pack/convert.py PACK.zip --cache CACHE --out DIR [VERSION...]
 
 CACHE is the folder of modern/tools/setup.py: CACHE/<version>/client.jar tells which pictures a version has,
-how they are laid out and which pack format it wants. The result is DIR/<version>/<name of the original>.zip,
+how they are laid out and which pack format it wants. Missing ones are downloaded from Mojang. The result is DIR/<version>/<name of the original>.zip,
 which scripts/versions/package.py --packs DIR puts into a package. The pack and everything made from it is
 private: never commit it.
 
@@ -624,6 +624,18 @@ def convert(source, version, jar_path, classic_path, target, index_path=None, ex
     return version, len(out.files), final.stat().st_size, sorted(set(out.unknown))
 
 
+def clients(cache, wanted):
+    """Each version's client.jar; one that the mod's build did not fetch comes from Mojang, checked by its hash."""
+    missing = [v for v in wanted if not (cache / v / "client.jar").exists()]
+    if missing:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "modern/tools"))
+        import setup
+        entries = {v["id"]: v for v in json.loads(setup.get(setup.MANIFEST))["versions"]}
+        for version in missing:
+            meta = json.loads(setup.put(cache / version / "version.json", entries[version]["url"], entries[version]["sha1"]).read_text("utf-8"))
+            setup.put(cache / version / "client.jar", meta["downloads"]["client"]["url"], meta["downloads"]["client"]["sha1"])
+
+
 def several(jobs):
     return [convert(*job) for job in jobs]
 
@@ -632,18 +644,19 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("pack", type=Path)
     parser.add_argument("--cache", type=Path, required=True)
-    parser.add_argument("--classic", type=Path, required=True, help="the 1.8.9 client jar, to see what changed since")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--extras", default="", help="glass, mobs, sky: files for Continuity, Entity Texture Features and a sky mod")
     parser.add_argument("--indexes", type=Path, help="folder with Mojang's asset indexes, to check sound names")
     parser.add_argument("versions", nargs="*")
     options = parser.parse_args()
     pins = json.loads((Path(__file__).resolve().parent.parent / "versions.json").read_text("utf-8"))
-    wanted = options.versions or [v for v in pins if (options.cache / v / "client.jar").exists()]
+    wanted = options.versions or [v for v in pins if v != "1.7.10"]      # that one takes the pack as it is
+    clients(options.cache, [*wanted, "1.8.9"])
+    classic = options.cache / "1.8.9/client.jar"                         # to see what changed since
     jobs = []
     for version in wanted:
         index = options.indexes / (pins[version]["assets"]["id"] + ".json") if options.indexes else None
-        jobs.append((options.pack, version, options.cache / version / "client.jar", options.classic, options.out / version, index if index and index.exists() else None, options.extras.split(",")))
+        jobs.append((options.pack, version, options.cache / version / "client.jar", classic, options.out / version, index if index and index.exists() else None, options.extras.split(",")))
     share = -(-len(jobs) // min(8, len(jobs)))
     with cf.ProcessPoolExecutor(min(8, len(jobs))) as pool:
         for done in pool.map(several, [jobs[i:i + share] for i in range(0, len(jobs), share)]):

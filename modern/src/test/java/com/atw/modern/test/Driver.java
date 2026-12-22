@@ -209,6 +209,9 @@ public final class Driver implements Runnable {
                 }
                 break;
             }
+            //#if MC >= 12000 && MC < 260000
+            case "scale": Mc.mc().options.guiScale().set(Integer.parseInt(with)); Mc.mc().resizeDisplay(); break;
+            //#endif
             case "inventory": Mc.open(new net.minecraft.client.gui.screens.inventory.InventoryScreen(me)); break;
             case "chat":
                 //#if MC >= 12109

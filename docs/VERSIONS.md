@@ -214,11 +214,11 @@ ways. When a new version appears, add its format to `packversion.cpp` for the wo
 version; blocks stay Minecraft's. **The pack and everything made from it is private: never commit it, not even a picture.**
 
 ```powershell
-python scripts/versions/pack/convert.py "PACK.zip" --cache CACHE --classic 1.8.9.jar --out PACKS   # all versions in about 20 s
+python scripts/versions/pack/convert.py "PACK.zip" --cache CACHE --out PACKS   # all versions in about 20 s
 python scripts/versions/package.py PACKAGE --cache FILES --mods MODS --packs PACKS
 ```
 
-- `CACHE` is the folder of `modern/tools/setup.py`. The converter reads names, layouts and the pack format from each
+- `CACHE` is the folder of `modern/tools/setup.py`; a client jar missing there comes from Mojang. The converter reads names, layouts and the pack format from each
   version's own `client.jar` and refuses a file name the version does not know, so a new version needs no list.
 - `names.py`: what pictures were renamed to, and where the single pictures of 1.20.2 sat in the old sheets.
 - `paint.py`: how the pack draws. Minecraft's screens use the same few grays for panel, slot and edge everywhere; a screen the
