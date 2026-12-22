@@ -23,7 +23,7 @@ public final class MainMenu extends AtwScreen {
         //#endif
     }
 
-    static Screen options(Screen parent) {
+    public static Screen options(Screen parent) {
         //#if MC >= 260100 && MC < 260300
         return new net.minecraft.client.gui.screens.options.OptionsScreen(parent, Mc.mc().options, false);
         //#elif MC >= 12100

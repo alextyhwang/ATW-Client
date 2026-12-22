@@ -70,6 +70,10 @@ Keep them inside `game/` and `mixin/`, where possible, so that features never as
 - `game/Canvas.draw(Batch, texture)` is the one drawing call of the menus: rectangles with a color at each corner,
   or a picture. The player on the Skin page is drawn on the processor (`LookModel`), so no renderer has to know it.
 - `ATW-look.jar` holds pictures, letters, icons and sounds for all versions.
+- `skin/GameButtons`: the look of Minecraft's own screens (options, worlds, servers, confirm, disconnect). `BackdropMixin`,
+  `ListMixin`, `ButtonMixin`, `SliderMixin` and the like only say where. Lunar's pages, inventories, chat and signs are left alone;
+  other mods' screens keep their background and get our buttons. An error turns it off until the next start and logs one line.
+  Raised buttons are painted once for each height and state and then stretched, because their glow is about a thousand shapes.
 - `ModList` says what each mod does on a version. A mod without meaning says so there and in the
   launcher's Mods tab; the two lists must agree.
 

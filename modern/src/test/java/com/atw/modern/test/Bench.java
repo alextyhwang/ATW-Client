@@ -49,6 +49,7 @@ public final class Bench {
     }
 
     public static void frame() {
+        Cost.frame();
         if (name == null) return;
         long now = System.nanoTime();
         if (count < at.length) at[count++] = now;

@@ -137,6 +137,38 @@ public final class Driver implements Runnable {
             case "driver": say("gl " + renderer()); break;
             case "mark": say("MARK " + with); break;
             case "row": say("row " + with + " " + pressRow(with)); break;
+            case "open": open(with); break;
+            case "cost": Cost.begin(Integer.parseInt(with)); break;
+            case "focus": {
+                for (GuiEventListener child : Mc.screen().children())
+                    if (child instanceof AbstractButton && ((AbstractButton) child).getMessage().getString().equals(with)) Mc.screen().setFocused(child);
+                break;
+            }
+            case "break": {
+                // A real fault in the drawing, to see the game's own look come back.
+                Class<?> face = Class.forName("com.atw.rebrand.skin.GameButtons$Face");
+                var faces = face.getDeclaredField("FACES");
+                var picture = face.getDeclaredField("picture");
+                faces.setAccessible(true);
+                picture.setAccessible(true);
+                for (Object one : ((java.util.Map<?, ?>) faces.get(null)).values()) picture.set(one, null);
+                break;
+            }
+            case "style": {
+                // "style off" shows the game's own look, for comparison.
+                var failed = com.atw.rebrand.skin.GameButtons.class.getDeclaredField("failed");
+                failed.setAccessible(true);
+                failed.setBoolean(null, with.equals("off"));
+                break;
+            }
+            case "many": {
+                // The buttons on screen once more until there are this many, for the cost of drawing them.
+                List<Object> drawn = new ArrayList<>(((com.atw.modern.mixin.DrawnAccess) Mc.screen()).atw$drawn()), buttons = new ArrayList<>();
+                for (Object one : drawn) if (one instanceof AbstractButton) buttons.add(one);
+                for (int i = buttons.size(); i < Integer.parseInt(with); i++) ((com.atw.modern.mixin.DrawnAccess) Mc.screen()).atw$drawn().add(buttons.get(i % buttons.size()));
+                say("many " + buttons.size() + " of " + drawn.size());
+                break;
+            }
             case "press": say("press " + with + " " + press(with)); break;
             case "buttons": say("buttons " + buttons()); break;
             case "screen": say("screen " + (Mc.screen() == null ? "none" : Mc.screen().getClass().getName() + " \"" + Mc.screen().getTitle().getString() + "\"")); break;
@@ -337,6 +369,36 @@ public final class Driver implements Runnable {
     /** row LABEL@TEXT: presses the button of the pack row that starts with TEXT. */
     private static boolean pressRow(String what) {
         return false;
+    }
+
+    private static void open(String what) throws ReflectiveOperationException {
+        Screen from = Mc.screen();
+        if (what.equals("serverlist")) {
+            // Lunar shows its own page to an account that is not signed in, so this goes past it.
+            Screen list = new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(from);
+            //#if MC >= 260200
+            Object holder = Mc.mc().gui;
+            //#else
+            Object holder = Mc.mc();
+            //#endif
+            for (var field : holder.getClass().getDeclaredFields()) if (field.getType() == Screen.class) {
+                field.setAccessible(true);
+                field.set(holder, list);
+                break;
+            }
+            //#if MC >= 12111
+            list.init(com.atw.modern.game.Canvas.width(), com.atw.modern.game.Canvas.height());
+            //#else
+            list.init(Mc.mc(), com.atw.modern.game.Canvas.width(), com.atw.modern.game.Canvas.height());
+            //#endif
+            return;
+        }
+        Mc.open(what.equals("worlds") ? new net.minecraft.client.gui.screens.worldselection.SelectWorldScreen(from)
+                : what.equals("servers") ? new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(from)
+                : what.equals("inventory") ? new net.minecraft.client.gui.screens.inventory.InventoryScreen(Mc.mc().player)
+                : what.equals("safety") ? new net.minecraft.client.gui.screens.multiplayer.SafetyScreen(from)
+                : what.equals("confirm") ? new net.minecraft.client.gui.screens.ConfirmScreen(yes -> Mc.open(from), Mc.words("Delete this world?"), Mc.words("It will be gone for a long time."))
+                : com.atw.rebrand.skin.MainMenu.options(from));
     }
 
     private static boolean press(String label) {

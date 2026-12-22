@@ -55,7 +55,19 @@ final class Paint {
 
     static void begin() { BATCH.clear(); }
 
-    static void end() { Minecraft.canvas.draw(BATCH, null); }
+    static void end() {
+        if (elsewhere == null) Minecraft.canvas.draw(BATCH, null);
+        else elsewhere.accept(BATCH);
+    }
+
+    private static java.util.function.Consumer<Batch> elsewhere;
+
+    /** Sends the shapes that painter draws to a picture instead of the screen. */
+    static void into(java.util.function.Consumer<Batch> picture, Runnable painter) {
+        elsewhere = picture;
+        try { painter.run(); }
+        finally { elsewhere = null; }
+    }
 
     static void rect(float x, float y, float width, float height, int argb) { gradient(x, y, width, height, argb, argb); }
 

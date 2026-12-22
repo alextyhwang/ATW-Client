@@ -42,6 +42,34 @@ public final class Batch {
         corner(x2, y1, 0, 0, b);
     }
 
+    /** The part that counts when the game decides what lies over what, without a shadow around it. */
+    public void core(float x1, float y1, float x2, float y2) {
+        left = x1;
+        top = y1;
+        right = x2;
+        bottom = y2;
+    }
+
+    /** Draws the shapes over each other into a picture of their own, w by h, as the game would on the screen. */
+    public void paint(float[] rgba, int w, int h) {
+        for (int i = 0; i + 3 < corners; i += 4) {
+            float x1 = at[4 * i], y1 = at[4 * i + 1], x2 = at[4 * i + 8], y2 = at[4 * i + 9];
+            int a = colors[i], d = colors[i + 1], c = colors[i + 2], b = colors[i + 3];
+            for (int y = Math.max(0, Math.round(y1)); y < Math.min(h, Math.round(y2)); y++) for (int x = Math.max(0, Math.round(x1)); x < Math.min(w, Math.round(x2)); x++) {
+                float u = Math.max(0, Math.min(1, (x + 0.5f - x1) / (x2 - x1))), v = Math.max(0, Math.min(1, (y + 0.5f - y1) / (y2 - y1)));
+                float alpha = between(a, b, c, d, 24, u, v) / 255;
+                int to = 4 * (y * w + x);
+                for (int part = 0; part < 3; part++) rgba[to + part] = between(a, b, c, d, 16 - 8 * part, u, v) * alpha + rgba[to + part] * (1 - alpha);
+                rgba[to + 3] = alpha + rgba[to + 3] * (1 - alpha);
+            }
+        }
+    }
+
+    private static float between(int a, int b, int c, int d, int shift, float u, float v) {
+        float top = (a >>> shift & 255) * (1 - u) + (b >>> shift & 255) * u, bottom = (d >>> shift & 255) * (1 - u) + (c >>> shift & 255) * u;
+        return top * (1 - v) + bottom * v;
+    }
+
     public void picture(float x1, float y1, float x2, float y2, float u1, float v1, float u2, float v2, int argb) {
         corner(x1, y1, u1, v1, argb);
         corner(x1, y2, u1, v2, argb);

@@ -26,6 +26,10 @@ public final class Menus {
 
     private Menus() {}
 
+    public static boolean plain() {
+        return PLAIN;
+    }
+
     private static final long PATIENCE = 2_000_000_000L;
     private static Screen lunarHome;
     private static int asked, waited;
