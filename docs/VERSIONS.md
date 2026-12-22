@@ -56,9 +56,14 @@ Keep them inside `game/` and `mixin/`, where possible, so that features never as
   so they need no renderer and work the same with OpenGL and Vulkan.
 - `game/Keys`: Minecraft 26.3 moved from GLFW to SDL3 and numbers keys differently. Settings keep GLFW's.
 - `feature/`: the mods. Outlines use Minecraft's own glowing effect.
-- `menu/`: main menu, pause menu, ATW Options and Packs. `Menus` puts them in the place of
-  Lunar's, whose main menu is recognized by the class of the page inside its screen.
-- `Theme`, `PackLink` and the Hypixel stats classes are compiled from `weave-mods`. `build.py` lists them.
+- `menu/`: `AtwScreen` passes frames, clicks and keys on; `Menus` puts our menus in the place of Minecraft's and Lunar's.
+- The menu pages are the ones of 1.8.9: `build.py` compiles the files listed in `SHARED` from
+  `weave-mods/atw-rebrand` as they are and points their imports at the small stand-ins in `old/`. The layer
+  under them (`Paint`, `Backdrop`, `Sprites`, ...) lives in `modern/`, in the same package
+  `com.atw.rebrand.skin`. Change a page there and both clients change.
+- `game/Canvas.draw(Batch, texture)` is the one drawing call of the menus: rectangles with a color at each corner,
+  or a picture. The player on the Skin page is drawn on the processor (`LookModel`), so no renderer has to know it.
+- `ATW-look.jar` holds pictures, letters, icons and sounds for all versions.
 - `ModList` says what each mod does on a version. A mod without meaning says so there and in the
   launcher's Mods tab; the two lists must agree.
 
@@ -72,18 +77,29 @@ Keep them inside `game/` and `mixin/`, where possible, so that features never as
 | Render Boost | Rewrites 1.8.9's renderer; not available |
 | Audio Follow | Part of Minecraft since 1.18 |
 
-The launch animation, the closing fade, the skin page and switching accounts in the game also
-exist only on 1.8.9. Accounts are switched in the launcher.
+## One page for every mod
+
+The Mods page lists ATW's mods, the player's own Fabric mods and Lunar's. Three sources:
+
+- `ModList` for ours.
+- `link/OtherMods` for jars in the version's mods folder. A mod made for Mod Menu hands over its settings screen
+  through the two small interfaces in `com.terraformersmc.modmenu.api`, so Mod Menu is not needed.
+- `link/LunarMods` for Lunar's. Its names, words and choices come from Lunar's menu page, a web page (WebKit, no
+  network) in which `modern/ui/atw.js` runs. The script speaks through the page's console, which Lunar writes to the
+  game's log (`link/Bridge` listens there and keeps those lines out of the files); we answer in `atw-state.json`
+  beside the page. The same way it lists, switches, adds and removes accounts.
+- The page's copy of a mod's settings is often old and it cannot switch mods, so `link/LunarParts` reads and changes
+  Lunar's own objects. They are found by the few names Lunar does not scramble (`getId`, `isEnabled`,
+  `setEnabled`, `get`, `update`, `reset`). `scripts/versions/lunarnames.py` finds the one class to start from.
+
+Lunar's editor for places on screen, and its profiles, stay Lunar's ("Edit HUD", "Profiles").
 
 ## Renderer
 
-Zink is for 1.8.9 only. On December 22, 2026 the same world and view were measured with the game's own
-FPS counter, 30 seconds each, on an RTX 4070 whose driver stops at 237 FPS:
-
-| | OpenGL | Zink 26.3.2 |
-| --- | ---: | ---: |
-| 1.20.1 | 236 | 189 |
-| 1.21.11 | 236 | 15 |
+Zink is for 1.8.9 only, because it brings nothing elsewhere. It first looked broken: 1.21.11 ran at 14 FPS. From
+the 1.21.5 to 1.21.8 changes on, Minecraft uses OpenGL's direct state access, and with it Zink 26.3.2 waits about
+126 ms at every second frame before showing it, even in an empty menu. `MESA_EXTENSION_OVERRIDE=-GL_ARB_direct_state_access`
+removes the wait. Then Zink is as fast as NVIDIA's OpenGL on plain 1.21.11, and slower with Sodium.
 
 From 1.21.2 Minecraft drops to 30 FPS after a minute without input. Set `inactivityFpsLimit` to
 `minimized` in both option files before measuring.
