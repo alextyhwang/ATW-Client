@@ -194,6 +194,20 @@ public final class Driver implements Runnable {
                         fakes.stream().filter(f -> f.isInvisible()).map(Outline::glows).findFirst().orElse(null), Projectiles.path(1) == null ? "none" : "shown", System.getProperty("java.version")));
                 break;
             case "parts": say("parts " + com.atw.modern.link.LunarMods.describe(with)); break;
+            case "point": Pages.point(number(with, 0, 0), number(with, 1, 0), number(with, 2, 1)); break;
+            case "down": say("down " + Pages.down(number(with, 0, 0), number(with, 1, 0), number(with, 2, 1))); break;
+            case "up": Pages.up(); break;
+            case "find": say("find " + Pages.scrollTo(with)); break;
+            case "show": say("show " + Pages.show(with)); break;
+            case "use": say("use " + with + " " + Pages.use(with)); break;
+            case "cards": say("cards " + Pages.cards(with)); break;
+            case "size": Pages.window((int) number(with, 0, 1920), (int) number(with, 1, 1080)); break;
+            case "scale": Pages.scale(Integer.parseInt(with)); break;
+            case "reload": Mc.mc().reloadResourcePacks(); break;
+            case "overlay": say("overlay " + Pages.loading()); break;
+            case "menukey": Mc.press(com.atw.modern.game.Keys.toGame(344)); break;
+            case "esc": Mc.press(com.atw.modern.game.Keys.toGame(256)); break;
+            case "window": say("window " + com.atw.modern.old.Display.getWidth() + "x" + com.atw.modern.old.Display.getHeight() + " gui " + com.atw.modern.game.Canvas.scale()); break;
             case "wheel": Mc.wheel(Double.parseDouble(with)); break;
             case "type": for (char letter : with.toCharArray()) Mc.type(letter); break;
             case "tap": {
@@ -272,6 +286,11 @@ public final class Driver implements Runnable {
                 if (depth < 1 && value != null && value.getClass().getName().startsWith("com.moonsworth") && value != from) inside(value, depth + 1);
             }
         }
+    }
+
+    private static double number(String words, int index, double otherwise) {
+        String[] w = words.split(" ");
+        return index < w.length && !w[index].isEmpty() ? Double.parseDouble(w[index]) : otherwise;
     }
 
     private static KeyMapping key(String name) {
