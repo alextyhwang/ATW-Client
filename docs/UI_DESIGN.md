@@ -59,6 +59,8 @@ These parts have no Figma frame and reuse the same components and tokens:
   (`accountplate.*`), after the ones in the game. While the game runs, accounts are switched there.
 - Mods, Packs and Skin tabs, list empty states, the status toast in the bottom
   margin and the sign-in dialog.
+- The first row of the Game tab picks the Minecraft version ([VERSIONS.md](VERSIONS.md)). It decides what
+  the Mods and Packs tabs show. Minecraft Path and JRE Path belong to 1.8.9 and are disabled for others.
 - LAUNCH in `atw-config` saves settings and starts the package's `atw-launch`
   (sign-in and launch stay there). While it runs, the button shows a busy state
   and the logs follow it. They open from the title bar, in place of LAUNCH and the tabs. With "Launcher Open after Launch" off, the
@@ -69,12 +71,14 @@ These parts have no Figma frame and reuse the same components and tokens:
 
 ## Mods, Packs and Skin
 
+- For versions other than 1.8.9, Mods lists what works there instead of switches, because one ATW mod
+  holds them all.
 - Mods lists the optional ATW mods only; the ones the client relies on always load
   (`src/core/mods/weavemods.cpp` holds both lists). Other jars and Java agents are
   behind Manage.
 - Packs lists every resource pack in the known launcher folders and Downloads.
-  `src/core/packs` finds, reads and selects them; `packlist.*` paints the rows. Add game
-  versions in `packversion.cpp`. Used packs are hard-linked into the package, else copied.
+  `src/core/packs` finds, reads and selects them; `packlist.*` paints the rows. Pack
+  formats are named in `packversion.cpp`. Used packs are hard-linked into the package, else copied.
 - Skin shows, tries on and wears skins and capes. A `SegmentSwitch` picks Skins or Capes, one
   under the player picks the arms, and the single button at the top wears what is being tried
   on, first in the open list, then in the other. The worn tile has an accent outline and a

@@ -1,7 +1,8 @@
 # Agent notes
 
-This is the independent ATW-Client-Performance checkout. Target Lunar Minecraft
-1.8.9, Weave 1.4.1 and Java 17; keep other checkouts and global game profiles separate.
+This is the independent ATW-Client-Performance checkout. The main client is Lunar Minecraft
+1.8.9 with Weave 1.4.1 and Java 17. Every other version runs beside it on its own files
+([docs/VERSIONS.md](docs/VERSIONS.md)). Keep other checkouts and global game profiles separate.
 
 ## Read only what the task needs
 
@@ -17,6 +18,8 @@ This is the independent ATW-Client-Performance checkout. Target Lunar Minecraft
   `autoLaunchOnOpen` apply to the legacy `atw-client`, not `atw-launch`.
 - Change authentication, package paths, releases or diagnose server joins:
   [docs/PORTABLE.md](docs/PORTABLE.md).
+- Change another Minecraft version, its mod (`modern/`) or the version picker:
+  [docs/VERSIONS.md](docs/VERSIONS.md).
 - Change any Weave mod: [MODS.md](MODS.md), then that module's README and scoped
   AGENTS.md if present.
 - Assess performance or select experiments: [ATW_RENDER_BOOST.md](ATW_RENDER_BOOST.md).
@@ -28,7 +31,8 @@ This is the independent ATW-Client-Performance checkout. Target Lunar Minecraft
 Canonical executables are `atw-launch` and `atw-config`. Settings live in
 `config/settings.json`; Java's private home is `data/home`. Lunar uses
 `.lunarclient`, Weave `.weave/mods`, and Minecraft
-`AppData/Roaming/.minecraft/lunarclient` beneath that home. Keep path changes
+`AppData/Roaming/.minecraft/lunarclient` beneath that home. Versions other than
+1.8.9 use `data/lunar`, `data/games/<version>`, `runtime/java-*` and `versions/`. Keep path changes
 aligned with CMake and `scripts/create_portable_bundle.ps1`.
 The bundle leaves out files the game never opens (unused Lunar mods, the Lunar
 launcher web UI, GraalVM tooling, music); on the Mac, `scripts/slim_mac_package.py`

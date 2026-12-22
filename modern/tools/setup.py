@@ -18,7 +18,7 @@ TOOLS = [
     (FABRIC, "net/fabricmc/mapping-io/0.9.2/mapping-io-0.9.2.jar"),
     (FABRIC, "net/fabricmc/fabric-loader/0.20.1/fabric-loader-0.20.1.jar"),
     (FABRIC, "net/fabricmc/sponge-mixin/0.17.5+mixin.0.8.7/sponge-mixin-0.17.5+mixin.0.8.7.jar"),
-] + [(CENTRAL, f"org/ow2/asm/{n}/9.11.1/{n}-9.11.1.jar") for n in ("asm", "asm-tree", "asm-commons", "asm-util", "asm-analysis")]
+] + [(CENTRAL, f"org/ow2/asm/{n}/9.11.1/{n}-9.11.1.jar") for n in ("asm", "asm-tree", "asm-commons", "asm-util", "asm-analysis")] + [(CENTRAL, "org/eclipse/jdt/ecj/3.47.0/ecj-3.47.0.jar")]
 
 
 def get(url):

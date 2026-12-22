@@ -1,10 +1,10 @@
 """Build the ATW mod for modern Minecraft.
 
-build.py --cache DIR --out DIR [--test] VERSION...
+build.py --cache DIR --out DIR --java JAVA.EXE [--test] VERSION...
 
 One set of sources serves every version. Lines between //#if MC >= 12100 ... //#endif are kept or
 dropped per version (1.21 is 12100, 26.4.1 is 260401). Tools and game files come from
-tools/setup.py and tools/names.py. Needs any Java 17 or newer to run on (--java).
+tools/setup.py and tools/names.py. --java is any Java 21 or newer; it only runs the tools.
 """
 import argparse, concurrent.futures as cf, io, json, re, shutil, subprocess, sys, tempfile, zipfile
 from pathlib import Path
@@ -70,7 +70,7 @@ def home_picture():
 def build(version, options, picture):
     cache, mc, java = options.cache, number(version), str(options.java)
     root, plain = cache / version, number(version) >= 260100
-    tools = {p.name.rsplit("-", 1)[0]: p for p in (cache / "tools").glob("*.jar") if not p.name.startswith("intermediary")}
+    tools = {p.name.rsplit("-", 1)[0]: p for p in (cache / "tools").glob("*.jar") if not p.name.startswith(("intermediary", "ecj"))}
     libraries = [p for p in (root / "libraries.txt").read_text().splitlines()]
     game = root / ("client.jar" if plain else "named.jar")
     api = [str(p) for p in (cache / "tools").glob("*.jar") if p.name.startswith(("sponge-mixin", "fabric-loader"))]
@@ -87,7 +87,7 @@ def build(version, options, picture):
             target = work / "src" / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(preprocess(text, mc, path.name), "utf-8")
-        compiled = subprocess.run([java, "-jar", str(options.ecj), "-17", "-proc:none", "-nowarn", "-g", "-encoding", "UTF-8", "-d", str(work / "classes"),
+        compiled = subprocess.run([java, "-jar", str(next((cache / "tools").glob("ecj-*.jar"))), "-17", "-proc:none", "-nowarn", "-g", "-encoding", "UTF-8", "-d", str(work / "classes"),
                                    "-cp", ";".join([str(game), *api, *libraries]), str(work / "src")], capture_output=True, text=True)
         if compiled.returncode:
             return version, False, compiled.stderr.replace(str(work), "")
@@ -123,7 +123,6 @@ def main():
     parser.add_argument("--cache", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--java", type=Path, required=True)
-    parser.add_argument("--ecj", type=Path, required=True)
     parser.add_argument("--test", action="store_true")
     parser.add_argument("versions", nargs="+")
     options = parser.parse_args()
