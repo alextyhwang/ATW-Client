@@ -88,6 +88,52 @@ public final class Driver implements Runnable {
             case "bench": Bench.begin(with); wait = 1; break;
             case "crowd": crowd(Integer.parseInt(with)); break;
             case "fly": fly(me); break;
+            case "culling": Culling.report(fakes).forEach(Driver::say); break;
+            case "escape":
+                // Through the screen's own input method, as Minecraft's key handler calls it.
+                //#if MC >= 260400
+                Mc.screen().keyPressed(new net.minecraft.client.input.KeyEvent(com.atw.modern.game.Keys.toGame(256), 0, 0, false));
+                //#elif MC >= 12109
+                Mc.screen().keyPressed(new net.minecraft.client.input.KeyEvent(com.atw.modern.game.Keys.toGame(256), 0, 0));
+                //#else
+                Mc.screen().keyPressed(256, 0, 0);
+                //#endif
+                break;
+            case "detail": {
+                // Which mod's page is open inside our Mods page.
+                var title = Class.forName("com.atw.rebrand.skin.OptionRows").getDeclaredField("title");
+                title.setAccessible(true);
+                say("detail " + title.get(null));
+                break;
+            }
+            case "colors":
+                for (RemotePlayer fake : fakes) say("color " + Mc.name(fake) + " " + Integer.toHexString(Outline.color(fake)) + " game " + Integer.toHexString(fake.getTeamColor()));
+                break;
+            case "arrive": {
+                // Waits until a teleport has reached this client.
+                String[] w = with.split(" ");
+                if (me != null && Math.abs(me.getX() - Double.parseDouble(w[0])) + Math.abs(me.getY() - Double.parseDouble(w[1])) + Math.abs(me.getZ() - Double.parseDouble(w[2])) < 2) break;
+                int tries = w.length > 3 ? Integer.parseInt(w[3]) : 0;
+                if (tries > 120) throw new IllegalStateException("never arrived");
+                steps.addFirst("arrive " + w[0] + " " + w[1] + " " + w[2] + " " + (tries + 1));
+                wait = 5;
+                break;
+            }
+            case "alert": {
+                var show = com.atw.modern.feature.BaseAlert.class.getDeclaredMethod("show", String.class, int.class);
+                show.setAccessible(true);
+                show.invoke(null, with, 0xFF5555);
+                break;
+            }
+            case "reload":
+                //#if MC >= 260200
+                Mc.mc().levelExtractor.allChanged();
+                //#else
+                Mc.mc().levelRenderer.allChanged();
+                //#endif
+                break;
+            case "chams": c.chams = with.equals("on"); break;
+            case "invis": c.invis = with.equals("on"); break;
             case "driver": say("gl " + renderer()); break;
             case "mark": say("MARK " + with); break;
             case "row": say("row " + with + " " + pressRow(with)); break;
@@ -157,6 +203,12 @@ public final class Driver implements Runnable {
             case "openworld": {
                 for (GuiEventListener child : Mc.screen().children()) if (child instanceof net.minecraft.client.gui.screens.worldselection.WorldSelectionList) {
                     Object first = ((net.minecraft.client.gui.screens.worldselection.WorldSelectionList) child).children().get(0);
+                    if (!(first instanceof net.minecraft.client.gui.screens.worldselection.WorldSelectionList.WorldListEntry)) {
+                        // The list is still being read.
+                        steps.addFirst(what);
+                        wait = 5;
+                        return;
+                    }
                     ((net.minecraft.client.gui.screens.worldselection.WorldSelectionList.WorldListEntry) first).joinWorld();
                     say("openworld");
                     return;

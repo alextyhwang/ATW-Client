@@ -3,6 +3,8 @@ package com.atw.modern.feature;
 import com.atw.modern.Config;
 import com.atw.modern.game.Mc;
 import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
 
 /** Players seen through walls, through Minecraft's own glowing outline, so it works with any renderer. */
 public final class Outline {
@@ -20,6 +22,17 @@ public final class Outline {
         AbstractClientPlayer p = (AbstractClientPlayer) entity;
         Config c = Config.get();
         return p.isAlive() && (p.isInvisible() ? c.invis : c.chams) && real(p);
+    }
+
+    /** The entity the renderer is deciding on. It asks about the entity first and about the place next. */
+    private static Entity asked;
+
+    public static void asked(Entity entity) {
+        asked = entity;
+    }
+
+    public static boolean askedAt(BlockPos at) {
+        return asked != null && asked.blockPosition().equals(at) && glows(asked);
     }
 
     public static int color(Object entity) {
