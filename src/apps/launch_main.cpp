@@ -665,13 +665,12 @@ int main(int argc, char *argv[]) {
     SpeedMods speedMods(version, FS::combinePaths(GameVersions::gameDirectory(config), QStringLiteral("mods")));
     auto launch = [&](bool offline) {
         launcher.setOfflineMode(offline);
+        launcher.setNotes(speedMods.notes);
         running.start();
         if (!launcher.launch())
             return app.exit(1);
         if (shows)
             LaunchShow::put("pid", QByteArray::number(launcher.pid()));
-        for (const QString& note : speedMods.notes)
-            logLine(QStringLiteral("[Mods] ") + note);
         if (!offline)
             others.start(gate.masterPassword());
     };

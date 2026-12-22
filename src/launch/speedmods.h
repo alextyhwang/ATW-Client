@@ -23,7 +23,7 @@ public:
     SpeedMods(const GameVersions::Version& version, const QString& folder, QObject* parent = nullptr);
     // finished() always follows, at once when there is nothing to do.
     void start();
-    // For the log, which the game's start empties.
+    // For the log.
     QStringList notes;
 
 signals:

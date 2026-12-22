@@ -122,7 +122,7 @@ private:
     bool longStart = false; // the first of a newer version: Lunar prepares it and every mod for minutes
     QRect shape;
 
-    QElapsedTimer clock, leaving, lastWatch, lastStep, lastNote, elsewhere;
+    QElapsedTimer clock, leaving, lastWatch, lastStep, lastNote, elsewhere, brought;
     QTimer* timer = nullptr;
     int fadeMs = 140;
     double startSeconds = 20;

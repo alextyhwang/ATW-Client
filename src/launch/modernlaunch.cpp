@@ -261,9 +261,13 @@ bool OfflineLauncher::launchModern(const Account& account) {
     process->setWorkingDirectory(files);
     process->setStandardInputFile(QProcess::nullDevice());
     process->setStandardOutputFile(FS::combinePaths(logs, QStringLiteral("renderer.log")), QIODevice::Truncate);
-    // Emptied here and then appended to, or Java would write over the launcher's own lines in it.
+    // The launcher's own lines come first. Java goes on where they end, and would write over later ones.
     const QString mainLog = FS::combinePaths(logs, QStringLiteral("main.log"));
-    QFile::resize(mainLog, 0);
+    QFile log(mainLog);
+    if (log.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        for (const QString& note : notes)
+            log.write((note + QLatin1Char('\n')).toUtf8());
+    log.close();
     process->setStandardErrorFile(mainLog, QIODevice::Append);
     process->setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments* arguments) {
         arguments->flags |= DETACHED_PROCESS;   // the game stays when the launcher closes

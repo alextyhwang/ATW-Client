@@ -581,8 +581,18 @@ void LaunchShow::watch() {
         GetClientRect(HWND(gameWindow), &inside);
         ClientToScreen(HWND(gameWindow), &corner);
         const QPoint mine = mapToGlobal(QPoint()) * dpr + game.topLeft();
-        if (clock.elapsed() > 1700 && QSize(inside.right, inside.bottom) == game.size() && QPoint(corner.x, corner.y) != mine)
-            move(pos() + (QPointF(corner.x, corner.y) - mine).toPoint() / dpr);
+        if (clock.elapsed() > 1700 && QSize(inside.right, inside.bottom) == game.size() && QPoint(corner.x, corner.y) != mine) {
+            // Up to 1.16.5 GLFW opens its window in a corner and the game centers it much later. It
+            // comes here instead; only one that stays elsewhere is followed.
+            RECT outside{};
+            if (!classic && !brought.isValid() && GetWindowRect(HWND(gameWindow), &outside)) {
+                brought.start();
+                SetWindowPos(HWND(gameWindow), nullptr, outside.left + mine.x() - corner.x, outside.top + mine.y() - corner.y, 0, 0,
+                             SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+            } else if (classic || brought.elapsed() > 20000) {
+                move(pos() + (QPointF(corner.x, corner.y) - mine).toPoint() / dpr);
+            }
+        }
     }
 #endif
     keepOrder();

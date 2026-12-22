@@ -22,6 +22,8 @@ public:
     void setOfflineMode(bool offline) { offlineMode = offline; }
     // Lets the game answer the launch animation (launchshow.h) through files here.
     void setShow(const QString& folder, bool calm) { showFolder = folder; reducedMotion = calm; }
+    // Lines for the log of the next start, which begins empty. Not for 1.8.9.
+    void setNotes(const QStringList& lines) { notes = lines; }
     qint64 pid() const { return launchedPid; }
     // The size the game window opens at when it is not full screen.
     static QSize gameWindowSize(const Config& config);
@@ -55,6 +57,7 @@ private:
     bool offlineMode = false;
     bool reducedMotion = false;
     QString showFolder;
+    QStringList notes;
 };
 
 
