@@ -94,16 +94,25 @@ final class Pages {
         return kind + " " + o.key + "." + o.id + " page=" + o.word() + " lunar=" + (at < 0 ? "?" : all.substring(at + o.id.length() + 5, end < 0 ? all.length() : end));
     }
 
-    /** Presses the setting found last. A slider goes to four fifths, a color opens first and then turns. */
-    static boolean use(String kind) {
-        switch (kind) {
+    /** Presses the setting found last. words is SWITCH or COLOR, or SLIDER, HUE, STRENGTH, BRIGHT with how far along, 0 to 1. */
+    static boolean use(String words) {
+        String[] w = words.split(" ");
+        double far = w.length > 1 ? Double.parseDouble(w[1]) : 0.8;
+        switch (w[0]) {
             case "SWITCH": return down(1000, top + 34, 1);
-            case "SLIDER": return down(760 + 467 * 0.8, top + 38, 1);
+            case "SLIDER": return down(760 + 467 * far, top + 38, 1);
             case "COLOR": return down(600, top + 34, 1);
-            case "HUE": return down(430 + 797 * 0.3, top + 69 + 22, 1);
-            case "STRENGTH": return down(430 + 797 * 0.9, top + 69 + 60, 1);
+            case "HUE": return down(430 + 797 * far, top + 69 + 22, 1);
+            case "STRENGTH": return down(430 + 797 * far, top + 69 + 60, 1);
+            case "BRIGHT": return down(430 + 797 * far, top + 69 + 98, 1);
             default: return false;
         }
+    }
+
+    /** Puts the first setting of a kind back to what Lunar starts with. */
+    static void reset(String kind) throws Exception {
+        LunarMods.Option o = option(kind);
+        if (o != null) o.reset();
     }
 
     /** Every card of the Mods page with its switch, by its place in the picture. */

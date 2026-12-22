@@ -30,7 +30,8 @@ public final class Menus {
         return PLAIN;
     }
 
-    private static final long PATIENCE = 2_000_000_000L;
+    /** A computer that is still busy starting can take this long to bring up Lunar's page. */
+    private static final long PATIENCE = 6_000_000_000L;
     private static Screen lunarHome;
     private static int asked, waited;
     /** Whether a page has just come up, and whether Lunar's pages now are the ones we asked for. */
@@ -83,6 +84,8 @@ public final class Menus {
             chosen = last instanceof AtwScreen && !left || expecting() || chosen && !left && last != null && page(last) != null;
             edits = expecting() || edits && now != null && page(now) != null;
             opened = true;
+            // It is here, so closing it again is the player's wish and no reason to ask once more.
+            if (now != null && editor(now)) expected = 0;
             last = now;
             waited = 0;
             Atw.log("screen " + (now == null ? "none" : now.getClass().getName()));
