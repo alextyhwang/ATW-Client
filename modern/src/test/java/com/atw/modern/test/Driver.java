@@ -211,7 +211,7 @@ public final class Driver implements Runnable {
             case "size": Pages.window((int) number(with, 0, 1920), (int) number(with, 1, 1080)); break;
             case "scale": Pages.scale(Integer.parseInt(with)); break;
             case "reload": Mc.mc().reloadResourcePacks(); break;
-            case "overlay": say("overlay " + Pages.loading()); break;
+            case "overlay": say("overlay " + Pages.loading() + " loading " + Pages.loaded()); break;
             case "menukey": Mc.press(com.atw.modern.game.Keys.toGame(344)); break;
             case "esc": Mc.press(com.atw.modern.game.Keys.toGame(256)); break;
             case "window": say("window " + com.atw.modern.old.Display.getWidth() + "x" + com.atw.modern.old.Display.getHeight() + " gui " + com.atw.modern.game.Canvas.scale()); break;

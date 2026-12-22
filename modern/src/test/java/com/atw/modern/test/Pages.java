@@ -152,6 +152,13 @@ final class Pages {
         //#endif
     }
 
+    /** Whether our loading screen has been drawn since the game started, how long ago, and how far it got. */
+    static String loaded() throws Exception {
+        Class<?> type = Class.forName("com.atw.rebrand.skin.Loading");
+        long at = (Long) field(type, null, "lastDrawn");
+        return at == 0 ? "never" : "drawn " + (System.nanoTime() - at) / 1_000_000 + " ms ago at " + field(type, null, "done");
+    }
+
     static boolean loading() {
         //#if MC >= 260200
         return Mc.mc().gui.overlay() != null;
