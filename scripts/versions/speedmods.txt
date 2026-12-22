@@ -9,7 +9,10 @@ moreculling
 ferrite-core
 badoptimizations
 krypton
-modernfix modernfix-mvus
+# These five ModernFix files "correct leaked BufferBuilders" by freeing memory that is already free, which crashed
+# 1.18.2 and 1.20.1 within minutes of play. "mixin.bugfix.buffer_builder_leak=false" in config/modernfix-mixins.properties
+# is its switch for that; without a way to ship the file the mod stays out.
+modernfix modernfix-mvus !1.18.2 !1.19.2 !1.20.1 !1.20.2 !1.20.3
 scalablelux starlight phosphor
 lazydfu
 better-block-entities

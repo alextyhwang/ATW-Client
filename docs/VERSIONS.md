@@ -131,6 +131,8 @@ Particle Core works too, but is off the list: 11 MB with its two libraries, and 
 - ImmediatelyFast's author lists Lunar as unsupported, without a reason. That outline is all we found broken.
 - VulkanMod 0.6.8 on 1.21.11 (instead of Sodium, Iris and Better Block Entities) runs with our menus, HUD and Lunar's
   editor, but swaps red and blue in every outline, so a red team looks blue. Its mistake, not worked around.
+- ModernFix stays out on 1.18.2, 1.19.2 and 1.20.1 to 1.20.3: its repair of leaked buffers frees memory twice there
+  and takes the game down (`UnsafeBufferHelper.free` on the finalizer thread in `hs_err_pid*.log`).
 - Most mods keep their config in `data/lunar/offline/multiver/config`, the folder the game starts in, so one file
   serves every version. Sodium on 1.16.5 uses the version's own folder.
 - The Mods page opens a mod's settings through Mod Menu's API, whose names ATW brings along. Our copy must have every
