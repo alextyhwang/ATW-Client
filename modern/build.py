@@ -6,22 +6,29 @@ One set of sources serves every version. Lines between //#if MC >= 12100 ... //#
 dropped per version (1.21 is 12100, 26.4.1 is 260401). Tools and game files come from
 tools/setup.py and tools/names.py. --java is any Java 21 or newer; it only runs the tools.
 """
-import argparse, concurrent.futures as cf, io, json, re, shutil, subprocess, sys, tempfile, zipfile
+import argparse, concurrent.futures as cf, json, re, shutil, subprocess, sys, tempfile, zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 MODS = HERE.parent / "weave-mods"
 LEVELHEAD = MODS / "atw-levelhead/src/main/java"
-REBRAND = MODS / "atw-rebrand/src/main/java/com/atw/rebrand/skin"
-# Files of the 1.8.9 mods compiled as they are, apart from the names they import.
+REBRAND = MODS / "atw-rebrand/src/main/java/com/atw/rebrand"
+# Files of the 1.8.9 mods compiled as they are, apart from the names they import. The menu pages keep
+# their package; modern/src has the layer under them (Paint, Backdrop, ...) in the same one.
 SHARED = [LEVELHEAD / "com/atw/levelhead" / n for n in (
     "config/LevelHeadConfig.java", "data/LevelheadProvider.java", "data/LevelTag.java", "data/HttpJsonClient.java", "data/BedwarsPlayerStats.java",
-    "data/BedwarsFetchResult.java", "data/BedwarsStatFormatter.java", "data/HypixelBedwarsProvider.java")] + [REBRAND / "Theme.java", REBRAND / "PackLink.java"]
+    "data/BedwarsFetchResult.java", "data/BedwarsStatFormatter.java", "data/HypixelBedwarsProvider.java")] + [REBRAND / n for n in (
+    "hook/LunarNames.java", "look/Account.java", "look/Body.java", "look/Look.java", "look/LookException.java", "look/Problem.java", "look/Profile.java", "look/ProfileApi.java",
+    "look/RecentSkins.java", "look/SkinImage.java", "skin/Icon.java", "skin/LookPage.java", "skin/PackLink.java", "skin/PacksPage.java", "skin/Page.java", "skin/Reveal.java",
+    "skin/Scroll.java", "skin/Surface.java", "skin/Theme.java", "skin/Type.java", "skin/Wordmark.java")]
+OLD = "com.atw.modern.old."
 RENAMES = {
-    "package com.atw.rebrand.skin;": "package com.atw.modern.menu;",
-    "import com.atw.rebrand.ATWRebrand;": "",
-    "ATWRebrand.log(": "com.atw.modern.Atw.log(",
     "net.minecraft.util.EnumChatFormatting": "com.atw.modern.game.EnumChatFormatting",
+    **{name: OLD + name.rsplit(".", 1)[1] for name in (
+        "net.minecraft.client.renderer.texture.DynamicTexture", "net.minecraft.client.renderer.GlStateManager", "net.minecraft.client.resources.DefaultPlayerSkin",
+        "net.minecraft.client.resources.ResourcePackRepository", "net.minecraft.client.settings.GameSettings", "net.minecraft.client.gui.GuiScreenResourcePacks",
+        "net.minecraft.client.gui.GuiButton", "net.minecraft.util.ResourceLocation", "net.minecraft.util.Session", "net.minecraft.client.Minecraft",
+        "org.lwjgl.input.Mouse", "org.lwjgl.input.Keyboard", "org.lwjgl.opengl.Display", "org.lwjgl.Sys")},
     'order("open");\n': 'order("open");\n        order.addProperty("version", MainMenu.version());\n',
 }
 
@@ -55,19 +62,31 @@ def preprocess(text, mc, name):
     return "\n".join(out) + "\n"
 
 
-def home_picture():
-    picture = HERE.parent / "res/menu/home.jpg"
-    if not picture.exists():
-        return None
-    from PIL import Image
-    image = Image.open(picture).convert("RGB")
-    image.thumbnail((1920, 1080))
-    data = io.BytesIO()
-    image.save(data, "PNG", optimize=True)
-    return data.getvalue()
+def wanted(text, mc):
+    """A file whose first line is //#only RULE exists on those versions alone."""
+    first = text.split("\n", 1)[0]
+    if not first.startswith("//#only "):
+        return True
+    return bool(eval(first[8:].replace("&&", " and ").replace("||", " or "), {"__builtins__": {}}, {"MC": mc}))
 
 
-def build(version, options, picture):
+def look(out):
+    """Pictures, letters, icons and sounds of the menus: one small mod for all versions."""
+    res = HERE.parent / "res"
+    with zipfile.ZipFile(out / "ATW-look.jar", "w", zipfile.ZIP_DEFLATED) as jar:
+        jar.writestr("fabric.mod.json", json.dumps({"schemaVersion": 1, "id": "atw-look", "version": "0.1.0", "name": "ATW Client look", "environment": "client"}, indent=1))
+        jar.write(res / "fonts/Minecraft.ttf", "atw-rebrand/Minecraft.ttf")
+        for path in sorted((res / "menu").glob("*.jpg")):
+            jar.write(path, "atw-rebrand/menu/" + path.name)
+        for path in sorted((res / "mod-icons").glob("*.png")):
+            if path.name != "sheet.png":
+                jar.write(path, "atw-rebrand/icons/" + path.name)
+        jar.writestr("assets/atw/sounds.json", json.dumps({name: {"sounds": ["atw:" + name]} for name in ("click", "ready")}, indent=1))
+        for name in ("click", "ready"):
+            jar.write(res / "sounds" / (name + ".ogg"), f"assets/atw/sounds/{name}.ogg")
+
+
+def build(version, options):
     cache, mc, java = options.cache, number(version), str(options.java)
     root, plain = cache / version, number(version) >= 260100
     tools = {p.name.rsplit("-", 1)[0]: p for p in (cache / "tools").glob("*.jar") if not p.name.startswith(("intermediary", "ecj"))}
@@ -84,6 +103,8 @@ def build(version, options, picture):
             if path in SHARED:
                 for old, new in RENAMES.items():
                     text = text.replace(old, new)
+            if not wanted(text, mc):
+                continue
             target = work / "src" / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(preprocess(text, mc, path.name), "utf-8")
@@ -91,20 +112,16 @@ def build(version, options, picture):
                                    "-cp", ";".join([str(game), *api, *libraries]), str(work / "src")], capture_output=True, text=True)
         if compiled.returncode:
             return version, False, compiled.stderr.replace(str(work), "")
-        mixins = sorted(p.stem for p in (work / "src/com/atw/modern/mixin").glob("*.java") if not (plain and p.stem == "FovAccess"))
+        mixins = sorted(p.stem for p in (work / "src/com/atw/modern/mixin").glob("*.java"))
         named = work / "named.jar"
         with zipfile.ZipFile(named, "w", zipfile.ZIP_DEFLATED) as jar:
             for path in sorted((work / "classes").rglob("*.class")):
-                if plain and path.stem == "FovAccess":
-                    continue
                 jar.write(path, path.relative_to(work / "classes").as_posix())
             jar.writestr("fabric.mod.json", json.dumps({
                 "schemaVersion": 1, "id": "atw", "version": "0.1.0", "name": "ATW Client", "environment": "client",
-                "mixins": ["atw.mixins.json"], "depends": {"minecraft": version}}, indent=1))
+                "mixins": ["atw.mixins.json"], "depends": {"minecraft": version, "atw-look": "*"}}, indent=1))
             jar.writestr("atw.mixins.json", json.dumps({
                 "required": True, "package": "com.atw.modern.mixin", "compatibilityLevel": "JAVA_17", "client": mixins, "injectors": {"defaultRequire": 1}}, indent=1))
-            if picture:
-                jar.writestr("atw/home.png", picture, zipfile.ZIP_STORED)
         out = options.out / f"ATW-{version}.jar"
         if plain:
             shutil.copyfile(named, out)
@@ -127,9 +144,10 @@ def main():
     parser.add_argument("versions", nargs="+")
     options = parser.parse_args()
     options.out.mkdir(parents=True, exist_ok=True)
-    picture, bad = home_picture(), 0
+    look(options.out)
+    bad = 0
     with cf.ThreadPoolExecutor(5) as pool:
-        for version, good, words in pool.map(lambda v: build(v, options, picture), options.versions):
+        for version, good, words in pool.map(lambda v: build(v, options), options.versions):
             print(("built " if good else "FAILED ") + version, words if good else "\n" + words[:6000], flush=True)
             bad += not good
     sys.exit(bool(bad))

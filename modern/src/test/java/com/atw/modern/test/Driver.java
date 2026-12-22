@@ -45,6 +45,7 @@ public final class Driver implements Runnable {
 
     @Override
     public void run() {
+        if (Bench.running()) return;
         if (wait > 0) {
             wait--;
             return;
@@ -84,6 +85,10 @@ public final class Driver implements Runnable {
         Config c = Config.get();
         switch (what) {
             case "wait": wait = Integer.parseInt(with); break;
+            case "bench": Bench.begin(with); wait = 1; break;
+            case "crowd": crowd(Integer.parseInt(with)); break;
+            case "fly": fly(me); break;
+            case "driver": say("gl " + renderer()); break;
             case "mark": say("MARK " + with); break;
             case "row": say("row " + with + " " + pressRow(with)); break;
             case "press": say("press " + with + " " + press(with)); break;
@@ -110,6 +115,18 @@ public final class Driver implements Runnable {
                         Mc.grounded(me), c.safeWalk, fakes.size(), fakes.isEmpty() ? "-" : Outline.glows(fakes.get(0)), fakes.isEmpty() ? "-" : Integer.toHexString(Outline.color(fakes.get(0))),
                         fakes.stream().filter(f -> f.isInvisible()).map(Outline::glows).findFirst().orElse(null), Projectiles.path(1) == null ? "none" : "shown", System.getProperty("java.version")));
                 break;
+            case "parts": say("parts " + com.atw.modern.link.LunarMods.describe(with)); break;
+            case "wheel": Mc.wheel(Double.parseDouble(with)); break;
+            case "type": for (char letter : with.toCharArray()) Mc.type(letter); break;
+            case "tap": {
+                // Design pixels from the middle of the window, then through the real click path.
+                String[] w = with.split(" ");
+                double s = Math.min(com.atw.modern.old.Display.getWidth() / 1440.0, com.atw.modern.old.Display.getHeight() / 810.0) * (w.length > 2 ? Double.parseDouble(w[2]) : 1), g = com.atw.modern.game.Canvas.scale();
+                double x = (com.atw.modern.old.Display.getWidth() / 2.0 + (Double.parseDouble(w[0]) - 720) * s) / g, y = (com.atw.modern.old.Display.getHeight() / 2.0 + (Double.parseDouble(w[1]) - 405) * s) / g;
+                say("tap " + ((AtwScreen) Mc.screen()).click(x, y, 0));
+                com.atw.modern.old.Mouse.left = false;
+                break;
+            }
             case "clickat": {
                 // Through the screen's own input method, as Minecraft's mouse handler calls it.
                 double x = Double.parseDouble(with.split(" ")[0]), y = Double.parseDouble(with.split(" ")[1]);
@@ -178,7 +195,7 @@ public final class Driver implements Runnable {
         return name.equals("use") ? o.keyUse : name.equals("forward") ? o.keyUp : name.equals("attack") ? o.keyAttack : o.keyJump;
     }
 
-    private static void turn(LocalPlayer me, float yaw, float pitch) {
+    static void turn(LocalPlayer me, float yaw, float pitch) {
         //#if MC >= 11700
         me.setYRot(yaw);
         me.setXRot(pitch);
@@ -236,21 +253,42 @@ public final class Driver implements Runnable {
         say("fake " + w[0]);
     }
 
+    /** Players only this client sees, in rows in front of us, as in a full lobby. */
+    private void crowd(int many) {
+        for (int i = 0; i < many; i++) fake(new String[] {"Rival" + i, String.valueOf((i % 16 - 7.5) * 1.3), "0", String.valueOf(5 + i / 16 * 2.2)});
+    }
+
+    private static void fly(LocalPlayer me) {
+        //#if MC >= 11700
+        me.getAbilities().flying = true;
+        //#else
+        me.abilities.flying = true;
+        //#endif
+        me.onUpdateAbilities();
+    }
+
+    private static String renderer() {
+        //#if MC >= 12105
+        return com.mojang.blaze3d.systems.RenderSystem.getDevice().getClass().getName();
+        //#else
+        return org.lwjgl.opengl.GL11.glGetString(org.lwjgl.opengl.GL11.GL_RENDERER);
+        //#endif
+    }
+
     private static List<String> buttons() {
         List<String> out = new ArrayList<>();
         Screen screen = Mc.screen();
-        if (screen instanceof AtwScreen) return ((AtwScreen) screen).labels();
         if (screen != null) for (GuiEventListener child : screen.children()) if (child instanceof AbstractButton) out.add(((AbstractButton) child).getMessage().getString());
         return out;
     }
 
     /** row LABEL@TEXT: presses the button of the pack row that starts with TEXT. */
     private static boolean pressRow(String what) {
-        return ((com.atw.modern.menu.PacksPage) Mc.screen()).press(what.split("@")[0], what.split("@")[1]);
+        return false;
     }
 
     private static boolean press(String label) {
         Screen screen = Mc.screen();
-        return screen instanceof AtwScreen ? ((AtwScreen) screen).press(label) : screen != null && Menus.pressLabel(screen, label);
+        return screen != null && Menus.pressLabel(screen, label);
     }
 }

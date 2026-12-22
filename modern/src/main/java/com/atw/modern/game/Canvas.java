@@ -28,6 +28,20 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.systems.RenderSystem;
 //#endif
 
+//#if MC >= 12106
+import net.minecraft.client.gui.render.TextureSetup;
+//#elif MC < 12102
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.renderer.GameRenderer;
+//#endif
+//#if MC >= 12000 && MC < 12102
+import com.mojang.blaze3d.systems.RenderSystem;
+//#endif
+
 /** Everything the client draws in two dimensions, the same on every Minecraft. */
 public final class Canvas {
     //#if MC >= 260100
@@ -48,6 +62,10 @@ public final class Canvas {
     public Canvas(PoseStack g) {
         this.g = g;
     }
+    //#endif
+
+    //#if MC >= 12106
+    private net.minecraft.client.gui.navigation.ScreenRectangle clip;
     //#endif
 
     private static Font font() {
@@ -188,6 +206,7 @@ public final class Canvas {
         g.pose().identity();
         g.enableScissor(x1, y1, x2, y2);
         g.pose().popMatrix();
+        clip = new net.minecraft.client.gui.navigation.ScreenRectangle(x1, y1, Math.max(0, x2 - x1), Math.max(0, y2 - y1));
         //#elif MC >= 12000
         g.pose().pushPose();
         g.pose().setIdentity();
@@ -201,10 +220,129 @@ public final class Canvas {
     }
 
     public void unclip() {
+        //#if MC >= 12106
+        clip = null;
+        //#endif
         //#if MC >= 12000
         g.disableScissor();
         //#else
         RenderSystem.disableScissor();
+        //#endif
+    }
+
+    /** Any shapes in one go. id is a texture, or null for plain colors. */
+    public void draw(Batch batch, Object id) {
+        if (batch.empty()) return;
+        //#if MC >= 12106
+        TextureSetup texture = TextureSetup.noTexture();
+        if (id != null) {
+            //#if MC >= 260400
+            var handle = Minecraft.getInstance().getTextureManager().getTexture((Identifier) id);
+            texture = TextureSetup.singleTexture(handle.textureView(), handle.sampler());
+            //#elif MC >= 12111
+            var handle = Minecraft.getInstance().getTextureManager().getTexture((Identifier) id);
+            texture = TextureSetup.singleTexture(handle.getTextureView(), handle.getSampler());
+            //#else
+            texture = TextureSetup.singleTexture(Minecraft.getInstance().getTextureManager().getTexture((ResourceLocation) id).getTextureView());
+            //#endif
+        }
+        Shape shape = new Shape(batch, new org.joml.Matrix3x2f(g.pose()), texture, clip);
+        if (shape.bounds() == null) return;
+        //#if MC >= 260100
+        ((com.atw.modern.mixin.GuiStateAccess) (Object) g).atw$state().addGuiElement(shape);
+        //#else
+        ((com.atw.modern.mixin.GuiStateAccess) (Object) g).atw$state().submitGuiElement(shape);
+        //#endif
+        //#elif MC >= 12102
+        g.drawSpecial(source -> {
+            var out = source.getBuffer(id == null ? RenderType.gui() : RenderType.guiTextured((ResourceLocation) id));
+            var pose = g.pose().last().pose();
+            for (int i = 0; i < batch.corners; i++) {
+                var corner = out.addVertex(pose, batch.at[4 * i], batch.at[4 * i + 1], 0);
+                if (id != null) corner = corner.setUv(batch.at[4 * i + 2], batch.at[4 * i + 3]);
+                corner.setColor(batch.colors[i]);
+            }
+        });
+        //#else
+        //#if MC >= 12000
+        g.flush();
+        var pose = g.pose().last().pose();
+        //#else
+        var pose = g.last().pose();
+        //#endif
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        VertexFormat format = id == null ? DefaultVertexFormat.POSITION_COLOR : DefaultVertexFormat.POSITION_TEX_COLOR;
+        //#if MC >= 11700
+        var shader = id == null ? GameRenderer.getPositionColorShader() : GameRenderer.getPositionTexColorShader();
+        // While the game starts, its shaders are not there yet.
+        if (shader == null) return;
+        RenderSystem.setShader(() -> shader);
+        RenderSystem.setShaderColor(1, 1, 1, 1);
+        if (id != null) RenderSystem.setShaderTexture(0, (ResourceLocation) id);
+        //#else
+        RenderSystem.color4f(1, 1, 1, 1);
+        RenderSystem.disableAlphaTest();
+        RenderSystem.shadeModel(7425);
+        if (id == null) RenderSystem.disableTexture();
+        else Minecraft.getInstance().getTextureManager().bind((ResourceLocation) id);
+        //#endif
+        //#if MC >= 12100
+        BufferBuilder out = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, format);
+        for (int i = 0; i < batch.corners; i++) {
+            var corner = out.addVertex(pose, batch.at[4 * i], batch.at[4 * i + 1], 0);
+            if (id != null) corner = corner.setUv(batch.at[4 * i + 2], batch.at[4 * i + 3]);
+            corner.setColor(batch.colors[i]);
+        }
+        BufferUploader.drawWithShader(out.buildOrThrow());
+        //#else
+        BufferBuilder out = Tesselator.getInstance().getBuilder();
+        //#if MC >= 11700
+        out.begin(VertexFormat.Mode.QUADS, format);
+        //#else
+        out.begin(7, format);
+        //#endif
+        for (int i = 0; i < batch.corners; i++) {
+            var corner = out.vertex(pose, batch.at[4 * i], batch.at[4 * i + 1], 0);
+            if (id != null) corner = corner.uv(batch.at[4 * i + 2], batch.at[4 * i + 3]);
+            int c = batch.colors[i];
+            corner.color(c >> 16 & 255, c >> 8 & 255, c & 255, c >>> 24).endVertex();
+        }
+        //#if MC >= 11900
+        BufferUploader.drawWithShader(out.end());
+        //#else
+        out.end();
+        BufferUploader.end(out);
+        //#endif
+        //#endif
+        //#if MC < 11700
+        RenderSystem.shadeModel(7424);
+        RenderSystem.enableAlphaTest();
+        RenderSystem.enableTexture();
+        //#endif
+        //#endif
+    }
+
+    /** Softens everything drawn so far, with the game's own blur. False on versions without one. */
+    public boolean blur() {
+        //#if MC >= 12106
+        g.blurBeforeThisStratum();
+        g.nextStratum();
+        return true;
+        //#elif MC >= 12102
+        g.flush();
+        Minecraft.getInstance().gameRenderer.processBlurEffect();
+        //#if MC < 12105
+        Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
+        //#endif
+        return true;
+        //#elif MC >= 12005
+        g.flush();
+        Minecraft.getInstance().gameRenderer.processBlurEffect(0);
+        Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
+        return true;
+        //#else
+        return false;
         //#endif
     }
 

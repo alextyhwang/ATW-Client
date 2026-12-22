@@ -337,4 +337,139 @@ public final class Mc {
         return key <= 0 ? "None" : com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM.getOrCreate(key).getDisplayName().getString();
         //#endif
     }
+
+    // ---- the player's account and looks
+
+    public static String userId() {
+        //#if MC >= 12002
+        return String.valueOf(mc().getUser().getProfileId());
+        //#else
+        return mc().getUser().getUuid();
+        //#endif
+    }
+
+    /** The skin Minecraft gives an account without one. */
+    public static Object stockSkin(java.util.UUID id) {
+        //#if MC >= 12109
+        return net.minecraft.client.resources.DefaultPlayerSkin.get(id).body().texturePath();
+        //#elif MC >= 12002
+        return net.minecraft.client.resources.DefaultPlayerSkin.get(id).texture();
+        //#else
+        return net.minecraft.client.resources.DefaultPlayerSkin.getDefaultSkin(id);
+        //#endif
+    }
+
+    public static boolean stockSlim(java.util.UUID id) {
+        //#if MC >= 12109
+        return net.minecraft.client.resources.DefaultPlayerSkin.get(id).model() == net.minecraft.world.entity.player.PlayerModelType.SLIM;
+        //#elif MC >= 12002
+        return net.minecraft.client.resources.DefaultPlayerSkin.get(id).model() == net.minecraft.client.resources.PlayerSkin.Model.SLIM;
+        //#else
+        return "slim".equals(net.minecraft.client.resources.DefaultPlayerSkin.getSkinModelName(id));
+        //#endif
+    }
+
+    /** A file of the game or a resource pack, or null. */
+    public static java.io.InputStream resource(Object name) throws java.io.IOException {
+        //#if MC >= 12111
+        var found = mc().getResourceManager().getResource((Identifier) name);
+        //#elif MC >= 11900
+        var found = mc().getResourceManager().getResource((ResourceLocation) name);
+        //#else
+        return mc().getResourceManager().getResource((ResourceLocation) name).getInputStream();
+        //#endif
+        //#if MC >= 11900
+        return found.isPresent() ? found.get().open() : null;
+        //#endif
+    }
+
+    /** One of our own sounds, named in assets/atw/sounds.json. */
+    public static void play(String name) {
+        mc().getSoundManager().play(sound(name));
+    }
+
+    public static net.minecraft.client.resources.sounds.SoundInstance sound(String name) {
+        //#if MC >= 11903
+        var sound = net.minecraft.sounds.SoundEvent.createVariableRangeEvent(id("atw", name));
+        //#else
+        var sound = new net.minecraft.sounds.SoundEvent(id("atw", name));
+        //#endif
+        //#if MC >= 260400
+        return net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(sound));
+        //#else
+        return net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(sound, 1);
+        //#endif
+    }
+
+    /** The game starts in a small window and only then fills the screen. */
+    public static boolean fullScreenPending() {
+        //#if MC >= 260400
+        return mc().options.fullscreen().get() && !mc().getWindow().isExclusiveFullscreen() && mc().getWindow().getWidth() < 1600;
+        //#else
+        return fullScreenWanted() && !mc().getWindow().isFullscreen();
+        //#endif
+    }
+
+    public static boolean fullScreenWanted() {
+        //#if MC >= 11900
+        return mc().options.fullscreen().get();
+        //#else
+        return mc().options.fullscreen;
+        //#endif
+    }
+
+    public static String serverName() {
+        ServerData data = mc().getCurrentServer();
+        return data == null || data.name == null ? "" : data.name;
+    }
+
+    public static String worldName() {
+        return mc().getSingleplayerServer() == null ? "" : mc().getSingleplayerServer().getWorldData().getLevelName();
+    }
+
+    /** Presses and lets go of a key, as the player would. key is this Minecraft's own number. */
+    public static void press(int key) {
+        //#if MC >= 12109
+        long window = mc().getWindow().handle();
+        //#else
+        long window = mc().getWindow().getWindow();
+        //#endif
+        for (int action = 1; action >= 0; action--) {
+            //#if MC >= 260400
+            mc().keyboardHandler.keyPress(window, action, new net.minecraft.client.input.KeyEvent(key, 0, 0, false));
+            //#elif MC >= 12109
+            ((com.atw.modern.mixin.KeyboardAccess) mc().keyboardHandler).atw$press(window, action, new net.minecraft.client.input.KeyEvent(key, 0, 0));
+            //#else
+            mc().keyboardHandler.keyPress(window, key, 0, action, 0);
+            //#endif
+        }
+    }
+
+    /** Takes the loading screen away without its fade. */
+    public static void endLoading() {
+        //#if MC >= 260200
+        mc().gui.setOverlay(null);
+        //#else
+        mc().setOverlay(null);
+        //#endif
+    }
+
+    /** For tests: what the wheel and the keyboard would send to the open screen. */
+    public static void wheel(double by) {
+        //#if MC >= 12002
+        screen().mouseScrolled(1, 1, 0, by);
+        //#else
+        screen().mouseScrolled(1, 1, by);
+        //#endif
+    }
+
+    public static void type(char c) {
+        //#if MC >= 260100
+        screen().charTyped(new net.minecraft.client.input.CharacterEvent(c));
+        //#elif MC >= 12109
+        screen().charTyped(new net.minecraft.client.input.CharacterEvent(c, 0));
+        //#else
+        screen().charTyped(c, 0);
+        //#endif
+    }
 }

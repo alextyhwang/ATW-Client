@@ -4,6 +4,17 @@ This is the independent ATW-Client-Performance checkout. The main client is Luna
 1.8.9 with Weave 1.4.1 and Java 17. Every other version runs beside it on its own files
 ([docs/VERSIONS.md](docs/VERSIONS.md)). Keep other checkouts and global game profiles separate.
 
+## Goal
+
+Someone who knows nothing about Minecraft or mods starts ATW and gets the fastest, best
+setup for their computer, on any version Lunar offers. So:
+
+- Good defaults, no choices needed: the launcher picks renderer, speed mods and Java for the
+  version and the PC. Vulkan or OpenGL on Windows, whichever measures faster; Metal on the Mac.
+- A speed mod is on by default only after it was measured and found stable with Lunar.
+- Players who do know mods can add any mod to any version that has a mod loader, and find every
+  mod in one place, Lunar's own mod list.
+
 ## Read only what the task needs
 
 - Build or change the launcher: [README.md](README.md).

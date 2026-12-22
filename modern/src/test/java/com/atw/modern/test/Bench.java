@@ -1,0 +1,87 @@
+package com.atw.modern.test;
+
+import com.atw.modern.game.Mc;
+import java.lang.management.GarbageCollectorMXBean;
+import java.lang.management.ManagementFactory;
+import java.util.Arrays;
+import java.util.Locale;
+import net.minecraft.client.player.LocalPlayer;
+
+/** Times every frame while the camera follows a fixed motion, so two runs see the same pictures. */
+public final class Bench {
+    private static final long[] at = new long[4_000_000];
+    private static int count;
+    private static long start, end, collected;
+    private static String name, motion;
+    private static double x, y, z;
+    private static float yaw, pitch;
+
+    private Bench() {}
+
+    static boolean running() {
+        return name != null;
+    }
+
+    /** NAME SECONDS spin|sweep|fly|still */
+    static void begin(String with) {
+        String[] w = with.split(" ");
+        LocalPlayer me = Mc.mc().player;
+        // Without a world it times the menu.
+        if (me != null) {
+            x = me.getX();
+            y = me.getY();
+            z = me.getZ();
+            yaw = Mc.bodyYaw(me);
+            pitch = Mc.bodyPitch(me);
+        }
+        motion = w[2];
+        count = 0;
+        collected = collections();
+        start = System.nanoTime();
+        end = start + (long) (Double.parseDouble(w[1]) * 1e9);
+        name = w[0];
+    }
+
+    private static long collections() {
+        long sum = 0;
+        for (GarbageCollectorMXBean bean : ManagementFactory.getGarbageCollectorMXBeans()) if (!bean.getName().contains("Cycles")) sum += Math.max(0, bean.getCollectionTime());
+        return sum;
+    }
+
+    public static void frame() {
+        if (name == null) return;
+        long now = System.nanoTime();
+        if (count < at.length) at[count++] = now;
+        if (now >= end) {
+            report();
+            name = null;
+            return;
+        }
+        LocalPlayer me = Mc.mc().player;
+        if (me == null) return;
+        double t = (now - start) / 1e9;
+        if (motion.equals("spin")) Driver.turn(me, (float) (yaw + t * 24), pitch);
+        else if (motion.equals("sweep")) Driver.turn(me, (float) (yaw + 25 * Math.sin(t * 0.9)), pitch);
+        else if (motion.equals("fly")) {
+            double px = x + t * 24;
+            Mc.flying(me);
+            me.setPos(px, y, z);
+            me.xo = me.xOld = px;
+            me.setDeltaMovement(0, 0, 0);
+            Driver.turn(me, -90, pitch);
+        }
+    }
+
+    private static void report() {
+        int n = count - 1;
+        long[] took = new long[n];
+        for (int i = 0; i < n; i++) took[i] = at[i + 1] - at[i];
+        double seconds = (at[n] - at[0]) / 1e9;
+        Arrays.sort(took);
+        int worst = Math.max(1, n / 100);
+        long slow = 0;
+        for (int i = n - worst; i < n; i++) slow += took[i];
+        System.out.println(String.format(Locale.ROOT, "[ATWTEST] BENCH %s fps=%.1f low1=%.1f p50=%.3f p99=%.3f max=%.1f frames=%d gc=%dms",
+                name, n / seconds, worst * 1e9 / slow, took[n / 2] / 1e6, took[(int) (n * 0.99)] / 1e6, took[n - 1] / 1e6, n, collections() - collected));
+    }
+}

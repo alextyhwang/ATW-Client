@@ -8,6 +8,10 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.packs.PackSelectionScreen;
+import com.atw.rebrand.skin.MainMenu;
+import com.atw.rebrand.skin.ModsWindow;
+import com.atw.rebrand.skin.PauseMenu;
 
 /** Puts our menus in the place of Minecraft's and Lunar's. */
 public final class Menus {
@@ -16,19 +20,52 @@ public final class Menus {
     private static String home;
     /** Whether the Lunar page on screen was asked for, and whether a world was left since our menu was last shown. */
     private static boolean chosen, left;
+    private static long expected;
+    /** Set when our page cannot be used, so that Minecraft's own may open. */
+    public static boolean packsFailed;
 
     private Menus() {}
+
+    private static final long PATIENCE = 2_000_000_000L;
+    private static Screen lunarHome;
+    private static int asked, waited;
+    /** Whether a page has just come up, and whether Lunar's pages now are the ones we asked for. */
+    private static boolean opened, edits;
+    private static String route = "";
+
+    /**
+     * Opens Lunar's own menu for one of our buttons. In a world its key does that. On the main menu
+     * only a button of Lunar's home page does, so that page comes up for a moment.
+     */
+    public static void openLunar() {
+        expected = System.nanoTime();
+        if (Mc.mc().level != null) {
+            Mc.open(null);
+            Mc.press(com.atw.modern.game.Keys.toGame(344));
+        } else if (lunarHome != null) {
+            asked = 0;
+            Mc.open(lunarHome);
+        }
+    }
+
+    private static boolean expecting() {
+        return expected != 0 && System.nanoTime() - expected < PATIENCE;
+    }
 
     /** Asked for every screen about to open, before Lunar puts its own in its place. */
     public static Screen instead(Screen screen) {
         if (PLAIN || screen == null || screen instanceof AtwScreen) return screen;
         if (screen instanceof TitleScreen && Mc.mc().level == null) return new MainMenu();
+        if (screen instanceof PackSelectionScreen && !packsFailed) {
+            ModsWindow.openPacks(Mc.screen());
+            return Mc.screen();
+        }
         if (screen instanceof PauseScreen && screen != original && Mc.mc().level != null && screen.getTitle().getString().equals(net.minecraft.client.resources.language.I18n.get("menu.game"))) return new PauseMenu(screen);
         return screen;
     }
 
     /** Minecraft's own pause menu, for the rare case that ours cannot leave a world itself. */
-    static void showOriginal(Screen screen) {
+    public static void showOriginal(Screen screen) {
         original = screen;
         Mc.open(screen);
     }
@@ -36,20 +73,41 @@ public final class Menus {
     public static void tick() {
         boolean playing = Mc.mc().level != null;
         Screen now = Mc.screen();
+        opened = false;
         if (now != last) {
             // A Lunar page opened over one of our menus by the player's own key stays.
-            chosen = last instanceof AtwScreen && !left;
+            chosen = last instanceof AtwScreen && !left || expecting() || chosen && !left && last != null && page(last) != null;
+            edits = expecting() || edits && now != null && page(now) != null;
+            opened = true;
             last = now;
+            waited = 0;
             Atw.log("screen " + (now == null ? "none" : now.getClass().getName()));
         }
+        // Lunar's page takes a moment to listen, so its button is pressed until something opens.
+        if (now != null && now == lunarHome && expecting() && ++asked % 6 == 0) com.atw.modern.link.Bridge.click("gui.components.btnMenu");
         if (playing) left = true;
-        if (PLAIN || now == null || now instanceof AtwScreen || playing) return;
+        if (PLAIN || now == null || now instanceof AtwScreen) return;
+        if (playing && opened && page(now) != null && page(now).equals(home) && !expecting() && !edits) {
+            ModsWindow.openMods(null);
+            return;
+        }
+        if (playing) return;
         // At startup and after leaving a world Lunar opens its main menu without asking.
         String page = page(now);
-        if (page == null || chosen && !page.equals(home)) return;
+        if (page == null || page.equals(home) && expecting()) return;
+        // Its editor and mods list are the same kind of page as its home; the view tells them apart (/home_wrapped).
+        if (chosen && !(page.equals(home) && route.equals("/home") && ++waited > 6)) return;
         home = page;
+        lunarHome = now;
         left = false;
         Mc.open(new MainMenu());
+    }
+
+    /** Which of its views Lunar's web page shows now. */
+    public static void route(String path) {
+        route = path;
+        waited = 0;
+        Atw.log("menu page at " + path);
     }
 
     /** Lunar shows all of its pages in one screen class. This is the class of the page inside, or null for other screens. */
@@ -91,5 +149,32 @@ public final class Menus {
             }
         }
         return false;
+    }
+
+    private static Object loading;
+
+    /** The game's loading screen is drawing. Ours covers it, and the menu takes over the moment it is done. */
+    public static void loading(Object overlay, com.atw.modern.game.Canvas canvas, float progress, boolean done) {
+        if (PLAIN) return;
+        if (overlay != loading) {
+            if (loading != null) com.atw.rebrand.skin.Loading.again();
+            loading = overlay;
+        }
+        com.atw.rebrand.skin.Loading.draw(canvas, done ? 1 : progress);
+        if (done) Atw.guard("Loading done", () -> Mc.endLoading());
+    }
+
+    /** Minecraft's click while our interface sounds are on. */
+    public static net.minecraft.client.resources.sounds.SoundInstance sound(net.minecraft.client.resources.sounds.SoundInstance sound) {
+        try {
+            //#if MC >= 12111
+            String name = sound.getIdentifier().toString();
+            //#else
+            String name = sound.getLocation().toString();
+            //#endif
+            return name.equals("minecraft:ui.button.click") && com.atw.rebrand.skin.Sounds.ours() ? Mc.sound("click") : sound;
+        } catch (RuntimeException | LinkageError unusual) {
+            return sound;
+        }
     }
 }

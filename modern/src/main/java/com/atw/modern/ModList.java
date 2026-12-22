@@ -22,6 +22,11 @@ public final class ModList {
             this.key = key;
         }
 
+        /** How the menu page names it. */
+        public String id() {
+            return name.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "-");
+        }
+
         public boolean toggle() {
             return get.get() instanceof Boolean;
         }
@@ -30,11 +35,30 @@ public final class ModList {
     public static final class Mod {
         public final String name, about, off;
         public final List<Row> rows = new ArrayList<>();
+        private final List<Row> was = new ArrayList<>();
 
         Mod(String name, String about, String off) {
             this.name = name;
             this.about = about;
             this.off = off;
+        }
+
+        /** The card's own switch: on while any part is. */
+        public boolean on() {
+            if (rows.isEmpty()) return off != null && off.startsWith("Built");
+            return rows.stream().anyMatch(r -> r.toggle() && (Boolean) r.get.get());
+        }
+
+        /** Off turns every part off and remembers them; on brings those back. */
+        public void flipAll() {
+            if (on()) {
+                was.clear();
+                for (Row r : rows) if (r.toggle() && (Boolean) r.get.get()) was.add(r);
+                for (Row r : was) r.press.accept(0);
+            } else {
+                if (was.isEmpty()) for (Row r : rows) if (r.toggle()) was.add(r);
+                for (Row r : was) if (!(Boolean) r.get.get()) r.press.accept(0);
+            }
         }
 
         public String state() {
@@ -50,7 +74,10 @@ public final class ModList {
         }
 
         Mod key(String name, Supplier<Integer> get, Consumer<Integer> set) {
-            rows.add(new Row(name, null, () -> Mc.keyName(get.get()), set, true));
+            rows.add(new Row(name, null, () -> Mc.keyName(get.get()), value -> {
+                set.accept(value);
+                Config.get().save();
+            }, true));
             return this;
         }
     }

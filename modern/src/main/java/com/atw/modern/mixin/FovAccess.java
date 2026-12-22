@@ -1,3 +1,4 @@
+//#only MC < 260100
 package com.atw.modern.mixin;
 
 import net.minecraft.client.Camera;

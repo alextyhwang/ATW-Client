@@ -45,6 +45,28 @@ public final class Pixels {
         id = location;
     }
 
+    /** The same picture as Java keeps it. */
+    public static Pixels of(String name, java.awt.image.BufferedImage from) {
+        Pixels out = new Pixels(name, from.getWidth(), from.getHeight());
+        out.fill(from.getRGB(0, 0, out.width, out.height, null, 0, out.width));
+        return out;
+    }
+
+    /** All pixels at once, row by row. */
+    public void fill(int[] argb) {
+        for (int y = 0, i = 0; y < height; y++) for (int x = 0; x < width; x++) set(x, y, argb[i++]);
+        upload();
+    }
+
+    /** Gives the memory back. Not to be drawn afterwards. */
+    public void drop() {
+        //#if MC >= 12111
+        Minecraft.getInstance().getTextureManager().release((net.minecraft.resources.Identifier) id);
+        //#else
+        Minecraft.getInstance().getTextureManager().release((net.minecraft.resources.ResourceLocation) id);
+        //#endif
+    }
+
     /** A picture from our own jar, or null when this build has none. */
     public static Pixels load(String name, String resource) {
         try (InputStream in = Pixels.class.getResourceAsStream(resource)) {

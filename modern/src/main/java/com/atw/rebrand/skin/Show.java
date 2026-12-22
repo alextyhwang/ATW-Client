@@ -1,0 +1,82 @@
+package com.atw.rebrand.skin;
+
+import com.atw.modern.game.Mc;
+import com.atw.modern.old.Display;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+/** The game's side of the launch animation, with the same small files as on 1.8.9 (src/launch/launchshow.h). */
+public final class Show {
+    private static final Path FOLDER = folder();
+    static final boolean CALM = Boolean.getBoolean("atw.calm");
+    private static final long SETTLE = 1_500_000_000L, UNCOVER = 1_000_000_000L;
+    private static float base = -1, told = -1;
+    private static long since, drawn;
+    private static int frames;
+
+    private Show() {}
+
+    private static Path folder() {
+        String folder = System.getProperty("atw.show");
+        return folder == null || !Files.isDirectory(Path.of(folder)) ? null : Path.of(folder);
+    }
+
+    static boolean present() { return FOLDER != null; }
+
+    static float base() {
+        if (base >= 0) return base;
+        base = 0;
+        if (FOLDER != null) try {
+            base = Math.max(0, Math.min(0.95f, Float.parseFloat(Files.readString(FOLDER.resolve("progress")).trim())));
+        } catch (IOException | NumberFormatException noBar) {
+            // Start at the beginning.
+        }
+        return base;
+    }
+
+    static void loading(float done, String what) {
+        if (FOLDER == null || done - told < 0.004f && told >= 0) return;
+        told = done;
+        tell("at", done + " " + what);
+    }
+
+    /** False while the launcher still covers the menu. It gets a full second at most. */
+    static boolean uncovered() {
+        if (FOLDER == null) return true;
+        long now = System.nanoTime();
+        if (frames++ == 0) { since = now; return false; }
+        if (drawn == 0) {
+            boolean small = Mc.fullScreenPending();
+            if (frames < 3 || small && now - since < SETTLE) return false;
+            drawn = now;
+            tell("drawn", "");
+        }
+        return told("gone") || now - drawn > UNCOVER;
+    }
+
+    static void tell(String name, String text) {
+        try { Files.writeString(FOLDER.resolve(name), text); }
+        catch (IOException ignored) { /* The launcher stops waiting on its own. */ }
+    }
+
+    static boolean told(String name) { return FOLDER != null && Files.exists(FOLDER.resolve(name)); }
+
+    // ---- Leaving ----
+
+    private static final long GIVE_UP = 900_000_000L;
+    private static long leftAt;
+
+    /** Quit, or the window's X. The launcher keeps the last picture and fades it; then the game ends. */
+    public static void leave() {
+        if (!present()) { Mc.mc().stop(); return; }
+        if (leftAt == 0) { leftAt = System.nanoTime(); tell("quit", ""); }
+    }
+
+    /** Asked every tick. */
+    public static void tick() {
+        if (leftAt == 0 || !told("over") && System.nanoTime() - leftAt < GIVE_UP) return;
+        leftAt = Long.MAX_VALUE / 2;
+        Mc.mc().stop();
+    }
+}

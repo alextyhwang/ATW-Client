@@ -35,6 +35,8 @@ public final class Atw {
 
     public static void tick() {
         guard("Menus", Menus::tick);
+        guard("Menu link", com.atw.modern.link.Bridge::tick);
+        guard("Leaving", com.atw.rebrand.skin.Show::tick);
         guard("Test", Selftest::tick);
         if (Mc.mc().player == null || Mc.mc().level == null) {
             guard("Leave", () -> {

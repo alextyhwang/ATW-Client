@@ -41,4 +41,18 @@ public final class PackList {
         options.save();
         Mc.mc().reloadResourcePacks();
     }
+
+    /** Minecraft's own list, for when the launcher's cannot be reached. */
+    public static void openGameScreen() {
+        com.atw.modern.menu.Menus.packsFailed = true;
+        PackRepository all = Mc.mc().getResourcePackRepository();
+        java.util.function.Consumer<PackRepository> chosen = ignored -> use(chosen());
+        //#if MC >= 12005
+        Mc.open(new net.minecraft.client.gui.screens.packs.PackSelectionScreen(all, chosen, new File(folder(), "resourcepacks").toPath(), Mc.words("Resource packs")));
+        //#elif MC >= 11904
+        Mc.open(new net.minecraft.client.gui.screens.packs.PackSelectionScreen(all, chosen, new File(folder(), "resourcepacks").toPath(), Mc.words("Resource packs")));
+        //#else
+        Mc.open(new net.minecraft.client.gui.screens.packs.PackSelectionScreen(Mc.screen(), all, chosen, new File(folder(), "resourcepacks"), Mc.words("Resource packs")));
+        //#endif
+    }
 }

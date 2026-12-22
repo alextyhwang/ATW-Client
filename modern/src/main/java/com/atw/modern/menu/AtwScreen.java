@@ -1,9 +1,12 @@
 package com.atw.modern.menu;
 
+import com.atw.modern.Atw;
 import com.atw.modern.game.Canvas;
+import com.atw.modern.game.Keys;
 import com.atw.modern.game.Mc;
-import java.util.ArrayList;
-import java.util.List;
+import com.atw.modern.old.Keyboard;
+import com.atw.modern.old.Minecraft;
+import com.atw.modern.old.Mouse;
 import net.minecraft.client.gui.screens.Screen;
 //#if MC >= 260100
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -18,29 +21,30 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 //#endif
 
-/** A page laid out on 1440 x 810 and scaled to the window, like the menus of the 1.8.9 client. */
+/** One of our screens: passes the frame, the pointer and the keys on to the pages, which work in real pixels. */
 public abstract class AtwScreen extends Screen {
-    static final int ESC = 256, ENTER = 257, BACKSPACE = 259;
+    public static final int ESC = 256;
     protected final Screen parent;
-    protected double unit, left, top, mouseX, mouseY;
-    private final List<Spot> spots = new ArrayList<>();
-
-    record Spot(String name, double x, double y, double w, double h, Runnable press) {}
 
     protected AtwScreen(String title, Screen parent) {
         super(Mc.words(title));
         this.parent = parent;
     }
 
-    protected abstract void page(Canvas canvas);
+    protected abstract void paint();
 
-    protected void scrolled(double by) {}
+    protected abstract boolean press(int button);
+
+    protected void released() {}
+
+    /** In steps of 120, one notch of the wheel, as LWJGL 2 counted. */
+    protected void wheel(int amount) {}
 
     protected boolean key(int code) {
         return false;
     }
 
-    protected void typed(char c) {}
+    protected void typed() {}
 
     protected boolean escapes() {
         return true;
@@ -50,82 +54,65 @@ public abstract class AtwScreen extends Screen {
         Mc.open(parent);
     }
 
-    private void paint(Canvas canvas, double mx, double my) {
-        unit = Math.min(Canvas.width() / 1440.0, Canvas.height() / 810.0);
-        left = (Canvas.width() - 1440 * unit) / 2;
-        top = (Canvas.height() - 810 * unit) / 2;
-        mouseX = (mx - left) / unit;
-        mouseY = (my - top) / unit;
-        spots.clear();
-        com.atw.modern.Atw.guard(getClass().getSimpleName(), () -> {
-            Look.background(canvas, Mc.mc().level != null);
+    private static void pointer(double x, double y) {
+        double s = Canvas.scale();
+        Mouse.x = (float) (x * s);
+        Mouse.y = (float) (y * s);
+    }
+
+    private void draw(Canvas canvas, double x, double y) {
+        pointer(x, y);
+        Minecraft.canvas = canvas;
+        Atw.guard(getClass().getSimpleName(), () -> {
             canvas.above();
-            canvas.push();
-            canvas.translate(left, top);
-            canvas.scale(unit, unit);
-            page(canvas);
-            canvas.pop();
+            paint();
         });
     }
 
-    /** A place that reacts to a click. The last one added wins. */
-    protected boolean spot(String name, double x, double y, double w, double h, Runnable press) {
-        spots.add(new Spot(name, x, y, w, h, press));
-        return over(x, y, w, h);
+    /** Also for tests: x and y are the game's interface units. */
+    public boolean click(double x, double y, int button) {
+        pointer(x, y);
+        if (button == 0) Mouse.left = true;
+        boolean[] done = {false};
+        Atw.guard("Click", () -> done[0] = press(button));
+        return done[0];
     }
 
-    protected boolean over(double x, double y, double w, double h) {
-        return mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
-    }
-
-    protected void button(Canvas canvas, String label, int x, int y, int w, int h, int size, boolean accent, Runnable press) {
-        boolean hot = press != null && spot(label, x, y, w, h, press);
-        Look.raised(canvas, x, y, w, h, accent, hot, press != null);
-        Look.label(canvas, label, x + w / 2.0, y + h / 2.0, size, press == null ? 0xFF96979F : hot ? 0xFFFFFFFF : 0xFFE8E9EE);
-    }
-
-    /** What can be pressed right now, for tests. */
-    public List<String> labels() {
-        List<String> out = new ArrayList<>();
-        for (Spot s : spots) out.add(s.name);
-        return out;
-    }
-
-    public boolean press(String label) {
-        for (Spot s : new ArrayList<>(spots)) {
-            if (!s.name.equals(label)) continue;
-            s.press.run();
-            return true;
-        }
-        return false;
-    }
-
-    private boolean click(double x, double y, int button) {
-        if (button != 0) return false;
-        double px = (x - left) / unit, py = (y - top) / unit;
-        for (int i = spots.size() - 1; i >= 0; i--) {
-            Spot s = spots.get(i);
-            if (px < s.x || px >= s.x + s.w || py < s.y || py >= s.y + s.h) continue;
-            Look.click();
-            com.atw.modern.Atw.guard("Click", s.press);
-            return true;
-        }
-        return false;
+    private boolean release(int button) {
+        if (button == 0) Mouse.left = false;
+        Atw.guard("Release", this::released);
+        return true;
     }
 
     private boolean pressed(int raw) {
-        int code = com.atw.modern.game.Keys.fromGame(raw);
-        if (key(code)) return true;
-        if (code == ESC && escapes()) {
-            close();
-            return true;
-        }
-        return code == ESC;
+        Keyboard.key = Keys.fromGame(raw);
+        Keyboard.letter = 0;
+        boolean[] done = {false};
+        Atw.guard("Key", () -> done[0] = key(Keyboard.key));
+        if (!done[0] && Keyboard.key == ESC && escapes()) close();
+        return done[0] || Keyboard.key == ESC;
+    }
+
+    private boolean letter(char c) {
+        Keyboard.key = 0;
+        Keyboard.letter = c;
+        Atw.guard("Typing", this::typed);
+        return true;
+    }
+
+    private boolean scrolled(double by) {
+        Atw.guard("Wheel", () -> wheel((int) Math.round(by * 120)));
+        return true;
     }
 
     @Override
     public void onClose() {
         close();
+    }
+
+    @Override
+    public void removed() {
+        Mouse.left = false;
     }
 
     @Override
@@ -136,7 +123,7 @@ public abstract class AtwScreen extends Screen {
     //#if MC >= 260400
     @Override
     public void extractRenderState(GuiGraphicsExtractor g) {
-        paint(new Canvas(g), g.mouseX(), g.mouseY());
+        draw(new Canvas(g), g.mouseX(), g.mouseY());
     }
 
     @Override
@@ -144,7 +131,7 @@ public abstract class AtwScreen extends Screen {
     //#elif MC >= 260100
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float partial) {
-        paint(new Canvas(g), mx, my);
+        draw(new Canvas(g), mx, my);
     }
 
     @Override
@@ -152,12 +139,12 @@ public abstract class AtwScreen extends Screen {
     //#elif MC >= 12000
     @Override
     public void render(GuiGraphics g, int mx, int my, float partial) {
-        paint(new Canvas(g), mx, my);
+        draw(new Canvas(g), mx, my);
     }
     //#else
     @Override
     public void render(PoseStack g, int mx, int my, float partial) {
-        paint(new Canvas(g), mx, my);
+        draw(new Canvas(g), mx, my);
     }
     //#endif
     //#if MC >= 12002 && MC < 260100
@@ -172,19 +159,28 @@ public abstract class AtwScreen extends Screen {
     }
 
     @Override
+    public boolean mouseReleased(MouseButtonEvent e) {
+        return release(e.button());
+    }
+
+    @Override
     public boolean keyPressed(KeyEvent e) {
         return pressed(e.key());
     }
 
     @Override
     public boolean charTyped(CharacterEvent e) {
-        typed((char) e.codepoint());
-        return true;
+        return letter((char) e.codepoint());
     }
     //#else
     @Override
     public boolean mouseClicked(double x, double y, int button) {
         return click(x, y, button);
+    }
+
+    @Override
+    public boolean mouseReleased(double x, double y, int button) {
+        return release(button);
     }
 
     @Override
@@ -194,22 +190,19 @@ public abstract class AtwScreen extends Screen {
 
     @Override
     public boolean charTyped(char c, int mods) {
-        typed(c);
-        return true;
+        return letter(c);
     }
     //#endif
 
     //#if MC >= 12002
     @Override
     public boolean mouseScrolled(double x, double y, double across, double by) {
-        scrolled(by);
-        return true;
+        return scrolled(by);
     }
     //#else
     @Override
     public boolean mouseScrolled(double x, double y, double by) {
-        scrolled(by);
-        return true;
+        return scrolled(by);
     }
     //#endif
 }
