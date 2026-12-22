@@ -109,6 +109,8 @@ set(ATW_CORE_SOURCES
         src/launch/offlinelauncher.h
         src/launch/launcher.h
         src/launch/launcher.cpp
+        src/launch/speedmods.cpp
+        src/launch/speedmods.h
         src/launch/closefade.cpp
         src/launch/closefade.h
         src/launch/launchshow.cpp
@@ -130,6 +132,10 @@ set(ATW_CORE_SOURCES
         src/core/agents/javaagents.h
         src/core/mods/weavemods.cpp
         src/core/mods/weavemods.h
+        src/core/mods/gamemods.cpp
+        src/core/mods/gamemods.h
+        src/util/jarentry.cpp
+        src/util/jarentry.h
         src/core/packs/packversion.cpp
         src/core/packs/packversion.h
         src/core/packs/packreader.cpp

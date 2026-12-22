@@ -61,6 +61,16 @@ QString FS::getLunarAccountsPath() {
     return combinePaths(getLunarDirectory(), "settings/game/accounts.json");
 }
 
+QStringList FS::getAllLunarAccountsPaths() {
+    QStringList paths{getLunarAccountsPath()};
+#ifdef ATW_PACKAGE_MODE
+    const QString newer = combinePaths(getPackageRoot(), "data/lunar");
+    if (QDir(newer).exists())
+        paths << combinePaths(newer, "settings/game/accounts.json");
+#endif
+    return paths;
+}
+
 QString FS::getLunarLogsPath() {
 #ifdef ATW_PACKAGE_MODE
     return combinePaths(getPackageRoot(), "logs", "launcher");

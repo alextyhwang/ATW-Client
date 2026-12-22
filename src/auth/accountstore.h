@@ -6,7 +6,8 @@
 // encrypted with a key derived from the user's master password, so the same
 // file unlocks on any PC. Version 1 files (Windows DPAPI or a Mac Keychain
 // reference) are still read once and rewritten as version 2.
-// Lunar's accounts.json receives only the short-lived Minecraft token.
+// Lunar's accounts.json receives only the short-lived Minecraft token. A package with more
+// versions has two Lunars and so two of these files; both always get the same.
 //
 
 #ifndef ATW_AUTH_ACCOUNTSTORE_H

@@ -44,6 +44,7 @@ public:
     //   at        the game's own bar and words  drawn     its menu is on screen
     //   gone      this window is out of the way quit      the player chose Quit
     //   over      its last picture is kept (closefade.h), so it may end
+    //   doing     what the starting program does before the game, in the player's words
     static QString folder();
     static QString file(const char* name);
     static bool has(const char* name);
@@ -54,7 +55,10 @@ public:
     // A small square at the pointer, for a start from the desktop or taskbar.
     static Origin iconAtPointer();
 
-    explicit LaunchShow(const QRect& game, const Origin& origin, QWidget* parent = nullptr);
+    // The game's window, by its class: LWJGL 2 of 1.8.9, GLFW since 1.13, SDL since 26.3.
+    static bool isGame(quintptr window);
+
+    LaunchShow(const QRect& game, const Origin& origin, const QString& gameVersion, QWidget* parent = nullptr);
 
     void open();
     // The starting program ended or needs the screen: get out of the way.
@@ -113,6 +117,8 @@ private:
     QImage world;           // the background so far
     double progress = 0, shownProgress = 0, written = 0, told = 0, usual = 20;
     QString message;
+    const QString gameVersion;
+    QByteArray seconds;     // the file that says how long this version took last time
     QRect shape;
 
     QElapsedTimer clock, leaving, lastWatch, lastStep, lastNote, elsewhere;

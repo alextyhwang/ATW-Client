@@ -32,6 +32,21 @@ bool plainPath(const QString& path) {
         && !path.contains(QLatin1Char('\\'));
 }
 
+// Only Modrinth's own files, by hash. A list with anything else in it is not ours.
+bool readSpeedMods(const QJsonArray& from, QVector<GameVersions::SpeedMod>& mods) {
+    static const QRegularExpression name(QStringLiteral("^[^\\\\/:*?\"<>|]+\\.jar$")), hash(QStringLiteral("^[0-9a-f]{128}$"));
+    for (const QJsonValue& value : from) {
+        const QJsonObject each = value.toObject();
+        GameVersions::SpeedMod mod{each["id"].toString(), each["name"].toString(), each["file"].toString(), each["url"].toString(),
+                                   each["sha512"].toString().toLatin1(), qint64(each["size"].toDouble()), strings(each["needs"])};
+        if (mod.id.isEmpty() || mod.name.isEmpty() || !name.match(mod.file).hasMatch() || !mod.url.startsWith(QLatin1String("https://cdn.modrinth.com/"))
+                || !hash.match(QString::fromLatin1(mod.sha512)).hasMatch() || mod.size <= 0)
+            return false;
+        mods << mod;
+    }
+    return true;
+}
+
 QVector<Version> load() {
     QVector<Version> versions;
     Version classic;
@@ -51,6 +66,7 @@ QVector<Version> load() {
         version.assetIndex = from["assetIndex"].toString();
         version.natives = from["natives"].toString();
         version.ui = from["ui"].toString();
+        version.registry = from["registry"].toString();
         version.mainClass = from["mainClass"].toString();
         version.jvm = strings(from["jvm"]);
         version.classPath = strings(from["classPath"]);
@@ -61,7 +77,7 @@ QVector<Version> load() {
         version.hudCaching = from["hudCaching"].toBool(true);
         QStringList paths = version.classPath + version.externalFiles + version.mods;
         paths << version.java << version.natives << version.ui;
-        if (!name.match(version.id).hasMatch() || version.classic() || version.packFormat < 1 || version.mainClass.isEmpty()
+        if (!readSpeedMods(from["speed"].toArray(), version.speed) || !name.match(version.id).hasMatch() || version.classic() || version.packFormat < 1 || version.mainClass.isEmpty()
                 || version.classPath.isEmpty() || !std::all_of(paths.begin(), paths.end(), plainPath))
             continue;
         versions << version;
@@ -95,7 +111,7 @@ QString GameVersions::problem(const Version& version) {
         return {};
     const QString root = FS::getPackageRoot(), files = FS::combinePaths(lunarDirectory(), QStringLiteral("offline/multiver"));
     QStringList needed{FS::combinePaths(root, version.java, QStringLiteral("bin")), FS::combinePaths(files, QStringLiteral("natives"), version.natives),
-                       FS::combinePaths(lunarDirectory(), QStringLiteral("ui"), version.ui, QStringLiteral("index.html")),
+                       FS::combinePaths(menuDirectory(version), QStringLiteral("index.html")),
                        FS::combinePaths(lunarDirectory(), QStringLiteral("shared/assets/indexes"), version.assetIndex + QStringLiteral(".json"))};
     for (const QString& name : version.classPath)
         needed << FS::combinePaths(files, name);
@@ -109,6 +125,10 @@ QString GameVersions::problem(const Version& version) {
 
 QString GameVersions::lunarDirectory() {
     return FS::combinePaths(FS::getPackageRoot(), QStringLiteral("data/lunar"));
+}
+
+QString GameVersions::menuDirectory(const Version& version) {
+    return FS::combinePaths(lunarDirectory(), version.hasMods() ? QStringLiteral("ui-atw") : QStringLiteral("ui"), version.ui);
 }
 
 QString GameVersions::gameDirectory(const Config& config) {

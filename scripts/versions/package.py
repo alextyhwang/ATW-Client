@@ -4,8 +4,10 @@ python scripts/versions/package.py PACKAGE --cache DIR --mods DIR [VERSION...]
 
 Reads the pins in versions.json, downloads what is missing into the cache (Lunar, Mojang, and Azul for
 Java, all checked by hash), copies it into the package and writes versions/catalog.json, which the
-launcher reads. --mods is where modern/build.py put ATW-<version>.jar. A version without that jar is
-offered without the ATW mods. Nothing of 1.8.9 is touched: not data/home, runtime/java or runtime/weave.
+launcher reads. --mods is where modern/build.py put ATW-<version>.jar and ATW-look.jar, the pictures and
+letters all versions share. Lunar has no mod loader for some versions; those are offered without the ATW mods.
+Lunar's menu page is copied to data/lunar/ui-atw with modern/ui linked in; Lunar's own folder stays as it is.
+Nothing of 1.8.9 is touched: not data/home, runtime/java or runtime/weave.
 """
 import argparse
 import concurrent.futures as cf
@@ -20,12 +22,16 @@ import uuid
 import zipfile
 from pathlib import Path
 
+import lunarnames
+
 HERE = Path(__file__).resolve().parent
+MENU = HERE.parents[1] / "modern/ui"
 RELEASES = "https://multiver-releases.lunarclientprod.com/"
 TEXTURES = "https://textures.lunarclientcdn.com/"
 MIRROR = "https://maven-cache.lunarclientprod.com/maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/"
 OBJECTS = "https://resources.download.minecraft.net/"
 VULKAN_SINCE = (26, 4)
+LOOK = "ATW-look.jar"
 # Lunar logs "Failed to render the cached hud" on every frame of these and draws no hotbar (December 2026).
 BROKEN_HUD_CACHING = {"1.21.6", "1.21.7"}
 
@@ -67,8 +73,13 @@ def below(root, name):
 
 
 def place(source, target):
-    if target.exists() and target.stat().st_size == source.stat().st_size:
-        return
+    """For files whose name or folder says what is in them, so the size tells whether one is whole."""
+    if not target.exists() or target.stat().st_size != source.stat().st_size:
+        replace(source, target)
+
+
+def replace(source, target):
+    """Never writes into the old file: a copy of a package can share it by hard links."""
     target.parent.mkdir(parents=True, exist_ok=True)
     part = target.with_name(target.name + "." + uuid.uuid4().hex[:8])
     shutil.copyfile(source, part)
@@ -88,6 +99,21 @@ def unpack(archive, root, strip=0):
             target.write_bytes(zipped.read(item))
 
 
+def link_menu(source, target, ours=MENU):
+    """Lunar's menu page with our script in front of its own. The game reads this copy (link/Bridge)."""
+    if target.exists():
+        shutil.rmtree(target)
+    shutil.copytree(source, target)
+    for path in ours.rglob("*"):
+        if path.is_file():
+            (target / path.relative_to(ours)).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, target / path.relative_to(ours))
+    page = (source / "index.html").read_text("utf-8")
+    if page.count('<script type="module"') != 1:
+        raise SystemExit(f"Lunar's menu page has changed, so ours cannot be linked into it: {source / 'index.html'}")
+    (target / "index.html").write_text(page.replace('<script type="module"', '<script src="/atw.js"></script>\n      <script type="module"'), "utf-8", newline="\n")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("package", type=Path)
@@ -99,6 +125,7 @@ def main():
     if not (package / "atw-launch.exe").exists():
         raise SystemExit("Not an ATW package: " + str(package))
     pins = json.loads((HERE / "versions.json").read_text("utf-8"))
+    speed = json.loads((HERE / "speedmods.json").read_text("utf-8"))
     wanted = {v: pins[v] for v in options.versions or pins}
     lunar = package / "data/lunar"
     files = lunar / "offline/multiver"
@@ -113,7 +140,7 @@ def main():
         """Rows of Lunar's lists: name, sha1, size, time."""
         return [line.rsplit(" ", 3) for line in cache.get(digest, url).read_text("utf-8").splitlines() if line.strip()]
 
-    catalog, javas, objects = [], {}, set()
+    catalog, javas, objects, menus, registries = [], {}, set(), set(), {}
     for version, pin in wanted.items():
         natives = [f for f in pin["files"] if f[0] == "NATIVES"]
         native_key = hashlib.sha1("\n".join(sorted(f"{n}:{h}" for _, n, h, _ in natives)).encode()).hexdigest()[:16]
@@ -139,22 +166,31 @@ def main():
                 queue(lunar / "shared/assets/objects" / digest[:2] / digest, digest, OBJECTS + digest[:2] + "/" + digest)
         java = pin["java"]
         javas[java["major"]] = java
-        mods = []
+        mods, registry = [], ""
         ours = options.mods / f"ATW-{version}.jar"
         if pin["module"] == "fabric" and ours.exists():
             name, digest = pin["fabricApi"]
             escaped = name.replace("+", "%2B")
             queue(package / "versions/mods" / f"fabric-api-{name}.jar", digest, f"{MIRROR}{escaped}/fabric-api-{escaped}.jar")
-            (package / "versions/mods").mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(ours, package / "versions/mods" / ours.name)
-            mods = [f"fabric-api-{name}.jar", ours.name]
+            replace(ours, package / "versions/mods" / ours.name)
+            mods = [f"fabric-api-{name}.jar", LOOK, ours.name]
+            menus.add(ui["source"])
+            modern = next((n, h) for k, n, h, _ in pin["files"] if k == "CLASS_PATH" and n.startswith("modern-"))
+            if modern[1] not in registries:
+                registries[modern[1]] = lunarnames.registry(cache.get(modern[1], RELEASES + "/".join(modern)))
+            registry = registries[modern[1]]
         elif pin["module"] == "fabric":
             raise SystemExit(f"Build the ATW mod for {version} first: {ours} is missing")
         catalog.append({"id": version, "java": f"runtime/java-{java['major']}", "assetIndex": assets["id"], "natives": native_key, "ui": ui["source"],
                         "mainClass": pin["mainClass"], "packFormat": pin["packFormat"], "vulkan": order(version) >= VULKAN_SINCE, "hudCaching": version not in BROKEN_HUD_CACHING,
                         "jvm": pin["jvm"],
                         "classPath": [n for k, n, *_ in pin["files"] if k == "CLASS_PATH"],
-                        "externalFiles": [n for k, n, *_ in pin["files"] if k == "EXTERNAL_FILE"], "mods": mods})
+                        "externalFiles": [n for k, n, *_ in pin["files"] if k == "EXTERNAL_FILE"], "mods": mods,
+                        "registry": registry, "speed": speed.get(version, []) if mods else []})
+    if menus:
+        if not (options.mods / LOOK).exists():
+            raise SystemExit(f"Build the ATW mods first: {options.mods / LOOK} is missing")
+        replace(options.mods / LOOK, package / "versions/mods" / LOOK)
     for major, java in javas.items():
         root = package / "runtime" / f"java-{major}"
         if not (root / "bin/javaw.exe").exists():
@@ -165,6 +201,11 @@ def main():
     for job in jobs.values():
         job.result()
     pool.shutdown()
+    linked = lunar / "ui-atw"
+    if linked.exists():
+        shutil.rmtree(linked)
+    for source in menus:
+        link_menu(lunar / "ui" / source, linked / source)
     (package / "versions").mkdir(exist_ok=True)
     part = package / "versions/catalog.json.part"
     part.write_text(json.dumps({"format": 1, "versions": catalog}, indent=1) + "\n", "utf-8", newline="\n")

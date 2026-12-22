@@ -22,6 +22,7 @@
 #include <cmath>
 
 #include "config/config.h"
+#include "core/versions/gameversions.h"
 #include "gui/style/accent.h"
 #include "gui/style/atwtheme.h"
 #include "launch/offlinelauncher.h"
@@ -33,7 +34,7 @@
 #endif
 
 namespace {
-const char* const kFiles[] = {"pid", "stop", "go", "progress", "at", "drawn", "gone", "quit", "over"};
+const char* const kFiles[] = {"pid", "stop", "go", "progress", "at", "drawn", "gone", "quit", "over", "doing"};
 
 // ---- Motion. Times are milliseconds, curves the ones in docs/UI_DESIGN.md. ----
 
@@ -127,9 +128,8 @@ struct Search { DWORD pid; HWND found; };
 BOOL CALLBACK findGame(HWND window, LPARAM data) {
     auto* search = reinterpret_cast<Search*>(data);
     DWORD pid = 0;
-    wchar_t name[16] = L"";
     GetWindowThreadProcessId(window, &pid);
-    if (pid != search->pid || !IsWindowVisible(window) || !GetClassNameW(window, name, 16) || wcscmp(name, L"LWJGL"))
+    if (pid != search->pid || !IsWindowVisible(window) || !LaunchShow::isGame(quintptr(window)))
         return TRUE;
     search->found = window;
     return FALSE;
@@ -145,6 +145,19 @@ bool LaunchShow::supported() {
 #else
     return false;
 #endif
+}
+
+bool LaunchShow::isGame(quintptr window) {
+#ifdef Q_OS_WIN
+    wchar_t name[16] = L"";
+    GetClassNameW(HWND(window), name, 16);
+    for (const wchar_t* known : {L"LWJGL", L"GLFW30", L"SDL_app"})
+        if (!wcscmp(name, known))
+            return true;
+#else
+    Q_UNUSED(window);
+#endif
+    return false;
 }
 
 bool LaunchShow::reducedMotion() {
@@ -181,7 +194,7 @@ void LaunchShow::clear() {
 QRect LaunchShow::gameArea(const Config& config) {
     QScreen* screen = QGuiApplication::primaryScreen();
     const QRect whole = screen->geometry();
-    const QDir gameFolder(config.useCustomMinecraftDir ? config.customMinecraftDir : FS::getMinecraftDirectory());
+    const QDir gameFolder(GameVersions::gameDirectory(config));
     // Lunar's own copy of the options wins over Minecraft's.
     QFile lunar(gameFolder.filePath(QStringLiteral("optionsLC.txt"))), options(gameFolder.filePath(QStringLiteral("options.txt")));
     QString full;
@@ -205,7 +218,9 @@ LaunchShow::Origin LaunchShow::iconAtPointer() {
     return {icon, QRect(), QImage()};
 }
 
-LaunchShow::LaunchShow(const QRect& area, const Origin& start, QWidget* parent) : QWidget(parent), origin(start) {
+LaunchShow::LaunchShow(const QRect& area, const Origin& start, const QString& gameVersion, QWidget* parent)
+    : QWidget(parent), origin(start), gameVersion(gameVersion),
+      seconds(gameVersion == QLatin1String(GameVersions::kClassic) ? QByteArray("seconds") : "seconds-" + gameVersion.toLatin1()) {
     setWindowFlags(Qt::Window | Qt::FramelessWindowHint);
     setAttribute(Qt::WA_OpaquePaintEvent);
     setAttribute(Qt::WA_NoSystemBackground);
@@ -234,8 +249,8 @@ LaunchShow::LaunchShow(const QRect& area, const Origin& start, QWidget* parent) 
     calm = reducedMotion();
     s = std::max(.35f, std::min(game.width() / 1440.f, game.height() / 810.f));
     message = QStringLiteral("Starting Minecraft");
-    usual = clamp(number("seconds"), 6, 60);
-    if (!has("seconds"))
+    usual = clamp(number(seconds), 6, 60);
+    if (!has(seconds))
         usual = 20;
 
     const QSize size = game.size();
@@ -469,7 +484,7 @@ void LaunchShow::step() {
         progress += (told - progress) * (1 - std::exp(-passed / (ready ? 70. : 140.)));
         if (ready && progress > .996 && !leaving.isValid()) {
             progress = 1;
-            put("seconds", QByteArray::number(startSeconds, 'f', 1));
+            put(seconds, QByteArray::number(startSeconds, 'f', 1));
             update();
             leave();
             return;
@@ -543,6 +558,16 @@ void LaunchShow::watch() {
             shownProgress = -1;
         } else {
             AllowSetForegroundWindow(DWORD(gamePid));
+        }
+    }
+    if (!gameWindow && !taken) {
+        QFile doing(file("doing"));
+        QString words = doing.open(QIODevice::ReadOnly) ? QString::fromUtf8(doing.readAll()) : QString();
+        if (words.isEmpty())
+            words = QStringLiteral("Starting Minecraft");
+        if (words != message) {
+            message = words;
+            shownProgress = -1;
         }
     }
     if (gameWindow) {
@@ -696,7 +721,7 @@ void LaunchShow::paintLoading(QPainter& painter, double t) {
         words(painter, message, size, left, up + 433.8f * s, track);
         words(painter, percent, size, left + 580 * s - wordsWidth(percent, size), up + 433.8f * s, track);
     }
-    words(painter, QStringLiteral("Minecraft 1.8.9"), 20 * s, game.x() + 32 * s, game.y() + game.height() - 57.5f * s, float(out(t, 800, 260)));
+    words(painter, QStringLiteral("Minecraft ") + gameVersion, 20 * s, game.x() + 32 * s, game.y() + game.height() - 57.5f * s, float(out(t, 800, 260)));
 }
 
 // One blue object throughout: the button (or icon), then the bar.

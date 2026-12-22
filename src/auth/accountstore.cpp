@@ -344,24 +344,25 @@ bool AccountStore::save(const SavedAccount& saved, const QString& password, QStr
 }
 
 bool AccountStore::writeLunarAccount(const SavedAccount& saved, QString* error, bool active) {
-    const QString path = FS::getLunarAccountsPath();
-    QJsonObject root = readJsonFile(path);
-    if (root["mojangClientToken"].toString().isEmpty())
-        root["mojangClientToken"] = QUuid::createUuid().toString(QUuid::Id128);
-
     // Lunar's own field set, minus refreshToken. The refresh token stays in
     // account.dat only, and the key must be absent rather than empty: Lunar
     // refreshes every account whose refreshToken is non-null at startup, and an
     // empty one makes login.live.com return an error, so Lunar wipes the access
     // token and drops the account. See AccountStore::lunarAccountEntry().
     const QJsonObject entry = lunarAccountEntry(saved);
-
-    QJsonObject accounts = root["accounts"].toObject();
-    accounts[saved.localId] = entry;
-    root["accounts"] = accounts;
-    if (active)
-        root["activeAccountLocalId"] = saved.localId;
-    return writeJsonFile(path, root, error);
+    for (const QString& path : FS::getAllLunarAccountsPaths()) {
+        QJsonObject root = readJsonFile(path);
+        if (root["mojangClientToken"].toString().isEmpty())
+            root["mojangClientToken"] = QUuid::createUuid().toString(QUuid::Id128);
+        QJsonObject accounts = root["accounts"].toObject();
+        accounts[saved.localId] = entry;
+        root["accounts"] = accounts;
+        if (active)
+            root["activeAccountLocalId"] = saved.localId;
+        if (!writeJsonFile(path, root, error))
+            return false;
+    }
+    return true;
 }
 
 // ---- Several accounts ----
@@ -413,9 +414,11 @@ void dropOther(const QString& localId) {
 }
 
 void setGameAccount(const QString& localId) {
-    QJsonObject root = readJsonFile(FS::getLunarAccountsPath());
-    root["activeAccountLocalId"] = localId;
-    writeJsonFile(FS::getLunarAccountsPath(), root, nullptr);
+    for (const QString& path : FS::getAllLunarAccountsPaths()) {
+        QJsonObject root = readJsonFile(path);
+        root["activeAccountLocalId"] = localId;
+        writeJsonFile(path, root, nullptr);
+    }
 }
 }
 
@@ -480,21 +483,26 @@ bool AccountStore::remove(const QString& localId) {
     if (current && !makeCurrent(next))
         return false;
     dropOther(localId);
-    QJsonObject root = readJsonFile(FS::getLunarAccountsPath());
-    QJsonObject entries = root["accounts"].toObject();
-    if (entries.contains(localId)) {
-        entries.remove(localId);
-        root["accounts"] = entries;
-        writeJsonFile(FS::getLunarAccountsPath(), root, nullptr);
+    for (const QString& path : FS::getAllLunarAccountsPaths()) {
+        QJsonObject root = readJsonFile(path);
+        QJsonObject entries = root["accounts"].toObject();
+        if (entries.contains(localId)) {
+            entries.remove(localId);
+            root["accounts"] = entries;
+            writeJsonFile(path, root, nullptr);
+        }
     }
     return !QFile::exists(otherPath(localId));
 }
 
 bool AccountStore::followGame() {
-    const QString chosen = readJsonFile(FS::getLunarAccountsPath())["activeAccountLocalId"].toString();
-    for (const AccountInfo& account : accounts())
-        if (account.localId == chosen)
-            return !account.current && makeCurrent(chosen);
+    // Every start gives both games the current account, so one that differs was switched there.
+    for (const QString& path : FS::getAllLunarAccountsPaths()) {
+        const QString chosen = readJsonFile(path)["activeAccountLocalId"].toString();
+        for (const AccountInfo& account : accounts())
+            if (account.localId == chosen && !account.current)
+                return makeCurrent(chosen);
+    }
     return false;
 }
 
@@ -572,16 +580,17 @@ void AccountStore::signOut() {
         dropOther(id);
     QDir().rmdir(othersPath());
 
-    const QString path = FS::getLunarAccountsPath();
-    QJsonObject root = readJsonFile(path);
-    if (root.isEmpty())
-        return;
-    root["accounts"] = QJsonObject();
-    root.remove(QStringLiteral("activeAccountLocalId"));
-    QString error;
-    if (!writeJsonFile(path, root, &error)) {
-        log(QStringLiteral("Sign-out could not clear accounts.json: ") + error);
-        QFile::remove(path);
+    for (const QString& path : FS::getAllLunarAccountsPaths()) {
+        QJsonObject root = readJsonFile(path);
+        if (root.isEmpty())
+            continue;
+        root["accounts"] = QJsonObject();
+        root.remove(QStringLiteral("activeAccountLocalId"));
+        QString error;
+        if (!writeJsonFile(path, root, &error)) {
+            log(QStringLiteral("Sign-out could not clear accounts.json: ") + error);
+            QFile::remove(path);
+        }
     }
 }
 

@@ -4,6 +4,7 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QFileDialog>
 #include <QFileInfo>
 #include <QFileSystemWatcher>
 #include <QHBoxLayout>
@@ -12,6 +13,8 @@
 #include <QPointer>
 #include <QProcess>
 #include <QPushButton>
+#include <QScreen>
+#include <QStandardPaths>
 #include <QTextStream>
 #include <QTimer>
 
@@ -32,11 +35,14 @@
 #include "launch/closefade.h"
 #include "launch/launchshow.h"
 #include "launch/offlinelauncher.h"
+#include "launch/speedmods.h"
 #include "gui/widgets/setupdialog.h"
 #include "util/fs.h"
 #include "util/uisounds.h"
 
 #ifdef Q_OS_WIN
+#include <fcntl.h>
+#include <io.h>
 #include <windows.h>
 #endif
 
@@ -54,7 +60,7 @@ QRect rectFrom(const QString& text) {
 // own because this one is busy checking files and starting Java.
 int runShow(QApplication& app, const Config& config, const QRect& icon, qint64 owner) {
     UiSounds::prepare();
-    auto* show = new LaunchShow(LaunchShow::gameArea(config), {icon, QRect(), QImage()});
+    auto* show = new LaunchShow(LaunchShow::gameArea(config), {icon, QRect(), QImage()}, config.gameVersion);
     // The loading music still has to fade.
     QObject::connect(show, &LaunchShow::finished, &app, [&app]() {
         QTimer::singleShot(UiSounds::kFadeMs, &app, &QCoreApplication::quit);
@@ -73,6 +79,36 @@ int runShow(QApplication& app, const Config& config, const QRect& icon, qint64 o
     Q_UNUSED(owner);
 #endif
     return QApplication::exec();
+}
+
+// The skin page of the newer games asks for the system's file window: Java has none there that
+// works beside the game. Prints the path; 1 when nothing was chosen.
+int chooseSkin() {
+    // An owner that stays on top, or the window could open behind a borderless game.
+    QWidget owner(nullptr, Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
+    QRect screen = QGuiApplication::primaryScreen()->geometry();
+#ifdef Q_OS_WIN
+    MONITORINFO monitor{};
+    monitor.cbSize = sizeof(monitor);
+    const HWND game = GetForegroundWindow();
+    if (game && GetMonitorInfoW(MonitorFromWindow(game, MONITOR_DEFAULTTOPRIMARY), &monitor))
+        for (const QScreen* each : QGuiApplication::screens())
+            if (each->geometry().topLeft() == QPoint(monitor.rcMonitor.left, monitor.rcMonitor.top))
+                screen = each->geometry();
+#endif
+    owner.setGeometry(QRect(screen.center(), QSize(1, 1)));
+    owner.setWindowOpacity(0);
+    owner.show();
+    owner.activateWindow();
+    const QString file = QFileDialog::getOpenFileName(&owner, QStringLiteral("Choose a skin"),
+        QStandardPaths::writableLocation(QStandardPaths::DownloadLocation), QStringLiteral("Skins (*.png)"));
+    if (file.isEmpty())
+        return 1;
+#ifdef Q_OS_WIN
+    _setmode(_fileno(stdout), _O_BINARY);
+#endif
+    const QByteArray path = QDir::toNativeSeparators(file).toUtf8();
+    return fwrite(path.constData(), 1, size_t(path.size()), stdout) == size_t(path.size()) && fflush(stdout) == 0 ? 0 : 1;
 }
 
 void logLine(const QString& line) {
@@ -517,7 +553,14 @@ int main(int argc, char *argv[]) {
         parser.addOption(option);
     }
 
+    QCommandLineOption chooseSkinOption("choose-skin", QStringLiteral("Show the system's file window for a skin and print the chosen path"));
+    chooseSkinOption.setFlags(QCommandLineOption::HiddenFromHelp);
+    parser.addOption(chooseSkinOption);
+
     parser.process(app);
+
+    if (parser.isSet(chooseSkinOption))
+        return chooseSkin();
 
     if (parser.isSet(importOption))
         return importAccount(app, parser.value(importOption));
@@ -540,13 +583,14 @@ int main(int argc, char *argv[]) {
     if (parser.isSet(readinessOption))
         return runOnlineReadiness();
 
+    if (parser.isSet(versionOption))
+        config.gameVersion = parser.value(versionOption);
     if (parser.isSet(showOption))
         return runShow(app, config, rectFrom(parser.value(showOption)), parser.value(ownerOption).toLongLong());
 
-    if (parser.isSet(versionOption))
-        config.gameVersion = parser.value(versionOption);
-    // The opening animation, the closing one and the Weave checks belong to 1.8.9's own mods.
-    const bool classic = GameVersions::find(config.gameVersion).classic();
+    // The Weave checks belong to 1.8.9, the speed mods to every other version.
+    const GameVersions::Version& version = GameVersions::find(config.gameVersion);
+    const bool classic = version.classic();
     PackVersion::setCurrent(config.gameVersion);
     config.modLoader = QStringLiteral("Optifine");
     config.keepMemorySame = true;
@@ -566,15 +610,17 @@ int main(int argc, char *argv[]) {
         app.quit();
     });
 
-    // The launcher window plays the opening itself; a desktop start gets a helper.
-    const bool shows = classic && LaunchShow::supported();
+    // The launcher window plays the opening itself; a desktop start gets a helper. The game's menu
+    // continues it, so a version with Lunar's own menus starts without.
+    const bool shows = version.hasMods() && LaunchShow::supported();
     const bool fromLauncher = parser.isSet(originOption);
     const QRect origin = fromLauncher ? rectFrom(parser.value(originOption)) : LaunchShow::iconAtPointer().frame;
     QProcess helper;
     auto startShow = [&]() {
         if (shows && !fromLauncher && helper.state() == QProcess::NotRunning)
             helper.start(QCoreApplication::applicationFilePath(),
-                         {QStringLiteral("--show"), rectText(origin), QStringLiteral("--owner"), QString::number(QCoreApplication::applicationPid())});
+                         {QStringLiteral("--show"), rectText(origin), QStringLiteral("--game-version"), config.gameVersion,
+                          QStringLiteral("--owner"), QString::number(QCoreApplication::applicationPid())});
     };
     if (shows) {
         if (!fromLauncher)
@@ -590,18 +636,32 @@ int main(int argc, char *argv[]) {
     };
     bool gameEnded = false, retried = false;
     QElapsedTimer running;
-    auto startGame = [&](bool offline) {
-        if (shows) {
-            QFile::remove(LaunchShow::file("stop"));
-            LaunchShow::put("go");
-            startShow();
-        }
+    AccountGate gate(config.msaClientId);
+    OtherSessions others(config.msaClientId);
+    SpeedMods speedMods(version, FS::combinePaths(GameVersions::gameDirectory(config), QStringLiteral("mods")));
+    auto launch = [&](bool offline) {
         launcher.setOfflineMode(offline);
         running.start();
         if (!launcher.launch())
             return app.exit(1);
         if (shows)
             LaunchShow::put("pid", QByteArray::number(launcher.pid()));
+        for (const QString& note : speedMods.notes)
+            logLine(QStringLiteral("[Mods] ") + note);
+        if (!offline)
+            others.start(gate.masterPassword());
+    };
+    auto startGame = [&](bool offline) {
+        if (shows) {
+            QFile::remove(LaunchShow::file("stop"));
+            LaunchShow::put("go");
+            startShow();
+        }
+        if (classic || !version.hasMods())
+            return launch(offline);
+        QObject::connect(&speedMods, &SpeedMods::doing, &app, [](const QString& words) { LaunchShow::put("doing", words.toUtf8()); });
+        QObject::connect(&speedMods, &SpeedMods::finished, &app, [launch, offline]() { launch(offline); });
+        speedMods.start();
     };
     QObject::connect(&launcher, &OfflineLauncher::processFinished, &app, [&]() {
         if (!retried && classic && running.elapsed() < 30000 && stoppedInWeaveStartup()) {
@@ -653,13 +713,7 @@ int main(int argc, char *argv[]) {
     }
 #endif
 
-    AccountGate gate(config.msaClientId);
-    OtherSessions others(config.msaClientId);
-    QObject::connect(&gate, &AccountGate::ready, &app, [&](bool offline) {
-        startGame(offline);
-        if (!offline)
-            others.start(gate.masterPassword());
-    });
+    QObject::connect(&gate, &AccountGate::ready, &app, startGame);
     QObject::connect(&gate, &AccountGate::asking, &app, [shows]() {
         if (shows)
             LaunchShow::put("stop");

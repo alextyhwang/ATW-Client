@@ -196,12 +196,19 @@ bool OfflineLauncher::launchModern(const Account& account) {
          << "-Dichor.fabric.localModPath=" + FS::combinePaths(gameDir, QStringLiteral("mods"))
          << "-Datw.theme.file=" + FS::combinePaths(root, QStringLiteral("config/theme.json"))
          << "-Datw.launcher=" + QCoreApplication::applicationFilePath();
+    const QString menu = GameVersions::menuDirectory(version);
+    if (version.hasMods())
+        args << "-Datw.ui=" + menu << "-Datw.lunar.registry=" + version.registry;
+    if (!showFolder.isEmpty())
+        args << "-Datw.show=" + showFolder;
+    if (reducedMotion)
+        args << QStringLiteral("-Datw.calm=true");
     args << QStringLiteral("-cp") << classPath.join(QLatin1Char(';')) << version.mainClass
          << "--version" << version.id << "--launcherVersion" << "3.8.10" << "--launcherFeatureFlags" << "{}"
          << "--installationId" << installationId() << "--launchId" << QUuid::createUuid().toString(QUuid::WithoutBraces)
          << "--assetIndex" << version.assetIndex << "--gameDir" << gameDir
          << "--assetsDir" << FS::combinePaths(lunar, QStringLiteral("shared/assets")) << "--texturesDir" << FS::combinePaths(lunar, QStringLiteral("textures"))
-         << "--uiDir" << FS::combinePaths(lunar, QStringLiteral("ui"), version.ui) << "--webosrDir" << natives
+         << "--uiDir" << menu << "--webosrDir" << natives
          << "--workingDirectory" << "." << "--classpathDir" << files
          << "--ichorClassPath" << version.classPath.join(QLatin1Char(',')) << "--ichorExternalFiles" << version.externalFiles.join(QLatin1Char(','));
     const QString argsPath = FS::combinePaths(temp, QStringLiteral("java-args-%1.txt").arg(version.id));

@@ -58,6 +58,8 @@ private:
     void showSetup();
     void pollHandoff();
     void endHandoffTracking();
+    // What atw-launch does before the game, such as downloading, or why something is missing.
+    void tellDoing(bool again = false);
     // Plays the launcher turning into the game over this window.
     void playShow(const QRect& frameRect);
     QRect globalFrame() const;
@@ -97,6 +99,7 @@ private:
     QTimer* handoffTimer = nullptr;
     LaunchShow* launchShow = nullptr;
     bool showPending = false;        // waiting for a sign-in window to be answered
+    QString doing;                   // the last words from atw-launch
 #endif
 
     Config config;

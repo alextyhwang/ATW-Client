@@ -64,9 +64,8 @@ quintptr CloseFade::find(qint64 pid) {
     EnumWindows([](HWND window, LPARAM data) -> BOOL {
         auto* s = reinterpret_cast<Search*>(data);
         DWORD owner = 0;
-        wchar_t name[16] = L"";
         GetWindowThreadProcessId(window, &owner);
-        if (owner != s->pid || !IsWindowVisible(window) || IsIconic(window) || !GetClassNameW(window, name, 16) || wcscmp(name, L"LWJGL"))
+        if (owner != s->pid || !IsWindowVisible(window) || IsIconic(window) || !LaunchShow::isGame(quintptr(window)))
             return TRUE;
         s->found = window;
         return FALSE;

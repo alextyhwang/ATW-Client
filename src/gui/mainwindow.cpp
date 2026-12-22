@@ -8,6 +8,7 @@
 #include <QCoreApplication>
 #include <QCursor>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QFileSystemModel>
 #include <QGuiApplication>
@@ -392,11 +393,12 @@ bool MainWindow::startLauncherHandoff() {
     }
     qint64 pid = 0;
     QStringList arguments;
-    // The animation belongs to 1.8.9, whose menu continues it. Old files of one would still speak here.
-    const bool classic = GameVersions::find(config.gameVersion).classic();
-    const bool shows = classic && LaunchShow::supported();
-    if (LaunchShow::supported())
-        LaunchShow::clear();
+    // The game's menu continues the animation, so a version with Lunar's own menus starts without.
+    // Old files of one would still speak here.
+    const GameVersions::Version& version = GameVersions::find(config.gameVersion);
+    const bool shows = version.hasMods() && LaunchShow::supported();
+    LaunchShow::clear();
+    doing.clear();
     if (shows) {
         const QRect f = globalFrame();
         arguments << QStringLiteral("--origin") << QStringLiteral("%1,%2,%3,%4").arg(f.x()).arg(f.y()).arg(f.width()).arg(f.height())
@@ -407,7 +409,7 @@ bool MainWindow::startLauncherHandoff() {
         showPending = status == AccountStore::LoadStatus::Ok
             || (status == AccountStore::LoadStatus::Locked ? AccountStore::rememberedPassword(saved.localId).isEmpty()
                                                            : !AccountStore::hasUsableLunarAccount())
-            || !Atw::Core::WeaveMods::missing(Atw::Core::WeaveMods::list()).isEmpty();
+            || (version.classic() && !Atw::Core::WeaveMods::missing(Atw::Core::WeaveMods::list()).isEmpty());
     }
     if (!QProcess::startDetached(launcher.absoluteFilePath(), arguments, root, &pid) || pid <= 0) {
         showPending = false;
@@ -433,6 +435,7 @@ void MainWindow::pollHandoff() {
     running = handoffPid > 0 && (::kill(pid_t(handoffPid), 0) == 0 || errno == EPERM);
 #endif
     if (running) {
+        tellDoing();
         // The closing animation ends on this button, so it says LAUNCH again by then.
         if (LaunchShow::supported() && LaunchShow::has("quit"))
             launchButton->setMode(LaunchButton::Mode::Launch);
@@ -475,7 +478,7 @@ void MainWindow::playShow(const QRect& frameRect) {
         painter.fillRect(button.adjusted(-2, 0, 2, 4), QColor(Color::Body));
         painter.fillRect(QRect(button.left() - 2, button.top(), button.width() + 4, Metrics::HeaderHeight - button.top()), QColor(Color::Frame));
     }
-    launchShow = new LaunchShow(LaunchShow::gameArea(config), {frameRect, button.translated(frameRect.topLeft()), panel});
+    launchShow = new LaunchShow(LaunchShow::gameArea(config), {frameRect, button.translated(frameRect.topLeft()), panel}, config.gameVersion);
     // This window stays where it is, unseen, and is there again behind the game.
     connect(launchShow, &LaunchShow::covered, this, [this]() { setWindowOpacity(0); });
     connect(launchShow, &LaunchShow::finished, this, [this]() {
@@ -484,14 +487,25 @@ void MainWindow::playShow(const QRect& frameRect) {
             showPending = true;
         if (config.closeOnLaunch && LaunchShow::has("drawn"))
             close();
-        else if (isVisible())
+        else if (isVisible()) {
             setWindowOpacity(1);
+            tellDoing(true);
+        }
         // Closed now or while the animation played: the music still has to fade.
         if (!isVisible())
             QTimer::singleShot(UiSounds::kFadeMs, qApp, &QCoreApplication::quit);
     });
     launchShow->open();
     UiSounds::playOpening(false);
+}
+
+void MainWindow::tellDoing(bool again) {
+    QFile file(LaunchShow::file("doing"));
+    const QString words = file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
+    if (words.isEmpty() || (words == doing && !again))
+        return;
+    doing = words;
+    showStatus(words, false, 10000);
 }
 
 void MainWindow::endHandoffTracking() {
