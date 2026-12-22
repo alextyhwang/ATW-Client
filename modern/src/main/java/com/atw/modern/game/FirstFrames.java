@@ -62,7 +62,7 @@ public final class FirstFrames {
     //#if MC >= 12105
     /** This picture is about to go to the window. */
     public static void cover(GpuTexture texture) {
-        if (over || com.atw.modern.menu.Menus.PLAIN) return;
+        if (over || com.atw.modern.menu.Menus.plain()) return;
         Atw.guard("First frames", () -> {
             if (!paint(texture.getWidth(0), texture.getHeight(0))) return;
             var encoder = RenderSystem.getDevice().createCommandEncoder();
@@ -76,7 +76,7 @@ public final class FirstFrames {
     //#else
     /** The game's picture, which is about to go to the window. */
     public static void cover(com.mojang.blaze3d.pipeline.RenderTarget target) {
-        if (over || com.atw.modern.menu.Menus.PLAIN || target != Mc.mc().getMainRenderTarget()) return;
+        if (over || com.atw.modern.menu.Menus.plain() || target != Mc.mc().getMainRenderTarget()) return;
         Atw.guard("First frames", () -> {
             if (!paint(target.width, target.height)) return;
             //#if MC >= 11700

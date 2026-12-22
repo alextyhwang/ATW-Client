@@ -15,7 +15,7 @@ import com.atw.rebrand.skin.PauseMenu;
 
 /** Puts our menus in the place of Minecraft's and Lunar's. */
 public final class Menus {
-    public static final boolean PLAIN = Boolean.getBoolean("atw.plainMenus");
+    private static final boolean PLAIN = Boolean.getBoolean("atw.plainMenus");
     private static Screen last, original;
     private static String home;
     /** Whether the Lunar page on screen was asked for, and whether a world was left since our menu was last shown. */

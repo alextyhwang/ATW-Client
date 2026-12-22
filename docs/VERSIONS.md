@@ -220,7 +220,7 @@ environment leaves the layers on.
 
 `modern/build.py --test` adds a driver (`modern/src/test`) that follows steps from the file in
 `-Datw.selftest`: press buttons by name, create a world, place players only this client sees,
-walk, draw a bow and report. `point`, `find`, `use`, `size`, `scale` and `reload` cover the menus. `-Datw.slowStart=MS` holds
+walk, draw a bow and report. `point`, `find`, `use`, `size`, `scale` and `loadpacks` cover the menus. `-Datw.slowStart=MS` holds
 every startup frame for pictures. The game answers on its log. From 26.3 the game drops key and mouse messages sent
 to a window without focus, so on a hidden desktop use the driver's `keyevent` and `clickat`. Test packages need an empty server
 list and volume 0. Settings copied from another package can name that package in
