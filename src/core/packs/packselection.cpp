@@ -14,6 +14,7 @@
 #include <QRegularExpression>
 #include <QSaveFile>
 
+#include "packbook.h"
 #include "packscanner.h"
 #include "packversion.h"
 
@@ -67,6 +68,19 @@ QByteArray jsonString(const QString& text) {
             result += char(c.unicode());
     }
     return result + '"';
+}
+
+// Newer games list their own packs too and write ours as "file/name".
+const QString kFile = QStringLiteral("file/");
+
+QStringList fileNames(const QStringList& entries) {
+    if (PackVersion::classic())
+        return entries;
+    QStringList names;
+    for (const QString& entry : entries)
+        if (entry.startsWith(kFile))
+            names << entry.mid(kFile.size());
+    return names;
 }
 
 QByteArray jsonList(const QStringList& names) {
@@ -210,9 +224,9 @@ PackSelection::Choice PackSelection::read(const QString& gameDir) {
     const Span packs = findLine(options, kPacks), incompatible = findLine(options, kIncompatible);
     choice.made = packs.start >= 0;
     if (choice.made)
-        choice.packs = parseList(options.mid(packs.start, packs.length));
+        choice.packs = fileNames(parseList(options.mid(packs.start, packs.length)));
     if (incompatible.start >= 0)
-        choice.incompatible = parseList(options.mid(incompatible.start, incompatible.length));
+        choice.incompatible = fileNames(parseList(options.mid(incompatible.start, incompatible.length)));
     return choice;
 }
 
@@ -222,10 +236,23 @@ bool PackSelection::write(const QString& gameDir, const Choice& choice, QString*
             *error = message;
         return false;
     };
-    const QByteArray packs = jsonList(choice.packs), incompatible = jsonList(choice.incompatible);
     QByteArray options, lunar;
     if (QFile::exists(optionsPath(gameDir)) && !readAll(optionsPath(gameDir), options))
         return fail(QStringLiteral("Couldn't read the game's options."));
+    // The game's own packs keep their place below ours.
+    auto entries = [&options](const QByteArray& name, const QStringList& files) {
+        if (PackVersion::classic())
+            return jsonList(files);
+        const Span span = findLine(options, name);
+        QStringList all;
+        for (const QString& entry : parseList(options.mid(qMax(0, span.start), span.length)))
+            if (!entry.startsWith(kFile))
+                all << entry;
+        for (const QString& file : files)
+            all << kFile + file;
+        return jsonList(all);
+    };
+    const QByteArray packs = entries(kPacks, choice.packs), incompatible = entries(kIncompatible, choice.incompatible);
     if (!QDir().mkpath(gameDir))
         return fail(QStringLiteral("Couldn't write to the game folder."));
     setLine(options, kPacks, packs);
@@ -352,7 +379,7 @@ void PackSelection::applyDefault(const QString& gameDir) {
         if (!PackReader::stat(pack))
             continue;
         PackReader::read(pack, 16);
-        if (!pack.listed || pack.format != PackVersion::current().format)
+        if (!pack.listed || !PackBook::compatible(pack))
             continue;
         Choice choice;
         choice.packs << name;

@@ -19,6 +19,8 @@
 #include <QUrl>
 #include <QVBoxLayout>
 
+#include "core/packs/packversion.h"
+#include "core/versions/gameversions.h"
 #include "gui/style/atwtheme.h"
 #include "gui/widgets/widgetutils.h"
 #include "util/fs.h"
@@ -32,7 +34,7 @@ PacksPage::PacksPage(Config& config, QWidget* parent) : ConfigurationPage(config
     connect(search, &QLineEdit::textChanged, this, &PacksPage::showRows);
     QHBoxLayout* header = new QHBoxLayout();
     header->setContentsMargins(0, 0, 0, 0);
-    header->addWidget(WidgetUtils::rowLabel(QStringLiteral("Resource packs"), AtwTheme::Metrics::LabelBlock));
+    header->addWidget(heading = WidgetUtils::rowLabel(QStringLiteral("Resource packs"), AtwTheme::Metrics::LabelBlock));
     header->addStretch();
     header->addWidget(search);
 
@@ -76,13 +78,16 @@ PacksPage::PacksPage(Config& config, QWidget* parent) : ConfigurationPage(config
 }
 
 QString PacksPage::gameDir() const {
-    return QDir::cleanPath(config.useCustomMinecraftDir ? config.customMinecraftDir : FS::getMinecraftDirectory());
+    return QDir::cleanPath(GameVersions::gameDirectory(config));
 }
 
 void PacksPage::showEvent(QShowEvent* event) {
     ConfigurationPage::showEvent(event);
     if (event->spontaneous())
         return;
+    // Each version has its own folder, list and idea of which packs fit.
+    PackVersion::setCurrent(config.gameVersion);
+    heading->setText(QStringLiteral("Packs for ") + PackVersion::current().name);
     checkGame();
     gameTimer->start();
     if (!running)

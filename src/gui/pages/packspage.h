@@ -46,6 +46,7 @@ private:
     PackList* list;
     QLineEdit* search;
     QLabel* status;
+    QLabel* heading;
     QTimer* gameTimer;
 
     PackScanner scanner;

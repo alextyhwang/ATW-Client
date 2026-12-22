@@ -29,6 +29,7 @@
 #include "config/accentsetting.h"
 #include "core/mods/weavemods.h"
 #include "core/packs/packselection.h"
+#include "core/versions/gameversions.h"
 #include "util/fs.h"
 #include "util/utils.h"
 #include "util/nativeinspection.h"
@@ -50,10 +51,9 @@ static QString gameIconPath(const QString& extension, const QString& fallback) {
 
 #ifdef Q_OS_WIN
 namespace {
-constexpr wchar_t kMinecraftWindowTitle[] = L"ATW Client 1.8.9";
-
 struct MinecraftWindowBrandingContext {
     DWORD pid = 0;
+    std::wstring title;
     HICON largeIcon = nullptr;
     HICON smallIcon = nullptr;
 
@@ -114,7 +114,7 @@ bool applyMinecraftWindowBranding(const std::shared_ptr<MinecraftWindowBrandingC
             return TRUE;
 
         enumContext->foundWindow = true;
-        SetWindowTextW(hwnd, kMinecraftWindowTitle);
+        SetWindowTextW(hwnd, enumContext->branding->title.c_str());
         if (enumContext->branding->largeIcon && enumContext->branding->smallIcon) {
             SendMessageW(hwnd, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(enumContext->branding->largeIcon));
             SendMessageW(hwnd, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(enumContext->branding->smallIcon));
@@ -607,12 +607,18 @@ bool OfflineLauncher::launch() {
         emit error("No version selected!\nDo you have lunar installed?");
         return false;
     }
-    if (config.gameVersion != QStringLiteral("1.8.9")) {
-        emit error("This ATW build supports Minecraft 1.8.9 only.");
-        return false;
-    }
     if (isProcessRunning()) {
         emit error("Game is already running.");
+        return false;
+    }
+    if (!GameVersions::find(config.gameVersion).classic()) {
+        Account account;
+        if (!offlineMode)
+            loadActiveAccount(account.accessToken, account.username, account.uuid, account.userProperties);
+        return launchModern(account);
+    }
+    if (config.gameVersion != QLatin1String(GameVersions::kClassic)) {
+        emit error("Minecraft " + config.gameVersion + " is not in this package.");
         return false;
     }
 #ifdef Q_OS_MACOS
@@ -1180,6 +1186,7 @@ void OfflineLauncher::scheduleMinecraftWindowIcon(qint64 pid) {
 
     auto context = std::make_shared<MinecraftWindowBrandingContext>();
     context->pid = static_cast<DWORD>(pid);
+    context->title = QStringLiteral("ATW Client %1").arg(config.gameVersion).toStdWString();
     context->loadIcons(AccentSetting::current());
 
     applyMinecraftWindowBranding(context);

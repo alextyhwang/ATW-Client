@@ -25,6 +25,8 @@
 #include "auth/passworddialog.h"
 #include "auth/signindialog.h"
 #include "config/config.h"
+#include "core/packs/packversion.h"
+#include "core/versions/gameversions.h"
 #include "core/mods/weavemods.h"
 #include "core/packs/packservice.h"
 #include "launch/closefade.h"
@@ -470,6 +472,11 @@ int main(int argc, char *argv[]) {
         QCoreApplication::translate("xmxOverride", "memory in megabytes"));
     parser.addOption(xmxOption);
 
+    QCommandLineOption versionOption("game-version",
+        QCoreApplication::translate("gameVersion", "Start this Minecraft version instead of the chosen one"),
+        QStringLiteral("version"));
+    parser.addOption(versionOption);
+
     QCommandLineOption offlineOption("offline",
         QCoreApplication::translate("offline", "Start offline without signing in"));
     parser.addOption(offlineOption);
@@ -536,7 +543,11 @@ int main(int argc, char *argv[]) {
     if (parser.isSet(showOption))
         return runShow(app, config, rectFrom(parser.value(showOption)), parser.value(ownerOption).toLongLong());
 
-    config.gameVersion = QStringLiteral("1.8.9");
+    if (parser.isSet(versionOption))
+        config.gameVersion = parser.value(versionOption);
+    // The opening animation, the closing one and the Weave checks belong to 1.8.9's own mods.
+    const bool classic = GameVersions::find(config.gameVersion).classic();
+    PackVersion::setCurrent(config.gameVersion);
     config.modLoader = QStringLiteral("Optifine");
     config.keepMemorySame = true;
     // The game needs its mods, so Weave is not a choice.
@@ -556,7 +567,7 @@ int main(int argc, char *argv[]) {
     });
 
     // The launcher window plays the opening itself; a desktop start gets a helper.
-    const bool shows = LaunchShow::supported();
+    const bool shows = classic && LaunchShow::supported();
     const bool fromLauncher = parser.isSet(originOption);
     const QRect origin = fromLauncher ? rectFrom(parser.value(originOption)) : LaunchShow::iconAtPointer().frame;
     QProcess helper;
@@ -593,7 +604,7 @@ int main(int argc, char *argv[]) {
             LaunchShow::put("pid", QByteArray::number(launcher.pid()));
     };
     QObject::connect(&launcher, &OfflineLauncher::processFinished, &app, [&]() {
-        if (!retried && running.elapsed() < 30000 && stoppedInWeaveStartup()) {
+        if (!retried && classic && running.elapsed() < 30000 && stoppedInWeaveStartup()) {
             retried = true;
             QFile::remove(LaunchShow::file("pid"));
             if (launcher.launch()) {
@@ -655,7 +666,7 @@ int main(int argc, char *argv[]) {
     });
     QObject::connect(&gate, &AccountGate::cancelled, &app, &QCoreApplication::quit);
     QTimer::singleShot(0, &app, [&]() {
-        const QStringList missing = Atw::Core::WeaveMods::missing(Atw::Core::WeaveMods::list());
+        const QStringList missing = classic ? Atw::Core::WeaveMods::missing(Atw::Core::WeaveMods::list()) : QStringList();
         if (!missing.isEmpty()) {
             if (shows)
                 LaunchShow::put("stop");

@@ -80,6 +80,7 @@ public final class Driver implements Runnable {
             case "buttons": say("buttons " + buttons()); break;
             case "screen": say("screen " + (Mc.screen() == null ? "none" : Mc.screen().getClass().getName() + " \"" + Mc.screen().getTitle().getString() + "\"")); break;
             case "close": Mc.open(null); break;
+            case "inside": inside(Mc.screen(), 0); break;
             case "pause": Mc.mc().pauseGame(false); break;
             case "server": server(with); break;
             case "cmd": chat(with); break;
@@ -106,6 +107,19 @@ public final class Driver implements Runnable {
             }
             case "quit": Mc.mc().stop(); break;
             default: say("unknown " + what);
+        }
+    }
+
+    private static void inside(Object from, int depth) throws Exception {
+        for (Class<?> type = from.getClass(); type != null && type.getName().startsWith("com.moonsworth"); type = type.getSuperclass()) {
+            say("  ".repeat(depth) + "class " + type.getName() + " implements " + java.util.Arrays.stream(type.getInterfaces()).map(Class::getName).toList());
+            for (var f : type.getDeclaredFields()) {
+                f.setAccessible(true);
+                Object value = java.lang.reflect.Modifier.isStatic(f.getModifiers()) ? "static" : f.get(from);
+                String text = String.valueOf(value);
+                say("  ".repeat(depth) + "  " + f.getName() + " = " + (value == null ? "null" : value.getClass().getName()) + " " + text.substring(0, Math.min(90, text.length())));
+                if (depth < 1 && value != null && value.getClass().getName().startsWith("com.moonsworth") && value != from) inside(value, depth + 1);
+            }
         }
     }
 

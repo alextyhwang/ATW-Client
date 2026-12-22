@@ -14,10 +14,13 @@ public final class PauseMenu extends AtwScreen {
     }
 
     private void leave() {
-        if (!Menus.press(original, "menu.returnToMenu", "menu.disconnect")) {
-            System.setProperty("atw.pauseFallback", "true");
-            Mc.open(original);
-        }
+        // Its buttons exist once it knows the size of the window. It is never shown.
+        //#if MC >= 12111
+        original.init(Canvas.width(), Canvas.height());
+        //#else
+        original.init(Mc.mc(), Canvas.width(), Canvas.height());
+        //#endif
+        if (!Menus.press(original, "menu.returnToMenu", "menu.disconnect")) Menus.showOriginal(original);
     }
 
     @Override

@@ -1,0 +1,212 @@
+//
+// Starting every version but 1.8.9: current Lunar files as they are, with our mod in the
+// game's own mods folder, where Lunar's Fabric loader picks it up.
+//
+
+#include "offlinelauncher.h"
+
+#include <QCoreApplication>
+#include <QCryptographicHash>
+#include <QDir>
+#include <QDirIterator>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QRegularExpression>
+#include <QSaveFile>
+#include <QUuid>
+
+#include "core/packs/packselection.h"
+#include "core/versions/gameversions.h"
+#include "util/fs.h"
+
+#ifdef Q_OS_WIN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
+namespace {
+QByteArray sha1(const QString& path) {
+    QFile file(path);
+    QCryptographicHash hash(QCryptographicHash::Sha1);
+    return file.open(QIODevice::ReadOnly) && hash.addData(&file) ? hash.result() : QByteArray();
+}
+
+// Our files in the mods folder. Mods the player added stay; an older ATW or Fabric API goes.
+bool placeMods(const GameVersions::Version& version, const QString& folder, QString* error) {
+    const QString source = FS::combinePaths(FS::getPackageRoot(), QStringLiteral("versions/mods"));
+    if (!QDir().mkpath(folder)) {
+        *error = QStringLiteral("Extract ATW into a writable folder. Cannot create: ") + folder;
+        return false;
+    }
+    const QStringList present = QDir(folder).entryList({QStringLiteral("ATW-*.jar"), QStringLiteral("fabric-api-*.jar")}, QDir::Files);
+    for (const QString& name : present)
+        if (!version.mods.contains(name))
+            QFile::remove(FS::combinePaths(folder, name));
+    for (const QString& name : version.mods) {
+        const QString from = FS::combinePaths(source, name), to = FS::combinePaths(folder, name);
+        if (QFileInfo(to).size() == QFileInfo(from).size() && sha1(to) == sha1(from))
+            continue;
+        QFile::remove(to);
+        if (!QFile::copy(from, to)) {
+            *error = QStringLiteral("Couldn't put the ATW mods into ") + QDir::toNativeSeparators(folder);
+            return false;
+        }
+    }
+    return true;
+}
+
+// A new version starts with the frame limit and window mode of the launcher's settings.
+void firstOptions(const QString& gameDir, int maxFps) {
+    const QString path = FS::combinePaths(gameDir, QStringLiteral("options.txt"));
+    if (QFileInfo::exists(path))
+        return;
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly))
+        return;
+    file.write("maxFps:" + QByteArray::number(qBound(10, maxFps, 260)) + "\nenableVsync:false\nonboardAccessibility:false\n");
+    file.commit();
+}
+
+// Lunar counts installations. This number belongs to the package folder and says nothing about the PC.
+QString installationId() {
+    QFile file(FS::combinePaths(GameVersions::lunarDirectory(), QStringLiteral("atw-installation")));
+    if (file.open(QIODevice::ReadOnly)) {
+        const QString known = QString::fromLatin1(file.readAll()).trimmed();
+        if (!QUuid(known).isNull())
+            return known;
+        file.close();
+    }
+    const QString fresh = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    if (file.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        file.write(fresh.toLatin1());
+    return fresh;
+}
+
+// Flags that name a collector or its sizes were chosen for 1.8.9's Java and stop newer ones from starting.
+QStringList portableArgs(const QStringList& args) {
+    QStringList kept;
+    for (const QString& arg : args)
+        if (arg.startsWith(QStringLiteral("-D")) || arg.startsWith(QStringLiteral("-Xlog:gc")) || arg.startsWith(QStringLiteral("-XX:NativeMemoryTracking")))
+            kept << arg;
+    return kept;
+}
+
+// Java reads long command lines from a file. The account is not in it.
+QString quoted(QString arg) {
+    return QLatin1Char('"') + arg.replace(QLatin1Char('\\'), QLatin1String("\\\\")).replace(QLatin1Char('"'), QLatin1String("\\\"")) + QLatin1Char('"');
+}
+}
+
+bool OfflineLauncher::launchModern(const Account& account) {
+#ifndef Q_OS_WIN
+    Q_UNUSED(account);
+    emit error(QStringLiteral("Only Minecraft 1.8.9 starts on this system."));
+    return false;
+#else
+    const GameVersions::Version& version = GameVersions::find(config.gameVersion);
+    const QString root = FS::getPackageRoot(), lunar = GameVersions::lunarDirectory(), files = FS::combinePaths(lunar, QStringLiteral("offline/multiver"));
+    const QString gameDir = GameVersions::gameDirectory(config, version), home = FS::combinePaths(root, QStringLiteral("data/home"));
+    const QString temp = FS::combinePaths(root, QStringLiteral("data/tmp")), logs = FS::getLunarLogsPath();
+    QString problem = GameVersions::problem(version);
+    for (const QString& folder : {gameDir, home, temp, logs, home + QStringLiteral("/AppData/Roaming"), home + QStringLiteral("/AppData/Local")})
+        if (problem.isEmpty() && !QDir().mkpath(folder))
+            problem = QStringLiteral("Extract ATW into a writable folder. Cannot create: ") + folder;
+    if (problem.isEmpty())
+        placeMods(version, FS::combinePaths(gameDir, QStringLiteral("mods")), &problem);
+    const QString bin = FS::combinePaths(root, version.java, QStringLiteral("bin"));
+    QString java = FS::combinePaths(bin, QStringLiteral("ATW Client.exe"));
+    if (!QFileInfo::exists(java))
+        java = FS::combinePaths(bin, QStringLiteral("javaw.exe"));
+    if (problem.isEmpty() && !QFileInfo::exists(java))
+        problem = QStringLiteral("Java for Minecraft %1 is missing from this package.").arg(version.id);
+    if (!problem.isEmpty()) {
+        emit error(problem);
+        return false;
+    }
+    firstOptions(gameDir, config.maxFps);
+    PackSelection::applyDefault(gameDir);
+
+    const QString natives = FS::combinePaths(files, QStringLiteral("natives"), version.natives);
+    QStringList classPath;
+    for (const QString& name : version.classPath)
+        classPath << QDir::toNativeSeparators(FS::combinePaths(files, name));
+    QStringList args = version.jvm;
+    args << portableArgs(sanitizeJvmArgs(QProcess::splitCommand(config.jvmArgs)))
+         << QStringLiteral("-Xmx%1m").arg(config.maximumMemory)
+         << "-Dlunar.dataDir=" + lunar << "-Djava.library.path=" + natives
+         << "-Duser.home=" + home << "-Djava.io.tmpdir=" + temp
+         << QStringLiteral("-Dichor.usingIsolatedProfiles=true") << QStringLiteral("-Dichor.fabric.versionedModDirs=false")
+         << "-Dichor.fabric.localModPath=" + FS::combinePaths(gameDir, QStringLiteral("mods"))
+         << "-Datw.theme.file=" + FS::combinePaths(root, QStringLiteral("config/theme.json"))
+         << "-Datw.launcher=" + QCoreApplication::applicationFilePath();
+    args << QStringLiteral("-cp") << classPath.join(QLatin1Char(';')) << version.mainClass
+         << "--version" << version.id << "--launcherVersion" << "3.8.10" << "--launcherFeatureFlags" << "[]"
+         << "--installationId" << installationId() << "--launchId" << QUuid::createUuid().toString(QUuid::WithoutBraces)
+         << "--assetIndex" << version.assetIndex << "--gameDir" << gameDir
+         << "--assetsDir" << FS::combinePaths(lunar, QStringLiteral("shared/assets")) << "--texturesDir" << FS::combinePaths(lunar, QStringLiteral("textures"))
+         << "--uiDir" << FS::combinePaths(lunar, QStringLiteral("ui"), version.ui) << "--webosrDir" << natives
+         << "--workingDirectory" << "." << "--classpathDir" << files
+         << "--ichorClassPath" << version.classPath.join(QLatin1Char(',')) << "--ichorExternalFiles" << version.externalFiles.join(QLatin1Char(','));
+    const QString argsPath = FS::combinePaths(temp, QStringLiteral("java-args.txt"));
+    QSaveFile argsFile(argsPath);
+    QStringList lines;
+    for (const QString& arg : args)
+        lines << quoted(arg);
+    // Java 18 and newer read this file as UTF-8, Java 17 in the system's code page.
+    const QString text = lines.join(QLatin1Char('\n'));
+    const bool old = version.java.endsWith(QStringLiteral("java-17"));
+    if (!argsFile.open(QIODevice::WriteOnly) || argsFile.write(old ? text.toLocal8Bit() : text.toUtf8()) < 0 || !argsFile.commit()) {
+        emit error(QStringLiteral("Extract ATW into a writable folder. Cannot write: ") + argsPath);
+        return false;
+    }
+
+    const QSize window = gameWindowSize(config);
+    QStringList command{QLatin1Char('@') + argsPath, "--width", QString::number(window.width()), "--height", QString::number(window.height()),
+                        "--accessToken", account.accessToken.isEmpty() ? QStringLiteral("0") : account.accessToken,
+                        "--userProperties", account.userProperties.isEmpty() ? QStringLiteral("{}") : account.userProperties};
+    if (!account.username.isEmpty())
+        command << "--username" << account.username;
+    if (!account.uuid.isEmpty())
+        command << "--uuid" << account.uuid;
+    if (config.joinServerOnLaunch)
+        command << "--server" << config.serverIp;
+
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    for (const char* name : {"JAVA_OPTS", "_JAVA_OPTS", "JAVA_OPTIONS", "_JAVA_OPTIONS", "JAVA_TOOL_OPTIONS", "_JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JDK_JAVA_OPTIONS"})
+        env.remove(QString::fromLatin1(name));
+    env.insert("USERPROFILE", QDir::toNativeSeparators(home));
+    env.insert("HOME", QDir::toNativeSeparators(home));
+    env.insert("APPDATA", QDir::toNativeSeparators(home + "/AppData/Roaming"));
+    env.insert("LOCALAPPDATA", QDir::toNativeSeparators(home + "/AppData/Local"));
+    env.insert("TEMP", QDir::toNativeSeparators(temp));
+    env.insert("TMP", QDir::toNativeSeparators(temp));
+
+    process = new QProcess(qApp);
+    connect(process, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this, &OfflineLauncher::onProcessFinished);
+    process->setProgram(java);
+    process->setArguments(command);
+    process->setProcessEnvironment(env);
+    process->setWorkingDirectory(files);
+    process->setStandardInputFile(QProcess::nullDevice());
+    process->setStandardOutputFile(FS::combinePaths(logs, QStringLiteral("renderer.log")), QIODevice::Truncate);
+    process->setStandardErrorFile(FS::combinePaths(logs, QStringLiteral("main.log")), QIODevice::Truncate);
+    process->setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments* arguments) {
+        arguments->flags |= DETACHED_PROCESS;   // the game stays when the launcher closes
+    });
+    process->start();
+    if (!process->waitForStarted(5000)) {
+        emit error("Failed to start process: " + process->errorString());
+        process->deleteLater();
+        process = nullptr;
+        return false;
+    }
+    launchedPid = process->processId();
+    scheduleMinecraftWindowIcon(launchedPid);
+    emit processStarted();
+    return true;
+#endif
+}

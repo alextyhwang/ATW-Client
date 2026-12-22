@@ -18,7 +18,9 @@
 #include <io.h>
 #endif
 
+#include "core/versions/gameversions.h"
 #include "packbook.h"
+#include "packversion.h"
 #include "util/fs.h"
 
 namespace {
@@ -52,6 +54,8 @@ public:
 
 private:
     void open(const QJsonObject& order) {
+        // Only games newer than 1.8.9 say which they are.
+        PackVersion::setCurrent(order["version"].toString(QString::fromLatin1(GameVersions::kClassic)));
         const QString dir = QDir::cleanPath(QDir::fromNativeSeparators(order["game"].toString()));
         if (dir != book.gameDir) {
             book.catalog.clear();

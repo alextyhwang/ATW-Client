@@ -32,6 +32,7 @@ protected:
     void dragEnterEvent(QDragEnterEvent* event) override;
     void dropEvent(QDropEvent* event) override;
     void hideEvent(QHideEvent* event) override;
+    void showEvent(QShowEvent* event) override;
 
 private:
     struct Row {
@@ -43,6 +44,9 @@ private:
 
     QWidget* createMain();
     QWidget* createOthers();
+    // Versions other than 1.8.9: one ATW mod holds all of them, so this only tells what works.
+    QWidget* createModern();
+    void showModern();
     void showOthers(bool others);
     void addMods(const QStringList& files);
     void refresh();
@@ -51,6 +55,9 @@ private:
 
     QWidget* mainView;
     QWidget* othersView;
+    QWidget* modernView;
+    QLabel* modernHeading;
+    QList<QLabel*> modernLines;
     QList<Row> rows;
     QLabel* hint;
     QLabel* othersCount;

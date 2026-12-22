@@ -45,7 +45,10 @@ private:
     static QStringList sanitizeJvmArgs(const QStringList& args, QStringList* removedArgs = nullptr);
     static void sanitizeMinecraftOptions(const QString& gameDir, int maxFps);
     static bool isPidRunning(qint64 pid);
-    static void scheduleMinecraftWindowIcon(qint64 pid);
+    void scheduleMinecraftWindowIcon(qint64 pid);
+    struct Account { QString accessToken, username, uuid, userProperties; };
+    // Every version but 1.8.9, in modernlaunch.cpp.
+    bool launchModern(const Account& account);
 
     QProcess* process = nullptr;
     qint64 launchedPid = 0;

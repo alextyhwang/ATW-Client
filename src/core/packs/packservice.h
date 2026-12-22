@@ -4,7 +4,7 @@
 // and loads the packs; finding, sorting, wording and adding them happens here, by the same
 // code as in the launcher. Ends when the game closes the input.
 //
-// In   open {game, packs, incompatible}   the game folder and the list it uses now; also looks again
+// In   open {game, packs, incompatible, version}   the game folder and the list it uses now; also looks again
 //      find {text}                        search
 //      use {key} / remove {name} / move {name, up}
 // Out  icon {icon, png}                   once for each icon, before the first row that shows it

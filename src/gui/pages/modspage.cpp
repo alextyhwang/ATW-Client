@@ -8,8 +8,10 @@
 #include "gui/style/atwtheme.h"
 #include "gui/widgets/pixeltoggle.h"
 #include "gui/widgets/widgetutils.h"
+#include "core/versions/gameversions.h"
 #include "util/fs.h"
 
+#include <QVersionNumber>
 #include <QDesktopServices>
 #include <QDir>
 #include <QDragEnterEvent>
@@ -69,8 +71,10 @@ ModsPage::ModsPage(Config& config, QWidget* parent) : ConfigurationPage(config, 
     layout->setSpacing(8);
     layout->addWidget(mainView = createMain(), 1);
     layout->addWidget(othersView = createOthers(), 1);
+    layout->addWidget(modernView = createModern(), 1);
     layout->addWidget(notice);
     othersView->hide();
+    modernView->hide();
     setAcceptDrops(true);
 
     // Follow changes made in the folder itself, once a copy has settled.
@@ -146,6 +150,78 @@ QWidget* ModsPage::createMain() {
     others->addWidget(manage);
     layout->addLayout(others);
     return view;
+}
+
+QWidget* ModsPage::createModern() {
+    QWidget* view = new QWidget();
+    QVBoxLayout* layout = new QVBoxLayout(view);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
+    layout->addWidget(modernHeading = WidgetUtils::rowLabel(QString(), AtwTheme::Metrics::LabelBlock));
+    layout->addSpacing(8);
+    const struct { const char* icon; const char* name; } mods[] = {
+        {"atw-overlay", "Overlay"}, {"atw-levelhead", "Level Head"}, {"atw-safe-walk", "Safe Walk"}, {"nohitdelay", "No Hit Delay"},
+        {"rawinput", "Raw Input"}, {"atw-render-boost", "Render Boost"}, {"atw-audio-follow", "Audio Follow"},
+    };
+    for (const auto& mod : mods) {
+        QLabel* icon = new QLabel();
+        icon->setFixedSize(30, 30);
+        icon->setPixmap(QPixmap(QStringLiteral(":/res/mod-icons/%1.png").arg(QLatin1String(mod.icon))).scaled(30, 30, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+        QVBoxLayout* words = new QVBoxLayout();
+        words->setContentsMargins(0, 0, 0, 0);
+        words->setSpacing(3);
+        words->addStretch();
+        words->addWidget(text(QLatin1String(mod.name), "modName"));
+        QLabel* line = text(QString(), "setupStatus");
+        words->addWidget(line);
+        words->addStretch();
+        modernLines << line;
+        QHBoxLayout* row = new QHBoxLayout();
+        row->setContentsMargins(0, 0, 0, 0);
+        row->setSpacing(14);
+        row->addWidget(icon);
+        row->addLayout(words, 1);
+        layout->addLayout(row, 1);
+    }
+    layout->addSpacing(8);
+    QPushButton* folder = new QPushButton(QStringLiteral("Open Mods Folder"));
+    folder->setCursor(Qt::PointingHandCursor);
+    folder->setToolTip(QStringLiteral("Fabric mods you add there load with this version"));
+    connect(folder, &QPushButton::clicked, this, [this]() {
+        const QString path = FS::combinePaths(GameVersions::gameDirectory(config), QStringLiteral("mods"));
+        QDir().mkpath(path);
+        QDesktopServices::openUrl(QUrl::fromLocalFile(path));
+    });
+    QHBoxLayout* footer = new QHBoxLayout();
+    footer->setContentsMargins(0, 0, 0, 0);
+    footer->addWidget(text(QStringLiteral("Settings are in the game: ATW Options"), "setupStatus"), 1);
+    footer->addWidget(folder);
+    layout->addLayout(footer);
+    return view;
+}
+
+void ModsPage::showModern() {
+    const GameVersions::Version& version = GameVersions::find(config.gameVersion);
+    modernView->setVisible(!version.classic());
+    mainView->setVisible(version.classic());
+    othersView->hide();
+    notice->setVisible(version.classic() && !notice->text().isEmpty());
+    if (version.classic())
+        return;
+    modernHeading->setText(QStringLiteral("ATW mods in Minecraft ") + version.id);
+    const QVersionNumber number = QVersionNumber::fromString(version.id);
+    // The same words as in the game's own list, modern/src/main/java/com/atw/modern/ModList.java.
+    const QString works = QStringLiteral("Works on this version");
+    QStringList states{works, works, works, works, QStringLiteral("Built into Minecraft since 1.13"), QStringLiteral("Not available: it speeds up 1.8.9's own renderer"),
+                       number >= QVersionNumber(1, 18) ? QStringLiteral("Built into Minecraft since 1.18") : QStringLiteral("Not available on this version")};
+    for (int i = 0; i < modernLines.size(); ++i)
+        modernLines[i]->setText(version.hasMods() ? states[i] : QStringLiteral("Not made for this version"));
+}
+
+void ModsPage::showEvent(QShowEvent* event) {
+    ConfigurationPage::showEvent(event);
+    if (!event->spontaneous())
+        showModern();
 }
 
 QWidget* ModsPage::createOthers() {
@@ -248,8 +324,7 @@ void ModsPage::hideEvent(QHideEvent* event) {
     ConfigurationPage::hideEvent(event);
     if (event->spontaneous())   // minimized, not another tab
         return;
-    mainView->show();
-    othersView->hide();
+    showModern();
 }
 
 void ModsPage::addMods(const QStringList& files) {
@@ -272,6 +347,8 @@ void ModsPage::dragEnterEvent(QDragEnterEvent* event) {
 
 void ModsPage::dropEvent(QDropEvent* event) {
     event->acceptProposedAction();
+    if (!GameVersions::find(config.gameVersion).classic())
+        return;   // these are Weave mods
     showOthers(true);
     addMods(jars(event->mimeData()));
 }

@@ -13,6 +13,8 @@
 #include "configurationpage.h"
 #include "gui/widgets/filechooser.h"
 
+class QComboBox;
+
 class GamePage : public ConfigurationPage{
 Q_OBJECT
 public:
@@ -28,8 +30,15 @@ public:
 
 signals:
     void accentSaveFailed();
+    void versionPicked();
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
+    void showVersion();
+
+    QComboBox* version;
     QSlider* memorySlider;
     int memoryNotch = 0;
     FileChooser* jrePath;

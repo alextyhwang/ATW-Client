@@ -1,5 +1,7 @@
 #include "packversion.h"
 
+#include "core/versions/gameversions.h"
+
 namespace {
 struct Release {
     int format;
@@ -16,7 +18,7 @@ const Release kReleases[] = {
     {18, "1.20.2", "1.20.2"},  {22, "1.20.3", "1.20.4"},  {32, "1.20.5", "1.20.6"}, {34, "1.21", "1.21.1"},
     {42, "1.21.2", "1.21.3"},  {46, "1.21.4", "1.21.4"},  {55, "1.21.5", "1.21.5"}, {63, "1.21.6", "1.21.6"},
     {64, "1.21.7", "1.21.8"},  {69, "1.21.9", "1.21.10"}, {75, "1.21.11", "1.21.11"}, {84, "26.1", "26.1.2"},
-    {88, "26.2", "26.2"},      {97, "26.3", "26.3"},
+    {88, "26.2", "26.2"},      {97, "26.3", "26.3"},      {104, "26.4", "26.4.1"},
 };
 
 const Release* releaseFor(int format) {
@@ -27,13 +29,21 @@ const Release* releaseFor(int format) {
 }
 }
 
-const QVector<PackVersion::Game>& PackVersion::gameVersions() {
-    static const QVector<Game> games{{QStringLiteral("1.8.9"), 1}};
-    return games;
+namespace {
+PackVersion::Game chosen{QString::fromLatin1(GameVersions::kClassic), 1};
 }
 
 const PackVersion::Game& PackVersion::current() {
-    return gameVersions().first();
+    return chosen;
+}
+
+void PackVersion::setCurrent(const QString& version) {
+    const GameVersions::Version& game = GameVersions::find(version);
+    chosen = {game.id, game.packFormat};
+}
+
+bool PackVersion::classic() {
+    return chosen.name == QLatin1String(GameVersions::kClassic);
 }
 
 QString PackVersion::describe(int minFormat, int maxFormat) {

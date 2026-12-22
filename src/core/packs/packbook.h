@@ -56,8 +56,8 @@ public:
 
     QVector<PackRow> rows(const QString& search) const;
     QString searchHint() const;
-    // 1.8.9 looks at pack_format alone and drops any other number from its list, unless
-    // the pack is also named as knowingly incompatible.
+    // 1.8.9 looks at pack_format alone, newer versions at the whole range. A pack that does not
+    // fit leaves the game's list unless it is also named as knowingly incompatible.
     static bool compatible(const PackInfo& pack);
     // A pack that was just put into the game's folder.
     void addInstalled(const PackInfo& pack, const QString& name);

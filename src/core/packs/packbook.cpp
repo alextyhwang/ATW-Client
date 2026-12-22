@@ -180,7 +180,8 @@ QString PackBook::searchHint() const {
 }
 
 bool PackBook::compatible(const PackInfo& pack) {
-    return pack.format == PackVersion::current().format;
+    const int game = PackVersion::current().format;
+    return PackVersion::classic() ? pack.format == game : pack.fits(game);
 }
 
 void PackBook::addInstalled(const PackInfo& pack, const QString& name) {

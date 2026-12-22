@@ -32,6 +32,7 @@
 #include "auth/accountstore.h"
 #include "buildconfig.h"
 #include "config/accentsetting.h"
+#include "core/versions/gameversions.h"
 #include "core/mods/weavemods.h"
 #include "gui/style/atwtheme.h"
 #include "core/look/facestore.h"
@@ -329,7 +330,7 @@ void MainWindow::launchOrEndProcess() {
         return;
     }
     launchButton->setMode(LaunchButton::Mode::Busy);
-    showStatus(QStringLiteral("Starting ATW Client..."));
+    showStatus(QStringLiteral("Starting Minecraft %1...").arg(config.gameVersion));
     handoffTimer->start();
     // atw-launch writes the same package logs this window shows.
     if (logsPage)
@@ -391,9 +392,12 @@ bool MainWindow::startLauncherHandoff() {
     }
     qint64 pid = 0;
     QStringList arguments;
-    const bool shows = LaunchShow::supported();
-    if (shows) {
+    // The animation belongs to 1.8.9, whose menu continues it. Old files of one would still speak here.
+    const bool classic = GameVersions::find(config.gameVersion).classic();
+    const bool shows = classic && LaunchShow::supported();
+    if (LaunchShow::supported())
         LaunchShow::clear();
+    if (shows) {
         const QRect f = globalFrame();
         arguments << QStringLiteral("--origin") << QStringLiteral("%1,%2,%3,%4").arg(f.x()).arg(f.y()).arg(f.width()).arg(f.height())
                   << QStringLiteral("--launcher-window") << QString::number(quintptr(winId()));
@@ -518,7 +522,6 @@ void MainWindow::apply() {
     for(ConfigurationPage *page : pages) {
         page->apply();
     }
-    config.gameVersion = QStringLiteral("1.8.9");
     config.modLoader = QStringLiteral("Optifine");
 }
 
