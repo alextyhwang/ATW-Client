@@ -21,7 +21,7 @@ QVariant GameModsModel::data(const QModelIndex& index, int role) const {
     const GameMods::Entry& mod = mods[index.row()];
     switch (role) {
         case Qt::DisplayRole:
-            return mod.speed ? mod.name + QStringLiteral(" (speed mod)") : mod.name;
+            return mod.speed ? mod.name : mod.name + QStringLiteral(" (added by you)");
         case Qt::ToolTipRole:
             return mod.present ? mod.file : mod.on ? QStringLiteral("Downloads at the next start") : QStringLiteral("Not downloaded while it is off");
         case Qt::CheckStateRole:

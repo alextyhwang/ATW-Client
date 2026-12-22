@@ -308,7 +308,10 @@ int runAuthSelfTest(QApplication& app, const QString& clientId) {
 int runAccountStoreSelfTest() {
     QTextStream out(stdout);
     const QString lunarPath = FS::getLunarAccountsPath();
-    if (QFile::exists(AccountStore::accountFilePath()) || QFile::exists(lunarPath)) {
+    // The Lunar of the other versions has a file of its own, which has to say the same all along.
+    QDir().mkpath(FS::combinePaths(FS::getPackageRoot(), QStringLiteral("data/lunar")));
+    const QString newerPath = FS::getAllLunarAccountsPaths().last();
+    if (QFile::exists(AccountStore::accountFilePath()) || QFile::exists(lunarPath) || QFile::exists(newerPath)) {
         out << "Refusing: account files already exist here." << Qt::endl;
         return 2;
     }
@@ -320,6 +323,11 @@ int runAccountStoreSelfTest() {
     auto readAll = [](const QString& path) {
         QFile file(path);
         return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+
+    auto alike = [&]() {
+        const QJsonObject one = QJsonDocument::fromJson(readAll(lunarPath)).object(), two = QJsonDocument::fromJson(readAll(newerPath)).object();
+        return newerPath != lunarPath && !two.isEmpty() && one["accounts"] == two["accounts"] && one["activeAccountLocalId"] == two["activeAccountLocalId"];
     };
 
     // Shaped like a real Minecraft token: Lunar reads its exp and iat claims.
@@ -374,6 +382,7 @@ int runAccountStoreSelfTest() {
     // wipes it when that refresh fails. The key must be absent.
     check(!entry.contains(QStringLiteral("refreshToken")), "accounts.json entry has no refreshToken key");
     check(AccountStore::hasUsableLunarAccount(), "accounts.json expiry reads back as fresh");
+    check(alike(), "the other versions' accounts.json says the same");
 
     // The Lunar contract test loads this file with Lunar's own account classes.
     // It holds only the fake tokens above.
@@ -425,7 +434,9 @@ int runAccountStoreSelfTest() {
     check(QJsonDocument::fromJson(readAll(lunarPath)).object()["accounts"].toObject().size() == 2, "the game knows both accounts");
     if (AccountStore::canRememberPassword())
         AccountStore::rememberPassword(second.localId, password);
+    check(alike(), "the other versions know both too");
     check(AccountStore::makeCurrent(saved.localId) && names() == "AtwTest* AtwSecond", "switch back");
+    check(alike(), "the switch reaches the other versions");
     check(AccountStore::load(loaded, password) == AccountStore::LoadStatus::Ok && loaded.account.refreshToken == "fake-refresh-token",
           "the switched account opens with the master password");
     check(!AccountStore::canRememberPassword() || AccountStore::rememberedPassword(saved.localId) == password,
@@ -439,6 +450,14 @@ int runAccountStoreSelfTest() {
         inGame.write(QJsonDocument(switched).toJson());
     inGame.close();
     check(AccountStore::followGame() && names() == "AtwSecond* AtwTest", "a switch made in the game is taken over");
+    check(AccountStore::makeCurrent(saved.localId) && !AccountStore::followGame(), "and back again");
+    switched = QJsonDocument::fromJson(readAll(newerPath)).object();
+    switched["activeAccountLocalId"] = second.localId;
+    QFile inNewer(newerPath);
+    if (inNewer.open(QIODevice::WriteOnly))
+        inNewer.write(QJsonDocument(switched).toJson());
+    inNewer.close();
+    check(AccountStore::followGame() && names() == "AtwSecond* AtwTest" && alike(), "a switch made in another version is taken over too");
     AccountStore::SavedAccount renewed;
     check(AccountStore::loadOther(saved.localId, renewed, password) == AccountStore::LoadStatus::Ok, "the other account opens too");
     renewed.account.refreshToken = QStringLiteral("renewed-refresh-token");
@@ -450,7 +469,8 @@ int runAccountStoreSelfTest() {
               && names() == "AtwTest* AtwSecond", "unknown accounts are refused");
     check(AccountStore::remove(saved.localId) && names() == "AtwSecond*", "removing the current account leaves the other in charge");
     check(!QJsonDocument::fromJson(readAll(lunarPath)).object()["accounts"].toObject().contains(saved.localId), "and the game forgets it");
-    check(!readAll(lunarPath).contains("refresh-token"), "accounts.json still holds no refresh token");
+    check(!readAll(lunarPath).contains("refresh-token") && !readAll(newerPath).contains("refresh"), "accounts.json still holds no refresh token");
+    check(alike(), "the removed account is gone from the other versions too");
     AccountStore::add(again, password);
     check(AccountStore::accounts().size() == 2, "two accounts before signing out");
 
@@ -472,7 +492,9 @@ int runAccountStoreSelfTest() {
     const QByteArray cleared = readAll(lunarPath);
     check(!cleared.contains(fakeToken.toLatin1()) && !AccountStore::hasUsableLunarAccount(),
           "sign-out strips accounts.json");
+    check(alike() && !readAll(newerPath).contains(fakeToken.toLatin1()), "and that of the other versions");
     QFile::remove(lunarPath);
+    QFile::remove(newerPath);
     return failures == 0 ? 0 : 1;
 }
 }

@@ -545,7 +545,7 @@ void LaunchShow::watch() {
         return;
     // The newer versions may need minutes when their mods have changed. If they end, someone says so.
     const bool classic = gameVersion == QLatin1String(GameVersions::kClassic);
-    if (has("stop") || clock.elapsed() > (classic ? 150000 : 600000))
+    if (has("stop") || clock.elapsed() > (classic ? 150000 : 600000) || (!classic && has("quit")))
         return leave();
     if (!gameWindow)    // read again: a failed start is repeated once
         gamePid = qint64(number("pid"));
@@ -604,6 +604,8 @@ void LaunchShow::watch() {
     }
     // The letters land first, however fast the game is.
     if (!ready && clock.elapsed() > 1700 && has("drawn")) {
+        if (!taken)     // a game that drew no loading screen of its own
+            startSeconds = clock.elapsed() / 1000.;
         ready = taken = true;
         told = 1;
     }

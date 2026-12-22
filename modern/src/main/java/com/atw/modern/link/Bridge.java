@@ -131,7 +131,8 @@ public final class Bridge {
         List<Person> found = new ArrayList<>();
         if (from.has("accounts")) for (JsonElement e : from.getAsJsonArray("accounts")) {
             JsonObject a = e.getAsJsonObject();
-            found.add(new Person(text(a, "uuid"), text(a, "username"), !(a.has("invalid") && a.get("invalid").getAsBoolean())));
+            // Lunar's "invalid" also means that its own launcher is not there. What counts is the token.
+            found.add(new Person(text(a, "uuid"), text(a, "username"), a.has("validSession") && a.get("validSession").getAsBoolean()));
         }
         people = found;
         current = from.has("selectedAccount") && from.get("selectedAccount").isJsonObject() ? text(from.getAsJsonObject("selectedAccount"), "uuid") : "";
@@ -187,7 +188,7 @@ public final class Bridge {
     }
 
     public static void switchTo(Person person) {
-        command("invoke", "accounts", "selectAccount", person.uuid());
+        if (!LunarAccounts.switchTo(person.uuid())) command("invoke", "accounts", "selectAccount", person.uuid());
     }
 
     public static void addAccount() {

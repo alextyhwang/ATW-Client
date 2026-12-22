@@ -134,6 +134,10 @@ void CloseFade::step() {
         hidden = true;
         time = 0;
         ShowWindowAsync(HWND(game), SW_HIDE);
+        // GLFW shows it once more while the game ends. Out there nobody sees it.
+        wchar_t name[16] = L"";
+        if (GetClassNameW(HWND(game), name, 16) && wcscmp(name, L"LWJGL"))
+            SetWindowPos(HWND(game), nullptr, -32000, -32000, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
         if (launcher)
             SetForegroundWindow(HWND(launcher));
         return;
