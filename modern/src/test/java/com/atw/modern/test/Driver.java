@@ -121,6 +121,20 @@ public final class Driver implements Runnable {
                 say("clickat " + hit);
                 break;
             }
+            //#if MC >= 260300
+            case "keyevent": {
+                // SDL3 leaves the window out of events for a window without focus, and the game drops those.
+                int code = Integer.parseInt(with);
+                long window = Mc.mc().getWindow().handle();
+                for (int action = 1; action >= 0; action--)
+                    //#if MC >= 260400
+                    Mc.mc().keyboardHandler.keyPress(window, action, new net.minecraft.client.input.KeyEvent(code, 0, 0, false));
+                    //#else
+                    Mc.mc().keyboardHandler.keyPress(window, action, new net.minecraft.client.input.KeyEvent(code, 0, 0));
+                    //#endif
+                break;
+            }
+            //#endif
             case "gui": say("gui " + com.atw.modern.game.Canvas.width() + "x" + com.atw.modern.game.Canvas.height()); break;
             case "quit": Mc.mc().stop(); break;
             case "openworld": {
