@@ -191,6 +191,24 @@ public final class Driver implements Runnable {
             case "fake": fake(with.split(" ")); break;
             case "hold": key(with).setDown(true); break;
             case "release": key(with).setDown(false); break;
+            case "cit": {
+                // What one look at a stack costs: the first hotbar slots, after a warm-up.
+                for (int slot = 0; slot < 4; slot++) {
+                    //#if MC >= 11700
+                    net.minecraft.world.item.ItemStack stack = me.getInventory().getItem(slot);
+                    //#else
+                    net.minecraft.world.item.ItemStack stack = me.inventory.getItem(slot);
+                    //#endif
+                    Object found = null;
+                    long start = 0;
+                    for (int i = 0; i < 3000000; i++) {
+                        if (i == 1000000) start = System.nanoTime();
+                        found = com.atw.modern.cit.Cit.find(stack);
+                    }
+                    say("cit slot " + slot + " " + stack.getItem() + " " + (found != null) + " " + (System.nanoTime() - start) / 20000 / 100.0 + " ns");
+                }
+                break;
+            }
             case "inventory": Mc.open(new net.minecraft.client.gui.screens.inventory.InventoryScreen(me)); break;
             case "chat":
                 //#if MC >= 12109

@@ -439,6 +439,9 @@ def moved(out, look, jar, classic):
         else:
             targets = [name] + names.MOVED.get(name, "").split()
         own = pack.picture(name)
+        if name == "misc/enchanted_item_glint" and TEXTURES + "misc/forcefield.png" in jar.names and purple(jar.picture(name) or jar.picture("misc/enchanted_glint_item")):
+            # The game colored the shimmer itself until 1.14; since then the color is in the picture.
+            own = Image.merge("RGBA", [c.point(lambda v, f=f: min(255, round(v * f))) for c, f in zip(own.split(), (0.69, 0.33, 1.11, 1))])
         for target in targets:
             if prefix + target + ".png" not in jar.names:
                 continue
@@ -458,6 +461,11 @@ def moved(out, look, jar, classic):
         w, h = moon.width // 4, moon.height // 2
         for i, phase in enumerate(names.MOON):
             out.picture("environment/celestial/moon/" + phase, moon.crop((i % 4 * w, i // 4 * h, (i % 4 + 1) * w, (i // 4 + 1) * h)))
+
+
+def purple(picture):
+    r, g, b, _ = picture.resize((1, 1)).getpixel((0, 0)) if picture else (0, 0, 0, 0)
+    return b > g + 20
 
 
 def same_shape(old, new):

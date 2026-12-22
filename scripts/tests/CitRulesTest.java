@@ -91,6 +91,8 @@ public class CitRulesTest {
         Collections.sort(order);
         check(order.get(0).path.equals("a/c.properties") && order.get(1).path.equals("a/a.properties"), "weight, then name");
 
+        check(rule("a/solo.properties", "items=x").compareTo(rule("a/more/solo.properties", "items=x")) < 0, "a folder comes before the folders in it");
+
         // models
         Map<String, String> files = new HashMap<>();
         files.put("models/item/sword.json", "{\"parent\":\"minecraft:item/handheld\",\"textures\":{\"layer0\":\"minecraft:item/sword\"}}");

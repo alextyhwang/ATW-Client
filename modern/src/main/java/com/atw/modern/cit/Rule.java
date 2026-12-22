@@ -111,10 +111,11 @@ final class Rule implements Comparable<Rule> {
         return name == null && lore.isEmpty() && count == null && enchantments == null && levels == null && damage == null;
     }
 
-    /** Heavier rules first, then by file name, as OptiFine sorts them. */
+    /** Heavier rules first, then by folder, then by file name, as OptiFine sorts them. */
     @Override
     public int compareTo(Rule other) {
-        return weight != other.weight ? Integer.compare(other.weight, weight) : path.compareTo(other.path);
+        if (weight != other.weight) return Integer.compare(other.weight, weight);
+        return folder.equals(other.folder) ? path.compareTo(other.path) : folder.compareTo(other.folder);
     }
 
     static int[][] ranges(String text) {
