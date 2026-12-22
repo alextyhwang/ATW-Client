@@ -51,6 +51,8 @@ public final class PackList {
         Mc.open(new net.minecraft.client.gui.screens.packs.PackSelectionScreen(all, chosen, new File(folder(), "resourcepacks").toPath(), Mc.words("Resource packs")));
         //#elif MC >= 11904
         Mc.open(new net.minecraft.client.gui.screens.packs.PackSelectionScreen(all, chosen, new File(folder(), "resourcepacks").toPath(), Mc.words("Resource packs")));
+        //#elif MC >= 11903
+        Mc.open(new net.minecraft.client.gui.screens.packs.PackSelectionScreen(Mc.screen(), all, chosen, new File(folder(), "resourcepacks").toPath(), Mc.words("Resource packs")));
         //#else
         Mc.open(new net.minecraft.client.gui.screens.packs.PackSelectionScreen(Mc.screen(), all, chosen, new File(folder(), "resourcepacks"), Mc.words("Resource packs")));
         //#endif
