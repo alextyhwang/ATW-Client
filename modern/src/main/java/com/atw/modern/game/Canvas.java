@@ -66,7 +66,46 @@ public final class Canvas {
 
     //#if MC >= 12106
     private net.minecraft.client.gui.navigation.ScreenRectangle clip;
+    private static final java.lang.reflect.Field[] GAME_CLIP = gameClip();
+
+    /** Where the game keeps the areas its own lists clip to. Their class is closed, so they are found by type. */
+    private static java.lang.reflect.Field[] gameClip() {
+        //#if MC >= 260100
+        Class<?> graphics = GuiGraphicsExtractor.class;
+        //#else
+        Class<?> graphics = GuiGraphics.class;
+        //#endif
+        for (java.lang.reflect.Field stack : graphics.getDeclaredFields()) for (java.lang.reflect.Field areas : stack.getType().getDeclaredFields()) {
+            if (stack.getType().getDeclaredFields().length > 2 || areas.getType() != java.util.Deque.class) continue;
+            stack.setAccessible(true);
+            areas.setAccessible(true);
+            return new java.lang.reflect.Field[]{stack, areas};
+        }
+        return null;
+    }
+
+    private net.minecraft.client.gui.navigation.ScreenRectangle area() {
+        if (clip != null || GAME_CLIP == null) return clip;
+        try {
+            return (net.minecraft.client.gui.navigation.ScreenRectangle) ((java.util.Deque<?>) GAME_CLIP[1].get(GAME_CLIP[0].get(g))).peekLast();
+        } catch (IllegalAccessException closed) {
+            throw new IllegalStateException(closed);
+        }
+    }
     //#endif
+
+    /** The pointer's shape over a control. */
+    public void pointer(boolean allowed, boolean sideways) {
+        //#if MC >= 12109
+        g.requestCursor(!allowed ? com.mojang.blaze3d.platform.cursor.CursorTypes.NOT_ALLOWED
+                : sideways ? com.mojang.blaze3d.platform.cursor.CursorTypes.RESIZE_EW : com.mojang.blaze3d.platform.cursor.CursorTypes.POINTING_HAND);
+        //#endif
+    }
+
+    /** The same for everything drawn in one frame, on versions before 1.20.5. */
+    public Object frame() {
+        return g;
+    }
 
     private static Font font() {
         return Minecraft.getInstance().font;
@@ -246,7 +285,7 @@ public final class Canvas {
             texture = TextureSetup.singleTexture(Minecraft.getInstance().getTextureManager().getTexture((ResourceLocation) id).getTextureView());
             //#endif
         }
-        Shape shape = new Shape(batch, new org.joml.Matrix3x2f(g.pose()), texture, clip);
+        Shape shape = new Shape(batch, new org.joml.Matrix3x2f(g.pose()), texture, area());
         if (shape.bounds() == null) return;
         //#if MC >= 260100
         ((com.atw.modern.mixin.GuiStateAccess) (Object) g).atw$state().addGuiElement(shape);

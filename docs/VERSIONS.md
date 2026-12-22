@@ -58,6 +58,10 @@ Keep them inside `game/` and `mixin/`, where possible, so that features never as
 - `feature/`: the mods. Outlines use Minecraft's own glowing effect.
 - `menu/`: main menu, pause menu, ATW Options and Packs. `Menus` puts them in the place of
   Lunar's, whose main menu is recognized by the class of the page inside its screen.
+- `skin/GameButtons`: the look of Minecraft's own screens (options, worlds, servers, confirm, disconnect). `BackdropMixin`,
+  `ListMixin`, `ButtonMixin`, `SliderMixin` and the like only say where. Lunar's pages, inventories, chat and signs are left alone;
+  other mods' screens keep their background and get our buttons. An error turns it off until the next start and logs one line.
+  Raised buttons are painted once for each height and state and then stretched, because their glow is about a thousand shapes.
 - `Theme`, `PackLink` and the Hypixel stats classes are compiled from `weave-mods`. `build.py` lists them.
 - `ModList` says what each mod does on a version. A mod without meaning says so there and in the
   launcher's Mods tab; the two lists must agree.

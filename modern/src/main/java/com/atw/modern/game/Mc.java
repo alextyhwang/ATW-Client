@@ -8,6 +8,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Camera;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.multiplayer.ServerData;
@@ -97,6 +98,72 @@ public final class Mc {
         //#else
         return mc().options.hideGui;
         //#endif
+    }
+
+    // ---- the controls on Minecraft's screens
+
+    //#if MC >= 11903
+    public static int x(AbstractWidget w) {
+        return w.getX();
+    }
+
+    public static int y(AbstractWidget w) {
+        return w.getY();
+    }
+    //#else
+    public static int x(AbstractWidget w) {
+        return w.x;
+    }
+
+    public static int y(AbstractWidget w) {
+        return w.y;
+    }
+    //#endif
+
+    /** Under the pointer, or chosen with the keyboard. */
+    public static boolean lit(AbstractWidget w) {
+        //#if MC >= 260400
+        return w.isHighlighted();
+        //#elif MC >= 11800
+        return w.isHoveredOrFocused();
+        //#else
+        return w.isHovered();
+        //#endif
+    }
+
+    /** Whether the player moves through the screen with the keyboard and stands on this. */
+    public static boolean marked(AbstractWidget w) {
+        //#if MC >= 11904
+        return w.isFocused() && mc().getLastInputType().isKeyboard();
+        //#else
+        return false;
+        //#endif
+    }
+
+    /** What a label says, without colors. */
+    public static final class Label {
+        public final StringBuilder text = new StringBuilder();
+        /** Minecraft marks trouble, such as a key used twice, with red alone on some versions. */
+        public boolean red;
+        /** Set when it has letters or pictures from another font, which only the game can draw. */
+        public boolean special;
+    }
+
+    public static Label label(Component words) {
+        Label out = new Label();
+        net.minecraft.network.chat.Style plain = net.minecraft.network.chat.Style.EMPTY;
+        net.minecraft.network.chat.FormattedText.StyledContentConsumer<Object> read = (style, part) -> {
+            if (!style.getFont().equals(plain.getFont())) out.special = true;
+            if (style.getColor() != null && style.getColor().getValue() == 0xFF5555) out.red = true;
+            out.text.append(part);
+            return java.util.Optional.empty();
+        };
+        //#if MC >= 260400
+        words.visit(read, null, plain);
+        //#else
+        words.visit(read, plain);
+        //#endif
+        return out;
     }
 
     // ---- camera
