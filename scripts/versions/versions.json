@@ -3259,7 +3259,8 @@
   ],
   "fabricApi": [
    "0.77.0+1.18.2",
-   "ea4e0efda7126953cb42a097625b950f88ed846e"
+   "d312b2846af795ee5a99b1ec290f0e023fa48338",
+   "https://cdn.modrinth.com/data/P7dR8mSH/versions/qk28POfr/fabric-api-0.77.0%2B1.18.2.jar"
   ]
  },
  "1.18.1": {
@@ -3472,7 +3473,8 @@
   ],
   "fabricApi": [
    "0.46.1+1.17",
-   "7bed79f274d9cacf6d15daba9b919333fe2efb97"
+   "a7d86f36c5b27bdb0008a84c3ce91e2b095a2834",
+   "https://cdn.modrinth.com/data/P7dR8mSH/versions/0.46.1%2B1.17/fabric-api-0.46.1%2B1.17.jar"
   ]
  },
  "1.16.5": {
@@ -3580,7 +3582,8 @@
   ],
   "fabricApi": [
    "0.42.0+1.16",
-   "e964db8bc254c8b55e96a395b1c36c6220d19280"
+   "54970c87bc1cf0bb93df57ec3a0b3bbb67c7ab0c",
+   "https://cdn.modrinth.com/data/P7dR8mSH/versions/0.42.0%2B1.16/fabric-api-0.42.0%2B1.16.jar"
   ]
  },
  "1.12.2": {

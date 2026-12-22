@@ -17,9 +17,11 @@ from pathlib import Path
 PINS = Path(__file__).with_name("versions.json")
 API = "https://api.lunarclientprod.com/launcher"
 MIRROR = "https://maven-cache.lunarclientprod.com/maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/"
+MODRINTH = "https://api.modrinth.com/v2/project/fabric-api/version?"
 MANIFEST = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
 LAUNCHER = "3.8.10-ow"
-# Lunar downloads this Fabric API when none is in the mods folder, but from Modrinth; Lunar's own mirror has the same builds.
+# Lunar downloads this Fabric API when none is in the mods folder, but from Modrinth. Lunar's own mirror has the same builds,
+# except up to 1.18.2, where its files are empty shells without the parts mods call; those come from Modrinth.
 FABRIC_API = {"1.16.5": "0.42.0+1.16", "1.17.1": "0.46.1+1.17", "1.18.2": "0.77.0+1.18.2", "1.19.4": "0.87.2+1.19.4", "1.20.1": "0.92.5+1.20.1",
               "1.20.4": "0.97.2+1.20.4", "1.20.6": "0.100.8+1.20.6", "1.21.1": "0.115.6+1.21.1", "1.21.4": "0.119.2+1.21.4", "1.21.8": "0.134.0+1.21.8",
               "1.21.10": "0.134.1+1.21.10", "1.21.11": "0.140.0+1.21.11", "26.1.2": "0.145.2+26.1.1", "26.2": "0.152.1+26.2", "26.3": "0.160.5+26.3",
@@ -34,6 +36,20 @@ BASE = {"installation_id": str(uuid.uuid4()), "overwolf_muid": "", "os": "win32"
 def fetch(url, data=None):
     headers = {"User-Agent": "Mozilla/5.0", "Content-Type": "application/json", "Accept": "*/*"}
     return urllib.request.urlopen(urllib.request.Request(url, data=data, headers=headers), timeout=90).read()
+
+
+def fabric_api(version):
+    """Name and SHA-1, and the address when Lunar's mirror only has the shell."""
+    import io
+    import zipfile
+    name = FABRIC_API[version]
+    escaped = name.replace("+", "%2B")
+    jar = fetch(f"{MIRROR}{escaped}/fabric-api-{escaped}.jar")
+    if any(n.startswith("META-INF/jars/") for n in zipfile.ZipFile(io.BytesIO(jar)).namelist()):
+        return [name, hashlib.sha1(jar).hexdigest()]
+    offers = json.loads(fetch(MODRINTH + urllib.parse.urlencode({"loaders": '["fabric"]', "game_versions": json.dumps([version])})))
+    file = next(v for v in offers if v["version_number"] == name)["files"][0]
+    return [name, file["hashes"]["sha1"], file["url"]]
 
 
 def pack_format(client):
@@ -62,9 +78,7 @@ def pin(version, module, assets, manifest):
         "files": [[a["type"], a["name"], a["sha1"], a["size"]] for a in launch["artifacts"]],
     }
     if module == "fabric":
-        name = FABRIC_API[version]
-        escaped = name.replace("+", "%2B")
-        pinned["fabricApi"] = [name, fetch(f"{MIRROR}{escaped}/fabric-api-{escaped}.jar.sha1").decode().strip()[:40]]
+        pinned["fabricApi"] = fabric_api(version)
     return pinned
 
 

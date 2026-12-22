@@ -169,9 +169,9 @@ def main():
         mods, registry = [], ""
         ours = options.mods / f"ATW-{version}.jar"
         if pin["module"] == "fabric" and ours.exists():
-            name, digest = pin["fabricApi"]
+            name, digest, *elsewhere = pin["fabricApi"]
             escaped = name.replace("+", "%2B")
-            queue(package / "versions/mods" / f"fabric-api-{name}.jar", digest, f"{MIRROR}{escaped}/fabric-api-{escaped}.jar")
+            queue(package / "versions/mods" / f"fabric-api-{name}.jar", digest, elsewhere[0] if elsewhere else f"{MIRROR}{escaped}/fabric-api-{escaped}.jar")
             replace(ours, package / "versions/mods" / ours.name)
             mods = [f"fabric-api-{name}.jar", LOOK, ours.name]
             menus.add(ui["source"])
