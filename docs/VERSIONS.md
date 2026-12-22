@@ -150,8 +150,12 @@ Particle Core works too, but is off the list: 11 MB with its two libraries, and 
 The opening and the closing fade (`launch/launchshow.*`, `launch/closefade.*`) run for every version with our menus. Both
 sides speak through small files in `data/tmp/launch-show`, listed in `launchshow.h`. The window is found by its class:
 `LWJGL` on 1.8.9, `GLFW30`, and `SDL_app` from 26.3. How long a start takes is remembered per version.
-On 1.21.11 and 26.4.1 the game never draws its own loading screen at startup, Lunar's covers it. The menu then takes over
-from the launcher's picture (`Loading.missed`).
+
+On all of these versions Lunar loads the game's files behind its own splash, before the game's first frame, and cancels
+Minecraft's loading screen until its menu is up (`LoadingMixin` therefore only sees later loading, such as new resource
+packs). `game/FirstFrames` paints our loading screen over that splash: `PresentMixin` hooks the place where a finished
+picture goes to the window, and `Raster` draws the page on the processor, because no renderer is ready yet. The bar is
+Minecraft's own count of what is loaded, and the launcher hears it too. The menu then takes over (`Loading.missed`).
 
 `package.py` puts ATW's logo and name into Lunar's own files with `scripts/patch_lunar_branding.py`, as the build does for 1.8.9.
 A resource of the same name in our mod does not win over Lunar's.
@@ -182,7 +186,10 @@ The Mods page lists ATW's mods, the player's own Fabric mods and Lunar's. Three 
   Lunar's own objects. They are found by the few names Lunar does not scramble (`getId`, `isEnabled`,
   `setEnabled`, `get`, `update`, `reset`). `scripts/versions/lunarnames.py` finds the one class to start from.
 
-Lunar's editor for places on screen, and its profiles, stay Lunar's ("Edit HUD", "Profiles").
+Lunar's editor for places on screen, and its profiles, stay Lunar's ("Edit HUD", "Profiles"). Right Shift opens our Mods
+page, also from our menus. In a world Lunar's key opens its editor first; `Menus` recognizes that page by the setting
+`MOD_MENU_KEYBIND` it holds and puts ours there, unless "Edit HUD" asked for it. The key itself is fixed in our code
+(`AtwScreen.MENU_KEY`): a player who changes it in Lunar's controls gets the new key in a world only.
 
 ## Renderer
 
@@ -213,7 +220,8 @@ environment leaves the layers on.
 
 `modern/build.py --test` adds a driver (`modern/src/test`) that follows steps from the file in
 `-Datw.selftest`: press buttons by name, create a world, place players only this client sees,
-walk, draw a bow and report. The game answers on its log. From 26.3 the game drops key and mouse messages sent
+walk, draw a bow and report. `point`, `find`, `use`, `size`, `scale` and `reload` cover the menus. `-Datw.slowStart=MS` holds
+every startup frame for pictures. The game answers on its log. From 26.3 the game drops key and mouse messages sent
 to a window without focus, so on a hidden desktop use the driver's `keyevent` and `clickat`. Test packages need an empty server
 list and volume 0. Settings copied from another package can name that package in
 `jvmArgs`, for example as a GC log path; remove it, or the test writes there.
