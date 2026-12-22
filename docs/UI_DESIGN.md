@@ -15,7 +15,7 @@ references; they are not compiled into the binaries.
 | Element | Figma position | Code |
 | --- | --- | --- |
 | Header / body split | y 160 (`#252526` / `#343435`) | `WindowFrame` |
-| ATW badge, close tile | 34 px tiles at y 24, 22 px side margins | `CustomTitleBar` |
+| ATW tile and name, close tile | 34 px tiles at y 24, 22 px side margins | `CustomTitleBar` |
 | LAUNCH | 322 x 81 face at y 107, 6 px edge | `LaunchButton` |
 | Tab tray | 528 x 66 at y 210, 9 px padding/gaps | `CustomTabBar` in `QFrame#tray` |
 | Content card | 528 x 434 at y 288, 18 px padding | `QFrame#card` + page stack |
@@ -25,6 +25,15 @@ references; they are not compiled into the binaries.
 `#252526` frame/cards, `#343435` body/inputs, `#2C2C2C` 3D edges, `#929292`
 labels, `#BFBFBF` values, `#6C6C6C` input text, `#5C5C60` inactive tabs,
 `#E7EDF9` active text, `#4779D8` accent.
+
+## Accent color
+
+Painters call `AtwTheme::tint()` (`src/gui/style/accent.*`) on the Figma blues, and
+`tintStyleSheet()` does the same for stylesheets, so blue stays the reference and
+the other seven presets derive from it. The choice is saved in `config/theme.json`
+by `src/config/accentsetting.*` and shared with the game, so either side can
+change it while the other is open. The Game tab has the picker. A package without
+a saved accent opens the first-run pages (`SetupView`): color, sign-in, ready.
 
 ## Rendering
 
@@ -46,17 +55,98 @@ labels, `#BFBFBF` values, `#6C6C6C` input text, `#5C5C60` inactive tabs,
 These parts have no Figma frame and reuse the same components and tokens:
 
 - Hover, pressed, keyboard-focus, disabled and busy states.
-- The account row, placed in the card's free space below the last Figma row so
-  every Figma element keeps its position.
-- Mods, Packs and Other tabs, list empty states, the status toast in the bottom
+- The account button in place of the ATW tile and name, and its list
+  (`accountplate.*`), after the ones in the game. While the game runs, accounts are switched there.
+- Mods, Packs and Skin tabs, list empty states, the status toast in the bottom
   margin and the sign-in dialog.
 - LAUNCH in `atw-config` saves settings and starts the package's `atw-launch`
   (sign-in and launch stay there). While it runs, the button shows a busy state
-  and the Logs tab tails its logs. With "Launcher Open after Launch" off, the
+  and the logs follow it. They open from the title bar, in place of LAUNCH and the tabs. With "Launcher Open after Launch" off, the
   config window closes instead. The legacy launcher keeps its in-process
   LAUNCH/CLOSE behaviour.
 - Inputs stretch to the card's content width (Figma fixes them at 488 px, 4 px
   short of the toggle and value column).
+
+## Mods, Packs and Skin
+
+- Mods lists the optional ATW mods only; the ones the client relies on always load
+  (`src/core/mods/weavemods.cpp` holds both lists). Other jars and Java agents are
+  behind Manage.
+- Packs lists every resource pack in the known launcher folders and Downloads.
+  `src/core/packs` finds, reads and selects them; `packlist.*` paints the rows. Add game
+  versions in `packversion.cpp`. Used packs are hard-linked into the package, else copied.
+- Skin shows, tries on and wears skins and capes. A `SegmentSwitch` picks Skins or Capes, one
+  under the player picks the arms, and the single button at the top wears what is being tried
+  on, first in the open list, then in the other. The worn tile has an accent outline and a
+  check; the one being looked at has a lighter card and a thin gray outline. Tiles fill the
+  height in whole rows and scroll by whole rows. Messages lie over the end of the list and
+  show only while there is something to say.
+
+Packs and Skin are also pages in the game, and each has one engine that both programs use:
+
+| | Engine | The launcher | The game |
+|---|---|---|---|
+| Packs | `src/core/packs` (`PackBook` has the rows and every word in them) | `packspage`, `packlist` | `PackLink` runs `atw-launch --packs` (`packservice.h`), `PacksPage` draws |
+| Skin | `com.atw.rebrand.look` in ATW Rebrand | `LookClient` runs `LookService` in the package's Java, `skinpage`, `playerview`, `looktiles` draw | `LookPage` draws |
+
+Change what a page knows, says or does in the engine, and how it looks in both drawing parts.
+Each engine runs only while its page is in use, and packs can be changed only in the game
+while the game runs. `config/skins/changed` tells the other program about a new skin or cape.
+Set `ATW_LOOK_TEST=http://127.0.0.1:PORT` to try the Skin tab against `FakeMinecraft`
+([ATW Rebrand](../weave-mods/atw-rebrand/README.md#skin-page)).
+
+## Dialogs
+
+Master password, Microsoft sign-in and first-run setup share one look:
+`src/gui/widgets/setupdialog.*` (frame, ATW tile, card, heading, footer buttons).
+Build new launcher dialogs on it rather than on a plain `QDialog`.
+
+## Launch animation
+
+`src/launch/launchshow.*` turns the launcher into the game (Windows only). It is an
+opaque window over the screen: the launcher's rows fade, the window grows, the LAUNCH
+letters break into squares and become the title, and the button becomes the loading bar.
+`atw-config` plays it itself; a start from the desktop runs it as `atw-launch --show`,
+because `atw-launch` is busy starting Java.
+
+- Minecraft loads in a small window and fills the screen only when its menu opens, so
+  the animation stays up until then. The mod (`Show`, `Loading`, `Reveal`) draws the
+  same picture underneath and continues it as the main menu.
+- Both sides talk through small files in `data/tmp/launch-show`, listed in
+  `launchshow.h`. `seconds` keeps how long the last start took, for the bar's pace.
+- Title, bar and background squares use the same formulas in C++ and Java. Change both;
+  `MenuSkinTest` compares the order of the squares.
+- A sign-in or password window comes first: `AccountGate::asking` ends the animation,
+  and it plays after the answer. Esc, an ended game or 150 seconds also end it.
+- Full screen is read from Lunar's `optionsLC.txt`, which wins over `options.txt`.
+- Windows' "Animation effects" switch turns movement into fades.
+- `ATW_LAUNCH_SHOW=0` in the environment starts the game without it.
+
+Curves: `cubic-bezier(.23,1,.32,1)` for things arriving or leaving,
+`cubic-bezier(.77,0,.175,1)` for things moving or growing.
+
+## Interface sounds
+
+Run `python scripts/generate_sounds.py` with NumPy, SciPy and ffmpeg (libvorbis)
+to rebuild the 13 stereo 48 kHz Vorbis files in `res/sounds`. The generator
+synthesizes the instruments, filtered air and stereo room responses from scratch.
+Short felt knocks mark contact. Larger actions add a ceramic ring whose upper
+tones fade first. `LEVEL` sets the peaks before mixing. Leave room for overlap.
+
+- `src/util/uisounds.*` decodes with `third_party/stb_vorbis.c`, adds the
+  launcher voices and applies `tanh`. In the LAUNCH sequence, `grow` starts
+  170 ms after the press and swells for about 460 ms. The nine `letters`
+  leave 46 ms apart and land 505 ms later. `close` is two
+  quiet notes and a soft knock as the game fades out.
+- `loading` overlaps four D major pentatonic voicings across a 16 s loop.
+  The final chord and room tail wrap into the first chord. Check the join
+  after encoding. `playSquare` pans groups of tiles and transposes `square`
+  from A5 by -7 to +9 semitones, keeping the notes between D5 and F#6.
+- The game plays `ready` and `click` itself (`Sounds`, `sounds.json`).
+  Keep the three contacts in `ready` at 330, 385 and 440 ms in sync with
+  the menu buttons in `Reveal`.
+- Both programs follow the Interface Sounds switch, `sounds` in
+  `config/theme.json`. Turning it off restores Minecraft's own button click.
 
 ## Responsive behaviour
 
@@ -70,6 +160,6 @@ frame. Ctrl+1 to Ctrl+4 (Cmd on macOS) select tabs; Ctrl+W/Cmd+W closes.
 
 Build `atw-config` and `atw-launch`, then compare the Game tab against Frame 21
 at 100% scale: surface edges should land on the y positions above. Exercise
-tabs, the slider, toggles, both path pickers (cancel), the account button
-(cancel the sign-in dialog), Mods row selection/reordering and LAUNCH in a
+tabs, the slider, toggles, both path pickers (cancel), the account list and Add account
+(cancel the sign-in dialog), the Mods switches, choosing and ordering packs, trying on a skin and LAUNCH in a
 scratch package without account files. UI changes do not need game launches.

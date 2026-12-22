@@ -12,9 +12,18 @@ import java.nio.charset.StandardCharsets;
 public class LevelHeadConfig {
     private static final JsonParser PARSER = new JsonParser();
 
+    private boolean enabled = true;
     private boolean backgroundEnabled = false;
     private String displayMode = "bedwars";
     private String hypixelApiKey = "";
+
+    public boolean isEnabled() {
+        return enabled;
+    }
+
+    public void setEnabled(boolean enabled) {
+        this.enabled = enabled;
+    }
 
     public boolean isBackgroundEnabled() {
         return backgroundEnabled;
@@ -61,6 +70,9 @@ public class LevelHeadConfig {
             }
 
             JsonObject object = PARSER.parse(outputStream.toString(StandardCharsets.UTF_8.name())).getAsJsonObject();
+            if (object.has("enabled")) {
+                config.enabled = object.get("enabled").getAsBoolean();
+            }
             if (object.has("backgroundEnabled")) {
                 config.backgroundEnabled = object.get("backgroundEnabled").getAsBoolean();
             }
@@ -85,6 +97,7 @@ public class LevelHeadConfig {
         }
 
         JsonObject object = new JsonObject();
+        object.addProperty("enabled", enabled);
         object.addProperty("backgroundEnabled", backgroundEnabled);
         object.addProperty("displayMode", displayMode);
         object.addProperty("hypixelApiKey", hypixelApiKey);

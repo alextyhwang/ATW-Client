@@ -12,6 +12,7 @@
 #include <QWindow>
 
 #include "buildconfig.h"
+#include "gui/style/accent.h"
 #include "gui/style/atwtheme.h"
 
 using namespace AtwTheme;
@@ -36,32 +37,34 @@ TitleBadge::TitleBadge(QWidget* parent) : QWidget(parent) {
 
 void TitleBadge::paintEvent(QPaintEvent*) {
     QPainter painter(this);
-    painter.setRenderHint(QPainter::Antialiasing, false);
-    const QRectF tile(0, 0, width(), height());
-    painter.fillPath(notchedRect(tile, kNotch), QColor(Color::Body));
-    // "ATW" lettering, debossed in the frame colour (Figma: #252526 on #343435).
-    const QSizeF natural = glyphSize(Glyph::Atw);
-    const qreal glyphHeight = 17;
-    const QSizeF size(natural.width() * glyphHeight / natural.height(), glyphHeight);
-    const QRectF target(qRound((width() - size.width()) / 2), qRound((height() - size.height()) / 2),
-                        size.width(), size.height());
-    paintGlyph(painter, Glyph::Atw, target, QColor(Color::Frame));
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+    // Scale in device pixels first; one large step would blur the lettering.
+    const qreal dpr = devicePixelRatioF();
+    QPixmap tile = appTile().scaled(qRound(kTile * dpr), qRound(kTile * dpr), Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    tile.setDevicePixelRatio(dpr);
+    painter.drawPixmap(QPointF(0, 0), tile);
+    painter.setFont(AtwTheme::font(16));
+    painter.setPen(QColor(Color::Value));
+    painter.drawText(QRectF(kTile + 10, 2, width() - kTile - 10, height()), Qt::AlignVCenter | Qt::AlignLeft,
+                     QStringLiteral("ATW Client"));
 }
 
-// ---- Close tile ------------------------------------------------------------
+// ---- Tiles -----------------------------------------------------------------
 
-TitleCloseButton::TitleCloseButton(QWidget* parent) : QAbstractButton(parent) {
-    setObjectName(QStringLiteral("closeButton"));
+TitleButton::TitleButton(Kind kind, QWidget* parent) : QAbstractButton(parent), kind(kind) {
+    const QString name = kind == Kind::Logs ? QStringLiteral("Logs") : QStringLiteral("Close");
+    setObjectName(kind == Kind::Logs ? QStringLiteral("logsButton") : QStringLiteral("closeButton"));
+    setCheckable(kind == Kind::Logs);
     setFixedSize(sizeHint());
     setAttribute(Qt::WA_Hover);
     setCursor(Qt::PointingHandCursor);
     setFocusPolicy(Qt::TabFocus);
-    setText(QStringLiteral("Close"));
-    setToolTip(QStringLiteral("Close"));
-    setAccessibleName(QStringLiteral("Close"));
+    setText(name);
+    setToolTip(name);
+    setAccessibleName(name);
 }
 
-bool TitleCloseButton::event(QEvent* event) {
+bool TitleButton::event(QEvent* event) {
     if (event->type() == QEvent::HoverEnter || event->type() == QEvent::HoverLeave) {
         hovered = event->type() == QEvent::HoverEnter;
         update();
@@ -69,13 +72,24 @@ bool TitleCloseButton::event(QEvent* event) {
     return QAbstractButton::event(event);
 }
 
-void TitleCloseButton::paintEvent(QPaintEvent*) {
+void TitleButton::paintEvent(QPaintEvent*) {
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, false);
     const qreal inset = (width() - kTile) / 2;
     const QRectF tile(inset, inset, kTile, kTile);
     QColor fill(Color::Body);
     QColor cross(Color::Frame);
+    if (kind == Kind::Logs) {
+        // Lines of text on the same tile; in the accent color while the logs are open.
+        const bool lit = hovered || isDown();
+        const QColor ink = isChecked() || lit ? QColor(Color::ActiveText) : hasFocus() ? QColor(Color::Value) : QColor(Color::Label);
+        fill = isChecked() ? tint(lit ? Color::AccentLight : Color::Accent) : lit ? QColor(0x46464C) : fill;
+        painter.fillPath(notchedRect(tile, kNotch), fill);
+        const int widths[] = {15, 9, 15, 12};
+        for (int i = 0; i < 4; ++i)
+            painter.fillRect(QRectF(tile.left() + 9, tile.top() + 9 + i * 5, widths[i], 2), ink);
+        return;
+    }
     if (isDown()) {
         fill = QColor(0x8F, 0x37, 0x37);
         cross = QColor(0xF9, 0xE7, 0xE7);
@@ -98,7 +112,9 @@ CustomTitleBar::CustomTitleBar(QWidget* parent) : QWidget(parent) {
     setFixedHeight(Metrics::TitleRowHeight);
 
     badge = new TitleBadge(this);
-    closeButton = new TitleCloseButton(this);
+    logsButton = new TitleButton(TitleButton::Kind::Logs, this);
+    logsButton->hide();
+    closeButton = new TitleButton(TitleButton::Kind::Close, this);
     connect(closeButton, &QAbstractButton::clicked, this, [this]() {
         if (QWidget* w = window())
             w->close();
@@ -109,7 +125,21 @@ CustomTitleBar::CustomTitleBar(QWidget* parent) : QWidget(parent) {
     layout->setSpacing(0);
     layout->addWidget(badge, 0, Qt::AlignVCenter);
     layout->addStretch();
+    layout->addWidget(logsButton, 0, Qt::AlignVCenter);
+    layout->addSpacing(4);
     layout->addWidget(closeButton, 0, Qt::AlignVCenter);
+}
+
+void CustomTitleBar::setAccount(QWidget* plate) {
+    account = plate;
+    QHBoxLayout* row = static_cast<QHBoxLayout*>(layout());
+    row->insertWidget(1, plate, 0, Qt::AlignVCenter);
+    badge->hide();
+}
+
+void CustomTitleBar::showAccount(bool on) {
+    account->setVisible(on);
+    badge->setVisible(!on);
 }
 
 void CustomTitleBar::mousePressEvent(QMouseEvent* event) {

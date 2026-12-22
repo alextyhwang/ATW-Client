@@ -45,7 +45,7 @@ $targetMinecraft = Join-Path $targetHome 'AppData/Roaming/.minecraft'
 $targetGame = Join-Path $OutputDir $gameRelative
 
 # Files that hold Microsoft/Lunar/Mojang login tokens. Never package them.
-$secretFiles = @('accounts.json', 'launcher_lc_msa.json', 'launcher_accounts.json', '*.bak')
+$secretFiles = @('accounts.json', 'launcher_lc_msa.json', 'launcher_accounts.json', 'unlock.dat', '*.bak')
 
 function Set-Setting([string]$Name, $Value) {
     $settings | Add-Member -NotePropertyName $Name -NotePropertyValue $Value -Force
@@ -103,6 +103,8 @@ Write-Host 'Copying launcher, Qt and agents'
 foreach ($file in @('atw-launch.exe', 'atw-config.exe', 'minecraft.ico', 'icon-config.ico', 'icon-launch.ico')) {
     Copy-File (Join-Path $BuildDir $file) (Join-Path $OutputDir $file)
 }
+# One icon per accent color for the game window (config/theme.json picks it).
+Copy-Tree (Join-Path $BuildDir 'branding/accents') (Join-Path $OutputDir 'branding/accents')
 # Size audit (docs/PACKAGE_SIZE.md): neither app uses OpenGL or Qt Quick, so the software
 # OpenGL and D3D shader-compiler DLLs are never loaded, and no OpenSSL DLLs are shipped
 # for the OpenSSL TLS plugin to use; Windows' own TLS (schannel) handles sign-in.
@@ -238,11 +240,9 @@ foreach ($agent in @($settings.agents)) {
     Copy-File $source (Join-Path $OutputDir $relative)
     $newAgents += [pscustomobject]@{ path = $relative; option = [string]$agent.option; enabled = $true }
 }
-# Helpers may depend on services/installers or sibling files. Require explicit setup
-# on the target instead of silently packaging a nonfunctional executable.
-if (@($settings.helpers).Count -gt 0) { Write-Warning 'External helpers disabled in portable settings.' }
 Set-Setting 'agents' $newAgents
-Set-Setting 'helpers' @()
+# Programs started with the game were a feature of older launchers.
+$settings.PSObject.Properties.Remove('helpers')
 Set-Setting 'useCustomJre' $true
 Set-Setting 'customJrePath' 'runtime/java/bin/java.exe'
 Set-Setting 'useCustomMinecraftDir' $true

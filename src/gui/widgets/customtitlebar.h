@@ -1,6 +1,6 @@
 //
-// Frameless title row from the Figma reference: debossed ATW badge on the
-// left, close tile on the right. Dragging the row moves the window.
+// Frameless title row from the Figma reference: boxed ATW tile and name on
+// the left, logs and close tiles on the right. Dragging the row moves the window.
 //
 
 #ifndef CUSTOMTITLEBAR_H
@@ -14,16 +14,18 @@ class TitleBadge : public QWidget {
     Q_OBJECT
 public:
     explicit TitleBadge(QWidget* parent = nullptr);
-    QSize sizeHint() const override { return QSize(65, 34); }
+    QSize sizeHint() const override { return QSize(140, 34); }
 
 protected:
     void paintEvent(QPaintEvent* event) override;
 };
 
-class TitleCloseButton : public QAbstractButton {
+class TitleButton : public QAbstractButton {
     Q_OBJECT
 public:
-    explicit TitleCloseButton(QWidget* parent = nullptr);
+    enum class Kind { Logs, Close };
+
+    explicit TitleButton(Kind kind, QWidget* parent = nullptr);
     QSize sizeHint() const override { return QSize(38, 38); }
 
 protected:
@@ -31,6 +33,7 @@ protected:
     bool event(QEvent* event) override;
 
 private:
+    Kind kind;
     bool hovered = false;
 };
 
@@ -38,6 +41,11 @@ class CustomTitleBar : public QWidget {
     Q_OBJECT
 public:
     explicit CustomTitleBar(QWidget* parent = nullptr);
+    // Hidden until the launcher's own window shows it; checked while the logs are open.
+    // Who is signed in, in place of the ATW tile and name.
+    void setAccount(QWidget* plate);
+    void showAccount(bool on);
+    TitleButton* logs() const { return logsButton; }
 
 protected:
     void mousePressEvent(QMouseEvent* event) override;
@@ -46,7 +54,9 @@ protected:
 
 private:
     TitleBadge* badge;
-    TitleCloseButton* closeButton;
+    QWidget* account = nullptr;
+    TitleButton* logsButton;
+    TitleButton* closeButton;
     QPoint dragOffset;
     bool manualDrag = false;
 };

@@ -20,6 +20,8 @@ class QPainterPath;
 namespace AtwTheme {
 
 // ---- Colour tokens (Figma) -------------------------------------------------
+// Accent* and Glow are the default blues. Paint them through tint() (accent.h) so
+// they follow the preset the player chose.
 namespace Color {
     inline constexpr QRgb Frame = 0x252526;        // header, tab tray, card
     inline constexpr QRgb Body = 0x343435;         // body, inputs, title tiles
@@ -101,7 +103,6 @@ QFont font(qreal pixelSize);
 // Application-wide look for atw-config (Fusion + palette + stylesheet).
 void installApplicationTheme(QApplication& app);
 QString applicationStyleSheet();
-QString signInDialogStyleSheet();
 
 // Painting primitives used by the custom widgets.
 void paintSurface(QPainter& painter, const QRectF& face, const Surface& surface, qreal edgeHeight);

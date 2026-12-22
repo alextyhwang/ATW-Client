@@ -106,8 +106,16 @@ set(ATW_CORE_SOURCES
         src/launch/offlinelauncher.h
         src/launch/launcher.h
         src/launch/launcher.cpp
+        src/launch/closefade.cpp
+        src/launch/closefade.h
+        src/launch/launchshow.cpp
+        src/launch/launchshow.h
+        src/util/uisounds.cpp
+        src/util/uisounds.h
         src/config/config.cpp
         src/config/config.h
+        src/config/accentsetting.cpp
+        src/config/accentsetting.h
         src/buildconfig.h
         src/util/fs.cpp
         src/util/fs.h
@@ -119,6 +127,22 @@ set(ATW_CORE_SOURCES
         src/core/agents/javaagents.h
         src/core/mods/weavemods.cpp
         src/core/mods/weavemods.h
+        src/core/packs/packversion.cpp
+        src/core/packs/packversion.h
+        src/core/packs/packreader.cpp
+        src/core/packs/packreader.h
+        src/core/packs/packscanner.cpp
+        src/core/packs/packscanner.h
+        src/core/packs/packselection.cpp
+        src/core/packs/packselection.h
+        src/core/packs/packbook.cpp
+        src/core/packs/packbook.h
+        src/core/packs/packservice.cpp
+        src/core/packs/packservice.h
+        src/core/look/lookclient.cpp
+        src/core/look/lookclient.h
+        src/core/look/facestore.cpp
+        src/core/look/facestore.h
         src/auth/msaauth.cpp
         src/auth/msaauth.h
         src/auth/accountstore.cpp
@@ -130,8 +154,18 @@ set(ATW_AUTH_UI_SOURCES
         src/auth/passworddialog.h
         src/auth/signindialog.cpp
         src/auth/signindialog.h
+        src/gui/widgets/customtitlebar.cpp
+        src/gui/widgets/customtitlebar.h
+        src/gui/widgets/pixeltoggle.cpp
+        src/gui/widgets/pixeltoggle.h
+        src/gui/widgets/windowframe.cpp
+        src/gui/widgets/windowframe.h
+        src/gui/widgets/setupdialog.cpp
+        src/gui/widgets/setupdialog.h
         src/gui/style/atwtheme.cpp
         src/gui/style/atwtheme.h
+        src/gui/style/accent.cpp
+        src/gui/style/accent.h
 )
 
 set(ATW_WIDGET_UI_SOURCES
@@ -146,26 +180,28 @@ set(ATW_WIDGET_UI_SOURCES
         src/gui/pages/agentspage.h
         src/gui/pages/modspage.cpp
         src/gui/pages/modspage.h
-        src/gui/pages/helperspage.cpp
-        src/gui/pages/helperspage.h
-        src/gui/pages/otherpage.cpp
-        src/gui/pages/otherpage.h
         src/gui/pages/packspage.cpp
         src/gui/pages/packspage.h
+        src/gui/pages/packlist.cpp
+        src/gui/pages/packlist.h
+        src/gui/pages/skinpage.cpp
+        src/gui/pages/skinpage.h
+        src/gui/widgets/playerview.cpp
+        src/gui/widgets/playerview.h
+        src/gui/widgets/looktiles.cpp
+        src/gui/widgets/looktiles.h
+        src/gui/widgets/segmentswitch.cpp
+        src/gui/widgets/segmentswitch.h
+        src/auth/accountsession.cpp
+        src/auth/accountsession.h
         src/gui/widgets/filechooser.cpp
         src/gui/widgets/filechooser.h
-        src/gui/widgets/customtitlebar.cpp
-        src/gui/widgets/customtitlebar.h
         src/gui/widgets/customtabbar.cpp
         src/gui/widgets/customtabbar.h
         src/gui/widgets/launchbutton.cpp
         src/gui/widgets/launchbutton.h
         src/gui/widgets/pixelslider.cpp
         src/gui/widgets/pixelslider.h
-        src/gui/widgets/pixeltoggle.cpp
-        src/gui/widgets/pixeltoggle.h
-        src/gui/widgets/windowframe.cpp
-        src/gui/widgets/windowframe.h
         src/gui/widgets/widgetutils.cpp
         src/gui/widgets/widgetutils.h
         src/buildconfig.h
@@ -179,8 +215,12 @@ set(ATW_WIDGET_UI_SOURCES
         src/gui/mods/modsview.h
         src/gui/style/removeoutline.cpp
         src/gui/style/removeoutline.h
-        src/gui/widgets/accountwidget.cpp
-        src/gui/widgets/accountwidget.h
+        src/gui/widgets/accountplate.cpp
+        src/gui/widgets/accountplate.h
+        src/gui/widgets/accentpicker.cpp
+        src/gui/widgets/accentpicker.h
+        src/gui/widgets/setupview.cpp
+        src/gui/widgets/setupview.h
         ${ATW_AUTH_UI_SOURCES}
 )
 
@@ -212,15 +252,22 @@ target_sources(atw_core INTERFACE ${ATW_CORE_SOURCES} ${VERSION_FILE})
 target_include_directories(atw_core INTERFACE src ${CMAKE_BINARY_DIR})
 if(WIN32)
     # DPAPI (CryptProtectData) encrypts the saved Microsoft sign-in.
-    target_link_libraries(atw_core INTERFACE crypt32)
+    target_link_libraries(atw_core INTERFACE crypt32 winmm)
 endif()
 
 # ----------------------------- Executable --------------------------------------
 
-add_executable(atw-config WIN32 MACOSX_BUNDLE src/apps/config_main.cpp ${ATW_WIDGET_UI_SOURCES} res.qrc)
+# The menu pictures are not in the public repository (res/menu/CREDITS.txt).
+# Without them the launcher and the game use a plain dark background.
+if (EXISTS "${CMAKE_SOURCE_DIR}/res/menu/home.jpg" AND EXISTS "${CMAKE_SOURCE_DIR}/res/menu/loading.jpg")
+    set(ATW_MENU_PICTURES res/menu.qrc)
+endif ()
+
+add_executable(atw-config WIN32 MACOSX_BUNDLE src/apps/config_main.cpp ${ATW_WIDGET_UI_SOURCES} res.qrc ${ATW_MENU_PICTURES} res/sounds.qrc)
 add_executable(atw-launch WIN32 MACOSX_BUNDLE src/apps/launch_main.cpp
         src/auth/accountgate.cpp src/auth/accountgate.h
-        src/auth/onlinereadiness.cpp src/auth/onlinereadiness.h ${ATW_AUTH_UI_SOURCES} res.qrc)
+        src/auth/othersessions.cpp src/auth/othersessions.h
+        src/auth/onlinereadiness.cpp src/auth/onlinereadiness.h ${ATW_AUTH_UI_SOURCES} res.qrc ${ATW_MENU_PICTURES} res/sounds.qrc)
 target_compile_definitions(atw-config PRIVATE ATW_CONFIG_ONLY ATW_PACKAGE_MODE)
 target_compile_definitions(atw-launch PRIVATE ATW_PACKAGE_MODE)
 
@@ -256,8 +303,8 @@ if(APPLE)
 endif()
 
 if(ATW_BUILD_LEGACY_TARGETS)
-    add_executable(atw-client WIN32 MACOSX_BUNDLE src/main.cpp ${ATW_WIDGET_UI_SOURCES} res.qrc)
-    add_executable(atw-test-exe WIN32 MACOSX_BUNDLE src/main.cpp ${ATW_WIDGET_UI_SOURCES} res.qrc)
+    add_executable(atw-client WIN32 MACOSX_BUNDLE src/main.cpp ${ATW_WIDGET_UI_SOURCES} res.qrc ${ATW_MENU_PICTURES} res/sounds.qrc)
+    add_executable(atw-test-exe WIN32 MACOSX_BUNDLE src/main.cpp ${ATW_WIDGET_UI_SOURCES} res.qrc ${ATW_MENU_PICTURES} res/sounds.qrc)
     target_compile_definitions(atw-test-exe PRIVATE ATW_TEST_PORTABLE)
     list(APPEND ATW_TARGETS atw-client atw-test-exe)
 endif()
@@ -442,7 +489,9 @@ configure_file(${CMAKE_SOURCE_DIR}/res/icon-config.ico ${CMAKE_BINARY_DIR}/icon-
 configure_file(${CMAKE_SOURCE_DIR}/res/icon-launch.ico ${CMAKE_BINARY_DIR}/icon-launch.ico COPYONLY)
 configure_file(${CMAKE_SOURCE_DIR}/res/minecraft.ico ${CMAKE_BINARY_DIR}/minecraft.ico COPYONLY)
 file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/branding")
-configure_file(${CMAKE_SOURCE_DIR}/res/branding/atw.png ${CMAKE_BINARY_DIR}/branding/atw.png COPYONLY)
+# Default app icon, plus one per accent for the running game's window or Dock icon.
+configure_file(${CMAKE_SOURCE_DIR}/res/branding/accents/blue.png ${CMAKE_BINARY_DIR}/branding/atw.png COPYONLY)
+file(COPY ${CMAKE_SOURCE_DIR}/res/branding/accents DESTINATION ${CMAKE_BINARY_DIR}/branding)
 configure_file(${CMAKE_SOURCE_DIR}/res/branding/atw.icns ${CMAKE_BINARY_DIR}/branding/atw.icns COPYONLY)
 
 # Embed icon in Windows executable (for taskbar pin, Explorer, etc.)

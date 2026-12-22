@@ -19,8 +19,8 @@ Restart Minecraft to load replacements. Keep global `%USERPROFILE%/.weave`
 separate from this package.
 
 The default build set is LevelHead, Rebrand, RawInput, NoHitDelay, Overlay,
-Render Boost and Safe Walk. Select optional Dispatch and Audio Follow with
-`-Modules atw-event-dispatch` or `-Modules atw-audio-follow`.
+Render Boost and Safe Walk. Select the optional Audio Follow with
+`-Modules atw-audio-follow`.
 Use `-JavaHome` for another Java 17 JDK; `-Offline` requires populated caches.
 Builds use canonical sources and need no `upgrade-work` staging sources.
 
@@ -49,12 +49,14 @@ Keep optional experiments OFF unless the task calls for testing them.
 
 ## Task-specific references
 
+- Settings shown in the menu: [module settings](weave-mods/MODULE_SETTINGS.md). A new
+  setting needs a row in the mod's `*Settings` class. A new mod also needs its id in
+  `src/core/mods/weavemods.cpp`.
 - LevelHead commands/config: [module README](weave-mods/atw-levelhead/README.md).
 - Overlay rendering: [scoped instructions](weave-mods/optimal-zone/AGENTS.md).
 - RawInput continuity: [module README](weave-mods/raw-input/README.md).
 - Safe Walk controls and movement hook in the [module README](weave-mods/atw-safe-walk/README.md).
 - Render Boost hooks/benchmark: [module README](weave-mods/atw-render-boost/README.md).
-- Dispatch controls: [module README](weave-mods/atw-event-dispatch/README.md).
 - Audio output follow (reload sound on default-device change, optional build):
   [module README](weave-mods/atw-audio-follow/README.md).
 - Current performance/deployment summary: [ATW_RENDER_BOOST.md](ATW_RENDER_BOOST.md).

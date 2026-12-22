@@ -2,7 +2,9 @@
 
 Press **K** in game or run `/safewalk` to toggle. Use `/safewalk on`,
 `/safewalk off` or `/safewalk status` for explicit control. Safe Walk starts
-off on each launch. The shortcut ignores typing in menus and chat.
+off on each launch. The shortcut ignores typing in menus and chat. The client
+menu (Right Shift, then Mods) has the same switch and lets you change the key,
+which is kept in `<package>/data/home/.weave/atw-safe-walk.json`.
 
 While walking on the ground, Minecraft's own 1.8.9 sneak edge check limits
 horizontal movement at unsupported edges. The hook extends just that check

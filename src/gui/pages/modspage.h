@@ -1,16 +1,20 @@
+//
+// Mods tab: a switch for each optional ATW mod. The mods the game needs always
+// load and are not listed. Everything else in use sits behind Manage.
+//
+
 #ifndef LUNAR_CLIENT_QT_MODSPAGE_H
 #define LUNAR_CLIENT_QT_MODSPAGE_H
 
-#include <QListWidget>
-#include <QTableView>
-#include <QPushButton>
-#include <QCheckBox>
-
 #include "configurationpage.h"
-#include "gui/mods/modsmodel.h"
-#include "gui/mods/modsview.h"
-#include "gui/agents/agentsmodel.h"
-#include "gui/agents/agentsview.h"
+
+class AgentsModel;
+class AgentsView;
+class ModsModel;
+class ModsView;
+class QCheckBox;
+class QLabel;
+class QPushButton;
 
 class ModsPage : public ConfigurationPage {
     Q_OBJECT
@@ -18,35 +22,47 @@ public:
     explicit ModsPage(Config& config, QWidget* parent = nullptr);
 
     QString title() override;
-
     QString description() override;
-
     QIcon icon() override;
 
     void apply() override;
     void load() override;
-private slots:
-    void onModsSelect(const QItemSelection& selected, const QItemSelection& deselected);
-    void onAgentsSelect(const QItemSelection& selected, const QItemSelection& deselected);
+
+protected:
+    void dragEnterEvent(QDragEnterEvent* event) override;
+    void dropEvent(QDropEvent* event) override;
+    void hideEvent(QHideEvent* event) override;
 
 private:
+    struct Row {
+        QString id;
+        QString about;
+        QLabel* line;
+        QCheckBox* toggle;
+    };
+
+    QWidget* createMain();
+    QWidget* createOthers();
+    void showOthers(bool others);
+    void addMods(const QStringList& files);
+    void refresh();
+    // What went wrong last; nothing falls back to the mods the game misses.
+    void setProblem(const QString& text);
+
+    QWidget* mainView;
+    QWidget* othersView;
+    QList<Row> rows;
+    QLabel* hint;
+    QLabel* othersCount;
+    QPushButton* manage;
+    QPushButton* back;
+    QLabel* notice;
+    QString missing;
+
     ModsModel* modsModel;
     ModsView* mods;
-    QCheckBox* useWeave;
-
-    QPushButton* modsAdd;
-    QPushButton* modsRemove;
-    QPushButton* modsMoveUp;
-    QPushButton* modsMoveDown;
-    QPushButton* openFolder;
-
     AgentsModel* agentsModel;
     AgentsView* agents;
-
-    QPushButton* agentsAdd;
-    QPushButton* agentsRemove;
-    QPushButton* agentsMoveUp;
-    QPushButton* agentsMoveDown;
 };
 
 #endif //LUNAR_CLIENT_QT_MODSPAGE_H

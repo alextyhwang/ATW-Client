@@ -1,0 +1,268 @@
+package com.atw.rebrand.skin;
+
+import com.atw.rebrand.ATWRebrand;
+import com.atw.rebrand.skin.PackLink.Row;
+import com.atw.rebrand.skin.PackLink.Span;
+import com.atw.rebrand.skin.PackLink.State;
+import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiButton;
+import net.minecraft.client.gui.GuiScreenResourcePacks;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.resources.ResourcePackRepository;
+import net.minecraft.client.settings.GameSettings;
+import org.lwjgl.Sys;
+import org.lwjgl.input.Keyboard;
+import org.lwjgl.opengl.Display;
+
+/**
+ * Resource packs: the launcher's list of every pack on this computer, in place of Minecraft's own
+ * screen. Loading packs takes the game a moment, so choices wait until Apply or until the page is left.
+ */
+public final class PacksPage {
+    private static final float LEFT = ModsWindow.LEFT, WIDTH = ModsWindow.WIDTH, RIGHT = LEFT + WIDTH, LIST = 256, VIEW = 378;
+    private static final float ROW = 66, STEP = 72, HEADING = 38, ICON = 48;
+    private static final int CARD = 0xFF313135, OVER = 0xFF3C3C41, WARNING = 0xFFE8B65C, FAINT = 0xFF96979F;
+    /** Minecraft's number for the Resource Packs button in its options. */
+    private static final int OPTIONS_BUTTON = 105;
+
+    private static final Scroll SCROLL = new Scroll();
+    private static final PackLink LINK = new PackLink();
+    private static final Map<BufferedImage, DynamicTexture> TEXTURES = new HashMap<>();
+    private static TextBox search;
+    private static String asked = "";
+    private static boolean opened, focused;
+    /** Counts the frames that say so before the game stops to load the packs. */
+    private static int applying;
+
+    private PacksPage() {}
+
+    // ---- Coming and going ----
+
+    static void reset() {
+        opened = false;
+        applying = 0;
+        search = null;
+        SCROLL.reset();
+        for (DynamicTexture texture : TEXTURES.values()) texture.deleteGlTexture();
+        TEXTURES.clear();
+    }
+
+    /** Minecraft's Options screen: our page instead of its own. */
+    public static boolean pressed(GuiButton button) {
+        if (LunarButtons.failed() || LINK.failed() || button.id != OPTIONS_BUTTON) return false;
+        return ModsWindow.openPacks();
+    }
+
+    private static void look() {
+        opened = true;
+        focused = true;
+        GameSettings settings = Minecraft.getMinecraft().gameSettings;
+        State state = LINK.state();
+        // What is still waiting for Apply stays chosen.
+        boolean waiting = state != null && LINK.running() && changed(state);
+        LINK.open(repository().getDirResourcepacks().getAbsoluteFile().getParentFile(), waiting ? state.packs() : settings.resourcePacks, waiting ? state.incompatible() : settings.incompatibleResourcePacks);
+    }
+
+    /** The page is no longer on screen: what was chosen counts, as with Done on Minecraft's screen. */
+    static void leave() {
+        if (!opened) return;
+        opened = false;
+        State state = LINK.state();
+        if (state != null && LINK.running() && changed(state)) Minecraft.getMinecraft().addScheduledTask(() -> apply(state));
+    }
+
+    private static ResourcePackRepository repository() { return Minecraft.getMinecraft().getResourcePackRepository(); }
+
+    private static boolean changed(State state) { return !state.packs().equals(Minecraft.getMinecraft().gameSettings.resourcePacks); }
+
+    /** The steps Minecraft's own screen takes. */
+    private static void apply(State state) {
+        Minecraft game = Minecraft.getMinecraft();
+        ResourcePackRepository repository = repository();
+        repository.updateRepositoryEntriesAll();
+        Map<String, ResourcePackRepository.Entry> all = new HashMap<>();
+        for (ResourcePackRepository.Entry entry : repository.getRepositoryEntriesAll()) all.put(entry.getResourcePackName(), entry);
+        List<ResourcePackRepository.Entry> chosen = new ArrayList<>();
+        for (String name : state.packs()) if (all.containsKey(name)) chosen.add(all.get(name));
+        repository.setRepositories(chosen);
+        GameSettings settings = game.gameSettings;
+        settings.resourcePacks.clear();
+        settings.incompatibleResourcePacks.clear();
+        for (ResourcePackRepository.Entry entry : chosen) {
+            settings.resourcePacks.add(entry.getResourcePackName());
+            if (state.incompatible().contains(entry.getResourcePackName())) settings.incompatibleResourcePacks.add(entry.getResourcePackName());
+        }
+        settings.saveOptions();
+        game.refreshResources();
+        ATWRebrand.log("Resource packs in use: " + chosen.size());
+        // A file that is gone or damaged is no longer chosen, and the list should say so.
+        if (opened) look();
+    }
+
+    static void wheel(int amount) { SCROLL.wheel(amount); }
+
+    /** The key Minecraft is handing out now. */
+    static boolean typed() {
+        if (search != null && search.focused()) search.key(Keyboard.getEventCharacter(), Keyboard.getEventKey());
+        return true;
+    }
+
+    // ---- Drawing ----
+
+    static void draw() {
+        LINK.inUse();
+        if (search == null) search = new TextBox();
+        // Back from a browser or the folder: there may be new packs.
+        boolean active = Display.isActive();
+        if (!opened || active && !focused) look();
+        focused = active || !opened;
+        if (applying > 0 && ++applying > 3) { applying = 0; apply(LINK.state()); }
+
+        State state = LINK.state();
+        bar(state);
+        if (LINK.failed()) { unavailable(); return; }
+        if (state == null) return;
+        if (!search.text().equals(asked)) { asked = search.text(); SCROLL.reset(); LINK.find(asked); }
+
+        float content = 0;
+        for (Row row : state.rows()) content += height(row);
+        SCROLL.measure(content, VIEW);
+        Page.clip(LEFT, LIST, WIDTH, VIEW);
+        float y = LIST - SCROLL.at();
+        for (Row row : state.rows()) {
+            if (y < LIST + VIEW && y + height(row) > LIST) {
+                if (row.pack()) pack(row, y, !state.busy() && applying == 0);
+                else if (row.kind.equals("header")) OptionsPage.heading(row.text, LEFT, y);
+                else Page.text(row.text, LEFT + 4, y + 14, 18, Surface.QUIET);
+            }
+            y += height(row);
+        }
+        Page.unclip();
+        SCROLL.bar(1256, LIST, VIEW);
+    }
+
+    private static float height(Row row) { return row.pack() ? STEP : row.kind.equals("header") ? HEADING : 48; }
+
+    private static void bar(State state) {
+        Page.rect(LEFT, ModsWindow.TOP, WIDTH, 70, 0xFF1B1B1E);
+        boolean waiting = state != null && !LINK.failed() && changed(state);
+        ModsWindow.searchIcon(207);
+        // A click anywhere else on the page ends typing.
+        Page.area(LEFT, ModsWindow.TOP, WIDTH, ModsWindow.BOTTOM - ModsWindow.TOP, button -> search.focus(false));
+        Page.area(201, 180, 330, 50, button -> search.focus(true));
+        if (search.text().isEmpty() && !search.focused()) Page.text(state == null ? "Search" : state.hint(), 241, 194, 21, 0xFFACACB7);
+        else search.draw(241, 194, 280, 21, false);
+
+        Page.small("Open folder", RIGHT - 14 - 146, 183, 146, false, "packs.folder", button -> folder());
+        String note = applying > 0 ? "Loading your packs..." : waiting ? "" : state == null ? "Looking for packs..." : state.status();
+        if (waiting || applying > 0) button("Apply", RIGHT - 14 - 146 - 12 - 100, 183, 100, applying == 0 && !state.busy(), () -> applying = 1);
+        float end = RIGHT - 14 - 146 - 18 - (waiting || applying > 0 ? 112 : 0);
+        if (!note.isEmpty() && !LINK.failed()) {
+            note = Page.fit(note, 18, end - 560);
+            Page.text(note, end - Page.width(note, 18), 197, 18, Surface.QUIET);
+        }
+    }
+
+    private static void button(String label, float x, float y, float width, boolean enabled, Runnable action) {
+        if (enabled) { Page.small(label, x, y, width, true, "packs." + label, button -> action.run()); return; }
+        Surface.raised(Paint.x(x), Paint.y(y), width * Paint.s, 43 * Paint.s, Surface.Size.SMALL, null, 0, false, false);
+        Surface.label(label, Paint.x(x), Paint.y(y), width * Paint.s, 43 * Paint.s, 19, 0.62f, false);
+    }
+
+    private static void folder() {
+        String path = repository().getDirResourcepacks().getAbsolutePath();
+        try {
+            if (System.getProperty("os.name", "").startsWith("Mac")) new ProcessBuilder("/usr/bin/open", path).start();
+            else if (System.getProperty("os.name", "").startsWith("Windows")) new ProcessBuilder("explorer.exe", path).start();
+            else Sys.openURL("file://" + path);
+        } catch (java.io.IOException unavailable) { ATWRebrand.log("The pack folder could not be opened: " + unavailable.getMessage()); }
+    }
+
+    /** Without the launcher's finder Minecraft's own screen still works. */
+    private static void unavailable() {
+        String text = "The pack list could not be opened.";
+        Page.text(text, 720 - Page.width(text, 24) / 2, 372, 24, Surface.TEXT);
+        Page.small("Use Minecraft's screen", 610, 420, 220, false, "packs.vanilla", button -> Minecraft.getMinecraft().displayGuiScreen(new GuiScreenResourcePacks(Minecraft.getMinecraft().currentScreen)));
+    }
+
+    private static void pack(Row row, float y, boolean live) {
+        boolean over = Page.over(LEFT, y, WIDTH, ROW);
+        Page.rect(LEFT, y + ROW, WIDTH, 3, 0xFF1C1C20);
+        Page.rect(LEFT, y, WIDTH, ROW, over ? OVER : CARD);
+        if (row.active) Page.rect(LEFT, y, 5, ROW, 0xFF000000 | Theme.accent().middle);
+        icon(row, LEFT + 16, y + 9);
+
+        float x = LEFT + 80, end = RIGHT - 14 - (row.active ? 3 * 40 + 2 * 8 : 80) - 20;
+        name(row, x, y + 13, end - x);
+        float at = x;
+        at = part(row.version, at, y + 41, end, row.warn ? WARNING : 0xFF000000 | Theme.accent().top);
+        at = part(row.note, at, y + 41, end, Surface.QUIET);
+        part(row.about, at, y + 41, end, FAINT);
+        if (over && Page.over(LEFT, y, end - LEFT, ROW)) Page.tip(row.tip);
+
+        if (row.active) {
+            // From the right: remove, down, up, as in the launcher.
+            small(Icon.X, RIGHT - 14 - 40, y + 14, row.remove, live, () -> LINK.remove(row));
+            small(Icon.DOWN, RIGHT - 14 - 88, y + 14, row.down, live && !row.last, () -> LINK.move(row, -1));
+            small(Icon.UP, RIGHT - 14 - 136, y + 14, row.up, live && !row.first, () -> LINK.move(row, 1));
+        } else if (row.usable && live) {
+            Page.button("Use", RIGHT - 14 - 80, y + 14, 80, 34, Surface.Size.SMALL, 19, false, row.use, button -> LINK.use(row));
+        }
+    }
+
+    private static void small(Icon icon, float x, float y, Object key, boolean enabled, Runnable action) {
+        float s = Paint.s;
+        if (enabled) {
+            boolean over = Page.area(x, y, 40, 34, button -> action.run());
+            Surface.iconButton(icon, Paint.x(x), Paint.y(y), 40 * s, 34 * s, 14, key, over);
+            return;
+        }
+        Surface.raised(Paint.x(x), Paint.y(y), 40 * s, 34 * s, Surface.Size.SMALL, null, 0, false, false);
+        Paint.begin();
+        icon.draw(Paint.x(x + 13), Paint.y(y + 10), 14 * s, 0xFF65666E, false);
+        Paint.end();
+    }
+
+    private static void icon(Row row, float x, float y) {
+        BufferedImage picture = row.icon.isEmpty() ? null : LINK.icon(row.icon);
+        if (picture != null) {
+            int texture = TEXTURES.computeIfAbsent(picture, DynamicTexture::new).getGlTextureId();
+            Paint.texture(texture, Paint.x(x), Paint.y(y), ICON * Paint.s, ICON * Paint.s, 0, 0, 1, 1, 0xFFFFFFFF);
+            return;
+        }
+        // The launcher's stand-in for a pack without a picture: a block in the accent color.
+        Theme.Accent accent = Theme.accent();
+        Page.rect(x + 6, y + 6, 36, 36, 0xFF000000 | accent.bottom);
+        Page.rect(x + 6, y + 6, 36, 12, 0xFF000000 | accent.top);
+        Page.rect(x + 6, y + 18, 18, 24, 0xFF000000 | accent.middle);
+    }
+
+    private static float part(String text, float x, float y, float end, int color) {
+        if (text.isEmpty() || x > end - 30) return x;
+        text = Page.fit(text, 17, end - x);
+        Page.text(text, x, y, 17, color);
+        return x + Page.wide(text, 17) + 14;
+    }
+
+    /** A name in its colors, cut with dots at the end of the room. */
+    private static void name(Row row, float x, float y, float room) {
+        int plain = row.usable || row.active ? Surface.TEXT : FAINT;
+        if (row.name.isEmpty()) { Page.text(Page.fit(row.text, 20, room), x, y, 20, plain); return; }
+        float end = x + room;
+        for (Span span : row.name) {
+            int color = span.color() < 0 ? plain : 0xFF000000 | span.color();
+            String text = span.text();
+            boolean cut = Page.wide(text, 20) > end - x;
+            if (cut) text = Page.cut(text, 20, end - x);
+            Page.text(text, x, y, 20, color);
+            if (span.bold()) Page.text(text, x + 1, y, 20, color);
+            x += Page.wide(text, 20);
+            if (cut) return;
+        }
+    }
+}

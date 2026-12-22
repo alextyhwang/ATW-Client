@@ -1,0 +1,126 @@
+//
+// The launcher turning into the game. An opaque window over the screen plays the
+// opening from the LAUNCH button (or an app icon), shows progress while Java
+// and the game start, and fades out once the game has drawn the same picture
+// underneath. Minecraft loads in a small window and only then fills the screen, so
+// this stays up until the main menu.
+// The game's half is weave-mods/atw-rebrand (Loading, Reveal, Show); both sides
+// place the lettering, bar and background squares with the same formulas.
+//
+
+#ifndef ATW_LAUNCH_LAUNCHSHOW_H
+#define ATW_LAUNCH_LAUNCHSHOW_H
+
+#include <QElapsedTimer>
+#include <QImage>
+#include <QRegion>
+#include <QVector>
+#include <QWidget>
+
+#include <functional>
+#include <future>
+
+class Config;
+
+class LaunchShow : public QWidget {
+    Q_OBJECT
+public:
+    // Where the picture grows out of, in Qt's screen coordinates.
+    struct Origin {
+        QRect frame;    // the launcher's visible frame, or the icon
+        QRect button;   // LAUNCH, or empty for an icon
+        QImage panel;   // the frame as it looks now
+    };
+
+    // Windows only; elsewhere the game starts as it always has.
+    static bool supported();
+    // Windows' "Animation effects" switch.
+    static bool reducedMotion();
+    // The curve for things arriving or leaving, from docs/UI_DESIGN.md.
+    static double easeOut(double x);
+    // Files the launcher, this window and the game leave for each other:
+    //   pid       the game's process            progress  how full our bar is
+    //   stop      a question needs the screen   go        the question was answered
+    //   at        the game's own bar and words  drawn     its menu is on screen
+    //   gone      this window is out of the way quit      the player chose Quit
+    //   over      its last picture is kept (closefade.h), so it may end
+    static QString folder();
+    static QString file(const char* name);
+    static bool has(const char* name);
+    static void put(const char* name, const QByteArray& text = {});
+    static void clear();
+    // Where the game's picture will be on the primary screen.
+    static QRect gameArea(const Config& config);
+    // A small square at the pointer, for a start from the desktop or taskbar.
+    static Origin iconAtPointer();
+
+    explicit LaunchShow(const QRect& game, const Origin& origin, QWidget* parent = nullptr);
+
+    void open();
+    // The starting program ended or needs the screen: get out of the way.
+    void leave();
+
+signals:
+    void covered();     // the launcher's frame is fully hidden
+    void finished();
+
+protected:
+    void paintEvent(QPaintEvent* event) override;
+    void keyPressEvent(QKeyEvent* event) override;
+    void closeEvent(QCloseEvent* event) override;
+
+private:
+    struct Block {
+        int row, letter, cell;
+        bool top;
+        char ink;
+        float x, y, c;
+    };
+    struct Move { int from; float delay, height; };
+    struct Tile { QRect rect; float start; bool done; bool heard = false; };
+    struct Art { QImage loading, home, title; int margin = 0; };
+
+    static QVector<Block> lay(const char* text, float x, float y, float cell, float gap, float word);
+    static QVector<Block> title(float centerX, float top, float width);
+    static Art paintArt(QSize size, float titleWidth, float s);
+    void plan();
+    void step();
+    void watch();
+    void sing();
+    void keepOrder();
+    QRectF opening(double t) const;
+    void paintLauncher(QPainter& painter, double t);
+    void paintWorld(QPainter& painter, double t, const QRegion& dirty);
+    void paintLoading(QPainter& painter, double t);
+    void paintBlocks(QPainter& painter, double t);
+    void paintFlying(QPainter& painter, const QRectF& base, const QRectF& small, double scale, float k, float s, const std::function<double(int)>& gone);
+    void words(QPainter& painter, const QString& text, float size, float x, float y, float opacity) const;
+    float wordsWidth(const QString& text, float size) const;
+    void raised(QPainter& painter, QRectF face, float edge, float blur, float spread, float glow, float opacity) const;
+
+    QRect game;             // in this window, real pixels
+    QRectF from, button;    // likewise
+    Origin origin;
+    qreal dpr = 1;
+    float s = 1;            // real pixels per design pixel (1440 x 810)
+    bool icon = false, calm = false, announced = false, taken = false, ready = false;
+
+    QVector<Block> source, target;
+    QVector<Move> moves;
+    QVector<Tile> tiles;
+    std::future<Art> pending;
+    Art art;
+    QImage world;           // the background so far
+    double progress = 0, shownProgress = 0, written = 0, told = 0, usual = 20;
+    QString message;
+    QRect shape;
+
+    QElapsedTimer clock, leaving, lastWatch, lastStep, lastNote, elsewhere;
+    QTimer* timer = nullptr;
+    int fadeMs = 140;
+    double startSeconds = 20;
+    qint64 gamePid = 0;
+    quintptr gameWindow = 0;
+};
+
+#endif // ATW_LAUNCH_LAUNCHSHOW_H

@@ -1,6 +1,7 @@
 package com.atw.optimalzone.render;
 
 import com.atw.optimalzone.OptimalZoneMod;
+import com.atw.optimalzone.OverlayConfig;
 import com.atw.optimalzone.OverlayPlayerClassifier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
@@ -264,16 +265,26 @@ public class PlayerMinimapRenderer {
         Minecraft mc = Minecraft.getMinecraft();
         if (mc == null || mc.currentScreen != null || !mc.inGameHasFocus
                 || mc.thePlayer == null || mc.theWorld == null) return;
-        switch (event.getKeyCode()) {
-            case Keyboard.KEY_M -> mod.toggleBigMap();
-            case Keyboard.KEY_EQUALS, Keyboard.KEY_ADD -> mod.zoomMap("in");
-            case Keyboard.KEY_MINUS, Keyboard.KEY_SUBTRACT -> mod.zoomMap("out");
-            case Keyboard.KEY_BACKSLASH -> mod.zoomMap("auto");
-        }
+        int key = event.getKeyCode();
+        OverlayConfig keys = mod.config();
+        if (key == Keyboard.KEY_NONE) return;
+        if (key == keys.bigMapKey) mod.toggleBigMap();
+        else if (key == keys.zoomInKey || key == Keyboard.KEY_ADD && keys.zoomInKey == Keyboard.KEY_EQUALS) mod.zoomMap("in");
+        else if (key == keys.zoomOutKey || key == Keyboard.KEY_SUBTRACT && keys.zoomOutKey == Keyboard.KEY_MINUS) mod.zoomMap("out");
+        else if (key == keys.zoomResetKey) mod.zoomMap("auto");
     }
 
     public String zoom(String action) {
         return zoom.change(action, expandedMapOpen, automaticScale());
+    }
+
+    /** Counted from close to far. On the small map 0 is automatic. */
+    public int zoomLevel(boolean big) {
+        return zoom.level(big);
+    }
+
+    public void setZoomLevel(boolean big, int level) {
+        zoom.setLevel(big, level);
     }
 
     public void onTick(TickEvent.Post event) {

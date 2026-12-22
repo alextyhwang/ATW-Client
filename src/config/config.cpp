@@ -14,7 +14,6 @@
 #include <QJsonDocument>
 #include <QApplication>
 
-#include "core/mods/weavemods.h"
 #include "util/systemmemory.h"
 
 #if defined(ATW_TEST_PORTABLE) || defined(ATW_PACKAGE_MODE)
@@ -144,12 +143,6 @@ void Config::save() {
 
     saveObj["agents"] = arr;
 
-    QJsonArray arr2;
-    foreach(const QString& str, helpers) {
-        arr2.append(storePortablePath(str));
-    }
-
-    saveObj["helpers"] = arr2;
     saveJsonToConfig(saveObj);
 }
 
@@ -176,20 +169,6 @@ Config Config::load() {
             agents.append({path, {}});
         }
     }
-
-    arr.empty();
-    arr = jsonObj["helpers"].toArray();
-
-    QStringList helpers;
-
-    foreach(const QJsonValue& val, arr) {
-        QString path = resolvePortablePath(val.toString());
-        if (QFile::exists(path)) {
-            helpers.append(path);
-        }
-    }
-
-    QList<Mod> mods = Atw::Core::WeaveMods::list();
 
     QString jvmArgs = jsonObj["jvmArgs"].toString(defaultJvmArgs).trimmed();
     if (jvmArgs.isEmpty())
@@ -239,8 +218,6 @@ Config Config::load() {
         jsonObj["weaveOffline"].toBool(true),
         jsonObj["macInputContinuity"].toBool(false),
         agents,
-        helpers,
-        mods,
         jsonObj["msaClientId"].toString().trimmed()
     };
 }

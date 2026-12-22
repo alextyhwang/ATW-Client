@@ -86,11 +86,15 @@ public final class RenderRuntime {
     private RenderRuntime() {}
     public static boolean enabled() { return enabled; }
     public static void setEnabled(boolean value) {
+        choose(value);
+        message(status());
+    }
+    /** The change alone, for the menu; the command also reports it. */
+    static void choose(boolean value) {
         cancelBenchmark("Optimization mode changed");
         enabled = value;
         FrameErrorPolicy.setEnabled(value);
         dirty = true;
-        message(status());
     }
     public static String status() {
         return "requested=" + (enabled ? "ON (experimental)" : "OFF")

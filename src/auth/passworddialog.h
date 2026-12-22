@@ -1,18 +1,17 @@
 //
-// Master password prompt for the saved sign-in (config/account.dat).
-// Create: choose a password after a Microsoft sign-in (typed twice).
-// Unlock: enter it before ATW can use the saved session on any PC.
+// Master password for the saved sign-in (config/account.dat), in the first-run look.
+// Create: choose one after a Microsoft sign-in (typed twice).
+// Unlock: typed once on a PC, then remembered there unless the player turns that off.
 //
 
 #ifndef ATW_AUTH_PASSWORDDIALOG_H
 #define ATW_AUTH_PASSWORDDIALOG_H
 
-#include <QDialog>
+#include "gui/widgets/setupdialog.h"
 
-class QLabel;
-class QLineEdit;
+class QCheckBox;
 
-class PasswordDialog : public QDialog {
+class PasswordDialog : public SetupDialog {
 Q_OBJECT
 public:
     enum class Mode { Create, Unlock };
@@ -24,14 +23,17 @@ public:
 
     QString password() const;
     Choice choice() const { return picked; }
+    // Whether ATW may keep the password on this PC.
+    bool remember() const;
 
 private:
     void submit();
+    void pick(Choice choice);
 
     Mode mode;
-    QLineEdit* passwordEdit;
-    QLineEdit* confirmEdit = nullptr;
-    QLabel* errorLabel;
+    BlockPasswordEdit* passwordEdit;
+    BlockPasswordEdit* confirmEdit = nullptr;
+    QCheckBox* rememberBox = nullptr;
     Choice picked = Choice::Password;
 };
 

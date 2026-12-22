@@ -15,8 +15,9 @@
 #include "pages/configurationpage.h"
 #include "pages/gamepage.h"
 #include "pages/modspage.h"
-#include "pages/otherpage.h"
+#include "pages/logspage.h"
 #include "pages/packspage.h"
+#include "pages/skinpage.h"
 #include "config/config.h"
 
 #ifdef INCLUDE_UPDATER
@@ -25,8 +26,11 @@
 
 class QLabel;
 class QStackedWidget;
+class AccountPlate;
 class CustomTabBar;
+class CustomTitleBar;
 class LaunchButton;
+class LaunchShow;
 class WindowFrame;
 
 class MainWindow : public QMainWindow {
@@ -46,12 +50,17 @@ private:
     void showStatus(const QString& message, bool error = false, int timeoutMs = 6000);
     void positionToast();
     void fitToScreen();
-    void showLogs();
+    void showLogs(bool show = true);
 #ifdef ATW_CONFIG_ONLY
     // atw-config starts the canonical launcher, which owns sign-in and launch.
     bool startLauncherHandoff();
+    // Color, sign-in and ready pages, shown until a color has been saved.
+    void showSetup();
     void pollHandoff();
     void endHandoffTracking();
+    // Plays the launcher turning into the game over this window.
+    void playShow(const QRect& frameRect);
+    QRect globalFrame() const;
 #endif
 private slots:
     void resetLaunchButtons();
@@ -66,6 +75,7 @@ private:
     WindowFrame* frame = nullptr;
     CustomTabBar* tabBar = nullptr;
     QStackedWidget* pageStack = nullptr;
+    QStackedWidget* screens = nullptr;
     LaunchButton* launchButton = nullptr;
     QLabel* toast = nullptr;
     QTimer* toastTimer = nullptr;
@@ -74,12 +84,19 @@ private:
 
     OfflineLauncher offlineLauncher;
     LogsPage* logsPage = nullptr;
+    QWidget* logsScreen = nullptr;
+    QWidget* behindLogs = nullptr;   // the screen the logs were opened over
+    CustomTitleBar* titleBar = nullptr;
+    AccountPlate* account = nullptr;
+    SkinPage* skinPage = nullptr;
     QTimer* processCheckTimer = nullptr;
 
 #ifdef ATW_CONFIG_ONLY
     qint64 handoffPid = 0;
     void* handoffHandle = nullptr;   // Windows process handle while tracking
     QTimer* handoffTimer = nullptr;
+    LaunchShow* launchShow = nullptr;
+    bool showPending = false;        // waiting for a sign-in window to be answered
 #endif
 
     Config config;

@@ -1,0 +1,12 @@
+Menu backgrounds (home.jpg, dim.jpg, loading.jpg)
+
+The Hypixel Bed Wars lobby with shaders, screenshot by Prairiechicken, shared on the
+Hypixel Forums in "Screenshots of bedwars maps with shaders to use as
+wallpapers/computer backgrounds" (January 26, 2022)
+https://hypixel.net/threads/screenshots-of-bedwars-maps-with-shaders-to-use-as-wallpapers-computer-backgrounds.4787726/
+Changes: enlarged, cropped, darkened and blurred.
+
+Shared for use as wallpapers, without a formal license, so git ignores them. Ask the author before
+publishing these files, or replace them with scripts/generate_menu_backgrounds.py.
+
+The lobby was built by Hypixel. Minecraft belongs to Mojang Studios.

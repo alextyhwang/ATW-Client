@@ -12,7 +12,8 @@ The port retains Windows activation, movement-selected mouse input, the 1 ms
 `inputThread` polling loop, integer delta accumulation, menu suppression,
 Y inversion/reset, `/rescan`, and the dormant non-Windows warning/mod-folder
 helper. `/rescan` searches the existing JInput environment; discovery of newly
-attached hardware is not guaranteed. JInput comes from Minecraft's libraries.
+attached hardware is not guaranteed. The client menu (Right Shift, then Mods)
+has the same action and shows whether a mouse was found. JInput comes from Minecraft's libraries.
 Game-dependent initialization is deferred to `init()` for Weave 1.4.1.
 
 Build from the repository root with PowerShell 7:

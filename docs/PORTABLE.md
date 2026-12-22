@@ -17,8 +17,8 @@ Pass an explicit `-SettingsPath` when building to retain custom heap settings.
    "downloaded from the internet" mark on the package files.
 4. The ATW window opens. If no sign-in is saved, sign in with Microsoft: enter
    the code shown at microsoft.com/link with the account that owns Minecraft,
-   then choose a master password. Press **LAUNCH** and type the master password
-   to start the game. (`Start ATW.cmd --offline` still goes straight to the game.)
+   then choose a master password. Press **LAUNCH** to start the game. A new
+   install asks for the master password once, then remembers it. (`Start ATW.cmd --offline` still goes straight to the game.)
 
 The saved sign-in (`config/account.dat`) is encrypted with your master password,
 not with this PC, so a package that includes it works on any PC once you type
@@ -34,6 +34,16 @@ The local multiplayer test passed after cancelling it; no firewall rule change
 was needed for that test. See [current coverage](../PORTABILITY_TODO.md).
 
 Quit with Lunar's in-game close button. Open `atw-config.exe` to change settings.
+
+`data/cache/packs.bin` lists resource packs with their paths on this computer. Never
+ship it; the release script copies neither it nor `unlock.dat`.
+
+ATW keeps the master password in `config/unlock.dat`, encrypted by Windows for your
+Windows account only. A copy of the folder on another PC or for another Windows user
+cannot open it and asks once more. Anyone using your Windows account can start the game
+as you; clear **Remember on this PC** when typing the password to be asked every time.
+Signing out deletes the file, and packages never include it. The Mac app still asks
+at each start.
 
 **On a shared PC:** open `atw-config.exe` and choose **Sign out** before you leave,
 then delete the folder and the zip. Without the master password nobody can use
@@ -205,6 +215,16 @@ reads only nonsecret account metadata and delegates account actions to
 `atw-launch`, keeping Keychain access under one executable identity. Run live
 Mac sign-in checks through the desktop session: SSH can report Keychain error
 `-25308` even while the same launcher succeeds from the desktop.
+The launcher keeps several accounts: the current one in `config/account.dat`, each other one in
+`config/accounts/<localId>/account.dat`, in the same format. Choosing one swaps the files, and a
+switch made in the game is taken over the next time the launcher or `atw-launch` starts. Every
+file keeps the name `account.dat`, which is what the release checks and `.gitignore` look for.
+At each start `atw-launch` also renews the other accounts (`src/auth/othersessions.*`), so that
+switching works in the game. Add accounts in the launcher.
+
+The launcher's Skin tab reads the saved sign-in too (`src/auth/accountsession.*`): it uses the
+remembered master password, refreshes an old token without a window and hands the token to its
+helper through standard input, never on a command line.
 Before each launch the
 launcher refreshes the Minecraft token if it expires within 10 minutes and
 writes it to Lunar's `accounts.json`. That entry has no `refreshToken` key at

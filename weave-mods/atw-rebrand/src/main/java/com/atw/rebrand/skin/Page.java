@@ -1,0 +1,228 @@
+package com.atw.rebrand.skin;
+
+import com.atw.rebrand.hook.LunarNames;
+import java.util.ArrayList;
+import java.util.List;
+import org.lwjgl.input.Mouse;
+
+/**
+ * The controls of one drawn frame. Drawing a control also registers what a click on it does,
+ * so the picture and the click areas cannot drift apart. Positions are design pixels.
+ */
+final class Page {
+    interface Action { void run(int button); }
+
+    private record Area(float left, float top, float right, float bottom, Action action) {}
+
+    private static final List<Area> AREAS = new ArrayList<>();
+    private static final long TIP_NANOS = 350_000_000L;
+    private static final float FAR = 1e9f;
+    static float mouseX, mouseY;
+    private static float clipTop = -FAR, clipBottom = FAR;
+    private static String tip, lastTip;
+    private static long tipSince;
+    private static Object graphics;
+
+    private Page() {}
+
+    /** component is any Lunar object; it only serves to find Lunar's drawing class. */
+    static void begin(Object component) {
+        AREAS.clear();
+        graphics = Lunar.type(component, LunarNames.GRAPHICS);
+        mouseX = Mouse.getX();
+        mouseY = Paint.windowHeight() - 1 - Mouse.getY();
+        clipTop = -FAR;
+        clipBottom = FAR;
+        tip = null;
+    }
+
+    static boolean press(int button) {
+        for (int i = AREAS.size() - 1; i >= 0; i--) {
+            Area area = AREAS.get(i);
+            if (mouseX < area.left || mouseX >= area.right || mouseY < area.top || mouseY >= area.bottom) continue;
+            area.action.run(button);
+            return true;
+        }
+        return false;
+    }
+
+    static boolean over(float x, float y, float width, float height) {
+        float left = Paint.x(x), top = Paint.y(y);
+        return mouseX >= left && mouseX < left + width * Paint.s && mouseY >= Math.max(top, clipTop) && mouseY < Math.min(top + height * Paint.s, clipBottom);
+    }
+
+    /** Registers a click area and says whether the pointer is in it. */
+    static boolean area(float x, float y, float width, float height, Action action) {
+        float left = Paint.x(x), top = Paint.y(y);
+        AREAS.add(new Area(left, Math.max(top, clipTop), left + width * Paint.s, Math.min(top + height * Paint.s, clipBottom), action));
+        return over(x, y, width, height);
+    }
+
+    /** Uses Lunar's own clip stack, so anything Lunar clips inside is cut to both. */
+    static void clip(float x, float y, float width, float height) {
+        int left = Math.round(Paint.x(x)), top = Math.round(Paint.y(y)), right = Math.round(Paint.x(x + width)), bottom = Math.round(Paint.y(y + height));
+        clipTop = top;
+        clipBottom = bottom;
+        Lunar.call(graphics, LunarNames.ADD_CLIP, new Object[]{new int[]{left, (int) Paint.windowHeight() - bottom, right - left, bottom - top}});
+    }
+
+    /** Lunar takes this one off its stack itself. */
+    static void clipLunar(float left, float top, float right, float bottom) {
+        int up = Math.round(Math.max(top, clipTop)), down = Math.round(Math.min(bottom, clipBottom));
+        Lunar.call(graphics, LunarNames.ADD_CLIP, new Object[]{new int[]{Math.round(left), (int) Paint.windowHeight() - down, Math.round(right - left), Math.max(0, down - up)}});
+    }
+
+    static void unclip() {
+        clipTop = -FAR;
+        clipBottom = FAR;
+        Lunar.call(graphics, LunarNames.POP_CLIP);
+    }
+
+    // ---- Shapes and text ----
+
+    static void rect(float x, float y, float width, float height, int argb) {
+        Paint.begin();
+        Paint.rect(Paint.x(x), Paint.y(y), width * Paint.s, height * Paint.s, argb);
+        Paint.end();
+    }
+
+    static float width(String text, float size) { return Type.width(text, Type.size(size * Paint.s)) / Paint.s; }
+
+    /** Game text falls back to the game's font when the pixel face lacks a character. */
+    static void text(String text, float x, float y, float size, int argb) {
+        float pixels = Type.size(size * Paint.s);
+        // Letters of a snapped size stay centered on the line the design gives them.
+        float top = Paint.y(y) + (size * Paint.s - pixels) * 0.375f;
+        if (Type.canDraw(text)) Type.draw(text, pixels, Paint.x(x), top, argb, 3 * Paint.s, Surface.DROP);
+        else foreign(text, Paint.x(x), top, pixels, argb);
+    }
+
+    private static void foreign(String text, float x, float y, float size, int argb) {
+        float scale = size * 0.75f / 7;
+        net.minecraft.client.renderer.GlStateManager.pushMatrix();
+        net.minecraft.client.renderer.GlStateManager.translate(x, y, 0);
+        net.minecraft.client.renderer.GlStateManager.scale(scale, scale, 1);
+        net.minecraft.client.Minecraft.getMinecraft().fontRendererObj.drawStringWithShadow(text, 0, 0, argb);
+        net.minecraft.client.renderer.GlStateManager.popMatrix();
+    }
+
+    /** Like {@link #width}, also for text the pixel face cannot draw. */
+    static float wide(String text, float size) {
+        if (text.isEmpty()) return 0;
+        return Type.canDraw(text) ? width(text, size)
+                : net.minecraft.client.Minecraft.getMinecraft().fontRendererObj.getStringWidth(text) * Type.size(size * Paint.s) * 0.75f / 7 / Paint.s;
+    }
+
+    /** As much of a text as fits, with dots after it. */
+    static String cut(String text, float size, float room) {
+        int end = text.length();
+        while (end > 0 && wide(text.substring(0, end).trim() + "...", size) > room) end--;
+        return text.substring(0, end).trim() + "...";
+    }
+
+    /** Cuts a label that would run into the next control. */
+    static String fit(String text, float size, float room) {
+        if (!Type.canDraw(text) || width(text, size) <= room) return text;
+        int end = text.length();
+        while (end > 1 && width(text.substring(0, end).trim() + "...", size) > room) end--;
+        return text.substring(0, end).trim() + "...";
+    }
+
+    static List<String> wrap(String text, float size, float room) {
+        List<String> lines = new ArrayList<>();
+        StringBuilder line = new StringBuilder();
+        for (String word : text.replace('\n', ' ').split(" ")) {
+            String longer = line.length() == 0 ? word : line + " " + word;
+            if (line.length() > 0 && Type.canDraw(longer) && width(longer, size) > room) {
+                lines.add(line.toString());
+                line = new StringBuilder(word);
+            } else line = new StringBuilder(longer);
+        }
+        if (line.length() > 0) lines.add(line.toString());
+        return lines;
+    }
+
+    // ---- Controls ----
+
+    /** A raised button; height is the face, without the edge below it. */
+    static void button(String label, float x, float y, float width, float height, Surface.Size size, float type, boolean accent, Object key, Action action) {
+        boolean hovered = area(x, y, width, height, action), pressed = Surface.pressed(hovered);
+        float s = Paint.s, over = Surface.hover(key, hovered);
+        float move = Surface.raised(Paint.x(x), Paint.y(y), width * s, height * s, size, accent ? Theme.accent() : null, over, pressed, true);
+        if (label != null) Surface.label(label, Paint.x(x), Paint.y(y) + move, width * s, height * s, type, Surface.light(over, pressed), true);
+    }
+
+    static void small(String label, float x, float y, float width, boolean accent, Object key, Action action) {
+        button(label, x, y, width, 43, Surface.Size.SMALL, 19, accent, key, action);
+    }
+
+    /** A recessed track with one raised part that slides to the chosen side. key is one object per switch. */
+    static void segments(String[] names, int selected, float x, float y, float width, float height, float type, boolean enabled, Object key, Action choose) {
+        float s = Paint.s, part = (width - 8) / names.length, at = Surface.slide(key, selected);
+        Paint.begin();
+        Paint.rect(Paint.x(x), Paint.y(y) + s, width * s, height * s, 0x18FFFFFF);
+        Paint.rect(Paint.x(x), Paint.y(y), width * s, height * s, 0xFF17171A);
+        Paint.end();
+        Surface.raised(Paint.x(x + 4 + part * at), Paint.y(y + 4), part * s, (height - 11) * s, Surface.Size.SWITCH, enabled ? Theme.accent() : null, 0, false, enabled);
+        for (int i = 0; i < names.length; i++) {
+            int index = i;
+            boolean over = area(x + 4 + part * i, y, part, height, button -> { if (enabled && index != selected) choose.run(index); }), chosen = i == selected;
+            float size = Type.size(type * s), wide = Type.width(names[i], size);
+            int color = !enabled ? Surface.OFF : chosen ? Surface.ON_ACCENT : over ? Surface.LIT : Surface.QUIET;
+            Type.draw(names[i], size, Paint.x(x + 4 + part * (i + 0.5f)) - wide / 2, Paint.y(y + 4 + (height - 11) / 2) - size * 0.375f - s, color, 3 * s, Surface.TEXT_SHADOW);
+        }
+    }
+
+    /** A bare icon in a square click area, for actions the design leaves room for. */
+    static void icon(Icon icon, float x, float y, float side, float size, String tooltip, Action action) {
+        boolean hovered = area(x, y, side, side, action);
+        if (hovered) tip(tooltip);
+        Paint.begin();
+        icon.draw(Paint.x(x + (side - size) / 2), Paint.y(y + (side - size) / 2), size * Paint.s, hovered ? Surface.LIT : Surface.QUIET, true);
+        Paint.end();
+    }
+
+    /** The word buttons on the right of the dark bar. They are laid out from their right end. */
+    static void filters(List<String> names, int selected, float right, Action choose) {
+        float x = right;
+        for (int i = names.size() - 1; i >= 0; i--) {
+            int index = i;
+            float width = width(names.get(i), 20) + 28;
+            x -= width;
+            boolean hovered = area(x, 184, width, 42, button -> choose.run(index));
+            if (i == selected) {
+                rect(x, 187, width, 42, 0xFF131316);
+                rect(x, 184, width, 42, hovered ? 0xFF4D4D54 : 0xFF404046);
+            }
+            text(names.get(i), x + 14, 195, 20, i == selected || hovered ? Surface.LIT : Surface.QUIET);
+            x -= 11.9f;
+        }
+    }
+
+    // ---- Tooltips ----
+
+    static void tip(String text) { if (text != null && !text.isEmpty()) tip = text; }
+
+    static void drawTip() {
+        if (tip == null || !tip.equals(lastTip)) tipSince = System.nanoTime();
+        lastTip = tip;
+        if (tip == null || System.nanoTime() - tipSince < TIP_NANOS) return;
+        List<String> lines = new ArrayList<>();
+        for (String line : tip.split("\n")) lines.addAll(wrap(line, 17, 380));
+        float s = Paint.s, wide = 0;
+        for (String line : lines) wide = Math.max(wide, Type.canDraw(line) ? width(line, 17) : 380);
+        float width = (wide + 24) * s, height = (lines.size() * 23 + 17) * s;
+        float x = Math.min(mouseX + 16 * s, Paint.windowWidth() - width - 8 * s), y = mouseY + 14 * s;
+        if (y + height + 12 * s > Paint.windowHeight()) y = mouseY - height - 14 * s;
+        Paint.begin();
+        Paint.softShadow(x, y + 5 * s, width, height, 14 * s, 0x66070612);
+        Paint.rect(x, y + height, width, 4 * s, 0xFF0F0F12);
+        Paint.rect(x, y, width, height, 0xFF1B1B1E);
+        Paint.end();
+        for (int i = 0; i < lines.size(); i++) {
+            float size = Type.size(17 * s), ty = y + (11 + 23 * i) * s;
+            if (Type.canDraw(lines.get(i))) Type.draw(lines.get(i), size, x + 12 * s, ty, Surface.TEXT, 2 * s, 0xCC111116);
+            else foreign(lines.get(i), x + 12 * s, ty, size, Surface.TEXT);
+        }
+    }
+}

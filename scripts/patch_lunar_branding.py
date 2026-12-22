@@ -62,7 +62,7 @@ def rebrand_class(data, split_label=False):
 
 
 def patch(jar, resources):
-    icon = Image.open(resources / "branding/atw.png").convert("RGBA")
+    icon = Image.open(resources / "branding/lettermark.png").convert("RGBA")
     changed = []
     fd, temp = tempfile.mkstemp(prefix=".atw-branding-", suffix=".jar", dir=jar.parent)
     os.close(fd)
@@ -79,7 +79,7 @@ def patch(jar, resources):
                 elif logo and name.endswith(".png"):
                     with Image.open(io.BytesIO(data)) as original: size = original.size
                     canvas = Image.new("RGBA", size)
-                    # Keep seasonal stars/hats transparent; the base ATW badge remains.
+                    # Keep seasonal stars/hats transparent; the base ATW lettering remains.
                     if not re.search(r"(?:star_\d|hat)\.png$", name):
                         fitted=icon.copy(); fitted.thumbnail(size, Image.Resampling.LANCZOS)
                         canvas.alpha_composite(fitted, ((size[0]-fitted.width)//2,(size[1]-fitted.height)//2))

@@ -10,6 +10,7 @@
 #include <QtMath>
 #include <QVariantAnimation>
 
+#include "gui/style/accent.h"
 #include "gui/style/atwtheme.h"
 
 using namespace AtwTheme;
@@ -29,7 +30,7 @@ AtwTheme::Surface brighten(AtwTheme::Surface s, qreal amount, qreal glowAlpha) {
 }
 
 AtwTheme::Surface quieten(AtwTheme::Surface s, qreal pulse) {
-    const QColor slate(0x3A, 0x47, 0x60);
+    const QColor slate = tint(0x3A4760);
     s.top = mix(s.top, slate, 0.45);
     s.middle = mix(s.middle, slate, 0.45);
     s.bottom = mix(s.bottom, slate, 0.35);
@@ -173,8 +174,8 @@ void LaunchButton::paintEvent(QPaintEvent*) {
         const qreal dpr = devicePixelRatioF();
         painter.drawImage(QPointF(face.left() - 12, face.top() - 12 + 8), softShadow(dpr));
     }
-    paintGlyph(painter, glyph, face.translated(0, 6), busy ? mix(hardShadow, QColor(0x2E, 0x36, 0x48), 0.5) : hardShadow);
-    paintGlyph(painter, glyph, face, busy ? mix(textColor, QColor(0x9D, 0xAE, 0xCF), 0.55) : textColor);
+    paintGlyph(painter, glyph, face.translated(0, 6), busy ? mix(hardShadow, tint(0x2E3648), 0.5) : hardShadow);
+    paintGlyph(painter, glyph, face, busy ? mix(textColor, tint(0x9DAECF), 0.55) : textColor);
     painter.restore();
 
     if (!isEnabled() && !busy)

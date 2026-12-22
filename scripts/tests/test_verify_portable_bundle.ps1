@@ -30,7 +30,8 @@ try {
     }
     Check ((Find-AccountFiles $root).Count -eq 0) "clean package has no account files (PowerShell $($PSVersionTable.PSVersion))"
 
-    $secrets = @('data/home/.lunarclient/settings/game/accounts.json', 'config/account.dat',
+    $secrets = @('data/home/.lunarclient/settings/game/accounts.json', 'config/account.dat', 'config/unlock.dat',
+        'config/accounts/11111111-2222-3333-4444-555555555555/account.dat',
         'data/home/AppData/Roaming/.minecraft/launcher_accounts.json', "agents (DON'T TOUCH)/Launcher_LC_MSA.JSON")
     foreach ($file in $secrets) {
         $path = Join-Path $root $file

@@ -1,5 +1,8 @@
 //
-// Saved Microsoft sign-in. config/account.dat (version 2) holds the session
+// Saved Microsoft sign-ins. The current one is in config/account.dat, every other one in
+// config/accounts/<localId>/account.dat; choosing an account swaps the files. That name is
+// what the release scripts and .gitignore look for, so all of them stay out of packages.
+// Each file stands alone and may have its own master password. config/account.dat (version 2) holds the session
 // encrypted with a key derived from the user's master password, so the same
 // file unlocks on any PC. Version 1 files (Windows DPAPI or a Mac Keychain
 // reference) are still read once and rewritten as version 2.
@@ -11,6 +14,7 @@
 
 #include <QByteArray>
 #include <QJsonObject>
+#include <QList>
 #include <QString>
 
 #include "auth/msaauth.h"
@@ -20,6 +24,13 @@ namespace AccountStore {
         QString localId;   // key of this account in Lunar's accounts.json
         QString clientId;  // the refresh token only works with this client ID
         MinecraftAccount account;
+    };
+
+    // What can be shown without the password.
+    struct AccountInfo {
+        QString localId, name;
+        QString uuid;       // empty if not known yet
+        bool current = false;
     };
 
     enum class LoadStatus {
@@ -43,20 +54,47 @@ namespace AccountStore {
     // Encrypts the session with the master password into account.dat, then
     // writes the Minecraft token into accounts.json.
     bool save(const SavedAccount& saved, const QString& password, QString* error = nullptr);
-    bool writeLunarAccount(const SavedAccount& saved, QString* error = nullptr);
+    // active also makes it the account the game starts with.
+    bool writeLunarAccount(const SavedAccount& saved, QString* error = nullptr, bool active = true);
+
+    // Every saved account, the current one first, then by name.
+    QList<AccountInfo> accounts();
+    // Saves a new sign-in as the current account. The one before stays in the list; a sign-in
+    // for a player who is in it already replaces that entry. Fills in saved.localId.
+    bool add(SavedAccount& saved, const QString& password, QString* error = nullptr);
+    bool makeCurrent(const QString& localId, QString* error = nullptr);
+    // Forgets one account here and in the game. The next in the list takes the current one's place.
+    bool remove(const QString& localId);
+    // The player may have switched accounts in the game: true if the current one changed.
+    bool followGame();
+    // The accounts that are not current, for refreshing their tokens.
+    LoadStatus loadOther(const QString& localId, SavedAccount& saved, const QString& password);
+    bool saveOther(const SavedAccount& saved, const QString& password);
     // The accounts.json entry for a saved account. It has no refreshToken key:
     // Lunar refreshes any account whose refreshToken is non-null, even "", and
     // invalidates the account when that refresh fails.
     QJsonObject lunarAccountEntry(const SavedAccount& saved);
-    // Deletes account.dat and every account in accounts.json.
+    // Deletes every saved account and every account in accounts.json.
     void signOut();
 
     // True when accounts.json already holds a token that has not expired, for
     // packages built from a copied Lunar profile rather than ATW sign-in.
     bool hasUsableLunarAccount(QString* name = nullptr);
+    // That account's id, name and Minecraft token. False when there is none to use.
+    bool lunarSession(MinecraftAccount& account);
     bool tokenIsFresh(const MinecraftAccount& account, int marginSeconds = 600);
 
-    // OS-bound encryption (DPAPI / Keychain), used only for version 1 files.
+    // The master password, kept in config/unlock.dat so it is typed only once per
+    // install. Windows encrypts it for the current Windows user (DPAPI); a copy of
+    // the folder on another PC or for another user cannot open it and asks again.
+    // Bound to one saved sign-in. On other systems nothing is ever kept.
+    bool canRememberPassword();
+    QString rememberedPasswordPath();
+    bool rememberPassword(const QString& localId, const QString& password);
+    QString rememberedPassword(const QString& localId);
+    void forgetPassword();
+
+    // OS-bound encryption (DPAPI / Keychain), used for version 1 files and unlock.dat.
     QByteArray protect(const QByteArray& plain, QString* error = nullptr);
     QByteArray unprotect(const QByteArray& encrypted, QString* error = nullptr, bool* unavailable = nullptr);
 

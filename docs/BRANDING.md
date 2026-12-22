@@ -1,11 +1,16 @@
 # ATW application branding
 
-`res/branding` holds the shared badge, using the Figma ATW lettering, dark
-raised tile and blue accent. `python scripts/generate_branding.py` regenerates
-the PNG, SVG, ICNS, ICOs and Lunar texture overlays. This developer command
-requires Pillow and ImageMagick; consumers need neither. The designer-facing
+The app icon is the boxed ATW tile in `res/branding/tile.svg`, in eight accent
+colors. `python scripts/generate_app_icons.py` regenerates `res/branding/accents`,
+the ICNS and the ICOs (Pillow and Playwright). Inside the game the mark is bare
+ATW lettering, never the box: `python scripts/generate_branding.py` regenerates
+those Lunar textures and wordmarks (Pillow and ImageMagick). Consumers need none
+of these tools. The designer-facing
 brand kit (logo exports, palette, banners, screenshots) is in
 [branding/](../branding/README.md).
+
+The accent colors, menu style and their rules are in
+[CLIENT_IDENTITY_DESIGN.md](CLIENT_IDENTITY_DESIGN.md).
 
 The launcher build requires Python 3 and Pillow. CMake runs
 `scripts/patch_lunar_branding.py` on its private `offline/multiver` directory,

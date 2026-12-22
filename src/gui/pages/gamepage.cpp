@@ -13,7 +13,8 @@
 #include <QComboBox>
 
 #include "gui/style/atwtheme.h"
-#include "gui/widgets/accountwidget.h"
+#include "gui/style/accent.h"
+#include "gui/widgets/accentpicker.h"
 #include "gui/widgets/filechooser.h"
 #include "gui/widgets/pixelslider.h"
 #include "gui/widgets/pixeltoggle.h"
@@ -22,11 +23,17 @@
 #include <QUrl>
 #include <QStandardPaths>
 
+#include "config/accentsetting.h"
 #include "util/fs.h"
+#include "util/uisounds.h"
 
 #include "util/systemmemory.h"
 
 using namespace AtwTheme;
+
+static QString memoryLabelText(int mib) {
+    return QString::number(mib / 1024.0, 'f', 1) + QStringLiteral("GB");
+}
 
 GamePage::GamePage(Config& config, QWidget *parent) : ConfigurationPage(config, parent) {
     // Figma card content: groups 14 px apart; each label block is 24 px.
@@ -54,9 +61,12 @@ GamePage::GamePage(Config& config, QWidget *parent) : ConfigurationPage(config, 
     memorySlider->setSingleStep(256);
     memorySlider->setAccessibleName(QStringLiteral("Memory"));
 
-    connect(memorySlider, &QSlider::valueChanged, [memoryValLabel](int val){
-        double gb = val / 1024.0;
-        memoryValLabel->setText(QString::number(gb, 'f', 1) + QStringLiteral("GB"));
+    connect(memorySlider, &QSlider::valueChanged, [this, memoryValLabel](int val){
+        // One tick for each half gigabyte the thumb passes.
+        if (memorySlider->isSliderDown() && val / 512 != memoryNotch)
+            UiSounds::play(UiSounds::Cue::Tick);
+        memoryNotch = val / 512;
+        memoryValLabel->setText(memoryLabelText(val));
     });
 
     QVBoxLayout* memorySliderContainer = new QVBoxLayout();
@@ -102,9 +112,9 @@ GamePage::GamePage(Config& config, QWidget *parent) : ConfigurationPage(config, 
     jvmArgs->setObjectName(QStringLiteral("jvmArgs"));
     jvmArgs->setAccessibleName(QStringLiteral("Custom JVM Arguments"));
     jvmArgs->setTabChangesFocus(true);
-    // Figma box is 126 px; extra window height goes here, and it can give a
-    // little back before the page needs to scroll.
-    jvmArgs->setMinimumHeight(90);
+    // Figma box is 126 px. The rows added below it take their height from here,
+    // down to two lines of text, before the page needs to scroll.
+    jvmArgs->setMinimumHeight(48);
     jvmArgs->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     QVBoxLayout* jvmArgsGroup =
         WidgetUtils::fieldGroup(WidgetUtils::fieldLabel(QStringLiteral("Custom JVM Arguments")), jvmArgs);
@@ -119,9 +129,32 @@ GamePage::GamePage(Config& config, QWidget *parent) : ConfigurationPage(config, 
     toggleLayout->addStretch();
     toggleLayout->addWidget(closeOnLaunch, 0, Qt::AlignVCenter);
 
-    // Not in the Figma frame: the sign-in row uses the card's free space below
-    // the last Figma row so every Figma element keeps its position.
-    account = new AccountWidget(config);
+    // Not in the Figma frame: the accent row takes its height from the JVM box.
+    QHBoxLayout* accentLayout = new QHBoxLayout();
+    accentLayout->setSpacing(0);
+    AccentPicker* accentPicker = new AccentPicker(AccentPicker::Layout::Row);
+    accentLayout->addWidget(WidgetUtils::rowLabel(QStringLiteral("Accent Color"), accentPicker->sizeHint().height()));
+    accentLayout->addStretch();
+    accentLayout->addWidget(accentPicker, 0, Qt::AlignVCenter);
+    connect(accentPicker, &AccentPicker::picked, this, [this](const QString& id) {
+        if (!AccentController::instance()->choose(id))
+            emit accentSaveFailed();
+    });
+
+    // Also not in the Figma frame. Kept in config/theme.json because the game reads it too.
+    QHBoxLayout* soundLayout = new QHBoxLayout();
+    soundLayout->setSpacing(0);
+    soundLayout->addWidget(WidgetUtils::rowLabel(QStringLiteral("Interface Sounds"), Metrics::ToggleHeight));
+    PixelToggle* sounds = new PixelToggle();
+    sounds->setAccessibleName(QStringLiteral("Interface Sounds"));
+    sounds->setChecked(AccentSetting::sounds());
+    soundLayout->addStretch();
+    soundLayout->addWidget(sounds, 0, Qt::AlignVCenter);
+    connect(sounds, &QAbstractButton::toggled, this, [](bool on) {
+        AccentSetting::saveSounds(on);
+        if (on)
+            UiSounds::play(UiSounds::Cue::On);
+    });
 
     mainLayout->addLayout(memorySliderContainer);
     mainLayout->addLayout(minecraftContainer);
@@ -132,8 +165,9 @@ GamePage::GamePage(Config& config, QWidget *parent) : ConfigurationPage(config, 
     mainLayout->addLayout(gpuReminderLayout);
 #endif
     mainLayout->addLayout(jvmArgsGroup, 1);
+    mainLayout->addLayout(accentLayout);
+    mainLayout->addLayout(soundLayout);
     mainLayout->addLayout(toggleLayout);
-    mainLayout->addWidget(account);
 
     setLayout(mainLayout);
 }
@@ -183,14 +217,10 @@ void GamePage::load() {
     closeOnLaunch->setChecked(!config.closeOnLaunch);
 }
 
-void GamePage::refreshAccount() {
-    account->refresh();
-}
-
-void GamePage::promptSignInIfSignedOut() {
-    account->promptSignInIfSignedOut();
+QString GamePage::memoryText() const {
+    return memoryLabelText(memorySlider->value());
 }
 
 QString GamePage::description() {
-    return QStringLiteral("Account, memory, Java, and game directory settings.");
+    return QStringLiteral("Memory, Java, and game directory settings.");
 }

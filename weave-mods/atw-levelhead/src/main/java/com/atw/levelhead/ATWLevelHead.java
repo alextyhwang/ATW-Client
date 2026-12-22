@@ -236,6 +236,18 @@ public class ATWLevelHead implements ModInitializer {
         reload();
     }
 
+    /** Off stops tags and lookups. The chat command bridge for every mod keeps running. */
+    public void setEnabled(boolean enabled) {
+        config.setEnabled(enabled);
+        config.save();
+        if (enabled) {
+            reload();
+        } else {
+            hypixel = false;
+            clearSessionCache();
+        }
+    }
+
     public void setHypixelApiKey(String apiKey) {
         config.setHypixelApiKey(apiKey);
         config.save();
@@ -265,6 +277,17 @@ public class ATWLevelHead implements ModInitializer {
         return "saved (..."
                 + apiKey.substring(apiKey.length() - 4)
                 + ", " + apiKey.length() + " chars)";
+    }
+
+    /** Answers in a few words, for the menu; never with the key or the server's reply. */
+    public void checkHypixelApiKey(java.util.function.Consumer<String> answer) {
+        executor.execute(() -> {
+            bedwarsProvider.validateApiKeyWarning();
+            String status = bedwarsProvider.getStatus();
+            answer.accept("ok".equals(status) ? "The key works"
+                    : status.startsWith("hypixel-throttled") ? "Hypixel is busy, try again soon"
+                    : status.startsWith("hypixel-failed") ? "Hypixel refused this key" : "Couldn't reach Hypixel");
+        });
     }
 
     public void testHypixelApiKey() {
@@ -475,7 +498,7 @@ public class ATWLevelHead implements ModInitializer {
         if (server == null && remote instanceof java.net.InetSocketAddress) {
             server = ((java.net.InetSocketAddress) remote).getHostString();
         }
-        hypixel = !event.isLocal() && looksLikeHypixel(server);
+        hypixel = config.isEnabled() && !event.isLocal() && looksLikeHypixel(server);
         log("Server connect: " + server + ", hypixel=" + hypixel);
         if (hypixel) {
             authenticateIfNeeded();
@@ -637,7 +660,7 @@ public class ATWLevelHead implements ModInitializer {
     private void detectCurrentServer() {
         Minecraft mc = Minecraft.getMinecraft();
         ServerData data = mc.getCurrentServerData();
-        hypixel = data != null && looksLikeHypixel(data.serverIP);
+        hypixel = config.isEnabled() && data != null && looksLikeHypixel(data.serverIP);
     }
 
     private boolean looksLikeHypixel(String ip) {

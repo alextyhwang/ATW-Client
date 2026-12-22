@@ -9,7 +9,94 @@ GuiScreen fallback hook is inactive.
 Assets come from `res/lunar-overrides`, copied under the mod's unique
 `atw-branding/` resource prefix at build time. Native packaging also brands the
 early splash and display strings before Weave starts; see
-[branding](../../docs/BRANDING.md). ## Log hygiene
+[branding](../../docs/BRANDING.md).
+
+## Menu style
+
+`LunarMenuHook`, `GuiButtonHook` and `GameScreenHook` draw the
+[client's design](../../docs/CLIENT_IDENTITY_DESIGN.md) over Lunar's and Minecraft's
+menus. Actions, options and saving stay Lunar's.
+
+- `skin/Paint` works in real pixels; `Paint.x`, `Paint.y` and `Paint.s` turn positions
+  on the 1440 x 810 design page into them. `Surface`, `Type`, `Icon`, `Sprites` and
+  `Wordmark` are the building blocks.
+- "ATW Options" is one flow, as in Lunar: `skin/HudEditor` first, then `ModsWindow` from
+  its Mods and Settings buttons. Escape goes back one step; the menu key opens and closes the editor;
+  `HudEditor.open` remembers which menu to end on. `LunarMenuHook.escape` patches the
+  screen class in Lunar's `legacy` jar, so check that jar too when Lunar changes.
+- `skin/ModsWindow` replaces the drawing and input of Lunar's window. `Page` registers a
+  click area as it draws each control. `ModsPage`, `OptionsPage` and `ProfilesPage`
+  read Lunar's own lists and press Lunar's own controls.
+- `AtwMod` finds our own mods by the `META-INF/atw-module` file in their jars, and
+  `AtwModPage` shows their settings with the pieces of `OptionsPage`. A mod describes
+  itself; nothing here names one. See [MODULE_SETTINGS.md](../MODULE_SETTINGS.md).
+- A new kind of Lunar option needs nothing: `OptionsPage` lets it draw itself in a
+  row (`Kind.OWN`). `inLunarUnits` gives it a grid that follows the window's size.
+- Other Lunar screens draw through a few shared shape methods and one font class,
+  redirected to `skin/MenuShapes` and `skin/MenuText`. Shapes change only between
+  `menuStarts` and `menuEnds`, so HUD mods keep their look.
+- Any error turns the whole style off for the session and logs `Menu style turned off`;
+  Lunar's own menus then work as before.
+- `hook/LunarNames.java` holds the obfuscated names for the pinned `lunar.jar`.
+  Each hook checks a class's structure first; an unfamiliar class is left alone
+  and logged.
+- `skin/Theme` shares `config/theme.json` with the launcher and rereads it at
+  most twice a second while a menu is drawn. Its presets must match
+  `src/gui/style/accent.cpp`; a test compares them.
+- `MenuShapes.Tone` maps only Lunar's own button colors. Match exact colors, not
+  hues: a player's color settings are drawn with the same method.
+- `Loading`, `Reveal` and `Show` are the game's half of the launch animation; see
+  [UI design](../../docs/UI_DESIGN.md#launch-animation). `Paint.alpha` and `Paint.lift`
+  fade and move everything drawn while they are set.
+- `Sounds` plays the names in `sounds.json`; the files come from `res/sounds`.
+  `SoundHook` swaps `gui.button.press` for ours in `SoundHandler.playSound`.
+- ATW's and Lunar's menus use `res/fonts/Minecraft.ttf`. `Type.size` only returns
+  multiples of eight pixels, which keep every stem one whole width. Text the face
+  cannot show, such as accented letters, stays in the original font. The loading
+  screen uses `Type.loading`, because the launcher draws the same words.
+- Minecraft's own buttons use the resource pack's font at the GUI scale (`GameText`).
+  Their edge, glow and shadow follow the GUI scale too, not the window.
+- `Paint.at(MainMenu.SIZE, ...)` draws the main and game menus a step smaller than the
+  design page. `Paint.full()` is the scale without it, for the loading screen's motion.
+- Text colors are the constants in `Surface`: `TEXT`, `ON_ACCENT`, `LIT`, `QUIET`, `OFF`.
+- `res/mod-icons` comes from `scripts/generate_mod_icons.py`, one icon per Lunar mod id.
+
+Set `ATW_LUNAR_JAR` to the pinned `lunar.jar` and `ATW_NAMED_JAR` to
+`.gradle/weave/client-mcp-named.jar` to run the hook tests on the real classes.
+From Git Bash, redirect the build's input (`</dev/null`), or Gradle can hang.
+
+## Packs page
+
+`skin/PacksPage` draws the rows that `atw-launch --packs` sends (`PackLink`; the messages are in
+`src/core/packs/packservice.h`) and loads packs with the calls Minecraft's own screen makes. The
+finder starts with the page and ends about 20 seconds after it was last drawn. Without it a
+button opens Minecraft's screen. `-Datw.launcher=PATH` names another launcher for tests.
+
+## Skin page
+
+`look/` knows nothing of the game: `ProfileApi` makes the calls, `Look` runs them on one
+thread and holds the state, `SkinImage` checks files, `RecentSkins` keeps the last 24 in
+`config/skins`, and `Body` is the player's shape. `skin/LookPage` draws the tab, `LookModel` the player, `LookPicker` opens the
+system's file window and `LookInGame` shows a change on our own player.
+
+The launcher's Skin tab uses the same classes through `LookService`, a small Java program that
+reads and writes one JSON object per line:
+
+- In: `open {id, token}`, `again`, `file {path}`, `wear {skin, slim}`, `cape {cape}` (null for none).
+- Out: `model` once (the shape), `picture` once per skin or cape, and `state`
+  whenever something changed: what is worn, recent skins, capes, the message and whether a change can be sent.
+
+- Clicking a skin or cape only previews it. Only `Look.wear` and `Look.wearCape` send a change.
+- The game's session token goes into one header, to `https://api.minecraftservices.com` only.
+  Errors carry a kind and a status code, never server text. Redirects are not followed.
+- A failed change is never repeated by itself, and a 429 locks the buttons for the time Minecraft
+  asks for: accounts that kept uploading have been suspended.
+- Capes can be worn or taken off if the account owns them. Minecraft has no upload for them.
+- `-Datw.look.test=http://127.0.0.1:PORT` uses a server on this computer instead, with a made-up
+  token. `FakeMinecraft` in the tests is that server and can be run by itself: port, a file
+  holding the mode (`ok`, `401`, `429`, `slow`...), and a folder for sample skins.
+
+## Log hygiene
 
 Two load-time hooks each remove one vanilla log statement:
 

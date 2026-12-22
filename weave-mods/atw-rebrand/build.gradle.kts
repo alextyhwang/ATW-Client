@@ -14,7 +14,13 @@ weave {
         hooks = listOf(
             "com.atw.rebrand.hook.BrandingResourcesHook",
             "com.atw.rebrand.hook.SessionLogRedactionHook",
-            "com.atw.rebrand.hook.ItemEntityLogHook"
+            "com.atw.rebrand.hook.ItemEntityLogHook",
+            // Menu look only: Lunar's shared buttons and main menu, and vanilla buttons.
+            "com.atw.rebrand.hook.LunarMenuHook",
+            "com.atw.rebrand.hook.GuiButtonHook",
+            "com.atw.rebrand.hook.GameScreenHook",
+            "com.atw.rebrand.hook.SoundHook",
+            "com.atw.rebrand.hook.CloseHook"
         )
         mcpMappings()
     }
@@ -46,6 +52,10 @@ tasks.jar {
 }
 tasks.processResources {
     from("../../res/lunar-overrides") { into("atw-branding") }
+    from("../../res/fonts/Minecraft.ttf") { into("atw-rebrand") }
+    from("../../res/menu") { include("*.jpg", "CREDITS.txt"); into("atw-rebrand/menu") }
+    from("../../res/sounds") { include("click.ogg", "ready.ogg"); into("atw-rebrand/sounds") }
+    from("../../res/mod-icons") { include("*.png"); exclude("sheet.png"); into("atw-rebrand/icons") }
     // The plugin generates the authoritative 1.4.1 metadata from weave.configure.
     exclude("weave.mod.json", "atw-levelhead-local.properties")
 }
@@ -55,6 +65,8 @@ tasks.test {
     systemProperty("user.home", layout.buildDirectory.dir("test-home").get().asFile.absolutePath)
     // Optional real-class check: point ATW_NAMED_JAR at Weave's mcp-named 1.8.9 jar.
     systemProperty("atw.namedJar", System.getenv("ATW_NAMED_JAR") ?: "")
+    // Optional: point ATW_LUNAR_JAR at the pinned lunar.jar to check the menu hooks on it.
+    systemProperty("atw.lunarJar", System.getenv("ATW_LUNAR_JAR") ?: "")
 }
 
 tasks.named<Jar>("sourcesJar") {

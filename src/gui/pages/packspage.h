@@ -1,11 +1,19 @@
 //
-// Packs tab - placeholder
+// Packs tab: every resource pack on this computer, and which ones the game uses.
 //
 
 #ifndef PACKSPAGE_H
 #define PACKSPAGE_H
 
+#include <QElapsedTimer>
+
 #include "configurationpage.h"
+#include "core/packs/packbook.h"
+#include "gui/pages/packlist.h"
+
+class QLabel;
+class QLineEdit;
+class QTimer;
 
 class PacksPage : public ConfigurationPage {
     Q_OBJECT
@@ -15,8 +23,39 @@ public:
     QString title() override { return QStringLiteral("Packs"); }
     QString description() override { return QStringLiteral("Resource packs."); }
     QIcon icon() override { return QIcon(":/res/icons/cog.svg"); }
+    // Choices are saved as they are made.
     void apply() override {}
     void load() override {}
+
+protected:
+    void showEvent(QShowEvent* event) override;
+    void hideEvent(QHideEvent* event) override;
+    bool event(QEvent* event) override;
+
+private:
+    QString gameDir() const;
+    void scan();
+    void checkGame();
+    void showRows();
+    void use(const PackRow& row);
+    // Changes the list as it is on disk now, so nothing the game saved is lost.
+    void change(const std::function<void(PackSelection::Choice&)>& edit);
+    void setProblem(const QString& problem);
+    void updateStatus();
+
+    PackList* list;
+    QLineEdit* search;
+    QLabel* status;
+    QTimer* gameTimer;
+
+    PackScanner scanner;
+    PackBook book;
+    PackCatalog next;           // a repeated scan, shown once it is complete
+    QElapsedTimer sinceScan;
+    QString problem;
+    bool scanning = false;
+    bool running = false;
+    bool adding = false;
 };
 
 #endif // PACKSPAGE_H

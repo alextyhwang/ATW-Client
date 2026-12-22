@@ -9,6 +9,14 @@ see [measurements and limits](../../docs/NAME_PARSE_PERFORMANCE.md).
 **Double FPS has not been demonstrated.** The integrated jar reached a live local world;
 the captured Lunar font path is incompatible with this per-glyph cache.
 
+## Menu page
+
+The client menu (Right Shift, then Mods) has a Render Boost page. It switches the
+name parse cache and, under Tests, the five session-only requests that also have
+commands. Nothing on it is saved, as with the commands. Benchmark, probe and
+per-cache clear commands stay commands only. See
+[MODULE_SETTINGS.md](../MODULE_SETTINGS.md).
+
 ## Exact behavior
 
 ### Active chunks in crowded worlds

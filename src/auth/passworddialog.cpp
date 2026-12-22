@@ -1,100 +1,83 @@
 //
-// Master password prompt. See passworddialog.h.
+// Master password dialog. See passworddialog.h.
 //
 
 #include "passworddialog.h"
 
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QLineEdit>
 #include <QPushButton>
 #include <QVBoxLayout>
 
-#include "gui/style/atwtheme.h"
+#include "auth/accountstore.h"
+#include "gui/widgets/pixeltoggle.h"
 
 namespace {
 constexpr int kMinimumLength = 4;
+
+QString titleFor(PasswordDialog::Mode mode, const QString& name) {
+    if (mode == PasswordDialog::Mode::Create)
+        return QStringLiteral("Choose a master password");
+    return name.isEmpty() ? QStringLiteral("Welcome back") : QStringLiteral("Welcome back, %1").arg(name);
+}
+
+QString bodyFor(PasswordDialog::Mode mode) {
+    const bool once = AccountStore::canRememberPassword();
+    if (mode == PasswordDialog::Mode::Create)
+        return once ? QStringLiteral("It protects your saved sign-in. You only type it when you set up ATW on a new PC.")
+                    : QStringLiteral("It protects your saved sign-in. You type it each time you start the game.");
+    return once ? QStringLiteral("Enter your master password to finish setting up this PC. You only do this once.")
+                : QStringLiteral("Enter your master password to unlock your sign-in.");
+}
 }
 
 PasswordDialog::PasswordDialog(Mode mode, const QString& accountName, const QString& notice,
                                bool allowOffline, QWidget* parent)
-    : QDialog(parent), mode(mode) {
+    : SetupDialog(titleFor(mode, accountName), bodyFor(mode), parent), mode(mode) {
     const bool create = mode == Mode::Create;
     setWindowTitle(create ? QStringLiteral("ATW Client - Master password")
                           : QStringLiteral("ATW Client - Unlock"));
-    setWindowFlag(Qt::WindowContextHelpButtonHint, false);
-    setMinimumWidth(440);
-    AtwTheme::ensureFonts();
-    setStyleSheet(AtwTheme::signInDialogStyleSheet());
 
-    QLabel* title = new QLabel(create ? QStringLiteral("Choose a master password")
-                                      : QStringLiteral("Enter your master password"));
-    title->setObjectName(QStringLiteral("title"));
-
-    const QString who = accountName.isEmpty() ? QStringLiteral("your Minecraft account")
-                                              : accountName;
-    QLabel* instructions = new QLabel(create
-        ? QStringLiteral("ATW saves the sign-in for %1 encrypted with this password. "
-                         "You type it each time you start the game, on this PC or any other. "
-                         "If you forget it, sign in with Microsoft again.").arg(who)
-        : QStringLiteral("Unlock the saved sign-in for %1.").arg(who));
-    instructions->setWordWrap(true);
-
-    passwordEdit = new QLineEdit();
-    passwordEdit->setEchoMode(QLineEdit::Password);
-    passwordEdit->setPlaceholderText(QStringLiteral("Master password"));
+    passwordEdit = new BlockPasswordEdit(QStringLiteral("Master password"));
+    passwordEdit->setAccessibleName(QStringLiteral("Master password"));
+    content->addWidget(passwordEdit);
     if (create) {
-        confirmEdit = new QLineEdit();
-        confirmEdit->setEchoMode(QLineEdit::Password);
-        confirmEdit->setPlaceholderText(QStringLiteral("Type it again"));
+        confirmEdit = new BlockPasswordEdit(QStringLiteral("Type it again"));
+        confirmEdit->setAccessibleName(QStringLiteral("Type the master password again"));
+        content->addWidget(confirmEdit);
     }
+    if (AccountStore::canRememberPassword()) {
+        QLabel* label = new QLabel(QStringLiteral("Remember on this PC"));
+        label->setObjectName(QStringLiteral("setupBody"));
+        rememberBox = new PixelToggle();
+        rememberBox->setChecked(true);
+        rememberBox->setAccessibleName(QStringLiteral("Remember on this PC"));
+        rememberBox->setToolTip(QStringLiteral("Kept for your Windows account only. Turn this off on a shared PC."));
+        QHBoxLayout* row = new QHBoxLayout();
+        row->setContentsMargins(0, 4, 0, 0);
+        row->addWidget(label);
+        row->addStretch();
+        row->addWidget(rememberBox);
+        content->addLayout(row);
+    }
+    if (!notice.isEmpty())
+        setStatus(notice, true);
 
-    errorLabel = new QLabel(notice);
-    errorLabel->setObjectName(QStringLiteral("notice"));
-    errorLabel->setWordWrap(true);
-    errorLabel->setVisible(!notice.isEmpty());
-
-    QPushButton* okButton = new QPushButton(create ? QStringLiteral("Save") : QStringLiteral("Unlock"));
-    okButton->setObjectName(QStringLiteral("primary"));
-    okButton->setDefault(true);
-    connect(okButton, &QPushButton::clicked, this, &PasswordDialog::submit);
-
-    QHBoxLayout* buttons = new QHBoxLayout();
     if (!create) {
-        QPushButton* signIn = new QPushButton(QStringLiteral("Forgot? Sign in again"));
-        signIn->setToolTip(QStringLiteral("Sign in with Microsoft and choose a new master password."));
-        connect(signIn, &QPushButton::clicked, this, [this]() {
-            picked = Choice::SignInAgain;
-            accept();
-        });
-        buttons->addWidget(signIn);
+        QPushButton* signIn = button(QStringLiteral("Forgot it?"), false);
+        signIn->setToolTip(QStringLiteral("Sign in with Microsoft again and choose a new master password."));
+        connect(signIn, &QPushButton::clicked, this, [this]() { pick(Choice::SignInAgain); });
+        leading->addWidget(signIn);
     }
-    buttons->addStretch();
     if (allowOffline) {
-        QPushButton* offline = new QPushButton(QStringLiteral("Play offline"));
+        QPushButton* offline = button(QStringLiteral("Play offline"), false);
         offline->setToolTip(QStringLiteral("Start without an account. Online servers will reject you."));
-        connect(offline, &QPushButton::clicked, this, [this]() {
-            picked = Choice::Offline;
-            accept();
-        });
-        buttons->addWidget(offline);
+        connect(offline, &QPushButton::clicked, this, [this]() { pick(Choice::Offline); });
+        trailing->addWidget(offline);
     }
-    QPushButton* cancel = new QPushButton(QStringLiteral("Cancel"));
-    connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
-    buttons->addWidget(cancel);
-
-    QVBoxLayout* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(22, 18, 22, 18);
-    layout->setSpacing(12);
-    layout->addWidget(title);
-    layout->addWidget(instructions);
-    layout->addWidget(passwordEdit);
-    if (confirmEdit)
-        layout->addWidget(confirmEdit);
-    layout->addWidget(errorLabel);
-    layout->addWidget(okButton);
-    layout->addLayout(buttons);
-
+    QPushButton* main = button(create ? QStringLiteral("Save") : QStringLiteral("Unlock"), true);
+    connect(main, &QPushButton::clicked, this, &PasswordDialog::submit);
+    trailing->addWidget(main);
     passwordEdit->setFocus();
 }
 
@@ -102,22 +85,33 @@ QString PasswordDialog::password() const {
     return passwordEdit->text();
 }
 
+bool PasswordDialog::remember() const {
+    return rememberBox && rememberBox->isChecked();
+}
+
+void PasswordDialog::pick(Choice choice) {
+    picked = choice;
+    accept();
+}
+
 void PasswordDialog::submit() {
-    auto fail = [this](const QString& message) {
-        errorLabel->setText(message);
-        errorLabel->show();
-        passwordEdit->setFocus();
-        passwordEdit->selectAll();
+    auto fail = [this](const QString& message, BlockPasswordEdit* field) {
+        setStatus(message, true);
+        field->setFocus();
+        field->selectAll();
     };
     const QString text = passwordEdit->text();
     if (text.isEmpty())
-        return fail(QStringLiteral("Enter a password."));
+        return fail(QStringLiteral("Type your password first."), passwordEdit);
     if (mode == Mode::Create) {
         if (text.size() < kMinimumLength)
-            return fail(QStringLiteral("Use at least %1 characters.").arg(kMinimumLength));
+            return fail(QStringLiteral("Use at least %1 characters.").arg(kMinimumLength), passwordEdit);
+        if (confirmEdit->text().isEmpty()) {
+            setStatus(QString());
+            return confirmEdit->setFocus();
+        }
         if (confirmEdit->text() != text)
-            return fail(QStringLiteral("The two passwords don't match."));
+            return fail(QStringLiteral("Those two don't match. Try the second one again."), confirmEdit);
     }
-    picked = Choice::Password;
-    accept();
+    pick(Choice::Password);
 }

@@ -1,0 +1,54 @@
+//
+// The player in their skin and cape, turned by dragging. The same boxes, light and slow
+// turn as the game's Skin page; the shape comes from there (core/look/lookclient.h).
+//
+
+#ifndef ATW_PLAYERVIEW_H
+#define ATW_PLAYERVIEW_H
+
+#include <QElapsedTimer>
+#include <QImage>
+#include <QWidget>
+
+struct LookModel;
+struct LookSide;
+class QTimer;
+
+class PlayerView : public QWidget {
+    Q_OBJECT
+public:
+    static constexpr float kFront = -24, kBack = 152;
+
+    explicit PlayerView(QWidget* parent = nullptr);
+
+    // model must outlive this widget. An empty cape draws none.
+    void setLook(const LookModel* model, const QImage& skin, bool slim, const QImage& cape);
+    // Turns there the short way round.
+    void turnTo(float view);
+    void turnAround();
+
+    // Also for tests: the picture alone, on nothing.
+    static QImage render(const LookModel& model, const QImage& skin, bool slim, const QImage& cape,
+                         QSize size, float scale, float yaw, float pitch);
+
+protected:
+    void paintEvent(QPaintEvent* event) override;
+    void mousePressEvent(QMouseEvent* event) override;
+    void mouseMoveEvent(QMouseEvent* event) override;
+    void mouseReleaseEvent(QMouseEvent* event) override;
+    void keyPressEvent(QKeyEvent* event) override;
+
+private:
+    void step();
+    void turned();
+
+    const LookModel* model = nullptr;
+    QImage skin, cape, drawn;
+    bool slim = false, still = false;
+    float yaw = kFront, target = kFront;
+    qreal grabbed = 0;
+    QTimer* timer;
+    QElapsedTimer last;
+};
+
+#endif // ATW_PLAYERVIEW_H

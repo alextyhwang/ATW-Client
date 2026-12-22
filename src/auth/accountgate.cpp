@@ -13,16 +13,45 @@
 AccountGate::AccountGate(const QString& configuredClientId, QObject* parent)
     : QObject(parent), configuredClientId(configuredClientId) {}
 
+bool AccountGate::willAsk() {
+    AccountStore::SavedAccount account;
+    switch (AccountStore::load(account)) {
+    case AccountStore::LoadStatus::Locked:
+        return AccountStore::rememberedPassword(account.localId).isEmpty();
+    case AccountStore::LoadStatus::Ok:
+        return true;    // a file from before master passwords
+    default:
+        return !AccountStore::hasUsableLunarAccount();
+    }
+}
+
 void AccountGate::start() {
     QString error;
     switch (AccountStore::load(saved, password, &error)) {
     case AccountStore::LoadStatus::Ok:
         if (!AccountStore::isPasswordProtected() && !upgradeLegacy())
             return emit cancelled();
+        if (keepPassword)
+            AccountStore::rememberPassword(saved.localId, password);
+        keepPassword = false;
         return continueWithSaved();
     case AccountStore::LoadStatus::Locked:
+        if (!triedRemembered) {
+            triedRemembered = true;
+            password = AccountStore::rememberedPassword(saved.localId);
+            usingRemembered = !password.isEmpty();
+            if (usingRemembered)
+                return start();
+        }
         return askPassword(QString());
     case AccountStore::LoadStatus::WrongPassword:
+        if (usingRemembered) {
+            // The saved sign-in came from elsewhere with another password.
+            usingRemembered = false;
+            password.clear();
+            AccountStore::forgetPassword();
+            return askPassword(QString());
+        }
         AccountStore::log(QStringLiteral("Master password did not unlock the saved sign-in."));
         password.clear();
         return askPassword(QStringLiteral("That password didn't unlock the saved sign-in. Try again."));
@@ -36,6 +65,7 @@ void AccountGate::start() {
         AccountStore::log(QStringLiteral("Saved sign-in is temporarily unavailable: ") + error);
         if (AccountStore::hasUsableLunarAccount())
             return emit ready(false);
+        emit asking();
         QMessageBox box(QMessageBox::Warning, QStringLiteral("ATW Client"),
                         QStringLiteral("Your saved sign-in is temporarily unavailable. It has been preserved.\n\n") + error);
         QPushButton* retry = box.addButton(QStringLiteral("Try again"), QMessageBox::AcceptRole);
@@ -63,6 +93,7 @@ void AccountGate::continueWithSaved() {
 }
 
 void AccountGate::askPassword(const QString& notice) {
+    emit asking();
     PasswordDialog dialog(PasswordDialog::Mode::Unlock, saved.account.name, notice, true);
     if (dialog.exec() != QDialog::Accepted)
         return emit cancelled();
@@ -73,6 +104,9 @@ void AccountGate::askPassword(const QString& notice) {
         return emit ready(true);
     case PasswordDialog::Choice::Password:
         password = dialog.password();
+        keepPassword = dialog.remember();
+        if (!keepPassword)
+            AccountStore::forgetPassword();
         return start();
     }
 }
@@ -80,6 +114,7 @@ void AccountGate::askPassword(const QString& notice) {
 // A version 1 file (DPAPI or Keychain) opened on this computer: ask for a
 // master password once and rewrite it as a portable version 2 file.
 bool AccountGate::upgradeLegacy() {
+    emit asking();
     PasswordDialog dialog(PasswordDialog::Mode::Create, saved.account.name, QStringLiteral(
         "ATW now protects your saved sign-in with a master password instead of locking it to this computer."));
     if (dialog.exec() != QDialog::Accepted)
@@ -88,10 +123,12 @@ bool AccountGate::upgradeLegacy() {
     QString error;
     if (!AccountStore::save(saved, password, &error)) {
         AccountStore::log(QStringLiteral("Could not protect the saved sign-in with a master password: ") + error);
+        emit asking();
         QMessageBox::warning(nullptr, QStringLiteral("ATW Client"),
             QStringLiteral("The master password could not be saved. The previous sign-in was kept.\n\n") + error);
         return true;  // the decrypted session is still usable for this launch
     }
+    keepPassword = dialog.remember();
     AccountStore::log(QStringLiteral("Saved sign-in is now protected by a master password."));
     return true;
 }
@@ -104,6 +141,7 @@ void AccountGate::refreshSaved() {
             QString error;
             if (!AccountStore::save(saved, password, &error)) {
                 AccountStore::log(QStringLiteral("Refreshed sign-in could not be saved: ") + error);
+                emit asking();
                 QMessageBox::warning(nullptr, QStringLiteral("ATW Client"),
                     QStringLiteral("Your Minecraft session was refreshed, but the saved sign-in could not be updated. "
                                    "You may need to sign in again next time.\n\n") + error);
@@ -127,6 +165,7 @@ void AccountGate::onRefreshFailed(const QString& message, bool needsSignIn) {
     if (AccountStore::tokenIsFresh(saved.account, 60))
         return useSaved();
 
+    emit asking();
     QMessageBox box(QMessageBox::Warning, QStringLiteral("ATW Client"),
                     QStringLiteral("Could not refresh your Minecraft sign-in.\n\n") + message);
     QPushButton* retry = box.addButton(QStringLiteral("Try again"), QMessageBox::AcceptRole);
@@ -144,6 +183,7 @@ void AccountGate::useSaved() {
     QString error;
     if (!AccountStore::writeLunarAccount(saved, &error)) {
         AccountStore::log(QStringLiteral("Could not update accounts.json: ") + error);
+        emit asking();
         QMessageBox box(QMessageBox::Warning, QStringLiteral("ATW Client"),
                         QStringLiteral("Could not give Minecraft your signed-in session.\n\n") + error);
         QPushButton* retry = box.addButton(QStringLiteral("Try again"), QMessageBox::AcceptRole);
@@ -157,6 +197,7 @@ void AccountGate::useSaved() {
 }
 
 void AccountGate::askSignIn(const QString& notice) {
+    emit asking();
     SignInDialog dialog(configuredClientId, true, notice);
     if (dialog.exec() != QDialog::Accepted)
         return emit cancelled();
