@@ -21,8 +21,8 @@ import net.minecraft.resources.ResourceLocation;
 //#endif
 
 /**
- * Until 1.21.3 the game bakes only the models of items it knows. Ours are added to that list, after its first model:
- * Fabric gets ready while that one loads, and any model before it silently becomes the missing one.
+ * Until 1.21.3 the game bakes only the models of items it knows. Ours are added near the end of that list:
+ * Fabric gets ready somewhere at its start, and any model before that silently becomes the missing one.
  */
 //#if MC >= 12102
 @Mixin(ModelDiscovery.class)
@@ -60,7 +60,7 @@ public abstract class CitBakeMixin {
 
     @Inject(method = "loadTopLevel", at = @At("RETURN"))
     private void atw$add(ModelResourceLocation id, CallbackInfo info) {
-        if (atw$added) return;
+        if (atw$added || !id.getPath().equals("trident_in_hand")) return;
         atw$added = true;
         for (String name : Cit.models()) loadTopLevel(new ModelResourceLocation(Mc.id("atwcit", name), "inventory"));
     }
