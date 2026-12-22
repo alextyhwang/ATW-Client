@@ -205,6 +205,7 @@ public final class Driver implements Runnable {
             case "up": Pages.up(); break;
             case "find": say("find " + Pages.scrollTo(with)); break;
             case "show": say("show " + Pages.show(with)); break;
+            case "setting": say("setting " + Pages.setting(with)); break;
             case "default": Pages.reset(with); break;
             case "use": say("use " + with + " " + Pages.use(with)); break;
             case "cards": say("cards " + Pages.cards(with)); break;
