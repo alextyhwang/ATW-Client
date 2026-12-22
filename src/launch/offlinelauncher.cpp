@@ -270,11 +270,14 @@ static QSize fitGameWindow(int width, int height) {
 // Minecraft 1.8.9 prints the full session token at startup ("Session ID is token:...").
 // Black it out of both game logs before launch, so Minecraft's own log archive of
 // the previous session is clean, and again after the game exits.
-static void redactSessionTokens() {
+static void redactSessionTokens(const Config& config) {
     static const QRegularExpression sessionLine(QStringLiteral("Session ID is token:[^)\\s]+"));
     const QStringList logs{
         FS::combinePaths(FS::getLunarLogsPath(), QStringLiteral("renderer.log")),
-        FS::combinePaths(FS::getLunarDirectory(), QStringLiteral("offline/multiver/logs/latest.log"))};
+        FS::combinePaths(FS::getLunarDirectory(), QStringLiteral("offline/multiver/logs/latest.log")),
+        // Other versions log here. Lunar of December 2026 leaves the token out; this is a precaution.
+        FS::combinePaths(GameVersions::lunarDirectory(), QStringLiteral("offline/multiver/logs/latest.log")),
+        FS::combinePaths(GameVersions::gameDirectory(config), QStringLiteral("logs/latest.log"))};
     for (const QString& path : logs) {
         QFile file(path);
         if (!file.open(QIODevice::ReadOnly))
@@ -572,7 +575,7 @@ void OfflineLauncher::onProcessFinished(int, QProcess::ExitStatus) {
     if (logFile.open(QIODevice::Append | QIODevice::Text)) {
         logFile.write(QStringLiteral("[Launcher] Java process exited with code %1\n").arg(process ? process->exitCode() : 0).toUtf8());
     }
-    redactSessionTokens();
+    redactSessionTokens(config);
 
     launchedPid = 0;
     if (process) {
@@ -656,7 +659,7 @@ bool OfflineLauncher::launch() {
 
     QString logsDir = FS::getLunarLogsPath();
     QDir().mkpath(logsDir);
-    redactSessionTokens();
+    redactSessionTokens(config);
 
 #ifdef Q_OS_MACOS
     QString preflightError;
