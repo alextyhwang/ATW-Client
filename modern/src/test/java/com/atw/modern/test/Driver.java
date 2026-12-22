@@ -247,6 +247,21 @@ public final class Driver implements Runnable {
                 break;
             }
             //#endif
+            case "advancements": Mc.open(new net.minecraft.client.gui.screens.advancements.AdvancementsScreen(me.connection.getAdvancements())); break;
+            case "ride": me.sendOpenInventory(); break;
+            case "picture": {
+                // The first button without words, such as the recipe book's.
+                for (GuiEventListener child : Mc.screen().children()) if (child instanceof net.minecraft.client.gui.components.ImageButton) {
+                    var b = (net.minecraft.client.gui.components.ImageButton) child;
+                    //#if MC >= 11903
+                    step("clickat", b.getX() + 5 + " " + (b.getY() + 5));
+                    //#else
+                    step("clickat", b.x + 5 + " " + (b.y + 5));
+                    //#endif
+                    break;
+                }
+                break;
+            }
             case "inventory": Mc.open(new net.minecraft.client.gui.screens.inventory.InventoryScreen(me)); break;
             case "chat":
                 //#if MC >= 12109
