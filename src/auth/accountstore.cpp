@@ -527,6 +527,53 @@ QJsonObject AccountStore::lunarAccountEntry(const SavedAccount& saved) {
         {"username", account.name}};
 }
 
+namespace {
+#ifndef Q_OS_WIN
+// Sealed the same way as account.dat, but with a random key of this computer in place of the master password.
+QByteArray sealWithKey(const QByteArray& plain, QString* error) {
+    if (error)
+        error->clear();
+    const QByteArray key = plain.isEmpty() ? QByteArray() : Keyring::key(true, error);
+    if (key.isEmpty())
+        return {};
+    const QByteArray salt = randomBytes(saltBytes), nonce = randomBytes(nonceBytes);
+    const PasswordKeys keys = deriveKeys(QString::fromLatin1(key.toHex()), salt, 1);     // a random key needs no stretching
+    const QByteArray secret = applyKeystream(plain, keys.encryption, nonce);
+    return salt + nonce + authenticationTag(keys.authentication, QString::fromLatin1(entropy), salt, nonce, secret) + secret;
+}
+
+QByteArray openWithKey(const QByteArray& encrypted, QString* error, bool* unavailable) {
+    if (error)
+        error->clear();
+    if (unavailable)
+        *unavailable = false;
+    constexpr int head = saltBytes + nonceBytes + 32;
+    if (encrypted.size() <= head)
+        return {};
+    const QByteArray key = Keyring::key(false, error);
+    if (key.isEmpty()) {
+        if (unavailable)
+            *unavailable = true;
+        return {};
+    }
+    const QByteArray salt = encrypted.left(saltBytes), nonce = encrypted.mid(saltBytes, nonceBytes), secret = encrypted.mid(head);
+    const PasswordKeys keys = deriveKeys(QString::fromLatin1(key.toHex()), salt, 1);
+    if (!sameBytes(encrypted.mid(saltBytes + nonceBytes, 32), authenticationTag(keys.authentication, QString::fromLatin1(entropy), salt, nonce, secret)))
+        return {};
+    return applyKeystream(secret, keys.encryption, nonce);
+}
+#endif
+
+// What is kept beside account.dat. The Mac's own protect() is for the sign-in itself and puts it into the Keychain as a whole.
+#ifdef Q_OS_MACOS
+QByteArray sealKept(const QByteArray& plain, QString* error) { return sealWithKey(plain, error); }
+QByteArray openKept(const QByteArray& sealed) { return openWithKey(sealed, nullptr, nullptr); }
+#else
+QByteArray sealKept(const QByteArray& plain, QString* error) { return AccountStore::protect(plain, error); }
+QByteArray openKept(const QByteArray& sealed) { return AccountStore::unprotect(sealed); }
+#endif
+}
+
 QString AccountStore::rememberedWhere() {
 #if defined(Q_OS_WIN)
     return QStringLiteral("Kept for your Windows account only. Turn this off on a shared PC.");
@@ -535,15 +582,23 @@ QString AccountStore::rememberedWhere() {
         ? QStringLiteral("Sealed with a key in your desktop's keyring. Turn this off on a shared PC.")
         : QStringLiteral("Your desktop has no keyring, so the key is in a file only you can read. Turn this off on a shared PC.");
 #else
-    return {};
+    return QStringLiteral("Sealed with a key in your Keychain. Turn this off on a shared Mac.");
 #endif
 }
 
 bool AccountStore::canRememberPassword() {
-#if defined(Q_OS_WIN) || defined(Q_OS_LINUX)
-    return true;
-#else
+#if defined(Q_OS_MACOS) && defined(ATW_CONFIG_ONLY)
     return false;
+#else
+    return true;
+#endif
+}
+
+bool AccountStore::remembersPassword(const QString& localId) {
+#ifdef Q_OS_MACOS
+    return !localId.isEmpty() && readJsonFile(rememberedPasswordPath())["version"].toInt() == 1;
+#else
+    return !rememberedPassword(localId).isEmpty();
 #endif
 }
 
@@ -556,7 +611,7 @@ bool AccountStore::rememberPassword(const QString& localId, const QString& passw
         return false;
     QByteArray plain = QJsonDocument(QJsonObject{{"localId", localId}, {"password", password}}).toJson(QJsonDocument::Compact);
     QString error;
-    const QByteArray sealed = protect(plain, &error);
+    const QByteArray sealed = sealKept(plain, &error);
     plain.fill('\0');
     if (sealed.isEmpty()
             || !writeJsonFile(rememberedPasswordPath(),
@@ -579,12 +634,15 @@ QString AccountStore::rememberedPassword(const QString& localId) {
     if (file["version"].toInt() != 1)
         return {};
     const QJsonObject plain = QJsonDocument::fromJson(
-        unprotect(QByteArray::fromBase64(file["secret"].toString().toLatin1()))).object();
+        openKept(QByteArray::fromBase64(file["secret"].toString().toLatin1()))).object();
     return plain["localId"].toString() == localId ? plain["password"].toString() : QString();
 }
 
 void AccountStore::forgetPassword() {
     QFile::remove(rememberedPasswordPath());
+#ifdef Q_OS_MACOS
+    Keyring::forget();
+#endif
 }
 
 void AccountStore::signOut() {
@@ -721,39 +779,8 @@ QByteArray AccountStore::unprotect(const QByteArray& encrypted, QString* error, 
     return plaintext;
 }
 #elif defined(Q_OS_LINUX)
-// Sealed the same way as account.dat, but with a random key of this computer in place of the master password.
-QByteArray AccountStore::protect(const QByteArray& plain, QString* error) {
-    if (error)
-        error->clear();
-    const QByteArray key = plain.isEmpty() ? QByteArray() : Keyring::key(true, error);
-    if (key.isEmpty())
-        return {};
-    const QByteArray salt = randomBytes(saltBytes), nonce = randomBytes(nonceBytes);
-    const PasswordKeys keys = deriveKeys(QString::fromLatin1(key.toHex()), salt, 1);     // a random key needs no stretching
-    const QByteArray secret = applyKeystream(plain, keys.encryption, nonce);
-    return salt + nonce + authenticationTag(keys.authentication, QString::fromLatin1(entropy), salt, nonce, secret) + secret;
-}
-
-QByteArray AccountStore::unprotect(const QByteArray& encrypted, QString* error, bool* unavailable) {
-    if (error)
-        error->clear();
-    if (unavailable)
-        *unavailable = false;
-    constexpr int head = saltBytes + nonceBytes + 32;
-    if (encrypted.size() <= head)
-        return {};
-    const QByteArray key = Keyring::key(false, error);
-    if (key.isEmpty()) {
-        if (unavailable)
-            *unavailable = true;
-        return {};
-    }
-    const QByteArray salt = encrypted.left(saltBytes), nonce = encrypted.mid(saltBytes, nonceBytes), secret = encrypted.mid(head);
-    const PasswordKeys keys = deriveKeys(QString::fromLatin1(key.toHex()), salt, 1);
-    if (!sameBytes(encrypted.mid(saltBytes + nonceBytes, 32), authenticationTag(keys.authentication, QString::fromLatin1(entropy), salt, nonce, secret)))
-        return {};
-    return applyKeystream(secret, keys.encryption, nonce);
-}
+QByteArray AccountStore::protect(const QByteArray& plain, QString* error) { return sealWithKey(plain, error); }
+QByteArray AccountStore::unprotect(const QByteArray& encrypted, QString* error, bool* unavailable) { return openWithKey(encrypted, error, unavailable); }
 #else
 // No OS-backed secret store is wired up on other systems.
 QByteArray AccountStore::protect(const QByteArray&, QString* error) {

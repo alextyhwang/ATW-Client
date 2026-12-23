@@ -481,7 +481,7 @@ bool MainWindow::startLauncherHandoff() {
         AccountStore::SavedAccount saved;
         const AccountStore::LoadStatus status = AccountStore::load(saved);
         showPending = status == AccountStore::LoadStatus::Ok
-            || (status == AccountStore::LoadStatus::Locked ? AccountStore::rememberedPassword(saved.localId).isEmpty()
+            || (status == AccountStore::LoadStatus::Locked ? !AccountStore::remembersPassword(saved.localId)
                                                            : !AccountStore::hasUsableLunarAccount())
             || (version.classic() && !Atw::Core::WeaveMods::missing(Atw::Core::WeaveMods::list()).isEmpty());
     }
