@@ -115,7 +115,8 @@ static void theDecision() {
     CHECK(!is(0, report("java.lang.Error: x")) && is(0, fatal));
     CHECK(!is(0) && !is(0, stray) && !is(1) && !is(1, stray));      // closed, and ended in the Task Manager
     CHECK(!is(0x40010004) && !is(0xC000013A) && !is(0xCFFFFFFF));
-    CHECK(is(0xFFFFFFFF) && is(0xC0000005) && is(3) && is(1, main) && is(1, fatal) && is(1, fabric) && is(0xFFFFFFFF, stray));
+    CHECK(!is(0xFFFFFFFF) && !is(0xFFFFFFFF, stray));               // and by PowerShell
+    CHECK(is(0xC0000005) && is(3) && is(1, main) && is(1, fatal) && is(1, fabric) && is(0xFFFFFFFF, main));
     for (const Evidence& e : {main, fatal, fabric, report("java.lang.Error: x")})
         CHECK(!is(0xFFFFFFFF, e, true) && !is(0xFFFFFFFF, e, false, true));     // the player quit, or Windows closes
     CHECK(is(0xFFFFFFFF, report("java.lang.Error: x")) && !is(0xFFFFFFFF, report("java.lang.Error: Watchdog", "Client shutdown")));

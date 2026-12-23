@@ -555,9 +555,10 @@ Evidence CrashReport::collect(const Ended& ended, const Places& places) {
 }
 
 bool CrashReport::crashed(const Ended& ended, const Evidence& evidence) {
-    // The Task Manager and taskkill end a program with 1, Windows itself with these when the player signs out
-    // or closes a window that no longer answers.
-    constexpr quint32 kKilled = 1, kSignedOut = 0x40010004, kControl = 0xC000013A, kNoAnswer = 0xCFFFFFFF;
+    // The Task Manager and taskkill end a program with 1, PowerShell with -1. The game uses both after a crash, but
+    // says so in its log. Windows has codes of its own when the player signs out or closes a window that no
+    // longer answers.
+    constexpr quint32 kKilled = 1, kStopped = 0xFFFFFFFF, kSignedOut = 0x40010004, kControl = 0xC000013A, kNoAnswer = 0xCFFFFFFF;
     if (ended.quit || ended.shutdown || ended.code == kSignedOut || ended.code == kControl || ended.code == kNoAnswer)
         return false;
 #ifndef Q_OS_WIN
@@ -573,7 +574,7 @@ bool CrashReport::crashed(const Ended& ended, const Evidence& evidence) {
         return false;
     if (!evidence.report.isEmpty())
         return !closing.match(evidence.report).hasMatch();
-    return ended.code != kKilled || !evidence.fabric.isEmpty() || failed().match(evidence.log()).hasMatch();
+    return (ended.code != kKilled && ended.code != kStopped) || !evidence.fabric.isEmpty() || failed().match(evidence.log()).hasMatch();
 }
 
 Cause CrashReport::find(const Evidence& evidence, const ModJars& jars, const QString& version, int memoryMb) {

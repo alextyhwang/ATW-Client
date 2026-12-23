@@ -835,7 +835,8 @@ int main(int argc, char *argv[]) {
     auto helpAfterCrash = [&](CrashHelp& help, const CrashReport::Ended& ended) {
         logLine(QStringLiteral("[Launcher] The game stopped with code 0x%1. Said: %2").arg(ended.code, 8, 16, QLatin1Char('0')).arg(help.why().sentence));
         if (shows) {
-            // The opening may still cover the screen.
+            // The opening may still cover the screen. It comes back with the next "go".
+            QFile::remove(LaunchShow::file("go"));
             LaunchShow::put("stop");
             QElapsedTimer waiting;
             for (waiting.start(); !LaunchShow::has("gone") && waiting.elapsed() < 1500;)
