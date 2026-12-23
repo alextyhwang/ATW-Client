@@ -26,7 +26,7 @@ public final class StartPatchTest {
         Path classes = Path.of(args[0]), work = Path.of(args[1]);
         String handle = "org/spongepowered/asm/mixin/transformer/PluginHandle", boot = "com/moonsworth/lunar/genesis/ClientGameBootstrap";
         Path genesis = work.resolve("genesis-0.1.0-SNAPSHOT-all.jar"), fabric = work.resolve("lunar-fabric-mixins-0.1.0-SNAPSHOT-all.jar"), lunar = work.resolve("lunar.jar");
-        jar(genesis, classes, "com/moonsworth/lunar/genesis/Deferred", "com/moonsworth/lunar/genesis/Baker", "com/moonsworth/lunar/genesis/GameLoader", "com/moonsworth/lunar/ichor/Stage", "com/moonsworth/lunar/ichor/StageLoader", "com/moonsworth/lunar/ichor/Manager", "com/moonsworth/lunar/ichor/Pipeline",
+        jar(genesis, classes, "com/moonsworth/lunar/genesis/Deferred", "com/moonsworth/lunar/genesis/Baker", "com/moonsworth/lunar/genesis/GameLoader", "com/moonsworth/lunar/ichor/Stage", "com/moonsworth/lunar/ichor/StageLoader", "com/moonsworth/lunar/ichor/Manager", "com/moonsworth/lunar/ichor/Pipeline", "com/moonsworth/lunar/ichor/util/FileLogger", "com/moonsworth/lunar/ichor/util/Sums",
             boot, handle);
         jar(lunar, classes, "com/moonsworth/lunar/client/Words", "com/moonsworth/lunar/client/Listed", "com/moonsworth/lunar/client/Pinned");
         jar(fabric, classes, "com/moonsworth/fabric/Module");
@@ -53,6 +53,9 @@ public final class StartPatchTest {
             var current = game.getClass().getDeclaredField("current");
             current.setAccessible(true);
             Object stage = current.get(game);
+            Object log = loader.loadClass("com.moonsworth.lunar.ichor.util.FileLogger").getConstructor().newInstance();
+            log.getClass().getMethod("print", String.class).invoke(log, "line");
+            check(log.getClass().getField("file").get(log).toString().isEmpty(), "the second log is written");
             check("MIXIN".equals(stage.getClass().getField("stage").get(stage).toString()), "the wrong stage");
         }
         try (var loader = new java.net.URLClassLoader(new java.net.URL[] {lunar.toUri().toURL()}, null)) {
@@ -65,9 +68,21 @@ public final class StartPatchTest {
             check(((Map<?, ?>) pinned.getMethod("packs").invoke(list)).size() == 1, "the player's own choice is gone");
         }
 
+        Path old = Files.createDirectories(work.resolve("classic")), classic = old.resolve(genesis.getFileName());
+        jar(classic, classes, "com/moonsworth/lunar/ichor/api/IchorAPI", "com/moonsworth/lunar/ichor/Stage", boot, boot + "$Version");
+        Patch.main(new String[] {"--classic", old.toString()});
+        byte[] first = Files.readAllBytes(classic);
+        Patch.main(new String[] {"--classic", old.toString()});
+        check(java.util.Arrays.equals(first, Files.readAllBytes(classic)), "a second run changed 1.8.9's jar");
+        System.setProperty("ichor.prebakeClasses", "false");
+        try (var loader = new java.net.URLClassLoader(new java.net.URL[] {classic.toUri().toURL()}, null)) {
+            check(loader.loadClass("com.moonsworth.lunar.ichor.api.IchorAPI").getField("cached").getBoolean(null), "Weave still turns the cache off");
+            check(Integer.toHexString("[v1_8, lunar]".hashCode()).equals(loader.loadClass(boot.replace('/', '.')).getMethod("folder").invoke(null)), "the folder has no steady name");
+        }
+
         // A place that is gone stops the packaging and names itself; the jar stays as it was.
         Path missing = Files.createDirectories(work.resolve("missing"));
-        jar(missing.resolve(genesis.getFileName()), classes, "com/moonsworth/lunar/genesis/Deferred", "com/moonsworth/lunar/genesis/GameLoader", "com/moonsworth/lunar/ichor/Stage", "com/moonsworth/lunar/ichor/StageLoader", "com/moonsworth/lunar/ichor/Manager", "com/moonsworth/lunar/ichor/Pipeline",
+        jar(missing.resolve(genesis.getFileName()), classes, "com/moonsworth/lunar/genesis/Deferred", "com/moonsworth/lunar/genesis/GameLoader", "com/moonsworth/lunar/ichor/Stage", "com/moonsworth/lunar/ichor/StageLoader", "com/moonsworth/lunar/ichor/Manager", "com/moonsworth/lunar/ichor/Pipeline", "com/moonsworth/lunar/ichor/util/FileLogger", "com/moonsworth/lunar/ichor/util/Sums",
             boot, handle);
         byte[] before = Files.readAllBytes(missing.resolve(genesis.getFileName()));
         try {

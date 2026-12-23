@@ -7,7 +7,7 @@ Java, all checked by hash), copies it into the package and writes versions/catal
 launcher reads. --mods is where modern/build.py put ATW-<version>.jar and ATW-look.jar, the pictures and
 letters all versions share. Lunar has no mod loader for some versions; those are offered without the ATW mods.
 Lunar's menu page is copied to data/lunar/ui-atw with modern/ui linked in; Lunar's own folder stays as it is.
-Nothing of 1.8.9 is touched: not data/home, runtime/java or runtime/weave.
+Of 1.8.9 only one jar of Lunar's changes, so that it uses its class cache; runtime/java and runtime/weave stay.
 """
 import argparse
 import concurrent.futures as cf
@@ -117,12 +117,15 @@ def link_menu(source, target, ours=MENU):
     (target / "index.html").write_text(page.replace('<script type="module"', '<script src="/atw.js"></script>\n      <script type="module"'), "utf-8", newline="\n")
 
 
-def change_lunar(files, patcher, java):
-    """Our calls in the package's copy of Lunar (modern/start). They need the ASM that is inside one of the changed jars."""
+def change_lunar(files, patcher, java, classic=None):
+    """Our calls in the package's copy of Lunar (modern/start). They need the ASM that is inside one of the changed jars.
+    For the Lunar of 1.8.9 that is only its class cache, which Weave turns off for no need."""
     with tempfile.TemporaryDirectory() as temp:
         library = Path(temp, "asm.jar")
         shutil.copyfile(files / "genesis-0.1.0-SNAPSHOT-all.jar", library)
         subprocess.run([str(java), "-cp", os.pathsep.join([str(patcher), str(library)]), "com.atw.start.Patch", str(files)], check=True)
+        if classic and classic.exists():
+            subprocess.run([str(java), "-cp", os.pathsep.join([str(patcher), str(library)]), "com.atw.start.Patch", "--classic", str(classic)], check=True)
 
 
 def main():
@@ -219,7 +222,8 @@ def main():
     if menus:
         if not (options.mods / PATCHER).exists():
             raise SystemExit(f"Build the ATW mods first: {options.mods / PATCHER} is missing")
-        change_lunar(files, options.mods / PATCHER, package / "runtime" / f"java-{max(javas)}" / "bin/java.exe")
+        change_lunar(files, options.mods / PATCHER, package / "runtime" / f"java-{max(javas)}" / "bin/java.exe",
+                     package / "data/home/.lunarclient/offline/multiver")
     linked = lunar / "ui-atw"
     if linked.exists():
         shutil.rmtree(linked)

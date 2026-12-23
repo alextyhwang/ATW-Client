@@ -1,6 +1,7 @@
 package net.fabricmc.loader.atw;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.RandomAccessFile;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -9,6 +10,7 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
+import java.security.ProtectionDomain;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -19,7 +21,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 
 /**
  * Keeps the game's classes the way they are after every mixin, so that a start with the same mods does not
@@ -32,14 +39,14 @@ import java.util.function.Supplier;
  * leaves to its parent, so the game, the mods and Lunar's boot code all see the same class.
  */
 public final class ClassCache {
-    private static final String FORM = "atw-class-cache-1", PLUGINS = "atw-plugins.txt", ORDER = "atw-classes.txt", API = "com.moonsworth.lunar.ichor.api.IchorAPI";
+    private static final String FORM = "atw-class-cache-1", PLUGINS = "atw-plugins.txt", ORDER = "atw-classes.txt", USED = "atw-lambdas.txt", API = "com.moonsworth.lunar.ichor.api.IchorAPI";
     /** Starts in a row that may fail or find the cache outdated before it is left alone for these mods. */
     private static final int PATIENCE = 3;
     /** The exit code that asks the launcher to start the game again (src/apps/launch_main.cpp). */
     private static final int AGAIN = 77;
     private static final long SETTLE = 3_000_000_000L;
 
-    private static volatile boolean whole, hit, playing;
+    private static volatile boolean whole, hit, playing, learning;
     private static volatile long menu;
     private static String key;
     private static Path folder;
@@ -63,11 +70,14 @@ public final class ClassCache {
         Class<?> api = Class.forName(API);
         if (!"false".equals(System.getProperty("atw.classCache"))) {
             try {
+                // Lunar's own way to load ahead sends what the cache does not have through everything, and the game waits for it.
+                System.setProperty("genesis.classPrefetch", "false");
                 List<String> inputs = inputs();
                 key = digest(String.join("\n", inputs).getBytes(StandardCharsets.UTF_8));
                 if (allowed()) {
                     api.getMethod("recordClassCacheFromLaunch", List.class, Supplier.class).invoke(null, inputs, (Supplier<Boolean>) ClassCache::verdict);
                     whole = true;
+                    unpack();
                     return;
                 }
                 log("left to Lunar for this start");
@@ -85,7 +95,7 @@ public final class ClassCache {
 
     /** Whether a class belongs in the cache. Lunar would keep the game's and its own; the mods' count here as well. */
     public static boolean keeps(String name, boolean lunar) {
-        return whole ? !name.startsWith("srg.net.optifine") && !name.startsWith("it.unimi.dsi.fastutil") : lunar;
+        return whole ? !name.startsWith("srg.net.optifine") : lunar;
     }
 
     /** Where this start's cache is or will be. */
@@ -93,8 +103,54 @@ public final class ClassCache {
         folder = chosen;
     }
 
-    /** Lunar has read the cache, or could not. */
-    public static boolean read(boolean good) {
+    // ---- reading it, on several threads and while Lunar still looks at the mods
+
+    private static final ConcurrentMap<String, byte[]> unpacked = new ConcurrentHashMap<>(1 << 16);
+    private static List<Thread> unpacking = List.of();
+    private static volatile Path from;
+
+    private static void unpack() throws IOException {
+        if (!Files.exists(file(".folder"))) return;
+        Path folder = Path.of(Files.readString(file(".folder")).trim());
+        if (!Files.exists(folder.resolve("bake.zip"))) return;
+        from = folder;
+        AtomicInteger next = new AtomicInteger();
+        unpacking = threads("unpacking", Math.min(4, spare()), () -> {
+            try (ZipFile zip = new ZipFile(folder.resolve("bake.zip").toFile())) {
+                List<? extends ZipEntry> all = Collections.list(zip.entries());
+                for (int start; (start = next.getAndAdd(64)) < all.size();)
+                    for (ZipEntry entry : all.subList(start, Math.min(all.size(), start + 64)))
+                        try (InputStream in = zip.getInputStream(entry)) {
+                            unpacked.put(entry.getName(), in.readAllBytes());
+                        }
+            } catch (IOException | RuntimeException broken) {
+                from = null;    // Lunar reads it itself and says what is wrong
+            }
+        });
+    }
+
+    /** In the place of Lunar's reading, whose method is given. True when there is a cache to use. */
+    @SuppressWarnings("unchecked")
+    public static boolean read(Object lunar, String method, ClassLoader game) throws ReflectiveOperationException {
+        boolean good = false;
+        try {
+            for (Thread each : unpacking) each.join();
+        } catch (InterruptedException ending) {
+            from = null;
+        }
+        if (from != null && folder != null && from.toAbsolutePath().normalize().equals(folder.toAbsolutePath().normalize())) {
+            for (Method each : game.getClass().getMethods())
+                if (each.getParameterCount() == 0 && each.getReturnType() == ConcurrentMap.class) {
+                    ((Map<String, byte[]>) each.invoke(game)).putAll(unpacked);
+                    good = true;
+                }
+        }
+        unpacked.clear();
+        if (!good) {
+            Method original = lunar.getClass().getDeclaredMethod(method);
+            original.setAccessible(true);
+            good = (boolean) original.invoke(lunar);
+        }
         if (good && whole) {
             hit = true;
             note("running " + before);
@@ -102,9 +158,24 @@ public final class ClassCache {
         return good;
     }
 
+    private static int spare() {
+        return Integer.getInteger("atw.classCache.threads", Math.max(1, Math.min(6, Runtime.getRuntime().availableProcessors() / 2 - 1)));
+    }
+
+    private static List<Thread> threads(String what, int count, Runnable work) {
+        List<Thread> all = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            Thread thread = new Thread(work, "ATW " + what + " " + i);
+            thread.setDaemon(true);
+            thread.start();
+            all.add(thread);
+        }
+        return all;
+    }
+
     /** The game's class loader has made a class. */
     public static void made(Class<?> type) {
-        if (whole && !hit && menu == 0) order.add(type.getName());
+        if (whole && menu == 0 && (!hit || learning && type.getName().contains(Lambdas.MARK))) order.add(type.getName());
     }
 
     /**
@@ -112,27 +183,67 @@ public final class ClassCache {
      * Nothing of a class runs here: it is read, checked and connected, and starts when the game first uses it.
      */
     private static void ahead(ClassLoader game) {
-        int threads = Integer.getInteger("atw.classCache.threads", Math.max(0, Math.min(6, Runtime.getRuntime().availableProcessors() / 2 - 1)));
-        List<String> names;
+        List<String> all;
         try {
-            names = Files.readAllLines(folder.resolve(ORDER));
+            all = ordered(folder);
+            learning = !Files.exists(folder.resolve(USED));
         } catch (IOException none) {
             return;
         }
-        java.util.concurrent.atomic.AtomicInteger next = new java.util.concurrent.atomic.AtomicInteger();
-        for (int i = 0; i < threads; i++) {
-            Thread thread = new Thread(() -> {
-                for (int at; (at = next.getAndIncrement()) < names.size() && menu == 0;) {
-                    try {
-                        Class.forName(names.get(at), false, game).getDeclaredConstructors();
-                    } catch (Throwable later) {
-                        // The game meets it itself, if it ever gets there.
-                    }
+        AtomicInteger next = new AtomicInteger();
+        threads("class loading", spare(), () -> {
+            for (int at; (at = next.getAndIncrement()) < all.size() && menu == 0;) {
+                try {
+                    Class.forName(all.get(at), false, game);
+                } catch (Throwable later) {
+                    // The game meets it itself, if it ever gets there.
                 }
-            }, "ATW class loading " + i);
-            thread.setDaemon(true);
-            thread.start();
+            }
+        });
+    }
+
+    /** The classes of a start in the order it needs them, each followed by the ones made from its lambdas. */
+    static List<String> ordered(Path folder) throws IOException {
+        List<String> loaded = new ArrayList<>();
+        for (String line : Files.readAllLines(folder.resolve(ORDER))) {
+            int tab = line.indexOf('\t');
+            loaded.add(line.substring(0, tab));
+            if (tab + 1 < line.length()) sources.put(line.substring(0, tab), line.substring(tab + 1));
         }
+        if (!Files.exists(folder.resolve(USED))) return loaded;
+        Map<String, List<String>> of = new HashMap<>();
+        for (String name : Files.readAllLines(folder.resolve(USED))) of.computeIfAbsent(name.substring(0, name.lastIndexOf(Lambdas.MARK)), key -> new ArrayList<>()).add(name);
+        List<String> names = new ArrayList<>();
+        for (String name : loaded) {
+            names.add(name);
+            names.addAll(of.getOrDefault(name, List.of()));
+        }
+        return names;
+    }
+
+    /** For the class archive, which is made without the game. */
+    private static void jars(ClassLoader game) {
+        String to = System.getProperty("atw.archive.jars");
+        if (to == null || !(game instanceof java.net.URLClassLoader loader)) return;
+        List<String> all = new ArrayList<>();
+        for (java.net.URL jar : loader.getURLs()) all.add(jar.toString());
+        try {
+            Files.write(Path.of(to), all);
+        } catch (IOException none) {
+            log("no class archive, " + none);
+        }
+    }
+
+    /** Fabric opens the jar of each mod when somebody first asks for its files, which the game does for all of them in a row. */
+    private static void files() {
+        threads("mod files", 1, () -> {
+            try {
+                Object loader = Class.forName("net.fabricmc.loader.impl.FabricLoaderImpl").getField("INSTANCE").get(null);
+                for (Object mod : (Iterable<?>) loader.getClass().getMethod("getAllMods").invoke(loader)) mod.getClass().getMethod("getRootPaths").invoke(mod);
+            } catch (ReflectiveOperationException | RuntimeException later) {
+                // The game opens them itself.
+            }
+        });
     }
 
     /**
@@ -141,6 +252,8 @@ public final class ClassCache {
      * loaded twice, so the launcher then starts the game once more, and that start makes a new cache.
      */
     public static void starting(ClassLoader game) throws Throwable {
+        jars(game);
+        if (whole && !"false".equals(System.getProperty("atw.classCache.files"))) files();
         if (!hit) return;
         ahead(game);
         fabric("triggerFabricFreeze");
@@ -266,7 +379,10 @@ public final class ClassCache {
     /** Lunar asks this until it is true, then before each class it still has to finish and once before it writes. */
     private static Boolean verdict() {
         if (menu == 0 || System.nanoTime() - menu < SETTLE) return null;
-        if (hit) return Boolean.TRUE;
+        if (hit) {
+            learnt();
+            return Boolean.TRUE;
+        }
         try {
             if (!written) {
                 List<String> lines = new ArrayList<>();
@@ -275,9 +391,12 @@ public final class ClassCache {
                     lines.addAll(answers);
                 }
                 Files.write(folder.resolve(PLUGINS), lines);
+                Files.deleteIfExists(folder.resolve(USED));
+                List<String> loaded = new ArrayList<>();
                 synchronized (order) {
-                    Files.write(folder.resolve(ORDER), order);
+                    for (String name : order) loaded.add(name + "\t" + sources.getOrDefault(name, ""));
                 }
+                Files.write(folder.resolve(ORDER), loaded);
                 written = true;
                 log("recorded " + lines.size() + " answers of " + plugins.size() + " mixin plugins");
             }
@@ -291,6 +410,68 @@ public final class ClassCache {
             Thread.currentThread().interrupt();
         }
         return Boolean.TRUE;
+    }
+
+    // ---- which jar a class is from
+
+    private static final Map<String, String> sources = new ConcurrentHashMap<>();
+    private static final Map<String, ProtectionDomain> domains = new ConcurrentHashMap<>();
+    private static final String NOWHERE = "-";
+    private static volatile Method origin;
+
+    /**
+     * Lunar looks through the jars again for every class it makes, only to say where it is from. The answer never
+     * changes, so a cached start knows it from the first one. owner and method are Lunar's own way to find out.
+     */
+    public static ProtectionDomain domain(ClassLoader a, ClassLoader b, String name, Map<String, ProtectionDomain> found, String owner, String method) throws ReflectiveOperationException {
+        if (origin == null) origin = Class.forName(owner).getMethod(method, ClassLoader.class, ClassLoader.class, String.class, Map.class);
+        int mark = name.lastIndexOf(Lambdas.MARK);
+        String from = whole && hit ? sources.get(mark < 0 ? name : name.substring(0, mark)) : null;
+        if (NOWHERE.equals(from)) return null;
+        ProtectionDomain domain = from == null ? null : domains.get(from);
+        if (domain != null) return domain;
+        domain = (ProtectionDomain) origin.invoke(null, a, b, mark < 0 ? name : name.substring(0, mark), found);
+        String jar = domain == null || domain.getCodeSource() == null || domain.getCodeSource().getLocation() == null ? NOWHERE : domain.getCodeSource().getLocation().getPath();
+        jar = jar.substring(jar.lastIndexOf('/') + 1);
+        if (from != null && jar.equals(from)) domains.put(from, domain);
+        if (whole && !hit && menu == 0) sources.put(name, jar);
+        return domain;
+    }
+
+    /** Only a start that runs on the written-out lambdas shows which of them a start needs. Most are for later or never. */
+    private static void learnt() {
+        if (!learning) return;
+        learning = false;
+        try {
+            synchronized (order) {
+                Files.write(folder.resolve(USED), order);
+            }
+            log("a start needs " + order.size() + " of the lambdas");
+        } catch (IOException later) {
+            log("the lambdas are not noted, " + later);
+        }
+    }
+
+    /** Lunar is about to write these classes. */
+    public static void writing(Map<String, byte[]> classes) {
+        if (!whole || "false".equals(System.getProperty("atw.classCache.lambdas"))) return;
+        long start = System.nanoTime();
+        Set<String> loaded;
+        synchronized (order) {
+            loaded = new LinkedHashSet<>(order);
+        }
+        Map<String, byte[]> made = Lambdas.writeOut(classes, loaded);
+        classes.putAll(made);
+        log(made.keySet().stream().filter(name -> name.contains(Lambdas.MARK)).count() + " lambdas are classes now, " + (System.nanoTime() - start) / 1_000_000 + " ms");
+    }
+
+    /** Lunar has written them. */
+    public static void written() {
+        try {
+            if (whole) Files.writeString(file(".folder"), folder.toString());
+        } catch (IOException slower) {
+            log("no note, " + slower);
+        }
     }
 
     // ---- what the cache depends on
@@ -310,7 +491,7 @@ public final class ClassCache {
     }
 
     /** The list at the end of a jar has the name, size and checksum of everything in it. */
-    static String contents(Path jar) throws IOException {
+    public static String contents(Path jar) throws IOException {
         try (RandomAccessFile file = new RandomAccessFile(jar.toFile(), "r")) {
             long length = file.length();
             byte[] tail = new byte[(int) Math.min(length, 65557)];
@@ -343,14 +524,16 @@ public final class ClassCache {
 
     // ---- starts that did not reach the menu
 
-    private static Path notes() {
-        return Path.of("cache", "atw-starts", key + ".txt");
+    private static Path file(String kind) throws IOException {
+        Path file = Path.of("cache", "atw-starts", key + kind);
+        Files.createDirectories(file.getParent());
+        return file;
     }
 
     /** "running 0" stays behind when a cached start ends before the menu. The next one then goes Lunar's slow, safe way. */
     private static boolean allowed() throws IOException {
-        if (!Files.exists(notes())) return true;
-        String[] words = Files.readString(notes()).trim().split(" ");
+        if (!Files.exists(file(".txt"))) return true;
+        String[] words = Files.readString(file(".txt")).trim().split(" ");
         before = Integer.parseInt(words[1]);
         if (words[0].equals("running")) {
             note("failed " + ++before);
@@ -362,10 +545,9 @@ public final class ClassCache {
     private static void note(String words) {
         try {
             if (words == null) {
-                Files.deleteIfExists(notes());
+                Files.deleteIfExists(file(".txt"));
             } else {
-                Files.createDirectories(notes().getParent());
-                Files.writeString(notes(), words);
+                Files.writeString(file(".txt"), words);
             }
         } catch (IOException unimportant) {
             log("no note, " + unimportant);

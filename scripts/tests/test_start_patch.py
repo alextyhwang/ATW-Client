@@ -23,6 +23,17 @@ SHAPES = {
                 Deferred cache = new Deferred();
                 if (Files.exists(folder.resolve("bake.zip")) && cache.read()) System.out.println("used"); else System.out.println("recorded");
             }
+            void write(java.util.Map<String, byte[]> all, Path part, Path file) throws java.io.IOException {
+                java.util.TreeMap<String, byte[]> sorted = new java.util.TreeMap<>(all); System.out.println(sorted.size()); Files.move(part, file);
+            }
+        }""",
+    "com/moonsworth/lunar/ichor/util/FileLogger": """
+        public class FileLogger { public final StringBuilder file = new StringBuilder(); private void saveToFile(String text) { file.append(text); } public void print(String text) { saveToFile(text); } }""",
+    "com/moonsworth/lunar/ichor/util/Sums": """
+        import java.nio.file.*; import java.util.zip.*;
+        public class Sums {
+            public static String sha(Path file) throws Exception { return java.util.Arrays.toString(java.security.MessageDigest.getInstance("SHA-1").digest(Files.readAllBytes(file))); }
+            public static String crc(Path file) throws Exception { CRC32 sum = new CRC32(); try (var in = new CheckedInputStream(Files.newInputStream(file), sum)) { in.readAllBytes(); } return Long.toHexString(sum.getValue()); }
         }""",
     "com/moonsworth/lunar/genesis/Baker": """
         final class Baker {
@@ -34,10 +45,15 @@ SHAPES = {
         }""",
     "com/moonsworth/lunar/genesis/ClientGameBootstrap": """
         public class ClientGameBootstrap { static final Object LIMIT = com.moonsworth.lunar.ichor.Stage.EXTERNAL_REMAP;
+            enum Version { v1_8 }
+            public static String folder() { return hash(Version.v1_8, "lunar"); }
+            private static String hash(Object... of) { return Integer.toHexString(java.util.Objects.hash(of)); }
             public Void apply(Object from) { System.out.println("LUNARCLIENT_STATUS_PREINIT"); return null; } }""",
     "com/moonsworth/lunar/ichor/Stage": "public enum Stage { EXTERNAL_REMAP, MIXIN }",
     "com/moonsworth/lunar/ichor/StageLoader": """
-        public class StageLoader extends ClassLoader { public final Stage stage; public Manager manager() { return null; } public StageLoader(Stage stage, ClassLoader game) { super(game); this.stage = stage; } }""",
+        public class StageLoader extends ClassLoader {
+            public static java.security.ProtectionDomain origin(ClassLoader a, ClassLoader b, String name, java.util.Map<String, java.security.ProtectionDomain> found) { return null; }
+            public final Stage stage; public Manager manager() { return null; } public StageLoader(Stage stage, ClassLoader game) { super(game); this.stage = stage; } }""",
     "com/moonsworth/lunar/ichor/Manager": """
         import java.util.*;
         public class Manager {
@@ -53,6 +69,7 @@ SHAPES = {
             com.moonsworth.lunar.ichor.StageLoader current;       // after the pipeline, as in Lunar
             GameLoader() { super("Genesis", new java.net.URL[0], null); }
             @Override protected Class<?> findClass(String name) throws ClassNotFoundException { if (name.isEmpty()) return null; return super.findClass(name); }
+            void origin(String name) { System.out.println(com.moonsworth.lunar.ichor.StageLoader.origin(this, null, name, new java.util.HashMap<>())); }
         }""",
     "com/moonsworth/lunar/client/Words": """
         public class Words { static String full() { return "1.21.11 (v2.23.43-2651)"; } public static String corner() { return "Version " + full(); } }""",
@@ -80,7 +97,11 @@ SHAPES = {
             List<String> getMixins() { return plugin != null ? plugin.getMixins() : null; }
             boolean shouldApplyMixin(String target, String mixin) { return plugin == null || plugin.shouldApplyMixin(target, mixin); }
         }""",
-    "com/moonsworth/lunar/ichor/api/IchorAPI": "public class IchorAPI { public static void setClassCacheLevel(Runnable limit) {} }",
+    "com/moonsworth/lunar/ichor/api/IchorAPI": """
+        public class IchorAPI {
+            public static boolean cached = Boolean.parseBoolean(System.getProperty("ichor.prebakeClasses", "true"));
+            public static void setClassCacheLevel(Runnable limit) {}
+        }""",
     "com/moonsworth/fabric/Module": "class Module { static void load(Runnable limit) { com.moonsworth.lunar.ichor.api.IchorAPI.setClassCacheLevel(limit); } }",
 }
 
@@ -106,7 +127,7 @@ class StartPatch(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("package " + name.rsplit("/", 1)[0].replace("/", ".") + ";" + text, "utf-8")
         sources = [*map(str, (cls.root / "src").rglob("*.java")), *map(str, START.rglob("*.java")),
-                   *(str(Path(__file__).with_name(n)) for n in ("StartPatchTest.java", "ClassCacheTest.java"))]
+                   *(str(Path(__file__).with_name(n)) for n in ("StartPatchTest.java", "ClassCacheTest.java", "LambdasTest.java"))]
         subprocess.run([tool("javac"), "-encoding", "UTF-8", "-nowarn", "-cp", os.pathsep.join(asm()), "-d", str(cls.root / "classes"), *sources], check=True)
 
     @classmethod
@@ -124,6 +145,9 @@ class StartPatch(unittest.TestCase):
 
     def test_the_cache_asks_the_plugins_again(self):
         self.assertIn("cache ok", self.java("net.fabricmc.loader.atw.ClassCacheTest"))
+
+    def test_lambdas_as_classes_do_the_same(self):
+        self.assertIn("lambdas ok", self.java("net.fabricmc.loader.atw.LambdasTest"))
 
 
 if __name__ == "__main__":
