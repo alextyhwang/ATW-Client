@@ -55,12 +55,11 @@ final class GameShaders implements ShaderEngine {
         } catch (ReflectiveOperationException changed) { return ""; }
     }
 
-    @Override public void use(String pack, boolean later) throws Exception {
+    @Override public void use(String pack) throws Exception {
         Object config = ask("getIrisConfig");
         if (!pack.isEmpty()) call(config, "setShaderPackName", String.class, pack);
         call(config, "setShadersEnabled", boolean.class, !pack.isEmpty());
         call(config, "save", null, null);
-        if (later) return;
         ask("reload");
         // A file that is no shader pack leaves nothing behind but a line in the log.
         if (!pack.isEmpty() && ((Optional<?>) ask("getCurrentPack")).isEmpty()) throw new IllegalStateException("Iris did not load it");

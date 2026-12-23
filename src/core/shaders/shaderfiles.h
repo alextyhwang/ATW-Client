@@ -49,8 +49,7 @@ public:
 
     // Minecraft 26.2 and later can draw with OpenGL or Vulkan: options.txt, preferredGraphicsBackend.
     static bool canChoose(const QString& version);
-    // What the next start draws shaders with: opengl or vulkan, and apple or metal on a Mac. 1.8.9 uses Zink only
-    // without shaders (offlinelauncher.cpp).
+    // What the next start draws with: opengl or vulkan, apple or metal on a Mac, and zink for 1.8.9.
     QString renderer() const;
     bool setRenderer(const QString& renderer) const;
 

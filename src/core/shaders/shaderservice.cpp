@@ -47,9 +47,7 @@ int ShaderService::run(int argc, char* argv[]) {
     return LineService::run(argc, argv, []() {
         const auto desk = std::make_shared<ShaderDesk>();
         QObject::connect(desk.get(), &ShaderDesk::changed, desk.get(), [raw = desk.get()]() { tell(*raw); });
-        QObject::connect(desk.get(), &ShaderDesk::load, desk.get(), [raw = desk.get()](const QString& pack, bool later) {
-            LineService::send({{"is", "load"}, {"pack", pack}, {"later", later}});
-        });
+        QObject::connect(desk.get(), &ShaderDesk::load, desk.get(), [](const QString& pack) { LineService::send({{"is", "load"}, {"pack", pack}}); });
         QObject::connect(desk.get(), &ShaderDesk::rendererWanted, desk.get(), [](const QString& name) { LineService::send({{"is", "renderer"}, {"name", name}}); });
         return [desk](const QJsonObject& order) { obey(*desk, order); };
     });

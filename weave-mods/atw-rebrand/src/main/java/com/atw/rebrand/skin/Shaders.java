@@ -43,25 +43,25 @@ public final class Shaders {
             ShaderLink.Task now = next;
             next = null;
             if (now.renderer() != null) ENGINE.wantRenderer(now.renderer());
-            else load(now.pack(), now.later());
+            else load(now.pack());
         }
-        return next == null || next.pack() == null || next.pack().isEmpty() || next.later() ? "" : "Building the look. This takes a few seconds...";
+        return next == null || next.pack() == null || next.pack().isEmpty() ? "" : "Building the look. This takes a few seconds...";
     }
 
     static boolean busy() { return next != null || !LINK.tasks.isEmpty(); }
 
-    /** A look can be shown over the player's own world. On 1.8.9 only once the game draws with the driver's OpenGL. */
-    static boolean canTry() { return ENGINE.inWorld() && !ENGINE.renderer().equals("zink"); }
+    /** A look can be shown over the player's own world. */
+    static boolean canTry() { return ENGINE.inWorld(); }
 
     /** Uses a pack now. Called on the game's thread; the game stands still while a pack is built. */
-    static void load(String pack, boolean later) {
+    static void load(String pack) {
         forget();
         try {
-            if (!later && !pack.isEmpty() && ENGINE.inWorld()) mark(pack);
-            ENGINE.use(pack, later);
-            if (later || pack.isEmpty()) unmark();
+            if (!pack.isEmpty() && ENGINE.inWorld()) mark(pack);
+            ENGINE.use(pack);
+            if (pack.isEmpty()) unmark();
             else if (ENGINE.inWorld() && !ENGINE.works()) off(pack, "it was not drawn");
-            ATWRebrand.log("Shaders: " + (pack.isEmpty() ? "off" : pack) + (later ? " from the next start on" : ""));
+            ATWRebrand.log("Shaders: " + (pack.isEmpty() ? "off" : pack));
         } catch (Exception | LinkageError broken) {
             off(pack, broken.toString());
         }
@@ -76,7 +76,7 @@ public final class Shaders {
 
     private static void off(String pack, String why) {
         ATWRebrand.log("Shaders: " + pack + " does not work: " + why);
-        try { ENGINE.use("", false); }
+        try { ENGINE.use(""); }
         catch (Exception | LinkageError stuck) { ATWRebrand.log("Shaders could not be turned off: " + stuck); }
         unmark();
         LINK.failed(ENGINE, pack);
@@ -90,7 +90,7 @@ public final class Shaders {
         if (!ENGINE.present()) return;
         String pack = ENGINE.pack();
         // Also when Iris or OptiFine were asked on their own page.
-        if (pack.isEmpty() || !ENGINE.inWorld() || ENGINE.renderer().equals("zink")) {
+        if (pack.isEmpty() || !ENGINE.inWorld()) {
             if (mark != null) unmark();
             if (pack.isEmpty() || !ENGINE.inWorld()) proven = "";
             return;

@@ -6,7 +6,7 @@
 //      use {key} / level {level} / take {action, level}
 //      failed {pack} / fps {fps}
 // Out  state {rows, status, offer, levels, level, folder}
-//      load {pack, later}                     empty for off; later only remembers it for the next start
+//      load {pack}                            empty for off
 //      renderer {name}                        opengl or vulkan from the next start on
 //
 

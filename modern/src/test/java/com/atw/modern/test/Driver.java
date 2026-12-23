@@ -375,9 +375,9 @@ public final class Driver implements Runnable {
             case "quit": Mc.mc().stop(); break;
             case "shader": {
                 // shader PACK.zip or off, as a click on the Shaders page ends.
-                var load = Class.forName("com.atw.rebrand.skin.Shaders").getDeclaredMethod("load", String.class, boolean.class);
+                var load = Class.forName("com.atw.rebrand.skin.Shaders").getDeclaredMethod("load", String.class);
                 load.setAccessible(true);
-                load.invoke(null, with.equals("off") ? "" : with, false);
+                load.invoke(null, with.equals("off") ? "" : with);
                 break;
             }
             case "openworld": {

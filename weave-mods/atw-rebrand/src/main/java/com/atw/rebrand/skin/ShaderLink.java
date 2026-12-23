@@ -32,7 +32,7 @@ final class ShaderLink extends LauncherLink {
     record State(List<Row> rows, String status, boolean levels, int level, String folder, Offer offer) {}
 
     /** Load a pack (renderer is null), or draw with another renderer from the next start on. */
-    record Task(String pack, boolean later, String renderer) {}
+    record Task(String pack, String renderer) {}
 
     final ConcurrentLinkedQueue<Task> tasks = new ConcurrentLinkedQueue<>();
     private volatile State state;
@@ -63,8 +63,8 @@ final class ShaderLink extends LauncherLink {
 
     @Override void take(JsonObject message) {
         switch (string(message, "is")) {
-            case "load": tasks.add(new Task(string(message, "pack"), is(message, "later"), null)); return;
-            case "renderer": tasks.add(new Task(null, true, string(message, "name"))); return;
+            case "load": tasks.add(new Task(string(message, "pack"), null)); return;
+            case "renderer": tasks.add(new Task(null, string(message, "name"))); return;
             case "state": break;
             default: return;
         }

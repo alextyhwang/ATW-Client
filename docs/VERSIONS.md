@@ -355,8 +355,7 @@ page is the same for both.
   `off` for Minecraft without shaders. One set serves all versions. Without them the pages show colors.
 - 26.2 and later draw with OpenGL or Vulkan (`preferredGraphicsBackend`). If looks were seen with one only, if one failed, or on an AMD card on Windows,
   where Iris itself recommends OpenGL, the page offers "Use OpenGL". It counts from the next start.
-- 1.8.9: Zink refuses the framebuffers of OptiFine's shaders ([VULKAN.md](VULKAN.md#shaders)), so the launcher starts the game with the graphics driver's own
-  OpenGL while a pack is chosen. The first look therefore waits for the next start, and the page says so. Without a pack nothing changes.
+- 1.8.9: outlines, optimal zone and paths are drawn after the pack has finished its picture, against the pack's depth (`AfterShaders` in Overlay).
 - Fast Render, antialiasing and anisotropic filtering stop OptiFine's shaders. They go off with a look and come back with Off.
 
 ### When a pack takes the game down

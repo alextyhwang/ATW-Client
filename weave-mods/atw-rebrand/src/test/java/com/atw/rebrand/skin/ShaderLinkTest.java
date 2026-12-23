@@ -8,13 +8,13 @@ import org.junit.jupiter.api.Test;
 class ShaderLinkTest {
     @Test void looksAndTasksArriveAsTheLauncherSendsThem() throws Exception {
         ShaderLink link = new ShaderLink();
-        link.take("{\"is\":\"load\",\"later\":false,\"pack\":\"BSL.zip\"}");
-        link.take("{\"is\":\"load\",\"later\":true,\"pack\":\"\"}");
+        link.take("{\"is\":\"load\",\"pack\":\"BSL.zip\"}");
+        link.take("{\"is\":\"load\",\"pack\":\"\"}");
         link.take("{\"is\":\"renderer\",\"name\":\"opengl\"}");
         assertNull(link.state());
-        assertEquals(new ShaderLink.Task("BSL.zip", false, null), link.tasks.poll());
-        assertEquals(new ShaderLink.Task("", true, null), link.tasks.poll());
-        assertEquals(new ShaderLink.Task(null, true, "opengl"), link.tasks.poll());
+        assertEquals(new ShaderLink.Task("BSL.zip", null), link.tasks.poll());
+        assertEquals(new ShaderLink.Task("", null), link.tasks.poll());
+        assertEquals(new ShaderLink.Task(null, "opengl"), link.tasks.poll());
         link.take("{\"folder\":\"C:/x/shaderpacks\",\"is\":\"state\",\"level\":1,\"levels\":true,\"offer\":{\"action\":3,\"button\":\"Use Low\",\"level\":0,\"text\":\"31 FPS is low. Low is faster.\"},\"rows\":["
                 + "{\"active\":false,\"key\":\"\",\"kind\":\"off\",\"line\":\"as it is\",\"name\":\"Off\",\"note\":\"\",\"progress\":-1},"
                 + "{\"active\":true,\"key\":\"bsl\",\"kind\":\"look\",\"line\":\"warm\",\"name\":\"BSL\",\"note\":\"41%\",\"progress\":0.41},"

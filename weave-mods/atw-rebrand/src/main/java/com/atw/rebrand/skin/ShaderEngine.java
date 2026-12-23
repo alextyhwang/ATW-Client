@@ -14,14 +14,14 @@ interface ShaderEngine {
 
     File gameFolder();
 
-    /** What draws now: opengl or vulkan, zink on 1.8.9 without shaders, apple or metal on a Mac. */
+    /** What draws now: opengl or vulkan, zink on 1.8.9, apple or metal on a Mac. */
     String renderer();
 
     /** The pack chosen, by file name, or empty. */
     String pack();
 
-    /** Uses a pack, or none if empty, with its settings as they are on disk. Blocks while it is built. later: only remembers it. */
-    void use(String pack, boolean later) throws Exception;
+    /** Uses a pack, or none if empty, with its settings as they are on disk. Blocks while it is built. */
+    void use(String pack) throws Exception;
 
     /** Whether the pack really draws. Only meaningful in a world. */
     boolean works();

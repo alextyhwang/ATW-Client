@@ -82,7 +82,7 @@ PacksPage::PacksPage(Config& config, QWidget* parent) : ConfigurationPage(config
     layout->addLayout(footer);
 
     connect(&desk, &ShaderDesk::changed, this, &PacksPage::showRows);
-    connect(&desk, &ShaderDesk::load, this, [this](const QString& pack, bool) {
+    connect(&desk, &ShaderDesk::load, this, [this](const QString& pack) {
         QString error;
         desk.place().use(pack, &error);
         setProblem(error);

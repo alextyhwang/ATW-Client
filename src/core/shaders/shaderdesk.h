@@ -66,17 +66,13 @@ public:
 
 signals:
     void changed();
-    // Empty for off; also again after its settings changed. later: only remember it for the next start.
-    void load(const QString& pack, bool later);
+    void load(const QString& pack);             // empty for off; also again after its settings changed
     void rendererWanted(const QString& renderer);
 
 private:
     void choose(const QString& pack, const ShaderLook* look);
     void fetch(const ShaderLook& look, const ShaderLook::File& file);
     void finish();
-    // 1.8.9 without a look runs on Zink, which cannot draw OptiFine's shaders. With one it starts on the driver's own OpenGL.
-    bool nextStart() const { return files.classic() && inGame && renderer == QLatin1String("zink"); }
-    QString looksFor() const { return files.classic() ? files.renderer() : renderer; }
     QString nameOf(const QString& pack) const;
     int firstLevel(const ShaderLook* look) const;
     static bool same(const QString& path, const ShaderLook::File& file);

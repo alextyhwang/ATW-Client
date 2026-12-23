@@ -73,7 +73,7 @@ QVector<ShaderRow> ShaderDesk::rows() const {
     rows << off;
     QStringList shown;
     for (const ShaderLook& look : ShaderLooks::all()) {
-        const ShaderLook::File* file = look.file(files.version(), looksFor());
+        const ShaderLook::File* file = look.file(files.version(), renderer);
         if (!file)
             continue;
         ShaderRow row;
@@ -118,8 +118,6 @@ QString ShaderDesk::status() const {
         return problem;
     if (!waiting.isEmpty())
         return QStringLiteral("%1 starts with the next game start.").arg(waiting == QLatin1String("opengl") ? QStringLiteral("OpenGL") : QStringLiteral("Vulkan"));
-    if (nextStart() && !active.isEmpty())
-        return QStringLiteral("%1 starts with the next game start.").arg(nameOf(active));
     const QString said = files.said();
     if (!said.isEmpty())
         return said;
@@ -193,7 +191,7 @@ void ShaderDesk::use(const QString& key) {
     for (const ShaderLook& look : ShaderLooks::all()) {
         if (look.id != key)
             continue;
-        const ShaderLook::File* file = look.file(files.version(), looksFor());
+        const ShaderLook::File* file = look.file(files.version(), renderer);
         if (!file)
             return;
         const QString path = files.folder() + QLatin1Char('/') + file->name;
@@ -216,7 +214,7 @@ void ShaderDesk::choose(const QString& pack, const ShaderLook* look) {
     }
     active = pack;
     profiles = pack.isEmpty() ? QStringList() : files.profiles(pack);
-    emit load(pack, nextStart());
+    emit load(pack);
     emit changed();
 }
 
@@ -229,7 +227,7 @@ void ShaderDesk::setLevel(int level) {
     }
     files.setLevel(active, level);
     fps = -1;
-    emit load(active, nextStart());
+    emit load(active);
     emit changed();
 }
 

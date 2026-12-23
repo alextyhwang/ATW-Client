@@ -60,7 +60,7 @@ static void optifine(const QString& dir) {
     const ShaderFiles files("1.8.9", dir);
     put(dir + "/optionsshaders.txt", "#OptiFine\nrenderResMul=2.0\nshaderPack=OFF\n");
     put(dir + "/optionsof.txt", "ofFogType:3\nofFastRender:true\nofAaLevel:4\nofAfLevel:1\n");
-    CHECK(files.active().isEmpty() && files.renderer() == "opengl");
+    CHECK(files.active().isEmpty() && files.renderer() == "zink");
     CHECK(files.use("BSL.zip") && files.active() == "BSL.zip" && files.use("Other.zip"));
     CHECK(readAll(dir + "/optionsof.txt") == "ofFogType:3\nofFastRender:false\nofAaLevel:0\nofAfLevel:1\n");
     CHECK(files.use(QString()) && files.active().isEmpty() && readAll(dir + "/optionsof.txt") == "ofFogType:3\nofFastRender:true\nofAaLevel:4\nofAfLevel:1\n");
@@ -105,7 +105,7 @@ static void desk(const QString& dir) {
     put(dir + "/shaderpacks/Mine/shaders/shaders.properties", kProperties);
     ShaderDesk desk(small);
     QStringList loads;
-    QObject::connect(&desk, &ShaderDesk::load, [&loads](const QString& pack, bool later) { loads << pack + (later ? "*" : ""); });
+    QObject::connect(&desk, &ShaderDesk::load, [&loads](const QString& pack) { loads << pack; });
     desk.open("1.21.11", dir, "opengl", QString(), true);
     CHECK(desk.rows().first().kind == ShaderRow::Kind::Off && desk.rows().first().active && !desk.hasLevels() && desk.offer().button.isEmpty());
     desk.use("Mine");
@@ -135,16 +135,6 @@ static void desk(const QString& dir) {
         CHECK(renderers == QStringList{"opengl"} && other.status().contains("next game start") && other.offer().action == ShaderOffer::Action::Vulkan);
     }
 
-    // 1.8.9 without a look runs on Zink: the first one waits for the next start.
-    ShaderDesk classic(small);
-    QStringList chosen;
-    QObject::connect(&classic, &ShaderDesk::load, [&chosen](const QString& pack, bool later) { chosen << pack + (later ? "*" : ""); });
-    classic.open("1.8.9", dir, "zink", QString(), true);
-    classic.use("Mine");
-    CHECK(chosen == QStringList{"Mine*"} && classic.status().contains("next game start"));
-    classic.open("1.8.9", dir, "opengl", QString(), true);
-    classic.use("Mine");
-    CHECK(chosen.last() == "Mine");
 }
 
 int main(int argc, char* argv[]) {

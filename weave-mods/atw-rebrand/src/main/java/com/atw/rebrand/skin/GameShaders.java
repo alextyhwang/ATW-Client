@@ -15,10 +15,7 @@ import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.util.ChatComponentText;
 import org.lwjgl.opengl.Display;
 
-/**
- * OptiFine's shaders. They need the graphics driver's own OpenGL, because Zink refuses their framebuffers; the
- * launcher starts the game with it while a pack is chosen, so the first look waits for the next start.
- */
+/** OptiFine's shaders, by reflection: its names are not those of the game. */
 final class GameShaders implements ShaderEngine {
     /** Keys as this game counts them, for the shared pages. */
     static final int LEFT = 203, RIGHT = 205, UP = 200, DOWN = 208, ENTER = 28;
@@ -72,17 +69,13 @@ final class GameShaders implements ShaderEngine {
         } catch (Exception | LinkageError changed) { return ""; }
     }
 
-    @Override public void use(String pack, boolean later) throws Exception {
+    @Override public void use(String pack) throws Exception {
         settle(!pack.isEmpty());
-        if (later) {
-            ((Properties) field("shadersConfig")).setProperty("shaderPack", pack.isEmpty() ? "OFF" : pack);
-        } else {
-            // What a click in OptiFine's own list does.
-            call("setShaderPack", pack.isEmpty() ? "OFF" : pack);
-            call("uninit");
-        }
+        // What a click in OptiFine's own list does.
+        call("setShaderPack", pack.isEmpty() ? "OFF" : pack);
+        call("uninit");
         call("storeConfig");
-        if (!later && !pack.isEmpty() && !Boolean.TRUE.equals(field("shaderPackLoaded"))) throw new IllegalStateException("OptiFine did not load it");
+        if (!pack.isEmpty() && !Boolean.TRUE.equals(field("shaderPackLoaded"))) throw new IllegalStateException("OptiFine did not load it");
     }
 
     /** Fast render and the like go off for shaders and come back with Off (ShaderFiles::use does the same in the launcher). */

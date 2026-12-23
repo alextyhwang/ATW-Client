@@ -287,6 +287,10 @@ QString ShaderFiles::renderer() const {
         return vulkan ? QStringLiteral("vulkan") : QStringLiteral("opengl");
 #endif
     };
+#ifndef Q_OS_MACOS
+    if (classic())
+        return QStringLiteral("zink");
+#endif
     if (canChoose(id)) {
         for (const QByteArray& line : content(dir + QStringLiteral("/options.txt")).split('\n')) {
             if (!line.startsWith(kBackend))

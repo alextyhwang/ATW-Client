@@ -872,13 +872,10 @@ bool OfflineLauncher::launch() {
 
     QString gameDir = config.useCustomMinecraftDir ? config.customMinecraftDir : FS::getMinecraftDirectory();
     PackSelection::applyDefault(gameDir);
-    const ShaderFiles shaders(config.gameVersion, gameDir);
     // The game died with a shader pack last time: this start goes without one.
-    const QString stopped = shaders.beforeStart();
+    const QString stopped = ShaderFiles(config.gameVersion, gameDir).beforeStart();
     if (!stopped.isEmpty())
         appendLauncherLog(stopped);
-    // Zink cannot draw OptiFine's shaders (docs/VULKAN.md). With a pack chosen the game gets the driver's own OpenGL instead.
-    const bool withShaders = !shaders.active().isEmpty();
     sanitizeMinecraftOptions(gameDir, config.maxFps);
 
     const QSize gameWindow = gameWindowSize(config);
@@ -912,9 +909,7 @@ bool OfflineLauncher::launch() {
 
     QProcessEnvironment env = cleanJavaEnvironment();
 #ifdef Q_OS_WIN
-    if (bundled && withShaders) {
-        env.insert("ATW_DRIVER_OPENGL", "1");       // ATW Rebrand loads it before Minecraft does
-    } else if (bundled) {
+    if (bundled) {
         env.insert("GALLIUM_DRIVER", "zink");
         env.insert("MESA_LOADER_DRIVER_OVERRIDE", "zink");
         // Prefer NVIDIA over the integrated adapter on the tested dual-GPU PC.
