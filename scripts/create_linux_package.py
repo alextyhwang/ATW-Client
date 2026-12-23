@@ -91,6 +91,15 @@ def settings(base, target):
     (target / "config/settings.json").write_text(json.dumps(values, indent=4) + "\n", "utf-8", newline="\n")
 
 
+def readable(options):
+    """Minecraft 1.8.9 writes its options in the system's own letters: Windows' code page there, UTF-8 here. Otherwise the pack with a section sign in its name is "missing"."""
+    data = options.read_bytes()
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError:
+        options.write_bytes(data.decode("cp1252").encode("utf-8"))
+
+
 def archive(package):
     """As owned by nobody in particular, and with the right to run for programs only."""
     def about(member):
@@ -153,6 +162,8 @@ def main():
         copy(HERE.parent / "res/branding/accents/blue.png", out / "branding/atw.png")
         copy(base / "minecraft.ico", out / "minecraft.ico")
         settings(base, out)
+        for options_ in (out / "data/home/AppData/Roaming/.minecraft/lunarclient").glob("options*.txt"):
+            readable(options_)
         if options.mods:
             mods = out / "data/home/.weave/mods"
             for jar in options.mods.glob("*.jar"):

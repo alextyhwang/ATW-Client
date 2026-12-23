@@ -15,6 +15,9 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import create_linux_package as maker
 
 
+GAME = "data/home/AppData/Roaming/.minecraft/lunarclient"
+
+
 def put(path, data=b"x"):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
@@ -56,6 +59,7 @@ class LinuxPackage(unittest.TestCase):
             put(self.root / "qt/plugins" / name)
         for name in maker.SMALL + maker.TOOLS:
             put(self.root / "libraries" / name, b"$ORIGIN")
+        put(base / GAME / "options.txt", b'resourcePacks:["\xa7bPack.zip"]\n')
         put(self.root / "natives.zip", packed({"liblwjgl64.so": b"n"}))
         self.java()
 
@@ -81,6 +85,7 @@ class LinuxPackage(unittest.TestCase):
         self.assertEqual([], [name for name in files if name.endswith((".exe", ".dll", "accounts.json")) or "win-x86" in name or ".log" in name or "/cache/" in name])
         dates = [round(os.stat(root / "data/home/.lunarclient/offline/multiver/lunar.jar").st_mtime) for root in (self.base, out)]
         self.assertEqual([1700000000] * 2, dates)
+        self.assertEqual('resourcePacks:["\u00a7bPack.zip"]\n', (out / GAME / "options.txt").read_text("utf-8"))
         settings = json.loads((out / "config/settings.json").read_text("utf-8"))
         self.assertEqual(("runtime/java/bin/java", "data/home/AppData", False, "data/agents-custom/0/Fix.jar"),
                          (settings["customJrePath"], settings["customMinecraftDir"], settings["joinServerOnLaunch"], settings["agents"][0]["path"]))

@@ -63,6 +63,18 @@ void LinuxDesktop::addToMenu() {
         file.commit();
 }
 
+void LinuxDesktop::useUtf8(QProcessEnvironment& environment) {
+    // The first of these that is set counts.
+    for (const char* name : {"LC_ALL", "LC_CTYPE", "LANG"})
+        if (const QString value = environment.value(QLatin1String(name)).toUpper(); !value.isEmpty()) {
+            if (value.contains(QLatin1String("UTF-8")) || value.contains(QLatin1String("UTF8")))
+                return;
+            break;
+        }
+    environment.remove(QStringLiteral("LC_ALL"));
+    environment.insert(QStringLiteral("LC_CTYPE"), QStringLiteral("C.UTF-8"));
+}
+
 bool LinuxDesktop::reducedMotion() {
     static const bool reduced = []() {
         const QDBusConnection bus = QDBusConnection::sessionBus();

@@ -5,6 +5,7 @@
 #ifndef ATW_UTIL_LINUXDESKTOP_H
 #define ATW_UTIL_LINUXDESKTOP_H
 
+#include <QProcessEnvironment>
 #include <QtGlobal>
 
 #ifdef Q_OS_LINUX
@@ -18,6 +19,8 @@ void afterApplication();
 // Tells the desktop's menu about this package, with the icon Wayland takes from there. The entry hides itself
 // once the package is gone. ATW_DESKTOP_ENTRY=0 leaves it out.
 void addToMenu();
+// For what Java starts with: files and names in UTF-8. Without such a setting, as in a bare session, Java finds no file with a letter beyond ASCII.
+void useUtf8(QProcessEnvironment& environment);
 // The desktop's switch for less animation.
 bool reducedMotion();
 

@@ -19,13 +19,18 @@ final class LinuxRawMotion {
     boolean start() {
         Pointer display = call("X11", "XOpenDisplay").invokePointer(new Object[] {null});
         if (display == null) return false;
-        int[] opcode = new int[1], major = {2}, minor = {0};
+        // From 2.1 on raw motion also arrives while another connection, here the game's, holds the pointer. With 2.0 it does not.
+        int[] opcode = new int[1], major = {2}, minor = {2};
         if (call("X11", "XQueryExtension").invokeInt(new Object[] {display, "XInputExtension", opcode, new int[1], new int[1]}) == 0
                 || call("Xi", "XIQueryVersion").invokeInt(new Object[] {display, major, minor}) != 0) {
             call("X11", "XCloseDisplay").invokeInt(new Object[] {display});
             return false;
         }
         Memory bits = new Memory(4), mask = new Memory(16);
+        if (major[0] < 2 || major[0] == 2 && minor[0] < 1) {
+            call("X11", "XCloseDisplay").invokeInt(new Object[] {display});
+            return false;
+        }
         bits.setInt(0, 0);
         bits.setByte(RAW_MOTION >> 3, (byte) (1 << (RAW_MOTION & 7)));
         mask.setInt(0, ALL_MASTERS);

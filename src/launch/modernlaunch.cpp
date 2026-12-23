@@ -26,6 +26,7 @@
 #include "core/versions/gameversions.h"
 #include "util/fs.h"
 #include "util/javahost.h"
+#include "util/linuxdesktop.h"
 
 #ifdef Q_OS_WIN
 #ifndef NOMINMAX
@@ -273,6 +274,7 @@ bool OfflineLauncher::launchModern(const Account& account) {
 #ifdef Q_OS_LINUX
     // Shader packs such as BSL name extensions in the middle of a shader, which Mesa refuses otherwise. Other drivers do not read this.
     env.insert("allow_glsl_extension_directive_midshader", "true");
+    LinuxDesktop::useUtf8(env);
 #endif
     // On Linux the game's own files go by Java's user.home above. HOME stays the player's, or a link opened from the game would start
     // a browser without their bookmarks and sign-ins.
