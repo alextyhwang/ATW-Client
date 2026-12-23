@@ -60,6 +60,7 @@ bool Processes::uses(const QString& path) {
 
 #ifdef Q_OS_MACOS
 #include <QByteArray>
+#include <QFile>
 #include <QFileInfo>
 #include <QStringList>
 #include <QVector>
@@ -84,7 +85,7 @@ QByteArray program(pid_t pid) {
 bool Processes::runs(const QString& folder, const QStringList& names, qint64 but) {
     const QString root = QFileInfo(folder).canonicalFilePath() + QLatin1Char('/');
     for (const pid_t pid : all()) {
-        const QString path = QString::fromUtf8(program(pid));
+        const QString path = QFile::decodeName(program(pid));
         if (pid != but && path.startsWith(root) && names.contains(path.section(QLatin1Char('/'), -1)))
             return true;
     }
@@ -92,7 +93,7 @@ bool Processes::runs(const QString& folder, const QStringList& names, qint64 but
 }
 
 bool Processes::uses(const QString& path) {
-    const QByteArray wanted = QFileInfo(path).canonicalFilePath().toUtf8();
+    const QByteArray wanted = QFile::encodeName(QFileInfo(path).canonicalFilePath());     // the disk's way of writing accents
     if (wanted.isEmpty())
         return false;
     const auto hit = [&wanted](const char* open) {

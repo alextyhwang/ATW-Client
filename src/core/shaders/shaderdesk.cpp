@@ -131,8 +131,8 @@ const ShaderLook* ShaderDesk::light() const {
 
 ShaderOffer ShaderDesk::offer() const {
     using Action = ShaderOffer::Action;
-    const bool openGl = ShaderFiles::canChoose(files.version()) && renderer == QLatin1String("vulkan") && waiting.isEmpty()
-        && ShaderLooks::any(files.version(), QStringLiteral("opengl"));
+    const bool openGl = ShaderFiles::canChoose(files.version()) && renderer == ShaderFiles::named(true) && waiting.isEmpty()
+        && ShaderLooks::any(files.version(), ShaderFiles::named(false));
     if (openGl && !ShaderLooks::any(files.version(), renderer))
         return {QStringLiteral("Looks need OpenGL on this version."), QStringLiteral("Use OpenGL"), Action::OpenGl};
     if (openGl && troubled)
@@ -159,7 +159,7 @@ ShaderOffer ShaderDesk::offer() const {
         return {QStringLiteral("%1 FPS is low. This computer is faster without a look.").arg(fps), QStringLiteral("Turn off"), Action::Off};
     }
     // Drawn with OpenGL only because it was asked for here.
-    if (ShaderFiles::canChoose(files.version()) && renderer == QLatin1String("opengl") && active.isEmpty() && GameVersions::find(files.version()).vulkan)
+    if (ShaderFiles::canChoose(files.version()) && renderer == ShaderFiles::named(false) && active.isEmpty() && GameVersions::find(files.version()).vulkan)
         return {QStringLiteral("This version draws with OpenGL now."), QStringLiteral("Use Vulkan"), Action::Vulkan};
     return {};
 }
@@ -238,12 +238,13 @@ void ShaderDesk::take(ShaderOffer::Action action, int level) {
     switch (action) {
     case ShaderOffer::Action::OpenGl:
     case ShaderOffer::Action::Vulkan: {
-        const QString wantedNow = action == ShaderOffer::Action::OpenGl ? QStringLiteral("opengl") : QStringLiteral("vulkan");
+        const bool vulkan = action == ShaderOffer::Action::Vulkan;
+        const QString wantedNow = vulkan ? QStringLiteral("vulkan") : QStringLiteral("opengl");
         troubled = false;
         // In the launcher the next start is the only one there is, so it is simply that from now on.
-        waiting = inGame && wantedNow != renderer ? wantedNow : QString();
+        waiting = inGame && ShaderFiles::named(vulkan) != renderer ? wantedNow : QString();
         if (!inGame)
-            renderer = wantedNow;
+            renderer = ShaderFiles::named(vulkan);
         emit rendererWanted(wantedNow);
         break;
     }

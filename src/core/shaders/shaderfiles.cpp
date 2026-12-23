@@ -292,14 +292,15 @@ bool ShaderFiles::canChoose(const QString& version) {
     return QVersionNumber::fromString(version) >= QVersionNumber(26, 2);
 }
 
-QString ShaderFiles::renderer() const {
-    auto named = [](bool vulkan) {
+QString ShaderFiles::named(bool vulkan) {
 #ifdef Q_OS_MACOS
-        return vulkan ? QStringLiteral("metal") : QStringLiteral("apple");
+    return vulkan ? QStringLiteral("metal") : QStringLiteral("apple");
 #else
-        return vulkan ? QStringLiteral("vulkan") : QStringLiteral("opengl");
+    return vulkan ? QStringLiteral("vulkan") : QStringLiteral("opengl");
 #endif
-    };
+}
+
+QString ShaderFiles::renderer() const {
 #ifdef Q_OS_WIN
     if (classic())
         return QStringLiteral("zink");
@@ -334,7 +335,7 @@ QString ShaderFiles::beforeStart() const {
     const QString mark = markFile(dir);
     if (!QFileInfo::exists(mark)) {
         // Iris for 26.2 (1.11) asks OpenGL for its limits while the game starts, and with Vulkan that ends the game. From 26.3 on it can do both.
-        if (id != QLatin1String("26.2") || renderer() != QLatin1String("vulkan") || QDir(dir + QStringLiteral("/mods")).entryList({QStringLiteral("iris*.jar")}, QDir::Files).isEmpty()
+        if (id != QLatin1String("26.2") || renderer() != named(true) || QDir(dir + QStringLiteral("/mods")).entryList({QStringLiteral("iris*.jar")}, QDir::Files).isEmpty()
                 || !setRenderer(QStringLiteral("opengl")))
             return {};
         say(QStringLiteral("26.2 needs OpenGL while Iris is on. Turn Iris off to use Vulkan."));
