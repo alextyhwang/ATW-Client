@@ -361,6 +361,13 @@ bool AccountStore::writeLunarAccount(const SavedAccount& saved, QString* error, 
             root["mojangClientToken"] = QUuid::createUuid().toString(QUuid::Id128);
         QJsonObject accounts = root["accounts"].toObject();
         accounts[saved.localId] = entry;
+        // Newer Lunar builds take an account without this key for signed out, and only refresh one that has run out. It stays
+        // empty: the real one never leaves account.dat.
+        if (path != FS::getLunarAccountsPath()) {
+            QJsonObject newer = entry;
+            newer["refreshToken"] = QString();
+            accounts[saved.localId] = newer;
+        }
         root["accounts"] = accounts;
         if (active)
             root["activeAccountLocalId"] = saved.localId;

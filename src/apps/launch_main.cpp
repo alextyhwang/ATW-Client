@@ -457,7 +457,15 @@ int runAccountStoreSelfTest() {
 
     auto alike = [&]() {
         const QJsonObject one = QJsonDocument::fromJson(readAll(lunarPath)).object(), two = QJsonDocument::fromJson(readAll(newerPath)).object();
-        return newerPath != lunarPath && !two.isEmpty() && one["accounts"] == two["accounts"] && one["activeAccountLocalId"] == two["activeAccountLocalId"];
+        QJsonObject rest = two["accounts"].toObject();
+        bool empty = true;     // the newer versions need the key, but never get what belongs in it
+        for (const QString& id : rest.keys()) {
+            QJsonObject entry = rest[id].toObject();
+            const QJsonValue key = entry.take(QStringLiteral("refreshToken"));
+            empty = empty && key.isString() && key.toString().isEmpty();
+            rest[id] = entry;
+        }
+        return newerPath != lunarPath && !two.isEmpty() && empty && one["accounts"] == rest && one["activeAccountLocalId"] == two["activeAccountLocalId"];
     };
 
     // Shaped like a real Minecraft token: Lunar reads its exp and iat claims.
@@ -599,7 +607,7 @@ int runAccountStoreSelfTest() {
               && names() == "AtwTest* AtwSecond", "unknown accounts are refused");
     check(AccountStore::remove(saved.localId) && names() == "AtwSecond*", "removing the current account leaves the other in charge");
     check(!QJsonDocument::fromJson(readAll(lunarPath)).object()["accounts"].toObject().contains(saved.localId), "and the game forgets it");
-    check(!readAll(lunarPath).contains("refresh-token") && !readAll(newerPath).contains("refresh"), "accounts.json still holds no refresh token");
+    check(!readAll(lunarPath).contains("refresh-token") && !readAll(newerPath).contains("refresh-token"), "accounts.json still holds no refresh token");
     check(alike(), "the removed account is gone from the other versions too");
     AccountStore::add(again, password);
     check(AccountStore::accounts().size() == 2, "two accounts before signing out");
