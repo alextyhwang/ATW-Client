@@ -2,13 +2,9 @@ package com.atw.rebrand.skin;
 
 import com.atw.rebrand.ATWRebrand;
 import java.awt.image.BufferedImage;
-import java.io.InputStream;
 import java.nio.ByteBuffer;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
-import javax.imageio.ImageIO;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -93,10 +89,7 @@ final class Backdrop {
 
     private static Picture load(String name) {
         try {
-            BufferedImage image;
-            Path own = Theme.folder().resolve("background.png");
-            if (name.equals("home") && Files.isRegularFile(own)) image = ImageIO.read(own.toFile());
-            else try (InputStream in = Backdrop.class.getResourceAsStream("/atw-rebrand/menu/" + name + ".jpg")) { image = ImageIO.read(in); }
+            BufferedImage image = Pictures.take(name);
             DynamicTexture texture = new DynamicTexture(image);
             smooth(texture.getGlTextureId());
             return new Picture(texture, image.getWidth(), image.getHeight());

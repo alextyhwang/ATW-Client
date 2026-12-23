@@ -138,15 +138,17 @@ final class Wordmark {
                 if (rows[py / cell].charAt(px / cell) == '#') face[(margin + py) * width + left + px] = ink;
             x += rows[0].length() * cell + gap;
         }
-        for (int y = 0; y < height; y++) for (int px = 0; px < width; px++)
-            for (int up = 0; up <= depth && up <= y && body[y * width + px] == 0; up++) body[y * width + px] = face[(y - up) * width + px];
+        rows(height, y -> {
+            for (int px = 0; px < width; px++)
+                for (int up = 0; up <= depth && up <= y && body[y * width + px] == 0; up++) body[y * width + px] = face[(y - up) * width + px];
+        });
         float[] soft = new float[width * height];
         for (int i = 0; i < soft.length; i++) soft[i] = body[i] != 0 ? 1 : 0;
         float spread = 9 * Paint.s;
-        soft = blur(blur(soft, width, height, spread, true), width, height, spread, false);
+        float[] shadow = blur(blur(soft, width, height, spread, true), width, height, spread, false);
         int fall = Math.round(5 * Paint.s);
-        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-        for (int y = 0; y < height; y++) for (int px = 0; px < width; px++) {
+        int[] pixels = new int[width * height];
+        rows(height, y -> { for (int px = 0; px < width; px++) {
             int i = y * width + px, color;
             if (face[i] != 0) {
                 float down = (y - margin) / (float) (tall - 1);
@@ -155,10 +157,17 @@ final class Wordmark {
                         : lit ? Paint.mix(accent.top, 0xFFFFFF, 0.6f) : shade(down, Paint.mix(accent.top, 0xFFFFFF, 0.17f), Paint.mix(accent.top, accent.middle, 0.45f), accent.middle));
             } else if (body[i] != 0) color = 0xFF000000 | (body[i] == 1 ? WHITE_EDGE : accent.bottom);
             else if (near(body, width, height, px, y, line)) color = 0xFF000000 | OUTLINE;
-            else color = Math.round(0x99 * (y >= fall ? soft[i - fall * width] : 0)) << 24 | 0x0C0D18;
-            image.setRGB(px, y, color);
-        }
+            else color = Math.round(0x99 * (y >= fall ? shadow[i - fall * width] : 0)) << 24 | 0x0C0D18;
+            pixels[i] = color;
+        } });
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        image.setRGB(0, 0, width, height, pixels, 0, width);
         return image;
+    }
+
+    /** Each row for itself, on all processors: this is painted while the game starts. */
+    private static void rows(int height, java.util.function.IntConsumer row) {
+        java.util.stream.IntStream.range(0, height).parallel().forEach(row);
     }
 
     private static int shade(float down, int top, int middle, int bottom) {
@@ -180,16 +189,17 @@ final class Wordmark {
     static float[] blur(float[] in, int width, int height, float deviation, boolean across) {
         int reach = (int) Math.ceil(deviation * 3);
         float[] kernel = new float[2 * reach + 1], out = new float[in.length];
-        float sum = 0;
-        for (int i = -reach; i <= reach; i++) sum += kernel[i + reach] = (float) Math.exp(-i * i / (2 * deviation * deviation));
-        for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) {
+        float all = 0;
+        for (int i = -reach; i <= reach; i++) all += kernel[i + reach] = (float) Math.exp(-i * i / (2 * deviation * deviation));
+        float sum = all;
+        rows(height, y -> { for (int x = 0; x < width; x++) {
             float value = 0;
             for (int i = -reach; i <= reach; i++) {
                 int px = across ? x + i : x, py = across ? y : y + i;
                 if (px >= 0 && py >= 0 && px < width && py < height) value += in[py * width + px] * kernel[i + reach];
             }
             out[y * width + x] = value / sum;
-        }
+        } });
         return out;
     }
 }

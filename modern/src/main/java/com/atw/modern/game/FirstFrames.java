@@ -30,7 +30,9 @@ public final class FirstFrames {
 
     /** Minecraft starts to load its files. */
     public static void loads(ReloadInstance started) {
-        if (!over && reload == null) reload = started;
+        if (over || reload != null) return;
+        reload = started;
+        com.atw.rebrand.skin.Pictures.ahead();
     }
 
     /** The game draws its own frames from here on. */
