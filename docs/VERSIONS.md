@@ -228,7 +228,9 @@ python scripts/versions/package.py PACKAGE --cache FILES --mods MODS --packs PAC
   titles are light (`assets/atw/look.json`, read by the mod's `TitleMixin`; other packs keep dark titles).
 - Until 1.21.1 Minecraft draws most screens without transparency; with the pack on, `ClearScreenMixin` turns it on.
 - `--extras glass,mobs,sky` also adds the pack's connected glass, random mobs and sky under `assets/minecraft/optifine`, for
-  the mods that read them. The sky alone is 15 MB per version.
+  the mods that read them. The sky alone is 15 MB per version. Seen working on 1.20.1, 1.21.11 and 26.4.1 with all speed mods:
+  Continuity for glass (not on 1.16.5 and 1.21.9; Sodium before 0.6 also needs Indium), Entity Texture Features for mobs, and
+  Nuit with Nuit Interop for the sky. Where Nuit Interop is missing (1.21.3, 1.21.5 to 1.21.10) Skyboxify does the same.
 - Left out: the pack's language file, blocks, chests, and mobs whose model unfolds differently today.
 - The launcher turns the pack on at the first start of a version (`PackSelection::applyDefault`), as on 1.8.9. A saved list,
   even an empty one, is a choice and stays.
