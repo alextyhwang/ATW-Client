@@ -161,11 +161,6 @@ QString quoted(QString arg) {
 }
 
 bool OfflineLauncher::launchModern(const Account& account) {
-#if !defined(Q_OS_WIN) && !defined(Q_OS_LINUX)
-    Q_UNUSED(account);
-    emit error(QStringLiteral("Only Minecraft 1.8.9 starts on this system."));
-    return false;
-#else
     const GameVersions::Version& version = GameVersions::find(config.gameVersion);
     const QString root = FS::getPackageRoot(), lunar = GameVersions::lunarDirectory(), files = FS::combinePaths(lunar, QStringLiteral("offline/multiver"));
     const QString gameDir = GameVersions::gameDirectory(config, version), home = FS::combinePaths(root, QStringLiteral("data/home"));
@@ -276,7 +271,7 @@ bool OfflineLauncher::launchModern(const Account& account) {
     env.insert("allow_glsl_extension_directive_midshader", "true");
     LinuxDesktop::useUtf8(env);
 #endif
-    // On Linux the game's own files go by Java's user.home above. HOME stays the player's, or a link opened from the game would start
+    // On Linux and the Mac the game's own files go by Java's user.home above. HOME stays the player's, or a link opened from the game would start
     // a browser without their bookmarks and sign-ins.
     // OBS and Overwolf leave capture layers that Windows loads into every Vulkan game, even with
     // both closed. OBS's hook from 2024 crashed 26.4.1 (graphics-hook64.dll), and Overwolf's layer
@@ -320,5 +315,4 @@ bool OfflineLauncher::launchModern(const Account& account) {
     scheduleMinecraftWindowIcon(launchedPid);
     emit processStarted();
     return true;
-#endif
 }

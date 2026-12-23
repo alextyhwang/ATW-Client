@@ -109,6 +109,59 @@ QString JavaHost::make(const QString& bin, const QString& icon) {
     QFile::remove(stage);
     return good ? QString() : QStringLiteral("Our copy of Java's program could not be made in ") + bin;
 }
+#elif defined(Q_OS_MACOS)
+#include <QProcess>
+#include <QSaveFile>
+
+namespace {
+// Beside Java's bin folder. Contents/lib leads to Java's own, where its program looks for the rest of itself.
+const char* const kBundle = "/../ATW Client.app/Contents";
+const char* const kAbout = R"(<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key><string>ATW Client</string>
+    <key>CFBundleDisplayName</key><string>ATW Client</string>
+    <key>CFBundleIdentifier</key><string>local.atw.game</string>
+    <key>CFBundleExecutable</key><string>java</string>
+    <key>CFBundleIconFile</key><string>atw.icns</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+    <key>CFBundleShortVersionString</key><string>1.0.0</string>
+    <key>CFBundleVersion</key><string>1</string>
+    <key>LSApplicationCategoryType</key><string>public.app-category.games</string>
+    <key>LSSupportsGameMode</key><true/>
+    <key>NSHighResolutionCapable</key><true/>
+    <key>NSMicrophoneUsageDescription</key><string>For voice chat in the game.</string>
+</dict>
+</plist>
+)";
+}
+
+QString JavaHost::program(const QString& bin) {
+    const QString ours = QDir::cleanPath(bin + QLatin1String(kBundle)) + QStringLiteral("/MacOS/java");
+    return QFileInfo::exists(ours) ? ours : bin + QStringLiteral("/java");
+}
+
+QString JavaHost::make(const QString& bin, const QString& icon) {
+    const QString contents = QDir::cleanPath(bin + QLatin1String(kBundle)), program = contents + QStringLiteral("/MacOS/java"), app = QFileInfo(contents).path();
+    const QString failed = QStringLiteral("Our copy of Java's program could not be made in ") + app;
+    QDir(app).removeRecursively();
+    if (!QDir().mkpath(contents + QStringLiteral("/MacOS")) || !QDir().mkpath(contents + QStringLiteral("/Resources")))
+        return failed;
+    if (!QFile::copy(icon, contents + QStringLiteral("/Resources/atw.icns")))
+        return QStringLiteral("The icon is missing: ") + icon;
+    if (!QFile::copy(bin + QStringLiteral("/java"), program))
+        return QStringLiteral("Java's program could not be copied: ") + bin + QStringLiteral("/java");
+    QSaveFile about(contents + QStringLiteral("/Info.plist"));
+    if (!about.open(QIODevice::WriteOnly) || about.write(kAbout) < 0 || !about.commit() || !QFile::link(QStringLiteral("../../lib"), contents + QStringLiteral("/lib")))
+        return failed;
+    // Java's own signature speaks of a program without a bundle. Its rights, such as making code while it runs, have to stay.
+    if (QProcess::execute(QStringLiteral("/usr/bin/codesign"), {QStringLiteral("--force"), QStringLiteral("--sign"), QStringLiteral("-"),
+                          QStringLiteral("--preserve-metadata=entitlements,flags,runtime"), app}) != 0)
+        return failed;
+    return {};
+}
 #else
 QString JavaHost::program(const QString& bin) {
     return bin + QStringLiteral("/java");

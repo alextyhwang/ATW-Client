@@ -31,6 +31,7 @@
 #include "util/fs.h"
 #include "util/gamewindow.h"
 #include "util/linuxdesktop.h"
+#include "util/macdesktop.h"
 #include "util/uisounds.h"
 
 #ifdef Q_OS_WIN
@@ -147,11 +148,7 @@ BOOL CALLBACK findGame(HWND window, LPARAM data) {
 double LaunchShow::easeOut(double x) { return bezier(.23, 1, .32, 1, x); }
 
 bool LaunchShow::supported() {
-#if defined(Q_OS_WIN) || defined(Q_OS_LINUX)
     return qgetenv("ATW_LAUNCH_SHOW") != "0";
-#else
-    return false;
-#endif
 }
 
 bool LaunchShow::isGame(quintptr window) {
@@ -174,7 +171,7 @@ bool LaunchShow::reducedMotion() {
 #elif defined(Q_OS_LINUX)
     return LinuxDesktop::reducedMotion();
 #else
-    return false;
+    return MacDesktop::reducedMotion();
 #endif
 }
 
@@ -216,7 +213,11 @@ QRect LaunchShow::gameArea(const Config& config) {
     if (full == QLatin1String("true"))
         return whole;
     // LWJGL centers the window. Its exact place is taken over once it exists.
+#ifdef Q_OS_MACOS
+    QRect area(QPoint(), OfflineLauncher::gameWindowSize(config));      // in points already
+#else
     QRect area(QPoint(), (QSizeF(OfflineLauncher::gameWindowSize(config)) / screen->devicePixelRatio()).toSize());
+#endif
     area.moveCenter(whole.center());
     return area;
 }
@@ -428,6 +429,9 @@ void LaunchShow::open() {
     if (!layered)
         setWindowOpacity(254 / 255.);
     layered ? showFullScreen() : show();
+#ifdef Q_OS_MACOS
+    MacDesktop::coverEverything(this);
+#endif
     raise();
     activateWindow();
     timer->start(4);
@@ -450,7 +454,7 @@ void LaunchShow::leave() {
     GetWindowThreadProcessId(GetForegroundWindow(), &owner);
     if (gameWindow && owner == GetCurrentProcessId())
         SetForegroundWindow(HWND(gameWindow));
-#elif defined(Q_OS_LINUX)
+#else
     const qint64 front = GameWindow::activePid();
     if (gameWindow && (front == 0 || front == QCoreApplication::applicationPid()))
         GameWindow::activate(gameWindow);
@@ -592,7 +596,7 @@ void LaunchShow::watch() {
             AllowSetForegroundWindow(DWORD(gamePid));
         }
     }
-#elif defined(Q_OS_LINUX)
+#else
     if (gameWindow && !GameWindow::exists(gameWindow))
         gameWindow = 0;
     if (gamePid && !gameWindow) {
@@ -640,7 +644,7 @@ void LaunchShow::watch() {
             }
         }
     }
-#elif defined(Q_OS_LINUX)
+#else
     if (gameWindow && !layered && clock.elapsed() > 1700)
         follow(GameWindow::area(gameWindow));
 #endif
@@ -670,7 +674,7 @@ void LaunchShow::watch() {
     }
 }
 
-// Linux: the window manager decides where the game's window is, and in a tiling one how large. This goes where it is; over one of
+// Linux and the Mac: the window manager decides where the game's window is, and in a tiling one how large. This goes where it is; over one of
 // another size the game's own loading screen takes over as soon as there is one. A full-screen game starts small and grows later.
 void LaunchShow::follow(const QRect& inside) {
     if (inside.isEmpty() || game.size() == (QSizeF(QGuiApplication::primaryScreen()->size()) * dpr).toSize())
@@ -704,18 +708,22 @@ void LaunchShow::keepOrder() {
         elsewhere.start();
     if (elsewhere.elapsed() > 300 && GetWindowLongW(self, GWL_EXSTYLE) & WS_EX_TOPMOST)
         SetWindowPos(self, front, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-#elif defined(Q_OS_LINUX)
+#else
     if (!gameWindow || layered || leaving.isValid())
         return;
     const qint64 front = GameWindow::activePid();
     if (front == 0 || front == gamePid || front == QCoreApplication::applicationPid()) {
         elsewhere.invalidate();
-        if (!isVisible())
+        if (!isVisible()) {
             show();
+#ifdef Q_OS_MACOS
+            MacDesktop::coverEverything(this);
+#endif
+        }
         raise();
         return;
     }
-    // Nothing goes below a window the window manager does not know, so it is gone while the player does something else.
+    // Nothing goes below a window the window manager does not know, or one above everything as on the Mac, so it is gone while the player does something else.
     if (!elsewhere.isValid())
         elsewhere.start();
     if (elsewhere.elapsed() > 300 && isVisible())

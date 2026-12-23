@@ -44,7 +44,9 @@
 #include "gui/widgets/setupdialog.h"
 #include "util/fs.h"
 #include "util/gamewindow.h"
+#include "util/javahost.h"
 #include "util/linuxdesktop.h"
+#include "util/macdesktop.h"
 #include "util/processes.h"
 #include "util/uisounds.h"
 
@@ -137,7 +139,7 @@ void placeOverGame(QWidget& owner, const QSize& usual = QSize()) {
         for (const QScreen* each : QGuiApplication::screens())
             if (each->geometry().topLeft() == QPoint(monitor.rcMonitor.left, monitor.rcMonitor.top))
                 screen = each->geometry();
-#elif defined(Q_OS_LINUX)
+#else
     const QPoint game = GameWindow::area(GameWindow::active()).center();
     for (const QScreen* each : QGuiApplication::screens())
         if (QRectF(each->geometry().topLeft(), QSizeF(each->geometry().size()) * each->devicePixelRatio()).contains(game))
@@ -147,6 +149,9 @@ void placeOverGame(QWidget& owner, const QSize& usual = QSize()) {
     owner.setWindowOpacity(0);
     owner.show();
     owner.activateWindow();
+#ifdef Q_OS_MACOS
+    MacDesktop::comeForward();
+#endif
 }
 
 // The skin page of the newer games asks for the system's file window: Java has none there that
@@ -639,6 +644,15 @@ int main(int argc, char *argv[]) {
         return changeVersions(argc, argv);
     if (argc > 2 && qstrcmp(argv[1], "--archive") == 0)
         return ClassArchive::run(argc, argv);
+#ifdef Q_OS_MACOS
+    // For scripts/create_mac_package.py: Java's home gets the program 1.8.9 is started with.
+    if (argc > 2 && qstrcmp(argv[1], "--java-host") == 0) {
+        QCoreApplication app(argc, argv);
+        const QString why = JavaHost::make(app.arguments().value(2) + QStringLiteral("/bin"), FS::combinePaths(FS::getPackageRoot(), QStringLiteral("branding/atw.icns")));
+        QTextStream(stderr) << why;
+        return why.isEmpty() ? 0 : 1;
+    }
+#endif
 #ifdef Q_OS_LINUX
     LinuxDesktop::beforeApplication();
 #endif
@@ -789,10 +803,8 @@ int main(int argc, char *argv[]) {
     auto launcherOpen = [&]() {
 #ifdef Q_OS_WIN
         return fromLauncher && IsWindow(HWND(quintptr(parser.value(windowOption).toULongLong())));
-#elif defined(Q_OS_LINUX)
-        return fromLauncher && Processes::runs(FS::getPackageRoot(), {QStringLiteral("atw-config")});
 #else
-        return fromLauncher;
+        return fromLauncher && Processes::runs(FS::getPackageRoot(), {QStringLiteral("atw-config")});
 #endif
     };
     const QRect origin = fromLauncher ? rectFrom(parser.value(originOption)) : LaunchShow::iconAtPointer().frame;
@@ -921,7 +933,6 @@ int main(int argc, char *argv[]) {
         });
     });
 
-#ifndef Q_OS_MACOS
     // The game asked to end, by Quit, Alt+F4 or its X.
     QFileSystemWatcher watcher;
     if (shows) {
@@ -959,7 +970,6 @@ int main(int argc, char *argv[]) {
             LaunchShow::put("over");
         });
     }
-#endif
 
     QObject::connect(&gate, &AccountGate::ready, &app, startGame);
     QObject::connect(&gate, &AccountGate::asking, &app, [shows]() {
@@ -973,7 +983,7 @@ int main(int argc, char *argv[]) {
             if (shows)
                 LaunchShow::put("stop");
             if (NotHereDialog(version.id).exec() == QDialog::Accepted)
-                QProcess::startDetached(FS::combinePaths(FS::getPackageRoot(), QStringLiteral("atw-config")), {}, FS::getPackageRoot());
+                QProcess::startDetached(FS::program(QStringLiteral("atw-config")), {}, FS::getPackageRoot());
             return app.quit();
         }
         const QStringList missing = classic ? Atw::Core::WeaveMods::missing(Atw::Core::WeaveMods::list()) : QStringList();

@@ -57,3 +57,65 @@ bool Processes::uses(const QString& path) {
     return false;
 }
 #endif
+
+#ifdef Q_OS_MACOS
+#include <QByteArray>
+#include <QFileInfo>
+#include <QStringList>
+#include <QVector>
+
+#include <libproc.h>
+#include <unistd.h>
+
+namespace {
+QVector<pid_t> all() {
+    QVector<pid_t> pids(proc_listpids(PROC_UID_ONLY, getuid(), nullptr, 0) / int(sizeof(pid_t)) + 64);
+    pids.resize(qMax(0, proc_listpids(PROC_UID_ONLY, getuid(), pids.data(), int(pids.size() * sizeof(pid_t)))) / int(sizeof(pid_t)));
+    return pids;
+}
+
+QByteArray program(pid_t pid) {
+    char path[PROC_PIDPATHINFO_MAXSIZE];
+    const int length = proc_pidpath(pid, path, sizeof(path));
+    return length > 0 ? QByteArray(path, length) : QByteArray();
+}
+}
+
+bool Processes::runs(const QString& folder, const QStringList& names, qint64 but) {
+    const QString root = QFileInfo(folder).canonicalFilePath() + QLatin1Char('/');
+    for (const pid_t pid : all()) {
+        const QString path = QString::fromUtf8(program(pid));
+        if (pid != but && path.startsWith(root) && names.contains(path.section(QLatin1Char('/'), -1)))
+            return true;
+    }
+    return false;
+}
+
+bool Processes::uses(const QString& path) {
+    const QByteArray wanted = QFileInfo(path).canonicalFilePath().toUtf8();
+    if (wanted.isEmpty())
+        return false;
+    const auto hit = [&wanted](const char* open) {
+        return qstrncmp(open, wanted.constData(), size_t(wanted.size())) == 0 && (open[wanted.size()] == '\0' || open[wanted.size()] == '/');
+    };
+    for (const pid_t pid : all()) {
+        if (pid == getpid())
+            continue;
+        if (hit(program(pid).constData()))
+            return true;
+        QVector<proc_fdinfo> open(proc_pidinfo(pid, PROC_PIDLISTFDS, 0, nullptr, 0) / int(sizeof(proc_fdinfo)) + 32);
+        open.resize(qMax(0, proc_pidinfo(pid, PROC_PIDLISTFDS, 0, open.data(), int(open.size() * sizeof(proc_fdinfo)))) / int(sizeof(proc_fdinfo)));
+        for (const proc_fdinfo& each : open) {
+            vnode_fdinfowithpath file{};
+            if (each.proc_fdtype == PROX_FDTYPE_VNODE && proc_pidfdinfo(pid, each.proc_fd, PROC_PIDFDVNODEPATHINFO, &file, sizeof(file)) == int(sizeof(file)) && hit(file.pvip.vip_path))
+                return true;
+        }
+        // What it has loaded, one stretch of its memory after the other.
+        proc_regionwithpathinfo part{};
+        for (quint64 at = 0; proc_pidinfo(pid, PROC_PIDREGIONPATHINFO, at, &part, sizeof(part)) == int(sizeof(part)); at = part.prp_prinfo.pri_address + part.prp_prinfo.pri_size)
+            if (hit(part.prp_vip.vip_path))
+                return true;
+    }
+    return false;
+}
+#endif

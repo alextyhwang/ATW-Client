@@ -3,6 +3,8 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <dxgi.h>
+#elif defined(__APPLE__)
+#include <sys/sysctl.h>
 #elif defined(__linux__)
 #include <QDir>
 #include <QFile>
@@ -39,6 +41,12 @@ const GraphicsCard& GraphicsCard::best() {
             }
             factory->Release();
         }
+#elif defined(__APPLE__)
+        // Apple's chips share the computer's memory, and macOS lets the graphics use about two thirds of it.
+        unsigned long long bytes = 0;
+        size_t length = sizeof(bytes);
+        if (sysctlbyname("hw.memsize", &bytes, &length, nullptr, 0) == 0)
+            found.megabytes = int(bytes / 3 * 2 / (1024 * 1024));
 #elif defined(__linux__)
         // AMD's driver says how much there is. Intel's cards in the processor have none of their own.
         const QString cards = QStringLiteral("/sys/class/drm/");
