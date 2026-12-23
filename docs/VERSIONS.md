@@ -125,7 +125,7 @@ and every settings page. Measuring them is separate work. None of them needs a c
 Measured on December 22, 2026, on one PC with nothing else open (1920x1080, 16 chunks, average of two runs, FPS / 1% low; the
 last column is the default set with the ATW pack, connected glass and random mobs):
 
-| | Lunar alone | Sodium alone | Default set |
+| | No speed mods | Sodium alone | Default set |
 | --- | --- | --- | --- |
 | 26.4.1 looking around | 2331 / 626 | 2924 / 839 | 2785 / 911 |
 | 26.4.1 80 players and 40 mobs | 721 / 327 | 977 / 378 | 1073 / 433 |
