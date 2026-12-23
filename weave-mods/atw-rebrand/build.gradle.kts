@@ -21,8 +21,7 @@ weave {
             "com.atw.rebrand.hook.GameScreenHook",
             "com.atw.rebrand.hook.SoundHook",
             "com.atw.rebrand.hook.CloseHook",
-            "com.atw.rebrand.hook.FullScreenHook",
-            "com.atw.rebrand.hook.ShaderCheckHook"
+            "com.atw.rebrand.hook.FullScreenHook"
         )
         mcpMappings()
     }

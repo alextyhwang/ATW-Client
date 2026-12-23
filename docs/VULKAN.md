@@ -92,7 +92,8 @@ checks the full workload each frame and stays out of the release.
 
 OptiFine's shaders draw through Zink too: 204 FPS with BSL and 194 with Complementary where the same place has 237 without, at 1600 x 900 (December 2026). A pack
 draws the world into framebuffers of its own, which nothing of ours may touch: Overlay's stencil buffer once left all of them "Unsupported" (36061)
-and the world black. Since then its marks in the world wait until the pack has finished (`AfterShaders`). See
+and the world black. Since then its marks in the world wait until the pack has finished (`AfterShaders`). The launcher also sets `allow_glsl_extension_directive_midshader=true` for
+the game: without it Mesa refuses two programs of BSL, and the look has no shadows. See
 [the Shaders page](VERSIONS.md#shaders).
 
 ### Standard launcher verification

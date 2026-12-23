@@ -912,6 +912,8 @@ bool OfflineLauncher::launch() {
     if (bundled) {
         env.insert("GALLIUM_DRIVER", "zink");
         env.insert("MESA_LOADER_DRIVER_OVERRIDE", "zink");
+        // Shader packs such as BSL name extensions in the middle of a shader, which drivers accept and Mesa refuses.
+        env.insert("allow_glsl_extension_directive_midshader", "true");
         // Prefer NVIDIA over the integrated adapter on the tested dual-GPU PC.
         // Leave the loader unfiltered on systems without an NVIDIA adapter.
         DISPLAY_DEVICEW adapter{};
