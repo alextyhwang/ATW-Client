@@ -10,6 +10,8 @@ public final class RawInputSettings {
 
     public static Map<String, Object> describe() {
         boolean windows = System.getProperty("os.name").toLowerCase(java.util.Locale.ROOT).contains("windows");
+        if (RawInput.isLinux())
+            return Map.of("id", "rawinput", "name", "Raw Input", "about", "Reads your mouse directly, so your desktop's pointer speed and acceleration do not change your aim.", "settings", List.of());
         return Map.of("id", "rawinput", "name", "Raw Input",
                 "about", windows ? "Reads your mouse directly, so Windows pointer speed and acceleration do not change your aim." : "Reads the mouse directly on Windows. It does nothing on this computer.",
                 "settings", !windows ? List.of() : List.of(

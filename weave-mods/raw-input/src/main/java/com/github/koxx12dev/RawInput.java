@@ -2,6 +2,7 @@ package com.github.koxx12dev;
 
 import com.github.koxx12dev.command.OpenFileCommand;
 import com.github.koxx12dev.command.RescanCommand;
+import com.github.koxx12dev.input.LinuxMouseHelper;
 import com.github.koxx12dev.input.MacInputProvider;
 import com.github.koxx12dev.listener.UnintendedUsageWarningListener;
 import com.github.koxx12dev.util.ChatUtil;
@@ -128,6 +129,10 @@ public class RawInput implements ModInitializer {
                 EventBus.subscribe(TickEvent.Pre.class, provider::onTick);
                 return;
             }
+            if (isLinux()) {
+                EventBus.subscribe(StartGameEvent.Post.class, event -> Minecraft.getMinecraft().mouseHelper = LinuxMouseHelper.orElse(Minecraft.getMinecraft().mouseHelper));
+                return;
+            }
             EventBus.subscribe(new UnintendedUsageWarningListener());
             CommandBus.register(new OpenFileCommand());
             return;
@@ -136,6 +141,8 @@ public class RawInput implements ModInitializer {
         EventBus.subscribe(TickEvent.Pre.class, RawInput::onClientTick);
         EventBus.subscribe(StartGameEvent.Post.class, this::startInput);
     }
+
+    static boolean isLinux() { return System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("linux"); }
 
     private void startInput(StartGameEvent.Post event) {
         Minecraft.getMinecraft().mouseHelper = new RawMouseHelper();

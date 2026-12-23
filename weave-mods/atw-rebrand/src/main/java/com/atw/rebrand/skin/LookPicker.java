@@ -23,7 +23,8 @@ final class LookPicker {
         open = true;
         Thread thread = new Thread(() -> {
             try {
-                Path file = System.getProperty("os.name", "").startsWith("Mac") ? mac() : dialog();
+                String os = System.getProperty("os.name", "");
+                Path file = os.startsWith("Mac") ? mac() : os.startsWith("Linux") ? desktop() : dialog();
                 if (file != null) chosen.accept(file);
             } catch (Exception | LinkageError unavailable) {
                 ATWRebrand.log("The file window could not be opened: " + unavailable.getClass().getSimpleName());
@@ -47,6 +48,13 @@ final class LookPicker {
             folder = window.getDirectory();
             return Path.of(folder, window.getFile());
         } finally { owner.dispose(); }
+    }
+
+    /** Java has only a plain window of its own on Linux; the launcher shows the desktop's. */
+    private static Path desktop() throws java.io.IOException, InterruptedException {
+        Process asked = new ProcessBuilder(LauncherLink.program().toString(), "--choose-skin").redirectError(ProcessBuilder.Redirect.DISCARD).start();
+        String path = new String(asked.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
+        return asked.waitFor() == 0 && !path.isEmpty() ? Path.of(path) : null;
     }
 
     /** Java's own window needs the thread the game draws on there, so macOS shows it instead. */
