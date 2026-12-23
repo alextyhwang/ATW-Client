@@ -34,7 +34,8 @@ LEFT_OUT = ("cache", "logs", "crash-reports", "natives")
 SECRET = ("account.dat", "accounts.json", "launcher_lc_msa.json", "launcher_accounts.json", "unlock.dat", "unlock.key")
 # LWJGL 2 of 1.8.9 asks this program which screens there are, and ends the game without it. The system's own comes first (offlinelauncher.cpp).
 TOOLS = ["xrandr"]
-PROGRAMS = ("atw-launch", "atw-config", "tools/", "runtime/java/bin/", "runtime/java/lib/jexec", "runtime/java/lib/jspawnhelper")
+START = "Start ATW.sh"
+PROGRAMS = (START, "atw-launch", "atw-config", "tools/", "runtime/java/bin/", "runtime/java/lib/jexec", "runtime/java/lib/jspawnhelper")
 
 
 def copy(source, target):
@@ -160,6 +161,8 @@ def main():
                 before[0].unlink()
                 copy(jar, mods / jar.name)
         copy(HERE.parent / "docs/LINUX.md", out / "README.md")
+        # A Windows checkout may have given it line ends no shell reads.
+        (out / START).write_bytes((HERE / "portable" / START).read_bytes().replace(b"\r\n", b"\n"))
         for path in out.rglob("*"):
             if path.name in SECRET:
                 raise SystemExit("A file that can hold a sign-in: " + str(path))

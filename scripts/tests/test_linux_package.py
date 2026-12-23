@@ -74,7 +74,7 @@ class LinuxPackage(unittest.TestCase):
         self.assertEqual(0, done.returncode, done.stderr)
         out = self.root / "ATW"
         files = {path.relative_to(out).as_posix() for path in out.rglob("*") if path.is_file()}
-        self.assertLessEqual({"atw-launch", "tools/xrandr", "lib/jna/libjnidispatch.so", "lib/libxcb-cursor.so.0", "qt.conf", "README.md", "runtime/java/bin/java", "branding/atw.png",
+        self.assertLessEqual({"Start ATW.sh", "atw-launch", "tools/xrandr", "lib/jna/libjnidispatch.so", "lib/libxcb-cursor.so.0", "qt.conf", "README.md", "runtime/java/bin/java", "branding/atw.png",
                               "data/home/.weave/.cache/mappings/mcp_1.8.9/mappings.tiny", "data/home/.lunarclient/offline/multiver/client-natives-linux-x86-v1_8.zip", "data/agents-custom/0/Fix.jar"}, files)
         self.assertEqual([], [name for name in files if name.endswith((".exe", ".dll", "accounts.json")) or "win-x86" in name or ".log" in name or "/cache/" in name])
         settings = json.loads((out / "config/settings.json").read_text("utf-8"))
@@ -84,7 +84,8 @@ class LinuxPackage(unittest.TestCase):
         with tarfile.open(self.root / "ATW.tar.gz") as packed_:
             modes = {member.name: member.mode for member in packed_.getmembers()}
             self.assertEqual({0}, {member.uid for member in packed_.getmembers()})
-        self.assertEqual([0o755] * 5 + [0o644] * 2, [modes["ATW/" + name] for name in ("atw-launch", "atw-config", "tools/xrandr", "runtime/java/bin/java", "runtime/java/lib/jspawnhelper", "README.md", "runtime/java/release")])
+        self.assertNotIn(b"\r", (out / "Start ATW.sh").read_bytes())
+        self.assertEqual([0o755] * 6 + [0o644] * 2, [modes["ATW/" + name] for name in ("Start ATW.sh", "atw-launch", "atw-config", "tools/xrandr", "runtime/java/bin/java", "runtime/java/lib/jspawnhelper", "README.md", "runtime/java/release")])
 
     def test_a_newer_mod_takes_the_place_of_the_same_one(self):
         put(self.root / "mods/RawInput-2.jar", b"new")

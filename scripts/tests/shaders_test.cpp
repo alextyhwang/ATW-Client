@@ -10,6 +10,15 @@
 #include <QTemporaryDir>
 #include <QTextStream>
 
+// What 1.8.9 draws with.
+#ifdef Q_OS_WIN
+static const char* const kClassic = "zink";
+#elif defined(Q_OS_MACOS)
+static const char* const kClassic = "apple";
+#else
+static const char* const kClassic = "opengl";
+#endif
+
 static int failures = 0;
 #define CHECK(condition) \
     do { if (!(condition)) { ++failures; QTextStream(stdout) << "FAIL line " << __LINE__ << ": " #condition << Qt::endl; } } while (0)
@@ -61,7 +70,7 @@ static void optifine(const QString& dir) {
     put(dir + "/optionsshaders.txt", "#OptiFine\nrenderResMul=2.0\nshaderPack=OFF\n");
     auto size = [&dir]() { return readAll(dir + "/optionsshaders.txt").contains("renderResMul=2.0") ? 2 : 1; };
     put(dir + "/optionsof.txt", "ofFogType:3\nofFastRender:true\nofAaLevel:4\nofAfLevel:1\n");
-    CHECK(files.active().isEmpty() && files.renderer() == "zink");
+    CHECK(files.active().isEmpty() && files.renderer() == kClassic);
     CHECK(files.use("BSL.zip") && files.active() == "BSL.zip" && files.use("Other.zip") && size() == 1);
     CHECK(readAll(dir + "/optionsof.txt") == "ofFogType:3\nofFastRender:false\nofAaLevel:0\nofAfLevel:1\n");
     CHECK(files.use(QString()) && files.active().isEmpty() && readAll(dir + "/optionsof.txt") == "ofFogType:3\nofFastRender:true\nofAaLevel:4\nofAfLevel:1\n");

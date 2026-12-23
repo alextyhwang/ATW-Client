@@ -955,6 +955,8 @@ bool OfflineLauncher::launch() {
 
 #ifdef Q_OS_LINUX
     // LWJGL 2 runs xrandr to learn about the screens. Where the system has none, ours is found last.
+    // As on Windows: packs such as BSL name extensions in the middle of a shader, which Mesa refuses otherwise. Other drivers do not read this.
+    env.insert("allow_glsl_extension_directive_midshader", "true");
     env.insert("PATH", env.value("PATH", "/usr/local/bin:/usr/bin:/bin") + QLatin1Char(':') + FS::combinePaths(FS::getPackageRoot(), QStringLiteral("tools")));
 #endif
     process->setProcessEnvironment(env);

@@ -270,6 +270,10 @@ bool OfflineLauncher::launchModern(const Account& account) {
     env.insert("TEMP", QDir::toNativeSeparators(temp));
     env.insert("TMP", QDir::toNativeSeparators(temp));
 #endif
+#ifdef Q_OS_LINUX
+    // Shader packs such as BSL name extensions in the middle of a shader, which Mesa refuses otherwise. Other drivers do not read this.
+    env.insert("allow_glsl_extension_directive_midshader", "true");
+#endif
     // On Linux the game's own files go by Java's user.home above. HOME stays the player's, or a link opened from the game would start
     // a browser without their bookmarks and sign-ins.
     // OBS and Overwolf leave capture layers that Windows loads into every Vulkan game, even with

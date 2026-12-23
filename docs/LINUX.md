@@ -7,11 +7,11 @@ Nothing has to be installed and no administrator password is asked for.
 
 1. Unpack `ATW-Linux-*.tar.gz` into a folder of your own, for example your home folder:
    `tar -xzf ATW-Linux-*.tar.gz`. Your file manager's "Extract here" does the same.
-2. Open the folder and start **atw-config**. That is the ATW window with LAUNCH.
+2. Open the folder and start **Start ATW.sh**. In GNOME (Ubuntu, Fedora) right-click it and choose "Run as a Program"; KDE and most others
+   ask or start it with a double click. The ATW window with LAUNCH opens.
 3. After the first start ATW Client is in your desktop's menu as well. The entry goes away by itself when you delete the folder.
 
-If a double click opens nothing, your file manager does not start programs: right-click **atw-config**, allow it to run as a program, or start it
-in a terminal with `./atw-config`.
+If your file manager only shows the text of the file, open a terminal in the folder and type `./atw-config`.
 
 `./atw-launch` starts the version you chose last, `./atw-launch --game-version 1.21.11` another one, and `./atw-launch --offline` starts without an account.
 
