@@ -16,6 +16,16 @@ implements ModInitializer {
     public void preInit(java.lang.instrument.Instrumentation instrumentation) {
         ATWRebrand.log("Using packaged ATW Client branding.");
         com.atw.rebrand.skin.Pictures.ahead();
+        // With a shader pack chosen the launcher asks for the driver's own OpenGL. A library that is loaded already is the one
+        // LWJGL gets, so Mesa's beside Java stays out of it.
+        if ("1".equals(System.getenv("ATW_DRIVER_OPENGL"))) try {
+            System.load(System.getenv("SystemRoot") + "\\System32\\opengl32.dll");
+            ATWRebrand.log("Shaders are on: drawing with the driver's own OpenGL.");
+        } catch (LinkageError | SecurityException missing) { ATWRebrand.log("The driver's OpenGL did not load: " + missing.getMessage()); }
+    }
+
+    @Override public void init() {
+        net.weavemc.api.event.EventBus.subscribe(net.weavemc.api.event.TickEvent.Post.class, event -> com.atw.rebrand.skin.Shaders.tick());
     }
 
     public static void log(String message) {

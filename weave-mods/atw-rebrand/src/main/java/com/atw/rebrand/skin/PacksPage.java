@@ -158,7 +158,7 @@ public final class PacksPage {
         if (search.text().isEmpty() && !search.focused()) Page.text(state == null ? "Search" : state.hint(), 241, 194, 21, 0xFFACACB7);
         else search.draw(241, 194, 280, 21, false);
 
-        Page.small("Open folder", RIGHT - 14 - 146, 183, 146, false, "packs.folder", button -> folder());
+        Page.small("Open folder", RIGHT - 14 - 146, 183, 146, false, "packs.folder", button -> openFolder(repository().getDirResourcepacks()));
         String note = applying > 0 ? "Loading your packs..." : waiting ? "" : state == null ? "Looking for packs..." : state.status();
         if (waiting || applying > 0) button("Apply", RIGHT - 14 - 146 - 12 - 100, 183, 100, applying == 0 && !state.busy(), () -> applying = 1);
         float end = RIGHT - 14 - 146 - 18 - (waiting || applying > 0 ? 112 : 0);
@@ -174,13 +174,15 @@ public final class PacksPage {
         Surface.label(label, Paint.x(x), Paint.y(y), width * Paint.s, 43 * Paint.s, 19, 0.62f, false);
     }
 
-    private static void folder() {
-        String path = repository().getDirResourcepacks().getAbsolutePath();
+    /** Shows a folder in the system's file window. */
+    static void openFolder(java.io.File folder) {
+        String path = folder.getAbsolutePath();
+        folder.mkdirs();
         try {
             if (System.getProperty("os.name", "").startsWith("Mac")) new ProcessBuilder("/usr/bin/open", path).start();
             else if (System.getProperty("os.name", "").startsWith("Windows")) new ProcessBuilder("explorer.exe", path).start();
             else Sys.openURL("file://" + path);
-        } catch (java.io.IOException unavailable) { ATWRebrand.log("The pack folder could not be opened: " + unavailable.getMessage()); }
+        } catch (java.io.IOException unavailable) { ATWRebrand.log("The folder could not be opened: " + unavailable.getMessage()); }
     }
 
     /** Without the launcher's finder Minecraft's own screen still works. */
