@@ -18,7 +18,7 @@ the last two minutes and did not end with code 0, or left Java's own file (`hs_e
 about the mods, an exception that ended the start, or any code but 0, 1 and -1.
 
 No window: the game wrote `quit` (Quit, Alt+F4, X), code 0, Windows is closing, or code 1 or -1 without a trace, which is how the Task Manager
-and PowerShell end a program. A crash report about "Client shutdown" is the game's own watchdog while closing, so it does not count. A mod that fails in
+and PowerShell end a program. On Linux and the Mac being ended by SIGKILL or SIGTERM is no crash either. A crash report about "Client shutdown" is the game's own watchdog while closing, so it does not count. A mod that fails in
 its Fabric entry point does not stop the game: Lunar logs it and goes on.
 
 ## Why
