@@ -92,7 +92,7 @@ public final class ModList {
         public String broken() {
             List<String> names = new ArrayList<>();
             for (Part part : parts) if (part.broken() && !names.contains(part.title)) names.add(part.title);
-            return names.isEmpty() ? null : names.size() == 1 ? names.get(0) + " stopped working" : names.size() + " parts stopped working";
+            return names.isEmpty() ? null : names.size() == 1 && !names.get(0).equals(name) ? names.get(0) + " is off" : names.size() == 1 ? "Stopped working" : names.size() + " parts are off";
         }
 
         Mod key(String name, Supplier<Integer> get, Consumer<Integer> set) {

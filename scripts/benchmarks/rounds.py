@@ -71,7 +71,13 @@ def order(names, runs):
 
 def games():
     if sys.platform != "win32":
-        return []
+        names = []
+        for entry in Path("/proc").glob("[0-9]*/comm"):
+            try:
+                names.append(entry.read_text().strip())
+            except OSError:
+                pass        # ended meanwhile
+        return ["java"] if "java" in names else []
     listed = subprocess.run(["tasklist", "/fo", "csv", "/nh"], capture_output=True, text=True).stdout.lower()
     return [g for g in GAMES if f'"{g}"' in listed]
 
@@ -79,7 +85,14 @@ def games():
 def busy():
     """Share of all processors in use over two seconds."""
     if sys.platform != "win32":
-        return 0.0
+        def read():
+            times = [int(v) for v in Path("/proc/stat").read_text().split("\n", 1)[0].split()[1:9]]
+            return times[3] + times[4], sum(times)
+
+        idle, whole = read()
+        time.sleep(2)
+        idle, whole = (b - a for a, b in zip((idle, whole), read()))
+        return 1 - idle / whole if whole else 0.0
     import ctypes
 
     def read():
