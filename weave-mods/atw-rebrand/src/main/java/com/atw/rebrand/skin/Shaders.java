@@ -60,7 +60,7 @@ public final class Shaders {
             if (!pack.isEmpty() && ENGINE.inWorld()) mark(pack);
             ENGINE.use(pack);
             if (pack.isEmpty()) unmark();
-            else if (ENGINE.inWorld() && !ENGINE.works()) off(pack, "it was not drawn");
+            else if (ENGINE.inWorld() && !ENGINE.works()) { off(pack, "it was not drawn"); return; }
             ATWRebrand.log("Shaders: " + (pack.isEmpty() ? "off" : pack));
         } catch (Exception | LinkageError broken) {
             off(pack, broken.toString());

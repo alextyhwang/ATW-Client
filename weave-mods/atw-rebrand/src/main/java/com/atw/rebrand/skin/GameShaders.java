@@ -25,6 +25,9 @@ final class GameShaders implements ShaderEngine {
     private static final String CLASS = "net.optifine.shaders.Shaders";
     private static Class<?> shaders;
     private static boolean looked;
+    /** OptiFine builds a pack with the next frame that shows the world, not when it is chosen. */
+    private static final long NEXT_FRAME = 2_000_000_000L;
+    private static long used;
 
     private static Class<?> shaders() {
         if (!looked) {
@@ -75,6 +78,7 @@ final class GameShaders implements ShaderEngine {
         call("setShaderPack", pack.isEmpty() ? "OFF" : pack);
         call("uninit");
         call("storeConfig");
+        used = System.nanoTime();
         if (!pack.isEmpty() && !Boolean.TRUE.equals(field("shaderPackLoaded"))) throw new IllegalStateException("OptiFine did not load it");
     }
 
@@ -106,7 +110,10 @@ final class GameShaders implements ShaderEngine {
     }
 
     @Override public boolean works() {
-        try { return Boolean.TRUE.equals(field("shaderPackLoaded")) && Boolean.TRUE.equals(field("isShaderPackInitialized")) && !broken(); }
+        try {
+            if (!Boolean.TRUE.equals(field("shaderPackLoaded"))) return false;
+            return Boolean.TRUE.equals(field("isShaderPackInitialized")) ? !broken() : System.nanoTime() - used < NEXT_FRAME;
+        }
         catch (Exception | LinkageError changed) { return false; }
     }
 
