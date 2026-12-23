@@ -1,0 +1,130 @@
+# part 1
+tp @a -2465 70 1698
+wait 4
+stamp LAB/built/reef.vox -2520 29 1650
+wait 2
+time set 8500
+cam -2510.0 44.0 1698.0 -90 -4 80
+wait 4
+settle 4
+frames 20
+shot re1
+cam -2504.0 41.0 1694.0 -80 -8 80
+wait 1
+settle 4
+frames 20
+shot re2
+# part 2
+pack ComplementaryUnbound_r5.10.1.zip | SHADOW_QUALITY=3 shadowDistance=256.0 WATER_REFLECT_QUALITY=2 BLOCK_REFLECT_QUALITY=3 LIGHTSHAFT_QUALI_DEFINE=3 SSAO_QUALI_DEFINE=2 FXAA_DEFINE=1 DETAIL_QUALITY=3 CLOUD_QUALITY=3 ANISOTROPIC_FILTER=8 COLORED_LIGHTING=256 WORLD_SPACE_REFLECTIONS=-1 ENTITY_SHADOW=1 RAIN_PUDDLES=2 WATER_FOG_MULT=35 TM_EXPOSURE=1.45 TM_CONTRAST=1.15 T_VIBRANCE=1.35 T_SATURATION=1.10 CAVE_LIGHTING=300
+tp @e[type=nautilus] 0 -200 0
+tp @e[type=tropical_fish] 0 -200 0
+tp @a -2506 47 1698
+wait 2
+execute positioned -2499.5 45.2 1701.5 run summon nautilus ~ ~ ~ {NoAI:1b,NoGravity:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[215f,-8f],Tags:["sc"],equipment:{saddle:{id:"minecraft:saddle"}},attributes:[{id:"minecraft:scale",base:1.4d}]}
+execute positioned -2496 48.8 1690.5 run summon nautilus ~ ~ ~ {NoAI:1b,NoGravity:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[200f,8f],Tags:["sc"],equipment:{body:{id:"minecraft:golden_nautilus_armor"},saddle:{id:"minecraft:saddle"}},attributes:[{id:"minecraft:scale",base:1.4d}]}
+execute positioned -2486 46.5 1705 run summon nautilus ~ ~ ~ {NoAI:1b,NoGravity:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[230f,0f],Tags:["sc"],equipment:{body:{id:"minecraft:diamond_nautilus_armor"},saddle:{id:"minecraft:saddle"}},attributes:[{id:"minecraft:scale",base:1.4d}]}
+execute positioned -2482 51 1696 run summon nautilus ~ ~ ~ {NoAI:1b,NoGravity:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[190f,0f],Tags:["sc"],attributes:[{id:"minecraft:scale",base:1.4d}]}
+setblock -2501 46 1701 minecraft:light[level=15,waterlogged=true]
+setblock -2501 47 1699 minecraft:light[level=15,waterlogged=true]
+setblock -2499 47 1703 minecraft:light[level=15,waterlogged=true]
+setblock -2498 49 1690 minecraft:light[level=15,waterlogged=true]
+setblock -2497 50 1688 minecraft:light[level=15,waterlogged=true]
+setblock -2498 48 1693 minecraft:light[level=15,waterlogged=true]
+setblock -2488 47 1704 minecraft:light[level=15,waterlogged=true]
+setblock -2484 51 1695 minecraft:light[level=15,waterlogged=true]
+execute positioned -2500 43 1693 run summon tropical_fish ~ ~ ~ {NoAI:1b,NoGravity:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[163f,0f],Tags:["sc"],Variant:117506305}
+execute positioned -2499 42.4 1694.4 run summon tropical_fish ~ ~ ~ {NoAI:1b,NoGravity:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[176f,0f],Tags:["sc"],Variant:117899265}
+execute positioned -2501 43.6 1691.6 run summon tropical_fish ~ ~ ~ {NoAI:1b,NoGravity:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[189f,0f],Tags:["sc"],Variant:185008129}
+execute positioned -2498 44 1692 run summon tropical_fish ~ ~ ~ {NoAI:1b,NoGravity:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[202f,0f],Tags:["sc"],Variant:117441793}
+execute positioned -2499.6 41.5 1696 run summon tropical_fish ~ ~ ~ {NoAI:1b,NoGravity:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[215f,0f],Tags:["sc"],Variant:118161664}
+execute positioned -2497 42.2 1690.5 run summon tropical_fish ~ ~ ~ {NoAI:1b,NoGravity:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[228f,0f],Tags:["sc"],Variant:65536}
+execute positioned -2493 44 1700 run summon tropical_fish ~ ~ ~ {NoAI:1b,NoGravity:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[241f,0f],Tags:["sc"],Variant:50726144}
+execute positioned -2492 45 1701.5 run summon tropical_fish ~ ~ ~ {NoAI:1b,NoGravity:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[254f,0f],Tags:["sc"],Variant:67764993}
+execute positioned -2494 43.4 1702.5 run summon tropical_fish ~ ~ ~ {NoAI:1b,NoGravity:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[267f,0f],Tags:["sc"],Variant:234882305}
+setblock -2499 44 1693 minecraft:light[level=15,waterlogged=true]
+setblock -2497 44 1691 minecraft:light[level=15,waterlogged=true]
+setblock -2493 45 1701 minecraft:light[level=15,waterlogged=true]
+setblock -2505 42 1690 minecraft:light[level=15,waterlogged=true]
+setblock -2490 42 1682 minecraft:light[level=15,waterlogged=true]
+setblock -2484 42 1712 minecraft:light[level=15,waterlogged=true]
+time set 8300
+cam -2507.0 46.6 1696.5 -90 -5 72
+wait 2
+settle 4
+frames 20
+shot re5
+size 3840 2160
+cam -2508.0 45.6 1697.0 -92 -7 74
+wait 1
+settle 4
+frames 14
+shot reef-a
+size 1600 900
+# part 3
+tp @e[type=nautilus] 0 -200 0
+execute positioned -2500.5 47.6 1703 run summon nautilus ~ ~ ~ {NoAI:1b,NoGravity:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[212f,-8f],Tags:["sc"],equipment:{body:{id:"minecraft:diamond_nautilus_armor"},saddle:{id:"minecraft:saddle"}},attributes:[{id:"minecraft:scale",base:1.8d}]}
+execute positioned -2498 49.2 1688.3 run summon nautilus ~ ~ ~ {NoAI:1b,NoGravity:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[160f,6f],Tags:["sc"],equipment:{saddle:{id:"minecraft:saddle"}},attributes:[{id:"minecraft:scale",base:1.8d}]}
+execute positioned -2482 50 1707 run summon nautilus ~ ~ ~ {NoAI:1b,NoGravity:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[225f,0f],Tags:["sc"],equipment:{body:{id:"minecraft:golden_nautilus_armor"},saddle:{id:"minecraft:saddle"}},attributes:[{id:"minecraft:scale",base:1.6d}]}
+execute positioned -2478 50.5 1692 run summon nautilus ~ ~ ~ {NoAI:1b,NoGravity:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[190f,0f],Tags:["sc"],attributes:[{id:"minecraft:scale",base:1.5d}]}
+setblock -2502 48 1702 minecraft:light[level=15,waterlogged=true]
+setblock -2502 49 1701 minecraft:light[level=15,waterlogged=true]
+setblock -2502 50 1704 minecraft:light[level=15,waterlogged=true]
+setblock -2500 50 1690 minecraft:light[level=15,waterlogged=true]
+setblock -2500 51 1688 minecraft:light[level=15,waterlogged=true]
+setblock -2500 49 1687 minecraft:light[level=15,waterlogged=true]
+setblock -2484 51 1706 minecraft:light[level=15,waterlogged=true]
+setblock -2480 52 1691 minecraft:light[level=15,waterlogged=true]
+size 3840 2160
+cam -2508.0 46.6 1697.0 -92 -7 74
+wait 2
+settle 4
+frames 14
+shot reef-b
+size 1600 900
+pack ComplementaryUnbound_r5.10.1.zip | SHADOW_QUALITY=3 shadowDistance=256.0 WATER_REFLECT_QUALITY=2 BLOCK_REFLECT_QUALITY=3 LIGHTSHAFT_QUALI_DEFINE=3 SSAO_QUALI_DEFINE=2 FXAA_DEFINE=1 DETAIL_QUALITY=3 CLOUD_QUALITY=3 ANISOTROPIC_FILTER=8 COLORED_LIGHTING=256 WORLD_SPACE_REFLECTIONS=-1 ENTITY_SHADOW=1 RAIN_PUDDLES=2 CAVE_LIGHTING=200 TM_CONTRAST=1.10 TM_EXPOSURE=1.35 XLIGHT_I=1.20 AURORA_CONDITION=0
+tp @a 24 95 8
+wait 5
+stamp LAB/built/camp.vox -4 71 -20
+kill @e[type=item]
+wait 2
+time set 17500
+cam -1.0 84.0 8.0 -90 -4 78
+wait 2
+settle 4
+frames 20
+shot cp1
+cam 2.0 82.5 3.0 -72 -8 78
+wait 1
+settle 4
+frames 20
+shot cp2
+cam 5.0 87.0 20.0 -128 6 72
+wait 1
+settle 4
+frames 20
+shot cp3
+# part 4
+size 3840 2160
+execute positioned 3.5 80.75 7.0 run summon item_display ~ ~ ~ {Tags:["sc"],billboard:"vertical",item:{id:"minecraft:red_bundle"},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[1.3f,1.3f,1.3f]}}
+execute positioned 2.8 80.75 14.6 run summon item_display ~ ~ ~ {Tags:["sc"],billboard:"vertical",item:{id:"minecraft:cyan_bundle"},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[1.3f,1.3f,1.3f]}}
+execute positioned 6.5 80.6 -0.5 run summon item_display ~ ~ ~ {Tags:["sc"],billboard:"vertical",item:{id:"minecraft:yellow_bundle"},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[1.3f,1.3f,1.3f]}}
+execute positioned 12.5 81.75 9.5 run summon item_display ~ ~ ~ {Tags:["sc"],billboard:"vertical",item:{id:"minecraft:lime_bundle"},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[1.3f,1.3f,1.3f]}}
+execute positioned 12.5 81.75 10.9 run summon item_display ~ ~ ~ {Tags:["sc"],billboard:"vertical",item:{id:"minecraft:magenta_bundle"},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[1.3f,1.3f,1.3f]}}
+execute positioned 12.5 81.75 12.0 run summon item_display ~ ~ ~ {Tags:["sc"],billboard:"vertical",item:{id:"minecraft:orange_bundle"},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[1.3f,1.3f,1.3f]}}
+execute positioned 9.5 0 14.5 positioned over motion_blocking_no_leaves run summon wolf ~ ~ ~ {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[100f,0f],Tags:["sc"],variant:"minecraft:snowy",attributes:[{id:"minecraft:scale",base:1.3d}]}
+execute positioned 6 0 3.5 positioned over motion_blocking_no_leaves run summon fox ~ ~ ~ {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[60f,0f],Tags:["sc"],Type:"snow",attributes:[{id:"minecraft:scale",base:1.3d}]}
+execute positioned 10 0 5 positioned over motion_blocking_no_leaves run summon llama ~ ~ ~ {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[70f,0f],Tags:["sc"],Variant:1,equipment:{body:{id:"minecraft:red_carpet"}}}
+cam 0.0 83.2 5.0 -80 -8 76
+wait 3
+settle 4
+frames 14
+shot camp-e
+pack ComplementaryUnbound_r5.10.1.zip | SHADOW_QUALITY=3 shadowDistance=256.0 WATER_REFLECT_QUALITY=2 BLOCK_REFLECT_QUALITY=3 LIGHTSHAFT_QUALI_DEFINE=3 SSAO_QUALI_DEFINE=2 FXAA_DEFINE=1 DETAIL_QUALITY=3 CLOUD_QUALITY=3 ANISOTROPIC_FILTER=8 COLORED_LIGHTING=256 WORLD_SPACE_REFLECTIONS=-1 ENTITY_SHADOW=1 RAIN_PUDDLES=2 WATER_FOG_MULT=35 TM_EXPOSURE=1.45 TM_CONTRAST=1.15 T_VIBRANCE=1.35 T_SATURATION=1.10 CAVE_LIGHTING=300
+tp @a -2508 47 1697
+wait 3
+time set 8300
+cam -2508.5 46.6 1696.0 -88 -7 76
+wait 3
+settle 4
+frames 14
+shot reef-c

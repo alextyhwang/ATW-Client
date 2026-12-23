@@ -1,0 +1,19 @@
+# part 1
+pack ComplementaryUnbound_r5.10.1.zip | SHADOW_QUALITY=3 shadowDistance=256.0 WATER_REFLECT_QUALITY=2 BLOCK_REFLECT_QUALITY=3 LIGHTSHAFT_QUALI_DEFINE=3 SSAO_QUALI_DEFINE=2 FXAA_DEFINE=1 DETAIL_QUALITY=3 CLOUD_QUALITY=3 ANISOTROPIC_FILTER=8 COLORED_LIGHTING=256 WORLD_SPACE_REFLECTIONS=-1 ENTITY_SHADOW=1 RAIN_PUDDLES=2 CAVE_LIGHTING=500 TM_EXPOSURE=1.65 TM_CONTRAST=1.15 T_VIBRANCE=1.10
+tp @a 4020 110 4650
+wait 1
+kill @e[type=axolotl]
+execute positioned 4019.0 99.35 4646.0 run summon axolotl ~ ~ ~ {NoAI:1b,PersistenceRequired:1b,Rotation:[80f,0f],Tags:["sc"],Variant:0}
+execute positioned 4022.0 99.35 4654.0 run summon axolotl ~ ~ ~ {NoAI:1b,PersistenceRequired:1b,Rotation:[130f,0f],Tags:["sc"],Variant:3}
+execute positioned 4027.0 99.35 4649.0 run summon axolotl ~ ~ ~ {NoAI:1b,PersistenceRequired:1b,Rotation:[60f,0f],Tags:["sc"],Variant:2}
+execute positioned 4018.5 99.35 4655.5 run summon axolotl ~ ~ ~ {NoAI:1b,PersistenceRequired:1b,Rotation:[100f,0f],Tags:["sc"],Variant:4}
+execute positioned 4033.0 99.35 4652.0 run summon axolotl ~ ~ ~ {NoAI:1b,PersistenceRequired:1b,Rotation:[95f,0f],Tags:["sc"],Variant:0}
+cam 4013.0 101.6 4650.0 -90 -8 82
+wait 3
+settle 4
+frames 16
+shot geo-c
+size 1600 900
+tp @a 32 -34 1631
+wait 2
+find reinforced_deepslate 40

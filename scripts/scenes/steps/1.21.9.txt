@@ -1,0 +1,59 @@
+# part 1
+pack ComplementaryUnbound_r5.10.1.zip | SHADOW_QUALITY=3 shadowDistance=256.0 WATER_REFLECT_QUALITY=2 BLOCK_REFLECT_QUALITY=3 LIGHTSHAFT_QUALI_DEFINE=3 SSAO_QUALI_DEFINE=2 FXAA_DEFINE=1 DETAIL_QUALITY=3 CLOUD_QUALITY=3 ANISOTROPIC_FILTER=8 COLORED_LIGHTING=256 WORLD_SPACE_REFLECTIONS=-1 ENTITY_SHADOW=1 RAIN_PUDDLES=2 CAVE_LIGHTING=200 TM_CONTRAST=1.10
+distance 18
+tp @a 440 90 1290
+wait 4
+stamp LAB/built/copper.vox 420 53 1250
+kill @e[type=item]
+wait 2
+time set 23200
+cam 424.0 70.0 1292.0 -90 -8 75
+wait 3
+settle 4
+frames 20
+shot co1
+time set 13000
+cam 426.0 69.0 1288.0 -84 -10 78
+wait 1
+settle 4
+frames 20
+shot co2
+# part 2
+pack ComplementaryUnbound_r5.10.1.zip | SHADOW_QUALITY=3 shadowDistance=256.0 WATER_REFLECT_QUALITY=2 BLOCK_REFLECT_QUALITY=3 LIGHTSHAFT_QUALI_DEFINE=3 SSAO_QUALI_DEFINE=2 FXAA_DEFINE=1 DETAIL_QUALITY=3 CLOUD_QUALITY=3 ANISOTROPIC_FILTER=8 COLORED_LIGHTING=256 WORLD_SPACE_REFLECTIONS=-1 ENTITY_SHADOW=1 RAIN_PUDDLES=2 CAVE_LIGHTING=200 TM_CONTRAST=1.10 TM_EXPOSURE=1.30 T_VIBRANCE=1.10
+distance 18
+tp @a 440 90 1290
+wait 3
+fill 454 86 1314 454 89 1316 air
+fill 455 86 1314 455 88 1314 waxed_oxidized_copper
+fill 455 86 1314 455 86 1316 waxed_oxidized_copper
+fill 460 86 1309 460 88 1309 waxed_oxidized_copper
+fill 458 86 1309 460 86 1309 waxed_oxidized_copper
+execute positioned 431.5 0 1295.3 positioned over motion_blocking_no_leaves run summon copper_golem ~ ~ ~ {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[75f,0f],Tags:["sc"],weather_state:"unaffected",attributes:[{id:"minecraft:scale",base:1.5d}]}
+execute positioned 433.5 0 1287.6 positioned over motion_blocking_no_leaves run summon copper_golem ~ ~ ~ {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[115f,0f],Tags:["sc"],weather_state:"exposed",attributes:[{id:"minecraft:scale",base:1.5d}]}
+execute positioned 438 0 1292 positioned over motion_blocking_no_leaves run summon copper_golem ~ ~ ~ {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[90f,0f],Tags:["sc"],weather_state:"unaffected",attributes:[{id:"minecraft:scale",base:1.5d}]}
+execute positioned 445 0 1294.5 positioned over motion_blocking_no_leaves run summon copper_golem ~ ~ ~ {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[60f,0f],Tags:["sc"],weather_state:"weathered",attributes:[{id:"minecraft:scale",base:1.5d}]}
+execute positioned 431 0 1299 positioned over motion_blocking_no_leaves run summon copper_golem ~ ~ ~ {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[95f,0f],Tags:["sc"],weather_state:"oxidized",attributes:[{id:"minecraft:scale",base:1.5d}]}
+execute positioned 452 0 1290 positioned over motion_blocking_no_leaves run summon copper_golem ~ ~ ~ {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[100f,0f],Tags:["sc"],weather_state:"exposed",attributes:[{id:"minecraft:scale",base:1.5d}]}
+time set 23250
+cam 424.0 69.0 1292.0 -90 -9 75
+wait 3
+settle 4
+frames 20
+shot co3
+cam 426.0 67.6 1293.5 -88 -9 72
+wait 1
+settle 4
+frames 20
+shot co4
+# part 3
+pack ComplementaryUnbound_r5.10.1.zip | SHADOW_QUALITY=3 shadowDistance=256.0 WATER_REFLECT_QUALITY=2 BLOCK_REFLECT_QUALITY=3 LIGHTSHAFT_QUALI_DEFINE=3 SSAO_QUALI_DEFINE=2 FXAA_DEFINE=1 DETAIL_QUALITY=3 CLOUD_QUALITY=3 ANISOTROPIC_FILTER=8 COLORED_LIGHTING=256 WORLD_SPACE_REFLECTIONS=-1 ENTITY_SHADOW=1 RAIN_PUDDLES=2 CAVE_LIGHTING=200 TM_CONTRAST=1.10 TM_EXPOSURE=1.30 T_VIBRANCE=1.10
+size 3840 2160
+tp @a 440 90 1290
+wait 4
+time set 23250
+cam 424.0 69.0 1292.0 -90 -9 75
+wait 3
+settle 4
+frames 14
+shot copper-a
+size 1600 900

@@ -1,0 +1,16 @@
+# part 1
+pack ComplementaryUnbound_r5.10.1.zip | SHADOW_QUALITY=3 shadowDistance=256.0 WATER_REFLECT_QUALITY=2 BLOCK_REFLECT_QUALITY=3 LIGHTSHAFT_QUALI_DEFINE=3 SSAO_QUALI_DEFINE=2 FXAA_DEFINE=1 DETAIL_QUALITY=3 CLOUD_QUALITY=3 ANISOTROPIC_FILTER=8 COLORED_LIGHTING=256 WORLD_SPACE_REFLECTIONS=-1 ENTITY_SHADOW=1 RAIN_PUDDLES=2 TM_CONTRAST=1.15
+kill @e[tag=sc]
+execute in minecraft:the_nether positioned 231.5 31.6 -136.6 run summon strider ~ ~ ~ {NoAI:1b,Rotation:[75f,0f],Tags:["sc"],equipment:{saddle:{id:"minecraft:saddle"}},Passengers:[{id:"minecraft:zombified_piglin",NoAI:1b,Rotation:[75f,0f],Tags:["sc"],equipment:{mainhand:{id:"minecraft:warped_fungus_on_a_stick"}}}]}
+execute in minecraft:the_nether positioned 238 31.6 -147.5 run summon strider ~ ~ ~ {NoAI:1b,Rotation:[110f,0f],Tags:["sc"]}
+size 3840 2160
+cam 226 35 -140 -80 -11 74
+wait 2
+settle 3
+frames 20
+shot nether-a
+cam 236 50 -128 -98 -3 74
+wait 1
+settle 3
+frames 20
+shot nether-b

@@ -1,0 +1,63 @@
+# part 1
+pack ComplementaryUnbound_r5.10.1.zip | SHADOW_QUALITY=3 shadowDistance=256.0 WATER_REFLECT_QUALITY=2 BLOCK_REFLECT_QUALITY=3 LIGHTSHAFT_QUALI_DEFINE=3 SSAO_QUALI_DEFINE=2 FXAA_DEFINE=1 DETAIL_QUALITY=3 CLOUD_QUALITY=3 ANISOTROPIC_FILTER=8 COLORED_LIGHTING=256 WORLD_SPACE_REFLECTIONS=-1 ENTITY_SHADOW=1 RAIN_PUDDLES=2 TM_CONTRAST=1.10 T_VIBRANCE=1.20
+tp @e[tag=sc] 0 -200 0
+tp @a 362 125 1404
+wait 4
+execute positioned 346 0 1391 positioned over motion_blocking_no_leaves run place feature minecraft:fancy_oak_bees_005 ~ ~ ~
+execute positioned 340 0 1413 positioned over motion_blocking_no_leaves run place feature minecraft:fancy_oak_bees_005 ~ ~ ~
+execute positioned 336 0 1388 positioned over motion_blocking_no_leaves run place feature minecraft:fancy_oak_bees_005 ~ ~ ~
+execute positioned 349 0 1417 positioned over motion_blocking_no_leaves run place feature minecraft:fancy_oak_bees_005 ~ ~ ~
+execute positioned 334 0 1420 positioned over motion_blocking_no_leaves run place feature minecraft:fancy_oak_bees_005 ~ ~ ~
+fill 353 119 1400 361 120 1409 air replace short_grass
+fill 350 119 1400 361 121 1409 air replace tall_grass
+execute positioned 357.8 0 1402.0 positioned over motion_blocking_no_leaves run summon sheep ~ ~ ~ {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[-70f,0f],Tags:["sc"],Age:-24000,attributes:[{id:"minecraft:scale",base:1.25d}]}
+execute positioned 358.6 0 1400.9 positioned over motion_blocking_no_leaves run summon chicken ~ ~ ~ {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[-60f,0f],Tags:["sc"],Age:-24000,attributes:[{id:"minecraft:scale",base:1.25d}]}
+execute positioned 356.4 0 1400.4 positioned over motion_blocking_no_leaves run summon cow ~ ~ ~ {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[-60f,0f],Tags:["sc"],Age:-24000,attributes:[{id:"minecraft:scale",base:1.25d}]}
+execute positioned 354.8 0 1402.3 positioned over motion_blocking_no_leaves run summon pig ~ ~ ~ {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[-80f,0f],Tags:["sc"],Age:-24000,attributes:[{id:"minecraft:scale",base:1.25d}]}
+execute positioned 357.6 0 1406.4 positioned over motion_blocking_no_leaves run summon fox ~ ~ ~ {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[-100f,0f],Tags:["sc"],Age:-24000,attributes:[{id:"minecraft:scale",base:1.25d}]}
+execute positioned 356.6 0 1407.8 positioned over motion_blocking_no_leaves run summon cat ~ ~ ~ {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[-110f,0f],Tags:["sc"],Age:-24000,attributes:[{id:"minecraft:scale",base:1.25d}],variant:"minecraft:calico"}
+execute positioned 358.7 0 1405.6 positioned over motion_blocking_no_leaves run summon wolf ~ ~ ~ {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[-105f,0f],Tags:["sc"],Age:-24000,attributes:[{id:"minecraft:scale",base:1.25d}],variant:"minecraft:woods"}
+execute positioned 354 0 1406.6 positioned over motion_blocking_no_leaves run summon goat ~ ~ ~ {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[-95f,0f],Tags:["sc"],Age:-24000,attributes:[{id:"minecraft:scale",base:1.25d}]}
+execute positioned 351.5 0 1404.6 positioned over motion_blocking_no_leaves run summon horse ~ ~ ~ {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[-80f,0f],Tags:["sc"],Age:-24000,attributes:[{id:"minecraft:scale",base:1.25d}]}
+execute positioned 350 0 1400 positioned over motion_blocking_no_leaves run summon polar_bear ~ ~ ~ {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[-70f,0f],Tags:["sc"],Age:-24000,attributes:[{id:"minecraft:scale",base:1.25d}]}
+execute positioned 353 0 1409.5 positioned over motion_blocking_no_leaves run summon panda ~ ~ ~ {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[-110f,0f],Tags:["sc"],Age:-24000,attributes:[{id:"minecraft:scale",base:1.25d}]}
+execute positioned 357 0 1404 positioned over motion_blocking_no_leaves run setblock ~ ~ ~ minecraft:golden_dandelion
+execute positioned 359 0 1403 positioned over motion_blocking_no_leaves run setblock ~ ~ ~ minecraft:cornflower
+execute positioned 356 0 1405.5 positioned over motion_blocking_no_leaves run setblock ~ ~ ~ minecraft:oxeye_daisy
+execute positioned 358 0 1407.6 positioned over motion_blocking_no_leaves run setblock ~ ~ ~ minecraft:pink_tulip
+execute positioned 358.5 0 1400 positioned over motion_blocking_no_leaves run setblock ~ ~ ~ minecraft:azure_bluet
+execute positioned 355 0 1399 positioned over motion_blocking_no_leaves run setblock ~ ~ ~ minecraft:lily_of_the_valley
+execute positioned 355.5 0 1408.5 positioned over motion_blocking_no_leaves run setblock ~ ~ ~ minecraft:allium
+time set 1500
+cam 361.4 119.75 1404.0 90 -6 72
+wait 3
+settle 4
+frames 20
+shot bb1
+cam 362.3 120.0 1404.0 90 -3 60
+wait 1
+settle 4
+frames 20
+shot bb2
+# part 2
+pack ComplementaryUnbound_r5.10.1.zip | SHADOW_QUALITY=3 shadowDistance=256.0 WATER_REFLECT_QUALITY=2 BLOCK_REFLECT_QUALITY=3 LIGHTSHAFT_QUALI_DEFINE=3 SSAO_QUALI_DEFINE=2 FXAA_DEFINE=1 DETAIL_QUALITY=3 CLOUD_QUALITY=3 ANISOTROPIC_FILTER=8 COLORED_LIGHTING=256 WORLD_SPACE_REFLECTIONS=-1 ENTITY_SHADOW=1 RAIN_PUDDLES=2 TM_CONTRAST=1.10 T_VIBRANCE=1.20
+size 3840 2160
+distance 28
+tp @a 362 125 1404
+wait 6
+time set 1500
+cam 362.3 120.0 1404.0 90 -3 60
+wait 2
+settle 4
+frames 14
+shot baby-a
+pack ComplementaryUnbound_r5.10.1.zip | SHADOW_QUALITY=3 shadowDistance=256.0 WATER_REFLECT_QUALITY=2 BLOCK_REFLECT_QUALITY=3 LIGHTSHAFT_QUALI_DEFINE=3 SSAO_QUALI_DEFINE=2 FXAA_DEFINE=1 DETAIL_QUALITY=3 CLOUD_QUALITY=3 ANISOTROPIC_FILTER=8 COLORED_LIGHTING=256 WORLD_SPACE_REFLECTIONS=-1 ENTITY_SHADOW=1 RAIN_PUDDLES=2 TM_CONTRAST=1.15 T_VIBRANCE=1.10
+tp @a 3180 150 -1235
+wait 7
+time set 23600
+cam 3170.0 140.0 -1225.0 -142 -11 75
+wait 2
+settle 4
+frames 14
+shot peak-a
+size 1600 900

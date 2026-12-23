@@ -1,0 +1,23 @@
+# part 1
+pack ComplementaryUnbound_r5.10.1.zip | SHADOW_QUALITY=3 shadowDistance=256.0 WATER_REFLECT_QUALITY=2 BLOCK_REFLECT_QUALITY=3 LIGHTSHAFT_QUALI_DEFINE=3 SSAO_QUALI_DEFINE=2 FXAA_DEFINE=1 DETAIL_QUALITY=3 CLOUD_QUALITY=3 ANISOTROPIC_FILTER=8 COLORED_LIGHTING=256 WORLD_SPACE_REFLECTIONS=-1 ENTITY_SHADOW=1 RAIN_PUDDLES=2 TM_EXPOSURE=1.10 AMBIENT_MULT=140
+tp @a -2176 110 2081
+wait 2
+kill @e[tag=sc]
+time set 12450
+size 3840 2160
+execute positioned -2190.7 109.5 2074.0 run summon happy_ghast ~ ~ ~ {NoAI:1b,NoGravity:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[-58f,0f],Tags:["sc"],equipment:{body:{id:"minecraft:red_harness"}}}
+execute positioned -2190.5 111.5 2101.5 run summon happy_ghast ~ ~ ~ {NoAI:1b,NoGravity:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[-118f,0f],Tags:["sc"],equipment:{body:{id:"minecraft:cyan_harness"}}}
+execute positioned -2238 121 2076 run summon happy_ghast ~ ~ ~ {NoAI:1b,NoGravity:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[-60f,0f],Tags:["sc"],equipment:{body:{id:"minecraft:yellow_harness"}}}
+execute positioned -2226 105 2101 run summon happy_ghast ~ ~ ~ {NoAI:1b,NoGravity:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[-110f,0f],Tags:["sc"],equipment:{body:{id:"minecraft:lime_harness"}}}
+execute positioned -2187 107 2087.5 run summon happy_ghast ~ ~ ~ {NoAI:1b,NoGravity:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[-120f,0f],Tags:["sc"],Age:-24000}
+cam -2176.0 107.5 2081.0 72 -9 78
+wait 3
+settle 4
+frames 16
+shot ghast-a
+cam -2175.0 110.0 2082.0 73 -4 74
+wait 1
+settle 4
+frames 16
+shot ghast-b
+size 1600 900
