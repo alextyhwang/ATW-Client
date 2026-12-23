@@ -312,8 +312,16 @@ Rendering details:
   are pending, or queued refresh work remains; after quiet ticks they may back
   off to smaller maintenance passes and expose that state in the perf counters.
 - A map in view with more than two ticks' worth of places waiting may spend up
-  to 2 ms and 8192 samples per tick until it has caught up, so the big map is
-  whole within a second of its first opening. `-Datw.map.trace=true` logs it.
+  to 2 ms and 8192 samples per tick until it has caught up. Filling anew takes
+  every second sample in both directions first, from the player outwards, and
+  shows it for its three neighbors as well; the rest follows. Measured at the
+  first opening of the big map with nothing prepared: it looks whole after
+  0.65 s on 1.8.9 and 1.05 s on 26.4.1, and is exact after 1.65 s and 2.9 s.
+  `-Datw.map.trace=true` logs it.
+- While it catches up, send only every fourth tick, and more than 4096 changes
+  as one whole picture. On 1.8.9 each piece sent can wait for the graphics
+  card for the length of a frame, and many pieces add up to a hitch.
+- Chunks that arrive late go before everything that waits, the nearest first.
 - Once the small map is whole, prewarm the big one, in every game.
   Keep expanded-map prewarm strictly bounded and opportunistic: it should run
   only when the active terrain tick has headroom, use a much smaller sample cap
