@@ -21,6 +21,7 @@ public final class TerrainCache {
     private static final int NEAR = 24, FIRST = 16, RING = 8;
     private static final int[] IDLE_TICKS = {20, 80, 200}, IDLE_SAMPLES = {256, 128, 64};
     private static final int NEAR_REFRESH_DIVISOR = 5;
+    /** The second also stands for what was not looked at yet. The shader tells the two apart by their red. */
     private static final int VOID_COLOR = 0x101018, UNLOADED_COLOR = 0x181820, ROCK_COLOR = 0x26201f;
     private static final byte INVALID = 0, SOLID = 1, VOID = 2, UNLOADED = 3;
     private static final float RELIEF_PER_BLOCK = 0.035F, RELIEF_LIMIT = 0.16F;
@@ -136,7 +137,7 @@ public final class TerrainCache {
         drop = lastDrop = 0;
         moved = false;
         if (pixels != null) {
-            Arrays.fill(pixels, VOID_COLOR);
+            Arrays.fill(pixels, UNLOADED_COLOR);
             needsFullUpload = true;
         }
     }
@@ -181,7 +182,7 @@ public final class TerrainCache {
                 spanSheet = maker.make(name + "_under", 2 * SIZE, SIZE);
                 pixels = surfaceSheet.data();
                 spans = spanSheet.data();
-                Arrays.fill(pixels, VOID_COLOR);
+                Arrays.fill(pixels, UNLOADED_COLOR);
                 Arrays.fill(spans, 0);
                 needsFullUpload = true;
             }
@@ -315,7 +316,7 @@ public final class TerrainCache {
                 surfaces[index] = 0;
                 colors[index] = 0;
                 updateSpan(index, 0, 0);
-                paint(index, VOID_COLOR);
+                paint(index, UNLOADED_COLOR);
                 // This strip was outside the previous view, so no retained pixel
                 // depended on it. set updates its neighbours once it arrives.
             }
@@ -567,8 +568,8 @@ public final class TerrainCache {
     }
 
     private int composed(int x, int z, int index) {
-        if (kinds[index] == UNLOADED) return UNLOADED_COLOR;
-        if (kinds[index] != SOLID) return VOID_COLOR;
+        if (kinds[index] == VOID) return VOID_COLOR;
+        if (kinds[index] != SOLID) return UNLOADED_COLOR;
         // Keep elevations in both styles so a style change never reads stale heights.
         int y = surfaces[index], north = solid(x, z - 1), west = solid(x - 1, z), rgb;
         if (diorama) {
