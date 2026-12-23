@@ -39,6 +39,20 @@ python3 scripts/create_linux_package.py ATW-Linux --archive        # ATW-Linux.t
 - **glibc and libstdc++.** `src/util/olderglibc.h` keeps the launcher at glibc 2.34 and GCC 11. After a change look: `objdump -T atw-launch | grep -oE 'GLIBC(XX)?_[0-9.]+' | sort -Vu`.
 - **The bundled libraries** carry `$ORIGIN` as their search path. On a computer that has them anyway one notices nothing when it is missing.
 
+## Renderer of 1.8.9
+
+The graphics driver's own OpenGL, not Zink as on Windows. Measured with `rounds.py` on December 23, 2026 on a laptop with Intel Iris Xe (Mesa 26.2, 1920x1080, 12 chunks,
+three runs in turns, average frames per second):
+
+| | Mesa's OpenGL | Zink | OpenGL with the drawing tricks our mods use on Zink |
+| --- | --- | --- | --- |
+| Looking around | 160 (145 to 162) | 78 (77 to 82) | 161 (158 to 162) |
+| 40 players | 189 (178 to 189) | 97 (90 to 97) | 176 (174 to 195) |
+
+The 1% lows of the same setup lay so far apart (15 to 61) that they say nothing. NVIDIA and AMD cards were not measured on Linux. To try Zink start with
+`MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink ./atw-launch --game-version 1.8.9`; the mods see the second name and turn their tricks on.
+The newer versions keep Minecraft's own choice: OpenGL, and Vulkan from 26.4.
+
 ## Tests
 
 `-DATW_TESTS=ON` adds the launcher's own tests (`scripts/tests/tests.cmake`): `ninja atw-tests`, then `ctest -j6`. They run on Windows too.
