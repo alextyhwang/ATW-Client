@@ -1,4 +1,4 @@
-package com.atw.optimalzone.render;
+package com.atw.optimalzone.map;
 
 import org.junit.jupiter.api.Test;
 
@@ -42,6 +42,11 @@ class MinimapWaterTest {
         assertEquals(MinimapWater.color(WHITE_TINT, 1, SAND), MinimapWater.color(WHITE_TINT, 0, SAND));
         assertEquals(MinimapWater.color(WHITE_TINT, MinimapWater.MAX_DEPTH, -1),
                 MinimapWater.color(WHITE_TINT, 99, -1));
+    }
+
+    @Test
+    void newerVersionsGiveTheWaterItsColorThemselves() {
+        assertEquals(MinimapWater.color(WHITE_TINT, 4, SAND), MinimapWater.of(MinimapWater.BASE_RGB, 4, SAND));
     }
 
     private static int red(int rgb) { return (rgb >> 16) & 255; }

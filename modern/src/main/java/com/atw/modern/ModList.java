@@ -15,8 +15,15 @@ public final class ModList {
         public final Supplier<Object> get;
         public final Consumer<Integer> press;
         public final boolean key;
+        /** What can be chosen from, or null. get gives the chosen word, and press goes to the next one, or back with -1. */
+        public final List<String> choices;
 
         Row(String name, Supplier<String> text, Supplier<Object> get, Consumer<Integer> press, boolean key) {
+            this(name, text, get, press, key, null);
+        }
+
+        Row(String name, Supplier<String> text, Supplier<Object> get, Consumer<Integer> press, boolean key, List<String> choices) {
+            this.choices = choices;
             this.name = name;
             this.text = text;
             this.get = get;
@@ -95,6 +102,15 @@ public final class ModList {
             return names.isEmpty() ? null : names.size() == 1 && !names.get(0).equals(name) ? names.get(0) + " is off" : names.size() == 1 ? "Stopped working" : names.size() + " parts are off";
         }
 
+        /** One of a few words. get and set count from zero. */
+        Mod choice(String name, String text, List<String> choices, Supplier<Integer> get, Consumer<Integer> set) {
+            rows.add(new Row(name, () -> text, () -> choices.get(get.get()), way -> {
+                set.accept(Math.floorMod(get.get() + (way < 0 ? -1 : 1), choices.size()));
+                Config.get().save();
+            }, false, choices));
+            return this;
+        }
+
         Mod key(String name, Supplier<Integer> get, Consumer<Integer> set) {
             rows.add(new Row(name, () -> null, () -> Mc.keyName(get.get()), value -> {
                 set.accept(value);
@@ -110,6 +126,11 @@ public final class ModList {
         Config c = Config.get();
         ALL.add(new Mod("Overlay", "Minimap, outlines through walls, projectile paths, the closest hit point and Bed Wars base alerts.", null)
                 .flip("Minimap", Part.MINIMAP, () -> c.minimap, v -> c.minimap = v)
+                .choice("Map style", "3D shows buildings from an angle. Flat looks straight down.", List.of("3D", "Flat"), () -> c.map3d ? 0 : 1, v -> c.map3d = v == 0)
+                .choice("Map zoom", "Automatic moves closer when players are near. Starts on automatic each time.", List.of("Automatic", "Closest", "Close", "Normal", "Far"),
+                        () -> Atw.minimap.zoomLevel(false), v -> Atw.minimap.zoomLevel(false, v))
+                .choice("Big map zoom", "How far the big map reaches. Starts on farthest each time.", List.of("Closest", "Close", "Normal", "Far", "Farthest"),
+                        () -> Atw.minimap.zoomLevel(true), v -> Atw.minimap.zoomLevel(true, v))
                 .flip("Round map", () -> c.mapRound, v -> c.mapRound = v)
                 .flip("Map on the left", () -> c.mapLeft, v -> c.mapLeft = v)
                 .flip("Map turns with you", () -> c.mapTurns, v -> c.mapTurns = v)
@@ -118,7 +139,10 @@ public final class ModList {
                 .flip("Projectile paths", Part.PATHS, () -> c.projectiles, v -> c.projectiles = v)
                 .flip("Optimal zone", Part.ZONE, () -> c.optimalZone, v -> c.optimalZone = v)
                 .flip("Base alerts", Part.ALERTS, () -> c.baseAlert, v -> c.baseAlert = v)
-                .key("Big map", () -> c.keyBigMap, v -> c.keyBigMap = v));
+                .key("Big map", () -> c.keyBigMap, v -> c.keyBigMap = v)
+                .key("Zoom in", () -> c.keyZoomIn, v -> c.keyZoomIn = v)
+                .key("Zoom out", () -> c.keyZoomOut, v -> c.keyZoomOut = v)
+                .key("Reset zoom", () -> c.keyZoomReset, v -> c.keyZoomReset = v));
         ALL.add(new Mod("Level Head", "Hypixel levels and Bed Wars stats above players. Needs your Hypixel API key: /levelhead apikey <key>.", null)
                 .flip("Show above players", Part.LEVEL_HEAD, () -> Atw.tags.enabled(), v -> Atw.tags.enabled(v)));
         ALL.add(new Mod("Safe Walk", "Stops you at edges without sneaking. Starts off on each launch.", null)

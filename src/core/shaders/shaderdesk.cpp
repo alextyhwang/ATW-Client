@@ -48,6 +48,10 @@ void ShaderDesk::open(const QString& version, const QString& gameDir, const QStr
     emit changed();
 }
 
+static QString rendererName(const QString& renderer) {
+    return renderer == QLatin1String(ShaderFiles::kMetal) ? QStringLiteral("Metal") : renderer == QLatin1String("vulkan") ? QStringLiteral("Vulkan") : QStringLiteral("OpenGL");
+}
+
 QString ShaderDesk::nameOf(const QString& pack) const {
     const ShaderLook* look = ShaderLooks::ofFile(pack);
     return look ? look->name : plainName(pack);
@@ -80,6 +84,9 @@ QVector<ShaderRow> ShaderDesk::rows() const {
         shown << file->name;
         rows << row;
     }
+    // Iris is not in the game then, so a pack could not be loaded either.
+    if (renderer == QLatin1String(ShaderFiles::kMetal))
+        return rows << ShaderRow{ShaderRow::Kind::Hint, {}, QStringLiteral("Metal is the fastest here, but shader packs need OpenGL.")};
     if (rows.size() == 1)
         rows << ShaderRow{ShaderRow::Kind::Hint, {}, QStringLiteral("No look was tried on this version yet. Your own packs work.")};
     QVector<ShaderRow> own;
@@ -107,7 +114,7 @@ QString ShaderDesk::status() const {
     if (!problem.isEmpty())
         return problem;
     if (!waiting.isEmpty())
-        return QStringLiteral("%1 starts with the next game start.").arg(waiting == QLatin1String("opengl") ? QStringLiteral("OpenGL") : QStringLiteral("Vulkan"));
+        return QStringLiteral("%1 starts with the next game start.").arg(rendererName(waiting));
     const QString said = files.said();
     if (!said.isEmpty())
         return said;
@@ -131,8 +138,9 @@ const ShaderLook* ShaderDesk::light() const {
 
 ShaderOffer ShaderDesk::offer() const {
     using Action = ShaderOffer::Action;
-    const bool openGl = ShaderFiles::canChoose(files.version()) && renderer == ShaderFiles::named(true) && waiting.isEmpty()
-        && ShaderLooks::any(files.version(), ShaderFiles::named(false));
+    const QString gl = QString::fromLatin1(ShaderFiles::kOpenGl);
+    const bool openGl = ShaderFiles::canChoose(files.version()) && renderer != gl && waiting.isEmpty()
+        && (ShaderLooks::any(files.version(), gl) || renderer == QLatin1String(ShaderFiles::kMetal));
     if (openGl && !ShaderLooks::any(files.version(), renderer))
         return {QStringLiteral("Looks need OpenGL on this version."), QStringLiteral("Use OpenGL"), Action::OpenGl};
     if (openGl && troubled)
@@ -142,9 +150,7 @@ ShaderOffer ShaderDesk::offer() const {
         return {QStringLiteral("On AMD cards looks work better with OpenGL."), QStringLiteral("Use OpenGL"), Action::OpenGl};
 #endif
     if (!waiting.isEmpty()) {
-        const bool back = waiting == QLatin1String("opengl");
-        return {QStringLiteral("Changed your mind?"), back ? QStringLiteral("Keep Vulkan") : QStringLiteral("Keep OpenGL"),
-                back ? Action::Vulkan : Action::OpenGl};
+        return {QStringLiteral("Changed your mind?"), QStringLiteral("Keep %1").arg(rendererName(renderer)), waiting == gl ? Action::Vulkan : Action::OpenGl};
     }
     if (!active.isEmpty() && fps > 0 && fps < kComfortable) {
         const int now = level();
@@ -159,8 +165,8 @@ ShaderOffer ShaderDesk::offer() const {
         return {QStringLiteral("%1 FPS is low. This computer is faster without a look.").arg(fps), QStringLiteral("Turn off"), Action::Off};
     }
     // Drawn with OpenGL only because it was asked for here.
-    if (ShaderFiles::canChoose(files.version()) && renderer == ShaderFiles::named(false) && active.isEmpty() && GameVersions::find(files.version()).vulkan)
-        return {QStringLiteral("This version draws with OpenGL now."), QStringLiteral("Use Vulkan"), Action::Vulkan};
+    if (const QString usual = files.usualRenderer(); ShaderFiles::canChoose(files.version()) && renderer == gl && active.isEmpty() && usual != gl)
+        return {QStringLiteral("This version draws with OpenGL now."), QStringLiteral("Use %1").arg(rendererName(usual)), Action::Vulkan};
     return {};
 }
 
@@ -238,14 +244,16 @@ void ShaderDesk::take(ShaderOffer::Action action, int level) {
     switch (action) {
     case ShaderOffer::Action::OpenGl:
     case ShaderOffer::Action::Vulkan: {
-        const bool vulkan = action == ShaderOffer::Action::Vulkan;
-        const QString wantedNow = vulkan ? QStringLiteral("vulkan") : QStringLiteral("opengl");
+        // Vulkan here means away from OpenGL: to what draws now, or else to what the version draws with by itself.
+        const QString usual = files.usualRenderer(), gl = QString::fromLatin1(ShaderFiles::kOpenGl);
+        const QString next = action == ShaderOffer::Action::OpenGl ? gl : renderer != gl ? renderer : usual != gl ? usual : QStringLiteral("vulkan");
         troubled = false;
         // In the launcher the next start is the only one there is, so it is simply that from now on.
-        waiting = inGame && ShaderFiles::named(vulkan) != renderer ? wantedNow : QString();
+        waiting = inGame && next != renderer ? next : QString();
         if (!inGame)
-            renderer = ShaderFiles::named(vulkan);
-        emit rendererWanted(wantedNow);
+            renderer = next;
+        // The game knows Apple's OpenGL as opengl too.
+        emit rendererWanted(next == gl ? QStringLiteral("opengl") : next);
         break;
     }
     case ShaderOffer::Action::Level: return setLevel(level);

@@ -96,6 +96,41 @@ public final class Pixels {
         //#endif
     }
 
+    /** Sends one part of a picture as large as this one. Nothing else may be painted here then: the copy in memory is not kept. */
+    void part(int[] argb, int x, int y, int w, int h) {
+        //#if MC >= 12105
+        java.nio.ByteBuffer bytes = org.lwjgl.system.MemoryUtil.memAlloc(4 * w * h);
+        try {
+            for (int row = y; row < y + h; row++) for (int i = row * width + x, end = i + w; i < end; i++) {
+                int c = argb[i];
+                bytes.put((byte) (c >> 16)).put((byte) (c >> 8)).put((byte) c).put((byte) (c >>> 24));
+            }
+            bytes.flip();
+            //#if MC >= 260400
+            RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture.texture(), bytes, 0, 0, x, y, w, h);
+            //#elif MC >= 260200
+            com.mojang.blaze3d.systems.RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture.getTexture(), bytes, 0, 0, x, y, w, h);
+            //#elif MC >= 12109
+            com.mojang.blaze3d.systems.RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture.getTexture(), bytes, NativeImage.Format.RGBA, 0, 0, x, y, w, h);
+            //#elif MC >= 12106
+            com.mojang.blaze3d.systems.RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture.getTexture(), bytes.asIntBuffer(), NativeImage.Format.RGBA, 0, 0, x, y, w, h);
+            //#else
+            com.mojang.blaze3d.systems.RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture.getTexture(), bytes.asIntBuffer(), NativeImage.Format.RGBA, 0, x, y, w, h);
+            //#endif
+        } finally {
+            org.lwjgl.system.MemoryUtil.memFree(bytes);
+        }
+        //#else
+        for (int row = y; row < y + h; row++) for (int column = x; column < x + w; column++) set(column, row, argb[row * width + column]);
+        texture.bind();
+        //#if MC >= 12104
+        image.upload(0, x, y, x, y, w, h, false);
+        //#else
+        image.upload(0, x, y, x, y, w, h, false, false);
+        //#endif
+        //#endif
+    }
+
     public void draw(Canvas canvas, int x, int y, int w, int h) {
         canvas.image(id, x, y, w, h, 0, 0, width, height, width, height);
     }

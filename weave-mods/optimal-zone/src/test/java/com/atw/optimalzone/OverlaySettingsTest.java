@@ -84,6 +84,14 @@ class OverlaySettingsTest {
         assertEquals(Keyboard.KEY_M, OverlayConfig.load(file).bigMapKey);
     }
 
+    @Test void anOldFileWithoutAMapStyleGetsTheAngledMap() throws Exception {
+        Files.createDirectories(file.getParent());
+        Files.write(file, "{\"enabled\":true,\"minimap\":true,\"terrain\":true}".getBytes());
+        assertTrue(OverlayConfig.load(file).diorama);
+        Files.write(file, "{\"diorama\":false}".getBytes());
+        assertFalse(OverlayConfig.load(file).diorama, "a choice stays");
+    }
+
     @Test void zoomChoicesFollowTheKeys() {
         Map<String, Object> small = row("Map zoom"), big = row("Big map zoom");
         mod.minimap().zoom("in");

@@ -272,15 +272,57 @@ bool Atw::Core::GameMods::install(const SpeedMod& mod, const QByteArray& jar, co
     return writeOurs(folder, ours) || fail(QStringLiteral("The list of speed mods could not be written."));
 }
 
-QStringList Atw::Core::GameMods::holdBack(const Version& version, const QString& folder) {
+const SpeedMod* Atw::Core::GameMods::rendererOf(const Version& version, const QString& folder, bool ready) {
+    const auto mod = std::find_if(version.speed.begin(), version.speed.end(), [](const SpeedMod& each) { return !each.without.isEmpty(); });
+    const QStringList off = readOff(folder);
+    const QJsonObject ours = readOurs(folder);
+    if (mod == version.speed.end() || has(off, ours.contains(mod->id) ? recorded(ours, mod->id) : mod->file))
+        return nullptr;
+    bool there = false;
+    for (const Jar& jar : jars(folder)) {
+        if (isAtw(version, jar.file) || has(off, jar.file))
+            continue;
+        const QString id = about(jar.path).id;
+        there = there || (jar.on && id == mod->id);
+        if (mod->without.contains(id) && !isOurs(ours, id, jar))
+            return nullptr;
+    }
+    return ready && !there ? nullptr : &*mod;
+}
+
+QStringList Atw::Core::GameMods::holdBack(const Version& version, const QString& folder, bool ownRenderer) {
     QStringList notes;
-    if (std::all_of(version.speed.begin(), version.speed.end(), [](const SpeedMod& mod) { return mod.needs.isEmpty(); }))
+    if (std::all_of(version.speed.begin(), version.speed.end(), [](const SpeedMod& mod) { return mod.needs.isEmpty() && mod.without.isEmpty(); }))
         return notes;
     const QJsonObject ours = readOurs(folder);
     QStringList there;
     for (const Jar& jar : jars(folder))
         if (jar.on)
             there << about(jar.path).id;
+    // True when nothing of this id is on any more. The player's own files are never touched.
+    auto wait = [&](const QString& id) {
+        for (const Jar& jar : jars(folder))
+            if (jar.on && (isOurs(ours, id, jar) ? !QFile::rename(jar.path, jar.path + kOff) : about(jar.path).id == id))
+                return false;
+        there.removeAll(id);
+        return true;
+    };
+    for (const SpeedMod& mod : version.speed) {
+        if (!there.contains(mod.id))
+            continue;
+        for (const QString& other : mod.without) {
+            if (!there.contains(other))
+                continue;
+            const auto known = std::find_if(version.speed.begin(), version.speed.end(), [&other](const SpeedMod& each) { return each.id == other; });
+            const QString name = known == version.speed.end() ? other : known->name;
+            if (ownRenderer && wait(other)) {
+                notes << QStringLiteral("%1 waits, because it cannot run beside %2.").arg(name, mod.name);
+            } else if (wait(mod.id)) {
+                notes << QStringLiteral("%1 waits, because it cannot run beside %2.").arg(mod.name, name);
+                break;
+            }
+        }
+    }
     for (bool again = true; again;) {
         again = false;
         for (const SpeedMod& mod : version.speed) {

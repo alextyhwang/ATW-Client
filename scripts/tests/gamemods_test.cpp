@@ -203,6 +203,32 @@ int main(int argc, char** argv) {
         run(two_, f);
         CHECK(f.jars() == "extra.jar sodium-1.jar");
     }
+    {   // A mod that draws the game itself and one that cannot stand it: the start's renderer says which waits.
+        const QByteArray metal = jar("metal"), iris = jar("iris");
+        Version mac = version;
+        mac.speed = {speed("iris", "iris.jar", iris), speed("metal", "metal.jar", metal)};
+        mac.speed[1].without = QStringList{"iris"};
+        Folder f;
+        CHECK(GameMods::install(mac.speed[0], iris, f.path, &error) && GameMods::install(mac.speed[1], metal, f.path, &error));
+        CHECK(GameMods::holdBack(mac, f.path, true).size() == 1 && f.jars() == "iris.jar.disabled metal.jar");
+        GameMods::prepare(mac, f.path);
+        CHECK(f.jars() == "iris.jar metal.jar" && GameMods::holdBack(mac, f.path).size() == 1 && f.jars() == "iris.jar metal.jar.disabled");
+        // It draws only while it is not switched off.
+        GameMods::prepare(mac, f.path);
+        CHECK(GameMods::rendererOf(mac, f.path, true) && !GameMods::rendererOf(version, f.path));
+        GameMods::setEnabled(mac, f.path, "metal.jar", false);
+        CHECK(!GameMods::rendererOf(mac, f.path));
+        GameMods::prepare(mac, f.path);
+        CHECK(f.jars() == "iris.jar metal.jar.disabled" && GameMods::holdBack(mac, f.path).isEmpty());
+        // The player's own Iris is never touched, so ours gives way.
+        Folder g;
+        g.put("their-iris.jar", iris);
+        CHECK(GameMods::install(mac.speed[1], metal, g.path, &error) && GameMods::holdBack(mac, g.path, true).size() == 1 && g.jars() == "metal.jar.disabled their-iris.jar");
+        CHECK(!GameMods::rendererOf(mac, g.path));
+        // Not downloaded yet: it is what the next start wants, but this one has to do without.
+        Folder h;
+        CHECK(GameMods::rendererOf(mac, h.path) && !GameMods::rendererOf(mac, h.path, true));
+    }
     {   // One is gone from the site, one was changed: neither gets in.
         server.files = {{"extra.jar", extra}};
         Folder f;

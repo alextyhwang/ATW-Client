@@ -61,7 +61,8 @@ and runs on Java 17 with Weave 1.4.1.
 The minimap turns with each camera frame. The cyan pointer marks your position.
 Arrows show relative player height on both maps. Press **M** to expand,
 **=** or **-** to zoom and **\\** to reset. Use `/atwoverlay mapstyle classic`
-to switch from the default Diorama lighting to classic terrain.
+to switch from the angled map to a flat one, or Map style on the Mods page.
+The newer Minecraft versions show the same map (big map on **B**).
 
 ![Coast](branding/screenshots/atw-minimap-diorama-coast.png)
 ![After rotating](branding/screenshots/atw-minimap-diorama-rotation.png)
@@ -193,7 +194,8 @@ account-free build and publish workflow.
 
 Built on the [Lunar Client Qt](https://github.com/Youded-byte/lunar-client-qt)
 launcher and [Java-Optimisations-MC](https://github.com/Youded-byte/Java-Optimisations-MC).
-NoHitDelay is by nilsen84.
+NoHitDelay is by nilsen84. The angled map was inspired by Dara Adedeji's
+[Diorama](https://github.com/SunkenInTime/diorama) (MIT); no code of it is included.
 
 Licensed under the [GNU GPL v3](LICENSE). ATW Client is an independent project
 and is not affiliated with Mojang, Microsoft or Lunar Client.

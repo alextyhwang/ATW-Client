@@ -13,7 +13,8 @@ import net.minecraft.world.phys.Vec3;
 
 /** Bed Wars: warns when an enemy near your base keeps walking towards it. Same limits as on 1.8.9. */
 public final class BaseAlert {
-    private static final double OUTER = 55, LOOK = 0.86;
+    static final double OUTER = 55, INNER = 24;
+    private static final double LOOK = 0.86;
     private static final long CONFIRM = 1250, COOLDOWN = 30000, SHOWN = 2500;
     private static final Map<UUID, double[]> tracks = new HashMap<>();
     private static final Map<UUID, Long> alerted = new HashMap<>();

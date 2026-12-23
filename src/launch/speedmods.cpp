@@ -105,7 +105,7 @@ void SpeedMods::end() {
                                                                                               : QStringLiteral("Speed mods could not be downloaded."));
     else if (total)
         emit doing(QString());
-    notes << GameMods::holdBack(version, folder);
+    notes << GameMods::holdBack(version, folder, ownRenderer);
     for (QString& note : notes)
         note.prepend(QStringLiteral("[Mods] "));
     QTimer::singleShot(0, this, &SpeedMods::finished);

@@ -1,8 +1,8 @@
-package com.atw.optimalzone.render;
+package com.atw.optimalzone.map;
 
 /** Shared unit circle for expanded terrain, background, border and base zones. */
-final class MinimapCircle {
-    static final int SEGMENTS = 128;
+public final class MinimapCircle {
+    public static final int SEGMENTS = 128;
     private static final float[] X = new float[SEGMENTS + 1];
     private static final float[] Y = new float[SEGMENTS + 1];
 
@@ -18,11 +18,11 @@ final class MinimapCircle {
 
     private MinimapCircle() {}
 
-    static float x(int segment) {
+    public static float x(int segment) {
         return X[segment];
     }
 
-    static float y(int segment) {
+    public static float y(int segment) {
         return Y[segment];
     }
 }

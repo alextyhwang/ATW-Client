@@ -310,6 +310,22 @@ public final class Driver implements Runnable {
                 //#endif
                 break;
             case "big": Atw.minimap.big = !Atw.minimap.big; break;
+            case "map":
+                // map 3d, flat, off, on, left, right, round, square, in, out or auto
+                switch (with) {
+                    case "3d": case "flat": c.map3d = with.equals("3d"); break;
+                    case "broken": {
+                        var broken = com.atw.modern.game.Diorama.class.getDeclaredMethod("broken", Object.class);
+                        broken.setAccessible(true);
+                        broken.invoke(null, "made to fail");
+                        break;
+                    }
+                    case "on": case "off": c.minimap = with.equals("on"); break;
+                    case "left": case "right": c.mapLeft = with.equals("left"); break;
+                    case "round": case "square": c.mapRound = with.equals("round"); break;
+                    default: Atw.minimap.zoom(with);
+                }
+                break;
             case "tag": Atw.tags.put(new LevelTag(fakes.get(0).getUUID(), "&7[&a212*&7] ", "&f4.21")); break;
             case "packs": say("packs " + PackList.chosen()); break;
             case "state":
@@ -378,6 +394,37 @@ public final class Driver implements Runnable {
                 var load = Class.forName("com.atw.rebrand.skin.Shaders").getDeclaredMethod("load", String.class);
                 load.setAccessible(true);
                 load.invoke(null, with.equals("off") ? "" : with);
+                break;
+            }
+            case "options": {
+                // The settings of one of our mods, with the Mods page open.
+                Class<?> rows = Class.forName("com.atw.rebrand.skin.OptionRows");
+                for (var mod : com.atw.modern.ModList.ALL) if (mod.name.equals(with)) {
+                    var own = rows.getDeclaredMethod("own", com.atw.modern.ModList.Mod.class);
+                    var open = rows.getDeclaredMethod("open", String.class, String.class, List.class);
+                    own.setAccessible(true);
+                    open.setAccessible(true);
+                    open.invoke(null, mod.name, mod.about, own.invoke(null, mod));
+                    for (var row : mod.rows) say("option " + row.name + " = " + row.get.get());
+                }
+                break;
+            }
+            case "enter": {
+                // Opens the first world and says yes to whatever is asked before an older one is upgraded, until the player stands in it.
+                int tries = with.isEmpty() ? 0 : Integer.parseInt(with);
+                if (me != null && Mc.mc().level != null && Mc.screen() == null) {
+                    say("entered after " + tries);
+                    break;
+                }
+                if (tries > 600) throw new IllegalStateException("no world");
+                steps.addFirst("enter " + (tries + 1));
+                wait = 10;
+                Screen now = Mc.screen();
+                if (now instanceof net.minecraft.client.gui.screens.worldselection.SelectWorldScreen) {
+                    if (tries % 20 == 0) step("openworld", "");
+                } else if (now != null && !(now instanceof AtwScreen)) {
+                    for (String label : buttons()) if (!label.isEmpty() && !label.matches("(?i)cancel|back|no") && press(label)) break;
+                }
                 break;
             }
             case "openworld": {

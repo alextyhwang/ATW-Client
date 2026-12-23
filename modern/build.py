@@ -13,6 +13,7 @@ HERE = Path(__file__).resolve().parent
 MODS = HERE.parent / "weave-mods"
 LEVELHEAD = MODS / "atw-levelhead/src/main/java"
 REBRAND = MODS / "atw-rebrand/src/main/java/com/atw/rebrand"
+OVERLAY = MODS / "optimal-zone/src/main"
 # Files of the 1.8.9 mods compiled as they are, apart from the names they import. The menu pages keep
 # their package; modern/src has the layer under them (Paint, Backdrop, ...) in the same one.
 SHARED = [LEVELHEAD / "com/atw/levelhead" / n for n in (
@@ -21,7 +22,7 @@ SHARED = [LEVELHEAD / "com/atw/levelhead" / n for n in (
     "hook/LunarNames.java", "look/Account.java", "look/Body.java", "look/Look.java", "look/LookException.java", "look/Problem.java", "look/Profile.java", "look/ProfileApi.java",
     "look/RecentSkins.java", "look/SkinImage.java", "skin/Icon.java", "skin/LauncherLink.java", "skin/LookPage.java", "skin/PackLink.java", "skin/PacksPage.java", "skin/Page.java", "skin/Pictures.java", "skin/Reveal.java",
     "skin/Scroll.java", "skin/ShaderEngine.java", "skin/ShaderLink.java", "skin/ShaderPictures.java", "skin/ShaderPreview.java",
-    "skin/Shaders.java", "skin/ShadersPage.java", "skin/ShaderTry.java", "skin/Surface.java", "skin/Theme.java", "skin/Type.java", "skin/Wordmark.java")]
+    "skin/Shaders.java", "skin/ShadersPage.java", "skin/ShaderTry.java", "skin/Surface.java", "skin/Theme.java", "skin/Type.java", "skin/Wordmark.java")] + sorted((OVERLAY / "java/com/atw/optimalzone/map").glob("*.java"))
 # Needed to compile our copy of Mod Menu's API, but only Mod Menu itself brings it to the game.
 ABSENT = {"UpdateChecker.class"}
 OLD = "com.atw.modern.old."
@@ -71,6 +72,17 @@ def wanted(text, mc):
     if not first.startswith("//#only "):
         return True
     return bool(eval(first[8:].replace("&&", " and ").replace("||", " or "), {"__builtins__": {}}, {"MC": mc}))
+
+
+def map_shader(mc):
+    """The angled map: the text 1.8.9 uses, with the lines around it that this version's pipeline wants. Name in the jar, text."""
+    shared = (OVERLAY / "resources/atw-overlay/diorama.glsl").read_text("utf-8")
+    if mc < 11700:
+        return "atw-overlay/diorama.glsl", shared
+    text = preprocess((HERE / "shaders/diorama.fsh").read_text("utf-8"), mc, "diorama.fsh")
+    if "//#shared" not in text:
+        raise SystemExit("No place for the shared text in diorama.fsh")
+    return "assets/atw/shaders/core/diorama.fsh", text.replace("//#shared", shared).lstrip()
 
 
 def look(out):
@@ -153,7 +165,7 @@ def build(version, options):
             if path in SHARED:
                 for old, new in RENAMES.items():
                     text = text.replace(old, new)
-            if not wanted(text, mc):
+            if not wanted(text, mc) or path.name == "DioramaShader.java" and mc >= 11700:
                 continue
             target = work / "src" / relative
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -168,6 +180,7 @@ def build(version, options):
             for path in sorted((work / "classes").rglob("*.class")):
                 if path.name not in ABSENT:
                     jar.write(path, path.relative_to(work / "classes").as_posix())
+            jar.writestr(*map_shader(mc))
             jar.writestr("fabric.mod.json", json.dumps({
                 "schemaVersion": 1, "id": "atw", "version": "0.1.0", "name": "ATW Client", "environment": "client",
                 "mixins": ["atw.mixins.json"], "depends": {"minecraft": version, "atw-look": "*"}}, indent=1))

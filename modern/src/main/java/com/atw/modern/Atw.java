@@ -68,8 +68,9 @@ public final class Atw {
         }
         if (pressed(c.keySafeWalk)) SafeWalk.toggle();
         if (pressed(c.keyBigMap)) minimap.big = !minimap.big;
-        if (pressed(c.keyZoomIn)) minimap.zoom(1);
-        if (pressed(c.keyZoomOut)) minimap.zoom(-1);
+        if (pressed(c.keyZoomIn)) minimap.zoom("in");
+        if (pressed(c.keyZoomOut)) minimap.zoom("out");
+        if (pressed(c.keyZoomReset)) minimap.zoom("auto");
     }
 
     /** Called with the game's own HUD, so F1 and the camera stay in step with it. */

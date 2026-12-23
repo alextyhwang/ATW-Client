@@ -1,186 +1,285 @@
 package com.atw.modern.feature;
 
+import com.atw.modern.Atw;
 import com.atw.modern.Config;
+import com.atw.modern.game.Batch;
 import com.atw.modern.game.Canvas;
+import com.atw.modern.game.Diorama;
+import com.atw.modern.game.Land;
 import com.atw.modern.game.Mc;
 import com.atw.modern.game.Pixels;
-import java.util.Arrays;
-import java.util.Comparator;
+import com.atw.modern.game.Sheet;
+import com.atw.optimalzone.map.AutoZoom;
+import com.atw.optimalzone.map.Ground;
+import com.atw.optimalzone.map.MapArt;
+import com.atw.optimalzone.map.MapPen;
+import com.atw.optimalzone.map.MapProjection;
+import com.atw.optimalzone.map.MapSheet;
+import com.atw.optimalzone.map.MapZoom;
+import com.atw.optimalzone.map.MinimapCircle;
+import com.atw.optimalzone.map.TerrainCache;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.entity.Entity;
+//#if MC >= 12111
+import net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingProjectile;
+//#else
+import net.minecraft.world.entity.projectile.AbstractHurtingProjectile;
+//#endif
 import net.minecraft.world.phys.Vec3;
 
-/** The corner map and the big map: shaded ground, players' heads in team colours and the way you face. */
+/** The corner map and the big map. How they look is the 1.8.9 client's own code (com.atw.optimalzone.map); this ties it to the game. */
 public final class Minimap {
-    private static final int SIZE = 256, MASK = SIZE - 1, SMALL = 176, LARGE = 384, REACH = 7;
-    private static final int EMPTY = 0xFF14181F;
-    private static final double[] BLOCKS = {48, 72, 104, 150, 210}; // blocks across the corner map
-    public boolean big;
-    private final int[] color = new int[SIZE * SIZE], owner = new int[SIZE * SIZE];
-    private final short[] height = new short[SIZE * SIZE];
-    private final int[][] order;
-    private int next;
-    private Object world;
-    private Pixels small, large;
+    private static final int SMALL = 0, BIG = 1, PLAIN = 224;
+    /** Lunar writes one line at the upper edge ("Flying", "Sprinting"), this high in interface pixels. The small map stays below it. */
+    private static final double READOUT = 11;
+    private static final int GONE = 0xFF949494, UNKNOWN = 0xFFADADAD;
 
-    public Minimap() {
-        order = new int[(REACH * 2 + 1) * (REACH * 2 + 1)][];
-        for (int i = 0; i < order.length; i++) order[i] = new int[] {i % (REACH * 2 + 1) - REACH, i / (REACH * 2 + 1) - REACH};
-        Arrays.sort(order, Comparator.comparingInt(o -> o[0] * o[0] + o[1] * o[1]));
-        Arrays.fill(owner, Integer.MIN_VALUE);
+    public boolean big;
+    private final MapZoom zoom = new MapZoom();
+    private final AutoZoom auto = new AutoZoom();
+    private final Land land = new Land();
+    private final TerrainCache[] caches = new TerrainCache[2];
+    private final Diorama[] shaders = new Diorama[2];
+    private final Batch shape = new Batch(), ground = new Batch();
+    private final Pen pen = new Pen();
+    private final List<Mark> marks = new ArrayList<>();
+    private final List<AbstractHurtingProjectile> fireballs = new ArrayList<>();
+    private Pixels plain;
+    private Object world;
+    private boolean angled;
+
+    /** A player on the map, looked up once per tick. */
+    private record Mark(AbstractClientPlayer player, int color, boolean invisible) {}
+
+    /** Collects shapes until something else is drawn. The game leaves out shapes that run the wrong way round. */
+    private final class Pen implements MapPen {
+        private Canvas canvas;
+
+        @Override
+        public void quad(float x1, float y1, float x2, float y2, float x3, float y3, float x4, float y4, int argb) {
+            boolean turned = (x3 - x1) * (y4 - y2) - (y3 - y1) * (x4 - x2) > 0;
+            shape.corner(x1, y1, 0, 0, argb);
+            shape.corner(turned ? x4 : x2, turned ? y4 : y2, 0, 0, argb);
+            shape.corner(x3, y3, 0, 0, argb);
+            shape.corner(turned ? x2 : x4, turned ? y2 : y4, 0, 0, argb);
+        }
+
+        private void flush() {
+            canvas.draw(shape, null);
+            shape.clear();
+        }
     }
 
     public void leave() {
         big = false;
+        if (world == null) return;
         world = null;
+        for (TerrainCache cache : caches) if (cache != null) cache.reset();
+        land.in(null);
+        auto.reset();
+        marks.clear();
+        fireballs.clear();
     }
 
-    public void zoom(int step) {
-        Config c = Config.get();
-        c.mapZoom = Math.max(0, Math.min(BLOCKS.length - 1, c.mapZoom - step));
-        c.save();
+    /** in, out or auto, for the map on screen. */
+    public void zoom(String way) {
+        zoom.change(way, big, auto.wanted());
+    }
+
+    /** Counted from close to far. On the small map 0 is automatic. */
+    public int zoomLevel(boolean big) {
+        return zoom.level(big);
+    }
+
+    public void zoomLevel(boolean big, int level) {
+        zoom.setLevel(big, level);
+    }
+
+    private TerrainCache cache(int which) {
+        if (caches[which] == null) {
+            MapSheet.Maker maker = Sheet::new;
+            caches[which] = which == BIG ? TerrainCache.big(maker, Atw::log) : TerrainCache.small(maker, Atw::log);
+            shaders[which] = new Diorama(which == BIG ? "big" : "small");
+        }
+        return caches[which];
     }
 
     public void tick() {
-        if (!Config.get().minimap) return;
+        Config c = Config.get();
+        if (!c.minimap) return;
         if (world != Mc.mc().level) {
-            Arrays.fill(owner, Integer.MIN_VALUE);
+            boolean open = big;
+            leave();
+            big = open;
             world = Mc.mc().level;
-            next = 0;
         }
         LocalPlayer me = Mc.mc().player;
-        int cx = (int) Math.floor(me.getX()) >> 4, cz = (int) Math.floor(me.getZ()) >> 4;
-        // The nine chunks around the player follow building at once; the rest take turns.
-        scan(cx + order[next % 9][0], cz + order[next % 9][1]);
-        for (int i = 0; i < 4; i++) {
-            int[] o = order[(next * 4 + i) % order.length];
-            scan(cx + o[0], cz + o[1]);
-        }
-        next++;
-    }
-
-    private static int key(int x, int z) {
-        return (x >> 8) * 31 + (z >> 8);
-    }
-
-    private void scan(int chunkX, int chunkZ) {
-        if (!Mc.loaded(chunkX, chunkZ)) return;
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        int bottom = Mc.bottom();
-        for (int i = 0; i < 256; i++) {
-            int x = (chunkX << 4) + (i & 15), z = (chunkZ << 4) + (i >> 4), at = (z & MASK) * SIZE + (x & MASK);
-            int y = Mc.surface(x, z) - 1, rgb = 0;
-            BlockState state = null;
-            for (int depth = 0; y >= bottom && depth < 24; y--, depth++) {
-                state = Mc.mc().level.getBlockState(pos.set(x, y, z));
-                rgb = Mc.mapColor(state, pos);
-                if (rgb != 0) break;
-            }
-            if (rgb != 0 && !state.getFluidState().isEmpty()) {
-                int deep = 0;
-                while (deep < 12 && y - deep > bottom && !Mc.mc().level.getBlockState(pos.set(x, y - deep, z)).getFluidState().isEmpty()) deep++;
-                rgb = shade(rgb, 1.08 - deep * 0.045);
-            }
-            color[at] = rgb;
-            height[at] = (short) (rgb == 0 ? Short.MIN_VALUE : y);
-            owner[at] = key(x, z);
+        double x = me.getX(), y = me.getY(), z = me.getZ();
+        land.in(Mc.mc().level);
+        look(me);
+        int which = big ? BIG : SMALL;
+        TerrainCache cache = cache(which);
+        angled = c.map3d && Diorama.ready();
+        cache.setDiorama(angled);
+        long start = System.nanoTime();
+        int indoors = angled ? TerrainCache.indoors(land, x, y, z) : Ground.NONE;
+        cache.tick(world, land, x, y, z, indoors, TerrainCache.BUDGET_NANOS, TerrainCache.MOST_SAMPLES);
+        // In Bed Wars the big map gets ready in the time that is left.
+        if (!big && BaseAlert.base != null && System.nanoTime() - start <= TerrainCache.PREWARM_HEADROOM_NANOS) {
+            cache(BIG).setDiorama(angled);
+            cache(BIG).tick(world, land, x, y, z, indoors, TerrainCache.PREWARM_NANOS, TerrainCache.PREWARM_SAMPLES);
         }
     }
 
-    private static int shade(int rgb, double by) {
-        int r = Math.min(255, (int) ((rgb >> 16 & 255) * by)), g = Math.min(255, (int) ((rgb >> 8 & 255) * by));
-        return r << 16 | g << 8 | Math.min(255, (int) ((rgb & 255) * by));
+    /** Who is near, for the markers and for the zoom. */
+    private void look(LocalPlayer me) {
+        marks.clear();
+        fireballs.clear();
+        double reach = reach();
+        boolean count = auto.due();
+        int entered = 0, around = 0, mine = BaseAlert.base == null ? -1 : Mc.teamColor(me);
+        for (AbstractClientPlayer p : Mc.others()) {
+            if (!p.isAlive() || !Outline.real(p)) continue;
+            double dx = p.getX() - me.getX(), dz = p.getZ() - me.getZ(), away = Math.sqrt(dx * dx + dz * dz);
+            int team = away <= Math.max(reach, AutoZoom.EXIT) ? Mc.teamColor(p) : -1;
+            if (away <= reach) marks.add(new Mark(p, team < 0 ? UNKNOWN : 0xFF000000 | MapArt.bright(team), p.isInvisible()));
+            if (!count || away > AutoZoom.EXIT || mine >= 0 && mine == team) continue;
+            around++;
+            if (away <= AutoZoom.ENTER) entered++;
+        }
+        if (count) auto.update(entered, around);
+        for (Entity e : Mc.mc().level.entitiesForRendering()) {
+            if (!(e instanceof AbstractHurtingProjectile) || !e.isAlive()) continue;
+            double dx = e.getX() - me.getX(), dz = e.getZ() - me.getZ();
+            if (dx * dx + dz * dz <= reach * reach) fireballs.add((AbstractHurtingProjectile) e);
+        }
     }
 
-    /** One map pixel, lit from the north-west so steps in the ground show. */
-    private int ground(int x, int z) {
-        int at = (z & MASK) * SIZE + (x & MASK);
-        if (owner[at] != key(x, z) || color[at] == 0) return EMPTY;
-        int north = ((z - 1) & MASK) * SIZE + (x & MASK), west = (z & MASK) * SIZE + ((x - 1) & MASK), h = height[at];
-        int step = clampStep(h, north) + clampStep(h, west);
-        return 0xFF000000 | shade(color[at], 0.86 + step * 0.045);
+    private double reach() {
+        return big ? MapArt.markerReach(size() * 0.5F - MapArt.PADDING, true) * zoom.expandedScale() : MapArt.markerReach(MapArt.SMALL * 0.5F - MapArt.PADDING, Config.get().mapRound) * auto.shown();
     }
 
-    private int clampStep(int h, int other) {
-        return height[other] == Short.MIN_VALUE ? 2 : Math.max(-3, Math.min(3, h - height[other]));
+    /** Map pixels per interface pixel. The map keeps its size on the screen when the interface is set larger than 1.8.9 would have it. */
+    private static double unit() {
+        double scale = Canvas.scale();
+        return Math.min(scale, Math.max(1, Math.ceil(Mc.mc().getWindow().getHeight() / 480.0))) / scale;
+    }
+
+    private float size() {
+        double unit = unit();
+        return big ? MapArt.bigSize((int) (Canvas.width() / unit), (int) (Canvas.height() / unit)) : MapArt.SMALL;
     }
 
     public void draw(Canvas canvas, float partial) {
         Config c = Config.get();
-        if (!c.minimap || Mc.screen() != null && !Mc.screen().getClass().getSimpleName().equals("ChatScreen") && !Selftest.running()) return;
-        int box = big ? Math.min(Canvas.height() - 40, 300) : Math.max(64, Math.min(110, Canvas.height() / 4));
-        // Lunar keeps its own readouts in the upper left.
-        int left = big ? (Canvas.width() - box) / 2 : c.mapLeft ? 6 : Canvas.width() - box - 6, top = big ? (Canvas.height() - box) / 2 : 6;
+        if (!c.minimap || world != Mc.mc().level || Mc.screen() != null && !Mc.screen().getClass().getSimpleName().equals("ChatScreen") && !Selftest.running()) return;
+        TerrainCache cache = caches[big ? BIG : SMALL];
+        if (cache == null) return;
+        double unit = unit(), width = Canvas.width() / unit, height = Canvas.height() / unit;
+        float size = size(), radius = size * 0.5F - MapArt.PADDING;
         boolean round = big || c.mapRound;
-        double across = big ? Math.min(240, BLOCKS[c.mapZoom] * 2) : BLOCKS[c.mapZoom];
-        if (big && large == null) large = new Pixels("big_map", LARGE, LARGE);
-        if (!big && small == null) small = new Pixels("minimap", SMALL, SMALL);
-        Pixels map = big ? large : small;
+        // Lunar keeps its own readouts in the upper left.
+        float x = (float) (big ? width / 2 : c.mapLeft ? MapArt.MARGIN + size / 2 : width - MapArt.MARGIN - size / 2), y = (float) (big ? height / 2 : Math.max(MapArt.MARGIN, READOUT / unit) + size / 2);
+        double blocks = auto.step(zoom.normalScale(auto.wanted()), System.nanoTime());
+        if (big) blocks = zoom.expandedScale();
         LocalPlayer me = Mc.mc().player;
         Vec3 at = Mc.at(me, partial);
-        double turn = c.mapTurns ? Math.toRadians(Mc.yaw() + 180) : 0, cos = Math.cos(turn), sin = Math.sin(turn);
-        paint(map, at, across, cos, sin, round);
+        // North up looks south to north, as someone who faces north would.
+        double yaw = Math.toRadians(c.mapTurns ? Mc.yaw() : 180), sin = Math.sin(yaw), cos = Math.cos(yaw);
+
+        pen.canvas = canvas;
+        shape.clear();
+        canvas.push();
+        // Over the crosshair, which sits where the big map has the player's arrow.
+        if (big) canvas.above();
+        canvas.scale(unit, unit);
+        MapArt.back(pen, x, y, radius, round);
+        pen.flush();
+        MapProjection view = MapProjection.FLAT;
+        if (cache.canDraw()) {
+            if (Diorama.ready()) {
+                if (c.map3d) view = big ? MapProjection.EXPANDED : MapProjection.CORNER;
+                place(cache, view, x, y, radius, round, at, sin, cos, blocks);
+                shaders[big ? BIG : SMALL].draw(canvas, ground, cache, view, at.x, at.y, at.z, partial, sin, cos);
+            } else {
+                paint(canvas, cache, x, y, radius, round, at, sin, cos, blocks);
+            }
+        }
+        float scale = (float) (view.scale / blocks);
+        if (big && BaseAlert.base != null) {
+            double dx = BaseAlert.base.x - at.x, dz = BaseAlert.base.z - at.z;
+            float zoneX = x + (float) (-dx * cos - dz * sin) * scale, zoneY = y + (float) view.screenY(dx * sin - dz * cos, BaseAlert.base.y - at.y) * scale;
+            MapArt.zone(pen, x, y, radius, zoneX, zoneY, (float) BaseAlert.OUTER * scale, (float) view.depth, MapArt.OUTER_ZONE);
+            MapArt.zone(pen, x, y, radius, zoneX, zoneY, (float) BaseAlert.INNER * scale, (float) view.depth, MapArt.INNER_ZONE);
+        }
+        MapArt.frame(pen, x, y, radius, round);
+        for (Mark mark : marks) {
+            Vec3 there = Mc.at(mark.player, partial);
+            double dx = there.x - at.x, dz = there.z - at.z, above = there.y - at.y;
+            float mapX = (float) (-dx * cos - dz * sin) * scale, mapY = (float) view.screenY(dx * sin - dz * cos, above) * scale, fit = view.markerFit(mapX, mapY, radius, round);
+            head(canvas, mark, x + mapX * fit, y + mapY * fit, above, there.y < land.bottom());
+        }
+        for (AbstractHurtingProjectile ball : fireballs) {
+            Vec3 there = Mc.at(ball, partial), way = ball.getDeltaMovement();
+            double dx = there.x - at.x, dz = there.z - at.z;
+            float mapX = (float) (-dx * cos - dz * sin) * scale, mapY = (float) view.screenY(dx * sin - dz * cos, there.y - at.y) * scale, fit = view.markerFit(mapX, mapY, radius, round);
+            MapArt.fireball(pen, x + mapX * fit, y + mapY * fit, -way.x * cos - way.z * sin, view.screenY(way.x * sin - way.z * cos, way.y));
+        }
+        MapArt.self(pen, x, y, Math.toRadians(Mc.yaw()) - yaw);
+        pen.flush();
+        canvas.pop();
+    }
+
+    private void head(Canvas canvas, Mark mark, float x, float y, double above, boolean falling) {
+        int color = falling ? GONE : mark.color;
+        MapArt.headFrame(pen, x, y, color, mark.invisible);
+        pen.flush();
+        float half = MapArt.HEAD / 2;
+        for (int u = 8; u <= 40; u += 32) shape.picture(x - half, y - half, x + half, y + half, u / 64F, 8 / 64F, (u + 8) / 64F, 16 / 64F, -1);
+        canvas.draw(shape, Mc.skin(mark.player));
+        shape.clear();
+        MapArt.heightArrow(pen, x, y, above, color);
+    }
+
+    /** The map's outline on the screen with the places on the ring below its corners. */
+    private void place(TerrainCache cache, MapProjection view, float x, float y, float radius, boolean round, Vec3 at, double sin, double cos, double blocks) {
+        ground.clear();
         if (!round) {
-            canvas.fill(left - 2, top - 2, left + box + 2, top + box + 2, 0xFF202020);
-            canvas.fill(left - 1, top - 1, left + box + 1, top + box + 1, 0xFF3C3C3E);
+            for (int i = 0; i < 4; i++) corner(cache, view, x, y, i < 2 ? -radius : radius, i == 0 || i == 3 ? -radius : radius, at, sin, cos, blocks);
+            return;
         }
-        map.draw(canvas, left, top, box, box);
-        double cx = left + box / 2.0, cy = top + box / 2.0, scale = box / across, edge = box / 2.0 - 5;
-        for (AbstractClientPlayer p : Mc.others()) {
-            if (!p.isAlive() || !Outline.real(p)) continue;
-            Vec3 there = Mc.at(p, partial);
-            double dx = (there.x - at.x) * scale, dz = (there.z - at.z) * scale;
-            double x = dx * cos + dz * sin, y = dz * cos - dx * sin;
-            double out = round ? Math.hypot(x, y) / edge : Math.max(Math.abs(x), Math.abs(y)) / edge;
-            if (out > 1) {
-                x /= out;
-                y /= out;
-            }
-            head(canvas, p, cx + x, cy + y, there.y - at.y);
+        for (int i = MinimapCircle.SEGMENTS; i > 0; i -= 2) {
+            corner(cache, view, x, y, 0, 0, at, sin, cos, blocks);
+            for (int j = i; j >= i - 2; j--) corner(cache, view, x, y, MinimapCircle.x(j) * radius, MinimapCircle.y(j) * radius, at, sin, cos, blocks);
         }
-        canvas.push();
-        canvas.translate(cx, cy);
-        canvas.rotate(Math.toRadians(Mc.yaw() + 180) - turn);
-        for (int i = 0; i < 2; i++) { // dark edge, then cyan
-            double g = i == 0 ? 1.2 : 0;
-            int ink = i == 0 ? 0xFF10202A : 0xFF45E0FF;
-            for (int s = -1; s <= 1; s += 2) canvas.line(0, -4.5 - g, s * (3.4 + g), 3.6 + g, 2.4 + g, ink);
-            canvas.line(0, -3, 0, 1.8 + g, 3 + g, ink);
-        }
-        canvas.pop();
     }
 
-    private void head(Canvas canvas, AbstractClientPlayer p, double x, double y, double above) {
-        int team = Mc.teamColor(p), edge = 0xFF000000 | (team < 0 ? 0xFFFFFF : team);
-        canvas.push();
-        canvas.translate(x, y);
-        canvas.fill(-5, -5, 5, 5, 0xFF101010);
-        canvas.fill(-4, -4, 4, 4, edge);
-        canvas.image(Mc.skin(p), -3, -3, 6, 6, 8, 8, 8, 8, 64, 64);
-        canvas.image(Mc.skin(p), -3, -3, 6, 6, 40, 8, 8, 8, 64, 64);
-        if (Math.abs(above) > 3) {
-            int s = above > 0 ? -1 : 1;
-            for (int i = 0; i < 3; i++) canvas.fill(-i, s * (9 - i) - (s < 0 ? 0 : 1), i + 1, s * (9 - i) + (s < 0 ? 1 : 0), edge);
-        }
-        canvas.pop();
+    private void corner(TerrainCache cache, MapProjection view, float x, float y, float mapX, float mapY, Vec3 at, double sin, double cos, double blocks) {
+        ground.corner(x + mapX, y + mapY, cache.textureX(view, mapX, mapY, at.x, sin, cos, blocks), cache.textureY(view, mapX, mapY, at.z, sin, cos, blocks), -1);
     }
 
-    private void paint(Pixels map, Vec3 at, double across, double cos, double sin, boolean round) {
-        int n = map.width;
-        double per = across / n, half = n / 2.0;
-        for (int py = 0; py < n; py++) {
-            for (int px = 0; px < n; px++) {
-                double x = px + 0.5 - half, y = py + 0.5 - half;
-                int argb;
-                double r = round ? Math.sqrt(x * x + y * y) : 0;
-                if (r > half - 1) argb = 0;
-                else if (r > half - 4) argb = 0xFF3C3C3E;
-                else argb = ground((int) Math.floor(at.x + (x * cos - y * sin) * per), (int) Math.floor(at.z + (y * cos + x * sin) * per));
-                map.set(px, py, argb);
+    /** Without the shader: the ground from straight above, pixel by pixel. */
+    private void paint(Canvas canvas, TerrainCache cache, float x, float y, float radius, boolean round, Vec3 at, double sin, double cos, double blocks) {
+        if (plain == null) plain = new Pixels("map_plain", PLAIN, PLAIN);
+        int[] colors = cache.surfaceSheet().data();
+        int mask = TerrainCache.SIZE - 1;
+        float per = 2 * radius / PLAIN;
+        float startX = cache.textureX(MapProjection.FLAT, 0, 0, at.x, sin, cos, blocks), startY = cache.textureY(MapProjection.FLAT, 0, 0, at.z, sin, cos, blocks);
+        float step = (float) (blocks / cache.blocksPerSample) * per, stepSin = (float) sin * step, stepCos = (float) cos * step;
+        for (int py = 0; py < PLAIN; py++) {
+            for (int px = 0; px < PLAIN; px++) {
+                float mx = px + 0.5F - PLAIN / 2F, my = py + 0.5F - PLAIN / 2F;
+                boolean out = round && mx * mx + my * my > PLAIN * PLAIN / 4F;
+                int tx = (int) Math.floor(startX - stepCos * mx + stepSin * my) & mask, ty = (int) Math.floor(startY - stepSin * mx - stepCos * my) & mask;
+                plain.set(px, py, out ? 0 : 0xF0000000 | colors[ty * TerrainCache.SIZE + tx] & 0xFFFFFF);
             }
         }
-        map.upload();
+        plain.upload();
+        shape.picture(x - radius, y - radius, x + radius, y + radius, 0, 0, 1, 1, -1);
+        canvas.draw(shape, plain.id);
+        shape.clear();
     }
 }

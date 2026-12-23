@@ -9,7 +9,8 @@ Sodium often moves on before Iris does. Where the newest Sodium leaves Iris out,
 taken instead, if no other mod is lost that way.
 Only names, addresses and hashes are kept: the launcher downloads the files on the first start of a version,
 because their licenses are why they are not in the package. "id" is the mod's own Fabric id, by which the launcher
-recognizes a copy the player added; "needs" are the mods in the list it cannot start without.
+recognizes a copy the player added; "needs" are the mods in the list it cannot start without, "without" those it cannot
+run beside. "system" is there when only one system gets the mod (package.py leaves it out for the others).
 """
 import argparse
 import concurrent.futures as cf
@@ -226,11 +227,12 @@ class Choice:
 
 
 def choices(text):
-    """Lines of names, and the versions each line is left out on."""
+    """Lines of names, the versions each line is left out on, and what else is written about it: system and without."""
     for line in text.splitlines():
         words = line.split("#")[0].split()
         if words:
-            yield [w for w in words if not w.startswith("!")], {w[1:] for w in words if w.startswith("!")}
+            system, without = [w[1:] for w in words if w[0] == "@"], [w[1:] for w in words if w[0] == "~"]
+            yield [w for w in words if w[0] not in "!@~"], {w[1:] for w in words if w[0] == "!"}, {**({"system": system[0]} if system else {}), **({"without": without} if without else {})}
 
 
 def pick(version, pin, wanted, modrinth):
@@ -238,7 +240,7 @@ def pick(version, pin, wanted, modrinth):
     choice, left = choose(version, pin, wanted, modrinth)
     have = {mod["id"] for mod in choice.mods}
     for name, other in LEADS.items():
-        if name in choice.projects.values() or other not in choice.projects.values() or not any(name in names and version not in without for names, without in wanted):
+        if name in choice.projects.values() or other not in choice.projects.values() or not any(name in names and version not in without for names, without, _ in wanted):
             continue
         project = modrinth.project(other)["id"]
         for build in ordered(modrinth, project, version)[:2 * TRIES]:
@@ -250,14 +252,17 @@ def pick(version, pin, wanted, modrinth):
 
 def choose(version, pin, wanted, modrinth, fixed=None):
     choice, left = Choice(version, pin, modrinth, fixed), []
-    for names, without in wanted:
+    for names, without, more in wanted:
         if version in without:
             left.append(f"{names[0]}: left out by the list")
             continue
         reasons = []
         for name in names:
+            before = len(choice.mods)
             why = choice.add(name)
             if not why:
+                for mod in choice.mods[before:]:
+                    mod.update(more)
                 break
             reasons.append(f"{name}: {why}")
         else:

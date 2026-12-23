@@ -163,6 +163,10 @@ public final class OverlayColorResolver {
             this.blue = blue;
         }
 
+        int argb() {
+            return 0xFF000000 | Math.round(red * 255) << 16 | Math.round(green * 255) << 8 | Math.round(blue * 255);
+        }
+
         public Color darker() {
             return darker(0.62F);
         }

@@ -14,7 +14,7 @@ interface ShaderEngine {
 
     File gameFolder();
 
-    /** What draws now: opengl or vulkan, zink on 1.8.9, apple or metal on a Mac. */
+    /** What draws now: opengl or vulkan, zink on 1.8.9, and on a Mac apple for Apple's OpenGL, vulkan or metal. */
     String renderer();
 
     /** The pack chosen, by file name, or empty. */

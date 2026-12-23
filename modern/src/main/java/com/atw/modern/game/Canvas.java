@@ -395,6 +395,120 @@ public class Canvas {
         //#endif
     }
 
+    //#if MC < 11700
+    /** The ground of the angled map. The shape holds places on its ring, in texels. */
+    void diorama(Batch batch, com.atw.optimalzone.map.DioramaShader shader, com.atw.optimalzone.map.TerrainCache cache, com.atw.optimalzone.map.MapProjection view,
+            double x, double feet, double z, float partial, double sin, double cos) {
+        var textures = Minecraft.getInstance().getTextureManager();
+        textures.bind((ResourceLocation) ((Sheet) cache.spanSheet()).id());
+        int under = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL11.GL_TEXTURE_BINDING_2D);
+        // The game keeps its own notes on what each texture unit holds, so unit 1 gets back what it had.
+        org.lwjgl.opengl.GL13.glActiveTexture(org.lwjgl.opengl.GL13.GL_TEXTURE1);
+        int before = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL11.GL_TEXTURE_BINDING_2D);
+        boolean on = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_TEXTURE_2D);
+        org.lwjgl.opengl.GL13.glActiveTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0);
+        textures.bind((ResourceLocation) ((Sheet) cache.surfaceSheet()).id());
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.color4f(1, 1, 1, 1);
+        RenderSystem.disableAlphaTest();
+        RenderSystem.disableCull();
+        if (shader.begin(cache, under, view, x, feet, z, partial, sin, cos)) {
+            try {
+                var pose = g.last().pose();
+                BufferBuilder out = Tesselator.getInstance().getBuilder();
+                out.begin(7, DefaultVertexFormat.POSITION_TEX);
+                for (int i = 0; i < batch.corners; i++) out.vertex(pose, batch.at[4 * i], batch.at[4 * i + 1], 0).uv(batch.at[4 * i + 2] / 256, batch.at[4 * i + 3] / 256).endVertex();
+                out.end();
+                BufferUploader.end(out);
+            } finally {
+                shader.end();
+            }
+        }
+        org.lwjgl.opengl.GL13.glActiveTexture(org.lwjgl.opengl.GL13.GL_TEXTURE1);
+        org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, before);
+        if (on) org.lwjgl.opengl.GL11.glEnable(org.lwjgl.opengl.GL11.GL_TEXTURE_2D);
+        org.lwjgl.opengl.GL13.glActiveTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0);
+        RenderSystem.enableCull();
+        RenderSystem.enableAlphaTest();
+    }
+    //#else
+    /** The ground of the angled map from its three textures. The shape holds places on its ring, in texels. */
+    void diorama(Batch batch, Object columns, Object spans, Object numbers) {
+        //#if MC >= 12106
+        var textures = Minecraft.getInstance().getTextureManager();
+        //#if MC >= 260400
+        var nearest = com.mojang.blaze3d.systems.RenderSystem.getSamplerCache().getRepeat(com.mojang.renderpearl.api.textures.FilterMode.NEAREST);
+        TextureSetup all = new TextureSetup(textures.getTexture((Identifier) columns).textureView(), textures.getTexture((Identifier) spans).textureView(),
+                textures.getTexture((Identifier) numbers).textureView(), nearest, nearest, nearest);
+        //#elif MC >= 12111
+        //#if MC >= 260300
+        var nearest = com.mojang.blaze3d.systems.RenderSystem.getSamplerCache().getRepeat(com.mojang.renderpearl.api.textures.FilterMode.NEAREST);
+        //#else
+        var nearest = com.mojang.blaze3d.systems.RenderSystem.getSamplerCache().getRepeat(com.mojang.blaze3d.textures.FilterMode.NEAREST);
+        //#endif
+        TextureSetup all = new TextureSetup(textures.getTexture((Identifier) columns).getTextureView(), textures.getTexture((Identifier) spans).getTextureView(),
+                textures.getTexture((Identifier) numbers).getTextureView(), nearest, nearest, nearest);
+        //#else
+        TextureSetup all = new TextureSetup(textures.getTexture((ResourceLocation) columns).getTextureView(), textures.getTexture((ResourceLocation) spans).getTextureView(),
+                textures.getTexture((ResourceLocation) numbers).getTextureView());
+        //#endif
+        Shape shape = new Shape(batch, new org.joml.Matrix3x2f(g.pose()), all, area(), true);
+        if (shape.bounds() == null) return;
+        //#if MC >= 260100
+        ((com.atw.modern.mixin.GuiStateAccess) (Object) g).atw$state().addGuiElement(shape);
+        //#else
+        ((com.atw.modern.mixin.GuiStateAccess) (Object) g).atw$state().submitGuiElement(shape);
+        //#endif
+        //#elif MC >= 12105
+        // As one of the interface's own layers: Lunar draws those into a picture it shows for several frames, and the map belongs in there.
+        g.drawSpecial(source -> {
+            var out = source.getBuffer(Diorama.layer(columns, spans, numbers));
+            var pose = g.pose().last().pose();
+            for (int i = 0; i < batch.corners; i++) out.addVertex(pose, batch.at[4 * i], batch.at[4 * i + 1], 0).setUv(batch.at[4 * i + 2], batch.at[4 * i + 3]).setColor(-1);
+        });
+        //#else
+        //#if MC >= 12000
+        g.flush();
+        var pose = g.pose().last().pose();
+        //#else
+        var pose = g.last().pose();
+        //#endif
+        //#if MC >= 12100
+        var out = com.mojang.blaze3d.vertex.Tesselator.getInstance().begin(com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX_COLOR);
+        for (int i = 0; i < batch.corners; i++) out.addVertex(pose, batch.at[4 * i], batch.at[4 * i + 1], 0).setUv(batch.at[4 * i + 2], batch.at[4 * i + 3]).setColor(-1);
+        //#else
+        BufferBuilder out = Tesselator.getInstance().getBuilder();
+        out.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        for (int i = 0; i < batch.corners; i++) out.vertex(pose, batch.at[4 * i], batch.at[4 * i + 1], 0).uv(batch.at[4 * i + 2], batch.at[4 * i + 3]).color(255, 255, 255, 255).endVertex();
+        //#endif
+        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+        com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+        com.mojang.blaze3d.systems.RenderSystem.disableCull();
+        com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1, 1, 1, 1);
+        //#if MC >= 12102
+        com.mojang.blaze3d.systems.RenderSystem.setShader(Diorama.program);
+        //#else
+        com.mojang.blaze3d.systems.RenderSystem.setShader(() -> Diorama.program);
+        //#endif
+        com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(0, (ResourceLocation) columns);
+        com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(1, (ResourceLocation) spans);
+        com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(2, (ResourceLocation) numbers);
+        //#if MC >= 12102
+        com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(out.buildOrThrow());
+        //#elif MC >= 12100
+        BufferUploader.drawWithShader(out.buildOrThrow());
+        //#elif MC >= 11900
+        BufferUploader.drawWithShader(out.end());
+        //#else
+        out.end();
+        BufferUploader.end(out);
+        //#endif
+        com.mojang.blaze3d.systems.RenderSystem.enableCull();
+        //#endif
+    }
+    //#endif
+
     /** Softens everything drawn so far, with the game's own blur. False on versions without one. */
     public boolean blur() {
         //#if MC >= 12106

@@ -1,6 +1,7 @@
 # The speed mods every version starts with, in order of importance. speedmods.py turns this into speedmods.json.
 # One mod per line, by its Modrinth name. Several names on a line: the first that exists for the version.
 # "!1.21.11" at the end of a line leaves the mod out on that version; say why in a comment above it.
+# "@darwin/arm64" keeps the mod to one system (systems.py), and "~iris" names a mod it cannot run beside.
 sodium
 lithium
 immediatelyfast
@@ -24,3 +25,6 @@ iris
 indium !1.16.5
 continuity
 entitytexturefeatures
+# Draws with Metal instead of OpenGL or Vulkan, which is what makes the Mac fast (docs/VERSIONS.md). Iris ends the game on a
+# renderer it does not know, so the launcher lets one of the two wait (src/core/mods/gamemods.cpp).
+pure-metal @darwin/arm64 ~iris

@@ -1,6 +1,8 @@
 package com.atw.optimalzone.render;
 
 import com.atw.optimalzone.OptimalZoneMod;
+import com.atw.optimalzone.map.MapZoom;
+import com.atw.optimalzone.map.MinimapCircle;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.multiplayer.WorldClient;
