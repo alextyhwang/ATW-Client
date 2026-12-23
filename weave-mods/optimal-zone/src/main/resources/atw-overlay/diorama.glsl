@@ -50,6 +50,8 @@ vec4 diorama(vec2 origin, vec2 towardCamera, vec4 elevation, vec3 ring, vec3 cut
         float top = height * elevation.y;
         if (upper > 0.0 && top >= leave) {
             float below = top - entry;
+            // Beside unknown places the ground is only cut off, not a cliff, so its side fades out instead of reaching down to bedrock.
+            if (unknown && below > 14.4 * elevation.y) break;
             // Top faces and the first block of a wall need no second fetch.
             if (below > elevation.y) {
                 vec4 span = floor(spanAt(cell) * 255.0 + 0.5);
@@ -78,7 +80,6 @@ vec4 diorama(vec2 origin, vec2 towardCamera, vec4 elevation, vec3 ring, vec3 cut
             }
             if (top >= leave) {
                 vec3 color = column.rgb * (below > 0.0001 ? light : 1.0);
-                // There the ground is only cut off, not a cliff, so its side fades out instead of reaching down to bedrock.
                 if (unknown) color = mix(color, vec3(24.0, 24.0, 32.0) / 255.0, clamp(below / (9.0 * elevation.y) - 0.6, 0.0, 1.0));
                 return vec4(color, 240.0 / 255.0);
             }
@@ -91,6 +92,7 @@ vec4 diorama(vec2 origin, vec2 towardCamera, vec4 elevation, vec3 ring, vec3 cut
         cell += crossed * stepDir;
         edge += crossed * stride;
     }
+    if (unknown) return vec4(24.0 / 255.0, 24.0 / 255.0, 32.0 / 255.0, 240.0 / 255.0);
     if (any(greaterThan(abs(origin - ring.xy), vec2(ring.z)))) ground = vec4(1.0);
     return vec4(ground.a == 0.0 ? ground.rgb : vec3(16.0, 16.0, 24.0) / 255.0, 240.0 / 255.0);
 }
