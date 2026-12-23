@@ -6,7 +6,7 @@
 #
 # Ubuntu 22.04, because programs built there start with glibc 2.34 (src/util/olderglibc.h), which Lunar's own files need as well.
 set -euo pipefail
-B=$(realpath -m "$1"); mkdir -p "$B"/{dl/debs/partial,root,qt,home,libraries}; cd "$B/dl"
+HERE=$(dirname "$(realpath "$0")"); B=$(realpath -m "$1"); mkdir -p "$B"/{dl/debs/partial,root,qt,home,libraries}; cd "$B/dl"
 UBUNTU=https://cdimage.ubuntu.com/ubuntu-base/releases/22.04/release BASE=ubuntu-base-22.04.5-base-amd64.tar.gz
 QT=https://download.qt.io/online/qtsdkrepository/linux_x64/desktop/qt6_683/qt6_683/qt.qt6.683.linux_gcc_64/6.8.3-0-202503201345
 
@@ -47,7 +47,8 @@ fi
 
 # The package's small libraries need one another, so each looks beside itself first.
 libs="$B/root/usr/lib/x86_64-linux-gnu"
-for name in $(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import create_linux_package as p; print(*p.SMALL)' "$(dirname "$(realpath "$0")")/.."); do
+names=$(python3 -B -c 'import sys; sys.path.insert(0, sys.argv[1]); import create_linux_package as p; print(*p.SMALL)' "$HERE/..")
+for name in $names; do
   cp -L "$libs/$name" "$B/libraries/$name"; "$B/in.sh" patchelf --set-rpath '$ORIGIN' "$B/libraries/$name"
 done
 cp "$B/root/usr/bin/xrandr" "$B/libraries/"; "$B/in.sh" patchelf --set-rpath '$ORIGIN/../lib' "$B/libraries/xrandr"
