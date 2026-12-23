@@ -14,12 +14,13 @@ OLD = {"GAME": "net.minecraft.class_310", "TICK": "method_1574", "PLAYER": "net.
 NEW = {"GAME": "net.minecraft.client.Minecraft", "TICK": "tick", "PLAYER": "net.minecraft.client.player.LocalPlayer", "PLAYER_TICK": "tick"}
 # name: (package with the code, entry class, mixin class, what it depends on)
 MODS = {
-    "start": ("start", "Start", None, {}),
+    "entry": ("entry", "Entry", None, {}),
+    "start": ("start", None, "StartMixin", {}),
     "mixin": ("mixins", None, "TickMixin", {}),
     "misfit": ("misfit", None, "GoneMixin", {}),
     "library": (None, None, None, {"atw-crash-missing": "*"}),
     "version": (None, None, None, {"minecraft": "1.20.1"}),
-    "java": ("start", "Start", None, {}),
+    "java": ("newer", None, "StartMixin", {}),
     "world": ("world", None, "PlayerMixin", {}),
     "memory": ("memory", None, "FullMixin", {}),
     "stop": ("stop", "Stop", None, {}),
@@ -55,16 +56,15 @@ def fabric(version, out, class_path):
         for name, (package, entry, mixin, depends) in MODS.items():
             entries = {}
             if package:
-                for file in Path(classes, "atwcrash", package).glob("*.class"):
+                for file in Path(classes, "atwcrash", "start" if name == "java" else package).glob("*.class"):
                     data = file.read_bytes()
-                    to = package
-                    if name == "java":      # a class file of Java 99, in a package of its own
-                        data = (data[:6] + (143).to_bytes(2, "big") + data[8:]).replace(b"atwcrash/start", b"atwcrash/newer")
-                        to = "newer"
-                    entries[f"atwcrash/{to}/{file.name}"] = data
+                    if name == "java":      # the same mod in a package of its own; one class is for Java 99
+                        data = data.replace(b"atwcrash/start", b"atwcrash/newer")
+                        data = data if "Mixin" in file.name else data[:6] + (143).to_bytes(2, "big") + data[8:]
+                    entries[f"atwcrash/{package}/{file.name}"] = data
             about = {"schemaVersion": 1, "id": f"atw-crash-{name}", "version": "1.0.0", "name": f"Crash Test {name.capitalize()}", "environment": "client", "depends": depends}
             if entry:
-                about["entrypoints"] = {"client": [f"atwcrash.{'newer' if name == 'java' else package}.{entry}"]}
+                about["entrypoints"] = {"client": [f"atwcrash.{package}.{entry}"]}
             if mixin:
                 config = f"atw-crash-{name}.mixins.json"
                 about["mixins"] = [config]

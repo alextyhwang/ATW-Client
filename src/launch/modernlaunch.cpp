@@ -169,8 +169,14 @@ bool OfflineLauncher::launchModern(const Account& account) {
     for (const QString& folder : {gameDir, home, temp, logs, home + QStringLiteral("/AppData/Roaming"), home + QStringLiteral("/AppData/Local")})
         if (problem.isEmpty() && !QDir().mkpath(folder))
             problem = QStringLiteral("Extract ATW into a writable folder. Cannot create: ") + folder;
+    // With ATW's mods only the game looks into a folder of its own, so the player's stays as it is.
+    const QString mods = onlyOurs ? FS::combinePaths(temp, QStringLiteral("atw-mods-only")) : FS::combinePaths(gameDir, QStringLiteral("mods"));
+    if (onlyOurs)
+        for (const QFileInfo& other : QDir(mods).entryInfoList({QStringLiteral("*.jar")}, QDir::Files))
+            if (!version.mods.contains(other.fileName()))
+                QFile::remove(other.filePath());
     if (problem.isEmpty())
-        placeMods(version, FS::combinePaths(gameDir, QStringLiteral("mods")), &problem);
+        placeMods(version, mods, &problem);
     const QString bin = FS::combinePaths(root, version.java, QStringLiteral("bin"));
     QString java = FS::combinePaths(bin, QStringLiteral("ATW Client.exe"));
     if (!QFileInfo::exists(java))
@@ -195,10 +201,14 @@ bool OfflineLauncher::launchModern(const Account& account) {
          << "-Dlunar.dataDir=" + lunar << "-Djava.library.path=" + natives
          << "-Duser.home=" + home << "-Djava.io.tmpdir=" + temp
          << QStringLiteral("-Dichor.usingIsolatedProfiles=true") << QStringLiteral("-Dichor.fabric.versionedModDirs=false")
-         << "-Dichor.fabric.localModPath=" + FS::combinePaths(gameDir, QStringLiteral("mods"))
+         << "-Dichor.fabric.localModPath=" + mods
          << "-Datw.theme.file=" + FS::combinePaths(root, QStringLiteral("config/theme.json"))
          << "-Datw.launcher=" + QCoreApplication::applicationFilePath();
-    args << ClassArchive::arguments(version);
+    // The kept classes belong to the usual mods and would have to be made again after this one start.
+    if (onlyOurs)
+        args << QStringLiteral("-Datw.classCache=false");
+    else
+        args << ClassArchive::arguments(version);
     const QString menu = GameVersions::menuDirectory(version);
     // Lunar frees Minecraft's vertex buffers itself; ModernFix's repair for leaked ones would free them again and crash.
     args << "-Datw.ui=" + menu << "-Datw.lunar.registry=" + version.registry

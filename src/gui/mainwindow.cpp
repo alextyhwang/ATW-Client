@@ -520,6 +520,9 @@ void MainWindow::pollHandoff() {
         // The closing animation ends on this button, so it says LAUNCH again by then.
         if (LaunchShow::supported() && LaunchShow::has("quit"))
             launchButton->setMode(LaunchButton::Mode::Launch);
+        // A question covers the start, or the game stopped and crash help may start it again.
+        if (!launchShow && LaunchShow::supported() && LaunchShow::has("stop"))
+            showPending = true;
         if (!launchShow && LaunchShow::supported() && LaunchShow::has("go") && !LaunchShow::has("drawn") && showPending) {
             showPending = false;
             playShow(globalFrame());

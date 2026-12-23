@@ -13,7 +13,8 @@ It needs a JDK 17 or newer (`JAVA_HOME` or `javac` on the PATH) and writes one j
 
 | Jar | What it does | What crash help should say |
 | --- | --- | --- |
-| `crash-start` | throws while it starts | Crash Test Start |
+| `crash-start` | throws while the game starts | Crash Test Start |
+| `crash-entry` | throws in Fabric's entry point | nothing: Lunar logs it and starts without the mod |
 | `crash-mixin` | throws inside its mixin | Crash Test Mixin |
 | `crash-misfit` | its mixin does not find its place | does not seem to fit this Minecraft |
 | `crash-library` | needs a mod that is not there | needs the mod atw-crash-missing |
