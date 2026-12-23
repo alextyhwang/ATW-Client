@@ -1,0 +1,182 @@
+expect Mod atw-crash-mixin
+ATW Client crash report
+
+Minecraft: 1.16.5
+System: windows 10.0.22631
+Ended after 0 min 30 s with code -1 (0xffffffff)
+Said: It was probably Crash Test Mixin.
+Because of: net.minecraft.class_310.handler_atw-crash-mixin$broken
+
+==== Crash report ====
+---- Minecraft Crash Report ----
+// You should try our sister game, Minceraft!
+
+Time: 2026-12-23 02:32
+Description: Unexpected error
+
+java.lang.IllegalStateException: Crash test: a mixin that fails
+	at Genesis//net.minecraft.class_310.handler_atw-crash-mixin$broken(SourceFile:27514)
+	at Genesis//net.minecraft.class_310.method_1574(SourceFile)
+	at Genesis//net.minecraft.class_310.method_1523(SourceFile:1021)
+	at Genesis//net.minecraft.class_310.method_1514(SourceFile:681)
+	at Genesis//net.minecraft.client.main.Main.main(SourceFile:215)
+	at java.base@17.0.21.1/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base@17.0.21.1/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(Unknown Source)
+	at java.base@17.0.21.1/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(Unknown Source)
+	at java.base@17.0.21.1/java.lang.reflect.Method.invoke(Unknown Source)
+	at com.moonsworth.lunar.genesis.ClientGameBootstrap.apply(Unknown Source)
+	at java.base@17.0.21.1/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base@17.0.21.1/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(Unknown Source)
+	at java.base@17.0.21.1/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(Unknown Source)
+	at java.base@17.0.21.1/java.lang.reflect.Method.invoke(Unknown Source)
+	at app//com.moonsworth.lunar.genesis.fxpdlibjqxiths.twfbsxjaquaxfc(Unknown Source)
+	at app//com.moonsworth.lunar.genesis.Genesis.run(Unknown Source)
+	at app//com.moonsworth.lunar.genesis.Genesis.main(Unknown Source)
+
+
+A detailed walkthrough of the error, its code path and all known details is as follows:
+---------------------------------------------------------------------------------------
+
+-- System Details --
+Details:
+	Minecraft Version: 1.16.5
+	Minecraft Version ID: 1.16.5
+	Operating System: Windows 11 (amd64) version 10.0
+	Java Version: 17.0.21.1, Azul Systems, Inc.
+	Java VM Version: OpenJDK 64-Bit Server VM (mixed mode, sharing), Azul Systems, Inc.
+	Memory: 673069560 bytes (641 MB) / 1881145344 bytes (1794 MB) up to 3221225472 bytes (3072 MB)
+	CPUs: 16
+	JVM Flags: <removed>
+	Fabric Mods:
+		atw: ATW Client 0.1.0
+		atw-crash-mixin: Crash Test Mixin 1.0.0
+		atw-look: ATW Client look 0.1.0
+		entity_texture_features: Entity Texture Features 4.3.1
+		entityculling: EntityCulling-Fabric 1.5.2
+		fabric: Fabric API 0.42.0+1.16
+		fabric-api-base: Fabric API Base 0.4.0+3cc0f0907d
+		fabric-api-lookup-api-v1: Fabric API Lookup API (v1) 1.3.1+3cc0f0907d
+		fabric-biome-api-v1: Fabric Biome API (v1) 3.1.13+3cc0f0907d
+		fabric-blockrenderlayer-v1: Fabric BlockRenderLayer Registration (v1) 1.1.6+3cc0f0907d
+		fabric-command-api-v1: Fabric Command API (v1) 1.1.3+3cc0f0907d
+		fabric-commands-v0: Fabric Commands (v0) 0.2.3+3cc0f0907d
+		fabric-containers-v0: Fabric Containers (v0) 0.1.12+3cc0f0907d
+		fabric-content-registries-v0: Fabric Content Registries (v0) 0.2.5+3cc0f0907d
+		fabric-crash-report-info-v1: Fabric Crash Report Info (v1) 0.1.4+3cc0f0907d
+		fabric-dimensions-v1: Fabric Dimensions API (v1) 2.0.8+3cc0f0907d
+		fabric-entity-events-v1: Fabric Entity Events (v1) 1.2.4+3cc0f0907d
+		fabric-events-interaction-v0: Fabric Events Interaction (v0) 0.4.5+3cc0f0907d
+		fabric-events-lifecycle-v0: Fabric Events Lifecycle (v0) 0.2.2+3cc0f0907d
+		fabric-game-rule-api-v1: Fabric Game Rule API (v1) 1.0.7+3cc0f0907d
+		fabric-item-api-v1: Fabric Item API (v1) 1.2.2+3cc0f0907d
+		fabric-item-groups-v0: Fabric Item Groups (v0) 0.3.1+3cc0f0907d
+		fabric-key-binding-api-v1: Fabric Key Binding API (v1) 1.0.5+3cc0f0907d
+		fabric-keybindings-v0: Fabric Key Bindings (v0) 0.2.2+3cc0f0907d
+		fabric-lifecycle-events-v1: Fabric Lifecycle Events (v1) 1.2.2+3cc0f0907d
+		fabric-loot-tables-v1: Fabric Loot Tables (v1) 1.0.3+3cc0f0907d
+		fabric-mining-levels-v0: Fabric Mining Levels (v0) 0.1.4+3cc0f0907d
+		fabric-models-v0: Fabric Models (v0) 0.3.1+3cc0f0907d
+		fabric-networking-api-v1: Fabric Networking API (v1) 1.0.5+3cc0f0907d
+		fabric-networking-blockentity-v0: Fabric Networking Block Entity (v0) 0.2.9+3cc0f0907d
+		fabric-networking-v0: Fabric Networking (v0) 0.3.3+3cc0f0907d
+		fabric-object-builder-api-v1: Fabric Object Builder API (v1) 1.9.6+3cc0f0907d
+		fabric-object-builders-v0: Fabric Object Builders (v0) 0.7.3+3cc0f0907d
+		fabric-particles-v1: Fabric Particles (v1) 0.2.5+3cc0f0907d
+		fabric-registry-sync-v0: Fabric Registry Sync (v0) 0.7.6+3cc0f0907d
+		fabric-renderer-api-v1: Fabric Renderer API (v1) 0.4.5+3cc0f0907d
+		fabric-renderer-indigo: Fabric Renderer - Indigo 0.4.5+3cc0f0907d
+		fabric-renderer-registries-v1: Fabric Renderer Registries (v1) 2.3.1+3cc0f0907d
+		fabric-rendering-data-attachment-v1: Fabric Rendering Data Attachment (v1) 0.1.6+3cc0f0907d
+		fabric-rendering-fluids-v1: Fabric Rendering Fluids (v1) 0.1.15+3cc0f0907d
+		fabric-rendering-v0: Fabric Rendering (v0) 1.1.3+3cc0f0907d
+		fabric-rendering-v1: Fabric Rendering (v1) 1.6.1+3cc0f0907d
+		fabric-resource-loader-v0: Fabric Resource Loader (v0) 0.4.8+3cc0f0907d
+		fabric-screen-api-v1: Fabric Screen API (v1) 1.0.1+3cc0f0907d
+		fabric-screen-handler-api-v1: Fabric Screen Handler API (v1) 1.1.6+3cc0f0907d
+		fabric-structure-api-v1: Fabric Structure API (v1) 1.1.12+3cc0f0907d
+		fabric-tag-extensions-v0: Fabric Tag Extensions (v0) 1.1.2+3cc0f0907d
+		fabric-textures-v0: Fabric Textures (v0) 1.0.7+3cc0f0907d
+		fabric-tool-attribute-api-v1: Fabric Tool Attribute API (v1) 1.2.8+3cc0f0907d
+		fabric-transfer-api-v1: Fabric Transfer API (v1) 1.5.0+3cc0f0907d
+		fabricloader: fabricloader 0.20.1
+		ferritecore: FerriteCore 2.1.1
+		ichor: ichor 0.0.0
+		io_github_douira_glsl-transformer: glsl-transformer 1.0.1
+		iris: Iris 1.4.5
+		java: OpenJDK 64-Bit Server VM 17
+		krypton: Krypton 0.1.2
+		lazydfu: LazyDFU 0.1.2
+		lithium: Lithium 0.6.6
+		minecraft: Minecraft 1.16.5
+		mixinextras: mixinextras 0.5.5
+		modernfix: ModernFix 5.18.0+mc1.16.5
+		org_anarres_jcpp: jcpp 1.4.14
+		org_antlr_antlr4-runtime: antlr4-runtime 4.10.1
+		org_apache_httpcomponents_httpmime: httpmime 4.5.10
+		org_slf4j_slf4j-api: slf4j-api 1.7.12
+		phosphor: Phosphor 0.8.0
+		sodium: Sodium 0.2.0+build.4
+	Loaded Shaderpack: (off)
+	NEC status: No NEC detected
+	Launched Version: 1.16.5
+	Backend library: LWJGL version 3.2.3 build 13
+	Backend API: NVIDIA GeForce RTX 4070/PCIe/SSE2 GL version 4.6.0 NVIDIA 596.49, NVIDIA Corporation
+	GL Caps: Using framebuffer using OpenGL 3.0
+	Using VBOs: Yes
+	Is Modded: Definitely; Client brand changed to 'lunarclient:v2.23.43-2651,fabric'
+	Type: Client (map_client.txt)
+	Graphics mode: fancy
+	Resource Packs: file/!        §b§lATW's Pack §6[§f16x§6].zip
+	Current Language: English (US)
+	CPU: 16x AMD Ryzen 7 7800X3D 8-Core Processor
+
+==== Errors ====
+java.lang.NullPointerException: Cannot invoke "com.google.gson.JsonElement.getAsJsonArray()" because the return value of "com.google.gson.JsonObject.get(String)" is null
+	at Genesis//com.moonsworth.lunar.client.fezrnkshcocqyz.szvjcqnpruxbxx.tujyiuzyozflqx.registerFromJson(Unknown Source)
+	at Genesis//net.minecraft.client.main.Main.wrapOperation$cap000$lunar$main$parse(SourceFile:1116)
+	at Genesis//net.minecraft.client.main.Main.mixinextras$bridge$wrapOperation$cap000$lunar$main$parse$16(SourceFile)
+	at Genesis//net.minecraft.client.main.Main.wrapOperation$cjh000$lunar$addEmojiPack(SourceFile:2036)
+	at Genesis//net.minecraft.client.main.Main.main(SourceFile:79)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(Unknown Source)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(Unknown Source)
+	at java.base/java.lang.reflect.Method.invoke(Unknown Source)
+	at com.moonsworth.lunar.genesis.ClientGameBootstrap.apply(Unknown Source)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(Unknown Source)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(Unknown Source)
+	at java.base/java.lang.reflect.Method.invoke(Unknown Source)
+	at com.moonsworth.lunar.genesis.fxpdlibjqxiths.twfbsxjaquaxfc(Unknown Source)
+	at com.moonsworth.lunar.genesis.Genesis.run(Unknown Source)
+	at com.moonsworth.lunar.genesis.Genesis.main(Unknown Source)
+SLF4J(W): No SLF4J providers were found.
+SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+SLF4J(W): Class path contains SLF4J bindings targeting slf4j-api versions 1.7.x or earlier.
+SLF4J(W): Ignoring binding found at [jar:file:/<ATW>/data/home/<user>/Roaming/.minecraft/libraries/org/apache/logging/log4j/log4j-slf4j-impl/2.22.1/log4j-slf4j-impl-2.22.1.jar!/org/slf4j/impl/StaticLoggerBinder.class]
+SLF4J(W): See https://www.slf4j.org/codes.html#ignoredBindings for an explanation.
+AL lib: (EE) alc_cleanup: 1 device not closed
+[Launcher] Java process exited with code -1
+[Launcher] The game stopped with code 0xffffffff. Said: It was probably Crash Test Mixin.
+
+==== End of the log ====
+		org_antlr_antlr4-runtime: antlr4-runtime 4.10.1
+		org_apache_httpcomponents_httpmime: httpmime 4.5.10
+		org_slf4j_slf4j-api: slf4j-api 1.7.12
+		phosphor: Phosphor 0.8.0
+		sodium: Sodium 0.2.0+build.4
+	Loaded Shaderpack: (off)
+	NEC status: No NEC detected
+	Launched Version: 1.16.5
+	Backend library: LWJGL version 3.2.3 build 13
+	Backend API: NVIDIA GeForce RTX 4070/PCIe/SSE2 GL version 4.6.0 NVIDIA 596.49, NVIDIA Corporation
+	GL Caps: Using framebuffer using OpenGL 3.0
+	Using VBOs: Yes
+	Is Modded: Definitely; Client brand changed to 'lunarclient:v2.23.43-2651,fabric'
+	Type: Client (map_client.txt)
+	Graphics mode: fancy
+	Resource Packs: file/!        §b§lATW's Pack §6[§f16x§6].zip
+	Current Language: English (US)
+	CPU: 16x AMD Ryzen 7 7800X3D 8-Core Processor
+#@!@# Game crashed! Crash report saved to: #@!@# <ATW>\data\games\1.16.5\crash-reports\crash-2026-12-23_02.32.20-client.txt
+[02:31:55] [WARN] [FabricLoader/]: Inconsistent game execution directories: engine says <ATW>\data\games\1.16.5, while initializer says <ATW>\data\lunar\offline\multiver...

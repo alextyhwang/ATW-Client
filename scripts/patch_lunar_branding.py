@@ -16,7 +16,9 @@ import zipfile
 from PIL import Image
 
 
-RUNTIME_JARS = ("lunar.jar", "legacy-0.1.0-SNAPSHOT-all.jar", "modern-0.1.0-SNAPSHOT-all.jar", "lunar-lang.jar")
+RUNTIME_JARS = ("lunar.jar", "legacy-0.1.0-SNAPSHOT-all.jar", "modern-0.1.0-SNAPSHOT-all.jar", "lunar-lang.jar",
+                # The Lunar of the newer versions names its two halves differently.
+                "legacy-0.1.0-SNAPSHOT-all-nomappings.jar", "modern-0.1.0-SNAPSHOT-all-nomappings.jar")
 
 
 def display_text(value):
@@ -61,8 +63,18 @@ def rebrand_class(data, split_label=False):
     return bytes(out), changed
 
 
+def logo_png(icon, size, empty=False):
+    """Also draws the pictures modern/build.py packs for the newer versions."""
+    canvas = Image.new("RGBA", size)
+    if not empty:
+        fitted=icon.copy(); fitted.thumbnail(size, Image.Resampling.LANCZOS)
+        canvas.alpha_composite(fitted, ((size[0]-fitted.width)//2,(size[1]-fitted.height)//2))
+    stream=io.BytesIO(); canvas.save(stream, "PNG")
+    return stream.getvalue()
+
+
 def patch(jar, resources):
-    icon = Image.open(resources / "branding/atw.png").convert("RGBA")
+    icon = Image.open(resources / "branding/lettermark.png").convert("RGBA")
     changed = []
     fd, temp = tempfile.mkstemp(prefix=".atw-branding-", suffix=".jar", dir=jar.parent)
     os.close(fd)
@@ -78,12 +90,8 @@ def patch(jar, resources):
                 if overlay.is_file(): replacement = overlay.read_bytes()
                 elif logo and name.endswith(".png"):
                     with Image.open(io.BytesIO(data)) as original: size = original.size
-                    canvas = Image.new("RGBA", size)
-                    # Keep seasonal stars/hats transparent; the base ATW badge remains.
-                    if not re.search(r"(?:star_\d|hat)\.png$", name):
-                        fitted=icon.copy(); fitted.thumbnail(size, Image.Resampling.LANCZOS)
-                        canvas.alpha_composite(fitted, ((size[0]-fitted.width)//2,(size[1]-fitted.height)//2))
-                    stream=io.BytesIO(); canvas.save(stream, "PNG"); replacement=stream.getvalue()
+                    # Keep seasonal stars/hats transparent; the base ATW lettering remains.
+                    replacement = logo_png(icon, size, bool(re.search(r"(?:star_\d|hat)\.png$", name)))
                 elif logo and name.endswith(".svg"):
                     replacement=(resources / "branding/atw.svg").read_bytes()
                 elif name.startswith("lang/lunar/") and name.endswith(".json"):

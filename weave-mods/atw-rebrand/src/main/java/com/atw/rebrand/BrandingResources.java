@@ -5,7 +5,6 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.client.resources.IResourcePack;
@@ -23,6 +22,9 @@ public final class BrandingResources implements IResourcePack {
     }
 
     private String path(ResourceLocation location) {
+        // The menu's sounds, from scripts/generate_sounds.py.
+        if ("atw".equals(location.getResourceDomain()))
+            return location.getResourcePath().matches("sounds\\.json|sounds/[a-z]+\\.ogg") ? "/atw-rebrand/" + location.getResourcePath() : null;
         if (!"lunar".equals(location.getResourceDomain())) return null;
         String path = location.getResourcePath();
         if (path.contains("..") || path.startsWith("/")) return null;
@@ -39,7 +41,7 @@ public final class BrandingResources implements IResourcePack {
         String path = path(location);
         return path != null && BrandingResources.class.getResource(path) != null;
     }
-    @Override public Set<String> getResourceDomains() { return Collections.singleton("lunar"); }
+    @Override public Set<String> getResourceDomains() { return Set.of("lunar", "atw"); }
     @Override public <T extends IMetadataSection> T getPackMetadata(IMetadataSerializer serializer, String section) { return null; }
     @Override public BufferedImage getPackImage() throws IOException {
         try (InputStream stream = BrandingResources.class.getResourceAsStream("/atw-rebrand/logo.png")) {

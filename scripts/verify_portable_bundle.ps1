@@ -32,7 +32,6 @@ foreach ($path in @($settings.customJrePath, $settings.customMinecraftDir) + @($
     }
     if (!(Test-Path -LiteralPath $resolved)) { throw "Missing configured dependency: $path" }
 }
-if (@($settings.helpers).Count) { throw 'External helpers need explicit portable setup.' }
 if ($settings.enableLunarEnable -ne $false) { Require-File "agents (DON'T TOUCH)/ATWLunarEnable" }
 $links = @(Get-ChildItem -LiteralPath $BundleDir -Recurse -Force -Attributes ReparsePoint)
 if ($links.Count) { throw 'Package contains links/junctions; use actual files.' }
@@ -112,7 +111,7 @@ if ($longest.Length -gt 170) { throw "Package path too long for Windows without 
 function Find-AccountFiles([string]$Root) {
     # Filter by name explicitly: Windows PowerShell 5.1 ignores -Include when it is
     # combined with -LiteralPath, which made every file look like an account file.
-    $names = @('accounts.json', 'launcher_lc_msa.json', 'launcher_accounts.json', 'account.dat')
+    $names = @('accounts.json', 'launcher_lc_msa.json', 'launcher_accounts.json', 'account.dat', 'unlock.dat')
     @(Get-ChildItem -LiteralPath $Root -Recurse -File -Force | Where-Object { $names -contains $_.Name })
 }
 if ($Release) {

@@ -1,0 +1,86 @@
+expect Memory -
+ATW Client crash report
+
+Minecraft: 26.4.1
+System: windows 10.0.22631
+Ended after 0 min 30 s with code -1 (0xffffffff)
+Said: Minecraft probably ran out of memory.
+Because of: java.lang.OutOfMemoryError: Java heap space
+
+==== Crash report ====
+---- Minecraft Crash Report ----
+// Why did you do that?
+
+Time: 2026-12-23 02:38:00
+Description: Initializing game
+
+java.lang.OutOfMemoryError: Java heap space
+	at Genesis//atwcrash.memory.Full.fill(Full.java:15)
+	at Genesis//net.minecraft.client.Minecraft.handler_atw-crash-memory$fill(Minecraft.java:27883)
+	at Genesis//net.minecraft.client.Minecraft.<init>(Minecraft.java:806)
+	at Genesis//net.minecraft.client.main.Main.redirect_lunar$main$minecraft(Main.java:1243)
+	at Genesis//net.minecraft.client.main.Main.main(Main.java:276)
+	at java.base@25.0.5.1/java.lang.invoke.LambdaForm$DMH/0x000000009b088000.invokeStatic(LambdaForm$DMH)
+	at java.base@25.0.5.1/java.lang.invoke.LambdaForm$MH/0x000000009b869800.invoke(LambdaForm$MH)
+	at java.base@25.0.5.1/java.lang.invoke.Invokers$Holder.invokeExact_MT(Invokers$Holder)
+	at java.base@25.0.5.1/jdk.internal.reflect.DirectMethodHandleAccessor.invokeImpl(Unknown Source)
+	at java.base@25.0.5.1/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source)
+	at java.base@25.0.5.1/java.lang.reflect.Method.invoke(Unknown Source)
+	at com.moonsworth.lunar.genesis.ClientGameBootstrap.apply(Unknown Source)
+	at java.base@25.0.5.1/java.lang.invoke.LambdaForm$DMH/0x000000009b0ba000.invokeVirtual(LambdaForm$DMH)
+	at java.base@25.0.5.1/java.lang.invoke.LambdaForm$MH/0x000000009b0ba800.invoke(LambdaForm$MH)
+	at java.base@25.0.5.1/java.lang.invoke.Invokers$Holder.invokeExact_MT(Invokers$Holder)
+	at java.base@25.0.5.1/jdk.internal.reflect.DirectMethodHandleAccessor.invokeImpl(Unknown Source)
+	at java.base@25.0.5.1/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source)
+	at java.base@25.0.5.1/java.lang.reflect.Method.invoke(Unknown Source)
+	at app//com.moonsworth.lunar.genesis.fxpdlibjqxiths.twfbsxjaquaxfc(Unknown Source)
+	at app//com.moonsworth.lunar.genesis.Genesis.run(Unknown Source)
+	at app//com.moonsworth.lunar.genesis.Genesis.main(Unknown Source)
+
+
+A detailed walkthrough of the error, its code path and all known details is as follows:
+---------------------------------------------------------------------------------------
+
+==== Errors ====
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by com.moonsworth.lunar.genesis.rwnwynjdibgyim.yjvmsfwovfvqwd.mhssvsyxsdgyoz.qlvuiyarrrtkfy.afgnhbldzusibm.ptpymcpdkyieii$doersfzbpbxufc (file:/<ATW>/data/lunar/offline/multiver/genesis-0.1.0-SNAPSHOT-all.jar)
+WARNING: Please consider reporting this to the maintainers of class com.moonsworth.lunar.genesis.rwnwynjdibgyim.yjvmsfwovfvqwd.mhssvsyxsdgyoz.qlvuiyarrrtkfy.afgnhbldzusibm.ptpymcpdkyieii$doersfzbpbxufc
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+java.lang.NullPointerException: Cannot invoke "com.google.gson.JsonElement.getAsJsonArray()" because the return value of "com.google.gson.JsonObject.get(String)" is null
+	at Genesis//com.moonsworth.lunar.client.fezrnkshcocqyz.szvjcqnpruxbxx.tujyiuzyozflqx.registerFromJson(Unknown Source)
+	at Genesis//net.minecraft.client.main.Main.wrapOperation$cea000$lunar$main$parse(Main.java:1116)
+	at Genesis//net.minecraft.client.main.Main.mixinextras$bridge$wrapOperation$cea000$lunar$main$parse$21(Main.java)
+	at Genesis//net.minecraft.client.main.Main.wrapOperation$cnk000$lunar$addEmojiPack(Main.java:2036)
+	at Genesis//net.minecraft.client.main.Main.main(Main.java:125)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source)
+	at java.base/java.lang.reflect.Method.invoke(Unknown Source)
+	at com.moonsworth.lunar.genesis.ClientGameBootstrap.apply(Unknown Source)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source)
+	at java.base/java.lang.reflect.Method.invoke(Unknown Source)
+	at com.moonsworth.lunar.genesis.fxpdlibjqxiths.twfbsxjaquaxfc(Unknown Source)
+	at com.moonsworth.lunar.genesis.Genesis.run(Unknown Source)
+	at com.moonsworth.lunar.genesis.Genesis.main(Unknown Source)
+Exception in thread "JFR Event Stream 2" Exception in thread "JFR Event Stream 1" [Launcher] Java process exited with code -1
+[Launcher] The game stopped with code 0xffffffff. Said: Minecraft probably ran out of memory.
+
+==== End of the log ====
+	Window size: <not initialized>
+	Surface Info: <no surface>
+	SDL Platform: Windows
+	Graphics Device: NVIDIA GeForce RTX 4070
+	Graphics Backend: Vulkan
+	Graphics Vendor: NVIDIA
+	Graphics Drivers: 1.4.329 NVIDIA 596.49
+	Graphics Device Extensions: VK_KHR_pipeline_library (D), VK_KHR_external_memory_win32 (D), VK_KHR_external_semaphore_win32 (D), VK_KHR_compute_shader_derivatives (D), VK_EXT_calibrated_timestamps (D), VK_KHR_synchronization2 (D), VK_NV_compute_shader_derivatives (D), VK_EXT_multi_draw (D), VK_AMD_b
+	Graphics Device Type: DISCRETE
+	Graphics Device Features: DeviceFeatures[dxgiSurface=true, wireframeFillMode=true, shaderDrawParameters=true, multiDrawDirectInterleaved=true, multiDrawDirectSeparate=false, multiDrawIndirect=true, drawIndirect=true, nonZeroFirstInstance=true, persistentMapping=true]
+	GFX debug messages: loader_get_json: Failed to open JSON file <home>\AppData\Local\Medal\HookDLL\MedalHook_Vulkan_134260425378103059\medal-vulkan64.json
+loader_get_json: Failed to open JSON file <home>\AppData\Local\Medal\HookDLL\MedalHook_Vulkan_134260425378103059\medal-vulkan32.json
+	Is Modded: Definitely; Client brand changed to 'lunarclient:v2.23.43-2651,fabric'
+	Universe: 404
+	Type: Client
+	Locale:
+	System encoding: Cp1252
+	File encoding: UTF-8
+	CPU: 16x AMD Ryzen 7 7800X3D 8-Core Processor
+#@!@# Game crashed! Crash report saved to: #@!@# <ATW>\data\games\26.4.1\crash-reports\crash-2026-12-23_02.38.00-client.txt

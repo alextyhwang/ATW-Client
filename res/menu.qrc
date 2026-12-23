@@ -1,0 +1,6 @@
+<RCC>
+    <qresource prefix="/res/menu">
+        <file alias="home.jpg">menu/home.jpg</file>
+        <file alias="loading.jpg">menu/loading.jpg</file>
+    </qresource>
+</RCC>

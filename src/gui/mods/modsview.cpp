@@ -24,11 +24,9 @@ ModsView::ModsView(QWidget *parent) : QTableView(parent) {
     setFrameShape(QFrame::NoFrame);
     setWordWrap(false);
     horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
-    horizontalHeader()->hide();   // single "Name" column; the section title names it
+    horizontalHeader()->hide();   // single column; the section title names it
 
-    setAcceptDrops(true);
-    setDropIndicatorShown(true);
-    setDragDropMode(QAbstractItemView::DropOnly);
+    setAcceptDrops(false);   // the page takes dropped jars, wherever they land
 }
 
 void ModsView::keyPressEvent(QKeyEvent *event) {

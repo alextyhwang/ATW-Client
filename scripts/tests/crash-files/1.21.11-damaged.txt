@@ -1,0 +1,75 @@
+expect Damaged -
+ATW Client crash report
+
+Minecraft: 1.21.11
+System: windows 10.0.22631
+Ended after 0 min 30 s with code 1 (0x00000001)
+Said: The file of crash-damaged is probably damaged.
+Because of: Caused by: java.lang.RuntimeException: java.lang.RuntimeException: Error analyzing [<ATW>\data\games\1.21.11\mods\crash-damaged.jar]: java.util.zip.ZipException: zip END header not found
+
+==== Errors ====
+An error occurred while launching Lunar Client.
+com.moonsworth.lunar.ichor.util.FatalIchorError: [Bootstrap#Game] Failed to bootstrap fabric-loader
+	at com.moonsworth.bxbjspzcliqfik.gzpgetnhiwqxnm.gbqkzppmcnqomr(Unknown Source)
+	at com.moonsworth.bxbjspzcliqfik.mgghjtvdhqcxfn.init(Unknown Source)
+	at com.moonsworth.lunar.ichor.ozbjvlnyoblrrj.crtfythfawbakw(Unknown Source)
+	at java.base/java.util.ArrayList.forEach(Unknown Source)
+	at com.moonsworth.lunar.ichor.ozbjvlnyoblrrj.<init>(Unknown Source)
+	at com.moonsworth.lunar.genesis.ClientGameBootstrap.apply(Unknown Source)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source)
+	at java.base/java.lang.reflect.Method.invoke(Unknown Source)
+	at com.moonsworth.lunar.genesis.fxpdlibjqxiths.twfbsxjaquaxfc(Unknown Source)
+	at com.moonsworth.lunar.genesis.Genesis.run(Unknown Source)
+	at com.moonsworth.lunar.genesis.Genesis.main(Unknown Source)
+Caused by: com.moonsworth.lunar.ichor.util.FatalIchorError: [Bootstrap#Game] Failed to discover mods with Fabric-Loader
+	at com.moonsworth.bxbjspzcliqfik.zczfyefwalegjj.oeekfydqhdchsb(Unknown Source)
+	at com.moonsworth.bxbjspzcliqfik.zczfyefwalegjj.zlpcbhphalgdpq(Unknown Source)
+	at com.moonsworth.bxbjspzcliqfik.zczfyefwalegjj.devlxwkgsanzto(Unknown Source)
+	at com.moonsworth.bxbjspzcliqfik.gzpgetnhiwqxnm.gbqkzppmcnqomr(Unknown Source)
+	... 10 more
+Caused by: net.fabricmc.loader.impl.discovery.ModResolutionException: Mod discovery failed!
+	at net.fabricmc.loader.impl.discovery.ModDiscoverer.lambda$discoverMods$1(ModDiscoverer.java:155)
+	at net.fabricmc.loader.impl.util.ExceptionUtil.gatherExceptions(ExceptionUtil.java:33)
+	at net.fabricmc.loader.impl.discovery.ModDiscoverer.discoverMods(ModDiscoverer.java:155)
+	at com.moonsworth.bxbjspzcliqfik.zczfyefwalegjj.oeekfydqhdchsb(Unknown Source)
+	... 13 more
+Caused by: java.lang.RuntimeException: java.lang.RuntimeException: Error analyzing [<ATW>\data\games\1.21.11\mods\crash-damaged.jar]: java.util.zip.ZipException: zip END header not found
+	at java.base/jdk.internal.reflect.DirectConstructorHandleAccessor.newInstance(Unknown Source)
+	at java.base/java.lang.reflect.Constructor.newInstanceWithCaller(Unknown Source)
+	at java.base/java.lang.reflect.Constructor.newInstance(Unknown Source)
+	at java.base/java.util.concurrent.ForkJoinTask.getThrowableException(Unknown Source)
+	at java.base/java.util.concurrent.ForkJoinTask.reportExecutionException(Unknown Source)
+	at java.base/java.util.concurrent.ForkJoinTask.get(Unknown Source)
+	at net.fabricmc.loader.impl.discovery.ModDiscoverer.discoverMods(ModDiscoverer.java:152)
+	... 14 more
+Caused by: java.lang.RuntimeException: Error analyzing [<ATW>\data\games\1.21.11\mods\crash-damaged.jar]: java.util.zip.ZipException: zip END header not found
+	at net.fabricmc.loader.impl.discovery.ModDiscoverer$ModScanTask.compute(ModDiscoverer.java:300)
+	at net.fabricmc.loader.impl.discovery.ModDiscoverer$ModScanTask.compute(ModDiscoverer.java:249)
+	at java.base/java.util.concurrent.RecursiveTask.exec(Unknown Source)
+	at java.base/java.util.concurrent.ForkJoinTask.doExec(Unknown Source)
+	at java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(Unknown Source)
+	at java.base/java.util.concurrent.ForkJoinPool.scan(Unknown Source)
+	at java.base/java.util.concurrent.ForkJoinPool.runWorker(Unknown Source)
+	at java.base/java.util.concurrent.ForkJoinWorkerThread.run(Unknown Source)
+Caused by: java.util.zip.ZipException: zip END header not found
+	at java.base/java.util.zip.ZipFile$Source.findEND(Unknown Source)
+	at java.base/java.util.zip.ZipFile$Source.initCEN(Unknown Source)
+	at java.base/java.util.zip.ZipFile$Source.<init>(Unknown Source)
+	at java.base/java.util.zip.ZipFile$Source.get(Unknown Source)
+	at java.base/java.util.zip.ZipFile$CleanableResource.<init>(Unknown Source)
+	at java.base/java.util.zip.ZipFile.<init>(Unknown Source)
+	at java.base/java.util.zip.ZipFile.<init>(Unknown Source)
+	at java.base/java.util.zip.ZipFile.<init>(Unknown Source)
+	at net.fabricmc.loader.impl.discovery.ModDiscoverer$ModScanTask.computeJarFile(ModDiscoverer.java:321)
+	at net.fabricmc.loader.impl.discovery.ModDiscoverer$ModScanTask.compute(ModDiscoverer.java:290)
+	... 7 more
+Sending Sentry with this report...
+Sending event to Sentry: <id> (com.moonsworth.lunar.ichor.util.FatalIchorError: [Bootstrap#Game] Failed to bootstrap fabric-loader)
+[Launcher] Java process exited with code 1
+[Launcher] The game stopped with code 0x00000001. Said: The file of crash-damaged is probably damaged.
+
+==== End of the log ====
+[02:26:01] [Genesis/main/INFO] Bootstrap#Prelaunch: built classpath resource index: 34881 entries over 7/7 urls in 27ms
+[02:26:01] [Genesis/main/INFO] Adding pre-launch library to game classpath: .\.ichor\ichormodule-libs\net_fabricmc_fabric_loader_0_20_1-lunar-0.1.6.jar
+[02:26:01] [Genesis/main/INFO] Bootstrap#Game: built classpath resource index: 36017 entries over 8/8 urls in 13ms
+[02:26:01] [Genesis/GameBootstrap/main/INFO] Launching Minecraft 1.21.11 v1_21_11 (parsed from 1.21.11)

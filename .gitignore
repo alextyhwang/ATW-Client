@@ -240,6 +240,7 @@ build/
 accounts.json
 **/accounts.json
 account.dat
+unlock.dat
 launcher_accounts.json
 launcher_lc_msa.json
 *.log
@@ -253,6 +254,7 @@ secrets.*
 /runtime/
 # Keep mod source reproducible without publishing private build caches or payloads.
 /weave-mods/*
+!/weave-mods/MODULE_SETTINGS.md
 !/weave-mods/optimal-zone/
 !/weave-mods/atw-levelhead/
 !/weave-mods/atw-rebrand/
@@ -260,7 +262,6 @@ secrets.*
 !/weave-mods/no-hit-delay/
 !/weave-mods/atw-safe-walk/
 !/weave-mods/atw-render-boost/
-!/weave-mods/atw-event-dispatch/
 !/weave-mods/atw-audio-follow/
 /weave-mods/*/*
 !/weave-mods/*/src/
@@ -273,7 +274,6 @@ secrets.*
 !/weave-mods/*/*.ps1
 !/weave-mods/*/*.md
 !/weave-mods/*/.gitignore
-!/weave-mods/atw-event-dispatch/LICENSE
 **/atw-levelhead-local.properties
 /upgrade-work/
 /releases/
@@ -286,3 +286,9 @@ secrets.*
 /.weave/
 __pycache__/
 *.py[cod]
+# Pictures of other people's builds, without a license to publish them (res/menu/CREDITS.txt).
+/res/menu/*.jpg
+/res/menu/scenes/
+# Pictures of Minecraft with each shader look, taken in the game.
+/res/menu/shaders/
+/branding/proposals/2026-12-21-client-identity/

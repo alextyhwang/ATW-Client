@@ -6,6 +6,7 @@
 #define LUNAR_CLIENT_QT_FS_H
 
 #include <QString>
+#include <QStringList>
 
 namespace FS {
     // Both Mac app bundles share the writable directory containing the bundles.
@@ -20,6 +21,9 @@ namespace FS {
 
     QString getLunarDirectory();
     QString getLunarAccountsPath();
+    // The same file of every Lunar in the package. The first is that of 1.8.9, the one the
+    // launcher reads; the other versions share a second Lunar in data/lunar.
+    QStringList getAllLunarAccountsPaths();
     QString getLunarLogsPath();
     QString getMinecraftDirectory();
     QString getWeaveModsDirectory();

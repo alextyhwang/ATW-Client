@@ -168,4 +168,24 @@ class SafeWalkTest {
             SafeWalk.apply("off");
         }
     }
+
+    @Test
+    void menuAndCommandShareTheSwitchAndTheKeyLasts() {
+        try (var game = mockStatic(Minecraft.class)) {
+            Minecraft client = mock(Minecraft.class);
+            game.when(Minecraft::getMinecraft).thenReturn(client);
+            client.thePlayer = mock(EntityPlayerSP.class);
+            var page = SafeWalkSettings.describe();
+            SafeWalk.apply("on");
+            assertEquals(true, ((java.util.function.Supplier<?>) page.get("get")).get());
+            SafeWalk.turn(false);
+            verify(client.thePlayer, times(1)).addChatMessage(any());
+            assertFalse(SafeWalk.enabled());
+        }
+        SafeWalkSettings.choose(org.lwjgl.input.Keyboard.KEY_J);
+        SafeWalkSettings.key = 0;
+        SafeWalkSettings.load();
+        assertEquals(org.lwjgl.input.Keyboard.KEY_J, SafeWalkSettings.key);
+        SafeWalkSettings.choose(org.lwjgl.input.Keyboard.KEY_K);
+    }
 }

@@ -57,6 +57,8 @@ Runtime settings are saved to:
 
 Current keys:
 
+- `enabled`: tags and lookups. On unless switched off. Off leaves the shared
+  chat command bridge running, because every other mod depends on it.
 - `backgroundEnabled`: controls the translucent tag background.
 - `displayMode`: `level` or `bedwars`. The default is `bedwars`; this enables
   contextual BedWars stats in active BedWars games and normal network levels
@@ -106,9 +108,16 @@ For clean testing, disable the old `LevelHeadImproved.jar` Java agent if it is
 enabled in the launcher. This mod is loaded by Weave from `.weave\mods`, not as
 a launcher Java agent.
 
+## Menu page
+
+The client menu (Right Shift, then Mods) has a Level Head page with the same
+settings; the format is in [MODULE_SETTINGS.md](../MODULE_SETTINGS.md). The API
+key is typed as stars and is never handed back to the menu or written to the log.
+
 ## Commands
 
 - `/atwlevelhead status`
+- `/atwlevelhead <on|off>`
 - `/atwlevelhead reload`
 - `/atwlevelhead clearcache`
 - `/atwlevelhead background <on|off|toggle>`

@@ -1,0 +1,13 @@
+pack ComplementaryUnbound_r5.10.1.zip | SHADOW_QUALITY=3 shadowDistance=256.0 WATER_REFLECT_QUALITY=2 BLOCK_REFLECT_QUALITY=3 LIGHTSHAFT_QUALI_DEFINE=3 SSAO_QUALI_DEFINE=2 FXAA_DEFINE=1 DETAIL_QUALITY=3 CLOUD_QUALITY=3 ANISOTROPIC_FILTER=8 COLORED_LIGHTING=256 WORLD_SPACE_REFLECTIONS=-1 ENTITY_SHADOW=1 RAIN_PUDDLES=2 LIGHTSHAFT_NOON_I=140 CAVE_LIGHTING=400 TM_EXPOSURE=1.30 TM_CONTRAST=1.15 T_VIBRANCE=1.15
+tp @a 4040 130 4060
+wait 2
+stamp LAB/built/ice.vox 4000 90 4000
+execute positioned 4000 90 4000 run fillbiome ~ ~ ~ ~149 ~83 ~115 minecraft:ice_caves
+time set 1500
+execute positioned 4058.5 102.2 4081.5 run summon frostbite ~ ~ ~ {NoAI:1b,PersistenceRequired:1b,Rotation:[125f,5f],Tags:["sc"],attributes:[{id:"minecraft:scale",base:1.35d}],equipment:{mainhand:{id:"minecraft:ice_ball"}}}
+size 3840 2160
+cam 4034 113 4080 -105 2 74
+wait 7
+settle 4
+frames 20
+shot ice-a

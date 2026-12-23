@@ -1,5 +1,8 @@
 # ATW synchronous dispatch experiment — 2026-10-06
 
+> Removed on 2026-12-22: it never showed a measurable gain. The module is in the git
+> history before that date; links to it below no longer work.
+
 **Implemented and qualified offline; default OFF; deployment not admitted.**
 The separate `weave-mods/atw-event-dispatch` module targets Weave 1.4.1,
 Minecraft 1.8.9 and Java 17. It removes the temporary per-level filtered list

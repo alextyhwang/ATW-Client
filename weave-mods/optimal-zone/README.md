@@ -32,8 +32,13 @@ ATW's Overlay combines several client-side visual training overlays:
 The mod is client-side only. It subscribes to the local render event and does
 not send any packets to the server.
 
-ATW's Overlay starts enabled every time Minecraft launches and only keeps its
-feature toggle state in memory for the current session.
+## Settings
+
+Overlay has a page in the client menu (Right Shift, then Mods) with every
+setting below; the format is in [MODULE_SETTINGS.md](../MODULE_SETTINGS.md).
+Commands, keys and the page change the same values. Switches, map style and
+map keys are kept in `<package>/data/home/.weave/atw-overlay.json`. Map zoom,
+the open big map and `trajectoryprep` still last for the session only.
 
 ## Build and install
 
@@ -102,7 +107,7 @@ of cached HUD refreshes. It hides during menus other than chat. If the camera
 pass cannot be located, the previous HUD callback stays active. To force that
 fallback, start with `-Datwoverlay.frameMap=false`.
 
-Press **M** to switch between the corner and expanded maps. **=** or keypad
+These keys can be changed on the menu page. Press **M** to switch between the corner and expanded maps. **=** or keypad
 **+** zooms in and **-** zooms out on the current map. **Backslash** resets
 both maps and restores adaptive zoom. The same commands are
 `/atwoverlay zoom in`, `/atwoverlay zoom out` and `/atwoverlay zoom auto`.
@@ -127,8 +132,8 @@ the HUD frame fixed. No upstream code was copied.
 
 Use `/atwoverlay mapstyle` to switch styles, or name a style explicitly.
 `/atwoverlay terrain` still toggles terrain visibility independently.
-Both `status` and `perf` show the selected style. Changes last for the session.
-Set the JVM option `-Datwoverlay.mapStyle=classic` to start in classic mode.
+Both `status` and `perf` show the selected style. The choice is saved. The JVM
+option `-Datwoverlay.mapStyle=classic` or `=diorama` overrides it at startup.
 
 **Diorama** is the default. It tilts both maps about 37 degrees from overhead.
 Towers rise above the ground and the visible faces change as you turn.

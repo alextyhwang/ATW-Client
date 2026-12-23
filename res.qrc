@@ -1,21 +1,75 @@
 <RCC>
     <qresource prefix="/">
         <file>res/fonts/Minecraft.ttf</file>
-        <file>res/branding/atw.svg</file>
+        <file>res/branding/accents/blue.png</file>
+        <file>res/branding/accents/cyan.png</file>
+        <file>res/branding/accents/green.png</file>
+        <file>res/branding/accents/gold.png</file>
+        <file>res/branding/accents/orange.png</file>
+        <file>res/branding/accents/red.png</file>
+        <file>res/branding/accents/pink.png</file>
+        <file>res/branding/accents/purple.png</file>
         <file>res/icons/cog.svg</file>
         <file>res/icons/config.svg</file>
         <file>res/icons/launch.svg</file>
         <file>res/icons/openfolder.svg</file>
         <file>res/icons/agent.svg</file>
         <file>res/icons/minecraft.svg</file>
-        <file>res/icons/helper.svg</file>
         <file>res/icons/mod.svg</file>
+        <file>res/version-icons/1.16.png</file>
+        <file>res/version-icons/1.17.png</file>
+        <file>res/version-icons/1.18.png</file>
+        <file>res/version-icons/1.19.png</file>
+        <file>res/version-icons/1.20.png</file>
+        <file>res/version-icons/1.21.png</file>
+        <file>res/version-icons/1.8.png</file>
+        <file>res/version-icons/26.1.png</file>
+        <file>res/version-icons/26.2.png</file>
+        <file>res/version-icons/26.3.png</file>
+        <file>res/version-icons/26.4.png</file>
+        <file>res/mod-icons/atw-overlay.png</file>
+        <file>res/mod-icons/atw-levelhead.png</file>
+        <file>res/mod-icons/atw-safe-walk.png</file>
+        <file>res/mod-icons/nohitdelay.png</file>
+        <file>res/mod-icons/rawinput.png</file>
+        <file>res/mod-icons/atw-render-boost.png</file>
+        <file>res/mod-icons/atw-audio-follow.png</file>
+        <file>res/mod-icons/avatar.png</file>
+        <file>res/mod-icons/sodium.png</file>
+        <file>res/mod-icons/lithium.png</file>
+        <file>res/mod-icons/immediatelyfast.png</file>
+        <file>res/mod-icons/entityculling.png</file>
+        <file>res/mod-icons/moreculling.png</file>
+        <file>res/mod-icons/cloth-config.png</file>
+        <file>res/mod-icons/ferritecore.png</file>
+        <file>res/mod-icons/badoptimizations.png</file>
+        <file>res/mod-icons/krypton.png</file>
+        <file>res/mod-icons/modernfix.png</file>
+        <file>res/mod-icons/scalablelux.png</file>
+        <file>res/mod-icons/starlight.png</file>
+        <file>res/mod-icons/phosphor.png</file>
+        <file>res/mod-icons/lazydfu.png</file>
+        <file>res/mod-icons/betterblockentities.png</file>
+        <file>res/mod-icons/iris.png</file>
+        <file>res/mod-icons/indium.png</file>
+        <file>res/mod-icons/continuity.png</file>
+        <file>res/mod-icons/entity_texture_features.png</file>
+        <file>res/mod-icons/missing.png</file>
+        <file>res/shader-looks.json</file>
+        <file>res/fabric-mods.json</file>
         <file>res/icons/log.svg</file>
         <file>res/ui/launch-button/label-launch.svg</file>
         <file>res/ui/launch-button/label-close.svg</file>
         <file>res/ui/window/label-atw.svg</file>
         <file>res/ui/window/glyph-close.svg</file>
         <file>res/ui/inputs/check-on.svg</file>
+        <file>res/ui/inputs/check-on-cyan.svg</file>
+        <file>res/ui/inputs/check-on-green.svg</file>
+        <file>res/ui/inputs/check-on-gold.svg</file>
+        <file>res/ui/inputs/check-on-orange.svg</file>
+        <file>res/ui/inputs/check-on-red.svg</file>
+        <file>res/ui/inputs/check-on-pink.svg</file>
+        <file>res/ui/inputs/check-on-purple.svg</file>
         <file>res/ui/inputs/check-off.svg</file>
         <file>res/ui/inputs/chevron-down.svg</file>
     </qresource>

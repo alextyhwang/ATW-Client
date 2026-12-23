@@ -45,7 +45,7 @@ $targetMinecraft = Join-Path $targetHome 'AppData/Roaming/.minecraft'
 $targetGame = Join-Path $OutputDir $gameRelative
 
 # Files that hold Microsoft/Lunar/Mojang login tokens. Never package them.
-$secretFiles = @('accounts.json', 'launcher_lc_msa.json', 'launcher_accounts.json', '*.bak')
+$secretFiles = @('accounts.json', 'launcher_lc_msa.json', 'launcher_accounts.json', 'unlock.dat', '*.bak')
 
 function Set-Setting([string]$Name, $Value) {
     $settings | Add-Member -NotePropertyName $Name -NotePropertyValue $Value -Force
@@ -103,6 +103,14 @@ Write-Host 'Copying launcher, Qt and agents'
 foreach ($file in @('atw-launch.exe', 'atw-config.exe', 'minecraft.ico', 'icon-config.ico', 'icon-launch.ico')) {
     Copy-File (Join-Path $BuildDir $file) (Join-Path $OutputDir $file)
 }
+# One icon per accent color for the game window (config/theme.json picks it).
+Copy-Tree (Join-Path $BuildDir 'branding/accents') (Join-Path $OutputDir 'branding/accents')
+# The pictures of the Minecraft updates and of the shader looks, which a public checkout does not have.
+foreach ($pictures in @('scenes', 'shaders')) {
+    if (Test-Path (Join-Path $BuildDir "branding/$pictures")) {
+        Copy-Tree (Join-Path $BuildDir "branding/$pictures") (Join-Path $OutputDir "branding/$pictures")
+    }
+}
 # Size audit (docs/PACKAGE_SIZE.md): neither app uses OpenGL or Qt Quick, so the software
 # OpenGL and D3D shader-compiler DLLs are never loaded, and no OpenSSL DLLs are shipped
 # for the OpenSSL TLS plugin to use; Windows' own TLS (schannel) handles sign-in.
@@ -112,6 +120,12 @@ Get-ChildItem -LiteralPath $BuildDir -Filter '*.dll' -File | Where-Object { $unu
 foreach ($dir in @('platforms', 'styles', 'imageformats', 'iconengines', 'tls',
     "libs (DON'T TOUCH)", 'runtime/weave', 'data/home/.weave/mods', 'data/home/.weave/.maven-repository')) {
     Copy-Tree (Join-Path $BuildDir $dir) (Join-Path $OutputDir $dir) -ExcludeFiles @('qopensslbackend.dll')
+}
+# Weave's name tables. Without them the first start fetches them from three websites, and ends when one does not answer.
+foreach ($table in @('calamus', 'feather', 'mcp', 'merged')) {
+    $file = "data/home/.weave/.cache/mappings/${table}_1.8.9/mappings.tiny"
+    if (!(Test-Path -LiteralPath (Join-Path $BuildDir $file))) { throw "Start 1.8.9 once in the build first; missing $file" }
+    Copy-File (Join-Path $BuildDir $file) (Join-Path $OutputDir $file)
 }
 # atw-launch passes only these built-in agents (src/launch/offlinelauncher.cpp); the
 # older ATW agents in the build folder were replaced by Weave mods and are never loaded.
@@ -228,6 +242,11 @@ foreach ($library in $versionJson.libraries) {
     }
 }
 
+# Lunar loads more than Minecraft's list names, and downloads what is missing at the first start.
+& python (Join-Path $PSScriptRoot 'lunar_libraries.py') (Join-Path $sourceMultiver 'genesis-0.1.0-SNAPSHOT-all.jar') `
+    (Join-Path $sourceMinecraft 'libraries') (Join-Path $targetMinecraft 'libraries')
+if ($LASTEXITCODE -ne 0) { throw 'A library Lunar needs for 1.8.9 is missing' }
+
 $newAgents = @()
 $index = 0
 foreach ($agent in @($settings.agents)) {
@@ -238,11 +257,9 @@ foreach ($agent in @($settings.agents)) {
     Copy-File $source (Join-Path $OutputDir $relative)
     $newAgents += [pscustomobject]@{ path = $relative; option = [string]$agent.option; enabled = $true }
 }
-# Helpers may depend on services/installers or sibling files. Require explicit setup
-# on the target instead of silently packaging a nonfunctional executable.
-if (@($settings.helpers).Count -gt 0) { Write-Warning 'External helpers disabled in portable settings.' }
 Set-Setting 'agents' $newAgents
-Set-Setting 'helpers' @()
+# Programs started with the game were a feature of older launchers.
+$settings.PSObject.Properties.Remove('helpers')
 Set-Setting 'useCustomJre' $true
 Set-Setting 'customJrePath' 'runtime/java/bin/java.exe'
 Set-Setting 'useCustomMinecraftDir' $true

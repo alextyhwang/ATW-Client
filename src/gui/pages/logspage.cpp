@@ -1,9 +1,14 @@
 //
-// Logs tab - live view of Lunar Client launcher output.
+// Live view of the launcher's and the game's output.
 //
 
 #include "logspage.h"
 
+#include <QDesktopServices>
+#include <QDir>
+#include <QPushButton>
+#include <QShowEvent>
+#include <QUrl>
 #include <QVBoxLayout>
 #include <QFile>
 #include <QFont>
@@ -11,6 +16,7 @@
 #include <QRegularExpression>
 #include <QTabBar>
 
+#include "gui/widgets/widgetutils.h"
 #include "util/fs.h"
 
 LogHighlighter::LogHighlighter(QTextDocument* parent) : QSyntaxHighlighter(parent) {
@@ -44,7 +50,7 @@ LogsPage::LogsPage(Config& config, QWidget* parent) : ConfigurationPage(config, 
     mainLogEdit->setObjectName(QStringLiteral("logView"));
     mainLogEdit->setReadOnly(true);
     mainLogEdit->setFont(logFont);
-    mainLogEdit->setAccessibleName(QStringLiteral("Main log"));
+    mainLogEdit->setAccessibleName(QStringLiteral("Launcher log"));
     mainLogEdit->setPlaceholderText(QStringLiteral("Launcher output appears here while ATW Client runs."));
     new LogHighlighter(mainLogEdit->document());
 
@@ -52,16 +58,27 @@ LogsPage::LogsPage(Config& config, QWidget* parent) : ConfigurationPage(config, 
     rendererLogEdit->setObjectName(QStringLiteral("logView"));
     rendererLogEdit->setReadOnly(true);
     rendererLogEdit->setFont(logFont);
-    rendererLogEdit->setAccessibleName(QStringLiteral("Renderer log"));
+    rendererLogEdit->setAccessibleName(QStringLiteral("Game log"));
     rendererLogEdit->setPlaceholderText(QStringLiteral("Game output appears here while ATW Client runs."));
     new LogHighlighter(rendererLogEdit->document());
 
-    tabWidget->addTab(mainLogEdit, QStringLiteral("Main"));
-    tabWidget->addTab(rendererLogEdit, QStringLiteral("Renderer"));
+    tabWidget->addTab(rendererLogEdit, QStringLiteral("Game"));
+    tabWidget->addTab(mainLogEdit, QStringLiteral("Launcher"));
 
     QVBoxLayout* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
-    layout->addWidget(tabWidget);
+    layout->setSpacing(10);
+    layout->addWidget(tabWidget, 1);
+    QPushButton* folder = new QPushButton(QStringLiteral("Open Folder"));
+    QPushButton* back = new QPushButton(QStringLiteral("Back"));
+    for (QPushButton* button : {folder, back})
+        button->setCursor(Qt::PointingHandCursor);
+    connect(folder, &QPushButton::clicked, this, []() {
+        QDir().mkpath(FS::getLunarLogsPath());
+        QDesktopServices::openUrl(QUrl::fromLocalFile(FS::getLunarLogsPath()));
+    });
+    connect(back, &QPushButton::clicked, this, &LogsPage::closed);
+    layout->addLayout(WidgetUtils::buttonRow({folder}, {back}));
 
     pollTimer = new QTimer(this);
     connect(pollTimer, &QTimer::timeout, this, &LogsPage::pollLogs);
@@ -77,6 +94,13 @@ QString LogsPage::description() {
 
 QIcon LogsPage::icon() {
     return QIcon(QStringLiteral(":/res/icons/log.svg"));
+}
+
+// Also without a running game: what the last one wrote is still there.
+void LogsPage::showEvent(QShowEvent* event) {
+    ConfigurationPage::showEvent(event);
+    if (!event->spontaneous())
+        pollLogs();
 }
 
 void LogsPage::apply() {}

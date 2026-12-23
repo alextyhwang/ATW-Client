@@ -1,0 +1,24 @@
+Backgrounds (home.jpg, dim.jpg, loading.jpg and scenes/1.8.9*.jpg)
+
+The Hypixel Bed Wars lobby with shaders, screenshot by Prairiechicken, shared on the
+Hypixel Forums in "Screenshots of bedwars maps with shaders to use as
+wallpapers/computer backgrounds" (January 26, 2022)
+https://hypixel.net/threads/screenshots-of-bedwars-maps-with-shaders-to-use-as-wallpapers-computer-backgrounds.4787726/
+Changes: enlarged, cropped, and darkened or blurred.
+
+scenes/ holds a picture for each other Minecraft update, taken in the game with shaders for ATW Client.
+
+Shared for use as wallpapers, without a formal license, so git ignores them. Ask the author before
+publishing these files, or replace them with scripts/generate_menu_backgrounds.py.
+
+The lobby was built by Hypixel. Minecraft belongs to Mojang Studios.
+
+Pictures for each Minecraft update (scenes folder), made December 23, 2026
+Screenshots from Minecraft 26.4.1, some of places built for the picture, with light changes to
+contrast, saturation and brightness. No resource packs, no AI-generated images.
+Shader pack: Complementary Shaders - Unbound r5.10.1 by EminGT (complementary.dev)
+
+Pictures of the Shaders page (shaders folder), made December 23, 2026
+Screenshots from Minecraft 26.4.1, each place once without shaders and once with each pack, only made smaller.
+Shader packs: Mellow v3.5.1 by TheCMK, MakeUp - Ultra Fast 9.6b by Xavier Fuentes (XavierFST),
+Complementary Shaders - Reimagined and Unbound r5.10.1 by EminGT, BSL Shaders v10.1.10 by Capt Tatsu.

@@ -1,0 +1,4 @@
+{
+  "click": {"category": "master", "sounds": ["click"]},
+  "ready": {"category": "master", "sounds": ["ready"]}
+}

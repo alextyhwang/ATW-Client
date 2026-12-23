@@ -1,0 +1,56 @@
+expect OtherVersion atw-crash-version
+ATW Client crash report
+
+Minecraft: 1.21.11
+System: windows 10.0.22631
+Ended after 0 min 30 s with code 1 (0x00000001)
+Said: It was probably Crash Test Version. It is made for another Minecraft version, not for 1.21.11.
+Because of: - Mod 'Crash Test Version' (atw-crash-version) 1.0.0 requires version 1.20.1 of 'Minecraft' (minecraft), but only the wrong version is present: 1.21.11!
+
+==== Fabric ====
+Some of your mods are incompatible with the game or each other!
+A potential solution has been determined, this may resolve your problem:
+	 - Replace mod 'Crash Test Version' (atw-crash-version) 1.0.0 with any version that is compatible with:
+		 - minecraft 1.21.11
+More details:
+	 - Mod 'Crash Test Version' (atw-crash-version) 1.0.0 requires version 1.20.1 of 'Minecraft' (minecraft), but only the wrong version is present: 1.21.11!
+
+==== Errors ====
+An error occurred while launching Lunar Client.
+com.moonsworth.lunar.ichor.util.FatalIchorError: [Bootstrap#Game] Failed to bootstrap fabric-loader
+	at com.moonsworth.bxbjspzcliqfik.gzpgetnhiwqxnm.gbqkzppmcnqomr(Unknown Source)
+	at com.moonsworth.bxbjspzcliqfik.mgghjtvdhqcxfn.init(Unknown Source)
+	at com.moonsworth.lunar.ichor.ozbjvlnyoblrrj.crtfythfawbakw(Unknown Source)
+	at java.base/java.util.ArrayList.forEach(Unknown Source)
+	at com.moonsworth.lunar.ichor.ozbjvlnyoblrrj.<init>(Unknown Source)
+	at com.moonsworth.lunar.genesis.ClientGameBootstrap.apply(Unknown Source)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source)
+	at java.base/java.lang.reflect.Method.invoke(Unknown Source)
+	at com.moonsworth.lunar.genesis.fxpdlibjqxiths.twfbsxjaquaxfc(Unknown Source)
+	at com.moonsworth.lunar.genesis.Genesis.run(Unknown Source)
+	at com.moonsworth.lunar.genesis.Genesis.main(Unknown Source)
+Caused by: net.fabricmc.loader.impl.discovery.ModResolutionException: Some of your mods are incompatible with the game or each other!
+A potential solution has been determined, this may resolve your problem:
+	 - Replace mod 'Crash Test Version' (atw-crash-version) 1.0.0 with any version that is compatible with:
+		 - minecraft 1.21.11
+More details:
+	 - Mod 'Crash Test Version' (atw-crash-version) 1.0.0 requires version 1.20.1 of 'Minecraft' (minecraft), but only the wrong version is present: 1.21.11!
+	at net.fabricmc.loader.impl.discovery.ModResolver.findCompatibleSet(ModResolver.java:150)
+	at net.fabricmc.loader.impl.discovery.ModResolver.resolve(ModResolver.java:47)
+	at com.moonsworth.bxbjspzcliqfik.zczfyefwalegjj.zlpcbhphalgdpq(Unknown Source)
+	at com.moonsworth.bxbjspzcliqfik.zczfyefwalegjj.devlxwkgsanzto(Unknown Source)
+	at com.moonsworth.bxbjspzcliqfik.gzpgetnhiwqxnm.gbqkzppmcnqomr(Unknown Source)
+	... 10 more
+Skipping Sentry report due to filter regex.
+[Launcher] Java process exited with code 1
+[Launcher] The game stopped with code 0x00000001. Said: It was probably Crash Test Version. It is made for another Minecraft version, not for 1.21.11.
+
+==== End of the log ====
+[02:21:33] [Genesis/main/INFO] Bootstrap#Prelaunch: built classpath resource index: 34881 entries over 7/7 urls in 31ms
+[02:21:34] [Genesis/main/INFO] Adding pre-launch library to game classpath: .\.ichor\ichormodule-libs\net_fabricmc_fabric_loader_0_20_1-lunar-0.1.6.jar
+[02:21:34] [Genesis/main/INFO] Bootstrap#Game: built classpath resource index: 36017 entries over 8/8 urls in 15ms
+[02:21:34] [Genesis/GameBootstrap/main/INFO] Launching Minecraft 1.21.11 v1_21_11 (parsed from 1.21.11)
+[02:21:34] [WARN] [FabricLoader/Resolution]: Mod resolution failed
+[02:21:34] [INFO] [FabricLoader/Resolution]: Immediate reason: [HARD_DEP_INCOMPATIBLE_PRESELECTED atw-crash-version 1.0.0 {depends minecraft @ [1.20.1]}, ROOT_FORCELOAD_SINGLE atw-crash-version 1.0.0]
+[02:21:34] [INFO] [FabricLoader/Resolution]: Reason: [HARD_DEP atw-crash-version 1.0.0 {depends minecraft @ [1.20.1]}]
+[02:21:34] [INFO] [FabricLoader/Resolution]: Fix: add [], remove [], replace [[atw-crash-version 1.0.0] -> add:atw-crash-version 1 ([(-?,?)])]

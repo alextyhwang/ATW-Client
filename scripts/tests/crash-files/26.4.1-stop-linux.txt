@@ -1,0 +1,121 @@
+expect Mod atw-crash-stop
+ATW Client crash report
+
+Minecraft: 26.4.1
+System: windows 10.0.22631
+Ended after 0 min 30 s with code -6 (0xfffffffa)
+Said: It was probably Crash Test Stop.
+Because of: atwcrash.stop.Stop.onInitializeClient
+
+==== Java ====
+# A fatal error has been detected by the Java Runtime Environment:
+#  SIGSEGV (0xb) at pc=0x00007f1fa4f5e84d, pid=1666447, tid=1666448
+# JRE version: OpenJDK Runtime Environment Zulu25.38+201-CA (25.0.5.1+2) (build 25.0.5.1+2-LTS)
+# Java VM: OpenJDK 64-Bit Server VM Zulu25.38+201-CA (25.0.5.1+2-LTS, mixed mode, sharing, tiered, compact obj headers, z gc, linux-amd64)
+# Problematic frame:
+# V  [libjvm.so+0x115e84d]  Unsafe_PutLong+0xad
+# Core dump will be written. Default location: Determined by the following: "/usr/lib/systemd/systemd-coredump %P %u %g %s %t %c %h %d %F %I" (alternatively, falling back to /home/<user>/atw-lab/lunar/offline/multiver/core.1666447)
+# If you would like to submit a bug report, please visit:
+#   http://www.azul.com/support/
+Host: 11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz, 8 cores, 15G, Omarchy
+Time: Wed Dec 23 10:01:07 2026 UTC elapsed time: 23.306342 seconds (0d 0h 0m 23s)
+Current thread (0x00007f1f9c0ccb90):  JavaThread "Render thread"        [_thread_in_vm, id=1666448, stack(0x00007f1fa3d00000,0x00007f1fa3e00000) (1024K)]
+Stack: [0x00007f1fa3d00000,0x00007f1fa3e00000],  sp=0x00007f1fa3dfd3a0,  free space=1012k
+Native frames: (J=compiled Java code, j=interpreted, Vv=VM code, C=native code)
+V  [libjvm.so+0x115e84d]  Unsafe_PutLong+0xad
+J 1049  jdk.internal.misc.Unsafe.putLong(Ljava/lang/Object;JJ)V java.base@25.0.5.1 (0 bytes) @ 0x00007f1f8eb0dd0e [0x00007f1f8eb0dc80+0x000000000000008e]
+j  jdk.internal.misc.Unsafe.putAddress(Ljava/lang/Object;JJ)V+24 java.base@25.0.5.1
+j  jdk.internal.misc.Unsafe.putAddress(JJ)V+4 java.base@25.0.5.1
+j  sun.misc.Unsafe.putAddress(JJ)V+8 jdk.unsupported@25.0.5.1
+j  java.lang.invoke.LambdaForm$DMH+0x000000004daad400.invokeSpecial(Ljava/lang/Object;Ljava/lang/Object;JJ)V+15 java.base@25.0.5.1
+j  java.lang.invoke.LambdaForm$MH+0x000000004f1a1000.invoke(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;+67 java.base@25.0.5.1
+J 8878 c1 jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object; java.base@25.0.5.1 (92 bytes) @ 0x00007f1f8789f6ac [0x00007f1f8789e980+0x0000000000000d2c]
+J 3543 c1 java.lang.reflect.Method.invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object; java.base@25.0.5.1 (108 bytes) @ 0x00007f1f871d7aac [0x00007f1f871d7480+0x000000000000062c]
+j  atwcrash.stop.Stop.onInitializeClient()V+67
+j  net.fabricmc.loader.impl.game.minecraft.Hooks$$Lambda+0x000000004efa8c00.accept(Ljava/lang/Object;)V+4
+j  net.fabricmc.loader.impl.FabricLoaderImpl.invokeEntrypoints(Ljava/lang/String;Ljava/lang/Class;Ljava/util/function/Consumer;)V+95
+j  com.moonsworth.bxbjspzcliqfik.vtvjcyfiqrssfd.invokeEntrypoints(Ljava/lang/String;Ljava/lang/Class;Ljava/util/function/Consumer;)V+33
+j  net.fabricmc.loader.impl.game.minecraft.Hooks.startClient(Ljava/io/File;Ljava/lang/Object;)V+50
+j  net.minecraft.client.Minecraft.<init>(Lnet/minecraft/client/main/GameConfig;)V+631
+j  net.minecraft.client.main.Main.redirect$ccn000$lunar$main$minecraft(Lnet/minecraft/client/main/GameConfig;)Lnet/minecraft/client/Minecraft;+273
+j  net.minecraft.client.main.Main.main([Ljava/lang/String;)V+1576
+j  java.lang.invoke.LambdaForm$DMH+0x000000004d0c4000.invokeStatic(Ljava/lang/Object;Ljava/lang/Object;)V+10 java.base@25.0.5.1
+j  java.lang.invoke.LambdaForm$MH+0x000000004d5b8400.invoke(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;+33 java.base@25.0.5.1
+J 4297 c2 jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object; java.base@25.0.5.1 (92 bytes) @ 0x00007f1f8ec8bd54 [0x00007f1f8ec8b980+0x00000000000003d4]
+J 3543 c1 java.lang.reflect.Method.invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object; java.base@25.0.5.1 (108 bytes) @ 0x00007f1f871d7aac [0x00007f1f871d7480+0x000000000000062c]
+j  com.moonsworth.lunar.genesis.ClientGameBootstrap.apply(Lcom/moonsworth/lunar/genesis/ClientGameBootstrap$rscfppevzkwohn;)Ljava/lang/Void;+2083
+j  java.lang.invoke.LambdaForm$DMH+0x000000004d0f4000.invokeVirtual(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;+11 java.base@25.0.5.1
+j  java.lang.invoke.LambdaForm$MH+0x000000004d182c00.invoke(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;+52 java.base@25.0.5.1
+j  java.lang.invoke.Invokers$Holder.invokeExact_MT(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;+20 java.base@25.0.5.1
+j  jdk.internal.reflect.DirectMethodHandleAccessor.invokeImpl(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;+55 java.base@25.0.5.1
+j  jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;+23 java.base@25.0.5.1
+j  java.lang.reflect.Method.invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;+102 java.base@25.0.5.1
+j  com.moonsworth.lunar.genesis.fxpdlibjqxiths.twfbsxjaquaxfc(Ljava/lang/Class;Ljava/lang/Object;)Ljava/lang/Object;+176
+j  com.moonsworth.lunar.genesis.Genesis.run([Ljava/lang/String;)V+943
+j  com.moonsworth.lunar.genesis.Genesis.main([Ljava/lang/String;)V+58
+v  ~StubRoutines::call_stub 0x00007f1f8e536f9f
+V  [libjvm.so+0xa0e6d0]  JavaCalls::call_helper(JavaValue*, methodHandle const&, JavaCallArguments*, JavaThread*)+0x2b0
+V  [libjvm.so+0xacdd61]  jni_invoke_static(JNIEnv_*, JavaValue*, _jobject*, JNICallType, _jmethodID*, JNI_ArgumentPusher*, JavaThread*) [clone .constprop.1]+0x391
+V  [libjvm.so+0xad0c51]  jni_CallStaticVoidMethod+0x161
+C  [libjli.so+0x3adc]  invokeStaticMainWithArgs+0x4c
+C  [libjli.so+0x4ba5]  JavaMain+0xee5
+C  [libjli.so+0x8869]  ThreadJavaMain+0x9
+C  [libc.so.6+0x98042]
+Java frames: (J=compiled Java code, j=interpreted, Vv=VM code)
+J 1049  jdk.internal.misc.Unsafe.putLong(Ljava/lang/Object;JJ)V java.base@25.0.5.1 (0 bytes) @ 0x00007f1f8eb0dcdc [0x00007f1f8eb0dc80+0x000000000000005c]
+j  jdk.internal.misc.Unsafe.putAddress(Ljava/lang/Object;JJ)V+24 java.base@25.0.5.1
+j  jdk.internal.misc.Unsafe.putAddress(JJ)V+4 java.base@25.0.5.1
+j  sun.misc.Unsafe.putAddress(JJ)V+8 jdk.unsupported@25.0.5.1
+j  java.lang.invoke.LambdaForm$DMH+0x000000004daad400.invokeSpecial(Ljava/lang/Object;Ljava/lang/Object;JJ)V+15 java.base@25.0.5.1
+j  java.lang.invoke.LambdaForm$MH+0x000000004f1a1000.invoke(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;+67 java.base@25.0.5.1
+J 8878 c1 jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object; java.base@25.0.5.1 (92 bytes) @ 0x00007f1f8789f6ac [0x00007f1f8789e980+0x0000000000000d2c]
+J 3543 c1 java.lang.reflect.Method.invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object; java.base@25.0.5.1 (108 bytes) @ 0x00007f1f871d7aac [0x00007f1f871d7480+0x000000000000062c]
+j  atwcrash.stop.Stop.onInitializeClient()V+67
+j  net.fabricmc.loader.impl.game.minecraft.Hooks$$Lambda+0x000000004efa8c00.accept(Ljava/lang/Object;)V+4
+j  net.fabricmc.loader.impl.FabricLoaderImpl.invokeEntrypoints(Ljava/lang/String;Ljava/lang/Class;Ljava/util/function/Consumer;)V+95
+j  com.moonsworth.bxbjspzcliqfik.vtvjcyfiqrssfd.invokeEntrypoints(Ljava/lang/String;Ljava/lang/Class;Ljava/util/function/Consumer;)V+33
+j  net.fabricmc.loader.impl.game.minecraft.Hooks.startClient(Ljava/io/File;Ljava/lang/Object;)V+50
+j  net.minecraft.client.Minecraft.<init>(Lnet/minecraft/client/main/GameConfig;)V+631
+j  net.minecraft.client.main.Main.redirect$ccn000$lunar$main$minecraft(Lnet/minecraft/client/main/GameConfig;)Lnet/minecraft/client/Minecraft;+273
+j  net.minecraft.client.main.Main.main([Ljava/lang/String;)V+1576
+j  java.lang.invoke.LambdaForm$DMH+0x000000004d0c4000.invokeStatic(Ljava/lang/Object;Ljava/lang/Object;)V+10 java.base@25.0.5.1
+j  java.lang.invoke.LambdaForm$MH+0x000000004d5b8400.invoke(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;+33 java.base@25.0.5.1
+J 4297 c2 jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object; java.base@25.0.5.1 (92 bytes) @ 0x00007f1f8ec8bd54 [0x00007f1f8ec8b980+0x00000000000003d4]
+J 3543 c1 java.lang.reflect.Method.invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object; java.base@25.0.5.1 (108 bytes) @ 0x00007f1f871d7aac [0x00007f1f871d7480+0x000000000000062c]
+j  com.moonsworth.lunar.genesis.ClientGameBootstrap.apply(Lcom/moonsworth/lunar/genesis/ClientGameBootstrap$rscfppevzkwohn;)Ljava/lang/Void;+2083
+j  java.lang.invoke.LambdaForm$DMH+0x000000004d0f4000.invokeVirtual(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;+11 java.base@25.0.5.1
+j  java.lang.invoke.LambdaForm$MH+0x000000004d182c00.invoke(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;+52 java.base@25.0.5.1
+j  java.lang.invoke.Invokers$Holder.invokeExact_MT(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;+20 java.base@25.0.5.1
+j  jdk.internal.reflect.DirectMethodHandleAccessor.invokeImpl(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;+55 java.base@25.0.5.1
+j  jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;+23 java.base@25.0.5.1
+j  java.lang.reflect.Method.invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;+102 java.base@25.0.5.1
+j  com.moonsworth.lunar.genesis.fxpdlibjqxiths.twfbsxjaquaxfc(Ljava/lang/Class;Ljava/lang/Object;)Ljava/lang/Object;+176
+j  com.moonsworth.lunar.genesis.Genesis.run([Ljava/lang/String;)V+943
+j  com.moonsworth.lunar.genesis.Genesis.main([Ljava/lang/String;)V+58
+v  ~StubRoutines::call_stub 0x00007f1f8e536f9f
+siginfo: si_signo: 11 (SIGSEGV), si_code: 1 (SEGV_MAPERR), si_addr: 0x0000000000000000
+
+==== Errors ====
+[Launcher] Java process exited with code -6
+
+==== End of the log ====
+[10:01:07] [Ichor/mixin(MIXIN)/WARN] Method overwrite conflict for getAddon in fabric-networking-api-v1.mixins.json:ServerCommonPacketListenerImplMixin from mod fabric-networking-api-v1, previously written by com.moonsworth.lunar.fabric.v26_4_1.wubaehetusmvdx.ycsrgstzvwuqpn. Skipping method.
+#
+# A fatal error has been detected by the Java Runtime Environment:
+#
+#  SIGSEGV (0xb) at pc=0x00007f1fa4f5e84d, pid=1666447, tid=1666448
+#
+# JRE version: OpenJDK Runtime Environment Zulu25.38+201-CA (25.0.5.1+2) (build 25.0.5.1+2-LTS)
+# Java VM: OpenJDK 64-Bit Server VM Zulu25.38+201-CA (25.0.5.1+2-LTS, mixed mode, sharing, tiered, compact obj headers, z gc, linux-amd64)
+# Problematic frame:
+# V  [libjvm.so+0x115e84d]  Unsafe_PutLong+0xad
+#
+# Core dump will be written. Default location: Determined by the following: "/usr/lib/systemd/systemd-coredump %P %u %g %s %t %c %h %d %F %I" (alternatively, falling back to /home/<user>/atw-lab/lunar/offline/multiver/core.1666447)
+#
+# An error report file with more information is saved as:
+# /home/<user>/atw-lab/lunar/offline/multiver/hs_err_pid1666447.log
+[23.308s][warning][os] Loading hsdis library failed
+#
+# If you would like to submit a bug report, please visit:
+#   http://www.azul.com/support/
+#

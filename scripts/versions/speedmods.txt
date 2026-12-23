@@ -1,0 +1,25 @@
+# The speed mods every version starts with, in order of importance. speedmods.py turns this into speedmods.json.
+# One mod per line, by its Modrinth name. Several names on a line: the first that exists for the version.
+# "!1.21.11" at the end of a line leaves the mod out on that version; say why in a comment above it.
+sodium
+lithium
+immediatelyfast
+entityculling
+moreculling
+ferrite-core
+badoptimizations
+krypton
+# Up to 1.20.3 ModernFix frees "leaked" buffers that Lunar has freed already, which crashed 1.18.2 and 1.20.1 within
+# minutes. The launcher switches that off (src/launch/modernlaunch.cpp).
+modernfix modernfix-mvus
+scalablelux starlight phosphor
+lazydfu
+better-block-entities
+# particle-core works everywhere we tried it, but stays out until it is measured to help: with Kotlin and
+# Fzzy Config it is 11 MB for one 140 KB mod, and it moves particles to other threads.
+iris
+# Connected glass and random mobs of the ATW pack and of others, for free: no difference in FPS on 26.4.1, 1.21.11 and 1.16.5
+# (December 2026). Indium lets older Sodium draw what Continuity needs.
+indium !1.16.5
+continuity
+entitytexturefeatures

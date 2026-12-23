@@ -1,0 +1,105 @@
+package com.atw.rebrand.skin;
+
+import com.atw.modern.game.Mc;
+import java.io.File;
+import java.lang.reflect.Method;
+import java.util.Optional;
+import net.minecraft.client.gui.screens.Screen;
+
+/** Iris, by reflection: its classes for choosing a pack have been the same since 1.16.5, but moved to another package. */
+final class GameShaders implements ShaderEngine {
+    /** Keys as this game counts them, for the shared pages. */
+    static final int LEFT = 263, RIGHT = 262, UP = 265, DOWN = 264, ENTER = 257;
+    private static Class<?> iris;
+    private static boolean looked;
+
+    private static Class<?> iris() {
+        if (!looked) {
+            looked = true;
+            for (String name : new String[]{"net.irisshaders.iris.Iris", "net.coderbot.iris.Iris"}) try {
+                iris = Class.forName(name);
+                break;
+            } catch (ClassNotFoundException | LinkageError other) {
+                // The other package, or no Iris.
+            }
+        }
+        return iris;
+    }
+
+    private static Object ask(String name) throws ReflectiveOperationException { return iris().getMethod(name).invoke(null); }
+
+    private static Object call(Object on, String name, Class<?> type, Object with) throws ReflectiveOperationException {
+        Method method = type == null ? on.getClass().getMethod(name) : on.getClass().getMethod(name, type);
+        return type == null ? method.invoke(on) : method.invoke(on, with);
+    }
+
+    @Override public boolean present() { return iris() != null; }
+
+    @Override public String version() { return MainMenu.version(); }
+
+    @Override public File gameFolder() { return Mc.mc().gameDirectory.getAbsoluteFile().toPath().normalize().toFile(); }
+
+    @Override public String renderer() {
+        boolean mac = System.getProperty("os.name", "").startsWith("Mac");
+        //#if MC >= 260200
+        if (com.mojang.blaze3d.systems.RenderSystem.getDevice().getDeviceInfo().backendName().equals("Vulkan")) return mac ? "metal" : "vulkan";
+        //#endif
+        return mac ? "apple" : "opengl";
+    }
+
+    @Override public String pack() {
+        try {
+            Object config = ask("getIrisConfig");
+            if (config == null || !(Boolean) call(config, "areShadersEnabled", null, null)) return "";
+            return (String) ((Optional<?>) call(config, "getShaderPackName", null, null)).map(Object::toString).orElse("");
+        } catch (ReflectiveOperationException changed) { return ""; }
+    }
+
+    @Override public void use(String pack) throws Exception {
+        Object config = ask("getIrisConfig");
+        if (!pack.isEmpty()) call(config, "setShaderPackName", String.class, pack);
+        call(config, "setShadersEnabled", boolean.class, !pack.isEmpty());
+        call(config, "save", null, null);
+        ask("reload");
+        // A file that is no shader pack leaves nothing behind but a line in the log.
+        if (!pack.isEmpty() && ((Optional<?>) ask("getCurrentPack")).isEmpty()) throw new IllegalStateException("Iris did not load it");
+    }
+
+    @Override public boolean works() {
+        try { return ((Optional<?>) ask("getCurrentPack")).isPresent() && !(Boolean) ask("isFallback"); }
+        catch (ReflectiveOperationException changed) { return true; }
+    }
+
+    @Override public void wantRenderer(String name) {
+        //#if MC >= 260200
+        Mc.mc().options.preferredGraphicsBackend().set(name.equals("opengl") ? net.minecraft.client.PreferredGraphicsApi.OPENGL : net.minecraft.client.PreferredGraphicsApi.VULKAN);
+        Mc.mc().options.save();
+        //#endif
+    }
+
+    @Override public void openSettings() throws Exception {
+        Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+        Mc.open((Screen) api.getMethod("openMainIrisScreenObj", Object.class).invoke(api.getMethod("getInstance").invoke(null), Mc.screen()));
+    }
+
+    @Override public boolean inWorld() { return Mc.mc().level != null && Mc.mc().player != null; }
+
+    @Override public boolean playing() { return inWorld() && Mc.screen() == null && Mc.mc().isWindowActive(); }
+
+    @Override public int fps() {
+        //#if MC >= 11903
+        return Mc.mc().getFps();
+        //#else
+        try { return Integer.parseInt(Mc.mc().fpsString.split(" ")[0]); }
+        catch (RuntimeException unusual) { return 999; }
+        //#endif
+    }
+
+    @Override public boolean leaving() { return !Mc.mc().isRunning(); }
+
+    @Override public void showTry() { Mc.open(new TryScreen()); }
+
+    @Override public void closeScreen() { Mc.open(null); }
+
+    @Override public void say(String text) { Mc.say(text); }
+}

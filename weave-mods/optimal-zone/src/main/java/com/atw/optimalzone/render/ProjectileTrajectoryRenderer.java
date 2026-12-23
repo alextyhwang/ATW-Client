@@ -64,6 +64,10 @@ public class ProjectileTrajectoryRenderer {
         drawTrajectory(mc, trajectory);
     }
 
+    public boolean isTrajectoryPreparationRequested() {
+        return preparation.requested;
+    }
+
     public void setTrajectoryPreparation(boolean requested) {
         preparation.setRequested(requested);
     }

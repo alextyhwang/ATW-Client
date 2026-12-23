@@ -24,7 +24,14 @@
 #include <QScreen>
 
 #include <memory>
+#include <vector>
 
+#include "config/accentsetting.h"
+#include "core/mods/weavemods.h"
+#include "core/look/scenes.h"
+#include "core/packs/packselection.h"
+#include "core/shaders/shaderfiles.h"
+#include "core/versions/gameversions.h"
 #include "util/fs.h"
 #include "util/utils.h"
 #include "util/nativeinspection.h"
@@ -37,21 +44,51 @@
 #include "rendercore_win.h"
 #endif
 
+// The app icon in the chosen accent, or the default when the package lacks it.
+static QString gameIconPath(const QString& extension, const QString& fallback) {
+    const QString path = FS::combinePaths(FS::getPackageRoot(), QStringLiteral("branding/accents"),
+                                          AccentSetting::current() + QLatin1Char('.') + extension);
+    return QFileInfo::exists(path) ? path : FS::combinePaths(FS::getPackageRoot(), fallback);
+}
+
 #ifdef Q_OS_WIN
 namespace {
-constexpr wchar_t kMinecraftWindowTitle[] = L"ATW Client 1.8.9";
-
 struct MinecraftWindowBrandingContext {
     DWORD pid = 0;
+    std::wstring title;
     HICON largeIcon = nullptr;
     HICON smallIcon = nullptr;
 
-    ~MinecraftWindowBrandingContext() {
-        if (largeIcon)
-            DestroyIcon(largeIcon);
-        if (smallIcon)
-            DestroyIcon(smallIcon);
+    QString accent;
+
+    void loadIcons(const QString& name) {
+        if (name == accent)
+            return;
+        accent = name;
+        const std::wstring path = QDir::toNativeSeparators(
+            gameIconPath(QStringLiteral("ico"), QStringLiteral("minecraft.ico"))).toStdWString();
+        HICON large = static_cast<HICON>(LoadImageW(nullptr, path.c_str(), IMAGE_ICON, 32, 32, LR_LOADFROMFILE));
+        HICON small_ = static_cast<HICON>(LoadImageW(nullptr, path.c_str(), IMAGE_ICON, 16, 16, LR_LOADFROMFILE));
+        // The window keeps using the old handles until the new ones are applied,
+        // so they are kept until this context is destroyed.
+        for (HICON icon : {large, small_})
+            if (icon)
+                loaded.push_back(icon);
+        if (large && small_) {
+            largeIcon = large;
+            smallIcon = small_;
+        }
     }
+
+    ~MinecraftWindowBrandingContext() {
+        for (HICON icon : loaded)
+            DestroyIcon(icon);
+    }
+
+private:
+    std::vector<HICON> loaded;
+
+public:
 };
 
 bool isWindowsProcessRunning(DWORD pid) {
@@ -79,7 +116,7 @@ bool applyMinecraftWindowBranding(const std::shared_ptr<MinecraftWindowBrandingC
             return TRUE;
 
         enumContext->foundWindow = true;
-        SetWindowTextW(hwnd, kMinecraftWindowTitle);
+        SetWindowTextW(hwnd, enumContext->branding->title.c_str());
         if (enumContext->branding->largeIcon && enumContext->branding->smallIcon) {
             SendMessageW(hwnd, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(enumContext->branding->largeIcon));
             SendMessageW(hwnd, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(enumContext->branding->smallIcon));
@@ -235,11 +272,14 @@ static QSize fitGameWindow(int width, int height) {
 // Minecraft 1.8.9 prints the full session token at startup ("Session ID is token:...").
 // Black it out of both game logs before launch, so Minecraft's own log archive of
 // the previous session is clean, and again after the game exits.
-static void redactSessionTokens() {
+static void redactSessionTokens(const Config& config) {
     static const QRegularExpression sessionLine(QStringLiteral("Session ID is token:[^)\\s]+"));
     const QStringList logs{
         FS::combinePaths(FS::getLunarLogsPath(), QStringLiteral("renderer.log")),
-        FS::combinePaths(FS::getLunarDirectory(), QStringLiteral("offline/multiver/logs/latest.log"))};
+        FS::combinePaths(FS::getLunarDirectory(), QStringLiteral("offline/multiver/logs/latest.log")),
+        // Other versions log here. Lunar of December 2026 leaves the token out; this is a precaution.
+        FS::combinePaths(GameVersions::lunarDirectory(), QStringLiteral("offline/multiver/logs/latest.log")),
+        FS::combinePaths(GameVersions::gameDirectory(config), QStringLiteral("logs/latest.log"))};
     for (const QString& path : logs) {
         QFile file(path);
         if (!file.open(QIODevice::ReadOnly))
@@ -491,6 +531,10 @@ static void loadActiveAccount(QString& accessToken, QString& username, QString& 
         userProperties = "{}";
 }
 
+QSize OfflineLauncher::gameWindowSize(const Config& config) {
+    return fitGameWindow(config.windowWidth, config.windowHeight);
+}
+
 bool OfflineLauncher::isProcessRunning() const {
     if (process && process->state() != QProcess::NotRunning)
         return true;
@@ -526,14 +570,16 @@ void OfflineLauncher::endProcess() {
     emit processFinished();
 }
 
-void OfflineLauncher::onProcessFinished(int, QProcess::ExitStatus) {
+void OfflineLauncher::onProcessFinished(int exitCode, QProcess::ExitStatus status) {
+    lastExitCode = status == QProcess::NormalExit ? exitCode : -1;
+    lastCode = quint32(exitCode);
     QString logsDir = FS::getLunarLogsPath();
     QDir().mkpath(logsDir);
     QFile logFile(FS::combinePaths(logsDir, QStringLiteral("main.log")));
     if (logFile.open(QIODevice::Append | QIODevice::Text)) {
         logFile.write(QStringLiteral("[Launcher] Java process exited with code %1\n").arg(process ? process->exitCode() : 0).toUtf8());
     }
-    redactSessionTokens();
+    redactSessionTokens(config);
 
     launchedPid = 0;
     if (process) {
@@ -568,12 +614,18 @@ bool OfflineLauncher::launch() {
         emit error("No version selected!\nDo you have lunar installed?");
         return false;
     }
-    if (config.gameVersion != QStringLiteral("1.8.9")) {
-        emit error("This ATW build supports Minecraft 1.8.9 only.");
-        return false;
-    }
     if (isProcessRunning()) {
         emit error("Game is already running.");
+        return false;
+    }
+    if (!GameVersions::find(config.gameVersion).classic()) {
+        Account account;
+        if (!offlineMode)
+            loadActiveAccount(account.accessToken, account.username, account.uuid, account.userProperties);
+        return launchModern(account);
+    }
+    if (config.gameVersion != QLatin1String(GameVersions::kClassic)) {
+        emit error("Minecraft " + config.gameVersion + " is not in this package.");
         return false;
     }
 #ifdef Q_OS_MACOS
@@ -611,7 +663,7 @@ bool OfflineLauncher::launch() {
 
     QString logsDir = FS::getLunarLogsPath();
     QDir().mkpath(logsDir);
-    redactSessionTokens();
+    redactSessionTokens(config);
 
 #ifdef Q_OS_MACOS
     QString preflightError;
@@ -713,7 +765,9 @@ bool OfflineLauncher::launch() {
         if(agent.enabled)
             args << "-javaagent:" + agent.path + '=' + agent.option;
 
+    QStringList modChanges;
     if(config.useWeave) {
+        modChanges = Atw::Core::WeaveMods::prepareForLaunch();
         QString weaveModsError;
         if (!ensureConfiguredWeaveRuntime(&weaveModsError)) {
             emit error(weaveModsError);
@@ -756,7 +810,7 @@ bool OfflineLauncher::launch() {
          << "-Djna.nosys=true" << "-Djna.nounpack=true";
     args << QStringLiteral("-Datw.input.macContinuity=%1").arg(config.macInputContinuity ? "true" : "false");
     args << QStringLiteral("-Xdock:name=ATW Client")
-         << "-Xdock:icon=" + FS::combinePaths(FS::getPackageRoot(), QStringLiteral("branding/atw.png"))
+         << "-Xdock:icon=" + gameIconPath(QStringLiteral("png"), QStringLiteral("branding/atw.png"))
          << QStringLiteral("-Dapple.awt.application.name=ATW Client");
 #endif
 
@@ -777,8 +831,21 @@ bool OfflineLauncher::launch() {
              << "-Dweave.mods.directory=" + FS::getWeaveModsDirectory()
              << "-Dweave.vanilla.jar.path=" + FS::combinePaths(weaveRuntimeDirectory(), QStringLiteral("vanilla-1.8.9.jar"))
              << "-Dweave.repo.local.path=" + weaveRepositoryDirectory()
-             << QStringLiteral("-Dweave.repo.offline.enabled=%1").arg(config.weaveOffline ? "true" : "false");
+             << QStringLiteral("-Dweave.repo.offline.enabled=%1").arg(config.weaveOffline ? "true" : "false")
+             // Lunar's class store has to know every jar its classes can come from (modern/start, Classic).
+             << "-Datw.start.jars=" + FS::combinePaths(weaveRuntimeDirectory(), QStringLiteral("Weave-Loader-Agent-1.4.1.jar"));
     }
+
+    // The picture behind the loading screen and the main menu; without it the game uses the one it carries.
+    const QString scene = Scenes::base(QLatin1String(GameVersions::kClassic));
+    if (!scene.isEmpty())
+        args << "-Datw.scene=" + scene;
+    if (!Scenes::shaders().isEmpty())
+        args << "-Datw.shaders=" + Scenes::shaders();
+    if (!showFolder.isEmpty())
+        args << "-Datw.show=" + showFolder;
+    if (reducedMotion)
+        args << QStringLiteral("-Datw.calm=true");
 
     QString accessToken, username, uuid, userProperties;
 #ifdef ATW_PACKAGE_MODE
@@ -805,9 +872,14 @@ bool OfflineLauncher::launch() {
     }
 
     QString gameDir = config.useCustomMinecraftDir ? config.customMinecraftDir : FS::getMinecraftDirectory();
+    PackSelection::applyDefault(gameDir);
+    // The game died with a shader pack last time: this start goes without one.
+    const QString stopped = ShaderFiles(config.gameVersion, gameDir).beforeStart();
+    if (!stopped.isEmpty())
+        appendLauncherLog(stopped);
     sanitizeMinecraftOptions(gameDir, config.maxFps);
 
-    const QSize gameWindow = fitGameWindow(config.windowWidth, config.windowHeight);
+    const QSize gameWindow = gameWindowSize(config);
     QStringList genesisArgs{
             "com.moonsworth.lunar.genesis.Genesis",
             "--version", Utils::getGameVersion(config.gameVersion),
@@ -841,6 +913,8 @@ bool OfflineLauncher::launch() {
     if (bundled) {
         env.insert("GALLIUM_DRIVER", "zink");
         env.insert("MESA_LOADER_DRIVER_OVERRIDE", "zink");
+        // Shader packs such as BSL name extensions in the middle of a shader, which drivers accept and Mesa refuses.
+        env.insert("allow_glsl_extension_directive_midshader", "true");
         // Prefer NVIDIA over the integrated adapter on the tested dual-GPU PC.
         // Leave the loader unfiltered on systems without an NVIDIA adapter.
         DISPLAY_DEVICEW adapter{};
@@ -895,6 +969,8 @@ bool OfflineLauncher::launch() {
 
     launchedPid = process->processId();
     // Logged after start: starting the game truncates main.log.
+    for (const QString& change : modChanges)
+        appendLauncherLog(QStringLiteral("[Mods] ") + change);
     if (gameWindow != QSize(config.windowWidth, config.windowHeight))
         appendLauncherLog(QStringLiteral("[Launcher] Game window %1x%2 does not fit this screen; opened at %3x%4.")
                               .arg(config.windowWidth).arg(config.windowHeight)
@@ -905,12 +981,6 @@ bool OfflineLauncher::launch() {
         scheduleRenderCore();
 #endif
     emit processStarted();
-
-    if (!config.helpers.isEmpty())
-    {
-        foreach(const QString & path, config.helpers)
-            HelperLaunch(path);
-    }
 
     return true;
 }
@@ -1130,34 +1200,15 @@ void OfflineLauncher::sanitizeMinecraftOptions(const QString& gameDir, int maxFp
     lunarOptionsFile.close();
 }
 
-void OfflineLauncher::HelperLaunch(const QString& helper) {
-    QProcess process;
-#ifdef Q_OS_WIN
-    process.setCreateProcessArgumentsModifier(([] (QProcess::CreateProcessArguments* args)
-    {
-        args->flags |= 0x00000010; //CREATE_NEW_CONSOLE
-    }));
-#endif
-    process.setProgram(helper);
-    process.startDetached(); 
-}
-
 void OfflineLauncher::scheduleMinecraftWindowIcon(qint64 pid) {
 #ifdef Q_OS_WIN
     if (pid <= 0)
         return;
 
-    QString iconPath = FS::combinePaths(FS::getPackageRoot(), QStringLiteral("minecraft.ico"));
-    std::wstring nativeIconPath = QFileInfo::exists(iconPath)
-        ? QDir::toNativeSeparators(iconPath).toStdWString()
-        : std::wstring();
-
     auto context = std::make_shared<MinecraftWindowBrandingContext>();
     context->pid = static_cast<DWORD>(pid);
-    if (!nativeIconPath.empty()) {
-        context->largeIcon = static_cast<HICON>(LoadImageW(nullptr, nativeIconPath.c_str(), IMAGE_ICON, 32, 32, LR_LOADFROMFILE));
-        context->smallIcon = static_cast<HICON>(LoadImageW(nullptr, nativeIconPath.c_str(), IMAGE_ICON, 16, 16, LR_LOADFROMFILE));
-    }
+    context->title = QStringLiteral("ATW Client %1").arg(config.gameVersion).toStdWString();
+    context->loadIcons(AccentSetting::current());
 
     applyMinecraftWindowBranding(context);
 
@@ -1171,6 +1222,8 @@ void OfflineLauncher::scheduleMinecraftWindowIcon(qint64 pid) {
             return;
         }
 
+        // Follow a color change made while the game is open.
+        context->loadIcons(AccentSetting::current());
         applyMinecraftWindowBranding(context);
     });
     timer->start();

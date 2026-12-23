@@ -1,0 +1,45 @@
+package com.atw.modern;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+
+/** Settings of the ATW mods, one file for every modern version. */
+public final class Config {
+    public boolean minimap = true, chams = true, invis = true, projectiles = true, optimalZone = true, baseAlert = true;
+    public boolean safeWalk = false, noHitDelay = true, mapRound = false, mapTurns = true, mapLeft = false;
+    public int mapZoom = 1;
+    /** B, because M and N open Lunar's waypoints on these versions. */
+    public int keyBigMap = 66, keyZoomIn = 61, keyZoomOut = 45, keySafeWalk = 75;
+
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Path FILE = Paths.get(System.getProperty("user.home"), ".weave", "atw-modern.json");
+    private static Config now;
+
+    public static synchronized Config get() {
+        if (now != null) return now;
+        try {
+            now = GSON.fromJson(new String(Files.readAllBytes(FILE), StandardCharsets.UTF_8), Config.class);
+        } catch (Exception missingOrBroken) {
+            now = null;
+        }
+        if (now == null) now = new Config();
+        now.safeWalk = false; // off on each launch, as on 1.8.9
+        return now;
+    }
+
+    public synchronized void save() {
+        try {
+            Files.createDirectories(FILE.getParent());
+            Path part = FILE.resolveSibling("atw-modern.json.part");
+            Files.write(part, GSON.toJson(this).getBytes(StandardCharsets.UTF_8));
+            Files.move(part, FILE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (Exception e) {
+            Atw.log("Settings were not saved: " + e.getMessage());
+        }
+    }
+}

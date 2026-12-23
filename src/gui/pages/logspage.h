@@ -1,5 +1,6 @@
 //
-// Logs tab - live view of Lunar Client launcher output.
+// The logs: output of the launcher and the game, live while the game runs. Opened from the
+// title bar, in place of LAUNCH and the tabs.
 //
 
 #ifndef LUNAR_CLIENT_QT_LOGSPAGE_H
@@ -39,6 +40,12 @@ public:
     void startPolling();
     void stopPolling();
     void appendToMainLog(const QString& text);
+
+signals:
+    void closed();
+
+protected:
+    void showEvent(QShowEvent* event) override;
 
 private slots:
     void pollLogs();

@@ -17,8 +17,14 @@ public:
     explicit AccountGate(const QString& configuredClientId, QObject* parent = nullptr);
 
     void start();
+    // Whether start() is likely to open a window before the game can run.
+    static bool willAsk();
+    // What opened the saved sign-in; empty before ready() and without a saved one.
+    QString masterPassword() const { return password; }
 
 signals:
+    // A window is about to open; an animation over the screen has to make room.
+    void asking();
     void ready(bool offline);
     void cancelled();
 
@@ -33,7 +39,10 @@ private:
 
     QString configuredClientId;
     AccountStore::SavedAccount saved;
-    QString password;  // master password typed during this launch only
+    QString password;  // master password, typed now or remembered on this PC
+    bool usingRemembered = false;
+    bool triedRemembered = false;
+    bool keepPassword = false;  // the user typed it and wants it remembered
     MsaAuth* auth = nullptr;
 };
 

@@ -1,6 +1,7 @@
 package com.atw.optimalzone;
 
 import com.atw.optimalzone.command.OverlayCommand;
+import com.atw.optimalzone.render.AfterShaders;
 import com.atw.optimalzone.render.BedwarsBaseAlertManager;
 import com.atw.optimalzone.render.MinimapFrames;
 import com.atw.optimalzone.render.OccludedPlayerRenderer;
@@ -48,12 +49,8 @@ public class OptimalZoneMod implements ModInitializer {
     private OccludedPlayerRenderer occludedPlayerRenderer;
     private BedwarsBaseAlertManager bedwarsBaseAlertManager;
     private PlayerMinimapRenderer minimapRenderer;
-    private boolean enabled = true;
-    private boolean optimalZoneEnabled = true;
-    private boolean projectilesEnabled = true;
-    private boolean chamsEnabled = true;
-    private boolean minimapEnabled = true;
-    private boolean invisOverlayEnabled = true;
+    // Commands, keys and the menu page all change this one object.
+    private OverlayConfig config = new OverlayConfig(null);
     private boolean renderingOccludedPlayerOverlay;
     private long lastFightCheckMillis;
     private int recentOptimalZoneTargetId = -1;
@@ -63,11 +60,15 @@ public class OptimalZoneMod implements ModInitializer {
 
     @Override
     public void init() {
+        config = OverlayConfig.load();
         optimalZoneRenderer = new OptimalZoneRenderer(this);
         trajectoryRenderer = new ProjectileTrajectoryRenderer(this);
         occludedPlayerRenderer = new OccludedPlayerRenderer(this);
+        java.util.function.Consumer<Runnable> outline = OverlayPart.OUTLINES.guard(Runnable::run);
+        occludedPlayerRenderer.later = work -> AfterShaders.add(() -> outline.accept(work));
         bedwarsBaseAlertManager = new BedwarsBaseAlertManager(this);
         minimapRenderer = new PlayerMinimapRenderer(this, bedwarsBaseAlertManager);
+        applyMapChoices();
         CommandBus.register(new OverlayCommand(this, "atwoverlay", OverlayCommand.Action.STATUS));
         CommandBus.register(new OverlayCommand(this, "toggleoptimalzone", OverlayCommand.Action.TOGGLE_OPTIMAL_ZONE));
         CommandBus.register(new OverlayCommand(this, "togglechams", OverlayCommand.Action.TOGGLE_CHAMS));
@@ -75,69 +76,93 @@ public class OptimalZoneMod implements ModInitializer {
         CommandBus.register(new OverlayCommand(this, "togglebigmap", OverlayCommand.Action.TOGGLE_BIG_MAP));
         CommandBus.register(new OverlayCommand(this, "toggleinvisoverlay", OverlayCommand.Action.TOGGLE_INVIS_OVERLAY));
         // ATW LevelHead owns the package-wide Lunar command packet bridge.
-        EventBus.subscribe(RenderLivingEvent.Pre.class, occludedPlayerRenderer::renderPre);
-        EventBus.subscribe(RenderLivingEvent.Post.class, occludedPlayerRenderer::renderPost);
-        EventBus.subscribe(RenderLivingEvent.Post.class, optimalZoneRenderer::render);
-        EventBus.subscribe(RenderWorldEvent.class, trajectoryRenderer::render);
-        EventBus.subscribe(RenderGameOverlayEvent.Post.class, minimapRenderer::render);
-        MinimapFrames.register(minimapRenderer::renderFrame);
-        EventBus.subscribe(KeyboardEvent.class, minimapRenderer::onKey);
-        EventBus.subscribe(TickEvent.Post.class, minimapRenderer::onTick);
-        EventBus.subscribe(TickEvent.Post.class, bedwarsBaseAlertManager::onTick);
-        EventBus.subscribe(ChatEvent.Received.class, bedwarsBaseAlertManager::onChatReceived);
-        EventBus.subscribe(WorldEvent.Load.class, bedwarsBaseAlertManager::onWorldLoad);
-        EventBus.subscribe(WorldEvent.Unload.class, bedwarsBaseAlertManager::onWorldUnload);
+        EventBus.subscribe(RenderLivingEvent.Pre.class, OverlayPart.OUTLINES.guard(occludedPlayerRenderer::renderPre));
+        EventBus.subscribe(RenderLivingEvent.Post.class, OverlayPart.OUTLINES.guard(occludedPlayerRenderer::renderPost));
+        EventBus.subscribe(RenderLivingEvent.Post.class, AfterShaders.later(OverlayPart.ZONE.guard(optimalZoneRenderer::render)));
+        EventBus.subscribe(RenderWorldEvent.class, AfterShaders.later(OverlayPart.PATHS.guard(trajectoryRenderer::render)));
+        EventBus.subscribe(RenderGameOverlayEvent.Post.class, OverlayPart.MAP.guard(minimapRenderer::render));
+        java.util.function.Consumer<Object> frame = OverlayPart.MAP.guard(now -> minimapRenderer.renderFrame());
+        MinimapFrames.register(() -> frame.accept(null));
+        EventBus.subscribe(KeyboardEvent.class, OverlayPart.MAP.guard(minimapRenderer::onKey));
+        EventBus.subscribe(TickEvent.Post.class, OverlayPart.MAP.guard(minimapRenderer::onTick));
+        EventBus.subscribe(TickEvent.Post.class, OverlayPart.ALERTS.guard(bedwarsBaseAlertManager::onTick));
+        EventBus.subscribe(ChatEvent.Received.class, OverlayPart.ALERTS.guard(bedwarsBaseAlertManager::onChatReceived));
+        EventBus.subscribe(WorldEvent.Load.class, OverlayPart.ALERTS.guard(bedwarsBaseAlertManager::onWorldLoad));
+        EventBus.subscribe(WorldEvent.Unload.class, OverlayPart.ALERTS.guard(bedwarsBaseAlertManager::onWorldUnload));
         EventBus.subscribe(WorldEvent.Unload.class, event -> trajectoryRenderer.disconnectTrajectoryPreparation());
         EventBus.subscribe(TickEvent.Post.class, this::onTick);
+        OverlayPart.chat = text -> sendChat(EnumChatFormatting.YELLOW + text);
+        OverlaySettings.mod = this;
         log("Loaded.");
     }
 
+    public OverlayConfig config() {
+        return config;
+    }
+
+    /** Call after changing the config: the change shows at once and lasts. */
+    public void changed() {
+        OverlayPart.retryAll();
+        applyMapChoices();
+        config.save();
+    }
+
+    private void applyMapChoices() {
+        if (minimapRenderer.isTerrainEnabled() != config.terrain) minimapRenderer.toggleTerrain();
+        minimapRenderer.setDiorama(config.diorama);
+    }
+
+    public PlayerMinimapRenderer minimap() {
+        return minimapRenderer;
+    }
+
     public boolean isEnabled() {
-        return enabled;
+        return config.enabled;
     }
 
     public void toggle() {
-        enabled = !enabled;
-        sendChat(EnumChatFormatting.YELLOW + "Overlay " + (enabled ? "enabled." : "disabled."));
+        config.enabled = !config.enabled;
+        changed();
+        sendChat(EnumChatFormatting.YELLOW + "Overlay " + (config.enabled ? "enabled." : "disabled."));
     }
 
     public boolean isOptimalZoneEnabled() {
-        return optimalZoneEnabled;
+        return config.optimalZone;
     }
 
     public boolean isProjectilesEnabled() {
-        return projectilesEnabled;
+        return config.projectiles;
     }
 
     public boolean isChamsEnabled() {
-        return chamsEnabled;
+        return config.chams;
     }
 
     public boolean isMinimapEnabled() {
-        return minimapEnabled;
+        return config.minimap;
     }
 
     public boolean isInvisOverlayEnabled() {
-        return invisOverlayEnabled;
+        return config.invisible;
     }
 
     public boolean shouldRenderProjectiles() {
-        return enabled && projectilesEnabled;
+        return config.enabled && config.projectiles;
     }
 
     public boolean shouldRenderChams() {
         Minecraft mc = Minecraft.getMinecraft();
-        return enabled && chamsEnabled && mc != null && mc.thePlayer != null && mc.theWorld != null && !mc.gameSettings.hideGUI;
+        return config.enabled && config.chams && mc != null && mc.thePlayer != null && mc.theWorld != null && !mc.gameSettings.hideGUI;
     }
 
     public boolean shouldRenderMinimap() {
         Minecraft mc = Minecraft.getMinecraft();
-        return enabled && minimapEnabled && mc != null && mc.thePlayer != null && mc.theWorld != null && !mc.gameSettings.hideGUI;
+        return config.enabled && config.minimap && mc != null && mc.thePlayer != null && mc.theWorld != null && !mc.gameSettings.hideGUI;
     }
 
     public boolean shouldRenderInvisOverlay() {
         Minecraft mc = Minecraft.getMinecraft();
-        return enabled && invisOverlayEnabled && mc != null && mc.thePlayer != null && mc.theWorld != null && !mc.gameSettings.hideGUI;
+        return config.enabled && config.invisible && mc != null && mc.thePlayer != null && mc.theWorld != null && !mc.gameSettings.hideGUI;
     }
 
     public boolean isRenderingOccludedPlayerOverlay() {
@@ -149,18 +174,21 @@ public class OptimalZoneMod implements ModInitializer {
     }
 
     public void toggleOptimalZone() {
-        optimalZoneEnabled = !optimalZoneEnabled;
-        sendModuleState("Optimal Zone", optimalZoneEnabled);
+        config.optimalZone = !config.optimalZone;
+        changed();
+        sendModuleState("Optimal Zone", config.optimalZone);
     }
 
     public void toggleProjectiles() {
-        projectilesEnabled = !projectilesEnabled;
-        sendModuleState("Projectiles", projectilesEnabled);
+        config.projectiles = !config.projectiles;
+        changed();
+        sendModuleState("Projectiles", config.projectiles);
     }
 
     public void toggleChams() {
-        chamsEnabled = !chamsEnabled;
-        sendModuleState("Chams", chamsEnabled);
+        config.chams = !config.chams;
+        changed();
+        sendModuleState("Chams", config.chams);
     }
 
     public void trajectoryPreparationCommand(String action) {
@@ -172,6 +200,14 @@ public class OptimalZoneMod implements ModInitializer {
         sendTrajectoryPreparationStatus();
     }
 
+    public boolean isTrajectoryPreparationOn() {
+        return trajectoryRenderer.isTrajectoryPreparationRequested();
+    }
+
+    public void setTrajectoryPreparation(boolean on) {
+        trajectoryRenderer.setTrajectoryPreparation(on);
+    }
+
     public void sendTrajectoryPreparationStatus() {
         for (String line : trajectoryRenderer.trajectoryPreparationStatus()) {
             sendChat(EnumChatFormatting.YELLOW + line);
@@ -179,8 +215,9 @@ public class OptimalZoneMod implements ModInitializer {
     }
 
     public void toggleMinimap() {
-        minimapEnabled = !minimapEnabled;
-        sendModuleState("Minimap", minimapEnabled);
+        config.minimap = !config.minimap;
+        changed();
+        sendModuleState("Minimap", config.minimap);
     }
 
     public void toggleBigMap() {
@@ -194,14 +231,15 @@ public class OptimalZoneMod implements ModInitializer {
     }
 
     public void toggleMinimapTerrain() {
-        boolean enabled = minimapRenderer.toggleTerrain();
+        config.terrain = !config.terrain;
+        changed();
         sendChat(EnumChatFormatting.YELLOW + "Minimap terrain "
-                + (enabled ? "enabled." : "disabled (markers only)."));
+                + (config.terrain ? "enabled." : "disabled (markers only)."));
     }
 
     public void setMinimapStyle(String style) {
-        boolean diorama = style.isEmpty() ? "classic".equals(minimapRenderer.mapStyle()) : "diorama".equals(style);
-        minimapRenderer.setDiorama(diorama);
+        config.diorama = style.isEmpty() ? !config.diorama : "diorama".equals(style);
+        changed();
         sendChat(EnumChatFormatting.YELLOW + "Minimap style set to " + minimapRenderer.mapStyle() + ".");
     }
 
@@ -218,28 +256,29 @@ public class OptimalZoneMod implements ModInitializer {
     }
 
     public void toggleInvisOverlay() {
-        invisOverlayEnabled = !invisOverlayEnabled;
-        sendModuleState("Invis Overlay", invisOverlayEnabled);
+        config.invisible = !config.invisible;
+        changed();
+        sendModuleState("Invis Overlay", config.invisible);
     }
 
     public void sendStatus() {
         sendChat(EnumChatFormatting.YELLOW
-                + "Overlay: " + state(enabled)
+                + "Overlay: " + state(config.enabled)
                 + EnumChatFormatting.GRAY + " | "
-                + EnumChatFormatting.YELLOW + "Optimal Zone: " + state(optimalZoneEnabled)
+                + EnumChatFormatting.YELLOW + "Optimal Zone: " + state(config.optimalZone)
                 + EnumChatFormatting.GRAY + " | "
-                + EnumChatFormatting.YELLOW + "Projectiles: " + state(projectilesEnabled)
+                + EnumChatFormatting.YELLOW + "Projectiles: " + state(config.projectiles)
                 + EnumChatFormatting.GRAY + " | "
-                + EnumChatFormatting.YELLOW + "Chams: " + state(chamsEnabled)
+                + EnumChatFormatting.YELLOW + "Chams: " + state(config.chams)
                 + EnumChatFormatting.GRAY + " | "
-                + EnumChatFormatting.YELLOW + "Minimap: " + state(minimapEnabled)
+                + EnumChatFormatting.YELLOW + "Minimap: " + state(config.minimap)
                 + EnumChatFormatting.GRAY + " | "
                 + EnumChatFormatting.YELLOW + "Big Map: " + state(minimapRenderer.isExpandedMapOpen())
                 + EnumChatFormatting.GRAY + " | "
                 + EnumChatFormatting.YELLOW + "Terrain: " + state(minimapRenderer.isTerrainEnabled())
                 + " (" + minimapRenderer.mapStyle() + ")"
                 + EnumChatFormatting.GRAY + " | "
-                + EnumChatFormatting.YELLOW + "Invis Overlay: " + state(invisOverlayEnabled));
+                + EnumChatFormatting.YELLOW + "Invis Overlay: " + state(config.invisible));
         sendTrajectoryPreparationStatus();
     }
 
@@ -285,7 +324,7 @@ public class OptimalZoneMod implements ModInitializer {
 
     public boolean shouldRenderNow() {
         Minecraft mc = Minecraft.getMinecraft();
-        if (!enabled || !optimalZoneEnabled || mc == null || mc.thePlayer == null || mc.theWorld == null || mc.gameSettings.hideGUI) {
+        if (!config.enabled || !config.optimalZone || mc == null || mc.thePlayer == null || mc.theWorld == null || mc.gameSettings.hideGUI) {
             return false;
         }
 
@@ -308,7 +347,7 @@ public class OptimalZoneMod implements ModInitializer {
 
     private void onTick(TickEvent.Post event) {
         Minecraft mc = Minecraft.getMinecraft();
-        if (!enabled || mc == null || mc.thePlayer == null || mc.theWorld == null) {
+        if (!config.enabled || mc == null || mc.thePlayer == null || mc.theWorld == null) {
             return;
         }
 

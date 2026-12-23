@@ -22,6 +22,11 @@ public class LevelHeadCommand extends Command {
         String[] args = java.util.Arrays.copyOfRange(commandArgs, Math.min(1, commandArgs.length), commandArgs.length);
         String subcommand = args.length == 0 ? "status" : args[0].toLowerCase();
         switch (subcommand) {
+            case "on":
+            case "off":
+                mod.setEnabled("on".equals(subcommand));
+                mod.sendChat(EnumChatFormatting.GREEN + "Level Head " + ("on".equals(subcommand) ? "enabled." : "disabled."));
+                break;
             case "background":
             case "bg":
                 handleBackground(args);
@@ -68,9 +73,10 @@ public class LevelHeadCommand extends Command {
         }
     }
 
-    private void sendStatus() {
+    public void sendStatus() {
         mod.sendChat(
-                EnumChatFormatting.GRAY + "hypixel=" + mod.isHypixel()
+                EnumChatFormatting.GRAY + "enabled=" + mod.getConfig().isEnabled()
+                        + ", hypixel=" + mod.isHypixel()
                         + ", mode=" + mod.configuredMode()
                         + ", effectiveMode=" + mod.displayMode()
                         + ", ready=" + mod.isAuthenticated()
@@ -172,7 +178,7 @@ public class LevelHeadCommand extends Command {
         }
     }
 
-    private boolean looksLikeApiKey(String apiKey) {
+    public static boolean looksLikeApiKey(String apiKey) {
         try {
             UUID.fromString(apiKey);
             return true;

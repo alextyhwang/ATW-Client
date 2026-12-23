@@ -4,6 +4,8 @@
 
 #include "atwtheme.h"
 
+#include "accent.h"
+
 #include <QApplication>
 #include <QFontDatabase>
 #include <QHash>
@@ -15,6 +17,7 @@
 #include <QPixmapCache>
 #include <QStyleFactory>
 #include <QSvgRenderer>
+#include <QWidget>
 
 #include <cmath>
 #include <cstring>
@@ -33,6 +36,12 @@ QColor rgb(QRgb value) {
 
 QColor rgba(QRgb value, qreal alpha) {
     QColor color(value);
+    color.setAlphaF(alpha);
+    return color;
+}
+
+QColor accentGlow(qreal alpha) {
+    QColor color = tint(Color::Glow);
     color.setAlphaF(alpha);
     return color;
 }
@@ -103,7 +112,8 @@ void boxBlurPass(std::vector<quint32>& src, std::vector<quint32>& dst, int width
 // ---- Surfaces --------------------------------------------------------------
 
 Surface launchSurface() {
-    return {rgb(0x76A5FF), rgb(0x4779D8), 0.543269, rgb(0x2F4876), rgb(0x202F4A), rgba(Color::Glow, 0.30)};
+    const AccentPreset& a = accent();
+    return {rgb(a.top), rgb(a.middle), 0.543269, rgb(a.bottom), rgb(a.edge), accentGlow(0.30)};
 }
 
 Surface closeSurface() {
@@ -111,11 +121,16 @@ Surface closeSurface() {
 }
 
 Surface selectedTabSurface() {
-    return {rgb(0x44639D), QColor(), 0.5, rgb(0x284780), rgb(0x29354B), rgba(Color::Glow, 0.25)};
+    return {tint(0x44639D), QColor(), 0.5, tint(0x284780), tint(0x29354B), accentGlow(0.25)};
 }
 
 Surface tabSurface() {
-    return {rgb(0x38383C), QColor(), 0.5, rgb(0x343435), rgb(Color::Edge), rgba(Color::Glow, 0.10)};
+    return {rgb(0x38383C), QColor(), 0.5, rgb(0x343435), rgb(Color::Edge), accentGlow(0.10)};
+}
+
+Surface plainSurface(qreal light) {
+    auto lit = [light](QRgb color) { return mix(rgb(color), Qt::white, light); };
+    return {lit(0x53555D), lit(0x3D3E45), 0.543269, lit(0x292A30), rgb(0x191A1F), QColor(0xD8, 0xE3, 0xFF, 0x21)};
 }
 
 // ---- Fonts ----------------------------------------------------------------
@@ -154,6 +169,8 @@ QFont font(qreal pixelSize) {
 
 // ---- Application theme -----------------------------------------------------
 
+static void applyAccentToApplication(QApplication& app);
+
 void installApplicationTheme(QApplication& app) {
     app.setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
     ensureFonts();
@@ -169,11 +186,9 @@ void installApplicationTheme(QApplication& app) {
     palette.setColor(QPalette::Button, rgb(Color::Body));
     palette.setColor(QPalette::ButtonText, rgb(Color::Value));
     palette.setColor(QPalette::BrightText, rgb(Color::ActiveText));
-    palette.setColor(QPalette::Highlight, rgb(Color::Accent));
     palette.setColor(QPalette::HighlightedText, rgb(Color::ActiveText));
     palette.setColor(QPalette::ToolTipBase, rgb(Color::Frame));
     palette.setColor(QPalette::ToolTipText, rgb(Color::Value));
-    palette.setColor(QPalette::Link, rgb(0x76A5FF));
     palette.setColor(QPalette::Light, rgb(0x45454B));
     palette.setColor(QPalette::Midlight, rgb(0x3C3C41));
     palette.setColor(QPalette::Mid, rgb(Color::Edge));
@@ -182,7 +197,22 @@ void installApplicationTheme(QApplication& app) {
     for (QPalette::ColorRole role : {QPalette::WindowText, QPalette::Text, QPalette::ButtonText})
         palette.setColor(QPalette::Disabled, role, rgb(Color::InactiveText));
     app.setPalette(palette);
+    applyAccentToApplication(app);
+    QObject::connect(AccentController::instance(), &AccentController::changed, &app, [&app]() {
+        applyAccentToApplication(app);
+    });
+    AccentController::instance()->followFile();
+}
+
+static void applyAccentToApplication(QApplication& app) {
+    QPalette palette = app.palette();
+    palette.setColor(QPalette::Highlight, tint(Color::Accent));
+    palette.setColor(QPalette::Link, tint(0x76A5FF));
+    app.setPalette(palette);
     app.setStyleSheet(applicationStyleSheet());
+    QApplication::setWindowIcon(appIcon());
+    for (QWidget* widget : QApplication::allWidgets())
+        widget->update();
 }
 
 QString applicationStyleSheet() {
@@ -218,6 +248,21 @@ QLabel#fieldValue {
     color: #BFBFBF;
     font-size: 16px;
 }
+QLabel#setupTitle {
+    color: #E7EDF9;
+    font-size: 24px;
+}
+QLabel#setupBody {
+    color: #BFBFBF;
+    font-size: 16px;
+}
+QLabel#modName {
+    color: #E7EDF9;
+}
+QLabel#modNotice {
+    color: #E8B65C;
+    font-size: 16px;
+}
 QLabel#emptyTitle {
     color: #929292;
     font-size: 18px;
@@ -248,7 +293,7 @@ QStackedWidget#pageStack {
 }
 QLineEdit, QPlainTextEdit, QTextEdit {
     background-color: #343435;
-    color: #6C6C6C;
+    color: #8C8C92;
     border: none;
     border-radius: 0px;
     font-size: 16px;
@@ -262,7 +307,7 @@ QPlainTextEdit {
     padding: 0px 0px 0px 1px;
 }
 QLineEdit:hover, QPlainTextEdit:hover {
-    color: #808080;
+    color: #A4A4AA;
 }
 QLineEdit:read-only:hover {
     color: #BFBFBF;
@@ -271,7 +316,7 @@ QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus {
     color: #BFBFBF;
 }
 QLineEdit:disabled, QPlainTextEdit:disabled {
-    color: #4A4A4E;
+    color: #626267;
 }
 QPlainTextEdit#logView {
     background-color: #1E1E1F;
@@ -331,6 +376,33 @@ AccountWidget QLabel {
     padding-top: 4px;
     qproperty-indent: 0;
 }
+SetupDialog {
+    background: transparent;
+}
+QLabel#setupStatus {
+    color: #929292;
+    font-size: 16px;
+}
+QLabel#setupCode {
+    background-color: #1B1B1E;
+    color: #E7EDF9;
+    font-size: 40px;
+    border-bottom: 3px solid #4779D8;
+}
+QToolButton#reveal {
+    background: transparent;
+    border: none;
+    color: #8A8A90;
+    font-size: 15px;
+}
+QToolButton#reveal:hover {
+    color: #E7EDF9;
+}
+SetupView QPushButton, SetupDialog QPushButton {
+    min-height: 32px;
+    padding: 0px 16px;
+    font-size: 18px;
+}
 QScrollBar:vertical {
     background: #2C2C2C;
     width: 9px;
@@ -342,6 +414,10 @@ QScrollBar::handle:vertical {
     border: none;
     border-bottom: 3px solid #3B3B3F;
     min-height: 28px;
+}
+QScrollBar:vertical:disabled, QScrollBar::handle:vertical:disabled {
+    background: transparent;
+    border: none;
 }
 QScrollBar:horizontal {
     background: #2C2C2C;
@@ -510,99 +586,7 @@ QMenu::separator {
     // QApplication::setFont does not override; the stylesheet does. The weight
     // is pinned to 500 because "Minecraft Ten" (the Figma LAUNCH face, weight
     // 400) also registers as typographic family "Minecraft" where installed.
-    return css.arg(fixedFontFamily(), fontFamily());
-}
-
-QString signInDialogStyleSheet() {
-    static const QString css = QStringLiteral(R"(
-QDialog {
-    background-color: #252526;
-}
-QDialog QWidget {
-    font-family: "%1";
-    font-weight: 500;
-}
-QLabel {
-    color: #929292;
-    font-size: 16px;
-}
-QLabel#title {
-    color: #E7EDF9;
-    font-size: 24px;
-}
-QLabel#notice {
-    color: #E8B65C;
-}
-QLabel#code {
-    color: #E7EDF9;
-    background-color: #343435;
-    border: none;
-    border-bottom: 3px solid #2C2C2C;
-    font-family: "%2";
-    font-size: 34px;
-    font-weight: bold;
-    padding: 10px 0px 8px 0px;
-}
-QLineEdit {
-    color: #E7EDF9;
-    background-color: #343435;
-    border: none;
-    border-bottom: 3px solid #2C2C2C;
-    padding: 6px 8px;
-    font-size: 16px;
-    selection-background-color: #4779D8;
-}
-QLineEdit:focus {
-    border-bottom-color: #4779D8;
-}
-QPushButton {
-    background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #3D3D42, stop:1 #343435);
-    background-clip: padding;
-    color: #BFBFBF;
-    border: none;
-    border-top: 1px solid #47474D;
-    border-bottom: 3px solid #2C2C2C;
-    padding: 0px 14px;
-    min-height: 24px;
-    font-size: 16px;
-}
-QPushButton:hover {
-    background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #46464C, stop:1 #3B3B3E);
-    color: #E7EDF9;
-}
-QPushButton:pressed {
-    border-top: 3px solid transparent;
-    border-bottom: 1px solid #2C2C2C;
-}
-QPushButton:disabled {
-    background-color: #303031;
-    color: #5C5C60;
-    border-top-color: #333335;
-    border-bottom-color: #2A2A2B;
-}
-QPushButton#primary {
-    background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #5B8DEE, stop:0.55 #4779D8, stop:1 #3A63B1);
-    color: #E7EDF9;
-    border-top-color: #76A5FF;
-    border-bottom-color: #29354B;
-}
-QPushButton#primary:hover {
-    background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #6A98F3, stop:0.55 #5285E2, stop:1 #4069BA);
-}
-QPushButton#primary:disabled {
-    background-color: #33415C;
-    color: #7F8BA3;
-    border-top-color: #3A4A68;
-    border-bottom-color: #26304A;
-}
-QToolTip {
-    background-color: #252526;
-    color: #BFBFBF;
-    border: 1px solid #3F3F42;
-    padding: 4px 6px;
-}
-)");
-    return css.arg(fontFamily(), fixedFontFamily());
+    return tintStyleSheet(css.arg(fixedFontFamily(), fontFamily()));
 }
 
 // ---- Painting --------------------------------------------------------------
@@ -664,11 +648,11 @@ void paintSurface(QPainter& painter, const QRectF& face, const Surface& surface,
 
 void paintThumb(QPainter& painter, const QPointF& topLeft, bool hovered, bool pressed, bool enabled) {
     // Figma thumb (30 x 21): base, 3 px bevel, inner row and two grip columns.
-    QColor base = rgb(Color::Accent);
-    QColor light = rgb(Color::AccentLight);
-    QColor mid = rgb(Color::AccentMid);
-    QColor dark = rgb(Color::AccentDark);
-    QColor deep = rgb(Color::AccentDeep);
+    QColor base = tint(Color::Accent);
+    QColor light = tint(Color::AccentLight);
+    QColor mid = tint(Color::AccentMid);
+    QColor dark = tint(Color::AccentDark);
+    QColor deep = tint(Color::AccentDeep);
     if (!enabled) {
         base = rgb(0x4A4A4E);
         light = rgb(0x55555A);

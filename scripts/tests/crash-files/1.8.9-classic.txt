@@ -1,0 +1,110 @@
+expect Unknown -
+ATW Client crash report
+
+Minecraft: 1.8.9
+System: windows 10.0.22631
+Ended after 0 min 33 s with code -1 (0xffffffff)
+Said: We don't know why.
+Because of: java.lang.IllegalStateException: Crash test: a Weave mod that fails
+
+==== Crash report ====
+---- Minecraft Crash Report ----
+// I let you down. Sorry :(
+
+Time: 2026-12-23 03:59
+Description: Unexpected error
+
+java.lang.IllegalStateException: Crash test: a Weave mod that fails
+	at Genesis//atwcrash.classic.Classic.lambda$init$0(Classic.java:15)
+	at Genesis//net.weavemc.api.event.EventBus.postEvent(EventBus.kt:64)
+	at Genesis//net.minecraft.client.Minecraft.runTick(SourceFile:1895)
+	at Genesis//net.minecraft.client.Minecraft.runGameLoop(SourceFile:889)
+	at Genesis//net.minecraft.client.Minecraft.run(SourceFile:325)
+	at Genesis//net.minecraft.client.main.Main.main(SourceFile:124)
+	at java.base@17.0.10/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base@17.0.10/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base@17.0.10/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base@17.0.10/java.lang.reflect.Method.invoke(Method.java:568)
+	at com.moonsworth.lunar.genesis.ClientGameBootstrap.apply(Unknown Source)
+	at java.base@17.0.10/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base@17.0.10/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base@17.0.10/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base@17.0.10/java.lang.reflect.Method.invoke(Method.java:568)
+	at app//com.moonsworth.lunar.genesis.CCIRCHROCOHOCHICRORRCIRCRRIOHR.RIHOCHCCHIOHCCRRIIOOHIRCIHCCOI(Unknown Source)
+	at app//com.moonsworth.lunar.genesis.Genesis.run(Unknown Source)
+	at app//com.moonsworth.lunar.genesis.Genesis.main(Unknown Source)
+
+
+A detailed walkthrough of the error, its code path and all known details is as follows:
+---------------------------------------------------------------------------------------
+
+-- System Details --
+Details:
+	Minecraft Version: 1.8.9
+	Operating System: Windows 11 (amd64) version 10.0
+	Java Version: 17.0.10, Oracle Corporation
+	Java VM Version: Java HotSpot(TM) 64-Bit Server VM (mixed mode, sharing), Oracle Corporation
+	Memory: 2483191080 bytes (2368 MB) / 3221225472 bytes (3072 MB) up to 3221225472 bytes (3072 MB)
+	JVM Flags: <removed>
+	IntCache: cache: 0, tcache: 0, allocated: 0, tallocated: 0
+	Launched Version: 1.8.9
+	LWJGL: 2.9.4
+	OpenGL: zink Vulkan 1.4(NVIDIA GeForce RTX 4070 (NVIDIA_PROPRIETARY)) GL version 4.6 (Compatibility Profile) Mesa 26.3.2 (git-fe31263565), Mesa
+	GL Caps: Using GL 1.3 multitexturing.
+Using GL 1.3 texture combiners.
+Using framebuffer objects because OpenGL 3.0 is supported and separate blending is supported.
+Shaders are available because OpenGL 2.1 is supported.
+VBOs are available because OpenGL 1.5 is supported.
+
+	Using VBOs: Yes
+	Is Modded: Definitely; Client brand changed to 'lunarclient:v2.17.7-2447'
+	Type: Client (map_client.txt)
+	Resource Packs: !        §b§lATW's Pack §6[§f16x§6].zip
+	Current Language: English (US)
+	Profiler Position: N/A (disabled)
+	CPU: <unknown>
+	OptiFine Version: OptiFine_1.8.9_HD_U_M6_pre2
+	OptiFine Build: 20211101-204933
+	Render Distance Chunks: 12
+	Mipmaps: 4
+	Anisotropic Filtering: 1
+	Antialiasing: 0
+	Multitexture: false
+	Shaders: null
+	OpenGlVersion: 4.6 (Compatibility Profile) Mesa 26.3.2 (git-fe31263565)
+	OpenGlRenderer: zink Vulkan 1.4(NVIDIA GeForce RTX 4070 (NVIDIA_PROPRIETARY))
+	OpenGlVendor: Mesa
+	CpuCount: 16
+
+==== Errors ====
+Dec 23, 2026 3:58:54 AM net.java.games.input.DefaultControllerEnvironment getControllers
+WARNING: Found unknown Windows version: Windows 11
+Dec 23, 2026 3:58:54 AM net.java.games.input.DefaultControllerEnvironment getControllers
+INFO: Attempting to use default windows plug-in.
+Dec 23, 2026 3:58:54 AM net.java.games.input.DefaultControllerEnvironment getControllers
+INFO: Loading: net.java.games.input.DirectAndRawInputEnvironmentPlugin
+AL lib: (EE) alc_cleanup: 1 device not closed
+[Launcher] Java process exited with code -1
+[Launcher] The game stopped with code 0xffffffff. Said: We don't know why.
+
+==== End of the log ====
+	Using VBOs: Yes
+	Is Modded: Definitely; Client brand changed to 'lunarclient:v2.17.7-2447'
+	Type: Client (map_client.txt)
+	Resource Packs: !        §b§lATW's Pack §6[§f16x§6].zip
+	Current Language: English (US)
+	Profiler Position: N/A (disabled)
+	CPU: <unknown>
+	OptiFine Version: OptiFine_1.8.9_HD_U_M6_pre2
+	OptiFine Build: 20211101-204933
+	Render Distance Chunks: 12
+	Mipmaps: 4
+	Anisotropic Filtering: 1
+	Antialiasing: 0
+	Multitexture: false
+	Shaders: null
+	OpenGlVersion: 4.6 (Compatibility Profile) Mesa 26.3.2 (git-fe31263565)
+	OpenGlRenderer: zink Vulkan 1.4(NVIDIA GeForce RTX 4070 (NVIDIA_PROPRIETARY))
+	OpenGlVendor: Mesa
+	CpuCount: 16
+#@!@# Game crashed! Crash report saved to: #@!@# <ATW>\data\home\<user>\Roaming\.minecraft\lunarclient\crash-reports\crash-2026-12-23_03.59.05-client.txt

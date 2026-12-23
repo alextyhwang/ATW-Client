@@ -1,0 +1,33 @@
+size 1600 900
+distance 12
+new scenes 20261223
+inworld
+clean
+gamerule spawn_mobs false
+gamerule advance_time false
+gamerule advance_weather false
+gamerule send_command_feedback true
+gamemode spectator @a
+difficulty easy
+time set 23500
+locate biome minecraft:ice_caves
+locate biome minecraft:sulfur_caves
+locate biome minecraft:dappled_forest
+locate biome minecraft:cherry_grove
+locate biome minecraft:pale_garden
+locate biome minecraft:lush_caves
+locate biome minecraft:deep_dark
+locate biome minecraft:jagged_peaks
+locate biome minecraft:frozen_peaks
+locate biome minecraft:savanna
+locate biome minecraft:flower_forest
+locate biome minecraft:warm_ocean
+locate biome minecraft:mangrove_swamp
+locate biome minecraft:snowy_taiga
+locate biome minecraft:meadow
+locate structure minecraft:trial_chambers
+locate structure minecraft:ancient_city
+locate structure minecraft:abandoned_camp_dappled_forest
+execute in minecraft:the_nether run locate biome minecraft:warped_forest
+execute in minecraft:the_nether run locate biome minecraft:crimson_forest
+execute in minecraft:the_nether run locate structure minecraft:bastion_remnant

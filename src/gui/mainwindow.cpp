@@ -8,12 +8,14 @@
 #include <QCoreApplication>
 #include <QCursor>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QFileSystemModel>
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QIODevice>
 #include <QLabel>
+#include <QPainter>
 #include <QProcess>
 #include <QScreen>
 #include <QScrollArea>
@@ -25,16 +27,28 @@
 #include "pages/configurationpage.h"
 #include "pages/gamepage.h"
 #include "pages/logspage.h"
-#include "pages/otherpage.h"
 #include "pages/packspage.h"
 #include "launch/launcher.h"
+#include "launch/launchshow.h"
+#include "auth/accountstore.h"
 #include "buildconfig.h"
+#include "config/accentsetting.h"
+#include "core/versions/gameversions.h"
+#include "core/versions/versiongroups.h"
+#include "core/versions/versionstore.h"
+#include "core/mods/weavemods.h"
 #include "gui/style/atwtheme.h"
+#include "core/look/facestore.h"
+#include "core/look/scenes.h"
+#include "widgets/accountplate.h"
+#include "widgets/versionpanel.h"
 #include "widgets/customtabbar.h"
 #include "widgets/customtitlebar.h"
 #include "widgets/launchbutton.h"
+#include "widgets/setupview.h"
 #include "widgets/windowframe.h"
 #include "util/fs.h"
+#include "util/uisounds.h"
 
 #ifdef ATW_CONFIG_ONLY
 #ifdef Q_OS_WIN
@@ -66,10 +80,8 @@ QScrollArea* wrapPage(QWidget* page) {
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::load()), offlineLauncher(config, false, NULL){
 #ifdef ATW_CONFIG_ONLY
     setWindowTitle(QStringLiteral("ATW Config v") + BuildConfig::VERSION);
-    setWindowIcon(QIcon(QStringLiteral(":/res/branding/atw.svg")));
 #else
     setWindowTitle(QStringLiteral("ATW Client v") + BuildConfig::VERSION);
-    setWindowIcon(QIcon(QStringLiteral(":/res/branding/atw.svg")));
 #endif
     // Frameless, rounded Figma frame. The minimize hint keeps taskbar/Dock
     // minimizing working without drawing a native frame.
@@ -79,13 +91,49 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
     frame = new WindowFrame(this);
     const int m = WindowFrame::shadowMargin();
 
-    CustomTitleBar* titleBar = new CustomTitleBar(frame);
+    titleBar = new CustomTitleBar(frame);
+    account = new AccountPlate(config);
+    titleBar->setAccount(account);
+    connect(account, &AccountPlate::message, this, [this](const QString& text, bool error) { showStatus(text, error); });
 
-    launchButton = new LaunchButton(frame);
+    // LAUNCH, tabs and card share one pane so first-run setup can replace them.
+    screens = new QStackedWidget(frame);
+    screens->setObjectName(QStringLiteral("pageStack"));
+    QWidget* pane = new QWidget(screens);
+    screens->addWidget(pane);
+
+    launchButton = new LaunchButton(pane);
     connect(launchButton, &QAbstractButton::clicked, this, &MainWindow::launchOrEndProcess);
+    connect(launchButton, &LaunchButton::versionClicked, this, [this]() { showVersions(lower->currentWidget() != versionPanel); });
 
-    // Tab tray: 528 x 66 (9 px padding) holding four raised tabs.
-    QFrame* tray = new QFrame(frame);
+    versions = new VersionStore(this);
+    lower = new QStackedWidget(pane);
+    lower->setObjectName(QStringLiteral("pageStack"));
+    QWidget* tabs = new QWidget(lower);
+    lower->addWidget(tabs);
+    versionPanel = new VersionPanel(versions, lower);
+    lower->addWidget(versionPanel);
+    connect(versionPanel, &VersionPanel::picked, this, &MainWindow::pickVersion);
+    connect(versionPanel, &VersionPanel::closed, this, [this]() { showVersions(false); });
+    connect(versions, &VersionStore::changed, this, [this](const QString& id) {
+        if (id == config.gameVersion)
+            tellVersion();
+        if (id != startsWhenHere || versions->state(id) == VersionStore::State::Loading || versions->state(id) == VersionStore::State::Waiting)
+            return;
+        // Here now, or cancelled.
+        startsWhenHere.clear();
+        if (versions->state(id) == VersionStore::State::Ready && id == config.gameVersion)
+            launchOrEndProcess();
+    });
+    connect(versions, &VersionStore::failed, this, [this](const QString& id, const QString& why) {
+        if (id == startsWhenHere)
+            startsWhenHere.clear();
+        tellVersion();
+        showStatus(why, true, 10000);
+    });
+
+    // Tab tray: 528 x 66 (9 px padding) holding the raised tabs.
+    QFrame* tray = new QFrame(tabs);
     tray->setObjectName(QStringLiteral("tray"));
     tray->setFixedHeight(Metrics::TrayHeight);
     tabBar = new CustomTabBar(tray);
@@ -96,7 +144,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
     trayLayout->addWidget(tabBar);
 
     // Content card: 528 wide with 18 px padding.
-    QFrame* card = new QFrame(frame);
+    QFrame* card = new QFrame(tabs);
     card->setObjectName(QStringLiteral("card"));
     pageStack = new QStackedWidget(card);
     pageStack->setObjectName(QStringLiteral("pageStack"));
@@ -109,14 +157,34 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
         new GamePage(config),
         new ModsPage(config),
         new PacksPage(config),
-        new OtherPage(config)
+        skinPage = new SkinPage(config)
     };
-    logsPage = static_cast<OtherPage*>(pages.last())->logsPage;
     for (ConfigurationPage* page : pages) {
         tabBar->addTab(page->title());
         pageStack->addWidget(wrapPage(page));
     }
     connect(tabBar, &QTabBar::currentChanged, pageStack, &QStackedWidget::setCurrentIndex);
+    connect(skinPage, &SkinPage::signInRequested, account, &AccountPlate::signIn);
+    connect(skinPage, &SkinPage::wornSeen, account->faceStore(), &FaceStore::learn);
+    connect(account, &AccountPlate::accountChanged, skinPage, &SkinPage::accountChanged);
+
+    // The logs take the place of all of this while they are open.
+    logsPage = new LogsPage(config);
+    QFrame* logsCard = new QFrame();
+    logsCard->setObjectName(QStringLiteral("card"));
+    QVBoxLayout* logsLayout = new QVBoxLayout(logsCard);
+    logsLayout->setContentsMargins(Metrics::CardPadding, Metrics::CardPadding, Metrics::CardPadding, Metrics::CardPadding);
+    logsLayout->addWidget(logsPage);
+    logsScreen = new QWidget(screens);
+    QVBoxLayout* logsMargin = new QVBoxLayout(logsScreen);
+    logsMargin->setContentsMargins(0, Metrics::Margin, 0, 0);
+    logsMargin->addWidget(logsCard);
+    screens->addWidget(logsScreen);
+    titleBar->logs()->show();
+    connect(titleBar->logs(), &QAbstractButton::clicked, this, &MainWindow::showLogs);
+    connect(logsPage, &LogsPage::closed, this, [this]() { showLogs(false); });
+    QShortcut* leaveLogs = new QShortcut(QKeySequence(Qt::Key_Escape), logsScreen);
+    connect(leaveLogs, &QShortcut::activated, this, [this]() { showLogs(false); });
 
     // Vertical rhythm follows the Figma frame: title row at 22, LAUNCH at 107,
     // tray at 210, card at 288 and a 27 px bottom margin.
@@ -124,12 +192,20 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
     root->setSpacing(0);
     root->setContentsMargins(m + Metrics::Margin, m + Metrics::TitleTop, m + Metrics::Margin, m + Metrics::BottomMargin);
     root->addWidget(titleBar);
-    root->addSpacing(Metrics::LaunchTop - Metrics::TitleTop - Metrics::TitleRowHeight);
-    root->addWidget(launchButton, 0, Qt::AlignHCenter);
-    root->addSpacing(Metrics::TrayTop - (Metrics::LaunchTop + Metrics::LaunchFaceHeight + Metrics::LaunchEdge));
-    root->addWidget(tray);
-    root->addSpacing(Metrics::CardTop - (Metrics::TrayTop + Metrics::TrayHeight));
-    root->addWidget(card, 1);
+    root->addWidget(screens, 1);
+    QVBoxLayout* paneLayout = new QVBoxLayout(pane);
+    paneLayout->setSpacing(0);
+    paneLayout->setContentsMargins(0, 0, 0, 0);
+    paneLayout->addSpacing(Metrics::LaunchTop - Metrics::LaunchRoomAbove - Metrics::TitleTop - Metrics::TitleRowHeight);
+    paneLayout->addWidget(launchButton, 0, Qt::AlignHCenter);
+    paneLayout->addSpacing(Metrics::TrayTop - (Metrics::LaunchTop + Metrics::LaunchFaceHeight + Metrics::LaunchEdge + Metrics::LaunchRoomAbove));
+    paneLayout->addWidget(lower, 1);
+    QVBoxLayout* tabsLayout = new QVBoxLayout(tabs);
+    tabsLayout->setSpacing(0);
+    tabsLayout->setContentsMargins(0, 0, 0, 0);
+    tabsLayout->addWidget(tray);
+    tabsLayout->addSpacing(Metrics::CardTop - (Metrics::TrayTop + Metrics::TrayHeight));
+    tabsLayout->addWidget(card, 1);
     setCentralWidget(frame);
 
     // Transient status line in the frame's bottom margin (replaces a status bar).
@@ -165,16 +241,28 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
     resetLaunchButtons();
 #else
     handoffTimer = new QTimer(this);
-    handoffTimer->setInterval(800);
+    handoffTimer->setInterval(250);
     connect(handoffTimer, &QTimer::timeout, this, &MainWindow::pollHandoff);
-    // First run: show the ATW window, then sign in over it. LAUNCH starts
-    // the game once the account and master password are saved.
-    QTimer::singleShot(400, this, [this]() {
-        static_cast<GamePage*>(pages.first())->promptSignInIfSignedOut();
-    });
+    if (!AccentSetting::saved().isEmpty()) {
+        // Signed out later on: show the ATW window, then sign in over it. LAUNCH
+        // starts the game once the account and master password are saved.
+        QTimer::singleShot(400, this, [this]() {
+            account->promptSignInIfSignedOut();
+        });
+    }
 #endif
 
     load();
+    UiSounds::prepare();
+    UiSounds::play(UiSounds::Cue::Hello);
+    UiSounds::attachToApplication();
+    connect(static_cast<GamePage*>(pages.first()), &GamePage::accentSaveFailed, this, [this]() {
+        showStatus(QStringLiteral("Couldn't save the color. Check that the ATW folder is writable."), true, 10000);
+    });
+#ifdef ATW_CONFIG_ONLY
+    if (AccentSetting::saved().isEmpty())
+        showSetup();
+#endif
 
 #ifdef INCLUDE_UPDATER
     connect(&updaterChecker, &UpdateChecker::updateAvailable, this, &MainWindow::updateAvailable);
@@ -236,9 +324,52 @@ void MainWindow::showStatus(const QString& message, bool error, int timeoutMs) {
     toastTimer->start(timeoutMs);
 }
 
-void MainWindow::showLogs() {
-    tabBar->setCurrentIndex(3);  // Other tab
-    static_cast<OtherPage*>(pages.last())->showLogsTab();
+void MainWindow::showLogs(bool show) {
+    titleBar->logs()->setChecked(show);
+    if (show == (screens->currentWidget() == logsScreen))
+        return;
+    if (show)
+        behindLogs = screens->currentWidget();
+    screens->setCurrentWidget(show ? logsScreen : behindLogs);
+}
+
+void MainWindow::showVersions(bool show) {
+    if (show)
+        versionPanel->setCurrent(config.gameVersion);
+    lower->setCurrentIndex(show ? 1 : 0);
+    launchButton->setPanelOpen(show);
+}
+
+void MainWindow::pickVersion(const QString& version) {
+    if (version == config.gameVersion)
+        return;
+    // What the pages show belongs to the version they were filled for.
+    apply();
+    config.gameVersion = version;
+    config.save();
+    startsWhenHere.clear();
+    versionPanel->setCurrent(version);
+    static_cast<GamePage*>(pages.first())->showVersion();
+    tellVersion();
+}
+
+void MainWindow::tellVersion() {
+    const QString& id = config.gameVersion;
+    const VersionStore::State state = versions->state(id);
+    const bool loading = state == VersionStore::State::Loading || state == VersionStore::State::Waiting;
+    const VersionStore::Progress progress = versions->progress(id);
+    const qreal done = progress.total > 0 ? qBound<qreal>(0, qreal(progress.done) / qreal(progress.total), 1) : 0;
+    launchButton->setProgress(loading ? done : -1, loading ? QStringLiteral("%1 %2%").arg(progress.words).arg(int(done * 100)) : QString());
+    QString remark = GameVersions::find(id).classic() ? QStringLiteral("The original") : GameVersions::updateName(id);
+    if (state == VersionStore::State::Missing) {
+        const QString size = VersionPanel::size(versions->missingBytes(id));
+        remark = size.isEmpty() ? QStringLiteral("Not downloaded yet") : size + QStringLiteral(" to download");
+    }
+    launchButton->setVersion(id, remark);
+    frame->setScene(Scenes::file(id, Scenes::Kind::Home));
+    launchButton->setToolTip(loading ? QStringLiteral("Starts by itself when the download is done")
+                             : state == VersionStore::State::Missing ? QStringLiteral("Download Minecraft %1 and start it").arg(id)
+                                                                      : QStringLiteral("Save settings and start ATW Client"));
 }
 
 void MainWindow::resetLaunchButtons() {
@@ -267,16 +398,24 @@ void MainWindow::launchOrEndProcess() {
     }
     apply();
     config.save();
+    if (versions->state(config.gameVersion) != VersionStore::State::Ready) {
+        // One press is enough: the game starts once it is here.
+        startsWhenHere = config.gameVersion;
+        versions->install(config.gameVersion);
+        tellVersion();
+        return;
+    }
+    showVersions(false);
     if (!startLauncherHandoff())
         return;
-    if (config.closeOnLaunch) {
+    if (config.closeOnLaunch && !launchShow && !showPending) {
         close();
         return;
     }
     launchButton->setMode(LaunchButton::Mode::Busy);
-    showStatus(QStringLiteral("Starting ATW Client..."));
+    showStatus(QStringLiteral("Starting Minecraft %1...").arg(config.gameVersion));
     handoffTimer->start();
-    // atw-launch writes the same package logs the Logs tab tails.
+    // atw-launch writes the same package logs this window shows.
     if (logsPage)
         logsPage->startPolling();
 #else
@@ -299,6 +438,27 @@ void MainWindow::launchOrEndProcess() {
 }
 
 #ifdef ATW_CONFIG_ONLY
+void MainWindow::showSetup() {
+    GamePage* game = static_cast<GamePage*>(pages.first());
+    SetupView* setup = new SetupView(account, screens);
+    titleBar->showAccount(false);
+    setup->setMemoryText(game->memoryText());
+    screens->addWidget(setup);
+    screens->setCurrentWidget(setup);
+    auto leave = [this, setup]() {
+        titleBar->showAccount(true);
+        screens->setCurrentIndex(0);
+        screens->removeWidget(setup);
+        setup->deleteLater();
+    };
+    connect(setup, &SetupView::finished, this, leave);
+    connect(setup, &SetupView::launchRequested, this, [this, leave]() {
+        leave();
+        launchOrEndProcess();
+    });
+    connect(setup, &SetupView::saveFailed, static_cast<GamePage*>(pages.first()), &GamePage::accentSaveFailed);
+}
+
 bool MainWindow::startLauncherHandoff() {
     const QString root = FS::getPackageRoot();
 #if defined(Q_OS_MACOS)
@@ -314,11 +474,34 @@ bool MainWindow::startLauncherHandoff() {
         return false;
     }
     qint64 pid = 0;
-    if (!QProcess::startDetached(launcher.absoluteFilePath(), {}, root, &pid) || pid <= 0) {
+    QStringList arguments;
+    const GameVersions::Version& version = GameVersions::find(config.gameVersion);
+    const bool shows = LaunchShow::supported();
+    // Files of an earlier start would still speak here.
+    LaunchShow::clear();
+    doing.clear();
+    if (shows) {
+        const QRect f = globalFrame();
+        arguments << QStringLiteral("--origin") << QStringLiteral("%1,%2,%3,%4").arg(f.x()).arg(f.y()).arg(f.width()).arg(f.height())
+                  << QStringLiteral("--launcher-window") << QString::number(quintptr(winId()));
+        // Without a saved password, or with a mod gone, a window opens first; the show waits for it.
+        AccountStore::SavedAccount saved;
+        const AccountStore::LoadStatus status = AccountStore::load(saved);
+        showPending = status == AccountStore::LoadStatus::Ok
+            || (status == AccountStore::LoadStatus::Locked ? AccountStore::rememberedPassword(saved.localId).isEmpty()
+                                                           : !AccountStore::hasUsableLunarAccount())
+            || (version.classic() && !Atw::Core::WeaveMods::missing(Atw::Core::WeaveMods::list()).isEmpty());
+    }
+    if (!QProcess::startDetached(launcher.absoluteFilePath(), arguments, root, &pid) || pid <= 0) {
+        showPending = false;
         showStatus(QStringLiteral("Could not start atw-launch."), true, 10000);
         return false;
     }
     handoffPid = pid;
+    skinPage->rest();
+    account->setPlaying(true);
+    if (shows && !showPending)
+        playShow(globalFrame());
 #ifdef Q_OS_WIN
     handoffHandle = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, DWORD(pid));
 #endif
@@ -332,14 +515,85 @@ void MainWindow::pollHandoff() {
 #else
     running = handoffPid > 0 && (::kill(pid_t(handoffPid), 0) == 0 || errno == EPERM);
 #endif
-    if (running)
+    if (running) {
+        tellDoing();
+        // The closing animation ends on this button, so it says LAUNCH again by then.
+        if (LaunchShow::supported() && LaunchShow::has("quit"))
+            launchButton->setMode(LaunchButton::Mode::Launch);
+        // A question covers the start, or the game stopped and crash help may start it again.
+        if (!launchShow && LaunchShow::supported() && LaunchShow::has("stop"))
+            showPending = true;
+        if (!launchShow && LaunchShow::supported() && LaunchShow::has("go") && !LaunchShow::has("drawn") && showPending) {
+            showPending = false;
+            playShow(globalFrame());
+        }
         return;
+    }
     endHandoffTracking();
+    showPending = false;
+    if (launchShow) {
+        launchShow->leave();
+        showStatus(QStringLiteral("The game closed while starting. The logs at the top right say why."), true, 10000);
+    }
     if (logsPage)
         logsPage->stopPolling();
+    // The game is over and this window is gone: nothing is left to stay for.
+    if (!isVisible() && !launchShow)
+        return QCoreApplication::quit();
     launchButton->setMode(LaunchButton::Mode::Launch);
     // atw-launch may have signed in or out; show the current account.
-    static_cast<GamePage*>(pages.first())->refreshAccount();
+    account->setPlaying(false);
+    account->refresh();
+}
+
+QRect MainWindow::globalFrame() const {
+    const QRect r = frame->frameRect();
+    return QRect(frame->mapToGlobal(r.topLeft()), r.size());
+}
+
+void MainWindow::playShow(const QRect& frameRect) {
+    showLogs(false);     // the animation starts from LAUNCH
+    const QRect local = frame->frameRect();
+    QImage panel = frame->grabPanels();
+    const QPoint corner = launchButton->mapTo(frame, QPoint()) - local.topLeft();
+    const QRect button = launchButton->buttonRect().translated(corner);
+    const double pixels = panel.width() / double(local.width());
+    const QRect strip = launchButton->stripRect().translated(corner);
+    const QImage version = panel.copy(QRectF(strip.x() * pixels, strip.y() * pixels, strip.width() * pixels, strip.height() * pixels).toAlignedRect());
+    {
+        // The animation draws the button itself.
+        QPainter painter(&panel);
+        painter.setCompositionMode(QPainter::CompositionMode_Clear);
+        painter.fillRect(button.adjusted(-2, 0, 2, 4), Qt::transparent);
+    }
+    launchShow = new LaunchShow(LaunchShow::gameArea(config), {frameRect, button.translated(frameRect.topLeft()), panel, version, frame->sceneImage()}, config.gameVersion);
+    // This window stays where it is, unseen, and is there again behind the game.
+    connect(launchShow, &LaunchShow::covered, this, [this]() { setWindowOpacity(0); });
+    connect(launchShow, &LaunchShow::finished, this, [this]() {
+        launchShow = nullptr;
+        if (LaunchShow::has("stop"))
+            showPending = true;
+        if (config.closeOnLaunch && LaunchShow::has("drawn"))
+            close();
+        else if (isVisible()) {
+            setWindowOpacity(1);
+            tellDoing(true);
+        }
+        // Closed now or while the animation played: the music still has to fade.
+        if (!isVisible())
+            QTimer::singleShot(UiSounds::kFadeMs, qApp, &QCoreApplication::quit);
+    });
+    launchShow->open();
+    UiSounds::playOpening(false);
+}
+
+void MainWindow::tellDoing(bool again) {
+    QFile file(LaunchShow::file("doing"));
+    const QString words = file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
+    if (words.isEmpty() || (words == doing && !again))
+        return;
+    doing = words;
+    showStatus(words, false, 10000);
 }
 
 void MainWindow::endHandoffTracking() {
@@ -358,20 +612,28 @@ void MainWindow::closeEvent(QCloseEvent *event) {
     apply();
     config.save();
     event->accept();
+    // Qt does not count this as the last window while the launch animation covers it,
+    // so the program would stay behind without one.
+#ifdef ATW_CONFIG_ONLY
+    if (!launchShow)
+        QTimer::singleShot(0, qApp, &QCoreApplication::quit);
+#endif
 }
 
 void MainWindow::apply() {
     for(ConfigurationPage *page : pages) {
         page->apply();
     }
-    config.gameVersion = QStringLiteral("1.8.9");
     config.modLoader = QStringLiteral("Optifine");
 }
 
 void MainWindow::load() {
+    // A version that is not in this package any more falls back to 1.8.9.
+    config.gameVersion = GameVersions::find(config.gameVersion).id;
     for(ConfigurationPage* page : pages){
         page->load();
     }
+    tellVersion();
 }
 
 

@@ -22,6 +22,7 @@ public final class SafeWalk implements ModInitializer {
 
     @Override
     public void init() {
+        SafeWalkSettings.load();
         EventBus.subscribe(PacketEvent.Receive.class, SafeWalk::observePosition);
         CommandBus.register(new Command("safewalk") {
             @Override
@@ -31,7 +32,7 @@ public final class SafeWalk implements ModInitializer {
             }
         });
         EventBus.subscribe(KeyboardEvent.class, event -> {
-            if (event.getKeyCode() != Keyboard.KEY_K || !event.getKeyState() || Keyboard.isRepeatEvent()) return;
+            if (event.getKeyCode() != SafeWalkSettings.key || event.getKeyCode() == Keyboard.KEY_NONE || !event.getKeyState() || Keyboard.isRepeatEvent()) return;
             Minecraft game = Minecraft.getMinecraft();
             if (game.currentScreen == null && game.inGameHasFocus && game.thePlayer != null) apply("toggle");
         });
@@ -47,9 +48,9 @@ public final class SafeWalk implements ModInitializer {
         EntityPlayerSP player = Minecraft.getMinecraft().thePlayer;
         if (player == null) return;
         switch (action.toLowerCase(Locale.ROOT)) {
-            case "toggle" -> enabled = !enabled;
-            case "on" -> enabled = true;
-            case "off" -> enabled = false;
+            case "toggle" -> turn(!enabled);
+            case "on" -> turn(true);
+            case "off" -> turn(false);
             case "status" -> { }
             default -> {
                 player.addChatMessage(new ChatComponentText("Usage: /safewalk [on|off|toggle|status]"));
@@ -57,12 +58,28 @@ public final class SafeWalk implements ModInitializer {
             }
         }
         boolean status = "status".equalsIgnoreCase(action);
-        if (!status || positionUpdates == null) {
-            positionUpdates = new AtomicInteger();
-            System.out.println("[Safe Walk] Monitoring server position/look updates, enabled=" + enabled);
-        }
+        if (positionUpdates == null) countAgain();
         String detail = status ? "\u00a77 | Server position/look updates: " + positionUpdates.get() : "";
         player.addChatMessage(new ChatComponentText("Safe Walk " + (enabled ? "\u00a7aON" : "\u00a7cOFF") + detail));
+    }
+
+    static boolean enabled() { return enabled; }
+
+    /** Every explicit choice starts a new count of server corrections. */
+    static void turn(boolean on) {
+        enabled = on;
+        countAgain();
+    }
+
+    private static void countAgain() {
+        positionUpdates = new AtomicInteger();
+        System.out.println("[Safe Walk] Monitoring server position/look updates, enabled=" + enabled);
+    }
+
+    /** Server position updates since the last change. */
+    static int updates() {
+        AtomicInteger interval = positionUpdates;
+        return interval == null ? 0 : interval.get();
     }
 
     // Vanilla has already combined the ground, sneak and player checks here.

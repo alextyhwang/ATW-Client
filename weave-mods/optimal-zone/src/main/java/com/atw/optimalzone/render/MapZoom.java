@@ -15,6 +15,16 @@ final class MapZoom {
         return STEPS[expanded];
     }
 
+    int level(boolean big) {
+        return big ? expanded : normal + 1;
+    }
+
+    void setLevel(boolean big, int level) {
+        if (level < 0 || level > (big ? EXPANDED_MAX : NORMAL_MAX + 1)) throw new IllegalArgumentException("No such zoom");
+        if (big) expanded = level;
+        else normal = level - 1;
+    }
+
     String change(String action, boolean big, double adaptive) {
         if ("auto".equals(action)) {
             normal = -1;

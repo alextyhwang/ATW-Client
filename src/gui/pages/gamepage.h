@@ -13,7 +13,7 @@
 #include "configurationpage.h"
 #include "gui/widgets/filechooser.h"
 
-class AccountWidget;
+class QComboBox;
 
 class GamePage : public ConfigurationPage{
 Q_OBJECT
@@ -26,13 +26,16 @@ public:
     void apply() override;
     void load() override;
 
-    // Re-reads the saved sign-in (for example after atw-launch signed in).
-    void refreshAccount();
-    // First run: asks for a Microsoft sign-in when no account is saved.
-    void promptSignInIfSignedOut();
+    QString memoryText() const;
+    // Another version was picked.
+    void showVersion();
+
+signals:
+    void accentSaveFailed();
 
 private:
     QSlider* memorySlider;
+    int memoryNotch = 0;
     FileChooser* jrePath;
     FileChooser* minecraftPathChooser;
     QPushButton* openDataFolder;
@@ -43,7 +46,6 @@ private:
 #endif
     QCheckBox* closeOnLaunch;
     QPlainTextEdit* jvmArgs;
-    AccountWidget* account;
 };
 
 #endif // LUNAR_CLIENT_QT_GAMEPAGE_H

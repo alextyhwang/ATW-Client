@@ -30,6 +30,8 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.11.4")
     testImplementation("net.weavemc.api:api:1.4.1")
     testImplementation("org.ow2.asm:asm-util:9.9.1")
+    // The menu page names Minecraft; the other tests bring their own stand-ins.
+    testRuntimeOnly(files(sourceSets.main.get().compileClasspath))
 }
 java {
     toolchain { languageVersion.set(JavaLanguageVersion.of(17)) }

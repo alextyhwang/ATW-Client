@@ -1,0 +1,96 @@
+package com.atw.modern;
+
+import com.atw.modern.feature.*;
+import com.atw.modern.game.Canvas;
+import com.atw.modern.game.Mc;
+import com.atw.modern.game.View;
+import com.atw.modern.menu.Menus;
+import java.util.HashSet;
+import java.util.Set;
+import net.minecraft.client.Minecraft;
+
+/** What the hooks call. A fault in one part never reaches the game: Part switches off what keeps failing, and what we cannot do without is logged once. */
+public final class Atw {
+    private static final Set<String> reported = new HashSet<>();
+    private static final Set<Integer> held = new HashSet<>();
+    public static final Minimap minimap = new Minimap();
+    public static final LevelTags tags = new LevelTags();
+
+    private Atw() {}
+
+    public static void log(String line) {
+        System.out.println("[ATW] " + line);
+    }
+
+    public static void guard(String part, Runnable work) {
+        try {
+            work.run();
+        } catch (Throwable t) {
+            if (reported.add(part + t.getClass())) {
+                log(part + " failed: " + t);
+                t.printStackTrace();
+            }
+        }
+    }
+
+    public static void tick() {
+        guard("Menus", Menus::tick);
+        guard("Menu link", com.atw.modern.link.Bridge::tick);
+        guard("Start", com.atw.modern.link.Start::tick);
+        guard("Leaving", com.atw.rebrand.skin.Show::tick);
+        guard("Shaders", com.atw.rebrand.skin.Shaders::tick);
+        guard("Test", Selftest::tick);
+        if (Mc.mc().player == null || Mc.mc().level == null) {
+            guard("Leave", () -> {
+                BaseAlert.reset();
+                tags.leave();
+                minimap.leave();
+            });
+            return;
+        }
+        guard("Keys", Atw::keys);
+        Part.MINIMAP.run(minimap::tick);
+        Part.ALERTS.run(BaseAlert::tick);
+        Part.LEVEL_HEAD.run(tags::tick);
+        guard("Broken parts", Part::tell);
+    }
+
+    private static boolean pressed(int key) {
+        boolean down = Mc.down(key);
+        return down ? held.add(key) : held.remove(key) && false;
+    }
+
+    private static void keys() {
+        Config c = Config.get();
+        if (Mc.screen() != null) {
+            held.clear();
+            return;
+        }
+        if (pressed(c.keySafeWalk)) SafeWalk.toggle();
+        if (pressed(c.keyBigMap)) minimap.big = !minimap.big;
+        if (pressed(c.keyZoomIn)) minimap.zoom(1);
+        if (pressed(c.keyZoomOut)) minimap.zoom(-1);
+    }
+
+    /** Called with the game's own HUD, so F1 and the camera stay in step with it. */
+    public static void hud(Canvas canvas, float partial) {
+        Minecraft mc = Mc.mc();
+        if (mc.player == null || mc.level == null || Mc.hudHidden()) return;
+        View[] view = {null};
+        guard("World marks", () -> view[0] = new View(partial));
+        if (view[0] != null) {
+            Part.PATHS.run(() -> Projectiles.draw(canvas, view[0], partial));
+            Part.ZONE.run(() -> OptimalZone.draw(canvas, view[0], partial));
+            Part.LEVEL_HEAD.run(() -> tags.draw(canvas, view[0], partial));
+        }
+        Part.MINIMAP.run(() -> minimap.draw(canvas, partial));
+        Part.ALERTS.run(() -> BaseAlert.draw(canvas));
+    }
+
+    /** True when the line was ours and must not reach the server. */
+    public static boolean command(String line) {
+        boolean[] ours = {false};
+        guard("Commands", () -> ours[0] = Commands.run(line));
+        return ours[0];
+    }
+}

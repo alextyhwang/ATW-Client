@@ -1,0 +1,225 @@
+package com.atw.rebrand.skin;
+
+import static com.atw.rebrand.hook.LunarNames.*;
+
+import java.util.List;
+import java.util.Set;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiScreen;
+import org.lwjgl.input.Keyboard;
+import org.lwjgl.input.Mouse;
+
+/**
+ * "ATW Options": the HUD itself to arrange, with the way on to Mods and Settings in the middle, as in
+ * Lunar. The grid, outlines and buttons are the design's; moving and scaling stay Lunar's.
+ */
+public final class HudEditor {
+    /** What Lunar's colors mean while it draws the editor. */
+    private static final int IDLE = 553648127, HOVERED = -2130706433, SELECTED = 1350565844, HANDLE = -8388652;
+    private static final long CONFIRM_NANOS = 3_000_000_000L;
+    private static final float TOP = 721;
+    private static boolean grid = true, marked, asking;
+    private static long asked, openedBy;
+    private static float faded = 1;
+    private static long drawn;
+    /** The editor in use, the game screen around it, and the menu it was opened from: null in the game. */
+    private static Object current;
+    private static GuiScreen view, from, menu;
+
+    private HudEditor() {}
+
+    /** The one way in for the main menu, its key and the game menu. In the game, Lunar opens the editor itself. */
+    static boolean open() {
+        if (LunarButtons.failed()) return false;
+        asking = true;
+        menu = Minecraft.getMinecraft().currentScreen;
+        try { ModsWindow.openEditor(); }
+        catch (RuntimeException | LinkageError error) { return LunarButtons.fail(error); }
+        finally { asking = false; menu = null; }
+        return true;
+    }
+
+    public static void layout(Object screen) {
+        if (LunarButtons.failed()) return;
+        try {
+            GuiScreen shown = Minecraft.getMinecraft().currentScreen;
+            if (screen != current) {
+                GuiScreen before = asking ? null : ModsWindow.editorBehind();
+                // Lunar answers the menu key in its window with a new editor. The one behind it still has its undo list.
+                if (before != null) { Minecraft.getMinecraft().displayGuiScreen(before); return; }
+                from = asking ? menu : null;
+                current = screen;
+                view = shown;
+                openedBy = Keyboard.getEventNanoseconds();
+            }
+            asked = 0;
+            for (String name : new String[]{HUD_EMOTES, HUD_HELP, HUD_REPORT}) Lunar.hide(Lunar.get(screen, name));
+            Paint.measure();
+            Object bar = Lunar.get(screen, HUD_COSMETICS);
+            Lunar.show(bar, () -> true);
+            // Lunar already keeps pieces from being grabbed through these two.
+            place(screen, Lunar.get(screen, HUD_MODS), 483, 379, 474, 61, () -> middle(screen));
+            place(screen, bar, 565.9f, 708, 308.1f, 78, () -> bar(screen));
+        } catch (RuntimeException | LinkageError error) {
+            LunarButtons.fail(error);
+        }
+    }
+
+    private static void place(Object screen, Object button, float x, float y, float width, float height, Runnable painter) {
+        float unit = Paint.windowHeight() / Lunar.<Float>call(screen, MENU_HEIGHT);
+        Lunar.bounds(button, Paint.x(x) / unit, Paint.y(y) / unit, width * Paint.s / unit, height * Paint.s / unit);
+        LunarButtons.paint(button, (left, top, wide, tall, hovered) -> painter.run());
+        Lunar.onClick(button, (left, top, pressed) -> {
+            // Pressing anywhere on the screen starts a selection box; not here.
+            Lunar.set(screen, HUD_X, 0f);
+            Lunar.set(screen, HUD_Y, 0f);
+            return Page.press(pressed);
+        });
+    }
+
+    /** Fades while a piece is moved, so the middle of the screen can be seen and used. */
+    private static void middle(Object screen) {
+        long now = System.nanoTime();
+        float step = Math.min(1, (now - drawn) / 120_000_000f), alpha = Paint.alpha;
+        drawn = now;
+        boolean moving = Mouse.isButtonDown(0) && (Lunar.get(screen, HUD_MOVING) != null || Lunar.get(screen, HUD_SCALING) != null);
+        faded = Math.max(0.12f, Math.min(1, faded + (moving ? -step : step)));
+        Paint.alpha = alpha * faded;
+        try {
+            float s = Paint.s, size = Type.size(20 * s);
+            Wordmark.draw("ATW CLIENT", Paint.x(720), Paint.y(296), 380 * s);
+            Page.button("Mods", 483, 379, 230, 56, Surface.Size.NORMAL, 24, true, "editor mods", button -> ModsWindow.openMods(false));
+            Page.button("Settings", 727, 379, 230, 56, Surface.Size.NORMAL, 24, false, "editor settings", button -> ModsWindow.openMods(true));
+            String hint = "Drag your HUD to move it";
+            MainMenu.footer(hint, Paint.x(720) - Type.width(hint, size) / 2, Paint.y(460), size, Surface.TEXT);
+        } finally { Paint.alpha = alpha; }
+    }
+
+    private static void bar(Object screen) {
+        float s = Paint.s;
+        Paint.begin();
+        Paint.rect(Paint.x(565.9f), Paint.y(781), 308.1f * s, 5 * s, 0xFF141418);
+        Paint.rect(Paint.x(565.9f), Paint.y(708), 308.1f * s, 73 * s, 0xFF252526);
+        Paint.end();
+        boolean sure = asked != 0 && System.nanoTime() - asked < CONFIRM_NANOS;
+        Page.small(grid ? "Hide grid" : "Show grid", 582.9f, TOP, 102.4f, false, "grid", button -> grid = !grid);
+        Page.small(sure ? "Sure?" : "Reset", 697.3f, TOP, 77.4f, false, "reset", button -> {
+            if (sure) reset(screen);
+            asked = sure ? 0 : System.nanoTime();
+        });
+        Page.small("Done", 786.8f, TOP, 70.3f, false, "done", button -> leave());
+        if (sure) Page.tip("Click again to move every item back to its default place. Ctrl+Z undoes it.");
+        Page.drawTip();
+    }
+
+    /** One step back: to the menu the editor was opened from, or to the game. */
+    private static void leave() {
+        GuiScreen to = from;
+        current = view = from = null;
+        Minecraft.getMinecraft().displayGuiScreen(to);
+    }
+
+    /** Escape on any Lunar screen. True when it led one step back instead of closing everything. */
+    public static boolean escape(Object shown) {
+        if (LunarButtons.failed()) return false;
+        try {
+            if (shown == view) { leave(); return true; }
+            return ModsWindow.escape(shown);
+        } catch (RuntimeException | LinkageError error) {
+            return LunarButtons.fail(error);
+        }
+    }
+
+    /** The menu key closes what it opened. Not with the very press that opened it, and not as part of Ctrl+Z. */
+    public static void key(Object screen, Object key) {
+        if (LunarButtons.failed() || screen != current || key == null || Keyboard.isRepeatEvent() || Keyboard.getEventNanoseconds() == openedBy || GuiScreen.isCtrlKeyDown()) return;
+        try { if (key.toString().equals(ModsWindow.menuKey())) leave(); }
+        catch (RuntimeException | LinkageError error) { LunarButtons.fail(error); }
+    }
+
+    /** Lunar saves after a drag, but not after arrow keys, scaling or Ctrl+Z. Runs however the editor closes. */
+    public static void closed(Object screen) {
+        if (LunarButtons.failed()) return;
+        try { save(screen); }
+        catch (RuntimeException | LinkageError error) { LunarButtons.fail(error); }
+    }
+
+    private static void save(Object screen) { Lunar.call(Lunar.call(ModsWindow.client(screen), CLIENT_MODS), SAVE); }
+
+    /** One step in Lunar's own undo list, so Ctrl+Z brings the whole layout back. */
+    private static void reset(Object screen) {
+        long now = System.currentTimeMillis();
+        List<Object> undo = Lunar.get(screen, HUD_UNDO);
+        for (Object widget : ModsWindow.list(Lunar.<Set<Object>>call(screen, HUD_WIDGETS))) {
+            undo.add(Lunar.create(Lunar.type(screen, HUD_STEP), widget, Lunar.call(widget, WIDGET_ANCHOR), Lunar.call(widget, "getScale"), Lunar.call(widget, "getX"), Lunar.call(widget, "getY"), now));
+            Lunar.call(widget, WIDGET_RESET);
+        }
+        save(screen);
+    }
+
+    /** Replaces the border Lunar draws around the whole screen. */
+    public static boolean grid() {
+        if (LunarButtons.failed()) return false;
+        Paint.open();
+        // Before both groups of buttons, whichever Lunar draws first.
+        if (current != null) Page.begin(current);
+        if (!grid) { Paint.close(); return true; }
+        float s = Paint.s, width = Paint.windowWidth(), height = Paint.windowHeight(), step = 40 * s, line = Math.max(1, Math.round(s));
+        Paint.begin();
+        // The design centers a square, not a line.
+        for (float x = (width / 2 + step / 2) % step; x < width; x += step) Paint.rect(Math.round(x), 0, line, height, 0x22FFFFFF);
+        for (float y = (height / 2 + step / 2) % step; y < height; y += step) Paint.rect(0, Math.round(y), width, line, 0x22FFFFFF);
+        Paint.end();
+        Paint.close();
+        return true;
+    }
+
+    /** Replaces the logo in the middle. */
+    public static boolean title() { return !LunarButtons.failed(); }
+
+    public static void fill(Object matrix, float x, float y, float width, float height, int color) {
+        float unit = Paint.open();
+        int accent = Theme.accent().top;
+        Paint.begin();
+        if (color == HANDLE) {
+            float s = Paint.s, side = 12 * s, left = (x + width / 2) * unit - side / 2, top = (y + height / 2) * unit - side / 2;
+            Paint.rect(left - 2 * s, top - 2 * s, side + 4 * s, side + 4 * s, 0xFF19191D);
+            Paint.rect(left, top, side, side, 0xFF000000 | accent);
+        } else {
+            marked = color != IDLE;
+            if (color != IDLE) Paint.rect(x * unit, y * unit, width * unit, height * unit, color == HOVERED ? 0x26FFFFFF : color == SELECTED ? 0x40000000 | accent : color);
+        }
+        Paint.end();
+        Paint.close();
+    }
+
+    /** Distance between dashes so a side starts and ends with one, as a browser spaces them. */
+    private static float dashes(float length) {
+        float dash = 6 * Paint.s;
+        return length <= dash ? length : (length - dash) / Math.max(1, Math.round((length - dash) / (10 * Paint.s)));
+    }
+
+    /** Dashes six long and about four apart, as the design's outline is drawn. */
+    public static void outline(Object matrix, float x, float y, float width, float height, float line, int color, int inner) {
+        // Some widgets have no size until they have something to show.
+        if (width < 1 || height < 1) return;
+        float unit = Paint.open(), s = Paint.s, thick = Math.max(1, Math.round(2 * s));
+        int shade = marked || color == HANDLE ? 0xFF000000 | Theme.accent().top : 0x88FFFFFF;
+        float left = Math.round(x * unit) - thick, top = Math.round(y * unit) - thick, right = Math.round((x + width) * unit) + thick, bottom = Math.round((y + height) * unit) + thick;
+        Paint.begin();
+        float across = dashes(right - left), down = dashes(bottom - top), dash = 6 * s;
+        for (float at = left; at < right - 1; at += across) {
+            Paint.rect(at, top, Math.min(dash, right - at), thick, shade);
+            Paint.rect(at, bottom - thick, Math.min(dash, right - at), thick, shade);
+        }
+        for (float at = top; at < bottom - 1; at += down) {
+            // The corners already have the horizontal dashes; painting them twice would show.
+            float from = Math.max(at, top + thick), to = Math.min(at + dash, bottom - thick);
+            Paint.rect(left, from, thick, to - from, shade);
+            Paint.rect(right - thick, from, thick, to - from, shade);
+        }
+        Paint.end();
+        Paint.close();
+        marked = false;
+    }
+}

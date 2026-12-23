@@ -7,6 +7,7 @@
 
 #include <QObject>
 #include <QProcess>
+#include <QSize>
 
 #include "launcher.h"
 
@@ -19,6 +20,19 @@ public:
     bool launch();
     // Skips accounts.json and starts with the offline "0" token.
     void setOfflineMode(bool offline) { offlineMode = offline; }
+    // Lets the game answer the launch animation (launchshow.h) through files here.
+    void setShow(const QString& folder, bool calm) { showFolder = folder; reducedMotion = calm; }
+    // Lines for the log of the next start, which begins empty. Not for 1.8.9.
+    void setNotes(const QStringList& lines) { notes = lines; }
+    qint64 pid() const { return launchedPid; }
+    // Of the game that ended last.
+    int exitCode() const { return lastExitCode; }
+    // The same as Windows has it, also when Java was stopped hard.
+    quint32 code() const { return lastCode; }
+    // The next starts leave out every mod but ATW's own, without switching anything. Not for 1.8.9.
+    void setOnlyOurs(bool only) { onlyOurs = only; }
+    // The size the game window opens at when it is not full screen.
+    static QSize gameWindowSize(const Config& config);
     bool isProcessRunning() const;
     void endProcess();
 
@@ -38,13 +52,21 @@ private:
     static QString findJavaExecutable(const QString& gameVersion);
     static QStringList sanitizeJvmArgs(const QStringList& args, QStringList* removedArgs = nullptr);
     static void sanitizeMinecraftOptions(const QString& gameDir, int maxFps);
-    static void HelperLaunch(const QString& helper);
     static bool isPidRunning(qint64 pid);
-    static void scheduleMinecraftWindowIcon(qint64 pid);
+    void scheduleMinecraftWindowIcon(qint64 pid);
+    struct Account { QString accessToken, username, uuid, userProperties; };
+    // Every version but 1.8.9, in modernlaunch.cpp.
+    bool launchModern(const Account& account);
 
     QProcess* process = nullptr;
     qint64 launchedPid = 0;
+    int lastExitCode = 0;
+    quint32 lastCode = 0;
+    bool onlyOurs = false;
     bool offlineMode = false;
+    bool reducedMotion = false;
+    QString showFolder;
+    QStringList notes;
 };
 
 

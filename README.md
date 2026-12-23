@@ -16,7 +16,8 @@ Minecraft 1.8.9, built around Hypixel Bed Wars. It started from
 and runs on Java 17 with Weave 1.4.1.
 
 - `atw-launch.exe` signs in with Microsoft and starts the game.
-- `atw-config.exe` edits settings and manages the saved account.
+- `atw-config.exe` edits settings, manages the saved account and picks the Minecraft version.
+  1.8.9 is the main one; [newer versions](docs/VERSIONS.md) up to 26.4.1 run beside it with most of the ATW mods.
 - The standard Windows x64 package runs [Lunar on Vulkan](docs/VULKAN.md#lunar-and-weave-on-windows)
   through Mesa Zink. It keeps OptiFine and the Weave mods in the same client.
   Use the bundled Java runtime and a Vulkan-capable driver.
@@ -54,7 +55,6 @@ and runs on Java 17 with Weave 1.4.1.
 | [Audio Follow](weave-mods/atw-audio-follow/README.md) | Optional Windows sound reload when the output device disconnects or AirSwitch signals a change |
 | [Render Boost](weave-mods/atw-render-boost/README.md) | Caches parsed names and particle lighting, batches particle vertices and measures frame times on request |
 | [Rebrand](weave-mods/atw-rebrand/README.md) | Puts the ATW logo in the game menus without touching your resource packs |
-| [Dispatch](weave-mods/atw-event-dispatch/README.md) | Optional event-dispatch experiment; off and not in the default build |
 
 The minimap turns with each camera frame. The cyan pointer marks your position.
 Arrows show relative player height on both maps. Press **M** to expand,

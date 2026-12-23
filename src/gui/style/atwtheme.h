@@ -20,6 +20,8 @@ class QPainterPath;
 namespace AtwTheme {
 
 // ---- Colour tokens (Figma) -------------------------------------------------
+// Accent* and Glow are the default blues. Paint them through tint() (accent.h) so
+// they follow the preset the player chose.
 namespace Color {
     inline constexpr QRgb Frame = 0x252526;        // header, tab tray, card
     inline constexpr QRgb Body = 0x343435;         // body, inputs, title tiles
@@ -48,10 +50,15 @@ namespace Metrics {
     inline constexpr int Margin = 22;              // outer horizontal margin
     inline constexpr int TitleTop = 22;
     inline constexpr int TitleRowHeight = 38;
-    inline constexpr int LaunchTop = 107;
+    // Figma has the face at 107, 81 px tall. The version strip below the word makes it taller,
+    // and it starts higher to keep its distance from the tabs.
+    inline constexpr int LaunchTop = 78;
     inline constexpr int LaunchWidth = 322;
-    inline constexpr int LaunchFaceHeight = 81;
+    inline constexpr int LaunchWordHeight = 81;
+    inline constexpr int LaunchStripHeight = 28;
+    inline constexpr int LaunchFaceHeight = LaunchWordHeight + LaunchStripHeight;
     inline constexpr int LaunchEdge = 6;
+    inline constexpr int LaunchRoom = 6, LaunchRoomAbove = 3;      // around the button, to grow into under the pointer
     inline constexpr int TrayTop = 210;
     inline constexpr int TrayHeight = 66;
     inline constexpr int TrayPadding = 9;
@@ -88,6 +95,8 @@ Surface launchSurface();
 Surface closeSurface();
 Surface selectedTabSurface();
 Surface tabSurface();
+// The game's plain raised button: the account and the window's own buttons. light brightens it.
+Surface plainSurface(qreal light = 0);
 
 enum class Glyph { Launch, Close, Atw, CloseCross };
 
@@ -101,7 +110,6 @@ QFont font(qreal pixelSize);
 // Application-wide look for atw-config (Fusion + palette + stylesheet).
 void installApplicationTheme(QApplication& app);
 QString applicationStyleSheet();
-QString signInDialogStyleSheet();
 
 // Painting primitives used by the custom widgets.
 void paintSurface(QPainter& painter, const QRectF& face, const Surface& surface, qreal edgeHeight);

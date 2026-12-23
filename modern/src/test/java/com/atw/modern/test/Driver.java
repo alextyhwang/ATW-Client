@@ -1,0 +1,561 @@
+package com.atw.modern.test;
+
+import com.atw.levelhead.data.LevelTag;
+import com.atw.modern.Atw;
+import com.atw.modern.Config;
+import com.atw.modern.feature.Outline;
+import com.atw.modern.feature.Projectiles;
+import com.atw.modern.feature.Selftest;
+import com.atw.modern.game.Mc;
+import com.atw.modern.game.PackList;
+import com.atw.modern.menu.AtwScreen;
+import com.atw.modern.menu.Menus;
+import com.mojang.authlib.GameProfile;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.player.RemotePlayer;
+
+/** Runs steps from a file, one line each, and answers on the log. Only in test jars. */
+public final class Driver implements Runnable {
+    private final Path file = Paths.get(System.getProperty("atw.selftest"));
+    private final Deque<String> steps = new ArrayDeque<>();
+    private final List<RemotePlayer> fakes = new ArrayList<>();
+    private final java.util.Set<String> failing = new java.util.HashSet<>();
+    /** Ticks left to wait for the chunks, and how long all of them have been built. */
+    private int settling, settled;
+    private int wait, fpsLeft, fpsSum, fpsCount;
+
+    public Driver() {
+        Selftest.players = p -> fakes.contains(p);
+        Selftest.fails = p -> failing.contains(p.toString());
+        say("ready");
+    }
+
+    private static void say(String line) {
+        System.out.println("[ATWTEST] " + line);
+    }
+
+    @Override
+    public void run() {
+        if (Bench.running()) return;
+        if (wait > 0) {
+            wait--;
+            return;
+        }
+        if (settling > 0) {
+            settling--;
+            settled = built() ? settled + 1 : 0;
+            if (settled < 40 && settling > 0) return;
+            say(settled < 40 ? "NOT SETTLED: chunks are still being built" : "settled");
+            settling = 0;
+        }
+        //#if MC >= 12000
+        if (fpsLeft > 0) {
+            fpsSum += Mc.mc().getFps();
+            fpsCount++;
+            if (--fpsLeft == 0) say("fps " + fpsSum / fpsCount);
+            else wait = 19;
+            return;
+        }
+        //#endif
+        if (steps.isEmpty()) {
+            try {
+                if (!Files.exists(file)) return;
+                steps.addAll(Files.readAllLines(file));
+                Files.delete(file);
+            } catch (Exception busy) {
+                return;
+            }
+        }
+        while (!steps.isEmpty() && wait == 0 && settling == 0) {
+            String step = steps.poll().trim();
+            // A player clicks what is on screen; a busy computer may not have drawn it yet.
+            if ((step.startsWith("tap ") || step.startsWith("down ")) && Mc.screen() instanceof AtwScreen && !((AtwScreen) Mc.screen()).drawn()) {
+                steps.addFirst(step);
+                wait = 1;
+                return;
+            }
+            if (step.isEmpty()) continue;
+            try {
+                step(step.split(" ", 2)[0], step.contains(" ") ? step.split(" ", 2)[1] : "");
+            } catch (Throwable t) {
+                say("ERROR " + step + ": " + t);
+                t.printStackTrace();
+            }
+        }
+    }
+
+    private static boolean built() {
+        //#if MC >= 12002
+        return Mc.mc().levelRenderer.hasRenderedAllSections();
+        //#else
+        return Mc.mc().levelRenderer.hasRenderedAllChunks();
+        //#endif
+    }
+
+    private void step(String what, String with) throws Exception {
+        LocalPlayer me = Mc.mc().player;
+        Config c = Config.get();
+        switch (what) {
+            case "wait": wait = Integer.parseInt(with); break;
+            case "settle":
+                // settle SECONDS: goes on once every chunk in view has been built for two seconds.
+                settling = 20 * Integer.parseInt(with);
+                settled = 0;
+                wait = 1;
+                break;
+            case "bench": Bench.begin(with); wait = 1; break;
+            case "crowd": crowd(Integer.parseInt(with)); break;
+            case "fly": fly(me); break;
+            case "culling": Culling.report(fakes).forEach(Driver::say); break;
+            case "escape":
+                // Through the screen's own input method, as Minecraft's key handler calls it.
+                //#if MC >= 260400
+                Mc.screen().keyPressed(new net.minecraft.client.input.KeyEvent(com.atw.modern.game.Keys.toGame(256), 0, 0, false));
+                //#elif MC >= 12109
+                Mc.screen().keyPressed(new net.minecraft.client.input.KeyEvent(com.atw.modern.game.Keys.toGame(256), 0, 0));
+                //#else
+                Mc.screen().keyPressed(256, 0, 0);
+                //#endif
+                break;
+            case "detail": {
+                // Which mod's page is open inside our Mods page.
+                var title = Class.forName("com.atw.rebrand.skin.OptionRows").getDeclaredField("title");
+                title.setAccessible(true);
+                say("detail " + title.get(null));
+                break;
+            }
+            case "colors":
+                for (RemotePlayer fake : fakes) say("color " + Mc.name(fake) + " " + Integer.toHexString(Outline.color(fake)) + " game " + Integer.toHexString(fake.getTeamColor()));
+                break;
+            case "arrive": {
+                // Waits until a teleport has reached this client.
+                String[] w = with.split(" ");
+                if (me != null && Math.abs(me.getX() - Double.parseDouble(w[0])) + Math.abs(me.getY() - Double.parseDouble(w[1])) + Math.abs(me.getZ() - Double.parseDouble(w[2])) < 2) break;
+                int tries = w.length > 3 ? Integer.parseInt(w[3]) : 0;
+                if (tries > 120) throw new IllegalStateException("never arrived");
+                steps.addFirst("arrive " + w[0] + " " + w[1] + " " + w[2] + " " + (tries + 1));
+                wait = 5;
+                break;
+            }
+            case "alert": {
+                var show = com.atw.modern.feature.BaseAlert.class.getDeclaredMethod("show", String.class, int.class);
+                show.setAccessible(true);
+                show.invoke(null, with, 0xFF5555);
+                break;
+            }
+            case "reload":
+                //#if MC >= 260200
+                Mc.mc().levelExtractor.allChanged();
+                //#else
+                Mc.mc().levelRenderer.allChanged();
+                //#endif
+                break;
+            case "chams": c.chams = with.equals("on"); break;
+            case "invis": c.invis = with.equals("on"); break;
+            case "driver": say("gl " + renderer()); break;
+            case "mark": say("MARK " + with); break;
+            case "row": say("row " + with + " " + pressRow(with)); break;
+            case "open": open(with); break;
+            case "cost": Cost.begin(Integer.parseInt(with)); break;
+            case "focus": {
+                for (GuiEventListener child : Mc.screen().children())
+                    if (child instanceof AbstractButton && ((AbstractButton) child).getMessage().getString().equals(with)) Mc.screen().setFocused(child);
+                break;
+            }
+            case "fail":
+                // fail MINIMAP PATHS: these parts throw from now on. fail: none does.
+                failing.clear();
+                failing.addAll(java.util.Arrays.asList(with.trim().split(" +")));
+                break;
+            case "works": {
+                StringBuilder all = new StringBuilder();
+                for (com.atw.modern.Part part : com.atw.modern.Part.values()) all.append(' ').append(part).append(part.broken() ? "=off" : "=on");
+                say("works" + all);
+                break;
+            }
+            case "break": {
+                // A real fault in the drawing, to see the game's own look come back.
+                Class<?> face = Class.forName("com.atw.rebrand.skin.GameButtons$Face");
+                var faces = face.getDeclaredField("FACES");
+                var picture = face.getDeclaredField("picture");
+                faces.setAccessible(true);
+                picture.setAccessible(true);
+                for (Object one : ((java.util.Map<?, ?>) faces.get(null)).values()) picture.set(one, null);
+                break;
+            }
+            case "style": {
+                // "style off" shows the game's own look, for comparison.
+                var failed = com.atw.rebrand.skin.GameButtons.class.getDeclaredField("failed");
+                failed.setAccessible(true);
+                failed.setBoolean(null, with.equals("off"));
+                break;
+            }
+            case "many": {
+                // The buttons on screen once more until there are this many, for the cost of drawing them.
+                List<Object> drawn = new ArrayList<>(((com.atw.modern.mixin.DrawnAccess) Mc.screen()).atw$drawn()), buttons = new ArrayList<>();
+                for (Object one : drawn) if (one instanceof AbstractButton) buttons.add(one);
+                for (int i = buttons.size(); i < Integer.parseInt(with); i++) ((com.atw.modern.mixin.DrawnAccess) Mc.screen()).atw$drawn().add(buttons.get(i % buttons.size()));
+                say("many " + buttons.size() + " of " + drawn.size());
+                break;
+            }
+            case "press": say("press " + with + " " + press(with)); break;
+            case "buttons": say("buttons " + buttons()); break;
+            case "screen": say("screen " + (Mc.screen() == null ? "none" : Mc.screen().getClass().getName() + " \"" + Mc.screen().getTitle().getString() + "\"")); break;
+            case "close": Mc.open(null); break;
+            case "inside": inside(Mc.screen(), 0); break;
+            case "pause": Mc.mc().pauseGame(false); break;
+            case "server": server(with); break;
+            case "cmd": chat(with); break;
+            case "look": {
+                String[] w = with.split(" ");
+                turn(me, Float.parseFloat(w[0]), Float.parseFloat(w[1]));
+                break;
+            }
+            case "fake": fake(with.split(" ")); break;
+            case "hold": key(with).setDown(true); break;
+            case "release": key(with).setDown(false); break;
+            case "cit": {
+                // What one look at a stack costs: the first hotbar slots, after a warm-up.
+                for (int slot = 0; slot < 4; slot++) {
+                    //#if MC >= 11700
+                    net.minecraft.world.item.ItemStack stack = me.getInventory().getItem(slot);
+                    //#else
+                    net.minecraft.world.item.ItemStack stack = me.inventory.getItem(slot);
+                    //#endif
+                    Object found = null;
+                    long start = 0;
+                    for (int i = 0; i < 3000000; i++) {
+                        if (i == 1000000) start = System.nanoTime();
+                        found = com.atw.modern.cit.Cit.find(stack);
+                    }
+                    say("cit slot " + slot + " " + stack.getItem() + " " + (found != null) + " " + (System.nanoTime() - start) / 20000 / 100.0 + " ns");
+                }
+                break;
+            }
+            //#if MC >= 11903 && MC < 12104
+            case "citsprites": {
+                // Which picture the first finished models really carry.
+                int left = 4;
+                for (String name : com.atw.modern.cit.Cit.models()) {
+                    if (left-- == 0) break;
+                    //#if MC >= 12100
+                    var model = Mc.mc().getModelManager().getModel(net.minecraft.client.resources.model.ModelResourceLocation.inventory(Mc.id("atwcit", name)));
+                    //#else
+                    var model = Mc.mc().getModelManager().getModel(new net.minecraft.client.resources.model.ModelResourceLocation(Mc.id("atwcit", name), "inventory"));
+                    //#endif
+                    var quads = model.getQuads(null, null, net.minecraft.util.RandomSource.create());
+                    say("citsprite " + name + " missing=" + (model == Mc.mc().getModelManager().getMissingModel()) + " " + model.getClass().getName() + " icon " + model.getParticleIcon().contents().name()
+                        + " quads " + quads.size() + " " + (quads.isEmpty() ? "" : quads.get(0).getSprite().contents().name() + " file " + Mc.mc().getResourceManager().getResource(Mc.id("atwcit", "models/item/" + name + ".json")).isPresent()));
+                }
+                //#if MC == 12001
+                var manager = Mc.mc().getResourceManager();
+                var atlas = Mc.mc().getModelManager().getAtlas(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS);
+                int listed = 0, read = 0, stitched = 0;
+                var lister = new net.minecraft.client.renderer.texture.atlas.sources.DirectoryLister("item", "item/");
+                for (var made : net.minecraft.client.renderer.texture.atlas.SpriteResourceLoader.load(manager, Mc.id("minecraft", "blocks")).list(manager)) {
+                    var picture = made.get();
+                    if (picture != null && picture.name().getNamespace().equals("atwcit")) read++;
+                }
+                for (var e : manager.listResources("textures/item", id -> id.getNamespace().equals("atwcit")).entrySet()) {
+                    var id = Mc.id("atwcit", e.getKey().getPath().replace("textures/", "").replace(".png", ""));
+                    if (atlas.getSprite(id).contents().name().equals(id)) stitched++;
+                    if (listed++ == 0) say("citsprite first " + e.getKey() + " from " + e.getValue().sourcePackId() + " read " + net.minecraft.client.renderer.texture.SpriteLoader.loadSprite(id, e.getValue()));
+                }
+                say("citsprite atlas listed " + listed + " read " + read + " stitched " + stitched + " model text " + new String(manager.getResource(Mc.id("atwcit", "models/item/" + com.atw.modern.cit.Cit.models().iterator().next() + ".json")).get().open().readAllBytes()));
+                //#endif
+                say("citsprite pictures " + Mc.mc().getResourceManager().listResources("textures/item", id -> id.getNamespace().equals("atwcit")).size());
+                break;
+            }
+            //#endif
+            case "advancements": Mc.open(new net.minecraft.client.gui.screens.advancements.AdvancementsScreen(me.connection.getAdvancements())); break;
+            case "ride": me.sendOpenInventory(); break;
+            //#if MC >= 260300
+            case "snap":
+                // The game's own picture: programs outside often see a Vulkan window black.
+                net.minecraft.client.Screenshot.grab(Mc.mc().gameDirectory, Mc.mc().gameRenderer.mainRenderTarget(), said -> say("snap " + said.getString()));
+                break;
+            //#endif
+            case "picture": {
+                // The first button without words, such as the recipe book's.
+                for (GuiEventListener child : Mc.screen().children()) if (child instanceof net.minecraft.client.gui.components.ImageButton) {
+                    var b = (net.minecraft.client.gui.components.ImageButton) child;
+                    //#if MC >= 11903
+                    step("clickat", b.getX() + 5 + " " + (b.getY() + 5));
+                    //#else
+                    step("clickat", b.x + 5 + " " + (b.y + 5));
+                    //#endif
+                    break;
+                }
+                break;
+            }
+            case "inventory": Mc.open(new net.minecraft.client.gui.screens.inventory.InventoryScreen(me)); break;
+            case "chat":
+                //#if MC >= 12109
+                Mc.open(new net.minecraft.client.gui.screens.ChatScreen("", false));
+                //#else
+                Mc.open(new net.minecraft.client.gui.screens.ChatScreen(""));
+                //#endif
+                break;
+            case "big": Atw.minimap.big = !Atw.minimap.big; break;
+            case "tag": Atw.tags.put(new LevelTag(fakes.get(0).getUUID(), "&7[&a212*&7] ", "&f4.21")); break;
+            case "packs": say("packs " + PackList.chosen()); break;
+            case "state":
+                say(String.format(Locale.ROOT, "state pos=%.2f,%.2f,%.2f ground=%b safewalk=%b fakes=%d glow=%s color=%s invisibleGlow=%s path=%s renderer=%s", me.getX(), me.getY(), me.getZ(),
+                        Mc.grounded(me), c.safeWalk, fakes.size(), fakes.isEmpty() ? "-" : Outline.glows(fakes.get(0)), fakes.isEmpty() ? "-" : Integer.toHexString(Outline.color(fakes.get(0))),
+                        fakes.stream().filter(f -> f.isInvisible()).map(Outline::glows).findFirst().orElse(null), Projectiles.path(1) == null ? "none" : "shown", System.getProperty("java.version")));
+                break;
+            case "parts": say("parts " + com.atw.modern.link.LunarMods.describe(with)); break;
+            case "point": Pages.point(number(with, 0, 0), number(with, 1, 0), number(with, 2, 1)); break;
+            case "down": say("down " + Pages.down(number(with, 0, 0), number(with, 1, 0), number(with, 2, 1))); break;
+            case "up": Pages.up(); break;
+            case "find": say("find " + Pages.scrollTo(with)); break;
+            case "show": say("show " + Pages.show(with)); break;
+            case "setting": say("setting " + Pages.setting(with)); break;
+            case "default": Pages.reset(with); break;
+            case "use": say("use " + with + " " + Pages.use(with)); break;
+            case "cards": say("cards " + Pages.cards(with)); break;
+            case "size": Pages.window((int) number(with, 0, 1920), (int) number(with, 1, 1080)); break;
+            case "scale": Pages.scale(Integer.parseInt(with)); break;
+            case "loadpacks": Mc.mc().reloadResourcePacks(); break;
+            case "overlay": say("overlay " + Pages.loading() + " loading " + Pages.loaded()); break;
+            case "menukey": Mc.press(com.atw.modern.game.Keys.toGame(com.atw.modern.link.LunarMods.menuCode())); break;
+            case "strike": Mc.press(com.atw.modern.game.Keys.toGame(Integer.parseInt(with))); break;
+            case "esc": Mc.press(com.atw.modern.game.Keys.toGame(256)); break;
+            case "window": say("window " + com.atw.modern.old.Display.getWidth() + "x" + com.atw.modern.old.Display.getHeight() + " gui " + com.atw.modern.game.Canvas.scale()); break;
+            case "wheel": Mc.wheel(Double.parseDouble(with)); break;
+            case "type": for (char letter : with.toCharArray()) Mc.type(letter); break;
+            case "tap": {
+                // Design pixels from the middle of the window, then through the real click path.
+                String[] w = with.split(" ");
+                double s = Math.min(com.atw.modern.old.Display.getWidth() / 1440.0, com.atw.modern.old.Display.getHeight() / 810.0) * (w.length > 2 ? Double.parseDouble(w[2]) : 1), g = com.atw.modern.game.Canvas.scale();
+                double x = (com.atw.modern.old.Display.getWidth() / 2.0 + (Double.parseDouble(w[0]) - 720) * s) / g, y = (com.atw.modern.old.Display.getHeight() / 2.0 + (Double.parseDouble(w[1]) - 405) * s) / g;
+                say("tap " + ((AtwScreen) Mc.screen()).click(x, y, 0));
+                com.atw.modern.old.Mouse.left = false;
+                break;
+            }
+            case "clickat": {
+                // Through the screen's own input method, as Minecraft's mouse handler calls it.
+                double x = Double.parseDouble(with.split(" ")[0]), y = Double.parseDouble(with.split(" ")[1]);
+                //#if MC >= 12109
+                boolean hit = Mc.screen().mouseClicked(new net.minecraft.client.input.MouseButtonEvent(x, y, new net.minecraft.client.input.MouseButtonInfo(0, 0)), false);
+                //#else
+                boolean hit = Mc.screen().mouseClicked(x, y, 0);
+                //#endif
+                say("clickat " + hit);
+                break;
+            }
+            //#if MC >= 260300
+            case "keyevent": {
+                // SDL3 leaves the window out of events for a window without focus, and the game drops those.
+                int code = Integer.parseInt(with);
+                long window = Mc.mc().getWindow().handle();
+                for (int action = 1; action >= 0; action--)
+                    //#if MC >= 260400
+                    Mc.mc().keyboardHandler.keyPress(window, action, new net.minecraft.client.input.KeyEvent(code, 0, 0, false));
+                    //#else
+                    Mc.mc().keyboardHandler.keyPress(window, action, new net.minecraft.client.input.KeyEvent(code, 0, 0));
+                    //#endif
+                break;
+            }
+            //#endif
+            case "gui": say("gui " + com.atw.modern.game.Canvas.width() + "x" + com.atw.modern.game.Canvas.height()); break;
+            case "quit": Mc.mc().stop(); break;
+            case "shader": {
+                // shader PACK.zip or off, as a click on the Shaders page ends.
+                var load = Class.forName("com.atw.rebrand.skin.Shaders").getDeclaredMethod("load", String.class);
+                load.setAccessible(true);
+                load.invoke(null, with.equals("off") ? "" : with);
+                break;
+            }
+            case "openworld": {
+                for (GuiEventListener child : Mc.screen().children()) if (child instanceof net.minecraft.client.gui.screens.worldselection.WorldSelectionList) {
+                    Object first = ((net.minecraft.client.gui.screens.worldselection.WorldSelectionList) child).children().get(0);
+                    if (!(first instanceof net.minecraft.client.gui.screens.worldselection.WorldSelectionList.WorldListEntry)) {
+                        // The list is still being read.
+                        steps.addFirst(what);
+                        wait = 5;
+                        return;
+                    }
+                    ((net.minecraft.client.gui.screens.worldselection.WorldSelectionList.WorldListEntry) first).joinWorld();
+                    say("openworld");
+                    return;
+                }
+                break;
+            }
+            //#if MC >= 12000
+            case "unlimit": Mc.mc().options.framerateLimit().set(260); Mc.mc().options.enableVsync().set(false); break;
+            case "fps": {
+                // The mean of the game's own counter over the given seconds.
+                fpsLeft = Integer.parseInt(with);
+                fpsSum = fpsCount = 0;
+                wait = 20;
+                break;
+            }
+            //#endif
+            default: say("unknown " + what);
+        }
+    }
+
+    private static void inside(Object from, int depth) throws Exception {
+        for (Class<?> type = from.getClass(); type != null && type.getName().startsWith("com.moonsworth"); type = type.getSuperclass()) {
+            say("  ".repeat(depth) + "class " + type.getName() + " implements " + java.util.Arrays.stream(type.getInterfaces()).map(Class::getName).toList());
+            for (var f : type.getDeclaredFields()) {
+                f.setAccessible(true);
+                Object value = java.lang.reflect.Modifier.isStatic(f.getModifiers()) ? "static" : f.get(from);
+                String text = String.valueOf(value);
+                say("  ".repeat(depth) + "  " + f.getName() + " = " + (value == null ? "null" : value.getClass().getName()) + " " + text.substring(0, Math.min(90, text.length())));
+                if (depth < 1 && value != null && value.getClass().getName().startsWith("com.moonsworth") && value != from) inside(value, depth + 1);
+            }
+        }
+    }
+
+    private static double number(String words, int index, double otherwise) {
+        String[] w = words.split(" ");
+        return index < w.length && !w[index].isEmpty() ? Double.parseDouble(w[index]) : otherwise;
+    }
+
+    private static KeyMapping key(String name) {
+        var o = Mc.mc().options;
+        return name.equals("use") ? o.keyUse : name.equals("forward") ? o.keyUp : name.equals("attack") ? o.keyAttack : o.keyJump;
+    }
+
+    static void turn(LocalPlayer me, float yaw, float pitch) {
+        //#if MC >= 11700
+        me.setYRot(yaw);
+        me.setXRot(pitch);
+        //#else
+        me.yRot = yaw;
+        me.xRot = pitch;
+        //#endif
+        me.yRotO = yaw;
+        me.xRotO = pitch;
+    }
+
+    private static void server(String line) {
+        var server = Mc.mc().getSingleplayerServer();
+        server.execute(() -> {
+            //#if MC >= 11900
+            server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), line);
+            //#else
+            server.getCommands().performCommand(server.createCommandSourceStack(), line);
+            //#endif
+        });
+    }
+
+    private static void chat(String line) {
+        //#if MC >= 11903
+        Mc.mc().getConnection().sendCommand(line);
+        //#elif MC >= 11900
+        Mc.mc().player.commandSigned(line, null);
+        //#else
+        Mc.mc().player.chat("/" + line);
+        //#endif
+    }
+
+    /** fake NAME dx dy dz [invisible]: a player only this client knows, beside us. */
+    private void fake(String[] w) {
+        LocalPlayer me = Mc.mc().player;
+        UUID id = UUID.nameUUIDFromBytes(w[0].getBytes());
+        //#if MC >= 11900 && MC < 11903
+        RemotePlayer p = new RemotePlayer(Mc.mc().level, new GameProfile(id, w[0]), null);
+        //#else
+        RemotePlayer p = new RemotePlayer(Mc.mc().level, new GameProfile(id, w[0]));
+        //#endif
+        double x = me.getX() + Double.parseDouble(w[1]), y = me.getY() + Double.parseDouble(w[2]), z = me.getZ() + Double.parseDouble(w[3]);
+        p.setPos(x, y, z);
+        p.xo = p.xOld = x;
+        p.yo = p.yOld = y;
+        p.zo = p.zOld = z;
+        p.setInvisible(w.length > 4);
+        //#if MC >= 12002
+        p.setId(-1000 - fakes.size());
+        Mc.mc().level.addEntity(p);
+        //#else
+        Mc.mc().level.addPlayer(-1000 - fakes.size(), p);
+        //#endif
+        fakes.add(p);
+        say("fake " + w[0]);
+    }
+
+    /** Players only this client sees, in rows in front of us, as in a full lobby. */
+    private void crowd(int many) {
+        for (int i = 0; i < many; i++) fake(new String[] {"Rival" + i, String.valueOf((i % 16 - 7.5) * 1.3), "0", String.valueOf(5 + i / 16 * 2.2)});
+    }
+
+    private static void fly(LocalPlayer me) {
+        //#if MC >= 11700
+        me.getAbilities().flying = true;
+        //#else
+        me.abilities.flying = true;
+        //#endif
+        me.onUpdateAbilities();
+    }
+
+    private static String renderer() {
+        //#if MC >= 12105
+        return com.mojang.blaze3d.systems.RenderSystem.getDevice().getClass().getName();
+        //#else
+        return org.lwjgl.opengl.GL11.glGetString(org.lwjgl.opengl.GL11.GL_RENDERER);
+        //#endif
+    }
+
+    private static List<String> buttons() {
+        List<String> out = new ArrayList<>();
+        Screen screen = Mc.screen();
+        if (screen != null) for (GuiEventListener child : screen.children()) if (child instanceof AbstractButton) out.add(((AbstractButton) child).getMessage().getString());
+        return out;
+    }
+
+    /** row LABEL@TEXT: presses the button of the pack row that starts with TEXT. */
+    private static boolean pressRow(String what) {
+        return false;
+    }
+
+    private static void open(String what) throws ReflectiveOperationException {
+        Screen from = Mc.screen();
+        if (what.equals("serverlist")) {
+            // Lunar shows its own page to an account that is not signed in, so this goes past it.
+            Screen list = new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(from);
+            //#if MC >= 260200
+            Object holder = Mc.mc().gui;
+            //#else
+            Object holder = Mc.mc();
+            //#endif
+            for (var field : holder.getClass().getDeclaredFields()) if (field.getType() == Screen.class) {
+                field.setAccessible(true);
+                field.set(holder, list);
+                break;
+            }
+            //#if MC >= 12111
+            list.init(com.atw.modern.game.Canvas.width(), com.atw.modern.game.Canvas.height());
+            //#else
+            list.init(Mc.mc(), com.atw.modern.game.Canvas.width(), com.atw.modern.game.Canvas.height());
+            //#endif
+            return;
+        }
+        Mc.open(what.equals("worlds") ? new net.minecraft.client.gui.screens.worldselection.SelectWorldScreen(from)
+                : what.equals("servers") ? new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(from)
+                : what.equals("inventory") ? new net.minecraft.client.gui.screens.inventory.InventoryScreen(Mc.mc().player)
+                : what.equals("safety") ? new net.minecraft.client.gui.screens.multiplayer.SafetyScreen(from)
+                : what.equals("confirm") ? new net.minecraft.client.gui.screens.ConfirmScreen(yes -> Mc.open(from), Mc.words("Delete this world?"), Mc.words("It will be gone for a long time."))
+                : com.atw.rebrand.skin.MainMenu.options(from));
+    }
+
+    private static boolean press(String label) {
+        Screen screen = Mc.screen();
+        return screen != null && Menus.pressLabel(screen, label);
+    }
+}

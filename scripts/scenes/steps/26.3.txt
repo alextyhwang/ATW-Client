@@ -1,0 +1,21 @@
+# part 1
+gamerule max_block_modifications 9000000
+tp @a -1012 86 2000
+wait 1
+fill -1030 80 1995 -940 145 2080 minecraft:orange_poplar_leaves[persistent=true] replace minecraft:cherry_leaves
+fill -1030 80 1995 -940 145 2080 minecraft:poplar_log replace minecraft:cherry_log
+fill -1030 80 1995 -940 145 2080 minecraft:air replace minecraft:pink_petals
+fill -992 70 2030 -984 80 2040 minecraft:campfire[lit=true,signal_fire=true] replace minecraft:campfire
+time set 23800
+size 3840 2160
+cam -1012 87.5 2000 -58 8 66
+wait 7
+settle 3
+frames 20
+shot camp-c
+cam -1008 85 2008 -72 4 70
+wait 2
+settle 3
+frames 20
+shot camp-d
+size 1600 900

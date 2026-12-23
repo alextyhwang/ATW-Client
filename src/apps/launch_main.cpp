@@ -1,27 +1,264 @@
 #include <QApplication>
 #include <QIcon>
 #include <QCommandLineParser>
+#include <QDateTime>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QFileDialog>
 #include <QFileInfo>
+#include <QFileSystemWatcher>
+#include <QHBoxLayout>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QPointer>
+#include <QProcess>
+#include <QPushButton>
+#include <QScreen>
+#include <QStandardPaths>
 #include <QTextStream>
 #include <QTimer>
-#include <QUuid>
 
 #include "auth/accountgate.h"
+#include "gui/style/accent.h"
+#include "gui/style/atwtheme.h"
 #include "auth/accountstore.h"
 #include "auth/msaauth.h"
 #include "auth/onlinereadiness.h"
+#include "auth/othersessions.h"
 #include "auth/passworddialog.h"
 #include "auth/signindialog.h"
 #include "config/config.h"
+#include "core/packs/packversion.h"
+#include "core/versions/gameversions.h"
+#include "core/versions/versionstore.h"
+#include "core/mods/weavemods.h"
+#include "core/packs/packservice.h"
+#include "core/shaders/shaderservice.h"
+#include "launch/classarchive.h"
+#include "launch/closefade.h"
+#include "launch/crashhelp.h"
+#include "launch/launchshow.h"
 #include "launch/offlinelauncher.h"
+#include "launch/speedmods.h"
+#include "gui/widgets/setupdialog.h"
 #include "util/fs.h"
+#include "util/uisounds.h"
+
+#include <functional>
+
+#ifdef Q_OS_WIN
+#include <fcntl.h>
+#include <io.h>
+#include <windows.h>
+#include <userenv.h>
+#endif
 
 namespace {
+QString rectText(const QRect& r) {
+    return QStringLiteral("%1,%2,%3,%4").arg(r.x()).arg(r.y()).arg(r.width()).arg(r.height());
+}
+
+QRect rectFrom(const QString& text) {
+    const QStringList n = text.split(QLatin1Char(','));
+    return n.size() == 4 ? QRect(n[0].toInt(), n[1].toInt(), n[2].toInt(), n[3].toInt()) : QRect();
+}
+
+// The opening for a start without the launcher window. It has a process of its
+// own because this one is busy checking files and starting Java.
+int runShow(QApplication& app, const Config& config, const QRect& icon, qint64 owner) {
+    UiSounds::prepare();
+    auto* show = new LaunchShow(LaunchShow::gameArea(config), {icon, QRect(), QImage()}, config.gameVersion);
+    // The loading music still has to fade.
+    QObject::connect(show, &LaunchShow::finished, &app, [&app]() {
+        QTimer::singleShot(UiSounds::kFadeMs, &app, &QCoreApplication::quit);
+    });
+    show->open();
+    UiSounds::playOpening(true);
+#ifdef Q_OS_WIN
+    const HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, DWORD(owner));
+    auto* timer = new QTimer(show);
+    QObject::connect(timer, &QTimer::timeout, show, [show, process]() {
+        if (process && WaitForSingleObject(process, 0) != WAIT_TIMEOUT)
+            show->leave();
+    });
+    timer->start(250);
+#else
+    Q_UNUSED(owner);
+#endif
+    return QApplication::exec();
+}
+
+// The game has its user folder in the package, and what it starts inherits that. A browser or
+// the system's file window needs the player's own.
+void leaveGameEnvironment() {
+#ifdef Q_OS_WIN
+    const QString home = QDir::fromNativeSeparators(qEnvironmentVariable("USERPROFILE"));
+    if (!home.startsWith(QDir::fromNativeSeparators(FS::getPackageRoot()) + QLatin1Char('/'), Qt::CaseInsensitive))
+        return;
+    HANDLE user = nullptr;
+    void* block = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY | TOKEN_DUPLICATE, &user))
+        return;
+    if (CreateEnvironmentBlock(&block, user, FALSE)) {
+        _wputenv_s(L"HOME", L"");
+        for (const wchar_t* entry = static_cast<const wchar_t*>(block); *entry; entry += wcslen(entry) + 1) {
+            const QString line = QString::fromWCharArray(entry), name = line.section(QLatin1Char('='), 0, 0);
+            for (const char* moved : {"USERPROFILE", "HOME", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP"})
+                if (name.compare(QLatin1String(moved), Qt::CaseInsensitive) == 0)
+                    _wputenv_s(name.toStdWString().c_str(), line.mid(name.size() + 1).toStdWString().c_str());
+        }
+        DestroyEnvironmentBlock(block);
+    }
+    CloseHandle(user);
+#endif
+}
+
+// An owner that stays on top, or a window the game asks for could open behind a borderless game.
+// usual is the size of that window, if it opens at its owner's corner instead of over its middle.
+void placeOverGame(QWidget& owner, const QSize& usual = QSize()) {
+    owner.setWindowFlags(Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
+    QRect screen = QGuiApplication::primaryScreen()->geometry();
+#ifdef Q_OS_WIN
+    MONITORINFO monitor{};
+    monitor.cbSize = sizeof(monitor);
+    const HWND game = GetForegroundWindow();
+    if (game && GetMonitorInfoW(MonitorFromWindow(game, MONITOR_DEFAULTTOPRIMARY), &monitor))
+        for (const QScreen* each : QGuiApplication::screens())
+            if (each->geometry().topLeft() == QPoint(monitor.rcMonitor.left, monitor.rcMonitor.top))
+                screen = each->geometry();
+#endif
+    owner.setGeometry(QRect(screen.center() - QPoint(qMin(usual.width(), screen.width()), qMin(usual.height(), screen.height())) / 2, QSize(1, 1)));
+    owner.setWindowOpacity(0);
+    owner.show();
+    owner.activateWindow();
+}
+
+// The skin page of the newer games asks for the system's file window: Java has none there that
+// works beside the game. Prints the path; 1 when nothing was chosen.
+int chooseSkin() {
+    QWidget owner;
+    placeOverGame(owner, QSize(1200, 720));
+    const QString file = QFileDialog::getOpenFileName(&owner, QStringLiteral("Choose a skin"),
+        QStandardPaths::writableLocation(QStandardPaths::DownloadLocation), QStringLiteral("Skins (*.png)"));
+    if (file.isEmpty())
+        return 1;
+#ifdef Q_OS_WIN
+    _setmode(_fileno(stdout), _O_BINARY);
+#endif
+    const QByteArray path = QDir::toNativeSeparators(file).toUtf8();
+    return fwrite(path.constData(), 1, size_t(path.size()), stdout) == size_t(path.size()) && fflush(stdout) == 0 ? 0 : 1;
+}
+
+void logLine(const QString& line) {
+    QDir().mkpath(FS::getLunarLogsPath());
+    QFile logFile(FS::combinePaths(FS::getLunarLogsPath(), QStringLiteral("main.log")));
+    if (logFile.open(QIODevice::Append | QIODevice::Text))
+        QTextStream(&logFile) << line << Qt::endl;
+}
+
+// A mod the game needs is gone: say which, and let the player start anyway.
+class MissingModsDialog : public SetupDialog {
+public:
+    explicit MissingModsDialog(const QStringList& names)
+        : SetupDialog(names.size() == 1 ? QStringLiteral("A mod is missing") : QStringLiteral("Some mods are missing"),
+                      QStringLiteral("ATW Client needs %1. Unpack ATW again to get the missing files back. Without them the game may run slower or look different.")
+                          .arg(names.join(QStringLiteral(", ")))) {
+        setWindowTitle(QStringLiteral("ATW Client - Missing mods"));
+        QPushButton* start = button(QStringLiteral("Start anyway"), false);
+        connect(start, &QPushButton::clicked, this, &QDialog::accept);
+        trailing->addWidget(start);
+        QPushButton* close = button(QStringLiteral("Close"), true);
+        connect(close, &QPushButton::clicked, this, &QDialog::reject);
+        trailing->addWidget(close);
+    }
+};
+
+// Started by its desktop icon, with a version chosen that is not here. Only the launcher window downloads.
+class NotHereDialog : public SetupDialog {
+public:
+    explicit NotHereDialog(const QString& id)
+        : SetupDialog(QStringLiteral("Minecraft %1 is not here yet").arg(id),
+                      QStringLiteral("It has to be downloaded once. Open ATW Client and press LAUNCH, and it starts by itself when it is ready.")) {
+        setWindowTitle(QStringLiteral("ATW Client"));
+        QPushButton* close = button(QStringLiteral("Close"), false);
+        connect(close, &QPushButton::clicked, this, &QDialog::reject);
+        trailing->addWidget(close);
+        QPushButton* open = button(QStringLiteral("Open ATW Client"), true);
+        connect(open, &QPushButton::clicked, this, &QDialog::accept);
+        trailing->addWidget(open);
+    }
+};
+
+// atw-launch --install VERSION..., and --remove, without a window. For scripts/versions/package.py and tests.
+int changeVersions(int argc, char* argv[]) {
+    QCoreApplication app(argc, argv);
+    QStringList ids = app.arguments().mid(2);
+    const bool removing = app.arguments().value(1) == QLatin1String("--remove");
+    QTextStream out(stdout);
+    VersionStore store;
+    QElapsedTimer time;
+    QString said;
+    qint64 told = 0;
+    std::function<void()> next = [&]() {
+        if (ids.isEmpty())
+            return app.exit(0);
+        time.start();
+        told = 0;
+        said.clear();
+        if (store.state(ids.first()) == (removing ? VersionStore::State::Missing : VersionStore::State::Ready)) {
+            out << ids.takeFirst() << (removing ? " is not here" : " is here") << Qt::endl;
+            return next();
+        }
+        removing ? store.remove(ids.first()) : store.install(ids.first());
+    };
+    QObject::connect(&store, &VersionStore::changed, &app, [&](const QString& id) {
+        if (ids.isEmpty() || id != ids.first())
+            return;
+        if (store.state(id) == VersionStore::State::Loading) {
+            const VersionStore::Progress now = store.progress(id);
+            if (now.words != said || time.elapsed() - told >= 1000) {
+                told = time.elapsed();
+                out << QStringLiteral("%1 s  %2  %3 of %4 MB").arg(double(told) / 1000, 0, 'f', 1).arg(said = now.words).arg(double(now.done) / 1e6, 0, 'f', 1).arg(double(now.total) / 1e6, 0, 'f', 1) << Qt::endl;
+            }
+        } else if ((store.state(id) == VersionStore::State::Ready) != removing) {
+            out << id << (removing ? " removed" : " ready") << QStringLiteral(" after %1 s").arg(double(time.elapsed()) / 1000, 0, 'f', 1) << Qt::endl;
+            ids.removeFirst();
+            QMetaObject::invokeMethod(&app, next, Qt::QueuedConnection);
+        }
+    });
+    QObject::connect(&store, &VersionStore::failed, &app, [&](const QString& id, const QString& why) {
+        out << id << ": " << why << Qt::endl;
+        app.exit(1);
+    });
+    QMetaObject::invokeMethod(&app, next, Qt::QueuedConnection);
+    return QCoreApplication::exec();
+}
+
+// Weave 1.4.1 rarely dies while it loads its first classes; starting again works.
+bool stoppedInWeaveStartup() {
+    QFile log(FS::combinePaths(FS::getLunarLogsPath(), QStringLiteral("main.log")));
+    if (!log.open(QIODevice::ReadOnly))
+        return false;
+    log.seek(qMax<qint64>(0, log.size() - 64 * 1024));
+    return log.readAll().contains("ClassCircularityError: java/lang/Long$LongCache");
+}
+
+// Every version but 1.8.9: the game says "running" in this note from the moment it uses the class cache until its
+// menu is up (modern/start, ClassCache), or ends with this code if the cache no longer fits its mods.
+bool stoppedInCachedStart(int code, qint64 sinceStart) {
+    constexpr int kAgain = 77;
+    if (code == kAgain)
+        return true;
+    const QDir notes(FS::combinePaths(GameVersions::lunarDirectory(), QStringLiteral("offline/multiver/cache/atw-starts")));
+    for (const QFileInfo& note : notes.entryInfoList({QStringLiteral("*.txt")}, QDir::Files)) {
+        QFile file(note.filePath());
+        if (note.lastModified().msecsTo(QDateTime::currentDateTime()) <= sinceStart && file.open(QIODevice::ReadOnly) && file.readAll().startsWith("running"))
+            return true;
+    }
+    return false;
+}
+
 // Explicit one-time transfer between the owner's machines. Consume the private
 // input immediately, then obtain a fresh session and protect it on this OS.
 int importAccount(QApplication& app, const QString& path) {
@@ -62,14 +299,14 @@ int importAccount(QApplication& app, const QString& path) {
             return app.exit(1);
         }
         AccountStore::SavedAccount saved{
-            QUuid::createUuid().toString(QUuid::WithoutBraces), clientId, account};
+            QString(), clientId, account};
         PasswordDialog passwordDialog(PasswordDialog::Mode::Create, account.name);
         if (passwordDialog.exec() != QDialog::Accepted) {
             AccountStore::log(QStringLiteral("Account import: no master password chosen; existing sign-in preserved."));
             return app.exit(1);
         }
         QString error;
-        if (!AccountStore::save(saved, passwordDialog.password(), &error)) {
+        if (!AccountStore::add(saved, passwordDialog.password(), &error)) {
             AccountStore::log(QStringLiteral("Account import could not save sign-in: ") + error);
             return app.exit(1);
         }
@@ -107,10 +344,10 @@ int headlessSignIn(QApplication& app, const QString& clientId, const QString& pa
         out << "CODE " << code << " at " << uri.toString() << Qt::endl;
     });
     QObject::connect(&auth, &MsaAuth::succeeded, &app, [&](const MinecraftAccount& account) {
-        AccountStore::SavedAccount saved{QUuid::createUuid().toString(QUuid::WithoutBraces),
+        AccountStore::SavedAccount saved{QString(),
                                          MsaAuth::resolveClientId(clientId), account};
         QString error;
-        if (!AccountStore::save(saved, password, &error)) {
+        if (!AccountStore::add(saved, password, &error)) {
             out << "FAIL signed in, but could not save: " << error << Qt::endl;
             return app.exit(1);
         }
@@ -186,7 +423,10 @@ int runAuthSelfTest(QApplication& app, const QString& clientId) {
 int runAccountStoreSelfTest() {
     QTextStream out(stdout);
     const QString lunarPath = FS::getLunarAccountsPath();
-    if (QFile::exists(AccountStore::accountFilePath()) || QFile::exists(lunarPath)) {
+    // The Lunar of the other versions has a file of its own, which has to say the same all along.
+    QDir().mkpath(FS::combinePaths(FS::getPackageRoot(), QStringLiteral("data/lunar")));
+    const QString newerPath = FS::getAllLunarAccountsPaths().last();
+    if (QFile::exists(AccountStore::accountFilePath()) || QFile::exists(lunarPath) || QFile::exists(newerPath)) {
         out << "Refusing: account files already exist here." << Qt::endl;
         return 2;
     }
@@ -198,6 +438,11 @@ int runAccountStoreSelfTest() {
     auto readAll = [](const QString& path) {
         QFile file(path);
         return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+
+    auto alike = [&]() {
+        const QJsonObject one = QJsonDocument::fromJson(readAll(lunarPath)).object(), two = QJsonDocument::fromJson(readAll(newerPath)).object();
+        return newerPath != lunarPath && !two.isEmpty() && one["accounts"] == two["accounts"] && one["activeAccountLocalId"] == two["activeAccountLocalId"];
     };
 
     // Shaped like a real Minecraft token: Lunar reads its exp and iat claims.
@@ -252,6 +497,7 @@ int runAccountStoreSelfTest() {
     // wipes it when that refresh fails. The key must be absent.
     check(!entry.contains(QStringLiteral("refreshToken")), "accounts.json entry has no refreshToken key");
     check(AccountStore::hasUsableLunarAccount(), "accounts.json expiry reads back as fresh");
+    check(alike(), "the other versions' accounts.json says the same");
 
     // The Lunar contract test loads this file with Lunar's own account classes.
     // It holds only the fake tokens above.
@@ -260,6 +506,88 @@ int runAccountStoreSelfTest() {
         QFile::remove(fixture);
         check(QFile::copy(lunarPath, fixture), "copy accounts.json fixture");
     }
+
+    if (AccountStore::canRememberPassword()) {
+        check(AccountStore::rememberedPassword(saved.localId).isEmpty(), "no password is remembered at first");
+        check(AccountStore::rememberPassword(saved.localId, password)
+                  && AccountStore::rememberedPassword(saved.localId) == password,
+              "remembered master password reads back");
+        const QByteArray kept = readAll(AccountStore::rememberedPasswordPath());
+        check(!kept.contains(password.toUtf8()) && !QByteArray::fromBase64(
+                  QJsonDocument::fromJson(kept).object()["secret"].toString().toLatin1()).contains(password.toUtf8()),
+              "unlock.dat holds no plain password");
+        check(AccountStore::rememberedPassword(QStringLiteral("another-account")).isEmpty(),
+              "remembered password belongs to one saved sign-in");
+        QJsonObject broken = QJsonDocument::fromJson(kept).object();
+        QByteArray bytes = QByteArray::fromBase64(broken["secret"].toString().toLatin1());
+        bytes[bytes.size() - 20] = char(bytes[bytes.size() - 20] ^ 0x5A);
+        broken["secret"] = QString::fromLatin1(bytes.toBase64());
+        QFile unlock(AccountStore::rememberedPasswordPath());
+        if (unlock.open(QIODevice::WriteOnly))
+            unlock.write(QJsonDocument(broken).toJson());
+        unlock.close();
+        check(AccountStore::rememberedPassword(saved.localId).isEmpty(), "damaged unlock.dat is ignored");
+        AccountStore::rememberPassword(saved.localId, password);
+    }
+
+    // A second account: the first one steps aside, and each keeps its own sealed file.
+    AccountStore::SavedAccount second{QString(), QStringLiteral("client-b"), saved.account};
+    second.account.name = QStringLiteral("AtwSecond");
+    second.account.uuid = QStringLiteral("1123456789abcdef0123456789abcdef");
+    second.account.refreshToken = QStringLiteral("second-refresh-token");
+    check(AccountStore::add(second, password) && second.localId != saved.localId, "add a second account");
+    auto names = []() {
+        QStringList result;
+        for (const AccountStore::AccountInfo& account : AccountStore::accounts())
+            result << account.name + (account.current ? QStringLiteral("*") : QString());
+        return result.join(QLatin1Char(' '));
+    };
+    const QString shelf = QFileInfo(AccountStore::accountFilePath()).path() + QStringLiteral("/accounts/");
+    check(names() == "AtwSecond* AtwTest", "the new account is current and the first one stays in the list");
+    check(AccountStore::accounts()[1].uuid == saved.account.uuid, "the list knows the player ids");
+    check(readAll(shelf + saved.localId + "/account.dat") == sealed, "the first account's file moved unchanged");
+    check(QJsonDocument::fromJson(readAll(lunarPath)).object()["accounts"].toObject().size() == 2, "the game knows both accounts");
+    if (AccountStore::canRememberPassword())
+        AccountStore::rememberPassword(second.localId, password);
+    check(alike(), "the other versions know both too");
+    check(AccountStore::makeCurrent(saved.localId) && names() == "AtwTest* AtwSecond", "switch back");
+    check(alike(), "the switch reaches the other versions");
+    check(AccountStore::load(loaded, password) == AccountStore::LoadStatus::Ok && loaded.account.refreshToken == "fake-refresh-token",
+          "the switched account opens with the master password");
+    check(!AccountStore::canRememberPassword() || AccountStore::rememberedPassword(saved.localId) == password,
+          "the remembered password follows the switch");
+    check(QJsonDocument::fromJson(readAll(lunarPath)).object()["activeAccountLocalId"].toString() == saved.localId
+              && !AccountStore::followGame(), "the game starts with the switched account");
+    QJsonObject switched = QJsonDocument::fromJson(readAll(lunarPath)).object();
+    switched["activeAccountLocalId"] = second.localId;
+    QFile inGame(lunarPath);
+    if (inGame.open(QIODevice::WriteOnly))
+        inGame.write(QJsonDocument(switched).toJson());
+    inGame.close();
+    check(AccountStore::followGame() && names() == "AtwSecond* AtwTest", "a switch made in the game is taken over");
+    check(AccountStore::makeCurrent(saved.localId) && !AccountStore::followGame(), "and back again");
+    switched = QJsonDocument::fromJson(readAll(newerPath)).object();
+    switched["activeAccountLocalId"] = second.localId;
+    QFile inNewer(newerPath);
+    if (inNewer.open(QIODevice::WriteOnly))
+        inNewer.write(QJsonDocument(switched).toJson());
+    inNewer.close();
+    check(AccountStore::followGame() && names() == "AtwSecond* AtwTest" && alike(), "a switch made in another version is taken over too");
+    AccountStore::SavedAccount renewed;
+    check(AccountStore::loadOther(saved.localId, renewed, password) == AccountStore::LoadStatus::Ok, "the other account opens too");
+    renewed.account.refreshToken = QStringLiteral("renewed-refresh-token");
+    check(AccountStore::saveOther(renewed, password) && names() == "AtwSecond* AtwTest", "renewing it changes nothing else");
+    AccountStore::SavedAccount again{QString(), QStringLiteral("client-b"), saved.account};
+    check(AccountStore::add(again, password) && again.localId == saved.localId && names() == "AtwTest* AtwSecond",
+          "signing in again replaces the entry instead of adding one");
+    check(!AccountStore::makeCurrent(QStringLiteral("../..")) && !AccountStore::makeCurrent(QStringLiteral("unknown"))
+              && names() == "AtwTest* AtwSecond", "unknown accounts are refused");
+    check(AccountStore::remove(saved.localId) && names() == "AtwSecond*", "removing the current account leaves the other in charge");
+    check(!QJsonDocument::fromJson(readAll(lunarPath)).object()["accounts"].toObject().contains(saved.localId), "and the game forgets it");
+    check(!readAll(lunarPath).contains("refresh-token") && !readAll(newerPath).contains("refresh"), "accounts.json still holds no refresh token");
+    check(alike(), "the removed account is gone from the other versions too");
+    AccountStore::add(again, password);
+    check(AccountStore::accounts().size() == 2, "two accounts before signing out");
 
     // A damaged ciphertext fails the authentication tag instead of decrypting.
     QJsonObject damaged = QJsonDocument::fromJson(sealed).object();
@@ -273,21 +601,34 @@ int runAccountStoreSelfTest() {
     check(AccountStore::load(loaded, password) != AccountStore::LoadStatus::Ok, "damaged account.dat is rejected");
 
     AccountStore::signOut();
-    check(!QFile::exists(AccountStore::accountFilePath()), "sign-out deletes account.dat");
+    check(!QFile::exists(AccountStore::accountFilePath()) && !QFileInfo::exists(shelf) && AccountStore::accounts().isEmpty(),
+          "sign-out deletes every saved account");
+    check(!QFile::exists(AccountStore::rememberedPasswordPath()), "sign-out forgets the master password");
     const QByteArray cleared = readAll(lunarPath);
     check(!cleared.contains(fakeToken.toLatin1()) && !AccountStore::hasUsableLunarAccount(),
           "sign-out strips accounts.json");
+    check(alike() && !readAll(newerPath).contains(fakeToken.toLatin1()), "and that of the other versions");
     QFile::remove(lunarPath);
+    QFile::remove(newerPath);
     return failures == 0 ? 0 : 1;
 }
 }
 
 int main(int argc, char *argv[]) {
+    // The game's Packs and Shaders pages. No window, so none of what follows.
+    if (argc > 1 && qstrcmp(argv[1], "--packs") == 0)
+        return PackService::run(argc, argv);
+    if (argc > 1 && qstrcmp(argv[1], "--shaders") == 0)
+        return ShaderService::run(argc, argv);
+    if (argc > 2 && (qstrcmp(argv[1], "--install") == 0 || qstrcmp(argv[1], "--remove") == 0))
+        return changeVersions(argc, argv);
+    if (argc > 2 && qstrcmp(argv[1], "--archive") == 0)
+        return ClassArchive::run(argc, argv);
     QApplication app(argc, argv);
     QApplication::setApplicationName(QStringLiteral("atw-launch"));
     QApplication::setApplicationDisplayName(QStringLiteral("ATW Client"));
-    QApplication::setWindowIcon(QIcon(QStringLiteral(":/res/branding/atw.svg")));
-    app.setStyle(QStringLiteral("Fusion"));
+    QApplication::setWindowIcon(AtwTheme::appIcon());
+    AtwTheme::installApplicationTheme(app);
     // The sign-in dialog closes before the game starts; keep running for it.
     app.setQuitOnLastWindowClosed(false);
 
@@ -309,6 +650,11 @@ int main(int argc, char *argv[]) {
         QCoreApplication::translate("xmxOverride", "Override maximum memory"),
         QCoreApplication::translate("xmxOverride", "memory in megabytes"));
     parser.addOption(xmxOption);
+
+    QCommandLineOption versionOption("game-version",
+        QCoreApplication::translate("gameVersion", "Start this Minecraft version instead of the chosen one"),
+        QStringLiteral("version"));
+    parser.addOption(versionOption);
 
     QCommandLineOption offlineOption("offline",
         QCoreApplication::translate("offline", "Start offline without signing in"));
@@ -341,7 +687,28 @@ int main(int argc, char *argv[]) {
         QStringLiteral("password-file"));
     parser.addOption(headlessSignInOption);
 
+    QCommandLineOption showOption("show", QStringLiteral("Only play the opening animation from this rectangle"), QStringLiteral("x,y,w,h"));
+    QCommandLineOption ownerOption("owner", QStringLiteral("Process the animation belongs to"), QStringLiteral("pid"));
+    QCommandLineOption originOption("origin", QStringLiteral("The launcher that plays the animation: its frame"), QStringLiteral("x,y,w,h"));
+    QCommandLineOption windowOption("launcher-window", QStringLiteral("The launcher that plays the animation: its window"), QStringLiteral("handle"));
+    for (QCommandLineOption option : {showOption, ownerOption, originOption, windowOption}) {
+        option.setFlags(QCommandLineOption::HiddenFromHelp);
+        parser.addOption(option);
+    }
+
+    QCommandLineOption chooseSkinOption("choose-skin", QStringLiteral("Show the system's file window for a skin and print the chosen path"));
+    chooseSkinOption.setFlags(QCommandLineOption::HiddenFromHelp);
+    parser.addOption(chooseSkinOption);
+    QCommandLineOption fromGameOption("from-game", QStringLiteral("Show the sign-in window over the running game"));
+    fromGameOption.setFlags(QCommandLineOption::HiddenFromHelp);
+    parser.addOption(fromGameOption);
+
     parser.process(app);
+
+    if (parser.isSet(chooseSkinOption) || parser.isSet(fromGameOption))
+        leaveGameEnvironment();
+    if (parser.isSet(chooseSkinOption))
+        return chooseSkin();
 
     if (parser.isSet(importOption))
         return importAccount(app, parser.value(importOption));
@@ -354,8 +721,11 @@ int main(int argc, char *argv[]) {
         return QFile::exists(AccountStore::accountFilePath()) ? 1 : 0;
     }
     if (parser.isSet(signInOption)) {
-        SignInDialog dialog(config.msaClientId, false, QString());
-        return dialog.exec() == QDialog::Accepted ? 0 : 1;
+        QWidget owner;
+        const bool fromGame = parser.isSet(fromGameOption);
+        if (fromGame)
+            placeOverGame(owner);
+        return signInAccount(config.msaClientId, fromGame ? &owner : nullptr) ? 0 : 1;
     }
     if (parser.isSet(authSelfTestOption))
         return runAuthSelfTest(app, config.msaClientId);
@@ -364,9 +734,19 @@ int main(int argc, char *argv[]) {
     if (parser.isSet(readinessOption))
         return runOnlineReadiness();
 
-    config.gameVersion = QStringLiteral("1.8.9");
+    if (parser.isSet(versionOption))
+        config.gameVersion = parser.value(versionOption);
+    if (parser.isSet(showOption))
+        return runShow(app, config, rectFrom(parser.value(showOption)), parser.value(ownerOption).toLongLong());
+
+    // The Weave checks belong to 1.8.9, the speed mods to every other version.
+    const GameVersions::Version& version = GameVersions::find(config.gameVersion);
+    const bool classic = version.classic();
+    PackVersion::setCurrent(config.gameVersion);
     config.modLoader = QStringLiteral("Optifine");
     config.keepMemorySame = true;
+    // The game needs its mods, so Weave is not a choice.
+    config.useWeave = true;
 
     if (parser.isSet(xmsOption))
         config.initialMemory = parser.value(xmsOption).toInt();
@@ -377,30 +757,210 @@ int main(int argc, char *argv[]) {
 
     OfflineLauncher launcher(config, parser.isSet(assetIndexOption), parser.value(assetIndexOption), &app);
     QObject::connect(&launcher, &OfflineLauncher::error, [&app](const QString& message) {
-        QDir().mkpath(FS::getLunarLogsPath());
-        QFile logFile(FS::combinePaths(FS::getLunarLogsPath(), QStringLiteral("main.log")));
-        if (logFile.open(QIODevice::Append | QIODevice::Text)) {
-            QTextStream stream(&logFile);
-            stream << "[Launcher Error] " << message << Qt::endl;
-        }
+        logLine(QStringLiteral("[Launcher Error] ") + message);
         app.quit();
     });
-    QObject::connect(&launcher, &OfflineLauncher::processFinished, &app, &QCoreApplication::quit);
 
-    auto startGame = [&app, &launcher](bool offline) {
-        launcher.setOfflineMode(offline);
-        if (!launcher.launch())
-            app.exit(1);
+    // The launcher window plays the opening itself; a desktop start gets a helper, and so does a second
+    // start when that window is closed by then.
+    const bool shows = LaunchShow::supported();
+    const bool fromLauncher = parser.isSet(originOption);
+    auto launcherOpen = [&]() {
+#ifdef Q_OS_WIN
+        return fromLauncher && IsWindow(HWND(quintptr(parser.value(windowOption).toULongLong())));
+#else
+        return fromLauncher;
+#endif
     };
+    const QRect origin = fromLauncher ? rectFrom(parser.value(originOption)) : LaunchShow::iconAtPointer().frame;
+    QProcess helper;
+    auto startShow = [&]() {
+        if (shows && !launcherOpen() && helper.state() == QProcess::NotRunning)
+            helper.start(QCoreApplication::applicationFilePath(),
+                         {QStringLiteral("--show"), rectText(origin), QStringLiteral("--game-version"), config.gameVersion,
+                          QStringLiteral("--owner"), QString::number(QCoreApplication::applicationPid())});
+    };
+    if (shows) {
+        if (!fromLauncher)
+            LaunchShow::clear();
+        launcher.setShow(LaunchShow::folder(), LaunchShow::reducedMotion());
+    }
 
+    QPointer<CloseFade> folding;
+    // The closing sound outlasts its picture, and ends with this program.
+    QElapsedTimer sinceClosing;
+    auto lastNote = [&sinceClosing]() {
+        return sinceClosing.isValid() ? int(qMax<qint64>(0, UiSounds::kClosingMs - sinceClosing.elapsed())) : 0;
+    };
+    bool gameEnded = false, retried = false;
+    QElapsedTimer running;
     AccountGate gate(config.msaClientId);
-    QObject::connect(&gate, &AccountGate::ready, startGame);
-    QObject::connect(&gate, &AccountGate::cancelled, &app, &QCoreApplication::quit);
-    QTimer::singleShot(0, &app, [&]() {
-        if (parser.isSet(offlineOption))
+    OtherSessions others(config.msaClientId);
+    QStringList notes;
+    bool offlineNow = false, onlyOurs = false;
+    qint64 gamePid = 0;
+    QDateTime startedAt;
+    auto launch = [&](bool offline) {
+        launcher.setOfflineMode(offlineNow = offline);
+        launcher.setOnlyOurs(onlyOurs);
+        launcher.setNotes(notes);
+        startedAt = QDateTime::currentDateTime();
+        running.start();
+        if (!launcher.launch())
+            return app.exit(1);
+        gamePid = launcher.pid();
+        if (shows)
+            LaunchShow::put("pid", QByteArray::number(gamePid));
+        if (!offline)
+            others.start(gate.masterPassword());
+    };
+    auto startGame = [&](bool offline) {
+        if (shows) {
+            QFile::remove(LaunchShow::file("stop"));
+            LaunchShow::put("go");
+            startShow();
+        }
+        notes.clear();
+        if (onlyOurs)
+            notes << QStringLiteral("[Mods] This start leaves out every mod but ATW's own.");
+        if (classic || onlyOurs)
+            return launch(offline);
+        auto* speedMods = new SpeedMods(version, FS::combinePaths(GameVersions::gameDirectory(config), QStringLiteral("mods")), &app);
+        QObject::connect(speedMods, &SpeedMods::doing, &app, [](const QString& words) { LaunchShow::put("doing", words.toUtf8()); });
+        QObject::connect(speedMods, &SpeedMods::finished, &app, [&notes, launch, offline, speedMods]() {
+            notes = speedMods->notes;
+            speedMods->deleteLater();
+            launch(offline);
+        });
+        speedMods->start();
+    };
+    // The player's answer to a crash. False when the game stays closed.
+    auto helpAfterCrash = [&](CrashHelp& help, const CrashReport::Ended& ended) {
+        logLine(QStringLiteral("[Launcher] The game stopped with code 0x%1. Said: %2").arg(ended.code, 8, 16, QLatin1Char('0')).arg(help.why().sentence));
+        if (shows) {
+            // The opening may still cover the screen. It comes back with the next "go".
+            QFile::remove(LaunchShow::file("go"));
+            LaunchShow::put("stop");
+            QElapsedTimer waiting;
+            for (waiting.start(); !LaunchShow::has("gone") && waiting.elapsed() < 1500;)
+                QCoreApplication::processEvents(QEventLoop::WaitForMoreEvents | QEventLoop::AllEvents, 50);
+        }
+        const CrashDialog::Answer answer = help.ask();
+        if (answer == CrashDialog::Answer::Close)
+            return false;
+        onlyOurs = answer == CrashDialog::Answer::OnlyOurs;
+        gameEnded = retried = false;
+        if (shows)
+            LaunchShow::clear();
+        // Hours later the sign-in may have to be renewed first.
+        if (offlineNow)
             startGame(true);
         else
             gate.start();
+        return true;
+    };
+    QObject::connect(&launcher, &OfflineLauncher::processFinished, &app, [&]() {
+        if (!retried && classic && running.elapsed() < 30000 && stoppedInWeaveStartup()) {
+            retried = true;
+            QFile::remove(LaunchShow::file("pid"));
+            if (launcher.launch()) {
+                gamePid = launcher.pid();
+                logLine(QStringLiteral("[Launcher] The game stopped in Weave's startup (ClassCircularityError); started it again."));
+                if (shows)
+                    LaunchShow::put("pid", QByteArray::number(launcher.pid()));
+                return;
+            }
+        }
+        // A start from the class cache that ends before the menu goes on without it the second time.
+        if (!retried && !classic && !LaunchShow::has("quit") && launcher.exitCode() != 0 && stoppedInCachedStart(launcher.exitCode(), running.elapsed())) {
+            retried = true;
+            QFile::remove(LaunchShow::file("pid"));
+            const int code = launcher.exitCode();
+            if (launcher.launch()) {
+                gamePid = launcher.pid();
+                logLine(QStringLiteral("[Launcher] The game stopped with code %1 while starting from its class cache; started it again.").arg(code));
+                if (shows)
+                    LaunchShow::put("pid", QByteArray::number(launcher.pid()));
+                return;
+            }
+        }
+        gameEnded = true;
+        const CrashReport::Ended ended{launcher.code(), gamePid, shows && LaunchShow::has("quit"), CrashHelp::shuttingDown(), startedAt, QDateTime::currentDateTime()};
+        // Not from here: the launcher is still putting the ended game away.
+        QTimer::singleShot(0, &app, [&, ended]() {
+            CrashHelp help(config, ended);
+            if (help.crashed() && helpAfterCrash(help, ended))
+                return;
+            if (!classic && !help.crashed())
+                ClassArchive::makeLater(version);
+            if (!folding)
+                QTimer::singleShot(lastNote(), &app, &QCoreApplication::quit);
+        });
+    });
+
+#ifdef Q_OS_WIN
+    // The game asked to end, by Quit, Alt+F4 or its X.
+    QFileSystemWatcher watcher;
+    if (shows) {
+        LaunchShow::put("over");    // creates the folder
+        QFile::remove(LaunchShow::file("over"));
+        watcher.addPath(LaunchShow::folder());
+        const quintptr window = parser.value(windowOption).toULongLong();
+        QObject::connect(&watcher, &QFileSystemWatcher::directoryChanged, &app, [&, window]() {
+            if (sinceClosing.isValid() || !LaunchShow::has("quit"))
+                return;
+            HWND target = HWND(window);
+            if (!window || !IsWindow(target) || !IsWindowVisible(target) || IsIconic(target))
+                target = nullptr;
+            const quintptr game = CloseFade::find(launcher.pid());
+            if (game) {
+                if (target)
+                    SetWindowPos(target, HWND(game), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                folding = new CloseFade(game, quintptr(target));
+                QObject::connect(folding, &CloseFade::finished, &app, [&]() {
+                    folding = nullptr;
+                    if (gameEnded)
+                        QTimer::singleShot(lastNote(), &app, &QCoreApplication::quit);
+                });
+                if (!folding->start())
+                    delete folding;
+            }
+            UiSounds::playClosing();
+            sinceClosing.start();
+            LaunchShow::put("over");
+        });
+    }
+#endif
+
+    QObject::connect(&gate, &AccountGate::ready, &app, startGame);
+    QObject::connect(&gate, &AccountGate::asking, &app, [shows]() {
+        if (shows)
+            LaunchShow::put("stop");
+    });
+    QObject::connect(&gate, &AccountGate::cancelled, &app, &QCoreApplication::quit);
+    QTimer::singleShot(0, &app, [&]() {
+        if (!GameVersions::installed(version)) {
+            logLine(QStringLiteral("[Launcher] ") + GameVersions::problem(version));
+            if (shows)
+                LaunchShow::put("stop");
+            if (NotHereDialog(version.id).exec() == QDialog::Accepted)
+                QProcess::startDetached(FS::combinePaths(FS::getPackageRoot(), QStringLiteral("atw-config")), {}, FS::getPackageRoot());
+            return app.quit();
+        }
+        const QStringList missing = classic ? Atw::Core::WeaveMods::missing(Atw::Core::WeaveMods::list()) : QStringList();
+        if (!missing.isEmpty()) {
+            if (shows)
+                LaunchShow::put("stop");
+            if (MissingModsDialog(missing).exec() != QDialog::Accepted)
+                return app.quit();
+        }
+        if (parser.isSet(offlineOption))
+            return startGame(true);
+        // The account played last, if it was switched in the game.
+        AccountStore::followGame();
+        if (!AccountGate::willAsk())
+            startShow();
+        gate.start();
     });
 
     return QApplication::exec();

@@ -95,6 +95,7 @@ public class ATWLevelHead implements ModInitializer {
     private HypixelBedwarsProvider bedwarsProvider;
     private NickDetector nickDetector;
     private AboveHeadRenderer renderer;
+    private int tagErrors;
 
     private volatile boolean hypixel;
     private volatile boolean authAttempted;
@@ -129,13 +130,24 @@ public class ATWLevelHead implements ModInitializer {
         instance = this;
         log("Loading ATW LevelHead for Weave.");
         CommandBus.register(new LevelHeadCommand(this));
-        EventBus.subscribe(RenderLivingEvent.Post.class, renderer::render);
+        EventBus.subscribe(RenderLivingEvent.Post.class, this::renderTag);
         EventBus.subscribe(WorldEvent.Load.class, this::onWorldLoad);
         EventBus.subscribe(WorldEvent.Unload.class, this::onWorldUnload);
         EventBus.subscribe(EntityListEvent.Add.class, this::onEntityAdd);
         EventBus.subscribe(ClientConnectedToServerEvent.class, this::onServerConnect);
         EventBus.subscribe(PacketEvent.Send.class, this::onPacketSend);
         EventBus.subscribe(ChatEvent.Received.class, this::onChatReceived);
+    }
+
+    /** Weave hands errors on to the game, which would end it. After five the tags stay away until the next world. */
+    private void renderTag(RenderLivingEvent.Post event) {
+        if (tagErrors >= 5) return;
+        try {
+            renderer.render(event);
+        } catch (RuntimeException | LinkageError failed) {
+            if (++tagErrors == 1) failed.printStackTrace();
+            log("A tag was not drawn: " + failed + (tagErrors < 5 ? "" : ". Tags are off until the next world."));
+        }
     }
 
     public LevelTag getTag(UUID uuid) {
@@ -236,6 +248,18 @@ public class ATWLevelHead implements ModInitializer {
         reload();
     }
 
+    /** Off stops tags and lookups. The chat command bridge for every mod keeps running. */
+    public void setEnabled(boolean enabled) {
+        config.setEnabled(enabled);
+        config.save();
+        if (enabled) {
+            reload();
+        } else {
+            hypixel = false;
+            clearSessionCache();
+        }
+    }
+
     public void setHypixelApiKey(String apiKey) {
         config.setHypixelApiKey(apiKey);
         config.save();
@@ -265,6 +289,17 @@ public class ATWLevelHead implements ModInitializer {
         return "saved (..."
                 + apiKey.substring(apiKey.length() - 4)
                 + ", " + apiKey.length() + " chars)";
+    }
+
+    /** Answers in a few words, for the menu; never with the key or the server's reply. */
+    public void checkHypixelApiKey(java.util.function.Consumer<String> answer) {
+        executor.execute(() -> {
+            bedwarsProvider.validateApiKeyWarning();
+            String status = bedwarsProvider.getStatus();
+            answer.accept("ok".equals(status) ? "The key works"
+                    : status.startsWith("hypixel-throttled") ? "Hypixel is busy, try again soon"
+                    : status.startsWith("hypixel-failed") ? "Hypixel refused this key" : "Couldn't reach Hypixel");
+        });
     }
 
     public void testHypixelApiKey() {
@@ -475,7 +510,7 @@ public class ATWLevelHead implements ModInitializer {
         if (server == null && remote instanceof java.net.InetSocketAddress) {
             server = ((java.net.InetSocketAddress) remote).getHostString();
         }
-        hypixel = !event.isLocal() && looksLikeHypixel(server);
+        hypixel = config.isEnabled() && !event.isLocal() && looksLikeHypixel(server);
         log("Server connect: " + server + ", hypixel=" + hypixel);
         if (hypixel) {
             authenticateIfNeeded();
@@ -483,6 +518,7 @@ public class ATWLevelHead implements ModInitializer {
     }
 
     private void onWorldLoad(WorldEvent.Load event) {
+        tagErrors = 0;
         clearSessionCache();
         detectCurrentServer();
         if (hypixel) {
@@ -637,7 +673,7 @@ public class ATWLevelHead implements ModInitializer {
     private void detectCurrentServer() {
         Minecraft mc = Minecraft.getMinecraft();
         ServerData data = mc.getCurrentServerData();
-        hypixel = data != null && looksLikeHypixel(data.serverIP);
+        hypixel = config.isEnabled() && data != null && looksLikeHypixel(data.serverIP);
     }
 
     private boolean looksLikeHypixel(String ip) {

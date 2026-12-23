@@ -26,16 +26,6 @@ public:
     {}
 };
 
-struct Mod {
-    QString name;
-    bool enabled;
-public:
-    Mod(const QString& name, bool enabled = true) :
-        name(name),
-        enabled(enabled)
-    {}
-};
-
 class Config {
 public:
     QString gameVersion;
@@ -73,8 +63,6 @@ public:
     bool macInputContinuity;
 
     QList<Agent> agents;
-    QStringList helpers;
-    QList<Mod> mods;
 
     // Microsoft OAuth client ID; empty uses the built-in Minecraft title ID.
     QString msaClientId;
