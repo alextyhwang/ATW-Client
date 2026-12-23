@@ -15,7 +15,7 @@ references; they are not compiled into the binaries.
 | Element | Figma position | Code |
 | --- | --- | --- |
 | Header / body split | y 160 (`#252526` / `#343435`); the version's picture lies over both down to y 215 | `WindowFrame` |
-| ATW tile and name, close tile | 34 px tiles at y 24, 22 px side margins | `CustomTitleBar` |
+| ATW tile and name, close tile | 34 px tiles at y 24, 22 px side margins; logs and close are raised like the account button (`plainSurface`), with signs on one 5 x 5 grid | `CustomTitleBar` |
 | LAUNCH | 322 x 81 face at y 107, 6 px edge; ours starts at y 78 and is 28 px taller for the version strip | `LaunchButton` |
 | Tab tray | 528 x 66 at y 210, 9 px padding/gaps | `CustomTabBar` in `QFrame#tray` |
 | Content card | 528 x 434 at y 288, 18 px padding | `QFrame#card` + page stack |
@@ -61,8 +61,8 @@ These parts have no Figma frame and reuse the same components and tokens:
   margin and the sign-in dialog.
 - The strip along the bottom of LAUNCH names the Minecraft version ([VERSIONS.md](VERSIONS.md)) and shows its download.
   It is a button of its own: it opens `VersionPanel` in place of the tabs and their card, so LAUNCH stays in reach. One
-  tile for each big version, its smaller ones as chips below. Versions that are not on this computer are gray with an
-  arrow; LAUNCH downloads them and then starts the game by itself. A tile picks a version that is here before one that
+  tile for each big version, its smaller ones as chips below. A tile shows the picture of its version; while that is being
+  downloaded the picture fills the tile from left to right. Versions that are not on this computer are gray with an arrow; LAUNCH downloads them and then starts the game by itself. A tile picks a version that is here before one that
   is not. The version decides what the Mods and Packs tabs show. Minecraft Path and JRE Path belong to 1.8.9 and are
   disabled for others.
 - `res/version-icons` holds one 24 px picture for each big version, drawn by `scripts/generate_version_icons.py`. A new big

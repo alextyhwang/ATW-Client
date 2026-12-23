@@ -9,6 +9,7 @@
 
 #include <QFrame>
 #include <QHash>
+#include <QImage>
 #include <QVector>
 
 #include "core/versions/versiongroups.h"
@@ -42,6 +43,8 @@ private:
     // The version a click on the group picks: one that is here, the last chosen first. Without any, the last chosen or the newest.
     QString best(const GameVersions::Group& group) const;
     void showChips();
+    // Reads the picture on another thread the first time.
+    void showScene(VersionTile* tile, const QString& file);
     void refresh();
 
     VersionStore* store;
@@ -49,6 +52,7 @@ private:
     QVector<VersionTile*> tiles;
     QVector<VersionChip*> chips;
     QHash<QString, QString> chosen;     // group to version, while the launcher is open
+    QHash<QString, QImage> scenes;      // by file
     QString current;
     QScrollArea* scroll;
     QWidget* chipBox;

@@ -48,19 +48,6 @@ void drawCells(QPainter& painter, const char* const* rows, int count, const QPoi
                 painter.fillRect(QRectF(topLeft.x() + x * cell, topLeft.y() + y * cell, cell, cell), color);
 }
 
-QColor lighten(const QColor& color, qreal amount) { return mix(color, Qt::white, amount); }
-
-// The game's plain raised button.
-Surface plain(qreal light) {
-    Surface surface;
-    surface.top = lighten(QColor(0x53555D), light);
-    surface.middle = lighten(QColor(0x3D3E45), light);
-    surface.bottom = lighten(QColor(0x292A30), light);
-    surface.edge = QColor(0x191A1F);
-    surface.glow = QColor(0xD8, 0xE3, 0xFF, 0x21);
-    return surface;
-}
-
 Surface question() {
     Surface surface;
     surface.top = QColor(0xFF7676);
@@ -192,7 +179,7 @@ protected:
         }
         const bool current = !addRow(row) && account(row).current, over = hot == Spot{row, 0} && !current;
         const int sink = over && pressed ? 2 : 0;
-        Surface surface = current ? selectedTabSurface() : plain(over ? 0.10 : 0);
+        Surface surface = current ? selectedTabSurface() : plainSurface(over ? 0.10 : 0);
         paintSurface(painter, r.translated(0, sink), surface, kEdge - sink);
         const QColor ink(current || over ? 0xFFFFFF : 0xE8E9EE);
         if (addRow(row)) {
@@ -430,7 +417,7 @@ void AccountPlate::signIn() {
 void AccountPlate::paintEvent(QPaintEvent*) {
     QPainter painter(this);
     painter.setFont(AtwTheme::font(kType));
-    paintSurface(painter, QRectF(0, 0, width(), kFace), plain(hovered || menu ? 0.10 : 0), kEdge);
+    paintSurface(painter, QRectF(0, 0, width(), kFace), plainSurface(hovered || menu ? 0.10 : 0), kEdge);
     head(painter, isSignedIn() ? faces->face(accounts.first().uuid) : QImage(), kLeft, 0);
     const QColor ink(hovered || menu ? 0xFFFFFF : 0xE8E9EE);
     words(painter, isSignedIn() ? accountName() : QStringLiteral("Sign in"), kText, 0, ink);

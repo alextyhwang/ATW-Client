@@ -19,7 +19,7 @@ using namespace AtwTheme;
 
 namespace {
 constexpr qreal kTile = 34;      // Figma tile 34.43-34.83 px, snapped for crisp edges
-constexpr qreal kNotch = 2;      // stepped pixel corners
+constexpr qreal kEdge = 3;       // under the raised buttons
 }
 
 bool startWindowMove(QWidget* widget) {
@@ -75,34 +75,24 @@ bool TitleButton::event(QEvent* event) {
 void TitleButton::paintEvent(QPaintEvent*) {
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, false);
-    const qreal inset = (width() - kTile) / 2;
-    const QRectF tile(inset, inset, kTile, kTile);
-    QColor fill(Color::Body);
-    QColor cross(Color::Frame);
-    if (kind == Kind::Logs) {
-        // Lines of text on the same tile; in the accent color while the logs are open.
-        const bool lit = hovered || isDown();
-        const QColor ink = isChecked() || lit ? QColor(Color::ActiveText) : hasFocus() ? QColor(Color::Value) : QColor(Color::Label);
-        fill = isChecked() ? tint(lit ? Color::AccentLight : Color::Accent) : lit ? QColor(0x46464C) : fill;
-        painter.fillPath(notchedRect(tile, kNotch), fill);
-        const int widths[] = {15, 9, 15, 12};
-        for (int i = 0; i < 4; ++i)
-            painter.fillRect(QRectF(tile.left() + 9, tile.top() + 9 + i * 5, widths[i], 2), ink);
-        return;
-    }
-    if (isDown()) {
-        fill = QColor(0x8F, 0x37, 0x37);
-        cross = QColor(0xF9, 0xE7, 0xE7);
-    } else if (hovered) {
-        fill = QColor(Color::Danger);
-        cross = QColor(0xF9, 0xE7, 0xE7);
-    } else if (hasFocus()) {
-        cross = QColor(Color::Label);
-    }
-    painter.fillPath(notchedRect(tile, kNotch), fill);
-    const qreal glyph = 21;   // 7 x 7 pixel grid at 3 px per cell
-    const QRectF target(qRound(tile.center().x() - glyph / 2), qRound(tile.center().y() - glyph / 2), glyph, glyph);
-    paintGlyph(painter, Glyph::CloseCross, target, cross);
+    // Raised like the account button beside them, and both with a sign on the same grid of 5 x 5 squares.
+    const bool close = kind == Kind::Close, lit = hovered || isDown();
+    const qreal inset = (width() - kTile) / 2, sink = isDown() ? 2 : 0;
+    const QRectF tile(inset, inset + sink, kTile, kTile - kEdge);
+    Surface surface = close && lit ? closeSurface() : isChecked() ? launchSurface() : plainSurface(lit ? 0.10 : 0);
+    if (close && lit)
+        surface.glow.setAlphaF(0.2);
+    paintSurface(painter, tile, surface, kEdge - sink);
+    const QColor ink(lit || isChecked() || hasFocus() ? Color::ActiveText : 0xD2D5DC);
+    static const char* const cross[] = {"#...#", ".#.#.", "..#..", ".#.#.", "#...#"};
+    static const char* const lines[] = {"#####", ".....", "###..", ".....", "#####"};
+    constexpr int cell = 3;
+    const QPointF corner(qRound(tile.center().x() - 2.5 * cell), qRound(tile.center().y() - 2.5 * cell));
+    for (int pass = 0; pass < 2; ++pass)        // its shadow, then the sign
+        for (int row = 0; row < 5; ++row)
+            for (int column = 0; column < 5; ++column)
+                if ((close ? cross : lines)[row][column] == '#')
+                    painter.fillRect(QRectF(corner.x() + column * cell, corner.y() + row * cell + (pass ? 0 : 2), cell, cell), pass ? ink : QColor(0x17, 0x17, 0x1F, 0xBA));
 }
 
 // ---- Title row -------------------------------------------------------------

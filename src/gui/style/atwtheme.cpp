@@ -128,6 +128,11 @@ Surface tabSurface() {
     return {rgb(0x38383C), QColor(), 0.5, rgb(0x343435), rgb(Color::Edge), accentGlow(0.10)};
 }
 
+Surface plainSurface(qreal light) {
+    auto lit = [light](QRgb color) { return mix(rgb(color), Qt::white, light); };
+    return {lit(0x53555D), lit(0x3D3E45), 0.543269, lit(0x292A30), rgb(0x191A1F), QColor(0xD8, 0xE3, 0xFF, 0x21)};
+}
+
 // ---- Fonts ----------------------------------------------------------------
 
 void ensureFonts() {

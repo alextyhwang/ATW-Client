@@ -1,21 +1,28 @@
 #include "versionpanel.h"
 
 #include <QAbstractButton>
+#include <QCoreApplication>
 #include <QEvent>
 #include <QFocusEvent>
+#include <QImageReader>
 #include <QGridLayout>
 #include <QLabel>
 #include <QPainter>
+#include <QPointer>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QShortcut>
+#include <QThreadPool>
 #include <QVBoxLayout>
+#include <QVariantAnimation>
 
+#include "core/look/scenes.h"
 #include "core/versions/gameversions.h"
 #include "core/versions/versionstore.h"
 #include "gui/style/accent.h"
 #include "gui/style/atwtheme.h"
+#include "gui/widgets/windowframe.h"
 
 using namespace AtwTheme;
 
@@ -78,7 +85,7 @@ public:
         setCursor(Qt::PointingHandCursor);
     }
 
-    void setLook(const Look& now) {
+    virtual void setLook(const Look& now) {
         if (now.ready == look.ready && now.loading == look.loading && qFuzzyCompare(1 + now.progress, 1 + look.progress))
             return;
         look = now;
@@ -86,18 +93,43 @@ public:
     }
 
 protected:
-    // Returns the face, moved while it is pressed.
-    QRectF paintFace(QPainter& painter, int height, int edge) {
+    // Returns the face, moved while it is pressed. A picture covers it up to where the download is.
+    QRectF paintFace(QPainter& painter, int height, int edge, const QImage& picture = {}, qreal shown = 0) {
         const qreal depth = isDown() ? 2 : 0;
         const QRectF face(0, depth, width(), height);
-        Surface surface = isChecked() ? selectedTabSurface() : tabSurface();
+        // Under a picture that is still arriving the tile stays gray, also when it is picked.
+        const bool arriving = look.loading && !picture.isNull();
+        Surface surface = isChecked() && !arriving ? selectedTabSurface() : tabSurface();
         if (underMouse() && !isChecked()) {
             surface.top = mix(surface.top, Qt::white, 0.05);
             surface.bottom = mix(surface.bottom, Qt::white, 0.04);
             surface.glow.setAlphaF(0.16);
         }
         paintSurface(painter, face, surface, edge - depth);
-        if (look.loading) {
+        if (!picture.isNull()) {
+            const qreal wide = qRound(face.width() * qBound<qreal>(0, shown, 1));
+            painter.save();
+            painter.setClipRect(QRectF(face.left(), face.top(), wide, face.height()));
+            painter.setRenderHint(QPainter::SmoothPixmapTransform);
+            WindowFrame::paintScene(painter, picture, face, 0, 0);
+            // Dark on the left, where the words are, and in the accent color when picked.
+            const QColor side = isChecked() ? tint(0x1B3468) : QColor(14, 15, 20);
+            QLinearGradient dark(face.topLeft(), face.topRight());
+            const int lift = underMouse() && !isChecked() ? 30 : 0;
+            dark.setColorAt(0, QColor(side.red(), side.green(), side.blue(), 190 - lift));
+            dark.setColorAt(qMin<qreal>(0.62, 190 / face.width()), QColor(side.red(), side.green(), side.blue(), 105 - lift));
+            dark.setColorAt(1, QColor(side.red(), side.green(), side.blue(), 20));
+            painter.fillRect(face, dark);
+            painter.fillRect(QRectF(face.left(), face.top(), face.width(), 1), QColor(255, 255, 255, 50));
+            painter.restore();
+            if (wide > 0 && wide < face.width())
+                painter.fillRect(QRectF(face.left() + wide - 2, face.top(), 2, face.height()), tint(0x9DBEFF));
+            if (isChecked()) {
+                painter.setPen(QPen(tint(0x76A5FF), 2));
+                painter.setBrush(Qt::NoBrush);
+                painter.drawRect(face.adjusted(1, 1, -1, -1));
+            }
+        } else if (look.loading) {
             painter.fillRect(QRectF(face.left(), face.bottom() - 3, face.width(), 3), QColor(0, 0, 0, 80));
             painter.fillRect(QRectF(face.left(), face.bottom() - 3, qRound(face.width() * look.progress), 3), tint(0x76A5FF));
         }
@@ -130,6 +162,36 @@ public:
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         setFixedHeight(kTileFace + kTileEdge);
         setName(name);
+        // The store tells its progress in steps; the picture moves on smoothly.
+        glide.setDuration(350);
+        connect(&glide, &QVariantAnimation::valueChanged, this, [this](const QVariant& value) {
+            shown = value.toReal();
+            update();
+        });
+    }
+
+    void setLook(const Look& now) override {
+        const bool went = now.loading || (now.ready && look.loading);
+        const qreal to = now.loading ? now.progress : now.ready ? 1 : 0;
+        VersionButton::setLook(now);
+        if (qFuzzyCompare(1 + to, 1 + goal))
+            return;
+        goal = to;
+        glide.stop();
+        if (went && isVisible()) {
+            glide.setStartValue(shown);
+            glide.setEndValue(to);
+            glide.start();
+        } else {
+            shown = to;
+            update();
+        }
+    }
+
+    // The picture of the version it stands for. Only a version that is here or on its way has one.
+    void setScene(const QImage& image) {
+        scene = image;
+        update();
     }
 
     // The update a click would pick, which changes with the smaller version.
@@ -142,18 +204,18 @@ public:
 protected:
     void paintEvent(QPaintEvent*) override {
         QPainter painter(this);
-        const QRectF face = paintFace(painter, kTileFace, kTileEdge);
+        const QRectF face = paintFace(painter, kTileFace, kTileEdge, look.ready || look.loading ? scene : QImage(), shown);
         const bool bright = look.ready || look.loading;
         painter.setOpacity(bright || isChecked() || underMouse() ? 1 : 0.75);
         painter.drawPixmap(face.topLeft() + QPointF(9, 2), bright || isChecked() ? full : gray);
         painter.setOpacity(1);
         const qreal left = face.left() + 68, right = face.right() - 12 - (bright ? 0 : 26);
         painter.setFont(AtwTheme::font(24));
-        shadowed(painter, {left, face.top() + 26}, title, isChecked() || underMouse() ? QColor(Color::ActiveText) : look.ready ? QColor(Color::Value) : QColor(Color::Label));
+        shadowed(painter, {left, face.top() + 26}, title, isChecked() || underMouse() || bright ? QColor(Color::ActiveText) : QColor(Color::Label));
         painter.setFont(AtwTheme::font(16));
         const QFontMetricsF metrics(painter.font());
         shadowed(painter, {left, face.top() + 44}, metrics.elidedText(name, Qt::ElideRight, right - left),
-                 isChecked() ? mix(QColor(Color::ActiveText), tint(0x284780), 0.3) : QColor(look.ready ? 0x9A9AA0 : 0x85858B));
+                 isChecked() ? mix(QColor(Color::ActiveText), tint(0x284780), 0.15) : QColor(bright ? 0xC4C6CE : 0x85858B));
         if (!bright)
             paintDownload(painter, {face.right() - 28, face.top() + 19}, isChecked() ? QColor(Color::ActiveText) : QColor(underMouse() ? Color::Value : 0x7A7A80));
         else if (look.loading) {
@@ -165,6 +227,9 @@ protected:
 private:
     QString title, name;
     QPixmap full, gray;
+    QImage scene;
+    qreal shown = 0, goal = 0;
+    QVariantAnimation glide;
 };
 
 class VersionChip : public VersionButton {
@@ -281,6 +346,30 @@ VersionPanel::VersionPanel(VersionStore* store, QWidget* parent) : QFrame(parent
     });
 }
 
+void VersionPanel::showScene(VersionTile* tile, const QString& file) {
+    if (tile->property("scene").toString() == file)
+        return;
+    tile->setProperty("scene", file);
+    if (scenes.contains(file))
+        return tile->setScene(scenes[file]);
+    QPointer<VersionPanel> self(this);
+    QPointer<VersionTile> target(tile);
+    QThreadPool::globalInstance()->start([self, target, file]() {
+        QImageReader reader(file);
+        const QSize size = reader.size();
+        if (size.isValid())
+            reader.setScaledSize(size.scaled(1000, 1000, Qt::KeepAspectRatio));      // a JPEG is read much faster this way
+        const QImage image = reader.read().convertToFormat(QImage::Format_RGB32);
+        QMetaObject::invokeMethod(QCoreApplication::instance(), [self, target, file, image]() {
+            if (!self)
+                return;
+            self->scenes[file] = image;
+            if (target && target->property("scene").toString() == file)
+                target->setScene(image);
+        });
+    });
+}
+
 QString VersionPanel::size(qint64 bytes) {
     if (bytes <= 0)
         return {};
@@ -344,16 +433,20 @@ void VersionPanel::refresh() {
     for (int i = 0; i < groups.size(); ++i) {
         // A group is here when one of its versions is, and shows a download of any of them.
         Look look;
+        QString shows = best(groups[i]);
         for (const QString& version : groups[i].versions) {
             const Look one = lookOf(*store, version);
             look.ready |= one.ready;
             if (one.loading) {
                 look.loading = true;
                 look.progress = one.progress;
+                shows = version;
             }
         }
         look.ready &= !look.loading;
         tiles[i]->setLook(look);
+        if (look.ready || look.loading)
+            showScene(tiles[i], Scenes::file(shows, Scenes::Kind::Home));
         if (i > 0)
             tiles[i]->setName(GameVersions::updateName(best(groups[i])));
         tiles[i]->setChecked(groups[i].id == GameVersions::groupOf(current));

@@ -94,6 +94,8 @@ Surface launchSurface();
 Surface closeSurface();
 Surface selectedTabSurface();
 Surface tabSurface();
+// The game's plain raised button: the account and the window's own buttons. light brightens it.
+Surface plainSurface(qreal light = 0);
 
 enum class Glyph { Launch, Close, Atw, CloseCross };
 
