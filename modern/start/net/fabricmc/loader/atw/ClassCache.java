@@ -221,18 +221,39 @@ public final class ClassCache {
         return names;
     }
 
-    /** For the class archive, which is made without the game. */
+    // ---- Java's class archive (src/launch/classarchive.h names the files)
+
+    private static List<String> jars = List.of();
+
     private static void jars(ClassLoader game) {
-        String to = System.getProperty("atw.archive.jars");
-        if (to == null || !(game instanceof java.net.URLClassLoader loader)) return;
+        if (!(game instanceof java.net.URLClassLoader loader)) return;
         List<String> all = new ArrayList<>();
         for (java.net.URL jar : loader.getURLs()) all.add(jar.toString());
+        jars = all;
+    }
+
+    /** Asks the launcher for a new archive when there is none for this class cache. It is made after the game closes. */
+    private static void archive() {
+        String property = System.getProperty("atw.archive");
+        if (property == null || asked || jars.isEmpty()) return;
+        asked = true;
+        Path files = Path.of(property);
         try {
-            Files.write(Path.of(to), all);
+            Path made = files.resolve("key.txt");
+            if (Files.exists(made)) {
+                // With another key it is one for older mods. The next start goes without it and lists what a new one needs.
+                if (!Files.readString(made).trim().equals(key)) Files.delete(made);
+                return;
+            }
+            if (!Files.exists(files.resolve("list.txt"))) return;
+            Files.write(files.resolve("jars.txt"), jars);
+            Files.writeString(files.resolve("want.txt"), key + "\n" + folder + "\n");
         } catch (IOException none) {
             log("no class archive, " + none);
         }
     }
+
+    private static boolean asked;
 
     /** Fabric opens the jar of each mod when somebody first asks for its files, which the game does for all of them in a row. */
     private static void files() {
@@ -381,6 +402,7 @@ public final class ClassCache {
         if (menu == 0 || System.nanoTime() - menu < SETTLE) return null;
         if (hit) {
             learnt();
+            archive();
             return Boolean.TRUE;
         }
         try {

@@ -568,7 +568,8 @@ void OfflineLauncher::endProcess() {
     emit processFinished();
 }
 
-void OfflineLauncher::onProcessFinished(int, QProcess::ExitStatus) {
+void OfflineLauncher::onProcessFinished(int exitCode, QProcess::ExitStatus status) {
+    lastExitCode = status == QProcess::NormalExit ? exitCode : -1;
     QString logsDir = FS::getLunarLogsPath();
     QDir().mkpath(logsDir);
     QFile logFile(FS::combinePaths(logsDir, QStringLiteral("main.log")));

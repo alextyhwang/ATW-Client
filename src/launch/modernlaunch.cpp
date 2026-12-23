@@ -19,6 +19,7 @@
 
 #include <functional>
 
+#include "classarchive.h"
 #include "core/packs/packselection.h"
 #include "core/versions/gameversions.h"
 #include "util/fs.h"
@@ -196,6 +197,7 @@ bool OfflineLauncher::launchModern(const Account& account) {
          << "-Dichor.fabric.localModPath=" + FS::combinePaths(gameDir, QStringLiteral("mods"))
          << "-Datw.theme.file=" + FS::combinePaths(root, QStringLiteral("config/theme.json"))
          << "-Datw.launcher=" + QCoreApplication::applicationFilePath();
+    args << ClassArchive::arguments(version);
     const QString menu = GameVersions::menuDirectory(version);
     // Lunar frees Minecraft's vertex buffers itself; ModernFix's repair for leaked ones would free them again and crash.
     if (version.hasMods())

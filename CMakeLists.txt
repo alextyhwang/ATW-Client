@@ -109,6 +109,8 @@ set(ATW_CORE_SOURCES
         src/launch/offlinelauncher.h
         src/launch/launcher.h
         src/launch/launcher.cpp
+        src/launch/classarchive.cpp
+        src/launch/classarchive.h
         src/launch/speedmods.cpp
         src/launch/speedmods.h
         src/launch/closefade.cpp

@@ -25,6 +25,8 @@ public:
     // Lines for the log of the next start, which begins empty. Not for 1.8.9.
     void setNotes(const QStringList& lines) { notes = lines; }
     qint64 pid() const { return launchedPid; }
+    // Of the game that ended last.
+    int exitCode() const { return lastExitCode; }
     // The size the game window opens at when it is not full screen.
     static QSize gameWindowSize(const Config& config);
     bool isProcessRunning() const;
@@ -54,6 +56,7 @@ private:
 
     QProcess* process = nullptr;
     qint64 launchedPid = 0;
+    int lastExitCode = 0;
     bool offlineMode = false;
     bool reducedMotion = false;
     QString showFolder;
