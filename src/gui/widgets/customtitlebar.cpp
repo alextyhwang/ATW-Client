@@ -70,18 +70,12 @@ void TitleButton::paintEvent(QPaintEvent*) {
     painter.setRenderHint(QPainter::Antialiasing, false);
     // Raised like the account button beside them, and both with a sign on the same grid of 5 x 5 squares.
     const bool close = kind == Kind::Close;
-    const qreal warm = isDown() ? 1 : hover->value();
+    const bool lit = isDown() || underMouse();
     const qreal inset = (width() - kTile) / 2, sink = isDown() ? 2 : 0;
     const QRectF tile(inset, inset + sink, kTile, kTile - kEdge);
-    Surface surface = isChecked() ? launchSurface() : plainSurface(close ? 0 : 0.14 * warm);
-    if (close && warm > 0) {
-        const Surface red = closeSurface();
-        surface = {mix(surface.top, red.top, warm), mix(surface.middle, red.middle, warm), red.middleAt, mix(surface.bottom, red.bottom, warm),
-                   mix(surface.edge, red.edge, warm), surface.glow};
-    }
-    paintSurface(painter, tile, surface, kEdge - sink);
-    hover->paintSheen(painter, tile, 60);
-    const QColor ink = isChecked() || hasFocus() ? QColor(Color::ActiveText) : mix(QColor(0xD2D5DC), QColor(Color::ActiveText), warm);
+    hover->grow(painter, QRectF(inset, inset, kTile, kTile), inset);
+    paintSurface(painter, tile, close && lit ? closeSurface() : isChecked() ? launchSurface() : plainSurface(), kEdge - sink);
+    const QColor ink(lit || isChecked() || hasFocus() ? Color::ActiveText : 0xD2D5DC);
     static const char* const cross[] = {"#...#", ".#.#.", "..#..", ".#.#.", "#...#"};
     static const char* const lines[] = {"#####", ".....", "###..", ".....", "#####"};
     constexpr int cell = 3;

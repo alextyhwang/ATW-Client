@@ -1,13 +1,11 @@
 //
-// What the launcher's own buttons do under the pointer: they brighten and rise smoothly, and a band of light passes over
-// them once. With Windows' animations off they only change.
+// What the launcher's own buttons do under the pointer: they grow a little. Nothing else moves or changes color.
 //
 
 #ifndef ATW_GUI_HOVER_H
 #define ATW_GUI_HOVER_H
 
 #include <QObject>
-#include <QPointF>
 #include <QRectF>
 #include <QVariantAnimation>
 
@@ -20,23 +18,21 @@ public:
     // Watches the widget, which needs Qt::WA_Hover, and repaints it.
     explicit Hover(QWidget* widget);
 
-    // 0 away, 1 under the pointer.
-    qreal value() const { return now; }
-    // How far the pointer is from the middle, -1 to 1 each way.
-    QPointF pointer() const { return at; }
-    // Up and down once when the pointer arrives, 0 to 1.
-    qreal hop() const;
-    // The band of light, inside this area.
-    void paintSheen(QPainter& painter, const QRectF& area, int strength = 46) const;
+    // Everything painted from now on is as much larger as the button is now, around the middle of this rectangle. At most
+    // it grows this far to the left and right, for which the widget needs room around what it paints.
+    void grow(QPainter& painter, const QRectF& face, qreal room) const;
+    // The rectangle as it is then.
+    QRectF grown(const QRectF& face, qreal room) const;
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
+    qreal scale(const QRectF& face, qreal room) const;
+
     QWidget* widget;
-    QVariantAnimation fade, sweep;
-    qreal now = 0, swept = 1;
-    QPointF at;
+    QVariantAnimation change;
+    qreal now = 0;      // 0 away, 1 under the pointer
 };
 
 #endif // ATW_GUI_HOVER_H

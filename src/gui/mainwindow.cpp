@@ -196,9 +196,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
     QVBoxLayout* paneLayout = new QVBoxLayout(pane);
     paneLayout->setSpacing(0);
     paneLayout->setContentsMargins(0, 0, 0, 0);
-    paneLayout->addSpacing(Metrics::LaunchTop - Metrics::TitleTop - Metrics::TitleRowHeight);
+    paneLayout->addSpacing(Metrics::LaunchTop - Metrics::LaunchRoomAbove - Metrics::TitleTop - Metrics::TitleRowHeight);
     paneLayout->addWidget(launchButton, 0, Qt::AlignHCenter);
-    paneLayout->addSpacing(Metrics::TrayTop - (Metrics::LaunchTop + Metrics::LaunchFaceHeight + Metrics::LaunchEdge));
+    paneLayout->addSpacing(Metrics::TrayTop - (Metrics::LaunchTop + Metrics::LaunchFaceHeight + Metrics::LaunchEdge + Metrics::LaunchRoomAbove));
     paneLayout->addWidget(lower, 1);
     QVBoxLayout* tabsLayout = new QVBoxLayout(tabs);
     tabsLayout->setSpacing(0);
@@ -552,9 +552,10 @@ void MainWindow::playShow(const QRect& frameRect) {
     showLogs(false);     // the animation starts from LAUNCH
     const QRect local = frame->frameRect();
     QImage panel = frame->grabPanels();
-    const QRect button(launchButton->mapTo(frame, QPoint()) - local.topLeft(), launchButton->size());
+    const QPoint corner = launchButton->mapTo(frame, QPoint()) - local.topLeft();
+    const QRect button = launchButton->buttonRect().translated(corner);
     const double pixels = panel.width() / double(local.width());
-    const QRect strip = launchButton->stripRect().translated(button.topLeft());
+    const QRect strip = launchButton->stripRect().translated(corner);
     const QImage version = panel.copy(QRectF(strip.x() * pixels, strip.y() * pixels, strip.width() * pixels, strip.height() * pixels).toAlignedRect());
     {
         // The animation draws the button itself.

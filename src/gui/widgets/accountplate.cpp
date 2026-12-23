@@ -30,6 +30,7 @@ namespace {
 constexpr int kType = 16;
 constexpr int kFace = 31;       // height of a raised face; the edge hangs below it
 constexpr int kEdge = 3;
+constexpr int kRoom = 2;        // around the button, to grow into under the pointer
 constexpr int kStep = kFace + kEdge + 4;
 constexpr int kHead = 24;
 constexpr int kLeft = 8;        // of the head
@@ -90,7 +91,7 @@ public:
         setFocusPolicy(Qt::StrongFocus);
         setAccessibleName(QStringLiteral("Accounts"));
         setGeometry(frame->rect());
-        origin = plate->mapTo(frame, QPoint(0, kFace + kEdge + 4 + kPanel));
+        origin = plate->mapTo(frame, QPoint(kRoom, kRoom + kFace + kEdge + 4 + kPanel));
         int widest = qMax(textWidth(QStringLiteral("Add account")), questionWidth());
         for (const AccountStore::AccountInfo& account : plate->accounts)
             widest = qMax(widest, textWidth(account.name) + kCross);
@@ -327,7 +328,7 @@ AccountPlate::AccountPlate(const Config& config, QWidget* parent) : QWidget(pare
 
 QSize AccountPlate::sizeHint() const {
     const QString text = isSignedIn() ? accountName() : QStringLiteral("Sign in");
-    return {kText + textWidth(text) + (isSignedIn() ? 31 : 12), kFace + kEdge};
+    return {kText + textWidth(text) + (isSignedIn() ? 31 : 12) + 2 * kRoom, kFace + kEdge + 2 * kRoom};
 }
 
 void AccountPlate::refresh() {
@@ -419,16 +420,19 @@ void AccountPlate::signIn() {
 void AccountPlate::paintEvent(QPaintEvent*) {
     QPainter painter(this);
     painter.setFont(AtwTheme::font(kType));
-    paintSurface(painter, QRectF(0, 0, width(), kFace), plainSurface(0.14 * (menu ? 1 : hover->value())), kEdge);
-    hover->paintSheen(painter, QRectF(0, 0, width(), kFace), 60);
+    const int width = this->width() - 2 * kRoom;
+    const QRectF rest(kRoom, kRoom, width, kFace + kEdge);
+    hover->grow(painter, rest, kRoom);
+    painter.translate(rest.topLeft());
+    paintSurface(painter, QRectF(0, 0, width, kFace), plainSurface(menu ? 0.10 : 0), kEdge);
     head(painter, isSignedIn() ? faces->face(accounts.first().uuid) : QImage(), kLeft, 0);
-    const QColor ink = mix(QColor(0xE8E9EE), Qt::white, menu ? 1 : hover->value());
+    const QColor ink(menu ? 0xFFFFFF : 0xE8E9EE);
     words(painter, isSignedIn() ? accountName() : QStringLiteral("Sign in"), kText, 0, ink);
     if (isSignedIn())
-        drawCells(painter, kDown, 7, QPointF(width() - 21, 13), 1, ink);
+        drawCells(painter, kDown, 7, QPointF(width - 21, 13), 1, ink);
     if (hasFocus() && window()->testAttribute(Qt::WA_KeyboardFocusChange)) {
         painter.setPen(QPen(QColor(0xE7, 0xED, 0xF9, 140), 1));
-        painter.drawRect(QRect(2, 2, width() - 5, kFace - 5));
+        painter.drawRect(QRect(2, 2, width - 5, kFace - 5));
     }
 }
 

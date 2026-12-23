@@ -23,7 +23,6 @@ public:
     explicit VersionStrip(LaunchButton* parent);
 
     bool keyboardFocus = false;     // reached with Tab, so the focus is drawn
-    Hover* const hover;
 
 protected:
     bool event(QEvent* event) override;
@@ -51,7 +50,8 @@ public:
     // Whether the version panel is open, which turns the arrow around.
     void setPanelOpen(bool open);
 
-    // The strip in this widget's coordinates.
+    // The button and its strip as large as they are now, in this widget's coordinates.
+    QRect buttonRect() const;
     QRect stripRect() const;
 
     QSize sizeHint() const override;
@@ -69,6 +69,7 @@ protected:
 private:
     QImage softShadow(qreal dpr);
     void paintStrip(QPainter& painter, const QRectF& strip);
+    QRectF restRect() const;        // the button without the pointer over it
 
     Mode currentMode = Mode::Launch;
     Hover* const hover;

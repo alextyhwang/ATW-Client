@@ -31,9 +31,9 @@
 using namespace AtwTheme;
 
 namespace {
-constexpr int kTileFace = 52, kTileEdge = 4, kTileGap = 7, kIcon = 48;
-constexpr int kLift = 2;        // how far a tile or chip rises under the pointer
-constexpr int kChipFace = 24, kChipEdge = 3, kChipsInRow = 6, kChipGap = 6;
+constexpr int kTileFace = 52, kTileEdge = 4, kTileGap = 10, kIcon = 48;
+constexpr int kRoom = 5, kRoomAbove = 2;     // around tiles and chips, to grow into under the pointer
+constexpr int kChipFace = 24, kChipEdge = 3, kChipsInRow = 6, kChipGap = 10;
 
 struct Look {
     bool ready = false, loading = false;
@@ -116,56 +116,40 @@ public:
     }
 
 protected:
-    // Returns the face, which rises under the pointer and sinks while it is pressed. A picture covers it up to where the
-    // download is. A version that is not here shows it only faintly, under the pointer.
+    // Returns the face, which sinks while it is pressed. A picture covers it up to where the download is.
     QRectF paintFace(QPainter& painter, int height, int edge, const QImage& picture = {}, qreal shown = 0) {
-        const qreal dpr = devicePixelRatioF(), warm = hover.value();
-        const qreal top = isDown() ? kLift + 2 : qRound((kLift - kLift * warm) * dpr) / dpr;
-        const QRectF face(0, top, width(), height);
-        const bool here = look.ready || look.loading, covered = here && !picture.isNull();
+        const qreal depth = isDown() ? 2 : 0;
+        const QRectF face(kRoom, kRoomAbove + depth, width() - 2 * kRoom, height);
+        hover.grow(painter, face, kRoom);
+        const bool covered = (look.ready || look.loading) && !picture.isNull();
         // Under a picture that is still arriving the tile stays gray, also when it is picked.
-        Surface surface = isChecked() && !(look.loading && covered) ? selectedTabSurface() : tabSurface();
-        surface.top = mix(surface.top, Qt::white, 0.07 * warm);
-        surface.bottom = mix(surface.bottom, Qt::white, 0.05 * warm);
-        surface.glow.setAlphaF(qMin<qreal>(1, surface.glow.alphaF() + 0.08 * warm));
-        paintSurface(painter, face, surface, kLift + edge - top);
-
-        const qreal seen = covered ? 1 : picture.isNull() ? 0 : 0.42 * warm;
-        const qreal wide = covered ? qRound(face.width() * qBound<qreal>(0, shown, 1)) : face.width();
-        if (seen > 0) {
+        paintSurface(painter, face, isChecked() && !(look.loading && covered) ? selectedTabSurface() : tabSurface(), edge - depth);
+        if (covered) {
+            const qreal wide = qRound(face.width() * qBound<qreal>(0, shown, 1));
             painter.save();
             painter.setClipRect(QRectF(face.left(), face.top(), wide, face.height()));
             painter.setRenderHint(QPainter::SmoothPixmapTransform);
-            painter.setOpacity(seen);
-            // The picture comes a little closer and leans away from the pointer.
-            const qreal near = 0.09 * warm, dx = face.width() * near / 2, dy = face.height() * near / 2;
-            const QPointF lean(-hover.pointer().x() * dx * 0.8, -hover.pointer().y() * dy * 0.8);
-            WindowFrame::paintScene(painter, picture, face.adjusted(-dx, -dy, dx, dy).translated(lean), 0, 0);
+            WindowFrame::paintScene(painter, picture, face, 0, 0);
             // Dark on the left, where the words are, and in the accent color when picked.
             const QColor side = isChecked() ? tint(0x1B3468) : QColor(14, 15, 20);
-            auto shade = [&side](qreal alpha) { return QColor(side.red(), side.green(), side.blue(), qRound(alpha)); };
+            auto shade = [&side](int alpha) { return QColor(side.red(), side.green(), side.blue(), alpha); };
             QLinearGradient dark(face.topLeft(), face.topRight());
-            dark.setColorAt(0, shade(190 - 30 * warm));
-            dark.setColorAt(qMin<qreal>(0.62, 190 / face.width()), shade(105 - 45 * warm));
-            dark.setColorAt(1, shade(20 - 20 * warm));
+            dark.setColorAt(0, shade(190));
+            dark.setColorAt(qMin<qreal>(0.62, 190 / face.width()), shade(105));
+            dark.setColorAt(1, shade(20));
             painter.fillRect(face, dark);
-            painter.fillRect(QRectF(face.left(), face.top(), face.width(), 1), QColor(255, 255, 255, qRound(50 + 60 * warm)));
+            painter.fillRect(QRectF(face.left(), face.top(), face.width(), 1), QColor(255, 255, 255, 50));
             painter.restore();
-        }
-        if (covered) {
             if (wide > 0 && wide < face.width())
                 painter.fillRect(QRectF(face.left() + wide - 2, face.top(), 2, face.height()), tint(0x9DBEFF));
+            if (isChecked()) {
+                painter.setPen(QPen(tint(0x76A5FF), 2));
+                painter.setBrush(Qt::NoBrush);
+                painter.drawRect(face.adjusted(1, 1, -1, -1));
+            }
         } else if (look.loading) {
             painter.fillRect(QRectF(face.left(), face.bottom() - 3, face.width(), 3), QColor(0, 0, 0, 80));
             painter.fillRect(QRectF(face.left(), face.bottom() - 3, qRound(face.width() * look.progress), 3), tint(0x76A5FF));
-        }
-        hover.paintSheen(painter, face);
-        if (covered && (isChecked() || warm > 0)) {
-            QColor line = tint(0x76A5FF);
-            line.setAlphaF(isChecked() ? 1 : 0.55 * warm);
-            painter.setPen(QPen(line, 2));
-            painter.setBrush(Qt::NoBrush);
-            painter.drawRect(face.adjusted(1, 1, -1, -1));
         }
         if (keyboardFocus && hasFocus()) {
             painter.setPen(QPen(QColor(0xE7, 0xED, 0xF9, 150), 2));
@@ -187,6 +171,7 @@ protected:
         QColor card(Color::Frame);
         card.setAlphaF(1 - arrived);
         painter.setOpacity(1);
+        painter.resetTransform();
         painter.fillRect(rect(), card);
     }
 
@@ -208,7 +193,7 @@ public:
         full = small.scaled(kIcon, kIcon);
         gray = dimmed(small).scaled(kIcon, kIcon);
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-        setFixedHeight(kLift + kTileFace + kTileEdge);
+        setFixedHeight(2 * kRoomAbove + kTileFace + kTileEdge);
         setName(name);
         // The store tells its progress in steps; the picture moves on smoothly.
         glide.setDuration(350);
@@ -254,26 +239,19 @@ protected:
         QPainter painter(this);
         const QRectF face = paintFace(painter, kTileFace, kTileEdge, scene, shown);
         const bool here = look.ready || look.loading, bright = here || isChecked();
-        const qreal warm = hover.value();
-        // The sign hops once when the pointer arrives; one that is gray gets its colors back.
-        const QPointF sign = face.topLeft() + QPointF(9, 2 - 4 * hover.hop());
-        if (!bright) {
-            painter.setOpacity(0.75 + 0.25 * warm);
-            painter.drawPixmap(sign, gray);
-        }
-        painter.setOpacity(bright ? 1 : warm);
-        painter.drawPixmap(sign, full);
+        painter.setOpacity(bright ? 1 : 0.75);
+        painter.drawPixmap(face.topLeft() + QPointF(9, 2), bright ? full : gray);
         painter.setOpacity(1);
         const QColor lit(Color::ActiveText);
         const qreal left = face.left() + 68, right = face.right() - 12 - (here ? 0 : 26);
         painter.setFont(AtwTheme::font(24));
-        shadowed(painter, {left, face.top() + 26}, title, bright ? lit : mix(QColor(Color::Label), lit, warm));
+        shadowed(painter, {left, face.top() + 26}, title, bright ? lit : QColor(Color::Label));
         painter.setFont(AtwTheme::font(16));
         const QFontMetricsF metrics(painter.font());
         shadowed(painter, {left, face.top() + 44}, metrics.elidedText(name, Qt::ElideRight, right - left),
-                 isChecked() ? mix(lit, tint(0x284780), 0.15) : mix(QColor(here ? 0xC4C6CE : 0x85858B), lit, 0.8 * warm));
+                 isChecked() ? mix(lit, tint(0x284780), 0.15) : QColor(here ? 0xC4C6CE : 0x85858B));
         if (!here)
-            paintDownload(painter, {face.right() - 28, face.top() + 19 + qRound(3 * hover.hop())}, isChecked() ? lit : mix(QColor(0x7A7A80), lit, warm));
+            paintDownload(painter, {face.right() - 28, face.top() + 19}, isChecked() ? lit : QColor(0x7A7A80));
         else if (look.loading) {
             const QString words = QString::number(int(look.progress * 100)) + QLatin1Char('%');
             shadowed(painter, {face.right() - 10 - metrics.horizontalAdvance(words), face.top() + 24}, words, lit);
@@ -296,7 +274,7 @@ public:
         setAccessibleName(QStringLiteral("Minecraft ") + version);
         setToolTip(GameVersions::updateName(version));
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-        setFixedHeight(kLift + kChipFace + kChipEdge);
+        setFixedHeight(2 * kRoomAbove + kChipFace + kChipEdge);
     }
 
 protected:
@@ -306,7 +284,7 @@ protected:
         painter.setFont(AtwTheme::font(16));
         const QFontMetricsF metrics(painter.font());
         shadowed(painter, {face.left() + qRound((face.width() - metrics.horizontalAdvance(text())) / 2), face.top() + 18}, text(),
-                 isChecked() ? QColor(Color::ActiveText) : mix(QColor(look.ready || look.loading ? Color::Value : 0x8A8A90), QColor(Color::ActiveText), hover.value()));
+                 QColor(isChecked() ? Color::ActiveText : look.ready || look.loading ? Color::Value : 0x8A8A90));
         paintArrival(painter);
     }
 };
@@ -314,7 +292,7 @@ protected:
 VersionPanel::VersionPanel(VersionStore* store, QWidget* parent) : QFrame(parent), store(store) {
     setObjectName(QStringLiteral("card"));
     QVBoxLayout* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(Metrics::CardPadding, Metrics::CardPadding, Metrics::CardPadding, Metrics::CardPadding - 4);
+    layout->setContentsMargins(Metrics::CardPadding - kRoom, Metrics::CardPadding - kRoomAbove, Metrics::CardPadding - kRoom, Metrics::CardPadding - 4);
     layout->setSpacing(0);
 
     QStringList versions;
@@ -340,8 +318,8 @@ VersionPanel::VersionPanel(VersionStore* store, QWidget* parent) : QFrame(parent
 
     QGridLayout* grid = new QGridLayout();
     grid->setContentsMargins(0, 0, 0, 0);
-    grid->setHorizontalSpacing(kTileGap);
-    grid->setVerticalSpacing(kTileGap - kLift);
+    grid->setHorizontalSpacing(kTileGap - 2 * kRoom);
+    grid->setVerticalSpacing(3);
     grid->setColumnStretch(0, 1);
     grid->setColumnStretch(1, 1);
     for (int i = 0; i < groups.size(); ++i) {
@@ -357,13 +335,13 @@ VersionPanel::VersionPanel(VersionStore* store, QWidget* parent) : QFrame(parent
         tiles << tile;
     }
     listLayout->addLayout(grid);
-    listLayout->addSpacing(12);
+    listLayout->addSpacing(9);
 
     chipBox = new QWidget(this);
     chipGrid = new QGridLayout(chipBox);
     chipGrid->setContentsMargins(0, 0, 0, 0);
-    chipGrid->setHorizontalSpacing(kChipGap);
-    chipGrid->setVerticalSpacing(kChipGap - kLift);
+    chipGrid->setHorizontalSpacing(kChipGap - 2 * kRoom);
+    chipGrid->setVerticalSpacing(2);
     for (int i = 0; i < kChipsInRow; ++i)
         chipGrid->setColumnStretch(i, 1);
     listLayout->addWidget(chipBox);
@@ -372,6 +350,7 @@ VersionPanel::VersionPanel(VersionStore* store, QWidget* parent) : QFrame(parent
 
     QHBoxLayout* footer = new QHBoxLayout();
     footer->setSpacing(8);
+    footer->setContentsMargins(kRoom, 0, kRoom, 0);
     about = new QLabel(this);
     about->setObjectName(QStringLiteral("fieldValue"));
     action = new QPushButton(this);
@@ -509,7 +488,8 @@ void VersionPanel::refresh() {
         }
         look.ready &= !look.loading;
         tiles[i]->setLook(look);
-        showScene(tiles[i], Scenes::file(shows, Scenes::Kind::Home));
+        if (look.ready || look.loading)
+            showScene(tiles[i], Scenes::file(shows, Scenes::Kind::Home));
         if (i > 0)
             tiles[i]->setName(GameVersions::updateName(best(groups[i])));
         tiles[i]->setChecked(groups[i].id == GameVersions::groupOf(current));

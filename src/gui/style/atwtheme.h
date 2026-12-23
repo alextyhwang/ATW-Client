@@ -58,6 +58,7 @@ namespace Metrics {
     inline constexpr int LaunchStripHeight = 28;
     inline constexpr int LaunchFaceHeight = LaunchWordHeight + LaunchStripHeight;
     inline constexpr int LaunchEdge = 6;
+    inline constexpr int LaunchRoom = 6, LaunchRoomAbove = 3;      // around the button, to grow into under the pointer
     inline constexpr int TrayTop = 210;
     inline constexpr int TrayHeight = 66;
     inline constexpr int TrayPadding = 9;

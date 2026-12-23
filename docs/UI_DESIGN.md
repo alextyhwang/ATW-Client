@@ -55,9 +55,8 @@ a saved accent opens the first-run pages (`SetupView`): color, sign-in, ready.
 These parts have no Figma frame and reuse the same components and tokens:
 
 - Hover, pressed, keyboard-focus, disabled and busy states.
-- `Hover` (`src/gui/widgets/hover.*`) is what our own buttons do under the pointer: brighten and rise in 0.13 seconds, a band
-  of light once across, and on version tiles the sign hops and the picture comes closer and leans away from the pointer.
-  With Windows' animations off they only change.
+- Under the pointer our own buttons grow by up to 3.5 percent in 0.14 seconds, nothing else (`src/gui/widgets/hover.*`). The
+  widget keeps a few pixels around the button free for that. Close also turns red.
 - The account button in place of the ATW tile and name, and its list
   (`accountplate.*`), after the ones in the game. While the game runs, accounts are switched there.
 - Mods, Packs and Skin tabs, list empty states, the status toast in the bottom

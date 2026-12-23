@@ -25,14 +25,6 @@ constexpr qreal kStripHeight = Metrics::LaunchStripHeight;
 constexpr qreal kEdge = Metrics::LaunchEdge;
 constexpr qreal kPressDepth = 4;
 
-AtwTheme::Surface brighten(AtwTheme::Surface s, qreal amount, qreal glowAlpha) {
-    s.top = mix(s.top, Qt::white, amount);
-    s.middle = mix(s.middle, Qt::white, amount);
-    s.bottom = mix(s.bottom, Qt::white, amount);
-    s.glow.setAlphaF(glowAlpha);
-    return s;
-}
-
 AtwTheme::Surface quieten(AtwTheme::Surface s, qreal pulse) {
     const QColor slate = tint(0x3A4760);
     s.top = mix(s.top, slate, 0.45);
@@ -44,7 +36,7 @@ AtwTheme::Surface quieten(AtwTheme::Surface s, qreal pulse) {
 }
 
 // Repaints through its parent, which paints it.
-VersionStrip::VersionStrip(LaunchButton* parent) : QAbstractButton(parent), hover(new Hover(this)) {
+VersionStrip::VersionStrip(LaunchButton* parent) : QAbstractButton(parent) {
     setObjectName(QStringLiteral("versionStrip"));
     setAttribute(Qt::WA_Hover);
     setFocusPolicy(Qt::StrongFocus);
@@ -120,16 +112,26 @@ void LaunchButton::setPanelOpen(bool open) {
 }
 
 QRect LaunchButton::stripRect() const {
-    return QRect(qRound((width() - kFaceWidth) / 2), int(kWordHeight), int(kFaceWidth), int(kStripHeight));
+    const QRectF now = buttonRect();
+    const qreal size = now.width() / kFaceWidth;
+    return QRectF(now.left(), now.top() + kWordHeight * size, now.width(), kStripHeight * size).toRect();
+}
+
+QRectF LaunchButton::restRect() const {
+    return QRectF(qRound((width() - kFaceWidth) / 2), Metrics::LaunchRoomAbove, kFaceWidth, kFaceHeight + kEdge);
+}
+
+QRect LaunchButton::buttonRect() const {
+    return (currentMode == Mode::Busy ? restRect() : hover->grown(restRect(), Metrics::LaunchRoom)).toRect();
 }
 
 void LaunchButton::resizeEvent(QResizeEvent* event) {
     QAbstractButton::resizeEvent(event);
-    strip->setGeometry(stripRect());
+    strip->setGeometry(QRect(int(restRect().left()), int(restRect().top() + kWordHeight), int(kFaceWidth), int(kStripHeight)));
 }
 
 QSize LaunchButton::sizeHint() const {
-    return QSize(int(kFaceWidth), int(kFaceHeight + kEdge));
+    return QSize(int(kFaceWidth) + 2 * Metrics::LaunchRoom, int(kFaceHeight + kEdge) + 2 * Metrics::LaunchRoomAbove);
 }
 
 QSize LaunchButton::minimumSizeHint() const {
@@ -204,17 +206,16 @@ void LaunchButton::paintEvent(QPaintEvent*) {
     const bool pressed = isDown() && !busy;
     const qreal depth = pressed ? kPressDepth : (busy ? 2 : 0);
 
-    // Centre horizontally if the widget is ever given more room.
-    const qreal left = qRound((width() - kFaceWidth) / 2);
-    const QRectF face(left, depth, kFaceWidth, kFaceHeight), word(left, depth, kFaceWidth, kWordHeight);
+    const qreal left = restRect().left(), top = restRect().top() + depth;
+    const QRectF face(left, top, kFaceWidth, kFaceHeight), word(left, top, kFaceWidth, kWordHeight);
+    if (!busy)
+        hover->grow(painter, restRect(), Metrics::LaunchRoom);
 
     Surface surface = running ? closeSurface() : launchSurface();
     if (busy)
         surface = quieten(surface, pulse);
     else if (pressed)
         surface.glow.setAlphaF(0.22);              // pressed in: dimmer inner glow
-    else if (isEnabled())
-        surface = brighten(surface, 0.09 * hover->value(), surface.glow.alphaF() + 0.14 * hover->value());
     paintSurface(painter, face, surface, kEdge - depth);
 
     const Glyph glyph = running ? Glyph::Close : Glyph::Launch;
@@ -227,12 +228,10 @@ void LaunchButton::paintEvent(QPaintEvent*) {
         const qreal dpr = devicePixelRatioF();
         painter.drawImage(QPointF(word.left() - 12, word.top() - 12 + 8), softShadow(dpr));
     }
-    if (!busy)
-        hover->paintSheen(painter, word, 60);
     paintGlyph(painter, glyph, word.translated(0, 6), busy ? mix(hardShadow, tint(0x2E3648), 0.5) : hardShadow);
     paintGlyph(painter, glyph, word, busy ? mix(textColor, tint(0x9DAECF), 0.55) : textColor);
     painter.restore();
-    paintStrip(painter, QRectF(left, depth + kWordHeight, kFaceWidth, kStripHeight));
+    paintStrip(painter, QRectF(left, top + kWordHeight, kFaceWidth, kStripHeight));
 
     if (!isEnabled() && !busy)
         painter.fillRect(QRectF(face.left(), face.top(), kFaceWidth, kFaceHeight + kEdge - depth),
@@ -247,12 +246,10 @@ void LaunchButton::paintEvent(QPaintEvent*) {
 
 void LaunchButton::paintStrip(QPainter& painter, const QRectF& area) {
     const bool running = currentMode == Mode::Close, busy = currentMode == Mode::Busy, loading = progress >= 0;
-    const qreal warm = !strip->isEnabled() ? 0 : strip->isDown() || panelOpen ? 1 : strip->hover->value();
+    const bool lit = strip->isEnabled() && (strip->underMouse() || strip->isDown() || panelOpen);
     // Cut into the face: darker, with a shadow above and the face's own light on its upper lip.
     const QColor ground = running ? QColor(0x4A, 0x20, 0x20) : tint(0x1D3666);
-    painter.fillRect(area, QColor(ground.red(), ground.green(), ground.blue(), qRound(165 - 50 * warm)));
-    if (strip->isEnabled())
-        strip->hover->paintSheen(painter, area);
+    painter.fillRect(area, QColor(ground.red(), ground.green(), ground.blue(), lit ? 120 : 165));
     painter.fillRect(QRectF(area.left(), area.top(), area.width(), 2), QColor(0, 0, 0, 60));
     if (loading) {
         const QColor bar = tint(0x76A5FF);
@@ -283,10 +280,10 @@ void LaunchButton::paintStrip(QPainter& painter, const QRectF& area) {
 
     if (strip->isEnabled()) {
         // Arrow of 2 px squares.
-        const qreal x = area.right() - 26, y = area.top() + 11, nudge = (panelOpen ? -2 : 2) * strip->hover->hop();
+        const qreal x = area.right() - 26, y = area.top() + 11;
         for (int i = 0; i < 7; ++i) {
             const int fall = 3 - qAbs(3 - i);
-            painter.fillRect(QRectF(x + 2 * i, y + nudge + 2 * (panelOpen ? 3 - fall : fall), 2, 3), mix(dim, bright, warm));
+            painter.fillRect(QRectF(x + 2 * i, y + 2 * (panelOpen ? 3 - fall : fall), 2, 3), lit ? bright : dim);
         }
     }
     if (strip->hasFocus() && strip->keyboardFocus) {
