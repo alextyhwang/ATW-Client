@@ -104,10 +104,12 @@ QString withoutAddresses(const QString& text) {
         replace(four, [&line](const QRegularExpressionMatch& m) {
             // "OpenGL 4.6.0.0" and "version 10.0.1.2" are no computers; one with a port is.
             static const QRegularExpression number(any(R"((?:version|build|driver|java|jre|jdk|vm|windows \d*|v)[ :("']*$)"));
+            // The crash report's list of programs in the game: "zip.dll:About it:21.0.13.1:Maker"
+            static const QRegularExpression module(any(R"(^\s+[^:/\\]+\.(?:dll|exe|drv|acm|cpl):)"));
             for (int i = 1; i <= 4; ++i)
                 if (m.captured(i).toInt() > 255)
                     return false;
-            return !m.captured(5).isEmpty() || !number.match(line.left(m.capturedStart())).hasMatch();
+            return !m.captured(5).isEmpty() || !(module.match(line).hasMatch() || number.match(line.left(m.capturedStart())).hasMatch());
         });
         // A time of day and C++'s "::" look alike, so Qt decides.
         replace(six, [](const QRegularExpressionMatch& m) {
@@ -134,6 +136,8 @@ ReportCleaner::Known ReportCleaner::thisComputer() {
 
 QString ReportCleaner::clean(QString text, const Known& known) {
     text.replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
+    static const QRegularExpression unseen(exact(R"([\x00-\x08\x0b-\x1f\x7f])"));
+    text.remove(unseen);
     text = withoutCommandLine(text);
 
     // Tokens. A saved sign-in is three parts of letters and digits, the first starting with "eyJ".

@@ -39,6 +39,8 @@ public:
     // "a.b.C", "a/b/C", also "a.b.C$1" and a lambda. inside also asks the jars inside the mods, whose
     // classes belong to a library more often than to the mod.
     int byClass(const QString& name, bool inside = false) const;
+    // The mod whose classes are of this version of Java's class files, such as 69 for Java 25.
+    int byClassVersion(int version) const;
     // Mods the player added that cannot start without this one.
     QVector<int> needing(int mod) const;
     // Anything the player could switch off.
@@ -47,6 +49,7 @@ public:
 private:
     void read(int mod, const QByteArray& jar, int depth);
 
+    QString folder;
     QVector<Mod> mods;
     QHash<QString, int> ids, configs;
     QHash<QByteArray, int> classes, inner, packages;     // -2 when two mods have it

@@ -832,10 +832,7 @@ int main(int argc, char *argv[]) {
         speedMods->start();
     };
     // The player's answer to a crash. False when the game stays closed.
-    auto helpAfterCrash = [&](const CrashReport::Ended& ended) {
-        CrashHelp help(config, ended);
-        if (!help.crashed())
-            return false;
+    auto helpAfterCrash = [&](CrashHelp& help, const CrashReport::Ended& ended) {
         logLine(QStringLiteral("[Launcher] The game stopped with code 0x%1. Said: %2").arg(ended.code, 8, 16, QLatin1Char('0')).arg(help.why().sentence));
         if (shows) {
             // The opening may still cover the screen.
@@ -887,9 +884,10 @@ int main(int argc, char *argv[]) {
         const CrashReport::Ended ended{launcher.code(), gamePid, shows && LaunchShow::has("quit"), CrashHelp::shuttingDown(), startedAt, QDateTime::currentDateTime()};
         // Not from here: the launcher is still putting the ended game away.
         QTimer::singleShot(0, &app, [&, ended]() {
-            if (helpAfterCrash(ended))
+            CrashHelp help(config, ended);
+            if (help.crashed() && helpAfterCrash(help, ended))
                 return;
-            if (!classic)
+            if (!classic && !help.crashed())
                 ClassArchive::makeLater(version);
             if (!folding)
                 QTimer::singleShot(lastNote(), &app, &QCoreApplication::quit);

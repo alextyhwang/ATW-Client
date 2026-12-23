@@ -80,20 +80,6 @@ QVector<Thrown> chain(const QString& trace) {
     return all;
 }
 
-// The exception a log ends with.
-QString lastTrace(const QString& log) {
-    static const QRegularExpression first(re(R"(^(?:.*Exception in thread ".*|(?:.*[\s:])?[\w.$]+(?:Exception|Error|Throwable)\b.*)$)"));
-    const QStringList lines = log.split(QLatin1Char('\n'));
-    auto isFrame = [](const QString& line) { return line.startsWith(QLatin1String("\tat ")) || line.startsWith(QLatin1String("\t...")) || line.startsWith(QLatin1String("Caused by: ")); };
-    int to = int(lines.size()) - 1;
-    while (to >= 0 && !isFrame(lines[to]))
-        --to;
-    int from = to;
-    while (from > 0 && to - from < 600 && !(first.match(lines[from]).hasMatch() && !isFrame(lines[from]) && from < to && isFrame(lines[from + 1])))
-        --from;
-    return from < 0 ? QString() : lines.mid(from, to - from + 1).join(QLatin1Char('\n'));
-}
-
 // The Java frames of Java's own crash file.
 QVector<Frame> fatalFrames(const QString& fatal) {
     static const QRegularExpression line(re(R"(^[Jjv]\s+(?:\d+%?\s+)?(?:!\s+)?(?:c[12]\s+)?([\w.$/+]+\.[\w$<>]+)\()"));
@@ -213,8 +199,34 @@ const QRegularExpression& badFile() {
 
 // What only a start or a game that failed leaves in the log. Other exceptions are there on good days too.
 const QRegularExpression& failed() {
-    static const QRegularExpression words(re(R"x(Exception in thread "(?:main|Render thread|Client thread|Minecraft main thread)"|#@!@# Game crashed|Could not create the Java Virtual Machine|Error occurred during initialization of (?:VM|boot layer)|Error: (?:Could not find or load main class|Unable to initialize main class|Invalid or corrupt jarfile|A JNI error)|There is insufficient memory for the Java Runtime|A fatal error has been detected by the Java|Unreported exception thrown)x"));
+    static const QRegularExpression words(re(R"x(Exception in thread "(?:main|Render thread|Client thread|Minecraft main thread)"|#@!@# Game crashed|Could not create the Java Virtual Machine|Error occurred during initialization of (?:VM|boot layer)|Error: (?:Could not find or load main class|Unable to initialize main class|Invalid or corrupt jarfile|A JNI error)|There is insufficient memory for the Java Runtime|A fatal error has been detected by the Java|Unreported exception thrown|An error occurred while launching Lunar Client|Failed to boot Minecraft)x"));
     return words;
+}
+
+// The exception that ended the start or the game: the one at the words that say so, or else the last one.
+QString lastTrace(const QString& log) {
+    const auto isFrame = [](const QString& line) { return line.startsWith(QLatin1String("\tat ")) || line.startsWith(QLatin1String("\t...")) || line.startsWith(QLatin1String("Caused by: ")); };
+    const QStringList lines = log.split(QLatin1Char('\n'));
+    qsizetype said = -1;
+    for (auto it = failed().globalMatch(log); it.hasNext();)
+        said = it.next().capturedStart();
+    int from = said < 0 ? int(lines.size()) : int(log.left(said).count(QLatin1Char('\n')));
+    if (said < 0) {
+        while (from > 0 && !isFrame(lines[from - 1]))
+            --from;
+        while (from > 0 && isFrame(lines[from - 1]))
+            --from;
+        --from;
+    } else {
+        while (from + 1 < lines.size() && !isFrame(lines[from + 1]))
+            ++from;
+    }
+    if (from < 0 || from + 1 >= lines.size())
+        return {};
+    int to = from + 1;
+    while (to < lines.size() && isFrame(lines[to]))
+        ++to;
+    return lines.mid(from, to - from).join(QLatin1Char('\n'));
 }
 
 QString fabricMessage(const QString& log) {
@@ -325,7 +337,7 @@ Cause ofFabric(const QString& message, const ModJars& jars, const QString& versi
         cause.kind = Kind::NeedsMod;
         cause.sentence = (first.missing ? QStringLiteral("It was probably %1. It needs the mod %2, which is not there.") : QStringLiteral("It was probably %1. It needs another version of %2."))
                              .arg(first.name, first.otherName) + also;
-        cause.advice = (first.missing ? QStringLiteral("Add %2 in the Mods tab, or start without %1.") : QStringLiteral("Look for a %1 that fits your %2, or start without it."))
+        cause.advice = (first.missing ? QStringLiteral("Put %2 into the mods folder (Mods tab, Manage), or start without %1.") : QStringLiteral("Look for a %1 that fits your %2, or start without it."))
                            .arg(first.name, first.otherName);
     }
     offer(cause, jars, mods);
@@ -334,7 +346,7 @@ Cause ofFabric(const QString& message, const ModJars& jars, const QString& versi
 
 Cause ofMod(const Blame& found, const QVector<Thrown>& thrown, const ModJars& jars, const QString& version) {
     static const QRegularExpression misfit(re(R"((?:NoSuchMethodError|NoSuchFieldError|NoClassDefFoundError|ClassNotFoundException|IncompatibleClassChangeError|AbstractMethodError|IllegalAccessError)\b.*(?:net[./]minecraft|class_\d+|com[./]mojang)|InvalidInjectionException|InjectionError|InvalidMixinException|MixinTargetAlreadyLoaded|ClassMetadataNotFound|InvalidAccessorException)"));
-    static const QRegularExpression java(re(R"(UnsupportedClassVersionError)")), lost(re(R"(ClassNotFoundException|NoClassDefFoundError: (?!Could not initialize))"));
+    static const QRegularExpression java(re(R"(UnsupportedClassVersionError|Unsupported class file (?:major )?version)")), lost(re(R"(ClassNotFoundException|NoClassDefFoundError: (?!Could not initialize))"));
     const ModJars::Mod& mod = jars.all()[found.mod];
     Cause cause;
     cause.mod = found.mod;
@@ -453,7 +465,11 @@ Cause ofThrown(const QString& trace, const ModJars& jars, const QString& version
     for (const Thrown& each : thrown)
         if (badFile().match(each.head).hasMatch())
             return ofDamaged(damagedMod(trace, jars), each.head, jars);
-    const Blame found = blame(thrown, jars);
+    Blame found = blame(thrown, jars);
+    static const QRegularExpression newer(re(R"(Unsupported class file (?:major )?version (\d+))"));
+    for (const Thrown& each : thrown)
+        if (const auto m = newer.match(each.head); !found && m.hasMatch())
+            found = {jars.byClassVersion(m.captured(1).toInt()), firstLine(each.head)};
     const QString id = found ? jars.all()[found.mod].id : QString();
     if (says(thrown, shader) || (id == QLatin1String("iris") && shader.match(found.line).hasMatch())) {
         Cause cause;
@@ -516,8 +532,13 @@ QString usefulFatal(const QString& fatal) {
 Evidence CrashReport::collect(const Ended& ended, const Places& places) {
     Evidence evidence;
     const QDateTime from = ended.started.addSecs(-2);
-    evidence.log = end(places.errors, kLogEnd) + QLatin1Char('\n') + end(places.output, kLogEnd);
-    evidence.fabric = fabricMessage(evidence.log);
+    // Once it runs, Lunar passes on what is printed with the time and the thread before every line. Its list of
+    // the files it starts with says nothing.
+    static const QRegularExpression passedOn(re(R"(^\[[\d:.]+\] \[[^\]\n]*\]:? \[STD(?:ERR|OUT)\]: )", QRegularExpression::MultilineOption)),
+        files(re(R"(^[^\n]*INFO\] Found (?:external file|classpath URL): [^\n]*\n)", QRegularExpression::MultilineOption));
+    evidence.errors = end(places.errors, kLogEnd);
+    evidence.output = end(places.output, kLogEnd).remove(passedOn).remove(files);
+    evidence.fabric = fabricMessage(evidence.log());
     // A game can survive a crash report, for example of its own server, so only the last minutes count.
     const QDateTime last = std::max(from, ended.ended.addSecs(-120));
     for (const QString& folder : {places.game, places.working}) {
@@ -554,7 +575,7 @@ bool CrashReport::crashed(const Ended& ended, const Evidence& evidence) {
         return true;
     if (ended.code == 0)
         return false;
-    return ended.code != kKilled || !evidence.fabric.isEmpty() || failed().match(evidence.log).hasMatch();
+    return ended.code != kKilled || !evidence.fabric.isEmpty() || failed().match(evidence.log()).hasMatch();
 }
 
 Cause CrashReport::find(const Evidence& evidence, const ModJars& jars, const QString& version, int memoryMb) {
@@ -583,13 +604,13 @@ Cause CrashReport::find(const Evidence& evidence, const ModJars& jars, const QSt
     }
     if (cause.kind == Kind::Unknown && evidence.report.isEmpty() && evidence.fatal.isEmpty()) {
         static const QRegularExpression arguments(re(R"(Unrecognized (?:VM )?option|Unrecognized VM|Invalid (?:maximum|initial) heap size|Conflicting collector combinations|Error: Could not create the Java Virtual Machine|Error occurred during initialization of VM)"));
-        const QString late = evidence.log.section(QLatin1Char('\n'), -600);
+        const QString late = evidence.log().section(QLatin1Char('\n'), -600);
         if (const auto m = pcMemory().match(late); m.hasMatch())
             cause = simple(Kind::PcMemory, m.captured(), memoryMb);
         else if (const auto a = arguments.match(late); a.hasMatch())
             cause = simple(Kind::Arguments, a.captured(), memoryMb);
-        else if (failed().match(evidence.log).hasMatch() || gameMemory().match(late).hasMatch() || badFile().match(late).hasMatch())
-            cause = ofThrown(lastTrace(evidence.log), jars, version, memoryMb);
+        else if (failed().match(evidence.log()).hasMatch() || gameMemory().match(late).hasMatch() || badFile().match(late).hasMatch())
+            cause = ofThrown(lastTrace(evidence.log()), jars, version, memoryMb);
         if (cause.kind == Kind::Unknown)
             if (const auto m = badFile().match(late); m.hasMatch() && damagedMod(QString(), jars) >= 0)
                 cause = ofDamaged(damagedMod(QString(), jars), m.captured(), jars);
@@ -602,9 +623,9 @@ Cause CrashReport::find(const Evidence& evidence, const ModJars& jars, const QSt
 QString CrashReport::write(const Ended& ended, const Evidence& evidence, const Cause& cause, const ModJars& jars, const QString& version) {
     const qint64 seconds = ended.started.secsTo(ended.ended);
     QStringList lines{QStringLiteral("ATW Client crash report"), QString(),
-                      QStringLiteral("Minecraft: ") + version, QStringLiteral("System: ") + QSysInfo::prettyProductName() + QLatin1Char(' ') + QSysInfo::kernelVersion(),
+                      QStringLiteral("Minecraft: ") + version, QStringLiteral("System: ") + QSysInfo::kernelType() + QLatin1Char(' ') + QSysInfo::kernelVersion(),
                       QStringLiteral("Ended after %1 min %2 s with code %3 (0x%4)").arg(seconds / 60).arg(seconds % 60).arg(qint32(ended.code)).arg(ended.code, 8, 16, QLatin1Char('0')),
-                      QStringLiteral("Told the player: ") + cause.sentence};
+                      QStringLiteral("Said: ") + cause.sentence};
     if (!cause.found.isEmpty())
         lines << QStringLiteral("Because of: ") + cause.found;
     if (!jars.all().isEmpty()) {
@@ -620,6 +641,7 @@ QString CrashReport::write(const Ended& ended, const Evidence& evidence, const C
     part(QStringLiteral("Fabric"), evidence.fabric, 20000);
     part(QStringLiteral("Crash report"), evidence.report, 60000);
     part(QStringLiteral("Java"), usefulFatal(evidence.fatal), 20000);
-    part(QStringLiteral("End of the log"), evidence.log.trimmed().section(QLatin1Char('\n'), -150), 30000);
+    part(QStringLiteral("Errors"), evidence.errors.trimmed().section(QLatin1Char('\n'), -120), 20000);
+    part(QStringLiteral("End of the log"), evidence.output.trimmed().section(QLatin1Char('\n'), -120), 25000);
     return lines.join(QLatin1Char('\n')) + QLatin1Char('\n');
 }

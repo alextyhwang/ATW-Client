@@ -36,9 +36,11 @@ struct Evidence {
     QString fabric;             // Fabric's message about the mods
     QString report;             // Minecraft's crash report
     QString fatal;              // Java's file, up to its list of memory
-    QString log;                // the ends of both logs
+    QString output, errors;     // the ends of the two logs
     bool shaderMarked = false;
     QString shader;
+
+    QString log() const { return errors + QLatin1Char('\n') + output; }
 };
 
 Evidence collect(const Ended& ended, const Places& places);

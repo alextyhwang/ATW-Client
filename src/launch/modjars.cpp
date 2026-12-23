@@ -70,7 +70,7 @@ int known(const QHash<QByteArray, int>& in, const QByteArray& key) {
 }
 }
 
-ModJars::ModJars(const GameVersions::Version& version, const QString& folder) {
+ModJars::ModJars(const GameVersions::Version& version, const QString& folder) : folder(folder) {
     if (version.classic())
         return;
     QStringList speed;
@@ -163,6 +163,25 @@ int ModJars::byClass(const QString& name, bool inside) const {
                 return mod;
     // A class the mod made while it ran lies beside its own.
     return known(packages, full.left(full.lastIndexOf('/')));
+}
+
+int ModJars::byClassVersion(int version) const {
+    constexpr int kLooks = 60;      // a jar is compiled at once, apart from what it carries along
+    for (int i = 0; i < mods.size(); ++i) {
+        const JarEntry::Jar jar(folder + QLatin1Char('/') + mods[i].file);
+        int looks = mods[i].ours ? kLooks : 0;
+        for (const QByteArray& name : jar.names()) {
+            if (looks >= kLooks)
+                break;
+            if (!name.endsWith(".class"))
+                continue;
+            ++looks;
+            const QByteArray data = jar.read(name);
+            if (data.size() > 8 && (uchar(data[6]) << 8 | uchar(data[7])) == version)
+                return i;
+        }
+    }
+    return -1;
 }
 
 QVector<int> ModJars::needing(int mod) const {
