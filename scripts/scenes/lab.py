@@ -50,7 +50,7 @@ def start():
         if 'EXIT ' in t or 'Sound engine started' in t or 'Created: ' in t and '[SCENE] ready' in t: break
     print('\n'.join(l[:220] for l in text().splitlines() if any(k in l for k in ('[SCENE]','ERROR','Exception','EXIT','OpenGL','GL_','Vulkan','backend'))) or text()[-1500:])
 def run(what,limit):
-    steps=Path(what).read_text('utf-8').splitlines() if len(what)<250 and Path(what).is_file() else what.split(';')
+    steps=Path(what).read_text('utf-8').replace('LAB/',S.as_posix()+'/').splitlines() if len(what)<250 and Path(what).is_file() else what.split(';')
     m=uuid.uuid4().hex[:8]; begin=len(text()); p=L/'steps.part'; p.write_text('\n'.join(s.strip() for s in steps)+f'\nsay MARK {m}\n','utf-8'); p.replace(STEPS); end=time.time()+limit; t=''
     while time.time()<end:
         time.sleep(.25); t=text()[begin:]

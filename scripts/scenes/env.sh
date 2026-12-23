@@ -14,3 +14,7 @@ G ()
 { 
     echo "execute positioned $1 $2 $3 run summon $4 ~ ~ ~ {NoAI:1b,NoGravity:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[${5}f,${6}f],Tags:[\"sc\"]${7:+,$7}}"
 }
+B () 
+{ 
+    echo "execute positioned $1 $2 $3 run summon item_display ~ ~ ~ {Tags:[\"sc\"],billboard:\"vertical\",item:{id:\"minecraft:$4_bundle\"},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[$5f,$5f,$5f]}}"
+}
