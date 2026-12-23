@@ -1,6 +1,7 @@
 package com.atw.optimalzone;
 
 import com.atw.optimalzone.command.OverlayCommand;
+import com.atw.optimalzone.render.AfterShaders;
 import com.atw.optimalzone.render.BedwarsBaseAlertManager;
 import com.atw.optimalzone.render.MinimapFrames;
 import com.atw.optimalzone.render.OccludedPlayerRenderer;
@@ -63,6 +64,8 @@ public class OptimalZoneMod implements ModInitializer {
         optimalZoneRenderer = new OptimalZoneRenderer(this);
         trajectoryRenderer = new ProjectileTrajectoryRenderer(this);
         occludedPlayerRenderer = new OccludedPlayerRenderer(this);
+        java.util.function.Consumer<Runnable> outline = OverlayPart.OUTLINES.guard(Runnable::run);
+        occludedPlayerRenderer.later = work -> AfterShaders.add(() -> outline.accept(work));
         bedwarsBaseAlertManager = new BedwarsBaseAlertManager(this);
         minimapRenderer = new PlayerMinimapRenderer(this, bedwarsBaseAlertManager);
         applyMapChoices();
@@ -75,8 +78,8 @@ public class OptimalZoneMod implements ModInitializer {
         // ATW LevelHead owns the package-wide Lunar command packet bridge.
         EventBus.subscribe(RenderLivingEvent.Pre.class, OverlayPart.OUTLINES.guard(occludedPlayerRenderer::renderPre));
         EventBus.subscribe(RenderLivingEvent.Post.class, OverlayPart.OUTLINES.guard(occludedPlayerRenderer::renderPost));
-        EventBus.subscribe(RenderLivingEvent.Post.class, OverlayPart.ZONE.guard(optimalZoneRenderer::render));
-        EventBus.subscribe(RenderWorldEvent.class, OverlayPart.PATHS.guard(trajectoryRenderer::render));
+        EventBus.subscribe(RenderLivingEvent.Post.class, AfterShaders.later(OverlayPart.ZONE.guard(optimalZoneRenderer::render)));
+        EventBus.subscribe(RenderWorldEvent.class, AfterShaders.later(OverlayPart.PATHS.guard(trajectoryRenderer::render)));
         EventBus.subscribe(RenderGameOverlayEvent.Post.class, OverlayPart.MAP.guard(minimapRenderer::render));
         java.util.function.Consumer<Object> frame = OverlayPart.MAP.guard(now -> minimapRenderer.renderFrame());
         MinimapFrames.register(() -> frame.accept(null));

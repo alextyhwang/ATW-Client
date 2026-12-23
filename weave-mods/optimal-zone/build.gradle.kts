@@ -14,6 +14,7 @@ weave {
         hooks = listOf(
             "com.atw.optimalzone.hook.MinimapFrameHook",
             "com.atw.optimalzone.hook.PlayerDrawHook",
+            "com.atw.optimalzone.hook.AfterShadersHook",
             "com.atw.optimalzone.hook.FastTerrainHook",
             "com.atw.optimalzone.hook.FastLabelHook",
             "com.atw.optimalzone.hook.LabelWidthHook"

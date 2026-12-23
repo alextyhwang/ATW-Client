@@ -90,11 +90,10 @@ checks the full workload each frame and stays out of the release.
 
 ### Shaders
 
-OptiFine's shaders do not draw through Zink 26.3.2: Mesa answers every one of OptiFine's framebuffers with "Unsupported" (36061), and the world is
-missing or black with each pack tried (December 2026). So while a shader pack is chosen in `optionsshaders.txt`, `atw-launch` leaves the Zink variables out and
-sets `ATW_DRIVER_OPENGL=1`. ATW Rebrand then loads `System32\opengl32.dll` before Minecraft starts. Windows gives LWJGL the library that is already
-loaded, so Mesa's files stay where they are and are not used. Overlay and Render Boost go by `GALLIUM_DRIVER` and take their ordinary
-OpenGL paths. Without a pack the start is the same as before. See [the Shaders page](VERSIONS.md#shaders).
+OptiFine's shaders draw through Zink too: 204 FPS with BSL and 194 with Complementary where the same place has 237 without, at 1600 x 900 (December 2026). A pack
+draws the world into framebuffers of its own, which nothing of ours may touch: Overlay's stencil buffer once left all of them "Unsupported" (36061)
+and the world black. Since then its marks in the world wait until the pack has finished (`AfterShaders`). See
+[the Shaders page](VERSIONS.md#shaders).
 
 ### Standard launcher verification
 
