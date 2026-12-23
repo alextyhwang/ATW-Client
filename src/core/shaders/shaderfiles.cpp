@@ -332,8 +332,14 @@ QString ShaderFiles::markFile(const QString& gameDir) {
 
 QString ShaderFiles::beforeStart() const {
     const QString mark = markFile(dir);
-    if (!QFileInfo::exists(mark))
-        return {};
+    if (!QFileInfo::exists(mark)) {
+        // Iris for 26.2 (1.11) asks OpenGL for its limits while the game starts, and with Vulkan that ends the game. From 26.3 on it can do both.
+        if (id != QLatin1String("26.2") || renderer() != QLatin1String("vulkan") || QDir(dir + QStringLiteral("/mods")).entryList({QStringLiteral("iris*.jar")}, QDir::Files).isEmpty()
+                || !setRenderer(QStringLiteral("opengl")))
+            return {};
+        say(QStringLiteral("26.2 needs OpenGL while Iris is on. Turn Iris off to use Vulkan."));
+        return QStringLiteral("[Shaders] Iris cannot start with Vulkan on 26.2. Starting with OpenGL.");
+    }
     const QStringList lines = QString::fromUtf8(content(mark)).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
     const QString pack = lines.value(0).trimmed(), name = lines.value(1, pack).trimmed();
     use(QString());

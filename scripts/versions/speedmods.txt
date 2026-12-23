@@ -5,7 +5,8 @@ sodium
 lithium
 immediatelyfast
 entityculling
-moreculling
+# On 1.20 More Culling expects Sodium 0.5, and there is only 0.4 for it: the game stopped while starting (December 2026).
+moreculling !1.20
 ferrite-core
 badoptimizations
 krypton

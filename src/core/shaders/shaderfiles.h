@@ -54,7 +54,7 @@ public:
     bool setRenderer(const QString& renderer) const;
 
     static QString markFile(const QString& gameDir);
-    // Called before every start. Returns a line for the log when shaders were turned off.
+    // Called before every start. Returns a line for the log when shaders were turned off, or Vulkan where Iris cannot start with it.
     QString beforeStart() const;
 
 private:
