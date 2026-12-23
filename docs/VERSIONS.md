@@ -194,7 +194,7 @@ Keep them inside `game/` and `mixin/`, where possible, so that features never as
 
 | Mod | Newer versions |
 | --- | --- |
-| Overlay | Big map on B, because M and N open Lunar's waypoints. Minimap, outlines, invisible players, projectile paths, optimal zone, base alerts. The map is a flat one; the diorama style, the cutaway indoors and the filled silhouettes exist only on 1.8.9 |
+| Overlay | Big map on B, because M and N open Lunar's waypoints. Minimap, outlines, invisible players, projectile paths, optimal zone, base alerts. The map is the angled one of 1.8.9, see "The map". The filled silhouettes exist only on 1.8.9 |
 | Level Head | Bed Wars stats above players. Tab list tags, chat lookups and the game overview exist only on 1.8.9 |
 | Safe Walk | Same edge check |
 | No Hit Delay | Removes the wait after a miss. The attack cooldown of 1.9 stays, because the server decides it |
@@ -207,6 +207,31 @@ the Mods page shows it with its switch, which tries it again. It comes back at t
 starts in a row. Whatever the hooks call goes through `Part.run` or `Part.ask`, also questions the game asks while drawing: an error
 there would end the game. `Atw.guard` is for what we cannot do without. On 1.8.9 Weave hands errors on to the game, so Overlay
 wraps its listeners in `OverlayPart` and Level Head its tags.
+
+## The map
+
+The angled map ("Map style: 3D") is the same code in every Minecraft: `weave-mods/optimal-zone`, package `com.atw.optimalzone.map`.
+Nothing in there knows Minecraft. `build.py` compiles it into the newer versions as it is.
+
+| Shared by all | Each side has its own |
+| --- | --- |
+| `TerrainCache`: which places are looked at per tick, heights, light, shadows, cutout, what is uploaded | `Ground`: reading loaded blocks. `render/LoadedGround` on 1.8.9, `game/Land` on newer versions |
+| `diorama.glsl`: the shader. `MapProjection`: tilt and scale | The lines around it: `map/DioramaShader` (OpenGL's fixed functions, 1.8.9 and 1.16.5), `modern/shaders/diorama.fsh` |
+| `MapArt`: frame, markers, sizes, colors. `MapZoom`, `AutoZoom` | `MapSheet`, `MapPen`: a texture sent in parts, and plain shapes |
+
+`game/Diorama` hands the shader to the pipeline a version has, together with the game's own vertex shader for textured shapes:
+
+- 1.16.5 has none for shaders, so it is an OpenGL program as on 1.8.9.
+- 1.17 to 1.21.1: a `ShaderInstance`. 1.21.2 to 1.21.4: a `CompiledShaderProgram`. Both from our own text, not from the game's list.
+- 1.21.5 and later: a `RenderPipeline`, from 1.21.6 on as one more shape of the interface. So OpenGL, Vulkan and ports to Metal need nothing extra.
+
+A shader that fails in the game's own list would take the resource packs or the start along, so ours is never on it. `Diorama.ready` tries
+it once. When it fails, the log says so in one line and the map is painted flat on the processor.
+
+The numbers of a frame (turn, heights, opening) travel in a texture of 16 by 1, because shapes of the interface have no uniforms of
+their own. The interface can be set larger than on 1.8.9; `Minimap.unit` keeps the map at the size it has there.
+
+Settings: `map3d` in `atw-modern.json`, `diorama` in `atw-overlay.json` on 1.8.9. Without a choice in the file the map is 3D.
 
 ## Speed mods
 

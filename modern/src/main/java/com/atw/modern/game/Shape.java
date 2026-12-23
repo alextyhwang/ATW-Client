@@ -25,8 +25,15 @@ final class Shape implements GuiElementRenderState {
     private final Matrix3x2f pose;
     private final TextureSetup texture;
     private final ScreenRectangle clip, bounds;
+    /** Drawn with the shader of the angled map. */
+    private final boolean diorama;
 
     Shape(Batch batch, Matrix3x2f pose, TextureSetup texture, ScreenRectangle clip) {
+        this(batch, pose, texture, clip, false);
+    }
+
+    Shape(Batch batch, Matrix3x2f pose, TextureSetup texture, ScreenRectangle clip, boolean diorama) {
+        this.diorama = diorama;
         at = java.util.Arrays.copyOf(batch.at, batch.corners * 4);
         colors = java.util.Arrays.copyOf(batch.colors, batch.corners);
         this.pose = pose;
@@ -57,10 +64,12 @@ final class Shape implements GuiElementRenderState {
     @Override
     //#if MC >= 260400
     public GuiPipeline pipeline() {
+        if (diorama) return Diorama.SHAPE;
         return texture == TextureSetup.noTexture() ? GuiPipeline.DEFAULT : GuiPipeline.TEXTURED;
     }
     //#else
     public RenderPipeline pipeline() {
+        if (diorama) return Diorama.PIPELINE;
         return texture == TextureSetup.noTexture() ? net.minecraft.client.renderer.RenderPipelines.GUI : net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED;
     }
     //#endif

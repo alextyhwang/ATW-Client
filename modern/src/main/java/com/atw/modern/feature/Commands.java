@@ -42,6 +42,12 @@ public final class Commands {
             case "invis": Mc.say("\u00a7bInvisible players " + on(c.invis = !c.invis)); break;
             case "projectiles": Mc.say("\u00a7bProjectile paths " + on(c.projectiles = !c.projectiles)); break;
             case "optimalzone": Mc.say("\u00a7bOptimal zone " + on(c.optimalZone = !c.optimalZone)); break;
+            case "mapstyle": {
+                String style = w.length > 2 ? w[2].toLowerCase(Locale.ROOT) : "";
+                c.map3d = style.equals("diorama") || style.equals("3d") || !style.equals("classic") && !style.equals("flat") && !c.map3d;
+                Mc.say("\u00a7bMap style \u00a7f" + (c.map3d ? "3D" : "Flat"));
+                break;
+            }
             case "bigmap": Atw.minimap.big = !Atw.minimap.big; break;
             default:
                 Mc.say("\u00a7bATW Overlay\u00a77: minimap " + on(c.minimap) + "\u00a77, outlines " + on(c.chams) + "\u00a77, projectiles " + on(c.projectiles)

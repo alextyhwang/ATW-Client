@@ -141,7 +141,10 @@ The inspiration was
 [Dara Adedeji's Diorama](https://github.com/SunkenInTime/diorama) (MIT),
 especially its [lighting](https://github.com/SunkenInTime/diorama/blob/bcd44d0819c0802c3207b8a5d603dbb15b374ae7/src/main/java/dev/diorama/bake/Lighting.java)
 and [shared minimap turn](https://github.com/SunkenInTime/diorama/blob/bcd44d0819c0802c3207b8a5d603dbb15b374ae7/src/main/java/dev/diorama/MinimapHud.java#L249-L317).
-Outdoors, buildings rise at full scale across all 256 block layers. Very tall
+The newer Minecraft versions of the client draw the same map with the same code.
+The sun stands in the west: towers, trees and hills throw soft shadows east,
+and their west sides are bright. Snow layers and carpets color the ground.
+Outdoors, buildings rise at full scale across all block layers. Very tall
 roofs can extend past the edge of the map. Markers stay inside the frame.
 Bridges, balconies and roof edges can show open air and the ground below.
 The angled view tracks the top and bottom of the two highest solid spans
@@ -153,8 +156,14 @@ When a block covers your position overhead, the map opens a cutout about
 while surrounding buildings keep their height. The opening follows you
 and closes when you walk back under open sky.
 
+In the Nether the world is cut open 12 blocks above you. Hollows below the cut
+show their floor and solid rock is dark. The cut follows when you climb or drop.
+From more than 40 blocks above the ground the map stays centered on the ground
+below you instead of sliding out of view. Over the void nothing changes.
+
 **Classic** stays top-down with the original two-neighbor relief. Switching
 changes projection immediately and recolors each cache progressively on ticks.
+In the Mods page the setting is called Map style, with 3D and Flat.
 If the shader cannot compile, the map and markers fall back to flat together.
 Check the last draw in `/atwoverlay perf` for `projection=CORNER` or
 `projection=EXPANDED` when angled, or `projection=FLAT` for the flat path.
@@ -167,9 +176,9 @@ time separately from CPU terrain work and total GPU utilization.
 `MinimapTerrainTest.compareSamplingCost` measures the sampler on synthetic
 stone and sand chunks with the mapped 1.8.9 storage classes. The test report
 prints the median of nine runs per style after warmup, alternating the run
-order. Each phase averages 45 batches of 768 samples. Movement exposes one
-185-pixel column per batch. The test times ring movement separately and
-excludes uploads and HUD rendering. For a live comparison, let recoloring
+order. Each phase averages 45 ticks of 768 samples. Movement exposes one
+185-pixel column per tick. Uploads and HUD rendering are left out.
+`map/TerrainCacheTest` covers the map itself on a made-up world. For a live comparison, let recoloring
 finish, run `/atwoverlay perfreset`, repeat the same route for each style
 and compare `/atwoverlay perf`.
 

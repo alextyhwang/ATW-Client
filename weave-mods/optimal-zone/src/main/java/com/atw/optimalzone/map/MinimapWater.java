@@ -1,14 +1,14 @@
-package com.atw.optimalzone.render;
+package com.atw.optimalzone.map;
 
 /**
  * Minimap water colour. In 1.8.9 the biome water tint is white almost everywhere because the
  * blue lives in the water texture, so the tint alone paints oceans as pale sand.
  */
-final class MinimapWater {
+public final class MinimapWater {
     /** Default water colour of later Minecraft versions; the biome tint multiplies it. */
-    static final int BASE_RGB = 0x3F76E4;
+    public static final int BASE_RGB = 0x3F76E4;
     /** Deepest column the sampler looks through; deeper water uses this depth. */
-    static final int MAX_DEPTH = 12;
+    public static final int MAX_DEPTH = 12;
     /** Water at least this deep hides the floor completely. */
     private static final int CLEAR_DEPTH = 5;
 
@@ -19,9 +19,14 @@ final class MinimapWater {
      * @param depth    water blocks above the floor, 1..MAX_DEPTH
      * @param floorRgb map colour of the floor, or -1 when no floor was found
      */
-    static int color(int tint, int depth, int floorRgb) {
+    public static int color(int tint, int depth, int floorRgb) {
+        return of(multiply(BASE_RGB, tint), depth, floorRgb);
+    }
+
+    /** The same for later Minecraft versions, whose biomes give the color of the water itself. */
+    public static int of(int rgb, int depth, int floorRgb) {
         int clamped = Math.max(1, Math.min(MAX_DEPTH, depth));
-        int water = scale(multiply(BASE_RGB, tint), 256 - clamped * 6);
+        int water = scale(rgb, 256 - clamped * 6);
         if (floorRgb < 0 || clamped >= CLEAR_DEPTH) {
             return water;
         }

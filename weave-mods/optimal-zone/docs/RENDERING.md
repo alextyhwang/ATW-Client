@@ -209,6 +209,9 @@ pending an isolated timing comparison. Render distance is unchanged.
 ## Minimap Renderer Design
 
 The minimap is a lightweight HUD overlay, not a persistent world map.
+Terrain, light, projection, markers and the shader text are in `map/`, which
+knows no Minecraft class and also serves the newer versions. `render/` reads
+1.8.9's chunks (`LoadedGround`), keeps the textures and issues the GL calls.
 
 Behavior goals:
 
@@ -313,15 +316,19 @@ Rendering details:
   and time budget than the visible map, and expose `prewarm*`/`expandedWarm`
   counters for A/B testing.
 - Classic terrain uses the original east/south relief. Diorama reads one
-  cached sample north for corners and up to three west for soft shadows.
-  Both stop at void, unloaded or invalid neighbors to keep thin bridges clear.
-  Recompose the inverse footprint when a caster changes or disappears.
+  cached sample north and west for corners. Shadows run from west to east:
+  each sample keeps the height its shadow reaches, which is its western
+  neighbor's surface or shadow, whichever is higher, minus 14/16 block per
+  block. One comparison per sample gives shadows of any length. They stop at
+  void, unloaded or invalid neighbors to keep thin bridges clear. When a
+  caster changes, pass the shadow on east for as long as it differs.
   This lighting stays fixed in world space as the terrain texture turns.
-- Store surface top in the alpha byte of both ring textures. Zero indicates
-  void or unloaded terrain. At alpha 255 the low blue bit distinguishes
-  surface tops 255 and 256. Classic restores constant opacity with the
+- Store the surface's level (its height above the world's floor plus one, 2
+  to 511) in both ring textures: the upper eight bits in alpha, the lowest in
+  blue, which covers worlds from -64 to 320. Alpha zero indicates void or
+  unloaded terrain. Classic restores constant opacity with the
   texture combiner. Diorama clips each ray to the populated cache square
-  before sampling the repeating texture. Its 186-cell traversal bound covers
+  before sampling the repeating texture. Its 276-cell traversal bound covers
   the full diagonal height span at the finest terrain resolution. Shade
   the nearest visible wall. Restore the
   previous program explicitly. No additional terrain draws or uploads are
@@ -333,9 +340,10 @@ Rendering details:
   below the second gap is outside this representation. Track the lowest
   nonzero bottom in the ray bounds. Buildings keep their full height.
 - Use adjacent texels in a 512 by 256 underside texture. The first stores
-  deck bottom in red, floor top in alpha (zero for void) and floor color
-  in green and blue as RGB565. The second stores the floor bottom in
-  alpha and a wall color sampled up to two blocks beneath the cap in RGB.
+  the deck's thickness in red, the gap to the floor in alpha (zero for void)
+  and floor color in green and blue as RGB565. The second stores the floor's
+  thickness in alpha and a wall color sampled up to two blocks beneath the
+  cap in RGB. All three end at 255 blocks.
   Side hits more than one block down read both texels and darken with
   depth. Top faces still read only the main texture. Dirty rectangles
   cover both halves of changed pairs in one upload. The draw uses the

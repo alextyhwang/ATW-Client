@@ -20,6 +20,9 @@ for the shared loader and installation contracts.
 - Minimap data comes from loaded client entities/blocks. Build snapshots and
   bounded terrain samples on ticks; the HUD path interpolates and draws cached
   textures. Preserve dirty-region uploads and world-change cleanup.
+- `map/` holds the map for every Minecraft version and imports no game class.
+  `modern/build.py` compiles it into the newer versions, so build those too after a
+  change there ([docs/VERSIONS.md](../../docs/VERSIONS.md), "The map").
 - Preserve heading-up motion, horizontal player range checks, visibility of
   loaded invisible players and existing NPC/team classification.
 - Trajectory preparation reuse is independently OFF by default and remains

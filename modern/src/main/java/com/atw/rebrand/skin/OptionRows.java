@@ -72,7 +72,7 @@ final class OptionRows {
         List<Row> rows = new ArrayList<>();
         for (ModList.Row each : from.rows) {
             Row row = new Line();
-            row.kind = each.key ? Kind.KEY : Kind.SWITCH;
+            row.kind = each.key ? Kind.KEY : each.choices != null ? Kind.CHOICE : Kind.SWITCH;
             row.name = each.name;
             row.text = words(each);
             row.own = each;
@@ -353,6 +353,13 @@ final class OptionRows {
     }
 
     private static float choice(Row row, float y) {
+        if (row.own != null) {
+            arrow(Icon.LEFT, 927, y, name(row, "back"), then(button -> row.own.press.accept(-1)));
+            arrow(Icon.RIGHT, 1191, y, name(row, "next"), then(button -> row.own.press.accept(1)));
+            String value = Page.fit(String.valueOf(row.own.get.get()), 20, 216);
+            Page.text(value, 1077 - Page.wide(value, 20) / 2, y + 24, 20, Surface.TEXT);
+            return 927;
+        }
         List<Choice> choices = row.option.choices;
         int found = -1;
         for (int i = 0; i < choices.size(); i++) if (choices.get(i).id.equals(row.option.word())) found = i;

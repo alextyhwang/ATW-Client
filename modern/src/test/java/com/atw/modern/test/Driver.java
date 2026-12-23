@@ -310,6 +310,16 @@ public final class Driver implements Runnable {
                 //#endif
                 break;
             case "big": Atw.minimap.big = !Atw.minimap.big; break;
+            case "map":
+                // map 3d, flat, off, on, left, right, round, square, in, out or auto
+                switch (with) {
+                    case "3d": case "flat": c.map3d = with.equals("3d"); break;
+                    case "on": case "off": c.minimap = with.equals("on"); break;
+                    case "left": case "right": c.mapLeft = with.equals("left"); break;
+                    case "round": case "square": c.mapRound = with.equals("round"); break;
+                    default: Atw.minimap.zoom(with);
+                }
+                break;
             case "tag": Atw.tags.put(new LevelTag(fakes.get(0).getUUID(), "&7[&a212*&7] ", "&f4.21")); break;
             case "packs": say("packs " + PackList.chosen()); break;
             case "state":

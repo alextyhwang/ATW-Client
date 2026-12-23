@@ -3,6 +3,11 @@ package com.atw.optimalzone.render;
 import com.atw.optimalzone.OptimalZoneMod;
 import com.atw.optimalzone.OverlayConfig;
 import com.atw.optimalzone.OverlayPlayerClassifier;
+import com.atw.optimalzone.map.AutoZoom;
+import com.atw.optimalzone.map.MapArt;
+import com.atw.optimalzone.map.MapPen;
+import com.atw.optimalzone.map.MapProjection;
+import com.atw.optimalzone.map.MapZoom;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.gui.ScaledResolution;
@@ -30,47 +35,8 @@ import java.util.Locale;
 import java.util.UUID;
 
 public class PlayerMinimapRenderer {
-    private static final int MAP_SIZE = 128;
-    private static final int SCREEN_MARGIN = 10;
-    private static final int INNER_PADDING = 2;
-    private static final int EXPANDED_MAP_MAX_SIZE = 252;
-    private static final int EXPANDED_MAP_SCREEN_MARGIN = 24;
-    private static final double MINIMAP_BLOCKS_PER_PIXEL = 1.5D;
-    private static final double NEARBY_MINIMAP_BLOCKS_PER_PIXEL = 1.0D;
-    private static final double CROWDED_MINIMAP_BLOCKS_PER_PIXEL = 0.75D;
-    private static final int CROWDED_PLAYER_THRESHOLD = 3;
-    private static final double ADAPTIVE_ZOOM_ENTER_RADIUS = 28.0D;
-    private static final double ADAPTIVE_ZOOM_EXIT_RADIUS = 36.0D;
-    private static final int ADAPTIVE_ZOOM_CHECK_INTERVAL_TICKS = 5;
-    private static final int ADAPTIVE_ZOOM_EXIT_DELAY_CHECKS = 8;
-    private static final double ADAPTIVE_ZOOM_SMOOTHING_RESPONSE = 6.5D;
-    private static final float PLAYER_HEAD_SIZE = 8.0F;
-    private static final float PLAYER_HEAD_BORDER = 0.85F;
-    private static final float PLAYER_HEAD_OUTLINE = 0.75F;
-    private static final double PLAYER_HEIGHT_ARROW_THRESHOLD = 1.5D;
-    private static final float PLAYER_HEIGHT_ARROW_WIDTH = 4.2F;
-    private static final float PLAYER_HEIGHT_ARROW_HEIGHT = 3.4F;
-    private static final float PLAYER_HEIGHT_ARROW_GAP = 1.6F;
-    private static final float PLAYER_HEIGHT_ARROW_OUTLINE = 1.0F;
     private static final double VOIDING_PLAYER_Y_THRESHOLD = 0.0D;
-    private static final float FIREBALL_MARKER_RADIUS = 4.2F;
-    private static final float FIREBALL_CORE_RADIUS = 1.85F;
-    private static final float FIREBALL_ARROW_LENGTH = 6.4F;
-    private static final float FIREBALL_ARROW_HALF_WIDTH = 2.6F;
-    private static final float FIREBALL_ARROW_BACKSET = 1.8F;
-    private static final double FIREBALL_DIRECTION_EPSILON = 1.0E-5D;
-    private static final int FIREBALL_OUTLINE_COLOR = 0xE0000000;
-    private static final int FIREBALL_BODY_COLOR = 0xFFFF661A;
-    private static final int FIREBALL_CORE_COLOR = 0xFFFFF06A;
-    private static final float INVISIBLE_GLOW_OUTER = 3.1F;
-    private static final float INVISIBLE_GLOW_INNER = 1.3F;
-    private static final int INVISIBLE_GLOW_OUTER_COLOR = 0x9024EFFF;
-    private static final int INVISIBLE_GLOW_INNER_COLOR = 0xD8FFFFFF;
-    private static final int BASE_OUTER_ZONE_COLOR = 0xC8FFE066;
-    private static final int BASE_INNER_ZONE_COLOR = 0xD8FF6060;
-    private static final float BASE_ZONE_RING_THICKNESS = 1.35F;
     private static final OverlayColorResolver.Color VOID_COLOR = OverlayColorResolver.voidingPlayer();
-    private static final int MARKER_OUTLINE_COLOR = 0xD0000000;
     private static final int PLAYER_FILTER_OK = 0;
     private static final int PLAYER_FILTER_NULL = 1;
     private static final int PLAYER_FILTER_SELF = 2;
@@ -102,11 +68,8 @@ public class PlayerMinimapRenderer {
     private int displayHeight;
     private int guiScale;
     private boolean unicode;
-    private double smoothedMinimapBlocksPerPixel = MINIMAP_BLOCKS_PER_PIXEL;
-    private long lastZoomSmoothingNanos;
-    private int adaptiveZoomCheckCountdown;
-    private int adaptiveZoomClearChecks;
-    private int adaptiveZoomTier;
+    private final AutoZoom autoZoom = new AutoZoom();
+    private final GlPen pen = new GlPen();
     private boolean expandedMapOpen;
     private final MapZoom zoom = new MapZoom();
     private long lastProfileRenderStartNanos;
@@ -275,7 +238,7 @@ public class PlayerMinimapRenderer {
     }
 
     public String zoom(String action) {
-        return zoom.change(action, expandedMapOpen, automaticScale());
+        return zoom.change(action, expandedMapOpen, autoZoom.wanted());
     }
 
     /** Counted from close to far. On the small map 0 is automatic. */
@@ -297,7 +260,7 @@ public class PlayerMinimapRenderer {
                 terrainManager.reset();
             }
             tickWorld = null;
-            resetAdaptiveZoom();
+            autoZoom.reset();
             clearPlayerTracking();
             return;
         }
@@ -306,7 +269,7 @@ public class PlayerMinimapRenderer {
             tickWorld = mc.theWorld;
             atlas.worldChanged(mc.getResourceManager());
             terrainManager.reset();
-            resetAdaptiveZoom();
+            autoZoom.reset();
             seedPlayerTracking(mc);
         }
 
@@ -390,7 +353,7 @@ public class PlayerMinimapRenderer {
                 GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
             }
             setupHudState();
-            drawMinimap(mc, partialTicks, yaw, smoothMinimapBlocksPerPixel(renderStartNanos));
+            drawMinimap(mc, partialTicks, yaw, autoZoom.step(zoom.normalScale(autoZoom.wanted()), renderStartNanos));
         } finally {
             GL11.glPopMatrix();
             GL11.glMatrixMode(GL11.GL_PROJECTION);
@@ -406,18 +369,16 @@ public class PlayerMinimapRenderer {
     private void drawMinimap(Minecraft mc, float partialTicks, float yaw, double normalBlocksPerPixel) {
         boolean expanded = expandedMapOpen;
         ScaledResolution resolution = expanded ? expandedResolution(mc) : null;
-        float mapSize = expanded ? expandedMapSize(resolution) : MAP_SIZE;
+        float mapSize = expanded ? MapArt.bigSize(resolution.getScaledWidth(), resolution.getScaledHeight()) : MapArt.SMALL;
         float left = expanded
                 ? (resolution.getScaledWidth() - mapSize) * 0.5F
-                : SCREEN_MARGIN;
+                : MapArt.MARGIN;
         float top = expanded
                 ? (resolution.getScaledHeight() - mapSize) * 0.5F
-                : SCREEN_MARGIN;
-        float right = left + mapSize;
-        float bottom = top + mapSize;
+                : MapArt.MARGIN;
         float centerX = left + mapSize * 0.5F;
         float centerY = top + mapSize * 0.5F;
-        float mapRadius = mapSize * 0.5F - INNER_PADDING;
+        float mapRadius = mapSize * 0.5F - MapArt.PADDING;
         double blocksPerPixel = expanded ? zoom.expandedScale() : normalBlocksPerPixel;
 
         EntityPlayerSP localPlayer = mc.thePlayer;
@@ -428,11 +389,8 @@ public class PlayerMinimapRenderer {
         double yawSin = Math.sin(yawRadians);
         double yawCos = Math.cos(yawRadians);
 
-        if (expanded) {
-            drawCircle(centerX, centerY, mapRadius + INNER_PADDING, 0xB0000000);
-        } else {
-            drawRect(left, top, right, bottom, 0x88000000);
-        }
+        MapArt.back(pen, centerX, centerY, mapRadius, expanded);
+        pen.flush();
         long terrainDrawStartNanos = System.nanoTime();
         MapProjection view = terrainManager.draw(
                 expanded,
@@ -442,6 +400,7 @@ public class PlayerMinimapRenderer {
                 localX,
                 localY,
                 localZ,
+                partialTicks,
                 yawSin,
                 yawCos,
                 blocksPerPixel
@@ -451,12 +410,8 @@ public class PlayerMinimapRenderer {
         if (expanded) {
             drawBaseZones(centerX, centerY, mapRadius, localX, localY, localZ, yawSin, yawCos, pixelsPerBlock, view);
         }
-        if (expanded) {
-            drawCircleRing(centerX, centerY, mapRadius + 1.5F, mapRadius, 0xE8FFFFFF);
-            drawCircleRing(centerX, centerY, mapRadius + 2.5F, mapRadius + 1.5F, 0xD0000000);
-        } else {
-            drawBorder(left, top, right, bottom);
-        }
+        MapArt.frame(pen, centerX, centerY, mapRadius, expanded);
+        pen.flush();
 
         long markerStartNanos = System.nanoTime();
         batchingHeads = atlas.prepare(markerSnapshotCount);
@@ -467,6 +422,7 @@ public class PlayerMinimapRenderer {
             GL11.glEnable(GL11.GL_TEXTURE_2D);
             GL11.glBegin(GL11.GL_QUADS);
             HeadAtlas.solid();
+            pen.open = true;
         }
         try {
             for (int index = 0; index < markerSnapshotCount; index++) {
@@ -483,8 +439,8 @@ public class PlayerMinimapRenderer {
                 drawPlayerHead(index, marker, centerX + mapX * fit, centerY + mapY * fit, playerY - localY, playerY < VOIDING_PLAYER_Y_THRESHOLD);
             }
         } finally {
+            pen.flush();
             if (batchingHeads) {
-                GL11.glEnd();
                 GL11.glDisable(GL11.GL_TEXTURE_2D);
                 batchingHeads = false;
             }
@@ -505,17 +461,12 @@ public class PlayerMinimapRenderer {
             double velocityX = -fireball.motionX * yawCos - fireball.motionZ * yawSin;
             double velocityY = view.screenY(fireball.motionX * yawSin - fireball.motionZ * yawCos, height + fireball.motionY)
                     - view.screenY(0, height);
-            drawFireballMarker(centerX + mapX * fit, centerY + mapY * fit, velocityX, velocityY);
+            MapArt.fireball(pen, centerX + mapX * fit, centerY + mapY * fit, velocityX, velocityY);
         }
         currentMarkerNanos += System.nanoTime() - markerStartNanos;
 
-        drawCenterArrow(centerX, centerY);
-    }
-
-    private float expandedMapSize(ScaledResolution resolution) {
-        int availableWidth = Math.max(MAP_SIZE, resolution.getScaledWidth() - EXPANDED_MAP_SCREEN_MARGIN * 2);
-        int availableHeight = Math.max(MAP_SIZE, resolution.getScaledHeight() - EXPANDED_MAP_SCREEN_MARGIN * 2);
-        return Math.min(EXPANDED_MAP_MAX_SIZE, Math.min(availableWidth, availableHeight));
+        MapArt.self(pen, centerX, centerY, 0);
+        pen.flush();
     }
 
     private ScaledResolution expandedResolution(Minecraft mc) {
@@ -554,36 +505,9 @@ public class PlayerMinimapRenderer {
     }
 
     private void updateAdaptiveZoom(Minecraft mc) {
-        if (adaptiveZoomCheckCountdown > 0) {
-            adaptiveZoomCheckCountdown--;
-            return;
-        }
-        adaptiveZoomCheckCountdown = ADAPTIVE_ZOOM_CHECK_INTERVAL_TICKS - 1;
-
-        boolean bedwarsGame = BedwarsTeamResolver.isGameInProgress(mc);
-        NearbyPlayerCounts counts = nearbyPlayerCounts(
-                mc,
-                ADAPTIVE_ZOOM_ENTER_RADIUS * ADAPTIVE_ZOOM_ENTER_RADIUS,
-                ADAPTIVE_ZOOM_EXIT_RADIUS * ADAPTIVE_ZOOM_EXIT_RADIUS,
-                bedwarsGame
-        );
-        int enterTier = zoomTier(counts.enterRadius);
-        if (enterTier > adaptiveZoomTier) {
-            adaptiveZoomTier = enterTier;
-            adaptiveZoomClearChecks = 0;
-            return;
-        }
-
-        int retainedTier = zoomTier(counts.exitRadius);
-        if (retainedTier >= adaptiveZoomTier) {
-            adaptiveZoomClearChecks = 0;
-            return;
-        }
-
-        if (adaptiveZoomTier > 0 && ++adaptiveZoomClearChecks >= ADAPTIVE_ZOOM_EXIT_DELAY_CHECKS) {
-            adaptiveZoomTier = retainedTier;
-            adaptiveZoomClearChecks = 0;
-        }
+        if (!autoZoom.due()) return;
+        NearbyPlayerCounts counts = nearbyPlayerCounts(mc, AutoZoom.ENTER * AutoZoom.ENTER, AutoZoom.EXIT * AutoZoom.EXIT, BedwarsTeamResolver.isGameInProgress(mc));
+        autoZoom.update(counts.enterRadius, counts.exitRadius);
     }
 
     private NearbyPlayerCounts nearbyPlayerCounts(
@@ -613,54 +537,12 @@ public class PlayerMinimapRenderer {
                 if (distanceSquared <= enterRadiusSquared) {
                     enterCount++;
                 }
-                if (enterCount >= CROWDED_PLAYER_THRESHOLD) {
+                if (enterCount >= AutoZoom.CROWD) {
                     break;
                 }
             }
         }
         return new NearbyPlayerCounts(enterCount, exitCount);
-    }
-
-    private int zoomTier(int nearbyPlayers) {
-        if (nearbyPlayers >= CROWDED_PLAYER_THRESHOLD) {
-            return 2;
-        }
-        return nearbyPlayers > 0 ? 1 : 0;
-    }
-
-    private double automaticScale() {
-        return adaptiveZoomTier >= 2 ? CROWDED_MINIMAP_BLOCKS_PER_PIXEL
-                : adaptiveZoomTier == 1 ? NEARBY_MINIMAP_BLOCKS_PER_PIXEL : MINIMAP_BLOCKS_PER_PIXEL;
-    }
-
-    private double smoothMinimapBlocksPerPixel(long nowNanos) {
-        if (lastZoomSmoothingNanos <= 0L) {
-            lastZoomSmoothingNanos = nowNanos;
-            return smoothedMinimapBlocksPerPixel;
-        }
-
-        double elapsedSeconds = (nowNanos - lastZoomSmoothingNanos) / 1000000000.0D;
-        lastZoomSmoothingNanos = nowNanos;
-        if (elapsedSeconds <= 0.0D) {
-            return smoothedMinimapBlocksPerPixel;
-        }
-
-        double target = zoom.normalScale(automaticScale());
-        if (target == smoothedMinimapBlocksPerPixel) return target;
-        double alpha = 1.0D - Math.exp(-ADAPTIVE_ZOOM_SMOOTHING_RESPONSE * elapsedSeconds);
-        smoothedMinimapBlocksPerPixel += (target - smoothedMinimapBlocksPerPixel) * Math.min(1.0D, alpha);
-        if (Math.abs(target - smoothedMinimapBlocksPerPixel) < 0.0001D) {
-            smoothedMinimapBlocksPerPixel = target;
-        }
-        return smoothedMinimapBlocksPerPixel;
-    }
-
-    private void resetAdaptiveZoom() {
-        adaptiveZoomTier = 0;
-        adaptiveZoomCheckCountdown = 0;
-        adaptiveZoomClearChecks = 0;
-        smoothedMinimapBlocksPerPixel = MINIMAP_BLOCKS_PER_PIXEL;
-        lastZoomSmoothingNanos = 0L;
     }
 
     private static final class NearbyPlayerCounts {
@@ -791,13 +673,6 @@ public class PlayerMinimapRenderer {
         OpenGlHelper.glBlendFunc(770, 771, 1, 0);
     }
 
-    private void drawBorder(float left, float top, float right, float bottom) {
-        drawRect(left, top, right, top + 1.0F, 0xAAFFFFFF);
-        drawRect(left, bottom - 1.0F, right, bottom, 0xAAFFFFFF);
-        drawRect(left, top, left + 1.0F, bottom, 0xAAFFFFFF);
-        drawRect(right - 1.0F, top, right, bottom, 0xAAFFFFFF);
-    }
-
     private void drawBaseZones(float centerX, float centerY, float mapRadius, double localX, double localY, double localZ, double yawSin, double yawCos, float pixelsPerBlock, MapProjection view) {
         BedwarsBaseAlertManager.BaseLocation base = bedwarsBaseAlerts.baseLocation();
         if (base == null) {
@@ -808,36 +683,25 @@ public class PlayerMinimapRenderer {
         double deltaZ = base.z - localZ;
         float baseMapX = centerX + (float) ((-deltaX * yawCos - deltaZ * yawSin) * pixelsPerBlock);
         float baseMapY = centerY + (float) (view.screenY(deltaX * yawSin - deltaZ * yawCos, base.y - localY) * pixelsPerBlock);
-        drawClippedWorldRing(centerX, centerY, mapRadius, baseMapX, baseMapY, (float) (bedwarsBaseAlerts.outerZoneBlocks() * pixelsPerBlock), (float) view.depth, BASE_OUTER_ZONE_COLOR);
-        drawClippedWorldRing(centerX, centerY, mapRadius, baseMapX, baseMapY, (float) (bedwarsBaseAlerts.innerZoneBlocks() * pixelsPerBlock), (float) view.depth, BASE_INNER_ZONE_COLOR);
+        MapArt.zone(pen, centerX, centerY, mapRadius, baseMapX, baseMapY, (float) (bedwarsBaseAlerts.outerZoneBlocks() * pixelsPerBlock), (float) view.depth, MapArt.OUTER_ZONE);
+        MapArt.zone(pen, centerX, centerY, mapRadius, baseMapX, baseMapY, (float) (bedwarsBaseAlerts.innerZoneBlocks() * pixelsPerBlock), (float) view.depth, MapArt.INNER_ZONE);
+        pen.flush();
     }
 
     private void drawPlayerHead(int slot, MarkerSnapshot marker, float centerX, float centerY, double heightDelta, boolean voiding) {
-        OverlayColorResolver.Color markerColor = marker.color;
-        OverlayColorResolver.Color borderColor = voiding ? VOID_COLOR : markerColor;
-        float halfHead = PLAYER_HEAD_SIZE * 0.5F;
-        float borderLeft = centerX - halfHead - PLAYER_HEAD_BORDER;
-        float borderTop = centerY - halfHead - PLAYER_HEAD_BORDER;
-        float borderRight = centerX + halfHead + PLAYER_HEAD_BORDER;
-        float borderBottom = centerY + halfHead + PLAYER_HEAD_BORDER;
-
-        if (marker.invisible) {
-            drawRect(borderLeft - INVISIBLE_GLOW_OUTER, borderTop - INVISIBLE_GLOW_OUTER, borderRight + INVISIBLE_GLOW_OUTER, borderBottom + INVISIBLE_GLOW_OUTER, INVISIBLE_GLOW_OUTER_COLOR);
-            drawRect(borderLeft - INVISIBLE_GLOW_INNER, borderTop - INVISIBLE_GLOW_INNER, borderRight + INVISIBLE_GLOW_INNER, borderBottom + INVISIBLE_GLOW_INNER, INVISIBLE_GLOW_INNER_COLOR);
-        }
-
-        drawRect(borderLeft - PLAYER_HEAD_OUTLINE, borderTop - PLAYER_HEAD_OUTLINE, borderRight + PLAYER_HEAD_OUTLINE, borderBottom + PLAYER_HEAD_OUTLINE, MARKER_OUTLINE_COLOR);
-        drawColorRect(borderLeft, borderTop, borderRight, borderBottom, borderColor, 1.0F);
-
+        int borderColor = (voiding ? VOID_COLOR : marker.color).argb();
+        MapArt.headFrame(pen, centerX, centerY, borderColor, marker.invisible);
+        float halfHead = MapArt.HEAD * 0.5F;
         if (marker.skinTextureId <= 0) {
             currentFallbackHeads++;
-            drawColorRect(centerX - halfHead, centerY - halfHead, centerX + halfHead, centerY + halfHead, marker.fallbackColor, 1.0F);
-            drawHeightIndicator(centerX, centerY, halfHead, heightDelta, borderColor);
+            MapArt.square(pen, centerX, centerY, halfHead, marker.fallbackColor.argb());
+            MapArt.heightArrow(pen, centerX, centerY, heightDelta, borderColor);
             return;
         }
 
         currentSkinHeads++;
         if (!batchingHeads) {
+            pen.flush();
             GL11.glEnable(GL11.GL_TEXTURE_2D);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, marker.skinTextureId);
             GL11.glBegin(GL11.GL_QUADS);
@@ -855,71 +719,11 @@ public class PlayerMinimapRenderer {
             GL11.glEnd();
             GL11.glDisable(GL11.GL_TEXTURE_2D);
         }
-        drawHeightIndicator(centerX, centerY, halfHead, heightDelta, borderColor);
+        MapArt.heightArrow(pen, centerX, centerY, heightDelta, borderColor);
     }
 
     private boolean isInvisibleToLocalPlayer(EntityPlayerSP localPlayer, EntityPlayer player) {
         return player.isInvisible() || player.isInvisibleToPlayer(localPlayer);
-    }
-
-    private void drawHeightIndicator(float centerX, float centerY, float halfHead, double heightDelta, OverlayColorResolver.Color color) {
-        if (Math.abs(heightDelta) < PLAYER_HEIGHT_ARROW_THRESHOLD) {
-            return;
-        }
-
-        float halfWidth = PLAYER_HEIGHT_ARROW_WIDTH * 0.5F;
-        if (heightDelta > 0.0D) {
-            float tipY = centerY - halfHead - PLAYER_HEAD_BORDER - PLAYER_HEIGHT_ARROW_GAP - PLAYER_HEIGHT_ARROW_HEIGHT;
-            float baseY = tipY + PLAYER_HEIGHT_ARROW_HEIGHT;
-            drawTriangle(centerX, tipY - PLAYER_HEIGHT_ARROW_OUTLINE, centerX - halfWidth - PLAYER_HEIGHT_ARROW_OUTLINE, baseY + PLAYER_HEIGHT_ARROW_OUTLINE, centerX + halfWidth + PLAYER_HEIGHT_ARROW_OUTLINE, baseY + PLAYER_HEIGHT_ARROW_OUTLINE, MARKER_OUTLINE_COLOR);
-            drawColorTriangle(centerX, tipY, centerX - halfWidth, baseY, centerX + halfWidth, baseY, color, 1.0F);
-        } else {
-            float tipY = centerY + halfHead + PLAYER_HEAD_BORDER + PLAYER_HEIGHT_ARROW_GAP + PLAYER_HEIGHT_ARROW_HEIGHT;
-            float baseY = tipY - PLAYER_HEIGHT_ARROW_HEIGHT;
-            drawTriangle(centerX, tipY + PLAYER_HEIGHT_ARROW_OUTLINE, centerX - halfWidth - PLAYER_HEIGHT_ARROW_OUTLINE, baseY - PLAYER_HEIGHT_ARROW_OUTLINE, centerX + halfWidth + PLAYER_HEIGHT_ARROW_OUTLINE, baseY - PLAYER_HEIGHT_ARROW_OUTLINE, MARKER_OUTLINE_COLOR);
-            drawColorTriangle(centerX, tipY, centerX - halfWidth, baseY, centerX + halfWidth, baseY, color, 1.0F);
-        }
-    }
-
-    private void drawFireballMarker(float centerX, float centerY, double velocityX, double velocityY) {
-        double velocityLength = Math.sqrt(velocityX * velocityX + velocityY * velocityY);
-        if (velocityLength > FIREBALL_DIRECTION_EPSILON) {
-            float directionX = (float) (velocityX / velocityLength);
-            float directionY = (float) (velocityY / velocityLength);
-            drawFireballArrow(centerX, centerY, directionX, directionY);
-        }
-
-        drawDiamond(centerX, centerY, FIREBALL_MARKER_RADIUS + 1.15F, FIREBALL_OUTLINE_COLOR);
-        drawDiamond(centerX, centerY, FIREBALL_MARKER_RADIUS, FIREBALL_BODY_COLOR);
-        drawDiamond(centerX, centerY, FIREBALL_CORE_RADIUS, FIREBALL_CORE_COLOR);
-    }
-
-    private void drawFireballArrow(float centerX, float centerY, float directionX, float directionY) {
-        float perpendicularX = -directionY;
-        float perpendicularY = directionX;
-        float tipX = centerX + directionX * FIREBALL_ARROW_LENGTH;
-        float tipY = centerY + directionY * FIREBALL_ARROW_LENGTH;
-        float baseX = centerX - directionX * FIREBALL_ARROW_BACKSET;
-        float baseY = centerY - directionY * FIREBALL_ARROW_BACKSET;
-
-        drawTriangle(
-                tipX + directionX,
-                tipY + directionY,
-                baseX + perpendicularX * (FIREBALL_ARROW_HALF_WIDTH + 0.8F),
-                baseY + perpendicularY * (FIREBALL_ARROW_HALF_WIDTH + 0.8F),
-                baseX - perpendicularX * (FIREBALL_ARROW_HALF_WIDTH + 0.8F),
-                baseY - perpendicularY * (FIREBALL_ARROW_HALF_WIDTH + 0.8F),
-                FIREBALL_OUTLINE_COLOR
-        );
-        drawTriangle(
-                tipX,
-                tipY,
-                baseX + perpendicularX * FIREBALL_ARROW_HALF_WIDTH,
-                baseY + perpendicularY * FIREBALL_ARROW_HALF_WIDTH,
-                baseX - perpendicularX * FIREBALL_ARROW_HALF_WIDTH,
-                baseY - perpendicularY * FIREBALL_ARROW_HALF_WIDTH,
-                FIREBALL_CORE_COLOR
-        );
     }
 
     private NetworkPlayerInfo playerInfo(Minecraft mc, EntityPlayer player) {
@@ -947,146 +751,30 @@ public class PlayerMinimapRenderer {
         return skinTexture == null ? -1 : skinTexture.getGlTextureId();
     }
 
-    private void drawCenterArrow(float centerX, float centerY) {
-        // Contrasting double keyline over both snow and void. All six triangles
-        // share one draw and the notch stays on the player's projected position.
-        GL11.glBegin(GL11.GL_TRIANGLES);
-        arrowWings(centerX, centerY, 9, 7, 6, 3, 0xFF07131F, 0xFF07131F);
-        arrowWings(centerX, centerY, 6.5F, 5, 4, 1.5F, 0xFFFFFFFF, 0xFFFFFFFF);
-        arrowWings(centerX, centerY, 4.5F, 3.2F, 2.3F, 0, 0xFF4EEBFF, 0xFF008BBE);
-        GL11.glEnd();
-    }
+    /** Collects shapes in one draw until something else is drawn. */
+    private static final class GlPen implements MapPen {
+        private boolean open;
 
-    private void arrowWings(float x, float y, float tip, float span, float tail, float notch, int left, int right) {
-        setColor(left);
-        GL11.glVertex2f(x, y - tip);
-        GL11.glVertex2f(x - span, y + tail);
-        GL11.glVertex2f(x, y + notch);
-        setColor(right);
-        GL11.glVertex2f(x, y - tip);
-        GL11.glVertex2f(x, y + notch);
-        GL11.glVertex2f(x + span, y + tail);
-    }
-
-    private void drawCircle(float centerX, float centerY, float radius, int color) {
-        setColor(color);
-        GL11.glBegin(GL11.GL_TRIANGLE_FAN);
-        GL11.glVertex2f(centerX, centerY);
-        for (int segment = 0; segment <= MinimapCircle.SEGMENTS; segment++) {
-            GL11.glVertex2f(
-                    centerX + MinimapCircle.x(segment) * radius,
-                    centerY + MinimapCircle.y(segment) * radius
-            );
-        }
-        GL11.glEnd();
-    }
-
-    private void drawCircleRing(float centerX, float centerY, float outerRadius, float innerRadius, int color) {
-        setColor(color);
-        GL11.glBegin(GL11.GL_TRIANGLE_STRIP);
-        for (int segment = 0; segment <= MinimapCircle.SEGMENTS; segment++) {
-            float cos = MinimapCircle.x(segment);
-            float sin = MinimapCircle.y(segment);
-            GL11.glVertex2f(centerX + cos * outerRadius, centerY + sin * outerRadius);
-            GL11.glVertex2f(centerX + cos * innerRadius, centerY + sin * innerRadius);
-        }
-        GL11.glEnd();
-    }
-
-    private void drawClippedWorldRing(float mapCenterX, float mapCenterY, float clipRadius, float ringCenterX, float ringCenterY, float ringRadius, float depth, int color) {
-        float halfThickness = BASE_ZONE_RING_THICKNESS * 0.5F;
-        float innerRadius = Math.max(0.0F, ringRadius - halfThickness);
-        float outerRadius = ringRadius + halfThickness;
-        float clipRadiusSquared = clipRadius * clipRadius;
-        setColor(color);
-        GL11.glBegin(GL11.GL_QUADS);
-        for (int segment = 0; segment < MinimapCircle.SEGMENTS; segment++) {
-            float cos1 = MinimapCircle.x(segment);
-            float sin1 = MinimapCircle.y(segment) * depth;
-            float cos2 = MinimapCircle.x(segment + 1);
-            float sin2 = MinimapCircle.y(segment + 1) * depth;
-            float outerX1 = ringCenterX + cos1 * outerRadius;
-            float outerY1 = ringCenterY + sin1 * outerRadius;
-            float outerX2 = ringCenterX + cos2 * outerRadius;
-            float outerY2 = ringCenterY + sin2 * outerRadius;
-            float innerX2 = ringCenterX + cos2 * innerRadius;
-            float innerY2 = ringCenterY + sin2 * innerRadius;
-            float innerX1 = ringCenterX + cos1 * innerRadius;
-            float innerY1 = ringCenterY + sin1 * innerRadius;
-            if (!insideCircle(mapCenterX, mapCenterY, clipRadiusSquared, outerX1, outerY1)
-                    || !insideCircle(mapCenterX, mapCenterY, clipRadiusSquared, outerX2, outerY2)
-                    || !insideCircle(mapCenterX, mapCenterY, clipRadiusSquared, innerX2, innerY2)
-                    || !insideCircle(mapCenterX, mapCenterY, clipRadiusSquared, innerX1, innerY1)) {
-                continue;
+        @Override public void quad(float x1, float y1, float x2, float y2, float x3, float y3, float x4, float y4, int argb) {
+            if (!open) {
+                GL11.glBegin(GL11.GL_QUADS);
+                open = true;
             }
-            GL11.glVertex2f(outerX1, outerY1);
-            GL11.glVertex2f(outerX2, outerY2);
-            GL11.glVertex2f(innerX2, innerY2);
-            GL11.glVertex2f(innerX1, innerY1);
+            GL11.glColor4ub((byte) (argb >> 16), (byte) (argb >> 8), (byte) argb, (byte) (argb >>> 24));
+            GL11.glVertex2f(x1, y1);
+            GL11.glVertex2f(x2, y2);
+            GL11.glVertex2f(x3, y3);
+            GL11.glVertex2f(x4, y4);
         }
-        GL11.glEnd();
-    }
 
-    private boolean insideCircle(float centerX, float centerY, float radiusSquared, float x, float y) {
-        float deltaX = x - centerX;
-        float deltaY = y - centerY;
-        return deltaX * deltaX + deltaY * deltaY <= radiusSquared;
-    }
-
-    private void drawRect(float left, float top, float right, float bottom, int color) {
-        setColor(color);
-        if (!batchingHeads) GL11.glBegin(GL11.GL_QUADS);
-        GL11.glVertex2f(left, bottom);
-        GL11.glVertex2f(right, bottom);
-        GL11.glVertex2f(right, top);
-        GL11.glVertex2f(left, top);
-        if (!batchingHeads) GL11.glEnd();
-    }
-
-    private void drawTriangle(float x1, float y1, float x2, float y2, float x3, float y3, int color) {
-        setColor(color);
-        if (!batchingHeads) GL11.glBegin(GL11.GL_TRIANGLES);
-        GL11.glVertex2f(x1, y1);
-        GL11.glVertex2f(x2, y2);
-        GL11.glVertex2f(x3, y3);
-        if (batchingHeads) GL11.glVertex2f(x3, y3); // Degenerate fourth corner.
-        else GL11.glEnd();
-    }
-
-    private void drawDiamond(float centerX, float centerY, float radius, int color) {
-        setColor(color);
-        GL11.glBegin(GL11.GL_TRIANGLE_FAN);
-        GL11.glVertex2f(centerX, centerY);
-        GL11.glVertex2f(centerX, centerY - radius);
-        GL11.glVertex2f(centerX + radius, centerY);
-        GL11.glVertex2f(centerX, centerY + radius);
-        GL11.glVertex2f(centerX - radius, centerY);
-        GL11.glVertex2f(centerX, centerY - radius);
-        GL11.glEnd();
-    }
-
-    private void drawColorTriangle(float x1, float y1, float x2, float y2, float x3, float y3, OverlayColorResolver.Color color, float alpha) {
-        GL11.glColor4f(color.red, color.green, color.blue, alpha);
-        if (!batchingHeads) GL11.glBegin(GL11.GL_TRIANGLES);
-        GL11.glVertex2f(x1, y1);
-        GL11.glVertex2f(x2, y2);
-        GL11.glVertex2f(x3, y3);
-        if (batchingHeads) GL11.glVertex2f(x3, y3); // Degenerate fourth corner.
-        else GL11.glEnd();
-    }
-
-    private void drawColorRect(float left, float top, float right, float bottom, OverlayColorResolver.Color color, float alpha) {
-        GL11.glColor4f(color.red, color.green, color.blue, alpha);
-        if (!batchingHeads) GL11.glBegin(GL11.GL_QUADS);
-        GL11.glVertex2f(left, bottom);
-        GL11.glVertex2f(right, bottom);
-        GL11.glVertex2f(right, top);
-        GL11.glVertex2f(left, top);
-        if (!batchingHeads) GL11.glEnd();
+        private void flush() {
+            if (open) GL11.glEnd();
+            open = false;
+        }
     }
 
     private static void skinQuad(float left, float top, int x, int y, float width, float height) {
-        float right = left + PLAYER_HEAD_SIZE, bottom = top + PLAYER_HEAD_SIZE;
+        float right = left + MapArt.HEAD, bottom = top + MapArt.HEAD;
         float u1 = x / width, v1 = y / height;
         float u2 = (x + 8) / width, v2 = (y + 8) / height;
         GL11.glTexCoord2f(u1, v2);
@@ -1097,14 +785,6 @@ public class PlayerMinimapRenderer {
         GL11.glVertex2f(right, top);
         GL11.glTexCoord2f(u1, v1);
         GL11.glVertex2f(left, top);
-    }
-
-    private void setColor(int color) {
-        float alpha = (float) (color >> 24 & 255) / 255.0F;
-        float red = (float) (color >> 16 & 255) / 255.0F;
-        float green = (float) (color >> 8 & 255) / 255.0F;
-        float blue = (float) (color & 255) / 255.0F;
-        GL11.glColor4f(red, green, blue, alpha);
     }
 
     private void resetCurrentRenderProfile() {
@@ -1250,12 +930,10 @@ public class PlayerMinimapRenderer {
 
     private double currentMarkerRadiusSquared(Minecraft mc) {
         boolean expanded = expandedMapOpen;
-        float mapSize = expanded ? expandedMapSize(expandedResolution(mc)) : MAP_SIZE;
-        float mapRadius = mapSize * 0.5F - INNER_PADDING;
-        double blocksPerPixel = expanded ? zoom.expandedScale() : smoothedMinimapBlocksPerPixel;
-        double markerRadiusPixels = expanded
-                ? mapRadius - PLAYER_HEAD_SIZE * 0.5F - PLAYER_HEAD_BORDER - PLAYER_HEAD_OUTLINE
-                : mapRadius;
+        ScaledResolution size = expanded ? expandedResolution(mc) : null;
+        float mapSize = expanded ? MapArt.bigSize(size.getScaledWidth(), size.getScaledHeight()) : MapArt.SMALL;
+        double blocksPerPixel = expanded ? zoom.expandedScale() : autoZoom.shown();
+        double markerRadiusPixels = MapArt.markerReach(mapSize * 0.5F - MapArt.PADDING, expanded);
         double markerRadiusBlocks = markerRadiusPixels * blocksPerPixel;
         return markerRadiusBlocks * markerRadiusBlocks;
     }
