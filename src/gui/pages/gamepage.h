@@ -27,18 +27,13 @@ public:
     void load() override;
 
     QString memoryText() const;
+    // Another version was picked.
+    void showVersion();
 
 signals:
     void accentSaveFailed();
-    void versionPicked();
-
-protected:
-    bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
-    void showVersion();
-
-    QComboBox* version;
     QSlider* memorySlider;
     int memoryNotch = 0;
     FileChooser* jrePath;

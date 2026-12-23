@@ -30,6 +30,7 @@ public:
         QRect frame;    // the launcher's visible frame, or the icon
         QRect button;   // LAUNCH, or empty for an icon
         QImage panel;   // the frame as it looks now
+        QImage strip = {};      // the part of the button that names the version
     };
 
     // Windows only; elsewhere the game starts as it always has.

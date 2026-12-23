@@ -34,10 +34,13 @@
 #include "buildconfig.h"
 #include "config/accentsetting.h"
 #include "core/versions/gameversions.h"
+#include "core/versions/versiongroups.h"
+#include "core/versions/versionstore.h"
 #include "core/mods/weavemods.h"
 #include "gui/style/atwtheme.h"
 #include "core/look/facestore.h"
 #include "widgets/accountplate.h"
+#include "widgets/versionpanel.h"
 #include "widgets/customtabbar.h"
 #include "widgets/customtitlebar.h"
 #include "widgets/launchbutton.h"
@@ -100,9 +103,36 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
 
     launchButton = new LaunchButton(pane);
     connect(launchButton, &QAbstractButton::clicked, this, &MainWindow::launchOrEndProcess);
+    connect(launchButton, &LaunchButton::versionClicked, this, [this]() { showVersions(lower->currentWidget() != versionPanel); });
+
+    versions = new VersionStore(this);
+    lower = new QStackedWidget(pane);
+    lower->setObjectName(QStringLiteral("pageStack"));
+    QWidget* tabs = new QWidget(lower);
+    lower->addWidget(tabs);
+    versionPanel = new VersionPanel(versions, lower);
+    lower->addWidget(versionPanel);
+    connect(versionPanel, &VersionPanel::picked, this, &MainWindow::pickVersion);
+    connect(versionPanel, &VersionPanel::closed, this, [this]() { showVersions(false); });
+    connect(versions, &VersionStore::changed, this, [this](const QString& id) {
+        if (id == config.gameVersion)
+            tellVersion();
+        if (id != startsWhenHere || versions->state(id) == VersionStore::State::Loading || versions->state(id) == VersionStore::State::Waiting)
+            return;
+        // Here now, or cancelled.
+        startsWhenHere.clear();
+        if (versions->state(id) == VersionStore::State::Ready && id == config.gameVersion)
+            launchOrEndProcess();
+    });
+    connect(versions, &VersionStore::failed, this, [this](const QString& id, const QString& why) {
+        if (id == startsWhenHere)
+            startsWhenHere.clear();
+        tellVersion();
+        showStatus(why, true, 10000);
+    });
 
     // Tab tray: 528 x 66 (9 px padding) holding the raised tabs.
-    QFrame* tray = new QFrame(pane);
+    QFrame* tray = new QFrame(tabs);
     tray->setObjectName(QStringLiteral("tray"));
     tray->setFixedHeight(Metrics::TrayHeight);
     tabBar = new CustomTabBar(tray);
@@ -113,7 +143,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
     trayLayout->addWidget(tabBar);
 
     // Content card: 528 wide with 18 px padding.
-    QFrame* card = new QFrame(pane);
+    QFrame* card = new QFrame(tabs);
     card->setObjectName(QStringLiteral("card"));
     pageStack = new QStackedWidget(card);
     pageStack->setObjectName(QStringLiteral("pageStack"));
@@ -168,9 +198,13 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
     paneLayout->addSpacing(Metrics::LaunchTop - Metrics::TitleTop - Metrics::TitleRowHeight);
     paneLayout->addWidget(launchButton, 0, Qt::AlignHCenter);
     paneLayout->addSpacing(Metrics::TrayTop - (Metrics::LaunchTop + Metrics::LaunchFaceHeight + Metrics::LaunchEdge));
-    paneLayout->addWidget(tray);
-    paneLayout->addSpacing(Metrics::CardTop - (Metrics::TrayTop + Metrics::TrayHeight));
-    paneLayout->addWidget(card, 1);
+    paneLayout->addWidget(lower, 1);
+    QVBoxLayout* tabsLayout = new QVBoxLayout(tabs);
+    tabsLayout->setSpacing(0);
+    tabsLayout->setContentsMargins(0, 0, 0, 0);
+    tabsLayout->addWidget(tray);
+    tabsLayout->addSpacing(Metrics::CardTop - (Metrics::TrayTop + Metrics::TrayHeight));
+    tabsLayout->addWidget(card, 1);
     setCentralWidget(frame);
 
     // Transient status line in the frame's bottom margin (replaces a status bar).
@@ -298,6 +332,44 @@ void MainWindow::showLogs(bool show) {
     screens->setCurrentWidget(show ? logsScreen : behindLogs);
 }
 
+void MainWindow::showVersions(bool show) {
+    if (show)
+        versionPanel->setCurrent(config.gameVersion);
+    lower->setCurrentIndex(show ? 1 : 0);
+    launchButton->setPanelOpen(show);
+}
+
+void MainWindow::pickVersion(const QString& version) {
+    if (version == config.gameVersion)
+        return;
+    // What the pages show belongs to the version they were filled for.
+    apply();
+    config.gameVersion = version;
+    config.save();
+    startsWhenHere.clear();
+    versionPanel->setCurrent(version);
+    static_cast<GamePage*>(pages.first())->showVersion();
+    tellVersion();
+}
+
+void MainWindow::tellVersion() {
+    const QString& id = config.gameVersion;
+    const VersionStore::State state = versions->state(id);
+    const bool loading = state == VersionStore::State::Loading || state == VersionStore::State::Waiting;
+    const VersionStore::Progress progress = versions->progress(id);
+    const qreal done = progress.total > 0 ? qBound<qreal>(0, qreal(progress.done) / qreal(progress.total), 1) : 0;
+    launchButton->setProgress(loading ? done : -1, loading ? QStringLiteral("%1 %2%").arg(progress.words).arg(int(done * 100)) : QString());
+    QString remark = GameVersions::find(id).classic() ? QStringLiteral("The original") : GameVersions::updateName(id);
+    if (state == VersionStore::State::Missing) {
+        const QString size = VersionPanel::size(versions->missingBytes(id));
+        remark = size.isEmpty() ? QStringLiteral("Not downloaded yet") : size + QStringLiteral(" to download");
+    }
+    launchButton->setVersion(id, remark);
+    launchButton->setToolTip(loading ? QStringLiteral("Starts by itself when the download is done")
+                             : state == VersionStore::State::Missing ? QStringLiteral("Download Minecraft %1 and start it").arg(id)
+                                                                      : QStringLiteral("Save settings and start ATW Client"));
+}
+
 void MainWindow::resetLaunchButtons() {
 #ifdef ATW_CONFIG_ONLY
     return;
@@ -324,6 +396,14 @@ void MainWindow::launchOrEndProcess() {
     }
     apply();
     config.save();
+    if (versions->state(config.gameVersion) != VersionStore::State::Ready) {
+        // One press is enough: the game starts once it is here.
+        startsWhenHere = config.gameVersion;
+        versions->install(config.gameVersion);
+        tellVersion();
+        return;
+    }
+    showVersions(false);
     if (!startLauncherHandoff())
         return;
     if (config.closeOnLaunch && !launchShow && !showPending) {
@@ -471,13 +551,16 @@ void MainWindow::playShow(const QRect& frameRect) {
     const QRect local = frame->frameRect();
     QImage panel = frame->grab(local).toImage().convertToFormat(QImage::Format_RGB32);
     const QRect button(launchButton->mapTo(frame, QPoint()) - local.topLeft(), launchButton->size());
+    const double pixels = panel.width() / double(local.width());
+    const QRect strip = launchButton->stripRect().translated(button.topLeft());
+    const QImage version = panel.copy(QRectF(strip.x() * pixels, strip.y() * pixels, strip.width() * pixels, strip.height() * pixels).toAlignedRect());
     {
         // The animation draws the button itself, so continue the frame's color behind it.
         QPainter painter(&panel);
         painter.fillRect(button.adjusted(-2, 0, 2, 4), QColor(Color::Body));
         painter.fillRect(QRect(button.left() - 2, button.top(), button.width() + 4, Metrics::HeaderHeight - button.top()), QColor(Color::Frame));
     }
-    launchShow = new LaunchShow(LaunchShow::gameArea(config), {frameRect, button.translated(frameRect.topLeft()), panel}, config.gameVersion);
+    launchShow = new LaunchShow(LaunchShow::gameArea(config), {frameRect, button.translated(frameRect.topLeft()), panel, version}, config.gameVersion);
     // This window stays where it is, unseen, and is there again behind the game.
     connect(launchShow, &LaunchShow::covered, this, [this]() { setWindowOpacity(0); });
     connect(launchShow, &LaunchShow::finished, this, [this]() {
@@ -539,9 +622,12 @@ void MainWindow::apply() {
 }
 
 void MainWindow::load() {
+    // A version that is not in this package any more falls back to 1.8.9.
+    config.gameVersion = GameVersions::find(config.gameVersion).id;
     for(ConfigurationPage* page : pages){
         page->load();
     }
+    tellVersion();
 }
 
 
