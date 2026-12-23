@@ -85,6 +85,22 @@
    "needs": [
     "sodium"
    ]
+  },
+  {
+   "id": "continuity",
+   "name": "Continuity",
+   "file": "continuity-3.0.1+26.3.jar",
+   "url": "https://cdn.modrinth.com/data/1IjD5062/versions/Jt2sCWTQ/continuity-3.0.1%2B26.3.jar",
+   "sha512": "1ec1e3b2f73c26b19445d664822a8936e9076f4d8855a2ed5fac19786daa8da42da8fdc9526c4a53c227a82819a87ad8e73d5b4fc003f6519c50454c33014f04",
+   "size": 1002033
+  },
+  {
+   "id": "entity_texture_features",
+   "name": "[ETF] Entity Texture Features",
+   "file": "entity_texture_features-7.2.10-26.4-fabric.jar",
+   "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/LHoVj4ck/entity_texture_features-7.2.10-26.4-fabric.jar",
+   "sha512": "171b86ef79768d5f7dda4aeae78770ce9fb9ce8f66bb2cd29f8b683e1c3ef2a6f6eb0b12d82c4b43653978631acbcdfbf4c7c3d64a5bc838ee55b646452dd140",
+   "size": 831071
   }
  ],
  "26.4": [
@@ -200,6 +216,22 @@
    "needs": [
     "sodium"
    ]
+  },
+  {
+   "id": "continuity",
+   "name": "Continuity",
+   "file": "continuity-3.0.1+26.3.jar",
+   "url": "https://cdn.modrinth.com/data/1IjD5062/versions/Jt2sCWTQ/continuity-3.0.1%2B26.3.jar",
+   "sha512": "1ec1e3b2f73c26b19445d664822a8936e9076f4d8855a2ed5fac19786daa8da42da8fdc9526c4a53c227a82819a87ad8e73d5b4fc003f6519c50454c33014f04",
+   "size": 1002033
+  },
+  {
+   "id": "entity_texture_features",
+   "name": "[ETF] Entity Texture Features",
+   "file": "entity_texture_features-7.2.11-26.4-fabric.jar",
+   "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/swntgaHk/entity_texture_features-7.2.11-26.4-fabric.jar",
+   "sha512": "459b3cf4ee0f6ed93cefc679da5c5fd0a11f8d9282f51f6bd377c9a44fc46647ac2d452798241bfd8ee4bdce0b86ef936d59d9cff8e43906529bfc64afad5ed8",
+   "size": 835529
   }
  ],
  "26.3": [
@@ -315,6 +347,22 @@
    "needs": [
     "sodium"
    ]
+  },
+  {
+   "id": "continuity",
+   "name": "Continuity",
+   "file": "continuity-3.0.1+26.3.jar",
+   "url": "https://cdn.modrinth.com/data/1IjD5062/versions/Jt2sCWTQ/continuity-3.0.1%2B26.3.jar",
+   "sha512": "1ec1e3b2f73c26b19445d664822a8936e9076f4d8855a2ed5fac19786daa8da42da8fdc9526c4a53c227a82819a87ad8e73d5b4fc003f6519c50454c33014f04",
+   "size": 1002033
+  },
+  {
+   "id": "entity_texture_features",
+   "name": "[ETF] Entity Texture Features",
+   "file": "entity_texture_features-7.2.11-26.3-fabric.jar",
+   "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/Zr5HBjAL/entity_texture_features-7.2.11-26.3-fabric.jar",
+   "sha512": "ad825bb72fd86fe5832566bd7f44cead94974c8dc4e0e5606775a46ed4d80660e55c3769b9bb19817278ef2f7fbd40c883aefb06d9b3208751b10cb3bb24114a",
+   "size": 830537
   }
  ],
  "26.2": [
@@ -419,6 +467,22 @@
    "needs": [
     "sodium"
    ]
+  },
+  {
+   "id": "continuity",
+   "name": "Continuity",
+   "file": "continuity-3.0.1+26.2.jar",
+   "url": "https://cdn.modrinth.com/data/1IjD5062/versions/mgUN5Xz2/continuity-3.0.1%2B26.2.jar",
+   "sha512": "3436b39fcdddce87f8eda0f35095067477636df2667195df3cb8eae2d002d3ff8ac44de97332668ee50e13ad91be5c532cbc6121878f1e6c904c98c1c9c67c0b",
+   "size": 1040013
+  },
+  {
+   "id": "entity_texture_features",
+   "name": "[ETF] Entity Texture Features",
+   "file": "entity_texture_features-7.2.11-26.2-fabric.jar",
+   "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/CxBQGKxA/entity_texture_features-7.2.11-26.2-fabric.jar",
+   "sha512": "4ee04e79f716f2d98d3719273e56d1a21029c408ef0e0b164fdc45e420fd66cf617fbafd4cf36b4c4187f82e3336455881e4ea3e9a2eea4d7c5261dd1944a0ab",
+   "size": 830470
   }
  ],
  "26.1.2": [
@@ -493,6 +557,14 @@
    "url": "https://cdn.modrinth.com/data/Ps1zyz6x/versions/gYbHVCz8/ScalableLux-0.2.0%2Bfabric.2b63825-all.jar",
    "sha512": "48565a4d8a1cbd623f0044086d971f2c0cf1c40e1d0b6636a61d41512f4c1c1ddff35879d9dba24b088a670ee254e2d5842d13a30b6d76df23706fa94ea4a58b",
    "size": 183504
+  },
+  {
+   "id": "entity_texture_features",
+   "name": "[ETF] Entity Texture Features",
+   "file": "entity_texture_features-7.2.11-26.1-fabric.jar",
+   "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/BZMbgmhV/entity_texture_features-7.2.11-26.1-fabric.jar",
+   "sha512": "dc53b2ff6438402f500162a9899886f26f805f4687108da9dbb0d86046aa9cffc87135dcbaa3f325a13e5f9d48cef10e867af7ab71ce1a986fbe5d3484a90ede",
+   "size": 833933
   }
  ],
  "26.1.1": [
@@ -608,6 +680,14 @@
    "needs": [
     "sodium"
    ]
+  },
+  {
+   "id": "entity_texture_features",
+   "name": "[ETF] Entity Texture Features",
+   "file": "entity_texture_features-7.2.11-26.1-fabric.jar",
+   "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/BZMbgmhV/entity_texture_features-7.2.11-26.1-fabric.jar",
+   "sha512": "dc53b2ff6438402f500162a9899886f26f805f4687108da9dbb0d86046aa9cffc87135dcbaa3f325a13e5f9d48cef10e867af7ab71ce1a986fbe5d3484a90ede",
+   "size": 833933
   }
  ],
  "26.1": [
@@ -723,6 +803,14 @@
    "needs": [
     "sodium"
    ]
+  },
+  {
+   "id": "entity_texture_features",
+   "name": "[ETF] Entity Texture Features",
+   "file": "entity_texture_features-7.2.11-26.1-fabric.jar",
+   "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/BZMbgmhV/entity_texture_features-7.2.11-26.1-fabric.jar",
+   "sha512": "dc53b2ff6438402f500162a9899886f26f805f4687108da9dbb0d86046aa9cffc87135dcbaa3f325a13e5f9d48cef10e867af7ab71ce1a986fbe5d3484a90ede",
+   "size": 833933
   }
  ],
  "1.21.11": [
@@ -838,6 +926,22 @@
    "needs": [
     "sodium"
    ]
+  },
+  {
+   "id": "continuity",
+   "name": "Continuity",
+   "file": "continuity-3.0.1-beta.1+1.21.11.jar",
+   "url": "https://cdn.modrinth.com/data/1IjD5062/versions/mX1iknM1/continuity-3.0.1-beta.1%2B1.21.11.jar",
+   "sha512": "b092e95668bf5e32d531842d920e99f865213eaf3e7c26759b51e5a95ef2702c2c0485bba6d8adf4543e8d71680d5a05fad68e94159e8e507033b516b736eb60",
+   "size": 997125
+  },
+  {
+   "id": "entity_texture_features",
+   "name": "[ETF] Entity Texture Features",
+   "file": "entity_texture_features-7.2.11-1.21.11-fabric.jar",
+   "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/DnMtulv7/entity_texture_features-7.2.11-1.21.11-fabric.jar",
+   "sha512": "375f3d21869bd755484168df6f6b34104289bc4cb7a445a0ec3861323ddd3cc594a282f8f1803790cc00147e0efaab040bf52a9cfd9ee57417dcd71fb6def4e9",
+   "size": 837382
   }
  ],
  "1.21.10": [
@@ -953,6 +1057,14 @@
    "needs": [
     "sodium"
    ]
+  },
+  {
+   "id": "entity_texture_features",
+   "name": "[ETF] Entity Texture Features",
+   "file": "entity_texture_features-7.2.11-1.21.9-fabric.jar",
+   "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/tnQjJdPi/entity_texture_features-7.2.11-1.21.9-fabric.jar",
+   "sha512": "4fe83b95f9fd18bc999b9edd358a113ec4fdbaa935455f463d8e8518c197565cc33fa55bba0a039a547740f41c58e5b0eaedaed2904ef6d163e52b56a42930da",
+   "size": 836993
   }
  ],
  "1.21.9": [
@@ -1068,6 +1180,14 @@
    "needs": [
     "sodium"
    ]
+  },
+  {
+   "id": "entity_texture_features",
+   "name": "[ETF] Entity Texture Features",
+   "file": "entity_texture_features-7.2.11-1.21.9-fabric.jar",
+   "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/tnQjJdPi/entity_texture_features-7.2.11-1.21.9-fabric.jar",
+   "sha512": "4fe83b95f9fd18bc999b9edd358a113ec4fdbaa935455f463d8e8518c197565cc33fa55bba0a039a547740f41c58e5b0eaedaed2904ef6d163e52b56a42930da",
+   "size": 836993
   }
  ],
  "1.21.8": [
@@ -1183,6 +1303,22 @@
    "needs": [
     "sodium"
    ]
+  },
+  {
+   "id": "continuity",
+   "name": "Continuity",
+   "file": "continuity-3.0.1-beta.1+1.21.6.jar",
+   "url": "https://cdn.modrinth.com/data/1IjD5062/versions/m0cvWhzT/continuity-3.0.1-beta.1%2B1.21.6.jar",
+   "sha512": "95b1a4529d8e4a7154dc82294e4733d629aef1025a2ecaa48f04f4976e02e8e15ac0b2a35b56762e07f51dbebe59dce12e4b40d0291924e70490f91e1a67daed",
+   "size": 994756
+  },
+  {
+   "id": "entity_texture_features",
+   "name": "[ETF] Entity Texture Features",
+   "file": "entity_texture_features-7.2.11-1.21.6-fabric.jar",
+   "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/l0vT66q9/entity_texture_features-7.2.11-1.21.6-fabric.jar",
+   "sha512": "14d0d645bd26d63de336cf933ac433e3434f22e1f086975b3aea9ee312a0f7a9505be76a040ffaf4928a53a7d6eb4295549468192e15ca9256b8e8aa4fcb68da",
+   "size": 832721
   }
  ],
  "1.21.7": [
@@ -1298,6 +1434,22 @@
    "needs": [
     "sodium"
    ]
+  },
+  {
+   "id": "continuity",
+   "name": "Continuity",
+   "file": "continuity-3.0.1-beta.1+1.21.6.jar",
+   "url": "https://cdn.modrinth.com/data/1IjD5062/versions/m0cvWhzT/continuity-3.0.1-beta.1%2B1.21.6.jar",
+   "sha512": "95b1a4529d8e4a7154dc82294e4733d629aef1025a2ecaa48f04f4976e02e8e15ac0b2a35b56762e07f51dbebe59dce12e4b40d0291924e70490f91e1a67daed",
+   "size": 994756
+  },
+  {
+   "id": "entity_texture_features",
+   "name": "[ETF] Entity Texture Features",
+   "file": "entity_texture_features-7.2.11-1.21.6-fabric.jar",
+   "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/l0vT66q9/entity_texture_features-7.2.11-1.21.6-fabric.jar",
+   "sha512": "14d0d645bd26d63de336cf933ac433e3434f22e1f086975b3aea9ee312a0f7a9505be76a040ffaf4928a53a7d6eb4295549468192e15ca9256b8e8aa4fcb68da",
+   "size": 832721
   }
  ],
  "1.21.6": [
@@ -1413,6 +1565,22 @@
    "needs": [
     "sodium"
    ]
+  },
+  {
+   "id": "continuity",
+   "name": "Continuity",
+   "file": "continuity-3.0.1-beta.1+1.21.6.jar",
+   "url": "https://cdn.modrinth.com/data/1IjD5062/versions/m0cvWhzT/continuity-3.0.1-beta.1%2B1.21.6.jar",
+   "sha512": "95b1a4529d8e4a7154dc82294e4733d629aef1025a2ecaa48f04f4976e02e8e15ac0b2a35b56762e07f51dbebe59dce12e4b40d0291924e70490f91e1a67daed",
+   "size": 994756
+  },
+  {
+   "id": "entity_texture_features",
+   "name": "[ETF] Entity Texture Features",
+   "file": "entity_texture_features-7.2.11-1.21.6-fabric.jar",
+   "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/l0vT66q9/entity_texture_features-7.2.11-1.21.6-fabric.jar",
+   "sha512": "14d0d645bd26d63de336cf933ac433e3434f22e1f086975b3aea9ee312a0f7a9505be76a040ffaf4928a53a7d6eb4295549468192e15ca9256b8e8aa4fcb68da",
+   "size": 832721
   }
  ],
  "1.21.5": [
@@ -1517,6 +1685,22 @@
    "needs": [
     "sodium"
    ]
+  },
+  {
+   "id": "continuity",
+   "name": "Continuity",
+   "file": "continuity-3.0.1-test.4+1.21.5.jar",
+   "url": "https://cdn.modrinth.com/data/1IjD5062/versions/kravz06U/continuity-3.0.1-test.4%2B1.21.5.jar",
+   "sha512": "fdbf9c3d685e6facf8a023fc0883813f0936e530b9d5a9be3d09b769f548f7ddb560f9554677c1f8036996f0503a21af5d5c7794b28afce9215d5edb8c738650",
+   "size": 996045
+  },
+  {
+   "id": "entity_texture_features",
+   "name": "[ETF] Entity Texture Features",
+   "file": "entity_texture_features-7.2.11-1.21.5-fabric.jar",
+   "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/j2AU23ZU/entity_texture_features-7.2.11-1.21.5-fabric.jar",
+   "sha512": "77801ad58a37370da608ebee6ab8b471d8872af5d21f0b769a940615336cef035ca9c268c46bad3226c4e31162ee21169a89c5561057474e368374fcd6dd87dc",
+   "size": 835591
   }
  ],
  "1.21.4": [
@@ -1621,6 +1805,22 @@
    "needs": [
     "sodium"
    ]
+  },
+  {
+   "id": "continuity",
+   "name": "Continuity",
+   "file": "continuity-3.0.0+1.21.4.jar",
+   "url": "https://cdn.modrinth.com/data/1IjD5062/versions/esC1Vejm/continuity-3.0.0%2B1.21.4.jar",
+   "sha512": "1f8102be0e545b3a19aba8b63942a2e98ccce7b714d40f33471da77633015491b7cc7e86d2d5adc7a361f7586f1e30e7e5e591deca2d7ebacd9e7e97055c8cca",
+   "size": 1001061
+  },
+  {
+   "id": "entity_texture_features",
+   "name": "[ETF] Entity Texture Features",
+   "file": "entity_texture_features-7.2.11-1.21.4-fabric.jar",
+   "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/AC3kCkBK/entity_texture_features-7.2.11-1.21.4-fabric.jar",
+   "sha512": "570b47d4289d186104c5af41d5180978a685c768a39ffd6774fe468393ec94ca9cdb466b5e316bdf724c7b5c1449b55b14d2cd1c33303c18e4dae9eef5e0c674",
+   "size": 836484
   }
  ],
  "1.21.3": [
@@ -1706,6 +1906,22 @@
    "url": "https://cdn.modrinth.com/data/Ps1zyz6x/versions/DUpB8IQV/ScalableLux-0.1.1%2Bfabric.452731d-all.jar",
    "sha512": "2f985e3bcca07eea0771ab5a88eca433460510f11af0efdfa01d2ffeb5f8628b3a12100ec50db2d2aa9567dd11684e027d9442be16f7e658ce5946706d9e4f6b",
    "size": 139068
+  },
+  {
+   "id": "continuity",
+   "name": "Continuity",
+   "file": "continuity-3.0.0+1.21.3.jar",
+   "url": "https://cdn.modrinth.com/data/1IjD5062/versions/kwuHTVHC/continuity-3.0.0%2B1.21.3.jar",
+   "sha512": "34f8817512e5294843f0cc97faf50c6bf5bfbeed614010fa944bf3a97e33b3b7ffc5cb553d9b9f1c435cc23819d35744ff6cb86b293530d58f4711c2145c97dc",
+   "size": 1003345
+  },
+  {
+   "id": "entity_texture_features",
+   "name": "[ETF] Entity Texture Features",
+   "file": "entity_texture_features-7.2.11-1.21.3-fabric.jar",
+   "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/KvMENDdS/entity_texture_features-7.2.11-1.21.3-fabric.jar",
+   "sha512": "566fa6ca4317bd7127d8994d9e182c358321414b0caf77c738ccc096c57cf34ab1a17bf8c13a1067d11d3795c4a21998f1999070a20b1a97f705704d02117194",
+   "size": 832610
   }
  ],
  "1.21.1": [
@@ -1821,6 +2037,22 @@
    "needs": [
     "sodium"
    ]
+  },
+  {
+   "id": "continuity",
+   "name": "Continuity",
+   "file": "continuity-3.0.0+1.21.jar",
+   "url": "https://cdn.modrinth.com/data/1IjD5062/versions/kSPJ4hQv/continuity-3.0.0%2B1.21.jar",
+   "sha512": "3601ddb50f19142c087d32525bc0afcfb5f49a2e7477b6645a98ec191218739fdf3c6ac95cd298e826eb34fc533af43bb0e78c64e51292866ecabade4d14b13a",
+   "size": 1014044
+  },
+  {
+   "id": "entity_texture_features",
+   "name": "[ETF] Entity Texture Features",
+   "file": "entity_texture_features-7.2.11-1.21-fabric.jar",
+   "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/O5yHc5yn/entity_texture_features-7.2.11-1.21-fabric.jar",
+   "sha512": "c10165e8cf4476739c5f46bb166059a5656e16858fa288ffcd44480d3daa12182c751591a5458b137157b8e655de95f3dbb486ea1388703773f747c087f24ed0",
+   "size": 830397
   }
  ],
  "1.21": [
@@ -1925,6 +2157,22 @@
    "needs": [
     "sodium"
    ]
+  },
+  {
+   "id": "continuity",
+   "name": "Continuity",
+   "file": "continuity-3.0.0+1.21.jar",
+   "url": "https://cdn.modrinth.com/data/1IjD5062/versions/kSPJ4hQv/continuity-3.0.0%2B1.21.jar",
+   "sha512": "3601ddb50f19142c087d32525bc0afcfb5f49a2e7477b6645a98ec191218739fdf3c6ac95cd298e826eb34fc533af43bb0e78c64e51292866ecabade4d14b13a",
+   "size": 1014044
+  },
+  {
+   "id": "entity_texture_features",
+   "name": "[ETF] Entity Texture Features",
+   "file": "entity_texture_features-7.2.11-1.21-fabric.jar",
+   "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/O5yHc5yn/entity_texture_features-7.2.11-1.21-fabric.jar",
+   "sha512": "c10165e8cf4476739c5f46bb166059a5656e16858fa288ffcd44480d3daa12182c751591a5458b137157b8e655de95f3dbb486ea1388703773f747c087f24ed0",
+   "size": 830397
   }
  ],
  "1.20.6": [
@@ -2029,6 +2277,33 @@
    "needs": [
     "sodium"
    ]
+  },
+  {
+   "id": "indium",
+   "name": "Indium",
+   "file": "indium-1.0.36+mc1.20.1.jar",
+   "url": "https://cdn.modrinth.com/data/Orvt0mRa/versions/nQHYSjxO/indium-1.0.36%2Bmc1.20.1.jar",
+   "sha512": "7c5a1851f1fc08ae69318e151d07151fabba6cda2a24616c9251e1a4e5b969453e88b97d60f926271d60e3511bfc6fa05a64a108466efb7f29bec4519547e0c9",
+   "size": 105382,
+   "needs": [
+    "sodium"
+   ]
+  },
+  {
+   "id": "continuity",
+   "name": "Continuity",
+   "file": "continuity-3.0.0+1.20.5.jar",
+   "url": "https://cdn.modrinth.com/data/1IjD5062/versions/RXCRb59j/continuity-3.0.0%2B1.20.5.jar",
+   "sha512": "99083b1289674aa8b5862112f15babfd061457268b2e225626423c732e9565c07423b8da3c3180d8039ac1b3504b320df38136cff1c3f5527752490baba76bfe",
+   "size": 1016116
+  },
+  {
+   "id": "entity_texture_features",
+   "name": "[ETF] Entity Texture Features",
+   "file": "entity_texture_features_1.20.6-fabric-7.0.13.jar",
+   "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/75G4gPTM/entity_texture_features_1.20.6-fabric-7.0.13.jar",
+   "sha512": "5d261360e7168443bacbad1596ce9daa2c1e1c7f75eb0831317f0811f5043045ceeda4ba95046bc924d370c28817cdc8b628824eb7a77944df957ae4ea67117c",
+   "size": 730253
   }
  ],
  "1.20.5": [
@@ -2130,6 +2405,33 @@
    "url": "https://cdn.modrinth.com/data/YL57xq9U/versions/BvVRER1H/iris-1.7.0%2Bmc1.20.6.jar",
    "sha512": "c283688d678128a1e3fe809b27f0fc96487740d004c5e1e88a5d364b6e6c269a1f7f75333e1e2e3754910f8b3ff5ba1d6853f0958e57dca9c942425b3913868d",
    "size": 2698708
+  },
+  {
+   "id": "indium",
+   "name": "Indium",
+   "file": "indium-1.0.31+mc1.20.4.jar",
+   "url": "https://cdn.modrinth.com/data/Orvt0mRa/versions/VlLxDisa/indium-1.0.31%2Bmc1.20.4.jar",
+   "sha512": "27b4a73ca990742e27eee4348553c86c96c19fddcd0763892029f67ddbde42dc03c0ac21230403ae6b4ce4da315d0d49f582d3daab413b9ea84fd6d172ee7c4f",
+   "size": 105350,
+   "needs": [
+    "sodium"
+   ]
+  },
+  {
+   "id": "continuity",
+   "name": "Continuity",
+   "file": "continuity-3.0.0+1.20.5.jar",
+   "url": "https://cdn.modrinth.com/data/1IjD5062/versions/RXCRb59j/continuity-3.0.0%2B1.20.5.jar",
+   "sha512": "99083b1289674aa8b5862112f15babfd061457268b2e225626423c732e9565c07423b8da3c3180d8039ac1b3504b320df38136cff1c3f5527752490baba76bfe",
+   "size": 1016116
+  },
+  {
+   "id": "entity_texture_features",
+   "name": "[ETF] Entity Texture Features",
+   "file": "entity_texture_features_fabric_1.20.6-6.2.jar",
+   "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/jjvbFZGl/entity_texture_features_fabric_1.20.6-6.2.jar",
+   "sha512": "fbad7438419ed129a93884b1f10ada11208c33e7a92137ad15a11157430105c95345e162c210da5e612304fca39f3786d7bedd6dcdf288a5134f12a51f97bc8a",
+   "size": 606880
   }
  ],
  "1.20.4": [
@@ -2242,6 +2544,33 @@
    "needs": [
     "sodium"
    ]
+  },
+  {
+   "id": "indium",
+   "name": "Indium",
+   "file": "indium-1.0.31+mc1.20.4.jar",
+   "url": "https://cdn.modrinth.com/data/Orvt0mRa/versions/VlLxDisa/indium-1.0.31%2Bmc1.20.4.jar",
+   "sha512": "27b4a73ca990742e27eee4348553c86c96c19fddcd0763892029f67ddbde42dc03c0ac21230403ae6b4ce4da315d0d49f582d3daab413b9ea84fd6d172ee7c4f",
+   "size": 105350,
+   "needs": [
+    "sodium"
+   ]
+  },
+  {
+   "id": "continuity",
+   "name": "Continuity",
+   "file": "continuity-3.0.0+1.20.2.jar",
+   "url": "https://cdn.modrinth.com/data/1IjD5062/versions/WMwDkIY8/continuity-3.0.0%2B1.20.2.jar",
+   "sha512": "99e5e88a6bdbed440d6971a2718f2178efb7f7c1b1e2bf7166f2d7a7edf4f659683c7f9105a90b77b16fd4bc67e4b6330bf5a6e3e7befc5235eb9cd937d174c3",
+   "size": 1016209
+  },
+  {
+   "id": "entity_texture_features",
+   "name": "[ETF] Entity Texture Features",
+   "file": "entity_texture_features_1.20.4-fabric-7.0.13.jar",
+   "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/9eG22ftJ/entity_texture_features_1.20.4-fabric-7.0.13.jar",
+   "sha512": "b5160dd9d9c862a1db57670705e593a14611fd59969e5985f852636a04bc4219be3a83fba44d1a9b06ba5a3693597b2a9c906d49a7a129696710a15d66ae2c0b",
+   "size": 735687
   }
  ],
  "1.20.3": [
@@ -2338,6 +2667,33 @@
    "needs": [
     "sodium"
    ]
+  },
+  {
+   "id": "indium",
+   "name": "Indium",
+   "file": "indium-1.0.31+mc1.20.4.jar",
+   "url": "https://cdn.modrinth.com/data/Orvt0mRa/versions/VlLxDisa/indium-1.0.31%2Bmc1.20.4.jar",
+   "sha512": "27b4a73ca990742e27eee4348553c86c96c19fddcd0763892029f67ddbde42dc03c0ac21230403ae6b4ce4da315d0d49f582d3daab413b9ea84fd6d172ee7c4f",
+   "size": 105350,
+   "needs": [
+    "sodium"
+   ]
+  },
+  {
+   "id": "continuity",
+   "name": "Continuity",
+   "file": "continuity-3.0.0+1.20.2.jar",
+   "url": "https://cdn.modrinth.com/data/1IjD5062/versions/WMwDkIY8/continuity-3.0.0%2B1.20.2.jar",
+   "sha512": "99e5e88a6bdbed440d6971a2718f2178efb7f7c1b1e2bf7166f2d7a7edf4f659683c7f9105a90b77b16fd4bc67e4b6330bf5a6e3e7befc5235eb9cd937d174c3",
+   "size": 1016209
+  },
+  {
+   "id": "entity_texture_features",
+   "name": "[ETF] Entity Texture Features",
+   "file": "entity_texture_features_fabric_1.20.4-6.2.jar",
+   "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/kANF8gon/entity_texture_features_fabric_1.20.4-6.2.jar",
+   "sha512": "8e42491e0b84ea46748050453a94c47e6278aa3aeaecedd8c5a5695b50d16b811542ce0261d250efe1b20dfd6691d6ab9f1f3a2e258d60666a59eeee34e5527c",
+   "size": 606898
   }
  ],
  "1.20.2": [
@@ -2450,6 +2806,33 @@
    "needs": [
     "sodium"
    ]
+  },
+  {
+   "id": "indium",
+   "name": "Indium",
+   "file": "indium-1.0.28+mc1.20.4.jar",
+   "url": "https://cdn.modrinth.com/data/Orvt0mRa/versions/tD2IqHXC/indium-1.0.28%2Bmc1.20.4.jar",
+   "sha512": "cdd8395b5c91fac0a4f3d6d7b94dee44dc6b585e86dbc8dce47945b1a5738fdb0b6a571a28ba47ef06a451b2fe45a28dffe6d55a7212d3dd38c73b2c4fd56231",
+   "size": 104806,
+   "needs": [
+    "sodium"
+   ]
+  },
+  {
+   "id": "continuity",
+   "name": "Continuity",
+   "file": "continuity-3.0.0+1.20.2.jar",
+   "url": "https://cdn.modrinth.com/data/1IjD5062/versions/WMwDkIY8/continuity-3.0.0%2B1.20.2.jar",
+   "sha512": "99e5e88a6bdbed440d6971a2718f2178efb7f7c1b1e2bf7166f2d7a7edf4f659683c7f9105a90b77b16fd4bc67e4b6330bf5a6e3e7befc5235eb9cd937d174c3",
+   "size": 1016209
+  },
+  {
+   "id": "entity_texture_features",
+   "name": "[ETF] Entity Texture Features",
+   "file": "entity_texture_features_1.20.2-fabric-7.0.13.jar",
+   "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/M3FeS4AR/entity_texture_features_1.20.2-fabric-7.0.13.jar",
+   "sha512": "9db0e71bc1640f8f56f5b0d797a1a582dcab2bfe23025e094d5debd535605ba5c6bfc1017eb1ed035226c01f698ceda7af022996e78b305e035db28e9c12e010",
+   "size": 733617
   }
  ],
  "1.20.1": [
@@ -2562,6 +2945,33 @@
    "needs": [
     "sodium"
    ]
+  },
+  {
+   "id": "indium",
+   "name": "Indium",
+   "file": "indium-1.0.36+mc1.20.1.jar",
+   "url": "https://cdn.modrinth.com/data/Orvt0mRa/versions/nQHYSjxO/indium-1.0.36%2Bmc1.20.1.jar",
+   "sha512": "7c5a1851f1fc08ae69318e151d07151fabba6cda2a24616c9251e1a4e5b969453e88b97d60f926271d60e3511bfc6fa05a64a108466efb7f29bec4519547e0c9",
+   "size": 105382,
+   "needs": [
+    "sodium"
+   ]
+  },
+  {
+   "id": "continuity",
+   "name": "Continuity",
+   "file": "continuity-3.0.0+1.20.1.jar",
+   "url": "https://cdn.modrinth.com/data/1IjD5062/versions/qGTDcjHM/continuity-3.0.0%2B1.20.1.jar",
+   "sha512": "7205cae3c534fd5d5328a9659146911381c06e54da995aabd11745ad72def5bd5120b7cb792fab2e8dcaa4670c23bdba21079b8f6da94152cfc6ea4b415edcbf",
+   "size": 1016063
+  },
+  {
+   "id": "entity_texture_features",
+   "name": "[ETF] Entity Texture Features",
+   "file": "entity_texture_features-7.2.11-1.20.1-fabric.jar",
+   "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/gMgPmOYX/entity_texture_features-7.2.11-1.20.1-fabric.jar",
+   "sha512": "0aaf3255fba195e5adde210cfc8daece0de6b2d75f0003bcc96a3f46408ef5e6f6e6364e52cecfc891ee84c854a11edfb25322a6614794f3f539c874ca162304",
+   "size": 838336
   }
  ],
  "1.20": [
@@ -2663,6 +3073,33 @@
    "url": "https://cdn.modrinth.com/data/YL57xq9U/versions/URWeWMAt/iris-mc1.20-1.6.4.jar",
    "sha512": "8ec8e79543367c6a34f3686063ce1fd73fb0fd2fa25b8ac575fa941ecd8d65df9634649fcdb602791c7ce2ea47f098937ab4e7e323787f2815eac74e736741ba",
    "size": 2368109
+  },
+  {
+   "id": "indium",
+   "name": "Indium",
+   "file": "indium-1.0.18+mc1.20.jar",
+   "url": "https://cdn.modrinth.com/data/Orvt0mRa/versions/WTH3T2cR/indium-1.0.18%2Bmc1.20.jar",
+   "sha512": "e2430d2598e4ee82f355924499741998712a81e16ea0e068a7e85d2307f047aa5a4e7e3632d983920654dc513abd2f4e79ff346619b09ec04be99da2a91b7c78",
+   "size": 115031,
+   "needs": [
+    "sodium"
+   ]
+  },
+  {
+   "id": "continuity",
+   "name": "Continuity",
+   "file": "continuity-3.0.0-beta.2+1.20.jar",
+   "url": "https://cdn.modrinth.com/data/1IjD5062/versions/ImUFj5Gl/continuity-3.0.0-beta.2%2B1.20.jar",
+   "sha512": "516ace2e6f11ee8a7559d4519350cf00743d17ad6170c18886f9cd45c89900e86a6cd4e0ba67877657387d0a91704b6e57584a228d5c74889f6e84fd38857f5d",
+   "size": 1143994
+  },
+  {
+   "id": "entity_texture_features",
+   "name": "[ETF] Entity Texture Features",
+   "file": "entity_texture_features-7.2.11-1.20.1-fabric.jar",
+   "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/gMgPmOYX/entity_texture_features-7.2.11-1.20.1-fabric.jar",
+   "sha512": "0aaf3255fba195e5adde210cfc8daece0de6b2d75f0003bcc96a3f46408ef5e6f6e6364e52cecfc891ee84c854a11edfb25322a6614794f3f539c874ca162304",
+   "size": 838336
   }
  ],
  "1.19.4": [
@@ -2769,6 +3206,33 @@
    "url": "https://cdn.modrinth.com/data/YL57xq9U/versions/wN6PuLPa/iris-mc1.19.4-1.6.11.jar",
    "sha512": "21ccce28b7db38abc8cd04ff34b0f039dd2091a484327c5d131b4c0ae42af04ece749f39bdb042e272fc69d5cce99ba8336291410f4aac2d460b51ae133588e1",
    "size": 2400809
+  },
+  {
+   "id": "indium",
+   "name": "Indium",
+   "file": "indium-1.0.19+mc1.19.4.jar",
+   "url": "https://cdn.modrinth.com/data/Orvt0mRa/versions/oYQsfz9e/indium-1.0.19%2Bmc1.19.4.jar",
+   "sha512": "676e217ba05ff49c3e8d5d801f7c157b5b988eb21a44694d5c72a279dcdfe30933f57639a66d9f49b9b10c26edb288e8aa212ba27d4bd9abe0212c52b2e9b193",
+   "size": 104841,
+   "needs": [
+    "sodium"
+   ]
+  },
+  {
+   "id": "continuity",
+   "name": "Continuity",
+   "file": "continuity-3.0.0+1.19.4.jar",
+   "url": "https://cdn.modrinth.com/data/1IjD5062/versions/kHdjiepB/continuity-3.0.0%2B1.19.4.jar",
+   "sha512": "7d86c790aa0b93a39a2849c8437c38e79489df3c249c40527003b4eaf2d30690084c44d96eb36bc924412a9de874b24899fd49cbb584f79c776e477e20539244",
+   "size": 1022767
+  },
+  {
+   "id": "entity_texture_features",
+   "name": "[ETF] Entity Texture Features",
+   "file": "entity_texture_features_fabric_1.19.4-6.0.1.jar",
+   "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/ItQYro3P/entity_texture_features_fabric_1.19.4-6.0.1.jar",
+   "sha512": "c9342b5e330f2d527f4e6f7f204d6b47d327ae0efe20c4c781fc188f4d804f7e560715a63fee7e3469be9059a76700e384cb4b1f891590034f69d5c563270c8f",
+   "size": 517237
   }
  ],
  "1.19.3": [
@@ -2867,6 +3331,33 @@
    "url": "https://cdn.modrinth.com/data/YL57xq9U/versions/ExtC2pRY/iris-mc1.19.3-1.5.2.jar",
    "sha512": "240765b6911e5295e4a8a772d29767a3b2292614516fb3c9c0b981aec568c3d9fbd462dfbc992acd13cff7bb177bc5418843de3d2c783b63f3d37292a6066037",
    "size": 2290376
+  },
+  {
+   "id": "indium",
+   "name": "Indium",
+   "file": "indium-1.0.14+mc1.19.3.jar",
+   "url": "https://cdn.modrinth.com/data/Orvt0mRa/versions/U94NcDpV/indium-1.0.14%2Bmc1.19.3.jar",
+   "sha512": "3117387a555bd196138ca07b47922ac4fb4aac4e7d8aca86b003859485900f7d215ea2ca050febe1e05fab3ad7784a680fb5f67aa7e1a3330b80cf36db50af91",
+   "size": 113706,
+   "needs": [
+    "sodium"
+   ]
+  },
+  {
+   "id": "continuity",
+   "name": "Continuity",
+   "file": "continuity-3.0.0+1.19.3.jar",
+   "url": "https://cdn.modrinth.com/data/1IjD5062/versions/mvRzsvHc/continuity-3.0.0%2B1.19.3.jar",
+   "sha512": "8206e3b3d2a38db7676bc41b6e9dfdaf9725d6087589af1623b4decf0f4cbfc9b4aba5b571284e4cf7ef62f979af9e440fa4e6d3e980499db0f689ff03cc7506",
+   "size": 1022720
+  },
+  {
+   "id": "entity_texture_features",
+   "name": "[ETF] Entity Texture Features",
+   "file": "entity_texture_features_fabric_1.19.3-4.5.1.jar",
+   "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/59Fqhpg2/entity_texture_features_fabric_1.19.3-4.5.1.jar",
+   "sha512": "09d459d6fbf369a49ced41ae3ce19f2c2b531ac16a95ff8707dac9656c4d7e53aa523c39a49d58f46aaa67b939ec1e40e8245c6bc88818f91cb3671c35379a1d",
+   "size": 454925
   }
  ],
  "1.19.2": [
@@ -2973,6 +3464,33 @@
    "url": "https://cdn.modrinth.com/data/YL57xq9U/versions/LgOJIpIS/iris-mc1.19.2-1.6.11.jar",
    "sha512": "f1161019af53e49ee06697e1b214567395550984f6481056c6804879242fcc36b5d0b0490258e3f4f1c46cc55d063253881070aa45656e3368e61a96a3c1cd85",
    "size": 2852109
+  },
+  {
+   "id": "indium",
+   "name": "Indium",
+   "file": "indium-1.0.9+mc1.19.2.jar",
+   "url": "https://cdn.modrinth.com/data/Orvt0mRa/versions/yTfou6df/indium-1.0.9%2Bmc1.19.2.jar",
+   "sha512": "037ffe399b279f7d4d823769035da1879fa9925a1b8d959f1dd04ad6c1ed7186d61a6a5234b0c1d653dd8fcb3f1e2ecf106758149c3f20c518e1af66e729333a",
+   "size": 118642,
+   "needs": [
+    "sodium"
+   ]
+  },
+  {
+   "id": "continuity",
+   "name": "Continuity",
+   "file": "continuity-2.0.2+1.19.jar",
+   "url": "https://cdn.modrinth.com/data/1IjD5062/versions/Ql3Ho9eR/continuity-2.0.2%2B1.19.jar",
+   "sha512": "99693423eed317d82298735b71b2f43d94ccc3dcdfcce39c4b629c3691053eca1322e1fa9bcca0135195dcaefbc946b4cee2d4caec1bbf3745527bad38592c01",
+   "size": 1137578
+  },
+  {
+   "id": "entity_texture_features",
+   "name": "[ETF] Entity Texture Features",
+   "file": "entity_texture_features_fabric_1.19.2-6.0.1.jar",
+   "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/Hek1NTiF/entity_texture_features_fabric_1.19.2-6.0.1.jar",
+   "sha512": "3861d93a5d61e8e6803662dfca8356e9fa1e23fe00e6ca5467b7d76d3d65fa4e5fc99e8603b11a82fa4029c361bd0b2621c0309eae253f955a2764b3ab988c3a",
+   "size": 518266
   }
  ],
  "1.18.2": [
@@ -3071,6 +3589,33 @@
    "url": "https://cdn.modrinth.com/data/YL57xq9U/versions/ogIRhnAJ/iris-mc1.18.2-1.6.11.jar",
    "sha512": "643d91c4639f4e7ff01dea5987e1e1b194d705518eb72f50ea2c000cc1a11c79abe45b9b39e805d43eb3f32987e57e90171ff825916626b8ef28c2f06647726e",
    "size": 2846872
+  },
+  {
+   "id": "indium",
+   "name": "Indium",
+   "file": "indium-1.0.7+mc1.18.2.jar",
+   "url": "https://cdn.modrinth.com/data/Orvt0mRa/versions/1.0.7%2Bmc1.18.2/indium-1.0.7%2Bmc1.18.2.jar",
+   "sha512": "cdd32ac79e7cb423af95dbd618c383a9e240e84f53eeb02029f679142e4b980e39c7db8190a2cdb542c23067d56c6b7d29bc21204709028ee5538a659f7cf95f",
+   "size": 118746,
+   "needs": [
+    "sodium"
+   ]
+  },
+  {
+   "id": "continuity",
+   "name": "Continuity",
+   "file": "continuity-2.0.2+1.18.2.jar",
+   "url": "https://cdn.modrinth.com/data/1IjD5062/versions/YEKdScFW/continuity-2.0.2%2B1.18.2.jar",
+   "sha512": "6ffa8af218faf2936869beb2cb0ec7baa6661b9d97c1c9dda55adc49a3d919fc6e9e143c1f61ebc94d505b4fffcce9089b1d5c4e55e62d2b2caed0a803fb591a",
+   "size": 1137319
+  },
+  {
+   "id": "entity_texture_features",
+   "name": "[ETF] Entity Texture Features",
+   "file": "entity_texture_features_fabric_1.18.2-6.0.1.jar",
+   "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/MbHYReOp/entity_texture_features_fabric_1.18.2-6.0.1.jar",
+   "sha512": "a98a831922a340d39de30d7bd96bff2fae195881352a8a7691f58838ecf5d18f66ceb2a55d128aad9e636d1b8b0dfc8ea0002d305bc4b8af6fa797470ce010ee",
+   "size": 515143
   }
  ],
  "1.17.1": [
@@ -3137,6 +3682,33 @@
    "url": "https://cdn.modrinth.com/data/YL57xq9U/versions/pkGrlTNQ/iris-mc1.17.1-1.2.7.jar",
    "sha512": "2232db173d9a67b367b9673ff1bf86b3b2ab8444755d3847b5df20dbb2b15ceec339eac4e9b1bbb760bdd5063930cc90bfefd9cadc4ce84c93509752c193f7ce",
    "size": 1597800
+  },
+  {
+   "id": "indium",
+   "name": "Indium",
+   "file": "indium-1.0.1+mc1.17.1.jar",
+   "url": "https://cdn.modrinth.com/data/Orvt0mRa/versions/1.0.1%2Bmc1.17.1/indium-1.0.1%2Bmc1.17.1.jar",
+   "sha512": "d0aabd5ac37911aba79cda17dff9caecb21253e76e19dbf3b72a43f45e1c2ef4083a8ee15bfc57852842afdb12e10a6481032943315ab698e96fb3d238285e51",
+   "size": 110384,
+   "needs": [
+    "sodium"
+   ]
+  },
+  {
+   "id": "continuity",
+   "name": "Continuity",
+   "file": "continuity-1.1.0+1.17.jar",
+   "url": "https://cdn.modrinth.com/data/1IjD5062/versions/1.1.0%2B1.17/continuity-1.1.0%2B1.17.jar",
+   "sha512": "a90fb69e0f56d489b3b8a6471f16042e5ecf6533fb6340feedc47a690599a5c60817cd15d3a549b94dc63368eced48f77e47d5186c960b46ac1ecfe808021739",
+   "size": 1101717
+  },
+  {
+   "id": "entity_texture_features",
+   "name": "[ETF] Entity Texture Features",
+   "file": "entity_texture_features_fabric_1.17.1-4.3.1.jar",
+   "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/a4YzsmzU/entity_texture_features_fabric_1.17.1-4.3.1.jar",
+   "sha512": "30f383661e4209dfd6bbc9e94aed1441b5e1ac0d59086dbfbb5bbb1150e866c6bb5f87dba6230c8122e1afa0a951a1c5d948af00e65ece0c4b5cca9564ddb0ed",
+   "size": 397467
   }
  ],
  "1.16.5": [
@@ -3211,6 +3783,14 @@
    "url": "https://cdn.modrinth.com/data/YL57xq9U/versions/1turazSM/iris-mc1.16.5-1.4.5.jar",
    "sha512": "3afd274ead540ef266d033751c8deb0780b0034ba33798ae248bdc45f773e47db153d405c9cd2356d29ae3da3d0cb558d2f0cae41f72463e750a45706005c74b",
    "size": 2557920
+  },
+  {
+   "id": "entity_texture_features",
+   "name": "[ETF] Entity Texture Features",
+   "file": "entity_texture_features_fabric_1.16.5-4.3.1.jar",
+   "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/CMYwvsPh/entity_texture_features_fabric_1.16.5-4.3.1.jar",
+   "sha512": "5eb8d9ea87409c3a943c4fd97fa49d38b7a161ee9f49bf5b556b0c2e31d1be3c5ac2c82becd03f72ba416c772dce71634236bba3a598c4366f963ec35d8e936c",
+   "size": 392856
   }
  ]
 }

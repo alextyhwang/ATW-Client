@@ -122,6 +122,21 @@ and every settings page. Measuring them is separate work. None of them needs a c
 | More Culling, which needs Cloth Config | no build | yes | no build |
 | Phosphor (in place of ScalableLux; the two exclude each other), LazyDFU | | | yes |
 
+Measured on December 22, 2026, on one PC with nothing else open (1920x1080, 16 chunks, average of two runs, FPS / 1% low; the
+last column is the default set with the ATW pack, connected glass and random mobs):
+
+| | Lunar alone | Sodium alone | Default set |
+| --- | --- | --- | --- |
+| 26.4.1 looking around | 2331 / 626 | 2924 / 839 | 2785 / 911 |
+| 26.4.1 80 players and 40 mobs | 721 / 327 | 977 / 378 | 1073 / 433 |
+| 1.21.11 looking around | 1146 / 345 | 1945 / 585 | 2172 / 537 |
+| 1.21.11 80 players and 40 mobs | 595 / 199 | 699 / 225 | 1042 / 333 |
+| 1.16.5 looking around | 826 / 291 | 1334 / 461 | 1321 / 461 |
+| 1.16.5 80 players and 40 mobs | 184 / 68 | 260 / 157 | 322 / 132 |
+
+Neither the pack, nor glass and mobs, nor Entity Culling made a difference beyond the noise of about 10 percent. Entity Culling
+has nothing to hide in these open scenes. A forgotten game in the background halved every number once: `tasklist` first.
+
 Particle Core works too, but is off the list: 11 MB with its two libraries, and nobody has measured a gain yet.
 
 - Outlines win over culling at the game's own two questions, not in any mod: `EntityCullMixin` answers after Sodium

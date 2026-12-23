@@ -18,3 +18,8 @@ better-block-entities
 # particle-core works everywhere we tried it, but stays out until it is measured to help: with Kotlin and
 # Fzzy Config it is 11 MB for one 140 KB mod, and it moves particles to other threads.
 iris
+# Connected glass and random mobs of the ATW pack and of others, for free: no difference in FPS on 26.4.1, 1.21.11 and 1.16.5
+# (December 2026). Indium lets older Sodium draw what Continuity needs.
+indium !1.16.5
+continuity
+entitytexturefeatures
