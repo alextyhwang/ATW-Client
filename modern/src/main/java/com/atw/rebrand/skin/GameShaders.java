@@ -86,7 +86,7 @@ final class GameShaders implements ShaderEngine {
     @Override public boolean playing() { return inWorld() && Mc.screen() == null && Mc.mc().isWindowActive(); }
 
     @Override public int fps() {
-        //#if MC >= 11900
+        //#if MC >= 11903
         return Mc.mc().getFps();
         //#else
         try { return Integer.parseInt(Mc.mc().fpsString.split(" ")[0]); }

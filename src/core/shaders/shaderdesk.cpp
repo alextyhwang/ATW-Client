@@ -12,7 +12,7 @@
 
 namespace {
 constexpr int kSilentMs = 15000;    // no byte for this long means no internet
-constexpr int kComfortable = 60;    // below this many frames per second the page offers something lighter
+constexpr int kComfortable = 50;    // below this many frames per second the page offers something lighter
 
 QString pictureOf(const QString& look) {
     const QString path = FS::combinePaths(FS::getPackageRoot(), QStringLiteral("branding/looks"), look + QStringLiteral(".jpg"));
@@ -21,9 +21,10 @@ QString pictureOf(const QString& look) {
 
 QString weightWords(ShaderLook::Weight weight) {
     switch (weight) {
-    case ShaderLook::Weight::Light: return QStringLiteral("Light");
-    case ShaderLook::Weight::Medium: return QStringLiteral("Medium");
-    case ShaderLook::Weight::Heavy: return QStringLiteral("Heavy");
+    // Not Low, Medium and High: those are a look's own settings.
+    case ShaderLook::Weight::Light: return QStringLiteral("Fast");
+    case ShaderLook::Weight::Medium: return QStringLiteral("Slower");
+    case ShaderLook::Weight::Heavy: return QStringLiteral("Slowest");
     }
     return {};
 }
@@ -132,7 +133,7 @@ QString ShaderDesk::status() const {
         return said;
     return active.isEmpty() ? QStringLiteral("A look costs frames. Off brings them back.")
          : inGame && fps > 0 ? QStringLiteral("%1 runs at %2 FPS here.").arg(nameOf(active)).arg(fps)
-                             : QString();
+         : hasLevels() ? QStringLiteral("Low is the fastest, High the prettiest.") : QString();
 }
 
 ShaderOffer ShaderDesk::offer() const {
