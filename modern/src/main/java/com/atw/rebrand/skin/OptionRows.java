@@ -36,6 +36,9 @@ final class OptionRows {
         /** Null for our own settings. */
         Option option;
         ModList.Row own;
+        /** A button of ours: its words and what it does. */
+        String label;
+        Runnable press;
 
         boolean on() { return option != null ? option.on() : (Boolean) own.get.get(); }
 
@@ -51,7 +54,10 @@ final class OptionRows {
     private static final Scroll SCROLL = new Scroll();
     private static final Set<String> UNFOLDED = new HashSet<>();
     private static TextBox search = new TextBox(), words = new TextBox();
-    private static String title, about, key;
+    private static String title, key, icon, state;
+    private static ModAbout about;
+    /** Goes straight to the settings once the page knows where they are. */
+    private static boolean toSettings;
     private static List<Row> fixed;
     private static LunarMods.Mod mod;
     /** The row waiting for a key or being typed in, the open color, and the slider in the hand. */
@@ -81,17 +87,28 @@ final class OptionRows {
         return rows;
     }
 
-    static void open(String name, String about, List<Row> rows) {
-        close();
-        title = name;
-        OptionRows.about = about;
-        fixed = rows;
+    static Row press(String name, String label, Runnable press) {
+        Row row = new Line();
+        row.kind = Kind.BUTTON;
+        row.name = name;
+        row.label = label;
+        row.press = press;
+        return row;
     }
 
-    static void open(LunarMods.Mod from) {
+    /** The words of a mod with its settings below them. settings goes straight to those. */
+    static void open(String name, String icon, String state, ModAbout about, List<Row> rows, boolean settings) {
         close();
-        title = from.name;
-        about = "";
+        title = name;
+        OptionRows.icon = icon;
+        OptionRows.state = state;
+        OptionRows.about = about;
+        fixed = rows;
+        toSettings = settings;
+    }
+
+    static void open(LunarMods.Mod from, String icon, String state, ModAbout about, boolean settings) {
+        open(from.name, icon, state, about, null, settings);
         mod = from;
         key = from.id;
     }
@@ -101,7 +118,6 @@ final class OptionRows {
         if (name.equals(key) && embedded) return;
         close();
         title = "";
-        about = "";
         key = name;
         embedded = true;
     }
@@ -109,6 +125,8 @@ final class OptionRows {
     static void close() {
         finish();
         title = key = null;
+        about = null;
+        toSettings = false;
         fixed = null;
         mod = null;
         picking = sliding = null;
@@ -265,36 +283,40 @@ final class OptionRows {
 
     static void draw() {
         Page.area(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.BOTTOM - ModsWindow.TOP, button -> finish());
-        if (!embedded) bar();
         String wanted = search.text().trim().toLowerCase(Locale.ROOT);
         List<Row> rows = rows(wanted);
-        List<String> notes = new ArrayList<>();
-        for (String line : about.split("\n")) if (!line.isBlank()) notes.addAll(Page.wrap(line, 17, 1014));
-        float total = notes.isEmpty() ? 4 : 23 * notes.size() + 6;
+        // Whoever searches wants the settings.
+        boolean told = about != null && wanted.isEmpty();
+        float above = told ? about.height() : -GAP, total = above + 4;
         for (Row row : rows) total += GAP + height(row);
+        // Lunar's settings take a moment to arrive; until then there is no place to go to.
+        if (toSettings && !rows.isEmpty()) { SCROLL.jump(above + GAP); toSettings = false; }
         SCROLL.measure(total, 378);
+        if (!embedded) bar(told && !rows.isEmpty() ? above + GAP : 0);
         Page.clip(ModsWindow.LEFT, 256, ModsWindow.WIDTH, 378);
         float y = 256 - SCROLL.at();
-        for (int i = 0; i < notes.size(); i++) Page.text(notes.get(i), 213, y + 3 + 23 * i, 17, Surface.QUIET);
-        if (!notes.isEmpty()) y += 23 * notes.size() + 2 + GAP;
+        if (told) about.draw(icon, state, y);
+        y += above + GAP;
         for (Row row : rows) {
             if (y < 634 && y + height(row) > 256) row(row, y);
             y += height(row) + GAP;
         }
         Page.unclip();
         SCROLL.bar(1256, 256, 378);
-        if (rows.isEmpty()) {
+        if (rows.isEmpty() && !told) {
             String none = fixed == null && LunarMods.options(key) == null ? "Loading..." : !wanted.isEmpty() ? "No matching settings" : "Nothing to set up";
             Page.text(none, 720 - Page.width(none, 24) / 2, 420, 24, Surface.TEXT);
         }
         if (!Mouse.isButtonDown(0)) sliding = null;
     }
 
-    private static void bar() {
+    /** settings is where they start on the page, or 0 when there is nothing to go to. */
+    private static void bar(float settings) {
         Page.rect(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, 70, 0xFF1B1B1E);
         Page.icon(Icon.LEFT, 200, 184, 42, 20, "All mods", button -> { Sounds.play("click"); close(); });
         Page.text(title, 252, 194.5f, 21, Surface.TEXT);
-        searchField(900, 270);
+        if (settings > 0) ModAbout.jump(SCROLL, settings, 872);
+        if (fixed == null || !fixed.isEmpty()) searchField(900, 270);
     }
 
     static void searchField(float x, float room) {
@@ -325,7 +347,7 @@ final class OptionRows {
             case COLOR -> color(row, left, y);
             case KEY -> key(row, y);
             case TEXT -> text(row, y);
-            case BUTTON -> button(row, y, "Do it", () -> row.option.press());
+            case BUTTON -> row.press != null ? button(row, y, row.label, row.press) : button(row, y, "Do it", () -> row.option.press());
             default -> button(row, y, "In Lunar's menu", Bridge::openLunar);
         };
         if (row.option != null && row.kind != Kind.SWITCH && row.kind != Kind.BUTTON && row.kind != Kind.LUNAR && !row.option.plain) {

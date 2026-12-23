@@ -134,6 +134,44 @@ final class Pages {
     }
 
     /** Every card of the Mods page with its switch, by its place in the picture. */
+    /** Every card of the Mods page, whoever made the mod. */
+    private static List<Object> modCards() throws Exception {
+        Class<?> page = Class.forName("com.atw.rebrand.skin.ModsPage");
+        call(page, null, "collect", new Class<?>[0]);
+        List<Object> cards = new java.util.ArrayList<>();
+        for (String list : new String[] {"OWN", "YOURS", "LUNAR"}) cards.addAll((List<?>) field(page, null, list));
+        return cards;
+    }
+
+    /** Opens the page of a mod as a click on its card does, or straight at its settings. */
+    static boolean mod(String name, boolean settings) throws Exception {
+        for (Object card : modCards()) if (name.equals(field(card.getClass(), card, "name"))) {
+            Method open = card.getClass().getDeclaredMethod("open", boolean.class);
+            open.setAccessible(true);
+            open.invoke(card, settings);
+            return true;
+        }
+        return false;
+    }
+
+    /** Cards that have no words of ours. */
+    static String words() throws Exception {
+        StringBuilder out = new StringBuilder();
+        int all = 0;
+        for (Object card : modCards()) {
+            all++;
+            Object about = field(card.getClass(), card, "about");
+            if (!(Boolean) field(about.getClass(), about, "ours")) out.append(" | ").append(field(card.getClass(), card, "id")).append(" = ").append(field(card.getClass(), card, "name")).append(": ").append(field(about.getClass(), about, "line"));
+        }
+        return "cards=" + all + " without words:" + out;
+    }
+
+    static String list() {
+        StringBuilder out = new StringBuilder();
+        for (LunarMods.Mod mod : LunarMods.all()) out.append(mod.id.toLowerCase()).append(' ');
+        return out.toString();
+    }
+
     static String cards(String wanted) throws Exception {
         StringBuilder out = new StringBuilder();
         int all = 0, switches = 0, on = 0;

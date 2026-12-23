@@ -259,6 +259,13 @@ QLabel#setupBody {
 QLabel#modName {
     color: #E7EDF9;
 }
+QLabel#modText {
+    color: #BFBFBF;
+    font-size: 16px;
+}
+QScrollArea#modAbout, QWidget#modAboutPage {
+    background: transparent;
+}
 QLabel#modNotice {
     color: #E8B65C;
     font-size: 16px;

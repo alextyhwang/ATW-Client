@@ -15,6 +15,9 @@ final class AtwModPage {
     private static final Scroll SCROLL = new Scroll();
     private static final Set<Setting> UNFOLDED = new HashSet<>();
     private static AtwMod mod;
+    private static ModAbout about;
+    /** Goes straight to the settings once the page knows where they are. */
+    private static boolean toSettings;
     private static TextBox search, secret;
     /** The key row waiting for a key, or the secret being typed. */
     private static Setting editing;
@@ -23,9 +26,11 @@ final class AtwModPage {
 
     static boolean shown() { return mod != null; }
 
-    static void open(AtwMod chosen) {
+    static void open(AtwMod chosen, ModAbout words, boolean settings) {
         close();
         mod = chosen;
+        about = words;
+        toSettings = settings;
         search = new TextBox();
         secret = new TextBox();
         for (Setting setting : mod.settings) setting.forget();
@@ -78,26 +83,27 @@ final class AtwModPage {
 
     static void draw() {
         Page.area(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.BOTTOM - ModsWindow.TOP, then(button -> {}));
-        bar();
         String wanted = search.text().trim().toLowerCase(Locale.ROOT);
         List<Setting> rows = rows(mod, wanted, UNFOLDED);
-        List<String> about = new ArrayList<>(Page.wrap(mod.about, 17, 1014));
-        if (!mod.switchable()) about.addAll(Page.wrap("Always on, because the client relies on it.", 17, 1014));
-        float total = 23 * about.size() + 2 + 4;
+        // Whoever searches wants the settings.
+        float words = wanted.isEmpty() ? about.height() : -OptionsPage.GAP, total = words + 4;
         for (Setting row : rows) total += OptionsPage.GAP + height(row);
+        if (toSettings) SCROLL.jump(words + OptionsPage.GAP);
+        toSettings = false;
         SCROLL.measure(total, 378);
+        bar(wanted.isEmpty() ? words + OptionsPage.GAP : 0);
         Page.clip(ModsWindow.LEFT, 256, ModsWindow.WIDTH, 378);
         float y = 256 - SCROLL.at();
-        for (int i = 0; i < about.size(); i++) Page.text(about.get(i), 213, y + 3 + 23 * i, 17, Surface.QUIET);
-        y += 23 * about.size() + 2 + OptionsPage.GAP;
+        if (wanted.isEmpty()) about.draw(mod.id, mod.switchable() ? "" : "Always on, because the client relies on it", y);
+        y += words + OptionsPage.GAP;
         for (Setting row : rows) {
             if (y < 634 && y + height(row) > 256) row(row, y);
             y += height(row) + OptionsPage.GAP;
         }
         Page.unclip();
         SCROLL.bar(1256, 256, 378);
-        if (rows.isEmpty()) {
-            String none = mod.settings.isEmpty() ? "Nothing to set up" : "No matching settings";
+        if (rows.isEmpty() && !wanted.isEmpty()) {
+            String none = "No matching settings";
             Page.text(none, 720 - Page.width(none, 24) / 2, 420, 24, Surface.TEXT);
         }
     }
@@ -122,12 +128,14 @@ final class AtwModPage {
         return rows;
     }
 
-    private static void bar() {
+    /** settings is where they start on the page, or 0 when they are all there is. */
+    private static void bar(float settings) {
         Page.rect(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, 70, 0xFF1B1B1E);
         Page.icon(Icon.LEFT, 200, 184, 42, 20, "All mods", button -> close());
         Page.text(mod.name, 252, 194.5f, 21, Surface.TEXT);
         if (mod.settings.isEmpty()) return;
         Page.icon(Icon.RESET, 1191, 184, 42, 20, "Reset to defaults", then(button -> { for (Setting setting : mod.settings) if (setting.resettable()) setting.reset(); }));
+        if (settings > 0) ModAbout.jump(SCROLL, settings, 872);
         ModsWindow.searchIcon(900);
         Page.area(894, 180, 278, 50, then(button -> search.focus(true)));
         if (search.text().isEmpty() && !search.focused()) Page.text("Search options...", 934, 194, 21, 0xFFACACB7);

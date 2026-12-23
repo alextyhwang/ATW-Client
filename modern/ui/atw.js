@@ -20,7 +20,7 @@
   };
   const slim = (o) => ({ id: o.id, name: o.name, text: o.description, type: o.type, value: o.value, def: o.default, plain: o.isDefault, hidden: o.isHidden, min: o.min, max: o.max, kind: o.value_type, round: o.roundTo,
     choices: o.choices && o.choices.slice(0, 200).map((c) => ({ id: c.id, name: c.name })), clash: o.clashesWith && o.clashesWith.length > 0, children: (o.children || []).map(slim) });
-  const card = (m) => ({ id: m.id, name: m.name, on: m.enabled, allowed: m.allowed, tags: m.categories, words: m.aliases, children: (m.children || []).map(card) });
+  const card = (m) => ({ id: m.id, name: m.name, text: m.description, on: m.enabled, allowed: m.allowed, tags: m.categories, words: m.aliases, children: (m.children || []).map(card) });
   const mods = async () => tell('mods', JSON.parse(await lunar.requestPayload('mods', '')).details.map(card));
   const options = async (key, fresh) => {
     const all = await settings(fresh);

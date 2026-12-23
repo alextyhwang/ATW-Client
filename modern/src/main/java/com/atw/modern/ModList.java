@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-/** Every ATW mod with its settings on this version. */
+/** Every ATW mod with its settings on this version. What each does is written in res/mod-texts.json under its id. */
 public final class ModList {
     public static final class Row {
         public final String name;
@@ -42,14 +42,15 @@ public final class ModList {
     }
 
     public static final class Mod {
-        public final String name, about, off;
+        public final String id, name, off;
         public final List<Row> rows = new ArrayList<>();
         private final List<Part> parts = new ArrayList<>();
         private final List<Row> was = new ArrayList<>();
 
-        Mod(String name, String about, String off) {
+        /** off says why there is nothing to switch here, or is null. */
+        Mod(String id, String name, String off) {
+            this.id = id;
             this.name = name;
-            this.about = about;
             this.off = off;
         }
 
@@ -124,7 +125,7 @@ public final class ModList {
 
     static {
         Config c = Config.get();
-        ALL.add(new Mod("Overlay", "Minimap, outlines through walls, projectile paths, the closest hit point and Bed Wars base alerts.", null)
+        ALL.add(new Mod("atw-overlay", "Overlay", null)
                 .flip("Minimap", Part.MINIMAP, () -> c.minimap, v -> c.minimap = v)
                 .choice("Map style", "3D shows buildings from an angle. Flat looks straight down.", List.of("3D", "Flat"), () -> c.map3d ? 0 : 1, v -> c.map3d = v == 0)
                 .choice("Map zoom", "Automatic moves closer when players are near. Starts on automatic each time.", List.of("Automatic", "Closest", "Close", "Normal", "Far"),
@@ -143,18 +144,18 @@ public final class ModList {
                 .key("Zoom in", () -> c.keyZoomIn, v -> c.keyZoomIn = v)
                 .key("Zoom out", () -> c.keyZoomOut, v -> c.keyZoomOut = v)
                 .key("Reset zoom", () -> c.keyZoomReset, v -> c.keyZoomReset = v));
-        ALL.add(new Mod("Level Head", "Hypixel levels and Bed Wars stats above players. Needs your Hypixel API key: /levelhead apikey <key>.", null)
+        ALL.add(new Mod("atw-levelhead", "Level Head", null)
                 .flip("Show above players", Part.LEVEL_HEAD, () -> Atw.tags.enabled(), v -> Atw.tags.enabled(v)));
-        ALL.add(new Mod("Safe Walk", "Stops you at edges without sneaking. Starts off on each launch.", null)
+        ALL.add(new Mod("atw-safe-walk", "Safe Walk", null)
                 .flip("Safe Walk", Part.SAFE_WALK, () -> c.safeWalk, v -> c.safeWalk = v)
                 .key("Key", () -> c.keySafeWalk, v -> c.keySafeWalk = v));
-        ALL.add(new Mod("No Hit Delay", "Removes the short wait after a missed click. The attack cooldown of 1.9 and newer stays: the server decides it.", null)
+        ALL.add(new Mod("nohitdelay", "No Hit Delay", null)
                 .flip("No Hit Delay", () -> c.noHitDelay, v -> c.noHitDelay = v));
-        ALL.add(new Mod("Raw Input", "Reads the mouse without Windows' acceleration.",
+        ALL.add(new Mod("rawinput", "Raw Input",
                 "Built into Minecraft since 1.13: Options, Controls, Mouse Settings, Raw Input."));
-        ALL.add(new Mod("Render Boost", "Speeds up how 1.8.9 draws names, particles and ground.",
+        ALL.add(new Mod("atw-render-boost", "Render Boost",
                 "It rewrites 1.8.9's renderer, which this version no longer has."));
-        ALL.add(new Mod("Audio Follow", "Moves the sound to a new speaker or headset.",
+        ALL.add(new Mod("atw-audio-follow", "Audio Follow",
                 //#if MC >= 11800
                 "Built into Minecraft since 1.18: sound follows the Windows default device."));
                 //#else

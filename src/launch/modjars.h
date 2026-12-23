@@ -18,7 +18,7 @@ class ModJars {
 public:
     struct Mod {
         QString file;           // "sodium.jar"
-        QString id, name;       // name is the plain one of res/fabric-mods.json where there is one
+        QString id, name;       // name is the plain one of res/mod-texts.json where there is one
         bool ours = false;      // ATW's own and Fabric API: never switched off
         bool speed = false;     // picked by this package
         bool library = false;   // other mods need it, it does nothing by itself

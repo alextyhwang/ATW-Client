@@ -23,7 +23,8 @@ public final class LunarMods {
     private static final long SETTLE = 500_000_000L;
 
     public static final class Mod {
-        public String id, name;
+        /** text is Lunar's own description, or empty. */
+        public String id, name, text;
         public boolean allowed;
         public final List<String> tags = new ArrayList<>(), words = new ArrayList<>();
         public final List<Mod> children = new ArrayList<>();
@@ -227,6 +228,7 @@ public final class LunarMods {
         Mod m = new Mod();
         m.id = o.get("id").getAsString();
         m.name = o.has("name") && !o.get("name").isJsonNull() ? o.get("name").getAsString() : m.id;
+        m.text = text(o, "text");
         m.on = o.has("on") && o.get("on").getAsBoolean();
         m.allowed = !o.has("allowed") || o.get("allowed").getAsBoolean();
         words(o, "tags", m.tags);

@@ -29,6 +29,7 @@
 #include "config/accentsetting.h"
 #include "core/mods/weavemods.h"
 #include "core/look/scenes.h"
+#include "core/mods/modtexts.h"
 #include "core/packs/packselection.h"
 #include "core/shaders/shaderfiles.h"
 #include "core/versions/gameversions.h"
@@ -856,6 +857,8 @@ bool OfflineLauncher::launch() {
         args << "-Datw.scene=" + scene;
     if (!Scenes::shaders().isEmpty())
         args << "-Datw.shaders=" + Scenes::shaders();
+    if (!ModTexts::pictures().isEmpty())
+        args << "-Datw.mods=" + ModTexts::pictures();
     if (!showFolder.isEmpty())
         args << "-Datw.show=" + showFolder;
     if (reducedMotion)

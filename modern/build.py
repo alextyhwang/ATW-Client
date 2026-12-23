@@ -20,7 +20,7 @@ SHARED = [LEVELHEAD / "com/atw/levelhead" / n for n in (
     "config/LevelHeadConfig.java", "data/LevelheadProvider.java", "data/LevelTag.java", "data/HttpJsonClient.java", "data/BedwarsPlayerStats.java",
     "data/BedwarsFetchResult.java", "data/BedwarsStatFormatter.java", "data/HypixelBedwarsProvider.java")] + [REBRAND / n for n in (
     "hook/LunarNames.java", "look/Account.java", "look/Body.java", "look/Look.java", "look/LookException.java", "look/Problem.java", "look/Profile.java", "look/ProfileApi.java",
-    "look/RecentSkins.java", "look/SkinImage.java", "skin/Icon.java", "skin/LauncherLink.java", "skin/LookPage.java", "skin/PackLink.java", "skin/PacksPage.java", "skin/Page.java", "skin/Pictures.java", "skin/Reveal.java",
+    "look/RecentSkins.java", "look/SkinImage.java", "skin/Icon.java", "skin/LauncherLink.java", "skin/LookPage.java", "skin/ModAbout.java", "skin/ModCard.java", "skin/PackLink.java", "skin/PacksPage.java", "skin/Page.java", "skin/Pictures.java", "skin/Reveal.java",
     "skin/Scroll.java", "skin/ShaderEngine.java", "skin/ShaderLink.java", "skin/ShaderPictures.java", "skin/ShaderPreview.java",
     "skin/Shaders.java", "skin/ShadersPage.java", "skin/ShaderTry.java", "skin/Surface.java", "skin/Theme.java", "skin/Type.java", "skin/Wordmark.java")] + sorted((OVERLAY / "java/com/atw/optimalzone/map").glob("*.java"))
 # Needed to compile our copy of Mod Menu's API, but only Mod Menu itself brings it to the game.
@@ -91,7 +91,7 @@ def look(out):
     with zipfile.ZipFile(out / "ATW-look.jar", "w", zipfile.ZIP_DEFLATED) as jar:
         jar.writestr("fabric.mod.json", json.dumps({"schemaVersion": 1, "id": "atw-look", "version": "0.1.0", "name": "ATW Client look", "environment": "client"}, indent=1))
         jar.write(res / "fonts/Minecraft.ttf", "atw-rebrand/Minecraft.ttf")
-        jar.write(res / "fabric-mods.json", "atw-rebrand/fabric-mods.json")
+        jar.write(res / "mod-texts.json", "atw-rebrand/mod-texts.json")
         for path in sorted((res / "menu").glob("*.jpg")):
             jar.write(path, "atw-rebrand/menu/" + path.name)
         for path in sorted((res / "mod-icons").glob("*.png")):

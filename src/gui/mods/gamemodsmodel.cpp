@@ -1,11 +1,7 @@
 #include "gamemodsmodel.h"
 
 #include <QApplication>
-#include <QFile>
 #include <QHash>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPixmap>
@@ -18,16 +14,9 @@ using namespace Atw::Core;
 namespace {
 constexpr int kIcon = 48, kEdge = 4, kGap = 12;     // the 24 px sprites, doubled
 
-struct Words { QString name, about; };
-
-// Names and lines for the mods we ship. The game's Mods page reads the same file.
-Words words(const QString& id) {
-    static const QJsonObject all = [] {
-        QFile file(QStringLiteral(":/res/fabric-mods.json"));
-        return file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).object() : QJsonObject();
-    }();
-    const QJsonArray found = all[id].toArray();
-    return {found.at(0).toString(), found.at(1).toString()};
+// Names and lines for the mods we ship. The game's Mods page has the same.
+ModTexts::Text words(const QString& id) {
+    return ModTexts::find(ModTexts::Group::Fabric, id, false);
 }
 
 QPixmap icon(const QString& id) {
@@ -45,8 +34,8 @@ QString nameOf(const GameMods::Entry& mod) {
 }
 
 QString aboutOf(const GameMods::Entry& mod) {
-    const QString about = words(mod.id).about;
-    return mod.speed ? about : about.isEmpty() ? QStringLiteral("Added by you") : QStringLiteral("Added by you. ") + about;
+    const QString line = words(mod.id).line;
+    return line.isEmpty() ? QStringLiteral("Added by you") : line;
 }
 
 QRect switchIn(const QRect& row) {
@@ -87,6 +76,15 @@ QVariant GameModsModel::data(const QModelIndex& index, int role) const {
             return mod.on ? Qt::Checked : Qt::Unchecked;
     }
     return {};
+}
+
+ModTexts::Text GameModsModel::text(int row) const {
+    const GameMods::Entry& mod = mods[row];
+    ModTexts::Text text = words(mod.id);
+    if (!text.name.isEmpty())
+        return text;
+    const QString own = GameMods::description(folder, mod.file);
+    return {mod.name, QStringLiteral("Added by you"), {{QStringLiteral("What it does"), own.isEmpty() ? QStringLiteral("Its author wrote no description.") : own}}, {}};
 }
 
 bool GameModsModel::setData(const QModelIndex& index, const QVariant& value, int role) {
@@ -136,14 +134,18 @@ void GameModRow::paint(QPainter* painter, const QStyleOptionViewItem& given, con
     painter->restore();
 }
 
+bool GameModRow::onSwitch(const QRect& row, const QPoint& point) {
+    return switchIn(row).adjusted(-kGap, -kGap, kEdge, kGap).contains(point);
+}
+
 bool GameModRow::editorEvent(QEvent* event, QAbstractItemModel* model, const QStyleOptionViewItem& option, const QModelIndex& index) {
     switch (event->type()) {
         case QEvent::MouseButtonPress:
         case QEvent::MouseButtonDblClick:
         case QEvent::MouseButtonRelease: {
             const QMouseEvent* mouse = static_cast<QMouseEvent*>(event);
-            if (mouse->button() != Qt::LeftButton || !switchIn(option.rect).adjusted(-kGap, -kGap, kEdge, kGap).contains(mouse->position().toPoint()))
-                return false;
+            if (mouse->button() != Qt::LeftButton || !onSwitch(option.rect, mouse->position().toPoint()))
+                return false;   // a click beside the switch opens the page of the mod
             if (event->type() == QEvent::MouseButtonRelease)
                 return model->setData(index, index.data(Qt::CheckStateRole).toInt() == Qt::Checked ? Qt::Unchecked : Qt::Checked, Qt::CheckStateRole);
             return true;

@@ -40,6 +40,9 @@ struct Plan {
 QVector<Entry> list(const GameVersions::Version& version, const QString& folder);
 bool setEnabled(const GameVersions::Version& version, const QString& folder, const QString& file, bool on);
 
+// What a jar says about itself, on or off; empty when it says nothing or is not there.
+QString description(const QString& folder, const QString& file);
+
 // What a start does first: renames what was switched, takes out speed mods this package no longer
 // picks and says what is missing. A copy the player added counts and replaces ours.
 Plan prepare(const GameVersions::Version& version, const QString& folder);
