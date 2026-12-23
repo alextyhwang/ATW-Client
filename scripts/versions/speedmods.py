@@ -5,6 +5,8 @@ python scripts/versions/speedmods.py [--list speedmods.txt] [--cache DIR] [VERSI
 Takes the choices from the list in order. For each it asks Modrinth for a Fabric file made for exactly that
 Minecraft version, the newest release before betas and alphas, and reads what the mod itself says it needs and
 breaks. The first file that fits the mods chosen before it is taken, with the libraries it requires in front of it.
+Sodium often moves on before Iris does. Where the newest Sodium leaves Iris out, the newest one that Iris works with is
+taken instead, if no other mod is lost that way.
 Only names, addresses and hashes are kept: the launcher downloads the files on the first start of a version,
 because their licenses are why they are not in the package. "id" is the mod's own Fabric id, by which the launcher
 recognizes a copy the player added; "needs" are the mods in the list it cannot start without.
@@ -29,6 +31,7 @@ FABRIC_API = "P7dR8mSH"     # every version has it already
 LOADER, EXTRAS = "0.20.1", "0.5.5"  # Fabric loader inside Lunar, December 2026, and the MixinExtras it brings
 RANK = {"release": 0, "beta": 1, "alpha": 2}
 TRIES = 8                   # files looked at per mod and version
+LEADS = {"iris": "sodium"}  # a mod that is worth an older file of another one
 
 
 # ---- Versions as Fabric compares them
@@ -141,11 +144,17 @@ def describe(data):
 
 # ---- Choosing
 
+def ordered(modrinth, project, version):
+    """The files of a mod for a version: releases before betas before alphas, the newest first."""
+    builds = sorted((b for b in modrinth.builds(project) if version in b["game_versions"]), key=lambda b: b["date_published"], reverse=True)
+    return sorted(builds, key=lambda b: RANK[b["version_type"]])
+
+
 class Choice:
     """The mods of one Minecraft version so far."""
 
-    def __init__(self, version, pin, modrinth):
-        self.version, self.modrinth = version, modrinth
+    def __init__(self, version, pin, modrinth, fixed=None):
+        self.version, self.modrinth, self.fixed = version, modrinth, fixed or {}    # fixed: project to the one file to take
         self.there = {"minecraft": version, "java": str(pin["java"]["major"]), "fabricloader": LOADER, "fabric-loader": LOADER, "mixinextras": EXTRAS,
                       "fabric": pin["fabricApi"][0], "fabric-api": pin["fabricApi"][0]}
         self.mods, self.abouts, self.projects = [], [], {}
@@ -173,9 +182,8 @@ class Choice:
             return "unknown to Modrinth"
         if project["id"] in self.projects:
             return None
-        builds = [b for b in self.modrinth.builds(project["id"]) if self.version in b["game_versions"]]
-        builds.sort(key=lambda b: b["date_published"], reverse=True)
-        builds.sort(key=lambda b: RANK[b["version_type"]])
+        fixed = self.fixed.get(project["id"])
+        builds = [fixed] if fixed else ordered(self.modrinth, project["id"], self.version)
         why = "no file"
         for build in builds[:TRIES]:
             before = (dict(self.there), list(self.mods), list(self.abouts), dict(self.projects))
@@ -226,7 +234,22 @@ def choices(text):
 
 
 def pick(version, pin, wanted, modrinth):
-    choice, left = Choice(version, pin, modrinth), []
+    """The mods of one version, and a line for each one left out."""
+    choice, left = choose(version, pin, wanted, modrinth)
+    have = {mod["id"] for mod in choice.mods}
+    for name, other in LEADS.items():
+        if name in choice.projects.values() or other not in choice.projects.values() or not any(name in names and version not in without for names, without in wanted):
+            continue
+        project = modrinth.project(other)["id"]
+        for build in ordered(modrinth, project, version)[:2 * TRIES]:
+            again, out = choose(version, pin, wanted, modrinth, {project: build})
+            if name in again.projects.values() and have <= {mod["id"] for mod in again.mods}:
+                return again.mods, out + [f"the newest {other}: {name} does not work with it"]
+    return choice.mods, left
+
+
+def choose(version, pin, wanted, modrinth, fixed=None):
+    choice, left = Choice(version, pin, modrinth, fixed), []
     for names, without in wanted:
         if version in without:
             left.append(f"{names[0]}: left out by the list")
@@ -239,7 +262,7 @@ def pick(version, pin, wanted, modrinth):
             reasons.append(f"{name}: {why}")
         else:
             left += reasons
-    return choice.mods, left
+    return choice, left
 
 
 def main():

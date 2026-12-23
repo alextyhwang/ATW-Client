@@ -9,14 +9,14 @@ import com.atw.modern.old.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 
 /**
- * The design's window with its five tabs, for everything there is to set up. Packs and Skin are the
+ * The design's window with its six tabs, for everything there is to set up. Packs, Shaders and Skin are the
  * very pages of 1.8.9; Mods and Settings show Lunar's next to ours. Profiles and the places of
  * things on screen are left to Lunar's own editor.
  */
 public final class ModsWindow extends AtwScreen {
     static final float LEFT = 193, WIDTH = 1054, TOP = 170, BOTTOM = 634, DEEP = 713;
-    private static final String[] TABS = {"Mods", "Settings", "Packs", "Skin", "Profiles"};
-    static final int MODS = 0, SETTINGS = 1, PACKS = 2, SKIN = 3, PROFILES = 4;
+    private static final String[] TABS = {"Mods", "Settings", "Packs", "Shaders", "Skin", "Profiles"};
+    static final int MODS = 0, SETTINGS = 1, PACKS = 2, SHADERS = 3, SKIN = 4, PROFILES = 5;
     private int tab;
 
     private ModsWindow(Screen parent, int tab) {
@@ -29,6 +29,7 @@ public final class ModsWindow extends AtwScreen {
         ModsPage.reset();
         SettingsPage.reset();
         PacksPage.reset();
+        ShadersPage.reset();
         LookPage.reset();
         LunarMods.forget();
         Mc.open(new ModsWindow(parent, tab));
@@ -47,12 +48,14 @@ public final class ModsWindow extends AtwScreen {
 
     @Override protected void wheel(int amount) {
         if (tab == PACKS) PacksPage.wheel(amount);
+        else if (tab == SHADERS) ShadersPage.wheel(amount);
         else if (tab == SKIN) LookPage.wheel(amount);
         else if (tab == MODS) ModsPage.wheel(amount);
         else OptionRows.wheel(amount);
     }
 
     @Override protected boolean key(int code) {
+        if (tab == SHADERS) return ShadersPage.key(code);
         if (tab == MODS) return ModsPage.typed();
         if (tab == SETTINGS) return OptionRows.typed();
         if (tab != PACKS || code == ESC) return false;
@@ -67,6 +70,7 @@ public final class ModsWindow extends AtwScreen {
     }
 
     @Override public void close() {
+        if (tab == SHADERS && ShadersPage.back()) return;
         PacksPage.leave();
         super.close();
     }
@@ -75,9 +79,11 @@ public final class ModsWindow extends AtwScreen {
         Paint.open();
         try {
             Page.begin(this);
+            if (tab == SHADERS && ShadersPage.full()) { ShadersPage.draw(); return; }
             Backdrop.window();
             frame();
             if (tab == PACKS) PacksPage.draw();
+            else if (tab == SHADERS) ShadersPage.draw();
             else if (tab == SKIN) LookPage.draw();
             else if (tab == MODS) ModsPage.draw();
             else SettingsPage.draw();
@@ -96,7 +102,7 @@ public final class ModsWindow extends AtwScreen {
         Wordmark.draw("ATW CLIENT", Paint.x(308), Paint.y(124.5f) - Wordmark.height("ATW CLIENT", 230 * s) / 2, 230 * s);
         for (int i = 0; i < TABS.length; i++) {
             int chosen = i;
-            Page.button(TABS[i], 459.5f + 144 * i, 98, 132, 50, Surface.Size.NORMAL, 23, i == tab, TABS[i], button -> choose(chosen));
+            Page.button(TABS[i], 447 + 123 * i, 98, 113, 50, Surface.Size.NORMAL, 21, i == tab, TABS[i], button -> choose(chosen));
         }
         boolean over = Page.area(1204, 101.5f, 43, 43, button -> { Sounds.play("click"); close(); });
         Surface.iconButton(Icon.X, Paint.x(1204), Paint.y(101.5f), 43 * s, 43 * s, 20, Icon.X, over);

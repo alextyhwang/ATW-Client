@@ -55,6 +55,7 @@
         <file>res/mod-icons/continuity.png</file>
         <file>res/mod-icons/entity_texture_features.png</file>
         <file>res/mod-icons/missing.png</file>
+        <file>res/shader-looks.json</file>
         <file>res/fabric-mods.json</file>
         <file>res/icons/log.svg</file>
         <file>res/ui/launch-button/label-launch.svg</file>

@@ -30,6 +30,7 @@
 #include "core/mods/weavemods.h"
 #include "core/look/scenes.h"
 #include "core/packs/packselection.h"
+#include "core/shaders/shaderfiles.h"
 #include "core/versions/gameversions.h"
 #include "util/fs.h"
 #include "util/utils.h"
@@ -839,6 +840,8 @@ bool OfflineLauncher::launch() {
     const QString scene = Scenes::base(QLatin1String(GameVersions::kClassic));
     if (!scene.isEmpty())
         args << "-Datw.scene=" + scene;
+    if (!Scenes::shaders().isEmpty())
+        args << "-Datw.shaders=" + Scenes::shaders();
     if (!showFolder.isEmpty())
         args << "-Datw.show=" + showFolder;
     if (reducedMotion)
@@ -870,6 +873,10 @@ bool OfflineLauncher::launch() {
 
     QString gameDir = config.useCustomMinecraftDir ? config.customMinecraftDir : FS::getMinecraftDirectory();
     PackSelection::applyDefault(gameDir);
+    // The game died with a shader pack last time: this start goes without one.
+    const QString stopped = ShaderFiles(config.gameVersion, gameDir).beforeStart();
+    if (!stopped.isEmpty())
+        appendLauncherLog(stopped);
     sanitizeMinecraftOptions(gameDir, config.maxFps);
 
     const QSize gameWindow = gameWindowSize(config);
@@ -906,6 +913,8 @@ bool OfflineLauncher::launch() {
     if (bundled) {
         env.insert("GALLIUM_DRIVER", "zink");
         env.insert("MESA_LOADER_DRIVER_OVERRIDE", "zink");
+        // Shader packs such as BSL name extensions in the middle of a shader, which drivers accept and Mesa refuses.
+        env.insert("allow_glsl_extension_directive_midshader", "true");
         // Prefer NVIDIA over the integrated adapter on the tested dual-GPU PC.
         // Leave the loader unfiltered on systems without an NVIDIA adapter.
         DISPLAY_DEVICEW adapter{};

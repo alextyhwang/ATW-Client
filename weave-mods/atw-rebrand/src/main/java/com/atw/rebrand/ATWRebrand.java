@@ -18,6 +18,10 @@ implements ModInitializer {
         com.atw.rebrand.skin.Pictures.ahead();
     }
 
+    @Override public void init() {
+        net.weavemc.api.event.EventBus.subscribe(net.weavemc.api.event.TickEvent.Post.class, event -> com.atw.rebrand.skin.Shaders.tick());
+    }
+
     public static void log(String message) {
         System.out.println(LOG_PREFIX + message);
     }

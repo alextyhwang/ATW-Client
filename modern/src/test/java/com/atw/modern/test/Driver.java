@@ -373,6 +373,13 @@ public final class Driver implements Runnable {
             //#endif
             case "gui": say("gui " + com.atw.modern.game.Canvas.width() + "x" + com.atw.modern.game.Canvas.height()); break;
             case "quit": Mc.mc().stop(); break;
+            case "shader": {
+                // shader PACK.zip or off, as a click on the Shaders page ends.
+                var load = Class.forName("com.atw.rebrand.skin.Shaders").getDeclaredMethod("load", String.class);
+                load.setAccessible(true);
+                load.invoke(null, with.equals("off") ? "" : with);
+                break;
+            }
             case "openworld": {
                 for (GuiEventListener child : Mc.screen().children()) if (child instanceof net.minecraft.client.gui.screens.worldselection.WorldSelectionList) {
                     Object first = ((net.minecraft.client.gui.screens.worldselection.WorldSelectionList) child).children().get(0);

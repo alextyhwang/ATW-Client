@@ -333,6 +333,64 @@ removes the wait. Then Zink is as fast as NVIDIA's OpenGL on plain 1.21.11, and 
 From 1.21.2 Minecraft drops to 30 FPS after a minute without input. Set `inactivityFpsLimit` to
 `minimized` in both option files before measuring.
 
+## Shaders
+
+A page in the game, "Shaders": a few looks as large pictures, a preview over the whole window, a trial over the open world. Off comes first and is
+the default. The launcher has them as a plain list inside Packs. Two engines draw them, OptiFine on 1.8.9 and Iris everywhere else, and the
+page is the same for both.
+
+| Part | What it does |
+| --- | --- |
+| `res/shader-looks.json` | The looks: name, one line, weight, the pack's own Low, Medium and High, files by hash, and on which version and renderer each was seen working |
+| `src/core/shaders/shaderdesk.*` | Which looks are offered, every word, downloads, questions. The launcher's list and, through `atw-launch --shaders` (`shaderservice.h`), the game's page |
+| `src/core/shaders/shaderfiles.*` | What Iris and OptiFine read: the pack in use, a pack's settings, the renderer in `options.txt` |
+| `Shaders`, `ShaderLink`, `ShadersPage`, `ShaderPreview`, `ShaderTry`, `ShaderPictures` in ATW Rebrand | Loading a pack in the game, watching over it, the pages and their pictures; shared by 1.8.9 and the newer versions |
+| `GameShaders`, one in ATW Rebrand and one in `modern/` | OptiFine and Iris behind the interface `ShaderEngine`, by reflection |
+
+- **A look is offered only where it was seen**, in a world, with outlines, minimap and world marks. After looking, write it down:
+  `python scripts/versions/shaderlooks.py seen 26.4.1 vulkan mellow makeup reimagined unbound bsl`. It replaces what was written for that version
+  and renderer, so name every look that works. `... files` takes the packs' newest files.
+- Packs come from Modrinth to the player's own computer when a look is clicked, and are checked by SHA-512. They are never in our package:
+  most may not be passed on. They lie in `shaderpacks` in the version's game folder, beside the player's own.
+- Low, Medium and High are profiles of the packs. `ShaderFiles::setProfile` writes one into `<pack>.txt`, which Iris and OptiFine
+  both read. The first one is chosen by the graphics card's memory; after that only the player changes it. A look's own names for
+  the three stand in the list. Below 50 FPS the page and one line in the chat offer something lighter: a lower step, then a lighter look, then Off.
+- `light` means 60 FPS and more on Low on a laptop with Intel Iris Xe at 1920 x 1080, `heavy` less than that. On a computer with less than 3 GB
+  of graphics memory the page says "Too heavy here" for the heavy ones and recommends the first light one. Nothing is chosen by itself.
+- The pictures show Minecraft, so they are not in the repository: `res/menu/shaders`, copied to `branding/shaders`, which the game gets as
+  `-Datw.shaders`. `<look>-<place>.jpg` (1920 x 1080; places are day, sunset, night, rain, water, cave, nether) and `<look>-card.jpg`, with
+  `off` for Minecraft without shaders. One set serves all versions. Without them the pages show colors.
+  `scripts/scenes/lookset.py SHOTS OUT` makes them from 4K shots taken with the picture tools.
+- 26.2 and later draw with OpenGL or Vulkan (`preferredGraphicsBackend`). If looks were seen with one only, if one failed, or on an AMD card on Windows,
+  where Iris itself recommends OpenGL, the page offers "Use OpenGL". It counts from the next start.
+- 1.8.9: outlines, optimal zone and paths are drawn after the pack has finished its picture, against the pack's depth (`AfterShaders` in Overlay).
+- Fast Render, antialiasing and anisotropic filtering stop OptiFine's shaders, and its Render Quality above 1 draws the world at up to four times the pixels. They
+  go off with a look and come back with Off.
+
+### What the looks cost
+
+Frames per second on that laptop (Mesa 26.2, full screen, the same view while turning, December 2026). Without a look the first and the last
+measurement differ, probably because the world is still loading at the first.
+
+| | 1.21.11 OpenGL | 26.4.1 Vulkan | 26.4.1 OpenGL |
+| --- | --- | --- | --- |
+| Off, before and after | 153, 237 | 160, 204 | 156, 234 |
+| Mellow Low, Medium, High | 121, 91, 77 | 85, 84, - | 101, 100, - |
+| MakeUp Low, Medium, High | 88, 67, 31 | 79, -, - | 89, -, - |
+| BSL Low, Medium, High | 37, 32, 26 | 33, -, - | 39, -, - |
+| Complementary Low, Medium, High | 30, 23, 17 | 24, -, - | 30, -, - |
+| Complementary Unbound Low, Medium, High | 30, 23, 18 | 24, -, - | 33, -, - |
+
+### When a pack takes the game down
+
+`atw-shader-loading` in the version's game folder (`data/games/<version>`, for 1.8.9 `data/home/AppData/Roaming/.minecraft/lunarclient`) is there while a
+pack is new to the running game: the game writes it when the pack is about to be built and removes it once the world was
+drawn with it for three seconds, when the pack turns out not to work, and when the game is closed as usual. **If the game has ended and the file is
+still there, the game died with that pack.** Its first line is the pack's file, its second a name to show. The next start removes it, turns shaders
+off and says so on the page (`ShaderFiles::beforeStart`). `src/core/shaders/shaderfiles.h` is where this is defined.
+
+A pack that only fails to load goes off again at once, with a sentence.
+
 ## Resource packs
 
 The launcher's Packs tab and the game's Packs page show the packs of the chosen version. The

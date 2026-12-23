@@ -88,6 +88,12 @@ These parts have no Figma frame and reuse the same components and tokens:
 - Packs lists every resource pack in the known launcher folders and Downloads.
   `src/core/packs` finds, reads and selects them; `packlist.*` paints the rows. Pack
   formats are named in `packversion.cpp`. Used packs are hard-linked into the package, else copied.
+- A `SegmentSwitch` in Packs shows the shaders in the same list: Off, our looks, the player's own packs, use or not. That is all the
+  launcher does with them on purpose. Looking at them, trying them out and their settings belong to the game's Shaders page:
+  large cards with Off first (`ShadersPage`), a click opens a look over the whole window (`ShaderPreview`) with a switch between places
+  and a line to drag, Minecraft without shaders on its left. "Try it here" loads it over the open world and leaves only
+  a slim bar (`ShaderTry`): frames per second now and before, Keep, Undo, previous and next. Left and right change the place, up and
+  down the look, Escape goes one step back.
 - Skin shows, tries on and wears skins and capes. A `SegmentSwitch` picks Skins or Capes, one
   under the player picks the arms, and the single button at the top wears what is being tried
   on, first in the open list, then in the other. The worn tile has an accent outline and a
@@ -95,11 +101,12 @@ These parts have no Figma frame and reuse the same components and tokens:
   height in whole rows and scroll by whole rows. Messages lie over the end of the list and
   show only while there is something to say.
 
-Packs and Skin are also pages in the game, and each has one engine that both programs use:
+Packs, Shaders and Skin are also pages in the game, and each has one engine that both programs use:
 
 | | Engine | The launcher | The game |
 |---|---|---|---|
 | Packs | `src/core/packs` (`PackBook` has the rows and every word in them) | `packspage`, `packlist` | `PackLink` runs `atw-launch --packs` (`packservice.h`), `PacksPage` draws |
+| Shaders | `src/core/shaders` (`ShaderDesk` has the rows and every word in them) | `packspage`, `packlist` | `ShaderLink` runs `atw-launch --shaders` (`shaderservice.h`), `ShadersPage` draws, `GameShaders` loads |
 | Skin | `com.atw.rebrand.look` in ATW Rebrand | `LookClient` runs `LookService` in the package's Java, `skinpage`, `playerview`, `looktiles` draw | `LookPage` draws |
 
 Change what a page knows, says or does in the engine, and how it looks in both drawing parts.

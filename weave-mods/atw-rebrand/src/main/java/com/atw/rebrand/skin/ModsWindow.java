@@ -19,9 +19,9 @@ public final class ModsWindow {
     static final float LEFT = 193, WIDTH = 1054, TOP = 170, BOTTOM = 634,
             /** For a page that has no use for the line with the profile below it. */
             DEEP = 713;
-    private static final String[] TABS = {"Mods", "Settings", "Packs", "Skin", "Profiles"};
+    private static final String[] TABS = {"Mods", "Settings", "Packs", "Shaders", "Skin", "Profiles"};
     private static Object window;
-    private static final int MODS = 0, SETTINGS = 1, PACKS = 2, SKIN = 3, PROFILES = 4;
+    private static final int MODS = 0, SETTINGS = 1, PACKS = 2, SHADERS = 3, SKIN = 4, PROFILES = 5;
     /** Our own page on top of Lunar's, or -1; and the tab a new window starts with. */
     private static int own = -1, first = MODS;
     private static boolean lunarUnits;
@@ -47,21 +47,28 @@ public final class ModsWindow {
                 if (shown != window) open(shown);
                 float s = Paint.s;
                 // Lunar only passes on clicks that fall inside these bounds.
-                Lunar.set(window, "x", Paint.x(168) / unit);
-                Lunar.set(window, "y", Paint.y(73) / unit);
-                Lunar.set(window, "width", 1104 * s / unit);
-                Lunar.set(window, "height", 672 * s / unit);
+                boolean full = own == SHADERS && ShadersPage.full();
+                Lunar.set(window, "x", full ? 0f : Paint.x(168) / unit);
+                Lunar.set(window, "y", full ? 0f : Paint.y(73) / unit);
+                Lunar.set(window, "width", full ? Paint.windowWidth() / unit : 1104 * s / unit);
+                Lunar.set(window, "height", full ? Paint.windowHeight() / unit : 672 * s / unit);
+                if (full) {
+                    MenuText.useScale(cell());
+                    ShadersPage.draw();
+                    return true;
+                }
                 // Also covers the sample HUD Lunar shows behind its menus.
                 Backdrop.window();
                 MenuText.useScale(cell());
                 frame();
                 int tab = tab();
                 if (tab == PACKS) PacksPage.draw();
+                else if (tab == SHADERS) ShadersPage.draw();
                 else if (tab == SKIN) LookPage.draw();
                 else if (tab == PROFILES) ProfilesPage.draw(window, matrix);
                 else if (Lunar.is(content(), MODS_PAGE)) ModsPage.draw(content());
                 else OptionsPage.draw(window, content(), matrix);
-                if (tab != SKIN) footer(matrix);
+                if (tab != SKIN && tab != SHADERS) footer(matrix);
                 Page.drawTip();
             } finally {
                 Paint.close();
@@ -84,6 +91,7 @@ public final class ModsWindow {
         ProfilesPage.reset();
         LookPage.reset();
         PacksPage.reset();
+        ShadersPage.reset();
         // Sorts out Lunar's stored order and turns on key repeat for the search fields.
         Lunar.bounds(Lunar.get(window, WINDOW_MODS), 0, 0, 500, 300);
         Lunar.onClick(window, (x, y, button) -> guarded(() -> Page.press(button) || OptionsPage.press(button)));
@@ -133,7 +141,7 @@ public final class ModsWindow {
         int tab = tab();
         for (int i = 0; i < TABS.length; i++) {
             int chosen = i;
-            Page.button(TABS[i], 459.5f + 144 * i, 98, 132, 50, Surface.Size.NORMAL, 23, i == tab, TABS[i], button -> choose(chosen));
+            Page.button(TABS[i], 447 + 123 * i, 98, 113, 50, Surface.Size.NORMAL, 21, i == tab, TABS[i], button -> choose(chosen));
         }
         boolean close = Page.area(1204, 101.5f, 43, 43, button -> close());
         Surface.iconButton(Icon.X, Paint.x(1204), Paint.y(101.5f), 43 * s, 43 * s, 20, Icon.X, close);
@@ -168,6 +176,7 @@ public final class ModsWindow {
         Object inner = Lunar.get(shown, GAME_SCREEN);
         if (Lunar.is(inner, WRAPPED_MENU)) inner = Lunar.get(inner, WRAPPED_SCREEN);
         if (window == null || inner != Lunar.get(window, WINDOW_PARENT)) return false;
+        if (own == SHADERS && ShadersPage.back()) return true;
         close();
         return true;
     }
@@ -271,6 +280,7 @@ public final class ModsWindow {
         if (LunarButtons.failed() || amount == 0) return false;
         return guarded(() -> {
             if (tab() == PACKS) PacksPage.wheel(amount);
+            else if (tab() == SHADERS) ShadersPage.wheel(amount);
             else if (tab() == SKIN) LookPage.wheel(amount);
             else if (tab() == PROFILES) ProfilesPage.wheel(amount);
             else if (Lunar.is(content(), MODS_PAGE)) ModsPage.wheel(amount);
@@ -280,7 +290,7 @@ public final class ModsWindow {
     }
 
     /** Typing would otherwise reach the page hidden behind Profiles or one of our own mods. */
-    public static boolean ignoresKeys() { return !LunarButtons.failed() && (own == PACKS ? guarded(PacksPage::typed) || true : own >= 0 || guarded(AtwModPage::typed)); }
+    public static boolean ignoresKeys() { return !LunarButtons.failed() && (own == PACKS ? guarded(PacksPage::typed) || true : own == SHADERS ? guarded(() -> ShadersPage.key(org.lwjgl.input.Keyboard.getEventKey())) || true : own >= 0 || guarded(AtwModPage::typed)); }
 
     static Object client(Object neighbor) { return Lunar.call(Lunar.type(neighbor, CLIENT), CLIENT_GET); }
 

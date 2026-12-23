@@ -25,6 +25,8 @@ public class OccludedPlayerRenderer {
     private static final float NORMAL_SCALE = 1.0F;
     private static final float CHAMS_POLYGON_OFFSET_FACTOR = 1.0F;
     private static final float CHAMS_POLYGON_OFFSET_UNITS = -1100000.0F;
+    /** How much nearer than a player something has to be to hide them, in blocks, once their own body is part of the picture. */
+    private static final double BODY = 1.2;
     private static final int FILL_STENCIL_REF = 1;
     private static final int OUTLINE_STENCIL_REF = 2;
     private static final boolean RESOLVE_MASK = Boolean.parseBoolean(
@@ -36,6 +38,8 @@ public class OccludedPlayerRenderer {
             && "1".equals(System.getenv("ATW_LAB_COMPARE_STENCIL")) ? new StencilComparison() : null;
     private boolean renderingOverlayPass;
     private boolean reportedResolve;
+    /** Where work goes that has to wait for a shader pack ({@link AfterShaders}). */
+    public java.util.function.Consumer<Runnable> later = AfterShaders::add;
     private EntityPlayer texturedChamsPlayer;
     private boolean texturedChamsUsesStencil;
     private boolean polygonOffsetWasEnabled;
@@ -78,6 +82,10 @@ public class OccludedPlayerRenderer {
         }
 
         boolean invisible = player.isInvisible();
+        if (AfterShaders.active()) {
+            if (invisible ? mod.shouldRenderInvisOverlay() : mod.shouldRenderChams()) later.accept(() -> drawAfterShaders(event, player, invisible));
+            return;
+        }
         if (invisible) {
             if (mod.shouldRenderInvisOverlay()) {
                 drawPlayerSilhouette(event, player, true);
@@ -155,6 +163,22 @@ public class OccludedPlayerRenderer {
 
         GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
         GL11.glPolygonOffset(CHAMS_POLYGON_OFFSET_FACTOR, CHAMS_POLYGON_OFFSET_UNITS);
+    }
+
+    /**
+     * The player is in the picture already, so the model would hide behind itself. Scaled towards the eye it covers the same
+     * pixels but lies in front of the body, and only what stands before the player still hides it.
+     */
+    private void drawAfterShaders(RenderLivingEvent event, EntityPlayer player, boolean invisible) {
+        double far = Math.sqrt(event.getX() * event.getX() + event.getY() * event.getY() + event.getZ() * event.getZ());
+        if (!invisible && far < 2 * BODY) return;
+        GlStateManager.pushMatrix();
+        try {
+            if (!invisible) AfterShaders.nearer(1 - BODY / far);
+            drawPlayerSilhouette(event, player, invisible);
+        } finally {
+            GlStateManager.popMatrix();
+        }
     }
 
     private void drawPlayerSilhouette(RenderLivingEvent event, EntityPlayer player, boolean invisible) {
@@ -315,7 +339,7 @@ public class OccludedPlayerRenderer {
         }
     }
 
-    private boolean prepareStencilBuffer() {
+    static boolean prepareStencilBuffer() {
         if (GL11.glGetInteger(GL11.GL_STENCIL_BITS) > 0) {
             return true;
         }
@@ -371,7 +395,7 @@ public class OccludedPlayerRenderer {
         }
     }
 
-    private void restoreDepthBuffer(Framebuffer framebuffer) {
+    private static void restoreDepthBuffer(Framebuffer framebuffer) {
         EXTFramebufferObject.glBindFramebufferEXT(EXTFramebufferObject.GL_FRAMEBUFFER_EXT, framebuffer.framebufferObject);
         EXTFramebufferObject.glFramebufferRenderbufferEXT(
                 EXTFramebufferObject.GL_FRAMEBUFFER_EXT,

@@ -38,6 +38,7 @@ public final class Atw {
         guard("Menu link", com.atw.modern.link.Bridge::tick);
         guard("Start", com.atw.modern.link.Start::tick);
         guard("Leaving", com.atw.rebrand.skin.Show::tick);
+        guard("Shaders", com.atw.rebrand.skin.Shaders::tick);
         guard("Test", Selftest::tick);
         if (Mc.mc().player == null || Mc.mc().level == null) {
             guard("Leave", () -> {

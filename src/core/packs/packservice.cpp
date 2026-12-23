@@ -1,27 +1,20 @@
 #include "packservice.h"
 
-#include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QJsonArray>
-#include <QJsonDocument>
 #include <QJsonObject>
 #include <QSet>
 #include <QThreadPool>
 
-#include <cstdio>
-#include <thread>
-
-#ifdef Q_OS_WIN
-#include <fcntl.h>
-#include <io.h>
-#endif
+#include <memory>
 
 #include "core/versions/gameversions.h"
 #include "packbook.h"
 #include "packversion.h"
 #include "util/fs.h"
+#include "util/lineservice.h"
 
 namespace {
 QStringList strings(const QJsonValue& value) {
@@ -33,8 +26,7 @@ QStringList strings(const QJsonValue& value) {
 
 class Service : public QObject {
 public:
-    void obey(const QByteArray& line) {
-        const QJsonObject order = QJsonDocument::fromJson(line).object();
+    void obey(const QJsonObject& order) {
         const QString what = order["do"].toString(), name = order["name"].toString();
         if (what == QLatin1String("open")) {
             open(order);
@@ -152,11 +144,7 @@ private:
         return result;
     }
 
-    static void send(const QJsonObject& message) {
-        const QByteArray line = QJsonDocument(message).toJson(QJsonDocument::Compact) + '\n';
-        fwrite(line.constData(), 1, size_t(line.size()), stdout);
-        fflush(stdout);
-    }
+    static void send(const QJsonObject& message) { LineService::send(message); }
 
     PackBook book;
     PackCatalog next;           // a repeated scan, shown once it is complete
@@ -168,22 +156,9 @@ private:
 }
 
 int PackService::run(int argc, char* argv[]) {
-    QCoreApplication app(argc, argv);
-#ifdef Q_OS_WIN
-    _setmode(_fileno(stdin), _O_BINARY);
-    _setmode(_fileno(stdout), _O_BINARY);
-#endif
-    Service service;
-    std::thread([&service]() {
-        QFile in;
-        if (in.open(stdin, QIODevice::ReadOnly)) {
-            for (QByteArray line = in.readLine(); !line.isEmpty(); line = in.readLine())
-                QMetaObject::invokeMethod(&service, [&service, line]() { service.obey(line); }, Qt::QueuedConnection);
-        }
-        QMetaObject::invokeMethod(qApp, &QCoreApplication::quit, Qt::QueuedConnection);
-    }).detach();
-    const int code = QCoreApplication::exec();
-    // A pack being added is finished first; half of one never gets its real name.
-    QThreadPool::globalInstance()->waitForDone();
-    return code;
+    // A pack being added is finished before the end; half of one never gets its real name.
+    return LineService::run(argc, argv, []() {
+        const auto service = std::make_shared<Service>();
+        return [service](const QJsonObject& order) { service->obey(order); };
+    });
 }
