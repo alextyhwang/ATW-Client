@@ -63,10 +63,10 @@ public final class Archive extends URLClassLoader {
         }
     }
 
-    /** Java checks the classes itself when it writes them. */
+    /** Asking for the constructors makes Java check the class, and Java 17 only keeps checked ones. */
     private static boolean load(String name, ClassLoader from) {
         try {
-            Class.forName(name, false, from);
+            Class.forName(name, false, from).getDeclaredConstructors();
             return true;
         } catch (ClassNotFoundException | LinkageError | RuntimeException other) {
             return false;

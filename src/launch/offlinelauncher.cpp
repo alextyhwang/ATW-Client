@@ -828,7 +828,9 @@ bool OfflineLauncher::launch() {
              << "-Dweave.mods.directory=" + FS::getWeaveModsDirectory()
              << "-Dweave.vanilla.jar.path=" + FS::combinePaths(weaveRuntimeDirectory(), QStringLiteral("vanilla-1.8.9.jar"))
              << "-Dweave.repo.local.path=" + weaveRepositoryDirectory()
-             << QStringLiteral("-Dweave.repo.offline.enabled=%1").arg(config.weaveOffline ? "true" : "false");
+             << QStringLiteral("-Dweave.repo.offline.enabled=%1").arg(config.weaveOffline ? "true" : "false")
+             // Lunar's class store has to know every jar its classes can come from (modern/start, Classic).
+             << "-Datw.start.jars=" + FS::combinePaths(weaveRuntimeDirectory(), QStringLiteral("Weave-Loader-Agent-1.4.1.jar"));
     }
 
     if (!showFolder.isEmpty())

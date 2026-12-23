@@ -46,7 +46,8 @@ import org.objectweb.asm.tree.VarInsnNode;
  */
 public final class Patch implements Opcodes {
     static final String CACHE = "net/fabricmc/loader/atw/ClassCache", LAMBDAS = "net/fabricmc/loader/atw/Lambdas";
-    private static final String GENESIS = "genesis-0.1.0-SNAPSHOT-all.jar", FABRIC = "lunar-fabric-mixins-0.1.0-SNAPSHOT-all.jar", LUNAR = "lunar.jar";
+    private static final String GENESIS = "genesis-0.1.0-SNAPSHOT-all.jar", FABRIC = "lunar-fabric-mixins-0.1.0-SNAPSHOT-all.jar", LUNAR = "lunar.jar", COMMON = LUNAR;
+    static final String CLASSIC = "net/fabricmc/loader/atw/Classic", MODELS = "com/moonsworth/lunar/genesis/lib/google/common/atw/Models";
 
     /** One change: which class, and what to do with it. */
     record Change(String name, Predicate<ClassNode> where, BiConsumer<ClassNode, Jar> what) {
@@ -64,19 +65,24 @@ public final class Patch implements Opcodes {
 
     public static void main(String[] args) throws IOException {
         if (args[0].equals("--classic")) {
-            patch(Path.of(args[1]).resolve(GENESIS), classic(), Map.of());
+            patch(Path.of(args[1]).resolve(GENESIS), classic(), ours(CACHE, LAMBDAS, LAMBDAS + "$About", LAMBDAS + "$Call", CLASSIC, MODELS));
+            patch(Path.of(args[1]).resolve(COMMON), common(), Map.of());
             return;
         }
+        Map<String, byte[]> ours = ours(CACHE, LAMBDAS, LAMBDAS + "$About", LAMBDAS + "$Call", "net/fabricmc/loader/atw/Archive");
         Path folder = Path.of(args[0]);
-        Map<String, byte[]> ours = new LinkedHashMap<>();
-        for (String name : new String[] {CACHE, LAMBDAS, LAMBDAS + "$About", LAMBDAS + "$Call", "net/fabricmc/loader/atw/Archive"}) {
-            try (InputStream in = Patch.class.getClassLoader().getResourceAsStream(name + ".class")) {
-                ours.put(name + ".class", in.readAllBytes());
-            }
-        }
         patch(folder.resolve(GENESIS), genesis(), ours);
         patch(folder.resolve(FABRIC), fabric(), Map.of());
         patch(folder.resolve(LUNAR), lunar(), Map.of());
+    }
+
+    private static Map<String, byte[]> ours(String... names) throws IOException {
+        Map<String, byte[]> ours = new LinkedHashMap<>();
+        for (String name : names)
+            try (InputStream in = Patch.class.getClassLoader().getResourceAsStream(name + ".class")) {
+                ours.put(name + ".class", in.readAllBytes());
+            }
+        return ours;
     }
 
     // ---- the places
@@ -97,7 +103,12 @@ public final class Patch implements Opcodes {
     static List<Change> classic() {
         return List.of(
             new Change("the switch of the class cache", c -> c.name.equals("com/moonsworth/lunar/ichor/api/IchorAPI"), Patch::unlock),
-            new Change("the name of the class cache", c -> c.name.equals("com/moonsworth/lunar/genesis/ClientGameBootstrap"), Patch::steady));
+            new Change("the name of the class cache", c -> c.name.equals("com/moonsworth/lunar/genesis/ClientGameBootstrap"), Patch::steady),
+            new Change("the class loader of 1.8.9", c -> "java/net/URLClassLoader".equals(c.superName) && c.fields.stream().anyMatch(f -> f.desc.equals("Ljava/util/concurrent/ConcurrentMap;")), Patch::store));
+    }
+
+    static List<Change> common() {
+        return List.of(new Change("the reader of the emotes", c -> c.name.equals("mchorse/emoticons/skin_n_bones/api/bobj/BOBJLoader"), Patch::emotes));
     }
 
     static List<Change> fabric() {
@@ -297,6 +308,65 @@ public final class Patch implements Opcodes {
         MethodInsnNode call = one("Objects.hash", found);
         in.instructions.insertBefore(call, new MethodInsnNode(INVOKESTATIC, "java/util/Arrays", "toString", "([Ljava/lang/Object;)Ljava/lang/String;", false));
         in.instructions.set(call, new MethodInsnNode(INVOKEVIRTUAL, "java/lang/String", "hashCode", "()I", false));
+    }
+
+    /** findClass: a look into the cache, or a way through everything, whose result has a name and bytes. */
+    private static void store(ClassNode c) {
+        List<MethodNode> found = new ArrayList<>();
+        for (MethodNode m : c.methods) if (m.name.equals("findClass") && m.desc.equals("(Ljava/lang/String;)Ljava/lang/Class;")) found.add(m);
+        MethodNode m = one("findClass", found);
+        List<AbstractInsnNode> looks = new ArrayList<>(), keeps = new ArrayList<>();
+        for (AbstractInsnNode i : m.instructions)
+            if (i instanceof MethodInsnNode call && call.owner.equals("java/util/concurrent/ConcurrentMap")) {
+                if (call.name.equals("get")) looks.add(next(call));
+                if (call.name.equals("put")) keeps.add(call);
+            }
+        AbstractInsnNode look = one("the look into the cache", looks), keep = one("filling the cache", keeps);
+        if (look.getOpcode() != CHECKCAST) throw new Missing("the bytes from the cache");
+        // ... result.name(), result.bytes(), put
+        AbstractInsnNode bytes = before(keep), of = before(bytes), name = before(of), result = before(name);
+        if (!(bytes instanceof MethodInsnNode b && b.desc.equals("()[B") && name instanceof MethodInsnNode n && n.desc.equals("()Ljava/lang/String;") && result instanceof VarInsnNode v && result.getOpcode() == ALOAD))
+            throw new Missing("the result's name and bytes");
+        AbstractInsnNode made = result;
+        while (made != null && !(made instanceof VarInsnNode set && made.getOpcode() == ASTORE && set.var == v.var)) made = made.getPrevious();
+        if (made == null || !(before(made) instanceof MethodInsnNode)) throw new Missing("where the result comes from");
+        InsnList tell = new InsnList();
+        for (AbstractInsnNode i : new AbstractInsnNode[] {result, name, of, bytes}) tell.add(i.clone(Map.of()));
+        tell.add(new VarInsnNode(ALOAD, 1));
+        tell.add(new MethodInsnNode(INVOKESTATIC, CLASSIC, "made", "(Ljava/lang/String;[BLjava/lang/String;)V", false));
+        m.instructions.insert(made, tell);
+        InsnList ask = new InsnList();
+        ask.add(new VarInsnNode(ALOAD, 1));
+        ask.add(new VarInsnNode(ALOAD, 0));
+        ask.add(new MethodInsnNode(INVOKESTATIC, CLASSIC, "more", "([BLjava/lang/String;Ljava/lang/ClassLoader;)[B", false));
+        m.instructions.insert(look, ask);
+    }
+
+    /** The instruction before or after, past labels and line numbers. */
+    private static AbstractInsnNode before(AbstractInsnNode i) {
+        do i = i.getPrevious(); while (i != null && i.getOpcode() < 0);
+        if (i == null) throw new Missing("an instruction before");
+        return i;
+    }
+
+    private static AbstractInsnNode next(AbstractInsnNode i) {
+        do i = i.getNext(); while (i != null && i.getOpcode() < 0);
+        if (i == null) throw new Missing("an instruction after");
+        return i;
+    }
+
+    private static void emotes(ClassNode c) {
+        List<MethodNode> found = new ArrayList<>();
+        for (MethodNode m : c.methods) if (m.name.equals("readData") && m.desc.startsWith("(Ljava/io/InputStream;)L") && (m.access & ACC_STATIC) != 0) found.add(m);
+        MethodNode m = one("readData", found);
+        MethodNode ours = new MethodNode(m.access, m.name, m.desc, m.signature, m.exceptions.toArray(new String[0]));
+        ours.visitLdcInsn(Type.getObjectType(c.name));
+        ours.visitVarInsn(ALOAD, 0);
+        ours.visitMethodInsn(INVOKESTATIC, MODELS, "read", "(Ljava/lang/Class;Ljava/io/InputStream;)Ljava/lang/Object;", false);
+        ours.visitTypeInsn(CHECKCAST, Type.getReturnType(m.desc).getInternalName());
+        ours.visitInsn(ARETURN);
+        m.name = "atw$readData";
+        c.methods.add(ours);
     }
 
     private static final String STAGES = "Mixin runtimes prepared in \u0001ms";
@@ -500,7 +570,8 @@ public final class Patch implements Opcodes {
     }
 
     static boolean ours(byte[] type) {
-        return new String(type, java.nio.charset.StandardCharsets.ISO_8859_1).contains(CACHE);
+        String text = new String(type, java.nio.charset.StandardCharsets.ISO_8859_1);
+        return text.contains(CACHE) || text.contains(CLASSIC) || text.contains(MODELS);
     }
 
     // ---- jars
@@ -533,7 +604,7 @@ public final class Patch implements Opcodes {
             };
             for (Enumeration<? extends ZipEntry> all = from.entries(); all.hasMoreElements();) {
                 ZipEntry entry = all.nextElement();
-                if (!entry.getName().endsWith(".class") || !(entry.getName().startsWith("com/moonsworth/") || entry.getName().startsWith("org/spongepowered/"))) continue;
+                if (!entry.getName().endsWith(".class") || !(entry.getName().startsWith("com/moonsworth/") || entry.getName().startsWith("org/spongepowered/") || entry.getName().startsWith("mchorse/"))) continue;
                 byte[] type = from.getInputStream(entry).readAllBytes();
                 ClassNode c = null;
                 for (Change change : changes) {

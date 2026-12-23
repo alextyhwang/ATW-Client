@@ -63,6 +63,30 @@ SHAPES = {
         }""",
     "com/moonsworth/lunar/ichor/Pipeline": """
         public class Pipeline { private final Manager manager = new Manager(); public Manager manager() { return manager; } }""",
+    "com/moonsworth/lunar/genesis/OldLoader": """
+        class OldLoader extends java.net.URLClassLoader {
+            record Result(String name, byte[] bytes) {}
+            private final java.util.concurrent.ConcurrentMap<String, byte[]> cache = new java.util.concurrent.ConcurrentHashMap<>();
+            private boolean filling;
+            static int ways;
+            OldLoader() { super(new java.net.URL[0], null); }
+            static Result way(String name) throws java.io.IOException { ways++; try (var in = ClassLoader.getSystemResourceAsStream(name.replace('.', '/') + ".class")) { return new Result(name, in.readAllBytes()); } }
+            @Override public Class<?> findClass(String name) throws ClassNotFoundException {
+                byte[] type = cache.get(name);
+                Result result;
+                try {
+                    if (type != null) result = new Result(name, type);
+                    else {
+                        result = way(name);
+                        if (filling) cache.put(result.name(), result.bytes());
+                    }
+                } catch (java.io.IOException none) { throw new ClassNotFoundException(name); }
+                return defineClass(result.name(), result.bytes(), 0, result.bytes().length);
+            }
+        }""",
+    "mchorse/emoticons/skin_n_bones/api/bobj/BOBJLoader": """
+        public class BOBJLoader { public static class Data { public String text; }
+            public static Data readData(java.io.InputStream in) throws java.io.IOException { Data data = new Data(); data.text = new String(in.readAllBytes(), "UTF-8"); return data; } }""",
     "com/moonsworth/lunar/genesis/GameLoader": """
         class GameLoader extends java.net.URLClassLoader {
             private final com.moonsworth.lunar.ichor.Pipeline pipeline = new com.moonsworth.lunar.ichor.Pipeline();

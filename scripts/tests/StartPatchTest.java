@@ -22,6 +22,33 @@ public final class StartPatchTest {
         }
     }
 
+    /** The store in the old class loader: what went the long way once is there the next time, and the emotes too. */
+    private static void classic(Path folder, String loads, String emotes) throws Exception {
+        Path mods = Files.createDirectories(folder.resolve("mods"));
+        System.setProperty("weave.mods.directory", mods.toString());
+        System.setProperty("atw.start.jars", "");
+        System.setProperty("java.class.path", "");
+        for (int start = 0; start < 2; start++)
+            // Each start has its own copy of our classes, as a new game has.
+            try (var boot = new java.net.URLClassLoader(new java.net.URL[] {folder.resolve("genesis-0.1.0-SNAPSHOT-all.jar").toUri().toURL(), folder.resolve("lunar.jar").toUri().toURL()}, null)) {
+                var constructor = boot.loadClass(loads).getDeclaredConstructor();
+                constructor.setAccessible(true);
+                Object game = constructor.newInstance();
+                var find = game.getClass().getMethod("findClass", String.class);
+                find.setAccessible(true);
+                Class<?> made = (Class<?>) find.invoke(game, "com.moonsworth.lunar.ichor.Stage");
+                check(made.getName().endsWith("Stage"), "the wrong class");
+                var ways = game.getClass().getDeclaredField("ways");
+                ways.setAccessible(true);
+                check(ways.getInt(null) == (start == 0 ? 1 : 0), "start " + start + " went the long way " + ways.getInt(null) + " times");
+                Object data = boot.loadClass(emotes).getMethod("readData", java.io.InputStream.class).invoke(null, new java.io.ByteArrayInputStream("v 1 2 3".getBytes()));
+                check("v 1 2 3".equals(data.getClass().getField("text").get(data)), "another emote");
+                var write = boot.loadClass("net.fabricmc.loader.atw.Classic").getDeclaredMethod("write");
+                write.setAccessible(true);
+                write.invoke(null);
+            }
+    }
+
     public static void main(String[] args) throws Exception {
         Path classes = Path.of(args[0]), work = Path.of(args[1]);
         String handle = "org/spongepowered/asm/mixin/transformer/PluginHandle", boot = "com/moonsworth/lunar/genesis/ClientGameBootstrap";
@@ -69,7 +96,9 @@ public final class StartPatchTest {
         }
 
         Path old = Files.createDirectories(work.resolve("classic")), classic = old.resolve(genesis.getFileName());
-        jar(classic, classes, "com/moonsworth/lunar/ichor/api/IchorAPI", "com/moonsworth/lunar/ichor/Stage", boot, boot + "$Version");
+        String loads = "com/moonsworth/lunar/genesis/OldLoader", emotes = "mchorse/emoticons/skin_n_bones/api/bobj/BOBJLoader";
+        jar(classic, classes, "com/moonsworth/lunar/ichor/api/IchorAPI", "com/moonsworth/lunar/ichor/Stage", boot, boot + "$Version", loads, loads + "$Result");
+        jar(old.resolve("lunar.jar"), classes, emotes, emotes + "$Data");
         Patch.main(new String[] {"--classic", old.toString()});
         byte[] first = Files.readAllBytes(classic);
         Patch.main(new String[] {"--classic", old.toString()});
@@ -79,6 +108,8 @@ public final class StartPatchTest {
             check(loader.loadClass("com.moonsworth.lunar.ichor.api.IchorAPI").getField("cached").getBoolean(null), "Weave still turns the cache off");
             check(Integer.toHexString("[v1_8, lunar]".hashCode()).equals(loader.loadClass(boot.replace('/', '.')).getMethod("folder").invoke(null)), "the folder has no steady name");
         }
+
+        classic(old, loads.replace('/', '.'), emotes.replace('/', '.'));
 
         // A place that is gone stops the packaging and names itself; the jar stays as it was.
         Path missing = Files.createDirectories(work.resolve("missing"));
