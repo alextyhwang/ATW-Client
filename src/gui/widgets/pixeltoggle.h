@@ -18,6 +18,9 @@ public:
     QSize sizeHint() const override;
     QSize minimumSizeHint() const override;
 
+    // The same picture for a list, which has no widget in its rows. position: 0 = off, 1 = on.
+    static void draw(QPainter& painter, const QPointF& at, qreal position, bool hovered, bool down, bool enabled);
+
 protected:
     void paintEvent(QPaintEvent* event) override;
     bool hitButton(const QPoint& position) const override;

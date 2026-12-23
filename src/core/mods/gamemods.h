@@ -26,8 +26,9 @@ struct Entry {
     bool on = true;
     bool speed = false; // one of ours
     bool present = true;    // false until the next start has downloaded it
+    QString id;         // the mod's own Fabric id, empty when the file does not say
 
-    bool operator==(const Entry& o) const { return file == o.file && name == o.name && on == o.on && speed == o.speed && present == o.present; }
+    bool operator==(const Entry& o) const { return file == o.file && name == o.name && on == o.on && speed == o.speed && present == o.present && id == o.id; }
 };
 
 struct Plan {

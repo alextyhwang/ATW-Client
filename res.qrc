@@ -24,6 +24,27 @@
         <file>res/mod-icons/atw-render-boost.png</file>
         <file>res/mod-icons/atw-audio-follow.png</file>
         <file>res/mod-icons/avatar.png</file>
+        <file>res/mod-icons/sodium.png</file>
+        <file>res/mod-icons/lithium.png</file>
+        <file>res/mod-icons/immediatelyfast.png</file>
+        <file>res/mod-icons/entityculling.png</file>
+        <file>res/mod-icons/moreculling.png</file>
+        <file>res/mod-icons/cloth-config.png</file>
+        <file>res/mod-icons/ferritecore.png</file>
+        <file>res/mod-icons/badoptimizations.png</file>
+        <file>res/mod-icons/krypton.png</file>
+        <file>res/mod-icons/modernfix.png</file>
+        <file>res/mod-icons/scalablelux.png</file>
+        <file>res/mod-icons/starlight.png</file>
+        <file>res/mod-icons/phosphor.png</file>
+        <file>res/mod-icons/lazydfu.png</file>
+        <file>res/mod-icons/betterblockentities.png</file>
+        <file>res/mod-icons/iris.png</file>
+        <file>res/mod-icons/indium.png</file>
+        <file>res/mod-icons/continuity.png</file>
+        <file>res/mod-icons/entity_texture_features.png</file>
+        <file>res/mod-icons/missing.png</file>
+        <file>res/fabric-mods.json</file>
         <file>res/icons/log.svg</file>
         <file>res/ui/launch-button/label-launch.svg</file>
         <file>res/ui/launch-button/label-close.svg</file>
