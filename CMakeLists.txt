@@ -223,10 +223,6 @@ set(ATW_WIDGET_UI_SOURCES
         src/gui/pages/packspage.h
         src/gui/pages/packlist.cpp
         src/gui/pages/packlist.h
-        src/gui/pages/shaderspage.cpp
-        src/gui/pages/shaderspage.h
-        src/gui/widgets/shadertiles.cpp
-        src/gui/widgets/shadertiles.h
         src/gui/pages/skinpage.cpp
         src/gui/pages/skinpage.h
         src/gui/widgets/playerview.cpp
@@ -543,9 +539,9 @@ file(COPY ${CMAKE_SOURCE_DIR}/res/branding/accents DESTINATION ${CMAKE_BINARY_DI
 if (EXISTS "${CMAKE_SOURCE_DIR}/res/menu/scenes")
     file(COPY ${CMAKE_SOURCE_DIR}/res/menu/scenes DESTINATION ${CMAKE_BINARY_DIR}/branding)
 endif ()
-# One picture for each shader look, likewise.
-if (EXISTS "${CMAKE_SOURCE_DIR}/res/menu/looks")
-    file(COPY ${CMAKE_SOURCE_DIR}/res/menu/looks DESTINATION ${CMAKE_BINARY_DIR}/branding)
+# The shader looks in the same places, for the game's Shaders page; likewise.
+if (EXISTS "${CMAKE_SOURCE_DIR}/res/menu/shaders")
+    file(COPY ${CMAKE_SOURCE_DIR}/res/menu/shaders DESTINATION ${CMAKE_BINARY_DIR}/branding)
 endif ()
 configure_file(${CMAKE_SOURCE_DIR}/res/branding/atw.icns ${CMAKE_BINARY_DIR}/branding/atw.icns COPYONLY)
 

@@ -106,7 +106,7 @@ foreach ($file in @('atw-launch.exe', 'atw-config.exe', 'minecraft.ico', 'icon-c
 # One icon per accent color for the game window (config/theme.json picks it).
 Copy-Tree (Join-Path $BuildDir 'branding/accents') (Join-Path $OutputDir 'branding/accents')
 # The pictures of the Minecraft updates and of the shader looks, which a public checkout does not have.
-foreach ($pictures in @('scenes', 'looks')) {
+foreach ($pictures in @('scenes', 'shaders')) {
     if (Test-Path (Join-Path $BuildDir "branding/$pictures")) {
         Copy-Tree (Join-Path $BuildDir "branding/$pictures") (Join-Path $OutputDir "branding/$pictures")
     }

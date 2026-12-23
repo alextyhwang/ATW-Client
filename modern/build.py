@@ -20,7 +20,8 @@ SHARED = [LEVELHEAD / "com/atw/levelhead" / n for n in (
     "data/BedwarsFetchResult.java", "data/BedwarsStatFormatter.java", "data/HypixelBedwarsProvider.java")] + [REBRAND / n for n in (
     "hook/LunarNames.java", "look/Account.java", "look/Body.java", "look/Look.java", "look/LookException.java", "look/Problem.java", "look/Profile.java", "look/ProfileApi.java",
     "look/RecentSkins.java", "look/SkinImage.java", "skin/Icon.java", "skin/LauncherLink.java", "skin/LookPage.java", "skin/PackLink.java", "skin/PacksPage.java", "skin/Page.java", "skin/Pictures.java", "skin/Reveal.java",
-    "skin/Scroll.java", "skin/ShaderEngine.java", "skin/ShaderLink.java", "skin/Shaders.java", "skin/ShadersPage.java", "skin/Surface.java", "skin/Theme.java", "skin/Type.java", "skin/Wordmark.java")]
+    "skin/Scroll.java", "skin/ShaderEngine.java", "skin/ShaderLink.java", "skin/ShaderPictures.java", "skin/ShaderPreview.java",
+    "skin/Shaders.java", "skin/ShadersPage.java", "skin/ShaderTry.java", "skin/Surface.java", "skin/Theme.java", "skin/Type.java", "skin/Wordmark.java")]
 # Needed to compile our copy of Mod Menu's API, but only Mod Menu itself brings it to the game.
 ABSENT = {"UpdateChecker.class"}
 OLD = "com.atw.modern.old."

@@ -12,7 +12,7 @@ namespace {
 QJsonObject json(const ShaderRow& row) {
     static const char* const kinds[] = {"header", "hint", "off", "look", "pack"};
     return {{"kind", QString::fromLatin1(kinds[int(row.kind)])}, {"key", row.key}, {"name", row.name}, {"line", row.line}, {"note", row.note},
-            {"picture", row.picture}, {"active", row.active}, {"progress", row.progress}};
+            {"active", row.active}, {"progress", row.progress}};
 }
 
 void tell(const ShaderDesk& desk) {

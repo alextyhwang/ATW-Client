@@ -36,6 +36,10 @@ struct PackRow {
     bool active = false;
     bool first = false;
     bool last = false;
+    bool alone = false;         // only one of these can be in use, so there is no order
+
+    // "Off" has no name to take away.
+    bool removable() const { return active && !(alone && installedName.isEmpty()); }
 
     QString key() const { return active ? installedName : pack.info.path; }
 };

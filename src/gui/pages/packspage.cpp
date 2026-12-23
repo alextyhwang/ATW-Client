@@ -22,19 +22,26 @@
 #include "core/packs/packversion.h"
 #include "core/versions/gameversions.h"
 #include "gui/style/atwtheme.h"
-#include "gui/widgets/widgetutils.h"
+#include "gui/widgets/segmentswitch.h"
 #include "util/fs.h"
 
 PacksPage::PacksPage(Config& config, QWidget* parent) : ConfigurationPage(config, parent) {
     search = new QLineEdit();
-    search->setFixedSize(200, AtwTheme::Metrics::FieldHeight);
+    search->setFixedSize(176, AtwTheme::Metrics::FieldHeight);
     search->setPlaceholderText(QStringLiteral("Search"));
     search->setAccessibleName(QStringLiteral("Search packs"));
     search->setMaxLength(100);
     connect(search, &QLineEdit::textChanged, this, &PacksPage::showRows);
     QHBoxLayout* header = new QHBoxLayout();
     header->setContentsMargins(0, 0, 0, 0);
-    header->addWidget(heading = WidgetUtils::rowLabel(QStringLiteral("Resource packs"), AtwTheme::Metrics::LabelBlock));
+    kind = new SegmentSwitch({QStringLiteral("Resource packs"), QStringLiteral("Shaders")});
+    kind->setAccessibleName(QStringLiteral("What to show"));
+    connect(kind, &SegmentSwitch::picked, this, [this]() {
+        setProblem({});
+        shaders() ? lookAtShaders() : scan();
+        showRows();
+    });
+    header->addWidget(kind);
     header->addStretch();
     header->addWidget(search);
 
@@ -43,6 +50,8 @@ PacksPage::PacksPage(Config& config, QWidget* parent) : ConfigurationPage(config
     list->setMinimumHeight(150);
     connect(list, &PackList::useRequested, this, &PacksPage::use);
     connect(list, &PackList::removeRequested, this, [this](const PackRow& row) {
+        if (shaders())
+            return desk.use(QString());
         change([&](PackSelection::Choice& edited) { PackBook::remove(edited, row.installedName); });
     });
     connect(list, &PackList::moveRequested, this, [this](const PackRow& row, int up) {
@@ -54,7 +63,7 @@ PacksPage::PacksPage(Config& config, QWidget* parent) : ConfigurationPage(config
     QPushButton* openFolder = new QPushButton(QStringLiteral("Open Folder"));
     openFolder->setCursor(Qt::PointingHandCursor);
     connect(openFolder, &QPushButton::clicked, this, [this]() {
-        const QString folder = PackPlaces::gameFolder(gameDir());
+        const QString folder = shaders() ? desk.place().folder() : PackPlaces::gameFolder(gameDir());
         QDir().mkpath(folder);
         QDesktopServices::openUrl(QUrl::fromLocalFile(folder));
     });
@@ -72,6 +81,13 @@ PacksPage::PacksPage(Config& config, QWidget* parent) : ConfigurationPage(config
     layout->addSpacing(8);
     layout->addLayout(footer);
 
+    connect(&desk, &ShaderDesk::changed, this, &PacksPage::showRows);
+    connect(&desk, &ShaderDesk::load, this, [this](const QString& pack, bool) {
+        QString error;
+        desk.place().use(pack, &error);
+        setProblem(error);
+    });
+
     gameTimer = new QTimer(this);
     gameTimer->setInterval(2000);
     connect(gameTimer, &QTimer::timeout, this, &PacksPage::checkGame);
@@ -87,11 +103,11 @@ void PacksPage::showEvent(QShowEvent* event) {
         return;
     // Each version has its own folder, list and idea of which packs fit.
     PackVersion::setCurrent(config.gameVersion);
-    heading->setText(QStringLiteral("Packs for ") + PackVersion::current().name);
     checkGame();
     gameTimer->start();
     if (!running)
         PackSelection::applyDefault(gameDir());
+    lookAtShaders();
     scan();
 }
 
@@ -103,8 +119,11 @@ void PacksPage::hideEvent(QHideEvent* event) {
 
 bool PacksPage::event(QEvent* event) {
     // Back from the browser or Explorer: pick up packs that were just added.
-    if (event->type() == QEvent::WindowActivate && isVisible() && sinceScan.isValid() && sinceScan.elapsed() > 2000)
+    if (event->type() == QEvent::WindowActivate && isVisible() && sinceScan.isValid() && sinceScan.elapsed() > 2000) {
+        if (!desk.busy())
+            lookAtShaders();
         scan();
+    }
     return ConfigurationPage::event(event);
 }
 
@@ -154,12 +173,46 @@ void PacksPage::checkGame() {
         running = now;
         // Packs may have been changed in the game.
         book.choice = PackSelection::read(gameDir());
+        if (!desk.busy())
+            lookAtShaders();
         showRows();
     }
     updateStatus();
 }
 
+bool PacksPage::shaders() const {
+    return kind->current() == 1;
+}
+
+void PacksPage::lookAtShaders() {
+    const GameVersions::Version& version = GameVersions::find(config.gameVersion);
+    const ShaderFiles files(version.id, gameDir());
+    desk.open(version.id, files.gameDir(), files.renderer(), files.active(), false);
+}
+
+// The desk's rows as this list draws them.
+static QVector<PackRow> shaderRows(const ShaderDesk& desk) {
+    QVector<PackRow> rows;
+    for (const ShaderRow& each : desk.rows()) {
+        PackRow row;
+        row.kind = each.kind == ShaderRow::Kind::Header ? PackRow::Kind::Header : each.kind == ShaderRow::Kind::Hint ? PackRow::Kind::Hint : PackRow::Kind::Pack;
+        row.text = each.name;
+        row.version = each.note;
+        row.note = each.line;
+        row.installedName = row.pack.info.path = each.key;
+        row.active = each.active;
+        row.usable = row.first = row.last = row.alone = true;
+        rows << row;
+    }
+    return rows;
+}
+
 void PacksPage::showRows() {
+    search->setVisible(!shaders());
+    if (shaders()) {
+        list->setRows(shaderRows(desk));
+        return updateStatus();
+    }
     list->setRows(book.rows(search->text()));
     search->setPlaceholderText(book.searchHint());
     updateStatus();
@@ -167,6 +220,8 @@ void PacksPage::showRows() {
 
 void PacksPage::use(const PackRow& row) {
     setProblem({});
+    if (shaders())
+        return desk.use(row.installedName);
     const QString installed = row.installedName;
     auto choose = [this](const QString& name, bool compatible) {
         change([&](PackSelection::Choice& edited) { PackBook::use(edited, name, compatible); });
@@ -224,6 +279,8 @@ void PacksPage::setProblem(const QString& message) {
 
 void PacksPage::updateStatus() {
     list->setLocked(running || adding);
+    if (shaders())
+        return status->setText(running ? QStringLiteral("Change shaders in the game while it runs.") : !problem.isEmpty() ? problem : desk.status());
     status->setText(running ? QStringLiteral("Change packs in the game while it runs.")
                     : adding ? QStringLiteral("Adding the pack...")
                     : !problem.isEmpty() ? problem

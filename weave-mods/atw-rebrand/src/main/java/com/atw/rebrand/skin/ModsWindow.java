@@ -47,10 +47,16 @@ public final class ModsWindow {
                 if (shown != window) open(shown);
                 float s = Paint.s;
                 // Lunar only passes on clicks that fall inside these bounds.
-                Lunar.set(window, "x", Paint.x(168) / unit);
-                Lunar.set(window, "y", Paint.y(73) / unit);
-                Lunar.set(window, "width", 1104 * s / unit);
-                Lunar.set(window, "height", 672 * s / unit);
+                boolean full = own == SHADERS && ShadersPage.full();
+                Lunar.set(window, "x", full ? 0f : Paint.x(168) / unit);
+                Lunar.set(window, "y", full ? 0f : Paint.y(73) / unit);
+                Lunar.set(window, "width", full ? Paint.windowWidth() / unit : 1104 * s / unit);
+                Lunar.set(window, "height", full ? Paint.windowHeight() / unit : 672 * s / unit);
+                if (full) {
+                    MenuText.useScale(cell());
+                    ShadersPage.draw();
+                    return true;
+                }
                 // Also covers the sample HUD Lunar shows behind its menus.
                 Backdrop.window();
                 MenuText.useScale(cell());
@@ -170,6 +176,7 @@ public final class ModsWindow {
         Object inner = Lunar.get(shown, GAME_SCREEN);
         if (Lunar.is(inner, WRAPPED_MENU)) inner = Lunar.get(inner, WRAPPED_SCREEN);
         if (window == null || inner != Lunar.get(window, WINDOW_PARENT)) return false;
+        if (own == SHADERS && ShadersPage.back()) return true;
         close();
         return true;
     }
@@ -283,7 +290,7 @@ public final class ModsWindow {
     }
 
     /** Typing would otherwise reach the page hidden behind Profiles or one of our own mods. */
-    public static boolean ignoresKeys() { return !LunarButtons.failed() && (own == PACKS ? guarded(PacksPage::typed) || true : own >= 0 || guarded(AtwModPage::typed)); }
+    public static boolean ignoresKeys() { return !LunarButtons.failed() && (own == PACKS ? guarded(PacksPage::typed) || true : own == SHADERS ? guarded(() -> ShadersPage.key(org.lwjgl.input.Keyboard.getEventKey())) || true : own >= 0 || guarded(AtwModPage::typed)); }
 
     static Object client(Object neighbor) { return Lunar.call(Lunar.type(neighbor, CLIENT), CLIENT_GET); }
 

@@ -20,6 +20,8 @@ import org.lwjgl.opengl.Display;
  * launcher starts the game with it while a pack is chosen, so the first look waits for the next start.
  */
 final class GameShaders implements ShaderEngine {
+    /** Keys as this game counts them, for the shared pages. */
+    static final int LEFT = 203, RIGHT = 205, UP = 200, DOWN = 208, ENTER = 28;
     private static final boolean ZINK = "zink".equals(System.getenv("GALLIUM_DRIVER"));
     /** OptiFine refuses shaders while one of these is on. What they were stays in this file until Off, for the launcher too. */
     private static final Map<String, Object> IN_THE_WAY = new TreeMap<>(Map.of("ofFastRender", false, "ofAaLevel", 0, "ofAfLevel", 1));
@@ -140,6 +142,10 @@ final class GameShaders implements ShaderEngine {
             return !running.getBoolean(Minecraft.getMinecraft());
         } catch (ReflectiveOperationException unknown) { return false; }
     }
+
+    @Override public void showTry() { Minecraft.getMinecraft().displayGuiScreen(new TryScreen()); }
+
+    @Override public void closeScreen() { Minecraft.getMinecraft().displayGuiScreen(null); }
 
     @Override public void say(String text) { if (inWorld()) Minecraft.getMinecraft().thePlayer.addChatMessage(new ChatComponentText(text)); }
 }

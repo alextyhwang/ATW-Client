@@ -22,6 +22,9 @@ QString base(const QString& version);
 // A picture to load; one inside this program when the package has none, which can be missing too.
 QString file(const QString& version, Kind kind);
 
+// The pictures of the shader looks for the game's Shaders page (-Datw.shaders), branding/shaders. Empty when the package has none.
+QString shaders();
+
 } // namespace Scenes
 
 #endif // ATW_CORE_LOOK_SCENES_H

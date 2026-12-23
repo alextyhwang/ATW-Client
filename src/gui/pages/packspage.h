@@ -1,5 +1,6 @@
 //
-// Packs tab: every resource pack on this computer, and which ones the game uses.
+// Packs tab: every resource pack on this computer, and which ones the game uses. A switch shows the shaders in the
+// same list; looking at them and trying them out is the game's part (ShadersPage in ATW Rebrand).
 //
 
 #ifndef PACKSPAGE_H
@@ -9,11 +10,13 @@
 
 #include "configurationpage.h"
 #include "core/packs/packbook.h"
+#include "core/shaders/shaderdesk.h"
 #include "gui/pages/packlist.h"
 
 class QLabel;
 class QLineEdit;
 class QTimer;
+class SegmentSwitch;
 
 class PacksPage : public ConfigurationPage {
     Q_OBJECT
@@ -42,13 +45,16 @@ private:
     void change(const std::function<void(PackSelection::Choice&)>& edit);
     void setProblem(const QString& problem);
     void updateStatus();
+    bool shaders() const;
+    void lookAtShaders();
 
     PackList* list;
     QLineEdit* search;
     QLabel* status;
-    QLabel* heading;
+    SegmentSwitch* kind;
     QTimer* gameTimer;
 
+    ShaderDesk desk;
     PackScanner scanner;
     PackBook book;
     PackCatalog next;           // a repeated scan, shown once it is complete

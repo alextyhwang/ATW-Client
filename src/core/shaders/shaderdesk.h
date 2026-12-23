@@ -23,7 +23,6 @@ struct ShaderRow {
     Kind kind = Kind::Hint;
     QString key;                // for use(): empty for Off, a look's id, or a pack's file name
     QString name, line, note;   // note: how heavy it is, or how far a download is
-    QString picture;            // a file, or empty
     bool active = false;
     double progress = -1;       // 0 to 1 while it downloads
 };

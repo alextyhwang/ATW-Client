@@ -35,3 +35,8 @@ QString Scenes::file(const QString& version, Kind kind) {
     }
     return loading ? QStringLiteral(":/res/menu/loading.jpg") : QStringLiteral(":/res/menu/home.jpg");
 }
+
+QString Scenes::shaders() {
+    const QString folder = FS::combinePaths(FS::getPackageRoot(), QStringLiteral("branding/shaders"));
+    return QDir(folder).exists() ? folder : QString();
+}

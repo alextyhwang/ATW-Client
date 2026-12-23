@@ -23,6 +23,9 @@ public final class Shaders {
 
     private static Path mark;
     private static String proven = "", told = "";
+    /** Building a pack stops the game for seconds, so the page says so first. Counts those frames. */
+    private static ShaderLink.Task next;
+    private static int frames;
     private static long since;
     private static int ticks, sum, count;
     static int fps = -1;
@@ -30,6 +33,25 @@ public final class Shaders {
     private Shaders() {}
 
     // ---- The page's wishes ----
+
+    /** Call once in each drawn frame: does what the launcher's part asks the game to do, one thing at a time. Returns what to say meanwhile. */
+    static String work() {
+        if (next == null) {
+            next = LINK.tasks.poll();
+            frames = 0;
+        } else if (++frames >= 3) {
+            ShaderLink.Task now = next;
+            next = null;
+            if (now.renderer() != null) ENGINE.wantRenderer(now.renderer());
+            else load(now.pack(), now.later());
+        }
+        return next == null || next.pack() == null || next.pack().isEmpty() || next.later() ? "" : "Building the look. This takes a few seconds...";
+    }
+
+    static boolean busy() { return next != null || !LINK.tasks.isEmpty(); }
+
+    /** A look can be shown over the player's own world. On 1.8.9 only once the game draws with the driver's OpenGL. */
+    static boolean canTry() { return ENGINE.inWorld() && !ENGINE.renderer().equals("zink"); }
 
     /** Uses a pack now. Called on the game's thread; the game stands still while a pack is built. */
     static void load(String pack, boolean later) {

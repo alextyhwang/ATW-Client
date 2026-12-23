@@ -17,7 +17,7 @@ references; they are not compiled into the binaries.
 | Header / body split | y 160 (`#252526` / `#343435`); the version's picture lies over both down to y 215 | `WindowFrame` |
 | ATW tile and name, close tile | 34 px tiles at y 24, 22 px side margins; logs and close are raised like the account button (`plainSurface`), with signs on one 5 x 5 grid | `CustomTitleBar` |
 | LAUNCH | 322 x 81 face at y 107, 6 px edge; ours starts at y 78 and is 28 px taller for the version strip | `LaunchButton` |
-| Tab tray | 528 x 66 at y 210, 9 px padding/gaps; with five tabs each is as wide as its word needs | `CustomTabBar` in `QFrame#tray` |
+| Tab tray | 528 x 66 at y 210, 9 px padding/gaps | `CustomTabBar` in `QFrame#tray` |
 | Content card | 528 x 434 at y 288, 18 px padding | `QFrame#card` + page stack |
 | Card rows | 24 px label blocks, 21 px fields, 126 px JVM box, 14 px gaps | `GamePage`, `WidgetUtils` |
 
@@ -59,7 +59,7 @@ These parts have no Figma frame and reuse the same components and tokens:
   widget keeps a few pixels around the button free for that. Close also turns red.
 - The account button in place of the ATW tile and name, and its list
   (`accountplate.*`), after the ones in the game. While the game runs, accounts are switched there.
-- Mods, Packs, Shaders and Skin tabs, list empty states, the status toast in the bottom
+- Mods, Packs and Skin tabs, list empty states, the status toast in the bottom
   margin and the sign-in dialog.
 - The strip along the bottom of LAUNCH names the Minecraft version ([VERSIONS.md](VERSIONS.md)) and shows its download.
   It is a button of its own: it opens `VersionPanel` in place of the tabs and their card, so LAUNCH stays in reach. One
@@ -78,7 +78,7 @@ These parts have no Figma frame and reuse the same components and tokens:
 - Inputs stretch to the card's content width (Figma fixes them at 488 px, 4 px
   short of the toggle and value column).
 
-## Mods, Packs, Shaders and Skin
+## Mods, Packs and Skin
 
 - For versions other than 1.8.9, Mods lists what works there instead of switches, because one ATW mod
   holds them all.
@@ -88,10 +88,12 @@ These parts have no Figma frame and reuse the same components and tokens:
 - Packs lists every resource pack in the known launcher folders and Downloads.
   `src/core/packs` finds, reads and selects them; `packlist.*` paints the rows. Pack
   formats are named in `packversion.cpp`. Used packs are hard-linked into the package, else copied.
-- Shaders shows Off and the looks of the chosen version as pictures, two side by side, then the player's own packs as lines
-  (`shadertiles.*`). The one in use has an accent outline. The weight sits on the picture, a download fills a bar below it, and
-  Low, Medium and High are a `SegmentSwitch` in the header while the pack in use has them. A question with one button lies above the
-  tiles; nothing changes before it is pressed.
+- A `SegmentSwitch` in Packs shows the shaders in the same list: Off, our looks, the player's own packs, use or not. That is all the
+  launcher does with them on purpose. Looking at them, trying them out and their settings belong to the game's Shaders page:
+  large cards with Off first (`ShadersPage`), a click opens a look over the whole window (`ShaderPreview`) with a switch between places
+  and a line to drag, Minecraft without shaders on its left. "Try it here" loads it over the open world and leaves only
+  a slim bar (`ShaderTry`): frames per second now and before, Keep, Undo, previous and next. Left and right change the place, up and
+  down the look, Escape goes one step back.
 - Skin shows, tries on and wears skins and capes. A `SegmentSwitch` picks Skins or Capes, one
   under the player picks the arms, and the single button at the top wears what is being tried
   on, first in the open list, then in the other. The worn tile has an accent outline and a
@@ -104,7 +106,7 @@ Packs, Shaders and Skin are also pages in the game, and each has one engine that
 | | Engine | The launcher | The game |
 |---|---|---|---|
 | Packs | `src/core/packs` (`PackBook` has the rows and every word in them) | `packspage`, `packlist` | `PackLink` runs `atw-launch --packs` (`packservice.h`), `PacksPage` draws |
-| Shaders | `src/core/shaders` (`ShaderDesk` has the rows and every word in them) | `shaderspage`, `shadertiles` | `ShaderLink` runs `atw-launch --shaders` (`shaderservice.h`), `ShadersPage` draws, `GameShaders` loads |
+| Shaders | `src/core/shaders` (`ShaderDesk` has the rows and every word in them) | `packspage`, `packlist` | `ShaderLink` runs `atw-launch --shaders` (`shaderservice.h`), `ShadersPage` draws, `GameShaders` loads |
 | Skin | `com.atw.rebrand.look` in ATW Rebrand | `LookClient` runs `LookService` in the package's Java, `skinpage`, `playerview`, `looktiles` draw | `LookPage` draws |
 
 Change what a page knows, says or does in the engine, and how it looks in both drawing parts.
@@ -172,7 +174,7 @@ The window opens at the frame size, centred and clamped to the screen's work
 area. It can be resized from any edge (native resize on Windows; manual
 fallback on macOS): tabs share the tray width, LAUNCH stays centred, the JVM
 box absorbs extra height, and pages scroll when the window is shorter than the
-frame. Ctrl+1 to Ctrl+5 (Cmd on macOS) select tabs; Ctrl+W/Cmd+W closes.
+frame. Ctrl+1 to Ctrl+4 (Cmd on macOS) select tabs; Ctrl+W/Cmd+W closes.
 
 ## Checking changes
 

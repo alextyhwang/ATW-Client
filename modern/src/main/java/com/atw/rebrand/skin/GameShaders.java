@@ -8,6 +8,8 @@ import net.minecraft.client.gui.screens.Screen;
 
 /** Iris, by reflection: its classes for choosing a pack have been the same since 1.16.5, but moved to another package. */
 final class GameShaders implements ShaderEngine {
+    /** Keys as this game counts them, for the shared pages. */
+    static final int LEFT = 263, RIGHT = 262, UP = 265, DOWN = 264, ENTER = 257;
     private static Class<?> iris;
     private static boolean looked;
 
@@ -95,6 +97,10 @@ final class GameShaders implements ShaderEngine {
     }
 
     @Override public boolean leaving() { return !Mc.mc().isRunning(); }
+
+    @Override public void showTry() { Mc.open(new TryScreen()); }
+
+    @Override public void closeScreen() { Mc.open(null); }
 
     @Override public void say(String text) { Mc.say(text); }
 }

@@ -839,6 +839,8 @@ bool OfflineLauncher::launch() {
     const QString scene = Scenes::base(QLatin1String(GameVersions::kClassic));
     if (!scene.isEmpty())
         args << "-Datw.scene=" + scene;
+    if (!Scenes::shaders().isEmpty())
+        args << "-Datw.shaders=" + Scenes::shaders();
     if (!showFolder.isEmpty())
         args << "-Datw.show=" + showFolder;
     if (reducedMotion)

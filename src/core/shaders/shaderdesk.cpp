@@ -8,16 +8,10 @@
 #include <QSaveFile>
 
 #include "core/versions/gameversions.h"
-#include "util/fs.h"
 
 namespace {
 constexpr int kSilentMs = 15000;    // no byte for this long means no internet
 constexpr int kComfortable = 50;    // below this many frames per second the page offers something lighter
-
-QString pictureOf(const QString& look) {
-    const QString path = FS::combinePaths(FS::getPackageRoot(), QStringLiteral("branding/looks"), look + QStringLiteral(".jpg"));
-    return QFileInfo::exists(path) ? path : QString();
-}
 
 QString weightWords(ShaderLook::Weight weight) {
     switch (weight) {
@@ -75,7 +69,6 @@ QVector<ShaderRow> ShaderDesk::rows() const {
     off.kind = ShaderRow::Kind::Off;
     off.name = QStringLiteral("Off");
     off.line = QStringLiteral("Minecraft as it is, and the most frames per second");
-    off.picture = pictureOf(QStringLiteral("off"));
     off.active = active.isEmpty();
     rows << off;
     QStringList shown;
@@ -88,7 +81,6 @@ QVector<ShaderRow> ShaderDesk::rows() const {
         row.key = look.id;
         row.name = look.name;
         row.line = look.line;
-        row.picture = pictureOf(look.id);
         row.note = weightWords(look.weight);
         row.active = active == file->name;
         if (fetching && fetching->id == look.id) {
@@ -131,8 +123,10 @@ QString ShaderDesk::status() const {
     const QString said = files.said();
     if (!said.isEmpty())
         return said;
+    if (!inGame)
+        return QStringLiteral("See and try them in the game, under Shaders.");
     return active.isEmpty() ? QStringLiteral("A look costs frames. Off brings them back.")
-         : inGame && fps > 0 ? QStringLiteral("%1 runs at %2 FPS here.").arg(nameOf(active)).arg(fps)
+         : fps > 0 ? QStringLiteral("%1 runs at %2 FPS here.").arg(nameOf(active)).arg(fps)
          : hasLevels() ? QStringLiteral("Low is the fastest, High the prettiest.") : QString();
 }
 

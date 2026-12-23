@@ -55,6 +55,7 @@ public final class ModsWindow extends AtwScreen {
     }
 
     @Override protected boolean key(int code) {
+        if (tab == SHADERS) return ShadersPage.key(code);
         if (tab == MODS) return ModsPage.typed();
         if (tab == SETTINGS) return OptionRows.typed();
         if (tab != PACKS || code == ESC) return false;
@@ -69,6 +70,7 @@ public final class ModsWindow extends AtwScreen {
     }
 
     @Override public void close() {
+        if (tab == SHADERS && ShadersPage.back()) return;
         PacksPage.leave();
         super.close();
     }
@@ -77,6 +79,7 @@ public final class ModsWindow extends AtwScreen {
         Paint.open();
         try {
             Page.begin(this);
+            if (tab == SHADERS && ShadersPage.full()) { ShadersPage.draw(); return; }
             Backdrop.window();
             frame();
             if (tab == PACKS) PacksPage.draw();

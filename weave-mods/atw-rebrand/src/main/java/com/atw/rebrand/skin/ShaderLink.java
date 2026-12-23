@@ -2,34 +2,28 @@ package com.atw.rebrand.skin;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import java.awt.image.BufferedImage;
-import java.io.File;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import javax.imageio.ImageIO;
 
 /**
  * The Shaders page's engine: "atw-launch --shaders" knows the looks, words them, downloads packs and writes their
  * settings (src/core/shaders/shaderservice.h). What the game has to do itself comes as {@link Task}s.
  */
 final class ShaderLink extends LauncherLink {
-    /** One line or tile. */
+    /** One line or card. */
     static final class Row {
-        final String kind, key, name, line, note, picture;
+        final String kind, key, name, line, note;
         final boolean active;
         final double progress;
 
         Row(JsonObject from) {
-            kind = string(from, "kind"); key = string(from, "key"); name = string(from, "name"); line = string(from, "line"); note = string(from, "note"); picture = string(from, "picture");
+            kind = string(from, "kind"); key = string(from, "key"); name = string(from, "name"); line = string(from, "line"); note = string(from, "note");
             active = is(from, "active");
             progress = from.has("progress") ? from.get("progress").getAsDouble() : -1;
         }
 
-        boolean tile() { return kind.equals("off") || kind.equals("look"); }
+        boolean card() { return kind.equals("off") || kind.equals("look"); }
     }
 
     /** A question with one button; no button means there is none. */
@@ -41,14 +35,11 @@ final class ShaderLink extends LauncherLink {
     record Task(String pack, boolean later, String renderer) {}
 
     final ConcurrentLinkedQueue<Task> tasks = new ConcurrentLinkedQueue<>();
-    private final Map<String, BufferedImage> pictures = new ConcurrentHashMap<>();
     private volatile State state;
 
     ShaderLink() { super("--shaders", "shaders"); }
 
     State state() { return state; }
-
-    BufferedImage picture(String file) { return pictures.get(file); }
 
     void open(ShaderEngine engine) {
         JsonObject order = order("open");
@@ -70,7 +61,7 @@ final class ShaderLink extends LauncherLink {
 
     void fps(int fps) { JsonObject order = order("fps"); order.addProperty("fps", fps); send(order); }
 
-    @Override void take(JsonObject message) throws IOException {
+    @Override void take(JsonObject message) {
         switch (string(message, "is")) {
             case "load": tasks.add(new Task(string(message, "pack"), is(message, "later"), null)); return;
             case "renderer": tasks.add(new Task(null, true, string(message, "name"))); return;
@@ -78,17 +69,7 @@ final class ShaderLink extends LauncherLink {
             default: return;
         }
         List<Row> rows = new ArrayList<>();
-        for (JsonElement each : message.getAsJsonArray("rows")) {
-            Row row = new Row(each.getAsJsonObject());
-            rows.add(row);
-            // Read here, so that the page never waits for a file.
-            if (!row.picture.isEmpty() && !pictures.containsKey(row.picture)) try {
-                BufferedImage picture = ImageIO.read(new File(row.picture));
-                if (picture != null) pictures.put(row.picture, picture);
-            } catch (IOException missing) {
-                // The tile shows a color instead.
-            }
-        }
+        for (JsonElement each : message.getAsJsonArray("rows")) rows.add(new Row(each.getAsJsonObject()));
         JsonObject offer = message.getAsJsonObject("offer");
         state = new State(rows, string(message, "status"), is(message, "levels"), message.get("level").getAsInt(), string(message, "folder"),
                 new Offer(string(offer, "text"), string(offer, "button"), offer.get("action").getAsInt(), offer.get("level").getAsInt()));

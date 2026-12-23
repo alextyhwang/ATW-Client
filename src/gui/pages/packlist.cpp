@@ -152,9 +152,12 @@ public:
         part(row.description, QColor(0x7C7C80));
 
         if (row.active) {
-            drawButton(painter, r, index.row(), Button::Up, !row.first);
-            drawButton(painter, r, index.row(), Button::Down, !row.last);
-            drawButton(painter, r, index.row(), Button::Remove, true);
+            if (!row.alone) {
+                drawButton(painter, r, index.row(), Button::Up, !row.first);
+                drawButton(painter, r, index.row(), Button::Down, !row.last);
+            }
+            if (row.removable())
+                drawButton(painter, r, index.row(), Button::Remove, true);
         } else if (row.usable) {
             drawButton(painter, r, index.row(), Button::Use, true);
         }
@@ -292,7 +295,7 @@ PackList::Spot PackList::spotAt(const QPoint& position) const {
     for (const Button button : {Button::Use, Button::Up, Button::Down, Button::Remove}) {
         const bool shown = button == Button::Use ? !row.active && row.usable
                          : button == Button::Up ? row.active && !row.first
-                         : button == Button::Down ? row.active && !row.last : row.active;
+                         : button == Button::Down ? row.active && !row.last : row.removable();
         if (shown && buttonRect(rect, button).contains(position))
             return {index.row(), button};
     }
@@ -313,7 +316,7 @@ void PackList::trigger(int index, Button button) {
     const PackRow row = packs->row(index);   // the rows change while it is handled
     if (button == Button::Use && !row.active && row.usable)
         emit useRequested(row);
-    else if (button == Button::Remove && row.active)
+    else if (button == Button::Remove && row.removable())
         emit removeRequested(row);
     else if (button == Button::Up && row.active && !row.first)
         emit moveRequested(row, 1);

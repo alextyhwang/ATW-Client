@@ -43,6 +43,12 @@ interface ShaderEngine {
     /** The game is being closed as usual, not falling over. */
     boolean leaving();
 
+    /** Shows {@link ShaderTry}'s bar over the world. */
+    void showTry();
+
+    /** Back to the world. */
+    void closeScreen();
+
     /** A line in the chat that only this player sees. */
     void say(String text);
 }

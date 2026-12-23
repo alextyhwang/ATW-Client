@@ -331,15 +331,16 @@ From 1.21.2 Minecraft drops to 30 FPS after a minute without input. Set `inactiv
 
 ## Shaders
 
-One page, "Shaders", in the launcher and in the game: pictures of a few looks, one click uses one, Off comes first and is the default.
-Two engines draw them, OptiFine on 1.8.9 and Iris everywhere else, and the page is the same for both.
+A page in the game, "Shaders": a few looks as large pictures, a preview over the whole window, a trial over the open world. Off comes first and is
+the default. The launcher has them as a plain list inside Packs. Two engines draw them, OptiFine on 1.8.9 and Iris everywhere else, and the
+page is the same for both.
 
 | Part | What it does |
 | --- | --- |
 | `res/shader-looks.json` | The looks: name, one line, weight, the pack's own Low, Medium and High, files by hash, and on which version and renderer each was seen working |
-| `src/core/shaders/shaderdesk.*` | Which looks are offered, every word, downloads, questions. The launcher's page and, through `atw-launch --shaders` (`shaderservice.h`), the game's |
+| `src/core/shaders/shaderdesk.*` | Which looks are offered, every word, downloads, questions. The launcher's list and, through `atw-launch --shaders` (`shaderservice.h`), the game's page |
 | `src/core/shaders/shaderfiles.*` | What Iris and OptiFine read: the pack in use, a pack's settings, the renderer in `options.txt` |
-| `Shaders`, `ShadersPage`, `ShaderLink` in ATW Rebrand | Loading a pack in the game, watching over it, drawing the page; shared by 1.8.9 and the newer versions |
+| `Shaders`, `ShaderLink`, `ShadersPage`, `ShaderPreview`, `ShaderTry`, `ShaderPictures` in ATW Rebrand | Loading a pack in the game, watching over it, the pages and their pictures; shared by 1.8.9 and the newer versions |
 | `GameShaders`, one in ATW Rebrand and one in `modern/` | OptiFine and Iris behind the interface `ShaderEngine`, by reflection |
 
 - **A look is offered only where it was seen**, in a world, with outlines, minimap and world marks. After looking, write it down:
@@ -349,7 +350,9 @@ Two engines draw them, OptiFine on 1.8.9 and Iris everywhere else, and the page 
 - Low, Medium and High are profiles of the packs. `ShaderFiles::setProfile` writes one into `<pack>.txt`, which Iris and OptiFine
   both read. The first one is chosen by the graphics card's memory; after that only the player changes it. Below 50 FPS the page
   and one line in the chat offer something lighter.
-- The pictures are not in the repository: `res/menu/looks/<id>.jpg` and `off.jpg`, copied to `branding/looks`. Without them the tiles show a color.
+- The pictures show Minecraft, so they are not in the repository: `res/menu/shaders`, copied to `branding/shaders`, which the game gets as
+  `-Datw.shaders`. `<look>-<place>.jpg` (1920 x 1080; places are day, sunset, night, rain, water, cave, nether) and `<look>-card.jpg`, with
+  `off` for Minecraft without shaders. One set serves all versions. Without them the pages show colors.
 - 26.2 and later draw with OpenGL or Vulkan (`preferredGraphicsBackend`). If looks were seen with one only, if one failed, or on an AMD card on Windows,
   where Iris itself recommends OpenGL, the page offers "Use OpenGL". It counts from the next start.
 - 1.8.9: Zink refuses the framebuffers of OptiFine's shaders ([VULKAN.md](VULKAN.md#shaders)), so the launcher starts the game with the graphics driver's own
