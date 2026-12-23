@@ -51,7 +51,10 @@ def fetch(url, data=None):
             # Lunar answers only so many questions a minute.
             if error.code != 429 or last:
                 raise
-            time.sleep(min(90, int(error.headers.get("Retry-After") or 30)))
+            wait = int(error.headers.get("Retry-After") or 30)
+            if wait > 120:
+                raise SystemExit(f"Lunar has had too many questions. Ask again in {wait // 60 + 1} minutes.")
+            time.sleep(wait)
 
 
 def size(file):
