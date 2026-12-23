@@ -70,7 +70,7 @@ final class GameShaders implements ShaderEngine {
     }
 
     @Override public void use(String pack) throws Exception {
-        settle(!pack.isEmpty());
+        settle(!pack.isEmpty(), pack().isEmpty());
         // What a click in OptiFine's own list does.
         call("setShaderPack", pack.isEmpty() ? "OFF" : pack);
         call("uninit");
@@ -79,12 +79,17 @@ final class GameShaders implements ShaderEngine {
     }
 
     /** Fast render and the like go off for shaders and come back with Off (ShaderFiles::use does the same in the launcher). */
-    private void settle(boolean on) throws Exception {
+    private void settle(boolean on, boolean wasOff) throws Exception {
         Object settings = Minecraft.getMinecraft().gameSettings;
         Path file = gameFolder().toPath().resolve("atw-optifine-before.properties");
         Properties before = new Properties();
         if (Files.isRegularFile(file)) try (var in = Files.newBufferedReader(file, StandardCharsets.ISO_8859_1)) { before.load(in); }
-        boolean changed = false;
+        // Drawing the world at twice the size costs four times as much. Whoever wants it can turn it on again for the look.
+        Field size = shaders().getField("configRenderResMul");
+        String then = before.getProperty("renderResMul");
+        boolean big = on && wasOff && size.getFloat(null) > 1, changed = big || !on && then != null;
+        if (big) before.setProperty("renderResMul", Float.toString(size.getFloat(null)));
+        if (changed) size.setFloat(null, on ? 1 : Float.parseFloat(then));
         for (Map.Entry<String, Object> each : IN_THE_WAY.entrySet()) {
             Field field = settings.getClass().getField(each.getKey());
             Object now = field.get(settings), wanted = each.getValue();

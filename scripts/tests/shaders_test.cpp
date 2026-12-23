@@ -59,12 +59,13 @@ static void iris(const QString& dir) {
 static void optifine(const QString& dir) {
     const ShaderFiles files("1.8.9", dir);
     put(dir + "/optionsshaders.txt", "#OptiFine\nrenderResMul=2.0\nshaderPack=OFF\n");
+    auto size = [&dir]() { return readAll(dir + "/optionsshaders.txt").contains("renderResMul=2.0") ? 2 : 1; };
     put(dir + "/optionsof.txt", "ofFogType:3\nofFastRender:true\nofAaLevel:4\nofAfLevel:1\n");
     CHECK(files.active().isEmpty() && files.renderer() == "zink");
-    CHECK(files.use("BSL.zip") && files.active() == "BSL.zip" && files.use("Other.zip"));
+    CHECK(files.use("BSL.zip") && files.active() == "BSL.zip" && files.use("Other.zip") && size() == 1);
     CHECK(readAll(dir + "/optionsof.txt") == "ofFogType:3\nofFastRender:false\nofAaLevel:0\nofAfLevel:1\n");
     CHECK(files.use(QString()) && files.active().isEmpty() && readAll(dir + "/optionsof.txt") == "ofFogType:3\nofFastRender:true\nofAaLevel:4\nofAfLevel:1\n");
-    CHECK(!QFile::exists(dir + "/atw-optifine-before.properties"));
+    CHECK(!QFile::exists(dir + "/atw-optifine-before.properties") && size() == 2);
 }
 
 static void renderer(const QString& dir) {

@@ -141,7 +141,8 @@ bool ShaderFiles::use(const QString& pack, QString* error) const {
     const QString path = dir + QStringLiteral("/optionsshaders.txt"), other = dir + QStringLiteral("/optionsof.txt");
     const QString keep = dir + QStringLiteral("/atw-optifine-before.properties");
     QByteArray shaders = content(path);
-    if (pack.isEmpty() && active().isEmpty())
+    const bool wasOff = active().isEmpty();
+    if (pack.isEmpty() && wasOff)
         return true;
     setValue(shaders, "shaderPack", pack.isEmpty() ? QByteArray("OFF") : escaped(pack));
     QByteArray options = content(other), before = content(keep);
@@ -153,6 +154,14 @@ bool ShaderFiles::use(const QString& pack, QString* error) const {
         } else if (pack.isEmpty() && !then.isEmpty()) {
             setValue(options, key, then);
         }
+    }
+    // Drawing the world at twice the size costs four times as much. Whoever wants it can turn it on again for the look.
+    const QByteArray size = value(shaders, "renderResMul").toLatin1(), then = value(before, "renderResMul").toLatin1();
+    if (!pack.isEmpty() && wasOff && size.toDouble() > 1) {
+        setValue(before, "renderResMul", size);
+        setValue(shaders, "renderResMul", "1.0");
+    } else if (pack.isEmpty() && !then.isEmpty()) {
+        setValue(shaders, "renderResMul", then);
     }
     if (!pack.isEmpty() && !before.isEmpty() && !replace(keep, before, error))
         return false;

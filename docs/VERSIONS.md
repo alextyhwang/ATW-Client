@@ -356,7 +356,8 @@ page is the same for both.
 - 26.2 and later draw with OpenGL or Vulkan (`preferredGraphicsBackend`). If looks were seen with one only, if one failed, or on an AMD card on Windows,
   where Iris itself recommends OpenGL, the page offers "Use OpenGL". It counts from the next start.
 - 1.8.9: outlines, optimal zone and paths are drawn after the pack has finished its picture, against the pack's depth (`AfterShaders` in Overlay).
-- Fast Render, antialiasing and anisotropic filtering stop OptiFine's shaders. They go off with a look and come back with Off.
+- Fast Render, antialiasing and anisotropic filtering stop OptiFine's shaders, and its Render Quality above 1 draws the world at up to four times the pixels. They
+  go off with a look and come back with Off.
 
 ### When a pack takes the game down
 
