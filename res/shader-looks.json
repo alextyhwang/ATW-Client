@@ -152,6 +152,9 @@
     "high"
    ],
    "seen": {
+    "1.8.9": {
+     "zink": "MakeUp-UltraFast-9.6b"
+    },
     "1.18.2": {
      "opengl": "MakeUp-UltraFast-9.6b"
     },
