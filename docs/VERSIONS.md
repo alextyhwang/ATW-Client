@@ -45,6 +45,18 @@ python scripts/versions/package.py PACKAGE --cache FILES --mods MODS
   entry in `speedmods.json`), `ATW-look.jar` among the `mods`, and `pin`, which changes with any file of the version.
 - The first start records the class cache (see "Fast starts"), and so does the first start after a change of the mods folder.
 
+### Windows, Linux and the Mac
+
+`versions.json` holds all three. A version is written there as Windows gets it, and its `systems` name what `linux/x64` and `darwin/arm64` get instead:
+Java, Lunar's natives, and flags that come in front of the others. Those are 7 to 9 archives for all 31 versions together. Lunar's jars, Mojang's files, the mods and
+everything on our server are the same everywhere, and `pin.py` stops if Lunar ever gives one system another jar.
+
+- `scripts/versions/systems.py` is the one place that knows the systems. `systems.pinned(pin, system)` gives a version's pin as one system needs it.
+- `pin.py VERSION` pins a version for all three. `pin.py --system linux/x64` only adds a system to what is pinned; it needs Windows to still get the pinned natives.
+- `package.py` sees by the launcher in the package which system it is for (`atw-launch.exe`, `atw-launch`, `atw-launch.app`), and `files.json` and `catalog.json` in it are for that system
+  alone, in the same form. With `--java` it writes a package for another system than the computer it runs on.
+- Azul's Java for the Mac lies three folders deep in its archive (`strip` in `files.json`), and is a `.tar.gz` with links in it on both other systems.
+
 **Lunar replaces its files every few days and keeps the old ones for a while; nobody says how long.** We may not host them, so once a
 pinned file is gone, new installs of that version fail in every package that names it. What is installed keeps working. Players then need
 a package with new pins. `python scripts/versions/check.py PACKAGE` asks every server in ten seconds whether it still has everything. Run it
