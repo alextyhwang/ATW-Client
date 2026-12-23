@@ -249,6 +249,12 @@ public final class Driver implements Runnable {
             //#endif
             case "advancements": Mc.open(new net.minecraft.client.gui.screens.advancements.AdvancementsScreen(me.connection.getAdvancements())); break;
             case "ride": me.sendOpenInventory(); break;
+            //#if MC >= 260300
+            case "snap":
+                // The game's own picture: programs outside often see a Vulkan window black.
+                net.minecraft.client.Screenshot.grab(Mc.mc().gameDirectory, Mc.mc().gameRenderer.mainRenderTarget(), said -> say("snap " + said.getString()));
+                break;
+            //#endif
             case "picture": {
                 // The first button without words, such as the recipe book's.
                 for (GuiEventListener child : Mc.screen().children()) if (child instanceof net.minecraft.client.gui.components.ImageButton) {
