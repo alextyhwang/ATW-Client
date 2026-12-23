@@ -82,6 +82,18 @@ static void mark(const QString& dir) {
     put(ShaderFiles::markFile(dir), "BSL.zip\nBSL\n");
     CHECK(files.beforeStart().contains("BSL.zip") && files.active().isEmpty() && files.said().contains("while it loaded BSL"));
     CHECK(!QFile::exists(ShaderFiles::markFile(dir)) && files.beforeStart().isEmpty());
+    // Iris for 26.2 cannot start with Vulkan. Without Iris the choice stays, and so it does on later versions.
+    for (const QString& version : {QStringLiteral("26.2"), QStringLiteral("26.3")}) {
+        const QString game = dir + "/backend" + version;
+        const ShaderFiles its(version, game);
+        QDir().mkpath(game + "/mods");
+        put(game + "/options.txt", "fov:0.5\npreferredGraphicsBackend:\"vulkan\"\n");
+        CHECK(its.beforeStart().isEmpty() && its.renderer() == "vulkan");
+        put(game + "/mods/iris-fabric-1.jar", "x");
+        const bool old = version == "26.2";
+        CHECK(its.beforeStart().isEmpty() != old && its.renderer() == (old ? "opengl" : "vulkan") && its.said().isEmpty() != old);
+        QFile::remove(game + "/mods/iris-fabric-1.jar");
+    }
 }
 
 static void list() {

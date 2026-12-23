@@ -387,6 +387,9 @@ page is the same for both.
   `scripts/scenes/lookset.py SHOTS OUT` makes them from 4K shots taken with the picture tools.
 - 26.2 and later draw with OpenGL or Vulkan (`preferredGraphicsBackend`). If looks were seen with one only, if one failed, or on an AMD card on Windows,
   where Iris itself recommends OpenGL, the page offers "Use OpenGL". It counts from the next start.
+  Iris for 26.2 ends the game while it starts with Vulkan, so while Iris is on, 26.2 starts with OpenGL and the page says so (`ShaderFiles::beforeStart`).
+- All five looks were seen on every version, except: MakeUp has wrong colors on 1.16.5 and is white on 1.17.1, and Mellow stays black on 1.16.5 and does nothing on 1.17.1.
+  BSL works on 1.16.5 with NVIDIA, not with Mesa on Linux, where the page turns it off again.
 - 1.8.9: outlines, optimal zone and paths are drawn after the pack has finished its picture, against the pack's depth (`AfterShaders` in Overlay).
 - Fast Render, antialiasing and anisotropic filtering stop OptiFine's shaders, and its Render Quality above 1 draws the world at up to four times the pixels. They
   go off with a look and come back with Off.
