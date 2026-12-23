@@ -46,6 +46,20 @@ public final class ClassCacheTest {
         jar(work.resolve("other.jar"), "{ }", 1_000_000_000_000L);
         check(ClassCache.contents(work.resolve("one.jar")).equals(ClassCache.contents(folder.resolve("one.jar"))), "the folder changed the key");
         check(!ClassCache.contents(work.resolve("one.jar")).equals(ClassCache.contents(work.resolve("other.jar"))), "another mod has the same key");
+
+        Path caches = work.resolve("caches");
+        for (int i = 0; i < 5; i++) {
+            Path one = Files.createDirectories(caches.resolve("mods " + i));
+            Files.writeString(one.resolve("bake.zip"), "x");
+            Files.writeString(one.resolve("atw-plugins.txt"), "x");
+            Files.setLastModifiedTime(one.resolve("atw-plugins.txt"), java.nio.file.attribute.FileTime.fromMillis(1_000_000L * (i + 1)));
+        }
+        Files.writeString(caches.resolve("mods 1").resolve("someone's.txt"), "x");
+        Files.createDirectories(caches.resolve("Lunar's"));
+        ClassCache.fewer(caches.resolve("mods 0"), 2);
+        check(Files.exists(caches.resolve("mods 0/bake.zip")) && Files.exists(caches.resolve("mods 3/bake.zip")) && Files.exists(caches.resolve("mods 4/bake.zip")), "a cache in use is gone");
+        check(!Files.exists(caches.resolve("mods 2")) && !Files.exists(caches.resolve("mods 1/bake.zip")), "old caches stay");
+        check(Files.exists(caches.resolve("mods 1/someone's.txt")) && Files.exists(caches.resolve("Lunar's")), "something that is not ours is gone");
         System.out.println("cache ok");
     }
 }

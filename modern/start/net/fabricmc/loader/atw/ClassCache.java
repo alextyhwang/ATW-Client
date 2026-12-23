@@ -6,9 +6,11 @@ import java.io.RandomAccessFile;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryNotEmptyException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.security.MessageDigest;
 import java.security.ProtectionDomain;
 import java.util.ArrayList;
@@ -42,6 +44,7 @@ public final class ClassCache {
     private static final String FORM = "atw-class-cache-1", PLUGINS = "atw-plugins.txt", ORDER = "atw-classes.txt", USED = "atw-lambdas.txt", API = "com.moonsworth.lunar.ichor.api.IchorAPI";
     /** Starts in a row that may fail or find the cache outdated before it is left alone for these mods. */
     private static final int PATIENCE = 3;
+    private static final int KEPT = 3;
     /** The exit code that asks the launcher to start the game again (src/apps/launch_main.cpp). */
     private static final int AGAIN = 77;
     private static final long SETTLE = 3_000_000_000L;
@@ -405,6 +408,11 @@ public final class ClassCache {
         if (hit) {
             learnt();
             archive();
+            try {
+                Files.setLastModifiedTime(folder.resolve(PLUGINS), FileTime.fromMillis(System.currentTimeMillis()));
+            } catch (IOException unknown) {
+                // It only counts as older than it is.
+            }
             return Boolean.TRUE;
         }
         try {
@@ -494,9 +502,30 @@ public final class ClassCache {
         try {
             if (!whole) return;
             Files.writeString(file(".folder"), folder.toString());
+            fewer(folder, KEPT);
             archive();
         } catch (IOException slower) {
             log("no note, " + slower);
+        }
+    }
+
+    /** One takes about 65 MB, and every change of the mods makes another. The ones used last stay, for mods that go on and off. */
+    static void fewer(Path folder, int keep) throws IOException {
+        Map<Path, FileTime> ours = new HashMap<>();
+        try (DirectoryStream<Path> all = Files.newDirectoryStream(folder.toAbsolutePath().getParent())) {
+            for (Path one : all) if (Files.exists(one.resolve(PLUGINS))) ours.put(one, Files.getLastModifiedTime(one.resolve(PLUGINS)));
+        }
+        List<Path> old = new ArrayList<>(ours.keySet());
+        old.sort((a, b) -> ours.get(b).compareTo(ours.get(a)));
+        for (Path one : old.subList(Math.min(keep, old.size()), old.size())) {
+            if (one.equals(folder.toAbsolutePath())) continue;
+            // Only what a start of ours leaves there; the folder itself goes when nothing else is in it.
+            for (String name : List.of("bake.zip", "loaded-classes.txt", USED, ORDER, PLUGINS)) Files.deleteIfExists(one.resolve(name));
+            try {
+                Files.delete(one);
+            } catch (DirectoryNotEmptyException others) {
+                // Not ours.
+            }
         }
     }
 
