@@ -369,6 +369,7 @@
   "it/unimi/dsi/fastutil/8.5.19/fastutil-8.5.19.jar": ["34847c23d75288da05c8027eb4475dfffdef1600", 23977871, "mojang"],
   "it/unimi/dsi/fastutil/8.5.6/fastutil-8.5.6.jar": ["76f95700418a68fbc4ac050525261f05dc681ca1", 23565248, "mojang"],
   "it/unimi/dsi/fastutil/8.5.9/fastutil-8.5.9.jar": ["bb7ea75ecdb216654237830b3a96d87ad91f8cc5", 23376043, "mojang"],
+  "net/fabricmc/fabric-loader/0.20.1/fabric-loader-0.20.1.jar": ["7c7f9831e9f27b303d5d08decb5f4258a9f03296", 1988880, "fabric"],
   "net/java/dev/jna/jna-platform/5.10.0/jna-platform-5.10.0.jar": ["fbed7d9669dba47714ad0d4f4454290a997aee69", 1343495, "mojang"],
   "net/java/dev/jna/jna-platform/5.12.1/jna-platform-5.12.1.jar": ["097406a297c852f4a41e688a176ec675f72e8329", 1356627, "mojang"],
   "net/java/dev/jna/jna-platform/5.13.0/jna-platform-5.13.0.jar": ["88e9a306715e9379f3122415ef4ae759a352640d", 1363209, "mojang"],

@@ -156,6 +156,15 @@ class Libraries(unittest.TestCase):
         with self.assertRaises(SystemExit):
             lunarlibs.lists(self.CONF.replace("commonDependencies: [", "others: ["))
 
+    def test_fabrics_loader_comes_from_the_code(self):
+        with tempfile.TemporaryDirectory() as folder:
+            genesis = Path(folder, "genesis.jar")
+            texts = b"".join(b"\x01" + struct.pack(">H", len(t)) + t for t in (b"FABRIC_LOADER", b"0.1.6", b"0.20.1", b"net.fabricmc:fabric-loader", b"4.13.1"))
+            with zipfile.ZipFile(genesis, "w") as jar:
+                jar.writestr("versions.conf", self.CONF)
+                jar.writestr("com/moonsworth/lunar/x.class", texts)
+            self.assertEqual(["x/y/3/y-3.jar", "net/fabricmc/fabric-loader/0.20.1/fabric-loader-0.20.1.jar"], lunarlibs.read(genesis, "1.21"))
+
     def test_every_version_has_its_game_pinned(self):
         pins, game = (json.loads((ROOT / "scripts/versions" / name).read_text("utf-8")) for name in ("versions.json", "game.json"))
         self.assertEqual(list(pins), list(game["versions"]))

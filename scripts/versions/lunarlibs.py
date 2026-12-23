@@ -56,13 +56,25 @@ def lists(text):
     return found
 
 
+def loader(jar):
+    """Fabric's loader is not in versions.conf. A class of the bootstrap names it, right after its version."""
+    name = b"net.fabricmc:fabric-loader"
+    for entry in jar.namelist():
+        if entry.startswith("com/moonsworth/") and entry.endswith(".class") and name in (data := jar.read(entry)):
+            before = [text.decode() for size, text in re.findall(rb"\x01\x00(.)(\d+\.\d+\.\d+)", data[:data.index(name)], re.S) if size[0] == len(text)]
+            if before:
+                return [path(name.decode() + ":" + before[-1])]
+    raise SystemExit("Lunar's bootstrap no longer names Fabric's loader")
+
+
 def read(genesis, version):
     with zipfile.ZipFile(genesis) as jar:
         found = lists(jar.read("versions.conf").decode("utf-8"))
+        more = loader(jar)
     # Lunar writes the first release of a line as v1_21_0.
     for name in (version, version + ".0"):
         if name in found:
-            return found[name]
+            return found[name] + more
     raise SystemExit(f"Lunar's versions.conf has no libraries for {version}")
 
 
