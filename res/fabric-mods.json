@@ -15,6 +15,7 @@
   "lazydfu": ["LazyDFU", "Starts the game faster"],
   "betterblockentities": ["Better Block Entities", "Draws chests, signs and beds faster"],
   "iris": ["Iris Shaders", "Lets you use shaders for prettier light"],
+  "puremetal": ["Pure Metal", "Makes the game run much faster on a Mac"],
   "indium": ["Indium", "Helps Sodium work with other mods"],
   "continuity": ["Continuity", "Joins glass blocks into one big window"],
   "entity_texture_features": ["Entity Texture Features", "Gives mobs of one kind different looks"]

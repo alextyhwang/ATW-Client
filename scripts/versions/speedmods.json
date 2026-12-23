@@ -101,6 +101,18 @@
    "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/LHoVj4ck/entity_texture_features-7.2.10-26.4-fabric.jar",
    "sha512": "171b86ef79768d5f7dda4aeae78770ce9fb9ce8f66bb2cd29f8b683e1c3ef2a6f6eb0b12d82c4b43653978631acbcdfbf4c7c3d64a5bc838ee55b646452dd140",
    "size": 831071
+  },
+  {
+   "id": "puremetal",
+   "name": "Pure Metal",
+   "file": "pure-metal-1.4.0.jar",
+   "url": "https://cdn.modrinth.com/data/5d8UrL6D/versions/d0URXL4c/pure-metal-1.4.0.jar",
+   "sha512": "826f1cfb2a38ff0c584956b8232bb2f13962c3bc0e3e0f0462a18cf443216116132ecd9d1dc01fe5fd74f2425c9f51e9f5484cb9a6cda83b57e4f6aab63eaa49",
+   "size": 3100783,
+   "system": "darwin/arm64",
+   "without": [
+    "iris"
+   ]
   }
  ],
  "26.4": [
@@ -232,6 +244,18 @@
    "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/swntgaHk/entity_texture_features-7.2.11-26.4-fabric.jar",
    "sha512": "459b3cf4ee0f6ed93cefc679da5c5fd0a11f8d9282f51f6bd377c9a44fc46647ac2d452798241bfd8ee4bdce0b86ef936d59d9cff8e43906529bfc64afad5ed8",
    "size": 835529
+  },
+  {
+   "id": "puremetal",
+   "name": "Pure Metal",
+   "file": "pure-metal-1.4.0.jar",
+   "url": "https://cdn.modrinth.com/data/5d8UrL6D/versions/d0URXL4c/pure-metal-1.4.0.jar",
+   "sha512": "826f1cfb2a38ff0c584956b8232bb2f13962c3bc0e3e0f0462a18cf443216116132ecd9d1dc01fe5fd74f2425c9f51e9f5484cb9a6cda83b57e4f6aab63eaa49",
+   "size": 3100783,
+   "system": "darwin/arm64",
+   "without": [
+    "iris"
+   ]
   }
  ],
  "26.3": [
@@ -363,6 +387,18 @@
    "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/Zr5HBjAL/entity_texture_features-7.2.11-26.3-fabric.jar",
    "sha512": "ad825bb72fd86fe5832566bd7f44cead94974c8dc4e0e5606775a46ed4d80660e55c3769b9bb19817278ef2f7fbd40c883aefb06d9b3208751b10cb3bb24114a",
    "size": 830537
+  },
+  {
+   "id": "puremetal",
+   "name": "Pure Metal",
+   "file": "pure-metal-1.1.1.jar",
+   "url": "https://cdn.modrinth.com/data/5d8UrL6D/versions/K5BX2IHt/pure-metal-1.1.1.jar",
+   "sha512": "2b972ec89f006968a4ec66d36d38a0257c1dbd6ec87dc52ff2e5d0f9462dba0964604b4845a570356dd5f4f93a8770576e179aa379da672ad6ffcf4caa04b7d6",
+   "size": 2884382,
+   "system": "darwin/arm64",
+   "without": [
+    "iris"
+   ]
   }
  ],
  "26.2": [

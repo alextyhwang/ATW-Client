@@ -53,6 +53,11 @@ def order(version):
     return tuple(int(part) for part in version.split("."))
 
 
+def speed_for(mods, system):
+    """The speed mods one system gets."""
+    return [{key: value for key, value in mod.items() if key != "system"} for mod in mods if mod.get("system", system) == system]
+
+
 def digest(path, kind="sha1"):
     with open(path, "rb") as file:
         return hashlib.file_digest(file, kind).hexdigest()
@@ -286,7 +291,7 @@ def main():
         catalog.append(({"id": version, "java": f"runtime/java-{major}", "assetIndex": assets["id"], "natives": native_key, "ui": ui["source"],
                          "mainClass": pin["mainClass"], "packFormat": pin["packFormat"], "vulkan": order(version) >= VULKAN_SINCE, "hudCaching": version not in BROKEN_HUD_CACHING,
                          "jvm": pin["jvm"], "classPath": list(classpath), "externalFiles": [n for k, n, *_ in pin["files"] if k == "EXTERNAL_FILE"],
-                         "mods": [f"fabric-api-{name}.jar", server.LOOK, f"ATW-{version}.jar"], "registry": registries[classpath[modern]], "speed": speed.get(version, [])}, entry))
+                         "mods": [f"fabric-api-{name}.jar", server.LOOK, f"ATW-{version}.jar"], "registry": registries[classpath[modern]], "speed": speed_for(speed.get(version, []), system)}, entry))
 
     listed.make(cache, setup, java)
     for about, entry in catalog:

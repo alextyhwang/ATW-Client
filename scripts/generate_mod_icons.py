@@ -1416,6 +1416,19 @@ for z, x in [(5, 3), (10, 2), (15, 4)]:
     box(x, z, 7 - x, 2, p)
 save("betterblockentities")
 
+# A bar of polished steel with a spark
+for i in range(6):
+    box(7 - i, 8 + 2 * i, 13, 2, w if i == 0 else "cfe0ff" if i < 3 else g)
+    box(20 - i, 8 + 2 * i, 2, 2, b)
+box(1, 20, 14, 2, b)
+for i in range(4):
+    box(9 - i, 11 + 2 * i, 3, 2, w)
+box(17, 1, 2, 8, y)
+box(14, 4, 8, 2, y)
+box(16, 3, 4, 4, cream)
+box(17, 4, 2, 2, w)
+save("puremetal")
+
 # Light through a prism
 for i, c in enumerate([r, y, m, p, violet]):
     box(11, 7 + 2 * i, 5, 2, c)

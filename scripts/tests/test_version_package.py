@@ -106,6 +106,17 @@ class SpeedMods(unittest.TestCase):
         mods, left = self.pick("# why\nold new   # the first that exists\nnew !1.21.11\n")
         self.assertEqual((["new"], ["new: left out by the list"]), ([m["id"] for m in mods], left))
 
+    def test_a_mod_for_one_system_that_cannot_run_beside_another(self):
+        self.shop.put("iris", ("release", jar(id="iris"), []))
+        self.shop.put("metal", ("release", jar(id="metal"), []))
+        mods, _ = self.pick("iris\nmetal @darwin/arm64 ~iris\n")
+        self.assertEqual(("darwin/arm64", ["iris"]), (mods[1]["system"], mods[1]["without"]))
+        self.assertFalse({"system", "without"} & set(mods[0]))
+        self.assertEqual(["iris"], [m["id"] for m in package.speed_for(mods, "win32/x64")])
+        mine = package.speed_for(mods, "darwin/arm64")
+        self.assertEqual((["iris", "metal"], ["iris"]), ([m["id"] for m in mine], mine[1]["without"]))
+        self.assertNotIn("system", mine[1])
+
     def test_an_older_sodium_is_taken_for_iris(self):
         self.shop.put("sodium", ("release", jar(id="sodium", version="0.9.1"), []), ("beta", jar(id="sodium", version="0.9.2-beta.1"), []),
                       ("release", jar(id="sodium", version="0.9.3", breaks={"iris": "<2"}), []), ("release", jar(id="sodium", version="0.9.4", breaks={"iris": "<2"}), []))
