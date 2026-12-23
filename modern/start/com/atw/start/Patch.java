@@ -1,0 +1,714 @@
+package com.atw.start;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.Enumeration;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
+import java.util.zip.CRC32;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+import java.util.zip.ZipOutputStream;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.Type;
+import org.objectweb.asm.tree.AbstractInsnNode;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.FieldInsnNode;
+import org.objectweb.asm.tree.FieldNode;
+import org.objectweb.asm.tree.InsnList;
+import org.objectweb.asm.tree.InsnNode;
+import org.objectweb.asm.tree.InvokeDynamicInsnNode;
+import org.objectweb.asm.tree.LdcInsnNode;
+import org.objectweb.asm.tree.MethodInsnNode;
+import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.VarInsnNode;
+
+/**
+ * Puts our calls into the package's private copy of Lunar. Lunar's names change with every build, so each place is
+ * found by what it does. A place that is missing or there twice ends the packaging with its name. Files that have
+ * our calls already are left as they are.
+ *
+ * java -cp ATW-start.jar com.atw.start.Patch FOLDER              (Lunar's offline/multiver, every version but 1.8.9)
+ * java -cp ATW-start.jar com.atw.start.Patch --classic FOLDER    (the same folder of 1.8.9)
+ *
+ * Any Java from 17 on will do, so it can also run on the player's computer after a download. All versions share the
+ * three jars that change, so the folder may hold only one version. No file changes unless every place is found.
+ */
+public final class Patch implements Opcodes {
+    static final String CACHE = "net/fabricmc/loader/atw/ClassCache", LAMBDAS = "net/fabricmc/loader/atw/Lambdas";
+    private static final String GENESIS = "genesis-0.1.0-SNAPSHOT-all.jar", FABRIC = "lunar-fabric-mixins-0.1.0-SNAPSHOT-all.jar", LUNAR = "lunar.jar", COMMON = LUNAR;
+    static final String CLASSIC = "net/fabricmc/loader/atw/Classic", MODELS = "com/moonsworth/lunar/genesis/lib/google/common/atw/Models";
+
+    /** One change: which class, and what to do with it. */
+    record Change(String name, Predicate<ClassNode> where, BiConsumer<ClassNode, Jar> what) {
+        Change(String name, Predicate<ClassNode> where, Consumer<ClassNode> what) {
+            this(name, where, (c, jar) -> what.accept(c));
+        }
+    }
+
+    /** For a change that needs to know another class of the same jar. */
+    interface Jar {
+        ClassNode load(String name);
+    }
+
+    private Patch() {}
+
+    public static void main(String[] args) {
+        try {
+            run(args);
+        } catch (IOException | RuntimeException failed) {
+            System.err.println(failed instanceof SystemError ? failed.getMessage() : "ATW cannot be put into Lunar's files: " + failed);
+            System.exit(1);
+        }
+    }
+
+    static void run(String... args) throws IOException {
+        boolean classic = args.length == 2 && args[0].equals("--classic");
+        if (!classic && args.length != 1) throw new SystemError("Usage: com.atw.start.Patch [--classic] FOLDER");
+        Path folder = Path.of(args[args.length - 1]);
+        Map<Path, Path> ready = new LinkedHashMap<>();
+        try {
+            if (classic) {
+                patch(folder.resolve(GENESIS), classic(), ours(CACHE, LAMBDAS, LAMBDAS + "$About", LAMBDAS + "$Call", CLASSIC, MODELS), ready);
+                patch(folder.resolve(COMMON), common(), Map.of(), ready);
+            } else {
+                patch(folder.resolve(GENESIS), genesis(), ours(CACHE, LAMBDAS, LAMBDAS + "$About", LAMBDAS + "$Call", "net/fabricmc/loader/atw/Archive"), ready);
+                patch(folder.resolve(FABRIC), fabric(), Map.of(), ready);
+                patch(folder.resolve(LUNAR), lunar(), Map.of(), ready);
+            }
+            // If one of these fails, the next run finishes the rest.
+            for (Map.Entry<Path, Path> jar : ready.entrySet())
+                try {
+                    Files.move(jar.getValue(), jar.getKey(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                } catch (AtomicMoveNotSupportedException other) {
+                    Files.move(jar.getValue(), jar.getKey(), StandardCopyOption.REPLACE_EXISTING);
+                }
+        } finally {
+            for (Path part : ready.values()) Files.deleteIfExists(part);
+        }
+    }
+
+    private static Map<String, byte[]> ours(String... names) throws IOException {
+        Map<String, byte[]> ours = new LinkedHashMap<>();
+        for (String name : names)
+            try (InputStream in = Patch.class.getClassLoader().getResourceAsStream(name + ".class")) {
+                ours.put(name + ".class", in.readAllBytes());
+            }
+        return ours;
+    }
+
+    // ---- the places
+
+    static List<Change> genesis() {
+        return List.of(
+            new Change("the deferred class cache", c -> says(c, "not-cacheable") && says(c, "bake.zip"), Patch::deferred),
+            new Change("what the class cache keeps", c -> says(c, "Loading baked classes..."), Patch::keeps),
+            new Change("the start of the game", c -> c.name.equals("com/moonsworth/lunar/genesis/ClientGameBootstrap"), Patch::starting),
+            new Change("the game's class loader", c -> "java/net/URLClassLoader".equals(c.superName) && says(c, "Genesis"), Patch::made),
+            new Change("the mixin stages", c -> recipe(c, STAGES), Patch::stages),
+            new Change("the game's mixin stage", c -> "java/net/URLClassLoader".equals(c.superName) && says(c, "Genesis"), Patch::service),
+            new Change("the second log file", c -> c.name.endsWith("/ichor/util/FileLogger"), Patch::quiet),
+            new Change("the checksums of the jars", c -> !uses(c, "java/util/zip/CheckedInputStream").isEmpty() && !uses(c, "java/security/MessageDigest").isEmpty() || !calls(c, "contents").isEmpty(), Patch::sums),
+            new Change("Mixin's plugins", c -> c.name.equals("org/spongepowered/asm/mixin/transformer/PluginHandle"), Patch::plugins));
+    }
+
+    static List<Change> classic() {
+        return List.of(
+            new Change("the switch of the class cache", c -> c.name.equals("com/moonsworth/lunar/ichor/api/IchorAPI"), Patch::unlock),
+            new Change("the name of the class cache", c -> c.name.equals("com/moonsworth/lunar/genesis/ClientGameBootstrap"), Patch::steady),
+            new Change("the class loader of 1.8.9", c -> "java/net/URLClassLoader".equals(c.superName) && c.fields.stream().anyMatch(f -> f.desc.equals("Ljava/util/concurrent/ConcurrentMap;")), Patch::store));
+    }
+
+    static List<Change> common() {
+        return List.of(new Change("the reader of the emotes", c -> c.name.equals("mchorse/emoticons/skin_n_bones/api/bobj/BOBJLoader"), Patch::emotes));
+    }
+
+    static List<Change> fabric() {
+        return List.of(new Change("the limit of the class cache", c -> !calls(c, "setClassCacheLevel").isEmpty(), Patch::limit));
+    }
+
+    static List<Change> lunar() {
+        return List.of(
+            new Change("the version line", c -> recipe(c, "Version \u0001") || cut(c), Patch::version),
+            new Change("the servers Lunar adds", c -> says(c, "pinned_manager.json"), Patch::servers));
+    }
+
+    private static void limit(ClassNode c) {
+        MethodInsnNode call = one("setClassCacheLevel", calls(c, "setClassCacheLevel"));
+        call.owner = CACHE;
+        call.name = "level";
+        call.desc = "(Ljava/lang/Object;)V";
+    }
+
+    /** static void (pipeline, class loader, folder, names, verdict, flag): reads the cache if there is one, or records it. */
+    private static void deferred(ClassNode c) {
+        List<MethodNode> found = new ArrayList<>();
+        for (MethodNode m : c.methods)
+            if ((m.access & ACC_STATIC) != 0 && ldc(m, "not-cacheable") != null && m.desc.contains("Ljava/util/function/Supplier;")) found.add(m);
+        MethodNode m = one("the method that reads or records", found);
+        int folder = -1, at = 0;
+        for (Type type : Type.getArgumentTypes(m.desc)) {
+            if (folder < 0 && type.getInternalName().equals("java/nio/file/Path")) folder = at;
+            at += type.getSize();
+        }
+        if (folder < 0) throw new Missing("its folder");
+        List<MethodInsnNode> reads = new ArrayList<>();
+        for (AbstractInsnNode i : m.instructions)
+            if (i instanceof MethodInsnNode call && call.getOpcode() == INVOKEVIRTUAL && call.owner.equals(c.name) && call.desc.equals("()Z")) reads.add(call);
+        MethodInsnNode read = one("reading the cache", reads);
+        InsnList ours = new InsnList();
+        ours.add(new LdcInsnNode(read.name));
+        ours.add(new VarInsnNode(ALOAD, 1));
+        ours.add(call("read", "(Ljava/lang/Object;Ljava/lang/String;Ljava/lang/ClassLoader;)Z"));
+        m.instructions.insertBefore(read, ours);
+        m.instructions.remove(read);
+        written(c);
+        InsnList tell = new InsnList();
+        tell.add(new VarInsnNode(ALOAD, folder));
+        tell.add(call("folder", "(Ljava/nio/file/Path;)V"));
+        m.instructions.insert(tell);
+    }
+
+    /** new TreeMap(classes), then the file, then its new name. */
+    private static void written(ClassNode c) {
+        List<MethodInsnNode> maps = new ArrayList<>(), moves = new ArrayList<>();
+        Map<MethodInsnNode, MethodNode> in = new LinkedHashMap<>();
+        for (MethodNode m : c.methods)
+            for (AbstractInsnNode i : m.instructions)
+                if (i instanceof MethodInsnNode call) {
+                    if (call.owner.equals("java/util/TreeMap") && call.name.equals("<init>") && call.desc.equals("(Ljava/util/Map;)V")) maps.add(call);
+                    else if (call.owner.equals("java/nio/file/Files") && call.name.equals("move")) moves.add(call);
+                    else continue;
+                    in.put(call, m);
+                }
+        MethodInsnNode map = one("the classes to write", maps), move = one("the new file's name", moves);
+        if (in.get(map) != in.get(move)) throw new Missing("writing in one method");
+        InsnList ours = new InsnList();
+        ours.add(new InsnNode(DUP));
+        ours.add(call("writing", "(Ljava/util/Map;)V"));
+        in.get(map).instructions.insert(map, ours);
+        in.get(move).instructions.insert(move, call("written", "()V"));
+    }
+
+    private static void keeps(ClassNode c) {
+        List<MethodNode> found = new ArrayList<>();
+        for (MethodNode m : c.methods) if (m.desc.equals("(Ljava/lang/String;)Z") && ldc(m, "srg.net.optifine") != null) found.add(m);
+        MethodNode m = one("the choice of classes", found);
+        List<InsnNode> ends = new ArrayList<>();
+        for (AbstractInsnNode i : m.instructions) if (i.getOpcode() == IRETURN) ends.add((InsnNode) i);
+        if (ends.isEmpty()) throw new Missing("its answer");
+        for (InsnNode end : ends) {
+            InsnList ours = new InsnList();
+            ours.add(new VarInsnNode(ALOAD, 0));
+            ours.add(new InsnNode(SWAP));
+            ours.add(call("keeps", "(Ljava/lang/String;Z)Z"));
+            m.instructions.insertBefore(end, ours);
+        }
+    }
+
+    private static void starting(ClassNode c) {
+        List<LdcInsnNode> found = new ArrayList<>();
+        MethodNode in = null;
+        for (MethodNode m : c.methods) {
+            LdcInsnNode line = ldc(m, "LUNARCLIENT_STATUS_PREINIT");
+            if (line == null) continue;
+            found.add(line);
+            in = m;
+        }
+        LdcInsnNode line = one("LUNARCLIENT_STATUS_PREINIT", found);
+        if (line.getPrevious() == null || line.getPrevious().getOpcode() != GETSTATIC) throw new Missing("System.out before it");
+        // Lunar has just made the game's class loader the thread's own.
+        InsnList ours = new InsnList();
+        ours.add(new MethodInsnNode(INVOKESTATIC, "java/lang/Thread", "currentThread", "()Ljava/lang/Thread;", false));
+        ours.add(new MethodInsnNode(INVOKEVIRTUAL, "java/lang/Thread", "getContextClassLoader", "()Ljava/lang/ClassLoader;", false));
+        ours.add(call("starting", "(Ljava/lang/ClassLoader;)V"));
+        in.instructions.insertBefore(line.getPrevious(), ours);
+    }
+
+    /** Every class the game's loader hands out, also those it had already. */
+    private static void made(ClassNode c) {
+        List<MethodNode> found = new ArrayList<>();
+        for (MethodNode m : c.methods) if (m.name.equals("findClass") && m.desc.equals("(Ljava/lang/String;)Ljava/lang/Class;")) found.add(m);
+        MethodNode m = one("findClass", found);
+        int ends = 0;
+        for (AbstractInsnNode i : m.instructions.toArray()) {
+            if (i.getOpcode() != ARETURN) continue;
+            ends++;
+            m.instructions.insertBefore(i, new InsnNode(DUP));
+            m.instructions.insertBefore(i, call("made", "(Ljava/lang/Class;)V"));
+        }
+        if (ends == 0) throw new Missing("its answer");
+        List<MethodInsnNode> origins = new ArrayList<>();
+        MethodNode in = null;
+        String desc = "(Ljava/lang/ClassLoader;Ljava/lang/ClassLoader;Ljava/lang/String;Ljava/util/Map;)Ljava/security/ProtectionDomain;";
+        for (MethodNode each : c.methods)
+            for (AbstractInsnNode i : each.instructions)
+                if (i instanceof MethodInsnNode call && call.getOpcode() == INVOKESTATIC && call.desc.equals(desc)) {
+                    origins.add(call);
+                    in = each;
+                }
+        MethodInsnNode origin = one("where a class is from", origins);
+        InsnList ours = new InsnList();
+        ours.add(new LdcInsnNode(origin.owner.replace('/', '.')));
+        ours.add(new LdcInsnNode(origin.name));
+        ours.add(call("domain", desc.replace(")", "Ljava/lang/String;Ljava/lang/String;)")));
+        in.instructions.insertBefore(origin, ours);
+        in.instructions.remove(origin);
+    }
+
+    /** Lunar opens this file again for each word it prints, and all of it is in the launcher's log. */
+    private static void quiet(ClassNode c) {
+        List<MethodNode> found = new ArrayList<>();
+        for (MethodNode m : c.methods) if (m.name.equals("saveToFile") && m.desc.equals("(Ljava/lang/String;)V")) found.add(m);
+        nothing(one("saveToFile", found));
+    }
+
+    private static void nothing(MethodNode m) {
+        m.instructions.clear();
+        m.instructions.add(new InsnNode(NOP));
+        m.instructions.add(new InsnNode(RETURN));
+        m.tryCatchBlocks.clear();
+        m.localVariables = null;
+    }
+
+    /** Lunar reads its jars to the last byte to give them a number. The list at the end of a jar says as much. */
+    private static void sums(ClassNode c) {
+        MethodNode m = one("the checksum of a file", uses(c, "java/util/zip/CheckedInputStream"));
+        if (!m.desc.equals("(Ljava/nio/file/Path;)Ljava/lang/String;") || (m.access & ACC_STATIC) == 0) throw new Missing("a checksum of a file as text");
+        m.instructions.clear();
+        m.instructions.add(new VarInsnNode(ALOAD, 0));
+        m.instructions.add(call("contents", "(Ljava/nio/file/Path;)Ljava/lang/String;"));
+        m.instructions.add(new InsnNode(ARETURN));
+        m.tryCatchBlocks.clear();
+        m.localVariables = null;
+    }
+
+    /** The methods that make one of these. */
+    private static List<MethodNode> uses(ClassNode c, String type) {
+        List<MethodNode> found = new ArrayList<>();
+        for (MethodNode m : c.methods)
+            for (AbstractInsnNode i : m.instructions)
+                if (i instanceof MethodInsnNode call && call.owner.equals(type) && (call.name.equals("<init>") || call.name.equals("getInstance"))) {
+                    found.add(m);
+                    break;
+                }
+        return found;
+    }
+
+    private static final String SWITCH = "atw.classCache";
+
+    /**
+     * Weave turns the class cache off in every Lunar it starts (ichor.prebakeClasses). Its own changes come later, when
+     * Java defines a class, and never reach the cache. So Lunar asks for a switch of ours.
+     */
+    private static void unlock(ClassNode c) {
+        List<LdcInsnNode> found = new ArrayList<>();
+        for (MethodNode m : c.methods) if (ldc(m, "ichor.prebakeClasses") != null) found.add(ldc(m, "ichor.prebakeClasses"));
+        one("ichor.prebakeClasses", found).cst = SWITCH;
+    }
+
+    /** The folder's name is made from the version, whose hash is another one at every start. Its words are always the same. */
+    private static void steady(ClassNode c) {
+        List<MethodInsnNode> found = new ArrayList<>();
+        MethodNode in = null;
+        for (MethodNode m : c.methods)
+            for (AbstractInsnNode i : m.instructions)
+                if (i instanceof MethodInsnNode call && call.owner.equals("java/util/Objects") && call.name.equals("hash")) {
+                    found.add(call);
+                    in = m;
+                }
+        MethodInsnNode call = one("Objects.hash", found);
+        in.instructions.insertBefore(call, new MethodInsnNode(INVOKESTATIC, "java/util/Arrays", "toString", "([Ljava/lang/Object;)Ljava/lang/String;", false));
+        in.instructions.set(call, new MethodInsnNode(INVOKEVIRTUAL, "java/lang/String", "hashCode", "()I", false));
+    }
+
+    /** findClass: a look into the cache, or a way through everything, whose result has a name and bytes. */
+    private static void store(ClassNode c) {
+        List<MethodNode> found = new ArrayList<>();
+        for (MethodNode m : c.methods) if (m.name.equals("findClass") && m.desc.equals("(Ljava/lang/String;)Ljava/lang/Class;")) found.add(m);
+        MethodNode m = one("findClass", found);
+        List<AbstractInsnNode> looks = new ArrayList<>(), keeps = new ArrayList<>();
+        for (AbstractInsnNode i : m.instructions)
+            if (i instanceof MethodInsnNode call && call.owner.equals("java/util/concurrent/ConcurrentMap")) {
+                if (call.name.equals("get")) looks.add(next(call));
+                if (call.name.equals("put")) keeps.add(call);
+            }
+        AbstractInsnNode look = one("the look into the cache", looks), keep = one("filling the cache", keeps);
+        if (look.getOpcode() != CHECKCAST) throw new Missing("the bytes from the cache");
+        // ... result.name(), result.bytes(), put
+        AbstractInsnNode bytes = before(keep), of = before(bytes), name = before(of), result = before(name);
+        if (!(bytes instanceof MethodInsnNode b && b.desc.equals("()[B") && name instanceof MethodInsnNode n && n.desc.equals("()Ljava/lang/String;") && result instanceof VarInsnNode v && result.getOpcode() == ALOAD))
+            throw new Missing("the result's name and bytes");
+        AbstractInsnNode made = result;
+        while (made != null && !(made instanceof VarInsnNode set && made.getOpcode() == ASTORE && set.var == v.var)) made = made.getPrevious();
+        if (made == null || !(before(made) instanceof MethodInsnNode)) throw new Missing("where the result comes from");
+        InsnList tell = new InsnList();
+        for (AbstractInsnNode i : new AbstractInsnNode[] {result, name, of, bytes}) tell.add(i.clone(Map.of()));
+        tell.add(new VarInsnNode(ALOAD, 1));
+        tell.add(new MethodInsnNode(INVOKESTATIC, CLASSIC, "made", "(Ljava/lang/String;[BLjava/lang/String;)V", false));
+        m.instructions.insert(made, tell);
+        InsnList ask = new InsnList();
+        ask.add(new VarInsnNode(ALOAD, 1));
+        ask.add(new VarInsnNode(ALOAD, 0));
+        ask.add(new MethodInsnNode(INVOKESTATIC, CLASSIC, "more", "([BLjava/lang/String;Ljava/lang/ClassLoader;)[B", false));
+        m.instructions.insert(look, ask);
+    }
+
+    /** The instruction before or after, past labels and line numbers. */
+    private static AbstractInsnNode before(AbstractInsnNode i) {
+        do i = i.getPrevious(); while (i != null && i.getOpcode() < 0);
+        if (i == null) throw new Missing("an instruction before");
+        return i;
+    }
+
+    private static AbstractInsnNode next(AbstractInsnNode i) {
+        do i = i.getNext(); while (i != null && i.getOpcode() < 0);
+        if (i == null) throw new Missing("an instruction after");
+        return i;
+    }
+
+    private static void emotes(ClassNode c) {
+        List<MethodNode> found = new ArrayList<>();
+        for (MethodNode m : c.methods) if (m.name.equals("readData") && m.desc.startsWith("(Ljava/io/InputStream;)L") && (m.access & ACC_STATIC) != 0) found.add(m);
+        MethodNode m = one("readData", found);
+        MethodNode ours = new MethodNode(m.access, m.name, m.desc, m.signature, m.exceptions.toArray(new String[0]));
+        ours.visitLdcInsn(Type.getObjectType(c.name));
+        ours.visitVarInsn(ALOAD, 0);
+        ours.visitMethodInsn(INVOKESTATIC, MODELS, "read", "(Ljava/lang/Class;Ljava/io/InputStream;)Ljava/lang/Object;", false);
+        ours.visitTypeInsn(CHECKCAST, Type.getReturnType(m.desc).getInternalName());
+        ours.visitInsn(ARETURN);
+        m.name = "atw$readData";
+        c.methods.add(ours);
+    }
+
+    private static final String STAGES = "Mixin runtimes prepared in \u0001ms";
+
+    /** The one private method that gives a stage's class loader. The game's own loader has to ask it. */
+    private static MethodNode stage(ClassNode c) {
+        List<MethodNode> found = new ArrayList<>();
+        for (MethodNode m : c.methods) {
+            Type[] given = Type.getArgumentTypes(m.desc);
+            if ((m.access & (ACC_STATIC | ACC_SYNTHETIC)) == 0 && given.length == 2 && given[0].getSort() == Type.OBJECT && given[1].getInternalName().equals("java/lang/ClassLoader")
+                && Type.getReturnType(m.desc).getSort() == Type.OBJECT && calls(m, "computeIfAbsent")) found.add(m);
+        }
+        return one("a stage's class loader", found);
+    }
+
+    private static void stages(ClassNode c) {
+        MethodNode m = stage(c);
+        m.access = m.access & ~(ACC_PRIVATE | ACC_PROTECTED) | ACC_PUBLIC;
+    }
+
+    /**
+     * Mixin's service, which some plugins ask for files, wants to know the mixin stage of the loader it is in. Lunar
+     * says so when it starts the mixins. A cached start only makes the stage: public void atw$service().
+     */
+    private static void service(ClassNode c, Jar jar) {
+        String pipeline = null, manager = null, ask = null, stages = null, stage = null;
+        MethodNode get = null;
+        for (FieldNode f : c.fields) {
+            if (!f.desc.startsWith("Lcom/moonsworth/")) continue;
+            ClassNode type = jar.load(f.desc.substring(1, f.desc.length() - 1));
+            if (type == null) continue;
+            for (MethodNode m : type.methods) {
+                Type back = Type.getReturnType(m.desc);
+                if (!m.desc.startsWith("()Lcom/moonsworth/") || (m.access & (ACC_STATIC | ACC_PUBLIC)) != ACC_PUBLIC) continue;
+                ClassNode held = jar.load(back.getInternalName());
+                // A stage's class loader knows the same manager, but it is what is still missing here.
+                if (held == null || !recipe(held, STAGES) || Type.getReturnType(stage(held).desc).getDescriptor().equals(f.desc)) continue;
+                pipeline = f.name + " " + f.desc;
+                ask = m.name;
+                manager = held.name;
+                get = stage(held);
+            }
+        }
+        if (pipeline == null) throw new Missing("the pipeline");
+        String loader = Type.getReturnType(get.desc).getDescriptor(), field = null;
+        for (FieldNode f : c.fields) if (f.desc.equals(loader)) field = f.name;
+        if (field == null) throw new Missing("the stage's place");
+        ClassNode boot = jar.load("com/moonsworth/lunar/genesis/ClientGameBootstrap");
+        if (boot != null)
+            for (MethodNode m : boot.methods)
+                for (AbstractInsnNode i : m.instructions)
+                    if (i instanceof FieldInsnNode f && f.getOpcode() == GETSTATIC && f.name.equals("EXTERNAL_REMAP")) stages = f.owner;
+        ClassNode names = stages == null ? null : jar.load(stages);
+        if (names != null) for (FieldNode f : names.fields) if (f.name.equals("MIXIN")) stage = f.desc;
+        if (stage == null) throw new Missing("the stage MIXIN");
+        String[] held = pipeline.split(" ");
+        MethodNode m = new MethodNode(ACC_PUBLIC, "atw$service", "()V", null, null);
+        m.visitVarInsn(ALOAD, 0);
+        m.visitVarInsn(ALOAD, 0);
+        m.visitFieldInsn(GETFIELD, c.name, held[0], held[1]);
+        m.visitMethodInsn(INVOKEVIRTUAL, held[1].substring(1, held[1].length() - 1), ask, "()L" + manager + ";", false);
+        m.visitFieldInsn(GETSTATIC, stages, "MIXIN", stage);
+        m.visitVarInsn(ALOAD, 0);
+        m.visitMethodInsn(INVOKEVIRTUAL, manager, get.name, get.desc, false);
+        m.visitFieldInsn(PUTFIELD, c.name, field, loader);
+        m.visitInsn(RETURN);
+        c.methods.add(m);
+    }
+
+    private static boolean calls(MethodNode m, String name) {
+        for (AbstractInsnNode i : m.instructions) if (i instanceof MethodInsnNode call && call.name.equals(name)) return true;
+        return false;
+    }
+
+    private static final String VERSION = "ATW Client \u0001", CUT = " \\(";
+
+    /** "Version 1.21.11 (v2.23.43-2651)" in the corner of Minecraft's option screens becomes what our main menu says. */
+    private static void version(ClassNode c) {
+        List<InvokeDynamicInsnNode> found = new ArrayList<>();
+        MethodNode in = null;
+        for (MethodNode m : c.methods)
+            for (AbstractInsnNode i : m.instructions)
+                if (i instanceof InvokeDynamicInsnNode joined && joined.bsmArgs.length == 1 && "Version \u0001".equals(joined.bsmArgs[0])) {
+                    found.add(joined);
+                    in = m;
+                }
+        InvokeDynamicInsnNode joined = one("the line itself", found);
+        joined.bsmArgs[0] = VERSION;
+        InsnList list = new InsnList();
+        list.add(new LdcInsnNode(CUT));
+        list.add(new MethodInsnNode(INVOKEVIRTUAL, "java/lang/String", "split", "(Ljava/lang/String;)[Ljava/lang/String;", false));
+        list.add(new InsnNode(ICONST_0));
+        list.add(new InsnNode(AALOAD));
+        in.instructions.insertBefore(joined, list);
+    }
+
+    /** The list of pinned servers stays empty: the one method that puts something into its parent's map does nothing. */
+    private static void servers(ClassNode c) {
+        List<MethodNode> found = new ArrayList<>();
+        for (MethodNode m : c.methods) {
+            if ((m.access & (ACC_STATIC | ACC_SYNTHETIC)) != 0 || !m.desc.endsWith(")V") || Type.getArgumentTypes(m.desc).length != 1) continue;
+            boolean parent = false, puts = false;
+            for (AbstractInsnNode i : m.instructions) {
+                if (!(i instanceof MethodInsnNode call)) continue;
+                parent |= call.getOpcode() == INVOKESPECIAL && call.owner.equals(c.superName) && call.desc.equals("()Ljava/util/Map;");
+                puts |= call.owner.equals("java/util/Map") && call.name.equals("put");
+            }
+            if (parent && puts || empty(m)) found.add(m);
+        }
+        nothing(one("adding a server", found));
+    }
+
+    /** What servers() leaves. */
+    private static boolean empty(MethodNode m) {
+        return m.instructions.size() == 2 && m.instructions.getFirst().getOpcode() == NOP;
+    }
+
+    private static void plugins(ClassNode c) {
+        String type = "org/spongepowered/asm/mixin/extensibility/IMixinConfigPlugin";
+        around(c, type, "onLoad", "(Ljava/lang/String;)V", false, "loads", "(Ljava/lang/Object;Ljava/lang/String;)V", 1);
+        around(c, type, "getMixins", "()Ljava/util/List;", true, "mixins", "(Ljava/util/List;Ljava/lang/Object;)Ljava/util/List;", 0);
+        around(c, type, "shouldApplyMixin", "(Ljava/lang/String;Ljava/lang/String;)Z", true, "applies", "(ZLjava/lang/Object;Ljava/lang/String;Ljava/lang/String;)Z", 2);
+    }
+
+    /** Tells ours of a call: its result, if there is one, then the plugin and the words it was given. */
+    private static void around(ClassNode c, String owner, String name, String desc, boolean after, String ours, String oursDesc, int words) {
+        List<MethodInsnNode> found = new ArrayList<>();
+        MethodNode in = null;
+        for (MethodNode m : c.methods)
+            for (AbstractInsnNode i : m.instructions)
+                if (i instanceof MethodInsnNode call && call.owner.equals(owner) && call.name.equals(name) && call.desc.equals(desc)) {
+                    found.add(call);
+                    in = m;
+                }
+        MethodInsnNode call = one(name, found);
+        if (!in.name.equals(name) || !in.desc.equals(desc)) throw new Missing(name + " in a method of the same name");
+        String field = c.fields.stream().filter(f -> f.desc.equals("L" + owner + ";")).findFirst().orElseThrow(() -> new Missing("the plugin")).name;
+        InsnList list = new InsnList();
+        list.add(new VarInsnNode(ALOAD, 0));
+        list.add(new FieldInsnNode(GETFIELD, c.name, field, "L" + owner + ";"));
+        for (int i = 1; i <= words; i++) list.add(new VarInsnNode(ALOAD, i));
+        list.add(call(ours, oursDesc));
+        if (oursDesc.endsWith("Ljava/util/List;")) list.add(new org.objectweb.asm.tree.TypeInsnNode(CHECKCAST, "java/util/List"));
+        if (after) in.instructions.insert(call, list);
+        else in.instructions.insertBefore(first(call), list);
+    }
+
+    /** The start of "plugin.onLoad(word)": the field is read just before the word. */
+    private static AbstractInsnNode first(MethodInsnNode call) {
+        AbstractInsnNode i = call;
+        while (i != null && i.getOpcode() != GETFIELD) i = i.getPrevious();
+        if (i == null || i.getPrevious() == null) throw new Missing("the plugin before " + call.name);
+        return i.getPrevious();
+    }
+
+    // ---- finding
+
+    static final class Missing extends RuntimeException {
+        Missing(String what) {
+            super(what);
+        }
+    }
+
+    private static MethodInsnNode call(String name, String desc) {
+        return new MethodInsnNode(INVOKESTATIC, CACHE, name, desc, false);
+    }
+
+    private static <T> T one(String what, List<T> found) {
+        if (found.size() != 1) throw new Missing(what + ", found " + found.size() + " times");
+        return found.get(0);
+    }
+
+    private static LdcInsnNode ldc(MethodNode m, String text) {
+        for (AbstractInsnNode i : m.instructions) if (i instanceof LdcInsnNode constant && text.equals(constant.cst)) return constant;
+        return null;
+    }
+
+    private static boolean says(ClassNode c, String text) {
+        for (MethodNode m : c.methods) if (ldc(m, text) != null) return true;
+        return false;
+    }
+
+    /** What version() leaves. Other places say "ATW Client" too, but none cuts a text. */
+    private static boolean cut(ClassNode c) {
+        return recipe(c, VERSION) && says(c, CUT);
+    }
+
+    private static boolean recipe(ClassNode c, String text) {
+        for (MethodNode m : c.methods)
+            for (AbstractInsnNode i : m.instructions)
+                if (i instanceof InvokeDynamicInsnNode joined && joined.bsmArgs.length == 1 && text.equals(joined.bsmArgs[0])) return true;
+        return false;
+    }
+
+    private static List<MethodInsnNode> calls(ClassNode c, String name) {
+        List<MethodInsnNode> found = new ArrayList<>();
+        for (MethodNode m : c.methods)
+            for (AbstractInsnNode i : m.instructions)
+                if (i instanceof MethodInsnNode call && call.getOpcode() == INVOKESTATIC && call.name.equals(name)) found.add(call);
+        return found;
+    }
+
+    static boolean ours(byte[] type) {
+        String text = new String(type, java.nio.charset.StandardCharsets.ISO_8859_1);
+        return text.contains(CACHE) || text.contains(CLASSIC) || text.contains(MODELS);
+    }
+
+    // ---- jars
+
+    static ClassNode read(byte[] type) {
+        ClassNode c = new ClassNode();
+        new ClassReader(type).accept(c, 0);
+        return c;
+    }
+
+    static byte[] write(ClassNode c) {
+        ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        c.accept(writer);
+        return writer.toByteArray();
+    }
+
+    /** Writes a new jar next to the old one, only if something in it changes. */
+    private static void patch(Path jar, List<Change> changes, Map<String, byte[]> added, Map<Path, Path> ready) throws IOException {
+        if (!Files.isRegularFile(jar)) throw new SystemError("Lunar's file is missing: " + jar);
+        Map<String, byte[]> next = new LinkedHashMap<>();
+        Path part = jar.resolveSibling(jar.getFileName() + ".part");
+        try (ZipFile from = new ZipFile(jar.toFile())) {
+            List<String> done = new ArrayList<>();
+            Jar others = name -> {
+                ZipEntry entry = from.getEntry(name + ".class");
+                try {
+                    return entry == null ? null : read(from.getInputStream(entry).readAllBytes());
+                } catch (IOException broken) {
+                    throw new java.io.UncheckedIOException(broken);
+                }
+            };
+            for (Enumeration<? extends ZipEntry> all = from.entries(); all.hasMoreElements();) {
+                ZipEntry entry = all.nextElement();
+                if (!entry.getName().endsWith(".class") || !(entry.getName().startsWith("com/moonsworth/") || entry.getName().startsWith("org/spongepowered/") || entry.getName().startsWith("mchorse/"))) continue;
+                byte[] type = from.getInputStream(entry).readAllBytes();
+                ClassNode c = null;
+                for (Change change : changes) {
+                    if (c == null) c = read(type);
+                    if (!change.where.test(c) && !marked(c, change.name)) continue;
+                    if (done.contains(change.name)) throw new SystemError(jar, change.name + " is there twice");
+                    done.add(change.name);
+                    if (ours(type) || there(c, change.name)) continue;
+                    try {
+                        change.what.accept(c, others);
+                    } catch (Missing missing) {
+                        throw new SystemError(jar, change.name + ": cannot find " + missing.getMessage());
+                    }
+                    next.put(entry.getName(), write(c));
+                }
+            }
+            for (Change change : changes) if (!done.contains(change.name)) throw new SystemError(jar, "cannot find " + change.name);
+            for (Map.Entry<String, byte[]> entry : added.entrySet()) {
+                ZipEntry old = from.getEntry(entry.getKey());
+                if (old == null || !java.util.Arrays.equals(from.getInputStream(old).readAllBytes(), entry.getValue())) next.put(entry.getKey(), entry.getValue());
+            }
+            if (next.isEmpty()) {
+                System.out.println("Lunar changes: already in " + jar.getFileName());
+                return;
+            }
+            ready.put(jar, part);
+            try (OutputStream file = Files.newOutputStream(part); ZipOutputStream to = new ZipOutputStream(new java.io.BufferedOutputStream(file, 1 << 16))) {
+                for (Enumeration<? extends ZipEntry> all = from.entries(); all.hasMoreElements();) {
+                    ZipEntry entry = all.nextElement();
+                    byte[] bytes = next.remove(entry.getName());
+                    put(to, entry, bytes != null ? bytes : from.getInputStream(entry).readAllBytes());
+                }
+                for (Map.Entry<String, byte[]> entry : next.entrySet()) {
+                    ZipEntry fresh = new ZipEntry(entry.getKey());
+                    fresh.setTime(315_619_200_000L);
+                    put(to, fresh, entry.getValue());
+                }
+            }
+        }
+        System.out.println("Lunar changes: " + changes.stream().map(Change::name).reduce((a, b) -> a + ", " + b).orElse("") + " in " + jar.getFileName());
+    }
+
+    /** A changed class no longer says what it was found by. Only the limit is such a place. */
+    private static boolean marked(ClassNode c, String change) {
+        return change.equals("the limit of the class cache") && calls(c, "level").stream().anyMatch(call -> call.owner.equals(CACHE));
+    }
+
+    /** For the changes that call nothing of ours. */
+    private static boolean there(ClassNode c, String change) {
+        if (change.equals("the switch of the class cache")) return says(c, SWITCH);
+        if (change.equals("the name of the class cache")) return c.methods.stream().noneMatch(m -> calls(m, "hash") && m.name.equals("hash")) && c.methods.stream().anyMatch(m -> calls(m, "toHexString") && calls(m, "hashCode"));
+        if (change.equals("the mixin stages")) return (stage(c).access & ACC_PUBLIC) != 0;
+        return change.equals("the version line") && cut(c) || (change.equals("the servers Lunar adds") || change.equals("the second log file")) && c.methods.stream().anyMatch(Patch::empty);
+    }
+
+    private static void put(ZipOutputStream to, ZipEntry like, byte[] bytes) throws IOException {
+        ZipEntry entry = new ZipEntry(like.getName());
+        if (like.getTime() >= 0) entry.setTime(like.getTime());
+        entry.setMethod(like.getMethod() == ZipEntry.STORED ? ZipEntry.STORED : ZipEntry.DEFLATED);
+        if (entry.getMethod() == ZipEntry.STORED) {
+            CRC32 sum = new CRC32();
+            sum.update(bytes);
+            entry.setSize(bytes.length);
+            entry.setCompressedSize(bytes.length);
+            entry.setCrc(sum.getValue());
+        }
+        to.putNextEntry(entry);
+        to.write(bytes);
+        to.closeEntry();
+    }
+
+    static final class SystemError extends IOException {
+        SystemError(String what) {
+            super(what);
+        }
+
+        SystemError(Path jar, String what) {
+            super("Lunar has changed, so ATW cannot be put into " + jar.getFileName() + ": " + what);
+        }
+    }
+}

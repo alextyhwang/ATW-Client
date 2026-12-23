@@ -24,13 +24,15 @@ public final class FirstFrames {
     private static ReloadInstance reload;
     private static Raster raster;
     private static NativeImage image;
-    private static long painted;
+    private static long painted, counted;
 
     private FirstFrames() {}
 
     /** Minecraft starts to load its files. */
     public static void loads(ReloadInstance started) {
-        if (!over && reload == null) reload = started;
+        if (over || reload != null) return;
+        reload = started;
+        com.atw.rebrand.skin.Pictures.ahead();
     }
 
     /** The game draws its own frames from here on. */
@@ -45,6 +47,12 @@ public final class FirstFrames {
 
     private static boolean paint(int width, int height) {
         if (width != Mc.mc().getWindow().getWidth() || height != Mc.mc().getWindow().getHeight() || width < 64 || height < 64) return false;
+        if (counted != 0 && System.nanoTime() - counted < PAUSE) return false;
+        counted = 0;
+        if (Loading.hidden(reload == null ? 0 : reload.getActualProgress())) {
+            counted = System.nanoTime();
+            return false;
+        }
         if (raster == null || raster.width != width || raster.height != height) {
             raster = new Raster(width, height);
             if (image != null) image.close();

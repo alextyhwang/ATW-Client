@@ -20,7 +20,8 @@ weave {
             "com.atw.rebrand.hook.GuiButtonHook",
             "com.atw.rebrand.hook.GameScreenHook",
             "com.atw.rebrand.hook.SoundHook",
-            "com.atw.rebrand.hook.CloseHook"
+            "com.atw.rebrand.hook.CloseHook",
+            "com.atw.rebrand.hook.FullScreenHook"
         )
         mcpMappings()
     }

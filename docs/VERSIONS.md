@@ -40,8 +40,8 @@ python scripts/versions/package.py PACKAGE --cache FILES --mods MODS
 - `setup.py` also fetches the Eclipse compiler: the repository's Java 17 cannot read the classes of newer games.
 - Lunar keeps old files for a while, not forever. Keep the cache of a release.
 - All versions together take about 6 GB, more than one GitHub release asset may have.
-- On its first start each version downloads its speed mods and Mojang's libraries, and Lunar builds a class
-  cache. That takes one to four minutes, and the cache is built again whenever the mods folder changes.
+- On its first start each version downloads its speed mods and Mojang's libraries. That start also records the class cache
+  (see "Fast starts"), and so does the first start after a change of the mods folder.
 - `versions/catalog.json` also carries `registry` (Lunar's class found by `lunarnames.py`), `speed` (the version's
   entry in `speedmods.json`) and `ATW-look.jar` among the `mods`.
 - `package.py` copies Lunar's menu page `data/lunar/ui/<sha>` to `data/lunar/ui-atw/<sha>` with the files of `modern/ui/`
@@ -49,6 +49,48 @@ python scripts/versions/package.py PACKAGE --cache FILES --mods MODS
 
 Lunar's HUD caching fails on 1.21.6 and 1.21.7 and hides the hotbar with every HUD mod. The launcher
 turns it off for these two (`hudCaching` in the catalog). Check them again when their pins change.
+
+## Fast starts
+
+A start used to read, rename and patch about 50,000 classes again each time. Now the first start keeps the finished ones, and
+later starts only load them. `modern/start/` holds the code, `build.py` makes `ATW-start.jar` of it, and that jar is also the
+program that puts our calls into the package's private copy of Lunar:
+
+```powershell
+java -cp ATW-start.jar com.atw.start.Patch data/lunar/offline/multiver                        # every version but 1.8.9
+java -cp ATW-start.jar com.atw.start.Patch --classic data/home/.lunarclient/offline/multiver  # 1.8.9
+```
+
+It needs any Java from 17 on and nothing else, so it can run after a download on the player's computer. All versions share the three jars it changes. Lunar's
+names change with every build, so it finds each place by what it does. A place that is missing or there twice ends it with
+exit code 1 and the name of the place, and then no file has changed. A second run changes nothing.
+Run it after `patch_lunar_branding.py`, as `package.py` does.
+
+- **Class cache** (`ClassCache`). Lunar's own cache stops before the mixins, because mods' mixin plugins may answer differently
+  each time. Ours records their answers, asks them again at the next start, and keeps the classes with all mixins applied. Its
+  key is what is in Lunar's jars and the mods, not where they are. It lives in `cache/<version>/<key>` (65 MB; the three used last stay).
+- **Lambdas** (`Lambdas`). Java makes a class for each lambda when it is first used, about 18,000 in a start. The cache holds the
+  plain ones as ordinary classes. Anything unusual stays a lambda. The second start notes which ones a start needs.
+- **Loading ahead**. While the game starts on one thread, up to six others load the classes of the last start in their order.
+  Nothing of a class runs there.
+- **Java's class archive** (`Archive`, `launch/classarchive.*`). After a game has closed, an idle-priority Java reads those classes
+  once more and Java keeps them checked in `cache/atw-jvm/<version>` (170 to 260 MB). Java itself refuses an archive
+  that does not match. Made after the first and once more after the second start with the same mods.
+- **1.8.9** (`Classic`). Weave turns Lunar's class cache off and its folder had a new name every time; both are repaired. Classes made
+  outside that cache and Lunar's emotes go into `cache/atw-store`. Weave, its mods and OptiFine load as before.
+- The window of 1.8.9 is made once, full screen, instead of small first (`FullScreenHook`). The title and pictures of our
+  menus are prepared on other threads (`Pictures`, `Wordmark`).
+
+If a plugin answers differently or a cached start ends early, the cache goes, the game leaves with exit code 77 and the launcher starts it
+once more; that start records a new cache. After three such starts in a row the mods are left to Lunar's own cache. The notes
+are in `cache/atw-starts`. To look for a fault without all this, add `-Datw.classCache=false` to the Java arguments, or
+`-Datw.classCache.lambdas=false` for the lambdas alone, and delete the version's folder in `cache`. `ichor-boot.log` stays empty now:
+Lunar wrote every line twice. `cache` can always be deleted.
+
+`Patch` also writes "ATW Client 1.21.11" in place of Lunar's version line and leaves out the servers Lunar adds to the
+server list. Servers the player saved stay.
+
+`scripts/tests/test_start_patch.py` tests all of it on made-up classes, without Lunar's files (needs a JDK and `ASM_JARS`).
 
 ## The mod
 

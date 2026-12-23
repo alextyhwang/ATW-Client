@@ -7,7 +7,7 @@ Java, all checked by hash), copies it into the package and writes versions/catal
 launcher reads. --mods is where modern/build.py put ATW-<version>.jar and ATW-look.jar, the pictures and
 letters all versions share. Lunar has no mod loader for some versions; those are offered without the ATW mods.
 Lunar's menu page is copied to data/lunar/ui-atw with modern/ui linked in; Lunar's own folder stays as it is.
-Nothing of 1.8.9 is touched: not data/home, runtime/java or runtime/weave.
+Of 1.8.9 only one jar of Lunar's changes, so that it uses its class cache; runtime/java and runtime/weave stay.
 """
 import argparse
 import concurrent.futures as cf
@@ -17,6 +17,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import urllib.request
 import uuid
 import zipfile
@@ -33,6 +34,7 @@ MIRROR = "https://maven-cache.lunarclientprod.com/maven.fabricmc.net/net/fabricm
 OBJECTS = "https://resources.download.minecraft.net/"
 VULKAN_SINCE = (26, 4)
 LOOK = "ATW-look.jar"
+PATCHER = "ATW-start.jar"
 # Lunar logs "Failed to render the cached hud" on every frame of these and draws no hotbar (December 2026).
 BROKEN_HUD_CACHING = {"1.21.6", "1.21.7"}
 
@@ -113,6 +115,13 @@ def link_menu(source, target, ours=MENU):
     if page.count('<script type="module"') != 1:
         raise SystemExit(f"Lunar's menu page has changed, so ours cannot be linked into it: {source / 'index.html'}")
     (target / "index.html").write_text(page.replace('<script type="module"', '<script src="/atw.js"></script>\n      <script type="module"'), "utf-8", newline="\n")
+
+
+def change_lunar(files, patcher, java, classic=None):
+    """Our calls in the package's copy of Lunar (modern/start), and in that of 1.8.9."""
+    for folder in [[str(files)]] + ([["--classic", str(classic)]] if classic and classic.exists() else []):
+        if subprocess.run([str(java), "-cp", str(patcher), "com.atw.start.Patch", *folder]).returncode:
+            raise SystemExit("Lunar's files were not changed, see above")
 
 
 def main():
@@ -206,6 +215,11 @@ def main():
     pool.shutdown()
     # ATW's logo and name in Lunar's own menus, as on 1.8.9.
     subprocess.run([sys.executable, str(HERE.parent / "patch_lunar_branding.py"), str(files)], check=True)
+    if menus:
+        if not (options.mods / PATCHER).exists():
+            raise SystemExit(f"Build the ATW mods first: {options.mods / PATCHER} is missing")
+        change_lunar(files, options.mods / PATCHER, package / "runtime" / f"java-{max(javas)}" / "bin/java.exe",
+                     package / "data/home/.lunarclient/offline/multiver")
     linked = lunar / "ui-atw"
     if linked.exists():
         shutil.rmtree(linked)

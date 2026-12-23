@@ -1,6 +1,7 @@
 #include <QApplication>
 #include <QIcon>
 #include <QCommandLineParser>
+#include <QDateTime>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -32,6 +33,7 @@
 #include "core/versions/gameversions.h"
 #include "core/mods/weavemods.h"
 #include "core/packs/packservice.h"
+#include "launch/classarchive.h"
 #include "launch/closefade.h"
 #include "launch/launchshow.h"
 #include "launch/offlinelauncher.h"
@@ -174,6 +176,21 @@ bool stoppedInWeaveStartup() {
         return false;
     log.seek(qMax<qint64>(0, log.size() - 64 * 1024));
     return log.readAll().contains("ClassCircularityError: java/lang/Long$LongCache");
+}
+
+// Every version but 1.8.9: the game says "running" in this note from the moment it uses the class cache until its
+// menu is up (modern/start, ClassCache), or ends with this code if the cache no longer fits its mods.
+bool stoppedInCachedStart(int code, qint64 sinceStart) {
+    constexpr int kAgain = 77;
+    if (code == kAgain)
+        return true;
+    const QDir notes(FS::combinePaths(GameVersions::lunarDirectory(), QStringLiteral("offline/multiver/cache/atw-starts")));
+    for (const QFileInfo& note : notes.entryInfoList({QStringLiteral("*.txt")}, QDir::Files)) {
+        QFile file(note.filePath());
+        if (note.lastModified().msecsTo(QDateTime::currentDateTime()) <= sinceStart && file.open(QIODevice::ReadOnly) && file.readAll().startsWith("running"))
+            return true;
+    }
+    return false;
 }
 
 // Explicit one-time transfer between the owner's machines. Consume the private
@@ -535,6 +552,8 @@ int main(int argc, char *argv[]) {
     // The game's Packs page. No window, so none of what follows.
     if (argc > 1 && qstrcmp(argv[1], "--packs") == 0)
         return PackService::run(argc, argv);
+    if (argc > 2 && qstrcmp(argv[1], "--archive") == 0)
+        return ClassArchive::run(argc, argv);
     QApplication app(argc, argv);
     QApplication::setApplicationName(QStringLiteral("atw-launch"));
     QApplication::setApplicationDisplayName(QStringLiteral("ATW Client"));
@@ -734,6 +753,20 @@ int main(int argc, char *argv[]) {
                 return;
             }
         }
+        // A start from the class cache that ends before the menu goes on without it the second time.
+        if (!retried && !classic && !LaunchShow::has("quit") && launcher.exitCode() != 0 && stoppedInCachedStart(launcher.exitCode(), running.elapsed())) {
+            retried = true;
+            QFile::remove(LaunchShow::file("pid"));
+            const int code = launcher.exitCode();
+            if (launcher.launch()) {
+                logLine(QStringLiteral("[Launcher] The game stopped with code %1 while starting from its class cache; started it again.").arg(code));
+                if (shows)
+                    LaunchShow::put("pid", QByteArray::number(launcher.pid()));
+                return;
+            }
+        }
+        if (!classic)
+            ClassArchive::makeLater(version);
         gameEnded = true;
         if (!folding)
             QTimer::singleShot(lastNote(), &app, &QCoreApplication::quit);
