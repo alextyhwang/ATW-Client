@@ -4,14 +4,20 @@
 
 #include "windowframe.h"
 
+#include <QCoreApplication>
+#include <QLinearGradient>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QtMath>
 #include <QPainterPath>
+#include <QPointer>
+#include <QThreadPool>
+#include <QVariantAnimation>
 #include <QWindow>
 
 #include "gui/style/atwtheme.h"
 #include "gui/widgets/customtitlebar.h"
+#include "launch/launchshow.h"
 
 using namespace AtwTheme;
 
@@ -29,6 +35,104 @@ WindowFrame::WindowFrame(QWidget* parent) : QWidget(parent) {
     setObjectName(QStringLiteral("windowFrame"));
     setAttribute(Qt::WA_TranslucentBackground);
     setMouseTracking(true);
+    fade = new QVariantAnimation(this);
+    fade->setStartValue(0.0);
+    fade->setEndValue(1.0);
+    fade->setDuration(420);
+    fade->setEasingCurve(QEasingCurve::InOutSine);
+    connect(fade, &QVariantAnimation::valueChanged, this, [this](const QVariant& value) {
+        mixed = value.toReal();
+        update();
+    });
+    connect(fade, &QVariantAnimation::finished, this, [this]() { before = {}; });
+}
+
+void WindowFrame::setScene(const QString& file) {
+    if (file == sceneFile)
+        return;
+    sceneFile = file;
+    QPointer<WindowFrame> self(this);
+    QThreadPool::globalInstance()->start([self, file]() {
+        QImage image(file);
+        if (!image.isNull()) {
+            // Only the middle shows, up to twice the size of the frame for high-resolution screens.
+            const QSize most(2 * Metrics::FrameWidth, 2 * Metrics::FrameHeight);
+            const QSize scaled = image.size().scaled(most, Qt::KeepAspectRatioByExpanding);
+            if (scaled.width() < image.width())
+                image = image.scaled(scaled, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+            const int width = qMin(image.width(), image.height() * 13 / 10);     // wider windows need more of it
+            image = image.copy((image.width() - width) / 2, 0, width, image.height()).convertToFormat(QImage::Format_RGB32);
+        }
+        QMetaObject::invokeMethod(qApp, [self, file, image]() {
+            if (!self || self->sceneFile != file)
+                return;     // another version was picked meanwhile
+            const bool first = self->now.full.isNull();
+            self->before = self->now;
+            self->now = {};
+            self->now.full = image;
+            self->fade->stop();
+            self->mixed = 1;
+            if (!first && self->isVisible() && !LaunchShow::reducedMotion())
+                self->fade->start();
+            self->update();
+        });
+    });
+}
+
+void WindowFrame::addGlass(QWidget* panel) {
+    panel->installEventFilter(this);
+}
+
+bool WindowFrame::eventFilter(QObject* watched, QEvent* event) {
+    if (event->type() != QEvent::Paint)
+        return QWidget::eventFilter(watched, event);
+    QWidget* panel = static_cast<QWidget*>(watched);
+    QPainter painter(panel);
+    const QRect frame = frameRect().translated(-panel->mapTo(this, QPoint()));
+    if (now.full.isNull() && before.full.isNull()) {
+        painter.fillRect(panel->rect(), QColor(Color::Frame));
+        return true;
+    }
+    paintScene(painter, frame, true);
+    painter.fillRect(panel->rect(), QColor(0x1C, 0x1D, 0x22, 196));
+    painter.fillRect(QRect(0, 0, panel->width(), 1), QColor(255, 255, 255, 26));
+    return true;
+}
+
+QImage WindowFrame::grabPanels() {
+    bare = true;
+    const QImage image = grab(frameRect()).toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    bare = false;
+    return image;
+}
+
+void WindowFrame::fit(Scene& scene) {
+    const qreal dpr = devicePixelRatioF();
+    const QSize size = frameRect().size() * dpr;
+    if (scene.full.isNull() || scene.size == size || size.isEmpty())
+        return;
+    scene.size = size;
+    const QSize scaled = scene.full.size().scaled(size, Qt::KeepAspectRatioByExpanding);
+    const QImage cut = scene.full.scaled(scaled, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+        .copy((scaled.width() - size.width()) / 2, (scaled.height() - size.height()) / 2, size.width(), size.height());
+    scene.sharp = QPixmap::fromImage(cut);
+    // Blurred small and enlarged again: cheap, and as soft as glass should be.
+    const QImage small = cut.scaled(qMax(1, size.width() / 6), qMax(1, size.height() / 6), Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+        .convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    scene.soft = QPixmap::fromImage(blurred(small, qMax(1, qRound(2 * dpr))).scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation));
+}
+
+void WindowFrame::paintScene(QPainter& painter, const QRect& frame, bool soft) {
+    fit(now);
+    fit(before);
+    const qreal whole = painter.opacity();
+    if (mixed < 1 && !before.full.isNull())
+        painter.drawPixmap(QRectF(frame), soft ? before.soft : before.sharp, before.sharp.rect());
+    if (!now.full.isNull()) {
+        painter.setOpacity(whole * (before.full.isNull() ? 1 : mixed));
+        painter.drawPixmap(QRectF(frame), soft ? now.soft : now.sharp, now.sharp.rect());
+        painter.setOpacity(whole);
+    }
 }
 
 int WindowFrame::shadowMargin() {
@@ -96,6 +200,8 @@ void WindowFrame::paintShadow(QPainter& painter, const QRect& frame) {
 }
 
 void WindowFrame::paintEvent(QPaintEvent*) {
+    if (bare)
+        return;
     QPainter painter(this);
     const QRect frame = frameRect();
     paintShadow(painter, frame);
@@ -109,7 +215,21 @@ void WindowFrame::paintEvent(QPaintEvent*) {
     painter.fillRect(QRect(frame.left(), frame.top() + Metrics::HeaderHeight,
                            frame.width(), frame.height() - Metrics::HeaderHeight),
                      QColor(Color::Body));
+    if (!now.full.isNull() || !before.full.isNull()) {
+        paintScene(painter, frame, false);
+        // Darker at the top, where the account and the window's buttons are, and toward the bottom.
+        QLinearGradient shade(frame.topLeft(), frame.bottomLeft());
+        shade.setColorAt(0, QColor(10, 11, 18, 120));
+        shade.setColorAt(0.22, QColor(10, 11, 18, 40));
+        shade.setColorAt(1, QColor(10, 11, 18, 110));
+        painter.fillRect(frame, shade);
+    }
     painter.restore();
+    if (!now.full.isNull()) {
+        painter.setPen(QPen(QColor(255, 255, 255, 30), 1));
+        painter.setBrush(Qt::NoBrush);
+        painter.drawRoundedRect(QRectF(frame).adjusted(0.5, 0.5, -0.5, -0.5), kRadius, kRadius);
+    }
 }
 
 Qt::Edges WindowFrame::edgesAt(const QPoint& p) const {
