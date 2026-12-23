@@ -247,6 +247,18 @@ last column is the default set with the ATW pack, connected glass and random mob
 Neither the pack, nor glass and mobs, nor Entity Culling made a difference beyond the noise of about 10 percent. Entity Culling
 has nothing to hide in these open scenes. A forgotten game in the background halved every number once: `tasklist` first.
 
+On a weak laptop (Intel i5-1135G7 with its Iris Xe graphics, Linux, 1920x1080, 10 chunks, runs taken in turns with `rounds.py` on December 23, 2026;
+average FPS / 1% low):
+
+| | No speed mods | Default set |
+| --- | --- | --- |
+| 1.21.11 looking around, 3 runs | 152 / 53 | 172 / 64 |
+| 1.21.11 crowd of 40, 3 runs | 178 / 65 | 250 / 82 |
+| 26.4.1 Vulkan, looking around, 2 runs | 156 / 62 | 163 / 56, within the noise |
+| 26.4.1 Vulkan, crowd of 40, 2 runs | 206 / 82 | 237 / 103 |
+
+With the set, 26.4.1 averages about 5 percent more on OpenGL there, but its 1% lows are lower than on Vulkan in both scenes. So the game's own choice, Vulkan, stays.
+
 Particle Core works too, but is off the list: 11 MB with its two libraries, and nobody has measured a gain yet.
 
 - Outlines win over culling at the game's own two questions, not in any mod: `EntityCullMixin` answers after Sodium
