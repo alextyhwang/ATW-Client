@@ -27,6 +27,7 @@ struct SpeedMod {
     QByteArray sha512;          // in hex
     qint64 size = 0;
     QStringList needs;          // ids of other speed mods it cannot start without
+    QStringList without;        // ids of mods it cannot run beside: it draws the game itself (GameMods::holdBack)
 };
 
 struct Version {

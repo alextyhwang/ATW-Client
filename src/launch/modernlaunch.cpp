@@ -21,6 +21,7 @@
 
 #include "classarchive.h"
 #include "core/look/scenes.h"
+#include "core/mods/gamemods.h"
 #include "core/packs/packselection.h"
 #include "core/shaders/shaderfiles.h"
 #include "core/versions/gameversions.h"
@@ -252,6 +253,11 @@ bool OfflineLauncher::launchModern(const Account& account) {
         command << "--username" << account.username;
     if (!account.uuid.isEmpty())
         command << "--uuid" << account.uuid;
+#ifdef Q_OS_MACOS
+    // Without the mod for Metal the game would take its own Vulkan. This counts for one start and leaves the player's setting alone.
+    if (version.vulkan && ShaderFiles(version.id, gameDir).chosenRenderer().isEmpty() && !Atw::Core::GameMods::rendererOf(version, mods, true))
+        command << "--graphicsBackend" << "opengl";
+#endif
     if (config.joinServerOnLaunch)
         command << "--server" << config.serverIp;
 

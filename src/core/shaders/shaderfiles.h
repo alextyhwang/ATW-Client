@@ -49,11 +49,17 @@ public:
 
     // Minecraft 26.2 and later can draw with OpenGL or Vulkan: options.txt, preferredGraphicsBackend.
     static bool canChoose(const QString& version);
-    // What the next start draws with: opengl or vulkan, apple or metal on a Mac, and zink for 1.8.9 on Windows.
+    // What the next start draws with: opengl or vulkan, and zink for 1.8.9 on Windows. On a Mac apple is Apple's OpenGL, vulkan
+    // the game's own Vulkan, and metal a speed mod that takes over where the player leaves the choice to the game.
     QString renderer() const;
-    // OpenGL and Vulkan as the list of looks names them on this system: a Mac draws both its own way, so looks are seen there by themselves.
-    static QString named(bool vulkan);
+    // The same without what nobody chose: empty where options.txt leaves it to the game.
+    QString chosenRenderer() const;
+    // Writes one of these names. The game itself goes back to OpenGL after a start that did not get as far as its menu.
     bool setRenderer(const QString& renderer) const;
+    // What this version draws with when nobody chose anything.
+    QString usualRenderer() const;
+    static const char* const kMetal;
+    static const char* const kOpenGl;       // apple on a Mac, opengl elsewhere
 
     static QString markFile(const QString& gameDir);
     // Called before every start. Returns a line for the log when shaders were turned off, or Vulkan where Iris cannot start with it.

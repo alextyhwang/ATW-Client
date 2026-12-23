@@ -33,7 +33,18 @@ final class GameShaders implements ShaderEngine {
         return type == null ? method.invoke(on) : method.invoke(on, with);
     }
 
-    @Override public boolean present() { return iris() != null; }
+    /** Also while Iris only waits because the game is drawn with Metal: the page then offers OpenGL. */
+    @Override public boolean present() { return iris() != null || renderer().equals("metal") && waits(); }
+
+    /** The launcher holds Iris back beside a renderer it does not know. One the player switched off is on the list. */
+    private boolean waits() {
+        java.nio.file.Path mods = gameFolder().toPath().resolve("mods");
+        try (java.util.stream.Stream<java.nio.file.Path> files = java.nio.file.Files.list(mods)) {
+            java.nio.file.Path list = mods.resolve("atw-off.txt");
+            java.util.List<String> off = java.nio.file.Files.exists(list) ? java.nio.file.Files.readAllLines(list) : java.util.List.of();
+            return files.map(file -> file.getFileName().toString()).anyMatch(name -> name.startsWith("iris") && name.endsWith(".jar.disabled") && !off.contains(name.substring(0, name.length() - 9)));
+        } catch (java.io.IOException unreadable) { return false; }
+    }
 
     @Override public String version() { return MainMenu.version(); }
 
@@ -42,12 +53,15 @@ final class GameShaders implements ShaderEngine {
     @Override public String renderer() {
         boolean mac = System.getProperty("os.name", "").startsWith("Mac");
         //#if MC >= 260200
-        if (com.mojang.blaze3d.systems.RenderSystem.getDevice().getDeviceInfo().backendName().equals("Vulkan")) return mac ? "metal" : "vulkan";
+        String name = com.mojang.blaze3d.systems.RenderSystem.getDevice().getDeviceInfo().backendName();
+        if (name.equals("Vulkan")) return "vulkan";
+        if (name.equals("Metal")) return "metal";
         //#endif
         return mac ? "apple" : "opengl";
     }
 
     @Override public String pack() {
+        if (iris() == null) return "";
         try {
             Object config = ask("getIrisConfig");
             if (config == null || !(Boolean) call(config, "areShadersEnabled", null, null)) return "";
@@ -72,7 +86,9 @@ final class GameShaders implements ShaderEngine {
 
     @Override public void wantRenderer(String name) {
         //#if MC >= 260200
-        Mc.mc().options.preferredGraphicsBackend().set(name.equals("opengl") ? net.minecraft.client.PreferredGraphicsApi.OPENGL : net.minecraft.client.PreferredGraphicsApi.VULKAN);
+        // A renderer that is a mod takes over where the choice is left to the game.
+        Mc.mc().options.preferredGraphicsBackend().set(name.equals("vulkan") ? net.minecraft.client.PreferredGraphicsApi.VULKAN
+                : name.equals("metal") ? net.minecraft.client.PreferredGraphicsApi.DEFAULT : net.minecraft.client.PreferredGraphicsApi.OPENGL);
         Mc.mc().options.save();
         //#endif
     }

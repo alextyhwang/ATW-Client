@@ -34,6 +34,7 @@
 #include "core/versions/versionstore.h"
 #include "core/mods/weavemods.h"
 #include "core/packs/packservice.h"
+#include "core/shaders/shaderfiles.h"
 #include "core/shaders/shaderservice.h"
 #include "launch/classarchive.h"
 #include "launch/closefade.h"
@@ -869,6 +870,7 @@ int main(int argc, char *argv[]) {
         if (classic || onlyOurs)
             return launch(offline);
         auto* speedMods = new SpeedMods(version, FS::combinePaths(GameVersions::gameDirectory(config), QStringLiteral("mods")), &app);
+        speedMods->ownRenderer = ShaderFiles(version.id, GameVersions::gameDirectory(config)).renderer() == QLatin1String(ShaderFiles::kMetal);
         QObject::connect(speedMods, &SpeedMods::doing, &app, [](const QString& words) { LaunchShow::put("doing", words.toUtf8()); });
         QObject::connect(speedMods, &SpeedMods::finished, &app, [&notes, launch, offline, speedMods]() {
             notes = speedMods->notes;

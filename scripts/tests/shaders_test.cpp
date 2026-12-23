@@ -19,6 +19,8 @@ static const char* const kClassic = "apple";
 static const char* const kClassic = "opengl";
 #endif
 
+static const char* const kGl = ShaderFiles::kOpenGl;
+
 static int failures = 0;
 #define CHECK(condition) \
     do { if (!(condition)) { ++failures; QTextStream(stdout) << "FAIL line " << __LINE__ << ": " #condition << Qt::endl; } } while (0)
@@ -79,10 +81,13 @@ static void optifine(const QString& dir) {
 
 static void renderer(const QString& dir) {
     const ShaderFiles files("26.3", dir);
-    CHECK(files.renderer() == ShaderFiles::named(false) && ShaderFiles::canChoose("26.2") && !ShaderFiles::canChoose("26.1.2") && !ShaderFiles::canChoose("1.21.11"));
+    CHECK(files.renderer() == kGl && ShaderFiles::canChoose("26.2") && !ShaderFiles::canChoose("26.1.2") && !ShaderFiles::canChoose("1.21.11"));
     put(dir + "/options.txt", "fov:0.0\npreferredGraphicsBackend:\"default\"\nlang:en_us\n");
-    CHECK(files.renderer() == ShaderFiles::named(false) && files.setRenderer("vulkan") && files.renderer() == ShaderFiles::named(true));
+    CHECK(files.renderer() == kGl && files.setRenderer("vulkan") && files.renderer() == "vulkan");
     CHECK(readAll(dir + "/options.txt") == "fov:0.0\nlang:en_us\npreferredGraphicsBackend:\"vulkan\"\n");
+    CHECK(files.setRenderer(kGl) && files.renderer() == kGl && readAll(dir + "/options.txt").endsWith("preferredGraphicsBackend:\"opengl\"\n"));
+    // A renderer that is a mod draws where the choice is the game's.
+    CHECK(files.setRenderer(ShaderFiles::kMetal) && readAll(dir + "/options.txt").endsWith("preferredGraphicsBackend:\"default\"\n"));
 }
 
 static void mark(const QString& dir) {
@@ -97,10 +102,10 @@ static void mark(const QString& dir) {
         const ShaderFiles its(version, game);
         QDir().mkpath(game + "/mods");
         put(game + "/options.txt", "fov:0.5\npreferredGraphicsBackend:\"vulkan\"\n");
-        CHECK(its.beforeStart().isEmpty() && its.renderer() == ShaderFiles::named(true));
+        CHECK(its.beforeStart().isEmpty() && its.renderer() == "vulkan");
         put(game + "/mods/iris-fabric-1.jar", "x");
         const bool old = version == "26.2";
-        CHECK(its.beforeStart().isEmpty() != old && its.renderer() == ShaderFiles::named(!old) && its.said().isEmpty() != old);
+        CHECK(its.beforeStart().isEmpty() != old && its.renderer() == (old ? kGl : "vulkan") && its.said().isEmpty() != old);
         QFile::remove(game + "/mods/iris-fabric-1.jar");
     }
 }
@@ -177,18 +182,27 @@ static void desk(const QString& dir) {
     ShaderDesk other(amd);
     QStringList renderers;
     QObject::connect(&other, &ShaderDesk::rendererWanted, [&renderers](const QString& name) { renderers << name; });
-    other.open("26.4.1", dir + "/v", ShaderFiles::named(true), QString(), true);
+    other.open("26.4.1", dir + "/v", "vulkan", QString(), true);
 #ifndef Q_OS_WIN
     // Iris recommends OpenGL on AMD cards for Windows only. Elsewhere it is offered after trouble.
     CHECK(other.offer().action != ShaderOffer::Action::OpenGl);
     other.failed("BSL");
 #endif
-    if (ShaderLooks::any("26.4.1", ShaderFiles::named(false))) {
+    if (ShaderLooks::any("26.4.1", kGl)) {
         CHECK(other.offer().action == ShaderOffer::Action::OpenGl && renderers.isEmpty());
         other.take(ShaderOffer::Action::OpenGl, -1);
         CHECK(renderers == QStringList{"opengl"} && other.status().contains("next game start") && other.offer().action == ShaderOffer::Action::Vulkan);
     }
 
+    // Beside Metal there is no Iris, so nothing can be loaded; the way to the looks is OpenGL, and from there back.
+    ShaderDesk metal(small);
+    QStringList wanted;
+    QObject::connect(&metal, &ShaderDesk::rendererWanted, [&wanted](const QString& name) { wanted << name; });
+    put(dir + "/m/shaderpacks/Mine.zip", "x");
+    metal.open("26.4.1", dir + "/m", ShaderFiles::kMetal, QString(), true);
+    CHECK(metal.rows().size() == 2 && metal.rows().last().kind == ShaderRow::Kind::Hint && metal.offer().button == "Use OpenGL");
+    metal.take(metal.offer().action, -1);
+    CHECK(wanted == QStringList{"opengl"} && metal.status().startsWith("OpenGL starts") && metal.offer().button == "Keep Metal");
 }
 
 int main(int argc, char* argv[]) {

@@ -46,8 +46,13 @@ Plan prepare(const GameVersions::Version& version, const QString& folder);
 // Puts a downloaded file in, checked by its hash, in place of our older one.
 bool install(const GameVersions::SpeedMod& mod, const QByteArray& jar, const QString& folder, QString* error);
 // The last step: one of our mods that needs another that is not there would stop the game, so it
-// stays off for this start. Returns lines for the log.
-QStringList holdBack(const GameVersions::Version& version, const QString& folder);
+// stays off for this start. So does one of two that cannot run beside each other: with ownRenderer the mod that draws the
+// game itself (SpeedMod::without) goes first, otherwise the others do. A mod the player added always goes first.
+// Returns lines for the log.
+QStringList holdBack(const GameVersions::Version& version, const QString& folder, bool ownRenderer = false);
+// The mod that draws the game itself, if this version has one, it is not switched off and the player added nothing it cannot
+// run beside. Null otherwise. It may still have to be downloaded; ready says that it is there and on.
+const GameVersions::SpeedMod* rendererOf(const GameVersions::Version& version, const QString& folder, bool ready = false);
 
 } // namespace Atw::Core::GameMods
 

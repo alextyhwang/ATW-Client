@@ -10,6 +10,7 @@
 
 #include <algorithm>
 
+#include "core/mods/gamemods.h"
 #include "core/versions/gameversions.h"
 #include "shaderlooks.h"
 #include "util/jarentry.h"
@@ -107,6 +108,13 @@ void remember(const QString& dir, const QJsonObject& values) {
         replace(dir + QStringLiteral("/atw-shaders.json"), QJsonDocument(values).toJson());
 }
 }
+
+const char* const ShaderFiles::kMetal = "metal";
+#ifdef Q_OS_MACOS
+const char* const ShaderFiles::kOpenGl = "apple";
+#else
+const char* const ShaderFiles::kOpenGl = "opengl";
+#endif
 
 ShaderFiles::ShaderFiles(const QString& version, const QString& gameDir) : id(version), dir(QDir::cleanPath(QDir::fromNativeSeparators(gameDir))) {}
 
@@ -292,36 +300,47 @@ bool ShaderFiles::canChoose(const QString& version) {
     return QVersionNumber::fromString(version) >= QVersionNumber(26, 2);
 }
 
-QString ShaderFiles::named(bool vulkan) {
-#ifdef Q_OS_MACOS
-    return vulkan ? QStringLiteral("metal") : QStringLiteral("apple");
-#else
-    return vulkan ? QStringLiteral("vulkan") : QStringLiteral("opengl");
-#endif
-}
-
-QString ShaderFiles::renderer() const {
+QString ShaderFiles::usualRenderer() const {
 #ifdef Q_OS_WIN
     if (classic())
         return QStringLiteral("zink");
 #endif
-    if (canChoose(id)) {
-        for (const QByteArray& line : content(dir + QStringLiteral("/options.txt")).split('\n')) {
-            if (!line.startsWith(kBackend))
-                continue;
-            for (const char* name : {"opengl", "vulkan"})
-                if (line.contains(name))
-                    return named(name[0] == 'v');
-        }
+    const GameVersions::Version& version = GameVersions::find(id);
+    if (canChoose(id) && Atw::Core::GameMods::rendererOf(version, dir + QStringLiteral("/mods")))
+        return QLatin1String(kMetal);
+#ifdef Q_OS_MACOS
+    // Vulkan goes through MoltenVK there and stutters: its slowest frames took three times as long as with OpenGL (docs/VERSIONS.md).
+    return QString::fromLatin1(kOpenGl);
+#else
+    return version.vulkan ? QStringLiteral("vulkan") : QString::fromLatin1(kOpenGl);
+#endif
+}
+
+QString ShaderFiles::chosenRenderer() const {
+    if (!canChoose(id))
+        return {};
+    for (const QByteArray& line : content(dir + QStringLiteral("/options.txt")).split('\n')) {
+        if (!line.startsWith(kBackend))
+            continue;
+        if (line.contains("opengl"))
+            return QString::fromLatin1(kOpenGl);
+        if (line.contains("vulkan"))
+            return QStringLiteral("vulkan");
     }
-    return named(GameVersions::find(id).vulkan);
+    return {};
+}
+
+QString ShaderFiles::renderer() const {
+    const QString chosen = chosenRenderer();
+    return chosen.isEmpty() ? usualRenderer() : chosen;
 }
 
 bool ShaderFiles::setRenderer(const QString& renderer) const {
     const QString path = dir + QStringLiteral("/options.txt");
     QList<QByteArray> lines = content(path).split('\n');
     lines.erase(std::remove_if(lines.begin(), lines.end(), [](const QByteArray& line) { return line.startsWith(kBackend) || line.trimmed().isEmpty(); }), lines.end());
-    lines << kBackend + '"' + renderer.toLatin1() + '"' << QByteArray();
+    const QByteArray name = renderer == QLatin1String(kMetal) ? QByteArray("default") : renderer == QLatin1String(kOpenGl) ? QByteArray("opengl") : renderer.toLatin1();
+    lines << kBackend + '"' + name + '"' << QByteArray();
     return replace(path, lines.join('\n'));
 }
 
@@ -335,8 +354,8 @@ QString ShaderFiles::beforeStart() const {
     const QString mark = markFile(dir);
     if (!QFileInfo::exists(mark)) {
         // Iris for 26.2 (1.11) asks OpenGL for its limits while the game starts, and with Vulkan that ends the game. From 26.3 on it can do both.
-        if (id != QLatin1String("26.2") || renderer() != named(true) || QDir(dir + QStringLiteral("/mods")).entryList({QStringLiteral("iris*.jar")}, QDir::Files).isEmpty()
-                || !setRenderer(QStringLiteral("opengl")))
+        if (id != QLatin1String("26.2") || renderer() != QLatin1String("vulkan") || QDir(dir + QStringLiteral("/mods")).entryList({QStringLiteral("iris*.jar")}, QDir::Files).isEmpty()
+                || !setRenderer(QString::fromLatin1(kOpenGl)))
             return {};
         say(QStringLiteral("26.2 needs OpenGL while Iris is on. Turn Iris off to use Vulkan."));
         return QStringLiteral("[Shaders] Iris cannot start with Vulkan on 26.2. Starting with OpenGL.");

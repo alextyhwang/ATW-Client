@@ -23,6 +23,8 @@ public:
     SpeedMods(const GameVersions::Version& version, const QString& folder, QObject* parent = nullptr);
     // finished() always follows, at once when there is nothing to do.
     void start();
+    // This start is drawn by the speed mod that does that (GameMods::holdBack). Set before start().
+    bool ownRenderer = false;
     // For the log.
     QStringList notes;
 

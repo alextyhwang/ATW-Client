@@ -12,7 +12,7 @@ downloads the one a player asks for (see "Getting a version").
 | Options, worlds, packs | `data/home/AppData/Roaming/.minecraft/lunarclient` | `data/games/<version>` |
 | Java | `runtime/java` (17, on Windows with Mesa Zink) | `runtime/java-17`, `-21` or `-25`, Lunar's choice, without Zink |
 | Mods | Weave, `data/home/.weave/mods` | `versions/mods`, copied to `data/games/<version>/mods` at each start |
-| Renderer | OpenGL through Zink | the game's own: Vulkan from 26.4, OpenGL before |
+| Renderer | OpenGL through Zink on Windows | the game's own: Vulkan from 26.4, OpenGL before. On the Mac Metal from 26.3, else OpenGL |
 | Launch code | `offlinelauncher.cpp` | `modernlaunch.cpp` |
 
 `src/core/versions/gameversions.*` is the one place that knows which versions exist. It
@@ -242,7 +242,8 @@ Every version starts with the usual Fabric optimization mods, built around Sodiu
 them in order of importance; `speedmods.py` turns that into `speedmods.json` for all versions in about 20 seconds. For
 each mod it takes the newest release (then beta, then alpha) made for exactly that Minecraft, checks what the jar
 itself needs and breaks, and puts the libraries it requires in front. It prints what it left out and why. To drop a
-mod on one version, write `!1.21.11` behind it in the list and the reason above it.
+mod on one version, write `!1.21.11` behind it in the list and the reason above it. `@darwin/arm64` keeps a mod to one system, `~iris`
+names a mod it cannot run beside.
 
 A new mod also needs a name and one plain line in `res/fabric-mods.json`, which the launcher's Mods tab and the game's
 Mods page both read, and a picture named after its Fabric id: draw it in `scripts/generate_mod_icons.py` and list the
@@ -387,6 +388,43 @@ removes the wait. Then Zink is as fast as NVIDIA's OpenGL on plain 1.21.11, and 
 
 From 1.21.2 Minecraft drops to 30 FPS after a minute without input. Set `inactivityFpsLimit` to
 `minimized` in both option files before measuring.
+
+### Metal on the Mac
+
+26.3, 26.4 and 26.4.1 start with [Pure Metal](https://github.com/imCinq/pure-metal) (imCinq, Apache-2.0), a speed mod that only the Mac gets. It draws where the
+game's Graphics API is left on "Default". Everything else there draws with Apple's OpenGL.
+
+- **Iris and Pure Metal exclude each other**: Iris 1.12 knows OpenGL and Vulkan and ends the game on any other renderer. `speedmods.txt` says so with
+  `~iris`, and `GameMods::holdBack` lets one of them wait before each start, by what `ShaderFiles::renderer` says. A player's own Iris always wins.
+- So the Shaders page says that looks need OpenGL and offers it for the next start; from there "Use Metal" leads back.
+- **Fall-back**: a start with Metal that does not reach the menu makes Minecraft itself write "opengl" into `options.txt`. Without the mod (switched off,
+  not downloaded, held back) the launcher passes `--graphicsBackend opengl`, because 26.4's own choice, Vulkan through MoltenVK, stutters.
+- `ShaderFiles::renderer` and the looks say `apple` for Apple's OpenGL, `vulkan` for MoltenVK and `metal` for the mod.
+
+Measured on December 23, 2026: M3 Pro, macOS 27.0.1, on power, 2560x1440 in a window, 12 chunks, Lunar with our mods, runs in turns; median average FPS / 1% low
+while turning in a village, and with 40 players. Without a number of runs it was one.
+
+| | Turning | 40 players |
+| --- | --- | --- |
+| 26.4.1 Pure Metal 1.4.0 (3 runs) | **847 / 434** | **773 / 430** |
+| 26.4.1 Apple's OpenGL (4) | 438 / 164 | 350 / 144 |
+| 26.4.1 Vulkan, MoltenVK (3) | 347 / 46 | 353 / 61 |
+| 26.4.1 Ciderlight 0.1.21, no Sodium (2) | 557 / 90 | 647 / 91 |
+| 26.3 Pure Metal 1.1.1 (3) | **956 / 447** | **883 / 438** |
+| 26.3 Apple's OpenGL (3) | 640 / 195 | 464 / 149 |
+| 26.3 mcopt 0.3.0-alpha.2, no Sodium (3) | 987 / 215 | 942 / 232 |
+| 26.3 MineMetal 0.1.3 (3) | 751 / 425 | 840 / 378 |
+| 26.3 Nativium 1.0.0 | 846 / 168 | 779 / 168 |
+| 26.3 Mine2Metal 0.0.2 | 608 / 348 | 544 / 276 |
+| 26.3 Ciderlight 0.1.21, no Sodium | 582 / 102 | 682 / 97 |
+| 26.3 Vulkan, MoltenVK | 410 / 48 | 445 / 50 |
+| 26.3 Metallum 0.0.25 | 391 / 51 | 400 / 51 |
+| 1.21.11 Apple's OpenGL | 646 / 200 | 400 / 140 |
+| 1.21.11 Mesa Zink on KosmicKrisp | 197 / 85 | 233 / 106 |
+
+Pure Metal draws every counted frame completely and shows one whenever macOS has a free picture. macOS gives a window that is not the active program about half as many
+pictures, so bring the game to the front before measuring. MetalCraft (1.21.11) does not start beside Lunar and Sodium: both rewrite the same class of Sodium.
+Anneal updates itself and can send reports, Cadence starts other programs, MetalRender may not be passed on; none of them was run. Zink on 1.8.9 was not measured.
 
 ## Shaders
 

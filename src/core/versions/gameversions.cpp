@@ -37,7 +37,7 @@ bool readSpeedMods(const QJsonArray& from, QVector<GameVersions::SpeedMod>& mods
     for (const QJsonValue& value : from) {
         const QJsonObject each = value.toObject();
         GameVersions::SpeedMod mod{each["id"].toString(), each["name"].toString(), each["file"].toString(), each["url"].toString(),
-                                   each["sha512"].toString().toLatin1(), qint64(each["size"].toDouble()), strings(each["needs"])};
+                                   each["sha512"].toString().toLatin1(), qint64(each["size"].toDouble()), strings(each["needs"]), strings(each["without"])};
         if (mod.id.isEmpty() || mod.name.isEmpty() || !name.match(mod.file).hasMatch() || !mod.url.startsWith(QLatin1String("https://cdn.modrinth.com/"))
                 || !hash.match(QString::fromLatin1(mod.sha512)).hasMatch() || mod.size <= 0)
             return false;
