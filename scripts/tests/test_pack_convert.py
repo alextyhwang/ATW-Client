@@ -78,6 +78,13 @@ class Painting(unittest.TestCase):
         self.assertEqual(made.getpixel((87, 28)), paint.LINE)
         self.assertEqual(made.getpixel((75, 28)), paint.BACK)
 
+    def test_a_cow_gets_todays_lower_half(self):
+        old, own, new = Image.new("RGBA", (64, 32), (1, 1, 1, 255)), Image.new("RGBA", (64, 32), (2, 2, 2, 255)), Image.new("RGBA", (64, 64), (3, 3, 3, 255))
+        made = convert.fitted(own, old, new)
+        self.assertEqual((made.size, made.getpixel((5, 5))[0], made.getpixel((5, 40))[0]), ((64, 64), 2, 3))
+        self.assertIs(convert.fitted(own, old, old), own)
+        self.assertIsNone(convert.fitted(own, old, Image.new("RGBA", (64, 64))))
+
     def test_squeeze_keeps_both_rims(self):
         tab = Image.new("RGBA", (28, 4), (9, 9, 9, 255))
         tab.paste((1, 1, 1, 255), (0, 0, 1, 4))

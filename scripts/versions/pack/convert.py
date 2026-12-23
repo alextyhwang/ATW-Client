@@ -455,9 +455,9 @@ def moved(out, look, jar, classic):
                 continue
             if target == "misc/enchanted_glint_armor":              # laid on more strongly, so it is a darker picture
                 own = Image.merge("RGBA", [c.point(lambda v: v * 2 // 5) for c in own.split()[:3]] + [own.getchannel("A")])
-            if kind == "entity" and not same_shape(classic.picture(name), jar.picture(target)):
-                continue
-            out.picture(target, own, meta)
+            made = fitted(own, classic.picture(name), jar.picture(target)) if kind == "entity" else own
+            if made is not None:
+                out.picture(target, made, meta)
     for path in sorted(jar.names):                          # such hints were item pictures until 1.21.3
         found = re.match(re.escape(prefix) + r"(item/empty_(?:armor_)?slot_(\w+))\.png$", path)
         if found:
@@ -488,6 +488,19 @@ def same_shape(old, new):
         return False
     a, b = (p.getchannel("A").point(lambda v: 255 if v > 20 else 0).tobytes() for p in (old, new))
     return sum(x == y for x, y in zip(a, b)) >= 0.985 * len(a)
+
+
+def fitted(own, old, new):
+    """A mob's picture for today's model, or None. Cows and pigs got room below the old picture in 1.21.5."""
+    if same_shape(old, new):
+        return own
+    if old is None or new is None or own.size != old.size or new.width != old.width or new.height != 2 * old.height:
+        return None
+    if not same_shape(old, new.crop((0, 0, old.width, old.height))):
+        return None
+    result = new.copy()
+    result.paste(own, (0, 0))
+    return result
 
 
 def cut(out, sheet_picture, table, folder, base, cell, jar):
@@ -567,12 +580,19 @@ def rules(out, pack, look, jar, extras):
             data = pack.read(path)
             out.files[ASSETS + "optifine/" + lower(name)] = glass(data.decode("latin-1")).encode("latin-1") if name.endswith(".properties") else data
         elif folder == "sky" and "sky" in extras:
+            source = re.search(r"(?m)^source=\./([^\r\n]+)", pack.read(path).decode("latin-1")) if name.endswith(".properties") else None
+            if source and path.rsplit("/", 1)[0] + "/" + source[1].strip() not in pack.names:
+                continue                                    # the pack has rules for pictures it does not have
             out.files[ASSETS + "optifine/" + lower(name)] = links(path, pack.read(path))
         elif folder == "mob" and "mobs" in extras:
             base = re.sub(r"\d+$", "", name[4:-4])
             for target in ("entity/" + base, *names.MOVED.get("entity/" + base, "").split()):
-                if TEXTURES + target + ".png" in jar.names and same_shape(look.picture(path), jar.picture(target)):
-                    out.files[ASSETS + "optifine/random/" + target + re.search(r"\d+$", name[:-4])[0] + ".png"] = pack.read(path)
+                own = look.picture(path)
+                made = fitted(own, own, jar.picture(target)) if TEXTURES + target + ".png" in jar.names else None
+                if made is not None:
+                    data = io.BytesIO()
+                    made.save(data, "PNG", optimize=True)
+                    out.files[ASSETS + "optifine/random/" + target + re.search(r"\d+$", name[:-4])[0] + ".png"] = data.getvalue()
 
 
 def links(path, data):

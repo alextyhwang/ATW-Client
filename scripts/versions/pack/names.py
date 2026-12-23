@@ -33,7 +33,14 @@ ITEMS = {
 MOVED = {
     "misc/enchanted_item_glint": "misc/enchanted_glint_item misc/enchanted_glint_entity misc/enchanted_glint_armor",
     "environment/sun": "environment/celestial/sun",
-    "entity/zombie_pigman": "entity/zombified_piglin", "entity/iron_golem": "entity/iron_golem/iron_golem", "entity/cow/mooshroom": "entity/cow/red_mooshroom",
+    "entity/zombie_pigman": "entity/zombified_piglin", "entity/iron_golem": "entity/iron_golem/iron_golem", "entity/cow/mooshroom": "entity/cow/red_mooshroom entity/cow/mooshroom_red",
+    "entity/cow/cow": "entity/cow/temperate_cow entity/cow/cow_temperate", "entity/pig/pig": "entity/pig/temperate_pig entity/pig/pig_temperate",
+    "entity/chicken": "entity/chicken/temperate_chicken entity/chicken/chicken_temperate", "entity/squid": "entity/squid/squid", "entity/blaze": "entity/blaze/blaze",
+    "entity/cat/black": "entity/cat/cat_black", "entity/cat/red": "entity/cat/cat_red", "entity/cat/siamese": "entity/cat/cat_siamese",
+    "entity/banner_base": "entity/banner/banner_base", "entity/beacon_beam": "entity/beacon/beacon_beam", "entity/end_portal": "entity/end_portal/end_portal",
+    "entity/enchanting_table_book": "entity/enchantment/enchanting_table_book", "entity/endermite": "entity/endermite/endermite", "entity/silverfish": "entity/silverfish/silverfish",
+    "entity/experience_orb": "entity/experience/experience_orb", "entity/guardian_beam": "entity/guardian/guardian_beam", "entity/guardian_elder": "entity/guardian/guardian_elder",
+    "entity/lead_knot": "entity/lead_knot/lead_knot", "entity/spider_eyes": "entity/spider/spider_eyes",
     "entity/endercrystal/endercrystal": "entity/end_crystal/end_crystal", "entity/endercrystal/endercrystal_beam": "entity/end_crystal/end_crystal_beam",
     **{f"models/armor/{m}_layer_{n}{o}": f"entity/equipment/humanoid{'_leggings' if n == 2 else ''}/{m}{o}"
        for m in ("chainmail", "diamond", "gold", "iron", "leather") for n in (1, 2) for o in (("", "_overlay") if m == "leather" else ("",))},
