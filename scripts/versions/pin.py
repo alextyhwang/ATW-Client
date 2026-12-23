@@ -14,8 +14,9 @@ import urllib.request
 import uuid
 from pathlib import Path
 
+import lunarlibs
+
 PINS = Path(__file__).with_name("versions.json")
-RELEASES = "https://multiver-releases.lunarclientprod.com/"
 API = "https://api.lunarclientprod.com/launcher"
 MIRROR = "https://maven-cache.lunarclientprod.com/maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/"
 MODRINTH = "https://api.modrinth.com/v2/project/fabric-api/version?"
@@ -39,10 +40,13 @@ def fetch(url, data=None):
     return urllib.request.urlopen(urllib.request.Request(url, data=data, headers=headers), timeout=90).read()
 
 
-def size(name, said):
-    """Lunar's list gives some archives the size of their neighbor, and the launcher takes sizes at their word."""
-    with urllib.request.urlopen(urllib.request.Request(RELEASES + name, method="HEAD", headers={"User-Agent": "Mozilla/5.0"}), timeout=30) as answer:
-        return int(answer.headers["Content-Length"] or said)
+def size(file):
+    """Lunar's list gives some archives the size of their neighbor, and the launcher takes sizes at their word. It makes the address itself, too."""
+    url = lunarlibs.address(file["type"], file["name"], file["sha1"])
+    if url != file["url"]:
+        raise SystemExit("Lunar gives out a file at a new kind of address: " + file["url"])
+    with urllib.request.urlopen(urllib.request.Request(url, method="HEAD", headers={"User-Agent": "Mozilla/5.0"}), timeout=30) as answer:
+        return int(answer.headers["Content-Length"] or file["size"])
 
 
 def fabric_api(version):
@@ -82,7 +86,7 @@ def pin(version, module, assets, manifest):
         "java": {"url": jre["download"]["url"], "sha256": hashlib.sha256(java).hexdigest(), "major": int(jre["download"]["url"].split("/zulu")[-1].split(".")[0])},
         "jvm": [a for a in jre["extraArguments"] if a not in DROPPED],
         "ui": {"source": answer["ui"]["sourceSha1"], "index": answer["ui"]["assets"]["indexSha1"]}, "textures": answer["textures"]["indexSha1"],
-        "files": [[a["type"], a["name"], a["sha1"], size(a["name"] + "/" + a["sha1"], a["size"])] for a in launch["artifacts"]],
+        "files": [[a["type"], a["name"], a["sha1"], size(a)] for a in launch["artifacts"]],
     }
     if module == "fabric":
         pinned["fabricApi"] = fabric_api(version)

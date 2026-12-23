@@ -19,10 +19,20 @@ from pathlib import Path
 
 GAME = Path(__file__).with_name("game.json")
 MANIFEST = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
+RELEASES = "https://multiver-releases.lunarclientprod.com/"
+WEBOSR = "https://webosr-releases.lunarclientprod.com/"
+DATA = "https://gamedatafiles.lunarclientcdn.com/"
 MIRROR = "https://maven-cache.lunarclientprod.com/"
 # Tried in this order. Only Mojang's and Lunar's own servers.
 SHOPS = {"mojang": "https://libraries.minecraft.net/", "central": MIRROR + "repo1.maven.org/maven2/", "fabric": MIRROR + "maven.fabricmc.net/",
          "mirror": MIRROR + "libraries.minecraft.net/"}
+
+
+def address(kind, name, digest):
+    """Where Lunar gives out one of its files. Data files lie under their hash alone, the parts of its browser on a server of their own."""
+    if kind == "EXTERNAL_FILE":
+        return DATA + digest
+    return (WEBOSR if kind == "NATIVES" and not name.startswith("client-natives") else RELEASES) + name + "/" + digest
 
 
 def path(name):

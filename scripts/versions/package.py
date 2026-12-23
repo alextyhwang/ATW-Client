@@ -29,9 +29,9 @@ from pathlib import Path
 import lunarlibs
 import lunarnames
 import server
+from lunarlibs import RELEASES
 
 HERE = Path(__file__).resolve().parent
-RELEASES = "https://multiver-releases.lunarclientprod.com/"
 TEXTURES = "https://textures.lunarclientcdn.com/"
 MIRROR = "https://maven-cache.lunarclientprod.com/maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/"
 VULKAN_SINCE = (26, 4)
@@ -228,7 +228,7 @@ def main():
         files, folders, jars, natives = [], [], [], []
         classpath = {name: (value, size) for kind, name, value, size in pin["files"] if kind == "CLASS_PATH"}
         for kind, name, value, size in pin["files"]:
-            url = RELEASES + name + "/" + value
+            url = lunarlibs.address(kind, name, value)
             if kind == "NATIVES":
                 natives.append((name, value, size, url))
             elif name in BRANDED | PATCHED:
