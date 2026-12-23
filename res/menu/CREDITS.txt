@@ -12,3 +12,8 @@ Shared for use as wallpapers, without a formal license, so git ignores them. Ask
 publishing these files, or replace them with scripts/generate_menu_backgrounds.py.
 
 The lobby was built by Hypixel. Minecraft belongs to Mojang Studios.
+
+Pictures for each Minecraft update (scenes folder), made December 23, 2026
+Screenshots from Minecraft 26.4.1, some of places built for the picture, with light changes to
+contrast, saturation and brightness. No resource packs, no AI-generated images.
+Shader pack: Complementary Shaders - Unbound r5.10.1 by EminGT (complementary.dev)

@@ -46,7 +46,7 @@ def make(source, out):
     width, height = 2560, 1440
     # The picture stays sharp. Only the middle steps back a little, for the title and the buttons.
     home = np.asarray(cover(source, width, height), float)
-    save(toward(home, NIGHT, 0.10 + 0.26 * middle(width, height, 0.26, 0.5)), out("", "home"))
+    save(toward(home, NIGHT, 0.32 * middle(width, height, 0.22, 0.42)), out("", "home"))
 
     width, height = 1280, 720
     small = cover(source, width, height)
