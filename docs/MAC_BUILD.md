@@ -39,7 +39,20 @@ python3 scripts/create_mac_package.py ATW-Mac --archive        # ATW-Mac.zip and
 - **Java's setup outlives a launcher that was killed** by some seconds. It works in a folder of its own, so nothing breaks.
 - **Paths with accents** are written differently on the disk (`QFile::encodeName`). Compare them in that form.
 
+## Shader looks
+
+Frames per second in one view of a new world, window of 1280 x 720 points on a Retina screen (2560 x 1440 pixels), Apple M3 Pro, December 23, 2026, one run each, so only for a rough idea:
+
+| | Off | Mellow | MakeUp | BSL | Complementary |
+| --- | --- | --- | --- | --- | --- |
+| 26.4.1 | 285 | 173 | 85 | 63 | 48 |
+| 1.21.11 | 384 | 160 | 93 | 71 | 57 |
+| 1.20.1 | 243 | 152 | 78 | 62 | 49 |
+
 ## Tests
+
+A test mod for 1.8.9 must not name a screen such as `GuiIngameMenu` in its code: Java then loads that class before ATW Rebrand can change it, and the game shows its own
+pause menu without a word in the log. Look it up by name when it is needed.
 
 `-DATW_TESTS=ON`, `ninja atw-tests`, `ctest -j6`, and the Python tests, as on Linux. `ATW_KEYCHAIN_SERVICE=some.name` gives `atw-launch --account-store-selftest`
 an entry apart from a player's own. It removes that again.

@@ -394,6 +394,8 @@ page is the same for both.
   Iris for 26.2 ends the game while it starts with Vulkan, so while Iris is on, 26.2 starts with OpenGL and the page says so (`ShaderFiles::beforeStart`).
 - All five looks were seen on every version, except: MakeUp has wrong colors on 1.16.5 and is white on 1.17.1, and Mellow stays black on 1.16.5 and does nothing on 1.17.1.
   BSL works on 1.16.5 with NVIDIA, not with Mesa on Linux, where the page turns it off again.
+- On the Mac looks were seen on 26.4.1 (Vulkan through MoltenVK), 1.21.11 and 1.20.1 (Apple's OpenGL): all five, with outlines and minimap. On 1.16.5 none works with Apple's
+  OpenGL ("Buffer blending is not supported on this platform") and the page turns each off again. The other versions were not looked at there, so they offer none.
 - 1.8.9: outlines, optimal zone and paths are drawn after the pack has finished its picture, against the pack's depth (`AfterShaders` in Overlay).
 - Fast Render, antialiasing and anisotropic filtering stop OptiFine's shaders, and its Render Quality above 1 draws the world at up to four times the pixels. They
   go off with a look and come back with Off.
