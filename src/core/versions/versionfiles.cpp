@@ -43,11 +43,15 @@ QVector<int> numbers(const QJsonValue& value, int limit, bool& good) {
     return result;
 }
 
+void listFiles(const QString& folder, QHash<QByteArray, qint64>& found) {
+    for (const QFileInfo& file : QDir(folder).entryInfoList(QDir::Files, QDir::Unsorted))
+        found.insert(file.fileName().toLatin1(), file.size());
+}
+
 QHash<QByteArray, qint64> listObjects(const QString& folder) {
     QHash<QByteArray, qint64> found;
     for (const QString& two : QDir(folder).entryList(QDir::Dirs | QDir::NoDotAndDotDot))
-        for (const QFileInfo& file : QDir(folder + two).entryInfoList(QDir::Files))
-            found.insert(file.fileName().toLatin1(), file.size());
+        listFiles(folder + two, found);
     return found;
 }
 
@@ -164,10 +168,7 @@ QString VersionFiles::Disk::shelf(const QByteArray& hash, qint64 size) const {
 }
 
 qint64 VersionFiles::Disk::toFetch(const QByteArray& hash, qint64 size) const {
-    if (!shelf(hash, size).isEmpty())
-        return 0;
-    const QFileInfo part(this->part(hash));
-    return part.exists() ? qMax<qint64>(0, size - part.size()) : size;
+    return shelved.value(hash, -1) == size ? 0 : qMax<qint64>(0, size - parts.value(hash));
 }
 
 void VersionFiles::Disk::remember(const QString& to, const QByteArray& hash) {
@@ -220,6 +221,11 @@ bool VersionFiles::Disk::has(const Folder& folder) const {
 
 void VersionFiles::Disk::look() {
     seen.clear();
+    parts.clear();
+    listFiles(store() + QStringLiteral("/parts"), parts);
+    shelved.clear();
+    for (const QString& folder : shelves)
+        listFiles(folder, shelved);
     here = listObjects(path(kObjects));
     if (classic.isEmpty())
         classic = listObjects(path(kClassicObjects));
@@ -326,7 +332,7 @@ QStringList VersionFiles::Disk::remove(const QString& version, const QStringList
     for (const int number : needs.folders)
         if (!folders.contains(number)) {
             const QString& to = list.folders[number].to;
-            (QDir(path(to)).removeRecursively() ? gone : stayed) << to;
+            (!QFileInfo::exists(path(to)) || QDir(path(to)).removeRecursively() ? gone : stayed) << to;
         }
     if (!version.isEmpty() && list.versions.contains(version))
         for (const Object& object : list.objects)

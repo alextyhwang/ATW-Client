@@ -55,8 +55,7 @@ QString ClassArchive::folder(const GameVersions::Version& version) {
 
 QStringList ClassArchive::arguments(const GameVersions::Version& version) {
     const QString files = folder(version);
-    // Without our mod nobody tells how the start went, so there is no class cache of ours either.
-    if (!version.hasMods() || !QDir().mkpath(files))
+    if (!QDir().mkpath(files))
         return {};
     takeNew(files);
     QStringList args{"-Datw.archive=" + files};

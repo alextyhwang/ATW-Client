@@ -35,12 +35,12 @@ def lists(text):
     """versions.conf as {"26.4.1": [paths]}. It is HOCON; only the dependency lists are read."""
     text = re.sub(r"(?m)(^|\s)#.*$", "", text)
     common = re.search(r"commonDependencies:\s*\[(.*?)\]", text, re.S)
-    if not common:
-        raise SystemExit("Lunar's versions.conf has changed: no commonDependencies")
     names = lambda part: [path(name) for name in re.findall(r'"([^"]+)"', part)]
     found, starts = {}, list(re.finditer(r"(?m)^v(\d+(?:_\d+)+):", text))
     for start, end in zip(starts, [m.start() for m in starts[1:]] + [len(text)]):
         own = re.search(r"dependencies:\s*(\$\{commonDependencies\})?\s*\[(.*?)\]", text[start.end():end], re.S)
+        if own and own[1] and not common:
+            raise SystemExit("Lunar's versions.conf has changed: no commonDependencies")
         if own:
             found[start[1].replace("_", ".")] = list(dict.fromkeys((names(common[1]) if own[1] else []) + names(own[2])))
     return found

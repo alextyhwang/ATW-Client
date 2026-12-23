@@ -22,6 +22,7 @@
 
 #include <atomic>
 #include <functional>
+#include <memory>
 
 #include "core/versions/downloads.h"
 #include "core/versions/gameversions.h"
@@ -91,7 +92,7 @@ private:
     QString id;
     GameVersions::Version version;
     VersionFiles::Plan plan;
-    QScopedPointer<Downloads> downloads;
+    std::unique_ptr<Downloads> downloads;
     QHash<QByteArray, QStringList> targets;     // where a file goes, below the package
     QSet<QByteArray> inputs;                    // files something is made from
     QHash<QByteArray, GameVersions::SpeedMod> speed;

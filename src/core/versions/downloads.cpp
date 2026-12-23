@@ -12,9 +12,10 @@
 
 namespace {
 // Measured in docs/VERSIONS.md. HTTP/2 puts many files on one connection, and a few connections use a fast line fully.
-constexpr int kNetworks = 4, kLargeAtOnce = 6, kAtOnce = 96;
+constexpr int kNetworks = 8, kLargeAtOnce = 6, kAtOnce = 160;
 constexpr int kTries = 4;
-constexpr qint64 kSilentMs = 20000;     // one file without a byte for this long is asked for again
+// Asked for again: one file without a byte for this long, while others arrive, and all of them after a shorter silence.
+constexpr qint64 kOneSilentMs = 60000, kAllSilentMs = 20000;
 
 QCryptographicHash::Algorithm kind(const QByteArray& hash) {
     return hash.size() == 40 ? QCryptographicHash::Sha1 : hash.size() == 64 ? QCryptographicHash::Sha256 : QCryptographicHash::Sha512;
@@ -251,8 +252,9 @@ void Downloads::giveUp(Problem problem, const QString& host, int status) {
 
 void Downloads::tick() {
     const qint64 now = time.elapsed();
+    const bool all = now - lastByte > qMin<qint64>(kAllSilentMs, patience);
     for (auto each = running.begin(); each != running.end(); ++each)
-        if (!each->silent && now - each->lastByte > qMin<qint64>(kSilentMs, patience)) {
+        if (!each->silent && now - each->lastByte > (all ? qMin<qint64>(kAllSilentMs, patience) : kOneSilentMs)) {
             each->silent = true;
             QMetaObject::invokeMethod(each.key(), &QNetworkReply::abort, Qt::QueuedConnection);
         }

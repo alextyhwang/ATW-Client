@@ -122,7 +122,9 @@ private:
     const List& list;
     const QStringList shelves;
     QHash<QString, QByteArray> known;       // path below the package, and the hash it had when it was put there
-    QHash<int, bool> seen;                  // since look()
+    // Since look():
+    QHash<int, bool> seen;
+    QHash<QByteArray, qint64> parts, shelved;      // what is in the parts and on the shelves
     QHash<QByteArray, qint64> here, classic;    // Mojang's files by name
 };
 

@@ -99,7 +99,13 @@ class Files:
         for path in (package / "data/home").rglob("*"):
             if path.is_file() and "resourcepacks" not in path.parts and path.suffix != ".json" and "settings" not in path.parts:
                 self.classic.setdefault(path.stat().st_size, []).append(path)
-        self.keep = set()
+        # Lunar's libraries that came with 1.8.9 stay when another version is removed. Once something has been installed, the
+        # folder no longer shows which those are, so the list made before is used again.
+        before = package / "versions/files.json"
+        if (package / "data/lunar/atw-store").exists():
+            self.keep = set(json.loads(before.read_text("utf-8")).get("keep", [])) if before.exists() else set()
+        else:
+            self.keep = {path.relative_to(package).as_posix() for folder in ("libraries", "versions") for path in (package / HOME / folder).rglob("*") if path.is_file()}
 
     def file(self, to, wanted, size, url):
         """url is "" for our own files. to is "" for one that is only read."""
@@ -111,8 +117,6 @@ class Files:
             return self.known[key]
         if to and url:
             target = self.package / to
-            if target.is_file() and to.startswith(HOME):
-                self.keep.add(to)
             for path in self.classic.get(size, ()):
                 if path != target and self.hash(path) == wanted:
                     row.append(path.relative_to(self.package).as_posix())
@@ -288,12 +292,11 @@ def main():
                  sorted([listed.jars[n]["to"], listed.jars[n]["made"]] for n in entry["jars"])]
         about["pin"] = hashlib.sha256(json.dumps(parts).encode()).hexdigest()
     bundled = package / "versions/files"
-    if address:
-        shutil.rmtree(bundled, ignore_errors=True)
-    else:
+    shutil.rmtree(bundled, ignore_errors=True)
+    if not address:
         server.put(ours, bundled)
     write(package / "versions/files.json", rows({"format": 1, "server": address, "files": listed.files, "folders": listed.folders, "jars": listed.jars,
-                                                 "objects": [f"{name} {size} {lists:x}" for name, (size, lists) in sorted(listed.objects.items())], "keep": sorted(listed.keep),
+                                                 "objects": [f"{name} {size} {lists:x}" for name, (size, lists) in sorted(listed.objects.items())], "keep": sorted(listed.keep & {row[0] for row in listed.files}),
                                                  "versions": [{"id": about["id"], **entry} for about, entry in catalog]}))
     write(package / "versions/catalog.json", rows({"format": 2, "versions": [about for about, _ in catalog]}))
     classic = package / "data/home/.lunarclient/offline/multiver"

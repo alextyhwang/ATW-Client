@@ -38,6 +38,20 @@ bool move(const QString& from, const QString& to) {
 #endif
 }
 
+// A virus scanner opens each new file for a moment, and two threads can make the same folder. Both pass quickly.
+bool persist(const std::function<bool()>& what, int tries = 40) {
+    for (int i = 0; i < tries; ++i) {
+        if (what())
+            return true;
+        QThread::msleep(50);
+    }
+    return false;
+}
+
+bool moveInto(const QString& from, const QString& to) {
+    return persist([&]() { return QDir().mkpath(QFileInfo(to).path()) && move(from, to); });
+}
+
 bool hardLink(const QString& from, const QString& to) {
 #ifdef Q_OS_WIN
     return CreateHardLinkW(reinterpret_cast<const wchar_t*>(native(to).utf16()), reinterpret_cast<const wchar_t*>(native(from).utf16()), nullptr);
@@ -198,14 +212,14 @@ void VersionInstaller::begin(const GameVersions::Version& version) {
     downloads.reset(new Downloads);
     if (const int patience = qEnvironmentVariableIntValue("ATW_PATIENCE"))
         downloads->setPatience(patience);
-    connect(downloads.data(), &Downloads::arrived, this, [this](const QByteArray& hash, const QByteArray& data) {
+    connect(downloads.get(), &Downloads::arrived, this, [this](const QByteArray& hash, const QByteArray& data) {
         place(hash, sizes.value(hash) >= Downloads::kLarge ? From::Part : From::Memory, data);
     });
-    connect(downloads.data(), &Downloads::skipped, this, [this](const QByteArray& hash) {
+    connect(downloads.get(), &Downloads::skipped, this, [this](const QByteArray& hash) {
         arriving.remove(hash);
         advance();
     });
-    connect(downloads.data(), &Downloads::failed, this, &VersionInstaller::refused);
+    connect(downloads.get(), &Downloads::failed, this, &VersionInstaller::refused);
 
     // What is made from downloads knows what it waits for before the first one arrives.
     auto waits = [this](const QVector<int>& numbers) {
@@ -252,7 +266,7 @@ void VersionInstaller::begin(const GameVersions::Version& version) {
         work([this, source, target, stage, hash, link, good]() -> QString {
             if (!sameHash(source, hash))
                 return {};
-            if (!QDir().mkpath(QFileInfo(target).path()) || (!(link && hardLink(source, stage)) && !QFile::copy(source, stage)) || !move(stage, target))
+            if (!persist([&]() { return (link && hardLink(source, stage)) || QFile::copy(source, stage); }, 5) || !moveInto(stage, target))
                 return writeTrouble(target);
             *good = true;
             return {};
@@ -345,9 +359,9 @@ void VersionInstaller::place(const QByteArray& hash, From from, const QByteArray
             QFile file(stage);
             // The part itself moves to its last place, unless something is still made from it.
             const bool whole = from == From::Part && !input && i + 1 == wanted.size();
-            const bool there = whole || (from == From::Part ? QFile::copy(source, stage) : file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size() && file.flush());
+            const bool there = whole || (from == From::Part ? persist([&]() { return QFile::copy(source, stage); }, 5) : file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size() && file.flush());
             file.close();
-            if (!there || !QDir().mkpath(QFileInfo(wanted[i]).path()) || !move(whole ? source : stage, wanted[i]))
+            if (!there || !moveInto(whole ? source : stage, wanted[i]))
                 return writeTrouble(wanted[i]);
         }
         return {};
@@ -420,14 +434,22 @@ void VersionInstaller::complete() {
     QSaveFile file(mark);
     if (!QDir().mkpath(QFileInfo(mark).path()) || !file.open(QIODevice::WriteOnly) || file.write(version.pin) != version.pin.size() || !file.commit())
         return fail(writeTrouble(mark));
-    // Archives that have done their work, and parts no version asks for any more.
+    // Archives that have done their work, now or in an install that was cut off, and parts no version asks for any more.
     QSet<QString> wanted;
     for (const File& each : list.files)
         wanted.insert(QString::fromLatin1(each.hash));
     for (const Object& each : list.objects)
         wanted.insert(QString::fromLatin1(each.hash));
-    for (const int number : plan.inputs)
-        wanted.remove(QString::fromLatin1(list.files[number].hash));
+    for (const Jar& jar : list.jars)
+        if (disk->has(jar.to, jar.made, jar.size))
+            wanted.remove(QString::fromLatin1(list.files[jar.file].hash));
+    for (const Folder& folder : list.folders)
+        if (disk->has(folder)) {
+            for (const int archive : folder.unpack)
+                wanted.remove(QString::fromLatin1(list.files[archive].hash));
+            for (const auto& inside : folder.with)
+                wanted.remove(QString::fromLatin1(list.files[inside.second].hash));
+        }
     const QDir parts(disk->store() + QStringLiteral("/parts"));
     for (const QString& name : parts.entryList(QDir::Files))
         if (!wanted.contains(name))
@@ -447,7 +469,7 @@ void VersionInstaller::end(const QString& why) {
     beat.stop();
     if (downloads) {
         downloads->stop();
-        downloads.take()->deleteLater();    // it may be the one calling
+        downloads.release()->deleteLater();    // it may be the one calling
     }
     if (lock && lock->isLocked())
         QDir(disk->store() + QStringLiteral("/work")).removeRecursively();
@@ -559,9 +581,7 @@ QString VersionInstaller::makeFolder(const Folder& folder) {
         return why;
     for (const auto& inside : folder.with) {
         const QString to = stage + QLatin1Char('/') + inside.first;
-        QDir().mkpath(QFileInfo(to).path());
-        QFile::remove(to);
-        if (!QFile::copy(input(inside.second), to))
+        if (!persist([&]() { return QDir().mkpath(QFileInfo(to).path()) && (!QFileInfo::exists(to) || QFile::remove(to)) && QFile::copy(input(inside.second), to); }))
             return writeTrouble(to);
     }
     if (folder.page)
@@ -571,15 +591,10 @@ QString VersionInstaller::makeFolder(const Folder& folder) {
         if (const QString why = JavaHost::make(stage + QStringLiteral("/bin"), root + QStringLiteral("/minecraft.ico")); !why.isEmpty())
             return why;
     const QString old = temporary();
-    if (QFileInfo::exists(target) && !QDir().rename(target, old))
+    if (QFileInfo::exists(target) && !persist([&]() { return QDir().rename(target, old); }))
         return kOpen;
-    // A scanner can hold a new program for a moment.
-    for (int i = 0; i < 25; ++i) {
-        if (QDir().rename(stage, target))
-            return {};
-        QThread::msleep(200);
-    }
-    return writeTrouble(target);
+    // The programs in it are scanned longer.
+    return persist([&]() { return QDir().rename(stage, target); }, 200) ? QString() : writeTrouble(target);
 }
 
 QString VersionInstaller::makeJars(const QVector<int>& jars) {
@@ -607,7 +622,7 @@ QString VersionInstaller::makeJars(const QVector<int>& jars) {
     }
     for (const int number : jars) {
         const QString target = disk->path(list.jars[number].to);
-        if (!QDir().mkpath(QFileInfo(target).path()) || !move(stage + QLatin1Char('/') + QFileInfo(target).fileName(), target))
+        if (!moveInto(stage + QLatin1Char('/') + QFileInfo(target).fileName(), target))
             return writeTrouble(target);
     }
     return {};
