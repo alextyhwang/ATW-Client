@@ -34,7 +34,7 @@ public:
         QImage scene = {};      // the picture in its header
     };
 
-    // Windows and Linux; on the Mac the game starts as it always has.
+    // Off with ATW_LAUNCH_SHOW=0.
     static bool supported();
     // The system's switch for less animation.
     static bool reducedMotion();

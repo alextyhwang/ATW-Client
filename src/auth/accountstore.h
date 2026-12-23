@@ -90,8 +90,11 @@ namespace AccountStore {
     // install. Windows encrypts it for the current Windows user (DPAPI); a copy of
     // the folder on another PC or for another user cannot open it and asks again.
     // On Linux its key is in the desktop's keyring or in a file (keyring.h).
-    // Bound to one saved sign-in. On the Mac nothing is ever kept.
+    // Bound to one saved sign-in. On the Mac its key is in the login Keychain, for atw-launch alone, so the launcher's window neither
+    // reads nor keeps it there.
     bool canRememberPassword();
+    // Whether the next start will probably find it, asked without opening anything.
+    bool remembersPassword(const QString& localId);
     // Where it is kept, for the player.
     QString rememberedWhere();
     QString rememberedPasswordPath();

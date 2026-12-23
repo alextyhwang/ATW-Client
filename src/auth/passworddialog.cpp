@@ -14,6 +14,11 @@
 
 namespace {
 constexpr int kMinimumLength = 4;
+#ifdef Q_OS_MACOS
+const QString kComputer = QStringLiteral("Mac");
+#else
+const QString kComputer = QStringLiteral("PC");
+#endif
 
 QString titleFor(PasswordDialog::Mode mode, const QString& name) {
     if (mode == PasswordDialog::Mode::Create)
@@ -24,9 +29,9 @@ QString titleFor(PasswordDialog::Mode mode, const QString& name) {
 QString bodyFor(PasswordDialog::Mode mode) {
     const bool once = AccountStore::canRememberPassword();
     if (mode == PasswordDialog::Mode::Create)
-        return once ? QStringLiteral("It protects your saved sign-in. You only type it when you set up ATW on a new PC.")
+        return once ? QStringLiteral("It protects your saved sign-in. You only type it when you set up ATW on a new %1.").arg(kComputer)
                     : QStringLiteral("It protects your saved sign-in. You type it each time you start the game.");
-    return once ? QStringLiteral("Enter your master password to finish setting up this PC. You only do this once.")
+    return once ? QStringLiteral("Enter your master password to finish setting up this %1. You only do this once.").arg(kComputer)
                 : QStringLiteral("Enter your master password to unlock your sign-in.");
 }
 }
@@ -47,11 +52,11 @@ PasswordDialog::PasswordDialog(Mode mode, const QString& accountName, const QStr
         content->addWidget(confirmEdit);
     }
     if (AccountStore::canRememberPassword()) {
-        QLabel* label = new QLabel(QStringLiteral("Remember on this PC"));
+        QLabel* label = new QLabel(QStringLiteral("Remember on this ") + kComputer);
         label->setObjectName(QStringLiteral("setupBody"));
         rememberBox = new PixelToggle();
         rememberBox->setChecked(true);
-        rememberBox->setAccessibleName(QStringLiteral("Remember on this PC"));
+        rememberBox->setAccessibleName(QStringLiteral("Remember on this ") + kComputer);
         rememberBox->setToolTip(AccountStore::rememberedWhere());
         QHBoxLayout* row = new QHBoxLayout();
         row->setContentsMargins(0, 4, 0, 0);

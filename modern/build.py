@@ -6,7 +6,7 @@ One set of sources serves every version. Lines between //#if MC >= 12100 ... //#
 dropped per version (1.21 is 12100, 26.4.1 is 260401). Tools and game files come from
 tools/setup.py and tools/names.py. --java is any Java 21 or newer; it only runs the tools.
 """
-import argparse, concurrent.futures as cf, json, re, shutil, subprocess, sys, tempfile, zipfile
+import argparse, concurrent.futures as cf, json, os, re, shutil, subprocess, sys, tempfile, zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -117,7 +117,7 @@ def start(options):
     try:
         tools = options.cache / "tools"
         compiled = subprocess.run([str(options.java), "-jar", str(next(tools.glob("ecj-*.jar"))), "-17", "-proc:none", "-nowarn", "-g", "-encoding", "UTF-8", "-d", str(work),
-                                   "-cp", ";".join(map(str, tools.glob("asm-*.jar"))), str(HERE / "start")], capture_output=True, text=True)
+                                   "-cp", os.pathsep.join(map(str, tools.glob("asm-*.jar"))), str(HERE / "start")], capture_output=True, text=True)
         if compiled.returncode:
             raise SystemExit(compiled.stderr)
         with zipfile.ZipFile(options.out / "ATW-start.jar", "w", zipfile.ZIP_DEFLATED) as jar:
@@ -159,7 +159,7 @@ def build(version, options):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(preprocess(text, mc, path.name), "utf-8")
         compiled = subprocess.run([java, "-jar", str(next((cache / "tools").glob("ecj-*.jar"))), "-17", "-proc:none", "-nowarn", "-g", "-encoding", "UTF-8", "-d", str(work / "classes"),
-                                   "-cp", ";".join([str(game), *api, *libraries]), str(work / "src")], capture_output=True, text=True)
+                                   "-cp", os.pathsep.join([str(game), *api, *libraries]), str(work / "src")], capture_output=True, text=True)
         if compiled.returncode:
             return version, False, compiled.stderr.replace(str(work), "")
         mixins = sorted(p.stem for p in (work / "src/com/atw/modern/mixin").glob("*.java"))
@@ -177,7 +177,7 @@ def build(version, options):
         if plain:
             shutil.copyfile(named, out)
         else:
-            run = subprocess.run([java, "-cp", ";".join([str(cache / "classes"), *map(str, tools.values())]), "Remap", "mod", str(named), str(out), str(root), *libraries, *api],
+            run = subprocess.run([java, "-cp", os.pathsep.join([str(cache / "classes"), *map(str, tools.values())]), "Remap", "mod", str(named), str(out), str(root), *libraries, *api],
                                  capture_output=True, text=True)
             if run.returncode:
                 return version, False, run.stderr[-3000:]

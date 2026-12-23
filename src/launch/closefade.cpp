@@ -73,11 +73,8 @@ quintptr CloseFade::find(qint64 pid) {
         return FALSE;
     }, LPARAM(&search));
     return quintptr(search.found);
-#elif defined(Q_OS_LINUX)
-    return GameWindow::find(pid);
 #else
-    Q_UNUSED(pid);
-    return 0;
+    return GameWindow::find(pid);
 #endif
 }
 

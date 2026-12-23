@@ -38,7 +38,11 @@ static const char* const kOurs = "ATW Client.exe";
 #else
 static const char* const kJava = "java";
 static const char* const kGame = "java";
+#ifdef Q_OS_MACOS
+static const char* const kOurs = "../ATW Client.app/Contents/MacOS/java";
+#else
 static const char* const kOurs = "java";
+#endif
 #endif
 
 static int failures = 0;
@@ -463,6 +467,7 @@ int main(int argc, char* argv[]) {
     root = place.path() + QString::fromUtf8("/ATW \xc3\xa9\xd0\xb6");     // a folder with letters no code page has together
     qputenv("ATW_PATIENCE", "1500");
     put(root + "/minecraft.ico", get(app.arguments().value(1)));
+    put(root + "/branding/atw.icns", "a picture");     // the Mac's
     QDir().mkpath(root + "/runtime/java/bin");
     QFile::copy(app.applicationFilePath(), root + "/runtime/java/bin/" + kJava);
     QJsonArray versions;

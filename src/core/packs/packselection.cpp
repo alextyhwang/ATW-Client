@@ -25,9 +25,6 @@
 #else
 #include <unistd.h>
 #endif
-#ifdef Q_OS_MACOS
-#include <libproc.h>
-#endif
 
 namespace {
 const QByteArray kPacks = "resourcePacks";
@@ -302,23 +299,8 @@ bool PackSelection::gameRunning(const QString& packageRoot) {
     }
     CloseHandle(snapshot);
     return running;
-#elif defined(Q_OS_MACOS)
-    QVector<pid_t> pids(proc_listallpids(nullptr, 0) + 64);
-    pids.resize(qMax(0, proc_listallpids(pids.data(), int(pids.size() * sizeof(pid_t)))));
-    for (const pid_t pid : pids) {
-        char path[PROC_PIDPATHINFO_MAXSIZE];
-        if (pid == pid_t(helper) || proc_pidpath(pid, path, sizeof(path)) <= 0)
-            continue;
-        const QString program = QString::fromUtf8(path);
-        if (insideFolder(program, root) && (program.endsWith(QLatin1String("/java")) || program.endsWith(QLatin1String("/atw-launch"))))
-            return true;
-    }
-    return false;
-#elif defined(Q_OS_LINUX)
-    return Processes::runs(root, {QStringLiteral("java"), QStringLiteral("atw-launch")}, helper);
 #else
-    Q_UNUSED(root);
-    return false;
+    return Processes::runs(root, {QStringLiteral("java"), QStringLiteral("atw-launch")}, helper);
 #endif
 }
 

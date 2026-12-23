@@ -36,8 +36,10 @@
 #include <mmsystem.h>
 #elif defined(Q_OS_LINUX)
 #include <QLibrary>
+#elif defined(Q_OS_MACOS)
+#include <AudioToolbox/AudioToolbox.h>
 #endif
-#if defined(Q_OS_WIN) || defined(Q_OS_LINUX)
+#if defined(Q_OS_WIN) || defined(Q_OS_LINUX) || defined(Q_OS_MACOS)
 #define ATW_HAS_SOUNDS
 #endif
 
@@ -173,7 +175,70 @@ private:
     int (*recover)(void*, int, int) = nullptr;
     int (*closeIt)(void*) = nullptr;
 };
+#endif
 
+#ifdef Q_OS_MACOS
+// A queue to whatever the Mac plays on. It follows by itself when headphones come or go.
+class Output {
+public:
+    Output() {
+        AudioStreamBasicDescription format{};
+        format.mSampleRate = kRate;
+        format.mFormatID = kAudioFormatLinearPCM;
+        format.mFormatFlags = kAudioFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked;
+        format.mBytesPerPacket = format.mBytesPerFrame = 4;
+        format.mFramesPerPacket = 1;
+        format.mChannelsPerFrame = 2;
+        format.mBitsPerChannel = 16;
+        const auto played = [](void* self, AudioQueueRef, AudioQueueBufferRef buffer) { static_cast<Output*>(self)->give(buffer); };
+        if (AudioQueueNewOutput(&format, played, this, nullptr, nullptr, 0, &queue) != noErr) {
+            queue = nullptr;
+            return;
+        }
+        for (int i = 0; i < kBlocks; ++i)
+            if (AudioQueueBufferRef buffer = nullptr; AudioQueueAllocateBuffer(queue, kBlock * 4, &buffer) == noErr)
+                empty.push_back(buffer);
+    }
+    ~Output() {
+        if (queue)
+            AudioQueueDispose(queue, true);
+    }
+    bool good() const { return queue != nullptr; }
+    // Waits until there is room.
+    bool write(const std::vector<short>& block) {
+        AudioQueueBufferRef buffer = nullptr;
+        {
+            std::unique_lock<std::mutex> lock(mutex);
+            if (!room.wait_for(lock, std::chrono::seconds(2), [this]() { return !empty.empty(); }))
+                return false;
+            buffer = empty.back();
+            empty.pop_back();
+        }
+        buffer->mAudioDataByteSize = UInt32(block.size() * sizeof(short));
+        std::copy(block.begin(), block.end(), static_cast<short*>(buffer->mAudioData));
+        if (AudioQueueEnqueueBuffer(queue, buffer, 0, nullptr) != noErr)
+            return false;
+        if (!started)
+            started = AudioQueueStart(queue, nullptr) == noErr;
+        return started;
+    }
+
+private:
+    void give(AudioQueueBufferRef buffer) {
+        std::lock_guard<std::mutex> lock(mutex);
+        empty.push_back(buffer);
+        room.notify_one();
+    }
+
+    AudioQueueRef queue = nullptr;
+    bool started = false;
+    std::mutex mutex;
+    std::condition_variable room;
+    std::vector<AudioQueueBufferRef> empty;
+};
+#endif
+
+#ifndef Q_OS_WIN
 void run() {
     Mixer& m = mixer();
     std::vector<float> sum(kBlock * 2);
@@ -199,9 +264,7 @@ void run() {
         }
     }
 }
-#endif
-
-#ifdef Q_OS_WIN
+#else
 // One output for everything. It closes again after a second of silence.
 void run() {
     Mixer& m = mixer();

@@ -1,5 +1,5 @@
 //
-// The game's window on Linux, seen from the launcher. The game is another program, so this goes through X11, which
+// The game's window on Linux and the Mac, seen from the launcher. The Mac's half is gamewindow_mac.mm. On Linux: The game is another program, so this goes through X11, which
 // also shows its window on a Wayland desktop as long as the game itself uses X11 (Xwayland). Java, GLFW and LWJGL 2 need
 // libX11 anyway; it is loaded when it is first asked for, so the launcher starts without it.
 // A game that draws straight to Wayland has no window here: every function then says so.
@@ -13,7 +13,7 @@
 #include <QString>
 #include <QVector>
 
-#ifdef Q_OS_LINUX
+#ifndef Q_OS_WIN
 namespace GameWindow {
 
 // The visible window of this process, or 0.
