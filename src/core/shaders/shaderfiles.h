@@ -51,6 +51,8 @@ public:
     static bool canChoose(const QString& version);
     // What the next start draws with: opengl or vulkan, apple or metal on a Mac, and zink for 1.8.9 on Windows.
     QString renderer() const;
+    // OpenGL and Vulkan as the list of looks names them on this system: a Mac draws both its own way, so looks are seen there by themselves.
+    static QString named(bool vulkan);
     bool setRenderer(const QString& renderer) const;
 
     static QString markFile(const QString& gameDir);

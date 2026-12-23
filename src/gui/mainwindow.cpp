@@ -461,14 +461,7 @@ void MainWindow::showSetup() {
 
 bool MainWindow::startLauncherHandoff() {
     const QString root = FS::getPackageRoot();
-#if defined(Q_OS_MACOS)
-    const QString program = QDir(root).filePath(QStringLiteral("atw-launch.app/Contents/MacOS/atw-launch"));
-#elif defined(Q_OS_WIN)
-    const QString program = QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("atw-launch.exe"));
-#else
-    const QString program = QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("atw-launch"));
-#endif
-    const QFileInfo launcher(program);
+    const QFileInfo launcher(FS::program(QStringLiteral("atw-launch")));
     if (!launcher.isFile() || !launcher.isExecutable()) {
         showStatus(QStringLiteral("atw-launch is missing from this package."), true, 10000);
         return false;
@@ -488,7 +481,7 @@ bool MainWindow::startLauncherHandoff() {
         AccountStore::SavedAccount saved;
         const AccountStore::LoadStatus status = AccountStore::load(saved);
         showPending = status == AccountStore::LoadStatus::Ok
-            || (status == AccountStore::LoadStatus::Locked ? AccountStore::rememberedPassword(saved.localId).isEmpty()
+            || (status == AccountStore::LoadStatus::Locked ? !AccountStore::remembersPassword(saved.localId)
                                                            : !AccountStore::hasUsableLunarAccount())
             || (version.classic() && !Atw::Core::WeaveMods::missing(Atw::Core::WeaveMods::list()).isEmpty());
     }

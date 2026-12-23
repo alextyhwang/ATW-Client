@@ -29,6 +29,18 @@ QString FS::getPackageRoot() {
     return directory.absolutePath();
 }
 
+QString FS::program(const QString& name) {
+#if defined(Q_OS_WIN)
+    return combinePaths(getPackageRoot(), name + QStringLiteral(".exe"));
+#elif defined(Q_OS_MACOS)
+    // The launcher's window has the name people look for (scripts/create_mac_package.py), a build has its plain one.
+    const QString shown = combinePaths(getPackageRoot(), QStringLiteral("ATW Client.app/Contents/MacOS"), name);
+    return QFileInfo::exists(shown) ? shown : combinePaths(getPackageRoot(), name + QStringLiteral(".app/Contents/MacOS"), name);
+#else
+    return combinePaths(getPackageRoot(), name);
+#endif
+}
+
 QString FS::combinePaths(const QString &a, const QString &b) {
     return QDir::cleanPath(a + QDir::separator() + b);
 }
@@ -103,12 +115,17 @@ QString FS::getMinecraftDirectory() {
 #endif
 }
 
-// Windows has the name in the package itself. The Mac would look in Library/Application Support/minecraft.
+// Windows has the name in the package itself.
 void FS::linkMinecraftFolder() {
-#if defined(ATW_PACKAGE_MODE) && defined(Q_OS_LINUX)
-    const QString home = combinePaths(getPackageRoot(), "data/home"), link = home + QStringLiteral("/.minecraft");
-    if (!QFileInfo(link).isSymLink() && !QFileInfo::exists(link) && QDir().mkpath(home + QStringLiteral("/AppData/Roaming/.minecraft")))
-        QFile::link(QStringLiteral("AppData/Roaming/.minecraft"), link);
+#if defined(ATW_PACKAGE_MODE) && !defined(Q_OS_WIN)
+    const QString home = combinePaths(getPackageRoot(), "data/home");
+#ifdef Q_OS_MACOS
+    const QString link = home + QStringLiteral("/Library/Application Support/minecraft"), ours = QStringLiteral("../../AppData/Roaming/.minecraft");
+#else
+    const QString link = home + QStringLiteral("/.minecraft"), ours = QStringLiteral("AppData/Roaming/.minecraft");
+#endif
+    if (!QFileInfo(link).isSymLink() && !QFileInfo::exists(link) && QDir().mkpath(home + QStringLiteral("/AppData/Roaming/.minecraft")) && QDir().mkpath(QFileInfo(link).path()))
+        QFile::link(ours, link);
 #endif
 }
 

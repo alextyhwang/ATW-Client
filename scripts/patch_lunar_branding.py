@@ -23,8 +23,9 @@ RUNTIME_JARS = ("lunar.jar", "legacy-0.1.0-SNAPSHOT-all.jar", "modern-0.1.0-SNAP
 
 def display_text(value):
     # Human-facing brand words only; identifiers and service URLs retain their spelling.
+    # So does LUNAR-SHADER-DEFINITION-MARKER, where Lunar puts the head of a shader.
     return re.sub(r"(?<![A-Za-z0-9_./])Lunar(?![A-Za-z0-9_])", "ATW",
-                  re.sub(r"(?<![A-Za-z0-9_./])LUNAR(?![A-Za-z0-9_])", "ATW", value))
+                  re.sub(r"(?<![A-Za-z0-9_./])LUNAR(?!-[A-Z])(?![A-Za-z0-9_])", "ATW", value))
 
 
 def translate_values(value):
@@ -51,7 +52,7 @@ def rebrand_class(data, split_label=False):
             if b" " in value and (b"Lunar" in value or b"LUNAR" in value):
                 # These ASCII words can be changed without decoding modified UTF-8.
                 replacement = re.sub(rb"(?<![\w./])Lunar(?![\w])",b"ATW",replacement)
-                replacement = re.sub(rb"(?<![\w./])LUNAR(?![\w])",b"ATW",replacement)
+                replacement = re.sub(rb"(?<![\w./])LUNAR(?!-[A-Z])(?![\w])",b"ATW",replacement)
             changed += replacement != value
             out.extend(struct.pack(">H", len(replacement))); out.extend(replacement)
         else:

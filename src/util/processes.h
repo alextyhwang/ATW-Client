@@ -1,5 +1,5 @@
 //
-// Which programs of this user run right now. Linux keeps that in /proc.
+// Which programs of this user run right now. Linux keeps that in /proc, the Mac answers through libproc.
 //
 
 #ifndef ATW_UTIL_PROCESSES_H
@@ -7,7 +7,7 @@
 
 #include <QString>
 
-#ifdef Q_OS_LINUX
+#ifndef Q_OS_WIN
 namespace Processes {
 
 // Whether a program below the folder runs that has one of these names, without counting this one.

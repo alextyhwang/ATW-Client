@@ -34,6 +34,7 @@
 #include "core/versions/gameversions.h"
 #include "util/fs.h"
 #include "util/gamewindow.h"
+#include "util/javahost.h"
 #include "util/linuxdesktop.h"
 #include "util/utils.h"
 #include "util/nativeinspection.h"
@@ -703,7 +704,11 @@ bool OfflineLauncher::launch() {
     logLatencyDiagnostics(config, javaProbe);
 #endif
 
+#ifdef Q_OS_MACOS
+    process->setProgram(JavaHost::program(QFileInfo(executable).path()));
+#else
     process->setProgram(executable);
+#endif
     process->setStandardInputFile(QProcess::nullDevice());
 
     QString workingDir = FS::combinePaths(
@@ -942,16 +947,13 @@ bool OfflineLauncher::launch() {
     env.insert("HOME", FS::combinePaths(FS::getPackageRoot(), QStringLiteral("data/home")));
     env.insert("TMPDIR", FS::combinePaths(FS::getPackageRoot(), QStringLiteral("data/tmp")) + QLatin1Char('/'));
 #endif
-#if defined(ATW_PACKAGE_MODE) && !defined(Q_OS_LINUX)    // see launchModern()
+#if defined(ATW_PACKAGE_MODE) && defined(Q_OS_WIN)    // see launchModern()
     env.insert("USERPROFILE", QDir::toNativeSeparators(portableHome));
     env.insert("HOME", QDir::toNativeSeparators(portableHome));
     env.insert("APPDATA", QDir::toNativeSeparators(portableHome + "/AppData/Roaming"));
     env.insert("LOCALAPPDATA", QDir::toNativeSeparators(portableHome + "/AppData/Local"));
     env.insert("TEMP", QDir::toNativeSeparators(portableTemp));
     env.insert("TMP", QDir::toNativeSeparators(portableTemp));
-#ifdef Q_OS_MACOS
-    env.insert("TMPDIR", portableTemp + QLatin1Char('/'));
-#endif
 #endif
 
 #ifdef Q_OS_LINUX
@@ -974,7 +976,7 @@ bool OfflineLauncher::launch() {
     process->setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments* args) {
         args->flags |= 0x00000008; // DETACHED_PROCESS - game continues when launcher closes
     });
-#elif defined(Q_OS_LINUX)
+#else
     process->setChildProcessModifier([]() { setsid(); });
 #endif
 

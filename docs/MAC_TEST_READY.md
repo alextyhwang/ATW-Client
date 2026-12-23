@@ -1,5 +1,7 @@
 # ATW Client for Apple Silicon
 
+This is the earlier app with 1.8.9 alone. The package with every version is described in [MAC_BUILD.md](MAC_BUILD.md).
+
 The shared `main` branch packages the current ATW launcher, pinned Lunar Minecraft 1.8.9,
 Weave 1.4.1, selected deployed mods, settings, resource packs, Java 17 and Qt.
 It uses OpenGL. Experimental `macInputContinuity` stays disabled. The target is

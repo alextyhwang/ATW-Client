@@ -221,3 +221,93 @@ QByteArray Keyring::key(bool make, QString* error) {
 
 #include "keyring.moc"
 #endif
+
+#ifdef Q_OS_MACOS
+#include <QCoreApplication>
+#include <QCryptographicHash>
+#include <QFile>
+#include <QRandomGenerator>
+
+#include <Security/Security.h>
+
+#include "util/fs.h"
+
+namespace {
+constexpr int kBytes = 32;
+
+// Which entry: this program in this package. Another program, and that is an updated one too, can neither read an entry nor remove it.
+QByteArray entry() {
+    static const QByteArray name = []() {
+        QCryptographicHash hash(QCryptographicHash::Sha256);
+        hash.addData(FS::getPackageRoot().toUtf8());
+        QFile program(QCoreApplication::applicationFilePath());
+        if (program.open(QIODevice::ReadOnly))
+            hash.addData(&program);
+        return hash.result().toHex().left(32);
+    }();
+    return name;
+}
+
+// ATW_KEYCHAIN_SERVICE is for tests, which must not meet a player's own.
+CFMutableDictionaryRef item() {
+    const QByteArray service = qEnvironmentVariable("ATW_KEYCHAIN_SERVICE", QStringLiteral("com.alextyhwang.atw-client.unlock.v1")).toUtf8();
+    const QByteArray account = entry();
+    const CFMutableDictionaryRef about = CFDictionaryCreateMutable(nullptr, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    CFDictionarySetValue(about, kSecClass, kSecClassGenericPassword);
+    for (const auto& [name, value] : {std::pair(kSecAttrService, service), std::pair(kSecAttrAccount, account)}) {
+        const CFStringRef text = CFStringCreateWithCString(nullptr, value.constData(), kCFStringEncodingUTF8);
+        CFDictionarySetValue(about, name, text);
+        CFRelease(text);
+    }
+    return about;
+}
+
+// While one of these is there, a request that needs the player's consent fails instead of showing a window.
+struct Quiet {
+    Boolean before = true;
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"      // the new way is for Keychain items with an entitlement
+    Quiet() { SecKeychainGetUserInteractionAllowed(&before); SecKeychainSetUserInteractionAllowed(false); }
+    ~Quiet() { SecKeychainSetUserInteractionAllowed(before); }
+#pragma clang diagnostic pop
+};
+}
+
+QByteArray Keyring::key(bool make, QString* error) {
+    static QByteArray known;
+    if (known.size() == kBytes)
+        return known;
+    const Quiet quiet;
+    const CFMutableDictionaryRef about = item();
+    CFDictionarySetValue(about, kSecReturnData, kCFBooleanTrue);
+    CFTypeRef found = nullptr;
+    OSStatus status = SecItemCopyMatching(about, &found);
+    if (status == errSecSuccess && found)
+        known = QByteArray(reinterpret_cast<const char*>(CFDataGetBytePtr(CFDataRef(found))), int(CFDataGetLength(CFDataRef(found))));
+    if (found)
+        CFRelease(found);
+    if (known.size() != kBytes && make) {
+        QByteArray fresh(kBytes, Qt::Uninitialized);
+        QRandomGenerator::system()->generate(reinterpret_cast<quint32*>(fresh.data()), reinterpret_cast<quint32*>(fresh.data() + kBytes));
+        CFDictionaryRemoveValue(about, kSecReturnData);
+        const CFDataRef value = CFDataCreate(nullptr, reinterpret_cast<const UInt8*>(fresh.constData()), fresh.size());
+        CFDictionarySetValue(about, kSecValueData, value);
+        CFDictionarySetValue(about, kSecAttrLabel, CFSTR("ATW Client"));
+        status = SecItemAdd(about, nullptr);
+        CFRelease(value);
+        if (status == errSecSuccess)
+            known = fresh;
+    }
+    CFRelease(about);
+    if (known.size() != kBytes && error)
+        *error = QStringLiteral("The Keychain did not give the key (error %1).").arg(status);
+    return known.size() == kBytes ? known : QByteArray();
+}
+
+void Keyring::forget() {
+    const Quiet quiet;
+    const CFMutableDictionaryRef about = item();
+    SecItemDelete(about);
+    CFRelease(about);
+}
+#endif

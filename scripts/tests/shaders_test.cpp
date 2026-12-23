@@ -79,9 +79,9 @@ static void optifine(const QString& dir) {
 
 static void renderer(const QString& dir) {
     const ShaderFiles files("26.3", dir);
-    CHECK(files.renderer() == "opengl" && ShaderFiles::canChoose("26.2") && !ShaderFiles::canChoose("26.1.2") && !ShaderFiles::canChoose("1.21.11"));
+    CHECK(files.renderer() == ShaderFiles::named(false) && ShaderFiles::canChoose("26.2") && !ShaderFiles::canChoose("26.1.2") && !ShaderFiles::canChoose("1.21.11"));
     put(dir + "/options.txt", "fov:0.0\npreferredGraphicsBackend:\"default\"\nlang:en_us\n");
-    CHECK(files.renderer() == "opengl" && files.setRenderer("vulkan") && files.renderer() == "vulkan");
+    CHECK(files.renderer() == ShaderFiles::named(false) && files.setRenderer("vulkan") && files.renderer() == ShaderFiles::named(true));
     CHECK(readAll(dir + "/options.txt") == "fov:0.0\nlang:en_us\npreferredGraphicsBackend:\"vulkan\"\n");
 }
 
@@ -97,10 +97,10 @@ static void mark(const QString& dir) {
         const ShaderFiles its(version, game);
         QDir().mkpath(game + "/mods");
         put(game + "/options.txt", "fov:0.5\npreferredGraphicsBackend:\"vulkan\"\n");
-        CHECK(its.beforeStart().isEmpty() && its.renderer() == "vulkan");
+        CHECK(its.beforeStart().isEmpty() && its.renderer() == ShaderFiles::named(true));
         put(game + "/mods/iris-fabric-1.jar", "x");
         const bool old = version == "26.2";
-        CHECK(its.beforeStart().isEmpty() != old && its.renderer() == (old ? "opengl" : "vulkan") && its.said().isEmpty() != old);
+        CHECK(its.beforeStart().isEmpty() != old && its.renderer() == ShaderFiles::named(!old) && its.said().isEmpty() != old);
         QFile::remove(game + "/mods/iris-fabric-1.jar");
     }
 }
@@ -177,13 +177,13 @@ static void desk(const QString& dir) {
     ShaderDesk other(amd);
     QStringList renderers;
     QObject::connect(&other, &ShaderDesk::rendererWanted, [&renderers](const QString& name) { renderers << name; });
-    other.open("26.4.1", dir + "/v", "vulkan", QString(), true);
+    other.open("26.4.1", dir + "/v", ShaderFiles::named(true), QString(), true);
 #ifndef Q_OS_WIN
     // Iris recommends OpenGL on AMD cards for Windows only. Elsewhere it is offered after trouble.
     CHECK(other.offer().action != ShaderOffer::Action::OpenGl);
     other.failed("BSL");
 #endif
-    if (ShaderLooks::any("26.4.1", "opengl")) {
+    if (ShaderLooks::any("26.4.1", ShaderFiles::named(false))) {
         CHECK(other.offer().action == ShaderOffer::Action::OpenGl && renderers.isEmpty());
         other.take(ShaderOffer::Action::OpenGl, -1);
         CHECK(renderers == QStringList{"opengl"} && other.status().contains("next game start") && other.offer().action == ShaderOffer::Action::Vulkan);

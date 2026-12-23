@@ -164,6 +164,8 @@ if (namePrepIncomingRequired) {
 }
 
 tasks.test {
+    // The Mac's folder for temporary files is behind a link, and the evidence writers refuse links.
+    systemProperty("java.io.tmpdir", temporaryDir.canonicalPath)
     inputs.property("namePrepIncomingRequired", namePrepIncomingRequired)
     if (namePrepIncomingRequired) {
         inputs.files(namePrepIncomingFile, namePrepIncomingNotes, namePrepIncomingLoader)

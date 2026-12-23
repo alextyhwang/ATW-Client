@@ -34,6 +34,11 @@ namespace GameMods = Atw::Core::GameMods;
 
 namespace {
 const QString kSetup = QStringLiteral("data/lunar/atw-store/ATW-start.jar");
+#ifdef Q_OS_MACOS
+const QString kIcon = QStringLiteral("/branding/atw.icns");
+#else
+const QString kIcon = QStringLiteral("/minecraft.ico");
+#endif
 const QString kOpen = QStringLiteral("Minecraft is open. Close it and try again.");
 
 QString native(const QString& path) { return QDir::toNativeSeparators(path); }
@@ -69,7 +74,7 @@ bool hardLink(const QString& from, const QString& to) {
 #endif
 }
 
-// A running game holds its jars and its Java open, and Windows then refuses to open them alone. Linux would let us replace them, but
+// A running game holds its jars and its Java open, and Windows then refuses to open them alone. Linux and the Mac would let us replace them, but
 // the game reads on in the old ones and looks for new ones by name.
 bool inUse(const QString& path) {
 #ifdef Q_OS_WIN
@@ -79,15 +84,13 @@ bool inUse(const QString& path) {
         return false;
     }
     return GetLastError() == ERROR_SHARING_VIOLATION || GetLastError() == ERROR_ACCESS_DENIED;
-#elif defined(Q_OS_LINUX)
-    return Processes::uses(path);
 #else
-    Q_UNUSED(path);
-    return false;
+    return Processes::uses(path);
 #endif
 }
 
-// Java ends with this program, also when that is killed. Linux wants to know before the start, Windows after it.
+// Java ends with this program, also when that is killed. Linux wants to know before the start, Windows after it. The Mac has no such
+// thing: there Java finishes what it was told, in a folder nobody else uses, and ends.
 void tieBefore(QProcess& process) {
 #ifdef Q_OS_LINUX
     process.setChildProcessModifier([]() { prctl(PR_SET_PDEATHSIG, SIGKILL); });
@@ -619,10 +622,10 @@ QString VersionInstaller::makeFolder(const Folder& folder) {
         if (const QString why = runSetup({QStringLiteral("page\t") + stage}); !why.isEmpty() || stopping)
             return why;
     if (folder.java)
-        if (const QString why = JavaHost::make(stage + QStringLiteral("/bin"), root + QStringLiteral("/minecraft.ico")); !why.isEmpty())
+        if (const QString why = JavaHost::make(stage + QStringLiteral("/bin"), root + kIcon); !why.isEmpty())
             return why;
     const QString old = temporary();
-#ifdef Q_OS_LINUX
+#ifndef Q_OS_WIN
     if (inUse(target))      // Windows refuses to move it by itself
         return kOpen;
 #endif

@@ -13,8 +13,8 @@ set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
 option(INCLUDE_UPDATER "Include legacy notification-only update checker" OFF)
-# Linux: scripts/create_linux_package.py puts the package together, so the build only makes the two programs.
-if(UNIX AND NOT APPLE)
+# Linux and the Mac: scripts/create_linux_package.py and create_mac_package.py put the package together, so the build only makes the two programs.
+if(UNIX)
     set(ATW_ONLY_PROGRAMS_DEFAULT ON)
 else()
     set(ATW_ONLY_PROGRAMS_DEFAULT OFF)
@@ -25,6 +25,9 @@ option(ATW_BUILD_LEGACY_TARGETS "Build legacy atw-client and atw-test-exe target
 # Never consume copied Windows payloads as Mac artifacts. Use a fresh build
 # directory and explicitly supply the intended Mac Java/Lunar distributions.
 if(APPLE)
+    enable_language(OBJCXX)
+endif()
+if(APPLE AND NOT ATW_ONLY_PROGRAMS)
     set(ATW_JAVA_RUNTIME_SOURCE "" CACHE PATH "Mac Java 17 home (contains bin/java and release)")
     set(ATW_LUNAR_DATA_SOURCE "" CACHE PATH "Mac Lunar data root (contains offline/multiver)")
     if(NOT EXISTS "${ATW_JAVA_RUNTIME_SOURCE}/bin/java" OR
@@ -39,7 +42,7 @@ if(APPLE)
     if(NOT EXISTS "${ATW_LUNAR_DATA_SOURCE}/offline/multiver")
         message(FATAL_ERROR "Set ATW_LUNAR_DATA_SOURCE to the actual Mac Lunar distribution; runtime admission remains required")
     endif()
-else()
+elseif(NOT APPLE)
     set(ATW_JAVA_RUNTIME_SOURCE "${CMAKE_CURRENT_LIST_DIR}/runtime/java" CACHE PATH "Bundled Java runtime source")
     set(ATW_LUNAR_DATA_SOURCE "${CMAKE_CURRENT_LIST_DIR}/data/lunarclient" CACHE PATH "Bundled Lunar data source")
 endif()
@@ -211,6 +214,11 @@ set(ATW_CORE_SOURCES
         src/auth/accountstore.h
 )
 
+if(APPLE)
+    list(APPEND ATW_CORE_SOURCES src/util/gamewindow_mac.mm src/util/macdesktop.h)
+    set_source_files_properties(src/util/gamewindow_mac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+endif()
+
 set(ATW_AUTH_UI_SOURCES
         src/auth/passworddialog.cpp
         src/auth/passworddialog.h
@@ -319,6 +327,9 @@ target_include_directories(atw_core INTERFACE src ${CMAKE_BINARY_DIR})
 if(WIN32)
     # DPAPI (CryptProtectData) encrypts the saved Microsoft sign-in.
     target_link_libraries(atw_core INTERFACE crypt32 winmm userenv)
+elseif(APPLE)
+    # The sign-in's key, the game's window from outside, sounds.
+    target_link_libraries(atw_core INTERFACE "-framework Security" "-framework AppKit" "-framework AudioToolbox")
 endif()
 
 # ----------------------------- Executable --------------------------------------
@@ -341,6 +352,7 @@ target_compile_definitions(atw-launch PRIVATE ATW_PACKAGE_MODE)
 set(ATW_TARGETS atw-config atw-launch)
 
 if(APPLE)
+    if(NOT ATW_ONLY_PROGRAMS)
     find_program(ATW_XCRUN_EXECUTABLE xcrun REQUIRED)
     add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/atw-update"
         COMMAND "${ATW_XCRUN_EXECUTABLE}" swiftc -O -parse-as-library
@@ -351,6 +363,7 @@ if(APPLE)
         COMMENT "Building standalone macOS private-release updater"
         VERBATIM)
     add_custom_target(BuildMacUpdater ALL DEPENDS "${CMAKE_BINARY_DIR}/atw-update")
+    endif()
     # FS::getPackageRoot resolves the parent of each .app to this shared root.
     # Generator expression prevents multi-config generators adding Debug/Release.
     set_target_properties(atw-config atw-launch PROPERTIES
@@ -365,8 +378,10 @@ if(APPLE)
         target_sources(${ATW_TARGET} PRIVATE "${ATW_MAC_ICON}")
         set_target_properties(${ATW_TARGET} PROPERTIES MACOSX_BUNDLE_ICON_FILE "atw.icns")
     endforeach()
-    set_target_properties(atw-config PROPERTIES MACOSX_BUNDLE_BUNDLE_NAME "ATW Client Settings")
+    set_target_properties(atw-config PROPERTIES MACOSX_BUNDLE_BUNDLE_NAME "ATW Client")
     set_target_properties(atw-launch PROPERTIES MACOSX_BUNDLE_BUNDLE_NAME "ATW Client")
+    # Only the launcher's window and the game are in the Dock, not the program between them.
+    set_target_properties(atw-launch PROPERTIES MACOSX_BUNDLE_INFO_PLIST "${CMAKE_SOURCE_DIR}/cmake/MacAgent.plist.in")
 endif()
 
 if(ATW_BUILD_LEGACY_TARGETS)
@@ -595,13 +610,6 @@ if(UNIX AND NOT APPLE)
         set_target_properties(${ATW_TARGET} PROPERTIES BUILD_WITH_INSTALL_RPATH TRUE INSTALL_RPATH "$ORIGIN/lib")
         target_link_libraries(${ATW_TARGET} ${CMAKE_DL_LIBS})
         target_compile_options(${ATW_TARGET} PRIVATE -include "${CMAKE_SOURCE_DIR}/src/util/olderglibc.h")
-    endforeach()
-endif()
-
-if(APPLE)
-    find_library(ATW_SECURITY_FRAMEWORK Security REQUIRED)
-    foreach(ATW_TARGET IN LISTS ATW_TARGETS)
-        target_link_libraries(${ATW_TARGET} "${ATW_SECURITY_FRAMEWORK}")
     endforeach()
 endif()
 

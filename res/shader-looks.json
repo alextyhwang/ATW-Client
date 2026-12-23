@@ -64,7 +64,8 @@
      "opengl": "Mellow v3.5.1"
     },
     "1.20.1": {
-     "opengl": "Mellow v3.5.1"
+     "opengl": "Mellow v3.5.1",
+     "apple": "Mellow v3.5.1"
     },
     "1.20.2": {
      "opengl": "Mellow v3.5.1"
@@ -112,7 +113,8 @@
      "opengl": "Mellow v3.5.1"
     },
     "1.21.11": {
-     "opengl": "Mellow v3.5.1"
+     "opengl": "Mellow v3.5.1",
+     "apple": "Mellow v3.5.1"
     },
     "26.1": {
      "opengl": "Mellow v3.5.1"
@@ -136,7 +138,8 @@
     },
     "26.4.1": {
      "vulkan": "Mellow v3.5.1",
-     "opengl": "Mellow v3.5.1"
+     "opengl": "Mellow v3.5.1",
+     "metal": "Mellow v3.5.1"
     }
    },
    "file": "Mellow v3.5.1"
@@ -173,7 +176,8 @@
      "opengl": "MakeUp-UltraFast-9.6b"
     },
     "1.20.1": {
-     "opengl": "MakeUp-UltraFast-9.6b"
+     "opengl": "MakeUp-UltraFast-9.6b",
+     "apple": "MakeUp-UltraFast-9.6b"
     },
     "1.20.2": {
      "opengl": "MakeUp-UltraFast-9.6b"
@@ -221,7 +225,8 @@
      "opengl": "MakeUp-UltraFast-9.6b"
     },
     "1.21.11": {
-     "opengl": "MakeUp-UltraFast-9.6b"
+     "opengl": "MakeUp-UltraFast-9.6b",
+     "apple": "MakeUp-UltraFast-9.6b"
     },
     "26.1": {
      "opengl": "MakeUp-UltraFast-9.6b"
@@ -245,7 +250,8 @@
     },
     "26.4.1": {
      "vulkan": "MakeUp-UltraFast-9.6b",
-     "opengl": "MakeUp-UltraFast-9.6b"
+     "opengl": "MakeUp-UltraFast-9.6b",
+     "metal": "MakeUp-UltraFast-9.6b"
     }
    },
    "file": "MakeUp-UltraFast-9.6b"
@@ -288,7 +294,8 @@
      "opengl": "ComplementaryReimagined_r5.10.1"
     },
     "1.20.1": {
-     "opengl": "ComplementaryReimagined_r5.10.1"
+     "opengl": "ComplementaryReimagined_r5.10.1",
+     "apple": "ComplementaryReimagined_r5.10.1"
     },
     "1.20.2": {
      "opengl": "ComplementaryReimagined_r5.10.1"
@@ -336,7 +343,8 @@
      "opengl": "ComplementaryReimagined_r5.10.1"
     },
     "1.21.11": {
-     "opengl": "ComplementaryReimagined_r5.10.1"
+     "opengl": "ComplementaryReimagined_r5.10.1",
+     "apple": "ComplementaryReimagined_r5.10.1"
     },
     "26.1": {
      "opengl": "ComplementaryReimagined_r5.10.1"
@@ -360,7 +368,8 @@
     },
     "26.4.1": {
      "vulkan": "ComplementaryReimagined_r5.10.1",
-     "opengl": "ComplementaryReimagined_r5.10.1"
+     "opengl": "ComplementaryReimagined_r5.10.1",
+     "metal": "ComplementaryReimagined_r5.10.1"
     }
    },
    "file": "ComplementaryReimagined_r5.10.1"
@@ -403,7 +412,8 @@
      "opengl": "ComplementaryUnbound_r5.10.1"
     },
     "1.20.1": {
-     "opengl": "ComplementaryUnbound_r5.10.1"
+     "opengl": "ComplementaryUnbound_r5.10.1",
+     "apple": "ComplementaryUnbound_r5.10.1"
     },
     "1.20.2": {
      "opengl": "ComplementaryUnbound_r5.10.1"
@@ -451,7 +461,8 @@
      "opengl": "ComplementaryUnbound_r5.10.1"
     },
     "1.21.11": {
-     "opengl": "ComplementaryUnbound_r5.10.1"
+     "opengl": "ComplementaryUnbound_r5.10.1",
+     "apple": "ComplementaryUnbound_r5.10.1"
     },
     "26.1": {
      "opengl": "ComplementaryUnbound_r5.10.1"
@@ -475,7 +486,8 @@
     },
     "26.4.1": {
      "vulkan": "ComplementaryUnbound_r5.10.1",
-     "opengl": "ComplementaryUnbound_r5.10.1"
+     "opengl": "ComplementaryUnbound_r5.10.1",
+     "metal": "ComplementaryUnbound_r5.10.1"
     }
    },
    "file": "ComplementaryUnbound_r5.10.1"
@@ -518,7 +530,8 @@
      "opengl": "BSL_v10.1.10"
     },
     "1.20.1": {
-     "opengl": "BSL_v10.1.10"
+     "opengl": "BSL_v10.1.10",
+     "apple": "BSL_v10.1.10"
     },
     "1.20.2": {
      "opengl": "BSL_v10.1.10"
@@ -566,7 +579,8 @@
      "opengl": "BSL_v10.1.10"
     },
     "1.21.11": {
-     "opengl": "BSL_v10.1.10"
+     "opengl": "BSL_v10.1.10",
+     "apple": "BSL_v10.1.10"
     },
     "26.1": {
      "opengl": "BSL_v10.1.10"
@@ -590,7 +604,8 @@
     },
     "26.4.1": {
      "vulkan": "BSL_v10.1.10",
-     "opengl": "BSL_v10.1.10"
+     "opengl": "BSL_v10.1.10",
+     "metal": "BSL_v10.1.10"
     }
    },
    "file": "BSL_v10.1.10"

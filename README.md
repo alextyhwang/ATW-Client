@@ -21,7 +21,8 @@ and runs on Java 17 with Weave 1.4.1.
 - The standard Windows x64 package runs [Lunar on Vulkan](docs/VULKAN.md#lunar-and-weave-on-windows)
   through Mesa Zink. It keeps OptiFine and the Weave mods in the same client.
   Use the bundled Java runtime and a Vulkan-capable driver.
-- [ATW Client for Linux](docs/LINUX.md) is one folder for x86_64 with the same launcher, 1.8.9 and downloads.
+- [ATW Client for Linux](docs/LINUX.md) is one folder for x86_64 with the same launcher, 1.8.9 and downloads, and so is
+  [the one for Macs with Apple Silicon](docs/MAC.md).
 
 ## Screenshots
 
