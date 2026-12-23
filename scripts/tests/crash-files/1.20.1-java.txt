@@ -1,0 +1,68 @@
+expect OtherVersion atw-crash-java
+ATW Client crash report
+
+Minecraft: 1.20.1
+System: windows 10.0.22631
+Ended after 0 min 30 s with code 255 (0x000000ff)
+Said: It was probably Crash Test Java. It needs a newer Java than Minecraft 1.20.1 has.
+Because of: java.lang.UnsupportedClassVersionError: atwcrash/newer/Start has been compiled by a more recent version of the Java Runtime (class file version 70.0), this version of the Java Runtime only recognizes class file versions up to 61.0
+
+==== Crash report ====
+---- Minecraft Crash Report ----
+// Uh... Did I do that?
+
+Time: 2026-12-23 09:33:18
+Description: Initializing game
+
+java.lang.UnsupportedClassVersionError: atwcrash/newer/Start has been compiled by a more recent version of the Java Runtime (class file version 70.0), this version of the Java Runtime only recognizes class file versions up to 61.0
+	at java.base@17.0.21.1/java.lang.ClassLoader.defineClass1(Native Method)
+	at java.base@17.0.21.1/java.lang.ClassLoader.defineClass(Unknown Source)
+	at com.moonsworth.lunar.genesis.xoekejxxxqavvq.woniwzlhecsspi(Unknown Source)
+	at com.moonsworth.lunar.genesis.xoekejxxxqavvq.findClass(Unknown Source)
+	at com.moonsworth.lunar.genesis.xoekejxxxqavvq.loadClass(Unknown Source)
+	at java.base@17.0.21.1/java.lang.ClassLoader.loadClass(Unknown Source)
+	at Genesis//net.minecraft.class_310.handler_atw-crash-java$begin(SourceFile:26649)
+	at Genesis//net.minecraft.class_310.<init>(SourceFile:676)
+	at Genesis//net.minecraft.client.main.Main.redirect_lunar$main$minecraft(SourceFile:1243)
+	at Genesis//net.minecraft.client.main.Main.main(SourceFile:211)
+	at java.base@17.0.21.1/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base@17.0.21.1/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(Unknown Source)
+	at java.base@17.0.21.1/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(Unknown Source)
+	at java.base@17.0.21.1/java.lang.reflect.Method.invoke(Unknown Source)
+	at com.moonsworth.lunar.genesis.ClientGameBootstrap.apply(Unknown Source)
+	at java.base@17.0.21.1/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base@17.0.21.1/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(Unknown Source)
+	at java.base@17.0.21.1/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(Unknown Source)
+	at java.base@17.0.21.1/java.lang.reflect.Method.invoke(Unknown Source)
+	at app//com.moonsworth.lunar.genesis.fxpdlibjqxiths.twfbsxjaquaxfc(Unknown Source)
+	at app//com.moonsworth.lunar.genesis.Genesis.run(Unknown Source)
+	at app//com.moonsworth.lunar.genesis.Genesis.main(Unknown Source)
+
+
+A detailed walkthrough of the error, its code path and all known details is as follows:
+---------------------------------------------------------------------------------------
+
+==== Errors ====
+[Launcher] Java process exited with code 255
+
+==== End of the log ====
+			fabric-sound-api-v1: Fabric Sound API (v1) 1.0.14+1802ada577
+			fabric-transfer-api-v1: Fabric Transfer API (v1) 3.3.6+8dd72ea377
+			fabric-transitive-access-wideners-v1: Fabric Transitive Access Wideners (v1) 4.3.2+1802ada577
+		fabricloader: fabricloader 0.20.1
+		ichor: ichor 0.0.0
+		java: OpenJDK 64-Bit Server VM 17
+		minecraft: Minecraft 1.20.1
+		mixinextras: mixinextras 0.5.5
+	Launched Version: 1.20.1
+	Backend library: LWJGL version 3.3.1 SNAPSHOT
+	Backend API: Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2) GL version 4.6 (Core Profile) Mesa 26.2.5-arch1.1, Intel
+	Window size: <not initialized>
+	GL Caps: Using framebuffer using OpenGL 3.2
+	GL debug messages:
+	Using VBOs: Yes
+	Is Modded: Definitely; Client brand changed to 'lunarclient:v2.23.43-2651,fabric'
+	Type: Client (map_client.txt)
+	CPU: 8x 11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz
+#@!@# Game crashed! Crash report saved to: #@!@# /home/<user>/atw-lab/game/crash-1.20.1/crash-reports/crash-2026-12-23_09.33.18-client.txt
+[09:33:10] [WARN] [FabricLoader/]: Inconsistent game execution directories: engine says /home/<user>/atw-lab/game/crash-1.20.1, while initializer says /home/<user>/atw-lab/lunar/offline/multiver...

@@ -127,6 +127,12 @@ set(ATW_CORE_SOURCES
         src/launch/classarchive.h
         src/launch/speedmods.cpp
         src/launch/speedmods.h
+        src/launch/modjars.cpp
+        src/launch/modjars.h
+        src/launch/crashreport.cpp
+        src/launch/crashreport.h
+        src/launch/reportcleaner.cpp
+        src/launch/reportcleaner.h
         src/launch/closefade.cpp
         src/launch/closefade.h
         src/launch/launchshow.cpp
@@ -296,6 +302,7 @@ endif ()
 
 add_executable(atw-config WIN32 MACOSX_BUNDLE src/apps/config_main.cpp ${ATW_WIDGET_UI_SOURCES} res.qrc ${ATW_MENU_PICTURES} res/sounds.qrc)
 add_executable(atw-launch WIN32 MACOSX_BUNDLE src/apps/launch_main.cpp
+        src/launch/crashhelp.cpp src/launch/crashhelp.h src/gui/widgets/crashdialog.cpp src/gui/widgets/crashdialog.h
         src/auth/accountgate.cpp src/auth/accountgate.h
         src/auth/othersessions.cpp src/auth/othersessions.h
         src/auth/onlinereadiness.cpp src/auth/onlinereadiness.h ${ATW_AUTH_UI_SOURCES} res.qrc ${ATW_MENU_PICTURES} res/sounds.qrc)

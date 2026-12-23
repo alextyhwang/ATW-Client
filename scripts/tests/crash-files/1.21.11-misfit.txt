@@ -1,0 +1,118 @@
+expect OtherVersion atw-crash-misfit
+ATW Client crash report
+
+Minecraft: 1.21.11
+System: windows 10.0.22631
+Ended after 0 min 30 s with code 1 (0x00000001)
+Said: It was probably Crash Test Misfit. It does not seem to fit Minecraft 1.21.11.
+Because of: Caused by: org.spongepowered.asm.mixin.injection.throwables.InvalidInjectionException: Critical injection failure: @Inject annotation on gone could not find any targets matching 'aMethodOfAnotherVersion' in net/minecraft/class_310. No refMap loaded. [INJECT_PREPARE_LEGACY Applicator Phase -> atw-cra
+
+==== Errors ====
+java.lang.NullPointerException: Cannot invoke "com.google.gson.JsonElement.getAsJsonArray()" because the return value of "com.google.gson.JsonObject.get(String)" is null
+	at Genesis//com.moonsworth.lunar.client.fezrnkshcocqyz.szvjcqnpruxbxx.tujyiuzyozflqx.registerFromJson(Unknown Source)
+	at Genesis//net.minecraft.client.main.Main.wrapOperation$cek000$lunar$main$parse(SourceFile:1116)
+	at Genesis//net.minecraft.client.main.Main.mixinextras$bridge$wrapOperation$cek000$lunar$main$parse$20(SourceFile)
+	at Genesis//net.minecraft.client.main.Main.wrapOperation$cog000$lunar$addEmojiPack(SourceFile:2036)
+	at Genesis//net.minecraft.client.main.Main.main(SourceFile:101)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source)
+	at java.base/java.lang.reflect.Method.invoke(Unknown Source)
+	at com.moonsworth.lunar.genesis.ClientGameBootstrap.apply(Unknown Source)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source)
+	at java.base/java.lang.reflect.Method.invoke(Unknown Source)
+	at com.moonsworth.lunar.genesis.fxpdlibjqxiths.twfbsxjaquaxfc(Unknown Source)
+	at com.moonsworth.lunar.genesis.Genesis.run(Unknown Source)
+	at com.moonsworth.lunar.genesis.Genesis.main(Unknown Source)
+[Launcher] Java process exited with code 1
+[Launcher] The game stopped with code 0x00000001. Said: We don't know why.
+
+==== End of the log ====
+	at Genesis//org.spongepowered.asm.mixin.transformer.MixinProcessor.handleMixinApplyError(Unknown Source)
+	at Genesis//org.spongepowered.asm.mixin.transformer.MixinProcessor.applyMixins(Unknown Source)
+	... 21 more
+Caused by: org.spongepowered.asm.mixin.injection.throwables.InvalidInjectionException: Critical injection failure: @Inject annotation on gone could not find any targets matching 'aMethodOfAnotherVersion' in net/minecraft/class_310. No refMap loaded. [INJECT_PREPARE_LEGACY Applicator Phase -> atw-cra
+	at Genesis//org.spongepowered.asm.mixin.injection.selectors.TargetSelectors.validate(Unknown Source)
+	at Genesis//org.spongepowered.asm.mixin.injection.struct.InjectionInfo.readAnnotation(Unknown Source)
+	at Genesis//org.spongepowered.asm.mixin.injection.struct.InjectionInfo.<init>(Unknown Source)
+	at Genesis//org.spongepowered.asm.mixin.injection.struct.InjectionInfo.<init>(Unknown Source)
+	at Genesis//org.spongepowered.asm.mixin.injection.struct.CallbackInjectionInfo.<init>(Unknown Source)
+	at java.base/jdk.internal.reflect.DirectConstructorHandleAccessor.newInstance(Unknown Source)
+	at java.base/java.lang.reflect.Constructor.newInstanceWithCaller(Unknown Source)
+	at java.base/java.lang.reflect.Constructor.newInstance(Unknown Source)
+	at Genesis//org.spongepowered.asm.mixin.injection.struct.InjectionInfo$InjectorEntry.create(Unknown Source)
+	at Genesis//org.spongepowered.asm.mixin.injection.struct.InjectionInfo.parse(Unknown Source)
+	at Genesis//org.spongepowered.asm.mixin.transformer.MixinTargetContext.prepareInjections(Unknown Source)
+	at Genesis//org.spongepowered.asm.mixin.transformer.MixinApplicatorStandard.prepareInjections(Unknown Source)
+	at Genesis//org.spongepowered.asm.mixin.transformer.MixinApplicatorStandard.lambda$runApplicatorPass$3(Unknown Source)
+	at Genesis//org.spongepowered.asm.mixin.transformer.MixinApplicatorStandard.processMixins(Unknown Source)
+	at Genesis//org.spongepowered.asm.mixin.transformer.MixinApplicatorStandard.runApplicatorPass(Unknown Source)
+	at Genesis//org.spongepowered.asm.mixin.transformer.MixinApplicatorStandard.apply(Unknown Source)
+	at Genesis//org.spongepowered.asm.mixin.transformer.TargetClassContext.apply(Unknown Source)
+	at Genesis//org.spongepowered.asm.mixin.transformer.TargetClassContext.applyMixins(Unknown Source)
+	at Genesis//org.spongepowered.asm.mixin.transformer.MixinProcessor.applyMixins(Unknown Source)
+	... 21 more
+An error occurred while launching Lunar Client.
+java.lang.IllegalStateException: Failed to boot Minecraft
+	at com.moonsworth.lunar.genesis.ClientGameBootstrap.apply(Unknown Source)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source)
+	at java.base/java.lang.reflect.Method.invoke(Unknown Source)
+	at com.moonsworth.lunar.genesis.fxpdlibjqxiths.twfbsxjaquaxfc(Unknown Source)
+	at com.moonsworth.lunar.genesis.Genesis.run(Unknown Source)
+	at com.moonsworth.lunar.genesis.Genesis.main(Unknown Source)
+Caused by: java.lang.reflect.InvocationTargetException
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source)
+	at java.base/java.lang.reflect.Method.invoke(Unknown Source)
+	at com.moonsworth.lunar.genesis.ClientGameBootstrap.apply(Unknown Source)
+	... 5 more
+Caused by: com.moonsworth.lunar.ichor.util.FatalIchorError: [Genesis] Failed to transform net.minecraft.class_310
+	at com.moonsworth.lunar.ichor.ozbjvlnyoblrrj.vkwbhndjcocycy(Unknown Source)
+	at com.moonsworth.lunar.ichor.ozbjvlnyoblrrj.rwljhmcadgrrgc(Unknown Source)
+	at com.moonsworth.lunar.genesis.xoekejxxxqavvq.augbekdatqfyqp(Unknown Source)
+	at com.moonsworth.lunar.genesis.xoekejxxxqavvq.shdzvhmsjpffrv(Unknown Source)
+	at com.moonsworth.lunar.genesis.xoekejxxxqavvq.woniwzlhecsspi(Unknown Source)
+	at com.moonsworth.lunar.genesis.xoekejxxxqavvq.findClass(Unknown Source)
+	at com.moonsworth.lunar.genesis.xoekejxxxqavvq.loadClass(Unknown Source)
+	at java.base/java.lang.ClassLoader.loadClass(Unknown Source)
+	at Genesis//net.minecraft.client.main.Main.main(SourceFile:243)
+	... 8 more
+Caused by: com.moonsworth.lunar.ichor.util.FatalIchorError: [Genesis] Failed to apply MIXIN to net.minecraft.class_310
+	at com.moonsworth.lunar.ichor.mpgvxiormjqlfa.taevjhuffbclqz(Unknown Source)
+	at com.moonsworth.lunar.ichor.mpgvxiormjqlfa.weonaejbcaevpw(Unknown Source)
+	at com.moonsworth.lunar.ichor.ozbjvlnyoblrrj.vkwbhndjcocycy(Unknown Source)
+	... 16 more
+Caused by: com.moonsworth.lunar.ichor.rfbscrbaucfubk.mizznyiwxsjdhp: Failed to apply Mixins to net.minecraft.class_310.
+	at Genesis//org.spongepowered.asm.mixin.transformer.MixinProxyImpl.transformClassNode(Unknown Source)
+	at com.moonsworth.lunar.ichor.mpgvxiormjqlfa.taevjhuffbclqz(Unknown Source)
+	... 18 more
+Caused by: org.spongepowered.asm.mixin.transformer.throwables.MixinTransformerError: An unexpected critical error was encountered
+	at Genesis//org.spongepowered.asm.mixin.transformer.MixinProcessor.applyMixins(Unknown Source)
+	at Genesis//org.spongepowered.asm.mixin.transformer.MixinTransformer.transformClass(Unknown Source)
+	at Genesis//org.spongepowered.asm.mixin.transformer.MixinProxyImpl.transformClassNode(Unknown Source)
+	... 19 more
+Caused by: org.spongepowered.asm.mixin.throwables.MixinApplyError: Mixin [atw-crash-misfit.mixins.json:GoneMixin from mod atw-crash-misfit] from phase [DEFAULT] in config [atw-crash-misfit.mixins.json] FAILED during APPLY
+	at Genesis//org.spongepowered.asm.mixin.transformer.MixinProcessor.handleMixinError(Unknown Source)
+	at Genesis//org.spongepowered.asm.mixin.transformer.MixinProcessor.handleMixinApplyError(Unknown Source)
+	at Genesis//org.spongepowered.asm.mixin.transformer.MixinProcessor.applyMixins(Unknown Source)
+	... 21 more
+Caused by: org.spongepowered.asm.mixin.injection.throwables.InvalidInjectionException: Critical injection failure: @Inject annotation on gone could not find any targets matching 'aMethodOfAnotherVersion' in net/minecraft/class_310. No refMap loaded. [INJECT_PREPARE_LEGACY Applicator Phase -> atw-cra
+	at Genesis//org.spongepowered.asm.mixin.injection.selectors.TargetSelectors.validate(Unknown Source)
+	at Genesis//org.spongepowered.asm.mixin.injection.struct.InjectionInfo.readAnnotation(Unknown Source)
+	at Genesis//org.spongepowered.asm.mixin.injection.struct.InjectionInfo.<init>(Unknown Source)
+	at Genesis//org.spongepowered.asm.mixin.injection.struct.InjectionInfo.<init>(Unknown Source)
+	at Genesis//org.spongepowered.asm.mixin.injection.struct.CallbackInjectionInfo.<init>(Unknown Source)
+	at java.base/jdk.internal.reflect.DirectConstructorHandleAccessor.newInstance(Unknown Source)
+	at java.base/java.lang.reflect.Constructor.newInstanceWithCaller(Unknown Source)
+	at java.base/java.lang.reflect.Constructor.newInstance(Unknown Source)
+	at Genesis//org.spongepowered.asm.mixin.injection.struct.InjectionInfo$InjectorEntry.create(Unknown Source)
+	at Genesis//org.spongepowered.asm.mixin.injection.struct.InjectionInfo.parse(Unknown Source)
+	at Genesis//org.spongepowered.asm.mixin.transformer.MixinTargetContext.prepareInjections(Unknown Source)
+	at Genesis//org.spongepowered.asm.mixin.transformer.MixinApplicatorStandard.prepareInjections(Unknown Source)
+	at Genesis//org.spongepowered.asm.mixin.transformer.MixinApplicatorStandard.lambda$runApplicatorPass$3(Unknown Source)
+	at Genesis//org.spongepowered.asm.mixin.transformer.MixinApplicatorStandard.processMixins(Unknown Source)
+	at Genesis//org.spongepowered.asm.mixin.transformer.MixinApplicatorStandard.runApplicatorPass(Unknown Source)
+	at Genesis//org.spongepowered.asm.mixin.transformer.MixinApplicatorStandard.apply(Unknown Source)
+	at Genesis//org.spongepowered.asm.mixin.transformer.TargetClassContext.apply(Unknown Source)
+	at Genesis//org.spongepowered.asm.mixin.transformer.TargetClassContext.applyMixins(Unknown Source)
+	at Genesis//org.spongepowered.asm.mixin.transformer.MixinProcessor.applyMixins(Unknown Source)
+	... 21 more
+Sending Sentry with this report...
+Sending event to Sentry: <id> (java.lang.IllegalStateException: Failed to boot Minecraft)
