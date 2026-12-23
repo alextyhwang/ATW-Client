@@ -209,9 +209,6 @@ public final class Driver implements Runnable {
                 }
                 break;
             }
-            //#if MC >= 12000 && MC < 260000
-            case "scale": Mc.mc().options.guiScale().set(Integer.parseInt(with)); Mc.mc().resizeDisplay(); break;
-            //#endif
             //#if MC >= 11903 && MC < 12104
             case "citsprites": {
                 // Which picture the first finished models really carry.
