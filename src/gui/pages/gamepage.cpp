@@ -57,9 +57,8 @@ GamePage::GamePage(Config& config, QWidget *parent) : ConfigurationPage(config, 
     version->view()->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
     version->setCursor(Qt::PointingHandCursor);
     for (const GameVersions::Version& each : GameVersions::all()) {
-        version->addItem(each.id + (each.hasMods() ? QString() : QStringLiteral("  (no ATW mods)")), each.id);
+        version->addItem(each.id, each.id);
         version->setItemData(version->count() - 1, each.classic() ? QStringLiteral("The original ATW Client, with every mod")
-                             : !each.hasMods() ? QStringLiteral("Lunar as it is. The ATW mods and menus don't exist for this version")
                              : each.vulkan ? QStringLiteral("Minecraft's own Vulkan renderer") : QStringLiteral("Minecraft's own OpenGL renderer"), Qt::ToolTipRole);
     }
     // Scrolling the page must not change the version under the pointer.

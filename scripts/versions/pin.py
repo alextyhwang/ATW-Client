@@ -69,7 +69,7 @@ def pin(version, module, assets, manifest):
     launch, jre = answer["launchTypeData"], answer["jre"]
     java = fetch(jre["download"]["url"])
     meta = json.loads(fetch(manifest[version]["url"]))
-    format_ = pack_format(fetch(meta["downloads"]["client"]["url"])) or {"1.7.10": 1, "1.8.9": 1, "1.12.2": 3}[version]
+    format_ = pack_format(fetch(meta["downloads"]["client"]["url"]))
     pinned = {
         "module": module, "mainClass": launch["mainClass"], "packFormat": format_, "assets": {k: assets[k] for k in ("id", "url", "sha1")},
         "java": {"url": jre["download"]["url"], "sha256": hashlib.sha256(java).hexdigest(), "major": int(jre["download"]["url"].split("/zulu")[-1].split(".")[0])},
@@ -90,8 +90,9 @@ def main():
     wanted = sys.argv[1:] or list(known)
 
     def one(version):
-        modules = [m["id"] for m in offered[version]["modules"]]
-        return version, pin(version, "fabric" if "fabric" in modules else "lunar", offered[version]["assets"], manifest)
+        if "fabric" not in [m["id"] for m in offered[version]["modules"]]:
+            raise SystemExit(f"Lunar has no mod loader for {version}, so ATW leaves it out")
+        return version, pin(version, "fabric", offered[version]["assets"], manifest)
 
     with cf.ThreadPoolExecutor(6) as pool:
         for version, pinned in pool.map(one, wanted):

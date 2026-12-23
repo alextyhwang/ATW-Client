@@ -393,10 +393,9 @@ bool MainWindow::startLauncherHandoff() {
     }
     qint64 pid = 0;
     QStringList arguments;
-    // The game's menu continues the animation, so a version with Lunar's own menus starts without.
-    // Old files of one would still speak here.
     const GameVersions::Version& version = GameVersions::find(config.gameVersion);
-    const bool shows = version.hasMods() && LaunchShow::supported();
+    const bool shows = LaunchShow::supported();
+    // Files of an earlier start would still speak here.
     LaunchShow::clear();
     doing.clear();
     if (shows) {

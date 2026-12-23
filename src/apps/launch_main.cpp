@@ -672,9 +672,8 @@ int main(int argc, char *argv[]) {
         app.quit();
     });
 
-    // The launcher window plays the opening itself; a desktop start gets a helper. The game's menu
-    // continues it, so a version with Lunar's own menus starts without.
-    const bool shows = version.hasMods() && LaunchShow::supported();
+    // The launcher window plays the opening itself; a desktop start gets a helper.
+    const bool shows = LaunchShow::supported();
     const bool fromLauncher = parser.isSet(originOption);
     const QRect origin = fromLauncher ? rectFrom(parser.value(originOption)) : LaunchShow::iconAtPointer().frame;
     QProcess helper;
@@ -718,7 +717,7 @@ int main(int argc, char *argv[]) {
             LaunchShow::put("go");
             startShow();
         }
-        if (classic || !version.hasMods())
+        if (classic)
             return launch(offline);
         QObject::connect(&speedMods, &SpeedMods::doing, &app, [](const QString& words) { LaunchShow::put("doing", words.toUtf8()); });
         QObject::connect(&speedMods, &SpeedMods::finished, &app, [launch, offline]() { launch(offline); });

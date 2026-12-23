@@ -617,7 +617,7 @@ def pack_format(jar, version):
     try:
         value = json.loads(jar.read("version.json"))["pack_version"]
     except KeyError:
-        return {"1.12.2": 3}.get(version, 1), 0
+        return 1, 0     # 1.8.9
     if isinstance(value, int):
         return value, 0
     return value.get("resource_major", value.get("resource")), value.get("resource_minor", 0)
@@ -682,7 +682,7 @@ def main():
     parser.add_argument("versions", nargs="*")
     options = parser.parse_args()
     pins = json.loads((Path(__file__).resolve().parent.parent / "versions.json").read_text("utf-8"))
-    wanted = options.versions or [v for v in pins if v != "1.7.10"]      # that one takes the pack as it is
+    wanted = options.versions or list(pins)
     clients(options.cache, [*wanted, "1.8.9"])
     classic = options.cache / "1.8.9/client.jar"                         # to see what changed since
     jobs = []

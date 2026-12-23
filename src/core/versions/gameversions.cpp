@@ -78,7 +78,7 @@ QVector<Version> load() {
         QStringList paths = version.classPath + version.externalFiles + version.mods;
         paths << version.java << version.natives << version.ui;
         if (!readSpeedMods(from["speed"].toArray(), version.speed) || !name.match(version.id).hasMatch() || version.classic() || version.packFormat < 1 || version.mainClass.isEmpty()
-                || version.classPath.isEmpty() || !std::all_of(paths.begin(), paths.end(), plainPath))
+                || version.classPath.isEmpty() || version.mods.isEmpty() || !std::all_of(paths.begin(), paths.end(), plainPath))
             continue;
         versions << version;
     }
@@ -128,7 +128,7 @@ QString GameVersions::lunarDirectory() {
 }
 
 QString GameVersions::menuDirectory(const Version& version) {
-    return FS::combinePaths(lunarDirectory(), version.hasMods() ? QStringLiteral("ui-atw") : QStringLiteral("ui"), version.ui);
+    return FS::combinePaths(lunarDirectory(), QStringLiteral("ui-atw"), version.ui);
 }
 
 QString GameVersions::gameDirectory(const Config& config) {

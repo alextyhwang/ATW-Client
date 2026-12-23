@@ -106,6 +106,8 @@ set(ATW_CORE_SOURCES
         src/launch/modernlaunch.cpp
         src/core/versions/gameversions.cpp
         src/core/versions/gameversions.h
+        src/core/versions/versionstore.cpp
+        src/core/versions/versionstore.h
         src/launch/offlinelauncher.h
         src/launch/launcher.h
         src/launch/launcher.cpp

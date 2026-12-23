@@ -198,9 +198,8 @@ bool OfflineLauncher::launchModern(const Account& account) {
          << "-Datw.launcher=" + QCoreApplication::applicationFilePath();
     const QString menu = GameVersions::menuDirectory(version);
     // Lunar frees Minecraft's vertex buffers itself; ModernFix's repair for leaked ones would free them again and crash.
-    if (version.hasMods())
-        args << "-Datw.ui=" + menu << "-Datw.lunar.registry=" + version.registry
-             << QStringLiteral("-Dmodernfix.config.mixin.bugfix.buffer_builder_leak=false");
+    args << "-Datw.ui=" + menu << "-Datw.lunar.registry=" + version.registry
+         << QStringLiteral("-Dmodernfix.config.mixin.bugfix.buffer_builder_leak=false");
     if (!showFolder.isEmpty())
         args << "-Datw.show=" + showFolder;
     if (reducedMotion)

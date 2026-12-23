@@ -271,9 +271,7 @@ void ModsPage::refreshFabric() {
     fabricModel->show(version, folder);
     const int number = fabricModel->rowCount();
     fabricHeading->setText(QStringLiteral("Mods in Minecraft ") + version.id);
-    fabricCount->setText(!version.hasMods() ? QStringLiteral("Lunar loads no mods on this version")
-                         : QStringLiteral("Speed mods and your own: ") + (number ? QString::number(number) : QStringLiteral("none")));
-    fabricManage->setVisible(version.hasMods());
+    fabricCount->setText(QStringLiteral("Speed mods and your own: ") + (number ? QString::number(number) : QStringLiteral("none")));
     const QStringList watched = fabricWatcher->files() + fabricWatcher->directories();
     if (!watched.isEmpty())
         fabricWatcher->removePaths(watched);
@@ -302,7 +300,7 @@ void ModsPage::showModern() {
     QStringList states{works, works, works, works, QStringLiteral("Built into Minecraft since 1.13"), QStringLiteral("Not available: it speeds up 1.8.9's own renderer"),
                        number >= QVersionNumber(1, 18) ? QStringLiteral("Built into Minecraft since 1.18") : QStringLiteral("Not available on this version")};
     for (int i = 0; i < modernLines.size(); ++i)
-        modernLines[i]->setText(version.hasMods() ? states[i] : QStringLiteral("Not made for this version"));
+        modernLines[i]->setText(states[i]);
 }
 
 void ModsPage::showEvent(QShowEvent* event) {

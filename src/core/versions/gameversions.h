@@ -34,7 +34,7 @@ struct Version {
     QString java;               // folder in the package, such as runtime/java-25
     QString assetIndex;
     QString natives;            // folder under data/lunar/offline/multiver/natives
-    QString ui;                 // folder under data/lunar/ui, and with our menus linked in under data/lunar/ui-atw
+    QString ui;                 // folder under data/lunar/ui-atw: Lunar's menu page with our menus linked in
     QString registry;           // the class that holds Lunar's services, by which our menus reach its mods
     QString mainClass;
     QStringList jvm, classPath, externalFiles;
@@ -45,9 +45,6 @@ struct Version {
     bool hudCaching = true;     // false where Lunar's own HUD caching hides the hotbar
 
     bool classic() const;
-    // The ATW mod exists for this version, and with it our menus, the launch animation and the
-    // closing one. Without it Lunar starts with its own menus.
-    bool hasMods() const { return classic() || !mods.isEmpty(); }
 };
 
 extern const char* const kClassic;      // "1.8.9"

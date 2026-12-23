@@ -19,9 +19,8 @@ reads `versions/catalog.json` from the package. Without that file only 1.8.9 is 
 
 ## Which versions
 
-`scripts/versions/versions.json` pins 35 versions, everything on Lunar's list on December 22,
-2026. Lunar has no mod loader for 1.7.10, 1.12.2, 1.18.1 and 1.19, so those start with
-Lunar's own menus and the picker says "no ATW mods".
+`scripts/versions/versions.json` pins 31 versions: everything on Lunar's list on December 22,
+2026 that Lunar has a mod loader for. 1.7.10, 1.12.2, 1.18.1 and 1.19 have none, so ATW does not offer them.
 
 ## Add or refresh versions
 
