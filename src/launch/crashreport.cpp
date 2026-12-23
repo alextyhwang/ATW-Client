@@ -203,25 +203,22 @@ const QRegularExpression& failed() {
     return words;
 }
 
-// The exception that ended the start or the game: the one at the words that say so, or else the last one.
+// The exception that ended the start or the game: the last one at words that say so, or else the last of all.
 QString lastTrace(const QString& log) {
+    constexpr int kNear = 5;    // lines between the words and the exception
     const auto isFrame = [](const QString& line) { return line.startsWith(QLatin1String("\tat ")) || line.startsWith(QLatin1String("\t...")) || line.startsWith(QLatin1String("Caused by: ")); };
     const QStringList lines = log.split(QLatin1Char('\n'));
-    qsizetype said = -1;
-    for (auto it = failed().globalMatch(log); it.hasNext();)
-        said = it.next().capturedStart();
-    int from = said < 0 ? int(lines.size()) : int(log.left(said).count(QLatin1Char('\n')));
-    if (said < 0) {
-        while (from > 0 && !isFrame(lines[from - 1]))
-            --from;
-        while (from > 0 && isFrame(lines[from - 1]))
-            --from;
-        --from;
-    } else {
-        while (from + 1 < lines.size() && !isFrame(lines[from + 1]))
-            ++from;
+    int last = -1, said = -1;
+    for (int i = 0; i + 1 < lines.size(); ++i) {
+        if (isFrame(lines[i]) || !isFrame(lines[i + 1]))
+            continue;
+        last = i;
+        for (int near = i; near >= 0 && near > i - kNear; --near)
+            if (failed().match(lines[near]).hasMatch())
+                said = i;
     }
-    if (from < 0 || from + 1 >= lines.size())
+    const int from = said < 0 ? last : said;
+    if (from < 0)
         return {};
     int to = from + 1;
     while (to < lines.size() && isFrame(lines[to]))

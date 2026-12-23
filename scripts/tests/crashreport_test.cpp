@@ -223,7 +223,7 @@ static void theLog(const ModJars& jars) {
     CHECK(of("[1] [main/INFO] fine\n").kind == Kind::Unknown);
     // How Lunar words a start that failed, after an exception that nobody minds.
     CHECK(nameOf(of("java.io.IOException: no\n\tat dev.extra.Main.x(Main.java:1)\nAn error occurred while launching Lunar Client.\njava.lang.IllegalStateException: Failed to boot Minecraft\n\tat com.moonsworth.lunar.a.b(Unknown Source)\n"
-                    "Caused by: org.spongepowered.asm.mixin.injection.throwables.InvalidInjectionException: Critical injection failure in lomka.mixins.json:X from mod lomka\n\tat a.B.c(B.java:2)\nSending\n"), jars) == "lomka");
+                    "Caused by: org.spongepowered.asm.mixin.injection.throwables.InvalidInjectionException: Critical injection failure in lomka.mixins.json:X from mod lomka\n\tat a.B.c(B.java:2)\nSending event: 1 (java.lang.IllegalStateException: Failed to boot Minecraft)\n"), jars) == "lomka");
     CHECK(nameOf(of("[1] fine\nException in thread \"main\" java.lang.RuntimeException: no\n\tat dev.lomka.Main.x(Main.java:1)\n\tat a.B.c(B.java:2)\n[2] over\n"), jars) == "lomka");
 }
 

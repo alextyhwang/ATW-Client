@@ -1,0 +1,74 @@
+expect Mod atw-crash-start
+ATW Client crash report
+
+Minecraft: 1.21.11
+System: winnt 10.0.22631
+Ended after 0 min 30 s with code -1 (0xffffffff)
+Said: It was probably Crash Test Start.
+Because of: atwcrash.start.Start.begin
+
+==== Crash report ====
+---- Minecraft Crash Report ----
+// I bet Cylons wouldn't have this problem.
+
+Time: 2026-12-23 02:19:16
+Description: Initializing game
+
+java.lang.IllegalStateException: Crash test: the game cannot start with this mod
+	at Genesis//atwcrash.start.Start.begin(Start.java:5)
+	at Genesis//net.minecraft.class_310.handler_atw-crash-start$begin(SourceFile:28269)
+	at Genesis//net.minecraft.class_310.<init>(SourceFile:745)
+	at Genesis//net.minecraft.client.main.Main.redirect_lunar$main$minecraft(SourceFile:1243)
+	at Genesis//net.minecraft.client.main.Main.main(SourceFile:234)
+	at java.base@21.0.13.1/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source)
+	at java.base@21.0.13.1/java.lang.reflect.Method.invoke(Unknown Source)
+	at com.moonsworth.lunar.genesis.ClientGameBootstrap.apply(Unknown Source)
+	at java.base@21.0.13.1/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source)
+	at java.base@21.0.13.1/java.lang.reflect.Method.invoke(Unknown Source)
+	at app//com.moonsworth.lunar.genesis.fxpdlibjqxiths.twfbsxjaquaxfc(Unknown Source)
+	at app//com.moonsworth.lunar.genesis.Genesis.run(Unknown Source)
+	at app//com.moonsworth.lunar.genesis.Genesis.main(Unknown Source)
+
+
+A detailed walkthrough of the error, its code path and all known details is as follows:
+---------------------------------------------------------------------------------------
+
+==== Errors ====
+java.lang.NullPointerException: Cannot invoke "com.google.gson.JsonElement.getAsJsonArray()" because the return value of "com.google.gson.JsonObject.get(String)" is null
+	at Genesis//com.moonsworth.lunar.client.fezrnkshcocqyz.szvjcqnpruxbxx.tujyiuzyozflqx.registerFromJson(Unknown Source)
+	at Genesis//net.minecraft.client.main.Main.wrapOperation$cek000$lunar$main$parse(SourceFile:1116)
+	at Genesis//net.minecraft.client.main.Main.mixinextras$bridge$wrapOperation$cek000$lunar$main$parse$20(SourceFile)
+	at Genesis//net.minecraft.client.main.Main.wrapOperation$cog000$lunar$addEmojiPack(SourceFile:2036)
+	at Genesis//net.minecraft.client.main.Main.main(SourceFile:101)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source)
+	at java.base/java.lang.reflect.Method.invoke(Unknown Source)
+	at com.moonsworth.lunar.genesis.ClientGameBootstrap.apply(Unknown Source)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source)
+	at java.base/java.lang.reflect.Method.invoke(Unknown Source)
+	at com.moonsworth.lunar.genesis.fxpdlibjqxiths.twfbsxjaquaxfc(Unknown Source)
+	at com.moonsworth.lunar.genesis.Genesis.run(Unknown Source)
+	at com.moonsworth.lunar.genesis.Genesis.main(Unknown Source)
+[Launcher] Java process exited with code -1
+[Launcher] The game stopped with code 0xffffffff. Said: It was probably Crash Test Start.
+
+==== End of the log ====
+			mixinsquared: MixinSquared 0.2.0
+		scalablelux: ScalableLux 0.1.6+fabric.c25518a
+		sodium: Sodium 0.8.15+mc1.21.11
+	Loaded Shaderpack: (off)
+	Launched Version: 1.21.11
+	Backend library: LWJGL version 3.3.3-snapshot
+	Backend API: NVIDIA GeForce RTX 4070/PCIe/SSE2 GL version 3.3.0 NVIDIA 596.49, NVIDIA Corporation
+	Window size: <not initialized>
+	GFLW Platform: win32
+	Render Extensions: GL_ARB_buffer_storage, GL_KHR_debug, GL_ARB_vertex_attrib_binding, GL_ARB_direct_state_access, GL_EXT_texture_filter_anisotropic
+	GL debug messages:
+	Is Modded: Definitely; Client brand changed to 'lunarclient:v2.23.43-2651,fabric'
+	Universe: 404
+	Type: Client (map_client.txt)
+	Locale:
+	System encoding: Cp1252
+	File encoding: UTF-8
+	CPU: 16x AMD Ryzen 7 7800X3D 8-Core Processor
+#@!@# Game crashed! Crash report saved to: #@!@# <ATW>\data\games\1.21.11\crash-reports\crash-2026-12-23_02.19.16-client.txt
+[02:19:06] [WARN] [FabricLoader/]: Inconsistent game execution directories: engine says <ATW>\data\games\1.21.11, while initializer says <ATW>\data\lunar\offline\multiver...
