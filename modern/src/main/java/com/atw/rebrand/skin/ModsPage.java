@@ -64,9 +64,9 @@ final class ModsPage {
 
             boolean switchable() { return !mod.rows.isEmpty(); }
 
-            String note() { return mod.off == null ? "ATW" : mod.off.startsWith("Built") ? "Built into Minecraft" : "Not on this version"; }
+            String note() { return mod.broken() != null ? mod.broken() : mod.off == null ? "ATW" : mod.off.startsWith("Built") ? "Built into Minecraft" : "Not on this version"; }
 
-            String tip() { return mod.off; }
+            String tip() { return mod.broken() != null ? "It switched itself off. Turn it on again in its options." : mod.off; }
         };
         card.id = ICONS.getOrDefault(mod.name, "missing");
         card.name = mod.name;

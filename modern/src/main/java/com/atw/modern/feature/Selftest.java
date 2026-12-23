@@ -5,6 +5,8 @@ import java.util.function.Predicate;
 /** Lets the test driver (modern/src/test) join in when it was built into the jar. Does nothing otherwise. */
 public final class Selftest {
     public static Predicate<Object> players = p -> false;
+    /** Parts that shall fail, to see them switch themselves off. */
+    public static Predicate<Object> fails = p -> false;
     private static Runnable driver;
     private static boolean looked;
 

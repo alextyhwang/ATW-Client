@@ -6,8 +6,9 @@ December 23, 2026. Plan only, nothing of it is built. The ideas come from readin
 
 1. **Crash help.** The game stops, and a window says in plain words what happened, names the mod that probably did it and
    offers to start again without it.
-2. **Shaders page.** A page beside Packs, in the launcher and in the game: pictures of a few looks, one click to use one, Off
-   always on top. Works on 1.8.9 and all 31 newer versions, whatever draws the picture.
+2. **Shaders page.** A page of its own in the game: large pictures of a few looks, a full-screen preview in different places and
+   weather, one click to try a look in the world that is open, Off always on top. In the launcher only a small list inside Packs.
+   Works on 1.8.9 and all 31 newer versions, whatever draws the picture.
 3. **Broken parts switch themselves off.** A failing minimap goes away with one message; the rest keeps running.
 4. **Better tests for us.** Menu pictures are compared by a program, and speed is measured by firmer rules.
 
@@ -54,6 +55,16 @@ renderer, which graphics card, which pack is on, did it load. The page and the l
   this version", which needs a restart; on AMD under Windows the page says so before the first pack. The game dies while a pack loads: a
   marker file is still there at the next start, shaders are off, and crash help says why.
 - **Off is Off.** The same speed as before the first pack, measured. Shaders are never on by default.
+
+### The page in the game
+
+- **Overview.** Off, then the looks as large picture cards: name, one plain line, how heavy, what is on.
+- **Full-screen preview.** One look fills the window. Day, sunset, night, rain, water, cave and Nether to switch between, always the same
+  place for every look, and a line to drag across: without shaders on the left, with them on the right.
+- **Try it here.** The look comes over the player's own world, our window goes and a slim bar stays: FPS now and before, Keep, Undo, next look.
+- The preview pictures are taken in the game by us, stay out of the repository and come with the package (`branding/shaders`, up to 12 MB).
+- The launcher has a switch inside Packs with a plain list: Off, the looks, own packs, open folder. Nothing more: people look at shaders
+  where they see them.
 
 ### First looks
 

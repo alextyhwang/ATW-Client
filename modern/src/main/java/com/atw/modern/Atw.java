@@ -9,7 +9,7 @@ import java.util.HashSet;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
 
-/** What the hooks call. A fault in one part is logged once and never reaches the game. */
+/** What the hooks call. A fault in one part never reaches the game: Part switches off what keeps failing, and what we cannot do without is logged once. */
 public final class Atw {
     private static final Set<String> reported = new HashSet<>();
     private static final Set<Integer> held = new HashSet<>();
@@ -49,9 +49,10 @@ public final class Atw {
             return;
         }
         guard("Keys", Atw::keys);
-        guard("Minimap", minimap::tick);
-        guard("Base alert", BaseAlert::tick);
-        guard("Level Head", tags::tick);
+        Part.MINIMAP.run(minimap::tick);
+        Part.ALERTS.run(BaseAlert::tick);
+        Part.LEVEL_HEAD.run(tags::tick);
+        guard("Broken parts", Part::tell);
     }
 
     private static boolean pressed(int key) {
@@ -75,14 +76,15 @@ public final class Atw {
     public static void hud(Canvas canvas, float partial) {
         Minecraft mc = Mc.mc();
         if (mc.player == null || mc.level == null || Mc.hudHidden()) return;
-        guard("World marks", () -> {
-            View view = new View(partial);
-            Projectiles.draw(canvas, view, partial);
-            OptimalZone.draw(canvas, view, partial);
-            tags.draw(canvas, view, partial);
-        });
-        guard("Minimap", () -> minimap.draw(canvas, partial));
-        guard("Base alert", () -> BaseAlert.draw(canvas));
+        View[] view = {null};
+        guard("World marks", () -> view[0] = new View(partial));
+        if (view[0] != null) {
+            Part.PATHS.run(() -> Projectiles.draw(canvas, view[0], partial));
+            Part.ZONE.run(() -> OptimalZone.draw(canvas, view[0], partial));
+            Part.LEVEL_HEAD.run(() -> tags.draw(canvas, view[0], partial));
+        }
+        Part.MINIMAP.run(() -> minimap.draw(canvas, partial));
+        Part.ALERTS.run(() -> BaseAlert.draw(canvas));
     }
 
     /** True when the line was ours and must not reach the server. */
