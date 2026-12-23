@@ -164,7 +164,7 @@ def main():
             if path.name in SECRET:
                 raise SystemExit("A file that can hold a sign-in: " + str(path))
         for name in PROGRAMS:
-            for path in (out / name).glob("*") if name.endswith("/") else [out / name]:
+            for path in (out / name).glob("*") if name.endswith("/") else (p for p in [out / name] if p.exists()):
                 os.chmod(path, path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
     files = [path for path in out.rglob("*") if path.is_file()]
     print(f"{out.name}: {len(files)} files, {sum(path.stat().st_size for path in files) / 1e6:.0f} MB")
