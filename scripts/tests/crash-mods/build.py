@@ -58,9 +58,9 @@ def fabric(version, out, class_path):
             if package:
                 for file in Path(classes, "atwcrash", "start" if name == "java" else package).glob("*.class"):
                     data = file.read_bytes()
-                    if name == "java":      # the same mod in a package of its own; one class is for Java 99
+                    if name == "java":      # the same mod in a package of its own; one class is for Java 26
                         data = data.replace(b"atwcrash/start", b"atwcrash/newer")
-                        data = data if "Mixin" in file.name else data[:6] + (143).to_bytes(2, "big") + data[8:]
+                        data = data if "Mixin" in file.name else data[:6] + (70).to_bytes(2, "big") + data[8:]
                     entries[f"atwcrash/{package}/{file.name}"] = data
             about = {"schemaVersion": 1, "id": f"atw-crash-{name}", "version": "1.0.0", "name": f"Crash Test {name.capitalize()}", "environment": "client", "depends": depends}
             if entry:

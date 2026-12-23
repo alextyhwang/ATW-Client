@@ -31,6 +31,7 @@ setup for their computer, on any version Lunar offers. So:
   [docs/PORTABLE.md](docs/PORTABLE.md).
 - Change another Minecraft version, its mod (`modern/`) or the version picker:
   [docs/VERSIONS.md](docs/VERSIONS.md).
+- Change what the player reads after a crash, or the report they copy: [docs/CRASH_HELP.md](docs/CRASH_HELP.md).
 - Change any Weave mod: [MODS.md](MODS.md), then that module's README and scoped
   AGENTS.md if present.
 - Assess performance or select experiments: [ATW_RENDER_BOOST.md](ATW_RENDER_BOOST.md).

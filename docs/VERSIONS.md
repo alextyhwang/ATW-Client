@@ -282,6 +282,10 @@ Minecraft's own count of what is loaded, and the launcher hears it too. The menu
 The install puts ATW's logo and name into Lunar's own files (`Brand` in `modern/start`), as the build does for 1.8.9.
 A resource of the same name in our mod does not win over Lunar's.
 
+## When the game stops by itself
+
+A window names the mod or the cause that probably did it and offers to start without it: [CRASH_HELP.md](CRASH_HELP.md).
+
 ## Accounts
 
 `data/lunar/settings/game/accounts.json` has the same form as the file of 1.8.9. The launcher writes both, always the
