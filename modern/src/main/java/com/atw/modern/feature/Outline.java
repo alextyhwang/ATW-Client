@@ -1,6 +1,7 @@
 package com.atw.modern.feature;
 
 import com.atw.modern.Config;
+import com.atw.modern.Part;
 import com.atw.modern.game.Mc;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.core.BlockPos;
@@ -18,10 +19,13 @@ public final class Outline {
     }
 
     public static boolean glows(Object entity) {
-        if (!(entity instanceof AbstractClientPlayer) || entity == Mc.mc().player) return false;
-        AbstractClientPlayer p = (AbstractClientPlayer) entity;
+        if (!(entity instanceof AbstractClientPlayer) || Part.OUTLINES.broken()) return false;
+        return Part.OUTLINES.ask(() -> shines((AbstractClientPlayer) entity));
+    }
+
+    private static boolean shines(AbstractClientPlayer p) {
         Config c = Config.get();
-        return p.isAlive() && (p.isInvisible() ? c.invis : c.chams) && real(p);
+        return p != Mc.mc().player && p.isAlive() && (p.isInvisible() ? c.invis : c.chams) && real(p);
     }
 
     /** The entity the renderer is deciding on. It asks about the entity first and about the place next. */
@@ -36,7 +40,12 @@ public final class Outline {
     }
 
     public static int color(Object entity) {
-        AbstractClientPlayer p = (AbstractClientPlayer) entity;
+        int[] color = {FALLBACK};
+        Part.OUTLINES.run(() -> color[0] = pick((AbstractClientPlayer) entity));
+        return color[0];
+    }
+
+    private static int pick(AbstractClientPlayer p) {
         if (p.isInvisible()) return INVISIBLE;
         int team = Mc.teamColor(p);
         return team < 0 ? FALLBACK : bright(team);

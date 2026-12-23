@@ -73,20 +73,22 @@ public class OptimalZoneMod implements ModInitializer {
         CommandBus.register(new OverlayCommand(this, "togglebigmap", OverlayCommand.Action.TOGGLE_BIG_MAP));
         CommandBus.register(new OverlayCommand(this, "toggleinvisoverlay", OverlayCommand.Action.TOGGLE_INVIS_OVERLAY));
         // ATW LevelHead owns the package-wide Lunar command packet bridge.
-        EventBus.subscribe(RenderLivingEvent.Pre.class, occludedPlayerRenderer::renderPre);
-        EventBus.subscribe(RenderLivingEvent.Post.class, occludedPlayerRenderer::renderPost);
-        EventBus.subscribe(RenderLivingEvent.Post.class, optimalZoneRenderer::render);
-        EventBus.subscribe(RenderWorldEvent.class, trajectoryRenderer::render);
-        EventBus.subscribe(RenderGameOverlayEvent.Post.class, minimapRenderer::render);
-        MinimapFrames.register(minimapRenderer::renderFrame);
-        EventBus.subscribe(KeyboardEvent.class, minimapRenderer::onKey);
-        EventBus.subscribe(TickEvent.Post.class, minimapRenderer::onTick);
-        EventBus.subscribe(TickEvent.Post.class, bedwarsBaseAlertManager::onTick);
-        EventBus.subscribe(ChatEvent.Received.class, bedwarsBaseAlertManager::onChatReceived);
-        EventBus.subscribe(WorldEvent.Load.class, bedwarsBaseAlertManager::onWorldLoad);
-        EventBus.subscribe(WorldEvent.Unload.class, bedwarsBaseAlertManager::onWorldUnload);
+        EventBus.subscribe(RenderLivingEvent.Pre.class, OverlayPart.OUTLINES.guard(occludedPlayerRenderer::renderPre));
+        EventBus.subscribe(RenderLivingEvent.Post.class, OverlayPart.OUTLINES.guard(occludedPlayerRenderer::renderPost));
+        EventBus.subscribe(RenderLivingEvent.Post.class, OverlayPart.ZONE.guard(optimalZoneRenderer::render));
+        EventBus.subscribe(RenderWorldEvent.class, OverlayPart.PATHS.guard(trajectoryRenderer::render));
+        EventBus.subscribe(RenderGameOverlayEvent.Post.class, OverlayPart.MAP.guard(minimapRenderer::render));
+        java.util.function.Consumer<Object> frame = OverlayPart.MAP.guard(now -> minimapRenderer.renderFrame());
+        MinimapFrames.register(() -> frame.accept(null));
+        EventBus.subscribe(KeyboardEvent.class, OverlayPart.MAP.guard(minimapRenderer::onKey));
+        EventBus.subscribe(TickEvent.Post.class, OverlayPart.MAP.guard(minimapRenderer::onTick));
+        EventBus.subscribe(TickEvent.Post.class, OverlayPart.ALERTS.guard(bedwarsBaseAlertManager::onTick));
+        EventBus.subscribe(ChatEvent.Received.class, OverlayPart.ALERTS.guard(bedwarsBaseAlertManager::onChatReceived));
+        EventBus.subscribe(WorldEvent.Load.class, OverlayPart.ALERTS.guard(bedwarsBaseAlertManager::onWorldLoad));
+        EventBus.subscribe(WorldEvent.Unload.class, OverlayPart.ALERTS.guard(bedwarsBaseAlertManager::onWorldUnload));
         EventBus.subscribe(WorldEvent.Unload.class, event -> trajectoryRenderer.disconnectTrajectoryPreparation());
         EventBus.subscribe(TickEvent.Post.class, this::onTick);
+        OverlayPart.chat = text -> sendChat(EnumChatFormatting.YELLOW + text);
         OverlaySettings.mod = this;
         log("Loaded.");
     }
@@ -97,6 +99,7 @@ public class OptimalZoneMod implements ModInitializer {
 
     /** Call after changing the config: the change shows at once and lasts. */
     public void changed() {
+        OverlayPart.retryAll();
         applyMapChoices();
         config.save();
     }

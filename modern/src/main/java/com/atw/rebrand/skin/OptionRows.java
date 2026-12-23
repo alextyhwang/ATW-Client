@@ -66,13 +66,15 @@ final class OptionRows {
 
     static boolean shown() { return title != null; }
 
+    private static String words(ModList.Row row) { return row.text.get() == null ? "" : row.text.get(); }
+
     static List<Row> own(ModList.Mod from) {
         List<Row> rows = new ArrayList<>();
         for (ModList.Row each : from.rows) {
             Row row = new Line();
             row.kind = each.key ? Kind.KEY : Kind.SWITCH;
             row.name = each.name;
-            row.text = each.text == null ? "" : each.text;
+            row.text = words(each);
             row.own = each;
             rows.add(row);
         }
@@ -314,6 +316,7 @@ final class OptionRows {
             return;
         }
         Page.rect(left, y, ModsWindow.WIDTH - inset, height(row), row.depth == 0 ? 0xFF343435 : 0xFF2E2E30);
+        if (row.own != null) row.text = words(row.own);
         if (Page.over(left, y, 420, ROW)) Page.tip(row.text);
         float free = switch (row.kind) {
             case SWITCH -> toggle(row, left, y);

@@ -187,6 +187,12 @@ Keep them inside `game/` and `mixin/`, where possible, so that features never as
 | Render Boost | Rewrites 1.8.9's renderer; not available |
 | Audio Follow | Part of Minecraft since 1.18 |
 
+Each of these is a `Part` (`Part.java`), or several: five errors within ten seconds switch a part off, a line in the chat says so and
+the Mods page shows it with its switch, which tries it again. It comes back at the next start, but not after three such
+starts in a row. Whatever the hooks call goes through `Part.run` or `Part.ask`, also questions the game asks while drawing: an error
+there would end the game. `Atw.guard` is for what we cannot do without. On 1.8.9 Weave hands errors on to the game, so Overlay
+wraps its listeners in `OverlayPart` and Level Head its tags.
+
 ## Speed mods
 
 Every version starts with the usual Fabric optimization mods, built around Sodium. `scripts/versions/speedmods.txt` lists
@@ -382,6 +388,16 @@ so record these versions with a window or screen capture. `ATW_KEEP_CAPTURE_LAYE
 environment leaves the layers on.
 
 ## Testing
+
+**Menus.** `scripts/tests/menu_pictures.py NEW APPROVED --sheet S.png` compares pictures of our pages, VERSION/PAGE.png, with approved ones and
+names what changed. `scripts/tests/launcher_pictures/run.py` takes the launcher's pages without a window. The pictures show Minecraft, so they
+stay outside the repository.
+
+**Speed.** `scripts/benchmarks/rounds.py` runs setups in turns, three times each, waits for a calm computer before every run and calls a
+difference real only when all runs of one setup beat all of the other by more than runs of the same setup differ. Start a measurement with
+the driver's `settle SECONDS`, which waits until every chunk in view is built.
+
+**Broken parts.** `fail MINIMAP PATHS` makes parts throw, `fail` ends that, `works` lists which are on.
 
 `modern/build.py --test` adds a driver (`modern/src/test`) that follows steps from the file in
 `-Datw.selftest`: press buttons by name, create a world, place players only this client sees,

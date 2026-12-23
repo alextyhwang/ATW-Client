@@ -9,12 +9,14 @@ import java.util.function.Supplier;
 /** Every ATW mod with its settings on this version. */
 public final class ModList {
     public static final class Row {
-        public final String name, text;
+        public final String name;
+        /** A line below the name, or null. */
+        public final Supplier<String> text;
         public final Supplier<Object> get;
         public final Consumer<Integer> press;
         public final boolean key;
 
-        Row(String name, String text, Supplier<Object> get, Consumer<Integer> press, boolean key) {
+        Row(String name, Supplier<String> text, Supplier<Object> get, Consumer<Integer> press, boolean key) {
             this.name = name;
             this.text = text;
             this.get = get;
@@ -35,6 +37,7 @@ public final class ModList {
     public static final class Mod {
         public final String name, about, off;
         public final List<Row> rows = new ArrayList<>();
+        private final List<Part> parts = new ArrayList<>();
         private final List<Row> was = new ArrayList<>();
 
         Mod(String name, String about, String off) {
@@ -65,16 +68,35 @@ public final class ModList {
             return off == null ? "Works on this version" : off.startsWith("Built") ? "Built into Minecraft" : "Not available here";
         }
 
-        Mod flip(String name, String text, Supplier<Boolean> get, Consumer<Boolean> set) {
-            rows.add(new Row(name, text, get::get, ignored -> {
+        Mod flip(String name, Supplier<Boolean> get, Consumer<Boolean> set) {
+            rows.add(new Row(name, () -> null, get::get, ignored -> {
                 set.accept(!get.get());
                 Config.get().save();
             }, false));
             return this;
         }
 
+        /** A switch for something that can switch itself off (Part). Turning it on tries it again. */
+        Mod flip(String name, Part part, Supplier<Boolean> get, Consumer<Boolean> set) {
+            parts.add(part);
+            rows.add(new Row(name, () -> part.broken() ? "It stopped working and switched itself off. Turn it on to try again." : null, () -> get.get() && !part.broken(), ignored -> {
+                boolean on = get.get() && !part.broken();
+                if (!on) part.retry();
+                set.accept(!on);
+                Config.get().save();
+            }, false));
+            return this;
+        }
+
+        /** What stopped working, or null. */
+        public String broken() {
+            List<String> names = new ArrayList<>();
+            for (Part part : parts) if (part.broken() && !names.contains(part.title)) names.add(part.title);
+            return names.isEmpty() ? null : names.size() == 1 ? names.get(0) + " stopped working" : names.size() + " parts stopped working";
+        }
+
         Mod key(String name, Supplier<Integer> get, Consumer<Integer> set) {
-            rows.add(new Row(name, null, () -> Mc.keyName(get.get()), value -> {
+            rows.add(new Row(name, () -> null, () -> Mc.keyName(get.get()), value -> {
                 set.accept(value);
                 Config.get().save();
             }, true));
@@ -87,23 +109,23 @@ public final class ModList {
     static {
         Config c = Config.get();
         ALL.add(new Mod("Overlay", "Minimap, outlines through walls, projectile paths, the closest hit point and Bed Wars base alerts.", null)
-                .flip("Minimap", null, () -> c.minimap, v -> c.minimap = v)
-                .flip("Round map", null, () -> c.mapRound, v -> c.mapRound = v)
-                .flip("Map on the left", null, () -> c.mapLeft, v -> c.mapLeft = v)
-                .flip("Map turns with you", null, () -> c.mapTurns, v -> c.mapTurns = v)
-                .flip("Outlines through walls", null, () -> c.chams, v -> c.chams = v)
-                .flip("Outline invisible players", null, () -> c.invis, v -> c.invis = v)
-                .flip("Projectile paths", null, () -> c.projectiles, v -> c.projectiles = v)
-                .flip("Optimal zone", null, () -> c.optimalZone, v -> c.optimalZone = v)
-                .flip("Base alerts", null, () -> c.baseAlert, v -> c.baseAlert = v)
+                .flip("Minimap", Part.MINIMAP, () -> c.minimap, v -> c.minimap = v)
+                .flip("Round map", () -> c.mapRound, v -> c.mapRound = v)
+                .flip("Map on the left", () -> c.mapLeft, v -> c.mapLeft = v)
+                .flip("Map turns with you", () -> c.mapTurns, v -> c.mapTurns = v)
+                .flip("Outlines through walls", Part.OUTLINES, () -> c.chams, v -> c.chams = v)
+                .flip("Outline invisible players", Part.OUTLINES, () -> c.invis, v -> c.invis = v)
+                .flip("Projectile paths", Part.PATHS, () -> c.projectiles, v -> c.projectiles = v)
+                .flip("Optimal zone", Part.ZONE, () -> c.optimalZone, v -> c.optimalZone = v)
+                .flip("Base alerts", Part.ALERTS, () -> c.baseAlert, v -> c.baseAlert = v)
                 .key("Big map", () -> c.keyBigMap, v -> c.keyBigMap = v));
         ALL.add(new Mod("Level Head", "Hypixel levels and Bed Wars stats above players. Needs your Hypixel API key: /levelhead apikey <key>.", null)
-                .flip("Show above players", null, () -> Atw.tags.enabled(), v -> Atw.tags.enabled(v)));
+                .flip("Show above players", Part.LEVEL_HEAD, () -> Atw.tags.enabled(), v -> Atw.tags.enabled(v)));
         ALL.add(new Mod("Safe Walk", "Stops you at edges without sneaking. Starts off on each launch.", null)
-                .flip("Safe Walk", null, () -> c.safeWalk, v -> c.safeWalk = v)
+                .flip("Safe Walk", Part.SAFE_WALK, () -> c.safeWalk, v -> c.safeWalk = v)
                 .key("Key", () -> c.keySafeWalk, v -> c.keySafeWalk = v));
         ALL.add(new Mod("No Hit Delay", "Removes the short wait after a missed click. The attack cooldown of 1.9 and newer stays: the server decides it.", null)
-                .flip("No Hit Delay", null, () -> c.noHitDelay, v -> c.noHitDelay = v));
+                .flip("No Hit Delay", () -> c.noHitDelay, v -> c.noHitDelay = v));
         ALL.add(new Mod("Raw Input", "Reads the mouse without Windows' acceleration.",
                 "Built into Minecraft since 1.13: Options, Controls, Mouse Settings, Raw Input."));
         ALL.add(new Mod("Render Boost", "Speeds up how 1.8.9 draws names, particles and ground.",

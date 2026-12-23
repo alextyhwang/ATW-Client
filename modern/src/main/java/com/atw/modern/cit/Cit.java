@@ -1,5 +1,6 @@
 package com.atw.modern.cit;
 
+import com.atw.modern.Part;
 import com.atw.modern.game.Mc;
 import java.io.ByteArrayInputStream;
 import java.io.InputStreamReader;
@@ -238,7 +239,18 @@ public final class Cit {
         State state = active;
         if (state == null) return null;
         Choice[] choices = state.items.get(stack.getItem());
-        if (choices == null) return null;
+        if (choices == null || Part.TEXTURES.broken()) return null;
+        try {
+            Object model = pick(state, choices, stack);
+            Part.TEXTURES.fine();
+            return model;
+        } catch (Throwable t) {
+            Part.TEXTURES.failed(t);
+            return null;
+        }
+    }
+
+    private static Object pick(State state, Choice[] choices, ItemStack stack) {
         Memo memo = ((CitStack) (Object) stack).atw$cit();
         //#if MC >= 12005
         Object name = stack.get(DataComponents.CUSTOM_NAME), lore = stack.get(DataComponents.LORE), enchantments = stack.get(DataComponents.ENCHANTMENTS);
