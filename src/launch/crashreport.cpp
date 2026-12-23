@@ -566,12 +566,13 @@ bool CrashReport::crashed(const Ended& ended, const Evidence& evidence) {
 #endif
     // Closing took so long that the game's own watchdog ended it: the player had asked for it.
     static const QRegularExpression closing(re(R"(^Description: (?:Client shutdown|Watching Client)\s*$)", QRegularExpression::MultilineOption));
-    if (!evidence.report.isEmpty())
-        return !closing.match(evidence.report).hasMatch();
     if (!evidence.fatal.isEmpty())
         return true;
+    // Whatever went wrong before, the game closed in good order.
     if (ended.code == 0)
         return false;
+    if (!evidence.report.isEmpty())
+        return !closing.match(evidence.report).hasMatch();
     return ended.code != kKilled || !evidence.fabric.isEmpty() || failed().match(evidence.log()).hasMatch();
 }
 

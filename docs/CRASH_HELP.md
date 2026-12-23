@@ -14,8 +14,8 @@ of `atw-launch`, so it works from the desktop icon and from the launcher, while 
 ## When
 
 First come the automatic second tries (Weave's startup, the class cache). Then there is a window if the game left a crash report of
-the last two minutes, Java's own file (`hs_err_pid<pid>.log` in Lunar's `offline/multiver`), Fabric's message about the mods, an exception
-that ended the start, or any code but 0 and 1.
+the last two minutes and did not end with code 0, or left Java's own file (`hs_err_pid<pid>.log` in Lunar's `offline/multiver`), Fabric's message
+about the mods, an exception that ended the start, or any code but 0 and 1.
 
 No window: the game wrote `quit` (Quit, Alt+F4, X), code 0, Windows is closing, or code 1 without a trace, which is how the Task Manager
 ends a program. A crash report about "Client shutdown" is the game's own watchdog while closing, so it does not count. A mod that fails in
