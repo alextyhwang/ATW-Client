@@ -141,7 +141,7 @@ void switchFiles(const Version& version, const QString& folder, const QStringLis
 }
 }
 
-QString GameMods::description(const QString& folder, const QString& file) {
+QString Atw::Core::GameMods::description(const QString& folder, const QString& file) {
     for (const Jar& jar : jars(folder)) {
         if (jar.file != file)
             continue;

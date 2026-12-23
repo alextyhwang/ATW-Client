@@ -48,6 +48,8 @@ final class ModsPage {
         /** What is out of the ordinary here, or an empty word. */
         String note() { return ""; }
 
+        boolean warns() { return true; }
+
         String tip() { return null; }
 
         boolean finds(String wanted) { return (name + " " + about.line).toLowerCase(Locale.ROOT).contains(wanted); }
@@ -66,6 +68,8 @@ final class ModsPage {
             boolean switchable() { return !mod.rows.isEmpty(); }
 
             String note() { return mod.broken() != null ? mod.broken() : mod.off == null ? "" : mod.off.startsWith("Built") ? "Built into Minecraft" : "Not on this version"; }
+
+            boolean warns() { return mod.broken() != null; }
 
             String tip() { return mod.broken() != null ? "It stopped working and switched itself off. Turn it on again in its options." : mod.off; }
         };
@@ -244,6 +248,7 @@ final class ModsPage {
         face.name = card.name;
         face.about = card.about;
         face.state = card.note();
+        face.warns = card.warns();
         face.on = on;
         face.switchable = card.switchable();
         face.settings = card.settings();

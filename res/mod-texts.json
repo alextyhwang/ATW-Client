@@ -3,18 +3,20 @@
     "atw-overlay": {
       "name": "Overlay",
       "line": "3D map, player outlines and aim help",
+      "pictures": [["overlay-map", "The map in the corner"], ["overlay-big", "The big map"], ["overlay-outlines", "Players behind a wall"], ["overlay-bow", "Where an arrow lands"], ["overlay-aim", "The closest part of a player"], ["overlay-alert", "Someone walks to your base"]],
       "see": "A small map in the corner with the buildings around you, the heads of nearby players and arrows for who is above or below. A line shows where your bow or ender pearl would land. A small green square marks the part of a player that is closest to your eyes. In Bed Wars a warning such as RED INCOMING appears when someone walks toward your base.",
       "use": "Finding your way, seeing who comes near and learning how far a bow shoots.",
       "not": "It never aims, clicks or moves for you, and it sends nothing to the server. The base warning works in Hypixel Bed Wars only. Many servers forbid seeing players through walls or invisible players: switch those two off where that is the rule.",
       "1.8.9": {
+        "pictures": [["overlay-map", "The map in the corner"], ["overlay-big", "The big map"], ["overlay-bow", "Where an arrow lands"], ["overlay-aim", "The closest part of a player"], ["overlay-alert", "Someone walks to your base"]],
         "more": "Players behind walls are filled in with their team color, invisible players are a cyan shape.",
-        "keys": "M opens the big map, = and - zoom, \\ resets the zoom. You can change these keys below. /atwoverlay status lists what is on.",
+        "keys": "M opens the big map, = and - zoom, \\ resets the zoom. You can change these keys in its settings. /atwoverlay status lists what is on.",
         "cost": "Little. In a crowded lobby the map took 0.13 thousandths of a second per frame on our fast test PC.",
         "where": "1.8.9 and all newer versions. Newer versions draw an outline around hidden players instead of filling them in."
       },
       "newer": {
         "more": "Players behind walls get an outline in their team color, invisible players a cyan one.",
-        "keys": "B opens the big map, = and - zoom, \\ resets the zoom. You can change these keys below. /atwoverlay lists what is on.",
+        "keys": "B opens the big map, = and - zoom, \\ resets the zoom. You can change these keys in its settings. /atwoverlay lists what is on.",
         "where": "1.8.9 and all newer versions. On 1.8.9 hidden players are filled in instead of outlined."
       }
     },
@@ -39,7 +41,7 @@
       "line": "Stops you at the edge of blocks",
       "see": "You walk up to an edge and stop there, as if you were sneaking, but at full walking speed. Your character does not crouch.",
       "use": "Building bridges and walking on narrow places without falling.",
-      "keys": "K switches it on and off while you play. You can change the key below. /safewalk does the same.",
+      "keys": "K switches it on and off while you play. You can change the key in its settings. /safewalk does the same.",
       "not": "It does not place blocks. It holds you only while you walk on the ground: jump to cross an edge. It starts off each time you open the game. A server can move you back or forbid it.",
       "where": "1.8.9 and all newer versions."
     },
@@ -54,7 +56,7 @@
         "where": "1.8.9 and all newer versions."
       },
       "newer": {
-        "keys": "None. The switch below works at once.",
+        "keys": "None. Its switch works at once.",
         "more": "The attack cooldown, which makes quick hits weaker since Minecraft 1.9, stays, because the server decides it.",
         "where": "1.8.9 and all newer versions."
       }
@@ -67,7 +69,7 @@
       "not": "It does not change the sensitivity in Minecraft's own options, and we have not measured it to be faster than the normal way.",
       "where": "This mod is for 1.8.9, on Windows and Linux. Minecraft has the same thing built in since 1.13: Options, Controls, Mouse Settings, Raw Input.",
       "1.8.9": {
-        "keys": "/rescan looks for your mouse again after you plugged in another one. The button below does the same."
+        "keys": "/rescan looks for your mouse again after you plugged in another one. A button in its settings does the same."
       }
     },
     "atw-render-boost": {
@@ -76,10 +78,10 @@
       "see": "The same picture, drawn faster. It remembers finished work, such as name tags, instead of doing it again for every frame.",
       "use": "Lobbies and games with many players.",
       "cost": "It gives FPS. In a Bed Wars practice lobby our fast test PC went from 473 to 532 FPS with the name tags alone. Other places and computers differ.",
-      "not": "It does not change how anything looks. The tests below are off because they have not been shown to help.",
+      "not": "It does not change how anything looks. The tests in its settings are off because they have not been shown to help.",
       "where": "1.8.9 only, because it changes how that version draws. Newer versions get Sodium and other speed mods instead.",
       "1.8.9": {
-        "keys": "None. It works by itself. What you change below lasts until you close the game."
+        "keys": "None. It works by itself. What you change in its settings lasts until you close the game."
       }
     },
     "atw-audio-follow": {
@@ -262,7 +264,7 @@
     "auto_text_actions": {"name": "Auto Text Actions", "line": "Does something when a chat message comes", "see": "You choose words to look for in chat and what happens when they appear.", "not": "Servers can have rules about automatic answers. Read them before you use it there."},
     "auto_text_hotkey": {"name": "Auto Text Hot Key", "line": "Sends a message or command with one key", "see": "You press a key and the text you saved for it is sent to chat.", "use": "Commands you type often, such as going back to the lobby.", "keys": "Add your own keys and texts in the settings below."},
     "bettermap_primary": {"name": "Dungeon Map Overlay", "line": "Shows the dungeon map on your screen", "see": "The map of a Hypixel SkyBlock dungeon stays on the screen, so you do not have to hold it.", "not": "It does nothing outside SkyBlock dungeons."},
-    "block_outline": {"name": "Block Outline", "line": "Changes the frame around the block you aim at", "see": "The thin black frame around the block you look at gets another color or thickness, or a colored layer over the block.", "use": "Seeing better which block you will hit or build on."},
+    "block_outline": {"name": "Block Outline", "line": "Changes the frame around your target block", "see": "The thin black frame around the block you look at gets another color or thickness, or a colored layer over the block.", "use": "Seeing better which block you will hit or build on."},
     "bossbar": {"name": "Boss Bar", "line": "Moves or hides the bar at the top", "see": "The long bar with a name at the top of the screen, used for bosses and by many servers, can be moved, changed or hidden."},
     "chat": {"name": "Chat", "line": "Changes how the chat looks and works", "see": "Settings for the chat window, such as its background and how messages appear.", "not": "Only your own chat changes. Others see your messages as always."},
     "chunk_borders": {"name": "Chunk Borders", "line": "Shows where chunks begin and end", "see": "Lines in the world around the chunk you stand in. A chunk is a piece of land 16 blocks wide and 16 long.", "use": "Building farms and machines that have to stay within one chunk."},
@@ -270,7 +272,7 @@
     "color_saturation": {"name": "Color Saturation", "line": "Makes the colors stronger or weaker", "see": "The whole picture gets richer colors, or paler ones down to gray.", "not": "It does not make dark places brighter."},
     "combo": {"name": "Combo Counter", "line": "Counts your hits in a row", "see": "A number that goes up with each hit on another player and starts again after a while.", "use": "Practicing fights."},
     "container_animations": {"name": "Container Animations", "line": "Makes chests and items move smoothly", "see": "Chests and other item screens open with a movement, and items glide to their new place."},
-    "cooldowns": {"name": "Cooldowns", "line": "Shows how long an ability needs to recharge", "see": "A small picture with the time left for items or abilities that cannot be used again yet.", "not": "Only servers that tell the game about their cooldowns fill it."},
+    "cooldowns": {"name": "Cooldowns", "line": "Shows when an ability is ready again", "see": "A small picture with the time left for items or abilities that cannot be used again yet.", "not": "Only servers that tell the game about their cooldowns fill it."},
     "coordinates": {"name": "Coordinates", "line": "Shows where you are in the world", "see": "Your position as numbers. X and Z say where you are on the map, Y says how high.", "use": "Finding your way home and telling friends where you are."},
     "cps": {"name": "CPS", "line": "Shows how fast you click", "see": "Your clicks per second as a number on the screen.", "use": "Practicing for fights.", "not": "It counts your clicks. It does not make more of them."},
     "crosshair": {"name": "Crosshair", "line": "Changes the cross in the middle", "see": "The cross you aim with gets another shape, size or color.", "use": "Seeing it better on bright or busy ground."},
@@ -283,9 +285,9 @@
     "fov": {"name": "FOV Changer", "line": "Stops the view from stretching", "see": "FOV is how wide you see. Minecraft changes it when you run, draw a bow or drink a potion. Here you set how much.", "use": "A steady picture while you run and fight."},
     "fps": {"name": "FPS", "line": "Shows how smoothly the game runs", "see": "FPS means frames per second: how many pictures your computer draws each second. More looks smoother.", "use": "Checking whether a setting or a shader slows the game down.", "not": "It only counts. It does not make the game faster."},
     "freelook": {"name": "Freelook", "line": "Look around while you walk straight on", "see": "The camera turns around you while your character keeps looking and walking the same way.", "keys": "Its key is in the settings below.", "not": "Some servers forbid it, because you can look behind you. Lunar switches it off where the server asks for it."},
-    "glint_colorizer": {"name": "Glint Colorizer", "line": "Changes the shine of enchanted items", "see": "The purple shimmer on enchanted items and armor gets a color you choose."},
+    "glint_colorizer": {"name": "Glint Colorizer", "line": "Changes the shine of enchanted items", "see": "The purple shimmer on enchanted items and armor gets a color you choose. Only you see it."},
     "gpu_usage": {"name": "GPU Usage", "line": "Shows how busy your graphics card is", "see": "A number in percent. The graphics card, or GPU, is the part of your computer that draws the picture.", "use": "Finding out what limits your FPS."},
-    "grass": {"name": "Grass", "line": "Changes how grass looks", "see": "Settings for the look of grass in the world."},
+    "grass": {"name": "Grass", "line": "Changes how grass looks", "see": "Settings for the look of grass in the world. They are listed below. Only your picture changes, not the world."},
     "gui_scale": {"name": "GUI Scale", "line": "Sets the size of menus and hotbar", "see": "Menus, the hotbar and other parts on top of the world get a size of their own, also between Minecraft's own steps."},
     "height_limit": {"name": "Height Limit", "line": "Shows how high you can still build", "see": "A number on the screen, and a mark on blocks close to the highest place where building is allowed.", "use": "Bed Wars and bridge games, where that limit is low."},
     "hit_color": {"name": "Hit Color", "line": "Changes the flash when someone is hit", "see": "Players and mobs flash red when they are hurt. You choose the color and how strong it is.", "use": "Seeing better whether your hit counted."},
@@ -328,7 +330,7 @@
     "pack_organizer": {"name": "Pack Organizer", "line": "Sorts resource packs into folders", "see": "Folders in Minecraft's own list of resource packs.", "not": "The Packs tab at the top of this window has a list of its own."},
     "particle_changer": {"name": "Particle Changer", "line": "Changes sparks, smoke and other particles", "see": "Particles are the small moving pictures of hits, smoke and potions. You choose which appear, how many and in which color.", "use": "A clearer view in fights."},
     "ping": {"name": "Ping", "line": "Shows how quickly the server answers", "see": "Ping is the time a message needs to the server and back, in milliseconds. Below 50 feels direct, above 150 you notice it.", "not": "It only shows the ping. It cannot make it lower."},
-    "playtime": {"name": "Playtime", "line": "Shows how long you have played", "see": "The time you have spent in the client."},
+    "playtime": {"name": "Playtime", "line": "Shows how long you have played", "see": "The time you have spent in the client, as a number you can put on the screen."},
     "potion_counter": {"name": "Potion Counter", "line": "Counts your healing potions and soups", "see": "How many of them you still carry, as a number on the screen.", "use": "Fights with potions or soup."},
     "potion_effects": {"name": "Potion Effects", "line": "Shows active potions and their time", "see": "Every effect on you, such as speed or strength, with the time it still lasts.", "use": "Drinking the next potion in time."},
     "profit_tracker": {"name": "Profit Tracker", "line": "Counts the coins you make in SkyBlock", "see": "What your activity in Hypixel SkyBlock earned in this session. Old sessions are kept in a list.", "not": "It works in Hypixel SkyBlock only."},
@@ -358,7 +360,7 @@
     "tab": {"name": "Tab Editor", "line": "Changes the list of players", "see": "The list that opens while you hold Tab: its look, and the ping as a number instead of bars.", "not": "It does not change who is in the list."},
     "team_view": {"name": "Team View", "line": "Shows where your teammates are", "see": "Marks for the members of your team, with their distance.", "not": "It needs a server that shares your team with the client."},
     "tier_tagger": {"name": "Tier Tagger", "line": "Shows how good a player is in fights", "see": "A tier is a rank for fighting that players get in tests. It stands beside the name above their head.", "keys": "/lctiers NAME looks up one player.", "not": "Players who never took such a test have no tier."},
-    "time_changer": {"name": "Time Changer", "line": "Keeps it day or night for you", "see": "The sky stays at the time of day you choose.", "use": "Playing in daylight when the server is dark.", "not": "Only your sky changes. Monsters still come at night."},
+    "time_changer": {"name": "Time Changer", "line": "Keeps it day or night for you", "pictures": [["time_changer", "With it: day, although it is night"], ["time_changer-off", "Without it"]], "see": "The sky stays at the time of day you choose.", "use": "Playing in daylight when the server is dark.", "not": "Only your sky changes. Monsters still come at night."},
     "titles": {"name": "Titles", "line": "Moves the big text in the middle", "see": "Servers show large words in the middle of the screen. You can make them smaller or move them."},
     "tnt_countdown": {"name": "TNT Countdown", "line": "Shows when TNT will explode", "see": "The seconds left above lit TNT.", "use": "Bed Wars, and getting away in time."},
     "toggle_sneak": {"name": "Toggle Sneak/Sprint", "line": "Keep sneaking or running with one press", "see": "You press the key once and keep sneaking or running, without holding it. A text on the screen can show which is on.", "use": "Long ways, and hands that get tired."},

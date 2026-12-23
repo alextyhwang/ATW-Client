@@ -10,6 +10,8 @@ final class ModCard {
     ModAbout about;
     /** Only what is out of the ordinary, such as "Locked by server"; else empty. */
     String state;
+    /** False when there is nothing the player should do about it. */
+    boolean warns = true;
     boolean on, switchable, settings;
     /** One object per card, for its hover and its switch. */
     Object key, toggle;
@@ -38,7 +40,7 @@ final class ModCard {
         float[] letters = new float[1];
         List<String> rows = about.rows(324 - words, state.isEmpty() ? 3 : 2, letters);
         for (int i = 0; i < rows.size(); i++) Page.text(rows.get(i), x + words, y + 48 + 20 * i, letters[0], Surface.QUIET);
-        if (!state.isEmpty()) Page.text(Page.fit(state, 14, 324 - words), x + words, y + 91, 14, 0xFFFFB45E);
+        if (!state.isEmpty()) Page.text(Page.fit(state, 14, 324 - words), x + words, y + 91, 14, warns ? 0xFFFFB45E : Surface.OFF);
         if (!inside || !settings) return;
         boolean gear = overGear(x, y, false);
         Paint.begin();
