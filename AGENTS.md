@@ -73,7 +73,12 @@ For packaging/auth changes, run the two regression scripts documented in
 [docs/LINUX_BUILD.md](docs/LINUX_BUILD.md): toolchain, package, what differs and why. The package takes 1.8.9 from a finished Windows package.
 Players read [docs/LINUX.md](docs/LINUX.md), which is the README inside it.
 
-## Apple-Silicon Mac app
+## Mac
+
+[docs/MAC_BUILD.md](docs/MAC_BUILD.md): the package with every version, what differs and why. It is made like the one for Linux.
+Players read [docs/MAC.md](docs/MAC.md), which is the README inside it.
+
+## The earlier Apple-Silicon app (1.8.9 only, with its own updater)
 
 Build, package and update details: [docs/MAC_TEST_READY.md](docs/MAC_TEST_READY.md),
 [docs/MAC_TEST_BUILD.md](docs/MAC_TEST_BUILD.md) and

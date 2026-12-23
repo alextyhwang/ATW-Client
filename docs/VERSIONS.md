@@ -56,6 +56,7 @@ everything on our server are the same everywhere, and `pin.py` stops if Lunar ev
 - `package.py` sees by the launcher in the package which system it is for (`atw-launch.exe`, `atw-launch`, `atw-launch.app`), and `files.json` and `catalog.json` in it are for that system
   alone, in the same form. With `--java` it writes a package for another system than the computer it runs on.
 - Azul's Java for the Mac lies three folders deep in its archive (`strip` in `files.json`), and is a `.tar.gz` with links in it on both other systems.
+- The packages themselves: [LINUX_BUILD.md](LINUX_BUILD.md) and [MAC_BUILD.md](MAC_BUILD.md).
 
 **Lunar replaces its files every few days and keeps the old ones for a while; nobody says how long.** We may not host them, so once a
 pinned file is gone, new installs of that version fail in every package that names it. What is installed keeps working. Players then need
@@ -85,7 +86,7 @@ turns it off for these two (`hudCaching` in the catalog). Check them again when 
 - `Downloads` uses HTTP/2 on 8 connections with up to 160 small files at once: 900 small files of Mojang's took 3.7 s on one connection,
   1.5 s on four and 1.0 s on eight; more did not help. Files over 2 MB grow in `data/lunar/atw-store/parts` and go on where they
   stopped, if the server knows ranges. Cloudflare's does not, so those start again.
-- Below Java's `user.home` Lunar looks for `.minecraft` where the system usually has it. `FS::linkMinecraftFolder` links that place to ours on Linux; otherwise
+- Below Java's `user.home` Lunar looks for `.minecraft` where the system usually has it. `FS::linkMinecraftFolder` links that place to ours on Linux and the Mac; otherwise
   Lunar fetches all libraries again without checking them.
 - Zip archives are unpacked by `com.atw.start.Setup`, `.tar.gz` (Java for Linux and the Mac) by `tarball.*`, which keeps links and programs.
 - When all parts of something are here, it is made while the rest still arrives: `com.atw.start.Setup` in `ATW-start.jar`, run with the
@@ -303,8 +304,8 @@ Particle Core works too, but is off the list: 11 MB with its two libraries, and 
 ## Launch animation
 
 The opening and the closing fade (`launch/launchshow.*`, `launch/closefade.*`) run for every version with our menus. Both
-sides speak through small files in `data/tmp/launch-show`, listed in `launchshow.h`. The window is found by its class:
-`LWJGL` on 1.8.9, `GLFW30`, and `SDL_app` from 26.3. How long a start takes is remembered per version.
+sides speak through small files in `data/tmp/launch-show`, listed in `launchshow.h`. On Windows the window is found by its class:
+`LWJGL` on 1.8.9, `GLFW30`, and `SDL_app` from 26.3; elsewhere by the game's process (`util/gamewindow.h`). How long a start takes is remembered per version.
 
 On all of these versions Lunar loads the game's files behind its own splash, before the game's first frame, and cancels
 Minecraft's loading screen until its menu is up (`LoadingMixin` therefore only sees later loading, such as new resource

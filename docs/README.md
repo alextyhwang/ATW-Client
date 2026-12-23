@@ -23,7 +23,9 @@ you need their evidence; this directory is not a collection to load wholesale.
 | Native architecture and deferred work | [Architecture status](../ARCHITECTURE_TODO.md) |
 | Linux: what it runs on, sign-in, where things are | [ATW Client for Linux](LINUX.md) |
 | Building and changing the Linux package | [Linux build](LINUX_BUILD.md) |
-| Apple-Silicon app, download and build | [Mac status and download](MAC_TEST_READY.md) |
+| Mac: using the package, sign-in, where things are | [ATW Client for the Mac](MAC.md) |
+| Building and changing the Mac package with all versions | [Mac build](MAC_BUILD.md) |
+| The earlier 1.8.9-only Mac app, download and build | [Mac status and download](MAC_TEST_READY.md) |
 | Mac automatic updates, private feed, credential | [Native Mac updates](MAC_UPDATES.md) |
 
 ## Evidence and historical material
