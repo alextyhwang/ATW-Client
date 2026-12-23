@@ -27,6 +27,10 @@ public:
     qint64 pid() const { return launchedPid; }
     // Of the game that ended last.
     int exitCode() const { return lastExitCode; }
+    // The same as Windows has it, also when Java was stopped hard.
+    quint32 code() const { return lastCode; }
+    // The next starts leave out every mod but ATW's own, without switching anything. Not for 1.8.9.
+    void setOnlyOurs(bool only) { onlyOurs = only; }
     // The size the game window opens at when it is not full screen.
     static QSize gameWindowSize(const Config& config);
     bool isProcessRunning() const;
@@ -57,6 +61,8 @@ private:
     QProcess* process = nullptr;
     qint64 launchedPid = 0;
     int lastExitCode = 0;
+    quint32 lastCode = 0;
+    bool onlyOurs = false;
     bool offlineMode = false;
     bool reducedMotion = false;
     QString showFolder;

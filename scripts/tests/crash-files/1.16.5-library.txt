@@ -1,0 +1,55 @@
+expect NeedsMod atw-crash-library
+ATW Client crash report
+
+Minecraft: 1.16.5
+System: windows 10.0.22631
+Ended after 0 min 30 s with code 1 (0x00000001)
+Said: It was probably Crash Test Library. It needs the mod atw-crash-missing, which is not there.
+Because of: - Mod 'Crash Test Library' (atw-crash-library) 1.0.0 requires any version of atw-crash-missing, which is missing!
+
+==== Fabric ====
+Some of your mods are incompatible with the game or each other!
+A potential solution has been determined, this may resolve your problem:
+	 - Install atw-crash-missing, any version.
+More details:
+	 - Mod 'Crash Test Library' (atw-crash-library) 1.0.0 requires any version of atw-crash-missing, which is missing!
+
+==== Errors ====
+An error occurred while launching Lunar Client.
+com.moonsworth.lunar.ichor.util.FatalIchorError: [Bootstrap#Game] Failed to bootstrap fabric-loader
+	at com.moonsworth.bxbjspzcliqfik.gzpgetnhiwqxnm.gbqkzppmcnqomr(Unknown Source)
+	at com.moonsworth.bxbjspzcliqfik.mgghjtvdhqcxfn.init(Unknown Source)
+	at com.moonsworth.lunar.ichor.ozbjvlnyoblrrj.crtfythfawbakw(Unknown Source)
+	at java.base/java.util.ArrayList.forEach(Unknown Source)
+	at com.moonsworth.lunar.ichor.ozbjvlnyoblrrj.<init>(Unknown Source)
+	at com.moonsworth.lunar.genesis.ClientGameBootstrap.apply(Unknown Source)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(Unknown Source)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(Unknown Source)
+	at java.base/java.lang.reflect.Method.invoke(Unknown Source)
+	at com.moonsworth.lunar.genesis.fxpdlibjqxiths.twfbsxjaquaxfc(Unknown Source)
+	at com.moonsworth.lunar.genesis.Genesis.run(Unknown Source)
+	at com.moonsworth.lunar.genesis.Genesis.main(Unknown Source)
+Caused by: net.fabricmc.loader.impl.discovery.ModResolutionException: Some of your mods are incompatible with the game or each other!
+A potential solution has been determined, this may resolve your problem:
+	 - Install atw-crash-missing, any version.
+More details:
+	 - Mod 'Crash Test Library' (atw-crash-library) 1.0.0 requires any version of atw-crash-missing, which is missing!
+	at net.fabricmc.loader.impl.discovery.ModResolver.findCompatibleSet(ModResolver.java:150)
+	at net.fabricmc.loader.impl.discovery.ModResolver.resolve(ModResolver.java:47)
+	at com.moonsworth.bxbjspzcliqfik.zczfyefwalegjj.zlpcbhphalgdpq(Unknown Source)
+	at com.moonsworth.bxbjspzcliqfik.zczfyefwalegjj.devlxwkgsanzto(Unknown Source)
+	at com.moonsworth.bxbjspzcliqfik.gzpgetnhiwqxnm.gbqkzppmcnqomr(Unknown Source)
+	... 12 more
+Skipping Sentry report due to filter regex.
+[Launcher] Java process exited with code 1
+
+==== End of the log ====
+[02:30:06] [Genesis/main/INFO] Bootstrap#Prelaunch: built classpath resource index: 34881 entries over 7/7 urls in 45ms
+[02:30:06] [Genesis/main/INFO] Adding pre-launch library to game classpath: .\.ichor\ichormodule-libs\net_fabricmc_fabric_loader_0_20_1-lunar-0.1.6.jar
+[02:30:06] [Genesis/main/INFO] Bootstrap#Game: built classpath resource index: 36017 entries over 8/8 urls in 17ms
+[02:30:06] [Genesis/GameBootstrap/main/INFO] Launching Minecraft 1.16.5 v1_16_5 (parsed from 1.16.5)
+[02:30:07] [WARN] [FabricLoader/Resolution]: Mod resolution failed
+[02:30:07] [INFO] [FabricLoader/Resolution]: Immediate reason: [HARD_DEP_NO_CANDIDATE atw-crash-library 1.0.0 {depends atw-crash-missing @ [*]}, ROOT_FORCELOAD_SINGLE atw-crash-library 1.0.0]
+[02:30:07] [INFO] [FabricLoader/Resolution]: Reason: [HARD_DEP atw-crash-library 1.0.0 {depends atw-crash-missing @ [*]}]
+[02:30:07] [INFO] [FabricLoader/Resolution]: Fix: add [add:atw-crash-missing 1 ([(-?,?)])], remove [], replace []

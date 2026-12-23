@@ -121,6 +121,12 @@ foreach ($dir in @('platforms', 'styles', 'imageformats', 'iconengines', 'tls',
     "libs (DON'T TOUCH)", 'runtime/weave', 'data/home/.weave/mods', 'data/home/.weave/.maven-repository')) {
     Copy-Tree (Join-Path $BuildDir $dir) (Join-Path $OutputDir $dir) -ExcludeFiles @('qopensslbackend.dll')
 }
+# Weave's name tables. Without them the first start fetches them from three websites, and ends when one does not answer.
+foreach ($table in @('calamus', 'feather', 'mcp', 'merged')) {
+    $file = "data/home/.weave/.cache/mappings/${table}_1.8.9/mappings.tiny"
+    if (!(Test-Path -LiteralPath (Join-Path $BuildDir $file))) { throw "Start 1.8.9 once in the build first; missing $file" }
+    Copy-File (Join-Path $BuildDir $file) (Join-Path $OutputDir $file)
+}
 # atw-launch passes only these built-in agents (src/launch/offlinelauncher.cpp); the
 # older ATW agents in the build folder were replaced by Weave mods and are never loaded.
 foreach ($agent in @('NativesPrepare', 'ATWLunarEnable')) {

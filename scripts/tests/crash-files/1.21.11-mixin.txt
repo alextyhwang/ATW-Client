@@ -1,0 +1,74 @@
+expect Mod atw-crash-mixin
+ATW Client crash report
+
+Minecraft: 1.21.11
+System: windows 10.0.22631
+Ended after 0 min 30 s with code -1 (0xffffffff)
+Said: It was probably Crash Test Mixin.
+Because of: net.minecraft.class_310.handler_atw-crash-mixin$broken
+
+==== Crash report ====
+---- Minecraft Crash Report ----
+// Don't be sad, have a hug! <3
+
+Time: 2026-12-23 02:20:47
+Description: Unexpected error
+
+java.lang.IllegalStateException: Crash test: a mixin that fails
+	at Genesis//net.minecraft.class_310.handler_atw-crash-mixin$broken(SourceFile:28273)
+	at Genesis//net.minecraft.class_310.method_1574(SourceFile)
+	at Genesis//net.minecraft.class_310.method_1523(SourceFile:1354)
+	at Genesis//net.minecraft.class_310.method_1514(SourceFile:966)
+	at Genesis//net.minecraft.client.main.Main.main(SourceFile:250)
+	at java.base@21.0.13.1/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source)
+	at java.base@21.0.13.1/java.lang.reflect.Method.invoke(Unknown Source)
+	at com.moonsworth.lunar.genesis.ClientGameBootstrap.apply(Unknown Source)
+	at java.base@21.0.13.1/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source)
+	at java.base@21.0.13.1/java.lang.reflect.Method.invoke(Unknown Source)
+	at app//com.moonsworth.lunar.genesis.fxpdlibjqxiths.twfbsxjaquaxfc(Unknown Source)
+	at app//com.moonsworth.lunar.genesis.Genesis.run(Unknown Source)
+	at app//com.moonsworth.lunar.genesis.Genesis.main(Unknown Source)
+
+
+A detailed walkthrough of the error, its code path and all known details is as follows:
+---------------------------------------------------------------------------------------
+
+==== Errors ====
+java.lang.NullPointerException: Cannot invoke "com.google.gson.JsonElement.getAsJsonArray()" because the return value of "com.google.gson.JsonObject.get(String)" is null
+	at Genesis//com.moonsworth.lunar.client.fezrnkshcocqyz.szvjcqnpruxbxx.tujyiuzyozflqx.registerFromJson(Unknown Source)
+	at Genesis//net.minecraft.client.main.Main.wrapOperation$cek000$lunar$main$parse(SourceFile:1116)
+	at Genesis//net.minecraft.client.main.Main.mixinextras$bridge$wrapOperation$cek000$lunar$main$parse$20(SourceFile)
+	at Genesis//net.minecraft.client.main.Main.wrapOperation$cog000$lunar$addEmojiPack(SourceFile:2036)
+	at Genesis//net.minecraft.client.main.Main.main(SourceFile:101)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source)
+	at java.base/java.lang.reflect.Method.invoke(Unknown Source)
+	at com.moonsworth.lunar.genesis.ClientGameBootstrap.apply(Unknown Source)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source)
+	at java.base/java.lang.reflect.Method.invoke(Unknown Source)
+	at com.moonsworth.lunar.genesis.fxpdlibjqxiths.twfbsxjaquaxfc(Unknown Source)
+	at com.moonsworth.lunar.genesis.Genesis.run(Unknown Source)
+	at com.moonsworth.lunar.genesis.Genesis.main(Unknown Source)
+[Launcher] Java process exited with code -1
+[Launcher] The game stopped with code 0xffffffff. Said: It was probably Crash Test Mixin.
+
+==== End of the log ====
+	Launched Version: 1.21.11
+	Backend library: LWJGL version 3.3.3-snapshot
+	Backend API: NVIDIA GeForce RTX 4070/PCIe/SSE2 GL version 3.3.0 NVIDIA 596.49, NVIDIA Corporation
+	Window size: 1600x900
+	GFLW Platform: win32
+	Render Extensions: GL_ARB_buffer_storage, GL_KHR_debug, GL_ARB_vertex_attrib_binding, GL_ARB_direct_state_access, GL_EXT_texture_filter_anisotropic
+	GL debug messages:
+	Is Modded: Definitely; Client brand changed to 'lunarclient:v2.23.43-2651,fabric'
+	Universe: 400921fb54442d18
+	Type: Client (map_client.txt)
+	Transparency: regular
+	Render Distance: 12/12 chunks
+	Resource Packs: vanilla, lunar, lunar-emoji, lunar-jit, atw-look, betterblockentities, cloth-config, conditional-mixin, continuity, entity_texture_features (incompatible), entityculling, fabric-api, fabric-api-base, fabric-api-lookup-api-v1, fabric-biome-api-v1, fabric-block-api-v1, fabric-block-vi
+	Current Language: en_us
+	Locale:
+	System encoding: Cp1252
+	File encoding: UTF-8
+	CPU: 16x AMD Ryzen 7 7800X3D 8-Core Processor
+#@!@# Game crashed! Crash report saved to: #@!@# <ATW>\data\games\1.21.11\crash-reports\crash-2026-12-23_02.20.47-client.txt
+[02:20:23] [WARN] [FabricLoader/]: Inconsistent game execution directories: engine says <ATW>\data\games\1.21.11, while initializer says <ATW>\data\lunar\offline\multiver...

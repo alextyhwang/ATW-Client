@@ -37,6 +37,7 @@
 #include "core/shaders/shaderservice.h"
 #include "launch/classarchive.h"
 #include "launch/closefade.h"
+#include "launch/crashhelp.h"
 #include "launch/launchshow.h"
 #include "launch/offlinelauncher.h"
 #include "launch/speedmods.h"
@@ -760,13 +761,21 @@ int main(int argc, char *argv[]) {
         app.quit();
     });
 
-    // The launcher window plays the opening itself; a desktop start gets a helper.
+    // The launcher window plays the opening itself; a desktop start gets a helper, and so does a second
+    // start when that window is closed by then.
     const bool shows = LaunchShow::supported();
     const bool fromLauncher = parser.isSet(originOption);
+    auto launcherOpen = [&]() {
+#ifdef Q_OS_WIN
+        return fromLauncher && IsWindow(HWND(quintptr(parser.value(windowOption).toULongLong())));
+#else
+        return fromLauncher;
+#endif
+    };
     const QRect origin = fromLauncher ? rectFrom(parser.value(originOption)) : LaunchShow::iconAtPointer().frame;
     QProcess helper;
     auto startShow = [&]() {
-        if (shows && !fromLauncher && helper.state() == QProcess::NotRunning)
+        if (shows && !launcherOpen() && helper.state() == QProcess::NotRunning)
             helper.start(QCoreApplication::applicationFilePath(),
                          {QStringLiteral("--show"), rectText(origin), QStringLiteral("--game-version"), config.gameVersion,
                           QStringLiteral("--owner"), QString::number(QCoreApplication::applicationPid())});
@@ -787,15 +796,21 @@ int main(int argc, char *argv[]) {
     QElapsedTimer running;
     AccountGate gate(config.msaClientId);
     OtherSessions others(config.msaClientId);
-    SpeedMods speedMods(version, FS::combinePaths(GameVersions::gameDirectory(config), QStringLiteral("mods")));
+    QStringList notes;
+    bool offlineNow = false, onlyOurs = false;
+    qint64 gamePid = 0;
+    QDateTime startedAt;
     auto launch = [&](bool offline) {
-        launcher.setOfflineMode(offline);
-        launcher.setNotes(speedMods.notes);
+        launcher.setOfflineMode(offlineNow = offline);
+        launcher.setOnlyOurs(onlyOurs);
+        launcher.setNotes(notes);
+        startedAt = QDateTime::currentDateTime();
         running.start();
         if (!launcher.launch())
             return app.exit(1);
+        gamePid = launcher.pid();
         if (shows)
-            LaunchShow::put("pid", QByteArray::number(launcher.pid()));
+            LaunchShow::put("pid", QByteArray::number(gamePid));
         if (!offline)
             others.start(gate.masterPassword());
     };
@@ -805,17 +820,51 @@ int main(int argc, char *argv[]) {
             LaunchShow::put("go");
             startShow();
         }
-        if (classic)
+        notes.clear();
+        if (onlyOurs)
+            notes << QStringLiteral("[Mods] This start leaves out every mod but ATW's own.");
+        if (classic || onlyOurs)
             return launch(offline);
-        QObject::connect(&speedMods, &SpeedMods::doing, &app, [](const QString& words) { LaunchShow::put("doing", words.toUtf8()); });
-        QObject::connect(&speedMods, &SpeedMods::finished, &app, [launch, offline]() { launch(offline); });
-        speedMods.start();
+        auto* speedMods = new SpeedMods(version, FS::combinePaths(GameVersions::gameDirectory(config), QStringLiteral("mods")), &app);
+        QObject::connect(speedMods, &SpeedMods::doing, &app, [](const QString& words) { LaunchShow::put("doing", words.toUtf8()); });
+        QObject::connect(speedMods, &SpeedMods::finished, &app, [&notes, launch, offline, speedMods]() {
+            notes = speedMods->notes;
+            speedMods->deleteLater();
+            launch(offline);
+        });
+        speedMods->start();
+    };
+    // The player's answer to a crash. False when the game stays closed.
+    auto helpAfterCrash = [&](CrashHelp& help, const CrashReport::Ended& ended) {
+        logLine(QStringLiteral("[Launcher] The game stopped with code 0x%1. Said: %2").arg(ended.code, 8, 16, QLatin1Char('0')).arg(help.why().sentence));
+        if (shows) {
+            // The opening may still cover the screen. It comes back with the next "go".
+            QFile::remove(LaunchShow::file("go"));
+            LaunchShow::put("stop");
+            QElapsedTimer waiting;
+            for (waiting.start(); !LaunchShow::has("gone") && waiting.elapsed() < 1500;)
+                QCoreApplication::processEvents(QEventLoop::WaitForMoreEvents | QEventLoop::AllEvents, 50);
+        }
+        const CrashDialog::Answer answer = help.ask();
+        if (answer == CrashDialog::Answer::Close)
+            return false;
+        onlyOurs = answer == CrashDialog::Answer::OnlyOurs;
+        gameEnded = retried = false;
+        if (shows)
+            LaunchShow::clear();
+        // Hours later the sign-in may have to be renewed first.
+        if (offlineNow)
+            startGame(true);
+        else
+            gate.start();
+        return true;
     };
     QObject::connect(&launcher, &OfflineLauncher::processFinished, &app, [&]() {
         if (!retried && classic && running.elapsed() < 30000 && stoppedInWeaveStartup()) {
             retried = true;
             QFile::remove(LaunchShow::file("pid"));
             if (launcher.launch()) {
+                gamePid = launcher.pid();
                 logLine(QStringLiteral("[Launcher] The game stopped in Weave's startup (ClassCircularityError); started it again."));
                 if (shows)
                     LaunchShow::put("pid", QByteArray::number(launcher.pid()));
@@ -828,17 +877,25 @@ int main(int argc, char *argv[]) {
             QFile::remove(LaunchShow::file("pid"));
             const int code = launcher.exitCode();
             if (launcher.launch()) {
+                gamePid = launcher.pid();
                 logLine(QStringLiteral("[Launcher] The game stopped with code %1 while starting from its class cache; started it again.").arg(code));
                 if (shows)
                     LaunchShow::put("pid", QByteArray::number(launcher.pid()));
                 return;
             }
         }
-        if (!classic)
-            ClassArchive::makeLater(version);
         gameEnded = true;
-        if (!folding)
-            QTimer::singleShot(lastNote(), &app, &QCoreApplication::quit);
+        const CrashReport::Ended ended{launcher.code(), gamePid, shows && LaunchShow::has("quit"), CrashHelp::shuttingDown(), startedAt, QDateTime::currentDateTime()};
+        // Not from here: the launcher is still putting the ended game away.
+        QTimer::singleShot(0, &app, [&, ended]() {
+            CrashHelp help(config, ended);
+            if (help.crashed() && helpAfterCrash(help, ended))
+                return;
+            if (!classic && !help.crashed())
+                ClassArchive::makeLater(version);
+            if (!folding)
+                QTimer::singleShot(lastNote(), &app, &QCoreApplication::quit);
+        });
     });
 
 #ifdef Q_OS_WIN

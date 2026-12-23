@@ -121,6 +121,10 @@ Master password, Microsoft sign-in and first-run setup share one look:
 `src/gui/widgets/setupdialog.*` (frame, ATW tile, card, heading, footer buttons).
 Build new launcher dialogs on it rather than on a plain `QDialog`.
 
+`crashdialog.*` ("Minecraft stopped") is one of them: one sentence, the mod with its 48 px picture, name and file, one line
+of what to do. The way on is the blue button at the right; Copy report is quiet at the left. "Start with ATW's mods only" is too long for
+the footer and has a row of its own below the line that recommends it. Words and causes: [CRASH_HELP.md](CRASH_HELP.md).
+
 ## Launch animation
 
 `src/launch/launchshow.*` turns the launcher into the game (Windows only). It is an
