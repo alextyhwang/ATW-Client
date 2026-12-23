@@ -54,7 +54,7 @@ public final class TerrainCache {
     private int[] pixels, spans;
     private Object world;
     private Ground ground;
-    private boolean diorama = true, failed, needsFullUpload, moved;
+    private boolean diorama = true, failed, needsFullUpload, moved, regular;
     private int bottom, cutY = Ground.NONE, cutX, cutZ, roofY = Ground.NONE;
     private int centerX, centerZ, baseX, baseZ;
     private int nearCursor, farCursor, refreshSelector, sinceArrivals, dirtyCount, relightCursor = SIZE * SIZE, stableTicks;
@@ -219,7 +219,7 @@ public final class TerrainCache {
                 x = Math.max(centerX - reach, Math.min(centerX + reach, x));
                 z = Math.max(centerZ - reach, Math.min(centerZ + reach, z));
                 if (kinds[index(x, z)] != UNLOADED || !ground.loaded(floor(x * blocksPerSample), floor(z * blocksPerSample))) continue;
-                enqueue(floor(cx * 16 / blocksPerSample), floor((cx * 16 + 15) / blocksPerSample), floor(cz * 16 / blocksPerSample), floor((cz * 16 + 15) / blocksPerSample));
+                enqueueChunk(cx, cz);
             }
             ground.release();
         }
@@ -280,6 +280,10 @@ public final class TerrainCache {
 
     private void enqueue(int minX, int maxX, int minZ, int maxZ) {
         if (minX <= maxX && minZ <= maxZ) tasks.addLast(new Task(minX, maxX, minZ, maxZ));
+    }
+
+    private void enqueueChunk(int x, int z) {
+        enqueue(floor(x * 16 / blocksPerSample), floor((x * 16 + 15) / blocksPerSample), floor(z * 16 / blocksPerSample), floor((z * 16 + 15) / blocksPerSample));
     }
 
     private void moveCenter(int x, int z) {
@@ -353,8 +357,11 @@ public final class TerrainCache {
             long place = nextPlace();
             int x = (int) (place >> 32), z = (int) place;
             if (!inside(x, z)) continue;
+            boolean found = regular && kinds[index(x, z)] == UNLOADED;
             try {
                 if (look(x, z)) work.changed++;
+                // The regular round came upon a new chunk before arrivals did: the rest of it is new as well.
+                if (found && kinds[index(x, z)] != UNLOADED) enqueueChunk(floor(x * blocksPerSample) >> 4, floor(z * blocksPerSample) >> 4);
             } catch (Throwable error) {
                 ground.release();
                 fail("sample", error);
@@ -386,6 +393,7 @@ public final class TerrainCache {
     }
 
     private long nextPlace() {
+        regular = false;
         if (!cutRefresh.isEmpty()) {
             int index = cutRefresh.nextSetBit(0);
             cutRefresh.clear(index);
@@ -397,6 +405,7 @@ public final class TerrainCache {
             if (task.done) tasks.removeFirst();
             return place;
         }
+        regular = true;
         if (refreshSelector++ % NEAR_REFRESH_DIVISOR == 0) {
             int at = nearCursor++;
             if (nearCursor >= (2 * NEAR + 1) * (2 * NEAR + 1)) nearCursor = 0;

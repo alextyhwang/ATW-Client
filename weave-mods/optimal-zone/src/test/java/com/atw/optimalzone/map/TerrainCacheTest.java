@@ -264,6 +264,17 @@ class TerrainCacheTest {
         ticks(15);
         for (int px = 48; px < 80; px += 2) for (int pz = -240; pz <= 240; pz += 8) assertEquals(63, height(px, pz));
         assertEquals(0x181820, pixel(90, 40));
+        // Also when the regular round is the first to find it, whatever tick that falls on.
+        for (int late = 0; late < 5; late++) {
+            island.edge = 16;
+            cache.reset();
+            x = -late;
+            fill();
+            ticks(100 + late);
+            island.edge = 80;
+            ticks(20);
+            for (int px = 16; px < 80; px += 2) for (int pz = -240; pz <= 240; pz += 8) assertEquals(63, height(px, pz));
+        }
     }
 
     @Test void whatIsNotLoadedLooksDifferentFromTheVoid() {
