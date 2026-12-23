@@ -43,7 +43,7 @@ public final class TerrainCache {
     private final MapSheet.Maker maker;
     private final Consumer<String> log;
     private final ArrayDeque<Task> tasks = new ArrayDeque<>();
-    private final BitSet cutRefresh = new BitSet(), spanDirty = new BitSet();
+    private final BitSet cutRefresh = new BitSet(), spanDirty = new BitSet(), missing = new BitSet();
     private final boolean[] valid = new boolean[SIZE * SIZE], dirty = new boolean[SIZE * SIZE];
     private final byte[] kinds = new byte[SIZE * SIZE];
     private final int[] surfaces = new int[SIZE * SIZE], colors = new int[SIZE * SIZE], shadows = new int[SIZE * SIZE];
@@ -54,7 +54,7 @@ public final class TerrainCache {
     private int[] pixels, spans;
     private Object world;
     private Ground ground;
-    private boolean diorama = true, failed, needsFullUpload, moved, regular;
+    private boolean diorama = true, failed, needsFullUpload, moved;
     private int bottom, cutY = Ground.NONE, cutX, cutZ, roofY = Ground.NONE;
     private int centerX, centerZ, baseX, baseZ;
     private int nearCursor, farCursor, refreshSelector, sinceArrivals, dirtyCount, relightCursor = SIZE * SIZE, stableTicks;
@@ -123,6 +123,7 @@ public final class TerrainCache {
         if (spans != null) Arrays.fill(spans, 0);
         cutY = roofY = Ground.NONE;
         cutRefresh.clear();
+        missing.clear();
         heights.clear();
         relightCursor = valid.length;
         tasks.clear();
@@ -208,21 +209,24 @@ public final class TerrainCache {
         enqueueAll();
     }
 
-    /** Chunks that came since their place was looked at. The regular round would only find them after a while, so they go first. */
+    /** Chunks that were not there when one of their places was looked at. Once they are, all of their places go first. */
     private void arrivals() {
         sinceArrivals = 0;
+        if (missing.isEmpty()) return;
         int span = (int) Math.ceil(reach * blocksPerSample / 16), atX = floor(centerX * blocksPerSample) >> 4, atZ = floor(centerZ * blocksPerSample) >> 4;
-        for (int cz = atZ - span; cz <= atZ + span; cz++) {
-            for (int cx = atX - span; cx <= atX + span; cx++) {
-                int x = floor((cx * 16 + 8) / blocksPerSample), z = floor((cz * 16 + 8) / blocksPerSample);
-                // At the map's edge a chunk's middle can lie outside.
-                x = Math.max(centerX - reach, Math.min(centerX + reach, x));
-                z = Math.max(centerZ - reach, Math.min(centerZ + reach, z));
-                if (kinds[index(x, z)] != UNLOADED || !ground.loaded(floor(x * blocksPerSample), floor(z * blocksPerSample))) continue;
-                enqueueChunk(cx, cz);
+        for (int z = atZ - span; z <= atZ + span; z++) {
+            for (int x = atX - span; x <= atX + span; x++) {
+                if (!missing.get(chunkSlot(x, z)) || !ground.loaded(x << 4, z << 4)) continue;
+                missing.clear(chunkSlot(x, z));
+                enqueue(floor(x * 16 / blocksPerSample), floor((x * 16 + 15) / blocksPerSample), floor(z * 16 / blocksPerSample), floor((z * 16 + 15) / blocksPerSample));
             }
             ground.release();
         }
+    }
+
+    /** The map never reaches 64 chunks across, so two chunks in view never share a slot. */
+    private static int chunkSlot(int x, int z) {
+        return (z & 63) << 6 | x & 63;
     }
 
     /** The Nether has a roof: look at it cut open a little above the player, and cut anew when they climb or drop. */
@@ -280,10 +284,6 @@ public final class TerrainCache {
 
     private void enqueue(int minX, int maxX, int minZ, int maxZ) {
         if (minX <= maxX && minZ <= maxZ) tasks.addLast(new Task(minX, maxX, minZ, maxZ));
-    }
-
-    private void enqueueChunk(int x, int z) {
-        enqueue(floor(x * 16 / blocksPerSample), floor((x * 16 + 15) / blocksPerSample), floor(z * 16 / blocksPerSample), floor((z * 16 + 15) / blocksPerSample));
     }
 
     private void moveCenter(int x, int z) {
@@ -357,11 +357,8 @@ public final class TerrainCache {
             long place = nextPlace();
             int x = (int) (place >> 32), z = (int) place;
             if (!inside(x, z)) continue;
-            boolean found = regular && kinds[index(x, z)] == UNLOADED;
             try {
                 if (look(x, z)) work.changed++;
-                // The regular round came upon a new chunk before arrivals did: the rest of it is new as well.
-                if (found && kinds[index(x, z)] != UNLOADED) enqueueChunk(floor(x * blocksPerSample) >> 4, floor(z * blocksPerSample) >> 4);
             } catch (Throwable error) {
                 ground.release();
                 fail("sample", error);
@@ -393,7 +390,6 @@ public final class TerrainCache {
     }
 
     private long nextPlace() {
-        regular = false;
         if (!cutRefresh.isEmpty()) {
             int index = cutRefresh.nextSetBit(0);
             cutRefresh.clear(index);
@@ -405,7 +401,6 @@ public final class TerrainCache {
             if (task.done) tasks.removeFirst();
             return place;
         }
-        regular = true;
         if (refreshSelector++ % NEAR_REFRESH_DIVISOR == 0) {
             int at = nearCursor++;
             if (nearCursor >= (2 * NEAR + 1) * (2 * NEAR + 1)) nearCursor = 0;
@@ -426,7 +421,10 @@ public final class TerrainCache {
         boolean loaded = false;
         for (int z = startZ; z < startZ + width; z++) {
             for (int x = startX; x < startX + width; x++) {
-                if (!ground.loaded(x, z)) continue;
+                if (!ground.loaded(x, z)) {
+                    missing.set(chunkSlot(x >> 4, z >> 4));
+                    continue;
+                }
                 loaded = true;
                 int y;
                 if (cut) y = ground.below(x, cutY, z);

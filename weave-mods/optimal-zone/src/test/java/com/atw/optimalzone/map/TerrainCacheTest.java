@@ -264,15 +264,13 @@ class TerrainCacheTest {
         ticks(15);
         for (int px = 48; px < 80; px += 2) for (int pz = -240; pz <= 240; pz += 8) assertEquals(63, height(px, pz));
         assertEquals(0x181820, pixel(90, 40));
-        // Also when the regular round is the first to find it, whatever tick that falls on.
-        for (int late = 0; late < 5; late++) {
+        // Also when they arrive while the map is still being filled, whatever tick that falls on.
+        for (int late = 0; late < 90; late += 7) {
             island.edge = 16;
             cache.reset();
-            x = -late;
-            fill();
-            ticks(100 + late);
+            ticks(late);
             island.edge = 80;
-            ticks(20);
+            ticks(110);
             for (int px = 16; px < 80; px += 2) for (int pz = -240; pz <= 240; pz += 8) assertEquals(63, height(px, pz));
         }
     }
