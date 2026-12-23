@@ -220,10 +220,8 @@ bool OfflineLauncher::launchModern(const Account& account) {
     QStringList lines;
     for (const QString& arg : args)
         lines << quoted(arg);
-    // Java 18 and newer read this file as UTF-8, Java 17 in the system's code page.
-    const QString text = lines.join(QLatin1Char('\n'));
-    const bool old = version.java.endsWith(QStringLiteral("java-17"));
-    if (!argsFile.open(QIODevice::WriteOnly) || argsFile.write(old ? text.toLocal8Bit() : text.toUtf8()) < 0 || !argsFile.commit()) {
+    // Every Java reads this file in the system's code page, also those whose own files are UTF-8.
+    if (!argsFile.open(QIODevice::WriteOnly) || argsFile.write(lines.join(QLatin1Char('\n')).toLocal8Bit()) < 0 || !argsFile.commit()) {
         emit error(QStringLiteral("Extract ATW into a writable folder. Cannot write: ") + argsPath);
         return false;
     }
