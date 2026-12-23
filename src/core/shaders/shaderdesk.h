@@ -29,7 +29,7 @@ struct ShaderRow {
 
 // A question with one button. Nothing happens until it is pressed.
 struct ShaderOffer {
-    enum class Action { None, OpenGl, Vulkan, Level, Off };
+    enum class Action { None, OpenGl, Vulkan, Level, Off, Look };
 
     QString text, button;
     Action action = Action::None;
@@ -76,6 +76,7 @@ private:
     QString nameOf(const QString& pack) const;
     int firstLevel(const ShaderLook* look) const;
     // Draws with the processor's own graphics, or with a small old card.
+    const ShaderLook* light() const;
     bool weak() const { return card.megabytes < 3000; }
     static bool same(const QString& path, const ShaderLook::File& file);
 

@@ -35,7 +35,7 @@ void obey(ShaderDesk& desk, const QJsonObject& order) {
     else if (what == QLatin1String("level"))
         desk.setLevel(order["level"].toInt());
     else if (what == QLatin1String("take"))
-        desk.take(ShaderOffer::Action(qBound(0, order["action"].toInt(), int(ShaderOffer::Action::Off))), order["level"].toInt());
+        desk.take(ShaderOffer::Action(qBound(0, order["action"].toInt(), int(ShaderOffer::Action::Look))), order["level"].toInt());
     else if (what == QLatin1String("failed"))
         desk.failed(order["pack"].toString());
     else if (what == QLatin1String("fps"))

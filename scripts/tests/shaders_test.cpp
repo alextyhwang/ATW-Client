@@ -117,6 +117,11 @@ static void words(const QString& dir) {
     QDir().mkpath(dir + "/shaderpacks/Mellow v3.5.1.zip/shaders");
     put(dir + "/shaderpacks/Mellow v3.5.1.zip/shaders/shaders.properties", "profile.FAST=!BLOOM\nprofile.FANCY=BLOOM\nprofile.FABULOUS=BLOOM TAA\n");
     CHECK(files.profiles("Mellow v3.5.1.zip") == (QStringList{"FAST", "FANCY", "FABULOUS"}));
+    // A heavy look that is slow on Low: the light one is offered.
+    ShaderDesk slow(laptop);
+    slow.open("1.21.11", dir, "opengl", "BSL_v10.1.10.zip", true);
+    slow.measured(30);
+    CHECK(slow.offer().action == ShaderOffer::Action::Look && slow.offer().button == "Use Mellow");
 }
 
 static void desk(const QString& dir) {

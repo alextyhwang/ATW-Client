@@ -114,12 +114,19 @@ QString ShaderDesk::status() const {
     if (!inGame)
         return QStringLiteral("See and try them in the game, under Shaders.");
     if (active.isEmpty() && weak())
-        for (const ShaderLook& look : ShaderLooks::all())
-            if (look.weight == ShaderLook::Weight::Light && look.file(files.version(), renderer))
-                return QStringLiteral("On this computer %1 runs best.").arg(look.name);
+        if (const ShaderLook* look = light())
+            return QStringLiteral("On this computer %1 runs best.").arg(look->name);
     return active.isEmpty() ? QStringLiteral("A look costs frames. Off brings them back.")
          : fps > 0 ? QStringLiteral("%1 runs at %2 FPS here.").arg(nameOf(active)).arg(fps)
          : hasLevels() ? QStringLiteral("Low is the fastest, High the prettiest.") : QString();
+}
+
+// The lightest look this version has, or nothing.
+const ShaderLook* ShaderDesk::light() const {
+    for (const ShaderLook& look : ShaderLooks::all())
+        if (look.weight == ShaderLook::Weight::Light && look.file(files.version(), renderer))
+            return &look;
+    return nullptr;
 }
 
 ShaderOffer ShaderDesk::offer() const {
@@ -145,6 +152,10 @@ ShaderOffer ShaderDesk::offer() const {
             const int lighter = now < 0 ? 0 : now - 1;
             return {QStringLiteral("%1 FPS is low. %2 is faster.").arg(fps).arg(levelNames()[lighter]), QStringLiteral("Use %1").arg(levelNames()[lighter]), Action::Level, lighter};
         }
+        const ShaderLook* mine = ShaderLooks::ofFile(active);
+        const ShaderLook* lighter = light();
+        if (lighter && mine && mine->weight == ShaderLook::Weight::Heavy)
+            return {QStringLiteral("%1 FPS is low. %2 is lighter.").arg(fps).arg(lighter->name), QStringLiteral("Use %1").arg(lighter->name), Action::Look};
         return {QStringLiteral("%1 FPS is low. This computer is faster without a look.").arg(fps), QStringLiteral("Turn off"), Action::Off};
     }
     // Drawn with OpenGL only because it was asked for here.
@@ -238,6 +249,7 @@ void ShaderDesk::take(ShaderOffer::Action action, int level) {
     }
     case ShaderOffer::Action::Level: return setLevel(level);
     case ShaderOffer::Action::Off: return use(QString());
+    case ShaderOffer::Action::Look: return use(light() ? light()->id : QString());
     case ShaderOffer::Action::None: break;
     }
     emit changed();
