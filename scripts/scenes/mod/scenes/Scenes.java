@@ -1,0 +1,280 @@
+package scenes;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import java.util.Locale;
+import java.util.Properties;
+import net.fabricmc.api.ClientModInitializer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+
+/** Reads steps from a file, one line each: builds a scene, places the camera and saves the picture. */
+public final class Scenes implements ClientModInitializer {
+    public static int width, height;
+    /** x y z yaw pitch field-of-view, or null for the player's own view. */
+    public static double[] camera;
+    private static final Path FILE = Path.of(System.getProperty("scenes.steps")), OUT = Path.of(System.getProperty("scenes.shots"));
+    private static final Deque<String> STEPS = new ArrayDeque<>();
+    private static long until;
+    private static int frames, settled;
+    private static boolean busy;
+
+    @Override
+    public void onInitializeClient() {
+        say("ready");
+    }
+
+    private static void say(String line) {
+        System.out.println("[SCENE] " + line);
+    }
+
+    public static void frame() {
+        if (busy) return;
+        if (frames > 0) { frames--; return; }
+        if (System.currentTimeMillis() < until) return;
+        if (STEPS.isEmpty()) {
+            try {
+                if (!Files.exists(FILE)) return;
+                STEPS.addAll(Files.readAllLines(FILE));
+                Files.delete(FILE);
+            } catch (Exception later) { return; }
+        }
+        String step = STEPS.poll();
+        if (step == null || (step = step.trim()).isEmpty() || step.startsWith("#")) return;
+        String[] w = step.split(" ", 2);
+        try {
+            step(w[0], w.length > 1 ? w[1].trim() : "");
+        } catch (Throwable t) {
+            say("ERROR " + step + ": " + t);
+            t.printStackTrace(System.out);
+        }
+    }
+
+    private static void step(String what, String with) throws Exception {
+        Minecraft mc = Minecraft.getInstance();
+        String[] w = with.split(" +");
+        switch (what) {
+            case "say": say(with); break;
+            case "wait": until = System.currentTimeMillis() + (long) (Double.parseDouble(with) * 1000); break;
+            case "frames": frames = Integer.parseInt(with); break;
+            case "size":
+                width = Integer.parseInt(w[0]);
+                height = Integer.parseInt(w[1]);
+                break;
+            case "new": {
+                // new NAME SEED: a normal world with commands.
+                var settings = new LevelSettings(w[0], GameType.CREATIVE, new LevelSettings.DifficultySettings(Difficulty.EASY, false, false), true, WorldDataConfiguration.DEFAULT);
+                mc.createWorldOpenFlows().createFreshLevel(w[0], settings, new WorldOptions(Long.parseLong(w[1]), true, false), WorldPresets::createNormalWorldDimensions, mc.gui.screen());
+                break;
+            }
+            case "open": mc.createWorldOpenFlows().openWorld(with, () -> say("ERROR world did not open")); break;
+            case "inworld": if (mc.player == null || mc.gui.screen() != null && !mc.gui.screen().isPauseScreen()) again("inworld", 0.5); else say("in world"); break;
+            case "clean": if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle(); mc.gui.setScreen(null); break;
+            case "screen": say("screen " + mc.gui.screen()); break;
+            case "distance": mc.options.renderDistance().set(Integer.parseInt(with)); break;
+            case "cam": {
+                // cam x y z yaw pitch fov: the player comes along, so the world around the camera is loaded.
+                double[] c = new double[6];
+                c[5] = 70;
+                for (int i = 0; i < w.length; i++) c[i] = Double.parseDouble(w[i]);
+                camera = c;
+                server(String.format(Locale.ROOT, "execute in %s run tp @a %.3f %.3f %.3f %.2f %.2f", mc.level.dimension().identifier(), c[0], c[1] - 1.62, c[2], c[3], c[4]));
+                settled = 0;
+                break;
+            }
+            case "free": camera = null; break;
+            case "settle":
+                // Until all visible land has been drawn, for a while without a break.
+                if (mc.levelRenderer.hasRenderedAllSections()) settled++; else settled = 0;
+                if (settled < Integer.parseInt(with)) { STEPS.addFirst("settle " + with); frames = 1; } else settled = 0;
+                break;
+            case "pack": {
+                // pack NAME key=value ...: with these options over the pack's own defaults; "pack off" for none.
+                Path dir = mc.gameDirectory.toPath();
+                boolean off = with.equals("off");
+                String name = with.split(" \\| ")[0].trim();
+                String[] options = with.contains(" | ") ? with.split(" \\| ")[1].split(" +") : new String[0];
+                Files.createDirectories(dir.resolve("config"));
+                Files.writeString(dir.resolve("config/iris.properties"), "enableShaders=" + !off + "\nshaderPack=" + (off ? "" : name) + "\nmaxShadowRenderDistance=32\ndisableUpdateMessage=true\n");
+                if (!off) Files.writeString(dir.resolve("shaderpacks").resolve(name + ".txt"), String.join("\n", options) + "\n");
+                net.irisshaders.iris.Iris.reload();
+                say("pack " + net.irisshaders.iris.Iris.getCurrentPackName() + " fallback " + net.irisshaders.iris.Iris.isFallback() + " " + net.irisshaders.iris.Iris.getStoredError().map(Object::toString).orElse(""));
+                break;
+            }
+            case "shot": {
+                Path to = OUT.resolve(with + ".png");
+                Files.createDirectories(to.getParent());
+                busy = true;
+                Screenshot.takeScreenshot(mc.gameRenderer.mainRenderTarget(), image -> {
+                    try (image) {
+                        image.writeToFile(to);
+                        say("shot " + with + " " + image.getWidth() + "x" + image.getHeight());
+                    } catch (Exception e) {
+                        say("ERROR shot " + e);
+                    }
+                    busy = false;
+                });
+                break;
+            }
+            case "where": say(String.format(Locale.ROOT, "where %.1f %.1f %.1f in %s", mc.player.getX(), mc.player.getY(), mc.player.getZ(), mc.level.dimension().identifier())); break;
+            case "top": say("top " + with + " " + mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, Integer.parseInt(w[0]), Integer.parseInt(w[1]))); break;
+            case "heights": heights(mc.level, Integer.parseInt(w[0]), Integer.parseInt(w[1]), Integer.parseInt(w[2]), Integer.parseInt(w[3])); break;
+            case "rooms": rooms(mc.level, mc.player.blockPosition(), with); break;
+            case "blocks": blocks(mc.level, mc.player.blockPosition(), w[0], Integer.parseInt(w[1])); break;
+            case "find": find(mc.level, mc.player.blockPosition(), w[0], Integer.parseInt(w[1])); break;
+            case "stamp": stamp(Path.of(w[0]), Integer.parseInt(w[1]), Integer.parseInt(w[2]), Integer.parseInt(w[3])); break;
+            case "peaks": peaks(Integer.parseInt(w[0]), Integer.parseInt(w[1]), Integer.parseInt(w[2]), Integer.parseInt(w[3])); break;
+            case "quit": mc.stop(); break;
+            default: server(what + (with.isEmpty() ? "" : " " + with));
+        }
+    }
+
+    private static void again(String step, double seconds) {
+        STEPS.addFirst(step);
+        until = System.currentTimeMillis() + (long) (seconds * 1000);
+    }
+
+    /** Anything else is a command; the server answers on the log. The next step waits for it. */
+    private static void server(String line) {
+        var server = Minecraft.getInstance().getSingleplayerServer();
+        busy = true;
+        server.execute(() -> {
+            try {
+                server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), line);
+            } finally {
+                busy = false;
+            }
+        });
+    }
+
+    /** stamp FILE X Y Z: a built scene from build.py: palette lines, an empty line, then sizes and one byte per block (y, z, x), 0 for "leave it". */
+    private static void stamp(Path file, int x0, int y0, int z0) throws Exception {
+        var server = Minecraft.getInstance().getSingleplayerServer();
+        List<net.minecraft.world.level.block.state.BlockState> palette = new ArrayList<>();
+        java.io.DataInputStream in = new java.io.DataInputStream(new java.io.BufferedInputStream(new java.util.zip.GZIPInputStream(Files.newInputStream(file))));
+        palette.add(null);
+        for (int left = in.readInt(); left > 0; left--) palette.add(net.minecraft.commands.arguments.blocks.BlockStateParser.parseForBlock(net.minecraft.core.registries.BuiltInRegistries.BLOCK, in.readUTF(), false).blockState());
+        int sx = in.readInt(), sy = in.readInt(), sz = in.readInt();
+        byte[] cells = in.readAllBytes();
+        busy = true;
+        server.execute(() -> {
+            try {
+                var level = server.getPlayerList().getPlayers().get(0).level();
+                var at = new BlockPos.MutableBlockPos();
+                int set = 0;
+                for (int i = 0; i < sx * sy * sz; i++) {
+                    if (cells[i] == 0) continue;
+                    at.set(x0 + i % sx, y0 + i / (sx * sz), z0 + i / sx % sz);
+                    level.setBlock(at, palette.get(cells[i] & 255), net.minecraft.world.level.block.Block.UPDATE_CLIENTS | net.minecraft.world.level.block.Block.UPDATE_SKIP_ALL_SIDEEFFECTS);
+                    set++;
+                }
+                say("stamp " + file.getFileName() + " " + set);
+            } catch (Throwable t) {
+                say("ERROR stamp " + t);
+            } finally {
+                busy = false;
+            }
+        });
+    }
+
+    /** peaks X Z RADIUS STEP: the highest land there, from the world generator alone, without making the land. */
+    private static void peaks(int x0, int z0, int radius, int step) {
+        var level = Minecraft.getInstance().getSingleplayerServer().overworld();
+        var generator = level.getChunkSource().getGenerator();
+        var random = level.getChunkSource().randomState();
+        int side = 2 * radius / step;
+        List<int[]> found = java.util.stream.IntStream.range(0, side * side).parallel().mapToObj(i -> {
+            int x = x0 - radius + i % side * step, z = z0 - radius + i / side * step;
+            return new int[] {x, z, generator.getFirstFreeHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, level, random)};
+        }).sorted((a, b) -> b[2] - a[2]).toList();
+        List<int[]> shown = new ArrayList<>();
+        for (int[] f : found) {
+            if (shown.size() == 12) break;
+            if (shown.stream().anyMatch(o -> Math.abs(o[0] - f[0]) + Math.abs(o[1] - f[1]) < 300)) continue;
+            shown.add(f);
+            say("peak " + f[0] + " " + f[1] + " height " + f[2]);
+        }
+    }
+
+    /** find NAME RADIUS: the box that holds all blocks whose name contains NAME. */
+    private static void find(Level level, BlockPos around, String name, int radius) {
+        int[] box = {1 << 30, 1 << 30, 1 << 30, -(1 << 30), -(1 << 30), -(1 << 30)};
+        int n = 0;
+        for (BlockPos p : BlockPos.betweenClosed(around.offset(-radius, -radius, -radius), around.offset(radius, radius, radius))) {
+            if (level.isOutsideBuildHeight(p) || !net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(p).getBlock()).getPath().contains(name)) continue;
+            box = new int[] {Math.min(box[0], p.getX()), Math.min(box[1], p.getY()), Math.min(box[2], p.getZ()), Math.max(box[3], p.getX()), Math.max(box[4], p.getY()), Math.max(box[5], p.getZ())};
+            if (n++ < 4) say("find " + name + " " + p.toShortString() + " " + level.getBlockState(p));
+        }
+        say("find " + name + " x" + n + " box " + java.util.Arrays.toString(box));
+    }
+
+    /** heights X Z RADIUS STEP: land height on a grid, to find peaks, shores and cliffs. */
+    private static void heights(Level level, int x, int z, int radius, int step) {
+        for (int dz = -radius; dz <= radius; dz += step) {
+            StringBuilder row = new StringBuilder(String.format("z%6d:", z + dz));
+            for (int dx = -radius; dx <= radius; dx += step) row.append(String.format("%4d", level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x + dx, z + dz)));
+            say(row.toString());
+        }
+    }
+
+    /** rooms RADIUS Y1 Y2 [BIOME]: the largest open places under ground with the direction that sees farthest. */
+    private static void rooms(Level level, BlockPos around, String with) {
+        String[] w = with.split(" +");
+        int radius = Integer.parseInt(w[0]), low = Integer.parseInt(w[1]), high = Integer.parseInt(w[2]);
+        record Room(double open, BlockPos at, int yaw, int far, String biome) {}
+        List<Room> found = new ArrayList<>();
+        for (int x = -radius; x <= radius; x += 6) for (int z = -radius; z <= radius; z += 6) for (int y = low; y <= high; y += 5) {
+            BlockPos at = new BlockPos(around.getX() + x, y, around.getZ() + z);
+            if (!level.hasChunkAt(at) || !level.getBlockState(at).isAir()) continue;
+            if (y > level.getHeight(Heightmap.Types.WORLD_SURFACE, at.getX(), at.getZ()) - 8) continue;
+            Holder<Biome> biome = level.getBiome(at);
+            String name = biome.unwrapKey().map(k -> k.identifier().getPath()).orElse("?");
+            if (w.length > 3 && !name.equals(w[3])) continue;
+            double sum = 0;
+            int best = 0, yaw = 0;
+            for (int a = 0; a < 360; a += 30) for (int p = -20; p <= 20; p += 20) {
+                double dx = -Math.sin(Math.toRadians(a)) * Math.cos(Math.toRadians(p)), dz = Math.cos(Math.toRadians(a)) * Math.cos(Math.toRadians(p)), dy = -Math.sin(Math.toRadians(p));
+                int d = 1;
+                while (d < 80 && !level.getBlockState(BlockPos.containing(at.getX() + .5 + dx * d, at.getY() + .5 + dy * d, at.getZ() + .5 + dz * d)).isSolidRender()) d++;
+                sum += d;
+                if (p == 0 && d > best) { best = d; yaw = a; }
+            }
+            found.add(new Room(sum / 36, at, yaw, best, name));
+        }
+        found.sort((a, b) -> Double.compare(b.open, a.open));
+        List<Room> shown = new ArrayList<>();
+        for (Room r : found) {
+            if (shown.size() == 10) break;
+            if (shown.stream().anyMatch(s -> s.at.distSqr(r.at) < 24 * 24)) continue;
+            shown.add(r);
+            say(String.format(Locale.ROOT, "room %s open %.1f far %d at yaw %d %s", r.at.toShortString(), r.open, r.far, r.yaw, r.biome));
+        }
+        say("rooms " + found.size());
+    }
+
+    /** blocks NAME RADIUS: where blocks whose name contains NAME lie, counted in cubes of 8. */
+    private static void blocks(Level level, BlockPos around, String name, int radius) {
+        var count = new java.util.HashMap<BlockPos, Integer>();
+        for (BlockPos p : BlockPos.betweenClosed(around.offset(-radius, -radius, -radius), around.offset(radius, radius, radius))) {
+            if (level.isOutsideBuildHeight(p) || level.getBlockState(p).isAir()) continue;
+            if (net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(p).getBlock()).getPath().contains(name)) count.merge(new BlockPos(p.getX() >> 3 << 3, p.getY() >> 3 << 3, p.getZ() >> 3 << 3), 1, Integer::sum);
+        }
+        count.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(12).forEach(e -> say("blocks " + name + " " + e.getKey().toShortString() + " x" + e.getValue()));
+        say("blocks " + name + " cubes " + count.size());
+    }
+}

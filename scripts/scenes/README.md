@@ -1,0 +1,15 @@
+# Pictures for each Minecraft update
+
+The backgrounds of the launcher, the loading screen and the main menu are screenshots from the game with a shader pack. These scripts
+make them again. Pictures, the game, mods and shader packs stay outside the repo, in a lab folder.
+
+- `mod/`: a small Fabric mod for 26.4.1. It reads steps from a file: camera, picture size, shader options, commands, `stamp` for built
+  scenes, `peaks`, `rooms`, `heights`, `find` and `blocks` to look for places, and `shot` for a picture of any size.
+- `build.sh LAB`: compiles it. `lab.py start | run STEPS | stop`: the game on a hidden desktop, silent, without network.
+- `build.py SCENE...`: the built scenes (ice cave, sulfur cave, geode, trial hall, temple, reef, ...) as voxel files.
+- `place.py`: puts mobs on the floor of a built scene. `look.py`: a picture as the menu shows it and as the launcher's band.
+- `final.py KEY SHOT`: a 3840 x 2160 shot scaled to the 2560 x 1440 master.
+- `env.sh`: short names for all of it (`source scripts/scenes/env.sh`).
+
+Needed in the lab: Minecraft 26.4.1 with Fabric Loader, Sodium, Iris, Fabric API and the shader pack Complementary Unbound.
+The natural places are in a world with the seed 20261223.
