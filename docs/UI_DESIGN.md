@@ -55,6 +55,9 @@ a saved accent opens the first-run pages (`SetupView`): color, sign-in, ready.
 These parts have no Figma frame and reuse the same components and tokens:
 
 - Hover, pressed, keyboard-focus, disabled and busy states.
+- `Hover` (`src/gui/widgets/hover.*`) is what our own buttons do under the pointer: brighten and rise in 0.13 seconds, a band
+  of light once across, and on version tiles the sign hops and the picture comes closer and leans away from the pointer.
+  With Windows' animations off they only change.
 - The account button in place of the ATW tile and name, and its list
   (`accountplate.*`), after the ones in the game. While the game runs, accounts are switched there.
 - Mods, Packs and Skin tabs, list empty states, the status toast in the bottom
@@ -62,7 +65,8 @@ These parts have no Figma frame and reuse the same components and tokens:
 - The strip along the bottom of LAUNCH names the Minecraft version ([VERSIONS.md](VERSIONS.md)) and shows its download.
   It is a button of its own: it opens `VersionPanel` in place of the tabs and their card, so LAUNCH stays in reach. One
   tile for each big version, its smaller ones as chips below. A tile shows the picture of its version; while that is being
-  downloaded the picture fills the tile from left to right. Versions that are not on this computer are gray with an arrow; LAUNCH downloads them and then starts the game by itself. A tile picks a version that is here before one that
+  downloaded the picture fills the tile from left to right. Tiles and chips are in the order the versions came
+  out, oldest first. Versions that are not on this computer are gray with an arrow; LAUNCH downloads them and then starts the game by itself. A tile picks a version that is here before one that
   is not. The version decides what the Mods and Packs tabs show. Minecraft Path and JRE Path belong to 1.8.9 and are
   disabled for others.
 - `res/version-icons` holds one 24 px picture for each big version, drawn by `scripts/generate_version_icons.py`. A new big

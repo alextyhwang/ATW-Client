@@ -21,6 +21,7 @@
 #include "core/look/facestore.h"
 #include "gui/style/accent.h"
 #include "gui/style/atwtheme.h"
+#include "gui/widgets/hover.h"
 #include "launch/launchshow.h"
 
 using namespace AtwTheme;
@@ -315,7 +316,8 @@ private:
 
 // ---- The plate ----
 
-AccountPlate::AccountPlate(const Config& config, QWidget* parent) : QWidget(parent), config(config), faces(new FaceStore(this)) {
+AccountPlate::AccountPlate(const Config& config, QWidget* parent) : QWidget(parent), config(config), faces(new FaceStore(this)), hover(new Hover(this)) {
+    setAttribute(Qt::WA_Hover);
     setFocusPolicy(Qt::TabFocus);
     setCursor(Qt::PointingHandCursor);
     setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
@@ -417,9 +419,10 @@ void AccountPlate::signIn() {
 void AccountPlate::paintEvent(QPaintEvent*) {
     QPainter painter(this);
     painter.setFont(AtwTheme::font(kType));
-    paintSurface(painter, QRectF(0, 0, width(), kFace), plainSurface(hovered || menu ? 0.10 : 0), kEdge);
+    paintSurface(painter, QRectF(0, 0, width(), kFace), plainSurface(0.14 * (menu ? 1 : hover->value())), kEdge);
+    hover->paintSheen(painter, QRectF(0, 0, width(), kFace), 60);
     head(painter, isSignedIn() ? faces->face(accounts.first().uuid) : QImage(), kLeft, 0);
-    const QColor ink(hovered || menu ? 0xFFFFFF : 0xE8E9EE);
+    const QColor ink = mix(QColor(0xE8E9EE), Qt::white, menu ? 1 : hover->value());
     words(painter, isSignedIn() ? accountName() : QStringLiteral("Sign in"), kText, 0, ink);
     if (isSignedIn())
         drawCells(painter, kDown, 7, QPointF(width() - 21, 13), 1, ink);
@@ -439,16 +442,6 @@ void AccountPlate::keyPressEvent(QKeyEvent* event) {
         activate();
     else
         QWidget::keyPressEvent(event);
-}
-
-void AccountPlate::enterEvent(QEnterEvent*) {
-    hovered = true;
-    update();
-}
-
-void AccountPlate::leaveEvent(QEvent*) {
-    hovered = false;
-    update();
 }
 
 void AccountPlate::focusInEvent(QFocusEvent* event) {

@@ -20,6 +20,8 @@ protected:
     void paintEvent(QPaintEvent* event) override;
 };
 
+class Hover;
+
 class TitleButton : public QAbstractButton {
     Q_OBJECT
 public:
@@ -30,11 +32,10 @@ public:
 
 protected:
     void paintEvent(QPaintEvent* event) override;
-    bool event(QEvent* event) override;
 
 private:
     Kind kind;
-    bool hovered = false;
+    Hover* const hover;
 };
 
 class CustomTitleBar : public QWidget {

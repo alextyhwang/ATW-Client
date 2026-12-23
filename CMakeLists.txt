@@ -175,6 +175,8 @@ set(ATW_AUTH_UI_SOURCES
         src/gui/widgets/pixeltoggle.h
         src/gui/widgets/windowframe.cpp
         src/gui/widgets/windowframe.h
+        src/gui/widgets/hover.cpp
+        src/gui/widgets/hover.h
         src/gui/widgets/setupdialog.cpp
         src/gui/widgets/setupdialog.h
         src/gui/style/atwtheme.cpp

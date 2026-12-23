@@ -14,6 +14,7 @@
 #include "buildconfig.h"
 #include "gui/style/accent.h"
 #include "gui/style/atwtheme.h"
+#include "gui/widgets/hover.h"
 
 using namespace AtwTheme;
 
@@ -51,7 +52,7 @@ void TitleBadge::paintEvent(QPaintEvent*) {
 
 // ---- Tiles -----------------------------------------------------------------
 
-TitleButton::TitleButton(Kind kind, QWidget* parent) : QAbstractButton(parent), kind(kind) {
+TitleButton::TitleButton(Kind kind, QWidget* parent) : QAbstractButton(parent), kind(kind), hover(new Hover(this)) {
     const QString name = kind == Kind::Logs ? QStringLiteral("Logs") : QStringLiteral("Close");
     setObjectName(kind == Kind::Logs ? QStringLiteral("logsButton") : QStringLiteral("closeButton"));
     setCheckable(kind == Kind::Logs);
@@ -64,26 +65,23 @@ TitleButton::TitleButton(Kind kind, QWidget* parent) : QAbstractButton(parent), 
     setAccessibleName(name);
 }
 
-bool TitleButton::event(QEvent* event) {
-    if (event->type() == QEvent::HoverEnter || event->type() == QEvent::HoverLeave) {
-        hovered = event->type() == QEvent::HoverEnter;
-        update();
-    }
-    return QAbstractButton::event(event);
-}
-
 void TitleButton::paintEvent(QPaintEvent*) {
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, false);
     // Raised like the account button beside them, and both with a sign on the same grid of 5 x 5 squares.
-    const bool close = kind == Kind::Close, lit = hovered || isDown();
+    const bool close = kind == Kind::Close;
+    const qreal warm = isDown() ? 1 : hover->value();
     const qreal inset = (width() - kTile) / 2, sink = isDown() ? 2 : 0;
     const QRectF tile(inset, inset + sink, kTile, kTile - kEdge);
-    Surface surface = close && lit ? closeSurface() : isChecked() ? launchSurface() : plainSurface(lit ? 0.10 : 0);
-    if (close && lit)
-        surface.glow.setAlphaF(0.2);
+    Surface surface = isChecked() ? launchSurface() : plainSurface(close ? 0 : 0.14 * warm);
+    if (close && warm > 0) {
+        const Surface red = closeSurface();
+        surface = {mix(surface.top, red.top, warm), mix(surface.middle, red.middle, warm), red.middleAt, mix(surface.bottom, red.bottom, warm),
+                   mix(surface.edge, red.edge, warm), surface.glow};
+    }
     paintSurface(painter, tile, surface, kEdge - sink);
-    const QColor ink(lit || isChecked() || hasFocus() ? Color::ActiveText : 0xD2D5DC);
+    hover->paintSheen(painter, tile, 60);
+    const QColor ink = isChecked() || hasFocus() ? QColor(Color::ActiveText) : mix(QColor(0xD2D5DC), QColor(Color::ActiveText), warm);
     static const char* const cross[] = {"#...#", ".#.#.", "..#..", ".#.#.", "#...#"};
     static const char* const lines[] = {"#####", ".....", "###..", ".....", "#####"};
     constexpr int cell = 3;

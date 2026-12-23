@@ -11,6 +11,7 @@
 #include <QAbstractButton>
 #include <QPixmap>
 
+class Hover;
 class QVariantAnimation;
 
 class LaunchButton;
@@ -22,6 +23,7 @@ public:
     explicit VersionStrip(LaunchButton* parent);
 
     bool keyboardFocus = false;     // reached with Tab, so the focus is drawn
+    Hover* const hover;
 
 protected:
     bool event(QEvent* event) override;
@@ -60,7 +62,6 @@ signals:
 
 protected:
     void paintEvent(QPaintEvent* event) override;
-    bool event(QEvent* event) override;
     void focusInEvent(QFocusEvent* event) override;
     void focusOutEvent(QFocusEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
@@ -70,7 +71,7 @@ private:
     void paintStrip(QPainter& painter, const QRectF& strip);
 
     Mode currentMode = Mode::Launch;
-    bool hovered = false;
+    Hover* const hover;
     bool keyboardFocus = false;
     qreal pulse = 0;
     QVariantAnimation* busyAnimation = nullptr;

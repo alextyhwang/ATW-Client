@@ -14,6 +14,7 @@
 class AccountMenu;
 class Config;
 class FaceStore;
+class Hover;
 class QProcess;
 
 class AccountPlate : public QWidget {
@@ -45,8 +46,6 @@ protected:
     void paintEvent(QPaintEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
-    void enterEvent(QEnterEvent* event) override;
-    void leaveEvent(QEvent* event) override;
     void focusInEvent(QFocusEvent* event) override;
     void focusOutEvent(QFocusEvent* event) override;
 
@@ -61,7 +60,8 @@ private:
     FaceStore* faces;
     QList<AccountStore::AccountInfo> accounts;
     AccountMenu* menu = nullptr;
-    bool playing = false, hovered = false;
+    bool playing = false;
+    Hover* const hover = nullptr;
 #ifdef Q_OS_MACOS
     void startAccountProgram(const QString& option);
     QProcess* accountProcess = nullptr;
