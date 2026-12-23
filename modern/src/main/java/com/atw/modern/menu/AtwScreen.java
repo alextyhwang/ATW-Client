@@ -25,7 +25,10 @@ import net.minecraft.client.input.MouseButtonEvent;
 public abstract class AtwScreen extends Screen {
     public static final int ESC = 256;
     /** Right Shift, which opens the options everywhere. */
-    protected static final int MENU_KEY = 344;
+    /** Lunar's key for its menu, which the player can change. */
+    protected static boolean menuKey(int code) {
+        return code != 0 && code == com.atw.modern.link.LunarMods.menuCode();
+    }
     protected final Screen parent;
     /** The places to click come from the last frame, which until then is another screen's. */
     private boolean drawn;

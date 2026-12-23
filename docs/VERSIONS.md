@@ -140,6 +140,9 @@ Particle Core works too, but is off the list: 11 MB with its two libraries, and 
   launcher starts every version with `-Dmodernfix.config.mixin.bugfix.buffer_builder_leak=false`.
 - Most mods keep their config in `data/lunar/offline/multiver/config`, the folder the game starts in, so one file
   serves every version. Sodium on 1.16.5 uses the version's own folder.
+- Lunar listens for a new key only while its own page is open, so our rows record it and send Lunar's name for it:
+  `KEY_H`, or an object with `value`, `shift`, `control`, `alt` and `modifier` for settings that take combinations (`Option.bind`).
+- Our menus open with Lunar's own menu key, `modMenu` in its controls, also when the player changes it.
 - The Mods page opens a mod's settings through Mod Menu's API, whose names ATW brings along. Our copy must have every
   method of the real one, because with Mod Menu installed the game takes either for everybody. Libraries are
   recognized by Mod Menu's own mark. Sodium has no entry, so its Video Settings page stands in, also for mods with

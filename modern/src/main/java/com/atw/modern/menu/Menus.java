@@ -46,7 +46,7 @@ public final class Menus {
         expected = System.nanoTime();
         if (Mc.mc().level != null) {
             Mc.open(null);
-            Mc.press(com.atw.modern.game.Keys.toGame(344));
+            Mc.press(com.atw.modern.game.Keys.toGame(com.atw.modern.link.LunarMods.menuCode()));
         } else if (lunarHome != null) {
             asked = 0;
             Mc.open(lunarHome);

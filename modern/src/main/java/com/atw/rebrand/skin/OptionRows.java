@@ -2,6 +2,8 @@ package com.atw.rebrand.skin;
 
 import com.atw.modern.ModList;
 import com.atw.modern.link.Bridge;
+import com.atw.modern.game.Keys;
+import com.atw.modern.game.Mc;
 import com.atw.modern.link.LunarMods;
 import com.atw.modern.link.LunarMods.Choice;
 import com.atw.modern.link.LunarMods.Option;
@@ -54,6 +56,9 @@ final class OptionRows {
     private static LunarMods.Mod mod;
     /** The row waiting for a key or being typed in, the open color, and the slider in the hand. */
     private static Row editing, picking, sliding;
+    /** Shift, Ctrl or Alt, pressed for a setting that can take it together with another key. */
+    private static int holding;
+    private static boolean chosen;
     private static int part;
     private static boolean embedded;
 
@@ -116,14 +121,19 @@ final class OptionRows {
 
     static boolean typed() {
         int code = Keyboard.key;
+        // The letter of a key that was just chosen follows on its own and is not meant for the search.
+        if (chosen && code == 0) { chosen = false; return true; }
+        chosen = false;
         if (editing != null && editing.kind == Kind.KEY) {
             Row row = editing;
-            // Lunar listens for its own keys itself; ours take GLFW's number.
-            if (row.own != null && code == 0) return true;
+            if (code == 0) return true;
+            // Shift, Ctrl and Alt wait for the key that comes with them. Let go alone, they are the key: see held().
+            if (code != 256 && row.option != null && row.option.value.isJsonObject() && HELD.contains(code)) { holding = code; return true; }
             editing = null;
-            if (row.own != null) { if (code != 256) row.own.press.accept(code); }
-            else if (code == 256) row.option.stopListening();
-            else later(row.option);
+            if (code == 256) return true;
+            chosen = code >= 32 && code < 97;
+            if (row.own != null) row.own.press.accept(code);
+            else bind(row.option, code);
             return true;
         }
         if (editing != null) {
@@ -142,14 +152,31 @@ final class OptionRows {
         return true;
     }
 
-    private static void later(Option option) { option.stopListening(); }
+    private static final List<Integer> HELD = List.of(340, 341, 342);
+
+    private static void bind(Option option, int code) {
+        List<String> held = new ArrayList<>();
+        if (option.value.isJsonObject()) for (int each : HELD) if (each != code && Mc.down(each)) held.add(Keys.name(each));
+        holding = 0;
+        String name = Keys.name(code);
+        if (name != null) option.bind(name, held);
+    }
+
+    /** Every frame while a key is awaited. */
+    private static void held() {
+        if (holding == 0 || Mc.down(holding)) return;
+        Row row = editing;
+        editing = null;
+        bind(row.option, holding);
+    }
 
     private static void finish() {
         Row row = editing;
         editing = null;
         search.focus(false);
         if (row == null) return;
-        if (row.kind == Kind.KEY) { if (row.option != null) row.option.stopListening(); return; }
+        holding = 0;
+        if (row.kind == Kind.KEY) return;
         String value = words.text();
         words = new TextBox();
         if (row.kind == Kind.COLOR) {
@@ -457,10 +484,16 @@ final class OptionRows {
         StringBuilder out = new StringBuilder();
         for (String key : label.replace("KEY_", "").split(" \\+ ")) {
             String name = KEYS.get(key.toUpperCase(Locale.ROOT));
-            if (name == null) name = key.length() < 3 || key.matches("(?i)f\\d+") ? key.toUpperCase(Locale.ROOT) : key.charAt(0) + key.substring(1).toLowerCase(Locale.ROOT).replace('_', ' ');
+            if (name == null) name = key.length() < 3 || key.matches("(?i)f\\d+") ? key.toUpperCase(Locale.ROOT) : Character.toUpperCase(key.charAt(0)) + key.substring(1).toLowerCase(Locale.ROOT).replace('_', ' ');
             out.append(out.length() == 0 ? "" : " + ").append(name);
         }
         return out.toString();
+    }
+
+    /** Lunar's key for its menu, which opens ours. */
+    static String menuKey() {
+        Option option = LunarMods.menuKey();
+        return option == null ? "R Shift" : keys(shown(option));
     }
 
     private static String shown(Option option) {
@@ -474,6 +507,7 @@ final class OptionRows {
     private static boolean same(Row a, Row b) { return a != null && a.name.equals(b.name) && a.own == b.own && (a.option == null || b.option != null && a.option.id.equals(b.option.id)); }
 
     private static float key(Row row, float y) {
+        if (same(editing, row)) held();
         boolean waiting = same(editing, row);
         String label = waiting ? "Press a key" : Page.fit(keys(row.own != null ? String.valueOf(row.own.get.get()) : shown(row.option)), 19, 180);
         Page.button(label, 1027, y + 13, 200, 36, Surface.Size.SMALL, 19, waiting, name(row, "key"), button -> {
@@ -481,11 +515,14 @@ final class OptionRows {
             finish();
             Sounds.play("click");
             if (was) return;
-            if (button == 1 && row.own != null) { row.own.press.accept(0); return; }
+            if (button == 1) {
+                if (row.own != null) row.own.press.accept(0);
+                else row.option.bind("NONE", List.of());
+                return;
+            }
             editing = row;
-            if (row.option != null) row.option.listen();
         });
-        if (Page.over(1027, y + 13, 200, 36)) Page.tip("Click, then press a key." + (row.own != null ? " Right-click to clear." : ""));
+        if (Page.over(1027, y + 13, 200, 36)) Page.tip("Click, then press a key. Right-click to clear.");
         if (row.option == null || !row.option.clash || waiting) return 1027;
         Page.text("Also used elsewhere", 1003 - Page.width("Also used elsewhere", 17), y + 27, 17, 0xFFFFB45E);
         return 1003 - Page.width("Also used elsewhere", 17);

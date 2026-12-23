@@ -213,7 +213,8 @@ public final class Driver implements Runnable {
             case "scale": Pages.scale(Integer.parseInt(with)); break;
             case "loadpacks": Mc.mc().reloadResourcePacks(); break;
             case "overlay": say("overlay " + Pages.loading() + " loading " + Pages.loaded()); break;
-            case "menukey": Mc.press(com.atw.modern.game.Keys.toGame(344)); break;
+            case "menukey": Mc.press(com.atw.modern.game.Keys.toGame(com.atw.modern.link.LunarMods.menuCode())); break;
+            case "strike": Mc.press(com.atw.modern.game.Keys.toGame(Integer.parseInt(with))); break;
             case "esc": Mc.press(com.atw.modern.game.Keys.toGame(256)); break;
             case "window": say("window " + com.atw.modern.old.Display.getWidth() + "x" + com.atw.modern.old.Display.getHeight() + " gui " + com.atw.modern.game.Canvas.scale()); break;
             case "wheel": Mc.wheel(Double.parseDouble(with)); break;

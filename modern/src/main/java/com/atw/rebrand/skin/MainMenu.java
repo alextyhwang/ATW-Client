@@ -40,7 +40,7 @@ public final class MainMenu extends AtwScreen {
     @Override protected void wheel(int amount) { AccountList.wheel(amount); }
 
     @Override protected boolean key(int code) {
-        if (code != MENU_KEY) return false;
+        if (!menuKey(code)) return false;
         ModsWindow.openMods(this);
         return true;
     }
@@ -113,7 +113,8 @@ public final class MainMenu extends AtwScreen {
     /** The key that opens ATW Options, in the bottom right corner. */
     private static void hint() {
         float s = Paint.s, size = Type.size(20 * s);
-        String hint = "ATW Options", key = Bridge.menuKey();
+        String hint = "ATW Options", key = OptionRows.menuKey();
+        if (key.equals("Not set")) return;
         float keyWidth = Type.width(key, size) + 18 * s, left = right(1408) - keyWidth - Type.width(hint, size) - 10 * s;
         Paint.begin();
         float top = bottom(750), line = Math.max(1, Math.round(2 * s));

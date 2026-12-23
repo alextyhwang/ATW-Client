@@ -153,6 +153,7 @@ final class LunarParts {
             else if (value instanceof Integer && option.type.equals("color_picker")) option.value = new JsonPrimitive(String.format("#%08x", (Integer) value));
             else if (value instanceof Number) option.value = new JsonPrimitive((Number) value);
             else if (value instanceof String) option.value = new JsonPrimitive((String) value);
+            else if (value instanceof Enum<?> && option.type.equals("keybind")) option.value = new JsonPrimitive(((Enum<?>) value).name().replace("KEY_", ""));
             else if (value instanceof Enum<?>) for (LunarMods.Choice choice : option.choices) if (choice.id.equalsIgnoreCase(value.toString()) || choice.id.replace("_", "").equalsIgnoreCase(((Enum<?>) value).name().replace("_", ""))) option.value = new JsonPrimitive(choice.id);
             option.plain = (Boolean) call(setting, "isDefault");
             option.hidden = (Boolean) call(setting, "isHidden");

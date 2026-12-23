@@ -1,6 +1,7 @@
 package com.atw.modern.link;
 
 import com.atw.modern.Atw;
+import com.atw.modern.game.Keys;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -102,14 +103,26 @@ public final class LunarMods {
             touched(key);
         }
 
-        /** Lunar takes the next key pressed. */
-        public void listen() {
-            Bridge.command("invoke", "settings", "setEditingKeybind", scope(), id, feature());
-        }
-
-        public void stopListening() {
-            Bridge.command("invoke", "settings", "stopEditingKeybind");
-            touched(key);
+        /**
+         * A new key, by Lunar's name; "NONE" clears it. Lunar itself only listens for keys while its own page is open.
+         * Some settings take keys held with the new one, "LSHIFT", "LCONTROL" or "LMENU"; they are objects.
+         */
+        public void bind(String name, java.util.Collection<String> held) {
+            if (!value.isJsonObject()) {
+                set(new JsonPrimitive(name), "KEY_" + name);
+                return;
+            }
+            JsonObject shown = new JsonObject(), sent = new JsonObject();
+            shown.addProperty("value", name);
+            sent.addProperty("value", "KEY_" + name);
+            for (JsonObject each : new JsonObject[]{shown, sent}) {
+                each.addProperty("shift", held.contains("LSHIFT"));
+                each.addProperty("control", held.contains("LCONTROL"));
+                each.addProperty("alt", held.contains("LMENU"));
+            }
+            shown.addProperty("modifier", "NONE");
+            sent.addProperty("modifier", "KEY_NONE");
+            set(shown, sent.toString());
         }
 
         private String scope() {
@@ -128,6 +141,8 @@ public final class LunarMods {
     private static List<Mod> mods = List.of();
     private static final Map<String, LunarParts> PARTS = new HashMap<>();
     private static boolean looked;
+    /** Lunar's key for its menu, which opens ours. Null until Lunar has said. */
+    private static Option menuKey;
     /** Counts every answer, so a page knows when to build its rows again. */
     public static int version;
 
@@ -136,6 +151,18 @@ public final class LunarMods {
     /** For tests. */
     public static String describe(String id) {
         return String.valueOf(parts(id));
+    }
+
+    public static Option menuKey() {
+        return menuKey;
+    }
+
+    /** The number of that key, or 0 when it is none or a mouse button. */
+    public static int menuCode() {
+        if (menuKey == null) return 344;
+        JsonElement value = menuKey.value;
+        if (value.isJsonObject()) value = value.getAsJsonObject().get("value");
+        return value == null || !value.isJsonPrimitive() ? 0 : Keys.named(value.getAsString());
     }
 
     private static LunarParts parts(String id) {
@@ -185,6 +212,7 @@ public final class LunarMods {
         ASKED.clear();
         OPTIONS.clear();
         Bridge.command("options", "general", "fresh");
+        Bridge.command("options", "controls", "fresh");
     }
 
     static void heardMods(JsonArray list) {
@@ -219,6 +247,7 @@ public final class LunarMods {
         for (JsonElement e : said.getAsJsonArray("list")) list.add(option(key, e.getAsJsonObject()));
         if (parts(key) != null) for (Option option : list) parts(key).refresh(option);
         OPTIONS.put(key, list);
+        if (key.equals("controls")) for (Option option : list) if (option.id.equals("modMenu")) menuKey = option;
         version++;
     }
 

@@ -115,17 +115,22 @@ final class Pages {
         if (o != null) o.reset();
     }
 
-    /** setting GROUP ID [VALUE]: one of Lunar's general settings; without a value it only answers. Ask once, wait, then set. */
+    /** setting GROUP ID [VALUE]: one of Lunar's general settings; without a value it only answers, "?" lists all. Ask once, wait, then set. */
     static String setting(String words) {
         String[] w = words.split(" ");
         List<LunarMods.Option> options = LunarMods.options(w[0]);
         if (options == null) return "asked";
         java.util.ArrayDeque<LunarMods.Option> left = new java.util.ArrayDeque<>(options);
         for (LunarMods.Option o; (o = left.poll()) != null; left.addAll(o.children)) if (o.id.equalsIgnoreCase(w[1])) {
-            if (w.length > 2) o.set(new com.google.gson.JsonPrimitive(Boolean.parseBoolean(w[2])), w[2]);
+            if (w.length > 2 && w[2].startsWith("=")) o.bind(w[2].substring(1), java.util.Arrays.asList(w).subList(3, w.length));
+            else if (w.length > 2) o.set(new com.google.gson.JsonPrimitive(Boolean.parseBoolean(w[2])), w[2]);
             return o.id + " = " + o.word();
         }
-        return "no " + w[1];
+        if (!w[1].equals("?")) return "no " + w[1];
+        StringBuilder all = new StringBuilder();
+        left.addAll(options);
+        for (LunarMods.Option o; (o = left.poll()) != null; left.addAll(o.children)) all.append(o.id).append(':').append(o.type).append('/').append(o.kind).append('=').append(o.word()).append("  ");
+        return all.toString();
     }
 
     /** Every card of the Mods page with its switch, by its place in the picture. */

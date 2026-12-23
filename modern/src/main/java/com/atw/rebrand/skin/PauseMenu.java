@@ -21,7 +21,7 @@ public final class PauseMenu extends AtwScreen {
     @Override protected boolean press(int button) { return Press.at(button); }
 
     @Override protected boolean key(int code) {
-        if (code != MENU_KEY) return false;
+        if (!menuKey(code)) return false;
         ModsWindow.openMods(this);
         return true;
     }
