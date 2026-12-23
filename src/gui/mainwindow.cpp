@@ -28,6 +28,7 @@
 #include "pages/gamepage.h"
 #include "pages/logspage.h"
 #include "pages/packspage.h"
+#include "pages/shaderspage.h"
 #include "launch/launcher.h"
 #include "launch/launchshow.h"
 #include "auth/accountstore.h"
@@ -157,6 +158,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
         new GamePage(config),
         new ModsPage(config),
         new PacksPage(config),
+        new ShadersPage(config),
         skinPage = new SkinPage(config)
     };
     for (ConfigurationPage* page : pages) {

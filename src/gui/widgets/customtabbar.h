@@ -13,8 +13,7 @@ class CustomTabBar : public QTabBar {
 public:
     explicit CustomTabBar(QWidget* parent = nullptr);
 
-    // Face rectangle of a tab inside its slot (slots are adjacent; faces are
-    // separated by the Figma gap).
+    // Face rectangle of a tab. Faces are separated by the Figma gap and need not match QTabBar's own equal slots.
     QRectF faceRect(int index) const;
 
     QSize sizeHint() const override;
@@ -31,6 +30,8 @@ protected:
     void focusOutEvent(QFocusEvent* event) override;
 
 private:
+    int faceAt(const QPoint& position) const;
+
     int hoveredIndex = -1;
     int pressedIndex = -1;
     bool keyboardFocus = false;

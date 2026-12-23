@@ -105,9 +105,11 @@ foreach ($file in @('atw-launch.exe', 'atw-config.exe', 'minecraft.ico', 'icon-c
 }
 # One icon per accent color for the game window (config/theme.json picks it).
 Copy-Tree (Join-Path $BuildDir 'branding/accents') (Join-Path $OutputDir 'branding/accents')
-# The picture of each Minecraft update, which a public checkout does not have.
-if (Test-Path (Join-Path $BuildDir 'branding/scenes')) {
-    Copy-Tree (Join-Path $BuildDir 'branding/scenes') (Join-Path $OutputDir 'branding/scenes')
+# The pictures of the Minecraft updates and of the shader looks, which a public checkout does not have.
+foreach ($pictures in @('scenes', 'looks')) {
+    if (Test-Path (Join-Path $BuildDir "branding/$pictures")) {
+        Copy-Tree (Join-Path $BuildDir "branding/$pictures") (Join-Path $OutputDir "branding/$pictures")
+    }
 }
 # Size audit (docs/PACKAGE_SIZE.md): neither app uses OpenGL or Qt Quick, so the software
 # OpenGL and D3D shader-compiler DLLs are never loaded, and no OpenSSL DLLs are shipped

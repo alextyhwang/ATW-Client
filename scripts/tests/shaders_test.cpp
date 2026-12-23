@@ -1,0 +1,163 @@
+// Standalone test of src/core/shaders. Build with the repository's Qt/zlib toolchain, res.qrc and the sources of atw_core.
+//   shaders_test SCRATCH            checks in a new folder under SCRATCH, with a made-up Modrinth list; no internet
+#include "../../src/core/shaders/shaderdesk.h"
+
+#include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QTemporaryDir>
+#include <QTextStream>
+
+static int failures = 0;
+#define CHECK(condition) \
+    do { if (!(condition)) { ++failures; QTextStream(stdout) << "FAIL line " << __LINE__ << ": " #condition << Qt::endl; } } while (0)
+
+static QByteArray readAll(const QString& path) { QFile file(path); return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray("<none>"); }
+static void put(const QString& path, const QByteArray& bytes) { QDir().mkpath(QFileInfo(path).path()); QFile file(path); if (file.open(QIODevice::WriteOnly)) file.write(bytes); }
+
+static const QByteArray kProperties =
+    "# profile.LOW = NOT_THIS\n"
+    "profile.MINIMUM=!AO !SHADOW size=512 !program.composite2\n"
+    "profile.LOW=profile.MINIMUM SHADOW \\\n   size=1024\n"
+    "profile.MEDIUM = profile.LOW AO distance:192.0\n"
+    "profile.HIGH=profile.MEDIUM size=2048\n"
+    "screen=<profile> AO\n";
+
+static void profiles() {
+    const auto low = ShaderFiles::profile(kProperties, "LOW"), high = ShaderFiles::profile(kProperties, "HIGH");
+    CHECK(low == (QMap<QString, QString>{{"AO", "false"}, {"SHADOW", "true"}, {"size", "1024"}}));
+    CHECK(high == (QMap<QString, QString>{{"AO", "true"}, {"SHADOW", "true"}, {"size", "2048"}, {"distance", "192.0"}}));
+    CHECK(ShaderFiles::profile(kProperties, "NONE").isEmpty());
+    CHECK(ShaderFiles::profile("profile.A=profile.B X\nprofile.B=profile.A Y\n", "A").size() == 2);      // a circle ends
+}
+
+static void iris(const QString& dir) {
+    const ShaderFiles files("1.21.11", dir);
+    CHECK(files.active().isEmpty() && files.use(QString()) && !QFile::exists(dir + "/config/iris.properties"));
+    CHECK(files.use(QString::fromUtf8("My \xc3\xbc\\pack.zip")) && files.active() == QString::fromUtf8("My \xc3\xbc\\pack.zip"));
+    put(dir + "/config/iris.properties", "#kept\r\ncolorSpace=SRGB\r\nenableShaders=true\r\nshaderPack=\r\n");
+    CHECK(files.active().isEmpty() && files.use("BSL.zip") && files.active() == "BSL.zip");
+    CHECK(readAll(dir + "/config/iris.properties") == "#kept\r\ncolorSpace=SRGB\r\nenableShaders=true\r\nshaderPack=BSL.zip\r\n");
+    CHECK(files.use(QString()) && files.active().isEmpty() && readAll(dir + "/config/iris.properties").contains("shaderPack=BSL.zip"));
+
+    QDir().mkpath(dir + "/shaderpacks/Own pack/shaders");
+    QDir().mkpath(dir + "/shaderpacks/no pack");
+    put(dir + "/shaderpacks/Own pack/shaders/shaders.properties", kProperties);
+    put(dir + "/shaderpacks/zzz.ZIP", "x");
+    put(dir + "/shaderpacks/Own pack.txt", "AO=true\nMINE=3\n");
+    CHECK(files.packs() == (QStringList{"Own pack", "zzz.ZIP"}));
+    CHECK(files.profiles("Own pack") == (QStringList{"LOW", "MEDIUM", "HIGH"}) && files.profiles("zzz.ZIP").isEmpty());
+    CHECK(files.setProfile("Own pack", "LOW") && readAll(dir + "/shaderpacks/Own pack.txt") == "AO=false\nMINE=3\nSHADOW=true\nsize=1024\n");
+    CHECK(!files.setProfile("zzz.ZIP", "LOW") && files.level("Own pack") == -1);
+    files.setLevel("Own pack", 1);
+    files.say("Why");
+    CHECK(files.level("Own pack") == 1 && files.said() == "Why");
+}
+
+static void optifine(const QString& dir) {
+    const ShaderFiles files("1.8.9", dir);
+    put(dir + "/optionsshaders.txt", "#OptiFine\nrenderResMul=2.0\nshaderPack=OFF\n");
+    put(dir + "/optionsof.txt", "ofFogType:3\nofFastRender:true\nofAaLevel:4\nofAfLevel:1\n");
+    CHECK(files.active().isEmpty() && files.renderer() == "opengl");
+    CHECK(files.use("BSL.zip") && files.active() == "BSL.zip" && files.use("Other.zip"));
+    CHECK(readAll(dir + "/optionsof.txt") == "ofFogType:3\nofFastRender:false\nofAaLevel:0\nofAfLevel:1\n");
+    CHECK(files.use(QString()) && files.active().isEmpty() && readAll(dir + "/optionsof.txt") == "ofFogType:3\nofFastRender:true\nofAaLevel:4\nofAfLevel:1\n");
+    CHECK(!QFile::exists(dir + "/atw-optifine-before.properties"));
+}
+
+static void renderer(const QString& dir) {
+    const ShaderFiles files("26.3", dir);
+    CHECK(files.renderer() == "opengl" && ShaderFiles::canChoose("26.2") && !ShaderFiles::canChoose("26.1.2") && !ShaderFiles::canChoose("1.21.11"));
+    put(dir + "/options.txt", "fov:0.0\npreferredGraphicsBackend:\"default\"\nlang:en_us\n");
+    CHECK(files.renderer() == "opengl" && files.setRenderer("vulkan") && files.renderer() == "vulkan");
+    CHECK(readAll(dir + "/options.txt") == "fov:0.0\nlang:en_us\npreferredGraphicsBackend:\"vulkan\"\n");
+}
+
+static void mark(const QString& dir) {
+    const ShaderFiles files("1.21.11", dir);
+    CHECK(files.use("BSL.zip") && files.beforeStart().isEmpty() && files.active() == "BSL.zip");
+    put(ShaderFiles::markFile(dir), "BSL.zip\nBSL\n");
+    CHECK(files.beforeStart().contains("BSL.zip") && files.active().isEmpty() && files.said().contains("while it loaded BSL"));
+    CHECK(!QFile::exists(ShaderFiles::markFile(dir)) && files.beforeStart().isEmpty());
+}
+
+static void list() {
+    CHECK(ShaderLooks::all().size() >= 4);
+    for (const ShaderLook& look : ShaderLooks::all())
+        CHECK(!look.line.isEmpty() && look.line.size() < 60 && look.profiles.size() == 3);
+    QFile file(":/res/shader-looks.json");
+    CHECK(file.open(QIODevice::ReadOnly));
+    const QByteArray good = file.readAll();
+    QByteArray elsewhere = good, path = good;
+    CHECK(ShaderLooks::read(elsewhere.replace("https://cdn.modrinth.com/", "https://example.com/")).isEmpty());
+    CHECK(ShaderLooks::read(path.replace("\"name\": \"BSL_", "\"name\": \"../BSL_")).isEmpty());
+    CHECK(ShaderLooks::ofFile("something.zip") == nullptr);
+}
+
+static void desk(const QString& dir) {
+    GraphicsCard small, amd;
+    small.megabytes = 2000;
+    amd.megabytes = 16000;
+    amd.amd = true;
+    QDir().mkpath(dir + "/shaderpacks/Mine/shaders");
+    put(dir + "/shaderpacks/Mine/shaders/shaders.properties", kProperties);
+    ShaderDesk desk(small);
+    QStringList loads;
+    QObject::connect(&desk, &ShaderDesk::load, [&loads](const QString& pack, bool later) { loads << pack + (later ? "*" : ""); });
+    desk.open("1.21.11", dir, "opengl", QString(), true);
+    CHECK(desk.rows().first().kind == ShaderRow::Kind::Off && desk.rows().first().active && !desk.hasLevels() && desk.offer().button.isEmpty());
+    desk.use("Mine");
+    CHECK(loads == QStringList{"Mine"} && desk.hasLevels() && desk.level() == -1 && !QFile::exists(dir + "/shaderpacks/Mine.txt"));     // own packs keep their settings
+    desk.measured(30);
+    CHECK(desk.offer().action == ShaderOffer::Action::Level && desk.offer().level == 0 && loads.size() == 1);    // asks, changes nothing
+    desk.setLevel(2);
+    desk.measured(30);
+    CHECK(desk.offer().level == 1 && desk.offer().button == "Use Medium");
+    desk.setLevel(0);
+    desk.measured(30);
+    CHECK(desk.offer().action == ShaderOffer::Action::Off && desk.level() == 0);
+    desk.measured(80);
+    CHECK(desk.offer().button.isEmpty());
+    desk.failed("Mine");
+    CHECK(desk.rows().first().active && desk.status().startsWith("Mine does not work here"));
+    desk.use("BSL.zip");    // not there
+    CHECK(loads.size() == 3);
+
+    ShaderDesk other(amd);
+    QStringList renderers;
+    QObject::connect(&other, &ShaderDesk::rendererWanted, [&renderers](const QString& name) { renderers << name; });
+    other.open("26.4.1", dir + "/v", "vulkan", QString(), true);
+    if (ShaderLooks::any("26.4.1", "opengl")) {
+        CHECK(other.offer().action == ShaderOffer::Action::OpenGl && renderers.isEmpty());
+        other.take(ShaderOffer::Action::OpenGl, -1);
+        CHECK(renderers == QStringList{"opengl"} && other.status().contains("next game start") && other.offer().action == ShaderOffer::Action::Vulkan);
+    }
+
+    // 1.8.9 without a look runs on Zink: the first one waits for the next start.
+    ShaderDesk classic(small);
+    QStringList chosen;
+    QObject::connect(&classic, &ShaderDesk::load, [&chosen](const QString& pack, bool later) { chosen << pack + (later ? "*" : ""); });
+    classic.open("1.8.9", dir, "zink", QString(), true);
+    classic.use("Mine");
+    CHECK(chosen == QStringList{"Mine*"} && classic.status().contains("next game start"));
+    classic.open("1.8.9", dir, "opengl", QString(), true);
+    classic.use("Mine");
+    CHECK(chosen.last() == "Mine");
+}
+
+int main(int argc, char* argv[]) {
+    QCoreApplication app(argc, argv);
+    Q_INIT_RESOURCE(res);
+    QTemporaryDir scratch((argc > 1 ? QString::fromLocal8Bit(argv[1]) : QDir::tempPath()) + "/shaders-XXXXXX");
+    profiles();
+    list();
+    iris(scratch.path() + "/iris");
+    optifine(scratch.path() + "/optifine");
+    renderer(scratch.path() + "/renderer");
+    mark(scratch.path() + "/mark");
+    desk(scratch.path() + "/desk");
+    QTextStream(stdout) << (failures ? "FAILED" : "OK") << Qt::endl;
+    return failures ? 1 : 0;
+}

@@ -18,6 +18,7 @@ namespace {
 constexpr int kMinFaceWidth = 92;
 constexpr int kBarHeight = Metrics::TabFaceHeight + Metrics::TabEdge;   // 45 face + 4 edge
 constexpr int kCaptionPx = 24;
+constexpr int kCaptionRoom = 8;
 }
 
 CustomTabBar::CustomTabBar(QWidget* parent) : QTabBar(parent) {
@@ -59,16 +60,36 @@ QRectF CustomTabBar::faceRect(int index) const {
     const int n = count();
     if (index < 0 || index >= n)
         return QRectF();
-    const qreal faceWidth = (width() - Metrics::TabGap * (n - 1)) / qreal(n);
-    const qreal x = index * (faceWidth + Metrics::TabGap);
+    const qreal room = width() - Metrics::TabGap * (n - 1), equal = room / n;
+    const QFontMetricsF metrics(AtwTheme::font(kCaptionPx));
+    qreal all = 0, before = 0, widest = 0;
+    for (int i = 0; i < n; ++i) {
+        const qreal words = metrics.horizontalAdvance(tabText(i));
+        all += words;
+        widest = qMax(widest, words);
+        if (i < index)
+            before += words;
+    }
+    // Equal faces, unless a word would touch the sides of its own. Then each has the same room around its word.
+    const bool even = widest + 2 * kCaptionRoom <= equal;
+    const qreal around = (room - all) / n;
+    const qreal x = index * Metrics::TabGap + (even ? index * equal : before + index * around);
+    const qreal faceWidth = even ? equal : metrics.horizontalAdvance(tabText(index)) + around;
     return QRectF(qRound(x), 0, qRound(x + faceWidth) - qRound(x), Metrics::TabFaceHeight);
+}
+
+int CustomTabBar::faceAt(const QPoint& position) const {
+    for (int i = 0; i < count(); ++i)
+        if (faceRect(i).adjusted(0, 0, 0, Metrics::TabEdge).contains(position))
+            return i;
+    return -1;
 }
 
 bool CustomTabBar::event(QEvent* event) {
     switch (event->type()) {
     case QEvent::HoverMove:
     case QEvent::HoverEnter: {
-        const int index = tabAt(static_cast<QHoverEvent*>(event)->position().toPoint());
+        const int index = faceAt(static_cast<QHoverEvent*>(event)->position().toPoint());
         if (index != hoveredIndex) {
             hoveredIndex = index;
             update();
@@ -86,11 +107,13 @@ bool CustomTabBar::event(QEvent* event) {
 }
 
 void CustomTabBar::mousePressEvent(QMouseEvent* event) {
-    if (event->button() == Qt::LeftButton) {
-        pressedIndex = tabAt(event->position().toPoint());
-        update();
-    }
-    QTabBar::mousePressEvent(event);
+    // Not left to QTabBar, which would go by its own slots.
+    if (event->button() != Qt::LeftButton)
+        return;
+    pressedIndex = faceAt(event->position().toPoint());
+    if (pressedIndex >= 0 && isTabEnabled(pressedIndex))
+        setCurrentIndex(pressedIndex);
+    update();
 }
 
 void CustomTabBar::mouseReleaseEvent(QMouseEvent* event) {

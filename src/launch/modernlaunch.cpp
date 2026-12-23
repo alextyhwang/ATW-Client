@@ -22,6 +22,7 @@
 #include "classarchive.h"
 #include "core/look/scenes.h"
 #include "core/packs/packselection.h"
+#include "core/shaders/shaderfiles.h"
 #include "core/versions/gameversions.h"
 #include "util/fs.h"
 
@@ -184,6 +185,10 @@ bool OfflineLauncher::launchModern(const Account& account) {
     firstOptions(gameDir, config.maxFps);
     setHudCaching(version.hudCaching);
     PackSelection::applyDefault(gameDir);
+    // The game died with a shader pack last time: this start goes without one.
+    const QString shaders = ShaderFiles(version.id, gameDir).beforeStart();
+    if (!shaders.isEmpty())
+        notes << shaders;
 
     const QString natives = FS::combinePaths(files, QStringLiteral("natives"), version.natives);
     QStringList classPath;

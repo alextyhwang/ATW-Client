@@ -34,6 +34,7 @@
 #include "core/versions/versionstore.h"
 #include "core/mods/weavemods.h"
 #include "core/packs/packservice.h"
+#include "core/shaders/shaderservice.h"
 #include "launch/classarchive.h"
 #include "launch/closefade.h"
 #include "launch/launchshow.h"
@@ -613,9 +614,11 @@ int runAccountStoreSelfTest() {
 }
 
 int main(int argc, char *argv[]) {
-    // The game's Packs page. No window, so none of what follows.
+    // The game's Packs and Shaders pages. No window, so none of what follows.
     if (argc > 1 && qstrcmp(argv[1], "--packs") == 0)
         return PackService::run(argc, argv);
+    if (argc > 1 && qstrcmp(argv[1], "--shaders") == 0)
+        return ShaderService::run(argc, argv);
     if (argc > 2 && (qstrcmp(argv[1], "--install") == 0 || qstrcmp(argv[1], "--remove") == 0))
         return changeVersions(argc, argv);
     if (argc > 2 && qstrcmp(argv[1], "--archive") == 0)

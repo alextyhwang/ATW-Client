@@ -118,6 +118,18 @@ set(ATW_CORE_SOURCES
         src/util/javahost.h
         src/core/versions/versiongroups.cpp
         src/core/versions/versiongroups.h
+        src/core/shaders/graphicscard.cpp
+        src/core/shaders/graphicscard.h
+        src/core/shaders/shaderdesk.cpp
+        src/core/shaders/shaderdesk.h
+        src/core/shaders/shaderfiles.cpp
+        src/core/shaders/shaderfiles.h
+        src/core/shaders/shaderlooks.cpp
+        src/core/shaders/shaderlooks.h
+        src/core/shaders/shaderservice.cpp
+        src/core/shaders/shaderservice.h
+        src/util/lineservice.cpp
+        src/util/lineservice.h
         src/core/look/scenes.cpp
         src/core/look/scenes.h
         src/launch/offlinelauncher.h
@@ -211,6 +223,10 @@ set(ATW_WIDGET_UI_SOURCES
         src/gui/pages/packspage.h
         src/gui/pages/packlist.cpp
         src/gui/pages/packlist.h
+        src/gui/pages/shaderspage.cpp
+        src/gui/pages/shaderspage.h
+        src/gui/widgets/shadertiles.cpp
+        src/gui/widgets/shadertiles.h
         src/gui/pages/skinpage.cpp
         src/gui/pages/skinpage.h
         src/gui/widgets/playerview.cpp
@@ -526,6 +542,10 @@ file(COPY ${CMAKE_SOURCE_DIR}/res/branding/accents DESTINATION ${CMAKE_BINARY_DI
 # One picture for each Minecraft update; not in the public repository, like the menu pictures.
 if (EXISTS "${CMAKE_SOURCE_DIR}/res/menu/scenes")
     file(COPY ${CMAKE_SOURCE_DIR}/res/menu/scenes DESTINATION ${CMAKE_BINARY_DIR}/branding)
+endif ()
+# One picture for each shader look, likewise.
+if (EXISTS "${CMAKE_SOURCE_DIR}/res/menu/looks")
+    file(COPY ${CMAKE_SOURCE_DIR}/res/menu/looks DESTINATION ${CMAKE_BINARY_DIR}/branding)
 endif ()
 configure_file(${CMAKE_SOURCE_DIR}/res/branding/atw.icns ${CMAKE_BINARY_DIR}/branding/atw.icns COPYONLY)
 
