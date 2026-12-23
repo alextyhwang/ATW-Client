@@ -446,8 +446,13 @@ void VersionInstaller::complete() {
     // Once more over everything, before anybody is told that the version can start.
     disk->look();
     const Plan left = disk->plan(id);
+#ifdef Q_OS_WIN
+    const QString maybe = QStringLiteral(" A virus scanner may have taken them.");
+#else
+    const QString maybe;
+#endif
     if (!left.files.isEmpty() || !left.folders.isEmpty() || !left.jars.isEmpty() || !left.objects.isEmpty() || !left.copies.isEmpty() || !left.links.isEmpty())
-        return fail(QStringLiteral("Some files of Minecraft %1 disappeared while it was being prepared. Try again. A virus scanner may have taken them.").arg(id));
+        return fail(QStringLiteral("Some files of Minecraft %1 disappeared while it was being prepared. Try again.").arg(id) + maybe);
     const QString mark = GameVersions::mark(version);
     QSaveFile file(mark);
     if (!QDir().mkpath(QFileInfo(mark).path()) || !file.open(QIODevice::WriteOnly) || file.write(version.pin) != version.pin.size() || !file.commit())
