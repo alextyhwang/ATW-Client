@@ -47,6 +47,8 @@ QString FS::getMinecraftDirectory() { return root + "/data/home"; }
 
 static QByteArray get(const QString& path) { QFile f(path); return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray("(none)"); }
 static void put(const QString& path, const QByteArray& data) { QDir().mkpath(QFileInfo(path).path()); QFile f(path); f.open(QIODevice::WriteOnly); f.write(data); }
+static const QByteArray kSpeed = "a speed mod";
+static QByteArray sha512(const QByteArray& data) { return QCryptographicHash::hash(data, QCryptographicHash::Sha512).toHex(); }
 static QByteArray sha1(const QByteArray& data) { return QCryptographicHash::hash(data, QCryptographicHash::Sha1).toHex(); }
 
 // What com.atw.start.Setup does, as far as a test can see it.
@@ -160,6 +162,7 @@ struct World {
                               QJsonObject{{"to", "data/lunar/offline/multiver/named.jar"}, {"file", second}, {"brand", true}, {"patch", false}, {"made", QString::fromLatin1(sha1(madeName))}, {"size", madeName.size()}}};
         shop.add(classic);
         shop.add(shared);
+        shop.files[sha512(kSpeed)] = kSpeed;
         shop.add("only 3.0 plays this");
         put(root + "/versions/files.json", QJsonDocument(QJsonObject{{"format", 1}, {"server", ""}, {"mirror", QString("http://127.0.0.1:%1/").arg(shop.serverPort())}, {"files", files}, {"folders", folders}, {"jars", jars},
             {"objects", QJsonArray{object(classic, 3), object(shared, 3), object("only 3.0 plays this", 2)}}, {"keep", QJsonArray{"data/home/lib/kept.jar"}},
@@ -242,6 +245,7 @@ static void installsAndShares(World& world) {
     SAME(get(root + "/runtime/java-9/from0"), QByteArray("java archive strip1"));
     CHECK(QFileInfo::exists(root + "/runtime/java-9/bin/ATW Client.exe") && !QFileInfo::exists(root + "/runtime/java-9/bin/.atw-game-host.tmp.exe"));
     SAME(get(root + "/data/games/2.0/resourcepacks/A pack.zip"), QByteArray("pack"));
+    SAME(get(root + "/data/games/2.0/mods/speed.jar"), kSpeed);
     // What 1.8.9 has is not downloaded, and stays as it was.
     CHECK(!world.shop.asked.contains(sha1(world.classic)) && !world.shop.asked.contains(sha1("same picture")) && !world.shop.asked.contains(sha1("library of 1.8.9")));
     SAME(get(root + '/' + VersionFiles::Disk::object(sha1(world.classic))), world.classic);
@@ -335,7 +339,8 @@ static void goesOnAfterAStop(World& world, bool ranges) {
     pause(300);
     CHECK(store.missingBytes("2.0") < world.big.size());
     SAME(install(store, "2.0"), QString());
-    CHECK(get(lunar("offline/multiver/two.jar")) == world.big && !world.shop.asked.contains(sha1("common")));
+    CHECK(get(lunar("offline/multiver/two.jar")) == world.big);
+    SAME(world.shop.asked.value(sha1("common")), 0);
     SAME(world.shop.partly, ranges ? 1 : 0);
     CHECK(ranges == (world.shop.sent < world.big.size()));
     CHECK(tree("data/lunar/atw-store/parts").isEmpty());
@@ -355,8 +360,12 @@ static void doesNotTrustTheServer(World& world) {
     VersionStore store;
     world.shop.gone = sha1(world.name);
     CHECK(install(store, "2.0").contains("404"));
-    world.shop.gone.clear();
-    SAME(install(store, "2.0"), QString());
+    // Without a speed mod the version is here all the same. The start asks for it again.
+    world.fresh();
+    world.shop.gone = sha512(kSpeed);
+    VersionStore other;
+    SAME(install(other, "2.0"), QString());
+    CHECK(!QFileInfo::exists(root + "/data/games/2.0/mods/speed.jar"));
 }
 
 static void saysThatThereIsNoInternet(World& world) {
@@ -436,7 +445,9 @@ int main(int argc, char* argv[]) {
     QJsonArray versions;
     for (const char* id : {"2.0", "3.0"})
         versions << QJsonObject{{"id", id}, {"java", "runtime/java-9"}, {"natives", "n"}, {"ui", "page"}, {"mainClass", "Main"}, {"packFormat", 1}, {"pin", QString("pin of ") + id},
-                                {"classPath", QJsonArray{"common.jar"}}, {"mods", QJsonArray{"ATW.jar"}}, {"speed", QJsonArray()}};
+                                {"classPath", QJsonArray{"common.jar"}}, {"mods", QJsonArray{"ATW.jar"}},
+                                {"speed", id == QByteArray("2.0") ? QJsonArray{QJsonObject{{"id", "speed"}, {"name", "Speed"}, {"file", "speed.jar"}, {"url", "https://cdn.modrinth.com/x"},
+                                                                                           {"sha512", QString::fromLatin1(sha512(kSpeed))}, {"size", kSpeed.size()}}} : QJsonArray()}};
     put(root + "/versions/catalog.json", QJsonDocument(QJsonObject{{"format", 2}, {"versions", versions}}).toJson());
     World world;
     CHECK(world.shop.listen(QHostAddress::LocalHost));

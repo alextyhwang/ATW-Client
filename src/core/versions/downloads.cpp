@@ -86,6 +86,8 @@ void Downloads::get(Item item) {
     request.setRawHeader("User-Agent", "Mozilla/5.0");
     // Without this Qt asks for packed files and unpacks them, and the count of bytes would be off.
     request.setRawHeader("Accept-Encoding", "identity");
+    // Without encryption Qt would hold files back on the first connection until it knows whether the server can do HTTP/2.
+    request.setAttribute(QNetworkRequest::Http2AllowedAttribute, request.url().scheme() == QLatin1String("https"));
     QHttp2Configuration http2;
     http2.setSessionReceiveWindowSize(128 * 1024 * 1024);
     http2.setStreamReceiveWindowSize(16 * 1024 * 1024);
@@ -135,7 +137,7 @@ void Downloads::read(QNetworkReply* reply) {
         return;
     lastByte = run.lastByte = time.elapsed();
     lost = 0;
-    any = true;
+    answered.insert(reply->url().host());
     if (!run.file) {
         moving += reply->bytesAvailable() - run.bytes;
         run.bytes = reply->bytesAvailable();
@@ -221,10 +223,14 @@ void Downloads::ended(QNetworkReply* reply) {
         return next();
     }
     // No answer: the connection is gone, or was never there.
+    if (item.optional && ++item.tries >= kTries) {
+        emit skipped(item.hash);
+        return next();
+    }
     lost++;
     const qint64 silent = time.elapsed() - lastByte;
-    if (silent > patience || (!any && lost >= 4 && silent > qMin(patience, 6000)))
-        return giveUp(reply->error() == QNetworkReply::SslHandshakeFailedError ? Problem::Clock : Problem::Offline, host, 0);
+    if (silent > patience || (answered.isEmpty() && lost >= 4 && silent > qMin(patience, 6000)))
+        return giveUp(reply->error() == QNetworkReply::SslHandshakeFailedError ? Problem::Clock : answered.isEmpty() || answered.contains(host) ? Problem::Offline : Problem::Server, host, 0);
     retry(item, qMin(4000, 300 * lost));
     next();
 }

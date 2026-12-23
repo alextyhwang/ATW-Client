@@ -6,6 +6,7 @@
 #include <QProcess>
 #include <QSaveFile>
 #include <QStorageInfo>
+#include <QThread>
 #include <QUuid>
 
 #include <algorithm>
@@ -494,6 +495,8 @@ void VersionInstaller::refused(Downloads::Problem problem, const QString& host, 
     case Downloads::Problem::Clock:
         return fail(QStringLiteral("A safe connection was not possible. Check that the date and time of your computer are right."));
     case Downloads::Problem::Server:
+        if (status == 0)
+            return fail(QStringLiteral("%1 does not answer right now. What has arrived is kept. Try again later.").arg(owner(host)));
         return fail(QStringLiteral("%1 does not give out a file right now (error %2). Try again later. If that does not help, get the newest ATW Client.").arg(owner(host)).arg(status));
     case Downloads::Problem::Damaged:
         return fail(QStringLiteral("A file from %1 keeps arriving damaged. Try again later.").arg(QString(owner(host)).replace(0, 1, owner(host).left(1).toLower())));

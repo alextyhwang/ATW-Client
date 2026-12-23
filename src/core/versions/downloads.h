@@ -12,6 +12,7 @@
 #include <QHash>
 #include <QNetworkAccessManager>
 #include <QObject>
+#include <QSet>
 #include <QSharedPointer>
 #include <QTimer>
 #include <QVector>
@@ -53,6 +54,7 @@ signals:
     // data is empty for a large one, whose part is complete and checked. A small one still has to be checked.
     void arrived(const QByteArray& hash, const QByteArray& data);
     void skipped(const QByteArray& hash);       // an optional one
+    // status is 0 for a server that never answered while others did.
     void failed(Downloads::Problem problem, const QString& host, int status);
 
 private:
@@ -78,12 +80,13 @@ private:
     QHash<QNetworkReply*, Running> running;
     QVector<QNetworkAccessManager*> networks;
     int turn = 0;
+    QSet<QString> answered;     // servers something came from
     QTimer clock;
     QElapsedTimer time;
     qint64 done = 0, moving = 0, lastByte = 0;
     int lost = 0;           // connections in a row that ended without an answer
     int patience = 40000;
-    bool any = false, stopped = true;
+    bool stopped = true;
 };
 
 #endif // ATW_CORE_VERSIONS_DOWNLOADS_H
