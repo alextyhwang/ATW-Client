@@ -49,7 +49,8 @@ public final class Diorama {
     private static final String NAME = "core/diorama";
     private final Sheet numbers;
     private final float[] frame = new float[12];
-    private Boolean works;
+    /** One answer for both maps, so a computer without support reads about it once. */
+    private static Boolean works;
 
     public Diorama(String map) {
         //#if MC >= 11700
@@ -60,21 +61,33 @@ public final class Diorama {
     }
 
     /** Asks once. The reason why not is in the log. */
-    public boolean ready() {
+    public static boolean ready() {
         if (works == null) {
             try {
                 works = prepare();
-                if (!works) Atw.log("The 3D map's shader does not work here, so the map is flat");
+                if (!works) broken("it did not compile");
             } catch (Throwable error) {
-                works = false;
-                Atw.log("The 3D map's shader does not work here, so the map is flat: " + error);
+                broken(error);
             }
         }
         return works;
     }
 
+    private static void broken(Object why) {
+        works = false;
+        Atw.log("The 3D map does not work here, so the map is flat: " + why);
+    }
+
     /** The shape holds places on the ring as texture coordinates, in texels. */
     public void draw(Canvas canvas, Batch shape, TerrainCache cache, MapProjection view, double x, double feet, double z, float partial, double sin, double cos) {
+        try {
+            send(canvas, shape, cache, view, x, feet, z, partial, sin, cos);
+        } catch (RuntimeException | LinkageError error) {
+            broken(error);
+        }
+    }
+
+    private void send(Canvas canvas, Batch shape, TerrainCache cache, MapProjection view, double x, double feet, double z, float partial, double sin, double cos) {
         //#if MC >= 11700
         cache.look(view, x, feet, z, partial, sin, cos, frame);
         for (int i = 0; i < frame.length; i++) {

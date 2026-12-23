@@ -122,7 +122,7 @@ public final class Minimap {
         look(me);
         int which = big ? BIG : SMALL;
         TerrainCache cache = cache(which);
-        angled = c.map3d && shaders[which].ready();
+        angled = c.map3d && Diorama.ready();
         cache.setDiorama(angled);
         long start = System.nanoTime();
         int indoors = angled ? TerrainCache.indoors(land, x, y, z) : Ground.NONE;
@@ -200,7 +200,7 @@ public final class Minimap {
         pen.flush();
         MapProjection view = MapProjection.FLAT;
         if (cache.canDraw()) {
-            if (shaders[big ? BIG : SMALL].ready()) {
+            if (Diorama.ready()) {
                 if (c.map3d) view = big ? MapProjection.EXPANDED : MapProjection.CORNER;
                 place(cache, view, x, y, radius, round, at, sin, cos, blocks);
                 shaders[big ? BIG : SMALL].draw(canvas, ground, cache, view, at.x, at.y, at.z, partial, sin, cos);
