@@ -5,6 +5,8 @@ extern "C" {
 #endif
 __asm__(".symver hypot,hypot@GLIBC_2.2.5");
 __asm__(".symver hypotf,hypotf@GLIBC_2.2.5");
+// The same for std::condition_variable::wait, which GCC 12's library gave a new version; Red Hat 9 has GCC 11's.
+__asm__(".symver _ZNSt18condition_variable4waitERSt11unique_lockISt5mutexE,_ZNSt18condition_variable4waitERSt11unique_lockISt5mutexE@GLIBCXX_3.4.11");
 #ifdef __cplusplus
 }
 #endif

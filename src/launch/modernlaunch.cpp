@@ -188,6 +188,7 @@ bool OfflineLauncher::launchModern(const Account& account) {
         emit error(problem);
         return false;
     }
+    FS::linkMinecraftFolder();
     firstOptions(gameDir, config.maxFps);
     setHudCaching(version.hudCaching);
     PackSelection::applyDefault(gameDir);

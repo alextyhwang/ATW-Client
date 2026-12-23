@@ -3,8 +3,8 @@
 python scripts/create_linux_package.py OUT --base WINDOWS_PACKAGE --programs BUILD --qt QT --libraries DIR --java JAVA.tar.gz --natives CLIENT_NATIVES.zip [--mods DIR] [--archive]
 
 1.8.9 with its Lunar build, mods, settings and packs comes from --base, a package made by create_portable_bundle.ps1; nothing is written there.
---programs has atw-launch and atw-config from a Linux build. --qt is Qt's own Linux build, and --libraries the small X11 libraries Qt needs that
-not every distribution has (SMALL below). --java is Azul's Java 17, --natives Lunar's client-natives-linux-x86-v1_8.zip. --mods has jars that take the
+--programs has atw-launch and atw-config from a Linux build. --qt is Qt's own Linux build, and --libraries the small libraries Qt needs that
+not every distribution has (SMALL below), from Ubuntu 22.04 and each with "patchelf --set-rpath '$ORIGIN'", because they need one another. xrandr lies there as well, with '$ORIGIN/../lib'. --java is Azul's Java 17, --natives Lunar's client-natives-linux-x86-v1_8.zip. --mods has jars that take the
 place of those with the same module name in the base. Runs on any system. Then scripts/versions/package.py writes the other versions into it.
 --archive also makes OUT.tar.gz, with the programs marked as programs, which a Windows disk cannot remember.
 """
@@ -27,11 +27,14 @@ PLUGINS = ["platforms/libqxcb.so", "platforms/libqwayland-generic.so", "platform
            "platforminputcontexts/libcomposeplatforminputcontextplugin.so", "platforminputcontexts/libibusplatforminputcontextplugin.so",
            "wayland-shell-integration/libxdg-shell.so", "wayland-graphics-integration-client/libqt-plugin-wayland-egl.so"]
 SMALL = ["libxcb-cursor.so.0", "libxcb-icccm.so.4", "libxcb-image.so.0", "libxcb-keysyms.so.1", "libxcb-randr.so.0", "libxcb-render.so.0", "libxcb-render-util.so.0", "libxcb-shape.so.0",
-         "libxcb-shm.so.0", "libxcb-sync.so.1", "libxcb-util.so.1", "libxcb-xfixes.so.0", "libxcb-xinerama.so.0", "libxcb-xkb.so.1", "libxkbcommon.so.0", "libxkbcommon-x11.so.0"]
+         "libxcb-shm.so.0", "libxcb-sync.so.1", "libxcb-util.so.1", "libxcb-xfixes.so.0", "libxcb-xinerama.so.0", "libxcb-xkb.so.1", "libxkbcommon.so.0", "libxkbcommon-x11.so.0",
+         "libgssapi_krb5.so.2", "libkrb5.so.3", "libk5crypto.so.3", "libkrb5support.so.0", "libcom_err.so.2", "libkeyutils.so.1", "libXrandr.so.2", "libXrender.so.1"]
 # What only Windows can use, what belongs to one computer, and anything that could hold a sign-in.
 LEFT_OUT = ("cache", "logs", "crash-reports", "natives")
 SECRET = ("account.dat", "accounts.json", "launcher_lc_msa.json", "launcher_accounts.json", "unlock.dat", "unlock.key")
-PROGRAMS = ("atw-launch", "atw-config", "runtime/java/bin/", "runtime/java/lib/jexec", "runtime/java/lib/jspawnhelper")
+# LWJGL 2 of 1.8.9 asks this program which screens there are, and ends the game without it. The system's own comes first (offlinelauncher.cpp).
+TOOLS = ["xrandr"]
+PROGRAMS = ("atw-launch", "atw-config", "tools/", "runtime/java/bin/", "runtime/java/lib/jexec", "runtime/java/lib/jspawnhelper")
 
 
 def copy(source, target):
@@ -125,7 +128,12 @@ def main():
         for name in PLUGINS:
             copy(options.qt / "plugins" / name, out / "plugins" / name)
         for name in SMALL:
-            copy((options.libraries / name).resolve(), out / "lib" / name)
+            library = (options.libraries / name).resolve()
+            if b"$ORIGIN" not in library.read_bytes():
+                raise SystemExit(f"{name} would look for its neighbors in the system only. Run patchelf --set-rpath '$ORIGIN' on it")
+            copy(library, out / "lib" / name)
+        for name in TOOLS:
+            copy(options.libraries / name, out / "tools" / name)
         (out / "qt.conf").write_text("[Paths]\nPrefix=.\nLibraries=lib\nPlugins=plugins\n", "ascii", newline="\n")
 
         java(options.java, out / "runtime/java")
@@ -135,6 +143,9 @@ def main():
         if not zipfile.is_zipfile(options.natives):
             raise SystemExit("Not a ZIP: " + str(options.natives))
         copy(options.natives, multiver / "client-natives-linux-x86-v1_8.zip")
+        jna = next((out / "data/home/AppData/Roaming/.minecraft/libraries/net/java/dev/jna/jna").glob("4.*/jna-4.*.jar"))
+        (out / "lib/jna").mkdir()
+        (out / "lib/jna/libjnidispatch.so").write_bytes(zipfile.ZipFile(jna).read("com/sun/jna/linux-x86-64/libjnidispatch.so"))
         for folder in ("branding", "agents (DON'T TOUCH)", "libs (DON'T TOUCH)"):
             tree(base / folder, out / folder)
         copy(HERE.parent / "res/branding/accents/blue.png", out / "branding/atw.png")

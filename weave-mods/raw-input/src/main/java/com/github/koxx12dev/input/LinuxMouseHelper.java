@@ -8,6 +8,7 @@ public final class LinuxMouseHelper extends MouseHelper {
     private static final int PATIENCE = 20;
     private final LinuxRawMotion motion;
     private int silent;
+    private boolean told;
 
     LinuxMouseHelper(LinuxRawMotion motion) { this.motion = motion; }
 
@@ -18,7 +19,7 @@ public final class LinuxMouseHelper extends MouseHelper {
             if (motion.start()) return new LinuxMouseHelper(motion);
             System.out.println("[RawInput] This display has no raw mouse movement; Minecraft reads the mouse.");
         } catch (RuntimeException | LinkageError unavailable) {
-            System.out.println("[RawInput] Raw mouse movement is not available: " + unavailable.getClass().getSimpleName());
+            System.out.println("[RawInput] Raw mouse movement is not available: " + unavailable);
         }
         return before;
     }
@@ -43,6 +44,8 @@ public final class LinuxMouseHelper extends MouseHelper {
         if (across != 0 || down != 0) silent = 0;
         else if ((deltaX != 0 || deltaY != 0) && ++silent > PATIENCE) return;
         if (!motion.moved()) return;
+        if (!told) System.out.println("[RawInput] Reading raw mouse movement.");
+        told = true;
         deltaX = across;
         deltaY = -down;
     }

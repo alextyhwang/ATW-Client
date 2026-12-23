@@ -741,7 +741,12 @@ bool OfflineLauncher::launch() {
     QStringList args{
          "--add-modules", "jdk.naming.dns",
          "--add-exports", "jdk.naming.dns/com.sun.jndi.dns=java.naming",
+#ifdef Q_OS_LINUX
+         // Lunar does not let JNA unpack its own part, and Lunar's archive for Linux leaves it out.
+         "-Djna.boot.library.path=" + nativesFile + QDir::listSeparator() + FS::combinePaths(FS::getPackageRoot(), QStringLiteral("lib/jna")),
+#else
          "-Djna.boot.library.path=" + nativesFile,
+#endif
          "-Dlog4j2.formatMsgNoLookups=true",
          "--add-opens", "java.base/java.io=ALL-UNNAMED",
          "-XX:+UseStringDeduplication",
@@ -865,6 +870,7 @@ bool OfflineLauncher::launch() {
         }
     }
     args << "-Duser.home=" + portableHome << "-Djava.io.tmpdir=" + portableTemp;
+    FS::linkMinecraftFolder();
 #endif
     if (!offlineMode)
         loadActiveAccount(accessToken, username, uuid, userProperties);
@@ -947,6 +953,10 @@ bool OfflineLauncher::launch() {
 #endif
 #endif
 
+#ifdef Q_OS_LINUX
+    // LWJGL 2 runs xrandr to learn about the screens. Where the system has none, ours is found last.
+    env.insert("PATH", env.value("PATH", "/usr/local/bin:/usr/bin:/bin") + QLatin1Char(':') + FS::combinePaths(FS::getPackageRoot(), QStringLiteral("tools")));
+#endif
     process->setProcessEnvironment(env);
 
     process->setStandardOutputFile(FS::combinePaths(logsDir, "renderer.log"), QIODevice::Truncate);
