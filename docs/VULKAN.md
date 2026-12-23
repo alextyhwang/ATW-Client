@@ -88,6 +88,14 @@ describe model eligibility and visual checks. [Render Boost](../weave-mods/atw-r
 lists the diagnostic switches. The [lab probe](../scripts/vulkan/lunar/Probe.java)
 checks the full workload each frame and stays out of the release.
 
+### Shaders
+
+OptiFine's shaders do not draw through Zink 26.3.2: Mesa answers every one of OptiFine's framebuffers with "Unsupported" (36061), and the world is
+missing or black with each pack tried (December 2026). So while a shader pack is chosen in `optionsshaders.txt`, `atw-launch` leaves the Zink variables out and
+sets `ATW_DRIVER_OPENGL=1`. ATW Rebrand then loads `System32\opengl32.dll` before Minecraft starts. Windows gives LWJGL the library that is already
+loaded, so Mesa's files stay where they are and are not used. Overlay and Render Boost go by `GALLIUM_DRIVER` and take their ordinary
+OpenGL paths. Without a pack the start is the same as before. See [the Shaders page](VERSIONS.md#shaders).
+
 ### Standard launcher verification
 
 On December 21, 2026 a disposable copy of the full Windows package ran
