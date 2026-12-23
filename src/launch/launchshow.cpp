@@ -26,6 +26,7 @@
 #include "gui/style/accent.h"
 #include "gui/style/atwtheme.h"
 #include "launch/offlinelauncher.h"
+#include "core/look/scenes.h"
 #include "util/fs.h"
 #include "util/uisounds.h"
 
@@ -117,6 +118,9 @@ float coverage(float at, float from, float to, float deviation) {
     auto normal = [](float z) { return .5f * std::erfc(-z / 1.41421356f); };
     return normal((at - from) / deviation) - normal((at - to) / deviation);
 }
+
+// When the launcher's picture has given way to the loading screen.
+constexpr double kSceneStays = 520, kSceneGone = 1080;
 
 double number(const char* name) {
     QFile file(LaunchShow::file(name));
@@ -246,6 +250,7 @@ LaunchShow::LaunchShow(const QRect& area, const Origin& start, const QString& ga
     from = real(origin.frame);
     button = real(origin.button);
     icon = origin.button.isEmpty();
+    ownScene = !icon && Scenes::file(gameVersion, Scenes::Kind::Tall) != Scenes::file(gameVersion, Scenes::Kind::Home);
     calm = reducedMotion();
     s = std::max(.35f, std::min(game.width() / 1440.f, game.height() / 810.f));
     message = QStringLiteral("Starting Minecraft");
@@ -257,7 +262,7 @@ LaunchShow::LaunchShow(const QRect& area, const Origin& start, const QString& ga
     const QSize size = game.size();
     const float titleWidth = 400 * s, scale = s;
     AtwTheme::accent();
-    pending = std::async(std::launch::async, [size, titleWidth, scale]() { return paintArt(size, titleWidth, scale); });
+    pending = std::async(std::launch::async, [gameVersion, size, titleWidth, scale]() { return paintArt(gameVersion, size, titleWidth, scale); });
     plan();
 #ifdef Q_OS_WIN
     // Qt would add the program's own name to the title.
@@ -299,7 +304,7 @@ QVector<LaunchShow::Block> LaunchShow::title(float centerX, float top, float wid
     return lay("ATW CLIENT", std::round(centerX - across / 2), std::round(top), cell, gap, kWord * gap);
 }
 
-LaunchShow::Art LaunchShow::paintArt(QSize size, float titleWidth, float s) {
+LaunchShow::Art LaunchShow::paintArt(const QString& gameVersion, QSize size, float titleWidth, float s) {
     auto cover = [size](const QString& path) {
         QImage image = QImage(path).convertToFormat(QImage::Format_RGB32);
         if (image.isNull()) {
@@ -313,9 +318,8 @@ LaunchShow::Art LaunchShow::paintArt(QSize size, float titleWidth, float s) {
         return image.copy((scaled.width() - size.width()) / 2, (scaled.height() - size.height()) / 2, size.width(), size.height());
     };
     Art art;
-    const QString own = FS::combinePaths(FS::getPackageRoot(), QStringLiteral("config/background.png"));
-    art.home = cover(QFile::exists(own) ? own : QStringLiteral(":/res/menu/home.jpg"));
-    art.loading = cover(QStringLiteral(":/res/menu/loading.jpg"));
+    art.home = cover(Scenes::file(gameVersion, Scenes::Kind::Home));
+    art.loading = cover(Scenes::file(gameVersion, Scenes::Kind::Loading));
 
     // The finished title with its soft shadow, as Wordmark.java bakes it.
     const float width = std::round(titleWidth);
@@ -664,19 +668,45 @@ void LaunchShow::paintEvent(QPaintEvent* event) {
     paintBlocks(painter, t);
 }
 
+// The picture behind the launcher, always as large as the growing window needs it, so it ends as the menu's.
+bool LaunchShow::paintScene(QPainter& painter) const {
+    // A portrait picture of its own stays until the loading screen has faded in over it.
+    const QImage& picture = ownScene || art.home.isNull() ? origin.scene : art.home;
+    if (picture.isNull())
+        return false;
+    QRectF part(QPointF(), QSizeF(shape.size()).scaled(picture.size(), Qt::KeepAspectRatio));
+    part.moveCenter(QRectF(picture.rect()).center());
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+    painter.drawImage(QRectF(shape), picture, part);
+    return true;
+}
+
 // The launcher's own rows fade out from the bottom up while its window grows.
 void LaunchShow::paintLauncher(QPainter& painter, double t) {
-    if (t > 330 && !icon)
+    if (t > kSceneGone)
         return;
     if (icon) {
         painter.fillRect(shape, QColor(0x25, 0x25, 0x26));
+        paintScene(painter);
         return;
     }
     const float k = float(from.width() / origin.frame.width());
     const QRectF frame = from;
-    painter.fillRect(shape, QColor(0x34, 0x34, 0x35));
-    painter.fillRect(QRectF(shape.x(), shape.y(), shape.width(), frame.y() + 160 * k - shape.y()), QColor(0x25, 0x25, 0x26));
-    if (origin.panel.isNull())
+    if (paintScene(painter)) {
+        // As WindowFrame shades it.
+        const int left = qRound(255 * (1 - out(t, 110, 260)));
+        if (left > 0) {
+            QLinearGradient shade(QRectF(shape).topLeft(), QRectF(shape).bottomLeft());
+            shade.setColorAt(0, QColor(10, 11, 18, 120 * left / 255));
+            shade.setColorAt(0.22, QColor(10, 11, 18, 40 * left / 255));
+            shade.setColorAt(1, QColor(10, 11, 18, 110 * left / 255));
+            painter.fillRect(shape, shade);
+        }
+    } else {
+        painter.fillRect(shape, QColor(0x34, 0x34, 0x35));
+        painter.fillRect(QRectF(shape.x(), shape.y(), shape.width(), frame.y() + 160 * k - shape.y()), QColor(0x25, 0x25, 0x26));
+    }
+    if (origin.panel.isNull() || t > 330)
         return;
     const double pixels = origin.panel.width() / frame.width();
     const float bands[][2] = {{280, float(frame.height() / k)}, {198, 280}, {0, 100}};
@@ -691,7 +721,9 @@ void LaunchShow::paintLauncher(QPainter& painter, double t) {
 }
 
 void LaunchShow::paintWorld(QPainter& painter, double t, const QRegion& dirty) {
-    const double solid = out(t, icon ? 60 : 150, icon ? 60 : 140), scene = out(t, icon ? 90 : 260, 420);
+    // Over a picture the loading screen fades in late, so the picture is seen growing.
+    const bool plain = origin.scene.isNull() && !icon;
+    const double solid = plain ? out(t, 150, 140) : 1, scene = plain ? out(t, 260, 420) : inOut(t, icon ? 200 : kSceneStays, calm ? 200 : kSceneGone - kSceneStays);
     {
         QPainter baked(&world);
         for (Tile& tile : tiles)
@@ -701,8 +733,10 @@ void LaunchShow::paintWorld(QPainter& painter, double t, const QRegion& dirty) {
             }
     }
     if (scene < 1) {
-        painter.setOpacity(solid);
-        painter.fillRect(shape, QColor(0x25, 0x25, 0x26));
+        if (plain) {
+            painter.setOpacity(solid);
+            painter.fillRect(shape, QColor(0x25, 0x25, 0x26));
+        }
         painter.setOpacity(solid * scene);
     }
     for (const QRect& r : dirty)

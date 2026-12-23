@@ -105,6 +105,10 @@ foreach ($file in @('atw-launch.exe', 'atw-config.exe', 'minecraft.ico', 'icon-c
 }
 # One icon per accent color for the game window (config/theme.json picks it).
 Copy-Tree (Join-Path $BuildDir 'branding/accents') (Join-Path $OutputDir 'branding/accents')
+# The picture of each Minecraft update, which a public checkout does not have.
+if (Test-Path (Join-Path $BuildDir 'branding/scenes')) {
+    Copy-Tree (Join-Path $BuildDir 'branding/scenes') (Join-Path $OutputDir 'branding/scenes')
+}
 # Size audit (docs/PACKAGE_SIZE.md): neither app uses OpenGL or Qt Quick, so the software
 # OpenGL and D3D shader-compiler DLLs are never loaded, and no OpenSSL DLLs are shipped
 # for the OpenSSL TLS plugin to use; Windows' own TLS (schannel) handles sign-in.

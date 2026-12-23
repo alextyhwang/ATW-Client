@@ -110,6 +110,8 @@ set(ATW_CORE_SOURCES
         src/core/versions/versionstore.h
         src/core/versions/versiongroups.cpp
         src/core/versions/versiongroups.h
+        src/core/look/scenes.cpp
+        src/core/look/scenes.h
         src/launch/offlinelauncher.h
         src/launch/launcher.h
         src/launch/launcher.cpp
@@ -509,6 +511,10 @@ file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/branding")
 # Default app icon, plus one per accent for the running game's window or Dock icon.
 configure_file(${CMAKE_SOURCE_DIR}/res/branding/accents/blue.png ${CMAKE_BINARY_DIR}/branding/atw.png COPYONLY)
 file(COPY ${CMAKE_SOURCE_DIR}/res/branding/accents DESTINATION ${CMAKE_BINARY_DIR}/branding)
+# One picture for each Minecraft update; not in the public repository, like the menu pictures.
+if (EXISTS "${CMAKE_SOURCE_DIR}/res/menu/scenes")
+    file(COPY ${CMAKE_SOURCE_DIR}/res/menu/scenes DESTINATION ${CMAKE_BINARY_DIR}/branding)
+endif ()
 configure_file(${CMAKE_SOURCE_DIR}/res/branding/atw.icns ${CMAKE_BINARY_DIR}/branding/atw.icns COPYONLY)
 
 # Embed icon in Windows executable (for taskbar pin, Explorer, etc.)

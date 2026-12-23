@@ -28,6 +28,7 @@
 
 #include "config/accentsetting.h"
 #include "core/mods/weavemods.h"
+#include "core/look/scenes.h"
 #include "core/packs/packselection.h"
 #include "core/versions/gameversions.h"
 #include "util/fs.h"
@@ -830,6 +831,10 @@ bool OfflineLauncher::launch() {
              << QStringLiteral("-Dweave.repo.offline.enabled=%1").arg(config.weaveOffline ? "true" : "false");
     }
 
+    // The picture behind the loading screen and the main menu; without it the game uses the one it carries.
+    const QString scene = Scenes::base(QLatin1String(GameVersions::kClassic));
+    if (!scene.isEmpty())
+        args << "-Datw.scene=" + scene;
     if (!showFolder.isEmpty())
         args << "-Datw.show=" + showFolder;
     if (reducedMotion)

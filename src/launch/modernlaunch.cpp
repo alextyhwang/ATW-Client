@@ -19,6 +19,7 @@
 
 #include <functional>
 
+#include "core/look/scenes.h"
 #include "core/packs/packselection.h"
 #include "core/versions/gameversions.h"
 #include "util/fs.h"
@@ -200,6 +201,10 @@ bool OfflineLauncher::launchModern(const Account& account) {
     // Lunar frees Minecraft's vertex buffers itself; ModernFix's repair for leaked ones would free them again and crash.
     args << "-Datw.ui=" + menu << "-Datw.lunar.registry=" + version.registry
          << QStringLiteral("-Dmodernfix.config.mixin.bugfix.buffer_builder_leak=false");
+    // The picture behind the loading screen and the main menu; without it the game uses the one it carries.
+    const QString scene = Scenes::base(version.id);
+    if (!scene.isEmpty())
+        args << "-Datw.scene=" + scene;
     if (!showFolder.isEmpty())
         args << "-Datw.show=" + showFolder;
     if (reducedMotion)

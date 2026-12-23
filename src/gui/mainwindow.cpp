@@ -39,6 +39,7 @@
 #include "core/mods/weavemods.h"
 #include "gui/style/atwtheme.h"
 #include "core/look/facestore.h"
+#include "core/look/scenes.h"
 #include "widgets/accountplate.h"
 #include "widgets/versionpanel.h"
 #include "widgets/customtabbar.h"
@@ -112,6 +113,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
     lower->addWidget(tabs);
     versionPanel = new VersionPanel(versions, lower);
     lower->addWidget(versionPanel);
+    frame->addGlass(versionPanel);
     connect(versionPanel, &VersionPanel::picked, this, &MainWindow::pickVersion);
     connect(versionPanel, &VersionPanel::closed, this, [this]() { showVersions(false); });
     connect(versions, &VersionStore::changed, this, [this](const QString& id) {
@@ -135,6 +137,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
     QFrame* tray = new QFrame(tabs);
     tray->setObjectName(QStringLiteral("tray"));
     tray->setFixedHeight(Metrics::TrayHeight);
+    frame->addGlass(tray);
     tabBar = new CustomTabBar(tray);
     QHBoxLayout* trayLayout = new QHBoxLayout(tray);
     // The tab edge is 4 px tall; it overhangs the 48 px slot by 1 px (Figma).
@@ -145,6 +148,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
     // Content card: 528 wide with 18 px padding.
     QFrame* card = new QFrame(tabs);
     card->setObjectName(QStringLiteral("card"));
+    frame->addGlass(card);
     pageStack = new QStackedWidget(card);
     pageStack->setObjectName(QStringLiteral("pageStack"));
     QVBoxLayout* cardLayout = new QVBoxLayout(card);
@@ -171,6 +175,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
     logsPage = new LogsPage(config);
     QFrame* logsCard = new QFrame();
     logsCard->setObjectName(QStringLiteral("card"));
+    frame->addGlass(logsCard);
     QVBoxLayout* logsLayout = new QVBoxLayout(logsCard);
     logsLayout->setContentsMargins(Metrics::CardPadding, Metrics::CardPadding, Metrics::CardPadding, Metrics::CardPadding);
     logsLayout->addWidget(logsPage);
@@ -365,6 +370,7 @@ void MainWindow::tellVersion() {
         remark = size.isEmpty() ? QStringLiteral("Not downloaded yet") : size + QStringLiteral(" to download");
     }
     launchButton->setVersion(id, remark);
+    frame->setScene(Scenes::file(id, Scenes::Kind::Tall));
     launchButton->setToolTip(loading ? QStringLiteral("Starts by itself when the download is done")
                              : state == VersionStore::State::Missing ? QStringLiteral("Download Minecraft %1 and start it").arg(id)
                                                                       : QStringLiteral("Save settings and start ATW Client"));
@@ -549,18 +555,18 @@ QRect MainWindow::globalFrame() const {
 void MainWindow::playShow(const QRect& frameRect) {
     showLogs(false);     // the animation starts from LAUNCH
     const QRect local = frame->frameRect();
-    QImage panel = frame->grab(local).toImage().convertToFormat(QImage::Format_RGB32);
+    QImage panel = frame->grabPanels();
     const QRect button(launchButton->mapTo(frame, QPoint()) - local.topLeft(), launchButton->size());
     const double pixels = panel.width() / double(local.width());
     const QRect strip = launchButton->stripRect().translated(button.topLeft());
     const QImage version = panel.copy(QRectF(strip.x() * pixels, strip.y() * pixels, strip.width() * pixels, strip.height() * pixels).toAlignedRect());
     {
-        // The animation draws the button itself, so continue the frame's color behind it.
+        // The animation draws the button itself.
         QPainter painter(&panel);
-        painter.fillRect(button.adjusted(-2, 0, 2, 4), QColor(Color::Body));
-        painter.fillRect(QRect(button.left() - 2, button.top(), button.width() + 4, Metrics::HeaderHeight - button.top()), QColor(Color::Frame));
+        painter.setCompositionMode(QPainter::CompositionMode_Clear);
+        painter.fillRect(button.adjusted(-2, 0, 2, 4), Qt::transparent);
     }
-    launchShow = new LaunchShow(LaunchShow::gameArea(config), {frameRect, button.translated(frameRect.topLeft()), panel, version}, config.gameVersion);
+    launchShow = new LaunchShow(LaunchShow::gameArea(config), {frameRect, button.translated(frameRect.topLeft()), panel, version, frame->sceneImage()}, config.gameVersion);
     // This window stays where it is, unseen, and is there again behind the game.
     connect(launchShow, &LaunchShow::covered, this, [this]() { setWindowOpacity(0); });
     connect(launchShow, &LaunchShow::finished, this, [this]() {

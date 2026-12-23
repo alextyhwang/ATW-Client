@@ -288,4 +288,5 @@ __pycache__/
 *.py[cod]
 # Pictures of other people's builds, without a license to publish them (res/menu/CREDITS.txt).
 /res/menu/*.jpg
+/res/menu/scenes/
 /branding/proposals/2026-12-21-client-identity/

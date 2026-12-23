@@ -1,10 +1,12 @@
-Menu backgrounds (home.jpg, dim.jpg, loading.jpg)
+Backgrounds (home.jpg, dim.jpg, loading.jpg and scenes/1.8.9*.jpg)
 
 The Hypixel Bed Wars lobby with shaders, screenshot by Prairiechicken, shared on the
 Hypixel Forums in "Screenshots of bedwars maps with shaders to use as
 wallpapers/computer backgrounds" (January 26, 2022)
 https://hypixel.net/threads/screenshots-of-bedwars-maps-with-shaders-to-use-as-wallpapers-computer-backgrounds.4787726/
-Changes: enlarged, cropped, darkened and blurred.
+Changes: enlarged, cropped, and darkened or blurred.
+
+scenes/ holds a picture for each other Minecraft update, taken in the game with shaders for ATW Client.
 
 Shared for use as wallpapers, without a formal license, so git ignores them. Ask the author before
 publishing these files, or replace them with scripts/generate_menu_backgrounds.py.

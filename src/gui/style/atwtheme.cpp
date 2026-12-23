@@ -288,7 +288,7 @@ QStackedWidget#pageStack {
 }
 QLineEdit, QPlainTextEdit, QTextEdit {
     background-color: #343435;
-    color: #6C6C6C;
+    color: #8C8C92;
     border: none;
     border-radius: 0px;
     font-size: 16px;
@@ -302,7 +302,7 @@ QPlainTextEdit {
     padding: 0px 0px 0px 1px;
 }
 QLineEdit:hover, QPlainTextEdit:hover {
-    color: #808080;
+    color: #A4A4AA;
 }
 QLineEdit:read-only:hover {
     color: #BFBFBF;
@@ -311,7 +311,7 @@ QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus {
     color: #BFBFBF;
 }
 QLineEdit:disabled, QPlainTextEdit:disabled {
-    color: #4A4A4E;
+    color: #626267;
 }
 QPlainTextEdit#logView {
     background-color: #1E1E1F;
