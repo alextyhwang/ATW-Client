@@ -24,6 +24,9 @@ public final class Show {
 
     static boolean present() { return FOLDER != null; }
 
+    /** The launcher's window is still in front, so nobody sees what is drawn here. */
+    static boolean covered() { return FOLDER != null && !told("gone"); }
+
     static float base() {
         if (base >= 0) return base;
         base = 0;

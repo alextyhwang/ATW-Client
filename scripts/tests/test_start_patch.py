@@ -1,0 +1,130 @@
+"""Our calls in Lunar's boot code and the class cache behind them (modern/start), on made-up classes.
+
+Needs a JDK 17 or newer (javac on PATH or JAVA_HOME) and ASM: a folder with asm-*.jar and asm-tree-*.jar in ASM_JARS.
+"""
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).parents[2]
+START = ROOT / "modern/start"
+
+# Only what Patch looks at: the words, the calls and the order of the arguments.
+SHAPES = {
+    "com/moonsworth/lunar/genesis/Deferred": """
+        import java.nio.file.*; import java.util.function.Supplier;
+        final class Deferred {
+            private boolean read() { return true; }
+            static void run(Object pipeline, ClassLoader game, Path folder, Path names, Supplier<Boolean> verdict, boolean flag) {
+                if (flag && Files.exists(folder.resolve("not-cacheable"))) return;
+                Deferred cache = new Deferred();
+                if (Files.exists(folder.resolve("bake.zip")) && cache.read()) System.out.println("used"); else System.out.println("recorded");
+            }
+        }""",
+    "com/moonsworth/lunar/genesis/Baker": """
+        final class Baker {
+            static void load() { System.out.println("Loading baked classes..."); }
+            public static boolean wanted(String name) {
+                if (name.isEmpty()) return !name.startsWith("srg.net.optifine");
+                return name.startsWith("net.minecraft.");
+            }
+        }""",
+    "com/moonsworth/lunar/genesis/ClientGameBootstrap": """
+        public class ClientGameBootstrap { static final Object LIMIT = com.moonsworth.lunar.ichor.Stage.EXTERNAL_REMAP;
+            public Void apply(Object from) { System.out.println("LUNARCLIENT_STATUS_PREINIT"); return null; } }""",
+    "com/moonsworth/lunar/ichor/Stage": "public enum Stage { EXTERNAL_REMAP, MIXIN }",
+    "com/moonsworth/lunar/ichor/StageLoader": """
+        public class StageLoader extends ClassLoader { public final Stage stage; public Manager manager() { return null; } public StageLoader(Stage stage, ClassLoader game) { super(game); this.stage = stage; } }""",
+    "com/moonsworth/lunar/ichor/Manager": """
+        import java.util.*;
+        public class Manager {
+            private final Map<Stage, StageLoader> loaders = new HashMap<>();
+            private StageLoader of(Stage stage, ClassLoader game) { return loaders.computeIfAbsent(stage, s -> new StageLoader(s, game)); }
+            void done(long time) { System.out.println("Mixin runtimes prepared in " + time + "ms"); }
+        }""",
+    "com/moonsworth/lunar/ichor/Pipeline": """
+        public class Pipeline { private final Manager manager = new Manager(); public Manager manager() { return manager; } }""",
+    "com/moonsworth/lunar/genesis/GameLoader": """
+        class GameLoader extends java.net.URLClassLoader {
+            private final com.moonsworth.lunar.ichor.Pipeline pipeline = new com.moonsworth.lunar.ichor.Pipeline();
+            com.moonsworth.lunar.ichor.StageLoader current;       // after the pipeline, as in Lunar
+            GameLoader() { super("Genesis", new java.net.URL[0], null); }
+            @Override protected Class<?> findClass(String name) throws ClassNotFoundException { if (name.isEmpty()) return null; return super.findClass(name); }
+        }""",
+    "com/moonsworth/lunar/client/Words": """
+        public class Words { static String full() { return "1.21.11 (v2.23.43-2651)"; } public static String corner() { return "Version " + full(); } }""",
+    "com/moonsworth/lunar/client/Listed": """
+        import java.util.*; public class Listed { private final Map<String, String> all = new HashMap<>(); public Map<String, String> all() { return all; } }""",
+    "com/moonsworth/lunar/client/Pinned": """
+        import java.util.*;
+        public class Pinned extends Listed {
+            private final Map<String, String> packs = new HashMap<>();
+            public String file() { return "pinned_manager.json"; }
+            public void add(String server) { if (server.isEmpty()) return; super.all().put(server, server); }
+            public void saved(String server) { packs.put(server, server); }
+            public Map<String, String> packs() { return packs; }
+        }""",
+    "org/spongepowered/asm/mixin/extensibility/IMixinConfigPlugin": """
+        import java.util.List;
+        public interface IMixinConfigPlugin {
+            void onLoad(String mixinPackage); String getRefMapperConfig(); boolean shouldApplyMixin(String target, String mixin); List<String> getMixins();
+        }""",
+    "org/spongepowered/asm/mixin/transformer/PluginHandle": """
+        import java.util.List; import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
+        class PluginHandle {
+            private final IMixinConfigPlugin plugin = null;
+            void onLoad(String mixinPackage) { if (plugin != null) plugin.onLoad(mixinPackage); }
+            List<String> getMixins() { return plugin != null ? plugin.getMixins() : null; }
+            boolean shouldApplyMixin(String target, String mixin) { return plugin == null || plugin.shouldApplyMixin(target, mixin); }
+        }""",
+    "com/moonsworth/lunar/ichor/api/IchorAPI": "public class IchorAPI { public static void setClassCacheLevel(Runnable limit) {} }",
+    "com/moonsworth/fabric/Module": "class Module { static void load(Runnable limit) { com.moonsworth.lunar.ichor.api.IchorAPI.setClassCacheLevel(limit); } }",
+}
+
+
+def tool(name):
+    home = os.environ.get("JAVA_HOME")
+    return shutil.which(name, path=os.path.join(home, "bin")) if home else shutil.which(name)
+
+
+def asm():
+    folder = os.environ.get("ASM_JARS")
+    return [str(p) for p in sorted(Path(folder).glob("asm-*.jar"))] if folder else []
+
+
+@unittest.skipUnless(tool("javac") and asm(), "no JDK or ASM")
+class StartPatch(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.temp = tempfile.TemporaryDirectory()
+        cls.root = Path(cls.temp.name)
+        for name, text in SHAPES.items():
+            path = cls.root / "src" / (name + ".java")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("package " + name.rsplit("/", 1)[0].replace("/", ".") + ";" + text, "utf-8")
+        sources = [*map(str, (cls.root / "src").rglob("*.java")), *map(str, START.rglob("*.java")),
+                   *(str(Path(__file__).with_name(n)) for n in ("StartPatchTest.java", "ClassCacheTest.java"))]
+        subprocess.run([tool("javac"), "-encoding", "UTF-8", "-nowarn", "-cp", os.pathsep.join(asm()), "-d", str(cls.root / "classes"), *sources], check=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.temp.cleanup()
+
+    def java(self, *args):
+        work = Path(tempfile.mkdtemp(dir=self.root))
+        run = subprocess.run([tool("java"), "-Xverify:all", "-cp", os.pathsep.join([str(self.root / "classes"), *asm()]), *args, str(work)], capture_output=True, text=True, cwd=work)
+        self.assertEqual(run.returncode, 0, (run.stdout + run.stderr)[-3000:])
+        return run.stdout
+
+    def test_the_calls_go_in_once(self):
+        self.assertIn("patch ok", self.java("com.atw.start.StartPatchTest", str(self.root / "classes")))
+
+    def test_the_cache_asks_the_plugins_again(self):
+        self.assertIn("cache ok", self.java("net.fabricmc.loader.atw.ClassCacheTest"))
+
+
+if __name__ == "__main__":
+    unittest.main()

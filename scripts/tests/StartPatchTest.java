@@ -1,0 +1,82 @@
+package com.atw.start;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
+/** Patch on made-up classes with the shapes it looks for. No file of Lunar's is needed. Run by test_start_patch.py. */
+public final class StartPatchTest {
+    private static void check(boolean right, String what) {
+        if (!right) throw new AssertionError(what);
+    }
+
+    private static void jar(Path target, Path classes, String... names) throws Exception {
+        try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(target))) {
+            for (String name : names) {
+                out.putNextEntry(new ZipEntry(name + ".class"));
+                out.write(Files.readAllBytes(classes.resolve(name + ".class")));
+            }
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        Path classes = Path.of(args[0]), work = Path.of(args[1]);
+        String handle = "org/spongepowered/asm/mixin/transformer/PluginHandle", boot = "com/moonsworth/lunar/genesis/ClientGameBootstrap";
+        Path genesis = work.resolve("genesis-0.1.0-SNAPSHOT-all.jar"), fabric = work.resolve("lunar-fabric-mixins-0.1.0-SNAPSHOT-all.jar"), lunar = work.resolve("lunar.jar");
+        jar(genesis, classes, "com/moonsworth/lunar/genesis/Deferred", "com/moonsworth/lunar/genesis/Baker", "com/moonsworth/lunar/genesis/GameLoader", "com/moonsworth/lunar/ichor/Stage", "com/moonsworth/lunar/ichor/StageLoader", "com/moonsworth/lunar/ichor/Manager", "com/moonsworth/lunar/ichor/Pipeline",
+            boot, handle);
+        jar(lunar, classes, "com/moonsworth/lunar/client/Words", "com/moonsworth/lunar/client/Listed", "com/moonsworth/lunar/client/Pinned");
+        jar(fabric, classes, "com/moonsworth/fabric/Module");
+        Patch.main(new String[] {work.toString()});
+        byte[] once = Files.readAllBytes(genesis), other = Files.readAllBytes(fabric), third = Files.readAllBytes(lunar);
+        Patch.main(new String[] {work.toString()});
+        check(java.util.Arrays.equals(once, Files.readAllBytes(genesis)) && java.util.Arrays.equals(other, Files.readAllBytes(fabric)) && java.util.Arrays.equals(third, Files.readAllBytes(lunar)), "a second run changed a file");
+        for (Path jar : List.of(genesis, fabric))
+            try (var zip = new java.util.zip.ZipFile(jar.toFile())) {
+                for (var all = zip.entries(); all.hasMoreElements();) {
+                    var entry = all.nextElement();
+                    byte[] type = zip.getInputStream(entry).readAllBytes();
+                    check(entry.getName().startsWith("net/") || entry.getName().contains("/ichor/") || Patch.ours(type), entry.getName() + " has no call of ours");
+                }
+            }
+
+        try (var loader = new java.net.URLClassLoader(new java.net.URL[] {genesis.toUri().toURL()}, null)) {
+            var constructor = loader.loadClass("com.moonsworth.lunar.genesis.GameLoader").getDeclaredConstructor();
+            constructor.setAccessible(true);
+            Object game = constructor.newInstance();
+            var service = game.getClass().getMethod("atw$service");
+            service.setAccessible(true);
+            service.invoke(game);
+            var current = game.getClass().getDeclaredField("current");
+            current.setAccessible(true);
+            Object stage = current.get(game);
+            check("MIXIN".equals(stage.getClass().getField("stage").get(stage).toString()), "the wrong stage");
+        }
+        try (var loader = new java.net.URLClassLoader(new java.net.URL[] {lunar.toUri().toURL()}, null)) {
+            Class<?> words = loader.loadClass("com.moonsworth.lunar.client.Words"), pinned = loader.loadClass("com.moonsworth.lunar.client.Pinned");
+            check("ATW Client 1.21.11".equals(words.getMethod("corner").invoke(null)), "the version line: " + words.getMethod("corner").invoke(null));
+            Object list = pinned.getConstructor().newInstance();
+            pinned.getMethod("add", String.class).invoke(list, "lunar.example");
+            pinned.getMethod("saved", String.class).invoke(list, "mine.example");
+            check(((Map<?, ?>) pinned.getMethod("all").invoke(list)).isEmpty(), "a server of Lunar's is there");
+            check(((Map<?, ?>) pinned.getMethod("packs").invoke(list)).size() == 1, "the player's own choice is gone");
+        }
+
+        // A place that is gone stops the packaging and names itself; the jar stays as it was.
+        Path missing = Files.createDirectories(work.resolve("missing"));
+        jar(missing.resolve(genesis.getFileName()), classes, "com/moonsworth/lunar/genesis/Deferred", "com/moonsworth/lunar/genesis/GameLoader", "com/moonsworth/lunar/ichor/Stage", "com/moonsworth/lunar/ichor/StageLoader", "com/moonsworth/lunar/ichor/Manager", "com/moonsworth/lunar/ichor/Pipeline",
+            boot, handle);
+        byte[] before = Files.readAllBytes(missing.resolve(genesis.getFileName()));
+        try {
+            Patch.main(new String[] {missing.toString()});
+            check(false, "a missing place went unnoticed");
+        } catch (Patch.SystemError error) {
+            check(error.getMessage().contains("what the class cache keeps"), error.getMessage());
+        }
+        check(java.util.Arrays.equals(before, Files.readAllBytes(missing.resolve(genesis.getFileName()))), "a failed run changed the jar");
+        System.out.println("patch ok");
+    }
+}

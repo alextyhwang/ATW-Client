@@ -17,6 +17,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import urllib.request
 import uuid
 import zipfile
@@ -33,6 +34,7 @@ MIRROR = "https://maven-cache.lunarclientprod.com/maven.fabricmc.net/net/fabricm
 OBJECTS = "https://resources.download.minecraft.net/"
 VULKAN_SINCE = (26, 4)
 LOOK = "ATW-look.jar"
+PATCHER = "ATW-start.jar"
 # Lunar logs "Failed to render the cached hud" on every frame of these and draws no hotbar (December 2026).
 BROKEN_HUD_CACHING = {"1.21.6", "1.21.7"}
 
@@ -113,6 +115,14 @@ def link_menu(source, target, ours=MENU):
     if page.count('<script type="module"') != 1:
         raise SystemExit(f"Lunar's menu page has changed, so ours cannot be linked into it: {source / 'index.html'}")
     (target / "index.html").write_text(page.replace('<script type="module"', '<script src="/atw.js"></script>\n      <script type="module"'), "utf-8", newline="\n")
+
+
+def change_lunar(files, patcher, java):
+    """Our calls in the package's copy of Lunar (modern/start). They need the ASM that is inside one of the changed jars."""
+    with tempfile.TemporaryDirectory() as temp:
+        library = Path(temp, "asm.jar")
+        shutil.copyfile(files / "genesis-0.1.0-SNAPSHOT-all.jar", library)
+        subprocess.run([str(java), "-cp", os.pathsep.join([str(patcher), str(library)]), "com.atw.start.Patch", str(files)], check=True)
 
 
 def main():
@@ -206,6 +216,10 @@ def main():
     pool.shutdown()
     # ATW's logo and name in Lunar's own menus, as on 1.8.9.
     subprocess.run([sys.executable, str(HERE.parent / "patch_lunar_branding.py"), str(files)], check=True)
+    if menus:
+        if not (options.mods / PATCHER).exists():
+            raise SystemExit(f"Build the ATW mods first: {options.mods / PATCHER} is missing")
+        change_lunar(files, options.mods / PATCHER, package / "runtime" / f"java-{max(javas)}" / "bin/java.exe")
     linked = lunar / "ui-atw"
     if linked.exists():
         shutil.rmtree(linked)

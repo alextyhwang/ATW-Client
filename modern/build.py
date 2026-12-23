@@ -88,6 +88,23 @@ def look(out):
             jar.write(res / "sounds" / (name + ".ogg"), f"assets/atw/sounds/{name}.ogg")
 
 
+def start(options):
+    """ATW-start.jar: what scripts/versions/package.py puts into Lunar's own files, and the program that does it."""
+    work = Path(tempfile.mkdtemp(prefix="atw-start-"))
+    try:
+        tools = options.cache / "tools"
+        compiled = subprocess.run([str(options.java), "-jar", str(next(tools.glob("ecj-*.jar"))), "-17", "-proc:none", "-nowarn", "-g", "-encoding", "UTF-8", "-d", str(work),
+                                   "-cp", ";".join(map(str, tools.glob("asm-*.jar"))), str(HERE / "start")], capture_output=True, text=True)
+        if compiled.returncode:
+            raise SystemExit(compiled.stderr)
+        with zipfile.ZipFile(options.out / "ATW-start.jar", "w", zipfile.ZIP_DEFLATED) as jar:
+            for path in sorted(work.rglob("*.class")):
+                # Always the same bytes for the same source: the class cache depends on them.
+                jar.writestr(zipfile.ZipInfo(path.relative_to(work).as_posix()), path.read_bytes(), zipfile.ZIP_DEFLATED)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def build(version, options):
     cache, mc, java = options.cache, number(version), str(options.java)
     root, plain = cache / version, number(version) >= 260100
@@ -148,6 +165,7 @@ def main():
     options = parser.parse_args()
     options.out.mkdir(parents=True, exist_ok=True)
     look(options.out)
+    start(options)
     bad = 0
     with cf.ThreadPoolExecutor(5) as pool:
         for version, good, words in pool.map(lambda v: build(v, options), options.versions):
