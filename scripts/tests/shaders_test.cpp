@@ -97,6 +97,28 @@ static void list() {
     CHECK(ShaderLooks::ofFile("something.zip") == nullptr);
 }
 
+static void words(const QString& dir) {
+    // What the list says about a look depends on the computer.
+    GraphicsCard laptop, strong;
+    laptop.megabytes = 128;
+    strong.megabytes = 12000;
+    auto note = [&dir](const GraphicsCard& card, const QString& id) {
+        ShaderDesk desk(card);
+        desk.open("1.21.11", dir, "opengl", QString(), true);
+        for (const ShaderRow& row : desk.rows())
+            if (row.key == id)
+                return row.note + "|" + desk.status();
+        return QString();
+    };
+    CHECK(note(laptop, "unbound").startsWith("Too heavy here|On this computer Mellow runs best"));
+    CHECK(note(strong, "unbound").startsWith("Heavy|A look costs frames") && note(strong, "mellow").startsWith("Light|"));
+    // A look's own names for Low, Medium and High.
+    const ShaderFiles files("1.21.11", dir);
+    QDir().mkpath(dir + "/shaderpacks/Mellow v3.5.1.zip/shaders");
+    put(dir + "/shaderpacks/Mellow v3.5.1.zip/shaders/shaders.properties", "profile.FAST=!BLOOM\nprofile.FANCY=BLOOM\nprofile.FABULOUS=BLOOM TAA\n");
+    CHECK(files.profiles("Mellow v3.5.1.zip") == (QStringList{"FAST", "FANCY", "FABULOUS"}));
+}
+
 static void desk(const QString& dir) {
     GraphicsCard small, amd;
     small.megabytes = 2000;
@@ -148,6 +170,7 @@ int main(int argc, char* argv[]) {
     optifine(scratch.path() + "/optifine");
     renderer(scratch.path() + "/renderer");
     mark(scratch.path() + "/mark");
+    words(scratch.path() + "/words");
     desk(scratch.path() + "/desk");
     QTextStream(stdout) << (failures ? "FAILED" : "OK") << Qt::endl;
     return failures ? 1 : 0;

@@ -23,15 +23,60 @@
    "url": "https://cdn.modrinth.com/data/izsIPI7a/versions/lmC9ppNR/MakeUp-UltraFast-9.6b.zip",
    "sha512": "a44b5d1fc74d62aae61b91c76ee84d2213547586b79119ab84926b78e30cafd01ed7ded3451f478fd1634f2e7026e839b828a4eb197ccf4408f599d23dc2dce4",
    "size": 406863
+  },
+  "Mellow v3.5.1": {
+   "name": "Mellow v3.5.1.zip",
+   "url": "https://cdn.modrinth.com/data/BUxf36AP/versions/PBhzx8fG/Mellow%20v3.5.1.zip",
+   "sha512": "62a1892563f27fc1ae66e047d52f2b9979c7a67c5dab3ad14089aac721f840d3f663e5b7903de0b21fe3c1798eb5eb698b867483cc32f405153803ee05e898c6",
+   "size": 1973313
   }
  },
  "looks": [
+  {
+   "id": "mellow",
+   "project": "mellow",
+   "name": "Mellow",
+   "line": "A soft glow and drifting clouds, light enough for laptops",
+   "weight": "light",
+   "profiles": [
+    "FAST",
+    "FANCY",
+    "FABULOUS"
+   ],
+   "seen": {
+    "1.21.11": {
+     "opengl": "Mellow v3.5.1"
+    }
+   },
+   "file": "Mellow v3.5.1"
+  },
+  {
+   "id": "makeup",
+   "project": "makeup-ultra-fast-shaders",
+   "name": "MakeUp Ultra Fast",
+   "line": "Moving plants and clear water, with shadows on High",
+   "weight": "light",
+   "profiles": [
+    "shadowless_low",
+    "shadowless_medium",
+    "high"
+   ],
+   "seen": {
+    "1.21.11": {
+     "opengl": "MakeUp-UltraFast-9.6b"
+    },
+    "26.4.1": {
+     "vulkan": "MakeUp-UltraFast-9.6b"
+    }
+   },
+   "file": "MakeUp-UltraFast-9.6b"
+  },
   {
    "id": "reimagined",
    "project": "complementary-reimagined",
    "name": "Complementary",
    "line": "Minecraft, only prettier: soft light and clear water",
-   "weight": "medium",
+   "weight": "heavy",
    "profiles": [
     "LOW",
     "MEDIUM",
@@ -79,7 +124,7 @@
    "project": "bsl-shaders",
    "name": "BSL",
    "line": "Soft and warm, like a film",
-   "weight": "medium",
+   "weight": "heavy",
    "profiles": [
     "LOW",
     "MEDIUM",
@@ -97,27 +142,6 @@
     }
    },
    "file": "BSL_v10.1.10"
-  },
-  {
-   "id": "makeup",
-   "project": "makeup-ultra-fast-shaders",
-   "name": "MakeUp Ultra Fast",
-   "line": "Shadows and waves for slower computers",
-   "weight": "light",
-   "profiles": [
-    "low",
-    "medium",
-    "high"
-   ],
-   "seen": {
-    "1.21.11": {
-     "opengl": "MakeUp-UltraFast-9.6b"
-    },
-    "26.4.1": {
-     "vulkan": "MakeUp-UltraFast-9.6b"
-    }
-   },
-   "file": "MakeUp-UltraFast-9.6b"
   }
  ]
 }

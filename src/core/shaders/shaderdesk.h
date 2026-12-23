@@ -75,6 +75,8 @@ private:
     void finish();
     QString nameOf(const QString& pack) const;
     int firstLevel(const ShaderLook* look) const;
+    // Draws with the processor's own graphics, or with a small old card.
+    bool weak() const { return card.megabytes < 3000; }
     static bool same(const QString& path, const ShaderLook::File& file);
 
     GraphicsCard card;

@@ -13,16 +13,6 @@ namespace {
 constexpr int kSilentMs = 15000;    // no byte for this long means no internet
 constexpr int kComfortable = 50;    // below this many frames per second the page offers something lighter
 
-QString weightWords(ShaderLook::Weight weight) {
-    switch (weight) {
-    // Not Low, Medium and High: those are a look's own settings.
-    case ShaderLook::Weight::Light: return QStringLiteral("Fast");
-    case ShaderLook::Weight::Medium: return QStringLiteral("Slower");
-    case ShaderLook::Weight::Heavy: return QStringLiteral("Slowest");
-    }
-    return {};
-}
-
 // A pack's file name without what only its makers need.
 QString plainName(QString file) {
     if (file.endsWith(QLatin1String(".zip"), Qt::CaseInsensitive))
@@ -81,7 +71,7 @@ QVector<ShaderRow> ShaderDesk::rows() const {
         row.key = look.id;
         row.name = look.name;
         row.line = look.line;
-        row.note = weightWords(look.weight);
+        row.note = look.weight == ShaderLook::Weight::Light ? QStringLiteral("Light") : weak() ? QStringLiteral("Too heavy here") : QStringLiteral("Heavy");
         row.active = active == file->name;
         if (fetching && fetching->id == look.id) {
             row.progress = progress;
@@ -123,6 +113,10 @@ QString ShaderDesk::status() const {
         return said;
     if (!inGame)
         return QStringLiteral("See and try them in the game, under Shaders.");
+    if (active.isEmpty() && weak())
+        for (const ShaderLook& look : ShaderLooks::all())
+            if (look.weight == ShaderLook::Weight::Light && look.file(files.version(), renderer))
+                return QStringLiteral("On this computer %1 runs best.").arg(look.name);
     return active.isEmpty() ? QStringLiteral("A look costs frames. Off brings them back.")
          : fps > 0 ? QStringLiteral("%1 runs at %2 FPS here.").arg(nameOf(active)).arg(fps)
          : hasLevels() ? QStringLiteral("Low is the fastest, High the prettiest.") : QString();
@@ -167,12 +161,10 @@ int ShaderDesk::level() const {
     return active.isEmpty() ? -1 : files.level(active);
 }
 
-// What a pack starts with: by the memory of the graphics card, one step less for a heavy one.
+// What a pack starts with: by the memory of the graphics card, one step more for a light one.
 int ShaderDesk::firstLevel(const ShaderLook* look) const {
-    if (!card.megabytes)
-        return 0;
-    const int level = card.megabytes < 3000 ? 0 : card.megabytes < 7000 ? 1 : 2;
-    return look && look->weight == ShaderLook::Weight::Heavy ? qMax(0, level - 1) : level;
+    const int level = weak() ? 0 : card.megabytes < 7000 ? 1 : 2;
+    return look && look->weight == ShaderLook::Weight::Light ? qMin(2, level + 1) : level;
 }
 
 // ---- Choosing ----

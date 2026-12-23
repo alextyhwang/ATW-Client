@@ -34,8 +34,7 @@ QVector<ShaderLook> ShaderLooks::read(const QByteArray& json) {
         look.id = each["id"].toString();
         look.name = each["name"].toString();
         look.line = each["line"].toString();
-        const QString weight = each["weight"].toString();
-        look.weight = weight == QLatin1String("light") ? ShaderLook::Weight::Light : weight == QLatin1String("heavy") ? ShaderLook::Weight::Heavy : ShaderLook::Weight::Medium;
+        look.weight = each["weight"].toString() == QLatin1String("light") ? ShaderLook::Weight::Light : ShaderLook::Weight::Heavy;
         for (const QJsonValue& profile : each["profiles"].toArray())
             look.profiles << profile.toString();
         const QJsonObject seen = each["seen"].toObject();

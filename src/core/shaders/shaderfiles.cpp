@@ -11,6 +11,7 @@
 #include <algorithm>
 
 #include "core/versions/gameversions.h"
+#include "shaderlooks.h"
 #include "util/jarentry.h"
 
 namespace {
@@ -236,7 +237,10 @@ QMap<QString, QString> ShaderFiles::profile(const QByteArray& properties, const 
 
 QStringList ShaderFiles::profiles(const QString& pack) const {
     QStringList found{QString(), QString(), QString()};
-    static const QStringList wanted{QStringLiteral("low"), QStringLiteral("medium"), QStringLiteral("high")};
+    const ShaderLook* look = ShaderLooks::ofFile(pack);
+    QStringList wanted{QStringLiteral("low"), QStringLiteral("medium"), QStringLiteral("high")};
+    if (look && look->profiles.size() == 3)
+        wanted = look->profiles.join(QLatin1Char('\n')).toLower().split(QLatin1Char('\n'));
     for (const auto& [name, words] : profileLines(propertiesOf(folder() + QLatin1Char('/') + pack))) {
         const int level = int(wanted.indexOf(QString::fromLatin1(name).toLower()));
         if (level >= 0)

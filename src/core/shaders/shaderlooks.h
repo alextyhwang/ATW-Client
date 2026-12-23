@@ -13,7 +13,9 @@
 #include <QVector>
 
 struct ShaderLook {
-    enum class Weight { Light, Medium, Heavy };
+    // Light: 60 frames per second and more on its lowest setting on a laptop without a graphics card of its own (Intel Iris Xe,
+    // 1920 x 1080). Heavy: less than that.
+    enum class Weight { Light, Heavy };
     struct File {
         QString name, url;          // the pack's own file name, on Modrinth
         QByteArray sha512;          // in hex
@@ -21,7 +23,7 @@ struct ShaderLook {
     };
 
     QString id, name, line;
-    Weight weight = Weight::Medium;
+    Weight weight = Weight::Heavy;
     QStringList profiles;           // what the pack calls Low, Medium and High
     QHash<QString, QHash<QString, File>> seen;      // version, then renderer as ShaderFiles::renderer names it
 

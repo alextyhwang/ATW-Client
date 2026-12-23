@@ -34,7 +34,7 @@ public:
 
     // Packs in the folder by file name.
     QStringList packs() const;
-    // Low, Medium and High as the pack calls them; empty when it has not all three.
+    // Low, Medium and High as the pack calls them, which our own looks say in the list; empty when it has not all three.
     QStringList profiles(const QString& pack) const;
     // Writes one of the pack's profiles into its settings. Settings outside the profile stay.
     bool setProfile(const QString& pack, const QString& profile) const;
