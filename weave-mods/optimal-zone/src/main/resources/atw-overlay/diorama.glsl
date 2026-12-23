@@ -27,7 +27,10 @@ vec4 diorama(vec2 origin, vec2 towardCamera, vec4 elevation, vec3 ring, vec3 cut
     float exitAt = max(elevation.w, max(back.x, back.y));
     // A tall wall in front of an indoor player must not cover the opening.
     vec2 local = origin - cutout.xy;
-    if (dot(local, local) < cutout.z) entry = min(entry, 2.001 * elevation.y);
+    bool opened = dot(local, local) < cutout.z;
+    // Whether the ray comes from where nothing is known: from beyond the map's square, or from chunks that are not loaded.
+    bool unknown = entry < elevation.z && !opened;
+    if (opened) entry = min(entry, 2.001 * elevation.y);
     vec2 start = origin + entry * towardCamera;
     vec2 cell = floor(start);
     vec2 stepDir = -sign(towardCamera);
@@ -73,8 +76,15 @@ vec4 diorama(vec2 origin, vec2 towardCamera, vec4 elevation, vec3 ring, vec3 cut
                 // the tallest column elsewhere on the map.
                 light *= 1.0 - 0.27 * clamp(below / (12.0 * elevation.y), 0.0, 1.0);
             }
-            if (top >= leave) return vec4(column.rgb * (below > 0.0001 ? light : 1.0), 240.0 / 255.0);
+            if (top >= leave) {
+                vec3 color = column.rgb * (below > 0.0001 ? light : 1.0);
+                // There the ground is only cut off, not a cliff, so its side fades out instead of reaching down to bedrock.
+                if (unknown) color = mix(color, vec3(24.0, 24.0, 32.0) / 255.0, clamp(below / (9.0 * elevation.y) - 0.6, 0.0, 1.0));
+                return vec4(color, 240.0 / 255.0);
+            }
         }
+        // The void is darker than what is not loaded, see TerrainCache.
+        unknown = upper == 0.0 && column.r > 0.08;
         entry = leave;
         light = edge.x < edge.y ? sides.x : sides.y;
         vec2 crossed = step(edge.xy, edge.yx);

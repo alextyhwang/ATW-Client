@@ -13,7 +13,7 @@ class TerrainCacheTest {
     /** Columns of runs, {bottom, top, color} from low to high. Everything else is the ground at 63, or nothing in a void. */
     private static final class Island implements Ground {
         final Map<Long, int[][]> columns = new HashMap<>();
-        int bottom, floor = 63;
+        int bottom, floor = 63, edge = 1000;
         boolean empty, roof;
 
         void put(int x, int z, int[]... runs) { columns.put((long) x << 32 | z & 0xFFFFFFFFL, runs); }
@@ -30,7 +30,7 @@ class TerrainCacheTest {
 
         @Override public int bottom() { return bottom; }
         @Override public boolean roofed(int x, int z) { return roof; }
-        @Override public boolean loaded(int x, int z) { return x < 1000; }
+        @Override public boolean loaded(int x, int z) { return x < edge; }
         @Override public int top(int x, int z) { return below(x, Integer.MAX_VALUE, z); }
         @Override public int below(int x, int y, int z) {
             int found = NONE;
@@ -252,6 +252,18 @@ class TerrainCacheTest {
         fill();
         cache.look(MapProjection.EXPANDED, x, feet, z, 1, 0, 1, look);
         assertEquals(265, look[2], 0.001, "over the void there is no ground to follow");
+    }
+
+    @Test void chunksThatArriveLateShowUpWithinASecondEvenWhenThePlayerRests() {
+        island.edge = 48;
+        fill();
+        ticks(300);
+        assertEquals(3, cache.work.idleTier);
+        assertEquals(0x181820, pixel(60, 40));
+        island.edge = 80;
+        ticks(15);
+        for (int px = 48; px < 80; px += 2) for (int pz = -240; pz <= 240; pz += 8) assertEquals(63, height(px, pz));
+        assertEquals(0x181820, pixel(90, 40));
     }
 
     @Test void whatIsNotLoadedLooksDifferentFromTheVoid() {

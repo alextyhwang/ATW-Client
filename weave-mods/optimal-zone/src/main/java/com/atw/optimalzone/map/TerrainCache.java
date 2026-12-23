@@ -56,7 +56,7 @@ public final class TerrainCache {
     private boolean diorama = true, failed, needsFullUpload, moved;
     private int bottom, cutY = Ground.NONE, cutX, cutZ, roofY = Ground.NONE;
     private int centerX, centerZ, baseX, baseZ;
-    private int nearCursor, farCursor, refreshSelector, dirtyCount, relightCursor = SIZE * SIZE, stableTicks;
+    private int nearCursor, farCursor, refreshSelector, sinceArrivals, dirtyCount, relightCursor = SIZE * SIZE, stableTicks;
     private double drop, lastDrop;
 
     /** @param reach how many samples the map holds in each direction */
@@ -191,6 +191,7 @@ public final class TerrainCache {
             if (world != currentWorld) begin(currentWorld, targetX, targetZ);
             else moveCenter(targetX, targetZ);
             updateRoof(floor(x), feet, floor(z));
+            if (++sinceArrivals >= 5) arrivals();
         } catch (Throwable error) {
             fail("prepare", error);
         }
@@ -204,6 +205,23 @@ public final class TerrainCache {
         centerZ = z;
         moved = true;
         enqueueAll();
+    }
+
+    /** Chunks that came since their place was looked at. The regular round would only find them after a while, so they go first. */
+    private void arrivals() {
+        sinceArrivals = 0;
+        int span = (int) Math.ceil(reach * blocksPerSample / 16), atX = floor(centerX * blocksPerSample) >> 4, atZ = floor(centerZ * blocksPerSample) >> 4;
+        for (int cz = atZ - span; cz <= atZ + span; cz++) {
+            for (int cx = atX - span; cx <= atX + span; cx++) {
+                int x = floor((cx * 16 + 8) / blocksPerSample), z = floor((cz * 16 + 8) / blocksPerSample);
+                // At the map's edge a chunk's middle can lie outside.
+                x = Math.max(centerX - reach, Math.min(centerX + reach, x));
+                z = Math.max(centerZ - reach, Math.min(centerZ + reach, z));
+                if (kinds[index(x, z)] != UNLOADED || !ground.loaded(floor(x * blocksPerSample), floor(z * blocksPerSample))) continue;
+                enqueue(floor(cx * 16 / blocksPerSample), floor((cx * 16 + 15) / blocksPerSample), floor(cz * 16 / blocksPerSample), floor((cz * 16 + 15) / blocksPerSample));
+            }
+            ground.release();
+        }
     }
 
     /** The Nether has a roof: look at it cut open a little above the player, and cut anew when they climb or drop. */

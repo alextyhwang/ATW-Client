@@ -33,6 +33,8 @@ import net.minecraft.world.phys.Vec3;
 /** The corner map and the big map. How they look is the 1.8.9 client's own code (com.atw.optimalzone.map); this ties it to the game. */
 public final class Minimap {
     private static final int SMALL = 0, BIG = 1, PLAIN = 224;
+    /** Lunar writes one line at the upper edge ("Flying", "Sprinting"), this high in interface pixels. The small map stays below it. */
+    private static final double READOUT = 11;
     private static final int GONE = 0xFF949494, UNKNOWN = 0xFFADADAD;
 
     public boolean big;
@@ -180,7 +182,7 @@ public final class Minimap {
         float size = size(), radius = size * 0.5F - MapArt.PADDING;
         boolean round = big || c.mapRound;
         // Lunar keeps its own readouts in the upper left.
-        float x = (float) (big ? width / 2 : c.mapLeft ? MapArt.MARGIN + size / 2 : width - MapArt.MARGIN - size / 2), y = (float) (big ? height / 2 : MapArt.MARGIN + size / 2);
+        float x = (float) (big ? width / 2 : c.mapLeft ? MapArt.MARGIN + size / 2 : width - MapArt.MARGIN - size / 2), y = (float) (big ? height / 2 : Math.max(MapArt.MARGIN, READOUT / unit) + size / 2);
         double blocks = auto.step(zoom.normalScale(auto.wanted()), System.nanoTime());
         if (big) blocks = zoom.expandedScale();
         LocalPlayer me = Mc.mc().player;
@@ -191,6 +193,8 @@ public final class Minimap {
         pen.canvas = canvas;
         shape.clear();
         canvas.push();
+        // Over the crosshair, which sits where the big map has the player's arrow.
+        if (big) canvas.above();
         canvas.scale(unit, unit);
         MapArt.back(pen, x, y, radius, round);
         pen.flush();

@@ -390,6 +390,24 @@ public final class Driver implements Runnable {
                 load.invoke(null, with.equals("off") ? "" : with);
                 break;
             }
+            case "enter": {
+                // Opens the first world and says yes to whatever is asked before an older one is upgraded, until the player stands in it.
+                int tries = with.isEmpty() ? 0 : Integer.parseInt(with);
+                if (me != null && Mc.mc().level != null && Mc.screen() == null) {
+                    say("entered after " + tries);
+                    break;
+                }
+                if (tries > 600) throw new IllegalStateException("no world");
+                steps.addFirst("enter " + (tries + 1));
+                wait = 10;
+                Screen now = Mc.screen();
+                if (now instanceof net.minecraft.client.gui.screens.worldselection.SelectWorldScreen) {
+                    if (tries % 20 == 0) step("openworld", "");
+                } else if (now != null && !(now instanceof AtwScreen)) {
+                    for (String label : buttons()) if (!label.isEmpty() && !label.matches("(?i)cancel|back|no") && press(label)) break;
+                }
+                break;
+            }
             case "openworld": {
                 for (GuiEventListener child : Mc.screen().children()) if (child instanceof net.minecraft.client.gui.screens.worldselection.WorldSelectionList) {
                     Object first = ((net.minecraft.client.gui.screens.worldselection.WorldSelectionList) child).children().get(0);
