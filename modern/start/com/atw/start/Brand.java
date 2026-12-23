@@ -21,7 +21,8 @@ import java.util.regex.Pattern;
 final class Brand {
     private static final Pattern SIGNED = Pattern.compile("META-INF/[^/]+\\.(SF|RSA|DSA|EC)", Pattern.CASE_INSENSITIVE);
     private static final Pattern SEASONAL = Pattern.compile("(?:star_\\d|hat)\\.png$");
-    private static final Pattern WORD = Pattern.compile("(?<![A-Za-z0-9_./])(?:Lunar|LUNAR)(?![A-Za-z0-9_])");
+    /** LUNAR-SHADER-DEFINITION-MARKER is no name: Lunar puts the head of a shader in its place. */
+    private static final Pattern WORD = Pattern.compile("(?<![A-Za-z0-9_./])(?:Lunar|LUNAR(?!-[A-Z]))(?![A-Za-z0-9_])");
     private static final String MENU = "com/moonsworth/lunar/client/HIRRCHIIOIHCIOHCHHOHHHHHOCRIRI/";
 
     private Brand() {}

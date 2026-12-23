@@ -72,7 +72,7 @@ class Setup(unittest.TestCase):
         texts = {"a": "Lunar Client and LUNAR, Lunars, lunar.Lunar", "b": ["Lunar", {"c": "\u00e9 \u2603 \"\\\n\t\u0001 Lunar"}, [], {}, 1.50, -3, True, None], "Lunar": "key stays"}
         menu = "com/moonsworth/lunar/client/HIRRCHIIOIHCIOHCHHOHHHHHOCRIRI/Head.class"
         files = {"lang/lunar/en.json": json.dumps(texts), "lang/lunar/de.json": '{"a":"nichts"}', "lang/other/en.json": json.dumps(texts),
-                 "com/moonsworth/lunar/A.class": compiled(b"Lunar Client", b"See Lunar now", b"com/moonsworth/lunar/Lunar", b"https://Lunar/x y", b"Lunar", b"\xc0\x80 LUNAR"),
+                 "com/moonsworth/lunar/A.class": compiled(b"Lunar Client", b"See Lunar now", b"com/moonsworth/lunar/Lunar", b"https://Lunar/x y", b"Lunar", b"\xc0\x80 LUNAR", b"LUNAR-SHADER-DEFINITION-MARKER\n\nvoid main() { }"),
                  "com/moonsworth/lunar/B.class": compiled(b"nothing", b"LunarThing here"), "org/other/C.class": compiled(b"Lunar Client"),
                  menu: compiled(b"LUNAR", b"CLIENT"), menu.replace("Head", "Tail"): compiled(b"LUNAR", b"OTHER"),
                  "assets/lunar/logo/logo-128x117.png": picture((128, 117)), "assets/lunar/animatedlogo/64/hat.png": picture((64, 59)), "assets/lunar/logo/logo.svg": "<svg/>",
