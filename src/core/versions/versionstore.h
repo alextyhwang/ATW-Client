@@ -8,8 +8,13 @@
 #ifndef ATW_CORE_VERSIONS_VERSIONSTORE_H
 #define ATW_CORE_VERSIONS_VERSIONSTORE_H
 
+#include <QHash>
 #include <QObject>
 #include <QString>
+#include <QStringList>
+#include <QThread>
+
+class VersionInstaller;
 
 class VersionStore : public QObject {
     Q_OBJECT
@@ -23,10 +28,12 @@ public:
 
     struct Progress {
         qint64 done = 0, total = 0;     // bytes; total is 0 while it is unknown
-        QString words;                  // what is going on, for the player: "Downloading", "Preparing"
+        QString words;                  // what is going on, for the player, short: "Downloading", "Preparing", "Waiting", "Removing"
     };
 
     explicit VersionStore(QObject* parent = nullptr);
+    // Ends what is running and waits for it. What has arrived stays.
+    ~VersionStore() override;
 
     State state(const QString& id) const;
     Progress progress(const QString& id) const;
@@ -42,8 +49,24 @@ public:
 signals:
     // The state, the progress or the size of a version is another one now.
     void changed(const QString& id);
-    // In words for the player. The version is Missing again.
+    // In words for the player. The version is Missing again, or still Ready if it could not be removed.
     void failed(const QString& id, const QString& why);
+
+private:
+    struct Job {
+        QString id;
+        bool removing = false;
+    };
+
+    void next();
+    void ended(const QString& id, const QString& why);
+
+    QThread thread;
+    VersionInstaller* installer;    // lives in the thread; nothing here waits for it
+    QList<Job> jobs;                // the first one is running
+    bool stopping = false;          // the first one was cancelled and is on its way out
+    Progress now;                   // of the first one
+    QHash<QString, qint64> missing;
 };
 
 #endif // ATW_CORE_VERSIONS_VERSIONSTORE_H

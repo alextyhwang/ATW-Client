@@ -26,6 +26,7 @@ import java.util.zip.ZipFile;
  *   unpack FOLDER STRIP ZIP...   all files of the archives, without the first STRIP folders of their names
  *   page FOLDER                  Lunar's menu page there gets our script in front of its own
  *   brand FROM TO                a jar of Lunar's with ATW's logo and name
+ *   copy FROM TO                 for a jar that keeps its name but gets our calls
  *   patch FOLDER                 our calls in the jars there (Patch)
  * Jars to brand are worked on side by side, everything else in order.
  */
@@ -49,6 +50,7 @@ public final class Setup {
                     case "unpack" -> {
                         for (int i = 3; i < job.length; i++) unpack(Path.of(job[i]), Path.of(job[1]), Integer.parseInt(job[2]));
                     }
+                    case "copy" -> Files.copy(Path.of(job[1]), Path.of(job[2]), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                     case "page" -> page(Path.of(job[1]).resolve("index.html"));
                     case "patch" -> Patch.run(job[1]);
                     default -> throw new IOException("Unknown job: " + job[0]);

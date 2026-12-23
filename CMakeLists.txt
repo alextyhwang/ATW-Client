@@ -108,6 +108,14 @@ set(ATW_CORE_SOURCES
         src/core/versions/gameversions.h
         src/core/versions/versionstore.cpp
         src/core/versions/versionstore.h
+        src/core/versions/versionfiles.cpp
+        src/core/versions/versionfiles.h
+        src/core/versions/versioninstaller.cpp
+        src/core/versions/versioninstaller.h
+        src/core/versions/downloads.cpp
+        src/core/versions/downloads.h
+        src/util/javahost.cpp
+        src/util/javahost.h
         src/launch/offlinelauncher.h
         src/launch/launcher.h
         src/launch/launcher.cpp
