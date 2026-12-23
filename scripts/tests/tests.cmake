@@ -21,7 +21,9 @@ function(atw_test NAME)
             set(PART)
         endif()
         add_test(NAME ${NAME}${PART} COMMAND ${NAME}_test ${T_ARGUMENTS} ${PART} WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-        set_tests_properties(${NAME}${PART} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 120)
+        # Windows finds Qt's plug-in for no screen only where Qt is, and would ask about it in a window nobody sees.
+        set_tests_properties(${NAME}${PART} PROPERTIES TIMEOUT 120
+            ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORM_PLUGIN_PATH=${Qt6_DIR}/../../../plugins/platforms")
     endforeach()
 endfunction()
 
@@ -36,6 +38,6 @@ atw_test(versionstore SOURCES src/core/versions/versionstore.cpp src/core/versio
          src/core/versions/versionfiles.cpp src/core/versions/downloads.cpp src/core/versions/downloads.h src/core/versions/tarball.cpp src/util/processes.cpp src/util/javahost.cpp ${VERSIONS}
          ARGUMENTS res/minecraft.ico PARTS install line resume norange hash offline crash open list)
 atw_test(packs SOURCES src/core/packs/packbook.cpp src/core/packs/packbook.h src/core/packs/packreader.cpp src/core/packs/packscanner.cpp src/core/packs/packscanner.h src/core/packs/packselection.cpp
-         src/core/packs/packversion.cpp src/util/processes.cpp ${VERSIONS} ARGUMENTS ${SCRATCH})
+         src/core/packs/packversion.cpp src/util/processes.cpp src/util/fs.cpp ${VERSION_FILE} ${VERSIONS} ARGUMENTS ${SCRATCH})
 get_target_property(CORE atw_core INTERFACE_SOURCES)
 atw_test(shaders SOURCES ${CORE} ${ATW_AUTH_UI_SOURCES} res.qrc ${ATW_MENU_PICTURES} res/sounds.qrc ARGUMENTS ${SCRATCH})

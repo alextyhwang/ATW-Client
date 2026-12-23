@@ -169,6 +169,11 @@ static void desk(const QString& dir) {
     QStringList renderers;
     QObject::connect(&other, &ShaderDesk::rendererWanted, [&renderers](const QString& name) { renderers << name; });
     other.open("26.4.1", dir + "/v", "vulkan", QString(), true);
+#ifndef Q_OS_WIN
+    // Iris recommends OpenGL on AMD cards for Windows only. Elsewhere it is offered after trouble.
+    CHECK(other.offer().action != ShaderOffer::Action::OpenGl);
+    other.failed("BSL");
+#endif
     if (ShaderLooks::any("26.4.1", "opengl")) {
         CHECK(other.offer().action == ShaderOffer::Action::OpenGl && renderers.isEmpty());
         other.take(ShaderOffer::Action::OpenGl, -1);
