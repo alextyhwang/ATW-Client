@@ -12,8 +12,7 @@
 namespace Scenes {
 
 enum class Kind {
-    Home,       // 16:9, sharp
-    Tall,       // for the launcher; the middle of Home where there is none
+    Home,       // sharp
     Loading     // soft and dark, behind the loading bar
 };
 

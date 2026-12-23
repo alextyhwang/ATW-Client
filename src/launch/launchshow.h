@@ -29,9 +29,9 @@ public:
     struct Origin {
         QRect frame;    // the launcher's visible frame, or the icon
         QRect button;   // LAUNCH, or empty for an icon
-        QImage panel;   // what lies on the frame now, clear where its picture shows
+        QImage panel;   // what lies on the frame now, clear where nothing does
         QImage strip = {};      // the part of the button that names the version
-        QImage scene = {};      // the frame's picture
+        QImage scene = {};      // the picture in its header
     };
 
     // Windows only; elsewhere the game starts as it always has.
@@ -96,7 +96,6 @@ private:
     void keepOrder();
     QRectF opening(double t) const;
     void paintLauncher(QPainter& painter, double t);
-    bool paintScene(QPainter& painter) const;
     void paintWorld(QPainter& painter, double t, const QRegion& dirty);
     void paintLoading(QPainter& painter, double t);
     void paintBlocks(QPainter& painter, double t);
@@ -110,7 +109,7 @@ private:
     Origin origin;
     qreal dpr = 1;
     float s = 1;            // real pixels per design pixel (1440 x 810)
-    bool icon = false, ownScene = false, calm = false, announced = false, taken = false, ready = false;
+    bool icon = false, calm = false, announced = false, taken = false, ready = false;
 
     QVector<Block> source, target;
     QVector<Move> moves;

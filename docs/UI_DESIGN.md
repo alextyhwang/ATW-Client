@@ -14,7 +14,7 @@ references; they are not compiled into the binaries.
 
 | Element | Figma position | Code |
 | --- | --- | --- |
-| Header / body split | y 160 (`#252526` / `#343435`) | `WindowFrame` |
+| Header / body split | y 160 (`#252526` / `#343435`); the version's picture lies over both down to y 215 | `WindowFrame` |
 | ATW tile and name, close tile | 34 px tiles at y 24, 22 px side margins | `CustomTitleBar` |
 | LAUNCH | 322 x 81 face at y 107, 6 px edge; ours starts at y 78 and is 28 px taller for the version strip | `LaunchButton` |
 | Tab tray | 528 x 66 at y 210, 9 px padding/gaps | `CustomTabBar` in `QFrame#tray` |

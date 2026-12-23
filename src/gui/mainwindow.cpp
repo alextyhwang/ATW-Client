@@ -113,7 +113,6 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
     lower->addWidget(tabs);
     versionPanel = new VersionPanel(versions, lower);
     lower->addWidget(versionPanel);
-    frame->addGlass(versionPanel);
     connect(versionPanel, &VersionPanel::picked, this, &MainWindow::pickVersion);
     connect(versionPanel, &VersionPanel::closed, this, [this]() { showVersions(false); });
     connect(versions, &VersionStore::changed, this, [this](const QString& id) {
@@ -137,7 +136,6 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
     QFrame* tray = new QFrame(tabs);
     tray->setObjectName(QStringLiteral("tray"));
     tray->setFixedHeight(Metrics::TrayHeight);
-    frame->addGlass(tray);
     tabBar = new CustomTabBar(tray);
     QHBoxLayout* trayLayout = new QHBoxLayout(tray);
     // The tab edge is 4 px tall; it overhangs the 48 px slot by 1 px (Figma).
@@ -148,7 +146,6 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
     // Content card: 528 wide with 18 px padding.
     QFrame* card = new QFrame(tabs);
     card->setObjectName(QStringLiteral("card"));
-    frame->addGlass(card);
     pageStack = new QStackedWidget(card);
     pageStack->setObjectName(QStringLiteral("pageStack"));
     QVBoxLayout* cardLayout = new QVBoxLayout(card);
@@ -175,7 +172,6 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
     logsPage = new LogsPage(config);
     QFrame* logsCard = new QFrame();
     logsCard->setObjectName(QStringLiteral("card"));
-    frame->addGlass(logsCard);
     QVBoxLayout* logsLayout = new QVBoxLayout(logsCard);
     logsLayout->setContentsMargins(Metrics::CardPadding, Metrics::CardPadding, Metrics::CardPadding, Metrics::CardPadding);
     logsLayout->addWidget(logsPage);
@@ -370,7 +366,7 @@ void MainWindow::tellVersion() {
         remark = size.isEmpty() ? QStringLiteral("Not downloaded yet") : size + QStringLiteral(" to download");
     }
     launchButton->setVersion(id, remark);
-    frame->setScene(Scenes::file(id, Scenes::Kind::Tall));
+    frame->setScene(Scenes::file(id, Scenes::Kind::Home));
     launchButton->setToolTip(loading ? QStringLiteral("Starts by itself when the download is done")
                              : state == VersionStore::State::Missing ? QStringLiteral("Download Minecraft %1 and start it").arg(id)
                                                                       : QStringLiteral("Save settings and start ATW Client"));

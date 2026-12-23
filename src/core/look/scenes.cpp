@@ -27,11 +27,6 @@ QString Scenes::file(const QString& version, Kind kind) {
         if (QFile::exists(own))
             return own;
     }
-    if (kind == Kind::Tall && !from.isEmpty()) {
-        const QString tall = from + QStringLiteral("-tall.jpg");
-        if (QFile::exists(tall))
-            return tall;
-    }
     const bool loading = kind == Kind::Loading;
     if (!from.isEmpty()) {
         const QString path = from + (loading ? QStringLiteral("-loading.jpg") : QStringLiteral(".jpg"));

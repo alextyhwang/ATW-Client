@@ -25,6 +25,7 @@
 #include "core/versions/gameversions.h"
 #include "gui/style/accent.h"
 #include "gui/style/atwtheme.h"
+#include "gui/widgets/windowframe.h"
 #include "launch/offlinelauncher.h"
 #include "core/look/scenes.h"
 #include "util/fs.h"
@@ -250,7 +251,6 @@ LaunchShow::LaunchShow(const QRect& area, const Origin& start, const QString& ga
     from = real(origin.frame);
     button = real(origin.button);
     icon = origin.button.isEmpty();
-    ownScene = !icon && Scenes::file(gameVersion, Scenes::Kind::Tall) != Scenes::file(gameVersion, Scenes::Kind::Home);
     calm = reducedMotion();
     s = std::max(.35f, std::min(game.width() / 1440.f, game.height() / 810.f));
     message = QStringLiteral("Starting Minecraft");
@@ -668,40 +668,27 @@ void LaunchShow::paintEvent(QPaintEvent* event) {
     paintBlocks(painter, t);
 }
 
-// The picture behind the launcher, always as large as the growing window needs it, so it ends as the menu's.
-bool LaunchShow::paintScene(QPainter& painter) const {
-    // A portrait picture of its own stays until the loading screen has faded in over it.
-    const QImage& picture = ownScene || art.home.isNull() ? origin.scene : art.home;
-    if (picture.isNull())
-        return false;
-    QRectF part(QPointF(), QSizeF(shape.size()).scaled(picture.size(), Qt::KeepAspectRatio));
-    part.moveCenter(QRectF(picture.rect()).center());
-    painter.setRenderHint(QPainter::SmoothPixmapTransform);
-    painter.drawImage(QRectF(shape), picture, part);
-    return true;
-}
-
-// The launcher's own rows fade out from the bottom up while its window grows.
+// The launcher's own rows fade out from the bottom up while its window grows. The picture in its header
+// grows down over them and with the window, so it ends as the menu's.
 void LaunchShow::paintLauncher(QPainter& painter, double t) {
     if (t > kSceneGone)
         return;
+    const QImage& picture = art.home.isNull() ? origin.scene : art.home;
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
     if (icon) {
         painter.fillRect(shape, QColor(0x25, 0x25, 0x26));
-        paintScene(painter);
+        if (!picture.isNull())
+            WindowFrame::paintScene(painter, picture, shape, 0, 0);
         return;
     }
     const float k = float(from.width() / origin.frame.width());
     const QRectF frame = from;
-    if (paintScene(painter)) {
-        // As WindowFrame shades it.
-        const int left = qRound(255 * (1 - out(t, 110, 260)));
-        if (left > 0) {
-            QLinearGradient shade(QRectF(shape).topLeft(), QRectF(shape).bottomLeft());
-            shade.setColorAt(0, QColor(10, 11, 18, 120 * left / 255));
-            shade.setColorAt(0.22, QColor(10, 11, 18, 40 * left / 255));
-            shade.setColorAt(1, QColor(10, 11, 18, 110 * left / 255));
-            painter.fillRect(shape, shade);
-        }
+    if (!origin.scene.isNull()) {
+        const double down = inOut(t, 170, calm ? 1 : 520), high = WindowFrame::kSceneHeight * k + frame.y() - shape.y();
+        // The soft edge leaves at the bottom as the picture fills the window.
+        const double fade = WindowFrame::kSceneFade * k * (1 - down * down * down);
+        painter.fillRect(shape, QColor(0x34, 0x34, 0x35));
+        WindowFrame::paintScene(painter, picture, QRectF(shape.x(), shape.y(), shape.width(), mixed(high, shape.height(), down)), fade, 1 - out(t, 110, 300));
     } else {
         painter.fillRect(shape, QColor(0x34, 0x34, 0x35));
         painter.fillRect(QRectF(shape.x(), shape.y(), shape.width(), frame.y() + 160 * k - shape.y()), QColor(0x25, 0x25, 0x26));

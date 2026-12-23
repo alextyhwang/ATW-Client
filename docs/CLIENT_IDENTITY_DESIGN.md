@@ -69,13 +69,12 @@ Every Minecraft update has a picture, taken in the game with shaders: the launch
 main menu of a version show the same one. 1.8.9 has the Hypixel Bed Wars lobby.
 
 - `scripts/generate_menu_backgrounds.py FOLDER` makes them from one 16:9 picture each, named after the first version of its
-  update (`1.21.4.jpg`), into `res/menu/scenes`; `KEY-tall.jpg` is a portrait picture for the launcher where the middle
-  of the wide one is weak. The build copies them to `branding/scenes`, about 0.7 MB each, also for versions that are not
+  update (`1.21.4.jpg`), into `res/menu/scenes`. The build copies them to `branding/scenes`, about 0.7 MB each, also for versions that are not
   downloaded. A version without a picture shows the one of the nearest earlier update (`src/core/look/scenes.*`).
-- The launcher shows the picture sharp, with its panels as dark frosted glass (`WindowFrame::addGlass`), and fades over in 0.4
-  seconds when another version is picked.
-- The opening lets the panels fall away, grows the picture with the window and only then dims it into the loading screen, on
-  which it arrives again square by square. The game gets its files with `-Datw.scene=.../branding/scenes/KEY` and draws the
+- The launcher shows a wide band of it in its header, fading into the gray below (`WindowFrame::paintScene`), and fades over
+  in 0.4 seconds when another version is picked.
+- The opening lets the panels fall away, grows the picture down and with the window and only then dims it into the loading
+  screen, on which it arrives again square by square. The game gets its files with `-Datw.scene=.../branding/scenes/KEY` and draws the
   same squares, so nothing jumps when it takes over.
 - 1.8.9's picture is a screenshot Prairiechicken shared on the Hypixel Forums for use as a wallpaper; see
   `res/menu/CREDITS.txt`. It has no formal license, and the others show Minecraft, so git ignores them all. Without them
