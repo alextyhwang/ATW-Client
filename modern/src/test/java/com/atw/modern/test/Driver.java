@@ -191,6 +191,88 @@ public final class Driver implements Runnable {
             case "fake": fake(with.split(" ")); break;
             case "hold": key(with).setDown(true); break;
             case "release": key(with).setDown(false); break;
+            case "cit": {
+                // What one look at a stack costs: the first hotbar slots, after a warm-up.
+                for (int slot = 0; slot < 4; slot++) {
+                    //#if MC >= 11700
+                    net.minecraft.world.item.ItemStack stack = me.getInventory().getItem(slot);
+                    //#else
+                    net.minecraft.world.item.ItemStack stack = me.inventory.getItem(slot);
+                    //#endif
+                    Object found = null;
+                    long start = 0;
+                    for (int i = 0; i < 3000000; i++) {
+                        if (i == 1000000) start = System.nanoTime();
+                        found = com.atw.modern.cit.Cit.find(stack);
+                    }
+                    say("cit slot " + slot + " " + stack.getItem() + " " + (found != null) + " " + (System.nanoTime() - start) / 20000 / 100.0 + " ns");
+                }
+                break;
+            }
+            //#if MC >= 11903 && MC < 12104
+            case "citsprites": {
+                // Which picture the first finished models really carry.
+                int left = 4;
+                for (String name : com.atw.modern.cit.Cit.models()) {
+                    if (left-- == 0) break;
+                    //#if MC >= 12100
+                    var model = Mc.mc().getModelManager().getModel(net.minecraft.client.resources.model.ModelResourceLocation.inventory(Mc.id("atwcit", name)));
+                    //#else
+                    var model = Mc.mc().getModelManager().getModel(new net.minecraft.client.resources.model.ModelResourceLocation(Mc.id("atwcit", name), "inventory"));
+                    //#endif
+                    var quads = model.getQuads(null, null, net.minecraft.util.RandomSource.create());
+                    say("citsprite " + name + " missing=" + (model == Mc.mc().getModelManager().getMissingModel()) + " " + model.getClass().getName() + " icon " + model.getParticleIcon().contents().name()
+                        + " quads " + quads.size() + " " + (quads.isEmpty() ? "" : quads.get(0).getSprite().contents().name() + " file " + Mc.mc().getResourceManager().getResource(Mc.id("atwcit", "models/item/" + name + ".json")).isPresent()));
+                }
+                //#if MC == 12001
+                var manager = Mc.mc().getResourceManager();
+                var atlas = Mc.mc().getModelManager().getAtlas(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS);
+                int listed = 0, read = 0, stitched = 0;
+                var lister = new net.minecraft.client.renderer.texture.atlas.sources.DirectoryLister("item", "item/");
+                for (var made : net.minecraft.client.renderer.texture.atlas.SpriteResourceLoader.load(manager, Mc.id("minecraft", "blocks")).list(manager)) {
+                    var picture = made.get();
+                    if (picture != null && picture.name().getNamespace().equals("atwcit")) read++;
+                }
+                for (var e : manager.listResources("textures/item", id -> id.getNamespace().equals("atwcit")).entrySet()) {
+                    var id = Mc.id("atwcit", e.getKey().getPath().replace("textures/", "").replace(".png", ""));
+                    if (atlas.getSprite(id).contents().name().equals(id)) stitched++;
+                    if (listed++ == 0) say("citsprite first " + e.getKey() + " from " + e.getValue().sourcePackId() + " read " + net.minecraft.client.renderer.texture.SpriteLoader.loadSprite(id, e.getValue()));
+                }
+                say("citsprite atlas listed " + listed + " read " + read + " stitched " + stitched + " model text " + new String(manager.getResource(Mc.id("atwcit", "models/item/" + com.atw.modern.cit.Cit.models().iterator().next() + ".json")).get().open().readAllBytes()));
+                //#endif
+                say("citsprite pictures " + Mc.mc().getResourceManager().listResources("textures/item", id -> id.getNamespace().equals("atwcit")).size());
+                break;
+            }
+            //#endif
+            case "advancements": Mc.open(new net.minecraft.client.gui.screens.advancements.AdvancementsScreen(me.connection.getAdvancements())); break;
+            case "ride": me.sendOpenInventory(); break;
+            //#if MC >= 260300
+            case "snap":
+                // The game's own picture: programs outside often see a Vulkan window black.
+                net.minecraft.client.Screenshot.grab(Mc.mc().gameDirectory, Mc.mc().gameRenderer.mainRenderTarget(), said -> say("snap " + said.getString()));
+                break;
+            //#endif
+            case "picture": {
+                // The first button without words, such as the recipe book's.
+                for (GuiEventListener child : Mc.screen().children()) if (child instanceof net.minecraft.client.gui.components.ImageButton) {
+                    var b = (net.minecraft.client.gui.components.ImageButton) child;
+                    //#if MC >= 11903
+                    step("clickat", b.getX() + 5 + " " + (b.getY() + 5));
+                    //#else
+                    step("clickat", b.x + 5 + " " + (b.y + 5));
+                    //#endif
+                    break;
+                }
+                break;
+            }
+            case "inventory": Mc.open(new net.minecraft.client.gui.screens.inventory.InventoryScreen(me)); break;
+            case "chat":
+                //#if MC >= 12109
+                Mc.open(new net.minecraft.client.gui.screens.ChatScreen("", false));
+                //#else
+                Mc.open(new net.minecraft.client.gui.screens.ChatScreen(""));
+                //#endif
+                break;
             case "big": Atw.minimap.big = !Atw.minimap.big; break;
             case "tag": Atw.tags.put(new LevelTag(fakes.get(0).getUUID(), "&7[&a212*&7] ", "&f4.21")); break;
             case "packs": say("packs " + PackList.chosen()); break;

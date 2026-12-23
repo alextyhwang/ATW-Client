@@ -23,6 +23,7 @@ import zipfile
 from pathlib import Path
 
 import lunarnames
+from pack.install import install as install_pack
 
 HERE = Path(__file__).resolve().parent
 MENU = HERE.parents[1] / "modern/ui"
@@ -119,6 +120,7 @@ def main():
     parser.add_argument("package", type=Path)
     parser.add_argument("--cache", type=Path, required=True)
     parser.add_argument("--mods", type=Path, required=True)
+    parser.add_argument("--packs", type=Path, help="where pack/convert.py put its ZIPs (private)")
     parser.add_argument("versions", nargs="*")
     options = parser.parse_args()
     package, cache = options.package.resolve(), Cache(options.cache)
@@ -181,6 +183,7 @@ def main():
             registry = registries[modern[1]]
         elif pin["module"] == "fabric":
             raise SystemExit(f"Build the ATW mod for {version} first: {ours} is missing")
+        install_pack(options.packs, version, package)
         catalog.append({"id": version, "java": f"runtime/java-{java['major']}", "assetIndex": assets["id"], "natives": native_key, "ui": ui["source"],
                         "mainClass": pin["mainClass"], "packFormat": pin["packFormat"], "vulkan": order(version) >= VULKAN_SINCE, "hudCaching": version not in BROKEN_HUD_CACHING,
                         "jvm": pin["jvm"],
