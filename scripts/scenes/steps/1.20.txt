@@ -1,0 +1,11 @@
+pack ComplementaryUnbound_r5.10.1.zip | SHADOW_QUALITY=3 shadowDistance=256.0 WATER_REFLECT_QUALITY=2 BLOCK_REFLECT_QUALITY=3 LIGHTSHAFT_QUALI_DEFINE=3 SSAO_QUALI_DEFINE=2 FXAA_DEFINE=1 DETAIL_QUALITY=3 CLOUD_QUALITY=3 ANISOTROPIC_FILTER=8 COLORED_LIGHTING=256 WORLD_SPACE_REFLECTIONS=-1 ENTITY_SHADOW=1 RAIN_PUDDLES=2
+size 3840 2160
+execute in minecraft:overworld run tp @a -640 124 1590
+wait 2
+execute in minecraft:overworld positioned -633.3 0 1592.2 positioned over motion_blocking_no_leaves run summon sniffer ~ ~ ~ {NoAI:1b,Rotation:[125f,0f],Tags:["sc"]}
+time set 23850
+cam -640 126.3 1590 -114 2 74
+wait 3
+settle 40
+frames 80
+shot cherry-a

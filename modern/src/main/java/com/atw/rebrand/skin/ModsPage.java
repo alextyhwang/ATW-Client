@@ -64,9 +64,9 @@ final class ModsPage {
 
             boolean switchable() { return !mod.rows.isEmpty(); }
 
-            String note() { return mod.off == null ? "ATW" : mod.off.startsWith("Built") ? "Built into Minecraft" : "Not on this version"; }
+            String note() { return mod.broken() != null ? mod.broken() : mod.off == null ? "ATW" : mod.off.startsWith("Built") ? "Built into Minecraft" : "Not on this version"; }
 
-            String tip() { return mod.off; }
+            String tip() { return mod.broken() != null ? "It stopped working and switched itself off. Turn it on again in its options." : mod.off; }
         };
         card.id = ICONS.getOrDefault(mod.name, "missing");
         card.name = mod.name;
@@ -216,7 +216,7 @@ final class ModsPage {
         if (lists.isEmpty()) {
             Page.text("No matching mods", 720 - Page.width("No matching mods", 24) / 2, 372, 24, Surface.TEXT);
             Page.small("Clear filters", 654, 420, 132, false, "Clear filters", button -> { filter = 0; search.clear(); });
-        } else if (LUNAR.isEmpty() && filter == 0 && wanted.isEmpty()) Page.text("Loading Lunar's mods...", ModsWindow.LEFT + 2, Math.min(610, y + 8), 17, Surface.QUIET);
+        } else if (LUNAR.isEmpty() && filter == 0 && wanted.isEmpty()) Page.text("Loading Lunar's mods...", ModsWindow.LEFT + 140, 675, 17, Surface.QUIET);
     }
 
     private static boolean matches(Card card, String wanted) {

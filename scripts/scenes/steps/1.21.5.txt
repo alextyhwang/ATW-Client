@@ -1,0 +1,42 @@
+# part 1
+size 1600 900
+open scenes
+inworld
+clean
+distance 14
+tp @a 4040 130 5845
+pack ComplementaryUnbound_r5.10.1.zip | SHADOW_QUALITY=3 shadowDistance=256.0 WATER_REFLECT_QUALITY=2 BLOCK_REFLECT_QUALITY=3 LIGHTSHAFT_QUALI_DEFINE=3 SSAO_QUALI_DEFINE=2 FXAA_DEFINE=1 DETAIL_QUALITY=3 CLOUD_QUALITY=3 ANISOTROPIC_FILTER=8 COLORED_LIGHTING=256 WORLD_SPACE_REFLECTIONS=-1 ENTITY_SHADOW=1 RAIN_PUDDLES=2 CAVE_LIGHTING=300 TM_CONTRAST=1.10 TM_EXPOSURE=1.35 XLIGHT_I=1.20
+wait 2
+stamp LAB/built/pale.vox 4000 90 5800
+stamp LAB/built/spring.vox 4000 90 6100
+execute positioned 4000 90 5800 run fillbiome ~ ~ ~ ~99 ~45 ~89 minecraft:pale_garden
+kill @e[type=item]
+# part 2
+execute positioned -2221 68 2122 run tp @e[type=armadillo,distance=..30] 0 -200 0
+execute positioned -2221.0 0 2121.8 positioned over motion_blocking_no_leaves run summon armadillo ~ ~ ~ {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[-130f,0f],Tags:["sc"],attributes:[{id:"minecraft:scale",base:1.6d}]}
+execute positioned -2225.5 0 2122.8 positioned over motion_blocking_no_leaves run summon armadillo ~ ~ ~ {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[-60f,0f],Tags:["sc"],attributes:[{id:"minecraft:scale",base:1.6d}]}
+time set 23700
+wait 1
+cam -2215.2 69.0 2123.0 105 -8 64
+wait 2
+settle 4
+frames 14
+shot wolf-b
+pack ComplementaryUnbound_r5.10.1.zip | SHADOW_QUALITY=3 shadowDistance=256.0 WATER_REFLECT_QUALITY=2 BLOCK_REFLECT_QUALITY=3 LIGHTSHAFT_QUALI_DEFINE=3 SSAO_QUALI_DEFINE=2 FXAA_DEFINE=1 DETAIL_QUALITY=3 CLOUD_QUALITY=3 ANISOTROPIC_FILTER=8 COLORED_LIGHTING=256 WORLD_SPACE_REFLECTIONS=-1 ENTITY_SHADOW=1 RAIN_PUDDLES=2 TM_CONTRAST=1.10 TM_EXPOSURE=1.20 T_VIBRANCE=1.15 AMBIENT_MULT=120
+tp @a 4020 105 6145
+wait 3
+execute positioned 4040 100 6145 run tp @e[type=cow,distance=..90] 0 -200 0
+execute positioned 4040 100 6145 run tp @e[type=pig,distance=..90] 0 -200 0
+execute positioned 4040 100 6145 run tp @e[type=chicken,distance=..90] 0 -200 0
+execute positioned 4016.5 100.0 6136.0 run summon cow ~ ~ ~ {NoAI:1b,PersistenceRequired:1b,Rotation:[60f,0f],Tags:["sc"],Invulnerable:1b,attributes:[{id:"minecraft:scale",base:1.35d}],variant:"minecraft:warm"}
+execute positioned 4020.0 100.0 6133.5 run summon cow ~ ~ ~ {NoAI:1b,PersistenceRequired:1b,Rotation:[20f,0f],Tags:["sc"],Invulnerable:1b,attributes:[{id:"minecraft:scale",base:1.35d}],variant:"minecraft:cold"}
+execute positioned 4017.5 100.0 6157.5 run summon pig ~ ~ ~ {NoAI:1b,PersistenceRequired:1b,Rotation:[80f,0f],Tags:["sc"],Invulnerable:1b,attributes:[{id:"minecraft:scale",base:1.35d}],variant:"minecraft:cold"}
+execute positioned 4019.0 100.0 6161.0 run summon pig ~ ~ ~ {NoAI:1b,PersistenceRequired:1b,Rotation:[140f,0f],Tags:["sc"],Invulnerable:1b,attributes:[{id:"minecraft:scale",base:1.35d}],variant:"minecraft:warm"}
+execute positioned 4013.0 100.0 6141.0 run summon chicken ~ ~ ~ {NoAI:1b,PersistenceRequired:1b,Rotation:[70f,0f],Tags:["sc"],Invulnerable:1b,attributes:[{id:"minecraft:scale",base:1.35d}],variant:"minecraft:cold"}
+execute positioned 4014.0 100.0 6153.0 run summon chicken ~ ~ ~ {NoAI:1b,PersistenceRequired:1b,Rotation:[100f,0f],Tags:["sc"],Invulnerable:1b,attributes:[{id:"minecraft:scale",base:1.35d}],variant:"minecraft:warm"}
+time set 450
+cam 4007.0 102.6 6146.0 -89 -5 76
+wait 3
+settle 4
+frames 14
+shot spring-b

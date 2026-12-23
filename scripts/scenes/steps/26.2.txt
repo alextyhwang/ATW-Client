@@ -1,0 +1,17 @@
+# part 1
+pack ComplementaryUnbound_r5.10.1.zip | SHADOW_QUALITY=3 shadowDistance=256.0 WATER_REFLECT_QUALITY=2 BLOCK_REFLECT_QUALITY=3 LIGHTSHAFT_QUALI_DEFINE=3 SSAO_QUALI_DEFINE=2 FXAA_DEFINE=1 DETAIL_QUALITY=3 CLOUD_QUALITY=3 ANISOTROPIC_FILTER=8 COLORED_LIGHTING=256 WORLD_SPACE_REFLECTIONS=-1 ENTITY_SHADOW=1 RAIN_PUDDLES=2 CAVE_LIGHTING=300 TM_EXPOSURE=1.30 LIGHTSHAFT_NOON_I=160 TM_CONTRAST=1.20 T_VIBRANCE=1.15
+size 3840 2160
+tp @a 4020 115 4360
+wait 1
+tp @e[type=sulfur_cube] 0 -200 0
+execute positioned 4033.0 97.0 4369.0 run summon sulfur_cube ~ ~ ~ {NoAI:1b,PersistenceRequired:1b,Rotation:[60f,0f],Tags:["sc"],Size:5,Invulnerable:1b}
+execute positioned 4029.0 100.0 4342.0 run summon sulfur_cube ~ ~ ~ {NoAI:1b,PersistenceRequired:1b,Rotation:[120f,0f],Tags:["sc"],Size:4,Invulnerable:1b}
+execute positioned 4040.0 104.0 4380.0 run summon sulfur_cube ~ ~ ~ {NoAI:1b,PersistenceRequired:1b,Rotation:[85f,0f],Tags:["sc"],Size:3,Invulnerable:1b}
+execute positioned 4026.0 98.0 4366.0 run summon sulfur_cube ~ ~ ~ {NoAI:1b,PersistenceRequired:1b,Rotation:[95f,0f],Tags:["sc"],Size:2,Invulnerable:1b}
+execute positioned 4043.0 100.0 4352.0 run summon sulfur_cube ~ ~ ~ {NoAI:1b,PersistenceRequired:1b,Rotation:[95f,0f],Tags:["sc"],Size:2,Invulnerable:1b}
+cam 4009.0 114.0 4358.0 -90 4 80
+wait 5
+settle 4
+frames 16
+shot sul-c
+size 1600 900

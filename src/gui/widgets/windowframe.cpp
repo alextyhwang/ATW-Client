@@ -93,7 +93,7 @@ void WindowFrame::paintScene(QPainter& painter, const QImage& picture, const QRe
         // The account and the window's buttons stay readable on a bright sky.
         const QRectF top(area.left(), area.top(), area.width(), qMin<qreal>(area.height(), area.width() * 0.28));
         QLinearGradient dark(top.topLeft(), top.bottomLeft());
-        dark.setColorAt(0, QColor(10, 11, 18, int(125 * shade)));
+        dark.setColorAt(0, QColor(10, 11, 18, int(85 * shade)));
         dark.setColorAt(1, QColor(10, 11, 18, 0));
         painter.fillRect(top, dark);
     }

@@ -1,6 +1,7 @@
 package com.atw.modern.feature;
 
 import com.atw.modern.Config;
+import com.atw.modern.Part;
 import com.atw.modern.game.Mc;
 import net.minecraft.client.player.LocalPlayer;
 
@@ -11,7 +12,7 @@ public final class SafeWalk {
     public static boolean holds(Object player) {
         if (!Config.get().safeWalk || !(player instanceof LocalPlayer)) return false;
         LocalPlayer p = (LocalPlayer) player;
-        return Mc.grounded(p) && !Mc.flying(p) && !p.isPassenger() && !p.isSpectator();
+        return Part.SAFE_WALK.ask(() -> Mc.grounded(p) && !Mc.flying(p) && !p.isPassenger() && !p.isSpectator());
     }
 
     public static void toggle() {

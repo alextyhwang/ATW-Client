@@ -1,0 +1,70 @@
+# part 1
+pack ComplementaryUnbound_r5.10.1.zip | SHADOW_QUALITY=3 shadowDistance=256.0 WATER_REFLECT_QUALITY=2 BLOCK_REFLECT_QUALITY=3 LIGHTSHAFT_QUALI_DEFINE=3 SSAO_QUALI_DEFINE=2 FXAA_DEFINE=1 DETAIL_QUALITY=3 CLOUD_QUALITY=3 ANISOTROPIC_FILTER=8 COLORED_LIGHTING=256 WORLD_SPACE_REFLECTIONS=-1 ENTITY_SHADOW=1 RAIN_PUDDLES=2 CAVE_LIGHTING=200 TM_CONTRAST=1.10 TM_EXPOSURE=1.50 XLIGHT_I=1.25 AURORA_CONDITION=0
+tp @a 4 84 5
+wait 4
+execute positioned 10 75 5 run tp @e[type=wolf,distance=..60] 0 -200 0
+execute positioned 10 75 5 run tp @e[type=fox,distance=..60] 0 -200 0
+execute positioned 10 75 5 run tp @e[type=llama,distance=..60] 0 -200 0
+execute positioned 10 75 5 run kill @e[type=item_display,distance=..60]
+execute positioned 8.5 0 13.4 positioned over motion_blocking_no_leaves run summon wolf ~ ~ ~ {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[80f,0f],Tags:["sc"],Invulnerable:1b,attributes:[{id:"minecraft:scale",base:1.35d}],variant:"minecraft:snowy"}
+execute positioned 7.5 0 -1.5 positioned over motion_blocking_no_leaves run summon fox ~ ~ ~ {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[60f,0f],Tags:["sc"],Invulnerable:1b,attributes:[{id:"minecraft:scale",base:1.35d}],Type:"snow"}
+execute positioned 15.5 0 1 positioned over motion_blocking_no_leaves run summon llama ~ ~ ~ {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[80f,0f],Tags:["sc"],Invulnerable:1b,attributes:[{id:"minecraft:scale",base:1.35d}],Variant:1,equipment:{body:{id:"minecraft:red_carpet"}}}
+time set 17500
+cam 1.0 83.6 6.5 -84 -9 78
+wait 2
+settle 4
+frames 14
+shot camp-f
+size 1600 900
+# part 2
+size 3840 2160
+execute positioned 13 81.75 9.3 run summon item_display ~ ~ ~ {Tags:["sc"],billboard:"vertical",item:{id:"minecraft:lime_bundle"},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[1.4f,1.4f,1.4f]}}
+execute positioned 13 81.75 10.5 run summon item_display ~ ~ ~ {Tags:["sc"],billboard:"vertical",item:{id:"minecraft:magenta_bundle"},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[1.4f,1.4f,1.4f]}}
+execute positioned 13 81.75 11.5 run summon item_display ~ ~ ~ {Tags:["sc"],billboard:"vertical",item:{id:"minecraft:orange_bundle"},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[1.4f,1.4f,1.4f]}}
+execute positioned 8.2 80.8 0.6 run summon item_display ~ ~ ~ {Tags:["sc"],billboard:"vertical",item:{id:"minecraft:yellow_bundle"},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[1.5f,1.5f,1.5f]}}
+execute positioned 9.3 80.8 -0.5 run summon item_display ~ ~ ~ {Tags:["sc"],billboard:"vertical",item:{id:"minecraft:light_blue_bundle"},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[1.5f,1.5f,1.5f]}}
+execute positioned 9 80.8 16.2 run summon item_display ~ ~ ~ {Tags:["sc"],billboard:"vertical",item:{id:"minecraft:red_bundle"},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[1.6f,1.6f,1.6f]}}
+execute positioned 10 80.8 17.6 run summon item_display ~ ~ ~ {Tags:["sc"],billboard:"vertical",item:{id:"minecraft:cyan_bundle"},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[1.6f,1.6f,1.6f]}}
+time set 17500
+cam 1.0 83.6 6.5 -84 -9 78
+wait 2
+settle 4
+frames 14
+shot camp-g
+pack ComplementaryUnbound_r5.10.1.zip | SHADOW_QUALITY=3 shadowDistance=256.0 WATER_REFLECT_QUALITY=2 BLOCK_REFLECT_QUALITY=3 LIGHTSHAFT_QUALI_DEFINE=3 SSAO_QUALI_DEFINE=2 FXAA_DEFINE=1 DETAIL_QUALITY=3 CLOUD_QUALITY=3 ANISOTROPIC_FILTER=8 COLORED_LIGHTING=256 WORLD_SPACE_REFLECTIONS=-1 ENTITY_SHADOW=1 RAIN_PUDDLES=2 CAVE_LIGHTING=1600 TM_EXPOSURE=2.60 TM_CONTRAST=1.20 COLORED_LIGHT_FOG_I=1.50 T_VIBRANCE=1.20 XLIGHT_I=1.30
+tp @a 4020 110 5456
+wait 3
+setblock 4014 112 5425 soul_lantern keep
+setblock 4014 120 5425 soul_lantern keep
+setblock 4014 130 5425 soul_lantern keep
+setblock 4020 112 5425 soul_lantern keep
+setblock 4020 120 5425 soul_lantern keep
+setblock 4020 130 5425 soul_lantern keep
+setblock 4026 112 5425 soul_lantern keep
+setblock 4026 120 5425 soul_lantern keep
+setblock 4026 130 5425 soul_lantern keep
+setblock 4034 112 5425 soul_lantern keep
+setblock 4034 120 5425 soul_lantern keep
+setblock 4034 130 5425 soul_lantern keep
+setblock 4014 112 5487 soul_lantern keep
+setblock 4014 120 5487 soul_lantern keep
+setblock 4014 130 5487 soul_lantern keep
+setblock 4020 112 5487 soul_lantern keep
+setblock 4020 120 5487 soul_lantern keep
+setblock 4020 130 5487 soul_lantern keep
+setblock 4026 112 5487 soul_lantern keep
+setblock 4026 120 5487 soul_lantern keep
+setblock 4026 130 5487 soul_lantern keep
+setblock 4034 112 5487 soul_lantern keep
+setblock 4034 120 5487 soul_lantern keep
+setblock 4034 130 5487 soul_lantern keep
+cam 4006.0 102.5 5458.0 -92 -13 78
+wait 5
+settle 4
+frames 14
+shot city-c
+cam 4008.0 102.0 5460.0 -94 -14 74
+wait 1
+settle 4
+frames 14
+shot city-d

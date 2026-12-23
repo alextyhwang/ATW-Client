@@ -32,10 +32,14 @@ public final class Driver implements Runnable {
     private final Path file = Paths.get(System.getProperty("atw.selftest"));
     private final Deque<String> steps = new ArrayDeque<>();
     private final List<RemotePlayer> fakes = new ArrayList<>();
+    private final java.util.Set<String> failing = new java.util.HashSet<>();
+    /** Ticks left to wait for the chunks, and how long all of them have been built. */
+    private int settling, settled;
     private int wait, fpsLeft, fpsSum, fpsCount;
 
     public Driver() {
         Selftest.players = p -> fakes.contains(p);
+        Selftest.fails = p -> failing.contains(p.toString());
         say("ready");
     }
 
@@ -49,6 +53,13 @@ public final class Driver implements Runnable {
         if (wait > 0) {
             wait--;
             return;
+        }
+        if (settling > 0) {
+            settling--;
+            settled = built() ? settled + 1 : 0;
+            if (settled < 40 && settling > 0) return;
+            say(settled < 40 ? "NOT SETTLED: chunks are still being built" : "settled");
+            settling = 0;
         }
         //#if MC >= 12000
         if (fpsLeft > 0) {
@@ -68,7 +79,7 @@ public final class Driver implements Runnable {
                 return;
             }
         }
-        while (!steps.isEmpty() && wait == 0) {
+        while (!steps.isEmpty() && wait == 0 && settling == 0) {
             String step = steps.poll().trim();
             // A player clicks what is on screen; a busy computer may not have drawn it yet.
             if ((step.startsWith("tap ") || step.startsWith("down ")) && Mc.screen() instanceof AtwScreen && !((AtwScreen) Mc.screen()).drawn()) {
@@ -86,11 +97,25 @@ public final class Driver implements Runnable {
         }
     }
 
+    private static boolean built() {
+        //#if MC >= 12002
+        return Mc.mc().levelRenderer.hasRenderedAllSections();
+        //#else
+        return Mc.mc().levelRenderer.hasRenderedAllChunks();
+        //#endif
+    }
+
     private void step(String what, String with) throws Exception {
         LocalPlayer me = Mc.mc().player;
         Config c = Config.get();
         switch (what) {
             case "wait": wait = Integer.parseInt(with); break;
+            case "settle":
+                // settle SECONDS: goes on once every chunk in view has been built for two seconds.
+                settling = 20 * Integer.parseInt(with);
+                settled = 0;
+                wait = 1;
+                break;
             case "bench": Bench.begin(with); wait = 1; break;
             case "crowd": crowd(Integer.parseInt(with)); break;
             case "fly": fly(me); break;
@@ -148,6 +173,17 @@ public final class Driver implements Runnable {
             case "focus": {
                 for (GuiEventListener child : Mc.screen().children())
                     if (child instanceof AbstractButton && ((AbstractButton) child).getMessage().getString().equals(with)) Mc.screen().setFocused(child);
+                break;
+            }
+            case "fail":
+                // fail MINIMAP PATHS: these parts throw from now on. fail: none does.
+                failing.clear();
+                failing.addAll(java.util.Arrays.asList(with.trim().split(" +")));
+                break;
+            case "works": {
+                StringBuilder all = new StringBuilder();
+                for (com.atw.modern.Part part : com.atw.modern.Part.values()) all.append(' ').append(part).append(part.broken() ? "=off" : "=on");
+                say("works" + all);
                 break;
             }
             case "break": {
