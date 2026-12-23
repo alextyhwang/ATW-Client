@@ -136,6 +136,10 @@ public final class Scenes implements ClientModInitializer {
             case "heights": heights(mc.level, Integer.parseInt(w[0]), Integer.parseInt(w[1]), Integer.parseInt(w[2]), Integer.parseInt(w[3])); break;
             case "rooms": rooms(mc.level, mc.player.blockPosition(), with); break;
             case "blocks": blocks(mc.level, mc.player.blockPosition(), w[0], Integer.parseInt(w[1])); break;
+            case "wake":
+                // Creakings with their eyes lit; armadillos stay as they are.
+                for (var e : mc.level.entitiesForRendering()) if (e instanceof net.minecraft.world.entity.monster.creaking.Creaking creaking) creaking.setIsActive(true);
+                break;
             case "find": find(mc.level, mc.player.blockPosition(), w[0], Integer.parseInt(w[1])); break;
             case "stamp": stamp(Path.of(w[0]), Integer.parseInt(w[1]), Integer.parseInt(w[2]), Integer.parseInt(w[3])); break;
             case "peaks": peaks(Integer.parseInt(w[0]), Integer.parseInt(w[1]), Integer.parseInt(w[2]), Integer.parseInt(w[3])); break;

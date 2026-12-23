@@ -6,13 +6,25 @@ from pathlib import Path
 S=Path(os.environ['SCENES_LAB']); T=S.parent; A=os.environ['AGENT_DESKTOP']; G=S/'game'; L=S/'logs'; TURN=T/'lab/TURN'; V='26.4.1'
 LOG=L/'out.log'; STEPS=L/'steps.txt'
 def text(): return LOG.read_text('utf-8','replace') if LOG.exists() else ''
-def busy(): return [l for l in subprocess.check_output(['tasklist','/fo','csv','/nh'],text=True).splitlines() if l.lower().startswith(('"java.exe"','"javaw.exe"','"atw client.exe"'))]
-def start():
-    b=busy()
-    if b: sys.exit('games are running: '+' '.join(b))
-    try: TURN.mkdir()
-    except FileExistsError: sys.exit('the turn belongs to '+((TURN/'who').read_text() if (TURN/'who').exists() else '?'))
+def busy():
+    """How many games run: the client itself, or a Java with a game's arguments (build helpers don't count)."""
+    ask="(Get-CimInstance Win32_Process -Filter \"Name='ATW Client.exe' or Name='java.exe' or Name='javaw.exe'\" | ? { $_.Name -eq 'ATW Client.exe' -or $_.CommandLine -match 'args\\.txt|--gameDir' } | measure).Count"
+    return int(subprocess.check_output(['powershell','-NoProfile','-c',ask],text=True).strip() or 0)
+def turn(limit):
+    """Takes the turn as soon as it is free, then lets a game that is still closing go."""
+    end=time.time()+limit
+    while True:
+        try: TURN.mkdir(); break
+        except FileExistsError:
+            if time.time()>end: sys.exit('the turn belongs to '+((TURN/'who').read_text().strip() if (TURN/'who').exists() else '?'))
+            time.sleep(1.5)
     (TURN/'who').write_text('scenes')
+    for _ in range(20):
+        if not busy(): return
+        time.sleep(3)
+    (TURN/'who').unlink(); TURN.rmdir(); sys.exit('a game runs outside the turns')
+def start():
+    turn(float(sys.argv[2]) if len(sys.argv)>2 else 0)
     for p in (G/'mods',G/'shaderpacks',G/'config',L,S/'home',S/'tmp',S/'shots'): p.mkdir(parents=True,exist_ok=True)
     for f in (G/'mods').glob('*.jar'): f.unlink()
     for f in (S/f'mods-{V}').glob('*.jar'): shutil.copy2(f,G/'mods')

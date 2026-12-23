@@ -252,7 +252,7 @@ def pots():
         rib=(np.abs(X-x)<1.6)&(((np.abs(Z-c)/14.4)**2+(((Y-F-9)/12.4).clip(0))**2)>1)&shell&(Y>F); s.put(rib,'bricks'); s.put(rib&(np.abs(X-x)<.6),'chiseled_sandstone')
         for side in (-1,1): s.one(x,F+8,c+side*13,'lantern[hanging=true]'); s.one(x,F+9,c+side*13,'iron_chain[axis=y]')
     # The roof has a hole; earth and roots hang in, sand lies below it.
-    hole=((X-36)/10)**2+((Z-c+3)/6.5)**2+old*.4<1; s.put(hole&(Y>F+14),'air'); heap=(((X-27)/8)**2+((Z-c+3)/8)**2+((Y-F)/4.5)**2+old*.3)<1; s.put(heap&(Y>F)&room,'sand'); s.put(heap&(Y>F)&room&(old>.3),'suspicious_sand[dusted=2]')
+    hole=((X-37)/9)**2+((Z-c-8)/6.5)**2+old*.4<1; s.put(hole&(Y>F+14),'air'); heap=(((X-29)/7)**2+((Z-c+4)/6)**2+((Y-F)/4.5)**2+old*.3)<1; s.put(heap&(Y>F)&room,'sand'); s.put(heap&(Y>F)&room&(old>.3),'suspicious_sand[dusted=2]')
     kinds='angler archer arms_up blade brewer burn danger explorer flow friend guster heart heartbreak howl miner mourner plenty prize scrape sheaf shelter skull snort'.split(); cmds=[]
     def pot(x,y,z,f):
         if s.at(x,y,z)!=s.id('air'): return
@@ -361,5 +361,51 @@ def camp():
     for x,z,b in ((16,29,'barrel[facing=up]'),(16,30,'barrel[facing=west]'),(16,31,'crafting_table'),(40,28,'cartography_table'),(40,29,'chest[facing=west]'),(31,36,'barrel[facing=up]'),(14,17,'chest[facing=west]')): s.one(x,G+1,z,b)
     up=(s.a==s.id('air'))&np.roll(s.a==s.id('snow_block'),1,0); r=s.r.random(s.n); s.put(up&(r<.5),'snow[layers=1]'); s.put(up&(r>.5)&(r<.68),'snow[layers=2]')
     s.save('camp')
+def blob(s,x,y,z,rx,ry,name,rough=.35,keep=1.0,over=('air',)):
+    """A leafy crown."""
+    a,b=int(max(0,x-rx-2)),int(min(s.n[2],x+rx+3)); c,d=int(max(0,z-rx-2)),int(min(s.n[1],z+rx+3)); e,f=int(max(0,y-ry-2)),int(min(s.n[0],y+ry+3))
+    cut=(slice(e,f),slice(c,d),slice(a,b)); X,Y,Z=s.X[cut],s.Y[cut],s.Z[cut]; m=((X-x)/rx)**2+((Z-z)/rx)**2+((Y-y)/ry)**2+s.r.uniform(-rough,rough,X.shape)<1; part=s.a[cut]; free=np.zeros_like(m)
+    for o in over: free|=part==s.id(o)
+    part[m&free&(s.r.random(X.shape)<keep)]=s.id(name)
+def pale():
+    """The pale garden at dusk: great pale oaks, hanging moss, eyeblossoms along a way into the fog."""
+    s=Scene(100,46,90,1214); X,Y,Z=s.X,s.Y,s.Z; c=45; s.a[:]=s.id('air'); way=c+5*np.sin(X/15); hill=8+s.noise(18,3)[0:1]*2.6+np.clip((np.abs(Z-way)-6)/7,0,5); g=np.floor(hill); s.put(Y<=g,'dirt'); s.put(Y==g,'pale_moss_block'); s.put((Y==g)&(np.abs(Z-way)<2.4+s.noise(6,2)[0:1]),'coarse_dirt'); s.put((Y==g)&(np.abs(Z-way)<2.4)&(s.noise(4,1)[0:1]>.3),'gravel')
+    top=lambda x,z:int(np.broadcast_to(g,s.n)[0,min(89,max(0,int(z))),min(99,max(0,int(x)))]); L='pale_oak_leaves[persistent=true]'; done=[]
+    spots=[(16,31),(14,60),(26,63),(29,29),(40,34),(41,60)]
+    for _ in range(900):
+        x,z=int(s.r.integers(3,97)),int(s.r.integers(3,87)); w=c+5*np.sin(x/15)
+        if abs(z-w)>(9 if x<45 else 6) and all((x-a)**2+(z-b)**2>62 for a,b in done+spots): done.append((x,z))
+    trees=spots+done
+    for n,(x,z) in enumerate(trees):
+        y=top(x,z); h=int(s.r.integers(12,20)); big=n<6; wd=2 if big else 1; s.box(x,y,z,x+wd,y+h,z+wd,'pale_oak_log[axis=y]')
+        for k in range(5 if big else 3):
+            a=s.r.uniform(0,6.28); q=int(s.r.integers(2,5)); [s.one(round(x+wd/2+np.cos(a)*t),y+(t<2),round(z+wd/2+np.sin(a)*t),'pale_oak_wood') for t in range(1,q)]
+        for k in range(3):
+            a=s.r.uniform(0,6.28); yy=y+int(h*s.r.uniform(.55,.8)); t2=int(s.r.integers(4,7)); [s.one(round(x+np.cos(a)*t),yy+t//2,round(z+np.sin(a)*t),'pale_oak_wood') for t in range(t2)]; blob(s,x+np.cos(a)*t2,yy+t2//2+1,z+np.sin(a)*t2,3.4,1.9,L)
+        blob(s,x+.5,y+h,z+.5,s.r.uniform(5,7),s.r.uniform(2.4,3.4),L); s.box(x,y,z,x+wd,y+h-1,z+wd,'pale_oak_log[axis=y]')
+        if n in (0,1,3): s.one(x,y+3,z+(wd if z<c else 0),'creaking_heart[axis=y,creaking_heart_state=awake,natural=true]'); [s.one(x-1,y+k,z+int(s.r.integers(0,2)),'resin_clump[east=true]') for k in (2,3,5)]
+    lv=s.a==s.id(L); under=np.zeros_like(lv); under[:-1]=lv[1:]; under&=s.a==s.id('air')
+    for y,z,x in np.argwhere(under&(s.r.random(s.n)<.17)):
+        n=int(s.r.integers(1,7)); [s.one(x,y-k,z,f'pale_hanging_moss[tip={"true" if k==n-1 else "false"}]') for k in range(n) if s.at(x,y-k,z)==s.id('air')]
+    up=np.zeros_like(lv); up[1:]=s.a[:-1]==s.id('pale_moss_block'); up&=s.a==s.id('air'); r=s.r.random(s.n); patch=s.noise(7,2)[0:1]; near=np.abs(Z-way)<7
+    s.put(up&(r<.22),'pale_moss_carpet[bottom=true]'); s.put(up&(r>.22)&(r<.40),'short_grass'); s.put(up&(r>.4)&(r<.43),'leaf_litter[segment_amount=3]'); s.put(up&(r>.44)&(r<.47+.26*(patch>.15)*near),'open_eyeblossom'); s.put(up&(r>.9)&(patch>.15)&near&(r<.91),'light[level=9,waterlogged=false]')
+    s.save('pale')
+def spring():
+    """A birch wood in spring with a pond, flowers and fallen petals."""
+    s=Scene(100,44,90,1215); X,Y,Z=s.X,s.Y,s.Z; c=45; s.a[:]=s.id('air'); px,pz=33,47; pond=((X-px)/17)**2+((Z-pz)/9)**2+s.noise(9,2)[0:1]*.35; hill=9+s.noise(20,3)[0:1]*2+np.clip((np.abs(Z-c)-16)/6,0,5)+np.clip((X-62)/9,0,4); g=np.where(pond<1.35,9,np.floor(hill)); g=np.maximum(g,9)
+    s.put(Y<=g,'dirt'); s.put(Y==g,'grass_block'); wet=pond<1; depth=np.clip((1-pond)*6,1,4); s.put(wet&(Y<=9)&(Y>9-depth),'water'); s.put(wet&(Y<=9-depth),'clay'); s.put((Y==9)&~wet&(pond<1.18)&(s.noise(4,1)[0:1]>-.1),'mud'); s.put((Y==9)&~wet&(pond<1.18)&(s.noise(4,1)[0:1]>.4),'moss_block')
+    G=np.broadcast_to(g,s.n)[0]; top=lambda x,z:int(G[min(89,max(0,int(z))),min(99,max(0,int(x)))]); done=[]; spots=[(13,27),(19,24),(15,66),(23,70),(30,27),(44,64)]
+    for _ in range(1200):
+        x,z=int(s.r.integers(2,98)),int(s.r.integers(2,88)); q=((x-px)/17)**2+((z-pz)/9)**2
+        if q>1.9 and not(x<40 and 30<z<63) and all((x-a)**2+(z-b)**2>30 for a,b in done+spots): done.append((x,z))
+    for n,(x,z) in enumerate(spots+done):
+        y=top(x,z); kind=s.r.random(); h=int(s.r.integers(9,15)); cherry=kind>.88 and n>5; log='cherry_log' if cherry else 'birch_log'; leaf=('cherry_leaves' if cherry else 'birch_leaves')+'[persistent=true]'
+        blob(s,x,y+h-1,z,s.r.uniform(2.8,3.9),s.r.uniform(2.8,4),leaf); blob(s,x+int(s.r.integers(-1,2)),y+h-4,z,s.r.uniform(2.6,3.4),1.6,leaf,keep=.8); s.box(x,y+1,z,x,y+h,z,log+'[axis=y]')
+    s.box(20,10,35,20,10,40,'birch_log[axis=z]'); [s.one(20,11,z,'red_mushroom' if z%2 else 'brown_mushroom') for z in (36,39)]
+    gr=np.zeros(s.n,bool); gr[1:]=(s.a[:-1]==s.id('grass_block'))|(s.a[:-1]==s.id('moss_block')); gr&=s.a==s.id('air'); r=s.r.random(s.n); p1,p2,p3=s.noise(9,2)[0:1],s.noise(8,2)[0:1],s.noise(7,2)[0:1]; shore=(pond<1.6)
+    for f,k in zip(('north','south','east','west'),range(4)): s.put(gr&(p1>.05)&(r>k*.13)&(r<k*.13+.12),f'wildflowers[facing={f},flower_amount={4 if k%2 else 3}]'); s.put(gr&(p1<-.35)&(r>k*.1)&(r<k*.1+.09),f'leaf_litter[facing={f},segment_amount={2+k%3}]')
+    s.put(gr&(s.a==s.id('air'))&(r>.55)&(r<.72),'short_grass'); s.put(gr&(r>.72)&(r<.72+.2*(p2>.2)),'pink_tulip'); s.put(gr&(r>.80)&(r<.86)&(p2>.2),'orange_tulip'); s.put(gr&(r>.93)&(r<.96),'oxeye_daisy'); s.put(gr&(r>.96)&(r<.98),'lily_of_the_valley'); s.put(gr&(r>.98)&(r<.992),'bush'); s.put(gr&shore&(r>.88)&(r<.93),'firefly_bush')
+    wt=np.zeros(s.n,bool); wt[1:]=s.a[:-1]==s.id('water'); wt&=s.a==s.id('air'); s.put(wt&(p3>.25)&(s.r.random(s.n)<.4),'lily_pad'); s.put(wt&(p3>.55)&(s.r.random(s.n)<.05),'lily_pad')
+    s.save('spring')
 if __name__=='__main__':
     for n in sys.argv[1:]: globals()[n]()

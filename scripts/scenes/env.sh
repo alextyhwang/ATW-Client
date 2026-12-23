@@ -6,3 +6,11 @@ CU='SHADOW_QUALITY=3 shadowDistance=256.0 WATER_REFLECT_QUALITY=2 BLOCK_REFLECT_
 UN="pack ComplementaryUnbound_r5.10.1.zip | $CU"
 # cam steps: c NAME X Y Z YAW PITCH FOV [WAIT] [FRAMES], relative to O="x y z"
 c() { set -- "$1" $(python -c "import sys;o=[float(i) for i in sys.argv[1].split()];print(*[round(float(a)+b,2) for a,b in zip(sys.argv[2:5],o)])" "$O" $2 $3 $4) $5 $6 $7 ${8:-1.5} ${9:-20}; printf 'cam %s %s %s %s %s %s\nwait %s\nsettle 4\nframes %s\nshot %s\n' $2 $3 $4 $5 $6 $7 $8 $9 $1; }
+O_ () 
+{ 
+    echo "execute positioned $1 0 $2 positioned over ${6:-motion_blocking_no_leaves} run summon $3 ~ ~ ~ {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[$4f,${7:-0}f],Tags:[\"sc\"]${5:+,$5}}"
+}
+G () 
+{ 
+    echo "execute positioned $1 $2 $3 run summon $4 ~ ~ ~ {NoAI:1b,NoGravity:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[${5}f,${6}f],Tags:[\"sc\"]${7:+,$7}}"
+}
