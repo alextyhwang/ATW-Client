@@ -127,6 +127,8 @@ final class LoadedGround implements Ground {
     }
 
     private static int own(IBlockState state) {
+        if (state.getBlock().getMaterial() == Material.lava) return MapColors.LAVA;
+        if (state.getBlock() == Blocks.netherrack) return MapColors.NETHERRACK;
         MapColor color = state.getBlock().getMapColor(state);
         return color == null || color == MapColor.airColor ? UNKNOWN : color.colorValue;
     }

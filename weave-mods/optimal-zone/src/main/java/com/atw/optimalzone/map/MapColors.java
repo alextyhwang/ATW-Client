@@ -1,7 +1,8 @@
 package com.atw.optimalzone.map;
 
-/** Colors of blocks that Minecraft tints by biome. A tint alone is brighter than the block, whose texture darkens it. */
+/** Colors where Minecraft's own map colors are far from the block: what biomes tint, whose texture darkens the tint, and the Nether's reds. */
 public final class MapColors {
+    public static final int LAVA = 0xE8731C, NETHERRACK = 0x6B2F2D;
     private static final int WHITE = 0xFFFFFF;
 
     private MapColors() {}

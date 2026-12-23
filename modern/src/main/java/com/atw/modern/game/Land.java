@@ -159,6 +159,8 @@ public final class Land implements Ground {
     }
 
     private int own(BlockState state, int x, int y, int z) {
+        if (state.getBlock() == Blocks.LAVA) return MapColors.LAVA;
+        if (state.getBlock() == Blocks.NETHERRACK) return MapColors.NETHERRACK;
         return Mc.mapColor(state, pos.set(x, y, z));
     }
 
