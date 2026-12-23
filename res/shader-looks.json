@@ -45,7 +45,8 @@
    ],
    "seen": {
     "1.8.9": {
-     "zink": "Mellow v3.5.1"
+     "zink": "Mellow v3.5.1",
+     "opengl": "Mellow v3.5.1"
     },
     "1.18.2": {
      "opengl": "Mellow v3.5.1"
@@ -153,7 +154,8 @@
    ],
    "seen": {
     "1.8.9": {
-     "zink": "MakeUp-UltraFast-9.6b"
+     "zink": "MakeUp-UltraFast-9.6b",
+     "opengl": "MakeUp-UltraFast-9.6b"
     },
     "1.18.2": {
      "opengl": "MakeUp-UltraFast-9.6b"
@@ -261,7 +263,8 @@
    ],
    "seen": {
     "1.8.9": {
-     "zink": "ComplementaryReimagined_r5.10.1"
+     "zink": "ComplementaryReimagined_r5.10.1",
+     "opengl": "ComplementaryReimagined_r5.10.1"
     },
     "1.16.5": {
      "opengl": "ComplementaryReimagined_r5.10.1"
@@ -375,7 +378,8 @@
    ],
    "seen": {
     "1.8.9": {
-     "zink": "ComplementaryUnbound_r5.10.1"
+     "zink": "ComplementaryUnbound_r5.10.1",
+     "opengl": "ComplementaryUnbound_r5.10.1"
     },
     "1.16.5": {
      "opengl": "ComplementaryUnbound_r5.10.1"
@@ -489,7 +493,8 @@
    ],
    "seen": {
     "1.8.9": {
-     "zink": "BSL_v10.1.10"
+     "zink": "BSL_v10.1.10",
+     "opengl": "BSL_v10.1.10"
     },
     "1.16.5": {
      "opengl": "BSL_v10.1.10"
