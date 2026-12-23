@@ -25,9 +25,13 @@ constexpr int kLongest = 5 * 60 * 1000;
 
 QString in(const QString& folder, const char* name) { return folder + QLatin1Char('/') + QLatin1String(name); }
 
-QStringList lines(const QString& path) {
+// The game writes UTF-8. Java's argument files are in the system's code page, see launchModern().
+QStringList lines(const QString& path, bool arguments = false) {
     QFile file(path);
-    return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()).split(QLatin1Char('\n'), Qt::SkipEmptyParts) : QStringList();
+    if (!file.open(QIODevice::ReadOnly))
+        return {};
+    const QByteArray text = file.readAll();
+    return (arguments ? QString::fromLocal8Bit(text) : QString::fromUtf8(text)).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
 }
 
 // Java makes the file read-only, and Windows does not remove such a file.
@@ -78,7 +82,7 @@ int ClassArchive::run(int argc, char* argv[]) {
     const QString files = folder(version);
     const QStringList want = lines(in(files, "want.txt"));
     // The game's own command line up to the class path: Java takes an archive only with the same one.
-    const QStringList game = lines(FS::combinePaths(FS::getPackageRoot(), QStringLiteral("data/tmp/java-args-%1.txt").arg(version.id)));
+    const QStringList game = lines(FS::combinePaths(FS::getPackageRoot(), QStringLiteral("data/tmp/java-args-%1.txt").arg(version.id)), true);
     const int classPath = int(game.indexOf(QStringLiteral("\"-cp\"")));
     QLockFile lock(in(files, "making.lock"));
     lock.setStaleLockTime(0);
@@ -96,7 +100,7 @@ int ClassArchive::run(int argc, char* argv[]) {
             args << game[i];
     args << quoted(QStringLiteral("net.fabricmc.loader.atw.Archive")) << quoted(want[1]) << quoted(in(files, "list.txt")) << quoted(in(files, "jars.txt"));
     QSaveFile argsFile(in(files, "args.txt"));
-    if (!argsFile.open(QIODevice::WriteOnly) || argsFile.write(args.join(QLatin1Char('\n')).toUtf8()) < 0 || !argsFile.commit())
+    if (!argsFile.open(QIODevice::WriteOnly) || argsFile.write(args.join(QLatin1Char('\n')).toLocal8Bit()) < 0 || !argsFile.commit())
         return 1;
 
     QProcess java;
