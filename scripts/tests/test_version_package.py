@@ -106,6 +106,21 @@ class SpeedMods(unittest.TestCase):
         mods, left = self.pick("# why\nold new   # the first that exists\nnew !1.21.11\n")
         self.assertEqual((["new"], ["new: left out by the list"]), ([m["id"] for m in mods], left))
 
+    def test_an_older_sodium_is_taken_for_iris(self):
+        self.shop.put("sodium", ("release", jar(id="sodium", version="0.9.1"), []), ("beta", jar(id="sodium", version="0.9.2-beta.1"), []),
+                      ("release", jar(id="sodium", version="0.9.3", breaks={"iris": "<2"}), []), ("release", jar(id="sodium", version="0.9.4", breaks={"iris": "<2"}), []))
+        self.shop.put("iris", ("release", jar(id="iris", version="1.0.0", depends={"sodium": "0.9.x"}), []))
+        mods, left = self.pick("sodium\niris")
+        self.assertEqual([("sodium", "sodium-0.jar"), ("iris", "iris-0.jar")], [(m["id"], m["file"]) for m in mods])
+        self.assertEqual(["the newest sodium: iris does not work with it"], left)
+        self.assertEqual(["sodium-3.jar"], [m["file"] for m in self.pick("sodium\niris !1.21.11")[0]])
+
+    def test_iris_stays_out_when_it_would_cost_another_mod(self):
+        self.shop.put("sodium", ("release", jar(id="sodium", version="0.9.1"), []), ("release", jar(id="sodium", version="0.9.4", breaks={"iris": "*"}), []))
+        self.shop.put("glass", ("release", jar(id="glass", depends={"sodium": ">=0.9.4"}), []))
+        self.shop.put("iris", ("release", jar(id="iris"), []))
+        self.assertEqual(["sodium-1.jar", "glass-0.jar"], [m["file"] for m in self.pick("sodium\nglass\niris")[0]])
+
     def test_a_file_that_does_not_match_its_hash_ends_the_run(self):
         self.shop.put("bad", ("release", jar(id="bad"), []))
         self.shop.files = {url: b"other" for url in self.shop.files}

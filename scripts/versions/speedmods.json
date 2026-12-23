@@ -369,10 +369,10 @@
   {
    "id": "sodium",
    "name": "Sodium",
-   "file": "sodium-fabric-0.9.4+mc26.2.jar",
-   "url": "https://cdn.modrinth.com/data/AANobbMI/versions/ptevCkYt/sodium-fabric-0.9.4%2Bmc26.2.jar",
-   "sha512": "2785909f8c834ea867084af1b5b172be770e59e015dacacff9cf3ba36b152fc80646353f5a93cadd03ab23833d3093c8be520267545dac8b6abc0addc57da40a",
-   "size": 1919209
+   "file": "sodium-fabric-0.9.2+mc26.2.jar",
+   "url": "https://cdn.modrinth.com/data/AANobbMI/versions/xJZxADzI/sodium-fabric-0.9.2%2Bmc26.2.jar",
+   "sha512": "9b7a7aade8824543ce2a804fddfd04e37f57d1f91c00574e7dc87e554eb1835d888313ee6f715a7599bd729840cf01fd74e02aeae87b4e5a3c10c34a016e407c",
+   "size": 1885572
   },
   {
    "id": "lithium",
@@ -460,10 +460,21 @@
   {
    "id": "betterblockentities",
    "name": "Better Block Entities",
-   "file": "bbe-fabric-1.4.1+mc26.2.jar",
-   "url": "https://cdn.modrinth.com/data/ONZm0H7Y/versions/fMK1WfXV/bbe-fabric-1.4.1%2Bmc26.2.jar",
-   "sha512": "818c8a4e988995ffcad292f9f4743c5652da2e373bc97b56a748afe306767498143be7003deb6d10fe0c6fbdff650329265862af6aefd6ca3a4ac42accd96d10",
-   "size": 210026,
+   "file": "bbe-fabric-1.4.0+mc26.2.jar",
+   "url": "https://cdn.modrinth.com/data/ONZm0H7Y/versions/5ybAUsJb/bbe-fabric-1.4.0%2Bmc26.2.jar",
+   "sha512": "fdb6190f0269005a7e88456a8d35bd46c900752bcac6e41a824b10383b5311ce5732b5d1acd1619378473cc4a020370e96b591daec48f364e5f2a41917fff9d9",
+   "size": 210020,
+   "needs": [
+    "sodium"
+   ]
+  },
+  {
+   "id": "iris",
+   "name": "Iris Shaders",
+   "file": "iris-fabric-1.11.4+mc26.2.jar",
+   "url": "https://cdn.modrinth.com/data/YL57xq9U/versions/gxZWWnKH/iris-fabric-1.11.4%2Bmc26.2.jar",
+   "sha512": "dee955580976aebc92373f5c2d88398ad1019b043c6254a41fe7ab8a6ca3a5ff29d58df2b22ec43a31198beb769e814658eef06fbf980066a2e2c216eeafd32a",
+   "size": 2821616,
    "needs": [
     "sodium"
    ]
@@ -489,10 +500,10 @@
   {
    "id": "sodium",
    "name": "Sodium",
-   "file": "sodium-fabric-0.9.4+mc26.1.2.jar",
-   "url": "https://cdn.modrinth.com/data/AANobbMI/versions/PpYtWuMk/sodium-fabric-0.9.4%2Bmc26.1.2.jar",
-   "sha512": "3ce85d6e3d551f2c5492e039ec5469e453b4da37e686756fe15f8b01666bd24418057259ee1a7f97510673f995ead93aa0d70504a3b0b9162e134af97e63f6e5",
-   "size": 1965584
+   "file": "sodium-fabric-0.9.2+mc26.1.2.jar",
+   "url": "https://cdn.modrinth.com/data/AANobbMI/versions/tZQ3jqnf/sodium-fabric-0.9.2%2Bmc26.1.2.jar",
+   "sha512": "9a3cbc8111979fb2cada74d4df24867f4a8a76053b28d76796f0d1c9156cfc96c4f7d88b07072aea8d9574d46b5bc3ebf3b4d23c09c501f0089ee37681743475",
+   "size": 1940135
   },
   {
    "id": "lithium",
@@ -557,6 +568,28 @@
    "url": "https://cdn.modrinth.com/data/Ps1zyz6x/versions/gYbHVCz8/ScalableLux-0.2.0%2Bfabric.2b63825-all.jar",
    "sha512": "48565a4d8a1cbd623f0044086d971f2c0cf1c40e1d0b6636a61d41512f4c1c1ddff35879d9dba24b088a670ee254e2d5842d13a30b6d76df23706fa94ea4a58b",
    "size": 183504
+  },
+  {
+   "id": "betterblockentities",
+   "name": "Better Block Entities",
+   "file": "bbe-fabric-1.3.6+mc26.1.2.jar",
+   "url": "https://cdn.modrinth.com/data/ONZm0H7Y/versions/n78M7IgQ/bbe-fabric-1.3.6%2Bmc26.1.2.jar",
+   "sha512": "9cc911df05cbb9d084223473674447cc8a51bbaa82239ea19de6bd08bc19ea83b36ec82a61d4a1dd70bec18046208619f93f4b9d56e3fd627b070c7f67aab51d",
+   "size": 248443,
+   "needs": [
+    "sodium"
+   ]
+  },
+  {
+   "id": "iris",
+   "name": "Iris Shaders",
+   "file": "iris-fabric-1.11.4+mc26.1.2.jar",
+   "url": "https://cdn.modrinth.com/data/YL57xq9U/versions/sZbVsl2Q/iris-fabric-1.11.4%2Bmc26.1.2.jar",
+   "sha512": "d99b309d282edb1266dfbdfeda792beba1f808334489604818d6b298c328393dcd7eb5b28a56cea14c9cf8e4eb9c088cb2e80b228b3427a836d154a368b1bcb9",
+   "size": 2792203,
+   "needs": [
+    "sodium"
+   ]
   },
   {
    "id": "entity_texture_features",
@@ -1827,10 +1860,10 @@
   {
    "id": "sodium",
    "name": "Sodium",
-   "file": "sodium-fabric-0.6.13+mc1.21.3.jar",
-   "url": "https://cdn.modrinth.com/data/AANobbMI/versions/rLBgU2jc/sodium-fabric-0.6.13%2Bmc1.21.3.jar",
-   "sha512": "f999141e0b410a76ea433336fc8e05ffc80bd27eabf97a184fb63227f26d482bac8ace2b451d1472f42b266612b5d5e1f5de942fdf91b1d122b7b78ed1cd8d56",
-   "size": 1297507
+   "file": "sodium-fabric-0.6.8+mc1.21.3.jar",
+   "url": "https://cdn.modrinth.com/data/AANobbMI/versions/LL4puCl1/sodium-fabric-0.6.8%2Bmc1.21.3.jar",
+   "sha512": "1d9479268f4ecb6565c7794bc82da234fce81ac1d9f54765f0f5a50f3a9cff4de16b695db2cb13b0b5538073eb139798b3f9d79f528f399816de84e64ad22f51",
+   "size": 1291992
   },
   {
    "id": "lithium",
@@ -1906,6 +1939,17 @@
    "url": "https://cdn.modrinth.com/data/Ps1zyz6x/versions/DUpB8IQV/ScalableLux-0.1.1%2Bfabric.452731d-all.jar",
    "sha512": "2f985e3bcca07eea0771ab5a88eca433460510f11af0efdfa01d2ffeb5f8628b3a12100ec50db2d2aa9567dd11684e027d9442be16f7e658ce5946706d9e4f6b",
    "size": 139068
+  },
+  {
+   "id": "iris",
+   "name": "Iris Shaders",
+   "file": "iris-fabric-1.8.1+mc1.21.3.jar",
+   "url": "https://cdn.modrinth.com/data/YL57xq9U/versions/xQYJAYTI/iris-fabric-1.8.1%2Bmc1.21.3.jar",
+   "sha512": "127829ee7359309913c84fe47782053cc39ba72f763321e2102e068a61756bdfb2ee8f6cbcbdff71f5ea1c4cbac8ffdb36e0864acbb541aae0d03f4a5c60c0c7",
+   "size": 2663618,
+   "needs": [
+    "sodium"
+   ]
   },
   {
    "id": "continuity",
