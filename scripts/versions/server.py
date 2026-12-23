@@ -26,11 +26,13 @@ HEADERS = """/*
   X-Robots-Tag: noindex
 """
 WRANGLER = """{
-  // Static files only, no code. "npx wrangler deploy" in this folder puts them online.
+  // Static files only, no code. "npx wrangler deploy" in this folder puts them online. Nothing lists the names,
+  // and an address without a file is a plain 404.
   "name": "atw-files",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
-  "assets": { "directory": "./public", "not_found_handling": "none" }
+  "preview_urls": false,
+  "assets": { "directory": "./public", "html_handling": "none", "not_found_handling": "none" }
 }
 """
 
