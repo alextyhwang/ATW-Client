@@ -3,6 +3,10 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <dxgi.h>
+#elif defined(__linux__)
+#include <QDir>
+#include <QFile>
+#include <QLibrary>
 #endif
 
 #ifdef _WIN32
@@ -34,6 +38,33 @@ const GraphicsCard& GraphicsCard::best() {
                 adapter->Release();
             }
             factory->Release();
+        }
+#elif defined(__linux__)
+        // AMD's driver says how much there is. Intel's cards in the processor have none of their own.
+        const QString cards = QStringLiteral("/sys/class/drm/");
+        const auto number = [](const QString& path) {
+            QFile file(path);
+            return file.open(QIODevice::ReadOnly) ? file.readAll().trimmed() : QByteArray();
+        };
+        for (const QString& name : QDir(cards).entryList({QStringLiteral("card?"), QStringLiteral("card??")}, QDir::Dirs)) {
+            const int megabytes = int(number(cards + name + QStringLiteral("/device/mem_info_vram_total")).toLongLong() / (1024 * 1024));
+            if (megabytes > found.megabytes) {
+                found.megabytes = megabytes;
+                found.amd = number(cards + name + QStringLiteral("/device/vendor")) == "0x1002";
+            }
+        }
+        // NVIDIA's own driver answers through its library, which is there with it.
+        QLibrary nvidia(QStringLiteral("nvidia-ml"), 1);
+        if (QFile::exists(QStringLiteral("/proc/driver/nvidia/version")) && nvidia.load()) {
+            struct Memory { unsigned long long total, free, used; } memory{};
+            void* device = nullptr;
+            const auto start = reinterpret_cast<int (*)()>(nvidia.resolve("nvmlInit_v2"));
+            const auto take = reinterpret_cast<int (*)(unsigned, void**)>(nvidia.resolve("nvmlDeviceGetHandleByIndex_v2"));
+            const auto ask = reinterpret_cast<int (*)(void*, Memory*)>(nvidia.resolve("nvmlDeviceGetMemoryInfo"));
+            if (start && take && ask && start() == 0 && take(0, &device) == 0 && ask(device, &memory) == 0 && int(memory.total / (1024 * 1024)) > found.megabytes) {
+                found.megabytes = int(memory.total / (1024 * 1024));
+                found.amd = false;
+            }
         }
 #endif
         return found;

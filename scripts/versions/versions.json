@@ -1,5 +1,36 @@
 {
  "26.4.1": {
+  "systems": {
+   "linux/x64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu25.38.201-ca-jre25.0.5.1-linux_x64.tar.gz",
+     "sha256": "12277af4957cd249dc7aa50017ddde967a826fa48971b2411752fefe48e5ca8b",
+     "major": 25
+    },
+    "natives": [
+     ["NATIVES", "client-natives-linux-x86-v26_4_1.zip", "4f9471a6b6e7d2b3f267d6d43aefc8c1f1155bc5", 569405],
+     ["NATIVES", "webosr-natives-x86-linux.zip", "e9fe80dd548909fe2d22ee97d38e665740547dd0", 1310847],
+     ["NATIVES", "ul-resources.zip", "95dd8bd2f5a11a3d5e0b7aa4bc4751d7ee6693f6", 27764897],
+     ["NATIVES", "ul-natives-x86-linux.zip", "e5236601aef743b9a230b13b3fc851394ba60fbb", 27742064]
+    ]
+   },
+   "darwin/arm64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu25.38.201-ca-jre25.0.5.1-macosx_aarch64.tar.gz",
+     "sha256": "fd5472b22068508afa656ac46da8ea984e180500882dfab8f9fe6253a2acd70e",
+     "major": 25
+    },
+    "jvm": [
+     "-XstartOnFirstThread"
+    ],
+    "natives": [
+     ["NATIVES", "client-natives-macos-aarch64-v26_4_1.zip", "d43254c5ab852d2b04638b51f190c26e7c1b918c", 16130545],
+     ["NATIVES", "webosr-natives-arm64-macos.zip", "52a63768c5a77a52812d38b01b83213e189901ab", 1134458],
+     ["NATIVES", "ul-resources.zip", "e7fe673734f1a926d0a9f37b29fec153e76a6da5", 2452885],
+     ["NATIVES", "ul-natives-arm64-macos.zip", "c7151358e373e5a6492d656f4b8ea1b527cfc791", 24953730]
+    ]
+   }
+  },
   "module": "fabric",
   "mainClass": "com.moonsworth.lunar.genesis.Genesis",
   "packFormat": 104,
@@ -114,6 +145,37 @@
   ]
  },
  "26.4": {
+  "systems": {
+   "linux/x64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu25.38.201-ca-jre25.0.5.1-linux_x64.tar.gz",
+     "sha256": "12277af4957cd249dc7aa50017ddde967a826fa48971b2411752fefe48e5ca8b",
+     "major": 25
+    },
+    "natives": [
+     ["NATIVES", "client-natives-linux-x86-v26_4.zip", "4f9471a6b6e7d2b3f267d6d43aefc8c1f1155bc5", 569405],
+     ["NATIVES", "webosr-natives-x86-linux.zip", "e9fe80dd548909fe2d22ee97d38e665740547dd0", 1310847],
+     ["NATIVES", "ul-resources.zip", "95dd8bd2f5a11a3d5e0b7aa4bc4751d7ee6693f6", 27764897],
+     ["NATIVES", "ul-natives-x86-linux.zip", "e5236601aef743b9a230b13b3fc851394ba60fbb", 27742064]
+    ]
+   },
+   "darwin/arm64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu25.38.201-ca-jre25.0.5.1-macosx_aarch64.tar.gz",
+     "sha256": "fd5472b22068508afa656ac46da8ea984e180500882dfab8f9fe6253a2acd70e",
+     "major": 25
+    },
+    "jvm": [
+     "-XstartOnFirstThread"
+    ],
+    "natives": [
+     ["NATIVES", "client-natives-macos-aarch64-v26_4.zip", "d43254c5ab852d2b04638b51f190c26e7c1b918c", 16130545],
+     ["NATIVES", "webosr-natives-arm64-macos.zip", "52a63768c5a77a52812d38b01b83213e189901ab", 1134458],
+     ["NATIVES", "ul-resources.zip", "e7fe673734f1a926d0a9f37b29fec153e76a6da5", 2452885],
+     ["NATIVES", "ul-natives-arm64-macos.zip", "c7151358e373e5a6492d656f4b8ea1b527cfc791", 24953730]
+    ]
+   }
+  },
   "module": "fabric",
   "mainClass": "com.moonsworth.lunar.genesis.Genesis",
   "packFormat": 104,
@@ -228,6 +290,37 @@
   ]
  },
  "26.3": {
+  "systems": {
+   "linux/x64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu25.38.201-ca-jre25.0.5.1-linux_x64.tar.gz",
+     "sha256": "12277af4957cd249dc7aa50017ddde967a826fa48971b2411752fefe48e5ca8b",
+     "major": 25
+    },
+    "natives": [
+     ["NATIVES", "client-natives-linux-x86-v26_3.zip", "4f9471a6b6e7d2b3f267d6d43aefc8c1f1155bc5", 569405],
+     ["NATIVES", "webosr-natives-x86-linux.zip", "e9fe80dd548909fe2d22ee97d38e665740547dd0", 1310847],
+     ["NATIVES", "ul-resources.zip", "95dd8bd2f5a11a3d5e0b7aa4bc4751d7ee6693f6", 27764897],
+     ["NATIVES", "ul-natives-x86-linux.zip", "e5236601aef743b9a230b13b3fc851394ba60fbb", 27742064]
+    ]
+   },
+   "darwin/arm64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu25.38.201-ca-jre25.0.5.1-macosx_aarch64.tar.gz",
+     "sha256": "fd5472b22068508afa656ac46da8ea984e180500882dfab8f9fe6253a2acd70e",
+     "major": 25
+    },
+    "jvm": [
+     "-XstartOnFirstThread"
+    ],
+    "natives": [
+     ["NATIVES", "client-natives-macos-aarch64-v26_3.zip", "d43254c5ab852d2b04638b51f190c26e7c1b918c", 16130545],
+     ["NATIVES", "webosr-natives-arm64-macos.zip", "52a63768c5a77a52812d38b01b83213e189901ab", 1134458],
+     ["NATIVES", "ul-resources.zip", "e7fe673734f1a926d0a9f37b29fec153e76a6da5", 2452885],
+     ["NATIVES", "ul-natives-arm64-macos.zip", "c7151358e373e5a6492d656f4b8ea1b527cfc791", 24953730]
+    ]
+   }
+  },
   "module": "fabric",
   "mainClass": "com.moonsworth.lunar.genesis.Genesis",
   "packFormat": 97,
@@ -342,6 +435,37 @@
   ]
  },
  "26.2": {
+  "systems": {
+   "linux/x64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu25.38.201-ca-jre25.0.5.1-linux_x64.tar.gz",
+     "sha256": "12277af4957cd249dc7aa50017ddde967a826fa48971b2411752fefe48e5ca8b",
+     "major": 25
+    },
+    "natives": [
+     ["NATIVES", "client-natives-linux-x86-v26_2.zip", "4f9471a6b6e7d2b3f267d6d43aefc8c1f1155bc5", 569405],
+     ["NATIVES", "webosr-natives-x86-linux.zip", "e9fe80dd548909fe2d22ee97d38e665740547dd0", 1310847],
+     ["NATIVES", "ul-resources.zip", "95dd8bd2f5a11a3d5e0b7aa4bc4751d7ee6693f6", 27764897],
+     ["NATIVES", "ul-natives-x86-linux.zip", "e5236601aef743b9a230b13b3fc851394ba60fbb", 27742064]
+    ]
+   },
+   "darwin/arm64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu25.38.201-ca-jre25.0.5.1-macosx_aarch64.tar.gz",
+     "sha256": "fd5472b22068508afa656ac46da8ea984e180500882dfab8f9fe6253a2acd70e",
+     "major": 25
+    },
+    "jvm": [
+     "-XstartOnFirstThread"
+    ],
+    "natives": [
+     ["NATIVES", "client-natives-macos-aarch64-v26_2.zip", "d43254c5ab852d2b04638b51f190c26e7c1b918c", 16130545],
+     ["NATIVES", "webosr-natives-arm64-macos.zip", "52a63768c5a77a52812d38b01b83213e189901ab", 1134458],
+     ["NATIVES", "ul-resources.zip", "e7fe673734f1a926d0a9f37b29fec153e76a6da5", 2452885],
+     ["NATIVES", "ul-natives-arm64-macos.zip", "c7151358e373e5a6492d656f4b8ea1b527cfc791", 24953730]
+    ]
+   }
+  },
   "module": "fabric",
   "mainClass": "com.moonsworth.lunar.genesis.Genesis",
   "packFormat": 88,
@@ -452,6 +576,37 @@
   ]
  },
  "26.1.2": {
+  "systems": {
+   "linux/x64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu25.38.201-ca-jre25.0.5.1-linux_x64.tar.gz",
+     "sha256": "12277af4957cd249dc7aa50017ddde967a826fa48971b2411752fefe48e5ca8b",
+     "major": 25
+    },
+    "natives": [
+     ["NATIVES", "client-natives-linux-x86-v26_1_2.zip", "4f9471a6b6e7d2b3f267d6d43aefc8c1f1155bc5", 569405],
+     ["NATIVES", "webosr-natives-x86-linux.zip", "e9fe80dd548909fe2d22ee97d38e665740547dd0", 1310847],
+     ["NATIVES", "ul-resources.zip", "95dd8bd2f5a11a3d5e0b7aa4bc4751d7ee6693f6", 27764897],
+     ["NATIVES", "ul-natives-x86-linux.zip", "e5236601aef743b9a230b13b3fc851394ba60fbb", 27742064]
+    ]
+   },
+   "darwin/arm64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu25.38.201-ca-jre25.0.5.1-macosx_aarch64.tar.gz",
+     "sha256": "fd5472b22068508afa656ac46da8ea984e180500882dfab8f9fe6253a2acd70e",
+     "major": 25
+    },
+    "jvm": [
+     "-XstartOnFirstThread"
+    ],
+    "natives": [
+     ["NATIVES", "client-natives-macos-aarch64-v26_1_2.zip", "d43254c5ab852d2b04638b51f190c26e7c1b918c", 16130545],
+     ["NATIVES", "webosr-natives-arm64-macos.zip", "52a63768c5a77a52812d38b01b83213e189901ab", 1134458],
+     ["NATIVES", "ul-resources.zip", "e7fe673734f1a926d0a9f37b29fec153e76a6da5", 2452885],
+     ["NATIVES", "ul-natives-arm64-macos.zip", "c7151358e373e5a6492d656f4b8ea1b527cfc791", 24953730]
+    ]
+   }
+  },
   "module": "fabric",
   "mainClass": "com.moonsworth.lunar.genesis.Genesis",
   "packFormat": 84,
@@ -562,6 +717,37 @@
   ]
  },
  "26.1.1": {
+  "systems": {
+   "linux/x64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu25.38.201-ca-jre25.0.5.1-linux_x64.tar.gz",
+     "sha256": "12277af4957cd249dc7aa50017ddde967a826fa48971b2411752fefe48e5ca8b",
+     "major": 25
+    },
+    "natives": [
+     ["NATIVES", "client-natives-linux-x86-v26_1_1.zip", "4f9471a6b6e7d2b3f267d6d43aefc8c1f1155bc5", 569405],
+     ["NATIVES", "webosr-natives-x86-linux.zip", "e9fe80dd548909fe2d22ee97d38e665740547dd0", 1310847],
+     ["NATIVES", "ul-resources.zip", "95dd8bd2f5a11a3d5e0b7aa4bc4751d7ee6693f6", 27764897],
+     ["NATIVES", "ul-natives-x86-linux.zip", "e5236601aef743b9a230b13b3fc851394ba60fbb", 27742064]
+    ]
+   },
+   "darwin/arm64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu25.38.201-ca-jre25.0.5.1-macosx_aarch64.tar.gz",
+     "sha256": "fd5472b22068508afa656ac46da8ea984e180500882dfab8f9fe6253a2acd70e",
+     "major": 25
+    },
+    "jvm": [
+     "-XstartOnFirstThread"
+    ],
+    "natives": [
+     ["NATIVES", "client-natives-macos-aarch64-v26_1_1.zip", "d43254c5ab852d2b04638b51f190c26e7c1b918c", 16130545],
+     ["NATIVES", "webosr-natives-arm64-macos.zip", "52a63768c5a77a52812d38b01b83213e189901ab", 1134458],
+     ["NATIVES", "ul-resources.zip", "e7fe673734f1a926d0a9f37b29fec153e76a6da5", 2452885],
+     ["NATIVES", "ul-natives-arm64-macos.zip", "c7151358e373e5a6492d656f4b8ea1b527cfc791", 24953730]
+    ]
+   }
+  },
   "module": "fabric",
   "mainClass": "com.moonsworth.lunar.genesis.Genesis",
   "packFormat": 84,
@@ -672,6 +858,37 @@
   ]
  },
  "26.1": {
+  "systems": {
+   "linux/x64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu25.38.201-ca-jre25.0.5.1-linux_x64.tar.gz",
+     "sha256": "12277af4957cd249dc7aa50017ddde967a826fa48971b2411752fefe48e5ca8b",
+     "major": 25
+    },
+    "natives": [
+     ["NATIVES", "client-natives-linux-x86-v26_1.zip", "4f9471a6b6e7d2b3f267d6d43aefc8c1f1155bc5", 569405],
+     ["NATIVES", "webosr-natives-x86-linux.zip", "e9fe80dd548909fe2d22ee97d38e665740547dd0", 1310847],
+     ["NATIVES", "ul-resources.zip", "95dd8bd2f5a11a3d5e0b7aa4bc4751d7ee6693f6", 27764897],
+     ["NATIVES", "ul-natives-x86-linux.zip", "e5236601aef743b9a230b13b3fc851394ba60fbb", 27742064]
+    ]
+   },
+   "darwin/arm64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu25.38.201-ca-jre25.0.5.1-macosx_aarch64.tar.gz",
+     "sha256": "fd5472b22068508afa656ac46da8ea984e180500882dfab8f9fe6253a2acd70e",
+     "major": 25
+    },
+    "jvm": [
+     "-XstartOnFirstThread"
+    ],
+    "natives": [
+     ["NATIVES", "client-natives-macos-aarch64-v26_1.zip", "d43254c5ab852d2b04638b51f190c26e7c1b918c", 16130545],
+     ["NATIVES", "webosr-natives-arm64-macos.zip", "52a63768c5a77a52812d38b01b83213e189901ab", 1134458],
+     ["NATIVES", "ul-resources.zip", "e7fe673734f1a926d0a9f37b29fec153e76a6da5", 2452885],
+     ["NATIVES", "ul-natives-arm64-macos.zip", "c7151358e373e5a6492d656f4b8ea1b527cfc791", 24953730]
+    ]
+   }
+  },
   "module": "fabric",
   "mainClass": "com.moonsworth.lunar.genesis.Genesis",
   "packFormat": 84,
@@ -782,6 +999,37 @@
   ]
  },
  "1.21.11": {
+  "systems": {
+   "linux/x64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu21.54.201-ca-jre21.0.13.1-linux_x64.tar.gz",
+     "sha256": "f38eaca721b30cf779c745999b8320aa4ac5660c261a6b87bd7b953d1b59f63b",
+     "major": 21
+    },
+    "natives": [
+     ["NATIVES", "client-natives-linux-x86-v1_21_11.zip", "4f9471a6b6e7d2b3f267d6d43aefc8c1f1155bc5", 569405],
+     ["NATIVES", "webosr-natives-x86-linux.zip", "e9fe80dd548909fe2d22ee97d38e665740547dd0", 1310847],
+     ["NATIVES", "ul-resources.zip", "95dd8bd2f5a11a3d5e0b7aa4bc4751d7ee6693f6", 27764897],
+     ["NATIVES", "ul-natives-x86-linux.zip", "e5236601aef743b9a230b13b3fc851394ba60fbb", 27742064]
+    ]
+   },
+   "darwin/arm64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu21.54.201-ca-jre21.0.13.1-macosx_aarch64.tar.gz",
+     "sha256": "2fe02aa720d3b3e4ed5f87f013a5ebd9e5a26159380192d01d7a908591e0b04d",
+     "major": 21
+    },
+    "jvm": [
+     "-XstartOnFirstThread"
+    ],
+    "natives": [
+     ["NATIVES", "client-natives-macos-aarch64-v1_21_11.zip", "d43254c5ab852d2b04638b51f190c26e7c1b918c", 16130545],
+     ["NATIVES", "webosr-natives-arm64-macos.zip", "52a63768c5a77a52812d38b01b83213e189901ab", 1134458],
+     ["NATIVES", "ul-resources.zip", "e7fe673734f1a926d0a9f37b29fec153e76a6da5", 2452885],
+     ["NATIVES", "ul-natives-arm64-macos.zip", "c7151358e373e5a6492d656f4b8ea1b527cfc791", 24953730]
+    ]
+   }
+  },
   "module": "fabric",
   "mainClass": "com.moonsworth.lunar.genesis.Genesis",
   "packFormat": 75,
@@ -890,6 +1138,37 @@
   ]
  },
  "1.21.10": {
+  "systems": {
+   "linux/x64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu21.54.201-ca-jre21.0.13.1-linux_x64.tar.gz",
+     "sha256": "f38eaca721b30cf779c745999b8320aa4ac5660c261a6b87bd7b953d1b59f63b",
+     "major": 21
+    },
+    "natives": [
+     ["NATIVES", "client-natives-linux-x86-v1_21_10.zip", "4f9471a6b6e7d2b3f267d6d43aefc8c1f1155bc5", 569405],
+     ["NATIVES", "webosr-natives-x86-linux.zip", "e9fe80dd548909fe2d22ee97d38e665740547dd0", 1310847],
+     ["NATIVES", "ul-resources.zip", "95dd8bd2f5a11a3d5e0b7aa4bc4751d7ee6693f6", 27764897],
+     ["NATIVES", "ul-natives-x86-linux.zip", "e5236601aef743b9a230b13b3fc851394ba60fbb", 27742064]
+    ]
+   },
+   "darwin/arm64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu21.54.201-ca-jre21.0.13.1-macosx_aarch64.tar.gz",
+     "sha256": "2fe02aa720d3b3e4ed5f87f013a5ebd9e5a26159380192d01d7a908591e0b04d",
+     "major": 21
+    },
+    "jvm": [
+     "-XstartOnFirstThread"
+    ],
+    "natives": [
+     ["NATIVES", "client-natives-macos-aarch64-v1_21_10.zip", "d43254c5ab852d2b04638b51f190c26e7c1b918c", 16130545],
+     ["NATIVES", "webosr-natives-arm64-macos.zip", "52a63768c5a77a52812d38b01b83213e189901ab", 1134458],
+     ["NATIVES", "ul-resources.zip", "e7fe673734f1a926d0a9f37b29fec153e76a6da5", 2452885],
+     ["NATIVES", "ul-natives-arm64-macos.zip", "c7151358e373e5a6492d656f4b8ea1b527cfc791", 24953730]
+    ]
+   }
+  },
   "module": "fabric",
   "mainClass": "com.moonsworth.lunar.genesis.Genesis",
   "packFormat": 69,
@@ -998,6 +1277,37 @@
   ]
  },
  "1.21.9": {
+  "systems": {
+   "linux/x64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu21.54.201-ca-jre21.0.13.1-linux_x64.tar.gz",
+     "sha256": "f38eaca721b30cf779c745999b8320aa4ac5660c261a6b87bd7b953d1b59f63b",
+     "major": 21
+    },
+    "natives": [
+     ["NATIVES", "client-natives-linux-x86-v1_21_9.zip", "4f9471a6b6e7d2b3f267d6d43aefc8c1f1155bc5", 569405],
+     ["NATIVES", "webosr-natives-x86-linux.zip", "e9fe80dd548909fe2d22ee97d38e665740547dd0", 1310847],
+     ["NATIVES", "ul-resources.zip", "95dd8bd2f5a11a3d5e0b7aa4bc4751d7ee6693f6", 27764897],
+     ["NATIVES", "ul-natives-x86-linux.zip", "e5236601aef743b9a230b13b3fc851394ba60fbb", 27742064]
+    ]
+   },
+   "darwin/arm64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu21.54.201-ca-jre21.0.13.1-macosx_aarch64.tar.gz",
+     "sha256": "2fe02aa720d3b3e4ed5f87f013a5ebd9e5a26159380192d01d7a908591e0b04d",
+     "major": 21
+    },
+    "jvm": [
+     "-XstartOnFirstThread"
+    ],
+    "natives": [
+     ["NATIVES", "client-natives-macos-aarch64-v1_21_9.zip", "18978b16c28af0f489395dd08adc2919072cf661", 16158567],
+     ["NATIVES", "webosr-natives-arm64-macos.zip", "52a63768c5a77a52812d38b01b83213e189901ab", 1134458],
+     ["NATIVES", "ul-resources.zip", "e7fe673734f1a926d0a9f37b29fec153e76a6da5", 2452885],
+     ["NATIVES", "ul-natives-arm64-macos.zip", "c7151358e373e5a6492d656f4b8ea1b527cfc791", 24953730]
+    ]
+   }
+  },
   "module": "fabric",
   "mainClass": "com.moonsworth.lunar.genesis.Genesis",
   "packFormat": 69,
@@ -1106,6 +1416,37 @@
   ]
  },
  "1.21.8": {
+  "systems": {
+   "linux/x64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu21.54.201-ca-jre21.0.13.1-linux_x64.tar.gz",
+     "sha256": "f38eaca721b30cf779c745999b8320aa4ac5660c261a6b87bd7b953d1b59f63b",
+     "major": 21
+    },
+    "natives": [
+     ["NATIVES", "client-natives-linux-x86-v1_21_8.zip", "4f9471a6b6e7d2b3f267d6d43aefc8c1f1155bc5", 569405],
+     ["NATIVES", "webosr-natives-x86-linux.zip", "e9fe80dd548909fe2d22ee97d38e665740547dd0", 1310847],
+     ["NATIVES", "ul-resources.zip", "95dd8bd2f5a11a3d5e0b7aa4bc4751d7ee6693f6", 27764897],
+     ["NATIVES", "ul-natives-x86-linux.zip", "e5236601aef743b9a230b13b3fc851394ba60fbb", 27742064]
+    ]
+   },
+   "darwin/arm64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu21.54.201-ca-jre21.0.13.1-macosx_aarch64.tar.gz",
+     "sha256": "2fe02aa720d3b3e4ed5f87f013a5ebd9e5a26159380192d01d7a908591e0b04d",
+     "major": 21
+    },
+    "jvm": [
+     "-XstartOnFirstThread"
+    ],
+    "natives": [
+     ["NATIVES", "client-natives-macos-aarch64-v1_21_8.zip", "d43254c5ab852d2b04638b51f190c26e7c1b918c", 16130545],
+     ["NATIVES", "webosr-natives-arm64-macos.zip", "52a63768c5a77a52812d38b01b83213e189901ab", 1134458],
+     ["NATIVES", "ul-resources.zip", "e7fe673734f1a926d0a9f37b29fec153e76a6da5", 2452885],
+     ["NATIVES", "ul-natives-arm64-macos.zip", "c7151358e373e5a6492d656f4b8ea1b527cfc791", 24953730]
+    ]
+   }
+  },
   "module": "fabric",
   "mainClass": "com.moonsworth.lunar.genesis.Genesis",
   "packFormat": 64,
@@ -1214,6 +1555,37 @@
   ]
  },
  "1.21.7": {
+  "systems": {
+   "linux/x64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu21.54.201-ca-jre21.0.13.1-linux_x64.tar.gz",
+     "sha256": "f38eaca721b30cf779c745999b8320aa4ac5660c261a6b87bd7b953d1b59f63b",
+     "major": 21
+    },
+    "natives": [
+     ["NATIVES", "client-natives-linux-x86-v1_21_7.zip", "4f9471a6b6e7d2b3f267d6d43aefc8c1f1155bc5", 569405],
+     ["NATIVES", "webosr-natives-x86-linux.zip", "e9fe80dd548909fe2d22ee97d38e665740547dd0", 1310847],
+     ["NATIVES", "ul-resources.zip", "95dd8bd2f5a11a3d5e0b7aa4bc4751d7ee6693f6", 27764897],
+     ["NATIVES", "ul-natives-x86-linux.zip", "e5236601aef743b9a230b13b3fc851394ba60fbb", 27742064]
+    ]
+   },
+   "darwin/arm64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu21.54.201-ca-jre21.0.13.1-macosx_aarch64.tar.gz",
+     "sha256": "2fe02aa720d3b3e4ed5f87f013a5ebd9e5a26159380192d01d7a908591e0b04d",
+     "major": 21
+    },
+    "jvm": [
+     "-XstartOnFirstThread"
+    ],
+    "natives": [
+     ["NATIVES", "client-natives-macos-aarch64-v1_21_7.zip", "d43254c5ab852d2b04638b51f190c26e7c1b918c", 16130545],
+     ["NATIVES", "webosr-natives-arm64-macos.zip", "52a63768c5a77a52812d38b01b83213e189901ab", 1134458],
+     ["NATIVES", "ul-resources.zip", "e7fe673734f1a926d0a9f37b29fec153e76a6da5", 2452885],
+     ["NATIVES", "ul-natives-arm64-macos.zip", "c7151358e373e5a6492d656f4b8ea1b527cfc791", 24953730]
+    ]
+   }
+  },
   "module": "fabric",
   "mainClass": "com.moonsworth.lunar.genesis.Genesis",
   "packFormat": 64,
@@ -1322,6 +1694,37 @@
   ]
  },
  "1.21.6": {
+  "systems": {
+   "linux/x64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu21.54.201-ca-jre21.0.13.1-linux_x64.tar.gz",
+     "sha256": "f38eaca721b30cf779c745999b8320aa4ac5660c261a6b87bd7b953d1b59f63b",
+     "major": 21
+    },
+    "natives": [
+     ["NATIVES", "client-natives-linux-x86-v1_21_6.zip", "4f9471a6b6e7d2b3f267d6d43aefc8c1f1155bc5", 569405],
+     ["NATIVES", "webosr-natives-x86-linux.zip", "e9fe80dd548909fe2d22ee97d38e665740547dd0", 1310847],
+     ["NATIVES", "ul-resources.zip", "95dd8bd2f5a11a3d5e0b7aa4bc4751d7ee6693f6", 27764897],
+     ["NATIVES", "ul-natives-x86-linux.zip", "e5236601aef743b9a230b13b3fc851394ba60fbb", 27742064]
+    ]
+   },
+   "darwin/arm64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu21.54.201-ca-jre21.0.13.1-macosx_aarch64.tar.gz",
+     "sha256": "2fe02aa720d3b3e4ed5f87f013a5ebd9e5a26159380192d01d7a908591e0b04d",
+     "major": 21
+    },
+    "jvm": [
+     "-XstartOnFirstThread"
+    ],
+    "natives": [
+     ["NATIVES", "client-natives-macos-aarch64-v1_21_6.zip", "d43254c5ab852d2b04638b51f190c26e7c1b918c", 16130545],
+     ["NATIVES", "webosr-natives-arm64-macos.zip", "52a63768c5a77a52812d38b01b83213e189901ab", 1134458],
+     ["NATIVES", "ul-resources.zip", "e7fe673734f1a926d0a9f37b29fec153e76a6da5", 2452885],
+     ["NATIVES", "ul-natives-arm64-macos.zip", "c7151358e373e5a6492d656f4b8ea1b527cfc791", 24953730]
+    ]
+   }
+  },
   "module": "fabric",
   "mainClass": "com.moonsworth.lunar.genesis.Genesis",
   "packFormat": 63,
@@ -1430,6 +1833,37 @@
   ]
  },
  "1.21.5": {
+  "systems": {
+   "linux/x64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu21.54.201-ca-jre21.0.13.1-linux_x64.tar.gz",
+     "sha256": "f38eaca721b30cf779c745999b8320aa4ac5660c261a6b87bd7b953d1b59f63b",
+     "major": 21
+    },
+    "natives": [
+     ["NATIVES", "client-natives-linux-x86-v1_21_5.zip", "4f9471a6b6e7d2b3f267d6d43aefc8c1f1155bc5", 569405],
+     ["NATIVES", "webosr-natives-x86-linux.zip", "e9fe80dd548909fe2d22ee97d38e665740547dd0", 1310847],
+     ["NATIVES", "ul-resources.zip", "95dd8bd2f5a11a3d5e0b7aa4bc4751d7ee6693f6", 27764897],
+     ["NATIVES", "ul-natives-x86-linux.zip", "e5236601aef743b9a230b13b3fc851394ba60fbb", 27742064]
+    ]
+   },
+   "darwin/arm64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu21.54.201-ca-jre21.0.13.1-macosx_aarch64.tar.gz",
+     "sha256": "2fe02aa720d3b3e4ed5f87f013a5ebd9e5a26159380192d01d7a908591e0b04d",
+     "major": 21
+    },
+    "jvm": [
+     "-XstartOnFirstThread"
+    ],
+    "natives": [
+     ["NATIVES", "client-natives-macos-aarch64-v1_21_5.zip", "d43254c5ab852d2b04638b51f190c26e7c1b918c", 16130545],
+     ["NATIVES", "webosr-natives-arm64-macos.zip", "52a63768c5a77a52812d38b01b83213e189901ab", 1134458],
+     ["NATIVES", "ul-resources.zip", "e7fe673734f1a926d0a9f37b29fec153e76a6da5", 2452885],
+     ["NATIVES", "ul-natives-arm64-macos.zip", "c7151358e373e5a6492d656f4b8ea1b527cfc791", 24953730]
+    ]
+   }
+  },
   "module": "fabric",
   "mainClass": "com.moonsworth.lunar.genesis.Genesis",
   "packFormat": 55,
@@ -1538,6 +1972,37 @@
   ]
  },
  "1.21.4": {
+  "systems": {
+   "linux/x64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu21.54.201-ca-jre21.0.13.1-linux_x64.tar.gz",
+     "sha256": "f38eaca721b30cf779c745999b8320aa4ac5660c261a6b87bd7b953d1b59f63b",
+     "major": 21
+    },
+    "natives": [
+     ["NATIVES", "client-natives-linux-x86-v1_21_4.zip", "4f9471a6b6e7d2b3f267d6d43aefc8c1f1155bc5", 569405],
+     ["NATIVES", "webosr-natives-x86-linux.zip", "e9fe80dd548909fe2d22ee97d38e665740547dd0", 1310847],
+     ["NATIVES", "ul-resources.zip", "95dd8bd2f5a11a3d5e0b7aa4bc4751d7ee6693f6", 27764897],
+     ["NATIVES", "ul-natives-x86-linux.zip", "e5236601aef743b9a230b13b3fc851394ba60fbb", 27742064]
+    ]
+   },
+   "darwin/arm64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu21.54.201-ca-jre21.0.13.1-macosx_aarch64.tar.gz",
+     "sha256": "2fe02aa720d3b3e4ed5f87f013a5ebd9e5a26159380192d01d7a908591e0b04d",
+     "major": 21
+    },
+    "jvm": [
+     "-XstartOnFirstThread"
+    ],
+    "natives": [
+     ["NATIVES", "client-natives-macos-aarch64-v1_21_4.zip", "d43254c5ab852d2b04638b51f190c26e7c1b918c", 16130545],
+     ["NATIVES", "webosr-natives-arm64-macos.zip", "52a63768c5a77a52812d38b01b83213e189901ab", 1134458],
+     ["NATIVES", "ul-resources.zip", "e7fe673734f1a926d0a9f37b29fec153e76a6da5", 2452885],
+     ["NATIVES", "ul-natives-arm64-macos.zip", "c7151358e373e5a6492d656f4b8ea1b527cfc791", 24953730]
+    ]
+   }
+  },
   "module": "fabric",
   "mainClass": "com.moonsworth.lunar.genesis.Genesis",
   "packFormat": 46,
@@ -1646,6 +2111,37 @@
   ]
  },
  "1.21.3": {
+  "systems": {
+   "linux/x64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu21.54.201-ca-jre21.0.13.1-linux_x64.tar.gz",
+     "sha256": "f38eaca721b30cf779c745999b8320aa4ac5660c261a6b87bd7b953d1b59f63b",
+     "major": 21
+    },
+    "natives": [
+     ["NATIVES", "client-natives-linux-x86-v1_21_3.zip", "4f9471a6b6e7d2b3f267d6d43aefc8c1f1155bc5", 569405],
+     ["NATIVES", "webosr-natives-x86-linux.zip", "e9fe80dd548909fe2d22ee97d38e665740547dd0", 1310847],
+     ["NATIVES", "ul-resources.zip", "95dd8bd2f5a11a3d5e0b7aa4bc4751d7ee6693f6", 27764897],
+     ["NATIVES", "ul-natives-x86-linux.zip", "e5236601aef743b9a230b13b3fc851394ba60fbb", 27742064]
+    ]
+   },
+   "darwin/arm64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu21.54.201-ca-jre21.0.13.1-macosx_aarch64.tar.gz",
+     "sha256": "2fe02aa720d3b3e4ed5f87f013a5ebd9e5a26159380192d01d7a908591e0b04d",
+     "major": 21
+    },
+    "jvm": [
+     "-XstartOnFirstThread"
+    ],
+    "natives": [
+     ["NATIVES", "client-natives-macos-aarch64-v1_21_3.zip", "d43254c5ab852d2b04638b51f190c26e7c1b918c", 16130545],
+     ["NATIVES", "webosr-natives-arm64-macos.zip", "52a63768c5a77a52812d38b01b83213e189901ab", 1134458],
+     ["NATIVES", "ul-resources.zip", "e7fe673734f1a926d0a9f37b29fec153e76a6da5", 2452885],
+     ["NATIVES", "ul-natives-arm64-macos.zip", "c7151358e373e5a6492d656f4b8ea1b527cfc791", 24953730]
+    ]
+   }
+  },
   "module": "fabric",
   "mainClass": "com.moonsworth.lunar.genesis.Genesis",
   "packFormat": 42,
@@ -1754,6 +2250,37 @@
   ]
  },
  "1.21.1": {
+  "systems": {
+   "linux/x64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu21.54.201-ca-jre21.0.13.1-linux_x64.tar.gz",
+     "sha256": "f38eaca721b30cf779c745999b8320aa4ac5660c261a6b87bd7b953d1b59f63b",
+     "major": 21
+    },
+    "natives": [
+     ["NATIVES", "client-natives-linux-x86-v1_21_1.zip", "4f9471a6b6e7d2b3f267d6d43aefc8c1f1155bc5", 569405],
+     ["NATIVES", "webosr-natives-x86-linux.zip", "e9fe80dd548909fe2d22ee97d38e665740547dd0", 1310847],
+     ["NATIVES", "ul-resources.zip", "95dd8bd2f5a11a3d5e0b7aa4bc4751d7ee6693f6", 27764897],
+     ["NATIVES", "ul-natives-x86-linux.zip", "e5236601aef743b9a230b13b3fc851394ba60fbb", 27742064]
+    ]
+   },
+   "darwin/arm64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu21.54.201-ca-jre21.0.13.1-macosx_aarch64.tar.gz",
+     "sha256": "2fe02aa720d3b3e4ed5f87f013a5ebd9e5a26159380192d01d7a908591e0b04d",
+     "major": 21
+    },
+    "jvm": [
+     "-XstartOnFirstThread"
+    ],
+    "natives": [
+     ["NATIVES", "client-natives-macos-aarch64-v1_21_1.zip", "d43254c5ab852d2b04638b51f190c26e7c1b918c", 16130545],
+     ["NATIVES", "webosr-natives-arm64-macos.zip", "52a63768c5a77a52812d38b01b83213e189901ab", 1134458],
+     ["NATIVES", "ul-resources.zip", "e7fe673734f1a926d0a9f37b29fec153e76a6da5", 2452885],
+     ["NATIVES", "ul-natives-arm64-macos.zip", "c7151358e373e5a6492d656f4b8ea1b527cfc791", 24953730]
+    ]
+   }
+  },
   "module": "fabric",
   "mainClass": "com.moonsworth.lunar.genesis.Genesis",
   "packFormat": 34,
@@ -1862,6 +2389,37 @@
   ]
  },
  "1.21": {
+  "systems": {
+   "linux/x64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu21.54.201-ca-jre21.0.13.1-linux_x64.tar.gz",
+     "sha256": "f38eaca721b30cf779c745999b8320aa4ac5660c261a6b87bd7b953d1b59f63b",
+     "major": 21
+    },
+    "natives": [
+     ["NATIVES", "client-natives-linux-x86-v1_21_0.zip", "4f9471a6b6e7d2b3f267d6d43aefc8c1f1155bc5", 569405],
+     ["NATIVES", "webosr-natives-x86-linux.zip", "e9fe80dd548909fe2d22ee97d38e665740547dd0", 1310847],
+     ["NATIVES", "ul-resources.zip", "95dd8bd2f5a11a3d5e0b7aa4bc4751d7ee6693f6", 27764897],
+     ["NATIVES", "ul-natives-x86-linux.zip", "e5236601aef743b9a230b13b3fc851394ba60fbb", 27742064]
+    ]
+   },
+   "darwin/arm64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu21.54.201-ca-jre21.0.13.1-macosx_aarch64.tar.gz",
+     "sha256": "2fe02aa720d3b3e4ed5f87f013a5ebd9e5a26159380192d01d7a908591e0b04d",
+     "major": 21
+    },
+    "jvm": [
+     "-XstartOnFirstThread"
+    ],
+    "natives": [
+     ["NATIVES", "client-natives-macos-aarch64-v1_21_0.zip", "d43254c5ab852d2b04638b51f190c26e7c1b918c", 16130545],
+     ["NATIVES", "webosr-natives-arm64-macos.zip", "52a63768c5a77a52812d38b01b83213e189901ab", 1134458],
+     ["NATIVES", "ul-resources.zip", "e7fe673734f1a926d0a9f37b29fec153e76a6da5", 2452885],
+     ["NATIVES", "ul-natives-arm64-macos.zip", "c7151358e373e5a6492d656f4b8ea1b527cfc791", 24953730]
+    ]
+   }
+  },
   "module": "fabric",
   "mainClass": "com.moonsworth.lunar.genesis.Genesis",
   "packFormat": 34,
@@ -1970,6 +2528,37 @@
   ]
  },
  "1.20.6": {
+  "systems": {
+   "linux/x64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu21.54.201-ca-jre21.0.13.1-linux_x64.tar.gz",
+     "sha256": "f38eaca721b30cf779c745999b8320aa4ac5660c261a6b87bd7b953d1b59f63b",
+     "major": 21
+    },
+    "natives": [
+     ["NATIVES", "client-natives-linux-x86-v1_20_6.zip", "4f9471a6b6e7d2b3f267d6d43aefc8c1f1155bc5", 569405],
+     ["NATIVES", "webosr-natives-x86-linux.zip", "e9fe80dd548909fe2d22ee97d38e665740547dd0", 1310847],
+     ["NATIVES", "ul-resources.zip", "95dd8bd2f5a11a3d5e0b7aa4bc4751d7ee6693f6", 27764897],
+     ["NATIVES", "ul-natives-x86-linux.zip", "e5236601aef743b9a230b13b3fc851394ba60fbb", 27742064]
+    ]
+   },
+   "darwin/arm64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu21.54.201-ca-jre21.0.13.1-macosx_aarch64.tar.gz",
+     "sha256": "2fe02aa720d3b3e4ed5f87f013a5ebd9e5a26159380192d01d7a908591e0b04d",
+     "major": 21
+    },
+    "jvm": [
+     "-XstartOnFirstThread"
+    ],
+    "natives": [
+     ["NATIVES", "client-natives-macos-aarch64-v1_20_6.zip", "d43254c5ab852d2b04638b51f190c26e7c1b918c", 16130545],
+     ["NATIVES", "webosr-natives-arm64-macos.zip", "52a63768c5a77a52812d38b01b83213e189901ab", 1134458],
+     ["NATIVES", "ul-resources.zip", "e7fe673734f1a926d0a9f37b29fec153e76a6da5", 2452885],
+     ["NATIVES", "ul-natives-arm64-macos.zip", "c7151358e373e5a6492d656f4b8ea1b527cfc791", 24953730]
+    ]
+   }
+  },
   "module": "fabric",
   "mainClass": "com.moonsworth.lunar.genesis.Genesis",
   "packFormat": 32,
@@ -2078,6 +2667,37 @@
   ]
  },
  "1.20.5": {
+  "systems": {
+   "linux/x64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu21.54.201-ca-jre21.0.13.1-linux_x64.tar.gz",
+     "sha256": "f38eaca721b30cf779c745999b8320aa4ac5660c261a6b87bd7b953d1b59f63b",
+     "major": 21
+    },
+    "natives": [
+     ["NATIVES", "client-natives-linux-x86-v1_20_5.zip", "4f9471a6b6e7d2b3f267d6d43aefc8c1f1155bc5", 569405],
+     ["NATIVES", "webosr-natives-x86-linux.zip", "e9fe80dd548909fe2d22ee97d38e665740547dd0", 1310847],
+     ["NATIVES", "ul-resources.zip", "95dd8bd2f5a11a3d5e0b7aa4bc4751d7ee6693f6", 27764897],
+     ["NATIVES", "ul-natives-x86-linux.zip", "e5236601aef743b9a230b13b3fc851394ba60fbb", 27742064]
+    ]
+   },
+   "darwin/arm64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu21.54.201-ca-jre21.0.13.1-macosx_aarch64.tar.gz",
+     "sha256": "2fe02aa720d3b3e4ed5f87f013a5ebd9e5a26159380192d01d7a908591e0b04d",
+     "major": 21
+    },
+    "jvm": [
+     "-XstartOnFirstThread"
+    ],
+    "natives": [
+     ["NATIVES", "client-natives-macos-aarch64-v1_20_5.zip", "d43254c5ab852d2b04638b51f190c26e7c1b918c", 16130545],
+     ["NATIVES", "webosr-natives-arm64-macos.zip", "52a63768c5a77a52812d38b01b83213e189901ab", 1134458],
+     ["NATIVES", "ul-resources.zip", "e7fe673734f1a926d0a9f37b29fec153e76a6da5", 2452885],
+     ["NATIVES", "ul-natives-arm64-macos.zip", "c7151358e373e5a6492d656f4b8ea1b527cfc791", 24953730]
+    ]
+   }
+  },
   "module": "fabric",
   "mainClass": "com.moonsworth.lunar.genesis.Genesis",
   "packFormat": 32,
@@ -2186,6 +2806,37 @@
   ]
  },
  "1.20.4": {
+  "systems": {
+   "linux/x64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu17.70.201-ca-jre17.0.21.1-linux_x64.tar.gz",
+     "sha256": "1e4637d81dabcca728cf8a2dd94bd081eb232fe941b4773ddddea2893fbd163a",
+     "major": 17
+    },
+    "natives": [
+     ["NATIVES", "client-natives-linux-x86-v1_20_4.zip", "4f9471a6b6e7d2b3f267d6d43aefc8c1f1155bc5", 569405],
+     ["NATIVES", "webosr-natives-x86-linux.zip", "e9fe80dd548909fe2d22ee97d38e665740547dd0", 1310847],
+     ["NATIVES", "ul-resources.zip", "95dd8bd2f5a11a3d5e0b7aa4bc4751d7ee6693f6", 27764897],
+     ["NATIVES", "ul-natives-x86-linux.zip", "e5236601aef743b9a230b13b3fc851394ba60fbb", 27742064]
+    ]
+   },
+   "darwin/arm64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu17.70.201-ca-jre17.0.21.1-macosx_aarch64.tar.gz",
+     "sha256": "3a5799daa25156dda8b20bea9b9a81da37a11e17b489f8e930fb7664d6e44c36",
+     "major": 17
+    },
+    "jvm": [
+     "-XstartOnFirstThread"
+    ],
+    "natives": [
+     ["NATIVES", "client-natives-macos-aarch64-v1_20_4.zip", "d43254c5ab852d2b04638b51f190c26e7c1b918c", 16130545],
+     ["NATIVES", "webosr-natives-arm64-macos.zip", "52a63768c5a77a52812d38b01b83213e189901ab", 1134458],
+     ["NATIVES", "ul-resources.zip", "e7fe673734f1a926d0a9f37b29fec153e76a6da5", 2452885],
+     ["NATIVES", "ul-natives-arm64-macos.zip", "c7151358e373e5a6492d656f4b8ea1b527cfc791", 24953730]
+    ]
+   }
+  },
   "module": "fabric",
   "mainClass": "com.moonsworth.lunar.genesis.Genesis",
   "packFormat": 22,
@@ -2294,6 +2945,37 @@
   ]
  },
  "1.20.3": {
+  "systems": {
+   "linux/x64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu17.70.201-ca-jre17.0.21.1-linux_x64.tar.gz",
+     "sha256": "1e4637d81dabcca728cf8a2dd94bd081eb232fe941b4773ddddea2893fbd163a",
+     "major": 17
+    },
+    "natives": [
+     ["NATIVES", "client-natives-linux-x86-v1_20_3.zip", "4f9471a6b6e7d2b3f267d6d43aefc8c1f1155bc5", 569405],
+     ["NATIVES", "webosr-natives-x86-linux.zip", "e9fe80dd548909fe2d22ee97d38e665740547dd0", 1310847],
+     ["NATIVES", "ul-resources.zip", "95dd8bd2f5a11a3d5e0b7aa4bc4751d7ee6693f6", 27764897],
+     ["NATIVES", "ul-natives-x86-linux.zip", "e5236601aef743b9a230b13b3fc851394ba60fbb", 27742064]
+    ]
+   },
+   "darwin/arm64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu17.70.201-ca-jre17.0.21.1-macosx_aarch64.tar.gz",
+     "sha256": "3a5799daa25156dda8b20bea9b9a81da37a11e17b489f8e930fb7664d6e44c36",
+     "major": 17
+    },
+    "jvm": [
+     "-XstartOnFirstThread"
+    ],
+    "natives": [
+     ["NATIVES", "client-natives-macos-aarch64-v1_20_3.zip", "d43254c5ab852d2b04638b51f190c26e7c1b918c", 16130545],
+     ["NATIVES", "webosr-natives-arm64-macos.zip", "52a63768c5a77a52812d38b01b83213e189901ab", 1134458],
+     ["NATIVES", "ul-resources.zip", "e7fe673734f1a926d0a9f37b29fec153e76a6da5", 2452885],
+     ["NATIVES", "ul-natives-arm64-macos.zip", "c7151358e373e5a6492d656f4b8ea1b527cfc791", 24953730]
+    ]
+   }
+  },
   "module": "fabric",
   "mainClass": "com.moonsworth.lunar.genesis.Genesis",
   "packFormat": 22,
@@ -2402,6 +3084,37 @@
   ]
  },
  "1.20.2": {
+  "systems": {
+   "linux/x64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu17.70.201-ca-jre17.0.21.1-linux_x64.tar.gz",
+     "sha256": "1e4637d81dabcca728cf8a2dd94bd081eb232fe941b4773ddddea2893fbd163a",
+     "major": 17
+    },
+    "natives": [
+     ["NATIVES", "client-natives-linux-x86-v1_20_2.zip", "4f9471a6b6e7d2b3f267d6d43aefc8c1f1155bc5", 569405],
+     ["NATIVES", "webosr-natives-x86-linux.zip", "e9fe80dd548909fe2d22ee97d38e665740547dd0", 1310847],
+     ["NATIVES", "ul-resources.zip", "95dd8bd2f5a11a3d5e0b7aa4bc4751d7ee6693f6", 27764897],
+     ["NATIVES", "ul-natives-x86-linux.zip", "e5236601aef743b9a230b13b3fc851394ba60fbb", 27742064]
+    ]
+   },
+   "darwin/arm64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu17.70.201-ca-jre17.0.21.1-macosx_aarch64.tar.gz",
+     "sha256": "3a5799daa25156dda8b20bea9b9a81da37a11e17b489f8e930fb7664d6e44c36",
+     "major": 17
+    },
+    "jvm": [
+     "-XstartOnFirstThread"
+    ],
+    "natives": [
+     ["NATIVES", "client-natives-macos-aarch64-v1_20_2.zip", "d43254c5ab852d2b04638b51f190c26e7c1b918c", 16130545],
+     ["NATIVES", "webosr-natives-arm64-macos.zip", "52a63768c5a77a52812d38b01b83213e189901ab", 1134458],
+     ["NATIVES", "ul-resources.zip", "e7fe673734f1a926d0a9f37b29fec153e76a6da5", 2452885],
+     ["NATIVES", "ul-natives-arm64-macos.zip", "c7151358e373e5a6492d656f4b8ea1b527cfc791", 24953730]
+    ]
+   }
+  },
   "module": "fabric",
   "mainClass": "com.moonsworth.lunar.genesis.Genesis",
   "packFormat": 18,
@@ -2510,6 +3223,37 @@
   ]
  },
  "1.20.1": {
+  "systems": {
+   "linux/x64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu17.70.201-ca-jre17.0.21.1-linux_x64.tar.gz",
+     "sha256": "1e4637d81dabcca728cf8a2dd94bd081eb232fe941b4773ddddea2893fbd163a",
+     "major": 17
+    },
+    "natives": [
+     ["NATIVES", "client-natives-linux-x86-v1_20_1.zip", "4f9471a6b6e7d2b3f267d6d43aefc8c1f1155bc5", 569405],
+     ["NATIVES", "webosr-natives-x86-linux.zip", "e9fe80dd548909fe2d22ee97d38e665740547dd0", 1310847],
+     ["NATIVES", "ul-resources.zip", "95dd8bd2f5a11a3d5e0b7aa4bc4751d7ee6693f6", 27764897],
+     ["NATIVES", "ul-natives-x86-linux.zip", "e5236601aef743b9a230b13b3fc851394ba60fbb", 27742064]
+    ]
+   },
+   "darwin/arm64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu17.70.201-ca-jre17.0.21.1-macosx_aarch64.tar.gz",
+     "sha256": "3a5799daa25156dda8b20bea9b9a81da37a11e17b489f8e930fb7664d6e44c36",
+     "major": 17
+    },
+    "jvm": [
+     "-XstartOnFirstThread"
+    ],
+    "natives": [
+     ["NATIVES", "client-natives-macos-aarch64-v1_20_1.zip", "d43254c5ab852d2b04638b51f190c26e7c1b918c", 16130545],
+     ["NATIVES", "webosr-natives-arm64-macos.zip", "52a63768c5a77a52812d38b01b83213e189901ab", 1134458],
+     ["NATIVES", "ul-resources.zip", "e7fe673734f1a926d0a9f37b29fec153e76a6da5", 2452885],
+     ["NATIVES", "ul-natives-arm64-macos.zip", "c7151358e373e5a6492d656f4b8ea1b527cfc791", 24953730]
+    ]
+   }
+  },
   "module": "fabric",
   "mainClass": "com.moonsworth.lunar.genesis.Genesis",
   "packFormat": 15,
@@ -2618,6 +3362,37 @@
   ]
  },
  "1.20": {
+  "systems": {
+   "linux/x64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu17.70.201-ca-jre17.0.21.1-linux_x64.tar.gz",
+     "sha256": "1e4637d81dabcca728cf8a2dd94bd081eb232fe941b4773ddddea2893fbd163a",
+     "major": 17
+    },
+    "natives": [
+     ["NATIVES", "client-natives-linux-x86-v1_20_0.zip", "4f9471a6b6e7d2b3f267d6d43aefc8c1f1155bc5", 569405],
+     ["NATIVES", "webosr-natives-x86-linux.zip", "e9fe80dd548909fe2d22ee97d38e665740547dd0", 1310847],
+     ["NATIVES", "ul-resources.zip", "95dd8bd2f5a11a3d5e0b7aa4bc4751d7ee6693f6", 27764897],
+     ["NATIVES", "ul-natives-x86-linux.zip", "e5236601aef743b9a230b13b3fc851394ba60fbb", 27742064]
+    ]
+   },
+   "darwin/arm64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu17.70.201-ca-jre17.0.21.1-macosx_aarch64.tar.gz",
+     "sha256": "3a5799daa25156dda8b20bea9b9a81da37a11e17b489f8e930fb7664d6e44c36",
+     "major": 17
+    },
+    "jvm": [
+     "-XstartOnFirstThread"
+    ],
+    "natives": [
+     ["NATIVES", "client-natives-macos-aarch64-v1_20_0.zip", "d43254c5ab852d2b04638b51f190c26e7c1b918c", 16130545],
+     ["NATIVES", "webosr-natives-arm64-macos.zip", "52a63768c5a77a52812d38b01b83213e189901ab", 1134458],
+     ["NATIVES", "ul-resources.zip", "e7fe673734f1a926d0a9f37b29fec153e76a6da5", 2452885],
+     ["NATIVES", "ul-natives-arm64-macos.zip", "c7151358e373e5a6492d656f4b8ea1b527cfc791", 24953730]
+    ]
+   }
+  },
   "module": "fabric",
   "mainClass": "com.moonsworth.lunar.genesis.Genesis",
   "packFormat": 15,
@@ -2726,6 +3501,37 @@
   ]
  },
  "1.19.4": {
+  "systems": {
+   "linux/x64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu17.70.201-ca-jre17.0.21.1-linux_x64.tar.gz",
+     "sha256": "1e4637d81dabcca728cf8a2dd94bd081eb232fe941b4773ddddea2893fbd163a",
+     "major": 17
+    },
+    "natives": [
+     ["NATIVES", "client-natives-linux-x86-v1_19_4.zip", "4f9471a6b6e7d2b3f267d6d43aefc8c1f1155bc5", 569405],
+     ["NATIVES", "webosr-natives-x86-linux.zip", "e9fe80dd548909fe2d22ee97d38e665740547dd0", 1310847],
+     ["NATIVES", "ul-resources.zip", "95dd8bd2f5a11a3d5e0b7aa4bc4751d7ee6693f6", 27764897],
+     ["NATIVES", "ul-natives-x86-linux.zip", "e5236601aef743b9a230b13b3fc851394ba60fbb", 27742064]
+    ]
+   },
+   "darwin/arm64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu17.70.201-ca-jre17.0.21.1-macosx_aarch64.tar.gz",
+     "sha256": "3a5799daa25156dda8b20bea9b9a81da37a11e17b489f8e930fb7664d6e44c36",
+     "major": 17
+    },
+    "jvm": [
+     "-XstartOnFirstThread"
+    ],
+    "natives": [
+     ["NATIVES", "client-natives-macos-aarch64-v1_19_4.zip", "d43254c5ab852d2b04638b51f190c26e7c1b918c", 16130545],
+     ["NATIVES", "webosr-natives-arm64-macos.zip", "52a63768c5a77a52812d38b01b83213e189901ab", 1134458],
+     ["NATIVES", "ul-resources.zip", "e7fe673734f1a926d0a9f37b29fec153e76a6da5", 2452885],
+     ["NATIVES", "ul-natives-arm64-macos.zip", "c7151358e373e5a6492d656f4b8ea1b527cfc791", 24953730]
+    ]
+   }
+  },
   "module": "fabric",
   "mainClass": "com.moonsworth.lunar.genesis.Genesis",
   "packFormat": 13,
@@ -2834,6 +3640,37 @@
   ]
  },
  "1.19.3": {
+  "systems": {
+   "linux/x64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu17.70.201-ca-jre17.0.21.1-linux_x64.tar.gz",
+     "sha256": "1e4637d81dabcca728cf8a2dd94bd081eb232fe941b4773ddddea2893fbd163a",
+     "major": 17
+    },
+    "natives": [
+     ["NATIVES", "client-natives-linux-x86-v1_19_3.zip", "4f9471a6b6e7d2b3f267d6d43aefc8c1f1155bc5", 569405],
+     ["NATIVES", "webosr-natives-x86-linux.zip", "e9fe80dd548909fe2d22ee97d38e665740547dd0", 1310847],
+     ["NATIVES", "ul-resources.zip", "95dd8bd2f5a11a3d5e0b7aa4bc4751d7ee6693f6", 27764897],
+     ["NATIVES", "ul-natives-x86-linux.zip", "e5236601aef743b9a230b13b3fc851394ba60fbb", 27742064]
+    ]
+   },
+   "darwin/arm64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu17.70.201-ca-jre17.0.21.1-macosx_aarch64.tar.gz",
+     "sha256": "3a5799daa25156dda8b20bea9b9a81da37a11e17b489f8e930fb7664d6e44c36",
+     "major": 17
+    },
+    "jvm": [
+     "-XstartOnFirstThread"
+    ],
+    "natives": [
+     ["NATIVES", "client-natives-macos-aarch64-v1_19_3.zip", "d43254c5ab852d2b04638b51f190c26e7c1b918c", 16130545],
+     ["NATIVES", "webosr-natives-arm64-macos.zip", "52a63768c5a77a52812d38b01b83213e189901ab", 1134458],
+     ["NATIVES", "ul-resources.zip", "e7fe673734f1a926d0a9f37b29fec153e76a6da5", 2452885],
+     ["NATIVES", "ul-natives-arm64-macos.zip", "c7151358e373e5a6492d656f4b8ea1b527cfc791", 24953730]
+    ]
+   }
+  },
   "module": "fabric",
   "mainClass": "com.moonsworth.lunar.genesis.Genesis",
   "packFormat": 12,
@@ -2942,6 +3779,37 @@
   ]
  },
  "1.19.2": {
+  "systems": {
+   "linux/x64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu17.70.201-ca-jre17.0.21.1-linux_x64.tar.gz",
+     "sha256": "1e4637d81dabcca728cf8a2dd94bd081eb232fe941b4773ddddea2893fbd163a",
+     "major": 17
+    },
+    "natives": [
+     ["NATIVES", "client-natives-linux-x86-v1_19_2.zip", "4f9471a6b6e7d2b3f267d6d43aefc8c1f1155bc5", 569405],
+     ["NATIVES", "webosr-natives-x86-linux.zip", "e9fe80dd548909fe2d22ee97d38e665740547dd0", 1310847],
+     ["NATIVES", "ul-resources.zip", "95dd8bd2f5a11a3d5e0b7aa4bc4751d7ee6693f6", 27764897],
+     ["NATIVES", "ul-natives-x86-linux.zip", "e5236601aef743b9a230b13b3fc851394ba60fbb", 27742064]
+    ]
+   },
+   "darwin/arm64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu17.70.201-ca-jre17.0.21.1-macosx_aarch64.tar.gz",
+     "sha256": "3a5799daa25156dda8b20bea9b9a81da37a11e17b489f8e930fb7664d6e44c36",
+     "major": 17
+    },
+    "jvm": [
+     "-XstartOnFirstThread"
+    ],
+    "natives": [
+     ["NATIVES", "client-natives-macos-aarch64-v1_19_2.zip", "d43254c5ab852d2b04638b51f190c26e7c1b918c", 16130545],
+     ["NATIVES", "webosr-natives-arm64-macos.zip", "52a63768c5a77a52812d38b01b83213e189901ab", 1134458],
+     ["NATIVES", "ul-resources.zip", "e7fe673734f1a926d0a9f37b29fec153e76a6da5", 2452885],
+     ["NATIVES", "ul-natives-arm64-macos.zip", "c7151358e373e5a6492d656f4b8ea1b527cfc791", 24953730]
+    ]
+   }
+  },
   "module": "fabric",
   "mainClass": "com.moonsworth.lunar.genesis.Genesis",
   "packFormat": 9,
@@ -3050,6 +3918,37 @@
   ]
  },
  "1.18.2": {
+  "systems": {
+   "linux/x64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu17.70.201-ca-jre17.0.21.1-linux_x64.tar.gz",
+     "sha256": "1e4637d81dabcca728cf8a2dd94bd081eb232fe941b4773ddddea2893fbd163a",
+     "major": 17
+    },
+    "natives": [
+     ["NATIVES", "client-natives-linux-x86-v1_18_2.zip", "4f9471a6b6e7d2b3f267d6d43aefc8c1f1155bc5", 569405],
+     ["NATIVES", "webosr-natives-x86-linux.zip", "e9fe80dd548909fe2d22ee97d38e665740547dd0", 1310847],
+     ["NATIVES", "ul-resources.zip", "95dd8bd2f5a11a3d5e0b7aa4bc4751d7ee6693f6", 27764897],
+     ["NATIVES", "ul-natives-x86-linux.zip", "e5236601aef743b9a230b13b3fc851394ba60fbb", 27742064]
+    ]
+   },
+   "darwin/arm64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu17.70.201-ca-jre17.0.21.1-macosx_aarch64.tar.gz",
+     "sha256": "3a5799daa25156dda8b20bea9b9a81da37a11e17b489f8e930fb7664d6e44c36",
+     "major": 17
+    },
+    "jvm": [
+     "-XstartOnFirstThread"
+    ],
+    "natives": [
+     ["NATIVES", "client-natives-macos-aarch64-v1_18_2.zip", "d43254c5ab852d2b04638b51f190c26e7c1b918c", 16130545],
+     ["NATIVES", "webosr-natives-arm64-macos.zip", "52a63768c5a77a52812d38b01b83213e189901ab", 1134458],
+     ["NATIVES", "ul-resources.zip", "e7fe673734f1a926d0a9f37b29fec153e76a6da5", 2452885],
+     ["NATIVES", "ul-natives-arm64-macos.zip", "c7151358e373e5a6492d656f4b8ea1b527cfc791", 24953730]
+    ]
+   }
+  },
   "module": "fabric",
   "mainClass": "com.moonsworth.lunar.genesis.Genesis",
   "packFormat": 8,
@@ -3159,6 +4058,37 @@
   ]
  },
  "1.17.1": {
+  "systems": {
+   "linux/x64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu17.70.201-ca-jre17.0.21.1-linux_x64.tar.gz",
+     "sha256": "1e4637d81dabcca728cf8a2dd94bd081eb232fe941b4773ddddea2893fbd163a",
+     "major": 17
+    },
+    "natives": [
+     ["NATIVES", "client-natives-linux-x86-v1_17_1.zip", "4f9471a6b6e7d2b3f267d6d43aefc8c1f1155bc5", 569405],
+     ["NATIVES", "webosr-natives-x86-linux.zip", "e9fe80dd548909fe2d22ee97d38e665740547dd0", 1310847],
+     ["NATIVES", "ul-resources.zip", "95dd8bd2f5a11a3d5e0b7aa4bc4751d7ee6693f6", 27764897],
+     ["NATIVES", "ul-natives-x86-linux.zip", "e5236601aef743b9a230b13b3fc851394ba60fbb", 27742064]
+    ]
+   },
+   "darwin/arm64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu17.70.201-ca-jre17.0.21.1-macosx_aarch64.tar.gz",
+     "sha256": "3a5799daa25156dda8b20bea9b9a81da37a11e17b489f8e930fb7664d6e44c36",
+     "major": 17
+    },
+    "jvm": [
+     "-XstartOnFirstThread"
+    ],
+    "natives": [
+     ["NATIVES", "client-natives-macos-aarch64-v1_17_1.zip", "08a40db7fc8b8a5df62e01e4a6de53baf12bf020", 17368648],
+     ["NATIVES", "webosr-natives-arm64-macos.zip", "52a63768c5a77a52812d38b01b83213e189901ab", 1134458],
+     ["NATIVES", "ul-resources.zip", "e7fe673734f1a926d0a9f37b29fec153e76a6da5", 2452885],
+     ["NATIVES", "ul-natives-arm64-macos.zip", "c7151358e373e5a6492d656f4b8ea1b527cfc791", 24953730]
+    ]
+   }
+  },
   "module": "fabric",
   "mainClass": "com.moonsworth.lunar.genesis.Genesis",
   "packFormat": 7,
@@ -3268,6 +4198,37 @@
   ]
  },
  "1.16.5": {
+  "systems": {
+   "linux/x64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu17.70.201-ca-jre17.0.21.1-linux_x64.tar.gz",
+     "sha256": "1e4637d81dabcca728cf8a2dd94bd081eb232fe941b4773ddddea2893fbd163a",
+     "major": 17
+    },
+    "natives": [
+     ["NATIVES", "client-natives-linux-x86-v1_16_5.zip", "4f9471a6b6e7d2b3f267d6d43aefc8c1f1155bc5", 569405],
+     ["NATIVES", "webosr-natives-x86-linux.zip", "e9fe80dd548909fe2d22ee97d38e665740547dd0", 1310847],
+     ["NATIVES", "ul-resources.zip", "95dd8bd2f5a11a3d5e0b7aa4bc4751d7ee6693f6", 27764897],
+     ["NATIVES", "ul-natives-x86-linux.zip", "e5236601aef743b9a230b13b3fc851394ba60fbb", 27742064]
+    ]
+   },
+   "darwin/arm64": {
+    "java": {
+     "url": "https://cdn.azul.com/zulu/bin/zulu17.70.201-ca-jre17.0.21.1-macosx_aarch64.tar.gz",
+     "sha256": "3a5799daa25156dda8b20bea9b9a81da37a11e17b489f8e930fb7664d6e44c36",
+     "major": 17
+    },
+    "jvm": [
+     "-XstartOnFirstThread"
+    ],
+    "natives": [
+     ["NATIVES", "client-natives-macos-aarch64-v1_16_5.zip", "08a40db7fc8b8a5df62e01e4a6de53baf12bf020", 17368648],
+     ["NATIVES", "webosr-natives-arm64-macos.zip", "52a63768c5a77a52812d38b01b83213e189901ab", 1134458],
+     ["NATIVES", "ul-resources.zip", "e7fe673734f1a926d0a9f37b29fec153e76a6da5", 2452885],
+     ["NATIVES", "ul-natives-arm64-macos.zip", "c7151358e373e5a6492d656f4b8ea1b527cfc791", 24953730]
+    ]
+   }
+  },
   "module": "fabric",
   "mainClass": "com.moonsworth.lunar.genesis.Genesis",
   "packFormat": 6,

@@ -1,12 +1,14 @@
 """Tell an ATW package about the other Minecraft versions. The launcher downloads the one a player asks for.
 
-python scripts/versions/package.py PACKAGE --cache DIR --mods DIR [--packs DIR] [--server ADDRESS] [--install] [VERSION...]
+python scripts/versions/package.py PACKAGE --cache DIR --mods DIR [--packs DIR] [--server ADDRESS] [--java JAVA] [--install] [VERSION...]
 
 Writes versions/catalog.json (what a version starts with, read at every start) and versions/files.json (every file it
 needs: where it goes, its hash and size, and who gives it out). Everything is pinned here, our own files too, so no server can
 change what runs on a player's computer. src/core/versions/versioninstaller.cpp does the downloading and all the
 changes to Lunar's files; there is no second way to install a version.
 
+The package says which system it is for (systems.py). One for another system than this computer's can be written here as well: --java then
+names a Java 17 or newer of this computer, because the package's own does not run on it, and --install has to wait for the other computer.
 --server is the address of the folder that server.py writes. It is only in the package, never in the repository.
 Without it our files go into the package, versions/files, and the launcher takes them from there.
 --install then lets the launcher of the package install the versions too, with everything the cache has by hash.
@@ -29,6 +31,7 @@ from pathlib import Path
 import lunarlibs
 import lunarnames
 import server
+import systems
 from lunarlibs import RELEASES
 
 HERE = Path(__file__).resolve().parent
@@ -190,21 +193,21 @@ def main():
     parser.add_argument("--mods", type=Path, required=True)
     parser.add_argument("--packs", type=Path, help="where pack/convert.py put its ZIPs (private)")
     parser.add_argument("--server", default="", help="https address of our files")
+    parser.add_argument("--java", type=Path, help="a Java of this computer, if the package is for another system")
     parser.add_argument("--install", action="store_true")
     parser.add_argument("versions", nargs="*")
     options = parser.parse_args()
     package, cache = options.package.resolve(), Cache(options.cache.resolve())
-    if not (package / "atw-launch.exe").exists():
-        raise SystemExit("Not an ATW package: " + str(package))
+    system = systems.of_package(package)
     address = options.server.rstrip("/") + "/" if options.server else ""
     if address and not re.match(r"https://|http://127\.0\.0\.1[:/]", address):
         raise SystemExit("The server needs an https address")
     pins, speed = (json.loads((HERE / name).read_text("utf-8")) for name in ("versions.json", "speedmods.json"))
     game = json.loads(lunarlibs.GAME.read_text("utf-8"))
-    wanted = {v: pins[v] for v in options.versions or pins}
+    wanted = {v: systems.pinned(pins[v], system) for v in options.versions or pins}
     setup = options.mods.resolve() / server.SETUP
     ours = server.ours(options.mods, options.packs, wanted)
-    java = package / "runtime/java/bin/java.exe"
+    java = options.java or package / "runtime/java" / systems.SYSTEMS[system]["java"]
     listed, catalog, registries = Files(package), [], {}
 
     def index(wanted_hash, url):
@@ -251,7 +254,7 @@ def main():
 
         major = pin["java"]["major"]
         archive = listed.file("", pin["java"]["sha256"], cache.get(pin["java"]["sha256"], pin["java"]["url"], "sha256").stat().st_size, pin["java"]["url"])
-        folders.append(listed.folder(f"runtime/java-{major}", [archive], 1, java=True))
+        folders.append(listed.folder(f"runtime/java-{major}", [archive], systems.SYSTEMS[system]["strip"], java=True))
 
         files += [listed.file("data/lunar/textures/" + name, value, int(size), TEXTURES + "file/" + value) for name, value, size, _ in index(pin["textures"], TEXTURES + "index/" + pin["textures"])]
         assets = pin["assets"]
@@ -306,7 +309,7 @@ def main():
     print(f"{len(catalog)} versions, {len(listed.files)} files and {len(listed.objects)} assets listed, {size / 1e6:.1f} MB in the package")
     if options.install:
         for about, _ in catalog:
-            if subprocess.run([str(package / "atw-launch.exe"), "--install", about["id"]], env={**os.environ, "ATW_FILES": str(cache.root)}).returncode:
+            if subprocess.run([str(package / systems.SYSTEMS[system]["launcher"]), "--install", about["id"]], env={**os.environ, "ATW_FILES": str(cache.root)}).returncode:
                 raise SystemExit("Not installed: " + about["id"])
 
 

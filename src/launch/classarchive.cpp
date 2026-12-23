@@ -17,6 +17,8 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#else
+#include <sys/resource.h>
 #endif
 
 namespace {
@@ -114,6 +116,8 @@ int ClassArchive::run(int argc, char* argv[]) {
     java.setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments* arguments) {
         arguments->flags |= CREATE_NO_WINDOW | IDLE_PRIORITY_CLASS;     // whatever the player does now comes first
     });
+#else
+    java.setChildProcessModifier([]() { setpriority(PRIO_PROCESS, 0, 19); });
 #endif
     java.start();
     if (!java.waitForFinished(kLongest)) {

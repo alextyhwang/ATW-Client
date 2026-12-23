@@ -88,14 +88,17 @@ namespace AccountStore {
     // The master password, kept in config/unlock.dat so it is typed only once per
     // install. Windows encrypts it for the current Windows user (DPAPI); a copy of
     // the folder on another PC or for another user cannot open it and asks again.
-    // Bound to one saved sign-in. On other systems nothing is ever kept.
+    // On Linux its key is in the desktop's keyring or in a file (keyring.h).
+    // Bound to one saved sign-in. On the Mac nothing is ever kept.
     bool canRememberPassword();
+    // Where it is kept, for the player.
+    QString rememberedWhere();
     QString rememberedPasswordPath();
     bool rememberPassword(const QString& localId, const QString& password);
     QString rememberedPassword(const QString& localId);
     void forgetPassword();
 
-    // OS-bound encryption (DPAPI / Keychain), used for version 1 files and unlock.dat.
+    // OS-bound encryption (DPAPI / Keychain / keyring.h), used for version 1 files and unlock.dat.
     QByteArray protect(const QByteArray& plain, QString* error = nullptr);
     QByteArray unprotect(const QByteArray& encrypted, QString* error = nullptr, bool* unavailable = nullptr);
 

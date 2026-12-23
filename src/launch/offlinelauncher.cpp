@@ -33,6 +33,8 @@
 #include "core/shaders/shaderfiles.h"
 #include "core/versions/gameversions.h"
 #include "util/fs.h"
+#include "util/gamewindow.h"
+#include "util/linuxdesktop.h"
 #include "util/utils.h"
 #include "util/nativeinspection.h"
 
@@ -42,6 +44,8 @@
 #endif
 #include <windows.h>
 #include "rendercore_win.h"
+#else
+#include <unistd.h>
 #endif
 
 // The app icon in the chosen accent, or the default when the package lacks it.
@@ -253,8 +257,8 @@ static QSize fitGameWindow(int width, int height) {
     if (!screen)
         return {width, height};
     const QRect available = screen->availableGeometry();
-#ifdef Q_OS_WIN
-    // Java runs DPI-aware on Windows, so the game sizes its window in pixels.
+#ifndef Q_OS_MACOS
+    // Java runs DPI-aware on Windows, so the game sizes its window in pixels. X11 only knows pixels.
     const qreal scale = screen->devicePixelRatio();
 #else
     // macOS sizes windows in points, like Qt.
@@ -738,7 +742,12 @@ bool OfflineLauncher::launch() {
     QStringList args{
          "--add-modules", "jdk.naming.dns",
          "--add-exports", "jdk.naming.dns/com.sun.jndi.dns=java.naming",
+#ifdef Q_OS_LINUX
+         // Lunar does not let JNA unpack its own part, and Lunar's archive for Linux leaves it out.
+         "-Djna.boot.library.path=" + nativesFile + QDir::listSeparator() + FS::combinePaths(FS::getPackageRoot(), QStringLiteral("lib/jna")),
+#else
          "-Djna.boot.library.path=" + nativesFile,
+#endif
          "-Dlog4j2.formatMsgNoLookups=true",
          "--add-opens", "java.base/java.io=ALL-UNNAMED",
          "-XX:+UseStringDeduplication",
@@ -862,6 +871,7 @@ bool OfflineLauncher::launch() {
         }
     }
     args << "-Duser.home=" + portableHome << "-Djava.io.tmpdir=" + portableTemp;
+    FS::linkMinecraftFolder();
 #endif
     if (!offlineMode)
         loadActiveAccount(accessToken, username, uuid, userProperties);
@@ -932,7 +942,7 @@ bool OfflineLauncher::launch() {
     env.insert("HOME", FS::combinePaths(FS::getPackageRoot(), QStringLiteral("data/home")));
     env.insert("TMPDIR", FS::combinePaths(FS::getPackageRoot(), QStringLiteral("data/tmp")) + QLatin1Char('/'));
 #endif
-#ifdef ATW_PACKAGE_MODE
+#if defined(ATW_PACKAGE_MODE) && !defined(Q_OS_LINUX)    // see launchModern()
     env.insert("USERPROFILE", QDir::toNativeSeparators(portableHome));
     env.insert("HOME", QDir::toNativeSeparators(portableHome));
     env.insert("APPDATA", QDir::toNativeSeparators(portableHome + "/AppData/Roaming"));
@@ -944,6 +954,13 @@ bool OfflineLauncher::launch() {
 #endif
 #endif
 
+#ifdef Q_OS_LINUX
+    // LWJGL 2 runs xrandr to learn about the screens. Where the system has none, ours is found last.
+    // As on Windows: packs such as BSL name extensions in the middle of a shader, which Mesa refuses otherwise. Other drivers do not read this.
+    env.insert("allow_glsl_extension_directive_midshader", "true");
+    LinuxDesktop::useUtf8(env);
+    env.insert("PATH", env.value("PATH", "/usr/local/bin:/usr/bin:/bin") + QLatin1Char(':') + FS::combinePaths(FS::getPackageRoot(), QStringLiteral("tools")));
+#endif
     process->setProcessEnvironment(env);
 
     process->setStandardOutputFile(FS::combinePaths(logsDir, "renderer.log"), QIODevice::Truncate);
@@ -957,6 +974,8 @@ bool OfflineLauncher::launch() {
     process->setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments* args) {
         args->flags |= 0x00000008; // DETACHED_PROCESS - game continues when launcher closes
     });
+#elif defined(Q_OS_LINUX)
+    process->setChildProcessModifier([]() { setsid(); });
 #endif
 
     process->start();
@@ -986,7 +1005,7 @@ bool OfflineLauncher::launch() {
 }
 
 QString OfflineLauncher::findJavaExecutable(const QString& gameVersion) {
-#if defined(Q_OS_MACOS) || (defined(Q_OS_WIN) && defined(ATW_PACKAGE_MODE))
+#if defined(Q_OS_MACOS) || defined(ATW_PACKAGE_MODE)
     Q_UNUSED(gameVersion);
     // Packaged builds use their own Java 17 when no custom path is selected.
     return resolveJavaExecutable(FS::combinePaths(FS::getPackageRoot(), QStringLiteral("runtime/java")));
@@ -1225,6 +1244,29 @@ void OfflineLauncher::scheduleMinecraftWindowIcon(qint64 pid) {
         // Follow a color change made while the game is open.
         context->loadIcons(AccentSetting::current());
         applyMinecraftWindowBranding(context);
+    });
+    timer->start();
+#elif defined(Q_OS_LINUX)
+    if (pid <= 0 || !process)
+        return;
+    struct Shown { quintptr window = 0; QString accent; };
+    auto* timer = new QTimer(process);      // ends with the game
+    timer->setInterval(1000);
+    connect(timer, &QTimer::timeout, timer, [pid, title = QStringLiteral("ATW Client %1").arg(config.gameVersion), shown = Shown()]() mutable {
+        const quintptr window = GameWindow::find(pid);
+        if (!window)
+            return;
+        // The game names its window again and again. Its picture only changes with the accent.
+        const QString accent = AccentSetting::current();
+        QVector<QImage> icons;
+        if (window != shown.window || accent != shown.accent) {
+            const QImage picture(gameIconPath(QStringLiteral("png"), QStringLiteral("branding/atw.png")));
+            for (const int size : {32, 64, 128})
+                if (!picture.isNull())
+                    icons << picture.scaled(size, size, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+            shown = {window, accent};
+        }
+        GameWindow::brand(window, title, icons);
     });
     timer->start();
 #else

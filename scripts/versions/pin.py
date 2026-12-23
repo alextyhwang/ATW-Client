@@ -1,20 +1,26 @@
 """Ask Lunar which files each Minecraft version needs and write them to versions.json. Then run lunarlibs.py.
 
-python scripts/versions/pin.py [VERSION...]   without names: refresh the versions already pinned
+python scripts/versions/pin.py [VERSION...]                     without names: refresh the versions already pinned
+python scripts/versions/pin.py --system linux/x64 [VERSION...]  only add a system to what is pinned (systems.py), if Lunar's natives are still the same
 
 Only names, hashes, sizes and flags are kept; package.py downloads the files themselves.
 The installation number sent to Lunar is made up for each run.
 """
+import argparse
 import concurrent.futures as cf
+import functools
 import hashlib
 import json
-import sys
+import re
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
 from pathlib import Path
 
 import lunarlibs
+from systems import SYSTEMS, WINDOWS, differences
 
 PINS = Path(__file__).with_name("versions.json")
 API = "https://api.lunarclientprod.com/launcher"
@@ -32,12 +38,23 @@ FABRIC_API = {"1.16.5": "0.42.0+1.16", "1.17.1": "0.46.1+1.17", "1.18.2": "0.77.
               "1.20.3": "0.91.1+1.20.3", "1.20.2": "0.91.6+1.20.2", "1.20": "0.83.0+1.20", "1.19.3": "0.76.1+1.19.3", "1.19.2": "0.77.0+1.19.2"}
 # Flags of Lunar's that claim all memory at once or repeat what the launcher sets itself.
 DROPPED = ("-XX:+AlwaysPreTouch",)
-BASE = {"installation_id": str(uuid.uuid4()), "overwolf_muid": "", "os": "win32", "os_release": "10.0.22631", "arch": "x64", "launcher_version": LAUNCHER}
+BASE = {"installation_id": str(uuid.uuid4()), "overwolf_muid": "", **SYSTEMS[WINDOWS]["ask"], "launcher_version": LAUNCHER}
 
 
 def fetch(url, data=None):
     headers = {"User-Agent": "Mozilla/5.0", "Content-Type": "application/json", "Accept": "*/*"}
-    return urllib.request.urlopen(urllib.request.Request(url, data=data, headers=headers), timeout=90).read()
+    for last in (False, False, False, True):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, data=data, headers=headers), timeout=90) as answer:
+                return answer.read()
+        except urllib.error.HTTPError as error:
+            # Lunar answers only so many questions a minute.
+            if error.code != 429 or last:
+                raise
+            wait = int(error.headers.get("Retry-After") or 30)
+            if wait > 120:
+                raise SystemExit(f"Lunar has had too many questions. Ask again in {wait // 60 + 1} minutes.")
+            time.sleep(wait)
 
 
 def size(file):
@@ -74,31 +91,95 @@ def pack_format(client):
     return pack if isinstance(pack, int) else pack.get("resource_major", pack.get("resource"))
 
 
+@functools.lru_cache(None)
+def ask(version, module, system):
+    return json.loads(fetch(API + "/launch", json.dumps({**BASE, **SYSTEMS[system]["ask"], "version": version, "branch": "master", "args": [], "module": module, "canary_preference": "OPT_OUT",
+                                                         "profile": {"id": str(uuid.uuid4()), "name": version}}).encode()))
+
+
+@functools.lru_cache(None)
+def java_hash(url):
+    return hashlib.sha256(fetch(url)).hexdigest()
+
+
+def java(jre):
+    url = jre["download"]["url"]
+    return {"url": url, "sha256": java_hash(url), "major": int(url.split("/zulu")[-1].split(".")[0])}
+
+
+def flags(jre):
+    return [a for a in jre["extraArguments"] if a not in DROPPED]
+
+
+def natives(launch):
+    return [["NATIVES", a["name"], a["sha1"], size(a)] for a in launch["artifacts"] if a["type"] == "NATIVES"]
+
+
 def pin(version, module, assets, manifest):
-    answer = json.loads(fetch(API + "/launch", json.dumps({**BASE, "version": version, "branch": "master", "args": [], "module": module, "canary_preference": "OPT_OUT",
-                                                          "profile": {"id": str(uuid.uuid4()), "name": version}}).encode()))
+    answer = ask(version, module, WINDOWS)
     launch, jre = answer["launchTypeData"], answer["jre"]
-    java = fetch(jre["download"]["url"])
     meta = json.loads(fetch(manifest[version]["url"]))
     format_ = pack_format(fetch(meta["downloads"]["client"]["url"]))
     pinned = {
         "module": module, "mainClass": launch["mainClass"], "packFormat": format_, "assets": {k: assets[k] for k in ("id", "url", "sha1")},
-        "java": {"url": jre["download"]["url"], "sha256": hashlib.sha256(java).hexdigest(), "major": int(jre["download"]["url"].split("/zulu")[-1].split(".")[0])},
-        "jvm": [a for a in jre["extraArguments"] if a not in DROPPED],
+        "java": java(jre), "jvm": flags(jre),
         "ui": {"source": answer["ui"]["sourceSha1"], "index": answer["ui"]["assets"]["indexSha1"]}, "textures": answer["textures"]["indexSha1"],
         "files": [[a["type"], a["name"], a["sha1"], size(a)] for a in launch["artifacts"]],
     }
     if module == "fabric":
         pinned["fabricApi"] = fabric_api(version)
-    return pinned
+    # Asked again last: Lunar may have replaced its files while we were busy, and then the systems would not fit together.
+    return {"systems": {system: other(version, pinned, system) for system in SYSTEMS if system != WINDOWS}, **pinned}
+
+
+def beside(pinned, answer):
+    """What another system gets, next to the pin for Windows."""
+    rest = [row for row in pinned["files"] if row[0] != "NATIVES"]
+    return differences(pinned, {**pinned, "java": java(answer["jre"]), "jvm": flags(answer["jre"]), "files": rest + natives(answer["launchTypeData"])})
+
+
+def other(version, pinned, system):
+    answer = ask(version, pinned["module"], system)
+    found = [[a["type"], a["name"], a["sha1"]] for a in answer["launchTypeData"]["artifacts"] if a["type"] != "NATIVES"]
+    if found != [row[:3] for row in pinned["files"] if row[0] != "NATIVES"]:
+        raise SystemExit(f"Lunar has just replaced its files of {version}. Pin it again.")
+    return beside(pinned, answer)
+
+
+def add(version, pinned, system):
+    """Another system without touching the pin. Lunar replaces its jars far more often than its natives: while Windows still gets
+    the pinned natives, those for another system belong to the pinned jars as well."""
+    now = ask(version, pinned["module"], WINDOWS)
+    if [row[:3] for row in natives(now["launchTypeData"])] != [row[:3] for row in pinned["files"] if row[0] == "NATIVES"]:
+        raise SystemExit(f"Lunar's natives of {version} are newer than the pinned ones. Pin the version again for every system.")
+    return beside(pinned, ask(version, pinned["module"], system))
+
+
+def write(known):
+    text = json.dumps(known, indent=1)
+    # One file per line keeps changes readable.
+    PINS.write_text(re.sub(r"\[\s+(\"[A-Z_]+\"),\s+(\"[^\"]+\"),\s+(\"[0-9a-f]+\"),\s+(\d+)\s+\]", r"[\1, \2, \3, \4]", text) + "\n", "utf-8", newline="\n")
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--system", action="append", choices=[name for name in SYSTEMS if name != WINDOWS])
+    parser.add_argument("versions", nargs="*")
+    options = parser.parse_args()
     known = json.loads(PINS.read_text("utf-8")) if PINS.exists() else {}
+    if options.system:
+        versions = options.versions or list(known)
+        with cf.ThreadPoolExecutor(4) as pool:
+            for version, own in zip(versions, pool.map(lambda v: {system: add(v, known[v], system) for system in options.system}, versions)):
+                systems = {**known[version].get("systems", {}), **own}
+                known[version] = {"systems": {name: systems[name] for name in SYSTEMS if name in systems}, **{key: value for key, value in known[version].items() if key != "systems"}}
+        write(known)
+        print(f"{len(versions)} versions have " + ", ".join(options.system))
+        return
     listed = json.loads(fetch(API + "/metadata/versions/lunar?" + urllib.parse.urlencode({**BASE, "branch": "master"})))
     offered = {s["id"]: s for v in listed["versions"] for s in v["subversions"]}
     manifest = {v["id"]: v for v in json.loads(fetch(MANIFEST))["versions"]}
-    wanted = sys.argv[1:] or list(known)
+    wanted = options.versions or list(known)
 
     def one(version):
         if "fabric" not in [m["id"] for m in offered[version]["modules"]]:
@@ -110,10 +191,7 @@ def main():
             known[version] = pinned
             print(version, pinned["module"], "pack format", pinned["packFormat"], "Java", pinned["java"]["major"])
     known = dict(sorted(known.items(), key=lambda item: [int(p) for p in item[0].split(".")], reverse=True))
-    text = json.dumps(known, indent=1)
-    # One file per line keeps changes readable.
-    import re
-    PINS.write_text(re.sub(r"\[\s+(\"[A-Z_]+\"),\s+(\"[^\"]+\"),\s+(\"[0-9a-f]+\"),\s+(\d+)\s+\]", r"[\1, \2, \3, \4]", text) + "\n", "utf-8", newline="\n")
+    write(known)
     print("not pinned:", ", ".join(sorted(set(offered) - set(known))))
 
 

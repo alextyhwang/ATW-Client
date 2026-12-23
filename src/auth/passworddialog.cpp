@@ -52,7 +52,7 @@ PasswordDialog::PasswordDialog(Mode mode, const QString& accountName, const QStr
         rememberBox = new PixelToggle();
         rememberBox->setChecked(true);
         rememberBox->setAccessibleName(QStringLiteral("Remember on this PC"));
-        rememberBox->setToolTip(QStringLiteral("Kept for your Windows account only. Turn this off on a shared PC."));
+        rememberBox->setToolTip(AccountStore::rememberedWhere());
         QHBoxLayout* row = new QHBoxLayout();
         row->setContentsMargins(0, 4, 0, 0);
         row->addWidget(label);

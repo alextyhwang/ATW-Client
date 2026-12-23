@@ -9,6 +9,8 @@
 #include <QString>
 
 namespace JavaHost {
+// The program in Java's bin folder that a game is started with: our copy where there is one. Only Windows needs it.
+QString program(const QString& bin);
 // bin is Java's folder with the programs. Returns what went wrong, or an empty string.
 QString make(const QString& bin, const QString& icon);
 }

@@ -151,7 +151,8 @@ QVector<PackRow> PackBook::rows(const QString& search) const {
             continue;
         (row.warn ? others : fitting) << row;
     }
-    QCollator order;
+    // Without a language, as in a bare Linux session, "10" would come before "2".
+    QCollator order(QLocale().language() == QLocale::C ? QLocale(QLocale::English) : QLocale());
     order.setCaseSensitivity(Qt::CaseInsensitive);
     order.setNumericMode(true);
     for (QVector<PackRow>* group : {&fitting, &others}) {

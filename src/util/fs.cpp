@@ -5,6 +5,8 @@
 #include "fs.h"
 
 #include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QApplication>
 #include <QStandardPaths>
 
@@ -98,6 +100,15 @@ QString FS::getMinecraftDirectory() {
             ".minecraft"
 #endif
     );
+#endif
+}
+
+// Windows has the name in the package itself. The Mac would look in Library/Application Support/minecraft.
+void FS::linkMinecraftFolder() {
+#if defined(ATW_PACKAGE_MODE) && defined(Q_OS_LINUX)
+    const QString home = combinePaths(getPackageRoot(), "data/home"), link = home + QStringLiteral("/.minecraft");
+    if (!QFileInfo(link).isSymLink() && !QFileInfo::exists(link) && QDir().mkpath(home + QStringLiteral("/AppData/Roaming/.minecraft")))
+        QFile::link(QStringLiteral("AppData/Roaming/.minecraft"), link);
 #endif
 }
 

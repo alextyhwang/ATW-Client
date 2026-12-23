@@ -21,6 +21,8 @@ you need their evidence; this directory is not a collection to load wholesale.
 | The window after a crash, its causes and the report | [Crash help](CRASH_HELP.md) |
 | Weave changes and deployment | [Mod development](../MODS.md) |
 | Native architecture and deferred work | [Architecture status](../ARCHITECTURE_TODO.md) |
+| Linux: what it runs on, sign-in, where things are | [ATW Client for Linux](LINUX.md) |
+| Building and changing the Linux package | [Linux build](LINUX_BUILD.md) |
 | Apple-Silicon app, download and build | [Mac status and download](MAC_TEST_READY.md) |
 | Mac automatic updates, private feed, credential | [Native Mac updates](MAC_UPDATES.md) |
 

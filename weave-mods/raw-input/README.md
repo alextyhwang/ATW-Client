@@ -10,11 +10,16 @@ Tryflle's RawInput-Weave 2.0 is a different fork and was not substituted.
 
 The port retains Windows activation, movement-selected mouse input, the 1 ms
 `inputThread` polling loop, integer delta accumulation, menu suppression,
-Y inversion/reset, `/rescan`, and the dormant non-Windows warning/mod-folder
-helper. `/rescan` searches the existing JInput environment; discovery of newly
+Y inversion/reset, `/rescan`, and the dormant warning/mod-folder helper on systems
+other than Windows and Linux. `/rescan` searches the existing JInput environment; discovery of newly
 attached hardware is not guaranteed. The client menu (Right Shift, then Mods)
 has the same action and shows whether a mouse was found. JInput comes from Minecraft's libraries.
 Game-dependent initialization is deferred to `init()` for Weave 1.4.1.
+
+On Linux `LinuxMouseHelper` reads raw motion from X11's XInput 2 through the JNA that comes with Minecraft
+(`LinuxRawMotion`), as Minecraft does since 1.13. Xwayland passes it on while the game holds the pointer. Until the
+first raw movement arrives, and when it stops while Minecraft still sees the mouse move, Minecraft's own reading
+counts. The log says `Reading raw mouse movement` once it works. There is nothing to rescan.
 
 Build from the repository root with PowerShell 7:
 

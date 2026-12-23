@@ -300,7 +300,7 @@ QString ShaderFiles::renderer() const {
         return vulkan ? QStringLiteral("vulkan") : QStringLiteral("opengl");
 #endif
     };
-#ifndef Q_OS_MACOS
+#ifdef Q_OS_WIN
     if (classic())
         return QStringLiteral("zink");
 #endif

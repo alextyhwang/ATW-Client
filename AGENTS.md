@@ -68,6 +68,11 @@ The release ZIP contains Minecraft/Lunar files and belongs only in the PRIVATE
 For packaging/auth changes, run the two regression scripts documented in
 `docs/PORTABLE.md` with Windows PowerShell 5.1. Mod builds use PowerShell 7.
 
+## Linux
+
+[docs/LINUX_BUILD.md](docs/LINUX_BUILD.md): toolchain, package, what differs and why. The package takes 1.8.9 from a finished Windows package.
+Players read [docs/LINUX.md](docs/LINUX.md), which is the README inside it.
+
 ## Apple-Silicon Mac app
 
 Build, package and update details: [docs/MAC_TEST_READY.md](docs/MAC_TEST_READY.md),

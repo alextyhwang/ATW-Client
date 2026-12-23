@@ -26,6 +26,9 @@ namespace FS {
     QStringList getAllLunarAccountsPaths();
     QString getLunarLogsPath();
     QString getMinecraftDirectory();
+    // Lunar and Weave look for libraries and for the game in the system's own place below Java's user.home. On Linux that is made a link
+    // to the package's folder, or Lunar would fetch it all once more, without checking it.
+    void linkMinecraftFolder();
     QString getWeaveModsDirectory();
 };
 

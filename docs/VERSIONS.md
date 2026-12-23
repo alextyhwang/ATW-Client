@@ -10,7 +10,7 @@ downloads the one a player asks for (see "Getting a version").
 | --- | --- | --- |
 | Lunar files | `data/home/.lunarclient` | `data/lunar`, one folder for all versions, as Lunar lays it out |
 | Options, worlds, packs | `data/home/AppData/Roaming/.minecraft/lunarclient` | `data/games/<version>` |
-| Java | `runtime/java` (17, with Mesa Zink) | `runtime/java-17`, `-21` or `-25`, Lunar's choice, without Zink |
+| Java | `runtime/java` (17, on Windows with Mesa Zink) | `runtime/java-17`, `-21` or `-25`, Lunar's choice, without Zink |
 | Mods | Weave, `data/home/.weave/mods` | `versions/mods`, copied to `data/games/<version>/mods` at each start |
 | Renderer | OpenGL through Zink | the game's own: Vulkan from 26.4, OpenGL before |
 | Launch code | `offlinelauncher.cpp` | `modernlaunch.cpp` |
@@ -45,6 +45,18 @@ python scripts/versions/package.py PACKAGE --cache FILES --mods MODS
   entry in `speedmods.json`), `ATW-look.jar` among the `mods`, and `pin`, which changes with any file of the version.
 - The first start records the class cache (see "Fast starts"), and so does the first start after a change of the mods folder.
 
+### Windows, Linux and the Mac
+
+`versions.json` holds all three. A version is written there as Windows gets it, and its `systems` name what `linux/x64` and `darwin/arm64` get instead:
+Java, Lunar's natives, and flags that come in front of the others. Those are 7 to 9 archives for all 31 versions together. Lunar's jars, Mojang's files, the mods and
+everything on our server are the same everywhere, and `pin.py` stops if Lunar ever gives one system another jar.
+
+- `scripts/versions/systems.py` is the one place that knows the systems. `systems.pinned(pin, system)` gives a version's pin as one system needs it.
+- `pin.py VERSION` pins a version for all three. `pin.py --system linux/x64` only adds a system to what is pinned; it needs Windows to still get the pinned natives.
+- `package.py` sees by the launcher in the package which system it is for (`atw-launch.exe`, `atw-launch`, `atw-launch.app`), and `files.json` and `catalog.json` in it are for that system
+  alone, in the same form. With `--java` it writes a package for another system than the computer it runs on.
+- Azul's Java for the Mac lies three folders deep in its archive (`strip` in `files.json`), and is a `.tar.gz` with links in it on both other systems.
+
 **Lunar replaces its files every few days and keeps the old ones for a while; nobody says how long.** We may not host them, so once a
 pinned file is gone, new installs of that version fail in every package that names it. What is installed keeps working. Players then need
 a package with new pins. `python scripts/versions/check.py PACKAGE` asks every server in ten seconds whether it still has everything. Run it
@@ -73,6 +85,9 @@ turns it off for these two (`hudCaching` in the catalog). Check them again when 
 - `Downloads` uses HTTP/2 on 8 connections with up to 160 small files at once: 900 small files of Mojang's took 3.7 s on one connection,
   1.5 s on four and 1.0 s on eight; more did not help. Files over 2 MB grow in `data/lunar/atw-store/parts` and go on where they
   stopped, if the server knows ranges. Cloudflare's does not, so those start again.
+- Below Java's `user.home` Lunar looks for `.minecraft` where the system usually has it. `FS::linkMinecraftFolder` links that place to ours on Linux; otherwise
+  Lunar fetches all libraries again without checking them.
+- Zip archives are unpacked by `com.atw.start.Setup`, `.tar.gz` (Java for Linux and the Mac) by `tarball.*`, which keeps links and programs.
 - When all parts of something are here, it is made while the rest still arrives: `com.atw.start.Setup` in `ATW-start.jar`, run with the
   package's Java 17, unpacks, puts ATW's name into Lunar's jars (`Brand`), adds our calls (`Patch`) and links our script into the menu page.
   `package.py` runs the same program on the same jars and pins what comes out, so a player gets the bytes we tested. The branding

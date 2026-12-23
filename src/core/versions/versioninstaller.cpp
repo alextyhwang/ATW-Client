@@ -12,13 +12,21 @@
 #include <algorithm>
 
 #include "core/mods/gamemods.h"
+#include "core/versions/tarball.h"
 #include "util/javahost.h"
+#include "util/processes.h"
 
 #ifdef Q_OS_WIN
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
 #include <windows.h>
+#else
+#include <unistd.h>
+#endif
+#ifdef Q_OS_LINUX
+#include <csignal>
+#include <sys/prctl.h>
 #endif
 
 using namespace VersionFiles;
@@ -57,13 +65,12 @@ bool hardLink(const QString& from, const QString& to) {
 #ifdef Q_OS_WIN
     return CreateHardLinkW(reinterpret_cast<const wchar_t*>(native(to).utf16()), reinterpret_cast<const wchar_t*>(native(from).utf16()), nullptr);
 #else
-    Q_UNUSED(from);
-    Q_UNUSED(to);
-    return false;
+    return ::link(QFile::encodeName(from).constData(), QFile::encodeName(to).constData()) == 0;
 #endif
 }
 
-// A running game holds its jars and its Java open, and Windows then refuses to open them alone.
+// A running game holds its jars and its Java open, and Windows then refuses to open them alone. Linux would let us replace them, but
+// the game reads on in the old ones and looks for new ones by name.
 bool inUse(const QString& path) {
 #ifdef Q_OS_WIN
     const HANDLE file = CreateFileW(reinterpret_cast<const wchar_t*>(native(path).utf16()), DELETE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
@@ -72,13 +79,23 @@ bool inUse(const QString& path) {
         return false;
     }
     return GetLastError() == ERROR_SHARING_VIOLATION || GetLastError() == ERROR_ACCESS_DENIED;
+#elif defined(Q_OS_LINUX)
+    return Processes::uses(path);
 #else
     Q_UNUSED(path);
     return false;
 #endif
 }
 
-// What Java starts ends with this program, also when that is killed.
+// Java ends with this program, also when that is killed. Linux wants to know before the start, Windows after it.
+void tieBefore(QProcess& process) {
+#ifdef Q_OS_LINUX
+    process.setChildProcessModifier([]() { prctl(PR_SET_PDEATHSIG, SIGKILL); });
+#else
+    Q_UNUSED(process);
+#endif
+}
+
 void tie(QProcess& process) {
 #ifdef Q_OS_WIN
     static const HANDLE job = []() {
@@ -429,8 +446,13 @@ void VersionInstaller::complete() {
     // Once more over everything, before anybody is told that the version can start.
     disk->look();
     const Plan left = disk->plan(id);
+#ifdef Q_OS_WIN
+    const QString maybe = QStringLiteral(" A virus scanner may have taken them.");
+#else
+    const QString maybe;
+#endif
     if (!left.files.isEmpty() || !left.folders.isEmpty() || !left.jars.isEmpty() || !left.objects.isEmpty() || !left.copies.isEmpty() || !left.links.isEmpty())
-        return fail(QStringLiteral("Some files of Minecraft %1 disappeared while it was being prepared. Try again. A virus scanner may have taken them.").arg(id));
+        return fail(QStringLiteral("Some files of Minecraft %1 disappeared while it was being prepared. Try again.").arg(id) + maybe);
     const QString mark = GameVersions::mark(version);
     QSaveFile file(mark);
     if (!QDir().mkpath(QFileInfo(mark).path()) || !file.open(QIODevice::WriteOnly) || file.write(version.pin) != version.pin.size() || !file.commit())
@@ -551,6 +573,7 @@ QString VersionInstaller::runSetup(const QStringList& jobs) {
 #ifdef Q_OS_WIN
     java.setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments* arguments) { arguments->flags |= CREATE_NO_WINDOW; });
 #endif
+    tieBefore(java);
     java.start();
     if (!java.waitForStarted(15000))
         return QStringLiteral("Java could not be started: ") + java.errorString();
@@ -578,10 +601,15 @@ QString VersionInstaller::makeFolder(const Folder& folder) {
     if (!QDir().mkpath(stage) || !QDir().mkpath(QFileInfo(target).path()))
         return writeTrouble(target);
     QStringList unpack{QStringLiteral("unpack"), stage, QString::number(folder.strip)};
-    for (const int number : folder.unpack)
-        unpack << input(number);
-    if (const QString why = runSetup({unpack.join(QLatin1Char('\t'))}); !why.isEmpty() || stopping)
-        return why;
+    for (const int number : folder.unpack) {
+        if (!Tarball::is(input(number)))
+            unpack << input(number);
+        else if (const QString why = Tarball::unpack(input(number), stage, folder.strip); !why.isEmpty())
+            return QStringLiteral("Minecraft %1 could not be prepared: %2").arg(id, why);
+    }
+    if (unpack.size() > 3)
+        if (const QString why = runSetup({unpack.join(QLatin1Char('\t'))}); !why.isEmpty() || stopping)
+            return why;
     for (const auto& inside : folder.with) {
         const QString to = stage + QLatin1Char('/') + inside.first;
         if (!persist([&]() { return QDir().mkpath(QFileInfo(to).path()) && (!QFileInfo::exists(to) || QFile::remove(to)) && QFile::copy(input(inside.second), to); }))
@@ -594,6 +622,10 @@ QString VersionInstaller::makeFolder(const Folder& folder) {
         if (const QString why = JavaHost::make(stage + QStringLiteral("/bin"), root + QStringLiteral("/minecraft.ico")); !why.isEmpty())
             return why;
     const QString old = temporary();
+#ifdef Q_OS_LINUX
+    if (inUse(target))      // Windows refuses to move it by itself
+        return kOpen;
+#endif
     if (QFileInfo::exists(target) && !persist([&]() { return QDir().rename(target, old); }))
         return kOpen;
     // The programs in it are scanned longer.
@@ -657,7 +689,7 @@ void VersionInstaller::remove(const QString& wanted) {
         if (own && to.startsWith(QLatin1String("data/lunar/offline/multiver/")) && to.endsWith(QLatin1String(".jar")) && inUse(disk->path(to)))
             return emit finished(wanted, QStringLiteral("Minecraft %1 is open. Close it and try again.").arg(wanted));
     }
-    if (!shared && inUse(disk->path(gone.java) + QStringLiteral("/bin/ATW Client.exe")))
+    if (!shared && inUse(JavaHost::program(disk->path(gone.java) + QStringLiteral("/bin"))))
         return emit finished(wanted, QStringLiteral("Minecraft %1 is open. Close it and try again.").arg(wanted));
     QFile::remove(GameVersions::mark(gone));
     disk->look();

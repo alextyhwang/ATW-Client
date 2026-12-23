@@ -6,7 +6,7 @@
   <img alt="Minecraft 1.8.9" src="https://img.shields.io/badge/Minecraft-1.8.9-4779D8?style=flat-square">
   <img alt="Java 17" src="https://img.shields.io/badge/Java-17-4779D8?style=flat-square">
   <img alt="Weave 1.4.1" src="https://img.shields.io/badge/Weave-1.4.1-4779D8?style=flat-square">
-  <img alt="Windows and Apple-silicon Mac" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20(Apple%20silicon)-343435?style=flat-square">
+  <img alt="Windows, Linux and Apple-silicon Mac" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS%20(Apple%20silicon)-343435?style=flat-square">
   <img alt="License GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-343435?style=flat-square">
 </p>
 
@@ -21,6 +21,7 @@ and runs on Java 17 with Weave 1.4.1.
 - The standard Windows x64 package runs [Lunar on Vulkan](docs/VULKAN.md#lunar-and-weave-on-windows)
   through Mesa Zink. It keeps OptiFine and the Weave mods in the same client.
   Use the bundled Java runtime and a Vulkan-capable driver.
+- [ATW Client for Linux](docs/LINUX.md) is one folder for x86_64 with the same launcher, 1.8.9 and downloads.
 
 ## Screenshots
 
@@ -49,7 +50,7 @@ and runs on Java 17 with Weave 1.4.1.
 | --- | --- |
 | [LevelHead](weave-mods/atw-levelhead/README.md) | Shows Hypixel network level, or Bed Wars stars and FKDR during Bed Wars games, above heads and in the tab list |
 | [ATW's Overlay](weave-mods/optimal-zone/README.md) | Client-side visual overlays: closest-hitbox marker, bow and pearl trajectory, minimap, player and invisible-player highlights |
-| [RawInput](weave-mods/raw-input/README.md) | Raw mouse input on Windows; a Weave 1.4.1 reconstruction of koxx12dev's RawInput 1.0.1 |
+| [RawInput](weave-mods/raw-input/README.md) | Raw mouse input on Windows and Linux; a Weave 1.4.1 reconstruction of koxx12dev's RawInput 1.0.1 |
 | NoHitDelay | Removes the 10-tick delay after a missed click |
 | [Safe Walk](weave-mods/atw-safe-walk/README.md) | Press K to stop walking over ledges. Jump to leave a block. Starts off |
 | [Audio Follow](weave-mods/atw-audio-follow/README.md) | Optional Windows sound reload when the output device disconnects or AirSwitch signals a change |
