@@ -209,6 +209,66 @@ public final class Diorama {
         //#endif
     }
 
+    //#if MC < 12106
+    private static final Object[] TEXTURES = new Object[3];
+    private static net.minecraft.client.renderer.RenderType layer;
+
+    /** The shader as a layer of the interface, with these textures from now on. */
+    static net.minecraft.client.renderer.RenderType layer(Object columns, Object spans, Object numbers) {
+        TEXTURES[0] = columns;
+        TEXTURES[1] = spans;
+        TEXTURES[2] = numbers;
+        if (layer == null) {
+            try {
+                layer = makeLayer();
+            } catch (ReflectiveOperationException changed) {
+                throw new IllegalStateException(changed);
+            }
+        }
+        return layer;
+    }
+
+    private static void bind() {
+        for (int i = 0; i < 3; i++) RenderSystem.setShaderTexture(i, Minecraft.getInstance().getTextureManager().getTexture((net.minecraft.resources.ResourceLocation) TEXTURES[i]).getTexture());
+    }
+
+    /** The game keeps the parts of its layers to itself, so they are found by their types. */
+    private static net.minecraft.client.renderer.RenderType makeLayer() throws ReflectiveOperationException {
+        Object builder = null, state = null;
+        for (var make : net.minecraft.client.renderer.RenderType.class.getDeclaredMethods()) {
+            var takes = make.getParameterTypes();
+            if (takes.length != 4 || takes[0] != String.class || takes[2] != RenderPipeline.class) continue;
+            for (var first : takes[3].getDeclaredMethods()) if (java.lang.reflect.Modifier.isStatic(first.getModifiers()) && first.getParameterCount() == 0) {
+                first.setAccessible(true);
+                builder = first.invoke(null);
+            }
+            for (var set : builder.getClass().getDeclaredMethods()) {
+                if (set.getParameterCount() != 1) continue;
+                // The textures are the one part made from two Runnables alone.
+                for (var part : set.getParameterTypes()[0].getDeclaredConstructors()) if (java.util.Arrays.equals(part.getParameterTypes(), new Class<?>[]{Runnable.class, Runnable.class})
+                        && holdsTextures(set.getParameterTypes()[0])) {
+                    part.setAccessible(true);
+                    set.setAccessible(true);
+                    set.invoke(builder, part.newInstance((Runnable) Diorama::bind, (Runnable) () -> {}));
+                }
+            }
+            for (var end : builder.getClass().getDeclaredMethods()) if (end.getReturnType() == takes[3] && java.util.Arrays.equals(end.getParameterTypes(), new Class<?>[]{boolean.class})) {
+                end.setAccessible(true);
+                state = end.invoke(builder, false);
+            }
+            make.setAccessible(true);
+            return (net.minecraft.client.renderer.RenderType) make.invoke(null, "atw_map", 1536, PIPELINE, state);
+        }
+        throw new NoSuchMethodException("RenderType.create");
+    }
+
+    /** Of all parts only the textures can name one that is cut out. */
+    private static boolean holdsTextures(Class<?> part) {
+        for (var method : part.getDeclaredMethods()) if (method.getReturnType() == java.util.Optional.class && method.getParameterCount() == 0) return true;
+        return false;
+    }
+    //#endif
+
     //#if MC >= 260400
     static final net.minecraft.client.gui.GuiPipeline SHAPE = net.minecraft.client.gui.GuiPipeline.of(() -> PIPELINE);
     //#endif

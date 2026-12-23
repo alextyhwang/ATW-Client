@@ -196,13 +196,7 @@ public final class Minimap {
         // Over the crosshair, which sits where the big map has the player's arrow.
         if (big) canvas.above();
         canvas.scale(unit, unit);
-        //#if MC >= 12105 && MC < 12106
-        // ImmediatelyFast holds plain shapes back here, so nothing may lie under the ground, which is drawn at once.
-        if (cache.canDraw()) MapArt.margin(pen, x, y, radius, round);
-        else MapArt.back(pen, x, y, radius, round);
-        //#else
         MapArt.back(pen, x, y, radius, round);
-        //#endif
         pen.flush();
         MapProjection view = MapProjection.FLAT;
         if (cache.canDraw()) {

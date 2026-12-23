@@ -43,16 +43,6 @@ public final class MapArt {
         else pen.rect(x - all, y - all, x + all, y + all, 0x88000000);
     }
 
-    /** Only the part of back that the ground leaves free. The frame of a round map covers all of that. */
-    public static void margin(MapPen pen, float x, float y, float radius, boolean round) {
-        if (round) return;
-        float all = radius + PADDING;
-        pen.rect(x - all, y - all, x + all, y - radius, 0x88000000);
-        pen.rect(x - all, y + radius, x + all, y + all, 0x88000000);
-        pen.rect(x - all, y - radius, x - radius, y + radius, 0x88000000);
-        pen.rect(x + radius, y - radius, x + all, y + radius, 0x88000000);
-    }
-
     /** Around the ground. */
     public static void frame(MapPen pen, float x, float y, float radius, boolean round) {
         if (round) {

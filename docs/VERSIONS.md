@@ -223,7 +223,9 @@ Nothing in there knows Minecraft. `build.py` compiles it into the newer versions
 
 - 1.16.5 has none for shaders, so it is an OpenGL program as on 1.8.9.
 - 1.17 to 1.21.1: a `ShaderInstance`. 1.21.2 to 1.21.4: a `CompiledShaderProgram`. Both from our own text, not from the game's list.
-- 1.21.5 and later: a `RenderPipeline`, from 1.21.6 on as one more shape of the interface. So OpenGL, Vulkan and ports to Metal need nothing extra.
+- 1.21.5: a `RenderPipeline` as a layer of the interface. Drawing straight to the screen flickers there, because Lunar draws the
+  interface into a picture and shows that for several frames.
+- 1.21.6 and later: a `RenderPipeline` as one more shape of the interface. So OpenGL, Vulkan and ports to Metal need nothing extra.
 
 A shader that fails in the game's own list would take the resource packs or the start along, so ours is never on it. `Diorama.ready` tries
 it once. When it fails, the log says so in one line and the map is painted flat on the processor.

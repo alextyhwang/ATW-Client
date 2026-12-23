@@ -460,6 +460,13 @@ public class Canvas {
         //#else
         ((com.atw.modern.mixin.GuiStateAccess) (Object) g).atw$state().submitGuiElement(shape);
         //#endif
+        //#elif MC >= 12105
+        // As one of the interface's own layers: Lunar draws those into a picture it shows for several frames, and the map belongs in there.
+        g.drawSpecial(source -> {
+            var out = source.getBuffer(Diorama.layer(columns, spans, numbers));
+            var pose = g.pose().last().pose();
+            for (int i = 0; i < batch.corners; i++) out.addVertex(pose, batch.at[4 * i], batch.at[4 * i + 1], 0).setUv(batch.at[4 * i + 2], batch.at[4 * i + 3]).setColor(-1);
+        });
         //#else
         //#if MC >= 12000
         g.flush();
@@ -475,26 +482,6 @@ public class Canvas {
         out.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
         for (int i = 0; i < batch.corners; i++) out.vertex(pose, batch.at[4 * i], batch.at[4 * i + 1], 0).uv(batch.at[4 * i + 2], batch.at[4 * i + 3]).color(255, 255, 255, 255).endVertex();
         //#endif
-        //#if MC >= 12105
-        // A buffer of its own: ImmediatelyFast sends the shapes it holds back while the game's shared one is being filled, and through that one.
-        try (var mesh = out.buildOrThrow(); var corners = com.mojang.blaze3d.systems.RenderSystem.getDevice().createBuffer(() -> "ATW map",
-                com.mojang.blaze3d.buffers.BufferType.VERTICES, com.mojang.blaze3d.buffers.BufferUsage.STREAM_WRITE, mesh.vertexBuffer())) {
-            var textures = Minecraft.getInstance().getTextureManager();
-            var target = Minecraft.getInstance().getMainRenderTarget();
-            var order = com.mojang.blaze3d.systems.RenderSystem.getSequentialBuffer(mesh.drawState().mode());
-            var indices = order.getBuffer(mesh.drawState().indexCount());
-            try (var pass = com.mojang.blaze3d.systems.RenderSystem.getDevice().createCommandEncoder().createRenderPass(target.getColorTexture(), java.util.OptionalInt.empty(),
-                    target.getDepthTexture(), java.util.OptionalDouble.empty())) {
-                pass.setPipeline(Diorama.PIPELINE);
-                pass.setVertexBuffer(0, corners);
-                pass.bindSampler("Sampler0", textures.getTexture((ResourceLocation) columns).getTexture());
-                pass.bindSampler("Sampler1", textures.getTexture((ResourceLocation) spans).getTexture());
-                pass.bindSampler("Sampler2", textures.getTexture((ResourceLocation) numbers).getTexture());
-                pass.setIndexBuffer(indices, order.type());
-                pass.drawIndexed(0, mesh.drawState().indexCount());
-            }
-        }
-        //#else
         com.mojang.blaze3d.systems.RenderSystem.enableBlend();
         com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
         com.mojang.blaze3d.systems.RenderSystem.disableCull();
@@ -518,7 +505,6 @@ public class Canvas {
         BufferUploader.end(out);
         //#endif
         com.mojang.blaze3d.systems.RenderSystem.enableCull();
-        //#endif
         //#endif
     }
     //#endif
