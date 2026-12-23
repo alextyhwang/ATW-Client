@@ -95,6 +95,8 @@ def main():
         copy(options.natives, out / "data/home/.lunarclient/offline/multiver" / NATIVES)
         for folder in ("branding", "agents (DON'T TOUCH)", "libs (DON'T TOUCH)"):
             tree(base / folder, out / folder)
+        # The base may be older than the pictures of the menus: what the build collected (CMakeLists.txt, res/menu) goes on top.
+        tree(options.programs / "branding", out / "branding")
         copy(HERE.parent / "res/branding/accents/blue.png", out / "branding/atw.png")
         copy(HERE.parent / "res/branding/atw.icns", out / "branding/atw.icns")
         settings(base, out)

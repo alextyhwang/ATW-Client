@@ -61,6 +61,9 @@ class LinuxPackage(unittest.TestCase):
             put(self.root / "libraries" / name, b"$ORIGIN")
         put(base / GAME / "options.txt", b'resourcePacks:["\xa7bPack.zip"]\n')
         put(self.root / "natives.zip", packed({"liblwjgl64.so": b"n"}))
+        for folder in (base, self.root / "programs"):
+            put(folder / "branding/shaders/off-card.jpg", folder.name.encode())
+        put(self.root / "programs/branding/mods/minimap.jpg")
         self.java()
 
     def java(self, system="Linux"):
@@ -83,6 +86,8 @@ class LinuxPackage(unittest.TestCase):
         self.assertLessEqual({"Start ATW.sh", "atw-launch", "tools/xrandr", "lib/jna/libjnidispatch.so", "lib/libxcb-cursor.so.0", "qt.conf", "README.md", "runtime/java/bin/java", "branding/atw.png",
                               "data/home/.weave/.cache/mappings/mcp_1.8.9/mappings.tiny", "data/home/.lunarclient/offline/multiver/client-natives-linux-x86-v1_8.zip", "data/agents-custom/0/Fix.jar"}, files)
         self.assertEqual([], [name for name in files if name.endswith((".exe", ".dll", "accounts.json")) or "win-x86" in name or ".log" in name or "/cache/" in name])
+        self.assertTrue({"branding/mods/minimap.jpg", "branding/accents/blue.png"} <= files)
+        self.assertEqual("programs", (out / "branding/shaders/off-card.jpg").read_text())     # the build's is the newer one
         dates = [round(os.stat(root / "data/home/.lunarclient/offline/multiver/lunar.jar").st_mtime) for root in (self.base, out)]
         self.assertEqual([1700000000] * 2, dates)
         self.assertEqual('resourcePacks:["\u00a7bPack.zip"]\n', (out / GAME / "options.txt").read_text("utf-8"))
