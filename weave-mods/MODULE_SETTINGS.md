@@ -11,7 +11,7 @@ everything passed between them is a plain Java type.
 | Module key | Type | Meaning |
 |---|---|---|
 | `id` | String | The Weave mod id. Also the icon's name in `res/mod-icons` |
-| `name`, `about` | String | Card title, and the text above the settings. Say here if a restart is needed |
+| `name`, `about` | String | Card title, and what the mod does while `res/mod-texts.json` has no words for its id |
 | `get`, `set` | Supplier / Consumer of Boolean | The card's switch. Leave both out for a mod that is always on |
 | `settings` | List of Map | The rows, in order |
 

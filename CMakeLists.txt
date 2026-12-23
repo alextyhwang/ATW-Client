@@ -189,6 +189,8 @@ set(ATW_CORE_SOURCES
         src/core/mods/weavemods.cpp
         src/core/mods/weavemods.h
         src/core/mods/gamemods.cpp
+        src/core/mods/modtexts.cpp
+        src/core/mods/modtexts.h
         src/core/mods/gamemods.h
         src/util/jarentry.cpp
         src/util/jarentry.h
@@ -286,6 +288,8 @@ set(ATW_WIDGET_UI_SOURCES
         src/gui/mods/modsmodel.cpp
         src/gui/mods/modsmodel.h
         src/gui/mods/gamemodsmodel.cpp
+        src/gui/mods/modabout.cpp
+        src/gui/mods/modabout.h
         src/gui/mods/gamemodsmodel.h
         src/gui/mods/modsview.cpp
         src/gui/mods/modsview.h
@@ -583,6 +587,10 @@ endif ()
 # The shader looks in the same places, for the game's Shaders page; likewise.
 if (EXISTS "${CMAKE_SOURCE_DIR}/res/menu/shaders")
     file(COPY ${CMAKE_SOURCE_DIR}/res/menu/shaders DESTINATION ${CMAKE_BINARY_DIR}/branding)
+endif ()
+# What the mods look like in the game, for both Mods pages; likewise.
+if (EXISTS "${CMAKE_SOURCE_DIR}/res/menu/mods")
+    file(COPY ${CMAKE_SOURCE_DIR}/res/menu/mods DESTINATION ${CMAKE_BINARY_DIR}/branding)
 endif ()
 configure_file(${CMAKE_SOURCE_DIR}/res/branding/atw.icns ${CMAKE_BINARY_DIR}/branding/atw.icns COPYONLY)
 

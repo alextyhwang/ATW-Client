@@ -31,7 +31,7 @@ final class ModsPage {
     private static final Scroll SCROLL = new Scroll();
     private static int filter;
     private static Card held;
-    private static boolean onSwitch, dragging;
+    private static boolean onSwitch, onGear, dragging;
     private static long heldSince;
     private static float grabX, grabY, heldX, heldY;
     private static int slot;
@@ -47,7 +47,8 @@ final class ModsPage {
         final AtwMod own;
         final String id, name, category;
         final boolean ordered;
-        final Object hover = new Object();
+        final ModAbout about;
+        final ModCard face = new ModCard();
 
         Card(AtwMod own) {
             this.own = own;
@@ -55,8 +56,10 @@ final class ModsPage {
             toggle = new Object();
             id = own.id;
             name = own.name;
-            category = own.switchable() ? "ATW" : "Always on";
+            category = "ATW";
             ordered = false;
+            ModAbout words = ModAbout.find("atw", id, "1.8.9");
+            about = words == null ? ModAbout.of(name, own.about) : words;
         }
 
         Card(Object mod) {
@@ -65,13 +68,13 @@ final class ModsPage {
             toggle = Lunar.call(mod, MOD_SWITCH);
             order = Lunar.call(mod, MOD_ORDER);
             Object details = Lunar.call(mod, MOD_DETAILS);
-            String path = Lunar.call(details, "getLanguagePath");
-            id = path.replaceFirst("^features\\.", "").replaceFirst("\\.details$", "").toLowerCase(Locale.ROOT);
+            id = id(details);
             name = Lunar.call(details, "getName");
             Set<Object> tags = Lunar.call(details, MOD_CATEGORIES);
             // Lunar leaves mods it cannot place on the grid out of its numbering.
             ordered = tags.stream().noneMatch(tag -> "none".equals(tag.toString()));
             category = COMBAT.contains(id) ? "Combat" : PLAYERS.contains(id) ? "Players" : WORLD.contains(id) ? "World" : "HUD";
+            about = lunar(id, name, details);
         }
 
         boolean on() { return own != null ? own.on() : Lunar.<Boolean>call(toggle, "get"); }
@@ -91,6 +94,17 @@ final class ModsPage {
             Object use = Lunar.call(mod, MOD_USED);
             return use == null ? 0 : Lunar.<Long>call(use, "getLastModified");
         }
+    }
+
+    static String id(Object details) { return Lunar.<String>call(details, "getLanguagePath").replaceFirst("^features\\.", "").replaceFirst("\\.details$", "").toLowerCase(Locale.ROOT); }
+
+    /** Our words for one of Lunar's mods, or its own where we have none, and who made it. */
+    static ModAbout lunar(String id, String name, Object details) {
+        ModAbout about = ModAbout.find("lunar", id, "1.8.9");
+        String text = Lunar.call(details, "getDescription");
+        if (about == null) about = ModAbout.of(name, text == null || text.equals("description") ? "" : text);
+        java.util.Collection<String> authors = Lunar.call(details, MOD_AUTHORS);
+        return authors == null || authors.isEmpty() ? about : about.add("Made by", String.join(", ", authors));
     }
 
     static void reset() {
@@ -131,6 +145,7 @@ final class ModsPage {
     }
 
     static void draw(Object page) {
+        ShaderPictures.frame();
         if (AtwModPage.shown()) { AtwModPage.draw(); return; }
         Object field = Lunar.get(page, PAGE_SEARCH), settings = menuSettings();
         ModsWindow.searchBar(field, "Search mods...");
@@ -155,7 +170,8 @@ final class ModsPage {
         float first = headed ? HEADING : 0, second = headed ? first + (own.size() + 2) / 3 * step + HEADING : 0;
         drag(cards, movable, step, second);
         SCROLL.measure((headed ? second : 0) + ((headed || own.isEmpty() ? cards : own).size() + 2) / 3 * step - 15 + 9, 378);
-        Page.clip(ModsWindow.LEFT, 256, ModsWindow.WIDTH, 378);
+        // Room for a card that grows.
+        Page.clip(ModsWindow.LEFT - 5, 251, ModsWindow.WIDTH + 10, 388);
         if (headed) {
             OptionsPage.heading("ATW", ModsWindow.LEFT, 256 - SCROLL.at());
             OptionsPage.heading("Lunar", ModsWindow.LEFT, 256 - SCROLL.at() + second - HEADING);
@@ -186,42 +202,38 @@ final class ModsPage {
     private static boolean matches(Card card, String wanted) {
         String chosen = FILTERS.get(filter);
         if (filter == 1 && !card.on() || filter > 1 && !(card.own != null ? "ATW" : card.category).equals(chosen)) return false;
-        if (wanted.isEmpty() || card.name.toLowerCase(Locale.ROOT).contains(wanted)) return true;
+        if (wanted.isEmpty() || card.name.toLowerCase(Locale.ROOT).contains(wanted) || card.about.line.toLowerCase(Locale.ROOT).contains(wanted)) return true;
         return card.own != null ? card.own.find(wanted) != null : Lunar.<Boolean>call(card.order, ORDER_MATCHES, wanted.replaceAll("\\s", ""));
     }
 
     private static void card(Card card, float x, float y, float height, boolean compact, boolean live, String wanted) {
-        float s = Paint.s, left = Paint.x(x), top = Paint.y(y);
-        boolean inside = live && !dragging && Page.over(x, y, 340, height), locked = card.locked(), on = card.on(), overSwitch = inside && card.switchable() && Page.over(x + 254, y, 86, height);
-        if (live) Page.area(x, y, 340, height, button -> {
+        boolean inside = live && !dragging && Page.over(x, y, ModCard.WIDTH, height), locked = card.locked(), overSwitch = inside && card.switchable() && ModCard.overSwitch(x, y, height, compact);
+        ModCard face = card.face;
+        face.settings = card.own == null || !card.own.settings.isEmpty();
+        boolean overGear = inside && face.settings && ModCard.overGear(x, y, compact);
+        if (live) Page.area(x, y, ModCard.WIDTH, height, button -> {
             held = card;
             onSwitch = overSwitch;
+            onGear = overGear;
             heldSince = System.nanoTime();
             heldX = x;
             heldY = y;
             grabX = design(Page.mouseX, true) - x;
             grabY = design(Page.mouseY, false) - y;
         });
-        float light = Surface.light(Surface.hover(card.hover, inside && !overSwitch), false);
-        Paint.begin();
-        if (!live) Paint.softShadow(left, top + 9 * s, 340 * s, height * s, 24 * s, 0x88070612);
-        Paint.rect(left, top + height * s, 340 * s, 4 * s, 0xFF19191D);
-        Paint.gradient(left, top, 340 * s, height * s, Paint.brighten(0xFF3C3C41, light), Paint.brighten(0xFF313136, light));
-        Paint.end();
-        float icon = compact ? 36 : 56, words = compact ? 65 : 85;
-        Sprites.draw(Sprites.has(card.id) ? card.id : "missing", Paint.x(x + 16), Paint.y(y + (height - icon) / 2), icon * s, true);
-        float room = (card.switchable() ? 262 : 324) - words, type = Type.canDraw(card.name) ? Math.max(16, Math.min(21, 21 * (room - 4) / Page.width(card.name, 21))) : 21;
-        String name = Page.fit(card.name, type, room);
-        float down = (21 - type) * 0.4f;
-        if (compact) Page.text(name, x + words, y + 19 + down, type, Surface.TEXT);
-        else {
-            Page.text(name, x + words, y + 28.7f + down, type, Surface.TEXT);
-            // Says why a card is here when its name does not.
-            AtwMod.Setting found = card.own == null || wanted.isEmpty() || card.name.toLowerCase(Locale.ROOT).contains(wanted) ? null : card.own.find(wanted);
-            Page.text(inside && !overSwitch ? "Options" : locked ? "Locked by server" : found != null ? Page.fit(found.name, 17, room) : card.category, x + words, y + 63.9f, 17, Surface.QUIET);
-        }
-        if (card.switchable()) Surface.toggle(Paint.x(x + 268), Paint.y(y + (height - 23) / 2), on, Surface.hover(card.toggle, on), overSwitch ? 1 : 0);
-        if (inside && locked) Page.tip(on ? "This server keeps " + card.name + " on." : "This server does not allow " + card.name + ".");
+        // Says why a card is here when neither its name nor its line does.
+        AtwMod.Setting found = card.own == null || wanted.isEmpty() || (card.name + " " + card.about.line).toLowerCase(Locale.ROOT).contains(wanted) ? null : card.own.find(wanted);
+        face.icon = card.id;
+        face.name = card.name;
+        face.about = card.about;
+        face.state = locked ? "Locked by server" : found != null ? found.name : "";
+        face.on = card.on();
+        face.switchable = card.switchable();
+        face.key = card;
+        face.toggle = card.toggle;
+        face.draw(x, y, height, compact, live, inside);
+        if (inside && locked) Page.tip(face.on ? "This server keeps " + card.name + " on." : "This server does not allow " + card.name + ".");
+        else if (inside && compact) Page.tip(card.about.line);
     }
 
     private static float design(float pixel, boolean across) {
@@ -262,12 +274,12 @@ final class ModsPage {
         held = null;
         if (!Page.over(heldX, heldY, 340, 110)) return false;
         if (onSwitch) card.turn(!card.on());
-        else if (card.own != null) AtwModPage.open(card.own);
+        else if (card.own != null) AtwModPage.open(card.own, card.about, onGear);
         else {
             Object use = Lunar.call(card.mod, MOD_USED), window = ModsWindow.window();
             if (use != null) Lunar.call(use, "setLastModified", System.currentTimeMillis());
             ModsWindow.show(Lunar.create(Lunar.type(window, MOD_PAGE), window, card.mod), 0);
-            OptionsPage.reset();
+            OptionsPage.reset(onGear);
         }
         return true;
     }

@@ -69,6 +69,7 @@ class TerrainCacheTest {
     private void ticks(int count) {
         for (int i = 0; i < count; i++) {
             cache.tick(world, island, x, feet, z, TerrainCache.indoors(island, x, feet, z), Long.MAX_VALUE / 2, TerrainCache.MOST_SAMPLES);
+            if (cache.work.held) continue;
             // What is on the graphics card is what is known here.
             assertArrayEquals(((Sheet) cache.surfaceSheet()).data, ((Sheet) cache.surfaceSheet()).sent);
             assertArrayEquals(((Sheet) cache.spanSheet()).data, ((Sheet) cache.spanSheet()).sent);
@@ -132,12 +133,12 @@ class TerrainCacheTest {
         assertEquals(122, height(20, 0));
         assertEquals(1, span(20, 0) >> 16 & 255);
         island.put(20, 0, new int[]{61, 62, SAND}, new int[]{89, 121, GREY});
-        ticks(60);
+        ticks(120);
         assertEquals(33, span(20, 0) >> 16 & 255);
         assertEquals(89 - 62 - 1, span(20, 0) >>> 24);
         assertEquals(2, side(20, 0) >>> 24);
         island.put(20, 0, new int[]{89, 121, GREY});
-        ticks(60);
+        ticks(120);
         assertEquals(0, span(20, 0) >>> 24, "nothing but the void below");
     }
 
@@ -273,6 +274,41 @@ class TerrainCacheTest {
             ticks(110);
             for (int px = 16; px < 80; px += 2) for (int pz = -240; pz <= 240; pz += 8) assertEquals(63, height(px, pz));
         }
+    }
+
+    @Test void aMapInViewCatchesUpQuicklyAndThenSparesTheTicks() {
+        ticks(20);
+        for (int i = -250; i <= 250; i += 10) assertEquals(63, height(i, i / 2), "at " + i);
+        ticks(1);
+        assertTrue(cache.work.limit <= TerrainCache.MOST_SAMPLES);
+        TerrainCache beside = TerrainCache.big(Sheet::new, text -> fail(text));
+        beside.tick(world, island, x, feet, z, Ground.NONE, TerrainCache.PREWARM_NANOS, TerrainCache.PREWARM_SAMPLES);
+        assertEquals(TerrainCache.PREWARM_SAMPLES, beside.work.limit);
+    }
+
+    @Test void everySecondPlaceComesFirstAndShowsTheWholeMapThenTheRestCorrectsIt() {
+        for (int i = -300; i <= 300; i++) for (int j = -300; j <= 300; j++) island.put(i, j, new int[]{0, 60 + Math.floorMod(i / 2 + 3 * (j / 2), 7), GREY});
+        ticks(3);
+        // Three ticks of 8192 places are more than the 16129 coarse ones, but much less than all 64009.
+        for (int i = -250; i <= 246; i += 2) for (int j = -250; j <= 246; j += 14) assertTrue(height(i, j) >= 60, "seen at " + i + " " + j);
+        assertTrue(cache.work.held, "sending is spread");
+        ticks(30);
+        assertFalse(cache.work.held);
+        TerrainCache plain = TerrainCache.big(Sheet::new, text -> fail(text));
+        for (int i = 0; i < 400; i++) plain.tick(world, island, x, feet, z, Ground.NONE, Long.MAX_VALUE / 2, 768);
+        assertArrayEquals(plain.surfaceSheet().data(), cache.surfaceSheet().data());
+        assertArrayEquals(plain.spanSheet().data(), cache.spanSheet().data());
+    }
+
+    @Test void preparationTakesLateChunksFirstAndTheNearestOfThemBefore() {
+        TerrainCache beside = TerrainCache.big(Sheet::new, text -> fail(text));
+        island.edge = -64;
+        for (int i = 0; i < 100; i++) beside.tick(world, island, x, feet, z, Ground.NONE, 400000, 192);
+        island.edge = 1000;
+        for (int i = 0; i < 12; i++) beside.tick(world, island, x, feet, z, Ground.NONE, 400000, 192);
+        int near = beside.surfaceSheet().data()[slotOf(beside, 4, 4)], far = beside.surfaceSheet().data()[slotOf(beside, 240, 240)];
+        assertEquals(63, HeightRange.level(near) - 2);
+        assertEquals(0x181820, far);
     }
 
     @Test void whatIsNotLoadedLooksDifferentFromTheVoid() {

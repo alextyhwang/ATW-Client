@@ -190,8 +190,8 @@ Keep them inside `game/` and `mixin/`, where possible, so that features never as
   `ListMixin`, `ButtonMixin`, `SliderMixin` and the like only say where. Lunar's pages, inventories, chat and signs are left alone;
   other mods' screens keep their background and get our buttons. An error turns it off until the next start and logs one line.
   Raised buttons are painted once for each height and state and then stretched, because their glow is about a thousand shapes.
-- `ModList` says what each mod does on a version. A mod without meaning says so there and in the
-  launcher's Mods tab; the two lists must agree.
+- `ModList` has the switches of our mods on a version. A mod without meaning says so there and in the
+  launcher's Mods tab; the two lists must agree. What each mod does is in `res/mod-texts.json`.
 
 | Mod | Newer versions |
 | --- | --- |
@@ -245,8 +245,7 @@ itself needs and breaks, and puts the libraries it requires in front. It prints 
 mod on one version, write `!1.21.11` behind it in the list and the reason above it. `@darwin/arm64` keeps a mod to one system, `~iris`
 names a mod it cannot run beside.
 
-A new mod also needs a name and one plain line in `res/fabric-mods.json`, which the launcher's Mods tab and the game's
-Mods page both read, and a picture named after its Fabric id: draw it in `scripts/generate_mod_icons.py` and list the
+A new mod also needs its words in `res/mod-texts.json` ([What a mod does](UI_DESIGN.md#what-a-mod-does)), and an icon named after its Fabric id: draw it in `scripts/generate_mod_icons.py` and list the
 file in `res.qrc`. Mods without one get the puzzle piece.
 
 The files are not in the package, because of their licenses. `launch/speedmods.cpp` downloads what is missing from

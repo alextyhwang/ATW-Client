@@ -7,10 +7,12 @@
 #define LUNAR_CLIENT_QT_MODSPAGE_H
 
 #include "configurationpage.h"
+#include "core/mods/modtexts.h"
 
 class AgentsModel;
 class AgentsView;
 class GameModsModel;
+class ModAbout;
 class ModsModel;
 class ModsView;
 class QCheckBox;
@@ -54,6 +56,8 @@ private:
     void refreshFabric();
     QString fabricFolder() const;
     void showModern();
+    // What one mod does, in place of the list it was clicked in.
+    void showAbout(const QPixmap& icon, const ModTexts::Text& text, const QString& state, QWidget* from);
     void showOthers(bool others);
     void addMods(const QStringList& files);
     void refresh();
@@ -71,7 +75,10 @@ private:
     GameModsModel* fabricModel;
     QFileSystemWatcher* fabricWatcher;
     QLabel* modernHeading;
-    QList<QLabel*> modernLines;
+    QList<QLabel*> modernStates;
+    QStringList modernWords;
+    ModAbout* aboutView;
+    QWidget* behind = nullptr;
     QList<Row> rows;
     QLabel* hint;
     QLabel* othersCount;

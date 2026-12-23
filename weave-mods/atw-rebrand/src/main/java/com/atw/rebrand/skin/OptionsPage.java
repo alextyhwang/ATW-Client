@@ -24,14 +24,24 @@ public final class OptionsPage {
             Map.entry("PRIOR", "Page Up"), Map.entry("NEXT", "Page Down"), Map.entry("GRAVE", "`"), Map.entry("EQUALS", "="), Map.entry("MINUS", "-"), Map.entry("BACKSLASH", "\\"), Map.entry("LMETA", "Left Win"), Map.entry("RMETA", "Right Win"));
     private static List<Row> rows = new ArrayList<>();
     private static Object pressed;
+    private static ModAbout about;
+    private static Object aboutFor;
+    /** Goes straight to the settings once the page knows where they are. */
+    private static boolean toSettings;
 
-    private enum Kind { TITLE, FOLD, SWITCH, PART, PARENT, SLIDER, CHOICE, KEY, COLOR, OWN, NOTE }
+    private enum Kind { TITLE, FOLD, SWITCH, PART, PARENT, SLIDER, CHOICE, KEY, COLOR, OWN, ABOUT }
 
     private record Row(Object component, Kind kind, String text, int depth, float height) {}
 
     private OptionsPage() {}
 
+    static void reset(boolean settings) {
+        reset();
+        toSettings = settings;
+    }
+
     static void reset() {
+        toSettings = false;
         SCROLL.reset();
         rows = new ArrayList<>();
         pressed = null;
@@ -44,8 +54,7 @@ public final class OptionsPage {
 
     static void draw(Object window, Object page, Object matrix) {
         boolean mod = Lunar.is(page, MOD_PAGE), settings = Lunar.is(page, SETTINGS_PAGE);
-        if (mod) modBar(window, page);
-        else settingsBar(window, page, settings);
+        if (!mod) settingsBar(window, page, settings);
         if (!mod && !settings) { lunarPage(page, matrix); return; }
         Object field = Lunar.get(page, mod ? MOD_PAGE_SEARCH : PAGE_SEARCH);
         String wanted = Lunar.<String>call(field, "getText").trim().toLowerCase(Locale.ROOT);
@@ -53,7 +62,7 @@ public final class OptionsPage {
         if (mod) {
             // Lunar adds and removes options here as others change.
             Lunar.bounds(page, 0, 0, 500, 300);
-            about(page);
+            if (wanted.isEmpty()) about(page);
             collect(Lunar.<List<Object>>get(page, PAGE_OPTIONS), 0, wanted);
         } else {
             Map<Object, List<Object>> groups = Lunar.get(page, SETTINGS_ROWS);
@@ -63,7 +72,11 @@ public final class OptionsPage {
         }
         float total = -GAP;
         for (Row row : rows) total += row.height + GAP;
+        float below = mod && wanted.isEmpty() ? about.height() + GAP : 0;
+        if (toSettings) SCROLL.jump(below);
+        toSettings = false;
         SCROLL.measure(total + 4, 378);
+        if (mod) modBar(window, page, rows.size() > 1 ? below : 0);
         Page.clip(ModsWindow.LEFT, 256, ModsWindow.WIDTH, 378);
         float y = 256 - SCROLL.at();
         for (Row row : rows) {
@@ -119,7 +132,8 @@ public final class OptionsPage {
         });
     }
 
-    private static void modBar(Object window, Object page) {
+    /** settings is where they start on the page, or 0 when they are all there is. */
+    private static void modBar(Object window, Object page, float settings) {
         Page.rect(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, 70, 0xFF1B1B1E);
         Page.icon(Icon.LEFT, 200, 184, 42, 20, "All mods", button -> ModsWindow.showMods());
         Object details = Lunar.call(Lunar.<Object>get(page, MOD_PAGE_MOD), MOD_DETAILS);
@@ -127,6 +141,7 @@ public final class OptionsPage {
         Page.icon(Icon.RESET, 1191, 184, 42, 20, "Reset to defaults", button -> Lunar.call(Lunar.<Object>get(page, MOD_PAGE_RESET), PRESS, 0f, 0f, 0));
         boolean movable = Lunar.<Boolean>get(page, MOD_PAGE_HAS_POSITION);
         if (movable) Page.icon(Icon.MOVE, 1143, 184, 42, 20, "Reset position", button -> Lunar.call(Lunar.<Object>get(page, MOD_PAGE_RECENTER), PRESS, 0f, 0f, 0));
+        if (settings > 0) ModAbout.jump(SCROLL, settings, movable ? 824 : 872);
         ModsWindow.search(Lunar.get(page, MOD_PAGE_SEARCH), "Search options...", movable ? 852 : 900, 240);
     }
 
@@ -215,15 +230,11 @@ public final class OptionsPage {
 
     /** What the mod is and who made it, above its options. */
     private static void about(Object page) {
-        Object details = Lunar.call(Lunar.<Object>get(page, MOD_PAGE_MOD), MOD_DETAILS);
-        String text = Lunar.call(details, "getDescription");
-        java.util.Collection<String> authors = Lunar.call(details, MOD_AUTHORS);
-        if (text == null || text.isEmpty() || text.equals("description")) text = "";
-        if (authors != null && !authors.isEmpty()) text = (text.isEmpty() ? "" : text + "\n") + "Original authors: " + String.join(", ", authors);
-        if (text.isEmpty()) return;
-        int lines = 0;
-        for (String part : text.split("\n")) lines += Page.wrap(part, 17, 1014).size();
-        rows.add(new Row(null, Kind.NOTE, text, 0, 23 * lines + 2));
+        Object mod = Lunar.<Object>get(page, MOD_PAGE_MOD), details = Lunar.call(mod, MOD_DETAILS);
+        String id = ModsPage.id(details);
+        if (mod != aboutFor) about = ModsPage.lunar(id, Lunar.call(details, "getName"), details);
+        aboutFor = mod;
+        rows.add(new Row(null, Kind.ABOUT, id, 0, about.height()));
     }
 
     // ---- Drawing a row ----
@@ -233,9 +244,8 @@ public final class OptionsPage {
     private static void row(Row row, float y, boolean visible, Object matrix) {
         Object component = row.component;
         float inset = 24 * row.depth, left = ModsWindow.LEFT + inset;
-        if (row.kind == Kind.NOTE) {
-            int line = 0;
-            if (visible) for (String part : row.text.split("\n")) for (String words : Page.wrap(part, 17, 1014)) Page.text(words, 213, y + 3 + 23 * line++, 17, Surface.QUIET);
+        if (row.kind == Kind.ABOUT) {
+            if (visible) about.draw(row.text, "", y);
             return;
         }
         if (row.kind == Kind.TITLE) {

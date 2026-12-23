@@ -127,8 +127,8 @@ public final class Minimap {
         long start = System.nanoTime();
         int indoors = angled ? TerrainCache.indoors(land, x, y, z) : Ground.NONE;
         cache.tick(world, land, x, y, z, indoors, TerrainCache.BUDGET_NANOS, TerrainCache.MOST_SAMPLES);
-        // In Bed Wars the big map gets ready in the time that is left.
-        if (!big && BaseAlert.base != null && System.nanoTime() - start <= TerrainCache.PREWARM_HEADROOM_NANOS) {
+        // Once the small map is whole, the big one gets ready in the time that is left, so it opens whole. In Bed Wars it doesn't wait.
+        if (!big && (BaseAlert.base != null || cache.isWarm()) && System.nanoTime() - start <= TerrainCache.PREWARM_HEADROOM_NANOS) {
             cache(BIG).setDiorama(angled);
             cache(BIG).tick(world, land, x, y, z, indoors, TerrainCache.PREWARM_NANOS, TerrainCache.PREWARM_SAMPLES);
         }

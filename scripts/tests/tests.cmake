@@ -34,7 +34,7 @@ set(SCRATCH ${CMAKE_BINARY_DIR}/scratch)
 file(MAKE_DIRECTORY ${SCRATCH})
 atw_test(tarball SOURCES src/core/versions/tarball.cpp)
 atw_test(reportcleaner SOURCES src/launch/reportcleaner.cpp)
-atw_test(crashreport SOURCES src/launch/crashreport.cpp src/launch/modjars.cpp src/core/mods/gamemods.cpp src/util/jarentry.cpp)
+atw_test(crashreport SOURCES src/launch/crashreport.cpp src/launch/modjars.cpp src/core/mods/gamemods.cpp src/core/mods/modtexts.cpp src/util/fs.cpp ${VERSION_FILE} src/util/jarentry.cpp)
 atw_test(gamemods SOURCES src/launch/speedmods.cpp src/launch/speedmods.h src/core/mods/gamemods.cpp src/util/jarentry.cpp)
 atw_test(versionstore SOURCES src/core/versions/versionstore.cpp src/core/versions/versionstore.h src/core/versions/versioninstaller.cpp src/core/versions/versioninstaller.h
          src/core/versions/versionfiles.cpp src/core/versions/downloads.cpp src/core/versions/downloads.h src/core/versions/tarball.cpp src/util/processes.cpp src/util/javahost.cpp ${VERSIONS}

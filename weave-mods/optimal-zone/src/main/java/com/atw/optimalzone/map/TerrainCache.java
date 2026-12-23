@@ -15,6 +15,16 @@ public final class TerrainCache {
     /** What a tick may spend on the map in view: time and places. */
     public static final long BUDGET_NANOS = 500000;
     public static final int MOST_SAMPLES = 768;
+    /** The same while a map in view has much to catch up with, as after its first opening, so that it soon looks whole. */
+    public static final long FILL_NANOS = 2000000;
+    public static final int FILL_SAMPLES = 8192;
+    /** More places waiting than this are much. Flying brings about as many per tick as the usual samples. */
+    private static final int MUCH = 2 * MOST_SAMPLES;
+    /**
+     * While it catches up it sends only every so many ticks. On 1.8.9 sending can wait for the graphics card for the length of a
+     * frame, and those waits must not follow each other.
+     */
+    private static final int SEND_EVERY = 4, MANY_CHANGES = 4096;
     /** The same for the big map while the small one is in view. */
     public static final long PREWARM_NANOS = 125000, PREWARM_HEADROOM_NANOS = 350000;
     public static final int PREWARM_SAMPLES = 192;
@@ -30,10 +40,15 @@ public final class TerrainCache {
     /** From higher above the ground than this the map follows the ground instead of the feet. */
     private static final double HIGH = 40;
 
+    /** Writes to the log how each map fills: -Datw.map.trace=true. */
+    private static final boolean TRACE = Boolean.getBoolean("atw.map.trace");
+
     /** What the last tick did, for the log. */
     public static final class Work {
         public long prepareNanos, sampleNanos, uploadNanos, totalNanos;
         public int samples, changed, limit, idleTier, uploadedPixels, rectangles, fullUploads;
+        /** Changes wait for one of the next ticks. */
+        public boolean held;
     }
 
     public final Work work = new Work();
@@ -54,10 +69,10 @@ public final class TerrainCache {
     private int[] pixels, spans;
     private Object world;
     private Ground ground;
-    private boolean diorama = true, failed, needsFullUpload, moved;
+    private boolean diorama = true, failed, needsFullUpload, moved, coarse;
     private int bottom, cutY = Ground.NONE, cutX, cutZ, roofY = Ground.NONE;
     private int centerX, centerZ, baseX, baseZ;
-    private int nearCursor, farCursor, refreshSelector, sinceArrivals, dirtyCount, relightCursor = SIZE * SIZE, stableTicks;
+    private int nearCursor, farCursor, refreshSelector, sinceArrivals, sinceSent, waiting, dirtyCount, relightCursor = SIZE * SIZE, stableTicks;
     private double drop, lastDrop;
 
     /** @param reach how many samples the map holds in each direction */
@@ -126,7 +141,7 @@ public final class TerrainCache {
         missing.clear();
         heights.clear();
         relightCursor = valid.length;
-        tasks.clear();
+        clearTasks();
         Arrays.fill(valid, false);
         Arrays.fill(dirty, false);
         Arrays.fill(kinds, INVALID);
@@ -161,12 +176,24 @@ public final class TerrainCache {
         work.samples = work.changed = work.uploadedPixels = work.rectangles = work.fullUploads = 0;
         prepare(currentWorld, from, x, feet, z);
         updateCutout(diorama ? indoorY : Ground.NONE);
+        // What runs beside the map in view keeps to its small share.
+        boolean filling = nanos >= BUDGET_NANOS && waiting > MUCH;
+        if (filling) {
+            nanos = Math.max(nanos, FILL_NANOS);
+            most = Math.max(most, FILL_SAMPLES);
+        }
+        int before = waiting;
         long prepared = System.nanoTime();
         work.limit = sampleLimit(most);
         sample(prepared + nanos, work.limit);
         follow(feet);
         long sampled = System.nanoTime();
-        flush();
+        // Not while the player moves: what wraps around to the far edge has to go at once.
+        work.held = filling && !moved && !needsFullUpload && ++sinceSent < SEND_EVERY;
+        if (!work.held) {
+            sinceSent = 0;
+            flush();
+        }
         finishTick();
         long end = System.nanoTime();
         work.prepareNanos = prepared - start;
@@ -174,6 +201,13 @@ public final class TerrainCache {
         work.uploadNanos = end - sampled;
         work.totalNanos = end - start;
         work.idleTier = idleTier();
+        if (TRACE && before > 0) log.accept(String.format(java.util.Locale.ROOT, "[Map trace] %s waiting=%d unseen=%d samples=%d total=%.2fms upload=%.2fms", name, waiting, unseen(), work.samples, work.totalNanos / 1e6, work.uploadNanos / 1e6));
+    }
+
+    private int unseen() {
+        int count = 0;
+        for (int z = centerZ - reach; z <= centerZ + reach; z++) for (int x = centerX - reach; x <= centerX + reach; x++) if (!valid[index(x, z)]) count++;
+        return count;
     }
 
     private void prepare(Object currentWorld, Ground from, double x, double feet, double z) {
@@ -209,19 +243,26 @@ public final class TerrainCache {
         enqueueAll();
     }
 
-    /** Chunks that were not there when one of their places was looked at. Once they are, all of their places go first. */
+    /** Chunks that were not there when one of their places was looked at. Once they are, all of their places go first, and the nearest chunk before the others. */
     private void arrivals() {
         sinceArrivals = 0;
         if (missing.isEmpty()) return;
         int span = (int) Math.ceil(reach * blocksPerSample / 16), atX = floor(centerX * blocksPerSample) >> 4, atZ = floor(centerZ * blocksPerSample) >> 4;
-        for (int z = atZ - span; z <= atZ + span; z++) {
-            for (int x = atX - span; x <= atX + span; x++) {
-                if (!missing.get(chunkSlot(x, z)) || !ground.loaded(x << 4, z << 4)) continue;
-                missing.clear(chunkSlot(x, z));
-                enqueue(floor(x * 16 / blocksPerSample), floor((x * 16 + 15) / blocksPerSample), floor(z * 16 / blocksPerSample), floor((z * 16 + 15) / blocksPerSample));
+        // From the edge inwards, each before the ones already waiting.
+        for (int away = span; away >= 0; away--) {
+            for (int dz = -away; dz <= away; dz++) {
+                for (int dx = -away; dx <= away; dx += Math.abs(dz) == away ? 1 : 2 * away) arrival(atX + dx, atZ + dz);
             }
-            ground.release();
         }
+        ground.release();
+    }
+
+    private void arrival(int x, int z) {
+        if (!missing.get(chunkSlot(x, z)) || !ground.loaded(x << 4, z << 4)) return;
+        missing.clear(chunkSlot(x, z));
+        Task task = new Task(floor(x * 16 / blocksPerSample), floor((x * 16 + 15) / blocksPerSample), floor(z * 16 / blocksPerSample), floor((z * 16 + 15) / blocksPerSample), Task.ALL);
+        tasks.addFirst(task);
+        waiting += task.count();
     }
 
     /** The map never reaches 64 chunks across, so two chunks in view never share a slot. */
@@ -238,7 +279,7 @@ public final class TerrainCache {
         }
         if (y == roofY) return;
         roofY = y;
-        tasks.clear();
+        clearTasks();
         enqueueAll();
     }
 
@@ -271,19 +312,33 @@ public final class TerrainCache {
 
     /** From the player outwards, ring by ring, so the edge of what is not known yet stays away from the middle. */
     private void enqueueAll() {
-        enqueue(centerX - FIRST, centerX + FIRST, centerZ - FIRST, centerZ + FIRST);
+        enqueueAll(Task.COARSE);
+        enqueueAll(Task.REST);
+    }
+
+    private void enqueueAll(int part) {
+        enqueue(centerX - FIRST, centerX + FIRST, centerZ - FIRST, centerZ + FIRST, part);
         for (int done = FIRST; done < reach; ) {
             int next = Math.min(reach, done + RING);
-            enqueue(centerX - next, centerX + next, centerZ - next, centerZ - done - 1);
-            enqueue(centerX - next, centerX + next, centerZ + done + 1, centerZ + next);
-            enqueue(centerX - next, centerX - done - 1, centerZ - done, centerZ + done);
-            enqueue(centerX + done + 1, centerX + next, centerZ - done, centerZ + done);
+            enqueue(centerX - next, centerX + next, centerZ - next, centerZ - done - 1, part);
+            enqueue(centerX - next, centerX + next, centerZ + done + 1, centerZ + next, part);
+            enqueue(centerX - next, centerX - done - 1, centerZ - done, centerZ + done, part);
+            enqueue(centerX + done + 1, centerX + next, centerZ - done, centerZ + done, part);
             done = next;
         }
     }
 
-    private void enqueue(int minX, int maxX, int minZ, int maxZ) {
-        if (minX <= maxX && minZ <= maxZ) tasks.addLast(new Task(minX, maxX, minZ, maxZ));
+    private void clearTasks() {
+        tasks.clear();
+        waiting = 0;
+    }
+
+    private void enqueue(int minX, int maxX, int minZ, int maxZ, int part) {
+        if (minX > maxX || minZ > maxZ) return;
+        Task task = new Task(minX, maxX, minZ, maxZ, part);
+        if (task.done) return;
+        tasks.addLast(task);
+        waiting += task.count();
     }
 
     private void moveCenter(int x, int z) {
@@ -303,8 +358,8 @@ public final class TerrainCache {
         else if (dx < 0) expose(x - reach, oldX - reach - 1, z - reach, z + reach);
         if (dz > 0) expose(x - reach, x + reach, oldZ + reach + 1, z + reach);
         else if (dz < 0) expose(x - reach, x + reach, z - reach, oldZ - reach - 1);
-        if (tasks.size() > 192) {
-            tasks.clear();
+        if (tasks.size() > 256) {
+            clearTasks();
             enqueueAll();
         }
     }
@@ -325,7 +380,7 @@ public final class TerrainCache {
                 // depended on it. set updates its neighbours once it arrives.
             }
         }
-        enqueue(minX, maxX, minZ, maxZ);
+        enqueue(minX, maxX, minZ, maxZ, Task.ALL);
     }
 
     private int sampleLimit(int most) {
@@ -359,12 +414,22 @@ public final class TerrainCache {
             if (!inside(x, z)) continue;
             try {
                 if (look(x, z)) work.changed++;
+                if (coarse) spread(x, z);
             } catch (Throwable error) {
                 ground.release();
                 fail("sample", error);
                 break;
             }
             work.samples++;
+        }
+    }
+
+    /** What was found stands for the three places beside it as well, until they are looked at themselves. */
+    private void spread(int x, int z) {
+        int from = index(x, z);
+        for (int i = 1; i < 4; i++) {
+            int toX = x + (i & 1), toZ = z + (i >> 1);
+            if (inside(toX, toZ)) set(toX, toZ, kinds[from], surfaces[from], colors[from], spans[2 * from], spans[2 * from + 1], lowest[from]);
         }
     }
 
@@ -390,6 +455,7 @@ public final class TerrainCache {
     }
 
     private long nextPlace() {
+        coarse = false;
         if (!cutRefresh.isEmpty()) {
             int index = cutRefresh.nextSetBit(0);
             cutRefresh.clear(index);
@@ -397,7 +463,9 @@ public final class TerrainCache {
         }
         Task task = tasks.peekFirst();
         if (task != null) {
+            coarse = task.part == Task.COARSE;
             long place = task.next();
+            waiting--;
             if (task.done) tasks.removeFirst();
             return place;
         }
@@ -614,7 +682,8 @@ public final class TerrainCache {
     private void flush() {
         if (failed || surfaceSheet == null) return;
         try {
-            if (needsFullUpload) {
+            // Every piece sent can wait for the graphics card, so many changes go as one whole picture.
+            if (needsFullUpload || dirtyCount > MANY_CHANGES) {
                 send(spanSheet, 0, 0, 2 * SIZE, SIZE);
                 send(surfaceSheet, 0, 0, SIZE, SIZE);
                 work.fullUploads += 2;
@@ -734,23 +803,45 @@ public final class TerrainCache {
     }
 
     private static final class Task {
-        private final int minX, maxX, maxZ;
+        /** Every place, or first every second one in both directions and later the rest. */
+        private static final int ALL = 0, COARSE = 1, REST = 2;
+        private final int minX, maxX, minZ, maxZ, part;
         private int x, z;
         private boolean done;
 
-        private Task(int minX, int maxX, int minZ, int maxZ) {
+        private Task(int minX, int maxX, int minZ, int maxZ, int part) {
             this.minX = x = minX;
             this.maxX = maxX;
+            this.minZ = z = minZ;
             this.maxZ = maxZ;
-            z = minZ;
+            this.part = part;
+            skip();
         }
 
-        private long next() {
-            long place = pack(x, z);
+        private int count() {
+            int all = (maxX - minX + 1) * (maxZ - minZ + 1), even = even(minX, maxX) * even(minZ, maxZ);
+            return part == ALL ? all : part == COARSE ? even : all - even;
+        }
+
+        private static int even(int min, int max) {
+            return (max >> 1) - (min - 1 >> 1);
+        }
+
+        private void step() {
             if (++x > maxX) {
                 x = minX;
                 done = ++z > maxZ;
             }
+        }
+
+        private void skip() {
+            while (!done && part != ALL && ((x | z) & 1) == 0 != (part == COARSE)) step();
+        }
+
+        private long next() {
+            long place = pack(x, z);
+            step();
+            skip();
             return place;
         }
     }

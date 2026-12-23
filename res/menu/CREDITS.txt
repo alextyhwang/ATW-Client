@@ -22,3 +22,6 @@ Pictures of the Shaders page (shaders folder), made December 23, 2026
 Screenshots from Minecraft 26.4.1, each place once without shaders and once with each pack, only made smaller.
 Shader packs: Mellow v3.5.1 by TheCMK, MakeUp - Ultra Fast 9.6b by Xavier Fuentes (XavierFST),
 Complementary Shaders - Reimagined and Unbound r5.10.1 by EminGT, BSL Shaders v10.1.10 by Capt Tatsu.
+
+Pictures of what each mod does (mods folder), made December 23, 2026
+Screenshots from Minecraft 26.4.1 with ATW and Lunar, only cut and made smaller. No resource packs, no AI-generated images.

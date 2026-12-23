@@ -10,6 +10,7 @@
 #include <QStyledItemDelegate>
 
 #include "core/mods/gamemods.h"
+#include "core/mods/modtexts.h"
 
 class GameModsModel : public QAbstractListModel {
     Q_OBJECT
@@ -20,6 +21,9 @@ public:
 
     // Reads the folder of this version again.
     void show(const GameVersions::Version& version, const QString& folder);
+
+    // What the mod in this row does: our words, else those in its own file.
+    ModTexts::Text text(int row) const;
 
     int rowCount(const QModelIndex& parent = {}) const override;
     QVariant data(const QModelIndex& index, int role) const override;
@@ -42,6 +46,9 @@ public:
     static constexpr int kHeight = 52;
 
     using QStyledItemDelegate::QStyledItemDelegate;
+
+    // Whether a point is on or near the switch of the row that fills this rectangle.
+    static bool onSwitch(const QRect& row, const QPoint& point);
 
     void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
     bool editorEvent(QEvent* event, QAbstractItemModel* model, const QStyleOptionViewItem& option, const QModelIndex& index) override;

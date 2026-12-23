@@ -151,13 +151,26 @@ class SpeedMods(unittest.TestCase):
                 seen.add(mod["id"])
 
     def test_every_speed_mod_has_a_name_a_line_and_a_picture(self):
-        words, packed = json.loads((ROOT / "res/fabric-mods.json").read_text("utf-8")), (ROOT / "res.qrc").read_text("utf-8")
+        words, packed = json.loads((ROOT / "res/mod-texts.json").read_text("utf-8"))["fabric"], (ROOT / "res.qrc").read_text("utf-8")
         for mods in json.loads((ROOT / "scripts/versions/speedmods.json").read_text("utf-8")).values():
             for mod in mods:
-                name, line = words[mod["id"]]
-                self.assertTrue(name and line and len(line) <= 42, mod["id"])   # longer does not fit the launcher's list
+                self.assertTrue(words[mod["id"]]["name"], mod["id"])
                 self.assertIn(f"<file>res/mod-icons/{mod['id']}.png</file>", packed)
                 self.assertTrue((ROOT / f"res/mod-icons/{mod['id']}.png").is_file())
+
+    def test_every_mod_has_a_short_line_and_a_longer_text(self):
+        groups = json.loads((ROOT / "res/mod-texts.json").read_text("utf-8"))
+        known = {"name", "line", "see", "use", "keys", "cost", "not", "where", "more", "pictures", "1.8.9", "newer"}
+        for group, mods in groups.items():
+            for mod, text in mods.items():
+                for client in ({}, text.get("1.8.9", {}), text.get("newer", {})):
+                    whole = {**text, **client}
+                    self.assertLessEqual(set(whole), known, mod)
+                    self.assertTrue(whole["name"] and whole["line"] and len(whole["line"]) <= 43, mod)   # longer does not fit the launcher's list
+                    self.assertFalse(whole["line"].endswith("."), mod)
+                    self.assertGreater(sum(len(whole.get(key, "")) for key in ("see", "use", "keys", "cost", "not", "where", "more")), 60, mod)
+        icons = {path.stem for path in (ROOT / "res/mod-icons").glob("*.png")} - {"sheet", "missing", "avatar", "profile_default"}
+        self.assertEqual(set(), icons - {mod for mods in groups.values() for mod in mods})
 
 
 class Libraries(unittest.TestCase):

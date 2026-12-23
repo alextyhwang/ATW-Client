@@ -1,9 +1,11 @@
 #include "modspage.h"
 
+#include "core/mods/modtexts.h"
 #include "core/mods/weavemods.h"
 #include "gui/agents/agentsmodel.h"
 #include "gui/agents/agentsview.h"
 #include "gui/mods/gamemodsmodel.h"
+#include "gui/mods/modabout.h"
 #include "gui/mods/modsmodel.h"
 #include "gui/mods/modsview.h"
 #include "gui/style/atwtheme.h"
@@ -20,12 +22,15 @@
 #include <QFileSystemWatcher>
 #include <QHeaderView>
 #include <QItemSelectionModel>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QMimeData>
 #include <QPushButton>
 #include <QTimer>
 #include <QUrl>
 #include <QVBoxLayout>
+
+#include <functional>
 
 using namespace Atw::Core;
 
@@ -37,6 +42,35 @@ QLabel* text(const QString& words, const char* style) {
     label->setObjectName(QLatin1String(style));
     return label;
 }
+
+// A mod in a list: a click anywhere but on its switch opens what it does.
+class ModRow : public QWidget {
+public:
+    ModRow(const QString& name, std::function<void()> open) : open(std::move(open)) {
+        setCursor(Qt::PointingHandCursor);
+        setFocusPolicy(Qt::TabFocus);
+        setAccessibleName(QStringLiteral("About ") + name);
+        setToolTip(QStringLiteral("What it does"));
+    }
+
+protected:
+    void mouseReleaseEvent(QMouseEvent* event) override {
+        if (event->button() == Qt::LeftButton && rect().contains(event->position().toPoint()))
+            open();
+    }
+    void mousePressEvent(QMouseEvent* event) override { event->accept(); }
+    void keyPressEvent(QKeyEvent* event) override {
+        if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter || event->key() == Qt::Key_Space)
+            open();
+        else
+            QWidget::keyPressEvent(event);
+    }
+
+private:
+    std::function<void()> open;
+};
+
+QPixmap iconOf(const QString& id) { return QPixmap(QStringLiteral(":/res/mod-icons/%1.png").arg(id)); }
 
 QString count(int number, const QString& one) {
     return number == 1 ? QStringLiteral("1 ") + one : QStringLiteral("%1 %2s").arg(number).arg(one);
@@ -75,10 +109,17 @@ ModsPage::ModsPage(Config& config, QWidget* parent) : ConfigurationPage(config, 
     layout->addWidget(othersView = createOthers(), 1);
     layout->addWidget(modernView = createModern(), 1);
     layout->addWidget(fabricView = createFabric(), 1);
+    layout->addWidget(aboutView = new ModAbout(), 1);
     layout->addWidget(notice);
     othersView->hide();
     modernView->hide();
     fabricView->hide();
+    aboutView->hide();
+    connect(aboutView, &ModAbout::closed, this, [this]() {
+        aboutView->hide();
+        if (behind)
+            behind->show();
+    });
     setAcceptDrops(true);
 
     // Follow changes made in the folder itself, once a copy has settled.
@@ -105,20 +146,16 @@ QWidget* ModsPage::createMain() {
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
 
-    const struct { const char* id; const char* name; const char* about; } optional[] = {
-        {"atw-overlay", "Overlay", "Minimap, aim marker and player outlines"},
-        {"atw-levelhead", "Level Head", "Levels and BedWars stats above players"},
-        {"atw-safe-walk", "Safe Walk", "Stops you at the edge of blocks"},
-    };
-    for (const auto& mod : optional) {
+    for (const char* id : {"atw-overlay", "atw-levelhead", "atw-safe-walk"}) {
+        const ModTexts::Text mod = ModTexts::find(ModTexts::Group::Atw, QLatin1String(id), true);
         QLabel* icon = new QLabel();
         icon->setFixedSize(kIcon, kIcon);
-        icon->setPixmap(QPixmap(QStringLiteral(":/res/mod-icons/%1.png").arg(QLatin1String(mod.id))).scaled(kIcon, kIcon));
-        QLabel* name = text(QLatin1String(mod.name), "modName");
-        QLabel* line = text(QLatin1String(mod.about), "setupStatus");
+        icon->setPixmap(iconOf(QLatin1String(id)).scaled(kIcon, kIcon));
+        QLabel* name = text(mod.name, "modName");
+        QLabel* line = text(mod.line, "setupStatus");
         PixelToggle* toggle = new PixelToggle();
-        toggle->setAccessibleName(QLatin1String(mod.name));
-        toggle->setAccessibleDescription(QLatin1String(mod.about));
+        toggle->setAccessibleName(mod.name);
+        toggle->setAccessibleDescription(mod.line);
 
         QVBoxLayout* words = new QVBoxLayout();
         words->setContentsMargins(0, 0, 0, 0);
@@ -127,7 +164,7 @@ QWidget* ModsPage::createMain() {
         words->addWidget(name);
         words->addWidget(line);
         words->addStretch();
-        QWidget* row = new QWidget();
+        QWidget* row = new ModRow(mod.name, [this, id]() { showAbout(iconOf(QLatin1String(id)), ModTexts::find(ModTexts::Group::Atw, QLatin1String(id), true), {}, mainView); });
         row->setMinimumHeight(kIcon);
         row->setMaximumHeight(72);
         QHBoxLayout* rowLayout = new QHBoxLayout(row);
@@ -137,16 +174,16 @@ QWidget* ModsPage::createMain() {
         rowLayout->addLayout(words, 1);
         rowLayout->addWidget(toggle);
         layout->addWidget(row, 4);
-        rows.append({QLatin1String(mod.id), QLatin1String(mod.about), line, toggle});
+        rows.append({QLatin1String(id), mod.line, line, toggle});
 
-        connect(toggle, &QCheckBox::clicked, this, [this, id = QString(QLatin1String(mod.id)), label = QString(QLatin1String(mod.name))](bool on) {
+        connect(toggle, &QCheckBox::clicked, this, [this, id = QString(QLatin1String(id)), label = mod.name](bool on) {
             const bool done = WeaveMods::setEnabled(id, on);
             refresh();
             setProblem(done ? QString() : QStringLiteral("Couldn't switch %1. Close the game and try again.").arg(label));
         });
     }
 
-    hint = text(QStringLiteral("Settings are in the game: ATW Options, Mods, ATW"), "setupStatus");
+    hint = text(QStringLiteral("Click a mod to read more. Settings are in the game"), "setupStatus");
     hint->setContentsMargins(0, 12, 0, 0);
     layout->addWidget(hint);
     layout->addStretch(1);
@@ -171,29 +208,31 @@ QWidget* ModsPage::createModern() {
     layout->setSpacing(0);
     layout->addWidget(modernHeading = WidgetUtils::rowLabel(QString(), AtwTheme::Metrics::LabelBlock));
     layout->addSpacing(8);
-    const struct { const char* icon; const char* name; } mods[] = {
-        {"atw-overlay", "Overlay"}, {"atw-levelhead", "Level Head"}, {"atw-safe-walk", "Safe Walk"}, {"nohitdelay", "No Hit Delay"},
-        {"rawinput", "Raw Input"}, {"atw-render-boost", "Render Boost"}, {"atw-audio-follow", "Audio Follow"},
-    };
-    for (const auto& mod : mods) {
+    for (const char* id : {"atw-overlay", "atw-levelhead", "atw-safe-walk", "nohitdelay", "rawinput", "atw-render-boost", "atw-audio-follow"}) {
+        const ModTexts::Text mod = ModTexts::find(ModTexts::Group::Atw, QLatin1String(id), false);
         QLabel* icon = new QLabel();
         icon->setFixedSize(30, 30);
-        icon->setPixmap(QPixmap(QStringLiteral(":/res/mod-icons/%1.png").arg(QLatin1String(mod.icon))).scaled(30, 30, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+        icon->setPixmap(iconOf(QLatin1String(id)).scaled(30, 30, Qt::KeepAspectRatio, Qt::SmoothTransformation));
         QVBoxLayout* words = new QVBoxLayout();
         words->setContentsMargins(0, 0, 0, 0);
         words->setSpacing(3);
         words->addStretch();
-        words->addWidget(text(QLatin1String(mod.name), "modName"));
-        QLabel* line = text(QString(), "setupStatus");
-        words->addWidget(line);
+        words->addWidget(text(mod.name, "modName"));
+        words->addWidget(text(mod.line, "setupStatus"));
         words->addStretch();
-        modernLines << line;
-        QHBoxLayout* row = new QHBoxLayout();
-        row->setContentsMargins(0, 0, 0, 0);
-        row->setSpacing(14);
-        row->addWidget(icon);
-        row->addLayout(words, 1);
-        layout->addLayout(row, 1);
+        QLabel* state = text(QString(), "setupStatus");
+        const int number = int(modernStates.size());
+        modernStates << state;
+        QWidget* row = new ModRow(mod.name, [this, id, number]() {
+            showAbout(iconOf(QLatin1String(id)), ModTexts::find(ModTexts::Group::Atw, QLatin1String(id), false), modernWords.value(number), modernView);
+        });
+        QHBoxLayout* rowLayout = new QHBoxLayout(row);
+        rowLayout->setContentsMargins(0, 0, 0, 0);
+        rowLayout->setSpacing(14);
+        rowLayout->addWidget(icon);
+        rowLayout->addLayout(words, 1);
+        rowLayout->addWidget(state);
+        layout->addWidget(row, 1);
     }
     layout->addSpacing(8);
     fabricManage = new QPushButton(QStringLiteral("Manage"));
@@ -231,6 +270,14 @@ QWidget* ModsPage::createFabric() {
     list->setAccessibleName(QStringLiteral("Fabric mods"));
     list->setMinimumHeight(72);
     WidgetUtils::installEmptyHint(list, QStringLiteral("None. Put a Fabric mod into the folder."));
+    // The switch keeps its own clicks (GameModRow).
+    connect(list, &QAbstractItemView::clicked, this, [this, list](const QModelIndex& row) {
+        if (!GameModRow::onSwitch(list->visualRect(row), list->viewport()->mapFromGlobal(QCursor::pos())))
+            showAbout(row.data(Qt::DecorationRole).value<QPixmap>(), fabricModel->text(row.row()), {}, fabricView);
+    });
+    connect(list, &QAbstractItemView::activated, this, [this](const QModelIndex& row) {
+        showAbout(row.data(Qt::DecorationRole).value<QPixmap>(), fabricModel->text(row.row()), {}, fabricView);
+    });
     connect(fabricModel, &GameModsModel::changed, this, [this](const QString& problem) {
         notice->setText(problem);
         notice->setVisible(!problem.isEmpty());
@@ -258,6 +305,12 @@ QWidget* ModsPage::createFabric() {
     layout->addSpacing(6);
     layout->addLayout(footer);
     return view;
+}
+
+void ModsPage::showAbout(const QPixmap& icon, const ModTexts::Text& text, const QString& state, QWidget* from) {
+    behind = from;
+    from->hide();
+    aboutView->show(icon, text, state);
 }
 
 void ModsPage::showFabric(bool fabric) {
@@ -290,6 +343,7 @@ void ModsPage::showModern() {
     mainView->setVisible(version.classic());
     othersView->hide();
     fabricView->hide();
+    aboutView->hide();
     if (!version.classic())
         notice->hide();
     else
@@ -299,12 +353,11 @@ void ModsPage::showModern() {
     refreshFabric();
     modernHeading->setText(QStringLiteral("ATW mods in Minecraft ") + version.id);
     const QVersionNumber number = QVersionNumber::fromString(version.id);
-    // The same words as in the game's own list, modern/src/main/java/com/atw/modern/ModList.java.
-    const QString works = QStringLiteral("Works on this version");
-    QStringList states{works, works, works, works, QStringLiteral("Built into Minecraft since 1.13"), QStringLiteral("Not available: it speeds up 1.8.9's own renderer"),
-                       number >= QVersionNumber(1, 18) ? QStringLiteral("Built into Minecraft since 1.18") : QStringLiteral("Not available on this version")};
-    for (int i = 0; i < modernLines.size(); ++i)
-        modernLines[i]->setText(states[i]);
+    // The same as in the game's own list, modern/src/main/java/com/atw/modern/ModList.java.
+    const QString built = QStringLiteral("Built into Minecraft"), missing = QStringLiteral("Not on this version");
+    modernWords = {{}, {}, {}, {}, built, missing, number >= QVersionNumber(1, 18) ? built : missing};
+    for (int i = 0; i < modernStates.size(); ++i)
+        modernStates[i]->setText(modernWords[i] == built ? QStringLiteral("Built in") : modernWords[i].isEmpty() ? QString() : QStringLiteral("Not here"));
 }
 
 void ModsPage::showEvent(QShowEvent* event) {

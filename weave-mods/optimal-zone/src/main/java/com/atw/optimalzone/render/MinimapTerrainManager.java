@@ -103,7 +103,8 @@ final class MinimapTerrainManager {
         TerrainCache active = expandedActive ? expandedCache : normalCache;
         active.tick(world, ground, localX, localY, localZ, indoors, TerrainCache.BUDGET_NANOS, TerrainCache.MOST_SAMPLES);
         recordTerrainTick(active.work);
-        if (prewarmExpanded && !expandedActive && System.nanoTime() - start <= TerrainCache.PREWARM_HEADROOM_NANOS) {
+        // Once the small map is whole, the big one gets ready in the time that is left, so it opens whole. In Bed Wars it doesn't wait.
+        if (!expandedActive && (prewarmExpanded || normalCache.isWarm()) && System.nanoTime() - start <= TerrainCache.PREWARM_HEADROOM_NANOS) {
             expandedCache.tick(world, ground, localX, localY, localZ, indoors, TerrainCache.PREWARM_NANOS, TerrainCache.PREWARM_SAMPLES);
             recordPrewarmTick(expandedCache.work);
         }

@@ -8,6 +8,7 @@
 
 #include <algorithm>
 
+#include "core/mods/modtexts.h"
 #include "core/mods/gamemods.h"
 #include "util/jarentry.h"
 
@@ -51,11 +52,7 @@ QJsonObject describe(const QByteArray& text) {
 }
 
 QString plainName(const QString& id) {
-    static const QJsonObject all = [] {
-        QFile file(QStringLiteral(":/res/fabric-mods.json"));
-        return file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).object() : QJsonObject();
-    }();
-    return all[id].toArray().at(0).toString();
+    return ModTexts::find(ModTexts::Group::Fabric, id, false).name;
 }
 
 QByteArray path(QString name) {

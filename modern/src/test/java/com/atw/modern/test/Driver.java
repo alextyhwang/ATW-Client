@@ -397,16 +397,19 @@ public final class Driver implements Runnable {
                 break;
             }
             case "options": {
-                // The settings of one of our mods, with the Mods page open.
-                Class<?> rows = Class.forName("com.atw.rebrand.skin.OptionRows");
-                for (var mod : com.atw.modern.ModList.ALL) if (mod.name.equals(with)) {
-                    var own = rows.getDeclaredMethod("own", com.atw.modern.ModList.Mod.class);
-                    var open = rows.getDeclaredMethod("open", String.class, String.class, List.class);
-                    own.setAccessible(true);
-                    open.setAccessible(true);
-                    open.invoke(null, mod.name, mod.about, own.invoke(null, mod));
-                    for (var row : mod.rows) say("option " + row.name + " = " + row.get.get());
-                }
+                // The page of one of our mods, with the Mods page open.
+                Pages.mod(with, false);
+                for (var mod : com.atw.modern.ModList.ALL) if (mod.name.equals(with)) for (var row : mod.rows) say("option " + row.name + " = " + row.get.get());
+                break;
+            }
+            case "mod": say("mod " + with + " " + Pages.mod(with, false)); break;
+            case "modsettings": say("mod " + with + " " + Pages.mod(with, true)); break;
+            case "words": say("words " + Pages.words()); break;
+            case "modlist": say("modlist " + Pages.list()); break;
+            case "lunarmod": {
+                // lunarmod ID on: switches one of Lunar's mods.
+                String[] w = with.split(" ");
+                for (var mod : com.atw.modern.link.LunarMods.all()) if (mod.id.equalsIgnoreCase(w[0])) mod.turn(w[1].equals("on"));
                 break;
             }
             case "enter": {

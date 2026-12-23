@@ -10,7 +10,6 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 
 /** Every mod as a card, whoever made it: ours, the player's own Fabric mods and Lunar's. Laid out as on 1.8.9. */
@@ -20,10 +19,7 @@ final class ModsPage {
     private static final Set<String> PLAYERS = ids("level_head nametag 3d_skins nick_hider team_view tab chat mumble_link hypixel_mod hypixel_bedwars quickplay horse_stats freelook speclook snaplook auto_text_hotkey auto_text_actions locator_bar tier_tagger");
     private static final Set<String> WORLD = ids("minimap time_changer coordinates weather_changer waypoints block_outline chunk_borders color_saturation fog fov lighting motion_blur particle_changer "
             + "sound_changer item_physics 2d_items glint_colorizer shulker_preview tooltip_preview worldedit_cui zoom day_counter direction_hud skyblock screenshot custom_skies mob_size waila light_overlay markers");
-    /** Pictures drawn for 1.8.9's names that fit mods with another name here. */
-    private static final Map<String, String> ICONS = Map.of("Overlay", "atw-overlay", "Level Head", "atw-levelhead", "Safe Walk", "atw-safe-walk", "No Hit Delay", "nohitdelay", "Raw Input", "rawinput",
-            "Render Boost", "atw-render-boost", "Audio Follow", "atw-audio-follow");
-    private static final float HEADING = 38, HEIGHT = 110, STEP = 125;
+    private static final float HEADING = 38, HEIGHT = ModCard.HEIGHT, STEP = 125;
     private static final Scroll SCROLL = new Scroll();
     private static TextBox search = new TextBox();
     private static int filter;
@@ -34,24 +30,29 @@ final class ModsPage {
 
     /** One card. The kinds differ only in where their switch and settings are. */
     private abstract static class Card {
-        String id, name, group, category, about = "";
+        String id, name, group, category;
+        ModAbout about;
+        final ModCard face = new ModCard();
 
         abstract boolean on();
 
         abstract void turn(boolean on);
 
-        abstract void open();
+        /** settings goes straight to them, past the words. */
+        abstract void open(boolean settings);
+
+        boolean settings() { return true; }
 
         boolean switchable() { return true; }
 
-        String note() { return category; }
+        /** What is out of the ordinary here, or an empty word. */
+        String note() { return ""; }
+
+        boolean warns() { return true; }
 
         String tip() { return null; }
 
-        /** What a click does, shown while the pointer is on the card. */
-        String action() { return "Options"; }
-
-        boolean finds(String wanted) { return name.toLowerCase(Locale.ROOT).contains(wanted) || about.toLowerCase(Locale.ROOT).contains(wanted); }
+        boolean finds(String wanted) { return (name + " " + about.line).toLowerCase(Locale.ROOT).contains(wanted); }
     }
 
     private static Card own(ModList.Mod mod) {
@@ -60,18 +61,23 @@ final class ModsPage {
 
             void turn(boolean on) { mod.flipAll(); }
 
-            void open() { OptionRows.open(mod.name, mod.about + (mod.off == null ? "" : "\n" + mod.off), OptionRows.own(mod)); }
+            void open(boolean settings) { OptionRows.open(mod.name, id, note(), about, OptionRows.own(mod), settings); }
+
+            boolean settings() { return !mod.rows.isEmpty(); }
 
             boolean switchable() { return !mod.rows.isEmpty(); }
 
-            String note() { return mod.broken() != null ? mod.broken() : mod.off == null ? "ATW" : mod.off.startsWith("Built") ? "Built into Minecraft" : "Not on this version"; }
+            String note() { return mod.broken() != null ? mod.broken() : mod.off == null ? "" : mod.off.startsWith("Built") ? "Built into Minecraft" : "Not on this version"; }
+
+            boolean warns() { return mod.broken() != null; }
 
             String tip() { return mod.broken() != null ? "It stopped working and switched itself off. Turn it on again in its options." : mod.off; }
         };
-        card.id = ICONS.getOrDefault(mod.name, "missing");
+        card.id = mod.id;
         card.name = mod.name;
         card.group = card.category = "ATW";
-        card.about = mod.about;
+        card.about = ModAbout.find("atw", mod.id, "newer");
+        if (card.about == null) card.about = ModAbout.of(mod.name, "");
         return card;
     }
 
@@ -81,22 +87,23 @@ final class ModsPage {
 
             void turn(boolean on) { mod.turn(on); }
 
-            void open() {
-                boolean own = mod.running && mod.hasSettings();
-                if (own && mod.open()) return;
-                OptionRows.open(mod.name, mod.about + (mod.version.isEmpty() ? "" : "\nVersion " + mod.version) + (own ? "\nIts settings did not open." : ""), new ArrayList<>());
+            void open(boolean settings) {
+                if (settings && mod.open()) return;
+                List<OptionRows.Row> rows = settings() ? List.of(OptionRows.press("Its own settings page", settings ? "It did not open" : "Open", () -> mod.open())) : List.of();
+                OptionRows.open(mod.name, id, (note().isEmpty() ? "" : note() + "   ") + (mod.version.isEmpty() ? "" : "Version " + mod.version), about, rows, false);
             }
 
-            String note() { return mod.waits() ? "After a restart" : mod.version.isEmpty() ? "Yours" : mod.version; }
+            boolean settings() { return mod.running && mod.hasSettings(); }
 
-            String action() { return mod.running && mod.hasSettings() ? "Options" : "About"; }
+            String note() { return mod.waits() ? "After a restart" : ""; }
 
-            String tip() { return mod.waits() ? "Switches " + (mod.on() ? "on" : "off") + " the next time the game starts." : mod.about; }
+            String tip() { return mod.waits() ? "Switches " + (mod.on() ? "on" : "off") + " the next time the game starts." : null; }
         };
         card.id = Sprites.has(mod.id) ? mod.id : "missing";
         card.name = mod.name;
         card.group = card.category = "Yours";
-        card.about = mod.about;
+        card.about = ModAbout.find("fabric", mod.id, "newer");
+        if (card.about == null) card.about = ModAbout.of(mod.name, mod.about);
         return card;
     }
 
@@ -107,11 +114,11 @@ final class ModsPage {
 
             void turn(boolean on) { mod.turn(on); }
 
-            void open() { OptionRows.open(mod); }
+            void open(boolean settings) { OptionRows.open(mod, this.id, note(), about, settings); }
 
             boolean switchable() { return mod.switchable(); }
 
-            String note() { return mod.allowed ? category : "Locked by server"; }
+            String note() { return mod.allowed ? "" : "Locked by server"; }
 
             String tip() { return mod.allowed ? null : "This server does not allow " + name + "."; }
 
@@ -121,6 +128,8 @@ final class ModsPage {
         card.name = mod.name;
         card.group = "Lunar";
         card.category = COMBAT.contains(id) ? "Combat" : PLAYERS.contains(id) ? "Players" : WORLD.contains(id) ? "World" : "HUD";
+        card.about = ModAbout.find("lunar", id, "newer");
+        if (card.about == null) card.about = ModAbout.of(mod.name, mod.text);
         return card;
     }
 
@@ -172,6 +181,7 @@ final class ModsPage {
     }
 
     static void draw() {
+        ShaderPictures.frame();
         if (OptionRows.shown()) { OptionRows.draw(); return; }
         collect();
         Page.area(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.BOTTOM - ModsWindow.TOP, button -> search.focus(false));
@@ -197,7 +207,8 @@ final class ModsPage {
         float total = 0;
         for (List<Card> list : lists) total += (headed ? HEADING : 0) + (list.size() + 2) / 3 * STEP;
         SCROLL.measure(total - 6, 378);
-        Page.clip(ModsWindow.LEFT, 256, ModsWindow.WIDTH, 378);
+        // Room for a card that grows.
+        Page.clip(ModsWindow.LEFT - 5, 251, ModsWindow.WIDTH + 10, 388);
         float y = 256 - SCROLL.at();
         for (int i = 0; i < lists.size(); i++) {
             if (headed) {
@@ -226,23 +237,24 @@ final class ModsPage {
     }
 
     private static void card(Card card, float x, float y) {
-        float s = Paint.s, left = Paint.x(x), top = Paint.y(y);
-        boolean inside = Page.over(x, y, 340, HEIGHT), on = card.on(), overSwitch = inside && card.switchable() && Page.over(x + 254, y, 86, HEIGHT);
-        Page.area(x, y, 340, HEIGHT, button -> {
+        boolean inside = Page.over(x, y, ModCard.WIDTH, HEIGHT), on = card.on();
+        Page.area(x, y, ModCard.WIDTH, HEIGHT, button -> {
             Sounds.play("click");
-            if (overSwitch || card.switchable() && Page.over(x + 254, y, 86, HEIGHT)) card.turn(!on);
-            else card.open();
+            if (card.switchable() && ModCard.overSwitch(x, y, HEIGHT, false)) card.turn(!on);
+            else card.open(card.settings() && ModCard.overGear(x, y, false));
         });
-        float light = Surface.light(Surface.hover(card, inside && !overSwitch), false);
-        Paint.begin();
-        Paint.rect(left, top + HEIGHT * s, 340 * s, 4 * s, 0xFF19191D);
-        Paint.gradient(left, top, 340 * s, HEIGHT * s, Paint.brighten(0xFF3C3C41, light), Paint.brighten(0xFF313136, light));
-        Paint.end();
-        Sprites.draw(card.id, Paint.x(x + 16), Paint.y(y + 27), 56 * s, true);
-        float room = (card.switchable() ? 262 : 324) - 85, type = Type.canDraw(card.name) ? Math.max(16, Math.min(21, 21 * (room - 4) / Page.width(card.name, 21))) : 21;
-        Page.text(Page.fit(card.name, type, room), x + 85, y + 28.7f + (21 - type) * 0.4f, type, Surface.TEXT);
-        Page.text(Page.fit(inside && !overSwitch ? card.action() : card.note(), 17, room), x + 85, y + 63.9f, 17, Surface.QUIET);
-        if (card.switchable()) Surface.toggle(Paint.x(x + 268), Paint.y(y + 43.5f), on, Surface.hover(card.name + card.group, on), overSwitch ? 1 : 0);
+        ModCard face = card.face;
+        face.icon = card.id;
+        face.name = card.name;
+        face.about = card.about;
+        face.state = card.note();
+        face.warns = card.warns();
+        face.on = on;
+        face.switchable = card.switchable();
+        face.settings = card.settings();
+        face.key = card;
+        face.toggle = face;
+        face.draw(x, y, HEIGHT, false, true, inside);
         if (inside && card.tip() != null) Page.tip(card.tip());
     }
 }

@@ -141,6 +141,20 @@ void switchFiles(const Version& version, const QString& folder, const QStringLis
 }
 }
 
+QString Atw::Core::GameMods::description(const QString& folder, const QString& file) {
+    for (const Jar& jar : jars(folder)) {
+        if (jar.file != file)
+            continue;
+        QByteArray text = JarEntry::read(jar.path, "fabric.mod.json");
+        // Some mods write line breaks into it, which Fabric allows and Qt does not.
+        for (char& c : text)
+            if (uchar(c) < 0x20)
+                c = ' ';
+        return QJsonDocument::fromJson(text).object()["description"].toString().simplified();
+    }
+    return {};
+}
+
 QVector<Atw::Core::GameMods::Entry> Atw::Core::GameMods::list(const Version& version, const QString& folder) {
     const QStringList off = readOff(folder);
     const QJsonObject ours = readOurs(folder);
