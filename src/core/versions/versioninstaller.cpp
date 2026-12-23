@@ -131,7 +131,7 @@ VersionInstaller::~VersionInstaller() {
 
 // Reading the lists takes a moment, so it waits until somebody asks.
 void VersionInstaller::open() {
-    if (disk)
+    if (disk && !list.versions.isEmpty())
         return;
     list = List::load(root);
     for (const File& each : list.files)

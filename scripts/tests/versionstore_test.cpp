@@ -315,7 +315,7 @@ static void goesOnAfterAStop(World& world, bool ranges) {
     {
         VersionStore store;
         store.install("2.0");
-        for (int i = 0; i < 100 && QFileInfo(part).size() < world.shop.stopAfter; ++i)
+        for (int i = 0; i < 100 && (QFileInfo(part).size() < world.shop.stopAfter || !tree("data/lunar/atw-store/work").isEmpty() || !QFileInfo::exists(lunar("offline/multiver/common.jar"))); ++i)
             pause(50);
         store.cancel("2.0");
         CHECK(store.state("2.0") == State::Missing);
@@ -342,9 +342,9 @@ static void goesOnAfterAStop(World& world, bool ranges) {
 }
 
 static void doesNotTrustTheServer(World& world) {
-    VersionStore store;
     for (const QByteArray& data : {QByteArray("common"), world.big, world.jar}) {
         world.fresh();
+        VersionStore store;
         world.shop.bad = sha1(data);
         const QString why = install(store, "2.0");
         CHECK(why.contains("damaged") && store.state("2.0") == State::Missing);
@@ -352,6 +352,7 @@ static void doesNotTrustTheServer(World& world) {
     }
     CHECK(!QFileInfo::exists(lunar("offline/multiver/p.jar")));
     world.fresh();
+    VersionStore store;
     world.shop.gone = sha1(world.name);
     CHECK(install(store, "2.0").contains("404"));
     world.shop.gone.clear();
