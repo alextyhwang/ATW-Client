@@ -85,10 +85,10 @@ void PixelToggle::animateTo(bool on) {
     animation->start();
 }
 
-void PixelToggle::paintEvent(QPaintEvent*) {
-    QPainter painter(this);
+void PixelToggle::draw(QPainter& painter, const QPointF& at, qreal position, bool hovered, bool down, bool enabled) {
+    painter.save();
+    painter.translate(at);
     painter.setRenderHint(QPainter::Antialiasing, false);
-    const bool enabled = isEnabled();
     const qreal thumbX = qRound(position * kTravel);
 
     // Track (#343435) with the 3 px edge under the part the thumb leaves bare.
@@ -99,7 +99,13 @@ void PixelToggle::paintEvent(QPaintEvent*) {
     if (thumbX < kTravel)
         painter.fillRect(QRectF(thumbX + Metrics::ThumbWidth, kHeight - 3, kTravel - thumbX, 3), edge);
 
-    paintThumb(painter, QPointF(thumbX, 0), hovered && enabled, isDown(), enabled);
+    paintThumb(painter, QPointF(thumbX, 0), hovered && enabled, down, enabled);
+    painter.restore();
+}
+
+void PixelToggle::paintEvent(QPaintEvent*) {
+    QPainter painter(this);
+    draw(painter, QPointF(0, 0), position, hovered, isDown(), isEnabled());
 
     if (keyboardFocus && hasFocus()) {
         painter.setPen(QPen(QColor(0xE7, 0xED, 0xF9, 140), 1));

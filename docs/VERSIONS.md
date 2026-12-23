@@ -94,6 +94,10 @@ each mod it takes the newest release (then beta, then alpha) made for exactly th
 itself needs and breaks, and puts the libraries it requires in front. It prints what it left out and why. To drop a
 mod on one version, write `!1.21.11` behind it in the list and the reason above it.
 
+A new mod also needs a name and one plain line in `res/fabric-mods.json`, which the launcher's Mods tab and the game's
+Mods page both read, and a picture named after its Fabric id: draw it in `scripts/generate_mod_icons.py` and list the
+file in `res.qrc`. Mods without one get the puzzle piece.
+
 The files are not in the package, because of their licenses. `launch/speedmods.cpp` downloads what is missing from
 Modrinth before a start, all at once, checks size and SHA-512, and says how far it is in the launch animation and the
 launcher window. Without internet the game starts without them and the next start tries again.

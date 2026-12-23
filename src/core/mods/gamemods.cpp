@@ -155,13 +155,13 @@ QVector<Atw::Core::GameMods::Entry> Atw::Core::GameMods::list(const Version& ver
             continue;
         const About words = about(jar.path);
         ids << words.id;
-        others.append({jar.file, words.name.isEmpty() ? QFileInfo(jar.file).completeBaseName() : words.name, !has(off, jar.file), false, true});
+        others.append({jar.file, words.name.isEmpty() ? QFileInfo(jar.file).completeBaseName() : words.name, !has(off, jar.file), false, true, words.id});
     }
     for (const SpeedMod& mod : version.speed) {
         if (ids.contains(mod.id))
             continue;   // the player brought their own
         const QString file = ours.contains(mod.id) ? recorded(ours, mod.id) : mod.file;
-        speed.append({file, mod.name, !has(off, file), true, std::any_of(all.begin(), all.end(), [&file](const Jar& jar) { return jar.file.compare(file, Qt::CaseInsensitive) == 0; })});
+        speed.append({file, mod.name, !has(off, file), true, std::any_of(all.begin(), all.end(), [&file](const Jar& jar) { return jar.file.compare(file, Qt::CaseInsensitive) == 0; }), mod.id});
     }
     std::sort(others.begin(), others.end(), [](const Entry& a, const Entry& b) { return a.name.compare(b.name, Qt::CaseInsensitive) < 0; });
     return speed + others;

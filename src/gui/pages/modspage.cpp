@@ -18,6 +18,7 @@
 #include <QDragEnterEvent>
 #include <QFileDialog>
 #include <QFileSystemWatcher>
+#include <QHeaderView>
 #include <QItemSelectionModel>
 #include <QLabel>
 #include <QMimeData>
@@ -224,6 +225,9 @@ QWidget* ModsPage::createFabric() {
 
     ModsView* list = new ModsView(this);
     list->setModel(fabricModel = new GameModsModel(this));
+    list->setItemDelegate(new GameModRow(list));
+    list->verticalHeader()->setDefaultSectionSize(GameModRow::kHeight);
+    list->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
     list->setAccessibleName(QStringLiteral("Fabric mods"));
     list->setMinimumHeight(72);
     WidgetUtils::installEmptyHint(list, QStringLiteral("None. Put a Fabric mod into the folder."));
