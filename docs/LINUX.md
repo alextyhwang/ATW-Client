@@ -25,6 +25,9 @@ A 64-bit PC (x86_64) with a desktop, glibc 2.34 or newer, a graphics driver with
 - openSUSE Leap 15.6 and newer, Tumbleweed
 - Arch, Manjaro, EndeavourOS, SteamOS 3 (desktop mode)
 
+The window, the secure connection and Java were tried in Ubuntu 22.04 and 24.04, Debian 12, Fedora 45, Rocky Linux 9 and openSUSE Leap 15.6, the games on an
+Arch-based laptop with Intel graphics. The others follow from their versions.
+
 Why these: Lunar's own files for Linux ask for glibc 2.34, so nothing older can run them, and the launcher is built to need no more than that.
 Not on Alpine or Void with musl, NixOS without `nix-ld`, or on ARM computers.
 
