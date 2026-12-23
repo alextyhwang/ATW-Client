@@ -101,6 +101,25 @@ These parts have no Figma frame and reuse the same components and tokens:
   height in whole rows and scroll by whole rows. Messages lie over the end of the list and
   show only while there is something to say.
 
+### What a mod does
+
+`res/mod-texts.json` has the words for every mod: ours (`atw`), the Fabric mods we ship (`fabric`) and Lunar's (`lunar`), by id. The launcher reads it
+with `src/core/mods/modtexts`, both games with `ModAbout`; the headings and their order are written in those two places.
+
+| Key | |
+| --- | --- |
+| `name`, `line` | The card. The line has at most 43 letters and no full stop, so that it fits three short rows in the game and one in the launcher |
+| `see`, `use`, `keys`, `cost`, `not`, `where` | The long version: what it does, when it helps, keys and commands, FPS, what it does not do, versions |
+| `1.8.9`, `newer` | What differs there. `more` is added to `see`, the others replace |
+| `pictures` | Name and caption of each. Without it the picture with the mod's id is shown, if there is one |
+
+- Write only what the code does. FPS only with a measurement that is in `docs/`. Explain words a beginner does not know.
+- A mod without words of ours shows the description from its own file, or Lunar's.
+- `ModAboutTest` and `test_version_package.py` check that every shipped mod has both and that each line fits in windows from 854 x 480 to 4K.
+- In the game a click on a card opens the words with the settings below them. The gear on the card goes straight to the settings.
+- The pictures show Minecraft, so they are not in the repository: `res/menu/mods`, copied to `branding/mods`, which the game gets as `-Datw.mods`. They are 1.8 MB
+  together. `scripts/scenes/modpictures.py SHOTS OUT` cuts them from screenshots and names each one. Without them the words take the whole width.
+
 Packs, Shaders and Skin are also pages in the game, and each has one engine that both programs use:
 
 | | Engine | The launcher | The game |
