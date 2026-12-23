@@ -16,6 +16,7 @@ python3 scripts/create_linux_package.py ATW-Linux --archive        # ATW-Linux.t
   have the same files. Only Java, natives, programs and the mods in `MODS` (ATW Rebrand and Raw Input with their Linux parts) differ.
 - Lunar gives out the natives of 1.8.9 under `client-natives-linux-x86-v1_8.zip/0b3523f8cb5e6e63dbf7d06dc2f43aa05a1ae8c6`.
 - Java for 1.8.9 is Azul's 17, the one `versions.json` pins for 1.17 to 1.20.4. Windows has Oracle's GraalVM 17 there.
+- The files keep their dates, from the base to the archive: 1.8.9 orders its class path by them. Copy a package with `cp -a`.
 - The menu pictures (`res/menu`) are not in the repository. Copy them before building, or the launcher is plain.
 
 ## What is different on Linux

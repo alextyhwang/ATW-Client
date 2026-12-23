@@ -1,6 +1,7 @@
 """How the Linux package is put together (scripts/create_linux_package.py), from made-up files."""
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -41,6 +42,7 @@ class LinuxPackage(unittest.TestCase):
                      "data/home/.lunarclient/offline/multiver/atw-gc-diag.log.0", "data/home/.lunarclient/offline/multiver/cache/x/bake.cache",
                      "data/home/.lunarclient/settings/game/accounts.json", "atw-launch.exe", "Qt6Core.dll"):
             put(base / name)
+        os.utime(home / ".lunarclient/offline/multiver/lunar.jar", (1700000000, 1700000000))
         put(home / "AppData/Roaming/.minecraft/libraries/net/java/dev/jna/jna/4.4.0/jna-4.4.0.jar", packed({"com/sun/jna/linux-x86-64/libjnidispatch.so": b"jna"}))
         put(base / "config/settings.json", b"\xef\xbb\xbf" + json.dumps({"customJrePath": "runtime\\java\\bin\\java.exe", "customMinecraftDir": "data\\home\\AppData", "maxMemory": 9, "joinServerOnLaunch": True,
                                                                           "agents": [{"path": "data\\agents-custom\\0\\Fix.jar", "enabled": True}]}).encode())
@@ -77,6 +79,8 @@ class LinuxPackage(unittest.TestCase):
         self.assertLessEqual({"Start ATW.sh", "atw-launch", "tools/xrandr", "lib/jna/libjnidispatch.so", "lib/libxcb-cursor.so.0", "qt.conf", "README.md", "runtime/java/bin/java", "branding/atw.png",
                               "data/home/.weave/.cache/mappings/mcp_1.8.9/mappings.tiny", "data/home/.lunarclient/offline/multiver/client-natives-linux-x86-v1_8.zip", "data/agents-custom/0/Fix.jar"}, files)
         self.assertEqual([], [name for name in files if name.endswith((".exe", ".dll", "accounts.json")) or "win-x86" in name or ".log" in name or "/cache/" in name])
+        dates = [round(os.stat(root / "data/home/.lunarclient/offline/multiver/lunar.jar").st_mtime) for root in (self.base, out)]
+        self.assertEqual([1700000000] * 2, dates)
         settings = json.loads((out / "config/settings.json").read_text("utf-8"))
         self.assertEqual(("runtime/java/bin/java", "data/home/AppData", False, "data/agents-custom/0/Fix.jar"),
                          (settings["customJrePath"], settings["customMinecraftDir"], settings["joinServerOnLaunch"], settings["agents"][0]["path"]))

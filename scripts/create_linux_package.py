@@ -42,7 +42,8 @@ def copy(source, target):
     if not Path(source).is_file():
         raise SystemExit("Missing: " + str(source))
     Path(target).parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(source, target)
+    # With its date: 1.8.9 takes Lunar's jars in the order of their dates (Utils::getClassPath), and its class cache fits one order only.
+    shutil.copy2(source, target)
 
 
 def tree(source, target, wanted=lambda path: True):
