@@ -43,8 +43,8 @@ it is "We don't know why".
 
 ## Shader looks
 
-Whoever loads a look writes its name into `atw-shader-loading` in the version's game folder (1.8.9: beside its options) and removes the file when the
-look is drawn. If the game ends in between, crash help names the look, unless another mod is clearly the cause. It only reads the file; the next start
+The Shaders page writes `atw-shader-loading` into the version's game folder (1.8.9: beside its options) before a look is built, with the pack's file in
+the first line and the name to show in the second, and removes it once the look was drawn for a moment. If the game ends in between, crash help names the look, unless another mod is clearly the cause. It only reads the file; the next start
 switches shaders off. The name is `kShaderMarker` in `crashreport.h`.
 
 ## Tests

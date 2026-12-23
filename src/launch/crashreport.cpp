@@ -549,7 +549,8 @@ Evidence CrashReport::collect(const Ended& ended, const Places& places) {
     const QFileInfo marker(places.game + QLatin1Char('/') + QLatin1String(kShaderMarker));
     if (marker.exists() && marker.lastModified() >= from) {
         evidence.shaderMarked = true;
-        evidence.shader = start(marker.filePath(), 400).section(QLatin1Char('\n'), 0, 0).trimmed().left(60);
+        const QStringList lines = start(marker.filePath(), 1000).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+        evidence.shader = lines.value(1, lines.value(0)).trimmed().left(60);
     }
     return evidence;
 }

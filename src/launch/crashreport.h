@@ -15,7 +15,8 @@
 
 namespace CrashReport {
 
-// In the version's game folder (1.8.9: beside its options) while a shader look loads: its name, or empty.
+// In the version's game folder (1.8.9: beside its options) while a shader look is new to the game: the pack's file,
+// then the name to show. The Shaders page writes it, the next start removes it.
 constexpr const char* kShaderMarker = "atw-shader-loading";
 
 struct Ended {

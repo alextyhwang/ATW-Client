@@ -218,6 +218,34 @@ static void javasOwnFile(const ModJars& jars) {
     CHECK(find(e, jars).kind == Kind::PcMemory);
 }
 
+// The note of the Shaders page, and a report that is too old to count.
+static void theFiles() {
+    const QTemporaryDir game;
+    auto put = [&game](const QString& name, const QByteArray& text, const QDateTime& when = QDateTime::currentDateTime()) {
+        QDir(game.path()).mkpath("crash-reports");
+        QFile file(game.filePath(name));
+        file.open(QIODevice::WriteOnly);
+        file.write(text);
+        file.flush();
+        file.setFileTime(when, QFileDevice::FileModificationTime);
+    };
+    const QDateTime now = QDateTime::currentDateTime();
+    auto read = [&] { return collect({0xFFFFFFFF, 7, false, false, now.addSecs(-3600), now}, {game.path(), game.path(), game.filePath("main.log"), game.filePath("renderer.log")}); };
+    CHECK(!read().shaderMarked && read().report.isEmpty());
+    put(kShaderMarker, "ComplementaryUnbound_r5.5.zip\nComplementary Unbound\n");
+    CHECK(read().shaderMarked && read().shader == "Complementary Unbound");
+    put(kShaderMarker, "BSL_v10.zip\n");
+    CHECK(read().shader == "BSL_v10.zip");
+    put(kShaderMarker, "");
+    CHECK(read().shaderMarked && read().shader.isEmpty());
+    put(kShaderMarker, "BSL.zip\nBSL\n", now.addSecs(-7200));     // of an earlier start
+    CHECK(!read().shaderMarked);
+    put("crash-reports/crash-1-client.txt", "old", now.addSecs(-600));
+    CHECK(read().report.isEmpty());
+    put("crash-reports/crash-2-client.txt", "new", now.addSecs(-3));
+    CHECK(read().report == "new");
+}
+
 static void theLog(const ModJars& jars) {
     auto of = [&](const QString& log) { Evidence e; e.output = log; return find(e, jars); };
     CHECK(of("Error occurred during initialization of VM\nCould not reserve enough space for 9437184KB object heap\n").kind == Kind::PcMemory);
@@ -285,6 +313,7 @@ int main(int argc, char* argv[]) {
     theReport(jars);
     javasOwnFile(jars);
     theLog(jars);
+    theFiles();
     realOnes();
     QTextStream(stdout) << (failures ? "FAILED" : "ok") << Qt::endl;
     return failures;
