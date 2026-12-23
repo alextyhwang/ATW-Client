@@ -34,6 +34,12 @@ public final class Pictures {
     private static BufferedImage read(String name) throws IOException {
         Path own = Theme.folder().resolve("background.png");
         if (name.equals("home") && Files.isRegularFile(own)) return ImageIO.read(own.toFile());
+        // The launcher names the picture of this Minecraft version, .../scenes/1.21.4, the same one it shows itself.
+        String scene = System.getProperty("atw.scene", "");
+        if (!scene.isEmpty()) {
+            Path file = Path.of(scene + (name.equals("home") ? "" : "-" + name) + ".jpg");
+            if (Files.isRegularFile(file)) return ImageIO.read(file.toFile());
+        }
         try (InputStream in = Pictures.class.getResourceAsStream("/atw-rebrand/menu/" + name + ".jpg")) { return in == null ? null : ImageIO.read(in); }
     }
 }
