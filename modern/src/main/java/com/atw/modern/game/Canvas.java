@@ -476,10 +476,11 @@ public class Canvas {
         for (int i = 0; i < batch.corners; i++) out.vertex(pose, batch.at[4 * i], batch.at[4 * i + 1], 0).uv(batch.at[4 * i + 2], batch.at[4 * i + 3]).color(255, 255, 255, 255).endVertex();
         //#endif
         //#if MC >= 12105
-        try (var mesh = out.buildOrThrow()) {
+        // A buffer of its own: ImmediatelyFast sends the shapes it holds back while the game's shared one is being filled, and through that one.
+        try (var mesh = out.buildOrThrow(); var corners = com.mojang.blaze3d.systems.RenderSystem.getDevice().createBuffer(() -> "ATW map",
+                com.mojang.blaze3d.buffers.BufferType.VERTICES, com.mojang.blaze3d.buffers.BufferUsage.STREAM_WRITE, mesh.vertexBuffer())) {
             var textures = Minecraft.getInstance().getTextureManager();
             var target = Minecraft.getInstance().getMainRenderTarget();
-            var corners = Diorama.PIPELINE.getVertexFormat().uploadImmediateVertexBuffer(mesh.vertexBuffer());
             var order = com.mojang.blaze3d.systems.RenderSystem.getSequentialBuffer(mesh.drawState().mode());
             var indices = order.getBuffer(mesh.drawState().indexCount());
             try (var pass = com.mojang.blaze3d.systems.RenderSystem.getDevice().createCommandEncoder().createRenderPass(target.getColorTexture(), java.util.OptionalInt.empty(),
