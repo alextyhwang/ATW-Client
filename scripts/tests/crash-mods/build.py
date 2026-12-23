@@ -79,7 +79,8 @@ def classic(out, class_path):
     with tempfile.TemporaryDirectory() as classes:
         compile_java(HERE / "classic", {}, class_path, classes)
         entries = {file.relative_to(classes).as_posix(): file.read_bytes() for file in Path(classes).rglob("*.class")}
-    entries["weave.mod.json"] = json.dumps({"name": "Crash Test Classic", "modId": "atw-crash-classic", "entrypoints": ["atwcrash.classic.Classic"], "hooks": []})
+    entries["weave.mod.json"] = json.dumps({"name": "Crash Test Classic", "modId": "atw-crash-classic", "namespace": "mcp-named", "compiledFor": "1.8.9",
+                                             "entryPoints": ["atwcrash.classic.Classic"], "hooks": []})
     jar(out / "crash-classic.jar", entries)
 
 

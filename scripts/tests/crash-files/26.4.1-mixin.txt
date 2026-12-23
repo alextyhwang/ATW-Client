@@ -1,0 +1,78 @@
+expect Mod atw-crash-mixin
+ATW Client crash report
+
+Minecraft: 26.4.1
+System: windows 10.0.22631
+Ended after 0 min 30 s with code -1 (0xffffffff)
+Said: It was probably Crash Test Mixin.
+Because of: net.minecraft.client.Minecraft.handler$ebm000$atw-crash-mixin$broken
+
+==== Crash report ====
+---- Minecraft Crash Report ----
+// I let you down. Sorry :(
+
+Time: 2026-12-23 02:39:37
+Description: Unexpected error
+
+java.lang.IllegalStateException: Crash test: a mixin that fails
+	at Genesis//net.minecraft.client.Minecraft.handler$ebm000$atw-crash-mixin$broken(Minecraft.java:27887)
+	at Genesis//net.minecraft.client.Minecraft.tick(Minecraft.java)
+	at Genesis//net.minecraft.client.Minecraft.runTick(Minecraft.java:1275)
+	at Genesis//net.minecraft.client.Minecraft.run(Minecraft.java:983)
+	at Genesis//net.minecraft.client.main.Main.main(Main.java:290)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source)
+	at java.base/java.lang.reflect.Method.invoke(Unknown Source)
+	at com.moonsworth.lunar.genesis.ClientGameBootstrap.apply(Unknown Source)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source)
+	at java.base/java.lang.reflect.Method.invoke(Unknown Source)
+	at com.moonsworth.lunar.genesis.fxpdlibjqxiths.twfbsxjaquaxfc(Unknown Source)
+	at com.moonsworth.lunar.genesis.Genesis.run(Unknown Source)
+	at com.moonsworth.lunar.genesis.Genesis.main(Unknown Source)
+
+
+A detailed walkthrough of the error, its code path and all known details is as follows:
+---------------------------------------------------------------------------------------
+
+==== Errors ====
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by com.moonsworth.lunar.genesis.rwnwynjdibgyim.yjvmsfwovfvqwd.mhssvsyxsdgyoz.qlvuiyarrrtkfy.afgnhbldzusibm.ptpymcpdkyieii$doersfzbpbxufc (file:/<ATW>/data/lunar/offline/multiver/genesis-0.1.0-SNAPSHOT-all.jar)
+WARNING: Please consider reporting this to the maintainers of class com.moonsworth.lunar.genesis.rwnwynjdibgyim.yjvmsfwovfvqwd.mhssvsyxsdgyoz.qlvuiyarrrtkfy.afgnhbldzusibm.ptpymcpdkyieii$doersfzbpbxufc
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+java.lang.NullPointerException: Cannot invoke "com.google.gson.JsonElement.getAsJsonArray()" because the return value of "com.google.gson.JsonObject.get(String)" is null
+	at Genesis//com.moonsworth.lunar.client.fezrnkshcocqyz.szvjcqnpruxbxx.tujyiuzyozflqx.registerFromJson(Unknown Source)
+	at Genesis//net.minecraft.client.main.Main.wrapOperation$cea000$lunar$main$parse(Main.java:1116)
+	at Genesis//net.minecraft.client.main.Main.mixinextras$bridge$wrapOperation$cea000$lunar$main$parse$21(Main.java)
+	at Genesis//net.minecraft.client.main.Main.wrapOperation$cnk000$lunar$addEmojiPack(Main.java:2036)
+	at Genesis//net.minecraft.client.main.Main.main(Main.java:125)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source)
+	at java.base/java.lang.reflect.Method.invoke(Unknown Source)
+	at com.moonsworth.lunar.genesis.ClientGameBootstrap.apply(Unknown Source)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source)
+	at java.base/java.lang.reflect.Method.invoke(Unknown Source)
+	at com.moonsworth.lunar.genesis.fxpdlibjqxiths.twfbsxjaquaxfc(Unknown Source)
+	at com.moonsworth.lunar.genesis.Genesis.run(Unknown Source)
+	at com.moonsworth.lunar.genesis.Genesis.main(Unknown Source)
+[Launcher] Java process exited with code -1
+[Launcher] The game stopped with code 0xffffffff. Said: It was probably Crash Test Mixin.
+
+==== End of the log ====
+	Graphics Device Extensions: VK_KHR_pipeline_library (D), VK_KHR_external_memory_win32 (D), VK_KHR_external_semaphore_win32 (D), VK_KHR_compute_shader_derivatives (D), VK_EXT_calibrated_timestamps (D), VK_KHR_synchronization2 (D), VK_NV_compute_shader_derivatives (D), VK_EXT_multi_draw (D), VK_AMD_b
+	Graphics Device Type: DISCRETE
+	Graphics Device Features: DeviceFeatures[dxgiSurface=true, wireframeFillMode=true, shaderDrawParameters=true, multiDrawDirectInterleaved=true, multiDrawDirectSeparate=false, multiDrawIndirect=true, drawIndirect=true, nonZeroFirstInstance=true, persistentMapping=true]
+	GFX debug messages: loader_get_json: Failed to open JSON file <home>\AppData\Local\Medal\HookDLL\MedalHook_Vulkan_134260425378103059\medal-vulkan64.json
+loader_get_json: Failed to open JSON file <home>\AppData\Local\Medal\HookDLL\MedalHook_Vulkan_134260425378103059\medal-vulkan32.json
+	Is Modded: Definitely; Client brand changed to 'lunarclient:v2.23.43-2651,fabric'
+	Universe: 400921fb54442d18
+	Type: Client
+	Transparency: regular
+	Render Distance: 12/12 chunks
+	Narrator config: OFF
+	Narrator status: true
+	Resource Packs: vanilla, lunar, lunar-emoji, lunar-jit, atw-look, betterblockentities, continuity, entity_texture_features (incompatible), entityculling, fabric-advancement-api-v1, fabric-api, fabric-api-base, fabric-api-lookup-api-v1, fabric-biome-api-v1, fabric-block-api-v1, fabric-block-getter-a
+	Sound Cache: 0 bytes in 0 buffers
+	Current Language: en_us
+	Locale:
+	System encoding: Cp1252
+	File encoding: UTF-8
+	CPU: 16x AMD Ryzen 7 7800X3D 8-Core Processor
+#@!@# Game crashed! Crash report saved to: #@!@# <ATW>\data\games\26.4.1\crash-reports\crash-2026-12-23_02.39.37-client.txt

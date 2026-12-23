@@ -1,0 +1,85 @@
+expect Mod atw-crash-world
+ATW Client crash report
+
+Minecraft: 26.4.1
+System: windows 10.0.22631
+Ended after 0 min 30 s with code -1 (0xffffffff)
+Said: It was probably Crash Test World.
+Because of: atwcrash.world.Later.tick
+
+==== Crash report ====
+---- Minecraft Crash Report ----
+// You're mean.
+
+Time: 2026-12-23 02:38:51
+Description: Ticking entity
+
+java.lang.IllegalStateException: Crash test: five seconds in a world are over
+	at Genesis//atwcrash.world.Later.tick(Later.java:7)
+	at Genesis//net.minecraft.client.player.LocalPlayer.handler$ebm000$atw-crash-world$later(LocalPlayer.java:8092)
+	at Genesis//net.minecraft.client.player.LocalPlayer.tick(LocalPlayer.java)
+	at Genesis//net.minecraft.client.multiplayer.ClientLevel.tickNonPassenger(ClientLevel.java:473)
+	at Genesis//net.minecraft.world.level.Level.guardEntityTick(Level.java:484)
+	at Genesis//net.minecraft.client.multiplayer.ClientLevel.lambda$tickEntities$0(ClientLevel.java:457)
+	at Genesis//net.minecraft.world.level.entity.EntityTickList.forEach(EntityTickList.java:53)
+	at Genesis//net.minecraft.client.multiplayer.ClientLevel.tickEntities(ClientLevel.java:453)
+	at Genesis//net.minecraft.client.Minecraft.tick(Minecraft.java:1947)
+	at Genesis//net.minecraft.client.Minecraft.runTick(Minecraft.java:1275)
+	at Genesis//net.minecraft.client.Minecraft.run(Minecraft.java:983)
+	at Genesis//net.minecraft.client.main.Main.main(Main.java:290)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source)
+	at java.base/java.lang.reflect.Method.invoke(Unknown Source)
+	at com.moonsworth.lunar.genesis.ClientGameBootstrap.apply(Unknown Source)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source)
+	at java.base/java.lang.reflect.Method.invoke(Unknown Source)
+	at com.moonsworth.lunar.genesis.fxpdlibjqxiths.twfbsxjaquaxfc(Unknown Source)
+	at com.moonsworth.lunar.genesis.Genesis.run(Unknown Source)
+	at com.moonsworth.lunar.genesis.Genesis.main(Unknown Source)
+
+
+A detailed walkthrough of the error, its code path and all known details is as follows:
+---------------------------------------------------------------------------------------
+
+==== Errors ====
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by com.moonsworth.lunar.genesis.rwnwynjdibgyim.yjvmsfwovfvqwd.mhssvsyxsdgyoz.qlvuiyarrrtkfy.afgnhbldzusibm.ptpymcpdkyieii$doersfzbpbxufc (file:/<ATW>/data/lunar/offline/multiver/genesis-0.1.0-SNAPSHOT-all.jar)
+WARNING: Please consider reporting this to the maintainers of class com.moonsworth.lunar.genesis.rwnwynjdibgyim.yjvmsfwovfvqwd.mhssvsyxsdgyoz.qlvuiyarrrtkfy.afgnhbldzusibm.ptpymcpdkyieii$doersfzbpbxufc
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+java.lang.NullPointerException: Cannot invoke "com.google.gson.JsonElement.getAsJsonArray()" because the return value of "com.google.gson.JsonObject.get(String)" is null
+	at Genesis//com.moonsworth.lunar.client.fezrnkshcocqyz.szvjcqnpruxbxx.tujyiuzyozflqx.registerFromJson(Unknown Source)
+	at Genesis//net.minecraft.client.main.Main.wrapOperation$cea000$lunar$main$parse(Main.java:1116)
+	at Genesis//net.minecraft.client.main.Main.mixinextras$bridge$wrapOperation$cea000$lunar$main$parse$21(Main.java)
+	at Genesis//net.minecraft.client.main.Main.wrapOperation$cnk000$lunar$addEmojiPack(Main.java:2036)
+	at Genesis//net.minecraft.client.main.Main.main(Main.java:125)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source)
+	at java.base/java.lang.reflect.Method.invoke(Unknown Source)
+	at com.moonsworth.lunar.genesis.ClientGameBootstrap.apply(Unknown Source)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source)
+	at java.base/java.lang.reflect.Method.invoke(Unknown Source)
+	at com.moonsworth.lunar.genesis.fxpdlibjqxiths.twfbsxjaquaxfc(Unknown Source)
+	at com.moonsworth.lunar.genesis.Genesis.run(Unknown Source)
+	at com.moonsworth.lunar.genesis.Genesis.main(Unknown Source)
+[Launcher] Java process exited with code -1
+[Launcher] The game stopped with code 0xffffffff. Said: It was probably Crash Test World.
+
+==== End of the log ====
+	Narrator status: true
+	Resource Packs: vanilla, lunar, lunar-emoji, lunar-jit, atw-look, betterblockentities, continuity, entity_texture_features (incompatible), entityculling, fabric-advancement-api-v1, fabric-api, fabric-api-base, fabric-api-lookup-api-v1, fabric-biome-api-v1, fabric-block-api-v1, fabric-block-getter-a
+	Sound Cache: 170710 bytes in 1 buffers
+	Current Language: en_us
+	Locale:
+	System encoding: Cp1252
+	File encoding: UTF-8
+	CPU: 16x AMD Ryzen 7 7800X3D 8-Core Processor
+	Server Running: true
+	All players: 1 / 12; ServerPlayer{name=Player, id=16, pos=[-261.50,67.00,-887.50], mode=SURVIVAL, permission=none, level=ServerLevel[New World], debug=lunarclient:v2.23.43-2651,fabric(0 mods)}
+	Active Data Packs: vanilla, fabric-convention-tags-v2
+	Available Data Packs: fabric-convention-tags-v2, minecart_improvements, redstone_experiments, trade_rebalance, vanilla
+	Enabled Feature Flags: minecraft:vanilla
+	World Generation: Stable
+	World Seed: 4413133745282202845
+	Suppressed Exceptions: ~~NONE~~
+	Type: Integrated Server
+	Is Modded: Definitely; Client brand changed to 'lunarclient:v2.23.43-2651,fabric'; Server jar signature invalidated
+	Launched Version: 26.4.1
+#@!@# Game crashed! Crash report saved to: #@!@# <ATW>\data\games\26.4.1\crash-reports\crash-2026-12-23_02.38.51-client.txt
