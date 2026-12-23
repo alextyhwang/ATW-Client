@@ -234,6 +234,11 @@ foreach ($library in $versionJson.libraries) {
     }
 }
 
+# Lunar loads more than Minecraft's list names, and downloads what is missing at the first start.
+& python (Join-Path $PSScriptRoot 'lunar_libraries.py') (Join-Path $sourceMultiver 'genesis-0.1.0-SNAPSHOT-all.jar') `
+    (Join-Path $sourceMinecraft 'libraries') (Join-Path $targetMinecraft 'libraries')
+if ($LASTEXITCODE -ne 0) { throw 'A library Lunar needs for 1.8.9 is missing' }
+
 $newAgents = @()
 $index = 0
 foreach ($agent in @($settings.agents)) {
