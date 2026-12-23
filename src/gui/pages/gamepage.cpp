@@ -10,10 +10,7 @@
 #include <QFileDialog>
 #include <QGroupBox>
 #include <QCheckBox>
-#include <QAbstractItemView>
 #include <QComboBox>
-#include <QStyledItemDelegate>
-#include <QEvent>
 
 #include "gui/style/atwtheme.h"
 #include "gui/style/accent.h"
@@ -44,39 +41,6 @@ GamePage::GamePage(Config& config, QWidget *parent) : ConfigurationPage(config, 
     QVBoxLayout* mainLayout = new QVBoxLayout();
     mainLayout->setSpacing(Metrics::GroupGap);
     mainLayout->setContentsMargins(0, 0, 0, 0);
-
-    // Not in the Figma frame: the first row picks the Minecraft version. Its options, worlds and
-    // packs are its own, so changing it here changes what the Mods and Packs tabs show.
-    version = new QComboBox();
-    version->setAccessibleName(QStringLiteral("Minecraft Version"));
-    version->setMinimumWidth(190);
-    version->setMaxVisibleItems(12);
-    // Opens below the field as a scrolling list instead of over it.
-    version->setItemDelegate(new QStyledItemDelegate(version));   // the style's own one ignores the row height
-    version->setStyleSheet(QStringLiteral("QComboBox { combobox-popup: 0; } QComboBox QAbstractItemView::item { min-height: 24px; padding-left: 4px; }"));
-    version->view()->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
-    version->setCursor(Qt::PointingHandCursor);
-    for (const GameVersions::Version& each : GameVersions::all()) {
-        version->addItem(each.id, each.id);
-        version->setItemData(version->count() - 1, each.classic() ? QStringLiteral("The original ATW Client, with every mod")
-                             : each.vulkan ? QStringLiteral("Minecraft's own Vulkan renderer") : QStringLiteral("Minecraft's own OpenGL renderer"), Qt::ToolTipRole);
-    }
-    // Scrolling the page must not change the version under the pointer.
-    version->setFocusPolicy(Qt::StrongFocus);
-    version->installEventFilter(this);
-    connect(version, qOverload<int>(&QComboBox::activated), this, [this](int) {
-        UiSounds::play(UiSounds::Cue::Tick);
-        this->config.gameVersion = version->currentData().toString();
-        this->config.save();
-        showVersion();
-        emit versionPicked();
-    });
-    QHBoxLayout* versionLayout = new QHBoxLayout();
-    versionLayout->setSpacing(0);
-    versionLayout->addWidget(WidgetUtils::rowLabel(QStringLiteral("Minecraft Version"), Metrics::ToggleHeight));
-    versionLayout->addStretch();
-    versionLayout->addWidget(version, 0, Qt::AlignVCenter);
-    mainLayout->addLayout(versionLayout);
 
     unsigned long long systemMemory = Atw::systemMemoryBytes();
     size_t mibMemory = (size_t)(systemMemory / 1024 / 1024);
@@ -218,14 +182,6 @@ void GamePage::showVersion() {
     }
 }
 
-bool GamePage::eventFilter(QObject* watched, QEvent* event) {
-    if (watched == version && event->type() == QEvent::Wheel) {
-        event->ignore();
-        return true;
-    }
-    return ConfigurationPage::eventFilter(watched, event);
-}
-
 QString GamePage::title() {
     return QStringLiteral("Game");
 }
@@ -258,9 +214,6 @@ void GamePage::apply() {
 }
 
 void GamePage::load() {
-    // A version that is not in this package any more falls back to 1.8.9.
-    config.gameVersion = GameVersions::find(config.gameVersion).id;
-    version->setCurrentIndex(qMax(0, version->findData(config.gameVersion)));
     showVersion();
     memorySlider->setValue(config.maximumMemory);
     jrePath->setPath(config.customJrePath);

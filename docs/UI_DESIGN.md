@@ -16,7 +16,7 @@ references; they are not compiled into the binaries.
 | --- | --- | --- |
 | Header / body split | y 160 (`#252526` / `#343435`) | `WindowFrame` |
 | ATW tile and name, close tile | 34 px tiles at y 24, 22 px side margins | `CustomTitleBar` |
-| LAUNCH | 322 x 81 face at y 107, 6 px edge | `LaunchButton` |
+| LAUNCH | 322 x 81 face at y 107, 6 px edge; ours starts at y 78 and is 28 px taller for the version strip | `LaunchButton` |
 | Tab tray | 528 x 66 at y 210, 9 px padding/gaps | `CustomTabBar` in `QFrame#tray` |
 | Content card | 528 x 434 at y 288, 18 px padding | `QFrame#card` + page stack |
 | Card rows | 24 px label blocks, 21 px fields, 126 px JVM box, 14 px gaps | `GamePage`, `WidgetUtils` |
@@ -59,8 +59,14 @@ These parts have no Figma frame and reuse the same components and tokens:
   (`accountplate.*`), after the ones in the game. While the game runs, accounts are switched there.
 - Mods, Packs and Skin tabs, list empty states, the status toast in the bottom
   margin and the sign-in dialog.
-- The first row of the Game tab picks the Minecraft version ([VERSIONS.md](VERSIONS.md)). It decides what
-  the Mods and Packs tabs show. Minecraft Path and JRE Path belong to 1.8.9 and are disabled for others.
+- The strip along the bottom of LAUNCH names the Minecraft version ([VERSIONS.md](VERSIONS.md)) and shows its download.
+  It is a button of its own: it opens `VersionPanel` in place of the tabs and their card, so LAUNCH stays in reach. One
+  tile for each big version, its smaller ones as chips below. Versions that are not on this computer are gray with an
+  arrow; LAUNCH downloads them and then starts the game by itself. A tile picks a version that is here before one that
+  is not. The version decides what the Mods and Packs tabs show. Minecraft Path and JRE Path belong to 1.8.9 and are
+  disabled for others.
+- `res/version-icons` holds one 24 px picture for each big version, drawn by `scripts/generate_version_icons.py`. A new big
+  version needs one, a line in `res.qrc` and its name in `src/core/versions/versiongroups.cpp`.
 - LAUNCH in `atw-config` saves settings and starts the package's `atw-launch`
   (sign-in and launch stay there). While it runs, the button shows a busy state
   and the logs follow it. They open from the title bar, in place of LAUNCH and the tabs. With "Launcher Open after Launch" off, the

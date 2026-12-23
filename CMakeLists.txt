@@ -116,6 +116,8 @@ set(ATW_CORE_SOURCES
         src/core/versions/downloads.h
         src/util/javahost.cpp
         src/util/javahost.h
+        src/core/versions/versiongroups.cpp
+        src/core/versions/versiongroups.h
         src/launch/offlinelauncher.h
         src/launch/launcher.h
         src/launch/launcher.cpp
@@ -221,6 +223,8 @@ set(ATW_WIDGET_UI_SOURCES
         src/gui/widgets/customtabbar.h
         src/gui/widgets/launchbutton.cpp
         src/gui/widgets/launchbutton.h
+        src/gui/widgets/versionpanel.cpp
+        src/gui/widgets/versionpanel.h
         src/gui/widgets/pixelslider.cpp
         src/gui/widgets/pixelslider.h
         src/gui/widgets/widgetutils.cpp

@@ -31,6 +31,8 @@ class CustomTabBar;
 class CustomTitleBar;
 class LaunchButton;
 class LaunchShow;
+class VersionPanel;
+class VersionStore;
 class WindowFrame;
 
 class MainWindow : public QMainWindow {
@@ -51,6 +53,10 @@ private:
     void positionToast();
     void fitToScreen();
     void showLogs(bool show = true);
+    void showVersions(bool show = true);
+    void pickVersion(const QString& version);
+    // The strip in LAUNCH: which version, or how far its download is.
+    void tellVersion();
 #ifdef ATW_CONFIG_ONLY
     // atw-config starts the canonical launcher, which owns sign-in and launch.
     bool startLauncherHandoff();
@@ -78,6 +84,10 @@ private:
     CustomTabBar* tabBar = nullptr;
     QStackedWidget* pageStack = nullptr;
     QStackedWidget* screens = nullptr;
+    QStackedWidget* lower = nullptr;     // under LAUNCH: the tabs with their card, or the version panel
+    VersionPanel* versionPanel = nullptr;
+    VersionStore* versions = nullptr;
+    QString startsWhenHere;              // LAUNCH was pressed on this version, which is being downloaded
     LaunchButton* launchButton = nullptr;
     QLabel* toast = nullptr;
     QTimer* toastTimer = nullptr;

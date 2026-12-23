@@ -122,6 +122,15 @@ class SpeedMods(unittest.TestCase):
                 self.assertLessEqual(set(mod.get("needs", [])), seen)
                 seen.add(mod["id"])
 
+    def test_every_speed_mod_has_a_name_a_line_and_a_picture(self):
+        words, packed = json.loads((ROOT / "res/fabric-mods.json").read_text("utf-8")), (ROOT / "res.qrc").read_text("utf-8")
+        for mods in json.loads((ROOT / "scripts/versions/speedmods.json").read_text("utf-8")).values():
+            for mod in mods:
+                name, line = words[mod["id"]]
+                self.assertTrue(name and line and len(line) <= 42, mod["id"])   # longer does not fit the launcher's list
+                self.assertIn(f"<file>res/mod-icons/{mod['id']}.png</file>", packed)
+                self.assertTrue((ROOT / f"res/mod-icons/{mod['id']}.png").is_file())
+
 
 class Menu(unittest.TestCase):
     PAGE = '<head>\n      <script type="module" crossorigin src="/static/index.js"></script>\n</head>'

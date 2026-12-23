@@ -17,13 +17,16 @@ def box(x, y, w, h, c):
     draw.rectangle((x, y, x + w - 1, y + h - 1), fill="#" + c)
 
 
-def save(n):
-    shadow = im.getchannel("A").filter(ImageFilter.MaxFilter(3))
-    out = Image.new("RGBA", im.size, "#15151f")
+def outlined(shape):
+    shadow = shape.getchannel("A").filter(ImageFilter.MaxFilter(3))
+    out = Image.new("RGBA", shape.size, "#15151f")
     out.putalpha(shadow)
-    out.alpha_composite(im)
+    out.alpha_composite(shape)
+    return out
 
-    sprites[n] = out
+
+def save(n):
+    sprites[n] = outlined(im)
     start()
 
 
@@ -891,11 +894,592 @@ for i in range(6):
 box(8, 12, 8, 2, w)
 save("atw-rebrand")
 
-tile(3, 6, 15, 15, g, w, b)
-tile(8, 2, 6, 6, g, w, g)
-tile(16, 10, 6, 6, g, w, b)
-draw.rectangle((3, 11, 7, 15), fill=(0, 0, 0, 0))
-draw.rectangle((9, 17, 13, 20), fill=(0, 0, 0, 0))
+# Lunar's mods that only newer versions have. Shapes that are not boxes are maps: one letter per pixel.
+INK = dict(
+    w=w, g=g, b=b, k=k, p=p, a=a, r=r, R=red, o=rose, y=y, Y=gold, c=cream, m=m, M="cdffbb", G=green, v=violet, V=plum, i=pink,
+    t=wood, u=umber, s=sand, l="4779d8", L="76a5ff", D="2f4876", e="81d24b", E="569a37", h="b5f372", d="975136", n="8394ac",
+)
+
+
+def art(x, z, *rows):
+    for j, row in enumerate(rows):
+        for i, letter in enumerate(row):
+            if letter != ".":
+                box(x + i, z + j, 1, 1, INK[letter])
+
+
+def lift():
+    """What is drawn so far, to lay something with an outline of its own over it."""
+    below = im.copy()
+    start()
+    return below
+
+
+def onto(below):
+    global im, draw
+    im = Image.alpha_composite(below, outlined(im))
+    draw = ImageDraw.Draw(im)
+
+
+def creeper(x, z, c, l, d):
+    tile(x, z, 10, 10, c, l, d)
+    for j in (2, 6):
+        box(x + j, z + 2, 2, 2, k)
+    box(x + 4, z + 4, 2, 3, k)
+    box(x + 3, z + 5, 4, 2, k)
+    for j in (3, 6):
+        box(x + j, z + 7, 1, 1, k)
+
+
+# The line of words above the hotbar
+for x, d in [(3, 5), (9, 3), (13, 8)]:
+    box(x, 5, d, 3, y)
+    box(x, 5, d, 1, cream)
+tile(2, 11, 20, 9, g, w, b)
+for x in (4, 10, 16):
+    box(x, 13, 4, 4, k)
+box(5, 14, 2, 2, p)
+box(17, 14, 2, 2, r)
+save("action_bar")
+
+box(10, 3, 4, 12, w)
+box(6, 7, 12, 4, w)
+box(10, 14, 4, 1, g)
+box(6, 10, 4, 1, g)
+box(14, 10, 4, 1, g)
+tile(3, 18, 18, 3, b, g, k)
+box(3, 18, 11, 3, y)
+box(3, 18, 11, 1, cream)
+save("attack_indicator")
+
+tile(2, 4, 20, 16, k, b, "111526")
+for x in (5, 13):
+    art(x, 7, ".wwww.", "wwwwww", "ww..gg", "ww....", "ww....", "ww..ww", "gwwwwg", ".gggg.")
+box(5, 17, 14, 1, p)
+save("audio_subtitles")
+
+tile(2, 3, 20, 14, w, w, g)
+box(5, 17, 4, 2, g)
+box(5, 19, 2, 2, g)
+art(7, 4, "....yyyyy", "...yyyyy.", "..yyyyy..", ".yyyyyyyy", "YYYyyyyY.", "...yyyY..", "..yyyY...", "..yyY....", ".yyY.....", ".yY......")
+save("auto_text_actions")
+
+for z, h, c in [(3, 4, "2f4876"), (7, 4, plum), (11, 4, violet), (15, 3, "ff9ec0"), (18, 3, "ffc48a")]:
+    box(2, z, 20, h, c)
+box(2, 3, 20, 1, "76a5ff")
+box(2, 3, 1, 18, "76a5ff")
+box(2, 19, 20, 2, gold)
+art(13, 5, "..cccc..", ".ccc....", "ccc.....", "ccc.....", "ccc....c", "cccc..cc", ".cccccc.", "..cccc..")
+for x, z in [(5, 6), (9, 9), (19, 7)]:
+    box(x, z, 2, 2, w)
+box(4, 15, 9, 2, w)
+box(6, 13, 5, 2, w)
+save("custom_skies")
+
+tile(2, 4, 20, 17, g, w, b)
+tile(4, 5, 16, 12, w, w, g)
+art(5, 7, "kkkkk..kkkkk", "kk.....kkkkk", "kkkk......kk", "kkkk....kkkk", "kk........kk", "kk.....kkkkk", "kk.....kkkkk")
+save("f3_display")
+
+tile(4, 6, 18, 12, b, g, k)
+box(2, 4, 2, 17, w)
+box(2, 19, 2, 2, g)
+for x in (6, 14):
+    disc(x, 8, 7, k)
+    box(x + 2, 9, 3, 5, p)
+    box(x + 1, 10, 5, 3, p)
+    box(x + 3, 11, 1, 1, w)
+for x in range(6, 14, 2):
+    box(x, 18, 1, 2, y)
+save("gpu_usage")
+
+frame(2, 3, 20, 18, b)
+box(2, 3, 20, 1, g)
+tile(2, 11, 10, 10, p, w, a)
+box(4, 14, 6, 1, w)
+box(4, 16, 4, 1, w)
+art(12, 5, "..yyyyyy", "....yyyy", ".....yyy", "....yyyy", "...yyy.y", "..yyy...", ".yyy....", "yyy.....")
+save("gui_scale")
+
+box(2, 3, 20, 4, y)
+for i in range(4):
+    for x in (4, 10, 16):
+        box(x - i + 2, 3 + i, 3, 1, k)
+box(2, 7, 20, 1, gold)
+tile(3, 13, 8, 8, wood, sand, umber)
+box(3, 13, 8, 3, "81d24b")
+box(3, 13, 8, 1, "b5f372")
+for i in range(4):
+    box(16 - i, 10 + i, 2 + 2 * i, 1, w)
+box(15, 14, 4, 7, w)
+box(15, 20, 4, 1, g)
+box(18, 14, 1, 7, g)
+save("height_limit")
+
+for x in (2, 16):
+    frame(x, 4, 6, 7, gold)
+tile(6, 3, 12, 9, y, cream, gold)
+box(8, 11, 8, 3, y)
+box(8, 13, 8, 1, gold)
+box(8, 5, 2, 5, w)
+box(11, 14, 2, 3, gold)
+tile(7, 17, 10, 4, "8c5040", wood, umber)
+save("hypixel_stats")
+
+tile(2, 3, 20, 18, g, w, b)
+for i in range(3):
+    for j in range(3):
+        box(4 + 6 * i, 5 + 5 * j, 4, 4, b if (i, j) not in ((0, 0), (2, 0), (1, 1)) else k)
+box(4, 5, 4, 4, p)
+box(4, 5, 2, 2, w)
+box(16, 5, 4, 4, y)
+box(16, 5, 4, 1, cream)
+box(10, 10, 4, 4, r)
+box(10, 10, 2, 1, rose)
+save("inventory_mod")
+
+art(3, 3, "....wwwwwww......", "...wppppppppp.tt.", "...aaaaapppppttu.", ".........ppppptu.", ".........tuppppp.", "........ttu.pppp.", ".......ttu..apppp", "......ttu....appp", ".....ttu.....appp", "....ttu......appp", "...ttu.......appp", "..ttu.........app", ".ttu..........ap.", "ttu..............", "tu...............")
+star(13, 18, pink)
+save("item_customizer")
+
+tile(2, 4, 13, 10, w, w, g)
+tile(4, 13, 9, 5, w, w, g)
+for x in (4, 10):
+    box(x, 8, 3, 4, k)
+box(8, 11, 1, 2, k)
+for x in (6, 8, 10):
+    box(x, 15, 1, 3, k)
+box(17, 7, 2, 11, m)
+box(19, 7, 3, 2, m)
+box(20, 9, 2, 3, m)
+tile(14, 16, 5, 4, m, "cdffbb", green)
+save("kill_sounds")
+
+# A straw target pushed back
+box(15, 17, 3, 4, umber)
+box(12, 20, 9, 1, umber)
+tile(13, 10, 7, 8, y, cream, gold)
+box(11, 11, 11, 2, wood)
+box(11, 11, 11, 1, sand)
+head(12, 2)
+art(2, 6, "....r....", "....rr...", "....rrr..", "oooorrrr.", "rrrrrrrrr", "RRRRrrrR.", "....rrR..", "....rR...", "....R....")
+save("knockback_trainer")
+
+for i in range(2):
+    for j in range(2):
+        tile(2 + 10 * i, 2 + 10 * j, 10, 10, b, g, k)
+for x, z in [(2, 2), (12, 12), (2, 12)]:
+    art(x + 2, z + 2, "rr..rr", "rrrrrr", ".rrrr.", "rrrrrr", "rr..rr")
+box(14, 4, 6, 5, y)
+box(14, 4, 6, 1, cream)
+box(16, 5, 2, 3, w)
+save("light_overlay")
+
+tile(2, 14, 20, 6, "81d24b", "b5f372", green)
+for x in (7, 12, 17):
+    box(x, 15, 1, 4, "569a37")
+for x, z, c, l, d in [(3, 6, r, rose, red), (10, 4, p, w, a), (17, 6, y, cream, gold)]:
+    tile(x, z, 4, 5, c, l, d)
+    box(x + 1, z + 5, 2, 2, c)
+save("locator_bar")
+
+for i in range(5):
+    box(11 - 2 * i, 2 + 2 * i, 2 + 4 * i, 2, y)
+    box(11 - 2 * i, 20 - 2 * i, 2 + 4 * i, 2, gold if i < 2 else y)
+    box(11 - 2 * i, 2 + 2 * i, 2, 2, cream)
+box(11, 6, 2, 7, k)
+box(11, 15, 2, 2, k)
+save("markers")
+
+tile(2, 3, 20, 17, k, b, "111526")
+for i in range(5):
+    box(9 + i, 6 + i // 2 + (i % 2) * 0, 1, 9 - 2 * (i // 2) - (i % 2) * 0, w)
+play(9, 5, w)
+box(4, 16, 16, 2, b)
+box(4, 16, 9, 2, m)
+box(12, 15, 2, 4, w)
+save("media_player")
+
+# A pig and its piglet
+tile(2, 3, 13, 13, "ff9ec0", "ffd3e2", "c75f8a")
+for x in (3, 11):
+    box(x, 7, 3, 2, w)
+    box(x + (0 if x == 11 else 1), 7, 2, 2, k)
+tile(6, 10, 5, 4, "e07aa2", "ff9ec0", "c75f8a")
+for x in (7, 9):
+    box(x, 11, 1, 2, umber)
+tile(14, 13, 8, 8, "ff9ec0", "ffd3e2", "c75f8a")
+for x in (15, 20):
+    box(x, 15, 1, 2, k)
+box(17, 17, 3, 2, "c75f8a")
+save("mob_size")
+
+# Fire over the screen
+tile(2, 3, 20, 18, a, p, k)
+art(3, 8, "....y............y", "....y.....y......y", ".y..yy....yy.....y", ".yy.yyy..yyy.y..yy", "yyy.yyyyyyyy.yy.yy", "yyyyyycyyyyyyyyyyy", "yycyyccyyccyyycyyc", "yccyccccccccyccccc", "ccccccwwccccccwwcc", "cwwcwwwwwcwwcwwwww")
+box(2, 18, 20, 1, gold)
+save("overlay_mod")
+
+tile(6, 2, 5, 4, wood, sand, umber)
+tile(5, 6, 7, 3, g, w, b)
+tile(2, 9, 13, 11, g, w, b)
+box(4, 10, 9, 8, m)
+box(4, 16, 9, 2, green)
+box(5, 11, 2, 3, w)
+tile(12, 11, 10, 10, k, b, k)
+art(14, 13, "wwwwww", "wwwwww", "....ww", ".wwwww", "....ww", "wwwwww", "wwwwww")
+save("potion_counter")
+
+for i in range(5):
+    box(12 + i, 6 - i, 2, 2, g)
+box(16, 1, 3, 2, r)
+tile(2, 7, 20, 14, "8c5040", wood, umber)
+disc(4, 10, 8, k)
+disc(5, 11, 6, g)
+box(7, 13, 2, 2, b)
+box(14, 10, 6, 3, cream)
+box(16, 10, 1, 3, r)
+for x in (14, 18):
+    box(x, 15, 2, 2, y)
+save("radio")
+
+for x in (2, 11):
+    for i in range(5):
+        box(x + 2 * i, 11 - 2 * i, 2, 3 + 4 * i, p)
+        box(x + 2 * i, 11 - 2 * i, 2, 1, w)
+        box(x + 2 * i, 13 + 2 * i, 2, 1, a)
+save("rewind")
+
+tile(2, 4, 20, 16, k, g, "111526")
+box(2, 4, 20, 3, g)
+box(2, 4, 20, 1, w)
+box(4, 5, 2, 1, r)
+box(7, 5, 2, 1, y)
+art(5, 10, "mm....", ".mm...", "..mm..", "..mm..", ".mm...", "mm....")
+box(12, 14, 6, 2, w)
+save("server_command_config")
+
+tile(4, 3, 16, 12, "4779d8", "76a5ff", "4779d8")
+for i in range(4):
+    box(4 + 2 * i, 15 + 2 * i if i < 3 else 20, 16 - 4 * i, 2 if i < 3 else 1, "4779d8" if i < 1 else "2f4876")
+box(4, 13, 1, 4, "76a5ff")
+box(19, 4, 1, 13, "2f4876")
+box(11, 4, 2, 15, w)
+box(5, 8, 14, 2, w)
+box(11, 17, 2, 3, g)
+save("shields")
+
+disc(4, 2, 16, w)
+box(4, 9, 16, 10, w)
+for x in (4, 10, 16):
+    box(x, 19, 4, 2, w)
+    box(x, 20, 4, 1, g)
+box(18, 8, 2, 12, g)
+for x in (7, 13):
+    box(x, 8, 3, 4, a)
+    box(x, 8, 2, 2, p)
+box(10, 14, 3, 2, k)
+save("speclook")
+
+tile(3, 4, 18, 17, y, cream, gold)
+box(15, 15, 6, 6, gold)
+draw.rectangle((18, 18, 20, 20), fill=(0, 0, 0, 0))
+draw.rectangle((19, 17, 20, 17), fill=(0, 0, 0, 0))
+draw.rectangle((17, 19, 17, 20), fill=(0, 0, 0, 0))
+for z, d in [(9, 12), (12, 12), (15, 8)]:
+    box(6, z, d, 1, "8c5040")
+tile(10, 2, 4, 5, r, rose, red)
+save("sticky_notes")
+
+box(5, 2, 5, 8, "4779d8")
+box(14, 2, 5, 8, "4779d8")
+box(5, 2, 2, 8, "76a5ff")
+box(17, 2, 2, 8, "2f4876")
+for i in range(3):
+    box(7 + i, 7 + i, 10 - 2 * i, 2, "4779d8")
+disc(5, 8, 14, gold)
+disc(5, 7, 14, y)
+box(9, 8, 5, 1, cream)
+box(11, 10, 3, 8, w)
+box(10, 11, 2, 2, w)
+save("tier_tagger")
+
+tile(2, 3, 20, 15, "2a1740", violet, violet)
+box(21, 3, 1, 15, violet)
+for i in range(3):
+    box(4 + 6 * i, 6, 4, 4, plum)
+box(4, 6, 4, 4, p)
+box(4, 6, 2, 2, w)
+box(10, 6, 4, 4, m)
+box(10, 6, 2, 1, w)
+box(4, 13, 7, 2, b)
+art(12, 11, "w.......", "ww......", "www.....", "wwww....", "wwwww...", "wwwwww..", "wwwwwww.", "wwwwg...", "wg.wg...", "...gg...")
+save("tooltip_preview")
+
+tile(2, 11, 20, 4, gold, y, "8c5040")
+tile(6, 2, 12, 10, y, cream, gold)
+for x in (8, 14):
+    box(x, 5, 2, 3, green)
+    box(x, 5, 2, 1, m)
+box(11, 7, 2, 3, gold)
+tile(7, 12, 10, 6, y, cream, gold)
+tile(9, 17, 6, 4, y, cream, gold)
+box(11, 13, 2, 2, m)
+save("totem_counter")
+
+for i in range(14):
+    box(3 + i, 16 - i, 4, 2, y)
+    box(3 + i, 16 - i, 2, 1, cream)
+box(3, 18, 19, 3, w)
+box(3, 20, 19, 1, g)
+for x, z, h in [(13, 9, 2), (15, 10, 2), (16, 12, 2), (17, 13, 4)]:
+    box(x, z, 2, h, p)
+save("view_angles")
+
+tile(4, 13, 16, 8, "985a3c", "da9462", "60302a")
+box(4, 13, 16, 3, "81d24b")
+box(4, 13, 16, 1, "b5f372")
+tile(5, 2, 14, 9, w, w, g)
+box(10, 11, 4, 1, g)
+art(9, 3, ".kkkk.", "kk..kk", "...kk.", "..kk..", "......", "..kk..")
+save("waila")
+
+# The Fabric mods every version starts with
+# A speed gauge near its end
+for i, (x, z, dx, dz, c) in enumerate([(2, 11, 4, 6, r), (3, 8, 4, 4, r), (5, 6, 4, 4, r), (7, 4, 10, 4, y), (15, 6, 4, 4, m), (17, 8, 4, 4, m), (18, 11, 4, 6, m)]):
+    box(x, z, dx, dz, c)
+box(7, 4, 10, 1, cream)
+box(2, 11, 1, 6, rose)
+box(6, 10, 12, 7, k)
+box(8, 8, 8, 9, k)
+for i in range(6):
+    box(11 + i, 14 - i, 2, 2, w)
+box(10, 14, 4, 3, w)
+tile(2, 17, 20, 4, g, w, b)
+save("sodium")
+
+for x, z, dx, dz in [(9, 2, 6, 20), (2, 9, 20, 6), (4, 4, 5, 5), (15, 4, 5, 5), (4, 15, 5, 5), (15, 15, 5, 5)]:
+    box(x, z, dx, dz, g)
+disc(4, 4, 16, g)
+for x, z, dx in [(9, 2, 6), (4, 4, 5), (15, 4, 5), (2, 9, 2), (20, 9, 2)]:
+    box(x, z, dx, 1, w)
+for x, z, dx in [(9, 21, 6), (4, 19, 5), (15, 19, 5), (2, 14, 2), (20, 14, 2)]:
+    box(x, z, dx, 1, b)
+disc(6, 6, 12, k)
+art(8, 7, "...pppp.", "..pppp..", ".pppp...", "ppppppp.", "...ppp..", "..ppp...", "..pp....", ".pp.....", ".p......")
+save("lithium")
+
+for i in range(7):
+    box(12 + i, 9 - i, 4, 3, wood)
+    box(12 + i, 9 - i, 2, 1, sand)
+art(7, 10, "..gggg..", ".gggggg.", ".bbggggg", "..bbbgg.")
+art(4, 13, "..pppp..", ".pppppp.", ".pwpppa.", "pwppppa.", "ppppaa..", "aaaa....")
+for z, d in [(5, 7), (9, 4)]:
+    box(3, z, d, 2, y)
+save("immediatelyfast")
+
+for i in range(3):
+    box(3 + 2 * i, 6 - 2 * i, 14 - 4 * i, 2 + 4 * i, w)
+disc(6, 3, 8, p)
+box(8, 5, 4, 4, a)
+box(8, 4, 2, 2, w)
+creeper(11, 8, "3f8f63", green, "215554")
+tile(8, 13, 14, 8, g, w, b)
+save("entityculling")
+
+# A block without its hidden side
+for i in range(5):
+    box(11 - 2 * i, 2 + i, 2 + 4 * i, 1, m)
+    box(3 + 2 * i, 7 + i, 18 - 4 * i, 1, m)
+box(11, 2, 2, 1, "cdffbb")
+for i in range(9):
+    box(3 + i, 7 + (i + 1) // 2, 1, 10, green)
+    box(3 + i, 15 + (i + 1) // 2, 1, 2, "215554")
+for i in range(9):
+    if i % 4 < 2:
+        box(12 + i, 20 - (i + 1) // 2, 1, 2, g)
+for z in (8, 12):
+    box(20, z, 1, 2, g)
+save("moreculling")
+
+tile(2, 3, 20, 18, "4779d8", "76a5ff", "2f4876")
+for z, x, c in [(6, 13, y), (11, 5, m), (16, 9, r)]:
+    box(4, z + 1, 16, 1, "2f4876")
+    box(x, z - 1, 4, 4, c)
+    box(x, z - 1, 4, 1, w)
+save("cloth-config")
+
+for i in range(4):
+    for x, z, dx, dz in [(2, 5 + 4 * i, 3, 2), (15, 5 + 4 * i, 4, 2), (4 + 3 * i, 2, 2, 3), (4 + 3 * i, 18, 2, 3)]:
+        box(x, z, dx, dz, y)
+tile(4, 4, 13, 15, violet, pink, plum)
+tile(6, 7, 8, 8, k, b, k)
+box(13, 19, 2, 2, "15151f")
+below = lift()
+box(15, 10, 4, 6, m)
+box(15, 10, 1, 6, "cdffbb")
+for i in range(5):
+    box(12 + i, 16 + i, 10 - 2 * i, 1, m if i < 3 else green)
+onto(below)
+save("ferritecore")
+
+for i in range(8):
+    box(5 + i, 16 - i, 4, 4, g)
+    box(5 + i, 16 - i, 2, 1, w)
+disc(11, 2, 10, g)
+box(14, 2, 4, 6, k)
+art(2, 16, "wwww", "wggg", "gg.g", "gggg", ".bbb")
+save("badoptimizations")
+
+# The world, there and back
+disc(2, 2, 16, "2f7bd0")
+box(6, 2, 8, 1, p)
+box(4, 4, 6, 5, m)
+box(6, 9, 3, 2, m)
+box(12, 3, 3, 4, m)
+box(5, 13, 4, 3, m)
+box(6, 16, 8, 2, "1c5aa0")
+box(16, 13, 1, 1, "15151f")
+below = lift()
+for i in range(3):
+    box(13 - i, 9 + i, 2 + 2 * i, 1, y)
+    box(18 - i, 21 - i, 2 + 2 * i, 1, m)
+box(13, 12, 2, 9, y)
+box(13, 12, 1, 9, cream)
+box(18, 11, 2, 8, m)
+box(18, 11, 1, 8, "cdffbb")
+onto(below)
+save("krypton")
+
+# A rocket
+box(10, 2, 4, 2, r)
+box(9, 4, 6, 2, r)
+tile(8, 6, 8, 11, w, w, g)
+box(14, 6, 2, 9, g)
+box(10, 8, 4, 4, p)
+box(10, 8, 2, 2, "cfe0ff")
+for x, l in ((5, r), (16, red)):
+    box(x, 13, 3, 5, l)
+box(10, 17, 4, 2, y)
+box(11, 19, 2, 2, cream)
+save("modernfix")
+
+box(10, 2, 4, 2, b)
+tile(8, 4, 8, 3, b, g, k)
+tile(6, 7, 12, 11, y, cream, gold)
+box(8, 9, 8, 6, cream)
+box(10, 10, 4, 4, w)
+tile(6, 18, 12, 3, b, g, k)
+for x in (6, 17):
+    box(x, 7, 1, 11, b)
+save("scalablelux")
+
+# Night sky with a big star
+tile(2, 3, 20, 18, "2f4876", "4779d8", k)
+for i in range(4):
+    box(11 - (i // 2), 5 + i, 2 + 2 * (i // 2), 1, y)
+    box(11 - (i // 2), 18 - i, 2 + 2 * (i // 2), 1, y)
+    box(5 + i, 11 - (i // 2), 1, 2 + 2 * (i // 2), y)
+    box(18 - i, 11 - (i // 2), 1, 2 + 2 * (i // 2), y)
+box(9, 9, 6, 6, y)
+box(10, 10, 4, 4, w)
+for x, z in [(4, 5), (18, 6), (5, 17), (17, 17)]:
+    box(x, z, 2, 2, "76a5ff")
+save("starlight")
+
+# A torch
+tile(10, 11, 4, 11, wood, sand, umber)
+box(8, 5, 8, 6, y)
+box(9, 3, 5, 9, y)
+box(10, 2, 2, 2, y)
+box(8, 10, 8, 1, gold)
+box(10, 6, 4, 4, cream)
+box(11, 7, 2, 3, w)
+for x, z in [(4, 4), (18, 4), (3, 9), (19, 9)]:
+    box(x, z, 2, 2, y)
+save("phosphor")
+
+# A power button
+tile(2, 3, 20, 18, green, m, "215554")
+for x, z, dx, dz in [(6, 9, 2, 6), (16, 9, 2, 6), (7, 7, 2, 3), (15, 7, 2, 3), (7, 14, 3, 2), (14, 14, 3, 2), (9, 16, 6, 2)]:
+    box(x, z, dx, dz, w)
+box(11, 5, 2, 7, w)
+save("lazydfu")
+
+# An open chest in a hurry
+tile(8, 11, 14, 10, wood, sand, umber)
+tile(8, 3, 14, 6, y, cream, gold)
+box(9, 9, 12, 2, k)
+box(10, 9, 10, 2, cream)
+tile(13, 10, 4, 5, g, w, b)
+for z, x in [(5, 3), (10, 2), (15, 4)]:
+    box(x, z, 7 - x, 2, p)
+save("betterblockentities")
+
+# Light through a prism
+for i, c in enumerate([r, y, m, p, violet]):
+    box(11, 7 + 2 * i, 5, 2, c)
+    box(15, 8 + 2 * i, 4, 2, c)
+    box(18, 9 + 2 * i, 4, 2, c)
+box(1, 13, 6, 2, w)
+for i in range(8):
+    box(9 - i, 3 + 2 * i, 2 + 2 * i, 2, "76a5ff")
+    box(9 - i, 3 + 2 * i, 2, 2, "cfe0ff")
+box(2, 19, 16, 2, "4779d8")
+box(8, 11, 3, 5, "cfe0ff")
+save("iris")
+
+# Plug and socket
+tile(2, 8, 7, 9, y, cream, gold)
+box(1, 11, 2, 3, gold)
+for z in (9, 14):
+    box(9, z, 4, 2, g)
+    box(9, z, 4, 1, w)
+tile(15, 7, 7, 11, p, w, a)
+box(15, 9, 2, 2, k)
+box(15, 14, 2, 2, k)
+save("indium")
+
+# Four blocks of glass, one frame
+box(2, 3, 20, 18, "7fdcf7")
+box(11, 5, 2, 14, "a6ecff")
+box(4, 11, 16, 2, "a6ecff")
+frame(2, 3, 20, 18, g)
+box(2, 3, 20, 2, w)
+box(2, 3, 2, 16, w)
+box(2, 20, 20, 1, b)
+for i in range(6):
+    box(12 - i, 6 + i, 3, 1, w)
+    box(17 - i, 11 + i, 2, 1, w)
+save("continuity")
+
+# One creeper, two skins
+tile(3, 3, 9, 18, m, "cdffbb", green)
+tile(12, 3, 9, 18, y, cream, gold)
+box(12, 3, 1, 16, y)
+for x in (5, 15):
+    box(x, 7, 4, 4, k)
+box(10, 11, 4, 5, k)
+box(8, 13, 8, 4, k)
+for x in (8, 14):
+    box(x, 17, 2, 2, k)
+save("entity_texture_features")
+
+# For mods that have no picture here
+tile(3, 7, 15, 14, "4779d8", "76a5ff", "2f4876")
+box(8, 2, 6, 4, "4779d8")
+box(8, 2, 6, 1, "76a5ff")
+box(8, 2, 1, 4, "76a5ff")
+box(9, 5, 4, 3, "4779d8")
+box(18, 11, 4, 6, "4779d8")
+box(18, 11, 4, 1, "76a5ff")
+box(18, 16, 4, 1, "2f4876")
+box(17, 12, 2, 4, "4779d8")
+draw.rectangle((3, 12, 5, 15), fill=(0, 0, 0, 0))
+draw.rectangle((9, 18, 12, 21), fill=(0, 0, 0, 0))
+box(9, 17, 4, 1, "2f4876")
+box(3, 11, 3, 1, "2f4876")
+box(5, 9, 3, 2, "cfe0ff")
 save("missing")
 
 

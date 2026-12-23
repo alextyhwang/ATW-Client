@@ -78,6 +78,7 @@ def look(out):
     with zipfile.ZipFile(out / "ATW-look.jar", "w", zipfile.ZIP_DEFLATED) as jar:
         jar.writestr("fabric.mod.json", json.dumps({"schemaVersion": 1, "id": "atw-look", "version": "0.1.0", "name": "ATW Client look", "environment": "client"}, indent=1))
         jar.write(res / "fonts/Minecraft.ttf", "atw-rebrand/Minecraft.ttf")
+        jar.write(res / "fabric-mods.json", "atw-rebrand/fabric-mods.json")
         for path in sorted((res / "menu").glob("*.jpg")):
             jar.write(path, "atw-rebrand/menu/" + path.name)
         for path in sorted((res / "mod-icons").glob("*.png")):

@@ -746,7 +746,7 @@ void LaunchShow::paintBlocks(QPainter& painter, double t) {
     const QRectF bar(middle - 285 * s, up + 474 * s, std::max(16. * s, 570. * s * progress), 15 * s);
     const float k = icon ? float(from.width() / 48) : float(button.width() / 322);
     const double grown = inOut(t, icon ? 760 : 330, calm ? 1 : icon ? 460 : 620);
-    QRectF face = icon ? QRectF(from.x(), from.y(), 48 * k, 45 * k) : QRectF(button.x(), button.y(), button.width(), 81 * k);
+    QRectF face = icon ? QRectF(from.x(), from.y(), 48 * k, 45 * k) : QRectF(button.x(), button.y(), button.width(), button.height() - 6 * k);
     float edge = icon ? 3 * k : 6 * k;
     const QRectF small = face, large(middle - 76.5 * s, up + 328.5 * s, 153 * s, 142.2 * s);
     if (icon) {
@@ -759,6 +759,13 @@ void LaunchShow::paintBlocks(QPainter& painter, double t) {
     else
         raised(painter, mixed(face, bar, grown), float(mixed(edge, 3 * s, grown)), float(mixed(7 * k, 5 * s, grown)),
                float(mixed(4 * k, 2 * s, grown)), float(mixed(.30, .26, grown)), 1);
+    // The version named along the bottom of the button goes first, before the button changes its shape.
+    if (!icon && t < 240 && !origin.strip.isNull()) {
+        const double height = origin.strip.height() * face.width() / origin.strip.width();
+        painter.setOpacity(1 - out(t, 40, 200));
+        painter.drawImage(QRectF(face.x(), face.bottom() - height, face.width(), height), origin.strip);
+        painter.setOpacity(1);
+    }
 
     const double start = icon ? 620 : 150;
     if (icon && t < start) {
