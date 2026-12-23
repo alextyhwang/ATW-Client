@@ -14,6 +14,21 @@ public final class Loading {
 
     private Loading() {}
 
+    /** Only counts, for the launcher's bar, while its window hides ours. False when ours can be seen. */
+    public static boolean hidden(float progress) {
+        if (broken || !Show.covered()) return false;
+        count(progress);
+        Show.loading(done, text);
+        return true;
+    }
+
+    private static void count(float progress) {
+        if (base < 0) base = Show.base();
+        done = Math.max(done, base + (1 - base) * Math.max(0, Math.min(1, progress)));
+        lastDrawn = System.nanoTime();
+        text = done < 0.98f ? "Loading Minecraft" : "Almost there";
+    }
+
     /** Over the game's own startup picture. progress is what the game has loaded, 0 to 1. */
     public static boolean draw(Canvas canvas, float progress) {
         if (broken) return false;
@@ -22,12 +37,9 @@ public final class Loading {
             Paint.open();
             try {
                 float s = Paint.s;
-                if (base < 0) base = Show.base();
-                done = Math.max(done, base + (1 - base) * Math.max(0, Math.min(1, progress)));
-                lastDrawn = System.nanoTime();
+                count(progress);
                 Backdrop.arriving(done);
                 Wordmark.draw("ATW CLIENT", Paint.x(720), Paint.y(307), 400 * s);
-                text = done < 0.98f ? "Loading Minecraft" : "Almost there";
                 Show.loading(done, text);
                 track();
                 float bar = 570 * s * done;

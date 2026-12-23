@@ -569,7 +569,8 @@ void OfflineLauncher::endProcess() {
     emit processFinished();
 }
 
-void OfflineLauncher::onProcessFinished(int, QProcess::ExitStatus) {
+void OfflineLauncher::onProcessFinished(int exitCode, QProcess::ExitStatus status) {
+    lastExitCode = status == QProcess::NormalExit ? exitCode : -1;
     QString logsDir = FS::getLunarLogsPath();
     QDir().mkpath(logsDir);
     QFile logFile(FS::combinePaths(logsDir, QStringLiteral("main.log")));
@@ -828,7 +829,9 @@ bool OfflineLauncher::launch() {
              << "-Dweave.mods.directory=" + FS::getWeaveModsDirectory()
              << "-Dweave.vanilla.jar.path=" + FS::combinePaths(weaveRuntimeDirectory(), QStringLiteral("vanilla-1.8.9.jar"))
              << "-Dweave.repo.local.path=" + weaveRepositoryDirectory()
-             << QStringLiteral("-Dweave.repo.offline.enabled=%1").arg(config.weaveOffline ? "true" : "false");
+             << QStringLiteral("-Dweave.repo.offline.enabled=%1").arg(config.weaveOffline ? "true" : "false")
+             // Lunar's class store has to know every jar its classes can come from (modern/start, Classic).
+             << "-Datw.start.jars=" + FS::combinePaths(weaveRuntimeDirectory(), QStringLiteral("Weave-Loader-Agent-1.4.1.jar"));
     }
 
     // The picture behind the loading screen and the main menu; without it the game uses the one it carries.

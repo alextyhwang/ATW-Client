@@ -2,7 +2,6 @@
 
 #include <QDir>
 #include <QFile>
-#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -73,11 +72,12 @@ QVector<Version> load() {
         version.externalFiles = strings(from["externalFiles"]);
         version.mods = strings(from["mods"]);
         version.packFormat = from["packFormat"].toInt();
+        version.pin = from["pin"].toString().toLatin1();
         version.vulkan = from["vulkan"].toBool();
         version.hudCaching = from["hudCaching"].toBool(true);
         QStringList paths = version.classPath + version.externalFiles + version.mods;
         paths << version.java << version.natives << version.ui;
-        if (!readSpeedMods(from["speed"].toArray(), version.speed) || !name.match(version.id).hasMatch() || version.classic() || version.packFormat < 1 || version.mainClass.isEmpty()
+        if (!readSpeedMods(from["speed"].toArray(), version.speed) || !name.match(version.id).hasMatch() || version.classic() || version.packFormat < 1 || version.pin.isEmpty() || version.mainClass.isEmpty()
                 || version.classPath.isEmpty() || version.mods.isEmpty() || !std::all_of(paths.begin(), paths.end(), plainPath))
             continue;
         versions << version;
@@ -106,21 +106,19 @@ const GameVersions::Version& GameVersions::find(const QString& id) {
     return *std::find_if(versions.begin(), versions.end(), [](const Version& version) { return version.classic(); });
 }
 
-QString GameVersions::problem(const Version& version) {
+QString GameVersions::mark(const Version& version) {
+    return FS::combinePaths(lunarDirectory(), QStringLiteral("atw-store/ready"), version.id);
+}
+
+bool GameVersions::installed(const Version& version) {
     if (version.classic())
-        return {};
-    const QString root = FS::getPackageRoot(), files = FS::combinePaths(lunarDirectory(), QStringLiteral("offline/multiver"));
-    QStringList needed{FS::combinePaths(root, version.java, QStringLiteral("bin")), FS::combinePaths(files, QStringLiteral("natives"), version.natives),
-                       FS::combinePaths(menuDirectory(version), QStringLiteral("index.html")),
-                       FS::combinePaths(lunarDirectory(), QStringLiteral("shared/assets/indexes"), version.assetIndex + QStringLiteral(".json"))};
-    for (const QString& name : version.classPath)
-        needed << FS::combinePaths(files, name);
-    for (const QString& name : version.mods)
-        needed << FS::combinePaths(root, QStringLiteral("versions/mods"), name);
-    for (const QString& path : needed)
-        if (!QFileInfo::exists(path))
-            return QStringLiteral("Minecraft %1 is incomplete in this package. Missing: %2").arg(version.id, QDir(root).relativeFilePath(path));
-    return {};
+        return true;
+    QFile file(mark(version));
+    return file.open(QIODevice::ReadOnly) && file.readAll() == version.pin;
+}
+
+QString GameVersions::problem(const Version& version) {
+    return installed(version) ? QString() : QStringLiteral("Minecraft %1 is not on this computer yet.").arg(version.id);
 }
 
 QString GameVersions::lunarDirectory() {
@@ -140,4 +138,8 @@ QString GameVersions::gameDirectory(const Config& config, const Version& version
     if (version.classic())
         return config.useCustomMinecraftDir ? config.customMinecraftDir : FS::getMinecraftDirectory();
     return FS::combinePaths(FS::getPackageRoot(), QStringLiteral("data/games"), version.id);
+}
+
+QString GameVersions::modsDirectory(const Version& version) {
+    return FS::combinePaths(FS::getPackageRoot(), QStringLiteral("data/games"), version.id, QStringLiteral("mods"));
 }

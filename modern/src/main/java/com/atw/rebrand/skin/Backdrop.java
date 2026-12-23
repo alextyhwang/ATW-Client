@@ -7,12 +7,8 @@ import com.atw.rebrand.ATWRebrand;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
-import java.io.InputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
-import javax.imageio.ImageIO;
 
 /** The pictures behind the menus, cut to the window once so they need no filter, and the softened game behind menus in a world. */
 final class Backdrop {
@@ -105,9 +101,7 @@ final class Backdrop {
 
     private static BufferedImage load(String name) {
         try {
-            Path own = Theme.folder().resolve("background.png");
-            if (name.equals("home") && Files.isRegularFile(own)) return ImageIO.read(own.toFile());
-            try (InputStream in = Backdrop.class.getResourceAsStream("/atw-rebrand/menu/" + name + ".jpg")) { return in == null ? null : ImageIO.read(in); }
+            return Pictures.take(name);
         } catch (java.io.IOException | RuntimeException failed) {
             ATWRebrand.log("Menu background unavailable: " + failed);
             return null;

@@ -3,7 +3,8 @@
 1.8.9 is the ATW Client this repository has always built: pinned Lunar files in
 `data/home`, Weave 1.4.1 and the Weave mods. Every other version runs beside it on current
 Lunar files with one Fabric mod, `modern/`. The two share the launcher, the pack finder,
-the accent and the stats code, and nothing else.
+the accent and the stats code, and nothing else. A package brings 1.8.9 complete and only describes the others; the launcher
+downloads the one a player asks for (see "Getting a version").
 
 | | 1.8.9 | Every other version |
 | --- | --- | --- |
@@ -35,20 +36,117 @@ python scripts/versions/package.py PACKAGE --cache FILES --mods MODS
 
 - `pin.py` needs the Fabric API build Lunar expects for a new version. Lunar names it in the
   error it prints when the mods folder has none.
-- `package.py` adds to a package made by `scripts/create_portable_bundle.ps1`. It downloads only from
-  Lunar, Lunar's Maven mirror, Mojang and Azul, and checks every file against the pin.
+- `pin.py`, then `lunarlibs.py`: Lunar's bootstrap has a list of libraries it fetches from Mojang on the first start, without checking
+  them. `game.json` pins them, with Mojang's version file and the game, so that the install brings them and the first start needs no internet.
+- `package.py` writes the lists into a package made by `scripts/create_portable_bundle.ps1`, about 1.4 MB for 31 versions. To know every
+  size and hash it downloads some files into its cache, from Lunar, Lunar's Maven mirror, Mojang and Azul only.
 - `setup.py` also fetches the Eclipse compiler: the repository's Java 17 cannot read the classes of newer games.
-- Lunar keeps old files for a while, not forever. Keep the cache of a release.
-- All versions together take about 6 GB, more than one GitHub release asset may have.
-- On its first start each version downloads its speed mods and Mojang's libraries, and Lunar builds a class
-  cache. That takes one to four minutes, and the cache is built again whenever the mods folder changes.
 - `versions/catalog.json` also carries `registry` (Lunar's class found by `lunarnames.py`), `speed` (the version's
-  entry in `speedmods.json`) and `ATW-look.jar` among the `mods`.
-- `package.py` copies Lunar's menu page `data/lunar/ui/<sha>` to `data/lunar/ui-atw/<sha>` with the files of `modern/ui/`
-  and our script tag in it. It makes that copy anew each time, so it follows the pin. Lunar's own folder stays as it is.
+  entry in `speedmods.json`), `ATW-look.jar` among the `mods`, and `pin`, which changes with any file of the version.
+- The first start records the class cache (see "Fast starts"), and so does the first start after a change of the mods folder.
+
+**Lunar replaces its files every few days and keeps the old ones for a while; nobody says how long.** We may not host them, so once a
+pinned file is gone, new installs of that version fail in every package that names it. What is installed keeps working. Players then need
+a package with new pins. `python scripts/versions/check.py PACKAGE` asks every server in ten seconds whether it still has everything. Run it
+before a release and regularly afterwards. Keep the cache of a release.
 
 Lunar's HUD caching fails on 1.21.6 and 1.21.7 and hides the hotbar with every HUD mod. The launcher
 turns it off for these two (`hudCaching` in the catalog). Check them again when their pins change.
+
+## Getting a version
+
+`VersionStore` (`src/core/versions/versionstore.*`) is all the windows know: state, progress, size, install, cancel, remove. Behind it
+`VersionInstaller` works in a thread of its own, one version after the other.
+
+| Files | From | Where they go |
+| --- | --- | --- |
+| Lunar's jars, browser, menu page, textures, data | Lunar | `data/lunar` |
+| Sounds and pictures, version file, game, libraries | Mojang, Lunar's Maven mirror | `data/lunar/shared/assets`, `data/home/AppData/Roaming/.minecraft` |
+| Java | Azul | `runtime/java-<n>` |
+| Fabric API, speed mods | Lunar's mirror or Modrinth | `versions/mods`, `data/games/<version>/mods` |
+| ATW's mods, menu script, setup program, converted pack | our server | `versions/mods`, `data/lunar`, `data/games/<version>/resourcepacks` |
+
+- `versions/files.json` names every file with its place, size and hash, ours too. Whoever controls a server can only stop an install, not change
+  what runs. New files therefore mean a new launcher package; there is no list on a server.
+- `VersionFiles` compares that list with the disk. What another version has is not fetched again. Sounds that 1.8.9 has are hard links to its
+  files, other files it has are copied. 1.8.9's own files are never written to.
+- `Downloads` uses HTTP/2 on 8 connections with up to 160 small files at once: 900 small files of Mojang's took 3.7 s on one connection,
+  1.5 s on four and 1.0 s on eight; more did not help. Files over 2 MB grow in `data/lunar/atw-store/parts` and go on where they
+  stopped, if the server knows ranges. Cloudflare's does not, so those start again.
+- When all parts of something are here, it is made while the rest still arrives: `com.atw.start.Setup` in `ATW-start.jar`, run with the
+  package's Java 17, unpacks, puts ATW's name into Lunar's jars (`Brand`), adds our calls (`Patch`) and links our script into the menu page.
+  `package.py` runs the same program on the same jars and pins what comes out, so a player gets the bytes we tested. The branding
+  has to equal that of `patch_lunar_branding.py`, which 1.8.9 uses; `test_setup.py` checks it.
+- Everything is made in `atw-store/work` and moved to its place in one step. The last file is the mark `atw-store/ready/<version>` with the
+  version's `pin`. `GameVersions::installed()` reads only that. An install that ends anywhere before has no mark, and the next one
+  uses what is there. A package with other pins makes the mark stale, and only what changed is fetched.
+- `have.txt` notes which file was checked, so that nothing is read twice. A file without a note is read once.
+- Removing takes what no other installed version needs. `data/games` stays, and so do the libraries that came with 1.8.9 (`keep` in the list).
+- `atw-launch --install VERSION...` and `--remove VERSION...` do the same without a window, and `package.py --install` uses that to make a package with
+  versions in it. `ATW_FILES` names a folder with files by hash that is looked into first, such as the packager's cache.
+- Started by a desktop icon, `atw-launch` does not download. It says that the version is not here yet and opens the launcher.
+
+Measured on December 23, 2026 on a fast line: 26.4.1 as the first version is 1.0 GB and took 16 s from the real servers, with everything prepared.
+After it 1.21.11 needs 244 MB more and 1.16.5 451 MB, mostly old sounds. On a 100 Mbit line the first is about a minute and a half.
+
+### Our server
+
+Its files are ours alone: `ATW-<version>.jar`, `ATW-look.jar`, `ATW-start.jar`, `modern/ui` and the packs, named by their SHA-256.
+
+```powershell
+python scripts/versions/server.py SERVER --mods MODS --packs PACKS       # SERVER/public and SERVER/wrangler.jsonc
+npx wrangler deploy                                                      # in SERVER: puts the folder online and prints its address
+python scripts/versions/package.py PACKAGE --cache FILES --mods MODS --packs PACKS --server https://ADDRESS
+python scripts/versions/check.py PACKAGE
+```
+
+- It is a Cloudflare Worker with static files and no code: free, 25 MB per file, 20,000 files. Nothing lists the names; an unknown one is a 404.
+- Keep SERVER for the next release. Files of older releases have to stay in it, because an upload replaces the whole folder and people's launchers
+  still ask for them.
+- The repository is public and the pack is private, so the address is only in the package. Without `--server` our files go into the package
+  (`versions/files`, 21 MB with three packs).
+
+## Fast starts
+
+A start used to read, rename and patch about 50,000 classes again each time. Now the first start keeps the finished ones, and
+later starts only load them. `modern/start/` holds the code, `build.py` makes `ATW-start.jar` of it, and that jar is also the
+program that puts our calls into the package's private copy of Lunar:
+
+```powershell
+java -cp ATW-start.jar com.atw.start.Patch data/lunar/offline/multiver                        # every version but 1.8.9
+java -cp ATW-start.jar com.atw.start.Patch --classic data/home/.lunarclient/offline/multiver  # 1.8.9
+```
+
+It needs any Java from 17 on and nothing else, so it can run after a download on the player's computer. All versions share the three jars it changes. Lunar's
+names change with every build, so it finds each place by what it does. A place that is missing or there twice ends it with
+exit code 1 and the name of the place, and then no file has changed. A second run changes nothing.
+Run it after the branding, as `com.atw.start.Setup` does for a download. For 1.8.9 `package.py` runs it.
+
+- **Class cache** (`ClassCache`). Lunar's own cache stops before the mixins, because mods' mixin plugins may answer differently
+  each time. Ours records their answers, asks them again at the next start, and keeps the classes with all mixins applied. Its
+  key is what is in Lunar's jars and the mods, not where they are. It lives in `cache/<version>/<key>` (65 MB; the three used last stay).
+- **Lambdas** (`Lambdas`). Java makes a class for each lambda when it is first used, about 18,000 in a start. The cache holds the
+  plain ones as ordinary classes. Anything unusual stays a lambda. The second start notes which ones a start needs.
+- **Loading ahead**. While the game starts on one thread, up to six others load the classes of the last start in their order.
+  Nothing of a class runs there.
+- **Java's class archive** (`Archive`, `launch/classarchive.*`). After a game has closed, an idle-priority Java reads those classes
+  once more and Java keeps them checked in `cache/atw-jvm/<version>` (170 to 260 MB). Java itself refuses an archive
+  that does not match. Made after the first and once more after the second start with the same mods.
+- **1.8.9** (`Classic`). Weave turns Lunar's class cache off and its folder had a new name every time; both are repaired. Classes made
+  outside that cache and Lunar's emotes go into `cache/atw-store`. Weave, its mods and OptiFine load as before.
+- The window of 1.8.9 is made once, full screen, instead of small first (`FullScreenHook`). The title and pictures of our
+  menus are prepared on other threads (`Pictures`, `Wordmark`).
+
+If a plugin answers differently or a cached start ends early, the cache goes, the game leaves with exit code 77 and the launcher starts it
+once more; that start records a new cache. After three such starts in a row the mods are left to Lunar's own cache. The notes
+are in `cache/atw-starts`. To look for a fault without all this, add `-Datw.classCache=false` to the Java arguments, or
+`-Datw.classCache.lambdas=false` for the lambdas alone, and delete the version's folder in `cache`. `ichor-boot.log` stays empty now:
+Lunar wrote every line twice. `cache` can always be deleted.
+
+`Patch` also writes "ATW Client 1.21.11" in place of Lunar's version line and leaves out the servers Lunar adds to the
+server list. Servers the player saved stay.
+
+`scripts/tests/test_start_patch.py` tests all of it on made-up classes, without Lunar's files (needs a JDK and `ASM_JARS`).
 
 ## The mod
 
@@ -178,7 +276,7 @@ packs). `game/FirstFrames` paints our loading screen over that splash: `PresentM
 picture goes to the window, and `Raster` draws the page on the processor, because no renderer is ready yet. The bar is
 Minecraft's own count of what is loaded, and the launcher hears it too. The menu then takes over (`Loading.missed`).
 
-`package.py` puts ATW's logo and name into Lunar's own files with `scripts/patch_lunar_branding.py`, as the build does for 1.8.9.
+The install puts ATW's logo and name into Lunar's own files (`Brand` in `modern/start`), as the build does for 1.8.9.
 A resource of the same name in our mod does not win over Lunar's.
 
 ## Accounts

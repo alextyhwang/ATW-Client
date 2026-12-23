@@ -1,6 +1,7 @@
 #include <QApplication>
 #include <QIcon>
 #include <QCommandLineParser>
+#include <QDateTime>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -30,8 +31,10 @@
 #include "config/config.h"
 #include "core/packs/packversion.h"
 #include "core/versions/gameversions.h"
+#include "core/versions/versionstore.h"
 #include "core/mods/weavemods.h"
 #include "core/packs/packservice.h"
+#include "launch/classarchive.h"
 #include "launch/closefade.h"
 #include "launch/launchshow.h"
 #include "launch/offlinelauncher.h"
@@ -39,6 +42,8 @@
 #include "gui/widgets/setupdialog.h"
 #include "util/fs.h"
 #include "util/uisounds.h"
+
+#include <functional>
 
 #ifdef Q_OS_WIN
 #include <fcntl.h>
@@ -167,6 +172,67 @@ public:
     }
 };
 
+// Started by its desktop icon, with a version chosen that is not here. Only the launcher window downloads.
+class NotHereDialog : public SetupDialog {
+public:
+    explicit NotHereDialog(const QString& id)
+        : SetupDialog(QStringLiteral("Minecraft %1 is not here yet").arg(id),
+                      QStringLiteral("It has to be downloaded once. Open ATW Client and press LAUNCH, and it starts by itself when it is ready.")) {
+        setWindowTitle(QStringLiteral("ATW Client"));
+        QPushButton* close = button(QStringLiteral("Close"), false);
+        connect(close, &QPushButton::clicked, this, &QDialog::reject);
+        trailing->addWidget(close);
+        QPushButton* open = button(QStringLiteral("Open ATW Client"), true);
+        connect(open, &QPushButton::clicked, this, &QDialog::accept);
+        trailing->addWidget(open);
+    }
+};
+
+// atw-launch --install VERSION..., and --remove, without a window. For scripts/versions/package.py and tests.
+int changeVersions(int argc, char* argv[]) {
+    QCoreApplication app(argc, argv);
+    QStringList ids = app.arguments().mid(2);
+    const bool removing = app.arguments().value(1) == QLatin1String("--remove");
+    QTextStream out(stdout);
+    VersionStore store;
+    QElapsedTimer time;
+    QString said;
+    qint64 told = 0;
+    std::function<void()> next = [&]() {
+        if (ids.isEmpty())
+            return app.exit(0);
+        time.start();
+        told = 0;
+        said.clear();
+        if (store.state(ids.first()) == (removing ? VersionStore::State::Missing : VersionStore::State::Ready)) {
+            out << ids.takeFirst() << (removing ? " is not here" : " is here") << Qt::endl;
+            return next();
+        }
+        removing ? store.remove(ids.first()) : store.install(ids.first());
+    };
+    QObject::connect(&store, &VersionStore::changed, &app, [&](const QString& id) {
+        if (ids.isEmpty() || id != ids.first())
+            return;
+        if (store.state(id) == VersionStore::State::Loading) {
+            const VersionStore::Progress now = store.progress(id);
+            if (now.words != said || time.elapsed() - told >= 1000) {
+                told = time.elapsed();
+                out << QStringLiteral("%1 s  %2  %3 of %4 MB").arg(double(told) / 1000, 0, 'f', 1).arg(said = now.words).arg(double(now.done) / 1e6, 0, 'f', 1).arg(double(now.total) / 1e6, 0, 'f', 1) << Qt::endl;
+            }
+        } else if ((store.state(id) == VersionStore::State::Ready) != removing) {
+            out << id << (removing ? " removed" : " ready") << QStringLiteral(" after %1 s").arg(double(time.elapsed()) / 1000, 0, 'f', 1) << Qt::endl;
+            ids.removeFirst();
+            QMetaObject::invokeMethod(&app, next, Qt::QueuedConnection);
+        }
+    });
+    QObject::connect(&store, &VersionStore::failed, &app, [&](const QString& id, const QString& why) {
+        out << id << ": " << why << Qt::endl;
+        app.exit(1);
+    });
+    QMetaObject::invokeMethod(&app, next, Qt::QueuedConnection);
+    return QCoreApplication::exec();
+}
+
 // Weave 1.4.1 rarely dies while it loads its first classes; starting again works.
 bool stoppedInWeaveStartup() {
     QFile log(FS::combinePaths(FS::getLunarLogsPath(), QStringLiteral("main.log")));
@@ -174,6 +240,21 @@ bool stoppedInWeaveStartup() {
         return false;
     log.seek(qMax<qint64>(0, log.size() - 64 * 1024));
     return log.readAll().contains("ClassCircularityError: java/lang/Long$LongCache");
+}
+
+// Every version but 1.8.9: the game says "running" in this note from the moment it uses the class cache until its
+// menu is up (modern/start, ClassCache), or ends with this code if the cache no longer fits its mods.
+bool stoppedInCachedStart(int code, qint64 sinceStart) {
+    constexpr int kAgain = 77;
+    if (code == kAgain)
+        return true;
+    const QDir notes(FS::combinePaths(GameVersions::lunarDirectory(), QStringLiteral("offline/multiver/cache/atw-starts")));
+    for (const QFileInfo& note : notes.entryInfoList({QStringLiteral("*.txt")}, QDir::Files)) {
+        QFile file(note.filePath());
+        if (note.lastModified().msecsTo(QDateTime::currentDateTime()) <= sinceStart && file.open(QIODevice::ReadOnly) && file.readAll().startsWith("running"))
+            return true;
+    }
+    return false;
 }
 
 // Explicit one-time transfer between the owner's machines. Consume the private
@@ -535,6 +616,10 @@ int main(int argc, char *argv[]) {
     // The game's Packs page. No window, so none of what follows.
     if (argc > 1 && qstrcmp(argv[1], "--packs") == 0)
         return PackService::run(argc, argv);
+    if (argc > 2 && (qstrcmp(argv[1], "--install") == 0 || qstrcmp(argv[1], "--remove") == 0))
+        return changeVersions(argc, argv);
+    if (argc > 2 && qstrcmp(argv[1], "--archive") == 0)
+        return ClassArchive::run(argc, argv);
     QApplication app(argc, argv);
     QApplication::setApplicationName(QStringLiteral("atw-launch"));
     QApplication::setApplicationDisplayName(QStringLiteral("ATW Client"));
@@ -734,6 +819,20 @@ int main(int argc, char *argv[]) {
                 return;
             }
         }
+        // A start from the class cache that ends before the menu goes on without it the second time.
+        if (!retried && !classic && !LaunchShow::has("quit") && launcher.exitCode() != 0 && stoppedInCachedStart(launcher.exitCode(), running.elapsed())) {
+            retried = true;
+            QFile::remove(LaunchShow::file("pid"));
+            const int code = launcher.exitCode();
+            if (launcher.launch()) {
+                logLine(QStringLiteral("[Launcher] The game stopped with code %1 while starting from its class cache; started it again.").arg(code));
+                if (shows)
+                    LaunchShow::put("pid", QByteArray::number(launcher.pid()));
+                return;
+            }
+        }
+        if (!classic)
+            ClassArchive::makeLater(version);
         gameEnded = true;
         if (!folding)
             QTimer::singleShot(lastNote(), &app, &QCoreApplication::quit);
@@ -780,6 +879,14 @@ int main(int argc, char *argv[]) {
     });
     QObject::connect(&gate, &AccountGate::cancelled, &app, &QCoreApplication::quit);
     QTimer::singleShot(0, &app, [&]() {
+        if (!GameVersions::installed(version)) {
+            logLine(QStringLiteral("[Launcher] ") + GameVersions::problem(version));
+            if (shows)
+                LaunchShow::put("stop");
+            if (NotHereDialog(version.id).exec() == QDialog::Accepted)
+                QProcess::startDetached(FS::combinePaths(FS::getPackageRoot(), QStringLiteral("atw-config")), {}, FS::getPackageRoot());
+            return app.quit();
+        }
         const QStringList missing = classic ? Atw::Core::WeaveMods::missing(Atw::Core::WeaveMods::list()) : QStringList();
         if (!missing.isEmpty()) {
             if (shows)

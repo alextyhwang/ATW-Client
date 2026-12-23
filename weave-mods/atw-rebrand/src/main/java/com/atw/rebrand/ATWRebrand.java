@@ -15,6 +15,7 @@ implements ModInitializer {
 
     public void preInit(java.lang.instrument.Instrumentation instrumentation) {
         ATWRebrand.log("Using packaged ATW Client branding.");
+        com.atw.rebrand.skin.Pictures.ahead();
     }
 
     public static void log(String message) {

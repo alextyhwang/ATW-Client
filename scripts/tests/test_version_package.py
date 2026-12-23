@@ -12,8 +12,10 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts/versions"))
+import lunarlibs
 import lunarnames
 import package
+import server
 import speedmods
 
 PIN = {"java": {"major": 21}, "fabricApi": ["0.140.0+1.21.11"]}
@@ -132,32 +134,115 @@ class SpeedMods(unittest.TestCase):
                 self.assertTrue((ROOT / f"res/mod-icons/{mod['id']}.png").is_file())
 
 
-class Menu(unittest.TestCase):
-    PAGE = '<head>\n      <script type="module" crossorigin src="/static/index.js"></script>\n</head>'
+class Libraries(unittest.TestCase):
+    CONF = """
+        # "not:a:library:1"
+        commonDependencies: [
+          "org.lwjgl:lwjgl-opus:3.3.3",
+          "org.lwjgl:lwjgl-opus:3.3.3:natives-windows",  # sound
+        ]
+        v1_20: ${modern-17} {
+          dependencies: ${commonDependencies} [
+            "a.b:c:1.0",
+            # "d:e:2"
+          ]
+        }
+        v1_21_0: { dependencies: [ "x:y:3" ] }
+    """.replace("\n        ", "\n")
 
-    def test_the_copy_has_our_script_first_and_the_original_stays(self):
-        with tempfile.TemporaryDirectory() as folder:
-            source, target, ours = Path(folder, "ui/abc"), Path(folder, "ui-atw/abc"), Path(folder, "ours")
-            (source / "assets").mkdir(parents=True)
-            ours.mkdir()
-            (source / "index.html").write_text(self.PAGE, "utf-8")
-            (source / "assets/a.png").write_bytes(b"picture")
-            (ours / "atw.js").write_text("ours", "utf-8")
-            target.mkdir(parents=True)
-            (target / "atw-state.json").write_text("left by a game", "utf-8")
-            package.link_menu(source, target, ours)
-            page = (target / "index.html").read_text("utf-8")
-            self.assertLess(page.index('<script src="/atw.js"></script>'), page.index('<script type="module"'))
-            self.assertEqual({"index.html", "atw.js", "assets"}, {p.name for p in target.iterdir()})
-            self.assertEqual({"index.html", "assets"}, {p.name for p in source.iterdir()})
-            self.assertEqual(self.PAGE, (source / "index.html").read_text("utf-8"))
+    def test_the_lists_of_lunars_bootstrap(self):
+        opus = "org/lwjgl/lwjgl-opus/3.3.3/lwjgl-opus-3.3.3"
+        self.assertEqual({"1.20": [opus + ".jar", opus + "-natives-windows.jar", "a/b/c/1.0/c-1.0.jar"], "1.21.0": ["x/y/3/y-3.jar"]}, lunarlibs.lists(self.CONF))
+        with self.assertRaises(SystemExit):
+            lunarlibs.lists(self.CONF.replace("commonDependencies: [", "others: ["))
 
-    def test_a_changed_page_is_refused(self):
+    def test_fabrics_loader_comes_from_the_code(self):
         with tempfile.TemporaryDirectory() as folder:
-            Path(folder, "ui").mkdir()
-            Path(folder, "ui/index.html").write_text("<head></head>", "utf-8")
+            genesis = Path(folder, "genesis.jar")
+            texts = b"".join(b"\x01" + struct.pack(">H", len(t)) + t for t in (b"FABRIC_LOADER", b"0.1.6", b"0.20.1", b"net.fabricmc:fabric-loader", b"4.13.1"))
+            with zipfile.ZipFile(genesis, "w") as jar:
+                jar.writestr("versions.conf", self.CONF)
+                jar.writestr("com/moonsworth/lunar/x.class", texts)
+            self.assertEqual(["x/y/3/y-3.jar", "net/fabricmc/fabric-loader/0.20.1/fabric-loader-0.20.1.jar"], lunarlibs.read(genesis, "1.21"))
+
+    def test_every_version_has_its_game_pinned(self):
+        pins, game = (json.loads((ROOT / "scripts/versions" / name).read_text("utf-8")) for name in ("versions.json", "game.json"))
+        self.assertEqual(list(pins), list(game["versions"]))
+        for name, (digest, size, shop) in game["libraries"].items():
+            self.assertTrue(package.plain(name) and re.fullmatch("[0-9a-f]{40}", digest) and size > 0 and shop in lunarlibs.SHOPS)
+
+    def test_addresses_of_lunars_files(self):
+        self.assertEqual(lunarlibs.DATA + "ab", lunarlibs.address("EXTERNAL_FILE", "hypixel/x.json", "ab"))
+        self.assertEqual(lunarlibs.WEBOSR + "ul.zip/ab", lunarlibs.address("NATIVES", "ul.zip", "ab"))
+        self.assertEqual(lunarlibs.RELEASES + "client-natives.zip/ab", lunarlibs.address("NATIVES", "client-natives.zip", "ab"))
+        self.assertEqual(lunarlibs.RELEASES + "lunar.jar/ab", lunarlibs.address("CLASS_PATH", "lunar.jar", "ab"))
+
+
+class Server(unittest.TestCase):
+    def test_named_by_their_hash_and_old_ones_stay(self):
+        with tempfile.TemporaryDirectory() as folder:
+            mods, out = Path(folder, "mods"), Path(folder, "out")
+            (mods / "packs/1.0").mkdir(parents=True)
+            for name in ("ATW-look.jar", "ATW-start.jar", "ATW-1.0.jar", "packs/1.0/A pack.zip"):
+                (mods / name).write_bytes(name.encode())
+            files = server.ours(mods, mods / "packs", ["1.0"])
+            self.assertIn("atw.js", [p.name for p in files])
+            self.assertEqual(len(files), server.put(files, out / "public"))
+            self.assertEqual({hashlib.sha256(p.read_bytes()).hexdigest() for p in files}, {p.name for p in (out / "public").iterdir()})
+            (mods / "ATW-1.0.jar").write_bytes(b"newer")
+            self.assertEqual(1, server.put(files, out / "public"))
+            self.assertEqual(len(files) + 1, len(list((out / "public").iterdir())))
             with self.assertRaises(SystemExit):
-                package.link_menu(Path(folder, "ui"), Path(folder, "copy"))
+                server.ours(mods, None, ["2.0"])
+
+    def test_the_settings_for_cloudflare_have_no_script_and_no_index(self):
+        settings = json.loads(re.sub(r"(?m)^\s*//.*$", "", server.WRANGLER))
+        self.assertEqual({"directory": "./public", "html_handling": "none", "not_found_handling": "none"}, settings["assets"])
+        self.assertNotIn("main", settings)
+        self.assertIn("immutable", server.HEADERS)
+
+
+class Lists(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.root = Path(self.folder.name)
+        self.put(package.HOME + "libraries/old.jar", b"old")
+        self.put("data/home/.lunarclient/textures/a.png", b"picture")
+
+    def put(self, name, data):
+        (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+        (self.root / name).write_bytes(data)
+        return hashlib.sha1(data).hexdigest()
+
+    def test_a_file_of_1_8_9_is_found_by_its_content(self):
+        listed = package.Files(self.root)
+        same = listed.files[listed.file("data/lunar/textures/b.png", hashlib.sha1(b"picture").hexdigest(), 7, "https://a")]
+        other = listed.files[listed.file("data/lunar/textures/c.png", hashlib.sha1(b"another").hexdigest(), 7, "https://a")]
+        self.assertEqual(("data/home/.lunarclient/textures/a.png", 4), (same[4], len(other)))
+
+    def test_one_place_has_one_content(self):
+        listed = package.Files(self.root)
+        self.assertEqual(listed.file("a/b", "ab", 1, "https://a"), listed.file("a/b", "ab", 1, "https://a"))
+        with self.assertRaises(SystemExit):
+            listed.file("a/b", "cd", 1, "https://a")
+        for name in ("../a", "/a", "a//b", "C:/a", "a\\b", "a/./b"):
+            with self.assertRaises(SystemExit):
+                listed.file(name, "ef", 1, "https://a")
+
+    def test_what_came_with_1_8_9_is_kept_also_when_the_lists_are_made_again(self):
+        old, new = package.HOME + "libraries/old.jar", package.HOME + "libraries/new.jar"
+        self.assertEqual({old}, package.Files(self.root).keep)
+        self.put("versions/files.json", json.dumps({"keep": [old]}).encode())
+        self.put("data/lunar/atw-store/have.txt", b"")
+        self.put(new, b"put there by an install")
+        self.assertEqual({old}, package.Files(self.root).keep)
+
+    def test_a_folder_changes_its_key_with_anything_in_it(self):
+        listed = package.Files(self.root)
+        first, second, script = (listed.file("", name * 40, 1, "https://a") for name in "abc")
+        keys = [listed.folders[listed.folder("x/y", *what)]["key"] for what in (([first],), ([second],), ([first, second],), ([first], 1), ([first], 0, [("s", script)]), ([first], 0, [("t", script)]))]
+        self.assertEqual(6, len(set(keys)))
 
 
 class Registry(unittest.TestCase):
