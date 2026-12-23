@@ -88,8 +88,29 @@ def look(out):
             jar.write(res / "sounds" / (name + ".ogg"), f"assets/atw/sounds/{name}.ogg")
 
 
+# The sizes of the logo pictures in Lunar's jars, and of the seasonal ones, which stay empty. The packager stops at a new one.
+LOGOS = [(16, 16), (22, 22), (24, 24), (32, 32), (63, 40), (64, 59), (64, 64), (100, 100), (128, 117), (215, 33), (216, 33), (256, 256), (300, 60), (390, 60), (430, 66), (440, 88)]
+HATS = [(64, 59), (128, 117), (256, 234)]
+
+
+def brand():
+    """The pictures for ATW's name in Lunar's menus (modern/start, Brand), drawn as for 1.8.9."""
+    from PIL import Image
+    sys.path.insert(0, str(HERE.parent / "scripts"))
+    from patch_lunar_branding import logo_png
+    res = HERE.parent / "res"
+    icon = Image.open(res / "branding/lettermark.png").convert("RGBA")
+    yield "logo/atw.svg", (res / "branding/atw.svg").read_bytes()
+    for folder, sizes in (("logo", LOGOS), ("hat", HATS)):
+        for size in sizes:
+            yield f"{folder}/{size[0]}x{size[1]}.png", logo_png(icon, size, folder == "hat")
+    for path in sorted((res / "lunar-overrides").rglob("*")):
+        if path.is_file():
+            yield "overrides/" + path.relative_to(res / "lunar-overrides").as_posix(), path.read_bytes()
+
+
 def start(options):
-    """ATW-start.jar: what scripts/versions/package.py puts into Lunar's own files, and the program that does it."""
+    """ATW-start.jar: what goes into Lunar's own files, and the program that puts it there after a download (Setup)."""
     work = Path(tempfile.mkdtemp(prefix="atw-start-"))
     try:
         tools = options.cache / "tools"
@@ -101,6 +122,8 @@ def start(options):
             for path in sorted(work.rglob("*.class")):
                 # Always the same bytes for the same source: the class cache depends on them.
                 jar.writestr(zipfile.ZipInfo(path.relative_to(work).as_posix()), path.read_bytes(), zipfile.ZIP_DEFLATED)
+            for name, data in brand():
+                jar.writestr(zipfile.ZipInfo("brand/" + name), data, zipfile.ZIP_DEFLATED)
             # The program also runs on the player's computer, where nothing but Java is sure to be there.
             for name in ("asm", "asm-tree"):
                 with zipfile.ZipFile(next(p for p in tools.glob(name + "-*.jar") if p.name[len(name) + 1].isdigit())) as library:

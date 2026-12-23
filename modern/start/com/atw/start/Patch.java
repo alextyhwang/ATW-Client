@@ -2,7 +2,6 @@ package com.atw.start;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -16,10 +15,8 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
-import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
-import java.util.zip.ZipOutputStream;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
@@ -657,18 +654,7 @@ public final class Patch implements Opcodes {
                 return;
             }
             ready.put(jar, part);
-            try (OutputStream file = Files.newOutputStream(part); ZipOutputStream to = new ZipOutputStream(new java.io.BufferedOutputStream(file, 1 << 16))) {
-                for (Enumeration<? extends ZipEntry> all = from.entries(); all.hasMoreElements();) {
-                    ZipEntry entry = all.nextElement();
-                    byte[] bytes = next.remove(entry.getName());
-                    put(to, entry, bytes != null ? bytes : from.getInputStream(entry).readAllBytes());
-                }
-                for (Map.Entry<String, byte[]> entry : next.entrySet()) {
-                    ZipEntry fresh = new ZipEntry(entry.getKey());
-                    fresh.setTime(315_619_200_000L);
-                    put(to, fresh, entry.getValue());
-                }
-            }
+            new PackedJar(jar).write(part, next);
         }
         System.out.println("Lunar changes: " + changes.stream().map(Change::name).reduce((a, b) -> a + ", " + b).orElse("") + " in " + jar.getFileName());
     }
@@ -684,22 +670,6 @@ public final class Patch implements Opcodes {
         if (change.equals("the name of the class cache")) return c.methods.stream().noneMatch(m -> calls(m, "hash") && m.name.equals("hash")) && c.methods.stream().anyMatch(m -> calls(m, "toHexString") && calls(m, "hashCode"));
         if (change.equals("the mixin stages")) return (stage(c).access & ACC_PUBLIC) != 0;
         return change.equals("the version line") && cut(c) || (change.equals("the servers Lunar adds") || change.equals("the second log file")) && c.methods.stream().anyMatch(Patch::empty);
-    }
-
-    private static void put(ZipOutputStream to, ZipEntry like, byte[] bytes) throws IOException {
-        ZipEntry entry = new ZipEntry(like.getName());
-        if (like.getTime() >= 0) entry.setTime(like.getTime());
-        entry.setMethod(like.getMethod() == ZipEntry.STORED ? ZipEntry.STORED : ZipEntry.DEFLATED);
-        if (entry.getMethod() == ZipEntry.STORED) {
-            CRC32 sum = new CRC32();
-            sum.update(bytes);
-            entry.setSize(bytes.length);
-            entry.setCompressedSize(bytes.length);
-            entry.setCrc(sum.getValue());
-        }
-        to.putNextEntry(entry);
-        to.write(bytes);
-        to.closeEntry();
     }
 
     static final class SystemError extends IOException {
