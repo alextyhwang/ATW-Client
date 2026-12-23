@@ -118,14 +118,10 @@ def link_menu(source, target, ours=MENU):
 
 
 def change_lunar(files, patcher, java, classic=None):
-    """Our calls in the package's copy of Lunar (modern/start). They need the ASM that is inside one of the changed jars.
-    For the Lunar of 1.8.9 that is only its class cache, which Weave turns off for no need."""
-    with tempfile.TemporaryDirectory() as temp:
-        library = Path(temp, "asm.jar")
-        shutil.copyfile(files / "genesis-0.1.0-SNAPSHOT-all.jar", library)
-        subprocess.run([str(java), "-cp", os.pathsep.join([str(patcher), str(library)]), "com.atw.start.Patch", str(files)], check=True)
-        if classic and classic.exists():
-            subprocess.run([str(java), "-cp", os.pathsep.join([str(patcher), str(library)]), "com.atw.start.Patch", "--classic", str(classic)], check=True)
+    """Our calls in the package's copy of Lunar (modern/start), and in that of 1.8.9."""
+    for folder in [[str(files)]] + ([["--classic", str(classic)]] if classic and classic.exists() else []):
+        if subprocess.run([str(java), "-cp", str(patcher), "com.atw.start.Patch", *folder]).returncode:
+            raise SystemExit("Lunar's files were not changed, see above")
 
 
 def main():

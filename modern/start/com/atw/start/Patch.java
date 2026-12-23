@@ -41,8 +41,11 @@ import org.objectweb.asm.tree.VarInsnNode;
  * found by what it does. A place that is missing or there twice ends the packaging with its name. Files that have
  * our calls already are left as they are.
  *
- * java -cp ATW-start.jar;ASM com.atw.start.Patch FOLDER              (Lunar's offline/multiver, every version but 1.8.9)
- * java -cp ATW-start.jar;ASM com.atw.start.Patch --classic FOLDER    (the same folder of 1.8.9)
+ * java -cp ATW-start.jar com.atw.start.Patch FOLDER              (Lunar's offline/multiver, every version but 1.8.9)
+ * java -cp ATW-start.jar com.atw.start.Patch --classic FOLDER    (the same folder of 1.8.9)
+ *
+ * Any Java from 17 on will do, so it can also run on the player's computer after a download. All versions share the
+ * three jars that change, so the folder may hold only one version. No file changes unless every place is found.
  */
 public final class Patch implements Opcodes {
     static final String CACHE = "net/fabricmc/loader/atw/ClassCache", LAMBDAS = "net/fabricmc/loader/atw/Lambdas";
@@ -63,17 +66,39 @@ public final class Patch implements Opcodes {
 
     private Patch() {}
 
-    public static void main(String[] args) throws IOException {
-        if (args[0].equals("--classic")) {
-            patch(Path.of(args[1]).resolve(GENESIS), classic(), ours(CACHE, LAMBDAS, LAMBDAS + "$About", LAMBDAS + "$Call", CLASSIC, MODELS));
-            patch(Path.of(args[1]).resolve(COMMON), common(), Map.of());
-            return;
+    public static void main(String[] args) {
+        try {
+            run(args);
+        } catch (IOException | RuntimeException failed) {
+            System.err.println(failed instanceof SystemError ? failed.getMessage() : "ATW cannot be put into Lunar's files: " + failed);
+            System.exit(1);
         }
-        Map<String, byte[]> ours = ours(CACHE, LAMBDAS, LAMBDAS + "$About", LAMBDAS + "$Call", "net/fabricmc/loader/atw/Archive");
-        Path folder = Path.of(args[0]);
-        patch(folder.resolve(GENESIS), genesis(), ours);
-        patch(folder.resolve(FABRIC), fabric(), Map.of());
-        patch(folder.resolve(LUNAR), lunar(), Map.of());
+    }
+
+    static void run(String... args) throws IOException {
+        boolean classic = args.length == 2 && args[0].equals("--classic");
+        if (!classic && args.length != 1) throw new SystemError("Usage: com.atw.start.Patch [--classic] FOLDER");
+        Path folder = Path.of(args[args.length - 1]);
+        Map<Path, Path> ready = new LinkedHashMap<>();
+        try {
+            if (classic) {
+                patch(folder.resolve(GENESIS), classic(), ours(CACHE, LAMBDAS, LAMBDAS + "$About", LAMBDAS + "$Call", CLASSIC, MODELS), ready);
+                patch(folder.resolve(COMMON), common(), Map.of(), ready);
+            } else {
+                patch(folder.resolve(GENESIS), genesis(), ours(CACHE, LAMBDAS, LAMBDAS + "$About", LAMBDAS + "$Call", "net/fabricmc/loader/atw/Archive"), ready);
+                patch(folder.resolve(FABRIC), fabric(), Map.of(), ready);
+                patch(folder.resolve(LUNAR), lunar(), Map.of(), ready);
+            }
+            // If one of these fails, the next run finishes the rest.
+            for (Map.Entry<Path, Path> jar : ready.entrySet())
+                try {
+                    Files.move(jar.getValue(), jar.getKey(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                } catch (AtomicMoveNotSupportedException other) {
+                    Files.move(jar.getValue(), jar.getKey(), StandardCopyOption.REPLACE_EXISTING);
+                }
+        } finally {
+            for (Path part : ready.values()) Files.deleteIfExists(part);
+        }
     }
 
     private static Map<String, byte[]> ours(String... names) throws IOException {
@@ -588,8 +613,9 @@ public final class Patch implements Opcodes {
         return writer.toByteArray();
     }
 
-    /** Writes the jar again only if something in it changes, and never into the old file. */
-    static boolean patch(Path jar, List<Change> changes, Map<String, byte[]> added) throws IOException {
+    /** Writes a new jar next to the old one, only if something in it changes. */
+    private static void patch(Path jar, List<Change> changes, Map<String, byte[]> added, Map<Path, Path> ready) throws IOException {
+        if (!Files.isRegularFile(jar)) throw new SystemError("Lunar's file is missing: " + jar);
         Map<String, byte[]> next = new LinkedHashMap<>();
         Path part = jar.resolveSibling(jar.getFileName() + ".part");
         try (ZipFile from = new ZipFile(jar.toFile())) {
@@ -628,8 +654,9 @@ public final class Patch implements Opcodes {
             }
             if (next.isEmpty()) {
                 System.out.println("Lunar changes: already in " + jar.getFileName());
-                return false;
+                return;
             }
+            ready.put(jar, part);
             try (OutputStream file = Files.newOutputStream(part); ZipOutputStream to = new ZipOutputStream(new java.io.BufferedOutputStream(file, 1 << 16))) {
                 for (Enumeration<? extends ZipEntry> all = from.entries(); all.hasMoreElements();) {
                     ZipEntry entry = all.nextElement();
@@ -643,13 +670,7 @@ public final class Patch implements Opcodes {
                 }
             }
         }
-        try {
-            Files.move(part, jar, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } catch (AtomicMoveNotSupportedException other) {
-            Files.move(part, jar, StandardCopyOption.REPLACE_EXISTING);
-        }
         System.out.println("Lunar changes: " + changes.stream().map(Change::name).reduce((a, b) -> a + ", " + b).orElse("") + " in " + jar.getFileName());
-        return true;
     }
 
     /** A changed class no longer says what it was found by. Only the limit is such a place. */
@@ -682,6 +703,10 @@ public final class Patch implements Opcodes {
     }
 
     static final class SystemError extends IOException {
+        SystemError(String what) {
+            super(what);
+        }
+
         SystemError(Path jar, String what) {
             super("Lunar has changed, so ATW cannot be put into " + jar.getFileName() + ": " + what);
         }

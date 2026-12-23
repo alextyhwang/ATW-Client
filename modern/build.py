@@ -101,6 +101,12 @@ def start(options):
             for path in sorted(work.rglob("*.class")):
                 # Always the same bytes for the same source: the class cache depends on them.
                 jar.writestr(zipfile.ZipInfo(path.relative_to(work).as_posix()), path.read_bytes(), zipfile.ZIP_DEFLATED)
+            # The program also runs on the player's computer, where nothing but Java is sure to be there.
+            for name in ("asm", "asm-tree"):
+                with zipfile.ZipFile(next(p for p in tools.glob(name + "-*.jar") if p.name[len(name) + 1].isdigit())) as library:
+                    for entry in sorted(library.namelist()):
+                        if entry.startswith("org/objectweb/") and entry.endswith(".class"):
+                            jar.writestr(zipfile.ZipInfo(entry), library.read(entry), zipfile.ZIP_DEFLATED)
     finally:
         shutil.rmtree(work, ignore_errors=True)
 

@@ -57,9 +57,9 @@ public final class StartPatchTest {
             boot, handle);
         jar(lunar, classes, "com/moonsworth/lunar/client/Words", "com/moonsworth/lunar/client/Listed", "com/moonsworth/lunar/client/Pinned");
         jar(fabric, classes, "com/moonsworth/fabric/Module");
-        Patch.main(new String[] {work.toString()});
+        Patch.run(work.toString());
         byte[] once = Files.readAllBytes(genesis), other = Files.readAllBytes(fabric), third = Files.readAllBytes(lunar);
-        Patch.main(new String[] {work.toString()});
+        Patch.run(work.toString());
         check(java.util.Arrays.equals(once, Files.readAllBytes(genesis)) && java.util.Arrays.equals(other, Files.readAllBytes(fabric)) && java.util.Arrays.equals(third, Files.readAllBytes(lunar)), "a second run changed a file");
         for (Path jar : List.of(genesis, fabric))
             try (var zip = new java.util.zip.ZipFile(jar.toFile())) {
@@ -99,9 +99,9 @@ public final class StartPatchTest {
         String loads = "com/moonsworth/lunar/genesis/OldLoader", emotes = "mchorse/emoticons/skin_n_bones/api/bobj/BOBJLoader";
         jar(classic, classes, "com/moonsworth/lunar/ichor/api/IchorAPI", "com/moonsworth/lunar/ichor/Stage", boot, boot + "$Version", loads, loads + "$Result");
         jar(old.resolve("lunar.jar"), classes, emotes, emotes + "$Data");
-        Patch.main(new String[] {"--classic", old.toString()});
+        Patch.run("--classic", old.toString());
         byte[] first = Files.readAllBytes(classic);
-        Patch.main(new String[] {"--classic", old.toString()});
+        Patch.run("--classic", old.toString());
         check(java.util.Arrays.equals(first, Files.readAllBytes(classic)), "a second run changed 1.8.9's jar");
         System.setProperty("ichor.prebakeClasses", "false");
         try (var loader = new java.net.URLClassLoader(new java.net.URL[] {classic.toUri().toURL()}, null)) {
@@ -117,12 +117,28 @@ public final class StartPatchTest {
             boot, handle);
         byte[] before = Files.readAllBytes(missing.resolve(genesis.getFileName()));
         try {
-            Patch.main(new String[] {missing.toString()});
+            Patch.run(missing.toString());
             check(false, "a missing place went unnoticed");
         } catch (Patch.SystemError error) {
             check(error.getMessage().contains("what the class cache keeps"), error.getMessage());
         }
         check(java.util.Arrays.equals(before, Files.readAllBytes(missing.resolve(genesis.getFileName()))), "a failed run changed the jar");
+        // The last jar is not there: the first two stay as they were too, and nothing half-made is left.
+        Path half = Files.createDirectories(work.resolve("half"));
+        jar(half.resolve(genesis.getFileName()), classes, "com/moonsworth/lunar/genesis/Deferred", "com/moonsworth/lunar/genesis/Baker", "com/moonsworth/lunar/genesis/GameLoader", "com/moonsworth/lunar/ichor/Stage", "com/moonsworth/lunar/ichor/StageLoader", "com/moonsworth/lunar/ichor/Manager", "com/moonsworth/lunar/ichor/Pipeline", "com/moonsworth/lunar/ichor/util/FileLogger", "com/moonsworth/lunar/ichor/util/Sums",
+            boot, handle);
+        jar(half.resolve(fabric.getFileName()), classes, "com/moonsworth/fabric/Module");
+        byte[] whole = Files.readAllBytes(half.resolve(genesis.getFileName()));
+        try {
+            Patch.run(half.toString());
+            check(false, "a missing jar went unnoticed");
+        } catch (Patch.SystemError error) {
+            check(error.getMessage().contains("lunar.jar"), error.getMessage());
+        }
+        check(java.util.Arrays.equals(whole, Files.readAllBytes(half.resolve(genesis.getFileName()))), "half of the jars changed");
+        try (var files = Files.list(half)) {
+            check(files.count() == 2, "a half-made jar is left");
+        }
         System.out.println("patch ok");
     }
 }
