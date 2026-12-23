@@ -15,6 +15,11 @@ public final class TerrainCache {
     /** What a tick may spend on the map in view: time and places. */
     public static final long BUDGET_NANOS = 500000;
     public static final int MOST_SAMPLES = 768;
+    /** The same while a map in view has much to catch up with, as after its first opening, so that it is whole within a second. */
+    public static final long FILL_NANOS = 2000000;
+    public static final int FILL_SAMPLES = 8192;
+    /** More places waiting than this are much. Flying brings about as many per tick as the usual samples. */
+    private static final int MUCH = 2 * MOST_SAMPLES;
     /** The same for the big map while the small one is in view. */
     public static final long PREWARM_NANOS = 125000, PREWARM_HEADROOM_NANOS = 350000;
     public static final int PREWARM_SAMPLES = 192;
@@ -29,6 +34,9 @@ public final class TerrainCache {
     private static final int CUT_ABOVE = 12, CUT_NEAR = 5, CUT_FAR = 30, ROOF = 127;
     /** From higher above the ground than this the map follows the ground instead of the feet. */
     private static final double HIGH = 40;
+
+    /** Writes to the log how each map fills: -Datw.map.trace=true. */
+    private static final boolean TRACE = Boolean.getBoolean("atw.map.trace");
 
     /** What the last tick did, for the log. */
     public static final class Work {
@@ -57,7 +65,7 @@ public final class TerrainCache {
     private boolean diorama = true, failed, needsFullUpload, moved;
     private int bottom, cutY = Ground.NONE, cutX, cutZ, roofY = Ground.NONE;
     private int centerX, centerZ, baseX, baseZ;
-    private int nearCursor, farCursor, refreshSelector, sinceArrivals, dirtyCount, relightCursor = SIZE * SIZE, stableTicks;
+    private int nearCursor, farCursor, refreshSelector, sinceArrivals, waiting, dirtyCount, relightCursor = SIZE * SIZE, stableTicks;
     private double drop, lastDrop;
 
     /** @param reach how many samples the map holds in each direction */
@@ -126,7 +134,7 @@ public final class TerrainCache {
         missing.clear();
         heights.clear();
         relightCursor = valid.length;
-        tasks.clear();
+        clearTasks();
         Arrays.fill(valid, false);
         Arrays.fill(dirty, false);
         Arrays.fill(kinds, INVALID);
@@ -161,6 +169,12 @@ public final class TerrainCache {
         work.samples = work.changed = work.uploadedPixels = work.rectangles = work.fullUploads = 0;
         prepare(currentWorld, from, x, feet, z);
         updateCutout(diorama ? indoorY : Ground.NONE);
+        // What runs beside the map in view keeps to its small share.
+        if (nanos >= BUDGET_NANOS && waiting > MUCH) {
+            nanos = Math.max(nanos, FILL_NANOS);
+            most = Math.max(most, FILL_SAMPLES);
+        }
+        int before = waiting;
         long prepared = System.nanoTime();
         work.limit = sampleLimit(most);
         sample(prepared + nanos, work.limit);
@@ -174,6 +188,7 @@ public final class TerrainCache {
         work.uploadNanos = end - sampled;
         work.totalNanos = end - start;
         work.idleTier = idleTier();
+        if (TRACE && before > 0) log.accept(String.format(java.util.Locale.ROOT, "[Map trace] %s waiting=%d samples=%d total=%.2fms upload=%.2fms", name, waiting, work.samples, work.totalNanos / 1e6, work.uploadNanos / 1e6));
     }
 
     private void prepare(Object currentWorld, Ground from, double x, double feet, double z) {
@@ -238,7 +253,7 @@ public final class TerrainCache {
         }
         if (y == roofY) return;
         roofY = y;
-        tasks.clear();
+        clearTasks();
         enqueueAll();
     }
 
@@ -282,8 +297,15 @@ public final class TerrainCache {
         }
     }
 
+    private void clearTasks() {
+        tasks.clear();
+        waiting = 0;
+    }
+
     private void enqueue(int minX, int maxX, int minZ, int maxZ) {
-        if (minX <= maxX && minZ <= maxZ) tasks.addLast(new Task(minX, maxX, minZ, maxZ));
+        if (minX > maxX || minZ > maxZ) return;
+        tasks.addLast(new Task(minX, maxX, minZ, maxZ));
+        waiting += (maxX - minX + 1) * (maxZ - minZ + 1);
     }
 
     private void moveCenter(int x, int z) {
@@ -304,7 +326,7 @@ public final class TerrainCache {
         if (dz > 0) expose(x - reach, x + reach, oldZ + reach + 1, z + reach);
         else if (dz < 0) expose(x - reach, x + reach, z - reach, oldZ - reach - 1);
         if (tasks.size() > 192) {
-            tasks.clear();
+            clearTasks();
             enqueueAll();
         }
     }
@@ -398,6 +420,7 @@ public final class TerrainCache {
         Task task = tasks.peekFirst();
         if (task != null) {
             long place = task.next();
+            waiting--;
             if (task.done) tasks.removeFirst();
             return place;
         }

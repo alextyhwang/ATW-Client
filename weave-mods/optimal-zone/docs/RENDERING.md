@@ -311,7 +311,11 @@ Rendering details:
   sample at full speed while the player moves, terrain samples change, uploads
   are pending, or queued refresh work remains; after quiet ticks they may back
   off to smaller maintenance passes and expose that state in the perf counters.
-- Keep expanded-map prewarm strictly bounded and opportunistic: it should run
+- A map in view with more than two ticks' worth of places waiting may spend up
+  to 2 ms and 8192 samples per tick until it has caught up, so the big map is
+  whole within a second of its first opening. `-Datw.map.trace=true` logs it.
+- Once the small map is whole, prewarm the big one, in every game.
+  Keep expanded-map prewarm strictly bounded and opportunistic: it should run
   only when the active terrain tick has headroom, use a much smaller sample cap
   and time budget than the visible map, and expose `prewarm*`/`expandedWarm`
   counters for A/B testing.

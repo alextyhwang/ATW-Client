@@ -275,6 +275,16 @@ class TerrainCacheTest {
         }
     }
 
+    @Test void aMapInViewIsWholeWithinASecondAndThenSparesTheTicks() {
+        ticks(20);
+        for (int i = -250; i <= 250; i += 10) assertEquals(63, height(i, i / 2), "at " + i);
+        ticks(1);
+        assertTrue(cache.work.limit <= TerrainCache.MOST_SAMPLES);
+        TerrainCache beside = TerrainCache.big(Sheet::new, text -> fail(text));
+        beside.tick(world, island, x, feet, z, Ground.NONE, TerrainCache.PREWARM_NANOS, TerrainCache.PREWARM_SAMPLES);
+        assertEquals(TerrainCache.PREWARM_SAMPLES, beside.work.limit);
+    }
+
     @Test void whatIsNotLoadedLooksDifferentFromTheVoid() {
         x = 990;
         island.empty = true;
