@@ -662,3 +662,8 @@ if(WIN32)
             VERBATIM)
     endforeach()
 endif()
+
+option(ATW_TESTS "Add the launcher's own tests (scripts/tests/tests.cmake)" OFF)
+if(ATW_TESTS)
+    include(scripts/tests/tests.cmake)
+endif()

@@ -1,5 +1,5 @@
 // Standalone test of downloading, sharing and removing Minecraft versions: src/core/versions, against a server of its own
-// on this computer and made-up files. It plays Java itself (see playJava). Windows only, because of the file rules it checks.
+// on this computer and made-up files. It plays Java itself (see playJava). On Windows and Linux.
 // Build with moc's output for the four classes and the QtNetwork/zlib toolchain:
 //   for f in versionstore versioninstaller downloads; do moc src/core/versions/$f.h -o moc_$f.cpp; done
 //   g++ -std=c++17 -Isrc scripts/tests/versionstore_test.cpp moc_*.cpp src/core/versions/{versionstore,versioninstaller,versionfiles,downloads,gameversions}.cpp
@@ -21,6 +21,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QPointer>
+#include <QProcess>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
@@ -29,7 +30,16 @@
 
 #include <functional>
 
+#ifdef Q_OS_WIN
 #include <windows.h>
+static const char* const kJava = "java.exe";
+static const char* const kGame = "javaw.exe";       // what the game's own program is made from
+static const char* const kOurs = "ATW Client.exe";
+#else
+static const char* const kJava = "java";
+static const char* const kGame = "java";
+static const char* const kOurs = "java";
+#endif
 
 static int failures = 0;
 #define CHECK(condition) \
@@ -61,7 +71,7 @@ static int playJava(const QStringList& args) {
                 put(job[1] + "/from" + QString::number(i - 3), content + " strip" + job[2].toUtf8());
                 if (content.startsWith("java")) {
                     QDir().mkpath(job[1] + "/bin");
-                    QFile::copy(args.first(), job[1] + "/bin/javaw.exe");
+                    QFile::copy(args.first(), job[1] + "/bin/" + kGame);
                 }
             }
         } else if (job[0] == "page") {
@@ -243,7 +253,7 @@ static void installsAndShares(World& world) {
     SAME(get(lunar("offline/multiver/named.jar")), QByteArray("named jar+brand"));
     SAME(get(lunar("ui-atw/page/index.html")) + get(lunar("ui-atw/page/in/atw.js")), QByteArray("ours firstatw.js"));
     SAME(get(root + "/runtime/java-9/from0"), QByteArray("java archive strip1"));
-    CHECK(QFileInfo::exists(root + "/runtime/java-9/bin/ATW Client.exe") && !QFileInfo::exists(root + "/runtime/java-9/bin/.atw-game-host.tmp.exe"));
+    CHECK(QFileInfo::exists(root + "/runtime/java-9/bin/" + kOurs) && !QFileInfo::exists(root + "/runtime/java-9/bin/.atw-game-host.tmp.exe"));
     SAME(get(root + "/data/games/2.0/resourcepacks/A pack.zip"), QByteArray("pack"));
     SAME(get(root + "/data/games/2.0/mods/speed.jar"), kSpeed);
     // What 1.8.9 has is not downloaded, and stays as it was.
@@ -409,10 +419,23 @@ static void leavesAnOpenGameAlone(World& world) {
     world.fresh();
     VersionStore store;
     SAME(install(store, "2.0"), QString());
+#ifdef Q_OS_WIN
     const HANDLE game = CreateFileW(reinterpret_cast<const wchar_t*>(lunar("offline/multiver/two.jar").utf16()), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+#else
+    // Another program that has it open, as the game has.
+    QProcess game;
+    game.setStandardInputFile(lunar("offline/multiver/two.jar"));
+    game.start("sleep", {"60"});
+    CHECK(game.waitForStarted());
+#endif
     store.remove("2.0");
     CHECK(settle(store, {"2.0"}).contains("is open") && store.state("2.0") == State::Ready);
+#ifdef Q_OS_WIN
     CloseHandle(game);
+#else
+    game.kill();
+    game.waitForFinished();
+#endif
     store.remove("2.0");
     SAME(settle(store, {"2.0"}), QString());
     CHECK(store.state("2.0") == State::Missing);
@@ -441,7 +464,7 @@ int main(int argc, char* argv[]) {
     qputenv("ATW_PATIENCE", "1500");
     put(root + "/minecraft.ico", get(app.arguments().value(1)));
     QDir().mkpath(root + "/runtime/java/bin");
-    QFile::copy(app.applicationFilePath(), root + "/runtime/java/bin/java.exe");
+    QFile::copy(app.applicationFilePath(), root + "/runtime/java/bin/" + kJava);
     QJsonArray versions;
     for (const char* id : {"2.0", "3.0"})
         versions << QJsonObject{{"id", id}, {"java", "runtime/java-9"}, {"natives", "n"}, {"ui", "page"}, {"mainClass", "Main"}, {"packFormat", 1}, {"pin", QString("pin of ") + id},
