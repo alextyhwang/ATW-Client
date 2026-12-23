@@ -13,6 +13,13 @@ set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
 option(INCLUDE_UPDATER "Include legacy notification-only update checker" OFF)
+# Linux: scripts/create_linux_package.py puts the package together, so the build only makes the two programs.
+if(UNIX AND NOT APPLE)
+    set(ATW_ONLY_PROGRAMS_DEFAULT ON)
+else()
+    set(ATW_ONLY_PROGRAMS_DEFAULT OFF)
+endif()
+option(ATW_ONLY_PROGRAMS "Compile the programs without the package around them" ${ATW_ONLY_PROGRAMS_DEFAULT})
 option(ATW_BUILD_LEGACY_TARGETS "Build legacy atw-client and atw-test-exe targets" OFF)
 
 # Never consume copied Windows payloads as Mac artifacts. Use a fresh build
@@ -38,7 +45,9 @@ else()
 endif()
 
 set(QT_COMPONENTS Core Gui Widgets Svg Network)
-
+if(UNIX AND NOT APPLE)
+    list(APPEND QT_COMPONENTS DBus)     # keyring, file window and settings of the desktop
+endif()
 
 find_package(Qt6 COMPONENTS
         ${QT_COMPONENTS}
@@ -114,6 +123,16 @@ set(ATW_CORE_SOURCES
         src/core/versions/versioninstaller.h
         src/core/versions/downloads.cpp
         src/core/versions/downloads.h
+        src/core/versions/tarball.cpp
+        src/core/versions/tarball.h
+        src/util/processes.cpp
+        src/util/processes.h
+        src/util/gamewindow.cpp
+        src/util/gamewindow.h
+        src/util/linuxdesktop.cpp
+        src/util/linuxdesktop.h
+        src/auth/keyring.cpp
+        src/auth/keyring.h
         src/util/javahost.cpp
         src/util/javahost.h
         src/core/versions/versiongroups.cpp
@@ -281,8 +300,6 @@ endif()
 
 # ------------------------- Dependencies --------------------------
 
-set(QT_COMPONENTS Core Gui Widgets Svg Network)
-
 if(INCLUDE_UPDATER)
     list(APPEND QT_COMPONENTS Network)
 endif()
@@ -367,6 +384,7 @@ if(INCLUDE_UPDATER)
     endforeach()
 endif()
 
+if(NOT ATW_ONLY_PROGRAMS)
 # ------------------------- Copy java agents and libraries -----------------------
 
 set(JAR_DEST_DIR ${CMAKE_BINARY_DIR})
@@ -494,6 +512,7 @@ if(EXISTS "${BUNDLED_LUNAR_DATA_SOURCE}")
     add_dependencies(atw-config CopyBundledLunarData)
     add_dependencies(atw-launch CopyBundledLunarData)
 endif()
+endif()
 
 # Deploy both app bundles; they share data/runtime, but each needs Qt frameworks
 # and the Cocoa platform plugin inside its own bundle. Signing/notarization is a
@@ -569,6 +588,15 @@ list(TRANSFORM QT_COMPONENTS PREPEND ${QT_VER}:: OUTPUT_VARIABLE QT_LIBS)
 foreach(ATW_TARGET IN LISTS ATW_TARGETS)
     target_link_libraries(${ATW_TARGET} atw_core ${QT_LIBS} ZLIB::ZLIB)
 endforeach()
+
+# The package carries its own Qt in lib/, next to the programs.
+if(UNIX AND NOT APPLE)
+    foreach(ATW_TARGET IN LISTS ATW_TARGETS)
+        set_target_properties(${ATW_TARGET} PROPERTIES BUILD_WITH_INSTALL_RPATH TRUE INSTALL_RPATH "$ORIGIN/lib")
+        target_link_libraries(${ATW_TARGET} ${CMAKE_DL_LIBS})
+        target_compile_options(${ATW_TARGET} PRIVATE -include "${CMAKE_SOURCE_DIR}/src/util/olderglibc.h")
+    endforeach()
+endif()
 
 if(APPLE)
     find_library(ATW_SECURITY_FRAMEWORK Security REQUIRED)

@@ -17,6 +17,7 @@
 #include "packbook.h"
 #include "packscanner.h"
 #include "packversion.h"
+#include "util/processes.h"
 
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -313,6 +314,8 @@ bool PackSelection::gameRunning(const QString& packageRoot) {
             return true;
     }
     return false;
+#elif defined(Q_OS_LINUX)
+    return Processes::runs(root, {QStringLiteral("java"), QStringLiteral("atw-launch")}, helper);
 #else
     Q_UNUSED(root);
     return false;

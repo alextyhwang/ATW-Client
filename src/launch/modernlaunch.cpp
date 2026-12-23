@@ -25,12 +25,15 @@
 #include "core/shaders/shaderfiles.h"
 #include "core/versions/gameversions.h"
 #include "util/fs.h"
+#include "util/javahost.h"
 
 #ifdef Q_OS_WIN
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
 #include <windows.h>
+#else
+#include <unistd.h>
 #endif
 
 namespace {
@@ -157,7 +160,7 @@ QString quoted(QString arg) {
 }
 
 bool OfflineLauncher::launchModern(const Account& account) {
-#ifndef Q_OS_WIN
+#if !defined(Q_OS_WIN) && !defined(Q_OS_LINUX)
     Q_UNUSED(account);
     emit error(QStringLiteral("Only Minecraft 1.8.9 starts on this system."));
     return false;
@@ -178,10 +181,7 @@ bool OfflineLauncher::launchModern(const Account& account) {
                 QFile::remove(other.filePath());
     if (problem.isEmpty())
         placeMods(version, mods, &problem);
-    const QString bin = FS::combinePaths(root, version.java, QStringLiteral("bin"));
-    QString java = FS::combinePaths(bin, QStringLiteral("ATW Client.exe"));
-    if (!QFileInfo::exists(java))
-        java = FS::combinePaths(bin, QStringLiteral("javaw.exe"));
+    const QString java = JavaHost::program(FS::combinePaths(root, version.java, QStringLiteral("bin")));
     if (problem.isEmpty() && !QFileInfo::exists(java))
         problem = QStringLiteral("Java for Minecraft %1 is missing from this package.").arg(version.id);
     if (!problem.isEmpty()) {
@@ -228,7 +228,7 @@ bool OfflineLauncher::launchModern(const Account& account) {
         args << "-Datw.show=" + showFolder;
     if (reducedMotion)
         args << QStringLiteral("-Datw.calm=true");
-    args << QStringLiteral("-cp") << classPath.join(QLatin1Char(';')) << version.mainClass
+    args << QStringLiteral("-cp") << classPath.join(QDir::listSeparator()) << version.mainClass
          << "--version" << version.id << "--launcherVersion" << "3.8.10" << "--launcherFeatureFlags" << "{}"
          << "--installationId" << installationId() << "--launchId" << QUuid::createUuid().toString(QUuid::WithoutBraces)
          << "--assetIndex" << version.assetIndex << "--gameDir" << gameDir
@@ -261,12 +261,16 @@ bool OfflineLauncher::launchModern(const Account& account) {
     QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
     for (const char* name : {"JAVA_OPTS", "_JAVA_OPTS", "JAVA_OPTIONS", "_JAVA_OPTIONS", "JAVA_TOOL_OPTIONS", "_JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JDK_JAVA_OPTIONS"})
         env.remove(QString::fromLatin1(name));
+#ifdef Q_OS_WIN
     env.insert("USERPROFILE", QDir::toNativeSeparators(home));
     env.insert("HOME", QDir::toNativeSeparators(home));
     env.insert("APPDATA", QDir::toNativeSeparators(home + "/AppData/Roaming"));
     env.insert("LOCALAPPDATA", QDir::toNativeSeparators(home + "/AppData/Local"));
     env.insert("TEMP", QDir::toNativeSeparators(temp));
     env.insert("TMP", QDir::toNativeSeparators(temp));
+#endif
+    // On Linux the game's own files go by Java's user.home above. HOME stays the player's, or a link opened from the game would start
+    // a browser without their bookmarks and sign-ins.
     // OBS and Overwolf leave capture layers that Windows loads into every Vulkan game, even with
     // both closed. OBS's hook from 2024 crashed 26.4.1 (graphics-hook64.dll), and Overwolf's layer
     // brings the same file back in. These are their own switches. Recording these versions needs
@@ -292,9 +296,12 @@ bool OfflineLauncher::launchModern(const Account& account) {
             log.write((note + QLatin1Char('\n')).toUtf8());
     log.close();
     process->setStandardErrorFile(mainLog, QIODevice::Append);
-    process->setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments* arguments) {
-        arguments->flags |= DETACHED_PROCESS;   // the game stays when the launcher closes
-    });
+    // The game stays when the launcher closes, or the terminal it came from.
+#ifdef Q_OS_WIN
+    process->setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments* arguments) { arguments->flags |= DETACHED_PROCESS; });
+#else
+    process->setChildProcessModifier([]() { setsid(); });
+#endif
     process->start();
     if (!process->waitForStarted(5000)) {
         emit error("Failed to start process: " + process->errorString());

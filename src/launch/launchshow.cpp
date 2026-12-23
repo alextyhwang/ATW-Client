@@ -29,6 +29,8 @@
 #include "launch/offlinelauncher.h"
 #include "core/look/scenes.h"
 #include "util/fs.h"
+#include "util/gamewindow.h"
+#include "util/linuxdesktop.h"
 #include "util/uisounds.h"
 
 #ifdef Q_OS_WIN
@@ -145,7 +147,7 @@ BOOL CALLBACK findGame(HWND window, LPARAM data) {
 double LaunchShow::easeOut(double x) { return bezier(.23, 1, .32, 1, x); }
 
 bool LaunchShow::supported() {
-#ifdef Q_OS_WIN
+#if defined(Q_OS_WIN) || defined(Q_OS_LINUX)
     return qgetenv("ATW_LAUNCH_SHOW") != "0";
 #else
     return false;
@@ -169,6 +171,8 @@ bool LaunchShow::reducedMotion() {
 #ifdef Q_OS_WIN
     BOOL on = TRUE;
     return SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &on, 0) && !on;
+#elif defined(Q_OS_LINUX)
+    return LinuxDesktop::reducedMotion();
 #else
     return false;
 #endif
@@ -223,11 +227,17 @@ LaunchShow::Origin LaunchShow::iconAtPointer() {
     return {icon, QRect(), QImage()};
 }
 
-LaunchShow::LaunchShow(const QRect& area, const Origin& start, const QString& gameVersion, QWidget* parent)
+LaunchShow::LaunchShow(const QRect& wanted, const Origin& start, const QString& gameVersion, QWidget* parent)
     : QWidget(parent), origin(start), gameVersion(gameVersion),
       seconds(gameVersion == QLatin1String(GameVersions::kClassic) ? QByteArray("seconds") : "seconds-" + gameVersion.toLatin1()) {
+#ifdef Q_OS_LINUX
+    layered = QGuiApplication::platformName().startsWith(QLatin1String("wayland"));
+    // Under X11 no window manager may put it in a tile or under a panel.
+    setWindowFlags(Qt::Window | Qt::FramelessWindowHint | (layered ? Qt::WindowFlags() : Qt::BypassWindowManagerHint | Qt::WindowStaysOnTopHint));
+#else
     setWindowFlags(Qt::Window | Qt::FramelessWindowHint);
-    setAttribute(Qt::WA_OpaquePaintEvent);
+#endif
+    setAttribute(layered ? Qt::WA_TranslucentBackground : Qt::WA_OpaquePaintEvent);
     setAttribute(Qt::WA_NoSystemBackground);
     setAttribute(Qt::WA_QuitOnClose, false);
     setWindowTitle(QStringLiteral("ATW Client"));
@@ -236,8 +246,9 @@ LaunchShow::LaunchShow(const QRect& area, const Origin& start, const QString& ga
 
     QScreen* screen = QGuiApplication::primaryScreen();
     dpr = screen->devicePixelRatio();
-    // A launcher on another monitor starts from the middle of the game's.
-    if (QGuiApplication::screenAt(origin.frame.center()) != screen) {
+    const QRect area = layered ? screen->geometry() : wanted;
+    // A launcher on another monitor, or at a place nobody tells, starts from the middle of the game's.
+    if (layered || QGuiApplication::screenAt(origin.frame.center()) != screen) {
         const QPoint shift = area.center() - origin.frame.center();
         origin.frame.translate(shift);
         origin.button.translate(shift);
@@ -412,13 +423,20 @@ void LaunchShow::open() {
     clock.start();
     lastWatch.start();
     shape = snapped(from);
-    setMask(QRegion(QRect(shape.x() / dpr, shape.y() / dpr, std::ceil(shape.width() / dpr), std::ceil(shape.height() / dpr))));
+    cut();
     // Layered from the start: switching it on for the fade could flash.
-    setWindowOpacity(254 / 255.);
-    show();
+    if (!layered)
+        setWindowOpacity(254 / 255.);
+    layered ? showFullScreen() : show();
     raise();
     activateWindow();
     timer->start(4);
+}
+
+// Only the picture is there, not the rest of the window.
+void LaunchShow::cut() {
+    if (!layered)
+        setMask(QRegion(QRect(int(std::floor(shape.x() / dpr)), int(std::floor(shape.y() / dpr)), int(std::ceil(shape.width() / dpr)), int(std::ceil(shape.height() / dpr)))));
 }
 
 void LaunchShow::leave() {
@@ -432,6 +450,10 @@ void LaunchShow::leave() {
     GetWindowThreadProcessId(GetForegroundWindow(), &owner);
     if (gameWindow && owner == GetCurrentProcessId())
         SetForegroundWindow(HWND(gameWindow));
+#elif defined(Q_OS_LINUX)
+    const qint64 front = GameWindow::activePid();
+    if (gameWindow && (front == 0 || front == QCoreApplication::applicationPid()))
+        GameWindow::activate(gameWindow);
 #endif
 }
 
@@ -463,15 +485,18 @@ void LaunchShow::step() {
             deleteLater();
             return;
         }
-        setWindowOpacity((1 - k) * 254 / 255.);
+        if (layered) {
+            solid = 1 - k;
+            update();
+        } else {
+            setWindowOpacity((1 - k) * 254 / 255.);
+        }
     }
     const QRect next = snapped(opening(t));
     const bool moved = next != shape;
     if (moved) {
         shape = next;
-        const QRect logical(int(std::floor(shape.x() / dpr)), int(std::floor(shape.y() / dpr)),
-                            int(std::ceil(shape.width() / dpr)), int(std::ceil(shape.height() / dpr)));
-        setMask(QRegion(logical));
+        cut();
     }
     if (lastWatch.elapsed() >= (gameWindow ? 30 : 60)) {
         lastWatch.restart();
@@ -567,6 +592,22 @@ void LaunchShow::watch() {
             AllowSetForegroundWindow(DWORD(gamePid));
         }
     }
+#elif defined(Q_OS_LINUX)
+    if (gameWindow && !GameWindow::exists(gameWindow))
+        gameWindow = 0;
+    if (gamePid && !gameWindow) {
+        gameWindow = GameWindow::find(gamePid);
+        if (gameWindow) {
+            const qint64 front = GameWindow::activePid();
+            if (front == 0 || front == QCoreApplication::applicationPid())
+                GameWindow::activate(gameWindow);
+            if (!taken) {
+                message = QStringLiteral("Loading the game");
+                shownProgress = -1;
+            }
+        }
+    }
+#endif
     if (!gameWindow && !taken) {
         QFile doing(file("doing"));
         QString words = doing.open(QIODevice::ReadOnly) ? QString::fromUtf8(doing.readAll()) : QString();
@@ -578,6 +619,7 @@ void LaunchShow::watch() {
             shownProgress = -1;
         }
     }
+#ifdef Q_OS_WIN
     if (gameWindow) {
         // A window of the size we drew for: sit exactly on its picture.
         RECT inside{};
@@ -598,6 +640,9 @@ void LaunchShow::watch() {
             }
         }
     }
+#elif defined(Q_OS_LINUX)
+    if (gameWindow && !layered && clock.elapsed() > 1700)
+        follow(GameWindow::area(gameWindow));
 #endif
     keepOrder();
     QFile at(file("at"));
@@ -625,6 +670,21 @@ void LaunchShow::watch() {
     }
 }
 
+// Linux: the window manager decides where the game's window is, and in a tiling one how large. This goes where it is; over one of
+// another size the game's own loading screen takes over as soon as there is one. A full-screen game starts small and grows later.
+void LaunchShow::follow(const QRect& inside) {
+    if (inside.isEmpty() || game.size() == (QSizeF(QGuiApplication::primaryScreen()->size()) * dpr).toSize())
+        return;
+    if (inside.size() != game.size()) {
+        if (taken)
+            leave();
+        return;
+    }
+    const QPointF mine = QPointF(mapToGlobal(QPoint())) * dpr + game.topLeft();
+    if (inside.topLeft() != mine.toPoint())
+        move(pos() + ((inside.topLeft() - mine) / dpr).toPoint());
+}
+
 // Above the game while the player waits for it, below whatever they switched to.
 void LaunchShow::keepOrder() {
 #ifdef Q_OS_WIN
@@ -644,6 +704,22 @@ void LaunchShow::keepOrder() {
         elsewhere.start();
     if (elsewhere.elapsed() > 300 && GetWindowLongW(self, GWL_EXSTYLE) & WS_EX_TOPMOST)
         SetWindowPos(self, front, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+#elif defined(Q_OS_LINUX)
+    if (!gameWindow || layered || leaving.isValid())
+        return;
+    const qint64 front = GameWindow::activePid();
+    if (front == 0 || front == gamePid || front == QCoreApplication::applicationPid()) {
+        elsewhere.invalidate();
+        if (!isVisible())
+            show();
+        raise();
+        return;
+    }
+    // Nothing goes below a window the window manager does not know, so it is gone while the player does something else.
+    if (!elsewhere.isValid())
+        elsewhere.start();
+    if (elsewhere.elapsed() > 300 && isVisible())
+        hide();
 #endif
 }
 
@@ -652,6 +728,12 @@ void LaunchShow::keepOrder() {
 void LaunchShow::paintEvent(QPaintEvent* event) {
     QPainter painter(this);
     painter.scale(1 / dpr, 1 / dpr);
+    if (layered) {
+        painter.setCompositionMode(QPainter::CompositionMode_Clear);
+        painter.fillRect(QRectF(0, 0, width() * dpr, height() * dpr), Qt::transparent);
+        painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
+        painter.setClipRect(shape);
+    }
     const double t = clock.isValid() ? clock.elapsed() : 0;
     if (art.home.isNull() && (t > 100 || pending.wait_for(std::chrono::seconds(0)) == std::future_status::ready)) {
         art = pending.get();
@@ -666,6 +748,10 @@ void LaunchShow::paintEvent(QPaintEvent* event) {
         paintLoading(painter, t);
     }
     paintBlocks(painter, t);
+    if (layered && solid < 1) {
+        painter.setCompositionMode(QPainter::CompositionMode_DestinationIn);
+        painter.fillRect(shape, QColor(0, 0, 0, qRound(255 * solid)));
+    }
 }
 
 // The launcher's own rows fade out from the bottom up while its window grows. The picture in its header

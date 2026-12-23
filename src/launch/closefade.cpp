@@ -5,6 +5,7 @@
 #include "closefade.h"
 
 #include <QCloseEvent>
+#include <QGuiApplication>
 #include <QPainter>
 #include <QTimer>
 
@@ -12,6 +13,7 @@
 #include <cmath>
 
 #include "launch/launchshow.h"
+#include "util/gamewindow.h"
 
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -71,6 +73,8 @@ quintptr CloseFade::find(qint64 pid) {
         return FALSE;
     }, LPARAM(&search));
     return quintptr(search.found);
+#elif defined(Q_OS_LINUX)
+    return GameWindow::find(pid);
 #else
     Q_UNUSED(pid);
     return 0;
@@ -79,8 +83,13 @@ quintptr CloseFade::find(qint64 pid) {
 
 CloseFade::CloseFade(quintptr gameWindow, quintptr launcherWindow, QWidget* parent)
     : QWidget(parent), game(gameWindow), launcher(launcherWindow), timer(new QTimer(this)) {
+#ifdef Q_OS_LINUX
+    setWindowFlags(Qt::Window | Qt::FramelessWindowHint | Qt::BypassWindowManagerHint | Qt::WindowStaysOnTopHint);
+    setAttribute(Qt::WA_TranslucentBackground);
+#else
     setWindowFlags(Qt::Window | Qt::FramelessWindowHint);
     setAttribute(Qt::WA_OpaquePaintEvent);
+#endif
     setAttribute(Qt::WA_NoSystemBackground);
     setAttribute(Qt::WA_QuitOnClose, false);
     setAttribute(Qt::WA_ShowWithoutActivating);
@@ -106,6 +115,22 @@ bool CloseFade::start() {
     repaint();
     timer->start(4);
     return true;
+#elif defined(Q_OS_LINUX)
+    // Without somebody to put the layers together it would be black around the picture.
+    if (QGuiApplication::platformName() != QLatin1String("xcb") || !GameWindow::composited())
+        return false;
+    const QRect there = GameWindow::area(game);
+    picture = GameWindow::picture(game);
+    if (picture.isNull())
+        return false;
+    place = picture.rect();
+    const qreal dpr = devicePixelRatioF();
+    setGeometry(QRectF(there.x() / dpr, there.y() / dpr, there.width() / dpr, there.height() / dpr).toAlignedRect());
+    show();
+    raise();
+    repaint();
+    timer->start(4);
+    return true;
 #else
     return false;
 #endif
@@ -118,7 +143,8 @@ void CloseFade::setAlpha(double opacity) {
     SetWindowLongPtrW(self, GWL_EXSTYLE, GetWindowLongPtrW(self, GWL_EXSTYLE) | WS_EX_LAYERED);
     SetLayeredWindowAttributes(self, RGB(kHole.red(), kHole.green(), kHole.blue()), BYTE(qRound(std::clamp(opacity, 0., 1.) * 254)), LWA_ALPHA | LWA_COLORKEY);
 #else
-    setWindowOpacity(opacity);
+    alpha = std::clamp(opacity, 0., 1.);
+    update();
 #endif
 }
 
@@ -140,6 +166,16 @@ void CloseFade::step() {
             SetWindowPos(HWND(game), nullptr, -32000, -32000, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
         if (launcher)
             SetForegroundWindow(HWND(launcher));
+        return;
+    }
+#elif defined(Q_OS_LINUX)
+    if (!hidden) {
+        if (time < 30)
+            return;
+        hidden = true;
+        time = 0;
+        GameWindow::hide(game);
+        GameWindow::activate(launcher);
         return;
     }
 #endif
@@ -170,7 +206,14 @@ void CloseFade::paintEvent(QPaintEvent*) {
     painter.scale(1 / dpr, 1 / dpr);
     painter.setCompositionMode(QPainter::CompositionMode_Source);
     for (const QRect& edge : QRegion(picture.rect()).subtracted(place))
+#ifdef Q_OS_LINUX
+        painter.fillRect(edge, Qt::transparent);
+    painter.setOpacity(alpha);
+    painter.fillRect(place, Qt::transparent);
+    painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
+#else
         painter.fillRect(edge, kHole);
+#endif
     painter.setRenderHint(QPainter::SmoothPixmapTransform, place != picture.rect());
     painter.drawImage(place, picture);
 }

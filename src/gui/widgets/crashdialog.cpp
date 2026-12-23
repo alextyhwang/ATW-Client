@@ -91,5 +91,8 @@ void CrashDialog::showEvent(QShowEvent* event) {
     const HWND window = HWND(winId());
     for (const HWND place : {HWND_TOPMOST, HWND_NOTOPMOST})
         SetWindowPos(window, place, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+#else
+    raise();
+    activateWindow();
 #endif
 }

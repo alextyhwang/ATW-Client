@@ -33,6 +33,7 @@
 #include "core/shaders/shaderfiles.h"
 #include "core/versions/gameversions.h"
 #include "util/fs.h"
+#include "util/gamewindow.h"
 #include "util/utils.h"
 #include "util/nativeinspection.h"
 
@@ -42,6 +43,8 @@
 #endif
 #include <windows.h>
 #include "rendercore_win.h"
+#else
+#include <unistd.h>
 #endif
 
 // The app icon in the chosen accent, or the default when the package lacks it.
@@ -253,8 +256,8 @@ static QSize fitGameWindow(int width, int height) {
     if (!screen)
         return {width, height};
     const QRect available = screen->availableGeometry();
-#ifdef Q_OS_WIN
-    // Java runs DPI-aware on Windows, so the game sizes its window in pixels.
+#ifndef Q_OS_MACOS
+    // Java runs DPI-aware on Windows, so the game sizes its window in pixels. X11 only knows pixels.
     const qreal scale = screen->devicePixelRatio();
 #else
     // macOS sizes windows in points, like Qt.
@@ -932,7 +935,7 @@ bool OfflineLauncher::launch() {
     env.insert("HOME", FS::combinePaths(FS::getPackageRoot(), QStringLiteral("data/home")));
     env.insert("TMPDIR", FS::combinePaths(FS::getPackageRoot(), QStringLiteral("data/tmp")) + QLatin1Char('/'));
 #endif
-#ifdef ATW_PACKAGE_MODE
+#if defined(ATW_PACKAGE_MODE) && !defined(Q_OS_LINUX)    // see launchModern()
     env.insert("USERPROFILE", QDir::toNativeSeparators(portableHome));
     env.insert("HOME", QDir::toNativeSeparators(portableHome));
     env.insert("APPDATA", QDir::toNativeSeparators(portableHome + "/AppData/Roaming"));
@@ -957,6 +960,8 @@ bool OfflineLauncher::launch() {
     process->setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments* args) {
         args->flags |= 0x00000008; // DETACHED_PROCESS - game continues when launcher closes
     });
+#elif defined(Q_OS_LINUX)
+    process->setChildProcessModifier([]() { setsid(); });
 #endif
 
     process->start();
@@ -986,7 +991,7 @@ bool OfflineLauncher::launch() {
 }
 
 QString OfflineLauncher::findJavaExecutable(const QString& gameVersion) {
-#if defined(Q_OS_MACOS) || (defined(Q_OS_WIN) && defined(ATW_PACKAGE_MODE))
+#if defined(Q_OS_MACOS) || defined(ATW_PACKAGE_MODE)
     Q_UNUSED(gameVersion);
     // Packaged builds use their own Java 17 when no custom path is selected.
     return resolveJavaExecutable(FS::combinePaths(FS::getPackageRoot(), QStringLiteral("runtime/java")));
@@ -1225,6 +1230,29 @@ void OfflineLauncher::scheduleMinecraftWindowIcon(qint64 pid) {
         // Follow a color change made while the game is open.
         context->loadIcons(AccentSetting::current());
         applyMinecraftWindowBranding(context);
+    });
+    timer->start();
+#elif defined(Q_OS_LINUX)
+    if (pid <= 0 || !process)
+        return;
+    struct Shown { quintptr window = 0; QString accent; };
+    auto* timer = new QTimer(process);      // ends with the game
+    timer->setInterval(1000);
+    connect(timer, &QTimer::timeout, timer, [pid, title = QStringLiteral("ATW Client %1").arg(config.gameVersion), shown = Shown()]() mutable {
+        const quintptr window = GameWindow::find(pid);
+        if (!window)
+            return;
+        // The game names its window again and again. Its picture only changes with the accent.
+        const QString accent = AccentSetting::current();
+        QVector<QImage> icons;
+        if (window != shown.window || accent != shown.accent) {
+            const QImage picture(gameIconPath(QStringLiteral("png"), QStringLiteral("branding/atw.png")));
+            for (const int size : {32, 64, 128})
+                if (!picture.isNull())
+                    icons << picture.scaled(size, size, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+            shown = {window, accent};
+        }
+        GameWindow::brand(window, title, icons);
     });
     timer->start();
 #else

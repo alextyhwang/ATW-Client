@@ -21,6 +21,7 @@
 
 #include <algorithm>
 
+#include "auth/keyring.h"
 #include "util/fs.h"
 
 #ifdef Q_OS_WIN
@@ -119,6 +120,10 @@ bool writeJsonFile(const QString& path, const QJsonObject& object, QString* erro
     QDir().mkpath(QFileInfo(path).absolutePath());
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly)
+#ifdef Q_OS_LINUX
+            // Everything written here belongs to the player alone, above all the game's token.
+            || !file.setPermissions(QFile::ReadOwner | QFile::WriteOwner)
+#endif
             || file.write(QJsonDocument(object).toJson()) < 0
             || !file.commit()) {
         if (error)
@@ -522,8 +527,20 @@ QJsonObject AccountStore::lunarAccountEntry(const SavedAccount& saved) {
         {"username", account.name}};
 }
 
+QString AccountStore::rememberedWhere() {
+#if defined(Q_OS_WIN)
+    return QStringLiteral("Kept for your Windows account only. Turn this off on a shared PC.");
+#elif defined(Q_OS_LINUX)
+    return Keyring::place() == Keyring::Place::Desktop
+        ? QStringLiteral("Sealed with a key in your desktop's keyring. Turn this off on a shared PC.")
+        : QStringLiteral("Your desktop has no keyring, so the key is in a file only you can read. Turn this off on a shared PC.");
+#else
+    return {};
+#endif
+}
+
 bool AccountStore::canRememberPassword() {
-#ifdef Q_OS_WIN
+#if defined(Q_OS_WIN) || defined(Q_OS_LINUX)
     return true;
 #else
     return false;
@@ -547,6 +564,11 @@ bool AccountStore::rememberPassword(const QString& localId, const QString& passw
         log(QStringLiteral("The master password could not be kept on this PC: ") + error);
         return false;
     }
+#ifdef Q_OS_LINUX
+    log(Keyring::place() == Keyring::Place::Desktop
+            ? QStringLiteral("The master password is remembered. Its key is in the desktop's keyring.")
+            : QStringLiteral("The master password is remembered. There is no keyring, so its key is in a file only this user can read."));
+#endif
     return true;
 }
 
@@ -698,8 +720,42 @@ QByteArray AccountStore::unprotect(const QByteArray& encrypted, QString* error, 
     CFRelease(value);
     return plaintext;
 }
+#elif defined(Q_OS_LINUX)
+// Sealed the same way as account.dat, but with a random key of this computer in place of the master password.
+QByteArray AccountStore::protect(const QByteArray& plain, QString* error) {
+    if (error)
+        error->clear();
+    const QByteArray key = plain.isEmpty() ? QByteArray() : Keyring::key(true, error);
+    if (key.isEmpty())
+        return {};
+    const QByteArray salt = randomBytes(saltBytes), nonce = randomBytes(nonceBytes);
+    const PasswordKeys keys = deriveKeys(QString::fromLatin1(key.toHex()), salt, 1);     // a random key needs no stretching
+    const QByteArray secret = applyKeystream(plain, keys.encryption, nonce);
+    return salt + nonce + authenticationTag(keys.authentication, QString::fromLatin1(entropy), salt, nonce, secret) + secret;
+}
+
+QByteArray AccountStore::unprotect(const QByteArray& encrypted, QString* error, bool* unavailable) {
+    if (error)
+        error->clear();
+    if (unavailable)
+        *unavailable = false;
+    constexpr int head = saltBytes + nonceBytes + 32;
+    if (encrypted.size() <= head)
+        return {};
+    const QByteArray key = Keyring::key(false, error);
+    if (key.isEmpty()) {
+        if (unavailable)
+            *unavailable = true;
+        return {};
+    }
+    const QByteArray salt = encrypted.left(saltBytes), nonce = encrypted.mid(saltBytes, nonceBytes), secret = encrypted.mid(head);
+    const PasswordKeys keys = deriveKeys(QString::fromLatin1(key.toHex()), salt, 1);
+    if (!sameBytes(encrypted.mid(saltBytes + nonceBytes, 32), authenticationTag(keys.authentication, QString::fromLatin1(entropy), salt, nonce, secret)))
+        return {};
+    return applyKeystream(secret, keys.encryption, nonce);
+}
 #else
-// No OS-backed secret store is wired up outside Windows or macOS.
+// No OS-backed secret store is wired up on other systems.
 QByteArray AccountStore::protect(const QByteArray&, QString* error) {
     if (error)
         *error = QStringLiteral("No operating-system secret store is available.");

@@ -43,6 +43,9 @@
 #include "launch/speedmods.h"
 #include "gui/widgets/setupdialog.h"
 #include "util/fs.h"
+#include "util/gamewindow.h"
+#include "util/linuxdesktop.h"
+#include "util/processes.h"
 #include "util/uisounds.h"
 
 #include <functional>
@@ -52,6 +55,8 @@
 #include <io.h>
 #include <windows.h>
 #include <userenv.h>
+#else
+#include <csignal>
 #endif
 
 namespace {
@@ -84,13 +89,18 @@ int runShow(QApplication& app, const Config& config, const QRect& icon, qint64 o
     });
     timer->start(250);
 #else
-    Q_UNUSED(owner);
+    auto* timer = new QTimer(show);
+    QObject::connect(timer, &QTimer::timeout, show, [show, owner]() {
+        if (::kill(pid_t(owner), 0) != 0)
+            show->leave();
+    });
+    timer->start(250);
 #endif
     return QApplication::exec();
 }
 
 // The game has its user folder in the package, and what it starts inherits that. A browser or
-// the system's file window needs the player's own.
+// the system's file window needs the player's own. On Linux the game leaves it alone.
 void leaveGameEnvironment() {
 #ifdef Q_OS_WIN
     const QString home = QDir::fromNativeSeparators(qEnvironmentVariable("USERPROFILE"));
@@ -127,6 +137,11 @@ void placeOverGame(QWidget& owner, const QSize& usual = QSize()) {
         for (const QScreen* each : QGuiApplication::screens())
             if (each->geometry().topLeft() == QPoint(monitor.rcMonitor.left, monitor.rcMonitor.top))
                 screen = each->geometry();
+#elif defined(Q_OS_LINUX)
+    const QPoint game = GameWindow::area(GameWindow::active()).center();
+    for (const QScreen* each : QGuiApplication::screens())
+        if (QRectF(each->geometry().topLeft(), QSizeF(each->geometry().size()) * each->devicePixelRatio()).contains(game))
+            screen = each->geometry();
 #endif
     owner.setGeometry(QRect(screen.center() - QPoint(qMin(usual.width(), screen.width()), qMin(usual.height(), screen.height())) / 2, QSize(1, 1)));
     owner.setWindowOpacity(0);
@@ -266,7 +281,7 @@ int importAccount(QApplication& app, const QString& path) {
     const auto publicAccess = QFileDevice::ReadGroup | QFileDevice::WriteGroup
         | QFileDevice::ReadOther | QFileDevice::WriteOther;
     if (!info.isFile() || info.isSymLink()
-#ifdef Q_OS_MACOS
+#ifndef Q_OS_WIN
             || (info.permissions() & publicAccess)
 #endif
     ) {
@@ -376,11 +391,11 @@ int runAuthSelfTest(QApplication& app, const QString& clientId) {
 
     const QByteArray probe("atw-dpapi-probe");
     const QByteArray sealed = AccountStore::protect(probe);
-    check(!sealed.isEmpty() && sealed != probe && AccountStore::unprotect(sealed) == probe, "DPAPI round trip");
+    check(!sealed.isEmpty() && sealed != probe && AccountStore::unprotect(sealed) == probe, "sealing round trip");
     QByteArray tampered = sealed;
     if (!tampered.isEmpty())
         tampered[tampered.size() / 2] = char(tampered[tampered.size() / 2] ^ 0x5A);
-    check(AccountStore::unprotect(tampered).isEmpty(), "DPAPI rejects damaged data");
+    check(AccountStore::unprotect(tampered).isEmpty(), "sealing rejects damaged data");
     check(QDateTime::fromString(QStringLiteral("2026-10-06T12:30:00.123456789Z"), Qt::ISODateWithMs).isValid(),
           "Lunar nanosecond expiry parses");
 
@@ -624,7 +639,13 @@ int main(int argc, char *argv[]) {
         return changeVersions(argc, argv);
     if (argc > 2 && qstrcmp(argv[1], "--archive") == 0)
         return ClassArchive::run(argc, argv);
+#ifdef Q_OS_LINUX
+    LinuxDesktop::beforeApplication();
+#endif
     QApplication app(argc, argv);
+#ifdef Q_OS_LINUX
+    LinuxDesktop::afterApplication();
+#endif
     QApplication::setApplicationName(QStringLiteral("atw-launch"));
     QApplication::setApplicationDisplayName(QStringLiteral("ATW Client"));
     QApplication::setWindowIcon(AtwTheme::appIcon());
@@ -768,6 +789,8 @@ int main(int argc, char *argv[]) {
     auto launcherOpen = [&]() {
 #ifdef Q_OS_WIN
         return fromLauncher && IsWindow(HWND(quintptr(parser.value(windowOption).toULongLong())));
+#elif defined(Q_OS_LINUX)
+        return fromLauncher && Processes::runs(FS::getPackageRoot(), {QStringLiteral("atw-config")});
 #else
         return fromLauncher;
 #endif
@@ -898,7 +921,7 @@ int main(int argc, char *argv[]) {
         });
     });
 
-#ifdef Q_OS_WIN
+#ifndef Q_OS_MACOS
     // The game asked to end, by Quit, Alt+F4 or its X.
     QFileSystemWatcher watcher;
     if (shows) {
@@ -909,13 +932,19 @@ int main(int argc, char *argv[]) {
         QObject::connect(&watcher, &QFileSystemWatcher::directoryChanged, &app, [&, window]() {
             if (sinceClosing.isValid() || !LaunchShow::has("quit"))
                 return;
+#ifdef Q_OS_WIN
             HWND target = HWND(window);
             if (!window || !IsWindow(target) || !IsWindowVisible(target) || IsIconic(target))
                 target = nullptr;
+#else
+            const quintptr target = QGuiApplication::platformName() == QLatin1String("xcb") && GameWindow::exists(window) ? window : 0;
+#endif
             const quintptr game = CloseFade::find(launcher.pid());
             if (game) {
+#ifdef Q_OS_WIN
                 if (target)
                     SetWindowPos(target, HWND(game), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+#endif
                 folding = new CloseFade(game, quintptr(target));
                 QObject::connect(folding, &CloseFade::finished, &app, [&]() {
                     folding = nullptr;

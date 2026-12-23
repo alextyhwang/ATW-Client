@@ -34,6 +34,11 @@
 #endif
 #include <windows.h>
 #include <mmsystem.h>
+#elif defined(Q_OS_LINUX)
+#include <QLibrary>
+#endif
+#if defined(Q_OS_WIN) || defined(Q_OS_LINUX)
+#define ATW_HAS_SOUNDS
 #endif
 
 #define STB_VORBIS_NO_STDIO
@@ -73,7 +78,7 @@ Mixer& mixer() {
     return instance;
 }
 
-#ifdef Q_OS_WIN
+#ifdef ATW_HAS_SOUNDS
 // Adds every voice to one block. Returns false when nothing is left to play.
 bool mix(Mixer& m, std::vector<float>& out) {
     std::fill(out.begin(), out.end(), 0.f);
@@ -113,6 +118,90 @@ bool mix(Mixer& m, std::vector<float>& out) {
     return !m.voices.empty();
 }
 
+short level(float sum) { return short(32000 * std::tanh(sum)); }
+#endif
+
+#ifdef Q_OS_LINUX
+// PulseAudio, which PipeWire answers for as well, or else ALSA. Whichever is there is loaded when the first sound plays.
+class Output {
+public:
+    Output() {
+        struct { int format; unsigned rate; unsigned char channels; } spec{3, unsigned(kRate), 2};         // 16 bit, little endian
+        struct { unsigned most, length, before, least, record; } buffer{~0u, unsigned(kBlock * kBlocks * 4), unsigned(kBlock * 4), unsigned(kBlock * 4), ~0u};
+        QLibrary pulse(QStringLiteral("pulse-simple"), 0), alsa(QStringLiteral("asound"), 2);
+        pulse.setLoadHints(QLibrary::PreventUnloadHint);
+        alsa.setLoadHints(QLibrary::PreventUnloadHint);
+        if (pulse.load()) {
+            using Open = void* (*)(const char*, const char*, int, const char*, const char*, const void*, const void*, const void*, int*);
+            const auto open = reinterpret_cast<Open>(pulse.resolve("pa_simple_new"));
+            pulseWrite = reinterpret_cast<decltype(pulseWrite)>(pulse.resolve("pa_simple_write"));
+            closeIt = reinterpret_cast<decltype(closeIt)>(pulse.resolve("pa_simple_free"));
+            int error = 0;
+            if (open && pulseWrite && closeIt && (device = open(nullptr, "ATW Client", 1, nullptr, "Sounds", &spec, nullptr, &buffer, &error)))
+                return;
+        }
+        pulseWrite = nullptr;
+        if (alsa.load()) {
+            const auto open = reinterpret_cast<int (*)(void**, const char*, int, int)>(alsa.resolve("snd_pcm_open"));
+            const auto set = reinterpret_cast<int (*)(void*, int, int, unsigned, unsigned, int, unsigned)>(alsa.resolve("snd_pcm_set_params"));
+            alsaWrite = reinterpret_cast<decltype(alsaWrite)>(alsa.resolve("snd_pcm_writei"));
+            recover = reinterpret_cast<decltype(recover)>(alsa.resolve("snd_pcm_recover"));
+            closeIt = reinterpret_cast<decltype(closeIt)>(alsa.resolve("snd_pcm_close"));
+            if (open && set && alsaWrite && recover && closeIt && open(&device, "default", 0, 0) >= 0 && set(device, 2, 3, 2, unsigned(kRate), 1, 50000) < 0) {
+                closeIt(device);
+                device = nullptr;
+            }
+        }
+    }
+    ~Output() {
+        if (device)
+            closeIt(device);
+    }
+    bool good() const { return device != nullptr; }
+    // Waits until there is room.
+    bool write(const std::vector<short>& block) {
+        if (pulseWrite)
+            return pulseWrite(device, block.data(), block.size() * sizeof(short), nullptr) >= 0;
+        const long done = alsaWrite(device, block.data(), kBlock);
+        return done >= 0 || recover(device, int(done), 1) >= 0;
+    }
+
+private:
+    void* device = nullptr;
+    int (*pulseWrite)(void*, const void*, size_t, int*) = nullptr;
+    long (*alsaWrite)(void*, const void*, unsigned long) = nullptr;
+    int (*recover)(void*, int, int) = nullptr;
+    int (*closeIt)(void*) = nullptr;
+};
+
+void run() {
+    Mixer& m = mixer();
+    std::vector<float> sum(kBlock * 2);
+    std::vector<short> pcm(kBlock * 2);
+    for (;;) {
+        {
+            std::unique_lock<std::mutex> lock(m.mutex);
+            m.wake.wait(lock, [&m]() { return m.decoded && !m.voices.empty(); });
+        }
+        Output output;
+        bool good = output.good();
+        for (int silent = 0; good && silent < kRate / kBlock;) {
+            {
+                std::lock_guard<std::mutex> lock(m.mutex);
+                silent = mix(m, sum) ? 0 : silent + 1;
+            }
+            std::transform(sum.begin(), sum.end(), pcm.begin(), level);
+            good = output.write(pcm);
+        }
+        if (!output.good()) {
+            std::lock_guard<std::mutex> lock(m.mutex);
+            m.voices.clear();
+        }
+    }
+}
+#endif
+
+#ifdef Q_OS_WIN
 // One output for everything. It closes again after a second of silence.
 void run() {
     Mixer& m = mixer();
@@ -151,7 +240,7 @@ void run() {
                     silent = mix(m, sum) ? 0 : silent + 1;
                 }
                 for (size_t k = 0; k < sum.size(); ++k)
-                    pcm[i][k] = short(32000 * std::tanh(sum[k]));
+                    pcm[i][k] = level(sum[k]);
                 headers[i].dwFlags &= ~DWORD(WHDR_DONE);
                 lost = waveOutWrite(device, &headers[i], sizeof(WAVEHDR)) != MMSYSERR_NOERROR;
             }
@@ -167,7 +256,7 @@ void run() {
 #endif
 
 void start(const char* name, int delayMs = 0, float gain = 1, float side = 0, double step = 1, bool loop = false, int fadeInMs = 0) {
-#ifdef Q_OS_WIN
+#ifdef ATW_HAS_SOUNDS
     if (!AccentSetting::sounds())
         return;
     Mixer& m = mixer();
@@ -219,7 +308,7 @@ protected:
 
 namespace {
 void decode(std::vector<const char*> names) {
-#ifdef Q_OS_WIN
+#ifdef ATW_HAS_SOUNDS
     std::thread([names]() {
         std::map<std::string, std::vector<float>> found;
         for (const char* name : names) {

@@ -34,9 +34,9 @@ public:
         QImage scene = {};      // the picture in its header
     };
 
-    // Windows only; elsewhere the game starts as it always has.
+    // Windows and Linux; on the Mac the game starts as it always has.
     static bool supported();
-    // Windows' "Animation effects" switch.
+    // The system's switch for less animation.
     static bool reducedMotion();
     // The curve for things arriving or leaving, from docs/UI_DESIGN.md.
     static double easeOut(double x);
@@ -57,7 +57,7 @@ public:
     // A small square at the pointer, for a start from the desktop or taskbar.
     static Origin iconAtPointer();
 
-    // The game's window, by its class: LWJGL 2 of 1.8.9, GLFW since 1.13, SDL since 26.3.
+    // Windows: the game's window, by its class: LWJGL 2 of 1.8.9, GLFW since 1.13, SDL since 26.3.
     static bool isGame(quintptr window);
 
     LaunchShow(const QRect& game, const Origin& origin, const QString& gameVersion, QWidget* parent = nullptr);
@@ -93,7 +93,9 @@ private:
     void step();
     void watch();
     void sing();
+    void follow(const QRect& inside);
     void keepOrder();
+    void cut();
     QRectF opening(double t) const;
     void paintLauncher(QPainter& painter, double t);
     void paintWorld(QPainter& painter, double t, const QRegion& dirty);
@@ -110,6 +112,9 @@ private:
     qreal dpr = 1;
     float s = 1;            // real pixels per design pixel (1440 x 810)
     bool icon = false, calm = false, announced = false, taken = false, ready = false;
+    // Wayland neither places nor cuts a window, so there it fills the screen and is clear around the picture.
+    bool layered = false;
+    double solid = 1;       // of a layered window, while it fades
 
     QVector<Block> source, target;
     QVector<Move> moves;

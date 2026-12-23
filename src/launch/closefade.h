@@ -1,6 +1,6 @@
 //
 // The game leaving: its last picture gets slightly smaller and fades, with the launcher or
-// the desktop behind it. One motion, the same from every screen. Windows only.
+// the desktop behind it. One motion, the same from every screen. Windows, and Linux under X11.
 //
 
 #ifndef ATW_LAUNCH_CLOSEFADE_H
@@ -38,6 +38,7 @@ private:
     quintptr game, launcher;
     QImage picture;
     QRect place;        // the picture now, in real pixels
+    double alpha = 1;   // Linux: how much of it is there
     double time = 0;    // so far, with no jump over a slow frame
     bool hidden = false;
     QElapsedTimer last;

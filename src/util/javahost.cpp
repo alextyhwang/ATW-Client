@@ -3,6 +3,7 @@
 #include <QByteArray>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QVector>
 #include <QtEndian>
 
@@ -61,6 +62,11 @@ QByteArray versionResource() {
 }
 }
 
+QString JavaHost::program(const QString& bin) {
+    const QString ours = bin + QStringLiteral("/ATW Client.exe");
+    return QFileInfo::exists(ours) ? ours : bin + QStringLiteral("/javaw.exe");
+}
+
 QString JavaHost::make(const QString& bin, const QString& icon) {
     const QString source = bin + QStringLiteral("/javaw.exe"), stage = bin + QStringLiteral("/.atw-game-host.tmp.exe"), target = bin + QStringLiteral("/ATW Client.exe");
     QFile picture(icon);
@@ -104,6 +110,10 @@ QString JavaHost::make(const QString& bin, const QString& icon) {
     return good ? QString() : QStringLiteral("Our copy of Java's program could not be made in ") + bin;
 }
 #else
+QString JavaHost::program(const QString& bin) {
+    return bin + QStringLiteral("/java");
+}
+
 QString JavaHost::make(const QString&, const QString&) {
     return {};
 }
