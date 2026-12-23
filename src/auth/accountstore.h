@@ -73,7 +73,8 @@ namespace AccountStore {
     bool saveOther(const SavedAccount& saved, const QString& password);
     // The accounts.json entry for a saved account. It has no refreshToken key:
     // Lunar refreshes any account whose refreshToken is non-null, even "", and
-    // invalidates the account when that refresh fails.
+    // invalidates the account when that refresh fails. That is 1.8.9's build; writeLunarAccount()
+    // adds an empty key for the newer ones, which need it.
     QJsonObject lunarAccountEntry(const SavedAccount& saved);
     // Deletes every saved account and every account in accounts.json.
     void signOut();

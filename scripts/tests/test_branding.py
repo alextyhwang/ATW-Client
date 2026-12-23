@@ -25,6 +25,13 @@ class BrandingTests(unittest.TestCase):
         self.assertTrue(result.endswith(tail))
         self.assertEqual((result,0),branding.rebrand_class(result))
 
+    def test_a_marker_in_a_shader_is_no_name(self):
+        # With it renamed the menu blur of the versions up to 1.21.1 failed on every frame.
+        shader=b"LUNAR-SHADER-DEFINITION-MARKER\n\nvoid main() { }"
+        data=b"\xca\xfe\xba\xbe\x00\x00\x00\x3d\x00\x02\x01"+struct.pack(">H",len(shader))+shader
+        self.assertEqual((data,0),branding.rebrand_class(data))
+        self.assertEqual("The ATW - A mod",branding.display_text("The LUNAR - A mod"))
+
     def test_patch_preserves_runtime_entries_and_logo_geometry_and_is_idempotent(self):
         with tempfile.TemporaryDirectory() as tmp:
             jar=Path(tmp)/"lunar.jar"
