@@ -8,6 +8,7 @@
 #include <QVector>
 
 #include <algorithm>
+#include <utility>
 
 using namespace CrashReport;
 
@@ -273,6 +274,7 @@ Cause ofFabric(const QString& message, const ModJars& jars, const QString& versi
     static const QRegularExpression target(re(R"(^(.*?)\s*\bof (?:mod )?(?:'([^']+)' \(([a-z0-9_-]+)\)|([a-z0-9_-]+)))"));
     struct Problem { int mod; QString name, verb, wanted, otherName, other, line; bool missing; };
     QVector<Problem> all;
+    const auto added = [&jars](int mod) { return !jars.all()[mod].ours && !jars.all()[mod].speed; };
     for (const QString& each : message.split(QLatin1Char('\n'))) {
         const QRegularExpressionMatch found = line.match(each);
         if (!found.hasMatch())
@@ -282,9 +284,16 @@ Cause ofFabric(const QString& message, const ModJars& jars, const QString& versi
         const QString other = of.captured(3).isEmpty() ? of.captured(4) : of.captured(3);
         const int mod = jars.byId(found.captured(2));
         const int there = jars.byId(other);
-        all.append({mod, mod >= 0 ? jars.all()[mod].name : found.captured(1), found.captured(4).toLower(), of.captured(1),
-                    there >= 0 ? jars.all()[there].name : of.captured(2).isEmpty() ? other : of.captured(2), other, each.trimmed(),
-                    rest.contains(QLatin1String("missing"))});
+        Problem problem{mod, mod >= 0 ? jars.all()[mod].name : found.captured(1), found.captured(4).toLower(), of.captured(1),
+                        there >= 0 ? jars.all()[there].name : of.captured(2).isEmpty() ? other : of.captured(2), other, each.trimmed(),
+                        rest.contains(QLatin1String("missing"))};
+        // Sodium says that it does not go with VulkanMod. It was there first; the player added the other one.
+        if (problem.verb != QLatin1String("requires") && mod >= 0 && !added(mod) && there >= 0 && added(there)) {
+            std::swap(problem.name, problem.otherName);
+            problem.mod = there;
+            problem.other = found.captured(2);
+        }
+        all.append(problem);
     }
     Cause cause;
     cause.kind = Kind::Conflict;
@@ -296,7 +305,7 @@ Cause ofFabric(const QString& message, const ModJars& jars, const QString& versi
         return cause;
     }
     // A mod the player added says more than one of ours that is upset by it.
-    const auto theirs = [&jars](const Problem& p) { return p.mod >= 0 && !jars.all()[p.mod].ours && !jars.all()[p.mod].speed; };
+    const auto theirs = [&added](const Problem& p) { return p.mod >= 0 && added(p.mod); };
     std::stable_sort(all.begin(), all.end(), [&theirs](const Problem& a, const Problem& b) { return theirs(a) > theirs(b); });
     const Problem& first = all.first();
     cause.mod = first.mod;

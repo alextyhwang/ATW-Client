@@ -137,7 +137,11 @@ static void theFabricMessage(const ModJars& jars) {
     c = of("\t - Mod 'Lomka' (lomka) 1.0 requires version 25 or later of 'OpenJDK 64-Bit Server VM' (java), but only the wrong version is present: 21!");
     CHECK(c.kind == Kind::OtherVersion && c.sentence.contains("another Java"));
     c = of("\t - Mod 'Sodium' (sodium) 0.8 is incompatible with any version of mod 'Lomka' (lomka), but a matching version is present: 1.0!");
-    CHECK(c.kind == Kind::Conflict && c.sentence.contains("does not work together with Lomka"));
+    CHECK(c.kind == Kind::Conflict && c.sentence == "It was probably Lomka. It does not work together with Sodium." && c.off == QStringList({"lomka-1.0.jar", "extra.jar"}));
+    c = of("\t - Mod 'ATW Client' (atw) 0.1.0 is incompatible with any version of mod 'Lomka Extra' (extra), yet a conflicting version is present: 1.0!");
+    CHECK(c.kind == Kind::Conflict && nameOf(c, jars) == "extra");
+    c = of("\t - Mod 'Lomka' (lomka) 1.0 breaks any version of mod 'Lomka Extra' (extra), yet a conflicting version is present: 1.0!");
+    CHECK(nameOf(c, jars) == "lomka" && c.sentence.contains("together with Lomka Extra"));
     c = of("\t - Mod 'ATW Client' (atw) 0.1.0 requires any version of atw-look, which is missing!");
     CHECK(c.kind == Kind::Ours && c.off.isEmpty() && !c.onlyOurs);
     c = of("\t - Mod 'Cloth Config v20' (cloth-config) 21 requires any version of architectury, which is missing!");

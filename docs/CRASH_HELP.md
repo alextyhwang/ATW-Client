@@ -26,6 +26,7 @@ its Fabric entry point does not stop the game: Lunar logs it and goes on.
 In this order: Fabric's message, the crash report, Java's file, the marker of a shader look, the end of the log. Inside an exception, what it says
 (Fabric's `provided by`, the mixin config, a class that could not be loaded) counts more than the classes it passed, and the last "Caused by" more than what
 followed from it. Methods that mods put into the game's classes carry their id (`handler$abc000$modid$name`).
+When Fabric says that two mods do not go together, the one the player added is named, not the one ATW brings.
 Known causes have their own sentence: memory of the game and of the PC, graphics driver, shader look, a mod for another Minecraft or
 Java, a missing or wrong other mod, programs that draw over the game, damaged files, Java arguments. Everything is "probably"; without a clue
 it is "We don't know why".
