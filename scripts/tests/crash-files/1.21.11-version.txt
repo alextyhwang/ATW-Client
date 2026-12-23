@@ -2,7 +2,7 @@ expect OtherVersion atw-crash-version
 ATW Client crash report
 
 Minecraft: 1.21.11
-System: winnt 10.0.22631
+System: windows 10.0.22631
 Ended after 0 min 30 s with code 1 (0x00000001)
 Said: It was probably Crash Test Version. It is made for another Minecraft version, not for 1.21.11.
 Because of: - Mod 'Crash Test Version' (atw-crash-version) 1.0.0 requires version 1.20.1 of 'Minecraft' (minecraft), but only the wrong version is present: 1.21.11!

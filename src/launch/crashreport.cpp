@@ -620,7 +620,7 @@ Cause CrashReport::find(const Evidence& evidence, const ModJars& jars, const QSt
 QString CrashReport::write(const Ended& ended, const Evidence& evidence, const Cause& cause, const ModJars& jars, const QString& version) {
     const qint64 seconds = ended.started.secsTo(ended.ended);
     QStringList lines{QStringLiteral("ATW Client crash report"), QString(),
-                      QStringLiteral("Minecraft: ") + version, QStringLiteral("System: ") + QSysInfo::kernelType() + QLatin1Char(' ') + QSysInfo::kernelVersion(),
+                      QStringLiteral("Minecraft: ") + version, QStringLiteral("System: ") + QSysInfo::productType() + QLatin1Char(' ') + QSysInfo::kernelVersion(),
                       QStringLiteral("Ended after %1 min %2 s with code %3 (0x%4)").arg(seconds / 60).arg(seconds % 60).arg(qint32(ended.code)).arg(ended.code, 8, 16, QLatin1Char('0')),
                       QStringLiteral("Said: ") + cause.sentence};
     if (!cause.found.isEmpty())

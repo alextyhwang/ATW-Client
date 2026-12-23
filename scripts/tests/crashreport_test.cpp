@@ -255,11 +255,15 @@ static void realOnes() {
             const QByteArray package = packages.value(name, name.toLatin1());
             out.write(mod("atw-crash-" + name.toLatin1(), "Crash Test " + name.toLatin1(), more, {{"atwcrash/" + package + "/Any.class", "x"}}));
         }
+        QFile half(folder.filePath("crash-damaged.jar"));
+        half.open(QIODevice::WriteOnly);
+        half.write("PK\3\4 and no end");
+        half.close();
         const ModJars jars(v, folder.path());
         const quint32 code = text.section("(0x", 1).section(')', 0, 0).toUInt(nullptr, 16);
         const QDateTime now = QDateTime::currentDateTime();
         const Cause cause = CrashReport::find(e, jars, v.id, 3072);
-        const bool right = expect.size() == 3 && kinds.contains(expect[1]) && kinds[expect[1]] == cause.kind && (expect[2] == "-" ? cause.mod < 0 : nameOf(cause, jars) == expect[2])
+        const bool right = expect.size() == 3 && kinds.contains(expect[1]) && kinds[expect[1]] == cause.kind && nameOf(cause, jars) == (expect[2] == "-" ? QString() : expect[2])
             && crashed({code, 1, false, false, now, now}, e);
         if (!right) {
             ++failures;

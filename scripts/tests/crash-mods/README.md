@@ -21,7 +21,7 @@ It needs a JDK 17 or newer (`JAVA_HOME` or `javac` on the PATH) and writes one j
 | `crash-version` | is made for Minecraft 1.20.1 only | made for another Minecraft version |
 | `crash-java` | classes for a newer Java | needs a newer Java |
 | `crash-world` | throws five seconds after entering a world | Crash Test World |
-| `crash-memory` | fills the memory | out of memory |
+| `crash-memory` | fills the memory while the game starts | out of memory |
 | `crash-stop` | stops Java hard | Crash Test Stop |
 | `crash-damaged` | half a file | the file is damaged |
 | `crash-loop` | never finishes starting | nothing: no window |

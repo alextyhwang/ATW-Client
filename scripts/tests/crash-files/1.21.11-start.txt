@@ -2,7 +2,7 @@ expect Mod atw-crash-start
 ATW Client crash report
 
 Minecraft: 1.21.11
-System: winnt 10.0.22631
+System: windows 10.0.22631
 Ended after 0 min 30 s with code -1 (0xffffffff)
 Said: It was probably Crash Test Start.
 Because of: atwcrash.start.Start.begin

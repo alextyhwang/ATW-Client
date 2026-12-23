@@ -118,6 +118,8 @@ int main(int argc, char* argv[]) {
     SAME("sodium-fabric-0.8.15+mc1.21.11.jar iris-mc1.16.5-1.4.5.jar");
     SAME("Graphics card #0 versionInfo: 32.0.15.9649");
     SAME("Time: 2026-12-22 15:28:17");
+    SAME("\t\tzip.dll:Zulu Platform x64 Architecture:21.0.13.1:Azul Systems Inc.");
+    CHECK(clean(QStringLiteral("a\x01") + QChar(0) + "b\tc") == "ab\tc");
     SAME("GL version 4.6.0 NVIDIA 596.49, Backend library: LWJGL version 3.4.3-snapshot");
     SAME("Could not execute entrypoint stage 'client' due to errors, provided by 'atw-crash-start' at 'atwcrash.start.Start'!");
     SAME("sun.misc.Unsafe com.mojang.blaze3d.systems.RenderSystem net.fabricmc.loader.impl.FormattedException");

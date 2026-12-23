@@ -2,7 +2,7 @@ expect OtherVersion atw-crash-java
 ATW Client crash report
 
 Minecraft: 1.21.11
-System: winnt 10.0.22631
+System: windows 10.0.22631
 Ended after 0 min 30 s with code -1 (0xffffffff)
 Said: It was probably Crash Test Java. It needs a newer Java than Minecraft 1.21.11 has.
 Because of: java.lang.UnsupportedClassVersionError: atwcrash/newer/Start has been compiled by a more recent version of the Java Runtime (class file version 70.0), this version of the Java Runtime only recognizes class file versions up to 65.0
