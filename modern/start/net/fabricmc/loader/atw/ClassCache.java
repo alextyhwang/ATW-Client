@@ -239,15 +239,17 @@ public final class ClassCache {
         asked = true;
         Path files = Path.of(property);
         try {
+            // The first start does not know yet which lambdas a start needs, so the second one asks for a fuller archive.
             Path made = files.resolve("key.txt");
+            String now = key + (Files.exists(folder.resolve(USED)) ? "" : " without lambdas");
             if (Files.exists(made)) {
-                // With another key it is one for older mods. The next start goes without it and lists what a new one needs.
-                if (!Files.readString(made).trim().equals(key)) Files.delete(made);
-                return;
+                if (Files.readString(made).trim().equals(now)) return;
+                Files.delete(made);     // it is one for older mods
             }
+            // What Java itself loads hardly depends on the mods, so an older list will do.
             if (!Files.exists(files.resolve("list.txt"))) return;
             Files.write(files.resolve("jars.txt"), jars);
-            Files.writeString(files.resolve("want.txt"), key + "\n" + folder + "\n");
+            Files.writeString(files.resolve("want.txt"), now + "\n" + folder + "\n");
         } catch (IOException none) {
             log("no class archive, " + none);
         }
@@ -490,7 +492,9 @@ public final class ClassCache {
     /** Lunar has written them. */
     public static void written() {
         try {
-            if (whole) Files.writeString(file(".folder"), folder.toString());
+            if (!whole) return;
+            Files.writeString(file(".folder"), folder.toString());
+            archive();
         } catch (IOException slower) {
             log("no note, " + slower);
         }
