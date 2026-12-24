@@ -35,9 +35,11 @@
 #include "core/packs/packbook.h"
 #include "core/packs/packselection.h"
 #include "core/packs/packversion.h"
+#include "core/look/facestore.h"
 #include "core/versions/gameversions.h"
 #include "core/versions/versiongroups.h"
 #include "core/versions/versionstore.h"
+#include "gui/pages/skinpage.h"
 #include "gui/style/accent.h"
 #include "gui/style/atwtheme.h"
 #include "gui/widgets/accentpicker.h"
@@ -182,8 +184,11 @@ SetupView::SetupView(Mode mode, Config& config, AccountPlate* account, VersionSt
     card->setObjectName(QStringLiteral("card"));
     QVBoxLayout* inside = new QVBoxLayout(card);
     inside->setContentsMargins(Metrics::CardPadding, Metrics::CardPadding, Metrics::CardPadding, Metrics::CardPadding - 2);
-    inside->setSpacing(12);
+    inside->setSpacing(0);
+    if (mode == Mode::FirstStart)
+        inside->addWidget(bar = new DownloadBar());
     inside->addWidget(pages, 1);
+    inside->addSpacing(12);
     QHBoxLayout* footer = new QHBoxLayout();
     footer->setSpacing(10);
     footer->addWidget(blocks, 0, Qt::AlignVCenter);
@@ -203,8 +208,9 @@ SetupView::SetupView(Mode mode, Config& config, AccountPlate* account, VersionSt
     buildTakeover();
     if (mode == Mode::FirstStart) {
         buildColor();
-        buildSignIn();
         buildVersions();
+        buildSignIn();
+        buildSkin();
         buildPacks();
     }
 
@@ -243,6 +249,8 @@ SetupView::SetupView(Mode mode, Config& config, AccountPlate* account, VersionSt
     connect(shop, &PackShop::offers, this, [this](const QString& version, const QVector<PackOffer>& list) {
         asking.remove(version);
         offers[version] = list;
+        for (const PackOffer& offer : list)
+            shop->askPicture(offer);
         if (current == Packs && version == packVersion)
             showPacks(version);
     });
@@ -292,10 +300,13 @@ QVector<SetupView::Page> SetupView::plan() const {
     QVector<Page> all{Color};
     if (found.anything())
         all << Takeover;
-    if (!account->isSignedIn() || current == SignIn)
-        all << SignIn;
     if (GameVersions::all().size() > 1)
         all << Versions;
+    // The one long errand, to the browser and back, while everything that was chosen is on its way.
+    if (!account->isSignedIn() || current == SignIn)
+        all << SignIn;
+    if (account->isSignedIn())
+        all << Skin;
     // Nothing of one's own and no internet: no such page.
     bool any = false;
     for (const QString& version : picked)
@@ -312,8 +323,12 @@ void SetupView::show(Page page) {
     if (current == SignIn && page != SignIn && signIn && signIn->state() != SignInPanel::State::Done)
         signIn->cancel();
     current = page;
+    fetch();
     const QVector<Page> all = plan();
-    blocks->setStep(int(all.indexOf(page)), int(all.size()));
+    // The sign-in is no page any more once it is done, but it was a step.
+    signedInHere |= page == SignIn;
+    const int done = signedInHere && !all.contains(SignIn) ? 1 : 0;
+    blocks->setStep(int(all.indexOf(page)) + (page > SignIn ? done : 0), int(all.size()) + done);
     blocks->setVisible(all.size() > 1);
     backButton->setVisible(all.indexOf(page) > 0 || mode == Mode::ImportOnly);
     const bool last = page == all.last();
@@ -334,6 +349,10 @@ void SetupView::show(Page page) {
     case Versions:
         tell(QStringLiteral("What do you want to play?"), QStringLiteral("They download while you go on. You can get more at any time."), {}, on);
         fillVersions();
+        askOffers();
+        break;
+    case Skin:
+        tell(QStringLiteral("Your skin"), QStringLiteral("Try on what you like. You can change it at any time in the Skin tab."), {}, on);
         break;
     case Packs:
         tell(QStringLiteral("Pick a look"), QStringLiteral("Resource packs change how the game looks. You can change them at any time."), {}, on);
@@ -382,7 +401,7 @@ void SetupView::next() {
         });
         return;
     case Takeover: return takeOver();
-    case Versions: return startDownloads();
+    case Versions: takeVersions(); break;
     case Packs: takePacks(); break;
     default: break;
     }
@@ -424,8 +443,10 @@ void SetupView::foundAll(const FoundGames::Found& result) {
     if (!imported)
         found = result;
     searched = true;
-    if (picked.isEmpty() && mode == Mode::FirstStart)
+    if (picked.isEmpty() && mode == Mode::FirstStart) {
         fillVersions();
+        fetch();
+    }
     if (waiting) {
         waiting = false;
         nextButton->setEnabled(true);
@@ -620,7 +641,7 @@ void SetupView::takeOver() {
     }
 }
 
-// ---- 3: sign-in ----
+// ---- 4: sign-in ----
 
 void SetupView::buildSignIn() {
     QVBoxLayout* content = sheet(SignIn);
@@ -673,7 +694,7 @@ void SetupView::buildSignIn() {
     content->addSpacing(6);
 }
 
-// ---- 4: versions ----
+// ---- 3: versions ----
 
 void SetupView::buildVersions() {
     QVBoxLayout* content = sheet(Versions);
@@ -704,7 +725,7 @@ void SetupView::buildVersions() {
         cards << card;
         connect(card, &QAbstractButton::clicked, this, [this, card, classic](bool on) {
             if (classic)
-                card->setChecked(true);     // it is inside the package
+                card->setChecked(true);     // always part of ATW
             else if (on)
                 picked << card->version();
             else
@@ -760,7 +781,7 @@ void SetupView::tellSize() {
     for (const QString& id : picked)
         if (versions->state(id) != VersionStore::State::Ready) {
             ++coming;
-            bytes += versions->missingBytes(id);
+            bytes += qMax<qint64>(0, versions->missingBytes(id) - versions->progress(id).done);
             known &= versions->missingBytes(id) > 0;
         }
     sizeLabel->setText(coming == 0 ? QStringLiteral("Nothing to download")
@@ -768,52 +789,81 @@ void SetupView::tellSize() {
                                : count(coming, QStringLiteral("version"), QStringLiteral("versions")) + QStringLiteral(" to download"));
 }
 
-void SetupView::startDownloads() {
-    for (const QString& id : picked) {
-        if (versions->state(id) == VersionStore::State::Missing)
-            versions->install(id);
-        if (!offers.contains(id) && !asking.contains(id)) {
-            asking.insert(id);
-            shop->look(id);
-        }
-    }
-    // One that was taken back again.
+void SetupView::takeVersions() {
+    decided = true;
+    fetch();
+    askOffers();
+    // One that was taken back again. 1.8.9 always comes, and what has arrived of the others stays.
     for (VersionCard* card : cards)
-        if (!picked.contains(card->version()))
+        if (!picked.contains(card->version()) && card->version() != QLatin1String(GameVersions::kClassic))
             versions->cancel(card->version());
     if (picked.isEmpty())
         picked << QLatin1String(GameVersions::kClassic);
     emit versionPicked(picked.first());
+}
+
+void SetupView::fetch() {
+    if (mode != Mode::FirstStart)
+        return;
+    // 1.8.9 is part of ATW, and the version played last is wanted for sure. Everything else is up to the player. Called with
+    // every page, so one that failed without internet is asked for again.
+    QStringList certain{QLatin1String(GameVersions::kClassic)};
+    if (decided)
+        certain << picked;
+    else if (!found.lastVersion.isEmpty())
+        certain << picked.mid(0, 1);
+    for (const QString& id : certain)
+        if (versions->state(id) == VersionStore::State::Missing)
+            versions->install(id);
     tellDownloads();
-    go(1);
+}
+
+void SetupView::askOffers() {
+    for (const QString& id : picked)
+        if (!offers.contains(id) && !asking.contains(id)) {
+            asking.insert(id);
+            shop->look(id);
+        }
 }
 
 void SetupView::tellDownloads() {
-    // The one that is running, else the one the game starts with.
     QString shows;
-    for (const QString& id : picked)
-        if (versions->state(id) == VersionStore::State::Loading)
-            shows = id;
-    qreal done = 1;
-    QString words;
-    if (!shows.isEmpty()) {
-        const VersionStore::Progress progress = versions->progress(shows);
-        done = progress.total > 0 ? qBound<qreal>(0, qreal(progress.done) / qreal(progress.total), 1) : 0;
-        words = QStringLiteral("%1 %2%").arg(progress.words).arg(int(done * 100));
+    QStringList next;
+    for (const GameVersions::Version& version : GameVersions::all()) {
+        const VersionStore::State state = versions->state(version.id);
+        if (state == VersionStore::State::Loading)
+            shows = version.id;
+        else if (state == VersionStore::State::Waiting)
+            next << version.id;
     }
     if (shows.isEmpty())
-        bar->hide();
-    else
-        bar->tell(shows, done, words);
+        return bar->rest();
+    const VersionStore::Progress progress = versions->progress(shows);
+    const qreal done = progress.total > 0 ? qBound<qreal>(0, qreal(progress.done) / qreal(progress.total), 1) : 0;
+    bar->tell(shows, done, progress.total > 0 ? QStringLiteral("%1 %2%").arg(progress.words).arg(int(done * 100)) : progress.words,
+              next.isEmpty() ? QString() : next.size() == 1 ? QStringLiteral("then ") + next.first() : QStringLiteral("then %1 more").arg(next.size()));
 }
 
-// ---- 5: resource packs ----
+// ---- 5: skin and cape ----
+
+void SetupView::buildSkin() {
+    QVBoxLayout* content = sheet(Skin);
+    skin = new SkinPage(config);
+    content->addWidget(skin, 1);
+    connect(skin, &SkinPage::wornSeen, account->faceStore(), &FaceStore::learn);
+    connect(skin, &SkinPage::signInRequested, account, &AccountPlate::signIn);
+    connect(account, &AccountPlate::accountChanged, skin, [this]() {
+        skin->accountChanged();
+        // The page is next: the player should stand there already when it opens.
+        if (account->isSignedIn())
+            skin->prepare();
+    });
+}
+
+// ---- 6: resource packs ----
 
 void SetupView::buildPacks() {
     QVBoxLayout* content = sheet(Packs);
-    bar = new DownloadBar();
-    bar->hide();
-    content->addWidget(bar);
     packSwitchRow = new QWidget();
     QHBoxLayout* row = new QHBoxLayout(packSwitchRow);
     row->setContentsMargins(0, 2, 0, 2);

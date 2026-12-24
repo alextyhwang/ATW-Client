@@ -128,6 +128,11 @@ void PlayerView::setLook(const LookModel* shape, const QImage& newSkin, bool new
     turned();
 }
 
+void PlayerView::setExpected(bool now) {
+    expected = now;
+    update();
+}
+
 void PlayerView::turnTo(float view) {
     target = view + 360 * std::round((yaw - view) / 360);
     if (still) {
@@ -159,8 +164,15 @@ void PlayerView::turned() {
 }
 
 void PlayerView::paintEvent(QPaintEvent*) {
-    if (!model || skin.isNull())
+    if (!model || skin.isNull()) {
+        if (!expected)
+            return;
+        QPainter painter(this);
+        const qreal unit = qMin(height() / 36.0, width() / 21.0), left = width() / 2.0 - 8 * unit, top = height() / 2.0 - 16 * unit;
+        for (const QRectF& part : {QRectF(4, 0, 8, 8), QRectF(0, 8, 16, 12), QRectF(4, 20, 8, 12)})
+            painter.fillRect(QRectF(left + part.x() * unit, top + part.y() * unit, part.width() * unit, part.height() * unit), QColor(0x29, 0x29, 0x2D));
         return;
+    }
     const qreal dpr = devicePixelRatioF();
     const QSize pixels = size() * dpr;
     if (drawn.size() != pixels) {

@@ -1,8 +1,9 @@
 //
-// The first start, shown in the launcher's frame: color, what comes over from other launchers, sign-in, versions, resource
-// packs. Then the launcher itself is there. A page that has nothing to offer is left out. "Import from Minecraft or Lunar"
-// in the Game tab shows that page alone. The heading, the card and the buttons are the same for all pages, so only what is
-// in the card changes. Developers: docs/ONBOARDING.md.
+// The first start, shown in the launcher's frame: color, what comes over from other launchers, versions, sign-in, skin and
+// cape, resource packs. Then the launcher itself is there. A page that has nothing to offer is left out. "Import from
+// Minecraft or Lunar" in the Game tab shows that page alone. The heading, the card and the buttons are the same for all pages,
+// so only what is in the card changes. Downloads begin with the first page and one line at the top of the card shows them;
+// no page waits for them. Developers: docs/ONBOARDING.md.
 //
 
 #ifndef ATW_GUI_SETUPVIEW_H
@@ -26,6 +27,7 @@ class ImportRow;
 class PackCard;
 class SetupHeader;
 class SignInPanel;
+class SkinPage;
 class QHBoxLayout;
 class QLabel;
 class QPushButton;
@@ -61,14 +63,15 @@ protected:
     void keyPressEvent(QKeyEvent* event) override;
 
 private:
-    enum Page { Color, Takeover, SignIn, Versions, Packs, Pages };
+    enum Page { Color, Takeover, Versions, SignIn, Skin, Packs, Pages };
 
     // Makes the page and returns where its content goes.
     QVBoxLayout* sheet(Page page);
     void buildColor();
     void buildTakeover();
-    void buildSignIn();
     void buildVersions();
+    void buildSignIn();
+    void buildSkin();
     void buildPacks();
 
     // The pages there are now, in order.
@@ -86,8 +89,11 @@ private:
 
     void fillVersions();
     void tellSize();
-    void startDownloads();
+    void takeVersions();
+    // Asks for every version that is certain by now, and for nothing twice.
+    void fetch();
     void tellDownloads();
+    void askOffers();
 
     void fillPacks();
     void showPacks(const QString& version);
@@ -119,11 +125,15 @@ private:
     ImportRow *optionsRow = nullptr, *serversRow = nullptr, *packsRow = nullptr, *lunarRow = nullptr, *worldsRow = nullptr;
 
     SignInPanel* signIn = nullptr;
+    bool signedInHere = false;          // the page was shown
     QWidget* buyRow = nullptr;
 
     QVector<VersionCard*> cards;
     QStringList picked;                 // versions to play, the first one to start with
+    bool decided = false;               // the player has seen them and gone on
     QLabel* sizeLabel = nullptr;
+
+    SkinPage* skin = nullptr;
 
     // Packs, for each picked version: the player's own that fit and Modrinth's.
     PackShop* shop;

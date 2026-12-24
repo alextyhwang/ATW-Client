@@ -7,13 +7,33 @@ parts in `setupcards.*` and `setupheader.*`. The work behind them is in `src/cor
 | --- | --- | --- |
 | Color | always | |
 | Play as you are used to | when a game or Lunar profiles are found | logos, one line of what comes over, one button; "Choose" has the switches |
-| Sign in | while nobody is signed in | `src/auth/signinpanel.*`, the same as in the launcher's sign-in window |
 | Versions | when the package has more than 1.8.9 | the version played last is checked, for a new player 1.8.9 and the newest |
-| Packs | when there are own ones, or Modrinth answers | what is in use is checked; the bar above shows the download |
+| Sign in | while nobody is signed in | `src/auth/signinpanel.*`, the same as in the launcher's sign-in window |
+| Skin | after a sign-in | skins and capes, the same as the Skin tab |
+| Packs | when there are own ones, or Modrinth answers | what is in use is checked |
 
 After the last page the setup sinks away over the launcher. Header, card and buttons are the same objects on all pages, so nothing jumps. Back works everywhere, Enter
 presses the blue button, Escape goes back. The view stays alive behind the launcher until packs and worlds have arrived (`SetupView::working`), and LAUNCH waits for
 what the game needs (`settling`).
+
+### What is downloaded when
+
+Nobody waits on a page: every page works without the downloads, and somebody who is quick gets the launcher, where LAUNCH shows the rest and starts by itself.
+`SetupView::fetch` asks `VersionStore` for what is certain by then, with every page again, so a download that failed is tried once more.
+
+| When | What |
+| --- | --- |
+| The window opens | 1.8.9, which is always part of ATW (a whole package has it already) |
+| The search is done, about a second later | the version played last, when there is one |
+| The versions page is left | what is checked there. What was taken back is cancelled, 1.8.9 never |
+
+That is why versions come before the sign-in: what decides about the large downloads comes early, and the trip to the browser, the longest errand, falls into the
+waiting. Skin and packs follow, because they need no download and take as long as somebody likes. The line at the top of the card is the same object on all pages. It
+shows the version that is loading and what comes after it, and folds up when all is done.
+
+The skin page is the launcher's own `SkinPage`, wear button and all, and only there for somebody who is signed in. Its engine is Java with ATW Rebrand
+(`src/core/look/lookclient.h`), which a small download gets with 1.8.9: until those files are here the page says so and looks for them again and again. The engine
+starts right after the sign-in, so the player usually stands there when the page opens.
 
 ## What is found (`foundgames.*`)
 
@@ -72,4 +92,4 @@ kept: [PORTABLE.md](PORTABLE.md).
 
 `-DATW_TESTS=ON` builds `onboard_test` (`options find import worlds shop`), and lets the programs of that build take a made-up home folder (`ATW_TEST_HOME`), Microsoft
 (`ATW_SIGNIN_TEST=http://127.0.0.1:PORT`) and Modrinth (`ATW_PACKS_TEST`). Do not make packages from such a build. A made-up home may have `icons/minecraft.png`,
-`lunar.png` and `badlion.png`. `atw-launch --account-store-selftest` checks the account store in an empty package.
+`lunar.png` and `badlion.png`. `ATW_LOOK_TEST` ([UI_DESIGN.md](UI_DESIGN.md)) stands in for the skin service. `atw-launch --account-store-selftest` checks the account store in an empty package.

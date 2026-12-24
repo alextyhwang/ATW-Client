@@ -13,6 +13,7 @@
 #include <QVBoxLayout>
 
 #include "auth/accountsession.h"
+#include "core/versions/gameversions.h"
 #include "gui/style/accent.h"
 #include "gui/style/atwtheme.h"
 #include "gui/widgets/looktiles.h"
@@ -27,6 +28,7 @@ constexpr int kPlayerWidth = 172;
 constexpr int kGap = 14;
 constexpr int kResultMs = 5000;    // how long "Cape changed" and the like stay
 constexpr int kKeepMs = 20000;      // how long the engine stays after leaving the tab
+constexpr int kLookMs = 400;        // how often to look whether its files have arrived
 
 QPushButton* button(const QString& text) {
     QPushButton* result = new QPushButton(text);
@@ -75,6 +77,9 @@ SkinPage::SkinPage(Config& config, QWidget* parent) : ConfigurationPage(config, 
     idle->setSingleShot(true);
     idle->setInterval(kKeepMs);
     connect(idle, &QTimer::timeout, look, &LookClient::stop);
+    arriving = new QTimer(this);
+    arriving->setInterval(kLookMs);
+    connect(arriving, &QTimer::timeout, this, &SkinPage::begin);
 
     // Left: the player, on the game page's darker panel.
     QWidget* panel = new QWidget();
@@ -206,6 +211,7 @@ void SkinPage::hideEvent(QHideEvent* event) {
     if (event->spontaneous())
         return;
     undo();
+    arriving->stop();
     idle->start();
 }
 
@@ -235,7 +241,19 @@ void SkinPage::begin() {
     if (look->running())
         return;
     renewed = false;
-    if (!look->start())
+    const bool started = look->start();
+    if (!started && !GameVersions::installed(GameVersions::find(QLatin1String(GameVersions::kClassic)))) {
+        // The small download brings the engine along with Minecraft 1.8.9.
+        if (!arriving->isActive()) {
+            arriving->start();
+            player->setExpected(true);
+            say(QStringLiteral("Minecraft is on its way. Your skin shows up here in a moment."), Need::Nothing);
+        }
+        return;
+    }
+    arriving->stop();
+    player->setExpected(false);
+    if (!started)
         return say(QStringLiteral("Java or an ATW file is missing. Unpack ATW again to get it back."), Need::Nothing);
     say({}, Need::Nothing);
     if (LookClient::isTest()) {

@@ -1,6 +1,7 @@
 //
 // Skin tab: what the account wears, trying other skins and capes on, and wearing them.
-// The same page as Skin in the game's Mods window and the same engine behind it.
+// The same page as Skin in the game's Mods window and the same engine behind it. The first start shows it as well, while the
+// engine's files may still be on their way.
 //
 
 #ifndef SKINPAGE_H
@@ -36,6 +37,8 @@ public:
     void rest();
     // Someone signed in or out.
     void accountChanged();
+    // Starts the engine before the page shows.
+    void prepare() { begin(); }
 
 signals:
     void signInRequested();
@@ -66,6 +69,7 @@ private:
     LookClient* look;
     AccountSession* session;
     QTimer* idle;
+    QTimer* arriving;           // looks whether the engine's files are here
 
     QLabel* name;
     PlayerView* player;

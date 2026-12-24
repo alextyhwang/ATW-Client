@@ -121,21 +121,27 @@ private:
     QPixmap picture;
 };
 
-// The picture of a version, filled from the left as far as its download is.
+// The picture of a version, filled from the left as far as its download is. It has the room to what is below in its own
+// height, and folds up when there is nothing left to tell.
 class DownloadBar : public QWidget {
     Q_OBJECT
 public:
     explicit DownloadBar(QWidget* parent = nullptr);
-    void tell(const QString& version, qreal done, const QString& words);
+    // after: what comes next, for example "then 26.4.1".
+    void tell(const QString& version, qreal done, const QString& words, const QString& after = {});
+    void rest();
 
 protected:
     void paintEvent(QPaintEvent* event) override;
 
 private:
-    QString version, words;
+    void open(bool wanted);
+
+    QString version, words, after;
     QImage scene;
-    QVariantAnimation glide;
+    QVariantAnimation glide, fold;
     qreal shown = 0;
+    bool wide = false;
 };
 
 #endif // ATW_GUI_SETUPCARDS_H

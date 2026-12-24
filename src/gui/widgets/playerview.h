@@ -23,6 +23,8 @@ public:
 
     // model must outlive this widget. An empty cape draws none.
     void setLook(const LookModel* model, const QImage& skin, bool slim, const QImage& cape);
+    // Without a skin: an outline where somebody is going to stand.
+    void setExpected(bool expected);
     // Turns there the short way round.
     void turnTo(float view);
     void turnAround();
@@ -44,7 +46,7 @@ private:
 
     const LookModel* model = nullptr;
     QImage skin, cape, drawn;
-    bool slim = false, still = false;
+    bool slim = false, still = false, expected = false;
     float yaw = kFront, target = kFront;
     qreal grabbed = 0;
     QTimer* timer;
