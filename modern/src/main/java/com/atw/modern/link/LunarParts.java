@@ -113,9 +113,17 @@ final class LunarParts {
         }
     }
 
+    /** The minimap asks several times a second, and looking a method up takes longer than calling it. */
+    private static final java.util.Map<Class<?>, java.util.Map<String, Method>> METHODS = new java.util.concurrent.ConcurrentHashMap<>();
+
     private static Object call(Object target, String name) throws ReflectiveOperationException {
-        Method method = target.getClass().getMethod(name);
-        method.setAccessible(true);
+        java.util.Map<String, Method> known = METHODS.computeIfAbsent(target.getClass(), ignored -> new java.util.concurrent.ConcurrentHashMap<>());
+        Method method = known.get(name);
+        if (method == null) {
+            method = target.getClass().getMethod(name);
+            method.setAccessible(true);
+            known.put(name, method);
+        }
         return method.invoke(target);
     }
 

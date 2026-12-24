@@ -79,7 +79,7 @@ What it costs on the game's thread, per second at 237 FPS with 12 players near (
 | Our map before | 21 ms | 20 ms |
 | Lunar's map | 43 ms | 37 ms |
 | Both, as they were | 64 ms | 57 ms |
-| The one map | 21 ms | 23 ms |
+| The one map | 21 ms | 22 ms |
 
 The one map also has the compass, the coordinates and animals in it. Shapes that never
 change are recorded once (`MapPen.stamp`), and so are the coordinates until they change;
