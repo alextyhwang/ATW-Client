@@ -145,6 +145,7 @@ private:
     QTimer* timer = nullptr;
     int fadeMs = 140;
     double startSeconds = 20, wholeSeconds = 27;
+    double stood = 0, stoodAt = 0;      // the longest this window did nothing, in ms, and when
     double whole = 0, takenAt = 0;      // until the menu, last time; and the game's number when it began to tell one
     FilmPlan route;
     Film film;

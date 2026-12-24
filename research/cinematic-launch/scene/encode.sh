@@ -4,7 +4,11 @@
 cd "$SCENES_LAB/flight/$1" || exit 1; v=$2; mkdir -p film; lut=${4:+lut3d=file=$4,}
 count() { ffprobe -v error -count_packets -show_entries stream=nb_read_packets -of csv=p=0 "$1"; }
 e=2160; if [ -f all.mkv ]; then R=$(count all.mkv); r=$(((R-e)/2740*2740)); in="-i all.mkv"; cut="[0:v]trim=start_frame=$((R-e-r)),setpts=N/240/TB"
-else R=$(count rooms.mkv); E=$(count ending.mkv); r=$((R/2740*2740)); in="-i rooms.mkv -i ending.mkv"; cut="[0:v]trim=start_frame=$((R-r)),setpts=N/240/TB[a];[1:v]trim=start_frame=$((E-e)),setpts=N/240/TB[b];[a][b]concat"; fi
+else R=$(count rooms.mkv); E=$(count ending.mkv); r=$((R/2740*2740)); in="-i rooms.mkv -i ending.mkv"; 
+  # Filmed apart, the ending can begin a little brighter or darker than the last room ends: it takes over the room's light and has its own after a second.
+  one() { ffmpeg -v error -i "$1" -vf "select=eq(n\,$2),scale=320:180,format=rgb24" -frames:v 1 -f rawvideo -; }
+  one rooms.mkv $((R-1)) > a.rgb; one ending.mkv $((E-e)) > b.rgb; g=$(python -c "import numpy as np;a,b=(np.fromfile(f,np.uint8).reshape(-1,3).mean(0) for f in ('a.rgb','b.rgb'));print('r=val*%.4f:g=val*%.4f:b=val*%.4f'%tuple(a/b))")
+  echo "light $g"; cut="[0:v]trim=start_frame=$((R-r)),setpts=N/240/TB,format=gbrp[a];[1:v]trim=start_frame=$((E-e)),setpts=N/240/TB,format=gbrp,split=3[p][q][t];[p]trim=end_frame=240[x];[q]trim=end_frame=240,lutrgb=$g[y];[t]trim=start_frame=240,setpts=PTS-STARTPTS[z];[y][x]blend=all_expr='A+(B-A)*N/240'[w];[a][w][z]concat=n=3"; fi
 # What is more than whole rooms is the lead, in which the shaders get used to the light.
 one=$(python -c "print($r/480)"); end=$(python -c "print($r/240)"); all=$(python -c "print(round(($r+$e)/240-.017,3))")
 [ -f master.mkv ] || ffmpeg -v error -y $in -filter_complex "$cut,tmix=frames=3:weights='1 1 1',select='eq(mod(n\,4)\,2)',setpts=N/60/TB,${lut}format=yuv444p10le" -r 60 -an -c:v libx264 -preset ultrafast -crf 5 -threads 12 master.mkv

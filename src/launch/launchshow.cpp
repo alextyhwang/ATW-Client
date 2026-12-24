@@ -495,7 +495,8 @@ void LaunchShow::step() {
             hide();
             put("gone");
             if (tried) {
-                put("film", film.report().toUtf8());
+                put("film", film.report().toUtf8() + QStringLiteral("; menu drawn at %1 s, seen from %2 s; this window stood still for %3 ms at most, at %4 s")
+                    .arg(wholeSeconds, 0, 'f', 2).arg((clock.elapsed() - leaving.elapsed()) / 1000., 0, 'f', 2).arg(stood).arg(stoodAt, 0, 'f', 2).toUtf8());
                 film.close();
             }
             emit finished();
@@ -526,10 +527,14 @@ void LaunchShow::step() {
 
     const double passed = lastStep.isValid() ? lastStep.elapsed() : 0;
     lastStep.start();
+    if (passed > stood) {
+        stood = passed;
+        stoodAt = clock.elapsed() / 1000.;
+    }
     if (taken) {
         // Once the game counts, move smoothly towards its number.
         progress += (told - progress) * (1 - std::exp(-passed / (ready ? 70. : 140.)));
-        if (ready && progress > .996 && !leaving.isValid() && (!flying || film.arrived())) {
+        if (ready && progress > .996 && !leaving.isValid() && (!flying || film.arrived() || clock.elapsed() / 1000. - wholeSeconds > 1)) {     // the player never waits for the film
             progress = 1;
             put(seconds, QByteArray::number(startSeconds, 'f', 1));
             put("whole-" + gameVersion.toLatin1(), QByteArray::number(wholeSeconds, 'f', 1));

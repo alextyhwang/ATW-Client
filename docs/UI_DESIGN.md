@@ -207,7 +207,8 @@ game loads and comes to rest on the main menu's picture.
   its own progress, and never stands still. Once the menu is drawn it is there within half a second or fades.
 - The flight has any speed and the monitor any rate, so every picture on screen is blended from the two of the film around it, in whole steps of the
   monitor's refresh. Showing the nearest one stutters. Each place in the file has a reading thread of its own, and where the film may go on next is
-  always read ahead, so a change of scene never waits for the disk.
+  always read ahead, so a change of scene never waits for the disk. The decoder has only about ten pictures of its own and stalls
+  when they are all kept, so each is copied and 0.4 seconds of them wait.
 - The graphics card decodes (Media Foundation) and draws (Direct3D 11, in a child window); title and bar are laid on top. The smallest file that fills
   the window is taken, a smaller one if the card is not at least twice as fast as needed.
 - No film, no decoder, a player's own menu picture, or less motion in Windows' settings: the squares as before. `data/tmp/launch-show/film` says why.
