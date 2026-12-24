@@ -24,6 +24,8 @@ public:
     void setShow(const QString& folder, bool calm) { showFolder = folder; reducedMotion = calm; }
     // Lines for the log of the next start, which begins empty. Not for 1.8.9.
     void setNotes(const QStringList& lines) { notes = lines; }
+    // Runs only the preparation of launch/preparation.h: no game, no window, below everything else on this computer. list is the file with the classes.
+    void setPreparing(const QString& list) { preparing = list; }
     qint64 pid() const { return launchedPid; }
     // Of the game that ended last.
     int exitCode() const { return lastExitCode; }
@@ -65,7 +67,9 @@ private:
     bool onlyOurs = false;
     bool offlineMode = false;
     bool reducedMotion = false;
-    QString showFolder;
+    // Below normal priority, without a console, and with a log of its own.
+    void behind(const QString& logs);
+    QString showFolder, preparing;
     QStringList notes;
 };
 

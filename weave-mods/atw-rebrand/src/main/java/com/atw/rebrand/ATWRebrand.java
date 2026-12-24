@@ -24,7 +24,7 @@ implements ModInitializer {
 
     /** Lunar names the window after itself again and again. On Windows and Linux the launcher helps, on a Mac nobody does. */
     private static void title() {
-        if (!com.atw.rebrand.skin.Version.NAME.equals(org.lwjgl.opengl.Display.getTitle())) org.lwjgl.opengl.Display.setTitle(com.atw.rebrand.skin.Version.NAME);
+        if (!com.atw.rebrand.skin.Version.TITLE.equals(org.lwjgl.opengl.Display.getTitle())) org.lwjgl.opengl.Display.setTitle(com.atw.rebrand.skin.Version.TITLE);
     }
 
     public static void log(String message) {

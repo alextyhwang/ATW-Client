@@ -31,6 +31,7 @@ import org.objectweb.asm.tree.InvokeDynamicInsnNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.TypeInsnNode;
 import org.objectweb.asm.tree.VarInsnNode;
 
 /**
@@ -174,10 +175,40 @@ public final class Patch implements Opcodes {
         m.instructions.insertBefore(read, ours);
         m.instructions.remove(read);
         written(c);
+        rest(c);
         InsnList tell = new InsnList();
         tell.add(new VarInsnNode(ALOAD, folder));
         tell.add(call("folder", "(Ljava/nio/file/Path;)V"));
         m.instructions.insert(tell);
+    }
+
+    /** Before it writes, Lunar goes through all classes the game has not loaded: names in a TreeSet, then one after the other. */
+    private static void rest(ClassNode c) {
+        List<MethodNode> found = new ArrayList<>();
+        for (MethodNode m : c.methods) if (m.desc.equals("(Ljava/util/concurrent/ConcurrentMap;)V") && !calls(m, "getSyntheticClasses", 0).isEmpty()) found.add(m);
+        MethodNode m = one("the classes that are left", found);
+        AbstractInsnNode seen = null;
+        VarInsnNode names = null;
+        String each = null;
+        for (AbstractInsnNode i : m.instructions) {
+            if (i instanceof MethodInsnNode call && call.owner.equals("java/util/TreeSet") && call.name.equals("<init>") && next(call) instanceof VarInsnNode set && set.getOpcode() == ASTORE) names = set;
+            if (i instanceof TypeInsnNode type && type.getOpcode() == NEW && type.desc.equals("java/util/HashSet") && seen == null) seen = i;
+            if (i instanceof MethodInsnNode call && call.owner.equals(c.name) && call.desc.equals("(Ljava/lang/String;Ljava/util/concurrent/ConcurrentMap;Ljava/util/Set;)V")) each = call.name;
+        }
+        if (names == null || seen == null || each == null) throw new Missing("the loop over the classes that are left");
+        InsnList ours = new InsnList();
+        ours.add(new VarInsnNode(ALOAD, 0));
+        ours.add(new LdcInsnNode(each));
+        ours.add(new VarInsnNode(ALOAD, names.var));
+        ours.add(new VarInsnNode(ALOAD, 1));
+        ours.add(call("rest", "(Ljava/lang/Object;Ljava/lang/String;Ljava/util/Set;Ljava/util/concurrent/ConcurrentMap;)V"));
+        m.instructions.insertBefore(seen, ours);
+    }
+
+    private static List<MethodInsnNode> calls(MethodNode m, String name, int from) {
+        List<MethodInsnNode> found = new ArrayList<>();
+        for (AbstractInsnNode i : m.instructions) if (i instanceof MethodInsnNode call && call.name.equals(name)) found.add(call);
+        return found.subList(Math.min(from, found.size()), found.size());
     }
 
     /** new TreeMap(classes), then the file, then its new name. */
@@ -464,7 +495,7 @@ public final class Patch implements Opcodes {
         return false;
     }
 
-    private static final String VERSION = "ATW Client \u0001", NUMBER = System.getProperty("atw.version", "1.0.0");
+    private static final String VERSION = "ATW Client \u0001", NUMBER = System.getProperty("atw.version", "1.1.0");
 
     /** What the first ATW Client did there: it kept the number of Minecraft, up to the bracket. */
     private static final String CUT = " \\(";

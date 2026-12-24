@@ -46,7 +46,7 @@
                 $link = $shell.CreateShortcut((Join-Path $place 'ATW Client.lnk'))
                 $link.TargetPath = $program
                 $link.WorkingDirectory = $home_
-                $link.IconLocation = (Join-Path $home_ 'icon-launch.ico')
+                $link.IconLocation = (Join-Path $home_ 'icon-config.ico')
                 $link.Save()
             }
             Start-Process $program -WorkingDirectory $home_

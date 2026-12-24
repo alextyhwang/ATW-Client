@@ -37,6 +37,7 @@
 #include "core/shaders/shaderfiles.h"
 #include "core/shaders/shaderservice.h"
 #include "launch/classarchive.h"
+#include "launch/preparation.h"
 #include "launch/closefade.h"
 #include "launch/crashhelp.h"
 #include "launch/launchshow.h"
@@ -690,6 +691,14 @@ int main(int argc, char *argv[]) {
         return changeVersions(argc, argv);
     if (argc > 2 && qstrcmp(argv[1], "--archive") == 0)
         return ClassArchive::run(argc, argv);
+    if (argc > 2 && qstrcmp(argv[1], "--prepare") == 0) {
+        QCoreApplication app(argc, argv);
+        Config config = Config::load();
+        config.gameVersion = app.arguments().value(2);
+        config.modLoader = QStringLiteral("Optifine");
+        config.keepMemorySame = config.useWeave = true;
+        return Preparation::run(config);
+    }
 #ifdef Q_OS_MACOS
     // For scripts/create_mac_package.py: Java's home gets the program 1.8.9 is started with.
     if (argc > 2 && qstrcmp(argv[1], "--java-host") == 0) {
@@ -889,6 +898,7 @@ int main(int argc, char *argv[]) {
         launcher.setOfflineMode(offlineNow = offline);
         launcher.setOnlyOurs(onlyOurs);
         launcher.setNotes(notes);
+        Preparation::await(version);
         startedAt = QDateTime::currentDateTime();
         running.start();
         if (!launcher.launch())

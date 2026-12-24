@@ -2,13 +2,21 @@
     <qresource prefix="/">
         <file>res/fonts/Minecraft.ttf</file>
         <file>res/branding/accents/blue.png</file>
+        <file>res/branding/accents/blue-launcher.png</file>
         <file>res/branding/accents/cyan.png</file>
+        <file>res/branding/accents/cyan-launcher.png</file>
         <file>res/branding/accents/green.png</file>
+        <file>res/branding/accents/green-launcher.png</file>
         <file>res/branding/accents/gold.png</file>
+        <file>res/branding/accents/gold-launcher.png</file>
         <file>res/branding/accents/orange.png</file>
+        <file>res/branding/accents/orange-launcher.png</file>
         <file>res/branding/accents/red.png</file>
+        <file>res/branding/accents/red-launcher.png</file>
         <file>res/branding/accents/pink.png</file>
+        <file>res/branding/accents/pink-launcher.png</file>
         <file>res/branding/accents/purple.png</file>
+        <file>res/branding/accents/purple-launcher.png</file>
         <file>res/icons/cog.svg</file>
         <file>res/icons/config.svg</file>
         <file>res/icons/launch.svg</file>

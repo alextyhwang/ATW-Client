@@ -72,8 +72,8 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 # ---------------------------- Get current version and tag --------------------------------
 # The version of ATW Client: the launcher shows it and hands it to the game (-Datw.version). Java falls back to the number in
 # skin/Version.java and modern/start/com/atw/start/Patch.java; test_version_package.py checks that all are the same.
-set(LCQT_VERSION 1.0.0)
-set(LCQT_VERSION_TAG v1.0.0)
+set(LCQT_VERSION 1.1.0)
+set(LCQT_VERSION_TAG v1.1.0)
 
 # Version is set above; git tags can override if desired
 if(Git_FOUND)
@@ -160,6 +160,8 @@ set(ATW_CORE_SOURCES
         src/launch/launcher.h
         src/launch/launcher.cpp
         src/launch/classarchive.cpp
+        src/launch/preparation.cpp
+        src/launch/preparation.h
         src/launch/classarchive.h
         src/launch/speedmods.cpp
         src/launch/speedmods.h
@@ -396,11 +398,15 @@ if(APPLE)
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${LCQT_VERSION}")
     set_target_properties(atw-config PROPERTIES MACOSX_BUNDLE_GUI_IDENTIFIER "local.atw.config")
     set_target_properties(atw-launch PROPERTIES MACOSX_BUNDLE_GUI_IDENTIFIER "local.atw.launch")
-    set(ATW_MAC_ICON "${CMAKE_SOURCE_DIR}/res/branding/atw.icns")
-    set_source_files_properties("${ATW_MAC_ICON}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
-    foreach(ATW_TARGET atw-config atw-launch)
+    # The launcher has an icon of its own; the game's belongs to atw-launch, which has no place in the Dock, and to Java (javahost.cpp).
+    foreach(ATW_ICON "atw-config:atw-launcher" "atw-launch:atw")
+        string(REPLACE ":" ";" ATW_ICON "${ATW_ICON}")
+        list(GET ATW_ICON 0 ATW_TARGET)
+        list(GET ATW_ICON 1 ATW_ICON_NAME)
+        set(ATW_MAC_ICON "${CMAKE_SOURCE_DIR}/res/branding/${ATW_ICON_NAME}.icns")
+        set_source_files_properties("${ATW_MAC_ICON}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
         target_sources(${ATW_TARGET} PRIVATE "${ATW_MAC_ICON}")
-        set_target_properties(${ATW_TARGET} PROPERTIES MACOSX_BUNDLE_ICON_FILE "atw.icns")
+        set_target_properties(${ATW_TARGET} PROPERTIES MACOSX_BUNDLE_ICON_FILE "${ATW_ICON_NAME}.icns")
     endforeach()
     set_target_properties(atw-config PROPERTIES MACOSX_BUNDLE_BUNDLE_NAME "ATW Client")
     set_target_properties(atw-launch PROPERTIES MACOSX_BUNDLE_BUNDLE_NAME "ATW Client")

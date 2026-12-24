@@ -31,6 +31,7 @@
 #include "pages/packspage.h"
 #include "launch/launcher.h"
 #include "launch/launchshow.h"
+#include "launch/preparation.h"
 #include "auth/accountstore.h"
 #include "buildconfig.h"
 #include "config/accentsetting.h"
@@ -300,6 +301,21 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
         apply();
         showSetup(true);
     });
+    // Right after a download, and after a change of the mods, the next start is made fast while nobody waits for it (launch/preparation.h).
+    auto* preparing = new QTimer(this);
+    preparing->setInterval(4000);
+    connect(preparing, &QTimer::timeout, this, [this]() {
+        if (handoffPid || launchShow)
+            return;
+        // The one that starts next first, then the others that are here.
+        const GameVersions::Version& next = GameVersions::find(config.gameVersion);
+        if (Preparation::wanted(next))
+            return Preparation::begin(next);
+        for (const GameVersions::Version& other : GameVersions::all())
+            if (versions->state(other.id) == VersionStore::State::Ready && Preparation::wanted(other))
+                return Preparation::begin(other);
+    });
+    preparing->start();
     if (AccentSetting::saved().isEmpty())
         showSetup();
 #endif
