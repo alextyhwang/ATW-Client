@@ -20,6 +20,8 @@ weave {
             "com.atw.rebrand.hook.GuiButtonHook",
             "com.atw.rebrand.hook.GameScreenHook",
             "com.atw.rebrand.hook.SoundHook",
+            // Cancel and Esc on "Connecting to the server".
+            "com.atw.rebrand.hook.ConnectHook",
             "com.atw.rebrand.hook.CloseHook",
             "com.atw.rebrand.hook.FullScreenHook"
         )
@@ -71,6 +73,13 @@ tasks.test {
     systemProperty("atw.lunarJar", System.getenv("ATW_LUNAR_JAR") ?: "")
     // Optional: point ATW_OPTIFINE_JAR at an mcp-named game with OptiFine in it to check its options.
     systemProperty("atw.optifineJar", System.getenv("ATW_OPTIFINE_JAR") ?: "")
+}
+
+// The driver of scripts/tests/connect: a mod of its own, only for test packages.
+val driver by sourceSets.creating { compileClasspath += sourceSets.main.get().compileClasspath }
+tasks.register<Jar>("driverJar") {
+    archiveBaseName.set("ATWConnectDrive")
+    from(driver.output)
 }
 
 tasks.named<Jar>("sourcesJar") {
