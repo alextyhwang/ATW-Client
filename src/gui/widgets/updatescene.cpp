@@ -80,7 +80,7 @@ protected:
         const double edge = 6, sink = isDown() ? 4 : 0;
         const QRectF face(whole.left(), whole.top() + sink, whole.width(), whole.height() - edge);
         paintSurface(painter, face, launchSurface(), edge - sink);
-        painter.setFont(AtwTheme::font(height() < 60 ? 20 : 24));
+        painter.setFont(AtwTheme::font(height() < 60 ? 16 : 24));
         for (int pass = 0; pass < 2; ++pass) {
             painter.setPen(pass ? QColor(Color::ActiveText) : QColor(0x32, 0x32, 0x3A));
             painter.drawText(face.translated(0, pass ? 1 : 4), Qt::AlignCenter, text());
@@ -690,6 +690,9 @@ void UpdateScene::paintMark(QPainter& painter) {
     painter.setOpacity(veil);
 }
 
+// Multiples of eight, as everywhere: only there the letters have even strokes.
+double UpdateScene::wordSize() const { return k() < 1.1 ? 16 : 24; }
+
 double UpdateScene::across(const QString& words, double size) const { return QFontMetricsF(AtwTheme::font(size)).horizontalAdvance(words); }
 
 void UpdateScene::text(QPainter& painter, const QString& words, double size, QPointF at, double opacity) const {
@@ -709,7 +712,7 @@ void UpdateScene::paintWords(QPainter& painter) {
     using Step = UpdateNews::Step;
     if (arrives)
         return;
-    const double size = std::round(18 * clamp(k(), 0.78, 1.2)), y = heart().y() + 172 * k(), middle = area().center().x();
+    const double size = wordSize(), y = heart().y() + 172 * k(), middle = area().center().x();
     const double comes = calm || mood != Mood::Building ? 1 : clamp((now() - broke) / 0.3);
     if (mood == Mood::Opening)
         return;
@@ -746,7 +749,7 @@ void UpdateScene::paintWords(QPainter& painter) {
 void UpdateScene::paintNews(QPainter& painter) {
     if (!arrives || mood == Mood::Folded || mood == Mood::Unfolding)
         return;
-    const double size = std::round(18 * clamp(k(), 0.78, 1.2)), step = 40 * k();
+    const double size = wordSize(), step = 40 * k();
     double wide = 0;
     for (const QString& line : news.news)
         wide = std::max(wide, across(line, size));

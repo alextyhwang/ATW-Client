@@ -90,6 +90,7 @@ private:
     void paintCard(QPainter& painter, double folded);
     void paintTiles(QPainter& painter, double part, bool comes);
     void text(QPainter& painter, const QString& words, double size, QPointF at, double opacity) const;
+    double wordSize() const;
     double across(const QString& words, double size) const;
     void showButtons();
     void placeButtons();

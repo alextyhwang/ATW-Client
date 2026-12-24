@@ -57,7 +57,7 @@ menus. Actions, options and saving stay Lunar's.
 - ATW's and Lunar's menus use `res/fonts/Minecraft.ttf`. `Type.size` only returns
   multiples of eight pixels, which keep every stem one whole width. Text the face
   cannot show, such as accented letters, stays in the original font. The loading
-  screen uses `Type.loading`, because the launcher draws the same words.
+  screen (`Type.loading`) and the launcher take the main menu's small size.
 - Minecraft's own buttons use the resource pack's font at the GUI scale (`GameText`).
   Their edge, glow and shadow follow the GUI scale too, not the window.
 - `Paint.at(MainMenu.SIZE, ...)` draws the main and game menus a step smaller than the

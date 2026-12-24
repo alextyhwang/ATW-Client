@@ -132,8 +132,9 @@ private:
     void paintBar(QPainter& painter, double t);
     void paintBlocks(QPainter& painter, double t);
     void paintFlying(QPainter& painter, const QRectF& base, const QRectF& small, double scale, float k, float s, const std::function<double(int)>& gone);
-    void words(QPainter& painter, const QString& text, float size, float x, float y, float opacity) const;
-    float wordsWidth(const QString& text, float size) const;
+    int typeSize() const;
+    void words(QPainter& painter, const QString& text, int size, float x, float y, float drop, const QColor& color, float opacity) const;
+    int wordsWidth(const QString& text, int size) const;
     void raised(QPainter& painter, QRectF face, float edge, float blur, float spread, float glow, float opacity) const;
 
     QRect game;             // in this window, real pixels

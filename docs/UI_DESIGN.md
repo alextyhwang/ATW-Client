@@ -47,6 +47,9 @@ a saved accent opens the first start (`SetupView`, [ONBOARDING.md](ONBOARDING.md
   machines that have it installed. It is not bundled; LAUNCH, CLOSE and ATW
   use the outlined Figma paths in `res/ui/launch-button` and `res/ui/window`.
 - Text uses grayscale antialiasing to match the Figma render.
+- The loading screen has the main menu's letters: in the launcher (`LaunchShow::words`), in the game (`Loading.java`) and then in the menu
+  (`Type.java`) the same sizes, each a multiple of 8 real pixels with every corner on a whole one. In between, strokes get uneven and it looks like
+  another font. Text in a new scene takes these too, or 16 and 24 in the launcher's own windows.
 - Windows paints a soft shadow in an 18 px transparent margin; macOS uses its
   native shadow, which follows the rounded alpha mask.
 

@@ -145,6 +145,7 @@ float coverage(float at, float from, float to, float deviation) {
     return normal((at - from) / deviation) - normal((at - to) / deviation);
 }
 
+constexpr float kMenuSize = .9f;    // MainMenu.SIZE
 // When the launcher's picture has given way to the loading screen.
 constexpr double kSceneStays = 520, kSceneGone = 1080;
 // How long one step may take before its words change, and how long the game's window has to keep another size than ours.
@@ -798,8 +799,8 @@ void LaunchShow::step() {
     for (const Tile& tile : tiles)
         if (!flies() && !tile.done && progress > tile.start)
             dirty += tile.rect.translated(game.topLeft());
-    const float left = game.x() + game.width() / 2.f - 292 * s, up = game.y() + game.height() / 2.f + (428 - 405) * s;
-    dirty += QRectF(left, up, 584 * s, 80 * s).toAlignedRect();
+    const float left = game.x() + game.width() / 2.f - 292 * s, up = game.y() + game.height() / 2.f + (412 - 405) * s;
+    dirty += QRectF(left, up, 584 * s, 96 * s).toAlignedRect();
     shownProgress = progress;
     QRegion logical;
     for (const QRect& r : dirty)
@@ -860,7 +861,7 @@ void LaunchShow::lay(bool all) {
         painter.end();
         film.overlay(layer, image, area.topLeft() - game.topLeft());
     };
-    part(0, QRectF(middle - 296 * s, up + 426 * s, 592 * s, 78 * s), [&](QPainter& painter) { paintLoading(painter, t); paintBar(painter, t); });
+    part(0, QRectF(middle - 296 * s, up + 412 * s, 592 * s, 92 * s), [&](QPainter& painter) { paintLoading(painter, t); paintBar(painter, t); });
     if (!all)
         return;
     part(1, QRectF(middle - 250 * s, up + 270 * s, 500 * s, 150 * s), [&](QPainter& painter) { paintTitle(painter, 1); });
@@ -1185,16 +1186,19 @@ void LaunchShow::paintLoading(QPainter& painter, double t) {
         fill(left, up + 471 * s, 580 * s, 28 * s, QColor(255, 255, 255, 0x20));
         fill(left, up + 469 * s, 580 * s, 28 * s, QColor(0x12, 0x12, 0x16));
         painter.setOpacity(1);
-        const float size = 21 * s;
+        const int size = typeSize();
         const QString percent = QString::number(qRound(progress * 100)) + QLatin1Char('%');
-        words(painter, message, size, left, up + 433.8f * s, track);
-        words(painter, percent, size, left + 580 * s - wordsWidth(percent, size), up + 433.8f * s, track);
+        const float top = std::round(up + 449.5f * s) - size * .75f, end = left + 580 * s - wordsWidth(percent, size);
+        words(painter, message, size, left, top, 3 * s, Qt::white, track);
+        if (end >= left + wordsWidth(message, size) + size)
+            words(painter, percent, size, end, top, 3 * s, Qt::white, track);
     }
     paintFooter(painter, t);
 }
 
 void LaunchShow::paintFooter(QPainter& painter, double t) {
-    words(painter, QStringLiteral("Minecraft ") + gameVersion, 20 * s, game.x() + 32 * s, game.y() + game.height() - 57.5f * s, float(out(t, 800, 260)));
+    const float k = kMenuSize * s;
+    words(painter, QStringLiteral("Minecraft ") + gameVersion, typeSize(), game.x() + 32 * k, game.y() + game.height() - 53 * k, 3 * k, QColor(0xE8, 0xE9, 0xEE), float(out(t, 800, 260)));
 }
 
 // One blue object throughout: the button (or icon), then the bar.
@@ -1294,40 +1298,51 @@ void LaunchShow::paintFlying(QPainter& painter, const QRectF& base, const QRectF
     }
 }
 
-// Type.java's snapping: whole steps of the 8 per em the face is drawn on, when close.
-static float typeSize(float wanted) {
-    const float whole = std::max(1.f, std::round(wanted / 8)) * 8;
-    return std::abs(whole - wanted) / wanted <= .035f ? whole : std::round(wanted * 4) / 4;
+// The game's letters (Type.java): only sizes whose stems are whole pixels, every corner and every letter on one. Its sizes for the main menu's
+// small words, which are the loading screen's too.
+int LaunchShow::typeSize() const {
+    const float wanted = 21 * s * kMenuSize;
+    const int up = std::max(2, int(std::ceil(wanted / 8 - .01f))) * 8;
+    const int size = up <= 16 || up <= wanted * 1.12f || up - 8 < wanted * .85f ? up : up - 8;
+    return size > 25 * s * kMenuSize && size > 16 ? size - 8 : size;
 }
 
-// Outlines from a large size, because the font engine rounds small ones to whole pixels.
-static QPainterPath outline(const QString& text) {
+static int advance(QChar letter, int size) { return qRound(size * QFontMetricsF(AtwTheme::font(1024)).horizontalAdvance(letter) / 1024); }
+
+static QPainterPath lettered(const QString& text, int size) {
     QPainterPath path;
     path.setFillRule(Qt::WindingFill);
-    path.addText(0, 0, AtwTheme::font(800), text);
+    int left = 0;
+    for (const QChar letter : text) {
+        QPainterPath one;
+        one.addText(0, 0, AtwTheme::font(1024), letter);
+        for (QPolygonF shape : one.toSubpathPolygons()) {
+            for (QPointF& at : shape)
+                at = {left + std::floor(at.x() * size / 1024 + .501), std::floor(at.y() * size / 1024 + .501)};
+            path.addPolygon(shape);
+        }
+        left += advance(letter, size);
+    }
     return path;
 }
 
-float LaunchShow::wordsWidth(const QString& text, float size) const {
-    return float(QFontMetricsF(AtwTheme::font(800)).horizontalAdvance(text) * typeSize(size) / 800);
+int LaunchShow::wordsWidth(const QString& text, int size) const {
+    int width = 0;
+    for (const QChar letter : text)
+        width += advance(letter, size);
+    return width;
 }
 
-void LaunchShow::words(QPainter& painter, const QString& text, float wanted, float x, float y, float opacity) const {
+void LaunchShow::words(QPainter& painter, const QString& text, int size, float x, float y, float drop, const QColor& color, float opacity) const {
     if (opacity <= 0)
         return;
-    const float size = typeSize(wanted);
-    const QPainterPath path = outline(text);
+    const QPainterPath path = lettered(text, size);
     painter.save();
-    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setRenderHint(QPainter::Antialiasing, false);
     painter.setOpacity(opacity);
-    painter.translate(std::round(x), std::round(y) + std::round(size * .75f));
-    for (int pass = 0; pass < 2; ++pass) {
-        painter.save();
-        painter.translate(0, pass ? 0 : std::max(1.f, std::round(3 * s)));
-        painter.scale(size / 800, size / 800);
-        painter.fillPath(path, pass ? QColor(Qt::white) : QColor(0x17, 0x17, 0x21, 0xCC));
-        painter.restore();
-    }
+    painter.translate(std::round(x), std::round(y) + size * 3 / 4);
+    painter.fillPath(path.translated(0, std::max(1.f, std::round(drop))), QColor(0x17, 0x17, 0x21, 0xCC));
+    painter.fillPath(path, color);
     painter.restore();
 }
 
