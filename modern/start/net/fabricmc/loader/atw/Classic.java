@@ -34,7 +34,7 @@ import java.util.zip.ZipOutputStream;
  */
 public final class Classic {
     private static final String MODELS = "models/", READER = "mchorse.emoticons.skin_n_bones.api.bobj.BOBJLoader";
-    private static final long QUIET = 6_000, LONGEST = 300_000;
+    private static final long QUIET = 6_000, LONGEST = 300_000, AGAIN = 20_000;
 
     private static final Map<String, byte[]> known = new ConcurrentHashMap<>(1 << 13), fresh = new ConcurrentHashMap<>();
     private static final Map<String, FutureTask<Object>> models = new ConcurrentHashMap<>();
@@ -245,11 +245,14 @@ public final class Classic {
         return MODELS + text.length + "-" + Long.toHexString(sum.getValue());
     }
 
-    /** Writes what is new once the start is over and nothing more comes. */
+    /**
+     * Writes what is new once the start is over and nothing more comes, and again as long as the game runs. Worlds and servers need classes that no
+     * menu does, and the first one the store lacks makes Lunar set up its whole renaming: 1.8 seconds without a picture on a weak laptop.
+     */
     private static void keep() {
-        long start = System.currentTimeMillis();
+        long start = System.currentTimeMillis(), written = 0;
         try {
-            while (System.currentTimeMillis() - start < LONGEST) {
+            while (true) {
                 Thread.sleep(1000);
                 if (order != null && main && System.currentTimeMillis() - start > 25_000 && System.currentTimeMillis() - asked > QUIET) {
                     List<String> names;
@@ -259,11 +262,10 @@ public final class Classic {
                     order = null;
                     Files.createDirectories(file.getParent());
                     Files.write(list(), names);
-                    if (fresh.isEmpty()) return;
                 }
-                if (fresh.isEmpty() || last == 0 || System.currentTimeMillis() - last < QUIET || System.currentTimeMillis() - start < 15_000) continue;
+                if (fresh.isEmpty() || last == 0 || System.currentTimeMillis() - last < QUIET || System.currentTimeMillis() - start < 15_000 || System.currentTimeMillis() - written < AGAIN) continue;
                 write();
-                return;
+                written = System.currentTimeMillis();
             }
         } catch (InterruptedException | IOException none) {
             log("not written, " + none);
@@ -271,9 +273,9 @@ public final class Classic {
     }
 
     private static void write() throws IOException {
-        Map<String, byte[]> all = new TreeMap<>(known);
+        Map<String, byte[]> all = new TreeMap<>(known), more = Map.copyOf(fresh);
         int before = all.size();
-        all.putAll(fresh);
+        all.putAll(more);
         Files.createDirectories(file.getParent());
         Path part = Files.createTempFile(file.getParent(), "store", ".part");
         try (ZipOutputStream out = new ZipOutputStream(new java.io.BufferedOutputStream(Files.newOutputStream(part), 1 << 16))) {
@@ -284,6 +286,15 @@ public final class Classic {
             }
         }
         Files.move(part, file, StandardCopyOption.REPLACE_EXISTING);
+        // For preparations made from this start: what comes after the menu belongs in the list too.
+        if (order == null && Files.exists(list())) {
+            Set<String> names = new LinkedHashSet<>(Files.readAllLines(list()));
+            boolean longer = false;
+            for (String name : new TreeSet<>(more.keySet())) if (!name.startsWith(MODELS)) longer |= names.add(name);
+            if (longer) Files.write(list(), names);
+        }
+        known.putAll(more);
+        more.forEach(fresh::remove);
         // Those of other mods stay for a while: a mod switched off is often on again soon.
         List<Path> stores = new ArrayList<>();
         try (DirectoryStream<Path> found = Files.newDirectoryStream(file.getParent(), "*.zip")) {

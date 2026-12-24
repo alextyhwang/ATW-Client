@@ -14,7 +14,7 @@ python3 scripts/create_linux_package.py ATW-Linux --archive        # ATW-Linux.t
 
 - The base is a finished Windows package from `create_portable_bundle.ps1`. 1.8.9 with Lunar, Weave, mods, settings and packs is taken from there, so both systems
   have the same files. Only Java, natives, programs and the mods in `WEAVE_MODS` (ATW Rebrand and Raw Input with their Linux parts) differ.
-- Start 1.8.9 twice in a copy (`cp -a`), up to the menu and half a minute longer, then `scripts/versions/starts.py COPY ATW-Linux --only-classic`: the first start then takes 21 seconds
+- Start 1.8.9 twice in a copy (`cp -a`), up to the menu and half a minute longer, the second time also into a world with animals for a minute, then `scripts/versions/starts.py COPY ATW-Linux --only-classic`: the first start then takes 21 seconds
   instead of 54 on a weak laptop.
 - Lunar gives out the natives of 1.8.9 under `client-natives-linux-x86-v1_8.zip/0b3523f8cb5e6e63dbf7d06dc2f43aa05a1ae8c6`.
 - Java for 1.8.9 is Azul's 17, the one `versions.json` pins for 1.17 to 1.20.4. Windows has Oracle's GraalVM 17 there.

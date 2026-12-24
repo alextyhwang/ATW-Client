@@ -46,6 +46,10 @@ public final class StartPatchTest {
                 var write = boot.loadClass("net.fabricmc.loader.atw.Classic").getDeclaredMethod("write");
                 write.setAccessible(true);
                 write.invoke(null);
+                // A world needs classes that no menu does, long after the store was written.
+                find.invoke(game, "com.moonsworth.lunar.ichor.Manager");
+                check(ways.getInt(null) == (start == 0 ? 2 : 0), "a later class went the long way " + ways.getInt(null) + " times in start " + start);
+                write.invoke(null);
             }
     }
 
