@@ -11,7 +11,7 @@
 #include <QPixmap>
 #include <QWidget>
 
-class QVariantAnimation;
+#include "gui/style/motion.h"
 
 class WindowFrame : public QWidget {
     Q_OBJECT
@@ -47,11 +47,10 @@ private:
         QPixmap cut;                // as it lies in the header
         QSize size;                 // of that, in device pixels
     };
-    void paintScene(QPainter& painter, Scene& scene, const QRect& area, qreal opacity);
+    void paintScene(QPainter& painter, Scene& scene, const QRect& area, const QRect& part, qreal opacity);
 
     Scene now, before;
-    qreal mixed = 1;                // how far now has come over before
-    QVariantAnimation* fade = nullptr;
+    Motion mixed;                   // how far now has come over before
     QString sceneFile;
     bool bare = false;
     Qt::Edges edgesAt(const QPoint& position) const;

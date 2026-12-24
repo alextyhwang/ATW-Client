@@ -55,7 +55,7 @@ a saved accent opens the first start (`SetupView`, [ONBOARDING.md](ONBOARDING.md
 These parts have no Figma frame and reuse the same components and tokens:
 
 - Hover, pressed, keyboard-focus, disabled and busy states.
-- Under the pointer our own buttons grow by up to 3.5 percent in 0.14 seconds, nothing else (`src/gui/widgets/hover.*`). The
+- Under the pointer our own buttons grow by up to 3.5 percent in 0.12 seconds, nothing else (`src/gui/widgets/hover.*`). The
   widget keeps a few pixels around the button free for that. Close also turns red.
 - The account button in place of the ATW tile and name, and its list
   (`accountplate.*`), after the ones in the game. While the game runs, accounts are switched there.
@@ -72,19 +72,23 @@ These parts have no Figma frame and reuse the same components and tokens:
   version needs one, a line in `res.qrc` and its name in `src/core/versions/versiongroups.cpp`.
 - LAUNCH in `atw-config` saves settings and starts the package's `atw-launch`
   (sign-in and launch stay there). While it runs, the button shows a busy state
-  and the logs follow it. They open from the title bar, in place of LAUNCH and the tabs. With "Launcher Open after Launch" off, the
-  config window closes instead. The legacy launcher keeps its in-process
-  LAUNCH/CLOSE behaviour.
+  and the logs follow it. They open from the title bar, in place of LAUNCH and the tabs. "Hide Launcher While Playing" is on by
+  default: the window hides once the game's menu is on the screen, and is back for the game's last picture, for the question after a
+  crash, and in any case when `atw-launch` ends (`MainWindow::hideForGame`, `comeBack`). Starting the launcher again while it is hidden
+  brings it back, and then it stays for that game. Until settings version 2 the launcher wrote the old default down without being
+  asked, so a `false` from before counts as no choice (`readCloseOnLaunch`).
 - Inputs stretch to the card's content width (Figma fixes them at 488 px, 4 px
   short of the toggle and value column).
 
 ## Mods, Packs and Skin
 
-- For versions other than 1.8.9, Mods lists what works there instead of switches, because one ATW mod
-  holds them all.
-- Mods lists the optional ATW mods only; the ones the client relies on always load
-  (`src/core/mods/weavemods.cpp` holds both lists). Other jars and Java agents are
-  behind Manage.
+- Mods is one list for the chosen version (`src/gui/mods/modlist.*`), with rows of 38: ATW's own mods, Extra (others that give the player
+  something to see or use), Added by you, and a line "Performance" with the number of mods that only make the game faster or that other mods
+  need. That one is closed until somebody opens it, and stays as it was left (`showSpeedMods`). `group` in `res/mod-texts.json` puts a mod
+  in its place; a shipped mod without one fails `test_version_package.py`.
+- A switch is there where the launcher can switch: optional ATW mods of 1.8.9 (`src/core/mods/weavemods.cpp`), and every Fabric mod. The ATW
+  mods the game needs say "Always on". In newer versions one jar has all of ours, so their switches are in the game.
+- Manage, for 1.8.9, adds and removes Weave mods and has the Java agents.
 - Packs lists every resource pack in the known launcher folders and Downloads.
   `src/core/packs` finds, reads and selects them; `packlist.*` paints the rows. Pack
   formats are named in `packversion.cpp`. Used packs are hard-linked into the package, else copied.
@@ -109,6 +113,8 @@ with `src/core/mods/modtexts`, both games with `ModAbout`; the headings and thei
 | Key | |
 | --- | --- |
 | `name`, `line` | The card. The line has no full stop and has to fit one row, which is about 32 letters |
+| `group` | Where the launcher's Mods tab lists it: `atw`, `extra` or `speed` |
+| `only` | `1.8.9` or `newer`, for one of our mods that is not in the other |
 | `see`, `keys`, `cost`, `not` | The few sentences under the picture: what it does, keys and commands, FPS, a note |
 | `pictures` | A word from a setting's name and the picture for it, such as `"big map": "overlay-big"`. `""` is the mod's own; without it, the file named like the mod |
 | `options` | What a setting does, by its name, for settings that have no words of their own |
@@ -178,6 +184,28 @@ typed once and shows as letters.
 `crashdialog.*` ("Minecraft stopped") is one of them: one sentence, the mod with its 48 px picture, name and file, one line
 of what to do. The way on is the blue button at the right; Copy report is quiet at the left. "Start with ATW's mods only" is too long for
 the footer and has a row of its own below the line that recommends it. Words and causes: [CRASH_HELP.md](CRASH_HELP.md).
+
+## Motion
+
+Everything that moves in the setup and in the shared widgets moves with `Motion` (`src/gui/style/motion.*`): one number on its way to another, on
+one clock that runs only while something moves. Rules:
+
+- `kQuick` 120 ms for an answer to the hand, `kShort` 180 for a change of state, `kPage` 240 for another page, and never more than
+  `kLong` 280. Eased, no bouncing.
+- `to()` starts from where the number is now, so a second click turns a movement around. Nothing waits for a movement, and no click is lost to one.
+- With the system's switch for less motion everything is there at once.
+- A frame that comes late makes a movement later and takes nothing out of it, because downloads keep the processor busy.
+- Only pictures move. `Passage` takes one of how an area was and one of how it is and lays them over the real thing, which already works; clicks go
+  through. `ChoiceCard` paints itself once for each state. No layout in a frame, no `setFixedHeight` on the way, and no repaint of the window for something
+  small: what lies on a card lies on a `CardSurface`, which is opaque.
+- At rest nothing is painted.
+
+`setup_motion` measures it in the real window without a screen, and saves pictures of the frames if it gets a folder. Run it alone, with Qt's `bin`
+in `PATH`, `QT_QPA_PLATFORM=offscreen` and, for a screen at 200 %, `QT_SCALE_FACTOR=2`:
+
+    setup_motion-package/setup_motion 1920x1040 12            # all; the slowest hundredth of the frames has to stay below 4 ms
+    ATW_BUSY=8 setup_motion-package/setup_motion 1920x1040 6  # while eight threads work as an install does: are frames late?
+    setup_motion-package/setup_motion 608x785 2 "+page" OUT   # one of them, with what paints how long, and its frames
 
 ## Launch animation
 

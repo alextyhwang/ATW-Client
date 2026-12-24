@@ -110,6 +110,8 @@ QFont font(qreal pixelSize);
 // Application-wide look for atw-config (Fusion + palette + stylesheet).
 void installApplicationTheme(QApplication& app);
 QString applicationStyleSheet();
+// Another accent shows at once in what can be seen, and a moment later in all the rest. Before new things are shown: now.
+void settleAccent();
 
 // Painting primitives used by the custom widgets.
 void paintSurface(QPainter& painter, const QRectF& face, const Surface& surface, qreal edgeHeight);

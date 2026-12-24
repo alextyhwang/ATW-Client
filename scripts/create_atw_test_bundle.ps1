@@ -92,7 +92,7 @@ if (Test-Path $settingsSource) {
         maxMemory = 3072
         useCustomJre = $true
         customJrePath = ""
-        closeOnLaunch = $false
+        closeOnLaunch = $true
         autoLaunchOnOpen = $true
         jvmArgs = ""
         javaOptimizationProfile = "stable-g1"

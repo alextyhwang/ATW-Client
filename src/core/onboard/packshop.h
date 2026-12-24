@@ -26,6 +26,7 @@ struct PackOffer {
     qint64 size = 0;
 };
 
+// It may live on a thread of its own, and should beside a window: before the first request Windows looks for a proxy, and waits for that.
 class PackShop : public QObject {
     Q_OBJECT
 public:

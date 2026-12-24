@@ -136,10 +136,11 @@ GamePage::GamePage(Config& config, QWidget *parent) : ConfigurationPage(config, 
 
     QHBoxLayout* toggleLayout = new QHBoxLayout();
     toggleLayout->setSpacing(0);
-    toggleLayout->addWidget(WidgetUtils::rowLabel(QStringLiteral("Launcher Open after Launch"), Metrics::ToggleHeight));
+    toggleLayout->addWidget(WidgetUtils::rowLabel(QStringLiteral("Hide Launcher While Playing"), Metrics::ToggleHeight));
     closeOnLaunch = new PixelToggle();
-    closeOnLaunch->setAccessibleName(QStringLiteral("Launcher Open after Launch"));
-    closeOnLaunch->setChecked(!config.closeOnLaunch); // Note: we should probably map this properly
+    closeOnLaunch->setAccessibleName(QStringLiteral("Hide Launcher While Playing"));
+    closeOnLaunch->setToolTip(QStringLiteral("It comes back when the game ends"));
+    closeOnLaunch->setChecked(config.closeOnLaunch);
     toggleLayout->addStretch();
     toggleLayout->addWidget(closeOnLaunch, 0, Qt::AlignVCenter);
 
@@ -263,7 +264,7 @@ void GamePage::apply() {
     config.useLargePages = useLargePages->isChecked();
     config.showGpuReminder = showGpuReminder->isChecked();
 #endif
-    config.closeOnLaunch = !closeOnLaunch->isChecked();
+    config.closeOnLaunch = closeOnLaunch->isChecked();
 }
 
 void GamePage::load() {
@@ -278,7 +279,7 @@ void GamePage::load() {
     useLargePages->setChecked(config.useLargePages);
     showGpuReminder->setChecked(config.showGpuReminder);
 #endif
-    closeOnLaunch->setChecked(!config.closeOnLaunch);
+    closeOnLaunch->setChecked(config.closeOnLaunch);
 }
 
 QString GamePage::memoryText() const {

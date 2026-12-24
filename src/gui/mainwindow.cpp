@@ -4,13 +4,14 @@
 
 #include "mainwindow.h"
 
+#include <QApplication>
 #include <QCloseEvent>
 #include <QCoreApplication>
 #include <QCursor>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QFileSystemModel>
+#include <QFileSystemWatcher>
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QIODevice>
@@ -23,12 +24,12 @@
 #include <QStackedWidget>
 #include <QStyle>
 #include <QVBoxLayout>
-#include <QVariantAnimation>
 
 #include "pages/configurationpage.h"
 #include "pages/gamepage.h"
 #include "pages/logspage.h"
 #include "pages/packspage.h"
+#include "launch/closefade.h"
 #include "launch/launcher.h"
 #include "launch/launchshow.h"
 #include "auth/accountsession.h"
@@ -49,6 +50,7 @@
 #include "widgets/customtabbar.h"
 #include "widgets/customtitlebar.h"
 #include "widgets/launchbutton.h"
+#include "widgets/passage.h"
 #include "widgets/setupview.h"
 #include "widgets/windowframe.h"
 #include "util/fs.h"
@@ -67,38 +69,6 @@
 using namespace AtwTheme;
 
 namespace {
-// A picture of what was there, going down and away.
-class Sinking : public QWidget {
-public:
-    Sinking(QWidget* over, const QPixmap& picture) : QWidget(over), picture(picture) {
-        setAttribute(Qt::WA_TransparentForMouseEvents);
-        setGeometry(over->rect());
-        QEasingCurve curve(QEasingCurve::BezierSpline);
-        curve.addCubicBezierSegment({0.77, 0}, {0.175, 1}, {1, 1});     // as in the launch animation, for things that move
-        change.setEasingCurve(curve);
-        change.setDuration(420);
-        change.setStartValue(0.0);
-        change.setEndValue(1.0);
-        connect(&change, &QVariantAnimation::valueChanged, this, QOverload<>::of(&QWidget::update));
-        connect(&change, &QVariantAnimation::finished, this, &QObject::deleteLater);
-        show();
-        raise();
-        change.start();
-    }
-
-protected:
-    void paintEvent(QPaintEvent*) override {
-        QPainter painter(this);
-        const qreal gone = change.currentValue().toReal();
-        painter.setOpacity(1 - gone);
-        painter.drawPixmap(QPointF(0, 70 * gone), picture);
-    }
-
-private:
-    QPixmap picture;
-    QVariantAnimation change;
-};
-
 QScrollArea* wrapPage(QWidget* page) {
     // Pages scroll only when the window is shorter than the Figma frame.
     QScrollArea* scroll = new QScrollArea();
@@ -151,8 +121,17 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
     lower->addWidget(versionPanel);
     connect(versionPanel, &VersionPanel::picked, this, &MainWindow::pickVersion);
     connect(versionPanel, &VersionPanel::closed, this, [this]() { showVersions(false); });
+    told = new QTimer(this);
+    told->setSingleShot(true);
+    told->setInterval(0);
+    connect(told, &QTimer::timeout, this, &MainWindow::tellVersion);
     connect(versions, &VersionStore::changed, this, [this](const QString& id) {
-        tellVersion();
+        if (versions->state(id) == VersionStore::State::Loading)
+            coming = id;
+        else if (coming == id)
+            coming.clear();
+        if (!told->isActive())
+            told->start();
         if (id != startsWhenHere || versions->state(id) == VersionStore::State::Loading || versions->state(id) == VersionStore::State::Waiting)
             return;
         // Here now, or cancelled.
@@ -279,6 +258,13 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
     handoffTimer = new QTimer(this);
     handoffTimer->setInterval(250);
     connect(handoffTimer, &QTimer::timeout, this, &MainWindow::pollHandoff);
+#ifdef Q_OS_MACOS
+    // A click on its picture in the Dock.
+    connect(qApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
+        if (state == Qt::ApplicationActive && away)
+            bringForward();
+    });
+#endif
     // Nobody is asked to sign in here: the first start did, the button at the top left does, and LAUNCH asks before an online game.
 #endif
 
@@ -425,12 +411,10 @@ void MainWindow::tellVersion() {
         remark = size.isEmpty() ? QStringLiteral("Not downloaded yet") : size + QStringLiteral(" to download");
     }
     // This one is here, and another is on its way.
-    if (state == VersionStore::State::Ready)
-        for (const GameVersions::Version& other : GameVersions::all())
-            if (other.id != id && versions->state(other.id) == VersionStore::State::Loading) {
-                const VersionStore::Progress coming = versions->progress(other.id);
-                remark = QStringLiteral("%1 is coming, %2%").arg(other.id).arg(coming.total > 0 ? int(coming.done * 100 / coming.total) : 0);
-            }
+    if (state == VersionStore::State::Ready && !coming.isEmpty() && coming != id) {
+        const VersionStore::Progress other = versions->progress(coming);
+        remark = QStringLiteral("%1 is coming, %2%").arg(coming).arg(other.total > 0 ? int(other.done * 100 / other.total) : 0);
+    }
     launchButton->setVersion(id, remark);
     frame->setScene(Scenes::file(id, Scenes::Kind::Home));
     launchButton->setToolTip(loading ? QStringLiteral("Starts by itself when the download is done")
@@ -486,22 +470,15 @@ void MainWindow::launchOrEndProcess() {
     }
     if (!startLauncherHandoff(offline))
         return;
-    if (config.closeOnLaunch && !launchShow && !showPending) {
-        // Not before atw-launch has the password.
-        if (passwordPipe) {
-            connect(passwordPipe, &QObject::destroyed, this, &QWidget::close);
-            hide();
-        } else {
-            close();
-        }
-        return;
-    }
     launchButton->setMode(LaunchButton::Mode::Busy);
     showStatus(QStringLiteral("Starting Minecraft %1...").arg(config.gameVersion));
     handoffTimer->start();
     // atw-launch writes the same package logs this window shows.
     if (logsPage)
         logsPage->startPolling();
+    // Without the start animation nothing tells when the game is there.
+    if (config.closeOnLaunch && !LaunchShow::supported())
+        hideForGame();
 #else
     if (offlineLauncher.isProcessRunning()) {
         offlineLauncher.endProcess();
@@ -545,7 +522,11 @@ void MainWindow::showSetup(bool onlyImport) {
 void MainWindow::leaveSetup() {
     if (!setup || screens->currentWidget() != setup)
         return;
-    const QPixmap before = isVisible() && !LaunchShow::reducedMotion() ? screens->grab() : QPixmap();
+    // With the account and the logs, which come back above it.
+    if (!handover)
+        handover = new Passage(frame, Passage::Ground::Anything);
+    const QRect column = setup->column();
+    handover->before((titleBar->geometry() | screens->geometry()) & QRect(screens->x() + column.x(), 0, column.width(), frame->height()));
     titleBar->showAccount(true);
     titleBar->logs()->show();
     screens->setCurrentIndex(0);
@@ -553,9 +534,8 @@ void MainWindow::leaveSetup() {
     for (ConfigurationPage* page : pages)
         page->load();
     tellVersion();
-    if (!before.isNull())
-        new Sinking(screens, before);
     launchButton->setFocus(Qt::OtherFocusReason);
+    handover->go(Passage::Way::Sink);
     setupSettled();
 }
 
@@ -569,7 +549,8 @@ void MainWindow::setupSettled() {
     if (setup->working())
         return;
     screens->removeWidget(setup);
-    setup->deleteLater();
+    // Taking it apart takes longer than a picture on the screen, so not while it goes away.
+    QTimer::singleShot(800, setup, &QObject::deleteLater);
     setup = nullptr;
 }
 
@@ -613,6 +594,7 @@ bool MainWindow::startLauncherHandoff(bool offline) {
         return false;
     }
     handoffPid = pid;
+    stays = false;
     skinPage->rest();
     account->setPlaying(true);
     if (shows && !showPending)
@@ -631,6 +613,12 @@ void MainWindow::pollHandoff() {
     running = handoffPid > 0 && (::kill(pid_t(handoffPid), 0) == 0 || errno == EPERM);
 #endif
     if (running) {
+        if (away && LaunchShow::supported() && (LaunchShow::has("quit") || LaunchShow::has("stop"))) {
+            // The last picture of the game goes away over this window, or a question about it opens above.
+            if (LaunchShow::has("quit"))
+                launchButton->setMode(LaunchButton::Mode::Launch);
+            comeBack(false);
+        }
         tellDoing();
         // The closing animation ends on this button, so it says LAUNCH again by then.
         if (LaunchShow::supported() && LaunchShow::has("quit"))
@@ -642,6 +630,9 @@ void MainWindow::pollHandoff() {
             showPending = false;
             playShow(globalFrame());
         }
+        // The animation was ended early, and now the game is there.
+        if (config.closeOnLaunch && !launchShow && !showPending && LaunchShow::supported() && LaunchShow::has("drawn") && !LaunchShow::has("quit") && !LaunchShow::has("stop"))
+            hideForGame();
         return;
     }
     endHandoffTracking();
@@ -652,6 +643,7 @@ void MainWindow::pollHandoff() {
     }
     if (logsPage)
         logsPage->stopPolling();
+    comeBack(true);
     // The game is over and this window is gone: nothing is left to stay for.
     if (!isVisible() && !launchShow)
         return QCoreApplication::quit();
@@ -690,18 +682,76 @@ void MainWindow::playShow(const QRect& frameRect) {
         launchShow = nullptr;
         if (LaunchShow::has("stop"))
             showPending = true;
-        if (config.closeOnLaunch && LaunchShow::has("drawn"))
-            close();
-        else if (isVisible()) {
+        if (config.closeOnLaunch && !stays && isVisible() && LaunchShow::has("drawn") && !LaunchShow::has("quit") && !LaunchShow::has("stop")) {
+            hideForGame();
+        } else if (isVisible()) {
             setWindowOpacity(1);
             tellDoing(true);
         }
         // Closed now or while the animation played: the music still has to fade.
-        if (!isVisible())
+        if (!isVisible() && !away)
             QTimer::singleShot(UiSounds::kFadeMs, qApp, &QCoreApplication::quit);
     });
     launchShow->open();
     UiSounds::playOpening(false);
+}
+
+void MainWindow::hideForGame() {
+    if (away || stays || !isVisible())
+        return;
+    away = true;
+    // The windows of the animation close after this one, and would be the last.
+    QApplication::setQuitOnLastWindowClosed(false);
+    if (logsPage)
+        logsPage->stopPolling();
+    hide();
+    // Next to a game this looks once a second whether it still runs. Everything else comes as a file.
+    handoffTimer->setInterval(1000);
+    if (LaunchShow::supported()) {
+        signs = new QFileSystemWatcher({LaunchShow::folder()}, this);
+        connect(signs, &QFileSystemWatcher::directoryChanged, this, &MainWindow::pollHandoff);
+    }
+}
+
+void MainWindow::comeBack(bool inFront) {
+    if (!away)
+        return;
+    away = false;
+    if (signs)
+        signs->deleteLater();       // maybe it is the one that called
+    signs = nullptr;
+    handoffTimer->setInterval(250);
+    if (logsPage && handoffPid)
+        logsPage->startPolling();
+#ifdef Q_OS_WIN
+    if (!inFront) {
+        QFile file(LaunchShow::file("pid"));
+        const quintptr game = file.open(QIODevice::ReadOnly) ? CloseFade::find(file.readAll().trimmed().toLongLong()) : 0;
+        if (game)
+            SetWindowPos(HWND(winId()), HWND(game), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+#endif
+    setWindowOpacity(1);
+    setAttribute(Qt::WA_ShowWithoutActivating, !inFront);
+    show();
+    setAttribute(Qt::WA_ShowWithoutActivating, false);
+    if (inFront) {
+        raise();
+        activateWindow();
+    }
+    QApplication::setQuitOnLastWindowClosed(true);
+}
+
+void MainWindow::bringForward() {
+    if (launchShow)
+        return;     // the animation is on the screen, and this window under it
+    if (away)
+        stays = true;
+    comeBack(true);
+    setWindowState(windowState() & ~Qt::WindowMinimized);
+    show();
+    raise();
+    activateWindow();
 }
 
 void MainWindow::tellDoing(bool again) {

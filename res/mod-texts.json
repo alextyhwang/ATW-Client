@@ -1,6 +1,7 @@
 {
   "atw": {
     "atw-overlay": {
+      "group": "atw",
       "name": "Overlay",
       "line": "3D map, outlines and aim help",
       "see": "A 3D map of what's around you, outlines for players behind walls, and a mark where your arrow will land.",
@@ -9,6 +10,7 @@
       "newer": {"keys": "B opens the big map.", "pictures": {"": "overlay-map", "big map": "overlay-big", "outline": "overlay-outlines", "optimal": "overlay-aim", "path": "overlay-bow", "alert": "overlay-alert"}, "options": {"Minimap": "A small map in the corner with the buildings and players around you.", "Round map": "Makes the small map a circle instead of a square.", "Map turns with you": "The map turns so that up is always where you look. When off, north stays at the top.", "Outlines through walls": "Outlines players behind walls in their team color. Many servers don't allow it.", "Outline invisible players": "Shows a cyan outline where an invisible player stands. Many servers don't allow it.", "Projectile paths": "Shows where your arrow or pearl will land before you let go.", "Optimal zone": "Marks the part of a player that is closest to you with a green square.", "Base alerts": "Warns you in Bed Wars when someone comes toward your base.", "Big map": "Opens and closes the big map.", "Zoom in": "Brings the map you are looking at closer.", "Zoom out": "Shows more of the map you are looking at.", "Reset zoom": "Sets both maps back to their normal zoom."}}
     },
     "atw-levelhead": {
+      "group": "atw",
       "name": "Level Head",
       "line": "Bed Wars stats above players",
       "see": "Shows every player's Bed Wars star and FKDR (final kills per final death) above their name.",
@@ -17,6 +19,7 @@
       "newer": {"keys": "/levelhead apikey KEY saves your key.", "options": {"Show above players": "Shows the star and FKDR above other players."}}
     },
     "atw-safe-walk": {
+      "group": "atw",
       "name": "Safe Walk",
       "line": "Stops you at the edge of blocks",
       "see": "Stops you at the edge of a block, at full speed and without sneaking. Jump to get across.",
@@ -25,28 +28,37 @@
       "newer": {"options": {"Safe Walk": "Stays on until you close the game or press its key.", "Key": "Turns Safe Walk on and off while you play."}}
     },
     "nohitdelay": {
+      "group": "atw",
       "name": "No Hit Delay",
       "line": "No pause after a missed click",
       "see": "Minecraft ignores your clicks for half a second after you miss. This removes the pause, so your next click counts right away.",
       "newer": {"options": {"No Hit Delay": "The attack cooldown of newer versions stays, because the server controls it."}}
     },
     "rawinput": {
+      "group": "atw",
+      "only": "1.8.9",
       "name": "Raw Input",
       "line": "Exact mouse, no acceleration",
       "see": "Reads your mouse directly, so the same hand movement always turns you by the same amount. Windows' pointer settings no longer matter.",
       "1.8.9": {"keys": "Type /rescan after plugging in another mouse."}
     },
     "atw-render-boost": {
+      "group": "speed",
+      "only": "1.8.9",
       "name": "Render Boost",
       "line": "More FPS with many players",
       "see": "Remembers finished work such as name tags instead of redoing it for every frame. You notice it most in crowded lobbies."
     },
     "atw-audio-follow": {
+      "group": "atw",
+      "only": "1.8.9",
       "name": "Audio Follow",
       "line": "No silence after unplugging",
       "see": "Continues the sound on your speakers when your headphones disconnect. Without it the game goes silent until you restart it."
     },
     "atw-rebrand": {
+      "group": "atw",
+      "only": "1.8.9",
       "name": "ATW Menu",
       "line": "Menu color and button sounds",
       "see": "Pick the color of buttons and switches, and turn button sounds on or off. The launcher uses the same color."
@@ -54,87 +66,103 @@
   },
   "fabric": {
     "sodium": {
+      "group": "speed",
       "name": "Sodium",
       "line": "Makes the game run much faster",
       "see": "Replaces the way Minecraft draws the world with a much faster one. The biggest FPS boost of all mods here.",
       "keys": "Its settings are in Minecraft's Video Settings."
     },
     "lithium": {
+      "group": "speed",
       "name": "Lithium",
       "line": "Mobs and blocks need less work",
       "see": "Speeds up mobs, falling blocks and machines behind the scenes. The game plays exactly the same."
     },
     "immediatelyfast": {
+      "group": "speed",
       "name": "ImmediatelyFast",
       "line": "Faster text, menus and items",
       "see": "Draws text, name tags and items in batches instead of one by one, for more FPS."
     },
     "entityculling": {
+      "group": "speed",
       "name": "Entity Culling",
       "line": "Skips mobs hidden behind walls",
       "see": "Skips mobs, players and chests that are hidden behind a wall, which saves FPS in busy places.",
       "not": "Players that Overlay outlines through walls still show."
     },
     "moreculling": {
+      "group": "speed",
       "name": "More Culling",
       "line": "Skips block sides you can't see",
       "see": "Skips the sides of leaves and other blocks that are covered by the block next to them.",
       "not": "Comes with Cloth Config, which it needs for its settings page."
     },
     "cloth-config": {
+      "group": "speed",
       "name": "Cloth Config",
       "line": "Settings pages for other mods",
       "see": "Builds the settings pages of other mods, here the one of More Culling.",
       "not": "Turning it off also turns off the mods that need it."
     },
     "ferritecore": {
+      "group": "speed",
       "name": "FerriteCore",
       "line": "Makes the game use less memory",
       "see": "Stores block models once instead of several times, so Minecraft needs less memory."
     },
     "badoptimizations": {
+      "group": "speed",
       "name": "BadOptimizations",
       "line": "Many small fixes for more FPS",
       "see": "Removes small bits of repeated work, such as calculating the color of the sky for every frame.",
       "keys": "The button on the right opens its settings, a text file."
     },
     "krypton": {
+      "group": "speed",
       "name": "Krypton",
       "line": "Less work when on a server",
       "see": "Handles the messages between your game and the server more efficiently.",
       "not": "Your ping stays the same."
     },
     "modernfix": {
+      "group": "speed",
       "name": "ModernFix",
       "line": "Faster start and fewer bugs",
       "see": "Loads things later or only once, so the game starts faster. It also repairs several of Minecraft's own bugs."
     },
     "scalablelux": {
+      "group": "speed",
       "name": "ScalableLux",
       "line": "Faster light and shadow",
       "see": "Calculates light faster, for example when you place a torch or explore new land."
     },
     "starlight": {
+      "group": "speed",
       "name": "Starlight",
       "line": "Faster light and shadow",
       "see": "Calculates light faster, for example when you place a torch or explore new land."
     },
     "phosphor": {
+      "group": "speed",
       "name": "Phosphor",
       "line": "Faster light and shadow",
       "see": "Calculates light faster, for example when you place a torch or explore new land."
     },
     "lazydfu": {
+      "group": "speed",
       "name": "LazyDFU",
       "line": "Starts the game faster",
       "see": "Skips a slow step at startup that is only needed for opening old worlds."
     },
     "betterblockentities": {
+      "group": "speed",
       "name": "Better Block Entities",
       "line": "Faster chests, signs and beds",
       "see": "Draws chests, signs and beds together with the blocks around them, so storage rooms run faster."
     },
     "iris": {
+      "group": "extra",
       "name": "Iris Shaders",
       "line": "Lets you use shaders",
       "see": "Adds shaders: real shadows, moving water and warmer light.",
@@ -142,23 +170,27 @@
       "cost": "Shaders cost a lot of FPS."
     },
     "puremetal": {
+      "group": "speed",
       "name": "Pure Metal",
       "line": "Much faster on a Mac",
       "see": "Draws the game with Metal, Apple's own graphics system, for much more FPS on a Mac.",
       "not": "Pauses while shaders are on."
     },
     "indium": {
+      "group": "speed",
       "name": "Indium",
       "line": "Helps Sodium with other mods",
       "see": "Lets older versions of Sodium show special blocks from other mods, such as Continuity's connected glass."
     },
     "continuity": {
+      "group": "extra",
       "name": "Continuity",
       "line": "Glass joins into one window",
       "see": "Joins glass blocks into one large window without lines between them.",
       "not": "Needs a resource pack with connected textures."
     },
     "entity_texture_features": {
+      "group": "extra",
       "name": "Entity Texture Features",
       "line": "Mobs of one kind look different",
       "see": "Gives mobs of the same kind different looks, such as zombies with different faces.",

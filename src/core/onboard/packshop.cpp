@@ -13,6 +13,7 @@
 #include <QNetworkRequest>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QThreadPool>
 #include <QTimer>
 #include <QUrl>
 #include <QUrlQuery>
@@ -74,6 +75,17 @@ QNetworkRequest request(const QUrl& url) {
     result.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);
     result.setAttribute(QNetworkRequest::CookieLoadControlAttribute, QNetworkRequest::Manual);
     return result;
+}
+
+// Not on the window's thread: a disk that is busy with a download takes its time to say that it is written.
+void keep(const QString& path, const QByteArray& bytes) {
+    QThreadPool::globalInstance()->start([path, bytes]() {
+        QSaveFile file(path);
+        if (QDir().mkpath(QFileInfo(path).path()) && file.open(QIODevice::WriteOnly)) {
+            file.write(bytes);
+            file.commit();
+        }
+    });
 }
 
 // A made-up Modrinth on this computer, for tests.
@@ -158,6 +170,7 @@ bool PackShop::readFile(const QByteArray& json, const QString& version, PackOffe
 
 PackShop::PackShop(const QString& cacheFolder, QObject* parent)
     : QObject(parent), cache(cacheFolder), server(testServer().isEmpty() ? QStringLiteral("https://api.modrinth.com") : testServer()) {
+    network.setParent(this);        // so that it goes along to another thread
     network.setTransferTimeout(kPatienceMs);
 }
 
@@ -179,11 +192,7 @@ void PackShop::ask(const QString& path, std::function<void(const QByteArray&)> d
         const QByteArray answer = reply->error() == QNetworkReply::NoError ? reply->readAll() : QByteArray();
         if (QJsonDocument::fromJson(answer).isNull())
             return done(read());
-        QSaveFile file(kept);
-        if (QDir().mkpath(cache) && file.open(QIODevice::WriteOnly)) {
-            file.write(answer);
-            file.commit();
-        }
+        keep(kept, answer);
         done(answer);
     });
 }
@@ -256,11 +265,7 @@ void PackShop::askPicture(const PackOffer& offer) {
         const QByteArray image = reply->error() == QNetworkReply::NoError ? reply->readAll() : QByteArray();
         if (image.isEmpty() || image.size() > 4 * 1024 * 1024)
             return;
-        QSaveFile file(kept);
-        if (QDir().mkpath(cache) && file.open(QIODevice::WriteOnly)) {
-            file.write(image);
-            file.commit();
-        }
+        keep(kept, image);
         emit pictureCame(project, image);
     });
 }

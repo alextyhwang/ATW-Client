@@ -248,6 +248,10 @@ set(ATW_AUTH_UI_SOURCES
         src/gui/widgets/windowframe.h
         src/gui/widgets/hover.cpp
         src/gui/widgets/hover.h
+        src/gui/widgets/passage.cpp
+        src/gui/widgets/passage.h
+        src/gui/style/motion.cpp
+        src/gui/style/motion.h
         src/auth/signinpanel.cpp
         src/auth/signinpanel.h
         src/gui/widgets/setupheader.cpp
@@ -305,10 +309,10 @@ set(ATW_WIDGET_UI_SOURCES
         src/gui/agents/agentsview.h
         src/gui/mods/modsmodel.cpp
         src/gui/mods/modsmodel.h
-        src/gui/mods/gamemodsmodel.cpp
+        src/gui/mods/modlist.cpp
         src/gui/mods/modabout.cpp
         src/gui/mods/modabout.h
-        src/gui/mods/gamemodsmodel.h
+        src/gui/mods/modlist.h
         src/gui/mods/modsview.cpp
         src/gui/mods/modsview.h
         src/gui/style/removeoutline.cpp
