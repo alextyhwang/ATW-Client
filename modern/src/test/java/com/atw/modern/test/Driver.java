@@ -31,6 +31,7 @@ import net.minecraft.client.player.RemotePlayer;
 public final class Driver implements Runnable {
     private final Path file = Paths.get(System.getProperty("atw.selftest"));
     private final Deque<String> steps = new ArrayDeque<>();
+    private final java.util.List<Long> mapNanos = new java.util.ArrayList<>();
     private final List<RemotePlayer> fakes = new ArrayList<>();
     private final java.util.Set<String> failing = new java.util.HashSet<>();
     /** Ticks left to wait for the chunks, and how long all of them have been built. */
@@ -310,6 +311,23 @@ public final class Driver implements Runnable {
                 //#endif
                 break;
             case "big": Atw.minimap.big = !Atw.minimap.big; break;
+            case "mapcost": {
+                // The map's tick once more, timed: what it costs while the player rests, whatever the frame rate is held at.
+                String[] w = with.split(" ");
+                int left = Integer.parseInt(w[1]) - 1;
+                long begun = System.nanoTime();
+                Atw.minimap.tick();
+                mapNanos.add(System.nanoTime() - begun);
+                if (left > 0) steps.addFirst("mapcost " + w[0] + " " + left);
+                else {
+                    java.util.Collections.sort(mapNanos);
+                    say(String.format(Locale.ROOT, "MAPCOST %s avg=%.3fms p50=%.3fms p99=%.3fms max=%.3fms", w[0], mapNanos.stream().mapToLong(n -> n).average().orElse(0) / 1e6,
+                            mapNanos.get(mapNanos.size() / 2) / 1e6, mapNanos.get(mapNanos.size() * 99 / 100) / 1e6, mapNanos.get(mapNanos.size() - 1) / 1e6));
+                    mapNanos.clear();
+                }
+                wait = 1;
+                break;
+            }
             case "map":
                 // map 3d, flat, off, on, left, right, round, square, in, out or auto
                 switch (with) {

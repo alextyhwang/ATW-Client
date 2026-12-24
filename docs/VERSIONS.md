@@ -250,7 +250,7 @@ With "Caves and rooms: Automatic" the map changes to the cave or building the pl
 - **Fair play.** Only what is connected to the player is looked at. Any other cave, a room without a way in and solid rock are the same empty dark. Walls have the color of the block one sees from
   the inside, and ores have the color of their stone. Once the flood was under the sky it goes 6 blocks into another covered place, so the house next door stays closed.
   Doors count as a way, iron ones do not. Ground under the sky that is lower than the cut is shown a little darker.
-- **How.** The slice is a third `TerrainCache`, with one sample per block, beside the small and the big map of the surface. Both maps draw it. It is made when it is first needed (about 3 MB, and 0.8 MB
+- **How.** The slice is a third `TerrainCache`, with one sample per block, beside the small and the big map of the surface. Both maps draw it. It is made when it is first needed (about 3.5 MB, and 0.8 MB
   of textures) and gets the time per tick the surface had; the surface keeps the small share the big map otherwise gets, so it is ready at the door. The big map comes as close as 1 block per pixel.
 
 Ideas came from Xaero's Minimap (a roof of a certain size, a least time between changes) and JourneyMap (slices, glass and leaves), read in their public descriptions only, and from the source of

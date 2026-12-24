@@ -179,6 +179,12 @@ class InsideTest {
         until(true, 40);
         inside.tick(new Object(), blocks, x, feet, z, true);
         assertFalse(inside.active());
+        until(true, 40);
+        inside.reset();
+        assertFalse(inside.active(), "switched off");
+        until(true, 40);
+        ticks(100);
+        shown(63, 0, 0);
     }
 
     // ---- what

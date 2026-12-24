@@ -57,7 +57,9 @@ public final class Inside {
         this.log = log;
     }
 
+    /** Costs nothing when there is nothing to forget, so it can be called on every tick. */
     public void reset() {
+        if (world == null) return;
         world = null;
         inside = trying = covered = opened = false;
         probeIn = closed = enterTicks = leaveTicks = skyTicks = coverTicks = uncoverTicks = cutTicks = sincePass = 0;
@@ -151,7 +153,7 @@ public final class Inside {
         for (int way = 0; way < WAYS; way++) {
             int sky = 0;
             boolean wall = false;
-            for (int i = 1; i <= far && sky < SKY_COLUMNS && !wall; i++) {
+            for (int i = 1; i <= far && sky < SKY_COLUMNS; i++) {
                 int px = floor(x + WAY_X[way] * i), pz = floor(z + WAY_Z[way] * i);
                 if (!ground.loaded(px, pz)) break;
                 wall = ground.matter(px, head, pz) == Ground.SOLID;
