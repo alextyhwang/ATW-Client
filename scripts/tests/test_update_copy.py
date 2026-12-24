@@ -21,6 +21,7 @@ class UpdateCopy(unittest.TestCase):
                                (f"{MODS}/ATWOld-0.0.9.jar", None, "old"), (f"{GAME}/options.txt", "standard", "my keys"), (f"{GAME}/saves/World/level.dat", None, "world"),
                                ("data/home/.lunarclient/settings/game/accounts.json", None, "secret"), ("config/account.dat", None, "secret"), ("versions/files.json", "list", None),
                                ("data/home/.lunarclient/offline/multiver/cache/now/a", "fast", None), ("data/home/.lunarclient/offline/multiver/cache/then/a", None, "stale"),
+                               ("ATW Client.app/Contents/Resources/new.icns", "icon", None), ("ATW Client.app/Contents/Resources/old.icns", None, "icon"),
                                ("data/games/26.4.1/mods/Own.jar", None, "mine"), ("data/home/.weave/atw-overlay.json", None, "mine")):
             for root, text in ((self.new, new), (self.copy, old)):
                 if text is not None:
@@ -43,6 +44,7 @@ class UpdateCopy(unittest.TestCase):
         self.assertEqual(["mine", "my keys", "world", "secret", "secret", "mine", "mine"], [self.read(name) for name in ("config/settings.json", f"{GAME}/options.txt", f"{GAME}/saves/World/level.dat",
                          "data/home/.lunarclient/settings/game/accounts.json", "config/account.dat", "data/games/26.4.1/mods/Own.jar", "data/home/.weave/atw-overlay.json")])
         self.assertEqual([None, None], [self.read(f"{MODS}/ATWOld-0.0.9.jar"), self.read("data/home/.lunarclient/offline/multiver/cache/then/a")])
+        self.assertEqual(["icon", None], [self.read(f"ATW Client.app/Contents/Resources/{name}.icns") for name in ("new", "old")])
         self.assertEqual("old", Path(self.temp.name, "backup/atw-launch.exe").read_text())
         self.assertEqual(1700000004, int((self.copy / "atw-launch.exe").stat().st_mtime))
         self.assertEqual([], update_copy.plan(self.new, self.copy)[0])
