@@ -2,13 +2,12 @@
 
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QPainter>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QVBoxLayout>
 
 namespace {
-constexpr int kIcon = 72;   // the 24 px sprites, three times as large
+constexpr int kIcon = 48;   // as in the list
 
 QLabel* text(const QString& words, const char* style) {
     QLabel* label = new QLabel(words);
@@ -17,30 +16,6 @@ QLabel* text(const QString& words, const char* style) {
     label->setWordWrap(true);
     return label;
 }
-
-// As wide as the page, in its own proportions.
-class Picture : public QWidget {
-public:
-    explicit Picture(const QString& file) : picture(file) {
-        QSizePolicy policy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-        policy.setHeightForWidth(true);
-        setSizePolicy(policy);
-    }
-
-    bool hasHeightForWidth() const override { return true; }
-    int heightForWidth(int width) const override { return picture.isNull() ? 0 : width * picture.height() / picture.width(); }
-    QSize sizeHint() const override { return {320, heightForWidth(320)}; }
-
-protected:
-    void paintEvent(QPaintEvent*) override {
-        QPainter painter(this);
-        painter.setRenderHint(QPainter::SmoothPixmapTransform);
-        painter.drawPixmap(rect(), picture);
-    }
-
-private:
-    QPixmap picture;
-};
 }
 
 ModAbout::ModAbout(QWidget* parent) : QWidget(parent) {
@@ -53,7 +28,7 @@ ModAbout::ModAbout(QWidget* parent) : QWidget(parent) {
     connect(back, &QPushButton::clicked, this, &ModAbout::closed);
 
     QVBoxLayout* words = new QVBoxLayout();
-    words->setSpacing(6);
+    words->setSpacing(5);
     words->addStretch();
     words->addWidget(name);
     words->addWidget(line);
@@ -62,7 +37,7 @@ ModAbout::ModAbout(QWidget* parent) : QWidget(parent) {
     header->setSpacing(14);
     header->addWidget(icon);
     header->addLayout(words, 1);
-    header->addWidget(back, 0, Qt::AlignTop);
+    header->addWidget(back, 0, Qt::AlignVCenter);
 
     scroll = new QScrollArea();
     scroll->setWidgetResizable(true);
@@ -87,14 +62,9 @@ void ModAbout::show(const QPixmap& picture, const ModTexts::Text& about, const Q
     QVBoxLayout* layout = new QVBoxLayout(page);
     layout->setContentsMargins(0, 0, 8, 0);
     layout->setSpacing(5);
-    for (const ModTexts::Picture& each : about.pictures) {
-        layout->addWidget(new Picture(each.file));
-        if (!each.words.isEmpty())
-            layout->addWidget(text(each.words, "setupStatus"));
-        layout->addSpacing(9);
-    }
     for (const ModTexts::Part& part : about.parts) {
-        layout->addWidget(text(part.head, "setupStatus"));
+        if (!part.head.isEmpty())
+            layout->addWidget(text(part.head, "setupStatus"));
         layout->addWidget(text(part.text, "modText"));
         layout->addSpacing(9);
     }

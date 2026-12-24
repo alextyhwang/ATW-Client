@@ -16,8 +16,6 @@ final class AtwModPage {
     private static final Set<Setting> UNFOLDED = new HashSet<>();
     private static AtwMod mod;
     private static ModAbout about;
-    /** Goes straight to the settings once the page knows where they are. */
-    private static boolean toSettings;
     private static TextBox search, secret;
     /** The key row waiting for a key, or the secret being typed. */
     private static Setting editing;
@@ -26,11 +24,10 @@ final class AtwModPage {
 
     static boolean shown() { return mod != null; }
 
-    static void open(AtwMod chosen, ModAbout words, boolean settings) {
+    static void open(AtwMod chosen, ModAbout words) {
         close();
         mod = chosen;
         about = words;
-        toSettings = settings;
         search = new TextBox();
         secret = new TextBox();
         for (Setting setting : mod.settings) setting.forget();
@@ -82,26 +79,24 @@ final class AtwModPage {
     // ---- Drawing ----
 
     static void draw() {
-        Page.area(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.BOTTOM - ModsWindow.TOP, then(button -> {}));
+        Page.area(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.END - ModsWindow.TOP, then(button -> {}));
         String wanted = search.text().trim().toLowerCase(Locale.ROOT);
         List<Setting> rows = rows(mod, wanted, UNFOLDED);
         // Whoever searches wants the settings.
         float words = wanted.isEmpty() ? about.height() : -OptionsPage.GAP, total = words + 4;
         for (Setting row : rows) total += OptionsPage.GAP + height(row);
-        if (toSettings) SCROLL.jump(words + OptionsPage.GAP);
-        toSettings = false;
-        SCROLL.measure(total, 378);
-        bar(wanted.isEmpty() ? words + OptionsPage.GAP : 0);
-        Page.clip(ModsWindow.LEFT, 256, ModsWindow.WIDTH, 378);
-        float y = 256 - SCROLL.at();
-        if (wanted.isEmpty()) about.draw(mod.id, mod.switchable() ? "" : "Always on, because the client relies on it", y);
+        SCROLL.measure(total, ModsWindow.VIEW);
+        bar();
+        Page.clip(ModsWindow.LEFT, ModsWindow.LIST, ModsWindow.WIDTH, ModsWindow.VIEW);
+        float y = ModsWindow.LIST - SCROLL.at();
+        if (wanted.isEmpty()) about.draw(y);
         y += words + OptionsPage.GAP;
         for (Setting row : rows) {
-            if (y < 634 && y + height(row) > 256) row(row, y);
+            if (y < ModsWindow.END && y + height(row) > ModsWindow.LIST) row(row, y);
             y += height(row) + OptionsPage.GAP;
         }
         Page.unclip();
-        SCROLL.bar(1256, 256, 378);
+        SCROLL.bar(1256, ModsWindow.LIST, ModsWindow.VIEW);
         if (rows.isEmpty() && !wanted.isEmpty()) {
             String none = "No matching settings";
             Page.text(none, 720 - Page.width(none, 24) / 2, 420, 24, Surface.TEXT);
@@ -128,18 +123,17 @@ final class AtwModPage {
         return rows;
     }
 
-    /** settings is where they start on the page, or 0 when they are all there is. */
-    private static void bar(float settings) {
-        Page.rect(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, 70, 0xFF1B1B1E);
-        Page.icon(Icon.LEFT, 200, 184, 42, 20, "All mods", button -> close());
-        Page.text(mod.name, 252, 194.5f, 21, Surface.TEXT);
-        if (mod.settings.isEmpty()) return;
-        Page.icon(Icon.RESET, 1191, 184, 42, 20, "Reset to defaults", then(button -> { for (Setting setting : mod.settings) if (setting.resettable()) setting.reset(); }));
-        if (settings > 0) ModAbout.jump(SCROLL, settings, 872);
-        ModsWindow.searchIcon(900);
-        Page.area(894, 180, 278, 50, then(button -> search.focus(true)));
-        if (search.text().isEmpty() && !search.focused()) Page.text("Search options...", 934, 194, 21, 0xFFACACB7);
-        else search.draw(934, 194, 240, 21, false);
+    private static void bar() {
+        boolean searches = mod.settings.size() > OptionsPage.FEW, resets = mod.settings.stream().anyMatch(Setting::resettable);
+        float end = mod.switchable() ? 1161 : 1233;
+        ModAbout.bar(mod.id, mod.name, about.line, "", searches ? 846 : end - 60, button -> close());
+        if (mod.switchable()) ModAbout.toggle(mod.on(), mod, then(button -> mod.turn(!mod.on())));
+        if (resets) Page.icon(Icon.RESET, end - 48, ModsWindow.TOP + 3, 42, 20, "Reset to defaults", then(button -> { for (Setting setting : mod.settings) if (setting.resettable()) setting.reset(); }));
+        if (!searches) return;
+        ModsWindow.searchIcon(868);
+        Page.area(862, ModsWindow.TOP, 240, ModsWindow.BAR, then(button -> search.focus(true)));
+        if (search.text().isEmpty() && !search.focused()) Page.text("Search options...", 902, ModsWindow.TOP + 12.5f, 21, 0xFFACACB7);
+        else search.draw(902, ModsWindow.TOP + 12.5f, 196, 21, false);
     }
 
     private static void row(Setting row, float y) {
@@ -161,18 +155,18 @@ final class AtwModPage {
         };
         if (row.kind != Kind.SWITCH && row.resettable()) {
             free -= 43;
-            Page.icon(Icon.RESET, free, y + 14, 38, 16, "Reset to default", then(button -> row.reset()));
+            Page.icon(Icon.RESET, free, y + 8, 38, 16, "Reset to default", then(button -> row.reset()));
         }
         OptionsPage.title(row.name, left, y, 440);
         String note = Page.fit(row.note(), 17, free - 24 - 660);
-        if (!note.isEmpty()) Page.text(note, free - 24 - Page.width(note, 17), y + 27, 17, Surface.QUIET);
+        if (!note.isEmpty()) Page.text(note, free - 24 - Page.width(note, 17), y + 21, 17, Surface.QUIET);
     }
 
     // Each draws one control at the right end and returns where the free part of the row ends.
 
     private static float toggle(Setting row, float y) {
         boolean on = Boolean.TRUE.equals(row.get()), hovered = Page.area(ModsWindow.LEFT, y, ModsWindow.WIDTH, OptionsPage.ROW, then(button -> row.set(!on)));
-        Surface.toggle(Paint.x(1171), Paint.y(y + 23), on, Surface.hover(row, on), hovered ? 1 : 0);
+        Surface.toggle(Paint.x(1171), Paint.y(y + 17), on, Surface.hover(row, on), hovered ? 1 : 0);
         return 1171;
     }
 
@@ -189,11 +183,11 @@ final class AtwModPage {
         boolean waiting = editing == row;
         int code = row.get() instanceof Integer number ? number : 0;
         String label = waiting ? "Press a key" : Page.fit(OptionsPage.keys(Keyboard.getKeyName(code)), 19, 180);
-        Page.button(label, 1027, y + 13, 200, 36, Surface.Size.SMALL, 19, waiting, row, then(button -> {
+        Page.button(label, 1027, y + 7, 200, 36, Surface.Size.SMALL, 19, waiting, row, then(button -> {
             if (button == 1) row.set(0);
             else editing = waiting ? null : row;
         }));
-        if (Page.over(1027, y + 13, 200, 36)) Page.tip("Click, then press a key. Right-click to clear.");
+        if (Page.over(1027, y + 7, 200, 36)) Page.tip("Click, then press a key. Right-click to clear.");
         return 1027;
     }
 
@@ -201,25 +195,25 @@ final class AtwModPage {
     private static float secret(Setting row, float y) {
         boolean typing = editing == row;
         String saved = String.valueOf(row.get());
-        Page.rect(887, y + 14, 340, 41, 0xFF222329);
-        Page.rect(887, y + 14, 340, 3, 0x52121317);
-        Page.area(887, y + 14, 340, 41, button -> {
+        Page.rect(887, y + 8, 340, 41, 0xFF222329);
+        Page.rect(887, y + 8, 340, 3, 0x52121317);
+        Page.area(887, y + 8, 340, 41, button -> {
             if (typing) return;
             finish();
             editing = row;
             row.forget();
             secret.focus(true);
         });
-        if (typing) secret.draw(901, y + 26, 300, 19, true);
-        else Page.text(saved.isEmpty() ? "Paste here" : saved, 901, y + 26, 19, saved.isEmpty() ? Surface.OFF : Surface.TEXT);
-        if (Page.over(887, y + 14, 340, 41)) Page.tip("Click, paste with Ctrl + V, then press Enter.");
+        if (typing) secret.draw(901, y + 20, 300, 19, true);
+        else Page.text(saved.isEmpty() ? "Paste here" : saved, 901, y + 20, 19, saved.isEmpty() ? Surface.OFF : Surface.TEXT);
+        if (Page.over(887, y + 8, 340, 41)) Page.tip("Click, paste with Ctrl + V, then press Enter.");
         if (saved.isEmpty()) return 887;
-        Page.icon(Icon.X, 844, y + 14, 38, 14, "Forget it", then(button -> row.set("")));
+        Page.icon(Icon.X, 844, y + 8, 38, 14, "Forget it", then(button -> row.set("")));
         return 844;
     }
 
     private static float button(Setting row, float y) {
-        Page.button(row.label(), 1027, y + 13, 200, 36, Surface.Size.SMALL, 19, false, row, then(button -> row.press()));
+        Page.button(row.label(), 1027, y + 7, 200, 36, Surface.Size.SMALL, 19, false, row, then(button -> row.press()));
         return 1027;
     }
 
@@ -229,13 +223,13 @@ final class AtwModPage {
         for (int i = 0; i < colors.size(); i++) {
             Theme.Accent color = colors.get(i);
             float at = x + 46 * i;
-            boolean hovered = Page.area(at, y + 16, 38, 32, then(button -> row.set(color)));
+            boolean hovered = Page.area(at, y + 10, 38, 32, then(button -> row.set(color)));
             if (color == row.get()) {
                 Paint.begin();
-                Paint.outline(Paint.x(at - 4), Paint.y(y + 12), 46 * s, 44 * s, Math.max(1, Math.round(2 * s)), Surface.TEXT);
+                Paint.outline(Paint.x(at - 4), Paint.y(y + 6), 46 * s, 44 * s, Math.max(1, Math.round(2 * s)), Surface.TEXT);
                 Paint.end();
             }
-            Surface.raised(Paint.x(at), Paint.y(y + 16), 38 * s, 32 * s, Surface.Size.SMALL, color, Surface.hover(color, hovered), Surface.pressed(hovered), true);
+            Surface.raised(Paint.x(at), Paint.y(y + 10), 38 * s, 32 * s, Surface.Size.SMALL, color, Surface.hover(color, hovered), Surface.pressed(hovered), true);
             if (hovered) Page.tip(color.label());
         }
         return x - 4;

@@ -29,20 +29,17 @@ class ModAboutTest {
         return all;
     }
 
-    @Test void everyLineFitsItsCardInEveryWindow() throws Exception {
+    @Test void everyLineFitsItsCardInOneRowInEveryWindow() throws Exception {
+        java.util.Set<String> long_ = new java.util.TreeSet<>();
         for (float[] window : WINDOWS) {
             Paint.s = Math.min(window[0] / 1440, window[1] / 810);
-            for (String[] mod : all()) for (int most : new int[] {2, 3}) {
-                float[] size = new float[1];
-                ModAbout about = ModAbout.find(mod[0], mod[1], "newer");
-                List<String> rows = about.rows(ModCard.WIDTH - 16 - 85, most, size);
-                String where = mod[1] + " in " + window[0] + " x " + window[1] + ": " + rows;
-                assertTrue(Type.canDraw(about.line), where);
-                assertTrue(rows.size() <= most, where);
-                assertEquals(about.line, String.join(" ", rows), where);
-                for (String row : rows) assertTrue(Page.width(row, size[0]) <= ModCard.WIDTH - 16 - 85, where);
+            for (String[] mod : all()) {
+                String line = ModAbout.find(mod[0], mod[1], "newer").line;
+                assertTrue(Type.canDraw(line), mod[1]);
+                if (Page.width(line, window[0] == 1280 || window[0] >= 1920 ? 17 : ModAbout.lineSize()) > ModCard.LINE) long_.add(line);
             }
         }
+        assertTrue(long_.isEmpty(), long_.size() + " too long:\n" + String.join("\n", long_));
     }
 
     @Test void everyModHasALongerTextInLettersThePageCanDraw() throws Exception {
@@ -54,8 +51,8 @@ class ModAboutTest {
                 assertTrue(Type.canDraw(part.text()), mod[1] + ": " + part.text());
             }
             assertFalse(about.name.isEmpty() || about.parts.isEmpty(), mod[1]);
-            assertEquals("What it does", about.parts.get(0).head(), mod[1]);
-            assertTrue(letters > about.line.length() * 1.5, mod[1]);
+            assertEquals("", about.parts.get(0).head(), mod[1]);
+            assertTrue(letters > about.line.length(), mod[1]);
         }
     }
 
@@ -68,14 +65,13 @@ class ModAboutTest {
 
     private static String keys(String client) { return ModAbout.find("atw", "atw-overlay", client).parts.stream().filter(part -> part.head().startsWith("Keys")).findFirst().orElseThrow().text(); }
 
-    @Test void aModsOwnLongTextEndsAfterAWholeWord() {
-        String words = "Extraordinarily comprehensive improvements for everything imaginable concerning inventories, containers, hoppers, droppers, dispensers and furnaces in singleplayer worlds. More.";
-        ModAbout about = ModAbout.of("Someone's", words);
-        List<String> rows = about.rows(239, 3, new float[1]);
-        assertEquals(3, rows.size());
-        String shown = String.join(" ", rows);
-        assertTrue(shown.endsWith("..."));
-        assertTrue(words.startsWith(shown.substring(0, shown.length() - 3)) && !Character.isLetter(words.charAt(shown.length() - 3)), shown);
+    @Test void aModWithoutWordsOfOursStillHasALine() {
+        assertEquals("First sentence.", ModAbout.of("Someone's", "First \u00a7lsentence. More.").line);
         assertEquals("No description", ModAbout.of("Someone's", null).line);
+    }
+
+    /** At least four rows of settings stay in view below the words of any of our mods. */
+    @Test void theWordsLeaveRoomForTheSettings() throws Exception {
+        for (String[] mod : all()) for (String client : new String[] {"1.8.9", "newer"}) assertTrue(ModAbout.find(mod[0], mod[1], client).height() <= ModsWindow.VIEW - 4 * 65, mod[1] + " " + ModAbout.find(mod[0], mod[1], client).height());
     }
 }

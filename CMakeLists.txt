@@ -588,10 +588,6 @@ endif ()
 if (EXISTS "${CMAKE_SOURCE_DIR}/res/menu/shaders")
     file(COPY ${CMAKE_SOURCE_DIR}/res/menu/shaders DESTINATION ${CMAKE_BINARY_DIR}/branding)
 endif ()
-# What the mods look like in the game, for both Mods pages; likewise.
-if (EXISTS "${CMAKE_SOURCE_DIR}/res/menu/mods")
-    file(COPY ${CMAKE_SOURCE_DIR}/res/menu/mods DESTINATION ${CMAKE_BINARY_DIR}/branding)
-endif ()
 configure_file(${CMAKE_SOURCE_DIR}/res/branding/atw.icns ${CMAKE_BINARY_DIR}/branding/atw.icns COPYONLY)
 
 # Embed icon in Windows executable (for taskbar pin, Explorer, etc.)

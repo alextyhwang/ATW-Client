@@ -13,12 +13,6 @@ final class Scroll {
 
     void wheel(int amount) { target = clamp(target - amount * 0.9f); }
 
-    /** Glides there; the next measure keeps it inside the list. */
-    void to(float place) { target = place; }
-
-    /** Is there at once. */
-    void jump(float place) { at = target = place; }
-
     /** One row for each notch, and always to the top of a row, so none is left cut in half. */
     void wheel(int amount, float row) { if (amount != 0) target = clamp((Math.round(target / row) - Integer.signum(amount)) * row); }
 

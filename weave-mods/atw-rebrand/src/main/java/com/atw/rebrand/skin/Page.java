@@ -189,12 +189,12 @@ final class Page {
             int index = i;
             float width = width(names.get(i), 20) + 28;
             x -= width;
-            boolean hovered = area(x, 184, width, 42, button -> choose.run(index));
+            boolean hovered = area(x, ModsWindow.TOP + 7, width, 34, button -> choose.run(index));
             if (i == selected) {
-                rect(x, 187, width, 42, 0xFF131316);
-                rect(x, 184, width, 42, hovered ? 0xFF4D4D54 : 0xFF404046);
+                rect(x, ModsWindow.TOP + 10, width, 34, 0xFF131316);
+                rect(x, ModsWindow.TOP + 7, width, 34, hovered ? 0xFF4D4D54 : 0xFF404046);
             }
-            text(names.get(i), x + 14, 195, 20, i == selected || hovered ? Surface.LIT : Surface.QUIET);
+            text(names.get(i), x + 14, ModsWindow.TOP + 13, 20, i == selected || hovered ? Surface.LIT : Surface.QUIET);
             x -= 11.9f;
         }
     }

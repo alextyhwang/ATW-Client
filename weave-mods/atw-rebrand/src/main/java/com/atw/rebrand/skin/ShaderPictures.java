@@ -20,8 +20,7 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
  * screen stay in memory. Without them everything works and shows colors instead.
  */
 final class ShaderPictures {
-    /** Names that begin with "mods/" are the pictures of what a mod does ({@link ModAbout}) and lie in a folder of their own. */
-    private static final String FOLDER = System.getProperty("atw.shaders", ""), MODS = System.getProperty("atw.mods", "");
+    private static final String FOLDER = System.getProperty("atw.shaders", "");
     private static final long KEEP = 2_000_000_000L;
     private static final ExecutorService READER = Executors.newSingleThreadExecutor(job -> {
         Thread thread = new Thread(job, "ATW shader pictures");
@@ -45,9 +44,9 @@ final class ShaderPictures {
 
     private ShaderPictures() {}
 
-    static boolean has(String name) { return THERE.computeIfAbsent(name, key -> !(key.startsWith("mods/") ? MODS : FOLDER).isEmpty() && Files.isRegularFile(file(key))); }
+    static boolean has(String name) { return THERE.computeIfAbsent(name, key -> !FOLDER.isEmpty() && Files.isRegularFile(file(key))); }
 
-    private static Path file(String name) { return name.startsWith("mods/") ? Path.of(MODS, name.substring(5) + ".jpg") : Path.of(FOLDER, name + ".jpg"); }
+    private static Path file(String name) { return Path.of(FOLDER, name + ".jpg"); }
 
     /** The picture filling this many real pixels, or 0 while it is read and when there is none. */
     static int texture(String name, int width, int height) {

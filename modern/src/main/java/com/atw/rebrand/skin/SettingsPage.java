@@ -18,7 +18,7 @@ final class SettingsPage {
 
     static void draw() {
         OptionRows.group(LunarMods.GROUPS.get(group));
-        Page.rect(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, 70, 0xFF1B1B1E);
+        Page.rect(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.BAR, 0xFF1B1B1E);
         OptionRows.draw();
         OptionRows.searchField(207, 300);
         Page.filters(GROUPS, group, 1233, chosen -> { Sounds.play("click"); group = chosen; });

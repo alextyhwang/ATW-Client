@@ -1,5 +1,5 @@
 //
-// What one mod does, in place of the list on the Mods tab: picture, name, line and the words the game shows too.
+// What one mod does, in place of the list on the Mods tab: icon, name, line and the words the game shows too.
 //
 
 #ifndef ATW_GUI_MODS_MODABOUT_H

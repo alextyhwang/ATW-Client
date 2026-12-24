@@ -58,6 +58,15 @@ final class Wordmark {
 
     private static int depth(int cell) { return Math.round(cell * 2.25f); }
 
+    /**
+     * The width that keeps the letters together, in real pixels, within room. Letters only grow by whole pixels, so filling a
+     * fixed width would push what is left between them.
+     */
+    static float together(String text, float room) {
+        int squares = squares(text), cell = Math.max(1, (int) (room / (squares + gaps(text))));
+        return Math.min(cell * (squares + 1.35f * gaps(text)), room);
+    }
+
     /** The first word of the client's name takes the accent; everything else is white. width is exact. */
     static void draw(String text, float centerX, float top, float width) {
         Theme.Accent accent = text.startsWith("ATW") ? Theme.accent() : null;

@@ -160,7 +160,7 @@ class SpeedMods(unittest.TestCase):
 
     def test_every_mod_has_a_short_line_and_a_longer_text(self):
         groups = json.loads((ROOT / "res/mod-texts.json").read_text("utf-8"))
-        known = {"name", "line", "see", "use", "keys", "cost", "not", "where", "more", "pictures", "1.8.9", "newer"}
+        known = {"name", "line", "see", "keys", "cost", "not", "more", "1.8.9", "newer"}
         for group, mods in groups.items():
             for mod, text in mods.items():
                 for client in ({}, text.get("1.8.9", {}), text.get("newer", {})):
@@ -168,7 +168,7 @@ class SpeedMods(unittest.TestCase):
                     self.assertLessEqual(set(whole), known, mod)
                     self.assertTrue(whole["name"] and whole["line"] and len(whole["line"]) <= 43, mod)   # longer does not fit the launcher's list
                     self.assertFalse(whole["line"].endswith("."), mod)
-                    self.assertGreater(sum(len(whole.get(key, "")) for key in ("see", "use", "keys", "cost", "not", "where", "more")), 60, mod)
+                    self.assertGreater(sum(len(whole.get(key, "")) for key in ("see", "keys", "cost", "not", "more")), 40, mod)
         icons = {path.stem for path in (ROOT / "res/mod-icons").glob("*.png")} - {"sheet", "missing", "avatar", "profile_default"}
         self.assertEqual(set(), icons - {mod for mods in groups.values() for mod in mods})
 

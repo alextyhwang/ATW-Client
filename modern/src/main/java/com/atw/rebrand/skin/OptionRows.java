@@ -21,7 +21,7 @@ import java.util.Set;
 
 /** The settings of one mod, or one of Lunar's groups of settings, in the rows of the 1.8.9 client. */
 final class OptionRows {
-    static final float ROW = 69, GAP = 9, RIGHT = 1227;
+    static final float ROW = 57, GAP = 8, RIGHT = 1227;
     private static final float TITLE = 26, PICKER = 176;
     private static final Map<String, String> KEYS = Map.ofEntries(Map.entry("LSHIFT", "Left Shift"), Map.entry("RSHIFT", "R Shift"), Map.entry("LCONTROL", "Left Ctrl"), Map.entry("RCONTROL", "Right Ctrl"),
             Map.entry("LMENU", "Left Alt"), Map.entry("RMENU", "Right Alt"), Map.entry("BACK", "Backspace"), Map.entry("RETURN", "Enter"), Map.entry("GRAVE", "`"), Map.entry("NONE", "Not set"), Map.entry("NOT BOUND", "Not set"));
@@ -52,12 +52,15 @@ final class OptionRows {
     private static final class Line extends Row {}
 
     private static final Scroll SCROLL = new Scroll();
+    private static final int FEW = 5;
     private static final Set<String> UNFOLDED = new HashSet<>();
     private static TextBox search = new TextBox(), words = new TextBox();
     private static String title, key, icon, state;
     private static ModAbout about;
-    /** Goes straight to the settings once the page knows where they are. */
-    private static boolean toSettings;
+    /** The mod's own switch; turn is null when it has none. */
+    private static java.util.function.BooleanSupplier on;
+    private static java.util.function.Consumer<Boolean> turn;
+    private static final Object TOGGLE = new Object();
     private static List<Row> fixed;
     private static LunarMods.Mod mod;
     /** The row waiting for a key or being typed in, the open color, and the slider in the hand. */
@@ -96,19 +99,20 @@ final class OptionRows {
         return row;
     }
 
-    /** The words of a mod with its settings below them. settings goes straight to those. */
-    static void open(String name, String icon, String state, ModAbout about, List<Row> rows, boolean settings) {
+    /** The words of a mod with its settings below them. */
+    static void open(java.util.function.BooleanSupplier on, java.util.function.Consumer<Boolean> turn, String name, String icon, String state, ModAbout about, List<Row> rows) {
         close();
         title = name;
+        OptionRows.on = on;
+        OptionRows.turn = turn;
         OptionRows.icon = icon;
         OptionRows.state = state;
         OptionRows.about = about;
         fixed = rows;
-        toSettings = settings;
     }
 
-    static void open(LunarMods.Mod from, String icon, String state, ModAbout about, boolean settings) {
-        open(from.name, icon, state, about, null, settings);
+    static void open(java.util.function.BooleanSupplier on, java.util.function.Consumer<Boolean> turn, LunarMods.Mod from, String icon, String state, ModAbout about) {
+        open(on, turn, from.name, icon, state, about, null);
         mod = from;
         key = from.id;
     }
@@ -126,7 +130,6 @@ final class OptionRows {
         finish();
         title = key = null;
         about = null;
-        toSettings = false;
         fixed = null;
         mod = null;
         picking = sliding = null;
@@ -166,6 +169,7 @@ final class OptionRows {
             close();
             return true;
         }
+        if (!embedded && !searches() && search.text().isEmpty()) return true;
         if (Keyboard.letter != 0) search.focus(true);
         search.key(Keyboard.letter, code);
         SCROLL.reset();
@@ -279,30 +283,31 @@ final class OptionRows {
 
     private static boolean open(Row row) { return picking != null && row.option != null && picking.option.id.equals(row.option.id) && picking.option.key.equals(row.option.key); }
 
+    /** A page with only a few settings shows them all at once. */
+    private static boolean searches() { return rows("").size() > FEW; }
+
     // ---- Drawing ----
 
     static void draw() {
-        Page.area(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.BOTTOM - ModsWindow.TOP, button -> finish());
+        Page.area(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.END - ModsWindow.TOP, button -> finish());
         String wanted = search.text().trim().toLowerCase(Locale.ROOT);
         List<Row> rows = rows(wanted);
         // Whoever searches wants the settings.
         boolean told = about != null && wanted.isEmpty();
         float above = told ? about.height() : -GAP, total = above + 4;
         for (Row row : rows) total += GAP + height(row);
-        // Lunar's settings take a moment to arrive; until then there is no place to go to.
-        if (toSettings && !rows.isEmpty()) { SCROLL.jump(above + GAP); toSettings = false; }
-        SCROLL.measure(total, 378);
-        if (!embedded) bar(told && !rows.isEmpty() ? above + GAP : 0);
-        Page.clip(ModsWindow.LEFT, 256, ModsWindow.WIDTH, 378);
-        float y = 256 - SCROLL.at();
-        if (told) about.draw(icon, state, y);
+        SCROLL.measure(total, ModsWindow.VIEW);
+        if (!embedded) bar(!wanted.isEmpty() || rows.size() > FEW);
+        Page.clip(ModsWindow.LEFT, ModsWindow.LIST, ModsWindow.WIDTH, ModsWindow.VIEW);
+        float y = ModsWindow.LIST - SCROLL.at();
+        if (told) about.draw(y);
         y += above + GAP;
         for (Row row : rows) {
-            if (y < 634 && y + height(row) > 256) row(row, y);
+            if (y < ModsWindow.END && y + height(row) > ModsWindow.LIST) row(row, y);
             y += height(row) + GAP;
         }
         Page.unclip();
-        SCROLL.bar(1256, 256, 378);
+        SCROLL.bar(1256, ModsWindow.LIST, ModsWindow.VIEW);
         if (rows.isEmpty() && !told) {
             String none = fixed == null && LunarMods.options(key) == null ? "Loading..." : !wanted.isEmpty() ? "No matching settings" : "Nothing to set up";
             Page.text(none, 720 - Page.width(none, 24) / 2, 420, 24, Surface.TEXT);
@@ -310,20 +315,20 @@ final class OptionRows {
         if (!Mouse.isButtonDown(0)) sliding = null;
     }
 
-    /** settings is where they start on the page, or 0 when there is nothing to go to. */
-    private static void bar(float settings) {
-        Page.rect(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, 70, 0xFF1B1B1E);
-        Page.icon(Icon.LEFT, 200, 184, 42, 20, "All mods", button -> { Sounds.play("click"); close(); });
-        Page.text(title, 252, 194.5f, 21, Surface.TEXT);
-        if (settings > 0) ModAbout.jump(SCROLL, settings, 872);
-        if (fixed == null || !fixed.isEmpty()) searchField(900, 270);
+    private static void bar(boolean searches) {
+        ModAbout.bar(icon, title, about == null ? "" : about.line, state, searches ? 894 : turn == null ? 1221 : 1149, button -> { Sounds.play("click"); close(); });
+        if (turn != null) {
+            boolean now = on.getAsBoolean();
+            ModAbout.toggle(now, TOGGLE, then(button -> { Sounds.play("click"); turn.accept(!now); }));
+        }
+        if (searches) searchField(916, 196);
     }
 
     static void searchField(float x, float room) {
         ModsWindow.searchIcon(x);
-        Page.area(x - 6, 180, room + 38, 50, then(button -> search.focus(true)));
-        if (search.text().isEmpty() && !search.focused()) Page.text("Search options...", x + 34, 194, 21, 0xFFACACB7);
-        else search.draw(x + 34, 194, room, 21, false);
+        Page.area(x - 6, ModsWindow.TOP, room + 38, ModsWindow.BAR, then(button -> search.focus(true)));
+        if (search.text().isEmpty() && !search.focused()) Page.text("Search options...", x + 34, ModsWindow.TOP + 12.5f, 21, 0xFFACACB7);
+        else search.draw(x + 34, ModsWindow.TOP + 12.5f, room, 21, false);
     }
 
     static void heading(String text, float left, float y) { Page.text(text, left + 2, y + 8, 17, Surface.QUIET); }
@@ -352,9 +357,9 @@ final class OptionRows {
         };
         if (row.option != null && row.kind != Kind.SWITCH && row.kind != Kind.BUTTON && row.kind != Kind.LUNAR && !row.option.plain) {
             free -= 43;
-            Page.icon(Icon.RESET, free, y + 14, 38, 16, "Reset to default", then(button -> { row.option.reset(); picking = null; }));
+            Page.icon(Icon.RESET, free, y + 8, 38, 16, "Reset to default", then(button -> { row.option.reset(); picking = null; }));
         }
-        Page.text(Page.fit(row.name, 22, free - left - 40), left + 20, y + 22.3f, 22, Surface.TEXT);
+        Page.text(Page.fit(row.name, 20, free - left - 40), left + 20, y + 17.5f, 20, Surface.TEXT);
     }
 
     private static void glyph(Icon icon, float x, float y, float size, boolean bright) {
@@ -370,7 +375,7 @@ final class OptionRows {
 
     private static float toggle(Row row, float left, float y) {
         boolean on = row.on(), hovered = Page.area(left, y, ModsWindow.LEFT + ModsWindow.WIDTH - left, ROW, then(button -> row.flip()));
-        Surface.toggle(Paint.x(1171), Paint.y(y + 23), on, Surface.hover(name(row, "on"), on), hovered ? 1 : 0);
+        Surface.toggle(Paint.x(1171), Paint.y(y + 17), on, Surface.hover(name(row, "on"), on), hovered ? 1 : 0);
         return 1171;
     }
 
@@ -379,7 +384,7 @@ final class OptionRows {
             arrow(Icon.LEFT, 927, y, name(row, "back"), then(button -> row.own.press.accept(-1)));
             arrow(Icon.RIGHT, 1191, y, name(row, "next"), then(button -> row.own.press.accept(1)));
             String value = Page.fit(String.valueOf(row.own.get.get()), 20, 216);
-            Page.text(value, 1077 - Page.wide(value, 20) / 2, y + 24, 20, Surface.TEXT);
+            Page.text(value, 1077 - Page.wide(value, 20) / 2, y + 18, 20, Surface.TEXT);
             return 927;
         }
         List<Choice> choices = row.option.choices;
@@ -389,7 +394,7 @@ final class OptionRows {
         arrow(Icon.LEFT, 927, y, name(row, "back"), then(button -> pick(row, choices, (Math.max(at, 0) + count - 1) % count)));
         arrow(Icon.RIGHT, 1191, y, name(row, "next"), then(button -> pick(row, choices, (at + 1) % count)));
         String value = Page.fit(at < 0 ? row.option.word() : Surface.sentenceCase(choices.get(at).name), 20, 216);
-        Page.text(value, 1077 - Page.wide(value, 20) / 2, y + 24, 20, Surface.TEXT);
+        Page.text(value, 1077 - Page.wide(value, 20) / 2, y + 18, 20, Surface.TEXT);
         return 927;
     }
 
@@ -400,8 +405,8 @@ final class OptionRows {
     }
 
     private static void arrow(Icon icon, float x, float y, Object key, Page.Action action) {
-        boolean hovered = Page.area(x, y + 15, 36, 34, action);
-        Surface.iconButton(icon, Paint.x(x), Paint.y(y + 15), 36 * Paint.s, 34 * Paint.s, 16, key, hovered);
+        boolean hovered = Page.area(x, y + 9, 36, 34, action);
+        Surface.iconButton(icon, Paint.x(x), Paint.y(y + 9), 36 * Paint.s, 34 * Paint.s, 16, key, hovered);
     }
 
     // ---- Sliders ----
@@ -421,12 +426,12 @@ final class OptionRows {
         float s = Paint.s, from = 760, width = RIGHT - from;
         if (sliding != null && sliding.option == option) slide(option, option.min + (option.max - option.min) * share(from, width));
         Page.area(from - 14, y + 8, width + 28, ROW - 16, then(button -> sliding = row));
-        track(from, y + 34, width, (option.number() - option.min) / Math.max(1e-9, option.max - option.min), null);
+        track(from, y + 28, width, (option.number() - option.min) / Math.max(1e-9, option.max - option.min), null);
         boolean typing = editing != null && editing.option == option;
         String value = whole(option) ? String.valueOf(Math.round(option.number())) : String.format(Locale.ROOT, "%.2f", option.number()).replaceFirst("\\.?0+$", "");
-        boolean over = Page.area(650, y + 14, 90, 41, then(button -> { editing = row; words = new TextBox(); words.focus(true); }));
-        if (typing) words.draw(660, y + 24, 80, 20, false);
-        else Page.text(value, 736 - Page.wide(value, 20), y + 24, 20, over ? Surface.LIT : Surface.TEXT);
+        boolean over = Page.area(650, y + 8, 90, 41, then(button -> { editing = row; words = new TextBox(); words.focus(true); }));
+        if (typing) words.draw(660, y + 18, 80, 20, false);
+        else Page.text(value, 736 - Page.wide(value, 20), y + 18, 20, over ? Surface.LIT : Surface.TEXT);
         if (over && !typing) Page.tip("Type a number");
         return 650;
     }
@@ -467,13 +472,13 @@ final class OptionRows {
         boolean lit = Page.area(left, y, ModsWindow.LEFT + ModsWindow.WIDTH - left, ROW, then(button -> picking = open ? null : row));
         String code = String.format("#%08X", value);
         float text = 1163 - Page.width("#DDDDDDDD", 19);
-        Page.rect(text - 40, y + 21, 28, 28, 0xFF19191D);
-        Page.rect(text - 37, y + 24, 22, 22, 0xFF000000 | value);
-        boolean over = Page.area(text - 8, y + 14, 150, 41, then(button -> { editing = row; words = new TextBox(); words.focus(true); }));
-        if (typing) words.draw(text, y + 25, 130, 19, false);
-        else Page.text(code, text, y + 25, 19, over ? Surface.LIT : Surface.TEXT);
+        Page.rect(text - 40, y + 15, 28, 28, 0xFF19191D);
+        Page.rect(text - 37, y + 18, 22, 22, 0xFF000000 | value);
+        boolean over = Page.area(text - 8, y + 8, 150, 41, then(button -> { editing = row; words = new TextBox(); words.focus(true); }));
+        if (typing) words.draw(text, y + 19, 130, 19, false);
+        else Page.text(code, text, y + 19, 19, over ? Surface.LIT : Surface.TEXT);
         if (over && !typing) Page.tip("Type a color, such as #FFAA00");
-        glyph(open ? Icon.UP : Icon.DOWN, 1209, y + 27.5f, 16, lit);
+        glyph(open ? Icon.UP : Icon.DOWN, 1209, y + 21.5f, 16, lit);
         if (open) picker(row, left, y + ROW, value);
         return text - 46;
     }
@@ -542,7 +547,7 @@ final class OptionRows {
         if (same(editing, row)) held();
         boolean waiting = same(editing, row);
         String label = waiting ? "Press a key" : Page.fit(keys(row.own != null ? String.valueOf(row.own.get.get()) : shown(row.option)), 19, 180);
-        Page.button(label, 1027, y + 13, 200, 36, Surface.Size.SMALL, 19, waiting, name(row, "key"), button -> {
+        Page.button(label, 1027, y + 7, 200, 36, Surface.Size.SMALL, 19, waiting, name(row, "key"), button -> {
             boolean was = waiting;
             finish();
             Sounds.play("click");
@@ -554,17 +559,17 @@ final class OptionRows {
             }
             editing = row;
         });
-        if (Page.over(1027, y + 13, 200, 36)) Page.tip("Click, then press a key. Right-click to clear.");
+        if (Page.over(1027, y + 7, 200, 36)) Page.tip("Click, then press a key. Right-click to clear.");
         if (row.option == null || !row.option.clash || waiting) return 1027;
-        Page.text("Also used elsewhere", 1003 - Page.width("Also used elsewhere", 17), y + 27, 17, 0xFFFFB45E);
+        Page.text("Also used elsewhere", 1003 - Page.width("Also used elsewhere", 17), y + 21, 17, 0xFFFFB45E);
         return 1003 - Page.width("Also used elsewhere", 17);
     }
 
     private static float text(Row row, float y) {
         boolean typing = same(editing, row);
-        Page.rect(887, y + 14, 340, 41, 0xFF222329);
-        Page.rect(887, y + 14, 340, 3, 0x52121317);
-        Page.area(887, y + 14, 340, 41, button -> {
+        Page.rect(887, y + 8, 340, 41, 0xFF222329);
+        Page.rect(887, y + 8, 340, 3, 0x52121317);
+        Page.area(887, y + 8, 340, 41, button -> {
             if (typing) return;
             finish();
             editing = row;
@@ -572,13 +577,13 @@ final class OptionRows {
             for (char c : row.option.word().toCharArray()) words.key(c, 0);
             words.focus(true);
         });
-        if (typing) words.draw(901, y + 26, 300, 19, false);
-        else Page.text(Page.fit(row.option.word().isEmpty() ? "Type here" : row.option.word(), 19, 310), 901, y + 26, 19, row.option.word().isEmpty() ? Surface.OFF : Surface.TEXT);
+        if (typing) words.draw(901, y + 20, 300, 19, false);
+        else Page.text(Page.fit(row.option.word().isEmpty() ? "Type here" : row.option.word(), 19, 310), 901, y + 20, 19, row.option.word().isEmpty() ? Surface.OFF : Surface.TEXT);
         return 887;
     }
 
     private static float button(Row row, float y, String label, Runnable press) {
-        Page.button(label, 1027, y + 13, 200, 36, Surface.Size.SMALL, 19, false, name(row, "press"), then(button -> press.run()));
+        Page.button(label, 1027, y + 7, 200, 36, Surface.Size.SMALL, 19, false, name(row, "press"), then(button -> press.run()));
         return 1027;
     }
 }
