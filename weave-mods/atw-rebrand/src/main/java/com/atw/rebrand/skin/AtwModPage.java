@@ -65,6 +65,13 @@ final class AtwModPage {
         return true;
     }
 
+    /** Escape. True when something was being typed. */
+    static boolean stop() {
+        if (mod == null || !typing()) return false;
+        finish();
+        return true;
+    }
+
     /** Leaving a field keeps what was typed in it. */
     private static void finish() {
         Setting setting = editing;
@@ -199,7 +206,7 @@ final class AtwModPage {
         Page.rect(887, y + 8, 340, 41, 0xFF222329);
         Page.rect(887, y + 8, 340, 3, 0x52121317);
         Page.area(887, y + 8, 340, 41, button -> {
-            if (typing) return;
+            if (typing) { secret.focus(true); return; }
             finish();
             editing = row;
             row.forget();

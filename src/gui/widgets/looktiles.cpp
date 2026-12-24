@@ -10,7 +10,6 @@
 #include <QToolTip>
 #include <QVBoxLayout>
 #include <QVariantAnimation>
-#include <QWheelEvent>
 
 #include <cmath>
 
@@ -295,7 +294,11 @@ TileScroll::TileScroll(LookTiles* tiles, QWidget* above, QWidget* parent)
     // With nothing to scroll the bar keeps its place but is not drawn.
     verticalScrollBar()->setEnabled(false);
     connect(verticalScrollBar(), &QScrollBar::rangeChanged, this, [this](int, int most) { verticalScrollBar()->setEnabled(most > 0); });
-    connect(verticalScrollBar(), &QScrollBar::sliderMoved, this, [this](int value) { target = value; });
+    // The bar, or fingers on a trackpad: they have the last word.
+    connect(verticalScrollBar(), &QScrollBar::actionTriggered, this, [this]() {
+        motion->stop();
+        target = verticalScrollBar()->sliderPosition();
+    });
     motion = new QVariantAnimation(this);
     motion->setDuration(170);
     motion->setEasingCurve(QEasingCurve::OutCubic);
@@ -331,16 +334,11 @@ void TileScroll::go(int value, bool glide) {
     motion->start();
 }
 
-void TileScroll::wheelEvent(QWheelEvent* event) {
-    event->accept();
-    turned += event->angleDelta().y();
-    const int notches = turned / 120, step = tiles->rowStep();
-    turned -= notches * 120;
-    if (!notches)
-        return;
+void TileScroll::notch(double notches) {
+    const int step = tiles->rowStep();
     if (motion->state() != QAbstractAnimation::Running)
         target = verticalScrollBar()->value();
-    go((qRound(target / qreal(step)) - notches) * step, true);
+    go((qRound(target / qreal(step)) - (notches > 0 ? qMax(1, qRound(notches)) : qMin(-1, qRound(notches)))) * step, true);
 }
 
 void TileScroll::reveal(int index, bool glide) {

@@ -109,9 +109,9 @@ class AccountListTest {
     }
 
     @Test void wheelMovesByWholeRowsAndStopsAtBothEnds() {
-        assertEquals(1, AccountList.scrolled(0, -120, 9), "down");
-        assertEquals(3, AccountList.scrolled(3, -120, 9), "last rows are already visible");
-        assertEquals(0, AccountList.scrolled(0, 120, 9), "up");
-        assertEquals(0, AccountList.scrolled(0, -120, 4), "everything fits");
+        assertEquals(1, AccountList.scrolled(0, -1, 9), "down");
+        assertEquals(3, AccountList.scrolled(3, -1, 9), "last rows are already visible");
+        assertEquals(0, AccountList.scrolled(0, 1, 9), "up");
+        assertEquals(0, AccountList.scrolled(0, -1, 4), "everything fits");
     }
 }

@@ -74,6 +74,15 @@ public final class Keys {
         //#endif
     }
 
+    /** As in {@link com.atw.modern.old.Keyboard#held}. */
+    public static int heldFromGame(int mods) {
+        //#if MC >= 260300
+        return ((mods & 3) != 0 ? 1 : 0) | ((mods & 0xC0) != 0 ? 2 : 0) | ((mods & 0x300) != 0 ? 4 : 0) | ((mods & 0xC00) != 0 ? 8 : 0);
+        //#else
+        return mods & 15;
+        //#endif
+    }
+
     /** What this Minecraft calls the key. */
     public static int toGame(int key) {
         //#if MC >= 260300

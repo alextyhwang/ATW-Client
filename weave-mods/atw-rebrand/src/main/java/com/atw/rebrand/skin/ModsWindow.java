@@ -30,6 +30,10 @@ public final class ModsWindow {
     private static long seen, closedByKey = System.nanoTime() - SAME_PRESS;
     /** The game's screen around the window, which other pages lead back to. */
     private static GuiScreen view;
+    /** Stands in for Lunar's search field, and what that field was last given. */
+    private static final TextBox SEARCH = new TextBox();
+    private static Object searched;
+    private static String told = "";
 
     private ModsWindow() {}
 
@@ -50,6 +54,7 @@ public final class ModsWindow {
                 seen = System.nanoTime();
                 view = Minecraft.getMinecraft().currentScreen;
                 if (shown != window) open(shown);
+                Turns.frame(ModsWindow::turn);
                 float s = Paint.s;
                 // Lunar only passes on clicks that fall inside these bounds.
                 boolean full = own == SHADERS && ShadersPage.full();
@@ -91,6 +96,8 @@ public final class ModsWindow {
     private static void open(Object shown) {
         window = shown;
         own = -1;
+        searched = null;
+        TextBox.leave();
         ModsPage.reset();
         OptionsPage.reset();
         SettingsPage.reset();
@@ -107,6 +114,8 @@ public final class ModsWindow {
     }
 
     private static boolean clicked(int button) {
+        // A click beside the search ends the typing; one on it begins it again.
+        SEARCH.focus(false);
         boolean used = Page.press(button) || OptionsPage.press(button);
         if (settings()) SettingsPage.clicked();
         return used;
@@ -165,6 +174,7 @@ public final class ModsWindow {
 
     private static void choose(int tab) {
         if (tab != PACKS) PacksPage.leave();
+        TextBox.leave();
         // A mod's page left open behind another tab would go on taking every key (ignoresKeys).
         AtwModPage.close();
         if (tab == MODS) showMods();
@@ -186,6 +196,7 @@ public final class ModsWindow {
     static void close() {
         // What was chosen on this page counts.
         PacksPage.leave();
+        TextBox.leave();
         GuiScreen before = before();
         seen = 0;
         Minecraft.getMinecraft().displayGuiScreen(before);
@@ -218,11 +229,11 @@ public final class ModsWindow {
     private static boolean typing() {
         if (LunarButtons.failed()) return false;
         try {
+            if (TextBox.typing()) return true;
             Object content = content();
-            if (own == PACKS) return PacksPage.typing();
             if (own >= 0) return false;
-            if (Lunar.is(content, MODS_PAGE)) return AtwModPage.shown() ? AtwModPage.typing() : Lunar.<Boolean>call(Lunar.<Object>get(content, PAGE_SEARCH), FIELD_FOCUSED);
-            if (Lunar.is(content, MOD_PAGE)) return Lunar.<Boolean>call(content, "isEditing") || OptionsPage.typing() || Lunar.<Boolean>call(Lunar.<Object>get(content, MOD_PAGE_SEARCH), FIELD_FOCUSED);
+            if (Lunar.is(content, MODS_PAGE)) return AtwModPage.shown() && AtwModPage.typing();
+            if (Lunar.is(content, MOD_PAGE)) return Lunar.<Boolean>call(content, "isEditing") || OptionsPage.typing();
             return settings() && SettingsPage.typing();
         } catch (RuntimeException | LinkageError error) {
             ATWRebrand.log("Nobody knows whether something is typed: " + error);
@@ -235,6 +246,7 @@ public final class ModsWindow {
         Object inner = Lunar.get(shown, GAME_SCREEN);
         if (Lunar.is(inner, WRAPPED_MENU)) inner = Lunar.get(inner, WRAPPED_SCREEN);
         if (window == null || inner != Lunar.get(window, WINDOW_PARENT)) return false;
+        if (own < 0 && AtwModPage.stop() || TextBox.escape()) return true;
         if (own == SHADERS && ShadersPage.back() || settings() && SettingsPage.back()) return true;
         if (own < 0 && tab() == SETTINGS && !settings()) showSettings();
         else close();
@@ -249,45 +261,49 @@ public final class ModsWindow {
         search(field, hint, LEFT + INSET, 270);
     }
 
+    /** Lunar's field only keeps the text for its page. The typing happens in ours, which knows the keys of every system. */
     static void search(Object field, String hint, float x, float room) {
-        float s = Paint.s, start = Paint.x(x + 34);
-        String text = Lunar.call(field, "getText");
-        boolean focused = Lunar.call(field, FIELD_FOCUSED);
+        if (field != searched) {
+            searched = field;
+            SEARCH.focus(false);
+            SEARCH.set(Lunar.call(field, "getText"));
+            told = SEARCH.text();
+        } else sync();
         searchIcon(x);
-        // Lunar finds the clicked letter from these bounds; its text starts 16 units in.
-        Lunar.bounds(field, start / cell() - 16, Paint.y(TOP + 3) / cell(), room * s / cell() + 16, 42 * s / cell());
-        Page.area(x - 6, TOP, room + 38, BAR, button -> Lunar.call(field, PRESS, Page.mouseX / cell(), Page.mouseY / cell(), button));
-        if (text.isEmpty() && !focused) { Page.line(hint, x + 34, MIDDLE, 21, 0xFFACACB7); return; }
-        typed(text, Math.min(text.length(), Lunar.<Integer>call(field, FIELD_CARET)), Math.min(text.length(), Lunar.<Integer>call(field, FIELD_SELECT)), focused, x + 34, Page.top(MIDDLE, 21), room, 21);
+        Page.area(x - 6, TOP, room + 38, BAR, button -> SEARCH.focus(true));
+        if (SEARCH.text().isEmpty() && !SEARCH.focused()) Page.line(hint, x + 34, MIDDLE, 21, 0xFFACACB7);
+        else SEARCH.draw(x + 34, Page.top(MIDDLE, 21), room, 21, false);
+    }
+
+    /** What was typed goes to Lunar's field, and what a page put there comes back. */
+    private static void sync() {
+        String theirs = Lunar.call(searched, "getText");
+        if (!theirs.equals(told)) SEARCH.set(theirs);
+        else if (!theirs.equals(SEARCH.text())) Lunar.call(searched, "setText", SEARCH.text());
+        told = Lunar.call(searched, "getText");
+        if (!told.equals(SEARCH.text())) SEARCH.set(told);
+    }
+
+    /** A key on one of Lunar's pages. On the Mods page any letter starts the search. */
+    private static boolean searches() {
+        char typed = org.lwjgl.input.Keyboard.getEventCharacter();
+        int key = org.lwjgl.input.Keyboard.getEventKey();
+        boolean mods = Lunar.is(content(), MODS_PAGE);
+        if (searched == null || searched != Lunar.get(content(), mods ? PAGE_SEARCH : MOD_PAGE_SEARCH)) return mods && typed < ' ';
+        if (!SEARCH.focused()) {
+            // Lunar's page starts its own search with any key, even the one that opened it.
+            if (!mods || typed <= ' ' || TextKeys.command() || TextLine.clean(String.valueOf(typed)).isEmpty()) return mods;
+            SEARCH.focus(true);
+        }
+        SEARCH.key(typed, key);
+        sync();
+        return true;
     }
 
     static void searchIcon(float x) {
         Paint.begin();
         Icon.SEARCH.draw(Paint.x(x), Paint.y(MIDDLE - 10), 20 * Paint.s, 1);
         Paint.end();
-    }
-
-    /** Text being edited, with its caret and selection. */
-    static void typed(String text, int caret, int other, boolean focused, float x, float y, float room, float type) {
-        float s = Paint.s, size = Type.size(type * s), start = Paint.x(x);
-        // Keep the caret in view when the text is wider than the field.
-        int from = 0;
-        while (from < caret && Type.canDraw(text.substring(from, caret)) && Type.width(text.substring(from, caret), size) > (room - 14) * s) from++;
-        int to = text.length();
-        while (to > caret && Type.canDraw(text.substring(from, to)) && Type.width(text.substring(from, to), size) > room * s) to--;
-        String visible = text.substring(from, to);
-        if (caret != other) {
-            float a = start + part(visible, Math.max(0, Math.min(caret, other) - from), size), b = start + part(visible, Math.min(visible.length(), Math.max(caret, other) - from), size);
-            // Every letter ends with a gap of an eighth of its size; the same gap goes in front.
-            Page.mark(a - size / 8, b - a + size / 8, y, type, 5, 0xB0000000 | Theme.accent().middle);
-        }
-        if (!visible.isEmpty()) Page.text(visible, x, y, type, Surface.TEXT);
-        if (focused && System.currentTimeMillis() / 500 % 2 == 0) Page.mark(Math.round(start + part(visible, caret - from, size)), Math.max(1, Math.round(2 * s)), y, type, 3, Surface.TEXT);
-    }
-
-    private static float part(String text, int end, float size) {
-        String before = text.substring(0, end);
-        return before.isEmpty() || !Type.canDraw(before) ? 0 : Type.width(before, size);
     }
 
     /** Runs Lunar's own drawing in a grid that follows the design's scale instead of the GUI's. */
@@ -320,20 +336,26 @@ public final class ModsWindow {
     /** The wheel goes to the list on screen. */
     public static boolean wheel(int amount) {
         if (LunarButtons.failed() || amount == 0) return false;
-        return guarded(() -> {
+        // Every frame asks by itself.
+        Turns.event(amount, ModsWindow::turn);
+        return true;
+    }
+
+    private static void turn(int amount) {
+        guarded(() -> {
             if (tab() == PACKS) PacksPage.wheel(amount);
             else if (tab() == SHADERS) ShadersPage.wheel(amount);
             else if (tab() == SKIN) LookPage.wheel(amount);
             else if (tab() == PROFILES) ProfilesPage.wheel(amount);
             else if (Lunar.is(content(), MODS_PAGE)) ModsPage.wheel(amount);
             else if (settings()) SettingsPage.wheel(amount);
-            else return OptionsPage.wheel(amount);
+            else OptionsPage.wheel(amount);
             return true;
         });
     }
 
     /** Typing would otherwise reach the page hidden behind Profiles or one of our own mods. key is Lunar's name for it. */
-    public static boolean ignoresKeys(Object key) { return !LunarButtons.failed() && (!drawn() || guarded(() -> closing(key)) || own == PACKS ? guarded(PacksPage::typed) || true : own == SHADERS ? guarded(() -> ShadersPage.key(org.lwjgl.input.Keyboard.getEventKey())) || true : own == SKIN ? guarded(() -> LookPage.key(org.lwjgl.input.Keyboard.getEventKey())) || true : own >= 0 || guarded(settings() ? SettingsPage::typed : AtwModPage::typed) || guarded(ModsWindow::noLetter)); }
+    public static boolean ignoresKeys(Object key) { return !LunarButtons.failed() && (!drawn() || guarded(() -> closing(key)) || own == PACKS ? guarded(PacksPage::typed) || true : own == SHADERS ? guarded(() -> ShadersPage.key(org.lwjgl.input.Keyboard.getEventKey())) || true : own == SKIN ? guarded(() -> LookPage.key(org.lwjgl.input.Keyboard.getEventKey())) || true : own >= 0 || guarded(settings() ? SettingsPage::typed : AtwModPage::typed) || guarded(ModsWindow::lunarKey)); }
 
     static void closedByKey() { closedByKey = System.nanoTime(); }
 
@@ -348,9 +370,10 @@ public final class ModsWindow {
     /** False until the first frame of a window: the key Minecraft hands out then is the one that opened it. */
     private static boolean drawn() { return window != null && System.nanoTime() - seen < 1_000_000_000L; }
 
-    /** Lunar's Mods page starts a search with any key, even the one that opened it. Only letters should. */
-    private static boolean noLetter() {
-        return Lunar.is(content(), MODS_PAGE) && org.lwjgl.input.Keyboard.getEventCharacter() < ' ' && !Lunar.<Boolean>call(Lunar.<Object>get(content(), PAGE_SEARCH), FIELD_FOCUSED);
+    /** Our field stands before those of Lunar's Mods page and of a mod's page, unless one of its options is being typed. */
+    private static boolean lunarKey() {
+        Object content = content();
+        return Lunar.is(content, MODS_PAGE) || Lunar.is(content, MOD_PAGE) && !Lunar.<Boolean>call(content, "isEditing") && !OptionsPage.typing() ? searches() : false;
     }
 
     static Object client(Object neighbor) { return Lunar.call(Lunar.type(neighbor, CLIENT), CLIENT_GET); }

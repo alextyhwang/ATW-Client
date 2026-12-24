@@ -8,6 +8,8 @@
 
 #include <QImage>
 #include <QScrollArea>
+
+#include "gui/widgets/smoothscroll.h"
 #include <QVector>
 #include <QWidget>
 
@@ -73,25 +75,25 @@ private:
     bool onRemove = false, keyboard = false;
 };
 
-// Scrolls the tiles by whole rows, so that none is ever cut in half.
-class TileScroll : public QScrollArea {
+// Scrolls the tiles by whole rows with the wheel, so that none is left cut in half.
+class TileScroll : public QScrollArea, public SmoothScroll::Rows {
     Q_OBJECT
 public:
     // above is an extra line for when there are no tiles, or null.
     explicit TileScroll(LookTiles* tiles, QWidget* above, QWidget* parent = nullptr);
     // Shows a tile that is out of view. at once, or gliding there.
     void reveal(int index, bool glide);
+    void notch(double notches) override;
 
 protected:
     void resizeEvent(QResizeEvent* event) override;
-    void wheelEvent(QWheelEvent* event) override;
 
 private:
     void go(int value, bool glide);
 
     LookTiles* tiles;
     QVariantAnimation* motion;
-    int target = 0, turned = 0;
+    int target = 0;
     bool still;
 };
 
