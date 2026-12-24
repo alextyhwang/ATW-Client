@@ -32,7 +32,8 @@ python3 scripts/create_mac_package.py ATW-Mac --archive        # ATW-Mac.zip and
 
 - **The game's folder.** Lunar and Weave look for libraries in `Library/Application Support/minecraft` below Java's `user.home`. `FS::linkMinecraftFolder()` links that to ours.
 - **`HOME` stays the player's**, as on Linux.
-- **Keychain.** macOS lets only the program that made an entry read it without a question, and a program that was built again is another one. So `atw-config` never asks,
+- **Keychain.** macOS lets only the program that made an entry read it without a question, and a program that was built again is another one. So `atw-config` has
+  `atw-launch --account-work` do everything with the saved sign-in ([PORTABLE.md](PORTABLE.md#who-opens-the-sign-in-and-who-asks-for-the-password)),
   `atw-launch` tells the Keychain not to show windows, and an entry that cannot be read counts as none: the master password is typed once more.
 - **No closing fade.** It needs a picture of the game's window, for which macOS would ask the player whether ATW may record the screen.
 - **No name or picture from outside.** No program may change another's window. The name comes from the bundle around Java and from Lunar's own title.

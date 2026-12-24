@@ -91,6 +91,8 @@ PasswordKeys deriveKeys(const QString& password, const QByteArray& salt, int ite
     const QByteArray key = QPasswordDigestor::deriveKeyPbkdf2(
         QCryptographicHash::Sha256, password.toUtf8(), salt, iterations, 64);
     const PasswordKeys keys{key.left(32), key.mid(32)};
+    if (iterations == 1)
+        return keys;        // not a password, and no work
     const QMutexLocker locker(&knownLock);
     known.prepend({password, salt, iterations, keys});
     while (known.size() > 8)

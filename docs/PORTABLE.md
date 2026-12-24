@@ -34,8 +34,10 @@ roughly 90 days after its last use; after that, or if Microsoft revokes it, ATW 
 contain a sign-in: everybody uses their own account.
 
 If you share your Windows account, or want one sign-in for several PCs, switch on **Master Password** in the Game tab. The
-file is then encrypted with that password and opens on any PC where you type it. Sign-ins that already have a master
-password keep it. Switching it off gives them back to Windows. Forgot the password? Choose **Forgot it?** and sign in again.
+file is then encrypted with that password and opens on any computer where you type it, Windows, Mac or Linux: copy
+`config/account.dat` into the other package, and its first start says "Welcome back" and asks for the password instead of
+Microsoft. **Change** beside the switch sets another one. Sign-ins that already have a master password keep it. Switching it
+off gives them back to Windows. Forgot the password? Choose **Forgot it?** and sign in again; your settings stay.
 
 A relocated Java binary may trigger Windows Firewall's network-access prompt.
 The local multiplayer test passed after cancelling it; no firewall rule change
@@ -47,7 +49,7 @@ Quit with Lunar's in-game close button. Open `atw-config.exe` to change settings
 ship it; the release script copies neither it nor `unlock.dat`.
 
 With a master password, ATW keeps it in `config/unlock.dat`, encrypted by Windows for your Windows account only, so you type
-it once on each PC. Clear **Remember on this PC** when typing it to be asked every time. Signing out deletes the file, and
+it once on each PC. Clear **Remember on this PC** when typing it to be asked once every time the launcher is opened. Signing out deletes the file, and
 packages never include it.
 
 **On a shared PC:** open `atw-config.exe` and choose **Sign out** before you leave,
@@ -208,6 +210,7 @@ Diagnostic launch options:
 - `--online-readiness` produces the redacted account/session report described above.
 - `--sign-in` and `--sign-out` manage the account without starting Minecraft.
 - `--master-password` gives the saved sign-ins a master password, or takes it away again.
+- `--account-work` and `--password-from` are for the launcher's window, see below.
 - `--import-account <file>` consumes a one-time private JSON transfer containing
   `clientId`, `uuid` and `refreshToken`, refreshes the session, checks its profile,
   and saves it in the destination package. On Mac the input must be a
@@ -229,9 +232,24 @@ file keeps the name `account.dat`, which is what the release checks and `.gitign
 At each start `atw-launch` also renews the other accounts (`src/auth/othersessions.*`), so that
 switching works in the game. Add accounts in the launcher.
 
-The launcher's Skin tab reads the saved sign-in too (`src/auth/accountsession.*`): it uses the
-remembered master password, refreshes an old token without a window and hands the token to its
-helper through standard input, never on a command line.
+### Who opens the sign-in, and who asks for the password
+
+- The launcher's window has one `AccountSession` (`src/auth/accountsession.*`), which belongs to the account plate. The setup, both
+  skin pages, the Game tab and LAUNCH all use it and listen to `changed()`, so the password is typed once and everybody who
+  waited goes on. It tries what was typed since the window opened, then the remembered password, renews an old token without a
+  window, and asks nobody. `AccountPlate::unlock()` is the only place in the window that opens the password dialog.
+- `AccountWork` does the errand: open, renew, change the protection. On the Mac the Keychain answers `atw-launch` alone, so the
+  window runs `atw-launch --account-work` for each errand; one line of JSON goes in and one or two come out, through pipes. That
+  is also how the window's skin page gets a token of a sign-in without a password there.
+- LAUNCH hands the typed password on through `PasswordPipe`: the command line names a pipe that is open for this user only,
+  answers once, and only the process LAUNCH has started. `atw-launch` tries that one, then the remembered one, and asks
+  itself (`src/auth/accountgate.*`) when it was started without the window or neither fits.
+- The remembered password (`config/unlock.dat`) counts for every saved account. Where it cannot be kept the player reads that
+  once and types it at each start; it is no error.
+- `AccountStore::renew` saves a renewed session where the account is now and never brings back an account or a password that
+  was changed or removed meanwhile. `config/account.lock` exists while one of the two programs replaces a file.
+
+The Skin tab hands the token to its Java helper through standard input, never on a command line.
 Before each launch the
 launcher refreshes the Minecraft token if it expires within 10 minutes and
 writes it to Lunar's `accounts.json`. That entry has no `refreshToken` key at
