@@ -316,7 +316,7 @@ VersionPanel::VersionPanel(VersionStore* store, QWidget* parent) : QFrame(parent
     for (int i = 0; i < groups.size(); ++i) {
         const GameVersions::Group& group = groups[i];
         const bool classic = group.versions.contains(QLatin1String(GameVersions::kClassic));
-        VersionTile* tile = classic ? new VersionTile(QLatin1String(GameVersions::kClassic), QStringLiteral("The original ATW Client, made for PvP"), group.id, this)
+        VersionTile* tile = classic ? new VersionTile(QLatin1String(GameVersions::kClassic), QStringLiteral("Made for PvP"), group.id, this)
                                     : new VersionTile(group.id, GameVersions::updateName(group.id), group.id, this);
         if (classic)
             grid->addWidget(tile, 0, 0, 1, 2);
@@ -516,7 +516,7 @@ void VersionPanel::refresh() {
     else if (look.loading)
         words = QStringLiteral("%1 %2").arg(store->progress(current).words, QString::number(int(look.progress * 100)) + QLatin1Char('%'));
     else
-        words = QStringLiteral("LAUNCH downloads it first") + (room.isEmpty() ? QString() : QStringLiteral(" (%1)").arg(room));
+        words = room.isEmpty() ? QStringLiteral("Not downloaded") : room + QStringLiteral(" to download");
     about->setText(words);
     action->setVisible(look.loading || (look.ready && !classic));
     action->setText(look.loading ? QStringLiteral("Cancel") : sure ? QStringLiteral("Really remove") : QStringLiteral("Remove"));
