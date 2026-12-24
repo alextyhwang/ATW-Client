@@ -9,6 +9,7 @@ Computers: **A** is a fast Windows PC with an NVIDIA card. **B** is a weak Linux
 
 | Date | Change | Before | After | Kept |
 |---|---|---|---|---|
+| Dec 24 | 1.8.9: its caches are made after the download too; the preparation waits until Lunar has written its own | first start A 22.9 s (nothing prepared, right jar order) | A 13.9 s | yes |
 | Dec 24 | 26.4.1: the class cache is made right after the download, before the first start | first start A 30 to 50 s, B 50 s | A 12.3 s, B 16 s | yes |
 | Dec 24 | The same with all cores loading classes | B 44 s for the preparation | B 49 s with one thread | one thread: with several, one of four runs locked itself up |
 | Dec 24 | 1.8.9's jars in the order its shipped cache was made with (wrong in 1.0.0) | first start A 26 s | A 12.7 s | yes |
