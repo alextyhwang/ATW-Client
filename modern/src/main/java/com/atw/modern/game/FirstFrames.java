@@ -30,9 +30,13 @@ public final class FirstFrames {
     /** Painting takes longer than the game's own steps in between, so another thread does it. True when next is a new picture. */
     private static FutureTask<Boolean> painting;
     private static boolean dull;
+    private static volatile Thread painter;
     private static long painted, counted;
 
     private FirstFrames() {}
+
+    /** Is this the thread that paints them? */
+    public static boolean painting() { return Thread.currentThread() == painter; }
 
     /** Minecraft starts to load its files. */
     public static void loads(ReloadInstance started) {
@@ -68,6 +72,7 @@ public final class FirstFrames {
             Atw.log("First frames left to the game: " + broken);
         }
         painting = null;
+        painter = null;
     }
 
     private static boolean paint(int width, int height) {
@@ -101,6 +106,7 @@ public final class FirstFrames {
             });
             Thread thread = new Thread(painting, "ATW loading screen");
             thread.setDaemon(true);
+            painter = thread;
             thread.start();
         }
         // The first one is worth waiting for: what lies under it is not ours.

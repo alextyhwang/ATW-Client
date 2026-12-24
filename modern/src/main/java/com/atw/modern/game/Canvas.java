@@ -305,6 +305,7 @@ public class Canvas {
     /** Any shapes in one go. id is a texture, or null for plain colors. */
     public void draw(Batch batch, Object id) {
         if (batch.empty()) return;
+        com.atw.modern.old.Textures.ready(id);
         //#if MC >= 12106
         TextureSetup texture = TextureSetup.noTexture();
         if (id != null) {
