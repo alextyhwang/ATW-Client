@@ -26,8 +26,10 @@ CORNER = (16, DOWN, 34)
 WAYS = {        # a cave is left toward +z and entered toward -z, so the way between two is one arc
     'a': ((-125, 109, -10), [(-83, 108, -6.2), (-69, 107.5, -5), (-55, 107, -6.2)], (-40, 106, -10)),
     'b': ((0, 106, -10), [(43, 106.5, -6.2), (58, 106.5, -5), (73, 106.5, -6.2)], (88, 106, -10)),
-    'e': ((-41.3, 91, -78.6), [(-6.3, 91.6, -76.6), (.7, 91.6, -69.9), (3.1, 91.5, -60.9), (.7, 91.3, -51.9)], None),
+    'e': ((-41, 91, -79), [(-6.3, 91.6, -76.6), (.7, 91.6, -69.9), (3.1, 91.5, -60.9), (.7, 91.3, -51.9)], None),
 }
+# Blocks have whole places. A cave between them would be seen from elsewhere, and the picture would jump where the film goes on.
+assert all(q == int(q) for first, _, last in WAYS.values() for q in (*first, *(last or ())))
 
 
 def cave(u):
