@@ -98,8 +98,9 @@ public abstract class AtwScreen extends Screen {
         return true;
     }
 
-    private boolean pressed(int raw) {
+    private boolean pressed(int raw, Object key) {
         Keyboard.key = Keys.fromGame(raw);
+        Keyboard.game = key;
         Keyboard.letter = 0;
         boolean[] done = {false};
         Atw.guard("Key", () -> done[0] = key(Keyboard.key));
@@ -181,7 +182,7 @@ public abstract class AtwScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent e) {
-        return pressed(e.key());
+        return pressed(e.key(), com.mojang.blaze3d.platform.InputConstants.getKey(e));
     }
 
     @Override
@@ -201,7 +202,7 @@ public abstract class AtwScreen extends Screen {
 
     @Override
     public boolean keyPressed(int code, int scan, int mods) {
-        return pressed(code);
+        return pressed(code, com.mojang.blaze3d.platform.InputConstants.getKey(code, scan));
     }
 
     @Override

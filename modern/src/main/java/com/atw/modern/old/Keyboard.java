@@ -4,6 +4,8 @@ package com.atw.modern.old;
 public final class Keyboard {
     public static char letter;
     public static int key;
+    /** The same key as an object of the game's, which also knows keys without a number of GLFW's. */
+    public static Object game;
 
     private Keyboard() {}
 
