@@ -95,7 +95,7 @@ These parts have no Figma frame and reuse the same components and tokens:
 - A `SegmentSwitch` in Packs shows the shaders in the same list: Off, our looks, the player's own packs, use or not. That is all the
   launcher does with them on purpose. Looking at them, trying them out and their settings belong to the game's Shaders page:
   large cards with Off first (`ShadersPage`), a click opens a look over the whole window (`ShaderPreview`) with a switch between places
-  and a line to drag, Minecraft without shaders on its left. "Try it here" loads it over the open world and leaves only
+  and a line to drag, Minecraft without shaders on its left. "Try" loads it over the open world and leaves only
   a slim bar (`ShaderTry`): frames per second now and before, Keep, Undo, previous and next. Left and right change the place, up and
   down the look, Escape goes one step back.
 - Skin shows, tries on and wears skins and capes. A `SegmentSwitch` picks Skins or Capes, one

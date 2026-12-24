@@ -23,11 +23,11 @@ its Fabric entry point does not stop the game: Lunar logs it and goes on.
 
 ## Why
 
-In this order: Fabric's message, the crash report, Java's file, the marker of a shader look, the end of the log. Inside an exception, what it says
+In this order: Fabric's message, the crash report, Java's file, the marker of the shaders, the end of the log. Inside an exception, what it says
 (Fabric's `provided by`, the mixin config, a class that could not be loaded) counts more than the classes it passed, and the last "Caused by" more than what
 followed from it. Methods that mods put into the game's classes carry their id (`handler$abc000$modid$name`).
 When Fabric says that two mods do not go together, the one the player added is named, not the one ATW brings.
-Known causes have their own sentence: memory of the game and of the PC, graphics driver, shader look, a mod for another Minecraft or
+Known causes have their own sentence: memory of the game and of the PC, graphics driver, shaders, a mod for another Minecraft or
 Java, a missing or wrong other mod, programs that draw over the game, damaged files, Java arguments. Everything is "probably"; without a clue
 it is "We don't know why".
 
@@ -42,7 +42,7 @@ it is "We don't know why".
 
 1.8.9 has the sentence, the report and Try again: its mods are ours.
 
-## Shader looks
+## Shaders
 
 The Shaders page writes `atw-shader-loading` into the version's game folder (1.8.9: beside its options) before a look is built, with the pack's file in
 the first line and the name to show in the second, and removes it once the look was drawn for a moment. If the game ends in between, crash help names the look, unless another mod is clearly the cause. It only reads the file; the next start

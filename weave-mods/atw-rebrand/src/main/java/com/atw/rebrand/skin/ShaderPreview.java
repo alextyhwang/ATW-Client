@@ -107,7 +107,7 @@ final class ShaderPreview {
         Paint.gradient(0, 0, wide, tall, 0xFF000000 | Theme.accent().edge, 0xFF17171A);
         Paint.end();
         if (right == null) {
-            String text = place == null ? "There is no picture of this look yet." : "";
+            String text = place == null ? "No picture" : "";
             Page.text(text, 720 - Page.width(text, 22) / 2, 396, 22, Surface.TEXT);
             return;
         }
@@ -161,8 +161,8 @@ final class ShaderPreview {
         float right = r - 32 - 110;
         Page.small("Back", right, top + 16, 110, false, "preview.back", button -> close());
         if (Shaders.canTry() && !row.active) {
-            right -= 12 + 150;
-            Page.small("Try it here", right, top + 16, 150, false, "preview.try", button -> ShaderTry.start(row.key));
+            right -= 12 + 110;
+            Page.small("Try", right, top + 16, 110, false, "preview.try", button -> ShaderTry.start(row.key));
         }
         right -= 12 + 130;
         if (row.active) Page.small("Turn off", right, top + 16, 130, false, "preview.use", button -> Shaders.LINK.use(""));
