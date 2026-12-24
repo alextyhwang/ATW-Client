@@ -9,7 +9,7 @@ def load(n):
 W=np.full((H,D,-START+(110 if reef else 150)),'',dtype=object)
 for n,x0 in ((('reef',-START),('reefway',0)) if reef else (('rooms',0),('ice',-START))): names,a=load(n); v=np.array(names,dtype=object)[a]; q=W[:,:,x0:x0+a.shape[2]]; m=a>0; q[m]=v[m]
 if not reef: W[19:28,76:86,-START+20:-START+32]='air'
-soft=np.vectorize(lambda b:b=='' or b=='air' or b[:5] in('light','water','snow[','seagr','kelp_','kelp['))(W); solid=np.vectorize(lambda b:b in('packed_ice','blue_ice','snow_block','calcite','stone','tuff','prismarine','dark_prismarine','sand','gravel','dark_oak_planks') or b.endswith('coral_block'))(W)
+soft=np.vectorize(lambda b:b=='' or b=='air' or b[:5] in('light','water','snow[','seagr','kelp_','kelp['))(W); solid=np.vectorize(lambda b:b in('packed_ice','blue_ice','snow_block','calcite','stone','tuff','prismarine','prismarine_bricks','dark_prismarine','sand','gravel','dark_oak_planks') or b.endswith('coral_block'))(W)
 parts,e=way(rate=20); bad=[(round(p[0]),W[int(p[1]),int(p[2]),int(p[0]-START)]) for q in parts+[e] for p in q if not soft[int(p[1]),int(p[2]),int(p[0]-START)]]; print('blocked',len(bad),sorted(set(bad))[:12])
 seen=[]
 for k in range(ROOMS+1):

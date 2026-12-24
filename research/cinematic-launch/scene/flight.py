@@ -38,10 +38,14 @@ class Flight:
         parts=[s.poses(gap[k]+(gap[k+1]-gap[k])*np.arange(n)/n,np.zeros(n)) for k in s.film]
         m=round(s.end_seconds*rate)*sub; t=np.arange(m)/(m-1); total=float(s.s[-1])-gap[-1]; v=SPEED*s.end_seconds/total
         f=v*t+(10-6*v)*t**3+(-15+8*v)*t**4+(6-3*v)*t**5; e=s.poses(gap[-1]+total*f,smooth((t-.35)/.65)); e[-1]=np.array([*s.final[:5],0,s.final[5]]); return parts,e
+    def lead(s,before,seconds,rate,sub):
+        """Pictures before a part, on the way there: the shaders get used to the light in them. encode.sh cuts them off."""
+        n=round(seconds*rate)*sub; q=s.along(s.last+SWITCH-U*before); return s.poses(q-SPEED*np.arange(n,0,-1)/(rate*sub),np.zeros(n))
     def write(s,out,rate,sub):
         out=Path(out); out.mkdir(parents=True,exist_ok=True); parts,e=s.way(rate,sub); o=s.origin
         w=lambda name,f:(out/f'{name}.txt').write_text('\n'.join('%.4f %.4f %.4f %.4f %.4f %.4f %.3f'%(p[0]+o[0],p[1]+o[1],p[2]+o[2],*p[3:]) for p in f)+'\n')
-        w('rooms',[p for q in parts for p in q]); w('ending',e); print('each room',len(parts[0])/rate/sub,'s, ending',len(e)/rate/sub,'s')
+        w('rooms',s.lead(s.rooms-s.film[0],2,rate,sub)+[p for q in parts for p in q]); w('ending',s.lead(0,2,rate,sub)+e)
+        if s.film[-1]==s.rooms-1: w('all',s.lead(s.rooms-s.film[0],2,rate,sub)+[p for q in parts for p in q]+e)      # the ending follows by itself: one take; print('each room',len(parts[0])/rate/sub,'s, ending',len(e)/rate/sub,'s')
     def main(s,build):
         if sys.argv[1]=='blocks': build()
         elif sys.argv[1]=='way': s.write(sys.argv[2],int(sys.argv[3]),int(sys.argv[4]))

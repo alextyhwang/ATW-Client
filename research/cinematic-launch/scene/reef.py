@@ -8,6 +8,7 @@ from build import Scene
 from flight import Flight,U
 ROOMS,LAST=2,-76; START=LAST-U*ROOMS-22; GAP=(-1,27); FINAL=(11.5,17.6,47,-90,-7,75)
 F=Flight((-2520,29,1650),LAST,ROOMS,FINAL,48,16,-46,reach=(24,24)); ph,zc,yc,cut=F.ph,F.zc,F.yc,F.cut
+BUBBLES=[(-128+34,4.2),(-128+41,-3.6),(-128+47,3.4),(-128+53,-3.2),(-64+31,-3.4),(-64+47,4.6),(-64+59,2.8),(29,-4.2),(34,5.5),(41,-7),(46,4),(52,9)]
 KINDS=['tube','brain','bubble','fire','horn']
 def build():
     s=Scene(-START+2,34,96,1312); X,Y,Z=s.X+START,s.Y,s.Z; P=ph(X); room=((X-LAST)//U).astype(int)+ROOMS; W='water'
@@ -17,8 +18,9 @@ def build():
     # The mouth: from x = -50 on the walls fall back, and a sandy valley leads to the reef.
     go=((X+52)/22).clip(0,1); mouth=X>=-52; zm=zc(np.minimum(X,-46)); dm=np.sqrt(((Z-zm)/(3.8+go**1.4*20+n3*(.8+go)))**2+((Y-16)/(4+go**1.4*20+n3))**2); d=np.where(mouth,dm,d)
     hull=np.where(mouth,(np.sqrt((Z-zm)**2+(Y-16)**2)<12+go*26+n2*3)&(X<-24+n1*4),hull); open_=hull&(d<1)
+    # Plain prismarine changes its colour all the time, and would jump where the film goes on elsewhere.
     band,vein=s.noise(18,3,2.0),s.noise(6,2)
-    s.put(hull,'stone'); s.put(hull&(band>.2),'tuff'); s.put(hull&(band<-.3),'prismarine'); s.put(hull&(np.abs(vein-.5)<.10),'dark_prismarine'); s.put(hull&(np.abs(band+.05)<.05),'calcite')
+    s.put(hull,'stone'); s.put(hull&(band>.2),'tuff'); s.put(hull&(band<-.3),'prismarine_bricks'); s.put(hull&(np.abs(vein-.5)<.10),'dark_prismarine'); s.put(hull&(np.abs(band+.05)<.05),'calcite')
     s.put(open_|(X>-32)&(s.a==0),W)
     bed=9.5+n2*1.2+np.clip((np.abs(side)-5)/2.5,0,4); s.put(open_&(Y<bed),'sand'); s.put(open_&(Y<bed)&(n1>.45),'gravel')
     reefbed=4+s.noise(24,3)[0:1]*4+np.clip((np.abs(Z-48)-14)/5,0,7); t=((X+34)/34).clip(0,1); valley=(X>-34)&(Y<=np.maximum(9.5*(1-t)+reefbed*t,1)); s.put(valley,'sand'); s.put(valley&(n1>.4),'gravel')
@@ -64,12 +66,28 @@ def build():
     # Coral and pickles also where the wreck's room narrows.
     spots=np.argwhere(tops()&(room==1)&((P<33)|(P>57))&(P>27)&(s.r.random(s.n)<.10)&(np.abs(side)>1.8))
     for y,z,x in spots: s.one(x,y,z,'sea_pickle[pickles=4,waterlogged=true]')
+    # Bubble columns over soul sand, as in every warm sea. None in a gap: bubbles would jump where the film goes on elsewhere.
+    small=lambda q:any(k in s.names[q-1] for k in ('light[','sea_pickle','seagrass','kelp','_coral[','fan[')) if q else False
+    for dx,off in BUBBLES:
+        x=round(LAST+dx); z=round(float(zc(min(x,-46)))+(off if x>-46 else off/float(cut(x)))); i=x-START; clear=lambda q:q==s.id(W) or small(q)
+        y=next((y for y in range(16,1,-1) if not clear(s.a[y,z,i]) and clear(s.a[y+1,z,i])),None)
+        if y is None: continue
+        s.one(i,y,z,'soul_sand')
+        for q in range(y+1,34):
+            if not clear(s.a[q,z,i]): break
+            s.one(i,q,z,'bubble_column[drag=false]')
     # One gap, three times, with pickles that light it from within.
     x0=LAST+GAP[0]-START; long=GAP[1]-GAP[0]; gate=s.a[:,:,x0:x0+long].copy(); pk=s.id('sea_pickle[pickles=4,waterlogged=true]'); wa=s.id(W); lit=s.id('light[level=15,waterlogged=true]')
     for gx in (9,15,19):
         for dz in (-3,3):
             gz=round(zc(LAST+GAP[0]+gx)+dz); col=[y for y in range(6,20) if gate[y,gz,gx]==wa and gate[y-1,gz,gx]!=wa]
             if col: gate[col[0],gz,gx]=pk; gate[min(33,col[0]+1),gz,gx]=lit
+    for gx,dz,h in ((6,2.6,4),(8,-3.4,6),(12,2.9,5),(17,-3.1,7),(18,3.6,4),(21,-2.7,5),(5,-2.8,1),(11,-2.6,1),(14,3.2,1),(20,2.4,1),(23,2.8,1)):
+        gz=round(zc(LAST+GAP[0]+gx)+dz); y=next((y for y in range(7,20) if gate[y,gz,gx]==wa and gate[y-1,gz,gx]!=wa),None)
+        if y is None: continue
+        for q in range(h):
+            if gate[y+q,gz,gx] not in (wa,lit): break
+            gate[y+q,gz,gx]=s.id('seagrass') if h==1 else s.id('kelp_plant' if q<h-1 and gate[y+q+1,gz,gx]==wa else 'kelp[age=20]')
     for k in range(ROOMS+1): a=x0-k*U; s.a[:,:,a:a+long]=gate
     s.a[way&rock()]=s.id(W); s.save('reefway')
 def ship(s):

@@ -52,6 +52,7 @@ public:
     void step(double dt);
 
     double at() const { return place; }             // seconds in the film
+    double speed() const { return rate; }
     // Where it would go on if it does not simply go on at the next gap: the ending, or after the last room the first one.
     double other() const { return room + 1 < plan.rooms.size() ? plan.ending : plan.rooms.first(); }
     bool inEnding() const { return room < 0; }

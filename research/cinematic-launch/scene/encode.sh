@@ -1,10 +1,13 @@
 #!/bin/bash
-# encode.sh NAME VERSION START [LUT]: rooms.mkv and ending.mkv of SCENES_LAB/flight/NAME (240 pictures a second) become the film of a version in NAME/film:
+# encode.sh NAME VERSION START [LUT]: rooms.mkv and ending.mkv, or all.mkv in one take, of SCENES_LAB/flight/NAME (240 pictures a second) become the film of a version in NAME/film:
 # 60 a second, each the mean of three of four, which is a natural blur; H.264 in 1440 and 1080 lines; the launcher's picture at START; the menu's picture.
-cd "$SCENES_LAB/flight/$1" || exit 1; v=$2; mkdir -p film; printf "file rooms.mkv\nfile ending.mkv\n" > list.txt; lut=${4:+lut3d=file=$4,}
+cd "$SCENES_LAB/flight/$1" || exit 1; v=$2; mkdir -p film; lut=${4:+lut3d=file=$4,}
 count() { ffprobe -v error -count_packets -show_entries stream=nb_read_packets -of csv=p=0 "$1"; }
-r=$(count rooms.mkv); e=$(count ending.mkv); one=$(python -c "print($r/480)"); end=$(python -c "print($r/240)"); all=$(python -c "print(round(($r+$e)/240-.017,3))")
-[ -f master.mkv ] || ffmpeg -v error -y -f concat -i list.txt -vf "tmix=frames=3:weights='1 1 1',select='eq(mod(n\,4)\,2)',setpts=N/60/TB,${lut}format=yuv444p10le" -r 60 -an -c:v libx264 -preset ultrafast -crf 5 -threads 12 master.mkv
+e=2160; if [ -f all.mkv ]; then R=$(count all.mkv); r=$(((R-e)/2740*2740)); in="-i all.mkv"; cut="[0:v]trim=start_frame=$((R-e-r)),setpts=N/240/TB"
+else R=$(count rooms.mkv); E=$(count ending.mkv); r=$((R/2740*2740)); in="-i rooms.mkv -i ending.mkv"; cut="[0:v]trim=start_frame=$((R-r)),setpts=N/240/TB[a];[1:v]trim=start_frame=$((E-e)),setpts=N/240/TB[b];[a][b]concat"; fi
+# What is more than whole rooms is the lead, in which the shaders get used to the light.
+one=$(python -c "print($r/480)"); end=$(python -c "print($r/240)"); all=$(python -c "print(round(($r+$e)/240-.017,3))")
+[ -f master.mkv ] || ffmpeg -v error -y $in -filter_complex "$cut,tmix=frames=3:weights='1 1 1',select='eq(mod(n\,4)\,2)',setpts=N/60/TB,${lut}format=yuv444p10le" -r 60 -an -c:v libx264 -preset ultrafast -crf 5 -threads 12 master.mkv
 x="aq-mode=3:aq-strength=0.8:ref=5:bframes=6:keyint=900:rc-lookahead=60:deblock=0,0"; c="scale=in_color_matrix=bt601:out_color_matrix=bt709"
 enc() { ffmpeg -v error -y -i master.mkv -an -vf "$1" -threads $4 -c:v libx264 -preset slower -tune film -x264-params $x -pix_fmt yuv420p -crf $2 -force_key_frames "0,$3,$one,$end" -color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv -movflags +faststart part-$5.mp4 && mv part-$5.mp4 film/$v-$5.mp4; }
 enc "$c" ${Q1440:-26} $3 8 1440 & enc "scale=1920:1080:flags=lanczos:in_color_matrix=bt601:out_color_matrix=bt709" ${Q1080:-26} $3 6 1080 & wait

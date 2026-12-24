@@ -120,8 +120,9 @@ struct Film::Player {
     Ref<ID3D11BlendState> blend;
     Ref<ID3D11Buffer> constants;
     struct Layer { Ref<ID3D11Texture2D> texture; Ref<ID3D11ShaderResourceView> view; QSize size; QPoint at; } overlays[kLayers], final;
-    // The two pictures of the film around the present place, as colours in the window's size.
-    struct Frame { Layer layer; double at = -1; const void* tape = nullptr; } frames[2];
+    // The two pictures of the film around the present place, as colours in the window's size; and two more for the scene before, which
+    // fades out over a change: the gaps are the same, but specks in the water or a flame are not.
+    struct Frame { Layer layer; double at = -1; const void* tape = nullptr; } frames[4];
 
     // One place in the file that is being read, by a thread of its own: reading takes longer now and then, drawing must not.
     struct Tape {
@@ -134,8 +135,9 @@ struct Film::Player {
     };
     using TapeRef = std::shared_ptr<Tape>;
     std::vector<std::thread> readers;
-    TapeRef tape, next;
+    TapeRef tape, next, old;
     double nextAt = -1;                 // where the second one stands
+    double oldPlace = 0, oldLeft = 0;   // the scene before: its place in the film, and how much of it is still seen
     UINT filmWidth = 0, filmHeight = 0;
     int shown = 0, late = 0;
     double longest = 0;
@@ -397,11 +399,11 @@ struct Film::Player {
     }
 
     // A picture of the film as colours, in one of the two frames. Each is made once.
-    Frame* colours(const Picture& p, const void* of, const Frame* keep) {
+    Frame* colours(const Picture& p, const void* of, const Frame* keep, int pair) {
         for (Frame& f : frames)
             if (f.at == p.at && f.tape == of)
                 return &f;
-        Frame& to = &frames[0] == keep ? frames[1] : frames[0];
+        Frame& to = &frames[pair] == keep ? frames[pair + 1] : frames[pair];
         if (!to.layer.texture) {
             D3D11_TEXTURE2D_DESC d{};
             d.Width = UINT(width);
@@ -437,20 +439,54 @@ struct Film::Player {
         return &to;
     }
 
-    // between: how far the place is from the first picture to the second.
-    bool draw(const Picture& first, const Picture& second, float between, float toLast) {
+    // The film at a place: the two pictures around it, one over the other. solid: how much of it is seen over what is there.
+    bool drawPlace(ID3D11RenderTargetView* target, const TapeRef& from, const Picture& first, const Picture& second, double place, int pair, float solid) {
+        const double gap = second.at - first.at;
+        const float between = gap > 0 ? float(std::min(1., std::max(0., (place - first.at) / gap))) : 0.f;
+        const Frame* one = colours(first, from.get(), nullptr, pair);
+        const Frame* two = one && between > .004f ? colours(second, from.get(), one, pair) : one;
+        if (!one || !two)
+            return false;
+        // Over another scene both parts have to add up to solid: the lower one is drawn stronger for what the upper one takes away.
+        const float upper = two == one ? 0 : between * solid;
+        lay(target, one->layer, one->layer.size, solid >= 1 ? 1 : (solid - upper) / (1 - upper));
+        if (two != one)
+            lay(target, two->layer, two->layer.size, upper);
+        return true;
+    }
+
+    // The pictures around a place. False when there is nothing (any more).
+    bool around(const TapeRef& from, double place, Picture& first, Picture& second) {
+        std::unique_lock<std::mutex> hold(from->lock);
+        auto& all = from->pictures;
+        for (;;) {
+            while (all.size() > 1 && all[1].at <= place) {
+                all.pop_front();
+                from->room.notify_all();
+            }
+            if (from->ended || all.size() > 1 || stop || from->more.wait_for(hold, std::chrono::milliseconds(400)) == std::cv_status::timeout)
+                break;
+        }
+        if (all.empty())
+            return false;
+        first = all[0];
+        second = all.size() > 1 ? all[1] : all[0];
+        return true;
+    }
+
+    bool draw(double place, float toLast) {
+        Picture first, second;
+        if (!around(tape, place, first, second))
+            return stop ? true : say("the film stopped");
         Ref<ID3D11Texture2D> back;
         Ref<ID3D11RenderTargetView> target;
         HRESULT r = chain->GetBuffer(0, IID_ID3D11Texture2D, back.any());
         if (FAILED(r) || FAILED(r = device->CreateRenderTargetView(back.get(), nullptr, target.put())))
             return say("target", r);
-        const Frame* one = colours(first, tape.get(), nullptr);
-        const Frame* two = one && between > .004f ? colours(second, tape.get(), one) : one;
-        if (!one || !two)
+        if (!drawPlace(target.get(), tape, first, second, place, 0, 1))
             return false;
-        lay(target.get(), one->layer, one->layer.size, 1);
-        if (two != one)
-            lay(target.get(), two->layer, two->layer.size, between);
+        if (old && around(old, oldPlace, first, second) && !drawPlace(target.get(), old, first, second, oldPlace, 2, float(oldLeft)))
+            return false;
         lay(target.get(), final, QSize(width, height), toLast);
         for (const Layer& layer : overlays)
             lay(target.get(), layer, layer.size, 1);
@@ -484,6 +520,7 @@ struct Film::Player {
         timeEndPeriod(1);
         end(tape);
         end(next);
+        end(old);
         for (std::thread& reader : readers)
             reader.join();
         hasFailed = !works;
@@ -569,38 +606,29 @@ struct Film::Player {
                 pace.expect(expected.exchange(-1), sure);
             if (hurried)
                 pace.hurry();
+            const double before = pace.at();
             if (fade <= 0)
                 pace.step(dt);
             if (fade > 0 || (seen && pace.tooFar()))
                 fade += dt / .3;
             if (pace.jumps() != jumps) {
                 jumps = pace.jumps();
-                end(tape);
+                end(old);
+                old = tape;
+                oldPlace = before;
+                oldLeft = 1;
                 tape = next;
                 next = nullptr;
+            }
+            if (old) {
+                // Both fly on through the same gap while one gives way to the other.
+                oldPlace += pace.speed() * dt;
+                if ((oldLeft -= dt / .45) <= 0)
+                    end(old);
             }
             if (!pace.inEnding() && (!next || nextAt != pace.other())) {
                 end(next);
                 next = play(nextAt = pace.other());
-            }
-            // The two pictures around the place.
-            Picture first, second;
-            {
-                std::unique_lock<std::mutex> hold(tape->lock);
-                auto& all = tape->pictures;
-                auto there = [&] { return tape->ended || (all.size() > 1 && all[1].at > pace.at()); };
-                for (;;) {
-                    while (all.size() > 1 && all[1].at <= pace.at()) {
-                        all.pop_front();
-                        tape->room.notify_all();
-                    }
-                    if (there() || stop || tape->more.wait_for(hold, std::chrono::milliseconds(400)) == std::cv_status::timeout)
-                        break;
-                }
-                if (all.empty())
-                    return stop ? true : say("the film stopped");
-                first = all[0];
-                second = all.size() > 1 ? all[1] : all[0];
             }
             {
                 std::lock_guard<std::mutex> hold(lock);
@@ -610,8 +638,7 @@ struct Film::Player {
                         over[i].changed = false;
                     }
             }
-            const double gap = second.at - first.at;
-            if (!draw(first, second, gap > 0 ? float(std::min(1., std::max(0., (pace.at() - first.at) / gap))) : 0.f, float(std::min(1., fade))))
+            if (!draw(pace.at(), float(std::min(1., fade))))
                 return false;
             ++shown;
             if (seen && (fade >= 1 || pace.arrived()))

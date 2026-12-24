@@ -130,6 +130,9 @@ public final class Scenes implements ClientModInitializer {
                 }
                 stills = Integer.parseInt(w[3]);
                 clockStep = 1_000_000_000L / Integer.parseInt(w[2]);
+                filmRate = Integer.parseInt(w[2]);
+                SWIMMERS.clear();
+                breath = 1;
                 clock = time(System.nanoTime());
                 List<String> command = new ArrayList<>(List.of("ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", width + "x" + height, "-r", w[2], "-i", "-"));
                 for (int i = 4; i < w.length; i++) command.add(w[i]);
@@ -142,6 +145,7 @@ public final class Scenes implements ClientModInitializer {
                 camera = film.get(0);
                 break;
             }
+            case "alive": alive = with.equals("on"); break;
             case "free": camera = null; break;
             case "settle":
                 // Until all visible land has been drawn, for a while without a break.
@@ -193,6 +197,79 @@ public final class Scenes implements ClientModInitializer {
         }
     }
 
+    /** The game's own clock while a film is made: water, bubbles and animals move by the film's time as well. */
+    public static long millis(long real) {
+        return time(real * 1_000_000L) / 1_000_000L;
+    }
+
+    private static final java.util.Map<Integer, double[]> SWIMMERS = new java.util.HashMap<>();
+    private static final java.util.Random RANDOM = new java.util.Random(5);
+    private static double breath;
+
+    /** Under water: the player comes along, because the game makes bubbles and specks around them; animals swim; now and then a breath. */
+    private static void live() {
+        Minecraft mc = Minecraft.getInstance();
+        double[] c = camera;
+        double now = filmed / filmRate;
+        var me = mc.player;
+        me.setPos(c[0], c[1] - me.getEyeHeight(), c[2]);
+        me.xo = me.xOld = c[0]; me.yo = me.yOld = c[1] - me.getEyeHeight(); me.zo = me.zOld = c[2];
+        me.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        for (var e : mc.level.entitiesForRendering()) {
+            String kind = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath();
+            boolean fish = kind.contains("fish"), slow = kind.contains("nautilus") || kind.contains("squid") || kind.contains("turtle");
+            if (!fish && !slow) continue;
+            // Where it was put, and when the camera comes closest: then it is there.
+            double[] at = SWIMMERS.computeIfAbsent(e.getId(), id -> {
+                int best = 0;
+                double near = 1e9;
+                for (int i = 0; i < film.size(); i += 8) {
+                    double[] f = film.get(i);
+                    double d = (f[0] - e.getX()) * (f[0] - e.getX()) + (f[1] - e.getY()) * (f[1] - e.getY()) + (f[2] - e.getZ()) * (f[2] - e.getZ());
+                    if (d < near) { near = d; best = i; }
+                }
+                return new double[] {e.getX(), e.getY(), e.getZ(), e.getYRot(), best / filmRate};
+            });
+            double t = now - at[4], yaw = Math.toRadians(at[3]), x = at[0], y = at[1], z = at[2], turn = 0, own = e.getId() * 1.7;
+            if (fish) {
+                // A loose round, each with its own pace.
+                double w = 0.55 + 0.1 * Math.sin(own), r = 1.5 + 0.4 * Math.cos(own);
+                x += r * (Math.cos(w * t + own) - Math.cos(own));
+                z += r * (Math.sin(w * t + own) - Math.sin(own));
+                y += 0.25 * Math.sin(0.9 * t + own);
+                turn = Math.toDegrees(Math.atan2(-(-Math.sin(w * t + own)), Math.cos(w * t + own)));
+            } else {
+                // Nautiluses swim backwards in small pushes.
+                double way = 0.42 * t + 0.10 * Math.sin(1.9 * t + own);
+                x += -Math.sin(yaw) * way;
+                z += Math.cos(yaw) * way;
+                y += 0.18 * Math.sin(0.8 * t + own);
+            }
+            e.setPos(x, y, z);
+            e.xo = e.xOld = x; e.yo = e.yOld = y; e.zo = e.zOld = z;
+            if (fish && e instanceof net.minecraft.world.entity.LivingEntity l) {
+                l.setYRot((float) turn); l.yRotO = (float) turn; l.yBodyRot = l.yBodyRotO = l.yHeadRot = l.yHeadRotO = (float) turn;
+            }
+        }
+        // Fine specks in the water, more than the game makes by itself.
+        if (filmed % Math.max(1, (int) (filmRate / 20)) == 0) for (int i = 0; i < 14; i++) {
+            double far = 1.5 + RANDOM.nextDouble() * 9, turn = Math.toRadians(c[3] + (RANDOM.nextDouble() - 0.5) * 110), up = (RANDOM.nextDouble() - 0.5) * far;
+            var at = net.minecraft.core.BlockPos.containing(c[0] - Math.sin(turn) * far, c[1] + up, c[2] + Math.cos(turn) * far);
+            if (mc.level.getFluidState(at).isSource()) mc.level.addParticle(net.minecraft.core.particles.ParticleTypes.UNDERWATER, c[0] - Math.sin(turn) * far, c[1] + up, c[2] + Math.cos(turn) * far, 0, 0, 0);
+        }
+        if (now >= breath) {
+            breath = now + 3.1 + RANDOM.nextDouble() * 1.6;
+            double yaw = Math.toRadians(c[3]), side = RANDOM.nextBoolean() ? 0.55 : -0.55;
+            for (int i = 0; i < 9; i++) {
+                double f = 1.5 + RANDOM.nextDouble() * 0.7, s = side + (RANDOM.nextDouble() - 0.5) * 0.5;
+                mc.level.addParticle(net.minecraft.core.particles.ParticleTypes.BUBBLE, c[0] - Math.sin(yaw) * f - Math.cos(yaw) * s, c[1] - 0.95 + RANDOM.nextDouble() * 0.45,
+                        c[2] + Math.cos(yaw) * f - Math.sin(yaw) * s, 0, 0.05 + RANDOM.nextDouble() * 0.08, 0);
+            }
+        }
+    }
+    private static double filmRate = 240;
+    private static boolean alive;
+
     private static void film() {
         if (still++ < stills) return;
         still = 0;
@@ -204,7 +281,10 @@ public final class Scenes implements ClientModInitializer {
                 bytes.asIntBuffer().put(pixels);
                 out.write(bytes.array());
                 clock += clockStep;
-                if (++filmed < film.size()) camera = film.get(filmed);
+                if (++filmed < film.size()) {
+                    camera = film.get(filmed);
+                    if (alive) live();
+                }
                 else {
                     out.close();
                     say("film " + filmed + " encoder " + encoder.waitFor());
