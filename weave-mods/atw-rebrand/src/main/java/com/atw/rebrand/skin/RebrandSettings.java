@@ -10,10 +10,10 @@ final class RebrandSettings {
     private RebrandSettings() {}
 
     static Map<String, Object> describe() {
-        return Map.of("id", "atw-rebrand", "name", "ATW Menu", "about", "The look and sound of these menus. The launcher uses the same color and sounds.", "settings", List.of(
-                Map.of("type", "accent", "name", "Accent color", "text", "The color of main buttons and switches.",
+        return Map.of("id", "atw-rebrand", "name", "ATW Menu", "about", "Sets the color of the menus and turns button sounds on or off.", "settings", List.of(
+                Map.of("type", "accent", "name", "Accent color",
                         "get", (Supplier<Object>) Theme::accent, "set", (Consumer<Object>) color -> { if (!Theme.choose((Theme.Accent) color)) throw new IllegalArgumentException("Couldn't save the color"); }, "default", Theme.Accent.BLUE),
-                Map.of("type", "switch", "name", "Interface sounds", "text", "Soft clicks on buttons, and a sound when the game starts and closes.",
+                Map.of("type", "switch", "name", "Interface sounds",
                         "get", (Supplier<Object>) Theme::sounds, "set", (Consumer<Object>) on -> { if (!Theme.sounds((Boolean) on)) throw new IllegalArgumentException("Couldn't save this"); }, "default", true)));
     }
 }

@@ -173,7 +173,7 @@ final class GameRows {
 
     private static void general(List<GameRow> rows) {
         Minecraft game = Minecraft.getMinecraft();
-        rows.add(button("Snooper data", "Shows what Minecraft knows about your computer.", "Show", () -> open(new GuiSnooper(here(), game.gameSettings))));
+        rows.add(button("Snooper data", "What Minecraft knows about your computer.", "Show", () -> open(new GuiSnooper(here(), game.gameSettings))));
         GameRow secret = new GameRow(GameRow.Kind.BUTTON, "Super secret settings") {
             @Override void press() { game.entityRenderer.activateNextShader(); }
 
@@ -182,19 +182,19 @@ final class GameRows {
             @Override String note() { return !enabled() ? "Only in a world" : game.entityRenderer.isShaderActive() ? "On" : ""; }
         };
         secret.label = "Next effect";
-        rows.add(secret.says("Strange looks for the whole world. After the last one the world is normal again."));
+        rows.add(secret.says("After the last effect the world is normal again."));
         rows.add(GameRow.heading("More pages", null));
-        rows.add(button("Waypoints", "The places you marked on this server.", "Open", () -> SettingsPage.lunarPage(WINDOW_WAYPOINTS, 2)));
-        if (SettingsPage.staff()) rows.add(button("Staff tools", "For the staff of a server.", "Open", () -> SettingsPage.lunarPage(WINDOW_STAFF, 3)));
+        rows.add(button("Waypoints", "", "Open", () -> SettingsPage.lunarPage(WINDOW_WAYPOINTS, 2)));
+        if (SettingsPage.staff()) rows.add(button("Staff tools", "", "Open", () -> SettingsPage.lunarPage(WINDOW_STAFF, 3)));
     }
 
     private static void video(List<GameRow> rows) {
         if (!GameOptions.optifine()) return;
-        after(rows, "Animations", button("Everything that moves", "Switches everything below on.", "All on", () -> GameOptions.optifine("setAllAnimations", true)),
-                button("Nothing that moves", "Switches everything below off. That is the fastest.", "All off", () -> GameOptions.optifine("setAllAnimations", false)));
-        after(rows, "Quality", button("Shaders", "Light, shadows and water of another kind.", "Shaders", ModsWindow::showShaders),
-                button("Resource packs", "Other pictures and sounds for the whole game.", "Packs", ModsWindow::showPacks));
-        GameRow all = button("All video settings", "Puts every video setting of Minecraft and OptiFine back to its default and switches shaders off.", "Reset", () -> {
+        after(rows, "Animations", button("Everything that moves", "", "All on", () -> GameOptions.optifine("setAllAnimations", true)),
+                button("Nothing that moves", "", "All off", () -> GameOptions.optifine("setAllAnimations", false)));
+        after(rows, "Quality", button("Shaders", "", "Shaders", ModsWindow::showShaders),
+                button("Resource packs", "", "Packs", ModsWindow::showPacks));
+        GameRow all = button("All video settings", "Resets OptiFine's too and switches shaders off.", "Reset", () -> {
             GameOptions.optifine("resetSettings");
             GameOptions.measureAgain();
         });
@@ -233,12 +233,12 @@ final class GameRows {
                 settings.switchModelPartEnabled(layer);
                 settings.saveOptions();
             }
-        }.says(layer == EnumPlayerModelParts.CAPE ? "Your cape, if you wear one." : "The outer layer of your skin."));
+        });
         rows.add(GameRow.heading("Skins and capes", null));
-        rows.add(button("Your skin and cape", "Try on another skin, or wear a cape you own.", "Skin", ModsWindow::showSkin));
+        rows.add(button("Your skin and cape", "", "Skin", ModsWindow::showSkin));
         try {
             Class<?> cape = Class.forName("net.optifine.gui.GuiScreenCapeOF");
-            rows.add(button("OptiFine cape", "For those who bought a cape from OptiFine.", "Open", () -> {
+            rows.add(button("OptiFine cape", "", "Open", () -> {
                 try { open((GuiScreen) cape.getConstructors()[0].newInstance(here())); }
                 catch (ReflectiveOperationException error) { ATWRebrand.log("No cape page: " + error); }
             }));
@@ -303,7 +303,7 @@ final class GameRows {
         };
         all.label = "Reset all";
         all.asks = true;
-        rows.add(all.says("Puts every key of Minecraft and its mods back to its default. The keys of the client stay."));
+        rows.add(all.says("The client's own keys stay."));
         String category = "";
         for (KeyBinding key : sorted(settings.keyBindings)) {
             if (!FIRST.contains(key.getKeyCategory()) && twice.contains(GameOptions.words(key.getKeyDescription()).toLowerCase(Locale.ROOT))) continue;
@@ -367,7 +367,7 @@ final class GameRows {
 
             @Override boolean enabled() { return !info().isHardcoreModeEnabled() && !info().isDifficultyLocked(); }
         };
-        rows.add(difficulty.says("How strong mobs are. In peaceful there are none and you do not get hungry."));
+        rows.add(difficulty.says("Peaceful has no monsters and no hunger."));
         GameRow lock = new GameRow(GameRow.Kind.BUTTON, "Lock the difficulty") {
             @Override void press() { game.theWorld.getWorldInfo().setDifficultyLocked(true); }
 
@@ -377,7 +377,7 @@ final class GameRows {
         };
         lock.label = "Lock";
         lock.asks = true;
-        rows.add(lock.says("The difficulty of this world stays as it is now. Nobody can unlock it again."));
+        rows.add(lock.says("This cannot be undone."));
 
         rows.add(GameRow.heading(HOST, HOST));
         rows.add(new GameRow(GameRow.Kind.CHOICE, "Game mode of others") {
@@ -386,14 +386,14 @@ final class GameRows {
             @Override void step(int by) { mode = Math.floorMod(mode + by, MODES.size()); }
 
             @Override boolean enabled() { return !hosted(); }
-        }.says("The game mode for players who join your world."));
+        });
         rows.add(new GameRow(GameRow.Kind.SWITCH, "Others can use commands") {
             @Override boolean on() { return commands; }
 
             @Override void flip() { commands = !commands; }
 
             @Override boolean enabled() { return !hosted(); }
-        }.says("Lets everybody in your world use commands such as /gamemode."));
+        });
         GameRow open = new GameRow(GameRow.Kind.BUTTON, "Open to your network") {
             @Override void press() { share(); }
 
@@ -402,8 +402,8 @@ final class GameRows {
             @Override String note() { return hosted() ? "Open" : ""; }
         };
         open.label = "Open world";
-        rows.add(open.says("Players in the same network, such as your home, see this world under Multiplayer. It closes when you leave."));
-        rows.add(button("Host for friends", "Friends can join from anywhere. You have to be signed in.", "Open", () -> GameActions.lunarHost()));
+        rows.add(open.says("Players on the same network can join until you leave."));
+        rows.add(button("Host for friends", "Friends can join from anywhere. Needs a sign-in.", "Open", () -> GameActions.lunarHost()));
     }
 
     private static boolean hosted() {

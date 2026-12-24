@@ -82,36 +82,22 @@ final class GameOptions {
 
     /** Where the game's own name says too little. */
     private static final Map<String, String> NAMES = Map.of("ALTERNATE_BLOCKS", "Alternate block models", "CHAT_VISIBILITY", "Show chat", "SHOW_GL_ERRORS", "Show OpenGL errors");
-    /** Minecraft explains nothing itself. OptiFine has words for most of its own. */
+    /** What the name does not say. Minecraft explains nothing itself. OptiFine has words for most of its own. */
     private static final Map<String, String> WORDS = Map.ofEntries(
             Map.entry("REDUCED_DEBUG_INFO", "The F3 screen leaves out your coordinates."),
-            Map.entry("SNOOPER_ENABLED", "Allows Minecraft to send Mojang facts about your computer. Mojang no longer collects them."),
+            Map.entry("SNOOPER_ENABLED", "Sends Mojang facts about your computer. Mojang no longer collects them."),
             Map.entry("FOV", "How wide you see. 70 is normal."),
             Map.entry("ENABLE_VSYNC", "Draws as many frames as your screen can show. No torn pictures, but a slower mouse."),
-            Map.entry("USE_FULLSCREEN", "The game fills the whole screen. F11 does the same."),
+            Map.entry("USE_FULLSCREEN", "F11 does the same."),
             Map.entry("RENDER_CLOUDS", "Fast clouds are flat."),
-            Map.entry("BLOCK_ALTERNATIVES", "Turns blocks such as grass and stone different ways, so that no pattern shows."),
-            Map.entry("PARTICLES", "Fewer particles are faster and easier to see through."),
-            Map.entry("SENSITIVITY", "How far you turn when you move the mouse."),
-            Map.entry("INVERT_MOUSE", "Mouse up looks down."),
-            Map.entry("TOUCHSCREEN", "For playing with a finger instead of a mouse."),
-            Map.entry("CHAT_VISIBILITY", "Everything, only answers to commands, or nothing."),
-            Map.entry("CHAT_COLOR", "Shows the colors servers and players use in chat."),
-            Map.entry("CHAT_LINKS", "Web addresses in chat can be clicked."),
-            Map.entry("CHAT_LINKS_PROMPT", "Asks before it opens a web address."),
-            Map.entry("CHAT_OPACITY", "How solid the letters of the chat are."),
-            Map.entry("CHAT_SCALE", "The size of the chat."),
-            Map.entry("CHAT_WIDTH", "How wide the chat may get."),
-            Map.entry("CHAT_HEIGHT_FOCUSED", "The height of the chat while it is open."),
-            Map.entry("CHAT_HEIGHT_UNFOCUSED", "The height of the chat while you play."),
-            Map.entry("FORCE_UNICODE_FONT", "Thin, small letters for every language."),
-            Map.entry("REALMS_NOTIFICATIONS", "Shows news and invitations of Minecraft Realms on the main menu."),
-            Map.entry("ANIMATED_WATER", "Water moves."), Map.entry("ANIMATED_LAVA", "Lava moves."), Map.entry("ANIMATED_FIRE", "Fire moves."), Map.entry("ANIMATED_PORTAL", "Nether portals move."),
-            Map.entry("ANIMATED_REDSTONE", "Particles of redstone."), Map.entry("ANIMATED_EXPLOSION", "Particles of explosions."), Map.entry("ANIMATED_FLAME", "Flames of torches and furnaces."),
-            Map.entry("ANIMATED_SMOKE", "Smoke of torches, fire and explosions."), Map.entry("ANIMATED_TERRAIN", "All other blocks that move."), Map.entry("ANIMATED_TEXTURES", "Moving pictures of a resource pack."),
-            Map.entry("VOID_PARTICLES", "Dark particles near the bottom of the world."), Map.entry("WATER_PARTICLES", "Bubbles and particles in water."), Map.entry("RAIN_SPLASH", "Drops where rain hits the ground."),
-            Map.entry("PORTAL_PARTICLES", "Purple particles around portals, endermen and ender chests."), Map.entry("POTION_PARTICLES", "Swirls around players and mobs with an effect."),
-            Map.entry("FIREWORK_PARTICLES", "Particles of fireworks."), Map.entry("DRIPPING_WATER_LAVA", "Drops under blocks with water or lava above them."));
+            Map.entry("BLOCK_ALTERNATIVES", "Turns blocks such as grass and stone different ways, so no pattern shows."),
+            Map.entry("PARTICLES", "Fewer are faster."),
+            Map.entry("CHAT_HEIGHT_FOCUSED", "While the chat is open."),
+            Map.entry("CHAT_HEIGHT_UNFOCUSED", "While you play."),
+            Map.entry("FORCE_UNICODE_FONT", "Thin, small letters."),
+            Map.entry("REALMS_NOTIFICATIONS", "News and invitations on the main menu."),
+            Map.entry("ANIMATED_TERRAIN", "All other blocks that move."), Map.entry("ANIMATED_TEXTURES", "Moving pictures of a resource pack."),
+            Map.entry("VOID_PARTICLES", "Dark particles near the bottom of the world."));
 
     private static final Map<String, Field> OPENED = new HashMap<>();
     private static float smoothing = Float.NaN;

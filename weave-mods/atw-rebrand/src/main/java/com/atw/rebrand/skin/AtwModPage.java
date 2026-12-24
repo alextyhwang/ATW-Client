@@ -188,7 +188,7 @@ final class AtwModPage {
             if (button == 1) row.set(0);
             else editing = waiting ? null : row;
         }));
-        if (Page.over(1027, y + 10.5f, 200, 36)) Page.tip("Click, then press a key. Right-click to clear.");
+        if (Page.over(1027, y + 10.5f, 200, 36)) Page.tip("Right-click to clear");
         return 1027;
     }
 
@@ -207,7 +207,6 @@ final class AtwModPage {
         });
         if (typing) secret.draw(901, Page.top(y + OptionsPage.ROW / 2, 19), 300, 19, true);
         else Page.line(saved.isEmpty() ? "Paste here" : saved, 901, y + OptionsPage.ROW / 2, 19, saved.isEmpty() ? Surface.OFF : Surface.TEXT);
-        if (Page.over(887, y + 8, 340, 41)) Page.tip("Click, paste with Ctrl + V, then press Enter.");
         if (saved.isEmpty()) return 887;
         Page.icon(Icon.X, 844, y + 8, 38, 14, "Forget it", then(button -> row.set("")));
         return 844;
