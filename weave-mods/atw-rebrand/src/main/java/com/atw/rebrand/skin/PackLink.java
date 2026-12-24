@@ -45,8 +45,8 @@ final class PackLink extends LauncherLink {
 
         boolean pack() { return kind.equals("pack"); }
 
-        /** Without the codes for colors, which are letters here. */
-        String file() { return path.substring(path.lastIndexOf('/') + 1).replaceAll("\u00a7.", "").trim(); }
+        /** Without the codes for colors, which are letters here, and the rows of spaces that sort it first. */
+        String file() { return path.substring(path.lastIndexOf('/') + 1).replaceAll("\u00a7.", "").replaceAll(" +", " ").trim(); }
 
         String plain() {
             StringBuilder out = new StringBuilder();
