@@ -376,5 +376,4 @@ final class SettingsPage {
             row.press();
         }));
         return 1027;
-    }
-}
+    }}

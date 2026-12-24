@@ -23,7 +23,8 @@ public final class OptionsPage {
     private static final Map<Object, Object> KEYS = new WeakHashMap<>();
     private static final Map<String, String> KEY_NAMES = Map.ofEntries(Map.entry("RSHIFT", "Right Shift"), Map.entry("LSHIFT", "Left Shift"), Map.entry("LCONTROL", "Left Ctrl"), Map.entry("RCONTROL", "Right Ctrl"),
             Map.entry("LMENU", "Left Alt"), Map.entry("RMENU", "Right Alt"), Map.entry("CTRL", "Ctrl"), Map.entry("RETURN", "Enter"), Map.entry("BACK", "Backspace"), Map.entry("CAPITAL", "Caps Lock"),
-            Map.entry("PRIOR", "Page Up"), Map.entry("NEXT", "Page Down"), Map.entry("GRAVE", "`"), Map.entry("EQUALS", "="), Map.entry("MINUS", "-"), Map.entry("BACKSLASH", "\\"), Map.entry("LMETA", "Left Win"), Map.entry("RMETA", "Right Win"));
+            Map.entry("PRIOR", "Page Up"), Map.entry("NEXT", "Page Down"), Map.entry("GRAVE", "`"), Map.entry("EQUALS", "="), Map.entry("MINUS", "-"), Map.entry("BACKSLASH", "\\"), Map.entry("SLASH", "/"), Map.entry("PERIOD", "."), Map.entry("COMMA", ","), Map.entry("SEMICOLON", ";"), Map.entry("APOSTROPHE", "'"),
+            Map.entry("LBRACKET", "["), Map.entry("RBRACKET", "]"), Map.entry("LMETA", "Left Win"), Map.entry("RMETA", "Right Win"));
     private static List<Row> rows = new ArrayList<>();
     private static Object pressed;
     private static ModAbout about;
@@ -106,6 +107,8 @@ public final class OptionsPage {
     }
 
     static String title(Object section) { return name(section, Kind.TITLE); }
+
+    static String name(Object component) { return name(component, kind(component)); }
 
     /** Lunar has this switch only as a button on its mods page. It belongs beside the sorting order. */
     static void addCompactList(Object page, List<Object> group) {
@@ -200,7 +203,8 @@ public final class OptionsPage {
         if (kind == Kind.PART) return Lunar.call(Lunar.call(Lunar.<Object>get(component, PART_MOD), MOD_DETAILS), "getName");
         Object option = option(component);
         if (option == Lunar.call(ModsPage.menuSettings(), MENU_COMPACT)) return "Compact mod list";
-        return Surface.quiet(Surface.sentenceCase(kind == Kind.TITLE ? Lunar.call(option, SECTION_TITLE) : Lunar.<String>call(option, "getName")));
+        String name = Surface.quiet(Surface.sentenceCase(kind == Kind.TITLE ? Lunar.call(option, SECTION_TITLE) : Lunar.<String>call(option, "getName")));
+        return name.isEmpty() ? name : Character.toUpperCase(name.charAt(0)) + name.substring(1);
     }
 
     /** Lunar returns the key itself when there is no text for it. */

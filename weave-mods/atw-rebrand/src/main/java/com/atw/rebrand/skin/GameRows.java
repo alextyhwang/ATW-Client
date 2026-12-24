@@ -6,8 +6,11 @@ import com.atw.rebrand.ATWRebrand;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.client.audio.SoundCategory;
@@ -38,12 +41,15 @@ final class GameRows {
             moved("fireHeight", SettingsSide.VIDEO, "Details"), moved("shieldHeight", SettingsSide.VIDEO, "Details"),
             moved("mainMenuVolume", SettingsSide.SOUNDS, "Main menu"), moved("mainMenuMuted", SettingsSide.SOUNDS, "Main menu"),
             moved("rawMouseInput", SettingsSide.CONTROLS, "Mouse"), moved("disableHotbarScrolling", SettingsSide.CONTROLS, "Mouse"), moved("modernKeybindHandling", SettingsSide.CONTROLS, "Keyboard"),
-            moved("smartDisconnect", SettingsSide.ONLINE, "Servers"), moved("verifyTransfers", SettingsSide.ONLINE, "Servers"), moved("unsecureServer", SettingsSide.ONLINE, "Servers"));
+            moved("smartDisconnect", SettingsSide.ONLINE, "Servers"), moved("verifyTransfers", SettingsSide.ONLINE, "Servers"), moved("cycleModProfiles", SettingsSide.KEYS, "Lunar"));
 
     private static Map.Entry<String, String[]> moved(String id, String group, String heading) { return Map.entry(id, new String[]{group, heading}); }
 
-    /** The headings of Lunar's that get a word in the bar, by their id. */
-    private static final Map<String, String> SHORT = Map.of("generalOptions", "Game", "hudOptions", "HUD", "notificationOptions", "Notifications", "modOptions", "Mods", "cosmeticOptions", "Cosmetics", "entityOptions", "Entities", "renderOptions", "Armor");
+    /** Lunar's headings by their id, shorter than its own, and those that get a word in the bar. */
+    private static final Map<String, String> HEADINGS = Map.ofEntries(Map.entry("generalOptions", "Game"), Map.entry("hudOptions", "HUD"), Map.entry("notificationOptions", "Notifications"), Map.entry("modOptions", "Mods page"),
+            Map.entry("cosmeticOptions", "Cosmetics"), Map.entry("emoteOptions", "Emotes"), Map.entry("globalColorOptions", "Colors of all mods"), Map.entry("globalNumberOptions", "Sizes of all mods"),
+            Map.entry("globalBooleanOptions", "Backgrounds and text of all mods"), Map.entry("entityOptions", "Entities"), Map.entry("renderOptions", "Armor"));
+    private static final Map<String, String> SHORT = Map.of("generalOptions", "Game", "hudOptions", "HUD", "notificationOptions", "Notifications", "cosmeticOptions", "Cosmetics", "globalColorOptions", "All mods", "entityOptions", "Entities", "renderOptions", "Armor");
 
     /** One of Lunar's options with the list and the heading it came under. */
     private record Placed(Object group, Object component, String id, String heading, String word) {}
@@ -63,7 +69,7 @@ final class GameRows {
                 Object option = OptionsPage.option(component);
                 String id = Lunar.call(option, "getId");
                 if (Lunar.is(component, SECTION)) {
-                    heading = OptionsPage.title(component);
+                    heading = HEADINGS.getOrDefault(id, OptionsPage.title(component));
                     word = SHORT.get(id);
                 } else all.add(new Placed(group.getKey(), component, id, heading, word));
             }
@@ -81,7 +87,7 @@ final class GameRows {
         return row;
     }
 
-    /** What stays of one of Lunar's groups, under Lunar's headings. */
+    /** What stays of one of Lunar's groups, under Lunar's headings. The first gets the given one, if any. */
     private static List<GameRow> rest(List<Placed> lunar, String group, String word) {
         List<GameRow> rows = new ArrayList<>();
         String heading = null;
@@ -89,7 +95,8 @@ final class GameRows {
             if (!from(option, group) || MOVED.containsKey(option.id)) continue;
             if (!option.heading.equals(heading)) {
                 heading = option.heading;
-                rows.add(GameRow.heading(heading.isEmpty() ? "Lunar" : heading, option.word != null ? option.word : rows.isEmpty() ? word : null));
+                boolean first = rows.isEmpty() && word != null;
+                rows.add(GameRow.heading(first ? word : heading.isEmpty() ? "Lunar" : heading, first ? word : option.word));
             }
             rows.add(row(option));
         }
@@ -130,7 +137,7 @@ final class GameRows {
         List<GameRow> rows = new ArrayList<>();
         switch (group) {
             case SettingsSide.GENERAL: rows.addAll(rest(lunar, "General", null)); break;
-            case SettingsSide.KEYS: keys(rows); rows.addAll(rest(lunar, "Controls", "Lunar")); break;
+            case SettingsSide.KEYS: keys(rows, lunar); rows.addAll(rest(lunar, "Controls", "Lunar")); break;
             case SettingsSide.SOUNDS: sounds(rows); break;
             case SettingsSide.SKIN: skin(rows); break;
             case SettingsSide.WORLD: world(rows); break;
@@ -198,7 +205,7 @@ final class GameRows {
     private static void sounds(List<GameRow> rows) {
         GameSettings settings = GameOptions.settings();
         rows.add(GameRow.heading("Volume", null));
-        for (SoundCategory category : SoundCategory.values()) rows.add(new GameRow(GameRow.Kind.SLIDER, Surface.quiet(I18n.format("soundCategory." + category.getCategoryName()))) {
+        for (SoundCategory category : SoundCategory.values()) rows.add(new GameRow(GameRow.Kind.SLIDER, GameOptions.words("soundCategory." + category.getCategoryName())) {
             @Override double share() { return settings.getSoundLevel(category); }
 
             @Override void share(double to, boolean done) {
@@ -278,7 +285,10 @@ final class GameRows {
         return sorted;
     }
 
-    private static void keys(List<GameRow> rows) {
+    private static void keys(List<GameRow> rows, List<Placed> lunar) {
+        // Lunar also hands some of its own keys to Minecraft's list. Once is enough.
+        Set<String> twice = new HashSet<>();
+        for (Placed option : lunar) if (from(option, "Controls")) twice.add(OptionsPage.name(option.component).toLowerCase(Locale.ROOT));
         GameSettings settings = GameOptions.settings();
         GameRow all = new GameRow(GameRow.Kind.BUTTON, "All key binds") {
             @Override boolean enabled() { return Arrays.stream(settings.keyBindings).anyMatch(key -> key.getKeyCode() != key.getKeyCodeDefault()); }
@@ -296,10 +306,11 @@ final class GameRows {
         rows.add(all.says("Puts every key of Minecraft and its mods back to its default. Lunar's keys stay."));
         String category = "";
         for (KeyBinding key : sorted(settings.keyBindings)) {
+            if (!FIRST.contains(key.getKeyCategory()) && twice.contains(GameOptions.words(key.getKeyDescription()).toLowerCase(Locale.ROOT))) continue;
             if (!key.getKeyCategory().equals(category)) {
                 category = key.getKeyCategory();
                 int at = FIRST.indexOf(category);
-                rows.add(GameRow.heading(Surface.quiet(I18n.format(category)), at < 0 ? null : List.of("Movement", "Gameplay", "Inventory", "Multiplayer", "Other").get(at)));
+                rows.add(GameRow.heading(GameOptions.words(category), at < 0 ? null : List.of("Movement", "Gameplay", "Inventory", "Multiplayer", "Other").get(at)));
             }
             rows.add(new Key(key));
         }
@@ -309,7 +320,7 @@ final class GameRows {
         private final KeyBinding key;
 
         Key(KeyBinding key) {
-            super(Kind.KEY, Surface.quiet(I18n.format(key.getKeyDescription())));
+            super(Kind.KEY, GameOptions.words(key.getKeyDescription()));
             this.key = key;
         }
 
@@ -334,7 +345,7 @@ final class GameRows {
     static String named(int code) {
         if (code == 0) return "Not set";
         if (code < 0) return code == -100 ? "Left click" : code == -99 ? "Right click" : code == -98 ? "Middle click" : "Mouse button " + (code + 101);
-        return code < 256 ? OptionsPage.keys(String.valueOf(org.lwjgl.input.Keyboard.getKeyName(code))) : String.valueOf((char) (code - 256)).toUpperCase(java.util.Locale.ROOT);
+        return code < 256 ? OptionsPage.keys(String.valueOf(org.lwjgl.input.Keyboard.getKeyName(code))) : String.valueOf((char) (code - 256)).toUpperCase(Locale.ROOT);
     }
 
     // ---- The world ----
@@ -350,10 +361,10 @@ final class GameRows {
     private static void world(List<GameRow> rows) {
         Minecraft game = Minecraft.getMinecraft();
         rows.add(GameRow.heading("Difficulty", "Difficulty"));
-        GameRow difficulty = new GameRow(GameRow.Kind.CHOICE, Surface.quiet(I18n.format("options.difficulty"))) {
+        GameRow difficulty = new GameRow(GameRow.Kind.CHOICE, GameOptions.words("options.difficulty")) {
             private WorldInfo info() { return game.theWorld.getWorldInfo(); }
 
-            @Override String value() { return info().isHardcoreModeEnabled() ? "Hardcore" : I18n.format(game.theWorld.getDifficulty().getDifficultyResourceKey()); }
+            @Override String value() { return info().isHardcoreModeEnabled() ? "Hardcore" : GameOptions.plain(game.theWorld.getDifficulty().getDifficultyResourceKey()); }
 
             @Override void step(int by) { info().setDifficulty(EnumDifficulty.getDifficultyEnum(Math.floorMod(game.theWorld.getDifficulty().getDifficultyId() + by, 4))); }
 
@@ -373,7 +384,7 @@ final class GameRows {
 
         rows.add(GameRow.heading(HOST, HOST));
         rows.add(new GameRow(GameRow.Kind.CHOICE, "Game mode of others") {
-            @Override String value() { return I18n.format("selectWorld.gameMode." + MODES.get(mode)); }
+            @Override String value() { return GameOptions.plain("selectWorld.gameMode." + MODES.get(mode)); }
 
             @Override void step(int by) { mode = Math.floorMod(mode + by, MODES.size()); }
 

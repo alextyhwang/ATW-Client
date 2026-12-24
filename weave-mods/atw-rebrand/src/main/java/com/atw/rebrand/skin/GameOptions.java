@@ -148,19 +148,25 @@ final class GameOptions {
     private static GameRow row(Options option) {
         GameRow row = option.getEnumFloat() ? new Slider(option) : option.getEnumBoolean() ? new Flag(option)
                 : option == Options.GUI_SCALE ? new Scale(option) : cycle(option) == null && OPTIFINE.containsKey(option.name()) ? new Mark(option) : new Choice(option);
-        return row.says(words(option));
+        return row.says(explained(option));
     }
 
-    static String name(Options option) { return NAMES.getOrDefault(option.name(), Surface.quiet(I18n.format(option.getEnumString()))); }
+    static String name(Options option) { return NAMES.getOrDefault(option.name(), words(option.getEnumString())); }
+
+    /** A text of the game's in sentence case: "Use Item/Place Block" as "Use item/place block". */
+    static String words(String key) { return Surface.quiet(plain(key).replace("/", " / ")).replace(" / ", "/"); }
+
+    /** A resource pack can change the game's words, and then often colors them. */
+    static String plain(String key) { return I18n.format(key).replaceAll("\u00a7.", ""); }
 
     /** What the game writes on its button, without the name in front. */
     private static String shown(Options option) {
-        String all = settings().getKeyBinding(option).replaceAll("\u00a7.", ""), name = I18n.format(option.getEnumString()) + ": ";
+        String all = settings().getKeyBinding(option).replaceAll("\u00a7.", ""), name = plain(option.getEnumString()) + ": ";
         String value = all.startsWith(name) ? all.substring(name.length()) : all;
         return value.equals(value.toUpperCase(Locale.ROOT)) && value.matches("[A-Z ]{2,}") ? Surface.sentenceCase(value) : Surface.quiet(value);
     }
 
-    private static String words(Options option) {
+    private static String explained(Options option) {
         String ours = WORDS.get(option.name());
         if (ours != null) return ours;
         List<String> lines = new ArrayList<>();
@@ -181,7 +187,7 @@ final class GameOptions {
             String words = line.trim().replaceAll("  +", " ").replaceFirst("^OFF\\b", "Off").replaceFirst("^ON\\b", "On");
             // The first line often only repeats the name.
             if (words.isEmpty() || out.length() == 0 && words.equalsIgnoreCase(name)) continue;
-            if (out.length() > 0) out.append(open && !value ? ' ' : '\n');
+            if (out.length() > 0) out.append(open && !value && !Character.isUpperCase(words.charAt(0)) ? ' ' : '\n');
             out.append(words);
             open = !value && !words.endsWith(".");
         }
@@ -398,8 +404,7 @@ final class GameOptions {
 
         private void use(float value) {
             // Before the game has the new value, for the note.
-            if (option.name().equals("AA_LEVEL") && Float.isNaN(smoothing)) smoothing = settings().getOptionFloatValue(option);
-            settings().setOptionFloatValue(option, value);
+            if (option.name().equals("AA_LEVEL") && Float.isNaN(smoothing)) smoothing = settings().getOptionFloatValue(option);settings().setOptionFloatValue(option, value);
         }
 
         @Override String value() {
@@ -428,7 +433,8 @@ final class GameOptions {
 
         @Override boolean plain() {
             Float usual = USUAL.get(option.name());
-            return usual == null || Math.abs(usual - now()) < 0.001f;
+            // More frames than the slider has are as good as no limit.
+            return usual == null || Math.abs(usual - now()) < 0.001f || option == Options.FRAMERATE_LIMIT && now() > usual;
         }
 
         @Override void reset() {

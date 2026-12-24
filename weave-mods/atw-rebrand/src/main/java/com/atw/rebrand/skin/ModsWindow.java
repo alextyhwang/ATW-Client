@@ -25,7 +25,9 @@ public final class ModsWindow {
     /** Our own page on top of Lunar's, or -1; and the tab a new window starts with. */
     private static int own = -1, first = MODS;
     private static boolean lunarUnits;
-    private static long seen;
+    /** Lunar looks at its keys once a tick, so in the game it still sees the press that just closed the window. */
+    private static final long SAME_PRESS = 200_000_000L;
+    private static long seen, closedByKey = System.nanoTime() - SAME_PRESS;
     /** The game's screen around the window, which other pages lead back to. */
     private static GuiScreen view;
 
@@ -216,12 +218,12 @@ public final class ModsWindow {
      * opens or closes instead. editor is the screen Lunar just opened.
      */
     static boolean key(GuiScreen editor) {
-        boolean here = window != null && view != null && System.nanoTime() - seen < 1_000_000_000L;
+        boolean here = drawn();
         if (!here && !GameMenu.inWorld()) return false;
         // Lunar expects to hear that its editor is gone.
         editor.onGuiClosed();
         if (!here) {
-            if (!openInGame()) Minecraft.getMinecraft().displayGuiScreen(null);
+            if (System.nanoTime() - closedByKey < SAME_PRESS || !openInGame()) Minecraft.getMinecraft().displayGuiScreen(null);
             return true;
         }
         // The key can also be a capital letter in a search, or the new key of an option.
@@ -355,8 +357,24 @@ public final class ModsWindow {
         });
     }
 
-    /** Typing would otherwise reach the page hidden behind Profiles or one of our own mods. */
-    public static boolean ignoresKeys() { return !LunarButtons.failed() && (own == PACKS ? guarded(PacksPage::typed) || true : own == SHADERS ? guarded(() -> ShadersPage.key(org.lwjgl.input.Keyboard.getEventKey())) || true : own >= 0 || guarded(settings() ? SettingsPage::typed : AtwModPage::typed)); }
+    /** Typing would otherwise reach the page hidden behind Profiles or one of our own mods. key is Lunar's name for it. */
+    public static boolean ignoresKeys(Object key) { return !LunarButtons.failed() && (!drawn() || guarded(() -> closing(key)) || own == PACKS ? guarded(PacksPage::typed) || true : own == SHADERS ? guarded(() -> ShadersPage.key(org.lwjgl.input.Keyboard.getEventKey())) || true : own >= 0 || guarded(settings() ? SettingsPage::typed : AtwModPage::typed) || guarded(ModsWindow::noLetter)); }
+
+    /** The menu's key closes the window too, unless it is a capital letter in a search or the new key of an option. */
+    private static boolean closing(Object key) {
+        if (key == null || org.lwjgl.input.Keyboard.isRepeatEvent() || !key.toString().equals(menuKey()) || typing()) return false;
+        close();
+        closedByKey = System.nanoTime();
+        return true;
+    }
+
+    /** False until the first frame of a window: the key Minecraft hands out then is the one that opened it. */
+    private static boolean drawn() { return window != null && System.nanoTime() - seen < 1_000_000_000L; }
+
+    /** Lunar's Mods page starts a search with any key, even the one that opened it. Only letters should. */
+    private static boolean noLetter() {
+        return Lunar.is(content(), MODS_PAGE) && org.lwjgl.input.Keyboard.getEventCharacter() < ' ' && !Lunar.<Boolean>call(Lunar.<Object>get(content(), PAGE_SEARCH), FIELD_FOCUSED);
+    }
 
     static Object client(Object neighbor) { return Lunar.call(Lunar.type(neighbor, CLIENT), CLIENT_GET); }
 

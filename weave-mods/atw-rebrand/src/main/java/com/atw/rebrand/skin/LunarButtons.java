@@ -74,5 +74,4 @@ public final class LunarButtons {
         return false;
     }
 
-    static boolean failed() { return failed; }
-}
+    static boolean failed() { return failed; }}
