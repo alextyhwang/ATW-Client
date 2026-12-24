@@ -27,6 +27,8 @@ class UpdateCopy(unittest.TestCase):
                     put(root / name, text)
 
     def tearDown(self):
+        for _, path in update_copy.files(self.temp.name):
+            update_copy.free(path)
         self.temp.cleanup()
 
     def read(self, name):
@@ -34,6 +36,8 @@ class UpdateCopy(unittest.TestCase):
         return path.read_text() if path.exists() else None
 
     def test_the_program_is_new_and_everything_of_the_player_stays(self):
+        for name in ("ATWOverlay-0.1.0.jar", "ATWOld-0.0.9.jar"):
+            os.chmod(self.copy / MODS / name, 0o444)
         update_copy.update(self.new, self.copy, Path(self.temp.name, "backup"))
         self.assertEqual(["new!", "newer", "list", "blue", "fast"], [self.read(name) for name in ("atw-launch.exe", f"{MODS}/ATWOverlay-0.1.0.jar", "versions/files.json", "config/theme.json", "data/home/.lunarclient/offline/multiver/cache/now/a")])
         self.assertEqual(["mine", "my keys", "world", "secret", "secret", "mine", "mine"], [self.read(name) for name in ("config/settings.json", f"{GAME}/options.txt", f"{GAME}/saves/World/level.dat",

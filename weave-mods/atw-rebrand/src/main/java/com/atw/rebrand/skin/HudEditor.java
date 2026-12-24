@@ -70,7 +70,8 @@ public final class HudEditor {
             Object bar = Lunar.get(screen, HUD_COSMETICS);
             Lunar.show(bar, () -> true);
             // Lunar already keeps pieces from being grabbed through these two.
-            place(screen, Lunar.get(screen, HUD_MODS), HudMenu.LEFT, HudMenu.TOP, HudMenu.WIDTH, playing() ? HudMenu.PLAYING : HudMenu.ALONE, () -> middle(screen));
+            float[] middle = HudMenu.area(playing());
+            place(screen, Lunar.get(screen, HUD_MODS), middle[0], middle[1], middle[2], middle[3], () -> middle(screen));
             place(screen, bar, 565.9f, 708, 308.1f, 78, () -> bar(screen));
         } catch (RuntimeException | LinkageError error) {
             LunarButtons.fail(error);
@@ -246,7 +247,10 @@ public final class HudEditor {
         }
     }
 
-    private static boolean button() { return Page.over(HudMenu.LEFT, HudMenu.TOP, HudMenu.WIDTH, playing() ? HudMenu.PLAYING : HudMenu.ALONE) || Page.over(565.9f, 708, 308.1f, 78); }
+    private static boolean button() {
+        float[] middle = HudMenu.area(playing());
+        return Page.over(middle[0], middle[1], middle[2], middle[3]) || Page.over(565.9f, 708, 308.1f, 78);
+    }
 
     /** Replaces the logo in the middle. */
     public static boolean title() { return !LunarButtons.failed(); }

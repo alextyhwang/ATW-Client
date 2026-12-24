@@ -6,7 +6,7 @@ update_copy.py NEW COPY [--backup FOLDER] [--dry]
 The program comes from NEW: launcher, Java, Lunar, mods, pictures, lists of versions. Everything of the player stays as it is in COPY: sign-ins,
 settings, profiles, options, servers, worlds, packs, screenshots, skins, versions and mods they downloaded. Works for Windows, Mac and Linux packages.
 """
-import argparse, os, shutil, sys
+import argparse, os, shutil, stat
 from pathlib import Path
 
 GAME = "data/home/AppData/Roaming/.minecraft/lunarclient"
@@ -35,6 +35,12 @@ def same(a, b):
     return x.st_size == y.st_size and int(x.st_mtime) == int(y.st_mtime)
 
 
+def free(path):
+    """Some mods came write-protected, and Windows neither replaces nor deletes such a file."""
+    if path.exists() and not path.is_symlink():
+        os.chmod(path, path.stat().st_mode | stat.S_IWRITE)
+
+
 def plan(new, copy):
     """What to write, what to remove, and what of the player's stays although NEW has something there."""
     write, kept = [], []
@@ -60,16 +66,21 @@ def update(new, copy, backup=None):
         shutil.copytree(copy, backup, symlinks=True)
     write, remove, kept = plan(new, copy)
     for name in STALE:
+        for _, path in files(copy / name):
+            free(path)
         shutil.rmtree(copy / name, ignore_errors=True)
     write = sorted(set(write) | {name for name, _ in files(new) if under(name, STALE)})
     for name in remove:
+        free(copy / name)
         (copy / name).unlink()
     for name in write:
         target = copy / name
         target.parent.mkdir(parents=True, exist_ok=True)
         part = target.with_name(target.name + ".new")
         # The dates count: 1.8.9 orders its class path by them.
+        free(part)
         shutil.copy2(new / name, part, follow_symlinks=False)
+        free(target)
         os.replace(part, target)
     return write, remove, kept
 
