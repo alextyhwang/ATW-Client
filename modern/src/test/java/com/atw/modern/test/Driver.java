@@ -217,7 +217,7 @@ public final class Driver implements Runnable {
             case "screen": say("screen " + (Mc.screen() == null ? "none" : Mc.screen().getClass().getName() + " \"" + Mc.screen().getTitle().getString() + "\"")); break;
             case "close": Mc.open(null); break;
             case "inside": inside(Mc.screen(), 0); break;
-            case "pause": Mc.mc().pauseGame(false); break;
+            case "pause": Mc.mc().pauseGame(with.equals("only")); break;
             case "server": server(with); break;
             case "cmd": chat(with); break;
             case "look": {
@@ -389,7 +389,7 @@ public final class Driver implements Runnable {
                 // Design pixels from the middle of the window, then through the real click path.
                 String[] w = with.split(" ");
                 double s = Math.min(com.atw.modern.old.Display.getWidth() / 1440.0, com.atw.modern.old.Display.getHeight() / 810.0) * (w.length > 2 ? Double.parseDouble(w[2]) : 1), g = com.atw.modern.game.Canvas.scale();
-                double x = (com.atw.modern.old.Display.getWidth() / 2.0 + (Double.parseDouble(w[0]) - 720) * s) / g, y = (com.atw.modern.old.Display.getHeight() / 2.0 + (Double.parseDouble(w[1]) + Pages.down() - 405) * s) / g;
+                double x = (com.atw.modern.old.Display.getWidth() / 2.0 + (Double.parseDouble(w[0]) - 720) * s) / g, y = (com.atw.modern.old.Display.getHeight() / 2.0 + (Double.parseDouble(w[1]) - 405) * s) / g;
                 say("tap " + ((AtwScreen) Mc.screen()).click(x, y, com.atw.modern.game.Keys.mouseToGame(0)));
                 com.atw.modern.old.Mouse.left = false;
                 break;

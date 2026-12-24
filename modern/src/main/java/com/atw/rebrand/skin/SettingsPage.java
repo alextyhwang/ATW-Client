@@ -204,7 +204,7 @@ public final class SettingsPage {
             });
             case SettingsSide.LANGUAGE -> part(rows, "Language", Languages.all());
             case SettingsSide.WORLD -> {
-                part(rows, MenuRow.HOST, HostWorld.host());
+                part(rows, "Host World", HostWorld.host());
                 part(rows, "World", HostWorld.world());
             }
             default -> { }

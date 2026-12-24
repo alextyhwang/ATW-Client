@@ -17,14 +17,7 @@ final class Pages {
     /** Design pixels, as in the pages, to the game's interface units. */
     static double[] at(double x, double y, double notch) {
         double s = Math.min(Display.getWidth() / 1440.0, Display.getHeight() / 810.0) * notch, g = com.atw.modern.game.Canvas.scale();
-        return new double[] {(Display.getWidth() / 2.0 + (x - 720) * s) / g, (Display.getHeight() / 2.0 + (y + down() - 405) * s) / g};
-    }
-
-    /** The window moves up a little in a world, and what is on it with it. */
-    static double down() {
-        if (Mc.mc().level == null || !Mc.screen().getClass().getSimpleName().equals("ModsWindow")) return 0;
-        try { return (Float) field(Class.forName("com.atw.rebrand.skin.Paint"), null, "down"); }
-        catch (Exception changed) { throw new IllegalStateException(changed); }
+        return new double[] {(Display.getWidth() / 2.0 + (x - 720) * s) / g, (Display.getHeight() / 2.0 + (y - 405) * s) / g};
     }
 
     static void point(double x, double y, double notch) {

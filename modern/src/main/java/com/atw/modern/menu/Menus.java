@@ -12,6 +12,7 @@ import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.packs.PackSelectionScreen;
 import com.atw.rebrand.skin.MainMenu;
 import com.atw.rebrand.skin.ModsWindow;
+import com.atw.rebrand.skin.PauseMenu;
 
 /** Puts our menus in the place of Minecraft's and Lunar's. */
 public final class Menus {
@@ -57,15 +58,29 @@ public final class Menus {
         return expected != 0 && System.nanoTime() - expected < PATIENCE;
     }
 
+    private static Screen visited, origin;
+
+    /** Opens a page that would close into the game, so that it leads back to the menu it was opened from. */
+    public static void visit(Screen page) {
+        origin = Mc.screen();
+        visited = page;
+        Mc.open(page);
+    }
+
     /** Asked for every screen about to open, before Lunar puts its own in its place. */
     public static Screen instead(Screen screen) {
+        if (screen == null && visited != null && Mc.screen() == visited && Mc.mc().level != null) {
+            Screen back = origin;
+            visited = origin = null;
+            return back;
+        }
         if (PLAIN || screen == null || screen instanceof AtwScreen) return screen;
         if (screen instanceof TitleScreen && Mc.mc().level == null) return new MainMenu();
         if (screen instanceof PackSelectionScreen && !packsFailed) {
             ModsWindow.openPacks(Mc.screen());
             return Mc.screen();
         }
-        if (screen instanceof PauseScreen && screen != original && Mc.mc().level != null && screen.getTitle().getString().equals(net.minecraft.client.resources.language.I18n.get("menu.game"))) return ModsWindow.paused();
+        if (screen instanceof PauseScreen && screen != original && Mc.mc().level != null && screen.getTitle().getString().equals(net.minecraft.client.resources.language.I18n.get("menu.game"))) return new PauseMenu();
         return screen;
     }
 

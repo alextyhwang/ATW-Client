@@ -7,6 +7,8 @@ final class TextBox {
     private static final int BACKSPACE = 259, DELETE = 261, RIGHT = 262, LEFT = 263, HOME = 268, END = 269, ESCAPE = 256, ENTER = 257, MOST = 100;
     private String text = "";
     private boolean focused, hidden;
+    /** The field that has the caret now, or null. */
+    private static TextBox current;
     /** The selection lies between the two; without one they are equal. */
     private int caret, other;
 
@@ -16,8 +18,16 @@ final class TextBox {
 
     boolean focused() { return focused; }
 
+    /** Whether the player is writing somewhere. */
+    static boolean typing() { return current != null; }
+
+    /** Another page is shown, and the field of the last one with it is gone. */
+    static void leave() { current = null; }
+
     void focus(boolean on) {
         focused = on;
+        if (on) current = this;
+        else if (current == this) current = null;
         if (!on) other = caret;
         // The window itself goes on listening.
         if (on || !(Mc.screen() instanceof ModsWindow)) Mc.typing(this, on);

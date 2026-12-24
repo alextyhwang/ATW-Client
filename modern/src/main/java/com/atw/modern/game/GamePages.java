@@ -14,8 +14,7 @@ public final class GamePages {
         //#if MC >= 12005
         Mc.open(new net.minecraft.client.gui.screens.advancements.AdvancementsScreen(known, Mc.screen()));
         //#else
-        // This page always leads back into the game. Older Minecraft is like that.
-        Mc.open(new net.minecraft.client.gui.screens.advancements.AdvancementsScreen(known));
+        com.atw.modern.menu.Menus.visit(new net.minecraft.client.gui.screens.advancements.AdvancementsScreen(known));
         //#endif
     }
 
@@ -53,15 +52,15 @@ public final class GamePages {
         rows.add(page("page.friends", "Friends list", "Minecraft's page for friends: the list, requests and your Xbox settings.", () -> new net.minecraft.client.gui.screens.options.OnlineOptionsScreen(Mc.screen(), Mc.mc().options)));
         //#endif
         if (Mc.mc().level != null && !Mc.mc().hasSingleplayerServer())
-            rows.add(page("page.players", "Players on this server", "Hide or report other players.", () -> players(Mc.screen())));
+            rows.add(Setting.button("page.players", "Players on this server", "Open", "Hide or report other players.", GamePages::players));
         return rows;
     }
 
-    private static Screen players(Screen back) {
+    private static void players() {
         //#if MC >= 12005
-        return new net.minecraft.client.gui.screens.social.SocialInteractionsScreen(back);
+        Mc.open(new net.minecraft.client.gui.screens.social.SocialInteractionsScreen(Mc.screen()));
         //#else
-        return new net.minecraft.client.gui.screens.social.SocialInteractionsScreen();
+        com.atw.modern.menu.Menus.visit(new net.minecraft.client.gui.screens.social.SocialInteractionsScreen());
         //#endif
     }
 

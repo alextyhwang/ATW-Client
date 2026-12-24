@@ -246,6 +246,9 @@ final class OptionRows {
         return true;
     }
 
+    /** Whether the next key is meant for a setting. */
+    static boolean waits() { return editing != null && editing.kind == Kind.KEY; }
+
     /** A mouse button can be a key too. True when it was taken for the one that is waited for. */
     static boolean mouse(int button) {
         if (editing == null || editing.kind != Kind.KEY || editing.setting == null) return false;
