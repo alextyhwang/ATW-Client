@@ -41,9 +41,13 @@ python scripts/versions/speedmods.py --cache JARS 26.4.1 # pick its speed mods (
 python modern/tools/setup.py CACHE 26.4.1                # Mojang's game and names, build tools
 python modern/tools/names.py CACHE JAVA17 26.4.1         # readable names; not needed from 26.1 on
 python modern/build.py --cache CACHE --out MODS --java JAVA25/bin/java.exe 26.4.1
+python scripts/versions/server.py SERVER --mods MODS --packs PACKS   # our files, then upload the folder (DOWNLOADS.md)
 python scripts/versions/package.py PACKAGE --cache FILES --mods MODS --packs PACKS --server ADDRESS
 python scripts/versions/check.py PACKAGE                 # does every server still have everything
 ```
+
+`server.py` and `package.py` take every pinned version unless you name some, and a package then offers only those. So keep MODS from release to release: it needs the jar of each
+version, not only of the one you refreshed. Players get the result with [a release](RELEASE.md).
 
 PACKAGE is one made by `scripts/create_portable_bundle.ps1`, or for [Linux](LINUX_BUILD.md) or the [Mac](MAC_BUILD.md). PACKS comes from [the pack
 converter](PACKS.md#the-atw-pack-for-newer-versions), ADDRESS from [our server](DOWNLOADS.md#our-server).

@@ -82,6 +82,22 @@ cmake --build cmake-build-programs --config Release --target atw-launch atw-conf
 
 `atw-config` is the window, `atw-launch` starts the game.
 
+### Tests
+
+The launcher's tests need a build folder of their own, never used for a package. `atw-tests` is not in the default target: without it `ctest` runs old programs.
+
+```sh
+cmake -S . -B cmake-build-tests -DCMAKE_BUILD_TYPE=Release -DATW_ONLY_PROGRAMS=ON -DATW_TESTS=ON -DCMAKE_PREFIX_PATH=/path/to/qt
+cmake --build cmake-build-tests --config Release --target atw-launch atw-config atw-tests
+ctest --test-dir cmake-build-tests -C Release -j 5
+python -m pytest scripts/tests
+```
+
+On Windows, Qt's `bin` and the compiler's have to be in `PATH`. The Python tests need `pytest` and `pillow`; more of them run with `JAVA_HOME` (a JDK 21), `ASM_JARS` and `ATW_MC_CACHE` set
+(the cache of `modern/tools/setup.py`, and its `tools` folder).
+
+### Mods
+
 **The mods for 1.8.9** need PowerShell 7 and a Java 17 JDK. This builds and tests one of them:
 
 ```powershell

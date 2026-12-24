@@ -10,8 +10,8 @@ Everything is for Lunar's Minecraft 1.8.9 with Weave Loader, API and Gradle plug
 From the repository root in PowerShell 7:
 
 ```powershell
-./scripts/build_mods.ps1 -Modules optimal-zone
-./scripts/build_mods.ps1 -Modules optimal-zone -Install
+./scripts/build_mods.ps1 -Modules optimal-zone -JavaHome C:/path/to/jdk-17
+./scripts/build_mods.ps1 -Modules optimal-zone -JavaHome C:/path/to/jdk-17 -Install
 ```
 
 The first command builds and tests and replaces nothing. `-Install` also copies the jar to `weave-mods/runtime` and `build/data/home/.weave/mods`, keeps the old ones under
@@ -20,7 +20,7 @@ The first command builds and tests and replaces nothing. `-Install` also copies 
 The default build set is LevelHead, Rebrand, RawInput, NoHitDelay, Overlay,
 Render Boost, Safe Walk and Low Ping Feel. Select the optional Audio Follow with
 `-Modules atw-audio-follow`.
-Use `-JavaHome` for another Java 17 JDK; `-Offline` requires populated caches.
+Without `-JavaHome` it takes `runtime/java`, which a fresh clone does not have. `-Offline` requires populated caches.
 
 Some tests need the game itself and are skipped without it: `ATW_LUNAR_JAR` names the pinned `lunar.jar`, `ATW_NAMED_JAR` and `ATW_OPTIFINE_JAR` the ones Rebrand's build file describes.
 
@@ -50,7 +50,9 @@ Which speed tricks are on, and what was tried without gain: [Performance](docs/P
   - `scripts/build_mods.ps1` (allowed names, the default set, `$outputs`) and `scripts/verify_portable_bundle.ps1`
   - `.gitignore`, which leaves out everything under `weave-mods` it does not list
   - `src/core/mods/weavemods.cpp` and the test beside it, `scripts/tests/setup/setup_test.cpp`
-  - `res/mod-texts.json` for its words, and `scripts/generate_mod_icons.py` with `res.qrc` for its picture
+  - `res/mod-texts.json` for its words ([keys](docs/SHARED_PAGES.md#what-a-mod-does); one without a counterpart in the newer versions needs `"only": "1.8.9"`), the list of ids in
+    `ModAboutTest`, and `scripts/generate_mod_icons.py` with `res.qrc` for its picture
+  - the default set above, the number of default mods in [docs/PORTABLE.md](docs/PORTABLE.md), and the table in [README.md](README.md)
 
 ## The mods
 

@@ -33,6 +33,8 @@ Only mods that do something in the chosen version are listed. What the game does
 
 ### What a mod does
 
+Words and icons are built into three things: the launcher (`res.qrc`), `atw-rebrand` for 1.8.9 and `ATW-look.jar` for the newer versions (`modern/build.py`). After a change build all three.
+
 `res/mod-texts.json` has the words, by id: ours (`atw`), Java agents (`agents`), the Fabric mods we ship (`fabric`) and Lunar's (`lunar`).
 
 | Key | |

@@ -1,7 +1,7 @@
 # Making a release
 
 One version goes out for Windows, Linux and the Mac. People get the small download with a pasted line ([DOWNLOADS.md](DOWNLOADS.md)); launchers they have update themselves
-([UPDATES.md](UPDATES.md)). Alex decides when. Updates reach people as soon as the files are on the server, so everything is tried (step 5) before anything is uploaded.
+([UPDATES.md](UPDATES.md)). Alex decides when. What is uploaded under the real word reaches people at once, so everything is tried under another word first (step 5).
 
 Private things stay outside the repository: the server's address, the word in the download line, finished packages, the changed Lunar jars, shared profiles, and the server's folder.
 **Keep the server's folder between releases.** Launchers people have still ask for old files by name.
@@ -16,10 +16,9 @@ Private things stay outside the repository: the server's address, the word in th
 
 ## 2. Build
 
-- [ ] The launcher, then its tests: build the target `atw-tests` before `ctest`. The default target leaves the test programs out, and old ones would run.
+- [ ] The launcher, and [its tests](../README.md#tests) in a build folder of their own.
 - [ ] 1.8.9's mods: `scripts/build_mods.ps1` ([MODS.md](../MODS.md)).
 - [ ] The newer versions: `modern/build.py` for every version in `scripts/versions/versions.json`. Four at a time are fine.
-- [ ] `python -m pytest scripts/tests`. With `JAVA_HOME`, `ASM_JARS` and `ATW_MC_CACHE` set, fewer tests are skipped.
 
 ## 3. The Windows package
 
@@ -40,15 +39,18 @@ that place is Windows'.
 
 ## 5. Try it
 
-On each system, with a package that was really downloaded and an empty list of servers:
+Make the small download of each system with a trial word (`small.py --code`), and upload the server's folder. Each word has its own page, archives and `latest.json`, so only copies that
+were installed with the trial word see it. Then on each system, with an empty list of servers:
 
+- [ ] The pasted line installs it.
 - [ ] LAUNCH starts 1.8.9 and one newer version up to the menu, then into a world.
 - [ ] The Mods, Packs, Skin and Settings pages open, and the HUD editor.
-- [ ] An older launcher finds the update, exchanges itself and starts again.
+- [ ] A copy from an earlier trial finds the update, exchanges itself and starts again.
 
 ## 6. Publish
 
-- [ ] `scripts/versions/small.py` for each system. It writes `latest.json`, the list of files and the setup scripts. Films are only in the one for Windows.
+- [ ] Take the trial word's folder and its `get-WORD.json` out of the server's folder, but none of the files by hash.
+- [ ] `scripts/versions/small.py` with the real word for each system. It writes `latest.json`, the list of files and the setup scripts. Films are only in the one for Windows.
 - [ ] Upload the server's folder. From here on people get it.
 - [ ] Install it once with the pasted line on each system.
 - [ ] Push the source to `main`.

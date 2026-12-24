@@ -87,6 +87,9 @@ Lunar's names change with every build, so nothing scrambled is written down. Thi
 
 ## Test it
 
+To try a build in a package, let `package.py` write it in and `atw-launch --install VERSION` fetch it ([DOWNLOADS.md](../docs/DOWNLOADS.md)). By hand: `ATW-VERSION.jar` and `ATW-look.jar` belong in
+`versions/mods`, `ATW-start.jar` in `data/lunar/atw-store`.
+
 `build.py --test` adds a driver (`src/test`). It takes steps from the file named in `-Datw.selftest`, one a line, deletes the file, and answers on the log with
 `[ATWTEST]`. All steps are the `case` lines of `Driver.java`; the ones to know:
 
