@@ -63,6 +63,8 @@ because saving that writes the whole file from memory and would undo a choice ma
 - **Hide Launcher While Playing** is on by default. The window hides once the game's menu is on the screen and is back for the game's last picture, for the question after a crash,
   and whenever `atw-launch` ends (`MainWindow::hideForGame`, `comeBack`). Starting the launcher while it is hidden brings it back, and then it stays for that game. Before settings version 2
   the launcher wrote the old default down without being asked, so a `false` from then counts as no choice (`readCloseOnLaunch`).
+  While it is hidden it has no button in the taskbar and no place in the Dock. On the Mac only a click in the Dock or another start counts as "show it again" (`MacDesktop::whenOpenedAgain`):
+  macOS makes programs active by itself too, also while the game's window opens, so never take `applicationStateChanged` for the player's wish.
 - The window can be resized from every edge. Tabs share the width, LAUNCH stays in the middle, the box for the JVM arguments takes additional height, and pages scroll when the
   window is lower than the frame. Ctrl+1 to Ctrl+4 choose the tabs (Cmd on the Mac).
 
@@ -92,3 +94,5 @@ Caps Lock or a hint, then "Remember on this PC". The line always has its room, s
 - Build `atw-config` and `atw-launch`, and compare the Game tab with Frame 21 at 100 % scale. Use a scratch package without account files. The look needs no game.
 - `scripts/tests/launcher_pictures/run.py` takes pictures of the pages without a window, and `scripts/tests/menu_pictures.py` compares them with approved ones.
 - `setup_test` (built with `-DATW_TESTS=ON`) clicks through the real window without a screen; its parts are in `scripts/tests/tests.cmake`.
+- Hiding for the game depends on the system's windows. `setup_test hide`, `crash` and `open` run on a real screen as well, without Minecraft and without an account: set `QT_QPA_PLATFORM` to
+  `windows`, `xcb`, `wayland` or `cocoa`. A small window plays the game, and the launcher has to be gone while it is there.

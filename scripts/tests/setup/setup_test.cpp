@@ -1,5 +1,6 @@
 // The launcher's own window without a screen, clicked through: what the setup offers, and the launcher that hides for the game.
-//   setup_test packs|played|line|fast|hide|crash|open|settings|mods|tiles|looks [OUT]
+//   setup_test packs|played|line|fast|hide|crash|open|settings|mods|tiles|looks|fetch [OUT]
+// hide, crash and open work on a real screen too, with QT_QPA_PLATFORM=windows, xcb, wayland or cocoa: then the made-up game's window takes the keyboard.
 #include <QAbstractButton>
 #include <QBuffer>
 #include <QApplication>
@@ -24,8 +25,8 @@
 #include "gui/pages/packlist.h"
 #include "gui/pages/packpreview.h"
 #include "gui/style/atwtheme.h"
-#include "gui/widgets/launchbutton.h"
 #include "gui/widgets/fetchbutton.h"
+#include "gui/widgets/launchbutton.h"
 #include "core/look/lookclient.h"
 #include "gui/widgets/crown.h"
 #include "gui/widgets/looktiles.h"
@@ -251,7 +252,7 @@ static void hide() {
     window.show();
     rest(300);
     for (int i = 0; i < 2; ++i) {
-        Package::put("game.txt", "pid\ngo\n2600\ndrawn\n1500\nquit\n900\n");
+        Package::put("game.txt", "pid\ngo\n1200\nwindow\n1400\ndrawn\n1500\nquit\n900\n");
         launch(window)->click();
         CHECK(window.isVisible());
         CHECK(until([&]() { return !window.isVisible(); }));
@@ -403,7 +404,6 @@ static void looks(const QString& out) {
         }
 }
 
-static const char* const kWeave = "data/home/.weave/mods/";
 // The arrows get a version at once, without picking it and one after the other, and end a download again. OUT gets pictures.
 static void fetch(const QString& out) {
     ready();
@@ -501,6 +501,7 @@ static void fetch(const QString& out) {
     CHECK(MadeUpStore::here.contains("26.3") && MadeUpStore::here.contains("1.21.4"));
 }
 
+static const char* const kWeave = "data/home/.weave/mods/";
 
 static void weave(const QByteArray& file, const QByteArray& id, const QByteArray& name) {
     Package::put(kWeave + QString::fromLatin1(file), Package::jar("weave.mod.json", "{\"modId\": \"" + id + "\", \"name\": \"" + name + "\"}"));
@@ -815,9 +816,9 @@ int main(int argc, char* argv[]) {
         mods(QString::fromLocal8Bit(argc > 2 ? argv[2] : ""));
     else if (part == QLatin1String("looks"))
         looks(QString::fromLocal8Bit(argc > 2 ? argv[2] : ""));
-    else if (part == QLatin1String("settings"))
     else if (part == QLatin1String("fetch"))
         fetch(QString::fromLocal8Bit(argc > 2 ? argv[2] : ""));
+    else if (part == QLatin1String("settings"))
         settings();
     else if (part == QLatin1String("tiles"))
         tiles();

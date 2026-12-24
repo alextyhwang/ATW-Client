@@ -1058,7 +1058,11 @@ void LaunchShow::keepOrder() {
         if (!isVisible()) {
             appear();
         }
+#ifdef Q_OS_MACOS
+        MacDesktop::lift(this);     // the game keeps the keyboard, or both would take it from each other until the menu opens
+#else
         raise();
+#endif
         return;
     }
     // Nothing goes below a window the window manager does not know, or one above everything as on the Mac, so it is gone while the player does something else.
