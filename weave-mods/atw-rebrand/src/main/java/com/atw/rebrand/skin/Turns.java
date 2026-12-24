@@ -47,34 +47,47 @@ public final class Turns {
 
     // ---- Minecraft's own lists ----
 
-    private static Object list;
-    private static float left;
-    private static long moved = System.nanoTime();
+    /** What a list has heard so far, and what is left of its easing. */
+    private static final class Heard {
+        double pixels = fingers, turns = notches;
+        float left;
+        long moved = System.nanoTime();
+    }
+
+    private static final java.util.Map<Object, Heard> LISTS = new java.util.WeakHashMap<>();
+    /** Everything since the game started. Two lists can be on screen at once, and both hear all of it. */
+    private static double fingers, notches;
 
     /** The new position of a world, server or pack list, in interface units. slot is the height of a row, half of which is a notch. */
-    public static float list(Object shown, float at, int slot) {
-        long now = System.nanoTime();
-        if (list != shown) { list = shown; left = 0; frame = now - 2 * GONE; }
-        float[] to = {at};
-        float unit = new net.minecraft.client.gui.ScaledResolution(net.minecraft.client.Minecraft.getMinecraft()).getScaleFactor();
+    public static float list(Object shown, float at, int slot, boolean under) {
+        Heard list = LISTS.computeIfAbsent(shown, ignored -> new Heard());
         Paint.measure();
         frame(amount -> {
-            if (Wheel.follows()) to[0] -= Wheel.distance(shown) * Paint.s / unit;
-            else {
-                if (left * amount > 0) left = 0;
-                left -= amount / (float) Wheel.NOTCH * slot / 2;
-            }
+            float way = Wheel.real(LISTS);
+            if (Float.isNaN(way)) notches += amount / (double) Wheel.NOTCH;
+            else fingers += way;
         });
-        float step = Math.abs(left) < 0.2f ? left : left * (1 - (float) Math.exp(-(now - moved) / 45_000_000.0));
-        moved = now;
-        left -= step;
-        if (left != 0) Wheel.keep();
-        return to[0] + step;
+        float moved = (float) (fingers - list.pixels) / unit(), turned = (float) (notches - list.turns) * slot / 2;
+        list.pixels = fingers;
+        list.turns = notches;
+        if (under) {
+            at -= moved;
+            if (turned * list.left > 0) list.left = 0;
+            list.left -= turned;
+        }
+        long now = System.nanoTime();
+        float step = Math.abs(list.left) < 0.2f ? list.left : list.left * (1 - (float) Math.exp(-(now - list.moved) / 45_000_000.0));
+        list.moved = now;
+        list.left -= step;
+        if (list.left != 0) Wheel.keep();
+        return at + step;
     }
+
+    private static int unit() { return new net.minecraft.client.gui.ScaledResolution(net.minecraft.client.Minecraft.getMinecraft()).getScaleFactor(); }
 
     /** The game draws rows at whole interface units, which are several pixels. This is the rest of the way, in whole pixels. */
     static float rest(float at) {
-        float unit = new net.minecraft.client.gui.ScaledResolution(net.minecraft.client.Minecraft.getMinecraft()).getScaleFactor();
+        float unit = unit();
         return -Math.round((at - (int) at) * unit) / unit;
     }
 

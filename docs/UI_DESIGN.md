@@ -102,8 +102,19 @@ These parts have no Figma frame and reuse the same components and tokens:
   under the player picks the arms, and the single button at the top wears what is being tried
   on, first in the open list, then in the other. The worn tile has an accent outline and a
   check; the one being looked at has a lighter card and a thin gray outline. Tiles fill the
-  height in whole rows and scroll by whole rows. Messages lie over the end of the list and
+  height in whole rows, and a notch of the wheel goes to the next row. Messages lie over the end of the list and
   show only while there is something to say.
+
+### Scrolling and typing
+
+- Fingers on a trackpad move a list exactly as far as the system says, at once, with the system's own momentum and nothing of ours on top. A notch of a
+  wheel eases for a moment. `Wheel` tells the two apart, `Scroll` moves, and lists stand on whole real pixels, or their text shimmers. While a list moves, a menu
+  without a world gets the screen's frame rate instead of the game's 30 or 60 (`Wheel.frames`).
+- Where a turn comes from: `Turns` in both games. 1.8.9 hands the wheel out twenty times a second, so `Turns` reads it once a frame. On the Mac the system itself is asked:
+  `MacEvent` through LWJGL 3, `MacScroll` through `src/mac/scroll.mm` for 1.8.9, because LWJGL 2 does not pass the kind on. In the launcher `SmoothScroll` does
+  all of it for every scroll area.
+- Every field in the game is a `TextBox`: `TextLine` edits, `TextKeys` knows the keys of each game and system. Lunar's own search fields on 1.8.9 only keep the text for
+  their page; the typing happens in ours. Tests: `TextLineTest`, `ScrollTest`, `scripts/tests/scroll_test.cpp`.
 
 ### What a mod does
 

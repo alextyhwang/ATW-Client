@@ -112,7 +112,11 @@ public final class GameScreenHook extends Hook {
         code.add(at());
         code.add(new VarInsnNode(ALOAD, 0));
         code.add(new FieldInsnNode(GETFIELD, LIST, "slotHeight", "I"));
-        code.add(new MethodInsnNode(INVOKESTATIC, turns, "list", "(Ljava/lang/Object;FI)F", false));
+        code.add(new VarInsnNode(ALOAD, 0));
+        code.add(new VarInsnNode(ALOAD, 0));
+        code.add(new FieldInsnNode(GETFIELD, LIST, "mouseY", "I"));
+        code.add(new MethodInsnNode(INVOKEVIRTUAL, LIST, "isMouseYWithinSlotBounds", "(I)Z", false));
+        code.add(new MethodInsnNode(INVOKESTATIC, turns, "list", "(Ljava/lang/Object;FIZ)F", false));
         code.add(new FieldInsnNode(PUTFIELD, LIST, "amountScrolled", "F"));
         draw.instructions.insert(code);
     }

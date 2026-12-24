@@ -405,6 +405,16 @@ public final class Driver implements Runnable {
                 break;
             }
             //#endif
+            case "mac": {
+                // mac fingers|momentum|mouse|off: what macOS would say about the turns that follow.
+                Class<?> type = Class.forName("com.atw.modern.game.MacEvent");
+                java.lang.reflect.Constructor<?> make = type.getDeclaredConstructor(boolean.class, boolean.class);
+                java.lang.reflect.Field kept = type.getDeclaredField("pretended");
+                make.setAccessible(true);
+                kept.setAccessible(true);
+                kept.set(null, with.equals("off") ? null : make.newInstance(!with.equals("mouse"), with.equals("momentum")));
+                break;
+            }
             case "trace": ScrollTrace.start(with); break;
             case "wheel": Mc.wheel(Double.parseDouble(with)); break;
             case "type":

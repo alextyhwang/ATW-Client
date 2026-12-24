@@ -14,10 +14,12 @@ record MacEvent(boolean fingers, boolean momentum) {
     private static boolean old;
     private static long send, program, current, type, exact, after;
     private static MacEvent last;
+    /** For tests on other systems. */
+    static MacEvent pretended;
     private static long asked;
 
     static MacEvent now() {
-        if (off) return null;
+        if (pretended != null || off) return pretended;
         try {
             if (send == 0) start();
             long event = ask(program, current);
