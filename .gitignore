@@ -291,4 +291,6 @@ __pycache__/
 /res/menu/scenes/
 # Pictures of Minecraft with each shader look, taken in the game.
 /res/menu/shaders/
+# Pictures of Minecraft with each mod.
+/res/menu/mods/
 /branding/proposals/2026-12-21-client-identity/

@@ -32,6 +32,7 @@ final class AtwModPage {
         secret = new TextBox();
         for (Setting setting : mod.settings) setting.forget();
         SCROLL.reset();
+        ModSide.reset();
     }
 
     static void close() {
@@ -82,24 +83,22 @@ final class AtwModPage {
         Page.area(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.END - ModsWindow.TOP, then(button -> {}));
         String wanted = search.text().trim().toLowerCase(Locale.ROOT);
         List<Setting> rows = rows(mod, wanted, UNFOLDED);
-        // Whoever searches wants the settings.
-        float words = wanted.isEmpty() ? about.height() : -OptionsPage.GAP, total = words + 4;
+        float total = 4 - OptionsPage.GAP;
         for (Setting row : rows) total += OptionsPage.GAP + height(row);
         SCROLL.measure(total, ModsWindow.VIEW);
         bar();
-        Page.clip(ModsWindow.LEFT, ModsWindow.LIST, ModsWindow.WIDTH, ModsWindow.VIEW);
+        Page.clip(ModSide.START, ModsWindow.LIST, ModSide.END - ModSide.START, ModsWindow.VIEW);
         float y = ModsWindow.LIST - SCROLL.at();
-        if (wanted.isEmpty()) about.draw(y);
-        y += words + OptionsPage.GAP;
         for (Setting row : rows) {
             if (y < ModsWindow.END && y + height(row) > ModsWindow.LIST) row(row, y);
             y += height(row) + OptionsPage.GAP;
         }
         Page.unclip();
         SCROLL.bar(1256, ModsWindow.LIST, ModsWindow.VIEW);
-        if (rows.isEmpty() && !wanted.isEmpty()) {
-            String none = "No matching settings";
-            Page.text(none, 720 - Page.width(none, 24) / 2, 420, 24, Surface.TEXT);
+        ModSide.draw(mod.id, about);
+        if (rows.isEmpty()) {
+            String none = wanted.isEmpty() ? "Nothing to set up" : "No matching settings";
+            Page.text(none, ModSide.MIDDLE - Page.width(none, 20) / 2, 420, 20, Surface.QUIET);
         }
     }
 
@@ -137,14 +136,14 @@ final class AtwModPage {
     }
 
     private static void row(Setting row, float y) {
-        float left = ModsWindow.LEFT;
+        float left = ModSide.START;
         if (row.kind == Kind.GROUP) { OptionsPage.heading(row.name, left, y); return; }
         if (row.kind == Kind.FOLD) {
             OptionsPage.fold(row.name, UNFOLDED.contains(row), left, y, then(button -> { if (!UNFOLDED.remove(row)) UNFOLDED.add(row); }));
             return;
         }
-        Page.rect(left, y, ModsWindow.WIDTH, OptionsPage.ROW, 0xFF343435);
-        if (Page.over(left, y, 420, OptionsPage.ROW)) Page.tip(row.text);
+        Page.rect(left, y, ModSide.END - left, OptionsPage.ROW, 0xFF343435);
+        if (Page.over(left, y, ModSide.END - left, OptionsPage.ROW)) ModSide.option(row.name, about.option(row.name, row.text));
         float free = switch (row.kind) {
             case SWITCH -> toggle(row, y);
             case CHOICE -> choice(row, y);
@@ -157,15 +156,15 @@ final class AtwModPage {
             free -= 43;
             Page.icon(Icon.RESET, free, y + 8, 38, 16, "Reset to default", then(button -> row.reset()));
         }
-        OptionsPage.title(row.name, left, y, 440);
-        String note = Page.fit(row.note(), 17, free - 24 - 660);
+        OptionsPage.title(row.name, left, y, free);
+        String note = Page.fit(row.note(), 17, free - 24 - left - 40 - Page.width(row.name, 20));
         if (!note.isEmpty()) Page.text(note, free - 24 - Page.width(note, 17), y + 21, 17, Surface.QUIET);
     }
 
     // Each draws one control at the right end and returns where the free part of the row ends.
 
     private static float toggle(Setting row, float y) {
-        boolean on = Boolean.TRUE.equals(row.get()), hovered = Page.area(ModsWindow.LEFT, y, ModsWindow.WIDTH, OptionsPage.ROW, then(button -> row.set(!on)));
+        boolean on = Boolean.TRUE.equals(row.get()), hovered = Page.area(ModSide.START, y, ModSide.END - ModSide.START, OptionsPage.ROW, then(button -> row.set(!on)));
         Surface.toggle(Paint.x(1171), Paint.y(y + 17), on, Surface.hover(row, on), hovered ? 1 : 0);
         return 1171;
     }

@@ -135,6 +135,7 @@ final class OptionRows {
         picking = sliding = null;
         embedded = false;
         search = new TextBox();
+        ModSide.reset();
         SCROLL.reset();
     }
 
@@ -283,6 +284,9 @@ final class OptionRows {
 
     private static boolean open(Row row) { return picking != null && row.option != null && picking.option.id.equals(row.option.id) && picking.option.key.equals(row.option.key); }
 
+    /** Lunar's general settings have the whole width, a mod's page has {@link ModSide} on its left. */
+    private static float start() { return embedded ? ModsWindow.LEFT : ModSide.START; }
+
     /** A page with only a few settings shows them all at once. */
     private static boolean searches() { return rows("").size() > FEW; }
 
@@ -292,25 +296,22 @@ final class OptionRows {
         Page.area(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.END - ModsWindow.TOP, button -> finish());
         String wanted = search.text().trim().toLowerCase(Locale.ROOT);
         List<Row> rows = rows(wanted);
-        // Whoever searches wants the settings.
-        boolean told = about != null && wanted.isEmpty();
-        float above = told ? about.height() : -GAP, total = above + 4;
+        float total = 4 - GAP;
         for (Row row : rows) total += GAP + height(row);
         SCROLL.measure(total, ModsWindow.VIEW);
         if (!embedded) bar(!wanted.isEmpty() || rows.size() > FEW);
-        Page.clip(ModsWindow.LEFT, ModsWindow.LIST, ModsWindow.WIDTH, ModsWindow.VIEW);
+        Page.clip(start(), ModsWindow.LIST, ModSide.END - start(), ModsWindow.VIEW);
         float y = ModsWindow.LIST - SCROLL.at();
-        if (told) about.draw(y);
-        y += above + GAP;
         for (Row row : rows) {
             if (y < ModsWindow.END && y + height(row) > ModsWindow.LIST) row(row, y);
             y += height(row) + GAP;
         }
         Page.unclip();
         SCROLL.bar(1256, ModsWindow.LIST, ModsWindow.VIEW);
-        if (rows.isEmpty() && !told) {
+        if (!embedded && about != null) ModSide.draw(icon, about);
+        if (rows.isEmpty()) {
             String none = fixed == null && LunarMods.options(key) == null ? "Loading..." : !wanted.isEmpty() ? "No matching settings" : "Nothing to set up";
-            Page.text(none, 720 - Page.width(none, 24) / 2, 420, 24, Surface.TEXT);
+            Page.text(none, (start() + ModSide.END - Page.width(none, 20)) / 2, 420, 20, Surface.QUIET);
         }
         if (!Mouse.isButtonDown(0)) sliding = null;
     }
@@ -334,7 +335,7 @@ final class OptionRows {
     static void heading(String text, float left, float y) { Page.text(text, left + 2, y + 8, 17, Surface.QUIET); }
 
     private static void row(Row row, float y) {
-        float inset = 24 * row.depth, left = ModsWindow.LEFT + inset;
+        float inset = 24 * row.depth, left = start() + inset;
         if (row.kind == Kind.HEADING) {
             if (row.text.isEmpty()) { heading(row.name, left, y); return; }
             boolean unfolded = UNFOLDED.contains(row.text), hovered = Page.area(left, y, 400, 26, then(button -> { if (!UNFOLDED.remove(row.text)) UNFOLDED.add(row.text); }));
@@ -342,9 +343,10 @@ final class OptionRows {
             glyph(unfolded ? Icon.DOWN : Icon.RIGHT, left + 2, y + 7, 14, hovered);
             return;
         }
-        Page.rect(left, y, ModsWindow.WIDTH - inset, height(row), row.depth == 0 ? 0xFF343435 : 0xFF2E2E30);
+        Page.rect(left, y, ModSide.END - left, height(row), row.depth == 0 ? 0xFF343435 : 0xFF2E2E30);
         if (row.own != null) row.text = words(row.own);
-        if (Page.over(left, y, 420, ROW)) Page.tip(row.text);
+        if (embedded || about == null) { if (Page.over(left, y, 420, ROW)) Page.tip(row.text); }
+        else if (Page.over(left, y, ModSide.END - left, ROW)) ModSide.option(row.name, about.option(row.name, row.text));
         float free = switch (row.kind) {
             case SWITCH -> toggle(row, left, y);
             case CHOICE -> choice(row, y);
@@ -423,17 +425,17 @@ final class OptionRows {
 
     private static float slider(Row row, float y) {
         Option option = row.option;
-        float s = Paint.s, from = 760, width = RIGHT - from;
+        float s = Paint.s, from = embedded ? 760 : 960, width = RIGHT - from;
         if (sliding != null && sliding.option == option) slide(option, option.min + (option.max - option.min) * share(from, width));
         Page.area(from - 14, y + 8, width + 28, ROW - 16, then(button -> sliding = row));
         track(from, y + 28, width, (option.number() - option.min) / Math.max(1e-9, option.max - option.min), null);
         boolean typing = editing != null && editing.option == option;
         String value = whole(option) ? String.valueOf(Math.round(option.number())) : String.format(Locale.ROOT, "%.2f", option.number()).replaceFirst("\\.?0+$", "");
-        boolean over = Page.area(650, y + 8, 90, 41, then(button -> { editing = row; words = new TextBox(); words.focus(true); }));
-        if (typing) words.draw(660, y + 18, 80, 20, false);
-        else Page.text(value, 736 - Page.wide(value, 20), y + 18, 20, over ? Surface.LIT : Surface.TEXT);
+        boolean over = Page.area(from - 110, y + 8, 90, 41, then(button -> { editing = row; words = new TextBox(); words.focus(true); }));
+        if (typing) words.draw(from - 100, y + 18, 80, 20, false);
+        else Page.text(value, from - 24 - Page.wide(value, 20), y + 18, 20, over ? Surface.LIT : Surface.TEXT);
         if (over && !typing) Page.tip("Type a number");
-        return 650;
+        return from - 110;
     }
 
     private static double share(float from, float width) {
@@ -494,7 +496,7 @@ final class OptionRows {
         if (hsb[1] < 0.004f || hsb[2] < 0.004f) hsb[0] = hue;
         else if (sliding == null || part != 0) hue = hsb[0];
         float[] at = {hsb[0], hsb[1], hsb[2], (value >>> 24) / 255f};
-        float from = 430, width = RIGHT - 430;
+        float from = left + 170, width = RIGHT - from;
         for (int i = 0; i < 4; i++) {
             int index = i;
             float line = y + 14 + 38 * i;

@@ -2,6 +2,7 @@
 
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QPainter>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QVBoxLayout>
@@ -16,6 +17,30 @@ QLabel* text(const QString& words, const char* style) {
     label->setWordWrap(true);
     return label;
 }
+
+// As wide as the page, in its own proportions.
+class Picture : public QWidget {
+public:
+    explicit Picture(const QString& file) : picture(file) {
+        QSizePolicy policy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+        policy.setHeightForWidth(true);
+        setSizePolicy(policy);
+    }
+
+    bool hasHeightForWidth() const override { return true; }
+    int heightForWidth(int width) const override { return picture.isNull() ? 0 : width * picture.height() / picture.width(); }
+    QSize sizeHint() const override { return {320, heightForWidth(320)}; }
+
+protected:
+    void paintEvent(QPaintEvent*) override {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::SmoothPixmapTransform);
+        painter.drawPixmap(rect(), picture);
+    }
+
+private:
+    QPixmap picture;
+};
 }
 
 ModAbout::ModAbout(QWidget* parent) : QWidget(parent) {
@@ -62,6 +87,10 @@ void ModAbout::show(const QPixmap& picture, const ModTexts::Text& about, const Q
     QVBoxLayout* layout = new QVBoxLayout(page);
     layout->setContentsMargins(0, 0, 8, 0);
     layout->setSpacing(5);
+    if (!about.picture.isEmpty()) {
+        layout->addWidget(new Picture(about.picture));
+        layout->addSpacing(9);
+    }
     for (const ModTexts::Part& part : about.parts) {
         if (!part.head.isEmpty())
             layout->addWidget(text(part.head, "setupStatus"));

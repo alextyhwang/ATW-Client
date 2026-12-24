@@ -18,12 +18,16 @@ struct Part {
 struct Text {
     QString name, line;     // both empty when there are no words for this mod
     QList<Part> parts;
+    QString picture;        // a file that is there, or empty
 };
 
 enum class Group { Atw, Fabric };
 
 // Our own mods differ between 1.8.9 (classic) and the newer versions.
 Text find(Group group, const QString& id, bool classic);
+
+// The pictures, branding/mods, also for the game (-Datw.mods). Empty when the package has none.
+QString pictures();
 
 } // namespace ModTexts
 

@@ -109,14 +109,19 @@ with `src/core/mods/modtexts`, both games with `ModAbout`; the headings and thei
 | Key | |
 | --- | --- |
 | `name`, `line` | The card. The line has no full stop and has to fit one row, which is about 32 letters |
-| `see`, `keys`, `cost`, `not` | The few sentences above the settings: what it does, keys and commands, FPS, a note |
+| `see`, `keys`, `cost`, `not` | The few sentences under the picture: what it does, keys and commands, FPS, a note |
+| `pictures` | A word from a setting's name and the picture for it, such as `"big map": "overlay-big"`. `""` is the mod's own; without it, the file named like the mod |
+| `options` | What a setting does, by its name, for settings that have no words of their own |
 | `1.8.9`, `newer` | What differs there. `more` is added to `see`, the others replace |
 
 - Write only what the code does. FPS only with a measurement that is in `docs/`. Explain words a beginner does not know.
 - A mod without words of ours shows the description from its own file, or Lunar's.
-- `ModAboutTest` and `test_version_package.py` check that every shipped mod has both, that each line fits one row, and that at least four settings stay in view below the words.
-- Every card is the same: icon, name and switch in one row, the line below them, 16 to each edge. A click opens the words with the settings right below.
-- No screenshots there: Alex found the page clearer without them.
+- `ModAboutTest` and `test_version_package.py` check that every shipped mod has both, that each line fits one row, and that the words have room under the picture.
+- Every card is the same: icon, name and switch in one row, the line below them, 16 to each edge.
+- A click opens the mod: a third of the page (`ModSide`, as wide as a card) has the picture and the words, the rest the settings. While the mouse is on a
+  setting, that side tells what the setting does and shows its picture; a setting without words leaves the mod's own there.
+- Keep the words short. The pictures are 512 x 288 JPEG files of about 15 KB from the game's own screenshots, in `res/menu/mods` (not in Git) and
+  `branding/mods` in the package. A mod without one shows its icon.
 
 The window is short of height, so a page has one bar of 48 (`ModsWindow.BAR`) and its list goes down to the end of the window; there is no line below it.
 Setting rows are 57 high. The title is `Wordmark.together`: its letters grow by whole pixels, and what is left over must not go between them.

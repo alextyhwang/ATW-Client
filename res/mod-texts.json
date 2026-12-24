@@ -3,82 +3,73 @@
     "atw-overlay": {
       "name": "Overlay",
       "line": "3D map, outlines and aim help",
-      "see": "A small 3D map in the corner shows the buildings around you, nearby players and who is above or below you. A line shows where your bow or ender pearl would land, and a green square marks the closest part of a player. In Bed Wars it warns you when someone walks toward your base.",
-      "not": "It never aims, clicks or moves for you. Many servers forbid seeing players through walls or invisible players: switch those two off there.",
-      "1.8.9": {"more": "Players behind walls are filled in with their team color.", "keys": "M opens the big map, = and - zoom, \\ resets the zoom."},
-      "newer": {"more": "Players behind walls get an outline in their team color.", "keys": "B opens the big map, = and - zoom, \\ resets the zoom."}
+      "see": "A 3D map in the corner, outlines around players and lines that show where arrows land. It never aims, clicks or moves for you.",
+      "not": "Many servers forbid seeing players through walls.",
+      "1.8.9": {"keys": "M opens the big map.", "pictures": {"": "overlay-map", "big map": "overlay-big", "aim": "overlay-aim", "path": "overlay-bow"}},
+      "newer": {"keys": "B opens the big map.", "pictures": {"": "overlay-map", "big map": "overlay-big", "outline": "overlay-outlines", "optimal": "overlay-aim", "path": "overlay-bow", "alert": "overlay-alert"}, "options": {"Minimap": "A small map in the corner with the buildings and players around you.", "Round map": "Makes the small map a circle instead of a square.", "Map on the left": "Puts the small map in the left corner.", "Map turns with you": "Up on the map is where you look. Off keeps north at the top.", "Outlines through walls": "Draws an outline in their team color around players behind walls. Many servers forbid it.", "Outline invisible players": "Draws a cyan outline where an invisible player stands. Many servers forbid it.", "Projectile paths": "Shows where a drawn bow or a held pearl would land.", "Optimal zone": "Marks the closest part of a player's hitbox with a green square.", "Base alerts": "Warns you in Bed Wars when someone walks toward your base.", "Big map": "Switches between the small and the big map.", "Zoom in": "Zooms the map on your screen in.", "Zoom out": "Zooms the map on your screen out.", "Reset zoom": "Puts both maps back to their usual zoom."}}
     },
     "atw-levelhead": {
       "name": "Level Head",
       "line": "Bed Wars stats above players",
-      "see": "Shows the Bed Wars star and FKDR of other players above their names. The star is their level. FKDR is their final kills for each time they were out for good, so a higher number means a stronger player.",
-      "not": "It works on Hypixel only and needs a free key from Hypixel's developer site. Players with a hidden name have no stats.",
-      "1.8.9": {"more": "The player list shows the same. Outside a Bed Wars game you see the Hypixel network level instead.", "keys": "/atwlh api add KEY saves your key, /atwlh stats NAME writes the stats of one player to chat."},
-      "newer": {"keys": "/levelhead apikey KEY saves your key, /levelhead on and /levelhead off switch it."}
+      "see": "Shows the Bed Wars star and final kills per final death (FKDR) of players above their names.",
+      "not": "Only on Hypixel, with a free key from its developer site.",
+      "1.8.9": {"keys": "/atwlh api add KEY saves your key."},
+      "newer": {"keys": "/levelhead apikey KEY saves your key.", "options": {"Show above players": "Shows the line with the star and FKDR above other players."}}
     },
     "atw-safe-walk": {
       "name": "Safe Walk",
       "line": "Stops you at the edge of blocks",
-      "see": "You walk up to an edge and stop there, as if you were sneaking, but at full walking speed. Your character does not crouch.",
-      "keys": "K switches it on and off while you play. You can change the key in its settings. /safewalk does the same.",
-      "not": "Jump to cross an edge. It starts off each time you open the game. A server can move you back or forbid it."
+      "see": "You stop at an edge as if you were sneaking, but at full walking speed. Jump to cross it.",
+      "keys": "K switches it on and off.",
+      "not": "Off each time you open the game. Some servers forbid it.",
+      "newer": {"options": {"Safe Walk": "On until you close the game or press its key.", "Key": "Switches Safe Walk on and off while you play."}}
     },
     "nohitdelay": {
       "name": "No Hit Delay",
       "line": "No pause after a missed click",
-      "see": "Nothing on the screen. After a click into the air Minecraft normally ignores your clicks for half a second. With this mod the next click counts at once.",
-      "not": "It does not click for you, and it does not make you reach further.",
-      "1.8.9": {"keys": "None. It is set up while the game starts and is always on."},
-      "newer": {"keys": "None. Its switch works at once.", "more": "The attack cooldown, which makes quick hits weaker since Minecraft 1.9, stays, because the server decides it."}
+      "see": "After a click into the air, Minecraft ignores your clicks for half a second. With this the next click counts at once.",
+      "not": "It does not click for you or extend your reach.",
+      "newer": {"options": {"No Hit Delay": "The attack cooldown of newer versions stays, because the server decides it."}}
     },
     "rawinput": {
       "name": "Raw Input",
       "line": "Exact mouse, no acceleration",
-      "see": "The game reads your mouse itself, so the pointer speed and acceleration set in Windows no longer change how far you turn. The same movement of your hand always turns you the same amount.",
-      "not": "It does not change the sensitivity in Minecraft's own options.",
-      "1.8.9": {"keys": "/rescan looks for your mouse again after you plugged in another one. A button in its settings does the same."}
+      "see": "The same movement of your hand always turns you the same amount, whatever Windows does with your pointer.",
+      "1.8.9": {"keys": "/rescan finds a mouse you just plugged in."}
     },
     "atw-render-boost": {
       "name": "Render Boost",
       "line": "More FPS with many players",
-      "see": "The same picture, drawn faster. It remembers finished work, such as name tags, instead of doing it again for every frame.",
-      "cost": "It gives FPS. In a Bed Wars practice lobby our fast test PC went from 473 to 532 FPS with the name tags alone. Other places and computers differ.",
-      "not": "It does not change how anything looks. The tests in its settings are off because they have not been shown to help.",
-      "1.8.9": {"keys": "None. It works by itself. What you change in its settings lasts until you close the game."}
+      "see": "Remembers finished work, such as name tags, instead of doing it again for every frame. The picture stays the same."
     },
     "atw-audio-follow": {
       "name": "Audio Follow",
       "line": "Sound moves to your new headset",
-      "see": "When your headphones or speakers go away, the game's sound continues on the device Windows uses now. There can be a short silence during the change.",
-      "not": "It does not notice when you choose another device in Windows while the old one stays connected, unless you use the program AirSwitch.",
-      "1.8.9": {"keys": "None. It works by itself."}
+      "see": "When your headphones or speakers go away, the sound continues on the device Windows uses now."
     },
     "atw-rebrand": {
       "name": "ATW Menu",
       "line": "Menu color and button sounds",
-      "see": "The ATW look of the main menu, the game menu and this window. You choose the color of the main buttons and switches, and whether buttons make a sound.",
-      "not": "It changes nothing in the world. The launcher uses the same color and sounds."
+      "see": "Choose the color of the buttons and switches, and whether buttons make a sound. The launcher follows."
     }
   },
   "fabric": {
     "sodium": {
       "name": "Sodium",
       "line": "Makes the game run much faster",
-      "see": "The same world with more frames per second, so movement looks smoother. It replaces the part of Minecraft that draws blocks.",
-      "keys": "Its settings take the place of Minecraft's Video Settings.",
-      "cost": "It gives FPS. Alone on our fast test PC, looking around: 1146 to 1945 on 1.21.11 and 2331 to 2924 on 26.4.1. A weak laptop gains less.",
-      "not": "It has no shaders. Iris adds those."
+      "see": "Draws the same world in a faster way, so you get more frames per second.",
+      "keys": "Its settings are in Minecraft's Video Settings.",
+      "cost": "The biggest gain of all mods here."
     },
     "lithium": {
       "name": "Lithium",
       "line": "Mobs and blocks need less work",
-      "see": "Nothing looks or behaves differently. Mobs, falling blocks and other things that happen in the world need less of your processor."
+      "see": "Mobs, falling blocks and machines need less of your processor. Nothing looks or behaves differently."
     },
     "immediatelyfast": {
       "name": "ImmediatelyFast",
       "line": "Faster text, menus and items",
-      "see": "The same picture. Things that Minecraft draws one by one, such as letters, name tags and items, are drawn together.",
-      "not": "Its author does not support Lunar. We tested the two together and fixed the one thing we found, the color of an outline."
+      "see": "Letters, name tags and items are drawn together instead of one by one. The picture stays the same."
     },
     "entityculling": {
       "name": "Entity Culling",
@@ -106,14 +97,14 @@
     "badoptimizations": {
       "name": "BadOptimizations",
       "line": "Many small fixes for more FPS",
-      "see": "Nothing changes. Values that Minecraft works out again for every frame, such as the color of the sky, are reused while they stay the same.",
+      "see": "Reuses values, such as the color of the sky, while they stay the same instead of working them out for every frame.",
       "keys": "Its settings are a text file. The button opens it."
     },
     "krypton": {
       "name": "Krypton",
       "line": "Less work when on a server",
-      "see": "Nothing changes. The messages between you and the server are packed and unpacked with less work.",
-      "not": "It cannot make your ping lower. Ping depends on your connection and on how far away the server is."
+      "see": "Messages between you and the server are packed with less work.",
+      "not": "It cannot lower your ping."
     },
     "modernfix": {
       "name": "ModernFix",
@@ -123,23 +114,22 @@
     "scalablelux": {
       "name": "ScalableLux",
       "line": "Faster light and shadow",
-      "see": "The same light. When you place a torch or fly into new land, Minecraft works out how bright every block is. This does it faster."
+      "see": "Works out faster how bright every block is when you place a torch or fly into new land. The light looks the same."
     },
     "starlight": {
       "name": "Starlight",
       "line": "Faster light and shadow",
-      "see": "The same light. When you place a torch or fly into new land, Minecraft works out how bright every block is. This does it faster."
+      "see": "Works out faster how bright every block is when you place a torch or fly into new land. The light looks the same."
     },
     "phosphor": {
       "name": "Phosphor",
       "line": "Faster light and shadow",
-      "see": "The same light. When you place a torch or fly into new land, Minecraft works out how bright every block is. This does it faster."
+      "see": "Works out faster how bright every block is when you place a torch or fly into new land. The light looks the same."
     },
     "lazydfu": {
       "name": "LazyDFU",
       "line": "Starts the game faster",
-      "see": "Nothing changes. Minecraft prepares a converter for old worlds at every start. This waits until a world needs it.",
-      "not": "It does not change FPS. The first time you open an old world can take a little longer."
+      "see": "Skips preparing a converter for old worlds until a world needs it."
     },
     "betterblockentities": {
       "name": "Better Block Entities",
@@ -149,10 +139,9 @@
     "iris": {
       "name": "Iris Shaders",
       "line": "Lets you use shaders",
-      "see": "Nothing until you choose a look on the Shaders page. Then you get real shadows, moving water and warmer light.",
-      "keys": "Open the Shaders tab at the top of this window to choose a look.",
-      "cost": "Shaders cost a lot of FPS. On a laptop with Intel Iris Xe graphics 1.21.11 went from about 150 to 200 FPS without a look to 121 with the lightest one and 30 with the heaviest, both on Low.",
-      "not": "It brings no look of its own."
+      "see": "Shaders give you real shadows, moving water and warmer light. Nothing changes until you choose a look.",
+      "keys": "Choose one in the Shaders tab above.",
+      "cost": "Shaders cost a lot of FPS."
     },
     "puremetal": {
       "name": "Pure Metal",
@@ -168,21 +157,19 @@
     "continuity": {
       "name": "Continuity",
       "line": "Glass joins into one window",
-      "see": "Glass blocks side by side lose the frame between them and look like one pane. The resource pack brings the pictures for it.",
-      "cost": "We measured no difference in FPS on 1.21.11 and 26.4.1.",
-      "not": "Without a resource pack that has such pictures it does nothing."
+      "see": "Glass blocks side by side lose the frame between them and look like one window.",
+      "not": "Needs a resource pack with such pictures."
     },
     "entity_texture_features": {
       "name": "Entity Texture Features",
       "line": "Mobs of one kind look different",
-      "see": "Two cows or zombies next to each other can look different. The resource pack brings the pictures for it.",
-      "cost": "We measured no difference in FPS on 1.16.5, 1.21.11 and 26.4.1.",
-      "not": "Without a resource pack that has such pictures it does nothing."
+      "see": "Two cows or zombies next to each other can look different.",
+      "not": "Needs a resource pack with such pictures."
     }
   },
   "lunar": {
     "2d_items": { "name": "2D Items", "line": "Draws dropped items flat", "see": "Items on the ground are flat pictures that turn toward you, as in very old Minecraft, instead of small 3D models." },
-    "3d_skins": { "name": "3D Skins", "line": "Gives skins real depth", "see": "The outer layer of a skin, such as hair, hats and jackets, stands out from the body as small blocks instead of lying flat on it.", "not": "Only you see it. It does not change your skin for others." },
+    "3d_skins": { "name": "3D Skins", "line": "Gives skins real depth", "see": "Hair, hats and jackets stand out from the body instead of lying flat on it.", "not": "Only you see it." },
     "action_bar": { "name": "Action Bar", "line": "Moves text above the hotbar", "see": "The action bar is the short text servers show just above your items. You can move it and change its size.", "not": "It does not change what the server writes there." },
     "armorstatus": { "name": "Armor Status", "line": "Shows your armor and its wear", "see": "Pictures of the armor you wear and the item in your hand, with how much of them is left before they break." },
     "attack_indicator": { "name": "Attack Indicator", "line": "Changes the attack cooldown sign", "see": "Since Minecraft 1.9 a hit needs a moment to reach full strength. The small bar that shows it can get another look.", "not": "It does not make the wait shorter." },
@@ -210,7 +197,7 @@
     "fog": { "name": "Fog Customizer", "line": "Makes fog weaker or stronger", "see": "The haze far away, under water, in lava or in the Nether can be changed.", "not": "It does not load more of the world. How far you see is Minecraft's render distance." },
     "fov": { "name": "FOV Changer", "line": "Stops the view from stretching", "see": "FOV is how wide you see. Minecraft changes it when you run, draw a bow or drink a potion. Here you set how much." },
     "fps": { "name": "FPS", "line": "Shows your frames per second", "see": "FPS means frames per second: how many pictures your computer draws each second. More looks smoother.", "not": "It only counts. It does not make the game faster." },
-    "freelook": { "name": "Freelook", "line": "Look around while you walk", "see": "The camera turns around you while your character keeps looking and walking the same way.", "keys": "Its key is in the settings below.", "not": "Some servers forbid it, because you can look behind you. Lunar switches it off where the server asks for it." },
+    "freelook": { "name": "Freelook", "line": "Look around while you walk", "see": "The camera turns around you while you keep walking the same way.", "not": "Some servers forbid it." },
     "glint_colorizer": { "name": "Glint Colorizer", "line": "Colors the enchantment shine", "see": "The purple shimmer on enchanted items and armor gets a color you choose. Only you see it." },
     "gpu_usage": { "name": "GPU Usage", "line": "Shows how busy your GPU is", "see": "A number in percent. The graphics card, or GPU, is the part of your computer that draws the picture." },
     "grass": { "name": "Grass", "line": "Changes how grass looks", "see": "Settings for the look of grass in the world. They are listed below. Only your picture changes, not the world." },
@@ -268,7 +255,7 @@
     "rewind": { "name": "Rewind", "line": "Saves the last moments of play", "see": "It keeps what happened, and you can go back and watch it from any side.", "not": "Recordings take space on your disk." },
     "saturation": { "name": "Saturation", "line": "Shows how long you stay full", "see": "Behind the hunger bar Minecraft counts a hidden value, saturation. While it lasts you do not get hungry. This shows it." },
     "sba": { "name": "SkyblockAddons", "line": "Many helpers for SkyBlock", "see": "More than 50 small features for SkyBlock, such as bars for health and mana.", "not": "It is for Hypixel SkyBlock only." },
-    "scoreboard": { "name": "Scoreboard", "line": "Moves or hides the scoreboard", "see": "The box at the side in which servers show the game, the time or your coins. You can move it, change it or hide its red numbers.", "not": "Overlay's base warning in Bed Wars reads the same list." },
+    "scoreboard": { "name": "Scoreboard", "line": "Moves or hides the scoreboard", "see": "Move, change or hide the box at the side in which servers show the game or your coins." },
     "screenshot": { "name": "Screenshot Uploader", "line": "Shares screenshots at once", "see": "After a screenshot, links in chat to open the picture or upload it.", "keys": "F2 takes a screenshot.", "not": "An uploaded picture is on the internet, and others can see it." },
     "scrollable_tooltips": { "name": "Scrollable Tooltips", "line": "Scroll through long item texts", "see": "When the text of an item is longer than your screen, the mouse wheel moves it." },
     "server_address": { "name": "Server Address", "line": "Shows which server you are on", "see": "The address of the server on your screen." },

@@ -70,8 +70,21 @@ class ModAboutTest {
         assertEquals("No description", ModAbout.of("Someone's", null).line);
     }
 
-    /** At least four rows of settings stay in view below the words of any of our mods. */
-    @Test void theWordsLeaveRoomForTheSettings() throws Exception {
-        for (String[] mod : all()) for (String client : new String[] {"1.8.9", "newer"}) assertTrue(ModAbout.find(mod[0], mod[1], client).height() <= ModsWindow.VIEW - 4 * 65, mod[1] + " " + ModAbout.find(mod[0], mod[1], client).height());
+    @Test void theWordsHaveRoomBesideTheSettings() throws Exception {
+        java.util.Set<String> long_ = new java.util.TreeSet<>();
+        for (float[] window : new float[][] {{1280, 720}, {1920, 1080}, {2560, 1440}}) {
+            Paint.s = window[1] / 810;
+            for (String[] mod : all()) for (String client : new String[] {"1.8.9", "newer"}) if (!ModSide.fits(ModAbout.find(mod[0], mod[1], client))) long_.add(mod[1] + " " + client + " " + window[1]);
+        }
+        assertTrue(long_.isEmpty(), long_.toString());
+    }
+
+    @Test void anOptionHasItsOwnPictureAndWords() {
+        ModAbout overlay = ModAbout.find("atw", "atw-overlay", "newer");
+        assertEquals("overlay-map", overlay.picture(""));
+        assertEquals("overlay-outlines", overlay.picture("Outlines through walls"));
+        assertEquals("overlay-big", overlay.picture("Big map zoom"));
+        assertFalse(overlay.option("Round map", null).isEmpty());
+        assertEquals("Its own.", overlay.option("Round map", "Its own."));
     }
 }

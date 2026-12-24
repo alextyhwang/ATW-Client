@@ -160,7 +160,7 @@ class SpeedMods(unittest.TestCase):
 
     def test_every_mod_has_a_short_line_and_a_longer_text(self):
         groups = json.loads((ROOT / "res/mod-texts.json").read_text("utf-8"))
-        known = {"name", "line", "see", "keys", "cost", "not", "more", "1.8.9", "newer"}
+        known = {"name", "line", "see", "keys", "cost", "not", "more", "pictures", "options", "1.8.9", "newer"}
         for group, mods in groups.items():
             for mod, text in mods.items():
                 for client in ({}, text.get("1.8.9", {}), text.get("newer", {})):

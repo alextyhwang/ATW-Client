@@ -166,6 +166,7 @@ final class ModsPage {
     }
 
     static void draw() {
+        ShaderPictures.frame();
         if (OptionRows.shown()) { OptionRows.draw(); return; }
         collect();
         Page.area(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.END - ModsWindow.TOP, button -> search.focus(false));

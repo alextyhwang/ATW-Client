@@ -138,6 +138,7 @@ final class ModsPage {
     }
 
     static void draw(Object page) {
+        ShaderPictures.frame();
         if (AtwModPage.shown()) { AtwModPage.draw(); return; }
         Object field = Lunar.get(page, PAGE_SEARCH), settings = menuSettings();
         ModsWindow.searchBar(field, "Search mods...");

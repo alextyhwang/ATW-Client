@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * What a mod does, in plain words: one line for its card and a few sentences above its settings. The words are in
+ * What a mod does, in plain words: one line for its card and a few sentences beside its settings. The words are in
  * res/mod-texts.json, which the launcher reads too.
  */
 final class ModAbout {
@@ -21,7 +21,6 @@ final class ModAbout {
 
     /** The order on the page. "more" goes on where "see" ends. */
     private static final String[][] HEADS = {{"see", ""}, {"keys", "Keys"}, {"cost", "FPS"}, {"not", "Note"}};
-    private static final float PAD = 20, HEAD = 78, STEP = 23, BETWEEN = 10;
     private static final JsonObject WORDS = read();
     private static final Map<String, List<String>> WRAPPED = new HashMap<>();
 
@@ -31,6 +30,10 @@ final class ModAbout {
     /** False for words from a mod's own file, which can be of any length. */
     final boolean ours;
     final List<Part> parts = new ArrayList<>();
+    /** Pictures by a word in an option's name; the empty word is the mod's own. */
+    private final Map<String, String> pictures = new java.util.LinkedHashMap<>();
+    /** What options do that do not say so themselves, by their name. */
+    private final Map<String, String> options = new HashMap<>();
 
     private ModAbout(String name, String line, boolean ours) {
         this.name = name;
@@ -56,6 +59,11 @@ final class ModAbout {
             if (head[0].equals("see") && here.has("more")) text += " " + word(here, "more");
             about.add(head[1], text);
         }
+        about.pictures.put("", id);
+        for (JsonObject from : List.of(mod, here)) {
+            if (from.has("pictures")) from.getAsJsonObject("pictures").entrySet().forEach(each -> about.pictures.put(each.getKey(), each.getValue().getAsString()));
+            if (from.has("options")) from.getAsJsonObject("options").entrySet().forEach(each -> about.options.put(each.getKey(), each.getValue().getAsString()));
+        }
         return about;
     }
 
@@ -72,6 +80,16 @@ final class ModAbout {
         if (text != null && !text.isEmpty()) parts.add(new Part(head, text));
         return this;
     }
+
+    /** The picture for an option, or the mod's own. */
+    String picture(String option) {
+        String name = option.toLowerCase(java.util.Locale.ROOT), found = pictures.getOrDefault("", "");
+        for (Map.Entry<String, String> each : pictures.entrySet()) if (!each.getKey().isEmpty() && name.contains(each.getKey())) found = each.getValue();
+        return found;
+    }
+
+    /** What an option does: its own words, or ours. */
+    String option(String option, String words) { return words == null || words.isEmpty() ? options.getOrDefault(option, "") : words; }
 
     private static String word(JsonObject from, String key) { return from.has(key) ? from.get(key).getAsString() : ""; }
 
@@ -96,30 +114,7 @@ final class ModAbout {
         return WRAPPED.computeIfAbsent(Paint.s + "|" + size + "|" + room + "|" + text, key -> Page.wrap(text, size, room));
     }
 
-    // ---- The page ----
-
-    private float room(Part part) { return ModsWindow.WIDTH - 2 * PAD - (part.head.isEmpty() ? 0 : HEAD); }
-
-    /** The words above the settings, in design pixels. */
-    float height() {
-        float height = 2 * PAD - BETWEEN - 6;
-        for (Part part : parts) height += STEP * wrap(part.text, 17, room(part)).size() + BETWEEN;
-        return height;
-    }
-
-    void draw(float y) {
-        Page.rect(ModsWindow.LEFT, y, ModsWindow.WIDTH, height(), 0xFF2B2B2E);
-        float at = y + PAD;
-        for (Part part : parts) {
-            float left = ModsWindow.LEFT + PAD + (part.head.isEmpty() ? 0 : HEAD);
-            if (!part.head.isEmpty()) Page.text(part.head, ModsWindow.LEFT + PAD, at, 17, Surface.QUIET);
-            for (String words : wrap(part.text, 17, room(part))) {
-                Page.text(words, left, at, 17, Surface.TEXT);
-                at += STEP;
-            }
-            at += BETWEEN;
-        }
-    }
+    // ---- The page: ModSide has the words, this the bar above ----
 
     /** The bar of a mod's page: back, icon, name and line in one row. right is where the line has to end. state takes the place of the line. */
     static void bar(String icon, String name, String line, String state, float right, Page.Action back) {
