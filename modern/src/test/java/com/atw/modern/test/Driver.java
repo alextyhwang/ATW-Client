@@ -243,6 +243,20 @@ public final class Driver implements Runnable {
                 break;
             }
             case "fake": fake(with.split(" ")); break;
+            //#if MC >= 12005
+            // sparks crit|magic|smoke: a burst on ourselves; sparks swirl: the first made-up player gets two potions; sparks count: how many particles there are.
+            case "sparks": {
+                var kind = with.equals("crit") ? net.minecraft.core.particles.ParticleTypes.CRIT : with.equals("magic") ? net.minecraft.core.particles.ParticleTypes.ENCHANTED_HIT : net.minecraft.core.particles.ParticleTypes.SMOKE;
+                if (with.equals("count")) say("sparks " + Mc.mc().particleEngine.countParticles());
+                else if (!with.equals("swirl")) Mc.mc().particleEngine.createTrackingEmitter(me, kind);
+                else for (var field : net.minecraft.world.entity.LivingEntity.class.getDeclaredFields()) if (field.getType() == net.minecraft.network.syncher.EntityDataAccessor.class) {
+                    field.setAccessible(true);
+                    @SuppressWarnings("unchecked") var data = (net.minecraft.network.syncher.EntityDataAccessor<List<net.minecraft.core.particles.ParticleOptions>>) field.get(null);
+                    if (data.serializer() == net.minecraft.network.syncher.EntityDataSerializers.PARTICLES) fakes.get(0).getEntityData().set(data, List.of(net.minecraft.core.particles.ParticleTypes.FLAME));
+                }
+                break;
+            }
+            //#endif
             case "hold": key(with).setDown(true); break;
             case "release": key(with).setDown(false); break;
             case "cit": {
@@ -568,7 +582,8 @@ public final class Driver implements Runnable {
                 steps.addFirst("enter " + (tries + 1));
                 wait = 10;
                 Screen now = Mc.screen();
-                if (now instanceof net.minecraft.client.gui.screens.worldselection.SelectWorldScreen) {
+                if (now instanceof AtwScreen && Mc.mc().level == null && tries > 2) Mc.open(new net.minecraft.client.gui.screens.worldselection.SelectWorldScreen(now));
+                else if (now instanceof net.minecraft.client.gui.screens.worldselection.SelectWorldScreen) {
                     if (tries % 20 == 0) step("openworld", "");
                 } else if (now != null && !(now instanceof AtwScreen)) {
                     for (String label : buttons()) if (!label.isEmpty() && !label.matches("(?i)cancel|back|no") && press(label)) break;
