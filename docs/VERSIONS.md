@@ -176,6 +176,14 @@ Run it after the branding, as `com.atw.start.Setup` does for a download. For 1.8
 - The window of 1.8.9 is made once, full screen, instead of small first (`FullScreenHook`). The title and pictures of our
   menus are prepared on other threads (`Pictures`, `Wordmark`).
 
+- **Before the first start** (`launch/preparation.*`). After a download, an update or a change of the mods the launcher runs `atw-launch --prepare VERSION`
+  behind everything else: the game's Java without a window, which loads the classes a start needs on every core, writes the class cache and ends
+  (`ClassCache.prepare`, `Classic.prepare`), then Java's archive. The first start of 26.4.1 then takes 12 s instead of 30 to 50. The names come from
+  `versions/starts/ID.txt.gz`; `scripts/versions/classlists.py` makes those lists from caches of real starts. An old list does no harm.
+  The first 300 classes go on one thread: while Mixin sets itself up, a class from another thread would be kept without the mods' changes.
+  A stamp in `data/lunar/atw-store/prepared` says for which files it was done. LAUNCH waits for a preparation up to 90 s and gives it normal priority. One that
+  makes no progress for two minutes writes its threads into `prepare.log` and is tried once more on one thread. `ATW_NO_PREPARE=1` switches it off.
+
 If a plugin answers differently or a cached start ends early, the cache goes, the game leaves with exit code 77 and the launcher starts it
 once more; that start records a new cache. After three such starts in a row the mods are left to Lunar's own cache. The notes
 are in `cache/atw-starts`. To look for a fault without all this, add `-Datw.classCache=false` to the Java arguments, or
