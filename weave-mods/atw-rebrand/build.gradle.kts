@@ -69,6 +69,8 @@ tasks.test {
     systemProperty("atw.namedJar", System.getenv("ATW_NAMED_JAR") ?: "")
     // Optional: point ATW_LUNAR_JAR at the pinned lunar.jar to check the menu hooks on it.
     systemProperty("atw.lunarJar", System.getenv("ATW_LUNAR_JAR") ?: "")
+    // Optional: point ATW_OPTIFINE_JAR at an mcp-named game with OptiFine in it to check its options.
+    systemProperty("atw.optifineJar", System.getenv("ATW_OPTIFINE_JAR") ?: "")
 }
 
 tasks.named<Jar>("sourcesJar") {

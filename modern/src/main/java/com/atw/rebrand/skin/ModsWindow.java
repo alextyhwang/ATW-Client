@@ -10,8 +10,9 @@ import net.minecraft.client.gui.screens.Screen;
 
 /**
  * The design's window with its six tabs, for everything there is to set up. Packs, Shaders and Skin are the
- * very pages of 1.8.9; Mods and Settings show Lunar's next to ours. Profiles and the places of
- * things on screen are left to Lunar's own editor.
+ * very pages of 1.8.9; Mods and Settings show Lunar's and Minecraft's next to ours. Profiles and the places of
+ * things on screen are left to Lunar's own editor. It opens from the main menu, the game menu
+ * ({@link PauseMenu}) or the game, and closing it leads back there.
  */
 public final class ModsWindow extends AtwScreen {
     static final float LEFT = 193, WIDTH = 1054, TOP = 170, END = 713,
@@ -29,6 +30,7 @@ public final class ModsWindow extends AtwScreen {
     /** Typing searches right away here, without a click on the field, so letters are wanted as long as the window is open. */
     @Override protected void init() { Mc.typing(this, true); }
 
+    /** Closing the window leads back to parent, or into the game when that is null. */
     static void open(Screen parent, int tab) {
         Minecraft.getMinecraft().refreshSettings();
         ModsPage.reset();
@@ -37,7 +39,14 @@ public final class ModsWindow extends AtwScreen {
         ShadersPage.reset();
         LookPage.reset();
         LunarMods.forget();
+        TextBox.leave();
         Mc.open(new ModsWindow(parent, tab));
+    }
+
+    /** The settings of the open world, with hosting it first. */
+    static void openWorld(Screen parent) {
+        open(parent, SETTINGS);
+        SettingsPage.choose(SettingsSide.WORLD);
     }
 
     public static void openMods(Screen parent) { open(parent, MODS); }
@@ -49,7 +58,7 @@ public final class ModsWindow extends AtwScreen {
     /** The shared Packs page asks this from Minecraft's options on 1.8.9; {@link com.atw.modern.menu.Menus} does it here. */
     static boolean openPacks() { return false; }
 
-    @Override protected boolean press(int button) { return Press.at(button); }
+    @Override protected boolean press(int button) { return tab == SETTINGS && OptionRows.mouse(button) || Press.at(button); }
 
     @Override protected void wheel(int amount) {
         if (tab == PACKS) PacksPage.wheel(amount);
@@ -60,6 +69,11 @@ public final class ModsWindow extends AtwScreen {
     }
 
     @Override protected boolean key(int code) {
+        // The key that opens the window closes it too, except where it is wanted for something else: a capital letter, or a new key.
+        if (menuKey(code) && !TextBox.typing() && !OptionRows.waits()) {
+            close();
+            return true;
+        }
         if (tab == SHADERS) return ShadersPage.key(code);
         if (tab == MODS) return ModsPage.typed();
         if (tab == SETTINGS) return OptionRows.typed();
@@ -78,6 +92,12 @@ public final class ModsWindow extends AtwScreen {
         if (tab == SHADERS && ShadersPage.back()) return;
         PacksPage.leave();
         super.close();
+    }
+
+    /** Also when one of Minecraft's pages opens over it. */
+    @Override public void removed() {
+        SettingsPage.leave();
+        super.removed();
     }
 
     @Override protected void paint() {
@@ -118,7 +138,9 @@ public final class ModsWindow extends AtwScreen {
         Sounds.play("click");
         if (next == PROFILES) { PacksPage.leave(); Bridge.openLunar(); return; }
         if (next != PACKS) PacksPage.leave();
+        if (next != SETTINGS) SettingsPage.leave();
         OptionRows.close();
+        TextBox.leave();
         tab = next;
     }
 

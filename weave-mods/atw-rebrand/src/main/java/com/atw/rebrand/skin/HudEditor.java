@@ -40,14 +40,25 @@ public final class HudEditor {
         return true;
     }
 
+    /** In a world, over the game itself: leaving goes back to the game. */
+    static void openInGame() {
+        if (LunarButtons.failed()) return;
+        asking = true;
+        menu = null;
+        Minecraft.getMinecraft().currentScreen = null;
+        try { ModsWindow.openEditor(); }
+        catch (RuntimeException | LinkageError error) { LunarButtons.fail(error); }
+        finally { asking = false; }
+        // Without the editor Minecraft's own menu is better than nothing.
+        if (Minecraft.getMinecraft().currentScreen == null) Minecraft.getMinecraft().displayGuiScreen(new net.minecraft.client.gui.GuiIngameMenu());
+    }
+
     public static void layout(Object screen) {
         if (LunarButtons.failed()) return;
         try {
             GuiScreen shown = Minecraft.getMinecraft().currentScreen;
             if (screen != current) {
-                GuiScreen before = asking ? null : ModsWindow.editorBehind();
-                // Lunar answers the menu key in its window with a new editor. The one behind it still has its undo list.
-                if (before != null) { Minecraft.getMinecraft().displayGuiScreen(before); return; }
+                if (!asking && ModsWindow.key(shown)) return;
                 from = asking ? menu : null;
                 current = screen;
                 view = shown;
@@ -87,11 +98,11 @@ public final class HudEditor {
         faded = Math.max(0.12f, Math.min(1, faded + (moving ? -step : step)));
         Paint.alpha = alpha * faded;
         try {
-            HudMenu.draw(playing(), Minecraft.getMinecraft().isIntegratedServerRunning(), "Achievements", HudEditor::chosen);
+            HudMenu.draw(playing(), GameActions.ownWorld(), "Achievements", true, HudEditor::chosen);
         } finally { Paint.alpha = alpha; }
     }
 
-    private static boolean playing() { return Minecraft.getMinecraft().theWorld != null; }
+    private static boolean playing() { return GameActions.inWorld(); }
 
     private static void chosen(int button) {
         Minecraft game = Minecraft.getMinecraft();
@@ -99,7 +110,10 @@ public final class HudEditor {
             case HudMenu.MODS: ModsWindow.openMods(false); break;
             case HudMenu.SETTINGS: ModsWindow.openMods(true); break;
             case HudMenu.BACK: leave(); break;
-            default: ATWRebrand.log("Not there yet: " + button);
+            case HudMenu.ADVANCEMENTS: GameActions.achievements(); break;
+            case HudMenu.STATISTICS: GameActions.statistics(); break;
+            case HudMenu.HOST: GameActions.hostWorld(); break;
+            default: GameActions.leave();
         }
     }
 
@@ -141,7 +155,7 @@ public final class HudEditor {
     /** The menu key closes what it opened. Not with the very press that opened it, and not as part of Ctrl+Z. */
     public static void key(Object screen, Object key) {
         if (LunarButtons.failed() || screen != current || key == null || Keyboard.isRepeatEvent() || Keyboard.getEventNanoseconds() == openedBy || GuiScreen.isCtrlKeyDown()) return;
-        try { if (key.toString().equals(ModsWindow.menuKey())) leave(); }
+        try { if (key.toString().equals(ModsWindow.menuKey())) { leave(); ModsWindow.closedByKey(); } }
         catch (RuntimeException | LinkageError error) { LunarButtons.fail(error); }
     }
 

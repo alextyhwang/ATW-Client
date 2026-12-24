@@ -13,8 +13,8 @@ final class HudMenu {
 
     private HudMenu() {}
 
-    /** playing is false on the main menu, own is true in the player's own world. advancements is "Achievements" on 1.8.9. */
-    static void draw(boolean playing, boolean own, String advancements, Page.Action press) {
+    /** playing is false on the main menu, own is true in the player's own world. advancements is "Achievements" on 1.8.9. hint is whether the HUD can be dragged now. */
+    static void draw(boolean playing, boolean own, String advancements, boolean hint, Page.Action press) {
         float s = Paint.s, size = Type.size(20 * s);
         Wordmark.draw("ATW CLIENT", Paint.x(720), Paint.y(296), 380 * s);
         button(MODS, "Mods", LEFT, TOP, 56, 24, Surface.Size.NORMAL, press);
@@ -28,8 +28,8 @@ final class HudMenu {
             icon(STATISTICS, Icon.CHART, "Statistics", x + SIDE + GAP, press);
             if (own) icon(HOST, Icon.GLOBE, "Host World", x + 2 * (SIDE + GAP), press);
         }
-        String hint = "Drag your HUD to move it";
-        MainMenu.footer(hint, Paint.x(720) - Type.width(hint, size) / 2, Paint.y(playing ? THIRD + 82 : 460), size, Surface.TEXT);
+        String words = "Drag your HUD to move it";
+        if (hint) MainMenu.footer(words, Paint.x(720) - Type.width(words, size) / 2, Paint.y(playing ? THIRD + 82 : 460), size, Surface.TEXT);
     }
 
     private static void button(int number, String label, float x, float y, float height, float type, Surface.Size size, Page.Action press) {

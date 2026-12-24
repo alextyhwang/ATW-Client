@@ -1,6 +1,7 @@
 package com.atw.modern.menu;
 
 import com.atw.modern.Atw;
+import com.atw.modern.game.Canvas;
 import com.atw.modern.game.Mc;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
@@ -43,6 +44,27 @@ public final class Menus {
      * only a button of Lunar's home page does, so that page comes up for a moment.
      */
     public static void openLunar() {
+        lunars = true;
+        com.atw.modern.link.Bridge.middle(false);
+        reach();
+    }
+
+    /** Whether Lunar's editor was opened for its own buttons; else ours are in its middle. */
+    private static boolean lunars;
+    /** Ticks until Lunar's editor should be there. */
+    private static int coming;
+
+    /** ATW Options: Lunar's editor with our middle, as soon as nothing else is on the screen. */
+    private static Screen editor() {
+        lunars = false;
+        coming = 40;
+        return null;
+    }
+
+    /** Whether the middle of Lunar's editor is ours now. */
+    public static boolean ours() { return Atw.minimap.arranging && !lunars; }
+
+    private static void reach() {
         expected = System.nanoTime();
         if (Mc.mc().level != null) {
             Mc.open(null);
@@ -53,26 +75,53 @@ public final class Menus {
         }
     }
 
+    /** Set when Lunar's editor did not come. */
+    private static boolean fallen;
+
     private static boolean expecting() {
         return expected != 0 && System.nanoTime() - expected < PATIENCE;
     }
 
+    private static Screen visited, origin;
+
+    /** Opens a page that would close into the game, so that it leads back to a screen of ours. */
+    public static void visit(Screen page, Screen back) {
+        origin = back;
+        visited = page;
+        Mc.open(page);
+    }
+
     /** Asked for every screen about to open, before Lunar puts its own in its place. */
     public static Screen instead(Screen screen) {
+        if (screen == null && visited != null && Mc.screen() == visited && Mc.mc().level != null) {
+            Screen back = origin;
+            visited = origin = null;
+            return back;
+        }
+        if (screen instanceof PauseMenu && !fallen && Mc.mc().level != null && com.atw.modern.link.Bridge.ready()) return editor();
+        fallen = false;
         if (PLAIN || screen == null || screen instanceof AtwScreen) return screen;
         if (screen instanceof TitleScreen && Mc.mc().level == null) return new MainMenu();
         if (screen instanceof PackSelectionScreen && !packsFailed) {
             ModsWindow.openPacks(Mc.screen());
             return Mc.screen();
         }
-        if (screen instanceof PauseScreen && screen != original && Mc.mc().level != null && screen.getTitle().getString().equals(net.minecraft.client.resources.language.I18n.get("menu.game"))) return new PauseMenu(screen);
+        if (screen instanceof PauseScreen && screen != original && Mc.mc().level != null && screen.getTitle().getString().equals(net.minecraft.client.resources.language.I18n.get("menu.game"))) return com.atw.modern.link.Bridge.ready() ? editor() : new PauseMenu();
         return screen;
     }
 
-    /** Minecraft's own pause menu, for the rare case that ours cannot leave a world itself. */
-    public static void showOriginal(Screen screen) {
-        original = screen;
-        Mc.open(screen);
+    /** Presses the last button of Minecraft's game menu, because leaving a world is its work. It shows only if that button cannot be found. */
+    public static void leaveWorld() {
+        Screen menu = new PauseScreen(true);
+        // Its buttons exist once it knows the size of the window.
+        //#if MC >= 12111
+        menu.init(Canvas.width(), Canvas.height());
+        //#else
+        menu.init(Mc.mc(), Canvas.width(), Canvas.height());
+        //#endif
+        if (press(menu, "menu.returnToMenu", "menu.disconnect")) return;
+        original = menu;
+        Mc.open(menu);
     }
 
     public static void tick() {
@@ -91,14 +140,22 @@ public final class Menus {
             Atw.minimap.arranging = !PLAIN && playing && now != null && editor(now);
             Atw.log("screen " + (now == null ? "none" : now.getClass().getName()));
         }
+        if (coming > 0 && playing) {
+            if (now != null) coming = 0;
+            else if (coming-- == 40) {
+                com.atw.modern.link.Bridge.middle(true);
+                reach();
+            } else if (coming == 0) {
+                fallen = true;
+                Mc.open(new PauseMenu());
+            }
+        }
         // Lunar's page takes a moment to listen, so its button is pressed until something opens.
         if (now != null && now == lunarHome && expecting() && ++asked % 6 == 0) com.atw.modern.link.Bridge.click("gui.components.btnMenu");
         if (playing) left = true;
         if (PLAIN || now == null || now instanceof AtwScreen) return;
-        if (playing && opened && editor(now) && !expecting() && !edits) {
-            ModsWindow.openMods(null);
-            return;
-        }
+        // The player's own key opens it with our middle.
+        if (playing && opened && editor(now) && !expecting() && !edits) lunars = false;
         if (playing) return;
         // At startup and after leaving a world Lunar opens its main menu without asking.
         String page = page(now);

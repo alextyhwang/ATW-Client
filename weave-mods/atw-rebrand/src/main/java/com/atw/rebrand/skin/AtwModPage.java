@@ -24,6 +24,8 @@ final class AtwModPage {
 
     static boolean shown() { return mod != null; }
 
+    static boolean typing() { return editing != null || search.focused(); }
+
     static void open(AtwMod chosen, ModAbout words) {
         close();
         mod = chosen;
@@ -212,7 +214,7 @@ final class AtwModPage {
     }
 
     private static float button(Setting row, float y) {
-        Page.button(row.label(), 1027, y + 10.5f, 200, 36, Surface.Size.SMALL, 19, false, row, then(button -> { row.press(); if (row.opens().equals("hud")) { close(); HudEditor.open(); } }));
+        Page.button(row.label(), 1027, y + 10.5f, 200, 36, Surface.Size.SMALL, 19, false, row, then(button -> { row.press(); if (row.opens().equals("hud")) HudEditor.open(); }));
         return 1027;
     }
 
