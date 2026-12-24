@@ -69,6 +69,7 @@ private:
                               target.add(pack);
                           if (!book.scanned)
                               tell();
+                          lookAgain();
                       },
                       [this]() {
                           if (book.scanned)
@@ -76,6 +77,7 @@ private:
                           next.clear();
                           book.scanned = true;
                           tell();
+                          lookAgain();
                       });
     }
 
@@ -109,10 +111,19 @@ private:
         tell();
     }
 
+    void lookAgain() {
+        if (!waiting.isEmpty())
+            look(QString(waiting));
+    }
+
     void look(const QString& path) {
         for (const PackRow& row : book.rows(QString())) {
             if (row.kind != PackRow::Kind::Pack || row.pack.info.path != path)
                 continue;
+            // The scan has not come to it yet. It is asked again once it has.
+            waiting = row.pack.info.identity.isEmpty() && !book.scanned ? path : QString();
+            if (!waiting.isEmpty())
+                return;
             QThreadPool::globalInstance()->start([info = row.pack.info, classic = PackVersion::classic()]() {
                 const PackLook look = PackReader::look(info, classic);
                 const auto list = [](const QVector<QByteArray>& pictures) {
@@ -183,6 +194,7 @@ private:
     PackScanner scanner;
     QSet<QString> sent;
     QString search, problem;
+    QString waiting;            // the pack to look at as soon as the scan finds it
     bool adding = false;
 };
 }

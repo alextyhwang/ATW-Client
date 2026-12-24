@@ -84,7 +84,20 @@ final class Type {
 
     private static boolean onGrid(float size) { return size % 8 == 0; }
 
+    /** Measuring takes far longer than drawing, and a page asks for the same words in every frame. */
+    private static final java.util.Map<String, Float> WIDTHS = new java.util.concurrent.ConcurrentHashMap<>();
+
     static float width(String text, float size) {
+        String key = size + "|" + text;
+        Float known = WIDTHS.get(key);
+        if (known != null) return known;
+        if (WIDTHS.size() > 4000) WIDTHS.clear();
+        float width = measured(text, size);
+        WIDTHS.put(key, width);
+        return width;
+    }
+
+    private static float measured(String text, float size) {
         if (!onGrid(size)) return (float) FONT.deriveFont(size).getStringBounds(text, CONTEXT).getWidth();
         int width = 0;
         for (int i = 0; i < text.length(); i++) width += advance(text.charAt(i), size);

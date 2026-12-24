@@ -64,7 +64,7 @@ final class PackSide {
         String bytes = link.size(row.path);
         float wide = Page.wide(bytes, Type.NOTE);
         Page.text(bytes, end - wide, FILE, Type.NOTE, Surface.QUIET);
-        Page.text(Page.fit(row.file(), Type.NOTE, ROOM - wide - 16), X, FILE, Type.NOTE, Surface.QUIET);
+        Page.text(Page.fit(row.file, Type.NOTE, ROOM - wide - 16), X, FILE, Type.NOTE, Surface.QUIET);
         if (Page.over(X, FILE - 6, ROOM, 28)) Page.tip(row.path);
 
         float x = X;
