@@ -38,8 +38,8 @@ public final class PauseMenu extends AtwScreen {
         switch (number) {
             case GameMenu.BACK -> close();
             case GameMenu.OPTIONS -> ModsWindow.openMods(this);
-            case GameMenu.ADVANCEMENTS -> GamePages.advancements();
-            case GameMenu.STATISTICS -> GamePages.statistics();
+            case GameMenu.ADVANCEMENTS -> GamePages.advancements(this);
+            case GameMenu.STATISTICS -> GamePages.statistics(this);
             case GameMenu.HOST -> ModsWindow.openWorld(this);
             default -> Menus.leaveWorld();
         }

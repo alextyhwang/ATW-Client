@@ -82,6 +82,17 @@ public final class SodiumOptions {
     /** Sodium 0.2 has plain text where later ones have the game's. */
     private static String words(Object words) { return words == null ? "" : words instanceof Component ? ((Component) words).getString() : String.valueOf(words); }
 
+    /** Only what can really be read; the rest is on Sodium's own page. */
+    private static void add(List<Setting> rows, Setting setting) {
+        try {
+            setting.text();
+            setting.usable();
+            setting.value();
+            if (setting.kind == Setting.Kind.SLIDER) setting.share();
+            rows.add(setting);
+        } catch (RuntimeException | LinkageError unusual) { Atw.log(setting.id + " stays on Sodium's page: " + unusual); }
+    }
+
     /** The same for both: how a change of one is applied and saved. */
     private abstract static class Row extends Setting {
         private Integer waiting;
@@ -103,7 +114,8 @@ public final class SodiumOptions {
 
         @Override public void flip() { set(!on()); }
 
-        @Override public String value() { return label(waiting != null ? waiting : now()); }
+        /** Empty for a switch, which has no words. */
+        @Override public String value() { return kind == Kind.SWITCH ? "" : label(waiting != null ? waiting : now()); }
 
         @Override public void step(int by) {
             List<?> choices = choices();
@@ -151,7 +163,7 @@ public final class SodiumOptions {
                 continue;
             }
             Setting.Kind kind = type.equals("BooleanOption") ? Setting.Kind.SWITCH : type.equals("IntegerOption") ? Setting.Kind.SLIDER : type.equals("EnumOption") ? Setting.Kind.CHOICE : null;
-            if (kind != null && field(option, "storage") != minecraft) rows.add(stateful(config, option, kind));
+            if (kind != null && field(option, "storage") != minecraft) add(rows, stateful(config, option, kind));
         }
         all.values().removeIf(List::isEmpty);
     }
@@ -208,7 +220,7 @@ public final class SodiumOptions {
             if (call(option, "getStorage").getClass().getSimpleName().equals("MinecraftOptionsStorage")) continue;
             String control = call(option, "getControl").getClass().getSimpleName();
             Setting.Kind kind = control.equals("TickBoxControl") ? Setting.Kind.SWITCH : control.equals("CyclingControl") ? Setting.Kind.CHOICE : control.endsWith("SliderControl") ? Setting.Kind.SLIDER : null;
-            if (kind != null) rows.add(older(page, option, kind));
+            if (kind != null) add(rows, older(page, option, kind));
         }
         if (!rows.isEmpty()) all.put("Sodium", rows);
     }

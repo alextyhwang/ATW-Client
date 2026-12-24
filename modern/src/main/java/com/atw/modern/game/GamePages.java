@@ -5,20 +5,20 @@ import java.util.List;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.language.I18n;
 
-/** The pages of Minecraft that our menu leads to. Each comes back to the screen it was opened from. */
+/** The pages of Minecraft that our menu leads to. Each comes back to the screen it was opened from, called back here. */
 public final class GamePages {
     private GamePages() {}
 
-    public static void advancements() {
+    public static void advancements(Screen back) {
         var known = Mc.mc().player.connection.getAdvancements();
         //#if MC >= 12005
-        Mc.open(new net.minecraft.client.gui.screens.advancements.AdvancementsScreen(known, Mc.screen()));
+        Mc.open(new net.minecraft.client.gui.screens.advancements.AdvancementsScreen(known, back));
         //#else
-        com.atw.modern.menu.Menus.visit(new net.minecraft.client.gui.screens.advancements.AdvancementsScreen(known));
+        com.atw.modern.menu.Menus.visit(new net.minecraft.client.gui.screens.advancements.AdvancementsScreen(known), back);
         //#endif
     }
 
-    public static void statistics() { Mc.open(new net.minecraft.client.gui.screens.achievement.StatsScreen(Mc.screen(), Mc.mc().player.getStats())); }
+    public static void statistics(Screen back) { Mc.open(new net.minecraft.client.gui.screens.achievement.StatsScreen(back, Mc.mc().player.getStats())); }
 
     /** Minecraft's own options, with everything in them. */
     public static Screen options(Screen parent) {
@@ -60,7 +60,7 @@ public final class GamePages {
         //#if MC >= 12005
         Mc.open(new net.minecraft.client.gui.screens.social.SocialInteractionsScreen(Mc.screen()));
         //#else
-        com.atw.modern.menu.Menus.visit(new net.minecraft.client.gui.screens.social.SocialInteractionsScreen());
+        com.atw.modern.menu.Menus.visit(new net.minecraft.client.gui.screens.social.SocialInteractionsScreen(), Mc.screen());
         //#endif
     }
 

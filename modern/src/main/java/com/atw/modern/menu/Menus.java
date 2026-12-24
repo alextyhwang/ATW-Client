@@ -60,9 +60,9 @@ public final class Menus {
 
     private static Screen visited, origin;
 
-    /** Opens a page that would close into the game, so that it leads back to the menu it was opened from. */
-    public static void visit(Screen page) {
-        origin = Mc.screen();
+    /** Opens a page that would close into the game, so that it leads back to a screen of ours. */
+    public static void visit(Screen page, Screen back) {
+        origin = back;
         visited = page;
         Mc.open(page);
     }

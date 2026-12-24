@@ -39,6 +39,7 @@ public final class GameOptions {
     private static final Map<String, String> SYSTEMS = Map.of("options.preferDXGIPresent.experimental", "win", "options.macFullscreenMenuVisibility", "mac", "options.ctrlClickEmulatesRightClick", "mac");
     /** Has not done anything since 1.16.5, and Minecraft has no page with it. */
     private static final String SNOOPER = "options.snooper";
+    private static final String GAMMA = "options.gamma";
 
     private GameOptions() {}
 
@@ -48,15 +49,15 @@ public final class GameOptions {
     public static Map<String, Setting> all() {
         Map<String, Setting> all = new LinkedHashMap<>();
         //#if MC >= 11900
-        for (Field field : Options.class.getDeclaredFields()) if (field.getType() == OptionInstance.class) add(all, of((OptionInstance<?>) read(field, options())));
+        for (Field field : Options.class.getDeclaredFields()) if (field.getType() == OptionInstance.class) add(all, () -> of((OptionInstance<?>) read(field, options())));
         //#else
-        for (Field field : Option.class.getDeclaredFields()) if (Option.class.isAssignableFrom(field.getType())) add(all, of((Option) read(field, null)));
+        for (Field field : Option.class.getDeclaredFields()) if (Option.class.isAssignableFrom(field.getType())) add(all, () -> of((Option) read(field, null)));
         //#endif
         for (SoundSource source : SoundSource.values()) {
             //#if MC >= 11903
-            add(all, of(options().getSoundSourceOptionInstance(source)));
+            add(all, () -> of(options().getSoundSourceOptionInstance(source)));
             //#else
-            add(all, volume(source));
+            add(all, () -> volume(source));
             //#endif
         }
         return all;
@@ -68,7 +69,17 @@ public final class GameOptions {
         return id.equals(SNOOPER) || system != null && !here.startsWith(system);
     }
 
-    private static void add(Map<String, Setting> all, Setting setting) { if (setting != null) all.put(setting.id, setting); }
+    /** One that cannot be read must not take the others along. It is still on Minecraft's own page, which General leads to. */
+    private static void add(Map<String, Setting> all, java.util.function.Supplier<Setting> from) {
+        try {
+            Setting setting = from.get();
+            if (setting == null) return;
+            setting.text();
+            all.put(setting.id, setting);
+        } catch (RuntimeException | LinkageError unusual) {
+            com.atw.modern.Atw.log("An option stays on Minecraft's page: " + unusual);
+        }
+    }
 
     private static Object read(Field field, Object of) {
         try {
@@ -240,14 +251,20 @@ public final class GameOptions {
             private void put(Object value, boolean save) {
                 boolean other = !Objects.equals(value, option.get());
                 if (other) shape.set(option, value);
+                // The first change only makes Lunar let go, and puts back what was set before.
+                if (other && id.equals(GAMMA) && !Objects.equals(value, option.get())) shape.set(option, value);
                 if (other || save) changed(id, save);
             }
+
+            /** Lunar's Lighting mod sets the brightness to 10000. */
+            private boolean held() { return id.equals(GAMMA) && option.get() instanceof Double && (Double) option.get() > 1; }
 
             private Object now() { return waiting != null ? waiting : option.get(); }
 
             @Override public boolean usable() { return GameOptions.usable(id); }
 
             @Override public String text() {
+                if (held()) return "Lunar's Lighting mod makes everything bright now. A change here turns that off.";
                 String tip = tip(inside, now());
                 return usable() ? tip : tip.isEmpty() ? why(id) : why(id) + "\n" + tip;
             }
@@ -258,7 +275,7 @@ public final class GameOptions {
 
             @Override public void flip() { put(!on(), true); }
 
-            @Override public String value() { return GameOptions.value(inside.atw$label().apply(now()), name); }
+            @Override public String value() { return held() ? "Full bright" : GameOptions.value(inside.atw$label().apply(now()), name); }
 
             @Override public void step(int by) {
                 List<?> choices = shape.choices();
