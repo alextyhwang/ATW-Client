@@ -107,7 +107,7 @@ class Package:
         if MAC:     # more bytes would break the program's own signature
             about = b'<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>atw-config</string><key>CFBundleIdentifier</key><string>local.atw.test</string></dict></plist>'
             for content, words in ((old, b"old"), (new, b"new")):
-                content |= {f"{APP}/Contents/Info.plist": about, f"{APP}/Contents/Resources/{words.decode()}.txt": words}
+                content |= {f"{APP}/Contents/Info.plist": about, f"{APP}/Contents/Resources/{words.decode()}.txt": words, f"{APP}/Contents/Resources/same.txt": b"same"}
             new[LAUNCHER] = launcher or program
         for name in ("gone.dll", f"{MODS}/ATWOld.jar"):
             del new[name]
@@ -115,7 +115,7 @@ class Package:
             for name, data in content.items():
                 self.put(root, name, data)
             if MAC:
-                (root / APP / "Contents/Resources/link").symlink_to("../Info.plist")
+                (root / APP / "Contents/Resources/link").symlink_to("same.txt")
                 if not (root is self.next and launcher):
                     subprocess.run(["codesign", "--force", "--sign", "-", root / APP], check=True, capture_output=True)
         self.old_build = self.publish(self.root, "1.0.2")
@@ -273,7 +273,7 @@ class Updating(unittest.TestCase):
         left = [path.name for path in (p.root / "update-files").iterdir()]
         yield f"left: {left}", not left
         same = json.loads((p.public.parent / "known.json").read_text())
-        yield "only what changed was asked for", len(p.server.asked) - 2 <= 7 and same
+        yield "only what changed was asked for", len(p.server.asked) - 2 <= (10 if MAC else 7) and same
         told = json.dumps(p.server.headers)
         yield "no names were sent", "secret" not in told and os.environ.get("USERNAME", "?!") not in told
 

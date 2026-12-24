@@ -65,7 +65,7 @@ static void drive() {
         static QElapsedTimer seen;
         if (!until.isEmpty() && !seen.isValid() && std::any_of(told.begin(), told.end(), [](const QString& each) { return each.startsWith(until); }))
             seen.start();
-        const bool kept = QFile::exists(FS::getPackageRoot() + "/update-files/old") && until == "button Play";
+        const bool kept = QFile::exists(FS::getPackageRoot() + "/update-files/state") && until == "button Play";
         if (since->elapsed() > ends * 1000 || (seen.isValid() && seen.elapsed() > 300 && !kept)) {
             timer->stop();
             for (QWidget* window : QApplication::topLevelWidgets())
