@@ -594,3 +594,9 @@ every startup frame for pictures. The game answers on its log. From 26.3 the gam
 to a window without focus, so on a hidden desktop use the driver's `keyevent` and `clickat`. Test packages need an empty server
 list and volume 0. Settings copied from another package can name that package in
 `jvmArgs`, for example as a GC log path; remove it, or the test writes there.
+
+## Bringing a copy up to date
+
+`scripts/update_copy.py NEW COPY --backup FOLDER` puts the program of a new package into a copy somebody plays with, on Windows, Mac and Linux. Sign-ins, settings,
+profiles, options, servers, worlds, packs, screenshots, skins and downloaded versions stay. Close the game and the launcher first. `--dry` only counts.
+`scripts/tests/test_update_copy.py` tests it.
