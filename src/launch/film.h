@@ -43,8 +43,8 @@ class FilmPace {
 public:
     explicit FilmPace(const FilmPlan& plan);
 
-    // The game needs about this many seconds more. sure: it said so itself; before that the camera goes no further than the tunnel
-    // in front of the last scene, however long the start takes this time.
+    // The game needs about this many seconds more. sure: it said so itself; before that the camera goes no further than the last
+    // start's time says, and never to the end, however long the start takes this time.
     void expect(double seconds, bool sure) { left = seconds; known = sure; }
     // The game is ready: arrive soon.
     void hurry() { hurried = true; }

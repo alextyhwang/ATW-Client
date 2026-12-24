@@ -23,6 +23,7 @@ constexpr double kSlow = .55, kFast = 1.6;      // still looks like the same cal
 constexpr double kDrift = .06;                  // in the ending: it never stands still on the last picture before the game is there
 constexpr double kKeep = .5;                    // seconds of the ending that stay for that moment
 constexpr double kTunnel = 2.;                  // seconds of the ending before the last scene can be seen
+constexpr double kHidden = 4.5;                 // seconds at the end that nobody sees before the game tells how far it is
 constexpr double kHurry = 3.2, kPatience = .55; // once the game is ready: at most this fast, at most this long
 }
 
@@ -107,7 +108,7 @@ void FilmPace::step(double dt) {
     if (hurried)                    // the film slows down there by itself
         target = std::min(kHurry, std::max(2., rest(0) / .25));
     else if (room < 0)              // the closer to the end, the less of the way is given away
-        target = std::min(target, std::max(known ? kDrift : kDrift / 4, ((known ? plan.end - kKeep : plan.ending + kTunnel) - place) / (known ? 2.2 : 1.6)));
+        target = std::min(target, std::max(known ? kDrift : kDrift / 4, ((known ? plan.end - kKeep : std::max(plan.ending + kTunnel, plan.end - std::max(kHidden, left))) - place) / (known ? 2.2 : 1.6)));
     rate += (target - rate) * (1 - std::exp(-dt / (hurried ? .08 : .7)));
     place += rate * dt;
     if (room >= 0 && place >= roomEnd()) {

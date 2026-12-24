@@ -204,8 +204,8 @@ game loads and comes to rest on the main menu's picture.
 - The launcher shows the picture where the flight begins (`Scenes::Kind::Cover`), never its end. After LAUNCH that picture fills the window, and
   once the letters have landed it begins to move.
 - `FilmPace` decides the speed and, in the gap after each room, where to go on: next room or ending. All gaps look the same, so
-  nobody sees the change. It aims at how long the last start took (`whole-VERSION`), waits in the tunnel before the last scene until the game reports
-  its own progress, and never stands still. Once the menu is drawn it is there within half a second or fades.
+  nobody sees the change. It aims at how long the last start took (`whole-VERSION`), goes no further into the ending than that time says
+  and never into its last 4.5 seconds until the game reports its own progress, and never stands still. Once the menu is drawn it is there within half a second or fades.
 - The flight has any speed and the monitor any rate, so every picture on screen is blended from the two of the film around it, in whole steps of the
   monitor's refresh. Showing the nearest one stutters. Each place in the file has a reading thread of its own, and where the film may go on next is
   always read ahead, so a change of scene never waits for the disk. 0.4 seconds of decoded pictures wait.
