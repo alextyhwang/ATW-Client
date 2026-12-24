@@ -106,15 +106,15 @@ public final class ShadersPage {
             Page.segments(new String[]{"Low", "Medium", "High"}, Math.max(0, state.level()), right, ModsWindow.TOP + 7, 270, 34, 18, !Shaders.busy(), LEVELS, choice -> Shaders.LINK.level(choice));
         }
         String words = !loading.isEmpty() ? loading : state == null ? Shaders.ENGINE.present() && !Shaders.LINK.failed() ? "Looking for looks..." : "" : state.status();
-        List<String> lines = Page.wrap(words, 18, right - LEFT - 14 - 20);
-        for (int i = 0; i < Math.min(2, lines.size()); i++) Page.text(lines.get(i), LEFT + 14, ModsWindow.TOP + (lines.size() == 1 ? 15 : 5) + 20 * i, 18, Surface.QUIET);
+        List<String> lines = Page.wrap(words, 18, right - LEFT - ModsWindow.INSET - 20);
+        for (int i = 0; i < Math.min(2, lines.size()); i++) Page.line(lines.get(i), LEFT + ModsWindow.INSET, ModsWindow.MIDDLE + (lines.size() == 1 ? 0 : 20 * i - 10), 18, Surface.QUIET);
     }
 
     private static void offer(ShaderLink.Offer offer) {
         Page.rect(LEFT, LIST, WIDTH, 48, 0xFF1B1B1E);
         Page.rect(LEFT, LIST, 5, 48, 0xFF000000 | Theme.accent().middle);
         float width = Page.width(offer.button(), 19) + 36;
-        Page.text(Page.fit(offer.text(), 19, WIDTH - width - 60), LEFT + 20, LIST + 16, 19, Surface.TEXT);
+        Page.text(Page.fit(offer.text(), 19, WIDTH - width - 60), LEFT + 20, Page.top(LIST + 24, 19), 19, Surface.TEXT);
         Page.button(offer.button(), RIGHT - 7 - width, LIST + 6, width, 32, Surface.Size.SMALL, 19, true, "shaders.offer", button -> Shaders.LINK.take(offer));
     }
 
@@ -162,12 +162,12 @@ public final class ShadersPage {
         Page.rect(LEFT, y, WIDTH, ROW, Page.over(LEFT, y, WIDTH, ROW) ? OVER : CARD);
         if (row.active) Page.rect(LEFT, y, 5, ROW, 0xFF000000 | Theme.accent().middle);
         String name = Page.fit(row.name, 20, 480);
-        Page.text(name, LEFT + 20, y + 15, 20, Surface.TEXT);
-        Page.text(row.line, LEFT + 20 + Page.wide(name, 20) + 18, y + 17, 17, Surface.QUIET);
-        if (row.active) { Page.text("On now", RIGHT - 14 - Page.width("On now", 17), y + 17, 17, 0xFF000000 | Theme.accent().top); return; }
+        Page.line(name, LEFT + 20, y + ROW / 2, 20, Surface.TEXT);
+        Page.text(row.line, LEFT + 20 + Page.wide(name, 20) + 18, Page.top(y + ROW / 2, 17), 17, Surface.QUIET);
+        if (row.active) { Page.text("On now", RIGHT - 14 - Page.width("On now", 17), Page.top(y + ROW / 2, 17), 17, 0xFF000000 | Theme.accent().top); return; }
         if (!live) return;
-        Page.button("Use", RIGHT - 14 - 80, y + 5, 80, 32, Surface.Size.SMALL, 19, false, key(row), button -> Shaders.LINK.use(row.key));
-        if (Shaders.canTry()) Page.button("Try it here", RIGHT - 14 - 80 - 10 - 124, y + 5, 124, 32, Surface.Size.SMALL, 19, false, KEYS.computeIfAbsent("try" + row.key, ignored -> new Object()), button -> ShaderTry.start(row.key));
+        Page.button("Use", RIGHT - 14 - 80, y + 7, 80, 32, Surface.Size.SMALL, 19, false, key(row), button -> Shaders.LINK.use(row.key));
+        if (Shaders.canTry()) Page.button("Try it here", RIGHT - 14 - 80 - 10 - 124, y + 7, 124, 32, Surface.Size.SMALL, 19, false, KEYS.computeIfAbsent("try" + row.key, ignored -> new Object()), button -> ShaderTry.start(row.key));
     }
 
     private static void centered(String text, String button) {

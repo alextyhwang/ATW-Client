@@ -123,6 +123,17 @@ with `src/core/mods/modtexts`, both games with `ModAbout`; the headings and thei
 - Keep the words short. The pictures are 512 x 288 JPEG files of about 15 KB from the game's own screenshots, in `res/menu/mods` (not in Git) and
   `branding/mods` in the package. A mod without one shows its icon.
 
+**One line per row.** Text, icons, switches and button labels in a row have their middle on the same line: `ModsWindow.MIDDLE` in the bar, `y + ROW / 2` in a
+setting. Place text there with `Page.line`, or with `Page.top` where a y is asked for; both take the middle of the capitals, which are three quarters of the size
+tall. Never type a y for text in a row by hand. `Page.mark` draws the caret and the highlight from the same letters. Everything begins 20 (`ModsWindow.INSET`)
+from the edge of its box, and the switches end 20 from the other edge.
+
+The bar of a mod has the columns of the page below: back, icon and name above `ModSide`, and from `ModAbout.SEARCH` on the search field and the controls above
+the settings. The short line of the card is not repeated there.
+
+**Words of a mod**: say what the player gets, in one or two sentences. Leave out what is obvious ("it does not click for you"). A note is only for what matters
+before switching it on: servers that forbid it, what it needs, where it works.
+
 The window is short of height, so a page has one bar of 48 (`ModsWindow.BAR`) and its list goes down to the end of the window; there is no line below it.
 Setting rows are 57 high. The title is `Wordmark.together`: its letters grow by whole pixels, and what is left over must not go between them.
 

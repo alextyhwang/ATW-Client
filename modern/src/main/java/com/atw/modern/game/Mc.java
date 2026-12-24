@@ -396,6 +396,13 @@ public final class Mc {
         //#endif
     }
 
+    public static String clipboard() {
+        String words = mc().keyboardHandler.getClipboard();
+        return words == null ? "" : words;
+    }
+
+    public static void clipboard(String words) { mc().keyboardHandler.setClipboard(words); }
+
     public static String keyName(int glfw) {
         int key = Keys.toGame(glfw);
         //#if MC >= 260300

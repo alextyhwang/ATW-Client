@@ -46,9 +46,9 @@ final class ProfilesPage {
             boolean hovered = Page.area(ModsWindow.LEFT, y, ModsWindow.WIDTH, 77, button -> Lunar.call(Lunar.get(window, WINDOW_SAVE), PRESS, 0f, 0f, 0));
             Page.rect(ModsWindow.LEFT, y, ModsWindow.WIDTH, 77, hovered ? 0xFF303032 : 0xFF2A2A2C);
             Paint.begin();
-            Icon.PLUS.draw(Paint.x(223), Paint.y(y + 30), 18 * Paint.s, hovered ? Surface.LIT : Surface.QUIET, true);
+            Icon.PLUS.draw(Paint.x(223), Paint.y(y + 29.5f), 18 * Paint.s, hovered ? Surface.LIT : Surface.QUIET, true);
             Paint.end();
-            Page.text("New profile from these settings", 269, y + 26.3f, 22, hovered ? Surface.LIT : Surface.QUIET);
+            Page.text("New profile from these settings", 269, Page.top(y + 38.5f, 22), 22, hovered ? Surface.LIT : Surface.QUIET);
         }
         Page.unclip();
         SCROLL.bar(1256, ModsWindow.TOP, ModsWindow.END - ModsWindow.TOP);
@@ -59,7 +59,7 @@ final class ProfilesPage {
         boolean active = Lunar.<Boolean>call(profile, "isActive"), hovered = Page.over(ModsWindow.LEFT, y, ModsWindow.WIDTH, 77);
         Page.rect(ModsWindow.LEFT, y, ModsWindow.WIDTH, 77, 0xFF343435);
         icon(profile, index, 213, y + 19.5f, 38, matrix);
-        Page.text(Page.fit(Lunar.call(profile, "getDisplayName"), 22, 700), 269, y + 26.3f, 22, Surface.TEXT);
+        Page.text(Page.fit(Lunar.call(profile, "getDisplayName"), 22, 700), 269, Page.top(y + 38.5f, 22), 22, Surface.TEXT);
         float width = active ? 82.2f : 73.9f;
         // Outside the window's own bounds Lunar reads the click as "switch to this profile".
         Page.small(active ? "Active" : "Apply", 1227 - width, y + 17, width, active, component, button -> { if (!active) Lunar.call(component, PRESS, -1f, -1f, 0); });

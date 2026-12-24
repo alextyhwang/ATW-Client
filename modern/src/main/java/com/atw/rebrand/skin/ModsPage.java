@@ -171,11 +171,11 @@ final class ModsPage {
         collect();
         Page.area(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.END - ModsWindow.TOP, button -> search.focus(false));
         Page.rect(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.BAR, 0xFF1B1B1E);
-        ModsWindow.searchIcon(207);
+        ModsWindow.searchIcon(ModsWindow.LEFT + ModsWindow.INSET);
         Page.area(201, ModsWindow.TOP, 250, ModsWindow.BAR, button -> search.focus(true));
-        if (search.text().isEmpty() && !search.focused()) Page.text("Search mods...", 241, ModsWindow.TOP + 12.5f, 21, 0xFFACACB7);
-        else search.draw(241, ModsWindow.TOP + 12.5f, 200, 21, false);
-        Page.icon(Icon.MOVE, 1199, ModsWindow.TOP + 3, 42, 20, "Move what is on your screen", button -> { Sounds.play("click"); com.atw.modern.link.Bridge.openLunar(); });
+        if (search.text().isEmpty() && !search.focused()) Page.line("Search mods...", ModsWindow.LEFT + ModsWindow.INSET + 34, ModsWindow.MIDDLE, 21, 0xFFACACB7);
+        else search.draw(ModsWindow.LEFT + ModsWindow.INSET + 34, Page.top(ModsWindow.MIDDLE, 21), 200, 21, false);
+        Page.icon(Icon.MOVE, 1196, ModsWindow.MIDDLE - 21, 42, 20, "Move what is on your screen", button -> { Sounds.play("click"); com.atw.modern.link.Bridge.openLunar(); });
         Page.filters(FILTERS, filter, 1187, chosen -> { filter = chosen; SCROLL.reset(); Sounds.play("click"); });
 
         String wanted = search.text().trim().toLowerCase(Locale.ROOT);

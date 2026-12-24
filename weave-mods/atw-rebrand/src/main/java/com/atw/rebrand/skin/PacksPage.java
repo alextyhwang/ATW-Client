@@ -151,12 +151,12 @@ public final class PacksPage {
     private static void bar(State state) {
         Page.rect(LEFT, ModsWindow.TOP, WIDTH, ModsWindow.BAR, 0xFF1B1B1E);
         boolean waiting = state != null && !LINK.failed() && changed(state);
-        ModsWindow.searchIcon(207);
+        ModsWindow.searchIcon(LEFT + ModsWindow.INSET);
         // A click anywhere else on the page ends typing.
         Page.area(LEFT, ModsWindow.TOP, WIDTH, ModsWindow.END - ModsWindow.TOP, button -> search.focus(false));
         Page.area(201, ModsWindow.TOP, 330, ModsWindow.BAR, button -> search.focus(true));
-        if (search.text().isEmpty() && !search.focused()) Page.text(state == null ? "Search" : state.hint(), 241, ModsWindow.TOP + 12.5f, 21, 0xFFACACB7);
-        else search.draw(241, ModsWindow.TOP + 12.5f, 280, 21, false);
+        if (search.text().isEmpty() && !search.focused()) Page.line(state == null ? "Search" : state.hint(), LEFT + ModsWindow.INSET + 34, ModsWindow.MIDDLE, 21, 0xFFACACB7);
+        else search.draw(LEFT + ModsWindow.INSET + 34, Page.top(ModsWindow.MIDDLE, 21), 280, 21, false);
 
         Page.button("Open folder", RIGHT - 7 - 146, ModsWindow.TOP + 7, 146, 34, Surface.Size.SMALL, 19, false, "packs.folder", button -> openFolder(repository().getDirResourcepacks()));
         String note = applying > 0 ? "Loading your packs..." : waiting ? "" : state == null ? "Looking for packs..." : state.status();
@@ -164,7 +164,7 @@ public final class PacksPage {
         float end = RIGHT - 7 - 146 - 18 - (waiting || applying > 0 ? 112 : 0);
         if (!note.isEmpty() && !LINK.failed()) {
             note = Page.fit(note, 18, end - 560);
-            Page.text(note, end - Page.width(note, 18), ModsWindow.TOP + 15, 18, Surface.QUIET);
+            Page.line(note, end - Page.width(note, 18), ModsWindow.MIDDLE, 18, Surface.QUIET);
         }
     }
 

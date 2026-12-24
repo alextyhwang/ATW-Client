@@ -18,7 +18,7 @@ import net.minecraft.client.renderer.GlStateManager;
 public final class ModsWindow {
     static final float LEFT = 193, WIDTH = 1054, TOP = 170, END = 713,
             /** The dark bar at the top of a page, and the list below it. */
-            BAR = 48, LIST = TOP + BAR + 12, VIEW = END - LIST;
+            BAR = 48, MIDDLE = TOP + BAR / 2, INSET = 20, LIST = TOP + BAR + 12, VIEW = END - LIST;
     private static final String[] TABS = {"Mods", "Settings", "Packs", "Shaders", "Skin", "Profiles"};
     private static Object window;
     private static final int MODS = 0, SETTINGS = 1, PACKS = 2, SHADERS = 3, SKIN = 4, PROFILES = 5;
@@ -186,7 +186,7 @@ public final class ModsWindow {
     /** The dark bar with a search field on its left. */
     static void searchBar(Object field, String hint) {
         Page.rect(LEFT, TOP, WIDTH, BAR, 0xFF1B1B1E);
-        search(field, hint, 207, 270);
+        search(field, hint, LEFT + INSET, 270);
     }
 
     static void search(Object field, String hint, float x, float room) {
@@ -197,19 +197,19 @@ public final class ModsWindow {
         // Lunar finds the clicked letter from these bounds; its text starts 16 units in.
         Lunar.bounds(field, start / cell() - 16, Paint.y(TOP + 3) / cell(), room * s / cell() + 16, 42 * s / cell());
         Page.area(x - 6, TOP, room + 38, BAR, button -> Lunar.call(field, PRESS, Page.mouseX / cell(), Page.mouseY / cell(), button));
-        if (text.isEmpty() && !focused) { Page.text(hint, x + 34, TOP + 12.5f, 21, 0xFFACACB7); return; }
-        typed(text, Math.min(text.length(), Lunar.<Integer>call(field, FIELD_CARET)), Math.min(text.length(), Lunar.<Integer>call(field, FIELD_SELECT)), focused, x + 34, TOP + 12.5f, room, 21);
+        if (text.isEmpty() && !focused) { Page.line(hint, x + 34, MIDDLE, 21, 0xFFACACB7); return; }
+        typed(text, Math.min(text.length(), Lunar.<Integer>call(field, FIELD_CARET)), Math.min(text.length(), Lunar.<Integer>call(field, FIELD_SELECT)), focused, x + 34, Page.top(MIDDLE, 21), room, 21);
     }
 
     static void searchIcon(float x) {
         Paint.begin();
-        Icon.SEARCH.draw(Paint.x(x), Paint.y(TOP + 14), 20 * Paint.s, 1);
+        Icon.SEARCH.draw(Paint.x(x), Paint.y(MIDDLE - 10), 20 * Paint.s, 1);
         Paint.end();
     }
 
     /** Text being edited, with its caret and selection. */
     static void typed(String text, int caret, int other, boolean focused, float x, float y, float room, float type) {
-        float s = Paint.s, size = Type.size(type * s), start = Paint.x(x), top = Paint.y(y);
+        float s = Paint.s, size = Type.size(type * s), start = Paint.x(x);
         // Keep the caret in view when the text is wider than the field.
         int from = 0;
         while (from < caret && Type.canDraw(text.substring(from, caret)) && Type.width(text.substring(from, caret), size) > (room - 14) * s) from++;
@@ -218,16 +218,11 @@ public final class ModsWindow {
         String visible = text.substring(from, to);
         if (caret != other) {
             float a = start + part(visible, Math.max(0, Math.min(caret, other) - from), size), b = start + part(visible, Math.min(visible.length(), Math.max(caret, other) - from), size);
-            Paint.begin();
-            Paint.rect(a, top - 4 * s, b - a, 25 * s, 0xB0000000 | Theme.accent().middle);
-            Paint.end();
+            // Every letter ends with a gap of an eighth of its size; the same gap goes in front.
+            Page.mark(a - size / 8, b - a + size / 8, y, type, 5, 0xB0000000 | Theme.accent().middle);
         }
         if (!visible.isEmpty()) Page.text(visible, x, y, type, Surface.TEXT);
-        if (focused && System.currentTimeMillis() / 500 % 2 == 0) {
-            Paint.begin();
-            Paint.rect(start + part(visible, caret - from, size) + s, top - 3 * s, Math.max(1, 2 * s), 22 * s, Surface.TEXT);
-            Paint.end();
-        }
+        if (focused && System.currentTimeMillis() / 500 % 2 == 0) Page.mark(Math.round(start + part(visible, caret - from, size)), Math.max(1, Math.round(2 * s)), y, type, 3, Surface.TEXT);
     }
 
     private static float part(String text, int end, float size) {
