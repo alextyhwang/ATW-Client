@@ -313,6 +313,19 @@ game loads and comes to rest on the main menu's picture.
 - The menu's picture of such a version is the film's last picture. A film has two rooms of 11 seconds and an ending of 9, so a
   usual start sees each room once. Making one: `research/cinematic-launch/scene/README.md`.
 
+**Straight into Hypixel** (1.8.9). One line below the bar offers it, and Space turns it on or off, whichever window has the keyboard. The last choice
+stays for the next starts (`joinHypixel` in `config/theme.json`, off at first), so when it is on the line says that and how to cancel. It is not there when the
+start is offline, nobody is signed in or a server was chosen in the settings.
+
+- `atw-launch` says with `online` that somebody is signed in, the launcher writes `join`. The game reads it once, at the moment its menu would be drawn, writes
+  `joining` and connects as a click on Hypixel in the server list does (`Join.java`): once, nothing is asked from the list's other servers, no command is sent.
+- The window stays over the connecting screens. `ready` is now the moment the game writes `world` into `drawn`: the player has a place, and every part of the
+  world in view within 100 blocks is drawn (`Arrival.java`). The bar keeps room for that way, and `joined-VERSION` remembers how long it took.
+- Anything else uncovers the game at once with whatever screen it has: a refusal, an old sign-in, a question about a resource pack, an empty world, a game that ended,
+  or 20 seconds. Both sides count those, so neither depends on the other. Esc while the game still loads leads to the menu, this once.
+- `show_test` plays all of it without a game. `scripts/tests/connect` has a server for real starts: `-Datw.join.test=127.0.0.1:PORT` replaces the
+  address, and only an address on this computer is taken. `ATW_TEST_ONLINE` stands in for the sign-in in a build with `-DATW_TESTS=ON`, nowhere else.
+
 Curves: `cubic-bezier(.23,1,.32,1)` for things arriving or leaving,
 `cubic-bezier(.77,0,.175,1)` for things moving or growing.
 

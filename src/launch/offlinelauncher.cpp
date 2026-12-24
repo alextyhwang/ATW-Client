@@ -920,7 +920,8 @@ bool OfflineLauncher::launch() {
     if (!offlineMode)
         loadActiveAccount(accessToken, username, uuid, userProperties);
 
-    if (accessToken.isEmpty()) {
+    withAccount = !accessToken.isEmpty();
+    if (!withAccount) {
         accessToken = "0";
         userProperties = "{}";
     }

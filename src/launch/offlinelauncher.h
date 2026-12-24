@@ -27,6 +27,8 @@ public:
     // Runs only the preparation of launch/preparation.h: no game, no window, below everything else on this computer. list is the file with the classes.
     void setPreparing(const QString& list, bool alone) { preparing = list; preparesAlone = alone; }
     qint64 pid() const { return launchedPid; }
+    // The game of 1.8.9 that was started last has an account.
+    bool signedIn() const { return withAccount; }
     // Of the game that ended last.
     int exitCode() const { return lastExitCode; }
     // The same as Windows has it, also when Java was stopped hard.
@@ -65,7 +67,7 @@ private:
     int lastExitCode = 0;
     quint32 lastCode = 0;
     bool onlyOurs = false;
-    bool offlineMode = false;
+    bool offlineMode = false, withAccount = false;
     bool reducedMotion = false;
     // Below normal priority, without a console, and with a log of its own.
     void behind(const QString& logs);

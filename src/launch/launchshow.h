@@ -52,6 +52,10 @@ public:
     //   over      its last picture is kept (closefade.h), so it may end
     //   doing     what the starting program does before the game, in the player's words
     //   film      how the flight went, or why there was none
+    // Space on the loading screen of 1.8.9 (Join.java):
+    //   online    somebody is signed in, so it is offered      join      1 or 0: what the player wants
+    //   joining   the game goes to the server instead of its menu; drawn then says "world" once the player stands there, or
+    //             "other" when they have to see whatever came instead
     static QString folder();
     static QString file(const char* name);
     static bool has(const char* name);
@@ -114,10 +118,21 @@ private:
     void say(const QString& words);
     void patience();
     void sing();
+    // Straight into Hypixel: the line that offers it, and the way there behind this window.
+    bool offers() const { return offered.isValid() && !joining && !ready && !leaving.isValid(); }
+    void toggleJoin();
+    void setJoins(bool on);
+    void aim();
+    void joinGoesOn(const QByteArray& drawn, bool quit);
+    void giveKeyboard();
+    double offerSeen() const;
+    QRectF offerArea() const;
+    void paintOffer(QPainter& painter);
     // The flight behind it all (film.h), and what lies on it.
     bool flies() const { return route.valid() && !(tried && film.failed()); }
     void fly(double t);
     void lay(bool all);
+    void layer(int layer, const QRectF& where, const std::function<void(QPainter&)>& paint);
     double remaining(double t) const;
     void land();
     void follow(const QRect& inside);
@@ -173,6 +188,13 @@ private:
     const char* stoodIn = "";
     double stood = 0, stoodAt = 0;
     double whole = 0, takenAt = 0;      // until the menu, last time; and the game's number when it began to tell one
+    // The player's wish, whether it can still be changed, and how long the way from the menu into the world takes: last time, and now.
+    bool joins = false, joining = false, joinedLast = false, spaceDown = true;
+    double joinUsual = 2.5, joinSeconds = 0, readySeconds = 0;
+    QElapsedTimer offered, joinTime;
+    double shownOffer = 0;
+    // Where the bar goes from the moment Space was pressed: from here, with the game's number then, to there when its menu is ready.
+    double aimFrom = 0, aimShown = 0, aimEnd = 1;
     FilmPlan route;
     Film film;
     bool tried = false, flying = false, landed = false, arrived = false, lettersHome = false;

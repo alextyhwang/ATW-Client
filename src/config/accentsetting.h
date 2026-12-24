@@ -1,6 +1,6 @@
 //
 // The accent shared by the launcher and the game: config/theme.json holds
-// its preset name and whether interface sounds play. It is separate from
+// its preset name, whether interface sounds play and whether a start goes on into Hypixel. It is separate from
 // settings.json because Config::save() rewrites that whole file from memory and
 // would undo a choice made in-game.
 //
@@ -24,6 +24,9 @@ namespace AccentSetting {
     // Interface sounds in the launcher and the game; on unless turned off.
     bool sounds();
     bool saveSounds(bool on);
+    // Space on the loading screen of 1.8.9, as it was left last; off until somebody pressed it.
+    bool joinsHypixel();
+    bool saveJoinsHypixel(bool on);
 }
 
 #endif // ATW_CONFIG_ACCENTSETTING_H
