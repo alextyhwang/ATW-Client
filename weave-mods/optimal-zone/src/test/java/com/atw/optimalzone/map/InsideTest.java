@@ -268,6 +268,17 @@ class InsideTest {
         assertEquals(-2, height(30, 30), "rock");
     }
 
+    @Test void whoWadesSeesTheWaterAndWhoDivesItsGround() {
+        blocks.fill(-9, 30, -9, 9, 40, 9, AIR);
+        blocks.fill(-9, 30, -9, 9, 30, 9, WATER);
+        settleAt(30);
+        shown(30, 0, 0);
+        shown(30, 5, 5);
+        blocks.fill(-9, 31, -9, 9, 36, 9, WATER);
+        ticks(300);
+        shown(29, 5, 5);
+    }
+
     @Test void nothingGivesAwayACaveWithoutAWayAnOreOrAHiddenRoom() {
         blocks.fill(-5, 30, -5, 5, 33, 5, AIR);
         settleAt(30);

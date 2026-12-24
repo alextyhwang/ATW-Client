@@ -93,16 +93,13 @@ final class Slice {
      */
     void begin(Ground ground, int x, int level, int z, int cut) {
         if (!ground.loaded(x, z)) return;
-        int y = Ground.NONE;
-        for (int up : new int[]{0, 1, 2, -1}) {
-            int matter = ground.matter(x, level + up, z);
-            if (matter != Ground.OPEN && matter != Ground.LIQUID) continue;
-            y = level + up;
-            swimming = matter == Ground.LIQUID;
-            break;
-        }
+        // Who wades sees the water. Only who is under it looks through it, to its ground.
+        int y = start(ground, x, level, z, Ground.OPEN);
+        boolean under = y == Ground.NONE;
+        if (under) y = start(ground, x, level, z, Ground.LIQUID);
         // Inside a block, as spectators can be: what is known stays.
         if (y == Ground.NONE) return;
+        swimming = under;
         this.level = level;
         this.cut = Math.max(cut, y);
         lowest = Math.max(ground.bottom(), level - DEEP);
@@ -114,6 +111,11 @@ final class Slice {
         run(ground, x, y, z);
         add(x, z, (byte) (ground.top(x, z) <= runRoof ? SKY : 0));
         ground.release();
+    }
+
+    private static int start(Ground ground, int x, int level, int z, int matter) {
+        for (int y = level; y <= level + 2; y++) if (ground.matter(x, y, z) == matter) return y;
+        return ground.matter(x, level - 1, z) == matter ? level - 1 : Ground.NONE;
     }
 
     void step(Ground ground, long deadline) {
