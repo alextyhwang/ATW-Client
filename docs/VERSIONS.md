@@ -288,6 +288,8 @@ build, so nothing scrambled is written down:
   that function is there). A Lunar in which one of them is not found stops the packaging.
 - `link/LunarMap` leaves that function, reads Lunar's settings through `LunarParts`, and finds the waypoints by the list Lunar's own minimap draws them from.
   Without the patched jar (`atw.map.lunar` is not set) our map has a card and a corner of its own, as before.
+- Lunar's units on the HUD are as large in every window. Size 1 of the map is the size ours always had, which grows with the window (`Minimap.usualPixels`),
+  so it does not cover a small one.
 - `feature/MapScreen` is the pointer on the big map. New and changed waypoints open Lunar's own page for them.
 - The page behind the card is put together in `OptionRows.minimap`: ours by name, Lunar's by id.
 
