@@ -72,7 +72,10 @@ The strip along the bottom of LAUNCH names the Minecraft version and shows its d
 
 - One tile for each big version, its smaller ones as chips below, in the order they came out, oldest first.
 - A tile shows the picture of its version. During the download the picture fills it from left to right.
-- What is not on this computer is gray with an arrow. LAUNCH downloads it and starts the game by itself. A tile picks a version that is here before one that is not.
+- What is not on this computer is gray with an arrow (`FetchButton`). The arrow downloads it at once: on a tile, on a chip and in the strip, where it gets the chosen version. Nothing else changes,
+  neither the chosen version nor what is open. Several clicks queue up. While a version comes or waits, a cross in the same place ends that. The rest of the tile only picks.
+- The arrow's part of the button is at least 32 px in both directions, lights up under the pointer and is reached with Tab after its tile. Two quick clicks count as one.
+- LAUNCH downloads a missing version too, and then starts the game by itself. A tile picks a version that is here before one that is not.
 - The version decides what Mods and Packs show. Minecraft Path and JRE Path belong to 1.8.9 and are disabled for others.
 - A new big version needs a 24 px picture in `res/version-icons` (`scripts/generate_version_icons.py`), its line in `res.qrc` and its name in `src/core/versions/versiongroups.cpp`.
 

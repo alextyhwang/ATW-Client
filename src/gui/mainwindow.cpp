@@ -50,6 +50,7 @@
 #include "widgets/accountplate.h"
 #include "widgets/versionpanel.h"
 #include "widgets/customtabbar.h"
+#include "widgets/fetchbutton.h"
 #include "widgets/customtitlebar.h"
 #include "widgets/launchbutton.h"
 #include "widgets/passage.h"
@@ -125,6 +126,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
     versions = new VersionStore(this);
     lower = new QStackedWidget(pane);
     lower->setObjectName(QStringLiteral("pageStack"));
+    connect(launchButton->fetchButton(), &QAbstractButton::clicked, this, [this]() { launchButton->fetchButton()->act(*versions); });
     QWidget* tabs = new QWidget(lower);
     lower->addWidget(tabs);
     versionPanel = new VersionPanel(versions, lower);
@@ -423,11 +425,12 @@ void MainWindow::tellVersion() {
     const bool loading = state == VersionStore::State::Loading || state == VersionStore::State::Waiting;
     const VersionStore::Progress progress = versions->progress(id);
     const qreal done = progress.total > 0 ? qBound<qreal>(0, qreal(progress.done) / qreal(progress.total), 1) : 0;
-    launchButton->setProgress(loading ? done : -1, loading ? QStringLiteral("%1 %2%").arg(progress.words).arg(int(done * 100)) : QString());
+    launchButton->setProgress(loading ? done : -1, state == VersionStore::State::Waiting ? QStringLiteral("Waiting") : loading ? QStringLiteral("%1 %2%").arg(progress.words).arg(int(done * 100)) : QString());
+    launchButton->fetchButton()->tell(*versions, id);
     QString remark = GameVersions::find(id).classic() ? QStringLiteral("Made for PvP") : GameVersions::updateName(id);
     if (state == VersionStore::State::Missing) {
         const QString size = VersionPanel::size(versions->missingBytes(id));
-        remark = size.isEmpty() ? QStringLiteral("Not downloaded") : size + QStringLiteral(" to download");
+        remark = size.isEmpty() ? QStringLiteral("Not here yet") : size;
     }
     // This one is here, and another is on its way.
     if (state == VersionStore::State::Ready && !coming.isEmpty() && coming != id) {
@@ -436,7 +439,7 @@ void MainWindow::tellVersion() {
     }
     launchButton->setVersion(id, remark);
     frame->setScene(Scenes::file(id, Scenes::Kind::Cover));
-    launchButton->setToolTip(loading ? QStringLiteral("Starts by itself when the download is done") : QString());
+    launchButton->setToolTip(loading && startsWhenHere == id ? QStringLiteral("Starts by itself when the download is done") : QString());
 }
 
 void MainWindow::resetLaunchButtons() {

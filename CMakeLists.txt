@@ -308,6 +308,8 @@ set(ATW_WIDGET_UI_SOURCES
         src/gui/widgets/customtabbar.h
         src/gui/widgets/launchbutton.cpp
         src/gui/widgets/launchbutton.h
+        src/gui/widgets/fetchbutton.cpp
+        src/gui/widgets/fetchbutton.h
         src/gui/widgets/versionpanel.cpp
         src/gui/widgets/versionpanel.h
         src/gui/widgets/pixelslider.cpp

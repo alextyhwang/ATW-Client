@@ -87,11 +87,14 @@ inline void minecraft() {
     put(folder + "/launcher_profiles.json", "{\"profiles\": {}}");
 }
 
-// Before the first look at the catalog.
-inline void make() {
+// Before the first look at the catalog. small: with a big version that has smaller ones.
+inline void make(bool small = false) {
     const QStringList speed{"sodium", "lithium", "immediatelyfast", "entityculling", "ferritecore", "modernfix", "iris", "continuity", "entity_texture_features"};
     QJsonArray versions;
-    const QList<QPair<QString, int>> all{{"26.4.1", 90}, {"26.3", 85}, {"26.2", 84}, {"26.1.2", 80}, {"1.21.11", 75}, {"1.20.6", 32}, {"1.19.4", 13}, {"1.18.2", 8}, {"1.17.1", 7}, {"1.16.5", 6}};
+    QList<QPair<QString, int>> all{{"26.4.1", 90}, {"26.3", 85}, {"26.2", 84}, {"26.1.2", 80}, {"1.21.11", 75}, {"1.20.6", 32}, {"1.19.4", 13}, {"1.18.2", 8}, {"1.17.1", 7}, {"1.16.5", 6}};
+    if (small)
+        for (const auto& each : {QPair<QString, int>{"1.21", 34}, {"1.21.1", 34}, {"1.21.3", 42}, {"1.21.4", 46}, {"1.21.8", 64}, {"1.21.10", 69}})
+            all.insert(5, each);
     for (const auto& each : all)
         versions.append(version(each.first, each.second, speed));
     put("versions/catalog.json", QJsonDocument(QJsonObject{{"classic", QJsonObject{{"pin", "made up"}}}, {"versions", versions}}).toJson());

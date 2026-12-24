@@ -25,6 +25,7 @@
 #include "gui/pages/packpreview.h"
 #include "gui/style/atwtheme.h"
 #include "gui/widgets/launchbutton.h"
+#include "gui/widgets/fetchbutton.h"
 #include "core/look/lookclient.h"
 #include "gui/widgets/crown.h"
 #include "gui/widgets/looktiles.h"
@@ -403,6 +404,103 @@ static void looks(const QString& out) {
 }
 
 static const char* const kWeave = "data/home/.weave/mods/";
+// The arrows get a version at once, without picking it and one after the other, and end a download again. OUT gets pictures.
+static void fetch(const QString& out) {
+    ready();
+    MadeUpStore::size = 1000;
+    MainWindow window;
+    window.show();
+    window.resize(608, 1050);       // nothing is scrolled away
+    rest(300);
+    const auto find = [&](const QString& name) -> QAbstractButton* {
+        for (QAbstractButton* button : window.findChildren<QAbstractButton*>())
+            if (button->isVisible() && (button->accessibleName() == name || button->text() == name || button->objectName() == name))
+                return button;
+        return nullptr;
+    };
+    const auto mouse = [](QAbstractButton* button, QEvent::Type type) {
+        const QPointF at = button->rect().center();
+        QMouseEvent event(type, at, button->mapToGlobal(at), Qt::LeftButton, type == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(button, &event);
+    };
+    const auto click = [&](const QString& name) {
+        QAbstractButton* button = find(name);
+        if (!button)
+            QTextStream(stdout) << "There is no button " << name << Qt::endl;
+        CHECK(button);
+        if (!button)
+            return;
+        // The pointer meets the arrow and nothing above it.
+        CHECK(window.childAt(button->mapTo(&window, button->rect().center())) == button);
+        mouse(button, QEvent::MouseButtonPress);
+        mouse(button, QEvent::MouseButtonRelease);
+        rest(30);
+    };
+    const auto picture = [&](const QString& name) {
+        if (out.isEmpty())
+            return;
+        rest(600);
+        QImage image(window.size() * window.devicePixelRatioF(), QImage::Format_RGB32);
+        image.setDevicePixelRatio(window.devicePixelRatioF());
+        image.fill(QColor(0x1a, 0x1c, 0x22));
+        QPainter painter(&image);
+        window.render(&painter);
+        painter.end();
+        image.save(out + "/fetch-" + name + ".png");
+    };
+    const auto queue = [](const QStringList& wanted) { return MadeUpStore::queue == wanted; };
+
+    find("versionStrip")->click();
+    rest(300);
+    for (FetchButton* each : window.findChildren<FetchButton*>())
+        if (each->isVisible())
+            CHECK(each->width() >= 32 && each->height() >= 32);
+    CHECK(!find("Download Minecraft 1.8.9"));
+    picture("panel");
+    click("Download Minecraft 26.3");
+    CHECK(queue({"26.3"}) && startsWith() == "1.8.9" && find("Done"));
+    click("Download Minecraft 26.4.1");
+    CHECK(queue({"26.3", "26.4.1"}));
+    MadeUpStore::megabytesPerSecond = 2000;
+    rest(250);
+    MadeUpStore::megabytesPerSecond = 0;
+    CHECK(queue({"26.3", "26.4.1"}));
+    picture("coming");
+    // One that waits leaves the row, the running one stops.
+    click("Stop downloading Minecraft 26.4.1");
+    CHECK(queue({"26.3"}));
+    click("Stop downloading Minecraft 26.3");
+    CHECK(queue({}));
+    // Two quick clicks are one.
+    QAbstractButton* twice = find("Download Minecraft 26.3");
+    CHECK(twice);
+    if (twice)
+        for (const QEvent::Type type : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease, QEvent::MouseButtonDblClick, QEvent::MouseButtonRelease})
+            mouse(twice, type);
+    CHECK(queue({"26.3"}));
+    // The rest of the tile picks, and its smaller versions have arrows too.
+    click("Minecraft 1.21, Mounts of Mayhem");
+    CHECK(startsWith() == "1.21.11" && queue({"26.3"}));
+    click("Download Minecraft 1.21.4");
+    CHECK(startsWith() == "1.21.11" && queue({"26.3", "1.21.4"}));
+    picture("chips");
+    // The strip gets the chosen one without starting it.
+    click("Done");
+    picture("strip");
+    LaunchButton* button = launch(window);
+    const QString version = "1.21.11";
+    CHECK(button->fetchButton()->isVisible());
+    mouse(button->fetchButton(), QEvent::MouseButtonPress);
+    mouse(button->fetchButton(), QEvent::MouseButtonRelease);
+    CHECK(queue({"26.3", "1.21.4", version}));
+    picture("strip-waiting");
+    MadeUpStore::megabytesPerSecond = 9000;
+    CHECK(until([&]() { return MadeUpStore::here.contains(version); }));
+    rest(300);
+    CHECK(button->mode() == LaunchButton::Mode::Launch && !button->fetchButton()->isVisible());
+    CHECK(MadeUpStore::here.contains("26.3") && MadeUpStore::here.contains("1.21.4"));
+}
+
 
 static void weave(const QByteArray& file, const QByteArray& id, const QByteArray& name) {
     Package::put(kWeave + QString::fromLatin1(file), Package::jar("weave.mod.json", "{\"modId\": \"" + id + "\", \"name\": \"" + name + "\"}"));
@@ -696,7 +794,7 @@ int main(int argc, char* argv[]) {
     MadeUpShop shop;
     qputenv("ATW_PACKS_TEST", shop.address.toUtf8());
     const QString part = QString::fromLocal8Bit(argv[1]);
-    Package::make();
+    Package::make(part == QLatin1String("fetch"));
     MadeUpStore::megabytesPerSecond = 0;
     AtwTheme::installApplicationTheme(app);
     if (part == QLatin1String("packs"))
@@ -718,6 +816,8 @@ int main(int argc, char* argv[]) {
     else if (part == QLatin1String("looks"))
         looks(QString::fromLocal8Bit(argc > 2 ? argv[2] : ""));
     else if (part == QLatin1String("settings"))
+    else if (part == QLatin1String("fetch"))
+        fetch(QString::fromLocal8Bit(argc > 2 ? argv[2] : ""));
         settings();
     else if (part == QLatin1String("tiles"))
         tiles();
