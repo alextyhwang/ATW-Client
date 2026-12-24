@@ -114,6 +114,8 @@ public final class ModsWindow {
     }
 
     private static boolean clicked(int button) {
+        // A click beside the search ends the typing; one on it begins it again.
+        SEARCH.focus(false);
         boolean used = Page.press(button) || OptionsPage.press(button);
         if (settings()) SettingsPage.clicked();
         return used;
