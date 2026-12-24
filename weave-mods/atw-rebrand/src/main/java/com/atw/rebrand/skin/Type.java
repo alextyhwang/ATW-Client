@@ -37,18 +37,19 @@ final class Type {
     static boolean canDraw(String text) { return FONT != null && !text.isEmpty() && FONT.canDisplayUpTo(text) < 0; }
 
     /**
-     * The four sizes there are, in design pixels: small words such as descriptions and buttons, a row with its values, a title, and the name on
-     * a large picture. {@link #of} takes whatever a page asks for to the nearest of them, so that a list cannot have two.
+     * The sizes there are, in design pixels: small words such as descriptions and buttons, a row with its values, the bar with the search and the
+     * tabs above it, a title, and the name on a large picture. {@link #of} takes whatever a page asks for to the nearest of them, so that a list
+     * cannot have two. A bar is as large as a row, or one step smaller where its words would get in each other's way.
      */
-    static final float NOTE = 17, ROW = 21, TITLE = 24, HEAD = 28;
+    static final float NOTE = 17, ROW = 20, BAR = 21, TITLE = 24, HEAD = 28;
     /** Letters are never smaller than this, in real pixels: at 8 the face has one pixel for a stem and nobody can read it. */
     static final int LEAST = 16;
 
-    static float step(float design) { return design < 19.5f ? NOTE : design < 23 ? ROW : design < 26 ? TITLE : HEAD; }
+    static float step(float design) { return design < 19.5f ? NOTE : design == BAR ? BAR : design < 23 ? ROW : design < 26 ? TITLE : HEAD; }
 
     /** The real pixels for a size of the design in this window. */
     static float of(float design) {
-        float step = step(design), size = size(step * Paint.s), most = (step == NOTE ? 18.1f : step == ROW ? 25 : step * 1.17f) * Paint.s;
+        float step = step(design), size = size((step == ROW ? BAR : step) * Paint.s), most = (step == NOTE ? 18.1f : step == ROW ? 25 : step == BAR ? 23 : step * 1.17f) * Paint.s;
         // Rounded up, words would need more room than the design has for them.
         return size > most && size > LEAST ? size - 8 : size;
     }

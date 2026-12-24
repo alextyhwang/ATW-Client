@@ -109,8 +109,8 @@ class RowsTest {
         for (float[] window : WINDOWS) {
             Paint.pretended = window;
             Paint.roomy(true);
-            float size = Type.together(Type.ROW, 105 * Paint.s, tabs);
-            for (String tab : tabs) assertTrue(Type.width(tab, size) <= 105 * Paint.s, tab + " at " + window[0]);
+            float size = Type.together(Type.BAR, 90 * Paint.s, tabs);
+            for (String tab : tabs) assertTrue(Type.width(tab, size) <= 100 * Paint.s, tab + " at " + window[0]);
         }
     }
 

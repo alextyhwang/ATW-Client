@@ -162,7 +162,7 @@ public final class ModsWindow {
         float room = 230 * s;
         Wordmark.draw("ATW CLIENT", Paint.x(LEFT) + Wordmark.width("ATW CLIENT", room) / 2f, Paint.y(124.5f) - Wordmark.height("ATW CLIENT", room) / 2, room);
         int tab = tab();
-        float letters = Type.together(Type.ROW, 105 * s, TABS);
+        float letters = Type.together(Type.BAR, 90 * s, TABS);
         for (int i = 0; i < TABS.length; i++) {
             int chosen = i;
             Page.lettered(TABS[i], 447 + 123 * i, 98, 113, 50, Surface.Size.NORMAL, letters, i == tab, TABS[i], button -> choose(chosen));

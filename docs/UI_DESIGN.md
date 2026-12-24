@@ -156,7 +156,8 @@ before switching it on: servers that forbid it, what it needs, where it works.
 The window is short of height, so a page has one bar of 48 (`ModsWindow.BAR`) and its list goes down to the end of the window; there is no line below it.
 Setting rows are 57 high.
 
-**Letters have four sizes** (`Type`): `NOTE` 17 for descriptions, hints and small buttons, `ROW` 21 for rows, values, tabs and the search, `TITLE` 24, `HEAD` 28.
+**Letters have few sizes** (`Type`): `NOTE` 17 for descriptions, hints and small buttons, `ROW` 20 for rows and their values, `BAR` 21 for the search, the words
+beside it and the tabs (as large as a row, or a step smaller where they would crowd each other), `TITLE` 24, `HEAD` 28.
 Whatever size a page asks for goes to the nearest of them. On the screen they grow by 8 real pixels at a time, because the face has eight steps, and are never
 smaller than 16. 1.8.9 on a Mac draws one pixel for each point, and its window is the screen less 80 points, such as 1200 x 675: that is the size to test, not only the
 large picture of the newer versions (two pixels for a point). Below 1440 x 810 the window with the tabs also takes the margin around it (`Paint.scale`),

@@ -205,7 +205,7 @@ final class Page {
 
     /** The word buttons on the right of the dark bar. They are laid out from their right end, closer together where the search would be in their way. */
     static void filters(List<String> names, int selected, float right, Action choose) {
-        float x = right, words = 0, room = 765, type = Type.ROW;
+        float x = right, words = 0, room = 765, type = Type.BAR;
         for (String name : names) words += width(name, type);
         if (words + 20 * names.size() > room) {
             type = Type.NOTE;

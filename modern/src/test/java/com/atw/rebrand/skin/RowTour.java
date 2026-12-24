@@ -51,6 +51,12 @@ public final class RowTour {
         return "rows/cut " + said + "WRONG " + wrong.size() + " " + wrong.stream().limit(25).toList();
     }
 
+    /** For pictures: "menu", "options" for the screen Esc opens in a world, or the number of a tab, wherever the game is. */
+    public static void show(String what) {
+        com.atw.modern.game.Mc.open(what.equals("menu") ? new MainMenu() : what.equals("options") ? new PauseMenu() : null);
+        if (Character.isDigit(what.charAt(0))) ModsWindow.open(new MainMenu(), Integer.parseInt(what));
+    }
+
     private static void each(Set<String> wrong) {
         for (String group : SettingsPage.groups()) for (OptionRows.Row row : SettingsPage.of(group)) one(group, row, wrong);
         for (ModList.Mod mod : ModList.ALL) for (OptionRows.Row row : OptionRows.own(mod)) one(mod.name, row, wrong);

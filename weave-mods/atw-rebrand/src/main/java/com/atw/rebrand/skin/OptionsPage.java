@@ -159,7 +159,7 @@ public final class OptionsPage {
             if (Lunar.is(component, SWITCH_OPTION) || Lunar.is(component, CHECK_OPTION) || Lunar.is(component, SMALL_CHECK_OPTION)) return Kind.SWITCH;
             if (Lunar.is(component, SLIDER_OPTION)) return Kind.SLIDER;
             if (Lunar.is(component, CHOICE_OPTION) || Lunar.is(component, SHORT_CHOICE_OPTION) || Lunar.is(component, LIST_OPTION)) return Kind.CHOICE;
-            if (component.getClass() == Lunar.type(component, COLOR_OPTION)) return Kind.COLOR;
+            if (component.getClass() == Lunar.type(component, COLOR_OPTION) || Lunar.is(component, APPLY_ALL_COLOR)) return Kind.COLOR;
             if (Lunar.is(component, KEY_OPTION) || Lunar.is(component, SHORTCUT_OPTION)) return Kind.KEY;
             return Kind.OWN;
         });
@@ -306,20 +306,22 @@ public final class OptionsPage {
             Object menu = ModsPage.menuSettings();
             if (option(component) == Lunar.call(menu, MENU_COMPACT)) Lunar.call(menu, SAVE);
         }), on = on(component);
-        float end = applies(component) ? Columns.BEFORE_APPLY : RIGHT;
+        float end = end(component);
         if (applies(component)) apply(component, y);
         title(row.text, left, y, end - Columns.SWITCH);
         Columns.toggle(end, y, on, Surface.hover(key(component), on), hovered);
     }
 
     /** Lunar has a few settings whose value goes to all mods at the press of a button, which is a part of the row. */
-    private static boolean applies(Object component) { return Lunar.is(component, APPLY_ALL_SWITCH) || Lunar.is(component, APPLY_ALL_SLIDER); }
+    private static boolean applies(Object component) { return Lunar.is(component, APPLY_ALL_SWITCH) || Lunar.is(component, APPLY_ALL_SLIDER) || Lunar.is(component, APPLY_ALL_COLOR); }
+
+    private static float end(Object component) { return applies(component) ? Columns.BEFORE_APPLY : RIGHT; }
 
     private static Object applied;
     private static long appliedAt;
 
     private static void apply(Object component, float y) {
-        Object set = Lunar.get(component, Lunar.is(component, APPLY_ALL_SWITCH) ? APPLY_SWITCH_ACTION : APPLY_SLIDER_ACTION);
+        Object set = Lunar.get(component, Lunar.is(component, APPLY_ALL_SWITCH) ? APPLY_SWITCH_ACTION : Lunar.is(component, APPLY_ALL_SLIDER) ? APPLY_SLIDER_ACTION : APPLY_COLOR_ACTION);
         boolean done = applied == component && System.nanoTime() - appliedAt < 1_500_000_000L;
         Columns.apply(done ? "Done" : "Apply", y, set, button -> {
             Lunar.call(set, "accept", 0f, 0f, button);
@@ -377,7 +379,7 @@ public final class OptionsPage {
         float cell = ModsWindow.cell(), x = Page.mouseX / cell, my = Page.mouseY / cell;
         boolean applies = applies(component), typing = Lunar.<Boolean>call(field, "isActive");
         String words = Lunar.call(option(component), "getValueAsString");
-        float end = applies ? Columns.BEFORE_APPLY : RIGHT, before = begun(component), begin = pressed == component && before > 0 ? before : Columns.slider(key(component), row.text, left, words, end), value = begin - 24;
+        float end = end(component), before = begun(component), begin = pressed == component && before > 0 ? before : Columns.slider(key(component), row.text, left, words, end), value = begin - 24;
         BEGINS.put(component, begin);
         // Lunar leaves room for its reset button at the end; here that sits in front of the value. Beside its own button it moves the rest by 24 of its units and makes it 104 shorter.
         float from = value - 176, width = end + 32 - from;
@@ -483,37 +485,50 @@ public final class OptionsPage {
     private static void color(Row row, float left, float y, boolean visible, boolean hovered, Object matrix) {
         Object component = row.component, option = option(component), field = Lunar.part(component, VALUE_FIELD, 0);
         boolean typing = Lunar.<Boolean>call(field, "isActive"), open = Lunar.<Boolean>call(component, "isExtended");
+        boolean applies = applies(component);
+        float end = end(component);
+        int back = row.depth == 0 ? 0xFF343435 : 0xFF2E2E30;
         if (open || typing) {
             own(row, left, y, visible, hovered, matrix);
-            if (!visible || typing) return;
-            Page.rect(left, y, ModsWindow.LEFT + ModsWindow.WIDTH - left, 48, row.depth == 0 ? 0xFF343435 : 0xFF2E2E30);
-        } else place(component, left + 20, y + 14.5f, RIGHT - left - 20);
+            if (!visible) return;
+            if (applies) {
+                // Over Lunar's own button.
+                Page.rect(end + 4, y, ModsWindow.LEFT + ModsWindow.WIDTH - end - 4, 48, back);
+                apply(component, y);
+            }
+            if (typing) return;
+            Page.rect(left, y, (applies ? end : ModsWindow.LEFT + ModsWindow.WIDTH) - left, 48, back);
+        } else placeColor(component, left, y);
         if (!visible) return;
         float wide = Lunar.width(component);
-        boolean lit = Page.area(left, y, ModsWindow.LEFT + ModsWindow.WIDTH - left, 60, button -> press(component, 5, 5, button));
+        boolean lit = Page.area(left, y, (applies ? end : ModsWindow.LEFT + ModsWindow.WIDTH) - left, 60, button -> press(component, 5, 5, button));
         int value = Lunar.<Integer>call(option, "get");
         boolean saved = false;
         for (Object favorite : Lunar.<List<Object>>get(component, COLOR_FAVORITES)) saved |= Lunar.<Boolean>call(Lunar.<Object>get(favorite, FAVORITE_COLOR), SAME_COLOR, option);
         String code = String.format("#%08X", value);
-        float text = 1123 - Page.width(code, Type.ROW);
+        float text = end - 104 - Page.width(code, Type.ROW);
         title(row.text, left, y, text - 40);
         Page.rect(text - 40, y + 14.5f, 28, 28, 0xFF19191D);
         Page.rect(text - 37, y + 17.5f, 22, 22, 0xFF000000 | value);
         boolean overCode = Page.area(text - 8, y + 8, Page.width(code, Type.ROW) + 16, 41, button -> press(component, wide - 40, 5, button));
         Page.line(code, text, y + ROW / 2, Type.ROW, overCode ? Surface.LIT : Surface.TEXT);
         if (overCode) Page.tip("Type a color");
-        glyph(open ? Icon.UP : Icon.DOWN, 1209, y + 21.5f, 16, lit);
-        boolean overStar = Page.area(1135, y + 8, 34, 41, button -> press(component, wide - 15, 5, button));
+        glyph(open ? Icon.UP : Icon.DOWN, end - 18, y + 21.5f, 16, lit);
+        boolean overStar = Page.area(end - 92, y + 8, 34, 41, button -> press(component, wide - 15, 5, button));
         if (overStar) Page.tip(saved ? "Remove from saved colors" : "Save this color");
         Paint.begin();
-        Icon.STAR.draw(Paint.x(1143), Paint.y(y + 20), 17 * Paint.s, saved ? 0xFFFFC94D : overStar ? Surface.LIT : Surface.OFF, true);
+        Icon.STAR.draw(Paint.x(end - 84), Paint.y(y + 20), 17 * Paint.s, saved ? 0xFFFFC94D : overStar ? Surface.LIT : Surface.OFF, true);
         Paint.end();
-        if (!Lunar.<Boolean>call(option, "isDefault")) Page.icon(Icon.RESET, 1167, y + 8, 38, 16, "Reset to default", button -> press(component, wide - 5, 5, button));
+        if (applies && !open) apply(component, y);
+        if (!Lunar.<Boolean>call(option, "isDefault")) Page.icon(Icon.RESET, end - 60, y + 8, 38, 16, "Reset to default", button -> press(component, wide - 5, 5, button));
     }
+
+    /** Beside its own button Lunar makes the rest 80 of its units shorter. */
+    private static void placeColor(Object component, float left, float y) { place(component, left + 20, y + 14.5f, end(component) - left - 20 + (applies(component) ? 160 : 0)); }
 
     private static void own(Row row, float left, float y, boolean visible, boolean hovered, Object matrix) {
         Object component = row.component;
-        place(component, left + 20, y + 14.5f, RIGHT - left - 20);
+        placeColor(component, left, y);
         if (!visible) return;
         float cell = ModsWindow.cell(), x = Page.mouseX / cell, my = Page.mouseY / cell;
         Page.area(left, y, ModsWindow.LEFT + ModsWindow.WIDTH - left, row.height, button -> { Lunar.call(component, PRESS, x, my, button); pressed = component; });

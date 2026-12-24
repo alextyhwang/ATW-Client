@@ -267,7 +267,7 @@ final class SettingsPage {
         }));
     }
 
-    private static void jump(String heading) {
+    static void jump(String heading) {
         List<GameRow> rows = rows(made(group, ModsWindow.content()), "");
         float y = 0, total = 4 - OptionsPage.GAP, to = 0;
         for (GameRow row : rows) {

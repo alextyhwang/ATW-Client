@@ -286,10 +286,17 @@ public final class Driver implements Runnable {
             //#endif
             case "advancements": Mc.open(new net.minecraft.client.gui.screens.advancements.AdvancementsScreen(me.connection.getAdvancements())); break;
             case "ride": me.sendOpenInventory(); break;
-            //#if MC >= 260300
+            //#if MC >= 12111
             case "snap":
-                // The game's own picture: programs outside often see a Vulkan window black.
-                net.minecraft.client.Screenshot.grab(Mc.mc().gameDirectory, Mc.mc().gameRenderer.mainRenderTarget(), said -> say("snap " + said.getString()));
+                // snap [NAME]: the game's own picture. Programs outside often see a Vulkan window black, and no more of a window than the screen has room for.
+                if (!with.isEmpty()) new java.io.File(Mc.mc().gameDirectory, "screenshots/" + with + ".png").delete();
+                net.minecraft.client.Screenshot.grab(Mc.mc().gameDirectory, with.isEmpty() ? null : with + ".png",
+                        //#if MC >= 260300
+                        Mc.mc().gameRenderer.mainRenderTarget(),
+                        //#else
+                        Mc.mc().getMainRenderTarget(),
+                        //#endif
+                        1, said -> say("snap " + said.getString()));
                 break;
             //#endif
             case "picture": {
@@ -368,6 +375,7 @@ public final class Driver implements Runnable {
             case "default": Pages.reset(with); break;
             case "use": say("use " + with + " " + Pages.use(with)); break;
             case "cards": say("cards " + Pages.cards(with)); break;
+            case "atw": com.atw.rebrand.skin.RowTour.show(with); break;
             case "rows": say("rows " + (with.equals("ask") ? com.atw.rebrand.skin.RowTour.ask() : com.atw.rebrand.skin.RowTour.all(with.isEmpty() ? "0" : with))); break;
             case "size": Pages.window((int) number(with, 0, 1920), (int) number(with, 1, 1080)); break;
             case "scale": Pages.scale(Integer.parseInt(with)); break;

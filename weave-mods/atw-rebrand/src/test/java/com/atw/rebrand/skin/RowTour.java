@@ -13,6 +13,7 @@ import java.util.TreeSet;
 public final class RowTour {
     private RowTour() {}
 
+    private static final Set<String> OWN = new TreeSet<>();
     private static int rows, cut;
 
     private static void check(String where, String name, float left, Runnable drawing, Set<String> wrong) {
@@ -44,12 +45,12 @@ public final class RowTour {
             Paint.marks = null;
             Paint.roomy(false);
         }
-        return "rows/cut " + said + "WRONG " + wrong.size() + " " + wrong.stream().limit(25).toList();
+        return "rows/cut " + said + "LUNAR " + OWN + " WRONG " + wrong.size() + " " + wrong.stream().limit(25).toList();
     }
 
     private static void lunar(String where, OptionsPage.Row row, Set<String> wrong) {
         // Lunar draws these itself.
-        if (row.kind() == OptionsPage.Kind.OWN) return;
+        if (row.kind() == OptionsPage.Kind.OWN) { OWN.add(where + "/" + row.text()); return; }
         float left = ModSide.START + 24 * row.depth();
         check(where, row.text(), left + (row.kind() == OptionsPage.Kind.FOLD ? 0 : Columns.LEFT), () -> OptionsPage.row(row, 300, true, null), wrong);
     }
@@ -66,6 +67,21 @@ public final class RowTour {
             Lunar.bounds(options, 0, 0, 500, 300);
             for (OptionsPage.Row row : OptionsPage.rows(Lunar.<List<Object>>get(options, PAGE_OPTIONS), "")) lunar(ModsPage.id(Lunar.call(mod, MOD_DETAILS)), row, wrong);
         }
+    }
+
+    /** For pictures: moves the list of the open group to its heading of that number. */
+    public static String part(String group, String number) {
+        int left = Integer.parseInt(number);
+        for (GameRow row : SettingsPage.made(group, ModsWindow.content())) if (row.kind == GameRow.Kind.HEADING && left-- == 0) { SettingsPage.jump(row.name); return row.name; }
+        return "none";
+    }
+
+    /** For pictures: opens the page of the mod of that number in Lunar's list. */
+    public static String mod(String number) {
+        Object window = ModsWindow.window(), mod = Lunar.call(Lunar.<List<Object>>get(Lunar.get(window, WINDOW_MODS), PAGE_CARDS).get(Integer.parseInt(number)), "getValue");
+        ModsWindow.show(Lunar.create(Lunar.type(window, MOD_PAGE), window, mod), 0);
+        OptionsPage.reset();
+        return ModsPage.id(Lunar.call(mod, MOD_DETAILS));
     }
 
     private static final java.util.Map<Object, Object> PAGES = new java.util.HashMap<>();
