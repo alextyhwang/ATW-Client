@@ -1,12 +1,14 @@
 //
-// The film on Windows: Media Foundation decodes on the graphics card, its video processor scales, and one small shader blends
-// neighbouring pictures and lays title and bar on top. The flight has any speed and the monitor any rate, so nearly every picture on
-// screen lies between two of the film; showing the nearest one instead would stutter. Every system library is loaded when needed: "N" editions of Windows have no Media
-// Foundation, and the launcher must start there too.
+// The film on Windows. It is H.265, half the size of H.264, which Windows itself often cannot play. Nearly every graphics card since
+// 2015 can, so its decoder is used directly: pack.py has written down what it has to know about each picture, and this only hands that on.
+// The card's video processor scales, and one small shader blends neighbouring pictures and lays title and bar on top. The flight has any
+// speed and the monitor any rate, so nearly every picture on screen lies between two of the film; showing the nearest one would stutter.
 //
 
 #include "film.h"
 
+#include <QCryptographicHash>
+#include <QFile>
 #include <QRect>
 
 #include <atomic>
@@ -14,6 +16,7 @@
 #include <cmath>
 #include <condition_variable>
 #include <deque>
+#include <map>
 #include <mutex>
 #include <thread>
 #include <vector>
@@ -26,15 +29,11 @@
 #include <d3d11.h>
 #include <d3dcompiler.h>
 #include <dxgi1_2.h>
-#include <mfapi.h>
-#include <mfidl.h>
-#include <mferror.h>
-#include <mfreadwrite.h>
+#include <dxva.h>
 
 namespace {
-// Missing in this compiler's headers.
-const GUID kHardware = {0xa634a91c, 0x822b, 0x41b9, {0xa4, 0x94, 0x4d, 0xe4, 0x64, 0x36, 0x12, 0xb0}};    // MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS
-const GUID kNoGuid = {};
+// Missing in this compiler's headers: D3D11_DECODER_PROFILE_HEVC_VLD_MAIN.
+const GUID kProfile = {0x5b11d51b, 0x2f4c, 0x4452, {0xbc, 0xc3, 0x09, 0xf2, 0xa1, 0x16, 0x0c, 0xc0}};
 
 template <class T> class Ref {      // a COM pointer
 public:
@@ -56,20 +55,12 @@ private:
 struct Library {
     HRESULT(WINAPI* device)(IDXGIAdapter*, D3D_DRIVER_TYPE, HMODULE, UINT, const D3D_FEATURE_LEVEL*, UINT, UINT, ID3D11Device**, D3D_FEATURE_LEVEL*, ID3D11DeviceContext**) = nullptr;
     HRESULT(WINAPI* compile)(LPCVOID, SIZE_T, LPCSTR, const D3D_SHADER_MACRO*, ID3DInclude*, LPCSTR, LPCSTR, UINT, UINT, ID3DBlob**, ID3DBlob**) = nullptr;
-    HRESULT(WINAPI* startup)(ULONG, DWORD) = nullptr;
-    HRESULT(WINAPI* shutdown)() = nullptr;
-    HRESULT(WINAPI* manager)(UINT*, IMFDXGIDeviceManager**) = nullptr;
-    HRESULT(WINAPI* attributes)(IMFAttributes**, UINT32) = nullptr;
-    HRESULT(WINAPI* type)(IMFMediaType**) = nullptr;
-    HRESULT(WINAPI* reader)(LPCWSTR, IMFAttributes*, IMFSourceReader**) = nullptr;
 
     bool load() {
         auto from = [](const wchar_t* name) { return LoadLibraryExW(name, nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32); };
         auto get = [](HMODULE module, const char* name, auto& to) { to = module ? reinterpret_cast<std::remove_reference_t<decltype(to)>>(reinterpret_cast<void*>(GetProcAddress(module, name))) : nullptr; return to != nullptr; };
-        const HMODULE d3d = from(L"d3d11.dll"), shaders = from(L"d3dcompiler_47.dll"), platform = from(L"mfplat.dll"), read = from(L"mfreadwrite.dll");
-        return get(d3d, "D3D11CreateDevice", device) && get(shaders, "D3DCompile", compile) && get(platform, "MFStartup", startup) && get(platform, "MFShutdown", shutdown)
-            && get(platform, "MFCreateDXGIDeviceManager", manager) && get(platform, "MFCreateAttributes", attributes) && get(platform, "MFCreateMediaType", type)
-            && get(read, "MFCreateSourceReaderFromURL", reader);
+        const HMODULE d3d = from(L"d3d11.dll"), shaders = from(L"d3dcompiler_47.dll");
+        return get(d3d, "D3D11CreateDevice", device) && get(shaders, "D3DCompile", compile);
     }
 };
 
@@ -82,11 +73,53 @@ Point across(uint id : SV_VertexID) { Point p; p.uv = float2(id & 1, id >> 1); p
 float4 colors(Point p) : SV_Target { return image.Sample(smooth, p.uv) * look.x; }
 )";
 
-constexpr UINT kVideo = UINT(MF_SOURCE_READER_FIRST_VIDEO_STREAM);
 constexpr size_t kAhead = 24;       // pictures waiting, 0.4 s: Java keeps the processor from the reader now and then
 constexpr size_t kReady = 8;        // and as many where it may go on later
 
 struct Picture { double at; Ref<ID3D11Texture2D> texture; };
+
+// A file of pack.py, read once and used by every reader.
+#pragma pack(push, 1)
+struct Head { char name[8]; quint16 width, height, rate, places; quint32 count, check; char print[16]; quint32 table; };
+struct Entry { quint32 at, size, number; DXVA_PicParams_HEVC about; };      // in decoding order; number as shown
+#pragma pack(pop)
+static_assert(sizeof(DXVA_PicParams_HEVC) == 232 && sizeof(Entry) == 244 && sizeof(DXVA_Slice_HEVC_Short) == 10, "as pack.py writes them");
+
+struct Reel {
+    QByteArray all, table;
+    Head head{};
+    const char* data = nullptr;
+    const Entry* entry(quint32 i) const { return reinterpret_cast<const Entry*>(table.constData()) + i; }
+
+    bool load(const QString& path) {
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly))
+            return false;
+        all = file.readAll();
+        if (size_t(all.size()) < sizeof head)
+            return false;
+        memcpy(&head, all.constData(), sizeof head);
+        if (memcmp(head.name, "ATWFILM1", 8) || head.table > quint32(all.size()) - sizeof head || !head.width || !head.height || !head.rate || !head.places || head.places > 16)
+            return false;
+        table = qUncompress(reinterpret_cast<const uchar*>(all.constData()) + sizeof head, int(head.table));
+        data = all.constData() + sizeof head + head.table;
+        const quint64 size = quint64(all.constData() + all.size() - data);
+        if (!head.count || quint64(table.size()) != head.count * sizeof(Entry))
+            return false;
+        for (quint32 i = 0; i < head.count; ++i)
+            if (quint64(entry(i)->at) + entry(i)->size > size || entry(i)->number >= head.count || entry(i)->about.CurrPic.Index7Bits >= head.places)
+                return false;
+        return true;
+    }
+    // Where to begin decoding for a place in the film: the last picture before it that needs no other.
+    quint32 before(quint32 number) const {
+        quint32 found = 0;
+        for (quint32 i = 0; i < head.count; ++i)
+            if (entry(i)->about.IdrPicFlag && entry(i)->number <= number)
+                found = i;
+        return found;
+    }
+};
 
 double now() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 }
@@ -114,7 +147,8 @@ struct Film::Player {
     Ref<ID3D11VideoProcessorEnumerator> kinds;
     Ref<ID3D11VideoProcessor> processor;
     Ref<IDXGISwapChain1> chain;
-    Ref<IMFDXGIDeviceManager> manager;
+    Ref<ID3D10Multithread> threads;
+    std::shared_ptr<const Reel> reel;
     Ref<ID3D11VertexShader> vertex;
     Ref<ID3D11PixelShader> pixel;
     Ref<ID3D11SamplerState> sampler;
@@ -127,8 +161,11 @@ struct Film::Player {
 
     // One place in the file that is being read, by a thread of its own: reading takes longer now and then, drawing must not.
     struct Tape {
-        Ref<IMFSourceReader> reader;
-        double from = 0;
+        Ref<ID3D11VideoDecoder> decoder;
+        Ref<ID3D11Texture2D> places;     // the pictures others lean on
+        std::vector<Ref<ID3D11VideoDecoderOutputView>> views;
+        quint32 at = 0, show = 0;       // the next one to decode, and to show
+        std::map<quint32, Ref<ID3D11Texture2D>> early;      // decoded before their turn
         size_t ahead = kReady;
         std::vector<Ref<ID3D11Texture2D>> spare;
         std::mutex lock;
@@ -163,16 +200,16 @@ struct Film::Player {
 
     bool start() {
         if (!api.load())
-            return say("this Windows has no Media Foundation");
+            return say("no Direct3D 11");
         const D3D_FEATURE_LEVEL levels[] = {D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_1, D3D_FEATURE_LEVEL_10_0};
         HRESULT r = api.device(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, D3D11_CREATE_DEVICE_VIDEO_SUPPORT | D3D11_CREATE_DEVICE_BGRA_SUPPORT, levels, 3, D3D11_SDK_VERSION, device.put(), nullptr, context.put());
         if (FAILED(r))
             return say("no graphics driver with video", r);
         if (FAILED(device->QueryInterface(IID_ID3D11VideoDevice, videoDevice.any())) || FAILED(context->QueryInterface(IID_ID3D11VideoContext, videoContext.any())))
             return say("no video device");
-        Ref<ID3D10Multithread> threads;     // Media Foundation decodes in threads of its own
-        if (SUCCEEDED(device->QueryInterface(IID_ID3D10Multithread, threads.any())))
-            threads->SetMultithreadProtected(TRUE);
+        if (FAILED(device->QueryInterface(IID_ID3D10Multithread, threads.any())))
+            return say("one thread only");
+        threads->SetMultithreadProtected(TRUE);     // each reader decodes in its own
 
         Ref<IDXGIDevice1> dxgi;
         Ref<IDXGIAdapter> adapter;
@@ -211,92 +248,169 @@ struct Film::Player {
         if (!vertex || !pixel || !sampler || !blend || !constants)
             return say("shader");
 
-        if (FAILED(r = api.startup(MF_VERSION, MFSTARTUP_LITE)))
-            return say("Media Foundation did not start", r);
-        UINT token = 0;
-        if (FAILED(r = api.manager(&token, manager.put())) || FAILED(r = manager->ResetDevice(device.get(), token)))
-            return say("Media Foundation does not take the graphics card", r);
         return true;
     }
 
     bool open(Tape& to, double from) {
-        to.from = from;
-        Ref<IMFAttributes> wants;
-        api.attributes(wants.put(), 3);
-        wants->SetUnknown(MF_SOURCE_READER_D3D_MANAGER, manager.get());
-        wants->SetUINT32(kHardware, TRUE);
-        HRESULT r = api.reader(reinterpret_cast<LPCWSTR>(file.utf16()), wants.get(), to.reader.put());
-        if (FAILED(r))
-            return say("the file cannot be read", r);
-        to.reader->SetStreamSelection(DWORD(MF_SOURCE_READER_ALL_STREAMS), FALSE);
-        to.reader->SetStreamSelection(kVideo, TRUE);
-        Ref<IMFMediaType> type;
-        api.type(type.put());
-        type->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video);
-        type->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_NV12);
-        if (FAILED(r = to.reader->SetCurrentMediaType(kVideo, nullptr, type.get())))
-            return say("no decoder", r);
-        if (SUCCEEDED(to.reader->GetNativeMediaType(kVideo, 0, type.put()))) {
-            UINT64 size = 0;
-            type->GetUINT64(MF_MT_FRAME_SIZE, &size);
-            filmWidth = UINT(size >> 32);
-            filmHeight = UINT(size);
+        const Head& head = reel->head;
+        to.show = quint32(std::lround(from * head.rate));
+        to.at = reel->before(to.show);
+        BOOL can = FALSE;
+        if (FAILED(videoDevice->CheckVideoDecoderFormat(&kProfile, DXGI_FORMAT_NV12, &can)) || !can)
+            return say("this graphics card does not decode H.265");
+        D3D11_VIDEO_DECODER_DESC d{kProfile, head.width, head.height, DXGI_FORMAT_NV12};
+        UINT count = 0;
+        videoDevice->GetVideoDecoderConfigCount(&d, &count);
+        HRESULT r = E_FAIL;
+        for (UINT i = 0; i < count && !to.decoder; ++i) {
+            D3D11_VIDEO_DECODER_CONFIG how{};
+            // 1: the card reads the stream itself.
+            if (SUCCEEDED(videoDevice->GetVideoDecoderConfig(&d, i, &how)) && how.ConfigBitstreamRaw == 1)
+                r = videoDevice->CreateVideoDecoder(&d, &how, to.decoder.put());
         }
-        PROPVARIANT where;
-        PropVariantInit(&where);
-        where.vt = VT_I8;
-        where.hVal.QuadPart = LONGLONG(std::llround(from * 1e7));
-        r = to.reader->SetCurrentPosition(kNoGuid, where);
-        return FAILED(r) ? say("the film cannot jump", r) : true;
+        if (!to.decoder)
+            return say("no H.265 decoder", r);
+        D3D11_TEXTURE2D_DESC t{};
+        t.Width = (head.width + 127u) & ~127u;      // H.265 decoders want whole blocks of 128
+        t.Height = (head.height + 127u) & ~127u;
+        t.MipLevels = 1;
+        t.ArraySize = head.places;
+        t.Format = DXGI_FORMAT_NV12;
+        t.SampleDesc.Count = 1;
+        t.BindFlags = D3D11_BIND_DECODER;
+        if (FAILED(r = device->CreateTexture2D(&t, nullptr, to.places.put())))
+            return say("no room to decode", r);
+        to.views.resize(head.places);
+        for (UINT i = 0; i < head.places; ++i) {
+            D3D11_VIDEO_DECODER_OUTPUT_VIEW_DESC v{};
+            v.DecodeProfile = kProfile;
+            v.ViewDimension = D3D11_VDOV_DIMENSION_TEXTURE2D;
+            v.Texture2D.ArraySlice = i;
+            if (FAILED(r = videoDevice->CreateVideoDecoderOutputView(to.places.get(), &v, to.views[i].put())))
+                return say("no room to decode", r);
+        }
+        return true;
     }
 
-    // One more picture. False at the end, or when it does not work on the graphics card (then failed is set).
+    // Hands one part of what the decoder needs over; the stream's end is filled up to 128 bytes, as it wants it.
+    HRESULT give(ID3D11VideoDecoder* decoder, D3D11_VIDEO_DECODER_BUFFER_TYPE kind, const void* data, UINT size, UINT full, D3D11_VIDEO_DECODER_BUFFER_DESC& about) {
+        UINT room = 0;
+        void* to = nullptr;
+        const HRESULT r = videoContext->GetDecoderBuffer(decoder, kind, &room, &to);
+        if (FAILED(r))
+            return r;
+        const bool fits = to && room >= full;
+        if (fits) {
+            memcpy(to, data, size);
+            memset(static_cast<char*>(to) + size, 0, full - size);
+        }
+        about.BufferType = kind;
+        about.DataSize = full;
+        const HRESULT back = videoContext->ReleaseDecoderBuffer(decoder, kind);
+        return fits ? back : E_OUTOFMEMORY;
+    }
+
+    HRESULT decode(Tape& from, const Entry& entry) {
+        struct Alone {      // the context is one for all threads
+            ID3D10Multithread* all;
+            explicit Alone(ID3D10Multithread* all) : all(all) { all->Enter(); }
+            ~Alone() { all->Leave(); }
+        };
+        ID3D11VideoDecoder* const decoder = from.decoder.get();
+        HRESULT r = E_PENDING;
+        for (int tries = 0; tries < 200 && !from.stop; ++tries) {
+            {
+                Alone alone(threads.get());
+                r = videoContext->DecoderBeginFrame(decoder, from.views[entry.about.CurrPic.Index7Bits].get(), 0, nullptr);
+                if (SUCCEEDED(r)) {
+                    const UINT full = (entry.size + 127) & ~127u;
+                    const DXVA_Slice_HEVC_Short slice{0, full, 0};
+                    D3D11_VIDEO_DECODER_BUFFER_DESC parts[3] = {};
+                    if (SUCCEEDED(r = give(decoder, D3D11_VIDEO_DECODER_BUFFER_PICTURE_PARAMETERS, &entry.about, sizeof entry.about, sizeof entry.about, parts[0]))
+                        && SUCCEEDED(r = give(decoder, D3D11_VIDEO_DECODER_BUFFER_BITSTREAM, reel->data + entry.at, entry.size, full, parts[1]))
+                        && SUCCEEDED(r = give(decoder, D3D11_VIDEO_DECODER_BUFFER_SLICE_CONTROL, &slice, sizeof slice, sizeof slice, parts[2])))
+                        r = videoContext->SubmitDecoderBuffers(decoder, 3, parts);
+                    const HRESULT end = videoContext->DecoderEndFrame(decoder);
+                    return FAILED(r) ? r : end;
+                }
+            }
+            if (r != E_PENDING)
+                break;
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));      // it is busy
+        }
+        return r;
+    }
+
+    // One more picture. False at the end, or when it does not work (then failed is set).
     bool read(Tape& from, Picture& p) {
+        const Head& head = reel->head;
         from.failed = true;
-        for (int tries = 0; tries < 1000 && !from.stop; ++tries) {
-            DWORD flags = 0;
-            LONGLONG time = 0;
-            Ref<IMFSample> sample;
-            const HRESULT r = from.reader->ReadSample(kVideo, 0, nullptr, &flags, &time, sample.put());
-            if (FAILED(r) || flags & MF_SOURCE_READERF_ERROR)
-                return say("decoding stopped", r);
-            if (flags & MF_SOURCE_READERF_ENDOFSTREAM) {
+        while (!from.stop) {
+            const auto ready = from.early.find(from.show);
+            if (ready != from.early.end()) {
+                p.at = from.show++ / double(head.rate);
+                p.texture = ready->second;
+                from.early.erase(ready);
+                from.failed = false;
+                return true;
+            }
+            if (from.at >= head.count) {
                 from.failed = false;
                 return false;
             }
-            // A jump starts at the key picture before.
-            if (!sample || double(time) / 1e7 < from.from - .008)
-                continue;
-            Ref<IMFMediaBuffer> buffer;
-            Ref<IMFDXGIBuffer> card;
-            p.at = double(time) / 1e7;
-            Ref<ID3D11Texture2D> decoded;
-            if (FAILED(sample->GetBufferByIndex(0, buffer.put())) || FAILED(buffer->QueryInterface(IID_IMFDXGIBuffer, card.any())) || FAILED(card->GetResource(IID_ID3D11Texture2D, decoded.any())))
-                return say("the processor would have to decode");
-            UINT slice = 0;
-            card->GetSubresourceIndex(&slice);
-            // Copied, for the decoder has about ten pictures of its own and stands still while they are all in use.
+            const Entry& entry = *reel->entry(from.at++);
+            HRESULT r = decode(from, entry);
+            if (FAILED(r))
+                return say("decoding stopped", r);
+            if (entry.number < from.show)
+                continue;       // only there for others to lean on
+            // Copied, for its place is soon needed again.
+            Ref<ID3D11Texture2D> copy;
             {
                 std::lock_guard<std::mutex> hold(from.lock);
                 if (!from.spare.empty()) {
-                    p.texture = from.spare.back();
+                    copy = from.spare.back();
                     from.spare.pop_back();
                 }
             }
-            if (!p.texture) {
-                D3D11_TEXTURE2D_DESC d;
-                decoded->GetDesc(&d);
-                d.ArraySize = d.MipLevels = 1;
-                d.MiscFlags = 0;
-                const HRESULT made = device->CreateTexture2D(&d, nullptr, p.texture.put());
-                if (FAILED(made))
-                    return say("no room for its pictures", made);
+            if (!copy) {
+                D3D11_TEXTURE2D_DESC d{};
+                d.Width = head.width;
+                d.Height = head.height;
+                d.MipLevels = d.ArraySize = 1;
+                d.Format = DXGI_FORMAT_NV12;
+                d.SampleDesc.Count = 1;
+                d.BindFlags = D3D11_BIND_DECODER;       // what every driver takes as the video processor's input
+                if (FAILED(r = device->CreateTexture2D(&d, nullptr, copy.put())))
+                    return say("no room for its pictures", r);
             }
-            context->CopySubresourceRegion(p.texture.get(), 0, 0, 0, 0, decoded.get(), slice, nullptr);
-            from.failed = false;
-            return true;
+            const D3D11_BOX part{0, 0, 0, head.width, head.height, 1};
+            context->CopySubresourceRegion(copy.get(), 0, 0, 0, 0, from.places.get(), entry.about.CurrPic.Index7Bits, &part);
+            from.early[entry.number] = copy;
         }
         return false;
+    }
+
+    // Decoding is exact, so a picture is either the one pack.py saw or wrong.
+    bool same(const Picture& p) {
+        D3D11_TEXTURE2D_DESC d;
+        p.texture->GetDesc(&d);
+        d.Usage = D3D11_USAGE_STAGING;
+        d.BindFlags = 0;
+        d.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        Ref<ID3D11Texture2D> copy;
+        D3D11_MAPPED_SUBRESOURCE seen{};
+        HRESULT r = device->CreateTexture2D(&d, nullptr, copy.put());
+        if (FAILED(r))
+            return say("its pictures cannot be checked", r);
+        context->CopyResource(copy.get(), p.texture.get());
+        if (FAILED(r = context->Map(copy.get(), 0, D3D11_MAP_READ, 0, &seen)))
+            return say("its pictures cannot be checked", r);
+        QCryptographicHash print(QCryptographicHash::Md5);
+        for (UINT y = 0; y < d.Height; y += 8)
+            print.addData(static_cast<const char*>(seen.pData) + size_t(y) * seen.RowPitch, int(d.Width));
+        context->Unmap(copy.get(), 0);
+        return print.result() == QByteArray::fromRawData(reel->head.print, 16) || say("this graphics card decodes it wrong");
     }
 
     TapeRef play(double from) {
@@ -322,7 +436,8 @@ struct Film::Player {
                     to->pictures.clear();
             }
             to->more.notify_all();
-            to->reader.reset();
+            to->early.clear();
+            to->decoder.reset();
             CoUninitialize();
         });
         return to;
@@ -564,31 +679,54 @@ struct Film::Player {
         for (std::thread& reader : readers)
             reader.join();
         hasFailed = !works;
-        if (manager) {
-            manager.reset();
-            api.shutdown();
-        }
         CoUninitialize();
     }
 
-    // The first pictures tell how fast this computer is: slower than twice the film's own pace is too slow beside a starting game.
+    // Until the card has done all it was asked for.
+    void finish() {
+        D3D11_QUERY_DESC d{D3D11_QUERY_EVENT, 0};
+        Ref<ID3D11Query> done;
+        if (FAILED(device->CreateQuery(&d, done.put())))
+            return;
+        context->End(done.get());
+        BOOL yes = FALSE;
+        while (!stop && context->GetData(done.get(), &yes, sizeof yes, 0) == S_FALSE)
+            std::this_thread::sleep_for(std::chrono::microseconds(300));
+    }
+
+    // The first pictures tell how fast this computer is: too close to the film's own pace is too slow beside a starting game.
     bool quick(const QString& path) {
-        file = path;
         speed = 0;
+        auto file = std::make_shared<Reel>();
+        if (!file->load(path))
+            return say("the file cannot be read");
+        reel = file;
+        filmWidth = file->head.width;
+        filmHeight = file->head.height;
+        const double first = file->head.check / double(file->head.rate);
         Tape trial;
         Picture p;
-        if (!open(trial, plan.start))
+        // From the check picture's group on, up to it. The first ones wake the card up and do not count.
+        if (!open(trial, first))
             return false;
-        for (int i = 0; i < 3; ++i)
-            if (!read(trial, p))
+        trial.show = file->entry(trial.at)->number;
+        const quint32 begin = trial.show + 6;
+        double from = 0;
+        do {
+            if (trial.show == begin) {
+                finish();
+                from = now();
+            }
+            if (stop || !read(trial, p))
                 return false;
-        const double from = now();
-        const int count = 24;
-        for (int i = 0; i < count && !stop; ++i)
-            if (!read(trial, p))
-                return false;
-        speed = count / std::max(1e-4, now() - from) / 60;
-        return true;
+            if (trial.show <= file->head.check) {
+                std::lock_guard<std::mutex> hold(trial.lock);
+                trial.spare.push_back(p.texture);
+            }
+        } while (trial.show <= file->head.check);
+        finish();
+        speed = from > 0 ? (file->head.check - begin + 1) / std::max(1e-4, now() - from) / file->head.rate : 0;
+        return same(p);
     }
     double speed = 0;
 
@@ -598,8 +736,9 @@ struct Film::Player {
         // The best file this card decodes with ease.
         bool found = false;
         for (const QString& each : plan.files(height))
-            if ((found = quick(each) && speed >= 2) || stop)
-                break;
+            // Something else may have used the card just then: up to three tries.
+            for (int tries = 0; tries < 3 && !found && !stop && quick(each); ++tries)
+                found = speed >= 1.5;
         if (!found)
             return stop ? false : speed > 0 ? say("decoding is too slow") : false;
         // Again from its first picture. Where it may go on after this room waits beside it.
@@ -616,7 +755,7 @@ struct Film::Player {
         fill(final, last, QPoint());
         {
             std::lock_guard<std::mutex> hold(lock);
-            said = QStringLiteral("film %1 x %2 decoded by the graphics card, %3 times as fast as needed").arg(filmWidth).arg(filmHeight).arg(speed, 0, 'f', 1);
+            said = QStringLiteral("film %1 x %2, H.265 decoded by the graphics card, %3 times as fast as needed").arg(filmWidth).arg(filmHeight).arg(speed, 0, 'f', 1);
         }
         isReady = true;
         double clock = now(), fade = 0;

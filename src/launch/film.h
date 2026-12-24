@@ -4,10 +4,10 @@
 // any gap the film can go on to the next room or to the ending. It never repeats before all rooms were
 // seen, and FilmPace flies a little slower or faster so that it arrives when the game does.
 //
-// The graphics card decodes and draws it (Windows: Media Foundation and Direct3D 11); the pictures never pass through the
+// The graphics card decodes and draws it (Windows: Direct3D 11); the pictures never pass through the
 // processor. Where that is not possible open() or failed() says so, and the launcher shows its picture in squares as before.
-// Files: branding/film/VERSION.json (where the rooms are) with VERSION.jpg (the start), VERSION-1440.mp4 and -1080.mp4. H.264, because every
-// graphics card and nearly every Windows decodes it; AV1 would be about half the size, but Windows often comes without it.
+// Files: branding/film/VERSION.json (where the rooms are) with VERSION.jpg (the start) and VERSION-1440.film: H.265 with what a graphics card has
+// to know about each picture, written by pack.py. Half the size of H.264 at the same quality; cards from before about 2015 show the squares.
 // Made by research/cinematic-launch.
 //
 

@@ -97,9 +97,23 @@ public final class Scenes implements ClientModInitializer {
                 break;
             }
             case "open": mc.createWorldOpenFlows().openWorld(with, () -> say("ERROR world did not open")); break;
-            case "inworld": if (mc.player == null || mc.gui.screen() != null && !mc.gui.screen().isPauseScreen()) again("inworld", 0.5); else say("in world"); break;
+            case "inworld": if (Files.exists(FILE)) say("ERROR not in a world, but new steps are here"); else if (mc.player == null || mc.gui.screen() != null && !mc.gui.screen().isPauseScreen()) again("inworld", 0.5); else say("in world"); break;
             case "clean": if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle(); mc.gui.setScreen(null); break;
             case "screen": say("screen " + mc.gui.screen()); break;
+            case "press": {
+                // press WORDS: the button that says so, such as the question before an old world is changed.
+                for (var child : mc.gui.screen() == null ? List.<net.minecraft.client.gui.components.events.GuiEventListener>of() : mc.gui.screen().children()) {
+                    if (!(child instanceof net.minecraft.client.gui.components.AbstractWidget widget)) continue;
+                    say("on the screen: " + widget.getMessage().getString());
+                    if (!widget.getMessage().getString().contains(with)) continue;
+                    if (widget instanceof net.minecraft.client.gui.components.Checkbox || widget instanceof net.minecraft.client.gui.components.AbstractButton) {
+                        ((net.minecraft.client.gui.components.AbstractButton) widget).onPress(new net.minecraft.client.input.KeyEvent(257, 0, 0, false));
+                        say("pressed " + with);
+                    }
+                    break;
+                }
+                break;
+            }
             case "distance": mc.options.renderDistance().set(Integer.parseInt(with)); break;
             case "cam": {
                 // cam x y z yaw pitch fov: the player comes along, so the world around the camera is loaded.

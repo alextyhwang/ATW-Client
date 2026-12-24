@@ -49,8 +49,8 @@ FilmPlan FilmPlan::of(const QString& gameVersion) {
 QStringList FilmPlan::files(int height) const {
     QVector<int> sizes;
     const QDir place(folder);
-    for (const QString& each : place.entryList({name + QStringLiteral("-*.mp4")}, QDir::Files)) {
-        const int size = each.mid(name.size() + 1).chopped(4).toInt();
+    for (const QString& each : place.entryList({name + QStringLiteral("-*.film")}, QDir::Files)) {
+        const int size = each.mid(name.size() + 1).chopped(5).toInt();
         if (size > 0 && !sizes.contains(size))
             sizes << size;
     }
@@ -61,7 +61,7 @@ QStringList FilmPlan::files(int height) const {
         ++pick;
     QStringList files;
     for (; pick >= 0 && pick < sizes.size(); --pick)
-        files << place.filePath(QStringLiteral("%1-%2.mp4").arg(name).arg(sizes[pick]));
+        files << place.filePath(QStringLiteral("%1-%2.film").arg(name).arg(sizes[pick]));
     return files;
 }
 

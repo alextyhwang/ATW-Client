@@ -8,7 +8,7 @@ on the main menu's picture. Films, pictures and the game stay in the lab folder 
 - `rooms.py way FOLDER 60 4` writes the camera's places, four for each picture of the film.
 - `build.sh LAB`, `lab.py start | run STEPS | stop`: the picture game (see `scripts/scenes/README.md`). Its `film` step sends every picture to ffmpeg. The caller
   holds the game place.
-- `encode.sh NAME VERSION START [LUT]`: the film in 1440 and 1080 lines, its `json`, the launcher's picture and the menu's picture.
+- `encode.sh NAME VERSION START [LUT]`: the film in 1440 lines (H.265, `pack.py` makes the launcher's `.film` of it), its `json`, the launcher's picture and the menu's picture.
 
 They go to `branding/film` in the package, the menu's picture to `branding/scenes/VERSION.jpg` (with its `-loading` and `-dim` from
 `scripts/generate_menu_backgrounds.py`).

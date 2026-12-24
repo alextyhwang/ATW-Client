@@ -188,7 +188,8 @@ because `atw-launch` is busy starting Java.
   the animation stays up until then. The mod (`Show`, `Loading`, `Reveal`) draws the
   same picture underneath and continues it as the main menu.
 - Both sides talk through small files in `data/tmp/launch-show`, listed in
-  `launchshow.h`. `seconds` keeps how long the last start took, for the bar's pace.
+  `launchshow.h`. `seconds` keeps how long the last start took, for the bar's pace. The
+  animation writes them in a thread of its own: beside a build or a download one small file can take seconds, and the menu must not wait for it.
 - Title, bar and background squares use the same formulas in C++ and Java. Change both;
   `MenuSkinTest` compares the order of the squares.
 - A sign-in or password window comes first: `AccountGate::asking` ends the animation,
@@ -207,10 +208,11 @@ game loads and comes to rest on the main menu's picture.
   its own progress, and never stands still. Once the menu is drawn it is there within half a second or fades.
 - The flight has any speed and the monitor any rate, so every picture on screen is blended from the two of the film around it, in whole steps of the
   monitor's refresh. Showing the nearest one stutters. Each place in the file has a reading thread of its own, and where the film may go on next is
-  always read ahead, so a change of scene never waits for the disk. The decoder has only about ten pictures of its own and stalls
-  when they are all kept, so each is copied and 0.4 seconds of them wait.
-- The graphics card decodes (Media Foundation) and draws (Direct3D 11, in a child window); title and bar are laid on top. The smallest file that fills
-  the window is taken, a smaller one if the card is not at least twice as fast as needed.
+  always read ahead, so a change of scene never waits for the disk. 0.4 seconds of decoded pictures wait.
+- The films are H.265, 1440 lines, one file a version (`VERSION-1440.film`). Windows often has no decoder for it, but nearly every graphics card since
+  about 2015 does. `pack.py` writes down what the card has to know about each picture, and the launcher hands that to it with Direct3D 11. Decoding is exact,
+  so one picture is compared with its fingerprint before the film is shown: a driver that gets it wrong, or a card slower than 1.5 times the film's
+  pace, gives the squares. The card also makes it smaller for the window; title and bar are laid on top.
 - No film, no decoder, a player's own menu picture, or less motion in Windows' settings: the squares as before. `data/tmp/launch-show/film` says why.
 - The menu's picture of such a version is the film's last picture. A film has two rooms of 11 seconds and an ending of 9, so a
   usual start sees each room once. Making one: `research/cinematic-launch/scene/README.md`.
