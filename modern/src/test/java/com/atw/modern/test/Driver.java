@@ -453,6 +453,9 @@ public final class Driver implements Runnable {
             case "places": Watch.buttons(); break;
             case "cancel": Watch.cancel(with.equals("esc")); break;
             //#endif
+            //#if MC >= 11800
+            case "modded": say("modded " + net.minecraft.client.Minecraft.checkModStatus().fullDescription() + " / server hears " + net.minecraft.client.ClientBrandRetriever.getClientModName()); break;
+            //#endif
             case "prop": System.setProperty(with.split(" ")[0], with.split(" ")[1]); break;
             case "now": say("NOW " + System.currentTimeMillis()); break;
             case "quit": Mc.mc().stop(); break;
