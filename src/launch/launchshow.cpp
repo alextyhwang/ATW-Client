@@ -1060,7 +1060,10 @@ void LaunchShow::paintOffer(QPainter& painter) {
 // Back to this window's own picture, the same one after a flight that arrived.
 void LaunchShow::land() {
     landed = true;
-    if (film.arrived())
+    // The picture the film stopped at. Mostly it is the menu's.
+    if (const QImage seen = film.seen(); seen.size() == game.size())
+        world = seen;
+    else if (film.arrived())
         world = art.home;
     note("before landing");
     repaint();

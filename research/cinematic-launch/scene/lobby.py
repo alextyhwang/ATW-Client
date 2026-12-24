@@ -14,10 +14,12 @@ from build import Scene
 from flight import SWITCH, U, smooth
 
 FINAL = (-17, 91, -39.5, 62, -3, 55)      # where the old menu picture was taken (found by its trees), nearer and with a normal lens
-# The camera slides: one tilt and one lens for the whole film, never a roll, and it turns only as much as the way needs.
+# Where Hypixel puts a player who comes into this lobby: the eyes of somebody who stands there, with Minecraft's usual field of view.
+SPAWN = (-37.5, 73.62, .5, -90, 0, 70)
+# The camera slides: one tilt and one lens for the whole film (only at the spawn they become the player's), never a roll, and it turns only as much as the way needs.
 TILT, LENS = FINAL[4], FINAL[5]
 SPEED = 5.2                               # blocks a second in the caves
-SECONDS, ENDING, LONG = 14, 15, 28        # of a room, of the ending; blocks of a cave
+SECONDS, ENDING, LONG = 14, {'e': 15, 'j': 17}, 28        # of a room, of the endings; blocks of a cave
 BEND, AHEAD, SOFT = 5.5, 8, 10              # how far a cave swings out; how far ahead it looks, and over how many blocks to each side it evens that out
 LEDGE = 1.5                               # how far a ledge reaches into the cave where it bends
 DOWN = 30                                 # blocks of the island's file below a cave's beginning
@@ -26,8 +28,13 @@ CORNER = (16, DOWN, 34)
 WAYS = {        # a cave is left toward +z and entered toward -z, so the way between two is one arc
     'a': ((-125, 109, -10), [(-83, 108, -6.2), (-69, 107.5, -5), (-55, 107, -6.2)], (-40, 106, -10)),
     'b': ((0, 106, -10), [(43, 106.5, -6.2), (58, 106.5, -5), (73, 106.5, -6.2)], (88, 106, -10)),
-    'e': ((-41.3, 91, -78.6), [(-6.3, 91.6, -76.6), (.7, 91.6, -69.9), (3.1, 91.5, -60.9), (.7, 91.3, -51.9)], None),
+    # In the newest lobby (LOBBY3), a world of its own. Straight from behind something tall is in the way.
+    # It goes through between a tree and a post.
+    'j': ((-128, 89, -33), [(-78, 87, -29.5), (-64, 85.8, -24), (-52, 83.2, -16.2), (-46.4, 79.4, -8), (-41.5, 75, -1)], None),
+    'e': ((-41, 91, -79), [(-6.3, 91.6, -76.6), (.7, 91.6, -69.9), (3.1, 91.5, -60.9), (.7, 91.3, -51.9)], None),
 }
+# Blocks have whole places. A cave between them would be seen from elsewhere, and the picture would jump where the film goes on.
+assert all(q == int(q) for first, _, last in WAYS.values() for q in (*first, *(last or ())))
 
 
 def cave(u):
@@ -38,14 +45,15 @@ def cave(u):
 
 class Way:
     def __init__(s, name):
+        s.goal, s.seconds = SPAWN if name == 'j' else FINAL, ENDING.get(name)
         first, between, last = WAYS[name]
         before = cave(np.arange(-16, LONG + .1, 1.)) + first
         if last:
             after = cave(np.arange(-SOFT, LONG + .1, 1.)) + last
-        else:       # to rest on the menu's place, along its own look
-            y, p = math.radians(FINAL[3]), math.radians(FINAL[4])
+        else:       # to rest at the goal, along its own look
+            y, p = math.radians(s.goal[3]), math.radians(s.goal[4])
             look = np.array([-math.sin(y) * math.cos(p), -math.sin(p), math.cos(y) * math.cos(p)])
-            after = np.array(FINAL[:3]) + look * np.arange(-12, 13, 2.)[:, None]
+            after = np.array(s.goal[:3]) + look * (np.arange(-2, 13, 2.) if name == 'j' else np.arange(-12, 13, 2.))[:, None]
         pts = np.vstack([before, between, after])
         at = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1) ** .8)])
         curve = make_interp_spline(at, pts, k=3)
@@ -53,7 +61,7 @@ class Way:
         s.p, s.s = p, np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
         near = lambda q: float(s.s[np.linalg.norm(p - q, axis=1).argmin()])
         s.first, s.out = near(cave(SWITCH) + first), near(cave(LONG) + first)
-        s.last = near(cave(SWITCH) + last) if last else near(np.array(FINAL[:3]))
+        s.last = near(cave(SWITCH) + last) if last else near(np.array(s.goal[:3]))
         s.ends = not last
 
     def at(s, q):
@@ -71,16 +79,17 @@ class Way:
 
     def poses(s, qs, ks):
         yaw = np.interp(qs, *s.heading())
-        return [np.array([*s.at(q), FINAL[3] + ((y - FINAL[3] + 180) % 360 - 180) * (1 - k), TILT, 0, LENS]) for q, y, k in zip(qs, yaw, ks)]
+        g = s.goal
+        return [np.array([*s.at(q), g[3] + ((y - g[3] + 180) % 360 - 180) * (1 - k), TILT + (g[4] - TILT) * k, 0, LENS + (g[5] - LENS) * k]) for q, y, k in zip(qs, yaw, ks)]
 
     def film(s, rate, sub):
         """The same speed in every cave; in the open, where everything is far away, a little faster."""
         if s.ends:
-            n = round(ENDING * rate) * sub
-            t, total, v = np.arange(n) / (n - 1), s.last - s.first, SPEED * ENDING / (s.last - s.first)
+            n = round(s.seconds * rate) * sub
+            t, total, v = np.arange(n) / (n - 1), s.last - s.first, SPEED * s.seconds / (s.last - s.first)
             f = v * t + (10 - 6 * v) * t ** 3 + (-15 + 8 * v) * t ** 4 + (6 - 3 * v) * t ** 5
             e = s.poses(s.first + total * f, smooth((t - .45) / .55))
-            e[-1] = np.array([*FINAL[:5], 0, FINAL[5]])
+            e[-1] = np.array([*s.goal[:5], 0, s.goal[5]])
             return e
         n = round(SECONDS * rate) * sub
         t = np.arange(n) / n * SECONDS
@@ -183,18 +192,18 @@ def island():
     s.save('lobbycave')
 
 
-def world():
+def world(name='a'):
     """The map with solid blocks where the camera must not be: (y, z, x) booleans and its corner."""
-    d = np.load(os.environ['LOBBY'])
+    d = np.load(os.environ['LOBBY3' if name == 'j' else 'LOBBY'])
     return (d['v'] > 0), d['at']
 
 
 def check():
     from scipy.ndimage import distance_transform_edt
-    solid, corner = world()
     pad = 45
-    far = distance_transform_edt(~np.pad(solid, pad))
     for name in WAYS:
+        solid, corner = world(name)
+        far = distance_transform_edt(~np.pad(solid, pad))
         w = Way(name)
         f = np.array(w.film(60, 1))
         i = np.floor(f[:, [1, 2, 0]] - corner[[1, 2, 0]] + pad).astype(int)
@@ -215,7 +224,7 @@ def plan(out):
     big = Image.new('RGB', (a.width + 600, a.height + 200), (14, 14, 30))
     big.paste(a, (400, 0))
     d = ImageDraw.Draw(big)
-    for name, c in (('a', (255, 230, 60)), ('b', (90, 230, 255)), ('e', (255, 140, 255))):
+    for name, c in (('j', (120, 255, 120)), ('a', (255, 230, 60)), ('b', (90, 230, 255)), ('e', (255, 140, 255))):
         f = np.array(Way(name).film(20, 1))
         xy = [((p[0] - corner[0]) * 9 + 400, (p[2] - corner[2]) * 9) for p in f]
         d.line(xy, fill=c, width=4)
