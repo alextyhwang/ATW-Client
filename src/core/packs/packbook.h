@@ -29,6 +29,7 @@ struct PackRow {
     QString note;               // where it is, or what is wrong with it
     QString description;
     QString tip;
+    QString warning;            // what may go wrong with a pack for another version
     FoundPack pack;
     QString installedName;      // file name in the game's folder, when it is there
     bool warn = false;          // not made for this game version

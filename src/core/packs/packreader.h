@@ -9,6 +9,7 @@
 
 #include <QByteArray>
 #include <QString>
+#include <QVector>
 
 struct PackInfo {
     enum class State : quint8 {
@@ -35,12 +36,22 @@ struct PackInfo {
     bool fits(int gameFormat) const { return minFormat > 0 && minFormat <= gameFormat && gameFormat <= maxFormat; }
 };
 
+// What a pack looks like: a few of its own pictures, square and small, as PNG.
+struct PackLook {
+    QByteArray icon;            // larger than PackInfo's
+    QVector<QByteArray> items, blocks;
+};
+
 namespace PackReader {
 // Fills size and modified. For a folder they come from pack.mcmeta and pack.png.
 // False if it is not a zip file or a folder with a pack.mcmeta.
 bool stat(PackInfo& pack);
 // Reads the pack at pack.path; stat() must have run. iconPixels is the display size.
 void read(PackInfo& pack, int iconPixels);
+// Reads the pack once more for a closer look at it. classic: 1.8.9, whose files have other names.
+PackLook look(const PackInfo& pack, bool classic);
+// Bytes on the disk. A folder is counted with everything in it, which can take a second.
+qint64 size(const PackInfo& pack);
 }
 
 namespace PackText {

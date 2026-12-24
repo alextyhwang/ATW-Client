@@ -77,7 +77,8 @@ public final class ModsWindow extends AtwScreen {
         if (tab == SHADERS) return ShadersPage.key(code);
         if (tab == MODS) return ModsPage.typed();
         if (tab == SETTINGS) return OptionRows.typed();
-        if (tab != PACKS || code == ESC) return false;
+        if (tab != PACKS) return false;
+        if (code == ESC) return PacksPage.back();
         PacksPage.typed();
         return true;
     }

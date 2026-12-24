@@ -123,6 +123,9 @@ with `src/core/mods/modtexts`, both games with `ModAbout`; the headings and thei
 - Write only what the code does. FPS only with a measurement that is in `docs/`. Explain words a beginner does not know.
 - A mod without words of ours shows the description from its own file, or Lunar's.
 - `ModAboutTest` and `test_version_package.py` check that every shipped mod has both, that each line fits one row, and that the words have room under the picture.
+- The game's Mods page is one list in the parts its bar names: ATW, Yours (Fabric mods), HUD, Combat, Players, World. The bar marks the part at the top while
+  the page scrolls, and a click on a name goes there. `res/mod-tabs.json` says where each of Lunar's mods is; one that is in no part, or in two, fails
+  `ModSectionsTest`. All and Enabled choose which mods are listed; a search is one list with the best first. `ModSections` does this for both games.
 - Every card is the same: icon, name and switch in one row, the line below them, 16 to each edge.
 - A click opens the mod: a third of the page (`ModSide`, as wide as a card) has the picture and the words, the rest the settings. While the mouse is on a
   setting, that side tells what the setting does and shows its picture; a setting without words leaves the mod's own there.
@@ -163,6 +166,10 @@ Packs, Shaders and Skin are also pages in the game, and each has one engine that
 | Packs | `src/core/packs` (`PackBook` has the rows and every word in them) | `packspage`, `packlist` | `PackLink` runs `atw-launch --packs` (`packservice.h`), `PacksPage` draws |
 | Shaders | `src/core/shaders` (`ShaderDesk` has the rows and every word in them) | `packspage`, `packlist` | `ShaderLink` runs `atw-launch --shaders` (`shaderservice.h`), `ShadersPage` draws, `GameShaders` loads |
 | Skin | `com.atw.rebrand.look` in ATW Rebrand | `LookClient` runs `LookService` in the package's Java, `skinpage`, `playerview`, `looktiles` draw | `LookPage` draws |
+
+In the game a click on a pack, or the arrow keys, opens it beside the list (`PackSide`): five of its items above five of its blocks, its icon, name, version,
+file and size. The engine reads those from the pack when it is opened (`PackReader::look`), and `PackLooks` puts them together off the game's thread in the
+size they have on the screen. A pack without any of these textures shows its icon there.
 
 Change what a page knows, says or does in the engine, and how it looks in both drawing parts.
 Each engine runs only while its page is in use, and packs can be changed only in the game

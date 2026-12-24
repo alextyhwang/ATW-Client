@@ -235,7 +235,7 @@ public final class ModsWindow {
         Object inner = Lunar.get(shown, GAME_SCREEN);
         if (Lunar.is(inner, WRAPPED_MENU)) inner = Lunar.get(inner, WRAPPED_SCREEN);
         if (window == null || inner != Lunar.get(window, WINDOW_PARENT)) return false;
-        if (own == SHADERS && ShadersPage.back() || settings() && SettingsPage.back()) return true;
+        if (own == SHADERS && ShadersPage.back() || own == PACKS && PacksPage.back() || settings() && SettingsPage.back()) return true;
         if (own < 0 && tab() == SETTINGS && !settings()) showSettings();
         else close();
         return true;
