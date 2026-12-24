@@ -215,7 +215,7 @@ public final class Minimap {
         if (linked && LunarMap.flag("showClock", false) && LunarMap.clock() != null) lines.add(LunarMap.clock());
         if (linked && !hidden && LunarMap.flag("showBiome", false)) lines.add(Mc.biome());
         LunarMap.width = MapArt.SMALL;
-        LunarMap.height = MapArt.SMALL + (lines.isEmpty() ? 0 : 2 + LINE * lines.size());
+        LunarMap.height = MapArt.SMALL + (lines.isEmpty() ? 0 : MapArt.below(compass) + LINE * lines.size());
         LunarMap.read(waypoints);
         creatures.clear();
         // Lunar shows them only here, so ours does too.
@@ -374,7 +374,7 @@ public final class Minimap {
         } else MapArt.self(pen, x, y, turn);
         if (arranging && !linked) outline(x - size / 2, y - size / 2, size, dragging || over(Mc.pointerX(), Mc.pointerY()));
         pen.flush();
-        if (!big && linked) for (int i = 0; i < lines.size(); i++) words(canvas, lines.get(i), x, y + size / 2 + 2 + LINE * i, size);
+        if (!big && linked) for (int i = 0; i < lines.size(); i++) words(canvas, lines.get(i), x, y + size / 2 + MapArt.below(compass) + LINE * i, size);
         canvas.pop();
     }
 

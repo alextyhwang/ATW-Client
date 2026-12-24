@@ -140,6 +140,9 @@ public final class MapArt {
         diamond(pen, x, y, 1.85F, 0xFFFFF06A);
     }
 
+    /** Free below the map before the words there. The plate of a letter reaches into that. */
+    public static float below(boolean compass) { return compass ? 5 : 2; }
+
     /** N, E, S and W where they are around the map. sin and cos are those of the map's turn. */
     public static void compass(MapPen pen, float x, float y, float radius, boolean round, double sin, double cos, double depth, int color) {
         direction(pen, 'N', x, y, radius, round, sin, cos * depth, color);

@@ -392,7 +392,7 @@ public class PlayerMinimapRenderer {
 
     /** As the content of Lunar's minimap mod, at the place and in the size Lunar has set up. preview is the HUD editor. */
     public void paint(float left, float top, boolean preview) {
-        float height = MapArt.SMALL + (coordinates ? TEXT_HEIGHT : 0);
+        float height = MapArt.SMALL + (coordinates ? MapArt.below(compass) + TEXT_HEIGHT : 0);
         if (height != widgetHeight) LunarMap.size(MapArt.SMALL, widgetHeight = height);
         Minecraft mc = Minecraft.getMinecraft();
         // Menus leave no room for it, and the pointer's own screen draws the big map itself.
@@ -451,7 +451,7 @@ public class PlayerMinimapRenderer {
             if (!big && coordinates && words != 0 && !wordsPlain && LunarMap.linked()) {
                 GL11.glEnable(GL11.GL_TEXTURE_2D);
                 GL11.glBindTexture(GL11.GL_TEXTURE_2D, wordsTexture);
-                GL11.glTranslatef(left + (MapArt.SMALL - wordsWidth * wordsScale) / 2, top + MapArt.SMALL + 2, 0);
+                GL11.glTranslatef(left + (MapArt.SMALL - wordsWidth * wordsScale) / 2, top + MapArt.SMALL + MapArt.below(compass), 0);
                 GL11.glScalef(wordsScale, wordsScale, 1);
                 GL11.glCallList(words);
             }
@@ -469,7 +469,7 @@ public class PlayerMinimapRenderer {
         return true;
     }
 
-    private static final float TEXT_HEIGHT = 11;
+    private static final float TEXT_HEIGHT = 9;
 
     private int words, wordsWidth, wordsTexture;
     private float wordsScale;
@@ -525,7 +525,7 @@ public class PlayerMinimapRenderer {
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
         GlStateManager.pushMatrix();
-        GlStateManager.translate(left + (MapArt.SMALL - wordsWidth * wordsScale) / 2, top + MapArt.SMALL + 2, 0);
+        GlStateManager.translate(left + (MapArt.SMALL - wordsWidth * wordsScale) / 2, top + MapArt.SMALL + MapArt.below(compass), 0);
         GlStateManager.scale(wordsScale, wordsScale, 1);
         mc.fontRendererObj.drawStringWithShadow(position.toString(), 0, 0, 0xFFFFFFFF);
         GlStateManager.popMatrix();
