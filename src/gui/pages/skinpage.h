@@ -24,7 +24,7 @@ class QTimer;
 class SkinPage : public ConfigurationPage {
     Q_OBJECT
 public:
-    explicit SkinPage(Config& config, QWidget* parent = nullptr);
+    SkinPage(Config& config, AccountSession* session, QWidget* parent = nullptr);
 
     QString title() override { return QStringLiteral("Skin"); }
     QString description() override { return QStringLiteral("Your skin and capes."); }
@@ -42,6 +42,7 @@ public:
 
 signals:
     void signInRequested();
+    void unlockRequested();
     // What the account wears now, for the head beside its name.
     void wornSeen(const QString& uuid, const QImage& skin);
 
@@ -57,9 +58,11 @@ private:
 
     void begin();
     void refresh();
+    // The saved sign-in was opened, here or anywhere else in the launcher, or it was not.
+    void hearSession();
     void tryOn(const LookSkin& skin);
     void tryCape(const QString& id);
-    void undo();
+    void wornOnly();
     void chooseFile();
     void act();
     void wearNow();
@@ -70,10 +73,10 @@ private:
     AccountSession* session;
     QTimer* idle;
     QTimer* arriving;           // looks whether the engine's files are here
+    QTimer* hearing;            // runs while the engine has a new token and has not said anything about it yet
 
     QLabel* name;
     PlayerView* player;
-    QPushButton* undoButton;
     SegmentSwitch* tabs;        // Skins and Capes
     SegmentSwitch* arms;        // Classic and Slim
     QStackedWidget* lists;
@@ -94,7 +97,9 @@ private:
     bool tryingSkin = false, tryingCape = false;
     bool dismissed = false;     // the last result, once it was read or something else is tried on
     bool placed = false;        // the list of capes has been opened at the worn one
-    bool renewed = false;       // Minecraft refused the token once; a second time is a real problem
+    bool renewed = false;       // Minecraft refused the token once; a second time in a row is a real problem
+    bool ordered = false;       // a skin or cape was sent and has not been changed yet
+    bool resend = false;        // it was refused with the old token and goes out again with the new one
     bool choosing = false;
     QString problem;            // of the sign-in, before the engine is asked
     Need need = Need::Nothing;

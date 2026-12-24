@@ -20,7 +20,7 @@ final class HudMenu {
 
     /** playing is false on the main menu, own is true in the player's own world. advancements is "Achievements" on 1.8.9. hint is whether the HUD can be dragged now. */
     static void draw(boolean playing, boolean own, String advancements, boolean hint, Page.Action press) {
-        float s = Paint.s, size = Type.size(20 * s), y = top(playing);
+        float s = Paint.s, size = Type.of(20), y = top(playing);
         Wordmark.draw("ATW CLIENT", Paint.x(720), Paint.y(y - TITLE), 380 * s);
         if (playing) {
             button(BACK, "Back to Game", LEFT, y, WIDTH, press);

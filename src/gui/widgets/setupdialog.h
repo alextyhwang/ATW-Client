@@ -45,6 +45,8 @@ class BlockPasswordEdit : public QLineEdit {
     Q_OBJECT
 public:
     explicit BlockPasswordEdit(const QString& placeholder, QWidget* parent = nullptr);
+    void setShown(bool plain);      // as letters, like the button at its end does
+    void setWrong(bool wrong);      // a red edge until something else is typed
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -56,6 +58,7 @@ private:
     QVariantAnimation* pop;
     int shown = 0;      // characters before the last change
     qreal newest = 1;   // size of the block that just appeared
+    bool refused = false;
 };
 
 #endif // ATW_GUI_SETUPDIALOG_H

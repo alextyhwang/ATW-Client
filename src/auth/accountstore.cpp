@@ -11,7 +11,9 @@
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLockFile>
 #include <QMessageAuthenticationCode>
+#include <QMutex>
 #include <QPasswordDigestor>
 #include <QRandomGenerator>
 #include <QRegularExpression>
@@ -20,6 +22,7 @@
 #include <QUuid>
 
 #include <algorithm>
+#include <memory>
 
 #include "auth/keyring.h"
 #include "util/fs.h"
@@ -67,10 +70,34 @@ struct PasswordKeys {
     QByteArray authentication;
 };
 
+// Half a second of work on purpose, for everybody who tries passwords. The same file is opened several times in a row here,
+// so this program keeps the last few keys as long as it runs, like the password itself. They are never written down.
+struct KnownKeys {
+    QString password;
+    QByteArray salt;
+    int iterations;
+    PasswordKeys keys;
+};
+QMutex knownLock;
+QList<KnownKeys> known;
+
 PasswordKeys deriveKeys(const QString& password, const QByteArray& salt, int iterations) {
+    {
+        const QMutexLocker locker(&knownLock);
+        for (const KnownKeys& each : std::as_const(known))
+            if (each.salt == salt && each.iterations == iterations && each.password == password)
+                return each.keys;
+    }
     const QByteArray key = QPasswordDigestor::deriveKeyPbkdf2(
         QCryptographicHash::Sha256, password.toUtf8(), salt, iterations, 64);
-    return {key.left(32), key.mid(32)};
+    const PasswordKeys keys{key.left(32), key.mid(32)};
+    if (iterations == 1)
+        return keys;        // not a password, and no work
+    const QMutexLocker locker(&knownLock);
+    known.prepend({password, salt, iterations, keys});
+    while (known.size() > 8)
+        known.removeLast();
+    return keys;
 }
 
 QByteArray applyKeystream(const QByteArray& data, const QByteArray& key, const QByteArray& nonce) {
@@ -187,6 +214,27 @@ QString AccountStore::accountFilePath() {
 }
 
 namespace {
+// The launcher's window and atw-launch both write the saved accounts. Who reads a file to replace it holds this meanwhile.
+// It is only there for that moment, and a store that cannot be locked is used all the same.
+class Alone {
+public:
+    Alone() {
+        if (depth++ == 0) {
+            const QString config = QFileInfo(AccountStore::accountFilePath()).path();
+            QDir().mkpath(config);
+            lock = std::make_unique<QLockFile>(config + QStringLiteral("/account.lock"));
+            lock->setStaleLockTime(15000);
+            lock->tryLock(5000);
+        }
+    }
+    ~Alone() { --depth; }
+
+private:
+    static thread_local int depth;
+    std::unique_ptr<QLockFile> lock;
+};
+thread_local int Alone::depth = 0;
+
 QString othersPath() {
     return QFileInfo(AccountStore::accountFilePath()).dir().filePath(QStringLiteral("accounts"));
 }
@@ -266,6 +314,19 @@ AccountStore::LoadStatus loadFile(const QString& path, AccountStore::SavedAccoun
 
 AccountStore::LoadStatus AccountStore::load(SavedAccount& saved, const QString& password, QString* error) {
     return loadFile(accountFilePath(), saved, password, error);
+}
+
+AccountStore::LoadStatus AccountStore::open(SavedAccount& saved, QString& password, QString* error) {
+    const LoadStatus status = load(saved, password, error);
+    if (status != LoadStatus::Locked && status != LoadStatus::WrongPassword)
+        return status;
+    const QString kept = rememberedPassword();
+    if (!kept.isEmpty() && kept != password && load(saved, kept, error) == LoadStatus::Ok) {
+        password = kept;
+        return LoadStatus::Ok;
+    }
+    password.clear();
+    return status;
 }
 
 AccountStore::LoadStatus AccountStore::loadOther(const QString& localId, SavedAccount& saved, const QString& password) {
@@ -366,15 +427,22 @@ bool hasPassword(const QString& path) {
 }
 }
 
-bool AccountStore::saveOther(const SavedAccount& saved, const QString& password) {
+bool AccountStore::renew(const SavedAccount& saved, const QString& password, QString* error) {
+    const Alone alone;
+    const bool current = readJsonFile(accountFilePath())["localId"].toString() == saved.localId;
+    const QString path = current ? accountFilePath() : otherPath(saved.localId);
     // Each account keeps the protection it has.
-    const QString path = otherPath(saved.localId);
-    if (hasPassword(path) && password.isEmpty())
+    SavedAccount before;
+    if (saved.localId.isEmpty() || path.isEmpty() || !QFile::exists(path) || (hasPassword(path) && loadFile(path, before, password, nullptr) != LoadStatus::Ok)) {
+        if (error)
+            *error = QStringLiteral("The saved sign-in was changed meanwhile.");
         return false;
-    return replaceFile(path, saved, hasPassword(path) ? password : QString(), nullptr);
+    }
+    return replaceFile(path, saved, hasPassword(path) ? password : QString(), error) && (!current || writeLunarAccount(saved, error));
 }
 
 bool AccountStore::save(const SavedAccount& saved, const QString& password, QString* error) {
+    const Alone alone;
     // Only changePassword() takes a master password away.
     if (password.isEmpty() && hasPassword(accountFilePath()) && readJsonFile(accountFilePath())["localId"].toString() == saved.localId) {
         if (error)
@@ -385,6 +453,7 @@ bool AccountStore::save(const SavedAccount& saved, const QString& password, QStr
 }
 
 bool AccountStore::changePassword(const QString& before, const QString& after, QString* error) {
+    const Alone alone;
     SavedAccount current;
     if (loadFile(accountFilePath(), current, before, error) != LoadStatus::Ok) {
         if (error && error->isEmpty())
@@ -489,6 +558,7 @@ void setGameAccount(const QString& localId) {
 }
 
 bool AccountStore::add(SavedAccount& saved, const QString& password, QString* error) {
+    const Alone alone;
     const QList<AccountInfo> known = accounts();
     QString current;
     saved.localId.clear();
@@ -512,6 +582,7 @@ bool AccountStore::add(SavedAccount& saved, const QString& password, QString* er
 }
 
 bool AccountStore::makeCurrent(const QString& localId, QString* error) {
+    const Alone alone;
     const QJsonObject current = readJsonFile(accountFilePath());
     if (current["localId"].toString() != localId) {
         const QJsonObject wanted = readJsonFile(otherPath(localId));
@@ -520,19 +591,16 @@ bool AccountStore::makeCurrent(const QString& localId, QString* error) {
                 *error = QStringLiteral("This account is no longer saved.");
             return false;
         }
-        const QString password = rememberedPassword(current["localId"].toString());
         if (!setAside(error) || !writeJsonFile(accountFilePath(), wanted, error))
             return false;
         dropOther(localId);
-        // unlock.dat belongs to one account. If this one has another password, it is asked for.
-        if (!password.isEmpty())
-            rememberPassword(localId, password);
     }
     setGameAccount(localId);
     return true;
 }
 
 bool AccountStore::remove(const QString& localId) {
+    const Alone alone;
     const QList<AccountInfo> known = accounts();
     QString next;
     bool current = false;
@@ -663,11 +731,11 @@ bool AccountStore::canRememberPassword() {
 #endif
 }
 
-bool AccountStore::remembersPassword(const QString& localId) {
+bool AccountStore::remembersPassword() {
 #ifdef Q_OS_MACOS
-    return !localId.isEmpty() && readJsonFile(rememberedPasswordPath())["version"].toInt() == 1;
+    return readJsonFile(rememberedPasswordPath())["version"].toInt() == 1;
 #else
-    return !rememberedPassword(localId).isEmpty();
+    return !rememberedPassword().isEmpty();
 #endif
 }
 
@@ -696,15 +764,15 @@ bool AccountStore::rememberPassword(const QString& localId, const QString& passw
     return true;
 }
 
-QString AccountStore::rememberedPassword(const QString& localId) {
-    if (!canRememberPassword() || localId.isEmpty())
+QString AccountStore::rememberedPassword() {
+    if (!canRememberPassword())
         return {};
     const QJsonObject file = readJsonFile(rememberedPasswordPath());
     if (file["version"].toInt() != 1)
         return {};
     const QJsonObject plain = QJsonDocument::fromJson(
         openKept(QByteArray::fromBase64(file["secret"].toString().toLatin1()))).object();
-    return plain["localId"].toString() == localId ? plain["password"].toString() : QString();
+    return plain["password"].toString();
 }
 
 void AccountStore::forgetPassword() {
@@ -715,7 +783,12 @@ void AccountStore::forgetPassword() {
 }
 
 void AccountStore::signOut() {
+    const Alone alone;
     forgetPassword();
+    {
+        const QMutexLocker locker(&knownLock);
+        known.clear();
+    }
     auto forget = [](const QString& path) {
 #ifdef Q_OS_MACOS
         const QJsonObject file = readJsonFile(path);

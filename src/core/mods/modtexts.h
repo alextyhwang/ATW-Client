@@ -8,6 +8,7 @@
 
 #include <QList>
 #include <QString>
+#include <QStringList>
 
 namespace ModTexts {
 
@@ -22,6 +23,13 @@ struct Text {
 };
 
 enum class Group { Atw, Fabric };
+
+// Where the launcher lists a mod: ours, others that give the player something to see or use, and those that only make the game
+// faster or that other mods need. "group" in the file says it.
+enum class Shelf { Atw, Extra, Speed, None };
+Shelf shelf(Group group, const QString& id);
+// Our mods of this client, by name.
+QStringList ours(bool classic);
 
 // Our own mods differ between 1.8.9 (classic) and the newer versions.
 Text find(Group group, const QString& id, bool classic);

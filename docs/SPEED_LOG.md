@@ -1,0 +1,19 @@
+# Speed log
+
+What was tried to make ATW Client start and run faster, what it brought, and what was dropped. One change at a time: measure, change, measure again,
+keep it only when it helps and nothing gets worse. Newest first. How the kept parts work is in [VERSIONS.md](VERSIONS.md) and
+[ATW_RENDER_BOOST.md](../ATW_RENDER_BOOST.md).
+
+Computers: **A** is a fast Windows PC with an NVIDIA card. **B** is a weak Linux laptop (i5-1135G7, Iris Xe, 16 GB), the one that counts most.
+**C** is a MacBook Pro (M3 Pro). Tests are in singleplayer or against a server on the same computer, never on somebody else's server.
+
+| Date | Change | Before | After | Kept |
+|---|---|---|---|---|
+| Dec 24 | 26.x: 4 GB of memory instead of 3 where the computer has 16, Java's ZGC as before. Three rounds in turns, flying through new land and 40 players (`scripts/benchmarks`, `Bench`) | flying on B: 92 FPS, 1% low 22, 17 frames over 33 ms | 103 FPS, 1% low 26, 9 frames; with players the same | yes |
+| Dec 24 | 26.x: G1 with Mojang's settings instead of ZGC, 3 GB | as above | 98 FPS, 1% low 21, 25 frames over 33 ms; pauses up to 46 ms with players instead of 22 | no |
+| Dec 24 | 1.8.9 on Azul's Java 17 (small download) against GraalVM (full package), start only | GraalVM: A 13.4, 10.9, 12.0 s | Azul: A 12.1, 13.4, 12.6 s | no change: the same within the noise. Azul uses half the processor time |
+| Dec 24 | 1.8.9: helper threads load the classes of the last start ahead | later starts A 9.8, 9.5 s | A 9.8, 9.6 s | no: no gain, and started before Weave was ready it left our changes out |
+| Dec 24 | 1.8.9: its caches are made after the download too; the preparation waits until Lunar has written its own | first start A 22.9 s (nothing prepared, right jar order) | A 13.9 s | yes |
+| Dec 24 | 26.4.1: the class cache is made right after the download, before the first start | first start A 30 to 50 s, B 50 s | A 12.3 s, B 16 s | yes |
+| Dec 24 | The same with all cores loading classes | B 44 s for the preparation | B 49 s with one thread | one thread: with several, one of four runs locked itself up |
+| Dec 24 | 1.8.9's jars in the order its shipped cache was made with (wrong in 1.0.0) | first start A 26 s | A 12.7 s | yes |

@@ -826,12 +826,45 @@ for x in (3, 18):
 save("profile_default")
 
 # Our own mods, named by their Weave mod id
-tile(3, 5, 18, 14, a, p, "0f3b66")
-box(5, 7, 14, 9, k)
-head(8, 8, "c28b65")
-for x, z in [(5, 7), (17, 7), (5, 14), (17, 14)]:
-    box(x, z, 2, 2, m)
-save("atw-overlay")
+# Someone behind a wall, seen by their outline
+for x, z, wide in [(3, 4, 8), (12, 4, 9), (3, 9, 4), (8, 9, 8), (17, 9, 4), (3, 14, 8), (12, 14, 9), (3, 19, 4), (8, 19, 8), (17, 19, 4)]:
+    tile(x, z, wide, 4 if z < 19 else 3, "76829a", g, "4a566e")
+for x, z, wide, high in [(8, 4, 8, 7), (6, 10, 12, 7), (8, 16, 8, 6)]:
+    box(x, z, wide, high, m)
+for x, z, wide, high in [(9, 5, 6, 5), (7, 11, 10, 5), (9, 15, 6, 6)]:
+    box(x, z, wide, high, k)
+save("atw-outlines")
+
+# The green square on the nearest part of a player
+head(7, 3)
+tile(5, 13, 14, 8, p, w, a)
+for x, z, wide, high in [(11, 8, 8, 2), (11, 14, 8, 2), (11, 8, 2, 8), (17, 8, 2, 8)]:
+    box(x, z, wide, high, m)
+box(14, 11, 2, 2, w)
+save("atw-aim")
+
+# An arrow's way through the air
+for x, z in [(3, 14), (5, 10), (8, 7), (12, 5), (16, 7)]:
+    box(x, z, 2, 2, y)
+box(17, 9, 3, 7, y)
+for i in range(3):
+    box(15 + i, 15 + i, 7 - 2 * i, 1, y)
+box(18, 9, 1, 6, w)
+box(14, 19, 8, 2, r)
+box(2, 17, 5, 4, wood)
+box(2, 17, 5, 1, sand)
+save("atw-paths")
+
+# A bed and a warning over it
+tile(2, 15, 20, 5, r, "ffb3af", "9b324d")
+box(2, 15, 6, 3, w)
+box(3, 20, 2, 2, wood)
+box(19, 20, 2, 2, wood)
+for i in range(5):
+    box(11 - i, 2 + 2 * i, 2 + 2 * i, 2, y)
+box(11, 5, 2, 4, k)
+box(11, 10, 2, 1, k)
+save("atw-alerts")
 
 head(7, 12)
 tile(2, 3, 20, 7, k, b, k)

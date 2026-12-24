@@ -12,7 +12,7 @@ weave {
         modId = "atw-overlay"
         entryPoints = listOf("com.atw.optimalzone.OverlayInitializer")
         hooks = listOf(
-            "com.atw.optimalzone.hook.MinimapFrameHook",
+            "com.atw.optimalzone.hook.LunarMapHook",
             "com.atw.optimalzone.hook.PlayerDrawHook",
             "com.atw.optimalzone.hook.AfterShadersHook",
             "com.atw.optimalzone.hook.FastTerrainHook",
@@ -42,6 +42,8 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    // Optional: point ATW_LUNAR_JAR at the pinned lunar.jar to check the hook into its minimap.
+    systemProperty("atw.lunarJar", System.getenv("ATW_LUNAR_JAR") ?: "")
 }
 
 tasks.compileJava {

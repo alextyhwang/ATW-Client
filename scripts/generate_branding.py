@@ -13,37 +13,39 @@ RES = ROOT / "res"
 OUT = RES / "branding"
 
 
-def pixel_mark(text):
-    """White pixel lettering over one hard dark shadow cell, at two pixels per cell.
+def pixel_mark(text, cell):
+    """White pixel lettering over one hard dark shadow cell, with this many pixels for a cell.
 
-    The letter grids live in the Rebrand mod's Wordmark.java, which draws the same
-    mark in the menus. Two pixels per cell keeps the half-cell letter gaps exact.
+    The letters live in the Rebrand mod's Wordmark.java, which draws the same mark in the
+    menus. Its spacing is the only one there is: 4/3 of a cell between letters and 14/3
+    between words, in whole pixels.
     """
     source = (ROOT / "weave-mods/atw-rebrand/src/main/java/com/atw/rebrand/skin/Wordmark.java").read_text(encoding="utf-8")
-    block = source.split("LETTERS = {", 1)[1].split("};", 1)[0]
-    letters = [re.findall(r'"([#.]+)"', row) for row in re.findall(r"\{([^{}]*)\}", block)][:len(text)]
-    width = sum(10 if not rows else 2 * len(rows[0]) + 3 for rows in letters) - 3 - (3 if " " in text else 0)
-    shape = Image.new("L", (width, 20)); x = 0
-    for rows in letters:
-        if not rows:
-            x += 10 - 3; continue
+    shapes = {name: re.findall(r'"([#.]+)"', rows) for name, rows in re.findall(r"LETTERS\.put\('(\w)', new String\[\]\{(.*?)\}\)", source)}
+    gap, word = int(cell * 4 / 3 + .5), int(cell * 14 / 3 + .5)
+    places, x = [], 0
+    for at, letter in enumerate(text):
+        if letter == " ":
+            x += word; continue
+        if at and text[at - 1] != " ": x += gap
+        places.append((x, shapes[letter])); x += cell * len(shapes[letter][0])
+    shape = Image.new("L", (x, 10 * cell))
+    for left, rows in places:
         for y, row in enumerate(rows):
-            for column, cell in enumerate(row):
-                if cell == "#": shape.paste(255, (x + 2 * column, 2 * y, x + 2 * column + 2, 2 * y + 2))
-        x += 2 * len(rows[0]) + 3
-    mark = Image.new("RGBA", (width, 22))
-    mark.paste("#191a20", (0, 2), shape)
+            for column, square in enumerate(row):
+                if square == "#": shape.paste(255, (left + cell * column, cell * y, left + cell * column + cell, cell * y + cell))
+    mark = Image.new("RGBA", (x, 11 * cell))
+    mark.paste("#191a20", (0, cell), shape)
     mark.paste("white", (0, 0), shape)
     return mark
 
 
-def fit(mark, size):
-    """Center the mark at the largest whole-number scale, or shrink it for tiny icons."""
-    canvas = Image.new("RGBA", size)
-    scale = min(size[0] // mark.width, size[1] // mark.height)
-    if scale: fitted = mark.resize((mark.width * scale, mark.height * scale), Image.Resampling.NEAREST)
-    else: fitted = mark.copy(); fitted.thumbnail(size, Image.Resampling.LANCZOS)
-    canvas.alpha_composite(fitted, ((size[0] - fitted.width) // 2, (size[1] - fitted.height) // 2))
+def fit(text, size):
+    """Center the mark at the largest whole number of pixels per cell, or shrink it for tiny icons."""
+    canvas, cell = Image.new("RGBA", size), 0
+    while (larger := pixel_mark(text, cell + 1)).width <= size[0] and larger.height <= size[1]: mark, cell = larger, cell + 1
+    if cell < 2: (mark := pixel_mark(text, 3)).thumbnail(size, Image.Resampling.LANCZOS)
+    canvas.alpha_composite(mark, ((size[0] - mark.width) // 2, (size[1] - mark.height) // 2))
     return canvas
 
 
@@ -71,17 +73,15 @@ def main():
         '<g transform="translate(169 307) scale(3.33) translate(-30.4584 -81.5825)"><path'+path+'/></g>'
         '<rect x="338" y="704" width="348" height="31" rx="12" fill="#4779d8"/></svg>\n')
     # Wordmarks fit the upstream texture geometry, avoiding layout changes.
-    wordmark = pixel_mark("ATW CLIENT")
     for filename, size in {
         "logo-branding-215x33.png": (215,33), "logo-branding-light-215x33.png": (215,33),
         "logo-branding-thick-300x60.png": (300,60), "logo-branding-thick-440x88.png": (440,88),
         "logo-branding-thick-logo-390x60.png": (390,60),
     }.items():
-        fit(wordmark, size).save(RES / "lunar-overrides/assets/lunar/logo" / filename)
+        fit("ATW CLIENT", size).save(RES / "lunar-overrides/assets/lunar/logo" / filename)
     root = RES / "lunar-overrides/assets/lunar"
     # Inside the game the mark is the bare lettering; the boxed tile is the launcher's.
-    letters = pixel_mark("ATW")
-    letters.resize((letters.width * 16, letters.height * 16), Image.Resampling.NEAREST).save(OUT / "lettermark.png")
+    pixel_mark("ATW", 33).save(OUT / "lettermark.png")
     logos = {f"logo/logo-{s}x{s}.png": (s,s) for s in (16,24,32,64,100)}
     logos["logo/logo-128x117.png"] = (128,117)
     logos["icons/assets/logo-22x22.png"] = (22,22)
@@ -91,7 +91,7 @@ def main():
         for star in range(1,9): logos[f"animatedlogo/{size}/logo_{size}_star_{star}.png"] = (size,height)
     for relative, size in logos.items():
         destination=root/relative; destination.parent.mkdir(parents=True,exist_ok=True)
-        canvas = Image.new("RGBA", size) if "_star_" in relative else fit(letters, size)
+        canvas = Image.new("RGBA", size) if "_star_" in relative else fit("ATW", size)
         canvas.save(destination)
     (root/"logo/logo-200x182.svg").write_bytes((OUT/"atw.svg").read_bytes())
     print("Generated the in-game ATW badge textures and five wordmarks")

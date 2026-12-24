@@ -5,6 +5,7 @@
 #ifndef LUNAR_CLIENT_QT_MAINWINDOW_H
 #define LUNAR_CLIENT_QT_MAINWINDOW_H
 
+#include <QPointer>
 #include <QMainWindow>
 #include <QPushButton>
 #include <QTimer>
@@ -24,6 +25,7 @@
 #include "updater/updatechecker.h"
 #endif
 
+class QFileSystemWatcher;
 class QLabel;
 class QStackedWidget;
 class AccountPlate;
@@ -31,6 +33,8 @@ class CustomTabBar;
 class CustomTitleBar;
 class LaunchButton;
 class LaunchShow;
+class PasswordPipe;
+class Passage;
 class SetupView;
 class VersionPanel;
 class VersionStore;
@@ -41,6 +45,10 @@ Q_OBJECT
 public:
     explicit MainWindow(QWidget* parent = nullptr);
     ~MainWindow() override;
+#ifdef ATW_CONFIG_ONLY
+    // Somebody wants to see it: it was started again, or clicked in the Dock. Also while it is hidden for the game.
+    void bringForward();
+#endif
 
 protected:
     void resizeEvent(QResizeEvent* event) override;
@@ -60,7 +68,7 @@ private:
     void tellVersion();
 #ifdef ATW_CONFIG_ONLY
     // atw-config starts the canonical launcher, which owns sign-in and launch.
-    bool startLauncherHandoff();
+    bool startLauncherHandoff(bool offline);
     // The first start (setupview.h), shown until a color has been saved, or only its page for importing.
     void showSetup(bool onlyImport = false);
     void leaveSetup();
@@ -68,6 +76,9 @@ private:
     void setupSettled();
     void pollHandoff();
     void endHandoffTracking();
+    // Out of sight while the game runs, and back when it leaves, stops or asks for something. In front, or below the game's last picture.
+    void hideForGame();
+    void comeBack(bool inFront);
     // What atw-launch does before the game, such as downloading, or why something is missing.
     void tellDoing(bool again = false);
     // Plays the launcher turning into the game over this window.
@@ -91,6 +102,8 @@ private:
     QStackedWidget* lower = nullptr;     // under LAUNCH: the tabs with their card, or the version panel
     VersionPanel* versionPanel = nullptr;
     VersionStore* versions = nullptr;
+    QString coming;                      // the one that is being downloaded
+    QTimer* told = nullptr;              // the store told something: tellVersion() once for all of it
     QString startsWhenHere;              // LAUNCH was pressed on this version, which is being downloaded
     LaunchButton* launchButton = nullptr;
     QLabel* toast = nullptr;
@@ -111,9 +124,14 @@ private:
     qint64 handoffPid = 0;
     void* handoffHandle = nullptr;   // Windows process handle while tracking
     QTimer* handoffTimer = nullptr;
+    QFileSystemWatcher* signs = nullptr;    // the files of launchshow.h, while this window is away
+    bool away = false;               // hidden for the game
+    bool stays = false;              // brought back while it runs
     LaunchShow* launchShow = nullptr;
     SetupView* setup = nullptr;      // also while it finishes something behind the launcher
+    Passage* handover = nullptr;     // from the setup to the launcher
     bool startsWhenSettled = false;  // LAUNCH was pressed before that
+    QPointer<PasswordPipe> passwordPipe;    // until atw-launch has read it
     bool showPending = false;        // waiting for a sign-in window to be answered
     QString doing;                   // the last words from atw-launch
 #endif

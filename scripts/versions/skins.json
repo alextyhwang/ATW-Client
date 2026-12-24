@@ -1,0 +1,13 @@
+[
+  {"name": "Dream", "texture": "ca93f6fc40488f1877cda94a830b54e9f6f54ab58a5453bad5c947726dd1f473", "slim": true},
+  {"name": "Technoblade", "texture": "8c907a7f4f0c3a6c9c9b79348f7bf1993695b6d2eae2fab704a1a4d9b8288cbe", "slim": false},
+  {"name": "TommyInnit", "texture": "eb84f22489b6b5e426fc8c0c3b51daa002179e1c2e0767a552a22fc18d574d56", "slim": false},
+  {"name": "Wilbur Soot", "texture": "1d913fb86b9568831bcf233be177865b9a050ae49828aa16b813b9421440ac87", "slim": false},
+  {"name": "JudeLow", "texture": "59f3329902e438a47ee59f1042668a0f1ae4b4f7045dc320e523d3458504109d", "slim": false},
+  {"name": "DrDonut", "texture": "49e4527df18b3039c9cefb76d3264af7eabd64ad9e9d2b284caef31c596810a1", "slim": false},
+  {"name": "Notch", "texture": "292009a4925b58f02c77dadc3ecef07ea4c7472f64e0fdc32ce5522489362680", "slim": false},
+  {"name": "CaptainSparklez", "texture": "ce61d4cc2e54105755b7e0a50808668308ea1cddd2243ef2294e119933ae1d67", "slim": false},
+  {"name": "DanTDM", "texture": "c09d68551e3cabba5fc05421e824668d53d256f0b9834f0e3cc5e77e9935a9f", "slim": false},
+  {"name": "Grian", "texture": "fd82a31be355fae3842af8a66a208df602230a0fc748c7453e491e08377eb4c2", "slim": true},
+  {"name": "Skeppy", "texture": "8c5854ba208757e827a6ea9b91189fae1afb4d58d2364bf915a2e5f084355d85", "slim": false}
+]

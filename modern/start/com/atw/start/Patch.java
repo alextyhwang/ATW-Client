@@ -31,6 +31,7 @@ import org.objectweb.asm.tree.InvokeDynamicInsnNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.TypeInsnNode;
 import org.objectweb.asm.tree.VarInsnNode;
 
 /**
@@ -141,7 +142,10 @@ public final class Patch implements Opcodes {
         return List.of(
             new Change("the version line", c -> recipe(c, "Version \u0001") || recipe(c, VERSION) && (says(c, CUT) || says(c, NUMBER)), Patch::version),
             new Change("the middle of the HUD editor", c -> says(c, "btnCosmetics") && says(c, "addModsToRegion"), Patch::middle),
-            new Change("the servers Lunar adds", c -> says(c, "pinned_manager.json"), Patch::servers));
+            new Change("the servers Lunar adds", c -> says(c, "pinned_manager.json"), Patch::servers),
+            new Change("the switch of Lunar's minimap", c -> says(c, "MINIMAP") && says(c, "showDistantWaypoints") && says(c, "mapWidth"), Patch::mapped),
+            new Change("the drawing of Lunar's minimap", c -> says(c, "minecraft:plains") && says(c, "%.2f, %.2f, %.2f"), Patch::drawn),
+            new Change("the chunks of Lunar's minimap", c -> says(c, "lunar-map-manager-thread"), Patch::collected));
     }
 
     private static void limit(ClassNode c) {
@@ -174,10 +178,40 @@ public final class Patch implements Opcodes {
         m.instructions.insertBefore(read, ours);
         m.instructions.remove(read);
         written(c);
+        rest(c);
         InsnList tell = new InsnList();
         tell.add(new VarInsnNode(ALOAD, folder));
         tell.add(call("folder", "(Ljava/nio/file/Path;)V"));
         m.instructions.insert(tell);
+    }
+
+    /** Before it writes, Lunar goes through all classes the game has not loaded: names in a TreeSet, then one after the other. */
+    private static void rest(ClassNode c) {
+        List<MethodNode> found = new ArrayList<>();
+        for (MethodNode m : c.methods) if (m.desc.equals("(Ljava/util/concurrent/ConcurrentMap;)V") && !calls(m, "getSyntheticClasses", 0).isEmpty()) found.add(m);
+        MethodNode m = one("the classes that are left", found);
+        AbstractInsnNode seen = null;
+        VarInsnNode names = null;
+        String each = null;
+        for (AbstractInsnNode i : m.instructions) {
+            if (i instanceof MethodInsnNode call && call.owner.equals("java/util/TreeSet") && call.name.equals("<init>") && next(call) instanceof VarInsnNode set && set.getOpcode() == ASTORE) names = set;
+            if (i instanceof TypeInsnNode type && type.getOpcode() == NEW && type.desc.equals("java/util/HashSet") && seen == null) seen = i;
+            if (i instanceof MethodInsnNode call && call.owner.equals(c.name) && call.desc.equals("(Ljava/lang/String;Ljava/util/concurrent/ConcurrentMap;Ljava/util/Set;)V")) each = call.name;
+        }
+        if (names == null || seen == null || each == null) throw new Missing("the loop over the classes that are left");
+        InsnList ours = new InsnList();
+        ours.add(new VarInsnNode(ALOAD, 0));
+        ours.add(new LdcInsnNode(each));
+        ours.add(new VarInsnNode(ALOAD, names.var));
+        ours.add(new VarInsnNode(ALOAD, 1));
+        ours.add(call("rest", "(Ljava/lang/Object;Ljava/lang/String;Ljava/util/Set;Ljava/util/concurrent/ConcurrentMap;)V"));
+        m.instructions.insertBefore(seen, ours);
+    }
+
+    private static List<MethodInsnNode> calls(MethodNode m, String name, int from) {
+        List<MethodInsnNode> found = new ArrayList<>();
+        for (AbstractInsnNode i : m.instructions) if (i instanceof MethodInsnNode call && call.name.equals(name)) found.add(call);
+        return found.subList(Math.min(from, found.size()), found.size());
     }
 
     /** new TreeMap(classes), then the file, then its new name. */
@@ -464,12 +498,12 @@ public final class Patch implements Opcodes {
         return false;
     }
 
-    private static final String VERSION = "ATW Client \u0001", NUMBER = System.getProperty("atw.version", "1.0.0");
+    private static final String VERSION = "ATW Client \u0001", NUMBER = System.getProperty("atw.version", "1.0.1");
 
     /** What the first ATW Client did there: it kept the number of Minecraft, up to the bracket. */
     private static final String CUT = " \\(";
 
-    /** "Version 1.21.11 (v2.23.43-2651)" in the corner of Minecraft's option screens becomes "ATW Client 1.0.0", as in our main menu. */
+    /** "Version 1.21.11 (v2.23.43-2651)" in the corner of Minecraft's option screens becomes "ATW Client 1.0.1", as in our main menu. */
     private static void version(ClassNode c) {
         for (MethodNode m : c.methods) {
             LdcInsnNode cut = recipe(c, VERSION) ? ldc(m, CUT) : null;
@@ -552,6 +586,162 @@ public final class Patch implements Opcodes {
         logo.instructions.insert(first);
         logo.maxStack = Math.max(logo.maxStack, 1);
         c.methods.add(asked);
+    }
+
+    private static final String MAP = "atw.map", OURS = "atw$ours", ASK = "atw$ask", WIDE = "atw$wide", FUNCTION = "java/util/function/Function";
+
+    /** Lunar's minimap becomes the one our map is drawn in (link/LunarMap.java), so it is on in a profile that says nothing about it. */
+    private static void mapped(ClassNode c) {
+        List<MethodInsnNode> parents = new ArrayList<>();
+        MethodNode make = null;
+        for (MethodNode m : c.methods)
+            if (m.name.equals("<init>") && m.desc.equals("()V")) {
+                make = m;
+                for (AbstractInsnNode i : m.instructions) if (i instanceof MethodInsnNode call && call.owner.equals(c.superName) && call.name.equals("<init>") && call.desc.equals("(Z)V")) parents.add(call);
+            }
+        MethodInsnNode parent = one("whether it starts switched on", parents);
+        AbstractInsnNode off = before(parent);
+        if (off.getOpcode() != ICONST_0) throw new Missing("that it starts switched off");
+        make.instructions.set(off, new InsnNode(ICONST_1));
+        // Our map asks for this before it relies on the changes here.
+        InsnList told = new InsnList();
+        told.add(new LdcInsnNode(MAP + ".lunar"));
+        told.add(new LdcInsnNode("true"));
+        told.add(new MethodInsnNode(INVOKESTATIC, "java/lang/System", "setProperty", "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;", false));
+        told.add(new InsnNode(POP));
+        make.instructions.insert(parent, told);
+    }
+
+    /** static boolean atw$ours(): whether our map has left a function under its name. Nothing of ours can be named here, because Lunar's classes do not see the mod's. */
+    private static void ours(ClassNode c) {
+        MethodNode m = new MethodNode(ACC_PRIVATE | ACC_STATIC | ACC_SYNTHETIC, OURS, "()Z", null, null);
+        m.visitMethodInsn(INVOKESTATIC, "java/lang/System", "getProperties", "()Ljava/util/Properties;", false);
+        m.visitLdcInsn(MAP);
+        m.visitMethodInsn(INVOKEVIRTUAL, "java/util/Properties", "get", "(Ljava/lang/Object;)Ljava/lang/Object;", false);
+        m.visitTypeInsn(INSTANCEOF, FUNCTION);
+        m.visitInsn(IRETURN);
+        c.methods.add(m);
+    }
+
+    /** The first lines of a method that ends right there while our map works. result is what it answers then, or -1 for nothing. */
+    private static void unless(ClassNode c, MethodNode m, int result) {
+        org.objectweb.asm.tree.LabelNode theirs = new org.objectweb.asm.tree.LabelNode();
+        InsnList first = new InsnList();
+        first.add(new MethodInsnNode(INVOKESTATIC, c.name, OURS, "()Z", false));
+        first.add(new org.objectweb.asm.tree.JumpInsnNode(IFEQ, theirs));
+        if (result >= 0) first.add(new InsnNode(result));
+        first.add(new InsnNode(result >= 0 ? IRETURN : RETURN));
+        first.add(theirs);
+        first.add(new org.objectweb.asm.tree.FrameNode(F_SAME, 0, null, 0, null));
+        m.instructions.insert(first);
+    }
+
+    /**
+     * Its place on the screen: our map hears of every frame, where it is (left, top, in units of its own scale), whether that is the HUD editor,
+     * and how wide Lunar takes the screen to be, which says how large its units are. It answers with the size it takes up, or with nothing when Lunar should draw its own.
+     */
+    private static void drawn(ClassNode c, Jar jar) {
+        List<MethodNode> draws = new ArrayList<>(), keeps = new ArrayList<>();
+        for (MethodNode m : c.methods) {
+            if ((m.access & (ACC_STATIC | ACC_PUBLIC)) != ACC_PUBLIC) continue;
+            if (m.desc.endsWith(";FFZ)V") && Type.getArgumentTypes(m.desc).length == 4) draws.add(m);
+            if (m.desc.equals("()Z")) keeps.add(m);
+        }
+        MethodNode draw = one("where it is drawn", draws);
+        MethodInsnNode size = null;
+        for (AbstractInsnNode i : draw.instructions) if (size == null && i instanceof MethodInsnNode call && call.getOpcode() == INVOKEVIRTUAL && call.owner.equals(c.name) && call.desc.equals("(FF)V")) size = call;
+        if (size == null) throw new Missing("where it says its size");
+        placed(c, jar.load(c.superName));
+        ours(c);
+        MethodNode ask = new MethodNode(ACC_PRIVATE | ACC_STATIC | ACC_SYNTHETIC, ASK, "([Ljava/lang/Object;)[F", null, null);
+        ask.visitMethodInsn(INVOKESTATIC, "java/lang/System", "getProperties", "()Ljava/util/Properties;", false);
+        ask.visitLdcInsn(MAP);
+        ask.visitMethodInsn(INVOKEVIRTUAL, "java/util/Properties", "get", "(Ljava/lang/Object;)Ljava/lang/Object;", false);
+        ask.visitTypeInsn(CHECKCAST, FUNCTION);
+        ask.visitVarInsn(ALOAD, 0);
+        ask.visitMethodInsn(INVOKEINTERFACE, FUNCTION, "apply", "(Ljava/lang/Object;)Ljava/lang/Object;", true);
+        ask.visitTypeInsn(CHECKCAST, "[F");
+        ask.visitInsn(ARETURN);
+        c.methods.add(ask);
+        // Whether Lunar may keep a picture of it for some frames. Ours moves in each.
+        unless(c, one("whether its picture is kept", keeps), ICONST_0);
+        int answer = draw.maxLocals;
+        org.objectweb.asm.tree.LabelNode theirs = new org.objectweb.asm.tree.LabelNode();
+        InsnList first = new InsnList();
+        first.add(new MethodInsnNode(INVOKESTATIC, c.name, OURS, "()Z", false));
+        first.add(new org.objectweb.asm.tree.JumpInsnNode(IFEQ, theirs));
+        first.add(new InsnNode(ICONST_5));
+        first.add(new TypeInsnNode(ANEWARRAY, "java/lang/Object"));
+        for (int i = 0; i < 5; i++) {
+            first.add(new InsnNode(DUP));
+            first.add(new InsnNode(ICONST_0 + i));
+            if (i == 0) first.add(new VarInsnNode(ALOAD, 0));
+            else if (i == 4) {
+                first.add(new VarInsnNode(ALOAD, 0));
+                first.add(new FieldInsnNode(GETFIELD, c.name, WIDE, "D"));
+                first.add(new MethodInsnNode(INVOKESTATIC, "java/lang/Double", "valueOf", "(D)Ljava/lang/Double;", false));
+            } else {
+                first.add(new VarInsnNode(i == 3 ? ILOAD : FLOAD, i + 1));
+                String box = i == 3 ? "Boolean" : "Float";
+                first.add(new MethodInsnNode(INVOKESTATIC, "java/lang/" + box, "valueOf", "(" + (i == 3 ? "Z" : "F") + ")Ljava/lang/" + box + ";", false));
+            }
+            first.add(new InsnNode(AASTORE));
+        }
+        first.add(new MethodInsnNode(INVOKESTATIC, c.name, ASK, ask.desc, false));
+        first.add(new VarInsnNode(ASTORE, answer));
+        first.add(new VarInsnNode(ALOAD, answer));
+        first.add(new org.objectweb.asm.tree.JumpInsnNode(IFNULL, theirs));
+        first.add(new VarInsnNode(ALOAD, 0));
+        for (int i = 0; i < 2; i++) {
+            first.add(new VarInsnNode(ALOAD, answer));
+            first.add(new InsnNode(ICONST_0 + i));
+            first.add(new InsnNode(FALOAD));
+        }
+        first.add(size.clone(Map.of()));
+        first.add(new InsnNode(RETURN));
+        first.add(theirs);
+        first.add(new org.objectweb.asm.tree.FrameNode(F_SAME, 0, null, 0, null));
+        draw.instructions.insert(first);
+    }
+
+    /** Before each frame its parent is given the screen and asks for its width, then its height. Ours keeps the width on the way. */
+    private static void placed(ClassNode c, ClassNode parent) {
+        List<MethodInsnNode> found = new ArrayList<>();
+        MethodNode place = null;
+        if (parent != null) for (MethodNode m : parent.methods) {
+            Type[] given = Type.getArgumentTypes(m.desc);
+            if ((m.access & (ACC_STATIC | ACC_ABSTRACT)) != 0 || !m.desc.endsWith(")V") || given.length != 1 || given[0].getSort() != Type.OBJECT) continue;
+            List<MethodInsnNode> asks = new ArrayList<>();
+            for (AbstractInsnNode i : m.instructions) if (i instanceof MethodInsnNode call && call.owner.equals(given[0].getInternalName()) && call.desc.equals("()D")) asks.add(call);
+            if (asks.size() != 2) continue;
+            found.add(asks.get(0));
+            place = m;
+        }
+        MethodInsnNode wide = one("where it is given the screen", found);
+        c.fields.add(new FieldNode(ACC_PRIVATE | ACC_SYNTHETIC, WIDE, "D", null, null));
+        MethodNode ours = new MethodNode(ACC_PUBLIC, place.name, place.desc, null, null);
+        ours.visitVarInsn(ALOAD, 0);
+        ours.visitVarInsn(ALOAD, 1);
+        ours.instructions.add(wide.clone(Map.of()));
+        ours.visitFieldInsn(PUTFIELD, c.name, WIDE, "D");
+        ours.visitVarInsn(ALOAD, 0);
+        ours.visitVarInsn(ALOAD, 1);
+        ours.visitMethodInsn(INVOKESPECIAL, c.superName, place.name, place.desc, false);
+        ours.visitInsn(RETURN);
+        c.methods.add(ours);
+    }
+
+    /** What it does with every chunk and every frame: reading blocks, sending pictures of them, writing them to the disk. */
+    private static void collected(ClassNode c) {
+        List<MethodNode> found = new ArrayList<>();
+        for (MethodNode m : c.methods) {
+            if ((m.access & (ACC_STATIC | ACC_PUBLIC)) != ACC_PUBLIC || m.name.equals("<init>") || m.name.equals("clear")) continue;
+            if (m.desc.equals("()V") || m.desc.equals("(II)V") || m.desc.equals("(IIZ)V") || m.desc.startsWith("(L") && m.desc.endsWith(";)V") && Type.getArgumentTypes(m.desc).length == 1) found.add(m);
+        }
+        // Set up, start again, a chunk came, one left, send, move, another size.
+        if (found.size() != 7) throw new Missing("the seven things it does, found " + found.size());
+        ours(c);
+        for (MethodNode m : found) unless(c, m, -1);
     }
 
     /** The list of pinned servers stays empty: the one method that puts something into its parent's map does nothing. */
@@ -738,6 +928,8 @@ public final class Patch implements Opcodes {
         if (change.equals("the switch of the class cache")) return says(c, SWITCH);
         if (change.equals("the name of the class cache")) return c.methods.stream().noneMatch(m -> calls(m, "hash") && m.name.equals("hash")) && c.methods.stream().anyMatch(m -> calls(m, "toHexString") && calls(m, "hashCode"));
         if (change.equals("the mixin stages")) return (stage(c).access & ACC_PUBLIC) != 0;
+        if (change.equals("the switch of Lunar's minimap")) return says(c, MAP + ".lunar");
+        if (change.endsWith(" of Lunar's minimap")) return c.methods.stream().anyMatch(m -> m.name.equals(OURS));
         if (change.equals("the middle of the HUD editor")) return c.methods.stream().anyMatch(m -> m.name.equals(MIDDLE));
         return change.equals("the version line") && cut(c) || (change.equals("the servers Lunar adds") || change.equals("the second log file")) && c.methods.stream().anyMatch(Patch::empty);
     }

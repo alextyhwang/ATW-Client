@@ -342,6 +342,21 @@ public final class Mc {
         return state.getMapColor(mc().level, pos).col;
     }
 
+    /** The name of the biome the player is in. */
+    public static String biome() {
+        var biome = mc().level.getBiome(mc().player.blockPosition());
+        //#if MC >= 12111
+        var key = biome.unwrapKey();
+        return key.isEmpty() ? "" : net.minecraft.client.resources.language.I18n.get(key.get().identifier().toLanguageKey("biome"));
+        //#elif MC >= 11802
+        var key = biome.unwrapKey();
+        return key.isEmpty() ? "" : net.minecraft.client.resources.language.I18n.get(net.minecraft.Util.makeDescriptionId("biome", key.get().location()));
+        //#else
+        var key = mc().level.registryAccess().registryOrThrow(net.minecraft.core.Registry.BIOME_REGISTRY).getKey(biome);
+        return key == null ? "" : net.minecraft.client.resources.language.I18n.get(net.minecraft.Util.makeDescriptionId("biome", key));
+        //#endif
+    }
+
     // ---- server
 
     public static String server() {
@@ -589,6 +604,9 @@ public final class Mc {
     public static void typing(Object field, boolean on) {
         //#if MC >= 260300
         mc().textInputManager().onTextInputFocusChange(field, on);
+        //#elif MC < 11903
+        // Held keys repeat only for who asks.
+        mc().keyboardHandler.setSendRepeatsToGui(on);
         //#endif
     }
 
@@ -596,6 +614,8 @@ public final class Mc {
     public static void stopTyping() {
         //#if MC >= 260300
         mc().textInputManager().stopTextInput();
+        //#elif MC < 11903
+        mc().keyboardHandler.setSendRepeatsToGui(false);
         //#endif
     }
 

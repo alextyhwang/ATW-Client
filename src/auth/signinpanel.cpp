@@ -103,8 +103,7 @@ SignInPanel::SignInPanel(const QString& clientId, QWidget* parent)
         code = userCode;
         page = pageFor(uri, userCode);
         openPage();
-        turn(State::Waiting, QStringLiteral("Your browser asks you to sign in. If it wants a code, it is this one, already copied. "
-                                            "This page goes on by itself."));
+        turn(State::Waiting, QStringLiteral("Sign in with your browser. If it asks for a code, paste this one."));
     });
     connect(auth, &MsaAuth::approved, this, [this]() { turn(State::Finishing, QStringLiteral("Almost there")); });
     connect(auth, &MsaAuth::succeeded, this, &SignInPanel::take);
@@ -115,7 +114,7 @@ SignInPanel::SignInPanel(const QString& clientId, QWidget* parent)
         switch (auth->problem()) {
         case MsaAuth::Problem::Offline: words = QStringLiteral("Microsoft can't be reached. Check your internet connection, then try again."); break;
         case MsaAuth::Problem::Declined: words = QStringLiteral("The sign-in was cancelled in the browser."); break;
-        case MsaAuth::Problem::Expired: words = QStringLiteral("That took too long, so the code no longer works. You get a new one."); break;
+        case MsaAuth::Problem::Expired: words = QStringLiteral("The code has run out. Try again for a new one."); break;
         case MsaAuth::Problem::NoMinecraft:
             words = QStringLiteral("This account has no Minecraft: Java Edition, or no player name yet. Use another account, or get it at minecraft.net.");
             break;
@@ -143,7 +142,7 @@ QUrl SignInPanel::pageFor(const QUrl& verification, const QString& code) {
 void SignInPanel::openPage() {
     QGuiApplication::clipboard()->setText(code);
     if (!QDesktopServices::openUrl(page))
-        text->setText(QStringLiteral("Open microsoft.com/link in a browser, also on your phone, and type this code."));
+        text->setText(QStringLiteral("Open microsoft.com/link in a browser and type this code."));
 }
 
 void SignInPanel::start() {
@@ -196,7 +195,7 @@ void SignInPanel::take(const MinecraftAccount& account) {
     if (!done && password.isEmpty()) {
         // This computer has no place for secrets, or it is locked. A password of the player's own does without.
         AccountStore::log(QStringLiteral("The system could not protect the sign-in: ") + error);
-        PasswordDialog dialog(PasswordDialog::Mode::Create, account.name, QString(), false, window());
+        PasswordDialog dialog(PasswordDialog::Mode::Create, false, window());
         if (dialog.exec() == QDialog::Accepted) {
             password = dialog.password();
             remember = dialog.remember();
@@ -209,12 +208,13 @@ void SignInPanel::take(const MinecraftAccount& account) {
         return turn(State::Failed, QStringLiteral("You are signed in, but it could not be saved. ") + error);
     }
     AccountStore::log(QStringLiteral("Signed in as %1.").arg(account.name));
-    if (password.isEmpty() || !remember || !AccountStore::rememberPassword(entry.localId, password))
+    const bool kept = !password.isEmpty() && remember && AccountStore::rememberPassword(entry.localId, password);
+    if (!kept)
         AccountStore::forgetPassword();
     name = account.name;
     uuid = account.uuid;
     faces->face(uuid);
-    turn(State::Done, QStringLiteral("You are signed in."));
+    turn(State::Done, remember && !password.isEmpty() && !kept ? PasswordPanel::notKept() : QStringLiteral("You are signed in."));
     goOn->start();
     emit saved();
 }

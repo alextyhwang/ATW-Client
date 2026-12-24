@@ -156,6 +156,8 @@ public class BedwarsBaseAlertManager {
     }
 
     private void updateIncomingAlerts(Minecraft mc, long now) {
+        // The base stays known for the rings on the map.
+        if (!mod.config().alerts) return;
         int localTeam = BedwarsTeamResolver.teamKey(mc, mc.thePlayer);
         for (EntityPlayer player : mc.theWorld.playerEntities) {
             if (!shouldCheckPlayer(player)) {

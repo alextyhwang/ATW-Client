@@ -1,164 +1,223 @@
 {
   "atw": {
-    "atw-overlay": {
-      "name": "Overlay",
-      "line": "3D map, outlines and aim help",
-      "see": "A 3D map of what's around you, outlines for players behind walls, and a mark where your arrow will land.",
-      "not": "Many servers don't allow outlines through walls.",
-      "1.8.9": {"keys": "M opens the big map.", "pictures": {"": "overlay-map", "big map": "overlay-big", "aim": "overlay-aim", "path": "overlay-bow"}},
-      "newer": {"keys": "B opens the big map.", "pictures": {"": "overlay-map", "big map": "overlay-big", "outline": "overlay-outlines", "optimal": "overlay-aim", "path": "overlay-bow", "alert": "overlay-alert"}, "options": {"Minimap": "A small map in the corner with the buildings and players around you.", "Round map": "Makes the small map a circle instead of a square.", "Map turns with you": "The map turns so that up is always where you look. When off, north stays at the top.", "Outlines through walls": "Outlines players behind walls in their team color. Many servers don't allow it.", "Outline invisible players": "Shows a cyan outline where an invisible player stands. Many servers don't allow it.", "Projectile paths": "Shows where your arrow or pearl will land before you let go.", "Optimal zone": "Marks the part of a player that is closest to you with a green square.", "Base alerts": "Warns you in Bed Wars when someone comes toward your base.", "Big map": "Opens and closes the big map.", "Zoom in": "Brings the map you are looking at closer.", "Zoom out": "Shows more of the map you are looking at.", "Reset zoom": "Sets both maps back to their normal zoom."}}
+    "minimap": {
+      "group": "atw",
+      "name": "Minimap",
+      "line": "3D map with your waypoints",
+      "see": "A 3D map of what's around you, with your waypoints and players in their team color. An arrow says who is higher or lower.",
+      "1.8.9": {"keys": "M opens the big map, and Enter there adds waypoints."},
+      "newer": {"keys": "B opens the big map, and Enter there adds waypoints."},
+      "pictures": {"": "overlay-map", "big map": "overlay-big"}
+    },
+    "atw-outlines": {
+      "group": "atw",
+      "name": "Player Outlines",
+      "line": "Shows players behind walls",
+      "see": "Outlines players behind walls in their team color, and shows where invisible players stand.",
+      "not": "Many servers don't allow it.",
+      "pictures": {"": "overlay-outlines"},
+      "newer": {"options": {"Players behind walls": "Outlines them in their team color.", "Invisible players": "Shows a cyan outline where an invisible player stands."}}
+    },
+    "atw-aim": {
+      "group": "atw",
+      "name": "Aim Point",
+      "line": "Marks where to aim at a player",
+      "see": "Marks the part of a player that is closest to you with a green square while you fight.",
+      "pictures": {"": "overlay-aim"}
+    },
+    "atw-paths": {
+      "group": "atw",
+      "name": "Arrow Path",
+      "line": "Shows where an arrow will land",
+      "see": "Draws the way your arrow or ender pearl will take and marks where it lands, before you let go.",
+      "pictures": {"": "overlay-bow"}
+    },
+    "atw-alerts": {
+      "group": "atw",
+      "name": "Base Alerts",
+      "line": "Warns of attackers in Bed Wars",
+      "see": "Warns you in Bed Wars when someone comes toward your base.",
+      "pictures": {"": "overlay-alert"}
     },
     "atw-levelhead": {
+      "group": "atw",
       "name": "Level Head",
       "line": "Bed Wars stats above players",
       "see": "Shows every player's Bed Wars star and FKDR (final kills per final death) above their name.",
       "not": "Works on Hypixel and needs a free Hypixel API key.",
       "1.8.9": {"keys": "/atwlh api add KEY saves your key."},
-      "newer": {"keys": "/levelhead apikey KEY saves your key.", "options": {"Show above players": "Shows the star and FKDR above other players."}}
+      "newer": {"keys": "/levelhead apikey KEY saves your key."}
     },
     "atw-safe-walk": {
+      "group": "atw",
       "name": "Safe Walk",
       "line": "Stops you at the edge of blocks",
       "see": "Stops you at the edge of a block, at full speed and without sneaking. Jump to get across.",
       "keys": "K turns it on and off.",
-      "not": "Starts turned off every time you open the game. Some servers don't allow it.",
-      "newer": {"options": {"Safe Walk": "Stays on until you close the game or press its key.", "Key": "Turns Safe Walk on and off while you play."}}
+      "not": "Starts turned off every time you open the game. Some servers don't allow it."
     },
     "nohitdelay": {
+      "group": "atw",
       "name": "No Hit Delay",
       "line": "No pause after a missed click",
-      "see": "Minecraft ignores your clicks for half a second after you miss. This removes the pause, so your next click counts right away.",
+      "see": "Minecraft ignores your clicks for half a second after you miss. This removes that pause.",
       "newer": {"options": {"No Hit Delay": "The attack cooldown of newer versions stays, because the server controls it."}}
     },
     "rawinput": {
+      "group": "atw",
+      "only": "1.8.9",
       "name": "Raw Input",
       "line": "Exact mouse, no acceleration",
-      "see": "Reads your mouse directly, so the same hand movement always turns you by the same amount. Windows' pointer settings no longer matter.",
+      "see": "Reads your mouse directly, so the same hand movement always turns you by the same amount.",
       "1.8.9": {"keys": "Type /rescan after plugging in another mouse."}
     },
     "atw-render-boost": {
+      "group": "speed",
+      "only": "1.8.9",
       "name": "Render Boost",
       "line": "More FPS with many players",
-      "see": "Remembers finished work such as name tags instead of redoing it for every frame. You notice it most in crowded lobbies."
+      "see": "Remembers finished work such as name tags instead of redoing it for every frame."
     },
     "atw-audio-follow": {
+      "group": "atw",
+      "only": "1.8.9",
       "name": "Audio Follow",
       "line": "No silence after unplugging",
-      "see": "Continues the sound on your speakers when your headphones disconnect. Without it the game goes silent until you restart it."
+      "see": "Continues the sound on your speakers when your headphones disconnect."
     },
     "atw-rebrand": {
+      "group": "atw",
+      "only": "1.8.9",
       "name": "ATW Menu",
       "line": "Menu color and button sounds",
-      "see": "Pick the color of buttons and switches, and turn button sounds on or off. The launcher uses the same color."
+      "see": "Sets the color of the menus and turns button sounds on or off."
     }
   },
   "fabric": {
     "sodium": {
+      "group": "speed",
       "name": "Sodium",
       "line": "Makes the game run much faster",
-      "see": "Replaces the way Minecraft draws the world with a much faster one. The biggest FPS boost of all mods here.",
+      "see": "Replaces the way Minecraft draws the world with a much faster one.",
       "keys": "Its settings are in Minecraft's Video Settings."
     },
     "lithium": {
+      "group": "speed",
       "name": "Lithium",
       "line": "Mobs and blocks need less work",
-      "see": "Speeds up mobs, falling blocks and machines behind the scenes. The game plays exactly the same."
+      "see": "Speeds up mobs, falling blocks and machines."
     },
     "immediatelyfast": {
+      "group": "speed",
       "name": "ImmediatelyFast",
       "line": "Faster text, menus and items",
       "see": "Draws text, name tags and items in batches instead of one by one, for more FPS."
     },
     "entityculling": {
+      "group": "speed",
       "name": "Entity Culling",
       "line": "Skips mobs hidden behind walls",
       "see": "Skips mobs, players and chests that are hidden behind a wall, which saves FPS in busy places.",
-      "not": "Players that Overlay outlines through walls still show."
+      "not": "Players that Player Outlines shows are still drawn."
     },
     "moreculling": {
+      "group": "speed",
       "name": "More Culling",
       "line": "Skips block sides you can't see",
-      "see": "Skips the sides of leaves and other blocks that are covered by the block next to them.",
-      "not": "Comes with Cloth Config, which it needs for its settings page."
+      "see": "Skips the sides of leaves and other blocks that are covered by the block next to them."
     },
     "cloth-config": {
+      "group": "speed",
       "name": "Cloth Config",
       "line": "Settings pages for other mods",
       "see": "Builds the settings pages of other mods, here the one of More Culling.",
       "not": "Turning it off also turns off the mods that need it."
     },
     "ferritecore": {
+      "group": "speed",
       "name": "FerriteCore",
       "line": "Makes the game use less memory",
       "see": "Stores block models once instead of several times, so Minecraft needs less memory."
     },
     "badoptimizations": {
+      "group": "speed",
       "name": "BadOptimizations",
       "line": "Many small fixes for more FPS",
       "see": "Removes small bits of repeated work, such as calculating the color of the sky for every frame.",
-      "keys": "The button on the right opens its settings, a text file."
+      "keys": "Its settings are a text file."
     },
     "krypton": {
+      "group": "speed",
       "name": "Krypton",
       "line": "Less work when on a server",
       "see": "Handles the messages between your game and the server more efficiently.",
       "not": "Your ping stays the same."
     },
     "modernfix": {
+      "group": "speed",
       "name": "ModernFix",
       "line": "Faster start and fewer bugs",
       "see": "Loads things later or only once, so the game starts faster. It also repairs several of Minecraft's own bugs."
     },
     "scalablelux": {
+      "group": "speed",
       "name": "ScalableLux",
       "line": "Faster light and shadow",
       "see": "Calculates light faster, for example when you place a torch or explore new land."
     },
     "starlight": {
+      "group": "speed",
       "name": "Starlight",
       "line": "Faster light and shadow",
       "see": "Calculates light faster, for example when you place a torch or explore new land."
     },
     "phosphor": {
+      "group": "speed",
       "name": "Phosphor",
       "line": "Faster light and shadow",
       "see": "Calculates light faster, for example when you place a torch or explore new land."
     },
     "lazydfu": {
+      "group": "speed",
       "name": "LazyDFU",
       "line": "Starts the game faster",
       "see": "Skips a slow step at startup that is only needed for opening old worlds."
     },
     "betterblockentities": {
+      "group": "speed",
       "name": "Better Block Entities",
       "line": "Faster chests, signs and beds",
       "see": "Draws chests, signs and beds together with the blocks around them, so storage rooms run faster."
     },
     "iris": {
+      "group": "extra",
       "name": "Iris Shaders",
       "line": "Lets you use shaders",
       "see": "Adds shaders: real shadows, moving water and warmer light.",
-      "keys": "Pick a look in the Shaders tab above.",
       "cost": "Shaders cost a lot of FPS."
     },
     "puremetal": {
+      "group": "speed",
       "name": "Pure Metal",
       "line": "Much faster on a Mac",
       "see": "Draws the game with Metal, Apple's own graphics system, for much more FPS on a Mac.",
       "not": "Pauses while shaders are on."
     },
     "indium": {
+      "group": "speed",
       "name": "Indium",
       "line": "Helps Sodium with other mods",
       "see": "Lets older versions of Sodium show special blocks from other mods, such as Continuity's connected glass."
     },
     "continuity": {
+      "group": "extra",
       "name": "Continuity",
       "line": "Glass joins into one window",
       "see": "Joins glass blocks into one large window without lines between them.",
       "not": "Needs a resource pack with connected textures."
     },
     "entity_texture_features": {
+      "group": "extra",
       "name": "Entity Texture Features",
       "line": "Mobs of one kind look different",
       "see": "Gives mobs of the same kind different looks, such as zombies with different faces.",
@@ -173,13 +232,13 @@
     "attack_indicator": { "name": "Attack Indicator", "line": "Changes the attack cooldown sign", "see": "Changes the look of the small bar that shows when your next hit is at full strength." },
     "audio_subtitles": { "name": "Audio Subtitles", "line": "Moves the sound subtitles", "see": "Moves and restyles the subtitles that name nearby sounds, such as Footsteps.", "not": "Turn on Show Subtitles in Minecraft's own options first." },
     "auto_text_actions": { "name": "Auto Text Actions", "line": "Reacts to chat messages", "see": "Watches chat for words you choose and reacts the way you set.", "not": "Some servers don't allow automatic replies." },
-    "auto_text_hotkey": { "name": "Auto Text Hot Key", "line": "Sends a message with one key", "see": "Sends a saved message or command to chat with one key.", "keys": "Add your keys and messages on the right." },
-    "bettermap_primary": { "name": "Dungeon Map Overlay", "line": "Shows the dungeon map", "see": "Keeps the map of a SkyBlock dungeon on your screen, so you don't have to hold it.", "not": "Works in Hypixel SkyBlock only." },
+    "auto_text_hotkey": { "name": "Auto Text Hot Key", "line": "Sends a message with one key", "see": "Sends a saved message or command to chat with one key.", "keys": "Add your keys and messages in the settings." },
+    "bettermap_primary": { "name": "Dungeon Map Overlay", "line": "Shows the dungeon map", "see": "Keeps the map of a SkyBlock dungeon on your screen.", "not": "Works in Hypixel SkyBlock only." },
     "block_outline": { "name": "Block Outline", "line": "Changes the outline of a block", "see": "Changes the color and thickness of the frame around the block you look at, or fills the block with a color." },
     "bossbar": { "name": "Boss Bar", "line": "Moves or hides the boss bar", "see": "Moves, restyles or hides the long bar at the top that bosses and many servers use." },
     "chat": { "name": "Chat", "line": "Changes how the chat looks", "see": "Changes the background of the chat window and how messages appear." },
     "chunk_borders": { "name": "Chunk Borders", "line": "Shows the edges of chunks", "see": "Draws lines around the chunk you stand in. A chunk is a piece of land 16 by 16 blocks wide." },
-    "clock": { "name": "Clock", "line": "Shows the real time", "see": "Shows your computer's time, so you don't lose track of it while you play." },
+    "clock": { "name": "Clock", "line": "Shows the real time", "see": "Shows your computer's time." },
     "color_saturation": { "name": "Color Saturation", "line": "Stronger or weaker colors", "see": "Makes all colors richer, or paler down to black and white." },
     "combo": { "name": "Combo Counter", "line": "Counts your hits in a row", "see": "Counts how many hits you land in a row. A short break starts it again." },
     "container_animations": { "name": "Container Animations", "line": "Smooth chests and items", "see": "Opens chests and other item screens with a smooth movement and lets items glide into place." },
@@ -188,13 +247,13 @@
     "cps": { "name": "CPS", "line": "Shows how fast you click", "see": "Shows how many times you click per second." },
     "crosshair": { "name": "Crosshair", "line": "Changes the cross in the middle", "see": "Gives the cross you aim with another shape, size or color. You can also copy a design from a friend." },
     "custom_skies": { "name": "Custom Skies", "line": "Gives the world another sky", "see": "Replaces the normal sky of the Overworld with a picture you choose." },
-    "damage_tint": { "name": "Damage Tint", "line": "Red screen when you are low", "see": "Tints the screen when you are low on hearts, so you notice it in a fight." },
+    "damage_tint": { "name": "Damage Tint", "line": "Red screen when you are low", "see": "Tints the screen red when you are low on hearts." },
     "day_counter": { "name": "Day Counter", "line": "Counts the days in your world", "see": "Shows how many Minecraft days your world has lasted. One day is 20 minutes." },
     "direction_hud": { "name": "Direction HUD", "line": "Shows the way you are looking", "see": "Shows a compass with north, east, south and west." },
     "f3_display": { "name": "F3 Display", "line": "Tidies the F3 screen", "see": "Tidies up the F3 screen, Minecraft's page of technical details. Choose what it shows and where." },
     "fog": { "name": "Fog Customizer", "line": "Makes fog weaker or stronger", "see": "Makes the haze in the distance, under water, in lava or in the Nether weaker or stronger." },
     "fov": { "name": "FOV Changer", "line": "Stops the view from stretching", "see": "Stops the view from stretching when you sprint, draw a bow or drink a potion. You set how much is left." },
-    "fps": { "name": "FPS", "line": "Shows your frames per second", "see": "Shows how many pictures your computer draws per second. The higher the number, the smoother the game." },
+    "fps": { "name": "FPS", "line": "Shows your frames per second", "see": "Shows how many pictures your computer draws per second." },
     "freelook": { "name": "Freelook", "line": "Look around while you walk", "see": "Turns the camera around you while you keep running in the same direction.", "not": "Some servers don't allow it." },
     "glint_colorizer": { "name": "Glint Colorizer", "line": "Colors the enchantment shine", "see": "Changes the purple shimmer on enchanted items and armor to a color you like.", "not": "Only you see it." },
     "gpu_usage": { "name": "GPU Usage", "line": "Shows how busy your GPU is", "see": "Shows how busy your graphics card is, in percent." },
@@ -207,11 +266,11 @@
     "hotbar_customizer": { "name": "Hotbar Customizer", "line": "Moves and changes your hotbar", "see": "Moves your hotbar anywhere on the screen and changes its layout." },
     "hurt_cam": { "name": "Hurt Cam", "line": "Less shaking when you are hit", "see": "Weakens or removes the shake of the screen when you take damage." },
     "hypixel_bedwars": { "name": "Hypixel Bedwars", "line": "Extra information in Bed Wars", "see": "Shows your stats of this session, counts your iron, gold, diamonds and emeralds, and tells you how high you can build.", "not": "Works on Hypixel only." },
-    "hypixel_mod": { "name": "Hypixel Mods", "line": "Small helpers for Hypixel", "see": "Collects small helpers for Hypixel. Turn on the ones you like.", "not": "Works on Hypixel only." },
+    "hypixel_mod": { "name": "Hypixel Mods", "line": "Small helpers for Hypixel", "see": "Small helpers for Hypixel, each with its own switch.", "not": "Works on Hypixel only." },
     "hypixel_stats": { "name": "Hypixel Stats", "line": "Keeps your Hypixel scores", "see": "Shows your Bed Wars, SkyWars, Duels and Murder Mystery results while you play.", "not": "Works on Hypixel only." },
     "hypixel_tps": { "name": "TPS HUD", "line": "Shows if Hypixel is slow", "see": "Estimates how fast the server runs. 20 is normal, and anything lower means the server lags.", "not": "Works on Hypixel only." },
-    "inventory_hud": { "name": "Inventory HUD", "line": "Shows your inventory in play", "see": "Keeps your inventory on the screen, so you see what you carry without opening it." },
-    "inventory_mod": { "name": "Inventory", "line": "Small helpers for your inventory", "see": "Collects small improvements for your inventory. Turn on the ones you like." },
+    "inventory_hud": { "name": "Inventory HUD", "line": "Shows your inventory in play", "see": "Keeps your inventory on the screen while you play." },
+    "inventory_mod": { "name": "Inventory", "line": "Small helpers for your inventory", "see": "Small improvements for your inventory, each with its own switch." },
     "item_counter": { "name": "Item Counter", "line": "Counts items you chose", "see": "Counts the items you pick, such as arrows or golden apples, and shows how many you carry." },
     "item_customizer": { "name": "Item Customizer", "line": "Changes the items in your hand", "see": "Changes the size, position and movement of the item in your hand and of items on the ground.", "not": "Only you see it." },
     "item_physics": { "name": "Item Physics", "line": "Dropped items lie on the ground", "see": "Lets dropped items fall and lie flat on the ground instead of floating and spinning." },
@@ -220,23 +279,23 @@
     "kill_sounds": { "name": "Kill Sounds", "line": "Plays another sound for a kill", "see": "Plays a sound of your choice when you defeat a player." },
     "knockback_trainer": { "name": "Knockback Trainer", "line": "Helps you practice knockback", "see": "Tells you after every hit you take whether you jumped too early, too late or just right. Good timing means less knockback." },
     "level_head": { "name": "Level Head", "line": "Shows levels above players", "see": "Shows the Hypixel network level of players above their name.", "not": "ATW's own Level Head shows Bed Wars stats too. Use one of the two." },
-    "light_overlay": { "name": "Light Overlay", "line": "Shows where monsters spawn", "see": "Marks every block that is dark enough for monsters to spawn, so you know where to put torches." },
+    "light_overlay": { "name": "Light Overlay", "line": "Shows where monsters spawn", "see": "Marks every block that is dark enough for monsters to spawn." },
     "lighting": { "name": "Lighting", "line": "Changes light and shadow", "see": "Turns off parts of Minecraft's light and shadow, all the way to full brightness everywhere." },
     "locator_bar": { "name": "Locator Bar", "line": "Changes the player locator bar", "see": "Moves and resizes the bar with dots that point to other players." },
-    "markers": { "name": "Markers", "line": "Mark a place for your team", "see": "Marks the place you point at, so your team can see it.", "keys": "Set its key in the settings on the right.", "not": "Your teammates need a client with this mod to see it." },
+    "markers": { "name": "Markers", "line": "Mark a place for your team", "see": "Marks the place you point at for your team.", "keys": "Set its key in the settings.", "not": "Your teammates need a client with this mod to see it." },
     "media_player": { "name": "Media Player", "line": "Shows and controls your music", "see": "Shows the song that is playing in Spotify or your browser, with buttons to pause and skip." },
-    "memory": { "name": "Memory Usage", "line": "Shows how much memory is used", "see": "Shows how much memory the game uses. It's normal for the number to go up and down." },
-    "menu_blur": { "name": "Menu Blur", "line": "Blurs the world behind menus", "see": "Blurs the world behind an open menu, so the menu is easier to read." },
-    "minimap": { "name": "Minimap", "line": "A small flat map", "see": "Shows a small flat map of the world.", "not": "ATW's Overlay already has a 3D map. Use one of the two." },
+    "memory": { "name": "Memory Usage", "line": "Shows how much memory is used", "see": "Shows how much memory the game uses." },
+    "menu_blur": { "name": "Menu Blur", "line": "Blurs the world behind menus", "see": "Blurs the world behind an open menu." },
+    "minimap": { "name": "Minimap", "line": "A small flat map", "see": "Shows a small flat map of the world." },
     "mob_size": { "name": "Mob Size", "line": "Makes mobs larger or smaller", "see": "Makes animals and monsters larger or smaller.", "not": "You still have to hit them at their real size." },
     "momentum": { "name": "Momentum", "line": "Shows how fast you are moving", "see": "Shows how fast you are moving right now." },
-    "motion_blur": { "name": "Motion Blur", "line": "Blurs the picture when you turn", "see": "Leaves a soft trail behind quick movements, like in a film.", "not": "A clear picture is easier to read in fights." },
+    "motion_blur": { "name": "Motion Blur", "line": "Blurs the picture when you turn", "see": "Leaves a soft trail behind quick movements, like in a film." },
     "mumble_link": { "name": "Mumble Link", "line": "Voices come from the players", "see": "Lets you hear friends in Mumble from the direction they stand in Minecraft.", "not": "You and your friends need the voice program Mumble." },
     "nametag": { "name": "Nametags", "line": "Changes names above players", "see": "Changes the look of the names above players and can show your own." },
     "neu": { "name": "Not Enough Updates", "line": "Many helpers for SkyBlock", "see": "Adds item lists, recipes, prices and many more pages for SkyBlock. Made by Moulberry.", "not": "Works in Hypixel SkyBlock only." },
-    "nick_hider": { "name": "Nick Hider", "line": "Hides names and skins", "see": "Replaces your name and skin, or everyone's, on your screen. Handy for recording.", "not": "Other players still see your real name." },
+    "nick_hider": { "name": "Nick Hider", "line": "Hides names and skins", "see": "Replaces your name and skin, or everyone's, on your screen.", "not": "Other players still see your real name." },
     "one_seven_visuals": { "name": "1.7 Visuals", "line": "Brings back the 1.7 look", "see": "Brings back how swords, blocking, bows and food moved in Minecraft 1.7." },
-    "overlay_mod": { "name": "Overlay", "line": "Less fire and pumpkin in view", "see": "Reduces the fire, pumpkin and other pictures that cover your view.", "not": "The map is in ATW's Overlay." },
+    "overlay_mod": { "name": "Overlay", "line": "Less fire and pumpkin in view", "see": "Reduces the fire, pumpkin and other pictures that cover your view." },
     "pack_display": { "name": "Pack Display", "line": "Shows which resource pack is on", "see": "Shows the name and picture of the resource pack you use." },
     "pack_organizer": { "name": "Pack Organizer", "line": "Sorts packs into folders", "see": "Adds folders to Minecraft's own list of resource packs.", "not": "The Packs tab above has its own list." },
     "particle_changer": { "name": "Particle Changer", "line": "Changes sparks and smoke", "see": "Changes the small effects of hits, smoke and potions: which appear, how many and in what color." },
@@ -246,7 +305,7 @@
     "potion_effects": { "name": "Potion Effects", "line": "Shows your active potions", "see": "Shows your active effects, such as Speed or Strength, and how long they last." },
     "profit_tracker": { "name": "Profit Tracker", "line": "Counts your SkyBlock coins", "see": "Counts the coins you earn in SkyBlock and keeps a list of past sessions.", "not": "Works in Hypixel SkyBlock only." },
     "pvp_info": { "name": "PvP Info", "line": "Shows numbers about your fights", "see": "Shows numbers about your fights with other players. You choose which." },
-    "quickplay": { "name": "Hypixel Quickplay", "line": "Joins Hypixel games quickly", "see": "Opens a menu of Hypixel's games, so you can join one without walking through the lobby.", "keys": "Set its key in the settings on the right.", "not": "Works on Hypixel only." },
+    "quickplay": { "name": "Hypixel Quickplay", "line": "Joins Hypixel games quickly", "see": "Opens a menu of Hypixel's games to join from.", "keys": "Set its key in the settings.", "not": "Works on Hypixel only." },
     "radio": { "name": "Radio", "line": "Plays music while you play", "see": "Plays radio stations while you play. It needs the internet." },
     "reach_display": { "name": "Reach Display", "line": "Shows how far your hit was", "see": "Shows from how many blocks away your last hit landed." },
     "replaymod": { "name": "ReplayMod", "line": "Records games to watch again", "see": "Records your games. Later you can fly through the recording and make videos from any angle.", "not": "Recordings take up space on your disk." },
@@ -262,27 +321,27 @@
     "shields": { "name": "Shields", "line": "Small helpers for your shield", "see": "Changes how shields look and what they show." },
     "shiny_pots": { "name": "Shiny Pots", "line": "Makes potions shine strongly", "see": "Lets the shimmer cover a potion's whole slot, like in older versions." },
     "shulker_preview": { "name": "Shulker Preview", "line": "Shows what is in a shulker box", "see": "Shows what is inside a shulker box when you point at it in your inventory." },
-    "skyblock": { "name": "Hypixel SkyBlock", "line": "Helpers for Hypixel SkyBlock", "see": "Collects many helpers for SkyBlock. Turn on the ones you like.", "not": "Works in Hypixel SkyBlock only." },
-    "snaplook": { "name": "Snaplook", "line": "See yourself with one key", "see": "Shows your character from outside while you hold a key.", "keys": "Set its key in the settings on the right." },
-    "sound_changer": { "name": "Better Sounds", "line": "Sets the volume of each sound", "see": "Gives every sound in the game its own volume, so you can turn down rain and keep footsteps loud." },
-    "speclook": { "name": "Speclook", "line": "Free camera in your own world", "see": "Lets the camera leave your character and fly around freely.", "keys": "Set its key in the settings on the right.", "not": "Works in your own worlds, not on servers." },
+    "skyblock": { "name": "Hypixel SkyBlock", "line": "Helpers for Hypixel SkyBlock", "see": "Many helpers for SkyBlock, each with its own switch.", "not": "Works in Hypixel SkyBlock only." },
+    "snaplook": { "name": "Snaplook", "line": "See yourself with one key", "see": "Shows your character from outside while you hold a key.", "keys": "Set its key in the settings." },
+    "sound_changer": { "name": "Better Sounds", "line": "Sets the volume of each sound", "see": "Gives every sound in the game its own volume." },
+    "speclook": { "name": "Speclook", "line": "Free camera in your own world", "see": "Lets the camera leave your character and fly around freely.", "keys": "Set its key in the settings.", "not": "Works in your own worlds, not on servers." },
     "sticky_notes": { "name": "Sticky Notes", "line": "Your own notes on the screen", "see": "Keeps short notes on your screen while you play." },
-    "stopwatch": { "name": "Stopwatch", "line": "Measures time on your screen", "see": "Puts stopwatches and timers on your screen.", "keys": "Set the keys to start them on the right." },
+    "stopwatch": { "name": "Stopwatch", "line": "Measures time on your screen", "see": "Puts stopwatches and timers on your screen.", "keys": "Set their keys in the settings." },
     "tab": { "name": "Tab Editor", "line": "Changes the list of players", "see": "Changes the player list that opens with Tab. It can show ping as a number instead of bars." },
     "team_view": { "name": "Team View", "line": "Shows where your teammates are", "see": "Marks your teammates and how far away they are.", "not": "Works on servers that send your team to the client." },
     "tier_tagger": { "name": "Tier Tagger", "line": "Shows how good a player is", "see": "Shows a player's tier, a rank from fighting tests, next to their name.", "keys": "/lctiers NAME looks up a player.", "not": "Players who never took a test have no tier." },
     "time_changer": { "name": "Time Changer", "line": "Keeps it day or night for you", "see": "Keeps the sky at the time of day you choose.", "not": "Monsters still come out when it's really night." },
     "titles": { "name": "Titles", "line": "Moves the big text in the middle", "see": "Moves and resizes the large text that servers show in the middle of the screen." },
     "tnt_countdown": { "name": "TNT Countdown", "line": "Shows when TNT will explode", "see": "Shows above lit TNT how many seconds are left." },
-    "toggle_sneak": { "name": "Toggle Sneak/Sprint", "line": "Sneak or sprint with one press", "see": "Keeps you sneaking or sprinting after one press, so you don't have to hold the key. A text can show which is on." },
+    "toggle_sneak": { "name": "Toggle Sneak/Sprint", "line": "Sneak or sprint with one press", "see": "Keeps you sneaking or sprinting after one press. A text can show which is on." },
     "tooltip_preview": { "name": "Tooltip Previews", "line": "Shows what is in a box or map", "see": "Shows what is inside a shulker box, map or ender chest when you point at it.", "not": "An ender chest shows what was in it when you last opened it." },
     "totem_counter": { "name": "Totem Counter", "line": "Counts used totems", "see": "Counts how many totems of undying each player has used up. A totem saves its owner from death once." },
-    "uhc_overlay": { "name": "UHC Overlay", "line": "Makes important items larger", "see": "Makes golden apples and other important items on the ground larger, so you spot them faster in UHC." },
+    "uhc_overlay": { "name": "UHC Overlay", "line": "Makes important items larger", "see": "Makes golden apples and other important items on the ground larger." },
     "view_angles": { "name": "View Angles", "line": "Shows your exact view angle", "see": "Shows how far you are turned and how far you look up or down, as exact numbers." },
     "waila": { "name": "WAILA", "line": "Names the block you look at", "see": "Names the block or mob in front of you. WAILA is short for What Am I Looking At." },
     "waypoints": { "name": "Waypoints", "line": "Marks places to find again", "see": "Marks places with a name, the distance and a beam of light that you can see from far away." },
-    "weather_changer": { "name": "Weather Changer", "line": "Chooses the weather you see", "see": "Shows the weather you choose, whatever it really is.", "not": "Only you see it." },
+    "weather_changer": { "name": "Weather Changer", "line": "Chooses the weather you see", "see": "Shows the weather you choose.", "not": "Only you see it." },
     "worldedit_cui": { "name": "WorldEdit CUI", "line": "Shows the WorldEdit selection", "see": "Draws lines around the area you selected with the building tool WorldEdit.", "not": "The server or world needs WorldEdit." },
-    "zoom": { "name": "Zoom", "line": "Brings far things closer", "see": "Brings far things closer while you hold a key.", "keys": "Set its key in the settings on the right." }
+    "zoom": { "name": "Zoom", "line": "Brings far things closer", "see": "Brings far things closer while you hold a key.", "keys": "Set its key in the settings." }
   }
 }

@@ -93,8 +93,10 @@ PackRow PackBook::rowFor(const PackCatalog::Entry& entry) const {
     tip << QDir::toNativeSeparators(info.path);
     for (const QString& path : entry.otherPaths.mid(0, 5))
         tip << QDir::toNativeSeparators(path);
-    if (row.warn && row.usable)
+    if (row.warn && row.usable) {
+        row.warning = QStringLiteral("Some textures may be missing in %1.").arg(game.name);
         tip << QStringLiteral("Made for another version, so some textures may be missing in %1.").arg(game.name);
+    }
     row.tip = tip.join(QLatin1Char('\n'));
     return row;
 }
@@ -137,7 +139,7 @@ QVector<PackRow> PackBook::rows(const QString& search) const {
     if (choice.packs.isEmpty()) {
         PackRow hint;
         hint.kind = PackRow::Kind::Hint;
-        hint.text = QStringLiteral("None. The game shows its own textures.");
+        hint.text = QStringLiteral("None");
         rows << hint;
     }
 
@@ -170,7 +172,7 @@ QVector<PackRow> PackBook::rows(const QString& search) const {
     if (scanned && fitting.isEmpty() && others.isEmpty()) {
         PackRow hint;
         hint.kind = PackRow::Kind::Hint;
-        hint.text = wanted.isEmpty() ? QStringLiteral("No other packs found on this computer.") : QStringLiteral("No pack matches.");
+        hint.text = wanted.isEmpty() ? QStringLiteral("No other packs") : QStringLiteral("No matching packs");
         rows << hint;
     }
     return rows;

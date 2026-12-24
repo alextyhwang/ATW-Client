@@ -166,6 +166,12 @@ public final class LunarMods {
         return value == null || !value.isJsonPrimitive() ? 0 : Keys.named(value.getAsString());
     }
 
+    /** One of Lunar's mods without asking its page, or null until Lunar has started them. */
+    static LunarParts direct(String id) {
+        if (!looked && (Bridge.ready() || com.atw.modern.game.Mc.mc().level != null)) look();
+        return parts(id);
+    }
+
     private static LunarParts parts(String id) {
         Object known = OBJECTS.get(id), mod = known != null ? known : inner(id);
         return mod == null ? null : PARTS.computeIfAbsent(id, ignored -> new LunarParts(mod));

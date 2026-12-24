@@ -258,7 +258,7 @@
    "id": "reimagined",
    "project": "complementary-reimagined",
    "name": "Complementary",
-   "line": "Minecraft, only prettier: soft light and clear water",
+   "line": "Soft light and clear water",
    "weight": "heavy",
    "profiles": [
     "LOW",
@@ -492,7 +492,7 @@
    "id": "bsl",
    "project": "bsl-shaders",
    "name": "BSL",
-   "line": "Soft and warm, like a film",
+   "line": "Soft light and warm colors",
    "weight": "heavy",
    "profiles": [
     "LOW",

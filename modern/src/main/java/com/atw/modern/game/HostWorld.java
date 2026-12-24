@@ -67,7 +67,7 @@ public final class HostWorld {
 
             @Override public String hint() { return "Any free port"; }
 
-            @Override public String text() { return "Leave it empty and the game takes a free one. Others need it when the world is not in their list."; }
+            @Override public String text() { return "Others need it when the world is not in their list."; }
 
             @Override public boolean usable() { return !open(); }
 
@@ -79,7 +79,7 @@ public final class HostWorld {
             commands = on;
             if (open()) guests();
         }));
-        rows.add(toggle("host.common", "Others get the default game mode", () -> "Everybody who joins plays in the default game mode of this world. With commands, players choose their own.",
+        rows.add(toggle("host.common", "Others get the default game mode", () -> "With commands, players choose their own.",
                 () -> !server().isHardcore() && !(commands && allowsCommands()), () -> server().isHardcore() || !(commands && allowsCommands()) && common, on -> {
             common = on;
             if (open()) guests();
@@ -95,7 +95,7 @@ public final class HostWorld {
         }));
         //#else
         rows.add(modes("host.mode", "Game mode of others", "Choose it before you open the world.", () -> !open(), () -> mode, next -> mode = next));
-        rows.add(toggle("host.commands", "Commands", () -> "Whether you and the others can use commands. Choose it before you open the world.", () -> !open(), () -> commands, on -> commands = on));
+        rows.add(toggle("host.commands", "Commands", () -> "Choose it before you open the world.", () -> !open(), () -> commands, on -> commands = on));
         //#endif
         rows.add(new Setting(Setting.Kind.BUTTON, "host.open", "Open this world") {
             @Override public String value() {
@@ -112,7 +112,7 @@ public final class HostWorld {
                 //#if MC >= 260200
                 return "Players on the same network can join.";
                 //#else
-                return "Players on the same network can join. It stays open until you leave it.";
+                return "Players on the same network can join until you leave.";
                 //#endif
             }
 
@@ -227,8 +227,8 @@ public final class HostWorld {
                 () -> server().getPersonalGameMode(), next -> server().setPersonalGameType(next)));
         //#endif
         //#if MC >= 260200
-        rows.add(modes("options.worldOptions.game_mode", "Default game mode", "The game mode of players who join for the first time.", HostWorld::modesChange, () -> server().getWorldData().getGameType(), next -> server().setWorldGameType(next)));
-        rows.add(toggle("selectWorld.allowCommands", "Commands", () -> "Allows the use of commands in this world.", () -> !server().isDemo() && (!server().isHardcore() || Mc.operator()),
+        rows.add(modes("options.worldOptions.game_mode", "Default game mode", "For players who join for the first time.", HostWorld::modesChange, () -> server().getWorldData().getGameType(), next -> server().setWorldGameType(next)));
+        rows.add(toggle("selectWorld.allowCommands", "Commands", () -> "", () -> !server().isDemo() && (!server().isHardcore() || Mc.operator()),
                 HostWorld::allowsCommands, on -> server().setWorldAllowCommands(on)));
         //#endif
         //#if MC >= 260100
@@ -237,7 +237,7 @@ public final class HostWorld {
         rows.add(new Setting(Setting.Kind.BUTTON, "difficulty.lock", "Lock the difficulty") {
             @Override public String value() { return usable() ? "Lock" : "Locked"; }
 
-            @Override public String text() { return "Nobody can change the difficulty of this world any more. This cannot be undone."; }
+            @Override public String text() { return "This cannot be undone."; }
 
             @Override public boolean usable() { return !Mc.mc().level.getLevelData().isHardcore() && !Mc.mc().level.getLevelData().isDifficultyLocked(); }
 

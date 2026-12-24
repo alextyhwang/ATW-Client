@@ -101,7 +101,7 @@ final class ShaderTry {
         String name = row == null ? "" : Page.fit(row.name, 22, 300);
         Page.text(name, left, y + 13, 22, Surface.LIT);
         String words = !loading.isEmpty() ? loading : busy || state != null && failed(state) ? state.status()
-                : !asked ? "Measuring without it first..." : now < 0 ? "Measuring..." : now + " FPS now, " + then + " before";
+                : now < 0 ? "Measuring..." : now + " FPS now, " + then + " before";
         Page.text(Page.fit(words, 18, 500), left, y + 40, 18, asked && !busy && now >= 0 ? Surface.TEXT : Surface.QUIET);
     }
 

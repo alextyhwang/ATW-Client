@@ -1,5 +1,6 @@
 #include "packservice.h"
 
+#include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
@@ -41,6 +42,8 @@ public:
         } else if (what == QLatin1String("move")) {
             PackBook::move(book.choice, name, order["up"].toInt());
             tell();
+        } else if (what == QLatin1String("look")) {
+            look(order["path"].toString());
         }
     }
 
@@ -107,6 +110,34 @@ private:
         tell();
     }
 
+    void look(const QString& path) {
+        for (const PackRow& row : book.rows(QString())) {
+            if (row.kind != PackRow::Kind::Pack || row.pack.info.path != path)
+                continue;
+            QThreadPool::globalInstance()->start([info = row.pack.info, classic = PackVersion::classic()]() {
+                const PackLook look = PackReader::look(info, classic);
+                const auto list = [](const QVector<QByteArray>& pictures) {
+                    QJsonArray result;
+                    for (const QByteArray& png : pictures)
+                        result << QString::fromLatin1(png.toBase64());
+                    return result;
+                };
+                const QJsonObject answer{{"is", "look"}, {"path", info.path}, {"png", QString::fromLatin1(look.icon.toBase64())}, {"items", list(look.items)}, {"blocks", list(look.blocks)}};
+                // Answers are written on one thread, or two of them could mix.
+                const auto later = [](const QJsonObject& message) { QMetaObject::invokeMethod(QCoreApplication::instance(), [message]() { send(message); }, Qt::QueuedConnection); };
+                later(answer);
+                if (const qint64 bytes = PackReader::size(info))
+                    later({{"is", "size"}, {"path", info.path}, {"text", size(bytes)}});
+            });
+            return;
+        }
+    }
+
+    static QString size(qint64 bytes) {
+        const double mega = bytes / 1048576.0;
+        return mega < 1 ? QStringLiteral("%1 KB").arg(qMax<qint64>(1, bytes / 1024)) : QStringLiteral("%1 MB").arg(mega, 0, 'f', mega < 10 ? 1 : 0);
+    }
+
     // ---- Answers ----
 
     void tell() {
@@ -118,8 +149,7 @@ private:
               {"incompatible", QJsonArray::fromStringList(book.choice.incompatible)},
               {"status", adding ? QStringLiteral("Adding the pack...")
                          : !problem.isEmpty() ? problem
-                         : !book.scanned ? QStringLiteral("Looking for packs...")
-                                         : QStringLiteral("Used packs are linked here, never moved.")}});
+                         : !book.scanned ? QStringLiteral("Looking for packs...") : QString()}});
     }
 
     QJsonObject json(const PackRow& row) {
@@ -129,9 +159,11 @@ private:
         for (const PackSpan& span : PackText::spans(row.text))
             name << QJsonObject{{"text", span.text}, {"color", span.color}, {"bold", span.bold}};
         QJsonObject result{{"kind", "pack"}, {"name", name}, {"version", row.version}, {"note", row.note},
-                           {"description", row.description.left(200)}, {"tip", row.tip.left(600)}, {"warn", row.warn},
+                           {"description", row.description.left(200)}, {"warn", row.warn},
                            {"usable", row.usable}, {"active", row.active}, {"first", row.first}, {"last", row.last},
-                           {"key", row.key()}, {"installed", row.installedName}};
+                           {"key", row.key()}, {"installed", row.installedName}, {"path", row.pack.info.path}, {"warning", row.warning},
+                           // Stays the same when the pack is put into the game's folder.
+                           {"id", row.pack.info.identity.isEmpty() ? row.pack.info.path : QString::fromLatin1(row.pack.info.identity.toHex())}};
         const QByteArray& icon = row.pack.info.icon;
         if (!icon.isEmpty()) {
             const QString id = QString::fromLatin1(QCryptographicHash::hash(icon, QCryptographicHash::Md5).toHex());

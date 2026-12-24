@@ -112,7 +112,6 @@ PlayerView::PlayerView(QWidget* parent) : QWidget(parent), still(LaunchShow::red
     setCursor(Qt::OpenHandCursor);
     setFocusPolicy(Qt::TabFocus);
     setAccessibleName(QStringLiteral("Your player"));
-    setToolTip(QStringLiteral("Drag to turn"));
     timer = new QTimer(this);
     timer->setInterval(16);
     connect(timer, &QTimer::timeout, this, &PlayerView::step);
@@ -141,11 +140,6 @@ void PlayerView::turnTo(float view) {
     }
     last.start();
     timer->start();
-}
-
-void PlayerView::turnAround() {
-    const float front = kFront + 360 * std::round((target - kFront) / 360);
-    turnTo(std::fabs(target - front) < 90 ? kBack : kFront);
 }
 
 void PlayerView::step() {

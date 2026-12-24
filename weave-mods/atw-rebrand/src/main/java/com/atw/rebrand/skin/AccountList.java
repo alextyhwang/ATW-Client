@@ -49,7 +49,7 @@ public final class AccountList {
     /** face is the plate's height and lettering its text size in design pixels; perUnit is real pixels per Lunar unit. */
     static void layout(Object switcher, float left, float top, float plateFace, float lettering, float perUnit) {
         if (owner.get() != switcher) { owner = new WeakReference<>(switcher); open = false; shown = 0; rows = List.of(); asking = null; }
-        x = left; y = top; face = plateFace; letters = Type.size(lettering * Paint.s); scale = plateFace / DESIGN_FACE; unit = perUnit;
+        x = left; y = top; face = plateFace; letters = Type.of(lettering); scale = plateFace / DESIGN_FACE; unit = perUnit;
         laid = null;
         measure(switcher);
         Lunar.bounds(switcher, x / unit, y / unit, plate / unit, face / unit);
@@ -106,13 +106,13 @@ public final class AccountList {
         if (!ours(switcher) || !open) return false;
         // Lunar asks on every frame, mostly about no movement at all.
         if (amount == 0) return true;
-        first = scrolled(first, amount, others);
+        Turns.send(amount, turn -> first = scrolled(first, Wheel.rows(turn, step() / Paint.s), others));
         asking = null;
         laid = null;
         return true;
     }
 
-    static int scrolled(int from, int amount, int count) { return Math.max(0, Math.min(count - MOST, from - Integer.signum(amount))); }
+    static int scrolled(int from, int rows, int count) { return Math.max(0, Math.min(count - MOST, from - rows)); }
 
     private static boolean ours(Object switcher) { return !broken && !LunarButtons.failed() && owner.get() == switcher; }
 

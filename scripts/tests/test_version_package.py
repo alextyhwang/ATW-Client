@@ -16,6 +16,7 @@ import lunarlibs
 import lunarnames
 import package
 import server
+import skins
 import speedmods
 
 PIN = {"java": {"major": 21}, "fabricApi": ["0.140.0+1.21.11"]}
@@ -166,7 +167,7 @@ class SpeedMods(unittest.TestCase):
 
     def test_every_mod_has_a_short_line_and_a_longer_text(self):
         groups = json.loads((ROOT / "res/mod-texts.json").read_text("utf-8"))
-        known = {"name", "line", "see", "keys", "cost", "not", "more", "pictures", "options", "1.8.9", "newer"}
+        known = {"name", "line", "group", "only", "see", "keys", "cost", "not", "more", "pictures", "options", "1.8.9", "newer"}
         for group, mods in groups.items():
             for mod, text in mods.items():
                 for client in ({}, text.get("1.8.9", {}), text.get("newer", {})):
@@ -175,6 +176,27 @@ class SpeedMods(unittest.TestCase):
                     self.assertTrue(whole["name"] and whole["line"] and len(whole["line"]) <= 43, mod)   # longer does not fit the launcher's list
                     self.assertFalse(whole["line"].endswith("."), mod)
                     self.assertGreater(sum(len(whole.get(key, "")) for key in ("see", "keys", "cost", "not", "more")), 25, mod)
+    def test_every_mod_we_ship_has_its_group_in_the_launcher(self):
+        words = json.loads((ROOT / "res/mod-texts.json").read_text("utf-8"))
+        shipped = {mod["id"] for mods in json.loads((ROOT / "scripts/versions/speedmods.json").read_text("utf-8")).values() for mod in mods}
+        self.assertEqual({}, {mod: words["fabric"].get(mod, {}).get("group") for mod in shipped if words["fabric"].get(mod, {}).get("group") not in ("extra", "speed")})
+        launcher = (ROOT / "src/core/mods/weavemods.cpp").read_text("utf-8")
+        classic = set(re.findall(r'\{"([a-z-]+)", "[^"]+", Need::', launcher))
+        # One file with several mods in it.
+        parts = set(re.findall(r'\{"([a-z-]+)", "[A-Za-z]+"\}', launcher))
+        self.assertEqual(5, len(parts), parts)
+        classic = classic - {"atw-overlay"} | parts
+        newer = set(re.findall(r'new Mod\("([a-z-]+)"|mod\("([a-z-]+)"', (ROOT / "modern/src/main/java/com/atw/modern/ModList.java").read_text("utf-8")))
+        newer = {a or b for a, b in newer}
+        self.assertTrue(len(classic) > 5 and len(newer) > 2, (classic, newer))
+        for mod in classic | newer:
+            self.assertIn(words["atw"].get(mod, {}).get("group"), ("atw", "extra", "speed"), mod)
+        only = {mod: text.get("only") for mod, text in words["atw"].items()}
+        self.assertEqual(classic, {mod for mod in only if only[mod] != "newer"})
+        self.assertEqual(newer, {mod for mod in only if only[mod] != "1.8.9"})
+
+    def test_every_icon_belongs_to_a_mod(self):
+        groups = json.loads((ROOT / "res/mod-texts.json").read_text("utf-8"))
         icons = {path.stem for path in (ROOT / "res/mod-icons").glob("*.png")} - {"sheet", "missing", "avatar", "profile_default"}
         self.assertEqual(set(), icons - {mod for mods in groups.values() for mod in mods})
 
@@ -245,6 +267,36 @@ class Server(unittest.TestCase):
         self.assertEqual({"directory": "./public", "html_handling": "none", "not_found_handling": "none"}, settings["assets"])
         self.assertNotIn("main", settings)
         self.assertIn("immutable", server.HEADERS)
+
+
+class Skins(unittest.TestCase):
+    def test_the_list_has_everything_the_page_needs(self):
+        listed = json.loads(skins.LIST.read_text("utf-8"))
+        self.assertEqual(["Dream", "Technoblade", "TommyInnit", "Wilbur Soot", "JudeLow", "DrDonut"], [skin["name"] for skin in listed][:6])
+        self.assertEqual(11, len({skin["name"] for skin in listed}))
+        for skin in listed:
+            self.assertRegex(skin["texture"], "^[0-9a-f]{1,64}$")
+            self.assertIs(type(skin["slim"]), bool)
+        kept = [path.name for path in ROOT.rglob("*.png") if path.stem in {skin["texture"] for skin in listed}]
+        self.assertEqual([], kept, "their pictures are not ours to give out")
+
+    def test_the_package_gets_the_pictures_by_their_hash(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root, asked = Path(folder), []
+
+            class Shop:
+                def get(self, wanted, url, kind):
+                    asked.append((wanted, url, kind))
+                    (root / "picture").write_bytes(wanted.encode())
+                    return root / "picture"
+            (root / "branding/skins").mkdir(parents=True)
+            (root / "branding/skins/old.png").write_bytes(b"")
+            self.assertEqual(11, skins.put(root, Shop()))
+            names = {path.name for path in (root / "branding/skins").iterdir()}
+            self.assertEqual({skin["texture"] + ".png" for skin in json.loads(skins.LIST.read_text("utf-8"))} | {"skins.json"}, names)
+            for wanted, url, kind in asked:
+                self.assertEqual((64, "sha256"), (len(wanted), kind))
+                self.assertTrue(url.startswith("https://textures.minecraft.net/texture/") and url.endswith(wanted.lstrip("0")))
 
 
 class Lists(unittest.TestCase):

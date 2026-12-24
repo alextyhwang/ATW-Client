@@ -11,7 +11,7 @@
   "useLargePages": false,
   "showGpuReminder": true,
   "enableLunarEnable": true,
-  "closeOnLaunch": false,
+  "closeOnLaunch": true,
   "autoLaunchOnOpen": false,
   "useCustomMinecraftDir": true,
   "customMinecraftDir": "data/home/AppData/Roaming/.minecraft/lunarclient",

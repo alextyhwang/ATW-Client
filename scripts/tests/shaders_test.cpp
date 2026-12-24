@@ -136,8 +136,7 @@ static void words(const QString& dir) {
                 return row.note + "|" + desk.status();
         return QString();
     };
-    CHECK(note(laptop, "unbound").startsWith("Too heavy here|On this computer Mellow runs best"));
-    CHECK(note(strong, "unbound").startsWith("Heavy|A look costs frames") && note(strong, "mellow").startsWith("Light|"));
+    CHECK(note(laptop, "unbound") == "Too heavy here|" && note(strong, "unbound") == "Heavy|" && note(strong, "mellow") == "Light|");
     // A look's own names for Low, Medium and High.
     const ShaderFiles files("1.21.11", dir);
     QDir().mkpath(dir + "/shaderpacks/Mellow v3.5.1.zip/shaders");
@@ -172,8 +171,9 @@ static void desk(const QString& dir) {
     desk.setLevel(0);
     desk.measured(30);
     CHECK(desk.offer().action == ShaderOffer::Action::Off && desk.level() == 0);
+    CHECK(desk.status().isEmpty());      // the offer says how slow it is
     desk.measured(80);
-    CHECK(desk.offer().button.isEmpty());
+    CHECK(desk.offer().button.isEmpty() && desk.status() == "80 FPS");
     desk.failed("Mine");
     CHECK(desk.rows().first().active && desk.status().startsWith("Mine does not work here"));
     desk.use("BSL.zip");    // not there
@@ -191,7 +191,7 @@ static void desk(const QString& dir) {
     if (ShaderLooks::any("26.4.1", kGl)) {
         CHECK(other.offer().action == ShaderOffer::Action::OpenGl && renderers.isEmpty());
         other.take(ShaderOffer::Action::OpenGl, -1);
-        CHECK(renderers == QStringList{"opengl"} && other.status().contains("next game start") && other.offer().action == ShaderOffer::Action::Vulkan);
+        CHECK(renderers == QStringList{"opengl"} && other.offer().text == "Restart the game to use OpenGL." && other.offer().action == ShaderOffer::Action::Vulkan);
     }
 
     // Beside Metal there is no Iris, so nothing can be loaded; the way to the looks is OpenGL, and from there back.
@@ -200,9 +200,19 @@ static void desk(const QString& dir) {
     QObject::connect(&metal, &ShaderDesk::rendererWanted, [&wanted](const QString& name) { wanted << name; });
     put(dir + "/m/shaderpacks/Mine.zip", "x");
     metal.open("26.4.1", dir + "/m", ShaderFiles::kMetal, QString(), true);
-    CHECK(metal.rows().size() == 2 && metal.rows().last().kind == ShaderRow::Kind::Hint && metal.offer().button == "Use OpenGL");
+    CHECK(metal.rows().size() == 1 && metal.offer().button == "Use OpenGL");
     metal.take(metal.offer().action, -1);
-    CHECK(wanted == QStringList{"opengl"} && metal.status().startsWith("OpenGL starts") && metal.offer().button == "Keep Metal");
+    CHECK(wanted == QStringList{"opengl"} && metal.offer().button == "Keep Metal");
+    // The launcher has no offers, so its list says it.
+    metal.open("26.4.1", dir + "/m", ShaderFiles::kMetal, QString(), false);
+    CHECK(metal.rows().size() == 2 && metal.rows().last().kind == ShaderRow::Kind::Hint);
+    // Nothing to choose from: one short line. Packs of the player's own need no heading then.
+    ShaderDesk bare(small);
+    bare.open("no such version", dir + "/none", "opengl", QString(), true);
+    CHECK(bare.rows().size() == 2 && bare.rows().last().name == "No shader packs" && bare.status().isEmpty());
+    put(dir + "/none/shaderpacks/Mine.zip", "x");
+    bare.open("no such version", dir + "/none", "opengl", QString(), true);
+    CHECK(bare.rows().size() == 2 && bare.rows().last().kind == ShaderRow::Kind::Pack);
 }
 
 int main(int argc, char* argv[]) {

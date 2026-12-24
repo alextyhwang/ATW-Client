@@ -1,6 +1,6 @@
 //
 // Popular resource packs from Modrinth (docs.modrinth.com), for the first start. It asks for a list by Minecraft version and
-// for nothing else, says only "ATW-Client/1.0.0" about itself, and loads a pack only when the player picked it, checked by
+// for nothing else, says only "ATW-Client/<version>" about itself, and loads a pack only when the player picked it, checked by
 // its hash. Answers are kept for a day in data/cache/modrinth, and are used for longer without internet.
 //
 
@@ -26,6 +26,7 @@ struct PackOffer {
     qint64 size = 0;
 };
 
+// It may live on a thread of its own, and should beside a window: before the first request Windows looks for a proxy, and waits for that.
 class PackShop : public QObject {
     Q_OBJECT
 public:

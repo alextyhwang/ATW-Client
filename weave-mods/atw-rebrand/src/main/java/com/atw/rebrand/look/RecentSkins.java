@@ -5,29 +5,55 @@ import java.nio.file.*;
 import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** The last few skins worn, as PNG files whose names carry the arms. The newest file is the newest skin. */
+/** The last few skins worn, as PNG files whose names carry the skin and the arms. The newest file is the newest skin. */
 final class RecentSkins {
     static final int MOST = 24;
     private static final Pattern NAME = Pattern.compile("([0-9a-f]{24})-(classic|slim)\\.png");
     private final Path folder;
+    /** By file name, which says what is in it. */
+    private final Map<String, SkinImage> known = new HashMap<>();
 
     RecentSkins(Path folder) { this.folder = folder; }
 
     List<SkinImage> all() {
         List<SkinImage> skins = new ArrayList<>();
-        for (Path file : files()) try {
-            Matcher name = NAME.matcher(file.getFileName().toString());
-            if (!name.matches() || Files.size(file) > SkinImage.MOST_BYTES) continue;
-            SkinImage skin = SkinImage.read(Files.readAllBytes(file));
-            if (skin.id.equals(name.group(1))) skins.add(skin.withArms(name.group(2).equals("slim")));
-        } catch (IOException damaged) {
-            // Left out of the list; the file stays for its owner to look at.
+        Set<String> there = new HashSet<>();
+        for (Path file : files()) {
+            SkinImage skin = read(file);
+            if (skin != null && there.add(skin.id)) skins.add(skin);
         }
         return skins.size() > MOST ? List.copyOf(skins.subList(0, MOST)) : List.copyOf(skins);
+    }
+
+    /** Null for a damaged file, which stays for its owner to look at. */
+    private SkinImage read(Path file) {
+        Matcher name = NAME.matcher(file.getFileName().toString());
+        if (!name.matches()) return null;
+        SkinImage skin = known.get(name.group());
+        if (skin == null) try {
+            if (Files.size(file) > SkinImage.MOST_BYTES) return null;
+            byte[] bytes = Files.readAllBytes(file);
+            skin = SkinImage.read(bytes);
+            // Until 1.0 the name came from the file and not from the picture.
+            if (!skin.id.equals(name.group(1)) && !SkinImage.hash(bytes).equals(name.group(1))) return null;
+            known.put(name.group(), skin = skin.withArms(name.group(2).equals("slim")));
+        } catch (IOException damaged) { return null; }
+        return skin;
+    }
+
+    void remove(SkinImage skin) {
+        for (Path file : files()) {
+            SkinImage here = read(file);
+            if (here != null && here.id.equals(skin.id)) try { Files.deleteIfExists(file); } catch (IOException inUse) { /* The list leaves it out all the same. */ }
+        }
     }
 
     /** Puts the skin first. False when it could not be kept. */

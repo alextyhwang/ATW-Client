@@ -10,8 +10,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
@@ -33,7 +36,10 @@ public final class Classic {
     private static final Map<String, byte[]> known = new ConcurrentHashMap<>(1 << 13), fresh = new ConcurrentHashMap<>();
     private static final Map<String, FutureTask<Object>> models = new ConcurrentHashMap<>();
     private static final Path file = file();
-    private static volatile long last;
+    private static volatile long last, asked;
+    private static volatile boolean main;
+    /** What this start asks for, while there is no list of an earlier one. scripts/versions/classlists.py makes the list for preparations of it. */
+    private static volatile Set<String> order = Collections.synchronizedSet(new LinkedHashSet<>());
     private static volatile Thread reading;
     private static boolean started;
 
@@ -69,8 +75,17 @@ public final class Classic {
     public static byte[] more(byte[] cached, String name, ClassLoader game) {
         if (file == null) return cached;
         begin();
+        // The game is about to start, and Lunar has read or written its own cache.
+        if (name.equals("net.minecraft.client.main.Main") && !main) {
+            main = true;
+            if (System.getProperty("atw.prepare") != null) prepare(game, Path.of(System.getProperty("atw.prepare")));
+        }
         // By now Weave has its changes for every class in place.
         if (name.equals("net.minecraft.client.Minecraft")) read(game);
+        if (order != null) {
+            order.add(name);
+            asked = System.currentTimeMillis();
+        }
         if (cached != null) return cached;
         try {
             Thread still = reading;
@@ -114,12 +129,59 @@ public final class Classic {
         keeper.start();
     }
 
+    private static Path list() {
+        return file.resolveSibling(file.getFileName().toString().replace(".zip", ".txt"));
+    }
+
+    /** As ClassCache does it: everything a start needs, without the game. */
+    private static void prepare(ClassLoader game, Path names) {
+        int code = 0;
+        ClassCache.watch();
+        long start = System.nanoTime();
+        try {
+            List<String> all = ClassCache.lines(names);
+            Thread still = reading;
+            if (still != null) still.join();
+            order = null;
+            ClassCache.load(all, game);
+            if (!fresh.isEmpty()) write();
+            Files.createDirectories(file.getParent());
+            if (!all.isEmpty()) Files.write(list(), all);
+        } catch (IOException | InterruptedException | RuntimeException | LinkageError failed) {
+            log("not prepared, " + failed);
+            code = 1;
+        }
+        System.out.println("[ATW] Prepared " + code + " after " + (System.nanoTime() - start) / 1_000_000 + " ms");
+        System.out.flush();
+        // Lunar writes its cache on threads of its own, and a hook of its own waits for them. Ended at once, Java would leave half a file.
+        int end = code;
+        ClassCache.threads("end", 1, () -> {
+            try {
+                Thread.sleep(LONGEST);
+            } catch (InterruptedException never) {
+                return;
+            }
+            Runtime.getRuntime().halt(end);
+        });
+        System.exit(code);
+    }
+
     /** Writes what is new once the start is over and nothing more comes. */
     private static void keep() {
         long start = System.currentTimeMillis();
         try {
             while (System.currentTimeMillis() - start < LONGEST) {
                 Thread.sleep(1000);
+                if (order != null && main && System.currentTimeMillis() - start > 25_000 && System.currentTimeMillis() - asked > QUIET) {
+                    List<String> names;
+                    synchronized (order) {
+                        names = new ArrayList<>(order);
+                    }
+                    order = null;
+                    Files.createDirectories(file.getParent());
+                    Files.write(list(), names);
+                    if (fresh.isEmpty()) return;
+                }
                 if (fresh.isEmpty() || last == 0 || System.currentTimeMillis() - last < QUIET || System.currentTimeMillis() - start < 15_000) continue;
                 write();
                 return;

@@ -90,6 +90,14 @@ static QString packageJavaPath() {
     );
 }
 
+// Written with the settings since version 2. Before that the launcher stayed open by default and wrote so without being asked, so a
+// "closeOnLaunch": false from then says nothing about what the player wants, while a true was chosen.
+static const int kSettingsVersion = 2;
+
+static bool readCloseOnLaunch(const QJsonObject& settings) {
+    return settings["closeOnLaunch"].toBool(true) || settings["settingsVersion"].toInt(1) < 2;
+}
+
 static QString legacyConfigFilePath() {
     return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/atw-client/settings.json");
 }
@@ -97,6 +105,7 @@ static QString legacyConfigFilePath() {
 void Config::save() {
     QJsonObject saveObj;
 
+    saveObj["settingsVersion"] = kSettingsVersion;
     saveObj["version"] = gameVersion;
     saveObj["modLoader"] = modLoader;
 
@@ -109,6 +118,7 @@ void Config::save() {
 
     saveObj["closeOnLaunch"] = closeOnLaunch;
     saveObj["autoLaunchOnOpen"] = autoLaunchOnOpen;
+    saveObj["showSpeedMods"] = showSpeedMods;
 
     saveObj["jvmArgs"] = jvmArgs;
     saveObj["javaOptimizationProfile"] = javaOptimizationProfile;
@@ -199,8 +209,9 @@ Config Config::load() {
         jsonObj["useLargePages"].toBool(false),
         jsonObj["showGpuReminder"].toBool(true),
         jsonObj["enableLunarEnable"].toBool(true),
-        jsonObj["closeOnLaunch"].toBool(false),
+        readCloseOnLaunch(jsonObj),
         jsonObj["autoLaunchOnOpen"].toBool(true),
+        jsonObj["showSpeedMods"].toBool(false),
         jsonObj["useCustomMinecraftDir"].toBool(false),
         resolvePortablePath(jsonObj["customMinecraftDir"].toString()),
         jsonObj["joinServerOnLaunch"].toBool(false),

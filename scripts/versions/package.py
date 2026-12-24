@@ -31,6 +31,7 @@ from pathlib import Path
 import lunarlibs
 import lunarnames
 import server
+import skins
 import systems
 from lunarlibs import RELEASES
 
@@ -281,6 +282,8 @@ def main():
         files.append(listed.file(f"versions/mods/fabric-api-{name}.jar", value, cache.get(value, api).stat().st_size, api))
         files += [own(options.mods / each, "versions/mods/" + each) for each in (server.LOOK, f"ATW-{version}.jar")]
         files.append(own(setup, SETUP))
+        if start := server.start_of(options.mods, version):
+            files.append(own(start, f"versions/starts/{version}.txt.gz"))
         entry = {"files": sorted(files), "folders": folders, "jars": jars, "objects": listed.listing(listing)}
         if pack := server.pack_of(options.packs, version):
             entry["pack"] = own(pack, f"data/games/{version}/resourcepacks/{pack.name}")
@@ -293,12 +296,17 @@ def main():
                          "jvm": pin["jvm"], "classPath": list(classpath), "externalFiles": [n for k, n, *_ in pin["files"] if k == "EXTERNAL_FILE"],
                          "mods": [f"fabric-api-{name}.jar", server.LOOK, f"ATW-{version}.jar"], "registry": registries[classpath[modern]], "speed": speed_for(speed.get(version, []), system)}, entry))
 
+    # 1.8.9 has no entry of its own here; its list lies in the package.
+    if start := server.start_of(options.mods, "1.8.9"):
+        (package / "versions/starts").mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(start, package / "versions/starts" / start.name)
     listed.make(cache, setup, java)
     for about, entry in catalog:
         # The launcher marks an installed version with this. Another file anywhere in it, and the version is asked for again.
         parts = [sorted(listed.files[n][:2] for n in entry["files"]), sorted(listed.folders[n]["key"] for n in entry["folders"]),
                  sorted([listed.jars[n]["to"], listed.jars[n]["made"]] for n in entry["jars"])]
         about["pin"] = hashlib.sha256(json.dumps(parts).encode()).hexdigest()
+    skins.put(package, cache)
     bundled = package / "versions/files"
     shutil.rmtree(bundled, ignore_errors=True)
     if not address:

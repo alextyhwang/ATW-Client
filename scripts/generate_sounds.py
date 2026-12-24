@@ -7,7 +7,7 @@ import subprocess
 from pathlib import Path
 
 import numpy as np
-from scipy.signal import butter, fftconvolve, sosfilt
+from scipy.signal import butter, fftconvolve, iirpeak, lfilter, sosfilt
 
 RATE = 48000
 OUT = Path(__file__).resolve().parents[1] / "res" / "sounds"
@@ -154,44 +154,57 @@ class Mix:
         return result
 
 
+def contact(pitch, decay, seed, edge=1):
+    """A rough impact exciting three short, inharmonic block resonances."""
+    t = times(.10)
+    rng = np.random.default_rng(seed)
+    noise = rng.standard_normal(len(t))
+    strike = noise * envelope(t, .0002, decay * .54, .01)
+    body = np.zeros_like(t)
+    for ratio, gain in ((1, 1), (1.64, .68), (2.73, .39)):
+        b, a = iirpeak(pitch * ratio, 4.2, fs=RATE)
+        mode = lfilter(b, a, strike)
+        body += gain * mode / np.max(np.abs(mode))
+    chip = band(noise, 1150, 4300) * envelope(t, .00012, .0038, .01)
+    hit = body + edge * .78 * chip
+    return np.tanh(1.55 * hit) * ease((t[-1] - t) / .014)
+
+
+def interaction(length, pitch, decay, seed, edge=1, second=None):
+    # Keep the original buffer durations. Dry, centered contacts stay clear
+    # when the game folds them to mono or the launcher overlaps voices.
+    mono = np.zeros(round(length * RATE))
+
+    def add(at, frequency, gain, variant):
+        hit = contact(frequency, decay, variant, edge)
+        start = round(at * RATE)
+        mono[start:start + len(hit)] += gain * hit
+
+    add(.002, pitch, 1, seed)
+    if second:
+        add(.036, second, .86, seed + 1)
+    return np.stack((mono, mono))
+
+
 def click():
-    m = Mix(.60)
-    m.add(tap(.20, 205, .25, .82, 11), .002, .82, room=.09)
-    m.add(tine(410, .25, .08, .001), .004, .10, .02, .12)
-    return m.finish(.055)
+    return interaction(.60, 480, .022, 11)
 
 
 def tab():
-    m = Mix(.60)
-    m.add(tap(.18, 185, .22, .78, 12), .002, .68, -.08, .10)
-    m.add(tine("D4", .32, .11, .002), .012, .12, .10, .14)
-    m.add(tine("G4", .25, .10, .002), .060, .075, .18, .14)
-    return m.finish(.065)
+    return interaction(.60, 650, .016, 12, .85)
 
 
 def switch(on):
-    m = Mix(.80)
-    m.add(tap(.20, 190, .24, .86, 13 if on else 14), .002, .72, -.10 if on else .10, .1)
-    d, a = tine("D4", .46, .24, .004), tine("A4", .40, .20, .004)
-    m.add(d, .012 if on else .095, .15 if on else .10, -.08, .16)
-    m.add(a, .095 if on else .012, .10 if on else .12, .12, .16)
-    return m.finish(.08)
+    low, high = 395, 665
+    return interaction(.80, low if on else high, .014, 13, .75, high if on else low)
 
 
 def tick():
-    m = Mix(.25)
-    m.add(tap(.10, 240, .42, .54, 15), .001, .50, room=.06)
-    return m.finish(.034)
+    return interaction(.25, 545, .007, 15, .32)
 
 
 def press():
-    m = Mix(1.20)
-    m.add(tap(.32, 128, .30, 1.36, 16), .002, .95, room=.26)
-    m.add(tine("D4", 1.05, .23, .004, .97), .005, .30, -.26, .59)
-    m.add(tine("A3", .90, .18, .009), .016, .26, .65, .64)
-    m.add(tap(.13, 321, .32, .59, 17), .044, .25, .12)
-    m.add(air(.88, .045, .18, [(0, 2100), (.13, 550), (.55, 265)], 18), .002, .057)
-    return m.finish(.14)
+    return interaction(1.20, 285, .032, 16, .78)
 
 
 def hello():

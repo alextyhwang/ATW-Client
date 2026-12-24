@@ -21,14 +21,16 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QStackedWidget>
+#include <QThread>
 #include <QThreadPool>
 #include <QTimer>
 #include <QUrl>
 #include <QVBoxLayout>
-#include <QVariantAnimation>
 
 #include <algorithm>
 
+#include "auth/accountsession.h"
+#include "auth/passworddialog.h"
 #include "auth/signinpanel.h"
 #include "config/config.h"
 #include "core/onboard/programicons.h"
@@ -44,17 +46,18 @@
 #include "gui/style/atwtheme.h"
 #include "gui/widgets/accentpicker.h"
 #include "gui/widgets/accountplate.h"
+#include "gui/widgets/passage.h"
 #include "gui/widgets/segmentswitch.h"
 #include "gui/widgets/setupcards.h"
 #include "gui/widgets/setupheader.h"
 #include "gui/widgets/versionpanel.h"
-#include "launch/launchshow.h"
 #include "util/fs.h"
 
 using namespace AtwTheme;
 
 namespace {
-constexpr int kFadeMs = 160;
+constexpr int kRenewMs = 6000;      // how long the page waits for a new token once the password was right
+constexpr int kWidest = 700;         // a wider window has the setup in its middle
 constexpr int kOwnShown = 40;       // of the player's own packs; the Packs tab has them all
 
 QPushButton* button(const QString& text, bool primary) {
@@ -85,35 +88,6 @@ QString when(const QDateTime& time) {
     return QStringLiteral("in ") + QLocale(QLocale::English).toString(time.date(), days < 300 ? QStringLiteral("MMMM") : QStringLiteral("MMMM yyyy"));
 }
 
-// Shows the page as it was until the next one has come over it.
-class Leaving : public QWidget {
-public:
-    Leaving(QWidget* over) : QWidget(over), picture(over->grab()) {
-        setAttribute(Qt::WA_TransparentForMouseEvents);
-        setGeometry(over->rect());
-        fade.setStartValue(1.0);
-        fade.setEndValue(0.0);
-        fade.setDuration(kFadeMs);
-        fade.setEasingCurve(QEasingCurve::OutCubic);
-        connect(&fade, &QVariantAnimation::valueChanged, this, QOverload<>::of(&QWidget::update));
-        connect(&fade, &QVariantAnimation::finished, this, &QObject::deleteLater);
-        QWidget::show();
-        raise();
-        fade.start();
-    }
-
-protected:
-    void paintEvent(QPaintEvent*) override {
-        QPainter painter(this);
-        painter.setOpacity(fade.currentValue().toReal());
-        painter.drawPixmap(0, 0, picture);
-    }
-
-private:
-    QPixmap picture;
-    QVariantAnimation fade;
-};
-
 QScrollArea* scroller(QWidget* page) {
     QScrollArea* scroll = new QScrollArea();
     scroll->setObjectName(QStringLiteral("pageScroll"));
@@ -135,7 +109,7 @@ QLabel* label(const QString& text, const QString& name) {
     return result;
 }
 
-QPixmap pictureFrom(const QByteArray& bytes) {
+QImage pictureFrom(const QByteArray& bytes) {
     QBuffer buffer(const_cast<QByteArray*>(&bytes));
     QImageReader reader(&buffer);
     const QSize size = reader.size();
@@ -143,7 +117,7 @@ QPixmap pictureFrom(const QByteArray& bytes) {
         return {};
     if (size.width() > 192)
         reader.setScaledSize(size.scaled(144, 144, Qt::KeepAspectRatioByExpanding));
-    return QPixmap::fromImage(reader.read());
+    return reader.read();
 }
 
 QString gameDir(const Config& config, const QString& version) {
@@ -160,7 +134,10 @@ struct ForVersion {
 
 SetupView::SetupView(Mode mode, Config& config, AccountPlate* account, VersionStore* versions, QWidget* parent)
     : QWidget(parent), mode(mode), config(config), account(account), versions(versions), importer(new Importer(this)),
-      shop(new PackShop(FS::combinePaths(FS::getPackageRoot(), QStringLiteral("data/cache/modrinth")), this)) {
+      shop(new PackShop(FS::combinePaths(FS::getPackageRoot(), QStringLiteral("data/cache/modrinth")))), shopThread(new QThread()) {
+    shop->moveToThread(shopThread);
+    connect(shopThread, &QThread::finished, shop, &QObject::deleteLater);
+    shopThread->start(QThread::LowPriority);
     places = Import::places(config);
     header = new SetupHeader();
     header->setFixedHeight(SetupHeader::kHeight);
@@ -172,29 +149,42 @@ SetupView::SetupView(Mode mode, Config& config, AccountPlate* account, VersionSt
     nextButton = button({}, true);
     connect(backButton, &QPushButton::clicked, this, [this]() {
         if (current == Takeover && choosing) {
+            turn->before(pages->geometry());
+            footTurn->before();
             choosing = false;
-            return fillTakeover();
+            fillTakeover();
+            turn->go(Passage::Way::Back);
+            return footTurn->go(Passage::Way::Here);
         }
         this->mode == Mode::ImportOnly ? emit finished() : go(-1);
     });
     connect(skipButton, &QPushButton::clicked, this, &SetupView::later);
     connect(nextButton, &QPushButton::clicked, this, &SetupView::next);
 
-    QFrame* card = new QFrame();
-    card->setObjectName(QStringLiteral("card"));
+    CardSurface* card = new CardSurface();
     QVBoxLayout* inside = new QVBoxLayout(card);
     inside->setContentsMargins(Metrics::CardPadding, Metrics::CardPadding, Metrics::CardPadding, Metrics::CardPadding - 2);
     inside->setSpacing(0);
+    stage = new QWidget();
+    QVBoxLayout* staged = new QVBoxLayout(stage);
+    staged->setContentsMargins(0, 0, 0, 0);
+    staged->setSpacing(0);
     if (mode == Mode::FirstStart)
-        inside->addWidget(bar = new DownloadBar());
-    inside->addWidget(pages, 1);
+        staged->addWidget(bar = new DownloadBar());
+    staged->addWidget(pages, 1);
+    inside->addWidget(stage, 1);
     inside->addSpacing(12);
     QHBoxLayout* footer = new QHBoxLayout();
     footer->setSpacing(10);
     footer->addWidget(blocks, 0, Qt::AlignVCenter);
-    footer->addStretch();
+    foot = new QWidget();
+    QHBoxLayout* buttons = new QHBoxLayout(foot);
+    buttons->setContentsMargins(0, 0, 0, 0);
+    buttons->setSpacing(10);
+    buttons->addStretch();
     for (QPushButton* each : {backButton, skipButton, nextButton})
-        footer->addWidget(each);
+        buttons->addWidget(each);
+    footer->addWidget(foot, 1);
     // As high as with its buttons when there are none.
     footer->addStrut(38);
     inside->addLayout(footer);
@@ -204,6 +194,9 @@ SetupView::SetupView(Mode mode, Config& config, AccountPlate* account, VersionSt
     root->addSpacing(0);
     root->addWidget(header);
     root->addWidget(card, 1);
+
+    turn = new Passage(stage);
+    footTurn = new Passage(foot);
 
     buildTakeover();
     if (mode == Mode::FirstStart) {
@@ -241,7 +234,15 @@ SetupView::SetupView(Mode mode, Config& config, AccountPlate* account, VersionSt
         show(Takeover);
         return;
     }
-    connect(versions, &VersionStore::changed, this, [this]() {
+    // The store tells about every version by itself, many at once after a download. Once is enough for all of them.
+    QTimer* told = new QTimer(this);
+    told->setSingleShot(true);
+    told->setInterval(0);
+    connect(versions, &VersionStore::changed, told, [told]() {
+        if (!told->isActive())
+            told->start();
+    });
+    connect(told, &QTimer::timeout, this, [this]() {
         tellDownloads();
         if (current == Versions)
             fillVersions();
@@ -250,22 +251,28 @@ SetupView::SetupView(Mode mode, Config& config, AccountPlate* account, VersionSt
         asking.remove(version);
         offers[version] = list;
         for (const PackOffer& offer : list)
-            shop->askPicture(offer);
+            QMetaObject::invokeMethod(shop, [shop = shop, offer]() { shop->askPicture(offer); });
         if (current == Packs && version == packVersion)
-            showPacks(version);
+            changePacks(version);
     });
     connect(shop, &PackShop::pictureCame, this, [this](const QString& project, const QByteArray& bytes) {
-        const QPixmap picture = pictureFrom(bytes);
-        if (picture.isNull())
-            return;
-        pictures[project] = picture;
-        if (PackCard* card = packCards.value(project))
-            card->setPicture(picture);
+        // Some are large, so they are read on another thread.
+        QThreadPool::globalInstance()->start([self = QPointer<SetupView>(this), project, bytes]() {
+            const QImage image = pictureFrom(bytes);
+            QMetaObject::invokeMethod(QCoreApplication::instance(), [self, project, image]() {
+                if (!self || image.isNull())
+                    return;
+                const QPixmap picture = QPixmap::fromImage(image);
+                self->pictures[project] = picture;
+                if (PackCard* card = self->packCards.value(project))
+                    card->setPicture(picture);
+            });
+        });
     });
     connect(shop, &PackShop::fetched, this, [this](const QString& version, const QString& project, const QString& name) {
         arriving.removeAll(version + '/' + project);
         if (name.isEmpty())
-            emit message(QStringLiteral("One resource pack couldn't be downloaded. The Packs tab has more."), true);
+            emit message(QStringLiteral("One resource pack couldn't be downloaded."), true);
         else
             usePack(version, name);
         emit settled();
@@ -273,7 +280,20 @@ SetupView::SetupView(Mode mode, Config& config, AccountPlate* account, VersionSt
     show(Color);
 }
 
-SetupView::~SetupView() = default;
+SetupView::~SetupView() {
+    // What is on its way ends. If the system holds the thread, it is left to itself.
+    connect(shopThread, &QThread::finished, shopThread, &QObject::deleteLater);
+    shopThread->quit();
+    shopThread->wait(1500);
+}
+
+void SetupView::resizeEvent(QResizeEvent* event) {
+    const int beside = qMax(0, (width() - kWidest) / 2);
+    layout()->setContentsMargins(beside, 0, beside, 0);
+    QWidget::resizeEvent(event);
+}
+
+QRect SetupView::column() const { return QRect(header->x(), 0, header->width(), height()); }
 
 // ---- The frame of the pages ----
 
@@ -303,7 +323,7 @@ QVector<SetupView::Page> SetupView::plan() const {
     if (GameVersions::all().size() > 1)
         all << Versions;
     // The one long errand, to the browser and back, while everything that was chosen is on its way.
-    if (!account->isSignedIn() || current == SignIn)
+    if (wantsSignIn() || current == SignIn)
         all << SignIn;
     if (account->isSignedIn())
         all << Skin;
@@ -317,13 +337,17 @@ QVector<SetupView::Page> SetupView::plan() const {
 }
 
 void SetupView::show(Page page) {
-    if (sheets[page] != pages->currentWidget() && isVisible() && !LaunchShow::reducedMotion())
-        new Leaving(this);
+    const Passage::Way way = page > current ? Passage::Way::Forward : page < current ? Passage::Way::Back : Passage::Way::Here;
+    // The line of the download comes and goes together with a page, and then all of it changes.
+    fetch();
+    turn->before(bar && bar->unsettled() ? stage->rect() : pages->geometry());
+    footTurn->before();
+    if (bar)
+        bar->settle();
     // Nobody waits for a sign-in on another page.
     if (current == SignIn && page != SignIn && signIn && signIn->state() != SignInPanel::State::Done)
         signIn->cancel();
     current = page;
-    fetch();
     const QVector<Page> all = plan();
     // The sign-in is no page any more once it is done, but it was a step.
     signedInHere |= page == SignIn;
@@ -335,40 +359,43 @@ void SetupView::show(Page page) {
     const QString on = last ? QStringLiteral("Finish") : QStringLiteral("Continue");
     switch (page) {
     case Color:
-        tell(QStringLiteral("Welcome! Pick your color"), QStringLiteral("You can change it later in the Game tab."), {}, on);
+        tell(QStringLiteral("Welcome! Pick your color"), {}, {}, on);
         break;
     case Takeover:
         choosing = false;
         fillTakeover();
         break;
     case SignIn:
-        tell(QStringLiteral("Sign in to play online"), QStringLiteral("Use the Microsoft account that owns Minecraft. You do this once."), QStringLiteral("Later"), {});
         if (signIn && signIn->state() == SignInPanel::State::Done)
             signIn->cancel();
+        another = false;
+        fillSignIn();
         break;
     case Versions:
-        tell(QStringLiteral("What do you want to play?"), QStringLiteral("They download while you go on. You can get more at any time."), {}, on);
+        tell(QStringLiteral("What do you want to play?"), {}, {}, on);
         fillVersions();
         askOffers();
         break;
     case Skin:
-        tell(QStringLiteral("Your skin"), QStringLiteral("Try on what you like. You can change it at any time in the Skin tab."), {}, on);
+        tell(QStringLiteral("Your skin"), {}, {}, on);
         break;
     case Packs:
-        tell(QStringLiteral("Pick a look"), QStringLiteral("Resource packs change how the game looks. You can change them at any time."), {}, on);
+        tell(QStringLiteral("Pick resource packs"), QStringLiteral("They change how the game looks."), {}, on);
         fillPacks();
         break;
     default: break;
     }
     pages->setCurrentWidget(sheets[page]);
-    if (page == SignIn)
-        buyRow->show();
     // Enter goes on from everywhere: it presses the blue button.
     QPushButton* main = page == Takeover && !choosing ? bring : nextButton;
     if (page != SignIn)
         main->setFocus(Qt::OtherFocusReason);
+    else if (unlocks())
+        welcome->setFocus(Qt::OtherFocusReason);
     else if (signIn)
         signIn->setFocus(Qt::OtherFocusReason);
+    turn->go(way);
+    footTurn->go(Passage::Way::Here);
 }
 
 void SetupView::go(int by) {
@@ -387,6 +414,7 @@ void SetupView::later() {
 void SetupView::next() {
     switch (current) {
     case Color:
+        settleAccent();
         if (!AccentController::instance()->choose(accent().id))
             emit saveFailed();
         if (searched)
@@ -402,6 +430,7 @@ void SetupView::next() {
         return;
     case Takeover: return takeOver();
     case Versions: takeVersions(); break;
+    case SignIn: return welcome->submit();
     case Packs: takePacks(); break;
     default: break;
     }
@@ -509,9 +538,13 @@ void SetupView::buildTakeover() {
 
     connect(bring, &QPushButton::clicked, this, &SetupView::takeOver);
     connect(choose, &QPushButton::clicked, this, [this]() {
+        turn->before(pages->geometry());
+        footTurn->before();
         choosing = true;
         fillTakeover();
         nextButton->setFocus(Qt::OtherFocusReason);
+        turn->go(Passage::Way::Forward);
+        footTurn->go(Passage::Way::Here);
     });
     connect(importer, &Importer::settled, this, [this](const Import::Result& result) {
         for (const QString& problem : result.problems)
@@ -519,10 +552,13 @@ void SetupView::buildTakeover() {
         if (this->mode == Mode::FirstStart) {
             // The options say now which packs are in use.
             chosen.clear();
-            if (current == Packs)
+            if (current == Packs) {
+                packTurn->before();
                 fillPacks();
+                packTurn->go(Passage::Way::Here);
+            }
         } else if (!importer->copying()) {
-            emit message(QStringLiteral("Done. Your things are in ATW now."), false);
+            emit message(QStringLiteral("Your things are in ATW now."), false);
             emit finished();
         }
         emit settled();
@@ -544,14 +580,15 @@ void SetupView::fillTakeover() {
         what->clear();
         bring->hide();
         choose->hide();
-        return tell(searched ? QStringLiteral("Nothing to bring over") : QStringLiteral("Looking around"),
-                    searched ? QStringLiteral("There is no Minecraft, Lunar or Badlion on this computer yet.") : QStringLiteral("This takes a moment."), {}, {});
+        return tell(searched ? QStringLiteral("Nothing to bring over") : QStringLiteral("Looking for Minecraft..."),
+                    searched ? QStringLiteral("No Minecraft, Lunar or Badlion on this computer.") : QString(), {}, {});
     }
 
     while (QLayoutItem* item = badges->takeAt(0)) {
         delete item->widget();
         delete item;
     }
+    logoCards.clear();
     QStringList names;
     badges->addStretch();
     for (const FoundGames::Kind kind : found.kinds) {
@@ -560,7 +597,8 @@ void SetupView::fillTakeover() {
             continue;
         const QString name = kind == FoundGames::Kind::Minecraft ? QStringLiteral("Minecraft") : kind == FoundGames::Kind::Lunar ? QStringLiteral("Lunar")
             : kind == FoundGames::Kind::Badlion ? QStringLiteral("Badlion") : found.games.first().name;
-        badges->addWidget(new ProgramLogo(kind, name, logos.value(int(kind))));
+        logoCards << new ProgramLogo(kind, name, logos.value(int(kind)));
+        badges->addWidget(logoCards.last());
         names << name;
     }
     badges->addStretch();
@@ -584,13 +622,12 @@ void SetupView::fillTakeover() {
     if (found.servers > 0)
         parts << count(found.servers, QStringLiteral("server"), QStringLiteral("servers"));
     packsRow->setVisible(found.packs > 0);
-    packsRow->setDetail(count(found.packs, QStringLiteral("pack"), QStringLiteral("packs")) + QStringLiteral(". What you use stays on"));
+    packsRow->setDetail(count(found.packs, QStringLiteral("pack"), QStringLiteral("packs")));
     if (found.packs > 0)
         parts << count(found.packs, QStringLiteral("resource pack"), QStringLiteral("resource packs"));
     worldsRow->setVisible(!found.worlds.isEmpty());
     const QString size = VersionPanel::size(found.worldBytes);
-    worldsRow->setDetail(count(int(found.worlds.size()), QStringLiteral("world"), QStringLiteral("worlds")) + (size.isEmpty() ? QString() : QStringLiteral(", ") + size)
-                         + QStringLiteral(". Copies them, which takes room"));
+    worldsRow->setDetail(count(int(found.worlds.size()), QStringLiteral("world"), QStringLiteral("worlds")) + (size.isEmpty() ? QString() : QStringLiteral(", ") + size));
     bool any = false;
     for (ImportRow* row : {optionsRow, lunarRow, serversRow, packsRow, worldsRow})
         any |= !row->isHidden() && row->isOn();
@@ -605,9 +642,7 @@ void SetupView::fillTakeover() {
     bring->setText(act);
     bring->setEnabled(can);
     choose->setVisible(!imported);
-    tell(QStringLiteral("Play as you are used to"),
-         asked ? QStringLiteral("You already changed settings in ATW. These take their place; the old ones are kept in data/replaced.")
-               : QStringLiteral("Your things from %1 come along. Nothing changes over there.").arg(list(names)),
+    tell(QStringLiteral("Found on this computer"), asked ? QStringLiteral("These replace your settings in ATW. The old ones are kept in data/replaced.") : QString(),
          skip, choosing ? act : QString());
     nextButton->setEnabled(can);
 }
@@ -632,11 +667,14 @@ void SetupView::takeOver() {
     picks.worlds = on(worldsRow);
     imported = true;
     importer->start(found, picks, places);
+    // Whose things they are goes into the ATW tile.
+    if (!choosing && isVisible() && !Motion::reduced())
+        new Flight(this, logoCards, header->tileRect().translated(header->pos()));
     if (mode == Mode::FirstStart)
         return go(1);
     fillTakeover();
     if (picks.worlds) {
-        emit message(QStringLiteral("Your worlds are being copied. You can go on."), false);
+        emit message(QStringLiteral("Copying your worlds..."), false);
         emit finished();
     }
 }
@@ -644,7 +682,71 @@ void SetupView::takeOver() {
 // ---- 4: sign-in ----
 
 void SetupView::buildSignIn() {
-    QVBoxLayout* content = sheet(SignIn);
+    QVBoxLayout* page = sheet(SignIn);
+    // Somebody brought the saved sign-in along from another computer: its password takes the place of the trip to Microsoft.
+    welcomeBox = new QWidget();
+    QVBoxLayout* back = new QVBoxLayout(welcomeBox);
+    back->setContentsMargins(0, 0, 0, 0);
+    welcome = new PasswordPanel(PasswordPanel::Mode::Unlock);
+    QPushButton* other = button(QStringLiteral("Use another account"), false);
+    other->setObjectName(QStringLiteral("quiet"));
+    other->setToolTip(QStringLiteral("Also when you forgot the password"));
+    back->addStretch(2);
+    back->addWidget(welcome);
+    back->addSpacing(14);
+    back->addWidget(other, 0, Qt::AlignHCenter);
+    back->addStretch(3);
+    page->addWidget(welcomeBox, 1);
+    AccountSession* session = account->session();
+    connect(welcome, &PasswordPanel::submitted, session, &AccountSession::unlock);
+    connect(welcome, &PasswordPanel::waitingChanged, this, [this](bool waits) {
+        nextButton->setEnabled(!waits);
+        if (current == SignIn && unlocks())
+            nextButton->setText(waits ? QStringLiteral("One moment") : QStringLiteral("Unlock"));
+    });
+    connect(other, &QPushButton::clicked, this, [this]() {
+        another = true;
+        fillSignIn();
+        if (signIn)
+            signIn->setFocus(Qt::OtherFocusReason);
+    });
+    auto goOn = [this, session]() {
+        welcome->clear();
+        if (session->last().kept == AccountWork::Kept::No)
+            emit message(PasswordPanel::notKept(), false);
+        if (current == SignIn && !wantsSignIn())
+            go(1);
+    };
+    connect(session, &AccountSession::changed, this, [this, session, goOn]() {
+        const AccountWork::Answer now = session->last();
+        const bool typed = welcome->waits();
+        if (now.status == AccountSession::Status::WrongPassword && typed)
+            return welcome->wrong();
+        if (now.opened() && typed && !now.last()) {
+            // Microsoft may want to see the player again, which belongs on this page. Not worth more than a few seconds.
+            QTimer::singleShot(kRenewMs, welcome, [this, session, goOn]() {
+                if (welcome->waits() && session->last().opened())
+                    goOn();
+            });
+            return;
+        }
+        if (now.opened() && typed) {
+            goOn();
+        } else if (typed && now.status != AccountSession::Status::Locked) {
+            welcome->problem(QStringLiteral("Your sign-in could not be opened. ") + now.why);
+        }
+        if (now.status == AccountSession::Status::Ready && skin)
+            skin->prepare();
+        // The password was right, but Microsoft wants to see the player again.
+        if (current == SignIn && (!signIn || signIn->state() == SignInPanel::State::Idle))
+            fillSignIn();
+    });
+
+    microsoft = new QWidget();
+    QVBoxLayout* content = new QVBoxLayout(microsoft);
+    content->setContentsMargins(0, 0, 0, 0);
+    content->setSpacing(6);
+    page->addWidget(microsoft, 1);
     content->addStretch(2);
 #ifdef Q_OS_MACOS
     // The Keychain belongs to atw-launch, which shows the same steps in a window of its own.
@@ -652,9 +754,9 @@ void SetupView::buildSignIn() {
     start->setProperty("tall", true);
     start->setMinimumWidth(320);
     content->addWidget(start, 0, Qt::AlignHCenter);
-    connect(start, &QPushButton::clicked, account, &AccountPlate::promptSignInIfSignedOut);
-    connect(account, &AccountPlate::refreshed, this, [this]() {
-        if (current == SignIn && account->isSignedIn())
+    connect(start, &QPushButton::clicked, account, &AccountPlate::signIn);
+    connect(account, &AccountPlate::accountChanged, this, [this]() {
+        if (current == SignIn && account->isSignedIn() && !wantsSignIn())
             go(1);
     });
 #else
@@ -668,6 +770,8 @@ void SetupView::buildSignIn() {
             skipButton->setVisible(!done);
             backButton->setVisible(!done);
             buyRow->setVisible(signIn->state() == SignInPanel::State::Idle);
+            if (done)
+                turn->arrive();
         }
     });
     connect(signIn, &SignInPanel::finished, this, [this]() {
@@ -683,7 +787,7 @@ void SetupView::buildSignIn() {
     QHBoxLayout* row = new QHBoxLayout(buyRow);
     row->setContentsMargins(0, 0, 0, 0);
     row->setSpacing(12);
-    QLabel* words = label(QStringLiteral("No Minecraft yet? You buy it once and own it for good."), QStringLiteral("setupBody"));
+    QLabel* words = label(QStringLiteral("No Minecraft yet?"), QStringLiteral("setupBody"));
     words->setWordWrap(true);
     QPushButton* buy = button(QStringLiteral("minecraft.net"), false);
     buy->setAccessibleName(QStringLiteral("Open minecraft.net in the browser"));
@@ -692,6 +796,51 @@ void SetupView::buildSignIn() {
     row->addWidget(buy);
     content->addWidget(buyRow);
     content->addSpacing(6);
+    // It may also be copied into the folder while this page waits.
+    connect(account, &AccountPlate::accountChanged, this, [this, session]() {
+        welcome->showAccount();
+        if (current == SignIn && unlocks()) {
+            session->open();
+            fillSignIn();
+            welcome->setFocus(Qt::OtherFocusReason);
+        }
+    });
+    // Whether the saved one opens here, while the player still picks a color.
+    if (account->isSignedIn())
+        session->open();
+}
+
+// The password alone is missing.
+bool SetupView::unlocks() const {
+    return !another && account->isSignedIn() && account->session()->needsPassword();
+}
+
+bool SetupView::wantsSignIn() const {
+    if (!account->isSignedIn() || account->session()->needsPassword())
+        return true;
+    const AccountSession* session = account->session();
+    return session->known() && (session->status() == AccountSession::Status::Foreign || session->status() == AccountSession::Status::Expired);
+}
+
+void SetupView::fillSignIn() {
+    const bool back = unlocks();
+    welcomeBox->setVisible(back);
+    microsoft->setVisible(!back);
+    if (back)
+        return tell(PasswordPanel::title(PasswordPanel::Mode::Unlock), PasswordPanel::body(PasswordPanel::Mode::Unlock), QStringLiteral("Later"),
+                    welcome->waits() ? QStringLiteral("One moment") : QStringLiteral("Unlock"));
+    const AccountSession* session = account->session();
+    const bool expired = session->known() && session->status() == AccountSession::Status::Expired, foreign = session->known() && session->status() == AccountSession::Status::Foreign;
+    // The new sign-in keeps the password the player just typed.
+    if (signIn && expired && !session->password().isEmpty())
+        signIn->useMasterPassword(session->password(), AccountStore::remembersPassword());
+    const bool idle = !signIn || signIn->state() == SignInPanel::State::Idle;
+    tell(expired || foreign ? QStringLiteral("Sign in once more") : QStringLiteral("Sign in to play online"),
+         expired ? QStringLiteral("Your sign-in has run out.")
+         : foreign ? QStringLiteral("Your sign-in only opens on the computer it was made on.")
+                   : QStringLiteral("Use the Microsoft account that owns Minecraft."), QStringLiteral("Later"), {});
+    if (idle)
+        buyRow->show();
 }
 
 // ---- 3: versions ----
@@ -819,10 +968,12 @@ void SetupView::fetch() {
 }
 
 void SetupView::askOffers() {
+    // An empty list was no internet, most likely.
     for (const QString& id : picked)
-        if (!offers.contains(id) && !asking.contains(id)) {
+        if (offers.value(id).isEmpty() && !asking.contains(id)) {
+            offers.remove(id);
             asking.insert(id);
-            shop->look(id);
+            QMetaObject::invokeMethod(shop, [shop = shop, id]() { shop->look(id); });
         }
 }
 
@@ -830,6 +981,9 @@ void SetupView::tellDownloads() {
     QString shows;
     QStringList next;
     for (const GameVersions::Version& version : GameVersions::all()) {
+        // The others were not asked for, and to ask costs a look at the disk.
+        if (!picked.contains(version.id) && !version.classic())
+            continue;
         const VersionStore::State state = versions->state(version.id);
         if (state == VersionStore::State::Loading)
             shows = version.id;
@@ -837,7 +991,7 @@ void SetupView::tellDownloads() {
             next << version.id;
     }
     if (shows.isEmpty())
-        return bar->rest();
+        return bar->rest(versions->state(bar->shown()) == VersionStore::State::Ready);
     const VersionStore::Progress progress = versions->progress(shows);
     const qreal done = progress.total > 0 ? qBound<qreal>(0, qreal(progress.done) / qreal(progress.total), 1) : 0;
     bar->tell(shows, done, progress.total > 0 ? QStringLiteral("%1 %2%").arg(progress.words).arg(int(done * 100)) : progress.words,
@@ -848,10 +1002,11 @@ void SetupView::tellDownloads() {
 
 void SetupView::buildSkin() {
     QVBoxLayout* content = sheet(Skin);
-    skin = new SkinPage(config);
+    skin = new SkinPage(config, account->session());
     content->addWidget(skin, 1);
     connect(skin, &SkinPage::wornSeen, account->faceStore(), &FaceStore::learn);
     connect(skin, &SkinPage::signInRequested, account, &AccountPlate::signIn);
+    connect(skin, &SkinPage::unlockRequested, account, [this]() { account->unlock(); });
     connect(account, &AccountPlate::accountChanged, skin, [this]() {
         skin->accountChanged();
         // The page is next: the player should stand there already when it opens.
@@ -868,8 +1023,12 @@ void SetupView::buildPacks() {
     QHBoxLayout* row = new QHBoxLayout(packSwitchRow);
     row->setContentsMargins(0, 2, 0, 2);
     content->addWidget(packSwitchRow);
-    packScroll = scroller(nullptr);
-    content->addWidget(packScroll, 1);
+    QWidget* area = new QWidget();
+    QVBoxLayout* fill = new QVBoxLayout(area);
+    fill->setContentsMargins(0, 0, 0, 0);
+    fill->addWidget(packScroll = scroller(nullptr));
+    content->addWidget(area, 1);
+    packTurn = new Passage(area);
 }
 
 void SetupView::fillPacks() {
@@ -879,12 +1038,15 @@ void SetupView::fillPacks() {
     const QStringList names = picked.mid(0, 4);
     if (names.size() > 1) {
         packSwitch = new SegmentSwitch(names);
+        packSwitch->setObjectName(QStringLiteral("packVersions"));
         packSwitchRow->layout()->addWidget(packSwitch);
-        connect(packSwitch, &SegmentSwitch::picked, this, [this, names](int index) { showPacks(names[index]); });
+        connect(packSwitch, &SegmentSwitch::picked, this, [this, names](int index) { changePacks(names[index]); });
     }
     packSwitchRow->setVisible(names.size() > 1);
-    if (!names.contains(packVersion))
+    // The version to start with comes first. After other versions were picked nobody is where they were.
+    if (names != packTabs || !names.contains(packVersion))
         packVersion = names.value(0, QLatin1String(GameVersions::kClassic));
+    packTabs = names;
     if (packSwitch)
         packSwitch->setCurrent(int(names.indexOf(packVersion)));
     showPacks(packVersion);
@@ -896,15 +1058,19 @@ void SetupView::fillPacks() {
                   },
                   [this]() {
                       if (current == Packs)
-                          showPacks(packVersion);
+                          changePacks(packVersion);
                   });
 }
 
+void SetupView::changePacks(const QString& version) {
+    const QStringList names = picked.mid(0, 4);
+    const int from = int(names.indexOf(packVersion)), to = int(names.indexOf(version));
+    packTurn->before();
+    showPacks(version);
+    packTurn->go(to > from ? Passage::Way::Forward : to < from ? Passage::Way::Back : Passage::Way::Here);
+}
+
 void SetupView::showPacks(const QString& version) {
-    const bool same = version == packVersion;
-    const int at = same && packScroll->widget() ? packScroll->verticalScrollBar()->value() : 0;
-    packVersion = version;
-    packCards.clear();
     const ForVersion chosenVersion(version);
     const QString folder = PackPlaces::gameFolder(gameDir(config, version));
     if (!chosen.contains(version) && !importer->settling()) {
@@ -912,41 +1078,21 @@ void SetupView::showPacks(const QString& version) {
         QStringList used;
         for (const QString& name : PackSelection::read(gameDir(config, version)).packs)
             used << folder + '/' + name;
-        chosen[version] = used;
+        chosen[version] = inUse[version] = used;
     }
 
-    QWidget* box = new QWidget();
-    QVBoxLayout* column = new QVBoxLayout(box);
-    column->setContentsMargins(0, 0, 0, 0);
-    column->setSpacing(3);
-    auto header = [&](const QString& text) {
-        QLabel* words = label(text, QStringLiteral("fieldValue"));
-        words->setContentsMargins(ChoiceCard::kRoom, column->count() ? 8 : 0, 0, 2);
-        column->addWidget(words);
+    struct Line {
+        enum { Heading, Card, Soon } kind;
+        QString key, title, words;
+        QPixmap picture = {};
     };
-    auto add = [&](const QString& key, const QString& title, const QString& words) {
-        PackCard* card = new PackCard(title, words);
-        card->setChecked(chosen[version].contains(key));
-        connect(card, &QAbstractButton::toggled, this, [this, version, key](bool on) {
-            chosen[version].removeAll(key);
-            if (on)
-                chosen[version] << key;
-        });
-        column->addWidget(card);
-        packCards[key] = card;
-        return card;
-    };
-
-    if (importer->settling()) {
-        header(QStringLiteral("Bringing your things over"));
-        column->addStretch();
-        packScroll->setWidget(box);
-        return;
-    }
+    QVector<Line> lines;
+    if (importer->settling())
+        lines.append({Line::Heading, {}, QStringLiteral("Bringing your things over"), {}});
 
     QVector<const PackCatalog::Entry*> fits;
     for (const PackCatalog::Entry& entry : own.entries())
-        if (entry.pack.info.listed && PackBook::compatible(entry.pack.info) && entry.pack.place != QLatin1String("Downloads"))
+        if (!importer->settling() && entry.pack.info.listed && PackBook::compatible(entry.pack.info) && entry.pack.place != QLatin1String("Downloads"))
             fits << &entry;
     auto keyOf = [&](const PackCatalog::Entry* entry) {
         // The copy in this version's folder stands for the pack, whichever was found first. The import may have put it there.
@@ -954,43 +1100,98 @@ void SetupView::showPacks(const QString& version) {
             const QString here = folder + path.mid(path.lastIndexOf('/'));
             if (path == here || chosen[version].contains(path))
                 return path;
-            if (chosen[version].contains(here) && (entry->pack.info.folder || QFileInfo(here).size() == entry->pack.info.size))
+            if ((chosen[version].contains(here) || inUse[version].contains(here)) && (entry->pack.info.folder || QFileInfo(here).size() == entry->pack.info.size))
                 return here;
         }
         return entry->pack.info.path;
     };
+    // By what was in use when the page came up: a list that grows does not sort itself again under the pointer.
     std::stable_sort(fits.begin(), fits.end(), [&](const PackCatalog::Entry* a, const PackCatalog::Entry* b) {
-        return chosen[version].contains(keyOf(a)) > chosen[version].contains(keyOf(b));
+        return inUse[version].contains(keyOf(a)) > inUse[version].contains(keyOf(b));
     });
     if (!fits.isEmpty())
-        header(QStringLiteral("Your packs"));
+        lines.append({Line::Heading, {}, QStringLiteral("Your packs"), {}});
     for (const PackCatalog::Entry* entry : fits.mid(0, kOwnShown)) {
         const PackInfo& info = entry->pack.info;
-        PackCard* card = add(keyOf(entry), PackText::plain(PackText::displayName(info.fileName())),
-                             (entry->pack.place == QLatin1String("ATW Client") || keyOf(entry).startsWith(folder + '/') ? QStringLiteral("In ATW") : QStringLiteral("From ") + entry->pack.place)
-                                 + (info.folder ? QString() : QStringLiteral(", ") + VersionPanel::size(info.size)));
+        const QString key = keyOf(entry);
         QPixmap icon;
-        if (icon.loadFromData(info.icon))
-            card->setPicture(icon);
+        icon.loadFromData(info.icon);
+        lines.append({Line::Card, key, PackText::plain(PackText::displayName(info.fileName())),
+                      (entry->pack.place == QLatin1String("ATW Client") || key.startsWith(folder + '/') ? QStringLiteral("In ATW") : QStringLiteral("From ") + entry->pack.place)
+                          + (info.folder ? QString() : QStringLiteral(", ") + VersionPanel::size(info.size)), icon});
     }
     if (fits.size() > kOwnShown)
-        header(QStringLiteral("%1 more are in the Packs tab.").arg(fits.size() - kOwnShown));
+        lines.append({Line::Heading, {}, QStringLiteral("%1 more in the Packs tab").arg(fits.size() - kOwnShown), {}});
 
-    const QVector<PackOffer> list = offers.value(version);
-    if (!list.isEmpty())
-        header(QStringLiteral("Popular for ") + version);
+    const QVector<PackOffer> list = importer->settling() ? QVector<PackOffer>() : offers.value(version);
+    const bool soon = !importer->settling() && list.isEmpty() && asking.contains(version);
+    if (!list.isEmpty() || soon)
+        lines.append({Line::Heading, {}, QStringLiteral("Popular for ") + version, {}});
     for (const PackOffer& offer : list) {
-        PackCard* card = add(offer.project, offer.title, QStringLiteral("By %1, %2").arg(offer.author, VersionPanel::size(offer.size)));
-        if (pictures.contains(offer.project))
-            card->setPicture(pictures[offer.project]);
-        else
-            shop->askPicture(offer);
+        lines.append({Line::Card, offer.project, offer.title, QStringLiteral("By %1, %2").arg(offer.author, VersionPanel::size(offer.size)), pictures.value(offer.project)});
+        if (!pictures.contains(offer.project))
+            QMetaObject::invokeMethod(shop, [shop = shop, offer]() { shop->askPicture(offer); });
     }
-    if (list.isEmpty() && asking.contains(version))
-        header(QStringLiteral("Looking for popular packs"));
+    // Where they will be. Never those of another version.
+    for (int i = 0; soon && i < 6; ++i)
+        lines.append({Line::Soon, {}, {}, {}});
+    if (lines.isEmpty())
+        lines.append({Line::Heading, {}, QStringLiteral("No packs without internet"), {}});
+
+    // Cards that are there already stay the same objects, so a click that has begun on one still counts.
+    QHash<QString, PackCard*> before;
+    QList<QWidget*> gone;
+    const bool same = version == packVersion && packScroll->widget();
+    const int at = same ? packScroll->verticalScrollBar()->value() : 0;
+    QWidget* box = same ? packScroll->widget() : new QWidget();
+    if (same) {
+        before = packCards;
+        while (QLayoutItem* item = box->layout()->takeAt(0)) {
+            if (item->widget())
+                gone << item->widget();
+            delete item;
+        }
+        delete box->layout();
+    }
+    packVersion = version;
+    packCards.clear();
+    QVBoxLayout* column = new QVBoxLayout(box);
+    column->setContentsMargins(0, 0, 0, 0);
+    column->setSpacing(3);
+    for (const Line& line : lines) {
+        if (line.kind == Line::Soon) {
+            column->addWidget(new PackPlaceholder());
+        } else if (line.kind == Line::Heading) {
+            QLabel* words = label(line.title, QStringLiteral("fieldValue"));
+            words->setContentsMargins(ChoiceCard::kRoom, column->count() ? 8 : 0, 0, 2);
+            column->addWidget(words);
+        } else {
+            PackCard* card = before.value(line.key);
+            if (card) {
+                gone.removeAll(card);
+            } else {
+                card = new PackCard(line.title, line.words);
+                card->setChecked(chosen[version].contains(line.key));
+                if (!line.picture.isNull())
+                    card->setPicture(line.picture);
+                connect(card, &QAbstractButton::toggled, this, [this, version, key = line.key](bool on) {
+                    chosen[version].removeAll(key);
+                    if (on)
+                        chosen[version] << key;
+                });
+            }
+            column->addWidget(card);
+            packCards[line.key] = card;
+        }
+    }
     column->addStretch();
-    packScroll->setWidget(box);
-    box->setAutoFillBackground(false);
+    qDeleteAll(gone);
+    if (!same) {
+        packScroll->setWidget(box);
+        box->setAutoFillBackground(false);
+    }
+    for (QWidget* each : box->findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly))
+        each->show();
     box->show();
     packScroll->verticalScrollBar()->setValue(at);
 }
@@ -1014,7 +1215,7 @@ void SetupView::takePacks() {
             if (offer != list.end()) {
                 if (!arriving.contains(version + '/' + key)) {
                     arriving << version + '/' + key;
-                    shop->fetch(version, *offer, folder);
+                    QMetaObject::invokeMethod(shop, [shop = shop, version, wanted = *offer, folder]() { shop->fetch(version, wanted, folder); });
                 }
                 continue;
             }

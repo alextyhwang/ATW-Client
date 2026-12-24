@@ -55,7 +55,7 @@ a saved accent opens the first start (`SetupView`, [ONBOARDING.md](ONBOARDING.md
 These parts have no Figma frame and reuse the same components and tokens:
 
 - Hover, pressed, keyboard-focus, disabled and busy states.
-- Under the pointer our own buttons grow by up to 3.5 percent in 0.14 seconds, nothing else (`src/gui/widgets/hover.*`). The
+- Under the pointer our own buttons grow by up to 3.5 percent in 0.12 seconds, nothing else (`src/gui/widgets/hover.*`). The
   widget keeps a few pixels around the button free for that. Close also turns red.
 - The account button in place of the ATW tile and name, and its list
   (`accountplate.*`), after the ones in the game. While the game runs, accounts are switched there.
@@ -72,34 +72,50 @@ These parts have no Figma frame and reuse the same components and tokens:
   version needs one, a line in `res.qrc` and its name in `src/core/versions/versiongroups.cpp`.
 - LAUNCH in `atw-config` saves settings and starts the package's `atw-launch`
   (sign-in and launch stay there). While it runs, the button shows a busy state
-  and the logs follow it. They open from the title bar, in place of LAUNCH and the tabs. With "Launcher Open after Launch" off, the
-  config window closes instead. The legacy launcher keeps its in-process
-  LAUNCH/CLOSE behaviour.
+  and the logs follow it. They open from the title bar, in place of LAUNCH and the tabs. "Hide Launcher While Playing" is on by
+  default: the window hides once the game's menu is on the screen, and is back for the game's last picture, for the question after a
+  crash, and in any case when `atw-launch` ends (`MainWindow::hideForGame`, `comeBack`). Starting the launcher again while it is hidden
+  brings it back, and then it stays for that game. Until settings version 2 the launcher wrote the old default down without being
+  asked, so a `false` from before counts as no choice (`readCloseOnLaunch`).
 - Inputs stretch to the card's content width (Figma fixes them at 488 px, 4 px
   short of the toggle and value column).
 
 ## Mods, Packs and Skin
 
-- For versions other than 1.8.9, Mods lists what works there instead of switches, because one ATW mod
-  holds them all.
-- Mods lists the optional ATW mods only; the ones the client relies on always load
-  (`src/core/mods/weavemods.cpp` holds both lists). Other jars and Java agents are
-  behind Manage.
+- Mods is one list for the chosen version (`src/gui/mods/modlist.*`), with rows of 38: ATW's own mods, Extra (others that give the player
+  something to see or use), Added by you, and a line "Performance" with the number of mods that only make the game faster or that other mods
+  need. That one is closed until somebody opens it, and stays as it was left (`showSpeedMods`). `group` in `res/mod-texts.json` puts a mod
+  in its place; a shipped mod without one fails `test_version_package.py`.
+- A switch is there where the launcher can switch: optional ATW mods of 1.8.9 (`src/core/mods/weavemods.cpp`), and every Fabric mod. The ATW
+  mods the game needs say "Always on". In newer versions one jar has all of ours, so their switches are in the game.
+- Manage, for 1.8.9, adds and removes Weave mods and has the Java agents.
 - Packs lists every resource pack in the known launcher folders and Downloads.
   `src/core/packs` finds, reads and selects them; `packlist.*` paints the rows. Pack
   formats are named in `packversion.cpp`. Used packs are hard-linked into the package, else copied.
 - A `SegmentSwitch` in Packs shows the shaders in the same list: Off, our looks, the player's own packs, use or not. That is all the
   launcher does with them on purpose. Looking at them, trying them out and their settings belong to the game's Shaders page:
   large cards with Off first (`ShadersPage`), a click opens a look over the whole window (`ShaderPreview`) with a switch between places
-  and a line to drag, Minecraft without shaders on its left. "Try it here" loads it over the open world and leaves only
+  and a line to drag, Minecraft without shaders on its left. "Try" loads it over the open world and leaves only
   a slim bar (`ShaderTry`): frames per second now and before, Keep, Undo, previous and next. Left and right change the place, up and
   down the look, Escape goes one step back.
 - Skin shows, tries on and wears skins and capes. A `SegmentSwitch` picks Skins or Capes, one
   under the player picks the arms, and the single button at the top wears what is being tried
   on, first in the open list, then in the other. The worn tile has an accent outline and a
-  check; the one being looked at has a lighter card and a thin gray outline. Tiles fill the
-  height in whole rows and scroll by whole rows. Messages lie over the end of the list and
+  check; the one being looked at has a lighter card and a thin gray outline. The included skins have their names, which get smaller before they are cut.
+  A skin under the pointer has a small X that takes it out of the list at once, in place of the check; so does Delete. The player turns by dragging. Tiles fill the
+  height in whole rows, and a notch of the wheel goes to the next row. Messages lie over the end of the list and
   show only while there is something to say.
+
+### Scrolling and typing
+
+- Fingers on a trackpad move a list exactly as far as the system says, at once, with the system's own momentum and nothing of ours on top. A notch of a
+  wheel eases for a moment. `Wheel` tells the two apart, `Scroll` moves, and lists stand on whole real pixels, or their text shimmers. While a list moves, a menu
+  without a world gets the screen's frame rate instead of the game's 30 or 60 (`Wheel.frames`).
+- Where a turn comes from: `Turns` in both games. 1.8.9 hands the wheel out twenty times a second, so `Turns` reads it once a frame. On the Mac the system itself is asked:
+  `MacEvent` through LWJGL 3, `MacScroll` through `src/mac/scroll.mm` for 1.8.9, because LWJGL 2 does not pass the kind on. In the launcher `SmoothScroll` does
+  all of it for every scroll area.
+- Every field in the game is a `TextBox`: `TextLine` edits, `TextKeys` knows the keys of each game and system. Lunar's own search fields on 1.8.9 only keep the text for
+  their page; the typing happens in ours. Tests: `TextLineTest`, `ScrollTest`, `scripts/tests/scroll_test.cpp`.
 
 ### What a mod does
 
@@ -109,6 +125,8 @@ with `src/core/mods/modtexts`, both games with `ModAbout`; the headings and thei
 | Key | |
 | --- | --- |
 | `name`, `line` | The card. The line has no full stop and has to fit one row, which is about 32 letters |
+| `group` | Where the launcher's Mods tab lists it: `atw`, `extra` or `speed` |
+| `only` | `1.8.9` or `newer`, for one of our mods that is not in the other |
 | `see`, `keys`, `cost`, `not` | The few sentences under the picture: what it does, keys and commands, FPS, a note |
 | `pictures` | A word from a setting's name and the picture for it, such as `"big map": "overlay-big"`. `""` is the mod's own; without it, the file named like the mod |
 | `options` | What a setting does, by its name, for settings that have no words of their own |
@@ -117,6 +135,9 @@ with `src/core/mods/modtexts`, both games with `ModAbout`; the headings and thei
 - Write only what the code does. FPS only with a measurement that is in `docs/`. Explain words a beginner does not know.
 - A mod without words of ours shows the description from its own file, or Lunar's.
 - `ModAboutTest` and `test_version_package.py` check that every shipped mod has both, that each line fits one row, and that the words have room under the picture.
+- The game's Mods page is one list in the parts its bar names: ATW, Yours (Fabric mods), HUD, Combat, Players, World. The bar marks the part at the top while
+  the page scrolls, and a click on a name goes there. `res/mod-tabs.json` says where each of Lunar's mods is; one that is in no part, or in two, fails
+  `ModSectionsTest`. All and Enabled choose which mods are listed; a search is one list with the best first. `ModSections` does this for both games.
 - Every card is the same: icon, name and switch in one row, the line below them, 16 to each edge.
 - A click opens the mod: a third of the page (`ModSide`, as wide as a card) has the picture and the words, the rest the settings. While the mouse is on a
   setting, that side tells what the setting does and shows its picture; a setting without words leaves the mod's own there.
@@ -144,11 +165,42 @@ the tabs; closing it goes back one step. In 1.8.9 the screen is `HudEditor`. In 
 of Minecraft, Lunar and the speed mods in our rows, sorted by subject in `SettingsSide`, with one search over all of them. What cannot be a row is a row with a button to
 Minecraft's own page.
 
+**A text may exist only when the player would otherwise do the wrong thing or see an empty page**: an error and what to do, a warning before something is lost, a
+choice whose effect its name does not tell, the status of something that takes time, two or three words for an empty list. No intro lines, no hints that repeat a
+name, nothing that sells or reassures. When a line goes, its space goes too. Shader presets are "shaders", never "looks".
+
+**The main menu** has Multiplayer, Singleplayer and one Settings button, which opens the Settings tab. Mods is the tab beside it, and the key in the corner goes there
+directly.
+
+**GUI scale**: our pages keep the design's size, so nothing on them moves when it changes. For two and a half seconds the game behind the window is clear, and
+its hotbar shows the new size; on the main menu an empty hotbar is drawn (`GuiScale`). The row offers Auto and the sizes this window has room for. From 26.3 on Minecraft has a second
+option with the same name, for the F3 screen: `GameOptions.all` keeps them apart. An option that is missing or does something else is often such a double.
+
+**A slider or choice says what its value means**: a percentage, a resolution, seconds. Never Minecraft's place in a list, and no jokes ("*yawn*"). `GameOptions` of each game has
+the exceptions. Screen resolutions count in fullscreen only, and a Mac does not get them. In 1.8.9 the system is asked
+first (`WindowMode.resolution`): LWJGL throws the window away before it tries, and a refusal ended the game.
+
 **Words of a mod**: say what the player gets, in one or two sentences. Leave out what is obvious ("it does not click for you"). A note is only for what matters
 before switching it on: servers that forbid it, what it needs, where it works.
 
 The window is short of height, so a page has one bar of 48 (`ModsWindow.BAR`) and its list goes down to the end of the window; there is no line below it.
-Setting rows are 57 high. The title is `Wordmark.together`: its letters grow by whole pixels, and what is left over must not go between them.
+Setting rows are 57 high.
+
+**Letters have few sizes** (`Type`): `NOTE` 17 for descriptions, hints and small buttons, `ROW` 20 for rows and their values, `BAR` 21 for the search, the words
+beside it and the tabs (as large as a row, or a step smaller where they would crowd each other), `TITLE` 24, `HEAD` 28.
+Whatever size a page asks for goes to the nearest of them. On the screen they grow by 8 real pixels at a time, because the face has eight steps, and are never
+smaller than 16. 1.8.9 on a Mac draws one pixel for each point, and its window is the screen less 80 points, such as 1200 x 675: that is the size to test, not only the
+large picture of the newer versions (two pixels for a point). Below 1440 x 810 the window with the tabs also takes the margin around it (`Paint.scale`),
+since the letters do not get smaller with it.
+
+**A row of settings is laid out by `Columns`**, in both games: name 20 from the left, control up to 1227, and the sign for resetting, a note or a value between them.
+A slider gets shorter for a long name, then the name is cut and told in full beside the pointer. Never type an x for a part of a row by hand. Headings begin
+where the names do; above cards they begin at the card's edge. `RowsTest` draws rows of every kind in 18 windows and measures that nothing touches.
+`RowTour` does the same with every real setting of a running game: driver step `rows ask`, later `rows`; in 1.8.9 put the test classes `RowTour` and `RowCheck` into the
+mod of a test package and call `RowTour.all`.
+
+**There is one ATW CLIENT** (`Wordmark`): 4/3 of a letter square between letters and 14/3 between words, at every size and place. It is scaled as a whole, by whole pixels
+for a square, and never pulled apart to fill a width. `launchshow.cpp`, `generate_branding.py` and `build_kit.py` have the same numbers, and `MenuSkinTest` compares them.
 
 Packs, Shaders and Skin are also pages in the game, and each has one engine that both programs use:
 
@@ -157,6 +209,10 @@ Packs, Shaders and Skin are also pages in the game, and each has one engine that
 | Packs | `src/core/packs` (`PackBook` has the rows and every word in them) | `packspage`, `packlist` | `PackLink` runs `atw-launch --packs` (`packservice.h`), `PacksPage` draws |
 | Shaders | `src/core/shaders` (`ShaderDesk` has the rows and every word in them) | `packspage`, `packlist` | `ShaderLink` runs `atw-launch --shaders` (`shaderservice.h`), `ShadersPage` draws, `GameShaders` loads |
 | Skin | `com.atw.rebrand.look` in ATW Rebrand | `LookClient` runs `LookService` in the package's Java, `skinpage`, `playerview`, `looktiles` draw | `LookPage` draws |
+
+In the game a click on a pack, or the arrow keys, opens it beside the list (`PackSide`): five of its items above five of its blocks, its icon, name, version,
+file and size. The engine reads those from the pack when it is opened (`PackReader::look`), and `PackLooks` puts them together off the game's thread in the
+size they have on the screen. A pack without any of these textures shows its icon there.
 
 Change what a page knows, says or does in the engine, and how it looks in both drawing parts.
 Each engine runs only while its page is in use, and packs can be changed only in the game
@@ -171,9 +227,35 @@ Master password, Microsoft sign-in and first-run setup share one look:
 lines (`setupheader.*`) is the only place with a logo, at the same place and size on every setup page and dialog.
 Build new launcher dialogs on it rather than on a plain `QDialog`.
 
+The master password is one panel (`PasswordPanel` in `src/auth/passworddialog.*`), in the dialog and on the setup's sign-in page: head and name, one field with
+Show, one line below it for a wrong password, Caps Lock or a hint, then "Remember on this PC". The line always has its room, so nothing moves. A new password is
+typed once and shows as letters.
+
 `crashdialog.*` ("Minecraft stopped") is one of them: one sentence, the mod with its 48 px picture, name and file, one line
 of what to do. The way on is the blue button at the right; Copy report is quiet at the left. "Start with ATW's mods only" is too long for
 the footer and has a row of its own below the line that recommends it. Words and causes: [CRASH_HELP.md](CRASH_HELP.md).
+
+## Motion
+
+Everything that moves in the setup and in the shared widgets moves with `Motion` (`src/gui/style/motion.*`): one number on its way to another, on
+one clock that runs only while something moves. Rules:
+
+- `kQuick` 120 ms for an answer to the hand, `kShort` 180 for a change of state, `kPage` 240 for another page, and never more than
+  `kLong` 280. Eased, no bouncing.
+- `to()` starts from where the number is now, so a second click turns a movement around. Nothing waits for a movement, and no click is lost to one.
+- With the system's switch for less motion everything is there at once.
+- A frame that comes late makes a movement later and takes nothing out of it, because downloads keep the processor busy.
+- Only pictures move. `Passage` takes one of how an area was and one of how it is and lays them over the real thing, which already works; clicks go
+  through. `ChoiceCard` paints itself once for each state. No layout in a frame, no `setFixedHeight` on the way, and no repaint of the window for something
+  small: what lies on a card lies on a `CardSurface`, which is opaque.
+- At rest nothing is painted.
+
+`setup_motion` measures it in the real window without a screen, and saves pictures of the frames if it gets a folder. Run it alone, with Qt's `bin`
+in `PATH`, `QT_QPA_PLATFORM=offscreen` and, for a screen at 200 %, `QT_SCALE_FACTOR=2`:
+
+    setup_motion-package/setup_motion 1920x1040 12            # all; the slowest hundredth has to stay below 4 ms of processor time
+    ATW_BUSY=8 setup_motion-package/setup_motion 1920x1040 6  # while eight threads work as an install does: are frames late?
+    setup_motion-package/setup_motion 608x785 2 "+page" OUT   # one of them, with what paints how long, and its frames
 
 ## Launch animation
 
@@ -218,7 +300,7 @@ tones fade first. `LEVEL` sets the peaks before mixing. Leave room for overlap.
   from A5 by -7 to +9 semitones, keeping the notes between D5 and F#6.
 - The game plays `ready` and `click` itself (`Sounds`, `sounds.json`).
   Keep the three contacts in `ready` at 330, 385 and 440 ms in sync with
-  the menu buttons in `Reveal`.
+  the menu in `Reveal`: Singleplayer, Settings, and the name on Multiplayer.
 - Both programs follow the Interface Sounds switch, `sounds` in
   `config/theme.json`. Turning it off restores Minecraft's own button click.
 

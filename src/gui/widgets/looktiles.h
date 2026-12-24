@@ -8,6 +8,8 @@
 
 #include <QImage>
 #include <QScrollArea>
+
+#include "gui/widgets/smoothscroll.h"
 #include <QVector>
 #include <QWidget>
 
@@ -21,6 +23,7 @@ struct LookTile {
     bool worn = false;
     bool shown = false;         // being looked at now
     bool enabled = true;
+    bool removable = false;     // has a small button to take it out of the list, and answers to Delete
     Sign sign = Sign::None;     // instead of a picture
 };
 
@@ -43,6 +46,7 @@ public:
 
 signals:
     void picked(int index);
+    void removed(int index);
     void focused(const QRect& tile);
 
 protected:
@@ -56,35 +60,40 @@ protected:
 
 private:
     int tileAt(const QPoint& position) const;
-    void setHot(int index);
+    QRect removeRect(int index) const;
+    // The tile under the pointer, or none, and whether the pointer is on its small button.
+    void point(const QPoint& position);
+    void drop(int index);
+    // The size at which a name fits, a little smaller for long ones.
+    int labelSize(int index, int room) const;
     QString label(int index, int room) const;
 
     Shape shape;
     QVector<LookTile> tiles;
     int tall = 100;
     int hot = -1, current = 0;
-    bool keyboard = false;
+    bool onRemove = false, keyboard = false;
 };
 
-// Scrolls the tiles by whole rows, so that none is ever cut in half.
-class TileScroll : public QScrollArea {
+// Scrolls the tiles by whole rows with the wheel, so that none is left cut in half.
+class TileScroll : public QScrollArea, public SmoothScroll::Rows {
     Q_OBJECT
 public:
     // above is an extra line for when there are no tiles, or null.
     explicit TileScroll(LookTiles* tiles, QWidget* above, QWidget* parent = nullptr);
     // Shows a tile that is out of view. at once, or gliding there.
     void reveal(int index, bool glide);
+    void notch(double notches) override;
 
 protected:
     void resizeEvent(QResizeEvent* event) override;
-    void wheelEvent(QWheelEvent* event) override;
 
 private:
     void go(int value, bool glide);
 
     LookTiles* tiles;
     QVariantAnimation* motion;
-    int target = 0, turned = 0;
+    int target = 0;
     bool still;
 };
 

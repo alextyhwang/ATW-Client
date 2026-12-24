@@ -25,16 +25,17 @@ final class PackLink extends LauncherLink {
 
     /** One line of the list. Only packs have more than a text. */
     static final class Row {
-        final String kind, text, version, note, about, tip, key, installed, icon;
+        final String kind, text, version, note, about, key, installed, icon, id, path, warning;
         final List<Span> name = new ArrayList<>();
         final boolean warn, usable, active, first, last;
         /** Stable while the row is on the page, for the fades of its buttons. */
-        final Object use = new Object(), up = new Object(), down = new Object(), remove = new Object();
+        final Object use = new Object(), up = new Object(), down = new Object(), remove = new Object(), sideUp = new Object(), sideDown = new Object();
 
         Row(JsonObject from) {
             kind = string(from, "kind"); text = string(from, "text"); version = string(from, "version"); note = string(from, "note");
-            about = string(from, "description").replace('\n', ' '); tip = string(from, "tip"); key = string(from, "key");
+            about = string(from, "description").replace('\n', ' '); key = string(from, "key");
             installed = string(from, "installed"); icon = string(from, "icon");
+            id = string(from, "id"); path = string(from, "path"); warning = string(from, "warning");
             warn = is(from, "warn"); usable = is(from, "usable"); active = is(from, "active"); first = is(from, "first"); last = is(from, "last");
             if (from.has("name")) for (JsonElement each : from.getAsJsonArray("name")) {
                 JsonObject span = each.getAsJsonObject();
@@ -43,6 +44,9 @@ final class PackLink extends LauncherLink {
         }
 
         boolean pack() { return kind.equals("pack"); }
+
+        /** Without the codes for colors, which are letters here, and the rows of spaces that sort it first. */
+        String file() { return path.substring(path.lastIndexOf('/') + 1).replaceAll("\u00a7.", "").replaceAll(" +", " ").trim(); }
 
         String plain() {
             StringBuilder out = new StringBuilder();
@@ -55,6 +59,10 @@ final class PackLink extends LauncherLink {
 
     private final Map<String, BufferedImage> icons = new ConcurrentHashMap<>();
     private volatile State state;
+    /** The pack that is open: the file asked about last, and the answer. */
+    private volatile String lookedAt = "";
+    private volatile PackLooks.Look look;
+    private volatile String sized = "", size = "";
 
     PackLink() { super("--packs", "packs"); }
 
@@ -84,6 +92,14 @@ final class PackLink extends LauncherLink {
         send(order);
     }
 
+    void look(String path) { lookedAt = path; JsonObject order = order("look"); order.addProperty("path", path); send(order); }
+
+    /** What the pack asked for last looks like, or null while it is read. */
+    PackLooks.Look look() { return look; }
+
+    /** How large the pack at this path is, or nothing while it is counted. */
+    String size(String path) { return sized.equals(path) ? size : ""; }
+
     private static JsonArray list(List<String> names) {
         JsonArray out = new JsonArray();
         for (String name : names) out.add(new JsonPrimitive(name));
@@ -92,13 +108,35 @@ final class PackLink extends LauncherLink {
 
     @Override void take(JsonObject message) throws IOException {
         if (string(message, "is").equals("icon")) {
-            BufferedImage picture = ImageIO.read(new ByteArrayInputStream(Base64.getDecoder().decode(string(message, "png"))));
+            BufferedImage picture = picture(string(message, "png"));
             if (picture != null) icons.put(string(message, "icon"), picture);
+            return;
+        }
+        if (string(message, "is").equals("look")) {
+            // A small pack can overtake a large one that was asked about before it.
+            if (string(message, "path").equals(lookedAt)) look = new PackLooks.Look(string(message, "path"), picture(string(message, "png")), pictures(message, "items"), pictures(message, "blocks"));
+            return;
+        }
+        if (string(message, "is").equals("size")) {
+            if (!string(message, "path").equals(lookedAt)) return;
+            size = string(message, "text");
+            sized = string(message, "path");
             return;
         }
         List<Row> rows = new ArrayList<>();
         for (JsonElement each : message.getAsJsonArray("rows")) rows.add(new Row(each.getAsJsonObject()));
         state = new State(rows, strings(message, "packs"), strings(message, "incompatible"), string(message, "hint"), string(message, "status"), is(message, "busy"));
+    }
+
+    private static BufferedImage picture(String png) throws IOException { return png.isEmpty() ? null : ImageIO.read(new ByteArrayInputStream(Base64.getDecoder().decode(png))); }
+
+    private static List<BufferedImage> pictures(JsonObject from, String name) throws IOException {
+        List<BufferedImage> out = new ArrayList<>();
+        for (String png : strings(from, name)) {
+            BufferedImage picture = picture(png);
+            if (picture != null) out.add(picture);
+        }
+        return List.copyOf(out);
     }
 
     private static List<String> strings(JsonObject from, String name) {

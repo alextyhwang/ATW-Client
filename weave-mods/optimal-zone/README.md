@@ -23,9 +23,9 @@ ATW's Overlay combines several client-side visual training overlays:
   darker outline only where the player is behind world geometry. Normally
   visible fragments are left unchanged, and player-shaped NPCs are skipped when
   they are missing real network player info.
-- Minimap renders nearby loaded players as skin heads with team-colored borders,
-  using the same real-player filter as chams. The square HUD map and expanded
-  circular map shade terrain from already-loaded blocks.
+- Minimap is Lunar's minimap mod with our map in it: nearby loaded players as skin
+  heads with team-colored borders, terrain from already-loaded blocks, and Lunar's
+  waypoints. See [One minimap](#one-minimap).
 - Invis Overlay draws a cyan body-shaped silhouette through blocks for loaded
   invisible players.
 
@@ -34,11 +34,57 @@ not send any packets to the server.
 
 ## Settings
 
-Overlay has a page in the client menu (Right Shift, then Mods) with every
-setting below; the format is in [MODULE_SETTINGS.md](../MODULE_SETTINGS.md).
-Commands, keys and the page change the same values. Switches, map style and
-map keys are kept in `<package>/data/home/.weave/atw-overlay.json`. Map zoom,
-the open big map and `trajectoryprep` still last for the session only.
+The Mods page lists the parts as mods of their own, each with a switch: Player
+Outlines, Aim Point, Arrow Path and Base Alerts, and the page behind Lunar's
+Minimap card. All of it is one jar; `OverlaySettings` describes them in the format
+of [MODULE_SETTINGS.md](../MODULE_SETTINGS.md). Commands, keys and the pages change
+the same values, kept in `<package>/data/home/.weave/atw-overlay.json`. The launcher
+switches the same five in that file (`src/core/mods/weavemods.cpp`). Zoom keys, the
+open big map and `trajectoryprep` last for the session only.
+
+`/atwoverlay toggle` switches everything off, and what was on back on. A file from
+when Overlay had one switch (`enabled`) is read like that too.
+
+## One minimap
+
+Lunar's minimap mod keeps its card, switch, place and size in the HUD editor, server
+rules, and these settings: shape, turning, compass, coordinates, border, far waypoints
+and mobs. Everything on the map is ours. The rest of Lunar's settings only served its
+own drawing, so the page leaves them out.
+
+- `hook/LunarMapHook` changes two classes of the pinned Lunar. Its map asks
+  `lunar/LunarMap` first and draws nothing while ours works; the six methods that
+  collect chunks, send textures and write the map to disk end at their first line. When
+  our map fails (`OverlayPart.MAP`) Lunar's comes back by itself. On another Lunar the
+  hook changes nothing, and our map keeps a corner of its own.
+- `lunar/LunarMap` asks Lunar's own objects. A server that switches the mod or sets one
+  of these options does it on those objects, so it holds for our map too: the switch in
+  the same frame, because Lunar then stops calling us, an option within five ticks.
+  Do not keep a value longer and do not write a server's value back.
+- Lunar draws animals and monsters on its map only without a server. Ours does the same.
+- `lunar/TwoMaps` carries the choices over once (`joined` in the settings file). The map
+  that was switched on keeps place, size and look; with both on that is ours.
+- **M** opens the big map to walk with. **Enter** frees the pointer on it
+  (`render/MapScreen`): a click opens Lunar's window for a new waypoint at that place or
+  for the one under the pointer, a drag moves the map, the wheel zooms. Lunar's own key
+  for hiding waypoints was M too; it is cleared once if nobody had changed it.
+- Waypoints come from Lunar's store, four times a second, filtered by Lunar for world,
+  dimension and server. Those beyond the map stay at its edge and point the way.
+
+What it costs on the game's thread, per second at 237 FPS with 12 players near (December
+2026, two sessions of each, `/atwoverlay perf`, Lunar's map timed around its own methods):
+
+| | Standing | Flying over new land |
+| --- | --- | --- |
+| Our map before | 21 ms | 20 ms |
+| Lunar's map | 43 ms | 37 ms |
+| Both, as they were | 64 ms | 57 ms |
+| The one map | 21 ms | 22 ms |
+
+The one map also has the compass, the coordinates and animals in it. Shapes that never
+change are recorded once (`MapPen.stamp`), and so are the coordinates until they change;
+drawn anew in every frame they took the map from 0.044 to 0.071 ms.
+
 
 ## Build and install
 
@@ -102,10 +148,8 @@ See [experiment evidence](../../docs/PVP_TRAJECTORY_EXPERIMENT.md) for qualifica
 
 ## Minimap motion
 
-Leave Lunar HUD Caching on. The map draws after the camera pass, independently
-of cached HUD refreshes. It hides during menus other than chat. If the camera
-pass cannot be located, the previous HUD callback stays active. To force that
-fallback, start with `-Datwoverlay.frameMap=false`.
+Leave Lunar HUD Caching on. Lunar draws the map with its HUD in every frame: the hook
+tells it never to keep a picture of this one. It hides during menus other than chat.
 
 These keys can be changed on the menu page. Press **M** to switch between the corner and expanded maps. **=** or keypad
 **+** zooms in and **-** zooms out on the current map. **Backslash** resets
@@ -169,7 +213,7 @@ below you instead of sliding out of view. Over the void nothing changes.
 
 **Classic** stays top-down with the original two-neighbor relief. Switching
 changes projection immediately and recolors each cache progressively on ticks.
-In the Mods page the setting is called Map style, with 3D and Flat.
+In the Mods page the setting is called Map style, with 3D, Flat and No blocks.
 If the shader cannot compile, the map and markers fall back to flat together.
 Check the last draw in `/atwoverlay perf` for `projection=CORNER` or
 `projection=EXPANDED` when angled, or `projection=FLAT` for the flat path.

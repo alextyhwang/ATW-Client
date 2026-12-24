@@ -92,7 +92,10 @@ QPixmap appTile() {
 }
 
 QIcon appIcon() {
-    return QIcon(appTile());
+    // atw-launch is what runs behind the game and has the game's tile. The launcher itself has a dark one, so that nobody mixes them up.
+    if (QCoreApplication::applicationName() == QLatin1String("atw-launch"))
+        return QIcon(appTile());
+    return QIcon(QStringLiteral(":/res/branding/accents/%1-launcher.png").arg(accent().id));
 }
 
 AccentController::AccentController(QObject* parent) : QObject(parent) {}

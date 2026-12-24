@@ -47,8 +47,10 @@ There is no password to invent. `config/account.dat` is sealed with a key of thi
 - in your desktop's keyring (GNOME Keyring, KWallet, KeePassXC: anything that speaks Secret Service), if there is one
 - otherwise in `~/.local/share/atw-client/unlock.key`, a file only your user can read
 
-A copy of the folder alone opens nothing. If you want a password as well, switch on "Master Password" in the Game tab; "Remember on this PC" then keeps it in
-`config/unlock.dat`, sealed with the same key. Sign-ins that already have a master password keep it.
+A copy of the folder alone opens nothing. If you want one sign-in for several computers, switch on "Master Password" in the Game tab: `config/account.dat` then opens
+with that password anywhere, on Windows and the Mac too. Copy it into the other package, and its first start asks for the password instead of Microsoft.
+"Remember on this PC" keeps the password in `config/unlock.dat`, sealed with the same key as above. If that key can't be reached, you type the password once each time you
+open the launcher. Forgot it? Sign in again; your settings stay.
 
 ## Where things are
 

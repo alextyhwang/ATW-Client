@@ -7,7 +7,6 @@
 #include <QEvent>
 #include <QFocusEvent>
 #include <QPainter>
-#include <QVariantAnimation>
 
 #include "gui/style/atwtheme.h"
 
@@ -19,20 +18,13 @@ constexpr int kHeight = Metrics::ToggleHeight;
 constexpr int kTravel = Metrics::ToggleWidth - Metrics::ThumbWidth;   // 21 px
 }
 
-PixelToggle::PixelToggle(QWidget* parent) : QCheckBox(parent) {
+PixelToggle::PixelToggle(QWidget* parent) : QCheckBox(parent), slide([this]() { update(); }) {
     setObjectName(QStringLiteral("pixelToggle"));
     setAttribute(Qt::WA_Hover);
     setCursor(Qt::PointingHandCursor);
     setFocusPolicy(Qt::StrongFocus);
     setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     setFixedSize(kWidth, kHeight);
-    animation = new QVariantAnimation(this);
-    animation->setDuration(140);
-    animation->setEasingCurve(QEasingCurve::OutCubic);
-    connect(animation, &QVariantAnimation::valueChanged, this, [this](const QVariant& value) {
-        position = value.toReal();
-        update();
-    });
 }
 
 QSize PixelToggle::sizeHint() const {
@@ -68,21 +60,13 @@ void PixelToggle::focusOutEvent(QFocusEvent* event) {
 void PixelToggle::checkStateSet() {
     // Programmatic changes (settings load) jump; user toggles animate.
     QCheckBox::checkStateSet();
-    animation->stop();
-    position = isChecked() ? 1 : 0;
+    slide.set(isChecked() ? 1 : 0);
     update();
 }
 
 void PixelToggle::nextCheckState() {
     QCheckBox::nextCheckState();
-    animateTo(isChecked());
-}
-
-void PixelToggle::animateTo(bool on) {
-    animation->stop();
-    animation->setStartValue(position);
-    animation->setEndValue(on ? 1.0 : 0.0);
-    animation->start();
+    slide.to(isChecked() ? 1 : 0, Motion::kQuick);
 }
 
 void PixelToggle::draw(QPainter& painter, const QPointF& at, qreal position, bool hovered, bool down, bool enabled) {
@@ -105,7 +89,7 @@ void PixelToggle::draw(QPainter& painter, const QPointF& at, qreal position, boo
 
 void PixelToggle::paintEvent(QPaintEvent*) {
     QPainter painter(this);
-    draw(painter, QPointF(0, 0), position, hovered, isDown(), isEnabled());
+    draw(painter, QPointF(0, 0), slide.now(), hovered, isDown(), isEnabled());
 
     if (keyboardFocus && hasFocus()) {
         painter.setPen(QPen(QColor(0xE7, 0xED, 0xF9, 140), 1));

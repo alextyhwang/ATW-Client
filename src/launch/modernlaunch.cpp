@@ -30,6 +30,7 @@
 #include "util/fs.h"
 #include "util/javahost.h"
 #include "util/linuxdesktop.h"
+#include "util/systemmemory.h"
 
 #ifdef Q_OS_WIN
 #ifndef NOMINMAX
@@ -188,13 +189,15 @@ bool OfflineLauncher::launchModern(const Account& account) {
         return false;
     }
     FS::linkMinecraftFolder();
-    firstOptions(gameDir, config.maxFps);
-    setHudCaching(version.hudCaching);
-    PackSelection::applyDefault(gameDir);
-    // The game died with a shader pack last time: this start goes without one.
-    const QString shaders = ShaderFiles(version.id, gameDir).beforeStart();
-    if (!shaders.isEmpty())
-        notes << shaders;
+    if (preparing.isEmpty()) {      // otherwise the player's options may still be on their way
+        firstOptions(gameDir, config.maxFps);
+        setHudCaching(version.hudCaching);
+        PackSelection::applyDefault(gameDir);
+        // The game died with a shader pack last time: this start goes without one.
+        const QString shaders = ShaderFiles(version.id, gameDir).beforeStart();
+        if (!shaders.isEmpty())
+            notes << shaders;
+    }
 
     const QString natives = FS::combinePaths(files, QStringLiteral("natives"), version.natives);
     QStringList classPath;
@@ -202,7 +205,7 @@ bool OfflineLauncher::launchModern(const Account& account) {
         classPath << QDir::toNativeSeparators(FS::combinePaths(files, name));
     QStringList args = version.jvm;
     args << portableArgs(sanitizeJvmArgs(QProcess::splitCommand(config.jvmArgs)))
-         << QStringLiteral("-Xmx%1m").arg(config.maximumMemory)
+         << QStringLiteral("-Xmx%1m").arg(Atw::heapMb(config.maximumMemory, Atw::systemMemoryBytes(), version.jvm.contains(QStringLiteral("-XX:+UseZGC"))))
          << "-Dlunar.dataDir=" + lunar << "-Djava.library.path=" + natives
          << "-Duser.home=" + home << "-Djava.io.tmpdir=" + temp
          << QStringLiteral("-Dichor.usingIsolatedProfiles=true") << QStringLiteral("-Dichor.fabric.versionedModDirs=false")
@@ -224,7 +227,7 @@ bool OfflineLauncher::launchModern(const Account& account) {
         args << "-Datw.scene=" + scene;
     if (!Scenes::shaders().isEmpty())
         args << "-Datw.shaders=" + Scenes::shaders();
-    args << "-Datw.version=" + BuildConfig::VERSION;
+    args << "-Datw.version=" + BuildConfig::VERSION << "-Datw.minecraft=" + version.id;
     if (!ModTexts::pictures().isEmpty())
         args << "-Datw.mods=" + ModTexts::pictures();
     if (!showFolder.isEmpty())
@@ -250,7 +253,7 @@ bool OfflineLauncher::launchModern(const Account& account) {
         return false;
     }
 
-    const QSize window = gameWindowSize(config);
+    const QSize window = preparing.isEmpty() ? gameWindowSize(config) : QSize(854, 480);
     QStringList command{QLatin1Char('@') + argsPath, "--width", QString::number(window.width()), "--height", QString::number(window.height()),
                         "--accessToken", account.accessToken.isEmpty() ? QStringLiteral("0") : account.accessToken,
                         "--userProperties", account.userProperties.isEmpty() ? QStringLiteral("{}") : account.userProperties};
@@ -258,6 +261,8 @@ bool OfflineLauncher::launchModern(const Account& account) {
         command << "--username" << account.username;
     if (!account.uuid.isEmpty())
         command << "--uuid" << account.uuid;
+    if (!preparing.isEmpty())
+        command = QStringList{"-Datw.prepare=" + preparing} + (preparesAlone ? QStringList{"-Datw.prepare.threads=1"} : QStringList()) + command;
 #ifdef Q_OS_MACOS
     // Without the mod for Metal the game would take its own Vulkan. This counts for one start and leaves the player's setting alone.
     if (version.vulkan && ShaderFiles(version.id, gameDir).chosenRenderer().isEmpty() && !Atw::Core::GameMods::rendererOf(version, mods, true))
@@ -299,6 +304,17 @@ bool OfflineLauncher::launchModern(const Account& account) {
     process->setArguments(command);
     process->setProcessEnvironment(env);
     process->setWorkingDirectory(files);
+    if (!preparing.isEmpty()) {
+        behind(logs);
+        process->start();
+        if (!process->waitForStarted(5000)) {
+            emit error("Failed to start process: " + process->errorString());
+            return false;
+        }
+        launchedPid = process->processId();
+        emit processStarted();
+        return true;
+    }
     process->setStandardInputFile(QProcess::nullDevice());
     process->setStandardOutputFile(FS::combinePaths(logs, QStringLiteral("renderer.log")), QIODevice::Truncate);
     // The launcher's own lines come first. Java goes on where they end, and would write over later ones.

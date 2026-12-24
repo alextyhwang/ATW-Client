@@ -6,7 +6,7 @@ package of another system gives 1.8.9, and only programs, Java and natives diffe
 ```bash
 scripts/mac/toolchain.sh TOOLS                          # once: Qt in one folder. Also needed: Apple's command line tools, cmake, ninja
 cmake -G Ninja -S . -B BUILD -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=14.4 -DCMAKE_PREFIX_PATH=TOOLS/qt
-ninja -C BUILD atw-launch atw-config
+ninja -C BUILD atw-launch atw-config          # and libatw-scroll.dylib, which atw-launch asks for
 python3 scripts/create_mac_package.py ATW-Mac --base LINUX_OR_WINDOWS_PACKAGE --programs BUILD \
     --java zulu17...-ca-jre17...-macosx_aarch64.tar.gz --natives client-natives-macos-aarch64-v1_8.zip
 python3 scripts/versions/package.py ATW-Mac --cache FILES --mods MODS --packs PACKS --server ADDRESS     # docs/VERSIONS.md
@@ -28,11 +28,13 @@ python3 scripts/create_mac_package.py ATW-Mac --archive        # ATW-Mac.zip and
 | Which programs of the package run, and whether a file is open | `src/util/processes.*`, through libproc |
 | The key for the kept master password | `src/auth/keyring.*`: login Keychain, one entry for each program and package |
 | Sounds | `Output` in `src/util/uisounds.cpp`: an audio queue |
+| How far fingers moved on the trackpad, for 1.8.9 | `src/mac/scroll.mm`, as `runtime/libatw-scroll.dylib`. Without it 1.8.9 still scrolls, but takes a mouse with notches for fingers |
 | Shader looks are seen for the Mac by themselves | `ShaderFiles::named` |
 
 - **The game's folder.** Lunar and Weave look for libraries in `Library/Application Support/minecraft` below Java's `user.home`. `FS::linkMinecraftFolder()` links that to ours.
 - **`HOME` stays the player's**, as on Linux.
-- **Keychain.** macOS lets only the program that made an entry read it without a question, and a program that was built again is another one. So `atw-config` never asks,
+- **Keychain.** macOS lets only the program that made an entry read it without a question, and a program that was built again is another one. So `atw-config` has
+  `atw-launch --account-work` do everything with the saved sign-in ([PORTABLE.md](PORTABLE.md#who-opens-the-sign-in-and-who-asks-for-the-password)),
   `atw-launch` tells the Keychain not to show windows, and an entry that cannot be read counts as none: the master password is typed once more.
 - **No closing fade.** It needs a picture of the game's window, for which macOS would ask the player whether ATW may record the screen.
 - **No name or picture from outside.** No program may change another's window. The name comes from the bundle around Java and from Lunar's own title.

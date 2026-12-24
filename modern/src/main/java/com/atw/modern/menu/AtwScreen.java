@@ -44,7 +44,7 @@ public abstract class AtwScreen extends Screen {
 
     protected void released() {}
 
-    /** In steps of 120, one notch of the wheel, as LWJGL 2 counted. */
+    /** In steps of 120, one notch of the wheel, as LWJGL 2 counted. What it really was, {@link com.atw.rebrand.skin.Wheel} knows. */
     protected void wheel(int amount) {}
 
     protected boolean key(int code) {
@@ -98,12 +98,14 @@ public abstract class AtwScreen extends Screen {
         return true;
     }
 
-    private boolean pressed(int raw, Object key) {
+    private boolean pressed(int raw, int mods, Object key) {
+        Keyboard.held = Keys.heldFromGame(mods);
         Keyboard.key = Keys.fromGame(raw);
         Keyboard.game = key;
         Keyboard.letter = 0;
         boolean[] done = {false};
         Atw.guard("Key", () -> done[0] = key(Keyboard.key));
+        Keyboard.held = 0;
         if (!done[0] && Keyboard.key == ESC && escapes()) close();
         return done[0] || Keyboard.key == ESC;
     }
@@ -116,7 +118,7 @@ public abstract class AtwScreen extends Screen {
     }
 
     private boolean scrolled(double by) {
-        Atw.guard("Wheel", () -> wheel((int) Math.round(by * 120)));
+        Atw.guard("Wheel", () -> com.atw.modern.game.Turns.tell(by, this::wheel));
         return true;
     }
 
@@ -182,12 +184,15 @@ public abstract class AtwScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent e) {
-        return pressed(e.key(), com.mojang.blaze3d.platform.InputConstants.getKey(e));
+        return pressed(e.key(), e.modifiers(), com.mojang.blaze3d.platform.InputConstants.getKey(e));
     }
 
     @Override
     public boolean charTyped(CharacterEvent e) {
-        return letter((char) e.codepoint());
+        boolean done = false;
+        // Signs beyond the first 65536, such as emoji, are two letters for Java.
+        for (char c : Character.toChars(e.codepoint())) done |= letter(c);
+        return done;
     }
     //#else
     @Override
@@ -202,7 +207,7 @@ public abstract class AtwScreen extends Screen {
 
     @Override
     public boolean keyPressed(int code, int scan, int mods) {
-        return pressed(code, com.mojang.blaze3d.platform.InputConstants.getKey(code, scan));
+        return pressed(code, mods, com.mojang.blaze3d.platform.InputConstants.getKey(code, scan));
     }
 
     @Override

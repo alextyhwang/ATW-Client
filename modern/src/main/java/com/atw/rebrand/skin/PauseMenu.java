@@ -31,7 +31,7 @@ public final class PauseMenu extends AtwScreen {
         try {
             Backdrop.window();
             Page.begin(this);
-            float size = Type.size(20 * Paint.s);
+            float size = Type.of(20);
             if (playing()) MainMenu.footer(place(), MainMenu.corner(32), MainMenu.bottom(762), size, Surface.TEXT);
             MainMenu.footer(Version.NAME, MainMenu.right(1408) - Type.width(Version.NAME, size), MainMenu.bottom(762), size, Surface.TEXT);
             HudMenu.draw(playing(), HostWorld.owner(), "Advancements", false, PauseMenu::choose);

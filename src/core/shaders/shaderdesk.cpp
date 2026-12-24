@@ -62,7 +62,6 @@ QVector<ShaderRow> ShaderDesk::rows() const {
     ShaderRow off;
     off.kind = ShaderRow::Kind::Off;
     off.name = QStringLiteral("Off");
-    off.line = QStringLiteral("Minecraft as it is, and the most frames per second");
     off.active = active.isEmpty();
     rows << off;
     QStringList shown;
@@ -84,11 +83,9 @@ QVector<ShaderRow> ShaderDesk::rows() const {
         shown << file->name;
         rows << row;
     }
-    // Iris is not in the game then, so a pack could not be loaded either.
+    // Iris is not in the game then, so a pack could not be loaded either. The game's page has the offer to change that.
     if (renderer == QLatin1String(ShaderFiles::kMetal))
-        return rows << ShaderRow{ShaderRow::Kind::Hint, {}, QStringLiteral("Metal is the fastest here, but shader packs need OpenGL.")};
-    if (rows.size() == 1)
-        rows << ShaderRow{ShaderRow::Kind::Hint, {}, QStringLiteral("No look was tried on this version yet. Your own packs work.")};
+        return inGame ? rows : rows << ShaderRow{ShaderRow::Kind::Hint, {}, QStringLiteral("Shaders need OpenGL. The game's Shaders page turns it on.")};
     QVector<ShaderRow> own;
     for (const QString& name : files.packs()) {
         if (shown.contains(name))
@@ -98,34 +95,27 @@ QVector<ShaderRow> ShaderDesk::rows() const {
         row.key = name;
         row.name = plainName(name);
         // One of our looks that is not offered here, or an older file of it.
-        row.line = ShaderLooks::ofFile(name) ? QStringLiteral("Not tried on this version") : QStringLiteral("Your own pack");
+        row.line = ShaderLooks::ofFile(name) ? QStringLiteral("Not tested on this version") : QString();
         row.active = active == name;
         own << row;
     }
-    rows << ShaderRow{ShaderRow::Kind::Header, {}, QStringLiteral("Your own")};
     if (own.isEmpty())
-        rows << ShaderRow{ShaderRow::Kind::Hint, {}, QStringLiteral("Put shader packs into the folder and they show up here.")};
+        return rows.size() > 1 ? rows : rows << ShaderRow{ShaderRow::Kind::Hint, {}, QStringLiteral("No shader packs")};
+    if (rows.size() > 1)
+        rows << ShaderRow{ShaderRow::Kind::Header, {}, QStringLiteral("Your own")};
     return rows + own;
 }
 
 QString ShaderDesk::status() const {
     if (fetching)
-        return QStringLiteral("Getting %1...").arg(fetching->name);
+        return QStringLiteral("Downloading %1...").arg(fetching->name);
     if (!problem.isEmpty())
         return problem;
-    if (!waiting.isEmpty())
-        return QStringLiteral("%1 starts with the next game start.").arg(rendererName(waiting));
     const QString said = files.said();
     if (!said.isEmpty())
         return said;
-    if (!inGame)
-        return QStringLiteral("See and try them in the game, under Shaders.");
-    if (active.isEmpty() && weak())
-        if (const ShaderLook* look = light())
-            return QStringLiteral("On this computer %1 runs best.").arg(look->name);
-    return active.isEmpty() ? QStringLiteral("A look costs frames. Off brings them back.")
-         : fps > 0 ? QStringLiteral("%1 runs at %2 FPS here.").arg(nameOf(active)).arg(fps)
-         : hasLevels() ? QStringLiteral("Low is the fastest, High the prettiest.") : QString();
+    // Less than that is in the offer.
+    return !active.isEmpty() && fps >= kComfortable ? QStringLiteral("%1 FPS").arg(fps) : QString();
 }
 
 // The lightest look this version has, or nothing.
@@ -142,31 +132,31 @@ ShaderOffer ShaderDesk::offer() const {
     const bool openGl = ShaderFiles::canChoose(files.version()) && renderer != gl && waiting.isEmpty()
         && (ShaderLooks::any(files.version(), gl) || renderer == QLatin1String(ShaderFiles::kMetal));
     if (openGl && !ShaderLooks::any(files.version(), renderer))
-        return {QStringLiteral("Looks need OpenGL on this version."), QStringLiteral("Use OpenGL"), Action::OpenGl};
+        return {QStringLiteral("Shaders need OpenGL on this version."), QStringLiteral("Use OpenGL"), Action::OpenGl};
     if (openGl && troubled)
-        return {QStringLiteral("Some computers draw looks better with OpenGL."), QStringLiteral("Use OpenGL"), Action::OpenGl};
+        return {QStringLiteral("Shaders may work better with OpenGL."), QStringLiteral("Use OpenGL"), Action::OpenGl};
 #ifdef Q_OS_WIN
     if (openGl && card.amd)
-        return {QStringLiteral("On AMD cards looks work better with OpenGL."), QStringLiteral("Use OpenGL"), Action::OpenGl};
+        return {QStringLiteral("Shaders work better with OpenGL on AMD cards."), QStringLiteral("Use OpenGL"), Action::OpenGl};
 #endif
     if (!waiting.isEmpty()) {
-        return {QStringLiteral("Changed your mind?"), QStringLiteral("Keep %1").arg(rendererName(renderer)), waiting == gl ? Action::Vulkan : Action::OpenGl};
+        return {QStringLiteral("Restart the game to use %1.").arg(rendererName(waiting)), QStringLiteral("Keep %1").arg(rendererName(renderer)), waiting == gl ? Action::Vulkan : Action::OpenGl};
     }
     if (!active.isEmpty() && fps > 0 && fps < kComfortable) {
         const int now = level();
         if (hasLevels() && now != 0) {
             const int lighter = now < 0 ? 0 : now - 1;
-            return {QStringLiteral("%1 FPS is low. %2 is faster.").arg(fps).arg(levelNames()[lighter]), QStringLiteral("Use %1").arg(levelNames()[lighter]), Action::Level, lighter};
+            return {QStringLiteral("Only %1 FPS").arg(fps), QStringLiteral("Use %1").arg(levelNames()[lighter]), Action::Level, lighter};
         }
         const ShaderLook* mine = ShaderLooks::ofFile(active);
         const ShaderLook* lighter = light();
         if (lighter && mine && mine->weight == ShaderLook::Weight::Heavy)
-            return {QStringLiteral("%1 FPS is low. %2 is lighter.").arg(fps).arg(lighter->name), QStringLiteral("Use %1").arg(lighter->name), Action::Look};
-        return {QStringLiteral("%1 FPS is low. This computer is faster without a look.").arg(fps), QStringLiteral("Turn off"), Action::Off};
+            return {QStringLiteral("Only %1 FPS").arg(fps), QStringLiteral("Use %1").arg(lighter->name), Action::Look};
+        return {QStringLiteral("Only %1 FPS").arg(fps), QStringLiteral("Turn off"), Action::Off};
     }
     // Drawn with OpenGL only because it was asked for here.
     if (const QString usual = files.usualRenderer(); ShaderFiles::canChoose(files.version()) && renderer == gl && active.isEmpty() && usual != gl)
-        return {QStringLiteral("This version draws with OpenGL now."), QStringLiteral("Use %1").arg(rendererName(usual)), Action::Vulkan};
+        return {QStringLiteral("Only shaders need OpenGL."), QStringLiteral("Use %1").arg(rendererName(usual)), Action::Vulkan};
     return {};
 }
 

@@ -1,0 +1,8 @@
+{
+    "name": "ATW connection tests",
+    "modId": "atw-connect-drive",
+    "entryPoints": ["com.atw.drive.ConnectDrive"],
+    "hooks": [],
+    "namespace": "mcp-named",
+    "compiledFor": "1.8.9"
+}

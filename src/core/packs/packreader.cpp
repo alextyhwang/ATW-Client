@@ -4,8 +4,10 @@
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
 #include <QImage>
 #include <QImageReader>
 #include <QJsonArray>
@@ -22,6 +24,8 @@ constexpr qint64 kMaxDirectory = 64 * 1024 * 1024;   // about half a million fil
 constexpr qint64 kMaxMeta = 1024 * 1024;
 constexpr qint64 kMaxIcon = 8 * 1024 * 1024;
 constexpr int kMaxDescription = 400;
+constexpr qint64 kMaxTexture = 4 * 1024 * 1024;
+constexpr int kLookIcon = 256, kLookPixels = 128, kLookCount = 5;
 
 quint16 u16(const char* p) { return qFromLittleEndian<quint16>(p); }
 quint32 u32(const char* p) { return qFromLittleEndian<quint32>(p); }
@@ -90,6 +94,7 @@ struct ZipContents {
     bool assets = false;
     bool data = false;
     QByteArray identity;
+    QHash<QByteArray, ZipEntry> more;   // others to find, by name
 };
 
 // Walks the directory in small pieces. The digest covers every name, size and checksum
@@ -124,6 +129,11 @@ bool readDirectory(QFile& file, const ZipDirectory& directory, ZipContents& cont
         p = buffer.constData() + at;
         const QByteArray name = QByteArray::fromRawData(p + 46, nameLength);
         ZipEntry* wanted = name == "pack.mcmeta" ? &contents.meta : name == "pack.png" ? &contents.icon : nullptr;
+        if (!wanted && !contents.more.isEmpty()) {
+            const auto other = contents.more.find(name);
+            if (other != contents.more.end())
+                wanted = &*other;
+        }
         if (wanted) {
             wanted->found = true;
             wanted->flags = u16(p + 8);
@@ -295,6 +305,58 @@ void readFolder(PackInfo& pack, int iconPixels) {
     digest.addData(icon);
     pack.identity = "folder" + digest.result();
 }
+
+// What players look at most, the best first: the name in 1.8.9 and the one since 1.13.
+struct Sample { const char* classic; const char* newer; };
+const Sample kItems[] = {
+    {"items/diamond_sword", "item/diamond_sword"}, {"items/bow_standby", "item/bow"}, {"items/apple_golden", "item/golden_apple"},
+    {"items/ender_pearl", "item/ender_pearl"}, {"items/diamond_pickaxe", "item/diamond_pickaxe"}, {"items/iron_sword", "item/iron_sword"},
+    {"items/fishing_rod_uncast", "item/fishing_rod"}, {"items/fireball", "item/fire_charge"}, {"items/diamond", "item/diamond"},
+};
+const Sample kBlocks[] = {
+    {"blocks/wool_colored_red", "block/red_wool"}, {"blocks/planks_oak", "block/oak_planks"}, {"blocks/diamond_ore", "block/diamond_ore"},
+    {"blocks/stonebrick", "block/stone_bricks"}, {"blocks/obsidian", "block/obsidian"}, {"blocks/end_stone", "block/end_stone"},
+    {"blocks/cobblestone", "block/cobblestone"}, {"blocks/wool_colored_white", "block/white_wool"}, {"blocks/log_oak", "block/oak_log"},
+    {"blocks/stone", "block/stone"},
+};
+
+QByteArray texturePath(const char* name) { return QByteArray("assets/minecraft/textures/") + name + ".png"; }
+
+// An animation has its pictures below each other; the first is enough.
+QByteArray firstPicture(QByteArray png) {
+    if (png.size() < 33 || !png.startsWith("\x89PNG\r\n\x1a\n"))
+        return {};
+    const quint32 width = qFromBigEndian<quint32>(png.constData() + 16), height = qFromBigEndian<quint32>(png.constData() + 20);
+    if (!width || width > 2048 || height < width || quint64(width) * height > 16 * 1024 * 1024)
+        return {};
+    QImage image = QImage::fromData(png, "png").copy(0, 0, int(width), int(width)).convertToFormat(QImage::Format_ARGB32);
+    if (image.isNull())
+        return {};
+    if (image.width() > kLookPixels)
+        image = image.scaled(kLookPixels, kLookPixels, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    QByteArray result;
+    QBuffer output(&result);
+    image.save(&output, "png");
+    return result;
+}
+
+template <typename Read, int N>
+QVector<QByteArray> samples(const Sample (&from)[N], bool classic, const Read& read) {
+    QVector<QByteArray> found;
+    // Many packs are not made for the version that runs, and are still used there.
+    for (const bool first : {true, false}) {
+        for (const Sample& sample : from) {
+            if (found.size() == kLookCount)
+                return found;
+            const QByteArray picture = firstPicture(read(texturePath(classic == first ? sample.classic : sample.newer)));
+            if (!picture.isEmpty())
+                found << picture;
+        }
+        if (!found.isEmpty())
+            break;
+    }
+    return found;
+}
 }
 
 QString PackInfo::fileName() const {
@@ -326,6 +388,44 @@ void PackReader::read(PackInfo& pack, int iconPixels) {
         readFolder(pack, iconPixels);
     else
         readZip(pack, iconPixels);
+}
+
+PackLook PackReader::look(const PackInfo& pack, bool classic) {
+    PackLook look;
+    const auto take = [&](const auto& read) {
+        look.icon = smallIcon(read(QByteArray("pack.png"), kMaxIcon), kLookIcon);
+        const auto texture = [&](const QByteArray& name) { return read(name, kMaxTexture); };
+        look.items = samples(kItems, classic, texture);
+        look.blocks = samples(kBlocks, classic, texture);
+    };
+    if (pack.folder) {
+        take([&](const QByteArray& name, qint64 limit) { return readSmall(pack.path + QLatin1Char('/') + QString::fromLatin1(name), limit); });
+        return look;
+    }
+    QFile file(pack.path);
+    ZipDirectory directory;
+    ZipContents contents;
+    for (const auto& each : kItems)
+        for (const char* name : {each.classic, each.newer})
+            contents.more.insert(texturePath(name), {});
+    for (const auto& each : kBlocks)
+        for (const char* name : {each.classic, each.newer})
+            contents.more.insert(texturePath(name), {});
+    if (file.open(QIODevice::ReadOnly) && findDirectory(file, directory) && readDirectory(file, directory, contents))
+        take([&](const QByteArray& name, qint64 limit) { return unpack(file, name == "pack.png" ? contents.icon : contents.more.value(name), limit); });
+    return look;
+}
+
+qint64 PackReader::size(const PackInfo& pack) {
+    if (!pack.folder)
+        return QFileInfo(pack.path).size();
+    qint64 bytes = 0;
+    int files = 0;
+    for (QDirIterator it(pack.path, QDir::Files | QDir::Hidden, QDirIterator::Subdirectories); it.hasNext() && ++files < 200000;) {
+        it.next();
+        bytes += it.fileInfo().size();
+    }
+    return bytes;
 }
 
 QString PackText::displayName(const QString& fileName) {
