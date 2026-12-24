@@ -10,10 +10,10 @@ import org.objectweb.asm.tree.*;
 /** Puts {@link com.atw.rebrand.connect.Connecting} into the connecting screen, its thread and what they call. */
 public final class ConnectHook extends Hook {
     private static final String CLIENT = "net/minecraft/client/", SCREEN = CLIENT + "gui/GuiScreen", CONNECTING = CLIENT + "multiplayer/GuiConnecting", THREAD = CONNECTING + "$1",
-            ADDRESS = CLIENT + "multiplayer/ServerAddress", PLAY = CLIENT + "network/NetHandlerPlayClient", MANAGER = "net/minecraft/network/NetworkManager",
+            ADDRESS = CLIENT + "multiplayer/ServerAddress", PLAY = CLIENT + "network/NetHandlerPlayClient", MANAGER = "net/minecraft/network/NetworkManager", ONCE = "net/minecraft/util/LazyLoadBase",
             OURS = "com/atw/rebrand/connect/Connecting", TARGET = OURS + "$Target", FUTURE = "io/netty/channel/ChannelFuture";
 
-    public ConnectHook() { super(CONNECTING, THREAD, ADDRESS, PLAY, MANAGER); }
+    public ConnectHook() { super(CONNECTING, THREAD, ADDRESS, PLAY, MANAGER, ONCE); }
 
     @Override public void transform(@NotNull ClassNode node, @NotNull AssemblerConfig cfg) {
         int done, wanted;
@@ -22,6 +22,7 @@ public final class ConnectHook extends Hook {
             case THREAD: done = thread(node); wanted = 4; break;
             case ADDRESS: done = address(node); wanted = 1; break;
             case PLAY: done = play(node); wanted = 1; break;
+            case ONCE: done = once(node); wanted = 1; break;
             default: done = manager(node); wanted = 1;
         }
         if (done != wanted) ATWRebrand.log("Cancelling a connection: " + done + " of " + wanted + " places found in " + node.name);
@@ -207,6 +208,12 @@ public final class ConnectHook extends Hook {
                 return 1;
             }
         }
+        return 0;
+    }
+
+    /** The network threads are made on first use. Of two that ask at once, as a ping and a join right after the start, one would get nothing. */
+    private static int once(ClassNode node) {
+        for (MethodNode method : node.methods) if (method.name.equals("getValue")) { method.access |= ACC_SYNCHRONIZED; return 1; }
         return 0;
     }
 

@@ -124,10 +124,12 @@ class AttemptTest {
             verify(zip, "net/minecraft/client/multiplayer/ServerAddress", 1);
             verify(zip, "net/minecraft/client/network/NetHandlerPlayClient", 1);
             verify(zip, "net/minecraft/network/NetworkManager", 1);
+            ClassNode once = verify(zip, "net/minecraft/util/LazyLoadBase", 0);
+            assertEquals(1, once.methods.stream().filter(m -> (m.access & org.objectweb.asm.Opcodes.ACC_SYNCHRONIZED) != 0).count());
         }
     }
 
-    private static void verify(ZipFile zip, String name, int wanted) throws Exception {
+    private static ClassNode verify(ZipFile zip, String name, int wanted) throws Exception {
         ClassNode node = new ClassNode();
         new ClassReader(zip.getInputStream(zip.getEntry(name + ".class")).readAllBytes()).accept(node, ClassReader.SKIP_FRAMES);
         new ConnectHook().transform(node, mock(Hook.AssemblerConfig.class));
@@ -139,5 +141,6 @@ class AttemptTest {
                 if (insn instanceof MethodInsnNode && ((MethodInsnNode) insn).owner.equals("com/atw/rebrand/connect/Connecting")) calls++;
         }
         assertEquals(wanted, calls, name);
+        return node;
     }
 }

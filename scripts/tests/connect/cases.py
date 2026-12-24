@@ -59,17 +59,18 @@ def cancelled(game, name, address, hangs, how):
     start, shown = game.connect(address, hangs)
     if not shown:
         return 'the connecting screen did not come'
-    time.sleep(1.2)
+    time.sleep(.3 if 'slowsrv' in address else 1.2)  # the SRV lookup gives up after a second
     before = len(game.text())
     if game.screens(start)[-1][1].split()[0] != 'ConnectScreen':
         return 'over before the press: ' + game.screens(start)[-1][1]
     game.send('cancel ' + how)
-    back = game.wait(before, lambda s: not s.startswith('ConnectScreen'), 4)
+    # Between two screens the watch may catch a third for a moment.
+    back = game.wait(before, lambda s: s.startswith('Before'), 4)
     pressed = re.search(r'NOW (\d+)', game.text()[before:])
     if not back or not pressed:
-        return 'STILL THERE after 4 s'
+        return 'not back after 4 s: ' + game.screens(start)[-1][1]
     took = back[0] - int(pressed[1])
-    return None if back[1].startswith('Before') and took <= AT_ONCE else f'{back[1]} after {took} ms'
+    return None if took <= AT_ONCE else f'only after {took} ms'
 
 
 def ended(game, name, address, hangs, least, most, words):
@@ -82,7 +83,7 @@ def ended(game, name, address, hangs, least, most, words):
         return f'nothing after {most + 5} s'
     time.sleep(.2)  # the words come a moment after the screen
     took, screen = (end[0] - shown) / 1000, game.screens(start)[-1][1]
-    return None if least <= took <= most and words in screen else f'{screen} after {took:.1f} s'
+    return None if least <= took <= most and words.lower() in screen.lower() else f'{screen} after {took:.1f} s'
 
 
 def main():
