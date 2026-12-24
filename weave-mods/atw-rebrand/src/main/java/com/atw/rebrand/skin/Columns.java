@@ -1,0 +1,93 @@
+package com.atw.rebrand.skin;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Where the parts of a setting's row are, the same for every list of settings in every version: the name from the left edge, the control up to the
+ * right one, and what else there is between them. Nothing here touches its neighbor, whatever the words and the window: a slider gets shorter for a
+ * long name, and a name that is still too long is cut. Design pixels.
+ */
+final class Columns {
+    static final float ROW = 57, LEFT = ModsWindow.INSET, RIGHT = 1227;
+    /** Between two parts, and between a value and its slider. */
+    private static final float GAP = 14, VALUE = 24;
+    static final float RESET = 38, SWITCH = 56, BUTTON = 200, BUTTON_HIGH = 36, KNOB = 26;
+    private static final float LONG = 267, SHORT = 130, WIDEST = 170;
+    /** The button behind a control that sets something for all mods at once, and where the control ends then. */
+    static final float APPLY = 98, BEFORE_APPLY = RIGHT - APPLY - 16;
+    /** The widest value a slider has had, so that its track does not move while the number changes. */
+    private static final Map<Object, Float> VALUES = new HashMap<>();
+    private static float valuesFor;
+
+    private Columns() {}
+
+    /** Where the track of a slider begins that ends at end. key is any object that stands for the setting. */
+    static float slider(Object key, String name, float left, String value, float end) {
+        if (valuesFor != Paint.s || VALUES.size() > 2000) VALUES.clear();
+        valuesFor = Paint.s;
+        float wide = VALUES.merge(key, Math.max(56, Math.min(WIDEST, Page.wide(value, Type.ROW))), Math::max);
+        float room = end - left - LEFT - Page.wide(name, Type.ROW) - 2 * GAP - RESET - wide - VALUE;
+        return end - Math.max(SHORT, Math.min(LONG, room));
+    }
+
+    /** Draws the value in front of a track that begins at from. Returns where the sign for resetting ends, which keeps its place. */
+    static float value(Object key, String value, float from, float y, int color) {
+        float end = from - VALUE;
+        String shown = Page.fit(value, Type.ROW, WIDEST);
+        Page.line(shown, end - Page.wide(shown, Type.ROW), y + ROW / 2, Type.ROW, color);
+        return end - Math.max(VALUES.getOrDefault(key, 56f), Page.wide(shown, Type.ROW)) - GAP / 2;
+    }
+
+    /** The groove, and the handle at share of it, which stays inside. */
+    static void track(float from, float end, float y, double share, boolean lit) {
+        float s = Paint.s, middle = y + ROW / 2;
+        Paint.mark("slider", "", Paint.x(from), Paint.y(middle - 12), (end - from) * s, 24 * s);
+        Paint.begin();
+        Paint.rect(Paint.x(from), Paint.y(middle - 5), (end - from) * s, 11 * s, 0xFF222329);
+        Paint.rect(Paint.x(from), Paint.y(middle - 5), (end - from) * s, 3 * s, 0x52121317);
+        Paint.end();
+        Surface.raised(Paint.x(from + (end - from - KNOB) * (float) Math.max(0, Math.min(1, share))), Paint.y(middle - 11), KNOB * s, 22 * s, Surface.Size.SWITCH, Theme.accent(), lit ? 1 : 0, false, true);
+    }
+
+    static void toggle(float end, float y, boolean on, float progress, boolean hovered) { Surface.toggle(Paint.x(end - SWITCH), Paint.y(y + ROW / 2 - 11.5f), on, progress, hovered ? 1 : 0); }
+
+    /** The button at the right end of a row. */
+    static void button(String label, float y, boolean accent, Object key, Page.Action action) {
+        Page.button(label, RIGHT - BUTTON, y + (ROW - BUTTON_HIGH) / 2, BUTTON, BUTTON_HIGH, Surface.Size.SMALL, Type.ROW, accent, key, action);
+    }
+
+    static boolean overButton(float y) { return Page.over(RIGHT - BUTTON, y + (ROW - BUTTON_HIGH) / 2, BUTTON, BUTTON_HIGH); }
+
+    static void apply(String label, float y, Object key, Page.Action action) {
+        float top = y + (ROW - BUTTON_HIGH) / 2;
+        Page.button(label, RIGHT - APPLY, top, APPLY, BUTTON_HIGH, Surface.Size.SMALL, Type.ROW, false, key, action);
+        if (Page.over(RIGHT - APPLY, top, APPLY, BUTTON_HIGH)) Page.tip("Set this for all mods");
+    }
+
+    /** The way back to the default, in front of a part that begins at free. Returns what is free then. */
+    static float reset(float free, float y, Page.Action action) {
+        Page.icon(Icon.RESET, free - RESET - 5, y + (ROW - RESET) / 2, RESET, 16, "Reset to default", action);
+        return free - RESET - 5;
+    }
+
+    /** Small words in front of a part that begins at free. Where they would push the name away, the shorter ones take their place. */
+    static float note(String note, String shorter, String name, float left, float free, float y, int color) {
+        if (note.isEmpty()) return free;
+        float room = free - GAP - (left + LEFT + Page.wide(name, Type.ROW) + GAP);
+        if (Page.wide(note, Type.NOTE) > room) note = shorter;
+        note = Page.fit(note, Type.NOTE, Math.max(room, 60));
+        float at = free - GAP - Page.wide(note, Type.NOTE);
+        Page.line(note, at, y + ROW / 2, Type.NOTE, color);
+        return at;
+    }
+
+    /** The name, up to what begins at free. */
+    static void name(String text, float left, float y, float free) {
+        String shown = Page.fit(text, Type.ROW, free - GAP - left - LEFT);
+        Page.line(shown, left + LEFT, y + ROW / 2, Type.ROW, Surface.TEXT);
+        if (!shown.equals(text) && Page.over(left, y, free - left, ROW)) Page.whole(text);
+    }
+
+    static void heading(String text, float left, float y) { Page.text(text, left, y + 8, Type.NOTE, Surface.QUIET); }
+}

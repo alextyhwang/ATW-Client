@@ -16,8 +16,15 @@ final class Pages {
 
     /** Design pixels, as in the pages, to the game's interface units. */
     static double[] at(double x, double y, double notch) {
-        double s = Math.min(Display.getWidth() / 1440.0, Display.getHeight() / 810.0) * notch, g = com.atw.modern.game.Canvas.scale();
+        double s = scale(notch), g = com.atw.modern.game.Canvas.scale();
         return new double[] {(Display.getWidth() / 2.0 + (x - 720) * s) / g, (Display.getHeight() / 2.0 + (y - 405) * s) / g};
+    }
+
+    /** Real pixels for one of the design: the window with the tabs uses more of a small window than the other pages. */
+    static double scale(double notch) {
+        double w = Display.getWidth(), h = Display.getHeight(), s = Math.min(w / 1440, h / 810);
+        if (s < 1 && notch == 1 && Mc.screen() != null && Mc.screen().getClass().getSimpleName().equals("ModsWindow")) s = Math.max(s, Math.min(1, Math.min(w / 1136, h / 696)));
+        return s * notch;
     }
 
     static void point(double x, double y, double notch) {

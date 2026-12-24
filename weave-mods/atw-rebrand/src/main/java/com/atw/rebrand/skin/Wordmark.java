@@ -29,8 +29,6 @@ final class Wordmark {
         LETTERS.put('Y', new String[]{"###.###", "###.###", "###.###", "###.###", "#######", "#######", "..###..", "..###..", "..###..", "..###.."});
     }
     static final int HEIGHT = 10;
-    /** Space between words, counted in letter gaps. */
-    private static final float WORD = 3.5f;
     private static final int OUTLINE = 0x15161D, WHITE_EDGE = 0x6B7384;
     private static final Map<String, Baked> BAKED = new HashMap<>();
 
@@ -38,66 +36,73 @@ final class Wordmark {
 
     private Wordmark() {}
 
-    /** Grid squares the letters themselves take, without any gaps. */
-    static int squares(String text) {
-        int squares = 0;
-        for (char c : text.toCharArray()) if (c != ' ') squares += LETTERS.get(c)[0].length();
-        return squares;
+    /**
+     * The one spacing there is, whatever the size: a third more than a square between letters, and the same as three and a half such gaps between
+     * words. The mark is only ever scaled as a whole, by whole pixels for a square. src/launch/launchshow.cpp and scripts/generate_branding.py
+     * have the same numbers.
+     */
+    static int gap(int cell) { return Math.round(cell * 4 / 3f); }
+
+    static int word(int cell) { return Math.round(cell * 14 / 3f); }
+
+    /** The whole mark in real pixels when a grid square takes this many. */
+    static int across(String text, int cell) {
+        int across = 0;
+        for (int i = 0; i < text.length(); i++) {
+            if (text.charAt(i) == ' ') { across += word(cell); continue; }
+            if (i > 0 && text.charAt(i - 1) != ' ') across += gap(cell);
+            across += LETTERS.get(text.charAt(i))[0].length() * cell;
+        }
+        return across;
     }
 
-    private static float gaps(String text) {
-        int spaces = (int) text.chars().filter(c -> c == ' ').count();
-        return text.length() - 1 - 2 * spaces + WORD * spaces;
+    /** Real pixels per grid square: the largest size that is not wider than this. */
+    static int cell(String text, float width) {
+        int cell = 1;
+        while (across(text, cell + 1) <= width) cell++;
+        return cell;
     }
 
-    /** Real pixels per grid square: the largest whole number that leaves room for normal gaps. */
-    static int cell(String text, float width) { return Math.max(1, (int) (width / (squares(text) + 1.45f * gaps(text)) + 0.25f)); }
+    /** The width the mark really has where the design has room for this much. */
+    static int width(String text, float room) { return across(text, cell(text, room)); }
 
     /** Letters plus the raised edge under them, for placing the title. */
     static float height(String text, float width) { int cell = cell(text, width); return HEIGHT * cell + depth(cell); }
 
     private static int depth(int cell) { return Math.round(cell * 2.25f); }
 
-    /**
-     * The width that keeps the letters together, in real pixels, within room. Letters only grow by whole pixels, so filling a
-     * fixed width would push what is left between them.
-     */
-    static float together(String text, float room) {
-        int squares = squares(text), cell = Math.max(1, (int) (room / (squares + gaps(text))));
-        return Math.min(cell * (squares + 1.35f * gaps(text)), room);
-    }
-
-    /** The first word of the client's name takes the accent; everything else is white. width is exact. */
-    static void draw(String text, float centerX, float top, float width) {
+    /** The first word of the client's name takes the accent; everything else is white. */
+    static void draw(String text, float centerX, float top, float room) {
         Theme.Accent accent = text.startsWith("ATW") ? Theme.accent() : null;
-        Baked baked = baked(text, Math.round(width), accent);
-        Paint.texture(baked.texture.getGlTextureId(), Math.round(centerX - Math.round(width) / 2f) - baked.margin,
+        int cell = cell(text, room);
+        Baked baked = baked(text, cell, accent);
+        Paint.texture(baked.texture.getGlTextureId(), Math.round(centerX - across(text, cell) / 2f) - baked.margin,
                 Math.round(top) - baked.margin, baked.width, baked.height, 0, 0, 1, 1, 0xFFFFFFFF);
     }
 
-    private static Baked baked(String text, int width, Theme.Accent accent) {
-        String key = text + width + accent;
+    private static Baked baked(String text, int cell, Theme.Accent accent) {
+        // The shadow has the page's scale.
+        String key = text + cell + accent + Paint.s;
         Baked baked = BAKED.get(key);
         if (baked == null) {
             if (BAKED.size() > 24) { BAKED.values().forEach(b -> b.texture.deleteGlTexture()); BAKED.clear(); }
-            BAKED.put(key, baked = bake(text, width, accent));
+            BAKED.put(key, baked = bake(text, cell, accent));
         }
         return baked;
     }
 
     private record Block(int row, boolean top, boolean accented, float x, float y) {}
 
-    private static java.util.List<Block> blocks(String text, float centerX, float top, float width) {
+    private static java.util.List<Block> blocks(String text, float centerX, float top, int cell) {
         java.util.List<Block> out = new java.util.ArrayList<>();
-        int across = Math.round(width), cell = cell(text, across);
-        float gap = (across - squares(text) * cell) / gaps(text), left = Math.round(centerX - across / 2f), x = 0;
+        int left = Math.round(centerX - across(text, cell) / 2f), x = 0;
         boolean accented = text.startsWith("ATW");
         for (char c : text.toCharArray()) {
-            if (c == ' ') { x += (WORD - 1) * gap; accented = false; continue; }
+            if (c == ' ') { x += word(cell) - gap(cell); accented = false; continue; }
             String[] rows = LETTERS.get(c);
             for (int row = 0; row < HEIGHT; row++) for (int column = 0; column < rows[0].length(); column++)
-                if (rows[row].charAt(column) == '#') out.add(new Block(row, row == 0 || rows[row - 1].charAt(column) != '#', accented, left + Math.round(x) + column * cell, Math.round(top) + row * cell));
-            x += rows[0].length() * cell + gap;
+                if (rows[row].charAt(column) == '#') out.add(new Block(row, row == 0 || rows[row - 1].charAt(column) != '#', accented, left + x + column * cell, Math.round(top) + row * cell));
+            x += rows[0].length() * cell + gap(cell);
         }
         return out;
     }
@@ -110,13 +115,13 @@ final class Wordmark {
     /** The title growing from one size and place to another, square by square. */
     static void between(String text, float centerX, float top, float width, float nextTop, float nextWidth, float moved) {
         Theme.Accent accent = Theme.accent();
-        int from = cell(text, Math.round(width)), to = cell(text, Math.round(nextWidth));
+        int from = cell(text, width), to = cell(text, nextWidth);
         float cell = from + (to - from) * moved, depth = depth(from) + (depth(to) - depth(from)) * moved, line = Math.max(1, cell / 2);
         // The baked title stretched underneath keeps the soft shadow; the squares cover its letters.
-        Baked baked = baked(text, Math.round(width), accent);
-        float scale = 1 + (Math.round(nextWidth) / (float) Math.round(width) - 1) * moved, up = top + (nextTop - top) * moved;
+        Baked baked = baked(text, from, accent);
+        float scale = cell / from, up = top + (nextTop - top) * moved;
         Paint.texture(baked.texture.getGlTextureId(), centerX - baked.width * scale / 2, up - baked.margin * scale, baked.width * scale, baked.height * scale, 0, 0, 1, 1, 0xFFFFFFFF);
-        java.util.List<Block> a = blocks(text, centerX, top, width), b = blocks(text, centerX, nextTop, nextWidth);
+        java.util.List<Block> a = blocks(text, centerX, top, from), b = blocks(text, centerX, nextTop, to);
         Paint.begin();
         for (int pass = 0; pass < 3; pass++) for (int i = 0; i < a.size(); i++) {
             Block one = a.get(i), two = b.get(i);
@@ -132,20 +137,19 @@ final class Wordmark {
     }
 
     /** Shaded faces with a lit top edge, a deep solid edge below, a dark outline and a soft shadow. */
-    static BufferedImage paint(String text, int across, int margin, Theme.Accent accent) {
-        int cell = cell(text, across), depth = depth(cell), line = Math.max(1, Math.round(cell / 2f)), tall = HEIGHT * cell;
+    static BufferedImage paint(String text, int cell, int margin, Theme.Accent accent) {
+        int across = across(text, cell), depth = depth(cell), line = Math.max(1, Math.round(cell / 2f)), tall = HEIGHT * cell;
         int width = across + 2 * margin, height = tall + depth + 2 * margin;
-        float gap = (across - squares(text) * cell) / gaps(text), x = margin;
+        int left = margin;
         // 0 is empty, 1 a white letter, 2 a letter in the accent.
         byte[] face = new byte[width * height], body = new byte[width * height];
         byte ink = (byte) (accent == null ? 1 : 2);
         for (char c : text.toCharArray()) {
-            if (c == ' ') { x += (WORD - 1) * gap; ink = 1; continue; }
+            if (c == ' ') { left += word(cell) - gap(cell); ink = 1; continue; }
             String[] rows = LETTERS.get(c);
-            int left = Math.round(x);
             for (int py = 0; py < tall; py++) for (int px = 0; px < rows[0].length() * cell; px++)
                 if (rows[py / cell].charAt(px / cell) == '#') face[(margin + py) * width + left + px] = ink;
-            x += rows[0].length() * cell + gap;
+            left += rows[0].length() * cell + gap(cell);
         }
         rows(height, y -> {
             for (int px = 0; px < width; px++)
@@ -189,9 +193,9 @@ final class Wordmark {
         return false;
     }
 
-    private static Baked bake(String text, int width, Theme.Accent accent) {
+    private static Baked bake(String text, int cell, Theme.Accent accent) {
         int margin = (int) Math.ceil(30 * Paint.s);
-        BufferedImage image = paint(text, width, margin, accent);
+        BufferedImage image = paint(text, cell, margin, accent);
         return new Baked(new DynamicTexture(image), image.getWidth(), image.getHeight(), margin);
     }
 

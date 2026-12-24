@@ -93,7 +93,7 @@ final class TextBox {
         int to = text.length();
         while (to > from && Page.wide(text.substring(from, to), type) > room) to--;
         String visible = text.substring(from, to);
-        float s = Paint.s, size = Type.size(type * s), start = Paint.x(x);
+        float s = Paint.s, size = Type.of(type), start = Paint.x(x);
         if (caret != other) {
             float a = start + part(visible, Math.min(caret, other) - from, type) * s, b = start + part(visible, Math.max(caret, other) - from, type) * s;
             // Every letter ends with a gap of an eighth of its size; the same gap goes in front.

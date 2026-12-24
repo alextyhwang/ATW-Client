@@ -12,7 +12,7 @@ import java.util.List;
 final class PackSide {
     /** The list keeps two columns of the Mods page's three. */
     static final float WIDTH = ModCard.WIDTH, LIST = ModsWindow.WIDTH - WIDTH - 15, LEFT = ModsWindow.LEFT + LIST + 15;
-    private static final float TOP = ModsWindow.LIST, END = ModsWindow.END, HIGH = 191, PAD = ModsWindow.INSET, ICON = 64, X = LEFT + PAD, ROOM = WIDTH - 2 * PAD, STEP = 22;
+    private static final float TOP = ModsWindow.LIST, END = ModsWindow.END, HIGH = 191, PAD = ModsWindow.INSET, ICON = 64, X = LEFT + PAD, ROOM = WIDTH - 2 * PAD;
     private static final float BUTTONS = END - PAD - 38, FILE = BUTTONS - 34;
 
     private PackSide() {}
@@ -34,46 +34,56 @@ final class PackSide {
         // Once is enough for an icon that is the picture too.
         boolean alone = look != null && look.empty();
         float y = TOP + HIGH + PAD, left = alone ? X : X + ICON + 14;
-        float size = alone ? 112 : ICON, iconX = alone ? LEFT + (WIDTH - size) / 2 : X, iconY = alone ? TOP + (HIGH - size) / 2 : y;
-        int side = Math.round(size * s), icon = look == null || look.icon() == null ? 0 : PackLooks.icon(look, side);
+        float iconSize = alone ? 112 : ICON, iconX = alone ? LEFT + (WIDTH - iconSize) / 2 : X, iconY = alone ? TOP + (HIGH - iconSize) / 2 : y;
+        int side = Math.round(iconSize * s), icon = look == null || look.icon() == null ? 0 : PackLooks.icon(look, side);
         if (icon != 0) Paint.texture(icon, Math.round(Paint.x(iconX)), Math.round(Paint.y(iconY)), side, side, 0, 0, 1, 1, 0xFFFFFFFF);
-        else PacksPage.icon(row, iconX, iconY, size);
-        List<List<Span>> name = lines(row, LEFT + WIDTH - PAD - left);
-        float at = alone ? y : y + (ICON - (name.size() + 1) * 23 + 8) / 2;
-        for (List<Span> line : name) {
-            PacksPage.name(row, line, left, at, LEFT + WIDTH - PAD - left);
-            at += 23;
+        else PacksPage.icon(row, iconX, iconY, iconSize);
+        // In a small window letters are larger than the design's, and need more from line to line.
+        float line = Page.leading(Type.ROW, 23), step = Page.leading(Type.NOTE, 22), tall = Type.of(Type.NOTE) * 0.95f / s, end = LEFT + WIDTH - PAD, names = end - left;
+        List<List<Span>> name = lines(row, names);
+        float block = name.size() * line + tall * 0.75f, at = alone ? y : y + Math.max(0, (ICON - block) / 2);
+        for (List<Span> each : name) {
+            PacksPage.name(row, each, left, at, names);
+            at += line;
         }
-        if (!row.version.isEmpty()) Page.text(Page.fit(row.version, 17, LEFT + WIDTH - PAD - left), left, at + 1, 17, row.warn ? PacksPage.WARNING : 0xFF000000 | Theme.accent().top);
+        if (!row.version.isEmpty()) Page.text(Page.fit(row.version, Type.NOTE, names), left, at, Type.NOTE, row.warn ? PacksPage.WARNING : 0xFF000000 | Theme.accent().top);
 
-        y = alone ? at + 35 : y + ICON + 18;
+        y = Math.max(at + tall, alone ? 0 : y + ICON) + 16;
         for (String text : new String[] {row.usable || row.active ? row.warning : row.note, row.about}) {
             if (text.isEmpty()) continue;
-            List<String> lines = ModAbout.wrap(text, 17, ROOM);
-            for (int i = 0; i < lines.size() && y + 17 <= FILE - 12; i++) {
+            List<String> lines = ModAbout.wrap(text, Type.NOTE, ROOM);
+            for (int i = 0; i < lines.size() && y + tall <= FILE - 10; i++) {
                 // The last one there is room for says that it goes on.
-                String line = i + 1 < lines.size() && y + STEP + 17 > FILE - 12 ? Page.cut(lines.get(i) + " " + lines.get(i + 1), 17, ROOM) : lines.get(i);
-                Page.text(line, X, y, 17, text.equals(row.about) ? Surface.TEXT : PacksPage.WARNING);
-                y += STEP;
+                boolean last = i + 1 < lines.size() && y + step + tall > FILE - 10;
+                Page.text(last ? Page.cut(lines.get(i) + " " + lines.get(i + 1), Type.NOTE, ROOM) : lines.get(i), X, y, Type.NOTE, text.equals(row.about) ? Surface.TEXT : PacksPage.WARNING);
+                y += step;
             }
             y += 8;
         }
 
         String bytes = link.size(row.path);
-        float wide = Page.wide(bytes, 17);
-        if (!bytes.isEmpty()) Page.text(bytes, LEFT + WIDTH - PAD - wide, FILE, 17, Surface.QUIET);
-        String file = row.file();
-        float room = ROOM - wide - 16;
-        Page.text(Page.wide(file, 17) > room ? Page.cut(file, 17, room) : file, X, FILE, 17, Surface.QUIET);
+        float wide = Page.wide(bytes, Type.NOTE);
+        Page.text(bytes, end - wide, FILE, Type.NOTE, Surface.QUIET);
+        Page.text(Page.fit(row.file(), Type.NOTE, ROOM - wide - 16), X, FILE, Type.NOTE, Surface.QUIET);
         if (Page.over(X, FILE - 6, ROOM, 28)) Page.tip(row.path);
 
         float x = X;
         if (row.active) {
-            PacksPage.button("Remove", x, BUTTONS, 92, false, live, () -> link.remove(row));
-            PacksPage.small(Icon.UP, x + 100, BUTTONS, row.sideUp, live && !row.first, () -> link.move(row, 1));
-            PacksPage.small(Icon.DOWN, x + 148, BUTTONS, row.sideDown, live && !row.last, () -> link.move(row, -1));
-        } else if (row.usable) PacksPage.button("Use", x, BUTTONS, 92, true, live, () -> link.use(row));
-        if (!row.path.isEmpty()) PacksPage.button("Show file", LEFT + WIDTH - PAD - 104, BUTTONS, 104, false, true, () -> PacksPage.showFile(new java.io.File(row.path)));
+            x += button("Remove", x, false, live, () -> link.remove(row)) + 8;
+            PacksPage.small(Icon.UP, x, BUTTONS, row.sideUp, live && !row.first, () -> link.move(row, 1));
+            PacksPage.small(Icon.DOWN, x + 48, BUTTONS, row.sideDown, live && !row.last, () -> link.move(row, -1));
+            x += 96;
+        } else if (row.usable) x += button("Use", x, true, live, () -> link.use(row)) + 8;
+        if (row.path.isEmpty()) return;
+        String show = end - wide("Show file") >= x ? "Show file" : "Show";
+        button(show, end - wide(show), false, true, () -> PacksPage.showFile(new java.io.File(row.path)));
+    }
+
+    private static float wide(String label) { return Math.max(label.length() > 7 ? 104 : 92, Page.width(label, Type.NOTE) + 16); }
+
+    private static float button(String label, float x, boolean accent, boolean enabled, Runnable action) {
+        PacksPage.button(label, x, BUTTONS, wide(label), accent, enabled, action);
+        return wide(label);
     }
 
     /** The name in one line or two, broken between words. */

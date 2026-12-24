@@ -18,7 +18,7 @@ public final class HudEditor {
     /** What Lunar's colors mean while it draws the editor. */
     private static final int IDLE = 553648127, HOVERED = -2130706433, SELECTED = 1350565844, HANDLE = -8388652;
     private static final long CONFIRM_NANOS = 3_000_000_000L;
-    private static final float TOP = 721;
+    private static final float TOP = 721, BAR = 378, LEFT = 720 - BAR / 2;
     private static boolean grid = true, marked, asking;
     private static long asked, openedBy;
     private static float faded = 1;
@@ -72,7 +72,7 @@ public final class HudEditor {
             // Lunar already keeps pieces from being grabbed through these two.
             float[] middle = HudMenu.area(playing());
             place(screen, Lunar.get(screen, HUD_MODS), middle[0], middle[1], middle[2], middle[3], () -> middle(screen));
-            place(screen, bar, 565.9f, 708, 308.1f, 78, () -> bar(screen));
+            place(screen, bar, LEFT, 708, BAR, 78, () -> bar(screen));
         } catch (RuntimeException | LinkageError error) {
             LunarButtons.fail(error);
         }
@@ -121,16 +121,16 @@ public final class HudEditor {
     private static void bar(Object screen) {
         float s = Paint.s;
         Paint.begin();
-        Paint.rect(Paint.x(565.9f), Paint.y(781), 308.1f * s, 5 * s, 0xFF141418);
-        Paint.rect(Paint.x(565.9f), Paint.y(708), 308.1f * s, 73 * s, 0xFF252526);
+        Paint.rect(Paint.x(LEFT), Paint.y(781), BAR * s, 5 * s, 0xFF141418);
+        Paint.rect(Paint.x(LEFT), Paint.y(708), BAR * s, 73 * s, 0xFF252526);
         Paint.end();
         boolean sure = asked != 0 && System.nanoTime() - asked < CONFIRM_NANOS;
-        Page.small(grid ? "Hide grid" : "Show grid", 582.9f, TOP, 102.4f, false, "grid", button -> grid = !grid);
-        Page.small(sure ? "Sure?" : "Reset", 697.3f, TOP, 77.4f, false, "reset", button -> {
+        Page.small(grid ? "Hide grid" : "Show grid", LEFT + 17, TOP, 134, false, "grid", button -> grid = !grid);
+        Page.small(sure ? "Sure?" : "Reset", LEFT + 163, TOP, 96, false, "reset", button -> {
             if (sure) reset(screen);
             asked = sure ? 0 : System.nanoTime();
         });
-        Page.small("Done", 786.8f, TOP, 70.3f, false, "done", button -> leave());
+        Page.small("Done", LEFT + 271, TOP, 90, false, "done", button -> leave());
         if (sure) Page.tip("Moves every item back. Ctrl+Z undoes it.");
         Page.drawTip();
     }
@@ -249,7 +249,7 @@ public final class HudEditor {
 
     private static boolean button() {
         float[] middle = HudMenu.area(playing());
-        return Page.over(middle[0], middle[1], middle[2], middle[3]) || Page.over(565.9f, 708, 308.1f, 78);
+        return Page.over(middle[0], middle[1], middle[2], middle[3]) || Page.over(LEFT, 708, BAR, 78);
     }
 
     /** Replaces the logo in the middle. */

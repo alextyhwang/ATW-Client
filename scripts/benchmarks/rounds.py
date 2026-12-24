@@ -62,6 +62,11 @@ def report(rows, base=None):
                     word, change, noise = verdict(of[base], of[name])
                     text += f", {word}" + (f" by {abs(change):.0%}" if word != "no difference" else f" beyond the noise of {noise:.0%}")
                 lines.append(text)
+        for key, words in (("p99", "99 of 100 frames took at most, ms"), ("over33", "frames over 33 ms")):
+            of = {n: [r["scenes"][scene][key] for r in rows if r["setup"] == n and key in r["scenes"].get(scene, {})] for n in names}
+            if of[base]:
+                lines.append(f"{scene} {words}")
+                lines += [f"  {n}: {statistics.median(of[n]):g} ({min(of[n]):g} to {max(of[n]):g})" for n in names if of[n]]
     return lines
 
 

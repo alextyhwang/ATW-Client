@@ -25,9 +25,14 @@ final class Paint {
 
     private Paint() {}
 
-    static float windowWidth() { return Display.getWidth(); }
+    /** A window of this size for tests that have none: then nothing is drawn, only marked. */
+    static float[] pretended;
 
-    static float windowHeight() { return Display.getHeight(); }
+    static boolean dry() { return pretended != null; }
+
+    static float windowWidth() { return dry() ? pretended[0] : Display.getWidth(); }
+
+    static float windowHeight() { return dry() ? pretended[1] : Display.getHeight(); }
 
     /** Design x measured from the middle, so wide windows keep the layout centered. */
     static float x(float design) { return windowWidth() / 2 + (design - DESIGN_WIDTH / 2) * s; }
@@ -45,7 +50,27 @@ final class Paint {
         return scale > 0.05f && scale < 64f ? scale : 1f;
     }
 
-    static void measure() { s = notch * Math.max(0.35f, Math.min(windowWidth() / DESIGN_WIDTH, windowHeight() / DESIGN_HEIGHT)); }
+    /** Set while the window with the tabs draws or is clicked. Below the design's size it takes the margin around it too, because letters stay as large as they are. */
+    private static boolean roomy;
+    /** What was drawn where, for the tests; null in the game. */
+    static java.util.List<Mark> marks;
+
+    /** Real pixels. what is "text", "button", "switch", "slider" or "icon". */
+    record Mark(String what, String words, float x, float y, float width, float height) {}
+
+    static void mark(String what, String words, float x, float y, float width, float height) { if (marks != null) marks.add(new Mark(what, words, x, y, width, height)); }
+
+    static void roomy(boolean on) {
+        roomy = on;
+        measure();
+    }
+
+    static float scale(float width, float height, boolean window) {
+        float page = Math.min(width / DESIGN_WIDTH, height / DESIGN_HEIGHT);
+        return Math.max(0.35f, window && page < 1 ? Math.max(page, Math.min(1, Math.min(width / 1136, height / 696))) : page);
+    }
+
+    static void measure() { s = notch * scale(windowWidth(), windowHeight(), roomy); }
 
     static float notch() { return notch; }
 
@@ -83,12 +108,14 @@ final class Paint {
     // ---- Shapes. Call between begin() and end(); they go out as one batch. ----
 
     static void begin() {
+        if (dry()) return;
         GlStateManager.disableTexture2D();
         GlStateManager.shadeModel(GL11.GL_SMOOTH);
         Tessellator.getInstance().getWorldRenderer().begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
     }
 
     static void end() {
+        if (dry()) return;
         Tessellator.getInstance().draw();
         GlStateManager.shadeModel(GL11.GL_FLAT);
         GlStateManager.enableTexture2D();
@@ -165,6 +192,7 @@ final class Paint {
     }
 
     private static void quad(float left, float up, float right, float down, int leftTop, int rightTop, int rightBottom, int leftBottom) {
+        if (dry()) return;
         WorldRenderer out = Tessellator.getInstance().getWorldRenderer();
         vertex(out, right, up, rightTop);
         vertex(out, left, up, leftTop);

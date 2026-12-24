@@ -184,7 +184,23 @@ first (`WindowMode.resolution`): LWJGL throws the window away before it tries, a
 before switching it on: servers that forbid it, what it needs, where it works.
 
 The window is short of height, so a page has one bar of 48 (`ModsWindow.BAR`) and its list goes down to the end of the window; there is no line below it.
-Setting rows are 57 high. The title is `Wordmark.together`: its letters grow by whole pixels, and what is left over must not go between them.
+Setting rows are 57 high.
+
+**Letters have few sizes** (`Type`): `NOTE` 17 for descriptions, hints and small buttons, `ROW` 20 for rows and their values, `BAR` 21 for the search, the words
+beside it and the tabs (as large as a row, or a step smaller where they would crowd each other), `TITLE` 24, `HEAD` 28.
+Whatever size a page asks for goes to the nearest of them. On the screen they grow by 8 real pixels at a time, because the face has eight steps, and are never
+smaller than 16. 1.8.9 on a Mac draws one pixel for each point, and its window is the screen less 80 points, such as 1200 x 675: that is the size to test, not only the
+large picture of the newer versions (two pixels for a point). Below 1440 x 810 the window with the tabs also takes the margin around it (`Paint.scale`),
+since the letters do not get smaller with it.
+
+**A row of settings is laid out by `Columns`**, in both games: name 20 from the left, control up to 1227, and the sign for resetting, a note or a value between them.
+A slider gets shorter for a long name, then the name is cut and told in full beside the pointer. Never type an x for a part of a row by hand. Headings begin
+where the names do; above cards they begin at the card's edge. `RowsTest` draws rows of every kind in 18 windows and measures that nothing touches.
+`RowTour` does the same with every real setting of a running game: driver step `rows ask`, later `rows`; in 1.8.9 put the test classes `RowTour` and `RowCheck` into the
+mod of a test package and call `RowTour.all`.
+
+**There is one ATW CLIENT** (`Wordmark`): 4/3 of a letter square between letters and 14/3 between words, at every size and place. It is scaled as a whole, by whole pixels
+for a square, and never pulled apart to fill a width. `launchshow.cpp`, `generate_branding.py` and `build_kit.py` have the same numbers, and `MenuSkinTest` compares them.
 
 Packs, Shaders and Skin are also pages in the game, and each has one engine that both programs use:
 

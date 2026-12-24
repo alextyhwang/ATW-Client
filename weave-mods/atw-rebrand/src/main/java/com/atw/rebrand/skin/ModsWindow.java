@@ -40,6 +40,9 @@ public final class ModsWindow {
     /** Real pixels in one unit of the coordinates handed to Lunar's own controls here. */
     static float cell() { return 2 * Paint.s; }
 
+    /** Whether Lunar draws one of its options in one of our rows now. */
+    static boolean lunarUnits() { return lunarUnits; }
+
     static Object window() { return window; }
 
     static Object content() { return Lunar.get(window, WINDOW_CONTENT); }
@@ -55,9 +58,10 @@ public final class ModsWindow {
                 view = Minecraft.getMinecraft().currentScreen;
                 if (shown != window) open(shown);
                 Turns.frame(ModsWindow::turn);
-                float s = Paint.s;
-                // Lunar only passes on clicks that fall inside these bounds.
                 boolean full = own == SHADERS && ShadersPage.full();
+                Paint.roomy(!full);
+                // Lunar only passes on clicks that fall inside these bounds, so they need the scale the window is drawn with.
+                float s = Paint.s;
                 Lunar.set(window, "x", full ? 0f : Paint.x(168) / unit);
                 Lunar.set(window, "y", full ? 0f : Paint.y(73) / unit);
                 Lunar.set(window, "width", full ? Paint.windowWidth() / unit : 1104 * s / unit);
@@ -81,6 +85,7 @@ public final class ModsWindow {
                 else OptionsPage.draw(window, content(), matrix);
                 Page.drawTip();
             } finally {
+                Paint.roomy(false);
                 Paint.close();
                 MenuText.useScale(unit);
             }
@@ -128,12 +133,14 @@ public final class ModsWindow {
 
     private static boolean guarded(Reaction reaction) {
         if (LunarButtons.failed()) return false;
+        // Clicks are looked up at the scale the window was drawn with.
+        Paint.roomy(!(own == SHADERS && ShadersPage.full()));
         try { return reaction.happens(); }
         catch (RuntimeException | LinkageError error) {
             // One misbehaving option should not take the whole style down with it.
             ATWRebrand.log("Mods window action failed: " + error);
             return false;
-        }
+        } finally { Paint.roomy(false); }
     }
 
     private static int tab() {
@@ -161,12 +168,13 @@ public final class ModsWindow {
         Paint.rect(left, top, width, height, 0xFF252526);
         Paint.end();
         // Level with the tabs beside it, raised edge included.
-        float room = Wordmark.together("ATW CLIENT", 244 * s);
-        Wordmark.draw("ATW CLIENT", Paint.x(LEFT) + room / 2, Paint.y(124.5f) - Wordmark.height("ATW CLIENT", room) / 2, room);
+        float room = 240 * s;
+        Wordmark.draw("ATW CLIENT", Paint.x(LEFT) + Wordmark.width("ATW CLIENT", room) / 2f, Paint.y(124.5f) - Wordmark.height("ATW CLIENT", room) / 2, room);
         int tab = tab();
+        float letters = Type.together(Type.BAR, 90 * s, TABS);
         for (int i = 0; i < TABS.length; i++) {
             int chosen = i;
-            Page.button(TABS[i], 447 + 123 * i, 98, 113, 50, Surface.Size.NORMAL, 21, i == tab, TABS[i], button -> choose(chosen));
+            Page.lettered(TABS[i], 447 + 123 * i, 98, 113, 50, Surface.Size.NORMAL, letters, i == tab, TABS[i], button -> choose(chosen));
         }
         boolean close = Page.area(1204, 101.5f, 43, 43, button -> close());
         Surface.iconButton(Icon.X, Paint.x(1204), Paint.y(101.5f), 43 * s, 43 * s, 20, Icon.X, close);
@@ -302,6 +310,7 @@ public final class ModsWindow {
 
     /** Runs Lunar's own drawing in a grid that follows the design's scale instead of the GUI's. */
     static void inLunarUnits(Runnable drawing) {
+        if (Paint.dry()) return;
         GlStateManager.pushMatrix();
         GlStateManager.scale(cell(), cell(), 1);
         GlStateManager.enableAlpha();

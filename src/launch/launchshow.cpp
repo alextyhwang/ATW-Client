@@ -90,7 +90,17 @@ const char* const* letter(char c) {
 }
 
 constexpr int kRows = 10, kSquares = 61;    // of "ATW CLIENT"
-constexpr float kGaps = 10.5f, kWord = 3.5f;
+
+// The one spacing of the mark, as in Wordmark.java: it is only ever scaled as a whole.
+int markGap(int cell) { return qRound(cell * 4 / 3.f); }
+int markWord(int cell) { return qRound(cell * 14 / 3.f); }
+int markWidth(int cell) { return kSquares * cell + 7 * markGap(cell) + markWord(cell); }
+int markCell(float width) {
+    int cell = 1;
+    while (markWidth(cell + 1) <= width)
+        ++cell;
+    return cell;
+}
 
 const QColor kOutline(0x15, 0x16, 0x1D), kWhiteEdge(0x6B, 0x73, 0x84), kPlain(0xE7, 0xED, 0xF9), kPlainEdge(0x32, 0x32, 0x3A);
 
@@ -308,12 +318,10 @@ QVector<LaunchShow::Block> LaunchShow::lay(const char* text, float x, float y, f
     return blocks;
 }
 
-// As Wordmark.java places it: whole-pixel squares, the gaps take up the rest.
+// As Wordmark.java places it.
 QVector<LaunchShow::Block> LaunchShow::title(float centerX, float top, float width) {
-    const float across = std::round(width);
-    const int cell = std::max(1, int(across / (kSquares + 1.45f * kGaps) + .25f));
-    const float gap = (across - kSquares * cell) / kGaps;
-    return lay("ATW CLIENT", std::round(centerX - across / 2), std::round(top), cell, gap, kWord * gap);
+    const int cell = markCell(width);
+    return lay("ATW CLIENT", std::round(centerX - markWidth(cell) / 2.f), std::round(top), cell, markGap(cell), markWord(cell));
 }
 
 LaunchShow::Art LaunchShow::paintArt(const QString& gameVersion, QSize size, float titleWidth, float s) {
@@ -334,11 +342,10 @@ LaunchShow::Art LaunchShow::paintArt(const QString& gameVersion, QSize size, flo
     art.loading = cover(Scenes::file(gameVersion, Scenes::Kind::Loading));
 
     // The finished title with its soft shadow, as Wordmark.java bakes it.
-    const float width = std::round(titleWidth);
-    const int margin = int(std::ceil(30 * s)), cell = std::max(1, int(width / (kSquares + 1.45f * kGaps) + .25f));
+    const int margin = int(std::ceil(30 * s)), cell = markCell(titleWidth), width = markWidth(cell);
     const int depth = qRound(cell * 2.25f), line = std::max(1, qRound(cell / 2.f)), tall = kRows * cell;
-    const QVector<Block> blocks = title(margin + width / 2, margin, width);
-    const QSize box(int(width) + 2 * margin, tall + depth + 2 * margin);
+    const QVector<Block> blocks = title(margin + width / 2.f, margin, titleWidth);
+    const QSize box(width + 2 * margin, tall + depth + 2 * margin);
     QImage shadow(box, QImage::Format_ARGB32_Premultiplied);
     shadow.fill(Qt::transparent);
     auto square = [](const Block& b, int c) { return QRect(qRound(b.x), qRound(b.y), c, c); };
@@ -902,7 +909,7 @@ void LaunchShow::paintBlocks(QPainter& painter, double t) {
     }
     if (landed > 0 && !art.title.isNull()) {
         painter.setOpacity(landed);
-        painter.drawImage(QPointF(std::round(middle - std::round(400 * s) / 2) - art.margin, std::round(up + 307 * s) - art.margin), art.title);
+        painter.drawImage(QPointF(std::round(middle - markWidth(markCell(400 * s)) / 2.f) - art.margin, std::round(up + 307 * s) - art.margin), art.title);
         painter.setOpacity(1);
     }
 }

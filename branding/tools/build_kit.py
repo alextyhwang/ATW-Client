@@ -3,20 +3,18 @@
 Sources (never edited by this script):
   res/branding/atw.svg          app icon (dark raised tile, ATW lettering, blue bar)
   res/ui/window/label-atw.svg   outlined Figma "ATW" lettering
-  res/fonts/Minecraft.ttf       pixel face used for "CLIENT" and UI text
+  res/fonts/Minecraft.ttf       pixel face used for UI text
+  Wordmark.java in ATW Rebrand  the letters and spacing of ATW CLIENT
 
-Needs Python 3 with Pillow and fontTools, plus ImageMagick 7 (`magick`) on PATH.
+Needs Python 3 with Pillow, plus ImageMagick 7 (`magick`) on PATH.
 Run from anywhere:  python branding/tools/build_kit.py
 """
 from pathlib import Path
 import io
 import json
+import re
 import subprocess
 
-from fontTools.pens.boundsPen import BoundsPen
-from fontTools.pens.svgPathPen import SVGPathPen
-from fontTools.pens.transformPen import TransformPen
-from fontTools.ttLib import TTFont
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -44,30 +42,6 @@ def rasterize(svg: str, width: int) -> Image.Image:
     return image
 
 
-def text_path(text: str, cap_height: float, x: float, baseline: float,
-              tracking: float = 0.0) -> tuple[str, float]:
-    """Outline `text` from Minecraft.ttf; `tracking` is extra space per letter in em.
-    Returns (path data, drawn width)."""
-    font = TTFont(RES / "fonts/Minecraft.ttf")
-    glyphs, cmap = font.getGlyphSet(), font.getBestCmap()
-    bounds = BoundsPen(glyphs)
-    glyphs[cmap[ord("H")]].draw(bounds)  # cap height comes from "H"
-    scale = cap_height / bounds.bounds[3]
-    pen = SVGPathPen(glyphs)
-    cursor = 0.0
-    extra = tracking * font["head"].unitsPerEm
-    for ch in text:
-        glyph = glyphs[cmap[ord(ch)]]
-        glyph.draw(TransformPen(pen, (scale, 0, 0, -scale, x + cursor * scale, baseline)))
-        cursor += glyph.width + extra
-    # Drop the trailing side bearing so the wordmark's right edge is the last stroke.
-    last = glyphs[cmap[ord(text[-1])]]
-    lb = BoundsPen(glyphs)
-    last.draw(lb)
-    advance = (cursor - extra - last.width + lb.bounds[2]) * scale
-    return pen.getCommands(), advance
-
-
 def atw_group(x: float, y: float, height: float, fill: str) -> str:
     s = height / ATW_H
     return (f'<g transform="translate({x:.3f} {y:.3f}) scale({s:.5f}) '
@@ -86,19 +60,41 @@ def mark_svg(fill: str) -> str:
               f'height="{bar_h}" rx="3.6" fill="{C["accent"]}"/></svg>\n')
 
 
-def wordmark_svg(fill: str, secondary: str) -> str:
-    """ATW CLIENT on one line: heavy ATW, then a smaller, letter-spaced CLIENT
-    sitting on the same baseline in the secondary colour."""
-    h = ATW_H
-    pad = 6
-    gap = h * 0.26
-    client_cap = h * 0.36
-    baseline = pad + h
-    path, advance = text_path("CLIENT", client_cap, pad + ATW_W + gap, baseline, tracking=0.12)
-    width = ATW_W + gap + advance + 2 * pad
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width:.2f} {h + 2*pad:.2f}">'
-            + atw_group(pad, pad, h, fill)
-            + f'<path d="{path}" fill="{secondary}"/></svg>\n')
+def wordmark_svg(raised: bool) -> str:
+    """ATW CLIENT as the game's menus draw it: the letters, their spacing and their edge come from
+    the Rebrand mod's Wordmark.java. It is only ever scaled as a whole. raised is the menus' look
+    for dark backgrounds; the flat one is for light ones."""
+    source = (ROOT / "weave-mods/atw-rebrand/src/main/java/com/atw/rebrand/skin/Wordmark.java").read_text(encoding="utf-8")
+    shapes = {name: re.findall(r'"([#.]+)"', rows)
+              for name, rows in re.findall(r"LETTERS\.put\('(\w)', new String\[\]\{(.*?)\}\)", source)}
+    cell, gap, word, pad = 12, 16, 56, 6  # 4/3 of a cell between letters, 14/3 between words
+    faces, x = {"atw": [], "client": []}, pad
+    for name, letters in (("atw", "ATW"), ("client", "CLIENT")):
+        for letter in letters:
+            for y, row in enumerate(shapes[letter]):
+                for run in re.finditer("#+", row):
+                    faces[name].append((x + run.start() * cell, pad + y * cell, len(run[0]) * cell, cell))
+            x += len(shapes[letter][0]) * cell + gap
+        x += word - gap
+    width, depth, line = x - word + pad, 27, 6
+    height = 10 * cell + 2 * pad + (depth if raised else 0)
+
+    def path(name, grow=0, down=0):
+        return "".join(f"M{x - grow} {y - grow}h{w + 2 * grow}v{h + down + 2 * grow}h{-w - 2 * grow}z" for x, y, w, h in faces[name])
+
+    out = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}">'
+    if not raised:
+        return out + f'<path d="{path("atw")}" fill="{C["accent"]}"/><path d="{path("client")}" fill="{C["frame"]}"/></svg>\n'
+    looks = {"atw": ("#94B9FF", "#6592EB", C["accent"], "#3F598C"), "client": ("#FFFFFF", "#F1F4FA", "#C6CEDD", "#6B7384")}
+    out += "<defs>" + "".join(
+        f'<linearGradient id="{name}" gradientUnits="userSpaceOnUse" x1="0" y1="{pad}" x2="0" y2="{pad + 10 * cell}">'
+        f'<stop offset="0" stop-color="{top}"/><stop offset=".55" stop-color="{middle}"/><stop offset="1" stop-color="{bottom}"/></linearGradient>'
+        for name, (top, middle, bottom, _) in looks.items()) + "</defs>"
+    for name in looks:
+        out += f'<path d="{path(name, line, depth)}" fill="#15161D"/>'
+    for name, look in looks.items():
+        out += f'<path d="{path(name, 0, depth)}" fill="{look[3]}"/><path d="{path(name)}" fill="url(#{name})"/>'
+    return out + "</svg>\n"
 
 
 def write(path: Path, data):
@@ -130,7 +126,7 @@ def banner(size: tuple[int, int], tagline: str, background: Path | None) -> Imag
         shade = Image.new("RGBA", size, C["frame"] + "C7")  # 78% frame colour over the scene
         canvas = Image.alpha_composite(bg, shade)
     icon = rasterize((RES / "branding/atw.svg").read_text(), round(h * 0.52))
-    word = rasterize(wordmark_svg(C["white"], C["value"]), round(w * 0.40))
+    word = rasterize(wordmark_svg(True), round(w * 0.40))
     line = pixel_text(tagline, round(h * 0.052), C["value"])
     block_w = icon.width + round(h * 0.07) + max(word.width, line.width)
     x0 = (w - block_w) // 2
@@ -166,9 +162,8 @@ def main():
         write(KIT / f"logo/png/atw-icon-{size}.png", rasterize(icon_svg, size))
 
     # "light" artwork is for dark backgrounds; "dark" artwork is for light ones.
-    for variant, fill, secondary in (("light", C["white"], C["value"]),
-                                     ("dark", C["frame"], C["tab-inactive"])):
-        mark, word = mark_svg(fill), wordmark_svg(fill, secondary)
+    for variant, fill in (("light", C["white"]), ("dark", C["frame"])):
+        mark, word = mark_svg(fill), wordmark_svg(variant == "light")
         write(KIT / f"logo/atw-mark-{variant}.svg", mark)
         write(KIT / f"logo/atw-wordmark-{variant}.svg", word)
         write(KIT / f"logo/png/atw-mark-{variant}-512.png", rasterize(mark, 512))
