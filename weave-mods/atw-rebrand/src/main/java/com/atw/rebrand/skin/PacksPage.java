@@ -24,7 +24,7 @@ import org.lwjgl.opengl.Display;
  * screen. Loading packs takes the game a moment, so choices wait until Apply or until the page is left.
  */
 public final class PacksPage {
-    private static final float LEFT = ModsWindow.LEFT, WIDTH = ModsWindow.WIDTH, RIGHT = LEFT + WIDTH, LIST = 256, VIEW = 378;
+    private static final float LEFT = ModsWindow.LEFT, WIDTH = ModsWindow.WIDTH, RIGHT = LEFT + WIDTH, LIST = ModsWindow.LIST, VIEW = ModsWindow.VIEW;
     private static final float ROW = 66, STEP = 72, HEADING = 38, ICON = 48;
     private static final int CARD = 0xFF313135, OVER = 0xFF3C3C41, WARNING = 0xFFE8B65C, FAINT = 0xFF96979F;
     /** Minecraft's number for the Resource Packs button in its options. */
@@ -149,29 +149,29 @@ public final class PacksPage {
     private static float height(Row row) { return row.pack() ? STEP : row.kind.equals("header") ? HEADING : 48; }
 
     private static void bar(State state) {
-        Page.rect(LEFT, ModsWindow.TOP, WIDTH, 70, 0xFF1B1B1E);
+        Page.rect(LEFT, ModsWindow.TOP, WIDTH, ModsWindow.BAR, 0xFF1B1B1E);
         boolean waiting = state != null && !LINK.failed() && changed(state);
         ModsWindow.searchIcon(207);
         // A click anywhere else on the page ends typing.
-        Page.area(LEFT, ModsWindow.TOP, WIDTH, ModsWindow.BOTTOM - ModsWindow.TOP, button -> search.focus(false));
-        Page.area(201, 180, 330, 50, button -> search.focus(true));
-        if (search.text().isEmpty() && !search.focused()) Page.text(state == null ? "Search" : state.hint(), 241, 194, 21, 0xFFACACB7);
-        else search.draw(241, 194, 280, 21, false);
+        Page.area(LEFT, ModsWindow.TOP, WIDTH, ModsWindow.END - ModsWindow.TOP, button -> search.focus(false));
+        Page.area(201, ModsWindow.TOP, 330, ModsWindow.BAR, button -> search.focus(true));
+        if (search.text().isEmpty() && !search.focused()) Page.text(state == null ? "Search" : state.hint(), 241, ModsWindow.TOP + 12.5f, 21, 0xFFACACB7);
+        else search.draw(241, ModsWindow.TOP + 12.5f, 280, 21, false);
 
-        Page.small("Open folder", RIGHT - 14 - 146, 183, 146, false, "packs.folder", button -> openFolder(repository().getDirResourcepacks()));
+        Page.button("Open folder", RIGHT - 7 - 146, ModsWindow.TOP + 7, 146, 34, Surface.Size.SMALL, 19, false, "packs.folder", button -> openFolder(repository().getDirResourcepacks()));
         String note = applying > 0 ? "Loading your packs..." : waiting ? "" : state == null ? "Looking for packs..." : state.status();
-        if (waiting || applying > 0) button("Apply", RIGHT - 14 - 146 - 12 - 100, 183, 100, applying == 0 && !state.busy(), () -> applying = 1);
-        float end = RIGHT - 14 - 146 - 18 - (waiting || applying > 0 ? 112 : 0);
+        if (waiting || applying > 0) button("Apply", RIGHT - 7 - 146 - 10 - 100, ModsWindow.TOP + 7, 100, applying == 0 && !state.busy(), () -> applying = 1);
+        float end = RIGHT - 7 - 146 - 18 - (waiting || applying > 0 ? 112 : 0);
         if (!note.isEmpty() && !LINK.failed()) {
             note = Page.fit(note, 18, end - 560);
-            Page.text(note, end - Page.width(note, 18), 197, 18, Surface.QUIET);
+            Page.text(note, end - Page.width(note, 18), ModsWindow.TOP + 15, 18, Surface.QUIET);
         }
     }
 
     private static void button(String label, float x, float y, float width, boolean enabled, Runnable action) {
-        if (enabled) { Page.small(label, x, y, width, true, "packs." + label, button -> action.run()); return; }
-        Surface.raised(Paint.x(x), Paint.y(y), width * Paint.s, 43 * Paint.s, Surface.Size.SMALL, null, 0, false, false);
-        Surface.label(label, Paint.x(x), Paint.y(y), width * Paint.s, 43 * Paint.s, 19, 0.62f, false);
+        if (enabled) { Page.button(label, x, y, width, 34, Surface.Size.SMALL, 19, true, "packs." + label, button -> action.run()); return; }
+        Surface.raised(Paint.x(x), Paint.y(y), width * Paint.s, 34 * Paint.s, Surface.Size.SMALL, null, 0, false, false);
+        Surface.label(label, Paint.x(x), Paint.y(y), width * Paint.s, 34 * Paint.s, 19, 0.62f, false);
     }
 
     /** Shows a folder in the system's file window. */

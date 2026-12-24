@@ -34,8 +34,8 @@ final class ProfilesPage {
     static void draw(Object window, Object matrix) {
         Map<Object, Object> all = Lunar.get(window, WINDOW_PROFILES);
         int count = all.size();
-        SCROLL.measure((count + (count < MOST ? 1 : 0)) * 89 - 12, 464);
-        Page.clip(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, 464);
+        SCROLL.measure((count + (count < MOST ? 1 : 0)) * 89 - 12, ModsWindow.END - ModsWindow.TOP);
+        Page.clip(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.END - ModsWindow.TOP);
         int index = 0;
         for (Map.Entry<Object, Object> entry : ModsWindow.list(all.entrySet()).stream().map(e -> (Map.Entry<Object, Object>) e).toList()) {
             row(window, matrix, entry.getKey(), entry.getValue(), index, ModsWindow.TOP + 89 * index - SCROLL.at());
@@ -51,11 +51,11 @@ final class ProfilesPage {
             Page.text("New profile from these settings", 269, y + 26.3f, 22, hovered ? Surface.LIT : Surface.QUIET);
         }
         Page.unclip();
-        SCROLL.bar(1256, ModsWindow.TOP, 464);
+        SCROLL.bar(1256, ModsWindow.TOP, ModsWindow.END - ModsWindow.TOP);
     }
 
     private static void row(Object window, Object matrix, Object profile, Object component, int index, float y) {
-        if (y > 634 || y + 77 < ModsWindow.TOP) return;
+        if (y > ModsWindow.END || y + 77 < ModsWindow.TOP) return;
         boolean active = Lunar.<Boolean>call(profile, "isActive"), hovered = Page.over(ModsWindow.LEFT, y, ModsWindow.WIDTH, 77);
         Page.rect(ModsWindow.LEFT, y, ModsWindow.WIDTH, 77, 0xFF343435);
         icon(profile, index, 213, y + 19.5f, 38, matrix);

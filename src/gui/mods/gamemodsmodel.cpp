@@ -84,7 +84,7 @@ ModTexts::Text GameModsModel::text(int row) const {
     if (!text.name.isEmpty())
         return text;
     const QString own = GameMods::description(folder, mod.file);
-    return {mod.name, QStringLiteral("Added by you"), {{QStringLiteral("What it does"), own.isEmpty() ? QStringLiteral("Its author wrote no description.") : own}}, {}};
+    return {mod.name, QStringLiteral("Added by you"), {{QString(), own.isEmpty() ? QStringLiteral("Its author wrote no description.") : own}}};
 }
 
 bool GameModsModel::setData(const QModelIndex& index, const QVariant& value, int role) {

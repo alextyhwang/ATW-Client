@@ -10,7 +10,7 @@ import org.lwjgl.opengl.Display;
 
 /** Shader looks as large pictures, Off first. A click opens one over the whole window ({@link ShaderPreview}); from there it is used or tried. */
 public final class ShadersPage {
-    private static final float LEFT = ModsWindow.LEFT, WIDTH = ModsWindow.WIDTH, RIGHT = LEFT + WIDTH, LIST = 256, END = ModsWindow.DEEP;
+    private static final float LEFT = ModsWindow.LEFT, WIDTH = ModsWindow.WIDTH, RIGHT = LEFT + WIDTH, LIST = ModsWindow.LIST, END = ModsWindow.END;
     private static final float GAP = 14, WIDE = (WIDTH - GAP) / 2, HIGH = 221, ROW = 46, STEP = 52, OFFER = 58;
     private static final int CARD = 0xFF313135, OVER = 0xFF3C3C41;
 
@@ -93,21 +93,21 @@ public final class ShadersPage {
     }
 
     private static void bar(State state, String loading) {
-        Page.rect(LEFT, ModsWindow.TOP, WIDTH, 70, 0xFF1B1B1E);
-        float right = RIGHT - 14;
+        Page.rect(LEFT, ModsWindow.TOP, WIDTH, ModsWindow.BAR, 0xFF1B1B1E);
+        float right = RIGHT - 7;
         if (Shaders.ENGINE.present()) {
             right -= 132;
-            Page.small("All settings", right, 183, 132, false, "shaders.settings", button -> settings());
+            Page.button("All settings", right, ModsWindow.TOP + 7, 132, 34, Surface.Size.SMALL, 19, false, "shaders.settings", button -> settings());
             right -= 12 + 132;
-            Page.small("Open folder", right, 183, 132, false, "shaders.folder", button -> { if (state != null) PacksPage.openFolder(new java.io.File(state.folder())); });
+            Page.button("Open folder", right, ModsWindow.TOP + 7, 132, 34, Surface.Size.SMALL, 19, false, "shaders.folder", button -> { if (state != null) PacksPage.openFolder(new java.io.File(state.folder())); });
         }
         if (state != null && state.levels()) {
             right -= 14 + 270;
-            Page.segments(new String[]{"Low", "Medium", "High"}, Math.max(0, state.level()), right, 183, 270, 43, 18, !Shaders.busy(), LEVELS, choice -> Shaders.LINK.level(choice));
+            Page.segments(new String[]{"Low", "Medium", "High"}, Math.max(0, state.level()), right, ModsWindow.TOP + 7, 270, 34, 18, !Shaders.busy(), LEVELS, choice -> Shaders.LINK.level(choice));
         }
         String words = !loading.isEmpty() ? loading : state == null ? Shaders.ENGINE.present() && !Shaders.LINK.failed() ? "Looking for looks..." : "" : state.status();
         List<String> lines = Page.wrap(words, 18, right - LEFT - 14 - 20);
-        for (int i = 0; i < Math.min(2, lines.size()); i++) Page.text(lines.get(i), LEFT + 14, (lines.size() == 1 ? 197 : 186) + 23 * i, 18, Surface.QUIET);
+        for (int i = 0; i < Math.min(2, lines.size()); i++) Page.text(lines.get(i), LEFT + 14, ModsWindow.TOP + (lines.size() == 1 ? 15 : 5) + 20 * i, 18, Surface.QUIET);
     }
 
     private static void offer(ShaderLink.Offer offer) {

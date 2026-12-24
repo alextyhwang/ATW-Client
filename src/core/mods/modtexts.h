@@ -12,17 +12,13 @@
 namespace ModTexts {
 
 struct Part {
-    QString head, text;
-};
-
-struct Picture {
-    QString file, words;    // a file that is there
+    QString head, text;     // the first has no head
 };
 
 struct Text {
     QString name, line;     // both empty when there are no words for this mod
     QList<Part> parts;
-    QList<Picture> pictures;
+    QString picture;        // a file that is there, or empty
 };
 
 enum class Group { Atw, Fabric };

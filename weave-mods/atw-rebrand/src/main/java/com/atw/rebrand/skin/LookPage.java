@@ -22,7 +22,7 @@ import org.lwjgl.input.Mouse;
  * the buttons that say Wear or Take off are the only ones that change the account.
  */
 final class LookPage {
-    private static final float LEFT = ModsWindow.LEFT, TOP = ModsWindow.TOP, BOTTOM = ModsWindow.DEEP, PREVIEW = 330, X = 543, RIGHT = 1247, WIDTH = RIGHT - X;
+    private static final float LEFT = ModsWindow.LEFT, TOP = ModsWindow.TOP, BOTTOM = ModsWindow.END, PREVIEW = 330, X = 543, RIGHT = 1247, WIDTH = RIGHT - X;
     private static final float GRID = 226, VIEW = BOTTOM - GRID, GAP = 12, STATUS = 54;
     /** Rows that fill the list exactly: skins are taller than capes, and there are fewer of them. */
     private static final int COLUMNS = 5, SKIN_ROWS = 2, CAPE_ROWS = 3;

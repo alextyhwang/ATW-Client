@@ -19,7 +19,7 @@ final class ModsPage {
     private static final Set<String> PLAYERS = ids("level_head nametag 3d_skins nick_hider team_view tab chat mumble_link hypixel_mod hypixel_bedwars quickplay horse_stats freelook speclook snaplook auto_text_hotkey auto_text_actions locator_bar tier_tagger");
     private static final Set<String> WORLD = ids("minimap time_changer coordinates weather_changer waypoints block_outline chunk_borders color_saturation fog fov lighting motion_blur particle_changer "
             + "sound_changer item_physics 2d_items glint_colorizer shulker_preview tooltip_preview worldedit_cui zoom day_counter direction_hud skyblock screenshot custom_skies mob_size waila light_overlay markers");
-    private static final float HEADING = 38, HEIGHT = ModCard.HEIGHT, STEP = 125;
+    private static final float HEADING = 38, HEIGHT = ModCard.HEIGHT, STEP = ModCard.STEP;
     private static final Scroll SCROLL = new Scroll();
     private static TextBox search = new TextBox();
     private static int filter;
@@ -38,10 +38,7 @@ final class ModsPage {
 
         abstract void turn(boolean on);
 
-        /** settings goes straight to them, past the words. */
-        abstract void open(boolean settings);
-
-        boolean settings() { return true; }
+        abstract void open();
 
         boolean switchable() { return true; }
 
@@ -61,9 +58,7 @@ final class ModsPage {
 
             void turn(boolean on) { mod.flipAll(); }
 
-            void open(boolean settings) { OptionRows.open(mod.name, id, note(), about, OptionRows.own(mod), settings); }
-
-            boolean settings() { return !mod.rows.isEmpty(); }
+            void open() { OptionRows.open(this::on, switchable() ? this::turn : null, mod.name, id, note(), about, OptionRows.own(mod)); }
 
             boolean switchable() { return !mod.rows.isEmpty(); }
 
@@ -87,13 +82,10 @@ final class ModsPage {
 
             void turn(boolean on) { mod.turn(on); }
 
-            void open(boolean settings) {
-                if (settings && mod.open()) return;
-                List<OptionRows.Row> rows = settings() ? List.of(OptionRows.press("Its own settings page", settings ? "It did not open" : "Open", () -> mod.open())) : List.of();
-                OptionRows.open(mod.name, id, (note().isEmpty() ? "" : note() + "   ") + (mod.version.isEmpty() ? "" : "Version " + mod.version), about, rows, false);
+            void open() {
+                List<OptionRows.Row> rows = mod.running && mod.hasSettings() ? List.of(OptionRows.press("Its own settings page", "Open", () -> mod.open())) : List.of();
+                OptionRows.open(this::on, this::turn, mod.name, id, note(), about, rows);
             }
-
-            boolean settings() { return mod.running && mod.hasSettings(); }
 
             String note() { return mod.waits() ? "After a restart" : ""; }
 
@@ -114,7 +106,7 @@ final class ModsPage {
 
             void turn(boolean on) { mod.turn(on); }
 
-            void open(boolean settings) { OptionRows.open(mod, this.id, note(), about, settings); }
+            void open() { OptionRows.open(this::on, switchable() ? this::turn : null, mod, this.id, note(), about); }
 
             boolean switchable() { return mod.switchable(); }
 
@@ -173,24 +165,18 @@ final class ModsPage {
         return true;
     }
 
-    static int enabled() {
-        collect();
-        int count = 0;
-        for (List<Card> list : List.of(OWN, YOURS, LUNAR)) for (Card card : list) if (card.on()) count++;
-        return count;
-    }
-
     static void draw() {
         ShaderPictures.frame();
         if (OptionRows.shown()) { OptionRows.draw(); return; }
         collect();
-        Page.area(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.BOTTOM - ModsWindow.TOP, button -> search.focus(false));
-        Page.rect(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, 70, 0xFF1B1B1E);
+        Page.area(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.END - ModsWindow.TOP, button -> search.focus(false));
+        Page.rect(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.BAR, 0xFF1B1B1E);
         ModsWindow.searchIcon(207);
-        Page.area(201, 180, 250, 50, button -> search.focus(true));
-        if (search.text().isEmpty() && !search.focused()) Page.text("Search mods...", 241, 194, 21, 0xFFACACB7);
-        else search.draw(241, 194, 200, 21, false);
-        Page.filters(FILTERS, filter, 1233, chosen -> { filter = chosen; SCROLL.reset(); Sounds.play("click"); });
+        Page.area(201, ModsWindow.TOP, 250, ModsWindow.BAR, button -> search.focus(true));
+        if (search.text().isEmpty() && !search.focused()) Page.text("Search mods...", 241, ModsWindow.TOP + 12.5f, 21, 0xFFACACB7);
+        else search.draw(241, ModsWindow.TOP + 12.5f, 200, 21, false);
+        Page.icon(Icon.MOVE, 1199, ModsWindow.TOP + 3, 42, 20, "Move what is on your screen", button -> { Sounds.play("click"); com.atw.modern.link.Bridge.openLunar(); });
+        Page.filters(FILTERS, filter, 1187, chosen -> { filter = chosen; SCROLL.reset(); Sounds.play("click"); });
 
         String wanted = search.text().trim().toLowerCase(Locale.ROOT);
         List<String> names = new ArrayList<>();
@@ -206,28 +192,28 @@ final class ModsPage {
         boolean headed = lists.size() > 1;
         float total = 0;
         for (List<Card> list : lists) total += (headed ? HEADING : 0) + (list.size() + 2) / 3 * STEP;
-        SCROLL.measure(total - 6, 378);
+        SCROLL.measure(total - 6, ModsWindow.VIEW);
         // Room for a card that grows.
-        Page.clip(ModsWindow.LEFT - 5, 251, ModsWindow.WIDTH + 10, 388);
-        float y = 256 - SCROLL.at();
+        Page.clip(ModsWindow.LEFT - 5, ModsWindow.LIST - 5, ModsWindow.WIDTH + 10, ModsWindow.VIEW + 10);
+        float y = ModsWindow.LIST - SCROLL.at();
         for (int i = 0; i < lists.size(); i++) {
             if (headed) {
-                if (y > 200 && y < 634) OptionRows.heading(names.get(i), ModsWindow.LEFT, y);
+                if (y > 200 && y < ModsWindow.END) OptionRows.heading(names.get(i), ModsWindow.LEFT, y);
                 y += HEADING;
             }
             List<Card> list = lists.get(i);
             for (int n = 0; n < list.size(); n++) {
                 float top = y + STEP * (n / 3);
-                if (top <= 634 && top + HEIGHT + 4 >= 256) card(list.get(n), ModsWindow.LEFT + 355 * (n % 3), top);
+                if (top <= ModsWindow.END && top + HEIGHT + 4 >= ModsWindow.LIST) card(list.get(n), ModsWindow.LEFT + 355 * (n % 3), top);
             }
             y += (list.size() + 2) / 3 * STEP;
         }
         Page.unclip();
-        SCROLL.bar(1256, 256, 378);
+        SCROLL.bar(1256, ModsWindow.LIST, ModsWindow.VIEW);
         if (lists.isEmpty()) {
             Page.text("No matching mods", 720 - Page.width("No matching mods", 24) / 2, 372, 24, Surface.TEXT);
             Page.small("Clear filters", 654, 420, 132, false, "Clear filters", button -> { filter = 0; search.clear(); });
-        } else if (LUNAR.isEmpty() && filter == 0 && wanted.isEmpty()) Page.text("Loading Lunar's mods...", ModsWindow.LEFT + 140, 675, 17, Surface.QUIET);
+        } else if (LUNAR.isEmpty() && filter == 0 && wanted.isEmpty()) Page.text("Loading Lunar's mods...", ModsWindow.LEFT + 2, ModsWindow.END - 22, 17, Surface.QUIET);
     }
 
     private static boolean matches(Card card, String wanted) {
@@ -241,7 +227,7 @@ final class ModsPage {
         Page.area(x, y, ModCard.WIDTH, HEIGHT, button -> {
             Sounds.play("click");
             if (card.switchable() && ModCard.overSwitch(x, y, HEIGHT, false)) card.turn(!on);
-            else card.open(card.settings() && ModCard.overGear(x, y, false));
+            else card.open();
         });
         ModCard face = card.face;
         face.icon = card.id;
@@ -251,7 +237,6 @@ final class ModsPage {
         face.warns = card.warns();
         face.on = on;
         face.switchable = card.switchable();
-        face.settings = card.settings();
         face.key = card;
         face.toggle = face;
         face.draw(x, y, HEIGHT, false, true, inside);

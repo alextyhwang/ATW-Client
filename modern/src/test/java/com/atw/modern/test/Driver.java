@@ -398,12 +398,11 @@ public final class Driver implements Runnable {
             }
             case "options": {
                 // The page of one of our mods, with the Mods page open.
-                Pages.mod(with, false);
+                Pages.mod(with);
                 for (var mod : com.atw.modern.ModList.ALL) if (mod.name.equals(with)) for (var row : mod.rows) say("option " + row.name + " = " + row.get.get());
                 break;
             }
-            case "mod": say("mod " + with + " " + Pages.mod(with, false)); break;
-            case "modsettings": say("mod " + with + " " + Pages.mod(with, true)); break;
+            case "mod": say("mod " + with + " " + Pages.mod(with)); break;
             case "words": say("words " + Pages.words()); break;
             case "modlist": say("modlist " + Pages.list()); break;
             case "lunarmod": {

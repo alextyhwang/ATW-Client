@@ -159,6 +159,8 @@ def main():
         (out / "lib/jna/libjnidispatch.so").write_bytes(zipfile.ZipFile(jna).read("com/sun/jna/linux-x86-64/libjnidispatch.so"))
         for folder in ("branding", "agents (DON'T TOUCH)", "libs (DON'T TOUCH)"):
             tree(base / folder, out / folder)
+        # The base may be older than the pictures of the menus: what the build collected (CMakeLists.txt, res/menu) goes on top.
+        tree(options.programs / "branding", out / "branding")
         copy(HERE.parent / "res/branding/accents/blue.png", out / "branding/atw.png")
         copy(base / "minecraft.ico", out / "minecraft.ico")
         settings(base, out)

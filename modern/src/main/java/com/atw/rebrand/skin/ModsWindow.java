@@ -14,7 +14,9 @@ import net.minecraft.client.gui.screens.Screen;
  * things on screen are left to Lunar's own editor.
  */
 public final class ModsWindow extends AtwScreen {
-    static final float LEFT = 193, WIDTH = 1054, TOP = 170, BOTTOM = 634, DEEP = 713;
+    static final float LEFT = 193, WIDTH = 1054, TOP = 170, END = 713,
+            /** The dark bar at the top of a page, and the list below it. */
+            BAR = 48, LIST = TOP + BAR + 12, VIEW = END - LIST;
     private static final String[] TABS = {"Mods", "Settings", "Packs", "Shaders", "Skin", "Profiles"};
     static final int MODS = 0, SETTINGS = 1, PACKS = 2, SHADERS = 3, SKIN = 4, PROFILES = 5;
     private int tab;
@@ -87,7 +89,6 @@ public final class ModsWindow extends AtwScreen {
             else if (tab == SKIN) LookPage.draw();
             else if (tab == MODS) ModsPage.draw();
             else SettingsPage.draw();
-            if (tab == MODS || tab == SETTINGS) footer();
             Page.drawTip();
         } finally { Paint.close(); }
     }
@@ -99,7 +100,9 @@ public final class ModsWindow extends AtwScreen {
         Paint.rect(left, top + height, width, 8 * s, 0xFF151519);
         Paint.rect(left, top, width, height, 0xFF252526);
         Paint.end();
-        Wordmark.draw("ATW CLIENT", Paint.x(308), Paint.y(124.5f) - Wordmark.height("ATW CLIENT", 230 * s) / 2, 230 * s);
+        // Level with the tabs beside it, raised edge included.
+        float room = Wordmark.together("ATW CLIENT", 244 * s);
+        Wordmark.draw("ATW CLIENT", Paint.x(LEFT) + room / 2, Paint.y(124.5f) - Wordmark.height("ATW CLIENT", room) / 2, room);
         for (int i = 0; i < TABS.length; i++) {
             int chosen = i;
             Page.button(TABS[i], 447 + 123 * i, 98, 113, 50, Surface.Size.NORMAL, 21, i == tab, TABS[i], button -> choose(chosen));
@@ -116,16 +119,11 @@ public final class ModsWindow extends AtwScreen {
         tab = next;
     }
 
-    private void footer() {
-        Page.text(ModsPage.enabled() + " enabled", LEFT + 2, 673.6f, 19, Surface.QUIET);
-        Page.small("Edit HUD", LEFT + WIDTH - 130, 662, 130, false, "window.hud", button -> { Sounds.play("click"); Bridge.openLunar(); });
-    }
-
     // ---- Shared by the pages ----
 
     static void searchIcon(float x) {
         Paint.begin();
-        Icon.SEARCH.draw(Paint.x(x), Paint.y(195), 20 * Paint.s, 1);
+        Icon.SEARCH.draw(Paint.x(x), Paint.y(TOP + 14), 20 * Paint.s, 1);
         Paint.end();
     }
 

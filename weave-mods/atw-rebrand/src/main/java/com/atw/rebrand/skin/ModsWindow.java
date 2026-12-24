@@ -16,9 +16,9 @@ import net.minecraft.client.renderer.GlStateManager;
  * the saving; this draws them in one fixed frame and sends clicks back to them.
  */
 public final class ModsWindow {
-    static final float LEFT = 193, WIDTH = 1054, TOP = 170, BOTTOM = 634,
-            /** For a page that has no use for the line with the profile below it. */
-            DEEP = 713;
+    static final float LEFT = 193, WIDTH = 1054, TOP = 170, END = 713,
+            /** The dark bar at the top of a page, and the list below it. */
+            BAR = 48, LIST = TOP + BAR + 12, VIEW = END - LIST;
     private static final String[] TABS = {"Mods", "Settings", "Packs", "Shaders", "Skin", "Profiles"};
     private static Object window;
     private static final int MODS = 0, SETTINGS = 1, PACKS = 2, SHADERS = 3, SKIN = 4, PROFILES = 5;
@@ -68,7 +68,6 @@ public final class ModsWindow {
                 else if (tab == PROFILES) ProfilesPage.draw(window, matrix);
                 else if (Lunar.is(content(), MODS_PAGE)) ModsPage.draw(content());
                 else OptionsPage.draw(window, content(), matrix);
-                if (tab != SKIN && tab != SHADERS) footer(matrix);
                 Page.drawTip();
             } finally {
                 Paint.close();
@@ -137,7 +136,8 @@ public final class ModsWindow {
         Paint.rect(left, top, width, height, 0xFF252526);
         Paint.end();
         // Level with the tabs beside it, raised edge included.
-        Wordmark.draw("ATW CLIENT", Paint.x(308), Paint.y(124.5f) - Wordmark.height("ATW CLIENT", 230 * s) / 2, 230 * s);
+        float room = Wordmark.together("ATW CLIENT", 244 * s);
+        Wordmark.draw("ATW CLIENT", Paint.x(LEFT) + room / 2, Paint.y(124.5f) - Wordmark.height("ATW CLIENT", room) / 2, room);
         int tab = tab();
         for (int i = 0; i < TABS.length; i++) {
             int chosen = i;
@@ -181,24 +181,11 @@ public final class ModsWindow {
         return true;
     }
 
-    private static void footer(Object matrix) {
-        Object active = null;
-        int index = 0, at = 0;
-        Map<Object, Object> all = Lunar.get(window, WINDOW_PROFILES);
-        for (Object profile : all.keySet()) {
-            if (Lunar.<Boolean>call(profile, "isActive")) { active = profile; index = at; }
-            at++;
-        }
-        if (active != null) ProfilesPage.icon(active, index, LEFT, 669, 30, matrix);
-        String text = (active == null ? "" : Page.fit(Lunar.call(active, "getDisplayName"), 19, 420) + "   /   ") + ModsPage.enabled(window) + " enabled";
-        Page.text(text, 235, 673.6f, 19, Surface.QUIET);
-    }
-
     // ---- Shared by the pages ----
 
     /** The dark bar with a search field on its left. */
     static void searchBar(Object field, String hint) {
-        Page.rect(LEFT, TOP, WIDTH, 70, 0xFF1B1B1E);
+        Page.rect(LEFT, TOP, WIDTH, BAR, 0xFF1B1B1E);
         search(field, hint, 207, 270);
     }
 
@@ -208,15 +195,15 @@ public final class ModsWindow {
         boolean focused = Lunar.call(field, FIELD_FOCUSED);
         searchIcon(x);
         // Lunar finds the clicked letter from these bounds; its text starts 16 units in.
-        Lunar.bounds(field, start / cell() - 16, Paint.y(184) / cell(), room * s / cell() + 16, 42 * s / cell());
-        Page.area(x - 6, 180, room + 38, 50, button -> Lunar.call(field, PRESS, Page.mouseX / cell(), Page.mouseY / cell(), button));
-        if (text.isEmpty() && !focused) { Page.text(hint, x + 34, 194, 21, 0xFFACACB7); return; }
-        typed(text, Math.min(text.length(), Lunar.<Integer>call(field, FIELD_CARET)), Math.min(text.length(), Lunar.<Integer>call(field, FIELD_SELECT)), focused, x + 34, 194, room, 21);
+        Lunar.bounds(field, start / cell() - 16, Paint.y(TOP + 3) / cell(), room * s / cell() + 16, 42 * s / cell());
+        Page.area(x - 6, TOP, room + 38, BAR, button -> Lunar.call(field, PRESS, Page.mouseX / cell(), Page.mouseY / cell(), button));
+        if (text.isEmpty() && !focused) { Page.text(hint, x + 34, TOP + 12.5f, 21, 0xFFACACB7); return; }
+        typed(text, Math.min(text.length(), Lunar.<Integer>call(field, FIELD_CARET)), Math.min(text.length(), Lunar.<Integer>call(field, FIELD_SELECT)), focused, x + 34, TOP + 12.5f, room, 21);
     }
 
     static void searchIcon(float x) {
         Paint.begin();
-        Icon.SEARCH.draw(Paint.x(x), Paint.y(195), 20 * Paint.s, 1);
+        Icon.SEARCH.draw(Paint.x(x), Paint.y(TOP + 14), 20 * Paint.s, 1);
         Paint.end();
     }
 

@@ -143,12 +143,12 @@ final class Pages {
         return cards;
     }
 
-    /** Opens the page of a mod as a click on its card does, or straight at its settings. */
-    static boolean mod(String name, boolean settings) throws Exception {
+    /** Opens the page of a mod as a click on its card does. */
+    static boolean mod(String name) throws Exception {
         for (Object card : modCards()) if (name.equals(field(card.getClass(), card, "name"))) {
-            Method open = card.getClass().getDeclaredMethod("open", boolean.class);
+            Method open = card.getClass().getDeclaredMethod("open");
             open.setAccessible(true);
-            open.invoke(card, settings);
+            open.invoke(card);
             return true;
         }
         return false;
