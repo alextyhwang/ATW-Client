@@ -1,6 +1,7 @@
 package com.atw.rebrand.skin;
 
 import com.atw.modern.game.Mc;
+import com.atw.modern.old.Keyboard;
 import com.atw.modern.old.Mouse;
 
 /** The keys of the newer versions for {@link TextBox}. Codes are GLFW's; {@link Mc} knows what each version makes of them. */
@@ -41,14 +42,17 @@ final class TextKeys {
         return letter >= 'A' && letter <= 'Z' ? letter : (char) code;
     }
 
-    static boolean shift() { return Mc.down(340) || Mc.down(344); }
+    /** By the key event, or by the key itself, whose twin on the right is four further. */
+    private static boolean held(int bit, int key) { return (Keyboard.held & bit) != 0 || Mc.down(key) || Mc.down(key + 4); }
 
-    private static boolean control() { return Mc.down(341) || Mc.down(345); }
+    static boolean shift() { return held(1, 340); }
 
-    private static boolean alt() { return Mc.down(342) || Mc.down(346); }
+    private static boolean control() { return held(2, 341); }
+
+    private static boolean alt() { return held(4, 342); }
 
     /** Cmd on the Mac, Ctrl elsewhere. AltGr is Ctrl and Alt on Windows, and types signs. */
-    static boolean command() { return MAC ? Mc.down(343) || Mc.down(347) : control() && !alt(); }
+    static boolean command() { return MAC ? held(8, 343) : control() && !alt(); }
 
     static boolean word() { return MAC ? alt() : control(); }
 

@@ -376,6 +376,36 @@ public final class Driver implements Runnable {
             case "strike": Mc.press(com.atw.modern.game.Keys.toGame(Integer.parseInt(with))); break;
             case "esc": Mc.press(com.atw.modern.game.Keys.toGame(256)); break;
             case "window": say("window " + com.atw.modern.old.Display.getWidth() + "x" + com.atw.modern.old.Display.getHeight() + " gui " + com.atw.modern.game.Canvas.scale()); break;
+            //#if MC >= 260400
+            case "swipe": {
+                // swipe PARTS: a trackpad swipe downwards, 120 events a second, PARTS of a notch for each point, through the game's own entry.
+                double part = Double.parseDouble(with);
+                long window = Mc.mc().getWindow().handle();
+                Thread fingers = new Thread(() -> {
+                    double run = 34;
+                    long next = System.nanoTime();
+                    for (int i = 0; run >= 1; i++) {
+                        double point = i < 40 ? Math.max(1, Math.round(40 * Math.sin(Math.PI * i / 60))) : Math.rint(run);
+                        if (i >= 40) run *= 0.94;
+                        Mc.mc().execute(() -> Mc.mc().mouseHandler.onScroll(window, 0, -point * part));
+                        next += 8_333_333;
+                        java.util.concurrent.locks.LockSupport.parkNanos(next - System.nanoTime());
+                    }
+                }, "swipe");
+                fingers.setDaemon(true);
+                fingers.start();
+                break;
+            }
+            case "chord": {
+                // chord MODS CODE...: keys with Shift 1, Ctrl 2, Alt 4, Cmd 8 held, as the event says it.
+                String[] w = with.split(" ");
+                int held = Integer.parseInt(w[0]), mods = (held & 1) | (held & 2) << 5 | (held & 4) << 6 | (held & 8) << 7;
+                for (int i = 1; i < w.length; i++)
+                    Mc.mc().keyboardHandler.keyPress(Mc.mc().getWindow().handle(), 1, new net.minecraft.client.input.KeyEvent(com.atw.modern.game.Keys.toGame(Integer.parseInt(w[i])), 0, mods, false));
+                break;
+            }
+            //#endif
+            case "trace": ScrollTrace.start(with); break;
             case "wheel": Mc.wheel(Double.parseDouble(with)); break;
             case "type":
                 //#if MC >= 260300

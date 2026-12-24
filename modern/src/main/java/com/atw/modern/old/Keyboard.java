@@ -4,6 +4,8 @@ package com.atw.modern.old;
 public final class Keyboard {
     public static char letter;
     public static int key;
+    /** Shift 1, Ctrl 2, Alt 4 and Cmd or Windows 8, as the event itself says, or 0. */
+    public static int held;
     /** The same key as an object of the game's, which also knows keys without a number of GLFW's. */
     public static Object game;
 
