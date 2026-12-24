@@ -6,6 +6,7 @@
 #include "gamewindow.h"
 #include "macdesktop.h"
 
+#include <QGuiApplication>
 #include <QWidget>
 
 #import <AppKit/AppKit.h>
@@ -124,6 +125,8 @@ bool MacDesktop::reducedMotion() {
 }
 
 void MacDesktop::renewShadow(QWidget* widget) {
+    if (QGuiApplication::platformName() != QLatin1String("cocoa"))
+        return;     // tests without a screen have no such window
     [((__bridge NSView*)reinterpret_cast<void*>(widget->winId())).window invalidateShadow];
 }
 
