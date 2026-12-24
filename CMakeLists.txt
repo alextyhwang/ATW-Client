@@ -218,6 +218,8 @@ set(ATW_CORE_SOURCES
         src/core/onboard/foundgames.h
         src/core/onboard/gameoptions.cpp
         src/core/onboard/gameoptions.h
+        src/core/onboard/sharedprofiles.cpp
+        src/core/onboard/sharedprofiles.h
         src/core/onboard/nbt.cpp
         src/core/onboard/nbt.h
         src/core/look/lookclient.cpp

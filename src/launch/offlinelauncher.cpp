@@ -35,6 +35,7 @@
 #include "core/mods/weavemods.h"
 #include "core/look/scenes.h"
 #include "core/mods/modtexts.h"
+#include "core/onboard/sharedprofiles.h"
 #include "core/packs/packselection.h"
 #include "core/shaders/shaderfiles.h"
 #include "core/versions/gameversions.h"
@@ -653,7 +654,10 @@ bool OfflineLauncher::launch() {
         emit error("Game is already running.");
         return false;
     }
-    if (!GameVersions::find(config.gameVersion).classic()) {
+    const bool classicGame = GameVersions::find(config.gameVersion).classic();
+    SharedProfiles::offer(FS::combinePaths(FS::getPackageRoot(), QStringLiteral("branding/profiles")),
+                          FS::combinePaths(classicGame ? FS::getLunarDirectory() : GameVersions::lunarDirectory(), QStringLiteral("settings/game")), classicGame);
+    if (!classicGame) {
         Account account;
         if (!offlineMode)
             loadActiveAccount(account.accessToken, account.username, account.uuid, account.userProperties);

@@ -19,6 +19,9 @@ public final class LunarProfiles {
 
     private LunarProfiles() {}
 
+    /** Where the settings of the one in use are, or null. */
+    public static Path folder(Profile profile) { return profile == null || !(call(profile.own, "getFile") instanceof File folder) ? null : folder.toPath(); }
+
     private static Object list() { return System.getProperties().get("atw.profiles"); }
 
     public static boolean there() { return list() != null; }

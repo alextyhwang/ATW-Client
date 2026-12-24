@@ -45,7 +45,7 @@ public final class GameOptions {
 
     private GameOptions() {}
 
-    static Options options() { return Mc.mc().options; }
+    public static Options options() { return Mc.mc().options; }
 
     /** By key, in Minecraft's order. The objects stay good until the language changes. */
     public static Map<String, Setting> all() {

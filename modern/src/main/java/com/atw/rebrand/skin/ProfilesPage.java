@@ -69,6 +69,12 @@ final class ProfilesPage {
         SCROLL.bar(1256, ModsWindow.TOP, ModsWindow.END - ModsWindow.TOP);
     }
 
+    private static void use(Profile profile) {
+        Profile before = LunarProfiles.all().stream().filter(Profile::active).findFirst().orElse(null);
+        LunarProfiles.use(profile);
+        ProfileKeys.switched(LunarProfiles.folder(before), LunarProfiles.folder(profile));
+    }
+
     private static void row(Profile profile, float y) {
         if (y > ModsWindow.END || y + 77 < ModsWindow.TOP) return;
         Page.rect(ModsWindow.LEFT, y, ModsWindow.WIDTH, 77, 0xFF343435);
@@ -82,7 +88,7 @@ final class ProfilesPage {
             }));
             Page.text(Page.fit(profile.shown(), 22, 560), left, Page.top(y + 38.5f, 22), 22, Surface.TEXT);
         }
-        Page.small(profile.active() ? "Active" : "Apply", x, y + 17, width, profile.active(), profile.name(), then(() -> { if (!profile.active()) LunarProfiles.use(profile); }));
+        Page.small(profile.active() ? "Active" : "Apply", x, y + 17, width, profile.active(), profile.name(), then(() -> { if (!profile.active()) use(profile); }));
         if (!LunarProfiles.removable(profile)) return;
         boolean sure = profile.name().equals(leaving) && System.nanoTime() - asked < SURE;
         Page.small(sure ? "Sure?" : "Delete", x - 106, y + 17, 94, false, profile.name() + " delete", then(() -> {
