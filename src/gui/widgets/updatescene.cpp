@@ -80,7 +80,7 @@ protected:
         const double edge = 6, sink = isDown() ? 4 : 0;
         const QRectF face(whole.left(), whole.top() + sink, whole.width(), whole.height() - edge);
         paintSurface(painter, face, launchSurface(), edge - sink);
-        painter.setFont(AtwTheme::font(24));
+        painter.setFont(AtwTheme::font(height() < 60 ? 20 : 24));
         for (int pass = 0; pass < 2; ++pass) {
             painter.setPen(pass ? QColor(Color::ActiveText) : QColor(0x32, 0x32, 0x3A));
             painter.drawText(face.translated(0, pass ? 1 : 4), Qt::AlignCenter, text());
@@ -140,7 +140,7 @@ UpdateScene::UpdateScene(const UpdateNews& news, const QImage& picture, QWidget*
 
 double UpdateScene::k() const {
     const QRectF visible = area();
-    return clamp(std::min(visible.width() / 572, visible.height() / 749), 0.74, 1.5);
+    return clamp(std::min(visible.width() / 572, visible.height() / 749), 0.5, 1.5);
 }
 
 QRectF UpdateScene::area() const {
@@ -377,8 +377,11 @@ void UpdateScene::placeButtons() {
     const double x = visible.center().x();
     const int wide = std::max(later->sizeHint().width(), 116);
     if (mood == Mood::News) {
-        start->setGeometry(QRect(int(x) - 131, int(visible.top() + visible.height() * 0.775), 262, 70));
-        later->setGeometry(QRect(int(x) - wide / 2, start->geometry().bottom() + 8, wide, 42));
+        // A low window on a small screen has less room for them.
+        const double part = clamp(k() / 0.74);
+        later->setFixedHeight(int(42 * std::max(0.7, part)));
+        start->setGeometry(QRect(int(x) - 131, int(visible.top() + visible.height() * 0.775), 262, int(70 * std::max(0.64, part))));
+        later->setGeometry(QRect(int(x) - wide / 2, start->geometry().bottom() + int(8 * part), wide, later->height()));
         return;
     }
     const int y = int(visible.top() + visible.height() * 0.775), both = 150 + 12 + wide;
@@ -706,7 +709,7 @@ void UpdateScene::paintWords(QPainter& painter) {
     using Step = UpdateNews::Step;
     if (arrives)
         return;
-    const double size = std::round(18 * std::min(1.2, k())), y = heart().y() + 172 * k(), middle = area().center().x();
+    const double size = std::round(18 * clamp(k(), 0.78, 1.2)), y = heart().y() + 172 * k(), middle = area().center().x();
     const double comes = calm || mood != Mood::Building ? 1 : clamp((now() - broke) / 0.3);
     if (mood == Mood::Opening)
         return;
@@ -743,7 +746,7 @@ void UpdateScene::paintWords(QPainter& painter) {
 void UpdateScene::paintNews(QPainter& painter) {
     if (!arrives || mood == Mood::Folded || mood == Mood::Unfolding)
         return;
-    const double size = std::round(18 * std::min(1.2, k())), step = 40 * k();
+    const double size = std::round(18 * clamp(k(), 0.78, 1.2)), step = 40 * k();
     double wide = 0;
     for (const QString& line : news.news)
         wide = std::max(wide, across(line, size));

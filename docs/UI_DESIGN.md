@@ -323,7 +323,7 @@ Curves: `cubic-bezier(.23,1,.32,1)` for things arriving or leaving,
 - Letters and numbers come from `LaunchShow::lay`, colors from `LaunchShow::ink`, so they are those of the launch animation. The numbers have no counterpart in Java.
 - The old launcher's last picture and the new one's first are the same: the logo in the middle of the same rectangle. Change `paintCard` only so that a launcher of the version before
   still matches it, or the logo jumps once.
-- It scales with the window from 0.74 to 1.5 and keeps whole pixels for the squares. Under it nothing of the launcher is painted (`frame` is hidden).
+- It scales with the window from 0.5 to 1.5 and keeps whole pixels for the squares. Under it nothing of the launcher is painted (`frame` is hidden).
 - With less motion there is no ring, no light and no folding: the number fills up in its place.
 
 ## Interface sounds

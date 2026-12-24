@@ -119,7 +119,7 @@ int main(int argc, char* argv[]) {
     AtwTheme::installApplicationTheme(app);
     const bool film = what == "film";
     // MainWindow keeps no scene of its own here: these are driven by hand, so that every picture is the same each time.
-    Stage stage(out, film, what == "small" ? QSize(608, 596) : what == "wide" ? QSize(1000, 900) : QSize());
+    Stage stage(out, film, what == "small" ? QSize(608, 596) : what == "wide" ? QSize(1000, 900) : film ? QSize(608, 785) : QSize());
     const auto nothing = [](double) {};
     {
         QResizeEvent placed(stage.window.size(), stage.window.size());
