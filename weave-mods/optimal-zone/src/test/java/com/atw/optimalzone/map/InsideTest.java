@@ -256,6 +256,40 @@ class InsideTest {
         shown(-2, 40, 60);
     }
 
+    @Test void nothingAboveTheCutStaysWhereverOneComesFrom() {
+        for (int floor = 0; floor < 3; floor++) blocks.house(-4, -4, 4, 4, 53 + 5 * floor, 4);
+        blocks.fill(2, 64, 4, 2, 65, 4, AIR);
+        for (int i = 0; i < 12; i++) blocks.fill(-100 + 16 * i, 64, 20, -90 + 16 * i, 58 + 2 * i, 60, STONE);
+        blocks.house(12, -10, 26, 4, 63, 4);
+        blocks.fill(12, 64, -3, 12, 65, -3, AIR);
+        java.util.Random random = new java.util.Random(7);
+        for (int round = 0; round < 60; round++) {
+            if (round % 5 == 0) inside.reset();
+            boolean sky = random.nextInt(4) == 0;
+            x = sky ? 8.5 : 0.5;
+            feet = sky ? 90 : 54 + 5 * random.nextInt(3);
+            ticks(random.nextInt(70));
+            if (sky) continue;
+            ticks(90);
+            assertTrue(inside.active());
+            for (int px = -110; px <= 110; px++) for (int pz = -110; pz <= 110; pz++) {
+                int most = (int) feet + 3; // just under the ceiling
+                assertTrue(height(px, pz) <= most, "round " + round + " feet " + feet + ": " + height(px, pz) + " at " + px + " " + pz);
+            }
+        }
+    }
+
+    @Test void aRoofThatArrivesLateClosesWhatWasSeenOverIt() {
+        blocks.house(12, -10, 26, 4, 63, 4);
+        blocks.house(-6, -6, 6, 6, 63, 12); // the next floor is not there yet
+        ticks(30);
+        shown(68, 20, 0);
+        blocks.fill(-6, 68, -6, 6, 68, 6, PLANKS);
+        ticks(60);
+        shown(-2, 20, 0);
+        shown(63, 0, 0);
+    }
+
     @Test void aCaveFollowsItsSlopesAndShowsWaterAndLava() {
         blocks.fill(-5, 30, -5, 5, 34, 5, AIR);
         for (int i = 0; i < 12; i++) blocks.fill(5 + i, 30 - i, 0, 5 + i, 33 - i, 0, AIR); // down
