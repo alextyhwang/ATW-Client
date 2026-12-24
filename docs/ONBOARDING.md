@@ -12,7 +12,9 @@ parts in `setupcards.*` and `setupheader.*`. The work behind them is in `src/cor
 | Skin | after a sign-in | skins and capes, the same as the Skin tab |
 | Packs | when there are own ones, or Modrinth answers | what is in use is checked |
 
-After the last page the setup sinks away over the launcher. Header, card and buttons are the same objects on all pages, so nothing jumps. Back works everywhere, Enter
+After the last page the setup sinks away over the launcher. Header, card and buttons are the same objects on all pages, so nothing jumps; the old page
+leaves and the next one arrives in a quarter of a second ("Motion" in [UI_DESIGN.md](UI_DESIGN.md)). After "Bring everything over" the logos go into the ATW tile. A
+wide window has the setup in its middle, at most 760 wide. Back works everywhere, Enter
 presses the blue button, Escape goes back. The view stays alive behind the launcher until packs and worlds have arrived (`SetupView::working`), and LAUNCH waits for
 what the game needs (`settling`).
 
@@ -29,7 +31,7 @@ Nobody waits on a page: every page works without the downloads, and somebody who
 
 That is why versions come before the sign-in: what decides about the large downloads comes early, and the trip to the browser, the longest errand, falls into the
 waiting. Skin and packs follow, because they need no download and take as long as somebody likes. The line at the top of the card is the same object on all pages. It
-shows the version that is loading and what comes after it, and folds up when all is done.
+shows the version that is loading and what comes after it. It comes and goes only together with a page, so nothing moves away under the pointer.
 
 The skin page is the launcher's own `SkinPage`, wear button and all, and only there for somebody who is signed in. Its engine is Java with ATW Rebrand
 (`src/core/look/lookclient.h`), which a small download gets with 1.8.9: until those files are here the page says so and looks for them again and again. The engine
@@ -75,6 +77,13 @@ The build of 1.8.9 (May 2026) writes format 7, `mods.json` with everything. Curr
 7 up to date when `settings/game/version` says 7, so that file is copied too. For 1.8.9 `forClassicLunar` turns 44 into 7. `borderlessFullscreen` stays ATW's in 1.8.9: without
 it, `fullscreen` in the options changes the screen's mode.
 
+## The packs page
+
+It has a tab for each version that was picked, up to four, and the first is the one the player starts with (`picked.first()`, also `config.gameVersion`). The lists of the
+picked versions are asked for when the versions page is left, and again when the last answer was empty. Until one is there, its tab has empty places for the cards, never packs
+of another version. Going back and picking others changes the tabs and opens the first again. Only packs of the player's own that this version can read are offered, and a
+list that grows leaves the cards that are there where they are.
+
 ## Popular packs (`packshop.*`)
 
 Modrinth's `/v2/search`, `/v2/projects` and `/v2/project/ID/version`, with the user agent `ATW-Client/1.0.0` and nothing else about anybody. Answers and pictures are kept in
@@ -90,6 +99,8 @@ kept: [PORTABLE.md](PORTABLE.md).
 
 ## Tests
 
-`-DATW_TESTS=ON` builds `onboard_test` (`options find import worlds shop`), and lets the programs of that build take a made-up home folder (`ATW_TEST_HOME`), Microsoft
+`-DATW_TESTS=ON` builds `onboard_test` (`options find import worlds shop`) and `setup_test`, which clicks through the real window without a screen
+(`packs`: other versions after going back; `played`; `fast`: clicks faster than anything moves; `hide crash open settings`: the launcher that hides for the game, with a stand-in for
+`atw-launch`; `mods`), and lets the programs of that build take a made-up home folder (`ATW_TEST_HOME`), Microsoft
 (`ATW_SIGNIN_TEST=http://127.0.0.1:PORT`) and Modrinth (`ATW_PACKS_TEST`). Do not make packages from such a build. A made-up home may have `icons/minecraft.png`,
 `lunar.png` and `badlion.png`. `ATW_LOOK_TEST` ([UI_DESIGN.md](UI_DESIGN.md)) stands in for the skin service. `atw-launch --account-store-selftest` checks the account store in an empty package.
