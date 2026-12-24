@@ -221,7 +221,7 @@ static void world() {
     LaunchShow::put("drawn", "world");
     const int took = start.uncovered();
     QTextStream(stdout) << "uncovered after " << took << " ms" << Qt::endl;
-    CHECK(took > 0 && took < 750);
+    CHECK(took > 400 && took < 1050);       // half a second, and the fade
     CHECK(LaunchShow::has("gone"));
     CHECK(until([]() { return LaunchShow::has("joined-1.8.9"); }));
     CHECK(said("joined-1.8.9").toDouble() > 1.3 && said("joined-1.8.9").toDouble() < 1.9);

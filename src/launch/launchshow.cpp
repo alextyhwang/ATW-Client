@@ -156,7 +156,7 @@ constexpr double kSceneStays = 520, kSceneGone = 1080;
 // How long one step may take before its words change, and how long the game's window has to keep another size than ours.
 constexpr int kPatience = 7000, kLastPatience = 2500, kSettled = 700;
 // How long the way from the menu into the world may take, unseen.
-constexpr int kJoinLimit = 20000;
+constexpr int kJoinLimit = 20000, kWorldFade = 400;
 const char* const kOffer = "Press Space to join Hypixel", * const kWillJoin = "Will join Hypixel", * const kCancel = "Space to cancel";
 
 double number(const char* name) {
@@ -922,6 +922,7 @@ void LaunchShow::fly(double t) {
         lastGuess.start();
         film.expect(remaining(t), taken);
     }
+    film.finale(joins);     // at the lobby's spawn, not at the menu's picture
     if (ready)
         film.hurry();
     lay(false);
@@ -988,7 +989,6 @@ void LaunchShow::setJoins(bool on) {
     desk->write("join", joins ? "1" : "0");
     aim();
     lastGuess.invalidate();
-    // film.finale(joins);      // the ending at the lobby's spawn, once film.h has it (FilmPlan::spawn)
 }
 
 // The bar gets room for the way into the world, or gives it back, without a jump and never backwards.
@@ -1021,6 +1021,7 @@ void LaunchShow::joinGoesOn(const QByteArray& drawn, bool quit) {
         joinSeconds = joinTime.elapsed() / 1000.;
         readySeconds = clock.elapsed() / 1000.;
         ready = true;
+        fadeMs = kWorldFade;    // the film has shaders and the game mostly has none
     } else if (!drawn.isEmpty() || quit || joinTime.elapsed() > kJoinLimit || !runs(gamePid)) {
         if (flies())
             world = art.home;

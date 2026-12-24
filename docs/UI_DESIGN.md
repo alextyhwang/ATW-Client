@@ -321,6 +321,7 @@ start is offline, nobody is signed in or a server was chosen in the settings.
   `joining` and connects as a click on Hypixel in the server list does (`Join.java`): once, nothing is asked from the list's other servers, no command is sent.
 - The window stays over the connecting screens. `ready` is now the moment the game writes `world` into `drawn`: the player has a place, and every part of the
   world in view within 100 blocks is drawn (`Arrival.java`). The bar keeps room for that way, and `joined-VERSION` remembers how long it took.
+  The film flies to its second ending (`Film::finale`), and fades into the game for 400 ms, because the film has shaders and the game mostly has none.
 - Anything else uncovers the game at once with whatever screen it has: a refusal, an old sign-in, a question about a resource pack, an empty world, a game that ended,
   or 20 seconds. Both sides count those, so neither depends on the other. Esc while the game still loads leads to the menu, this once.
 - `show_test` plays all of it without a game. `scripts/tests/connect` has a server for real starts: `-Datw.join.test=127.0.0.1:PORT` replaces the
