@@ -54,7 +54,28 @@ SHAPES = {
             enum Version { v1_8 }
             public static String folder() { return hash(Version.v1_8, "lunar"); }
             private static String hash(Object... of) { return Integer.toHexString(java.util.Objects.hash(of)); }
+            public static java.util.List<String> sums(java.util.List<java.nio.file.Path> files) { return files.stream().map(com.moonsworth.lunar.ichor.util.Sha::of).toList(); }
             public Void apply(Object from) { System.out.println("LUNARCLIENT_STATUS_PREINIT"); return null; } }""",
+    "com/moonsworth/lunar/ichor/util/Sha": """
+        public class Sha { public static String of(java.nio.file.Path file) { throw new IllegalStateException("read to the last byte"); } }""",
+    "com/moonsworth/lunar/genesis/OldBaker": """
+        import java.util.*; import java.util.zip.*;
+        public class OldBaker {
+            public static void read(java.nio.file.Path from, Map<String, byte[]> to) throws java.io.IOException {
+                try (ZipFile zip = new ZipFile(from.toFile())) {
+                    System.out.println("Loading baked classes...");
+                    for (Enumeration<? extends ZipEntry> all = zip.entries(); all.hasMoreElements();) { ZipEntry one = all.nextElement(); to.put(one.getName(), zip.getInputStream(one).readAllBytes()); }
+                }
+            }
+        }""",
+    "com/moonsworth/lunar/client/Hat": """
+        public class Hat {
+            public static int looked; public boolean loaded; private String model = "hats/top.obj", name = "top";
+            public void load() { if (loaded) throw new IllegalStateException(); looked++; if (model.isEmpty()) { loaded = true; return; } System.out.println("Could not load the model at " + model + " for cosmetic " + name + " since it does not exist"); }
+        }""",
+    "software/bernie/geckolib3/GeckolibCosmeticManager": """
+        import java.util.*;
+        public class GeckolibCosmeticManager { public int looked; public void reloadCosmetics(Map<String, String> all) { for (String one : all.values()) looked += one.length(); } }""",
     "com/moonsworth/lunar/ichor/Stage": "public enum Stage { EXTERNAL_REMAP, MIXIN }",
     "com/moonsworth/lunar/ichor/StageLoader": """
         public class StageLoader extends ClassLoader {

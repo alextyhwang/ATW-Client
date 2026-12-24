@@ -11,14 +11,17 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Enumeration;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -60,13 +63,55 @@ public final class Classic {
             try (DirectoryStream<Path> mods = Files.newDirectoryStream(Path.of(System.getProperty("weave.mods.directory", "mods")), "*.jar")) {
                 for (Path mod : mods) jars.put(mod.toString(), mod);
             }
-            StringBuilder words = new StringBuilder("atw-class-store-1");
-            for (Path jar : jars.values()) if (Files.isRegularFile(jar)) words.append('\n').append(jar.getFileName()).append(' ').append(ClassCache.contents(jar));
-            return Path.of("cache", "atw-store", ClassCache.digest(words.toString().getBytes(StandardCharsets.UTF_8)) + ".zip");
+            // By name and not by path, which every system sorts in another way.
+            Set<String> lines = new TreeSet<>();
+            for (Path jar : jars.values()) if (Files.isRegularFile(jar)) lines.add(jar.getFileName() + " " + ClassCache.contents(jar));
+            return Path.of("cache", "atw-store", ClassCache.digest(("atw-class-store-2\n" + String.join("\n", lines)).getBytes(StandardCharsets.UTF_8)) + ".zip");
         } catch (IOException | RuntimeException none) {
             log("off, " + none);
             return null;
         }
+    }
+
+    // ---- called where Lunar looks at its files and reads its own cache
+
+    /** What is in a file, without reading all of it. */
+    public static String sum(Path file) {
+        try {
+            return ClassCache.contents(file);
+        } catch (IOException none) {
+            throw new java.io.UncheckedIOException(none);
+        }
+    }
+
+    private static final Map<String, byte[]> baked = new ConcurrentHashMap<>(1 << 14);
+
+    /** Unpacks the whole cache on a few threads before Lunar takes one class after the other out of it. */
+    public static Enumeration<? extends ZipEntry> entries(ZipFile zip) {
+        List<? extends ZipEntry> all = Collections.list(zip.entries());
+        AtomicInteger next = new AtomicInteger();
+        List<Thread> threads = ClassCache.threads("unpacking", Math.max(1, Math.min(6, Runtime.getRuntime().availableProcessors() - 1)), () -> {
+            try (ZipFile own = new ZipFile(zip.getName())) {
+                for (int start; (start = next.getAndAdd(64)) < all.size();)
+                    for (ZipEntry entry : all.subList(start, Math.min(all.size(), start + 64)))
+                        try (InputStream in = own.getInputStream(entry)) {
+                            baked.put(entry.getName(), in.readAllBytes());
+                        }
+            } catch (IOException | RuntimeException broken) {
+                // Lunar reads what is missing itself, and says what is wrong.
+            }
+        });
+        try {
+            for (Thread each : threads) each.join();
+        } catch (InterruptedException ending) {
+            Thread.currentThread().interrupt();
+        }
+        return Collections.enumeration(all);
+    }
+
+    public static InputStream getInputStream(ZipFile zip, ZipEntry entry) throws IOException {
+        byte[] ready = baked.remove(entry.getName());
+        return ready == null ? zip.getInputStream(entry) : new java.io.ByteArrayInputStream(ready);
     }
 
     // ---- called by Lunar's class loader

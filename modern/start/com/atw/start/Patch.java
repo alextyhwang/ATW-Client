@@ -19,6 +19,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Handle;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
@@ -26,6 +27,9 @@ import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.FieldNode;
 import org.objectweb.asm.tree.InsnList;
+import org.objectweb.asm.tree.FrameNode;
+import org.objectweb.asm.tree.JumpInsnNode;
+import org.objectweb.asm.tree.LabelNode;
 import org.objectweb.asm.tree.InsnNode;
 import org.objectweb.asm.tree.InvokeDynamicInsnNode;
 import org.objectweb.asm.tree.LdcInsnNode;
@@ -127,11 +131,16 @@ public final class Patch implements Opcodes {
         return List.of(
             new Change("the switch of the class cache", c -> c.name.equals("com/moonsworth/lunar/ichor/api/IchorAPI"), Patch::unlock),
             new Change("the name of the class cache", c -> c.name.equals("com/moonsworth/lunar/genesis/ClientGameBootstrap"), Patch::steady),
+            new Change("the checksums of 1.8.9's files", c -> c.name.equals("com/moonsworth/lunar/genesis/ClientGameBootstrap"), Patch::listed),
+            new Change("the reader of the class cache", c -> says(c, "Loading baked classes..."), Patch::parallel),
             new Change("the class loader of 1.8.9", c -> "java/net/URLClassLoader".equals(c.superName) && c.fields.stream().anyMatch(f -> f.desc.equals("Ljava/util/concurrent/ConcurrentMap;")), Patch::store));
     }
 
     static List<Change> common() {
-        return List.of(new Change("the reader of the emotes", c -> c.name.equals("mchorse/emoticons/skin_n_bones/api/bobj/BOBJLoader"), Patch::emotes));
+        return List.of(
+            new Change("the reader of the emotes", c -> c.name.equals("mchorse/emoticons/skin_n_bones/api/bobj/BOBJLoader"), Patch::emotes),
+            new Change("the models of cosmetics", c -> recipe(c, MODEL), Patch::models),
+            new Change("the animated cosmetics", c -> c.name.equals("software/bernie/geckolib3/GeckolibCosmeticManager"), Patch::animated));
     }
 
     static List<Change> fabric() {
@@ -365,6 +374,65 @@ public final class Patch implements Opcodes {
         MethodInsnNode call = one("Objects.hash", found);
         in.instructions.insertBefore(call, new MethodInsnNode(INVOKESTATIC, "java/util/Arrays", "toString", "([Ljava/lang/Object;)Ljava/lang/String;", false));
         in.instructions.set(call, new MethodInsnNode(INVOKEVIRTUAL, "java/lang/String", "hashCode", "()I", false));
+    }
+
+    /** The folder of the cache is named after what is in every jar. Lunar reads them to the last byte for that, 100 MB at each start. */
+    private static void listed(ClassNode c) {
+        List<InvokeDynamicInsnNode> found = new ArrayList<>();
+        for (MethodNode m : c.methods)
+            for (AbstractInsnNode i : m.instructions)
+                if (i instanceof InvokeDynamicInsnNode d && d.bsmArgs.length == 3 && d.bsmArgs[1] instanceof Handle h && h.getTag() == H_INVOKESTATIC && h.getDesc().equals("(Ljava/nio/file/Path;)Ljava/lang/String;")) found.add(d);
+        InvokeDynamicInsnNode d = one("the checksum of a file", found);
+        d.bsmArgs[1] = new Handle(H_INVOKESTATIC, CLASSIC, "sum", "(Ljava/nio/file/Path;)Ljava/lang/String;", false);
+    }
+
+    /** for (entry : zip.entries()) classes.put(name, zip.getInputStream(entry).readAllBytes()): ours has them unpacked on several threads by then. */
+    private static void parallel(ClassNode c) {
+        List<MethodInsnNode> lists = new ArrayList<>(), streams = new ArrayList<>();
+        for (MethodNode m : c.methods) {
+            if (ldc(m, "Loading baked classes...") == null) continue;
+            for (AbstractInsnNode i : m.instructions)
+                if (i instanceof MethodInsnNode call && call.owner.equals("java/util/zip/ZipFile")) {
+                    if (call.name.equals("entries")) lists.add(call);
+                    if (call.name.equals("getInputStream")) streams.add(call);
+                }
+        }
+        for (MethodInsnNode call : new MethodInsnNode[] {one("the list of the cache", lists), one("a class of the cache", streams)}) {
+            call.setOpcode(INVOKESTATIC);
+            call.owner = CLASSIC;
+            call.desc = call.desc.replace("(", "(Ljava/util/zip/ZipFile;");
+        }
+    }
+
+    private static final String MODEL = "Could not load the model at \u0001 for cosmetic \u0001 since it does not exist";
+
+    /** Most packages have no models of Lunar's cosmetics. It would look for each of them and write a line about it, 1,300 in all. */
+    private static void models(ClassNode c) {
+        List<MethodNode> found = new ArrayList<>();
+        for (MethodNode m : c.methods) if (m.name.equals("load") && m.desc.equals("()V")) found.add(m);
+        MethodNode m = one("load", found);
+        LabelNode on = new LabelNode();
+        InsnList ours = new InsnList();
+        ours.add(new MethodInsnNode(INVOKESTATIC, MODELS, "cosmetics", "()Z", false));
+        ours.add(new JumpInsnNode(IFNE, on));
+        ours.add(new InsnNode(RETURN));
+        ours.add(on);
+        ours.add(new FrameNode(F_SAME, 0, null, 0, null));
+        m.instructions.insert(ours);
+    }
+
+    private static void animated(ClassNode c) {
+        List<MethodInsnNode> found = new ArrayList<>();
+        for (MethodNode m : c.methods)
+            if (m.name.equals("reloadCosmetics"))
+                for (AbstractInsnNode i : m.instructions)
+                    if (i instanceof MethodInsnNode call && call.owner.equals("java/util/Map") && call.name.equals("values")) found.add(call);
+        MethodInsnNode call = one("the list of cosmetics", found);
+        call.setOpcode(INVOKESTATIC);
+        call.owner = MODELS;
+        call.name = "cosmetics";
+        call.desc = "(Ljava/util/Map;)Ljava/util/Collection;";
+        call.itf = false;
     }
 
     /** findClass: a look into the cache, or a way through everything, whose result has a name and bytes. */
@@ -886,7 +954,7 @@ public final class Patch implements Opcodes {
             };
             for (Enumeration<? extends ZipEntry> all = from.entries(); all.hasMoreElements();) {
                 ZipEntry entry = all.nextElement();
-                if (!entry.getName().endsWith(".class") || !(entry.getName().startsWith("com/moonsworth/") || entry.getName().startsWith("org/spongepowered/") || entry.getName().startsWith("mchorse/"))) continue;
+                if (!entry.getName().endsWith(".class") || !(entry.getName().startsWith("com/moonsworth/") || entry.getName().startsWith("org/spongepowered/") || entry.getName().startsWith("mchorse/") || entry.getName().startsWith("software/bernie/"))) continue;
                 byte[] type = from.getInputStream(entry).readAllBytes();
                 ClassNode c = null;
                 for (Change change : changes) {

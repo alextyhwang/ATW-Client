@@ -140,8 +140,8 @@ public final class StartPatchTest {
 
         Path old = Files.createDirectories(work.resolve("classic")), classic = old.resolve(genesis.getFileName());
         String loads = "com/moonsworth/lunar/genesis/OldLoader", emotes = "mchorse/emoticons/skin_n_bones/api/bobj/BOBJLoader";
-        jar(classic, classes, "com/moonsworth/lunar/ichor/api/IchorAPI", "com/moonsworth/lunar/ichor/Stage", boot, boot + "$Version", loads, loads + "$Result");
-        jar(old.resolve("lunar.jar"), classes, emotes, emotes + "$Data");
+        jar(classic, classes, "com/moonsworth/lunar/ichor/api/IchorAPI", "com/moonsworth/lunar/ichor/Stage", boot, boot + "$Version", loads, loads + "$Result", "com/moonsworth/lunar/genesis/OldBaker");
+        jar(old.resolve("lunar.jar"), classes, emotes, emotes + "$Data", "com/moonsworth/lunar/client/Hat", "software/bernie/geckolib3/GeckolibCosmeticManager");
         Patch.run("--classic", old.toString());
         byte[] first = Files.readAllBytes(classic);
         Patch.run("--classic", old.toString());
@@ -153,6 +153,30 @@ public final class StartPatchTest {
         }
 
         classic(old, loads.replace('/', '.'), emotes.replace('/', '.'));
+
+        // 1.8.9 sums its files up by their lists, reads its cache on several threads, and looks for cosmetics only where there are models.
+        String home = System.getProperty("user.home");
+        System.setProperty("user.home", old.toString());
+        try (var loader = new java.net.URLClassLoader(new java.net.URL[] {classic.toUri().toURL(), old.resolve("lunar.jar").toUri().toURL()}, null)) {
+            List<?> sums = (List<?>) loader.loadClass(boot.replace('/', '.')).getMethod("sums", List.class).invoke(null, List.of(classic, old.resolve("lunar.jar")));
+            check(sums.size() == 2 && !sums.get(0).equals(sums.get(1)), "the sums: " + sums);
+            Map<String, byte[]> read = new java.util.HashMap<>(), right = new java.util.HashMap<>();
+            loader.loadClass("com.moonsworth.lunar.genesis.OldBaker").getMethod("read", Path.class, Map.class).invoke(null, classic, read);
+            try (var zip = new java.util.zip.ZipFile(classic.toFile())) {
+                for (var all = zip.entries(); all.hasMoreElements();) { var one = all.nextElement(); right.put(one.getName(), zip.getInputStream(one).readAllBytes()); }
+            }
+            check(read.keySet().equals(right.keySet()) && read.keySet().stream().allMatch(name -> java.util.Arrays.equals(read.get(name), right.get(name))), "the cache is read wrong");
+            Class<?> hat = loader.loadClass("com.moonsworth.lunar.client.Hat"), animated = loader.loadClass("software.bernie.geckolib3.GeckolibCosmeticManager");
+            Object manager = animated.getConstructor().newInstance();
+            for (int models = 0; models < 2; models++) {
+                hat.getMethod("load").invoke(hat.getConstructor().newInstance());
+                animated.getMethod("reloadCosmetics", Map.class).invoke(manager, Map.of("wings", "abc"));
+                check(hat.getField("looked").getInt(null) == models && animated.getField("looked").getInt(manager) == 3 * models, models == 0 ? "it looks for cosmetics that are not there" : "cosmetics that came later are left out");
+                Files.createDirectories(old.resolve(".lunarclient/textures/assets/lunar/cosmetics/models"));
+            }
+        } finally {
+            System.setProperty("user.home", home);
+        }
 
         // A place that is gone stops the packaging and names itself; the jar stays as it was.
         Path missing = Files.createDirectories(work.resolve("missing"));
