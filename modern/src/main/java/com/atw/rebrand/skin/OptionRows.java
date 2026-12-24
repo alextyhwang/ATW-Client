@@ -81,7 +81,9 @@ final class OptionRows {
         List<Row> rows = new ArrayList<>();
         for (ModList.Row each : from.rows) {
             Row row = new Line();
-            row.kind = each.key ? Kind.KEY : each.choices != null ? Kind.CHOICE : Kind.SWITCH;
+            row.kind = each.key ? Kind.KEY : each.choices != null ? Kind.CHOICE : each.label != null ? Kind.BUTTON : Kind.SWITCH;
+            row.label = each.label;
+            if (each.label != null) row.press = () -> each.press.accept(0);
             row.name = each.name;
             row.text = words(each);
             row.own = each;
@@ -426,10 +428,10 @@ final class OptionRows {
     private static float slider(Row row, float y) {
         Option option = row.option;
         float s = Paint.s, from = embedded ? 760 : 960, width = RIGHT - from;
-        if (sliding != null && sliding.option == option) slide(option, option.min + (option.max - option.min) * share(from, width));
+        if (same(sliding, row)) slide(option, option.min + (option.max - option.min) * share(from, width));
         Page.area(from - 14, y + 8, width + 28, ROW - 16, then(button -> sliding = row));
         track(from, y + 28, width, (option.number() - option.min) / Math.max(1e-9, option.max - option.min), null);
-        boolean typing = editing != null && editing.option == option;
+        boolean typing = same(editing, row);
         String value = whole(option) ? String.valueOf(Math.round(option.number())) : String.format(Locale.ROOT, "%.2f", option.number()).replaceFirst("\\.?0+$", "");
         boolean over = Page.area(from - 110, y + 8, 90, 41, then(button -> { editing = row; words = new TextBox(); words.focus(true); }));
         if (typing) words.draw(from - 100, Page.top(y + ROW / 2, 20), 80, 20, false);
@@ -470,7 +472,7 @@ final class OptionRows {
     private static float color(Row row, float left, float y) {
         Option option = row.option;
         int value = argb(option);
-        boolean open = open(row), typing = editing != null && editing.option == option;
+        boolean open = open(row), typing = same(editing, row);
         boolean lit = Page.area(left, y, ModsWindow.LEFT + ModsWindow.WIDTH - left, ROW, then(button -> picking = open ? null : row));
         String code = String.format("#%08X", value);
         float text = 1163 - Page.width("#DDDDDDDD", 19);
@@ -502,7 +504,7 @@ final class OptionRows {
             float line = y + 14 + 38 * i;
             Page.line(PARTS[i], left + 20, line + 8, 18, Surface.QUIET);
             Page.area(from - 14, line - 8, width + 28, 34, then(button -> { sliding = row; part = index; }));
-            if (sliding != null && sliding.option == row.option && part == i) {
+            if (same(sliding, row) && part == i) {
                 at[i] = (float) share(from, width);
                 if (i == 0) hue = at[0];
                 int next = Color.HSBtoRGB(at[0], at[1], at[2]) & 0xFFFFFF | Math.round(at[3] * 255) << 24;
@@ -543,7 +545,8 @@ final class OptionRows {
         return out + (key.has("value") ? key.get("value").getAsString() : "NONE");
     }
 
-    private static boolean same(Row a, Row b) { return a != null && a.name.equals(b.name) && a.own == b.own && (a.option == null || b.option != null && a.option.id.equals(b.option.id)); }
+    /** Whether both are the same setting. The rows and options are read anew whenever Lunar answers, also in the middle of a drag. */
+    private static boolean same(Row a, Row b) { return a != null && a.name.equals(b.name) && a.own == b.own && (a.option == null ? b.option == null : b.option != null && a.option.id.equals(b.option.id) && a.option.key.equals(b.option.key)); }
 
     private static float key(Row row, float y) {
         if (same(editing, row)) held();

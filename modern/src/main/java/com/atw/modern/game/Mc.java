@@ -396,6 +396,23 @@ public final class Mc {
         //#endif
     }
 
+    /** The pointer in interface pixels. */
+    public static double pointerX() {
+        //#if MC >= 260400
+        return mc().mouseHandler.getScaledXPos(mc().getWindow());
+        //#else
+        return mc().mouseHandler.xpos() * mc().getWindow().getGuiScaledWidth() / Math.max(1, mc().getWindow().getScreenWidth());
+        //#endif
+    }
+
+    public static double pointerY() {
+        //#if MC >= 260400
+        return mc().mouseHandler.getScaledYPos(mc().getWindow());
+        //#else
+        return mc().mouseHandler.ypos() * mc().getWindow().getGuiScaledHeight() / Math.max(1, mc().getWindow().getScreenHeight());
+        //#endif
+    }
+
     public static String clipboard() {
         String words = mc().keyboardHandler.getClipboard();
         return words == null ? "" : words;

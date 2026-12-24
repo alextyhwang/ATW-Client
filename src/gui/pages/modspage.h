@@ -75,8 +75,6 @@ private:
     GameModsModel* fabricModel;
     QFileSystemWatcher* fabricWatcher;
     QLabel* modernHeading;
-    QList<QLabel*> modernStates;
-    QStringList modernWords;
     ModAbout* aboutView;
     QWidget* behind = nullptr;
     QList<Row> rows;

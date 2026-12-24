@@ -31,6 +31,9 @@ public final class ModList {
             this.key = key;
         }
 
+        /** Set for a button. */
+        public String label;
+
         /** How the menu page names it. */
         public String id() {
             return name.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "-");
@@ -42,21 +45,18 @@ public final class ModList {
     }
 
     public static final class Mod {
-        public final String id, name, off;
+        public final String id, name;
         public final List<Row> rows = new ArrayList<>();
         private final List<Part> parts = new ArrayList<>();
         private final List<Row> was = new ArrayList<>();
 
-        /** off says why there is nothing to switch here, or is null. */
-        Mod(String id, String name, String off) {
+        Mod(String id, String name) {
             this.id = id;
             this.name = name;
-            this.off = off;
         }
 
         /** The card's own switch: on while any part is. */
         public boolean on() {
-            if (rows.isEmpty()) return off != null && off.startsWith("Built");
             return rows.stream().anyMatch(r -> r.toggle() && (Boolean) r.get.get());
         }
 
@@ -70,10 +70,6 @@ public final class ModList {
                 if (was.isEmpty()) for (Row r : rows) if (r.toggle()) was.add(r);
                 for (Row r : was) if (!(Boolean) r.get.get()) r.press.accept(0);
             }
-        }
-
-        public String state() {
-            return off == null ? "Works on this version" : off.startsWith("Built") ? "Built into Minecraft" : "Not available here";
         }
 
         Mod flip(String name, Supplier<Boolean> get, Consumer<Boolean> set) {
@@ -112,6 +108,24 @@ public final class ModList {
             return this;
         }
 
+        /** The corners in turn. A dragged map stands at none of them. */
+        Mod place(String name, String text, Config c) {
+            List<String> corners = com.atw.optimalzone.map.MapPlace.CORNERS;
+            rows.add(new Row(name, () -> text, () -> c.place().name(), way -> {
+                int now = c.place().corner;
+                c.place().corner = now >= corners.size() ? (way < 0 ? corners.size() - 1 : 0) : Math.floorMod(now + (way < 0 ? -1 : 1), corners.size());
+                c.placed();
+            }, false, corners));
+            return this;
+        }
+
+        Mod press(String name, String label, String text, Runnable press) {
+            Row row = new Row(name, () -> text, () -> "", ignored -> press.run(), false);
+            row.label = label;
+            rows.add(row);
+            return this;
+        }
+
         Mod key(String name, Supplier<Integer> get, Consumer<Integer> set) {
             rows.add(new Row(name, () -> null, () -> Mc.keyName(get.get()), value -> {
                 set.accept(value);
@@ -125,7 +139,7 @@ public final class ModList {
 
     static {
         Config c = Config.get();
-        ALL.add(new Mod("atw-overlay", "Overlay", null)
+        ALL.add(new Mod("atw-overlay", "Overlay")
                 .flip("Minimap", Part.MINIMAP, () -> c.minimap, v -> c.minimap = v)
                 .choice("Map style", "3D shows buildings from an angle. Flat looks straight down.", List.of("3D", "Flat"), () -> c.map3d ? 0 : 1, v -> c.map3d = v == 0)
                 .choice("Map zoom", "Automatic moves closer when players are near. Starts on automatic each time.", List.of("Automatic", "Closest", "Close", "Normal", "Far"),
@@ -133,7 +147,8 @@ public final class ModList {
                 .choice("Big map zoom", "How far the big map reaches. Starts on farthest each time.", List.of("Closest", "Close", "Normal", "Far", "Farthest"),
                         () -> Atw.minimap.zoomLevel(true), v -> Atw.minimap.zoomLevel(true, v))
                 .flip("Round map", () -> c.mapRound, v -> c.mapRound = v)
-                .flip("Map on the left", () -> c.mapLeft, v -> c.mapLeft = v)
+                .place("Map position", "A corner of the screen, or the place you dragged it to.", c)
+                .press("Move the map", "Move it", "Drag the map to any place on your screen.", com.atw.modern.link.Bridge::openLunar)
                 .flip("Map turns with you", () -> c.mapTurns, v -> c.mapTurns = v)
                 .flip("Outlines through walls", Part.OUTLINES, () -> c.chams, v -> c.chams = v)
                 .flip("Outline invisible players", Part.OUTLINES, () -> c.invis, v -> c.invis = v)
@@ -144,23 +159,14 @@ public final class ModList {
                 .key("Zoom in", () -> c.keyZoomIn, v -> c.keyZoomIn = v)
                 .key("Zoom out", () -> c.keyZoomOut, v -> c.keyZoomOut = v)
                 .key("Reset zoom", () -> c.keyZoomReset, v -> c.keyZoomReset = v));
-        ALL.add(new Mod("atw-levelhead", "Level Head", null)
+        ALL.add(new Mod("atw-levelhead", "Level Head")
                 .flip("Show above players", Part.LEVEL_HEAD, () -> Atw.tags.enabled(), v -> Atw.tags.enabled(v)));
-        ALL.add(new Mod("atw-safe-walk", "Safe Walk", null)
+        ALL.add(new Mod("atw-safe-walk", "Safe Walk")
                 .flip("Safe Walk", Part.SAFE_WALK, () -> c.safeWalk, v -> c.safeWalk = v)
                 .key("Key", () -> c.keySafeWalk, v -> c.keySafeWalk = v));
-        ALL.add(new Mod("nohitdelay", "No Hit Delay", null)
+        ALL.add(new Mod("nohitdelay", "No Hit Delay")
                 .flip("No Hit Delay", () -> c.noHitDelay, v -> c.noHitDelay = v));
-        ALL.add(new Mod("rawinput", "Raw Input",
-                "Built into Minecraft since 1.13: Options, Controls, Mouse Settings, Raw Input."));
-        ALL.add(new Mod("atw-render-boost", "Render Boost",
-                "It rewrites 1.8.9's renderer, which this version no longer has."));
-        ALL.add(new Mod("atw-audio-follow", "Audio Follow",
-                //#if MC >= 11800
-                "Built into Minecraft since 1.18: sound follows the Windows default device."));
-                //#else
-                "It reloads 1.8.9's sound system, and this version has no such switch."));
-                //#endif
+        // Raw Input, Render Boost and Audio Follow are for 1.8.9: the game does it itself since, or has no such part.
     }
 
     private ModList() {}

@@ -9,6 +9,7 @@ import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.IntInsnNode;
 import org.objectweb.asm.tree.LabelNode;
+import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 
 import java.io.IOException;
@@ -46,7 +47,24 @@ class MinecraftHookTest {
         delays.forEach(delay -> assertEquals(10, delay.operand));
         hook.transform(node, config);
         hook.transform(node, config);
-        delays.forEach(delay -> assertEquals(0, delay.operand));
+        for (AbstractInsnNode instruction : click.instructions)
+            if (instruction instanceof FieldInsnNode field && field.getOpcode() == Opcodes.PUTFIELD && field.name.equals("leftClickCounter")) assertAsks(field.getPrevious());
+    }
+
+    private static void assertAsks(AbstractInsnNode value) {
+        MethodInsnNode call = (MethodInsnNode) value;
+        assertEquals("io/github/nilsen84/nohitdelay/NoHitDelay.ticks()I", call.owner + "." + call.name + call.desc);
+    }
+
+    @Test
+    void theSwitchDecidesAndIsRemembered() {
+        assertEquals(0, NoHitDelay.ticks());
+        NoHitDelay.turn(false);
+        assertEquals(10, NoHitDelay.ticks());
+        assertEquals("off", NoHitDelay.saved());
+        NoHitDelay.turn(true);
+        assertEquals(0, NoHitDelay.ticks());
+        assertEquals("on", NoHitDelay.saved());
     }
 
     @Test
@@ -67,7 +85,7 @@ class MinecraftHookTest {
         IntInsnNode otherOwner = write(click, "example/Other", "leftClickCounter", 10);
 
         hook.transform(node, config);
-        assertEquals(0, delay.operand);
+        assertAsks(click.instructions.get(0));
         assertEquals(6, shorterDelay.operand);
         assertEquals(10, otherField.operand);
         assertEquals(10, otherOwner.operand);

@@ -60,13 +60,13 @@ final class ModsPage {
 
             void open() { OptionRows.open(this::on, switchable() ? this::turn : null, mod.name, id, note(), about, OptionRows.own(mod)); }
 
-            boolean switchable() { return !mod.rows.isEmpty(); }
+            boolean switchable() { return true; }
 
-            String note() { return mod.broken() != null ? mod.broken() : mod.off == null ? "" : mod.off.startsWith("Built") ? "Built into Minecraft" : "Not on this version"; }
+            String note() { return mod.broken() != null ? mod.broken() : ""; }
 
             boolean warns() { return mod.broken() != null; }
 
-            String tip() { return mod.broken() != null ? "It stopped working and switched itself off. Turn it on again in its options." : mod.off; }
+            String tip() { return mod.broken() != null ? "It stopped working and switched itself off. Turn it on again in its options." : null; }
         };
         card.id = mod.id;
         card.name = mod.name;

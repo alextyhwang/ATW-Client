@@ -81,8 +81,9 @@ public abstract class AtwScreen extends Screen {
         return drawn;
     }
 
-    /** Also for tests: x and y are the game's interface units. */
-    public boolean click(double x, double y, int button) {
+    /** Also for tests: x and y are the game's interface units, raw is the game's number of the button. */
+    public boolean click(double x, double y, int raw) {
+        int button = Keys.mouseFromGame(raw);
         if (!drawn) return false;
         pointer(x, y);
         if (button == 0) Mouse.left = true;
@@ -91,8 +92,8 @@ public abstract class AtwScreen extends Screen {
         return done[0];
     }
 
-    private boolean release(int button) {
-        if (button == 0) Mouse.left = false;
+    private boolean release(int raw) {
+        if (Keys.mouseFromGame(raw) == 0) Mouse.left = false;
         Atw.guard("Release", this::released);
         return true;
     }

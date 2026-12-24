@@ -159,7 +159,7 @@ public final class Minimap {
     }
 
     private double reach() {
-        return big ? MapArt.markerReach(size() * 0.5F - MapArt.PADDING, true) * zoom.expandedScale() : MapArt.markerReach(MapArt.SMALL * 0.5F - MapArt.PADDING, Config.get().mapRound) * auto.shown();
+        return big ? MapArt.markerReach(size(true) * 0.5F - MapArt.PADDING, true) * zoom.expandedScale() : MapArt.markerReach(MapArt.SMALL * 0.5F - MapArt.PADDING, Config.get().mapRound) * auto.shown();
     }
 
     /** Map pixels per interface pixel. The map keeps its size on the screen when the interface is set larger than 1.8.9 would have it. */
@@ -168,21 +168,28 @@ public final class Minimap {
         return Math.min(scale, Math.max(1, Math.ceil(Mc.mc().getWindow().getHeight() / 480.0))) / scale;
     }
 
-    private float size() {
+    private static float size(boolean big) {
         double unit = unit();
         return big ? MapArt.bigSize((int) (Canvas.width() / unit), (int) (Canvas.height() / unit)) : MapArt.SMALL;
     }
 
     public void draw(Canvas canvas, float partial) {
         Config c = Config.get();
-        if (!c.minimap || world != Mc.mc().level || Mc.screen() != null && !Mc.screen().getClass().getSimpleName().equals("ChatScreen") && !Selftest.running()) return;
+        if (!c.minimap || world != Mc.mc().level || Mc.screen() != null && !Mc.screen().getClass().getSimpleName().equals("ChatScreen") && !Selftest.running() && !arranging) return;
+        // The editor is for the small map.
+        boolean big = this.big && !arranging;
         TerrainCache cache = caches[big ? BIG : SMALL];
         if (cache == null) return;
         double unit = unit(), width = Canvas.width() / unit, height = Canvas.height() / unit;
-        float size = size(), radius = size * 0.5F - MapArt.PADDING;
+        float size = size(big), radius = size * 0.5F - MapArt.PADDING;
         boolean round = big || c.mapRound;
         // Lunar keeps its own readouts in the upper left.
-        float x = (float) (big ? width / 2 : c.mapLeft ? MapArt.MARGIN + size / 2 : width - MapArt.MARGIN - size / 2), y = (float) (big ? height / 2 : Math.max(MapArt.MARGIN, READOUT / unit) + size / 2);
+        float x = (float) width / 2, y = (float) height / 2;
+        if (!big) {
+            if (dragging) drag(c, (float) width, (float) height, size, unit);
+            x = c.place().left((float) width, size) + size / 2;
+            y = c.place().top((float) height, size, above(unit)) + size / 2;
+        }
         double blocks = auto.step(zoom.normalScale(auto.wanted()), System.nanoTime());
         if (big) blocks = zoom.expandedScale();
         LocalPlayer me = Mc.mc().player;
@@ -229,8 +236,53 @@ public final class Minimap {
             MapArt.fireball(pen, x + mapX * fit, y + mapY * fit, -way.x * cos - way.z * sin, view.screenY(way.x * sin - way.z * cos, way.y));
         }
         MapArt.self(pen, x, y, Math.toRadians(Mc.yaw()) - yaw);
+        if (arranging) outline(x - size / 2, y - size / 2, size, dragging || over(Mc.pointerX(), Mc.pointerY()));
         pen.flush();
         canvas.pop();
+    }
+
+    // ---- Moving it, while Lunar's HUD editor is open
+
+    /** Set by Menus while that editor is on the screen. */
+    public boolean arranging;
+    private boolean dragging;
+    private double gripX, gripY;
+
+    private static float above(double unit) { return (float) Math.max(MapArt.MARGIN, READOUT / unit); }
+
+    /** x and y are interface pixels. */
+    private boolean over(double x, double y) {
+        double unit = unit(), left = Config.get().place().left((float) (Canvas.width() / unit), MapArt.SMALL), top = Config.get().place().top((float) (Canvas.height() / unit), MapArt.SMALL, above(unit));
+        gripX = x / unit - left;
+        gripY = y / unit - top;
+        return gripX >= 0 && gripY >= 0 && gripX < MapArt.SMALL && gripY < MapArt.SMALL;
+    }
+
+    /** The left button went down or up. True keeps it from the editor, which would start a selection of its own. */
+    public boolean mouse(boolean down) {
+        if (!down && dragging) {
+            dragging = false;
+            Config.get().placed();
+            return true;
+        }
+        if (!down || !arranging || !Config.get().minimap || world == null) return false;
+        return dragging = over(Mc.pointerX(), Mc.pointerY());
+    }
+
+    private void drag(Config c, float width, float height, float size, double unit) {
+        if (!arranging) { mouse(false); return; }
+        c.place().drag((float) (Mc.pointerX() / unit - gripX), (float) (Mc.pointerY() / unit - gripY), width, height, size);
+    }
+
+    private void outline(float left, float top, float size, boolean lit) {
+        int color = lit ? 0xFF000000 | com.atw.rebrand.skin.Theme.accent().top : 0x88FFFFFF;
+        for (float at = 0; at < size; at += 8) {
+            float end = Math.min(size, at + 5);
+            pen.quad(left + at, top - 1, left + at, top, left + end, top, left + end, top - 1, color);
+            pen.quad(left + at, top + size, left + at, top + size + 1, left + end, top + size + 1, left + end, top + size, color);
+            pen.quad(left - 1, top + at, left - 1, top + end, left, top + end, left, top + at, color);
+            pen.quad(left + size, top + at, left + size, top + end, left + size + 1, top + end, left + size + 1, top + at, color);
+        }
     }
 
     private void head(Canvas canvas, Mark mark, float x, float y, double above, boolean falling) {

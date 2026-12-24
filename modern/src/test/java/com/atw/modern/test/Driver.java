@@ -358,15 +358,26 @@ public final class Driver implements Runnable {
                 String[] w = with.split(" ");
                 double s = Math.min(com.atw.modern.old.Display.getWidth() / 1440.0, com.atw.modern.old.Display.getHeight() / 810.0) * (w.length > 2 ? Double.parseDouble(w[2]) : 1), g = com.atw.modern.game.Canvas.scale();
                 double x = (com.atw.modern.old.Display.getWidth() / 2.0 + (Double.parseDouble(w[0]) - 720) * s) / g, y = (com.atw.modern.old.Display.getHeight() / 2.0 + (Double.parseDouble(w[1]) - 405) * s) / g;
-                say("tap " + ((AtwScreen) Mc.screen()).click(x, y, 0));
+                say("tap " + ((AtwScreen) Mc.screen()).click(x, y, com.atw.modern.game.Keys.mouseToGame(0)));
                 com.atw.modern.old.Mouse.left = false;
                 break;
             }
+            //#if MC >= 260300
+            case "mouse": {
+                // mouse X Y move|down|up: real pixels through the game's own entry, which window messages do not reach here.
+                String[] w = with.split(" ");
+                long window = Mc.mc().getWindow().handle();
+                Mc.mc().mouseHandler.onMove(window, Double.parseDouble(w[0]), Double.parseDouble(w[1]), 0, 0);
+                if (!w[2].equals("move")) Mc.mc().mouseHandler.onButton(window, new net.minecraft.client.input.MouseButtonInfo(com.atw.modern.game.Keys.mouseToGame(0), 0), w[2].equals("down") ? 1 : 0);
+                wait = 6;
+                break;
+            }
+            //#endif
             case "clickat": {
                 // Through the screen's own input method, as Minecraft's mouse handler calls it.
                 double x = Double.parseDouble(with.split(" ")[0]), y = Double.parseDouble(with.split(" ")[1]);
                 //#if MC >= 12109
-                boolean hit = Mc.screen().mouseClicked(new net.minecraft.client.input.MouseButtonEvent(x, y, new net.minecraft.client.input.MouseButtonInfo(0, 0)), false);
+                boolean hit = Mc.screen().mouseClicked(new net.minecraft.client.input.MouseButtonEvent(x, y, new net.minecraft.client.input.MouseButtonInfo(com.atw.modern.game.Keys.mouseToGame(0), 0)), false);
                 //#else
                 boolean hit = Mc.screen().mouseClicked(x, y, 0);
                 //#endif

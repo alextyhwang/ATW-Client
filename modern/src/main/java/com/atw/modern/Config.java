@@ -12,10 +12,27 @@ import java.nio.file.StandardCopyOption;
 public final class Config {
     public boolean minimap = true, chams = true, invis = true, projectiles = true, optimalZone = true, baseAlert = true;
     public boolean safeWalk = false, noHitDelay = true, mapRound = false, mapTurns = true, mapLeft = false;
+    /** Where the small map is, see MapPlace. Null until something else than the old left or right was chosen. */
+    public Integer mapCorner;
+    public float mapX, mapY;
     /** The map at an angle, as on 1.8.9, or from straight above. */
     public boolean map3d = true;
     /** B, because M and N open Lunar's waypoints on these versions. */
     public int keyBigMap = 66, keyZoomIn = 61, keyZoomOut = 45, keyZoomReset = 92, keySafeWalk = 75;
+
+    private transient com.atw.optimalzone.map.MapPlace place;
+
+    public com.atw.optimalzone.map.MapPlace place() {
+        if (place == null) place = new com.atw.optimalzone.map.MapPlace(mapCorner != null ? mapCorner : mapLeft ? 0 : 1, mapX, mapY);
+        return place;
+    }
+
+    public void placed() {
+        mapCorner = place.corner;
+        mapX = place.x;
+        mapY = place.y;
+        save();
+    }
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path FILE = Paths.get(System.getProperty("user.home"), ".weave", "atw-modern.json");

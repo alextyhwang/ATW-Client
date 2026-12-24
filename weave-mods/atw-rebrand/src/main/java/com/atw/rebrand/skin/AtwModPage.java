@@ -174,7 +174,7 @@ final class AtwModPage {
         int at = choices.indexOf(row.get()), count = choices.size();
         OptionsPage.arrow(Icon.LEFT, 927, y, row, then(button -> row.set(choices.get((Math.max(at, 0) + count - 1) % count))));
         OptionsPage.arrow(Icon.RIGHT, 1191, y, choices, then(button -> row.set(choices.get((at + 1) % count))));
-        OptionsPage.chosen(at < 0 ? "" : choices.get(at), y);
+        OptionsPage.chosen(at < 0 ? String.valueOf(row.get()) : choices.get(at), y);
         return 927;
     }
 
@@ -212,7 +212,7 @@ final class AtwModPage {
     }
 
     private static float button(Setting row, float y) {
-        Page.button(row.label(), 1027, y + 10.5f, 200, 36, Surface.Size.SMALL, 19, false, row, then(button -> row.press()));
+        Page.button(row.label(), 1027, y + 10.5f, 200, 36, Surface.Size.SMALL, 19, false, row, then(button -> { row.press(); if (row.opens().equals("hud")) { close(); HudEditor.open(); } }));
         return 1027;
     }
 

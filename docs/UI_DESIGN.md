@@ -131,6 +131,11 @@ from the edge of its box, and the switches end 20 from the other edge.
 The bar of a mod has the columns of the page below: back, icon and name above `ModSide`, and from `ModAbout.SEARCH` on the search field and the controls above
 the settings. The short line of the card is not repeated there.
 
+Only mods that do something in the chosen version are listed, in the game and in the launcher. What the game does itself by now, such as raw input, is no card.
+
+Since 26.3 Minecraft counts the mouse buttons 1 left, 2 middle, 3 right. `Keys.mouseFromGame` turns that into ours (0 left, 1 right) where clicks arrive;
+test with `mouse X Y down` in the test driver, which takes the game's own way, not with `tap` alone.
+
 **Words of a mod**: say what the player gets, in one or two sentences. Leave out what is obvious ("it does not click for you"). A note is only for what matters
 before switching it on: servers that forbid it, what it needs, where it works.
 

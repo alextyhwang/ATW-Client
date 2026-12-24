@@ -1,5 +1,6 @@
 package com.atw.optimalzone;
 
+import com.atw.optimalzone.map.MapPlace;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -35,6 +36,9 @@ public final class OverlaySettings {
         rows.add(toggle(mod, "Blocks on the map", "Off shows only the markers.", () -> config.terrain, on -> config.terrain = on));
         rows.add(row("choice", "Map style", "3D shows buildings from an angle. Flat looks straight down.",
                 () -> STYLES.get(config.diorama ? 0 : 1), style -> { config.diorama = STYLES.get(0).equals(style); mod.changed(); }, "default", STYLES.get(0), "choices", STYLES));
+        rows.add(row("choice", "Map position", "A corner of the screen, or the place you dragged it to.",
+                config.place::name, corner -> { config.place.corner = Math.max(0, MapPlace.CORNERS.indexOf(corner)); mod.changed(); }, "default", MapPlace.CORNERS.get(0), "choices", MapPlace.CORNERS));
+        rows.add(Map.of("type", "button", "name", "Move the map", "text", "Drag the map to any place on your screen.", "label", "Move it", "opens", "hud", "press", (Supplier<Object>) () -> ""));
         rows.add(row("choice", "Map zoom", "Automatic moves closer when players are near. Starts on automatic each time.",
                 () -> SMALL_ZOOMS.get(mod.minimap().zoomLevel(false)), zoom -> mod.minimap().setZoomLevel(false, SMALL_ZOOMS.indexOf(zoom)), "default", SMALL_ZOOMS.get(0), "choices", SMALL_ZOOMS));
         rows.add(row("choice", "Big map zoom", "How far the big map reaches. Starts on farthest each time.",
@@ -51,7 +55,10 @@ public final class OverlaySettings {
         rows.add(button("Map timings", "Writes the map's drawing times to chat.", mod::sendMinimapPerformance));
         rows.add(button("Player in the crosshair", "Writes what Overlay knows about them to chat and the game log.", mod::debugTargetEntity));
         return Map.of("id", "atw-overlay", "name", "Overlay", "about", "A map, player outlines and aiming guides, drawn only on your screen.",
-                "get", (Supplier<Object>) () -> config.enabled, "set", (Consumer<Object>) on -> { config.enabled = (Boolean) on; mod.changed(); }, "settings", rows);
+                "get", (Supplier<Object>) () -> config.enabled, "set", (Consumer<Object>) on -> { config.enabled = (Boolean) on; mod.changed(); }, "settings", rows,
+                "hud", List.of(Map.of("name", "Minimap", "area", (Supplier<Object>) () -> mod.minimap().area(), "draw", (Runnable) () -> mod.minimap().drawForEditor(),
+                        "move", (Consumer<float[]>) to -> mod.minimap().drag(to[0], to[1]), "done", (Runnable) mod::changed,
+                        "reset", (Runnable) () -> { config.place.corner = 0; mod.changed(); })));
     }
 
     private static Map<String, Object> toggle(OptimalZoneMod mod, String name, String text, Supplier<Object> get, Consumer<Boolean> set) {
