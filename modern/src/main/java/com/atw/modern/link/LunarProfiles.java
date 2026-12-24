@@ -29,6 +29,8 @@ public final class LunarProfiles {
     public static List<Profile> all() {
         List<Profile> all = new ArrayList<>();
         if (there()) for (Object one : (List<?>) call(list(), "atw$list")) all.add(new Profile(one, (String) call(one, "getName"), (String) call(one, "getDisplayName"), (Boolean) call(one, "isActive")));
+        // Lunar keeps them in no order that means anything.
+        all.sort(java.util.Comparator.comparing(each -> !each.name.equalsIgnoreCase("default")));
         return all;
     }
 
