@@ -1,0 +1,74 @@
+// The launcher with a hand that clicks through an update and writes down what it sees, for scripts/tests/test_update.py. It is a whole launcher, main() too.
+//   ATW_DRIVE   what it does: click (the sign), again (once), later, play, look (nothing)      ATW_DRIVE_ENDS   seconds until it closes the window
+// Notes go to update-notes.txt in the package.
+#define main launcherMain
+#include "../../../src/apps/config_main.cpp"
+#undef main
+
+#include <QAbstractButton>
+#include <QDateTime>
+#include <QElapsedTimer>
+#include <QFile>
+#include <QTimer>
+
+#include "gui/widgets/updatescene.h"
+#include "gui/widgets/updatesign.h"
+
+static void note(const QString& words) {
+    QFile file(FS::getPackageRoot() + "/update-notes.txt");
+    if (file.open(QIODevice::Append))
+        file.write(QByteArray::number(QCoreApplication::applicationPid()) + ' ' + words.toUtf8() + '\n');
+}
+
+static void drive() {
+    auto* timer = new QTimer(qApp);
+    auto* since = new QElapsedTimer;
+    since->start();
+    const QStringList orders = qEnvironmentVariable("ATW_DRIVE", "click").split(',');
+    const double ends = qEnvironmentVariable("ATW_DRIVE_ENDS", "25").toDouble();
+    note("starts" + QString(QCoreApplication::arguments().contains("--updated") ? " updated" : ""));
+    QObject::connect(qApp, &QCoreApplication::aboutToQuit, []() { note("ends"); });
+    QObject::connect(timer, &QTimer::timeout, qApp, [=]() {
+        static QSet<QString> told;
+        const auto once = [](const QString& words) {
+            if (told.contains(words))
+                return false;
+            told << words;
+            note(words);
+            return true;
+        };
+        for (QWidget* window : QApplication::topLevelWidgets()) {
+            if (!qobject_cast<MainWindow*>(window) || !window->isVisible())
+                continue;
+            once("window");
+            auto* sign = window->findChild<UpdateSign*>();
+            if (sign && sign->isVisible() && once("sign") && orders.contains("click"))
+                sign->click();
+            auto* scene = window->findChild<UpdateScene*>();
+            if (!scene || !scene->isVisible())
+                continue;
+            once("scene");
+            for (QAbstractButton* each : scene->findChildren<QAbstractButton*>())
+                if (each->isVisible() && once("button " + each->text() + (each->text() == "Not now" ? "" : ": " + scene->property("says").toString()))) {
+                    if (each->text() == "Try again" && orders.contains("again"))
+                        QTimer::singleShot(300, each, &QAbstractButton::click);
+                    if (each->text() == "Not now" && orders.contains("later"))
+                        QTimer::singleShot(300, each, &QAbstractButton::click);
+                }
+            if (const QString says = scene->property("says").toString(); !says.isEmpty())
+                once("says " + says);
+        }
+        if (since->elapsed() > ends * 1000) {
+            timer->stop();
+            for (QWidget* window : QApplication::topLevelWidgets())
+                window->close();
+            QTimer::singleShot(500, qApp, &QCoreApplication::quit);
+        }
+    });
+    timer->start(25);
+}
+
+int main(int argc, char* argv[]) {
+    qAddPreRoutine([]() { QTimer::singleShot(0, qApp, drive); });
+    return launcherMain(argc, argv);
+}

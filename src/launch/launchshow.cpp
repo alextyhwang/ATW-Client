@@ -89,13 +89,30 @@ const char* const* letter(char c) {
     static const char* N[] = {"###..###", "###..###", "####.###", "####.###", "########", "########", "###.####", "###.####", "###..###", "###..###"};
     static const char* U[] = {"###.###", "###.###", "###.###", "###.###", "###.###", "###.###", "###.###", "###.###", "#######", "#######"};
     static const char* H[] = {"###.###", "###.###", "###.###", "###.###", "#######", "#######", "###.###", "###.###", "###.###", "###.###"};
+    // The numbers of a version.
+    static const char* numbers[][10] = {
+        {"#######", "#######", "###.###", "###.###", "###.###", "###.###", "###.###", "###.###", "#######", "#######"},
+        {"####", "####", ".###", ".###", ".###", ".###", ".###", ".###", ".###", ".###"},
+        {"#######", "#######", "....###", "....###", "#######", "#######", "###....", "###....", "#######", "#######"},
+        {"#######", "#######", "....###", "....###", ".######", ".######", "....###", "....###", "#######", "#######"},
+        {"###.###", "###.###", "###.###", "###.###", "#######", "#######", "....###", "....###", "....###", "....###"},
+        {"#######", "#######", "###....", "###....", "#######", "#######", "....###", "....###", "#######", "#######"},
+        {"#######", "#######", "###....", "###....", "#######", "#######", "###.###", "###.###", "#######", "#######"},
+        {"#######", "#######", "....###", "....###", "....###", "....###", "....###", "....###", "....###", "....###"},
+        {"#######", "#######", "###.###", "###.###", "#######", "#######", "###.###", "###.###", "#######", "#######"},
+        {"#######", "#######", "###.###", "###.###", "#######", "#######", "....###", "....###", "#######", "#######"}};
+    static const char* dot[] = {"...", "...", "...", "...", "...", "...", "...", "###", "###", "###"};
+    if (c >= '0' && c <= '9')
+        return numbers[c - '0'];
+    if (c == '.')
+        return dot;
     switch (c) {
     case 'A': return A; case 'T': return T; case 'W': return W; case 'C': return C; case 'L': return L;
     case 'I': return I; case 'E': return E; case 'N': return N; case 'U': return U; default: return H;
     }
 }
 
-constexpr int kRows = 10, kSquares = 61;    // of "ATW CLIENT"
+constexpr int kSquares = 61;    // of "ATW CLIENT"
 
 // The one spacing of the mark, as in Wordmark.java: it is only ever scaled as a whole.
 int markGap(int cell) { return qRound(cell * 4 / 3.f); }
@@ -112,16 +129,6 @@ const QColor kOutline(0x15, 0x16, 0x1D), kWhiteEdge(0x6B, 0x73, 0x84), kPlain(0x
 
 QColor shade(double down, const QColor& top, const QColor& middle, const QColor& bottom) {
     return down < .55 ? AtwTheme::mix(top, middle, down / .55) : AtwTheme::mix(middle, bottom, (down - .55) / .45);
-}
-
-struct Inks { QColor face, edge, lit; };
-Inks ink(bool accented, double down) {
-    if (!accented)
-        return {shade(down, QColor(0xFF, 0xFF, 0xFF), QColor(0xF1, 0xF4, 0xFA), QColor(0xC6, 0xCE, 0xDD)), kWhiteEdge, Qt::white};
-    const AtwTheme::AccentPreset& a = AtwTheme::accent();
-    const QColor top(a.top), middle(a.middle);
-    return {shade(down, AtwTheme::mix(top, Qt::white, .17), AtwTheme::mix(top, middle, .45), middle), QColor(a.bottom),
-            AtwTheme::mix(top, Qt::white, .6)};
 }
 
 // ---- The order background squares arrive in. Loading.java computes the same numbers. ----
@@ -271,6 +278,10 @@ bool LaunchShow::isGame(quintptr window) {
 }
 
 bool LaunchShow::reducedMotion() {
+#ifdef ATW_TESTING
+    if (qEnvironmentVariableIsSet("ATW_TEST_CALM"))
+        return true;
+#endif
 #ifdef Q_OS_WIN
     BOOL on = TRUE;
     return SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &on, 0) && !on;
@@ -411,6 +422,22 @@ LaunchShow::LaunchShow(const QRect& wanted, const Origin& start, const QString& 
     connect(timer, &QTimer::timeout, this, &LaunchShow::step);
 }
 
+LaunchShow::Inks LaunchShow::ink(bool accented, double down) {
+    if (!accented)
+        return {shade(down, QColor(0xFF, 0xFF, 0xFF), QColor(0xF1, 0xF4, 0xFA), QColor(0xC6, 0xCE, 0xDD)), kWhiteEdge, Qt::white};
+    const AtwTheme::AccentPreset& a = AtwTheme::accent();
+    const QColor top(a.top), middle(a.middle);
+    return {shade(down, AtwTheme::mix(top, Qt::white, .17), AtwTheme::mix(top, middle, .45), middle), QColor(a.bottom),
+            AtwTheme::mix(top, Qt::white, .6)};
+}
+
+float LaunchShow::across(const char* text, float cell, float gap, float word) {
+    float x = 0;
+    for (const char* c = text; *c; ++c)
+        x += *c == ' ' ? word - gap : qstrlen(letter(*c)[0]) * cell + gap;
+    return x - gap;
+}
+
 QVector<LaunchShow::Block> LaunchShow::lay(const char* text, float x, float y, float cell, float gap, float word) {
     QVector<Block> blocks;
     int index = 0;
@@ -457,8 +484,14 @@ LaunchShow::Art LaunchShow::paintArt(const QString& gameVersion, QSize size, flo
     art.home = cover(Scenes::file(gameVersion, Scenes::Kind::Home));
     art.loading = cover(Scenes::file(gameVersion, Scenes::Kind::Loading));
 
-    // The finished title with its soft shadow, as Wordmark.java bakes it.
-    const int margin = int(std::ceil(30 * s)), cell = markCell(titleWidth), width = markWidth(cell);
+    art.title = wordmark(titleWidth, s, art.margin);
+    return art;
+}
+
+// As Wordmark.java bakes it.
+QImage LaunchShow::wordmark(float titleWidth, float s, int& margin) {
+    margin = int(std::ceil(30 * s));
+    const int cell = markCell(titleWidth), width = markWidth(cell);
     const int depth = qRound(cell * 2.25f), line = std::max(1, qRound(cell / 2.f)), tall = kRows * cell;
     const QVector<Block> blocks = title(margin + width / 2.f, margin, titleWidth);
     const QSize box(width + 2 * margin, tall + depth + 2 * margin);
@@ -472,9 +505,9 @@ LaunchShow::Art LaunchShow::paintArt(const QString& gameVersion, QSize size, flo
     }
     // Three box passes stand in for the game's Gaussian with a deviation of 9 design pixels.
     shadow = AtwTheme::blurred(shadow, std::max(1, qRound(9 * s)));
-    art.title = QImage(box, QImage::Format_ARGB32_Premultiplied);
-    art.title.fill(Qt::transparent);
-    QPainter painter(&art.title);
+    QImage picture(box, QImage::Format_ARGB32_Premultiplied);
+    picture.fill(Qt::transparent);
+    QPainter painter(&picture);
     painter.setOpacity(.6);
     painter.drawImage(0, qRound(5 * s), shadow);
     painter.setOpacity(1);
@@ -489,8 +522,8 @@ LaunchShow::Art LaunchShow::paintArt(const QString& gameVersion, QSize size, flo
         if (b.top)
             painter.fillRect(face.x(), face.y(), cell, line, ink(b.ink == 'a', 0).lit);
     }
-    art.margin = margin;
-    return art;
+    painter.end();
+    return picture;
 }
 
 // Which square of the start becomes which square of the title. Letters both share keep

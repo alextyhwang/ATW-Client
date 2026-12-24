@@ -1,10 +1,14 @@
 #include "reportcleaner.h"
 
 #include <QDir>
+#include <QFile>
 #include <QHostAddress>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QRegularExpression>
 #include <QSet>
 #include <QSysInfo>
+#include <QUrl>
 
 #include <algorithm>
 
@@ -129,6 +133,12 @@ QString withoutAddresses(const QString& text) {
 ReportCleaner::Known ReportCleaner::thisComputer() {
     Known known;
     known.package = FS::getPackageRoot();
+    // The address this copy gets its updates from is only for the people it was given to.
+    if (QFile note(known.package + QStringLiteral("/versions/update.json")); note.open(QIODevice::ReadOnly)) {
+        const QUrl address(QJsonDocument::fromJson(note.readAll()).object()[QStringLiteral("address")].toString());
+        known.hosts << address.host();
+        known.ids << address.path().split(QLatin1Char('/'), Qt::SkipEmptyParts).value(1);
+    }
     known.homes << QDir::homePath() << qEnvironmentVariable("USERPROFILE") << qEnvironmentVariable("HOME");
     known.names << qEnvironmentVariable("USERNAME") << qEnvironmentVariable("USER") << QDir(QDir::homePath()).dirName() << QSysInfo::machineHostName();
     return known;

@@ -7,6 +7,9 @@ that is downloaded like the others: Minecraft's files from Mojang, or from anoth
 Lunar's changed jars, Weave and our pack from our own server. FOLDER is that of server.py; what is ours goes to FOLDER/public by its hash, and
 FOLDER/public/get/WORD gets the archives and the two setup scripts (scripts/setup) that people start with one line.
 Files Minecraft's code went into, above all the class cache, are left out. The first start makes them on the player's computer.
+
+The launcher updates itself from the same place (src/updater): get/WORD/latest.json names the newest build of each system, with a list of its files, which are
+in public by their hash, packed. What is new for the players comes from docs/NEWS.md, and without a line for this version nothing is made.
 """
 import argparse
 import hashlib
@@ -15,6 +18,7 @@ import re
 import shutil
 import sys
 import tarfile
+import time
 import urllib.request
 import zipfile
 import zlib
@@ -35,8 +39,10 @@ JAVA = "runtime/java"
 # Below this a file is not worth a question to the server.
 LITTLE = 100_000
 PIECE = 24_000_000
+# Tells an installed launcher where it came from and which of its files are the program's.
+UPDATE = "versions/update.json"
 # Made by the program or the game, and old or full of Minecraft's classes.
-MADE = ("logs", "data/cache", "data/tmp", "data/replaced", f"{update_copy.LUNAR}/offline/multiver/cache", "data/lunar", "data/games")
+MADE = ("logs", "data/cache", "data/tmp", "data/replaced", f"{update_copy.LUNAR}/offline/multiver/cache", "data/lunar", "data/games", "update-files")
 # What we put into the Java of 1.8.9, by system: OpenGL on Vulkan for Windows.
 INTO_JAVA = {systems.WINDOWS: ("bin/libgallium_wgl.dll", "bin/opengl32.dll")}
 SCENE_WIDTH = 960
@@ -68,14 +74,20 @@ def give(path, public):
     if path.stat().st_size <= PIECE:
         server.put([path], public)
         return []
+    return packed(path, public)
+
+
+def packed(path, public):
+    """The same, but always packed."""
+    public.mkdir(parents=True, exist_ok=True)
     pieces = []
     with open(path, "rb") as file:
         while block := file.read(PIECE):
-            packed = len(block).to_bytes(4, "big") + zlib.compress(block, 9)    # what qUncompress reads
-            name = hashlib.sha256(packed).hexdigest()
+            data = len(block).to_bytes(4, "big") + zlib.compress(block, 9)    # what qUncompress reads
+            name = hashlib.sha256(data).hexdigest()
             if not (public / name).exists():
-                (public / name).write_bytes(packed)
-            pieces.append([name, len(packed)])
+                (public / name).write_bytes(data)
+            pieces.append([name, len(data)])
     return pieces
 
 
@@ -178,6 +190,49 @@ def make(source, out, cache, public, scenes=None):
     return system, listed["server"]
 
 
+def version():
+    return re.search(r"set\(LCQT_VERSION ([\d.]+)\)", (HERE.parents[1] / "CMakeLists.txt").read_text("utf-8"))[1]
+
+
+def news(wanted, text=None):
+    """The lines of a version in docs/NEWS.md, as the launcher shows them after an update."""
+    text = (HERE.parents[1] / "docs/NEWS.md").read_text("utf-8") if text is None else text
+    part = re.search(rf"^## {re.escape(wanted)}\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    lines = [line[2:].strip() for line in part[1].splitlines() if line.startswith("- ")] if part else []
+    if not 1 <= len(lines) <= 3 or any(len(line) > 40 for line in lines):
+        raise SystemExit(f"docs/NEWS.md needs one to three lines of at most 40 letters for {wanted}")
+    return lines
+
+
+def row(out, name, windows, public):
+    """What the launcher has to know about a file: name, SHA-256, size, rights, date and where its pieces are. Of a link: where it leads."""
+    path = out / name
+    if path.is_symlink():
+        return [name, path.readlink().as_posix()]
+    about = path.stat()
+    # The archive for Windows gives every file the same date.
+    return [name, server.sha256(path), about.st_size, 0 if windows else about.st_mode & 0o777, 0 if windows else int(about.st_mtime), packed(path, public)]
+
+
+def updates(out, names, public, windows, base, short, before):
+    """Writes the package's own note and gives the server what an installed launcher needs. Returns this build's part of latest.json."""
+    names = sorted({*names, UPDATE})
+    rows = [row(out, name, windows, public) for name in names if name != UPDATE]
+    about = {"version": version(), "news": news(version())}
+    content = hashlib.sha256(json.dumps([about["version"], [each[:4] for each in rows]]).encode()).hexdigest()
+    # The computers that pack know nothing of each other, but all know the time. The same files once more are no update.
+    build = before["build"] if before.get("content") == content else int(time.strftime("%Y%m%d%H%M", time.gmtime()))
+    if build <= before.get("build", 0) and before.get("content") != content:
+        build = before["build"] + 1
+    packing.write(out / UPDATE, json.dumps({"format": 1, "address": base + "/", "system": short, "version": about["version"], "build": build, "files": names}, indent=0))
+    rows.append(row(out, UPDATE, windows, public))
+    text = json.dumps(sorted(rows), separators=(",", ":")).encode()
+    data = len(text).to_bytes(4, "big") + zlib.compress(text, 9)
+    name = hashlib.sha256(data).hexdigest()
+    (public / name).write_bytes(data)
+    return {**about, "build": build, "list": [name, len(data)], "content": content}
+
+
 def publish(out, public, system, address, code):
     """The archives and the scripts with their hashes. Returns the lines people paste."""
     if not re.fullmatch(r"[a-z0-9-]{8,64}", code):
@@ -188,13 +243,19 @@ def publish(out, public, system, address, code):
     short = {systems.WINDOWS: "windows", systems.LINUX: "linux", systems.MAC: "mac"}[system]
     names = [path.relative_to(out).as_posix() for path in sorted(out.rglob("*")) if path.is_symlink() or path.is_file()]
     player = [name for name in names if update_copy.under(name, update_copy.THEIRS) and not update_copy.under(name, update_copy.OURS)]
-    sums = {}
+    notes = place.parent.parent.parent / f"get-{code}.json"      # beside public, never on the server
+    known = json.loads(notes.read_text("utf-8")) if notes.exists() else {}
+    base = f"{address}get/{code}"
+    latest = updates(out, [name for name in names if name not in set(player)], public, windows, base, short, known.get(short, {}).get("latest", {}))
+    names, latest["archives"] = sorted({*names, UPDATE}), {}
+    sums = {"latest": latest}
     for old in place.glob(f"{short}-*"):
         old.unlink()
     for part, wanted in (("app", [name for name in names if name not in set(player)]), ("first", player)):
         target = place / f"{short}-{part}.{'zip' if windows else 'tar.xz'}"
         archive(out, wanted, target, windows)
         sums[part] = server.sha256(target)
+        latest["archives"][part] = [target.name, target.stat().st_size, sums[part]]
         print(f"{target.name}: {len(wanted)} files, {target.stat().st_size / 1e6:.1f} MB")
         if target.stat().st_size > server.LARGEST:
             if windows:
@@ -204,15 +265,13 @@ def publish(out, public, system, address, code):
             for number in range(1, len(data) // PIECE + 1):
                 target.with_name(f"{target.name}.{number + 1}").write_bytes(data[number * PIECE:(number + 1) * PIECE])
             target.write_bytes(data[:PIECE])
-    notes = place.parent.parent.parent / f"get-{code}.json"      # beside public, never on the server
-    known = json.loads(notes.read_text("utf-8")) if notes.exists() else {}
     known[short] = sums
     notes.write_text(json.dumps(known, indent=1), "utf-8")
-    return scripts(place, known, f"{address}get/{code}", windows)
+    return scripts(place, known, base, windows)
 
 
 def scripts(place, known, base, windows):
-    """The two scripts with everything known so far. The three systems are packed on three computers, so the last one writes them again."""
+    """The two scripts and latest.json with everything known so far. The three systems are packed on three computers, so the last one writes them again."""
     for script, needs in (("windows.ps1", ("windows",)), ("unix.sh", ("mac", "linux"))):
         text = (HERE.parent / "setup" / script).read_text("utf-8").replace("@BASE@", base)
         for each in needs:
@@ -220,6 +279,8 @@ def scripts(place, known, base, windows):
                 text = text.replace(f"@{each}-{part}@".upper(), known.get(each, {}).get(part, ""))
         if any(each in known for each in needs):
             (place / script.split(".")[0]).write_text(text, "utf-8", newline="\n")
+    latest = {short: {key: value for key, value in about["latest"].items() if key != "content"} for short, about in sorted(known.items()) if "latest" in about}
+    (place / "latest.json").write_text(json.dumps({"format": 1, "systems": latest}, indent=1), "utf-8", newline="\n")
     return [f'irm {base}/windows | iex' if windows else f'curl -fsSL {base}/unix | bash']
 
 

@@ -12,7 +12,6 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
-option(INCLUDE_UPDATER "Include legacy notification-only update checker" OFF)
 # Linux and the Mac: scripts/create_linux_package.py and create_mac_package.py put the package together, so the build only makes the two programs.
 if(UNIX)
     set(ATW_ONLY_PROGRAMS_DEFAULT ON)
@@ -104,7 +103,6 @@ endmacro()
 
 config_var("agentsDestDir" AGENTS_DEST_DIR)
 config_var("libsDestDir" LIBS_DEST_DIR)
-config_var("githubReleaseApiLink" GITHUB_RELEASE_LINK)
 
 # ----------------------- Replace values in cpp file -----------------------------
 
@@ -130,6 +128,10 @@ set(ATW_CORE_SOURCES
         src/core/versions/downloads.h
         src/core/versions/tarball.cpp
         src/core/versions/tarball.h
+        src/updater/swap.cpp
+        src/updater/swap.h
+        src/updater/updatefiles.cpp
+        src/updater/updatefiles.h
         src/util/processes.cpp
         src/util/processes.h
         src/util/gamewindow.cpp
@@ -323,6 +325,12 @@ set(ATW_WIDGET_UI_SOURCES
         src/core/onboard/programicons.h
         src/core/onboard/packshop.cpp
         src/core/onboard/packshop.h
+        src/updater/updater.cpp
+        src/updater/updater.h
+        src/gui/widgets/updatescene.cpp
+        src/gui/widgets/updatescene.h
+        src/gui/widgets/updatesign.cpp
+        src/gui/widgets/updatesign.h
         src/gui/widgets/crown.cpp
         src/gui/widgets/crown.h
         src/gui/widgets/setupcards.cpp
@@ -332,17 +340,7 @@ set(ATW_WIDGET_UI_SOURCES
         ${ATW_AUTH_UI_SOURCES}
 )
 
-set(UPDATER_SOURCES src/updater/updatechecker.cpp src/updater/updatechecker.h)
-
-if(INCLUDE_UPDATER)
-    list(APPEND ATW_WIDGET_UI_SOURCES ${UPDATER_SOURCES})
-endif()
-
 # ------------------------- Dependencies --------------------------
-
-if(INCLUDE_UPDATER)
-    list(APPEND QT_COMPONENTS Network)
-endif()
 
 find_package(${QT_VER} COMPONENTS ${QT_COMPONENTS} REQUIRED)
 
@@ -436,11 +434,6 @@ endif()
 
 # ----------------------------- Compile Definitions --------------------------------
 
-if(INCLUDE_UPDATER)
-    foreach(ATW_TARGET IN LISTS ATW_TARGETS)
-        target_compile_definitions(${ATW_TARGET} PRIVATE INCLUDE_UPDATER)
-    endforeach()
-endif()
 
 if(NOT ATW_ONLY_PROGRAMS)
 # ------------------------- Copy java agents and libraries -----------------------

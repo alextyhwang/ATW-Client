@@ -21,10 +21,6 @@
 #include "pages/skinpage.h"
 #include "config/config.h"
 
-#ifdef INCLUDE_UPDATER
-#include "updater/updatechecker.h"
-#endif
-
 class QFileSystemWatcher;
 class QLabel;
 class QStackedWidget;
@@ -36,6 +32,9 @@ class LaunchShow;
 class PasswordPipe;
 class Passage;
 class SetupView;
+class UpdateScene;
+class UpdateSign;
+class Updater;
 class VersionPanel;
 class VersionStore;
 class WindowFrame;
@@ -48,6 +47,12 @@ public:
 #ifdef ATW_CONFIG_ONLY
     // Somebody wants to see it: it was started again, or clicked in the Dock. Also while it is hidden for the game.
     void bringForward();
+    // First, when an update was just made: from the logo in a window at this place, with what is new.
+    void arrive(const QRect& place);
+
+signals:
+    // Another program is about to be this launcher, or it was not.
+    void replaced(bool yes);
 #endif
 
 protected:
@@ -84,16 +89,17 @@ private:
     // Plays the launcher turning into the game over this window.
     void playShow(const QRect& frameRect);
     QRect globalFrame() const;
+    // An update that is ready has a sign at the top; its scene lies over everything (updatescene.h).
+    void tellUpdate();
+    void openUpdate();
+    void closeUpdate(bool play);
+    void startNew();
 #endif
 private slots:
     void resetLaunchButtons();
     void updateLaunchButtonState();
     void errorCallback(const QString& message);
 
-#ifdef INCLUDE_UPDATER
-    void updateAvailable(const QString& url);
-    void noUpdatesAvailable();
-#endif
 private:
     WindowFrame* frame = nullptr;
     CustomTabBar* tabBar = nullptr;
@@ -134,13 +140,12 @@ private:
     QPointer<PasswordPipe> passwordPipe;    // until atw-launch has read it
     bool showPending = false;        // waiting for a sign-in window to be answered
     QString doing;                   // the last words from atw-launch
+    Updater* updater = nullptr;      // null for a copy that does not update itself
+    UpdateSign* updateSign = nullptr;
+    UpdateScene* updateScene = nullptr;
 #endif
 
     Config config;
-
-#ifdef INCLUDE_UPDATER
-    UpdateChecker updaterChecker;
-#endif
 };
 
 
