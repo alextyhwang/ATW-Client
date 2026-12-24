@@ -294,4 +294,26 @@ class MenuSkinTest {
         }
         assertTrue(calls >= 1, name + " was not restyled");
     }
+
+    /** The title's shadow is made of averages. Nobody may see that it is not the exact curve. */
+    @Test void shadowIsAsSoftAsTheExactOne() {
+        int width = 400, height = 120;
+        float[] shape = new float[width * height];
+        for (int y = 40; y < 80; y++) for (int x = 60; x < 340; x++) if (x / 20 % 3 != 0) shape[y * width + x] = 1;
+        for (float soft : new float[] {5, 9, 13.5f, 18}) for (boolean across : new boolean[] {true, false}) {
+            float[] quick = Wordmark.blur(shape, width, height, soft, across);
+            float worst = 0;
+            for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) {
+                double value = 0, all = 0;
+                for (int i = -80; i <= 80; i++) {
+                    double part = Math.exp(-i * i / (2.0 * soft * soft));
+                    int px = across ? x + i : x, py = across ? y : y + i;
+                    all += part;
+                    if (px >= 0 && py >= 0 && px < width && py < height) value += part * shape[py * width + px];
+                }
+                worst = Math.max(worst, (float) Math.abs(value / all - quick[y * width + x]));
+            }
+            assertTrue(worst < 0.035f, "deviation " + soft + ": " + worst);
+        }
+    }
 }

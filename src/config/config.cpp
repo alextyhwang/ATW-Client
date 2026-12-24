@@ -52,30 +52,8 @@ static const QString defaultJvmArgs = QString();
 // tuning string and fixed young-generation size on an unqualified Mac stack.
 static const QString defaultJvmArgs = QStringLiteral("-XX:+UseG1GC");
 #else
-static const QString defaultJvmArgs = QStringLiteral(
-    "-Xverify:none "
-    "-Xss2M "
-    "-Xmn1G "
-    "-XX:+UnlockExperimentalVMOptions "
-    "-XX:+UseG1GC "
-    "-XX:MaxGCPauseMillis=40 "
-    "-XX:+AlwaysActAsServerClassMachine "
-    "-XX:MaxTenuringThreshold=1 "
-    "-XX:SurvivorRatio=32 "
-    "-XX:G1HeapRegionSize=8M "
-    "-XX:G1MixedGCCountTarget=4 "
-    "-XX:G1MixedGCLiveThresholdPercent=90 "
-    "-XX:-UsePerfData "
-    "-XX:+PerfDisableSharedMem "
-    "-XX:+UseLargePages "
-    "-XX:+AlwaysPreTouch "
-    "-XX:+UseFastStosb "
-    "-XX:+EliminateLocks "
-    "-XX:+EnableJVMCIProduct "
-    "-XX:+EnableJVMCI "
-    "-XX:+UseJVMCICompiler "
-    "-XX:+EagerJVMCI"
-);
+// The same as in the packages' settings.json. An empty field means these too.
+static const QString defaultJvmArgs = QStringLiteral("-Xss2M -XX:+UseG1GC -XX:MaxGCPauseMillis=50 -XX:-UsePerfData -XX:+PerfDisableSharedMem");
 #endif
 
 static QString packageJavaPath() {
@@ -181,7 +159,8 @@ Config Config::load() {
     }
 
     QString jvmArgs = jsonObj["jvmArgs"].toString(defaultJvmArgs).trimmed();
-    if (jvmArgs.isEmpty())
+    // Before 1.0.2 an empty field brought a line back that begins like this. Its fixed young generation took away what the collector does against stutter.
+    if (jvmArgs.isEmpty() || jvmArgs.startsWith(QStringLiteral("-Xverify:none -Xss2M -Xmn1G ")))
         jvmArgs = defaultJvmArgs;
 
     return {
