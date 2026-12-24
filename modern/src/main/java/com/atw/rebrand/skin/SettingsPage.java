@@ -109,8 +109,7 @@ public final class SettingsPage {
         OptionRows.draw();
         OptionRows.searchField(ModsWindow.LEFT + ModsWindow.INSET, 270);
         SettingsSide.draw(groups, groups.indexOf(group), hits, index -> { Sounds.play("click"); choose(groups.get(index)); });
-        if (hits != null) SettingsSide.count(hits);
-        else parts();
+        if (hits == null) parts();
     }
 
     /** The parts of a long group. A click goes there. */
@@ -249,7 +248,7 @@ public final class SettingsPage {
         part(rows, null, List.of(new Setting(Setting.Kind.BUTTON, "controls.resetAll", "All of Minecraft's keys") {
             @Override public String value() { return "Reset"; }
 
-            @Override public String text() { return "Every key above goes back to what Minecraft comes with. The keys of the mods stay."; }
+            @Override public String text() { return "The mods' keys stay."; }
 
             @Override public boolean usable() { return !KeyBinds.plain(); }
 

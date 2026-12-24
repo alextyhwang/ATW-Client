@@ -48,7 +48,7 @@ public final class SodiumOptions {
             if (mod.hasSettings()) rows.add(Setting.button("sodium.page", rows.isEmpty() ? "Sodium's settings" : "Sodium's own page", "Open", "", mod::open));
         } else if (mod.id.equals("iris") && mod.running && mod.hasSettings()) {
             // Its looks are on our Shaders page.
-            all.computeIfAbsent("Iris", ignored -> new ArrayList<>()).add(Setting.button("iris.page", "Iris's own page", "Open", "Shader packs and their settings. The Shaders tab is the easy way.", mod::open));
+            all.computeIfAbsent("Iris", ignored -> new ArrayList<>()).add(Setting.button("iris.page", "Iris's own page", "Open", "", mod::open));
         }
         return all;
     }

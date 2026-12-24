@@ -95,7 +95,7 @@ These parts have no Figma frame and reuse the same components and tokens:
 - A `SegmentSwitch` in Packs shows the shaders in the same list: Off, our looks, the player's own packs, use or not. That is all the
   launcher does with them on purpose. Looking at them, trying them out and their settings belong to the game's Shaders page:
   large cards with Off first (`ShadersPage`), a click opens a look over the whole window (`ShaderPreview`) with a switch between places
-  and a line to drag, Minecraft without shaders on its left. "Try it here" loads it over the open world and leaves only
+  and a line to drag, Minecraft without shaders on its left. "Try" loads it over the open world and leaves only
   a slim bar (`ShaderTry`): frames per second now and before, Keep, Undo, previous and next. Left and right change the place, up and
   down the look, Escape goes one step back.
 - Skin shows, tries on and wears skins and capes. A `SegmentSwitch` picks Skins or Capes, one
@@ -149,6 +149,10 @@ the tabs; closing it goes back one step. In 1.8.9 the screen is `HudEditor`. In 
 `com.atw.start.Patch` takes out; `PauseMenu.drawInEditor` draws ours there, and `PauseMenu` alone has the same look when Lunar is not ready. The Settings tab has every setting
 of Minecraft, Lunar and the speed mods in our rows, sorted by subject in `SettingsSide`, with one search over all of them. What cannot be a row is a row with a button to
 Minecraft's own page.
+
+**A text may exist only when the player would otherwise do the wrong thing or see an empty page**: an error and what to do, a warning before something is lost, a
+choice whose effect its name does not tell, the status of something that takes time, two or three words for an empty list. No intro lines, no hints that repeat a
+name, nothing that sells or reassures. When a line goes, its space goes too. Shader presets are "shaders", never "looks".
 
 **Words of a mod**: say what the player gets, in one or two sentences. Leave out what is obvious ("it does not click for you"). A note is only for what matters
 before switching it on: servers that forbid it, what it needs, where it works.

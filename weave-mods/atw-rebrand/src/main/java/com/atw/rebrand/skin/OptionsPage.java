@@ -436,7 +436,7 @@ public final class OptionsPage {
         Page.button(label, 1027, y + 10.5f, 200, 36, Surface.Size.SMALL, 19, waiting, key, button -> press(component, Page.mouseX / cell - Lunar.x(component), Page.mouseY / cell - Lunar.y(component), button));
         if (clashes && !waiting) Page.text("Also used elsewhere", 1003 - Page.width("Also used elsewhere", 17), Page.top(y + ROW / 2, 17), 17, 0xFFFFB45E);
         reset(row, clashes && !waiting ? 800 : 980, y);
-        if (hovered) Page.tip("Click, then press a key. Right-click to clear.");
+        if (hovered) Page.tip("Right-click to clear");
     }
 
     /** "SHIFT + LCONTROL" as "Shift + Left Ctrl". */

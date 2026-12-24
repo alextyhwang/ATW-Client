@@ -641,7 +641,7 @@ final class OptionRows {
         boolean over = Page.area(text - 8, y + 8, 150, 41, then(button -> { editing = row; words = new TextBox(); words.focus(true); }));
         if (typing) words.draw(text, Page.top(y + ROW / 2, 19), 130, 19, false);
         else Page.line(code, text, y + ROW / 2, 19, over ? Surface.LIT : Surface.TEXT);
-        if (over && !typing) Page.tip("Type a color, such as #FFAA00");
+        if (over && !typing) Page.tip("Type a color");
         glyph(open ? Icon.UP : Icon.DOWN, 1209, y + 21.5f, 16, lit);
         if (open) picker(row, left, y + ROW, value);
         return text - 46;
@@ -725,7 +725,7 @@ final class OptionRows {
             }
             editing = row;
         });
-        if (Page.over(1027, y + 10.5f, 200, 36)) Page.tip(waiting ? "Press a key" + (row.setting != null ? " or a mouse button" : "") + ". Esc leaves it as it is." : "Click, then press a key. Right-click to clear.");
+        if (Page.over(1027, y + 10.5f, 200, 36)) Page.tip(waiting ? "Esc cancels" : "Right-click to clear");
         if (row.option == null || !row.option.clash || waiting) return 1027;
         Page.text("Also used elsewhere", 1003 - Page.width("Also used elsewhere", 17), Page.top(y + ROW / 2, 17), 17, 0xFFFFB45E);
         return 1003 - Page.width("Also used elsewhere", 17);

@@ -272,7 +272,7 @@ SetupView::SetupView(Mode mode, Config& config, AccountPlate* account, VersionSt
     connect(shop, &PackShop::fetched, this, [this](const QString& version, const QString& project, const QString& name) {
         arriving.removeAll(version + '/' + project);
         if (name.isEmpty())
-            emit message(QStringLiteral("One resource pack couldn't be downloaded. The Packs tab has more."), true);
+            emit message(QStringLiteral("One resource pack couldn't be downloaded."), true);
         else
             usePack(version, name);
         emit settled();
@@ -359,7 +359,7 @@ void SetupView::show(Page page) {
     const QString on = last ? QStringLiteral("Finish") : QStringLiteral("Continue");
     switch (page) {
     case Color:
-        tell(QStringLiteral("Welcome! Pick your color"), QStringLiteral("You can change it later in the Game tab."), {}, on);
+        tell(QStringLiteral("Welcome! Pick your color"), {}, {}, on);
         break;
     case Takeover:
         choosing = false;
@@ -372,15 +372,15 @@ void SetupView::show(Page page) {
         fillSignIn();
         break;
     case Versions:
-        tell(QStringLiteral("What do you want to play?"), QStringLiteral("They download while you go on. You can get more at any time."), {}, on);
+        tell(QStringLiteral("What do you want to play?"), {}, {}, on);
         fillVersions();
         askOffers();
         break;
     case Skin:
-        tell(QStringLiteral("Your skin"), QStringLiteral("Try on what you like. You can change it at any time in the Skin tab."), {}, on);
+        tell(QStringLiteral("Your skin"), {}, {}, on);
         break;
     case Packs:
-        tell(QStringLiteral("Pick a look"), QStringLiteral("Resource packs change how the game looks. You can change them at any time."), {}, on);
+        tell(QStringLiteral("Pick resource packs"), QStringLiteral("They change how the game looks."), {}, on);
         fillPacks();
         break;
     default: break;
@@ -558,7 +558,7 @@ void SetupView::buildTakeover() {
                 packTurn->go(Passage::Way::Here);
             }
         } else if (!importer->copying()) {
-            emit message(QStringLiteral("Done. Your things are in ATW now."), false);
+            emit message(QStringLiteral("Your things are in ATW now."), false);
             emit finished();
         }
         emit settled();
@@ -580,8 +580,8 @@ void SetupView::fillTakeover() {
         what->clear();
         bring->hide();
         choose->hide();
-        return tell(searched ? QStringLiteral("Nothing to bring over") : QStringLiteral("Looking around"),
-                    searched ? QStringLiteral("There is no Minecraft, Lunar or Badlion on this computer yet.") : QStringLiteral("This takes a moment."), {}, {});
+        return tell(searched ? QStringLiteral("Nothing to bring over") : QStringLiteral("Looking for Minecraft..."),
+                    searched ? QStringLiteral("No Minecraft, Lunar or Badlion on this computer.") : QString(), {}, {});
     }
 
     while (QLayoutItem* item = badges->takeAt(0)) {
@@ -622,13 +622,12 @@ void SetupView::fillTakeover() {
     if (found.servers > 0)
         parts << count(found.servers, QStringLiteral("server"), QStringLiteral("servers"));
     packsRow->setVisible(found.packs > 0);
-    packsRow->setDetail(count(found.packs, QStringLiteral("pack"), QStringLiteral("packs")) + QStringLiteral(". What you use stays on"));
+    packsRow->setDetail(count(found.packs, QStringLiteral("pack"), QStringLiteral("packs")));
     if (found.packs > 0)
         parts << count(found.packs, QStringLiteral("resource pack"), QStringLiteral("resource packs"));
     worldsRow->setVisible(!found.worlds.isEmpty());
     const QString size = VersionPanel::size(found.worldBytes);
-    worldsRow->setDetail(count(int(found.worlds.size()), QStringLiteral("world"), QStringLiteral("worlds")) + (size.isEmpty() ? QString() : QStringLiteral(", ") + size)
-                         + QStringLiteral(". Copies them, which takes room"));
+    worldsRow->setDetail(count(int(found.worlds.size()), QStringLiteral("world"), QStringLiteral("worlds")) + (size.isEmpty() ? QString() : QStringLiteral(", ") + size));
     bool any = false;
     for (ImportRow* row : {optionsRow, lunarRow, serversRow, packsRow, worldsRow})
         any |= !row->isHidden() && row->isOn();
@@ -643,9 +642,7 @@ void SetupView::fillTakeover() {
     bring->setText(act);
     bring->setEnabled(can);
     choose->setVisible(!imported);
-    tell(QStringLiteral("Play as you are used to"),
-         asked ? QStringLiteral("You already changed settings in ATW. These take their place; the old ones are kept in data/replaced.")
-               : QStringLiteral("Your things from %1 come along. Nothing changes over there.").arg(list(names)),
+    tell(QStringLiteral("Found on this computer"), asked ? QStringLiteral("These replace your settings in ATW. The old ones are kept in data/replaced.") : QString(),
          skip, choosing ? act : QString());
     nextButton->setEnabled(can);
 }
@@ -677,7 +674,7 @@ void SetupView::takeOver() {
         return go(1);
     fillTakeover();
     if (picks.worlds) {
-        emit message(QStringLiteral("Your worlds are being copied. You can go on."), false);
+        emit message(QStringLiteral("Copying your worlds..."), false);
         emit finished();
     }
 }
@@ -790,7 +787,7 @@ void SetupView::buildSignIn() {
     QHBoxLayout* row = new QHBoxLayout(buyRow);
     row->setContentsMargins(0, 0, 0, 0);
     row->setSpacing(12);
-    QLabel* words = label(QStringLiteral("No Minecraft yet? You buy it once and own it for good."), QStringLiteral("setupBody"));
+    QLabel* words = label(QStringLiteral("No Minecraft yet?"), QStringLiteral("setupBody"));
     words->setWordWrap(true);
     QPushButton* buy = button(QStringLiteral("minecraft.net"), false);
     buy->setAccessibleName(QStringLiteral("Open minecraft.net in the browser"));
@@ -839,9 +836,9 @@ void SetupView::fillSignIn() {
         signIn->useMasterPassword(session->password(), AccountStore::remembersPassword());
     const bool idle = !signIn || signIn->state() == SignInPanel::State::Idle;
     tell(expired || foreign ? QStringLiteral("Sign in once more") : QStringLiteral("Sign in to play online"),
-         expired ? QStringLiteral("Your sign-in has run out. That happens when it isn't used for a while.")
+         expired ? QStringLiteral("Your sign-in has run out.")
          : foreign ? QStringLiteral("Your sign-in only opens on the computer it was made on.")
-                   : QStringLiteral("Use the Microsoft account that owns Minecraft. You do this once."), QStringLiteral("Later"), {});
+                   : QStringLiteral("Use the Microsoft account that owns Minecraft."), QStringLiteral("Later"), {});
     if (idle)
         buyRow->show();
 }
@@ -1124,7 +1121,7 @@ void SetupView::showPacks(const QString& version) {
                           + (info.folder ? QString() : QStringLiteral(", ") + VersionPanel::size(info.size)), icon});
     }
     if (fits.size() > kOwnShown)
-        lines.append({Line::Heading, {}, QStringLiteral("%1 more are in the Packs tab.").arg(fits.size() - kOwnShown), {}});
+        lines.append({Line::Heading, {}, QStringLiteral("%1 more in the Packs tab").arg(fits.size() - kOwnShown), {}});
 
     const QVector<PackOffer> list = importer->settling() ? QVector<PackOffer>() : offers.value(version);
     const bool soon = !importer->settling() && list.isEmpty() && asking.contains(version);
@@ -1139,7 +1136,7 @@ void SetupView::showPacks(const QString& version) {
     for (int i = 0; soon && i < 6; ++i)
         lines.append({Line::Soon, {}, {}, {}});
     if (lines.isEmpty())
-        lines.append({Line::Heading, {}, QStringLiteral("No packs without internet. The Packs tab has them later."), {}});
+        lines.append({Line::Heading, {}, QStringLiteral("No packs without internet"), {}});
 
     // Cards that are there already stay the same objects, so a click that has begun on one still counts.
     QHash<QString, PackCard*> before;

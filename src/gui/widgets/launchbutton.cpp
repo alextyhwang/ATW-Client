@@ -73,7 +73,6 @@ LaunchButton::LaunchButton(QWidget* parent) : QAbstractButton(parent), hover(new
     setCursor(Qt::PointingHandCursor);
     setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     setText(QStringLiteral("Launch"));
-    setToolTip(QStringLiteral("Save settings and start ATW Client"));
 
     busyAnimation = new QVariantAnimation(this);
     busyAnimation->setStartValue(0.0);
@@ -145,7 +144,7 @@ void LaunchButton::setMode(Mode mode) {
     switch (mode) {
     case Mode::Launch:
         setText(QStringLiteral("Launch"));
-        setToolTip(QStringLiteral("Save settings and start ATW Client"));
+        setToolTip({});
         setCursor(Qt::PointingHandCursor);
         busyAnimation->stop();
         break;
@@ -157,7 +156,7 @@ void LaunchButton::setMode(Mode mode) {
         break;
     case Mode::Busy:
         setText(QStringLiteral("Running"));
-        setToolTip(QStringLiteral("ATW Client is running. Close the game to launch again."));
+        setToolTip(QStringLiteral("Close the game to launch again"));
         setCursor(Qt::ArrowCursor);
         busyAnimation->start();
         break;

@@ -416,7 +416,7 @@ void AccountPlate::signIn() {
 #else
     const bool expired = shared->known() && shared->status() == AccountSession::Status::Expired;
     const bool done = signInAccount(config.msaClientId, window(), shared->password(),
-                                    expired ? QStringLiteral("Your sign-in has run out. That happens when it isn't used for a while.") : QString());
+                                    expired ? QStringLiteral("Your sign-in has run out.") : QString());
     refresh();
     if (done)
         emit accountChanged();
@@ -500,7 +500,7 @@ void AccountPlate::protect(const QString& password, bool remember) {
             emit message(QStringLiteral("The password could not be changed. Your sign-in is as it was."), true);
             return shared->open();
         }
-        emit message(password.isEmpty() ? QStringLiteral("Your sign-in opens by itself now, on this computer only.")
+        emit message(password.isEmpty() ? QStringLiteral("Your sign-in opens only on this computer now.")
                      : now.kept == AccountWork::Kept::No ? PasswordPanel::notKept() : QStringLiteral("Your password opens your sign-in on any computer now."), false);
     });
     shared->protect(password, remember);
