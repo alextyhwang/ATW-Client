@@ -44,7 +44,7 @@ public abstract class AtwScreen extends Screen {
 
     protected void released() {}
 
-    /** In steps of 120, one notch of the wheel, as LWJGL 2 counted. */
+    /** In steps of 120, one notch of the wheel, as LWJGL 2 counted. What it really was, {@link com.atw.rebrand.skin.Wheel} knows. */
     protected void wheel(int amount) {}
 
     protected boolean key(int code) {
@@ -116,7 +116,7 @@ public abstract class AtwScreen extends Screen {
     }
 
     private boolean scrolled(double by) {
-        Atw.guard("Wheel", () -> wheel((int) Math.round(by * 120)));
+        Atw.guard("Wheel", () -> com.atw.modern.game.Turns.tell(by, this::wheel));
         return true;
     }
 
@@ -187,7 +187,10 @@ public abstract class AtwScreen extends Screen {
 
     @Override
     public boolean charTyped(CharacterEvent e) {
-        return letter((char) e.codepoint());
+        boolean done = false;
+        // Signs beyond the first 65536, such as emoji, are two letters for Java.
+        for (char c : Character.toChars(e.codepoint())) done |= letter(c);
+        return done;
     }
     //#else
     @Override

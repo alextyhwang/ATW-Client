@@ -29,7 +29,7 @@ final class AccountList {
 
     static void wheel(int amount) {
         if (!open || amount == 0) return;
-        first = Math.max(0, Math.min(others - MOST, first - Integer.signum(amount)));
+        first = Math.max(0, Math.min(others - MOST, first - Wheel.rows(amount, step() / Paint.s)));
         asking = null;
     }
 

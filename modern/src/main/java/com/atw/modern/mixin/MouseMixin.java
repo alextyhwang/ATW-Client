@@ -7,9 +7,15 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** The map is dragged on top of Lunar's HUD editor, which must not see those presses. */
+/** The map is dragged on top of Lunar's HUD editor, which must not see those presses. Our lists want the wheel as it came. */
 @Mixin(MouseHandler.class)
 public class MouseMixin {
+    @Inject(method = "onScroll", at = @At("HEAD"))
+    private void atw$turn(long window, double across, double up, CallbackInfo info) { com.atw.modern.game.Turns.arrive(up); }
+
+    @Inject(method = "onScroll", at = @At("RETURN"))
+    private void atw$turned(long window, double across, double up, CallbackInfo info) { com.atw.modern.game.Turns.gone(); }
+
     //#if MC >= 12109
     @Inject(method = "onButton", at = @At("HEAD"), cancellable = true)
     private void atw$press(long window, net.minecraft.client.input.MouseButtonInfo info, int action, CallbackInfo done) {

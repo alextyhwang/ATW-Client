@@ -593,7 +593,7 @@ final class OptionRows {
         track(from, y + 28, width, (HALF + inner * (option.number() - option.min) / Math.max(1e-9, option.max - option.min)) / width, null);
         boolean typing = same(editing, row);
         String value = whole(option) ? String.valueOf(Math.round(option.number())) : String.format(Locale.ROOT, "%.2f", option.number()).replaceFirst("\\.?0+$", "");
-        boolean over = Page.area(from - 110, y + 8, 90, 41, then(button -> { editing = row; words = new TextBox(); words.focus(true); }));
+        boolean over = Page.area(from - 110, y + 8, 90, 41, typing ? button -> words.focus(true) : then(button -> { editing = row; words = new TextBox(); words.focus(true); }));
         if (typing) words.draw(from - 100, Page.top(y + ROW / 2, 20), 80, 20, false);
         else Page.text(value, from - 24 - Page.wide(value, 20), Page.top(y + ROW / 2, 20), 20, over ? Surface.LIT : Surface.TEXT);
         if (over && !typing) Page.tip("Type a number");
@@ -638,7 +638,7 @@ final class OptionRows {
         float text = 1163 - Page.width("#DDDDDDDD", 19);
         Page.rect(text - 40, y + 14.5f, 28, 28, 0xFF19191D);
         Page.rect(text - 37, y + 17.5f, 22, 22, 0xFF000000 | value);
-        boolean over = Page.area(text - 8, y + 8, 150, 41, then(button -> { editing = row; words = new TextBox(); words.focus(true); }));
+        boolean over = Page.area(text - 8, y + 8, 150, 41, typing ? button -> words.focus(true) : then(button -> { editing = row; words = new TextBox(); words.focus(true); }));
         if (typing) words.draw(text, Page.top(y + ROW / 2, 19), 130, 19, false);
         else Page.line(code, text, y + ROW / 2, 19, over ? Surface.LIT : Surface.TEXT);
         if (over && !typing) Page.tip("Type a color, such as #FFAA00");
@@ -737,11 +737,11 @@ final class OptionRows {
         Page.rect(887, y + 8, 340, 41, 0xFF222329);
         Page.rect(887, y + 8, 340, 3, 0x52121317);
         Page.area(887, y + 8, 340, 41, button -> {
-            if (typing) return;
+            if (typing) { words.focus(true); return; }
             finish();
             editing = row;
             words = new TextBox();
-            for (char c : now.toCharArray()) words.key(c, 0);
+            words.set(now);
             words.focus(true);
         });
         if (typing) words.draw(901, Page.top(y + ROW / 2, 19), 300, 19, false);

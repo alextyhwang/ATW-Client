@@ -54,6 +54,7 @@ public final class GameScreenHook extends Hook {
 
     /** World, server, language and key lists: the menu's background instead of dirt. */
     private static void list(ClassNode node, AssemblerConfig cfg) {
+        scroll(node);
         MethodInsnNode fill = null;
         MethodNode edge = null;
         for (MethodNode method : node.methods) {
@@ -83,6 +84,44 @@ public final class GameScreenHook extends Hook {
         code.add(original);
         edge.instructions.insert(code);
         cfg.computeFrames();
+    }
+
+    /** The game moves its lists by half a row for each of twenty looks at the wheel a second. Every frame asks instead, and rows stand on whole pixels between two units. */
+    private static void scroll(ClassNode node) {
+        String turns = "com/atw/rebrand/skin/Turns";
+        MethodNode draw = null;
+        MethodInsnNode wheel = null;
+        for (MethodNode method : node.methods) {
+            if (method.name.equals("drawScreen") && method.desc.equals("(IIF)V")) draw = method;
+            for (AbstractInsnNode insn : method.instructions.toArray())
+                if (insn.getOpcode() == INVOKESTATIC && ((MethodInsnNode) insn).name.equals("getEventDWheel")) wheel = (MethodInsnNode) insn;
+        }
+        if (draw == null || wheel == null) { com.atw.rebrand.ATWRebrand.log("Lists keep the game's way of scrolling."); return; }
+        wheel.owner = turns;
+        wheel.name = "none";
+        for (AbstractInsnNode insn : draw.instructions.toArray()) {
+            if (insn.getOpcode() != INVOKEVIRTUAL || !((MethodInsnNode) insn).name.equals("drawSelectionBox")) continue;
+            InsnList before = at();
+            before.add(new MethodInsnNode(INVOKESTATIC, turns, "shift", "(F)V", false));
+            draw.instructions.insertBefore(insn, before);
+            draw.instructions.insert(insn, new MethodInsnNode(INVOKESTATIC, turns, "back", "()V", false));
+        }
+        InsnList code = new InsnList();
+        code.add(new VarInsnNode(ALOAD, 0));
+        code.add(new VarInsnNode(ALOAD, 0));
+        code.add(at());
+        code.add(new VarInsnNode(ALOAD, 0));
+        code.add(new FieldInsnNode(GETFIELD, LIST, "slotHeight", "I"));
+        code.add(new MethodInsnNode(INVOKESTATIC, turns, "list", "(Ljava/lang/Object;FI)F", false));
+        code.add(new FieldInsnNode(PUTFIELD, LIST, "amountScrolled", "F"));
+        draw.instructions.insert(code);
+    }
+
+    private static InsnList at() {
+        InsnList code = new InsnList();
+        code.add(new VarInsnNode(ALOAD, 0));
+        code.add(new FieldInsnNode(GETFIELD, LIST, "amountScrolled", "F"));
+        return code;
     }
 
     private static InsnList sides(String... names) {
