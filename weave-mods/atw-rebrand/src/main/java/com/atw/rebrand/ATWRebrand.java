@@ -19,7 +19,6 @@ implements ModInitializer {
     }
 
     @Override public void init() {
-        com.atw.rebrand.skin.Pictures.warm();
         net.weavemc.api.event.EventBus.subscribe(net.weavemc.api.event.TickEvent.Post.class, event -> { if (!begun) begin(); com.atw.rebrand.skin.Shaders.tick(); title(); com.atw.rebrand.skin.PauseMenu.tick(); });
     }
 

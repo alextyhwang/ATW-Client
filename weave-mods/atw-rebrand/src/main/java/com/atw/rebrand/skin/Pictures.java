@@ -24,9 +24,6 @@ public final class Pictures {
         }));
     }
 
-    /** Our lettering has a soft shadow, and Java is slow at whatever it does for the first time. Java's own fonts would gain too, but its windows would then start before the game's, for two seconds more. */
-    public static void warm() { CompletableFuture.runAsync(Wordmark::warm); }
-
     /** Null when there is no such picture. */
     static BufferedImage take(String name) throws IOException {
         CompletableFuture<BufferedImage> ahead = AHEAD.remove(name);
