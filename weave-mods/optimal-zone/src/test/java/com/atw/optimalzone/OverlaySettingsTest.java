@@ -92,6 +92,14 @@ class OverlaySettingsTest {
         assertFalse(OverlayConfig.load(file).diorama, "a choice stays");
     }
 
+    @Test void cavesAndRoomsStartAutomaticAndStayOffOnceOff() throws Exception {
+        assertEquals("Automatic", now(row("Caves and rooms")));
+        choose(row("Caves and rooms"), "Off");
+        assertFalse(OverlayConfig.load(file).rooms);
+        Files.write(file, "{\"diorama\":true}".getBytes());
+        assertTrue(OverlayConfig.load(file).rooms, "a file from before the setting");
+    }
+
     @Test void zoomChoicesFollowTheKeys() {
         Map<String, Object> small = row("Map zoom"), big = row("Big map zoom");
         mod.minimap().zoom("in");

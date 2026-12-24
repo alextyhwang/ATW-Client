@@ -13,6 +13,7 @@ import org.lwjgl.input.Keyboard;
 /** Overlay's page in the ATW menu, which finds it at runtime. The format is in weave-mods/MODULE_SETTINGS.md. */
 public final class OverlaySettings {
     private static final List<String> STYLES = List.of("3D", "Flat");
+    private static final List<String> ROOMS = List.of("Automatic", "Off");
     private static final List<String> SMALL_ZOOMS = List.of("Automatic", "Closest", "Close", "Normal", "Far");
     private static final List<String> BIG_ZOOMS = List.of("Closest", "Close", "Normal", "Far", "Farthest");
     static OptimalZoneMod mod;
@@ -39,6 +40,8 @@ public final class OverlaySettings {
         rows.add(row("choice", "Map position", "A corner of the screen, or the place you dragged it to.",
                 config.place::name, corner -> { config.place.corner = Math.max(0, MapPlace.CORNERS.indexOf(corner)); mod.changed(); }, "default", MapPlace.CORNERS.get(0), "choices", MapPlace.CORNERS));
         rows.add(Map.of("type", "button", "name", "Move the map", "text", "Drag the map to any place on your screen.", "label", "Move it", "opens", "hud", "press", (Supplier<Object>) () -> ""));
+        rows.add(row("choice", "Caves and rooms", "Shows the cave or building you are in instead of what is above it.",
+                () -> ROOMS.get(config.rooms ? 0 : 1), choice -> { config.rooms = ROOMS.get(0).equals(choice); mod.changed(); }, "default", ROOMS.get(0), "choices", ROOMS));
         rows.add(row("choice", "Map zoom", "Automatic moves closer when players are near. Starts on automatic each time.",
                 () -> SMALL_ZOOMS.get(mod.minimap().zoomLevel(false)), zoom -> mod.minimap().setZoomLevel(false, SMALL_ZOOMS.indexOf(zoom)), "default", SMALL_ZOOMS.get(0), "choices", SMALL_ZOOMS));
         rows.add(row("choice", "Big map zoom", "How far the big map reaches. Starts on farthest each time.",

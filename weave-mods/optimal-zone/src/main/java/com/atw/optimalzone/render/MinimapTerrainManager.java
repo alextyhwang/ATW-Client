@@ -3,6 +3,7 @@ package com.atw.optimalzone.render;
 import com.atw.optimalzone.OptimalZoneMod;
 import com.atw.optimalzone.map.DioramaShader;
 import com.atw.optimalzone.map.Ground;
+import com.atw.optimalzone.map.Inside;
 import com.atw.optimalzone.map.MapProjection;
 import com.atw.optimalzone.map.MapSheet;
 import com.atw.optimalzone.map.MinimapCircle;
@@ -21,11 +22,12 @@ final class MinimapTerrainManager {
 
     private final TerrainCache normalCache = TerrainCache.small(Sheet::new, OptimalZoneMod::log);
     private final TerrainCache expandedCache = TerrainCache.big(Sheet::new, OptimalZoneMod::log);
+    private final Inside inside = new Inside(Sheet::new, OptimalZoneMod::log);
     private final LoadedGround ground = new LoadedGround();
     private final DioramaShader shader = new DioramaShader(OptimalZoneMod::log);
     final MapGpuTimer gpuTimer = new MapGpuTimer();
 
-    private boolean terrainEnabled = true;
+    private boolean terrainEnabled = true, rooms = true;
     private MapProjection projection = MapProjection.FLAT;
     private boolean diorama = !"classic".equalsIgnoreCase(System.getProperty("atwoverlay.mapStyle"));
     private long performanceWindowStartNanos;
@@ -85,7 +87,19 @@ final class MinimapTerrainManager {
         expandedCache.setDiorama(enabled);
     }
 
+    /** Whether caves and rooms get a map of their own. */
+    void setRooms(boolean enabled) {
+        if (rooms && !enabled) inside.reset();
+        rooms = enabled;
+    }
+
+    /** Blocks per map pixel on the big map. */
+    double bigScale(double chosen) {
+        return inside.bigScale(chosen);
+    }
+
     void reset() {
+        inside.reset();
         projection = MapProjection.FLAT;
         normalCache.reset();
         expandedCache.reset();
@@ -99,8 +113,17 @@ final class MinimapTerrainManager {
 
         long start = System.nanoTime();
         ground.in(world);
-        int indoors = diorama ? TerrainCache.indoors(ground, localX, localY, localZ) : Ground.NONE;
+        if (rooms) inside.tick(world, ground, localX, localY, localZ, diorama);
+        int indoors = rooms ? inside.opening(localY) : diorama ? TerrainCache.indoors(ground, localX, localY, localZ) : Ground.NONE;
         TerrainCache active = expandedActive ? expandedCache : normalCache;
+        if (inside.active()) {
+            // The surface stays ready for the way out.
+            active.tick(world, ground, localX, localY, localZ, indoors, TerrainCache.PREWARM_NANOS, TerrainCache.PREWARM_SAMPLES);
+            recordTerrainTick(inside.cache().work);
+            recordPrewarmTick(active.work);
+            maybeLogPerformance(System.nanoTime());
+            return;
+        }
         active.tick(world, ground, localX, localY, localZ, indoors, TerrainCache.BUDGET_NANOS, TerrainCache.MOST_SAMPLES);
         recordTerrainTick(active.work);
         // Once the small map is whole, the big one gets ready in the time that is left, so it opens whole. In Bed Wars it doesn't wait.
@@ -124,7 +147,7 @@ final class MinimapTerrainManager {
             double yawCos,
             double displayBlocksPerPixel
     ) {
-        TerrainCache cache = expanded ? expandedCache : normalCache;
+        TerrainCache cache = inside.active() ? inside.cache() : expanded ? expandedCache : normalCache;
         projection = MapProjection.FLAT;
         if (!terrainEnabled || !cache.canDraw()) return projection;
 

@@ -7,12 +7,17 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 /** The loaded chunks as the map reads them, straight from their sections. */
 public final class Land implements Ground {
@@ -23,6 +28,7 @@ public final class Land implements Ground {
     private enum Kind { GRASS, LEAVES, THIN, OTHER }
 
     private final Map<Block, Kind> kinds = new IdentityHashMap<>();
+    private final Map<BlockState, Integer> matters = new IdentityHashMap<>();
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
     /** A place of the map touches four chunks at most. */
     private final int[] chunkXs = new int[4], chunkZs = new int[4];
@@ -126,6 +132,25 @@ public final class Land implements Ground {
     }
 
     @Override
+    public int matter(int x, int y, int z) {
+        BlockState state = at(x, y, z);
+        if (state.isAir()) return OPEN;
+        Integer known = matters.get(state);
+        if (known == null) matters.put(state, known = matter(state, pos.set(x, y, z)));
+        return known;
+    }
+
+    private int matter(BlockState state, BlockPos at) {
+        if (state.getBlock() instanceof LeavesBlock) return LEAVES;
+        // Anyone can open a door that is not of iron.
+        if (state.getBlock() instanceof DoorBlock) return state.getBlock() == Blocks.IRON_DOOR ? SOLID : OPEN;
+        VoxelShape shape = state.getCollisionShape(level, at);
+        // A carpet and a thin layer of snow do not stop anyone.
+        if (!shape.isEmpty() && shape.max(Direction.Axis.Y) > 0.2) return SOLID;
+        return state.getFluidState().isEmpty() ? OPEN : LIQUID;
+    }
+
+    @Override
     public int color(int x, int y, int z) {
         // The height map ends below a layer of snow and a carpet.
         BlockState above = at(x, y + 1, z);
@@ -161,6 +186,9 @@ public final class Land implements Ground {
     private int own(BlockState state, int x, int y, int z) {
         if (state.getBlock() == Blocks.LAVA) return MapColors.LAVA;
         if (state.getBlock() == Blocks.NETHERRACK) return MapColors.NETHERRACK;
+        // Ores have the color of their stone on Minecraft's maps. These would be spots of their own.
+        if (state.getBlock() == Blocks.ANCIENT_DEBRIS) return MapColors.NETHERRACK;
+        if (state.getBlock() instanceof ChestBlock) return MapColors.CHEST;
         return Mc.mapColor(state, pos.set(x, y, z));
     }
 

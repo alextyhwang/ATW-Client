@@ -1,8 +1,8 @@
 package com.atw.optimalzone.map;
 
-/** Colors where Minecraft's own map colors are far from the block: what biomes tint, whose texture darkens the tint, and the Nether's reds. */
+/** Colors where Minecraft's own map colors are far from the block: what biomes tint, whose texture darkens the tint, and the Nether's reds. Chests stand out from floors of wood. */
 public final class MapColors {
-    public static final int LAVA = 0xE8731C, NETHERRACK = 0x6B2F2D;
+    public static final int LAVA = 0xE8731C, NETHERRACK = 0x6B2F2D, CHEST = 0xE0A030;
     private static final int WHITE = 0xFFFFFF;
 
     private MapColors() {}
