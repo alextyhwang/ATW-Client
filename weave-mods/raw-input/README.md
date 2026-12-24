@@ -43,9 +43,9 @@ The worker retains the original per-poll `Minecraft.currentScreen` read for menu
 suppression; cross-thread ownership of that GUI read remains unresolved. Game
 ticks deliver deferred discovery feedback. Focus/grab policy,
 native polling ownership, buttons and the 1 ms sleep remain unchanged. See
-[continuity policy and qualification limits](../../docs/PVP_RAWINPUT_CONTINUITY.md) and
-[round-1 fixes and updated contract](../../docs/PVP_RAWINPUT_FIXES_1.md) and
-[implementation and qualification limits](../../docs/MULTIPLAYER_INPUT_IMPLEMENTATION.md).
+[continuity policy and qualification limits](../../docs/archive/PVP_RAWINPUT_CONTINUITY.md) and
+[round-1 fixes and updated contract](../../docs/archive/PVP_RAWINPUT_FIXES_1.md) and
+[implementation and qualification limits](../../docs/archive/MULTIPLAYER_INPUT_IMPLEMENTATION.md).
 
 Headless tests include deterministic legacy loss/replay examples, paired-axis
 conservation under concurrency, signed/wrapping values, selection, rescan and

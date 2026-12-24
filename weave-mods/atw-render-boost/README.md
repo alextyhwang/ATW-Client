@@ -5,7 +5,7 @@ Java 8 class files. An opt-in frame error-poll policy, a bounded experimental
 default-font geometry cache, a guarded terrain VAO cache, a bounded name parse
 cache and a local frame benchmark. Moving Bedwars Practice comparisons at
 windowed 2560×1421 observed **12.6% higher average FPS with the name parse cache**;
-see [measurements and limits](../../docs/NAME_PARSE_PERFORMANCE.md).
+see [measurements and limits](../../docs/archive/NAME_PARSE_PERFORMANCE.md).
 **Double FPS has not been demonstrated.** The integrated jar reached a live local world;
 the captured Lunar font path is incompatible with this per-glyph cache.
 
@@ -118,7 +118,7 @@ admission and the reverse-encoding tuple hash's varargs array. Name-parse storag
 weights use wide arithmetic before narrowing, and eviction avoids addition
 overflow. Original getters, decoded fields, exact equality, fresh results and
 cache limits remain. No JNI or Metal rendering implementation is included.
-See the [whole-frame ownership map and blockers](../../docs/MAC_RENDER_INTEGRATION.md).
+See the [whole-frame ownership map and blockers](../../docs/archive/MAC_RENDER_INTEGRATION.md).
 No build, test, installation, launch or runtime jar refresh was performed for
 these changes.
 
@@ -247,7 +247,7 @@ declaration order. No generic sorting or arbitrary permutation is accepted.
 Private regressions approve this exact startup layout and reject changed bodies,
 fields, access, arbitrary reorders and metadata flag promotion. Unique loaded
 markers, actual caller resolution and encoding hits subsequently passed live qualification
-(see [the pilot](../../docs/NAME_ENCODING_PILOT.md)).
+(see [the pilot](../../docs/archive/NAME_ENCODING_PILOT.md)).
 The admitted factory must still be exactly `new HashMap()` with no callbacks.
 An exact disk match or hook-input diagnostic cannot authorize it. If Weave never
 observes this parent-loaded class, this implementation stays unavailable; a
@@ -280,7 +280,7 @@ explicit offline test-generator option for the two composed converter profiles.
 `-PencodingFactoryEvidenceOutput=<absolute module factory resource path>` explicitly
 generates the parent-approved exact startup join after all pinned private checks;
 it does not qualify actual loaded identity on the next restart. See
-[implementation and parent handoff](../../docs/NAME_ENCODING_IMPLEMENTATION.md).
+[implementation and parent handoff](../../docs/archive/NAME_ENCODING_IMPLEMENTATION.md).
 
 ### Bounded living-name diagnostic (default OFF)
 
@@ -458,7 +458,7 @@ With the same jar/process/world/camera/settings, OFF → ON → OFF recorded
 12.130 → 12.188 → 12.159 FPS. ON skipped 184 pre and 137 post checks, but its
 p95 frame time worsened from 86.536 ms to 163.308 ms; restored OFF measured
 86.188 ms. No GL-error fallback occurred. Both optimizations remain OFF.
-See [full results and raw intervals](../../docs/UPGRADE_VALIDATION.md).
+See [full results and raw intervals](../../docs/archive/UPGRADE_VALIDATION.md).
 `/atwboost status` separates requested mode from actual `frameErrors`,
 hook observation, pre/post skip counts, polling interval and the error latch.
 ON without both observed hook sites reports fallback. The switch starts OFF
@@ -777,20 +777,20 @@ Exact producer/NBT/factory profiles and actual loaded-class markers are required
 Forward-ON benchmark export requires stable admission and completed measured-window
 hits. No forward performance improvement has been established.
 
-See [implementation and validation](../../docs/FORWARD_HOVER_IMPLEMENTATION.md)
+See [implementation and validation](../../docs/archive/FORWARD_HOVER_IMPLEMENTATION.md)
 for exact composition, the field-read guard, build hash and integration history.
 The installed build passed live 5/5 admission and completed-hit checks. Its
-[local screen](../../docs/FORWARD_HOVER_LOCAL_SCREEN.md) measured +0.237%, below
+[local screen](../../docs/archive/FORWARD_HOVER_LOCAL_SCREEN.md) measured +0.237%, below
 control drift and the 3% threshold, so it remains OFF. Reverse encoding likewise
-remains OFF after its +0.616% [local screen](../../docs/NAME_ENCODING_LOCAL_SCREEN.md).
+remains OFF after its +0.616% [local screen](../../docs/archive/NAME_ENCODING_LOCAL_SCREEN.md).
 Broader cache qualification was stopped conservatively, not declared passed.
 
 Existing OptiFine Render Regions was separately accepted ON for the tested local
 installation. Two fully warmed terrain blocks with Default textures improved
 625.79 to 1016.66 FPS; a variable-crowd lobby block observed about +25%. This is
 an existing renderer setting, not a gain from either new cache or ATW terrain.
-See [qualification, restoration and limitations](../../docs/RENDER_REGIONS_QUALIFICATION.md)
-and [all execution outcomes](../../docs/RENDER_EXECUTION_TASKS.md).
+See [qualification, restoration and limitations](../../docs/archive/RENDER_REGIONS_QUALIFICATION.md)
+and [all execution outcomes](../../docs/archive/RENDER_EXECUTION_TASKS.md).
 
 ## Name formatting preparation candidate
 
@@ -803,4 +803,4 @@ styles and hovers are never cached. Storage is bounded to 512 entries and
 Unknown compositions, subclasses, off-thread and reentrant calls fall back.
 The guarded name parse default and all existing feature defaults are unchanged.
 No FPS, network or hit benefit has been qualified. Review and offline build
-instructions: [nameprep candidate](../../docs/PVP_NAMEPREP_EXPERIMENT.md).
+instructions: [nameprep candidate](../../docs/archive/PVP_NAMEPREP_EXPERIMENT.md).

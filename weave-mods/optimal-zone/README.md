@@ -144,7 +144,7 @@ fallback reason, render-callback/compute counters, reuse/misses, and original
 preparations. Counters saturate; callbacks are not labelled frames. Exact class
 checks do not qualify Lunar-transformed `offset`/`expand` methods. Status therefore
 always says `liveQualified=false`. No FPS, ping, or hit benefit has been measured.
-See [experiment evidence](../../docs/PVP_TRAJECTORY_EXPERIMENT.md) for qualification limits.
+See [experiment evidence](../../docs/archive/PVP_TRAJECTORY_EXPERIMENT.md) for qualification limits.
 
 ## Minimap motion
 

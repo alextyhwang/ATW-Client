@@ -84,10 +84,10 @@ Each of these measurements comes from a separate test.
 
 - The name parse cache raised average FPS from 473 to 532 (+12.6%) in moving
   Bed Wars Practice tests at windowed 2560x1421.
-  [Evidence and limits](docs/NAME_PARSE_PERFORMANCE.md).
+  [Evidence and limits](docs/archive/NAME_PARSE_PERFORMANCE.md).
 - OptiFine Render Regions, kept on for the tested profile, raised FPS from 626
   to 1,017 (+62.5%) in two warmed terrain runs.
-  [Qualification](docs/RENDER_REGIONS_QUALIFICATION.md).
+  [Qualification](docs/archive/RENDER_REGIONS_QUALIFICATION.md).
 
 The [performance status](ATW_RENDER_BOOST.md) lists what is shipped, what is
 still experimental, and what hasn't shown a gain.
@@ -114,7 +114,7 @@ and what has been tested.
 The 2026-11-02 tests passed sign-in, account retention, relaunch and Bed Wars
 Practice joins, with both normal and fresh settings. The December 21 Windows tests joined the Hypixel Bed Wars lobby
 on BLACKBOX. Performance in a full match still needs qualification.
-[Portability status](PORTABILITY_TODO.md) lists the remaining checks, and the
+[Portability status](docs/archive/PORTABILITY_TODO.md) lists the remaining checks, and the
 [documentation map](docs/README.md) points to task-specific guides and the
 dated test evidence.
 

@@ -118,7 +118,7 @@ were verified after testing.
 On the first cold start the client thread appeared after both scheduled
 checks. With the retry, all three launches confirmed CPU 6. The three
 runs pooled **31,593 frames at 351.0 FPS**, with 20.6% over the 360 FPS
-budget and 5.8% over the 240 FPS budget. The earlier [362.7 FPS series](research/PLAYER_RENDERING_360.md#production-runs-at-1440p)
+budget and 5.8% over the 240 FPS budget. The earlier [362.7 FPS series](archive/research/PLAYER_RENDERING_360.md#production-runs-at-1440p)
 used a previous launcher. These independent launches show variability
 and cannot isolate the scheduling change. They measure client loops.
 Displayed frames and live multiplayer on this exact launcher remain untested.
@@ -146,7 +146,7 @@ Map queries include the warmup. Zink improved the tail in this pair, while
 the median was slightly slower. Neither held 4.167 ms. One pair does not
 establish a reliable win. Later tests added the crowded multiplayer workload. Each mode also had one failed
 Weave bootstrap before mod discovery with the previously observed
-[`Long$LongCache` error](NAME_PARSE_PERFORMANCE.md). Both retries succeeded
+[`Long$LongCache` error](archive/NAME_PARSE_PERFORMANCE.md). Both retries succeeded
 unchanged. Offline startup and rendering do not qualify multiplayer features.
 
 ### Repeat the Lunar workload
@@ -420,7 +420,7 @@ Spread trials kept 80 loaded around the camera and rotated a full turn
 every five seconds. These are different workloads. Each player's render
 event is counted even when subsequent depth testing hides fragments.
 
-The [December 21 runs](research/PLAYER_RENDERING_360.md#december-21--full-height-minimap-and-overhangs)
+The [December 21 runs](archive/research/PLAYER_RENDERING_360.md#december-21--full-height-minimap-and-overhangs)
 include the full-height map. The updated offline probe rejects a front
 trial if player count, player events, billboard calls or display updates
 drift on any measured frame. Use the default probe for scored runs.
@@ -464,7 +464,7 @@ when comparing different index buffers.
 Both spread trials exceeded 360 FPS on average, with about 13.6% of
 frames over budget. The front trials missed the budget on every frame.
 The faster front control needed to shed about 1.38 ms per frame
-to average 360 FPS. The [later combined tests](research/PLAYER_RENDERING_360.md#production-runs-at-1440p)
+to average 360 FPS. The [later combined tests](archive/research/PLAYER_RENDERING_360.md#production-runs-at-1440p)
 use the same front workload. For a live comparison, use the multiplayer logger's
 `drawsPerFrame` alongside the loaded player count. The December live
 session predates this counter. That run was capped. See the [later uncapped test](#uncapped-bed-wars-lobby-and-rejoin).
@@ -529,7 +529,7 @@ The final runs followed a desktop focus change and several changes together,
 including indexing render-finished semaphores per swapchain image and
 uploading changed map strips. The improvement cannot be attributed to a
 single patch. Neither mode held the 240 Hz budget.
-The [earlier GPU replay](benchmarks/RTX4070_VULKAN.md) measures a different workload.
+The [earlier GPU replay](archive/benchmarks/RTX4070_VULKAN.md) measures a different workload.
 
 To reproduce the archived prototype only, use a disposable copy with a dedicated `vulkan/saves/vulkanmod_test`
 world. Prepend `-Dvulkanmod.autoworld=true` and `-Dvulkanmod.window=1600x900`

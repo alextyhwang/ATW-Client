@@ -197,7 +197,7 @@ to disable reuse. With `ATW_LAB_DISPOSABLE=1` and `ATW_LAB_VERIFY_BRIDGE=1`,
 the original conversion runs on every hit for comparison. A mismatch
 disables the cache for the session.
 
-See the [player rendering measurements](../../../docs/research/PLAYER_RENDERING_360.md).
+See the [player rendering measurements](../../../docs/archive/research/PLAYER_RENDERING_360.md).
 
 ## Optional terrain experiment
 

@@ -41,7 +41,7 @@ off gives them back to Windows. Forgot the password? Choose **Forgot it?** and s
 
 A relocated Java binary may trigger Windows Firewall's network-access prompt.
 The local multiplayer test passed after cancelling it; no firewall rule change
-was needed for that test. See [current coverage](../PORTABILITY_TODO.md).
+was needed for that test. See [current coverage](archive/PORTABILITY_TODO.md).
 
 Quit with Lunar's in-game close button. Open `atw-config.exe` to change settings.
 

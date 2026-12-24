@@ -12,17 +12,17 @@ you need their evidence; this directory is not a collection to load wholesale.
 | Brand kit: logo files, colours, type, screenshots | [Brand kit](../branding/README.md) |
 | Authentication, portable releases, server checks | [Portable guide](PORTABLE.md) |
 | What the download contains and why | [Package size audit](PACKAGE_SIZE.md) |
-| Remaining portability work | [Portability status](../PORTABILITY_TODO.md) |
-| Latest local package test | [2026-11-02 smoke test](PORTABLE_SMOKE_TEST_20261102.md) |
+| Remaining portability work | [Portability status](archive/PORTABILITY_TODO.md) |
+| Latest local package test | [2026-11-02 smoke test](archive/PORTABLE_SMOKE_TEST_20261102.md) |
 | Performance defaults and qualification | [Render Boost status](../ATW_RENDER_BOOST.md) |
-| 240 Hz frame intervals, Vulkan and Metal | [Renderer roadmap and hardware probe](RENDER_BACKEND_ROADMAP.md) |
+| 240 Hz frame intervals, Vulkan and Metal | [Renderer roadmap and hardware probe](archive/RENDER_BACKEND_ROADMAP.md) |
 | Windows renderer, upgrades, benchmarks and archived experiments | [Lunar on Mesa Zink](VULKAN.md) |
-| Player skins, through-wall masks and nametag measurements | [Crowded 1.8.9 rendering](research/PLAYER_RENDERING_360.md) |
+| Player skins, through-wall masks and nametag measurements | [Crowded 1.8.9 rendering](archive/research/PLAYER_RENDERING_360.md) |
 | How the launcher updates itself | [Updates](UPDATES.md) |
 | Minecraft versions other than 1.8.9 | [More versions](VERSIONS.md) |
 | The window after a crash, its causes and the report | [Crash help](CRASH_HELP.md) |
 | Weave changes and deployment | [Mod development](../MODS.md) |
-| Native architecture and deferred work | [Architecture status](../ARCHITECTURE_TODO.md) |
+| Native architecture and deferred work | [Architecture status](archive/ARCHITECTURE_TODO.md) |
 | Linux: what it runs on, sign-in, where things are | [ATW Client for Linux](LINUX.md) |
 | Building and changing the Linux package | [Linux build](LINUX_BUILD.md) |
 | Mac: using the package, sign-in, where things are | [ATW Client for the Mac](MAC.md) |
@@ -37,13 +37,13 @@ specific revisions and test conditions. Their instructions describe those tasks;
 they do not authorize starting new work or override current source/runtime pins.
 Follow the current summary's links to the report that answers your question.
 
-- Name cache measurements: [NAME_PARSE_PERFORMANCE.md](NAME_PARSE_PERFORMANCE.md).
-- OptiFine Render Regions: [RENDER_REGIONS_QUALIFICATION.md](RENDER_REGIONS_QUALIFICATION.md).
-- Retained/withheld multiplayer changes: [MULTIPLAYER_QUALIFICATION.md](MULTIPLAYER_QUALIFICATION.md).
-- RawInput and PvP qualification: [PVP_RESULTS.md](PVP_RESULTS.md).
-- Default-OFF experiments and remaining live coverage: [PVP_EXPERIMENT_TESTING.md](PVP_EXPERIMENT_TESTING.md).
-- Early migration evidence: [UPGRADE_VALIDATION.md](UPGRADE_VALIDATION.md).
-- Raw committed frame samples: [benchmarks/](benchmarks/).
+- Name cache measurements: [NAME_PARSE_PERFORMANCE.md](archive/NAME_PARSE_PERFORMANCE.md).
+- OptiFine Render Regions: [RENDER_REGIONS_QUALIFICATION.md](archive/RENDER_REGIONS_QUALIFICATION.md).
+- Retained/withheld multiplayer changes: [MULTIPLAYER_QUALIFICATION.md](archive/MULTIPLAYER_QUALIFICATION.md).
+- RawInput and PvP qualification: [PVP_RESULTS.md](archive/PVP_RESULTS.md).
+- Default-OFF experiments and remaining live coverage: [PVP_EXPERIMENT_TESTING.md](archive/PVP_EXPERIMENT_TESTING.md).
+- Early migration evidence: [UPGRADE_VALIDATION.md](archive/UPGRADE_VALIDATION.md).
+- Raw committed frame samples: [benchmarks/](archive/benchmarks/).
 - Exploratory platform/API research: [research/](research/); not a platform roadmap.
 
 Mac status separates build, offline launch and multiplayer qualification.

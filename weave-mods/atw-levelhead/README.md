@@ -88,7 +88,7 @@ From the repository root in PowerShell 7:
 Artifact: `build/libs/ATWLevelHead-0.1.0-atw-weave1.4.1.jar` beneath this module.
 The label-cache candidate is present in source, but the installed baseline was
 retained pending Hypixel coverage. Read
-[qualification](../../docs/MULTIPLAYER_QUALIFICATION.md) before using `-Install`;
+[qualification](../../docs/archive/MULTIPLAYER_QUALIFICATION.md) before using `-Install`;
 that switch updates both package mod stores. Restart Minecraft after installation.
 
 The source also reuses the formatted player name within one render or roster
