@@ -4,6 +4,7 @@
 #include "buildconfig.h"
 #include "core/onboard/foundgames.h"
 #include "core/onboard/gameoptions.h"
+#include "core/onboard/sharedprofiles.h"
 #include "core/onboard/importer.h"
 #include "core/onboard/nbt.h"
 #include "core/onboard/packshop.h"
@@ -512,6 +513,31 @@ static void shop(const QString& scratch) {
     CHECK(PackShop::classicPicks().size() >= 10);
 }
 
+// The profiles that come with the package.
+static void profiles(const QString& folder) {
+    const QString from = folder + "/profiles", settings = folder + "/game", manager = settings + "/profile_manager.json";
+    put(from + "/Star/classic/mods.json", "{\"old\":1}");
+    put(from + "/Star/newer/mods/fps.json", "{\"new\":1}");
+    put(from + "/Star/keys.txt", "key_key.sprint:23\nkey_key.hotbar.8:-97\nkey_key.smoothCamera:0\nmouseSensitivity:0.12\n");
+    const auto names = [&]() {
+        QStringList all;
+        for (const QJsonValue& each : QJsonDocument::fromJson(get(manager)).array())
+            all << each.toObject()["name"].toString() + (each.toObject()["active"].toBool() ? "*" : "");
+        return all.join(' ');
+    };
+    CHECK(SharedProfiles::offer(from, settings, true) == 1 && names() == "Default* Star");
+    CHECK(get(settings + "/Star/mods.json") == "{\"old\":1}" && get(settings + "/Star/atw-keys.txt") == get(from + "/Star/keys.txt"));
+    // Deleted means gone, and what was changed stays changed.
+    put(manager, "[{\"name\":\"Mine\",\"active\":true}]");
+    CHECK(SharedProfiles::offer(from, settings, true) == 0 && names() == "Mine*");
+
+    CHECK(SharedProfiles::offer(from, folder + "/new", false) == 1 && get(folder + "/new/Star/mods/fps.json") == "{\"new\":1}" && !QFile::exists(folder + "/new/Star/mods.json"));
+    CHECK(get(folder + "/new/Star/atw-keys.txt") == "key_key.sprint:key.keyboard.i\nkey_key.hotbar.8:key.mouse.4\nkey_key.smoothCamera:key.keyboard.unknown\nmouseSensitivity:0.12\nkey_key.swapOffhand:key.keyboard.unknown\n");
+    // Somebody's own profile of that name is not touched.
+    put(folder + "/own/profile_manager.json", "[{\"name\":\"Default\",\"active\":true},{\"name\":\"star\"}]");
+    CHECK(SharedProfiles::offer(from, folder + "/own", true) == 0 && !QFile::exists(folder + "/own/Star/atw-keys.txt"));
+}
+
 int main(int argc, char* argv[]) {
     QGuiApplication app(argc, argv);
     const QString part = app.arguments().value(2);
@@ -528,6 +554,8 @@ int main(int argc, char* argv[]) {
         worlds(folder.path());
     else if (part == "shop")
         shop(folder.path());
+    else if (part == "profiles")
+        profiles(folder.path());
     else
         return 2;
     QTextStream(stdout) << (failures ? "FAILED " : "passed ") << part << Qt::endl;

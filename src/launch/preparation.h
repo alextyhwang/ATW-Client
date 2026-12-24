@@ -26,6 +26,8 @@ int run(const Config& config);
 // Before a start: when this version is being prepared right now, that is the work this start needs. Returns when it is done, or after a while.
 // waits is called once if there is something to wait for.
 void await(const GameVersions::Version& version, const std::function<void()>& waits = {});
+// Ends one that runs, because its files are about to be replaced. It starts again by itself later.
+void stop();
 // The names of the classes a start needs, or an empty string. Without them only the order is missing.
 QString list(const GameVersions::Version& version);
 

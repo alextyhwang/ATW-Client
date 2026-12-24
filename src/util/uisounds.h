@@ -7,7 +7,7 @@
 #define ATW_UTIL_UISOUNDS_H
 
 namespace UiSounds {
-    enum class Cue { Hello, Click, Launch, Tab, On, Off, Tick, Techno };
+    enum class Cue { Hello, Click, Launch, Tab, On, Off, Tick, Techno, Grow, Letters, Ready };
 
     // Decodes the sounds in the background.
     void prepare();

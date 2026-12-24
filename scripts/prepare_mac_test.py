@@ -530,7 +530,7 @@ def main():
         cmake_text = (source / "CMakeLists.txt").read_text(encoding="utf-8-sig")
         for variable in CMAKE_OVERRIDES:
             require(re.search(r"set\s*\(\s*" + variable + r"\b[^)]*\bCACHE\s+PATH\b", cmake_text, re.S),
-                    f"CMake integration prerequisite missing: {variable} CACHE PATH override; see MAC_TEST_BUILD.md")
+                    f"CMake integration prerequisite missing: {variable} CACHE PATH override; see docs/MAC_OLD_APP.md")
         require(shutil.which("cmake") is not None, "CMake 3.21+ must be installed for --build")
 
     # No input/output writes happen before prerequisite validation above.
@@ -665,7 +665,7 @@ def main():
     command = [cmake, "-S", str(source), "-B", str(prepared), "-G", "Unix Makefiles",
                "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_OSX_ARCHITECTURES=" + args.arch,
                "-DCMAKE_OSX_DEPLOYMENT_TARGET=14.4",
-               "-DCMAKE_PREFIX_PATH=" + str(qt), "-DATW_BUILD_LEGACY_TARGETS=OFF", "-DINCLUDE_UPDATER=OFF", "-DATW_ONLY_PROGRAMS=OFF",
+               "-DCMAKE_PREFIX_PATH=" + str(qt), "-DATW_BUILD_LEGACY_TARGETS=OFF", "-DATW_ONLY_PROGRAMS=OFF",
                "-DATW_JAVA_RUNTIME_SOURCE=" + str(inputs / "java"),
                "-DATW_LUNAR_DATA_SOURCE=" + str(inputs / "lunar"),
                "-DATW_WEAVE_MODS_SOURCE=" + str(inputs / "mods"),

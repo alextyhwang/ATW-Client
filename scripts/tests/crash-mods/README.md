@@ -1,6 +1,6 @@
 # Crash test mods
 
-Small mods that break the game on purpose, to see what crash help (`src/launch/crashreport.*`) says. They belong to
+Small mods that break the game on purpose, to see what [crash help](../../../docs/CRASH_HELP.md) (`src/launch/crashreport.*`) says. They belong to
 no package. Only for a test package of your own, offline.
 
 ```

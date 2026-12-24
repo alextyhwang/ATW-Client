@@ -2,6 +2,7 @@ package com.atw.rebrand.skin;
 
 import com.atw.rebrand.look.Account;
 import com.atw.rebrand.look.Look;
+import com.atw.rebrand.look.Problem;
 import com.atw.rebrand.look.Profile;
 import com.atw.rebrand.look.ProfileApi;
 import com.atw.rebrand.look.SkinImage;
@@ -178,7 +179,9 @@ final class LookPage {
         List<String> lines = Page.wrap(text, 18, WIDTH - (again ? 170 : 40));
         int count = Math.min(2, lines.size());
         for (int i = 0; i < count; i++) Page.text(lines.get(i), X + 20, top + STATUS / 2 - 11.5f * count + 5 + 23 * i, 18, WHITE);
-        if (again) button("Try again", RIGHT - 126, top + 4, 120, false, look.waiting() == 0, "look.again", look::again);
+        // Another account loads by itself.
+        if (state.problem() == Problem.SIGNED_OUT) button("Sign in", RIGHT - 126, top + 4, 120, true, !LookInGame.signingIn(), "look.again", LookInGame::signIn);
+        else if (again) button("Try again", RIGHT - 126, top + 4, 120, false, look.waiting() == 0, "look.again", look::again);
     }
 
     /** The button at the top right: what is being tried on in this tab comes first, then in the other. */

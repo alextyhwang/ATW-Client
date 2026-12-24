@@ -1,39 +1,34 @@
 <p align="center">
-  <img src="branding/banners/readme-banner.png" alt="ATW Client: Lunar Client 1.8.9, tuned for Hypixel Bed Wars">
+  <img src="branding/banners/readme-banner.png" alt="ATW Client">
 </p>
 
 <p align="center">
-  <img alt="Minecraft 1.8.9" src="https://img.shields.io/badge/Minecraft-1.8.9-4779D8?style=flat-square">
-  <img alt="Java 17" src="https://img.shields.io/badge/Java-17-4779D8?style=flat-square">
-  <img alt="Weave 1.4.1" src="https://img.shields.io/badge/Weave-1.4.1-4779D8?style=flat-square">
+  <img alt="Minecraft 1.8.9 to 26.4.1" src="https://img.shields.io/badge/Minecraft-1.8.9%20to%2026.4.1-4779D8?style=flat-square">
   <img alt="Windows, Linux and Apple-silicon Mac" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS%20(Apple%20silicon)-343435?style=flat-square">
   <img alt="License GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-343435?style=flat-square">
 </p>
 
-ATW Client is a Qt/C++ launcher and a set of Weave mods for Lunar Client on
-Minecraft 1.8.9, built around Hypixel Bed Wars. It started from
-[Youded-byte/lunar-client-qt](https://github.com/Youded-byte/lunar-client-qt)
-and runs on Java 17 with Weave 1.4.1.
+ATW Client is a Minecraft client for people who want to press one button and play. It is a Qt/C++ launcher with a set of mods for
+Lunar Client, built around 1.8.9 and Hypixel Bed Wars. 31 newer versions, from 1.16.5 to 26.4.1, run beside it with most of the ATW
+mods. It started from [Youded-byte/lunar-client-qt](https://github.com/Youded-byte/lunar-client-qt).
 
-- `atw-launch.exe` signs in with Microsoft and starts the game.
-- `atw-config.exe` edits settings, manages the saved account and picks the Minecraft version.
-  1.8.9 is the main one; [newer versions](docs/VERSIONS.md) up to 26.4.1 run beside it with most of the ATW mods.
-- The standard Windows x64 package runs [Lunar on Vulkan](docs/VULKAN.md#lunar-and-weave-on-windows)
-  through Mesa Zink. It keeps OptiFine and the Weave mods in the same client.
-  Use the bundled Java runtime and a Vulkan-capable driver.
-- [ATW Client for Linux](docs/LINUX.md) is one folder for x86_64 with the same launcher, 1.8.9 and downloads, and so is
-  [the one for Macs with Apple Silicon](docs/MAC.md).
-
-## Screenshots
+- **Ready after the first start.** It brings key binds, options, servers, packs and Lunar profiles over from the Minecraft you have, signs you in
+  with Microsoft in the browser, and downloads the versions you pick while you go on.
+- **Fast without settings.** The launcher picks renderer, Java and speed mods for your version and computer: Vulkan on Windows for 1.8.9, Metal on
+  the Mac from 26.3.
+- **Packs, shaders and skins** in the launcher and in the game: your own resource packs and popular ones from Modrinth, five shader looks to try over the
+  open world, skins and capes.
+- **Your mods too.** Newer versions take any Fabric mod, and one page lists them all.
+- **It updates itself** with one click, and says in plain words what went wrong when the game crashes.
 
 <table>
   <tr>
-    <td width="36%" align="center"><img src="branding/screenshots/launcher.png" alt="ATW launcher, Game tab"></td>
-    <td width="64%" align="center"><img src="branding/screenshots/main-menu.jpg" alt="ATW Client main menu in game"></td>
+    <td width="33%" align="center"><img src="branding/screenshots/launcher.png" alt="The launcher with its Mods tab"></td>
+    <td width="67%" align="center"><img src="branding/screenshots/title-screen.jpg" alt="The main menu in the game"></td>
   </tr>
   <tr>
-    <td align="center"><sub>The launcher (<code>atw-config</code>)</sub></td>
-    <td align="center"><sub>The in-game main menu</sub></td>
+    <td align="center"><sub>The launcher</sub></td>
+    <td align="center"><sub>The main menu</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="branding/screenshots/above-head-tag.png" alt="LevelHead stars and FKDR above a player"></td>
@@ -59,141 +54,57 @@ and runs on Java 17 with Weave 1.4.1.
 | [Render Boost](weave-mods/atw-render-boost/README.md) | Caches parsed names and particle lighting, batches particle vertices and measures frame times on request |
 | [Rebrand](weave-mods/atw-rebrand/README.md) | Puts the ATW logo in the game menus without touching your resource packs |
 
-The minimap turns with each camera frame. The cyan pointer marks your position.
-Arrows show relative player height on both maps. Press **M** to expand,
-**=** or **-** to zoom and **\\** to reset; **Enter** on the big map frees the pointer for waypoints. Use `/atwoverlay mapstyle classic`
-to switch from the angled map to a flat one, or Map style on the Mods page.
-The newer Minecraft versions show the same map (big map on **B**).
+The minimap turns with the camera and keeps the real height of buildings; indoors it cuts them open so that you see the floor. **M** opens the
+big map (**B** on newer versions), **=** and **-** zoom, and **Enter** frees the pointer for waypoints. A flat map is there too.
 
 ![Coast](branding/screenshots/atw-minimap-diorama-coast.png)
 ![After rotating](branding/screenshots/atw-minimap-diorama-rotation.png)
 ![Forest](branding/screenshots/atw-minimap-diorama-forest.png)
 
-The angled minimap keeps the real height of buildings. It samples the top
-two solid layers and the air below them, so a floating platform ends above
-the void. When indoors, a local cutout reveals the floor.
+## Get it
 
-Each of these measurements comes from a separate test.
+There is no public download. Ask Alex.
 
-- [Windows Lunar benchmarks](docs/VULKAN.md#uncapped-bed-wars-lobby-and-rejoin)
-  on the RTX 4070 with a Ryzen 7 7800X3D reached 374.5 FPS on a direct
-  Hypixel Bed Wars lobby join and 192.5 FPS after returning from idle.
-  Both used 70 warmed seconds at 1440p with players visible. Three
-  [offline runs on the standard launcher](docs/VULKAN.md#standard-launcher-verification)
-  averaged 351.0 FPS with 80 simulated players and 2,000 particles.
-  The launcher keeps your driver frame cap intact.
-
-- The name parse cache raised average FPS from 473 to 532 (+12.6%) in moving
-  Bed Wars Practice tests at windowed 2560x1421.
-  [Evidence and limits](docs/NAME_PARSE_PERFORMANCE.md).
-- OptiFine Render Regions, kept on for the tested profile, raised FPS from 626
-  to 1,017 (+62.5%) in two warmed terrain runs.
-  [Qualification](docs/RENDER_REGIONS_QUALIFICATION.md).
-
-The [performance status](ATW_RENDER_BOOST.md) lists what is shipped, what is
-still experimental, and what hasn't shown a gain.
-
-## Download
-
-**Windows.** [Download the portable package](https://github.com/alextyhwang/ATW-Client-Portable/releases/latest)
-while signed in to a GitHub account that can see that private repository.
-The first start shows new players around: it brings key binds, options, servers, packs and Lunar profiles over from Minecraft
-and Lunar with one button, signs them in with Microsoft in the browser, and downloads the versions they pick
-([how it works](docs/ONBOARDING.md)).
-
-Extract the ZIP and run `Start ATW.cmd`. The [portable guide](docs/PORTABLE.md)
-covers setup, account storage, packaging and diagnostics.
-
-**Mac (Apple silicon).** The shared `main` branch also builds a Mac package
-with bundled Java, Qt, pinned Lunar and Weave, and the current portable
-configuration. It uses OpenGL and keeps experimental Mac input continuity off.
-[Mac download and test status](docs/MAC_TEST_READY.md) has the install steps
-and what has been tested.
-
-## Status
-
-The 2026-11-02 tests passed sign-in, account retention, relaunch and Bed Wars
-Practice joins, with both normal and fresh settings. The December 21 Windows tests joined the Hypixel Bed Wars lobby
-on BLACKBOX. Performance in a full match still needs qualification.
-[Portability status](PORTABILITY_TODO.md) lists the remaining checks, and the
-[documentation map](docs/README.md) points to task-specific guides and the
-dated test evidence.
+It runs on 64-bit Windows 10 and 11, on Linux (x86_64, glibc 2.34 or newer) and on Macs with Apple Silicon and macOS 14.4 or newer. You need a Microsoft
+account that owns Minecraft. For players: [Windows](docs/WINDOWS.md), [Linux](docs/LINUX.md), [Mac](docs/MAC.md).
 
 ## Build
 
-You need Windows, CMake 3.21+, a C++17 toolchain that works with Qt 5 or 6, Qt
-Core/Gui/Widgets/Svg/Network, a Java 17 JDK, Python 3.12 and 7-Zip. The public source doesn't
-include the private Lunar/Minecraft payload, so packaging needs a working local
-installation.
+The repository has the source. It does not have the game files and pictures a finished package also needs, so a fresh clone builds the
+launcher and the mods, and the launcher starts no game until it lies in a package.
 
-From the repository root in PowerShell 7:
+**The launcher** needs CMake 3.21, a C++17 compiler, Qt 6 (Core, Gui, Widgets, Svg, Network; DBus on Linux), zlib and Python 3:
 
-```powershell
-./scripts/fetch_weave_runtime.ps1
-./scripts/build_mods.ps1
-cmake -S . -B cmake-build-weave141 -DCMAKE_BUILD_TYPE=Release
-cmake --build cmake-build-weave141 --config Release
+```sh
+cmake -S . -B cmake-build-programs -DCMAKE_BUILD_TYPE=Release -DATW_ONLY_PROGRAMS=ON -DCMAKE_PREFIX_PATH=/path/to/qt
+cmake --build cmake-build-programs --config Release --target atw-launch atw-config
 ```
 
-Add your own Qt and compiler generator options when configuring a fresh tree.
+`atw-config` is the window, `atw-launch` starts the game.
 
-- Branding preparation also needs Python 3 with Pillow. See
-  [docs/BRANDING.md](docs/BRANDING.md) for the native icon and game-resource
-  workflow.
-- `build_mods.ps1` builds and tests the canonical sources but doesn't install
-  them. Follow [MODS.md](MODS.md) to install verified modules before packaging.
-  LevelHead's label-cache source in particular is not the retained runtime
-  baseline.
-- `cmake-build-weave141` is this checkout's CMake tree. `build/` is the private
-  runtime package, not a reusable CMake tree. Avoid relocated CMake caches.
-- CMake deploys Qt on Windows. To refresh the existing package, close the game
-  and launchers, back up its two executables, then copy verified replacements
-  from the CMake tree. Also [stage the verified Mesa DLLs](docs/PORTABLE.md#building-and-publishing).
-  Keep the package's data, settings and accounts.
-- The legacy `atw-client` and `atw-test-exe` targets need
-  `-DATW_BUILD_LEGACY_TARGETS=ON` and don't ship by default. The legacy
-  test-bundle script is not the portable release workflow.
+**The mods for 1.8.9** need PowerShell 7 and a Java 17 JDK. This builds and tests one of them:
 
-## Repository layout
+```powershell
+./scripts/build_mods.ps1 -Modules optimal-zone -JavaHome C:/path/to/jdk-17
+```
 
-| Path | Purpose |
+More: [mods for 1.8.9](MODS.md), [the mod for newer versions](modern/README.md), and whole packages for [Windows](docs/PORTABLE.md),
+[Linux](docs/LINUX_BUILD.md) and the [Mac](docs/MAC_BUILD.md). The [documentation map](docs/README.md) has every guide.
+
+## Where things are
+
+| Path | What is in it |
 | --- | --- |
-| `src/config`, `src/launch`, `src/auth`, `src/core` | Settings, launch, sign-in and shared native logic |
-| `src/gui`, `res` | Configuration UI and shipped resources |
-| `weave-mods` | Canonical mod sources and tests; see [MODS.md](MODS.md) |
-| `java` | Agent and helper sources, supporting libraries |
-| `scripts` | Runtime fetch, mod build, packaging and release tooling |
-| `branding` | Brand kit: logos, colours, type, screenshots, banners ([guide](branding/README.md)) |
-| `docs` | Current guides plus dated research and qualification evidence |
-| `runtime`, `data`, `build`, `releases`, `upgrade-work` | Ignored local payloads, outputs and experiments |
+| `src` | The launcher: windows, sign-in, downloads, starting the game, updates |
+| `weave-mods` | The mods for 1.8.9, and the menu pages all versions share |
+| `modern` | The Fabric mod for newer versions, and what makes starts quick |
+| `java` | Small Java agents and libraries for 1.8.9 |
+| `scripts` | Building packages, pinning versions, tests, measurements |
+| `res`, `branding` | Pictures, icons and words of the launcher; the [brand kit](branding/README.md) |
+| `research` | Prototypes that are not part of the client |
+| `docs` | The guides, and old reports in `docs/archive` |
 
-## Settings and tests
-
-Package settings live in `config/settings.json` next to the executables.
-`src/config/config.h` and `src/config/config.cpp` define the schema and
-defaults. Edit settings with `atw-config.exe`; saved settings override source
-defaults. Java's private home is `data/home`, and the portable guide documents
-the other package paths. The legacy `autoLaunchOnOpen` setting and `--gui`
-flag don't affect `atw-launch`.
-
-For authentication and packaging regressions, use Windows PowerShell 5.1:
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/tests/test_verify_portable_bundle.ps1
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/tests/test_lunar_account_contract.ps1
-```
-
-Mod builds run each module's tests. Live rendering or input changes also need
-the relevant qualification checks; a successful compile doesn't show a
-performance gain.
-
-## Distribution
-
-Commit source, tests and redacted evidence. Keep tokens, account files, API
-keys, private runtime settings and generated payloads out of git. Packages
-contain Lunar and Minecraft files, so they are only distributed through the
-private release repository. [docs/PORTABLE.md](docs/PORTABLE.md) describes the
-account-free build and publish workflow.
+Never commit tokens, account files, API keys, private settings or game files.
 
 ## Credits
 

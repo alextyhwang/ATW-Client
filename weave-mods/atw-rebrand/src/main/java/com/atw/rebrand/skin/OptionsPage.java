@@ -389,7 +389,7 @@ public final class OptionsPage {
         // Lunar makes its track shorter for a longer name; here all begin and end at the same place.
         // It takes 4 off each side itself, and a third of its height for its round handle.
         float rim = Lunar.height(track) / 3 + 4, high = Lunar.height(field), wide = Lunar.width(field);
-        Lunar.bounds(track, Paint.x(begin) / cell - rim, Paint.y(y + ROW / 2) / cell - Lunar.height(track) / 2, (end - begin) * Paint.s / cell + 2 * rim, Lunar.height(track));
+        Lunar.bounds(track, Paint.x(begin + KNOB) / cell - rim, Paint.y(y + ROW / 2) / cell - Lunar.height(track) / 2, (end - begin - 2 * KNOB) * Paint.s / cell + 2 * rim, Lunar.height(track));
         // A click on the number begins to type one.
         Lunar.bounds(field, Paint.x(value) / cell - wide, Paint.y(y + ROW / 2) / cell - high / 2, wide, high);
         Paint.mark("slider", "", Paint.x(begin), Paint.y(y + ROW / 2 - 12), (end - begin) * Paint.s, 24 * Paint.s);
@@ -404,16 +404,19 @@ public final class OptionsPage {
         reset(row, free, y);
     }
 
+    /** Half of a slider's handle, which stays inside the track. */
+    private static final float KNOB = 13;
+
     /** Where the tracks begin; one that is held keeps its place, or the handle would run away from the pointer. */
     private static final Map<Object, Float> BEGINS = new WeakHashMap<>();
 
     private static float begun(Object component) { return BEGINS.getOrDefault(component, 0f); }
 
     public static void track(Object matrix, float x, float y, float width, float height, int color) {
-        float unit = Paint.open(), s = Paint.s, middle = (y + height / 2) * unit;
+        float unit = Paint.open(), s = Paint.s, middle = (y + height / 2) * unit, more = ModsWindow.lunarUnits() ? KNOB * s : 0;
         Paint.begin();
-        Paint.rect(x * unit, middle - 5 * s, width * unit, 11 * s, 0xFF222329);
-        Paint.rect(x * unit, middle - 5 * s, width * unit, 3 * s, 0x52121317);
+        Paint.rect(x * unit - more, middle - 5 * s, width * unit + 2 * more, 11 * s, 0xFF222329);
+        Paint.rect(x * unit - more, middle - 5 * s, width * unit + 2 * more, 3 * s, 0x52121317);
         Paint.end();
         Paint.close();
     }
@@ -427,7 +430,6 @@ public final class OptionsPage {
 
     /** Lunar's switch where Lunar places it itself, such as the resource pack screen. */
     public static boolean looseSwitch(Object component) {
-        if (LunarButtons.failed()) return false;
         float unit = Paint.open(), s = ModsWindow.lunarUnits() ? Paint.s : (Paint.s = unit * MenuText.GAME_SCALE), x = Lunar.x(component) * unit, middle = (Lunar.y(component) + 7) * unit, size = ModsWindow.lunarUnits() ? Type.of(Type.ROW) : Type.small(19 * s);
         boolean on = on(component);
         String name = Surface.quiet(Lunar.<String>call(option(component), "getName"));
@@ -439,7 +441,6 @@ public final class OptionsPage {
     }
 
     public static boolean looseArrow(Object component, Object image) {
-        if (LunarButtons.failed()) return false;
         float unit = Paint.open(), size = 15 * unit * MenuText.GAME_SCALE;
         boolean blocked = Lunar.<Boolean>get(component, IS_BLOCKED);
         Paint.begin();

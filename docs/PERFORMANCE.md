@@ -1,0 +1,106 @@
+# Performance
+
+What makes the game fast by default and why, what was tried without gain, how to measure, and which ideas are left. Mostly about 1.8.9, whose tricks are our own;
+newer versions run on [speed mods](SPEED_MODS.md). Starting quickly has [its own guide](FAST_START.md). Every trial with its numbers goes into the
+[speed log](SPEED_LOG.md): read it before trying something, and add yours, above all when it brought nothing.
+
+## Rules
+
+- On by default only what was measured faster, in turns with the old way, and is stable with Lunar. Everything else is off or gone.
+- Looks, distance, particles and what a player can see stay as they are. The work gets cheaper, not less.
+- **Nothing a server can see changes.** Hypixel allows what speeds up the client and forbids changing how it talks to the server. Doing the same work sooner is fine. Leaving out a wait
+  the server sees is not: closing "Loading terrain" early, ending the resource pack screen early, reporting another chunk speed, answering keep-alives differently.
+- Numbers below come from separate tests. They do not add up.
+
+## On by default in 1.8.9
+
+| What | Where | Why it is on |
+| --- | --- | --- |
+| Name parse cache | [Render Boost](../weave-mods/atw-render-boost/README.md) | 473 to 532 FPS in Bed Wars Practice ([numbers](archive/NAME_PARSE_PERFORMANCE.md)) |
+| OptiFine's Render Regions | option in the package | 626 to 1,017 FPS over terrain on an RTX 4070 ([numbers](archive/RENDER_REGIONS_QUALIFICATION.md)), no difference on Intel Iris Xe. Not measured on the Mac, and Lunar advises against it there |
+| Small chunk buffers at first | Render Boost | 977 to 256 MB beside a 3 GB heap. Speed not measured |
+| No repeated chunk lists for players close together | Render Boost | With 80 players spread out that loop took 70 instead of 235 µs |
+| Fast reading of pictures | Render Boost | The weak laptop starts 4 s sooner |
+| Label text and one sidebar check per frame | [LevelHead](../weave-mods/atw-levelhead/README.md) | It caused about half of what a lobby allocated |
+| Outline colors from the stencil mask, heads on the map in one batch | [Overlay](../weave-mods/optimal-zone/docs/RENDERING.md) | 121 to 171 FPS with 80 players, together with the chunk lists |
+| Windows: Mesa Zink, and with it players, labels and particles in fewer, larger draws | [Vulkan](VULKAN.md) | 211 to 215 FPS where NVIDIA's OpenGL had 171, with 80 players; a heavier scene reached 351 once every trick was in |
+| Windows with a 7800X3D: a core for the game's thread | [Vulkan](VULKAN.md#scheduling-on-windows) | 310 to 334 FPS |
+
+The Zink tricks are off on other drivers because they gained nothing there: on the laptop's own OpenGL 176 instead of 189 FPS with 40 players.
+
+RawInput and NoHitDelay change how the game feels, not its frame rate or ping.
+
+**Memory and Java.** `recommendedHeapMb` in `src/util/systemmemory.h` gives 1.5 to 3 GB by the computer's memory, `heapMb` 4 GB for 26.x where it has 16. 26.x runs with ZGC, from Lunar
+(`scripts/versions/versions.json`). A version without a collector there gets Minecraft's own G1 settings (`modernlaunch.cpp`), 1.8.9 G1 with a pause goal of 50 ms (`config.cpp`). Java arguments
+in the settings pass a filter: on 1.8.9 what `sanitizeJvmArgs` lists, on newer versions only `-D`.
+
+## Tried, brought nothing
+
+| What | Result |
+| --- | --- |
+| Asking OpenGL for errors less often | 12.13 to 12.19 FPS, and the slowest frames took twice as long |
+| Keeping letters as display lists | Lunar already draws text in batches, so the hook never applies |
+| Our own vertex array cache for terrain | 566 FPS without, 547 with it. Render Regions do the job |
+| Keeping the encoded and the hover form of names | +0.6 % and +0.2 %, less than two equal runs differ |
+| Keeping formatted team names; reusing hit boxes for the arrow path | Safe, but no gain was ever seen |
+| A faster event bus for Weave | No gain in the game, removed |
+| Particle vertices with wider writes (`ATW_FAST_PARTICLES`) | 293 against 294 FPS |
+| Skin parts from a buffer the processor fills (`ATW_BODY_BATCH`) | 226 against 244 FPS, and shading differs |
+| Outline scale in the shader, a display list for outline colors, label colors kept, triangles instead of quads for skins | Each slower than its control |
+| Higher process priority | Nothing measurable |
+| Zink's own options, Mesa's second OpenGL thread | Nothing or slower, on Windows and on Linux with Intel |
+| 8 instead of 12 chunks with a crowd | The same. The time goes into players |
+| 1.8.9 on Azul's Java 17 instead of GraalVM | The same start |
+| G1 instead of ZGC on 26.x, with 2 and with 3 GB | More long frames |
+
+The first four rows and the formatted names are still in Render Boost, off. Turn one on by default only after a new measurement.
+`ATW_FAST_TERRAIN=1` (Overlay; skips chunks already visited in OptiFine's search) is open: a small gain on the fast PC that vanished in fresh starts, and no valid run on the laptop, where that search
+takes 24 to 40 % of the game's thread.
+
+## Measure
+
+Use a copy of a package, alone on a quiet computer. A forgotten game in the background halves every number. Start each setup once unmeasured after changing jars or flags.
+
+| What | With |
+| --- | --- |
+| Newer versions | A package with the test driver (`modern/build.py --test`): `settle`, `unlimit`, then `bench NAME SECONDS spin`, `sweep`, `fly` or `still`; `crowd 40` for players |
+| Is it real | `scripts/benchmarks/rounds.py`: three runs each in turns. It judges average and 1% low; for collectors also compare `p99`, `max` and `over33` |
+| 1.8.9 with a crowd, fast Windows PC | The [lab probe](VULKAN.md#measure-with-the-lab-probe) |
+| 1.8.9 terrain or one spot | [`/atwboost bench 30 10 moving`](../weave-mods/atw-render-boost/README.md#benchmark) in a loaded world |
+| 1.8.9 on a server | `ATW_LOBBY_TIMING=1` ([Render Boost](../weave-mods/atw-render-boost/README.md#live-multiplayer-frame-timing)) |
+| The map alone | `/atwoverlay perfreset`, walk, `/atwoverlay perf` |
+| Java flags of newer versions | `jvm` of the version in `versions/catalog.json` of a test package |
+| Pauses of the collector | `-Xlog:gc*:file=...` there. With ZGC look for "Allocation Stall" |
+
+- Compare averages and counts of long frames. The 1% lows of 1.8.9 on the laptop lay between 15 and 61 for one and the same setup.
+- Limits hide gains: the driver's frame limit, VSync, and hidden desktops (64 FPS on 1.8.9, 128 on 26.4.1 with Vulkan). On the Mac the game has to be the active program.
+- Decide on a weak laptop as well as on a fast PC.
+
+## Ideas left
+
+From two searches of December 2026, with sources and expected gains: [frames](archive/research/fps-2026-12.md) and
+[loading and network](archive/research/loading-and-network-2026-12.md). What was tried of them since is in the speed log. Best first, one at a time.
+
+Frames:
+
+1. Pure Metal's Render Scale at 50 to 75 % on the Mac (26.x). Retina draws four times the pixels. Alex has to like the picture.
+2. Slipstream on 1.21.11 on the Mac: another way to show frames. Check our menus, Lunar's editor and resizing.
+3. Lunar's Lazy Chunk Loading "Medium" on 1.8.9. Fewer long frames while flying, but ground may come later, which matters when bridging.
+4. Render Regions off on the Mac, for 1.8.9.
+5. Compiler threads at low priority and transparent huge pages on Linux (flags in the speed log).
+6. Particle Core on newer versions, in a scene full of particles. It brings 11 MB of libraries.
+7. Ixeris on Windows: mouse and keys on a thread of their own. Somebody has to play for that test.
+8. Sidebar and chat of 1.8.9 kept as finished text, like names.
+9. Shaders of 1.8.9 made ready while loading, since Mesa keeps none on Windows. Count hitches of a first and a second visit first.
+
+Starts, downloads and joining:
+
+1. Music and other languages after the game can be played: 389 of about 1,000 MB of a new version.
+2. The 0.48 s after "Removed all accounts" in Lunar's start, then its next largest wait.
+3. A start with a network that never answers, to see whether anything waits for it.
+4. ModernFix's `dynamic_resources` and `dynamic_entity_renderers`. Off by default there because mods break.
+5. The address the server list just found, kept for a minute.
+
+Settled, so leave them: the time a numeric address costs (Minecraft compares the name behind it with Mojang's list of blocked servers); Java's AOT cache in place of our archive, until it links classes
+of other loaders; GraalVM on 26.x; exceptions in Windows Defender; RenderScale, which breaks on Lunar; Gnetum and Dynamic FPS, which do what Lunar does; C2ME and VMP, which speed up the server side.
+Argentum may not be copied, and PolyPatcher only read for ideas.

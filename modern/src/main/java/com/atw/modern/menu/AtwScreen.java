@@ -32,6 +32,8 @@ public abstract class AtwScreen extends Screen {
     protected final Screen parent;
     /** The places to click come from the last frame, which until then is another screen's. */
     private boolean drawn;
+    /** The last frame is the plain one of {@link Safe}, because this page could not be drawn. */
+    private boolean safe;
 
     protected AtwScreen(String title, Screen parent) {
         super(Mc.words(title));
@@ -70,15 +72,21 @@ public abstract class AtwScreen extends Screen {
     private void draw(Canvas canvas, double x, double y) {
         pointer(x, y);
         Minecraft.canvas = canvas;
-        Atw.guard(getClass().getSimpleName(), () -> {
+        drawn = true;
+        safe = !Atw.tried(getClass().getSimpleName(), () -> {
             canvas.above();
-            drawn = true;
+            com.atw.modern.feature.Selftest.fail(this);
             paint();
         });
+        if (safe) Atw.guard("Safe menu", () -> Safe.draw(canvas, this, x, y));
     }
 
     public boolean drawn() {
         return drawn;
+    }
+
+    public boolean safe() {
+        return safe;
     }
 
     /** Also for tests: x and y are the game's interface units, raw is the game's number of the button. */
@@ -88,7 +96,7 @@ public abstract class AtwScreen extends Screen {
         pointer(x, y);
         if (button == 0) Mouse.left = true;
         boolean[] done = {false};
-        Atw.guard("Click", () -> done[0] = press(button));
+        Atw.guard("Click", () -> done[0] = safe ? Safe.press(this, x, y) : press(button));
         return done[0];
     }
 

@@ -123,7 +123,7 @@ final class ModSections<T> {
         for (int i = 0; i < same.size(); i++) cards.set(places.get(i), same.get(i));
     }
 
-    private static int rows(List<?> cards) { return (cards.size() + 2) / 3; }
+    private static int rows(List<?> cards) { return (cards.size() + ModCard.columns() - 1) / ModCard.columns(); }
 
     /** The part to mark for a page scrolled this far. The last ones may never reach the top, so they share the end of the way. */
     static int at(float[] tops, float scrolled, float limit) {

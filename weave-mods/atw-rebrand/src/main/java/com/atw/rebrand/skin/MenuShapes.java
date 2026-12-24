@@ -8,7 +8,7 @@ public final class MenuShapes {
     private MenuShapes() {}
 
     public static void menuStarts() {
-        drawing = !LunarButtons.failed();
+        drawing = true;
         right = left - 1;
     }
 

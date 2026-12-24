@@ -8,9 +8,11 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Enumeration;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -149,9 +151,16 @@ public final class Patch implements Opcodes {
 
     static List<Change> lunar() {
         return List.of(
-            new Change("the version line", c -> recipe(c, "Version \u0001") || recipe(c, VERSION) && (says(c, CUT) || says(c, NUMBER)), Patch::version),
+            new Change("the version line", c -> recipe(c, "Version \u0001") || recipe(c, VERSION) && (says(c, CUT) || says(c, NUMBER)) || says(c, CORNER), Patch::version),
             new Change("the middle of the HUD editor", c -> says(c, "btnCosmetics") && says(c, "addModsToRegion"), Patch::middle),
             new Change("the name in the HUD editor", c -> says(c, "btnCosmetics") && says(c, "addModsToRegion"), Patch::named),
+            new Change("the colors of the HUD editor", c -> paints(c, TEAL) && paints(c, SELECTED) || paints(c, LINE) && paints(c, CHOSEN), Patch::white),
+            new Change("the pages Lunar can open", c -> says(c, "Routing to %s"), Patch::shut),
+            new Change("the opening of Lunar's pages", c -> says(c, "GameUI Render"), Patch::shut),
+            new Change("the picture of Lunar's pages", c -> says(c, LOADING), Patch::unseen),
+            new Change("the check for a blank menu", c -> !blank(c).isEmpty(), Patch::unchecking),
+            new Change("the messages Lunar shows", c -> says(c, "notification:clear") && says(c, "sound/friend_message.ogg"), Patch::silent),
+            new Change("Lunar's profiles", c -> says(c, SWITCHES), Patch::profiles),
             new Change("the servers Lunar adds", c -> says(c, "pinned_manager.json"), Patch::servers),
             new Change("the switch of Lunar's minimap", c -> says(c, "MINIMAP") && says(c, "showDistantWaypoints") && says(c, "mapWidth"), Patch::mapped),
             new Change("the drawing of Lunar's minimap", c -> says(c, "minecraft:plains") && says(c, "%.2f, %.2f, %.2f"), Patch::drawn),
@@ -575,8 +584,24 @@ public final class Patch implements Opcodes {
     /** What the first ATW Client did there: it kept the number of Minecraft, up to the bracket. */
     private static final String CUT = " \\(";
 
-    /** "Version 1.21.11 (v2.23.43-2651)" in the corner of Minecraft's option screens becomes "ATW Client 1.0.2", as in our main menu. */
+    private static final String CORNER = " nothing in the corner";
+
+    /** "Version 1.21.11 (v2.23.43-2651)" and a logo in the corners of Minecraft's own screens, such as the inventory: nothing is there now. The number is in our main menu. */
     private static void version(ClassNode c) {
+        for (MethodNode m : c.methods) if ((m.access & ACC_STATIC) != 0 && m.desc.endsWith(")V") && (joins(m, "Version \u0001") || joins(m, VERSION))) {
+            only(m, CORNER);
+            return;
+        }
+        numbered(c);
+    }
+
+    private static boolean joins(MethodNode m, String recipe) {
+        for (AbstractInsnNode i : m.instructions) if (i instanceof InvokeDynamicInsnNode joined && joined.bsmArgs.length == 1 && recipe.equals(joined.bsmArgs[0])) return true;
+        return false;
+    }
+
+    /** Where the line is a text of its own it becomes "ATW Client 1.0.2". */
+    private static void numbered(ClassNode c) {
         for (MethodNode m : c.methods) {
             LdcInsnNode cut = recipe(c, VERSION) ? ldc(m, CUT) : null;
             if (cut == null) continue;
@@ -605,10 +630,10 @@ public final class Patch implements Opcodes {
     private static final String MIDDLE = "atw$middle";
 
     /**
-     * Lunar's logo and the three buttons in the middle of its HUD editor make room for ours, which the game draws there (skin/HudMenu.java). They come back
-     * while atw.lunar.middle is true, for the few things that are only in Lunar's own menu.
+     * Lunar's logo and the three buttons in the middle of its HUD editor are never there: ours are, which the game draws (skin/HudMenu.java). The same goes for its
+     * other buttons, a question mark and an eye in the corner.
      */
-    private static void middle(ClassNode c) {
+    private static void middle(ClassNode c, Jar jar) {
         List<MethodNode> logos = new ArrayList<>(), makers = new ArrayList<>();
         for (MethodNode m : c.methods) {
             if (ldc(m, "LUNAR") != null && ldc(m, "CLIENT") != null && m.desc.endsWith(")V")) logos.add(m);
@@ -629,35 +654,238 @@ public final class Patch implements Opcodes {
                     }
         if (when == null) throw new Missing("when its buttons are there");
         List<String> names = new ArrayList<>();
+        List<FieldNode> others = new ArrayList<>();
         for (FieldNode field : c.fields) if (field.desc.equals(buttons)) names.add(field.name);
         if (names.size() != 3) throw new Missing("its three buttons");
-        MethodNode asked = new MethodNode(ACC_PRIVATE | ACC_STATIC | ACC_SYNTHETIC, MIDDLE, "()Z", null, null);
-        asked.visitLdcInsn("atw.lunar.middle");
-        asked.visitMethodInsn(INVOKESTATIC, "java/lang/Boolean", "getBoolean", "(Ljava/lang/String;)Z", false);
-        asked.visitInsn(IRETURN);
-        asked.visitMaxs(1, 0);
+        ClassNode button = jar.load(Type.getType(buttons).getInternalName());
+        String parent = button == null ? null : button.superName;
+        for (FieldNode field : c.fields) {
+            if (parent == null || parent.equals("java/lang/Object") || field.desc.equals(buttons) || !field.desc.startsWith("L") || (field.access & ACC_STATIC) != 0) continue;
+            ClassNode other = jar.load(Type.getType(field.desc).getInternalName());
+            if (other != null && parent.equals(other.superName)) others.add(field);
+        }
+        MethodNode never = new MethodNode(ACC_PRIVATE | ACC_STATIC | ACC_SYNTHETIC, MIDDLE, "()Z", null, null);
+        never.visitInsn(ICONST_0);
+        never.visitInsn(IRETURN);
+        never.visitMaxs(1, 0);
         for (AbstractInsnNode end : maker.instructions.toArray()) {
             if (end.getOpcode() != RETURN) continue;
             InsnList list = new InsnList();
             for (String name : names) {
                 list.add(new VarInsnNode(ALOAD, 0));
                 list.add(new FieldInsnNode(GETFIELD, c.name, name, buttons));
-                list.add(new InvokeDynamicInsnNode("getAsBoolean", "()" + supplier, made.bsm, Type.getType("()Z"), new org.objectweb.asm.Handle(H_INVOKESTATIC, c.name, MIDDLE, "()Z", false), Type.getType("()Z")));
+                list.add(new InvokeDynamicInsnNode("getAsBoolean", "()" + supplier, made.bsm, Type.getType("()Z"), new Handle(H_INVOKESTATIC, c.name, MIDDLE, "()Z", false), Type.getType("()Z")));
                 list.add(new MethodInsnNode(INVOKEVIRTUAL, when.owner, when.name, when.desc, false));
+            }
+            for (FieldNode field : others) {
+                list.add(new VarInsnNode(ALOAD, 0));
+                list.add(new FieldInsnNode(GETFIELD, c.name, field.name, field.desc));
+                list.add(new InvokeDynamicInsnNode("getAsBoolean", "()" + supplier, made.bsm, Type.getType("()Z"), new Handle(H_INVOKESTATIC, c.name, MIDDLE, "()Z", false), Type.getType("()Z")));
+                list.add(new MethodInsnNode(INVOKEVIRTUAL, Type.getType(field.desc).getInternalName(), when.name, when.desc, false));
             }
             maker.instructions.insertBefore(end, list);
         }
         maker.maxStack = Math.max(maker.maxStack, 2);
-        org.objectweb.asm.tree.LabelNode shown = new org.objectweb.asm.tree.LabelNode();
+        // LUNAR next to CLIENT is what named() looks for, so the words stay behind the return.
+        LabelNode after = new LabelNode();
         InsnList first = new InsnList();
         first.add(new MethodInsnNode(INVOKESTATIC, c.name, MIDDLE, "()Z", false));
-        first.add(new org.objectweb.asm.tree.JumpInsnNode(IFNE, shown));
+        first.add(new JumpInsnNode(IFNE, after));
         first.add(new InsnNode(RETURN));
-        first.add(shown);
-        first.add(new org.objectweb.asm.tree.FrameNode(F_SAME, 0, null, 0, null));
+        first.add(after);
+        first.add(new FrameNode(F_SAME, 0, null, 0, null));
         logo.instructions.insert(first);
         logo.maxStack = Math.max(logo.maxStack, 1);
-        c.methods.add(asked);
+        c.methods.add(never);
+    }
+
+    /** Lunar's aquamarine around the screen, a chosen item and its handles, and the white our editor on 1.8.9 has there. One digit off the usual, so that the class is found again. */
+    private static final int TEAL = 0xFF7FFFD4, SELECTED = 0x507FFFD4, LINE = 0x88FFFFFE, CHOSEN = 0x26FFFFFE;
+
+    private static boolean paints(ClassNode c, int color) {
+        for (MethodNode m : c.methods) for (AbstractInsnNode i : m.instructions) if (i instanceof LdcInsnNode number && number.cst instanceof Integer value && value == color) return true;
+        return false;
+    }
+
+    /** The same class has the question mark in the corner, which explains Lunar's editor: its list of buttons is empty now. */
+    private static void white(ClassNode c) {
+        List<MethodInsnNode> lists = new ArrayList<>();
+        MethodNode in = null;
+        for (MethodNode m : c.methods) if (m.desc.equals("()Ljava/util/List;") && ldc(m, "help") != null) for (AbstractInsnNode i : m.instructions) if (i instanceof MethodInsnNode call && call.owner.equals("java/util/List") && call.name.equals("of")) {
+            lists.add(call);
+            in = m;
+        }
+        MethodInsnNode list = one("its question mark", lists);
+        if (!list.desc.equals("(Ljava/lang/Object;)Ljava/util/List;")) throw new Missing("one question mark");
+        in.instructions.insertBefore(list, new InsnNode(POP));
+        list.desc = "()Ljava/util/List;";
+        for (MethodNode m : c.methods) for (AbstractInsnNode i : m.instructions) if (i instanceof LdcInsnNode number && number.cst instanceof Integer value) number.cst = value == TEAL ? LINE : value == SELECTED ? CHOSEN : value;
+    }
+
+    // ---- Lunar's own pages. All of them are one web page; a route such as "/locker" says which part of it is shown.
+
+    /** What has no place in ATW: a page with one of these routes cannot be opened. Each ends with a comma. */
+    static final String SHUT = "/server_discovery,/multiplayer_wrapped,/language,/locker,/emote_wheel,/spray_wheel,/shader_cloak_editor,/screenshot_upload,/store_preview_escape_menu,/profile_import,/profile_share,";
+    private static final String CLOSED = "atw$shut", SEEN = "atw$seen", LOADING = "loadingInterface", PATH = "()Ljava/lang/String;", TEXT = "Ljava/lang/String;";
+
+    /** The method that goes to a route, and the one that puts a page on the screen, end at once for a page that is shut. */
+    private static void shut(ClassNode c) {
+        List<MethodNode> found = new ArrayList<>();
+        for (MethodNode m : c.methods) {
+            Type[] given = Type.getArgumentTypes(m.desc);
+            if ((m.access & ACC_STATIC) != 0 || !m.desc.endsWith(")V") || given.length < 2 || given[0].getSort() != Type.OBJECT) continue;
+            if (ldc(m, "Routing to %s") != null || given.length == 2 && calls(m, "bridge$displayScreen")) found.add(m);
+        }
+        MethodNode open = one("where a page is opened", found);
+        MethodNode m = new MethodNode(ACC_PRIVATE | ACC_STATIC | ACC_SYNTHETIC, CLOSED, "(" + TEXT + ")Z", null, null);
+        m.visitLdcInsn(SHUT);
+        m.visitVarInsn(ALOAD, 0);
+        m.visitLdcInsn(",");
+        m.visitMethodInsn(INVOKEVIRTUAL, "java/lang/String", "concat", "(" + TEXT + ")" + TEXT, false);
+        m.visitMethodInsn(INVOKEVIRTUAL, "java/lang/String", "contains", "(Ljava/lang/CharSequence;)Z", false);
+        m.visitInsn(IRETURN);
+        c.methods.add(m);
+        InsnList path = new InsnList();
+        path.add(new VarInsnNode(ALOAD, 1));
+        path.add(new MethodInsnNode(INVOKEVIRTUAL, Type.getArgumentTypes(open.desc)[0].getInternalName(), "getPath", PATH, false));
+        leave(c, open, path, CLOSED, IFEQ);
+    }
+
+    /**
+     * The screen around such a page draws nothing until our menus have named its route in the system property atw.page. They do that for the few pages
+     * we use, once the page wears our look. Without them, whatever went wrong, there is nothing to see. The picture Lunar shows meanwhile, its logo and "Loading interface", is gone.
+     */
+    private static void unseen(ClassNode c) {
+        List<MethodNode> waits = new ArrayList<>(), draws = new ArrayList<>();
+        for (MethodNode m : c.methods) if (ldc(m, LOADING) != null) waits.add(m);
+        MethodNode wait = one("its picture for the time until then", waits);
+        for (MethodNode m : c.methods) for (AbstractInsnNode i : m.instructions) if (i instanceof MethodInsnNode call && call.owner.equals(c.name) && call.name.equals(wait.name) && call.desc.equals(wait.desc) && !draws.contains(m)) draws.add(m);
+        MethodNode draw = one("where it is drawn", draws);
+        String route = null;
+        for (MethodNode m : c.methods) if (m.name.equals("<init>") && Type.getArgumentTypes(m.desc).length > 0) route = Type.getArgumentTypes(m.desc)[0].getDescriptor();
+        String kind = route;
+        FieldNode field = one("its route", c.fields.stream().filter(f -> f.desc.equals(kind)).toList());
+        MethodNode m = new MethodNode(ACC_PRIVATE | ACC_STATIC | ACC_SYNTHETIC, SEEN, "(" + TEXT + ")Z", null, null);
+        m.visitVarInsn(ALOAD, 0);
+        m.visitLdcInsn("atw.page");
+        m.visitMethodInsn(INVOKESTATIC, "java/lang/System", "getProperty", "(" + TEXT + ")" + TEXT, false);
+        m.visitMethodInsn(INVOKEVIRTUAL, "java/lang/String", "equals", "(Ljava/lang/Object;)Z", false);
+        m.visitInsn(IRETURN);
+        c.methods.add(m);
+        InsnList path = new InsnList();
+        path.add(new VarInsnNode(ALOAD, 0));
+        path.add(new FieldInsnNode(GETFIELD, c.name, field.name, field.desc));
+        path.add(new MethodInsnNode(INVOKEVIRTUAL, Type.getType(field.desc).getInternalName(), "getPath", PATH, false));
+        leave(c, draw, path, SEEN, IFNE);
+        only(wait, LOADING);
+    }
+
+    /** At the start of a method: what the words say is asked, and it ends there unless the answer lets it go on. */
+    private static void leave(ClassNode c, MethodNode m, InsnList words, String question, int goesOn) {
+        LabelNode theirs = new LabelNode();
+        words.add(new MethodInsnNode(INVOKESTATIC, c.name, question, "(" + TEXT + ")Z", false));
+        words.add(new JumpInsnNode(goesOn, theirs));
+        words.add(new InsnNode(RETURN));
+        words.add(theirs);
+        words.add(new FrameNode(F_SAME, 0, null, 0, null));
+        m.instructions.insert(words);
+        m.maxStack = Math.max(m.maxStack, 2);
+    }
+
+    /** Lunar ends the game when its main menu stays empty for some seconds. With ours over it, that is how it should be. */
+    private static void unchecking(ClassNode c) {
+        only(one("where it looks", blank(c)), BLANK);
+    }
+
+    private static final String BLANK = " main menu stayed blank";
+
+    /** Nothing is left of a method but the words it is found by, for the next run. */
+    private static void only(MethodNode m, String words) {
+        nothing(m);
+        m.instructions.clear();
+        m.visitLdcInsn(words);
+        m.visitInsn(POP);
+        m.visitInsn(RETURN);
+        m.maxStack = 1;
+    }
+
+    private static List<MethodNode> blank(ClassNode c) {
+        List<MethodNode> found = new ArrayList<>();
+        for (MethodNode m : c.methods)
+            for (AbstractInsnNode i : m.instructions) if (i instanceof LdcInsnNode word && word.cst instanceof String text && text.endsWith(BLANK)) { found.add(m); break; }
+        return found;
+    }
+
+    /** Its messages in the corner, about friends, cosmetics, the store and news: none is added to the list, and those that would play a sound end at once. */
+    private static void silent(ClassNode c) {
+        List<MethodNode> adds = new ArrayList<>();
+        for (MethodNode m : c.methods) {
+            Type[] given = Type.getArgumentTypes(m.desc);
+            if ((m.access & ACC_STATIC) == 0 && given.length == 1 && given[0].getSort() == Type.OBJECT && given[0].equals(Type.getReturnType(m.desc))) adds.add(m);
+        }
+        MethodNode add = one("where one is added", adds);
+        Set<String> sounds = new HashSet<>();
+        for (MethodNode m : c.methods) if (m.name.equals("<clinit>")) for (AbstractInsnNode i : m.instructions) if (i instanceof LdcInsnNode word && "sound/friend_message.ogg".equals(word.cst)) {
+            AbstractInsnNode next = i;
+            while (next != null && next.getOpcode() != PUTSTATIC) next = next.getNext();
+            if (next instanceof FieldInsnNode field) sounds.add(field.name);
+        }
+        for (MethodNode m : c.methods) if (!m.name.startsWith("<") && m.desc.endsWith(")V") && java.util.stream.StreamSupport.stream(m.instructions.spliterator(), false).anyMatch(i -> i instanceof FieldInsnNode field && field.getOpcode() == GETSTATIC && sounds.contains(field.name))) nothing(m);
+        add.instructions.clear();
+        add.tryCatchBlocks.clear();
+        if (add.localVariables != null) add.localVariables.clear();
+        add.visitVarInsn(ALOAD, 1);
+        add.visitInsn(ARETURN);
+        add.maxStack = 1;
+    }
+
+    private static final String SWITCHES = "We are attempt to switch to the current loaded profile.", PROFILES = "atw.profiles";
+
+    /** Our Profiles page works on Lunar's own list, which is left under a name of ours: list, use, drop and save, whatever they are called in this build. */
+    private static void profiles(ClassNode c) {
+        MethodNode use = null, make = null;
+        List<MethodNode> lists = new ArrayList<>(), drops = new ArrayList<>(), saves = new ArrayList<>(), adds = new ArrayList<>();
+        for (MethodNode m : c.methods) {
+            if (ldc(m, SWITCHES) != null) use = m;
+            if (m.name.equals("<init>") && m.desc.equals("()V")) make = m;
+        }
+        for (MethodNode m : c.methods) {
+            if ((m.access & (ACC_PUBLIC | ACC_STATIC)) != ACC_PUBLIC) continue;
+            if (m.desc.equals("()Ljava/util/List;")) lists.add(m);
+            if (m.desc.equals(use.desc) && calls(m, "deleteDirectory")) drops.add(m);
+            if (m.desc.equals(use.desc) && calls(m, "anyMatch") && calls(m, "add")) adds.add(m);
+            if (m.desc.equals("()V") && ldc(m, "Couldn't save to file [%s]") != null) saves.add(m);
+        }
+        if (make == null || Type.getArgumentTypes(use.desc).length != 1) throw new Missing("how one is used");
+        String profile = Type.getArgumentTypes(use.desc)[0].getInternalName();
+        MethodNode[] theirs = {one("the list", lists), use, one("how one is deleted", drops), one("how one is added", adds), one("how they are saved", saves)};
+        String[] ours = {"atw$list", "atw$use", "atw$drop", "atw$add", "atw$save"};
+        for (int i = 0; i < ours.length; i++) {
+            boolean one = i > 0 && i < 4;
+            MethodNode m = new MethodNode(ACC_PUBLIC | ACC_SYNTHETIC, ours[i], i == 0 ? "()Ljava/util/List;" : one ? "(Ljava/lang/Object;)V" : "()V", null, null);
+            m.visitVarInsn(ALOAD, 0);
+            if (one) {
+                m.visitVarInsn(ALOAD, 1);
+                m.visitTypeInsn(CHECKCAST, profile);
+            }
+            m.visitMethodInsn(INVOKEVIRTUAL, c.name, theirs[i].name, theirs[i].desc, false);
+            m.visitInsn(i == 0 ? ARETURN : RETURN);
+            c.methods.add(m);
+        }
+        for (AbstractInsnNode end : make.instructions.toArray()) if (end.getOpcode() == RETURN) {
+            InsnList put = new InsnList();
+            put.add(new MethodInsnNode(INVOKESTATIC, "java/lang/System", "getProperties", "()Ljava/util/Properties;", false));
+            put.add(new LdcInsnNode(PROFILES));
+            put.add(new VarInsnNode(ALOAD, 0));
+            put.add(new MethodInsnNode(INVOKEVIRTUAL, "java/util/Properties", "put", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", false));
+            put.add(new InsnNode(POP));
+            make.instructions.insertBefore(end, put);
+        }
+    }
+
+    /** What silent() leaves. */
+    private static boolean gives(MethodNode m) {
+        return m.instructions.size() == 2 && m.instructions.getFirst().getOpcode() == ALOAD && m.instructions.getLast().getOpcode() == ARETURN;
     }
 
     private static final String MAP = "atw.map", OURS = "atw$ours", ASK = "atw$ask", WIDE = "atw$wide", FUNCTION = "java/util/function/Function";
@@ -1103,9 +1331,15 @@ public final class Patch implements Opcodes {
         if (change.equals("the player of Lunar's menu")) return says(c, STARTING);
         if (change.equals("the age of that player")) return calls(ages(c), "isEmpty");
         if (change.equals("the check of Lunar's own lists")) return java.util.stream.StreamSupport.stream(catalog(c).instructions.spliterator(), false).anyMatch(i -> i.getOpcode() == IFNULL);
+        if (change.equals("the colors of the HUD editor")) return paints(c, LINE);
+        if (change.equals("the pages Lunar can open") || change.equals("the opening of Lunar's pages")) return c.methods.stream().anyMatch(m -> m.name.equals(CLOSED));
+        if (change.equals("the picture of Lunar's pages")) return c.methods.stream().anyMatch(m -> m.name.equals(SEEN));
+        if (change.equals("Lunar's profiles")) return says(c, PROFILES);
+        if (change.equals("the check for a blank menu")) return blank(c).stream().allMatch(m -> m.instructions.size() == 3);
+        if (change.equals("the messages Lunar shows")) return c.methods.stream().anyMatch(Patch::gives);
         if (change.equals("the name in the HUD editor")) return !says(c, "LUNAR");
         if (change.equals("the middle of the HUD editor")) return c.methods.stream().anyMatch(m -> m.name.equals(MIDDLE));
-        return change.equals("the version line") && cut(c) || (change.equals("the servers Lunar adds") || change.equals("the second log file")) && c.methods.stream().anyMatch(Patch::empty);
+        return change.equals("the version line") && (cut(c) || says(c, CORNER)) || (change.equals("the servers Lunar adds") || change.equals("the second log file")) && c.methods.stream().anyMatch(Patch::empty);
     }
 
     static final class SystemError extends IOException {

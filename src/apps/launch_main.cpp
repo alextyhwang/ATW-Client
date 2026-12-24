@@ -47,6 +47,7 @@
 #include "launch/speedmods.h"
 #include "launch/startwords.h"
 #include "gui/widgets/setupdialog.h"
+#include "updater/swap.h"
 #include "util/fs.h"
 #include "util/gamewindow.h"
 #include "util/javahost.h"
@@ -734,6 +735,11 @@ int main(int argc, char *argv[]) {
 #ifdef Q_OS_LINUX
     LinuxDesktop::afterApplication();
 #endif
+    // An update that was cut off by a crash or the power leaves files of two versions behind.
+    if (Swap::settle(FS::getPackageRoot(), false) == Swap::Start::Again) {
+        QProcess::startDetached(FS::program(QStringLiteral("atw-launch")), QCoreApplication::arguments().mid(1), FS::getPackageRoot());
+        return 0;
+    }
     QApplication::setApplicationName(QStringLiteral("atw-launch"));
     QApplication::setApplicationDisplayName(QStringLiteral("ATW Client"));
     QApplication::setWindowIcon(AtwTheme::appIcon());

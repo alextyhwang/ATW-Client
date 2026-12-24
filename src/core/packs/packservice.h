@@ -10,7 +10,7 @@
 //      look {path}                        a closer look at one pack
 // Out  icon {icon, png}                   once for each icon, before the first row that shows it
 //      rows {rows, packs, incompatible, hint, status, busy}
-//      look {path, png, items, blocks}   the larger icon, and pictures of a few items and blocks
+//      look {path, png, items, blocks, wide}   the larger icon, and pictures of what the pack changes (PackLook)
 //      size {path, text}
 //
 

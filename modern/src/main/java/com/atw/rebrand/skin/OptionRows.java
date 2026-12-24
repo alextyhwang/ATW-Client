@@ -1,7 +1,6 @@
 package com.atw.rebrand.skin;
 
 import com.atw.modern.ModList;
-import com.atw.modern.link.Bridge;
 import com.atw.modern.game.KeyBinds;
 import com.atw.modern.game.Keys;
 import com.atw.modern.game.Languages;
@@ -92,6 +91,8 @@ final class OptionRows {
     static List<Row> own(ModList.Mod from) {
         List<Row> rows = new ArrayList<>();
         for (ModList.Row each : from.rows) {
+            // The mod's own switch is in the bar.
+            if (each.toggle() && each.name.equals(from.name)) continue;
             Row row = new Line();
             row.kind = each.key ? Kind.KEY : each.choices != null ? Kind.CHOICE : each.label != null ? Kind.BUTTON : Kind.SWITCH;
             row.label = each.label;
@@ -496,7 +497,8 @@ final class OptionRows {
             case TEXT -> text(row, y);
             case PICK -> pick(row, left, y);
             case BUTTON -> row.setting != null ? button(row, y, row.setting.value(), row.setting::press) : row.press != null ? button(row, y, row.label, row.press) : button(row, y, "Do it", () -> row.option.press());
-            default -> button(row, y, "Open", Bridge::openLunar);
+            // A kind of setting Lunar has added since: its name, until this page knows how to change it.
+            default -> ModSide.END - 20;
         };
         if (row.option != null && row.kind != Kind.SWITCH && row.kind != Kind.BUTTON && row.kind != Kind.LUNAR && !row.option.plain)
             free = Columns.reset(free, y, then(button -> { row.option.reset(); picking = null; }));

@@ -1,0 +1,55 @@
+# Making a release
+
+One version goes out for Windows, Linux and the Mac. People get the small download with a pasted line ([DOWNLOADS.md](DOWNLOADS.md)); launchers they have update themselves
+([UPDATES.md](UPDATES.md)). Alex decides when. Updates reach people as soon as the files are on the server, so everything is tried (step 5) before anything is uploaded.
+
+Private things stay outside the repository: the server's address, the word in the download line, finished packages, the changed Lunar jars, shared profiles, and the server's folder.
+**Keep the server's folder between releases.** Launchers people have still ask for old files by name.
+
+## 1. Prepare
+
+- [ ] The number is the same in `CMakeLists.txt`, `modern/start/com/atw/start/Patch.java` and `weave-mods/atw-rebrand/.../skin/Version.java`. A test compares them.
+      A version can be published again with the same number; the build time tells them apart.
+- [ ] `docs/NEWS.md` has one to three lines for it. `small.py` stops without them.
+- [ ] `python scripts/versions/check.py PACKAGE`: Lunar still gives out every pinned file. If not, pin again ([VERSIONS.md](VERSIONS.md)).
+- [ ] Nothing private in the commits since the last release: paths with a user name, mail addresses, the server's address, the word.
+
+## 2. Build
+
+- [ ] The launcher, then its tests: build the target `atw-tests` before `ctest`. The default target leaves the test programs out, and old ones would run.
+- [ ] 1.8.9's mods: `scripts/build_mods.ps1` ([MODS.md](../MODS.md)).
+- [ ] The newer versions: `modern/build.py` for every version in `scripts/versions/versions.json`. Four at a time are fine.
+- [ ] `python -m pytest scripts/tests`. With `JAVA_HOME`, `ASM_JARS` and `ATW_MC_CACHE` set, fewer tests are skipped.
+
+## 3. The Windows package
+
+Start from a copy of the last clean package, never from one somebody plays with.
+
+- [ ] Copy in the two programs, `java/agents/ATWLunarEnable.jar`, 1.8.9's mods, `branding/`, and `docs/WINDOWS.md` as `README.md`.
+- [ ] `python scripts/clean_package.py PACKAGE` takes out everything personal.
+- [ ] `python scripts/patch_lunar_branding.py PACKAGE/data/home/.lunarclient/offline/multiver` changes Lunar's names and pictures in 1.8.9's jar.
+- [ ] `scripts/versions/server.py FOLDER --mods DIR --packs DIR` fills the server's folder. Then `scripts/versions/package.py PACKAGE ... --server ADDRESS` writes the lists of versions.
+- [ ] Record the starts: play a copy as `scripts/versions/starts.py` describes, twice, once into a world, and let `starts.py COPY PACKAGE` take the caches over. Skipping this makes the first start slow.
+
+## 4. Linux and Mac
+
+Both are made from the finished Windows package: [LINUX_BUILD.md](LINUX_BUILD.md), [MAC_BUILD.md](MAC_BUILD.md). A class cache of 1.8.9 only fits the system it was recorded on, so each has its own.
+
+Pack a Mac ZIP on the Mac with `ditto`, and never again elsewhere: links, rights and signatures get lost. In the private releases a Mac build is never "Latest" (`--latest=false`), because
+that place is Windows'.
+
+## 5. Try it
+
+On each system, with a package that was really downloaded and an empty list of servers:
+
+- [ ] LAUNCH starts 1.8.9 and one newer version up to the menu, then into a world.
+- [ ] The Mods, Packs, Skin and Settings pages open, and the HUD editor.
+- [ ] An older launcher finds the update, exchanges itself and starts again.
+
+## 6. Publish
+
+- [ ] `scripts/versions/small.py` for each system. It writes `latest.json`, the list of files and the setup scripts. Films are only in the one for Windows.
+- [ ] Upload the server's folder. From here on people get it.
+- [ ] Install it once with the pasted line on each system.
+- [ ] Push the source to `main`.
+- [ ] Copies people play with are brought up to date with `scripts/update_copy.py NEW COPY --backup FOLDER`. It leaves everything of the player alone.

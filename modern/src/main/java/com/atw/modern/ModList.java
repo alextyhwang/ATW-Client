@@ -156,7 +156,7 @@ public final class ModList {
                         () -> Atw.minimap.zoomLevel(false), v -> Atw.minimap.zoomLevel(false, v))
                 .choice("Big map zoom", "How far the big map reaches.", List.of("Closest", "Close", "Normal", "Far", "Farthest"),
                         () -> Atw.minimap.zoomLevel(true), v -> Atw.minimap.zoomLevel(true, v))
-                .press("Move the map", "Move it", "", com.atw.modern.link.Bridge::openLunar)
+                .press("Move the map", "Move it", "", com.atw.modern.menu.Menus::arrange)
                 .key("Big map", () -> c.keyBigMap, v -> c.keyBigMap = v)
                 .key("Pointer on the big map", () -> c.keyMapPointer, v -> c.keyMapPointer = v)
                 .key("Zoom in", () -> c.keyZoomIn, v -> c.keyZoomIn = v)

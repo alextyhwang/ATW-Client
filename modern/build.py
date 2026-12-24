@@ -21,7 +21,7 @@ SHARED = [LEVELHEAD / "com/atw/levelhead" / n for n in (
     "data/BedwarsFetchResult.java", "data/BedwarsStatFormatter.java", "data/HypixelBedwarsProvider.java")] + [REBRAND / n for n in (
     "connect/Attempt.java", "connect/Pulse.java",
     "hook/LunarNames.java", "look/Account.java", "look/Body.java", "look/Look.java", "look/LookException.java", "look/Problem.java", "look/Profile.java", "look/ProfileApi.java",
-    "look/IncludedSkins.java", "look/RecentSkins.java", "look/SkinImage.java", "look/SkinList.java", "skin/Columns.java", "skin/HudMenu.java", "skin/Icon.java", "skin/LauncherLink.java", "skin/LookPage.java", "skin/ModAbout.java", "skin/ModCard.java", "skin/Crown.java", "skin/QuitBox.java", "skin/ModSections.java", "skin/ModSide.java", "skin/PackLink.java", "skin/PackLooks.java", "skin/PackSide.java", "skin/PacksPage.java", "skin/Page.java", "skin/Pictures.java", "skin/Reveal.java",
+    "look/IncludedSkins.java", "look/RecentSkins.java", "look/SkinImage.java", "look/SkinList.java", "skin/Columns.java", "skin/HudMenu.java", "skin/Icon.java", "skin/LauncherLink.java", "skin/LookPage.java", "skin/ModAbout.java", "skin/ModCard.java", "skin/Crown.java", "skin/QuitBox.java", "skin/ProfileKeys.java", "skin/ModSections.java", "skin/ModSide.java", "skin/PackLink.java", "skin/PackLooks.java", "skin/PackSide.java", "skin/PacksPage.java", "skin/Page.java", "skin/Pictures.java", "skin/Reveal.java",
     "skin/GuiScale.java", "skin/Scroll.java", "skin/ShaderEngine.java", "skin/ShaderLink.java", "skin/ShaderPictures.java", "skin/ShaderPreview.java",
     "skin/Shaders.java", "skin/ShadersPage.java", "skin/ShaderTry.java", "skin/SettingsSide.java", "skin/Surface.java", "skin/TextBox.java", "skin/TextLine.java", "skin/Theme.java", "skin/Type.java", "skin/Version.java", "skin/Wheel.java", "skin/Wordmark.java")] + sorted((OVERLAY / "java/com/atw/optimalzone/map").glob("*.java"))
 # Needed to compile our copy of Mod Menu's API, but only Mod Menu itself brings it to the game.
@@ -106,8 +106,8 @@ def look(out):
 
 
 # The sizes of the logo pictures in Lunar's jars, and of the seasonal ones, which stay empty. The packager stops at a new one.
-LOGOS = [(16, 16), (22, 22), (24, 24), (32, 32), (63, 40), (64, 59), (64, 64), (100, 100), (128, 117), (215, 33), (216, 33), (256, 256), (300, 60), (390, 60), (430, 66), (440, 88)]
-HATS = [(64, 59), (128, 117), (256, 234)]
+LOGOS = [(16, 16), (22, 22), (24, 24), (32, 32), (63, 40), (64, 59), (64, 64), (100, 100), (128, 117), (215, 33), (216, 33), (256, 256), (300, 60), (360, 60), (390, 60), (430, 66), (440, 88), (1280, 360)]
+HATS = [(60, 82), (64, 59), (128, 117), (256, 234)]
 
 
 def brand():

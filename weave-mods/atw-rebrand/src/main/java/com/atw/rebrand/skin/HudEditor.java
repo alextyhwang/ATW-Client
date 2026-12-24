@@ -31,30 +31,26 @@ public final class HudEditor {
 
     /** The one way in for the main menu, its key and the game menu. In the game, Lunar opens the editor itself. */
     static boolean open() {
-        if (LunarButtons.failed()) return false;
         asking = true;
         menu = Minecraft.getMinecraft().currentScreen;
         try { ModsWindow.openEditor(); }
-        catch (RuntimeException | LinkageError error) { return LunarButtons.fail(error); }
+        catch (RuntimeException | LinkageError error) { Safe.now(error); }
         finally { asking = false; menu = null; }
         return true;
     }
 
     /** In a world, over the game itself: leaving goes back to the game. */
     static void openInGame() {
-        if (LunarButtons.failed()) return;
         asking = true;
         menu = null;
         Minecraft.getMinecraft().currentScreen = null;
         try { ModsWindow.openEditor(); }
-        catch (RuntimeException | LinkageError error) { LunarButtons.fail(error); }
+        catch (RuntimeException | LinkageError error) { Safe.caught(error); }
         finally { asking = false; }
-        // Without the editor Minecraft's own menu is better than nothing.
-        if (Minecraft.getMinecraft().currentScreen == null) Minecraft.getMinecraft().displayGuiScreen(new net.minecraft.client.gui.GuiIngameMenu());
+        if (Minecraft.getMinecraft().currentScreen == null) Safe.open();
     }
 
     public static void layout(Object screen) {
-        if (LunarButtons.failed()) return;
         try {
             GuiScreen shown = Minecraft.getMinecraft().currentScreen;
             if (screen != current) {
@@ -65,6 +61,7 @@ public final class HudEditor {
                 openedBy = Keyboard.getEventNanoseconds();
             }
             asked = 0;
+            Safe.test("editor");
             for (String name : new String[]{HUD_EMOTES, HUD_HELP, HUD_REPORT}) Lunar.hide(Lunar.get(screen, name));
             Paint.measure();
             Object bar = Lunar.get(screen, HUD_COSMETICS);
@@ -74,7 +71,8 @@ public final class HudEditor {
             place(screen, Lunar.get(screen, HUD_MODS), middle[0], middle[1], middle[2], middle[3], () -> middle(screen));
             place(screen, bar, LEFT, 708, BAR, 78, () -> bar(screen));
         } catch (RuntimeException | LinkageError error) {
-            LunarButtons.fail(error);
+            // Lunar's logo and buttons would stay in the middle.
+            Safe.now(error);
         }
     }
 
@@ -82,6 +80,8 @@ public final class HudEditor {
         float unit = Paint.windowHeight() / Lunar.<Float>call(screen, MENU_HEIGHT);
         Lunar.bounds(button, Paint.x(x) / unit, Paint.y(y) / unit, width * Paint.s / unit, height * Paint.s / unit);
         LunarButtons.paint(button, (left, top, wide, tall, hovered) -> painter.run());
+        // Lunar's own words for the button that is ours now.
+        Lunar.tooltip(button, null);
         Lunar.onClick(button, (left, top, pressed) -> {
             // Pressing anywhere on the screen starts a selection box; not here.
             Lunar.set(screen, HUD_X, 0f);
@@ -144,27 +144,26 @@ public final class HudEditor {
 
     /** Escape on any Lunar screen. True when it led one step back instead of closing everything. */
     public static boolean escape(Object shown) {
-        if (LunarButtons.failed()) return false;
         try {
             if (shown == view) { leave(); return true; }
             return ModsWindow.escape(shown);
         } catch (RuntimeException | LinkageError error) {
-            return LunarButtons.fail(error);
+            Safe.caught(error);
+            return false;
         }
     }
 
     /** The menu key closes what it opened. Not with the very press that opened it, and not as part of Ctrl+Z. */
     public static void key(Object screen, Object key) {
-        if (LunarButtons.failed() || screen != current || key == null || Keyboard.isRepeatEvent() || Keyboard.getEventNanoseconds() == openedBy || GuiScreen.isCtrlKeyDown()) return;
+        if (screen != current || key == null || Keyboard.isRepeatEvent() || Keyboard.getEventNanoseconds() == openedBy || GuiScreen.isCtrlKeyDown()) return;
         try { if (key.toString().equals(ModsWindow.menuKey())) { leave(); ModsWindow.closedByKey(); } }
-        catch (RuntimeException | LinkageError error) { LunarButtons.fail(error); }
+        catch (RuntimeException | LinkageError error) { Safe.caught(error); }
     }
 
     /** Lunar saves after a drag, but not after arrow keys, scaling or Ctrl+Z. Runs however the editor closes. */
     public static void closed(Object screen) {
-        if (LunarButtons.failed()) return;
         try { save(screen); }
-        catch (RuntimeException | LinkageError error) { LunarButtons.fail(error); }
+        catch (RuntimeException | LinkageError error) { Safe.caught(error); }
     }
 
     private static void save(Object screen) { Lunar.call(Lunar.call(ModsWindow.client(screen), CLIENT_MODS), SAVE); }
@@ -183,7 +182,6 @@ public final class HudEditor {
 
     /** Replaces the border Lunar draws around the whole screen. */
     public static boolean grid() {
-        if (LunarButtons.failed()) return false;
         // Below the grid and the buttons. Before the design's own drawing begins, because it changes more than colors.
         if (current != null) for (AtwMod.Piece piece : ours()) piece.draw();
         Paint.open();
@@ -253,7 +251,7 @@ public final class HudEditor {
     }
 
     /** Replaces the logo in the middle. */
-    public static boolean title() { return !LunarButtons.failed(); }
+    public static boolean title() { return true; }
 
     public static void fill(Object matrix, float x, float y, float width, float height, int color) {
         float unit = Paint.open();

@@ -181,7 +181,7 @@ final class ModsPage {
         Page.area(201, ModsWindow.TOP, room + 46, ModsWindow.BAR, button -> search.focus(true));
         if (search.text().isEmpty() && !search.focused()) Page.line(ModSections.HINT, ModsWindow.LEFT + ModsWindow.INSET + 34, ModsWindow.MIDDLE, 21, 0xFFACACB7);
         else search.draw(ModsWindow.LEFT + ModsWindow.INSET + 34, Page.top(ModsWindow.MIDDLE, 21), room, 21, false);
-        Page.icon(Icon.MOVE, 1196, ModsWindow.MIDDLE - 21, 42, 20, "Move what is on your screen", button -> { Sounds.play("click"); com.atw.modern.link.Bridge.openLunar(); });
+        if (com.atw.modern.menu.Menus.canArrange()) Page.icon(Icon.MOVE, 1196, ModsWindow.MIDDLE - 21, 42, 20, "Move what is on your screen", button -> { Sounds.play("click"); com.atw.modern.menu.Menus.arrange(); });
 
         String wanted = search.text().trim().toLowerCase(Locale.ROOT);
         List<Card> shown = new ArrayList<>();
@@ -200,8 +200,8 @@ final class ModsPage {
                 y += ModSections.HEADING;
             }
             for (int n = 0; n < part.cards().size(); n++) {
-                float top = y + STEP * (n / 3);
-                if (top <= ModsWindow.END && top + HEIGHT + 4 >= ModsWindow.LIST) card(part.cards().get(n), ModsWindow.LEFT + 355 * (n % 3), top);
+                float top = y + STEP * (n / ModCard.columns());
+                if (top <= ModsWindow.END && top + HEIGHT + 4 >= ModsWindow.LIST) card(part.cards().get(n), ModsWindow.LEFT + (ModCard.width() + ModCard.GAP) * (n % ModCard.columns()), top);
             }
         }
         Page.unclip();
@@ -213,8 +213,8 @@ final class ModsPage {
     }
 
     private static void card(Card card, float x, float y) {
-        boolean inside = Page.over(x, y, ModCard.WIDTH, HEIGHT), on = card.on();
-        Page.area(x, y, ModCard.WIDTH, HEIGHT, button -> {
+        boolean inside = Page.over(x, y, ModCard.width(), HEIGHT), on = card.on();
+        Page.area(x, y, ModCard.width(), HEIGHT, button -> {
             Sounds.play("click");
             if (card.switchable() && ModCard.overSwitch(x, y, HEIGHT, false)) card.turn(!on);
             else card.open();

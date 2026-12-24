@@ -13,7 +13,8 @@ namespace Scenes {
 
 enum class Kind {
     Home,       // sharp
-    Loading     // soft and dark, behind the loading bar
+    Loading,    // soft and dark, behind the loading bar
+    Cover       // what the launcher shows: where the flight of a version begins (launch/film.h), so that its end is a surprise. Else Home
 };
 
 // The files of a version without their endings, such as ".../branding/scenes/1.21.4": those of its own update, else of

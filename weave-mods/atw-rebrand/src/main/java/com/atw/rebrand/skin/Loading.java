@@ -15,6 +15,7 @@ public final class Loading {
     /** Lunar has already set up a matrix in real pixels. False leaves its own bar. */
     public static boolean draw(Object loader) {
         try {
+            Safe.test("loading");
             Paint.open();
             try {
                 float s = Paint.s, base = Show.base();
@@ -35,24 +36,27 @@ public final class Loading {
             } finally { Paint.close(); }
             return true;
         } catch (RuntimeException | LinkageError error) {
-            return LunarButtons.fail(error);
+            Safe.loading(done);
+            return Safe.caught(error);
         }
     }
 
     /** Words and the recessed track, without the bar. Also drawn while they fade into the main menu. */
     static void track() {
         String percent = Math.round(done * 100) + "%";
-        float s = Paint.s, x = Paint.x(430), y = Paint.y(433.8f), size = Type.loading(21 * s);
-        Type.draw(text, size, x, y, 0xFFFFFFFF, 3 * s, 0xCC171721);
-        Type.draw(percent, size, x + 580 * s - Type.width(percent, size), y, 0xFFFFFFFF, 3 * s, 0xCC171721);
+        float s = Paint.s, x = Paint.x(430), size = Type.loading(s), y = Math.round(Paint.y(449.5f)) - size * 0.75f, end = x + 580 * s - Type.width(percent, size);
+        Type.draw(text, size, x, y, 0xFFFFFFFF, 3 * s, Surface.DROP);
+        // Letters are never too small to read, so a tiny window may have no room for both.
+        if (end >= x + Type.width(text, size) + size) Type.draw(percent, size, end, y, 0xFFFFFFFF, 3 * s, Surface.DROP);
         Paint.begin();
         Paint.rect(x, Paint.y(471), 580 * s, 28 * s, 0x20FFFFFF);
         Paint.rect(x, Paint.y(469), 580 * s, 28 * s, 0xFF121216);
         Paint.end();
     }
 
+    /** Where the main menu then has its own, in the same letters. */
     static void footer() {
-        MainMenu.footer("Minecraft 1.8.9", MainMenu.corner(32), MainMenu.bottom(752.5f), Type.loading(20 * Paint.s), 0xFFF0F0F4);
+        Paint.at(MainMenu.SIZE, () -> MainMenu.footer("Minecraft 1.8.9", MainMenu.corner(32), MainMenu.bottom(757), Type.of(Type.ROW), Surface.TEXT));
     }
 
     private static String message(Object loader) {

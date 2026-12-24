@@ -40,7 +40,11 @@ public final class LunarMenuHook extends Hook {
                 : node.name.equals(LOGO) || node.name.equals(HEADER) ? mark(node)
                 : node.name.equals(MAIN_MENU) && mainMenu(node);
         if (changed) cfg.computeFrames();
-        else ATWRebrand.log("Menu style skipped an unfamiliar class.");
+        else {
+            ATWRebrand.log("Menu style skipped an unfamiliar class: " + node.name);
+            // One of the menus would then be Lunar's, so Gate opens the plain one.
+            if (java.util.Set.of(MAIN_MENU, MENU_BASE, HUD_SCREEN, WINDOW, TEXT_BUTTON, ICON_BUTTON).contains(node.name)) System.setProperty("atw.unfamiliar", node.name);
+        }
     }
 
     private static boolean textButton(ClassNode node) {

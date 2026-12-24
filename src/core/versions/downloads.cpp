@@ -11,7 +11,7 @@
 #include "core/versions/versionfiles.h"
 
 namespace {
-// Measured in docs/VERSIONS.md. HTTP/2 puts many files on one connection, and a few connections use a fast line fully.
+// Measured in docs/DOWNLOADS.md. HTTP/2 puts many files on one connection, and a few connections use a fast line fully.
 constexpr int kNetworks = 8, kLargeAtOnce = 6, kAtOnce = 160;
 constexpr int kTries = 4;
 // Asked for again: one file without a byte for this long, while others arrive, and all of them after a shorter silence.

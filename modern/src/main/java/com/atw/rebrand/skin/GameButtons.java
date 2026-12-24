@@ -32,12 +32,13 @@ public final class GameButtons {
     private static final int NOTHING = 0, CONTROLS = 1, ALL = 2;
     private static final Map<Class<?>, Integer> KINDS = new HashMap<>();
     private static boolean failed = Menus.plain();
+    private static final java.util.Set<Class<?>> TOLD = new java.util.HashSet<>();
 
     private GameButtons() {}
 
     private static boolean fail(Throwable error) {
-        if (!failed) Atw.log("Minecraft's screens keep their own look: " + error);
-        failed = true;
+        // Minecraft draws this one itself; the next is tried again.
+        if (TOLD.add(error.getClass())) Atw.log("A control of Minecraft's was left to it: " + error);
         return false;
     }
 
@@ -82,7 +83,10 @@ public final class GameButtons {
             drawn = canvas.frame();
             return true;
         } catch (RuntimeException | LinkageError error) {
-            return fail(error);
+            fail(error);
+            // Behind Minecraft's screens would be a panorama, which is Lunar's.
+            com.atw.modern.menu.Safe.ground(canvas);
+            return true;
         }
     }
 

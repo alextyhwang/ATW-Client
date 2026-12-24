@@ -1,6 +1,7 @@
 // The launcher's own window without a screen, clicked through: what the setup offers, and the launcher that hides for the game.
-//   setup_test packs|played|line|fast|hide|crash|open|settings|mods|tiles [OUT]
+//   setup_test packs|played|line|fast|hide|crash|open|settings|mods|tiles|looks [OUT]
 #include <QAbstractButton>
+#include <QBuffer>
 #include <QApplication>
 #include <QElapsedTimer>
 #include <QKeyEvent>
@@ -20,6 +21,8 @@
 #include "config/config.h"
 #include "gui/mainwindow.h"
 #include "gui/mods/modabout.h"
+#include "gui/pages/packlist.h"
+#include "gui/pages/packpreview.h"
 #include "gui/style/atwtheme.h"
 #include "gui/widgets/launchbutton.h"
 #include "core/look/lookclient.h"
@@ -305,6 +308,98 @@ static void open() {
     CHECK(until([]() { return QFile::exists(Package::path("data/tmp/launch-show/quit")); }));
     rest(800);
     CHECK(window.isVisible());
+}
+
+// The Packs tab: a pack is shown above the list all the time. OUT gets pictures, of the packs in ATW_PACKS_FROM too.
+static void looks(const QString& out) {
+    ready();
+    const auto tile = [](int seed) {
+        QImage image(16, 16, QImage::Format_ARGB32);
+        for (int i = 0; i < 256; ++i)
+            image.setPixelColor(i % 16, i / 16, QColor(i % 16 * 16, seed * 37 % 256, i / 16 * 16));
+        QByteArray bytes;
+        QBuffer buffer(&bytes);
+        image.save(&buffer, "png");
+        return bytes;
+    };
+    const QString game = QDir::fromNativeSeparators(FS::getMinecraftDirectory()).mid(Package::path(QString()).size()) + QLatin1Char('/'), packs = game + "resourcepacks/";
+    for (const char* name : {"Blocks", "Over"})
+        Package::put(packs + name + "/pack.mcmeta", "{\"pack\":{\"pack_format\":1,\"description\":\"Words of its own\"}}");
+    for (int i = 0; i < 60; ++i) {
+        const QString name = QString::number(i);
+        Package::put(packs + "Blocks/assets/minecraft/textures/blocks/b" + name + ".png", tile(i));
+        Package::put(packs + "Blocks/assets/minecraft/textures/items/i" + name + ".png", tile(i + 60));
+        Package::put(packs + "Over/assets/minecraft/mcpatcher/cit/i" + name + ".png", tile(i + 120));
+        Package::put(packs + "Over/assets/minecraft/mcpatcher/cit/i" + name + ".properties", "items=stick\nnbt.ExtraAttributes.id=THING_" + name.toLatin1());
+    }
+    const QString from = qEnvironmentVariable("ATW_PACKS_FROM");
+    for (const QString& name : from.isEmpty() ? QStringList() : QDir(from).entryList({"*.zip"}, QDir::Files))
+        QFile::copy(from + '/' + name, Package::path(packs) + name);
+    Package::put(game + "options.txt", "resourcePacks:[\"Blocks\"]\nincompatibleResourcePacks:[]\n");
+    Package::put("config/settings.json", "{\"version\": \"1.8.9\"}");
+    MainWindow window;
+    window.show();
+    window.resize(608, 785);
+    window.findChild<QTabBar*>("mainTabBar")->setCurrentIndex(2);
+    PackPreview* preview = window.findChild<PackPreview*>();
+    PackList* list = window.findChild<PackList*>();
+    CHECK(preview && list);
+    if (!preview || !list)
+        return;
+    const auto rowOf = [&](const QString& name) {
+        for (int i = 0; i < list->model()->rowCount(); ++i)
+            if (list->model()->index(i, 0).data().toString().startsWith(name + ","))
+                return list->model()->index(i, 0);
+        return QModelIndex();
+    };
+    const auto press = [&](const QString& name, int fromRight) {
+        const QRect row = list->visualRect(rowOf(name));
+        const QPointF at(fromRight ? row.right() - fromRight : row.left() + 80, row.center().y());
+        for (const QEvent::Type type : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+            QMouseEvent event(type, at, list->viewport()->mapToGlobal(at), Qt::LeftButton, type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton, Qt::NoModifier);
+            QApplication::sendEvent(list->viewport(), &event);
+        }
+    };
+    const auto picture = [&](const QString& name) {
+        if (out.isEmpty())
+            return;
+        rest(600);
+        QImage image(window.size() * window.devicePixelRatioF(), QImage::Format_RGB32);
+        image.setDevicePixelRatio(window.devicePixelRatioF());
+        image.fill(QColor(0x1a, 0x1c, 0x22));
+        QPainter painter(&image);
+        window.render(&painter);
+        painter.end();
+        image.save(out + "/looks-" + name + ".png");
+    };
+    // Nothing chosen: the pack in use.
+    CHECK(until([&]() { return preview->name() == "Blocks" && preview->ready() && rowOf("Over").isValid(); }));
+    picture("first");
+    press("Over", 0);
+    CHECK(preview->name() == "Over" && until([&]() { return preview->ready(); }));
+    picture("overlay");
+    // It goes above the other one, and stays the one that is shown.
+    press("Over", 30);
+    CHECK(until([&]() { return PackSelection::read(Package::path(game)).packs == QStringList({"Blocks", "Over"}); }));
+    CHECK(preview->name() == "Over");
+    picture("used");
+    QLineEdit* search = nullptr;
+    for (QLineEdit* each : window.findChildren<QLineEdit*>())
+        if (each->accessibleName() == "Search packs")
+            search = each;
+    CHECK(search);
+    search->setText("nothing like it");
+    CHECK(preview->isVisible() && !preview->name().isEmpty());
+    search->clear();
+    if (!from.isEmpty())
+        for (int i = 0, shown = 0; i < list->model()->rowCount() && shown < 12; ++i) {
+            const QModelIndex index = list->model()->index(i, 0);
+            if (!(index.flags() & Qt::ItemIsEnabled))
+                continue;
+            list->setCurrentIndex(index);
+            until([&]() { return preview->ready(); });
+            picture(QString::number(shown++));
+        }
 }
 
 static const char* const kWeave = "data/home/.weave/mods/";
@@ -620,6 +715,8 @@ int main(int argc, char* argv[]) {
         open();
     else if (part == QLatin1String("mods"))
         mods(QString::fromLocal8Bit(argc > 2 ? argv[2] : ""));
+    else if (part == QLatin1String("looks"))
+        looks(QString::fromLocal8Bit(argc > 2 ? argv[2] : ""));
     else if (part == QLatin1String("settings"))
         settings();
     else if (part == QLatin1String("tiles"))

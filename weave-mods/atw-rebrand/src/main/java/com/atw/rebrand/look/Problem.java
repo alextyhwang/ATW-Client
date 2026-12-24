@@ -2,7 +2,7 @@ package com.atw.rebrand.look;
 
 /** Everything that can go wrong, in the words the page shows. Server text is never repeated. */
 public enum Problem {
-    SIGNED_OUT("You are not signed in. Sign in from the launcher to change your look."),
+    SIGNED_OUT("You are not signed in."),
     EXPIRED("Minecraft did not accept your sign-in. Close the game and start it again from the launcher."),
     OFFLINE("Minecraft's servers could not be reached. Check your internet connection."),
     RATE_LIMITED("Too many changes in a short time."),

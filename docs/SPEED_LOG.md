@@ -1,13 +1,15 @@
 # Speed log
 
-What was tried to make ATW Client start and run faster, what it brought, and what was dropped. One change at a time: measure, change, measure again,
-keep it only when it helps and nothing gets worse. Newest first. How the kept parts work is in [VERSIONS.md](VERSIONS.md) and
-[ATW_RENDER_BOOST.md](../ATW_RENDER_BOOST.md).
+What was tried to make ATW Client start and run faster, what it brought, and what was dropped. Read it before you try something. How the kept parts work is in
+[FAST_START.md](FAST_START.md) and [PERFORMANCE.md](PERFORMANCE.md), which also say how to measure.
 
-Times of the newer versions until the entry about "until the menu can be seen" stop at Lunar's own "started", one to two seconds before that.
+**Add yours**: one change at a time, measured in turns with the old way, one row at the top of its table, with the date. Keep a change only when it helps and nothing
+gets worse. A row that says "no" is worth as much as one that says "yes".
 
-Computers: **A** is a fast Windows PC with an NVIDIA card. **B** is a weak Linux laptop (i5-1135G7, Iris Xe, 16 GB), the one that counts most.
-**C** is a MacBook Pro (M3 Pro). Tests are in singleplayer or against a server on the same computer, never on somebody else's server.
+Computers: **A** is a fast Windows PC with an NVIDIA card. **B** is a weak Linux laptop (i5-1135G7, Iris Xe, 16 GB), the one that counts most. **C** is a MacBook Pro
+(M3 Pro). Tests are in singleplayer or against a server on the same computer, never on somebody else's server. Rows without a date are from December 24, 2026; single
+runs are in [the archive](archive/SPEED_LOG_2026-12-24.md). Seconds are medians from the click, until the menu can be seen unless a row says "started", Lunar's own
+word one to two seconds earlier.
 
 | Date | Change | Before | After | Kept |
 |---|---|---|---|---|
@@ -38,3 +40,57 @@ Computers: **A** is a fast Windows PC with an NVIDIA card. **B** is a weak Linux
 | Dec 24 | 26.4.1: the class cache is made right after the download, before the first start | first start A 30 to 50 s, B 50 s | A 12.3 s, B 16 s | yes |
 | Dec 24 | The same with all cores loading classes | B 44 s for the preparation | B 49 s with one thread | one thread: with several, one of four runs locked itself up |
 | Dec 24 | 1.8.9's jars in the order its shipped cache was made with (wrong in 1.0.0) | first start A 26 s | A 12.7 s | yes |
+## Open
+
+| Change | What is known |
+|---|---|
+| 1.8.9: skip neighbors already visited in the search for the ground in view (`ATW_FAST_TERRAIN=1`, off). That search is 24 to 40 % of the game's thread | one pair on B, flying 160 to 119 FPS, 40 players 89 to 52, but other programs ran. Not valid |
+| Java on Linux: compiler threads at a lower priority (`-XX:ThreadPriorityPolicy=1 -XX:CompilerThreadPriority=6`), transparent huge pages (`-XX:+UseTransparentHugePages`). Both work without root in Java 17, 21 and 25 | not measured. In 26.4.1 the three compiler threads take three times as much as the one that draws, while new land comes |
+| Versions other than 26.4.1: lists for preparations with the classes that come after the menu (below) | not measured. All lists have to be made again for each release |
+
+## Starts of the newer versions
+
+| Change | Before | After | Kept |
+|---|---|---|---|
+| Loading picture that opens at its place and always answers (`LaunchShow`, `StartWords`, `Steps`; 1.8.9: `Answers`). For smoothness | C 26.4.1 11.1 and 8.5 s, 1.8.9 12.4 and 9.5 s | 8.5 s; 11.8 s, after 14.9 s with a new mod jar | yes. One or two starts each |
+| Classes that come after the menu are noted (`atw-late.txt`) and go into the lists for preparations; 2,847 more names on 26.4.1 | B: 0.8 s without a picture right after the menu, preparation 82 s | none, preparation 105 s | yes |
+| First picture of the loading screen begun when the window opens; Lunar's title screen does without its small world and player (`Patch.later`, `Patch.ageless`) | A 1.21.11 12.9 s, 26.4.1 7.3 s | 11.0 s, 6.7 s | yes |
+| Without Lunar's check of its own lists of items and enchantments (`Patch.unchecked`). It sets up all of world generation, and where the game starts it finds nothing | A, the game's thread: 1.21.11 0.21 s, 26.4.1 0.38 s | 0.01 s, 0.05 s | yes |
+| 26.4.1: loading screen painted by a thread of its own (`FirstFrames`) | A 8.3 s | 7.5 s | yes |
+| 26.4.1: test crash report on another thread, no clearing of memory for a 10 MB reserve, window surface made once (`Early`) | A 10.1 s | 8.5 s | yes |
+| 26.4.1: 150 classes of the menu that the list lacked. The first missing one makes Lunar set up its whole renaming | A, from "started" to the menu: 1.6 s | 0.7 s | yes |
+| 26.4.1: class cache made right after the download | first start, "started": A 30 to 50 s, B 50 s | A 12.3 s, B 16 s | yes |
+| The same with all cores loading classes | B, the preparation: 49 s with one thread | 44 s | no: one of four runs locked itself up |
+
+## Starts of 1.8.9
+
+| Change | Before | After | Kept |
+|---|---|---|---|
+| The class store goes on learning while the game runs (`Classic.keep`). A class that only a world needs made Lunar set up its renaming on the thread that draws, in every session anew | B: up to 1.8 s without a picture in each session | none from the third session on | yes. One series |
+| The fast reader for pictures (`TextureReadHook`) with every graphics driver. Same pixels in 1,040 random pictures | B 19.6 s; with another program at work 34.2 s | 15.3 s; 30.3 s | yes |
+| Full copies on the Mac and Linux: a class cache recorded on the same system. The one from Windows is never looked at there | first start: C 27.5 s, B 50.9 s | C 11.8 s, B 26.6 s | yes |
+| Another thread draws letters and our title early | A 8.4 s | 11.0 s: Java's own window system starts before the game's. The title alone: 8.5 s | no |
+| LWJGL waits 60 ms instead of 500 for Windows to ask for the icon, twice per start (`IconHook`); emotes and all classes of our mods stored by the preparation. On a hidden desktop nobody ever asks, so on a real one the icon may gain less | A 10.6 s | 9.1 s | yes |
+| Class cache unpacked on several threads, its files summed up by their lists | A 10.9 s | 10.0 s | yes |
+| Azul's Java 17 (small download) instead of GraalVM (full package) | A 12.0 s | 12.6 s | the same within the noise. Azul uses half the processor time |
+| Helper threads load the classes of the last start ahead | A 9.7 s | 9.7 s | no: started before Weave was ready it left our changes out |
+| Caches made after the download too; the preparation waits until Lunar has written its own | first start: A 22.9 s | 13.9 s | yes |
+| Jars in the order the shipped cache was made with | first start: A 26 s | 12.7 s | yes |
+
+## While playing
+
+| Change | Before | After | Kept |
+|---|---|---|---|
+| Up to 1.21.11, which bring no collector of their own: Minecraft's G1 settings | B 1.21.11 flying: 116 FPS, 1% low 29; 40 players 223 | 128 FPS, 31; 221 | yes |
+| 26.x: 4 GB of memory instead of 3 where the computer has 16, with Java's ZGC | B flying: 92 FPS, 1% low 22, 17 frames over 33 ms | 103 FPS, 26, 9 frames; with players the same | yes |
+| 26.x: G1 with Mojang's settings instead of ZGC, 3 GB | the same | 98 FPS, 21, 25 frames; pauses up to 46 ms with players instead of 22 | no |
+| 26.4.1 with 2 GB, as on a computer with 8: G1 instead of ZGC | B flying: 97 FPS, 1% low 26, 14 frames over 33 ms | 96 FPS, 20, 24 frames | no |
+| 26.4.1 without the flush of Lunar's built-in browser in every frame, which looked like 1.7 ms on a hidden desktop | B flying 102 FPS, 40 players 223 | 92, 216 | no. The wait only shows where the screen sets the pace |
+| 1.8.9 on Linux with Intel graphics: Mesa's second OpenGL thread | B turning 141 FPS, 40 players 160 | 142, 159 | no |
+| The same without OptiFine's Render Regions | the same | 135, 157 | no |
+
+## Connecting
+
+| Change | Kept |
+|---|---|
+| Servers whose address is typed as numbers: no question for the name behind it (1 to 5 s) | not tried: Minecraft compares that name with Mojang's list of blocked servers |

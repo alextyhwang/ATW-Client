@@ -309,7 +309,7 @@ QString ShaderFiles::usualRenderer() const {
     if (canChoose(id) && Atw::Core::GameMods::rendererOf(version, dir + QStringLiteral("/mods")))
         return QLatin1String(kMetal);
 #ifdef Q_OS_MACOS
-    // Vulkan goes through MoltenVK there and stutters: its slowest frames took three times as long as with OpenGL (docs/VERSIONS.md).
+    // Vulkan goes through MoltenVK there and stutters: its slowest frames took three times as long as with OpenGL (docs/METAL.md).
     return QString::fromLatin1(kOpenGl);
 #else
     return version.vulkan ? QStringLiteral("vulkan") : QString::fromLatin1(kOpenGl);
