@@ -191,7 +191,17 @@ public final class Classic {
         }
         System.out.println("[ATW] Prepared " + code + " after " + (System.nanoTime() - start) / 1_000_000 + " ms");
         System.out.flush();
-        Runtime.getRuntime().halt(code);
+        // Lunar writes its cache on threads of its own, and a hook of its own waits for them. Ended at once, Java would leave half a file.
+        int end = code;
+        ClassCache.threads("end", 1, () -> {
+            try {
+                Thread.sleep(LONGEST);
+            } catch (InterruptedException never) {
+                return;
+            }
+            Runtime.getRuntime().halt(end);
+        });
+        System.exit(code);
     }
 
     /** Writes what is new once the start is over and nothing more comes. */
