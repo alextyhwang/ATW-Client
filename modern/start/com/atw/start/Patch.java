@@ -151,7 +151,7 @@ public final class Patch implements Opcodes {
 
     static List<Change> lunar() {
         return List.of(
-            new Change("the version line", c -> recipe(c, "Version \u0001") || recipe(c, VERSION) && (says(c, CUT) || says(c, NUMBER)), Patch::version),
+            new Change("the version line", c -> recipe(c, "Version \u0001") || recipe(c, VERSION) && (says(c, CUT) || says(c, NUMBER)) || says(c, CORNER), Patch::version),
             new Change("the middle of the HUD editor", c -> says(c, "btnCosmetics") && says(c, "addModsToRegion"), Patch::middle),
             new Change("the name in the HUD editor", c -> says(c, "btnCosmetics") && says(c, "addModsToRegion"), Patch::named),
             new Change("the colors of the HUD editor", c -> paints(c, TEAL) && paints(c, SELECTED) || paints(c, LINE) && paints(c, CHOSEN), Patch::white),
@@ -584,8 +584,24 @@ public final class Patch implements Opcodes {
     /** What the first ATW Client did there: it kept the number of Minecraft, up to the bracket. */
     private static final String CUT = " \\(";
 
-    /** "Version 1.21.11 (v2.23.43-2651)" in the corner of Minecraft's option screens becomes "ATW Client 1.0.2", as in our main menu. */
+    private static final String CORNER = " nothing in the corner";
+
+    /** "Version 1.21.11 (v2.23.43-2651)" and a logo in the corners of Minecraft's own screens, such as the inventory: nothing is there now. The number is in our main menu. */
     private static void version(ClassNode c) {
+        for (MethodNode m : c.methods) if ((m.access & ACC_STATIC) != 0 && m.desc.endsWith(")V") && (joins(m, "Version \u0001") || joins(m, VERSION))) {
+            only(m, CORNER);
+            return;
+        }
+        numbered(c);
+    }
+
+    private static boolean joins(MethodNode m, String recipe) {
+        for (AbstractInsnNode i : m.instructions) if (i instanceof InvokeDynamicInsnNode joined && joined.bsmArgs.length == 1 && recipe.equals(joined.bsmArgs[0])) return true;
+        return false;
+    }
+
+    /** Where the line is a text of its own it becomes "ATW Client 1.0.2". */
+    private static void numbered(ClassNode c) {
         for (MethodNode m : c.methods) {
             LdcInsnNode cut = recipe(c, VERSION) ? ldc(m, CUT) : null;
             if (cut == null) continue;
@@ -1323,7 +1339,7 @@ public final class Patch implements Opcodes {
         if (change.equals("the messages Lunar shows")) return c.methods.stream().anyMatch(Patch::gives);
         if (change.equals("the name in the HUD editor")) return !says(c, "LUNAR");
         if (change.equals("the middle of the HUD editor")) return c.methods.stream().anyMatch(m -> m.name.equals(MIDDLE));
-        return change.equals("the version line") && cut(c) || (change.equals("the servers Lunar adds") || change.equals("the second log file")) && c.methods.stream().anyMatch(Patch::empty);
+        return change.equals("the version line") && (cut(c) || says(c, CORNER)) || (change.equals("the servers Lunar adds") || change.equals("the second log file")) && c.methods.stream().anyMatch(Patch::empty);
     }
 
     static final class SystemError extends IOException {

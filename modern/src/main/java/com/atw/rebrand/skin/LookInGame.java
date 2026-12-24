@@ -27,4 +27,9 @@ final class LookInGame {
     }
 
     static UUID id(String player) { return Faces.id(player); }
+
+    /** The launcher's sign-in over the game. */
+    static void signIn() { com.atw.modern.link.Bridge.addAccount(); }
+
+    static boolean signingIn() { return com.atw.modern.link.Bridge.signingIn(); }
 }

@@ -91,6 +91,8 @@ final class OptionRows {
     static List<Row> own(ModList.Mod from) {
         List<Row> rows = new ArrayList<>();
         for (ModList.Row each : from.rows) {
+            // The mod's own switch is in the bar.
+            if (each.toggle() && each.name.equals(from.name)) continue;
             Row row = new Line();
             row.kind = each.key ? Kind.KEY : each.choices != null ? Kind.CHOICE : each.label != null ? Kind.BUTTON : Kind.SWITCH;
             row.label = each.label;

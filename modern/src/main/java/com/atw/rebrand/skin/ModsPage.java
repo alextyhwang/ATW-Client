@@ -200,8 +200,8 @@ final class ModsPage {
                 y += ModSections.HEADING;
             }
             for (int n = 0; n < part.cards().size(); n++) {
-                float top = y + STEP * (n / 3);
-                if (top <= ModsWindow.END && top + HEIGHT + 4 >= ModsWindow.LIST) card(part.cards().get(n), ModsWindow.LEFT + 355 * (n % 3), top);
+                float top = y + STEP * (n / ModCard.columns());
+                if (top <= ModsWindow.END && top + HEIGHT + 4 >= ModsWindow.LIST) card(part.cards().get(n), ModsWindow.LEFT + (ModCard.width() + ModCard.GAP) * (n % ModCard.columns()), top);
             }
         }
         Page.unclip();
@@ -213,8 +213,8 @@ final class ModsPage {
     }
 
     private static void card(Card card, float x, float y) {
-        boolean inside = Page.over(x, y, ModCard.WIDTH, HEIGHT), on = card.on();
-        Page.area(x, y, ModCard.WIDTH, HEIGHT, button -> {
+        boolean inside = Page.over(x, y, ModCard.width(), HEIGHT), on = card.on();
+        Page.area(x, y, ModCard.width(), HEIGHT, button -> {
             Sounds.play("click");
             if (card.switchable() && ModCard.overSwitch(x, y, HEIGHT, false)) card.turn(!on);
             else card.open();

@@ -52,8 +52,21 @@ def personal(package):
     return sorted({path for path in found if not any(parent in found for parent in path.parents)})
 
 
-def last_server(package):
-    """Options that name the last server, as (file, text without it)."""
+# Minecraft 1.8.9's own keys and mouse, by LWJGL 2's numbers. A new player gets these; who imports a game keeps their own.
+KEYS = {"attack": -100, "use": -99, "forward": 17, "left": 30, "back": 31, "right": 32, "jump": 57, "sneak": 42, "sprint": 29, "drop": 16, "inventory": 18, "chat": 20,
+        "playerlist": 15, "pickItem": -98, "command": 53, "screenshot": 60, "togglePerspective": 63, "fullscreen": 87, **{f"hotbar.{i}": i + 1 for i in range(1, 10)}}
+CONTROLS = {**{f"key_key.{name}": str(code) for name, code in KEYS.items()}, "mouseSensitivity": "0.5"}
+
+
+def controls(line):
+    """One line of options.txt with Minecraft's own value."""
+    name, _, value = line.rstrip(b"\r").partition(b":")
+    own = CONTROLS.get(name.decode("latin-1"))
+    return line if own is None else name + b":" + own.encode() + (b"\r" if line.endswith(b"\r") else b"")
+
+
+def options(package):
+    """Options that name the last server or have a player's keys, as (file, text without them)."""
     for name in ("options.txt", "optionsLC.txt"):
         path = package / GAME / name
         if not path.is_file():
@@ -61,13 +74,15 @@ def last_server(package):
         data = path.read_bytes()
         if name == "options.txt":
             lines = data.split(b"\n")
-            clean = b"\n".join(b"lastServer:" + (b"\r" if line.endswith(b"\r") else b"") if line.startswith(b"lastServer:") else line for line in lines)
+            clean = b"\n".join(b"lastServer:" + (b"\r" if line.endswith(b"\r") else b"") if line.startswith(b"lastServer:") else controls(line) for line in lines)
         else:
             text = data.decode("utf-8", "surrogateescape") if utf8(data) else data.decode("cp1252")
             values = json.loads(text)
             clean = data
-            if values.get("lastServer"):
-                values["lastServer"] = ""
+            # A newer version's keys are words there.
+            own = {name: value for name, value in {"lastServer": "", **CONTROLS}.items() if name in values and values[name] != value and not str(values[name]).startswith("key.")}
+            if own:
+                values.update(own)
                 clean = json.dumps(values, separators=(",", ":")).encode("ascii")
         if clean != data:
             yield path, clean
@@ -96,14 +111,14 @@ def managers(package):
 
 def check(package):
     """In words, what is personal in the package. It names no contents."""
-    return [str(path.relative_to(package)) for path in personal(package)] + [f"{path.relative_to(package)}: last server" for path, _ in last_server(package)] \
+    return [str(path.relative_to(package)) for path in personal(package)] + [f"{path.relative_to(package)}: last server or keys" for path, _ in options(package)] \
         + [f"{path.relative_to(package)}: profiles of a player" for path in managers(package)]
 
 
 def clean(package):
     for path in personal(package):
         shutil.rmtree(path) if path.is_dir() and not path.is_symlink() else path.unlink()
-    for path, data in list(last_server(package)):
+    for path, data in list(options(package)):
         path.write_bytes(data)
     for path in managers(package):
         path.write_text(json.dumps(PROFILES, separators=(",", ":")), "utf-8")

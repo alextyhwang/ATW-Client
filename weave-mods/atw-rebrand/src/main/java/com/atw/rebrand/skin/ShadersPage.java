@@ -148,7 +148,7 @@ public final class ShadersPage {
         Paint.end();
         float right = x + WIDE;
         if (!row.note.isEmpty()) chip(row.note, right -= Page.width(row.note, 16) + 20, y, 0xD91B1B1E, Surface.TEXT);
-        if (row.active) chip("On now", x, y, 0xFF000000 | accent.middle, Surface.ON_ACCENT);
+        if (row.active) chip("In use", x, y, 0xFF000000 | accent.middle, Surface.ON_ACCENT);
         Page.text(Page.fit(row.name, 26, WIDE - 36), x + 18, y + HIGH - (row.line.isEmpty() ? 38 : 60), 26, Surface.LIT);
         if (!row.line.isEmpty()) Page.text(Page.fit(row.line, 17, WIDE - 36), x + 18, y + HIGH - 28, 17, Surface.TEXT);
         if (row.progress >= 0) Page.rect(x, y + HIGH - 6, WIDE * (float) Math.min(1, row.progress), 6, 0xFF000000 | accent.top);
@@ -169,7 +169,7 @@ public final class ShadersPage {
         Page.line(name, LEFT + 20, y + ROW / 2, 20, Surface.TEXT);
         float after = LEFT + 20 + Page.wide(name, 20) + 18, end = RIGHT - 14 - 80 - 20 - (row.active || !Shaders.canTry() ? 0 : 90);
         Page.line(Page.fit(row.line, 17, end - after), after, y + ROW / 2, 17, Surface.QUIET);
-        if (row.active) { Page.text("On now", RIGHT - 14 - Page.width("On now", 17), Page.top(y + ROW / 2, 17), 17, 0xFF000000 | Theme.accent().top); return; }
+        if (row.active) { Page.text("In use", RIGHT - 14 - Page.width("In use", 17), Page.top(y + ROW / 2, 17), 17, 0xFF000000 | Theme.accent().top); return; }
         if (!live) return;
         Page.button("Use", RIGHT - 14 - 80, y + 7, 80, 32, Surface.Size.SMALL, 19, false, key(row), button -> Shaders.LINK.use(row.key));
         if (Shaders.canTry()) Page.button("Try", RIGHT - 14 - 80 - 10 - 80, y + 7, 80, 32, Surface.Size.SMALL, 19, false, KEYS.computeIfAbsent("try" + row.key, ignored -> new Object()), button -> ShaderTry.start(row.key));
