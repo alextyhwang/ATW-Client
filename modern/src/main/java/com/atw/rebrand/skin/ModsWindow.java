@@ -26,6 +26,9 @@ public final class ModsWindow extends AtwScreen {
         this.tab = tab;
     }
 
+    /** Typing searches right away here, without a click on the field, so letters are wanted as long as the window is open. */
+    @Override protected void init() { Mc.typing(this, true); }
+
     static void open(Screen parent, int tab) {
         Minecraft.getMinecraft().refreshSettings();
         ModsPage.reset();

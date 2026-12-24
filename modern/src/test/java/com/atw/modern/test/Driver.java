@@ -371,7 +371,17 @@ public final class Driver implements Runnable {
             case "esc": Mc.press(com.atw.modern.game.Keys.toGame(256)); break;
             case "window": say("window " + com.atw.modern.old.Display.getWidth() + "x" + com.atw.modern.old.Display.getHeight() + " gui " + com.atw.modern.game.Canvas.scale()); break;
             case "wheel": Mc.wheel(Double.parseDouble(with)); break;
-            case "type": for (char letter : with.toCharArray()) Mc.type(letter); break;
+            case "type":
+                //#if MC >= 260300
+                // The system sends letters only while the game listens for them.
+                java.lang.reflect.Field listening = Mc.mc().textInputManager().getClass().getDeclaredField("textInputEnabled");
+                listening.setAccessible(true);
+                if (!listening.getBoolean(Mc.mc().textInputManager())) { say("ERROR type " + with + ": the game does not listen for letters"); break; }
+                Mc.mc().keyboardHandler.textInput(Mc.mc().getWindow().handle(), with);
+                //#else
+                for (char letter : with.toCharArray()) Mc.type(letter);
+                //#endif
+                break;
             case "tap": {
                 // Design pixels from the middle of the window, then through the real click path.
                 String[] w = with.split(" ");
