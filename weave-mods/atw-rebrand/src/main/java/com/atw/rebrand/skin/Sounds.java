@@ -10,7 +10,7 @@ public final class Sounds {
     private Sounds() {}
 
     static void play(String name) {
-        if (!Theme.sounds() || LunarButtons.failed()) return;
+        if (!Theme.sounds()) return;
         ISound sound = "click".equals(name)
                 ? PositionedSoundRecord.create(new ResourceLocation("gui.button.press"), 1)
                 : PositionedSoundRecord.create(new ResourceLocation("atw", name));

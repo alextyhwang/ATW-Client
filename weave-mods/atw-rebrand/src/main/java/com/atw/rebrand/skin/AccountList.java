@@ -114,7 +114,7 @@ public final class AccountList {
 
     static int scrolled(int from, int rows, int count) { return Math.max(0, Math.min(count - MOST, from - rows)); }
 
-    private static boolean ours(Object switcher) { return !broken && !LunarButtons.failed() && owner.get() == switcher; }
+    private static boolean ours(Object switcher) { return !broken && owner.get() == switcher; }
 
     /** Something in Lunar is not as expected: its own list returns, the plate stays. */
     private static void leaveToLunar(Object switcher, Throwable error) {

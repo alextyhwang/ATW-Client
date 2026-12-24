@@ -15,6 +15,7 @@ public final class Loading {
     /** Lunar has already set up a matrix in real pixels. False leaves its own bar. */
     public static boolean draw(Object loader) {
         try {
+            Safe.test("loading");
             Paint.open();
             try {
                 float s = Paint.s, base = Show.base();
@@ -32,7 +33,8 @@ public final class Loading {
             } finally { Paint.close(); }
             return true;
         } catch (RuntimeException | LinkageError error) {
-            return LunarButtons.fail(error);
+            Safe.loading(done);
+            return Safe.caught(error);
         }
     }
 

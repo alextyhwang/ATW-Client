@@ -10,8 +10,6 @@ public final class LunarButtons {
     interface Painter { void paint(float x, float y, float width, float height, boolean hovered); }
 
     private static final Map<Object, Painter> PAINTERS = new WeakHashMap<>();
-    private static boolean failed;
-
     private LunarButtons() {}
 
     /** The component is drawn at the menu size it was laid out with. */
@@ -22,31 +20,34 @@ public final class LunarButtons {
 
     /** True when the component was drawn here and Lunar's own drawing should be skipped. */
     public static boolean custom(Object component, float x, float y, float width, float height, boolean hovered) {
-        Painter painter = failed ? null : PAINTERS.get(component);
+        Painter painter = PAINTERS.get(component);
         if (painter == null) return false;
         try {
+            Safe.test("custom");
             float unit = Paint.open();
             try { painter.paint(x * unit, y * unit, width * unit, height * unit, hovered); }
             finally { Paint.close(); }
             return true;
         } catch (RuntimeException | LinkageError error) {
-            return fail(error);
+            Safe.button(null, x, y, width, height, hovered);
+            return Safe.broken(error);
         }
     }
 
     public static boolean text(Object button, float x, float y, float width, float height, String text,
                                boolean hovered, boolean active, boolean special) {
         if (custom(button, x, y, width, height, hovered)) return true;
-        if (failed || special || text == null) return false;
+        if (special || text == null) return false;
         String label = Surface.sentenceCase(Surface.unspaced(text));
-        if (!Type.canDraw(label)) return false;
         try {
+            if (!Type.canDraw(label)) return false;
             float unit = Paint.open();
             try { labeled(label, x * unit, y * unit, width * unit, height * unit, button, hovered, active); }
             finally { Paint.close(); }
             return true;
         } catch (RuntimeException | LinkageError error) {
-            return fail(error);
+            Safe.button(label, x, y, width, height, hovered);
+            return Safe.caught(error);
         }
     }
 
@@ -64,17 +65,10 @@ public final class LunarButtons {
 
     /** Stands in for Lunar's rounded rectangle where Lunar still draws the contents. */
     public static void panel(Object matrix, float x, float y, float width, float height, float radius, int outer, int inner, int fill) {
-        MenuShapes.surface(x, y, width, height, false, Math.max(0f, Math.min(1f, ((fill >>> 24) - 0x20) / 37f)));
-    }
-
-    static boolean fail(Throwable error) {
-        if (!failed) {
-            failed = true;
-            ATWRebrand.log("Menu style turned off after an error: " + error);
-            for (StackTraceElement line : error.getStackTrace()) if (line.getClassName().startsWith("com.atw")) ATWRebrand.log("  at " + line);
+        try { MenuShapes.surface(x, y, width, height, false, Math.max(0f, Math.min(1f, ((fill >>> 24) - 0x20) / 37f))); }
+        catch (RuntimeException | LinkageError error) {
+            Safe.button(null, x, y, width, height, false);
+            Safe.caught(error);
         }
-        return false;
     }
-
-    static boolean failed() { return failed; }
 }
