@@ -24,6 +24,7 @@
 #include "updater/updatechecker.h"
 #endif
 
+class QFileSystemWatcher;
 class QLabel;
 class QStackedWidget;
 class AccountPlate;
@@ -42,6 +43,10 @@ Q_OBJECT
 public:
     explicit MainWindow(QWidget* parent = nullptr);
     ~MainWindow() override;
+#ifdef ATW_CONFIG_ONLY
+    // Somebody wants to see it: it was started again, or clicked in the Dock. Also while it is hidden for the game.
+    void bringForward();
+#endif
 
 protected:
     void resizeEvent(QResizeEvent* event) override;
@@ -69,6 +74,9 @@ private:
     void setupSettled();
     void pollHandoff();
     void endHandoffTracking();
+    // Out of sight while the game runs, and back when it leaves, stops or asks for something. In front, or below the game's last picture.
+    void hideForGame();
+    void comeBack(bool inFront);
     // What atw-launch does before the game, such as downloading, or why something is missing.
     void tellDoing(bool again = false);
     // Plays the launcher turning into the game over this window.
@@ -112,6 +120,9 @@ private:
     qint64 handoffPid = 0;
     void* handoffHandle = nullptr;   // Windows process handle while tracking
     QTimer* handoffTimer = nullptr;
+    QFileSystemWatcher* signs = nullptr;    // the files of launchshow.h, while this window is away
+    bool away = false;               // hidden for the game
+    bool stays = false;              // brought back while it runs
     LaunchShow* launchShow = nullptr;
     SetupView* setup = nullptr;      // also while it finishes something behind the launcher
     Passage* handover = nullptr;     // from the setup to the launcher

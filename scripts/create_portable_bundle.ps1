@@ -26,6 +26,8 @@ if ($useTargetMemory) { $SettingsPath = Join-Path $BuildDir 'config/settings.jso
 $settings = if (Test-Path -LiteralPath $SettingsPath) {
     Get-Content -LiteralPath $SettingsPath -Raw | ConvertFrom-Json
 } else { [pscustomobject]@{} }
+# Whether the launcher hides while the game runs is the player's choice; without one it does (src/config/config.cpp).
+$settings.PSObject.Properties.Remove('closeOnLaunch')
 if ($useTargetMemory) {
     # Let Config::load choose a heap for the target machine on first launch.
     $settings.PSObject.Properties.Remove('initialMemory')

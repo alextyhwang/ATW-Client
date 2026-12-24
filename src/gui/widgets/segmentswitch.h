@@ -19,6 +19,7 @@ public:
     // Shows a choice without telling anyone.
     void setCurrent(int index);
     int current() const { return chosen; }
+    const QStringList& choices() const { return names; }
     QSize sizeHint() const override;
     QSize minimumSizeHint() const override { return sizeHint(); }
 

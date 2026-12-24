@@ -45,7 +45,7 @@ public:
     bool showGpuReminder;
     bool enableLunarEnable;
 
-    bool closeOnLaunch;
+    bool closeOnLaunch;     // the launcher hides while the game runs
     bool autoLaunchOnOpen;
 
     bool useCustomMinecraftDir;

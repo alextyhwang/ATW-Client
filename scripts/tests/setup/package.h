@@ -7,8 +7,10 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QProcess>
 
 #include "core/packs/packscanner.h"
+#include "util/fs.h"
 
 namespace Package {
 
@@ -28,6 +30,26 @@ inline QJsonObject version(const QString& id, int packFormat, const QStringList&
                                 {"sha512", QString(128, 'a')}, {"size", 1000}});
     return {{"id", id}, {"java", "runtime/java-21"}, {"assetIndex", "1"}, {"natives", "natives"}, {"ui", "1"}, {"registry", ""}, {"mainClass", "Main"}, {"jvm", QJsonArray()},
             {"classPath", QJsonArray{"a.jar"}}, {"externalFiles", QJsonArray()}, {"mods", QJsonArray{"ATW-" + id + ".jar"}}, {"packFormat", packFormat}, {"pin", id}, {"speed", mods}};
+}
+
+// Runs the program again from a folder of its own, so that several parts of a test can run at once: a package is where its program is.
+// Returns -1 there, else what the other one said. The stand-in for the game goes along as atw-launch, so never the real one is started.
+inline int elsewhere(const QString& part) {
+    if (QDir(QCoreApplication::applicationDirPath()).dirName() == part)
+        return -1;
+    const QString folder = path(part), program = folder + '/' + QFileInfo(QCoreApplication::applicationFilePath()).fileName();
+    QDir(folder).removeRecursively();
+    QDir().mkpath(folder);
+    const QString stand = QFileInfo(FS::program("setup_game")).fileName();
+    const QString starter = folder + FS::program("atw-launch").mid(FS::getPackageRoot().size());
+    QDir().mkpath(QFileInfo(starter).path());
+    if (!QFile::copy(QCoreApplication::applicationFilePath(), program) || !QFile::copy(path(stand), starter))
+        qFatal("cannot make the test's folder");
+    QProcess process;
+    process.setProcessChannelMode(QProcess::ForwardedChannels);
+    process.start(program, QCoreApplication::arguments().mid(1));
+    process.waitForFinished(110000);
+    return process.exitStatus() == QProcess::NormalExit ? process.exitCode() : 3;
 }
 
 // As it is before the first start.

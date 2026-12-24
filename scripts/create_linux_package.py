@@ -84,7 +84,7 @@ def java(archive, target):
 def settings(base, target):
     values = json.loads((base / "config/settings.json").read_text("utf-8-sig"))
     values.update(customJrePath="runtime/java/bin/java", customMinecraftDir=values["customMinecraftDir"].replace("\\", "/"), joinServerOnLaunch=False)
-    for name in ("initialMemory", "maxMemory"):       # chosen on the player's computer
+    for name in ("initialMemory", "maxMemory", "closeOnLaunch"):       # chosen on the player's computer, and by the player
         values.pop(name, None)
     for agent in values.get("agents", []):
         agent["path"] = agent["path"].replace("\\", "/")

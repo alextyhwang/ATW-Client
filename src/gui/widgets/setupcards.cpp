@@ -417,6 +417,7 @@ void PackCard::paintContent(QPainter& painter, const QRectF& face, bool on) {
 }
 
 PackPlaceholder::PackPlaceholder(QWidget* parent) : QWidget(parent) {
+    setObjectName(QStringLiteral("packSoon"));
     setAttribute(Qt::WA_OpaquePaintEvent);
     setFixedHeight(58 + ChoiceCard::kEdge + 2 * ChoiceCard::kRoomAbove);
 }
