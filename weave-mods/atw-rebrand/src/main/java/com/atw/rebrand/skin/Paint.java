@@ -32,7 +32,10 @@ final class Paint {
     /** Design x measured from the middle, so wide windows keep the layout centered. */
     static float x(float design) { return windowWidth() / 2 + (design - DESIGN_WIDTH / 2) * s; }
 
-    static float y(float design) { return windowHeight() / 2 + (design - DESIGN_HEIGHT / 2) * s; }
+    static float y(float design) { return windowHeight() / 2 + (design + down - DESIGN_HEIGHT / 2) * s; }
+
+    /** How far everything is moved down, in design pixels, until the next {@link #open}. {@link MenuRow} makes room for itself this way. */
+    static float down;
 
     /** Real pixels per unit of the current matrix. Lunar and Minecraft screens differ. */
     static float unit() {
@@ -63,6 +66,7 @@ final class Paint {
 
     /** Switches the current matrix to real pixels and returns how many made one unit. */
     static float open() {
+        down = 0;
         measure();
         unit = unit();
         GlStateManager.pushMatrix();
