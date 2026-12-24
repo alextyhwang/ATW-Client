@@ -27,6 +27,8 @@ public:
 signals:
     // A window is about to open; an animation over the screen has to make room.
     void asking();
+    // The session is being renewed and these have to answer now: Microsoft, Xbox Live, Minecraft.
+    void waiting(const QString& forWhom);
     void ready(bool offline);
     void cancelled();
 

@@ -11,11 +11,15 @@ public final class Loading {
     private static String text = "Loading";
     private static boolean broken, taken;
     private static float base = -1;
+    /** What the game is busy with, from {@link com.atw.modern.game.Steps}. */
+    private static volatile String step = "";
 
     private Loading() {}
 
+    public static void step(String words) { step = words; }
+
     /** Only counts, for the launcher's bar, while its window hides ours. False when ours can be seen. */
-    public static boolean hidden(float progress) {
+    public static synchronized boolean hidden(float progress) {
         if (broken || !Show.covered()) return false;
         count(progress);
         Show.loading(done, text);
@@ -26,7 +30,7 @@ public final class Loading {
         if (base < 0) base = Show.base();
         done = Math.max(done, base + (1 - base) * Math.max(0, Math.min(1, progress)));
         lastDrawn = System.nanoTime();
-        text = done < 0.98f ? "Loading Minecraft" : "Almost there";
+        text = done >= 0.98f ? "Almost there" : step.isEmpty() ? "Loading Minecraft" : step;
     }
 
     /** Over the game's own startup picture. progress is what the game has loaded, 0 to 1. */

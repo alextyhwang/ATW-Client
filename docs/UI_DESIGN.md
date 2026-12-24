@@ -270,6 +270,12 @@ because `atw-launch` is busy starting Java.
   same picture underneath and continues it as the main menu.
 - Both sides talk through small files in `data/tmp/launch-show`, listed in
   `launchshow.h`. `seconds` keeps how long the last start took, for the bar's pace.
+- Its window appears once, at its final place, and answers all the time: files, and the Mac's list of windows, are read by a thread beside it (`Desk`),
+  and nothing waits for the pictures. It gives way to a game window of another size only after that size has stayed for 0.7 s. macOS lets every
+  window grow into its place; ours and the game's do not (`MacDesktop::coverEverything`, `openGamesStill`).
+- One short line says what happens now. `StartWords` has it until the game's window is there, from what Java writes into its log, and `Steps` (newer
+  versions) or Lunar's own list (1.8.9) after that. A server that has not answered for 2 s is named, after 8 s it is the internet that is slow. The same
+  step for 7 s gets other words ("Still loading mods"). The bar never goes back, and creeps on a little while there is no news.
 - Title, bar and background squares use the same formulas in C++ and Java. Change both;
   `MenuSkinTest` compares the order of the squares.
 - A sign-in or password window comes first: `AccountGate::asking` ends the animation,

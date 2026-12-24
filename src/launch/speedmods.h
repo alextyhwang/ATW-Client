@@ -48,7 +48,7 @@ private:
     qint64 total = 0, done = 0;
     int came = 0, lost = 0;
     bool offline = false, ended = false;
-    QTimer silence;
+    QTimer silence, slow;     // slow: nothing came for a few seconds, which the player should know
     QString said;
 };
 

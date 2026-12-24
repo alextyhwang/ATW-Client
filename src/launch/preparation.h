@@ -9,6 +9,8 @@
 
 #include <QString>
 
+#include <functional>
+
 #include "core/versions/gameversions.h"
 
 class Config;
@@ -22,7 +24,8 @@ void begin(const GameVersions::Version& version);
 // What --prepare does. The launcher's own exit code.
 int run(const Config& config);
 // Before a start: when this version is being prepared right now, that is the work this start needs. Returns when it is done, or after a while.
-void await(const GameVersions::Version& version);
+// waits is called once if there is something to wait for.
+void await(const GameVersions::Version& version, const std::function<void()>& waits = {});
 // The names of the classes a start needs, or an empty string. Without them only the order is missing.
 QString list(const GameVersions::Version& version);
 

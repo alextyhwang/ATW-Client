@@ -148,13 +148,17 @@ int Preparation::run(const Config& config) {
     return code == 0 ? 0 : 1;
 }
 
-void Preparation::await(const GameVersions::Version& version) {
+void Preparation::await(const GameVersions::Version& version, const std::function<void()>& waits) {
     QElapsedTimer waited;
+    bool told = false;
     for (waited.start(); waited.elapsed() < kPatience;) {
         QLockFile lock(lockPath(version));
         lock.setStaleLockTime(0);
         if (!QFileInfo::exists(lockPath(version)) || lock.tryLock(0))
             return;
+        if (!told && waits)
+            waits();
+        told = true;
         hurry(version);
         QEventLoop loop;
         QTimer::singleShot(100, &loop, &QEventLoop::quit);

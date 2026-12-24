@@ -291,6 +291,11 @@ bool OfflineLauncher::launchModern(const Account& account) {
     env.insert("allow_glsl_extension_directive_midshader", "true");
     LinuxDesktop::useUtf8(env);
 #endif
+#ifdef Q_OS_MACOS
+    // While the loading picture lies over a full-screen game, SDL takes the game for left behind and puts it into the Dock.
+    if (!env.contains("SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS"))
+        env.insert("SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS", "0");
+#endif
     // On Linux and the Mac the game's own files go by Java's user.home above. HOME stays the player's, or a link opened from the game would start
     // a browser without their bookmarks and sign-ins.
     // OBS and Overwolf leave capture layers that Windows loads into every Vulkan game, even with
