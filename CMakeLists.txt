@@ -201,6 +201,8 @@ set(ATW_CORE_SOURCES
         src/core/mods/gamemods.cpp
         src/core/mods/modtexts.cpp
         src/core/mods/modtexts.h
+        src/core/search/search.cpp
+        src/core/search/search.h
         src/core/mods/gamemods.h
         src/util/jarentry.cpp
         src/util/jarentry.h

@@ -46,10 +46,12 @@ class RowsTest {
         for (float[] window : WINDOWS) {
             Paint.pretended = window;
             Paint.roomy(true);
-            for (GameRow.Kind kind : GameRow.Kind.values()) for (String name : NAMES) for (String value : VALUES) for (int state = 0; state < 4; state++) {
+            for (GameRow.Kind kind : GameRow.Kind.values()) for (String name : NAMES) for (String value : VALUES) for (int state = 0; state < 8; state++) {
                 if (kind == GameRow.Kind.LUNAR) continue;
                 GameRow row = row(kind, name, value, (state & 1) == 0, (state & 2) != 0);
-                String found = touching(drawn(() -> SettingsPage.row(row, 300)), ModSide.START, Columns.RIGHT, true);
+                // As a search shows it: with the other word behind the name, where there is room.
+                String also = (state & 4) != 0 ? "frames per second" : "";
+                String found = touching(drawn(() -> Columns.also(also, () -> SettingsPage.row(row, 300))), ModSide.START, Columns.RIGHT, true);
                 rows++;
                 if (found != null) wrong.add((int) window[0] + "x" + (int) window[1] + " " + kind + " " + name + " / " + value + ": " + found);
             }

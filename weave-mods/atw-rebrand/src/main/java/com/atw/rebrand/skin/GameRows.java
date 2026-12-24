@@ -222,7 +222,7 @@ final class GameRows {
             @Override boolean plain() { return share() == 1; }
 
             @Override void reset() { share(1, true); }
-        });
+        }.called("soundCategory." + category.getCategoryName()));
     }
 
     private static void skin(List<GameRow> rows) {
@@ -235,7 +235,7 @@ final class GameRows {
                 settings.switchModelPartEnabled(layer);
                 settings.saveOptions();
             }
-        });
+        }.called("skin." + layer.getPartName()));
         rows.add(GameRow.heading("Skins and capes", null));
         rows.add(button("Your skin and cape", "", "Skin", ModsWindow::showSkin));
         try {
@@ -271,7 +271,7 @@ final class GameRows {
                     game.gameSettings.saveOptions();
                     GameOptions.measureAgain();
                 }
-            }.says(language.getLanguageCode()));
+            }.called("language." + language.getLanguageCode()).says(language.getLanguageCode()));
         }
     }
 
@@ -305,7 +305,7 @@ final class GameRows {
         };
         all.label = "Reset all";
         all.asks = true;
-        rows.add(all.says("The client's own keys stay."));
+        rows.add(all.called("controls.resetAll").says("The client's own keys stay."));
         String category = "";
         for (KeyBinding key : sorted(settings.keyBindings)) {
             if (!FIRST.contains(key.getKeyCategory()) && twice.contains(GameOptions.words(key.getKeyDescription()).toLowerCase(Locale.ROOT))) continue;
@@ -324,6 +324,7 @@ final class GameRows {
         Key(KeyBinding key) {
             super(Kind.KEY, GameOptions.words(key.getKeyDescription()));
             this.key = key;
+            id = key.getKeyDescription();
         }
 
         @Override String value() { return named(key.getKeyCode()); }
@@ -369,7 +370,7 @@ final class GameRows {
 
             @Override boolean enabled() { return !info().isHardcoreModeEnabled() && !info().isDifficultyLocked(); }
         };
-        rows.add(difficulty.says("Peaceful has no monsters and no hunger."));
+        rows.add(difficulty.called("options.difficulty").says("Peaceful has no monsters and no hunger."));
         GameRow lock = new GameRow(GameRow.Kind.BUTTON, "Lock the difficulty") {
             @Override void press() { game.theWorld.getWorldInfo().setDifficultyLocked(true); }
 
@@ -379,7 +380,7 @@ final class GameRows {
         };
         lock.label = "Lock";
         lock.asks = true;
-        rows.add(lock.says("This cannot be undone."));
+        rows.add(lock.called("difficulty.lock").says("This cannot be undone."));
 
         rows.add(GameRow.heading(HOST, HOST));
         rows.add(new GameRow(GameRow.Kind.CHOICE, "Game mode of others") {
@@ -388,14 +389,14 @@ final class GameRows {
             @Override void step(int by) { mode = Math.floorMod(mode + by, MODES.size()); }
 
             @Override boolean enabled() { return !hosted(); }
-        });
+        }.called("host.mode"));
         rows.add(new GameRow(GameRow.Kind.SWITCH, "Others can use commands") {
             @Override boolean on() { return commands; }
 
             @Override void flip() { commands = !commands; }
 
             @Override boolean enabled() { return !hosted(); }
-        });
+        }.called("host.commands"));
         GameRow open = new GameRow(GameRow.Kind.BUTTON, "Open to your network") {
             @Override void press() { share(); }
 
@@ -404,8 +405,8 @@ final class GameRows {
             @Override String note() { return hosted() ? "Open" : ""; }
         };
         open.label = "Open world";
-        rows.add(open.says("Players on the same network can join until you leave."));
-        rows.add(button("Host for friends", "Friends can join from anywhere. Needs a sign-in.", "Open", () -> GameActions.lunarHost()));
+        rows.add(open.called("host.open").says("Players on the same network can join until you leave."));
+        rows.add(button("Host for friends", "Friends can join from anywhere. Needs a sign-in.", "Open", () -> GameActions.lunarHost()).called("host.friends"));
     }
 
     private static boolean hosted() {

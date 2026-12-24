@@ -394,6 +394,7 @@ public final class Driver implements Runnable {
             case "cards": say("cards " + Pages.cards(with)); break;
             case "atw": com.atw.rebrand.skin.RowTour.show(with); break;
             case "rows": say("rows " + (with.equals("ask") ? com.atw.rebrand.skin.RowTour.ask() : com.atw.rebrand.skin.RowTour.all(with.isEmpty() ? "0" : with))); break;
+            case "list": say("list " + com.atw.rebrand.skin.RowTour.list(with)); break;
             case "size": Pages.window((int) number(with, 0, 1920), (int) number(with, 1, 1080)); break;
             case "scale": Pages.scale(Integer.parseInt(with)); break;
             case "loadpacks": Mc.mc().reloadResourcePacks(); break;

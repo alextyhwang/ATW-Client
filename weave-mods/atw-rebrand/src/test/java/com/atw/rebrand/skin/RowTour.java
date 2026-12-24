@@ -57,7 +57,7 @@ public final class RowTour {
 
     private static void each(Set<String> wrong) {
         Object window = ModsWindow.window(), page = Lunar.get(window, WINDOW_SETTINGS);
-        for (String group : GameRows.groups()) for (GameRow row : SettingsPage.rows(SettingsPage.made(group, page), "")) {
+        for (String group : GameRows.groups()) for (GameRow row : SettingsPage.rows(SettingsPage.made(group, page), Search.of(""))) {
             if (row.lunar != null) lunar(group, row.lunar, wrong);
             else check(group, row.name, ModSide.START + Columns.LEFT, () -> SettingsPage.row(row, 300), wrong);
         }
@@ -65,8 +65,52 @@ public final class RowTour {
         for (Object component : ModsWindow.list(Lunar.<List<Object>>get(Lunar.get(window, WINDOW_MODS), PAGE_CARDS))) {
             Object mod = Lunar.call(component, "getValue"), options = PAGES.computeIfAbsent(mod, ignored -> Lunar.create(Lunar.type(window, MOD_PAGE), window, mod));
             Lunar.bounds(options, 0, 0, 500, 300);
-            for (OptionsPage.Row row : OptionsPage.rows(Lunar.<List<Object>>get(options, PAGE_OPTIONS), "")) lunar(ModsPage.id(Lunar.call(mod, MOD_DETAILS)), row, wrong);
+            for (OptionsPage.Row row : OptionsPage.rows(Lunar.<List<Object>>get(options, PAGE_OPTIONS), Search.of(""))) lunar(ModsPage.id(Lunar.call(mod, MOD_DETAILS)), row, wrong);
         }
+    }
+
+    /** Writes every setting and mod there is into a file, one a line: id, name and what it says about itself. scripts/tests/search has the ids. */
+    public static String list(String file) throws java.io.IOException {
+        Set<String> lines = new TreeSet<>();
+        Object window = ModsWindow.window(), page = Lunar.get(window, WINDOW_SETTINGS);
+        for (String group : GameRows.groups()) for (GameRow row : SettingsPage.rows(SettingsPage.made(group, page), Search.of(""))) {
+            if (row.lunar != null) line(lines, row.lunar);
+            else if (!row.heading()) lines.add(row.id + "\t" + row.name + "\t" + row.text.replaceAll("\\s+", " "));
+        }
+        for (AtwMod mod : AtwMod.all()) for (AtwMod.Setting row : mod.settings) if (!row.heading()) lines.add(mod.id + "/" + row.name + "\t" + row.name + "\t" + row.text);
+        for (Object component : ModsWindow.list(Lunar.<List<Object>>get(Lunar.get(window, WINDOW_MODS), PAGE_CARDS))) {
+            Object mod = Lunar.call(component, "getValue"), details = Lunar.call(mod, MOD_DETAILS), options = PAGES.computeIfAbsent(mod, ignored -> Lunar.create(Lunar.type(window, MOD_PAGE), window, mod));
+            lines.add("mod:" + ModsPage.id(details) + "\t" + Lunar.call(details, "getName") + "\t");
+            Lunar.bounds(options, 0, 0, 500, 300);
+            lines(lines, Lunar.<List<Object>>get(options, PAGE_OPTIONS), ModsPage.id(details));
+        }
+        java.nio.file.Files.write(java.nio.file.Path.of(file), lines);
+        long bare = lines.stream().map(line -> line.split("\t")).filter(line -> Search.known(line[0], line[1]) < 2).count();
+        return lines.size() + " lines, " + bare + " without words";
+    }
+
+    /** Also what is in groups that are closed. */
+    private static void lines(Set<String> lines, List<Object> components, String of) {
+        for (OptionsPage.Row row : OptionsPage.rows(components, Search.of(""), of)) line(lines, row);
+    }
+
+    private static void line(Set<String> lines, OptionsPage.Row row) {
+        boolean part = row.kind() == OptionsPage.Kind.PART;
+        if (part || row.kind() == OptionsPage.Kind.PARENT || row.kind() == OptionsPage.Kind.FOLD) lines(lines, Lunar.<List<Object>>call(row.component(), GROUP_CHILDREN), part ? row.id() : row.id().substring(0, row.id().indexOf('/')));
+        if (!row.heading()) lines.add((part ? Search.MOD : "") + row.id() + "\t" + row.text() + "\t" + OptionsPage.description(row.component(), row.kind()).replaceAll("\\s+", " "));
+    }
+
+    /** For pictures: searches for "optimal_zone" on the Mods page, or on the Settings page when that is open. */
+    public static String type(String words) throws ReflectiveOperationException {
+        String typed = words.replace('_', ' ');
+        if (Lunar.is(ModsWindow.content(), MODS_PAGE)) {
+            Lunar.call(Lunar.get(ModsWindow.content(), PAGE_SEARCH), "setText", typed);
+            return "mods: " + typed;
+        }
+        java.lang.reflect.Field field = SettingsPage.class.getDeclaredField("search");
+        field.setAccessible(true);
+        ((TextBox) field.get(null)).set(typed);
+        return "settings: " + typed;
     }
 
     /** Whether Lunar passes on a click everywhere in the window, in real pixels: its bounds and those of the picture. */
@@ -92,14 +136,14 @@ public final class RowTour {
     public static String spread(String name) {
         String wanted = name.replace('_', ' ');
         StringBuilder said = new StringBuilder();
-        for (GameRow row : SettingsPage.rows(SettingsPage.made("General", Lunar.get(ModsWindow.window(), WINDOW_SETTINGS)), ""))
+        for (GameRow row : SettingsPage.rows(SettingsPage.made("General", Lunar.get(ModsWindow.window(), WINDOW_SETTINGS)), Search.of("")))
             if (row.lunar != null && row.lunar.text().equals(wanted)) said.append("all mods ").append((Object) Lunar.call(OptionsPage.option(row.lunar.component()), "getId")).append(' ').append(String.valueOf((Object) Lunar.call(OptionsPage.option(row.lunar.component()), "get"))).append("; ");
         java.util.Map<String, Integer> have = new java.util.TreeMap<>();
         Object window = ModsWindow.window();
         for (Object component : ModsWindow.list(Lunar.<List<Object>>get(Lunar.get(window, WINDOW_MODS), PAGE_CARDS))) {
             Object mod = Lunar.call(component, "getValue"), options = PAGES.computeIfAbsent(mod, ignored -> Lunar.create(Lunar.type(window, MOD_PAGE), window, mod));
             Lunar.bounds(options, 0, 0, 500, 300);
-            for (OptionsPage.Row row : OptionsPage.rows(Lunar.<List<Object>>get(options, PAGE_OPTIONS), "")) if (row.text().equalsIgnoreCase(wanted) || wanted.endsWith(row.text().toLowerCase(java.util.Locale.ROOT)))
+            for (OptionsPage.Row row : OptionsPage.rows(Lunar.<List<Object>>get(options, PAGE_OPTIONS), Search.of(""))) if (row.text().equalsIgnoreCase(wanted) || wanted.endsWith(row.text().toLowerCase(java.util.Locale.ROOT)))
                 have.merge(Lunar.call(OptionsPage.option(row.component()), "getId") + "=" + (Object) Lunar.call(OptionsPage.option(row.component()), "get"), 1, Integer::sum);
         }
         return said + "mods " + have;

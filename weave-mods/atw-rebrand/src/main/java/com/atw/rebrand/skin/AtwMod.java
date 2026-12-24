@@ -70,8 +70,6 @@ final class AtwMod {
         }
 
         void forget() { reply = ""; }
-
-        boolean matches(String wanted) { return name.toLowerCase(Locale.ROOT).contains(wanted) || text.toLowerCase(Locale.ROOT).contains(wanted); }
     }
 
     AtwMod(Map<?, ?> described) {
@@ -124,10 +122,19 @@ final class AtwMod {
 
     void turn(boolean on) { attempt(() -> { AtwMod.<Consumer<Object>>as(described.get("set")).accept(on); return ""; }); }
 
-    /** The first setting that fits the words, for the search on the mods page. */
-    Setting find(String wanted) {
-        for (Setting setting : settings) if (!setting.heading() && setting.matches(wanted)) return setting;
-        return null;
+    Search.Hit fit(Search search, Setting setting) { return search.fit(id + "/" + setting.name, setting.name, setting.text); }
+
+    /** The setting that fits a search best, for the mods page. */
+    Setting find(Search search) {
+        Setting best = null;
+        int rank = Integer.MAX_VALUE;
+        for (Setting setting : settings) {
+            Search.Hit hit = setting.heading() ? null : fit(search, setting);
+            if (hit == null || hit.rank() >= rank) continue;
+            best = setting;
+            rank = hit.rank();
+        }
+        return best;
     }
 
     static List<AtwMod> all() {

@@ -44,6 +44,16 @@ final class OptionRows {
         /** A button of ours: its words and what it does. */
         String label;
         Runnable press;
+        /** Names it for {@link Search}, and what that said last. */
+        String id = "";
+        Search.Hit hit;
+
+        boolean fits(Search search) { return (hit = search.fit(id, name, text)) != null; }
+
+        /** For {@link Search#sorted}. */
+        int level() { return kind == Kind.HEADING ? 0 : 1 + depth; }
+
+        int rank() { return hit == null ? Integer.MAX_VALUE : hit.rank(); }
 
         boolean on() { return setting != null ? setting.on() : option != null ? option.on() : (Boolean) own.get.get(); }
 
@@ -100,6 +110,7 @@ final class OptionRows {
             row.name = each.name;
             row.text = words(each);
             row.own = each;
+            row.id = from.id + "/" + each.name;
             rows.add(row);
         }
         return rows;
@@ -110,6 +121,7 @@ final class OptionRows {
         row.kind = Kind.valueOf(from.kind.name());
         row.name = from.kind == Setting.Kind.PICK ? from.name : quiet(from.name);
         row.setting = from;
+        row.id = from.id;
         return row;
     }
 
@@ -149,13 +161,13 @@ final class OptionRows {
     }
 
     /** What is searched for, or empty. */
-    static String wanted() { return search.text().trim().toLowerCase(Locale.ROOT); }
+    static String wanted() { return search.text().trim(); }
 
     /** One of Lunar's groups. Empty until Lunar has answered. */
     static List<Row> lunar(String group) {
         List<Row> rows = new ArrayList<>();
         List<Option> options = LunarMods.options(group);
-        if (options != null) for (Option option : options) add(rows, option, 0, "");
+        if (options != null) for (Option option : options) add(rows, option, 0, Search.of(""));
         return rows;
     }
 
@@ -304,9 +316,13 @@ final class OptionRows {
 
     private static List<Row> rows(String wanted) {
         if (embedded) return SettingsPage.rows();
+        return wanted.isEmpty() ? rows(Search.of("")) : Search.rows(wanted, typed -> Search.sorted(rows(typed), Row::level, Row::rank));
+    }
+
+    private static List<Row> rows(Search wanted) {
         if (fixed != null) {
             List<Row> rows = new ArrayList<>(fixed);
-            if (!wanted.isEmpty()) rows.removeIf(row -> !row.name.toLowerCase(Locale.ROOT).contains(wanted));
+            rows.removeIf(row -> !row.fits(wanted));
             return rows;
         }
         List<Row> rows = new ArrayList<>();
@@ -317,10 +333,12 @@ final class OptionRows {
             List<Option> more = LunarMods.options(child.id);
             if (more == null || more.isEmpty()) continue;
             List<Row> below = new ArrayList<>();
-            for (Option option : more) add(below, option, 0, wanted);
+            // The name of a part finds all of it.
+            Search in = !wanted.empty() && wanted.fit(Search.MOD + child.id.toLowerCase(Locale.ROOT), child.name, "") != null ? Search.of("") : wanted;
+            for (Option option : more) add(below, option, 0, in);
             if (below.isEmpty()) continue;
             rows.add(heading(child.name, child.id));
-            if (!wanted.isEmpty() || UNFOLDED.contains(child.id)) rows.addAll(below);
+            if (!wanted.empty() || UNFOLDED.contains(child.id)) rows.addAll(below);
         }
         return rows;
     }
@@ -337,7 +355,7 @@ final class OptionRows {
             {"Keys"}, {"Big map"}, {"Pointer on the big map"}, {"Zoom in"}, {"Zoom out"}, {"Reset zoom"}};
 
     /** Settings of Lunar's that its own drawing needed are left out: nothing would happen. */
-    private static List<Row> minimap(List<Option> options, String wanted) {
+    private static List<Row> minimap(List<Option> options, Search wanted) {
         Map<String, Row> ours = new java.util.HashMap<>();
         for (Row row : own(ModList.MINIMAP)) ours.put(row.name, row);
         List<Row> rows = new ArrayList<>();
@@ -351,13 +369,13 @@ final class OptionRows {
             }
             if (option != null) {
                 List<Row> made = new ArrayList<>();
-                add(made, option, 0, "");
+                add(made, option, 0, Search.of(""));
                 if (made.isEmpty()) continue;
                 row = made.get(0);
                 row.name = each[1];
                 row.text = each[2];
             }
-            if (!wanted.isEmpty() && !(row.name + " " + row.text).toLowerCase(Locale.ROOT).contains(wanted)) continue;
+            if (!row.fits(wanted)) continue;
             if (heading != null) rows.add(heading);
             heading = null;
             rows.add(row);
@@ -382,7 +400,7 @@ final class OptionRows {
         return row;
     }
 
-    private static void add(List<Row> rows, Option option, int depth, String wanted) {
+    private static void add(List<Row> rows, Option option, int depth, Search wanted) {
         if (option.hidden) return;
         if (option.type.equals("category")) {
             List<Row> below = new ArrayList<>();
@@ -394,6 +412,7 @@ final class OptionRows {
         }
         Row row = new Line();
         row.option = option;
+        row.id = option.key.toLowerCase(Locale.ROOT) + "/" + option.id;
         row.name = Surface.quiet(Surface.sentenceCase(option.name));
         row.text = option.text;
         row.depth = depth;
@@ -409,8 +428,8 @@ final class OptionRows {
         };
         List<Row> below = new ArrayList<>();
         // What belongs to a switch shows while it is on.
-        if (row.kind != Kind.SWITCH || option.on() || !wanted.isEmpty()) for (Option child : option.children) add(below, child, depth + 1, wanted);
-        if (!wanted.isEmpty() && below.isEmpty() && !row.name.toLowerCase(Locale.ROOT).contains(wanted) && !row.text.toLowerCase(Locale.ROOT).contains(wanted)) return;
+        if (row.kind != Kind.SWITCH || option.on() || !wanted.empty()) for (Option child : option.children) add(below, child, depth + 1, wanted);
+        if (!row.fits(wanted) && below.isEmpty()) return;
         rows.add(row);
         rows.addAll(below);
     }
@@ -426,7 +445,7 @@ final class OptionRows {
 
     static void draw() {
         Page.area(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.END - ModsWindow.TOP, button -> finish());
-        String wanted = search.text().trim().toLowerCase(Locale.ROOT);
+        String wanted = wanted();
         List<Row> rows = rows(wanted);
         float total = 4 - GAP;
         for (Row row : rows) total += GAP + height(row);
@@ -436,7 +455,8 @@ final class OptionRows {
         Page.clip(ModSide.START, ModsWindow.LIST, ModSide.END - ModSide.START, ModsWindow.VIEW);
         float y = ModsWindow.LIST - SCROLL.at();
         for (Row row : rows) {
-            if (y < ModsWindow.END && y + height(row) > ModsWindow.LIST) row(row, y);
+            float top = y;
+            if (y < ModsWindow.END && y + height(row) > ModsWindow.LIST) Columns.also(wanted.isEmpty() || row.hit == null ? "" : row.hit.also(), () -> row(row, top));
             y += height(row) + GAP;
         }
         Page.unclip();

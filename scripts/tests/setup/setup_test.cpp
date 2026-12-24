@@ -490,6 +490,30 @@ static void mods(const QString& out) {
                 continue;
             picture("closed");
 
+            // Every mod is found by other words too, also behind the closed line, and the list comes back as it was.
+            QLineEdit* search = nullptr;
+            for (QLineEdit* each : window.findChildren<QLineEdit*>())
+                if (each->isVisible() && each->accessibleName() == "Search mods")
+                    search = each;
+            CHECK(search);
+            if (!search)
+                continue;
+            for (const QString& typed : {QStringLiteral("chams"), QStringLiteral("optimal zone"), QStringLiteral("sens"), QStringLiteral("lag"), QStringLiteral("zzz")}) {
+                search->setText(typed);
+                rest(100);
+                CHECK(shows("Player Outlines") == (typed == "chams") && shows("Aim Point") == (typed == "optimal zone"));
+                CHECK(shows(old ? "Render Boost" : "Sodium") == (typed == "lag") && shows("Raw Input") == (old && typed == "sens"));
+                CHECK(!button("Performance, "));
+                picture("search-" + QString(typed).replace(' ', '-'));
+            }
+            search->setText("someones" + QString(old ? "" : " x"));
+            rest(100);
+            CHECK(shows("Someone's Mod") == old);
+            search->clear();
+            rest(100);
+            line = button("Performance, ");
+            CHECK(line && shows("Player Outlines") && !shows(old ? "Render Boost" : "Sodium"));
+
             if (old) {
                 // What always loads has no switch.
                 CHECK(button("Minimap") && button("Player Outlines") && !button("Raw Input") && !button("Render Boost"));

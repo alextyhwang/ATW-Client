@@ -24,7 +24,8 @@ final class ModsPage {
 
     /** One card. The kinds differ only in where their switch and settings are. */
     private abstract static class Card {
-        String id, name, category;
+        /** id names the icon, key the words of the search. */
+        String id, key, name, category;
         ModAbout about;
         final ModCard face = new ModCard();
 
@@ -43,7 +44,13 @@ final class ModsPage {
 
         String tip() { return null; }
 
-        boolean finds(String wanted) { return face.ours && ModCard.asksForOurs(wanted) || (name + " " + about.line).toLowerCase(Locale.ROOT).contains(wanted); }
+        /** What the search says about it. */
+        Search.Hit hit;
+
+        Search.Hit fit(Search search) { return ModCard.fit(search, this.key, name, about.line, face.ours, () -> inside(search)); }
+
+        /** The setting that fits a search, an empty word for another reason to be found, or null. */
+        String inside(Search search) { return null; }
     }
 
     private static Card own(ModList.Mod mod) {
@@ -61,8 +68,10 @@ final class ModsPage {
             boolean warns() { return mod.broken() != null; }
 
             String tip() { return mod.broken() != null ? "It stopped working and switched itself off. Turn it on again in its options." : null; }
+
+            @Override String inside(Search search) { return setting(mod, search); }
         };
-        card.id = mod.id;
+        card.id = card.key = mod.id;
         card.name = mod.name;
         card.category = ModSections.of("atw", mod.id);
         card.face.ours = true;
@@ -112,8 +121,13 @@ final class ModsPage {
 
             String tip() { return mod.allowed ? null : "This server does not allow " + name + "."; }
 
-            boolean finds(String wanted) { return super.finds(wanted) || mod.words.stream().anyMatch(word -> word.toLowerCase(Locale.ROOT).contains(wanted)); }
+            @Override String inside(Search search) {
+                String ours = OptionRows.oneMap(mod.id) ? setting(ModList.MINIMAP, search) : null;
+                // Lunar has a few search words of its own.
+                return ours != null ? ours : mod.words.stream().filter(word -> search.fit("", word, "") != null).findFirst().orElse(null);
+            }
         };
+        card.key = id;
         card.id = Sprites.has(id) ? id : "missing";
         card.name = mod.name;
         card.category = ModSections.of(id);
@@ -121,6 +135,12 @@ final class ModsPage {
         card.about = OptionRows.oneMap(mod.id) ? ModAbout.find("atw", id, "newer").add("", "Modified by ATW Overlay") : ModAbout.find("lunar", id, "newer");
         if (card.about == null) card.about = ModAbout.of(mod.name, mod.text);
         return card;
+    }
+
+    private static String setting(ModList.Mod mod, Search search) {
+        List<OptionRows.Row> rows = new ArrayList<>(OptionRows.own(mod));
+        rows.removeIf(row -> !row.fits(search));
+        return rows.stream().min(Comparator.comparingInt(OptionRows.Row::rank)).map(row -> row.name).orElse(null);
     }
 
     private static final List<Card> OWN = new ArrayList<>(), YOURS = new ArrayList<>(), LUNAR = new ArrayList<>();
@@ -183,12 +203,10 @@ final class ModsPage {
         else search.draw(ModsWindow.LEFT + ModsWindow.INSET + 34, Page.top(ModsWindow.MIDDLE, Type.BAR), room, Type.BAR, false);
         if (com.atw.modern.menu.Menus.canArrange()) Page.icon(Icon.MOVE, 1196, ModsWindow.MIDDLE - 21, 42, 20, "Move what is on your screen", button -> { Sounds.play("click"); com.atw.modern.menu.Menus.arrange(); });
 
-        String wanted = search.text().trim().toLowerCase(Locale.ROOT);
-        List<Card> shown = new ArrayList<>();
-        for (List<Card> list : List.of(OWN, YOURS, LUNAR)) for (Card card : list)
-            if ((!SECTIONS.enabled() || card.on() && card.switchable()) && (wanted.isEmpty() || card.finds(wanted))) shown.add(card);
-        // A mod called that comes before one that only mentions it.
-        if (!wanted.isEmpty()) shown.sort(Comparator.comparing(card -> !card.name.toLowerCase(Locale.ROOT).contains(wanted)));
+        String wanted = search.text().trim();
+        List<Card> all = new ArrayList<>();
+        for (List<Card> list : List.of(OWN, YOURS, LUNAR)) for (Card card : list) if (!SECTIONS.enabled() || card.on() && card.switchable()) all.add(card);
+        List<Card> shown = wanted.isEmpty() ? all : Search.rows(wanted, typed -> all.stream().filter(card -> (card.hit = card.fit(typed)) != null).sorted(Comparator.comparingInt(card -> card.hit.rank())).toList());
         SECTIONS.lay(shown, card -> card.category, !wanted.isEmpty(), STEP, SCROLL);
         SECTIONS.bar(names, RIGHT, SCROLL, search::clear, () -> Sounds.play("click"));
         // Room for a card that grows.
@@ -201,7 +219,7 @@ final class ModsPage {
             }
             for (int n = 0; n < part.cards().size(); n++) {
                 float top = y + STEP * (n / ModCard.columns());
-                if (top <= ModsWindow.END && top + HEIGHT + 4 >= ModsWindow.LIST) card(part.cards().get(n), ModsWindow.LEFT + (ModCard.width() + ModCard.GAP) * (n % ModCard.columns()), top);
+                if (top <= ModsWindow.END && top + HEIGHT + 4 >= ModsWindow.LIST) card(part.cards().get(n), !wanted.isEmpty(), ModsWindow.LEFT + (ModCard.width() + ModCard.GAP) * (n % ModCard.columns()), top);
             }
         }
         Page.unclip();
@@ -212,7 +230,7 @@ final class ModsPage {
         } else if (LUNAR.isEmpty() && wanted.isEmpty()) Page.text("Loading the mods...", ModsWindow.LEFT + 2, ModsWindow.END - 22, 17, Surface.QUIET);
     }
 
-    private static void card(Card card, float x, float y) {
+    private static void card(Card card, boolean searched, float x, float y) {
         boolean inside = Page.over(x, y, ModCard.width(), HEIGHT), on = card.on();
         Page.area(x, y, ModCard.width(), HEIGHT, button -> {
             Sounds.play("click");
@@ -224,6 +242,7 @@ final class ModsPage {
         face.name = card.name;
         face.about = card.about;
         face.state = card.note();
+        face.also = searched && card.hit != null ? card.hit.also() : "";
         face.warns = card.warns();
         face.on = on;
         face.switchable = card.switchable();
