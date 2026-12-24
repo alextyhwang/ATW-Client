@@ -741,7 +741,7 @@ public final class Driver implements Runnable {
             //#endif
             return;
         }
-        Mc.open(what.equals("worlds") ? new net.minecraft.client.gui.screens.worldselection.SelectWorldScreen(from)
+        Mc.open(what.equals("title") ? new net.minecraft.client.gui.screens.TitleScreen() : what.equals("worlds") ? new net.minecraft.client.gui.screens.worldselection.SelectWorldScreen(from)
                 : what.equals("servers") ? new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(from)
                 : what.equals("inventory") ? new net.minecraft.client.gui.screens.inventory.InventoryScreen(Mc.mc().player)
                 : what.equals("safety") ? new net.minecraft.client.gui.screens.multiplayer.SafetyScreen(from)

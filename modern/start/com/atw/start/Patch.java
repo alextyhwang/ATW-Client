@@ -156,6 +156,7 @@ public final class Patch implements Opcodes {
             new Change("the name in the HUD editor", c -> says(c, "btnCosmetics") && says(c, "addModsToRegion"), Patch::named),
             new Change("the colors of the HUD editor", c -> paints(c, TEAL) && paints(c, SELECTED) || paints(c, LINE) && paints(c, CHOSEN), Patch::white),
             new Change("the pages Lunar can open", c -> says(c, "Routing to %s"), Patch::shut),
+            new Change("who gets the clicks", c -> says(c, "Routing to %s"), Patch::unheard),
             new Change("the opening of Lunar's pages", c -> says(c, "GameUI Render"), Patch::shut),
             new Change("the picture of Lunar's pages", c -> says(c, LOADING), Patch::unseen),
             new Change("the check for a blank menu", c -> !blank(c).isEmpty(), Patch::unchecking),
@@ -752,6 +753,43 @@ public final class Patch implements Opcodes {
     }
 
     /**
+     * Lunar's main menu opens unseen behind ours whenever the title screen is asked for, sometimes only after ours is there. Its start waits for that page, so it has to open.
+     * But Lunar gives every click and key to the page that is open, and ours would hear nothing. The method that is asked about it says no for that one.
+     */
+    private static void unheard(ClassNode c) {
+        MethodNode open = one("where a page is opened", c.methods.stream().filter(m -> ldc(m, "Routing to %s") != null).toList());
+        String route = Type.getArgumentTypes(open.desc)[0].getDescriptor();
+        Set<String> kept = new HashSet<>();
+        for (AbstractInsnNode i : open.instructions) if (i.getOpcode() == PUTFIELD && i instanceof FieldInsnNode field && field.owner.equals(c.name) && field.desc.equals(route)) kept.add(field.name);
+        String page = one("the page that is open", new ArrayList<>(kept));
+        List<MethodNode> asked = new ArrayList<>();
+        for (MethodNode m : c.methods) {
+            if ((m.access & ACC_STATIC) != 0 || (m.access & ACC_PUBLIC) == 0 || !m.desc.equals("()Z")) continue;
+            List<AbstractInsnNode> first = new ArrayList<>();
+            for (AbstractInsnNode i : m.instructions) if (i.getOpcode() >= 0 && first.size() < 3) first.add(i);
+            if (first.size() == 3 && first.get(1) instanceof FieldInsnNode field && field.name.equals(page) && field.desc.equals(route)
+                    && first.get(2) instanceof MethodInsnNode call && call.desc.equals("()Z")) asked.add(m);
+        }
+        MethodNode m = one("whether the page gets the input", asked);
+        LabelNode theirs = new LabelNode();
+        InsnList ours = new InsnList();
+        ours.add(new LdcInsnNode(HOME));
+        ours.add(new VarInsnNode(ALOAD, 0));
+        ours.add(new FieldInsnNode(GETFIELD, c.name, page, route));
+        ours.add(new MethodInsnNode(INVOKEVIRTUAL, Type.getType(route).getInternalName(), "getPath", PATH, false));
+        ours.add(new MethodInsnNode(INVOKEVIRTUAL, "java/lang/String", "equals", "(Ljava/lang/Object;)Z", false));
+        ours.add(new JumpInsnNode(IFEQ, theirs));
+        ours.add(new InsnNode(ICONST_0));
+        ours.add(new InsnNode(IRETURN));
+        ours.add(theirs);
+        ours.add(new FrameNode(F_SAME, 0, null, 0, null));
+        m.instructions.insert(ours);
+        m.maxStack = Math.max(m.maxStack, 2);
+    }
+
+    static final String HOME = "/home";
+
+    /**
      * The screen around such a page draws nothing until our menus have named its route in the system property atw.page. They do that for the few pages
      * we use, once the page wears our look. Without them, whatever went wrong, there is nothing to see. The picture Lunar shows meanwhile, its logo and "Loading interface", is gone.
      */
@@ -1332,6 +1370,7 @@ public final class Patch implements Opcodes {
         if (change.equals("the age of that player")) return calls(ages(c), "isEmpty");
         if (change.equals("the check of Lunar's own lists")) return java.util.stream.StreamSupport.stream(catalog(c).instructions.spliterator(), false).anyMatch(i -> i.getOpcode() == IFNULL);
         if (change.equals("the colors of the HUD editor")) return paints(c, LINE);
+        if (change.equals("who gets the clicks")) return c.methods.stream().anyMatch(m -> m.desc.equals("()Z") && ldc(m, HOME) != null);
         if (change.equals("the pages Lunar can open") || change.equals("the opening of Lunar's pages")) return c.methods.stream().anyMatch(m -> m.name.equals(CLOSED));
         if (change.equals("the picture of Lunar's pages")) return c.methods.stream().anyMatch(m -> m.name.equals(SEEN));
         if (change.equals("Lunar's profiles")) return says(c, PROFILES);
