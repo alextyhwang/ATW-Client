@@ -13,7 +13,6 @@ namespace BuildConfig {
     extern const QString VERSION_TAG;
     extern const QString AGENTS_DIR;
     extern const QString LIBS_DIR;
-    extern const QString RELEASES_API_LINK;
 
 }
 #endif //LUNAR_CLIENT_QT_BUILDCONFIG_H

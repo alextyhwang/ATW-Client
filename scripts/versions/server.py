@@ -5,7 +5,7 @@ python scripts/versions/server.py FOLDER --mods DIR [--packs DIR] [VERSION...]
 FOLDER/public is what the server shows, FOLDER/wrangler.jsonc tells Cloudflare so. Lunar's and Mojang's files are never in it.
 Files that are there already stay, because launchers people have ask for them by name: keep FOLDER, and use it
 again for the next release. package.py --server ADDRESS then writes the address into a package.
-The launcher checks each file against the hash in its package, so the server cannot change what runs on a player's computer.
+The launcher checks each file against the hash in its package. Only an update of the launcher itself (docs/UPDATES.md) trusts what the server says is new.
 """
 import argparse
 import hashlib

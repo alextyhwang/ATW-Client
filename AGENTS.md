@@ -88,8 +88,8 @@ Build, package and update details: [docs/MAC_TEST_READY.md](docs/MAC_TEST_READY.
 `main`; the system seals the sign-in in `config/account.dat` (version 1, Keychain here,
 DPAPI on Windows), or a master password does where the player set one (version 2).
 Automatic updates come from the native Swift helper `scripts/mac/ATWUpdate.swift`
-reading the PRIVATE release feed (tags `mac-stable-vX.Y.Z`); the Qt
-`INCLUDE_UPDATER` checker stays OFF. Its tests run only on a Mac:
+reading the PRIVATE release feed (tags `mac-stable-vX.Y.Z`); copies from the
+small download update themselves instead ([docs/UPDATES.md](docs/UPDATES.md)). The helper's tests run only on a Mac:
 `python3 -B -m unittest scripts.tests.test_mac_updater scripts.tests.test_create_mac_app`.
 Over SSH the login keychain is locked, so any Keychain write or credential read
 must happen in the desktop session (see `scripts/mac/import_github_token.sh`).
