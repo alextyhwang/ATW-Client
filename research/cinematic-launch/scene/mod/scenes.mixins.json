@@ -1,0 +1,1 @@
+{"required": true, "package": "scenes.mixin", "compatibilityLevel": "JAVA_21", "client": ["WindowSize", "CameraPlace", "EachFrame", "ShaderClock"], "injectors": {"defaultRequire": 1}}

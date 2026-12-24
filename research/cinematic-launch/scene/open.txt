@@ -1,0 +1,20 @@
+open scenes
+wait 4
+inworld
+clean
+distance 16
+gamerule advance_time false
+gamerule advance_weather false
+pack ComplementaryUnbound_r5.10.1.zip | SHADOW_QUALITY=3 shadowDistance=256.0 WATER_REFLECT_QUALITY=2 BLOCK_REFLECT_QUALITY=3 LIGHTSHAFT_QUALI_DEFINE=3 SSAO_QUALI_DEFINE=2 FXAA_DEFINE=1 DETAIL_QUALITY=3 CLOUD_QUALITY=3 ANISOTROPIC_FILTER=8 COLORED_LIGHTING=256 WORLD_SPACE_REFLECTIONS=-1 ENTITY_SHADOW=1 RAIN_PUDDLES=2 LIGHTSHAFT_NOON_I=140 CAVE_LIGHTING=400 TM_EXPOSURE=1.30 TM_CONTRAST=1.15 T_VIBRANCE=1.15
+gamemode spectator @a
+tp @a 3960 112 4058
+wait 3
+stamp LAB/built/passage.vox 3792 90 4000
+wait 1
+execute positioned 3960 110 4058 run fillbiome 3792 90 4000 3900 173 4115 minecraft:ice_caves
+execute positioned 3960 110 4058 run fillbiome 3900 90 4000 4000 173 4115 minecraft:ice_caves
+fill 4020 109 4076 4031 117 4085 minecraft:air
+time set 1500
+wait 3
+settle 10
+tick freeze
