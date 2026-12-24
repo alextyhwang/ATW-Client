@@ -248,6 +248,8 @@ set(ATW_AUTH_UI_SOURCES
         src/gui/widgets/windowframe.h
         src/gui/widgets/hover.cpp
         src/gui/widgets/hover.h
+        src/gui/widgets/smoothscroll.cpp
+        src/gui/widgets/smoothscroll.h
         src/gui/widgets/passage.cpp
         src/gui/widgets/passage.h
         src/gui/style/motion.cpp
@@ -418,6 +420,13 @@ if(APPLE)
     endforeach()
     set_target_properties(atw-config PROPERTIES MACOSX_BUNDLE_BUNDLE_NAME "ATW Client")
     set_target_properties(atw-launch PROPERTIES MACOSX_BUNDLE_BUNDLE_NAME "ATW Client")
+    # What macOS says about scrolling, for 1.8.9. create_mac_package.py puts it into runtime.
+    add_library(atw-scroll SHARED src/mac/scroll.mm)
+    set_target_properties(atw-scroll PROPERTIES OBJCXX_VISIBILITY_PRESET hidden INSTALL_NAME_DIR "@rpath" BUILD_WITH_INSTALL_NAME_DIR ON
+            LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+    target_compile_options(atw-scroll PRIVATE -fobjc-arc)
+    target_link_libraries(atw-scroll PRIVATE "-framework AppKit")
+    add_dependencies(atw-launch atw-scroll)
     # Only the launcher's window and the game are in the Dock, not the program between them.
     set_target_properties(atw-launch PROPERTIES MACOSX_BUNDLE_INFO_PLIST "${CMAKE_SOURCE_DIR}/cmake/MacAgent.plist.in")
 endif()
