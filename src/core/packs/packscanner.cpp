@@ -30,8 +30,6 @@
 #endif
 
 namespace {
-// The player's own folders. The game runs with a private home in its environment, which
-// a finder started by the game inherits, so the system is asked instead.
 #ifdef Q_OS_WIN
 QString userFolder(int csidl, const QString& otherwise) {
     wchar_t path[MAX_PATH];
@@ -157,23 +155,37 @@ QString PackPlaces::gameFolder(const QString& gameDir) {
     return QDir::cleanPath(gameDir + QStringLiteral("/resourcepacks"));
 }
 
-QVector<PackPlace> PackPlaces::all(const QString& gameDir) {
-    const QString home = userHome();
+PackPlaces::Home PackPlaces::home() {
+    Home at;
+    const QString made = qEnvironmentVariable("ATW_TEST_HOME");
+    at.test = !made.isEmpty();
+    at.home = at.test ? QDir::fromNativeSeparators(made) : userHome();
 #if defined(Q_OS_WIN)
-    const QString roaming = userFolder(CSIDL_APPDATA, home + "/AppData/Roaming");
-    const QString local = userFolder(CSIDL_LOCAL_APPDATA, home + "/AppData/Local");
-    const QString minecraft = roaming + QStringLiteral("/.minecraft");
+    at.roaming = at.home + QStringLiteral("/AppData/Roaming");
+    at.local = at.home + QStringLiteral("/AppData/Local");
+    if (!at.test) {
+        at.roaming = userFolder(CSIDL_APPDATA, at.roaming);
+        at.local = userFolder(CSIDL_LOCAL_APPDATA, at.local);
+    }
+    at.minecraft = at.roaming + QStringLiteral("/.minecraft");
 #elif defined(Q_OS_MACOS)
-    const QString roaming = home + QStringLiteral("/Library/Application Support");
-    const QString local = roaming;
-    const QString minecraft = roaming + QStringLiteral("/minecraft");
+    at.roaming = at.local = at.home + QStringLiteral("/Library/Application Support");
+    at.minecraft = at.roaming + QStringLiteral("/minecraft");
 #else
-    const QString roaming = home + QStringLiteral("/.local/share");
-    const QString local = roaming;
-    const QString minecraft = home + QStringLiteral("/.minecraft");
+    at.roaming = at.local = at.home + QStringLiteral("/.local/share");
+    at.minecraft = at.home + QStringLiteral("/.minecraft");
 #endif
+    at.downloads = at.test ? at.home + QStringLiteral("/Downloads") : QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
+    at.documents = at.test ? at.home + QStringLiteral("/Documents") : QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
+    return at;
+}
+
+QVector<PackPlace> PackPlaces::all(const QString& gameDir) {
+    const Home at = PackPlaces::home();
+    const QString home = at.home, roaming = at.roaming, local = at.local, minecraft = at.minecraft;
     Places places;
-    places.add(QStringLiteral("ATW Client"), gameFolder(gameDir));
+    if (!gameDir.isEmpty())
+        places.add(QStringLiteral("ATW Client"), gameFolder(gameDir));
 
     // Badlion, Feather, LabyMod and OptiFine use .minecraft itself; some clients keep a
     // folder or an isolated version inside it.
@@ -201,14 +213,14 @@ QVector<PackPlace> PackPlaces::all(const QString& gameDir) {
         {"PolyMC", "PolyMC", "polymc.cfg"},
         {"MultiMC", "MultiMC", "multimc.cfg"},
     };
-    const QString downloads = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
+    const QString downloads = at.downloads;
     for (const auto& launcher : multi) {
         const QString name = QLatin1String(launcher.folder);
         for (const QString& root : {roaming + '/' + name, local + '/' + name, local + "/Programs/" + name,
                                     home + '/' + name, home + "/Desktop/" + name, downloads + '/' + name,
                                     home + "/scoop/persist/" + name.toLower(),
 #ifdef Q_OS_WIN
-                                    "C:/" + name,
+                                    at.test ? QString() : "C:/" + name,
 #endif
                                     roaming + "/multimc"}) {
             QString instances = QStringLiteral("instances");
@@ -225,7 +237,7 @@ QVector<PackPlace> PackPlaces::all(const QString& gameDir) {
 
     places.addInstances(QStringLiteral("Modrinth"), roaming + QStringLiteral("/ModrinthApp/profiles"));
     places.addInstances(QStringLiteral("Modrinth"), roaming + QStringLiteral("/com.modrinth.theseus/profiles"));
-    const QString documents = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
+    const QString documents = at.documents;
     for (const QString& root : {home + "/curseforge/minecraft/Instances", documents + "/curseforge/minecraft/Instances",
                                 home + "/Twitch/Minecraft/Instances", documents + "/Curse/Minecraft/Instances"})
         places.addInstances(QStringLiteral("CurseForge"), root);

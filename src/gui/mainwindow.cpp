@@ -438,24 +438,34 @@ void MainWindow::launchOrEndProcess() {
 }
 
 #ifdef ATW_CONFIG_ONLY
-void MainWindow::showSetup() {
-    GamePage* game = static_cast<GamePage*>(pages.first());
-    SetupView* setup = new SetupView(account, screens);
+void MainWindow::showSetup(bool onlyImport) {
+    if (setup)
+        return;
+    setup = new SetupView(onlyImport ? SetupView::Mode::ImportOnly : SetupView::Mode::FirstStart, config, account, versions, screens);
     titleBar->showAccount(false);
-    setup->setMemoryText(game->memoryText());
+    titleBar->logs()->hide();
     screens->addWidget(setup);
     screens->setCurrentWidget(setup);
-    auto leave = [this, setup]() {
+    auto leave = [this]() {
+        SetupView* done = setup;
+        setup = nullptr;
         titleBar->showAccount(true);
+        titleBar->logs()->show();
         screens->setCurrentIndex(0);
-        screens->removeWidget(setup);
-        setup->deleteLater();
+        screens->removeWidget(done);
+        done->deleteLater();
+        // Packs and options may be others now.
+        for (ConfigurationPage* page : pages)
+            page->load();
+        tellVersion();
     };
     connect(setup, &SetupView::finished, this, leave);
     connect(setup, &SetupView::launchRequested, this, [this, leave]() {
         leave();
         launchOrEndProcess();
     });
+    connect(setup, &SetupView::versionPicked, this, &MainWindow::pickVersion);
+    connect(setup, &SetupView::message, this, [this](const QString& text, bool error) { showStatus(text, error, error ? 10000 : 6000); });
     connect(setup, &SetupView::saveFailed, static_cast<GamePage*>(pages.first()), &GamePage::accentSaveFailed);
 }
 

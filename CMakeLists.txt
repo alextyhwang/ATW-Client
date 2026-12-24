@@ -208,6 +208,12 @@ set(ATW_CORE_SOURCES
         src/core/packs/packbook.h
         src/core/packs/packservice.cpp
         src/core/packs/packservice.h
+        src/core/onboard/foundgames.cpp
+        src/core/onboard/foundgames.h
+        src/core/onboard/gameoptions.cpp
+        src/core/onboard/gameoptions.h
+        src/core/onboard/nbt.cpp
+        src/core/onboard/nbt.h
         src/core/look/lookclient.cpp
         src/core/look/lookclient.h
         src/core/look/facestore.cpp
@@ -301,6 +307,12 @@ set(ATW_WIDGET_UI_SOURCES
         src/gui/widgets/accountplate.h
         src/gui/widgets/accentpicker.cpp
         src/gui/widgets/accentpicker.h
+        src/core/onboard/importer.cpp
+        src/core/onboard/importer.h
+        src/core/onboard/packshop.cpp
+        src/core/onboard/packshop.h
+        src/gui/widgets/setupcards.cpp
+        src/gui/widgets/setupcards.h
         src/gui/widgets/setupview.cpp
         src/gui/widgets/setupview.h
         ${ATW_AUTH_UI_SOURCES}

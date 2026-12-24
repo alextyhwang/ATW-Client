@@ -31,9 +31,16 @@ struct FoundPack {
 };
 
 namespace PackPlaces {
+// The player's own folders. The game runs with a private home in its environment, which a finder started by the game
+// inherits, so the system is asked instead. ATW_TEST_HOME names a made-up home, for tests only.
+struct Home {
+    QString home, roaming, local, minecraft, downloads, documents;
+    bool test = false;
+};
+Home home();
 // The folder the game loads packs from.
 QString gameFolder(const QString& gameDir);
-// Existing pack folders, this client's first.
+// Existing pack folders, this client's first. Without a game folder, only those of others.
 QVector<PackPlace> all(const QString& gameDir);
 }
 
