@@ -9,6 +9,8 @@ Computers: **A** is a fast Windows PC with an NVIDIA card. **B** is a weak Linux
 
 | Date | Change | Before | After | Kept |
 |---|---|---|---|---|
+| Dec 24 | 26.x: 4 GB of memory instead of 3 where the computer has 16, Java's ZGC as before. Three rounds in turns, flying through new land and 40 players (`scripts/benchmarks`, `Bench`) | flying on B: 92 FPS, 1% low 22, 17 frames over 33 ms | 103 FPS, 1% low 26, 9 frames; with players the same | yes |
+| Dec 24 | 26.x: G1 with Mojang's settings instead of ZGC, 3 GB | as above | 98 FPS, 1% low 21, 25 frames over 33 ms; pauses up to 46 ms with players instead of 22 | no |
 | Dec 24 | 1.8.9 on Azul's Java 17 (small download) against GraalVM (full package), start only | GraalVM: A 13.4, 10.9, 12.0 s | Azul: A 12.1, 13.4, 12.6 s | no change: the same within the noise. Azul uses half the processor time |
 | Dec 24 | 1.8.9: helper threads load the classes of the last start ahead | later starts A 9.8, 9.5 s | A 9.8, 9.6 s | no: no gain, and started before Weave was ready it left our changes out |
 | Dec 24 | 1.8.9: its caches are made after the download too; the preparation waits until Lunar has written its own | first start A 22.9 s (nothing prepared, right jar order) | A 13.9 s | yes |

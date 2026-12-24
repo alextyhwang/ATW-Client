@@ -30,6 +30,7 @@
 #include "util/fs.h"
 #include "util/javahost.h"
 #include "util/linuxdesktop.h"
+#include "util/systemmemory.h"
 
 #ifdef Q_OS_WIN
 #ifndef NOMINMAX
@@ -204,7 +205,7 @@ bool OfflineLauncher::launchModern(const Account& account) {
         classPath << QDir::toNativeSeparators(FS::combinePaths(files, name));
     QStringList args = version.jvm;
     args << portableArgs(sanitizeJvmArgs(QProcess::splitCommand(config.jvmArgs)))
-         << QStringLiteral("-Xmx%1m").arg(config.maximumMemory)
+         << QStringLiteral("-Xmx%1m").arg(Atw::heapMb(config.maximumMemory, Atw::systemMemoryBytes(), version.jvm.contains(QStringLiteral("-XX:+UseZGC"))))
          << "-Dlunar.dataDir=" + lunar << "-Djava.library.path=" + natives
          << "-Duser.home=" + home << "-Djava.io.tmpdir=" + temp
          << QStringLiteral("-Dichor.usingIsolatedProfiles=true") << QStringLiteral("-Dichor.fabric.versionedModDirs=false")

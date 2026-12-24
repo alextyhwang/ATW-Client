@@ -41,6 +41,12 @@ inline int recommendedHeapMb(unsigned long long totalBytes) {
     return 3072;
 }
 
+// The heap of one start. Java's ZGC, which 26.x runs with, needs more room to work beside the game: with 4 GB instead of 3 the laptop had half as many
+// long frames (docs/SPEED_LOG.md). Only while the player has left the memory as we recommend it, and only where the computer has it to spare.
+inline int heapMb(int chosen, unsigned long long totalBytes, bool zgc) {
+    return zgc && chosen == 3072 && totalBytes >= 13ULL * 1024 * 1024 * 1024 ? 4096 : chosen;
+}
+
 } // namespace Atw
 
 #endif // ATW_SYSTEM_MEMORY_H
