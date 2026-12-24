@@ -37,7 +37,7 @@ main() {
     [ -z "$new" ] || tar -xJf "$work/first.tar.xz" -C "$folder"
     [ -z "${ATW_QUIET:-}" ] || { echo 'Done.'; return; }
     if [ "$system" = mac ]; then
-        open "$folder/atw-config.app"
+        open "$folder/ATW Client.app"
         echo "Done. ATW Client is in $folder."
     else
         # It puts itself into the desktop's menu.
