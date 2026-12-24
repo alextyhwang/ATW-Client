@@ -217,6 +217,7 @@ Keep them inside `game/` and `mixin/`, where possible, so that features never as
   `ListMixin`, `ButtonMixin`, `SliderMixin` and the like only say where. Lunar's pages, inventories, chat and signs are left alone;
   other mods' screens keep their background and get our buttons. An error turns it off until the next start and logs one line.
   Raised buttons are painted once for each height and state and then stretched, because their glow is about a thousand shapes.
+- `ConnectMixin`, `ConnectThreadMixin` and `AbortMixin` (from 1.20): "Connecting to the server" can always be left, see below.
 - `ModList` has the switches of our mods on a version. A mod without meaning says so there and in the
   launcher's Mods tab; the two lists must agree. What each mod does is in `res/mod-texts.json`.
 
@@ -235,6 +236,19 @@ the Mods page shows it with its switch, which tries it again. It comes back at t
 starts in a row. Whatever the hooks call goes through `Part.run` or `Part.ask`, also questions the game asks while drawing: an error
 there would end the game. `Atw.guard` is for what we cannot do without. On 1.8.9 Weave hands errors on to the game, so Overlay
 wraps its listeners in `OverlayPart` and Level Head its tags.
+
+### Connecting to a server
+
+Cancel and Esc leave "Connecting to the server" at once, whatever the network does, and a cancelled attempt is dead: its connection is
+cut and nothing it still brings is shown or joined. After 8 seconds without a sign of life a line says that the server has not answered
+yet, after 30 the attempt ends with Minecraft's "Timed out". Every byte from the server starts the clock again, and once the server let
+us in only Minecraft's own limits count, so queues and resource packs are not touched. `connect/Attempt` has these rules for all versions.
+
+- 1.8.9 (`ConnectHook`, `connect/Connecting` in atw-rebrand) had three faults. Lunar drops the press on Cancel until the connection is up
+  (`blockDisconnectButton`), because Minecraft would otherwise still join a cancelled server. Minecraft asks the account servers on its network
+  thread, and Cancel waited for that thread, which froze the game. The SRV lookup ran on the client thread before the screen even came.
+- Newer versions: Esc did nothing, and a name lookup that hangs had no limit.
+- A name lookup inside Windows cannot be interrupted. The thread of a cancelled attempt ends when Windows answers, without any effect.
 
 ## The map
 
@@ -607,6 +621,8 @@ stay outside the repository.
 **Speed.** `scripts/benchmarks/rounds.py` runs setups in turns, three times each, waits for a calm computer before every run and calls a
 difference real only when all runs of one setup beat all of the other by more than runs of the same setup differ. Start a measurement with
 the driver's `settle SECONDS`, which waits until every chunk in view is built.
+
+**Connections.** `scripts/tests/connect` has a made-up server that breaks off in every way and runs 1.8.9 and the newer versions through it; its README says how.
 
 **Broken parts.** `fail MINIMAP PATHS` makes parts throw, `fail` ends that, `works` lists which are on.
 

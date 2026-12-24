@@ -19,6 +19,7 @@ OVERLAY = MODS / "optimal-zone/src/main"
 SHARED = [LEVELHEAD / "com/atw/levelhead" / n for n in (
     "config/LevelHeadConfig.java", "data/LevelheadProvider.java", "data/LevelTag.java", "data/HttpJsonClient.java", "data/BedwarsPlayerStats.java",
     "data/BedwarsFetchResult.java", "data/BedwarsStatFormatter.java", "data/HypixelBedwarsProvider.java")] + [REBRAND / n for n in (
+    "connect/Attempt.java", "connect/Pulse.java",
     "hook/LunarNames.java", "look/Account.java", "look/Body.java", "look/Look.java", "look/LookException.java", "look/Problem.java", "look/Profile.java", "look/ProfileApi.java",
     "look/RecentSkins.java", "look/SkinImage.java", "skin/HudMenu.java", "skin/Icon.java", "skin/LauncherLink.java", "skin/LookPage.java", "skin/ModAbout.java", "skin/ModCard.java", "skin/ModSide.java", "skin/PackLink.java", "skin/PacksPage.java", "skin/Page.java", "skin/Pictures.java", "skin/Reveal.java",
     "skin/Scroll.java", "skin/ShaderEngine.java", "skin/ShaderLink.java", "skin/ShaderPictures.java", "skin/ShaderPreview.java",

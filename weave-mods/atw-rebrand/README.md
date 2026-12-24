@@ -11,6 +11,9 @@ Assets come from `res/lunar-overrides`, copied under the mod's unique
 early splash and display strings before Weave starts; see
 [branding](../../docs/BRANDING.md).
 
+`ConnectHook` and `connect/` let the player leave "Connecting to the server" at any moment; what was wrong and the rules are in
+[VERSIONS.md](../../docs/VERSIONS.md#connecting-to-a-server). If a place is not found after an update of Lunar, it logs `Cancelling a connection`.
+
 ## Menu style
 
 `LunarMenuHook`, `GuiButtonHook` and `GameScreenHook` draw the

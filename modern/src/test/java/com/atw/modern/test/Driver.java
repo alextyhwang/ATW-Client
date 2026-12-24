@@ -50,6 +50,9 @@ public final class Driver implements Runnable {
 
     @Override
     public void run() {
+        //#if MC >= 12000
+        Watch.tick();
+        //#endif
         if (Bench.running()) return;
         if (wait > 0) {
             wait--;
@@ -431,6 +434,27 @@ public final class Driver implements Runnable {
             }
             //#endif
             case "gui": say("gui " + com.atw.modern.game.Canvas.width() + "x" + com.atw.modern.game.Canvas.height()); break;
+            //#if MC >= 12111
+            case "lan": {
+                // lan PORT: this world for a second game on the same computer, without accounts.
+                var host = Mc.mc().getSingleplayerServer();
+                host.setUsesAuthentication(false);
+                //#if MC >= 260200
+                say("lan " + host.publishServer(net.minecraft.server.MinecraftServer.MultiplayerScope.LAN, false, Integer.parseInt(with)));
+                //#else
+                say("lan " + host.publishServer(net.minecraft.world.level.GameType.CREATIVE, false, Integer.parseInt(with)));
+                //#endif
+                break;
+            }
+            //#endif
+            //#if MC >= 12000
+            case "connect": Watch.connect(with); break;
+            case "servers": Mc.open(new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(new net.minecraft.client.gui.screens.TitleScreen())); break;
+            case "places": Watch.buttons(); break;
+            case "cancel": Watch.cancel(with.equals("esc")); break;
+            //#endif
+            case "prop": System.setProperty(with.split(" ")[0], with.split(" ")[1]); break;
+            case "now": say("NOW " + System.currentTimeMillis()); break;
             case "quit": Mc.mc().stop(); break;
             case "shader": {
                 // shader PACK.zip or off, as a click on the Shaders page ends.
