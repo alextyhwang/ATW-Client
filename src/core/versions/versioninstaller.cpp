@@ -293,6 +293,23 @@ void VersionInstaller::begin(const GameVersions::Version& version) {
         }});
     }
 
+    // Java makes the rest, and with these it shows the player's skin while the rest is on its way.
+    early.clear();
+    auto soon = [this](int number) {
+        early.insert(list.files[number].hash);
+        for (const auto& piece : list.files[number].pieces)
+            early.insert(piece.first);
+    };
+    for (const int number : plan.folders)
+        if (list.folders[number].to == kJava) {
+            for (const int archive : list.folders[number].unpack)
+                soon(archive);
+            for (const auto& inside : list.folders[number].with)
+                soon(inside.second);
+        }
+    for (const int number : plan.files)
+        if (const QString& to = list.files[number].to; to.startsWith(QLatin1String("runtime/weave/vanilla-")) || to.contains(QLatin1String("/.weave/mods/ATWRebrand")) || to.contains(QLatin1String("/libraries/com/google/code/gson/")))
+            soon(number);
     for (const int number : plan.files)
         fetch(number, false);
     for (const int number : plan.inputs)
@@ -424,7 +441,7 @@ void VersionInstaller::download(const QByteArray& hash, qint64 size, const QStri
     }
     if (address.isEmpty())
         return fail(QStringLiteral("This copy of ATW Client is incomplete. Unpack ATW again."));
-    downloads->add({hash, size, address, size >= Downloads::kLarge ? disk->part(hash) : QString()});
+    downloads->add({hash, size, address, size >= Downloads::kLarge ? disk->part(hash) : QString(), false, early.contains(hash)});
 }
 
 // ---- What arrives
@@ -698,7 +715,11 @@ QString VersionInstaller::makeFolder(const Folder& folder) {
         if (folder.to == kJava) {
             QProcess tar;
             tar.setProgram(qEnvironmentVariable("SystemRoot", QStringLiteral("C:/Windows")) + QStringLiteral("/System32/tar.exe"));
-            tar.setArguments({QStringLiteral("-xf"), native(input(number)), QStringLiteral("--strip-components"), QString::number(folder.strip), QStringLiteral("-C"), native(stage)});
+            // Relative paths, because it cannot open one with letters the system's code page doesn't have, as in some users' names.
+            const QDir here(root);
+            tar.setWorkingDirectory(root);
+            tar.setArguments({QStringLiteral("-xf"), native(here.relativeFilePath(input(number))), QStringLiteral("--strip-components"), QString::number(folder.strip),
+                              QStringLiteral("-C"), native(here.relativeFilePath(stage))});
             tar.setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments* arguments) { arguments->flags |= CREATE_NO_WINDOW; });
             tar.start();
             if (!tar.waitForStarted(15000) || !tar.waitForFinished(300000) || tar.exitStatus() != QProcess::NormalExit || tar.exitCode() != 0)

@@ -100,6 +100,7 @@ private:
     QHash<QByteArray, GameVersions::SpeedMod> speed;
     QVector<Step> steps;
     QVector<int> pieced;                        // files that come in pieces
+    QSet<QByteArray> early;                     // what the setup needs before the game is complete
     QSet<QByteArray> arriving;
     QThreadPool files, makers;
     int busy = 0;       // jobs in the pools

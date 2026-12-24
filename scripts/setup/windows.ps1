@@ -6,7 +6,7 @@
     $base = '@BASE@'
     $sums = @{ app = '@WINDOWS-APP@'; first = '@WINDOWS-FIRST@' }
     $home_ = if ($env:ATW_FOLDER) { $env:ATW_FOLDER } else { Join-Path $env:LOCALAPPDATA 'ATW Client' }
-    $work = Join-Path ([IO.Path]::GetTempPath()) ('atw-' + [Guid]::NewGuid().ToString('N'))
+    $work = Join-Path $home_ 'setup-files'
 
     function Get-Part($name) {
         $file = Join-Path $work "$name.zip"
@@ -31,10 +31,14 @@
         $first = if ($new) { Get-Part 'first' }
         Write-Host 'Setting it up...'
         $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
-        foreach ($part in @($app, $first) | Where-Object { $_ }) {
-            & $tar -xf $part -C $home_
-            if ($LASTEXITCODE -ne 0) { throw "ATW Client could not be unpacked into $home_." }
-        }
+        # Relative paths: tar cannot open one with letters the system's code page doesn't have, as in some users' names.
+        Push-Location $home_
+        try {
+            foreach ($part in @($app, $first) | Where-Object { $_ }) {
+                & $tar -xf ('setup-files\' + (Split-Path $part -Leaf))
+                if ($LASTEXITCODE -ne 0) { throw "ATW Client could not be unpacked into $home_." }
+            }
+        } finally { Pop-Location }
         $program = Join-Path $home_ 'atw-config.exe'
         if (-not $env:ATW_QUIET) {
             $shell = New-Object -ComObject WScript.Shell
