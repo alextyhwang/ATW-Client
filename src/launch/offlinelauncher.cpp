@@ -588,7 +588,8 @@ void OfflineLauncher::endProcess() {
 
 void OfflineLauncher::behind(const QString& logs) {
     process->setProcessChannelMode(QProcess::MergedChannels);
-    process->setStandardOutputFile(FS::combinePaths(logs, QStringLiteral("prepare.log")), QIODevice::Truncate);
+    // The second attempt leaves what the first one wrote: it says where its threads stood.
+    process->setStandardOutputFile(FS::combinePaths(logs, QStringLiteral("prepare.log")), preparesAlone ? QIODevice::Append : QIODevice::Truncate);
     process->setStandardInputFile(QProcess::nullDevice());
 #ifdef Q_OS_WIN
     process->setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments* arguments) { arguments->flags |= CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS; });
