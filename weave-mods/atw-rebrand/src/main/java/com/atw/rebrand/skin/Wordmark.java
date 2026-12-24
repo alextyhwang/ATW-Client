@@ -36,6 +36,11 @@ final class Wordmark {
 
     private Wordmark() {}
 
+    /** Paints it twice for nobody, small, so that the one on the loading screen is quick. */
+    static void warm() {
+        for (int i = 0; i < 2; i++) paint("ATW CLIENT", 5, 38, Theme.accent());
+    }
+
     /**
      * The one spacing there is, whatever the size: a third more than a square between letters, and the same as three and a half such gaps between
      * words. The mark is only ever scaled as a whole, by whole pixels for a square. src/launch/launchshow.cpp and scripts/generate_branding.py

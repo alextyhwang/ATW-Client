@@ -204,6 +204,10 @@ bool OfflineLauncher::launchModern(const Account& account) {
     for (const QString& name : version.classPath)
         classPath << QDir::toNativeSeparators(FS::combinePaths(files, name));
     QStringList args = version.jvm;
+    // Java's own choice is G1 with pauses of up to 200 ms in mind. Minecraft's launcher asks for 50, and on the laptop that was a tenth more frames too.
+    if (args.filter(QRegularExpression(QStringLiteral("^-XX:\\+Use\\w+GC$"))).isEmpty())
+        args << QStringLiteral("-XX:+UnlockExperimentalVMOptions") << QStringLiteral("-XX:+UseG1GC") << QStringLiteral("-XX:G1NewSizePercent=20")
+             << QStringLiteral("-XX:G1ReservePercent=20") << QStringLiteral("-XX:MaxGCPauseMillis=50") << QStringLiteral("-XX:G1HeapRegionSize=32M");
     args << portableArgs(sanitizeJvmArgs(QProcess::splitCommand(config.jvmArgs)))
          << QStringLiteral("-Xmx%1m").arg(Atw::heapMb(config.maximumMemory, Atw::systemMemoryBytes(), version.jvm.contains(QStringLiteral("-XX:+UseZGC"))))
          << "-Dlunar.dataDir=" + lunar << "-Djava.library.path=" + natives

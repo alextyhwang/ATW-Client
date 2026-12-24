@@ -9,6 +9,9 @@ Computers: **A** is a fast Windows PC with an NVIDIA card. **B** is a weak Linux
 
 | Date | Change | Before | After | Kept |
 |---|---|---|---|---|
+| Dec 24 | Versions without a collector of their own (up to 1.21.11): Minecraft's G1 settings. Three rounds in turns | 1.21.11 flying on B: 118, 116, 114 FPS, 1% low 29, 99 of 100 frames under 24.5 ms; 40 players 223 FPS | 132, 128, 120 FPS, 1% low 31, under 22.5 ms; 221 FPS | yes |
+| Dec 24 | 26.4.1 on 2 GB, as on a computer with 8: G1 instead of ZGC | flying on B: 97 FPS, 1% low 26, 14 frames over 33 ms | 96 FPS, 1% low 20, 24 frames | no |
+| Dec 24 | 1.8.9: another thread draws letters early, so that Lunar's fonts are quicker | A 8.4 s | A 11.0 s: Java's own window system starts before the game's | no |
 | Dec 24 | 1.8.9: LWJGL waits 60 ms instead of 500 for Windows to ask for the window's icon, twice per start (`IconHook`); emotes and every class of our mods are stored by the preparation. On a hidden test desktop nobody ever asks, so on a real one the icon may gain less | A 11.1, 12.0, 10.2, 9.9 s (median 10.6) | A 9.1, 9.3, 8.8, 9.0 s (median 9.1) | yes |
 | Dec 24 | 1.8.9: its class cache is unpacked on several threads, its files are summed up by their lists, (the search for 1,302 cosmetics that are not in the package was not off yet in this test). Four starts each, in turns | A 11.7, 10.2, 10.6, 11.3 s (median 10.9) | A 9.8, 10.5, 10.3, 9.8 s (median 10.0) | yes |
 | Dec 24 | 26.x: 4 GB of memory instead of 3 where the computer has 16, Java's ZGC as before. Three rounds in turns, flying through new land and 40 players (`scripts/benchmarks`, `Bench`) | flying on B: 92 FPS, 1% low 22, 17 frames over 33 ms | 103 FPS, 1% low 26, 9 frames; with players the same | yes |
