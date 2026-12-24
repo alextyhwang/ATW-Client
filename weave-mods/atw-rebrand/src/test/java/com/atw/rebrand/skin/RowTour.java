@@ -72,9 +72,9 @@ public final class RowTour {
     /** Whether Lunar passes on a click everywhere in the window, in real pixels: its bounds and those of the picture. */
     public static String bounds() {
         Object window = ModsWindow.window();
-        net.minecraft.client.gui.ScaledResolution gui = new net.minecraft.client.gui.ScaledResolution(net.minecraft.client.Minecraft.getMinecraft());
-        float unit = gui.getScaleFactor(), right = (Lunar.x(window) + Lunar.width(window)) * unit, bottom = (Lunar.y(window) + Lunar.height(window)) * unit;
         Paint.roomy(true);
+        // Both begin at the same place, which gives Lunar's unit.
+        float unit = Paint.x(168) / Lunar.x(window), right = (Lunar.x(window) + Lunar.width(window)) * unit, bottom = (Lunar.y(window) + Lunar.height(window)) * unit;
         String said = "clicks reach " + right + "," + bottom + " of " + Paint.x(1272) + "," + Paint.y(737);
         boolean wrong = right < Paint.x(1272) - 2 || bottom < Paint.y(737) - 2;
         Paint.roomy(false);
