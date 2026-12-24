@@ -13,8 +13,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'scripts/scenes'))
 from build import Scene
 from flight import SPEED, SWITCH, U, smooth
 
-FINAL = (-21.5, 89.34, -36.78, 61.23, 4.24, 90.0)       # the menu picture's own place, found by its trees
+FINAL = (-17, 90.5, -39.5, 62, -5, 57)                     # where the old menu picture was taken (found by its trees), nearer and with a normal lens
 SECONDS, ENDING, LONG = 11 + 5 / 12, 10.5, 28           # of a room, of the ending; blocks of a cave
+LENS = 50                 # degrees from top to bottom: a normal video camera, about 26 mm
 AHEAD, DOWN = 9, 30       # how far ahead it looks; blocks of the island's file below a cave's beginning
 CORNER = (16, DOWN, 34)
 # Where a cave begins (x, y, z), the places in between, where the next one begins.
@@ -65,7 +66,7 @@ class Way:
             turn = math.degrees(math.atan2(u[0] * v[2] - u[2] * v[0], u[0] * v[0] + u[2] * v[2]))
             yaw, pitch = math.degrees(math.atan2(-d[0], d[2])), -math.degrees(math.asin(d[1])) * .7
             yaw = FINAL[3] + ((yaw - FINAL[3] + 180) % 360 - 180) * (1 - k)
-            o.append(np.array([*here, yaw, FINAL[4] * k + pitch * (1 - k), turn * .16 * (1 - k), 76 + (FINAL[5] - 76) * k]))
+            o.append(np.array([*here, yaw, FINAL[4] * k + pitch * (1 - k), turn * .16 * (1 - k), LENS + (FINAL[5] - LENS) * k]))
         return o
 
     def film(s, rate, sub):
