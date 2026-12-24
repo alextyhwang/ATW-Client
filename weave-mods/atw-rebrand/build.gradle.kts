@@ -23,6 +23,7 @@ weave {
             // Cancel and Esc on "Connecting to the server".
             "com.atw.rebrand.hook.ConnectHook",
             "com.atw.rebrand.hook.CloseHook",
+            "com.atw.rebrand.hook.DebugScreenHook",
             "com.atw.rebrand.hook.FullScreenHook"
         )
         mcpMappings()

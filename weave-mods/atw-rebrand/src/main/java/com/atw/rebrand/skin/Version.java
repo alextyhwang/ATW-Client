@@ -7,4 +7,7 @@ public final class Version {
     public static final String TITLE = NAME + (System.getProperty("atw.minecraft") == null ? "" : " - Minecraft " + System.getProperty("atw.minecraft"));
 
     private Version() {}
+
+    /** The F3 screen shows the file of the effect in use. Without the name in front it says what it is. */
+    public static String shader(String file) { return file == null ? null : file.replace("/lunar_", "/"); }
 }

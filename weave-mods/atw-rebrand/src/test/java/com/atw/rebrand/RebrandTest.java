@@ -188,6 +188,35 @@ class RebrandTest {
         }
     }
 
+    /** Optional like the one above, and on OptiFine's own F3 screen where ATW_OPTIFINE_JAR has one. */
+    @Test void debugScreenAndCrashReportsNameUsButServersHearLunar() throws Exception {
+        for (String jar : new String[]{System.getProperty("atw.namedJar", ""), System.getProperty("atw.optifineJar", "")}) {
+            org.junit.jupiter.api.Assumptions.assumeTrue(!jar.isEmpty() && new java.io.File(jar).isFile(), "ATW_NAMED_JAR or ATW_OPTIFINE_JAR not set");
+            try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(jar)) {
+                for (String name : new String[]{"net/minecraft/client/gui/GuiOverlayDebug", "net/minecraft/client/Minecraft$2", "net/minecraft/server/integrated/IntegratedServer$2"}) {
+                    ClassNode node = read(zip, name + ".class");
+                    new com.atw.rebrand.hook.DebugScreenHook().transform(node, mock(Hook.AssemblerConfig.class));
+                    long names = 0;
+                    for (MethodNode method : node.methods) {
+                        assertEquals(0, count(method, i -> isCall(i, "getClientModName")), name);
+                        names += count(method, i -> i instanceof LdcInsnNode && com.atw.rebrand.skin.Version.NAME.equals(((LdcInsnNode) i).cst));
+                        new Analyzer<>(new BasicVerifier()).analyze(node.name, method);
+                    }
+                    // The F3 screen has a short and a long form.
+                    assertEquals(name.endsWith("GuiOverlayDebug") ? 2 : 1, names, name);
+                }
+                // The hook is not registered for the packet that tells a server.
+                java.util.List<String> targets = java.util.Arrays.asList(new com.atw.rebrand.hook.DebugScreenHook().getTargets());
+                assertFalse(targets.contains("net/minecraft/client/network/NetHandlerPlayClient") || targets.contains("net/minecraft/client/ClientBrandRetriever"));
+            }
+        }
+    }
+
+    @Test void theEffectOnTheDebugScreenHasNoForeignName() {
+        assertEquals("minecraft:shaders/post/motionblur.json", com.atw.rebrand.skin.Version.shader("minecraft:shaders/post/lunar_motionblur.json"));
+        assertNull(com.atw.rebrand.skin.Version.shader(null));
+    }
+
     private static ClassNode read(java.util.zip.ZipFile zip, String entry) throws Exception {
         try (java.io.InputStream in = zip.getInputStream(zip.getEntry(entry))) {
             ClassNode node = new ClassNode();
