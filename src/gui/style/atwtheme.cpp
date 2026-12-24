@@ -259,6 +259,10 @@ QLabel#setupBody {
 QLabel#modName {
     color: #E7EDF9;
 }
+QLabel#modRemark {
+    color: #6C6C6C;
+    font-size: 16px;
+}
 QLabel#modText {
     color: #BFBFBF;
     font-size: 16px;

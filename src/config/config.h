@@ -47,6 +47,7 @@ public:
 
     bool closeOnLaunch;     // the launcher hides while the game runs
     bool autoLaunchOnOpen;
+    bool showSpeedMods;     // the line "Performance" on the Mods tab is open
 
     bool useCustomMinecraftDir;
     QString customMinecraftDir;

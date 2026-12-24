@@ -118,6 +118,7 @@ void Config::save() {
 
     saveObj["closeOnLaunch"] = closeOnLaunch;
     saveObj["autoLaunchOnOpen"] = autoLaunchOnOpen;
+    saveObj["showSpeedMods"] = showSpeedMods;
 
     saveObj["jvmArgs"] = jvmArgs;
     saveObj["javaOptimizationProfile"] = javaOptimizationProfile;
@@ -210,6 +211,7 @@ Config Config::load() {
         jsonObj["enableLunarEnable"].toBool(true),
         readCloseOnLaunch(jsonObj),
         jsonObj["autoLaunchOnOpen"].toBool(true),
+        jsonObj["showSpeedMods"].toBool(false),
         jsonObj["useCustomMinecraftDir"].toBool(false),
         resolvePortablePath(jsonObj["customMinecraftDir"].toString()),
         jsonObj["joinServerOnLaunch"].toBool(false),

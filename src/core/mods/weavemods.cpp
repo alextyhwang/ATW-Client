@@ -95,6 +95,10 @@ Atw::Core::WeaveMods::State Atw::Core::WeaveMods::state(const QList<Mod>& mods, 
     return copies.isEmpty() ? State::Missing : countEnabled(copies) ? State::On : State::Off;
 }
 
+bool Atw::Core::WeaveMods::optional(const QString& id) {
+    return std::any_of(std::begin(kAtwMods), std::end(kAtwMods), [&id](const AtwMod& atw) { return id == QLatin1String(atw.id) && atw.need == Need::Optional; });
+}
+
 QStringList Atw::Core::WeaveMods::missing(const QList<Mod>& mods) {
     QStringList names;
     for (const AtwMod& atw : kAtwMods) {

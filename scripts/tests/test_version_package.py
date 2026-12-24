@@ -166,7 +166,7 @@ class SpeedMods(unittest.TestCase):
 
     def test_every_mod_has_a_short_line_and_a_longer_text(self):
         groups = json.loads((ROOT / "res/mod-texts.json").read_text("utf-8"))
-        known = {"name", "line", "see", "keys", "cost", "not", "more", "pictures", "options", "1.8.9", "newer"}
+        known = {"name", "line", "group", "only", "see", "keys", "cost", "not", "more", "pictures", "options", "1.8.9", "newer"}
         for group, mods in groups.items():
             for mod, text in mods.items():
                 for client in ({}, text.get("1.8.9", {}), text.get("newer", {})):
@@ -175,6 +175,22 @@ class SpeedMods(unittest.TestCase):
                     self.assertTrue(whole["name"] and whole["line"] and len(whole["line"]) <= 43, mod)   # longer does not fit the launcher's list
                     self.assertFalse(whole["line"].endswith("."), mod)
                     self.assertGreater(sum(len(whole.get(key, "")) for key in ("see", "keys", "cost", "not", "more")), 25, mod)
+    def test_every_mod_we_ship_has_its_group_in_the_launcher(self):
+        words = json.loads((ROOT / "res/mod-texts.json").read_text("utf-8"))
+        shipped = {mod["id"] for mods in json.loads((ROOT / "scripts/versions/speedmods.json").read_text("utf-8")).values() for mod in mods}
+        self.assertEqual({}, {mod: words["fabric"].get(mod, {}).get("group") for mod in shipped if words["fabric"].get(mod, {}).get("group") not in ("extra", "speed")})
+        classic = set(re.findall(r'\{"([a-z-]+)", "[^"]+", Need::', (ROOT / "src/core/mods/weavemods.cpp").read_text("utf-8")))
+        newer = set(re.findall(r'new Mod\("([a-z-]+)"|mod\("([a-z-]+)"', (ROOT / "modern/src/main/java/com/atw/modern/ModList.java").read_text("utf-8")))
+        newer = {a or b for a, b in newer}
+        self.assertTrue(len(classic) > 5 and len(newer) > 2, (classic, newer))
+        for mod in classic | newer:
+            self.assertIn(words["atw"].get(mod, {}).get("group"), ("atw", "extra", "speed"), mod)
+        only = {mod: text.get("only") for mod, text in words["atw"].items()}
+        self.assertEqual(classic, {mod for mod in only if only[mod] != "newer"})
+        self.assertEqual(newer, {mod for mod in only if only[mod] != "1.8.9"})
+
+    def test_every_icon_belongs_to_a_mod(self):
+        groups = json.loads((ROOT / "res/mod-texts.json").read_text("utf-8"))
         icons = {path.stem for path in (ROOT / "res/mod-icons").glob("*.png")} - {"sheet", "missing", "avatar", "profile_default"}
         self.assertEqual(set(), icons - {mod for mods in groups.values() for mod in mods})
 

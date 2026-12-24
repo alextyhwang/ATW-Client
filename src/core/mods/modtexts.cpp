@@ -5,6 +5,8 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 
+#include <algorithm>
+
 #include "util/fs.h"
 
 namespace {
@@ -15,6 +17,23 @@ const QJsonObject& words() {
     }();
     return all;
 }
+}
+
+ModTexts::Shelf ModTexts::shelf(Group group, const QString& id) {
+    const QString name = words()[group == Group::Atw ? QStringLiteral("atw") : QStringLiteral("fabric")].toObject()[id].toObject()[QStringLiteral("group")].toString();
+    return name == QLatin1String("atw") ? Shelf::Atw : name == QLatin1String("extra") ? Shelf::Extra : name == QLatin1String("speed") ? Shelf::Speed : Shelf::None;
+}
+
+QStringList ModTexts::ours(bool classic) {
+    const QJsonObject all = words()[QStringLiteral("atw")].toObject();
+    QStringList ids;
+    for (const QString& id : all.keys()) {
+        const QString only = all[id].toObject()[QStringLiteral("only")].toString();
+        if (only.isEmpty() || only == (classic ? QLatin1String("1.8.9") : QLatin1String("newer")))
+            ids << id;
+    }
+    std::sort(ids.begin(), ids.end(), [classic](const QString& a, const QString& b) { return find(Group::Atw, a, classic).name < find(Group::Atw, b, classic).name; });
+    return ids;
 }
 
 ModTexts::Text ModTexts::find(Group group, const QString& id, bool classic) {

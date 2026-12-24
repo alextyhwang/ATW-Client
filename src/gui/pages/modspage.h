@@ -1,21 +1,20 @@
 //
-// Mods tab: a switch for each optional ATW mod. The mods the game needs always
-// load and are not listed. Everything else in use sits behind Manage.
+// Mods tab: every mod of the chosen version in one list, ATW's own first, then others that give the player something, then
+// the player's own, and the ones that only make the game faster behind one line. A click on a mod tells what it does.
 //
 
 #ifndef LUNAR_CLIENT_QT_MODSPAGE_H
 #define LUNAR_CLIENT_QT_MODSPAGE_H
 
 #include "configurationpage.h"
-#include "core/mods/modtexts.h"
+#include "core/mods/weavemods.h"
+#include "gui/mods/modlist.h"
 
 class AgentsModel;
 class AgentsView;
-class GameModsModel;
 class ModAbout;
 class ModsModel;
 class ModsView;
-class QCheckBox;
 class QFileSystemWatcher;
 class QLabel;
 class QPushButton;
@@ -39,25 +38,15 @@ protected:
     void showEvent(QShowEvent* event) override;
 
 private:
-    struct Row {
-        QString id;
-        QString about;
-        QLabel* line;
-        QCheckBox* toggle;
-    };
-
     QWidget* createMain();
+    // Removing mods, and Java agents. For 1.8.9 only.
     QWidget* createOthers();
-    // Versions other than 1.8.9: one ATW mod holds all of them, so this only tells what works.
-    QWidget* createModern();
-    // Their Fabric mods: the speed mods ATW picks and whatever the player added.
-    QWidget* createFabric();
-    void showFabric(bool fabric);
-    void refreshFabric();
+    bool classic() const;
     QString fabricFolder() const;
-    void showModern();
-    // What one mod does, in place of the list it was clicked in.
-    void showAbout(const QPixmap& icon, const ModTexts::Text& text, const QString& state, QWidget* from);
+    QVector<ModList::Entry> entries(const QList<Mod>& weave) const;
+    void turn(const QString& key, bool on);
+    void showAbout(const QString& key);
+    void showList();
     void showOthers(bool others);
     void addMods(const QStringList& files);
     void refresh();
@@ -66,24 +55,15 @@ private:
 
     QWidget* mainView;
     QWidget* othersView;
-    QWidget* modernView;
-    QWidget* fabricView;
-    QLabel* fabricHeading;
-    QLabel* fabricCount;
-    QPushButton* fabricManage;
-    QPushButton* fabricBack;
-    GameModsModel* fabricModel;
-    QFileSystemWatcher* fabricWatcher;
-    QLabel* modernHeading;
     ModAbout* aboutView;
-    QWidget* behind = nullptr;
-    QList<Row> rows;
+    ModList* list;
     QLabel* hint;
-    QLabel* othersCount;
     QPushButton* manage;
+    QPushButton* folder;
     QPushButton* back;
     QLabel* notice;
     QString missing;
+    QFileSystemWatcher* fabricWatcher;
 
     ModsModel* modsModel;
     ModsView* mods;

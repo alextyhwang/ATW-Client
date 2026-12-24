@@ -1,9 +1,12 @@
 // The launcher's own window without a screen, clicked through: what the setup offers, and the launcher that hides for the game.
-//   setup_test packs|played|fast|hide|crash|open|settings
+//   setup_test packs|played|fast|hide|crash|open|settings|mods [OUT]
 #include <QAbstractButton>
 #include <QApplication>
 #include <QElapsedTimer>
+#include <QPainter>
+#include <QTabBar>
 #include <QEventLoop>
+#include <QLabel>
 #include <QTextStream>
 #include <QTimer>
 
@@ -273,6 +276,114 @@ static void open() {
     CHECK(window.isVisible());
 }
 
+static const char* const kWeave = "data/home/.weave/mods/";
+
+static void weave(const QByteArray& file, const QByteArray& id, const QByteArray& name) {
+    Package::put(kWeave + QString::fromLatin1(file), Package::jar("weave.mod.json", "{\"modId\": \"" + id + "\", \"name\": \"" + name + "\"}"));
+}
+
+// The Mods tab, for both kinds of versions. OUT gets a picture of each state.
+static void mods(const QString& out) {
+    ready();
+    for (const char* id : {"atw-overlay", "atw-levelhead", "atw-safe-walk", "atw-rebrand", "atw-render-boost", "rawinput", "nohitdelay", "atw-audio-follow"})
+        weave(QByteArray(id) + ".jar", id, id);
+    weave("theirs.jar", "someones-mod", "Someone's Mod");
+    const QString folder = "data/games/26.4.1/mods/";
+    Package::put(folder + "minimap.jar", Package::jar("fabric.mod.json", "{\"id\": \"theirs\", \"name\": \"Their Minimap\", \"description\": \"A map.\"}"));
+
+    for (const QString& version : {QStringLiteral("1.8.9"), QStringLiteral("26.4.1")}) {
+        const bool old = version == QLatin1String("1.8.9");
+        Package::put("config/settings.json", "{\"version\": \"" + version.toLatin1() + "\"}");
+        for (const bool before : {false, true}) {
+            MainWindow window;
+            window.show();
+            window.resize(608, 785);
+            QTabBar* tabs = window.findChild<QTabBar*>("mainTabBar");
+            tabs->setCurrentIndex(1);
+            rest(700);
+            auto shows = [&](const QString& name) {
+                for (QWidget* each : window.findChildren<QWidget*>())
+                    if (each->isVisible() && each->accessibleName() == "About " + name)
+                        return true;
+                return false;
+            };
+            auto button = [&](const QString& name) -> QAbstractButton* {
+                for (QAbstractButton* each : window.findChildren<QAbstractButton*>())
+                    if (each->isVisible() && each->accessibleName().startsWith(name))
+                        return each;
+                return nullptr;
+            };
+            auto picture = [&](const QString& name) {
+                if (out.isEmpty())
+                    return;
+                rest(500);
+                QImage image(window.size(), QImage::Format_RGB32);
+                image.fill(QColor(0x1a, 0x1c, 0x22));
+                QPainter painter(&image);
+                window.render(&painter);
+                painter.end();
+                image.save(out + "/mods-" + version + "-" + name + ".png");
+            };
+            const QStringList fast = old ? QStringList{"Render Boost"} : QStringList{"Sodium", "Lithium", "FerriteCore"};
+            const QStringList ours = old ? QStringList{"Overlay", "Level Head", "Safe Walk", "No Hit Delay", "Raw Input", "ATW Menu"} : QStringList{"Overlay", "Level Head", "Safe Walk", "No Hit Delay"};
+            for (const QString& name : ours)
+                CHECK(shows(name));
+            CHECK(shows(old ? "Someone's Mod" : "Their Minimap"));
+            CHECK(old || (shows("Iris Shaders") && shows("Continuity") && shows("Entity Texture Features")));
+            CHECK(old || (!shows("Raw Input") && !shows("ATW Menu")));
+            // Closed at first, and as it was left after that.
+            for (const QString& name : fast)
+                CHECK(shows(name) == before);
+            QAbstractButton* line = button("Performance, ");
+            CHECK(line && line->accessibleName() == (old ? "Performance, 1" : "Performance, 6"));
+            if (before || !line)
+                continue;
+            picture("closed");
+
+            if (old) {
+                // What always loads has no switch.
+                CHECK(button("Overlay") && !button("Raw Input") && !button("Render Boost"));
+                button("Overlay")->click();
+                CHECK(QFile::exists(Package::path(kWeave + QStringLiteral("atw-overlay.jar.disabled"))) && !QFile::exists(Package::path(kWeave + QStringLiteral("atw-overlay.jar"))));
+                rest(500);      // the folder is watched
+                CHECK(!static_cast<QAbstractButton*>(button("Overlay"))->isChecked());
+                button("Overlay")->click();
+                CHECK(QFile::exists(Package::path(kWeave + QStringLiteral("atw-overlay.jar"))));
+                button("Someone's Mod")->click();
+                CHECK(QFile::exists(Package::path(kWeave + QStringLiteral("theirs.jar.disabled"))));
+                rest(500);
+                button("Someone's Mod")->click();
+                CHECK(QFile::exists(Package::path(kWeave + QStringLiteral("theirs.jar"))));
+            } else {
+                CHECK(!button("Overlay"));
+                button("Iris Shaders")->click();
+                button("Their Minimap")->click();
+                QFile off(Package::path(folder + "atw-off.txt"));
+                CHECK(off.open(QIODevice::ReadOnly) && off.readAll() == "iris.jar\nminimap.jar\n");
+                off.close();        // or nobody could write it
+                rest(500);
+                button("Iris Shaders")->click();
+                button("Their Minimap")->click();
+            }
+            rest(300);
+            for (QLabel* label : window.findChildren<QLabel*>("modNotice"))
+                CHECK(!label->isVisible());
+            line = button("Performance, ");
+            line->click();
+            rest(400);
+            for (const QString& name : fast)
+                CHECK(shows(name));
+            picture("open");
+            // Again and again, faster than it opens.
+            for (int i = 0; i < 6; ++i) {
+                line->click();
+                rest(40);
+            }
+            CHECK(shows(fast.first()));
+        }
+    }
+}
+
 // Hiding is the default, also where the old default was written down. A choice stays.
 static void settings() {
     const auto hides = [](const QByteArray& file) {
@@ -320,6 +431,8 @@ int main(int argc, char* argv[]) {
         crash();
     else if (part == QLatin1String("open"))
         open();
+    else if (part == QLatin1String("mods"))
+        mods(QString::fromLocal8Bit(argc > 2 ? argv[2] : ""));
     else if (part == QLatin1String("settings"))
         settings();
     else

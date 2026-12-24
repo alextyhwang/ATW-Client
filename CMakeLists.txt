@@ -303,10 +303,10 @@ set(ATW_WIDGET_UI_SOURCES
         src/gui/agents/agentsview.h
         src/gui/mods/modsmodel.cpp
         src/gui/mods/modsmodel.h
-        src/gui/mods/gamemodsmodel.cpp
+        src/gui/mods/modlist.cpp
         src/gui/mods/modabout.cpp
         src/gui/mods/modabout.h
-        src/gui/mods/gamemodsmodel.h
+        src/gui/mods/modlist.h
         src/gui/mods/modsview.cpp
         src/gui/mods/modsview.h
         src/gui/style/removeoutline.cpp

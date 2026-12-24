@@ -8,6 +8,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QProcess>
+#include <zlib.h>
 
 #include "core/packs/packscanner.h"
 #include "util/fs.h"
@@ -45,6 +46,10 @@ inline int elsewhere(const QString& part) {
     QDir().mkpath(QFileInfo(starter).path());
     if (!QFile::copy(QCoreApplication::applicationFilePath(), program) || !QFile::copy(path(stand), starter))
         qFatal("cannot make the test's folder");
+    for (const QString& scene : QDir(path("branding/scenes")).entryList(QDir::Files)) {
+        QDir().mkpath(folder + "/branding/scenes");
+        QFile::copy(path("branding/scenes/" + scene), folder + "/branding/scenes/" + scene);
+    }
     QProcess process;
     process.setProcessChannelMode(QProcess::ForwardedChannels);
     process.start(program, QCoreApplication::arguments().mid(1));
@@ -58,6 +63,21 @@ inline void clean() {
         QDir(path(folder)).removeRecursively();
     put("config/theme.json", "{\"sounds\": false}");
     QDir().mkpath(path("home"));
+}
+
+// A jar with one small file in it.
+inline QByteArray jar(const QByteArray& name, const QByteArray& text) {
+    auto le = [](quint32 value, int bytes) {
+        QByteArray result;
+        for (int i = 0; i < bytes; ++i)
+            result += char(value >> (8 * i));
+        return result;
+    };
+    const quint32 sum = quint32(crc32(0, reinterpret_cast<const Bytef*>(text.constData()), uInt(text.size())));
+    const QByteArray sizes = le(sum, 4) + le(quint32(text.size()), 4) + le(quint32(text.size()), 4) + le(quint32(name.size()), 2);
+    const QByteArray local = QByteArray("PK\3\4", 4) + le(20, 2) + le(0, 2) + le(0, 2) + le(0, 4) + sizes + le(0, 2) + name + text;
+    const QByteArray central = QByteArray("PK\1\2", 4) + le(20, 2) + le(20, 2) + le(0, 2) + le(0, 2) + le(0, 4) + sizes + le(0, 2) + le(0, 2) + le(0, 2) + le(0, 2) + le(0, 4) + le(0, 4) + name;
+    return local + central + QByteArray("PK\5\6", 4) + le(0, 4) + le(1, 2) + le(1, 2) + le(quint32(central.size()), 4) + le(quint32(local.size()), 4) + le(0, 2);
 }
 
 // Somebody who played Minecraft before.
