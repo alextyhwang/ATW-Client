@@ -37,14 +37,41 @@ final class Type {
     static boolean canDraw(String text) { return FONT != null && !text.isEmpty() && FONT.canDisplayUpTo(text) < 0; }
 
     /**
+     * The four sizes there are, in design pixels: small words such as descriptions and buttons, a row with its values, a title, and the name on
+     * a large picture. {@link #of} takes whatever a page asks for to the nearest of them, so that a list cannot have two.
+     */
+    static final float NOTE = 17, ROW = 21, TITLE = 24, HEAD = 28;
+    /** Letters are never smaller than this, in real pixels: at 8 the face has one pixel for a stem and nobody can read it. */
+    static final int LEAST = 16;
+
+    static float step(float design) { return design < 19.5f ? NOTE : design < 23 ? ROW : design < 26 ? TITLE : HEAD; }
+
+    /** The real pixels for a size of the design in this window. */
+    static float of(float design) {
+        float step = step(design), size = size(step * Paint.s), most = (step == NOTE ? 18.1f : step == ROW ? 25 : step * 1.17f) * Paint.s;
+        // Rounded up, words would need more room than the design has for them.
+        return size > most && size > LEAST ? size - 8 : size;
+    }
+
+    /**
      * The face's stems are an eighth of its size, so only multiples of eight give every stem the
      * same whole width. Takes the next one up if that is at most 12% larger than the design, or
      * if the one below would be much too small, as in a small window.
      */
-    static float size(float wanted) {
+    static float size(float wanted) { return Math.max(LEAST, small(wanted)); }
+
+    /** For Minecraft's own screens, where everything follows its GUI scale and the smallest one is small. */
+    static float small(float wanted) {
         float up = Math.max(1, (float) Math.ceil(wanted / 8 - 0.01f)) * 8;
         if (up == 16) return wanted < 12 ? 8 : 16;
         return up <= 8 || up <= wanted * 1.12f || up - 8 < wanted * 0.85f ? up : up - 8;
+    }
+
+    /** One size for words that belong together, such as tabs: the largest, up to the design's, at which each fits its room. All in real pixels. */
+    static float together(float design, float room, String... words) {
+        float size = of(design);
+        for (String word : words) while (size > LEAST && canDraw(word) && width(word, size) > room) size -= 8;
+        return size;
     }
 
     /** The loading screen's sizes, which the launcher draws too (src/launch/launchshow.cpp). */
@@ -82,6 +109,11 @@ final class Type {
 
     /** x, y is the top left of the capitals; they are three quarters of the size tall. */
     static void draw(String text, float size, float x, float y, int argb) {
+        if (Paint.marks != null) {
+            // Every letter ends with a gap of an eighth of its size.
+            Paint.mark("text", text, Math.round(x), Math.round(y), width(text, size) - size / 8, size * 0.75f);
+            if (Paint.dry()) return;
+        }
         Label label = label(text, size);
         Paint.texture(label.texture.getGlTextureId(), Math.round(x) - PAD, Math.round(y) - PAD, label.width, label.height, 0, 0, 1, 1, argb);
     }

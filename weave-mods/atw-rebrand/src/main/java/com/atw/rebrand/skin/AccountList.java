@@ -49,7 +49,7 @@ public final class AccountList {
     /** face is the plate's height and lettering its text size in design pixels; perUnit is real pixels per Lunar unit. */
     static void layout(Object switcher, float left, float top, float plateFace, float lettering, float perUnit) {
         if (owner.get() != switcher) { owner = new WeakReference<>(switcher); open = false; shown = 0; rows = List.of(); asking = null; }
-        x = left; y = top; face = plateFace; letters = Type.size(lettering * Paint.s); scale = plateFace / DESIGN_FACE; unit = perUnit;
+        x = left; y = top; face = plateFace; letters = Type.of(lettering); scale = plateFace / DESIGN_FACE; unit = perUnit;
         laid = null;
         measure(switcher);
         Lunar.bounds(switcher, x / unit, y / unit, plate / unit, face / unit);

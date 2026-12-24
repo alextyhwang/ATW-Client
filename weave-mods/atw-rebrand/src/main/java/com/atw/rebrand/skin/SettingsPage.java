@@ -15,7 +15,6 @@ import org.lwjgl.input.Mouse;
  * all of them. Lunar's options among them are drawn by {@link OptionsPage}.
  */
 final class SettingsPage {
-    private static final float BEGIN = 960, KNOB = 26;
     private static final long SURE_NANOS = 3_000_000_000L, AGAIN_NANOS = 400_000_000L;
     private static final Scroll SCROLL = new Scroll();
     /** Made once for each window: Lunar's options belong to it, and the fades of the controls need the same objects. */
@@ -29,6 +28,8 @@ final class SettingsPage {
     private static long foundAt;
     /** The key row waiting for a key, the slider being held, and the button that asked whether it is meant. */
     private static GameRow waiting, held, asked;
+    /** Where the track of the held slider begins. */
+    private static float heldFrom;
     private static long askedAt;
     /** The part of the group the bar led to, until the list is moved. */
     private static String led;
@@ -282,13 +283,13 @@ final class SettingsPage {
         GameRow row = held;
         boolean down = Mouse.isButtonDown(0);
         if (!down) held = null;
-        float pointer = (Page.mouseX - Paint.x(BEGIN + KNOB / 2)) / Paint.s / (OptionsPage.RIGHT - BEGIN - KNOB);
+        float pointer = (Page.mouseX - Paint.x(heldFrom + Columns.KNOB / 2)) / Paint.s / (Columns.RIGHT - heldFrom - Columns.KNOB);
         row.share(Math.max(0, Math.min(1, pointer)), !down);
     }
 
-    private static void row(GameRow row, float y) {
+    static void row(GameRow row, float y) {
         float left = ModSide.START;
-        if (row.kind == GameRow.Kind.HEADING) { OptionsPage.heading(row.name, left, y); return; }
+        if (row.kind == GameRow.Kind.HEADING) { OptionsPage.heading(row.name, left + Columns.LEFT, y); return; }
         Page.rect(left, y, ModSide.END - left, OptionsPage.ROW, 0xFF343435);
         if (Page.over(left, y, 420, OptionsPage.ROW)) Page.tip(row.text);
         float free = switch (row.kind) {
@@ -299,15 +300,9 @@ final class SettingsPage {
             case PICK -> pick(row, y);
             default -> button(row, y);
         };
-        if (!row.plain() && row.enabled()) {
-            free -= 43;
-            Page.icon(Icon.RESET, free, y + 8, 38, 16, "Reset to default", then(button -> row.reset()));
-        }
+        if (!row.plain() && row.enabled()) free = Columns.reset(free, y, then(button -> row.reset()));
         String note = row.kind == GameRow.Kind.KEY && row.clash() && waiting != row ? "Also used elsewhere" : row.note();
-        if (!note.isEmpty()) {
-            free -= Page.width(note, 17) + 14;
-            Page.line(note, free, y + OptionsPage.ROW / 2, 17, row.kind == GameRow.Kind.KEY ? 0xFFFFB45E : Surface.QUIET);
-        }
+        free = Columns.note(note, row.kind == GameRow.Kind.KEY ? "In use" : note, row.name, left, free, y, row.kind == GameRow.Kind.KEY ? 0xFFFFB45E : Surface.QUIET);
         OptionsPage.title(row.name, left, y, free);
     }
 
@@ -316,8 +311,8 @@ final class SettingsPage {
     private static float toggle(GameRow row, float y) {
         boolean on = row.on(), live = row.enabled();
         boolean hovered = live && Page.area(ModSide.START, y, ModSide.END - ModSide.START, OptionsPage.ROW, then(button -> row.flip()));
-        Surface.toggle(Paint.x(1171), Paint.y(y + 17), on, Surface.hover(row, on), hovered ? 1 : 0);
-        return 1171;
+        Columns.toggle(Columns.RIGHT, y, on, Surface.hover(row, on), hovered);
+        return Columns.RIGHT - Columns.SWITCH;
     }
 
     private static float choice(GameRow row, float y) {
@@ -330,28 +325,25 @@ final class SettingsPage {
     }
 
     private static float slider(GameRow row, float y) {
-        float s = Paint.s, middle = y + OptionsPage.ROW / 2, from = BEGIN - 24, wide = OptionsPage.RIGHT - BEGIN;
-        String value = Page.fit(row.value(), 20, 130);
-        boolean hovered = Page.area(BEGIN - 10, y + 8, wide + 20, OptionsPage.ROW - 16, then(button -> { if (button == 0) held = row; }));
-        Paint.begin();
-        Paint.rect(Paint.x(BEGIN), Paint.y(middle - 5), wide * s, 11 * s, 0xFF222329);
-        Paint.rect(Paint.x(BEGIN), Paint.y(middle - 5), wide * s, 3 * s, 0x52121317);
-        Paint.end();
-        float knob = BEGIN + (wide - KNOB) * (float) Math.max(0, Math.min(1, row.share()));
-        Surface.raised(Paint.x(knob), Paint.y(middle - 12), KNOB * s, 22 * s, Surface.Size.SWITCH, Theme.accent(), hovered || held == row ? 1 : 0, false, true);
-        Page.text(value, from - Page.wide(value, 20), Page.top(middle, 20), 20, Surface.TEXT);
-        // The way back to the default is where Lunar's sliders have it, unless the value is long.
-        return from - Math.max(71, Page.wide(value, 20) + 10);
+        String value = row.value();
+        // A track that is held stays where it is, or the handle would run away from the pointer.
+        float from = held == row ? heldFrom : Columns.slider(row, row.name, ModSide.START, value, Columns.RIGHT);
+        boolean hovered = Page.area(from - 10, y + 8, Columns.RIGHT - from + 20, OptionsPage.ROW - 16, then(button -> {
+            if (button != 0) return;
+            held = row;
+            heldFrom = from;
+        }));
+        Columns.track(from, Columns.RIGHT, y, row.share(), hovered || held == row);
+        return Columns.value(row, value, from, y, Surface.TEXT);
     }
 
     private static float key(GameRow row, float y) {
         boolean mine = waiting == row;
-        String label = mine ? "Press a key" : Page.fit(row.value(), 19, 180);
-        Page.button(label, 1027, y + 10.5f, 200, 36, Surface.Size.SMALL, 19, mine, row, then(button -> {
+        Columns.button(mine ? "Press a key" : row.value(), y, mine, row, then(button -> {
             if (button == 1) row.bind(0);
             else waiting = row;
         }));
-        if (Page.over(1027, y + 10.5f, 200, 36)) Page.tip(mine ? "Press a key or a mouse button. Escape clears it." : "Click, then press a key or a mouse button. Right-click to clear.");
+        if (Columns.overButton(y)) Page.tip(mine ? "Press a key or a mouse button. Escape clears it." : "Click, then press a key or a mouse button. Right-click to clear.");
         return 1027;
     }
 
@@ -365,15 +357,16 @@ final class SettingsPage {
         }));
         if (hovered && !on) Page.rect(ModSide.START, y, ModSide.END - ModSide.START, OptionsPage.ROW, 0xFF3C3C41);
         if (on) OptionsPage.glyph(Icon.CHECK, 1201, y + 17.5f, 22, true);
-        float end = 1181 - Page.wide(row.value(), 20);
-        Page.text(row.value(), end, Page.top(y + OptionsPage.ROW / 2, 20), 20, Surface.QUIET);
+        String value = Page.fit(row.value(), Type.ROW, 280);
+        float end = 1181 - Page.wide(value, Type.ROW);
+        Page.line(value, end, y + OptionsPage.ROW / 2, Type.ROW, Surface.QUIET);
         return end;
     }
 
     private static float button(GameRow row, float y) {
         if (!row.enabled()) return OptionsPage.RIGHT;
         boolean sure = asked == row && System.nanoTime() - askedAt < SURE_NANOS;
-        Page.button(sure ? "Sure?" : row.label, 1027, y + 10.5f, 200, 36, Surface.Size.SMALL, 19, sure, row, then(button -> {
+        Columns.button(sure ? "Sure?" : row.label, y, sure, row, then(button -> {
             if (row.asks && !sure) {
                 asked = row;
                 askedAt = System.nanoTime();

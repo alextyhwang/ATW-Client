@@ -14,7 +14,7 @@ this kit is the reference and the place to start new design work.
 | [`logo/atw-icon.svg`](logo/atw-icon.svg) | App icon: dark raised tile, ATW lettering, blue bar. Master artwork. |
 | [`logo/png/atw-icon-*.png`](logo/png/) | App icon at 16, 32, 64, 128, 256, 512 and 1024 px |
 | [`logo/atw-mark-light.svg`](logo/atw-mark-light.svg), [`-dark`](logo/atw-mark-dark.svg) | Lettermark without the tile: ATW over the blue bar |
-| [`logo/atw-wordmark-light.svg`](logo/atw-wordmark-light.svg), [`-dark`](logo/atw-wordmark-dark.svg) | ATW CLIENT on one line |
+| [`logo/atw-wordmark-light.svg`](logo/atw-wordmark-light.svg), [`-dark`](logo/atw-wordmark-dark.svg) | ATW CLIENT, as the menus of the game draw it |
 | [`logo/png/`](logo/png/) | PNG exports of the mark (512 px) and wordmark (1200 px) |
 | [`colors/palette.json`](colors/palette.json), [`palette.png`](colors/palette.png) | Colour tokens with hex values and uses |
 | [`banners/readme-banner.png`](banners/readme-banner.png) | 1600 x 520 header for the GitHub README |
@@ -60,6 +60,9 @@ Rules for the current logo:
 - Use the full icon for app icons, favicons and avatars. Use the lettermark or
   wordmark when the tile would sit inside another rounded container.
 - Keep the blue bar. It is the only colour in the logo.
+- There is one ATW CLIENT, with one spacing: 4/3 of a letter square between letters and 14/3 between words. Scale it as a whole and never
+  stretch the space between the letters to fill a width. The numbers are in `Wordmark.java`, `launchshow.cpp`, `generate_branding.py` and
+  `build_kit.py`.
 - Keep clear space of at least the bar's height around the mark, and half the
   ATW letter height around the wordmark.
 - Scale proportionally. Don't stretch, rotate, outline, or add gradients or
@@ -80,14 +83,14 @@ The look is a dark, slightly warm grey with one blue accent.
 | `accent` | `#4779D8` | Logo bar, LAUNCH button, active tab, toggles |
 | `text-active` | `#E7EDF9` | Text on accent surfaces |
 | `white` | `#FFFFFF` | ATW lettering on dark surfaces |
-| `value` | `#BFBFBF` | Values, secondary text, CLIENT in the light wordmark |
+| `value` | `#BFBFBF` | Values, secondary text |
 | `frame` | `#252526` | Window header, cards, icon face, banner background |
 | `body` | `#343435` | Window body, inputs, icon rim |
 | `edge` | `#2C2C2C` | Hard edge under raised surfaces |
 | `shadow` | `#202021` | Icon base tile |
 | `label` | `#929292` | Field labels |
 | `input-text` | `#6C6C6C` | Placeholder and input text |
-| `tab-inactive` | `#5C5C60` | Inactive tabs, CLIENT in the dark wordmark |
+| `tab-inactive` | `#5C5C60` | Inactive tabs |
 
 [`colors/palette.json`](colors/palette.json) is the machine-readable copy. If
 you change a value there, change `AtwTheme::Color` and `docs/UI_DESIGN.md` too.
@@ -97,7 +100,7 @@ you change a value there, change `AtwTheme::Color` and `docs/UI_DESIGN.md` too.
 | Role | Face | Source |
 | --- | --- | --- |
 | ATW lettering, LAUNCH, CLOSE | Minecraft Ten (Figma display face) | Outlined paths in `res/ui/window` and `res/ui/launch-button`. The font itself is not bundled. |
-| UI text, CLIENT, taglines | Minecraft (pixel face, weight 500 in the UI) | [`res/fonts/Minecraft.ttf`](../res/fonts/Minecraft.ttf) |
+| UI text, taglines | Minecraft (pixel face, weight 500 in the UI) | [`res/fonts/Minecraft.ttf`](../res/fonts/Minecraft.ttf) |
 
 Use these two faces only. Set anything that must look exact (logos, big
 labels) as outlined paths so it renders the same on machines without the font.
@@ -168,7 +171,7 @@ game and how to check them in a real launch.
 python branding/tools/build_kit.py
 ```
 
-Needs Python 3 with Pillow and fontTools, and ImageMagick 7 (`magick`) on
+Needs Python 3 with Pillow, and ImageMagick 7 (`magick`) on
 PATH. The script reads `res/branding/atw.svg`, `res/ui/window/label-atw.svg`,
 `res/fonts/Minecraft.ttf`, `colors/palette.json` and
 `screenshots/main-menu.jpg` (banner background). It overwrites everything in

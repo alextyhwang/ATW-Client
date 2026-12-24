@@ -84,6 +84,7 @@ final class Surface {
         }
         if (!enabled) light = 0.62f;
         y += move;
+        Paint.mark("button", "", x, y, width, height);
         Paint.begin();
         if (size.shadow != 0) Paint.softShadow(x, y + size.drop * s, width, height, size.softness * s, size.shadow);
         float bend = height * BEND, face = Math.round(y + height) - y;
@@ -114,8 +115,18 @@ final class Surface {
 
     /** Centers a label on a face. Shrinks it only if the words would touch the sides. */
     static void label(String text, float x, float y, float width, float height, float designSize, float light, boolean enabled) {
-        float size = Type.size(designSize * Paint.s), wide = Type.width(text, size), room = width - 12 * Paint.s;
-        if (wide > room) wide = Type.width(text, size = Math.max(8, 8 * (float) Math.floor(size * room / wide / 8)));
+        labelAt(text, x, y, width, height, Type.of(designSize), Type.LEAST, light, enabled);
+    }
+
+    /** size and least are real pixels. Words that are too long even at the least size are cut. */
+    static void labelAt(String text, float x, float y, float width, float height, float size, float least, float light, boolean enabled) {
+        float wide = Type.width(text, size), room = width - 8 * Paint.s;
+        if (wide > room && size > least) wide = Type.width(text, size = Math.max(least, 8 * (float) Math.floor(size * room / wide / 8)));
+        if (wide > room) {
+            int end = text.length();
+            while (end > 1 && Type.width(text.substring(0, end).trim() + "...", size) > room) end--;
+            wide = Type.width(text = text.substring(0, end).trim() + "...", size);
+        }
         // Capitals are three quarters of the size tall; half of the shadow below them counts too.
         text(text, x + (width - wide) / 2, y + (height - size * 0.75f - drop(size) / 2) / 2, size, light, enabled);
     }
@@ -157,6 +168,7 @@ final class Surface {
     /** The recessed track and raised thumb. x, y is the 56 x 23 box. */
     static void toggle(float x, float y, boolean on, float progress, float over) {
         float s = Paint.s, thumb = 30 * s;
+        Paint.mark("switch", "", x, y, 56 * s, 23 * s);
         Paint.begin();
         Paint.rect(x, y, 56 * s, 23 * s, 0xFF222329);
         Paint.rect(x, y, 56 * s, 3 * s, 0x52121317);

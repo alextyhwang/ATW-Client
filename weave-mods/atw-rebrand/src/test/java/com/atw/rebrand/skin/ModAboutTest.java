@@ -32,11 +32,13 @@ class ModAboutTest {
     @Test void everyLineFitsItsCardInOneRowInEveryWindow() throws Exception {
         java.util.Set<String> long_ = new java.util.TreeSet<>();
         for (float[] window : WINDOWS) {
-            Paint.s = Math.min(window[0] / 1440, window[1] / 810);
+            Paint.s = Paint.scale(window[0], window[1], true);
+            // The smallest windows cut a line with dots rather than make its letters unreadable.
+            if (Paint.s < 0.88f) continue;
             for (String[] mod : all()) {
                 String line = ModAbout.find(mod[0], mod[1], "newer").line;
                 assertTrue(Type.canDraw(line), mod[1]);
-                if (Page.width(line, window[0] == 1280 || window[0] >= 1920 ? 17 : ModAbout.lineSize()) > ModCard.LINE) long_.add(line);
+                if (Page.width(line, Type.NOTE) > ModCard.LINE) long_.add(line);
             }
         }
         assertTrue(long_.isEmpty(), long_.size() + " too long:\n" + String.join("\n", long_));

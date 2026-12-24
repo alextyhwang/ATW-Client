@@ -102,6 +102,7 @@ public final class ModsWindow extends AtwScreen {
 
     @Override protected void paint() {
         Paint.open();
+        Paint.roomy(!(tab == SHADERS && ShadersPage.full()));
         try {
             Page.begin(this);
             if (tab == SHADERS && ShadersPage.full()) { ShadersPage.draw(); return; }
@@ -113,7 +114,13 @@ public final class ModsWindow extends AtwScreen {
             else if (tab == MODS) ModsPage.draw();
             else SettingsPage.draw();
             Page.drawTip();
-        } finally { Paint.close(); }
+        } finally {
+            // Clicks and the wheel come between two frames and need the scale of the last one.
+            float drawn = Paint.s;
+            Paint.roomy(false);
+            Paint.s = drawn;
+            Paint.close();
+        }
     }
 
     private void frame() {
@@ -124,11 +131,12 @@ public final class ModsWindow extends AtwScreen {
         Paint.rect(left, top, width, height, 0xFF252526);
         Paint.end();
         // Level with the tabs beside it, raised edge included.
-        float room = Wordmark.together("ATW CLIENT", 244 * s);
-        Wordmark.draw("ATW CLIENT", Paint.x(LEFT) + room / 2, Paint.y(124.5f) - Wordmark.height("ATW CLIENT", room) / 2, room);
+        float room = 230 * s;
+        Wordmark.draw("ATW CLIENT", Paint.x(LEFT) + Wordmark.width("ATW CLIENT", room) / 2f, Paint.y(124.5f) - Wordmark.height("ATW CLIENT", room) / 2, room);
+        float letters = Type.together(Type.ROW, 105 * s, TABS);
         for (int i = 0; i < TABS.length; i++) {
             int chosen = i;
-            Page.button(TABS[i], 447 + 123 * i, 98, 113, 50, Surface.Size.NORMAL, 21, i == tab, TABS[i], button -> choose(chosen));
+            Page.lettered(TABS[i], 447 + 123 * i, 98, 113, 50, Surface.Size.NORMAL, letters, i == tab, TABS[i], button -> choose(chosen));
         }
         boolean over = Page.area(1204, 101.5f, 43, 43, button -> { Sounds.play("click"); close(); });
         Surface.iconButton(Icon.X, Paint.x(1204), Paint.y(101.5f), 43 * s, 43 * s, 20, Icon.X, over);
@@ -154,7 +162,7 @@ public final class ModsWindow extends AtwScreen {
 
     /** Text being edited, with its caret and selection. */
     static void typed(String text, int caret, int other, boolean focused, float x, float y, float room, float type) {
-        float s = Paint.s, size = Type.size(type * s), start = Paint.x(x);
+        float s = Paint.s, size = Type.of(type), start = Paint.x(x);
         // Keep the caret in view when the text is wider than the field.
         int from = 0, to = text.length();
         while (from < caret && Page.wide(text.substring(from, caret), type) > room - 14) from++;

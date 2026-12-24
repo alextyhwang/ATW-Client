@@ -9,10 +9,12 @@ import java.util.List;
 final class ModSide {
     /** As wide as a card of the list, so both pages have the same columns. START is where the settings begin. */
     static final float WIDTH = ModCard.WIDTH, START = ModsWindow.LEFT + WIDTH + 15, END = ModsWindow.LEFT + ModsWindow.WIDTH, MIDDLE = (START + END) / 2;
-    private static final float HIGH = 191, PAD = ModsWindow.INSET, ROOM = WIDTH - 2 * PAD, STEP = 22, BETWEEN = 12, TEXT = ModsWindow.VIEW - HIGH - 2 * PAD;
+    private static final float HIGH = 191, PAD = ModsWindow.INSET, ROOM = WIDTH - 2 * PAD, BETWEEN = 12, TEXT = ModsWindow.VIEW - HIGH - 2 * PAD;
     private static String name = "", text = "";
 
     private ModSide() {}
+
+    private static float step() { return Page.leading(Type.NOTE, 22); }
 
     static void reset() { name = text = ""; }
 
@@ -48,7 +50,7 @@ final class ModSide {
         for (ModAbout.Part part : about.parts) {
             // A part that does not fit in a small window is left out rather than cut.
             if (at + height(part) > end) break;
-            if (!part.head().isEmpty()) { Page.text(part.head(), left + PAD, at, 17, Surface.QUIET); at += STEP; }
+            if (!part.head().isEmpty()) { Page.text(part.head(), left + PAD, at, 17, Surface.QUIET); at += step(); }
             at = lines(ModAbout.wrap(part.text(), 17, ROOM), left + PAD, at, end, Surface.TEXT) + BETWEEN;
         }
     }
@@ -57,12 +59,12 @@ final class ModSide {
         for (String line : lines) {
             if (y + 17 > end) break;
             Page.text(line, x, y, 17, color);
-            y += STEP;
+            y += step();
         }
         return y;
     }
 
-    private static float height(ModAbout.Part part) { return STEP * (ModAbout.wrap(part.text(), 17, ROOM).size() + (part.head().isEmpty() ? 0 : 1)) - 5; }
+    private static float height(ModAbout.Part part) { return step() * (ModAbout.wrap(part.text(), 17, ROOM).size() + (part.head().isEmpty() ? 0 : 1)) - 5; }
 
     /** Whether everything about a mod has room below the picture. */
     static boolean fits(ModAbout about) {

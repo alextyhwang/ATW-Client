@@ -50,7 +50,7 @@ public final class MainMenu extends AtwScreen {
             Paint.at(SIZE, () -> {
                 if (moved < 1) Wordmark.between("ATW CLIENT", Paint.x(720), Paint.y(405) - 98 * Paint.full(), 400 * Paint.full(), Paint.y(202), 474 * Paint.s, moved);
                 else Wordmark.draw("ATW CLIENT", Paint.x(720), Paint.y(202), 474 * Paint.s);
-                Reveal.arriving(Reveal.in(0, 200), 0, () -> footer(Version.NAME, corner(32), bottom(757), Type.size(20 * Paint.s), Surface.TEXT));
+                Reveal.arriving(Reveal.in(0, 200), 0, () -> footer(Version.NAME, corner(32), bottom(757), Type.of(20), Surface.TEXT));
                 Reveal.arriving(Reveal.in(680, 220), 0, MainMenu::hint);
                 stack("Multiplayer", 306, -1, () -> Mc.open(new JoinMultiplayerScreen(this)));
                 stack("Singleplayer", 379, 0, () -> Mc.open(new SelectWorldScreen(this)));
@@ -60,7 +60,7 @@ public final class MainMenu extends AtwScreen {
                 icon(Icon.GRID, "Resource packs", 1255, () -> ModsWindow.open(this, ModsWindow.PACKS));
                 icon(Icon.IMAGE, "Accent color", 1310, () -> Mc.open(new AccentScreen(this)));
                 icon(Icon.POWER, "Quit", 1365, Show::leave);
-                AccountList.draw(corner(32), corner(28), 43 * Paint.s, 19);
+                AccountList.draw(corner(32), corner(28), 43 * Paint.s, Type.ROW);
                 Page.drawTip();
             });
         } finally { Paint.close(); }
@@ -101,7 +101,7 @@ public final class MainMenu extends AtwScreen {
 
     /** The key that opens ATW Options, in the bottom right corner. */
     private static void hint() {
-        float s = Paint.s, size = Type.size(20 * s);
+        float s = Paint.s, size = Type.of(20);
         String hint = "ATW Options", key = OptionRows.menuKey();
         if (key.equals("Not set")) return;
         float keyWidth = Type.width(key, size) + 18 * s, left = right(1408) - keyWidth - Type.width(hint, size) - 10 * s;

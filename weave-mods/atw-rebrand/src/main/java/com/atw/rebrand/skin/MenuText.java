@@ -45,7 +45,7 @@ public final class MenuText {
         boolean titled = title != null && Surface.quiet(clean).equals(title);
         if (titled) clean = title;
         if (titled) argb = Surface.TEXT;
-        float unit = Paint.open(), size = titled ? Type.size(22 * Paint.s) : size(font, unit), middle = onButton ? MenuShapes.buttonMiddle() * unit : (float) (y + halfHeight) * unit;
+        float unit = Paint.open(), size = titled ? Type.of(Type.ROW) : size(font, unit), middle = onButton ? MenuShapes.buttonMiddle() * unit : (float) (y + halfHeight) * unit;
         // Lunar draws a dark copy one unit away as a shadow; the design's falls further on buttons.
         if (dark) { argb = onButton ? Surface.TEXT_SHADOW : 0xB0171721; middle = middle - (onButton ? 0 : unit) + (onButton ? 4 : 2) * Paint.s * Math.min(1, size / Paint.s / 19); x -= 1; }
         if (titled) Type.draw(clean, size, (float) x * unit, middle - size * 0.375f - 0.6f * Paint.s, argb, 3 * Paint.s, Surface.DROP);
@@ -80,11 +80,15 @@ public final class MenuText {
     private static float size(Object font, float unit) {
         float points = SIZES.computeIfAbsent(font, MenuText::points);
         float design = points <= 12 ? 17 : points <= 14 ? 19 : points <= 16 ? 20 : points <= 18 ? 21 : points <= 22 ? 23 : 34;
-        float window = Math.max(0.35f, Math.min(Paint.windowWidth() / Paint.DESIGN_WIDTH, Paint.windowHeight() / Paint.DESIGN_HEIGHT));
         // Lunar's controls on Minecraft's screens follow the GUI scale; the window alone would make them overlap at a small one.
         net.minecraft.client.gui.GuiScreen screen = net.minecraft.client.Minecraft.getMinecraft().currentScreen;
         boolean game = screen != null && screen.getClass().getName().startsWith("net.minecraft.");
-        return Type.size(game ? Math.min(design, 17) * GAME_SCALE * unit : design * window);
+        if (game) return Type.small(Math.min(design, 17) * GAME_SCALE * unit);
+        // Text is measured before it is drawn, when another page may have left its scale.
+        float before = Paint.s;
+        Paint.measure();
+        try { return design > 30 ? Type.size(design * Paint.s) : Type.of(design); }
+        finally { Paint.s = before; }
     }
 
     private static float points(Object font) {

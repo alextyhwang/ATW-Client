@@ -28,7 +28,29 @@ final class Paint {
 
     static float y(float design) { return windowHeight() / 2 + (design - DESIGN_HEIGHT / 2) * s; }
 
-    static void measure() { s = notch * Math.max(0.35f, Math.min(windowWidth() / DESIGN_WIDTH, windowHeight() / DESIGN_HEIGHT)); }
+    /** Set while the window with the tabs draws or is clicked. Below the design's size it takes the margin around it too, because letters stay as large as they are. */
+    private static boolean roomy;
+    /** What was drawn where, for the tests; null in the game. */
+    static java.util.List<Mark> marks;
+
+    /** Real pixels. what is "text", "button", "switch", "slider" or "icon". */
+    record Mark(String what, String words, float x, float y, float width, float height) {}
+
+    static boolean dry() { return false; }
+
+    static void mark(String what, String words, float x, float y, float width, float height) { if (marks != null) marks.add(new Mark(what, words, x, y, width, height)); }
+
+    static void roomy(boolean on) {
+        roomy = on;
+        measure();
+    }
+
+    static float scale(float width, float height, boolean window) {
+        float page = Math.min(width / DESIGN_WIDTH, height / DESIGN_HEIGHT);
+        return Math.max(0.35f, window && page < 1 ? Math.max(page, Math.min(1, Math.min(width / 1136, height / 696))) : page);
+    }
+
+    static void measure() { s = notch * scale(windowWidth(), windowHeight(), roomy); }
 
     static float notch() { return notch; }
 

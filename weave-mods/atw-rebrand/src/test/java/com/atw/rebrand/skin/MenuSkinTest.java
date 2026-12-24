@@ -126,7 +126,8 @@ class MenuSkinTest {
             assertEquals(0, size % 8, "whole pixels per stem at " + wanted);
             assertTrue(size > wanted * 0.67f && size < wanted + 8, wanted + " became " + size);
         }
-        assertEquals(8, Type.size(17 * MenuText.GAME_SCALE), "Lunar's switches at GUI scale Small");
+        assertEquals(8, Type.small(17 * MenuText.GAME_SCALE), "Lunar's switches at GUI scale Small");
+        assertEquals(16, Type.size(9), "never smaller in our own menus");
         assertEquals(24, Type.size(24 * MainMenu.SIZE * 720 / 810), "the menus in a 720 line window");
         assertEquals(40, Type.size(24 * MainMenu.SIZE * 1440 / 810));
         // Every size, also an odd multiple of eight, has the same stem everywhere and no soft pixels.
@@ -184,14 +185,29 @@ class MenuSkinTest {
         return sum;
     }
 
+    @Test void theNameHasOneSpacingAtEverySize() throws IOException {
+        for (int room = 100; room < 1600; room += 7) {
+            int cell = Wordmark.cell("ATW CLIENT", room), width = Wordmark.width("ATW CLIENT", room);
+            assertTrue(width <= room * 1.06f, room + " became " + width);
+            // 75 squares wide and 10 tall, as the one in the Mods menu.
+            assertEquals(75, width / (float) cell, cell == 1 ? 2 : 1, "cell " + cell);
+            assertTrue(Wordmark.gap(cell) >= cell && Wordmark.gap(cell) <= cell * 1.5f, "letters are this close: " + Wordmark.gap(cell) + " for " + cell);
+        }
+        // The launcher and the logo files draw the same one.
+        String launcher = Files.readString(Path.of("../../src/launch/launchshow.cpp")), logos = Files.readString(Path.of("../../scripts/generate_branding.py")), kit = Files.readString(Path.of("../../branding/tools/build_kit.py"));
+        for (String part : new String[]{"qRound(cell * 4 / 3.f)", "qRound(cell * 14 / 3.f)", "width * 1.06f"}) assertTrue(launcher.contains(part), part);
+        assertTrue(logos.contains("int(cell * 4 / 3 + .5), int(cell * 14 / 3 + .5)"));
+        assertTrue(kit.contains("cell, gap, word, pad = 12, 16, 56, 6"));
+    }
+
     @Test void titleFillsItsWidthAndOnlyTheNameTakesTheAccent() {
-        for (int width : new int[]{230, 400, 711}) {
-            BufferedImage title = Wordmark.paint("ATW CLIENT", width, 20, Theme.Accent.GREEN);
-            int first = width, last = 0, middle = 20 + Wordmark.cell("ATW CLIENT", width) / 2 + 2;
+        for (int cell : new int[]{2, 3, 5, 9}) {
+            BufferedImage title = Wordmark.paint("ATW CLIENT", cell, 20, Theme.Accent.GREEN);
+            int width = Wordmark.across("ATW CLIENT", cell), first = width, last = 0, middle = 20 + cell / 2 + 2;
             for (int x = 0; x < width; x++) if (light(title.getRGB(20 + x, middle)) > 90) { first = Math.min(first, x); last = Math.max(last, x); }
             assertTrue(first <= 1 && last >= width - 3, width + ": " + first + " to " + last);
         }
-        BufferedImage menu = Wordmark.paint("GAME MENU", 305, 20, null);
+        BufferedImage menu = Wordmark.paint("GAME MENU", 4, 20, null);
         for (int y = 0; y < menu.getHeight(); y++) for (int x = 0; x < menu.getWidth(); x++) {
             int color = menu.getRGB(x, y);
             if (color >>> 24 == 255) assertTrue(Math.abs((color >> 16 & 255) - (color >> 8 & 255)) < 20, "grey only");
