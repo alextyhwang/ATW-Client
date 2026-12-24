@@ -66,6 +66,7 @@ signals:
 
 protected:
     void keyPressEvent(QKeyEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
 
 private:
     enum Page { Color, Takeover, Versions, SignIn, Skin, Packs, Pages };
@@ -112,7 +113,6 @@ private:
     AccountPlate* const account;
     VersionStore* const versions;
     QWidget* sheets[Pages] = {};
-    QVBoxLayout* root;
     QStackedWidget* pages;
     QWidget *stage, *foot;              // the line of the download with the page below it, and the buttons
     Passage *turn, *footTurn;

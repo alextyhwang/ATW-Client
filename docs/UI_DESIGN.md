@@ -200,6 +200,7 @@ one clock that runs only while something moves. Rules:
 in `PATH`, `QT_QPA_PLATFORM=offscreen` and, for a screen at 200 %, `QT_SCALE_FACTOR=2`:
 
     setup_motion-package/setup_motion 1920x1040 12            # all; the slowest hundredth of the frames has to stay below 4 ms
+    ATW_BUSY=8 setup_motion-package/setup_motion 1920x1040 6  # while eight threads work as an install does: are frames late?
     setup_motion-package/setup_motion 608x785 2 "+page" OUT   # one of them, with what paints how long, and its frames
 
 ## Launch animation

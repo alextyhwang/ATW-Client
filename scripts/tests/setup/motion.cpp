@@ -2,9 +2,12 @@
 //   setup_motion [WIDTHxHEIGHT] [REPEATS] [ONLY] [PICTURES]    with QT_SCALE_FACTOR=2 for a screen at 200 %
 // ONLY names some of the movements by a word in them (page|card|download|packs|launcher); "" are all, "+page" also tells what paints.
 // For each movement: the paint events, everything the window's thread did for a frame, and the pauses between two of them.
+// With ATW_BUSY=N in the environment, N threads unpack, check and write files meanwhile, as an install does. Then only the pauses count: none
+// may be longer than two pictures of the screen, nor may more than one in a hundred be.
 // Ends with 1 when the slowest hundredth of the paint events needs more than kMost. PICTURES gets a few frames of each.
 #include <QAbstractButton>
 #include <QApplication>
+#include <QCryptographicHash>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QEventLoop>
@@ -18,8 +21,12 @@
 #include <QTimer>
 
 #include <algorithm>
+#include <atomic>
 #include <cstdlib>
 #include <functional>
+#include <memory>
+#include <thread>
+#include <vector>
 
 #include "gui/mainwindow.h"
 #include "gui/style/atwtheme.h"
@@ -29,6 +36,39 @@
 #include "store.h"
 
 static constexpr double kMost = 4;      // ms
+
+// What an install does to a computer, for as long as it lives.
+class Busy {
+public:
+    explicit Busy(int count) {
+        for (int i = 0; i < count; ++i)
+            threads.emplace_back([this, i]() {
+                QByteArray data(4 << 20, 0);
+                for (int k = 0; k < data.size(); ++k)
+                    data[k] = char((k * 31 + (k >> 9) * 7) & 63);
+                const QByteArray packed = qCompress(data, 1);
+                QFile file(Package::path(QStringLiteral("busy-%1").arg(i)));
+                while (!stop) {
+                    const QByteArray unpacked = qUncompress(packed);
+                    QCryptographicHash::hash(unpacked, QCryptographicHash::Sha1);
+                    if (file.open(QIODevice::WriteOnly)) {
+                        file.write(unpacked);
+                        file.close();
+                    }
+                }
+                file.remove();
+            });
+    }
+    ~Busy() {
+        stop = true;
+        for (std::thread& thread : threads)
+            thread.join();
+    }
+
+private:
+    std::atomic<bool> stop{false};
+    std::vector<std::thread> threads;
+};
 
 // Times what the window's thread does.
 class Watched : public QApplication {
@@ -131,6 +171,8 @@ int main(int argc, char* argv[]) {
     Package::make();
     QApplication::setApplicationName(QStringLiteral("atw-config"));
     AtwTheme::installApplicationTheme(app);
+    const int load = qEnvironmentVariableIntValue("ATW_BUSY");
+    const std::unique_ptr<Busy> busy(load > 0 ? new Busy(load) : nullptr);
 
     QPointer<MainWindow> window;
     auto open = [&](bool played = false) {
@@ -157,7 +199,7 @@ int main(int argc, char* argv[]) {
 
     QTextStream out(stdout);
     out << QStringLiteral("%1 x %2 at %3 %, %4 times each").arg(size.width()).arg(size.height()).arg(int(qApp->devicePixelRatio() * 100)).arg(repeats) << Qt::endl
-        << "movement               frames  paint: median    99%    max   work 99%   first   pause 99%" << Qt::endl;
+        << "movement               frames  paint: median    99%    max   work 99%   first   pause 99%   late" << Qt::endl;
     bool good = true;
     auto measure = [&](const QString& name, int ms, const QVector<std::function<void()>>& turns, int times, const std::function<void()>& prepare = {}) {
         if (!wanted(name)) {
@@ -166,7 +208,7 @@ int main(int argc, char* argv[]) {
             times = 1;
         }
         app.painters.clear();
-        QVector<double> paint, work, first, pauses;
+        QVector<double> paint, work, first, pauses, moving;
         double worst = 0;
         QString whose;
         QStringList slow;
@@ -207,14 +249,20 @@ int main(int argc, char* argv[]) {
                         slow << QStringLiteral("frame %1 of %2, %3 ms:%4").arg(k).arg(frames.size()).arg(frames[k].paint, 0, 'f', 1).arg(frames[k].painters);
                     work << frames[k].work;
                     pauses << frames[k].at - frames[k - 1].at;
+                    if (frames[k].at < 260)
+                        moving << pauses.last();
                 }
                 rest(120);
             }
         const double p99 = part(paint, 0.99);
-        good &= p99 < kMost;
+        // A frame that came later than it was due. The last ones after a movement come when they come.
+        int late = 0;
+        for (const double pause : moving)
+            late += pause > 34;
+        good &= busy ? late * 100 <= moving.size() : p99 < kMost;
         auto number = [](double value, int width) { return QStringLiteral("%1").arg(value, width, 'f', 2); };
         out << name.leftJustified(22) << QStringLiteral("%1").arg(paint.size(), 7) << number(part(paint, 0.5), 15) << number(p99, 7) << number(part(paint, 1), 7)
-            << number(part(work, 0.99), 11) << number(part(first, 0.5), 8) << number(part(pauses, 0.99), 12) << (p99 < kMost ? "" : "  TOO SLOW") << (worst > 8 ? QStringLiteral("  one event %1 ms: %2").arg(worst, 0, 'f', 1).arg(whose) : QString()) << Qt::endl;
+            << number(part(work, 0.99), 11) << number(part(first, 0.5), 8) << number(part(moving, 0.99), 12) << QStringLiteral("%1").arg(late, 7) << (busy || p99 < kMost ? "" : "  TOO SLOW") << (worst > 8 ? QStringLiteral("  one event %1 ms: %2").arg(worst, 0, 'f', 1).arg(whose) : QString()) << Qt::endl;
         for (const QString& line : slow)
             out << "    " << line << Qt::endl;
         if (detailed)

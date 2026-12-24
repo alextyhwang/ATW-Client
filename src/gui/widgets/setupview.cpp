@@ -181,14 +181,12 @@ SetupView::SetupView(Mode mode, Config& config, AccountPlate* account, VersionSt
     // As high as with its buttons when there are none.
     footer->addStrut(38);
     inside->addLayout(footer);
-    root = new QVBoxLayout(this);
+    QVBoxLayout* root = new QVBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(12);
     root->addSpacing(0);
     root->addWidget(header);
     root->addWidget(card, 1);
-    header->setMaximumWidth(kWidest);
-    card->setMaximumWidth(kWidest);
 
     turn = new Passage(stage);
     footTurn = new Passage(foot);
@@ -268,6 +266,12 @@ SetupView::SetupView(Mode mode, Config& config, AccountPlate* account, VersionSt
 }
 
 SetupView::~SetupView() = default;
+
+void SetupView::resizeEvent(QResizeEvent* event) {
+    const int beside = qMax(0, (width() - kWidest) / 2);
+    layout()->setContentsMargins(beside, 0, beside, 0);
+    QWidget::resizeEvent(event);
+}
 
 QRect SetupView::column() const { return QRect(header->x(), 0, header->width(), height()); }
 
