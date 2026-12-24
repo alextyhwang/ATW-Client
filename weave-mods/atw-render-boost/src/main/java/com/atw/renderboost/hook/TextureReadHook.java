@@ -15,7 +15,8 @@ public final class TextureReadHook extends Hook {
     public TextureReadHook() { super(UPLOAD, DYNAMIC); }
 
     @Override public void transform(ClassNode node, AssemblerConfig config) {
-        if (!HookSupport.zinkFeature("ATW_FAST_TEXTURE_READ")) return;
+        // Plain work of the processor, whatever draws: OptiFine's sky pictures and Lunar's letters go through here at the start.
+        if ("0".equals(System.getenv("ATW_FAST_TEXTURE_READ"))) return;
         for (MethodNode method : node.methods) patch(node.name, method);
     }
 

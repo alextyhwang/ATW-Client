@@ -80,6 +80,8 @@ public final class HudEditor {
         float unit = Paint.windowHeight() / Lunar.<Float>call(screen, MENU_HEIGHT);
         Lunar.bounds(button, Paint.x(x) / unit, Paint.y(y) / unit, width * Paint.s / unit, height * Paint.s / unit);
         LunarButtons.paint(button, (left, top, wide, tall, hovered) -> painter.run());
+        // Lunar's own words for the button that is ours now.
+        Lunar.tooltip(button, null);
         Lunar.onClick(button, (left, top, pressed) -> {
             // Pressing anywhere on the screen starts a selection box; not here.
             Lunar.set(screen, HUD_X, 0f);

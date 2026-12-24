@@ -6,6 +6,9 @@ Writes MODS/starts/<version>.txt.gz for package.py. The launcher loads these on 
 the first start is as fast as the later ones. A list that is a little old does no harm: a name that is gone is skipped, a new class is loaded when the
 game asks for it. Make them again when Lunar's build of a version or our mods have changed much. The names are Lunar's and Minecraft's, so the files
 are only on our server and never in the repository.
+
+Play them properly, not only up to the menu: move the mouse, open our pages, enter a world with animals and players, open the inventory, and stay a
+minute. What a player needs later and the list lacks makes the picture stand still for one to three seconds on a weak laptop.
 """
 import gzip
 import re
@@ -30,7 +33,9 @@ def newest(packages):
             text = path.read_text("utf-8")
             versions = set(re.findall(r"\tATW-([0-9.]+)[.]jar", text))
             if len(versions) == 1:
-                add(versions.pop(), path, [line.split("\t")[0] for line in text.split("\n") if line])
+                late = path.with_name("atw-late.txt")
+                names = [line.split("\t")[0] for line in text.split("\n") if line]
+                add(versions.pop(), path, names + (late.read_text("utf-8").split() if late.exists() else []))
         for path in (package / CLASSIC).glob("*.txt"):
             add("1.8.9", path, path.read_text("utf-8").split())
     return found
