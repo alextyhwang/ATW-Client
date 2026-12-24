@@ -1,12 +1,9 @@
 package com.atw.rebrand.skin;
 
-import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
-import net.minecraft.client.gui.GuiIngameMenu;
 import net.minecraft.client.gui.GuiScreen;
-import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.scoreboard.ScoreObjective;
 import net.minecraft.util.EnumChatFormatting;
 import org.lwjgl.input.Keyboard;
@@ -16,9 +13,8 @@ import org.lwjgl.input.Keyboard;
  * say in some of it, such as leaving a world.
  */
 public final class PauseMenu {
-    /** Minecraft's numbers for its buttons, one of Lunar's, and two of ours. */
+    /** Minecraft's numbers for its buttons, and two of ours. */
     private static final int LEAVE = 1, BACK = 4, ACHIEVEMENTS = 5, STATISTICS = 6, OPTIONS = 201, WORLD = 202;
-    static final int LUNAR_HOST = 101;
     /** While the menu is on screen it is drawn more often than this. */
     private static final long GONE = 250_000_000L;
     private static GuiScreen shown;
@@ -27,8 +23,6 @@ public final class PauseMenu {
     private static boolean held;
 
     private PauseMenu() {}
-
-    static boolean inWorld() { return Minecraft.getMinecraft().theWorld != null && Minecraft.getMinecraft().thePlayer != null; }
 
     /** The game menu if it is, or was a moment ago, on screen. */
     static GuiScreen showing() { return shown != null && System.nanoTime() - seen < GONE ? shown : null; }
@@ -50,7 +44,7 @@ public final class PauseMenu {
                 String version = "ATW Client 1.8.9";
                 MainMenu.footer(place(), MainMenu.corner(32), MainMenu.bottom(762), size, Surface.TEXT);
                 MainMenu.footer(version, MainMenu.right(1408) - Type.width(version, size), MainMenu.bottom(762), size, Surface.TEXT);
-                GameMenu.draw(GameRows.ownWorld(), "Achievements", button -> Click.chosen = button);
+                GameMenu.draw(GameActions.ownWorld(), "Achievements", button -> Click.chosen = button);
             }); } finally { Paint.close(); }
             // Lunar listens for the menu's key only while no screen is open.
             boolean down = Keyboard.isKeyDown(Keyboard.getKeyIndex(ModsWindow.menuKey().replace("KEY_", "")));
@@ -92,24 +86,7 @@ public final class PauseMenu {
     /** True when the button was handled here; all others are Minecraft's. */
     public static boolean pressed(GuiButton button) {
         if (LunarButtons.failed()) return false;
-        return button.id == OPTIONS ? ModsWindow.openMods(false) : button.id == WORLD && ModsWindow.openSettings(SettingsSide.WORLD, GameRows.HOST);
-    }
-
-    /** What a click on that button of Minecraft's menu does, for a button that is not on ours. */
-    static void press(int number) {
-        Minecraft game = Minecraft.getMinecraft();
-        Original menu = new Original();
-        ScaledResolution size = new ScaledResolution(game);
-        menu.setWorldAndResolution(game, size.getScaledWidth(), size.getScaledHeight());
-        menu.press(number);
-    }
-
-    private static final class Original extends GuiIngameMenu {
-        void press(int number) {
-            for (GuiButton button : new ArrayList<>(buttonList)) if (button.id == number) try { actionPerformed(button); return; }
-            catch (Exception error) { throw new IllegalStateException(error); }
-            throw new IllegalStateException("The game menu has no button " + number);
-        }
+        return button.id == OPTIONS ? ModsWindow.openMods(false) : button.id == WORLD && GameActions.hostWorld();
     }
 
     /** "Bed Wars  /  Hypixel": the sidebar's title, then the server. */

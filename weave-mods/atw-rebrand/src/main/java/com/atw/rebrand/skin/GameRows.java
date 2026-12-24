@@ -128,7 +128,7 @@ final class GameRows {
         List<String> names = new ArrayList<>(SettingsSide.ALL);
         // 1.8.9 has nothing for it: its few such settings are with the others of their kind.
         names.remove(SettingsSide.ACCESSIBILITY);
-        if (!ownWorld()) names.remove(SettingsSide.WORLD);
+        if (!GameActions.ownWorld()) names.remove(SettingsSide.WORLD);
         return names;
     }
 
@@ -350,9 +350,6 @@ final class GameRows {
 
     // ---- The world ----
 
-    /** Your own singleplayer world, which you can host. */
-    static boolean ownWorld() { return Minecraft.getMinecraft().theWorld != null && Minecraft.getMinecraft().isIntegratedServerRunning(); }
-
     static final String HOST = "Host World";
     private static final List<String> MODES = List.of("survival", "creative", "adventure", "spectator");
     private static int mode;
@@ -406,7 +403,7 @@ final class GameRows {
         };
         open.label = "Open world";
         rows.add(open.says("Players in the same network, such as your home, see this world under Multiplayer. It closes when you leave."));
-        rows.add(button("Host with Lunar", "Friends with Lunar can join from anywhere. You have to be signed in.", "Open", () -> PauseMenu.press(PauseMenu.LUNAR_HOST)));
+        rows.add(button("Host with Lunar", "Friends with Lunar can join from anywhere. You have to be signed in.", "Open", () -> GameActions.lunarHost()));
     }
 
     private static boolean hosted() {

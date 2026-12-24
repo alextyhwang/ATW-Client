@@ -20,13 +20,10 @@ menus. Actions, options and saving stay Lunar's.
 - `skin/Paint` works in real pixels; `Paint.x`, `Paint.y` and `Paint.s` turn positions
   on the 1440 x 810 design page into them. `Surface`, `Type`, `Icon`, `Sprites` and
   `Wordmark` are the building blocks.
-- Escape in a world opens Minecraft's `GuiIngameMenu`, over which `skin/PauseMenu` draws the shared `GameMenu`.
-  Its one invisible button takes the number of Minecraft's button that was meant, so leaving a world, achievements
-  and statistics run Minecraft's own code with Lunar's part in it. Without the skin all of Minecraft's buttons are back.
-- "ATW Options" and the menu key open `skin/ModsWindow`; its X, Escape and the menu key go back exactly one step.
-  Lunar's binding opens its HUD editor for that key, and only while no screen is open: `ModsWindow.key` turns
-  that into the window, `ModsWindow.closing` and `PauseMenu.draw` look at the key themselves.
-- `skin/HudEditor` opens from the four arrows on the Mods page and from a mod's "Move it" button, and leads back
+- `skin/ModsWindow` opens over any screen with `openMods`, `openPacks` or `openSettings(group, heading)`, and its X and
+  Escape lead back exactly one step. `GameActions` has what Minecraft's game menu is for: achievements, statistics,
+  hosting, leaving a world. Minecraft's own screen does the leaving, unseen, because Lunar has a part in it.
+- `skin/HudEditor` opens from the four arrows on the Mods page and from a mod's "Move it" button too, and leads back
   there. `LunarMenuHook.escape` patches the screen class in Lunar's `legacy` jar, so check that jar too when Lunar changes.
 - `skin/ModsWindow` replaces the drawing and input of Lunar's window. `Page` registers a
   click area as it draws each control. `ModsPage`, `OptionsPage` and `ProfilesPage`

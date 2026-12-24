@@ -83,7 +83,7 @@ public final class ModsWindow {
         } catch (RuntimeException | LinkageError error) {
             // This window already answers to the skin; Lunar's next one will be entirely its own.
             // Queued from another thread, or it would run in the middle of this frame.
-            new Thread(() -> Minecraft.getMinecraft().addScheduledTask(() -> Minecraft.getMinecraft().displayGuiScreen(PauseMenu.inWorld() ? new net.minecraft.client.gui.GuiIngameMenu() : null)), "ATW menu").start();
+            new Thread(() -> Minecraft.getMinecraft().addScheduledTask(() -> Minecraft.getMinecraft().displayGuiScreen(GameActions.inWorld() ? new net.minecraft.client.gui.GuiIngameMenu() : null)), "ATW menu").start();
             return LunarButtons.fail(error);
         }
     }
@@ -208,7 +208,7 @@ public final class ModsWindow {
      */
     static boolean key(GuiScreen editor) {
         boolean here = drawn();
-        if (!here && !PauseMenu.inWorld()) return false;
+        if (!here && !GameActions.inWorld()) return false;
         // Lunar expects to hear that its editor is gone.
         editor.onGuiClosed();
         if (!here) {
@@ -370,12 +370,12 @@ public final class ModsWindow {
         Lunar.call(Lunar.get(Lunar.get(screen, SCREEN_WINDOW), WINDOW_EDIT), PRESS, 0f, 0f, 0);
     }
 
-    /** Likewise, Lunar's HUD editor knows how to open the window over the screen showing now. */
+    /** Likewise, Lunar's HUD editor knows how to open the window over the screen showing now. Closing the window leads back to that screen, or to the game if there was none. */
     static boolean openMods(boolean settings) { return openAt(settings ? SETTINGS : MODS); }
 
     static boolean openPacks() { return openAt(PACKS); }
 
-    /** The Settings tab at one of its groups, and there at a heading. */
+    /** The Settings tab at one of the groups in {@link SettingsSide}, and there at a heading, or at the top without one. */
     static boolean openSettings(String group, String heading) {
         SettingsPage.startAt(group, heading);
         return openAt(SETTINGS);
