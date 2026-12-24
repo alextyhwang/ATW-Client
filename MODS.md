@@ -18,7 +18,7 @@ The first command builds and tests and replaces nothing. `-Install` also copies 
 `upgrade-work/integration/backups` and leaves a switched-off mod switched off. Restart Minecraft to load it. Your own `%USERPROFILE%/.weave` has nothing to do with this package.
 
 The default build set is LevelHead, Rebrand, RawInput, NoHitDelay, Overlay,
-Render Boost, Safe Walk and Feel. Select the optional Audio Follow with
+Render Boost, Safe Walk and Low Ping Feel. Select the optional Audio Follow with
 `-Modules atw-audio-follow`.
 Use `-JavaHome` for another Java 17 JDK; `-Offline` requires populated caches.
 
@@ -59,7 +59,7 @@ Which speed tricks are on, and what was tried without gain: [Performance](docs/P
 - Overlay rendering: [scoped instructions](weave-mods/optimal-zone/AGENTS.md).
 - RawInput continuity: [module README](weave-mods/raw-input/README.md).
 - Safe Walk controls and movement hook in the [module README](weave-mods/atw-safe-walk/README.md).
-- Feel (hits, clicks, block count and throws without waiting for the server): [module README](weave-mods/atw-feel/README.md).
+- Low Ping Feel (hits, clicks, block count and throws without waiting for the server): [module README](weave-mods/atw-feel/README.md).
 - Render Boost hooks/benchmark: [module README](weave-mods/atw-render-boost/README.md).
 - Audio output follow (reload sound on default-device change, optional build):
   [module README](weave-mods/atw-audio-follow/README.md).

@@ -909,6 +909,16 @@ for i, z in enumerate((4, 8)):
     box(3, z, 6 - 2 * i, 2, p)
 save("nohitdelay")
 
+for i in range(2):
+    tile(2 + 5 * i, 16 - 4 * i, 4, 5 + 4 * i, m, "cdffbb", "318272")
+for i in range(5):
+    box(17 - i, 2 + 2 * i, 5, 2, y)
+box(13, 10, 9, 2, "ffe89a")
+for i in range(4):
+    box(17 - i, 12 + 2 * i, 4 - i // 2, 2, y)
+box(13, 20, 2, 1, "e08a2c")
+save("atw-feel")
+
 for x in (3, 17):
     tile(x, 11, 4, 8, p, w, a)
 box(5, 4, 14, 2, g)

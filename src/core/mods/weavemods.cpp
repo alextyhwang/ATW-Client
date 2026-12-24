@@ -31,7 +31,7 @@ constexpr AtwMod kAtwMods[] = {
     {"atw-render-boost", "Render Boost", Need::Required},
     {"rawinput", "Raw Input", Need::Required},
     {"nohitdelay", "No Hit Delay", Need::Required},
-    {"atw-feel", "Feel", Need::Required},
+    {"atw-feel", "Low Ping Feel", Need::Required},
     {"atw-audio-follow", "Audio Follow", Need::Included},
 };
 

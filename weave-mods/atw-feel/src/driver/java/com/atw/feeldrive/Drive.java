@@ -104,6 +104,15 @@ public final class Drive implements ModInitializer {
                 case "place": place(Integer.parseInt(a[0]), Integer.parseInt(a[1])); break;
                 case "use": use(Integer.parseInt(a[0]), Integer.parseInt(a[1])); break;
                 case "displace": displace(Float.parseFloat(a[0]), Integer.parseInt(a[1])); break;
+                case "mods": run(menu("ModsWindow"), "openMods", false); break;
+                case "mod": {
+                    for (Object mod : (List<?>) run(menu("AtwMod"), "all")) {
+                        Field id = mod.getClass().getDeclaredField("id"); id.setAccessible(true);
+                        if (id.get(mod).equals(with)) run(menu("AtwModPage"), "open", mod, run(menu("ModAbout"), "find", "atw", with, "1.8.9"));
+                    }
+                    break;
+                }
+                case "pic": net.minecraft.util.ScreenShotHelper.saveScreenshot(mc.mcDataDir, with + ".png", mc.displayWidth, mc.displayHeight, mc.getFramebuffer()); break;
                 case "snap": snap(a[0], Integer.parseInt(a[1])); break;
                 case "off": case "on": {
                     Field off = com.atw.feel.Feel.class.getDeclaredField("OFF"); off.setAccessible(true);
@@ -117,6 +126,12 @@ public final class Drive implements ModInitializer {
                 case "quit": mc.shutdown(); break;
                 default: say("unknown " + what);
             }
+        }
+
+        private static Class<?> menu(String name) throws Exception { return Class.forName("com.atw.rebrand.skin." + name); }
+        private static Object run(Class<?> on, String name, Object... with) throws Exception {
+            for (Method one : on.getDeclaredMethods()) if (one.getName().equals(name) && one.getParameterCount() == with.length && java.lang.reflect.Modifier.isStatic(one.getModifiers())) { one.setAccessible(true); return one.invoke(null, with); }
+            throw new NoSuchMethodException(name);
         }
 
         static String feel() throws Exception {

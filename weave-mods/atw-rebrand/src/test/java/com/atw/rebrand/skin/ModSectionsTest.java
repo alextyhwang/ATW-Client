@@ -30,6 +30,7 @@ class ModSectionsTest {
         assertEquals("HUD", ModSections.of("something_new"));
         // What the game needs is in one place, whoever made it.
         for (String id : List.of("atw-rebrand", "atw-audio-follow", "rawinput", "atw-render-boost")) assertEquals("Performance", ModSections.of("atw", id), id);
+        assertEquals("Combat", ModSections.of("atw", "atw-feel"));
         assertEquals("Performance", ModSections.of("fabric", "sodium"));
         assertEquals("Yours", ModSections.of("fabric", "a_mod_of_the_player"));
         for (String group : List.of("atw", "fabric")) for (var mod : read("mod-texts.json").getAsJsonObject(group).entrySet())

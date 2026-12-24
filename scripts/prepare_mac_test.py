@@ -35,7 +35,7 @@ CORE_MODS = (
     "ATWRebrand-0.1.0-atw-weave1.4.1.jar",
     "RawInput-1.0.1-atw-weave1.4.1.jar",
     "WeaveNoHitDelay-2.0-atw-weave1.4.1.jar",
-    "ATWOverlay-0.1.0.jar", "ATWRenderBoost-0.1.0.jar",
+    "ATWOverlay-0.1.0.jar", "ATWRenderBoost-0.1.0.jar", "ATWFeel-0.1.0.jar",
 )
 CANDIDATES = {
     "raw-input": CORE_MODS[2],

@@ -5,7 +5,7 @@ group = "com.atw"
 version = "0.1.0"
 weave {
     configure {
-        name = "ATW Feel"
+        name = "ATW Low Ping Feel"
         modId = "atw-feel"
         entryPoints = listOf("com.atw.feel.Feel")
         hooks = listOf("GameHook", "PickHook", "PlayerHook", "HurtHook", "ServerHook", "ShowHook").map { "com.atw.feel.hook.$it" }

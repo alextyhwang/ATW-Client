@@ -38,7 +38,7 @@ MAC_VANILLA_LOOKUP = "data/home/Library/Application Support/minecraft/versions/1
 CORE_MODS = (
     "ATWLevelHead-0.1.0-atw-weave1.4.1.jar", "ATWRebrand-0.1.0-atw-weave1.4.1.jar",
     "RawInput-1.0.1-atw-weave1.4.1.jar", "WeaveNoHitDelay-2.0-atw-weave1.4.1.jar",
-    "ATWOverlay-0.1.0.jar", "ATWRenderBoost-0.1.0.jar",
+    "ATWOverlay-0.1.0.jar", "ATWRenderBoost-0.1.0.jar", "ATWFeel-0.1.0.jar",
 )
 
 

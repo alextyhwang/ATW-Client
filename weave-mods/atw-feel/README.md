@@ -1,6 +1,7 @@
-# ATW Feel
+# ATW Low Ping Feel
 
-Makes a server feel nearer than it is in 1.8.9. Nothing to set and no page in the menu: each part decides by itself when it is of use.
+Makes a server feel nearer than it is in 1.8.9. Always on, with a card in the menu that says what it does and nothing to set: each part
+decides by itself when it is of use.
 
 | Part | What it does | When |
 | --- | --- | --- |
