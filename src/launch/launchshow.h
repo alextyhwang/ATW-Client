@@ -11,6 +11,7 @@
 #ifndef ATW_LAUNCH_LAUNCHSHOW_H
 #define ATW_LAUNCH_LAUNCHSHOW_H
 
+#include <QColor>
 #include <QElapsedTimer>
 #include <QImage>
 #include <QRegion>
@@ -56,6 +57,23 @@ public:
     static bool has(const char* name);
     static void put(const char* name, const QByteArray& text = {});
     static void clear();
+    // The squares of the mark's letters, and of numbers in the same hand, for whoever draws with them (updatescene.cpp).
+    struct Block {
+        int row, letter, cell;
+        bool top;
+        char ink;
+        float x, y, c;
+    };
+    struct Inks { QColor face, edge, lit; };
+    static constexpr int kRows = 10;
+    static QVector<Block> lay(const char* text, float x, float y, float cell, float gap, float word);
+    // How wide that is.
+    static float across(const char* text, float cell, float gap, float word);
+    // The color of a square; down runs from 0 at the top of a letter to 1.
+    static Inks ink(bool accented, double down);
+    // ATW CLIENT with its soft shadow, which takes this margin around it. s is the shadow's scale.
+    static QImage wordmark(float width, float s, int& margin);
+
     // No start of this version has reached its menu yet.
     static bool neverStarted(const QString& gameVersion);
     // Where the game's picture will be on the primary screen.
@@ -83,17 +101,10 @@ protected:
     void closeEvent(QCloseEvent* event) override;
 
 private:
-    struct Block {
-        int row, letter, cell;
-        bool top;
-        char ink;
-        float x, y, c;
-    };
     struct Move { int from; float delay, height; };
     struct Tile { QRect rect; float start; bool done; bool heard = false; };
     struct Art { QImage loading, home, title; int margin = 0; };    // loading: the start of the flight where there is one
 
-    static QVector<Block> lay(const char* text, float x, float y, float cell, float gap, float word);
     static QVector<Block> title(float centerX, float top, float width);
     static Art paintArt(const QString& gameVersion, const QString& cover, QSize size, float titleWidth, float s);
     void plan();

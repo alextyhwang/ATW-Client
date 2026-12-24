@@ -6,6 +6,7 @@
 #include "gamewindow.h"
 #include "macdesktop.h"
 
+#include <QGuiApplication>
 #include <QWidget>
 
 #import <AppKit/AppKit.h>
@@ -121,6 +122,12 @@ bool GameWindow::composited() { return true; }
 
 bool MacDesktop::reducedMotion() {
     return NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion;
+}
+
+void MacDesktop::renewShadow(QWidget* widget) {
+    if (QGuiApplication::platformName() != QLatin1String("cocoa"))
+        return;     // tests without a screen have no such window
+    [((__bridge NSView*)reinterpret_cast<void*>(widget->winId())).window invalidateShadow];
 }
 
 void MacDesktop::coverEverything(QWidget* widget) {

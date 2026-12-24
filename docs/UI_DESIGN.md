@@ -313,6 +313,19 @@ game loads and comes to rest on the main menu's picture.
 Curves: `cubic-bezier(.23,1,.32,1)` for things arriving or leaving,
 `cubic-bezier(.77,0,.175,1)` for things moving or growing.
 
+## Update scene
+
+`src/gui/widgets/updatescene.*`, over the whole window, and `updatesign.*`, the button at the top that leads there. What it shows is in [UPDATES.md](UPDATES.md); this is how.
+
+- Everything is worked out from one clock (`Motion`, in seconds) and the numbers of the work. No picture depends on the one before it but for when a square left the ring, so
+  `advance()` can play the scene at any pace: `update_scene OUT` saves its stages without a screen, `film` gives raw frames for ffmpeg, `time` measures the painting.
+- The squares of the new number leave the ring as fast as the work goes on, and never in less than a second and a half together. The percentage beside the words is the share of them that left.
+- Letters and numbers come from `LaunchShow::lay`, colors from `LaunchShow::ink`, so they are those of the launch animation. The numbers have no counterpart in Java.
+- The old launcher's last picture and the new one's first are the same: the logo in the middle of the same rectangle. Change `paintCard` only so that a launcher of the version before
+  still matches it, or the logo jumps once.
+- It scales with the window from 0.5 to 1.5 and keeps whole pixels for the squares. Under it nothing of the launcher is painted (`frame` is hidden).
+- With less motion there is no ring, no light and no folding: the number fills up in its place.
+
 ## Interface sounds
 
 Run `python scripts/generate_sounds.py` with NumPy, SciPy and ffmpeg (libvorbis)

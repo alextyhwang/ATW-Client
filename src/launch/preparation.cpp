@@ -16,6 +16,9 @@
 #include <QTimer>
 #ifdef Q_OS_WIN
 #include <windows.h>
+#else
+#include <csignal>
+#include <sys/types.h>
 #endif
 
 #include "buildconfig.h"
@@ -70,6 +73,37 @@ QByteArray saved(const GameVersions::Version& version) {
     QFile file(store(version.id + QStringLiteral(".txt")));
     return file.open(QIODevice::ReadOnly) ? file.readAll().trimmed() : QByteArray();
 }
+}
+
+void Preparation::stop() {
+    const auto end = [](qint64 pid) {
+        if (pid <= 0)
+            return;
+#ifdef Q_OS_WIN
+        if (const HANDLE process = OpenProcess(PROCESS_TERMINATE, FALSE, DWORD(pid))) {
+            TerminateProcess(process, 1);
+            CloseHandle(process);
+        }
+#else
+        ::kill(pid_t(pid), SIGTERM);
+#endif
+    };
+    // Ours first, or it would try once more with a new Java. Only somebody who still holds the lock is the one it names.
+    for (const GameVersions::Version& version : GameVersions::all()) {
+        QLockFile lock(lockPath(version));
+        lock.setStaleLockTime(0);
+        if (!QFileInfo::exists(lockPath(version)) || lock.tryLock(0))
+            continue;
+        qint64 pid = 0;
+        QString host, program;
+        if (lock.getLockInfo(&pid, &host, &program))
+            end(pid);
+        QFile java(pidPath(version));
+        if (java.open(QIODevice::ReadOnly))
+            end(java.readAll().toLongLong());
+        java.close();
+        java.remove();
+    }
 }
 
 QString Preparation::list(const GameVersions::Version& version) {

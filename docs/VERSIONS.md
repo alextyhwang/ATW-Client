@@ -135,6 +135,7 @@ npx wrangler deploy                                                      # in SE
 It prints the line people paste: `irm https://ADDRESS/get/WORD/windows | iex` in PowerShell, `curl -fsSL https://ADDRESS/get/WORD/unix | bash` on a Mac or
 Linux. The scripts are in `scripts/setup`. A file a terminal downloads has no mark "from the internet", so neither SmartScreen nor Gatekeeper asks.
 The same line again brings the newest version and keeps everything of the player. WORD is only in the address, never in the repository.
+Installed launchers get it by themselves ([UPDATES.md](UPDATES.md)), so each run of `small.py` and the upload after it is an update for everybody.
 
 - `catalog.json` has `classic` with a pin, and then 1.8.9 is a version that is downloaded like the others (`Version::bundled()` is false).
 - Minecraft's files come from Mojang, or from `.minecraft`, Prism, PolyMC, Modrinth or CurseForge on that computer when their content is right

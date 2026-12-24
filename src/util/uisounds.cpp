@@ -510,7 +510,7 @@ void decode(std::vector<const char*> names, bool withButtons = false) {
 }
 
 void UiSounds::prepare() {
-    decode({"hello", "techno", "grow", "letters", "square", "loading"}, true);
+    decode({"hello", "techno", "grow", "letters", "square", "ready", "loading"}, true);
 }
 
 void UiSounds::playClosing() {
@@ -528,6 +528,9 @@ void UiSounds::play(Cue cue) {
     case Cue::Off: return start("off");
     case Cue::Tick: return start("tick");
     case Cue::Techno: return start("techno");
+    case Cue::Grow: return start("grow");
+    case Cue::Letters: return start("letters");
+    case Cue::Ready: return start("ready");
     }
 }
 
