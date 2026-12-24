@@ -8,6 +8,7 @@ import com.atw.optimalzone.map.AutoZoom;
 import com.atw.optimalzone.map.MapArt;
 import com.atw.optimalzone.map.MapMark;
 import com.atw.optimalzone.map.MapPen;
+import com.atw.optimalzone.map.MapPosition;
 import com.atw.optimalzone.map.MapProjection;
 import com.atw.optimalzone.map.MapZoom;
 import net.minecraft.client.Minecraft;
@@ -37,8 +38,10 @@ import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 
 public class PlayerMinimapRenderer {
@@ -76,7 +79,6 @@ public class PlayerMinimapRenderer {
     /** Lunar's settings for the frames until the next tick. */
     private boolean round, turns = true, border = true, compass, coordinates, farWaypoints;
     private int borderColor, compassColor;
-    private String position = "";
     private float widgetHeight;
     /** How far the big map was dragged away from the player, while the pointer is free. */
     double panX, panZ;
@@ -354,9 +356,12 @@ public class PlayerMinimapRenderer {
         }
     }
 
-    /** What Lunar says about its minimap now, a server's word included. */
+    /** What Lunar says about its minimap now, a server's word included. Four times a second are enough, except while a menu may be changing it. */
     private void readLunar(Minecraft mc) {
         if (!LunarMap.linked()) return;
+        if (coordinates) readPosition(mc);
+        if (waypointsAge-- > 0 && mc.currentScreen == null) return;
+        waypointsAge = 4;
         round = LunarMap.round();
         turns = LunarMap.flag("rotateWithPlayer", true);
         border = LunarMap.flag("border", true);
@@ -365,11 +370,7 @@ public class PlayerMinimapRenderer {
         compassColor = LunarMap.color("compassColor");
         coordinates = LunarMap.flag("showCoordinates", true);
         farWaypoints = LunarMap.flag("showDistantWaypoints", true);
-        if (coordinates) position = String.format(Locale.ROOT, "%.1f, %.1f, %.1f", mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ);
-        if (waypointsAge-- <= 0) {
-            waypointsAge = 4;
-            LunarMap.read(waypoints);
-        }
+        LunarMap.read(waypoints);
         creatures.clear();
         // Lunar shows them only here, so ours does too.
         if (mc.getCurrentServerData() != null || !creatures()) return;
@@ -446,6 +447,12 @@ public class PlayerMinimapRenderer {
             GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
             setupHudState();
             drawMinimap(mc, partialTicks, yaw, autoZoom.step(zoom.normalScale(autoZoom.wanted()), renderStartNanos), left, top, big);
+            if (!big && coordinates && words != 0 && LunarMap.linked()) {
+                GL11.glEnable(GL11.GL_TEXTURE_2D);
+                GL11.glTranslatef(left + (MapArt.SMALL - wordsWidth * wordsScale) / 2, top + MapArt.SMALL + 2, 0);
+                GL11.glScalef(wordsScale, wordsScale, 1);
+                GL11.glCallList(words);
+            }
         } finally {
             GL11.glPopMatrix();
             GL11.glMatrixMode(GL11.GL_PROJECTION);
@@ -453,7 +460,6 @@ public class PlayerMinimapRenderer {
             GL11.glPopAttrib();
             terrainManager.gpuTimer.end();
         }
-        if (!big && coordinates && LunarMap.linked()) words(mc, position, left + MapArt.SMALL / 2F, top + MapArt.SMALL + 2);
         long renderNanos = System.nanoTime() - renderStartNanos;
         terrainManager.recordHudRender(renderNanos);
         recordRenderProfile(renderNanos);
@@ -462,18 +468,31 @@ public class PlayerMinimapRenderer {
 
     private static final float TEXT_HEIGHT = 11;
 
-    /** Minecraft's letters, through its own state so that it knows what is bound. */
-    private static void words(Minecraft mc, String text, float middle, float top) {
+    private int words, wordsWidth;
+    private float wordsScale;
+    private final MapPosition position = new MapPosition();
+
+    /** The coordinates in Minecraft's letters. That font draws them one by one, so they are recorded whenever they change. */
+    private void readPosition(Minecraft mc) {
+        if (!position.at(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ) && words != 0) return;
+        if (words == 0) words = GL11.glGenLists(1);
+        // Minecraft leaves out what it believes is set already. The recording must not, and afterwards both must agree again.
+        int texture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        GlStateManager.bindTexture(0);
+        GlStateManager.enableAlpha();
         GlStateManager.enableTexture2D();
-        GlStateManager.enableBlend();
-        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
-        float width = mc.fontRendererObj.getStringWidth(text), scale = Math.min(1, MapArt.SMALL / width);
-        GlStateManager.pushMatrix();
-        GlStateManager.translate(middle - width * scale / 2, top, 0);
-        GlStateManager.scale(scale, scale, 1);
-        mc.fontRendererObj.drawStringWithShadow(text, 0, 0, 0xFFFFFFFF);
-        GlStateManager.popMatrix();
-        GlStateManager.color(1, 1, 1, 1);
+        GlStateManager.resetColor();
+        String text = position.toString();
+        wordsWidth = mc.fontRendererObj.getStringWidth(text);
+        wordsScale = Math.min(1, MapArt.SMALL / (float) wordsWidth);
+        GL11.glNewList(words, GL11.GL_COMPILE);
+        try { mc.fontRendererObj.drawStringWithShadow(text, 0, 0, 0xFFFFFFFF); }
+        finally {
+            GL11.glEndList();
+            GlStateManager.bindTexture(0);
+            GlStateManager.bindTexture(texture);
+            GlStateManager.resetColor();
+        }
     }
 
     private float bigSize(Minecraft mc) {
@@ -557,6 +576,7 @@ public class PlayerMinimapRenderer {
         }
         if (border) MapArt.frame(pen, centerX, centerY, mapRadius, round, borderColor);
         for (EntityLiving creature : creatures) {
+            if (creature.isDead) continue;
             double deltaX = OptimalZoneMod.interpolate(creature.lastTickPosX, creature.posX, partialTicks) - localX;
             double deltaZ = OptimalZoneMod.interpolate(creature.lastTickPosZ, creature.posZ, partialTicks) - localZ;
             float mapX = (float) ((-deltaX * yawCos - deltaZ * yawSin) * pixelsPerBlock);
@@ -933,6 +953,36 @@ public class PlayerMinimapRenderer {
         private void flush() {
             if (open) GL11.glEnd();
             open = false;
+        }
+
+        /** Recorded once, a stamp costs a few calls instead of five for each of its shapes. */
+        private final Map<Long, Integer> stamps = new HashMap<>();
+        private boolean recording;
+
+        @Override public void stamp(long key, float x, float y, Stamp shapes) {
+            if (recording) { shapes.draw(this, x, y); return; }
+            flush();
+            Integer list = stamps.get(key);
+            if (list == null) {
+                // Each color a player tries out leaves one behind.
+                if (stamps.size() >= 256) {
+                    for (int old : stamps.values()) GL11.glDeleteLists(old, 1);
+                    stamps.clear();
+                }
+                stamps.put(key, list = GL11.glGenLists(1));
+                GL11.glNewList(list, GL11.GL_COMPILE);
+                recording = true;
+                try {
+                    shapes.draw(this, 0, 0);
+                    flush();
+                } finally {
+                    recording = false;
+                    GL11.glEndList();
+                }
+            }
+            GL11.glTranslatef(x, y, 0);
+            GL11.glCallList(list);
+            GL11.glTranslatef(-x, -y, 0);
         }
     }
 

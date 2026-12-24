@@ -186,29 +186,37 @@ public final class Minimap {
         }
     }
 
-    /** What Lunar says about its minimap now, a server's word included. */
+    private final com.atw.optimalzone.map.MapPosition position = new com.atw.optimalzone.map.MapPosition();
+    private boolean hidden, coordinates;
+
+    /** What Lunar says about its minimap now, a server's word included. Four times a second are enough, except while a menu may be changing it. */
     private void lunar(LocalPlayer me) {
         Config c = Config.get();
+        if (coordinates && position.at(me.getX(), me.getY(), me.getZ()) && !lines.isEmpty()) lines.set(0, position.toString());
+        boolean before = hidden;
+        // Servers can hide where a player is. Lunar leaves these out then, and so does ours.
+        hidden = Mc.mc().showOnlyReducedInfo();
+        if (waypointsAge-- > 0 && Mc.screen() == null && hidden == before) return;
+        waypointsAge = 4;
         boolean linked = LunarMap.linked();
         round = linked ? LunarMap.is("mapShape", "CIRCLE") : c.mapRound;
         turns = linked ? LunarMap.flag("rotateWithPlayer", true) : c.mapTurns;
         border = !linked || LunarMap.flag("border", true);
         borderColor = linked ? LunarMap.color("borderColor") : 0;
-        // Servers can hide where a player is. Lunar leaves these out then, and so does ours.
-        boolean hidden = Mc.mc().showOnlyReducedInfo();
         compass = linked && !hidden && LunarMap.flag("compass", true);
         compassColor = linked ? LunarMap.color("compassColor") : 0;
         farWaypoints = LunarMap.flag("showDistantWaypoints", true);
         lines.clear();
-        if (linked && !hidden && LunarMap.flag("showCoordinates", true)) lines.add(String.format(java.util.Locale.ROOT, "%.1f, %.1f, %.1f", me.getX(), me.getY(), me.getZ()));
+        coordinates = linked && !hidden && LunarMap.flag("showCoordinates", true);
+        if (coordinates) {
+            position.at(me.getX(), me.getY(), me.getZ());
+            lines.add(position.toString());
+        }
         if (linked && LunarMap.flag("showClock", false) && LunarMap.clock() != null) lines.add(LunarMap.clock());
         if (linked && !hidden && LunarMap.flag("showBiome", false)) lines.add(Mc.biome());
         LunarMap.width = MapArt.SMALL;
         LunarMap.height = MapArt.SMALL + (lines.isEmpty() ? 0 : 2 + LINE * lines.size());
-        if (waypointsAge-- <= 0) {
-            waypointsAge = 4;
-            LunarMap.read(waypoints);
-        }
+        LunarMap.read(waypoints);
         creatures.clear();
         // Lunar shows them only here, so ours does too.
         if (!linked || !Mc.mc().hasSingleplayerServer() || LunarMap.is("entityMarkerType", "NONE")) return;
@@ -277,9 +285,9 @@ public final class Minimap {
     void draw(Canvas canvas, float partial, boolean big) {
         Config c = Config.get();
         boolean linked = LunarMap.linked(), shows = LunarMap.shows();
-        if (!on() || world != Mc.mc().level || Mc.screen() != null && !(Mc.screen() instanceof MapScreen) && !Mc.screen().getClass().getSimpleName().equals("ChatScreen") && !Selftest.running() && !arranging) return;
-        // Wherever Lunar leaves out its HUD, the map is not there either.
-        if (linked && !shows) return;
+        // Wherever Lunar leaves out its HUD, and while its switch is off, the map is not there either. This way nobody has to ask in every frame.
+        if (linked ? !shows : !on()) return;
+        if (world != Mc.mc().level || Mc.screen() != null && !(Mc.screen() instanceof MapScreen) && !Mc.screen().getClass().getSimpleName().equals("ChatScreen") && !Selftest.running() && !arranging) return;
         boolean indoors = inside.active();
         TerrainCache cache = indoors ? inside.cache() : caches[big ? BIG : SMALL];
         if (cache == null) return;
@@ -339,6 +347,7 @@ public final class Minimap {
         }
         if (border) MapArt.frame(pen, x, y, radius, round, borderColor);
         for (Mob creature : creatures) {
+            if (!creature.isAlive()) continue;
             Vec3 there = Mc.at(creature, partial);
             double dx = there.x - at.x, dz = there.z - at.z;
             float mapX = (float) (-dx * cos - dz * sin) * scale, mapY = (float) view.screenY(dx * sin - dz * cos, there.y - at.y) * scale;

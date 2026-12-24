@@ -54,6 +54,10 @@ public final class MapArt {
 
     /** color is the player's own choice, or 0 for the usual one. */
     public static void frame(MapPen pen, float x, float y, float radius, boolean round, int color) {
+        pen.stamp((round ? 'O' : '#') * 1_000_003L + Float.floatToIntBits(radius) << 32 ^ color, x, y, (to, atX, atY) -> outline(to, atX, atY, radius, round, color));
+    }
+
+    private static void outline(MapPen pen, float x, float y, float radius, boolean round, int color) {
         if (round) {
             ring(pen, x, y, radius + 1.5F, radius, color == 0 ? 0xE8FFFFFF : color);
             ring(pen, x, y, radius + 2.5F, radius + 1.5F, 0xD0000000);
@@ -146,9 +150,11 @@ public final class MapArt {
 
     private static void direction(MapPen pen, char letter, float x, float y, float radius, boolean round, double dx, double dy, int color) {
         float fit = fit(dx, dy, radius, round), atX = Math.round((x + (float) dx * fit) * 2) / 2F, atY = Math.round((y + (float) dy * fit) * 2) / 2F;
-        pen.rect(atX - 4.5F, atY - 3.5F, atX + 4.5F, atY + 3.5F, 0xFF15151F);
-        pen.rect(atX - 3.5F, atY - 4.5F, atX + 3.5F, atY + 4.5F, 0xFF15151F);
-        MapLetters.draw(pen, letter, atX, atY, color);
+        pen.stamp((long) letter << 32 | color & 0xFFFFFFFFL, atX, atY, (to, px, py) -> {
+            to.rect(px - 4.5F, py - 3.5F, px + 4.5F, py + 3.5F, 0xFF15151F);
+            to.rect(px - 3.5F, py - 4.5F, px + 3.5F, py + 4.5F, 0xFF15151F);
+            MapLetters.draw(to, letter, px, py, color);
+        });
     }
 
     /** What brings a place exactly to the edge. */
@@ -178,17 +184,22 @@ public final class MapArt {
             pen.triangle(tipX + wayX, tipY + wayY, atX - wayY * (base + 1), atY + wayX * (base + 1), atX + wayY * (base + 1), atY - wayX * (base + 1), OUTLINE);
             pen.triangle(tipX, tipY, atX - wayY * base, atY + wayX * base, atX + wayY * base, atY - wayX * base, color);
         }
-        // A square without its corners.
-        pen.rect(atX - MARK - 1, atY - MARK, atX + MARK + 1, atY + MARK, OUTLINE);
-        pen.rect(atX - MARK, atY - MARK - 1, atX + MARK, atY + MARK + 1, OUTLINE);
-        square(pen, atX, atY, MARK, color);
-        MapLetters.draw(pen, mark.letter, atX, atY, ink);
+        char letter = mark.letter;
+        pen.stamp(1L << 48 | (long) letter << 32 | color & 0xFFFFFFFFL, atX, atY, (to, px, py) -> {
+            // A square without its corners.
+            to.rect(px - MARK - 1, py - MARK, px + MARK + 1, py + MARK, OUTLINE);
+            to.rect(px - MARK, py - MARK - 1, px + MARK, py + MARK + 1, OUTLINE);
+            square(to, px, py, MARK, color);
+            MapLetters.draw(to, letter, px, py, ink);
+        });
     }
 
     /** An animal or a monster, only ever in the player's own world. */
     public static void creature(MapPen pen, float x, float y, boolean hostile) {
-        square(pen, x, y, 2, OUTLINE);
-        square(pen, x, y, 1.25F, hostile ? 0xFFFF5C5C : 0xFFB9F27C);
+        pen.stamp(3L << 48 | (hostile ? 1 : 0), x, y, (to, atX, atY) -> {
+            square(to, atX, atY, 2, OUTLINE);
+            square(to, atX, atY, 1.25F, hostile ? 0xFFFF5C5C : 0xFFB9F27C);
+        });
     }
 
     private static void diamond(MapPen pen, float x, float y, float radius, int argb) {
@@ -197,6 +208,11 @@ public final class MapArt {
 
     /** The player in the middle, with a double keyline that stands out from snow and from the void. turn is zero while the map turns along. */
     public static void self(MapPen pen, float x, float y, double turn) {
+        if (turn == 0) pen.stamp(2L << 48, x, y, (to, px, py) -> arrow(to, px, py, 0));
+        else arrow(pen, x, y, turn);
+    }
+
+    private static void arrow(MapPen pen, float x, float y, double turn) {
         float sin = (float) Math.sin(turn), cos = (float) Math.cos(turn);
         wings(pen, x, y, sin, cos, 9, 7, 6, 3, 0xFF07131F, 0xFF07131F);
         wings(pen, x, y, sin, cos, 6.5F, 5, 4, 1.5F, 0xFFFFFFFF, 0xFFFFFFFF);
