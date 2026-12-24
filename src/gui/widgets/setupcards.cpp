@@ -191,7 +191,7 @@ void ChoiceCard::keyPressEvent(QKeyEvent* event) {
     QAbstractButton::keyPressEvent(event);
 }
 
-VersionCard::VersionCard(const QString& group, QWidget* parent) : ChoiceCard(60, parent) {
+VersionCard::VersionCard(const QString& group, QWidget* parent) : ChoiceCard(56, parent) {
     icon = QPixmap(QStringLiteral(":/res/version-icons/%1.png").arg(group)).scaled(48, 48);
 }
 
@@ -229,13 +229,13 @@ void VersionCard::paintEvent(QPaintEvent*) {
         painter.drawRect(face.adjusted(1, 1, -1, -1));
     }
     painter.setOpacity(on ? 1 : 0.8);
-    painter.drawPixmap(face.topLeft() + QPointF(9, 6), icon);
+    painter.drawPixmap(face.topLeft() + QPointF(9, 4), icon);
     painter.setOpacity(1);
     painter.setFont(AtwTheme::font(24));
-    shadowed(painter, {face.left() + 68, face.top() + 29}, id, on ? QColor(Color::ActiveText) : QColor(0xC4, 0xC6, 0xCE));
+    shadowed(painter, {face.left() + 68, face.top() + 27}, id, on ? QColor(Color::ActiveText) : QColor(0xC4, 0xC6, 0xCE));
     painter.setFont(AtwTheme::font(16));
     const QFontMetricsF metrics(painter.font());
-    shadowed(painter, {face.left() + 68, face.top() + 48}, metrics.elidedText(words, Qt::ElideRight, face.width() - 68 - 44), QColor(0xC4, 0xC6, 0xCE));
+    shadowed(painter, {face.left() + 68, face.top() + 46}, metrics.elidedText(words, Qt::ElideRight, face.width() - 68 - 44), QColor(0xC4, 0xC6, 0xCE));
     paintCheck(painter, face, on);
     paintFocus(painter, face);
 }

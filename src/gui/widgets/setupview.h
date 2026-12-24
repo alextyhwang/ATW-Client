@@ -125,6 +125,7 @@ private:
     ImportRow *optionsRow = nullptr, *serversRow = nullptr, *packsRow = nullptr, *lunarRow = nullptr, *worldsRow = nullptr;
 
     SignInPanel* signIn = nullptr;
+    bool signedInHere = false;          // the page was shown
     QWidget* buyRow = nullptr;
 
     QVector<VersionCard*> cards;

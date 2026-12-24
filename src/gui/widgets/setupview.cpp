@@ -305,7 +305,7 @@ QVector<SetupView::Page> SetupView::plan() const {
     // The one long errand, to the browser and back, while everything that was chosen is on its way.
     if (!account->isSignedIn() || current == SignIn)
         all << SignIn;
-    else
+    if (account->isSignedIn())
         all << Skin;
     // Nothing of one's own and no internet: no such page.
     bool any = false;
@@ -325,7 +325,10 @@ void SetupView::show(Page page) {
     current = page;
     fetch();
     const QVector<Page> all = plan();
-    blocks->setStep(int(all.indexOf(page)), int(all.size()));
+    // The sign-in is no page any more once it is done, but it was a step.
+    signedInHere |= page == SignIn;
+    const int done = signedInHere && !all.contains(SignIn) ? 1 : 0;
+    blocks->setStep(int(all.indexOf(page)) + (page > SignIn ? done : 0), int(all.size()) + done);
     blocks->setVisible(all.size() > 1);
     backButton->setVisible(all.indexOf(page) > 0 || mode == Mode::ImportOnly);
     const bool last = page == all.last();
