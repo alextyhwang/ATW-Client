@@ -258,6 +258,18 @@ static void testKinds(const QString& dir) {
     named.append({cit + "a.properties", "items=iron_sword\nnbt.display.Name=ipattern:*excalibur*\n"});
     CHECK(check(named).kind.words == "Custom items");
 
+    // The pictures of a clock are one item.
+    QList<Item> clock;
+    for (int i = 0; i < 64; ++i)
+        clock.append({textures + "item/clock_" + QByteArray::number(i) + ".png", tile(16, 16, 7000 + i)});
+    for (const char* name : {"apple", "bone", "book", "bowl", "brick", "coal", "egg"})
+        clock.append({textures + "item/" + name + ".png", tile(16, 16, 7100 + name[0] * 2 + name[1])});
+    pack = check(clock, "46");
+    int clocks = 0;
+    for (const PackPicture& picture : pack.kind.pictures)
+        clocks += picture.file.name.contains("clock");
+    CHECK(clocks == 1);
+
     // Parts of the game.
     pack = check({{textures + "items/diamond_sword.png", tile(16, 16, 1)}, {textures + "items/iron_sword.png", tile(16, 16, 2)}, {textures + "items/diamond_helmet.png", tile(16, 16, 3)},
                   {textures + "models/armor/diamond_layer_1.png", tile(64, 32, 4)}});

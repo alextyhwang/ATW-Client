@@ -436,7 +436,7 @@ PackKind PackKind::of(Files files, int format, const std::function<QByteArray(co
     if (!mostlyCustom) {
         samples(Part::Item, kItems);
         // Others of its own, for a pack with few of those: it may be all doors, or all potions.
-        add(Part::Item, mixed(spread(own, kOther)), kOther);
+        add(Part::Item, mixed(spread(named(own, 6), kOther)), kOther);
         if (own.isEmpty() && blocks.isEmpty()) {
             Files large = sky;
             // The richest sky has the largest file.
