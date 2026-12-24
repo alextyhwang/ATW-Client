@@ -11,6 +11,8 @@ Computers: **A** is a fast Windows PC with an NVIDIA card. **B** is a weak Linux
 
 | Date | Change | Before | After | Kept |
 |---|---|---|---|---|
+| Dec 24 | Newer versions, until the menu can be seen: the first picture of the loading screen is begun when the window opens, so the game no longer waits for it; Lunar's title screen, which opens under ours, does without the small world and player it makes for its own pictures until somebody opens it (`Patch.later`, `Patch.ageless`). Five starts each, in turns | A 1.21.11 median 12.9 s, 26.4.1 7.3 s | A 11.0 s and 6.7 s | yes |
+| Dec 24 | Newer versions: Lunar's check of its own lists of items and enchantments is left out (`Patch.unchecked`). It sets up all of world generation for it, and ends the start if something is missing, so where the game starts it finds nothing. Measured in samples of one start, not in turns | the game's own thread on A: 1.21.11 0.21 s, 26.4.1 0.38 s | 0.01 s and 0.05 s | yes |
 | Dec 24 | 26.4.1: Lunar's built-in browser is flushed once in every frame, which looked like 1.7 ms of each frame on a hidden test desktop. Left out for a test, three rounds in turns | B flying 102, 97, 105 FPS, 40 players 226, 223, 207 | 84, 92, 105 FPS and 216, 200, 223 | no: no gain. The wait only shows where the screen itself sets the pace |
 | Dec 24 | Servers whose address is typed as numbers: no question for the name behind it (1 to 5 s) | | | not tried: Minecraft compares that name with Mojang's list of blocked servers |
 | Dec 24 | 26.4.1: our loading screen is painted by a thread of its own instead of the game's (`FirstFrames`) | menu on A 7.5, 8.8, 8.9, 7.8 s (median 8.3) | A 7.5, 8.6, 7.2, 7.6, 7.3 s (median 7.5) | yes |

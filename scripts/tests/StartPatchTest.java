@@ -90,7 +90,7 @@ public final class StartPatchTest {
         Path genesis = work.resolve("genesis-0.1.0-SNAPSHOT-all.jar"), fabric = work.resolve("lunar-fabric-mixins-0.1.0-SNAPSHOT-all.jar"), lunar = work.resolve("lunar.jar");
         jar(genesis, classes, "com/moonsworth/lunar/genesis/Deferred", "com/moonsworth/lunar/genesis/Baker", "com/moonsworth/lunar/genesis/GameLoader", "com/moonsworth/lunar/ichor/Stage", "com/moonsworth/lunar/ichor/StageLoader", "com/moonsworth/lunar/ichor/Manager", "com/moonsworth/lunar/ichor/Pipeline", "com/moonsworth/lunar/ichor/util/FileLogger", "com/moonsworth/lunar/ichor/util/Sums",
             boot, handle);
-        jar(lunar, classes, "com/moonsworth/lunar/client/Words", "com/moonsworth/lunar/client/Listed", "com/moonsworth/lunar/client/Pinned", "com/moonsworth/lunar/client/Knob", "com/moonsworth/lunar/client/Editor", "com/moonsworth/lunar/client/Screen", "com/moonsworth/lunar/client/Item", "com/moonsworth/lunar/client/Mod", "com/moonsworth/lunar/client/MapMod", "com/moonsworth/lunar/client/MapItem", "com/moonsworth/lunar/client/MapChunks");
+        jar(lunar, classes, "com/moonsworth/lunar/client/Words", "com/moonsworth/lunar/client/Listed", "com/moonsworth/lunar/client/Pinned", "com/moonsworth/lunar/client/Knob", "com/moonsworth/lunar/client/Editor", "com/moonsworth/lunar/client/Screen", "com/moonsworth/lunar/client/Item", "com/moonsworth/lunar/client/Mod", "com/moonsworth/lunar/client/MapMod", "com/moonsworth/lunar/client/MapItem", "com/moonsworth/lunar/client/MapChunks", "com/moonsworth/lunar/client/Catalog", "com/moonsworth/lunar/client/Catalog$Rule", "com/moonsworth/lunar/client/Catalog$Builder", "com/moonsworth/lunar/client/Page", "com/moonsworth/lunar/client/Shown");
         jar(fabric, classes, "com/moonsworth/fabric/Module");
         Patch.run(work.toString());
         byte[] once = Files.readAllBytes(genesis), other = Files.readAllBytes(fabric), third = Files.readAllBytes(lunar);
@@ -128,9 +128,31 @@ public final class StartPatchTest {
             System.clearProperty("atw.lunar.middle");
             check("".equals(editor.getMethod("draw").invoke(hud)), "Lunar's middle of the editor is there");
             System.setProperty("atw.lunar.middle", "true");
-            check("modsbtnCosmeticsbtnEmotesLUNARCLIENT".equals(editor.getMethod("draw").invoke(hud)), "Lunar's middle does not come back");
+            check("modsbtnCosmeticsbtnEmotesATWCLIENT".equals(editor.getMethod("draw").invoke(hud)), "Lunar's middle does not come back");
             System.clearProperty("atw.lunar.middle");
             minimap(loader);
+            Class<?> catalog = loader.loadClass("com.moonsworth.lunar.client.Catalog"), rule = loader.loadClass("com.moonsworth.lunar.client.Catalog$Rule"), page = loader.loadClass("com.moonsworth.lunar.client.Page");
+            java.util.function.UnaryOperator<String> find = entry -> entry + "!";
+            Object quick = catalog.getConstructor(String.class, java.util.Collection.class, int.class, java.util.function.UnaryOperator.class).newInstance("items", List.of("a", "b"), 1, find);
+            check(catalog.getField("looked").getInt(quick) == 0 && ((Map<?, ?>) catalog.getField("all").get(quick)).size() == 2, "Lunar still checks its lists");
+            Object ruled = java.lang.reflect.Proxy.newProxyInstance(loader, new Class<?>[] {rule}, (proxy, method, given) -> given[1].equals("a!"));
+            Object full = catalog.getConstructor(String.class, java.util.Collection.class, int.class, java.util.function.UnaryOperator.class, rule).newInstance("items", List.of("a", "b"), 1, find, ruled);
+            check(catalog.getField("looked").getInt(full) == 1102 && catalog.getField("all").get(full).toString().equals("{b=b}"), "a list with a rule lost it");
+            Class<?> shown = loader.loadClass("com.moonsworth.lunar.client.Shown");
+            Object pages = shown.getConstructor().newInstance();
+            shown.getMethod("tick", String.class).invoke(pages, "x");
+            check(shown.getField("made").getInt(null) == 0 && shown.getField("ticks").getInt(null) == 0, "a player for nobody");
+            @SuppressWarnings("unchecked") Map<String, StringBuilder> all = (Map<String, StringBuilder>) shown.getField("all").get(pages);
+            all.put("hat", new StringBuilder());
+            shown.getMethod("tick", String.class).invoke(pages, "x");
+            check(shown.getField("made").getInt(null) == 1 && shown.getField("ticks").getInt(null) == 1 && all.get("hat").toString().equals("x"), "the player that is shown stands still");
+            Object menu = page.getConstructor().newInstance();
+            for (int opened = 0; opened < 2; opened++) {
+                if (opened == 0) System.setProperty("atw.lunar.starting", "true");
+                else System.clearProperty("atw.lunar.starting");
+                page.getMethod("initGui").invoke(menu);
+                check(page.getField("players").getInt(menu) == opened && page.getField("prepared").getInt(menu) == opened, "the player of Lunar's menu: " + opened);
+            }
             Object list = pinned.getConstructor().newInstance();
             pinned.getMethod("add", String.class).invoke(list, "lunar.example");
             pinned.getMethod("saved", String.class).invoke(list, "mine.example");

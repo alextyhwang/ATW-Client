@@ -165,7 +165,9 @@ public final class Menus {
         home = page;
         lunarHome = now;
         left = false;
+        // Opening ours lets Lunar set up its own once more. After that somebody can see it when it opens, so it gets its player.
         Mc.open(new MainMenu());
+        System.clearProperty("atw.lunar.starting");
     }
 
     /** Which of its views Lunar's web page shows now. */

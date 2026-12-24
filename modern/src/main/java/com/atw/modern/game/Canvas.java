@@ -125,7 +125,9 @@ public class Canvas {
     }
 
     public static double scale() {
-        return Minecraft.getInstance().getWindow().getGuiScale();
+        // The first picture of the loading screen is begun before the game knows its window. It counts in pixels.
+        var window = Minecraft.getInstance().getWindow();
+        return window == null ? 1 : window.getGuiScale();
     }
 
     public static int textWidth(String text) {
