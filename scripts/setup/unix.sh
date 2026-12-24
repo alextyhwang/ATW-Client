@@ -19,8 +19,12 @@ main() {
     work="$(mktemp -d)"
     trap 'rm -rf "$work"' EXIT
     get() {
-        curl -fsSL --retry 3 -o "$work/$1.tar.gz" "$base/$system-$1.tar.gz" || stop 'the download did not arrive. Check your internet connection.'
-        if command -v sha256sum >/dev/null; then sum="$(sha256sum "$work/$1.tar.gz")"; else sum="$(shasum -a 256 "$work/$1.tar.gz")"; fi
+        file="$work/$1.tar.xz"
+        curl -fsSL --retry 3 -o "$file" "$base/$system-$1.tar.xz" || stop 'the download did not arrive. Check your internet connection.'
+        # A large one comes in parts.
+        part=2
+        while curl -fsSL --retry 3 -o "$work/part" "$base/$system-$1.tar.xz.$part" 2>/dev/null; do cat "$work/part" >> "$file"; part=$((part + 1)); done
+        if command -v sha256sum >/dev/null; then sum="$(sha256sum "$file")"; else sum="$(shasum -a 256 "$file")"; fi
         [ "${sum%% *}" = "$2" ] || stop 'the download arrived damaged. Try again.'
     }
     echo 'Downloading ATW Client...'
@@ -29,18 +33,15 @@ main() {
     [ -z "$new" ] || get first "$first"
     echo 'Setting it up...'
     mkdir -p "$folder"
-    tar -xzf "$work/app.tar.gz" -C "$folder"
-    [ -z "$new" ] || tar -xzf "$work/first.tar.gz" -C "$folder"
+    tar -xJf "$work/app.tar.xz" -C "$folder" || stop "it could not be unpacked into $folder. On Linux this needs the program xz."
+    [ -z "$new" ] || tar -xJf "$work/first.tar.xz" -C "$folder"
     [ -z "${ATW_QUIET:-}" ] || { echo 'Done.'; return; }
     if [ "$system" = mac ]; then
         open "$folder/atw-config.app"
         echo "Done. ATW Client is in $folder."
     else
-        program="$folder/atw-config"
-        entries="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
-        mkdir -p "$entries"
-        printf '[Desktop Entry]\nType=Application\nName=ATW Client\nExec="%s"\nIcon=%s\nCategories=Game;\nTerminal=false\n' "$program" "$folder/branding/atw-client.png" > "$entries/atw-client.desktop"
-        (cd "$folder" && nohup "$program" >/dev/null 2>&1 &)
+        # It puts itself into the desktop's menu.
+        (cd "$folder" && nohup "./Start ATW.sh" >/dev/null 2>&1 &)
         echo 'Done. ATW Client is in your list of programs.'
     fi
 }

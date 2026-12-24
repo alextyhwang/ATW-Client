@@ -87,13 +87,13 @@ def smaller(path, target):
 
 
 def archive(root, names, target, windows):
-    """A ZIP for Windows and .tar.gz elsewhere, which keeps programs and links. Equal files give an equal archive."""
+    """A ZIP for Windows and .tar.xz elsewhere, which keeps programs and links. Equal files give an equal archive."""
     if windows:
         with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as out:
             for name in names:
                 out.writestr(zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0)), (root / name).read_bytes(), zipfile.ZIP_DEFLATED, 9)
         return
-    with tarfile.open(target, "w:gz", compresslevel=9) as out:
+    with tarfile.open(target, "w:xz", preset=9) as out:
         for name in names:
             out.add(root / name, name, recursive=False)
 
@@ -189,13 +189,21 @@ def publish(out, public, system, address, code):
     names = [path.relative_to(out).as_posix() for path in sorted(out.rglob("*")) if path.is_symlink() or path.is_file()]
     player = [name for name in names if update_copy.under(name, update_copy.THEIRS) and not update_copy.under(name, update_copy.OURS)]
     sums = {}
+    for old in place.glob(f"{short}-*"):
+        old.unlink()
     for part, wanted in (("app", [name for name in names if name not in set(player)]), ("first", player)):
-        target = place / f"{short}-{part}.{'zip' if windows else 'tar.gz'}"
+        target = place / f"{short}-{part}.{'zip' if windows else 'tar.xz'}"
         archive(out, wanted, target, windows)
-        if target.stat().st_size > server.LARGEST:
-            raise SystemExit(f"Too large for the server: {target}")
         sums[part] = server.sha256(target)
         print(f"{target.name}: {len(wanted)} files, {target.stat().st_size / 1e6:.1f} MB")
+        if target.stat().st_size > server.LARGEST:
+            if windows:
+                raise SystemExit(f"Too large for the server: {target}")
+            # unix.sh asks for .2, .3 and so on until there is none.
+            data = target.read_bytes()
+            for number in range(1, len(data) // PIECE + 1):
+                target.with_name(f"{target.name}.{number + 1}").write_bytes(data[number * PIECE:(number + 1) * PIECE])
+            target.write_bytes(data[:PIECE])
     notes = place.parent.parent.parent / f"get-{code}.json"      # beside public, never on the server
     known = json.loads(notes.read_text("utf-8")) if notes.exists() else {}
     known[short] = sums
