@@ -46,6 +46,9 @@ namespace AccountStore {
     // Version 2 files need the master password; version 1 files ignore it.
     // localId, clientId and the profile name are filled in even when Locked.
     LoadStatus load(SavedAccount& saved, const QString& password = QString(), QString* error = nullptr);
+    // The same with every password at hand: the one given, then the remembered one. password is the one that opened it
+    // afterwards, or empty.
+    LoadStatus open(SavedAccount& saved, QString& password, QString* error = nullptr);
     // True when account.dat is a version 2 (master password) file.
     bool isPasswordProtected();
     // Non-secret display metadata only. Never decrypts or touches Keychain,
@@ -54,6 +57,9 @@ namespace AccountStore {
     // Seals the session into account.dat, with the master password or, when that is empty, by the system. Then writes the
     // Minecraft token into accounts.json. An account with a master password is not saved without it.
     bool save(const SavedAccount& saved, const QString& password, QString* error = nullptr);
+    // Puts a renewed session where the account is now: another may have become the current one meanwhile, its protection may
+    // have changed, or it was removed. False if it is gone or the password does not open it.
+    bool renew(const SavedAccount& saved, const QString& password, QString* error = nullptr);
     // Gives every account that opens with "before" the password "after". Empty stands for none, so the system seals them.
     bool changePassword(const QString& before, const QString& after, QString* error = nullptr);
     // active also makes it the account the game starts with.
@@ -69,9 +75,8 @@ namespace AccountStore {
     bool remove(const QString& localId);
     // The player may have switched accounts in the game: true if the current one changed.
     bool followGame();
-    // The accounts that are not current, for refreshing their tokens.
+    // One that is not current, for refreshing its token.
     LoadStatus loadOther(const QString& localId, SavedAccount& saved, const QString& password);
-    bool saveOther(const SavedAccount& saved, const QString& password);
     // The accounts.json entry for a saved account. It has no refreshToken key:
     // Lunar refreshes any account whose refreshToken is non-null, even "", and
     // invalidates the account when that refresh fails. That is 1.8.9's build; writeLunarAccount()
@@ -91,16 +96,16 @@ namespace AccountStore {
     // install. Windows encrypts it for the current Windows user (DPAPI); a copy of
     // the folder on another PC or for another user cannot open it and asks again.
     // On Linux its key is in the desktop's keyring or in a file (keyring.h).
-    // Bound to one saved sign-in. On the Mac its key is in the login Keychain, for atw-launch alone, so the launcher's window neither
-    // reads nor keeps it there.
+    // One for all saved sign-ins, the one typed last. On the Mac its key is in the login Keychain, for atw-launch alone: the
+    // launcher's window has it read and kept there (accountwork.h).
     bool canRememberPassword();
     // Whether the next start will probably find it, asked without opening anything.
-    bool remembersPassword(const QString& localId);
+    bool remembersPassword();
     // Where it is kept, for the player.
     QString rememberedWhere();
     QString rememberedPasswordPath();
     bool rememberPassword(const QString& localId, const QString& password);
-    QString rememberedPassword(const QString& localId);
+    QString rememberedPassword();
     void forgetPassword();
 
     // OS-bound encryption (DPAPI / Keychain / keyring.h) for sign-ins without a master password and for unlock.dat.

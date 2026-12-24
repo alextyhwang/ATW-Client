@@ -18,7 +18,9 @@ public:
 
     void start();
     // Whether start() is likely to open a window before the game can run.
-    static bool willAsk();
+    bool willAsk() const;
+    // The master password, if the launcher's window knows it already.
+    void setPassword(const QString& typed) { password = typed; }
     // What opened the saved sign-in; empty before ready() and when it needs none.
     QString masterPassword() const { return password; }
 
@@ -33,15 +35,12 @@ private:
     void refreshSaved();
     void onRefreshFailed(const QString& message, bool needsSignIn);
     void useSaved();
-    void askPassword(const QString& notice);
+    void askPassword();
     void askSignIn(const QString& notice);
 
     QString configuredClientId;
     AccountStore::SavedAccount saved;
-    QString password;  // master password, typed now or remembered on this PC
-    bool usingRemembered = false;
-    bool triedRemembered = false;
-    bool keepPassword = false;  // the user typed it and wants it remembered
+    QString password;  // master password: typed now, typed in the window, or remembered on this PC
     MsaAuth* auth = nullptr;
 };
 

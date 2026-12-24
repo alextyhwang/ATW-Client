@@ -196,7 +196,7 @@ void SignInPanel::take(const MinecraftAccount& account) {
     if (!done && password.isEmpty()) {
         // This computer has no place for secrets, or it is locked. A password of the player's own does without.
         AccountStore::log(QStringLiteral("The system could not protect the sign-in: ") + error);
-        PasswordDialog dialog(PasswordDialog::Mode::Create, account.name, QString(), false, window());
+        PasswordDialog dialog(PasswordDialog::Mode::Create, false, window());
         if (dialog.exec() == QDialog::Accepted) {
             password = dialog.password();
             remember = dialog.remember();
@@ -209,12 +209,13 @@ void SignInPanel::take(const MinecraftAccount& account) {
         return turn(State::Failed, QStringLiteral("You are signed in, but it could not be saved. ") + error);
     }
     AccountStore::log(QStringLiteral("Signed in as %1.").arg(account.name));
-    if (password.isEmpty() || !remember || !AccountStore::rememberPassword(entry.localId, password))
+    const bool kept = !password.isEmpty() && remember && AccountStore::rememberPassword(entry.localId, password);
+    if (!kept)
         AccountStore::forgetPassword();
     name = account.name;
     uuid = account.uuid;
     faces->face(uuid);
-    turn(State::Done, QStringLiteral("You are signed in."));
+    turn(State::Done, remember && !password.isEmpty() && !kept ? PasswordPanel::notKept() : QStringLiteral("You are signed in."));
     goOn->start();
     emit saved();
 }

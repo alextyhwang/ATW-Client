@@ -408,6 +408,22 @@ QLabel#signInBig {
     color: #E7EDF9;
     font-size: 40px;
 }
+QLabel#signInName {
+    color: #E7EDF9;
+    font-size: 32px;
+}
+QLineEdit#password, QLineEdit#password:focus, QLineEdit#password:hover {
+    background-color: #1B1B1E;
+    color: #E7EDF9;
+    font-size: 18px;
+    border-bottom: 3px solid #343435;
+}
+QLineEdit#password:focus {
+    border-bottom-color: #4779D8;
+}
+QLineEdit#password[wrong="true"], QLineEdit#password[wrong="true"]:focus {
+    border-bottom-color: #D84747;
+}
 QLabel#found {
     color: #E7EDF9;
     font-size: 18px;

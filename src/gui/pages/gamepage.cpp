@@ -176,10 +176,25 @@ GamePage::GamePage(Config& config, QWidget *parent) : ConfigurationPage(config, 
     passwordLayout->addWidget(WidgetUtils::rowLabel(QStringLiteral("Master Password"), Metrics::ToggleHeight));
     masterPassword = new PixelToggle();
     masterPassword->setAccessibleName(QStringLiteral("Master Password"));
+    protection = WidgetUtils::fieldValue();
+    changePassword = new QPushButton(QStringLiteral("Change"));
+    changePassword->setObjectName(QStringLiteral("quiet"));
+    changePassword->setAccessibleName(QStringLiteral("Change the master password"));
+    changePassword->setCursor(Qt::PointingHandCursor);
     passwordLayout->addStretch();
+    passwordLayout->addWidget(protection, 0, Qt::AlignVCenter);
+    passwordLayout->addSpacing(12);
+    passwordLayout->addWidget(changePassword, 0, Qt::AlignVCenter);
+    passwordLayout->addSpacing(12);
     passwordLayout->addWidget(masterPassword, 0, Qt::AlignVCenter);
     // The switch shows what is, once the question was answered.
-    connect(masterPassword, &QAbstractButton::clicked, this, &GamePage::passwordRequested);
+    auto ask = [this](bool wanted) {
+        masterPassword->setEnabled(false);
+        changePassword->setEnabled(false);
+        wanted ? emit passwordRequested() : emit passwordDropped();
+    };
+    connect(masterPassword, &QAbstractButton::clicked, this, ask);
+    connect(changePassword, &QAbstractButton::clicked, this, [ask]() { ask(true); });
 
     mainLayout->addLayout(memorySliderContainer);
     mainLayout->addLayout(minecraftContainer);
@@ -210,8 +225,11 @@ void GamePage::showVersion() {
 void GamePage::showProtection(bool signedIn, bool password) {
     masterPassword->setEnabled(signedIn);
     masterPassword->setChecked(password);
-    masterPassword->setToolTip(signedIn ? QStringLiteral("Off: only you can open the sign-in, on this computer. On: it also asks for a password.")
-                                        : QStringLiteral("Sign in first"));
+    protection->setText(!signedIn ? QStringLiteral("Sign in first") : password ? QStringLiteral("Opens your sign-in anywhere") : QStringLiteral("Your sign-in opens only here"));
+    changePassword->setVisible(signedIn && password);
+    changePassword->setEnabled(true);
+    masterPassword->setToolTip(!signedIn ? QString() : password ? QStringLiteral("config/account.dat opens on any computer with your password.")
+                                                                : QStringLiteral("This computer protects your sign-in. With a password it also opens on others."));
 }
 
 QString GamePage::title() {

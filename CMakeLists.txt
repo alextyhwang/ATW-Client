@@ -220,6 +220,10 @@ set(ATW_CORE_SOURCES
         src/core/look/facestore.h
         src/auth/msaauth.cpp
         src/auth/msaauth.h
+        src/auth/accountwork.cpp
+        src/auth/accountwork.h
+        src/auth/passwordpipe.cpp
+        src/auth/passwordpipe.h
         src/auth/accountstore.cpp
         src/auth/accountstore.h
 )

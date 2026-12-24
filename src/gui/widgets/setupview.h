@@ -25,6 +25,7 @@ class Config;
 class DownloadBar;
 class ImportRow;
 class PackCard;
+class PasswordPanel;
 class SetupHeader;
 class SignInPanel;
 class SkinPage;
@@ -124,6 +125,13 @@ private:
     QPushButton *bring = nullptr, *choose = nullptr;
     ImportRow *optionsRow = nullptr, *serversRow = nullptr, *packsRow = nullptr, *lunarRow = nullptr, *worldsRow = nullptr;
 
+    // The sign-in page: a password for somebody who brought the sign-in along (welcome), or Microsoft.
+    bool unlocks() const;
+    bool wantsSignIn() const;
+    void fillSignIn();
+    PasswordPanel* welcome = nullptr;
+    QWidget *welcomeBox = nullptr, *microsoft = nullptr;
+    bool another = false;               // "Use another account" instead of the password
     SignInPanel* signIn = nullptr;
     bool signedInHere = false;          // the page was shown
     QWidget* buyRow = nullptr;

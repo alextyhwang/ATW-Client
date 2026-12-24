@@ -12,9 +12,11 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QProcess>
+#include "auth/passwordpipe.h"
 #include "util/fs.h"
 #endif
 
+#include "auth/accountsession.h"
 #include "auth/passworddialog.h"
 #include "auth/signindialog.h"
 #include "config/config.h"
@@ -317,12 +319,14 @@ private:
 
 // ---- The plate ----
 
-AccountPlate::AccountPlate(const Config& config, QWidget* parent) : QWidget(parent), config(config), faces(new FaceStore(this)), hover(new Hover(this)) {
+AccountPlate::AccountPlate(const Config& config, QWidget* parent) : QWidget(parent), config(config), faces(new FaceStore(this)), shared(new AccountSession(config.msaClientId, this)), hover(new Hover(this)) {
     setAttribute(Qt::WA_Hover);
     setFocusPolicy(Qt::TabFocus);
     setCursor(Qt::PointingHandCursor);
     setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     connect(faces, &FaceStore::changed, this, QOverload<>::of(&QWidget::update));
+    // The first to hear of it, so the others find a session that has forgotten the account before.
+    connect(this, &AccountPlate::accountChanged, shared, [this]() { shared->reset(); });
     refresh();
 }
 
@@ -408,9 +412,11 @@ void AccountPlate::promptSignInIfSignedOut() {
 
 void AccountPlate::signIn() {
 #ifdef Q_OS_MACOS
-    startAccountProgram(QStringLiteral("--sign-in"));
+    startAccountProgram();
 #else
-    const bool done = signInAccount(config.msaClientId, window());
+    const bool expired = shared->known() && shared->status() == AccountSession::Status::Expired;
+    const bool done = signInAccount(config.msaClientId, window(), shared->password(),
+                                    expired ? QStringLiteral("Your sign-in has run out. That happens when it isn't used for a while.") : QString());
     refresh();
     if (done)
         emit accountChanged();
@@ -422,13 +428,82 @@ void AccountPlate::signedInElsewhere() {
     emit accountChanged();
 }
 
-void AccountPlate::changePassword() {
+AccountPlate::Unlocked AccountPlate::unlock(bool allowOffline) {
+    if (asking)
+        return Unlocked::No;
+    asking = true;
+    PasswordDialog dialog(PasswordDialog::Mode::Unlock, allowOffline, window());
+    connect(dialog.panel(), &PasswordPanel::submitted, shared, &AccountSession::unlock);
+    connect(shared, &AccountSession::changed, &dialog, [this, &dialog]() {
+        // An answer to an earlier question may still come in.
+        if (!dialog.panel()->waits() || shared->status() == AccountSession::Status::Locked)
+            return;
+        if (shared->last().opened())
+            dialog.right(shared->last().kept != AccountWork::Kept::No);
+        else if (shared->status() == AccountSession::Status::WrongPassword)
+            dialog.panel()->wrong();
+        else
+            dialog.panel()->problem(QStringLiteral("Your sign-in could not be opened. ") + shared->last().why);
+    });
+    const bool done = dialog.exec() == QDialog::Accepted;
+    asking = false;
+    if (!done)
+        return Unlocked::No;
+    if (dialog.choice() == PasswordDialog::Choice::Offline)
+        return Unlocked::Offline;
+    if (dialog.choice() == PasswordDialog::Choice::Password)
+        return Unlocked::Yes;
 #ifdef Q_OS_MACOS
-    startAccountProgram(QStringLiteral("--master-password"));
+    // Its own window goes on from there, and accountChanged() tells how it ended.
+    startAccountProgram(true);
+    return Unlocked::No;
 #else
-    changeMasterPassword(window());
+    if (!signInAnew(config.msaClientId, window()))
+        return Unlocked::No;
     refresh();
+    emit accountChanged();
+    return Unlocked::Yes;
 #endif
+}
+
+void AccountPlate::setPassword() {
+    if (protecting || (shared->needsPassword() && unlock() != Unlocked::Yes))
+        return refresh();
+    PasswordDialog dialog(PasswordDialog::Mode::Create, false, window());
+    if (dialog.exec() == QDialog::Accepted)
+        protect(dialog.password(), dialog.remember());
+    else
+        refresh();
+}
+
+void AccountPlate::dropPassword() {
+    if (protecting || (shared->needsPassword() && unlock() != Unlocked::Yes))
+        return refresh();
+    // Somebody who forgot it has signed in anew, and there is none any more.
+    if (AccountStore::isPasswordProtected())
+        protect(QString(), false);
+}
+
+void AccountPlate::protect(const QString& password, bool remember) {
+    protecting = true;
+    auto* waits = new QObject(this);
+    connect(shared, &AccountSession::changed, waits, [this, waits, password]() {
+        // Errands that were on their way are answered first.
+        const AccountWork::Answer now = shared->last();
+        if (!now.protects)
+            return;
+        protecting = false;
+        shared->disconnect(waits);
+        waits->deleteLater();
+        refresh();
+        if (!now.opened()) {
+            emit message(QStringLiteral("The password could not be changed. Your sign-in is as it was."), true);
+            return shared->open();
+        }
+        emit message(password.isEmpty() ? QStringLiteral("Your sign-in opens by itself now, on this computer only.")
+                     : now.kept == AccountWork::Kept::No ? PasswordPanel::notKept() : QStringLiteral("Your password opens your sign-in on any computer now."), false);
+    });
+    shared->protect(password, remember);
 }
 
 void AccountPlate::paintEvent(QPaintEvent*) {
@@ -474,7 +549,7 @@ void AccountPlate::focusOutEvent(QFocusEvent* event) {
 
 #ifdef Q_OS_MACOS
 // atw-launch owns sign-in on the Mac: Keychain access stays under one program.
-void AccountPlate::startAccountProgram(const QString& option) {
+void AccountPlate::startAccountProgram(bool anew) {
     if (accountProcess)
         return;
     const QString root = QFileInfo(FS::getPackageRoot()).canonicalFilePath();
@@ -500,7 +575,14 @@ void AccountPlate::startAccountProgram(const QString& option) {
             emit accountChanged();
     });
     process->setProgram(path);
-    process->setArguments({option});
+    QStringList arguments{anew ? QStringLiteral("--sign-in-anew") : QStringLiteral("--sign-in")};
+    if (!anew && !shared->password().isEmpty()) {
+        // It needs the master password too, and nobody types it twice.
+        PasswordPipe* pipe = new PasswordPipe(shared->password(), this);
+        arguments << QStringLiteral("--password-from") << pipe->name();
+        connect(process, &QProcess::started, pipe, [pipe, process]() { pipe->answer(process->processId()); });
+    }
+    process->setArguments(arguments);
     process->setWorkingDirectory(root);
     process->start();
 }

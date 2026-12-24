@@ -12,6 +12,7 @@
 #include <QPainter>
 #include <QPushButton>
 #include <QScreen>
+#include <QStyle>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QVariantAnimation>
@@ -120,6 +121,7 @@ void SetupDialog::setStatus(const QString& message, bool error) {
 }
 
 BlockPasswordEdit::BlockPasswordEdit(const QString& placeholder, QWidget* parent) : QLineEdit(parent) {
+    setObjectName(QStringLiteral("password"));
     setEchoMode(QLineEdit::Password);
     setPlaceholderText(placeholder);
     setFixedHeight(kField);
@@ -154,6 +156,20 @@ BlockPasswordEdit::BlockPasswordEdit(const QString& placeholder, QWidget* parent
     });
 }
 
+void BlockPasswordEdit::setShown(bool plain) {
+    reveal->setChecked(plain);
+}
+
+void BlockPasswordEdit::setWrong(bool wrong) {
+    if (refused == wrong)
+        return;
+    refused = wrong;
+    setProperty("wrong", wrong);
+    style()->unpolish(this);
+    style()->polish(this);
+    update();
+}
+
 void BlockPasswordEdit::resizeEvent(QResizeEvent* event) {
     QLineEdit::resizeEvent(event);
     reveal->setGeometry(width() - 64, 0, 64, height() - 3);
@@ -172,7 +188,7 @@ void BlockPasswordEdit::paintEvent(QPaintEvent* event) {
     QPainter painter(this);
     painter.fillRect(rect(), QColor(0x1B, 0x1B, 0x1E));
     painter.fillRect(QRect(0, 0, width(), 3), QColor(0x13, 0x13, 0x16));
-    painter.fillRect(QRect(0, height() - 3, width(), 3), hasFocus() ? QColor(accent().middle) : QColor(Color::Edge));
+    painter.fillRect(QRect(0, height() - 3, width(), 3), refused ? QColor(Color::Danger) : hasFocus() ? QColor(accent().middle) : QColor(Color::Edge));
     const int count = text().size(), step = kBlock + kBlockGap;
     const int room = (width() - kInset - 74) / step;
     // A long password keeps its newest blocks in view.
