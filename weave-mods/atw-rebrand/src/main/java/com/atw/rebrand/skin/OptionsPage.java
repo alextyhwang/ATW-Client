@@ -122,9 +122,9 @@ public final class OptionsPage {
         if (search) ModsWindow.searchBar(Lunar.get(page, PAGE_SEARCH), "Search settings...");
         else {
             Page.rect(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.BAR, 0xFF1B1B1E);
-            Page.text(selected == waypoints ? "Waypoints on this server" : "Staff tools", 213, ModsWindow.TOP + 12.5f, 21, Surface.TEXT);
+            Page.line(selected == waypoints ? "Waypoints on this server" : "Staff tools", ModsWindow.LEFT + ModsWindow.INSET, ModsWindow.MIDDLE, 21, Surface.TEXT);
         }
-        Page.filters(names, selected, 1233, chosen -> {
+        Page.filters(names, selected, 1240, chosen -> {
             SCROLL.reset();
             if (chosen < waypoints) {
                 ModsWindow.show(settings, 1);
@@ -139,11 +139,11 @@ public final class OptionsPage {
         boolean movable = Lunar.<Boolean>get(page, MOD_PAGE_HAS_POSITION), locked = !((java.util.Optional<?>) Lunar.call(mod, MOD_LOCKED)).isEmpty(), on = Lunar.<Boolean>call(toggle, "get");
         Object field = Lunar.get(page, MOD_PAGE_SEARCH);
         float end = movable ? 1065 : 1113;
-        ModAbout.bar(aboutId, aboutName, about == null ? "" : about.line, locked ? "Locked by server" : "", searches ? end - 267 : end - 12, button -> ModsWindow.showMods());
+        ModAbout.bar(aboutId, aboutName, locked ? "Locked by server" : "", end, button -> ModsWindow.showMods());
         ModAbout.toggle(on, toggle, button -> { if (!locked) Lunar.call(toggle, VALUE_SET, !on); });
-        Page.icon(Icon.RESET, 1113, ModsWindow.TOP + 3, 42, 20, "Reset to defaults", button -> Lunar.call(Lunar.<Object>get(page, MOD_PAGE_RESET), PRESS, 0f, 0f, 0));
-        if (movable) Page.icon(Icon.MOVE, 1065, ModsWindow.TOP + 3, 42, 20, "Reset position", button -> Lunar.call(Lunar.<Object>get(page, MOD_PAGE_RECENTER), PRESS, 0f, 0f, 0));
-        if (searches) ModsWindow.search(field, "Search options...", end - 245, 196);
+        Page.icon(Icon.RESET, 1113, ModsWindow.MIDDLE - 21, 42, 20, "Reset to defaults", button -> Lunar.call(Lunar.<Object>get(page, MOD_PAGE_RESET), PRESS, 0f, 0f, 0));
+        if (movable) Page.icon(Icon.MOVE, 1065, ModsWindow.MIDDLE - 21, 42, 20, "Reset position", button -> Lunar.call(Lunar.<Object>get(page, MOD_PAGE_RECENTER), PRESS, 0f, 0f, 0));
+        if (searches) ModsWindow.search(field, "Search options...", ModAbout.SEARCH, ModAbout.ROOM);
     }
 
     /** Waypoints and staff tools keep Lunar's own arrangement inside the same frame. */
@@ -295,7 +295,7 @@ public final class OptionsPage {
     }
 
     /** end is where the controls begin. */
-    static void title(String text, float left, float y, float end) { Page.text(Page.fit(text, 20, end - left - 36), left + 20, y + 17.5f, 20, Surface.TEXT); }
+    static void title(String text, float left, float y, float end) { Page.line(Page.fit(text, 20, end - left - 36), left + 20, y + ROW / 2, 20, Surface.TEXT); }
 
     static void glyph(Icon icon, float x, float y, float size, boolean bright) {
         Paint.begin();
@@ -344,12 +344,12 @@ public final class OptionsPage {
     /** The choice between the two arrows. */
     static void chosen(String value, float y) {
         value = Page.fit(value, 20, 216);
-        Page.text(value, 1077 - (Type.canDraw(value) ? Page.width(value, 20) : 0) / 2, y + 18, 20, Surface.TEXT);
+        Page.text(value, 1077 - (Type.canDraw(value) ? Page.width(value, 20) : 0) / 2, Page.top(y + ROW / 2, 20), 20, Surface.TEXT);
     }
 
     static void arrow(Icon icon, float x, float y, Object key, Page.Action action) {
-        boolean hovered = Page.area(x, y + 9, 36, 34, action);
-        Surface.iconButton(icon, Paint.x(x), Paint.y(y + 9), 36 * Paint.s, 34 * Paint.s, 16, key, hovered);
+        boolean hovered = Page.area(x, y + 11.5f, 36, 34, action);
+        Surface.iconButton(icon, Paint.x(x), Paint.y(y + 11.5f), 36 * Paint.s, 34 * Paint.s, 16, key, hovered);
     }
 
     private static void reset(Row row, float x, float y) {
@@ -377,7 +377,7 @@ public final class OptionsPage {
         if (!typing) {
             String words = Lunar.call(option(component), "getValueAsString");
             float width = Type.canDraw(words) ? Page.width(words, 20) : 40;
-            Page.text(words, value - width, y + 18, 20, Surface.TEXT);
+            Page.line(words, value - width, y + ROW / 2, 20, Surface.TEXT);
         }
         ModsWindow.inLunarUnits(() -> {
             if (typing) Lunar.call(field, DRAW, matrix, x, my, true);
@@ -432,15 +432,15 @@ public final class OptionsPage {
         place(component, left + 20, y + 14.5f, RIGHT - left - 20);
         float cell = ModsWindow.cell();
         // The option asks this part whether the pointer is on it.
-        Lunar.bounds(key, Paint.x(1027) / cell, Paint.y(y + 8) / cell, 200 * Paint.s / cell, 40 * Paint.s / cell);
+        Lunar.bounds(key, Paint.x(1027) / cell, Paint.y(y + 10.5f) / cell, 200 * Paint.s / cell, 36 * Paint.s / cell);
         if (!visible) return;
         title(row.text, left, y, 980);
         boolean waiting = Lunar.<Boolean>call(component, "isEditing"), clashes = !Lunar.<Boolean>call(option, "isUnique");
         String label = Lunar.call(key, "getText");
         label = waiting ? "Press a key" : Page.fit(keys(label), 19, 180);
-        boolean hovered = Page.over(1027, y + 7, 200, 36);
-        Page.button(label, 1027, y + 7, 200, 36, Surface.Size.SMALL, 19, waiting, key, button -> press(component, Page.mouseX / cell - Lunar.x(component), Page.mouseY / cell - Lunar.y(component), button));
-        if (clashes && !waiting) Page.text("Also used elsewhere", 1003 - Page.width("Also used elsewhere", 17), y + 21, 17, 0xFFFFB45E);
+        boolean hovered = Page.over(1027, y + 10.5f, 200, 36);
+        Page.button(label, 1027, y + 10.5f, 200, 36, Surface.Size.SMALL, 19, waiting, key, button -> press(component, Page.mouseX / cell - Lunar.x(component), Page.mouseY / cell - Lunar.y(component), button));
+        if (clashes && !waiting) Page.text("Also used elsewhere", 1003 - Page.width("Also used elsewhere", 17), Page.top(y + ROW / 2, 17), 17, 0xFFFFB45E);
         reset(row, clashes && !waiting ? 800 : 980, y);
         if (hovered) Page.tip("Click, then press a key. Right-click to clear.");
     }
@@ -475,10 +475,10 @@ public final class OptionsPage {
         for (Object favorite : Lunar.<List<Object>>get(component, COLOR_FAVORITES)) saved |= Lunar.<Boolean>call(Lunar.<Object>get(favorite, FAVORITE_COLOR), SAME_COLOR, option);
         String code = String.format("#%08X", value);
         float text = 1123 - Page.width(code, 19);
-        Page.rect(text - 40, y + 15, 28, 28, 0xFF19191D);
-        Page.rect(text - 37, y + 18, 22, 22, 0xFF000000 | value);
+        Page.rect(text - 40, y + 14.5f, 28, 28, 0xFF19191D);
+        Page.rect(text - 37, y + 17.5f, 22, 22, 0xFF000000 | value);
         boolean overCode = Page.area(text - 8, y + 8, Page.width(code, 19) + 16, 41, button -> press(component, wide - 40, 5, button));
-        Page.text(code, text, y + 19, 19, overCode ? Surface.LIT : Surface.TEXT);
+        Page.line(code, text, y + ROW / 2, 19, overCode ? Surface.LIT : Surface.TEXT);
         if (overCode) Page.tip("Type a color");
         glyph(open ? Icon.UP : Icon.DOWN, 1209, y + 21.5f, 16, lit);
         boolean overStar = Page.area(1135, y + 8, 34, 41, button -> press(component, wide - 15, 5, button));

@@ -14,7 +14,6 @@
 #include "core/versions/gameversions.h"
 #include "util/fs.h"
 
-#include <QVersionNumber>
 #include <QDesktopServices>
 #include <QDir>
 #include <QDragEnterEvent>
@@ -208,7 +207,9 @@ QWidget* ModsPage::createModern() {
     layout->setSpacing(0);
     layout->addWidget(modernHeading = WidgetUtils::rowLabel(QString(), AtwTheme::Metrics::LabelBlock));
     layout->addSpacing(8);
-    for (const char* id : {"atw-overlay", "atw-levelhead", "atw-safe-walk", "nohitdelay", "rawinput", "atw-render-boost", "atw-audio-follow"}) {
+    // The same as in the game's own list, modern/src/main/java/com/atw/modern/ModList.java. What newer versions do themselves,
+    // such as raw input, is not a mod there.
+    for (const char* id : {"atw-overlay", "atw-levelhead", "atw-safe-walk", "nohitdelay"}) {
         const ModTexts::Text mod = ModTexts::find(ModTexts::Group::Atw, QLatin1String(id), false);
         QLabel* icon = new QLabel();
         icon->setFixedSize(30, 30);
@@ -220,21 +221,18 @@ QWidget* ModsPage::createModern() {
         words->addWidget(text(mod.name, "modName"));
         words->addWidget(text(mod.line, "setupStatus"));
         words->addStretch();
-        QLabel* state = text(QString(), "setupStatus");
-        const int number = int(modernStates.size());
-        modernStates << state;
-        QWidget* row = new ModRow(mod.name, [this, id, number]() {
-            showAbout(iconOf(QLatin1String(id)), ModTexts::find(ModTexts::Group::Atw, QLatin1String(id), false), modernWords.value(number), modernView);
+        QWidget* row = new ModRow(mod.name, [this, id]() {
+            showAbout(iconOf(QLatin1String(id)), ModTexts::find(ModTexts::Group::Atw, QLatin1String(id), false), QString(), modernView);
         });
+        row->setFixedHeight(46);
         QHBoxLayout* rowLayout = new QHBoxLayout(row);
         rowLayout->setContentsMargins(0, 0, 0, 0);
         rowLayout->setSpacing(14);
         rowLayout->addWidget(icon);
         rowLayout->addLayout(words, 1);
-        rowLayout->addWidget(state);
-        layout->addWidget(row, 1);
+        layout->addWidget(row);
     }
-    layout->addSpacing(8);
+    layout->addStretch();
     fabricManage = new QPushButton(QStringLiteral("Manage"));
     fabricManage->setCursor(Qt::PointingHandCursor);
     fabricManage->setAccessibleName(QStringLiteral("Manage speed mods and other Fabric mods"));
@@ -352,12 +350,6 @@ void ModsPage::showModern() {
         return;
     refreshFabric();
     modernHeading->setText(QStringLiteral("ATW mods in Minecraft ") + version.id);
-    const QVersionNumber number = QVersionNumber::fromString(version.id);
-    // The same as in the game's own list, modern/src/main/java/com/atw/modern/ModList.java.
-    const QString built = QStringLiteral("Built into Minecraft"), missing = QStringLiteral("Not on this version");
-    modernWords = {{}, {}, {}, {}, built, missing, number >= QVersionNumber(1, 18) ? built : missing};
-    for (int i = 0; i < modernStates.size(); ++i)
-        modernStates[i]->setText(modernWords[i] == built ? QStringLiteral("Built in") : modernWords[i].isEmpty() ? QString() : QStringLiteral("Not here"));
 }
 
 void ModsPage::showEvent(QShowEvent* event) {

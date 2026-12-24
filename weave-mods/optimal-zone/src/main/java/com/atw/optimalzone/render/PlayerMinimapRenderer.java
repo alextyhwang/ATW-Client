@@ -308,6 +308,27 @@ public class PlayerMinimapRenderer {
         renderMap(event, false);
     }
 
+    private boolean arranging;
+
+    /** For the HUD editor, which draws the map below its own buttons. */
+    public void drawForEditor() {
+        arranging = true;
+        try { renderMap(null, true); }
+        finally { arranging = false; }
+    }
+
+    /** For the HUD editor: left, top, width and height of the small map in interface pixels, or null when there is none. */
+    public float[] area() {
+        if (!mod.shouldRenderMinimap()) return null;
+        ScaledResolution size = expandedResolution(Minecraft.getMinecraft());
+        return new float[] {mod.config().place.left(size.getScaledWidth(), MapArt.SMALL), mod.config().place.top(size.getScaledHeight(), MapArt.SMALL, MapArt.MARGIN), MapArt.SMALL, MapArt.SMALL};
+    }
+
+    public void drag(float left, float top) {
+        ScaledResolution size = expandedResolution(Minecraft.getMinecraft());
+        mod.config().place.drag(left, top, size.getScaledWidth(), size.getScaledHeight(), MapArt.SMALL);
+    }
+
     public void renderFrame() {
         renderMap(null, true);
     }
@@ -325,7 +346,7 @@ public class PlayerMinimapRenderer {
             return;
         }
 
-        if (direct && mc.currentScreen != null && !(mc.currentScreen instanceof GuiChat)) return;
+        if (direct && mc.currentScreen != null && !(mc.currentScreen instanceof GuiChat) && !arranging) return;
         float partialTicks = framePartialTicks(mc, direct ? 0.0F : event.getPartialTicks());
         float yaw = cameraYaw(mc, partialTicks);
         resetCurrentRenderProfile();
@@ -367,15 +388,15 @@ public class PlayerMinimapRenderer {
     }
 
     private void drawMinimap(Minecraft mc, float partialTicks, float yaw, double normalBlocksPerPixel) {
-        boolean expanded = expandedMapOpen;
-        ScaledResolution resolution = expanded ? expandedResolution(mc) : null;
+        boolean expanded = expandedMapOpen && !arranging;
+        ScaledResolution resolution = expandedResolution(mc);
         float mapSize = expanded ? MapArt.bigSize(resolution.getScaledWidth(), resolution.getScaledHeight()) : MapArt.SMALL;
         float left = expanded
                 ? (resolution.getScaledWidth() - mapSize) * 0.5F
-                : MapArt.MARGIN;
+                : mod.config().place.left(resolution.getScaledWidth(), mapSize);
         float top = expanded
                 ? (resolution.getScaledHeight() - mapSize) * 0.5F
-                : MapArt.MARGIN;
+                : mod.config().place.top(resolution.getScaledHeight(), mapSize, MapArt.MARGIN);
         float centerX = left + mapSize * 0.5F;
         float centerY = top + mapSize * 0.5F;
         float mapRadius = mapSize * 0.5F - MapArt.PADDING;

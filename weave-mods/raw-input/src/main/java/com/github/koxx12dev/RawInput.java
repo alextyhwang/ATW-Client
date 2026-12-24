@@ -1,10 +1,8 @@
 package com.github.koxx12dev;
 
-import com.github.koxx12dev.command.OpenFileCommand;
 import com.github.koxx12dev.command.RescanCommand;
 import com.github.koxx12dev.input.LinuxMouseHelper;
 import com.github.koxx12dev.input.MacInputProvider;
-import com.github.koxx12dev.listener.UnintendedUsageWarningListener;
 import com.github.koxx12dev.util.ChatUtil;
 import com.github.koxx12dev.util.MouseDeltaAccumulator;
 import com.github.koxx12dev.util.RawMouseHelper;
@@ -133,8 +131,7 @@ public class RawInput implements ModInitializer {
                 EventBus.subscribe(StartGameEvent.Post.class, event -> Minecraft.getMinecraft().mouseHelper = LinuxMouseHelper.orElse(Minecraft.getMinecraft().mouseHelper));
                 return;
             }
-            EventBus.subscribe(new UnintendedUsageWarningListener());
-            CommandBus.register(new OpenFileCommand());
+            // Elsewhere it has nothing to do. The package brings it along, so the player gets no warning about it.
             return;
         }
         CommandBus.register(new RescanCommand());

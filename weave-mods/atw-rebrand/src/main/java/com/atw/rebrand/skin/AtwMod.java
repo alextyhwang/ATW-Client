@@ -45,6 +45,9 @@ final class AtwMod {
 
         void set(Object value) { reply = attempt(() -> { AtwMod.<Consumer<Object>>as(described.get("set")).accept(value); return ""; }); }
 
+        /** "hud" for a button that leads to the HUD editor. */
+        String opens() { return word(described, "opens"); }
+
         void press() { reply = attempt(AtwMod.<Supplier<Object>>as(described.get("press"))); }
 
         boolean resettable() { return described.containsKey("default") && !described.get("default").equals(get()); }
@@ -74,6 +77,37 @@ final class AtwMod {
         List<Map<?, ?>> rows = as(described.get("settings"));
         if (rows != null) for (Map<?, ?> row : rows) try { settings.add(new Setting(row)); }
         catch (RuntimeException unknown) { ATWRebrand.log("Skipped a setting of " + id + ": " + unknown.getMessage()); }
+    }
+
+    /** Something of a mod that can be dragged in the HUD editor. Lengths are interface pixels. */
+    static final class Piece {
+        private final Map<?, ?> described;
+        final String name;
+
+        private Piece(Map<?, ?> described) {
+            this.described = described;
+            name = word(described, "name");
+        }
+
+        /** Left, top, width and height, or null while it is not on the screen. */
+        float[] area() { return read(described.get("area")) instanceof float[] area && area.length == 4 ? area : null; }
+
+        void move(float left, float top) { attempt(() -> { AtwMod.<Consumer<Object>>as(described.get("move")).accept(new float[] {left, top}); return ""; }); }
+
+        void draw() { run("draw"); }
+
+        void done() { run("done"); }
+
+        void reset() { run("reset"); }
+
+        private void run(String what) { attempt(() -> { AtwMod.<Runnable>as(described.get(what)).run(); return ""; }); }
+    }
+
+    List<Piece> pieces() {
+        List<Piece> pieces = new ArrayList<>();
+        List<Map<?, ?>> parts = as(described.get("hud"));
+        if (parts != null) for (Map<?, ?> part : parts) pieces.add(new Piece(part));
+        return pieces;
     }
 
     /** A mod without a switch is one the client relies on. */

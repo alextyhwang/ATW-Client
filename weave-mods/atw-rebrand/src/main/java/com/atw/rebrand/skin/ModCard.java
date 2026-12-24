@@ -33,11 +33,11 @@ final class ModCard {
         Sprites.draw(Sprites.has(icon) ? icon : "missing", Paint.x(x + PAD), Paint.y(middle - ICON / 2), ICON * s, true);
         // Two sizes and no more, so that names do not all look different.
         float type = Page.wide(name, 21) <= room ? 21 : 17;
-        Page.text(Page.fit(name, type, room), x + NAME, middle - 11.5f * type / 21, type, Surface.TEXT);
+        Page.line(Page.fit(name, type, room), x + NAME, middle, type, Surface.TEXT);
         boolean overSwitch = inside && switchable && overSwitch(x, y, height, compact);
         if (switchable) Surface.toggle(Paint.x(x + 268), Paint.y(middle - 11.5f), on, Surface.hover(toggle, on), overSwitch ? 1 : 0);
         if (compact) return;
         float line = ModAbout.lineSize();
-        Page.text(Page.fit(state.isEmpty() ? about.line : state, line, LINE), x + PAD, y + PAD + ICON + 11 + (17 - line) * 0.55f, line, state.isEmpty() ? Surface.QUIET : warns ? 0xFFFFB45E : Surface.OFF);
+        Page.line(Page.fit(state.isEmpty() ? about.line : state, line, LINE), x + PAD, y + PAD + ICON + 18, line, state.isEmpty() ? Surface.QUIET : warns ? 0xFFFFB45E : Surface.OFF);
     }
 }

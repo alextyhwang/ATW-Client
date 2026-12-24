@@ -88,6 +88,7 @@ public final class Menus {
             if (now != null && editor(now)) expected = 0;
             last = now;
             waited = 0;
+            Atw.minimap.arranging = !PLAIN && playing && now != null && editor(now);
             Atw.log("screen " + (now == null ? "none" : now.getClass().getName()));
         }
         // Lunar's page takes a moment to listen, so its button is pressed until something opens.

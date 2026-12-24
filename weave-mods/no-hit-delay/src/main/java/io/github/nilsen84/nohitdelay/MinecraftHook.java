@@ -7,8 +7,10 @@ import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.IntInsnNode;
+import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 
+/** Asks {@link NoHitDelay} how long to wait after a missed click, where Minecraft always waits ten ticks. */
 public class MinecraftHook extends Hook {
     public MinecraftHook() {
         super("net/minecraft/client/Minecraft");
@@ -33,7 +35,7 @@ public class MinecraftHook extends Hook {
                 }
                 if (value instanceof IntInsnNode delay && delay.getOpcode() == Opcodes.BIPUSH
                         && delay.operand == 10) {
-                    delay.operand = 0;
+                    method.instructions.set(delay, new MethodInsnNode(Opcodes.INVOKESTATIC, "io/github/nilsen84/nohitdelay/NoHitDelay", "ticks", "()I", false));
                 }
             }
         }

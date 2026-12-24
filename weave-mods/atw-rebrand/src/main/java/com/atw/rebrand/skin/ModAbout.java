@@ -116,22 +116,27 @@ final class ModAbout {
 
     // ---- The page: ModSide has the words, this the bar above ----
 
-    /** The bar of a mod's page: back, icon, name and line in one row. right is where the line has to end. state takes the place of the line. */
-    static void bar(String icon, String name, String line, String state, float right, Page.Action back) {
+    /**
+     * The bar of a mod's page has the columns of the page below it: back, icon and name above {@link ModSide}; from SEARCH on the
+     * search field, a state such as "Locked by server", the actions and the switch above the settings. Everything has its middle on
+     * {@link ModsWindow#MIDDLE}. end is where the controls on the right begin.
+     */
+    static void bar(String icon, String name, String state, float end, Page.Action back) {
         Page.rect(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.BAR, 0xFF1B1B1E);
-        float middle = ModsWindow.TOP + ModsWindow.BAR / 2, left = 288;
-        Page.icon(Icon.LEFT, 196, middle - 21, 42, 20, "All mods", back);
-        Sprites.draw(Sprites.has(icon) ? icon : "missing", Paint.x(243), Paint.y(middle - 16), 32 * Paint.s, true);
-        String title = Page.fit(name, 21, right - left);
-        Page.text(title, left, middle - 11.5f, 21, Surface.TEXT);
-        left += Page.wide(title, 21) + 16;
-        String below = state.isEmpty() ? line : state;
-        if (!below.isEmpty() && right - left > 60) Page.text(Page.fit(below, 17, right - left), left, middle - 8.5f, 17, Surface.QUIET);
+        float left = ModsWindow.LEFT + ModsWindow.INSET, middle = ModsWindow.MIDDLE;
+        // The arrow is narrower than its square; its tip is above the words of the page.
+        Page.icon(Icon.LEFT, left - 15, middle - 21, 42, 20, "All mods", back);
+        Sprites.draw(Sprites.has(icon) ? icon : "missing", Paint.x(left + 34), Paint.y(middle - 16), 32 * Paint.s, true);
+        Page.line(Page.fit(name, 21, SEARCH - left - 78 - 16), left + 78, middle, 21, Surface.TEXT);
+        if (!state.isEmpty()) Page.line(state, end - 16 - Page.width(state, 17), middle, 17, 0xFFFFB45E);
     }
+
+    /** Where the search field begins, above the names of the settings, and how wide its text can be. */
+    static final float SEARCH = ModSide.START + ModsWindow.INSET, ROOM = 240;
 
     /** The mod's own switch at the right end of the bar, where the switches of its settings are too. */
     static void toggle(boolean on, Object key, Page.Action flip) {
         boolean hovered = Page.area(1161, ModsWindow.TOP, 76, ModsWindow.BAR, flip);
-        Surface.toggle(Paint.x(1171), Paint.y(ModsWindow.TOP + 12.5f), on, Surface.hover(key, on), hovered ? 1 : 0);
+        Surface.toggle(Paint.x(1171), Paint.y(ModsWindow.MIDDLE - 11.5f), on, Surface.hover(key, on), hovered ? 1 : 0);
     }
 }

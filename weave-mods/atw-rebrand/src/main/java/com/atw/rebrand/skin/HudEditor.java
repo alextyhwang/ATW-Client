@@ -154,15 +154,18 @@ public final class HudEditor {
             undo.add(Lunar.create(Lunar.type(screen, HUD_STEP), widget, Lunar.call(widget, WIDGET_ANCHOR), Lunar.call(widget, "getScale"), Lunar.call(widget, "getX"), Lunar.call(widget, "getY"), now));
             Lunar.call(widget, WIDGET_RESET);
         }
+        for (AtwMod.Piece piece : ours()) piece.reset();
         save(screen);
     }
 
     /** Replaces the border Lunar draws around the whole screen. */
     public static boolean grid() {
         if (LunarButtons.failed()) return false;
+        // Below the grid and the buttons. Before the design's own drawing begins, because it changes more than colors.
+        if (current != null) for (AtwMod.Piece piece : ours()) piece.draw();
         Paint.open();
         // Before both groups of buttons, whichever Lunar draws first.
-        if (current != null) Page.begin(current);
+        if (current != null) { Page.begin(current); pieces(); }
         if (!grid) { Paint.close(); return true; }
         float s = Paint.s, width = Paint.windowWidth(), height = Paint.windowHeight(), step = 40 * s, line = Math.max(1, Math.round(s));
         Paint.begin();
@@ -173,6 +176,55 @@ public final class HudEditor {
         Paint.close();
         return true;
     }
+
+    // ---- What our own mods have on the screen, such as the map ----
+
+    private static List<AtwMod.Piece> pieces;
+    private static AtwMod.Piece dragged;
+    private static float gripX, gripY;
+    private static boolean held;
+
+    private static List<AtwMod.Piece> ours() {
+        if (pieces == null) {
+            pieces = new java.util.ArrayList<>();
+            for (AtwMod mod : AtwMod.all()) pieces.addAll(mod.pieces());
+        }
+        return pieces;
+    }
+
+    private static void pieces() {
+        boolean down = Mouse.isButtonDown(0), pressed = down && !held;
+        held = down;
+        float unit = new net.minecraft.client.gui.ScaledResolution(Minecraft.getMinecraft()).getScaleFactor(), x = Page.mouseX / unit, y = Page.mouseY / unit;
+        if (dragged != null && !down) { dragged.done(); dragged = null; }
+        for (AtwMod.Piece piece : ours()) {
+            float[] area = piece.area();
+            if (area == null) continue;
+            boolean over = x >= area[0] && y >= area[1] && x < area[0] + area[2] && y < area[1] + area[3];
+            // Lunar's own item on top of it goes first, and so do the buttons in the middle.
+            if (pressed && over && Lunar.get(current, HUD_MOVING) == null && Lunar.get(current, HUD_SCALING) == null && !button()) {
+                dragged = piece;
+                gripX = x - area[0];
+                gripY = y - area[1];
+            }
+            if (dragged == piece) {
+                piece.move(x - gripX, y - gripY);
+                area = piece.area();
+                // Lunar would start a selection box with this press.
+                Lunar.set(current, HUD_X, 0f);
+                Lunar.set(current, HUD_Y, 0f);
+                if (area == null) continue;
+            }
+            Paint.begin();
+            if (over || dragged == piece) Paint.rect(area[0] * unit, area[1] * unit, area[2] * unit, area[3] * unit, dragged == piece ? 0x40000000 | Theme.accent().top : 0x26FFFFFF);
+            Paint.end();
+            marked = over || dragged == piece;
+            dashed(area[0] * unit, area[1] * unit, area[2] * unit, area[3] * unit, marked);
+            marked = false;
+        }
+    }
+
+    private static boolean button() { return Page.over(483, 379, 474, 61) || Page.over(565.9f, 708, 308.1f, 78); }
 
     /** Replaces the logo in the middle. */
     public static boolean title() { return !LunarButtons.failed(); }
@@ -203,9 +255,17 @@ public final class HudEditor {
     public static void outline(Object matrix, float x, float y, float width, float height, float line, int color, int inner) {
         // Some widgets have no size until they have something to show.
         if (width < 1 || height < 1) return;
-        float unit = Paint.open(), s = Paint.s, thick = Math.max(1, Math.round(2 * s));
-        int shade = marked || color == HANDLE ? 0xFF000000 | Theme.accent().top : 0x88FFFFFF;
-        float left = Math.round(x * unit) - thick, top = Math.round(y * unit) - thick, right = Math.round((x + width) * unit) + thick, bottom = Math.round((y + height) * unit) + thick;
+        float unit = Paint.open();
+        dashed(x * unit, y * unit, width * unit, height * unit, marked || color == HANDLE);
+        Paint.close();
+        marked = false;
+    }
+
+    /** In real pixels, around the given area. */
+    private static void dashed(float x, float y, float width, float height, boolean lit) {
+        float s = Paint.s, thick = Math.max(1, Math.round(2 * s));
+        int shade = lit ? 0xFF000000 | Theme.accent().top : 0x88FFFFFF;
+        float left = Math.round(x) - thick, top = Math.round(y) - thick, right = Math.round(x + width) + thick, bottom = Math.round(y + height) + thick;
         Paint.begin();
         float across = dashes(right - left), down = dashes(bottom - top), dash = 6 * s;
         for (float at = left; at < right - 1; at += across) {
@@ -219,7 +279,5 @@ public final class HudEditor {
             Paint.rect(right - thick, from, thick, to - from, shade);
         }
         Paint.end();
-        Paint.close();
-        marked = false;
     }
 }

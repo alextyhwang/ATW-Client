@@ -57,6 +57,23 @@ public final class Keys {
         return 0;
     }
 
+    /** Left is 0, right 1 and the middle 2 for us, as before 26.3. Since then the game counts left 1, middle 2, right 3. */
+    public static int mouseFromGame(int button) {
+        //#if MC >= 260300
+        return button == 1 ? 0 : button == 3 ? 1 : button == 2 ? 2 : button - 1;
+        //#else
+        return button;
+        //#endif
+    }
+
+    public static int mouseToGame(int button) {
+        //#if MC >= 260300
+        return button == 0 ? 1 : button == 1 ? 3 : button == 2 ? 2 : button + 1;
+        //#else
+        return button;
+        //#endif
+    }
+
     /** What this Minecraft calls the key. */
     public static int toGame(int key) {
         //#if MC >= 260300

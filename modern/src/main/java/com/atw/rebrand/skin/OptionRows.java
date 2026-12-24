@@ -81,7 +81,9 @@ final class OptionRows {
         List<Row> rows = new ArrayList<>();
         for (ModList.Row each : from.rows) {
             Row row = new Line();
-            row.kind = each.key ? Kind.KEY : each.choices != null ? Kind.CHOICE : Kind.SWITCH;
+            row.kind = each.key ? Kind.KEY : each.choices != null ? Kind.CHOICE : each.label != null ? Kind.BUTTON : Kind.SWITCH;
+            row.label = each.label;
+            if (each.label != null) row.press = () -> each.press.accept(0);
             row.name = each.name;
             row.text = words(each);
             row.own = each;
@@ -317,19 +319,19 @@ final class OptionRows {
     }
 
     private static void bar(boolean searches) {
-        ModAbout.bar(icon, title, about == null ? "" : about.line, state, searches ? 894 : turn == null ? 1221 : 1149, button -> { Sounds.play("click"); close(); });
+        ModAbout.bar(icon, title, state, turn == null ? RIGHT + 16 : 1171, button -> { Sounds.play("click"); close(); });
         if (turn != null) {
             boolean now = on.getAsBoolean();
             ModAbout.toggle(now, TOGGLE, then(button -> { Sounds.play("click"); turn.accept(!now); }));
         }
-        if (searches) searchField(916, 196);
+        if (searches) searchField(ModAbout.SEARCH, ModAbout.ROOM);
     }
 
     static void searchField(float x, float room) {
         ModsWindow.searchIcon(x);
         Page.area(x - 6, ModsWindow.TOP, room + 38, ModsWindow.BAR, then(button -> search.focus(true)));
-        if (search.text().isEmpty() && !search.focused()) Page.text("Search options...", x + 34, ModsWindow.TOP + 12.5f, 21, 0xFFACACB7);
-        else search.draw(x + 34, ModsWindow.TOP + 12.5f, room, 21, false);
+        if (search.text().isEmpty() && !search.focused()) Page.line("Search options...", x + 34, ModsWindow.MIDDLE, 21, 0xFFACACB7);
+        else search.draw(x + 34, Page.top(ModsWindow.MIDDLE, 21), room, 21, false);
     }
 
     static void heading(String text, float left, float y) { Page.text(text, left + 2, y + 8, 17, Surface.QUIET); }
@@ -361,7 +363,7 @@ final class OptionRows {
             free -= 43;
             Page.icon(Icon.RESET, free, y + 8, 38, 16, "Reset to default", then(button -> { row.option.reset(); picking = null; }));
         }
-        Page.text(Page.fit(row.name, 20, free - left - 40), left + 20, y + 17.5f, 20, Surface.TEXT);
+        Page.text(Page.fit(row.name, 20, free - left - 40), left + 20, Page.top(y + ROW / 2, 20), 20, Surface.TEXT);
     }
 
     private static void glyph(Icon icon, float x, float y, float size, boolean bright) {
@@ -386,7 +388,7 @@ final class OptionRows {
             arrow(Icon.LEFT, 927, y, name(row, "back"), then(button -> row.own.press.accept(-1)));
             arrow(Icon.RIGHT, 1191, y, name(row, "next"), then(button -> row.own.press.accept(1)));
             String value = Page.fit(String.valueOf(row.own.get.get()), 20, 216);
-            Page.text(value, 1077 - Page.wide(value, 20) / 2, y + 18, 20, Surface.TEXT);
+            Page.line(value, 1077 - Page.wide(value, 20) / 2, y + ROW / 2, 20, Surface.TEXT);
             return 927;
         }
         List<Choice> choices = row.option.choices;
@@ -396,7 +398,7 @@ final class OptionRows {
         arrow(Icon.LEFT, 927, y, name(row, "back"), then(button -> pick(row, choices, (Math.max(at, 0) + count - 1) % count)));
         arrow(Icon.RIGHT, 1191, y, name(row, "next"), then(button -> pick(row, choices, (at + 1) % count)));
         String value = Page.fit(at < 0 ? row.option.word() : Surface.sentenceCase(choices.get(at).name), 20, 216);
-        Page.text(value, 1077 - Page.wide(value, 20) / 2, y + 18, 20, Surface.TEXT);
+        Page.line(value, 1077 - Page.wide(value, 20) / 2, y + ROW / 2, 20, Surface.TEXT);
         return 927;
     }
 
@@ -407,8 +409,8 @@ final class OptionRows {
     }
 
     private static void arrow(Icon icon, float x, float y, Object key, Page.Action action) {
-        boolean hovered = Page.area(x, y + 9, 36, 34, action);
-        Surface.iconButton(icon, Paint.x(x), Paint.y(y + 9), 36 * Paint.s, 34 * Paint.s, 16, key, hovered);
+        boolean hovered = Page.area(x, y + 11.5f, 36, 34, action);
+        Surface.iconButton(icon, Paint.x(x), Paint.y(y + 11.5f), 36 * Paint.s, 34 * Paint.s, 16, key, hovered);
     }
 
     // ---- Sliders ----
@@ -426,14 +428,14 @@ final class OptionRows {
     private static float slider(Row row, float y) {
         Option option = row.option;
         float s = Paint.s, from = embedded ? 760 : 960, width = RIGHT - from;
-        if (sliding != null && sliding.option == option) slide(option, option.min + (option.max - option.min) * share(from, width));
+        if (same(sliding, row)) slide(option, option.min + (option.max - option.min) * share(from, width));
         Page.area(from - 14, y + 8, width + 28, ROW - 16, then(button -> sliding = row));
         track(from, y + 28, width, (option.number() - option.min) / Math.max(1e-9, option.max - option.min), null);
-        boolean typing = editing != null && editing.option == option;
+        boolean typing = same(editing, row);
         String value = whole(option) ? String.valueOf(Math.round(option.number())) : String.format(Locale.ROOT, "%.2f", option.number()).replaceFirst("\\.?0+$", "");
         boolean over = Page.area(from - 110, y + 8, 90, 41, then(button -> { editing = row; words = new TextBox(); words.focus(true); }));
-        if (typing) words.draw(from - 100, y + 18, 80, 20, false);
-        else Page.text(value, from - 24 - Page.wide(value, 20), y + 18, 20, over ? Surface.LIT : Surface.TEXT);
+        if (typing) words.draw(from - 100, Page.top(y + ROW / 2, 20), 80, 20, false);
+        else Page.text(value, from - 24 - Page.wide(value, 20), Page.top(y + ROW / 2, 20), 20, over ? Surface.LIT : Surface.TEXT);
         if (over && !typing) Page.tip("Type a number");
         return from - 110;
     }
@@ -470,15 +472,15 @@ final class OptionRows {
     private static float color(Row row, float left, float y) {
         Option option = row.option;
         int value = argb(option);
-        boolean open = open(row), typing = editing != null && editing.option == option;
+        boolean open = open(row), typing = same(editing, row);
         boolean lit = Page.area(left, y, ModsWindow.LEFT + ModsWindow.WIDTH - left, ROW, then(button -> picking = open ? null : row));
         String code = String.format("#%08X", value);
         float text = 1163 - Page.width("#DDDDDDDD", 19);
-        Page.rect(text - 40, y + 15, 28, 28, 0xFF19191D);
-        Page.rect(text - 37, y + 18, 22, 22, 0xFF000000 | value);
+        Page.rect(text - 40, y + 14.5f, 28, 28, 0xFF19191D);
+        Page.rect(text - 37, y + 17.5f, 22, 22, 0xFF000000 | value);
         boolean over = Page.area(text - 8, y + 8, 150, 41, then(button -> { editing = row; words = new TextBox(); words.focus(true); }));
-        if (typing) words.draw(text, y + 19, 130, 19, false);
-        else Page.text(code, text, y + 19, 19, over ? Surface.LIT : Surface.TEXT);
+        if (typing) words.draw(text, Page.top(y + ROW / 2, 19), 130, 19, false);
+        else Page.line(code, text, y + ROW / 2, 19, over ? Surface.LIT : Surface.TEXT);
         if (over && !typing) Page.tip("Type a color, such as #FFAA00");
         glyph(open ? Icon.UP : Icon.DOWN, 1209, y + 21.5f, 16, lit);
         if (open) picker(row, left, y + ROW, value);
@@ -500,9 +502,9 @@ final class OptionRows {
         for (int i = 0; i < 4; i++) {
             int index = i;
             float line = y + 14 + 38 * i;
-            Page.text(PARTS[i], left + 20, line, 18, Surface.QUIET);
+            Page.line(PARTS[i], left + 20, line + 8, 18, Surface.QUIET);
             Page.area(from - 14, line - 8, width + 28, 34, then(button -> { sliding = row; part = index; }));
-            if (sliding != null && sliding.option == row.option && part == i) {
+            if (same(sliding, row) && part == i) {
                 at[i] = (float) share(from, width);
                 if (i == 0) hue = at[0];
                 int next = Color.HSBtoRGB(at[0], at[1], at[2]) & 0xFFFFFF | Math.round(at[3] * 255) << 24;
@@ -543,13 +545,14 @@ final class OptionRows {
         return out + (key.has("value") ? key.get("value").getAsString() : "NONE");
     }
 
-    private static boolean same(Row a, Row b) { return a != null && a.name.equals(b.name) && a.own == b.own && (a.option == null || b.option != null && a.option.id.equals(b.option.id)); }
+    /** Whether both are the same setting. The rows and options are read anew whenever Lunar answers, also in the middle of a drag. */
+    private static boolean same(Row a, Row b) { return a != null && a.name.equals(b.name) && a.own == b.own && (a.option == null ? b.option == null : b.option != null && a.option.id.equals(b.option.id) && a.option.key.equals(b.option.key)); }
 
     private static float key(Row row, float y) {
         if (same(editing, row)) held();
         boolean waiting = same(editing, row);
         String label = waiting ? "Press a key" : Page.fit(keys(row.own != null ? String.valueOf(row.own.get.get()) : shown(row.option)), 19, 180);
-        Page.button(label, 1027, y + 7, 200, 36, Surface.Size.SMALL, 19, waiting, name(row, "key"), button -> {
+        Page.button(label, 1027, y + 10.5f, 200, 36, Surface.Size.SMALL, 19, waiting, name(row, "key"), button -> {
             boolean was = waiting;
             finish();
             Sounds.play("click");
@@ -561,9 +564,9 @@ final class OptionRows {
             }
             editing = row;
         });
-        if (Page.over(1027, y + 7, 200, 36)) Page.tip("Click, then press a key. Right-click to clear.");
+        if (Page.over(1027, y + 10.5f, 200, 36)) Page.tip("Click, then press a key. Right-click to clear.");
         if (row.option == null || !row.option.clash || waiting) return 1027;
-        Page.text("Also used elsewhere", 1003 - Page.width("Also used elsewhere", 17), y + 21, 17, 0xFFFFB45E);
+        Page.text("Also used elsewhere", 1003 - Page.width("Also used elsewhere", 17), Page.top(y + ROW / 2, 17), 17, 0xFFFFB45E);
         return 1003 - Page.width("Also used elsewhere", 17);
     }
 
@@ -579,13 +582,13 @@ final class OptionRows {
             for (char c : row.option.word().toCharArray()) words.key(c, 0);
             words.focus(true);
         });
-        if (typing) words.draw(901, y + 20, 300, 19, false);
-        else Page.text(Page.fit(row.option.word().isEmpty() ? "Type here" : row.option.word(), 19, 310), 901, y + 20, 19, row.option.word().isEmpty() ? Surface.OFF : Surface.TEXT);
+        if (typing) words.draw(901, Page.top(y + ROW / 2, 19), 300, 19, false);
+        else Page.text(Page.fit(row.option.word().isEmpty() ? "Type here" : row.option.word(), 19, 310), 901, Page.top(y + ROW / 2, 19), 19, row.option.word().isEmpty() ? Surface.OFF : Surface.TEXT);
         return 887;
     }
 
     private static float button(Row row, float y, String label, Runnable press) {
-        Page.button(label, 1027, y + 7, 200, 36, Surface.Size.SMALL, 19, false, name(row, "press"), then(button -> press.run()));
+        Page.button(label, 1027, y + 10.5f, 200, 36, Surface.Size.SMALL, 19, false, name(row, "press"), then(button -> press.run()));
         return 1027;
     }
 }

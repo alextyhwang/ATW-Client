@@ -9,7 +9,7 @@ import java.util.List;
 final class ModSide {
     /** As wide as a card of the list, so both pages have the same columns. START is where the settings begin. */
     static final float WIDTH = ModCard.WIDTH, START = ModsWindow.LEFT + WIDTH + 15, END = ModsWindow.LEFT + ModsWindow.WIDTH, MIDDLE = (START + END) / 2;
-    private static final float HIGH = 191, PAD = 18, ROOM = WIDTH - 2 * PAD, STEP = 22, BETWEEN = 12, TEXT = ModsWindow.VIEW - HIGH - 2 * PAD;
+    private static final float HIGH = 191, PAD = ModsWindow.INSET, ROOM = WIDTH - 2 * PAD, STEP = 22, BETWEEN = 12, TEXT = ModsWindow.VIEW - HIGH - 2 * PAD;
     private static String name = "", text = "";
 
     private ModSide() {}

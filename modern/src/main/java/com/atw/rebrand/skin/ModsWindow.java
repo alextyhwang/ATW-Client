@@ -16,7 +16,7 @@ import net.minecraft.client.gui.screens.Screen;
 public final class ModsWindow extends AtwScreen {
     static final float LEFT = 193, WIDTH = 1054, TOP = 170, END = 713,
             /** The dark bar at the top of a page, and the list below it. */
-            BAR = 48, LIST = TOP + BAR + 12, VIEW = END - LIST;
+            BAR = 48, MIDDLE = TOP + BAR / 2, INSET = 20, LIST = TOP + BAR + 12, VIEW = END - LIST;
     private static final String[] TABS = {"Mods", "Settings", "Packs", "Shaders", "Skin", "Profiles"};
     static final int MODS = 0, SETTINGS = 1, PACKS = 2, SHADERS = 3, SKIN = 4, PROFILES = 5;
     private int tab;
@@ -123,21 +123,29 @@ public final class ModsWindow extends AtwScreen {
 
     static void searchIcon(float x) {
         Paint.begin();
-        Icon.SEARCH.draw(Paint.x(x), Paint.y(TOP + 14), 20 * Paint.s, 1);
+        Icon.SEARCH.draw(Paint.x(x), Paint.y(MIDDLE - 10), 20 * Paint.s, 1);
         Paint.end();
     }
 
-    /** Text being edited, with its caret. */
+    /** Text being edited, with its caret and selection. */
     static void typed(String text, int caret, int other, boolean focused, float x, float y, float room, float type) {
-        float s = Paint.s, size = Type.size(type * s), start = Paint.x(x), top = Paint.y(y);
-        int from = 0;
+        float s = Paint.s, size = Type.size(type * s), start = Paint.x(x);
+        // Keep the caret in view when the text is wider than the field.
+        int from = 0, to = text.length();
         while (from < caret && Page.wide(text.substring(from, caret), type) > room - 14) from++;
-        String visible = text.substring(from);
-        if (!visible.isEmpty()) Page.text(visible, x, y, type, Surface.TEXT);
-        if (focused && System.currentTimeMillis() / 500 % 2 == 0) {
-            Paint.begin();
-            Paint.rect(start + Page.wide(visible, type) * s + s, top - 3 * s, Math.max(1, 2 * s), 22 * s, Surface.TEXT);
-            Paint.end();
+        while (to > caret && Page.wide(text.substring(from, to), type) > room) to--;
+        String visible = text.substring(from, to);
+        if (caret != other) {
+            float a = start + part(visible, Math.min(caret, other) - from, type), b = start + part(visible, Math.max(caret, other) - from, type);
+            // Every letter ends with a gap of an eighth of its size; the same gap goes in front.
+            Page.mark(a - size / 8, b - a + size / 8, y, type, 5, 0xB0000000 | Theme.accent().middle);
         }
+        if (!visible.isEmpty()) Page.text(visible, x, y, type, Surface.TEXT);
+        if (focused && System.currentTimeMillis() / 500 % 2 == 0) Page.mark(Math.round(start + part(visible, caret - from, type)), Math.max(1, Math.round(2 * s)), y, type, 3, Surface.TEXT);
+    }
+
+    private static float part(String text, int end, float type) {
+        String before = text.substring(0, Math.max(0, Math.min(text.length(), end)));
+        return before.isEmpty() ? 0 : Page.wide(before, type) * Paint.s;
     }
 }

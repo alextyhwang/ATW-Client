@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import com.atw.optimalzone.map.MapPlace;
 import org.lwjgl.input.Keyboard;
 
 /** What the player chose, kept in .weave/atw-overlay.json. Read once at startup and written on each change. */
@@ -23,6 +24,7 @@ public final class OverlayConfig {
     public int zoomInKey = Keyboard.KEY_EQUALS;
     public int zoomOutKey = Keyboard.KEY_MINUS;
     public int zoomResetKey = Keyboard.KEY_BACKSLASH;
+    public final MapPlace place = new MapPlace(0, 0, 0);
     private final Path file;
 
     OverlayConfig(Path file) { this.file = file; }
@@ -55,6 +57,12 @@ public final class OverlayConfig {
         invisible = flag(saved, "invisible", invisible);
         terrain = flag(saved, "terrain", terrain);
         diorama = flag(saved, "diorama", diorama);
+        if (saved.has("mapCorner")) {
+            MapPlace kept = new MapPlace(saved.get("mapCorner").getAsInt(), saved.get("mapX").getAsFloat(), saved.get("mapY").getAsFloat());
+            place.corner = kept.corner;
+            place.x = kept.x;
+            place.y = kept.y;
+        }
         bigMapKey = key(saved, "bigMapKey", bigMapKey);
         zoomInKey = key(saved, "zoomInKey", zoomInKey);
         zoomOutKey = key(saved, "zoomOutKey", zoomOutKey);
@@ -80,6 +88,9 @@ public final class OverlayConfig {
         saved.addProperty("invisible", invisible);
         saved.addProperty("terrain", terrain);
         saved.addProperty("diorama", diorama);
+        saved.addProperty("mapCorner", place.corner);
+        saved.addProperty("mapX", place.x);
+        saved.addProperty("mapY", place.y);
         saved.addProperty("bigMapKey", bigMapKey);
         saved.addProperty("zoomInKey", zoomInKey);
         saved.addProperty("zoomOutKey", zoomOutKey);

@@ -30,7 +30,7 @@ final class Pages {
     static boolean down(double x, double y, double notch) {
         point(x, y, notch);
         double[] at = at(x, y, notch);
-        return ((AtwScreen) Mc.screen()).click(at[0], at[1], 0);
+        return ((AtwScreen) Mc.screen()).click(at[0], at[1], com.atw.modern.game.Keys.mouseToGame(0));
     }
 
     static void up() {

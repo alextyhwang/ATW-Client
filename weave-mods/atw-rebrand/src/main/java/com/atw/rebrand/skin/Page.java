@@ -97,6 +97,20 @@ final class Page {
         else foreign(text, Paint.x(x), top, pixels, argb);
     }
 
+    /** The y at which capitals of this size have their middle on the given line, where the icons and switches beside them have theirs. */
+    static float top(float middle, float size) { return middle - size * 0.375f; }
+
+    /** Text in a row with icons or controls: placed by the middle of its capitals. */
+    static void line(String text, float x, float middle, float size, int argb) { text(text, x, top(middle, size), size, argb); }
+
+    /** The caret or the highlight of text at y: as far above its capitals as below them, for letters such as g. x and width are real pixels. */
+    static void mark(float x, float width, float y, float size, float beyond, int color) {
+        float pixels = Type.size(size * Paint.s), capitals = Math.round(pixels * 0.75f), top = Math.round(Paint.y(y) + (size * Paint.s - pixels) * 0.375f), more = Math.round(beyond * Paint.s);
+        Paint.begin();
+        Paint.rect(x, top - more, width, capitals + 2 * more, color);
+        Paint.end();
+    }
+
     private static void foreign(String text, float x, float y, float size, int argb) {
         float scale = size * 0.75f / 7;
         net.minecraft.client.renderer.GlStateManager.pushMatrix();
@@ -194,7 +208,7 @@ final class Page {
                 rect(x, ModsWindow.TOP + 10, width, 34, 0xFF131316);
                 rect(x, ModsWindow.TOP + 7, width, 34, hovered ? 0xFF4D4D54 : 0xFF404046);
             }
-            text(names.get(i), x + 14, ModsWindow.TOP + 13, 20, i == selected || hovered ? Surface.LIT : Surface.QUIET);
+            line(names.get(i), x + 14, ModsWindow.MIDDLE, 20, i == selected || hovered ? Surface.LIT : Surface.QUIET);
             x -= 11.9f;
         }
     }
