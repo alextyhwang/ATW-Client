@@ -1,6 +1,7 @@
 // What the first start finds on a computer, turns into options for every version, and copies. Everything is made up and in a
 // folder of its own; nothing here asks the internet.
 //   onboard_test SCRATCH options|find|import|worlds|shop
+#include "buildconfig.h"
 #include "core/onboard/foundgames.h"
 #include "core/onboard/gameoptions.h"
 #include "core/onboard/importer.h"
@@ -494,7 +495,7 @@ static void shop(const QString& scratch) {
         CHECK(until([&]() { return came.size() == 1; }) && came["goodPack"] == "Good (2).zip" && get(folder + "/Good.zip") == "the player's own");
     }
     for (const QByteArray& agent : server.agents)
-        CHECK(agent == "ATW-Client/1.0.0");
+        CHECK(agent == QByteArray("ATW-Client/") + BuildConfig::VERSION.toUtf8());
     CHECK(!server.agents.isEmpty());
     // The next time the answers are here already, and without internet too.
     server.close();

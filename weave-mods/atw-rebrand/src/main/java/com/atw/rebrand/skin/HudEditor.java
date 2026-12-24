@@ -131,7 +131,7 @@ public final class HudEditor {
             asked = sure ? 0 : System.nanoTime();
         });
         Page.small("Done", LEFT + 271, TOP, 90, false, "done", button -> leave());
-        if (sure) Page.tip("Click again to move every item back to its default place. Ctrl+Z undoes it.");
+        if (sure) Page.tip("Moves every item back. Ctrl+Z undoes it.");
         Page.drawTip();
     }
 

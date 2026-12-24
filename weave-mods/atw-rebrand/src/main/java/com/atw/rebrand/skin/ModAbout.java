@@ -72,7 +72,7 @@ final class ModAbout {
         String words = text == null ? "" : text.replaceAll("\u00a7.", "").replaceAll("\\s+", " ").trim();
         int end = words.indexOf(". ");
         ModAbout about = new ModAbout(name, words.isEmpty() ? "No description" : end < 0 ? words : words.substring(0, end + 1), false);
-        about.add("", words.isEmpty() ? "Its author wrote no description." : words);
+        about.add("", words.isEmpty() ? "No description" : words);
         return about;
     }
 

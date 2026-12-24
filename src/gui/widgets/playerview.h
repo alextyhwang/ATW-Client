@@ -27,7 +27,6 @@ public:
     void setExpected(bool expected);
     // Turns there the short way round.
     void turnTo(float view);
-    void turnAround();
 
     // Also for tests: the picture alone, on nothing.
     static QImage render(const LookModel& model, const QImage& skin, bool slim, const QImage& cape,

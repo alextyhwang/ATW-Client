@@ -135,7 +135,8 @@ public:
         drawIcon(painter, icon, row.pack.info);
         const int left = icon.right() + 1 + 10;
         const int right = r.right() + 1 - kPad - kButtons - 10;
-        drawText(painter, QRectF(left, r.top() + 5, right - left, 18), row.text,
+        const bool lone = row.version.isEmpty() && row.note.isEmpty() && row.description.isEmpty();
+        drawText(painter, QRectF(left, lone ? r.top() + (r.height() - 18) / 2 : r.top() + 5, right - left, 18), row.text,
                  QColor(row.usable || row.active ? Color::ActiveText : Color::Label));
 
         const QFontMetricsF metrics(painter.font());

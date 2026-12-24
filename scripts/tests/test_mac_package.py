@@ -36,6 +36,7 @@ class MacPackage(unittest.TestCase):
         for folder in (base, self.root / "programs"):
             put(folder / "branding/shaders/off-card.jpg", folder.name.encode())
         put(self.root / "programs/branding/mods/minimap.jpg")
+        put(self.root / "programs/libatw-scroll.dylib")
         self.java()
 
     def java(self, system="Darwin"):
@@ -58,7 +59,7 @@ class MacPackage(unittest.TestCase):
         out = self.root / "ATW"
         files = {path.relative_to(out).as_posix() for path in out.rglob("*") if path.is_file()}
         for name in ("ATW Client.app/Contents/MacOS/atw-config", "atw-launch.app/Contents/MacOS/atw-launch", "runtime/java/bin/java", "runtime/java/release", "runtime/weave/agent.jar",
-                     "data/home/.lunarclient/offline/multiver/client-natives-macos-aarch64-v1_8.zip", "branding/atw.icns", "branding/accents/blue.png", "branding/mods/minimap.jpg", "data/agents-custom/0/Fix.jar", "README.md"):
+                     "data/home/.lunarclient/offline/multiver/client-natives-macos-aarch64-v1_8.zip", "branding/atw.icns", "branding/accents/blue.png", "branding/mods/minimap.jpg", "data/agents-custom/0/Fix.jar", "README.md", "runtime/libatw-scroll.dylib"):
             self.assertIn(name, files)
         self.assertFalse([name for name in files if "accounts.json" in name or "linux" in name or "libjli" in name or name.startswith(("lib/", "atw-launch/"))])
         self.assertEqual("programs", (out / "branding/shaders/off-card.jpg").read_text())     # the build's is the newer one

@@ -261,7 +261,7 @@ bool OfflineLauncher::launchModern(const Account& account) {
     if (!account.uuid.isEmpty())
         command << "--uuid" << account.uuid;
     if (!preparing.isEmpty())
-        command.prepend("-Datw.prepare=" + preparing);
+        command = QStringList{"-Datw.prepare=" + preparing} + (preparesAlone ? QStringList{"-Datw.prepare.threads=1"} : QStringList()) + command;
 #ifdef Q_OS_MACOS
     // Without the mod for Metal the game would take its own Vulkan. This counts for one start and leaves the player's setting alone.
     if (version.vulkan && ShaderFiles(version.id, gameDir).chosenRenderer().isEmpty() && !Atw::Core::GameMods::rendererOf(version, mods, true))

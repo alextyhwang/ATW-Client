@@ -62,8 +62,15 @@ final class Backdrop {
 
     /** Behind windows: the design blurs the scene by six pixels and lays a half-dark blue over it. */
     static void window() {
-        if (Minecraft.getMinecraft().theWorld == null) picture("dim");
-        else blurredGame();
+        Minecraft game = Minecraft.getMinecraft();
+        if (game.theWorld == null) {
+            picture("dim");
+            if (GuiScale.shown()) GuiScale.hotbar(new net.minecraft.client.gui.ScaledResolution(game).getScaleFactor());
+        } else if (GuiScale.shown()) {
+            Paint.begin();
+            Paint.rect(0, 0, Paint.windowWidth(), Paint.windowHeight(), 0x300B0D1F);
+            Paint.end();
+        } else blurredGame();
     }
 
     /** The same picture again in one frame, for the parts of a list that hide what scrolled past its ends. */

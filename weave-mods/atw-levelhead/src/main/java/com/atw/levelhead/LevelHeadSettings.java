@@ -24,10 +24,10 @@ public final class LevelHeadSettings {
                 "about", "Shows levels and Bed Wars stats above players and in the player list on Hypixel.",
                 "get", (Supplier<Object>) () -> mod.getConfig().isEnabled(), "set", (Consumer<Object>) on -> mod.setEnabled((Boolean) on),
                 "settings", List.of(
-                        Map.of("type", "choice", "name", "Show", "text", "Bed Wars stats appear during a game; everywhere else you see the network level.",
+                        Map.of("type", "choice", "name", "Show", "text", "Bed Wars stats appear during a game, the network level everywhere else.",
                                 "choices", MODES, "default", MODES.get(0), "get", (Supplier<Object>) () -> MODES.get(mod.getConfig().isBedwarsMode() ? 0 : 1),
                                 "set", (Consumer<Object>) mode -> mod.setDisplayMode(MODES.get(0).equals(mode) ? "bedwars" : "level")),
-                        Map.of("type", "switch", "name", "Dark box behind tags", "text", "Makes the tag above a player easier to read.", "default", false,
+                        Map.of("type", "switch", "name", "Dark box behind tags", "default", false,
                                 "get", (Supplier<Object>) () -> mod.getConfig().isBackgroundEnabled(), "set", (Consumer<Object>) on -> {
                                     mod.getConfig().setBackgroundEnabled((Boolean) on);
                                     mod.getConfig().save();
@@ -35,20 +35,20 @@ public final class LevelHeadSettings {
                         Map.of("type", "group", "name", "Hypixel API key"),
                         Map.of("type", "secret", "name", "API key", "text", "Needed for Bed Wars stats. Get your own from Hypixel's developer site.",
                                 "get", (Supplier<Object>) () -> mod.hasHypixelApiKey() ? "************" : "", "set", (Consumer<Object>) key -> chooseKey(mod, (String) key)),
-                        Map.of("type", "button", "name", "Test the key", "text", "Asks Hypixel once whether the saved key works.", "label", "Test key",
+                        Map.of("type", "button", "name", "Test the key", "label", "Test key",
                                 "note", (Supplier<Object>) () -> keyCheck, "press", (Supplier<Object>) () -> testKey(mod)),
                         Map.of("type", "fold", "name", "Advanced"),
                         chat("Stats of people in chat", "Looks up everyone who talked in the last two minutes.", mod::requestRecentChatStats),
-                        chat("Level Head status", "Writes the current mode, saved players and lookups to chat.", () -> new LevelHeadCommand(mod).sendStatus()),
+                        chat("Level Head status", "", () -> new LevelHeadCommand(mod).sendStatus()),
                         chat("Where am I", "Writes what Level Head thinks this lobby or game is.", () -> {
                             mod.logHypixelContextDebug();
                             mod.sendChat(mod.hypixelContextSummary());
                         }),
-                        Map.of("type", "button", "name", "Look everyone up again", "text", "Forgets who is shown now and starts over.", "label", "Reload", "press", (Supplier<Object>) () -> {
+                        Map.of("type", "button", "name", "Look everyone up again", "label", "Reload", "press", (Supplier<Object>) () -> {
                             mod.reload();
                             return "Reloaded";
                         }),
-                        Map.of("type", "button", "name", "Saved levels and stats", "text", "Deletes the levels and stats kept from earlier games.", "label", "Clear", "press", (Supplier<Object>) () -> {
+                        Map.of("type", "button", "name", "Saved levels and stats", "label", "Clear", "press", (Supplier<Object>) () -> {
                             mod.clearCache();
                             return "Cleared";
                         })));

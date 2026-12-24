@@ -106,13 +106,13 @@ public final class AccountList {
         if (!ours(switcher) || !open) return false;
         // Lunar asks on every frame, mostly about no movement at all.
         if (amount == 0) return true;
-        first = scrolled(first, amount, others);
+        Turns.send(amount, turn -> first = scrolled(first, Wheel.rows(turn, step() / Paint.s), others));
         asking = null;
         laid = null;
         return true;
     }
 
-    static int scrolled(int from, int amount, int count) { return Math.max(0, Math.min(count - MOST, from - Integer.signum(amount))); }
+    static int scrolled(int from, int rows, int count) { return Math.max(0, Math.min(count - MOST, from - rows)); }
 
     private static boolean ours(Object switcher) { return !broken && !LunarButtons.failed() && owner.get() == switcher; }
 

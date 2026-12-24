@@ -466,7 +466,7 @@ public final class OptionsPage {
         reset(row, 1027, y);
         if (clashes && !waiting) free = Columns.note("Also used elsewhere", "In use", row.text, left, free, y, 0xFFFFB45E);
         title(row.text, left, y, free);
-        if (hovered) Page.tip("Click, then press a key. Right-click to clear.");
+        if (hovered) Page.tip("Right-click to clear");
     }
 
     /** "SHIFT + LCONTROL" as "Shift + Left Ctrl". */

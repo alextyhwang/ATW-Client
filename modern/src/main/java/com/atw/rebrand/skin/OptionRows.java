@@ -586,13 +586,13 @@ final class OptionRows {
     private static float slider(Row row, float y) {
         if (row.setting != null) return slider(row, row.setting, y);
         Option option = row.option;
+        boolean typing = same(editing, row);
         String value = whole(option) ? String.valueOf(Math.round(option.number())) : String.format(Locale.ROOT, "%.2f", option.number()).replaceFirst("\\.?0+$", "");
         float from = from(row, value), width = RIGHT - from, inner = width - 2 * HALF;
         if (same(sliding, row)) slide(option, option.min + (option.max - option.min) * share(from + HALF, inner));
         Page.area(from - 14, y + 8, width + 28, ROW - 16, then(button -> { sliding = row; heldFrom = from; }));
         Columns.track(from, RIGHT, y, (option.number() - option.min) / Math.max(1e-9, option.max - option.min), same(sliding, row));
-        boolean typing = same(editing, row);
-        boolean over = Page.area(from - 100, y + 8, 82, 41, then(button -> { editing = row; words = new TextBox(); words.focus(true); }));
+        boolean over = Page.area(from - 100, y + 8, 82, 41, typing ? button -> words.focus(true) : then(button -> { editing = row; words = new TextBox(); words.focus(true); }));
         if (over && !typing) Page.tip("Type a number");
         if (!typing) return Columns.value(name(row, "track"), value, from, y, over ? Surface.LIT : Surface.TEXT);
         words.draw(from - 94, Page.top(y + ROW / 2, Type.ROW), 80, Type.ROW, false);
@@ -637,10 +637,10 @@ final class OptionRows {
         float text = 1163 - Page.width("#DDDDDDDD", Type.ROW);
         Page.rect(text - 40, y + 14.5f, 28, 28, 0xFF19191D);
         Page.rect(text - 37, y + 17.5f, 22, 22, 0xFF000000 | value);
-        boolean over = Page.area(text - 8, y + 8, 150, 41, then(button -> { editing = row; words = new TextBox(); words.focus(true); }));
+        boolean over = Page.area(text - 8, y + 8, 150, 41, typing ? button -> words.focus(true) : then(button -> { editing = row; words = new TextBox(); words.focus(true); }));
         if (typing) words.draw(text, Page.top(y + ROW / 2, Type.ROW), 1200 - text, Type.ROW, false);
         else Page.line(code, text, y + ROW / 2, Type.ROW, over ? Surface.LIT : Surface.TEXT);
-        if (over && !typing) Page.tip("Type a color, such as #FFAA00");
+        if (over && !typing) Page.tip("Type a color");
         glyph(open ? Icon.UP : Icon.DOWN, 1209, y + 21.5f, 16, lit);
         if (open) picker(row, left, y + ROW, value);
         return text - 46;
@@ -724,7 +724,7 @@ final class OptionRows {
             }
             editing = row;
         });
-        if (Columns.overButton(y)) Page.tip(waiting ? "Press a key" + (row.setting != null ? " or a mouse button" : "") + ". Esc leaves it as it is." : "Click, then press a key. Right-click to clear.");
+        if (Columns.overButton(y)) Page.tip(waiting ? "Esc cancels" : "Right-click to clear");
         return 1027;
     }
 
@@ -734,11 +734,11 @@ final class OptionRows {
         Page.rect(887, y + 8, 340, 41, 0xFF222329);
         Page.rect(887, y + 8, 340, 3, 0x52121317);
         Page.area(887, y + 8, 340, 41, button -> {
-            if (typing) return;
+            if (typing) { words.focus(true); return; }
             finish();
             editing = row;
             words = new TextBox();
-            for (char c : now.toCharArray()) words.key(c, 0);
+            words.set(now);
             words.focus(true);
         });
         if (typing) words.draw(901, Page.top(y + ROW / 2, Type.ROW), 300, Type.ROW, false);

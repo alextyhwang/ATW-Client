@@ -53,6 +53,8 @@ def rebrand_class(data, split_label=False):
                 # These ASCII words can be changed without decoding modified UTF-8.
                 replacement = re.sub(rb"(?<![\w./])Lunar(?![\w])",b"ATW",replacement)
                 replacement = re.sub(rb"(?<![\w./])LUNAR(?!-[A-Z])(?![\w])",b"ATW",replacement)
+            # What Lunar writes on the F3 screen, such as "[LC Turbo Entities] Render Types: 3".
+            replacement = re.sub(rb"^\[LC (?=Turbo |Async |JIT\])", b"[", replacement)
             changed += replacement != value
             out.extend(struct.pack(">H", len(replacement))); out.extend(replacement)
         else:

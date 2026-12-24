@@ -36,9 +36,9 @@ public final class Classic {
     private static final Map<String, byte[]> known = new ConcurrentHashMap<>(1 << 13), fresh = new ConcurrentHashMap<>();
     private static final Map<String, FutureTask<Object>> models = new ConcurrentHashMap<>();
     private static final Path file = file();
-    private static volatile long last;
+    private static volatile long last, asked;
     private static volatile boolean main;
-    /** What this start asks for, while there is no list of an earlier one. */
+    /** What this start asks for, while there is no list of an earlier one. scripts/versions/classlists.py makes the list for preparations of it. */
     private static volatile Set<String> order = Collections.synchronizedSet(new LinkedHashSet<>());
     private static volatile Thread reading;
     private static boolean started;
@@ -79,11 +79,13 @@ public final class Classic {
         if (name.equals("net.minecraft.client.main.Main") && !main) {
             main = true;
             if (System.getProperty("atw.prepare") != null) prepare(game, Path.of(System.getProperty("atw.prepare")));
-            ahead(game);
         }
         // By now Weave has its changes for every class in place.
         if (name.equals("net.minecraft.client.Minecraft")) read(game);
-        if (order != null) order.add(name);
+        if (order != null) {
+            order.add(name);
+            asked = System.currentTimeMillis();
+        }
         if (cached != null) return cached;
         try {
             Thread still = reading;
@@ -131,32 +133,10 @@ public final class Classic {
         return file.resolveSibling(file.getFileName().toString().replace(".zip", ".txt"));
     }
 
-    /**
-     * Loads the classes of an earlier start before the game asks for them, on threads that have nothing else to do then. Nothing of a class runs
-     * here: it goes through Weave's and the agents' changes, which take most of the time, and is defined.
-     */
-    private static void ahead(ClassLoader game) {
-        if ("false".equals(System.getProperty("atw.ahead")) || !Files.exists(list())) return;
-        try {
-            List<String> names = Files.readAllLines(list());
-            order = null;
-            java.util.concurrent.atomic.AtomicInteger next = new java.util.concurrent.atomic.AtomicInteger();
-            ClassCache.threads("class loading", Integer.getInteger("atw.classCache.threads", Math.max(1, Math.min(6, Runtime.getRuntime().availableProcessors() / 2 - 1))), () -> {
-                for (int at; (at = next.getAndIncrement()) < names.size();)
-                    try {
-                        Class.forName(names.get(at), false, game);
-                    } catch (Throwable later) {
-                        // The game meets it itself, if it ever gets there.
-                    }
-            });
-        } catch (IOException none) {
-            log("nothing ahead, " + none);
-        }
-    }
-
     /** As ClassCache does it: everything a start needs, without the game. */
     private static void prepare(ClassLoader game, Path names) {
         int code = 0;
+        ClassCache.watch();
         long start = System.nanoTime();
         try {
             List<String> all = ClassCache.lines(names);
@@ -173,7 +153,17 @@ public final class Classic {
         }
         System.out.println("[ATW] Prepared " + code + " after " + (System.nanoTime() - start) / 1_000_000 + " ms");
         System.out.flush();
-        Runtime.getRuntime().halt(code);
+        // Lunar writes its cache on threads of its own, and a hook of its own waits for them. Ended at once, Java would leave half a file.
+        int end = code;
+        ClassCache.threads("end", 1, () -> {
+            try {
+                Thread.sleep(LONGEST);
+            } catch (InterruptedException never) {
+                return;
+            }
+            Runtime.getRuntime().halt(end);
+        });
+        System.exit(code);
     }
 
     /** Writes what is new once the start is over and nothing more comes. */
@@ -182,14 +172,14 @@ public final class Classic {
         try {
             while (System.currentTimeMillis() - start < LONGEST) {
                 Thread.sleep(1000);
-                if (order != null && main && System.currentTimeMillis() - start > 25_000) {
-                    List<String> asked;
+                if (order != null && main && System.currentTimeMillis() - start > 25_000 && System.currentTimeMillis() - asked > QUIET) {
+                    List<String> names;
                     synchronized (order) {
-                        asked = new ArrayList<>(order);
+                        names = new ArrayList<>(order);
                     }
                     order = null;
                     Files.createDirectories(file.getParent());
-                    Files.write(list(), asked);
+                    Files.write(list(), names);
                     if (fresh.isEmpty()) return;
                 }
                 if (fresh.isEmpty() || last == 0 || System.currentTimeMillis() - last < QUIET || System.currentTimeMillis() - start < 15_000) continue;

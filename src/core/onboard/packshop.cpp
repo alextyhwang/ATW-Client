@@ -1,5 +1,7 @@
 #include "packshop.h"
 
+#include "buildconfig.h"
+
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -69,7 +71,7 @@ QString filePath(const QString& project, const QString& version) {
 
 QNetworkRequest request(const QUrl& url) {
     QNetworkRequest result(url);
-    result.setRawHeader("User-Agent", "ATW-Client/1.0.0");
+    result.setRawHeader("User-Agent", QByteArray("ATW-Client/") + BuildConfig::VERSION.toUtf8());
     // Modrinth's file server answers itself; a way elsewhere is not followed.
     result.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::SameOriginRedirectPolicy);
     result.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);

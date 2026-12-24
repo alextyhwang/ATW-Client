@@ -48,14 +48,13 @@ public final class MainMenu extends AtwScreen {
                 Reveal.arriving(1 - Reveal.in(0, 200), 0, Loading::footer);
             }
             Paint.at(SIZE, () -> {
-                if (moved < 1) Wordmark.between("ATW CLIENT", Paint.x(720), Paint.y(405) - 98 * Paint.full(), 400 * Paint.full(), Paint.y(202), 474 * Paint.s, moved);
-                else Wordmark.draw("ATW CLIENT", Paint.x(720), Paint.y(202), 474 * Paint.s);
+                if (moved < 1) Wordmark.between("ATW CLIENT", Paint.x(720), Paint.y(405) - 98 * Paint.full(), 400 * Paint.full(), Paint.y(238), 474 * Paint.s, moved);
+                else Wordmark.draw("ATW CLIENT", Paint.x(720), Paint.y(238), 474 * Paint.s);
                 Reveal.arriving(Reveal.in(0, 200), 0, () -> footer(Version.NAME, corner(32), bottom(757), Type.of(20), Surface.TEXT));
                 Reveal.arriving(Reveal.in(680, 220), 0, MainMenu::hint);
-                stack("Multiplayer", 306, -1, () -> Mc.open(new JoinMultiplayerScreen(this)));
-                stack("Singleplayer", 379, 0, () -> Mc.open(new SelectWorldScreen(this)));
-                stack("ATW Options", 452, 1, () -> ModsWindow.openMods(this));
-                stack("Minecraft Options", 525, 2, () -> ModsWindow.open(this, ModsWindow.SETTINGS));
+                stack("Multiplayer", 342, -1, () -> Mc.open(new JoinMultiplayerScreen(this)));
+                stack("Singleplayer", 415, 0, () -> Mc.open(new SelectWorldScreen(this)));
+                stack("Settings", 488, 1, () -> ModsWindow.open(this, ModsWindow.SETTINGS));
                 icon(Icon.STAR, "Skin and capes", 1200, () -> ModsWindow.open(this, ModsWindow.SKIN));
                 icon(Icon.GRID, "Resource packs", 1255, () -> ModsWindow.open(this, ModsWindow.PACKS));
                 icon(Icon.IMAGE, "Accent color", 1310, () -> Mc.open(new AccentScreen(this)));
@@ -72,7 +71,7 @@ public final class MainMenu extends AtwScreen {
 
     static float bottom(float design) { return Paint.windowHeight() - (Paint.DESIGN_HEIGHT - design) * Paint.s; }
 
-    /** One of the four main buttons. order -1 is the main one, which grows out of the loading bar. */
+    /** One of the three main buttons. order -1 is the main one, which grows out of the loading bar. */
     private static void stack(String label, float y, int order, Runnable press) {
         boolean primary = order < 0, hovered = Page.area(483, y, 474, 56, button -> { Sounds.play("click"); press.run(); });
         float s = Paint.s, left = Paint.x(483), top = Paint.y(y), wide = 474 * s, face = 56 * s;
@@ -99,10 +98,10 @@ public final class MainMenu extends AtwScreen {
         Reveal.arriving(Reveal.in(560, 260), 0, () -> Surface.iconButton(icon, left, top, 43 * s, 43 * s, 20, icon, hovered));
     }
 
-    /** The key that opens ATW Options, in the bottom right corner. */
+    /** The key that opens the Mods page, in the bottom right corner. */
     private static void hint() {
         float s = Paint.s, size = Type.of(20);
-        String hint = "ATW Options", key = OptionRows.menuKey();
+        String hint = "Mods", key = OptionRows.menuKey();
         if (key.equals("Not set")) return;
         float keyWidth = Type.width(key, size) + 18 * s, left = right(1408) - keyWidth - Type.width(hint, size) - 10 * s;
         Paint.begin();

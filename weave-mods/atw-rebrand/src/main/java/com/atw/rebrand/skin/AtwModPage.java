@@ -65,6 +65,13 @@ final class AtwModPage {
         return true;
     }
 
+    /** Escape. True when something was being typed. */
+    static boolean stop() {
+        if (mod == null || !typing()) return false;
+        finish();
+        return true;
+    }
+
     /** Leaving a field keeps what was typed in it. */
     private static void finish() {
         Setting setting = editing;
@@ -184,7 +191,7 @@ final class AtwModPage {
             if (button == 1) row.set(0);
             else editing = waiting ? null : row;
         }));
-        if (Columns.overButton(y)) Page.tip("Click, then press a key. Right-click to clear.");
+        if (Columns.overButton(y)) Page.tip("Right-click to clear");
         return 1027;
     }
 
@@ -195,7 +202,7 @@ final class AtwModPage {
         Page.rect(887, y + 8, 340, 41, 0xFF222329);
         Page.rect(887, y + 8, 340, 3, 0x52121317);
         Page.area(887, y + 8, 340, 41, button -> {
-            if (typing) return;
+            if (typing) { secret.focus(true); return; }
             finish();
             editing = row;
             row.forget();
@@ -203,7 +210,6 @@ final class AtwModPage {
         });
         if (typing) secret.draw(901, Page.top(y + OptionsPage.ROW / 2, Type.ROW), 300, Type.ROW, true);
         else Page.line(saved.isEmpty() ? "Paste here" : Page.fit(saved, Type.ROW, 312), 901, y + OptionsPage.ROW / 2, Type.ROW, saved.isEmpty() ? Surface.OFF : Surface.TEXT);
-        if (Page.over(887, y + 8, 340, 41)) Page.tip("Click, paste with Ctrl + V, then press Enter.");
         if (saved.isEmpty()) return 887;
         Page.icon(Icon.X, 844, y + 8, 38, 14, "Forget it", then(button -> row.set("")));
         return 844;

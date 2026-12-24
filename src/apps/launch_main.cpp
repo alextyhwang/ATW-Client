@@ -186,7 +186,7 @@ class MissingModsDialog : public SetupDialog {
 public:
     explicit MissingModsDialog(const QStringList& names)
         : SetupDialog(names.size() == 1 ? QStringLiteral("A mod is missing") : QStringLiteral("Some mods are missing"),
-                      QStringLiteral("ATW Client needs %1. Unpack ATW again to get the missing files back. Without them the game may run slower or look different.")
+                      QStringLiteral("Missing: %1. Unpack ATW again to get the files back. Without them the game may run slower or look different.")
                           .arg(names.join(QStringLiteral(", ")))) {
         setWindowTitle(QStringLiteral("ATW Client - Missing mods"));
         QPushButton* start = button(QStringLiteral("Start anyway"), false);
@@ -203,7 +203,7 @@ class NotHereDialog : public SetupDialog {
 public:
     explicit NotHereDialog(const QString& id)
         : SetupDialog(QStringLiteral("Minecraft %1 is not here yet").arg(id),
-                      QStringLiteral("It has to be downloaded once. Open ATW Client and press LAUNCH, and it starts by itself when it is ready.")) {
+                      QStringLiteral("Open ATW Client and press LAUNCH to download it.")) {
         setWindowTitle(QStringLiteral("ATW Client"));
         QPushButton* close = button(QStringLiteral("Close"), false);
         connect(close, &QPushButton::clicked, this, &QDialog::reject);

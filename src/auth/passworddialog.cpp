@@ -37,12 +37,11 @@ QString PasswordPanel::title(Mode mode) {
 }
 
 QString PasswordPanel::body(Mode mode) {
-    return mode == Mode::Unlock ? QStringLiteral("Type your master password to open your sign-in.")
-                                : QStringLiteral("One password opens your sign-in on any computer: Windows, Mac or Linux.");
+    return mode == Mode::Unlock ? QString() : QStringLiteral("It opens your sign-in on any computer.");
 }
 
 QString PasswordPanel::notKept() {
-    return QStringLiteral("This %1 can't remember your password, so you type it again next time.").arg(kComputer);
+    return QStringLiteral("This %1 can't remember your password. You type it again next time.").arg(kComputer);
 }
 
 PasswordPanel::PasswordPanel(Mode mode, QWidget* parent) : QWidget(parent), mode(mode), faces(new FaceStore(this)) {
@@ -128,7 +127,7 @@ void PasswordPanel::submit() {
 }
 
 void PasswordPanel::wrong() {
-    problem(QStringLiteral("That is not the right password. Try again."));
+    problem(QStringLiteral("Wrong password."));
 }
 
 void PasswordPanel::problem(const QString& text) {
@@ -158,7 +157,7 @@ void PasswordPanel::tell() {
     edit->setWrong(bad);
     hint->setStyleSheet(bad ? QStringLiteral("color: #FF9C9C;") : caps ? QStringLiteral("color: #E8B65C;") : QString());
     hint->setText(bad ? trouble : caps ? QStringLiteral("Caps Lock is on.")
-                  : mode == Mode::Create ? QStringLiteral("If you forget it, you just sign in with Microsoft again.") : QString());
+                  : mode == Mode::Create ? QStringLiteral("If you forget it, sign in with Microsoft again.") : QString());
 }
 
 // A letter tells whether Caps Lock is on, on every system the same: large without Shift, or small with it.
@@ -201,13 +200,13 @@ PasswordDialog::PasswordDialog(Mode mode, bool allowOffline, QWidget* parent)
 
     if (!create) {
         forgot = button(QStringLiteral("Forgot it?"), false);
-        forgot->setToolTip(QStringLiteral("Sign in with Microsoft again. Your settings stay as they are."));
+        forgot->setToolTip(QStringLiteral("Sign in with Microsoft again"));
         connect(forgot, &QPushButton::clicked, this, [this]() { pick(Choice::SignInAgain); });
         leading->addWidget(forgot);
     }
     if (allowOffline) {
         offline = button(QStringLiteral("Play offline"), false);
-        offline->setToolTip(QStringLiteral("Start without an account. Online servers will reject you."));
+        offline->setToolTip(QStringLiteral("Online servers will reject you"));
         connect(offline, &QPushButton::clicked, this, [this]() { pick(Choice::Offline); });
         trailing->addWidget(offline);
     }

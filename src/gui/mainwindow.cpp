@@ -405,10 +405,10 @@ void MainWindow::tellVersion() {
     const VersionStore::Progress progress = versions->progress(id);
     const qreal done = progress.total > 0 ? qBound<qreal>(0, qreal(progress.done) / qreal(progress.total), 1) : 0;
     launchButton->setProgress(loading ? done : -1, loading ? QStringLiteral("%1 %2%").arg(progress.words).arg(int(done * 100)) : QString());
-    QString remark = GameVersions::find(id).classic() ? QStringLiteral("The original") : GameVersions::updateName(id);
+    QString remark = GameVersions::find(id).classic() ? QStringLiteral("Made for PvP") : GameVersions::updateName(id);
     if (state == VersionStore::State::Missing) {
         const QString size = VersionPanel::size(versions->missingBytes(id));
-        remark = size.isEmpty() ? QStringLiteral("Not downloaded yet") : size + QStringLiteral(" to download");
+        remark = size.isEmpty() ? QStringLiteral("Not downloaded") : size + QStringLiteral(" to download");
     }
     // This one is here, and another is on its way.
     if (state == VersionStore::State::Ready && !coming.isEmpty() && coming != id) {
@@ -417,9 +417,7 @@ void MainWindow::tellVersion() {
     }
     launchButton->setVersion(id, remark);
     frame->setScene(Scenes::file(id, Scenes::Kind::Home));
-    launchButton->setToolTip(loading ? QStringLiteral("Starts by itself when the download is done")
-                             : state == VersionStore::State::Missing ? QStringLiteral("Download Minecraft %1 and start it").arg(id)
-                                                                      : QStringLiteral("Save settings and start ATW Client"));
+    launchButton->setToolTip(loading ? QStringLiteral("Starts by itself when the download is done") : QString());
 }
 
 void MainWindow::resetLaunchButtons() {
@@ -450,7 +448,7 @@ void MainWindow::launchOrEndProcess() {
     config.save();
     if (setup && setup->settling()) {
         startsWhenSettled = true;
-        return showStatus(QStringLiteral("Your packs and settings are still on their way. The game starts by itself."), false, 10000);
+        return showStatus(QStringLiteral("Still copying your packs and settings. The game starts by itself."), false, 10000);
     }
     if (versions->state(config.gameVersion) != VersionStore::State::Ready) {
         // One press is enough: the game starts once it is here.
