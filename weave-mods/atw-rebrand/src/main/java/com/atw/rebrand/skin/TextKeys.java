@@ -50,14 +50,30 @@ public final class TextKeys {
         };
     }
 
-    static boolean shift() { return Keyboard.isKeyDown(Keyboard.KEY_LSHIFT) || Keyboard.isKeyDown(Keyboard.KEY_RSHIFT); }
+    /** Shift, Ctrl, Alt and Cmd as the key events told of them, and when. */
+    private static final boolean[] DOWN = new boolean[256];
+    private static final long[] TOLD = new long[256];
+    private static final long LATE = 300_000_000L;
 
-    private static boolean control() { return Keyboard.isKeyDown(Keyboard.KEY_LCONTROL) || Keyboard.isKeyDown(Keyboard.KEY_RCONTROL); }
+    /** Before a screen hears of a key. */
+    public static void event() {
+        int key = Keyboard.getEventKey();
+        if (key <= 0 || key >= DOWN.length) return;
+        DOWN[key] = Keyboard.getEventKeyState();
+        TOLD[key] = System.nanoTime();
+    }
 
-    private static boolean alt() { return Keyboard.isKeyDown(Keyboard.KEY_LMENU) || Keyboard.isKeyDown(Keyboard.KEY_RMENU); }
+    /** As it was when the key of now was pressed. Without a word of it for a while, as after another window was in front, it is as the keyboard says. */
+    private static boolean held(int key) { return System.nanoTime() - TOLD[key] < LATE ? DOWN[key] : Keyboard.isKeyDown(key); }
+
+    static boolean shift() { return held(Keyboard.KEY_LSHIFT) || held(Keyboard.KEY_RSHIFT); }
+
+    private static boolean control() { return held(Keyboard.KEY_LCONTROL) || held(Keyboard.KEY_RCONTROL); }
+
+    private static boolean alt() { return held(Keyboard.KEY_LMENU) || held(Keyboard.KEY_RMENU); }
 
     /** Cmd on the Mac, Ctrl elsewhere. AltGr is Ctrl and Alt on Windows, and types signs. */
-    static boolean command() { return MAC ? Keyboard.isKeyDown(Keyboard.KEY_LMETA) || Keyboard.isKeyDown(Keyboard.KEY_RMETA) : control() && !alt(); }
+    static boolean command() { return MAC ? held(Keyboard.KEY_LMETA) || held(Keyboard.KEY_RMETA) : control() && !alt(); }
 
     static boolean word() { return MAC ? alt() : control(); }
 
