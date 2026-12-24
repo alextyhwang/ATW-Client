@@ -38,6 +38,7 @@ python scripts/versions/package.py PACKAGE --cache FILES --mods MODS
   error it prints when the mods folder has none.
 - `pin.py`, then `lunarlibs.py`: Lunar's bootstrap has a list of libraries it fetches from Mojang on the first start, without checking
   them. `game.json` pins them, with Mojang's version file and the game, so that the install brings them and the first start needs no internet.
+- `package.py` also puts the included skins into `branding/skins`, from Minecraft's picture server and checked by hash (`skins.py`, which can be run alone; the list is `skins.json`).
 - `package.py` writes the lists into a package made by `scripts/create_portable_bundle.ps1`, about 1.4 MB for 31 versions. To know every
   size and hash it downloads some files into its cache, from Lunar, Lunar's Maven mirror, Mojang and Azul only.
 - `setup.py` also fetches the Eclipse compiler: the repository's Java 17 cannot read the classes of newer games.
@@ -175,6 +176,14 @@ Run it after the branding, as `com.atw.start.Setup` does for a download. For 1.8
   outside that cache and Lunar's emotes go into `cache/atw-store`. Weave, its mods and OptiFine load as before.
 - The window of 1.8.9 is made once, full screen, instead of small first (`FullScreenHook`). The title and pictures of our
   menus are prepared on other threads (`Pictures`, `Wordmark`).
+
+- **Before the first start** (`launch/preparation.*`). After a download, an update or a change of the mods the launcher runs `atw-launch --prepare VERSION`
+  behind everything else: the game's Java without a window, which loads the classes a start needs, finishes the rest on every core, writes the class cache and ends
+  (`ClassCache.prepare`, `Classic.prepare`), then Java's archive. The first start of 26.4.1 then takes 12 s instead of 30 to 50. The names come from
+  `versions/starts/ID.txt.gz`; `scripts/versions/classlists.py` makes those lists from caches of real starts. An old list does no harm.
+  The loading is on one thread: with several, Mixin's lock and a class's lock stopped each other in one of four runs, and while Mixin sets itself up a class from another thread would be kept without the mods' changes.
+  A stamp in `data/lunar/atw-store/prepared` says for which files it was done. LAUNCH waits for a preparation up to 90 s and gives it normal priority. One that
+  makes no progress for two minutes writes its threads into `prepare.log` and is tried once more on one thread. `ATW_NO_PREPARE=1` switches it off.
 
 If a plugin answers differently or a cached start ends early, the cache goes, the game leaves with exit code 77 and the launcher starts it
 once more; that start records a new cache. After three such starts in a row the mods are left to Lunar's own cache. The notes
@@ -478,7 +487,7 @@ game's Graphics API is left on "Default". Everything else there draws with Apple
 
 - **Iris and Pure Metal exclude each other**: Iris 1.12 knows OpenGL and Vulkan and ends the game on any other renderer. `speedmods.txt` says so with
   `~iris`, and `GameMods::holdBack` lets one of them wait before each start, by what `ShaderFiles::renderer` says. A player's own Iris always wins.
-- So the Shaders page says that looks need OpenGL and offers it for the next start; from there "Use Metal" leads back.
+- So the Shaders page says that shaders need OpenGL and offers it for the next start; from there "Use Metal" leads back.
 - **Fall-back**: a start with Metal that does not reach the menu makes Minecraft itself write "opengl" into `options.txt`. Without the mod (switched off,
   not downloaded, held back) the launcher passes `--graphicsBackend opengl`, because 26.4's own choice, Vulkan through MoltenVK, stutters.
 - `ShaderFiles::renderer` and the looks say `apple` for Apple's OpenGL, `vulkan` for MoltenVK and `metal` for the mod.
@@ -531,7 +540,7 @@ page is the same for both.
   both read. The first one is chosen by the graphics card's memory; after that only the player changes it. A look's own names for
   the three stand in the list. Below 50 FPS the page and one line in the chat offer something lighter: a lower step, then a lighter look, then Off.
 - `light` means 60 FPS and more on Low on a laptop with Intel Iris Xe at 1920 x 1080, `heavy` less than that. On a computer with less than 3 GB
-  of graphics memory the page says "Too heavy here" for the heavy ones and recommends the first light one. Nothing is chosen by itself.
+  of graphics memory the page says "Too heavy here" for the heavy ones. Nothing is chosen by itself.
 - The pictures show Minecraft, so they are not in the repository: `res/menu/shaders`, copied to `branding/shaders`, which the game gets as
   `-Datw.shaders`. `<look>-<place>.jpg` (1920 x 1080; places are day, sunset, night, rain, water, cave, nether) and `<look>-card.jpg`, with
   `off` for Minecraft without shaders. One set serves all versions. Without them the pages show colors.

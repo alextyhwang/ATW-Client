@@ -1,8 +1,10 @@
 // The launcher's own window without a screen, clicked through: what the setup offers, and the launcher that hides for the game.
-//   setup_test packs|played|line|fast|hide|crash|open|settings|mods [OUT]
+//   setup_test packs|played|line|fast|hide|crash|open|settings|mods|tiles [OUT]
 #include <QAbstractButton>
 #include <QApplication>
 #include <QElapsedTimer>
+#include <QKeyEvent>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QTabBar>
 #include <QEventLoop>
@@ -11,11 +13,13 @@
 #include <QTimer>
 
 #include <functional>
+#include <utility>
 
 #include "config/config.h"
 #include "gui/mainwindow.h"
 #include "gui/style/atwtheme.h"
 #include "gui/widgets/launchbutton.h"
+#include "gui/widgets/looktiles.h"
 #include "gui/widgets/segmentswitch.h"
 #include "gui/widgets/setupcards.h"
 #include "package.h"
@@ -444,6 +448,44 @@ static void settings() {
     CHECK(!Config::load().closeOnLaunch);
 }
 
+// A skin leaves the list by its small X or by Delete, and only that one.
+static void tiles() {
+    LookTiles list({3, 2, 8, {16, 32}});
+    list.resize(330, 300);
+    list.fit(300);
+    QVector<LookTile> skins(5);
+    for (int i = 1; i < 5; ++i)
+        skins[i].removable = true;
+    skins[4].enabled = false;       // while a change is on its way
+    list.setTiles(skins);
+    list.show();
+    QStringList heard;
+    QObject::connect(&list, &LookTiles::picked, [&](int index) { heard << QStringLiteral("picked %1").arg(index); });
+    QObject::connect(&list, &LookTiles::removed, [&](int index) { heard << QStringLiteral("removed %1").arg(index); });
+    auto said = [&]() { return std::exchange(heard, {}).join(QLatin1Char(' ')); };
+    auto click = [&](const QPoint& at) {
+        QMouseEvent press(QEvent::MouseButtonPress, at, list.mapToGlobal(QPointF(at)), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(&list, &press);
+        return said();
+    };
+    auto corner = [&](int index) { return list.tileRect(index).topRight() + QPoint(-15, 15); };
+    auto key = [&](int code, bool held = false) {
+        QKeyEvent press(QEvent::KeyPress, code, Qt::NoModifier, {}, held);
+        QApplication::sendEvent(&list, &press);
+        return said();
+    };
+    CHECK(click(list.tileRect(2).center()) == "picked 2");
+    CHECK(click(corner(2)) == "removed 2");
+    CHECK(click(corner(0)) == "picked 0");
+    CHECK(click(list.tileRect(4).center()).isEmpty());
+    CHECK(click(corner(4)) == "removed 4");
+    click(list.tileRect(0).center());
+    CHECK(key(Qt::Key_Delete).isEmpty());
+    key(Qt::Key_Right);
+    CHECK(key(Qt::Key_Delete) == "removed 1");
+    CHECK(key(Qt::Key_Delete, true).isEmpty());
+}
+
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
     QApplication::setApplicationName(QStringLiteral("atw-config"));
@@ -473,6 +515,8 @@ int main(int argc, char* argv[]) {
         mods(QString::fromLocal8Bit(argc > 2 ? argv[2] : ""));
     else if (part == QLatin1String("settings"))
         settings();
+    else if (part == QLatin1String("tiles"))
+        tiles();
     else
         ++failures;
     QTextStream(stdout) << part << ": " << (failures ? QStringLiteral("%1 failed").arg(failures) : QStringLiteral("ok")) << Qt::endl;

@@ -64,17 +64,17 @@ public final class OverlaySettings {
                 () -> SMALL_ZOOMS.get(mod.minimap().zoomLevel(false)), zoom -> zoom(mod, false, SMALL_ZOOMS.indexOf(zoom)), "default", SMALL_ZOOMS.get(0), "choices", SMALL_ZOOMS));
         rows.add(row("choice", "Big map zoom", "How far the big map reaches.",
                 () -> BIG_ZOOMS.get(mod.minimap().zoomLevel(true)), zoom -> zoom(mod, true, BIG_ZOOMS.indexOf(zoom)), "default", BIG_ZOOMS.get(4), "choices", BIG_ZOOMS));
-        rows.add(row("choice", "Size", "In the HUD editor you can also drag a corner of the map.",
+        rows.add(row("choice", "Size", "",
                 () -> Math.round((LunarMap.get("scale") instanceof Float scale ? scale : 1) * 100) + "%", size -> LunarMap.set("scale", Integer.parseInt(((String) size).replace("%", "")) / 100F), "default", "100%", "choices", SIZES));
-        rows.add(Map.of("type", "button", "name", "Move the map", "text", "Drag the map to any place on your screen.", "label", "Move it", "opens", "hud", "press", (Supplier<Object>) () -> ""));
+        rows.add(Map.of("type", "button", "name", "Move the map", "text", "", "label", "Move it", "opens", "hud", "press", (Supplier<Object>) () -> ""));
         rows.add(Map.of("type", "group", "name", "On the map"));
         rows.add(lunar("Far waypoints", "Waypoints beyond the map stay at its edge and point the way.", "showDistantWaypoints"));
         rows.add(row("switch", "Animals and monsters", "Only in your own worlds, never on a server.",
                 () -> mod.minimap().creatures(), on -> LunarMap.set("entityMarkerType", (Boolean) on ? "head" : "none"), "default", true));
-        rows.add(lunar("Compass", "The letters N, E, S and W around the map.", "compass"));
+        rows.add(lunar("Compass", "", "compass"));
         rows.add(color("Compass color", "compassColor"));
-        rows.add(lunar("Coordinates", "Your position below the map.", "showCoordinates"));
-        rows.add(lunar("Border", "The line around the map.", "border"));
+        rows.add(lunar("Coordinates", "", "showCoordinates"));
+        rows.add(lunar("Border", "", "border"));
         rows.add(color("Border color", "borderColor"));
         rows.add(Map.of("type", "group", "name", "Keys"));
         rows.add(key(mod, "Big map", "Switches between the small and the big map.", () -> config.bigMapKey, code -> config.bigMapKey = code, Keyboard.KEY_M));

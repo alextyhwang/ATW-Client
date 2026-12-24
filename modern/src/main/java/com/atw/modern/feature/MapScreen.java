@@ -92,9 +92,12 @@ public final class MapScreen extends AtwScreen {
         map.forgetWaypoints();
     }
 
+    private final com.atw.optimalzone.map.MapWheel wheel = new com.atw.optimalzone.map.MapWheel();
+
     @Override
     protected void wheel(int amount) {
-        if (amount != 0) map.zoom(amount > 0 ? "in" : "out");
+        int step = wheel.step(amount, System.nanoTime());
+        if (step != 0) map.zoom(step > 0 ? "in" : "out");
     }
 
     @Override

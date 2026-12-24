@@ -48,7 +48,7 @@ public final class SkinImage {
             sent = packed.toByteArray();
         } catch (IOException impossible) { throw new Unusable("This picture could not be read."); }
         boolean slim = size[1] == 64 && empty(image, 54, 20, 56, 32);
-        return new SkinImage(hash(sent), sent, drawable(image), slim);
+        return new SkinImage(id(image, size[1]), sent, drawable(image), slim);
     }
 
     /** Capes are drawn as they come; only their size is checked. */
@@ -59,6 +59,9 @@ public final class SkinImage {
     }
 
     public SkinImage withArms(boolean slim) { return slim == this.slim || png == null ? this : new SkinImage(id, png, picture, slim); }
+
+    /** The skin and its arms as one word. */
+    String key() { return id + (slim ? "-slim" : "-classic"); }
 
     public boolean same(SkinImage other) { return other != null && id.equals(other.id) && slim == other.slim; }
 
@@ -164,7 +167,14 @@ public final class SkinImage {
         return true;
     }
 
-    private static String hash(byte[] bytes) {
+    /** From what is seen, so a file that Minecraft or a painting program packed again is still the same skin. */
+    private static String id(BufferedImage image, int height) {
+        java.nio.ByteBuffer pixels = java.nio.ByteBuffer.allocate(64 * height * 4);
+        for (int color : image.getRGB(0, 0, 64, height, null, 0, 64)) pixels.putInt(color >>> 24 == 0 ? 0 : color);
+        return hash(pixels.array());
+    }
+
+    static String hash(byte[] bytes) {
         try {
             StringBuilder out = new StringBuilder();
             for (byte b : MessageDigest.getInstance("SHA-256").digest(bytes)) if (out.length() < 24) out.append(String.format("%02x", b));

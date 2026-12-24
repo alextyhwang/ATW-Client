@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Map;
 import org.lwjgl.opengl.Display;
 
-/** Shader looks as large pictures, Off first. A click opens one over the whole window ({@link ShaderPreview}); from there it is used or tried. */
+/** Shaders as large pictures, Off first. A click opens one over the whole window ({@link ShaderPreview}); from there it is used or tried. */
 public final class ShadersPage {
     private static final float LEFT = ModsWindow.LEFT, WIDTH = ModsWindow.WIDTH, RIGHT = LEFT + WIDTH, LIST = ModsWindow.LIST, END = ModsWindow.END;
     private static final float GAP = 14, WIDE = (WIDTH - GAP) / 2, HIGH = 221, ROW = 46, STEP = 52, OFFER = 58;
@@ -47,7 +47,7 @@ public final class ShadersPage {
         ShaderEngine engine = Shaders.ENGINE;
         if (!engine.present()) {
             bar(null, "");
-            centered(engine.version().equals("1.8.9") ? "OptiFine is missing, and shaders need it." : "Iris is switched off or missing. Shaders need it; the Mods page turns it on.", null);
+            centered(engine.version().equals("1.8.9") ? "Shaders need OptiFine, which is missing." : "Shaders need Iris. Turn it on in Mods.");
             return;
         }
         ShaderLink link = Shaders.LINK;
@@ -66,7 +66,7 @@ public final class ShadersPage {
 
         State state = link.state();
         bar(state, loading);
-        if (link.failed()) { centered("The list of looks could not be opened.", "Use the engine's own page"); return; }
+        if (link.failed()) { centered("The shaders could not be listed."); return; }
         if (state == null) return;
         float top = LIST;
         if (!state.offer().button().isEmpty()) { offer(state.offer()); top += OFFER; }
@@ -92,22 +92,25 @@ public final class ShadersPage {
         SCROLL.bar(1256, top, END - top);
     }
 
+    /** The buttons begin the bar; what belongs to the shaders in use is at its end. */
     private static void bar(State state, String loading) {
         Page.rect(LEFT, ModsWindow.TOP, WIDTH, ModsWindow.BAR, 0xFF1B1B1E);
-        float right = RIGHT - 7;
+        float left = LEFT + 7, right = RIGHT - 7;
         if (Shaders.ENGINE.present()) {
-            right -= 132;
-            Page.button("All settings", right, ModsWindow.TOP + 7, 132, 34, Surface.Size.SMALL, 19, false, "shaders.settings", button -> settings());
-            right -= 12 + 132;
-            Page.button("Open folder", right, ModsWindow.TOP + 7, 132, 34, Surface.Size.SMALL, 19, false, "shaders.folder", button -> { if (state != null) PacksPage.openFolder(new java.io.File(state.folder())); });
+            Page.button("All settings", left, ModsWindow.TOP + 7, 132, 34, Surface.Size.SMALL, 19, false, "shaders.settings", button -> settings());
+            left += 132 + 12;
+            Page.button("Open folder", left, ModsWindow.TOP + 7, 132, 34, Surface.Size.SMALL, 19, false, "shaders.folder", button -> { if (state != null) PacksPage.openFolder(new java.io.File(state.folder())); });
+            left += 132 + 20;
         }
         if (state != null && state.levels()) {
-            right -= 14 + 270;
+            right -= 270;
             Page.segments(new String[]{"Low", "Medium", "High"}, Math.max(0, state.level()), right, ModsWindow.TOP + 7, 270, 34, 18, !Shaders.busy(), LEVELS, choice -> Shaders.LINK.level(choice));
-        }
-        String words = !loading.isEmpty() ? loading : state == null ? Shaders.ENGINE.present() && !Shaders.LINK.failed() ? "Looking for looks..." : "" : state.status();
-        List<String> lines = Page.wrap(words, 18, right - LEFT - ModsWindow.INSET - 20);
-        for (int i = 0; i < Math.min(2, lines.size()); i++) Page.line(lines.get(i), LEFT + ModsWindow.INSET, ModsWindow.MIDDLE + (lines.size() == 1 ? 0 : 20 * i - 10), 18, Surface.QUIET);
+            right -= 20;
+        } else right -= ModsWindow.INSET - 7;
+        String words = !loading.isEmpty() ? loading : state == null ? Shaders.ENGINE.present() && !Shaders.LINK.failed() ? "Loading..." : "" : state.status();
+        List<String> lines = Page.wrap(words, 18, right - left);
+        for (int i = 0; i < Math.min(2, lines.size()); i++)
+            Page.line(lines.get(i), right - Page.width(lines.get(i), 18), ModsWindow.MIDDLE + (lines.size() == 1 ? 0 : 20 * i - 10), 18, Surface.QUIET);
     }
 
     private static void offer(ShaderLink.Offer offer) {
@@ -145,8 +148,8 @@ public final class ShadersPage {
         float right = x + WIDE;
         if (!row.note.isEmpty()) chip(row.note, right -= Page.width(row.note, 16) + 20, y, 0xD91B1B1E, Surface.TEXT);
         if (row.active) chip("On now", x, y, 0xFF000000 | accent.middle, Surface.ON_ACCENT);
-        Page.text(Page.fit(row.name, 26, WIDE - 36), x + 18, y + HIGH - 60, 26, Surface.LIT);
-        Page.text(Page.fit(row.line, 17, WIDE - 36), x + 18, y + HIGH - 28, 17, Surface.TEXT);
+        Page.text(Page.fit(row.name, 26, WIDE - 36), x + 18, y + HIGH - (row.line.isEmpty() ? 38 : 60), 26, Surface.LIT);
+        if (!row.line.isEmpty()) Page.text(Page.fit(row.line, 17, WIDE - 36), x + 18, y + HIGH - 28, 17, Surface.TEXT);
         if (row.progress >= 0) Page.rect(x, y + HIGH - 6, WIDE * (float) Math.min(1, row.progress), 6, 0xFF000000 | accent.top);
     }
 
@@ -157,7 +160,7 @@ public final class ShadersPage {
 
     private static void line(Row row, float y, boolean live) {
         if (row.kind.equals("header")) { OptionsPage.heading(row.name, LEFT, y + 8); return; }
-        if (row.kind.equals("hint")) { Page.text(row.name, LEFT + 4, y + 14, 18, Surface.QUIET); return; }
+        if (row.kind.equals("hint")) { Page.text(row.name, LEFT + 2, y + 14, 18, Surface.QUIET); return; }
         Page.rect(LEFT, y + ROW, WIDTH, 3, 0xFF1C1C20);
         Page.rect(LEFT, y, WIDTH, ROW, Page.over(LEFT, y, WIDTH, ROW) ? OVER : CARD);
         if (row.active) Page.rect(LEFT, y, 5, ROW, 0xFF000000 | Theme.accent().middle);
@@ -167,13 +170,10 @@ public final class ShadersPage {
         if (row.active) { Page.text("On now", RIGHT - 14 - Page.width("On now", 17), Page.top(y + ROW / 2, 17), 17, 0xFF000000 | Theme.accent().top); return; }
         if (!live) return;
         Page.button("Use", RIGHT - 14 - 80, y + 7, 80, 32, Surface.Size.SMALL, 19, false, key(row), button -> Shaders.LINK.use(row.key));
-        if (Shaders.canTry()) Page.button("Try it here", RIGHT - 14 - 80 - 10 - 124, y + 7, 124, 32, Surface.Size.SMALL, 19, false, KEYS.computeIfAbsent("try" + row.key, ignored -> new Object()), button -> ShaderTry.start(row.key));
+        if (Shaders.canTry()) Page.button("Try", RIGHT - 14 - 80 - 10 - 80, y + 7, 80, 32, Surface.Size.SMALL, 19, false, KEYS.computeIfAbsent("try" + row.key, ignored -> new Object()), button -> ShaderTry.start(row.key));
     }
 
-    private static void centered(String text, String button) {
-        Page.text(text, 720 - Page.width(text, 21) / 2, 382, 21, Surface.TEXT);
-        if (button != null) Page.small(button, 720 - 130, 424, 260, false, "shaders.own", pressed -> settings());
-    }
+    private static void centered(String text) { Page.text(text, 720 - Page.width(text, 21) / 2, 382, 21, Surface.TEXT); }
 
     private static void settings() {
         // Whatever is chosen there is read again when the page comes back.

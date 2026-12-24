@@ -2,6 +2,8 @@
 
 #include "gui/mainwindow.h"
 #include "gui/style/atwtheme.h"
+#include "gui/widgets/smoothscroll.h"
+#include "launch/launchshow.h"
 #include "util/linuxdesktop.h"
 
 #ifndef Q_OS_MACOS
@@ -60,6 +62,7 @@ int main(int argc, char *argv[]) {
     QApplication::setApplicationDisplayName(QStringLiteral("ATW Client Settings"));
     // Fusion, the bundled pixel font, palette and stylesheet (docs/UI_DESIGN.md).
     AtwTheme::installApplicationTheme(app);
+    SmoothScroll::install(app, LaunchShow::reducedMotion());
 
     MainWindow mainWindow;
     mainWindow.show();

@@ -95,15 +95,27 @@ These parts have no Figma frame and reuse the same components and tokens:
 - A `SegmentSwitch` in Packs shows the shaders in the same list: Off, our looks, the player's own packs, use or not. That is all the
   launcher does with them on purpose. Looking at them, trying them out and their settings belong to the game's Shaders page:
   large cards with Off first (`ShadersPage`), a click opens a look over the whole window (`ShaderPreview`) with a switch between places
-  and a line to drag, Minecraft without shaders on its left. "Try it here" loads it over the open world and leaves only
+  and a line to drag, Minecraft without shaders on its left. "Try" loads it over the open world and leaves only
   a slim bar (`ShaderTry`): frames per second now and before, Keep, Undo, previous and next. Left and right change the place, up and
   down the look, Escape goes one step back.
 - Skin shows, tries on and wears skins and capes. A `SegmentSwitch` picks Skins or Capes, one
   under the player picks the arms, and the single button at the top wears what is being tried
   on, first in the open list, then in the other. The worn tile has an accent outline and a
-  check; the one being looked at has a lighter card and a thin gray outline. Tiles fill the
-  height in whole rows and scroll by whole rows. Messages lie over the end of the list and
+  check; the one being looked at has a lighter card and a thin gray outline. The included skins have their names, which get smaller before they are cut.
+  A skin under the pointer has a small X that takes it out of the list at once, in place of the check; so does Delete. The player turns by dragging. Tiles fill the
+  height in whole rows, and a notch of the wheel goes to the next row. Messages lie over the end of the list and
   show only while there is something to say.
+
+### Scrolling and typing
+
+- Fingers on a trackpad move a list exactly as far as the system says, at once, with the system's own momentum and nothing of ours on top. A notch of a
+  wheel eases for a moment. `Wheel` tells the two apart, `Scroll` moves, and lists stand on whole real pixels, or their text shimmers. While a list moves, a menu
+  without a world gets the screen's frame rate instead of the game's 30 or 60 (`Wheel.frames`).
+- Where a turn comes from: `Turns` in both games. 1.8.9 hands the wheel out twenty times a second, so `Turns` reads it once a frame. On the Mac the system itself is asked:
+  `MacEvent` through LWJGL 3, `MacScroll` through `src/mac/scroll.mm` for 1.8.9, because LWJGL 2 does not pass the kind on. In the launcher `SmoothScroll` does
+  all of it for every scroll area.
+- Every field in the game is a `TextBox`: `TextLine` edits, `TextKeys` knows the keys of each game and system. Lunar's own search fields on 1.8.9 only keep the text for
+  their page; the typing happens in ours. Tests: `TextLineTest`, `ScrollTest`, `scripts/tests/scroll_test.cpp`.
 
 ### What a mod does
 
@@ -149,6 +161,21 @@ the tabs; closing it goes back one step. In 1.8.9 the screen is `HudEditor`. In 
 `com.atw.start.Patch` takes out; `PauseMenu.drawInEditor` draws ours there, and `PauseMenu` alone has the same look when Lunar is not ready. The Settings tab has every setting
 of Minecraft, Lunar and the speed mods in our rows, sorted by subject in `SettingsSide`, with one search over all of them. What cannot be a row is a row with a button to
 Minecraft's own page.
+
+**A text may exist only when the player would otherwise do the wrong thing or see an empty page**: an error and what to do, a warning before something is lost, a
+choice whose effect its name does not tell, the status of something that takes time, two or three words for an empty list. No intro lines, no hints that repeat a
+name, nothing that sells or reassures. When a line goes, its space goes too. Shader presets are "shaders", never "looks".
+
+**The main menu** has Multiplayer, Singleplayer and one Settings button, which opens the Settings tab. Mods is the tab beside it, and the key in the corner goes there
+directly.
+
+**GUI scale**: our pages keep the design's size, so nothing on them moves when it changes. For two and a half seconds the game behind the window is clear, and
+its hotbar shows the new size; on the main menu an empty hotbar is drawn (`GuiScale`). The row offers Auto and the sizes this window has room for. From 26.3 on Minecraft has a second
+option with the same name, for the F3 screen: `GameOptions.all` keeps them apart. An option that is missing or does something else is often such a double.
+
+**A slider or choice says what its value means**: a percentage, a resolution, seconds. Never Minecraft's place in a list, and no jokes ("*yawn*"). `GameOptions` of each game has
+the exceptions. Screen resolutions count in fullscreen only, and a Mac does not get them. In 1.8.9 the system is asked
+first (`WindowMode.resolution`): LWJGL throws the window away before it tries, and a refusal ended the game.
 
 **Words of a mod**: say what the player gets, in one or two sentences. Leave out what is obvious ("it does not click for you"). A note is only for what matters
 before switching it on: servers that forbid it, what it needs, where it works.
@@ -250,7 +277,7 @@ tones fade first. `LEVEL` sets the peaks before mixing. Leave room for overlap.
   from A5 by -7 to +9 semitones, keeping the notes between D5 and F#6.
 - The game plays `ready` and `click` itself (`Sounds`, `sounds.json`).
   Keep the three contacts in `ready` at 330, 385 and 440 ms in sync with
-  the menu buttons in `Reveal`.
+  the menu in `Reveal`: Singleplayer, Settings, and the name on Multiplayer.
 - Both programs follow the Interface Sounds switch, `sounds` in
   `config/theme.json`. Turning it off restores Minecraft's own button click.
 

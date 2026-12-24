@@ -26,7 +26,7 @@ public final class SafeWalkSettings {
                 "about", "Stops you at the edge of a block, as if you were sneaking, at full walking speed. Jump to cross an edge. It starts off each time you open the game.",
                 "get", (Supplier<Object>) SafeWalk::enabled, "set", (Consumer<Object>) on -> SafeWalk.turn((Boolean) on),
                 "settings", List.of(
-                        Map.of("type", "key", "name", "On and off key", "text", "Switches Safe Walk while you play.",
+                        Map.of("type", "key", "name", "On and off key",
                                 "get", (Supplier<Object>) () -> key, "set", (Consumer<Object>) SafeWalkSettings::choose, "default", Keyboard.KEY_K),
                         Map.of("type", "fold", "name", "Advanced"),
                         Map.of("type", "button", "name", "Server corrections", "text", "How often the server moved you since Safe Walk last changed.",

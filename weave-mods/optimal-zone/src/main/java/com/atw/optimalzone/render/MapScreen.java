@@ -4,6 +4,7 @@ import com.atw.optimalzone.OverlayConfig;
 import com.atw.optimalzone.lunar.LunarMap;
 import com.atw.optimalzone.map.MapArt;
 import com.atw.optimalzone.map.MapMark;
+import com.atw.optimalzone.map.MapWheel;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.util.BlockPos;
 import org.lwjgl.input.Mouse;
@@ -79,10 +80,12 @@ final class MapScreen extends GuiScreen {
         LunarMap.add(Math.floor(mc.thePlayer.posX + map.panX + at[0]) + 0.5, Math.round(feet + up), Math.floor(mc.thePlayer.posZ + map.panZ + at[1]) + 0.5);
     }
 
+    private final MapWheel wheel = new MapWheel();
+
     @Override public void handleMouseInput() {
         super.handleMouseInput();
-        int wheel = Mouse.getEventDWheel();
-        if (wheel != 0) map.zoom(wheel > 0 ? "in" : "out");
+        int step = wheel.step(Mouse.getEventDWheel(), System.nanoTime());
+        if (step != 0) map.zoom(step > 0 ? "in" : "out");
     }
 
     @Override protected void keyTyped(char typed, int key) {

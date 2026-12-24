@@ -51,7 +51,7 @@ LogsPage::LogsPage(Config& config, QWidget* parent) : ConfigurationPage(config, 
     mainLogEdit->setReadOnly(true);
     mainLogEdit->setFont(logFont);
     mainLogEdit->setAccessibleName(QStringLiteral("Launcher log"));
-    mainLogEdit->setPlaceholderText(QStringLiteral("Launcher output appears here while ATW Client runs."));
+    mainLogEdit->setPlaceholderText(QStringLiteral("No launcher log yet"));
     new LogHighlighter(mainLogEdit->document());
 
     rendererLogEdit = new QPlainTextEdit(this);
@@ -59,7 +59,7 @@ LogsPage::LogsPage(Config& config, QWidget* parent) : ConfigurationPage(config, 
     rendererLogEdit->setReadOnly(true);
     rendererLogEdit->setFont(logFont);
     rendererLogEdit->setAccessibleName(QStringLiteral("Game log"));
-    rendererLogEdit->setPlaceholderText(QStringLiteral("Game output appears here while ATW Client runs."));
+    rendererLogEdit->setPlaceholderText(QStringLiteral("No game log yet"));
     new LogHighlighter(rendererLogEdit->document());
 
     tabWidget->addTab(rendererLogEdit, QStringLiteral("Game"));

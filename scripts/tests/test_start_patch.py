@@ -26,6 +26,12 @@ SHAPES = {
             void write(java.util.Map<String, byte[]> all, Path part, Path file) throws java.io.IOException {
                 java.util.TreeMap<String, byte[]> sorted = new java.util.TreeMap<>(all); System.out.println(sorted.size()); Files.move(part, file);
             }
+            java.util.Set<String> getSyntheticClasses() { return java.util.Set.of("Late"); }
+            private void one(String name, java.util.concurrent.ConcurrentMap<String, byte[]> all, java.util.Set<Object> seen) { if (seen.add(name)) all.put(name, new byte[1]); }
+            void left(java.util.concurrent.ConcurrentMap<String, byte[]> all) {
+                java.util.TreeSet<String> names = new java.util.TreeSet<>(getSyntheticClasses()); java.util.Set<Object> seen = new java.util.HashSet<>();
+                for (String name : names) one(name, all, seen);
+            }
         }""",
     "com/moonsworth/lunar/ichor/util/FileLogger": """
         public class FileLogger { public final StringBuilder file = new StringBuilder(); private void saveToFile(String text) { file.append(text); } public void print(String text) { saveToFile(text); } }""",

@@ -316,6 +316,7 @@ public final class ClassCache {
      */
     private static void prepare(ClassLoader game, Path list) {
         int code = 0;
+        watch();
         long start = System.nanoTime();
         try {
             List<String> names = lines(list);
@@ -327,6 +328,7 @@ public final class ClassCache {
             } else {
                 preparing = true;
                 load(names, game);
+                load(pages(game), game);
                 // In the order of a start, not in the one the threads happened to have.
                 Set<String> loaded;
                 synchronized (order) {
@@ -364,8 +366,9 @@ public final class ClassCache {
         try {
             Method one = lunar.getClass().getDeclaredMethod(method, String.class, ConcurrentMap.class, Set.class);
             one.setAccessible(true);
-            for (Thread each : threads("finishing", Runtime.getRuntime().availableProcessors(), () -> {
+            for (Thread each : threads("finishing", WORKERS, () -> {
                 for (int at; (at = next.getAndIncrement()) < all.size();) {
+                    beat = System.nanoTime();
                     if (at % 5000 == 0) System.out.println("[ATW] Preparing, " + at * 100 / all.size() + " %");
                     if (classes.containsKey(all.get(at))) continue;
                     try {
@@ -381,6 +384,23 @@ public final class ClassCache {
         log("finished " + all.size() + " classes, " + (System.nanoTime() - start) / 1_000_000 + " ms");
     }
 
+    /** All of our mod: no start opens every page of the menu, and the first look at one should not wait for its classes. */
+    private static List<String> pages(ClassLoader game) {
+        List<String> names = new ArrayList<>();
+        try {
+            if (game.getResource("com/atw/modern/Atw.class") == null || !(game.getResource("com/atw/modern/Atw.class").openConnection() instanceof java.net.JarURLConnection jar)) return names;
+            try (ZipFile zip = new ZipFile(new java.io.File(jar.getJarFileURL().toURI()))) {
+                for (var all = zip.entries(); all.hasMoreElements();) {
+                    String name = all.nextElement().getName();
+                    if (name.startsWith("com/atw/") && name.endsWith(".class") && !name.contains("/mixin/")) names.add(name.substring(0, name.length() - 6).replace('/', '.'));
+                }
+            }
+        } catch (IOException | java.net.URISyntaxException | RuntimeException none) {
+            log("without our pages, " + none);
+        }
+        return names;
+    }
+
     /** The launcher's list of a start's classes, packed. */
     static List<String> lines(Path list) throws IOException {
         if (!Files.exists(list)) return List.of();
@@ -389,28 +409,48 @@ public final class ClassCache {
         }
     }
 
-    /** Enough for Mixin to be complete: Lunar sets it up with the first class of the game that goes through it. */
-    private static final int ALONE = 300;
+    /** One when a preparation is tried again because its threads had stopped one another. */
+    private static final int WORKERS = Integer.getInteger("atw.prepare.threads", Runtime.getRuntime().availableProcessors());
+    private static final long STUCK = 120_000_000_000L;
+    private static volatile long beat;
 
-    static void load(List<String> names, ClassLoader game) throws InterruptedException {
-        // One thread first. While Mixin sets itself up, a class that comes from another thread gets past it, without what the mods add to it.
-        for (String name : names.subList(0, Math.min(ALONE, names.size()))) {
+    /** Ends a preparation that no longer gets on, with what its threads wait for; the launcher then tries it with one thread. */
+    static void watch() {
+        beat = System.nanoTime();
+        threads("watch", 1, () -> {
+            while (System.nanoTime() - beat < STUCK) {
+                try {
+                    Thread.sleep(1000);
+                } catch (InterruptedException never) {
+                    return;
+                }
+            }
+            for (Map.Entry<Thread, StackTraceElement[]> each : Thread.getAllStackTraces().entrySet()) {
+                StackTraceElement[] at = each.getValue();
+                if (at.length == 0 || each.getKey() == Thread.currentThread()) continue;
+                System.out.println("[ATW] stuck: " + each.getKey().getName() + ", " + each.getKey().getState());
+                for (int i = 0; i < Math.min(30, at.length); i++) System.out.println("        " + at[i]);
+            }
+            System.out.println("[ATW] Prepared 5, stuck");
+            System.out.flush();
+            Runtime.getRuntime().halt(5);
+        });
+    }
+
+
+    /**
+     * On this thread alone. Whoever loads a class holds its lock and then waits for Mixin's, while Mixin's owner may load the same class for itself: two
+     * threads stopped each other for good in one of four preparations. And while Mixin sets itself up, a class from another thread gets past it.
+     */
+    static void load(List<String> names, ClassLoader game) {
+        for (String name : names) {
+            beat = System.nanoTime();
             try {
                 Class.forName(name, false, game);
             } catch (Throwable other) {
-                // As below.
+                // Another version of a mod may not have it.
             }
         }
-        AtomicInteger next = new AtomicInteger(Math.min(ALONE, names.size()));
-        for (Thread each : threads("preparing", Runtime.getRuntime().availableProcessors(), () -> {
-            for (int at; (at = next.getAndIncrement()) < names.size();) {
-                try {
-                    Class.forName(names.get(at), false, game);
-                } catch (Throwable other) {
-                    // Another version of a mod may not have it.
-                }
-            }
-        })) each.join();
     }
 
     private static void fabric(String step) throws Throwable {

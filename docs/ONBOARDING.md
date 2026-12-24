@@ -6,7 +6,7 @@ parts in `setupcards.*` and `setupheader.*`. The work behind them is in `src/cor
 | Page | Shown | |
 | --- | --- | --- |
 | Color | always | |
-| Play as you are used to | when a game or Lunar profiles are found | logos, one line of what comes over, one button; "Choose" has the switches |
+| Found on this computer | when a game or Lunar profiles are found | logos, one line of what comes over, one button; "Choose" has the switches |
 | Versions | when the package has more than 1.8.9 | the version played last is checked, for a new player 1.8.9 and the newest |
 | Sign in | while nobody is signed in, or the saved sign-in does not open here | `src/auth/signinpanel.*`, the same as in the launcher's sign-in window. For somebody who brought a `config/account.dat` with a master password along: "Welcome back" with the password (`PasswordPanel` in `src/auth/passworddialog.*`), and "Use another account" below it |
 | Skin | after a sign-in | skins and capes, the same as the Skin tab |

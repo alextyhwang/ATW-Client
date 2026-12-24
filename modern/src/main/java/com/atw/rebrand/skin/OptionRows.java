@@ -330,9 +330,9 @@ final class OptionRows {
 
     /** The page in order: a heading, a setting of ours by its name, or one of Lunar's by its id with the words 1.8.9 has for it. */
     private static final String[][] MINIMAP = {{"Map"}, {"Map style"}, {"Caves and rooms"}, {"mapShape", "Shape", "The big map is always round."}, {"rotateWithPlayer", "Turn with me", "Up is always where you look. When off, north stays at the top."},
-            {"Zoom"}, {"Big map zoom"}, {"scale", "Size", "In the HUD editor you can also drag a corner of the map."}, {"Move the map"},
-            {"On the map"}, {"showDistantWaypoints", "Far waypoints", "Waypoints beyond the map stay at its edge and point the way."}, {"compass", "Compass", "The letters N, E, S and W around the map."}, {"compassColor", "Compass color", ""},
-            {"showCoordinates", "Coordinates", "Your position below the map."}, {"showBiome", "Biome", "Where you are, below the map."}, {"showClock", "Time", "The day and the time in this world, below the map."}, {"border", "Border", "The line around the map."}, {"borderColor", "Border color", ""},
+            {"Zoom"}, {"Big map zoom"}, {"scale", "Size", ""}, {"Move the map"},
+            {"On the map"}, {"showDistantWaypoints", "Far waypoints", "Waypoints beyond the map stay at its edge and point the way."}, {"compass", "Compass", ""}, {"compassColor", "Compass color", ""},
+            {"showCoordinates", "Coordinates", ""}, {"showBiome", "Biome", ""}, {"showClock", "Time", ""}, {"border", "Border", ""}, {"borderColor", "Border color", ""},
             {"Keys"}, {"Big map"}, {"Pointer on the big map"}, {"Zoom in"}, {"Zoom out"}, {"Reset zoom"}};
 
     /** Settings of Lunar's that its own drawing needed are left out: nothing would happen. */
@@ -643,7 +643,7 @@ final class OptionRows {
         track(from, y + 28, width, (HALF + inner * (option.number() - option.min) / Math.max(1e-9, option.max - option.min)) / width, null);
         boolean typing = same(editing, row);
         String value = whole(option) ? String.valueOf(Math.round(option.number())) : String.format(Locale.ROOT, "%.2f", option.number()).replaceFirst("\\.?0+$", "");
-        boolean over = Page.area(from - 110, y + 8, 90, 41, then(button -> { editing = row; words = new TextBox(); words.focus(true); }));
+        boolean over = Page.area(from - 110, y + 8, 90, 41, typing ? button -> words.focus(true) : then(button -> { editing = row; words = new TextBox(); words.focus(true); }));
         if (typing) words.draw(from - 100, Page.top(y + ROW / 2, 20), 80, 20, false);
         else Page.text(value, from - 24 - Page.wide(value, 20), Page.top(y + ROW / 2, 20), 20, over ? Surface.LIT : Surface.TEXT);
         if (over && !typing) Page.tip("Type a number");
@@ -688,10 +688,10 @@ final class OptionRows {
         float text = 1163 - Page.width("#DDDDDDDD", 19);
         Page.rect(text - 40, y + 14.5f, 28, 28, 0xFF19191D);
         Page.rect(text - 37, y + 17.5f, 22, 22, 0xFF000000 | value);
-        boolean over = Page.area(text - 8, y + 8, 150, 41, then(button -> { editing = row; words = new TextBox(); words.focus(true); }));
+        boolean over = Page.area(text - 8, y + 8, 150, 41, typing ? button -> words.focus(true) : then(button -> { editing = row; words = new TextBox(); words.focus(true); }));
         if (typing) words.draw(text, Page.top(y + ROW / 2, 19), 130, 19, false);
         else Page.line(code, text, y + ROW / 2, 19, over ? Surface.LIT : Surface.TEXT);
-        if (over && !typing) Page.tip("Type a color, such as #FFAA00");
+        if (over && !typing) Page.tip("Type a color");
         glyph(open ? Icon.UP : Icon.DOWN, 1209, y + 21.5f, 16, lit);
         if (open) picker(row, left, y + ROW, value);
         return text - 46;
@@ -775,7 +775,7 @@ final class OptionRows {
             }
             editing = row;
         });
-        if (Page.over(1027, y + 10.5f, 200, 36)) Page.tip(waiting ? "Press a key" + (row.setting != null ? " or a mouse button" : "") + ". Esc leaves it as it is." : "Click, then press a key. Right-click to clear.");
+        if (Page.over(1027, y + 10.5f, 200, 36)) Page.tip(waiting ? "Esc cancels" : "Right-click to clear");
         if (row.option == null || !row.option.clash || waiting) return 1027;
         Page.text("Also used elsewhere", 1003 - Page.width("Also used elsewhere", 17), Page.top(y + ROW / 2, 17), 17, 0xFFFFB45E);
         return 1003 - Page.width("Also used elsewhere", 17);
@@ -787,11 +787,11 @@ final class OptionRows {
         Page.rect(887, y + 8, 340, 41, 0xFF222329);
         Page.rect(887, y + 8, 340, 3, 0x52121317);
         Page.area(887, y + 8, 340, 41, button -> {
-            if (typing) return;
+            if (typing) { words.focus(true); return; }
             finish();
             editing = row;
             words = new TextBox();
-            for (char c : now.toCharArray()) words.key(c, 0);
+            words.set(now);
             words.focus(true);
         });
         if (typing) words.draw(901, Page.top(y + ROW / 2, 19), 300, 19, false);

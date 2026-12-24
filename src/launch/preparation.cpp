@@ -14,7 +14,9 @@
 #include <QStorageInfo>
 #include <QTextStream>
 #include <QTimer>
-
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
 
 #include "buildconfig.h"
 #include "config/config.h"
@@ -24,11 +26,29 @@
 
 namespace {
 constexpr qint64 kRoom = qint64(1) << 30;       // a cache takes about 70 MB, and Java's archive 200 more
-constexpr int kLongest = 6 * 60 * 1000;
+constexpr int kLongest = 20 * 60 * 1000;     // a weak computer that is busy; Java itself notices when it no longer gets on
+constexpr int kStuck = 5;                       // what ClassCache.watch ends with
 constexpr int kPatience = 90 * 1000;            // of a player who pressed LAUNCH
 
 QString store(const QString& name) {
     return FS::combinePaths(GameVersions::lunarDirectory(), QStringLiteral("atw-store/prepared"), name);
+}
+
+QString pidPath(const GameVersions::Version& version) { return store(version.id + QStringLiteral(".pid")); }
+
+// Until now it left every core to whatever else runs. Only Windows lets a program take that back.
+void hurry(const GameVersions::Version& version) {
+#ifdef Q_OS_WIN
+    QFile file(pidPath(version));
+    if (!file.open(QIODevice::ReadOnly))
+        return;
+    if (const HANDLE process = OpenProcess(PROCESS_SET_INFORMATION, FALSE, file.readAll().toULong())) {
+        SetPriorityClass(process, NORMAL_PRIORITY_CLASS);
+        CloseHandle(process);
+    }
+#else
+    Q_UNUSED(version)
+#endif
 }
 
 QString lockPath(const GameVersions::Version& version) { return store(version.id + QStringLiteral(".lock")); }
@@ -86,29 +106,40 @@ int Preparation::run(const Config& config) {
         return 0;
     if (!all.tryLock(kLongest) || !wanted(version))
         return 0;
-    OfflineLauncher launcher(config, false, QString());
-    launcher.setOfflineMode(true);
-    const QString names = list(version);
-    launcher.setPreparing(names.isEmpty() ? QStringLiteral("none") : names);
-    QEventLoop loop;
-    bool failed = false;
-    QObject::connect(&launcher, &OfflineLauncher::error, &loop, [&](const QString& why) {
-        QTextStream(stderr) << why << Qt::endl;
-        failed = true;
-    });
-    QObject::connect(&launcher, &OfflineLauncher::processFinished, &loop, &QEventLoop::quit);
-    QTimer patience;
-    patience.setSingleShot(true);
-    QObject::connect(&patience, &QTimer::timeout, &loop, [&]() { launcher.endProcess(); });
-    patience.start(kLongest);
-    if (!launcher.launch() || failed)
-        return 1;
-    loop.exec();
-    const int code = launcher.exitCode();
-    // Also when Java itself said no (1 to 4, see ClassCache): the first start then makes the cache as before, and nobody tries this again and
+    int code = kStuck;
+    // Now and then its threads wait for one another for good. One thread takes longer and cannot do that.
+    for (bool alone : {false, true}) {
+        if (code != kStuck)
+            break;
+        OfflineLauncher launcher(config, false, QString());
+        launcher.setOfflineMode(true);
+        const QString names = list(version);
+        launcher.setPreparing(names.isEmpty() ? QStringLiteral("none") : names, alone);
+        QEventLoop loop;
+        bool failed = false;
+        QObject::connect(&launcher, &OfflineLauncher::error, &loop, [&](const QString& why) {
+            QTextStream(stderr) << why << Qt::endl;
+            failed = true;
+        });
+        QObject::connect(&launcher, &OfflineLauncher::processFinished, &loop, &QEventLoop::quit);
+        QTimer patience;
+        patience.setSingleShot(true);
+        QObject::connect(&patience, &QTimer::timeout, &loop, [&]() { launcher.endProcess(); });
+        patience.start(kLongest);
+        if (!launcher.launch() || failed)
+            return 1;
+        QFile pid(pidPath(version));
+        if (pid.open(QIODevice::WriteOnly))
+            pid.write(QByteArray::number(launcher.pid()));
+        pid.close();
+        loop.exec();
+        pid.remove();
+        code = launcher.exitCode();
+    }
+    // Also when Java itself said no (1 to 5, see ClassCache): the first start then makes the cache as before, and nobody tries this again and
     // again. When it was only stopped, by a shutdown or a full disk, the next look at it tries once more.
     QSaveFile file(store(version.id + QStringLiteral(".txt")));
-    if (code >= 0 && code <= 4 && file.open(QIODevice::WriteOnly) && file.write(stamp(version)) > 0)
+    if (code >= 0 && code <= kStuck && file.open(QIODevice::WriteOnly) && file.write(stamp(version)) > 0)
         file.commit();
     QTextStream(stdout) << version.id << (code == 0 ? " prepared" : " not prepared, code " + QString::number(code)) << Qt::endl;
     own.unlock();
@@ -124,6 +155,7 @@ void Preparation::await(const GameVersions::Version& version) {
         lock.setStaleLockTime(0);
         if (!QFileInfo::exists(lockPath(version)) || lock.tryLock(0))
             return;
+        hurry(version);
         QEventLoop loop;
         QTimer::singleShot(100, &loop, &QEventLoop::quit);
         loop.exec();

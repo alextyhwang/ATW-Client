@@ -74,49 +74,39 @@ final class GameOptions {
     /** What a slider goes back to. */
     private static final Map<String, Float> USUAL = Map.ofEntries(Map.entry("FOV", 70f), Map.entry("GAMMA", 0f), Map.entry("SENSITIVITY", 0.5f), Map.entry("RENDER_DISTANCE", 8f), Map.entry("FRAMERATE_LIMIT", 260f),
             Map.entry("CHAT_OPACITY", 1f), Map.entry("CHAT_SCALE", 1f), Map.entry("CHAT_WIDTH", 1f), Map.entry("CHAT_HEIGHT_FOCUSED", 1f), Map.entry("CHAT_HEIGHT_UNFOCUSED", 0.44366196f), Map.entry("MIPMAP_LEVELS", 4f),
-            Map.entry("MIPMAP_TYPE", 0f), Map.entry("AO_LEVEL", 1f), Map.entry("AF_LEVEL", 1f), Map.entry("AA_LEVEL", 0f), Map.entry("CLOUD_HEIGHT", 0f), Map.entry("FULLSCREEN_MODE", 0f));
-    /** These load chunks or textures again, or a new window, so they change when the slider is let go. */
-    static final Set<String> WAITS = Set.of("RENDER_DISTANCE", "AO_LEVEL", "MIPMAP_LEVELS", "MIPMAP_TYPE", "AF_LEVEL", "AA_LEVEL", "FULLSCREEN_MODE");
+            Map.entry("MIPMAP_TYPE", 0f), Map.entry("AO_LEVEL", 1f), Map.entry("AF_LEVEL", 1f), Map.entry("AA_LEVEL", 0f), Map.entry("CLOUD_HEIGHT", 0f));
+    /** These load chunks or textures again, so they change when the slider is let go. */
+    static final Set<String> WAITS = Set.of("RENDER_DISTANCE", "AO_LEVEL", "MIPMAP_LEVELS", "MIPMAP_TYPE", "AF_LEVEL", "AA_LEVEL");
     /** Only these values exist; OptiFine takes the next lower one for all others. */
     private static final Map<String, float[]> STOPS = Map.of("AF_LEVEL", new float[]{1, 2, 4, 8, 16}, "AA_LEVEL", new float[]{0, 2, 4, 6, 8, 12, 16});
 
     /** Where the game's own name says too little. */
-    private static final Map<String, String> NAMES = Map.of("ALTERNATE_BLOCKS", "Alternate block models", "CHAT_VISIBILITY", "Show chat", "SHOW_GL_ERRORS", "Show OpenGL errors");
-    /** Minecraft explains nothing itself. OptiFine has words for most of its own. */
+    private static final Map<String, String> NAMES = Map.of("ALTERNATE_BLOCKS", "Alternate block models", "CHAT_VISIBILITY", "Show chat", "SHOW_GL_ERRORS", "Show OpenGL errors", "FULLSCREEN_MODE", "Fullscreen resolution");
+    /** What the name does not say. Minecraft explains nothing itself. OptiFine has words for most of its own. */
     private static final Map<String, String> WORDS = Map.ofEntries(
             Map.entry("REDUCED_DEBUG_INFO", "The F3 screen leaves out your coordinates."),
-            Map.entry("SNOOPER_ENABLED", "Allows Minecraft to send Mojang facts about your computer. Mojang no longer collects them."),
+            Map.entry("SNOOPER_ENABLED", "Sends Mojang facts about your computer. Mojang no longer collects them."),
             Map.entry("FOV", "How wide you see. 70 is normal."),
             Map.entry("ENABLE_VSYNC", "Draws as many frames as your screen can show. No torn pictures, but a slower mouse."),
-            Map.entry("USE_FULLSCREEN", "The game fills the whole screen. F11 does the same."),
+            Map.entry("USE_FULLSCREEN", "F11 does the same."),
+            Map.entry("FULLSCREEN_MODE", "Fewer pixels are faster and less sharp. Counts the next time you go to fullscreen."),
             Map.entry("RENDER_CLOUDS", "Fast clouds are flat."),
-            Map.entry("BLOCK_ALTERNATIVES", "Turns blocks such as grass and stone different ways, so that no pattern shows."),
-            Map.entry("PARTICLES", "Fewer particles are faster and easier to see through."),
-            Map.entry("SENSITIVITY", "How far you turn when you move the mouse."),
-            Map.entry("INVERT_MOUSE", "Mouse up looks down."),
-            Map.entry("TOUCHSCREEN", "For playing with a finger instead of a mouse."),
-            Map.entry("CHAT_VISIBILITY", "Everything, only answers to commands, or nothing."),
-            Map.entry("CHAT_COLOR", "Shows the colors servers and players use in chat."),
-            Map.entry("CHAT_LINKS", "Web addresses in chat can be clicked."),
-            Map.entry("CHAT_LINKS_PROMPT", "Asks before it opens a web address."),
-            Map.entry("CHAT_OPACITY", "How solid the letters of the chat are."),
-            Map.entry("CHAT_SCALE", "The size of the chat."),
-            Map.entry("CHAT_WIDTH", "How wide the chat may get."),
-            Map.entry("CHAT_HEIGHT_FOCUSED", "The height of the chat while it is open."),
-            Map.entry("CHAT_HEIGHT_UNFOCUSED", "The height of the chat while you play."),
-            Map.entry("FORCE_UNICODE_FONT", "Thin, small letters for every language."),
-            Map.entry("REALMS_NOTIFICATIONS", "Shows news and invitations of Minecraft Realms on the main menu."),
-            Map.entry("ANIMATED_WATER", "Water moves."), Map.entry("ANIMATED_LAVA", "Lava moves."), Map.entry("ANIMATED_FIRE", "Fire moves."), Map.entry("ANIMATED_PORTAL", "Nether portals move."),
-            Map.entry("ANIMATED_REDSTONE", "Particles of redstone."), Map.entry("ANIMATED_EXPLOSION", "Particles of explosions."), Map.entry("ANIMATED_FLAME", "Flames of torches and furnaces."),
-            Map.entry("ANIMATED_SMOKE", "Smoke of torches, fire and explosions."), Map.entry("ANIMATED_TERRAIN", "All other blocks that move."), Map.entry("ANIMATED_TEXTURES", "Moving pictures of a resource pack."),
-            Map.entry("VOID_PARTICLES", "Dark particles near the bottom of the world."), Map.entry("WATER_PARTICLES", "Bubbles and particles in water."), Map.entry("RAIN_SPLASH", "Drops where rain hits the ground."),
-            Map.entry("PORTAL_PARTICLES", "Purple particles around portals, endermen and ender chests."), Map.entry("POTION_PARTICLES", "Swirls around players and mobs with an effect."),
-            Map.entry("FIREWORK_PARTICLES", "Particles of fireworks."), Map.entry("DRIPPING_WATER_LAVA", "Drops under blocks with water or lava above them."));
+            Map.entry("BLOCK_ALTERNATIVES", "Turns blocks such as grass and stone different ways, so no pattern shows."),
+            Map.entry("PARTICLES", "Fewer are faster."),
+            Map.entry("CHAT_HEIGHT_FOCUSED", "While the chat is open."),
+            Map.entry("CHAT_HEIGHT_UNFOCUSED", "While you play."),
+            Map.entry("FORCE_UNICODE_FONT", "Thin, small letters."),
+            Map.entry("REALMS_NOTIFICATIONS", "News and invitations on the main menu."),
+            Map.entry("ANIMATED_TERRAIN", "All other blocks that move."), Map.entry("ANIMATED_TEXTURES", "Moving pictures of a resource pack."),
+            Map.entry("VOID_PARTICLES", "Dark particles near the bottom of the world."));
 
     private static final Map<String, Field> OPENED = new HashMap<>();
     private static float smoothing = Float.NaN;
 
     private GameOptions() {}
+
+    /** Lunar's switch, which keeps the desktop's resolution. */
+    static java.util.function.BooleanSupplier borderless = () -> false;
 
     static GameSettings settings() { return Minecraft.getMinecraft().gameSettings; }
 
@@ -129,7 +119,7 @@ final class GameOptions {
         List<GameRow> rows = new ArrayList<>();
         for (String name : part.options) {
             // OptiFine's own row for the clouds has one value more.
-            if (all.containsKey(name) && !(name.equals("RENDER_CLOUDS") && all.containsKey("CLOUDS"))) rows.add(row(all.get(name)));
+            if (all.containsKey(name) && !(name.equals("RENDER_CLOUDS") && all.containsKey("CLOUDS")) && !(name.equals("FULLSCREEN_MODE") && Screens.MAC)) rows.add(row(all.get(name)));
         }
         if (part.name.equals("Other") && part.group.equals(SettingsSide.VIDEO)) for (Options option : unplaced()) rows.add(row(option));
         if (!rows.isEmpty()) rows.add(0, GameRow.heading(part.name, part.word));
@@ -146,7 +136,7 @@ final class GameOptions {
     }
 
     private static GameRow row(Options option) {
-        GameRow row = option.getEnumFloat() ? new Slider(option) : option.getEnumBoolean() ? new Flag(option)
+        GameRow row = option.name().equals("FULLSCREEN_MODE") ? new Resolution(option) : option.getEnumFloat() ? new Slider(option) : option.getEnumBoolean() ? new Flag(option)
                 : option == Options.GUI_SCALE ? new Scale(option) : cycle(option) == null && OPTIFINE.containsKey(option.name()) ? new Mark(option) : new Choice(option);
         return row.says(explained(option));
     }
@@ -250,6 +240,9 @@ final class GameOptions {
 
     static boolean optifine() { return option("CLOUDS") != null; }
 
+    /** The name of the row of an option, or null when this game does not have it. */
+    static String named(String option) { return option(option) == null ? null : name(option(option)); }
+
     private static Options option(String name) {
         for (Options option : Options.values()) if (option.name().equals(name)) return option;
         return null;
@@ -291,28 +284,63 @@ final class GameOptions {
         @Override void flip() { settings().setOptionValue(option, 1); }
     }
 
+    /** Minecraft offers three sizes and OptiFine five, whatever the window. Here are those that fit it. */
     private static final class Scale extends GameRow {
-        private final Options option;
+        Scale(Options option) { super(Kind.CHOICE, GameOptions.name(option)); }
 
-        Scale(Options option) {
-            super(Kind.CHOICE, GameOptions.name(option));
-            this.option = option;
+        private static List<Integer> sizes() {
+            Minecraft game = Minecraft.getMinecraft();
+            return GuiScale.sizes(game.displayWidth, game.displayHeight, game.isUnicode());
         }
 
-        @Override String value() { return shown(option); }
+        @Override String value() { return GuiScale.size(sizes(), settings().guiScale); }
 
-        @Override void step(int by) {
-            settings().setOptionValue(option, by);
+        @Override void step(int by) { use(GuiScale.next(sizes(), settings().guiScale, by)); }
+
+        private static void use(int size) {
+            settings().guiScale = size;
+            settings().saveOptions();
             measureAgain();
+            GuiScale.changed();
         }
 
         @Override boolean plain() { return settings().guiScale == 0; }
 
-        @Override void reset() {
-            settings().guiScale = 0;
-            settings().saveOptions();
-            measureAgain();
+        @Override void reset() { use(0); }
+    }
+
+    /** OptiFine counts the resolutions of the screen, and 0 is what the desktop has. */
+    private static final class Resolution extends GameRow {
+        private final Options option;
+        private final List<String> names;
+
+        Resolution(Options option) {
+            super(Kind.CHOICE, GameOptions.name(option));
+            this.option = option;
+            names = Screens.resolutions();
         }
+
+        private int now() {
+            int now = Math.round(settings().getOptionFloatValue(option));
+            return now < names.size() ? now : 0;
+        }
+
+        private void use(int next) {
+            settings().setOptionFloatValue(option, next);
+            settings().saveOptions();
+        }
+
+        @Override String value() { return names.get(now()); }
+
+        @Override void step(int by) { use(Math.floorMod(now() + by, names.size())); }
+
+        @Override boolean enabled() { return names.size() > 1 && settings().fullScreen && !borderless.getAsBoolean(); }
+
+        @Override String note() { return !settings().fullScreen ? "Only in fullscreen" : borderless.getAsBoolean() ? "Not when borderless" : ""; }
+
+        @Override boolean plain() { return now() == 0; }
+
+        @Override void reset() { use(0); }
     }
 
     private static final class Choice extends GameRow {
@@ -325,7 +353,10 @@ final class GameOptions {
             values = cycle(option);
         }
 
-        @Override String value() { return shown(option); }
+        @Override String value() {
+            // OptiFine shows a part of the way to the end of what you see.
+            return option.name().equals("FOG_START") ? number(OPTIFINE.get("FOG_START")[1]) * 10 + "%" : shown(option);
+        }
 
         @Override void step(int by) {
             // Minecraft adds the number and starts again after the last value.
@@ -417,18 +448,12 @@ final class GameOptions {
                 case "MIPMAP_TYPE": return I18n.format("of.options.mipmap." + new String[]{"nearest", "linear", "bilinear", "trilinear"}[Math.max(0, Math.min(3, whole))]);
                 case "AF_LEVEL": return whole <= 1 ? "Off" : whole + "x";
                 case "AA_LEVEL": return whole == 0 ? "Off" : whole + "x";
-                case "FULLSCREEN_MODE": return screen(whole);
+                case "FOV": return String.valueOf(whole);
+                case "SENSITIVITY": return Math.round(now * 200) + "%";
+                case "GAMMA": return Math.round(now * 100) + "%";
                 case "FRAMERATE_LIMIT": return shown(option).replace(" fps", " FPS").replace("Vsync", "VSync");
                 default: return shown(option);
             }
-        }
-
-        private static String screen(int mode) {
-            if (mode > 0) try {
-                String[] names = (String[]) Class.forName("Config").getMethod("getDisplayModeNames").invoke(null);
-                if (mode <= names.length) return names[mode - 1];
-            } catch (ReflectiveOperationException | LinkageError other) { return String.valueOf(mode); }
-            return "Default";
         }
 
         @Override boolean plain() {

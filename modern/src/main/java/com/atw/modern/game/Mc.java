@@ -604,6 +604,9 @@ public final class Mc {
     public static void typing(Object field, boolean on) {
         //#if MC >= 260300
         mc().textInputManager().onTextInputFocusChange(field, on);
+        //#elif MC < 11903
+        // Held keys repeat only for who asks.
+        mc().keyboardHandler.setSendRepeatsToGui(on);
         //#endif
     }
 
@@ -611,6 +614,8 @@ public final class Mc {
     public static void stopTyping() {
         //#if MC >= 260300
         mc().textInputManager().stopTextInput();
+        //#elif MC < 11903
+        mc().keyboardHandler.setSendRepeatsToGui(false);
         //#endif
     }
 

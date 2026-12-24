@@ -24,16 +24,4 @@ final class SettingsSide {
             if (found) Page.line(String.valueOf(hits[i]), left + ModSide.WIDTH - ModsWindow.INSET - Page.width(String.valueOf(hits[i]), 20), y + high / 2, 20, Surface.QUIET);
         }
     }
-
-    /** "8 settings in 2 groups", at the right end of the bar while searching. */
-    static void count(int[] hits) {
-        int found = 0, groups = 0;
-        for (int here : hits) {
-            found += here;
-            if (here > 0) groups++;
-        }
-        if (found == 0) return;
-        String words = found + (found == 1 ? " setting in " : " settings in ") + groups + (groups == 1 ? " group" : " groups");
-        Page.line(words, ModSide.END - ModsWindow.INSET - Page.width(words, 20), ModsWindow.MIDDLE, 20, Surface.QUIET);
-    }
 }
