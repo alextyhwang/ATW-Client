@@ -19,6 +19,7 @@
 
 #include <functional>
 #include <future>
+#include <memory>
 
 #include "launch/film.h"
 
@@ -64,6 +65,7 @@ public:
     static bool isGame(quintptr window);
 
     LaunchShow(const QRect& game, const Origin& origin, const QString& gameVersion, QWidget* parent = nullptr);
+    ~LaunchShow() override;
 
     void open();
     // The starting program ended or needs the screen: get out of the way.
@@ -145,11 +147,19 @@ private:
     QTimer* timer = nullptr;
     int fadeMs = 140;
     double startSeconds = 20, wholeSeconds = 27;
-    double stood = 0, stoodAt = 0;      // the longest this window did nothing, in ms, and when
+    // Writes notes in a thread of its own, in their order: beside a build even a file of four bytes took this window up to three seconds.
+    struct Writer;
+    std::unique_ptr<Writer> writer;
+    void tell(const char* name, const QByteArray& text = {});
+    // The longest this window was held up: by what, for how many ms, and when.
+    void note(const char* what);
+    QElapsedTimer sinceNote;
+    const char* stoodIn = "";
+    double stood = 0, stoodAt = 0;
     double whole = 0, takenAt = 0;      // until the menu, last time; and the game's number when it began to tell one
     FilmPlan route;
     Film film;
-    bool tried = false, flying = false, landed = false;
+    bool tried = false, flying = false, landed = false, arrived = false;
     QElapsedTimer lastLay, lastGuess;
     qint64 gamePid = 0;
     quintptr gameWindow = 0;

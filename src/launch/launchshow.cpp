@@ -14,12 +14,15 @@
 #include <QKeyEvent>
 #include <QPainter>
 #include <QPainterPath>
-#include <QSaveFile>
 #include <QScreen>
 #include <QTimer>
 
 #include <algorithm>
 #include <cmath>
+#include <condition_variable>
+#include <deque>
+#include <mutex>
+#include <thread>
 
 #include "config/config.h"
 #include "core/versions/gameversions.h"
@@ -185,11 +188,18 @@ bool LaunchShow::has(const char* name) { return QFile::exists(file(name)); }
 
 void LaunchShow::put(const char* name, const QByteArray& text) {
     QDir().mkpath(folder());
-    QSaveFile out(file(name));
-    if (out.open(QIODevice::WriteOnly)) {
-        out.write(text);
-        out.commit();
-    }
+    // Written beside it and moved over it, so nobody reads half of one. Not with QSaveFile: that waits until the disk has it, and beside a build
+    // or a download the menu waited too.
+    const QString to = file(name), from = to + QStringLiteral(".new");
+    QFile out(from);
+    if (!out.open(QIODevice::WriteOnly) || out.write(text) != text.size())
+        return;
+    out.close();
+#ifdef Q_OS_WIN
+    MoveFileExW(LPCWSTR(from.utf16()), LPCWSTR(to.utf16()), MOVEFILE_REPLACE_EXISTING);
+#else
+    ::rename(QFile::encodeName(from).constData(), QFile::encodeName(to).constData());
+#endif
 }
 
 void LaunchShow::clear() {
@@ -457,12 +467,14 @@ void LaunchShow::leave() {
         land();
     leaving.start();
     UiSounds::endLoading();
+    note("sound");
 #ifdef Q_OS_WIN
     // Let the game have the keyboard as soon as it can be seen.
     DWORD owner = 0;
     GetWindowThreadProcessId(GetForegroundWindow(), &owner);
     if (gameWindow && owner == GetCurrentProcessId())
         SetForegroundWindow(HWND(gameWindow));
+    note("foreground");
 #else
     const qint64 front = GameWindow::activePid();
     if (gameWindow && (front == 0 || front == QCoreApplication::applicationPid()))
@@ -486,17 +498,76 @@ QRectF LaunchShow::opening(double t) const {
     return mixed(from, QRectF(game), k);
 }
 
+struct LaunchShow::Writer {
+    std::mutex lock;
+    std::condition_variable more;
+    std::deque<std::pair<QByteArray, QByteArray>> notes;
+    bool stop = false;
+    std::thread thread{[this] {
+        std::unique_lock<std::mutex> hold(lock);
+        for (;;) {
+            more.wait(hold, [this] { return stop || !notes.empty(); });
+            if (notes.empty())
+                return;
+            const auto next = std::move(notes.front());
+            notes.pop_front();
+            hold.unlock();
+            put(next.first.constData(), next.second);
+            hold.lock();
+        }
+    }};
+    // Everything told is written before it ends.
+    ~Writer() {
+        {
+            std::lock_guard<std::mutex> hold(lock);
+            stop = true;
+        }
+        more.notify_one();
+        thread.join();
+    }
+};
+
+LaunchShow::~LaunchShow() = default;
+
+void LaunchShow::tell(const char* name, const QByteArray& text) {
+    if (!writer)
+        writer = std::make_unique<Writer>();
+    std::lock_guard<std::mutex> hold(writer->lock);
+    // Only the newest number of a kind counts.
+    auto& notes = writer->notes;
+    notes.erase(std::remove_if(notes.begin(), notes.end(), [&](const auto& each) { return each.first == name; }), notes.end());
+    notes.emplace_back(name, text);
+    writer->more.notify_one();
+}
+
+void LaunchShow::note(const char* what) {
+    const double took = sinceNote.isValid() ? sinceNote.nsecsElapsed() / 1e6 : 0;
+    sinceNote.start();
+    if (took > stood) {
+        stood = took;
+        stoodIn = what;
+        stoodAt = clock.elapsed() / 1000.;
+    }
+}
+
 void LaunchShow::step() {
+    note("between steps");
     const double t = clock.elapsed();
     if (leaving.isValid()) {
         const double k = leaving.elapsed() / double(fadeMs);
         if (k >= 1) {
             timer->stop();
             hide();
-            put("gone");
+            note("hide");
+            tell("gone");
+            note("tell gone");
+            if (arrived) {      // for the next start's guess; nobody waits for it now
+                tell(seconds, QByteArray::number(startSeconds, 'f', 1));
+                tell("whole-" + gameVersion.toLatin1(), QByteArray::number(wholeSeconds, 'f', 1));
+            }
             if (tried) {
-                put("film", film.report().toUtf8() + QStringLiteral("; menu drawn at %1 s, seen from %2 s; this window stood still for %3 ms at most, at %4 s")
-                    .arg(wholeSeconds, 0, 'f', 2).arg((clock.elapsed() - leaving.elapsed()) / 1000., 0, 'f', 2).arg(stood).arg(stoodAt, 0, 'f', 2).toUtf8());
+                tell("film", film.report().toUtf8() + QStringLiteral("; menu drawn at %1 s, seen from %2 s; held up for %3 ms at most, by %4, until %5 s")
+                    .arg(wholeSeconds, 0, 'f', 2).arg((clock.elapsed() - leaving.elapsed()) / 1000., 0, 'f', 2).arg(qRound(stood)).arg(QLatin1String(stoodIn)).arg(stoodAt, 0, 'f', 2).toUtf8());
                 film.close();
             }
             emit finished();
@@ -509,6 +580,7 @@ void LaunchShow::step() {
         } else {
             setWindowOpacity((1 - k) * 254 / 255.);
         }
+        note("opacity");
     }
     const QRect next = snapped(opening(t));
     const bool moved = next != shape;
@@ -519,6 +591,7 @@ void LaunchShow::step() {
     if (lastWatch.elapsed() >= (gameWindow ? 30 : 60)) {
         lastWatch.restart();
         watch();
+        note("watch");
     }
     if (!announced && t > 320) {
         announced = true;
@@ -527,17 +600,12 @@ void LaunchShow::step() {
 
     const double passed = lastStep.isValid() ? lastStep.elapsed() : 0;
     lastStep.start();
-    if (passed > stood) {
-        stood = passed;
-        stoodAt = clock.elapsed() / 1000.;
-    }
     if (taken) {
         // Once the game counts, move smoothly towards its number.
         progress += (told - progress) * (1 - std::exp(-passed / (ready ? 70. : 140.)));
         if (ready && progress > .996 && !leaving.isValid() && (!flying || film.arrived() || clock.elapsed() / 1000. - wholeSeconds > 1)) {     // the player never waits for the film
             progress = 1;
-            put(seconds, QByteArray::number(startSeconds, 'f', 1));
-            put("whole-" + gameVersion.toLatin1(), QByteArray::number(wholeSeconds, 'f', 1));
+            arrived = true;
             if (flies())
                 world = art.home;
             update();
@@ -550,16 +618,18 @@ void LaunchShow::step() {
         progress = std::max(progress, .8 * (x < .85 ? clamp(x) : .85 + .15 * (1 - std::exp((.85 - x) / .15))));
         if (progress - written > .002) {
             written = progress;
-            put("progress", QByteArray::number(progress, 'f', 4));
+            tell("progress", QByteArray::number(progress, 'f', 4));
+            note("tell progress");
         }
     }
     if (flies()) {
         fly(t);
+        note("fly");
     } else {
         if (tried && !landed) {     // today's squares instead, also when it ends in the middle
             landed = true;
             flying = false;
-            put("film", film.report().toUtf8());
+            tell("film", film.report().toUtf8());
             film.close();
             update();
         }
@@ -653,8 +723,11 @@ void LaunchShow::land() {
     landed = true;
     if (film.arrived())
         world = art.home;
+    note("before landing");
     repaint();
+    note("repaint");
     film.hide();
+    note("film hide");
 }
 
 // A note for the squares that arrived since the last one, from where they are.
@@ -715,6 +788,7 @@ void LaunchShow::watch() {
         }
     }
 #endif
+    note("find window");
     if (!gameWindow && !taken) {
         QFile doing(file("doing"));
         QString words = doing.open(QIODevice::ReadOnly) ? QString::fromUtf8(doing.readAll()) : QString();
@@ -751,7 +825,9 @@ void LaunchShow::watch() {
     if (gameWindow && !layered && clock.elapsed() > 1700)
         follow(GameWindow::area(gameWindow));
 #endif
+    note("place");
     keepOrder();
+    note("order");
     QFile at(file("at"));
     if (at.open(QIODevice::ReadOnly)) {
         const QByteArray line = at.readAll();
