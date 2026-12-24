@@ -5,6 +5,7 @@
 #ifndef LUNAR_CLIENT_QT_MAINWINDOW_H
 #define LUNAR_CLIENT_QT_MAINWINDOW_H
 
+#include <QPointer>
 #include <QMainWindow>
 #include <QPushButton>
 #include <QTimer>
@@ -31,6 +32,7 @@ class CustomTabBar;
 class CustomTitleBar;
 class LaunchButton;
 class LaunchShow;
+class PasswordPipe;
 class SetupView;
 class VersionPanel;
 class VersionStore;
@@ -60,7 +62,7 @@ private:
     void tellVersion();
 #ifdef ATW_CONFIG_ONLY
     // atw-config starts the canonical launcher, which owns sign-in and launch.
-    bool startLauncherHandoff();
+    bool startLauncherHandoff(bool offline);
     // The first start (setupview.h), shown until a color has been saved, or only its page for importing.
     void showSetup(bool onlyImport = false);
     void leaveSetup();
@@ -114,6 +116,7 @@ private:
     LaunchShow* launchShow = nullptr;
     SetupView* setup = nullptr;      // also while it finishes something behind the launcher
     bool startsWhenSettled = false;  // LAUNCH was pressed before that
+    QPointer<PasswordPipe> passwordPipe;    // until atw-launch has read it
     bool showPending = false;        // waiting for a sign-in window to be answered
     QString doing;                   // the last words from atw-launch
 #endif

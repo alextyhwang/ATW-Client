@@ -23,10 +23,12 @@
 #include "gui/style/accent.h"
 #include "gui/style/atwtheme.h"
 #include "auth/accountstore.h"
+#include "auth/accountwork.h"
 #include "auth/msaauth.h"
 #include "auth/onlinereadiness.h"
 #include "auth/othersessions.h"
 #include "auth/passworddialog.h"
+#include "auth/passwordpipe.h"
 #include "auth/signindialog.h"
 #include "config/config.h"
 #include "core/packs/packversion.h"
@@ -545,16 +547,18 @@ int runAccountStoreSelfTest() {
     }
 
     if (AccountStore::canRememberPassword()) {
-        check(AccountStore::rememberedPassword(saved.localId).isEmpty(), "no password is remembered at first");
+        check(AccountStore::rememberedPassword().isEmpty(), "no password is remembered at first");
         check(AccountStore::rememberPassword(saved.localId, password)
-                  && AccountStore::rememberedPassword(saved.localId) == password,
+                  && AccountStore::rememberedPassword() == password,
               "remembered master password reads back");
         const QByteArray kept = readAll(AccountStore::rememberedPasswordPath());
         check(!kept.contains(password.toUtf8()) && !QByteArray::fromBase64(
                   QJsonDocument::fromJson(kept).object()["secret"].toString().toLatin1()).contains(password.toUtf8()),
               "unlock.dat holds no plain password");
-        check(AccountStore::rememberedPassword(QStringLiteral("another-account")).isEmpty(),
-              "remembered password belongs to one saved sign-in");
+        QString found, wrong = QStringLiteral("wrong password");
+        check(AccountStore::open(loaded, found) == AccountStore::LoadStatus::Ok && found == password
+                  && AccountStore::open(loaded, wrong) == AccountStore::LoadStatus::Ok && wrong == password,
+              "the remembered password opens the account, also after a wrong one");
         QJsonObject broken = QJsonDocument::fromJson(kept).object();
         QByteArray bytes = QByteArray::fromBase64(broken["secret"].toString().toLatin1());
         bytes[bytes.size() - 20] = char(bytes[bytes.size() - 20] ^ 0x5A);
@@ -563,7 +567,7 @@ int runAccountStoreSelfTest() {
         if (unlock.open(QIODevice::WriteOnly))
             unlock.write(QJsonDocument(broken).toJson());
         unlock.close();
-        check(AccountStore::rememberedPassword(saved.localId).isEmpty(), "damaged unlock.dat is ignored");
+        check(AccountStore::rememberedPassword().isEmpty(), "damaged unlock.dat is ignored");
         AccountStore::rememberPassword(saved.localId, password);
     }
 
@@ -591,7 +595,7 @@ int runAccountStoreSelfTest() {
     check(alike(), "the switch reaches the other versions");
     check(AccountStore::load(loaded, password) == AccountStore::LoadStatus::Ok && loaded.account.refreshToken == "fake-refresh-token",
           "the switched account opens with the master password");
-    check(!AccountStore::canRememberPassword() || AccountStore::rememberedPassword(saved.localId) == password,
+    check(!AccountStore::canRememberPassword() || AccountStore::rememberedPassword() == password,
           "the remembered password follows the switch");
     check(QJsonDocument::fromJson(readAll(lunarPath)).object()["activeAccountLocalId"].toString() == saved.localId
               && !AccountStore::followGame(), "the game starts with the switched account");
@@ -613,7 +617,16 @@ int runAccountStoreSelfTest() {
     AccountStore::SavedAccount renewed;
     check(AccountStore::loadOther(saved.localId, renewed, password) == AccountStore::LoadStatus::Ok, "the other account opens too");
     renewed.account.refreshToken = QStringLiteral("renewed-refresh-token");
-    check(AccountStore::saveOther(renewed, password) && names() == "AtwSecond* AtwTest", "renewing it changes nothing else");
+    check(AccountStore::renew(renewed, password) && names() == "AtwSecond* AtwTest", "renewing it changes nothing else");
+    // Somebody switched, changed the password or removed the account while the new session was on its way.
+    const QByteArray untouched = readAll(AccountStore::accountFilePath());
+    check(AccountStore::loadOther(saved.localId, renewed, password) == AccountStore::LoadStatus::Ok && renewed.account.refreshToken == "renewed-refresh-token"
+              && readAll(AccountStore::accountFilePath()) == untouched, "a renewed session goes to its own account, not to the current one");
+    check(!AccountStore::renew(renewed, QStringLiteral("wrong password")) && !AccountStore::renew(renewed, QString())
+              && AccountStore::loadOther(saved.localId, renewed, password) == AccountStore::LoadStatus::Ok, "an older password does not come back with it");
+    AccountStore::SavedAccount gone = renewed;
+    gone.localId = QStringLiteral("99999999-2222-3333-4444-555555555555");
+    check(!AccountStore::renew(gone, password) && names() == "AtwSecond* AtwTest", "a removed account does not come back with it");
     AccountStore::SavedAccount again{QString(), QStringLiteral("client-b"), saved.account};
     check(AccountStore::add(again, password) && again.localId == saved.localId && names() == "AtwTest* AtwSecond",
           "signing in again replaces the entry instead of adding one");
@@ -655,7 +668,7 @@ int runAccountStoreSelfTest() {
               && loaded.account.refreshToken == "renewed-refresh-token", "a renewed session is saved the same way");
     AccountStore::SavedAccount more{QString(), QStringLiteral("client-b"), second.account};
     check(AccountStore::add(more, QString()) && names() == "AtwSecond* AtwTest", "a second account without one");
-    check(AccountStore::loadOther(plain.localId, renewed, password) == AccountStore::LoadStatus::Ok && AccountStore::saveOther(renewed, password)
+    check(AccountStore::loadOther(plain.localId, renewed, password) == AccountStore::LoadStatus::Ok && AccountStore::renew(renewed, password)
               && AccountStore::loadOther(plain.localId, renewed, QString()) == AccountStore::LoadStatus::Ok, "the first one keeps its own protection");
     check(AccountStore::changePassword(QString(), password) && AccountStore::isPasswordProtected()
               && AccountStore::load(loaded) == AccountStore::LoadStatus::Locked && AccountStore::load(loaded, password) == AccountStore::LoadStatus::Ok
@@ -698,6 +711,11 @@ int main(int argc, char *argv[]) {
         config.modLoader = QStringLiteral("Optifine");
         config.keepMemorySame = config.useWeave = true;
         return Preparation::run(config);
+    }
+    // The launcher's window has something to do with the saved sign-in (accountwork.h).
+    if (argc > 1 && qstrcmp(argv[1], "--account-work") == 0) {
+        QCoreApplication app(argc, argv);
+        return AccountWork::serve(Config::load().msaClientId);
     }
 #ifdef Q_OS_MACOS
     // For scripts/create_mac_package.py: Java's home gets the program 1.8.9 is started with.
@@ -768,6 +786,9 @@ int main(int argc, char *argv[]) {
     parser.addOption(importOption);
 
     QCommandLineOption signInOption("sign-in", QStringLiteral("Manage Microsoft sign-in without launching the game"));
+    QCommandLineOption signInAnewOption("sign-in-anew", QStringLiteral("The same when the master password is forgotten"));
+    signInAnewOption.setFlags(QCommandLineOption::HiddenFromHelp);
+    parser.addOption(signInAnewOption);
     QCommandLineOption signOutOption("sign-out", QStringLiteral("Sign out of this ATW installation without launching the game"));
     QCommandLineOption passwordOption("master-password", QStringLiteral("Give the saved sign-in a master password, or take it away again"));
     parser.addOption(passwordOption);
@@ -788,6 +809,9 @@ int main(int argc, char *argv[]) {
         parser.addOption(option);
     }
 
+    QCommandLineOption passwordFromOption("password-from", QStringLiteral("Where the launcher's window says its master password"), QStringLiteral("name"));
+    passwordFromOption.setFlags(QCommandLineOption::HiddenFromHelp);
+    parser.addOption(passwordFromOption);
     QCommandLineOption chooseSkinOption("choose-skin", QStringLiteral("Show the system's file window for a skin and print the chosen path"));
     chooseSkinOption.setFlags(QCommandLineOption::HiddenFromHelp);
     parser.addOption(chooseSkinOption);
@@ -812,12 +836,15 @@ int main(int argc, char *argv[]) {
         AccountStore::signOut();
         return QFile::exists(AccountStore::accountFilePath()) ? 1 : 0;
     }
+    if (parser.isSet(signInAnewOption))
+        return signInAnew(config.msaClientId, nullptr) ? 0 : 1;
+    const QString known = parser.isSet(passwordFromOption) ? PasswordPipe::read(parser.value(passwordFromOption)) : QString();
     if (parser.isSet(signInOption)) {
         QWidget owner;
         const bool fromGame = parser.isSet(fromGameOption);
         if (fromGame)
             placeOverGame(owner);
-        return signInAccount(config.msaClientId, fromGame ? &owner : nullptr) ? 0 : 1;
+        return signInAccount(config.msaClientId, fromGame ? &owner : nullptr, known) ? 0 : 1;
     }
     if (parser.isSet(passwordOption))
         return changeMasterPassword(nullptr) ? 0 : 1;
@@ -889,6 +916,7 @@ int main(int argc, char *argv[]) {
     bool gameEnded = false, retried = false;
     QElapsedTimer running;
     AccountGate gate(config.msaClientId);
+    gate.setPassword(known);
     OtherSessions others(config.msaClientId);
     QStringList notes;
     bool offlineNow = false, onlyOurs = false;
@@ -1071,7 +1099,7 @@ int main(int argc, char *argv[]) {
             return startGame(true);
         // The account played last, if it was switched in the game.
         AccountStore::followGame();
-        if (!AccountGate::willAsk())
+        if (!gate.willAsk())
             startShow();
         gate.start();
     });

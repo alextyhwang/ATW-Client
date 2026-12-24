@@ -55,53 +55,55 @@ void SignInDialog::reject() {
     SetupDialog::reject();
 }
 
-bool signInAccount(const QString& clientId, QWidget* parent) {
-    // An account with a master password is followed by more under the same one.
-    QString password;
-    bool keep = false;
+// Opens the saved sign-in for this program, asking for its master password if nobody knows it. False when that was cancelled;
+// password is empty afterwards when it was forgotten.
+static bool openSaved(QString& password, bool& keep, QWidget* parent) {
     AccountStore::SavedAccount saved;
-    if (AccountStore::load(saved) == AccountStore::LoadStatus::Locked) {
-        password = AccountStore::rememberedPassword(saved.localId);
-        keep = !password.isEmpty();
-        QString notice;
-        while (AccountStore::load(saved, password) != AccountStore::LoadStatus::Ok) {
-            PasswordDialog dialog(PasswordDialog::Mode::Unlock, saved.account.name, notice, false, parent);
-            if (dialog.exec() != QDialog::Accepted)
-                return false;
-            if (dialog.choice() != PasswordDialog::Choice::Password) {
-                // Forgotten: the new sign-in gets a password of its own.
-                password.clear();
-                break;
-            }
-            password = dialog.password();
-            keep = dialog.remember();
-            notice = QStringLiteral("That password didn't unlock the saved sign-in. Try again.");
-        }
+    if (AccountStore::open(saved, password) == AccountStore::LoadStatus::Ok) {
+        keep = AccountStore::remembersPassword();
+        return true;
     }
-    SignInDialog dialog(clientId, false, QString(), parent);
-    if (!password.isEmpty())
+    if (!AccountStore::isPasswordProtected())
+        return true;
+    PasswordDialog dialog(PasswordDialog::Mode::Unlock, false, parent);
+    dialog.checkWith([](const QString& typed) {
+        AccountStore::SavedAccount account;
+        return AccountStore::load(account, typed) == AccountStore::LoadStatus::Ok;
+    });
+    if (dialog.exec() != QDialog::Accepted)
+        return false;
+    keep = dialog.remember();
+    password = dialog.choice() == PasswordDialog::Choice::Password ? dialog.password() : QString();
+    return true;
+}
+
+bool signInAccount(const QString& clientId, QWidget* parent, const QString& known, const QString& notice) {
+    // An account with a master password is followed by more under the same one. If it was forgotten, the system protects the new one.
+    QString password = known;
+    bool keep = false;
+    if (AccountStore::isPasswordProtected() && !openSaved(password, keep, parent))
+        return false;
+    SignInDialog dialog(clientId, false, notice, parent);
+    if (AccountStore::isPasswordProtected() && !password.isEmpty())
         dialog.useMasterPassword(password, keep);
     return dialog.exec() == QDialog::Accepted;
 }
 
+bool signInAnew(const QString& clientId, QWidget* parent) {
+    return SignInDialog(clientId, false, QStringLiteral("Then set a new password in the Game tab, if you want one. Your settings stay."), parent).exec() == QDialog::Accepted;
+}
+
 bool changeMasterPassword(QWidget* parent) {
-    AccountStore::SavedAccount saved;
     const bool has = AccountStore::isPasswordProtected();
-    QString before, after, notice;
+    QString before, after;
     bool keep = false;
-    if (has) {
-        before = AccountStore::load(saved) == AccountStore::LoadStatus::Locked ? AccountStore::rememberedPassword(saved.localId) : QString();
-        while (AccountStore::load(saved, before) != AccountStore::LoadStatus::Ok) {
-            PasswordDialog dialog(PasswordDialog::Mode::Unlock, saved.account.name, notice, false, parent);
-            if (dialog.exec() != QDialog::Accepted || dialog.choice() != PasswordDialog::Choice::Password)
-                return false;
-            before = dialog.password();
-            notice = QStringLiteral("That password didn't unlock the saved sign-in. Try again.");
-        }
-    } else {
-        if (AccountStore::load(saved) != AccountStore::LoadStatus::Ok)
-            return false;
-        PasswordDialog dialog(PasswordDialog::Mode::Create, saved.account.name, QString(), false, parent);
+    if (!openSaved(before, keep, parent) || (has && before.isEmpty()))
+        return false;
+    AccountStore::SavedAccount saved;
+    if (AccountStore::load(saved, before) != AccountStore::LoadStatus::Ok)
+        return false;
+    if (!has) {
+        PasswordDialog dialog(PasswordDialog::Mode::Create, false, parent);
         if (dialog.exec() != QDialog::Accepted)
             return false;
         after = dialog.password();

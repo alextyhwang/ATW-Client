@@ -31,8 +31,10 @@ private:
 };
 
 // Signs in one more account. If the saved ones have a master password, it gets the same one, which is asked for if it is not
-// remembered. True when an account was saved.
-bool signInAccount(const QString& clientId, QWidget* parent);
+// remembered; known is what this program knows of it. notice says why somebody has to sign in again. True when an account was saved.
+bool signInAccount(const QString& clientId, QWidget* parent, const QString& known = QString(), const QString& notice = QString());
+// The master password is forgotten: a new sign-in takes the place of the saved one and is protected by the system.
+bool signInAnew(const QString& clientId, QWidget* parent);
 
 // Gives the saved sign-ins a master password, which it asks for, or takes it away again. True when that was done.
 bool changeMasterPassword(QWidget* parent);

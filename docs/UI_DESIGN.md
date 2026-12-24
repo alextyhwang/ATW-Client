@@ -171,6 +171,10 @@ Master password, Microsoft sign-in and first-run setup share one look:
 lines (`setupheader.*`) is the only place with a logo, at the same place and size on every setup page and dialog.
 Build new launcher dialogs on it rather than on a plain `QDialog`.
 
+The master password is one panel (`PasswordPanel` in `src/auth/passworddialog.*`), in the dialog and on the setup's sign-in page: head and name, one field with
+Show, one line below it for a wrong password, Caps Lock or a hint, then "Remember on this PC". The line always has its room, so nothing moves. A new password is
+typed once and shows as letters.
+
 `crashdialog.*` ("Minecraft stopped") is one of them: one sentence, the mod with its 48 px picture, name and file, one line
 of what to do. The way on is the blue button at the right; Copy report is quiet at the left. "Start with ATW's mods only" is too long for
 the footer and has a row of its own below the line that recommends it. Words and causes: [CRASH_HELP.md](CRASH_HELP.md).

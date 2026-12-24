@@ -29,6 +29,8 @@
 
 #include <algorithm>
 
+#include "auth/accountsession.h"
+#include "auth/passworddialog.h"
 #include "auth/signinpanel.h"
 #include "config/config.h"
 #include "core/onboard/programicons.h"
@@ -55,6 +57,7 @@ using namespace AtwTheme;
 
 namespace {
 constexpr int kFadeMs = 160;
+constexpr int kRenewMs = 6000;      // how long the page waits for a new token once the password was right
 constexpr int kOwnShown = 40;       // of the player's own packs; the Packs tab has them all
 
 QPushButton* button(const QString& text, bool primary) {
@@ -303,7 +306,7 @@ QVector<SetupView::Page> SetupView::plan() const {
     if (GameVersions::all().size() > 1)
         all << Versions;
     // The one long errand, to the browser and back, while everything that was chosen is on its way.
-    if (!account->isSignedIn() || current == SignIn)
+    if (wantsSignIn() || current == SignIn)
         all << SignIn;
     if (account->isSignedIn())
         all << Skin;
@@ -342,9 +345,10 @@ void SetupView::show(Page page) {
         fillTakeover();
         break;
     case SignIn:
-        tell(QStringLiteral("Sign in to play online"), QStringLiteral("Use the Microsoft account that owns Minecraft. You do this once."), QStringLiteral("Later"), {});
         if (signIn && signIn->state() == SignInPanel::State::Done)
             signIn->cancel();
+        another = false;
+        fillSignIn();
         break;
     case Versions:
         tell(QStringLiteral("What do you want to play?"), QStringLiteral("They download while you go on. You can get more at any time."), {}, on);
@@ -361,12 +365,12 @@ void SetupView::show(Page page) {
     default: break;
     }
     pages->setCurrentWidget(sheets[page]);
-    if (page == SignIn)
-        buyRow->show();
     // Enter goes on from everywhere: it presses the blue button.
     QPushButton* main = page == Takeover && !choosing ? bring : nextButton;
     if (page != SignIn)
         main->setFocus(Qt::OtherFocusReason);
+    else if (unlocks())
+        welcome->setFocus(Qt::OtherFocusReason);
     else if (signIn)
         signIn->setFocus(Qt::OtherFocusReason);
 }
@@ -402,6 +406,7 @@ void SetupView::next() {
         return;
     case Takeover: return takeOver();
     case Versions: takeVersions(); break;
+    case SignIn: return welcome->submit();
     case Packs: takePacks(); break;
     default: break;
     }
@@ -644,7 +649,71 @@ void SetupView::takeOver() {
 // ---- 4: sign-in ----
 
 void SetupView::buildSignIn() {
-    QVBoxLayout* content = sheet(SignIn);
+    QVBoxLayout* page = sheet(SignIn);
+    // Somebody brought the saved sign-in along from another computer: its password takes the place of the trip to Microsoft.
+    welcomeBox = new QWidget();
+    QVBoxLayout* back = new QVBoxLayout(welcomeBox);
+    back->setContentsMargins(0, 0, 0, 0);
+    welcome = new PasswordPanel(PasswordPanel::Mode::Unlock);
+    QPushButton* other = button(QStringLiteral("Use another account"), false);
+    other->setObjectName(QStringLiteral("quiet"));
+    other->setToolTip(QStringLiteral("Also when you forgot the password"));
+    back->addStretch(2);
+    back->addWidget(welcome);
+    back->addSpacing(14);
+    back->addWidget(other, 0, Qt::AlignHCenter);
+    back->addStretch(3);
+    page->addWidget(welcomeBox, 1);
+    AccountSession* session = account->session();
+    connect(welcome, &PasswordPanel::submitted, session, &AccountSession::unlock);
+    connect(welcome, &PasswordPanel::waitingChanged, this, [this](bool waits) {
+        nextButton->setEnabled(!waits);
+        if (current == SignIn && unlocks())
+            nextButton->setText(waits ? QStringLiteral("One moment") : QStringLiteral("Unlock"));
+    });
+    connect(other, &QPushButton::clicked, this, [this]() {
+        another = true;
+        fillSignIn();
+        if (signIn)
+            signIn->setFocus(Qt::OtherFocusReason);
+    });
+    auto goOn = [this, session]() {
+        welcome->clear();
+        if (session->last().kept == AccountWork::Kept::No)
+            emit message(PasswordPanel::notKept(), false);
+        if (current == SignIn && !wantsSignIn())
+            go(1);
+    };
+    connect(session, &AccountSession::changed, this, [this, session, goOn]() {
+        const AccountWork::Answer now = session->last();
+        const bool typed = welcome->waits();
+        if (now.status == AccountSession::Status::WrongPassword && typed)
+            return welcome->wrong();
+        if (now.opened() && typed && !now.last()) {
+            // Microsoft may want to see the player again, which belongs on this page. Not worth more than a few seconds.
+            QTimer::singleShot(kRenewMs, welcome, [this, session, goOn]() {
+                if (welcome->waits() && session->last().opened())
+                    goOn();
+            });
+            return;
+        }
+        if (now.opened() && typed) {
+            goOn();
+        } else if (typed && now.status != AccountSession::Status::Locked) {
+            welcome->problem(QStringLiteral("Your sign-in could not be opened. ") + now.why);
+        }
+        if (now.status == AccountSession::Status::Ready && skin)
+            skin->prepare();
+        // The password was right, but Microsoft wants to see the player again.
+        if (current == SignIn && (!signIn || signIn->state() == SignInPanel::State::Idle))
+            fillSignIn();
+    });
+
+    microsoft = new QWidget();
+    QVBoxLayout* content = new QVBoxLayout(microsoft);
+    content->setContentsMargins(0, 0, 0, 0);
+    content->setSpacing(6);
+    page->addWidget(microsoft, 1);
     content->addStretch(2);
 #ifdef Q_OS_MACOS
     // The Keychain belongs to atw-launch, which shows the same steps in a window of its own.
@@ -652,9 +721,9 @@ void SetupView::buildSignIn() {
     start->setProperty("tall", true);
     start->setMinimumWidth(320);
     content->addWidget(start, 0, Qt::AlignHCenter);
-    connect(start, &QPushButton::clicked, account, &AccountPlate::promptSignInIfSignedOut);
-    connect(account, &AccountPlate::refreshed, this, [this]() {
-        if (current == SignIn && account->isSignedIn())
+    connect(start, &QPushButton::clicked, account, &AccountPlate::signIn);
+    connect(account, &AccountPlate::accountChanged, this, [this]() {
+        if (current == SignIn && account->isSignedIn() && !wantsSignIn())
             go(1);
     });
 #else
@@ -692,6 +761,51 @@ void SetupView::buildSignIn() {
     row->addWidget(buy);
     content->addWidget(buyRow);
     content->addSpacing(6);
+    // It may also be copied into the folder while this page waits.
+    connect(account, &AccountPlate::accountChanged, this, [this, session]() {
+        welcome->showAccount();
+        if (current == SignIn && unlocks()) {
+            session->open();
+            fillSignIn();
+            welcome->setFocus(Qt::OtherFocusReason);
+        }
+    });
+    // Whether the saved one opens here, while the player still picks a color.
+    if (account->isSignedIn())
+        session->open();
+}
+
+// The password alone is missing.
+bool SetupView::unlocks() const {
+    return !another && account->isSignedIn() && account->session()->needsPassword();
+}
+
+bool SetupView::wantsSignIn() const {
+    if (!account->isSignedIn() || account->session()->needsPassword())
+        return true;
+    const AccountSession* session = account->session();
+    return session->known() && (session->status() == AccountSession::Status::Foreign || session->status() == AccountSession::Status::Expired);
+}
+
+void SetupView::fillSignIn() {
+    const bool back = unlocks();
+    welcomeBox->setVisible(back);
+    microsoft->setVisible(!back);
+    if (back)
+        return tell(PasswordPanel::title(PasswordPanel::Mode::Unlock), PasswordPanel::body(PasswordPanel::Mode::Unlock), QStringLiteral("Later"),
+                    welcome->waits() ? QStringLiteral("One moment") : QStringLiteral("Unlock"));
+    const AccountSession* session = account->session();
+    const bool expired = session->known() && session->status() == AccountSession::Status::Expired, foreign = session->known() && session->status() == AccountSession::Status::Foreign;
+    // The new sign-in keeps the password the player just typed.
+    if (signIn && expired && !session->password().isEmpty())
+        signIn->useMasterPassword(session->password(), AccountStore::remembersPassword());
+    const bool idle = !signIn || signIn->state() == SignInPanel::State::Idle;
+    tell(expired || foreign ? QStringLiteral("Sign in once more") : QStringLiteral("Sign in to play online"),
+         expired ? QStringLiteral("Your sign-in has run out. That happens when it isn't used for a while.")
+         : foreign ? QStringLiteral("Your sign-in only opens on the computer it was made on.")
+                   : QStringLiteral("Use the Microsoft account that owns Minecraft. You do this once."), QStringLiteral("Later"), {});
+    if (idle)
+        buyRow->show();
 }
 
 // ---- 3: versions ----
@@ -848,10 +962,11 @@ void SetupView::tellDownloads() {
 
 void SetupView::buildSkin() {
     QVBoxLayout* content = sheet(Skin);
-    skin = new SkinPage(config);
+    skin = new SkinPage(config, account->session());
     content->addWidget(skin, 1);
     connect(skin, &SkinPage::wornSeen, account->faceStore(), &FaceStore::learn);
     connect(skin, &SkinPage::signInRequested, account, &AccountPlate::signIn);
+    connect(skin, &SkinPage::unlockRequested, account, [this]() { account->unlock(); });
     connect(account, &AccountPlate::accountChanged, skin, [this]() {
         skin->accountChanged();
         // The page is next: the player should stand there already when it opens.

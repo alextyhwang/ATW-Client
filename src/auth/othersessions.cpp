@@ -40,7 +40,7 @@ void OtherSessions::next() {
     connect(auth, &MsaAuth::succeeded, this, [this, auth, saved, tellGame](const MinecraftAccount& account) mutable {
         auth->deleteLater();
         saved.account = account;
-        AccountStore::saveOther(saved, password);
+        AccountStore::renew(saved, password);
         tellGame(saved);
         next();
     });

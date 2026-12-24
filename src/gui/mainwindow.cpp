@@ -31,8 +31,10 @@
 #include "pages/packspage.h"
 #include "launch/launcher.h"
 #include "launch/launchshow.h"
+#include "auth/accountsession.h"
 #include "launch/preparation.h"
 #include "auth/accountstore.h"
+#include "auth/passwordpipe.h"
 #include "buildconfig.h"
 #include "config/accentsetting.h"
 #include "core/versions/gameversions.h"
@@ -190,7 +192,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
         new GamePage(config),
         new ModsPage(config),
         new PacksPage(config),
-        skinPage = new SkinPage(config)
+        skinPage = new SkinPage(config, account->session())
     };
     for (ConfigurationPage* page : pages) {
         tabBar->addTab(page->title());
@@ -198,6 +200,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
     }
     connect(tabBar, &QTabBar::currentChanged, pageStack, &QStackedWidget::setCurrentIndex);
     connect(skinPage, &SkinPage::signInRequested, account, &AccountPlate::signIn);
+    connect(skinPage, &SkinPage::unlockRequested, account, [this]() { account->unlock(); });
     connect(skinPage, &SkinPage::wornSeen, account->faceStore(), &FaceStore::learn);
     connect(account, &AccountPlate::accountChanged, skinPage, &SkinPage::accountChanged);
 
@@ -291,10 +294,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
     auto tellProtection = [this, game]() { game->showProtection(account->isSignedIn(), AccountStore::isPasswordProtected()); };
     connect(account, &AccountPlate::refreshed, this, tellProtection);
     tellProtection();
-    connect(game, &GamePage::passwordRequested, this, [this, tellProtection]() {
-        account->changePassword();
-        tellProtection();
-    });
+    connect(game, &GamePage::passwordRequested, account, &AccountPlate::setPassword);
+    connect(game, &GamePage::passwordDropped, account, &AccountPlate::dropPassword);
     connect(game, &GamePage::importRequested, this, [this]() {
         if (handoffPid)
             return showStatus(QStringLiteral("Close the game first."));
@@ -332,6 +333,8 @@ MainWindow::~MainWindow() {
 #ifdef ATW_CONFIG_ONLY
     // The handed-off launcher keeps running; only drop our observation handle.
     endHandoffTracking();
+    if (passwordPipe)
+        passwordPipe->disconnect(this);
 #endif
 }
 
@@ -473,10 +476,24 @@ void MainWindow::launchOrEndProcess() {
         return;
     }
     showVersions(false);
-    if (!startLauncherHandoff())
+    // Asked here, so that the skin page has the account too, and atw-launch does not ask again.
+    bool offline = false;
+    if (account->session()->needsPassword()) {
+        const AccountPlate::Unlocked answer = account->unlock(true);
+        if (answer == AccountPlate::Unlocked::No)
+            return;
+        offline = answer == AccountPlate::Unlocked::Offline;
+    }
+    if (!startLauncherHandoff(offline))
         return;
     if (config.closeOnLaunch && !launchShow && !showPending) {
-        close();
+        // Not before atw-launch has the password.
+        if (passwordPipe) {
+            connect(passwordPipe, &QObject::destroyed, this, &QWidget::close);
+            hide();
+        } else {
+            close();
+        }
         return;
     }
     launchButton->setMode(LaunchButton::Mode::Busy);
@@ -556,7 +573,7 @@ void MainWindow::setupSettled() {
     setup = nullptr;
 }
 
-bool MainWindow::startLauncherHandoff() {
+bool MainWindow::startLauncherHandoff(bool offline) {
     const QString root = FS::getPackageRoot();
     const QFileInfo launcher(FS::program(QStringLiteral("atw-launch")));
     if (!launcher.isFile() || !launcher.isExecutable()) {
@@ -576,12 +593,21 @@ bool MainWindow::startLauncherHandoff() {
                   << QStringLiteral("--launcher-window") << QString::number(quintptr(winId()));
         // Without a saved password, or with a mod gone, a window opens first; the show waits for it.
         AccountStore::SavedAccount saved;
-        const AccountStore::LoadStatus status = AccountStore::load(saved);
-        showPending = (status == AccountStore::LoadStatus::Locked ? !AccountStore::remembersPassword(saved.localId)
+        const AccountStore::LoadStatus status = offline ? AccountStore::LoadStatus::Ok : AccountStore::load(saved);
+        showPending = (status == AccountStore::LoadStatus::Locked ? account->session()->needsPassword()
                        : status != AccountStore::LoadStatus::Ok && !AccountStore::hasUsableLunarAccount())
             || (version.classic() && !Atw::Core::WeaveMods::missing(Atw::Core::WeaveMods::list()).isEmpty());
     }
-    if (!QProcess::startDetached(launcher.absoluteFilePath(), arguments, root, &pid) || pid <= 0) {
+    if (offline)
+        arguments << QStringLiteral("--offline");
+    else if (!account->session()->password().isEmpty()) {
+        passwordPipe = new PasswordPipe(account->session()->password(), this);
+        arguments << QStringLiteral("--password-from") << passwordPipe->name();
+    }
+    const bool started = QProcess::startDetached(launcher.absoluteFilePath(), arguments, root, &pid) && pid > 0;
+    if (passwordPipe)
+        passwordPipe->answer(pid);
+    if (!started) {
         showPending = false;
         showStatus(QStringLiteral("Could not start atw-launch."), true, 10000);
         return false;
@@ -633,6 +659,8 @@ void MainWindow::pollHandoff() {
     // atw-launch may have signed in or out; show the current account.
     account->setPlaying(false);
     account->refresh();
+    if (account->session()->status() == AccountSession::Status::Locked)
+        account->session()->open();
 }
 
 QRect MainWindow::globalFrame() const {

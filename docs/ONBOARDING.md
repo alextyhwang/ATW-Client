@@ -8,7 +8,7 @@ parts in `setupcards.*` and `setupheader.*`. The work behind them is in `src/cor
 | Color | always | |
 | Play as you are used to | when a game or Lunar profiles are found | logos, one line of what comes over, one button; "Choose" has the switches |
 | Versions | when the package has more than 1.8.9 | the version played last is checked, for a new player 1.8.9 and the newest |
-| Sign in | while nobody is signed in | `src/auth/signinpanel.*`, the same as in the launcher's sign-in window |
+| Sign in | while nobody is signed in, or the saved sign-in does not open here | `src/auth/signinpanel.*`, the same as in the launcher's sign-in window. For somebody who brought a `config/account.dat` with a master password along: "Welcome back" with the password (`PasswordPanel` in `src/auth/passworddialog.*`), and "Use another account" below it |
 | Skin | after a sign-in | skins and capes, the same as the Skin tab |
 | Packs | when there are own ones, or Modrinth answers | what is in use is checked |
 
@@ -86,10 +86,18 @@ file for 1.8.9 with pack format 1.
 
 `SignInPanel` goes Idle, Preparing, Waiting (browser open, code copied), Finishing, Done, or Failed with a way on for each reason (`MsaAuth::Problem`). A lost connection while the
 person is in the browser only means to ask again. Leaving the page or closing the window ends it, and nothing is saved afterwards. How the sign-in is
-kept: [PORTABLE.md](PORTABLE.md).
+kept, and who asks for the master password: [PORTABLE.md](PORTABLE.md).
+
+The setup opens the saved sign-in as soon as it starts, so by this page it knows whether it is locked, was sealed on another computer, or has run out. After
+the right password the page waits up to six seconds for a new Minecraft token: if Microsoft wants to see the player again, that belongs here, and the new
+sign-in keeps the password.
 
 ## Tests
 
 `-DATW_TESTS=ON` builds `onboard_test` (`options find import worlds shop`), and lets the programs of that build take a made-up home folder (`ATW_TEST_HOME`), Microsoft
 (`ATW_SIGNIN_TEST=http://127.0.0.1:PORT`) and Modrinth (`ATW_PACKS_TEST`). Do not make packages from such a build. A made-up home may have `icons/minecraft.png`,
 `lunar.png` and `badlion.png`. `ATW_LOOK_TEST` ([UI_DESIGN.md](UI_DESIGN.md)) stands in for the skin service. `atw-launch --account-store-selftest` checks the account store in an empty package.
+`accounts_test` (`old store session gate dialog pipe`) covers the master password: files of 1.0.0, wrong and right ones, a computer that cannot keep it, a run-out sign-in, no
+internet, switching while a token is on its way, two programs at once, `atw-launch`'s own check with its real dialogs. It copies itself into a temporary package folder first.
+In such a build `ATW_SIGNIN_TEST` together with `ATW_LOOK_TEST` makes the Skin tab use the saved (made-up) sign-in instead of the fixed made-up token, and
+`ATW_ACCOUNT_HELPER=1` makes the launcher's window use `atw-launch --account-work` as on the Mac.
