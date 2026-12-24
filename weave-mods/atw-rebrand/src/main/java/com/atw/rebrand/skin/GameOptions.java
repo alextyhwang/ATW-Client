@@ -151,8 +151,8 @@ final class GameOptions {
     }
 
     private static GameRow row(Options option) {
-        GameRow row = option.getEnumFloat() ? new Slider(option) : option.getEnumBoolean() ? new Flag(option)
-                : option == Options.GUI_SCALE ? new Scale(option) : option.name().equals("FULLSCREEN_MODE") ? new Resolution(option) : cycle(option) == null && OPTIFINE.containsKey(option.name()) ? new Mark(option) : new Choice(option);
+        GameRow row = option.name().equals("FULLSCREEN_MODE") ? new Resolution(option) : option.getEnumFloat() ? new Slider(option) : option.getEnumBoolean() ? new Flag(option)
+                : option == Options.GUI_SCALE ? new Scale(option) : cycle(option) == null && OPTIFINE.containsKey(option.name()) ? new Mark(option) : new Choice(option);
         return row.says(explained(option));
     }
 
@@ -368,7 +368,10 @@ final class GameOptions {
             values = cycle(option);
         }
 
-        @Override String value() { return shown(option); }
+        @Override String value() {
+            // OptiFine shows a part of the way to the end of what you see.
+            return option.name().equals("FOG_START") ? number(OPTIFINE.get("FOG_START")[1]) * 10 + "%" : shown(option);
+        }
 
         @Override void step(int by) {
             // Minecraft adds the number and starts again after the last value.
