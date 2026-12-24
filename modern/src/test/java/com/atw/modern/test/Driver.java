@@ -358,6 +358,9 @@ public final class Driver implements Runnable {
             case "up": Pages.up(); break;
             case "find": say("find " + Pages.scrollTo(with)); break;
             case "show": say("show " + Pages.show(with)); break;
+            case "settings": say("settings " + Pages.settings()); break;
+            case "group": Pages.group(with); break;
+            case "set": say("set " + Pages.set(with)); break;
             case "setting": say("setting " + Pages.setting(with)); break;
             case "default": Pages.reset(with); break;
             case "use": say("use " + with + " " + Pages.use(with)); break;
@@ -386,7 +389,7 @@ public final class Driver implements Runnable {
                 // Design pixels from the middle of the window, then through the real click path.
                 String[] w = with.split(" ");
                 double s = Math.min(com.atw.modern.old.Display.getWidth() / 1440.0, com.atw.modern.old.Display.getHeight() / 810.0) * (w.length > 2 ? Double.parseDouble(w[2]) : 1), g = com.atw.modern.game.Canvas.scale();
-                double x = (com.atw.modern.old.Display.getWidth() / 2.0 + (Double.parseDouble(w[0]) - 720) * s) / g, y = (com.atw.modern.old.Display.getHeight() / 2.0 + (Double.parseDouble(w[1]) - 405) * s) / g;
+                double x = (com.atw.modern.old.Display.getWidth() / 2.0 + (Double.parseDouble(w[0]) - 720) * s) / g, y = (com.atw.modern.old.Display.getHeight() / 2.0 + (Double.parseDouble(w[1]) + Pages.down() - 405) * s) / g;
                 say("tap " + ((AtwScreen) Mc.screen()).click(x, y, com.atw.modern.game.Keys.mouseToGame(0)));
                 com.atw.modern.old.Mouse.left = false;
                 break;
@@ -640,7 +643,7 @@ public final class Driver implements Runnable {
                 : what.equals("inventory") ? new net.minecraft.client.gui.screens.inventory.InventoryScreen(Mc.mc().player)
                 : what.equals("safety") ? new net.minecraft.client.gui.screens.multiplayer.SafetyScreen(from)
                 : what.equals("confirm") ? new net.minecraft.client.gui.screens.ConfirmScreen(yes -> Mc.open(from), Mc.words("Delete this world?"), Mc.words("It will be gone for a long time."))
-                : com.atw.rebrand.skin.MainMenu.options(from));
+                : com.atw.modern.game.GamePages.options(from));
     }
 
     private static boolean press(String label) {

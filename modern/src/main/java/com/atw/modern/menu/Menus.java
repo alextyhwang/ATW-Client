@@ -1,6 +1,7 @@
 package com.atw.modern.menu;
 
 import com.atw.modern.Atw;
+import com.atw.modern.game.Canvas;
 import com.atw.modern.game.Mc;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
@@ -11,7 +12,6 @@ import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.packs.PackSelectionScreen;
 import com.atw.rebrand.skin.MainMenu;
 import com.atw.rebrand.skin.ModsWindow;
-import com.atw.rebrand.skin.PauseMenu;
 
 /** Puts our menus in the place of Minecraft's and Lunar's. */
 public final class Menus {
@@ -65,14 +65,22 @@ public final class Menus {
             ModsWindow.openPacks(Mc.screen());
             return Mc.screen();
         }
-        if (screen instanceof PauseScreen && screen != original && Mc.mc().level != null && screen.getTitle().getString().equals(net.minecraft.client.resources.language.I18n.get("menu.game"))) return new PauseMenu(screen);
+        if (screen instanceof PauseScreen && screen != original && Mc.mc().level != null && screen.getTitle().getString().equals(net.minecraft.client.resources.language.I18n.get("menu.game"))) return ModsWindow.paused();
         return screen;
     }
 
-    /** Minecraft's own pause menu, for the rare case that ours cannot leave a world itself. */
-    public static void showOriginal(Screen screen) {
-        original = screen;
-        Mc.open(screen);
+    /** Presses the last button of Minecraft's game menu, because leaving a world is its work. It shows only if that button cannot be found. */
+    public static void leaveWorld() {
+        Screen menu = new PauseScreen(true);
+        // Its buttons exist once it knows the size of the window.
+        //#if MC >= 12111
+        menu.init(Canvas.width(), Canvas.height());
+        //#else
+        menu.init(Mc.mc(), Canvas.width(), Canvas.height());
+        //#endif
+        if (press(menu, "menu.returnToMenu", "menu.disconnect")) return;
+        original = menu;
+        Mc.open(menu);
     }
 
     public static void tick() {

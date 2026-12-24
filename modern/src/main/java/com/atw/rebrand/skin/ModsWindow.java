@@ -1,17 +1,22 @@
 package com.atw.rebrand.skin;
 
+import com.atw.modern.game.GamePages;
+import com.atw.modern.game.HostWorld;
 import com.atw.modern.game.Mc;
 import com.atw.modern.link.Bridge;
 import com.atw.modern.link.LunarMods;
 import com.atw.modern.menu.AtwScreen;
+import com.atw.modern.menu.Menus;
 import com.atw.modern.old.Keyboard;
 import com.atw.modern.old.Minecraft;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.client.gui.screens.Screen;
 
 /**
  * The design's window with its six tabs, for everything there is to set up. Packs, Shaders and Skin are the
- * very pages of 1.8.9; Mods and Settings show Lunar's next to ours. Profiles and the places of
- * things on screen are left to Lunar's own editor.
+ * very pages of 1.8.9; Mods and Settings show Lunar's and Minecraft's next to ours. Profiles and the places of
+ * things on screen are left to Lunar's own editor. In a world it is the game menu too, with {@link MenuRow} below it.
  */
 public final class ModsWindow extends AtwScreen {
     static final float LEFT = 193, WIDTH = 1054, TOP = 170, END = 713,
@@ -29,7 +34,12 @@ public final class ModsWindow extends AtwScreen {
     /** Typing searches right away here, without a click on the field, so letters are wanted as long as the window is open. */
     @Override protected void init() { Mc.typing(this, true); }
 
-    static void open(Screen parent, int tab) {
+    static void open(Screen parent, int tab) { Mc.open(make(parent, tab)); }
+
+    /** In place of Minecraft's game menu. */
+    public static Screen paused() { return make(null, MODS); }
+
+    private static ModsWindow make(Screen parent, int tab) {
         Minecraft.getMinecraft().refreshSettings();
         ModsPage.reset();
         SettingsPage.reset();
@@ -37,7 +47,7 @@ public final class ModsWindow extends AtwScreen {
         ShadersPage.reset();
         LookPage.reset();
         LunarMods.forget();
-        Mc.open(new ModsWindow(parent, tab));
+        return new ModsWindow(parent, tab);
     }
 
     public static void openMods(Screen parent) { open(parent, MODS); }
@@ -49,7 +59,7 @@ public final class ModsWindow extends AtwScreen {
     /** The shared Packs page asks this from Minecraft's options on 1.8.9; {@link com.atw.modern.menu.Menus} does it here. */
     static boolean openPacks() { return false; }
 
-    @Override protected boolean press(int button) { return Press.at(button); }
+    @Override protected boolean press(int button) { return tab == SETTINGS && OptionRows.mouse(button) || Press.at(button); }
 
     @Override protected void wheel(int amount) {
         if (tab == PACKS) PacksPage.wheel(amount);
@@ -80,13 +90,22 @@ public final class ModsWindow extends AtwScreen {
         super.close();
     }
 
+    /** Also when one of Minecraft's pages opens over it. */
+    @Override public void removed() {
+        SettingsPage.leave();
+        super.removed();
+    }
+
     @Override protected void paint() {
         Paint.open();
         try {
             Page.begin(this);
             if (tab == SHADERS && ShadersPage.full()) { ShadersPage.draw(); return; }
             Backdrop.window();
+            boolean playing = Mc.mc().level != null;
+            if (playing) MenuRow.makeRoom();
             frame();
+            if (playing) row();
             if (tab == PACKS) PacksPage.draw();
             else if (tab == SHADERS) ShadersPage.draw();
             else if (tab == SKIN) LookPage.draw();
@@ -114,10 +133,34 @@ public final class ModsWindow extends AtwScreen {
         Surface.iconButton(Icon.X, Paint.x(1204), Paint.y(101.5f), 43 * s, 43 * s, 20, Icon.X, over);
     }
 
+    private void row() {
+        boolean alone = HostWorld.owner();
+        List<String> names = new ArrayList<>(List.of(MenuRow.BACK, MenuRow.ADVANCEMENTS, MenuRow.STATISTICS, alone ? MenuRow.LEAVE : MenuRow.DISCONNECT));
+        if (alone) names.add(1, MenuRow.HOST);
+        MenuRow.draw(names, index -> {
+            Sounds.play("click");
+            switch (names.get(index)) {
+                case MenuRow.BACK -> Mc.open(null);
+                case MenuRow.HOST -> {
+                    if (tab != SETTINGS) show(SETTINGS);
+                    SettingsPage.choose(SettingsSide.WORLD);
+                }
+                case MenuRow.ADVANCEMENTS -> GamePages.advancements();
+                case MenuRow.STATISTICS -> GamePages.statistics();
+                default -> Menus.leaveWorld();
+            }
+        });
+    }
+
     private void choose(int next) {
         Sounds.play("click");
         if (next == PROFILES) { PacksPage.leave(); Bridge.openLunar(); return; }
+        show(next);
+    }
+
+    private void show(int next) {
         if (next != PACKS) PacksPage.leave();
+        if (next != SETTINGS) SettingsPage.leave();
         OptionRows.close();
         tab = next;
     }

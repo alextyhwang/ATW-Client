@@ -17,7 +17,14 @@ final class Pages {
     /** Design pixels, as in the pages, to the game's interface units. */
     static double[] at(double x, double y, double notch) {
         double s = Math.min(Display.getWidth() / 1440.0, Display.getHeight() / 810.0) * notch, g = com.atw.modern.game.Canvas.scale();
-        return new double[] {(Display.getWidth() / 2.0 + (x - 720) * s) / g, (Display.getHeight() / 2.0 + (y - 405) * s) / g};
+        return new double[] {(Display.getWidth() / 2.0 + (x - 720) * s) / g, (Display.getHeight() / 2.0 + (y + down() - 405) * s) / g};
+    }
+
+    /** The window moves up a little in a world, and what is on it with it. */
+    static double down() {
+        if (Mc.mc().level == null || !Mc.screen().getClass().getSimpleName().equals("ModsWindow")) return 0;
+        try { return (Float) field(Class.forName("com.atw.rebrand.skin.Paint"), null, "down"); }
+        catch (Exception changed) { throw new IllegalStateException(changed); }
     }
 
     static void point(double x, double y, double notch) {
@@ -100,7 +107,7 @@ final class Pages {
         double far = w.length > 1 ? Double.parseDouble(w[1]) : 0.8;
         switch (w[0]) {
             case "SWITCH": return down(1000, top + 34, 1);
-            case "SLIDER": return down(760 + 467 * far, top + 38, 1);
+            case "SLIDER": return down(960 + 267 * far, top + 38, 1);
             case "COLOR": return down(600, top + 34, 1);
             case "HUE": return down(430 + 797 * far, top + 69 + 22, 1);
             case "STRENGTH": return down(430 + 797 * far, top + 69 + 60, 1);
@@ -164,6 +171,44 @@ final class Pages {
             if (!(Boolean) field(about.getClass(), about, "ours")) out.append(" | ").append(field(card.getClass(), card, "id")).append(" = ").append(field(card.getClass(), card, "name")).append(": ").append(field(about.getClass(), about, "line"));
         }
         return "cards=" + all + " without words:" + out;
+    }
+
+    private static final String SETTINGS = "com.atw.rebrand.skin.SettingsPage";
+
+    /** How many settings each group has, and the options of Minecraft that have none. */
+    static String settings() throws Exception {
+        Class<?> page = Class.forName(SETTINGS);
+        StringBuilder out = new StringBuilder();
+        for (Object group : (List<?>) call(page, null, "groups", new Class<?>[0])) out.append(group).append(' ').append(((List<?>) call(page, null, "of", new Class<?>[] {String.class}, group)).size()).append(", ");
+        out.append("without a group:");
+        for (Object lost : (List<?>) call(page, null, "lost", new Class<?>[0])) out.append(' ').append(((com.atw.modern.game.Setting) lost).id);
+        return out.toString();
+    }
+
+    static void group(String name) throws Exception { call(Class.forName(SETTINGS), null, "choose", new Class<?>[] {String.class}, name); }
+
+    /** set ID flip, step N, slide 0.5, reset, press or write WORDS; without that it only answers. ID is a part of the setting's id, or all of it with = in front. */
+    static String set(String words) throws Exception {
+        String[] w = words.split(" ", 3);
+        Class<?> page = Class.forName(SETTINGS), line = Class.forName("com.atw.rebrand.skin.OptionRows$Row");
+        StringBuilder out = new StringBuilder();
+        for (Object group : (List<?>) call(page, null, "groups", new Class<?>[0])) for (Object row : (List<?>) call(page, null, "of", new Class<?>[] {String.class}, group)) {
+            var setting = (com.atw.modern.game.Setting) field(line, row, "setting");
+            if (setting == null || !(w[0].startsWith("=") ? setting.id.equals(w[0].substring(1)) : setting.id.contains(w[0]))) continue;
+            if (w.length > 1) switch (w[1]) {
+                case "flip": setting.flip(); break;
+                case "step": setting.step(Integer.parseInt(w[2])); break;
+                case "slide": setting.slide(Double.parseDouble(w[2]), true); break;
+                case "reset": setting.reset(); break;
+                case "press": setting.press(); break;
+                case "write": setting.write(w.length > 2 ? w[2] : ""); break;
+                default: return "unknown " + w[1];
+            }
+            String state = setting.kind == com.atw.modern.game.Setting.Kind.SWITCH || setting.kind == com.atw.modern.game.Setting.Kind.PICK ? String.valueOf(setting.on()) : setting.value();
+            out.append(" | ").append(setting.id).append(" \"").append(setting.name).append("\" ").append(setting.kind).append(" = ").append(state).append(setting.plain() ? "" : " changed").append(setting.usable() ? "" : " off").append(setting.note().isEmpty() ? "" : " (" + setting.note() + ")");
+            if (w.length > 1 || w[0].startsWith("=")) return String.valueOf(group) + out;
+        }
+        return out.toString();
     }
 
     static String list() {
