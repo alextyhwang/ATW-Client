@@ -339,6 +339,7 @@ public final class Driver implements Runnable {
                         break;
                     }
                     case "on": case "off": c.minimap = with.equals("on"); break;
+                    case "rooms": case "surface": c.mapRooms = with.equals("rooms"); break;
                     case "left": case "right": c.mapLeft = with.equals("left"); break;
                     case "round": case "square": c.mapRound = with.equals("round"); break;
                     default: Atw.minimap.zoom(with);
