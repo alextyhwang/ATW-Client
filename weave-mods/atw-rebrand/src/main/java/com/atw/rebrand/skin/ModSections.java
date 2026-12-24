@@ -12,6 +12,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * The Mods page's list in the parts its bar names, one below the other. The bar marks the part at the top of the page, and a click on a
@@ -101,6 +102,19 @@ final class ModSections<T> {
             wanted = null;
         }
         scroll.measure(content, ModsWindow.VIEW);
+    }
+
+    /** Puts one card into a slot among those of its part, which keep the places in the list that they had together. All others stay. */
+    static <T> void move(List<T> cards, Predicate<T> part, T moved, int slot) {
+        List<Integer> places = new ArrayList<>();
+        List<T> same = new ArrayList<>();
+        for (int i = 0; i < cards.size(); i++) if (part.test(cards.get(i))) {
+            places.add(i);
+            same.add(cards.get(i));
+        }
+        if (!same.remove(moved)) return;
+        same.add(Math.max(0, Math.min(slot, same.size())), moved);
+        for (int i = 0; i < same.size(); i++) cards.set(places.get(i), same.get(i));
     }
 
     private static int rows(List<?> cards) { return (cards.size() + 2) / 3; }

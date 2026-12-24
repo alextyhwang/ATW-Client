@@ -239,18 +239,7 @@ final class ModsPage {
         place(cards);
     }
 
-    /** Puts the held card into its slot; the cards of its part take the places in the list this part had. */
-    private static void place(List<Card> cards) {
-        List<Integer> places = new ArrayList<>();
-        List<Card> part = new ArrayList<>();
-        for (int i = 0; i < cards.size(); i++) if (cards.get(i).ordered && cards.get(i).category.equals(held.category)) {
-            places.add(i);
-            part.add(cards.get(i));
-        }
-        if (!part.remove(held)) return;
-        part.add(Math.min(slot, part.size()), held);
-        for (int i = 0; i < part.size(); i++) cards.set(places.get(i), part.get(i));
-    }
+    private static void place(List<Card> cards) { ModSections.move(cards, card -> card.ordered && card.category.equals(held.category), held, slot); }
 
     private static void drop(List<Card> cards) {
         place(cards);

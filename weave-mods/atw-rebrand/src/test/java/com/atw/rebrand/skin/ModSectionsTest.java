@@ -107,4 +107,16 @@ class ModSectionsTest {
         frame.run();
         assertEquals("ATW", sections.current(scroll));
     }
+
+    @Test void aMovedCardChangesOnlyTheOrderOfItsPart() {
+        List<String> cards = new java.util.ArrayList<>(List.of("w1", "h1", "w2", "w3", "h2", "w4"));
+        ModSections.move(cards, card -> card.startsWith("w"), "w1", 2);
+        assertEquals(List.of("w2", "h1", "w3", "w1", "h2", "w4"), cards);
+        ModSections.move(cards, card -> card.startsWith("w"), "w4", 0);
+        assertEquals(List.of("w4", "h1", "w2", "w3", "h2", "w1"), cards);
+        ModSections.move(cards, card -> card.startsWith("h"), "h1", 99);
+        assertEquals(List.of("w4", "h2", "w2", "w3", "h1", "w1"), cards);
+        ModSections.move(cards, card -> card.startsWith("h"), "w1", 0);
+        assertEquals(List.of("w4", "h2", "w2", "w3", "h1", "w1"), cards, "a card of another part");
+    }
 }
