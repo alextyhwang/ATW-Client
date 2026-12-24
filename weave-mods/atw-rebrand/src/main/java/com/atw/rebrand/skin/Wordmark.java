@@ -56,10 +56,10 @@ final class Wordmark {
         return across;
     }
 
-    /** Real pixels per grid square: the size that comes closest to this width without being much wider. */
+    /** Real pixels per grid square: the largest size that is not wider than this. */
     static int cell(String text, float width) {
         int cell = 1;
-        while (across(text, cell + 1) <= width * 1.06f) cell++;
+        while (across(text, cell + 1) <= width) cell++;
         return cell;
     }
 

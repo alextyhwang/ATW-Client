@@ -188,14 +188,14 @@ class MenuSkinTest {
     @Test void theNameHasOneSpacingAtEverySize() throws IOException {
         for (int room = 100; room < 1600; room += 7) {
             int cell = Wordmark.cell("ATW CLIENT", room), width = Wordmark.width("ATW CLIENT", room);
-            assertTrue(width <= room * 1.06f, room + " became " + width);
+            assertTrue(width <= room, room + " became " + width);
             // 75 squares wide and 10 tall, as the one in the Mods menu.
             assertEquals(75, width / (float) cell, cell == 1 ? 2 : 1, "cell " + cell);
             assertTrue(Wordmark.gap(cell) >= cell && Wordmark.gap(cell) <= cell * 1.5f, "letters are this close: " + Wordmark.gap(cell) + " for " + cell);
         }
         // The launcher and the logo files draw the same one.
         String launcher = Files.readString(Path.of("../../src/launch/launchshow.cpp")), logos = Files.readString(Path.of("../../scripts/generate_branding.py")), kit = Files.readString(Path.of("../../branding/tools/build_kit.py"));
-        for (String part : new String[]{"qRound(cell * 4 / 3.f)", "qRound(cell * 14 / 3.f)", "width * 1.06f"}) assertTrue(launcher.contains(part), part);
+        for (String part : new String[]{"qRound(cell * 4 / 3.f)", "qRound(cell * 14 / 3.f)", "markWidth(cell + 1) <= width)"}) assertTrue(launcher.contains(part), part);
         assertTrue(logos.contains("int(cell * 4 / 3 + .5), int(cell * 14 / 3 + .5)"));
         assertTrue(kit.contains("cell, gap, word, pad = 12, 16, 56, 6"));
     }

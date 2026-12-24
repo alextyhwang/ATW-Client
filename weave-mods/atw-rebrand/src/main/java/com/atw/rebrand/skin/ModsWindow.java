@@ -159,7 +159,7 @@ public final class ModsWindow {
         Paint.rect(left, top, width, height, 0xFF252526);
         Paint.end();
         // Level with the tabs beside it, raised edge included.
-        float room = 230 * s;
+        float room = 240 * s;
         Wordmark.draw("ATW CLIENT", Paint.x(LEFT) + Wordmark.width("ATW CLIENT", room) / 2f, Paint.y(124.5f) - Wordmark.height("ATW CLIENT", room) / 2, room);
         int tab = tab();
         float letters = Type.together(Type.BAR, 90 * s, TABS);

@@ -97,7 +97,7 @@ int markWord(int cell) { return qRound(cell * 14 / 3.f); }
 int markWidth(int cell) { return kSquares * cell + 7 * markGap(cell) + markWord(cell); }
 int markCell(float width) {
     int cell = 1;
-    while (markWidth(cell + 1) <= width * 1.06f)
+    while (markWidth(cell + 1) <= width)
         ++cell;
     return cell;
 }
