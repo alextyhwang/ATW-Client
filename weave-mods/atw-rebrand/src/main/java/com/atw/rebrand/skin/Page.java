@@ -115,6 +115,7 @@ final class Page {
     private static void foreign(String text, float x, float y, float size, int argb) {
         float scale = size * 0.75f / 7;
         Paint.mark("text", text, x, y, net.minecraft.client.Minecraft.getMinecraft().fontRendererObj.getStringWidth(text) * scale, size * 0.75f);
+        if (Paint.dry()) return;
         net.minecraft.client.renderer.GlStateManager.pushMatrix();
         net.minecraft.client.renderer.GlStateManager.translate(x, y, 0);
         net.minecraft.client.renderer.GlStateManager.scale(scale, scale, 1);

@@ -2,7 +2,6 @@ package com.atw.rebrand.skin;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
@@ -11,9 +10,7 @@ import org.junit.jupiter.api.Test;
 
 /** Draws rows of settings of every kind, with short and long words, in windows of many sizes, and measures that no part touches another. */
 class RowsTest {
-    /** The smallest window, the one a MacBook opens, that one at two pixels for a point, and the usual screens. */
-    private static final float[][] WINDOWS = {{854, 480}, {1024, 600}, {1080, 607}, {1100, 640}, {1200, 675}, {1280, 720}, {1366, 768}, {1440, 900}, {1512, 982}, {1600, 900}, {1728, 1117}, {1920, 1080},
-            {2400, 1350}, {2560, 1440}, {2880, 1800}, {3024, 1890}, {3440, 1440}, {3840, 2160}};
+    private static final float[][] WINDOWS = RowCheck.WINDOWS;
     private static final String[] NAMES = {"FOV", "Background width", "Border thickness", "Main menu music volume", "Backgrounds and text of all mods", "Show the coordinates of the block you look at, and its light"};
     private static final String[] VALUES = {"", "56", "0.50", "Unlimited", "Far, 32 chunks", "OptiFine with everything on and shaders"};
 
@@ -23,31 +20,9 @@ class RowsTest {
         Paint.s = 1;
     }
 
-    private interface Drawing { void run(); }
+    private static List<Paint.Mark> drawn(Runnable drawing) { return RowCheck.drawn(drawing); }
 
-    private static List<Paint.Mark> drawn(Drawing drawing) {
-        Paint.marks = new ArrayList<>();
-        drawing.run();
-        return Paint.marks;
-    }
-
-    private static String touching(List<Paint.Mark> marks, float left, float right, boolean least) {
-        for (int i = 0; i < marks.size(); i++) {
-            Paint.Mark a = marks.get(i);
-            if (a.x() < Paint.x(left) - 1.5f || a.x() + a.width() > Paint.x(right) + 1.5f) return a.what() + " \"" + a.words() + "\" leaves the row";
-            if (least && a.what().equals("text") && a.height() < Type.LEAST * 0.75f) return "small letters: " + a.words();
-            for (int j = i + 1; j < marks.size(); j++) {
-                Paint.Mark b = marks.get(j);
-                if (Math.min(a.x() + a.width(), b.x() + b.width()) - Math.max(a.x(), b.x()) < 0.5f || Math.min(a.y() + a.height(), b.y() + b.height()) - Math.max(a.y(), b.y()) < 0.5f) continue;
-                // The shadow under words, the handle on its track, and the label on its button.
-                if (a.words().equals(b.words()) && Math.abs(a.x() - b.x()) < 1) continue;
-                if (a.what().equals("slider") && b.what().equals("button") || a.what().equals("switch") && b.what().equals("button")) continue;
-                if (a.what().equals("button") && b.what().equals("text") && b.x() >= a.x() && b.x() + b.width() <= a.x() + a.width() && b.y() >= a.y() && b.y() + b.height() <= a.y() + a.height()) continue;
-                return a.what() + " \"" + a.words() + "\" touches " + b.what() + " \"" + b.words() + "\"";
-            }
-        }
-        return null;
-    }
+    private static String touching(List<Paint.Mark> marks, float left, float right, boolean least) { return RowCheck.touching(marks, left, right); }
 
     private static GameRow row(GameRow.Kind kind, String name, String value, boolean plain, boolean clash) {
         GameRow row = new GameRow(kind, name) {

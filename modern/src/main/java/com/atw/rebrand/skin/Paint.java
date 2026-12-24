@@ -20,9 +20,14 @@ final class Paint {
 
     private Paint() {}
 
-    static float windowWidth() { return Display.getWidth(); }
+    /** A window of this size for tests: then nothing is drawn, only marked. */
+    static float[] pretended;
 
-    static float windowHeight() { return Display.getHeight(); }
+    static boolean dry() { return pretended != null; }
+
+    static float windowWidth() { return dry() ? pretended[0] : Display.getWidth(); }
+
+    static float windowHeight() { return dry() ? pretended[1] : Display.getHeight(); }
 
     static float x(float design) { return windowWidth() / 2 + (design - DESIGN_WIDTH / 2) * s; }
 
@@ -35,8 +40,6 @@ final class Paint {
 
     /** Real pixels. what is "text", "button", "switch", "slider" or "icon". */
     record Mark(String what, String words, float x, float y, float width, float height) {}
-
-    static boolean dry() { return false; }
 
     static void mark(String what, String words, float x, float y, float width, float height) { if (marks != null) marks.add(new Mark(what, words, x, y, width, height)); }
 
@@ -78,6 +81,7 @@ final class Paint {
     static void begin() { BATCH.clear(); }
 
     static void end() {
+        if (dry()) return;
         if (elsewhere == null) Minecraft.canvas.draw(BATCH, null);
         else elsewhere.accept(BATCH);
     }
@@ -178,7 +182,7 @@ final class Paint {
     }
 
     static void texture(int id, float x, float y, float width, float height, float u0, float v0, float u1, float v1, int argb) {
-        Object name = Textures.name(id);
+        Object name = dry() ? null : Textures.name(id);
         if (name == null) return;
         PICTURE.clear();
         PICTURE.picture(x, y + lift, x + width, y + height + lift, u0, v0, u1, v1, seen(argb));

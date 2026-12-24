@@ -149,12 +149,12 @@ final class SettingsPage {
 
     // ---- Which rows ----
 
-    private static List<GameRow> made(String of, Object page) {
+    static List<GameRow> made(String of, Object page) {
         return MADE.computeIfAbsent(of, ignored -> GameRows.of(of, page));
     }
 
     /** The rows with Lunar's options in their present state: groups of them open and close, and some come and go. */
-    private static List<GameRow> rows(List<GameRow> made, String wanted) {
+    static List<GameRow> rows(List<GameRow> made, String wanted) {
         List<GameRow> rows = new ArrayList<>();
         GameRow heading = null;
         for (GameRow row : made) {

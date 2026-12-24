@@ -161,6 +161,7 @@ def build(version, options):
         sources = [(p, p.relative_to(HERE / "src/main/java")) for p in (HERE / "src/main/java").rglob("*.java")]
         if options.test:
             sources += [(p, p.relative_to(HERE / "src/test/java")) for p in (HERE / "src/test/java").rglob("*.java")]
+            sources.append((MODS / "atw-rebrand/src/test/java/com/atw/rebrand/skin/RowCheck.java", Path("com/atw/rebrand/skin/RowCheck.java")))
         for path, relative in sources + [(p, Path("shared") / p.name) for p in SHARED]:
             text = path.read_text("utf-8")
             if path in SHARED:

@@ -300,6 +300,7 @@ public final class ModsWindow {
 
     /** Runs Lunar's own drawing in a grid that follows the design's scale instead of the GUI's. */
     static void inLunarUnits(Runnable drawing) {
+        if (Paint.dry()) return;
         GlStateManager.pushMatrix();
         GlStateManager.scale(cell(), cell(), 1);
         GlStateManager.enableAlpha();

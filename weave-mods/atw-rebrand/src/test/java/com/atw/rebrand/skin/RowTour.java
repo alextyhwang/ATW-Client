@@ -1,0 +1,72 @@
+package com.atw.rebrand.skin;
+
+import static com.atw.rebrand.hook.LunarNames.*;
+
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+
+/**
+ * Checks every setting there is, of Minecraft, OptiFine, Lunar and ours, in the running game: put the class into the mod of a test package, open the
+ * window with the tabs and call {@link #all} on the game's thread.
+ */
+public final class RowTour {
+    private RowTour() {}
+
+    private static int rows, cut;
+
+    private static void check(String where, String name, float left, Runnable drawing, Set<String> wrong) {
+        List<Paint.Mark> marks = RowCheck.drawn(drawing);
+        String found = RowCheck.touching(marks, left, Columns.RIGHT);
+        rows++;
+        if (marks.stream().anyMatch(mark -> mark.words().endsWith("..."))) cut++;
+        if (found != null) wrong.add((int) Paint.windowWidth() + "x" + (int) Paint.windowHeight() + " " + where + " / " + name + ": " + found);
+    }
+
+    /** Every row in every window; answers how many there were and what is wrong with them. */
+    public static String all(String least) {
+        Set<String> wrong = new TreeSet<>();
+        StringBuilder said = new StringBuilder();
+        float x = Page.mouseX;
+        Page.mouseX = -9999;
+        try {
+            for (float[] window : RowCheck.WINDOWS) {
+                if (window[0] < Float.parseFloat(least)) continue;
+                rows = cut = 0;
+                Paint.pretended = window;
+                Paint.roomy(true);
+                each(wrong);
+                said.append((int) window[0]).append(':').append(rows).append('/').append(cut).append(' ');
+            }
+        } finally {
+            Page.mouseX = x;
+            Paint.pretended = null;
+            Paint.marks = null;
+            Paint.roomy(false);
+        }
+        return "rows/cut " + said + "WRONG " + wrong.size() + " " + wrong.stream().limit(25).toList();
+    }
+
+    private static void lunar(String where, OptionsPage.Row row, Set<String> wrong) {
+        // Lunar draws these itself.
+        if (row.kind() == OptionsPage.Kind.OWN) return;
+        float left = ModSide.START + 24 * row.depth();
+        check(where, row.text(), left + (row.kind() == OptionsPage.Kind.FOLD ? 0 : Columns.LEFT), () -> OptionsPage.row(row, 300, true, null), wrong);
+    }
+
+    private static void each(Set<String> wrong) {
+        Object window = ModsWindow.window(), page = Lunar.get(window, WINDOW_SETTINGS);
+        for (String group : GameRows.groups()) for (GameRow row : SettingsPage.rows(SettingsPage.made(group, page), "")) {
+            if (row.lunar != null) lunar(group, row.lunar, wrong);
+            else check(group, row.name, ModSide.START + Columns.LEFT, () -> SettingsPage.row(row, 300), wrong);
+        }
+        for (AtwMod mod : AtwMod.all()) for (AtwMod.Setting row : mod.settings) check(mod.name, row.name, ModSide.START + Columns.LEFT, () -> AtwModPage.row(row, 300), wrong);
+        for (Object component : ModsWindow.list(Lunar.<List<Object>>get(Lunar.get(window, WINDOW_MODS), PAGE_CARDS))) {
+            Object mod = Lunar.call(component, "getValue"), options = PAGES.computeIfAbsent(mod, ignored -> Lunar.create(Lunar.type(window, MOD_PAGE), window, mod));
+            Lunar.bounds(options, 0, 0, 500, 300);
+            for (OptionsPage.Row row : OptionsPage.rows(Lunar.<List<Object>>get(options, PAGE_OPTIONS), "")) lunar(ModsPage.id(Lunar.call(mod, MOD_DETAILS)), row, wrong);
+        }
+    }
+
+    private static final java.util.Map<Object, Object> PAGES = new java.util.HashMap<>();
+}

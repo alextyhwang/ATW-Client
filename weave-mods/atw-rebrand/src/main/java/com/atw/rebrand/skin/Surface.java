@@ -120,7 +120,7 @@ final class Surface {
 
     /** size and least are real pixels. Words that are too long even at the least size are cut. */
     static void labelAt(String text, float x, float y, float width, float height, float size, float least, float light, boolean enabled) {
-        float wide = Type.width(text, size), room = width - 8 * Paint.s;
+        float wide = Type.width(text, size), room = width - 4 * Paint.s;
         if (wide > room && size > least) wide = Type.width(text, size = Math.max(least, 8 * (float) Math.floor(size * room / wide / 8)));
         if (wide > room) {
             int end = text.length();
