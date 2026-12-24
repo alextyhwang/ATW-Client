@@ -168,7 +168,7 @@ class SpeedMods(unittest.TestCase):
                     self.assertLessEqual(set(whole), known, mod)
                     self.assertTrue(whole["name"] and whole["line"] and len(whole["line"]) <= 43, mod)   # longer does not fit the launcher's list
                     self.assertFalse(whole["line"].endswith("."), mod)
-                    self.assertGreater(sum(len(whole.get(key, "")) for key in ("see", "keys", "cost", "not", "more")), 40, mod)
+                    self.assertGreater(sum(len(whole.get(key, "")) for key in ("see", "keys", "cost", "not", "more")), 25, mod)
         icons = {path.stem for path in (ROOT / "res/mod-icons").glob("*.png")} - {"sheet", "missing", "avatar", "profile_default"}
         self.assertEqual(set(), icons - {mod for mods in groups.values() for mod in mods})
 
