@@ -723,7 +723,7 @@ void SetupView::buildSignIn() {
     content->addWidget(start, 0, Qt::AlignHCenter);
     connect(start, &QPushButton::clicked, account, &AccountPlate::signIn);
     connect(account, &AccountPlate::accountChanged, this, [this]() {
-        if (current == SignIn && account->isSignedIn())
+        if (current == SignIn && account->isSignedIn() && !wantsSignIn())
             go(1);
     });
 #else
@@ -761,6 +761,15 @@ void SetupView::buildSignIn() {
     row->addWidget(buy);
     content->addWidget(buyRow);
     content->addSpacing(6);
+    // It may also be copied into the folder while this page waits.
+    connect(account, &AccountPlate::accountChanged, this, [this, session]() {
+        welcome->showAccount();
+        if (current == SignIn && unlocks()) {
+            session->open();
+            fillSignIn();
+            welcome->setFocus(Qt::OtherFocusReason);
+        }
+    });
     // Whether the saved one opens here, while the player still picks a color.
     if (account->isSignedIn())
         session->open();

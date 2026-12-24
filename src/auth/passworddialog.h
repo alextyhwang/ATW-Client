@@ -26,6 +26,8 @@ public:
     static QString body(Mode mode);
     // The computer cannot keep the password. Calm: everything works, it is only typed again.
     static QString notKept();
+    // Reads again whose sign-in it is.
+    void showAccount();
     // Only the head and the name stay.
     void rest();
 

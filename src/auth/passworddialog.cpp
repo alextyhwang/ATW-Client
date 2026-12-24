@@ -52,13 +52,7 @@ PasswordPanel::PasswordPanel(Mode mode, QWidget* parent) : QWidget(parent), mode
     big->setFixedHeight(kTop);
     big->setContentsMargins(kFace + 14, 0, 0, 0);
     big->setVisible(mode == Mode::Unlock);
-    const QList<AccountStore::AccountInfo> accounts = AccountStore::accounts();
-    if (!accounts.isEmpty()) {
-        big->setText(accounts.first().name);
-        uuid = accounts.first().uuid;
-        if (mode == Mode::Unlock)
-            faces->face(uuid);
-    }
+    showAccount();
     connect(faces, &FaceStore::changed, this, QOverload<>::of(&QWidget::update));
 
     edit = new BlockPasswordEdit(mode == Mode::Unlock ? QStringLiteral("Master password") : QStringLiteral("New master password"));
@@ -100,6 +94,15 @@ PasswordPanel::PasswordPanel(Mode mode, QWidget* parent) : QWidget(parent), mode
     column->addSpacing(4);
     column->addLayout(row);
     tell();
+}
+
+void PasswordPanel::showAccount() {
+    const QList<AccountStore::AccountInfo> accounts = AccountStore::accounts();
+    big->setText(accounts.isEmpty() ? QString() : accounts.first().name);
+    uuid = accounts.isEmpty() ? QString() : accounts.first().uuid;
+    if (mode == Mode::Unlock)
+        faces->face(uuid);
+    update();
 }
 
 void PasswordPanel::rest() {

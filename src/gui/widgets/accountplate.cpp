@@ -506,6 +506,13 @@ void AccountPlate::protect(const QString& password, bool remember) {
     shared->protect(password, remember);
 }
 
+bool AccountPlate::event(QEvent* event) {
+    // Back in the launcher after copying a saved sign-in from another computer into its folder.
+    if (event->type() == QEvent::WindowActivate && !isSignedIn() && !AccountStore::accounts().isEmpty())
+        signedInElsewhere();
+    return QWidget::event(event);
+}
+
 void AccountPlate::paintEvent(QPaintEvent*) {
     QPainter painter(this);
     painter.setFont(AtwTheme::font(kType));
