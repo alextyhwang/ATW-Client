@@ -25,7 +25,7 @@ public:
     // Lines for the log of the next start, which begins empty. Not for 1.8.9.
     void setNotes(const QStringList& lines) { notes = lines; }
     // Runs only the preparation of launch/preparation.h: no game, no window, below everything else on this computer. list is the file with the classes.
-    void setPreparing(const QString& list) { preparing = list; }
+    void setPreparing(const QString& list, bool alone) { preparing = list; preparesAlone = alone; }
     qint64 pid() const { return launchedPid; }
     // Of the game that ended last.
     int exitCode() const { return lastExitCode; }
@@ -70,6 +70,7 @@ private:
     // Below normal priority, without a console, and with a log of its own.
     void behind(const QString& logs);
     QString showFolder, preparing;
+    bool preparesAlone = false;      // on one thread
     QStringList notes;
 };
 

@@ -316,6 +316,7 @@ public final class ClassCache {
      */
     private static void prepare(ClassLoader game, Path list) {
         int code = 0;
+        watch();
         long start = System.nanoTime();
         try {
             List<String> names = lines(list);
@@ -364,8 +365,9 @@ public final class ClassCache {
         try {
             Method one = lunar.getClass().getDeclaredMethod(method, String.class, ConcurrentMap.class, Set.class);
             one.setAccessible(true);
-            for (Thread each : threads("finishing", Runtime.getRuntime().availableProcessors(), () -> {
+            for (Thread each : threads("finishing", WORKERS, () -> {
                 for (int at; (at = next.getAndIncrement()) < all.size();) {
+                    beat = System.nanoTime();
                     if (at % 5000 == 0) System.out.println("[ATW] Preparing, " + at * 100 / all.size() + " %");
                     if (classes.containsKey(all.get(at))) continue;
                     try {
@@ -391,6 +393,34 @@ public final class ClassCache {
 
     /** Enough for Mixin to be complete: Lunar sets it up with the first class of the game that goes through it. */
     private static final int ALONE = 300;
+    /** One when a preparation is tried again because its threads had stopped one another. */
+    private static final int WORKERS = Integer.getInteger("atw.prepare.threads", Runtime.getRuntime().availableProcessors());
+    private static final long STUCK = 120_000_000_000L;
+    private static volatile long beat;
+
+    /** Ends a preparation that no longer gets on, with what its threads wait for; the launcher then tries it with one thread. */
+    static void watch() {
+        beat = System.nanoTime();
+        threads("watch", 1, () -> {
+            while (System.nanoTime() - beat < STUCK) {
+                try {
+                    Thread.sleep(1000);
+                } catch (InterruptedException never) {
+                    return;
+                }
+            }
+            for (Map.Entry<Thread, StackTraceElement[]> each : Thread.getAllStackTraces().entrySet()) {
+                StackTraceElement[] at = each.getValue();
+                if (at.length == 0 || each.getKey() == Thread.currentThread()) continue;
+                System.out.println("[ATW] stuck: " + each.getKey().getName() + ", " + each.getKey().getState());
+                for (int i = 0; i < Math.min(30, at.length); i++) System.out.println("        " + at[i]);
+            }
+            System.out.println("[ATW] Prepared 5, stuck");
+            System.out.flush();
+            Runtime.getRuntime().halt(5);
+        });
+    }
+
 
     static void load(List<String> names, ClassLoader game) throws InterruptedException {
         // One thread first. While Mixin sets itself up, a class that comes from another thread gets past it, without what the mods add to it.
@@ -402,8 +432,9 @@ public final class ClassCache {
             }
         }
         AtomicInteger next = new AtomicInteger(Math.min(ALONE, names.size()));
-        for (Thread each : threads("preparing", Runtime.getRuntime().availableProcessors(), () -> {
+        for (Thread each : threads("preparing", WORKERS, () -> {
             for (int at; (at = next.getAndIncrement()) < names.size();) {
+                beat = System.nanoTime();
                 try {
                     Class.forName(names.get(at), false, game);
                 } catch (Throwable other) {

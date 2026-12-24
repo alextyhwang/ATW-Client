@@ -157,6 +157,7 @@ public final class Classic {
     /** As ClassCache does it: everything a start needs, without the game. */
     private static void prepare(ClassLoader game, Path names) {
         int code = 0;
+        ClassCache.watch();
         long start = System.nanoTime();
         try {
             List<String> all = ClassCache.lines(names);

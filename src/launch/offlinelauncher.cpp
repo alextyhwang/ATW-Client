@@ -791,7 +791,7 @@ bool OfflineLauncher::launch() {
          "-cp", classPath.join(QDir::listSeparator())
     };
     if (!preparing.isEmpty())
-        args.prepend("-Datw.prepare=" + preparing);
+        args = QStringList{"-Datw.prepare=" + preparing} + (preparesAlone ? QStringList{"-Datw.prepare.threads=1"} : QStringList()) + args;
 
     // Preserve agent order. The verified extraction already exists, so the
     // legacy agent's exists-only extractor does not write unvalidated files.
