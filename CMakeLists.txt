@@ -208,8 +208,6 @@ set(ATW_CORE_SOURCES
         src/core/packs/packselection.h
         src/core/packs/packbook.cpp
         src/core/packs/packbook.h
-        src/core/packs/packservice.cpp
-        src/core/packs/packservice.h
         src/core/look/lookclient.cpp
         src/core/look/lookclient.h
         src/core/look/facestore.cpp
@@ -355,8 +353,8 @@ add_executable(atw-launch WIN32 MACOSX_BUNDLE src/apps/launch_main.cpp
         src/auth/accountgate.cpp src/auth/accountgate.h
         src/auth/othersessions.cpp src/auth/othersessions.h
         src/auth/onlinereadiness.cpp src/auth/onlinereadiness.h ${ATW_AUTH_UI_SOURCES} res.qrc ${ATW_MENU_PICTURES} res/sounds.qrc
-        # Only the game asks for pictures of packs (packservice.h), so the launcher window does not carry them.
-        src/core/packs/packpicture.cpp src/core/packs/packpicture.h res/packpicture.qrc)
+        # Only the game asks for these, so the launcher's window does not carry them.
+        src/core/packs/packservice.cpp src/core/packs/packservice.h src/core/packs/packpicture.cpp src/core/packs/packpicture.h res/packpicture.qrc)
 target_compile_definitions(atw-config PRIVATE ATW_CONFIG_ONLY ATW_PACKAGE_MODE)
 target_compile_definitions(atw-launch PRIVATE ATW_PACKAGE_MODE)
 

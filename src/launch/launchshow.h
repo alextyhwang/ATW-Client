@@ -49,6 +49,7 @@ public:
     //   gone      this window is out of the way quit      the player chose Quit
     //   over      its last picture is kept (closefade.h), so it may end
     //   doing     what the starting program does before the game, in the player's words
+    //   film      how the flight went, or why there was none
     static QString folder();
     static QString file(const char* name);
     static bool has(const char* name);

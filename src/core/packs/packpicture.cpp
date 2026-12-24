@@ -228,7 +228,7 @@ void climate(const Stack& stack, const char* map, const QColor& otherwise, float
 // ---- Hotbar, hearts and things to hold ----
 
 void items(QPainter& painter, const Stack& stack, int width, int height) {
-    const int s = std::max(1, height / 200), x = width / 2 - 91 * s, y = height - 27 * s;
+    const int s = std::max(1, height / 180), x = width / 2 - 91 * s, y = height - 27 * s;
     auto whole = [&](const char* name, QRectF to) {
         const QImage image = texture(stack, name, {});
         if (!image.isNull()) painter.drawImage(to, image);

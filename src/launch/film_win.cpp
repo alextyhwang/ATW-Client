@@ -30,7 +30,6 @@
 namespace {
 // Missing in this compiler's headers.
 const GUID kHardware = {0xa634a91c, 0x822b, 0x41b9, {0xa4, 0x94, 0x4d, 0xe4, 0x64, 0x36, 0x12, 0xb0}};    // MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS
-const GUID kTenBits = {MAKEFOURCC('P', '0', '1', '0'), 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71}};     // MFVideoFormat_P010
 const GUID kNoGuid = {};
 
 template <class T> class Ref {      // a COM pointer
@@ -97,6 +96,7 @@ struct Film::Player {
     std::thread thread;
     std::atomic<bool> stop{false}, isReady{false}, hasFailed{false}, visible{false}, hasArrived{false}, hurried{false};
     std::atomic<double> expected{-1};
+    std::atomic<bool> sure{false};
     std::mutex lock;
     struct Over { QImage image; QPoint at; bool changed = false; } over[kLayers];
     QString said;
@@ -161,8 +161,6 @@ struct Film::Player {
         if (FAILED(device->QueryInterface(IID_IDXGIDevice1, dxgi.any())) || FAILED(dxgi->GetAdapter(adapter.put())) || FAILED(adapter->GetParent(IID_IDXGIFactory2, factory.any())))
             return say("no window for it");
         dxgi->SetMaximumFrameLatency(1);
-        // Java needs the graphics card and the processor more than this does.
-        dxgi->SetGPUThreadPriority(-2);
         DXGI_SWAP_CHAIN_DESC1 d{};
         d.Width = UINT(width);
         d.Height = UINT(height);
@@ -217,14 +215,8 @@ struct Film::Player {
         Ref<IMFMediaType> type;
         api.type(type.put());
         type->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video);
-        // Ten bits for each colour, which keeps dark walls smooth, else eight.
-        r = E_FAIL;
-        for (const GUID& kind : {kTenBits, MFVideoFormat_NV12}) {
-            type->SetGUID(MF_MT_SUBTYPE, kind);
-            if (SUCCEEDED(r = to.reader->SetCurrentMediaType(kVideo, nullptr, type.get())))
-                break;
-        }
-        if (FAILED(r))
+        type->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_NV12);
+        if (FAILED(r = to.reader->SetCurrentMediaType(kVideo, nullptr, type.get())))
             return say("no decoder", r);
         if (SUCCEEDED(to.reader->GetNativeMediaType(kVideo, 0, type.put()))) {
             UINT64 size = 0;
@@ -375,6 +367,8 @@ struct Film::Player {
 
     void run() {
         CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        // It has little to do, but at the right moment, while Java keeps every core busy.
+        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
         const bool works = film();
         tape = Tape();
         next = Tape();
@@ -427,7 +421,7 @@ struct Film::Player {
         fill(final, last, QPoint());
         {
             std::lock_guard<std::mutex> hold(lock);
-            said = QStringLiteral("film %1 x %2%4 decoded by the graphics card, %3 times as fast as needed").arg(filmWidth).arg(filmHeight).arg(speed, 0, 'f', 1).arg(file.contains(QLatin1String(".av1.")) ? QStringLiteral(" AV1") : QStringLiteral(" H.264"));
+            said = QStringLiteral("film %1 x %2 decoded by the graphics card, %3 times as fast as needed").arg(filmWidth).arg(filmHeight).arg(speed, 0, 'f', 1);
         }
         isReady = true;
         FilmPace pace(plan);
@@ -441,13 +435,13 @@ struct Film::Player {
             const double t = now(), dt = before > 0 && visible ? std::min(.1, t - before) : 0;
             before = t;
             if (expected >= 0)
-                pace.expect(expected.exchange(-1));
+                pace.expect(expected.exchange(-1), sure);
             if (hurried)
                 pace.hurry();
             if (visible && fade <= 0)
                 pace.step(dt);
             if (fade > 0 || (visible && pace.tooFar()))
-                fade += dt / .45;
+                fade += dt / .3;
             if (pace.jumps() != jumps) {
                 // The other tape already stands at the place it goes to.
                 jumps = pace.jumps();
@@ -492,7 +486,7 @@ struct Film::Player {
             } else {
                 Sleep(2);
             }
-            if (visible && (fade >= 1 || (pace.arrived() && (tape.ended || tape.pictures.empty()))))
+            if (visible && (fade >= 1 || pace.arrived()))
                 hasArrived = true;
         }
         return true;
@@ -544,7 +538,12 @@ void Film::overlay(int layer, const QImage& image, const QPoint& at) {
     player->over[layer] = {image, at, true};
 }
 
-void Film::expect(double seconds) { if (player) player->expected = std::max(0., seconds); }
+void Film::expect(double seconds, bool sure) {
+    if (!player)
+        return;
+    player->sure = sure;
+    player->expected = std::max(0., seconds);
+}
 void Film::hurry() { if (player) player->hurried = true; }
 bool Film::arrived() const { return player && player->hasArrived; }
 
@@ -553,6 +552,13 @@ QString Film::report() const {
         return {};
     std::lock_guard<std::mutex> hold(player->lock);
     return player->said + (player->shown ? QStringLiteral(", %1 pictures shown, %2 late").arg(player->shown).arg(player->late) : QString());
+}
+
+void Film::hide() {
+    if (!player)
+        return;
+    player->stop = true;
+    ShowWindow(player->window, SW_HIDE);
 }
 
 void Film::close() {

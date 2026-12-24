@@ -24,7 +24,8 @@ import org.lwjgl.opengl.Display;
  * screen. Loading packs takes the game a moment, so choices wait until Apply or until the page is left.
  */
 public final class PacksPage {
-    private static final float LEFT = ModsWindow.LEFT, WIDTH = ModsWindow.WIDTH, RIGHT = LEFT + WIDTH, LIST = ModsWindow.LIST, VIEW = ModsWindow.VIEW;
+    /** The list lies beside the picture, in the columns of a mod's page (ModSide). */
+    private static final float LEFT = ModSide.START, RIGHT = ModSide.END, WIDTH = RIGHT - LEFT, SIDE = ModsWindow.LEFT, LIST = ModsWindow.LIST, VIEW = ModsWindow.VIEW;
     private static final float ROW = 66, STEP = 72, HEADING = 38, ICON = 48;
     private static final int CARD = 0xFF313135, OVER = 0xFF3C3C41, WARNING = 0xFFE8B65C, FAINT = 0xFF96979F;
     /** Minecraft's number for the Resource Packs button in its options. */
@@ -36,6 +37,9 @@ public final class PacksPage {
     private static TextBox search;
     private static String asked = "";
     private static boolean opened, focused;
+    /** The pack the side tells about: the one under the pointer, or null for those in use. */
+    private static Row shown;
+    private static BufferedImage picture;
     /** Counts the frames that say so before the game stops to load the packs. */
     private static int applying;
 
@@ -47,6 +51,8 @@ public final class PacksPage {
         opened = false;
         applying = 0;
         search = null;
+        shown = null;
+        picture = null;
         SCROLL.reset();
         for (DynamicTexture texture : TEXTURES.values()) texture.deleteGlTexture();
         TEXTURES.clear();
@@ -144,19 +150,61 @@ public final class PacksPage {
         }
         Page.unclip();
         SCROLL.bar(1256, LIST, VIEW);
+        side(state);
+    }
+
+    /** The left third, as on a mod's page: how the game looks with the pack under the pointer, and what the pack is. */
+    private static void side(State state) {
+        // Between two rows the last one stays. Nothing is drawn or asked for while the list is moving under the pointer.
+        if (!Page.over(LEFT, LIST, WIDTH, VIEW)) shown = null;
+        float s = Paint.s, high = 191, pad = ModsWindow.INSET, room = ModSide.WIDTH - 2 * pad;
+        int across = Math.round(ModSide.WIDTH * s), down = Math.round(high * s);
+        Page.rect(SIDE, LIST, ModSide.WIDTH, VIEW, 0xFF2B2B2E);
+        BufferedImage now = LINK.look(shown, across, down);
+        // The one before stays for the moment the next one takes.
+        if (now != null) picture = now;
+        if (picture != null) Paint.texture(TEXTURES.computeIfAbsent(picture, DynamicTexture::new).getGlTextureId(), Math.round(Paint.x(SIDE)), Math.round(Paint.y(LIST)), across, down, 0, 0, 1, 1, 0xFFFFFFFF);
+        else {
+            Paint.begin();
+            Paint.gradient(Paint.x(SIDE), Paint.y(LIST), ModSide.WIDTH * s, high * s, 0xFF3A3A40, 0xFF242428);
+            Paint.end();
+        }
+        float x = SIDE + pad, y = LIST + high + pad;
+        if (shown == null) {
+            Page.text("Your game now", x, y, 20, Surface.LIT);
+            words(state.packs().isEmpty() ? "Minecraft's own look. Point at a pack to see it here." : "With the packs in use. Point at another one to see it here.", x, y + 30, room, Surface.TEXT);
+            return;
+        }
+        name(shown, x, y, room);
+        y += 30;
+        if (!shown.version.isEmpty()) { Page.text(Page.fit(shown.version, 17, room), x, y, 17, shown.warn ? WARNING : 0xFF000000 | Theme.accent().top); y += 26; }
+        y = words(shown.about, x, y, room, Surface.TEXT) + 12;
+        y = words(shown.warning, x, y, room, WARNING) + (shown.warning.isEmpty() ? 0 : 12);
+        words(shown.note, x, y, room, Surface.QUIET);
+    }
+
+    private static float words(String text, float x, float y, float room, int color) {
+        if (text.isEmpty()) return y;
+        float end = LIST + VIEW - ModsWindow.INSET;
+        for (String line : ModAbout.wrap(text, 17, room)) {
+            if (y + 17 > end) break;
+            Page.text(line, x, y, 17, color);
+            y += 22;
+        }
+        return y;
     }
 
     private static float height(Row row) { return row.pack() ? STEP : row.kind.equals("header") ? HEADING : 48; }
 
     private static void bar(State state) {
-        Page.rect(LEFT, ModsWindow.TOP, WIDTH, ModsWindow.BAR, 0xFF1B1B1E);
+        Page.rect(SIDE, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.BAR, 0xFF1B1B1E);
         boolean waiting = state != null && !LINK.failed() && changed(state);
-        ModsWindow.searchIcon(LEFT + ModsWindow.INSET);
+        ModsWindow.searchIcon(SIDE + ModsWindow.INSET);
         // A click anywhere else on the page ends typing.
-        Page.area(LEFT, ModsWindow.TOP, WIDTH, ModsWindow.END - ModsWindow.TOP, button -> search.focus(false));
+        Page.area(SIDE, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.END - ModsWindow.TOP, button -> search.focus(false));
         Page.area(201, ModsWindow.TOP, 330, ModsWindow.BAR, button -> search.focus(true));
-        if (search.text().isEmpty() && !search.focused()) Page.line(state == null ? "Search" : state.hint(), LEFT + ModsWindow.INSET + 34, ModsWindow.MIDDLE, 21, 0xFFACACB7);
-        else search.draw(LEFT + ModsWindow.INSET + 34, Page.top(ModsWindow.MIDDLE, 21), 280, 21, false);
+        if (search.text().isEmpty() && !search.focused()) Page.line(state == null ? "Search" : state.hint(), SIDE + ModsWindow.INSET + 34, ModsWindow.MIDDLE, 21, 0xFFACACB7);
+        else search.draw(SIDE + ModsWindow.INSET + 34, Page.top(ModsWindow.MIDDLE, 21), 280, 21, false);
 
         Page.button("Open folder", RIGHT - 7 - 146, ModsWindow.TOP + 7, 146, 34, Surface.Size.SMALL, 19, false, "packs.folder", button -> openFolder(repository().getDirResourcepacks()));
         String note = applying > 0 ? "Loading your packs..." : waiting ? "" : state == null ? "Looking for packs..." : state.status();
@@ -193,7 +241,8 @@ public final class PacksPage {
     }
 
     private static void pack(Row row, float y, boolean live) {
-        boolean over = Page.over(LEFT, y, WIDTH, ROW);
+        boolean over = Page.over(LEFT, y, WIDTH, ROW) && Page.over(LEFT, LIST, WIDTH, VIEW);
+        if (over) shown = row;
         Page.rect(LEFT, y + ROW, WIDTH, 3, 0xFF1C1C20);
         Page.rect(LEFT, y, WIDTH, ROW, over ? OVER : CARD);
         if (row.active) Page.rect(LEFT, y, 5, ROW, 0xFF000000 | Theme.accent().middle);
@@ -205,7 +254,6 @@ public final class PacksPage {
         at = part(row.version, at, y + 41, end, row.warn ? WARNING : 0xFF000000 | Theme.accent().top);
         at = part(row.note, at, y + 41, end, Surface.QUIET);
         part(row.about, at, y + 41, end, FAINT);
-        if (over && Page.over(LEFT, y, end - LEFT, ROW)) Page.tip(row.tip);
 
         if (row.active) {
             // From the right: remove, down, up, as in the launcher.

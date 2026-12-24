@@ -28,7 +28,8 @@ struct PackRow {
     QString version;
     QString note;               // where it is, or what is wrong with it
     QString description;
-    QString tip;
+    QString tip;                // for the launcher's list: everything about it
+    QString warning;            // why it may look wrong here
     FoundPack pack;
     QString installedName;      // file name in the game's folder, when it is there
     bool warn = false;          // not made for this game version

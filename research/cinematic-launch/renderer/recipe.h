@@ -27,7 +27,7 @@ struct Recipe {
         std::vector<int> layers; for (size_t i = 0; i < a.textures.size(); ++i) layers.push_back(int(i));
         const Mesh m = mesh(w, s.light, layers, 0);
         // The same view as the moving preview, a little closer.
-        Pose p; const QVector3D middle(12.6f, 5.35f, 8.4f); const double turn = qDegreesToRadians(-9.); p.eye = middle + QVector3D(float(24 * std::sin(turn)), 9.4f, float(24 * std::cos(turn))); const QVector3D d = (middle - p.eye).normalized(); p.yaw = float(qRadiansToDegrees(std::atan2(-d.x(), d.z()))); p.pitch = float(-qRadiansToDegrees(std::asin(d.y()))); p.fov = opt("fov", "27.5").toFloat();
+        Pose p; const QVector3D middle(12.8f, 4.75f, 9.0f); const double turn = qDegreesToRadians(-8.); p.eye = middle + QVector3D(float(24 * std::sin(turn)), 9.4f, float(24 * std::cos(turn))); const QVector3D d = (middle - p.eye).normalized(); p.yaw = float(qRadiansToDegrees(std::atan2(-d.x(), d.z()))); p.pitch = float(-qRadiansToDegrees(std::asin(d.y()))); p.fov = opt("fov", "32").toFloat();
         const QMatrix4x4 view = viewOf(p, float(W) / float(H)); const int w2 = W * fine, h2 = H * fine;
         struct Seen { float z; quint16 face; };
         std::vector<std::vector<Seen>> points(size_t(w2) * size_t(h2)); std::vector<Face> faces; std::vector<quint8> sun;

@@ -21,7 +21,8 @@
 namespace {
 constexpr double kSlow = .55, kFast = 1.6;      // still looks like the same calm flight
 constexpr double kDrift = .06;                  // in the ending: it never stands still on the last picture before the game is there
-constexpr double kKeep = .9;                    // seconds of the ending that stay for that moment
+constexpr double kKeep = .5;                    // seconds of the ending that stay for that moment
+constexpr double kTunnel = 2.;                  // seconds of the ending before the last scene can be seen
 constexpr double kHurry = 3.2, kPatience = .55; // once the game is ready: at most this fast, at most this long
 }
 
@@ -49,7 +50,7 @@ QStringList FilmPlan::files(int height) const {
     QVector<int> sizes;
     const QDir place(folder);
     for (const QString& each : place.entryList({name + QStringLiteral("-*.mp4")}, QDir::Files)) {
-        const int size = each.mid(name.size() + 1).section(QLatin1Char('.'), 0, 0).toInt();
+        const int size = each.mid(name.size() + 1).chopped(4).toInt();
         if (size > 0 && !sizes.contains(size))
             sizes << size;
     }
@@ -60,11 +61,7 @@ QStringList FilmPlan::files(int height) const {
         ++pick;
     QStringList files;
     for (; pick >= 0 && pick < sizes.size(); --pick)
-        for (const char* kind : {".av1.mp4", ".mp4"}) {
-            const QString file = place.filePath(QStringLiteral("%1-%2%3").arg(name).arg(sizes[pick]).arg(QLatin1String(kind)));
-            if (QFileInfo::exists(file))
-                files << file;
-        }
+        files << place.filePath(QStringLiteral("%1-%2.mp4").arg(name).arg(sizes[pick]));
     return files;
 }
 
@@ -110,7 +107,7 @@ void FilmPace::step(double dt) {
     if (hurried)                    // the film slows down there by itself
         target = std::min(kHurry, std::max(2., rest(0) / .25));
     else if (room < 0)              // the closer to the end, the less of the way is given away
-        target = std::min(target, std::max(kDrift, (plan.end - kKeep - place) / 2.2));
+        target = std::min(target, std::max(known ? kDrift : kDrift / 4, ((known ? plan.end - kKeep : plan.ending + kTunnel) - place) / (known ? 2.2 : 1.6)));
     rate += (target - rate) * (1 - std::exp(-dt / (hurried ? .08 : .7)));
     place += rate * dt;
     if (room >= 0 && place >= roomEnd()) {
@@ -129,7 +126,7 @@ void FilmPace::step(double dt) {
         }
     }
     if (room < 0)
-        place = std::min(place, hurried ? plan.end : plan.end - .2);
+        place = std::min(place, hurried ? plan.end : plan.end - kStill);
 }
 
 #ifndef Q_OS_WIN
@@ -142,9 +139,10 @@ bool Film::ready() const { return false; }
 bool Film::failed() const { return true; }
 void Film::show() {}
 void Film::overlay(int, const QImage&, const QPoint&) {}
-void Film::expect(double) {}
+void Film::expect(double, bool) {}
 void Film::hurry() {}
 bool Film::arrived() const { return false; }
+void Film::hide() {}
 void Film::close() {}
 QString Film::report() const { return {}; }
 #endif

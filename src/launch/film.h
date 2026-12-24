@@ -6,8 +6,8 @@
 //
 // The graphics card decodes and draws it (Windows: Media Foundation and Direct3D 11); the pictures never pass through the
 // processor. Where that is not possible open() or failed() says so, and the launcher shows its picture in squares as before.
-// Files: branding/film/VERSION.json (where the rooms are) with VERSION-1440.av1.mp4, VERSION-1440.mp4 and so on. AV1 is about a third of
-// the size at the same look; H.264 is what every graphics card can decode. A computer needs only the one that suits it.
+// Files: branding/film/VERSION.json (where the rooms are) with VERSION.jpg (the start), VERSION-1440.mp4 and -1080.mp4. H.264, because every
+// graphics card and nearly every Windows decodes it; AV1 would be about half the size, but Windows often comes without it.
 // Made by research/cinematic-launch.
 //
 
@@ -33,7 +33,6 @@ struct FilmPlan {
     // Of this version of the game, or an empty one.
     static FilmPlan of(const QString& gameVersion);
     // The files there are, the best for a window of this height first: the smallest size that fills it, then lower ones.
-    // Of the same size AV1 comes before H.264.
     QStringList files(int height) const;
     // The picture the film starts from, for the launcher.
     QString cover() const;
@@ -44,8 +43,9 @@ class FilmPace {
 public:
     explicit FilmPace(const FilmPlan& plan);
 
-    // The game needs about this many seconds more.
-    void expect(double seconds) { left = seconds; }
+    // The game needs about this many seconds more. sure: it said so itself; before that the camera goes no further than the tunnel
+    // in front of the last scene, however long the start takes this time.
+    void expect(double seconds, bool sure) { left = seconds; known = sure; }
     // The game is ready: arrive soon.
     void hurry() { hurried = true; }
     // Moves on by dt seconds of real time.
@@ -54,13 +54,15 @@ public:
     double at() const { return place; }             // seconds in the film
     double speed() const { return rate; }
     bool inEnding() const { return room < 0; }
-    bool arrived() const { return inEnding() && place >= plan.end - 1e-6; }
+    // The film comes to rest so gently that its last moments (kStill) already look like the menu's picture.
+    bool arrived() const { return inEnding() && place >= plan.end - (hurried ? kStill : 0) - 1e-6; }
     // Even flying fast it would keep the player waiting: fade to the last picture instead.
     bool tooFar() const;
     // Counts the jumps, so that a player knows when to change over; from is where the film was left.
     int jumps() const { return jumped; }
 
 private:
+    static constexpr double kStill = .35;
     double roomEnd() const;
     double rest(int more) const;    // seconds of film to the end with so many rooms after this one
 
@@ -68,7 +70,7 @@ private:
     double place, rate = 0, left = 20;
     int room = 0;                   // -1 in the ending
     int jumped = 0;
-    bool hurried = false;
+    bool hurried = false, known = false;
 };
 
 class Film {
@@ -87,10 +89,12 @@ public:
     // What lies on it, such as the title or the bar: up to kLayers premultiplied pictures at these places in the window.
     static constexpr int kLayers = 3;
     void overlay(int layer, const QImage& image, const QPoint& at);
-    void expect(double seconds);
+    void expect(double seconds, bool sure);
     void hurry();
     // At rest on the last picture.
     bool arrived() const;
+    // Out of sight at once. close() then waits for the decoder to end, which takes a moment.
+    void hide();
     void close();
     // For the log: size, decoder and how many pictures came late.
     QString report() const;

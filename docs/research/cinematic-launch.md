@@ -3,6 +3,10 @@
 December 23, 2026, branch `research/cinematic-launch`. Not part of 1.0.0. Prototypes: `research/cinematic-launch/`. No Minecraft files, pictures or
 films are in the repo; they stay in the lab folder.
 
+**Decided by Alex on December 24:** the film for the start, for the version after 1.0.0; slower, without showing the end first and with less repetition; packs as one
+still picture, only in the game. Built on this branch; how it works now is in [UI_DESIGN.md](../UI_DESIGN.md) ("The flight", "Mods, Packs and Skin"). The rest of
+this page is the research before that; its film (4 seconds, one room) and the moving pack preview are replaced.
+
 **Short answer.** Useful and doable, but as two different things:
 
 1. **The start: a film** made from our own shader scenes, with a part that repeats and an ending on the menu's picture, played by the launcher's window. It is the

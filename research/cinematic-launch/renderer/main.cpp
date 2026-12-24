@@ -155,7 +155,7 @@ int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     args = app.arguments();
     told("program");
-    if (!opt("recipe").isEmpty()) { const QStringList z = opt("size", "960x432").split('x'); return Recipe::make(opt("base"), opt("recipe"), z[0].toInt(), z[1].toInt(), opt("fine", "2").toInt()) ? 0 : 1; }
+    if (!opt("recipe").isEmpty()) { const QStringList z = opt("size", "640x360").split('x'); return Recipe::make(opt("base"), opt("recipe"), z[0].toInt(), z[1].toInt(), opt("fine", "2").toInt()) ? 0 : 1; }
     const QStringList wh = opt("size", "1920x1080").split('x');
     const int W = wh[0].toInt(), H = wh[1].toInt();
     QSurfaceFormat form; form.setVersion(3, 3); form.setProfile(QSurfaceFormat::CoreProfile); form.setSwapInterval(flag("novsync") ? 0 : 1); form.setDepthBufferSize(0);

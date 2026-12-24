@@ -39,7 +39,7 @@
 #endif
 
 namespace {
-const char* const kFiles[] = {"pid", "stop", "go", "progress", "at", "drawn", "gone", "quit", "over", "doing"};
+const char* const kFiles[] = {"pid", "stop", "go", "progress", "at", "drawn", "gone", "quit", "over", "doing", "film"};
 
 // ---- Motion. Times are milliseconds, curves the ones in docs/UI_DESIGN.md. ----
 
@@ -494,6 +494,10 @@ void LaunchShow::step() {
             timer->stop();
             hide();
             put("gone");
+            if (tried) {
+                put("film", film.report().toUtf8());
+                film.close();
+            }
             emit finished();
             deleteLater();
             return;
@@ -550,7 +554,7 @@ void LaunchShow::step() {
         if (tried && !landed) {     // today's squares instead, also when it ends in the middle
             landed = true;
             flying = false;
-            qInfo("%s", qPrintable(film.report()));
+            put("film", film.report().toUtf8());
             film.close();
             update();
         }
@@ -607,7 +611,7 @@ void LaunchShow::fly(double t) {
         return;
     if (!lastGuess.isValid() || lastGuess.elapsed() > 200) {
         lastGuess.start();
-        film.expect(remaining(t));
+        film.expect(remaining(t), taken);
     }
     if (ready)
         film.hurry();
@@ -645,8 +649,7 @@ void LaunchShow::land() {
     if (film.arrived())
         world = art.home;
     repaint();
-    qInfo("%s", qPrintable(film.report()));
-    film.close();
+    film.hide();
 }
 
 // A note for the squares that arrived since the last one, from where they are.

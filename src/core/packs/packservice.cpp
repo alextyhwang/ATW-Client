@@ -1,5 +1,6 @@
 #include "packservice.h"
 
+#include <QBuffer>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
@@ -12,6 +13,7 @@
 
 #include "core/versions/gameversions.h"
 #include "packbook.h"
+#include "packpicture.h"
 #include "packversion.h"
 #include "util/fs.h"
 #include "util/lineservice.h"
@@ -38,6 +40,10 @@ public:
         } else if (what == QLatin1String("remove")) {
             PackBook::remove(book.choice, name);
             tell();
+        } else if (what == QLatin1String("look")) {
+            wanted = order;
+            if (!looking)
+                look();
         } else if (what == QLatin1String("move")) {
             PackBook::move(book.choice, name, order["up"].toInt());
             tell();
@@ -47,7 +53,8 @@ public:
 private:
     void open(const QJsonObject& order) {
         // Only games newer than 1.8.9 say which they are.
-        PackVersion::setCurrent(order["version"].toString(QString::fromLatin1(GameVersions::kClassic)));
+        version = order["version"].toString(QString::fromLatin1(GameVersions::kClassic));
+        PackVersion::setCurrent(version);
         const QString dir = QDir::cleanPath(QDir::fromNativeSeparators(order["game"].toString()));
         if (dir != book.gameDir) {
             book.catalog.clear();
@@ -107,6 +114,41 @@ private:
         tell();
     }
 
+    // One picture at a time, in another thread. What the pointer passed in the meantime is left out.
+    void look() {
+        const QJsonObject order = wanted;
+        wanted = {};
+        const QString key = order["key"].toString();
+        QStringList files;
+        bool old = false;
+        for (const PackRow& row : book.rows(QString())) {
+            if (row.kind != PackRow::Kind::Pack || row.pack.info.path.isEmpty() || (key.isEmpty() ? !row.active : row.key() != key))
+                continue;
+            files << row.pack.info.path;        // the list has the strongest on top
+            if (key.isEmpty())
+                continue;
+            old = row.pack.info.format > 0 && row.pack.info.format < 4;
+            break;
+        }
+        const QSize size(qBound(1, order["width"].toInt(), 2048), qBound(1, order["height"].toInt(), 2048));
+        looking = true;
+        QThreadPool::globalInstance()->start([this, files, size, id = order["id"].toString(), games = PackPicture::games(version, old)]() {
+            QByteArray jpg;
+            const QImage image = PackPicture::make(files, games);
+            if (!image.isNull()) {
+                QBuffer buffer(&jpg);
+                image.scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation).convertToFormat(QImage::Format_RGB32).save(&buffer, "JPG", 92);
+            }
+            QMetaObject::invokeMethod(this, [this, id, jpg]() {
+                looking = false;
+                if (!jpg.isEmpty())
+                    send({{"is", "look"}, {"id", id}, {"jpg", QString::fromLatin1(jpg.toBase64())}});
+                if (!wanted.isEmpty())
+                    look();
+            }, Qt::QueuedConnection);
+        });
+    }
+
     // ---- Answers ----
 
     void tell() {
@@ -129,7 +171,7 @@ private:
         for (const PackSpan& span : PackText::spans(row.text))
             name << QJsonObject{{"text", span.text}, {"color", span.color}, {"bold", span.bold}};
         QJsonObject result{{"kind", "pack"}, {"name", name}, {"version", row.version}, {"note", row.note},
-                           {"description", row.description.left(200)}, {"tip", row.tip.left(600)}, {"warn", row.warn},
+                           {"description", row.description.left(200)}, {"warning", row.warning}, {"warn", row.warn},
                            {"usable", row.usable}, {"active", row.active}, {"first", row.first}, {"last", row.last},
                            {"key", row.key()}, {"installed", row.installedName}};
         const QByteArray& icon = row.pack.info.icon;
@@ -150,8 +192,9 @@ private:
     PackCatalog next;           // a repeated scan, shown once it is complete
     PackScanner scanner;
     QSet<QString> sent;
-    QString search, problem;
-    bool adding = false;
+    QString search, problem, version;
+    QJsonObject wanted;         // the next picture
+    bool adding = false, looking = false;
 };
 }
 

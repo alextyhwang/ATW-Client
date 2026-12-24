@@ -135,5 +135,27 @@ def both(name):
         for x,y,q in ((12,8,'1  Film from the game with shaders'),(652,8,'2  Own renderer, live'),(332,368,'3  Shader pictures laid over blocks, live')): text(im,x,y,q,16)
         return im
     save(name,make,n)
+def flight(name,trace):
+    """The start as the launcher does it now: the picture in its header is where the flight begins, places from FilmPace (a trace, one a picture).
+    The places only go forward in the film, so it is read once, picture by picture."""
+    at=[int(float(x)*60+.5) for x in Path(trace).read_text().split()]; t0=1.33; n=len(at)
+    film=subprocess.Popen(['ffmpeg','-v','error','-ss',str(at[0]/60),'-i',str(S/'flight/rooms/fin/26.4-1440.mp4'),'-vf',f'scale={W}:{H}','-f','rawvideo','-pix_fmt','rgb24','-'],stdout=subprocess.PIPE)
+    ff=subprocess.Popen(['ffmpeg','-y','-v','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(R),'-i','-','-c:v','libx264','-preset','medium','-crf','20','-pix_fmt','yuv420p','-movflags','+faststart',str(O/f'{name}.mp4')],stdin=subprocess.PIPE)
+    here=at[0]-1; pic=None
+    def go(to):
+        nonlocal here,pic
+        while here<to:
+            raw=film.stdout.read(W*H*3)
+            if len(raw)<W*H*3: break
+            here+=1; pic=raw
+        return Image.frombytes('RGB',(W,H),pic)
+    for i in range(round((t0+n/R+2.2)*R)):
+        t=i/R; im=Image.new('RGBA',(W,H)); im.paste(desk,(0,0)); k=int((t-t0)*R); q=go(at[min(n-1,max(0,k))])
+        if t<.92: launcher(im,t,q)
+        else: im.paste(q,(0,0))
+        p=min(1,max(0,(t-1)/(n/R+t0-1.2))); p=.75*p+.25*p*p; alpha=out((t-.55)/.4); done=t-(t0+n/R)
+        if alpha>0: hud(im,p,alpha,max(0,done))
+        ff.stdin.write(im.convert('RGB').tobytes())
+    ff.stdin.close(); ff.wait(); film.kill(); print(name,os.path.getsize(O/f'{name}.mp4')>>10,'KB')
 LUT='lut3d=file=menu.cube,'
-{'today':lambda:today('1-today'),'film':lambda:start('2-film',S/'flight/hq/master.mkv',lut=LUT),'own':lambda:start('3-own',O/'c-raw.mp4'),'laid':lambda:start('4-laid',O/'d-raw.mp4'),'both':lambda:both('5-side-by-side')}[sys.argv[1]]()
+{'today':lambda:today('1-today'),'film':lambda:start('2-film',S/'flight/hq/master.mkv',lut=LUT),'own':lambda:start('3-own',O/'c-raw.mp4'),'laid':lambda:start('4-laid',O/'d-raw.mp4'),'both':lambda:both('5-side-by-side'),'flight':lambda:flight('8-flight',sys.argv[2])}[sys.argv[1]]()

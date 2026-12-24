@@ -88,6 +88,10 @@ These parts have no Figma frame and reuse the same components and tokens:
 - Packs lists every resource pack in the known launcher folders and Downloads.
   `src/core/packs` finds, reads and selects them; `packlist.*` paints the rows. Pack
   formats are named in `packversion.cpp`. Used packs are hard-linked into the package, else copied.
+- The game's Packs page shows a picture of the pack under the pointer, on the left like a mod's page; without one, of the packs in use. The launcher's
+  window has none, on purpose: it stays light. `atw-launch --packs` makes the picture (`packpicture.*`): one still scene, kept as a recipe of which
+  face is seen at each point and its light, into which the pack's textures are put. No graphics card, no models, 30 to 60 ms. `res/packpicture.bin` is made
+  by `research/cinematic-launch/renderer` (`packs.sh new - --recipe FILE`) and holds nothing of Minecraft.
 - A `SegmentSwitch` in Packs shows the shaders in the same list: Off, our looks, the player's own packs, use or not. That is all the
   launcher does with them on purpose. Looking at them, trying them out and their settings belong to the game's Shaders page:
   large cards with Off first (`ShadersPage`), a click opens a look over the whole window (`ShaderPreview`) with a switch between places
@@ -192,6 +196,19 @@ because `atw-launch` is busy starting Java.
 - Full screen is read from Lunar's `optionsLC.txt`, which wins over `options.txt`.
 - Windows' "Animation effects" switch turns movement into fades.
 - `ATW_LAUNCH_SHOW=0` in the environment starts the game without it.
+
+**The flight** (Windows; `film.*`, versions with a film in `branding/film`). Instead of the squares the camera flies slowly through rooms while the
+game loads and comes to rest on the main menu's picture.
+
+- The launcher shows the picture where the flight begins (`Scenes::Kind::Cover`), never its end. After LAUNCH that picture fills the window, and
+  once the letters have landed it begins to move.
+- `FilmPace` decides the speed and, in the gap after each room, where to go on: next room or ending. All gaps look the same, so
+  nobody sees the change. It aims at how long the last start took (`whole-VERSION`), waits in the tunnel before the last scene until the game reports
+  its own progress, and never stands still. Once the menu is drawn it is there within half a second or fades.
+- The graphics card decodes (Media Foundation) and draws (Direct3D 11, in a child window); title and bar are laid on top. The smallest file that fills
+  the window is taken, a smaller one if the card is not at least twice as fast as needed.
+- No film, no decoder, a player's own menu picture, or less motion in Windows' settings: the squares as before. `data/tmp/launch-show/film` says why.
+- The menu's picture of such a version is the film's last picture. Films are made with `research/cinematic-launch/scene` (`rooms.py`).
 
 Curves: `cubic-bezier(.23,1,.32,1)` for things arriving or leaving,
 `cubic-bezier(.77,0,.175,1)` for things moving or growing.
