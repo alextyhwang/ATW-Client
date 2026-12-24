@@ -416,7 +416,7 @@ void MainWindow::tellVersion() {
         remark = QStringLiteral("%1 is coming, %2%").arg(coming).arg(other.total > 0 ? int(other.done * 100 / other.total) : 0);
     }
     launchButton->setVersion(id, remark);
-    frame->setScene(Scenes::file(id, Scenes::Kind::Home));
+    frame->setScene(Scenes::file(id, Scenes::Kind::Cover));
     launchButton->setToolTip(loading ? QStringLiteral("Starts by itself when the download is done") : QString());
 }
 

@@ -98,6 +98,15 @@ def archive(root, names, target, windows):
             out.add(root / name, name, recursive=False)
 
 
+def order(version):
+    return [int(part) for part in version.split(".")]
+
+
+def film_of(path):
+    """1.8.9 for 1.8.9-1440.film, 1.8.9.jpg and 1.8.9.json."""
+    return path.stem.rsplit("-", 1)[0]
+
+
 def make(source, out, cache, public, scenes=None):
     system = systems.of_package(source)
     listed = json.loads((source / "versions/files.json").read_text("utf-8"))
@@ -109,7 +118,7 @@ def make(source, out, cache, public, scenes=None):
             web.setdefault(row[1], row[3])
     if out.exists():
         raise SystemExit(f"{out} is there already")
-    rows, pictures, theirs, ours = [], [], 0, 0
+    rows, pictures, films, theirs, ours = [], [], {}, 0, 0
     personal = {path.relative_to(source).as_posix() for path in clean_package.personal(source)}
 
     def add(row, to):
@@ -138,6 +147,12 @@ def make(source, out, cache, public, scenes=None):
                 add([packing.plain(name), server.sha256(path), size, "", *(["", pieces] if pieces else [])], rows)
                 ours += size
                 continue
+        if name.startswith("branding/film/"):
+            # The flight while a version starts: only with that version, and only Windows plays it.
+            if system == systems.WINDOWS:
+                server.put([path], public)
+                add([packing.plain(name), server.sha256(path), size, ""], films.setdefault(film_of(path), []))
+            continue
         if name.startswith(("branding/scenes/", "branding/shaders/")) and path.suffix == ".jpg":
             server.put([path], public)
             add([packing.plain(name), server.sha256(path), size, ""], pictures)
@@ -161,12 +176,18 @@ def make(source, out, cache, public, scenes=None):
     entry["key"] = hashlib.sha256(json.dumps([java["sha256"], [[name, listed["files"][number][1]] for name, number in inside]]).encode()).hexdigest()[:40]
     folder = len(listed["folders"])
     listed["folders"].append(entry)
-    for version in listed["versions"]:
-        version["files"] = sorted({*version["files"], *pictures})
-        version["folders"].append(folder)
-    listed["versions"].append({"id": "1.8.9", "files": rows + pictures, "folders": [folder], "jars": [], "objects": 31})
-    parts = [sorted(listed["files"][number][:2] for number in rows + pictures), entry["key"]]
+    # A version has the pictures, and so the film, of the last update that has some (Scenes::base).
+    updates = sorted((path.stem for path in (source / "branding/scenes").glob("*.jpg") if "-" not in path.stem), key=order)
+    film = lambda version: films.get(max((each for each in updates if order(each) <= order(version)), key=order, default=""), [])
     catalog = json.loads((source / "versions/catalog.json").read_text("utf-8"))
+    about = {each["id"]: each for each in catalog["versions"]}
+    for version in listed["versions"]:
+        version["files"] = sorted({*version["files"], *pictures, *film(version["id"])})
+        version["folders"].append(folder)
+        if film(version["id"]):     # asked for again when only the film is another one
+            about[version["id"]]["pin"] = hashlib.sha256("\n".join([about[version["id"]]["pin"], *(listed["files"][number][1] for number in film(version["id"]))]).encode()).hexdigest()
+    listed["versions"].append({"id": "1.8.9", "files": rows + pictures + film("1.8.9"), "folders": [folder], "jars": [], "objects": 31})
+    parts = [sorted(listed["files"][number][:2] for number in rows + pictures + film("1.8.9")), entry["key"]]
     catalog = {"format": catalog["format"], "classic": {"pin": hashlib.sha256(json.dumps(parts).encode()).hexdigest()}, "versions": catalog["versions"]}
     shutil.rmtree(out / "versions/files", ignore_errors=True)
     packing.write(out / "versions/files.json", packing.rows(listed))
