@@ -40,7 +40,7 @@ if ($settings.useWeave -and !$mods.Count) { throw 'No bundled Weave mods.' }
 if ($Full) {
     if (!$settings.useWeave -or !$settings.weaveOffline) { throw 'Full package requires offline Weave.' }
     foreach ($prefix in @('ATWLevelHead', 'ATWRebrand', 'RawInput', 'WeaveNoHitDelay', 'ATWOverlay',
-                           'ATWRenderBoost', 'ATWSafeWalk')) {
+                           'ATWRenderBoost', 'ATWSafeWalk', 'ATWFeel')) {
         if (@($mods | Where-Object { $_.Name -like "$prefix-*.jar" }).Count -ne 1) {
             throw "Expected one enabled $prefix jar."
         }

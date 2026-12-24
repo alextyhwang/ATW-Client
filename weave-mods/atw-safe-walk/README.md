@@ -1,32 +1,20 @@
 # ATW Safe Walk
 
-Press **K** in game or run `/safewalk` to toggle. Use `/safewalk on`,
-`/safewalk off` or `/safewalk status` for explicit control. Safe Walk starts
-off on each launch. The shortcut ignores typing in menus and chat. The client
-menu (Right Shift, then Mods) has the same switch and lets you change the key,
-which is kept in `<package>/data/home/.weave/atw-safe-walk.json`.
+Stops the player at the edge of a block, as sneaking does, at normal speed. **K** or `/safewalk [on|off|status]` switches it. It is off at every start. The menu page has the same switch and the key, which is all
+that is kept (`.weave/atw-safe-walk.json`).
 
-While walking on the ground, Minecraft's own 1.8.9 sneak edge check limits
-horizontal movement at unsupported edges. The hook extends just that check
-for the local player. Normal walking speed and actual sneak input still come
-from Minecraft. Jump to cross the edge. Flight, riding, spectating and
-airborne movement bypass the added check.
+Jumping crosses the edge. Flying, riding, spectating and being in the air are left alone.
 
-Safe Walk changes only the branch into the ledge check. Minecraft also uses
-the original grounded sneak flag for footsteps, walking distance and block
-callbacks, so the hook leaves that flag intact. If the movement method has
-no matching branch or several candidates, the hook leaves movement alone.
+## The hook
 
-Safe Walk sends no packets of its own. Minecraft still reports the resulting
-position to multiplayer servers, which can correct it. To investigate a
-snapback, compare the same ledge with Safe Walk off, with manual sneak, and
-with Safe Walk on. Each toggle or explicit on/off command starts a new
-counter. Use `/safewalk status` before the next toggle to read it. The
-first status also starts a count if needed. The client logs the mode and
-numbered server position/look events without coordinates. These include
-teleports and spawn changes, so compare timestamps with server logs.
+`LedgeHook` changes one read in `Entity.moveEntity`: the flag "on the ground and sneaking" just before Minecraft's own edge check. The same flag is read once more for footsteps, walking distance and
+block effects. That second read must stay as it is, or walking would count as sneaking. With no matching place, or more than one, nothing is changed and the log says so.
 
-Build and test with PowerShell 7 from the checkout root using
-`./scripts/build_mods.ps1 -Modules atw-safe-walk`. Add `-Install` to refresh
-the two seed copies. The tests inspect the real mapped movement method,
-verify its transformed stack and exercise the toggle and movement exceptions.
+The mod sends nothing. Minecraft reports the position that comes out, as always, and a server may correct it.
+
+## When a server pulls the player back
+
+Compare the same edge with Safe Walk off, with real sneaking and with Safe Walk on. Every switch starts a new count, so read `/safewalk status` before the next one. The log numbers each position the server sets, without
+coordinates. Teleports and respawns count too, so compare the times.
+
+`./scripts/build_mods.ps1 -Modules atw-safe-walk` builds and tests ([MODS.md](../../MODS.md)). The tests run the hook on Minecraft's real method.

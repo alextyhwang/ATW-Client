@@ -14,9 +14,9 @@ import zipfile
 ROOT_FILES = ("CMakeLists.txt", "buildconfig.cpp.in", "config.json", "res.qrc", "LICENSE", "AGENTS.md", "MODS.md")
 SCRIPTS = ("create_mac_bundle.py", "prepare_mac_test.py", "inventory_mac_runtime.py", "create_mac_transfer.py",
            "create_mac_app.py", "relocate_mac_qt.py", "set_hud_defaults.py")
-DOCS = ("PORTABLE.md", "MAC_PACKAGE.md", "MAC_IMPLEMENTATION_TASKS.md", "MAC_NATIVE_IMPLEMENTATION.md",
-        "MAC_INPUT_IMPLEMENTATION.md", "MAC_RENDER_INTEGRATION.md", "MAC_TEST_BUILD.md",
-        "MAC_RUNTIME_INVENTORY.md", "MAC_TEST_CONFIGURATION.md", "MAC_TEST_READY.md")
+DOCS = ("PORTABLE.md", "SIGN_IN.md", "PACKAGE_SIZE.md", "MAC_OLD_APP.md", "archive/MAC_PACKAGE.md", "archive/MAC_NATIVE_IMPLEMENTATION.md",
+        "archive/MAC_INPUT_IMPLEMENTATION.md", "archive/MAC_RENDER_INTEGRATION.md", "archive/MAC_TEST_BUILD.md",
+        "archive/MAC_RUNTIME_INVENTORY.md", "archive/MAC_TEST_CONFIGURATION.md", "archive/MAC_TEST_READY.md", "archive/MAC_UPDATES.md")
 MODULES = ("raw-input", "atw-render-boost")
 GAME = "data/home/AppData/Roaming/.minecraft/lunarclient"
 LUNAR_GAME = "data/home/.lunarclient/settings/game"
@@ -218,7 +218,7 @@ def main():
         files.extend((path, Path("source") / path.relative_to(repo), False) for path in tree_files(repo, directory))
     files += [(local(repo, "scripts/" + name), Path("source/scripts") / name, True) for name in SCRIPTS]
     files += [(local(repo, "docs/" + name), Path("source/docs") / name, True) for name in DOCS]
-    for path in local(repo, "docs/research").glob("MAC_*.md"):
+    for path in local(repo, "docs/archive/research").glob("MAC_*.md"):
         files.append((local(repo, path.relative_to(repo)), Path("source") / path.relative_to(repo), True))
     files.append((local(repo, "config/mac-test-settings.json"), Path("source/config/mac-test-settings.json"), True))
     for module in MODULES:
@@ -296,7 +296,7 @@ def main():
     write_json(output, "visual-baseline/weave/atw-levelhead.json", sanitize(preferences))
     for relative, data in profiles.items():
         write_json(output, Path("visual-baseline/lunar/settings/game") / relative, data)
-    copy_file(local(repo, "docs/MAC_TEST_READY.md"), output, "START-HERE.md", True)
+    copy_file(local(repo, "docs/MAC_OLD_APP.md"), output, "START-HERE.md", True)
     inventory = [{"path": path.relative_to(output).as_posix(), "sha256": digest(path)}
                  for path in sorted(tree_files(output, "."))]
     write_json(output, "TRANSFER-MANIFEST.json", {"schemaVersion": 1, "files": inventory})

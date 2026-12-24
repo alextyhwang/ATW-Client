@@ -1,41 +1,22 @@
-# Overlay agent notes
+# Rules for changing Overlay
 
-This module is ATW's Overlay; `optimal-zone` is its historical directory name.
-Read [README.md](README.md) for commands/features and [../../MODS.md](../../MODS.md)
-for the shared loader and installation contracts.
+What the parts are and how they are switched: [README.md](README.md). Read the part you change before you edit:
 
-## Implementation constraints
+- outlines, skins, name tags, the state of OpenGL: [docs/RENDERING.md](docs/RENDERING.md)
+- the map's ground, colors, shadows and shader: [docs/MAP_TERRAIN.md](docs/MAP_TERRAIN.md)
+- Lunar's minimap around our map: [README, One minimap](README.md#one-minimap)
 
-- Keep overlays local: no aiming, player rotation or gameplay packets.
-  LevelHead owns the shared packet/chat bridge.
-- Visible player fragments retain Minecraft's normal appearance. Textured chams
-  wraps the single normal player render with polygon offset; the extra hidden
-  pass draws only the base player model, never the full `doRender` path.
-- Preserve flat stencil-masked silhouettes and team colors. Armor, held items,
-  layers and nametags must not render twice; box ESP and footstep fallback trails
-  are intentionally absent.
-- Restore GL state after every pass. The HUD guard uses raw GL attribute/matrix
-  stacks; mixing cached GlStateManager mutations into that guard desynchronizes
-  Minecraft's state.
-- The minimap is Lunar's mod with our map in it (README, "One minimap"). Lunar's switch,
-  settings and server rules count; never keep our map up where Lunar would hide its own,
-  and never let Lunar's own drawing or chunk collecting run beside ours.
-- Minimap data comes from loaded client entities/blocks. Build snapshots and
-  bounded terrain samples on ticks; the HUD path interpolates and draws cached
-  textures. Preserve dirty-region uploads and world-change cleanup.
-- `map/` holds the map for every Minecraft version and imports no game class.
-  `modern/build.py` compiles it into the newer versions, so build those too after a
-  change there ([docs/VERSIONS.md](../../docs/VERSIONS.md), "The map").
-- Preserve heading-up motion, horizontal player range checks, visibility of
-  loaded invisible players and existing NPC/team classification.
-- Trajectory preparation reuse is independently OFF by default and remains
-  unqualified for active-item Lunar composition. See the experiment report
-  linked from README before changing its guard or claiming performance gains.
+Rules:
 
-Before editing chams, minimap, entity classification or GL state, read the
-relevant section of [docs/RENDERING.md](docs/RENDERING.md). It retains rendering
-constraints and diagnostic detail without loading them for every module task.
+- Everything stays local: no aiming, no turning of the player, no packets. LevelHead owns the one bridge from chat packets to commands.
+- What a player sees of other players stays Minecraft's own picture. Players are drawn normally once. The extra pass for hidden ones draws the plain body only, never `doRender`: that would draw armor,
+  items and name tags twice.
+- No boxes around players and no footprints. They were left out on purpose.
+- Lunar's switch, settings and server rules count for the map. Never show ours where Lunar would hide its own, and never let Lunar's drawing or chunk collecting run beside ours.
+- The map shows what the client has loaded, and nothing it had to ask or guess. Ticks collect it, frames only draw.
+- `map/` imports no game class. `modern/build.py` compiles it into the newer versions: after a change there build and look at both ([The minimap](../../docs/MAP.md)).
+- Put OpenGL back as it was after every pass. Inside the map's guard use plain GL calls only: Minecraft's `GlStateManager` remembers states, and a change through it that `glPopAttrib` undoes leaves
+  its memory wrong.
+- Every hook leaves the original code when it finds something unknown.
 
-Build/test from the repository root with PowerShell 7:
-`./scripts/build_mods.ps1 -Modules optimal-zone`.
-Add `-Install` to refresh both runtime copies, then restart Minecraft.
+Build and test from the repository root in PowerShell 7: `./scripts/build_mods.ps1 -Modules optimal-zone`. `-Install` copies the jar into both runtime folders; then restart Minecraft.

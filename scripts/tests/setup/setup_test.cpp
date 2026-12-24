@@ -411,7 +411,7 @@ static void weave(const QByteArray& file, const QByteArray& id, const QByteArray
 // The Mods tab, for both kinds of versions. OUT gets a picture of each state.
 static void mods(const QString& out) {
     ready();
-    for (const char* id : {"atw-overlay", "atw-levelhead", "atw-safe-walk", "atw-rebrand", "atw-render-boost", "rawinput", "nohitdelay", "atw-audio-follow"})
+    for (const char* id : {"atw-overlay", "atw-levelhead", "atw-safe-walk", "atw-rebrand", "atw-render-boost", "rawinput", "nohitdelay", "atw-feel", "atw-audio-follow"})
         weave(QByteArray(id) + ".jar", id, id);
     weave("theirs.jar", "someones-mod", "Someone's Mod");
     const QString folder = "data/games/26.4.1/mods/";
@@ -453,7 +453,7 @@ static void mods(const QString& out) {
                 image.save(out + "/mods-" + version + "-" + name + ".png");
             };
             const QStringList fast = old ? QStringList{"Render Boost", "Raw Input", "ATW Menu", "Audio Follow", "No Pinned Servers"} : QStringList{"Sodium", "Lithium", "FerriteCore"};
-            const QStringList ours = old ? QStringList{"Minimap", "Player Outlines", "Aim Point", "Arrow Path", "Base Alerts", "Level Head", "Safe Walk", "No Hit Delay"} : QStringList{"Minimap", "Player Outlines", "Aim Point", "Arrow Path", "Base Alerts", "Level Head", "Safe Walk", "No Hit Delay"};
+            const QStringList ours = old ? QStringList{"Minimap", "Player Outlines", "Aim Point", "Arrow Path", "Base Alerts", "Level Head", "Safe Walk", "No Hit Delay", "Low Ping Feel"} : QStringList{"Minimap", "Player Outlines", "Aim Point", "Arrow Path", "Base Alerts", "Level Head", "Safe Walk", "No Hit Delay"};
             for (const QString& name : ours)
                 CHECK(shows(name));
             CHECK(shows(old ? "Someone's Mod" : "Their Minimap"));

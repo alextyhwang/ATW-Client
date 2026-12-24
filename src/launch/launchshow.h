@@ -43,7 +43,7 @@ public:
     static bool supported();
     // The system's switch for less animation.
     static bool reducedMotion();
-    // The curve for things arriving or leaving, from docs/UI_DESIGN.md.
+    // The curve for things arriving or leaving, from docs/MOTION.md.
     static double easeOut(double x);
     // Files the launcher, this window and the game leave for each other:
     //   pid       the game's process            progress  how full our bar is

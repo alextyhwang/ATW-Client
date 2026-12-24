@@ -1,5 +1,5 @@
 {
-  "source": "docs/UI_DESIGN.md (AtwTheme::Color) and res/branding/atw.svg",
+  "source": "src/gui/style/atwtheme.h (AtwTheme::Color) and res/branding/atw.svg",
   "colors": [
     { "token": "accent", "hex": "#4779D8", "use": "The one brand colour: logo bar, LAUNCH button, active tab, toggles, links" },
     { "token": "text-active", "hex": "#E7EDF9", "use": "Text on accent surfaces, active tab label" },

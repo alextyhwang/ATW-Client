@@ -59,7 +59,7 @@ class ModAboutTest {
     }
 
     @Test void ourOwnModsAreAllThereAndDifferWhereTheClientsDo() {
-        for (String id : List.of("minimap", "atw-outlines", "atw-aim", "atw-paths", "atw-alerts", "atw-levelhead", "atw-safe-walk", "nohitdelay", "rawinput", "atw-render-boost", "atw-audio-follow", "atw-rebrand")) assertNotNull(ModAbout.find("atw", id, "1.8.9"), id);
+        for (String id : List.of("minimap", "atw-outlines", "atw-aim", "atw-paths", "atw-alerts", "atw-levelhead", "atw-safe-walk", "nohitdelay", "atw-feel", "rawinput", "atw-render-boost", "atw-audio-follow", "atw-rebrand")) assertNotNull(ModAbout.find("atw", id, "1.8.9"), id);
         assertTrue(keys("1.8.9").startsWith("M opens"));
         assertTrue(keys("newer").startsWith("B opens"));
         assertNull(ModAbout.find("lunar", "no_such_mod", "newer"));

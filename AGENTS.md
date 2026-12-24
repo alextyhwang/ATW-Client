@@ -1,99 +1,30 @@
-# Agent notes
+# ATW Client
 
-This is the independent ATW-Client-Performance checkout. The main client is Lunar Minecraft
-1.8.9 with Weave 1.4.1 and Java 17. Every other version runs beside it on its own files
-([docs/VERSIONS.md](docs/VERSIONS.md)). Keep other checkouts and global game profiles separate.
+A launcher (Qt/C++) and mods for Lunar Client: Minecraft 1.8.9 and newer versions, on Windows, Linux and the Mac.
 
-## Goal
+**Goal:** someone who knows nothing about Minecraft or mods starts ATW and gets the fastest, best setup for their computer. So defaults are good and ask nothing, words are few and simple, and
+the launcher and the game offer the same things. People who know mods can add their own.
 
-Someone who knows nothing about Minecraft or mods starts ATW and gets the fastest, best
-setup for their computer, on any version Lunar offers. So:
+## Before you change something
 
-- Good defaults, no choices needed: the launcher picks renderer, speed mods and Java for the
-  version and the PC. Vulkan or OpenGL on Windows, whichever measures faster; Metal on the Mac.
-- A speed mod is on by default only after it was measured and found stable with Lunar.
-- Players who do know mods can add any mod to any version that has a mod loader, and find every
-  mod in one place, Lunar's own mod list.
+1. Find your task in [docs/README.md](docs/README.md) and read that one guide. New here: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) first.
+2. For anything a player sees, read the [design rules](docs/UI_DESIGN.md#design-rules).
+3. For a new idea about speed, look into [docs/SPEED_LOG.md](docs/SPEED_LOG.md): it may have been tried.
 
-## Read only what the task needs
+`docs/archive/` holds old reports. They are no tasks and no rules.
 
-- Build or change the launcher: [README.md](README.md).
-- Change the launcher/config UI: [docs/UI_DESIGN.md](docs/UI_DESIGN.md)
-  (Figma reference, tokens, components); styles live in `src/gui/style/atwtheme.*`.
-- Change the first start, or what comes over from Minecraft and Lunar:
-  [docs/ONBOARDING.md](docs/ONBOARDING.md).
-- Change logos, app/process icons or game branding: [docs/BRANDING.md](docs/BRANDING.md).
-- Design new branding, banners or screenshots: [branding/README.md](branding/README.md)
-  (brand kit and proposal workflow).
-- Change launcher settings: `src/config/config.h` and `src/config/config.cpp`
-  own schema, defaults and persistence. Add/load/save fields there and consume
-  them in launch/UI code. Use `atw-config` for settings; `--gui` and
-  `autoLaunchOnOpen` apply to the legacy `atw-client`, not `atw-launch`.
-- Change authentication, package paths, releases or diagnose server joins:
-  [docs/PORTABLE.md](docs/PORTABLE.md).
-- Change another Minecraft version, its mod (`modern/`) or the version picker:
-  [docs/VERSIONS.md](docs/VERSIONS.md).
-- Change what the player reads after a crash, or the report they copy: [docs/CRASH_HELP.md](docs/CRASH_HELP.md).
-- Change any Weave mod: [MODS.md](MODS.md), then that module's README and scoped
-  AGENTS.md if present.
-- Assess performance or select experiments: [ATW_RENDER_BOOST.md](ATW_RENDER_BOOST.md).
-- Find supporting evidence: [docs/README.md](docs/README.md). Load individual
-  reports as needed; historical plans and reviews are not a current task list.
+## Rules
 
-## Package boundaries
+- **The repository is public.** Keep out: Minecraft's and Lunar's files, packs, finished packages, accounts, tokens, private settings, the server's address and the word in the download line,
+  and paths or names of people. Logs and Java's command line can contain a session token: filter them before you show or save them.
+- **Test offline.** Test games never join, list or ping Hypixel or another public server. Opening Multiplayer pings the saved servers, so test packages have an empty list. Turn the sound off.
+- **Test in a package of your own.** Leave the packages people play with, their saved accounts and the global `~/.lunarclient`, `~/.weave` and `.minecraft` alone.
+- **Test what the change touches.** 1.8.9, 1.21.11, 26.3 and 26.4.1 stand for all versions. A mod for speed is on by default only after it was measured and found stable.
+- **Shared code first.** Files in `weave-mods/` can be compiled into the newer versions too (`SHARED` in `modern/build.py`): then build both.
+- Lunar's sign-in, account checks, paid cosmetics and Mojang's list of blocked servers stay as they are.
+- A release goes out only when Alex says so: [docs/RELEASE.md](docs/RELEASE.md).
 
-Canonical executables are `atw-launch` and `atw-config`. Settings live in
-`config/settings.json`; Java's private home is `data/home`. Lunar uses
-`.lunarclient`, Weave `.weave/mods`, and Minecraft
-`AppData/Roaming/.minecraft/lunarclient` beneath that home. Versions other than
-1.8.9 use `data/lunar`, `data/games/<version>`, `runtime/java-*` and `versions/`. Keep path changes
-aligned with CMake and `scripts/create_portable_bundle.ps1`.
-The bundle leaves out files the game never opens (unused Lunar mods, the Lunar
-launcher web UI, GraalVM tooling, music); on the Mac, `scripts/slim_mac_package.py`
-applies the same rules before `create_mac_app.py`. [docs/PACKAGE_SIZE.md](docs/PACKAGE_SIZE.md)
-gives the evidence. Before shipping something it excludes, or excluding something
-new, repeat its access-time trace and check the launcher code that loads it.
+## Documentation
 
-Use `cmake-build-weave141` as the build tree; `build/` is the existing private
-runtime package. Preserve its settings and account when refreshing binaries.
-Saved settings may override source defaults; inspect the relevant keys.
-
-## Authentication and distribution
-
-Never print or commit tokens, account files, private settings or runtime payloads.
-Lunar's `accounts.json` entry must omit `refreshToken` entirely: even an empty
-string triggers Lunar's failing refresh and account invalidation.
-Run account-store self-tests only in an empty scratch package.
-The release ZIP contains Minecraft/Lunar files and belongs only in the PRIVATE
-`alextyhwang/ATW-Client-Portable` repository; the source remote is public.
-
-For packaging/auth changes, run the two regression scripts documented in
-`docs/PORTABLE.md` with Windows PowerShell 5.1. Mod builds use PowerShell 7.
-
-## Linux
-
-[docs/LINUX_BUILD.md](docs/LINUX_BUILD.md): toolchain, package, what differs and why. The package takes 1.8.9 from a finished Windows package.
-Players read [docs/LINUX.md](docs/LINUX.md), which is the README inside it.
-
-## Mac
-
-[docs/MAC_BUILD.md](docs/MAC_BUILD.md): the package with every version, what differs and why. It is made like the one for Linux.
-Players read [docs/MAC.md](docs/MAC.md), which is the README inside it.
-
-## The earlier Apple-Silicon app (1.8.9 only, with its own updater)
-
-Build, package and update details: [docs/MAC_TEST_READY.md](docs/MAC_TEST_READY.md),
-[docs/MAC_TEST_BUILD.md](docs/MAC_TEST_BUILD.md) and
-[docs/MAC_UPDATES.md](docs/MAC_UPDATES.md). Shared Windows/Mac source is on
-`main`; the system seals the sign-in in `config/account.dat` (version 1, Keychain here,
-DPAPI on Windows), or a master password does where the player set one (version 2).
-Automatic updates come from the native Swift helper `scripts/mac/ATWUpdate.swift`
-reading the PRIVATE release feed (tags `mac-stable-vX.Y.Z`); copies from the
-small download update themselves instead ([docs/UPDATES.md](docs/UPDATES.md)). The helper's tests run only on a Mac:
-`python3 -B -m unittest scripts.tests.test_mac_updater scripts.tests.test_create_mac_app`.
-Over SSH the login keychain is locked, so any Keychain write or credential read
-must happen in the desktop session (see `scripts/mac/import_github_token.sh`).
-Never publish a Mac release as "Latest" (it is the Windows default) and never
-grant the Mac more than read access to the private repository where avoidable.
-Installed optimization state can differ from source; consult qualification
-reports before replacing retained baseline jars.
+A change of behaviour changes its guide in the same commit. Each fact stands in one guide; others link to it. A guide says how things are now, why, and which traps there are: no history, no diary.
+Trials for speed go into the speed log. Code says for itself what it does. `python scripts/tests/test_docs.py` checks links, the map and the length of this file.

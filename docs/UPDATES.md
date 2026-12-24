@@ -1,17 +1,17 @@
 # How the launcher updates itself
 
-For copies from the small download ([VERSIONS.md](VERSIONS.md#the-small-download)) on Windows, Linux and the Mac. They carry `versions/update.json`; a full package or a developer's build
-does not, and nothing of this happens there. The code is in `src/updater`.
+For copies from the small download ([DOWNLOADS.md](DOWNLOADS.md#the-small-download)) on Windows, Linux and the Mac. They carry `versions/update.json`; a full package or a developer's build
+does not, and nothing of this happens there. The code is in `src/updater`. The versions of Minecraft and their files are another matter: [DOWNLOADS.md](DOWNLOADS.md).
 
 ## What the player sees
 
-A button "Update" at the top once everything is downloaded and checked. One click opens the scene ([UI_DESIGN.md](UI_DESIGN.md#update-scene)): the old number breaks into squares, the new
+A button "Update" at the top once everything is downloaded and checked. One click opens the scene ([MOTION.md](MOTION.md#update-scene)): the old number breaks into squares, the new
 one is built from them, the window folds into the logo, and the new launcher unfolds from it with up to three lines of news, "Play" and "Not now". While a game runs it waits
 and goes on by itself. Nothing happens without that click, and LAUNCH never waits for any of it.
 
 ## Publishing
 
-`small.py` does it with every run, and `docs/NEWS.md` needs lines for the version first. It writes
+`small.py` does it with every run, and the upload after it puts it online ([how](DOWNLOADS.md#the-small-download)). [NEWS.md](NEWS.md) needs lines for the version first. It writes
 
 | | |
 | --- | --- |
@@ -20,7 +20,7 @@ and goes on by itself. Nothing happens without that click, and LAUNCH never wait
 | the list and the files, by their hash | name, SHA-256, size, rights and date of each file, and its pieces, each packed by zlib |
 
 - The build is the time in minutes, so it grows on every computer that packs. The same files again keep the build and are no update; a version can be published as often as needed.
-- The three systems are packed on three computers. `get-WORD.json` beside `public` carries their part of `latest.json`, and `small.scripts` writes it with the setup scripts.
+- The three systems are packed on three computers, which use the same SERVER folder one after the other. `get-WORD.json` beside `public` carries their part of `latest.json`, and `small.scripts` writes it with the setup scripts.
 - `latest.json` is below `/get`, which is never cached (`HEADERS` in `server.py`): launchers see it at their next look, 2.5 s after they open and then every three hours.
 - An installed version puts its large pictures over the small ones in `branding/scenes`. Both hashes are in the list, so an update leaves them. Films are not in it at all: they belong to a version.
   When `versions/files.json` has another film or jar for an installed version, LAUNCH fetches that, as after every new package.

@@ -1,0 +1,65 @@
+# Shaders
+
+The Shaders page in the game and its plain list in the launcher's Packs tab: which looks are offered, how they are loaded, and what happens when a pack fails.
+OptiFine draws them on 1.8.9, Iris everywhere else, and the page is the same for both. Off is the default, and nothing is ever chosen by itself. How the pages look
+is in [SHARED_PAGES.md](SHARED_PAGES.md#shaders).
+
+| Part | What it does |
+| --- | --- |
+| `res/shader-looks.json` | the looks: name, one line, weight, the pack's own Low, Medium and High, files by hash, and on which version and renderer each was seen working |
+| `src/core/shaders/shaderdesk.*` | which looks are offered, every word, downloads, questions; for the launcher's list and, through `atw-launch --shaders` (`shaderservice.h`), the game's page |
+| `src/core/shaders/shaderfiles.*` | what Iris and OptiFine read: the pack in use, a pack's settings, the renderer in `options.txt` |
+| `Shaders`, `ShaderLink`, `ShadersPage`, `ShaderPreview`, `ShaderTry`, `ShaderPictures` in ATW Rebrand | loading a pack in the game, watching over it, the pages and their pictures; shared by all versions |
+| `GameShaders`, one in ATW Rebrand and one in `modern/` | OptiFine and Iris behind the interface `ShaderEngine`, by reflection |
+
+## Offer a look
+
+**A look is offered only where it was seen**: in a world on that version and renderer, with outlines, minimap and world marks. After looking, write it down:
+
+```powershell
+python scripts/versions/shaderlooks.py files                                                    # the packs' newest files
+python scripts/versions/shaderlooks.py seen 26.4.1 vulkan mellow makeup reimagined unbound bsl  # replaces what was written: name every look that works
+```
+
+- `light` means 60 FPS and more on Low on a laptop with Intel Iris Xe at 1920 x 1080, `heavy` less than that.
+  [Measured](archive/VERSIONS_MEASUREMENTS_2026-12.md#what-the-shader-looks-cost-on-a-laptop) there on Low, with 150 to 240 FPS without a look: Mellow 85 to 121,
+  MakeUp 79 to 89, BSL 33 to 39, both Complementary 24 to 33.
+- Packs come from Modrinth to the player's own computer when a look is clicked, checked by SHA-512. They are never in our package: most may not be passed on.
+- Low, Medium and High are profiles of the packs. `ShaderFiles::setProfile` writes one into `<pack>.txt`, which Iris and OptiFine both read. The first one is chosen
+  by the graphics card's memory; after that only the player changes it.
+- Below 50 FPS the page and one line in the chat offer something lighter: a lower step, then a lighter look, then Off. With less than 3 GB of graphics memory the
+  page says "Too heavy here" for the heavy ones.
+
+The pictures of the page show Minecraft, so they are not in the repository: `res/menu/shaders`, copied to `branding/shaders`, which the game gets as `-Datw.shaders`.
+`<look>-<place>.jpg` (1920 x 1080; day, sunset, night, rain, water, cave, nether) and `<look>-card.jpg`, with `off` for Minecraft without shaders. One set serves all
+versions; without them the pages show colors. `scripts/scenes/lookset.py SHOTS OUT` makes them from 4K shots of the [picture tools](../scripts/scenes/README.md).
+
+## Which renderer
+
+- 26.2 and later draw with OpenGL or Vulkan (`preferredGraphicsBackend`). The page offers "Use OpenGL" for the next start if looks were seen with OpenGL only, if one
+  failed, or on an AMD card on Windows, where Iris itself recommends it.
+- Iris for 26.2 ends the game while it starts with Vulkan. So while Iris is on, 26.2 starts with OpenGL and the page says so (`ShaderFiles::beforeStart`).
+- Iris cannot run with Metal: [METAL.md](METAL.md).
+
+## Known failures
+
+- MakeUp has wrong colors on 1.16.5 and is white on 1.17.1. Mellow stays black on 1.16.5 and does nothing on 1.17.1.
+- BSL works on 1.16.5 with NVIDIA, not with Mesa on Linux, where the page turns it off again.
+- Mac: all five were seen on 26.4.1 (MoltenVK), 1.21.11 and 1.20.1 (Apple's OpenGL). On 1.16.5 none works ("Buffer blending is not supported on this platform"). The
+  other versions were not looked at there, so they offer none.
+- Mesa refuses programs of BSL that name an extension in the middle of a shader. The launcher sets `allow_glsl_extension_directive_midshader=true`.
+- 1.8.9: Fast Render, antialiasing and anisotropic filtering stop OptiFine's shaders, and its Render Quality above 1 draws the world at up to four times the pixels.
+  They go off with a look and come back with Off.
+- 1.8.9: outlines, optimal zone and paths are drawn after the pack has finished its picture, against the pack's depth (`AfterShaders` in Overlay). Nothing of ours
+  may touch the pack's framebuffers.
+
+## When a pack takes the game down
+
+A pack that only fails to load goes off again at once, with a sentence. For a crash there is the file `atw-shader-loading` in the version's game folder. The game
+writes it when a pack new to it is about to be built. It removes it once the world was drawn with the pack for three seconds, when the pack turns out not to work,
+and when the game is closed as usual.
+
+**If the game has ended and the file is still there, the game died with that pack.** Its first line is the pack's file, its second a name to show. The next start
+removes it, turns shaders off and says so on the page (`ShaderFiles::beforeStart`; the rules are in `shaderfiles.h`).
+
+Tests: `shaders` in `scripts/tests/tests.cmake`, `ShaderLinkTest` in ATW Rebrand.
