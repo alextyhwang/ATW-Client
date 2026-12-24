@@ -15,7 +15,6 @@ import net.minecraft.client.gui.GuiScreenResourcePacks;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.resources.ResourcePackRepository;
 import net.minecraft.client.settings.GameSettings;
-import org.lwjgl.Sys;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.opengl.Display;
 
@@ -26,7 +25,8 @@ import org.lwjgl.opengl.Display;
 public final class PacksPage {
     private static final float LEFT = ModsWindow.LEFT, WIDTH = ModsWindow.WIDTH, RIGHT = LEFT + WIDTH, LIST = ModsWindow.LIST, VIEW = ModsWindow.VIEW;
     private static final float ROW = 66, STEP = 72, HEADING = 38, ICON = 48;
-    private static final int CARD = 0xFF313135, OVER = 0xFF3C3C41, WARNING = 0xFFE8B65C, FAINT = 0xFF96979F;
+    private static final int CARD = 0xFF313135, OVER = 0xFF3C3C41, CHOSEN = 0xFF46464D, FAINT = 0xFF96979F;
+    static final int WARNING = 0xFFE8B65C;
     /** Minecraft's number for the Resource Packs button in its options. */
     private static final int OPTIONS_BUTTON = 105;
 
@@ -35,6 +35,11 @@ public final class PacksPage {
     private static final Map<BufferedImage, DynamicTexture> TEXTURES = new HashMap<>();
     private static TextBox search;
     private static String asked = "";
+    /** The pack whose side is open, or null, and the file last asked about. */
+    private static Row open;
+    private static String looked = "";
+    /** Whether it is in the list now; a search can leave it out for a while. */
+    private static boolean listed;
     private static boolean opened, focused;
     /** Counts the frames that say so before the game stops to load the packs. */
     private static int applying;
@@ -47,7 +52,10 @@ public final class PacksPage {
         opened = false;
         applying = 0;
         search = null;
+        open = null;
+        looked = "";
         SCROLL.reset();
+        PackLooks.reset();
         for (DynamicTexture texture : TEXTURES.values()) texture.deleteGlTexture();
         TEXTURES.clear();
     }
@@ -61,6 +69,8 @@ public final class PacksPage {
     private static void look() {
         opened = true;
         focused = true;
+        // The finder may have ended before it could answer.
+        if (LINK.look() == null || !LINK.look().path().equals(looked)) looked = "";
         GameSettings settings = Minecraft.getMinecraft().gameSettings;
         State state = LINK.state();
         // What is still waiting for Apply stays chosen.
@@ -108,8 +118,35 @@ public final class PacksPage {
 
     static boolean typing() { return search != null && search.focused(); }
 
+    /** From the open pack back to the list alone. False when none is open. */
+    static boolean back() {
+        if (open == null) return false;
+        open = null;
+        return true;
+    }
+
+    /** The arrows go through the list. */
+    private static boolean arrow(int code) {
+        int step = code == Keyboard.KEY_UP ? -1 : code == Keyboard.KEY_DOWN ? 1 : 0;
+        State state = LINK.state();
+        if (step == 0 || state == null || LINK.failed()) return false;
+        List<Row> rows = state.rows();
+        find(rows);
+        int at = open == null || !listed ? step > 0 ? -1 : rows.size() : rows.indexOf(open);
+        for (at += step; at >= 0 && at < rows.size(); at += step) if (rows.get(at).pack()) {
+            open = rows.get(at);
+            listed = true;
+            float top = 0;
+            for (int i = 0; i < at; i++) top += height(rows.get(i));
+            SCROLL.reveal(top, STEP, VIEW);
+            break;
+        }
+        return true;
+    }
+
     /** The key Minecraft is handing out now. */
     static boolean typed() {
+        if (arrow(Keyboard.getEventKey())) return true;
         if (search != null && search.focused()) search.key(Keyboard.getEventCharacter(), Keyboard.getEventKey());
         return true;
     }
@@ -131,14 +168,17 @@ public final class PacksPage {
         if (state == null) return;
         if (!search.text().equals(asked)) { asked = search.text(); SCROLL.reset(); LINK.find(asked); }
 
+        find(state.rows());
+        boolean side = open != null && listed, live = !state.busy() && applying == 0;
+        float width = side ? PackSide.LIST : WIDTH;
         float content = 0;
         for (Row row : state.rows()) content += height(row);
         SCROLL.measure(content, VIEW);
-        Page.clip(LEFT, LIST, WIDTH, VIEW);
+        Page.clip(LEFT, LIST, width, VIEW);
         float y = LIST - SCROLL.at();
         for (Row row : state.rows()) {
             if (y < LIST + VIEW && y + height(row) > LIST) {
-                if (row.pack()) pack(row, y, !state.busy() && applying == 0);
+                if (row.pack()) pack(row, y, LEFT + width, live);
                 else if (row.kind.equals("header")) OptionsPage.heading(row.text, LEFT, y);
                 else Page.text(row.text, LEFT, y + 14, 18, Surface.QUIET);
             }
@@ -146,6 +186,25 @@ public final class PacksPage {
         }
         Page.unclip();
         SCROLL.bar(1256, LIST, VIEW);
+        if (side) {
+            if (!open.path.equals(looked)) LINK.look(looked = open.path);
+            PackLooks.Look look = LINK.look();
+            PackSide.draw(LINK, open, look != null && look.path().equals(open.path) ? look : null, live);
+        }
+    }
+
+    /** The open pack in the list as it is now. Its id is the pack's own; before the finder came to its file, only its name in the game is known. */
+    private static void find(List<Row> rows) {
+        listed = false;
+        if (open == null) return;
+        Row same = null;
+        for (Row row : rows) if (row.pack()) {
+            if (row.id.equals(open.id)) { same = row; break; }
+            if (!open.installed.isEmpty() && row.installed.equals(open.installed)) same = row;
+        }
+        if (same == null) return;
+        open = same;
+        listed = true;
     }
 
     private static float height(Row row) { return row.pack() ? STEP : row.kind.equals("header") ? HEADING : 48; }
@@ -162,7 +221,7 @@ public final class PacksPage {
 
         Page.button("Open folder", RIGHT - 7 - 146, ModsWindow.TOP + 7, 146, 34, Surface.Size.SMALL, 19, false, "packs.folder", button -> openFolder(repository().getDirResourcepacks()));
         String note = applying > 0 ? "Loading your packs..." : waiting ? "" : state == null ? "Looking for packs..." : state.status();
-        if (waiting || applying > 0) button("Apply", RIGHT - 7 - 146 - 10 - 100, ModsWindow.TOP + 7, 100, applying == 0 && !state.busy(), () -> applying = 1);
+        if (waiting || applying > 0) button("Apply", RIGHT - 7 - 146 - 10 - 100, ModsWindow.TOP + 7, 100, true, applying == 0 && !state.busy(), () -> applying = 1);
         float end = RIGHT - 7 - 146 - 18 - (waiting || applying > 0 ? 112 : 0);
         if (!note.isEmpty() && !LINK.failed()) {
             note = Page.fit(note, 18, end - 560);
@@ -170,8 +229,8 @@ public final class PacksPage {
         }
     }
 
-    private static void button(String label, float x, float y, float width, boolean enabled, Runnable action) {
-        if (enabled) { Page.button(label, x, y, width, 34, Surface.Size.SMALL, 19, true, "packs." + label, button -> action.run()); return; }
+    static void button(String label, float x, float y, float width, boolean accent, boolean enabled, Runnable action) {
+        if (enabled) { Page.button(label, x, y, width, 34, Surface.Size.SMALL, 19, accent, ("packs." + label).intern(), button -> action.run()); return; }
         Surface.raised(Paint.x(x), Paint.y(y), width * Paint.s, 34 * Paint.s, Surface.Size.SMALL, null, 0, false, false);
         Surface.label(label, Paint.x(x), Paint.y(y), width * Paint.s, 34 * Paint.s, 19, 0.62f, false);
     }
@@ -183,8 +242,19 @@ public final class PacksPage {
         try {
             if (System.getProperty("os.name", "").startsWith("Mac")) new ProcessBuilder("/usr/bin/open", path).start();
             else if (System.getProperty("os.name", "").startsWith("Windows")) new ProcessBuilder("explorer.exe", path).start();
-            else Sys.openURL("file://" + path);
+            else new ProcessBuilder("xdg-open", path).start();
         } catch (java.io.IOException unavailable) { ATWRebrand.log("The folder could not be opened: " + unavailable.getMessage()); }
+    }
+
+    /** Shows a file marked in its folder. */
+    static void showFile(java.io.File file) {
+        String os = System.getProperty("os.name", "");
+        try {
+            if (os.startsWith("Mac")) new ProcessBuilder("/usr/bin/open", "-R", file.getAbsolutePath()).start();
+            // Explorer wants quotes around the path alone, not around the option too.
+            else if (os.startsWith("Windows")) new ProcessBuilder("explorer.exe", "/select,", file.getAbsolutePath()).start();
+            else openFolder(file.getParentFile());
+        } catch (java.io.IOException unavailable) { ATWRebrand.log("The file could not be shown: " + unavailable.getMessage()); }
     }
 
     /** Without the launcher's finder Minecraft's own screen still works. */
@@ -194,32 +264,31 @@ public final class PacksPage {
         Page.small("Use Minecraft's screen", 610, 420, 220, false, "packs.vanilla", button -> Minecraft.getMinecraft().displayGuiScreen(new GuiScreenResourcePacks(Minecraft.getMinecraft().currentScreen)));
     }
 
-    private static void pack(Row row, float y, boolean live) {
-        boolean over = Page.over(LEFT, y, WIDTH, ROW);
-        Page.rect(LEFT, y + ROW, WIDTH, 3, 0xFF1C1C20);
-        Page.rect(LEFT, y, WIDTH, ROW, over ? OVER : CARD);
+    private static void pack(Row row, float y, float right, boolean live) {
+        boolean chosen = row == open, over = Page.area(LEFT, y, right - LEFT, ROW, button -> { search.focus(false); open = chosen ? null : row; });
+        Page.rect(LEFT, y + ROW, right - LEFT, 3, 0xFF1C1C20);
+        Page.rect(LEFT, y, right - LEFT, ROW, chosen ? CHOSEN : over ? OVER : CARD);
         if (row.active) Page.rect(LEFT, y, 5, ROW, 0xFF000000 | Theme.accent().middle);
-        icon(row, LEFT + 16, y + 9);
+        icon(row, LEFT + 16, y + 9, ICON);
 
-        float x = LEFT + 80, end = RIGHT - 14 - (row.active ? 3 * 40 + 2 * 8 : 80) - 20;
-        name(row, x, y + 13, end - x);
+        float x = LEFT + 80, end = right - 14 - (row.active ? 3 * 40 + 2 * 8 : 80) - 20;
+        name(row, row.name.isEmpty() ? List.of(new Span(row.text, -1, false)) : row.name, x, y + 13, end - x);
         float at = x;
         at = part(row.version, at, y + 41, end, row.warn ? WARNING : 0xFF000000 | Theme.accent().top);
         at = part(row.note, at, y + 41, end, Surface.QUIET);
         part(row.about, at, y + 41, end, FAINT);
-        if (over && Page.over(LEFT, y, end - LEFT, ROW)) Page.tip(row.tip);
 
         if (row.active) {
             // From the right: remove, down, up, as in the launcher.
-            small(Icon.X, RIGHT - 14 - 40, y + 14, row.remove, live, () -> LINK.remove(row));
-            small(Icon.DOWN, RIGHT - 14 - 88, y + 14, row.down, live && !row.last, () -> LINK.move(row, -1));
-            small(Icon.UP, RIGHT - 14 - 136, y + 14, row.up, live && !row.first, () -> LINK.move(row, 1));
+            small(Icon.X, right - 14 - 40, y + 14, row.remove, live, () -> LINK.remove(row));
+            small(Icon.DOWN, right - 14 - 88, y + 14, row.down, live && !row.last, () -> LINK.move(row, -1));
+            small(Icon.UP, right - 14 - 136, y + 14, row.up, live && !row.first, () -> LINK.move(row, 1));
         } else if (row.usable && live) {
-            Page.button("Use", RIGHT - 14 - 80, y + 14, 80, 34, Surface.Size.SMALL, 19, false, row.use, button -> LINK.use(row));
+            Page.button("Use", right - 14 - 80, y + 14, 80, 34, Surface.Size.SMALL, 19, false, row.use, button -> LINK.use(row));
         }
     }
 
-    private static void small(Icon icon, float x, float y, Object key, boolean enabled, Runnable action) {
+    static void small(Icon icon, float x, float y, Object key, boolean enabled, Runnable action) {
         float s = Paint.s;
         if (enabled) {
             boolean over = Page.area(x, y, 40, 34, button -> action.run());
@@ -232,18 +301,20 @@ public final class PacksPage {
         Paint.end();
     }
 
-    private static void icon(Row row, float x, float y) {
+    /** side is 48 in the list. */
+    static void icon(Row row, float x, float y, float side) {
         BufferedImage picture = row.icon.isEmpty() ? null : LINK.icon(row.icon);
         if (picture != null) {
             int texture = TEXTURES.computeIfAbsent(picture, DynamicTexture::new).getGlTextureId();
-            Paint.texture(texture, Paint.x(x), Paint.y(y), ICON * Paint.s, ICON * Paint.s, 0, 0, 1, 1, 0xFFFFFFFF);
+            Paint.texture(texture, Paint.x(x), Paint.y(y), side * Paint.s, side * Paint.s, 0, 0, 1, 1, 0xFFFFFFFF);
             return;
         }
         // The launcher's stand-in for a pack without a picture: a block in the accent color.
         Theme.Accent accent = Theme.accent();
-        Page.rect(x + 6, y + 6, 36, 36, 0xFF000000 | accent.bottom);
-        Page.rect(x + 6, y + 6, 36, 12, 0xFF000000 | accent.top);
-        Page.rect(x + 6, y + 18, 18, 24, 0xFF000000 | accent.middle);
+        float cell = side / 8;
+        Page.rect(x + cell, y + cell, 6 * cell, 6 * cell, 0xFF000000 | accent.bottom);
+        Page.rect(x + cell, y + cell, 6 * cell, 2 * cell, 0xFF000000 | accent.top);
+        Page.rect(x + cell, y + 3 * cell, 3 * cell, 4 * cell, 0xFF000000 | accent.middle);
     }
 
     private static float part(String text, float x, float y, float end, int color) {
@@ -254,11 +325,10 @@ public final class PacksPage {
     }
 
     /** A name in its colors, cut with dots at the end of the room. */
-    private static void name(Row row, float x, float y, float room) {
+    static void name(Row row, List<Span> name, float x, float y, float room) {
         int plain = row.usable || row.active ? Surface.TEXT : FAINT;
-        if (row.name.isEmpty()) { Page.text(Page.fit(row.text, 20, room), x, y, 20, plain); return; }
         float end = x + room;
-        for (Span span : row.name) {
+        for (Span span : name) {
             int color = span.color() < 0 ? plain : 0xFF000000 | span.color();
             String text = span.text();
             boolean cut = Page.wide(text, 20) > end - x;

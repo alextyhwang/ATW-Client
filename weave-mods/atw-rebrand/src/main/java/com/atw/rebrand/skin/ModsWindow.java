@@ -255,19 +255,13 @@ public final class ModsWindow {
         if (Lunar.is(inner, WRAPPED_MENU)) inner = Lunar.get(inner, WRAPPED_SCREEN);
         if (window == null || inner != Lunar.get(window, WINDOW_PARENT)) return false;
         if (own < 0 && AtwModPage.stop() || TextBox.escape()) return true;
-        if (own == SHADERS && ShadersPage.back() || settings() && SettingsPage.back()) return true;
+        if (own == SHADERS && ShadersPage.back() || own == PACKS && PacksPage.back() || settings() && SettingsPage.back()) return true;
         if (own < 0 && tab() == SETTINGS && !settings()) showSettings();
         else close();
         return true;
     }
 
     // ---- Shared by the pages ----
-
-    /** The dark bar with a search field on its left. */
-    static void searchBar(Object field, String hint) {
-        Page.rect(LEFT, TOP, WIDTH, BAR, 0xFF1B1B1E);
-        search(field, hint, LEFT + INSET, 270);
-    }
 
     /** Lunar's field only keeps the text for its page. The typing happens in ours, which knows the keys of every system. */
     static void search(Object field, String hint, float x, float room) {
