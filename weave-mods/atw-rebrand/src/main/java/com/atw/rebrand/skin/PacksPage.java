@@ -69,6 +69,8 @@ public final class PacksPage {
     private static void look() {
         opened = true;
         focused = true;
+        // The finder may have ended before it could answer.
+        if (LINK.look() == null || !LINK.look().path().equals(looked)) looked = "";
         GameSettings settings = Minecraft.getMinecraft().gameSettings;
         State state = LINK.state();
         // What is still waiting for Apply stays chosen.
@@ -129,6 +131,7 @@ public final class PacksPage {
         State state = LINK.state();
         if (step == 0 || state == null || LINK.failed()) return false;
         List<Row> rows = state.rows();
+        find(rows);
         int at = open == null || !listed ? step > 0 ? -1 : rows.size() : rows.indexOf(open);
         for (at += step; at >= 0 && at < rows.size(); at += step) if (rows.get(at).pack()) {
             open = rows.get(at);
@@ -248,8 +251,8 @@ public final class PacksPage {
         String os = System.getProperty("os.name", "");
         try {
             if (os.startsWith("Mac")) new ProcessBuilder("/usr/bin/open", "-R", file.getAbsolutePath()).start();
-            // Explorer reads its own quotes, which must not stand around the option.
-            else if (os.startsWith("Windows")) Runtime.getRuntime().exec("explorer.exe /select,\"" + file.getAbsolutePath() + "\"");
+            // Explorer wants quotes around the path alone, not around the option too.
+            else if (os.startsWith("Windows")) new ProcessBuilder("explorer.exe", "/select,", file.getAbsolutePath()).start();
             else openFolder(file.getParentFile());
         } catch (java.io.IOException unavailable) { ATWRebrand.log("The file could not be shown: " + unavailable.getMessage()); }
     }

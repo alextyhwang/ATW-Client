@@ -33,6 +33,9 @@ class PackLinkTest {
     @Test void aCloserLookHasThePicturesThatThePackHas() throws Exception {
         PackLink link = new PackLink();
         assertNull(link.look());
+        link.look("C:/packs/One.zip");
+        link.take("{\"is\":\"look\",\"path\":\"C:/packs/Late.zip\",\"png\":\"\",\"items\":[],\"blocks\":[]}");
+        assertNull(link.look(), "an answer about a pack that is no longer open");
         link.take("{\"is\":\"look\",\"path\":\"C:/packs/One.zip\",\"png\":\"\",\"items\":[\"" + DOT + "\"],\"blocks\":[]}");
         PackLooks.Look look = link.look();
         assertEquals("C:/packs/One.zip", look.path());

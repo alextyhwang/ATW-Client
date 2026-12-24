@@ -59,7 +59,8 @@ final class PackLink extends LauncherLink {
 
     private final Map<String, BufferedImage> icons = new ConcurrentHashMap<>();
     private volatile State state;
-    /** The pack that is open. */
+    /** The pack that is open: the file asked about last, and the answer. */
+    private volatile String lookedAt = "";
     private volatile PackLooks.Look look;
     private volatile String sized = "", size = "";
 
@@ -91,7 +92,7 @@ final class PackLink extends LauncherLink {
         send(order);
     }
 
-    void look(String path) { JsonObject order = order("look"); order.addProperty("path", path); send(order); }
+    void look(String path) { lookedAt = path; JsonObject order = order("look"); order.addProperty("path", path); send(order); }
 
     /** What the pack asked for last looks like, or null while it is read. */
     PackLooks.Look look() { return look; }
@@ -112,10 +113,12 @@ final class PackLink extends LauncherLink {
             return;
         }
         if (string(message, "is").equals("look")) {
-            look = new PackLooks.Look(string(message, "path"), picture(string(message, "png")), pictures(message, "items"), pictures(message, "blocks"));
+            // A small pack can overtake a large one that was asked about before it.
+            if (string(message, "path").equals(lookedAt)) look = new PackLooks.Look(string(message, "path"), picture(string(message, "png")), pictures(message, "items"), pictures(message, "blocks"));
             return;
         }
         if (string(message, "is").equals("size")) {
+            if (!string(message, "path").equals(lookedAt)) return;
             size = string(message, "text");
             sized = string(message, "path");
             return;
