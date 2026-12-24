@@ -253,6 +253,9 @@ With "Caves and rooms: Automatic" the map changes to the cave or building the pl
 - **How.** The slice is a third `TerrainCache`, with one sample per block, beside the small and the big map of the surface. Both maps draw it. It is made when it is first needed (about 3.5 MB, and 0.8 MB
   of textures) and gets the time per tick the surface had; the surface keeps the small share the big map otherwise gets, so it is ready at the door. The big map comes as close as 1 block per pixel.
 
+- **Cost** of the map's tick, before and after, December 2026 on the desktop: in a cave 0.5 to 1.0 and 0.21 to 0.24 ms on 1.8.9, 0.47 and 0.27 ms on 26.4.1; under the sky the same as before.
+  Drawing takes as long as it did. In the first second of a new place a tick can take 2 ms, as when the map first opens.
+
 Ideas came from Xaero's Minimap (a roof of a certain size, a least time between changes) and JourneyMap (slices, glass and leaves), read in their public descriptions only, and from the source of
 [MapWriter](https://github.com/daveyliam/mapwriter) (MIT: only what is connected to the player) and [JustMap](https://github.com/Bulldog83/JustMap) (LGPL-3.0: sky light). No code was copied.
 
