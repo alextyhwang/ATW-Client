@@ -101,7 +101,8 @@ These parts have no Figma frame and reuse the same components and tokens:
 - Skin shows, tries on and wears skins and capes. A `SegmentSwitch` picks Skins or Capes, one
   under the player picks the arms, and the single button at the top wears what is being tried
   on, first in the open list, then in the other. The worn tile has an accent outline and a
-  check; the one being looked at has a lighter card and a thin gray outline. Tiles fill the
+  check; the one being looked at has a lighter card and a thin gray outline. The included skins have their names, which get smaller before they are cut.
+  A skin under the pointer has a small X that takes it out of the list at once, in place of the check; so does Delete. The player turns by dragging. Tiles fill the
   height in whole rows and scroll by whole rows. Messages lie over the end of the list and
   show only while there is something to say.
 

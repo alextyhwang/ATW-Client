@@ -73,13 +73,20 @@ class LookServiceTest {
         return null;
     }
 
+    /** How many skins of the player's own are in the list. Steve and Alex may come from a class path with the game on it. */
+    private static int own(JsonObject state) {
+        int count = 0;
+        for (JsonElement each : state.getAsJsonArray("skins")) if (!each.getAsJsonObject().has("name")) count++;
+        return count;
+    }
+
     @Test void showsWhatTheGameWouldShow() throws Exception {
         open();
         JsonObject state = loaded();
         assertEquals("Tester", state.get("name").getAsString());
         assertEquals("", state.get("text").getAsString(), "nothing to say");
         assertEquals("cape-0", worn(state));
-        assertEquals(1, state.getAsJsonArray("recent").size());
+        assertEquals(1, own(state));
         assertEquals(0, fake.changes());
         String skin = state.getAsJsonObject("worn").get("picture").getAsString();
         List<JsonObject> pictures = said("picture");
@@ -112,7 +119,7 @@ class LookServiceTest {
         orders.add("{\"do\":\"cape\",\"cape\":\"cape-2\"}");
         until(now -> "cape-2".equals(worn(now)));
         assertEquals(2, fake.changes());
-        assertTrue(Files.exists(folder.resolve("changed")), "tells the game");
+        assertTrue(Files.exists(folder.resolve("config/skins/changed")), "tells the game");
     }
 
     @Test void nonsenseIsIgnored() throws Exception {

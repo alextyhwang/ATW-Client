@@ -31,6 +31,7 @@ from pathlib import Path
 import lunarlibs
 import lunarnames
 import server
+import skins
 import systems
 from lunarlibs import RELEASES
 
@@ -305,6 +306,7 @@ def main():
         parts = [sorted(listed.files[n][:2] for n in entry["files"]), sorted(listed.folders[n]["key"] for n in entry["folders"]),
                  sorted([listed.jars[n]["to"], listed.jars[n]["made"]] for n in entry["jars"])]
         about["pin"] = hashlib.sha256(json.dumps(parts).encode()).hexdigest()
+    skins.put(package, cache)
     bundled = package / "versions/files"
     shutil.rmtree(bundled, ignore_errors=True)
     if not address:

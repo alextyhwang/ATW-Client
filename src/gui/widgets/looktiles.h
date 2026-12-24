@@ -21,6 +21,7 @@ struct LookTile {
     bool worn = false;
     bool shown = false;         // being looked at now
     bool enabled = true;
+    bool removable = false;     // has a small button to take it out of the list, and answers to Delete
     Sign sign = Sign::None;     // instead of a picture
 };
 
@@ -43,6 +44,7 @@ public:
 
 signals:
     void picked(int index);
+    void removed(int index);
     void focused(const QRect& tile);
 
 protected:
@@ -56,14 +58,19 @@ protected:
 
 private:
     int tileAt(const QPoint& position) const;
-    void setHot(int index);
+    QRect removeRect(int index) const;
+    // The tile under the pointer, or none, and whether the pointer is on its small button.
+    void point(const QPoint& position);
+    void drop(int index);
+    // The size at which a name fits, a little smaller for long ones.
+    int labelSize(int index, int room) const;
     QString label(int index, int room) const;
 
     Shape shape;
     QVector<LookTile> tiles;
     int tall = 100;
     int hot = -1, current = 0;
-    bool keyboard = false;
+    bool onRemove = false, keyboard = false;
 };
 
 // Scrolls the tiles by whole rows, so that none is ever cut in half.

@@ -38,6 +38,7 @@ python scripts/versions/package.py PACKAGE --cache FILES --mods MODS
   error it prints when the mods folder has none.
 - `pin.py`, then `lunarlibs.py`: Lunar's bootstrap has a list of libraries it fetches from Mojang on the first start, without checking
   them. `game.json` pins them, with Mojang's version file and the game, so that the install brings them and the first start needs no internet.
+- `package.py` also puts the included skins into `branding/skins`, from Minecraft's picture server and checked by hash (`skins.py`, which can be run alone; the list is `skins.json`).
 - `package.py` writes the lists into a package made by `scripts/create_portable_bundle.ps1`, about 1.4 MB for 31 versions. To know every
   size and hash it downloads some files into its cache, from Lunar, Lunar's Maven mirror, Mojang and Azul only.
 - `setup.py` also fetches the Eclipse compiler: the repository's Java 17 cannot read the classes of newer games.

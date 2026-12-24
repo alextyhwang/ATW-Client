@@ -97,17 +97,22 @@ button opens Minecraft's screen. `-Datw.launcher=PATH` names another launcher fo
 ## Skin page
 
 `look/` knows nothing of the game: `ProfileApi` makes the calls, `Look` runs them on one
-thread and holds the state, `SkinImage` checks files, `RecentSkins` keeps the last 24 in
-`config/skins`, and `Body` is the player's shape. `skin/LookPage` draws the tab, `LookModel` the player, `LookPicker` opens the
+thread and holds the state, `SkinImage` checks files, and `Body` is the player's shape. `SkinList` is what there is to
+pick from: `RecentSkins`, the last 24 worn, in `config/skins`, then `IncludedSkins`. `skin/LookPage` draws the tab, `LookModel` the player, `LookPicker` opens the
 system's file window and `LookInGame` shows a change on our own player.
 
 The launcher's Skin tab uses the same classes through `LookService`, a small Java program that
 reads and writes one JSON object per line:
 
-- In: `open {id, token}`, `again`, `file {path}`, `wear {skin, slim}`, `cape {cape}` (null for none).
+- In: `open {id, token}`, `again`, `file {path}`, `wear {skin, slim}`, `remove {skin, slim}`, `cape {cape}` (null for none).
 - Out: `model` once (the shape), `picture` once per skin or cape, and `state`
-  whenever something changed: what is worn, recent skins, capes, the message and whether a change can be sent.
+  whenever something changed: what is worn, the list of skins, capes, the message and whether a change can be sent.
 
+- The included skins are Steve and Alex from Minecraft's own file and those of `scripts/versions/skins.json`, which `skins.py`
+  puts into `branding/skins` of a package. Their pictures are not in the repository.
+- `Look.remove` takes a skin out of the list and leaves the account alone. `config/skins/removed` remembers it: an included
+  skin by its name, so it stays away when an update brings another picture, and every skin by its picture, so the one being worn does not come back.
+  Wearing it again, from a file for example, puts it back.
 - Clicking a skin or cape only previews it. Only `Look.wear` and `Look.wearCape` send a change.
 - The game's session token goes into one header, to `https://api.minecraftservices.com` only.
   Errors carry a kind and a status code, never server text. Redirects are not followed.
