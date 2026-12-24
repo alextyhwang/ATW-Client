@@ -328,6 +328,7 @@ public final class ClassCache {
             } else {
                 preparing = true;
                 load(names, game);
+                load(pages(game), game);
                 // In the order of a start, not in the one the threads happened to have.
                 Set<String> loaded;
                 synchronized (order) {
@@ -381,6 +382,23 @@ public final class ClassCache {
             log("the rest one by one, " + slower);
         }
         log("finished " + all.size() + " classes, " + (System.nanoTime() - start) / 1_000_000 + " ms");
+    }
+
+    /** All of our mod: no start opens every page of the menu, and the first look at one should not wait for its classes. */
+    private static List<String> pages(ClassLoader game) {
+        List<String> names = new ArrayList<>();
+        try {
+            if (game.getResource("com/atw/modern/Atw.class") == null || !(game.getResource("com/atw/modern/Atw.class").openConnection() instanceof java.net.JarURLConnection jar)) return names;
+            try (ZipFile zip = new ZipFile(new java.io.File(jar.getJarFileURL().toURI()))) {
+                for (var all = zip.entries(); all.hasMoreElements();) {
+                    String name = all.nextElement().getName();
+                    if (name.startsWith("com/atw/") && name.endsWith(".class") && !name.contains("/mixin/")) names.add(name.substring(0, name.length() - 6).replace('/', '.'));
+                }
+            }
+        } catch (IOException | java.net.URISyntaxException | RuntimeException none) {
+            log("without our pages, " + none);
+        }
+        return names;
     }
 
     /** The launcher's list of a start's classes, packed. */
