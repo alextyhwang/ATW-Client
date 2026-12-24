@@ -8,16 +8,13 @@ from pathlib import Path
 import numpy as np
 sys.path.insert(0,str(Path(__file__).resolve().parents[3]/'scripts/scenes'))
 from build import Scene,drips
-U,ROOMS,START,LAST=64,4,-344,-44      # a gap every 64 blocks; the last one stands at x = -44
-SWITCH=2.0                            # where in a gap (blocks behind its start) the film may change over
+from flight import Flight,U
+ROOMS,START,LAST=4,-344,-44      # a gap every 64 blocks; the last one stands at x = -44
 GAP=(-1,27)                           # what is the same in every gap
 FINAL=(34,23,80,-105,2,74)            # the camera of the 26.4 picture
-SPEED,END_SECONDS=6.6,9.0
 AIR='air'
-def ph(x): return (x-LAST)%U
-def zc(x): return 58+9*np.sin(2*np.pi*(x-LAST)/U)
-def yc(x): return 18+.7*np.sin(2*np.pi*(x-LAST)/U*2+1)
-def cut(x): return np.cos(np.arctan(9*2*np.pi/U*np.cos(2*np.pi*(x-LAST)/U)))     # a bend makes a cut straight across look wider
+F=Flight((4000,90,4000),LAST,ROOMS,FINAL,58,18,-14,film=(0,1))      # the film has the crystals and the camp; two rooms are enough for a usual start
+ph,zc,yc,cut=F.ph,F.zc,F.yc,F.cut
 
 def build():
     s=Scene(-START,84,116,23); X,Y,Z=s.X+START,s.Y,s.Z; P=ph(X); room=np.clip(((X-LAST)//U).astype(int)+ROOMS,-1,ROOMS)   # 0..3, then the mouth
@@ -98,34 +95,4 @@ def build():
                 if s.at(int(x-START),int(yi+dy),int(zi+dz)) not in (s.id(AIR),0): s.one(int(x-START),int(yi+dy),int(zi+dz),AIR)
     s.save('rooms')
 
-def bezier(p,t): a,b,c,d=(np.array(q,float) for q in p); return a*(1-t)**3+3*b*t*(1-t)**2+3*c*t*t*(1-t)+d*t**3
-def line():
-    pts=[(x,float(yc(x))+.6,float(zc(x))) for x in np.arange(START+6,-14,.05)]
-    a=np.array(pts[-1]); d=np.array(pts[-1])-np.array(pts[-2]); d/=np.linalg.norm(d); f=np.array(FINAL[:3],float); y=math.radians(FINAL[3]); look=np.array([-math.sin(y),0,math.cos(y)])
-    pts+=[tuple(bezier((a,a+d*17,f-look*14+np.array([0,.5,0]),f),t)) for t in np.linspace(0,1,1100)[1:]]
-    p=np.array(pts); return p,np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(p,axis=0),axis=1))])
-def smooth(x): x=np.clip(x,0,1); return x*x*x*(x*(6*x-15)+10)
-LINE=line()
-def at(q): return np.array([np.interp(q,LINE[1],LINE[0][:,k]) for k in range(3)])
-def along(x): return float(np.interp(x,LINE[0][:,0],LINE[1]))
-def poses(qs,ks):
-    end=float(LINE[1][-1]); fin=np.array(FINAL,float); o=[]
-    for q,k in zip(qs,ks):
-        here=at(q); ahead=at(min(q+8,end))
-        if q+8>=end or np.linalg.norm(ahead-here)<1e-6: d=np.array([-math.sin(math.radians(fin[3])),0,math.cos(math.radians(fin[3]))])
-        else: d=ahead-here; d/=np.linalg.norm(d)
-        yaw=math.degrees(math.atan2(-d[0],d[2])); pitch=-math.degrees(math.asin(d[1]))*.7
-        a,c=at(max(q-4,0)),at(min(q+4,end)); u,v=here-a,c-here; turn=math.atan2(u[0]*v[2]-u[2]*v[0],u[0]*v[0]+u[2]*v[2]) if np.linalg.norm(v)>1e-6 else 0
-        yaw=fin[3]+((yaw-fin[3]+180)%360-180)*(1-k); o.append(np.array([*here,yaw,fin[4]*k+pitch*(1-k),math.degrees(turn)*.16*(1-k),76+(fin[5]-76)*k]))
-    return o
-def way(rate=60,sub=1):
-    """Pictures of the four rooms, each from gap to gap, and of the ending from the last gap to the menu's camera."""
-    gap=[along(LAST+SWITCH-U*(ROOMS-k)) for k in range(ROOMS+1)]; n=round((gap[1]-gap[0])/SPEED*rate)*sub; parts=[poses(gap[k]+(gap[k+1]-gap[k])*np.arange(n)/n,np.zeros(n)) for k in range(ROOMS)]
-    m=round(END_SECONDS*rate)*sub; t=np.arange(m)/(m-1); total=float(LINE[1][-1])-gap[-1]; v=SPEED*END_SECONDS/total
-    f=v*t+(10-6*v)*t**3+(-15+8*v)*t**4+(6-3*v)*t**5; e=poses(gap[-1]+total*f,smooth((t-.35)/.65)); e[-1]=np.array([*FINAL[:5],0,FINAL[5]]); return parts,e
-if __name__=='__main__':
-    if sys.argv[1]=='blocks': build()
-    elif sys.argv[1]=='way':
-        out,rate,sub=Path(sys.argv[2]),int(sys.argv[3]),int(sys.argv[4]); out.mkdir(parents=True,exist_ok=True); parts,e=way(rate,sub)
-        w=lambda name,f:(out/f'{name}.txt').write_text('\n'.join('%.4f %.4f %.4f %.4f %.4f %.4f %.3f'%(p[0]+4000,p[1]+90,p[2]+4000,*p[3:]) for p in f)+'\n')
-        w('rooms',[p for q in parts for p in q]); w('ending',e); print('each room',len(parts[0])/rate/sub,'s, ending',len(e)/rate/sub,'s')
+if __name__=='__main__': F.main(build)

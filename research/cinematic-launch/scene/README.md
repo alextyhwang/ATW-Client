@@ -1,0 +1,16 @@
+# Films for the start
+
+The flight of a version is a film made from the game with shaders: two rooms, joined by gaps that all look the same, and an ending that comes to rest
+on the main menu's picture. Films, pictures and the game stay in the lab folder (`SCENES_LAB`), never in the repo.
+
+- `flight.py`: the camera's way, the same for every film. `rooms.py` (26.4, ice) and `reef.py` (1.21.11, under the sea) build the blocks.
+- `rooms.py blocks` writes the voxel file, `roomcheck.py OUT.png reef` draws a map, looks for blocks in the way and compares what the camera sees in every gap.
+- `rooms.py way FOLDER 60 4` writes the camera's places, four for each picture of the film.
+- `build.sh LAB`, `lab.py start | run STEPS | stop`: the picture game (see `scripts/scenes/README.md`). Its `film` step sends every picture to ffmpeg. The caller
+  holds the game place.
+- `encode.sh NAME VERSION START [LUT]`: the film in 1440 and 1080 lines, its `json`, the launcher's picture and the menu's picture.
+
+They go to `branding/film` in the package, the menu's picture to `branding/scenes/VERSION.jpg` (with its `-loading` and `-dim` from
+`scripts/generate_menu_backgrounds.py`).
+
+Traps: reload the shader pack (`pack`) before every `film`: a second one after another comes out black; the shaders' clock must never jump back; after a jump of the camera wait until all land is drawn (`settle`); an encode is only done when ffmpeg has ended.

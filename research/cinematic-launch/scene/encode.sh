@@ -1,0 +1,13 @@
+#!/bin/bash
+# encode.sh NAME VERSION START [LUT]: rooms.mkv and ending.mkv of SCENES_LAB/flight/NAME (240 pictures a second) become the film of a version in NAME/film:
+# 60 a second, each the mean of three of four, which is a natural blur; H.264 in 1440 and 1080 lines; the launcher's picture at START; the menu's picture.
+cd "$SCENES_LAB/flight/$1" || exit 1; v=$2; mkdir -p film; printf "file rooms.mkv\nfile ending.mkv\n" > list.txt; lut=${4:+lut3d=file=$4,}
+count() { ffprobe -v error -count_packets -show_entries stream=nb_read_packets -of csv=p=0 "$1"; }
+r=$(count rooms.mkv); e=$(count ending.mkv); one=$(python -c "print($r/480)"); end=$(python -c "print($r/240)"); all=$(python -c "print(round(($r+$e)/240-.017,3))")
+[ -f master.mkv ] || ffmpeg -v error -y -f concat -i list.txt -vf "tmix=frames=3:weights='1 1 1',select='eq(mod(n\,4)\,2)',setpts=N/60/TB,${lut}format=yuv444p10le" -r 60 -an -c:v libx264 -preset ultrafast -crf 5 -threads 12 master.mkv
+x="aq-mode=3:aq-strength=0.8:ref=5:bframes=6:keyint=900:rc-lookahead=60:deblock=0,0"; c="scale=in_color_matrix=bt601:out_color_matrix=bt709"
+enc() { ffmpeg -v error -y -i master.mkv -an -vf "$1" -threads $4 -c:v libx264 -preset slower -tune film -x264-params $x -pix_fmt yuv420p -crf $2 -force_key_frames "0,$3,$one,$end" -color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv -movflags +faststart part-$5.mp4 && mv part-$5.mp4 film/$v-$5.mp4; }
+enc "$c" ${Q1440:-26} $3 8 1440 & enc "scale=1920:1080:flags=lanczos:in_color_matrix=bt601:out_color_matrix=bt709" ${Q1080:-26} $3 6 1080 & wait
+ffmpeg -v error -y -ss $3 -i master.mkv -frames:v 1 cover.png; ffmpeg -v error -y -sseof -0.03 -i master.mkv -update 1 -frames:v 1 home.png
+magick cover.png -quality 90 -sampling-factor 4:4:4 film/$v.jpg; magick home.png -quality 92 -sampling-factor 4:4:4 menu-$v.jpg
+echo "{\"start\": $3, \"rooms\": [0, $one], \"ending\": $end, \"end\": $all}" > film/$v.json; cat film/$v.json; ls -la film

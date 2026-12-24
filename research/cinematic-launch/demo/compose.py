@@ -54,7 +54,7 @@ def edges():
 BUT=[piece(677,421+round(87.5*i),1244,421+round(87.5*i)+75) for i in range(4)]
 TOP=[piece(38,34,247,87)]+[piece(1631+round(66*i),34,1631+round(66*i)+52,87) for i in range(4)]
 T1,M1=title(400*s); T2,M2=title(425*s)
-def hud(im,p,alpha=1.,arrive=0.):
+def hud(im,p,alpha=1.,arrive=0.,version='26.4.1'):
     """Title and bar while loading; arrive 0..1 turns both into the menu."""
     a=inout(min(1,arrive/.52)); up=H/2-405*s
     t=T1 if a<.5 else T2; tw=mix(T1.width-2*M1,T2.width-2*M2,a); t=t.resize((round(t.width*(tw/(t.width-2*(M1 if a<.5 else M2)))),round(t.height*(tw/(t.width-2*(M1 if a<.5 else M2)))))) if 0<a<1 else t
@@ -71,7 +71,7 @@ def hud(im,p,alpha=1.,arrive=0.):
     for i,(q,(x,y)) in enumerate(BUT[1:]+TOP):
         v=out((arrive-.33-.055*min(i,3))/.4)
         if v>0: im.alpha_composite(Image.blend(Image.new('RGBA',q.size),q,v),(x,y+round((1-v)*14*(1 if i<3 else -1))))
-    v=out((arrive-.4)/.4); text(im,29,H-51,'Minecraft 26.4.1' if arrive<=0 else 'ATW Client 26.4.1',16,alpha)
+    v=out((arrive-.4)/.4); text(im,29,H-51,'Minecraft '+version if arrive<=0 else 'ATW Client '+version,16,alpha)
 def frames(path,n=None,w=W,h=H,extra=''):
     p=subprocess.run(['ffmpeg','-v','error','-i',str(path),'-vf',f'{extra}scale={w}:{h}:flags=lanczos','-f','rawvideo','-pix_fmt','rgb24','-'],capture_output=True,check=True,cwd=S/'flight').stdout
     return np.frombuffer(p,np.uint8).reshape(-1,h,w,3)
@@ -135,27 +135,32 @@ def both(name):
         for x,y,q in ((12,8,'1  Film from the game with shaders'),(652,8,'2  Own renderer, live'),(332,368,'3  Shader pictures laid over blocks, live')): text(im,x,y,q,16)
         return im
     save(name,make,n)
-def flight(name,trace):
-    """The start as the launcher does it now: the picture in its header is where the flight begins, places from FilmPace (a trace, one a picture).
-    The places only go forward in the film, so it is read once, picture by picture."""
-    at=[int(float(x)*60+.5) for x in Path(trace).read_text().split()]; t0=1.33; n=len(at)
-    film=subprocess.Popen(['ffmpeg','-v','error','-ss',str(at[0]/60),'-i',str(S/'flight/rooms/fin/26.4-1440.mp4'),'-vf',f'scale={W}:{H}','-f','rawvideo','-pix_fmt','rgb24','-'],stdout=subprocess.PIPE)
-    ff=subprocess.Popen(['ffmpeg','-y','-v','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(R),'-i','-','-c:v','libx264','-preset','medium','-crf','20','-pix_fmt','yuv420p','-movflags','+faststart',str(O/f'{name}.mp4')],stdin=subprocess.PIPE)
-    here=at[0]-1; pic=None
-    def go(to):
-        nonlocal here,pic
-        while here<to:
-            raw=film.stdout.read(W*H*3)
-            if len(raw)<W*H*3: break
-            here+=1; pic=raw
-        return Image.frombytes('RGB',(W,H),pic)
+def flight(name,trace,film,version):
+    """The start as the launcher does it now: the picture in its header is where the flight begins, places from FilmPace (a trace, one a picture),
+    each blended from the two pictures of the film around it. The film is read once, picture by picture; a jump back opens it again."""
+    at=[float(x)*60 for x in Path(trace).read_text().split()]; t0=1.33; n=len(at); path=S/'flight'/film
+    ff=subprocess.Popen(['ffmpeg','-y','-v','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(R),'-i','-','-c:v','libx264','-preset','medium','-crf','19','-pix_fmt','yuv420p','-movflags','+faststart',str(O/f'{name}.mp4')],stdin=subprocess.PIPE)
+    reader=None; here=-1; have={}
+    def get(k):
+        nonlocal reader,here,have
+        if k in have: return have[k]
+        if reader is None or k<=here or k>here+400:
+            if reader: reader.kill()
+            reader=subprocess.Popen(['ffmpeg','-v','error','-ss','%.4f'%max(0,k/60-.004),'-i',str(path),'-vf',f'scale={W}:{H}','-f','rawvideo','-pix_fmt','rgb24','-'],stdout=subprocess.PIPE); here=k-1; have={}
+        while here<k:
+            raw=reader.stdout.read(W*H*3)
+            if len(raw)<W*H*3: return have[max(have)]
+            here+=1; have[here]=np.frombuffer(raw,np.uint8).reshape(H,W,3).astype(np.float32); have={q:v for q,v in have.items() if q>=here-1}
+        return have[k]
     for i in range(round((t0+n/R+2.2)*R)):
-        t=i/R; im=Image.new('RGBA',(W,H)); im.paste(desk,(0,0)); k=int((t-t0)*R); q=go(at[min(n-1,max(0,k))])
+        t=i/R; im=Image.new('RGBA',(W,H)); im.paste(desk,(0,0)); x=at[min(n-1,max(0,int((t-t0)*R)))]; k=int(x); u=x-k; q=get(k)
+        if u>.004: q=q*(1-u)+get(k+1)*u
+        q=Image.fromarray(np.clip(q+.5,0,255).astype(np.uint8))
         if t<.92: launcher(im,t,q)
         else: im.paste(q,(0,0))
         p=min(1,max(0,(t-1)/(n/R+t0-1.2))); p=.75*p+.25*p*p; alpha=out((t-.55)/.4); done=t-(t0+n/R)
-        if alpha>0: hud(im,p,alpha,max(0,done))
+        if alpha>0: hud(im,p,alpha,max(0,done),version)
         ff.stdin.write(im.convert('RGB').tobytes())
-    ff.stdin.close(); ff.wait(); film.kill(); print(name,os.path.getsize(O/f'{name}.mp4')>>10,'KB')
+    ff.stdin.close(); ff.wait(); reader.kill(); print(name,os.path.getsize(O/f'{name}.mp4')>>10,'KB')
 LUT='lut3d=file=menu.cube,'
-{'today':lambda:today('1-today'),'film':lambda:start('2-film',S/'flight/hq/master.mkv',lut=LUT),'own':lambda:start('3-own',O/'c-raw.mp4'),'laid':lambda:start('4-laid',O/'d-raw.mp4'),'both':lambda:both('5-side-by-side'),'flight':lambda:flight('8-flight',sys.argv[2])}[sys.argv[1]]()
+{'today':lambda:today('1-today'),'film':lambda:start('2-film',S/'flight/hq/master.mkv',lut=LUT),'own':lambda:start('3-own',O/'c-raw.mp4'),'laid':lambda:start('4-laid',O/'d-raw.mp4'),'both':lambda:both('5-side-by-side'),'flight':lambda:flight(*sys.argv[2:6])}[sys.argv[1]]()

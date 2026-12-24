@@ -205,10 +205,14 @@ game loads and comes to rest on the main menu's picture.
 - `FilmPace` decides the speed and, in the gap after each room, where to go on: next room or ending. All gaps look the same, so
   nobody sees the change. It aims at how long the last start took (`whole-VERSION`), waits in the tunnel before the last scene until the game reports
   its own progress, and never stands still. Once the menu is drawn it is there within half a second or fades.
+- The flight has any speed and the monitor any rate, so every picture on screen is blended from the two of the film around it, in whole steps of the
+  monitor's refresh. Showing the nearest one stutters. Each place in the file has a reading thread of its own, and where the film may go on next is
+  always read ahead, so a change of scene never waits for the disk.
 - The graphics card decodes (Media Foundation) and draws (Direct3D 11, in a child window); title and bar are laid on top. The smallest file that fills
   the window is taken, a smaller one if the card is not at least twice as fast as needed.
 - No film, no decoder, a player's own menu picture, or less motion in Windows' settings: the squares as before. `data/tmp/launch-show/film` says why.
-- The menu's picture of such a version is the film's last picture. Films are made with `research/cinematic-launch/scene` (`rooms.py`).
+- The menu's picture of such a version is the film's last picture. A film has two rooms of 11 seconds and an ending of 9, so a
+  usual start sees each room once. Making one: `research/cinematic-launch/scene/README.md`.
 
 Curves: `cubic-bezier(.23,1,.32,1)` for things arriving or leaving,
 `cubic-bezier(.77,0,.175,1)` for things moving or growing.

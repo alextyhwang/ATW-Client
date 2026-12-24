@@ -1,6 +1,7 @@
 //
-// The film on Windows: Media Foundation decodes on the graphics card, its video processor scales, and one small shader lays
-// title and bar on top. Every system library is loaded when needed: "N" editions of Windows have no Media
+// The film on Windows: Media Foundation decodes on the graphics card, its video processor scales, and one small shader blends
+// neighbouring pictures and lays title and bar on top. The flight has any speed and the monitor any rate, so nearly every picture on
+// screen lies between two of the film; showing the nearest one instead would stutter. Every system library is loaded when needed: "N" editions of Windows have no Media
 // Foundation, and the launcher must start there too.
 //
 
@@ -11,13 +12,16 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <condition_variable>
 #include <deque>
 #include <mutex>
 #include <thread>
+#include <vector>
 
 #define COBJMACROS_OFF
 #include <initguid.h>
 #include <windows.h>
+#include <mmsystem.h>
 #include <d3d10.h>
 #include <d3d11.h>
 #include <d3dcompiler.h>
@@ -79,7 +83,7 @@ float4 colors(Point p) : SV_Target { return image.Sample(smooth, p.uv) * look.x;
 )";
 
 constexpr UINT kVideo = UINT(MF_SOURCE_READER_FIRST_VIDEO_STREAM);
-constexpr int kAhead = 5;           // decoded pictures waiting
+constexpr size_t kAhead = 6;        // decoded pictures waiting
 
 struct Picture { double at; Ref<IMFSample> sample; Ref<ID3D11Texture2D> texture; UINT slice; };
 
@@ -116,16 +120,25 @@ struct Film::Player {
     Ref<ID3D11BlendState> blend;
     Ref<ID3D11Buffer> constants;
     struct Layer { Ref<ID3D11Texture2D> texture; Ref<ID3D11ShaderResourceView> view; QSize size; QPoint at; } overlays[kLayers], final;
+    // The two pictures of the film around the present place, as colours in the window's size.
+    struct Frame { Layer layer; double at = -1; const void* tape = nullptr; } frames[2];
 
-    // One place in the file that is being read.
+    // One place in the file that is being read, by a thread of its own: reading takes longer now and then, drawing must not.
     struct Tape {
         Ref<IMFSourceReader> reader;
-        std::deque<Picture> pictures;
         double from = 0;
-        bool ended = false;
-    } tape, next;
+        std::mutex lock;
+        std::condition_variable more, room;
+        std::deque<Picture> pictures;
+        bool ended = false, failed = false, stop = false;
+    };
+    using TapeRef = std::shared_ptr<Tape>;
+    std::vector<std::thread> readers;
+    TapeRef tape, next;
+    double nextAt = -1;                 // where the second one stands
     UINT filmWidth = 0, filmHeight = 0;
     int shown = 0, late = 0;
+    double longest = 0;
 
     static LRESULT CALLBACK messages(HWND window, UINT message, WPARAM w, LPARAM l) {
         // Keys and clicks belong to the launcher's window.
@@ -201,7 +214,6 @@ struct Film::Player {
     }
 
     bool open(Tape& to, double from) {
-        to = Tape();
         to.from = from;
         Ref<IMFAttributes> wants;
         api.attributes(wants.put(), 3);
@@ -232,31 +244,81 @@ struct Film::Player {
         return FAILED(r) ? say("the film cannot jump", r) : true;
     }
 
-    // One more picture. False when it does not work on the graphics card.
-    bool read(Tape& from) {
-        for (int tries = 0; tries < 240 && !from.ended; ++tries) {
+    // One more picture. False at the end, or when it does not work on the graphics card (then failed is set).
+    bool read(Tape& from, Picture& p) {
+        from.failed = true;
+        for (int tries = 0; tries < 1000 && !from.stop; ++tries) {
             DWORD flags = 0;
             LONGLONG time = 0;
             Ref<IMFSample> sample;
             const HRESULT r = from.reader->ReadSample(kVideo, 0, nullptr, &flags, &time, sample.put());
             if (FAILED(r) || flags & MF_SOURCE_READERF_ERROR)
                 return say("decoding stopped", r);
-            from.ended = flags & MF_SOURCE_READERF_ENDOFSTREAM;
+            if (flags & MF_SOURCE_READERF_ENDOFSTREAM) {
+                from.failed = false;
+                return false;
+            }
             // A jump starts at the key picture before.
             if (!sample || double(time) / 1e7 < from.from - .008)
                 continue;
             Ref<IMFMediaBuffer> buffer;
             Ref<IMFDXGIBuffer> card;
-            Picture p;
             p.at = double(time) / 1e7;
             if (FAILED(sample->GetBufferByIndex(0, buffer.put())) || FAILED(buffer->QueryInterface(IID_IMFDXGIBuffer, card.any())) || FAILED(card->GetResource(IID_ID3D11Texture2D, p.texture.any())))
                 return say("the processor would have to decode");
             card->GetSubresourceIndex(&p.slice);
             p.sample = sample;
-            from.pictures.push_back(std::move(p));
+            from.failed = false;
             return true;
         }
-        return true;
+        return false;
+    }
+
+    TapeRef play(double from) {
+        auto to = std::make_shared<Tape>();
+        readers.emplace_back([this, to, from] {
+            CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+            SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
+            bool good = open(*to, from);
+            while (good) {
+                Picture p;
+                good = read(*to, p);
+                std::unique_lock<std::mutex> hold(to->lock);
+                if (good)
+                    to->pictures.push_back(std::move(p));
+                to->more.notify_all();
+                to->room.wait(hold, [&] { return to->stop || !good || to->pictures.size() < kAhead; });
+                good = good && !to->stop;
+            }
+            {
+                std::lock_guard<std::mutex> hold(to->lock);
+                to->ended = true;
+                if (to->stop)
+                    to->pictures.clear();
+            }
+            to->more.notify_all();
+            to->reader.reset();
+            CoUninitialize();
+        });
+        return to;
+    }
+
+    static void end(TapeRef& which) {
+        if (which) {
+            std::lock_guard<std::mutex> hold(which->lock);
+            which->stop = true;
+            which->pictures.clear();
+        }
+        if (which)
+            which->room.notify_all();
+        which.reset();
+    }
+
+    // Waits until so many pictures are there. False when they never will be.
+    static bool waitFor(const TapeRef& which, size_t count) {
+        std::unique_lock<std::mutex> hold(which->lock);
+        which->more.wait_for(hold, std::chrono::seconds(3), [&] { return which->ended || which->pictures.size() >= count; });
+        return which->pictures.size() >= count;
     }
 
     bool prepareProcessor() {
@@ -334,33 +396,81 @@ struct Film::Player {
         context->OMSetRenderTargets(1, &nowhere, nullptr);
     }
 
-    bool draw(const Picture& p, float toLast) {
-        Ref<ID3D11Texture2D> back;
-        if (FAILED(chain->GetBuffer(0, IID_ID3D11Texture2D, back.any())))
-            return false;
+    // A picture of the film as colours, in one of the two frames. Each is made once.
+    Frame* colours(const Picture& p, const void* of, const Frame* keep) {
+        for (Frame& f : frames)
+            if (f.at == p.at && f.tape == of)
+                return &f;
+        Frame& to = &frames[0] == keep ? frames[1] : frames[0];
+        if (!to.layer.texture) {
+            D3D11_TEXTURE2D_DESC d{};
+            d.Width = UINT(width);
+            d.Height = UINT(height);
+            d.MipLevels = d.ArraySize = d.SampleDesc.Count = 1;
+            d.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+            d.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
+            to.layer.size = QSize(width, height);
+            if (FAILED(device->CreateTexture2D(&d, nullptr, to.layer.texture.put())) || FAILED(device->CreateShaderResourceView(to.layer.texture.get(), nullptr, to.layer.view.put())))
+                return nullptr;
+        }
         D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC in{};
         in.ViewDimension = D3D11_VPIV_DIMENSION_TEXTURE2D;
         in.Texture2D.ArraySlice = p.slice;
         D3D11_VIDEO_PROCESSOR_OUTPUT_VIEW_DESC out{};
         out.ViewDimension = D3D11_VPOV_DIMENSION_TEXTURE2D;
         Ref<ID3D11VideoProcessorInputView> from;
-        Ref<ID3D11VideoProcessorOutputView> to;
+        Ref<ID3D11VideoProcessorOutputView> view;
         HRESULT r = videoDevice->CreateVideoProcessorInputView(p.texture.get(), kinds.get(), &in, from.put());
-        if (FAILED(r) || FAILED(r = videoDevice->CreateVideoProcessorOutputView(back.get(), kinds.get(), &out, to.put())))
-            return say("video view", r);
+        if (FAILED(r) || FAILED(r = videoDevice->CreateVideoProcessorOutputView(to.layer.texture.get(), kinds.get(), &out, view.put()))) {
+            say("video view", r);
+            return nullptr;
+        }
         D3D11_VIDEO_PROCESSOR_STREAM stream{};
         stream.Enable = TRUE;
         stream.pInputSurface = from.get();
-        if (FAILED(r = videoContext->VideoProcessorBlt(processor.get(), to.get(), 0, 1, &stream)))
-            return say("video blit", r);
+        if (FAILED(r = videoContext->VideoProcessorBlt(processor.get(), view.get(), 0, 1, &stream))) {
+            say("video blit", r);
+            return nullptr;
+        }
+        to.at = p.at;
+        to.tape = of;
+        return &to;
+    }
+
+    // between: how far the place is from the first picture to the second.
+    bool draw(const Picture& first, const Picture& second, float between, float toLast) {
+        Ref<ID3D11Texture2D> back;
         Ref<ID3D11RenderTargetView> target;
-        if (FAILED(r = device->CreateRenderTargetView(back.get(), nullptr, target.put())))
+        HRESULT r = chain->GetBuffer(0, IID_ID3D11Texture2D, back.any());
+        if (FAILED(r) || FAILED(r = device->CreateRenderTargetView(back.get(), nullptr, target.put())))
             return say("target", r);
+        const Frame* one = colours(first, tape.get(), nullptr);
+        const Frame* two = one && between > .004f ? colours(second, tape.get(), one) : one;
+        if (!one || !two)
+            return false;
+        lay(target.get(), one->layer, one->layer.size, 1);
+        if (two != one)
+            lay(target.get(), two->layer, two->layer.size, between);
         lay(target.get(), final, QSize(width, height), toLast);
         for (const Layer& layer : overlays)
             lay(target.get(), layer, layer.size, 1);
-        r = chain->Present(1, 0);
+        r = chain->Present(every, 0);
         return FAILED(r) ? say("present", r) : true;
+    }
+    UINT every = 1;                     // refreshes of the monitor for each picture
+    double period = 1 / 60.;            // seconds between two of them
+
+    // 60 to 144 pictures a second, or up to 75 where the card has less to spare while a game starts.
+    void meetMonitor() {
+        MONITORINFOEXW info{};
+        info.cbSize = sizeof info;
+        DEVMODEW mode{};
+        mode.dmSize = sizeof mode;
+        double rate = 60;
+        if (GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTOPRIMARY), &info) && EnumDisplaySettingsW(info.szDevice, ENUM_CURRENT_SETTINGS, &mode) && mode.dmDisplayFrequency > 24)
+            rate = mode.dmDisplayFrequency;
+        every = UINT(std::min(4., std::max(1., std::floor(rate / (speed > 8 ? 100 : 55)))));
+        period = every / rate;
     }
 
     // ---- The film's thread ----
@@ -369,9 +479,13 @@ struct Film::Player {
         CoInitializeEx(nullptr, COINIT_MULTITHREADED);
         // It has little to do, but at the right moment, while Java keeps every core busy.
         SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
+        timeBeginPeriod(1);
         const bool works = film();
-        tape = Tape();
-        next = Tape();
+        timeEndPeriod(1);
+        end(tape);
+        end(next);
+        for (std::thread& reader : readers)
+            reader.join();
         hasFailed = !works;
         if (manager) {
             manager.reset();
@@ -384,22 +498,18 @@ struct Film::Player {
     bool quick(const QString& path) {
         file = path;
         speed = 0;
-        if (!open(tape, plan.start))
+        Tape trial;
+        Picture p;
+        if (!open(trial, plan.start))
             return false;
         for (int i = 0; i < 3; ++i)
-            if (!read(tape))
+            if (!read(trial, p))
                 return false;
         const double from = now();
         const int count = 24;
-        std::deque<Picture> kept;
-        std::swap(kept, tape.pictures);
-        for (int i = 0; i < count && !stop; ++i) {
-            if (!read(tape))
+        for (int i = 0; i < count && !stop; ++i)
+            if (!read(trial, p))
                 return false;
-            if (kept.size() < kAhead)
-                kept.push_back(tape.pictures.front());
-            tape.pictures.clear();
-        }
         speed = count / std::max(1e-4, now() - from) / 60;
         return true;
     }
@@ -415,78 +525,96 @@ struct Film::Player {
                 break;
         if (!found)
             return stop ? false : speed > 0 ? say("decoding is too slow") : false;
-        // Again from its first picture; the ending waits beside it.
-        if (!open(tape, plan.start) || !read(tape) || !prepareProcessor() || !open(next, plan.ending) || !read(next))
+        // Again from its first picture. Where it may go on after this room waits beside it.
+        FilmPace pace(plan);
+        tape = play(plan.start);
+        next = play(nextAt = pace.other());
+        if (!waitFor(tape, 2) || !prepareProcessor())
             return false;
+        meetMonitor();
         fill(final, last, QPoint());
         {
             std::lock_guard<std::mutex> hold(lock);
             said = QStringLiteral("film %1 x %2 decoded by the graphics card, %3 times as fast as needed").arg(filmWidth).arg(filmHeight).arg(speed, 0, 'f', 1);
         }
         isReady = true;
-        FilmPace pace(plan);
-        double before = 0, fade = 0;
+        double clock = now(), fade = 0;
         int jumps = 0;
-        bool nextIsEnding = true;
-        Picture current = tape.pictures.front();
-        double drawn = -1;
+        bool seen = false;
+        int counted = 0, slow = 0;
+        double spent = 0;
         while (!stop) {
-            // Drawn once before it is shown, so that nobody sees an empty window.
-            const double t = now(), dt = before > 0 && visible ? std::min(.1, t - before) : 0;
-            before = t;
+            // Whole steps of the monitor, not the measured time: that wavers by a few milliseconds while Java starts, and the camera would too.
+            const double t = now();
+            if (t < clock + period - .0015)
+                std::this_thread::sleep_for(std::chrono::duration<double>(clock + period - .001 - t));
+            const double real = now() - clock, steps = std::max(1., std::round(real / period));
+            clock += steps * period + (real - steps * period) * .05;
+            if (seen) {
+                late += steps > 1;
+                longest = std::max(longest, real);
+                spent += real;
+                slow += steps > 1;
+                if (++counted == 40) {
+                    // The monitor is slower than it says, such as while saving power: its real pace from now on.
+                    if (slow > 16)
+                        period = spent / counted;
+                    counted = slow = 0;
+                    spent = 0;
+                }
+            }
+            const double dt = seen ? std::min(.1, steps * period) : 0;
+            seen = visible;
             if (expected >= 0)
                 pace.expect(expected.exchange(-1), sure);
             if (hurried)
                 pace.hurry();
-            if (visible && fade <= 0)
+            if (fade <= 0)
                 pace.step(dt);
-            if (fade > 0 || (visible && pace.tooFar()))
+            if (fade > 0 || (seen && pace.tooFar()))
                 fade += dt / .3;
             if (pace.jumps() != jumps) {
-                // The other tape already stands at the place it goes to.
                 jumps = pace.jumps();
-                if (nextIsEnding != pace.inEnding()) {
-                    if (!open(next, pace.at()) || !read(next))
-                        return false;
+                end(tape);
+                tape = next;
+                next = nullptr;
+            }
+            if (!pace.inEnding() && (!next || nextAt != pace.other())) {
+                end(next);
+                next = play(nextAt = pace.other());
+            }
+            // The two pictures around the place.
+            Picture first, second;
+            {
+                std::unique_lock<std::mutex> hold(tape->lock);
+                auto& all = tape->pictures;
+                auto there = [&] { return tape->ended || (all.size() > 1 && all[1].at > pace.at()); };
+                for (;;) {
+                    while (all.size() > 1 && all[1].at <= pace.at()) {
+                        all.pop_front();
+                        tape->room.notify_all();
+                    }
+                    if (there() || stop || tape->more.wait_for(hold, std::chrono::milliseconds(400)) == std::cv_status::timeout)
+                        break;
                 }
-                std::swap(tape, next);
-                next = Tape();
-                nextIsEnding = !pace.inEnding();
-                if (!pace.inEnding() && (!open(next, plan.ending) || !read(next)))
-                    return false;
-                nextIsEnding = true;
+                if (all.empty())
+                    return stop ? true : say("the film stopped");
+                first = all[0];
+                second = all.size() > 1 ? all[1] : all[0];
             }
-            while (int(tape.pictures.size()) < kAhead && !tape.ended && !stop)
-                if (!read(tape))
-                    return false;
-            bool other = drawn < 0;
-            int passed = 0;
-            while (!tape.pictures.empty() && tape.pictures.front().at <= pace.at() + .004) {
-                current = tape.pictures.front();
-                tape.pictures.pop_front();
-                other = true;
-                ++passed;
-            }
-            if (passed && passed > 1 + int(pace.speed()))
-                ++late;
             {
                 std::lock_guard<std::mutex> hold(lock);
                 for (int i = 0; i < kLayers; ++i)
                     if (over[i].changed) {
                         fill(overlays[i], over[i].image, over[i].at);
                         over[i].changed = false;
-                        other = true;
                     }
             }
-            if (other || fade > 0) {
-                if (!draw(current, float(std::min(1., fade))))
-                    return false;
-                drawn = current.at;
-                ++shown;
-            } else {
-                Sleep(2);
-            }
-            if (visible && (fade >= 1 || pace.arrived()))
+            const double gap = second.at - first.at;
+            if (!draw(first, second, gap > 0 ? float(std::min(1., std::max(0., (pace.at() - first.at) / gap))) : 0.f, float(std::min(1., fade))))
+                return false;
+            ++shown;
+            if (seen && (fade >= 1 || pace.arrived()))
                 hasArrived = true;
         }
         return true;
@@ -551,7 +679,7 @@ QString Film::report() const {
     if (!player)
         return {};
     std::lock_guard<std::mutex> hold(player->lock);
-    return player->said + (player->shown ? QStringLiteral(", %1 pictures shown, %2 late").arg(player->shown).arg(player->late) : QString());
+    return player->said + (player->shown ? QStringLiteral(", %1 pictures at %2 a second, %3 late, longest %4 ms").arg(player->shown).arg(qRound(1 / player->period)).arg(player->late).arg(qRound(player->longest * 1000)) : QString());
 }
 
 void Film::hide() {
