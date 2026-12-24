@@ -196,7 +196,9 @@ public final class Inside {
         boolean due = !slice.whole() && !slice.running() || sincePass >= PASS_TICKS && (stale || away >= WALKED)
                 || !slice.running() && (away > 0 || sincePass >= Math.max(REST_LEAST, Math.min(REST_MOST, slice.size() / 200)));
         if (due) {
+            int before = slice.cut();
             slice.begin(ground, bx, level, bz, cut);
+            if (before != Ground.NONE && before != slice.cut()) cache.recut(before, slice.cut());
             sincePass = 0;
             stale = false;
         }

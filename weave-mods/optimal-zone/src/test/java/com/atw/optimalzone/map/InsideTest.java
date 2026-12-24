@@ -232,6 +232,24 @@ class InsideTest {
         shown(63, 5, 0);
     }
 
+    @Test void hillsAndRoofsAroundFollowTheHeightOfTheFloorWithinASecond() {
+        blocks.house(-4, -4, 4, 4, 63, 4);
+        blocks.house(-4, -4, 4, 4, 68, 4);
+        blocks.house(-4, -4, 4, 4, 58, 3);
+        blocks.fill(20, 64, -40, 60, 69, 40, STONE);
+        settle();
+        shown(-2, 40, 0);
+        shown(63, 40, 60);
+        feet = 69;
+        ticks(35);
+        shown(69, 40, 0);
+        shown(63, 40, 60);
+        feet = 59;
+        ticks(35);
+        shown(-2, 40, 0);
+        shown(-2, 40, 60);
+    }
+
     @Test void aCaveFollowsItsSlopesAndShowsWaterAndLava() {
         blocks.fill(-5, 30, -5, 5, 34, 5, AIR);
         for (int i = 0; i < 12; i++) blocks.fill(5 + i, 30 - i, 0, 5 + i, 33 - i, 0, AIR); // down

@@ -61,6 +61,8 @@ public final class TerrainCache {
     private final Slice slice;
     /** A sample of several blocks lies around its place, one of a single block begins there. In samples. */
     private final double shift;
+    /** How high the ground is where the room does not reach, so that a new height of the cut only concerns the places between. */
+    private final short[] tops;
     private final String name;
     private final MapSheet.Maker maker;
     private final Consumer<String> log;
@@ -86,6 +88,7 @@ public final class TerrainCache {
     private TerrainCache(String name, double blocksPerSample, int reach, MapSheet.Maker maker, Consumer<String> log, Slice slice) {
         this.slice = slice;
         shift = slice == null ? 0 : 0.5;
+        tops = slice == null ? null : new short[SIZE * SIZE];
         this.name = name;
         this.blocksPerSample = blocksPerSample;
         this.reach = reach;
@@ -313,6 +316,13 @@ public final class TerrainCache {
     /** The room changed here: look at the place again, and at those beside it, whose walls depend on it. */
     void refresh(int x, int z) {
         for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) if (inside(x + dx, z + dz)) cutRefresh.set(index(x + dx, z + dz));
+    }
+
+    /** The room is cut at another height: hills and roofs between the two come or go. */
+    void recut(int before, int after) {
+        for (int index = 0; index < tops.length; index++) {
+            if (valid[index] && tops[index] != Short.MIN_VALUE && tops[index] <= before != tops[index] <= after) refresh(sampleX(index), sampleZ(index));
+        }
     }
 
     private boolean insideCutout(int dx, int dz) {
@@ -563,6 +573,7 @@ public final class TerrainCache {
             low = Math.min(low, floor);
         }
         boolean changed;
+        tops[index(x, z)] = Short.MIN_VALUE;
         if (own == Slice.PIT) {
             changed = set(x, z, VOID, 0, 0, 0, 0, 0);
         } else if (own != Ground.NONE) {
@@ -575,6 +586,7 @@ public final class TerrainCache {
         } else {
             int top = ground.top(x, z);
             while (top != Ground.NONE && ground.matter(x, top, z) == Ground.LEAVES) top = ground.below(x, top - 1, z);
+            if (top != Ground.NONE) tops[index(x, z)] = (short) top;
             changed = top == Ground.NONE || top > slice.cut() ? set(x, z, VOID, 0, 0, 0, 0, 0) : outside(x, top, z);
         }
         ground.release();
