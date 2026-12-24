@@ -34,7 +34,7 @@ final class AccentScreen extends GuiScreen {
         Paint.rect(Paint.x(415), Paint.y(222 + 366), 610 * s, 8 * s, 0xFF151519);
         Paint.rect(Paint.x(415), Paint.y(222), 610 * s, 366 * s, 0xFF252526);
         Paint.end();
-        float size = Type.size(24 * s);
+        float size = Type.of(24);
         Type.draw(failed ? "Couldn't save the color" : "Pick your color", size, Paint.x(445), Paint.y(264), Surface.TEXT, 3 * s, Surface.DROP);
         for (Object item : buttonList) {
             GuiButton button = (GuiButton) item;

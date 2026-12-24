@@ -93,8 +93,10 @@ PackRow PackBook::rowFor(const PackCatalog::Entry& entry) const {
     tip << QDir::toNativeSeparators(info.path);
     for (const QString& path : entry.otherPaths.mid(0, 5))
         tip << QDir::toNativeSeparators(path);
-    if (row.warn && row.usable)
+    if (row.warn && row.usable) {
+        row.warning = QStringLiteral("Some textures may be missing in %1.").arg(game.name);
         tip << QStringLiteral("Made for another version, so some textures may be missing in %1.").arg(game.name);
+    }
     row.tip = tip.join(QLatin1Char('\n'));
     return row;
 }

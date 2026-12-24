@@ -144,9 +144,9 @@ final class AtwModPage {
         else search.draw(ModAbout.SEARCH + 34, Page.top(ModsWindow.MIDDLE, 21), ModAbout.ROOM, 21, false);
     }
 
-    private static void row(Setting row, float y) {
+    static void row(Setting row, float y) {
         float left = ModSide.START;
-        if (row.kind == Kind.GROUP) { OptionsPage.heading(row.name, left, y); return; }
+        if (row.kind == Kind.GROUP) { OptionsPage.heading(row.name, left + Columns.LEFT, y); return; }
         if (row.kind == Kind.FOLD) {
             OptionsPage.fold(row.name, UNFOLDED.contains(row), left, y, then(button -> { if (!UNFOLDED.remove(row)) UNFOLDED.add(row); }));
             return;
@@ -162,21 +162,17 @@ final class AtwModPage {
             case COLOR -> color(row, y);
             default -> accent(row, y);
         };
-        if (row.kind != Kind.SWITCH && row.resettable()) {
-            free -= 43;
-            Page.icon(Icon.RESET, free, y + 8, 38, 16, "Reset to default", then(button -> row.reset()));
-        }
+        if (row.kind != Kind.SWITCH && row.resettable()) free = Columns.reset(free, y, then(button -> row.reset()));
+        free = Columns.note(row.note(), row.note(), row.name, left, free, y, Surface.QUIET);
         OptionsPage.title(row.name, left, y, free);
-        String note = Page.fit(row.note(), 17, free - 24 - left - 40 - Page.width(row.name, 20));
-        if (!note.isEmpty()) Page.text(note, free - 24 - Page.width(note, 17), Page.top(y + OptionsPage.ROW / 2, 17), 17, Surface.QUIET);
     }
 
     // Each draws one control at the right end and returns where the free part of the row ends.
 
     private static float toggle(Setting row, float y) {
         boolean on = Boolean.TRUE.equals(row.get()), hovered = Page.area(ModSide.START, y, ModSide.END - ModSide.START, OptionsPage.ROW, then(button -> row.set(!on)));
-        Surface.toggle(Paint.x(1171), Paint.y(y + 17), on, Surface.hover(row, on), hovered ? 1 : 0);
-        return 1171;
+        Columns.toggle(Columns.RIGHT, y, on, Surface.hover(row, on), hovered);
+        return Columns.RIGHT - Columns.SWITCH;
     }
 
     private static float choice(Setting row, float y) {
@@ -191,12 +187,12 @@ final class AtwModPage {
     private static float key(Setting row, float y) {
         boolean waiting = editing == row;
         int code = row.get() instanceof Integer number ? number : 0;
-        String label = waiting ? "Press a key" : Page.fit(OptionsPage.keys(Keyboard.getKeyName(code)), 19, 180);
-        Page.button(label, 1027, y + 10.5f, 200, 36, Surface.Size.SMALL, 19, waiting, row, then(button -> {
+        String label = waiting ? "Press a key" : OptionsPage.keys(Keyboard.getKeyName(code));
+        Columns.button(label, y, waiting, row, then(button -> {
             if (button == 1) row.set(0);
             else editing = waiting ? null : row;
         }));
-        if (Page.over(1027, y + 10.5f, 200, 36)) Page.tip("Right-click to clear");
+        if (Columns.overButton(y)) Page.tip("Right-click to clear");
         return 1027;
     }
 
@@ -213,15 +209,15 @@ final class AtwModPage {
             row.forget();
             secret.focus(true);
         });
-        if (typing) secret.draw(901, Page.top(y + OptionsPage.ROW / 2, 19), 300, 19, true);
-        else Page.line(saved.isEmpty() ? "Paste here" : saved, 901, y + OptionsPage.ROW / 2, 19, saved.isEmpty() ? Surface.OFF : Surface.TEXT);
+        if (typing) secret.draw(901, Page.top(y + OptionsPage.ROW / 2, Type.ROW), 300, Type.ROW, true);
+        else Page.line(saved.isEmpty() ? "Paste here" : Page.fit(saved, Type.ROW, 312), 901, y + OptionsPage.ROW / 2, Type.ROW, saved.isEmpty() ? Surface.OFF : Surface.TEXT);
         if (saved.isEmpty()) return 887;
         Page.icon(Icon.X, 844, y + 8, 38, 14, "Forget it", then(button -> row.set("")));
         return 844;
     }
 
     private static float button(Setting row, float y) {
-        Page.button(row.label(), 1027, y + 10.5f, 200, 36, Surface.Size.SMALL, 19, false, row, then(button -> { row.press(); if (row.opens().equals("hud")) HudEditor.open(); }));
+        Columns.button(row.label(), y, false, row, then(button -> { row.press(); if (row.opens().equals("hud")) HudEditor.open(); }));
         return 1027;
     }
 

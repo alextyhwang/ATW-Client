@@ -135,6 +135,9 @@ with `src/core/mods/modtexts`, both games with `ModAbout`; the headings and thei
 - Write only what the code does. FPS only with a measurement that is in `docs/`. Explain words a beginner does not know.
 - A mod without words of ours shows the description from its own file, or Lunar's.
 - `ModAboutTest` and `test_version_package.py` check that every shipped mod has both, that each line fits one row, and that the words have room under the picture.
+- The game's Mods page is one list in the parts its bar names: ATW, Yours (Fabric mods), HUD, Combat, Players, World. The bar marks the part at the top while
+  the page scrolls, and a click on a name goes there. `res/mod-tabs.json` says where each of Lunar's mods is; one that is in no part, or in two, fails
+  `ModSectionsTest`. All and Enabled choose which mods are listed; a search is one list with the best first. `ModSections` does this for both games.
 - Every card is the same: icon, name and switch in one row, the line below them, 16 to each edge.
 - A click opens the mod: a third of the page (`ModSide`, as wide as a card) has the picture and the words, the rest the settings. While the mouse is on a
   setting, that side tells what the setting does and shows its picture; a setting without words leaves the mod's own there.
@@ -181,7 +184,23 @@ first (`WindowMode.resolution`): LWJGL throws the window away before it tries, a
 before switching it on: servers that forbid it, what it needs, where it works.
 
 The window is short of height, so a page has one bar of 48 (`ModsWindow.BAR`) and its list goes down to the end of the window; there is no line below it.
-Setting rows are 57 high. The title is `Wordmark.together`: its letters grow by whole pixels, and what is left over must not go between them.
+Setting rows are 57 high.
+
+**Letters have few sizes** (`Type`): `NOTE` 17 for descriptions, hints and small buttons, `ROW` 20 for rows and their values, `BAR` 21 for the search, the words
+beside it and the tabs (as large as a row, or a step smaller where they would crowd each other), `TITLE` 24, `HEAD` 28.
+Whatever size a page asks for goes to the nearest of them. On the screen they grow by 8 real pixels at a time, because the face has eight steps, and are never
+smaller than 16. 1.8.9 on a Mac draws one pixel for each point, and its window is the screen less 80 points, such as 1200 x 675: that is the size to test, not only the
+large picture of the newer versions (two pixels for a point). Below 1440 x 810 the window with the tabs also takes the margin around it (`Paint.scale`),
+since the letters do not get smaller with it.
+
+**A row of settings is laid out by `Columns`**, in both games: name 20 from the left, control up to 1227, and the sign for resetting, a note or a value between them.
+A slider gets shorter for a long name, then the name is cut and told in full beside the pointer. Never type an x for a part of a row by hand. Headings begin
+where the names do; above cards they begin at the card's edge. `RowsTest` draws rows of every kind in 18 windows and measures that nothing touches.
+`RowTour` does the same with every real setting of a running game: driver step `rows ask`, later `rows`; in 1.8.9 put the test classes `RowTour` and `RowCheck` into the
+mod of a test package and call `RowTour.all`.
+
+**There is one ATW CLIENT** (`Wordmark`): 4/3 of a letter square between letters and 14/3 between words, at every size and place. It is scaled as a whole, by whole pixels
+for a square, and never pulled apart to fill a width. `launchshow.cpp`, `generate_branding.py` and `build_kit.py` have the same numbers, and `MenuSkinTest` compares them.
 
 Packs, Shaders and Skin are also pages in the game, and each has one engine that both programs use:
 
@@ -190,6 +209,10 @@ Packs, Shaders and Skin are also pages in the game, and each has one engine that
 | Packs | `src/core/packs` (`PackBook` has the rows and every word in them) | `packspage`, `packlist` | `PackLink` runs `atw-launch --packs` (`packservice.h`), `PacksPage` draws |
 | Shaders | `src/core/shaders` (`ShaderDesk` has the rows and every word in them) | `packspage`, `packlist` | `ShaderLink` runs `atw-launch --shaders` (`shaderservice.h`), `ShadersPage` draws, `GameShaders` loads |
 | Skin | `com.atw.rebrand.look` in ATW Rebrand | `LookClient` runs `LookService` in the package's Java, `skinpage`, `playerview`, `looktiles` draw | `LookPage` draws |
+
+In the game a click on a pack, or the arrow keys, opens it beside the list (`PackSide`): five of its items above five of its blocks, its icon, name, version,
+file and size. The engine reads those from the pack when it is opened (`PackReader::look`), and `PackLooks` puts them together off the game's thread in the
+size they have on the screen. A pack without any of these textures shows its icon there.
 
 Change what a page knows, says or does in the engine, and how it looks in both drawing parts.
 Each engine runs only while its page is in use, and packs can be changed only in the game

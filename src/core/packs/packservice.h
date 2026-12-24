@@ -7,8 +7,11 @@
 // In   open {game, packs, incompatible, version}   the game folder and the list it uses now; also looks again
 //      find {text}                        search
 //      use {key} / remove {name} / move {name, up}
+//      look {path}                        a closer look at one pack
 // Out  icon {icon, png}                   once for each icon, before the first row that shows it
 //      rows {rows, packs, incompatible, hint, status, busy}
+//      look {path, png, items, blocks}   the larger icon, and pictures of a few items and blocks
+//      size {path, text}
 //
 
 #ifndef ATW_PACKSERVICE_H

@@ -22,7 +22,7 @@ final class AccentScreen extends AtwScreen {
             Paint.rect(Paint.x(415), Paint.y(222 + 366), 610 * s, 8 * s, 0xFF151519);
             Paint.rect(Paint.x(415), Paint.y(222), 610 * s, 366 * s, 0xFF252526);
             Paint.end();
-            Type.draw(failed ? "Couldn't save the color" : "Pick your color", Type.size(24 * s), Paint.x(445), Paint.y(264), Surface.TEXT, 3 * s, Surface.DROP);
+            Type.draw(failed ? "Couldn't save the color" : "Pick your color", Type.of(24), Paint.x(445), Paint.y(264), Surface.TEXT, 3 * s, Surface.DROP);
             for (Theme.Accent accent : Theme.all()) {
                 int i = accent.ordinal();
                 float x = 445 + i % 4 * 140, y = 314 + i / 4 * 86;

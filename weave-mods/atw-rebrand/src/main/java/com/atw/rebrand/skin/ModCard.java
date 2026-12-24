@@ -20,6 +20,8 @@ final class ModCard {
 
     static boolean overSwitch(float x, float y, float height, boolean compact) { return Page.over(x + 254, y, 86, compact ? height : PAD + ICON + 4); }
 
+    static float nameRoom(boolean switchable) { return (switchable ? 260 : WIDTH - PAD) - NAME; }
+
     /** inside is whether the pointer is on the card, live is false for the one being dragged. */
     void draw(float x, float y, float height, boolean compact, boolean live, boolean inside) {
         // The card grows a little under the pointer, nothing else.
@@ -29,15 +31,18 @@ final class ModCard {
         Paint.rect(left, top + tall, wide, 4 * s, 0xFF19191D);
         Paint.gradient(left, top, wide, tall, 0xFF3C3C41, 0xFF313136);
         Paint.end();
-        float middle = compact ? y + height / 2 : y + PAD + ICON / 2, room = (switchable ? 256 : WIDTH - PAD) - NAME;
+        float middle = compact ? y + height / 2 : y + PAD + ICON / 2, room = nameRoom(switchable);
         Sprites.draw(Sprites.has(icon) ? icon : "missing", Paint.x(x + PAD), Paint.y(middle - ICON / 2), ICON * s, true);
-        // Two sizes and no more, so that names do not all look different.
-        float type = Page.wide(name, 21) <= room ? 21 : 17;
-        Page.line(Page.fit(name, type, room), x + NAME, middle, type, Surface.TEXT);
+        float letters = ModAbout.nameSize();
+        String shown = Page.fit(name, letters, room);
+        Page.line(shown, x + NAME, middle, letters, Surface.TEXT);
+        if (inside && !shown.equals(name)) Page.whole(name);
         boolean overSwitch = inside && switchable && overSwitch(x, y, height, compact);
         if (switchable) Surface.toggle(Paint.x(x + 268), Paint.y(middle - 11.5f), on, Surface.hover(toggle, on), overSwitch ? 1 : 0);
         if (compact) return;
-        float line = ModAbout.lineSize();
-        Page.line(Page.fit(state.isEmpty() ? about.line : state, line, LINE), x + PAD, y + PAD + ICON + 18, line, state.isEmpty() ? Surface.QUIET : warns ? 0xFFFFB45E : Surface.OFF);
+        String words = state.isEmpty() ? about.line : state, line = Page.fit(words, Type.NOTE, LINE);
+        if (inside && !line.equals(words)) Page.tip(words);
+        // As far from the lower edge as the icon is from the upper one.
+        Page.line(line, x + PAD, y + HEIGHT - PAD - Type.of(Type.NOTE) * 0.375f / s, Type.NOTE, state.isEmpty() ? Surface.QUIET : warns ? 0xFFFFB45E : Surface.OFF);
     }
 }

@@ -286,10 +286,17 @@ public final class Driver implements Runnable {
             //#endif
             case "advancements": Mc.open(new net.minecraft.client.gui.screens.advancements.AdvancementsScreen(me.connection.getAdvancements())); break;
             case "ride": me.sendOpenInventory(); break;
-            //#if MC >= 260300
+            //#if MC >= 12111
             case "snap":
-                // The game's own picture: programs outside often see a Vulkan window black.
-                net.minecraft.client.Screenshot.grab(Mc.mc().gameDirectory, Mc.mc().gameRenderer.mainRenderTarget(), said -> say("snap " + said.getString()));
+                // snap [NAME]: the game's own picture. Programs outside often see a Vulkan window black, and no more of a window than the screen has room for.
+                if (!with.isEmpty()) new java.io.File(Mc.mc().gameDirectory, "screenshots/" + with + ".png").delete();
+                net.minecraft.client.Screenshot.grab(Mc.mc().gameDirectory, with.isEmpty() ? null : with + ".png",
+                        //#if MC >= 260300
+                        Mc.mc().gameRenderer.mainRenderTarget(),
+                        //#else
+                        Mc.mc().getMainRenderTarget(),
+                        //#endif
+                        1, said -> say("snap " + said.getString()));
                 break;
             //#endif
             case "picture": {
@@ -371,6 +378,8 @@ public final class Driver implements Runnable {
             case "default": Pages.reset(with); break;
             case "use": say("use " + with + " " + Pages.use(with)); break;
             case "cards": say("cards " + Pages.cards(with)); break;
+            case "atw": com.atw.rebrand.skin.RowTour.show(with); break;
+            case "rows": say("rows " + (with.equals("ask") ? com.atw.rebrand.skin.RowTour.ask() : com.atw.rebrand.skin.RowTour.all(with.isEmpty() ? "0" : with))); break;
             case "size": Pages.window((int) number(with, 0, 1920), (int) number(with, 1, 1080)); break;
             case "scale": Pages.scale(Integer.parseInt(with)); break;
             case "loadpacks": Mc.mc().reloadResourcePacks(); break;
@@ -434,7 +443,7 @@ public final class Driver implements Runnable {
             case "tap": {
                 // Design pixels from the middle of the window, then through the real click path.
                 String[] w = with.split(" ");
-                double s = Math.min(com.atw.modern.old.Display.getWidth() / 1440.0, com.atw.modern.old.Display.getHeight() / 810.0) * (w.length > 2 ? Double.parseDouble(w[2]) : 1), g = com.atw.modern.game.Canvas.scale();
+                double s = Pages.scale(w.length > 2 ? Double.parseDouble(w[2]) : 1), g = com.atw.modern.game.Canvas.scale();
                 double x = (com.atw.modern.old.Display.getWidth() / 2.0 + (Double.parseDouble(w[0]) - 720) * s) / g, y = (com.atw.modern.old.Display.getHeight() / 2.0 + (Double.parseDouble(w[1]) - 405) * s) / g;
                 say("tap " + ((AtwScreen) Mc.screen()).click(x, y, com.atw.modern.game.Keys.mouseToGame(0)));
                 com.atw.modern.old.Mouse.left = false;

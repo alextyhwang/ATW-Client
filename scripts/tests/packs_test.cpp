@@ -104,6 +104,46 @@ static void testVersions() {
     CHECK(PackText::displayName(QStringLiteral("!!!.zip")) == "!!!.zip");
 }
 
+// The upper square is green, what is below it blue.
+static QByteArray strip(int width, int height) {
+    QImage image(width, height, QImage::Format_ARGB32);
+    image.fill(Qt::blue);
+    for (int x = 0; x < width; ++x)
+        for (int y = 0; y < qMin(width, height); ++y)
+            image.setPixelColor(x, y, Qt::green);
+    QByteArray bytes;
+    QBuffer buffer(&bytes);
+    image.save(&buffer, "png");
+    return bytes;
+}
+
+static void testLook(const QString& dir) {
+    const QByteArray textures = "assets/minecraft/textures/";
+    const QList<Item> files{{"pack.mcmeta", meta("1")}, {"pack.png", png(512), true}, {textures + "items/diamond_sword.png", strip(32, 32), true},
+                            {textures + "items/ender_pearl.png", "not a picture"}, {textures + "blocks/diamond_ore.png", strip(16, 64), true},
+                            {textures + "blocks/obsidian.png", strip(512, 512)}, {textures + "block/oak_planks.png", strip(16, 16)}};
+    save(dir + "/look/a.zip", zip(files));
+    for (const Item& file : files)
+        save(dir + "/look/folder/" + QString::fromLatin1(file.name), file.data);
+    for (const char* name : {"/look/a.zip", "/look/folder"}) {
+        const PackInfo pack = reading(dir + name);
+        const PackLook look = PackReader::look(pack, true);
+        CHECK(QImage::fromData(look.icon).size() == QSize(256, 256));
+        CHECK(look.items.size() == 1 && QImage::fromData(look.items.value(0)).size() == QSize(32, 32));
+        // An animation shows its first picture, a large one is made smaller.
+        CHECK(look.blocks.size() == 2 && QImage::fromData(look.blocks.value(0)).size() == QSize(16, 16));
+        CHECK(QImage::fromData(look.blocks.value(0)).pixelColor(8, 15) == QColor(Qt::green));
+        CHECK(QImage::fromData(look.blocks.value(1)).size() == QSize(128, 128));
+        CHECK(PackReader::size(pack) > 1000);
+        // Newer versions look for their own names first, and take the old ones where there are no others.
+        const PackLook newer = PackReader::look(pack, false);
+        CHECK(newer.blocks.size() == 1 && newer.items.size() == 1);
+    }
+    PackInfo missing;
+    missing.path = dir + "/look/missing.zip";
+    CHECK(PackReader::look(missing, true).items.isEmpty());
+}
+
 static void testReader(const QString& dir) {
     const Item asset{"assets/minecraft/a.png", "x"};
     auto check = [&](const char* name, const QByteArray& bytes) {
@@ -338,6 +378,7 @@ int main(int argc, char** argv) {
     if (!scratch.isValid()) return 3;
     testVersions();
     testReader(scratch.path());
+    testLook(scratch.path());
     testSelection(scratch.path());
     testCatalog();
     testBook();

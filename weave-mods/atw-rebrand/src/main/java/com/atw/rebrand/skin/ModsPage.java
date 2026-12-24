@@ -3,10 +3,7 @@ package com.atw.rebrand.skin;
 import static com.atw.rebrand.hook.LunarNames.*;
 
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -14,22 +11,15 @@ import java.util.Set;
 import java.util.WeakHashMap;
 import org.lwjgl.input.Mouse;
 
-/**
- * Every mod as a card: our own first, then Lunar's list with its order, search words and switches,
- * in the design's grid and filters.
- */
+/** Every mod as a card, ours and Lunar's with its switches, search words and order, in the parts of {@link ModSections}. */
 final class ModsPage {
-    private static final List<String> FILTERS = List.of("All", "Enabled", "ATW", "HUD", "Combat", "Players", "World");
-    private static final Set<String> COMBAT = ids("crosshair reach_display cps combo cooldowns hitbox hit_color damage_tint hurt_cam pvp_info one_seven_visuals tnt_countdown uhc_overlay shiny_pots toggle_sneak");
-    private static final Set<String> PLAYERS = ids("level_head nametag 3d_skins nick_hider team_view tab chat mumble_link hypixel_mod hypixel_bedwars quickplay horse_stats freelook snaplook auto_text_hotkey");
-    private static final Set<String> WORLD = ids("minimap time_changer coordinates weather_changer waypoints block_outline chunk_borders color_saturation fog fov lighting motion_blur particle_changer "
-            + "sound_changer item_physics 2d_items glint_colorizer shulker_preview worldedit_cui zoom day_counter direction_hud skyblock neu sba replaymod screenshot");
+    private static final List<String> NAMES = ModSections.NAMES.stream().filter(name -> !name.equals(ModSections.YOURS)).toList();
+    /** Where the names of the parts end. */
+    private static final float RIGHT = 1187;
     private static final long HOLD_NANOS = 350_000_000L;
-    /** A heading and the gap below it. */
-    private static final float HEADING = 38;
     private static final Map<Object, Card> CARDS = new WeakHashMap<>();
     private static final Scroll SCROLL = new Scroll();
-    private static int filter;
+    private static final ModSections<Card> SECTIONS = new ModSections<>();
     private static Card held;
     private static boolean onSwitch, dragging;
     private static long heldSince;
@@ -37,8 +27,6 @@ final class ModsPage {
     private static int slot;
 
     private ModsPage() {}
-
-    private static Set<String> ids(String words) { return new HashSet<>(Arrays.asList(words.split(" "))); }
 
     /** What never changes about a mod, read once. */
     private static final class Card {
@@ -59,7 +47,7 @@ final class ModsPage {
             toggle = new Object();
             id = own.id;
             name = own.name;
-            category = "ATW";
+            category = ModSections.ATW;
             ordered = false;
             ModAbout words = ModAbout.find("atw", id, "1.8.9");
             about = words == null ? ModAbout.of(name, own.about) : words;
@@ -76,7 +64,8 @@ final class ModsPage {
             Set<Object> tags = Lunar.call(details, MOD_CATEGORIES);
             // Lunar leaves mods it cannot place on the grid out of its numbering.
             ordered = tags.stream().noneMatch(tag -> "none".equals(tag.toString()));
-            category = COMBAT.contains(id) ? "Combat" : PLAYERS.contains(id) ? "Players" : WORLD.contains(id) ? "World" : "HUD";
+            category = ModSections.of(id);
+            if (!ModSections.knows(id)) com.atw.rebrand.ATWRebrand.log("No place on the Mods page for " + id);
             page = AtwMod.all().stream().filter(each -> each.lunar.equals(id)).findFirst().orElse(null);
             ModAbout ours = page == null ? null : ModAbout.find("atw", page.id, "1.8.9");
             about = ours == null ? lunar(id, name, details) : ours.add("", page.credit);
@@ -113,7 +102,7 @@ final class ModsPage {
     }
 
     static void reset() {
-        filter = 0;
+        SECTIONS.reset();
         held = null;
         dragging = false;
         SCROLL.reset();
@@ -122,7 +111,10 @@ final class ModsPage {
 
     static void wheel(int amount) {
         if (AtwModPage.shown()) AtwModPage.wheel(amount);
-        else if (!dragging) SCROLL.wheel(amount);
+        else if (!dragging) {
+            SECTIONS.follow();
+            SCROLL.wheel(amount);
+        }
     }
 
     private static List<Card> own() {
@@ -146,46 +138,45 @@ final class ModsPage {
         ShaderPictures.frame();
         if (AtwModPage.shown()) { AtwModPage.draw(); return; }
         Object field = Lunar.get(page, PAGE_SEARCH), settings = menuSettings();
-        ModsWindow.searchBar(field, "Search mods...");
+        Page.rect(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.BAR, 0xFF1B1B1E);
+        ModsWindow.search(field, ModSections.HINT, ModsWindow.LEFT + ModsWindow.INSET, ModSections.room(NAMES, RIGHT));
         Page.icon(Icon.MOVE, 1196, ModsWindow.MIDDLE - 21, 42, 20, "Move what is on your screen", button -> HudEditor.open());
-        Page.filters(FILTERS, filter, 1187, chosen -> { filter = chosen; SCROLL.reset(); });
 
         String wanted = Lunar.<String>call(field, "getText").trim().toLowerCase(Locale.ROOT), sort = Lunar.call(Lunar.call(settings, MENU_SORT), "get").toString().toLowerCase(Locale.ROOT);
         boolean compact = Lunar.<Boolean>call(Lunar.call(settings, MENU_COMPACT), "get"), custom = !sort.contains("alphabet") && !sort.contains("modified");
-        List<Card> own = own(), cards = cards(page);
+        List<Card> cards = cards(page);
         if (custom) cards.sort(Comparator.comparingInt(Card::index));
         else if (sort.contains("alphabet")) cards.sort(Comparator.comparing(card -> card.name));
         else cards.sort(Comparator.comparingLong(card -> -card.used()));
-        boolean movable = custom && filter == 0 && wanted.isEmpty() && !Lunar.<Boolean>call(Lunar.call(settings, MENU_LOCKED), "get");
-        for (List<Card> list : List.of(own, cards)) {
-            list.removeIf(card -> !matches(card, wanted));
-            // A mod called that comes before one that only mentions it.
-            if (!wanted.isEmpty()) list.sort(Comparator.comparing(card -> !card.name.toLowerCase(Locale.ROOT).contains(wanted)));
-        }
+        boolean movable = custom && !SECTIONS.enabled() && wanted.isEmpty() && !Lunar.<Boolean>call(Lunar.call(settings, MENU_LOCKED), "get");
+        cards.addAll(0, own());
+        cards.removeIf(card -> !matches(card, wanted));
+        // A mod called that comes before one that only mentions it.
+        if (!wanted.isEmpty()) cards.sort(Comparator.comparing(card -> !card.name.toLowerCase(Locale.ROOT).contains(wanted)));
 
         float height = compact ? ModCard.COMPACT : ModCard.HEIGHT, step = height + 15;
-        boolean headed = !own.isEmpty() && !cards.isEmpty();
-        // Where each list starts, counted from the top of the page.
-        float first = headed ? HEADING : 0, second = headed ? first + (own.size() + 2) / 3 * step + HEADING : 0;
-        drag(cards, movable, step, second);
-        SCROLL.measure((headed ? second : 0) + ((headed || own.isEmpty() ? cards : own).size() + 2) / 3 * step - 15 + 9, ModsWindow.VIEW);
+        drag(cards, movable, step);
+        SECTIONS.lay(cards, card -> card.category, !wanted.isEmpty(), step, SCROLL);
+        SECTIONS.bar(NAMES, RIGHT, SCROLL, () -> Lunar.call(field, "setText", ""), () -> {});
         // Room for a card that grows.
         Page.clip(ModsWindow.LEFT - 5, ModsWindow.LIST - 5, ModsWindow.WIDTH + 10, ModsWindow.VIEW + 10);
-        if (headed) {
-            OptionsPage.heading("ATW", ModsWindow.LEFT, ModsWindow.LIST - SCROLL.at());
-            OptionsPage.heading("More mods", ModsWindow.LEFT, ModsWindow.LIST - SCROLL.at() + second - HEADING);
+        for (ModSections.Part<Card> part : SECTIONS.parts()) {
+            float y = ModsWindow.LIST - SCROLL.at() + part.top();
+            if (SECTIONS.headed()) {
+                if (y > ModsWindow.TOP && y < ModsWindow.END) OptionsPage.heading(part.name(), ModsWindow.LEFT, y);
+                y += ModSections.HEADING;
+            }
+            grid(part.cards(), y, step, height, compact, wanted);
         }
-        grid(own, first, step, height, compact, wanted);
-        grid(cards, second, step, height, compact, wanted);
         if (dragging) card(held, design(Page.mouseX, true) - grabX, design(Page.mouseY, false) - grabY, height, compact, false, "");
         Page.unclip();
         SCROLL.bar(1256, ModsWindow.LIST, ModsWindow.VIEW);
-        if (cards.isEmpty() && own.isEmpty()) empty(field);
+        if (cards.isEmpty()) empty(field);
     }
 
     private static void grid(List<Card> cards, float from, float step, float height, boolean compact, String wanted) {
         for (int i = 0; i < cards.size(); i++) {
-            float x = ModsWindow.LEFT + 355 * (i % 3), y = ModsWindow.LIST - SCROLL.at() + from + step * (i / 3);
+            float x = ModsWindow.LEFT + 355 * (i % 3), y = from + step * (i / 3);
             if (y > ModsWindow.END || y + height + 4 < ModsWindow.LIST) continue;
             Card card = cards.get(i);
             if (dragging && card == held) Page.rect(x, y, 340, height, 0xFF1E1E21);
@@ -195,12 +186,11 @@ final class ModsPage {
 
     private static void empty(Object field) {
         Page.text("No matching mods", 720 - Page.width("No matching mods", 24) / 2, 372, 24, Surface.TEXT);
-        Page.small("Clear filters", 654, 420, 132, false, "Clear filters", button -> { filter = 0; Lunar.call(field, "setText", ""); });
+        Page.small("Clear filters", 654, 420, 132, false, "Clear filters", button -> { SECTIONS.reset(); Lunar.call(field, "setText", ""); });
     }
 
     private static boolean matches(Card card, String wanted) {
-        String chosen = FILTERS.get(filter);
-        if (filter == 1 && !card.on() || filter > 1 && !(card.own != null ? "ATW" : card.category).equals(chosen)) return false;
+        if (SECTIONS.enabled() && !card.on()) return false;
         if (wanted.isEmpty() || card.name.toLowerCase(Locale.ROOT).contains(wanted) || card.about.line.toLowerCase(Locale.ROOT).contains(wanted)) return true;
         return card.own != null ? card.own.find(wanted) != null : card.page != null && card.page.find(wanted) != null || Lunar.<Boolean>call(card.order, ORDER_MATCHES, wanted.replaceAll("\\s", ""));
     }
@@ -236,26 +226,28 @@ final class ModsPage {
         return (pixel - (across ? Paint.windowWidth() : Paint.windowHeight()) / 2) / Paint.s + (across ? Paint.DESIGN_WIDTH : Paint.DESIGN_HEIGHT) / 2;
     }
 
-    /** Holding a card for a moment picks it up; the others make room under the pointer. */
-    private static void drag(List<Card> cards, boolean movable, float step, float from) {
+    /** Holding a card for a moment picks it up; the others of its part make room under the pointer. */
+    private static void drag(List<Card> cards, boolean movable, float step) {
         if (held == null) return;
         if (!Mouse.isButtonDown(0)) { if (dragging) drop(cards); return; }
         if (!dragging && (!movable || !held.ordered || System.nanoTime() - heldSince < HOLD_NANOS)) return;
         dragging = true;
-        float y = design(Page.mouseY, false);
+        SECTIONS.follow();
+        float y = design(Page.mouseY, false), from = ModSections.HEADING;
         if (y < ModsWindow.LIST + 20) SCROLL.by(-9);
         else if (y > ModsWindow.END - 20) SCROLL.by(9);
+        // The parts are where they were in the last frame: moving a card inside its own changes none of them.
+        for (ModSections.Part<Card> part : SECTIONS.parts()) if (part.name().equals(held.category)) from += part.top();
         int column = Math.max(0, Math.min(2, (int) ((design(Page.mouseX, true) - ModsWindow.LEFT) / 355)));
         int row = Math.max(0, (int) ((y - ModsWindow.LIST + SCROLL.at() - from) / step));
-        cards.remove(held);
-        long ordered = cards.stream().filter(card -> card.ordered).count();
-        slot = (int) Math.min(ordered, row * 3L + column);
-        cards.add(slot, held);
+        slot = row * 3 + column;
+        place(cards);
     }
 
+    private static void place(List<Card> cards) { ModSections.move(cards, card -> card.ordered && card.category.equals(held.category), held, slot); }
+
     private static void drop(List<Card> cards) {
-        cards.remove(held);
-        cards.add(Math.min(slot, cards.size()), held);
+        place(cards);
         int index = 0;
         for (Card card : cards) if (card.ordered) Lunar.call(card.order, ORDER_SET, index++);
         Lunar.call(Lunar.call(ModsWindow.client(ModsWindow.window()), CLIENT_MODS), SAVE);

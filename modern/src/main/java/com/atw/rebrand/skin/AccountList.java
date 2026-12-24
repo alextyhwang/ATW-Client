@@ -50,7 +50,7 @@ final class AccountList {
     }
 
     static void draw(float left, float top, float plateFace, float lettering) {
-        x = left; y = top; face = plateFace; letters = Type.size(lettering * Paint.s); scale = plateFace / DESIGN_FACE;
+        x = left; y = top; face = plateFace; letters = Type.of(lettering); scale = plateFace / DESIGN_FACE;
         String name = Mc.mc().getUser().getName(), id = Mc.userId().replace("-", "");
         plate = 90 * scale + Type.width(name, letters);
 
