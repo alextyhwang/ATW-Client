@@ -54,14 +54,14 @@ final class Columns {
 
     /** The button at the right end of a row. */
     static void button(String label, float y, boolean accent, Object key, Page.Action action) {
-        Page.button(label, RIGHT - BUTTON, y + (ROW - BUTTON_HIGH) / 2, BUTTON, BUTTON_HIGH, Surface.Size.SMALL, Type.ROW, accent, key, action);
+        Page.button(label, RIGHT - BUTTON, y + (ROW - BUTTON_HIGH) / 2, BUTTON, BUTTON_HIGH, Surface.Size.SMALL, Type.NOTE, accent, key, action);
     }
 
     static boolean overButton(float y) { return Page.over(RIGHT - BUTTON, y + (ROW - BUTTON_HIGH) / 2, BUTTON, BUTTON_HIGH); }
 
     static void apply(String label, float y, Object key, Page.Action action) {
         float top = y + (ROW - BUTTON_HIGH) / 2;
-        Page.button(label, RIGHT - APPLY, top, APPLY, BUTTON_HIGH, Surface.Size.SMALL, Type.ROW, false, key, action);
+        Page.button(label, RIGHT - APPLY, top, APPLY, BUTTON_HIGH, Surface.Size.SMALL, Type.NOTE, false, key, action);
         if (Page.over(RIGHT - APPLY, top, APPLY, BUTTON_HIGH)) Page.tip("Set this for all mods");
     }
 

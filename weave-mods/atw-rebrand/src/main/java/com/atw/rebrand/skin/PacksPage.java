@@ -211,8 +211,8 @@ public final class PacksPage {
         // A click anywhere else on the page ends typing.
         Page.area(LEFT, ModsWindow.TOP, WIDTH, ModsWindow.END - ModsWindow.TOP, button -> search.focus(false));
         Page.area(201, ModsWindow.TOP, 330, ModsWindow.BAR, button -> search.focus(true));
-        if (search.text().isEmpty() && !search.focused()) Page.line(state == null ? "Search" : state.hint(), LEFT + ModsWindow.INSET + 34, ModsWindow.MIDDLE, 21, 0xFFACACB7);
-        else search.draw(LEFT + ModsWindow.INSET + 34, Page.top(ModsWindow.MIDDLE, 21), 280, 21, false);
+        if (search.text().isEmpty() && !search.focused()) Page.line(state == null ? "Search" : state.hint(), LEFT + ModsWindow.INSET + 34, ModsWindow.MIDDLE, Type.BAR, 0xFFACACB7);
+        else search.draw(LEFT + ModsWindow.INSET + 34, Page.top(ModsWindow.MIDDLE, Type.BAR), 280, Type.BAR, false);
 
         Page.button("Open folder", RIGHT - 7 - 146, ModsWindow.TOP + 7, 146, 34, Surface.Size.SMALL, 19, false, "packs.folder", button -> openFolder(repository().getDirResourcepacks()));
         String note = applying > 0 ? "Loading your packs..." : waiting ? "" : state == null ? "Looking for packs..." : state.status();

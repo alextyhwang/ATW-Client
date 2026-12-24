@@ -179,8 +179,8 @@ final class ModsPage {
         List<String> names = NAMES;
         float room = ModSections.room(names, RIGHT);
         Page.area(201, ModsWindow.TOP, room + 46, ModsWindow.BAR, button -> search.focus(true));
-        if (search.text().isEmpty() && !search.focused()) Page.line(ModSections.HINT, ModsWindow.LEFT + ModsWindow.INSET + 34, ModsWindow.MIDDLE, 21, 0xFFACACB7);
-        else search.draw(ModsWindow.LEFT + ModsWindow.INSET + 34, Page.top(ModsWindow.MIDDLE, 21), room, 21, false);
+        if (search.text().isEmpty() && !search.focused()) Page.line(ModSections.HINT, ModsWindow.LEFT + ModsWindow.INSET + 34, ModsWindow.MIDDLE, Type.BAR, 0xFFACACB7);
+        else search.draw(ModsWindow.LEFT + ModsWindow.INSET + 34, Page.top(ModsWindow.MIDDLE, Type.BAR), room, Type.BAR, false);
         if (com.atw.modern.menu.Menus.canArrange()) Page.icon(Icon.MOVE, 1196, ModsWindow.MIDDLE - 21, 42, 20, "Move what is on your screen", button -> { Sounds.play("click"); com.atw.modern.menu.Menus.arrange(); });
 
         String wanted = search.text().trim().toLowerCase(Locale.ROOT);

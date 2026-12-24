@@ -39,6 +39,41 @@ class PartsTest {
         assertTrue(wrong.isEmpty(), String.join("\n", wrong));
     }
 
+    @Test void theEscapeMenuIsInTheMiddleInEveryWindow() {
+        for (float[] window : RowCheck.WINDOWS) for (boolean playing : new boolean[] {true, false}) for (boolean own : new boolean[] {true, false}) {
+            Paint.pretended = window;
+            Paint.measure();
+            String where = (int) window[0] + "x" + (int) window[1] + " playing=" + playing + " own=" + own;
+            List<Paint.Mark> marks = new ArrayList<>(RowCheck.drawn(() -> HudMenu.draw(playing, own, "Advancements", true, button -> { })));
+            assertNull(RowCheck.touching(marks, 0, 1440), where);
+            for (Paint.Mark mark : marks) assertFalse(mark.words().contains("..."), where + ": " + mark.words());
+            Paint.Mark hint = marks.stream().filter(mark -> mark.words().startsWith("Drag")).findFirst().orElseThrow();
+            // The buttons at the lower end of the editor begin at 708.
+            assertTrue(hint.y() + hint.height() < Paint.y(708), where);
+            marks.removeIf(mark -> mark.words().startsWith("Drag"));
+            float top = Float.MAX_VALUE, end = 0, left = Float.MAX_VALUE, right = 0;
+            for (Paint.Mark mark : marks) {
+                top = Math.min(top, mark.y());
+                end = Math.max(end, mark.y() + mark.height());
+                left = Math.min(left, mark.x());
+                right = Math.max(right, mark.x() + mark.width());
+            }
+            float above = (window[1] / 2 - (top + end) / 2) / Paint.s;
+            assertTrue(above > 2 && above < 20, where + " is " + above + " above the middle");
+            assertEquals(window[0] / 2, (left + right) / 2, 2, where);
+            assertTrue(end < hint.y(), where);
+            // The way back is at the top, leaving below it, the small ones last.
+            if (!playing) continue;
+            float y = 0;
+            for (String word : new String[] {"Back to Game", "Settings", own ? "Save and Quit to Title" : "Disconnect", "Statistics"}) {
+                float next = marks.stream().filter(mark -> mark.words().equals(word)).findFirst().orElseThrow().y();
+                assertTrue(next > y, where + ": " + word);
+                y = next;
+            }
+            assertEquals(own, marks.stream().anyMatch(mark -> mark.words().equals("Host World")));
+        }
+    }
+
     private static String pack(String name, String about, boolean active, boolean warn) {
         return "{\"kind\":\"pack\",\"name\":[{\"text\":\"" + name + "\",\"color\":-1,\"bold\":false}],\"version\":\"1.20.5 - 1.21.11\",\"what\":\"Skyblock items and blocks\",\"note\":\"Downloads\",\"description\":\"" + about + "\",\"usable\":true,\"active\":"
                 + active + ",\"warn\":" + warn + ",\"warning\":\"" + (warn ? "Some textures may be missing in 1.21.11." : "") + "\",\"path\":\"C:/packs/" + name + ".zip\",\"id\":\"" + name + active + warn + "\",\"key\":\"k\",\"installed\":\"\"}";

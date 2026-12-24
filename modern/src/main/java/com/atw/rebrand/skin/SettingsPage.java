@@ -116,7 +116,7 @@ public final class SettingsPage {
     private static void parts() {
         List<Row> rows = shown, parts = new ArrayList<>();
         float room = PARTS;
-        for (Row row : rows) if (row.part != null && (room -= Page.width(row.part, 20) + 40) > 0) parts.add(row);
+        for (Row row : rows) if (row.part != null && (room -= Page.width(row.part, Type.BAR) + 40) > 0) parts.add(row);
         if (parts.size() < 2) return;
         List<String> names = new ArrayList<>();
         for (Row part : parts) names.add(part.part);

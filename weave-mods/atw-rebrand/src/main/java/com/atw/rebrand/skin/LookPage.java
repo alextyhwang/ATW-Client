@@ -109,7 +109,7 @@ final class LookPage {
         String shownCape = tryingCape ? cape : worn;
 
         preview(state, shownSkin, shownCape);
-        Page.segments(TABS, onCapes ? 1 : 0, X, TOP, 236, 44, 20, true, TABS, chosen -> { onCapes = chosen == 1; placed = false; target = nearest(onCapes ? BACK : FRONT); });
+        Page.segments(TABS, onCapes ? 1 : 0, X, TOP, 236, 44, Type.BAR, true, TABS, chosen -> { onCapes = chosen == 1; placed = false; target = nearest(onCapes ? BACK : FRONT); });
         action(look, worn);
         if (onCapes) capes(state, shownCape, worn);
         else skins(look, state, shownSkin);
@@ -122,8 +122,8 @@ final class LookPage {
         Page.rect(LEFT, TOP, PREVIEW, BOTTOM - TOP, PANEL);
         String name = Minecraft.getMinecraft().getSession().getUsername();
         if (state.profile() != null) name = state.profile().name();
-        name = Page.fit(name, 21, PREVIEW - 30);
-        Page.text(name, LEFT + (PREVIEW - (Type.canDraw(name) ? Page.width(name, 21) : 0)) / 2, TOP + 19, 21, WHITE);
+        name = Page.fit(name, Type.ROW, PREVIEW - 30);
+        Page.text(name, LEFT + (PREVIEW - (Type.canDraw(name) ? Page.width(name, Type.ROW) : 0)) / 2, TOP + 19, Type.ROW, WHITE);
 
         float y = BOTTOM - 57, middle = (TOP + 48 + y) / 2;
         Page.area(LEFT, TOP + 48, PREVIEW, y - TOP - 56, button -> { turning = true; grabbed = Page.mouseX; });

@@ -131,7 +131,7 @@ final class ModAbout {
         // The arrow is narrower than its square; its tip is above the words of the page.
         Page.icon(Icon.LEFT, left - 15, middle - 21, 42, 20, "All mods", back);
         Sprites.draw(Sprites.has(icon) ? icon : "missing", Paint.x(left + 34), Paint.y(middle - 16), 32 * Paint.s, true);
-        Page.line(Page.fit(name, 21, SEARCH - left - 78 - 16), left + 78, middle, 21, Surface.TEXT);
+        Page.line(Page.fit(name, Type.ROW, SEARCH - left - 78 - 16), left + 78, middle, Type.ROW, Surface.TEXT);
         if (!state.isEmpty()) Page.line(state, end - 16 - Page.width(state, 17), middle, 17, 0xFFFFB45E);
     }
 

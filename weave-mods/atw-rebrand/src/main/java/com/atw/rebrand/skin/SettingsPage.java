@@ -220,8 +220,8 @@ final class SettingsPage {
         float field = ModsWindow.LEFT + ModsWindow.INSET;
         ModsWindow.searchIcon(field);
         Page.area(field - 6, ModsWindow.TOP, 308, ModsWindow.BAR, then(button -> { if (button == 1) search.clear(); search.focus(true); }));
-        if (search.text().isEmpty() && !search.focused()) Page.line("Search all settings...", field + 34, ModsWindow.MIDDLE, 21, 0xFFACACB7);
-        else search.draw(field + 34, Page.top(ModsWindow.MIDDLE, 21), 270, 21, false);
+        if (search.text().isEmpty() && !search.focused()) Page.line("Search all settings...", field + 34, ModsWindow.MIDDLE, Type.BAR, 0xFFACACB7);
+        else search.draw(field + 34, Page.top(ModsWindow.MIDDLE, Type.BAR), 270, Type.BAR, false);
         if (!searching) parts(rows);
         SettingsSide.draw(groups, groups.indexOf(group), searching ? hits : null, then(index -> choose(groups.get(index))));
 

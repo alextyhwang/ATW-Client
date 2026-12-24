@@ -140,8 +140,8 @@ final class AtwModPage {
         if (!searches) return;
         ModsWindow.searchIcon(ModAbout.SEARCH);
         Page.area(ModAbout.SEARCH - 6, ModsWindow.TOP, ModAbout.ROOM + 38, ModsWindow.BAR, then(button -> search.focus(true)));
-        if (search.text().isEmpty() && !search.focused()) Page.line("Search options...", ModAbout.SEARCH + 34, ModsWindow.MIDDLE, 21, 0xFFACACB7);
-        else search.draw(ModAbout.SEARCH + 34, Page.top(ModsWindow.MIDDLE, 21), ModAbout.ROOM, 21, false);
+        if (search.text().isEmpty() && !search.focused()) Page.line("Search options...", ModAbout.SEARCH + 34, ModsWindow.MIDDLE, Type.BAR, 0xFFACACB7);
+        else search.draw(ModAbout.SEARCH + 34, Page.top(ModsWindow.MIDDLE, Type.BAR), ModAbout.ROOM, Type.BAR, false);
     }
 
     static void row(Setting row, float y) {
