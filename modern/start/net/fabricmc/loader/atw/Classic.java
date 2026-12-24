@@ -37,7 +37,7 @@ public final class Classic {
     private static final Map<String, FutureTask<Object>> models = new ConcurrentHashMap<>();
     private static final Path file = file();
     private static volatile long last, asked;
-    private static volatile boolean main;
+    private static volatile boolean main, changed;
     /** What this start asks for, while there is no list of an earlier one. */
     private static volatile Set<String> order = Collections.synchronizedSet(new LinkedHashSet<>());
     private static volatile Thread reading;
@@ -79,10 +79,13 @@ public final class Classic {
         if (name.equals("net.minecraft.client.main.Main") && !main) {
             main = true;
             if (System.getProperty("atw.prepare") != null) prepare(game, Path.of(System.getProperty("atw.prepare")));
+        }
+        // By now Weave has its changes for every class in place. Before that, a class would be loaded without them.
+        if (name.equals("net.minecraft.client.Minecraft") && !changed) {
+            changed = true;
+            read(game);
             ahead(game);
         }
-        // By now Weave has its changes for every class in place.
-        if (name.equals("net.minecraft.client.Minecraft")) read(game);
         if (order != null) {
             order.add(name);
             asked = System.currentTimeMillis();
