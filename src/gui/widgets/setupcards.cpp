@@ -19,6 +19,8 @@
 using namespace AtwTheme;
 
 namespace {
+constexpr int kBarHeight = 28, kBarBelow = 12;
+
 void shadowed(QPainter& painter, const QPointF& at, const QString& words, const QColor& color) {
     painter.setPen(QColor(0, 0, 0, 90));
     painter.drawText(at + QPointF(0, 2), words);
@@ -274,7 +276,10 @@ void PackCard::paintEvent(QPaintEvent*) {
 // ---- A download ----
 
 DownloadBar::DownloadBar(QWidget* parent) : QWidget(parent) {
-    setFixedHeight(34);
+    setFixedHeight(0);
+    fold.setDuration(220);
+    fold.setEasingCurve(QEasingCurve::OutCubic);
+    connect(&fold, &QVariantAnimation::valueChanged, this, [this](const QVariant& value) { setFixedHeight(value.toInt()); });
     // The store tells its progress in steps; the picture moves on smoothly.
     glide.setDuration(350);
     connect(&glide, &QVariantAnimation::valueChanged, this, [this](const QVariant& value) {
@@ -283,8 +288,26 @@ DownloadBar::DownloadBar(QWidget* parent) : QWidget(parent) {
     });
 }
 
-void DownloadBar::tell(const QString& now, qreal done, const QString& text) {
+void DownloadBar::open(bool wanted) {
+    if (wanted == wide)
+        return;
+    wide = wanted;
+    const int height = wide ? kBarHeight + kBarBelow : 0;
+    fold.stop();
+    if (!window()->isVisible() || LaunchShow::reducedMotion())
+        return setFixedHeight(height);
+    fold.setStartValue(this->height());
+    fold.setEndValue(height);
+    fold.start();
+}
+
+void DownloadBar::rest() {
+    open(false);
+}
+
+void DownloadBar::tell(const QString& now, qreal done, const QString& text, const QString& next) {
     words = text;
+    after = next;
     setAccessibleName(QStringLiteral("Minecraft %1, %2").arg(now, text));
     if (now != version) {
         version = now;
@@ -303,13 +326,13 @@ void DownloadBar::tell(const QString& now, qreal done, const QString& text) {
         glide.setEndValue(done);
         glide.start();
     }
-    setVisible(true);
+    open(true);
     update();
 }
 
 void DownloadBar::paintEvent(QPaintEvent*) {
     QPainter painter(this);
-    const QRectF face(rect());
+    const QRectF face(0, 0, width(), kBarHeight);
     painter.fillRect(face, QColor(0x2E, 0x2E, 0x30));
     const qreal wide = qRound(face.width() * qBound<qreal>(0, shown, 1));
     if (!scene.isNull()) {
@@ -324,6 +347,9 @@ void DownloadBar::paintEvent(QPaintEvent*) {
         painter.fillRect(QRectF(qMax<qreal>(0, wide - 2), 0, 2, face.height()), tint(0x9DBEFF));
     painter.setFont(AtwTheme::font(16));
     const QFontMetricsF metrics(painter.font());
-    shadowed(painter, {12, 22}, QStringLiteral("Minecraft ") + version, QColor(Color::ActiveText));
-    shadowed(painter, {face.width() - 12 - metrics.horizontalAdvance(words), 22}, words, QColor(Color::ActiveText));
+    const QString name = QStringLiteral("Minecraft ") + version;
+    shadowed(painter, {12, 19}, name, QColor(Color::ActiveText));
+    if (!after.isEmpty())
+        shadowed(painter, {12 + metrics.horizontalAdvance(name) + 10, 19}, after, QColor(0xA8, 0xAA, 0xB4));
+    shadowed(painter, {face.width() - 12 - metrics.horizontalAdvance(words), 19}, words, QColor(Color::ActiveText));
 }
