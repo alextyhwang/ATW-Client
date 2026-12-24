@@ -119,7 +119,7 @@ public final class MainMenu {
     public static void login(Object screen) {
         Object button = Lunar.get(screen, LunarNames.LOGIN_BUTTON);
         MenuText.signIn = true;
-        if (SignIn.possible()) Lunar.onClick(button, (x, y, mouse) -> { SignIn.begin(); return true; });
+        if (SignIn.possible()) Lunar.onRelease(button, (x, y, mouse) -> { SignIn.begin(); return true; });
         LunarButtons.paint(button, (x, y, width, height, hovered) -> {
             // At a small GUI scale Lunar's button is narrower than the words at their design size.
             float s = Paint.s = Math.min(Paint.s, width / 260), face = height - 5 * s, over = Surface.hover(button, hovered), size = Type.size(20 * s);
