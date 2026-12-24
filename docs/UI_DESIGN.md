@@ -158,7 +158,8 @@ its hotbar shows the new size; on the main menu an empty hotbar is drawn (`GuiSc
 option with the same name, for the F3 screen: `GameOptions.all` keeps them apart. An option that is missing or does something else is often such a double.
 
 **A slider or choice says what its value means**: a percentage, a resolution, seconds. Never Minecraft's place in a list, and no jokes ("*yawn*"). `GameOptions` of each game has
-the exceptions. Screen resolutions count in fullscreen only, and a Mac does not get them.
+the exceptions. Screen resolutions count in fullscreen only, and a Mac does not get them. In 1.8.9 the system is asked
+first (`WindowMode.resolution`): LWJGL throws the window away before it tries, and a refusal ended the game.
 
 **Words of a mod**: say what the player gets, in one or two sentences. Leave out what is obvious ("it does not click for you"). A note is only for what matters
 before switching it on: servers that forbid it, what it needs, where it works.

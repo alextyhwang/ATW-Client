@@ -212,6 +212,19 @@ class RebrandTest {
         }
     }
 
+    @Test void optiFineAsksBeforeItThrowsTheWindowAway() throws Exception {
+        String jar = System.getProperty("atw.optifineJar", "");
+        org.junit.jupiter.api.Assumptions.assumeTrue(!jar.isEmpty() && new java.io.File(jar).isFile(), "ATW_OPTIFINE_JAR not set");
+        try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(jar)) {
+            ClassNode config = read(zip, "Config.class");
+            config.name = com.atw.rebrand.hook.FullScreenHook.OPTIFINE;
+            new com.atw.rebrand.hook.FullScreenHook().transform(config, mock(Hook.AssemblerConfig.class));
+            MethodNode check = config.methods.stream().filter(m -> m.name.equals("checkDisplayMode")).findFirst().orElseThrow();
+            assertEquals(0, count(check, i -> isCall(i, "setDisplayMode")));
+            assertEquals(1, count(check, i -> isCall(i, "resolution")));
+        }
+    }
+
     @Test void theEffectOnTheDebugScreenHasNoForeignName() {
         assertEquals("minecraft:shaders/post/motionblur.json", com.atw.rebrand.skin.Version.shader("minecraft:shaders/post/lunar_motionblur.json"));
         assertNull(com.atw.rebrand.skin.Version.shader(null));

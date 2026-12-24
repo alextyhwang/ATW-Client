@@ -9,19 +9,25 @@ import org.objectweb.asm.tree.*;
 /**
  * On the way to full screen Minecraft first sets the new size, for which LWJGL throws the window away and makes
  * another, and then does the same again for full screen itself. The size alone is enough the first time.
+ *
+ * Then OptiFine sets the resolution the player chose. LWJGL throws the window away before it asks the system for it, so a refusal ended the game.
  */
 public final class FullScreenHook extends Hook {
-    public FullScreenHook() { super(CloseHook.GAME); }
+    /** Lunar moves it there from the default package. */
+    public static final String OPTIFINE = "net/optifine/Config";
+
+    public FullScreenHook() { super(CloseHook.GAME, OPTIFINE); }
 
     @Override public void transform(@NotNull ClassNode node, @NotNull AssemblerConfig cfg) {
         // This method is only ever called right before full screen is turned on.
-        for (MethodNode method : node.methods) if (method.name.equals("updateDisplayMode") && method.desc.equals("()V"))
+        boolean optifine = node.name.equals(OPTIFINE);
+        for (MethodNode method : node.methods) if (method.name.equals(optifine ? "checkDisplayMode" : "updateDisplayMode") && method.desc.equals("()V"))
             for (AbstractInsnNode insn : method.instructions.toArray()) {
                 if (insn.getOpcode() != INVOKESTATIC) continue;
                 MethodInsnNode call = (MethodInsnNode) insn;
                 if (!call.owner.equals("org/lwjgl/opengl/Display") || !call.name.equals("setDisplayMode")) continue;
                 call.owner = "com/atw/rebrand/render/WindowMode";
-                call.name = "next";
+                call.name = optifine ? "resolution" : "next";
             }
     }
 }
