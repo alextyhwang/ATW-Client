@@ -826,7 +826,8 @@ void UpdateScene::paintCard(QPainter& painter, double folded) {
     }
     painter.setOpacity(1);
     painter.setRenderHint(QPainter::Antialiasing);
-    painter.setRenderHint(QPainter::SmoothPixmapTransform, part < 1);
+    // Nobody sees single pixels of a picture that shrinks this fast, and a weak computer has to keep up.
+    painter.setRenderHint(QPainter::SmoothPixmapTransform, false);
     QPainterPath shape;
     const double round = mixed(10, 30 * k(), part);
     shape.addRoundedRect(now, round, round);

@@ -23,7 +23,12 @@
 #endif
 
 namespace {
-constexpr int kFirst = 2500, kAgain = 3 * 60 * 60 * 1000, kSoon = 10 * 60 * 1000;
+#ifdef ATW_TESTING
+constexpr int kFirst = 300, kTidy = 2500;
+#else
+constexpr int kFirst = 2500, kTidy = 12000;
+#endif
+constexpr int kAgain = 3 * 60 * 60 * 1000, kSoon = 10 * 60 * 1000;
 constexpr qint64 kSpare = 60 << 20;     // stays free on the disk
 
 QString megabytes(qint64 bytes) { return QStringLiteral("%1 MB").arg(qMax<qint64>(1, (bytes + (1 << 20) - 1) >> 20)); }
@@ -482,7 +487,7 @@ Updater::Updater(QObject* parent) : QObject(parent), work(new UpdateWork(FS::get
     });
     thread.start(QThread::LowPriority);
     QMetaObject::invokeMethod(work, &UpdateWork::open);
-    QTimer::singleShot(12000, work, &UpdateWork::tidy);
+    QTimer::singleShot(kTidy, work, &UpdateWork::tidy);
 }
 
 Updater::~Updater() {

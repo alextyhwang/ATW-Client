@@ -76,6 +76,7 @@ class Server:
                 self.wfile.write(data[start:])
 
         self.http = ThreadingHTTPServer(("127.0.0.1", 0), Answer)
+        self.http.handle_error = lambda *_: None      # a launcher that is stopped cuts its connections
         self.address = f"http://127.0.0.1:{self.http.server_port}/"
         threading.Thread(target=self.http.serve_forever, daemon=True).start()
 
@@ -94,7 +95,7 @@ class Package:
 
     def __init__(self, folder, starts=True, launcher=None):
         self.root, self.next, self.public = folder / "ATW Cliént", folder / "next", folder / "server/public"
-        self.server, self.run = Server(self.public), 0
+        self.server, self.stopped = Server(self.public), 0
         program = (Path(PROGRAMS) / f"update_run{EXE}").read_bytes() if PROGRAMS else b"program"
         game = Path(PROGRAMS or ".", f"../setup_test-package/setup_game{EXE}").resolve()
         old = {LAUNCHER: program, GAME: game.read_bytes() if game.exists() else b"game", "README.md": b"old words", "same.txt": b"the same" * 9000, "gone.dll": b"nobody needs it",
@@ -140,8 +141,8 @@ class Package:
         small.scripts(place, {"windows": {"latest": latest}}, f"{self.server.address}get/{CODE}", WINDOWS)
         return latest
 
-    def start(self, drive="click", ends=25, **more):
-        environment = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "ATW_DRIVE": drive, "ATW_DRIVE_ENDS": str(ends), "ATW_NO_PREPARE": "1", "ATW_DESKTOP_ENTRY": "0", "ATW_TEST_HOME": str(self.root / "home"),
+    def start(self, drive="click", ends=30, until="", **more):
+        environment = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "ATW_DRIVE": drive, "ATW_DRIVE_ENDS": str(ends), "ATW_DRIVE_UNTIL": until, "ATW_NO_PREPARE": "1", "ATW_DESKTOP_ENTRY": "0", "ATW_TEST_HOME": str(self.root / "home"),
                        **{name: str(self.root / "home") for name in ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA")}, **{key: str(value) for key, value in more.items()}}
         return subprocess.Popen([str(self.root / LAUNCHER)], cwd=self.root, env=environment, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
@@ -161,7 +162,8 @@ class Package:
         """Until every launcher of it has ended."""
         for _ in range(int(within * 20)):
             notes = self.notes()
-            if notes and sum(" starts" in line for line in notes) <= sum(line.endswith(" ends") for line in notes):
+            # One that was stopped in the middle says nothing at its end.
+            if notes and sum(" starts" in line for line in notes) <= sum(line.endswith(" ends") for line in notes) + self.stopped:
                 return True
             time.sleep(0.05)
         return False
@@ -228,7 +230,6 @@ class Updating(unittest.TestCase):
         cls.addClassCleanup(cls.temp.cleanup)
         wanted = [name for name in unittest.defaultTestLoader.getTestCaseNames(cls) if not ONLY or any(each in name for each in ONLY)]
         cls.pool = ThreadPoolExecutor(6)
-        cls.addClassCleanup(cls.pool.shutdown)
         cls.jobs = {name: cls.pool.submit(getattr(cls, "do" + name[4:])) for name in wanted}
 
     @classmethod
@@ -246,10 +247,10 @@ class Updating(unittest.TestCase):
     @classmethod
     def do_a_click_makes_it_new(cls):
         p = cls.package("click")
-        first = p.start(ends=17)
+        first = p.start(until="button Play")
         yield "the new launcher shows the news", p.told("button Play")
         yield "the old one ended by itself", first.wait(10) == 0
-        yield "the old files are cleaned up", any(not p.state() or time.sleep(0.1) for _ in range(180))
+        yield "the old files are cleaned up", p.quiet() and not p.state()
         yield "it closes", p.quiet()
         yield f"other files: {p.is_new()}", not p.is_new()
         left = [path.name for path in (p.root / "update-files").iterdir()]
@@ -264,7 +265,7 @@ class Updating(unittest.TestCase):
     def do_a_broken_download_goes_on(cls):
         p = cls.package("broken")
         p.server.broken = 5
-        p.start(ends=17)
+        p.start(until="button Play")
         yield "it arrives", p.told("button Play", within=35)
         yield "the rest was asked for", p.server.ranges >= 2
         yield "it closes", p.quiet()
@@ -275,7 +276,7 @@ class Updating(unittest.TestCase):
     def do_a_wrong_hash_is_nothing(cls):
         p = cls.package("wrong")
         p.server.wrong = True
-        p.start(ends=14)
+        p.start(ends=9)
         yield "it opens and closes", p.quiet(35)
         yield "it asked for something", len(p.server.asked) > 2
         yield "no sign", not p.told("sign", within=0.1)
@@ -284,7 +285,7 @@ class Updating(unittest.TestCase):
     @classmethod
     def do_a_full_disk_is_nothing(cls):
         p = cls.package("full")
-        p.start(ends=8, ATW_TEST_ROOM=1000)
+        p.start(ends=4, ATW_TEST_ROOM=1000)
         yield "it opens and closes", p.quiet() and p.told("window", within=0.1)
         yield "no sign", not p.told("sign", within=0.1)
         yield f"other files: {p.is_old()}", not p.is_old()
@@ -294,7 +295,7 @@ class Updating(unittest.TestCase):
     def do_without_internet_nobody_hears_of_it(cls):
         p = cls.package("offline")
         p.server.close()
-        p.start(ends=6)
+        p.start(ends=4)
         yield "it opens and closes", p.quiet() and p.told("window", within=0.1)
         yield "no sign", not p.told("sign", within=0.1)
         yield f"other files: {p.is_old()}", not p.is_old()
@@ -302,11 +303,11 @@ class Updating(unittest.TestCase):
     @classmethod
     def do_an_update_that_is_here_needs_no_internet(cls):
         p = cls.package("later")
-        p.start(drive="look", ends=8)
+        p.start(drive="look", until="sign")
         yield "it is offered", p.told("sign") and p.quiet()
         yield f"nothing happens unasked: {p.is_old()}", not p.is_old()
         p.server.close()
-        p.start(ends=9)
+        p.start(until="button Play")
         yield "it is made", p.told("button Play") and p.quiet()
         yield f"other files: {p.is_new()}", not p.is_new()
 
@@ -322,8 +323,9 @@ class Updating(unittest.TestCase):
     def one_stop(p, stop):
         first = p.start(ATW_SWAP_STOPS=stop)
         code = first.wait(40)
+        p.stopped = 1
         answers = [(f"{stop}: it stopped, code {code}", code == 9), (f"{stop}: in the middle", p.state() == "swapping"), (f"{stop}: a launcher is there", (p.root / LAUNCHER).is_file())]
-        p.start(ends=7)
+        p.start(until="button Play")
         answers += [(f"{stop}: the news come", p.told("button Play")), (f"{stop}: it closes", p.quiet())]
         return answers + [(f"{stop}: other files: {p.is_new()}", not p.is_new())]
 
@@ -333,10 +335,10 @@ class Updating(unittest.TestCase):
         ends = Path(os.environ["SystemRoot"], "System32/hostname.exe").read_bytes() if WINDOWS else b"#!/bin/sh\nexit 0\n"
         for name, launcher in (("noprogram", b"no program" * 999), ("ends", ends)):
             p = cls.package(name, launcher=launcher)
-            p.start(ends=13)
+            p.start(until="button Try again")
             yield f"{name}: it says so", p.told("button Try again: 1.0.3 did not start", within=25)
             yield f"{name}: other files: {p.is_old()}", not p.is_old() and p.quiet()
-            p.start(ends=5)
+            p.start(ends=3)
             yield f"{name}: the old one still starts", p.told("window", 2) and p.quiet()
             yield f"{name}: and offers it no more", p.told("sign") and not p.told("sign", 2, 0.1)
 
@@ -345,12 +347,13 @@ class Updating(unittest.TestCase):
     def do_the_next_start_goes_back(cls):
         p = cls.package("tried")
         p.start(ATW_SWAP_STOPS=4).wait(40)
-        p.start(drive="look", ends=2)
+        p.stopped = 1
+        p.start(drive="look", until="button Not now")
         yield "it is finished", p.told("button Play") and p.quiet()
         yield f"other files: {p.is_new()}", not p.is_new()
         (p.root / "update-files/state").write_text("tried")
-        p.start(drive="look", ends=5)
-        yield "the old one is started", p.told("window", 2) and p.quiet()
+        p.start(drive="look", ends=2)
+        yield "the old one is started", p.told("window", 3) and p.quiet()
         yield f"other files: {p.is_old()}", not p.is_old()
 
     # Nothing is touched while the game runs, and nobody has to click again after it.
@@ -362,7 +365,7 @@ class Updating(unittest.TestCase):
         game = subprocess.Popen([str(p.root / GAME)], cwd=p.root)
         time.sleep(0.5)
         running = game.poll() is None
-        p.start(ends=17)
+        p.start(until="button Play")
         waits = p.told("says Just a moment")
         time.sleep(1.5)
         yield f"it waits: {p.is_old()}", running and waits and not p.is_old()
@@ -374,7 +377,7 @@ class Updating(unittest.TestCase):
     @classmethod
     def do_not_now_leaves_everything(cls):
         p = cls.package("notnow", launcher=b"no program" * 999)
-        p.start(drive="click,later", ends=14)
+        p.start(drive="click,later", ends=9)
         yield "it is offered and fails", p.told("button Not now", within=25) and p.quiet()
         yield f"other files: {p.is_old()}", not p.is_old()
 

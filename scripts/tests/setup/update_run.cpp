@@ -1,5 +1,6 @@
 // The launcher with a hand that clicks through an update and writes down what it sees, for scripts/tests/test_update.py. It is a whole launcher, main() too.
-//   ATW_DRIVE   what it does: click (the sign), again (once), later, play, look (nothing)      ATW_DRIVE_ENDS   seconds until it closes the window
+//   ATW_DRIVE   what it does: click (the sign), again (once), later, play, look (nothing)
+//   ATW_DRIVE_ENDS   seconds until it closes the window      ATW_DRIVE_UNTIL   closes it as soon as a note begins with this and the old files are gone
 // Notes go to update-notes.txt in the package.
 #define main launcherMain
 #include "../../../src/apps/config_main.cpp"
@@ -10,6 +11,8 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QTimer>
+
+#include <algorithm>
 
 #include "gui/widgets/updatescene.h"
 #include "gui/widgets/updatesign.h"
@@ -58,7 +61,12 @@ static void drive() {
             if (const QString says = scene->property("says").toString(); !says.isEmpty())
                 once("says " + says);
         }
-        if (since->elapsed() > ends * 1000) {
+        static const QString until = qEnvironmentVariable("ATW_DRIVE_UNTIL");
+        static QElapsedTimer seen;
+        if (!until.isEmpty() && !seen.isValid() && std::any_of(told.begin(), told.end(), [](const QString& each) { return each.startsWith(until); }))
+            seen.start();
+        const bool kept = QFile::exists(FS::getPackageRoot() + "/update-files/old") && until == "button Play";
+        if (since->elapsed() > ends * 1000 || (seen.isValid() && seen.elapsed() > 300 && !kept)) {
             timer->stop();
             for (QWidget* window : QApplication::topLevelWidgets())
                 window->close();

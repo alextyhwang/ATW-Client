@@ -1,5 +1,6 @@
 // Pictures and a film of an update's scene, in the real window without a screen, with made-up news.
-//   update_scene OUT [stages|film|small|wide|calm] [ACCENT]     stages: one picture of each moment; film: every picture of 60 in a second, as raw frames for ffmpeg
+// time: how long a picture takes to paint, in the real window, the median, the slowest hundredth and the slowest of each part.
+//   update_scene OUT [stages|film|small|wide|calm|time] [ACCENT]     stages: one picture of each moment; film: every picture of 60 in a second, as raw frames for ffmpeg
 // With QT_SCALE_FACTOR=2 for a screen at 200 %.
 #include <QApplication>
 #include <QDir>
@@ -12,10 +13,14 @@
 #include <algorithm>
 #include <cstdio>
 #include <functional>
+#include <vector>
 
 #ifdef Q_OS_WIN
 #include <fcntl.h>
 #include <io.h>
+#include <windows.h>
+#else
+#include <time.h>
 #endif
 
 #include "core/look/scenes.h"
@@ -27,6 +32,28 @@
 #include "package.h"
 
 using Step = UpdateNews::Step;
+
+// Processor time of this thread in milliseconds, so that other programs do not count.
+static double ownTime() {
+#ifdef Q_OS_WIN
+    static const double each = []() {
+        QElapsedTimer timer;
+        ULONG64 from = 0, to = 0;
+        QueryThreadCycleTime(GetCurrentThread(), &from);
+        timer.start();
+        while (timer.elapsed() < 200) {}
+        QueryThreadCycleTime(GetCurrentThread(), &to);
+        return timer.nsecsElapsed() / 1e6 / double(to - from);
+    }();
+    ULONG64 now = 0;
+    QueryThreadCycleTime(GetCurrentThread(), &now);
+    return now * each;
+#else
+    timespec now;
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &now);
+    return now.tv_sec * 1e3 + now.tv_nsec / 1e6;
+#endif
+}
 
 static const QColor kDesk(0x2E, 0x3A, 0x4C);
 
@@ -128,6 +155,38 @@ int main(int argc, char* argv[]) {
         stage.scene->tell(stage.news, false);
     };
 
+    if (what == "time") {
+        QTextStream say(stderr);
+        const auto part = [&](const char* name, double seconds, const std::function<void(double)>& each) {
+            std::vector<double> took;
+            for (int i = 0; i < qRound(seconds * 60); ++i) {
+                each(total);
+                total += 1 / 60.;
+                const double from = ownTime();
+                stage.scene->advance(1 / 60.);
+                stage.scene->repaint();
+                took.push_back(ownTime() - from);
+            }
+            std::sort(took.begin(), took.end());
+            say << name << ": " << took[took.size() / 2] << " ms, " << took[took.size() * 99 / 100] << " ms, " << took.back() << " ms" << Qt::endl;
+        };
+        QElapsedTimer making;
+        begin();
+        making.start();
+        stage.scene->open(before, from);
+        say << stage.window.width() * stage.window.devicePixelRatioF() << " pixels wide; the first picture takes " << making.elapsed() << " ms to make" << Qt::endl;
+        part("spreads", 0.65, work);
+        part("breaks and builds", 4.0, work);
+        part("light", 1.2, work);
+        part("folds", 0.5, work);
+        begin();
+        stage.scene->arrive(before);
+        part("unfolds", 0.7, nothing);
+        part("news", 1.5, nothing);
+        stage.scene->leave(before);
+        part("leaves", 0.6, nothing);
+        return 0;
+    }
     if (what == "calm") {
         qputenv("ATW_TEST_CALM", "1");
         begin();
@@ -182,7 +241,8 @@ int main(int argc, char* argv[]) {
             QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
             go(1 / 60., nothing);
         }
-        stage.scene->leave(before);
+        stage.sign->take();
+        stage.scene->leave(stage.frame->grab());
         go(0.6, nothing);
         return 0;
     }
