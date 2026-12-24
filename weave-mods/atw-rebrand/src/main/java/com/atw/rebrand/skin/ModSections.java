@@ -68,6 +68,9 @@ final class ModSections<T> {
     /** The player scrolls, so the mark follows the page again. */
     void follow() { pinned = null; }
 
+    /** To this part, with the next frame. */
+    void go(String name) { wanted = name; }
+
     List<Part<T>> parts() { return parts; }
 
     /** False for the results of a search, which are one list with the best ones first. */
@@ -91,7 +94,8 @@ final class ModSections<T> {
         parts = laid;
         // The gap below the last row is not needed, room for its edge is.
         content = y - 6;
-        if (scroll.dragging()) follow();
+        // A search ends at the top of the list, wherever it began.
+        if (scroll.dragging() || search) follow();
         if (wanted != null && headed) {
             for (Part<T> part : parts) if (part.name.equals(wanted)) { scroll.to(part.top, content, ModsWindow.VIEW); pinned = wanted; }
             wanted = null;
@@ -110,7 +114,8 @@ final class ModSections<T> {
         return now;
     }
 
-    private String current(Scroll scroll) {
+    /** The marked part, or null in a search. */
+    String current(Scroll scroll) {
         if (!headed || parts.isEmpty()) return null;
         float[] tops = new float[parts.size()];
         for (int i = 0; i < tops.length; i++) {
@@ -162,7 +167,7 @@ final class ModSections<T> {
         for (int i = 0; i < names.size(); i++) {
             String name = names.get(i);
             boolean there = !headed || parts.stream().anyMatch(part -> part.name.equals(name));
-            boolean over = there && Page.area(left[i], ModsWindow.TOP, wide[i], ModsWindow.BAR, button -> { click.run(); clear.run(); wanted = name; });
+            boolean over = there && Page.area(left[i], ModsWindow.TOP, wide[i], ModsWindow.BAR, button -> { click.run(); clear.run(); go(name); });
             Page.line(name, left[i] + 14, ModsWindow.MIDDLE, type, !there ? GONE : over || name.equals(now) ? Surface.LIT : Surface.QUIET);
         }
         Page.segments(WHICH, enabled ? 1 : 0, left(names, right, type), ModsWindow.TOP + 7, SWITCH, 36, 18, true, which, chosen -> { click.run(); enabled = chosen == 1; follow(); scroll.reset(); });

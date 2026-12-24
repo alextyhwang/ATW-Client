@@ -78,4 +78,33 @@ class ModSectionsTest {
         Paint.s = 1;
         assertEquals("", tight.toString());
     }
+
+    @Test void aClickOnAPartMarksItAtOnceAndGlidesThere() throws Exception {
+        List<String> mods = new java.util.ArrayList<>();
+        for (String part : List.of("ATW", "HUD", "World")) for (int i = 0; i < 30; i++) mods.add(part + " " + i);
+        ModSections<String> sections = new ModSections<>();
+        Scroll scroll = new Scroll();
+        Runnable frame = () -> sections.lay(mods, mod -> mod.split(" ")[0], false, 100, scroll);
+        frame.run();
+        assertEquals("ATW", sections.current(scroll));
+        sections.go("HUD");
+        float before = 0, top = sections.parts().get(1).top();
+        int moving = 0;
+        for (int i = 0; i < 200 && Math.abs(scroll.at() - top) > 0.5f; i++) {
+            Thread.sleep(8);
+            frame.run();
+            assertEquals("HUD", sections.current(scroll), "no other part is marked on the way");
+            assertTrue(scroll.at() >= before);
+            if (scroll.at() > before && scroll.at() < top - 1) moving++;
+            before = scroll.at();
+        }
+        assertEquals(top, scroll.at(), 0.5f);
+        assertTrue(moving > 5, "it jumped: " + moving);
+        // A search and its end.
+        sections.lay(mods, mod -> mod.split(" ")[0], true, 100, scroll);
+        assertNull(sections.current(scroll));
+        scroll.reset();
+        frame.run();
+        assertEquals("ATW", sections.current(scroll));
+    }
 }
