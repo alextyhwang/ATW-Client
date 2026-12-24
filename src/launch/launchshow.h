@@ -163,7 +163,8 @@ private:
     double whole = 0, takenAt = 0;      // until the menu, last time; and the game's number when it began to tell one
     FilmPlan route;
     Film film;
-    bool tried = false, flying = false, landed = false, arrived = false;
+    bool tried = false, flying = false, landed = false, arrived = false, lettered = false;
+    double flyingSince = 0;
     QElapsedTimer lastLay, lastGuess;
     qint64 gamePid = 0;
     quintptr gameWindow = 0;

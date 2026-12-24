@@ -139,6 +139,7 @@ float coverage(float at, float from, float to, float deviation) {
 }
 
 // When the launcher's picture has given way to the loading screen.
+constexpr double kLanded = 1450;       // all letters and the bar are at their places
 constexpr double kSceneStays = 520, kSceneGone = 1080;
 // How long one step may take before its words change, and how long the game's window has to keep another size than ours.
 constexpr int kPatience = 7000, kLastPatience = 2500, kSettled = 700;
@@ -680,8 +681,8 @@ void LaunchShow::step() {
                 desk->write("whole-" + gameVersion.toLatin1(), QByteArray::number(wholeSeconds, 'f', 1));
             }
             if (tried) {
-                desk->write("film", film.report().toUtf8() + QStringLiteral("; menu drawn at %1 s, seen from %2 s; held up for %3 ms at most, by %4, until %5 s")
-                    .arg(wholeSeconds, 0, 'f', 2).arg((clock.elapsed() - leaving.elapsed()) / 1000., 0, 'f', 2).arg(qRound(stood)).arg(QLatin1String(stoodIn)).arg(stoodAt, 0, 'f', 2).toUtf8());
+                desk->write("film", film.report().toUtf8() + QStringLiteral("; menu drawn at %1 s, seen from %2 s; moving from %6 s; held up for %3 ms at most, by %4, until %5 s")
+                    .arg(wholeSeconds, 0, 'f', 2).arg((clock.elapsed() - leaving.elapsed()) / 1000., 0, 'f', 2).arg(qRound(stood)).arg(QLatin1String(stoodIn)).arg(stoodAt, 0, 'f', 2).arg(flyingSince / 1000, 0, 'f', 2).toUtf8());
                 film.close();
             }
             emit finished();
@@ -755,7 +756,7 @@ void LaunchShow::step() {
         update();
         return;
     }
-    if (timer->interval() < 16)
+    if (timer->interval() < 16 && t > kLanded)
         timer->start(16);
     if (flying)
         return;
@@ -792,8 +793,9 @@ void LaunchShow::fly(double t) {
         film.open(route, quintptr(winId()), game, art.home);
         return;
     }
-    // Once the letters have landed the picture that filled the window begins to move.
-    if (!flying && t > 1330 && film.ready() && !leaving.isValid()) {
+    // The picture grows with the window, and from the moment it fills it, it moves by itself: it never stands still. The letters are still on their way.
+    if (!flying && t > (icon ? 600 : 920) && film.ready() && !leaving.isValid()) {
+        flyingSince = t;
         lay(true);
         film.show();
         flying = true;
@@ -811,11 +813,15 @@ void LaunchShow::fly(double t) {
 
 // Title and version do not change, so only the bar and its words are drawn again.
 void LaunchShow::lay(bool all) {
-    if (!all && (std::abs(progress - shownProgress) < .0004 || (lastLay.isValid() && lastLay.elapsed() < 30)))
+    const double now = clock.elapsed();
+    const bool landing = now < kLanded;
+    if (!landing && !lettered)
+        all = lettered = true;
+    if (!all && !landing && (std::abs(progress - shownProgress) < .0004 || (lastLay.isValid() && lastLay.elapsed() < 30)))
         return;
     lastLay.start();
     shownProgress = progress;
-    const double t = 1e6;
+    const double t = landing ? now : 1e6;
     const float middle = game.x() + game.width() / 2.f, up = game.y() + game.height() / 2.f - 405 * s;
     auto part = [&](int layer, const QRectF& where, const std::function<void(QPainter&)>& paint) {
         const QRect area = where.toAlignedRect().intersected(game);
@@ -827,6 +833,17 @@ void LaunchShow::lay(bool all) {
         painter.end();
         film.overlay(layer, image, area.topLeft() - game.topLeft());
     };
+    if (landing) {
+        // Letters and bar between the button or icon and their places, over the moving picture.
+        QRectF area(middle - 300 * s, up + 250 * s, 600 * s, 260 * s);
+        for (const Block& b : source)
+            area |= QRectF(b.x, b.y, b.c, b.c);
+        area |= icon ? from : button;
+        part(0, QRectF(middle - 296 * s, up + 426 * s, 592 * s, 78 * s), [&](QPainter& painter) { paintLoading(painter, t); });
+        part(1, area.adjusted(-60 * s, -90 * s, 60 * s, 40 * s), [&](QPainter& painter) { paintBlocks(painter, t); });
+        part(2, QRectF(game.x() + 20 * s, game.y() + game.height() - 70 * s, 360 * s, 44 * s), [&](QPainter& painter) { paintFooter(painter, t); });
+        return;
+    }
     part(0, QRectF(middle - 296 * s, up + 426 * s, 592 * s, 78 * s), [&](QPainter& painter) { paintLoading(painter, t); paintBar(painter, t); });
     if (!all)
         return;

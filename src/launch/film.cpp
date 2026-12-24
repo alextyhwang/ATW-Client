@@ -19,7 +19,7 @@
 #include "util/fs.h"
 
 namespace {
-constexpr double kSlow = .55, kFast = 1.6;      // still looks like the same calm flight
+constexpr double kSlow = .55, kFast = 1.3;      // still looks like the same calm flight
 constexpr double kDrift = .06;                  // in the ending: it never stands still on the last picture before the game is there
 constexpr double kKeep = .5;                    // seconds of the ending that stay for that moment
 constexpr double kTunnel = 2.;                  // seconds of the ending before the last scene can be seen

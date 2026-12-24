@@ -69,7 +69,7 @@ private:
     double rest(int more) const;    // seconds of film to the end with so many rooms after this one
 
     FilmPlan plan;
-    double place, rate = 0, left = 20;
+    double place, rate = 1, left = 20;      // it is seen moving, so it does not begin at a standstill
     int room = 0;                   // -1 in the ending
     int jumped = 0;
     bool hurried = false, known = false;
