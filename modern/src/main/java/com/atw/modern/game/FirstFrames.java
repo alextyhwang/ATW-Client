@@ -3,6 +3,8 @@ package com.atw.modern.game;
 import com.atw.modern.Atw;
 import com.atw.rebrand.skin.Loading;
 import com.mojang.blaze3d.platform.NativeImage;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
 import net.minecraft.server.packs.resources.ReloadInstance;
 //#if MC >= 260300
 import com.mojang.renderpearl.api.textures.GpuTexture;
@@ -23,7 +25,11 @@ public final class FirstFrames {
     private static boolean over;
     private static ReloadInstance reload;
     private static Raster raster;
-    private static NativeImage image;
+    /** The one that goes to the window, and the one that is painted meanwhile. */
+    private static NativeImage image, next;
+    /** Painting takes longer than the game's own steps in between, so another thread does it. True when next is a new picture. */
+    private static FutureTask<Boolean> painting;
+    private static boolean dull;
     private static long painted, counted;
 
     private FirstFrames() {}
@@ -39,10 +45,29 @@ public final class FirstFrames {
     public static void over() {
         if (over) return;
         over = true;
+        finished();
         reload = null;
         raster = null;
-        if (image != null) image.close();
-        image = null;
+        for (NativeImage each : new NativeImage[] {image, next}) if (each != null) each.close();
+        image = next = null;
+    }
+
+    /** Waits for the thread, and takes its picture. From here on this thread may use everything it used. */
+    private static void finished() {
+        if (painting == null) return;
+        try {
+            if (painting.get()) {
+                NativeImage old = image;
+                image = next;
+                next = old;
+            } else {
+                dull = true;
+            }
+        } catch (InterruptedException | ExecutionException broken) {
+            dull = true;
+            Atw.log("First frames left to the game: " + broken);
+        }
+        painting = null;
     }
 
     private static boolean paint(int width, int height) {
@@ -53,18 +78,34 @@ public final class FirstFrames {
             counted = System.nanoTime();
             return false;
         }
-        if (raster == null || raster.width != width || raster.height != height) {
-            raster = new Raster(width, height);
-            if (image != null) image.close();
-            image = new NativeImage(width, height, false);
-            painted = 0;
+        if (painting != null && painting.isDone()) finished();
+        if (raster != null && (raster.width != width || raster.height != height)) {
+            finished();
+            for (NativeImage each : new NativeImage[] {image, next}) if (each != null) each.close();
+            image = next = null;
+            raster = null;
         }
-        if (painted != 0 && System.nanoTime() - painted < PAUSE) return true;
-        if (!Loading.draw(raster, reload == null ? 0 : reload.getActualProgress())) return false;
-        // The renderers keep their pictures upside down.
-        for (int y = 0, i = 0; y < height; y++) for (int x = 0; x < width; x++, i++) Pixels.set(image, x, height - 1 - y, raster.pixels[i]);
-        painted = System.nanoTime();
-        return true;
+        if (dull) return false;
+        if (painting == null && (image == null || System.nanoTime() - painted >= PAUSE)) {
+            if (raster == null) raster = new Raster(width, height);
+            if (next == null) next = new NativeImage(width, height, false);
+            painted = System.nanoTime();
+            float progress = reload == null ? 0 : reload.getActualProgress();
+            Raster on = raster;
+            NativeImage to = next;
+            painting = new FutureTask<>(() -> {
+                if (!Loading.draw(on, progress)) return false;
+                // The renderers keep their pictures upside down.
+                for (int y = 0, at = 0; y < height; y++) for (int x = 0; x < width; x++, at++) Pixels.set(to, x, height - 1 - y, on.pixels[at]);
+                return true;
+            });
+            Thread thread = new Thread(painting, "ATW loading screen");
+            thread.setDaemon(true);
+            thread.start();
+        }
+        // The first one is worth waiting for: what lies under it is not ours.
+        if (image == null) finished();
+        return image != null;
     }
 
     //#if MC >= 12105

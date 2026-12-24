@@ -4,11 +4,15 @@ What was tried to make ATW Client start and run faster, what it brought, and wha
 keep it only when it helps and nothing gets worse. Newest first. How the kept parts work is in [VERSIONS.md](VERSIONS.md) and
 [ATW_RENDER_BOOST.md](../ATW_RENDER_BOOST.md).
 
+Times of the newer versions until the entry about "until the menu can be seen" stop at Lunar's own "started", one to two seconds before that.
+
 Computers: **A** is a fast Windows PC with an NVIDIA card. **B** is a weak Linux laptop (i5-1135G7, Iris Xe, 16 GB), the one that counts most.
 **C** is a MacBook Pro (M3 Pro). Tests are in singleplayer or against a server on the same computer, never on somebody else's server.
 
 | Date | Change | Before | After | Kept |
 |---|---|---|---|---|
+| Dec 24 | 26.4.1, until the menu can be seen: Minecraft's test crash report on another thread, no clearing of all memory for a 10 MB reserve, and the window's surface is not made twice (`Early`, `-Datw.early=false` switches it off). Four starts each, in turns | A 10.0, 10.9, 9.4, 10.2 s (median 10.1) | A 8.4, 8.2, 8.6, 9.5 s (median 8.5) | yes |
+| Dec 24 | 26.4.1: 150 classes of the menu that the list of a start did not have. The first class the cache lacks makes Lunar set up its whole renaming | from Lunar's "started" to the visible menu: A 1.6, 1.4, 1.6, 2.0 s | A 0.6, 0.6, 0.8, 0.7 s | yes |
 | Dec 24 | Versions without a collector of their own (up to 1.21.11): Minecraft's G1 settings. Three rounds in turns | 1.21.11 flying on B: 118, 116, 114 FPS, 1% low 29, 99 of 100 frames under 24.5 ms; 40 players 223 FPS | 132, 128, 120 FPS, 1% low 31, under 22.5 ms; 221 FPS | yes |
 | Dec 24 | 26.4.1 on 2 GB, as on a computer with 8: G1 instead of ZGC | flying on B: 97 FPS, 1% low 26, 14 frames over 33 ms | 96 FPS, 1% low 20, 24 frames | no |
 | Dec 24 | 1.8.9: another thread draws letters and our title early, so that both are quicker | A 8.4 s | A 11.0 s: Java's own window system starts before the game's. The title alone: 8.5 s | no |
