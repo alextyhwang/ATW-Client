@@ -9,6 +9,7 @@ Computers: **A** is a fast Windows PC with an NVIDIA card. **B** is a weak Linux
 
 | Date | Change | Before | After | Kept |
 |---|---|---|---|---|
+| Dec 24 | 1.8.9 on Azul's Java 17 (small download) against GraalVM (full package), start only | GraalVM: A 13.4, 10.9, 12.0 s | Azul: A 12.1, 13.4, 12.6 s | no change: the same within the noise. Azul uses half the processor time |
 | Dec 24 | 1.8.9: helper threads load the classes of the last start ahead | later starts A 9.8, 9.5 s | A 9.8, 9.6 s | no: no gain, and started before Weave was ready it left our changes out |
 | Dec 24 | 1.8.9: its caches are made after the download too; the preparation waits until Lunar has written its own | first start A 22.9 s (nothing prepared, right jar order) | A 13.9 s | yes |
 | Dec 24 | 26.4.1: the class cache is made right after the download, before the first start | first start A 30 to 50 s, B 50 s | A 12.3 s, B 16 s | yes |
