@@ -1,7 +1,7 @@
 //
 // Everything that moves in the launcher's windows moves with this: a number on its way to another one, short and eased.
 // Called again it turns around from where it is, so nobody has to wait for it. All of them share one clock, which runs only
-// while something moves. The rules are in docs/UI_DESIGN.md.
+// while something moves. The rules are in docs/MOTION.md.
 //
 
 #ifndef ATW_GUI_MOTION_H

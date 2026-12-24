@@ -58,7 +58,7 @@ atw_test(accounts SOURCES ${CORE} ${ATW_AUTH_UI_SOURCES} src/auth/accountsession
 target_compile_definitions(accounts_test PRIVATE ATW_PACKAGE_MODE)
 
 # The launcher's own window without a screen: its objects, with a made-up store. Each program has a folder of its own as its package.
-# setup_motion measures, so it is no part of ctest: run it by hand, and alone (docs/UI_DESIGN.md).
+# setup_motion measures, so it is no part of ctest: run it by hand, and alone (docs/MOTION.md).
 function(atw_window_test NAME)
     add_executable(${NAME} EXCLUDE_FROM_ALL ${ARGN} scripts/tests/setup/store.cpp "$<FILTER:$<TARGET_OBJECTS:atw-config>,EXCLUDE,(config_main|versionstore).cpp>")
     target_include_directories(${NAME} PRIVATE src ${CMAKE_BINARY_DIR})

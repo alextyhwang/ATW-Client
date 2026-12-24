@@ -1,54 +1,71 @@
-# Documentation map
+# The guides
 
-Start with the current guide for your task. Read supporting reports only when
-you need their evidence; this directory is not a collection to load wholesale.
+Find your task, open that guide. Each stands on its own.
 
-| Task | Current entry point |
+## Everyone
+
+| Task | Guide |
 | --- | --- |
-| Build and repository layout | [Root README](../README.md) |
-| First start, import from Minecraft and Lunar, Modrinth packs | [Onboarding](ONBOARDING.md) |
-| Launcher/config UI and Figma reference | [UI design](UI_DESIGN.md) |
-| App icons, process names and game logos | [Branding](BRANDING.md) |
-| Brand kit: logo files, colours, type, screenshots | [Brand kit](../branding/README.md) |
-| Authentication, portable releases, server checks | [Portable guide](PORTABLE.md) |
-| What the download contains and why | [Package size audit](PACKAGE_SIZE.md) |
-| Remaining portability work | [Portability status](archive/PORTABILITY_TODO.md) |
-| Latest local package test | [2026-11-02 smoke test](archive/PORTABLE_SMOKE_TEST_20261102.md) |
-| Performance defaults and qualification | [Render Boost status](../ATW_RENDER_BOOST.md) |
-| 240 Hz frame intervals, Vulkan and Metal | [Renderer roadmap and hardware probe](archive/RENDER_BACKEND_ROADMAP.md) |
-| Windows renderer, upgrades, benchmarks and archived experiments | [Lunar on Mesa Zink](VULKAN.md) |
-| Player skins, through-wall masks and nametag measurements | [Crowded 1.8.9 rendering](archive/research/PLAYER_RENDERING_360.md) |
-| How the launcher updates itself | [Updates](UPDATES.md) |
-| Minecraft versions other than 1.8.9 | [More versions](VERSIONS.md) |
-| The window after a crash, its causes and the report | [Crash help](CRASH_HELP.md) |
-| Weave changes and deployment | [Mod development](../MODS.md) |
-| Native architecture and deferred work | [Architecture status](archive/ARCHITECTURE_TODO.md) |
-| Linux: what it runs on, sign-in, where things are | [ATW Client for Linux](LINUX.md) |
-| Building and changing the Linux package | [Linux build](LINUX_BUILD.md) |
-| Mac: using the package, sign-in, where things are | [ATW Client for the Mac](MAC.md) |
-| Building and changing the Mac package with all versions | [Mac build](MAC_BUILD.md) |
-| The earlier 1.8.9-only Mac app, download and build | [Mac status and download](MAC_TEST_READY.md) |
-| Mac automatic updates, private feed, credential | [Native Mac updates](MAC_UPDATES.md) |
+| Understand the parts and how they talk | [Architecture](ARCHITECTURE.md) |
+| Build the launcher | [README](../README.md#build) |
+| Publish a version | [Release](RELEASE.md), with its lines in [News](NEWS.md) |
 
-## Evidence and historical material
+## The launcher
 
-Implementation, review, research, execution-plan and experiment reports record
-specific revisions and test conditions. Their instructions describe those tasks;
-they do not authorize starting new work or override current source/runtime pins.
-Follow the current summary's links to the report that answers your question.
+| Task | Guide |
+| --- | --- |
+| Change how it looks; the design rules | [Launcher design](UI_DESIGN.md) |
+| Change an animation, the loading window or a sound | [Movement and sounds](MOTION.md) |
+| Change the first start or what comes over from other launchers | [First start](ONBOARDING.md) |
+| Change sign-in, saved accounts or the master password | [Sign-in](SIGN_IN.md) |
+| Change what is said after a crash | [Crash help](CRASH_HELP.md) |
+| Change how the launcher updates itself | [Updates](UPDATES.md) |
 
-- Name cache measurements: [NAME_PARSE_PERFORMANCE.md](archive/NAME_PARSE_PERFORMANCE.md).
-- OptiFine Render Regions: [RENDER_REGIONS_QUALIFICATION.md](archive/RENDER_REGIONS_QUALIFICATION.md).
-- Retained/withheld multiplayer changes: [MULTIPLAYER_QUALIFICATION.md](archive/MULTIPLAYER_QUALIFICATION.md).
-- RawInput and PvP qualification: [PVP_RESULTS.md](archive/PVP_RESULTS.md).
-- Default-OFF experiments and remaining live coverage: [PVP_EXPERIMENT_TESTING.md](archive/PVP_EXPERIMENT_TESTING.md).
-- Early migration evidence: [UPGRADE_VALIDATION.md](archive/UPGRADE_VALIDATION.md).
-- Raw committed frame samples: [benchmarks/](archive/benchmarks/).
-- Exploratory platform/API research: [research/](research/); not a platform roadmap.
+## The game
 
-Mac status separates build, offline launch and multiplayer qualification.
-The Apple-Silicon package uses OpenGL; Metal research is historical evidence.
+| Task | Guide |
+| --- | --- |
+| Change the menus in the game | [Game menus](GAME_MENUS.md) |
+| Change Mods, Packs, Shaders or Skin in launcher or game | [Shared pages](SHARED_PAGES.md) |
+| Change a mod of 1.8.9 | [Weave mods](../MODS.md) |
+| Change the mod of the newer versions | [modern/](../modern/README.md) |
+| Change the minimap | [Minimap](MAP.md), [how blocks become the map](../weave-mods/optimal-zone/docs/MAP_TERRAIN.md) |
+| Change outlines, aim point or arrow path on 1.8.9 | [Overlay](../weave-mods/optimal-zone/README.md) |
+| Change packs, their conversion or custom item textures | [Resource packs](PACKS.md) |
+| Change how shaders are offered or loaded | [Shaders](SHADERS.md) |
+| Change what happens while connecting to a server | [Connecting](CONNECTING.md) |
 
-Ignored `upgrade-work/` paths in older reports identify local evidence that may
-not exist in a fresh clone. They are not prerequisites for canonical builds.
-Keep new active instructions in the relevant current guide, not another handoff.
+## Speed
+
+| Task | Guide |
+| --- | --- |
+| More frames, less memory; how to measure | [Performance](PERFORMANCE.md) |
+| A quicker start | [Fast starts](FAST_START.md) |
+| See what was tried, write down a trial | [Speed log](SPEED_LOG.md) |
+| Choose or update mods for speed in newer versions | [Speed mods](SPEED_MODS.md) |
+| 1.8.9 on Vulkan under Windows | [Vulkan](VULKAN.md) |
+| Newer versions on Metal | [Metal](METAL.md) |
+
+## Versions and packages
+
+| Task | Guide |
+| --- | --- |
+| Add or refresh a Minecraft version | [Versions](VERSIONS.md) |
+| Change how versions are downloaded, our server, the small download | [Downloads](DOWNLOADS.md) |
+| Build or check the Windows package | [Windows package](PORTABLE.md) |
+| Build the Linux package | [Linux package](LINUX_BUILD.md) |
+| Build the Mac package | [Mac package](MAC_BUILD.md) |
+| Leave files out of a package | [Package size](PACKAGE_SIZE.md) |
+| Look after the first Mac app, for 1.8.9 only | [The old Mac app](MAC_OLD_APP.md) |
+
+Players read [Windows](WINDOWS.md), [Linux](LINUX.md) and [Mac](MAC.md); each is the README in its package.
+
+## Looks and research
+
+| Task | Guide |
+| --- | --- |
+| Change names, icons or logos in programs and game; keep Lunar's look out | [Branding](BRANDING.md) |
+| Make a banner, a picture or something new with the logo | [Brand kit](../branding/README.md) |
+| Work on the flight behind the loading bar | [Cinematic start](research/cinematic-launch.md), [what others did](research/cinematic-launch-prior-art.md) |
+
+Old plans, reviews and measurements are in the [archive](archive/README.md).

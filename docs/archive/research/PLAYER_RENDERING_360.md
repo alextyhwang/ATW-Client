@@ -8,7 +8,7 @@ The regular NVIDIA profile still limits play to 237 FPS.
 
 ## Goal and decision
 
-Average 360 FPS at 2560 × 1440 with 12 chunks, the ATW pack, all nine mods, 80 nearby players and 2,000 particles. Keep normal skins, armor, equipment, cosmetics, labels, the minimap and the exact through-wall silhouette. Preserve motion interpolation, depth order and callbacks. A frame has **2.778 ms**. The faster [uncapped front control](../../VULKAN.md#360-fps-investigation) took 4.156 ms on average. That baseline needed to lose **1.38 ms**, roughly 17 µs per player if the whole gain comes from drawing 80 players. Report p99 and missed budgets separately from the mean.
+Average 360 FPS at 2560 × 1440 with 12 chunks, the ATW pack, all nine mods, 80 nearby players and 2,000 particles. Keep normal skins, armor, equipment, cosmetics, labels, the minimap and the exact through-wall silhouette. Preserve motion interpolation, depth order and callbacks. A frame has **2.778 ms**. The faster [uncapped front control](../VULKAN_MEASUREMENTS.md#360-fps-investigation) took 4.156 ms on average. That baseline needed to lose **1.38 ms**, roughly 17 µs per player if the whole gain comes from drawing 80 players. Report p99 and missed budgets separately from the mean.
 
 **Initial approach.** Start with the mask that ATW builds for each player. Measure a second change inside the ordinary textured body draw. Keep the surrounding Lunar renderer. Removing chams altogether gets close to the budget in this test, but it loses a required feature. Making the mask cheaper will recover only part of the measured difference. The measurements below informed the [implementation and qualification](#implementation-and-qualification) at the end of this report.
 
@@ -38,7 +38,7 @@ Twelve enabled parts times 80 players is up to 960 base part list calls on that 
 2. Keep Lunar's single textured render, including layers, inside the polygon offset. It is important for through-wall appearance.
 3. After the draw, resolve the two stencil values to team colors. The fast path uses two enclosing strips. Each successful stencil test zeros that sample. Fog, shaders and certain poses can require model replay. Clear stencil again and restore state.
 
-[StencilBatch](../../../weave-mods/optimal-zone/src/main/java/com/atw/optimalzone/render/StencilBatch.java) already uploads 288 positions once for the two mask draws of an admitted player. With 80 admissions that is 276,480 bytes per frame, 80 streaming uploads and 160 mask draws. There can also be 160 regular stencil clears and 160 color strips in a fully eligible frame. These are structural counts. They do not imply full-screen memory writes or a measured stall for every driver call. Some players take the slower fallback. When Lunar initially hides the outer skin, a reference draw must demonstrate its transition within the current tick before batching is allowed. The [previous mask validation](../../VULKAN.md#particle-and-crowd-stress-test) caught a real error here.
+[StencilBatch](../../../weave-mods/optimal-zone/src/main/java/com/atw/optimalzone/render/StencilBatch.java) already uploads 288 positions once for the two mask draws of an admitted player. With 80 admissions that is 276,480 bytes per frame, 80 streaming uploads and 160 mask draws. There can also be 160 regular stencil clears and 160 color strips in a fully eligible frame. These are structural counts. They do not imply full-screen memory writes or a measured stall for every driver call. Some players take the slower fallback. When Lunar initially hides the outer skin, a reference draw must demonstrate its transition within the current tick before batching is allowed. The [previous mask validation](../VULKAN_MEASUREMENTS.md#particle-and-crowd-stress-test) caught a real error here.
 
 ## New measurements
 
@@ -103,7 +103,7 @@ The diagnostic jars were restored in the lab after measurement and all nine regu
 | [Flywheel instance uploads](https://github.com/Engine-Room/Flywheel/blob/0c7023679001b31e58bdda2a9cbd97b31b66b1cb/common/src/backend/java/dev/engine_room/flywheel/backend/engine/instancing/InstancedInstancer.java) and [vertex transforms](https://github.com/Engine-Room/Flywheel/blob/0c7023679001b31e58bdda2a9cbd97b31b66b1cb/common/src/lib/resources/assets/flywheel/flywheel/instance/transformed.vert) | Keep geometry static and send only changing transforms. | Scope a first prototype to one player's mask. Cross-player instancing adds texture, depth and event ordering problems. |
 | [ImmediatelyFast's batching rules](https://github.com/RaphiMC/ImmediatelyFast/blob/9cb6e51b3df29b6f51c62feb829b6c35aeea0350/common/src/main/java/net/raphimc/immediatelyfast/feature/core/BatchableBufferSource.java) | Group compatible text draw state while respecting layer order and explicit flushes. | Keep the two depth passes, colors, text effects and Lunar component handling. Test label changes separately. |
 
-These are algorithm references. No upstream implementation was copied. Check licenses and compatibility again before importing code. A full Vulkan renderer replacement would also have to reproduce Lunar's hooks, textures, framebuffers, resource reloads and cosmetics. The independent [Legacy Fabric build](../../VULKAN.md#independent-legacy-fabric-experiment) does not satisfy those requirements.
+These are algorithm references. No upstream implementation was copied. Check licenses and compatibility again before importing code. A full Vulkan renderer replacement would also have to reproduce Lunar's hooks, textures, framebuffers, resource reloads and cosmetics. The independent [Legacy Fabric build](../VULKAN_MEASUREMENTS.md#independent-legacy-fabric-experiment) does not satisfy those requirements.
 
 ## Recommended implementation order
 
@@ -184,7 +184,7 @@ The texture combiner, lightmap, equipment and label ordering remain under Lunar.
 The new label cache reuses formatted Adventure text, with a separate direct
 background path for a recognized idle buffer. The through-wall color pass uses
 opposite winding and two stencil references to combine the fill and outline.
-See [switches and fallbacks](../../../weave-mods/optimal-zone/docs/RENDERING.md#player-skins-and-nametags).
+See [switches and fallbacks](../../../weave-mods/optimal-zone/docs/RENDERING.md#faster-paths-on-zink).
 
 ### Correctness checks
 
@@ -394,7 +394,7 @@ p99s per mode. None improved the average.
 | Display list for team color geometry | 308.83 | 301.67 | 4.630 | 5.461 |
 
 The label trial confirmed identity hits. Reuse for colored component
-roots was unconfirmed. The next trials used the [paired probe](../../VULKAN.md)
+roots was unconfirmed. The next trials used the [paired probe](../VULKAN_MEASUREMENTS.md#360-fps-investigation)
 and pooled individual intervals for percentiles within each mode.
 
 | Terrain neighbor precheck | Control FPS | Enabled FPS | Control p99 ms | Enabled p99 ms |
@@ -435,7 +435,7 @@ limb. This doubles the triangles submitted for the mask. It saves a draw
 and avoids changing the model matrix between scales. The two stencil
 references and subsequent team color resolve are unchanged.
 
-The scratch candidate used the [paired probe](../../VULKAN.md), with both
+The scratch candidate used the [paired probe](../VULKAN_MEASUREMENTS.md#360-fps-investigation), with both
 paths sharing a mesh and the same shader arithmetic. Both activation
 markers appeared in each process. The candidate had a lower mean frame
 time in all eight adjacent control/candidate pairs. Percentiles below
@@ -661,7 +661,7 @@ changes during the particle pass. Other independent opt-outs are
 `ATW_FAST_LABEL_ROOT=0` and `ATW_RENDER_CORE=0`.
 
 These SHA-256 values identify the offline test build. The later
-[live minimap correction](../../VULKAN.md#uncapped-bed-wars-lobby-and-rejoin)
+[live minimap correction](../VULKAN_MEASUREMENTS.md#uncapped-bed-wars-lobby-and-rejoin)
 replaced only Overlay in the pinned Windows installation.
 
 | Artifact | SHA-256 |

@@ -2,7 +2,7 @@
 
 python scripts/tests/menu_pictures.py NEW APPROVED [--sheet SHEET.png] [--approve]
 
-NEW and APPROVED hold VERSION/PAGE.png, taken by the test driver (docs/VERSIONS.md) or launcher_pictures. Prints what changed and
+NEW and APPROVED hold VERSION/PAGE.png, taken by the test driver (modern/README.md) or launcher_pictures. Prints what changed and
 where, makes a sheet (approved, new, difference) and ends with 1 when something changed or is missing. --approve takes the new ones
 over. Pictures show Minecraft, so both folders stay outside the repository. Parts that always move are in menu_pictures.json:
 {"PAGE or *": [[left, top, right, bottom], ...]} as shares of the picture.

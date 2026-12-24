@@ -2,7 +2,7 @@
 
 Historical implementation notes from October 2026. For the current native
 build, single-app wrapper and qualification results, use
-[MAC_TEST_READY.md](../MAC_TEST_READY.md). The layout below is the inner package;
+[MAC_TEST_READY.md](MAC_TEST_READY.md). The layout below is the inner package;
 the distribution wrapper installs it into Application Support.
 
 Implementation began with approval on 2026-10-06. This document describes

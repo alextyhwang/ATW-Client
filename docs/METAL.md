@@ -1,0 +1,39 @@
+# Metal on the Mac
+
+What the newer versions draw with on a Mac, how the launcher decides it, and which mods for Metal were tried.
+
+26.3, 26.4 and 26.4.1 start with [Pure Metal](https://github.com/imCinq/pure-metal) (imCinq, Apache-2.0), a [speed mod](SPEED_MODS.md) that only the Mac gets. It
+draws where the game's Graphics API is left on "Default". Everything else there, 1.8.9 too, draws with Apple's OpenGL.
+
+## How it is decided
+
+- **Iris and Pure Metal exclude each other.** Iris 1.12 knows OpenGL and Vulkan and ends the game on any other renderer. `speedmods.txt` says so with `~iris`, and
+  `GameMods::holdBack` lets one of them wait before each start, by what `ShaderFiles::renderer` says. An Iris the player added always wins.
+- So the Shaders page says that shaders need OpenGL and offers it for the next start. From there "Use Metal" leads back.
+- **When Metal does not work**: after a start that does not reach the menu Minecraft itself writes "opengl" into `options.txt`. Without the mod (switched off, not
+  downloaded, held back) the launcher passes `--graphicsBackend opengl`, because 26.4's own choice, Vulkan through MoltenVK, stutters.
+- `ShaderFiles::renderer` and the shader looks say `apple` for Apple's OpenGL, `vulkan` for MoltenVK and `metal` for the mod.
+
+## Measure
+
+macOS gives a window that is not the active program about half as many pictures, and Pure Metal shows a frame whenever there is a free one. **Bring the game to the
+front before measuring.**
+
+M3 Pro, 2560x1440 in a window, 12 chunks, with our mods, average FPS / 1% low, December 2026 ([all ten
+renderers](archive/VERSIONS_MEASUREMENTS_2026-12.md#renderers-on-the-mac)):
+
+| | Turning | 40 players |
+| --- | --- | --- |
+| 26.4.1 Pure Metal | 847 / 434 | 773 / 430 |
+| 26.4.1 Apple's OpenGL | 438 / 164 | 350 / 144 |
+| 26.4.1 Vulkan, MoltenVK | 347 / 46 | 353 / 61 |
+| 26.3 Pure Metal | 956 / 447 | 883 / 438 |
+| 26.3 Apple's OpenGL | 640 / 195 | 464 / 149 |
+
+## Tried and not taken
+
+- mcopt, Ciderlight, Nativium: averages at best like Pure Metal's, but 1% lows of 90 to 230 instead of 430. mcopt and Ciderlight also leave Sodium out.
+- MineMetal and Mine2Metal: slower in both. Metallum: as slow as MoltenVK.
+- Mesa Zink on KosmicKrisp, 1.21.11: 30 to 60 % of Apple's OpenGL. Zink was not measured on 1.8.9 there.
+- MetalCraft (1.21.11) does not start beside Lunar and Sodium: both rewrite the same class of Sodium.
+- Never run: Anneal updates itself and can send reports, Cadence starts other programs, MetalRender may not be passed on.

@@ -1,0 +1,87 @@
+# The minimap
+
+The map of every Minecraft version: what is shared, how it is drawn, how it lives inside Lunar's minimap mod, and how it finds caves and rooms. Commands, keys and
+the hook of 1.8.9 are in [the module's README](../weave-mods/optimal-zone/README.md).
+
+The map itself is one code for all versions: `weave-mods/optimal-zone`, package `com.atw.optimalzone.map`. Nothing in there knows Minecraft, and `modern/build.py`
+compiles it into the newer versions as it is. **After a change there build and look at both clients.**
+
+| Shared by all | Each side has its own |
+| --- | --- |
+| `TerrainCache`: which places are looked at per tick, heights, light, shadows, cutout, what is uploaded | `Ground`, reading loaded blocks: `render/LoadedGround` on 1.8.9, `game/Land` on newer versions |
+| `diorama.glsl`: the shader. `MapProjection`: tilt and scale | the lines around it: `map/DioramaShader` (OpenGL's fixed functions, 1.8.9 and 1.16.5), `modern/shaders/diorama.fsh` |
+| `Inside`: whether the player is in a cave or a building. `Slice`: which columns belong to it | what fills a block: `Ground.matter` |
+| `MapArt`: frame, markers, sizes, colors. `MapZoom`, `AutoZoom` | `MapSheet`, `MapPen`: a texture sent in parts, and plain shapes |
+
+Settings: `map3d` and `mapRooms` in `atw-modern.json`; `diorama` and `rooms` in `atw-overlay.json` on 1.8.9. Without a choice in the file the map is 3D and Caves and
+rooms is on.
+
+## The 3D shader on newer versions
+
+`modern/.../game/Diorama` hands the shader to the pipeline a version has, together with the game's own vertex shader for textured shapes:
+
+- 1.16.5: an OpenGL program, as on 1.8.9.
+- 1.17 to 1.21.1: a `ShaderInstance`. 1.21.2 to 1.21.4: a `CompiledShaderProgram`.
+- 1.21.5: a `RenderPipeline` as a layer of the interface. Drawing straight to the screen flickers there, because Lunar draws the interface into a picture and shows
+  that for several frames.
+- 1.21.6 and later: a `RenderPipeline` as one more shape of the interface. So OpenGL, Vulkan and mods for Metal need nothing extra.
+
+Traps:
+
+- Our shader is never on the game's own list of shaders. One that fails there takes the resource packs or the start along.
+- `Diorama.ready` tries it once. When it fails, the log says so in one line and the map is drawn flat.
+- The numbers of a frame (turn, heights, opening) travel in a texture of 16 by 1, because shapes of the interface have no uniforms of their own.
+- The interface can be set larger than on 1.8.9. `Minimap.unit` keeps the map at the size it has there.
+
+## One minimap
+
+Lunar's minimap mod keeps its card, its switch, its place and size in the HUD editor and its server rules. The map in it is ours. The module's README says [which of
+Lunar's settings count](../weave-mods/optimal-zone/README.md). On newer versions Lunar's names change with every build, so nothing scrambled is written down:
+
+- `com.atw.start.Patch` changes three classes in the package's `lunar.jar`: the mod (on in a profile that says nothing), its HUD item (asks a function under the
+  system property `atw.map` in every frame, with its place and scale) and what collects its chunks (seven methods that end at once while that function is there). A
+  Lunar in which one is not found stops the packaging.
+- `link/LunarMap` leaves that function, reads Lunar's settings through `LunarParts`, and finds the waypoints by the list Lunar's own minimap draws them from. While
+  our map is broken the function is gone and Lunar's own map is back. Without the patched jar (`atw.map.lunar` is not set) our map has a card and a corner of its
+  own.
+- Always ask Lunar's objects anew: a server that switches the mod or an option does it there, and it has to hold for our map too.
+- Lunar's units on the HUD are equally large in every window. Ours grow with it (`Minimap.usualPixels`), so the map does not cover a small window.
+- `feature/MapScreen` is the pointer on the big map. New and changed waypoints open Lunar's own page for them.
+- The page behind the card is put together in `OptionRows.minimap`: our settings by name, Lunar's by id.
+- The big map is on B on newer versions, because M and N open Lunar's waypoints there. Enter frees the pointer on it.
+
+One map costs as much as ours alone did. Both together cost 0.1 to 0.2 ms more a frame.
+
+## Caves and rooms
+
+With "Caves and rooms: Automatic" the map changes to the cave or building the player is in, and back, by itself. "Off" always shows the surface, with an opening of
+10 blocks around a player under a roof.
+
+**Fair play decides what is shown.** Only what is connected to the player is looked at. Any other cave, a room without a way in and solid rock are the same empty
+dark. Walls have the color of the block one sees from the inside, and ores have the color of their stone.
+
+- **When** (`Inside`): something solid is overhead (leaves and water do not count), and in at least 11 of 16 directions, at the height of the head, a wall comes
+  before three columns under the sky. How far a direction is followed grows with the height of the ceiling, from 8 to 32 blocks. So a tree, a bridge and an overhang
+  stay outside, and the Nether is always inside.
+- **Waiting keeps it from flickering**: 8 ticks in a closed room, 16 in an open one, 10 to go back out, and 15 more for who turns round within 5 seconds, as in a
+  doorway. The change itself is instant: two maps faded into each other can be read less well than either.
+- **What** (`Slice`): a flood of open space from the player outwards, up to 122 blocks, with one floor for each column. It ends below the ceiling (3 to 12 blocks
+  above the feet), so each floor of a house has its own map, and 32 blocks below. Every pass begins at the player again.
+- Once the flood was under the sky it goes 6 blocks into another covered place, so the house next door stays closed. Doors count as a way, iron ones do not. Ground
+  under the sky that is lower than the cut is a little darker.
+- **How**: the slice is a third `TerrainCache`, one sample a block, beside the small and the big map of the surface. It is made when first needed (about 4 MB) and
+  gets the time per tick the surface had. The surface keeps a small share, so it is ready at the door. The big map comes as close as 1 block per pixel.
+
+## Test and measure
+
+- `Inside`, `Slice` and `TerrainCache` on made-up worlds: the tests in `weave-mods/optimal-zone/src/test/java/com/atw/optimalzone/map`.
+- In a newer version with the [test driver](../modern/README.md#test-it): `map 3d|flat|rooms|surface|round|square|north|turning|point|add|where|on|off`, `big`, and
+  `mapcost` for the time of a tick. On 1.8.9 `/atwoverlay perf`.
+- A tick takes about 0.6 ms on the surface on a weak laptop, and 0.25 ms in a cave on a fast PC. In the first second of a new place it can take 2 ms. Frame
+  differences below 0.05 ms are noise. [Measurements](archive/VERSIONS_MEASUREMENTS_2026-12.md#the-minimap).
+
+## Where ideas came from
+
+Xaero's Minimap (a roof of a certain size, a least time between changes) and JourneyMap (slices, glass and leaves), read in their public descriptions only, and the
+source of [MapWriter](https://github.com/daveyliam/mapwriter) (MIT: only what is connected to the player) and [JustMap](https://github.com/Bulldog83/JustMap)
+(LGPL-3.0: sky light). No code was copied.

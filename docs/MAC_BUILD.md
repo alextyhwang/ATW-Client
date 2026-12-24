@@ -1,7 +1,8 @@
 # Building the Mac package
 
-What it is for players: [MAC.md](MAC.md), which also goes into the package as its README. The Mac is done as Linux is ([LINUX_BUILD.md](LINUX_BUILD.md)): a finished
-package of another system gives 1.8.9, and only programs, Java and natives differ. The older 1.8.9-only app with its own updater is in [MAC_TEST_READY.md](MAC_TEST_READY.md).
+How the package for Apple Silicon is made, what differs and why. What players read is [MAC.md](MAC.md), which goes into the package as its README. It is made as the one for Linux is
+([LINUX_BUILD.md](LINUX_BUILD.md)): a finished package of another system gives 1.8.9, and only programs, Java and natives differ. What the newer versions draw with is in [METAL.md](METAL.md). The first
+app, with 1.8.9 alone and its own updater, is in [MAC_OLD_APP.md](MAC_OLD_APP.md).
 
 ```bash
 scripts/mac/toolchain.sh TOOLS                          # once: Qt in one folder. Also needed: Apple's command line tools, cmake, ninja
@@ -29,38 +30,26 @@ python3 scripts/create_mac_package.py ATW-Mac --archive        # ATW-Mac.zip and
 | The key for the kept master password | `src/auth/keyring.*`: login Keychain, one entry for each program and package |
 | Sounds | `Output` in `src/util/uisounds.cpp`: an audio queue |
 | How far fingers moved on the trackpad, for 1.8.9 | `src/mac/scroll.mm`, as `runtime/libatw-scroll.dylib`. Without it 1.8.9 still scrolls, but takes a mouse with notches for fingers |
-| Shader looks are seen for the Mac by themselves | `ShaderFiles::named` |
+| Shader looks are written down for the Mac by themselves, as `apple`, `vulkan` or `metal` | `ShaderFiles::renderer` ([SHADERS.md](SHADERS.md)) |
 
 - **The game's folder.** Lunar and Weave look for libraries in `Library/Application Support/minecraft` below Java's `user.home`. `FS::linkMinecraftFolder()` links that to ours.
 - **`HOME` stays the player's**, as on Linux.
-- **Keychain.** macOS lets only the program that made an entry read it without a question, and a program that was built again is another one. So `atw-config` has
-  `atw-launch --account-work` do everything with the saved sign-in ([PORTABLE.md](PORTABLE.md#who-opens-the-sign-in-and-who-asks-for-the-password)),
-  `atw-launch` tells the Keychain not to show windows, and an entry that cannot be read counts as none: the master password is typed once more.
+- **Keychain.** macOS lets only the program that made an entry read it without a question, and a program that was built again is another one. So only `atw-launch` opens the saved sign-in
+  ([SIGN_IN.md](SIGN_IN.md#the-macs-keychain)). For the kept master password it asks without showing a window, and an entry that cannot be read counts as none: the password is typed once more.
 - **No closing fade.** It needs a picture of the game's window, for which macOS would ask the player whether ATW may record the screen.
 - **No name or picture from outside.** No program may change another's window. The name comes from the bundle around Java and from Lunar's own title.
 - **Java's setup outlives a launcher that was killed** by some seconds. It works in a folder of its own, so nothing breaks.
 - **Paths with accents** are written differently on the disk (`QFile::encodeName`). Compare them in that form.
-
-## Shader looks
-
-Frames per second in one view of a new world, window of 1280 x 720 points on a Retina screen (2560 x 1440 pixels), Apple M3 Pro, December 23, 2026, one run each, so only for a rough idea:
-
-| | Off | Mellow | MakeUp | BSL | Complementary |
-| --- | --- | --- | --- | --- | --- |
-| 26.4.1 | 285 | 173 | 85 | 63 | 48 |
-| 1.21.11 | 384 | 160 | 93 | 71 | 57 |
-| 1.20.1 | 243 | 152 | 78 | 62 | 49 |
 
 ## Tests
 
 Start 1.8.9 from the desktop session, not from SSH alone: there LWJGL 2 gets no display mode and Java crashes in `nGetCurrentDisplayMode`. From SSH, put the command into a small
 launch agent with `LimitLoadToSessionType` `Aqua` and load it with `launchctl bootstrap gui/$(id -u) FILE`. The newer versions do not mind.
 
-A full copy (not the small download) can bring the caches of a first start along. Lunar names those of 1.8.9 differently on Windows than on the Mac and Linux, so record them on
-the system they are for (`scripts/versions/starts.py --only-classic`).
+A full copy (not the small download) can bring the caches of a first start along: [FAST_START.md](FAST_START.md#before-the-first-start). Record those of 1.8.9 on a Mac, those from Windows do not fit.
 
 A test mod for 1.8.9 must not name a screen such as `GuiIngameMenu` in its code: Java then loads that class before ATW Rebrand can change it, and the game shows its own
 pause menu without a word in the log. Look it up by name when it is needed.
 
-`-DATW_TESTS=ON`, `ninja atw-tests`, `ctest -j6`, and the Python tests, as on Linux. `ATW_KEYCHAIN_SERVICE=some.name` gives `atw-launch --account-store-selftest`
+`-DATW_TESTS=ON`, `ninja atw-tests`, `ctest -j6`, and the Python tests, as on Linux. `scripts/tests/test_mac_package.py` is about this package. `ATW_KEYCHAIN_SERVICE=some.name` gives `atw-launch --account-store-selftest`
 an entry apart from a player's own. It removes that again.

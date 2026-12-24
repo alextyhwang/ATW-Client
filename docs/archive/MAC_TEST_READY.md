@@ -1,6 +1,6 @@
 # ATW Client for Apple Silicon
 
-This is the earlier app with 1.8.9 alone. The package with every version is described in [MAC_BUILD.md](MAC_BUILD.md).
+This is the earlier app with 1.8.9 alone. The package with every version is described in [MAC_BUILD.md](../MAC_BUILD.md).
 
 The shared `main` branch packages the current ATW launcher, pinned Lunar Minecraft 1.8.9,
 Weave 1.4.1, selected deployed mods, settings, resource packs, Java 17 and Qt.
@@ -9,7 +9,7 @@ Apple Silicon on macOS 14.4 or newer; this is not an Intel Mac package.
 
 The current download is [Mac stable 1.0.3](https://github.com/alextyhwang/ATW-Client-Portable/releases/tag/mac-stable-v1.0.3)
 (private GitHub access required). It includes the Figma UI, shared ATW app/game
-branding and native automatic updater. See [branding qualification](BRANDING.md).
+branding and native automatic updater. See [branding qualification](../BRANDING.md).
 The file/hash comparisons below describe the initial port; branding subsequently
 changes presentation entries in the client, legacy/modern and translation jars,
 plus the Rebrand mod, while retaining the pinned runtime and player configuration.

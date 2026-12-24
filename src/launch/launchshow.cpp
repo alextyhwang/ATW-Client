@@ -46,7 +46,7 @@
 namespace {
 const char* const kFiles[] = {"pid", "stop", "go", "progress", "at", "drawn", "gone", "quit", "over", "doing", "film"};
 
-// ---- Motion. Times are milliseconds, curves the ones in docs/UI_DESIGN.md. ----
+// ---- Motion. Times are milliseconds, curves the ones in docs/MOTION.md. ----
 
 double clamp(double v, double low = 0, double high = 1) { return std::max(low, std::min(high, v)); }
 double mixed(double a, double b, double t) { return a + (b - a) * t; }

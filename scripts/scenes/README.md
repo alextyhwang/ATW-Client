@@ -9,9 +9,10 @@ make them again. Pictures, the game, mods and shader packs stay outside the repo
 - `build.py SCENE...`: the built scenes (ice cave, sulfur cave, geode, trial hall, temple, reef, ...) as voxel files.
 - `place.py`: puts mobs on the floor of a built scene. `look.py`: a picture as the menu shows it and as the launcher's band.
 - `final.py KEY SHOT`: a 3840 x 2160 shot scaled to the 2560 x 1440 master.
+- `lookset.py SHOTS OUT`: the pictures of the Shaders page ([docs/SHADERS.md](../../docs/SHADERS.md)) out of 4K shots.
 - `retouch.py`: covers a small flaw in a shot. `sheet.py`: the contact sheet of all finished pictures.
 - `steps/`: the steps behind every finished picture. Some have parts from several tries: later parts move the camera or replace mobs.
-  `LAB` stands for the lab folder.
+  `LAB` stands for the lab folder. `scout.txt`: steps that look for biomes and structures in the world.
 - `env.sh`: short names for all of it (`source scripts/scenes/env.sh`).
 
 Needed in the lab: Minecraft 26.4.1 with Fabric Loader, Sodium, Iris, Fabric API and the shader pack Complementary Unbound.

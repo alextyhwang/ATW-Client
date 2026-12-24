@@ -196,7 +196,7 @@ The source now removes it, with a regression test; delete leftover `*.zip` in
 builds.
 
 The ATW branding follow-up is `mac-stable-v1.0.3`; see
-[BRANDING.md](BRANDING.md) for the live game and state-retention checks. The
+[BRANDING.md](../BRANDING.md) for the live game and state-retention checks. The
 1.0.2-to-1.0.3 release keeps identical native launcher/helper bytes and changes
 only presentation payloads. The newer helper includes the ZIP cleanup fix.
 Ad-hoc identity changes required reauthorizing the game launcher and provisioning

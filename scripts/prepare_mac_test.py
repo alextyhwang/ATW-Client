@@ -530,7 +530,7 @@ def main():
         cmake_text = (source / "CMakeLists.txt").read_text(encoding="utf-8-sig")
         for variable in CMAKE_OVERRIDES:
             require(re.search(r"set\s*\(\s*" + variable + r"\b[^)]*\bCACHE\s+PATH\b", cmake_text, re.S),
-                    f"CMake integration prerequisite missing: {variable} CACHE PATH override; see MAC_TEST_BUILD.md")
+                    f"CMake integration prerequisite missing: {variable} CACHE PATH override; see docs/MAC_OLD_APP.md")
         require(shutil.which("cmake") is not None, "CMake 3.21+ must be installed for --build")
 
     # No input/output writes happen before prerequisite validation above.

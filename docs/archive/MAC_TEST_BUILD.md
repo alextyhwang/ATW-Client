@@ -270,6 +270,6 @@ Weave bootstrap, transformed hook admission, input ownership, all current
 visuals, authenticated multiplayer and Air/Pro behavior remain unverified.
 Staging does not establish JNI ABI or runtime parity. Manual Mac qualification
 is deferred; the driver has no game/test command and claims no performance gain.
-See [native inventory](archive/MAC_RUNTIME_INVENTORY.md),
-[package foundation](archive/MAC_PACKAGE.md), [input foundation](archive/MAC_INPUT_IMPLEMENTATION.md)
-and [renderer integration](archive/MAC_RENDER_INTEGRATION.md).
+See [native inventory](MAC_RUNTIME_INVENTORY.md),
+[package foundation](MAC_PACKAGE.md), [input foundation](MAC_INPUT_IMPLEMENTATION.md)
+and [renderer integration](MAC_RENDER_INTEGRATION.md).

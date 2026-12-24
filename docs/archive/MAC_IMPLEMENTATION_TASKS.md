@@ -160,7 +160,7 @@ driver, not a runnable or qualified Mac binary release.
   the saved 4067 MiB heap, 1000 FPS cap and 2560x1440 window.
 - `scripts/create_mac_transfer.py`: curated source/payload/visual kit, manifest
   and ZIP checksum. The selected deployed baseline remains private and intact.
-- [Mac handoff procedure](../MAC_TEST_READY.md) and [build guide](../MAC_TEST_BUILD.md)
+- [Mac handoff procedure](MAC_TEST_READY.md) and [build guide](MAC_TEST_BUILD.md)
   describe real Mac prerequisites, authentication and qualification boundaries.
 
 Oliver GPT 6.1 Sol High/Fast tasks for this increment (same task-ID prefix as

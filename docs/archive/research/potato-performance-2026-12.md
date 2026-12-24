@@ -293,7 +293,7 @@ Confidence: High that it works, Medium on the size.
 | **Entity/tile-entity distance defaults** | Lunar "Entities: Lowest" for crowds; PolyPatcher lists the same. | Set tier B/C Lunar defaults (these are Lunar settings, not new code). | Medium in crowded lobbies | Players pop-in | Medium |
 | **Particle culling and batching** | Existing analysis: [PVP_PATCHER_RESEARCH.md](PVP_PATCHER_RESEARCH.md) ranks model batching 1st and particle culling 5th; sibling note R6. | Only after a profile on the target hardware shows submission cost. | Scene-dependent | Visual regressions | Low |
 | **Allocation reduction at hot sites** | `ChunkRenderDispatcher` keeps a 100-entry task queue and small builder pool; sibling note A1–A7 list the ATW sites. PolyPatcher's `EnumFacing` allocation fix derives from Lithium (LGPL). | Follow the sibling note; on potato hardware GC frequency matters more than on the 4070. | 1–10 MB/s per site | Mutation/aliasing bugs | Medium |
-| **Text and font caching** | Repo evidence: Lunar already caches/batches text and ATW's glyph experiment did not help ([ATW_RENDER_BOOST.md](../../../ATW_RENDER_BOOST.md)). | Skip. | – | – | Medium |
+| **Text and font caching** | Repo evidence: Lunar already caches/batches text and ATW's glyph experiment did not help ([ATW_RENDER_BOOST.md](../../PERFORMANCE.md)). | Skip. | – | – | Medium |
 | **Texture/mipmap/AA on iGPUs** | Lunar: Antialiasing OFF, Anisotropic Filtering OFF. OptiFine changelog only records mipmap bug fixes. No first-party number. | Set OFF in tier B/C defaults; reduce mipmap level as an A/B on iGPU. Treat any gain claim as *unverified*. | Unknown | Texture shimmer | Low |
 | **World-swap `System.gc()` suppression** | *Contradicted locally*: zero `SystemGC` events in earlier JFR across a world transition. | **Do not build.** Re-check with `-Xlog:gc` only if a hitch appears at world change. | – | – | Medium |
 
@@ -389,4 +389,4 @@ Ranking weighs expected benefit on weak PCs, evidence quality, effort and risk t
 - OpenJ9: [OpenJDK 17 results](https://eclipse.dev/openj9/performance/benchmark17/daytrader8_java17.html), [GC policies](https://eclipse.dev/openj9/docs/gc/).
 - Windows: [VirtualAlloc](https://learn.microsoft.com/en-us/windows/win32/api/memoryapi/nf-memoryapi-virtualalloc), [VMMap](https://learn.microsoft.com/en-us/sysinternals/downloads/vmmap).
 - Local evidence: [PVP_CROWD_TRANSITIONS.md](PVP_CROWD_TRANSITIONS.md), [PVP_BASELINE_PROFILE.md](PVP_BASELINE_PROFILE.md), [PVP_PATCHER_RESEARCH.md](PVP_PATCHER_RESEARCH.md),
-  [potato-ideas-2026-12.md](potato-ideas-2026-12.md), [PACKAGE_SIZE.md](../../PACKAGE_SIZE.md), [ATW_RENDER_BOOST.md](../../../ATW_RENDER_BOOST.md).
+  [potato-ideas-2026-12.md](potato-ideas-2026-12.md), [PACKAGE_SIZE.md](../../PACKAGE_SIZE.md), [ATW_RENDER_BOOST.md](../../PERFORMANCE.md).

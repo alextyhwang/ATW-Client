@@ -2,7 +2,7 @@
 
 Read online only; nothing was downloaded, installed or run. **[?]** = not confirmed. **[inf]** = my inference, not a source's words.
 
-**This repo** is GPL v3 (LICENSE; README line 200). No SPDX line found, so "only" vs "or later" is unstated.
+**This repo** is GPL v3 (LICENSE). No SPDX line found, so "only" vs "or later" is unstated.
 - Code that can go in: MIT/Expat, BSD-2/3, Apache-2.0, MPL-2.0 (unless marked "Incompatible With Secondary Licenses"), LGPL 2.1/3, GPL-3.0. AGPL-3.0 modules can be combined (GPL s.13) but stay AGPL. Keep notices. https://www.fsf.org/licenses/license-list.en.html
 - Ideas only: PolyForm Shield, DSMSL, "All Rights Reserved", paid licences. [inf]
 - Porting Java/JS to C++ is still a derived work, so the same rules apply. [inf]

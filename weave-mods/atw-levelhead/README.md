@@ -1,145 +1,42 @@
 # ATW LevelHead
 
-Standalone Weave mod for the ATW launcher stack. It targets Lunar Client
-Minecraft 1.8.9 with Weave Loader 1.4.1 and Java 17.
+Shows Hypixel's network level, or Bed Wars stars and FKDR, above heads and in the tab list. It also holds the bridge that brings chat commands from hotkeys to all our mods
+([what the mods share](../../MODS.md#what-the-mods-share)).
 
-The mod can show Hypixel network level or BedWars star/FKDR above player heads.
-By default, BedWars mode is contextual: active BedWars games show BedWars stats
-above heads and in tab, while BedWars lobbies and other Hypixel modes fall back
-to normal network LevelHead above heads and in tab. BedWars rows show stars and
-FKDR before player names with padding so the FKDR columns align consistently.
+![Bed Wars stats in the tab list](docs/images/bedwars-tab.png)
+![Bed Wars stats above a player](docs/images/above-head-tag.png)
 
-## Lobby rendering
+## What it shows when
 
-Above-head labels waiting for stats share the BedWars waiting-room check
-within a rendered frame. The first lookup reads the sidebar, then the others
-reuse its yes/no result. A different objective, client tick, frame index or
-session forces a fresh check. A missing sidebar clears the result. Tab,
-chat, roster and worker lookups still read current state independently.
-Player names, network requests and per-mode stats keep their existing lifetimes.
+In the mode `bedwars`, the default, Bed Wars stats appear only in a running Bed Wars game. In its lobbies and everywhere else on Hypixel it is the network level, as in the mode `level`. `HypixelContextDetector` decides
+from the words in the sidebar. In the tab list the numbers stand before the name, padded so the columns line up, with Hypixel's team colors left alone.
 
-## Screenshots
+- Network levels come from Sk1er's service, Bed Wars stats from Hypixel's own API. That needs **the player's own key**. Never put one into the source, a package or the log.
+- The key comes from `/atwlh api add <key>`, the menu page, the variable `ATW_LEVELHEAD_HYPIXEL_API_KEY` or `-Datw.levelhead.hypixelApiKey`. The page never gets it back, only stars.
+- After "too many requests" both services are left alone for 5 minutes. Keep the pauses between lookups.
 
-### BedWars Tab List
+| File in `data/home/.weave` | Holds |
+| --- | --- |
+| `atw-levelhead.json` | `enabled`, `backgroundEnabled`, `displayMode` and the key. `enabled` off stops tags and lookups, never the command bridge |
+| `atw-levelhead-cache.json` | levels for 6 hours, Bed Wars stats for a day, each mode by itself. `/atwlh clearcache` empties it |
 
-BedWars mode adds star and FKDR context directly in tab while preserving
-Hypixel's team colors and spacing.
+## Speed
 
-![ATW LevelHead BedWars tab list](docs/images/bedwars-tab.png)
-
-### Above-Head Tag
-
-The above-head renderer shows the same BedWars context in world, including the
-player's star and FKDR.
-
-![ATW LevelHead above-head BedWars tag](docs/images/above-head-tag.png)
-
-## Requirements
-
-- Minecraft/Lunar Client 1.8.9.
-- Weave Loader/API/Gradle 1.4.1 and a Java 17 JDK.
-- Gson and Minecraft classes from the client runtime.
-- BedWars mode needs a Hypixel developer API key supplied by the user. Public
-  release jars do not include an API key. Add one in game with
-  `/atwlh api add <hypixel-api-key>`, or provide it at startup with the
-  `ATW_LEVELHEAD_HYPIXEL_API_KEY` environment variable or
-  `-Datw.levelhead.hypixelApiKey=...` JVM system property.
-
-Keep the pinned Lunar/Weave stack aligned; command and hook behavior is version-specific.
-
-## Config
-
-Runtime settings are saved to:
-
-```text
-<package>/data/home/.weave/atw-levelhead.json
-```
-
-Current keys:
-
-- `enabled`: tags and lookups. On unless switched off. Off leaves the shared
-  chat command bridge running, because every other mod depends on it.
-- `backgroundEnabled`: controls the translucent tag background.
-- `displayMode`: `level` or `bedwars`. The default is `bedwars`; this enables
-  contextual BedWars stats in active BedWars games and normal network levels
-  elsewhere.
-
-Disk cache is saved to:
-
-```text
-<package>/data/home/.weave/atw-levelhead-cache.json
-```
-
-Cache behavior:
-
-- `level`: Hypixel network levels are cached for 6 hours.
-- `bedwars`: BedWars star/FKDR entries are cached for 1 day.
-
-Use `/atwlh clearcache` to clear both in-memory and disk caches.
-
-## Build and install
-
-From the repository root in PowerShell 7:
-
-```powershell
-./scripts/build_mods.ps1 -Modules atw-levelhead
-```
-
-Artifact: `build/libs/ATWLevelHead-0.1.0-atw-weave1.4.1.jar` beneath this module.
-The label-cache candidate is present in source, but the installed baseline was
-retained pending Hypixel coverage. Read
-[qualification](../../docs/archive/MULTIPLAYER_QUALIFICATION.md) before using `-Install`;
-that switch updates both package mod stores. Restart Minecraft after installation.
-
-The source also reuses the formatted player name within one render or roster
-scan. A crowded BedWars lobby recording showed repeated display-name construction
-in the NPC and visibility checks. Names are read again on the next render so
-team and disguise changes remain visible. Verify NPC filtering, team changes,
-obfuscated names and missing-tag lookups on Hypixel before promoting this build.
-
-BedWars FKDR/star lookups require your own Hypixel developer API key:
-
-```text
-/atwlh api add <hypixel-api-key>
-/atwlh api test
-```
-
-For clean testing, disable the old `LevelHeadImproved.jar` Java agent if it is
-enabled in the launcher. This mod is loaded by Weave from `.weave\mods`, not as
-a launcher Java agent.
-
-## Menu page
-
-The client menu (Right Shift, then Mods) has a Level Head page with the same
-settings; the format is in [MODULE_SETTINGS.md](../MODULE_SETTINGS.md). The API
-key is typed as stars and is never handed back to the menu or written to the log.
+- `WaitingRoomFrame` reads the sidebar once per frame for all labels above heads. It made up a fifth of what a lobby allocated. Another sidebar, tick, frame or session reads again. Tab list, chat and other threads read for
+  themselves.
+- The text of a label is kept with its tag, and a player's formatted name for one pass only: teams and disguises change. After a change here look at NPCs, a change of team, and names with moving letters, on Hypixel.
 
 ## Commands
 
-- `/atwlevelhead status`
-- `/atwlevelhead <on|off>`
-- `/atwlevelhead reload`
-- `/atwlevelhead clearcache`
-- `/atwlevelhead background <on|off|toggle>`
-- `/atwlevelhead mode <level|bedwars>`
-- `/atwlh stats <player/prefix>`
-- `/atwlh status <player/prefix>`
-- `/atwlh players`
-- `/atwlh status`
+`/atwlevelhead` or `/atwlh`:
 
-`/atwlh status` includes the configured mode, effective mode, detected Hypixel
-context, and current network fetch state, such as `cache-only`, `fetching:20`,
-or `ok:20/20`.
+- `status`: settings, the mode that really applies, what Hypixel place it sees, and the lookups (`cache-only`, `fetching:20`, `ok:20/20`)
+- `on`, `off`, `mode level|bedwars`, `background on|off|toggle`, `reload`, `clearcache`
+- `api add <key>`, `api test`, `api status`, `api clear`
+- `stats <name or its beginning>` (or `status <name>`): one lookup with level, star, FKDR, WLR, BBLR and streak. Prefers people who spoke lately, then the tab list
+- `players`: the same for everybody who wrote in the chat in the last 2 minutes
+- `context`: writes why it takes this place for a lobby or a game to the log. `debug` adds the state of the tab list
 
-`/atwlh players` fetches stats for players who typed in chat in the last 2
-minutes. `/atwlh stats <prefix>` and `/atwlh status <prefix>` prefer recent
-chat speakers, then fall back to matching players from the tab list. Player
-stats use one Hypixel player API call and include network level, BedWars star,
-FKDR, WLR, BBLR, and winstreak.
+## Build
 
-## Notes
-
-Manual chat commands and Lunar auto-text hotkeys can use different send paths.
-This mod keeps a packet-send fallback so Weave commands such as `/togglechams`,
-`/history`, and `/atwlh` are handled locally instead of being sent to the
-server as unknown commands.
+`./scripts/build_mods.ps1 -Modules atw-levelhead` ([MODS.md](../../MODS.md)). Switch the old `LevelHeadImproved.jar` off among the launcher's Java agents while testing; it draws the same labels.

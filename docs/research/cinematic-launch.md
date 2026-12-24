@@ -4,7 +4,7 @@ December 23, 2026, branch `research/cinematic-launch`. Not part of 1.0.0. Protot
 films are in the repo; they stay in the lab folder.
 
 **Decided by Alex on December 24:** the film for the start, for the version after 1.0.0; slower, without showing the end first and with less repetition; packs as one
-still picture, only in the game. Built on this branch; how it works now is in [UI_DESIGN.md](../UI_DESIGN.md) ("The flight", "Mods, Packs and Skin"). The rest of
+still picture, only in the game. The film is built (`src/launch/film*`), as H.265 decoded by the graphics chip: [MOTION.md](../MOTION.md#the-flight). The rest of
 this page is the research before that; its film (4 seconds, one room) and the moving pack preview are replaced.
 
 **Short answer.** Useful and doable, but as two different things:
@@ -13,8 +13,6 @@ this page is the research before that; its film (4 seconds, one room) and the mo
    best-looking way and, decoded by the graphics chip, about the cheapest. Begin with the ice cave of 26.4 alone.
 2. **The own block renderer: for the resource pack preview.** It changes packs in 10 to 45 ms. For the start it is the reserve: close in look, but on a weak laptop at
    full quality it delayed Minecraft by 14 seconds.
-
-Before more scenes are made, one check is needed: the film inside the real launcher window on the weak laptop (section 4, "Not known").
 
 ## 1. The video
 
@@ -206,7 +204,7 @@ This is a reading of the rules, not legal advice.
 | `renderer/build.sh`, `run.sh`, `packs.sh` | the C++ prototype: `--film`, `--bench`, `--shots`, `--keys`, `--relief`, `--packs`, `--bake` |
 | `demo/compose.py` | the clips |
 
-The clips are a mock-up: flight, title, bar and menu are laid over each other. Nothing runs in the launcher yet.
+The clips are a mock-up: flight, title, bar and menu are laid over each other.
 
-**Not tested:** the flight inside the real launcher window with its hand-over; Windows with an Intel or AMD graphics chip; the Mac; old computers without OpenGL 3.3;
+**Not tested:** Windows with an Intel or AMD graphics chip; the Mac; old computers without OpenGL 3.3;
 1.8.9 starts beside a flight; battery power; H.264 decoded by the chip beside a start (AV1 was); the preview on the weak laptop; a pack preview against the real game.

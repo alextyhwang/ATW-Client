@@ -271,7 +271,7 @@ Set-Setting 'useLargePages' $false
 New-Item -ItemType Directory -Path (Join-Path $OutputDir 'config') -Force | Out-Null
 $settings | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath (Join-Path $OutputDir 'config/settings.json') -Encoding UTF8
 
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../docs/PORTABLE.md') -Destination (Join-Path $OutputDir 'README.md')
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../docs/WINDOWS.md') -Destination (Join-Path $OutputDir 'README.md')
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'verify_portable_bundle.ps1') -Destination $OutputDir
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'compact_portable_runtime.ps1') -Destination $OutputDir
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'diagnose_server_reachability.ps1') -Destination $OutputDir

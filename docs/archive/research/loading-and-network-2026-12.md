@@ -1,7 +1,7 @@
 # Loading and network: what is left to win
 
 December 24, 2026. Reading only: no game was started, nothing was built or measured anew, no Minecraft server was contacted. Local numbers come from start logs made
-earlier the same day. What was tried since is in [SPEED_LOG.md](../SPEED_LOG.md), how the existing parts work in [VERSIONS.md](../VERSIONS.md).
+earlier the same day. What was tried since is in [SPEED_LOG.md](../../SPEED_LOG.md), how the existing parts work in [VERSIONS.md](../../VERSIONS.md).
 
 **Trust**: *high* = in our own logs or the game's code, *middle* = a serious measurement of something similar, *low* = an estimate.
 Computers A (fast Windows PC) and B (weak Linux laptop) are those of the speed log.
