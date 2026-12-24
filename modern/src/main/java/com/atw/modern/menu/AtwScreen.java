@@ -128,6 +128,7 @@ public abstract class AtwScreen extends Screen {
     public void removed() {
         drawn = false;
         Mouse.left = false;
+        Mc.stopTyping();
     }
 
     @Override

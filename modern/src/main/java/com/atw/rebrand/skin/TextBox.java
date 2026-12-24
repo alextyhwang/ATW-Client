@@ -19,6 +19,8 @@ final class TextBox {
     void focus(boolean on) {
         focused = on;
         if (!on) other = caret;
+        // The window itself goes on listening.
+        if (on || !(Mc.screen() instanceof ModsWindow)) Mc.typing(this, on);
     }
 
     void key(char typed, int code) {

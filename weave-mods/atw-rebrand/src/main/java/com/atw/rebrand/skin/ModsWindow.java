@@ -149,6 +149,8 @@ public final class ModsWindow {
 
     private static void choose(int tab) {
         if (tab != PACKS) PacksPage.leave();
+        // A mod's page left open behind another tab would go on taking every key (ignoresKeys).
+        AtwModPage.close();
         if (tab == MODS) showMods();
         else if (tab == SETTINGS) show(Lunar.get(window, WINDOW_SETTINGS), 1);
         else own = tab;
