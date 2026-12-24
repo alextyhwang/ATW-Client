@@ -11,6 +11,7 @@ double MadeUpStore::megabytesPerSecond = 30;
 double MadeUpStore::size = 1000;
 QStringList MadeUpStore::queue;
 QSet<QString> MadeUpStore::here;
+bool MadeUpStore::fails = false;
 
 namespace {
 double got = 0;
@@ -25,6 +26,14 @@ VersionStore::VersionStore(QObject* parent) : QObject(parent), installer(nullptr
             return;
         const QString id = MadeUpStore::queue.first();
         got += MadeUpStore::megabytesPerSecond / 10;
+        if (MadeUpStore::fails) {
+            MadeUpStore::fails = false;
+            got = 0;
+            MadeUpStore::queue.removeFirst();
+            emit changed(id);
+            emit failed(id, QStringLiteral("No internet connection."));
+            return;
+        }
         if (got >= MadeUpStore::size) {
             got = 0;
             MadeUpStore::queue.removeFirst();

@@ -184,8 +184,9 @@ public:
     explicit DownloadBar(QWidget* parent = nullptr);
     // after: what comes next, for example "then 26.4.1".
     void tell(const QString& version, qreal done, const QString& words, const QString& after = {});
-    // Everything is here. The last words stay until the page changes.
-    void rest(const QString& words);
+    // Nothing is loading any more: the last one is here, or stopped on the way. The words stay until the page changes.
+    void rest(bool here);
+    QString shown() const { return version; }
     // Whether it has a place it does not need, or none, and then to change that.
     bool unsettled() const { return wanted == !height(); }
     void settle();

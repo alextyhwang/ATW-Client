@@ -227,7 +227,15 @@ SetupView::SetupView(Mode mode, Config& config, AccountPlate* account, VersionSt
         show(Takeover);
         return;
     }
-    connect(versions, &VersionStore::changed, this, [this]() {
+    // The store tells about every version by itself, many at once after a download. Once is enough for all of them.
+    QTimer* told = new QTimer(this);
+    told->setSingleShot(true);
+    told->setInterval(0);
+    connect(versions, &VersionStore::changed, told, [told]() {
+        if (!told->isActive())
+            told->start();
+    });
+    connect(told, &QTimer::timeout, this, [this]() {
         tellDownloads();
         if (current == Versions)
             fillVersions();
@@ -852,6 +860,9 @@ void SetupView::tellDownloads() {
     QString shows;
     QStringList next;
     for (const GameVersions::Version& version : GameVersions::all()) {
+        // The others were not asked for, and to ask costs a look at the disk.
+        if (!picked.contains(version.id) && !version.classic())
+            continue;
         const VersionStore::State state = versions->state(version.id);
         if (state == VersionStore::State::Loading)
             shows = version.id;
@@ -859,7 +870,7 @@ void SetupView::tellDownloads() {
             next << version.id;
     }
     if (shows.isEmpty())
-        return bar->rest(QStringLiteral("Ready"));
+        return bar->rest(versions->state(bar->shown()) == VersionStore::State::Ready);
     const VersionStore::Progress progress = versions->progress(shows);
     const qreal done = progress.total > 0 ? qBound<qreal>(0, qreal(progress.done) / qreal(progress.total), 1) : 0;
     bar->tell(shows, done, progress.total > 0 ? QStringLiteral("%1 %2%").arg(progress.words).arg(int(done * 100)) : progress.words,

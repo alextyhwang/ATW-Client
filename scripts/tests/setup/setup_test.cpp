@@ -1,5 +1,5 @@
 // The launcher's own window without a screen, clicked through: what the setup offers, and the launcher that hides for the game.
-//   setup_test packs|played|fast|hide|crash|open|settings|mods [OUT]
+//   setup_test packs|played|line|fast|hide|crash|open|settings|mods [OUT]
 #include <QAbstractButton>
 #include <QApplication>
 #include <QElapsedTimer>
@@ -181,6 +181,26 @@ static void played(MadeUpShop& shop) {
     CHECK(setup.press("Later"));
     CHECK(until([&]() { return setup.tabs() && setup.tabs()->choices() == QStringList({"1.8.9", "26.3"}); }));
     CHECK(startsWith() == "1.8.9");
+}
+
+// The line at the top says how it is, keeps its place until the page changes, and a download that stopped is tried again there.
+static void line(MadeUpShop& shop) {
+    MadeUpStore::fails = true;
+    MadeUpStore::megabytesPerSecond = 2000;
+    MadeUpStore::size = 1000;
+    Setup setup(shop);
+    DownloadBar* bar = setup.window.findChild<DownloadBar*>();
+    CHECK(until([&]() { return bar->accessibleName() == "Minecraft 1.8.9, Stopped for now"; }));
+    CHECK(bar->height() > 0);
+    CHECK(setup.press("Continue"));
+    CHECK(until([&]() { return bar->accessibleName() == "Minecraft 1.8.9, Ready"; }));
+    CHECK(bar->height() > 0);
+    MadeUpStore::megabytesPerSecond = 0;
+    CHECK(setup.press("Back"));
+    CHECK(bar->height() == 0);
+    CHECK(setup.press("Continue"));
+    CHECK(setup.press("Continue"));
+    CHECK(bar->height() > 0 && bar->accessibleName().startsWith("Minecraft 26.4.1, Downloading"));
 }
 
 // Pressing faster than anything moves.
@@ -423,6 +443,8 @@ int main(int argc, char* argv[]) {
         packs(shop);
     else if (part == QLatin1String("played"))
         played(shop);
+    else if (part == QLatin1String("line"))
+        line(shop);
     else if (part == QLatin1String("fast"))
         fast(shop);
     else if (part == QLatin1String("hide"))

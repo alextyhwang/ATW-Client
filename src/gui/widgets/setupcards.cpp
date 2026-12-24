@@ -453,13 +453,15 @@ void DownloadBar::settle() {
     setFixedHeight(wanted ? kBarHeight + kBarBelow : 0);
 }
 
-void DownloadBar::rest(const QString& last) {
+void DownloadBar::rest(bool here) {
     if (!wanted)
         return;
     wanted = false;
-    words = last;
+    words = here ? QStringLiteral("Ready") : QStringLiteral("Stopped for now");
     after.clear();
-    glide.follow(1, Motion::kLong);
+    setAccessibleName(QStringLiteral("Minecraft %1, %2").arg(version, words));
+    if (here)
+        glide.follow(1, Motion::kLong);
     update();
 }
 

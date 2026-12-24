@@ -9,4 +9,5 @@ struct MadeUpStore {
     static double size;                 // of each version, in megabytes
     static QStringList queue;
     static QSet<QString> here;
+    static bool fails;                  // the next one stops on its way
 };

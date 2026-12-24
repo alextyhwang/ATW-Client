@@ -118,8 +118,17 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
     lower->addWidget(versionPanel);
     connect(versionPanel, &VersionPanel::picked, this, &MainWindow::pickVersion);
     connect(versionPanel, &VersionPanel::closed, this, [this]() { showVersions(false); });
+    told = new QTimer(this);
+    told->setSingleShot(true);
+    told->setInterval(0);
+    connect(told, &QTimer::timeout, this, &MainWindow::tellVersion);
     connect(versions, &VersionStore::changed, this, [this](const QString& id) {
-        tellVersion();
+        if (versions->state(id) == VersionStore::State::Loading)
+            coming = id;
+        else if (coming == id)
+            coming.clear();
+        if (!told->isActive())
+            told->start();
         if (id != startsWhenHere || versions->state(id) == VersionStore::State::Loading || versions->state(id) == VersionStore::State::Waiting)
             return;
         // Here now, or cancelled.
@@ -383,12 +392,10 @@ void MainWindow::tellVersion() {
         remark = size.isEmpty() ? QStringLiteral("Not downloaded yet") : size + QStringLiteral(" to download");
     }
     // This one is here, and another is on its way.
-    if (state == VersionStore::State::Ready)
-        for (const GameVersions::Version& other : GameVersions::all())
-            if (other.id != id && versions->state(other.id) == VersionStore::State::Loading) {
-                const VersionStore::Progress coming = versions->progress(other.id);
-                remark = QStringLiteral("%1 is coming, %2%").arg(other.id).arg(coming.total > 0 ? int(coming.done * 100 / coming.total) : 0);
-            }
+    if (state == VersionStore::State::Ready && !coming.isEmpty() && coming != id) {
+        const VersionStore::Progress other = versions->progress(coming);
+        remark = QStringLiteral("%1 is coming, %2%").arg(coming).arg(other.total > 0 ? int(other.done * 100 / other.total) : 0);
+    }
     launchButton->setVersion(id, remark);
     frame->setScene(Scenes::file(id, Scenes::Kind::Home));
     launchButton->setToolTip(loading ? QStringLiteral("Starts by itself when the download is done")

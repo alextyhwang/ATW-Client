@@ -100,6 +100,8 @@ private:
     QStackedWidget* lower = nullptr;     // under LAUNCH: the tabs with their card, or the version panel
     VersionPanel* versionPanel = nullptr;
     VersionStore* versions = nullptr;
+    QString coming;                      // the one that is being downloaded
+    QTimer* told = nullptr;              // the store told something: tellVersion() once for all of it
     QString startsWhenHere;              // LAUNCH was pressed on this version, which is being downloaded
     LaunchButton* launchButton = nullptr;
     QLabel* toast = nullptr;
