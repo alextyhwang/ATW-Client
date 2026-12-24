@@ -9,5 +9,6 @@ public final class Agent {
     public static void premain(String option, Instrumentation instrumentation) {
         instrumentation.addTransformer(new MetadataTransformer());
         instrumentation.addTransformer(new BukkitTransformer());
+        instrumentation.addTransformer(new SoundTransformer());
     }
 }

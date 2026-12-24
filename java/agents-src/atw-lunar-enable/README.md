@@ -20,3 +20,5 @@ Build from the repository root:
 
 The built agent is written to `java/agents/ATWLunarEnable.jar` and copied into
 packaged builds by the existing `CopyJars` CMake target.
+
+It also repairs an old mistake of LWJGL 2 that ended some starts of 1.8.9 while the sound was set up, see `SoundTransformer`.
