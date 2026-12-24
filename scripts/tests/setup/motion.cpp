@@ -1,9 +1,11 @@
 // How long the setup's and the launcher's movements take to paint, in the real window without a screen.
 //   setup_motion [WIDTHxHEIGHT] [REPEATS] [ONLY] [PICTURES]    with QT_SCALE_FACTOR=2 for a screen at 200 %
 // ONLY names some of the movements by a word in them (page|card|download|packs|launcher); "" are all, "+page" also tells what paints.
-// For each movement: the paint events, everything the window's thread did for a frame, and the pauses between two of them.
-// With ATW_BUSY=N in the environment, N threads unpack, check and write files meanwhile, as an install does. Then only the pauses count: none
-// may be longer than two pictures of the screen, nor may more than one in a hundred be.
+// For each movement: the paint events, in processor time of the window's thread and ("clock") as they were on the clock, with what other programs took
+// from them; everything the window's thread did for a frame, and the pauses between two of them.
+// "late" are the moments in which the window's thread did not come to a timer of 8 ms for longer than two pictures of the screen: a frame was lost.
+// With ATW_BUSY=N in the environment, N threads unpack, check and write files meanwhile, as an install does. Then only that counts: one in a
+// hundred at most.
 // Ends with 1 when the slowest hundredth of the paint events needs more than kMost. PICTURES gets a few frames of each.
 #include <QAbstractButton>
 #include <QApplication>
@@ -13,6 +15,7 @@
 #include <QEventLoop>
 #include <QHoverEvent>
 #include <QMap>
+#include <QPaintEvent>
 #include <QPainter>
 #include <QPointer>
 #include <QTabBar>
@@ -27,6 +30,12 @@
 #include <memory>
 #include <thread>
 #include <vector>
+
+#ifdef Q_OS_WIN
+#include <windows.h>
+#else
+#include <time.h>
+#endif
 
 #include "gui/mainwindow.h"
 #include "gui/style/atwtheme.h"
@@ -70,11 +79,34 @@ private:
     std::vector<std::thread> threads;
 };
 
+// Processor time of this thread, in milliseconds.
+static double ownTime() {
+#ifdef Q_OS_WIN
+    // In steps of a clock that has to be compared with the ordinary one first.
+    static const double each = []() {
+        QElapsedTimer timer;
+        ULONG64 from = 0, to = 0;
+        QueryThreadCycleTime(GetCurrentThread(), &from);
+        timer.start();
+        while (timer.elapsed() < 200) {}
+        QueryThreadCycleTime(GetCurrentThread(), &to);
+        return timer.nsecsElapsed() / 1e6 / double(to - from);
+    }();
+    ULONG64 now = 0;
+    QueryThreadCycleTime(GetCurrentThread(), &now);
+    return now * each;
+#else
+    timespec now;
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &now);
+    return now.tv_sec * 1e3 + now.tv_nsec / 1e6;
+#endif
+}
+
 // Times what the window's thread does.
 class Watched : public QApplication {
 public:
     using QApplication::QApplication;
-    struct Frame { double at, paint, work; QString painters; };
+    struct Frame { double at, paint, clock, work; QString painters; };
     QVector<Frame> frames;
     double worst = 0;       // the longest single event while something moves, and whose it was
     QString whose;
@@ -96,7 +128,11 @@ public:
             const double took = timer.nsecsElapsed() / 1e6;
             painters[receiver->metaObject()->className()] += took;
             if (took > 0.3)
-                now += QStringLiteral(" %1 %2").arg(QLatin1String(receiver->metaObject()->className())).arg(took, 0, 'f', 1);
+            {
+                const QRect part = static_cast<QPaintEvent*>(event)->region().boundingRect();
+                now += QStringLiteral(" %1 %2 (%3 x %4 at %5, %6)").arg(QLatin1String(receiver->metaObject()->className())).arg(took, 0, 'f', 1)
+                           .arg(part.width()).arg(part.height()).arg(part.x()).arg(part.y());
+            }
             return result;
         }
         if (!watching || depth)
@@ -107,8 +143,9 @@ public:
             QLatin1String(receiver->parent() ? receiver->parent()->metaObject()->className() : "nobody")).arg(int(type));
         QElapsedTimer timer;
         timer.start();
+        const double before = ownTime();
         const bool result = QApplication::notify(receiver, event);
-        const double took = timer.nsecsElapsed() / 1e6;
+        const double own = ownTime() - before, took = timer.nsecsElapsed() / 1e6;
         --depth;
         work += took;
         if (!frames.isEmpty() && took > worst) {
@@ -116,7 +153,7 @@ public:
             whose = name;
         }
         if (type == QEvent::UpdateRequest && took > 0.02) {
-            frames.append({clock.nsecsElapsed() / 1e6, took, work, now});
+            frames.append({clock.nsecsElapsed() / 1e6, own, took, work, now});
             now.clear();
             work = 0;
             if (afterFrame) {
@@ -171,6 +208,7 @@ int main(int argc, char* argv[]) {
     Package::make();
     QApplication::setApplicationName(QStringLiteral("atw-config"));
     AtwTheme::installApplicationTheme(app);
+    ownTime();
     const int load = qEnvironmentVariableIntValue("ATW_BUSY");
     const std::unique_ptr<Busy> busy(load > 0 ? new Busy(load) : nullptr);
 
@@ -199,7 +237,7 @@ int main(int argc, char* argv[]) {
 
     QTextStream out(stdout);
     out << QStringLiteral("%1 x %2 at %3 %, %4 times each").arg(size.width()).arg(size.height()).arg(int(qApp->devicePixelRatio() * 100)).arg(repeats) << Qt::endl
-        << "movement               frames  paint: median    99%    max   work 99%   first   pause 99%   late" << Qt::endl;
+        << "movement               frames  paint: median    99%    max  clock 99%   work 99%   first  longest beat  late" << Qt::endl;
     bool good = true;
     auto measure = [&](const QString& name, int ms, const QVector<std::function<void()>>& turns, int times, const std::function<void()>& prepare = {}) {
         if (!wanted(name)) {
@@ -208,7 +246,7 @@ int main(int argc, char* argv[]) {
             times = 1;
         }
         app.painters.clear();
-        QVector<double> paint, work, first, pauses, moving;
+        QVector<double> paint, clocks, work, first, pauses, beats;
         double worst = 0;
         QString whose;
         QStringList slow;
@@ -230,7 +268,17 @@ int main(int argc, char* argv[]) {
                     };
                 app.begin();
                 turns[turn]();
+                QTimer heart;
+                QElapsedTimer beat;
+                beat.start();
+                heart.setTimerType(Qt::PreciseTimer);
+                QObject::connect(&heart, &QTimer::timeout, [&]() {
+                    beats << beat.nsecsElapsed() / 1e6;
+                    beat.start();
+                });
+                heart.start(8);
                 rest(ms);
+                heart.stop();
                 const QVector<Watched::Frame> frames = app.end();
                 for (const auto& each : taken)
                     each.second.save(QDir(pictures).filePath(each.first));
@@ -245,24 +293,20 @@ int main(int argc, char* argv[]) {
                         continue;
                     }
                     paint << frames[k].paint;
+                    clocks << frames[k].clock;
                     if (detailed && frames[k].paint > 3)
                         slow << QStringLiteral("frame %1 of %2, %3 ms:%4").arg(k).arg(frames.size()).arg(frames[k].paint, 0, 'f', 1).arg(frames[k].painters);
                     work << frames[k].work;
                     pauses << frames[k].at - frames[k - 1].at;
-                    if (frames[k].at < 260)
-                        moving << pauses.last();
                 }
                 rest(120);
             }
         const double p99 = part(paint, 0.99);
-        // A frame that came later than it was due. The last ones after a movement come when they come.
-        int late = 0;
-        for (const double pause : moving)
-            late += pause > 34;
-        good &= busy ? late * 100 <= moving.size() : p99 < kMost;
+        const int late = int(std::count_if(beats.begin(), beats.end(), [](double beat) { return beat > 34; }));
+        good &= busy ? late * 100 <= paint.size() : p99 < kMost;
         auto number = [](double value, int width) { return QStringLiteral("%1").arg(value, width, 'f', 2); };
-        out << name.leftJustified(22) << QStringLiteral("%1").arg(paint.size(), 7) << number(part(paint, 0.5), 15) << number(p99, 7) << number(part(paint, 1), 7)
-            << number(part(work, 0.99), 11) << number(part(first, 0.5), 8) << number(part(moving, 0.99), 12) << QStringLiteral("%1").arg(late, 7) << (busy || p99 < kMost ? "" : "  TOO SLOW") << (worst > 8 ? QStringLiteral("  one event %1 ms: %2").arg(worst, 0, 'f', 1).arg(whose) : QString()) << Qt::endl;
+        out << name.leftJustified(22) << QStringLiteral("%1").arg(paint.size(), 7) << number(part(paint, 0.5), 15) << number(p99, 7) << number(part(paint, 1), 7) << number(part(clocks, 0.99), 11)
+            << number(part(work, 0.99), 11) << number(part(first, 0.5), 8) << number(part(beats, 1), 12) << QStringLiteral("%1").arg(late, 7) << (busy || p99 < kMost ? "" : "  TOO SLOW") << (worst > 8 ? QStringLiteral("  one event %1 ms: %2").arg(worst, 0, 'f', 1).arg(whose) : QString()) << Qt::endl;
         for (const QString& line : slow)
             out << "    " << line << Qt::endl;
         if (detailed)
