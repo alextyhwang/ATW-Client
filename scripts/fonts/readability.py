@@ -149,7 +149,7 @@ def boxed(seen, base, size, letter):
 
 def ordinary():
     """Every upright Latin font of this computer that is no pixel font."""
-    folder = Path("C:/Windows/Fonts") if Path("C:/Windows/Fonts").exists() else Path("/usr/share/fonts")
+    folder = next(f for f in map(Path, ("C:/Windows/Fonts", "/System/Library/Fonts", "/usr/share/fonts")) if f.exists())
     good = []
     for path in sorted(folder.rglob("*.tt[fc]")):
         try:

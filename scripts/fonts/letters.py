@@ -493,6 +493,11 @@ def _(p, c):
 @letter("4")
 def _(p, c):
     w, bar = c.wide, max(2, round(c.cap * .27))
+    if p.soft:
+        # Closed and leaning: open and upright it was taken for an H.
+        x = w - c.stem - max(1, c.line // 2)
+        p.box(0, bar, w, bar + c.line).box(x, 0, x + c.stem, c.cap).slope(0, bar + c.line, x - (c.line > 1), c.cap)
+        return p.done(w)
     p.box(0, bar, c.stem, c.cap).box(0, bar, w, bar + c.line).box(w - c.stem, 0, w, c.cap).done(w)
 
 
