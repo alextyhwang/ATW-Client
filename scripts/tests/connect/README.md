@@ -14,4 +14,7 @@ A made-up server and a runner for "Connecting to the server" in 1.8.9 and the ne
 
 `lan PORT` (1.8.9: `lan`, the port is in the log) opens the world of one test game to a second one, without accounts; `connect 127.0.0.1:PORT` joins it.
 
+Space on the launcher's loading screen (1.8.9): ports 25611 to 25617 are worlds and what can go wrong on the way into one. Start `atw-launch --offline` of a
+build with `-DATW_TESTS=ON` and `ATW_TEST_ONLINE=1`, with `-Datw.join.test=127.0.0.1:25611` among the Java arguments, and press Space.
+
 Without an account Lunar shows its sign-in page in the place of the server list, so the tests put a stand-in behind the connecting screen.

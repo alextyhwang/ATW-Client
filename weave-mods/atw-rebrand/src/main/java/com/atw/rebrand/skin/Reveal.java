@@ -28,6 +28,9 @@ public final class Reveal {
         if (time > 0 && !sounded) { sounded = true; Sounds.play("ready"); }
     }
 
+    /** Nobody will see the menu arrive. */
+    static void skip() { time = -1; over = true; }
+
     static boolean running() { return time >= 0; }
 
     static float time() { return time; }

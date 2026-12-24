@@ -11,6 +11,13 @@ It listens on 127.0.0.1, each way on a port of its own:
     25605 slow      alive: a step every 20 s, then a proper goodbye after 80 s
     25606 closes    accepts and hangs up at once
     25607 late      reads for 25 s, then login success and a goodbye (what a cancelled attempt must never show)
+    25611 world     1.8.9 only, as the rest from here: a small world, the player on its floor looking east
+    25612 slowworld the same after 5 s
+    25613 refuses   a goodbye instead of the login
+    25614 kicks     the world, and a goodbye 0.1 s later
+    25615 pack      the world, but before the place in it the question about a resource pack
+    25616 limbo     a place in a world without a single chunk
+    25617 placeless the chunks at once, the place in them after 1.5 s
     25653 (UDP)     name lookups: _minecraft._tcp.slowsrv.* is never answered, everything else does not exist
 
 An address that drops packets needs no server: 10.255.255.1. A name whose lookup hangs comes from SlowNames.java.
@@ -18,7 +25,8 @@ Every connection and how it ended goes to the log, so a test can see what the ga
 import argparse, io, json, socket, struct, sys, threading, time, uuid
 
 HOST = '127.0.0.1'
-WAYS = {25601: 'silent', 25602: 'deaf', 25603: 'key', 25604: 'login', 25605: 'slow', 25606: 'closes', 25607: 'late'}
+WAYS = {25601: 'silent', 25602: 'deaf', 25603: 'key', 25604: 'login', 25605: 'slow', 25606: 'closes', 25607: 'late',
+        25611: 'world', 25612: 'slowworld', 25613: 'refuses', 25614: 'kicks', 25615: 'pack', 25616: 'limbo', 25617: 'placeless'}
 NAMES = 25653
 # A 1024 bit RSA key made for this file; the game only needs one it can read.
 KEY = bytes.fromhex(
@@ -106,6 +114,38 @@ def login_success(protocol, name):
 
 def goodbye(words):
     return packet(0, text(json.dumps({'text': words})))
+
+
+def joined():
+    """What 1.8.9 needs before it shows a world: who one is in it, and where its middle is."""
+    return packet(0x01, struct.pack('>iBbBB', 7, 2, 0, 0, 8) + text('flat') + b'\0') + packet(0x05, struct.pack('>Q', 72 << 26))
+
+
+def placed():
+    return packet(0x08, struct.pack('>dddffb', -37.5, 72, .5, -90, 0, 0))
+
+
+def chunks(far=8):
+    """A stone floor at 71 with a colored tower in every other chunk, the near ones first, some in each packet as real servers do."""
+    around = sorted(((x, z) for x in range(-far - 3, far - 2) for z in range(-far, far + 1)), key=lambda at: (at[0] + 3) ** 2 + at[1] ** 2)
+    out = []
+    for begin in range(0, len(around), 10):
+        heads = bodies = b''
+        for x, z in around[begin:begin + 10]:
+            floor = bytearray(8192)
+            for i in range(256):
+                struct.pack_into('<H', floor, 2 * (7 * 256 + i), 1 << 4)
+                if (x + z) % 2 and i % 16 in (6, 7, 8, 9) and i // 16 in (6, 7, 8, 9):
+                    for y in range(8, 14):
+                        struct.pack_into('<H', floor, 2 * (y * 256 + i), 35 << 4 | (x * 5 + z * 3) & 15)
+            heads += struct.pack('>iiH', x, z, 1 << 4)
+            bodies += bytes(floor) + bytes(2048) + b'\xff' * 2048 + b'\1' * 256
+        out.append(packet(0x26, b'\1' + varint(len(around[begin:begin + 10])) + heads + bodies))
+    return out
+
+
+def farewell(words):
+    return packet(0x40, text(json.dumps({'text': words})))
 
 
 def status(stream, connection, protocol):
@@ -204,6 +244,74 @@ class Server:
         time.sleep(25)
         connection.sendall(goodbye('A late goodbye'))
         self.until_gone(stream)
+
+    # ---- A world ----
+
+    def into(self, connection, stream, number):
+        protocol, name = self.enter(stream, connection, number)
+        if protocol != 47:
+            raise EOFError
+        return name
+
+    def live(self, connection, stream, number):
+        """Until the game leaves. It hears from the server every few seconds, and what it says goes to the log by number: a test sees that no chat was sent."""
+        gone = threading.Event()
+
+        def pulse():
+            while not gone.wait(5):
+                try:
+                    connection.sendall(packet(0, varint(1)))
+                except OSError:
+                    return
+        threading.Thread(target=pulse, daemon=True).start()
+        heard = {}
+        try:
+            while True:
+                kind, _ = read_packet(stream)
+                heard[kind] = heard.get(kind, 0) + 1
+        finally:
+            gone.set()
+            self.say(f'#{number} heard ' + ', '.join(f'0x{kind:02x}: {count}' for kind, count in sorted(heard.items())))
+
+    def world(self, connection, stream, number, wait=0):
+        name = self.into(connection, stream, number)
+        time.sleep(wait)
+        # The place first, then the chunks, a few every tick: as Minecraft's own server does.
+        connection.sendall(login_success(47, name) + joined() + placed())
+        for part in chunks():
+            connection.sendall(part)
+            time.sleep(.05)
+        self.say(f'#{number} world sent')
+        self.live(connection, stream, number)
+
+    def slowworld(self, connection, stream, number):
+        self.world(connection, stream, number, 5)
+
+    def refuses(self, connection, stream, number):
+        self.into(connection, stream, number)
+        connection.sendall(goodbye('The made-up server refuses'))
+        self.until_gone(stream)
+
+    def kicks(self, connection, stream, number):
+        connection.sendall(login_success(47, self.into(connection, stream, number)) + joined() + placed())
+        time.sleep(.1)
+        connection.sendall(farewell('The made-up server kicks'))
+        self.until_gone(stream)
+
+    def pack(self, connection, stream, number):
+        connection.sendall(login_success(47, self.into(connection, stream, number)) + joined() + packet(0x48, text('http://127.0.0.1:9/pack.zip') + text('0' * 40)))
+        self.live(connection, stream, number)
+
+    def limbo(self, connection, stream, number):
+        connection.sendall(login_success(47, self.into(connection, stream, number)) + joined() + placed())
+        self.live(connection, stream, number)
+
+    def placeless(self, connection, stream, number):
+        connection.sendall(login_success(47, self.into(connection, stream, number)) + joined() + b''.join(chunks()))
+        time.sleep(1.5)
+        connection.sendall(placed())
+        self.say(f'#{number} place sent')
+        self.live(connection, stream, number)
 
     def names(self, port):
         door = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
