@@ -54,7 +54,28 @@ SHAPES = {
             enum Version { v1_8 }
             public static String folder() { return hash(Version.v1_8, "lunar"); }
             private static String hash(Object... of) { return Integer.toHexString(java.util.Objects.hash(of)); }
+            public static java.util.List<String> sums(java.util.List<java.nio.file.Path> files) { return files.stream().map(com.moonsworth.lunar.ichor.util.Sha::of).toList(); }
             public Void apply(Object from) { System.out.println("LUNARCLIENT_STATUS_PREINIT"); return null; } }""",
+    "com/moonsworth/lunar/ichor/util/Sha": """
+        public class Sha { public static String of(java.nio.file.Path file) { throw new IllegalStateException("read to the last byte"); } }""",
+    "com/moonsworth/lunar/genesis/OldBaker": """
+        import java.util.*; import java.util.zip.*;
+        public class OldBaker {
+            public static void read(java.nio.file.Path from, Map<String, byte[]> to) throws java.io.IOException {
+                try (ZipFile zip = new ZipFile(from.toFile())) {
+                    System.out.println("Loading baked classes...");
+                    for (Enumeration<? extends ZipEntry> all = zip.entries(); all.hasMoreElements();) { ZipEntry one = all.nextElement(); to.put(one.getName(), zip.getInputStream(one).readAllBytes()); }
+                }
+            }
+        }""",
+    "com/moonsworth/lunar/client/Hat": """
+        public class Hat {
+            public static int looked; public boolean loaded; private String model = "hats/top.obj", name = "top";
+            public void load() { if (loaded) throw new IllegalStateException(); looked++; if (model.isEmpty()) { loaded = true; return; } System.out.println("Could not load the model at " + model + " for cosmetic " + name + " since it does not exist"); }
+        }""",
+    "software/bernie/geckolib3/GeckolibCosmeticManager": """
+        import java.util.*;
+        public class GeckolibCosmeticManager { public int looked; public void reloadCosmetics(Map<String, String> all) { for (String one : all.values()) looked += one.length(); } }""",
     "com/moonsworth/lunar/ichor/Stage": "public enum Stage { EXTERNAL_REMAP, MIXIN }",
     "com/moonsworth/lunar/ichor/StageLoader": """
         public class StageLoader extends ClassLoader {
@@ -151,6 +172,38 @@ SHAPES = {
             public void setup() { work++; } public void clear() { work = 0; } public void came(String chunk) { if (chunk != null) work++; } public void left(String chunk) { work++; }
             public void send() { work++; } public void move(int x, int z, boolean now) { work++; } public void resize(int x, int z) { own(x, z); } public void reset() { work++; }
             private void own(int x, int z) { work++; } public int count() { return work; } public void shown(String pen, String player) { work++; }
+        }""",
+    "com/moonsworth/lunar/client/Catalog": """
+        import java.util.*; import java.util.function.UnaryOperator;
+        public class Catalog {
+            public interface Rule { boolean drops(String entry, String found); }
+            public final Map<String, String> all; public final int looked;
+            public Catalog(String name, Collection<String> entries, int version, UnaryOperator<String> find) { this(name, entries, version, find, null); }
+            public Catalog(String name, Collection<String> entries, int version, UnaryOperator<String> find, Rule rule) {
+                Builder b = new Builder(name, version, find); b.fill(entries); b.find(); b.compare(); b.rule(rule); b.news(); all = b.all; looked = b.looked;
+            }
+            static class Builder {
+                final Map<String, String> all = new TreeMap<>(), found = new HashMap<>(); final UnaryOperator<String> find; int looked;
+                Builder(String name, int version, UnaryOperator<String> find) { this.find = find; }
+                void fill(Collection<String> entries) { for (String e : entries) all.put(e, e); }
+                void find() { all.keySet().removeIf(e -> { looked++; found.put(e, find.apply(e)); return found.get(e) == null; }); }
+                void compare() { looked += 100; } void news() { looked += 1000; }
+                void rule(Rule rule) { if (rule != null) all.keySet().removeIf(e -> rule.drops(e, found.get(e))); }
+            }
+        }""",
+    "com/moonsworth/lunar/client/Page": """
+        public class Page {
+            public int players, prepared; public boolean home = true;
+            private Page inside() { return home ? this : null; } private Object player() { players++; return this; }
+            public Object bridge$getWorld() { return null; } public void bridge$prepare(Object player) { prepared++; }
+            public void initGui() { if (inside() != null) { Object player = inside().player(); if (player != null && bridge$getWorld() == null) bridge$prepare(player); } }
+        }""",
+    "com/moonsworth/lunar/client/Shown": """
+        import java.util.concurrent.ConcurrentHashMap;
+        public class Shown {
+            public final ConcurrentHashMap<String, StringBuilder> all = new ConcurrentHashMap<>(); public static int made, ticks; private static Shown player;
+            private static Shown player() { if (player == null) { made++; player = new Shown(); } return player; } public void incrementTicksExisted() { ticks++; }
+            public void tick(String event) { if (player() != null) { player().incrementTicksExisted(); for (StringBuilder s : all.values()) s.append(event); } }
         }""",
     "org/spongepowered/asm/mixin/extensibility/IMixinConfigPlugin": """
         import java.util.List;

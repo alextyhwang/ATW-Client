@@ -199,20 +199,45 @@ final class Wordmark {
         return new Baked(new DynamicTexture(image), image.getWidth(), image.getHeight(), margin);
     }
 
+    /**
+     * As soft as a bell curve of this deviation, which three averages in a row come very close to. An average costs the same however wide it is, because each step only
+     * adds one square and takes one away. Empty outside. The exact curve took a quarter of a second for the first menu.
+     */
     static float[] blur(float[] in, int width, int height, float deviation, boolean across) {
-        int reach = (int) Math.ceil(deviation * 3);
-        float[] kernel = new float[2 * reach + 1], out = new float[in.length];
-        float all = 0;
-        for (int i = -reach; i <= reach; i++) all += kernel[i + reach] = (float) Math.exp(-i * i / (2 * deviation * deviation));
-        float sum = all;
-        rows(height, y -> { for (int x = 0; x < width; x++) {
-            float value = 0;
-            for (int i = -reach; i <= reach; i++) {
-                int px = across ? x + i : x, py = across ? y : y + i;
-                if (px >= 0 && py >= 0 && px < width && py < height) value += in[py * width + px] * kernel[i + reach];
+        // The widths of W. Wells, "Efficient synthesis of Gaussian filters by cascaded uniform filters".
+        int low = (int) Math.sqrt(4 * deviation * deviation + 1), narrow = low % 2 == 0 ? low - 1 : low;
+        long few = Math.round((12 * deviation * deviation - 3 * narrow * narrow - 12 * narrow - 9) / (-4 * narrow - 4));
+        float[] from = in, to = new float[in.length], spare = new float[in.length];
+        for (int i = 0; i < 3; i++) {
+            average(from, to, width, height, (i < few ? narrow : narrow + 2) / 2, across);
+            from = to;
+            to = spare;
+            spare = from;
+        }
+        return from;
+    }
+
+    private static void average(float[] in, float[] out, int width, int height, int reach, boolean across) {
+        float share = 1f / (2 * reach + 1);
+        if (across) {
+            for (int y = 0; y < height; y++) {
+                int row = y * width;
+                float sum = 0;
+                for (int x = 0; x < Math.min(reach, width); x++) sum += in[row + x];
+                for (int x = 0; x < width; x++) {
+                    if (x + reach < width) sum += in[row + x + reach];
+                    if (x > reach) sum -= in[row + x - reach - 1];
+                    out[row + x] = sum * share;
+                }
             }
-            out[y * width + x] = value / sum;
-        } });
-        return out;
+            return;
+        }
+        float[] sums = new float[width];
+        for (int y = 0; y < Math.min(reach, height); y++) for (int x = 0; x < width; x++) sums[x] += in[y * width + x];
+        for (int y = 0; y < height; y++) {
+            if (y + reach < height) for (int x = 0, at = (y + reach) * width; x < width; x++) sums[x] += in[at + x];
+            if (y > reach) for (int x = 0, at = (y - reach - 1) * width; x < width; x++) sums[x] -= in[at + x];
+            for (int x = 0, at = y * width; x < width; x++) out[at + x] = sums[x] * share;
+        }
     }
 }

@@ -53,6 +53,12 @@ Frames per second in one view of a new world, window of 1280 x 720 points on a R
 
 ## Tests
 
+Start 1.8.9 from the desktop session, not from SSH alone: there LWJGL 2 gets no display mode and Java crashes in `nGetCurrentDisplayMode`. From SSH, put the command into a small
+launch agent with `LimitLoadToSessionType` `Aqua` and load it with `launchctl bootstrap gui/$(id -u) FILE`. The newer versions do not mind.
+
+A full copy (not the small download) can bring the caches of a first start along. Lunar names those of 1.8.9 differently on Windows than on the Mac and Linux, so record them on
+the system they are for (`scripts/versions/starts.py --only-classic`).
+
 A test mod for 1.8.9 must not name a screen such as `GuiIngameMenu` in its code: Java then loads that class before ATW Rebrand can change it, and the game shows its own
 pause menu without a word in the log. Look it up by name when it is needed.
 

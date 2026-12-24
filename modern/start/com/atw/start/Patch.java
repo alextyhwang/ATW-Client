@@ -19,6 +19,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Handle;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
@@ -26,6 +27,9 @@ import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.FieldNode;
 import org.objectweb.asm.tree.InsnList;
+import org.objectweb.asm.tree.FrameNode;
+import org.objectweb.asm.tree.JumpInsnNode;
+import org.objectweb.asm.tree.LabelNode;
 import org.objectweb.asm.tree.InsnNode;
 import org.objectweb.asm.tree.InvokeDynamicInsnNode;
 import org.objectweb.asm.tree.LdcInsnNode;
@@ -127,11 +131,16 @@ public final class Patch implements Opcodes {
         return List.of(
             new Change("the switch of the class cache", c -> c.name.equals("com/moonsworth/lunar/ichor/api/IchorAPI"), Patch::unlock),
             new Change("the name of the class cache", c -> c.name.equals("com/moonsworth/lunar/genesis/ClientGameBootstrap"), Patch::steady),
+            new Change("the checksums of 1.8.9's files", c -> c.name.equals("com/moonsworth/lunar/genesis/ClientGameBootstrap"), Patch::listed),
+            new Change("the reader of the class cache", c -> says(c, "Loading baked classes..."), Patch::parallel),
             new Change("the class loader of 1.8.9", c -> "java/net/URLClassLoader".equals(c.superName) && c.fields.stream().anyMatch(f -> f.desc.equals("Ljava/util/concurrent/ConcurrentMap;")), Patch::store));
     }
 
     static List<Change> common() {
-        return List.of(new Change("the reader of the emotes", c -> c.name.equals("mchorse/emoticons/skin_n_bones/api/bobj/BOBJLoader"), Patch::emotes));
+        return List.of(
+            new Change("the reader of the emotes", c -> c.name.equals("mchorse/emoticons/skin_n_bones/api/bobj/BOBJLoader"), Patch::emotes),
+            new Change("the models of cosmetics", c -> recipe(c, MODEL), Patch::models),
+            new Change("the animated cosmetics", c -> c.name.equals("software/bernie/geckolib3/GeckolibCosmeticManager"), Patch::animated));
     }
 
     static List<Change> fabric() {
@@ -142,10 +151,14 @@ public final class Patch implements Opcodes {
         return List.of(
             new Change("the version line", c -> recipe(c, "Version \u0001") || recipe(c, VERSION) && (says(c, CUT) || says(c, NUMBER)), Patch::version),
             new Change("the middle of the HUD editor", c -> says(c, "btnCosmetics") && says(c, "addModsToRegion"), Patch::middle),
+            new Change("the name in the HUD editor", c -> says(c, "btnCosmetics") && says(c, "addModsToRegion"), Patch::named),
             new Change("the servers Lunar adds", c -> says(c, "pinned_manager.json"), Patch::servers),
             new Change("the switch of Lunar's minimap", c -> says(c, "MINIMAP") && says(c, "showDistantWaypoints") && says(c, "mapWidth"), Patch::mapped),
             new Change("the drawing of Lunar's minimap", c -> says(c, "minecraft:plains") && says(c, "%.2f, %.2f, %.2f"), Patch::drawn),
-            new Change("the chunks of Lunar's minimap", c -> says(c, "lunar-map-manager-thread"), Patch::collected));
+            new Change("the chunks of Lunar's minimap", c -> says(c, "lunar-map-manager-thread"), Patch::collected),
+            new Change("the check of Lunar's own lists", c -> catalog(c) != null, Patch::unchecked),
+            new Change("the player of Lunar's menu", c -> greets(c) != null, Patch::later),
+            new Change("the age of that player", c -> ages(c) != null, Patch::ageless));
     }
 
     private static void limit(ClassNode c) {
@@ -367,6 +380,65 @@ public final class Patch implements Opcodes {
         in.instructions.set(call, new MethodInsnNode(INVOKEVIRTUAL, "java/lang/String", "hashCode", "()I", false));
     }
 
+    /** The folder of the cache is named after what is in every jar. Lunar reads them to the last byte for that, 100 MB at each start. */
+    private static void listed(ClassNode c) {
+        List<InvokeDynamicInsnNode> found = new ArrayList<>();
+        for (MethodNode m : c.methods)
+            for (AbstractInsnNode i : m.instructions)
+                if (i instanceof InvokeDynamicInsnNode d && d.bsmArgs.length == 3 && d.bsmArgs[1] instanceof Handle h && h.getTag() == H_INVOKESTATIC && h.getDesc().equals("(Ljava/nio/file/Path;)Ljava/lang/String;")) found.add(d);
+        InvokeDynamicInsnNode d = one("the checksum of a file", found);
+        d.bsmArgs[1] = new Handle(H_INVOKESTATIC, CLASSIC, "sum", "(Ljava/nio/file/Path;)Ljava/lang/String;", false);
+    }
+
+    /** for (entry : zip.entries()) classes.put(name, zip.getInputStream(entry).readAllBytes()): ours has them unpacked on several threads by then. */
+    private static void parallel(ClassNode c) {
+        List<MethodInsnNode> lists = new ArrayList<>(), streams = new ArrayList<>();
+        for (MethodNode m : c.methods) {
+            if (ldc(m, "Loading baked classes...") == null) continue;
+            for (AbstractInsnNode i : m.instructions)
+                if (i instanceof MethodInsnNode call && call.owner.equals("java/util/zip/ZipFile")) {
+                    if (call.name.equals("entries")) lists.add(call);
+                    if (call.name.equals("getInputStream")) streams.add(call);
+                }
+        }
+        for (MethodInsnNode call : new MethodInsnNode[] {one("the list of the cache", lists), one("a class of the cache", streams)}) {
+            call.setOpcode(INVOKESTATIC);
+            call.owner = CLASSIC;
+            call.desc = call.desc.replace("(", "(Ljava/util/zip/ZipFile;");
+        }
+    }
+
+    private static final String MODEL = "Could not load the model at \u0001 for cosmetic \u0001 since it does not exist";
+
+    /** Most packages have no models of Lunar's cosmetics. It would look for each of them and write a line about it, 1,300 in all. */
+    private static void models(ClassNode c) {
+        List<MethodNode> found = new ArrayList<>();
+        for (MethodNode m : c.methods) if (m.name.equals("load") && m.desc.equals("()V")) found.add(m);
+        MethodNode m = one("load", found);
+        LabelNode on = new LabelNode();
+        InsnList ours = new InsnList();
+        ours.add(new MethodInsnNode(INVOKESTATIC, MODELS, "cosmetics", "()Z", false));
+        ours.add(new JumpInsnNode(IFNE, on));
+        ours.add(new InsnNode(RETURN));
+        ours.add(on);
+        ours.add(new FrameNode(F_SAME, 0, null, 0, null));
+        m.instructions.insert(ours);
+    }
+
+    private static void animated(ClassNode c) {
+        List<MethodInsnNode> found = new ArrayList<>();
+        for (MethodNode m : c.methods)
+            if (m.name.equals("reloadCosmetics"))
+                for (AbstractInsnNode i : m.instructions)
+                    if (i instanceof MethodInsnNode call && call.owner.equals("java/util/Map") && call.name.equals("values")) found.add(call);
+        MethodInsnNode call = one("the list of cosmetics", found);
+        call.setOpcode(INVOKESTATIC);
+        call.owner = MODELS;
+        call.name = "cosmetics";
+        call.desc = "(Ljava/util/Map;)Ljava/util/Collection;";
+        call.itf = false;
+    }
+
     /** findClass: a look into the cache, or a way through everything, whose result has a name and bytes. */
     private static void store(ClassNode c) {
         List<MethodNode> found = new ArrayList<>();
@@ -498,12 +570,12 @@ public final class Patch implements Opcodes {
         return false;
     }
 
-    private static final String VERSION = "ATW Client \u0001", NUMBER = System.getProperty("atw.version", "1.0.1");
+    private static final String VERSION = "ATW Client \u0001", NUMBER = System.getProperty("atw.version", "1.0.2");
 
     /** What the first ATW Client did there: it kept the number of Minecraft, up to the bracket. */
     private static final String CUT = " \\(";
 
-    /** "Version 1.21.11 (v2.23.43-2651)" in the corner of Minecraft's option screens becomes "ATW Client 1.0.1", as in our main menu. */
+    /** "Version 1.21.11 (v2.23.43-2651)" in the corner of Minecraft's option screens becomes "ATW Client 1.0.2", as in our main menu. */
     private static void version(ClassNode c) {
         for (MethodNode m : c.methods) {
             LdcInsnNode cut = recipe(c, VERSION) ? ldc(m, CUT) : null;
@@ -744,6 +816,104 @@ public final class Patch implements Opcodes {
         for (MethodNode m : found) unless(c, m, -1);
     }
 
+    /**
+     * Lunar has lists of Minecraft's items, enchantments and so on, and looks for each entry in the game at every start; it sets up all of Minecraft's world
+     * generation for that. One that is missing ends the start, so where the game starts at all the check has nothing to say. The constructor:
+     * fill(entries), find all, compare all, rule out(rule), say what is new. Without a rule only the first is needed.
+     */
+    private static void unchecked(ClassNode c) {
+        MethodNode make = catalog(c);
+        List<MethodInsnNode> steps = steps(c, make);
+        org.objectweb.asm.tree.LabelNode end = new org.objectweb.asm.tree.LabelNode();
+        int rule = 0;
+        AbstractInsnNode given = before(steps.get(3));
+        if (given instanceof VarInsnNode var && var.getOpcode() == ALOAD) rule = var.var;
+        if (rule == 0 || !(before(steps.get(1)) instanceof VarInsnNode builder)) throw new Missing("its rule");
+        InsnList skip = new InsnList();
+        skip.add(new VarInsnNode(ALOAD, rule));
+        skip.add(new org.objectweb.asm.tree.JumpInsnNode(IFNULL, end));
+        make.instructions.insertBefore(builder, skip);
+        List<Object> known = new ArrayList<>(List.of(c.name));
+        for (Type type : Type.getArgumentTypes(make.desc)) known.add(type.getSort() == Type.INT ? (Object) INTEGER : type.getInternalName());
+        known.add(steps.get(0).owner);
+        if (builder.var != known.size() - 1) throw new Missing("where its builder is kept");
+        InsnList after = new InsnList();
+        after.add(end);
+        after.add(new org.objectweb.asm.tree.FrameNode(F_FULL, known.size(), known.toArray(), 0, null));
+        make.instructions.insert(steps.get(4), after);
+    }
+
+    private static MethodNode catalog(ClassNode c) {
+        MethodNode found = null;
+        for (MethodNode m : c.methods) if (m.name.equals("<init>") && steps(c, m).stream().map(call -> Type.getArgumentTypes(call.desc).length).toList().equals(List.of(1, 0, 0, 1, 0)) && steps(c, m).get(0).desc.equals("(Ljava/util/Collection;)V")) found = m;
+        return found;
+    }
+
+    private static List<MethodInsnNode> steps(ClassNode c, MethodNode m) {
+        List<MethodInsnNode> steps = new ArrayList<>();
+        for (AbstractInsnNode i : m.instructions) if (i instanceof MethodInsnNode call && call.getOpcode() == INVOKEVIRTUAL && call.owner.startsWith(c.name + "$") && call.desc.endsWith(")V")) steps.add(call);
+        return steps;
+    }
+
+    /**
+     * When a page of Lunar's opens outside of a world, it makes a small world with a player for its pictures. Its main menu opens once while the game starts,
+     * under ours, where nobody sees it. Whoever opens it later gets the player then.
+     */
+    private static void later(ClassNode c) {
+        MethodInsnNode prepare = greets(c);
+        AbstractInsnNode end = prepare.getNext();
+        while (end != null && !(end instanceof org.objectweb.asm.tree.LabelNode)) end = end.getNext();
+        MethodNode open = c.methods.stream().filter(m -> m.instructions.contains(prepare)).findFirst().orElseThrow();
+        for (AbstractInsnNode i : open.instructions)
+            if (i instanceof org.objectweb.asm.tree.JumpInsnNode jump && jump.getOpcode() == IFNULL && jump.label == end) {
+                InsnList ask = new InsnList();
+                ask.add(new LdcInsnNode(STARTING));
+                ask.add(new MethodInsnNode(INVOKESTATIC, "java/lang/Boolean", "getBoolean", "(Ljava/lang/String;)Z", false));
+                ask.add(new org.objectweb.asm.tree.JumpInsnNode(IFNE, jump.label));
+                open.instructions.insert(jump, ask);
+                return;
+            }
+        throw new Missing("whether there is a page");
+    }
+
+    /** Every tick Lunar makes that player older, and makes it first if there is none, even with nothing on its pages that shows it. */
+    private static void ageless(ClassNode c) {
+        MethodNode tick = ages(c);
+        FieldInsnNode shown = null;
+        for (AbstractInsnNode i : tick.instructions) if (shown == null && i instanceof FieldInsnNode field && field.getOpcode() == GETFIELD && field.owner.equals(c.name) && field.desc.equals(SHOWN)) shown = field;
+        AbstractInsnNode first = tick.instructions.getFirst();
+        while (first != null && first.getOpcode() != IFNULL) first = first.getNext();
+        if (shown == null || first == null) throw new Missing("what is shown");
+        InsnList ask = new InsnList();
+        ask.add(new VarInsnNode(ALOAD, 0));
+        ask.add(new FieldInsnNode(GETFIELD, c.name, shown.name, SHOWN));
+        ask.add(new MethodInsnNode(INVOKEVIRTUAL, "java/util/concurrent/ConcurrentHashMap", "isEmpty", "()Z", false));
+        ask.add(new org.objectweb.asm.tree.JumpInsnNode(IFNE, ((org.objectweb.asm.tree.JumpInsnNode) first).label));
+        tick.instructions.insert(ask);
+    }
+
+    private static final String SHOWN = "Ljava/util/concurrent/ConcurrentHashMap;";
+
+    private static MethodNode ages(ClassNode c) {
+        for (MethodNode m : c.methods) if ((m.access & ACC_STATIC) == 0 && m.desc.endsWith(";)V") && calls(m, "incrementTicksExisted") && calls(m, "values") && c.fields.stream().anyMatch(f -> f.desc.equals(SHOWN))) return m;
+        return null;
+    }
+
+    private static final String STARTING = "atw.lunar.starting";
+
+    private static MethodInsnNode greets(ClassNode c) {
+        for (MethodNode m : c.methods) if (m.name.equals("initGui") && m.desc.equals("()V") && calls(m, "bridge$getWorld")) for (AbstractInsnNode i : m.instructions) if (i instanceof MethodInsnNode call && call.name.equals("bridge$prepare")) return call;
+        return null;
+    }
+
+    /** LUNAR and CLIENT are drawn as two words there, and Brand knows the class that does it only by a name that is another one in each version of Lunar. */
+    private static void named(ClassNode c) {
+        List<LdcInsnNode> words = new ArrayList<>();
+        for (MethodNode m : c.methods) if (ldc(m, "CLIENT") != null) for (AbstractInsnNode i : m.instructions) if (i instanceof LdcInsnNode word && "LUNAR".equals(word.cst)) words.add(word);
+        if (words.isEmpty()) throw new Missing("LUNAR next to CLIENT");
+        for (LdcInsnNode word : words) word.cst = "ATW";
+    }
+
     /** The list of pinned servers stays empty: the one method that puts something into its parent's map does nothing. */
     private static void servers(ClassNode c) {
         List<MethodNode> found = new ArrayList<>();
@@ -886,7 +1056,7 @@ public final class Patch implements Opcodes {
             };
             for (Enumeration<? extends ZipEntry> all = from.entries(); all.hasMoreElements();) {
                 ZipEntry entry = all.nextElement();
-                if (!entry.getName().endsWith(".class") || !(entry.getName().startsWith("com/moonsworth/") || entry.getName().startsWith("org/spongepowered/") || entry.getName().startsWith("mchorse/"))) continue;
+                if (!entry.getName().endsWith(".class") || !(entry.getName().startsWith("com/moonsworth/") || entry.getName().startsWith("org/spongepowered/") || entry.getName().startsWith("mchorse/") || entry.getName().startsWith("software/bernie/"))) continue;
                 byte[] type = from.getInputStream(entry).readAllBytes();
                 ClassNode c = null;
                 for (Change change : changes) {
@@ -930,6 +1100,10 @@ public final class Patch implements Opcodes {
         if (change.equals("the mixin stages")) return (stage(c).access & ACC_PUBLIC) != 0;
         if (change.equals("the switch of Lunar's minimap")) return says(c, MAP + ".lunar");
         if (change.endsWith(" of Lunar's minimap")) return c.methods.stream().anyMatch(m -> m.name.equals(OURS));
+        if (change.equals("the player of Lunar's menu")) return says(c, STARTING);
+        if (change.equals("the age of that player")) return calls(ages(c), "isEmpty");
+        if (change.equals("the check of Lunar's own lists")) return java.util.stream.StreamSupport.stream(catalog(c).instructions.spliterator(), false).anyMatch(i -> i.getOpcode() == IFNULL);
+        if (change.equals("the name in the HUD editor")) return !says(c, "LUNAR");
         if (change.equals("the middle of the HUD editor")) return c.methods.stream().anyMatch(m -> m.name.equals(MIDDLE));
         return change.equals("the version line") && cut(c) || (change.equals("the servers Lunar adds") || change.equals("the second log file")) && c.methods.stream().anyMatch(Patch::empty);
     }

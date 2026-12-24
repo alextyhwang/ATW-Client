@@ -51,8 +51,8 @@ def plan(new, copy):
         elif not target.exists() or not same(path, target):
             write.append(name)
     there = {name for name, _ in files(new)}
-    # An old jar beside a new one of the same mod would load twice.
-    remove = [name for name, _ in files(copy) if under(name, ("data/home/.weave/mods",)) and name.endswith(".jar") and name not in there]
+    # An old jar beside a new one of the same mod would load twice, and a file too many breaks the signature of a Mac app.
+    remove = [name for name, _ in files(copy) if name not in there and (name.split("/")[0].endswith(".app") or under(name, ("data/home/.weave/mods",)) and name.endswith(".jar"))]
     return write, remove, kept
 
 
@@ -96,7 +96,7 @@ def main():
         write, remove, kept = plan(options.new, options.copy)
     else:
         write, remove, kept = update(options.new, options.copy, options.backup)
-    print(f"{len(write)} files from the new version, {len(remove)} old mods removed, {len(kept)} files of the player kept")
+    print(f"{len(write)} files from the new version, {len(remove)} old files removed, {len(kept)} files of the player kept")
     if options.dry:
         print("\n".join(f"  removes {name}" for name in remove))
 

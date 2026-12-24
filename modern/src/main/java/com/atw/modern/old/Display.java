@@ -1,5 +1,6 @@
 package com.atw.modern.old;
 
+import com.atw.modern.game.FirstFrames;
 import com.atw.modern.game.Mc;
 
 public final class Display {
@@ -12,11 +13,13 @@ public final class Display {
     private Display() {}
 
     public static int getWidth() {
-        return Math.max(1, Mc.mc().getWindow().getWidth());
+        var window = Mc.mc().getWindow();
+        return Math.max(1, window == null ? FirstFrames.width : window.getWidth());
     }
 
     public static int getHeight() {
-        return Math.max(1, Mc.mc().getWindow().getHeight());
+        var window = Mc.mc().getWindow();
+        return Math.max(1, window == null ? FirstFrames.height : window.getHeight());
     }
 
     public static boolean isActive() {

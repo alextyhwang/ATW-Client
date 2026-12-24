@@ -174,6 +174,7 @@ Run it after the branding, as `com.atw.start.Setup` does for a download. For 1.8
   that does not match. Made after the first and once more after the second start with the same mods.
 - **1.8.9** (`Classic`). Weave turns Lunar's class cache off and its folder had a new name every time; both are repaired. Classes made
   outside that cache and Lunar's emotes go into `cache/atw-store`. Weave, its mods and OptiFine load as before.
+- 1.8.9 also reads its class cache on several threads, and looks for the models of cosmetics only when `textures/assets/lunar/cosmetics/models` is there (`Models.cosmetics`).
 - The window of 1.8.9 is made once, full screen, instead of small first (`FullScreenHook`). The title and pictures of our
   menus are prepared on other threads (`Pictures`, `Wordmark`).
 

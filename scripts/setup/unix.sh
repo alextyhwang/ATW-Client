@@ -33,6 +33,8 @@ main() {
     [ -z "$new" ] || get first "$first"
     echo 'Setting it up...'
     mkdir -p "$folder"
+    # A file of an older version left in them breaks their signature. Nothing of the player is in there.
+    [ "$system" != mac ] || rm -rf "$folder/ATW Client.app" "$folder/atw-launch.app"
     tar -xJf "$work/app.tar.xz" -C "$folder" || stop "it could not be unpacked into $folder. On Linux this needs the program xz."
     [ -z "$new" ] || tar -xJf "$work/first.tar.xz" -C "$folder"
     [ -z "${ATW_QUIET:-}" ] || { echo 'Done.'; return; }

@@ -25,6 +25,7 @@ weave {
             "com.atw.rebrand.hook.CloseHook",
             "com.atw.rebrand.hook.DebugScreenHook",
             "com.atw.rebrand.hook.FullScreenHook",
+            "com.atw.rebrand.hook.IconHook",
             "com.atw.rebrand.hook.FramesHook",
             "com.atw.rebrand.hook.KeysHook"
         )

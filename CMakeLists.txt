@@ -72,8 +72,8 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 # ---------------------------- Get current version and tag --------------------------------
 # The version of ATW Client: the launcher shows it and hands it to the game (-Datw.version). Java falls back to the number in
 # skin/Version.java and modern/start/com/atw/start/Patch.java; test_version_package.py checks that all are the same.
-set(LCQT_VERSION 1.0.1)
-set(LCQT_VERSION_TAG v1.0.1)
+set(LCQT_VERSION 1.0.2)
+set(LCQT_VERSION_TAG v1.0.2)
 
 # Version is set above; git tags can override if desired
 if(Git_FOUND)
