@@ -30,7 +30,7 @@ public final class SettingsPage {
         {SettingsSide.VIDEO, "Display", "fov framerateLimit vsync inactivityFpsLimit guiScale fullscreen exclusiveFullscreen fullscreen.resolution gamma graphicsApi preferDXGIPresent.experimental macFullscreenMenuVisibility"},
         {SettingsSide.VIDEO, "Quality", "graphics.preset graphics renderDistance simulationDistance biomeBlendRadius prioritizeChunkUpdates ao renderClouds renderCloudsDistance particles mipmapLevels entityShadows"
             + " entityDistanceScaling accessibility.menu_background_blurriness cutoutLeaves weatherRadius textureFiltering maxAnisotropy improvedFog improvedTransparency"},
-        {SettingsSide.VIDEO, "Preferences", "autosaveIndicator vignette attackIndicator chunkFade"},
+        {SettingsSide.VIDEO, "Preferences", "debugGuiScale autosaveIndicator vignette attackIndicator chunkFade"},
         {SettingsSide.SOUNDS, "Volume", "soundCategory.*"},
         {SettingsSide.SOUNDS, "Sound", "audioDevice showSubtitles directionalAudio"},
         {SettingsSide.SOUNDS, "Music", "music_frequency musicToast showNowPlayingToast"},
@@ -55,7 +55,7 @@ public final class SettingsPage {
     /** Room for the words in the bar beside the search field. */
     private static final float PARTS = 700;
 
-    private static String group = SettingsSide.VIDEO;
+    private static String group = SettingsSide.GENERAL;
     /** Minecraft's options, and the rows of the groups that stay as they are during a visit. */
     private static Map<String, Setting> options;
     private static final Map<String, List<Row>> MADE = new java.util.HashMap<>();
@@ -65,7 +65,7 @@ public final class SettingsPage {
     private SettingsPage() {}
 
     static void reset() {
-        group = SettingsSide.VIDEO;
+        group = SettingsSide.GENERAL;
         OptionRows.close();
         forget();
     }

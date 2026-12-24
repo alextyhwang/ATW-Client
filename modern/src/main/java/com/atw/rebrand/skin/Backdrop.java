@@ -1,5 +1,6 @@
 package com.atw.rebrand.skin;
 
+import com.atw.modern.game.Canvas;
 import com.atw.modern.game.Mc;
 import com.atw.modern.old.DynamicTexture;
 import com.atw.modern.old.Minecraft;
@@ -52,7 +53,17 @@ final class Backdrop {
 
     /** Behind windows. */
     static void window() {
-        if (Mc.mc().level == null) { picture("dim"); return; }
+        if (Mc.mc().level == null) {
+            picture("dim");
+            if (GuiScale.shown()) GuiScale.hotbar((float) Canvas.scale());
+            return;
+        }
+        if (GuiScale.shown()) {
+            Paint.begin();
+            Paint.rect(0, 0, Paint.windowWidth(), Paint.windowHeight(), 0x300B0D1F);
+            Paint.end();
+            return;
+        }
         boolean soft = Minecraft.canvas.blur();
         Paint.begin();
         Paint.rect(0, 0, Paint.windowWidth(), Paint.windowHeight(), soft ? 0x800B0D1F : 0xB00B0D1F);

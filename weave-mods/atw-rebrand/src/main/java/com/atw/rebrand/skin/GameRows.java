@@ -34,9 +34,9 @@ import net.minecraft.world.storage.WorldInfo;
 
 /** What is in each group of the Settings tab: Minecraft's settings, OptiFine's and Lunar's, sorted by subject. */
 final class GameRows {
-    /** Lunar's options that belong to another subject than Lunar's own list says: their id, the group, and the heading there. */
+    /** Lunar's options that belong to another subject than Lunar's own list says: their id, the group, the heading there, and the option of the game they follow, if any. */
     static final Map<String, String[]> MOVED = Map.ofEntries(
-            moved("borderlessFullscreen", SettingsSide.VIDEO, "Display"), moved("minimalViewBobbing", SettingsSide.VIDEO, "Display"),
+            Map.entry("borderlessFullscreen", new String[]{SettingsSide.VIDEO, "Display", "USE_FULLSCREEN"}), moved("minimalViewBobbing", SettingsSide.VIDEO, "Display"),
             moved("transparentBackground", SettingsSide.VIDEO, "Details"), moved("redString", SettingsSide.VIDEO, "Details"), moved("clearGlass", SettingsSide.VIDEO, "Details"),
             moved("fireHeight", SettingsSide.VIDEO, "Details"), moved("shieldHeight", SettingsSide.VIDEO, "Details"),
             moved("mainMenuVolume", SettingsSide.SOUNDS, "Main menu"), moved("mainMenuMuted", SettingsSide.SOUNDS, "Main menu"),
@@ -113,12 +113,14 @@ final class GameRows {
             for (int i = 0; i < rows.size(); i++) {
                 if (rows.get(i).kind == GameRow.Kind.HEADING) here = rows.get(i).name.equals(to[1]);
                 if (here) at = i;
+                if (here && to.length > 2 && rows.get(i).name.equals(GameOptions.named(to[2]))) break;
             }
             if (at < 0) {
                 rows.add(GameRow.heading(to[1], null));
                 at = rows.size() - 1;
             }
             rows.add(at + 1, row(option));
+            if (option.id.equals("borderlessFullscreen")) GameOptions.borderless = () -> Boolean.TRUE.equals(Lunar.call(OptionsPage.option(option.component), "get"));
         }
     }
 

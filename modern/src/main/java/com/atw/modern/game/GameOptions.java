@@ -1,6 +1,7 @@
 package com.atw.modern.game;
 
 import com.atw.modern.mixin.OptionAccess;
+import com.atw.rebrand.skin.GuiScale;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -39,7 +40,8 @@ public final class GameOptions {
     private static final Map<String, String> SYSTEMS = Map.of("options.preferDXGIPresent.experimental", "win", "options.macFullscreenMenuVisibility", "mac", "options.ctrlClickEmulatesRightClick", "mac");
     /** Has not done anything since 1.16.5, and Minecraft has no page with it. */
     private static final String SNOOPER = "options.snooper";
-    private static final String GAMMA = "options.gamma";
+    private static final String GAMMA = "options.gamma", SCALE = "options.guiScale", DEBUG_SCALE = "options.debugGuiScale", FOV = "options.fov", SENSITIVITY = "options.sensitivity",
+            CHAT_DELAY = "options.chat.delay_instant";
 
     private GameOptions() {}
 
@@ -49,18 +51,58 @@ public final class GameOptions {
     public static Map<String, Setting> all() {
         Map<String, Setting> all = new LinkedHashMap<>();
         //#if MC >= 11900
-        for (Field field : Options.class.getDeclaredFields()) if (field.getType() == OptionInstance.class) add(all, () -> of((OptionInstance<?>) read(field, options())));
+        for (Field field : Options.class.getDeclaredFields()) if (field.getType() == OptionInstance.class) add(all, () -> of((OptionInstance<?>) read(field, options()), all.keySet(), field.getName()));
         //#else
         for (Field field : Option.class.getDeclaredFields()) if (Option.class.isAssignableFrom(field.getType())) add(all, () -> of((Option) read(field, null)));
         //#endif
         for (SoundSource source : SoundSource.values()) {
             //#if MC >= 11903
-            add(all, () -> of(options().getSoundSourceOptionInstance(source)));
+            add(all, () -> of(options().getSoundSourceOptionInstance(source), all.keySet(), source.getName()));
             //#else
             add(all, () -> volume(source));
             //#endif
         }
+        if (all.containsKey(SCALE)) all.put(SCALE, scale(all.get(SCALE).name));
+        // A Mac always shows its own resolution.
+        if (!System.getProperty("os.name").startsWith("Mac")) add(all, VideoPage::resolution);
         return all;
+    }
+
+    /** Minecraft's own offers every number up to the largest; these are the ones that make a difference in this window. */
+    private static Setting scale(String name) {
+        return new Setting(Setting.Kind.CHOICE, SCALE, name) {
+            private List<Integer> sizes() { return GuiScale.sizes(Mc.mc().getWindow().getWidth(), Mc.mc().getWindow().getHeight(), Mc.mc().isEnforceUnicode()); }
+
+            private int now() {
+                //#if MC >= 11900
+                return options().guiScale().get();
+                //#else
+                return options().guiScale;
+                //#endif
+            }
+
+            private void use(int size) {
+                //#if MC >= 11900
+                options().guiScale().set(size);
+                //#else
+                options().guiScale = size;
+                //#endif
+                // Newer versions have done it already.
+                if (Canvas.scale() != Mc.mc().getWindow().calculateScale(size, Mc.mc().isEnforceUnicode())) Mc.resizeInterface();
+                options().save();
+                GuiScale.changed();
+            }
+
+            @Override public String text() { return "The size of the hotbar, the chat and Minecraft's own screens."; }
+
+            @Override public String value() { return GuiScale.size(sizes(), now()); }
+
+            @Override public void step(int by) { use(GuiScale.next(sizes(), now(), by)); }
+
+            @Override public boolean plain() { return now() == 0; }
+
+            @Override public void reset() { use(0); }
+        };
     }
 
     /** What the player should not see on this computer. It counts as known, not as forgotten. */
@@ -108,10 +150,7 @@ public final class GameOptions {
     }
 
     /** Everything a change needs that Minecraft does in its screens and not in the option. */
-    private static void changed(String id, boolean save) {
-        //#if MC < 12100
-        if (id.equals("options.guiScale")) Mc.resizeInterface();
-        //#endif
+    private static void changed(boolean save) {
         if (save) options().save();
         VideoPage.warn();
     }
@@ -235,14 +274,16 @@ public final class GameOptions {
     //#endif
 
     @SuppressWarnings("unchecked")
-    private static Setting of(OptionInstance<?> from) {
+    private static Setting of(OptionInstance<?> from, Set<String> known, String field) {
         if (from == null) return null;
         OptionInstance<Object> option = (OptionInstance<Object>) from;
         OptionAccess inside = (OptionAccess) (Object) option;
-        String id = key(inside.atw$caption()), name = inside.atw$caption().getString();
+        String called = key(inside.atw$caption()), caption = inside.atw$caption().getString();
+        // Since 26.3 the F3 screen has a scale with the same name. It must not stand in for the real one.
+        String id = known.contains(called) ? "options." + field : called, name = id.equals(DEBUG_SCALE) ? "Scale of the F3 screen" : id.equals(CHAT_DELAY) ? "Chat delay" : caption;
         Shape shape = new Shape(option.values());
         boolean slider = shape.slider();
-        Setting.Kind kind = switches(option.get(), value(inside.atw$label().apply(option.get()), name)) ? Setting.Kind.SWITCH : slider ? Setting.Kind.SLIDER : shape.list != null ? Setting.Kind.CHOICE : null;
+        Setting.Kind kind = switches(option.get(), value(inside.atw$label().apply(option.get()), caption)) ? Setting.Kind.SWITCH : slider ? Setting.Kind.SLIDER : shape.list != null ? Setting.Kind.CHOICE : null;
         if (kind == null) return null;
         return new Setting(kind, id, name) {
             /** What the slider in the hand would set. */
@@ -253,7 +294,7 @@ public final class GameOptions {
                 if (other) shape.set(option, value);
                 // The first change only makes Lunar let go, and puts back what was set before.
                 if (other && id.equals(GAMMA) && !Objects.equals(value, option.get())) shape.set(option, value);
-                if (other || save) changed(id, save);
+                if (other || save) changed(save);
             }
 
             /** Lunar's Lighting mod sets the brightness to 10000. */
@@ -275,7 +316,11 @@ public final class GameOptions {
 
             @Override public void flip() { put(!on(), true); }
 
-            @Override public String value() { return held() ? "Full bright" : GameOptions.value(inside.atw$label().apply(now()), name); }
+            @Override public String value() {
+                if (held()) return "Full bright";
+                String plain = number(id, now());
+                return plain != null ? plain : slider ? amount(GameOptions.value(inside.atw$label().apply(now()), caption)) : GameOptions.value(inside.atw$label().apply(now()), caption);
+            }
 
             @Override public void step(int by) {
                 List<?> choices = shape.choices();
@@ -296,6 +341,21 @@ public final class GameOptions {
             @Override public void reset() { put(inside.atw$first(), true); }
         };
     }
+
+    /** Minecraft writes "Normal", "Quake Pro", "*yawn*" and "Moody" on some sliders. A number says how much it is. */
+    private static String number(String id, Object value) {
+        if (id.equals(FOV)) return String.valueOf(value);
+        if (id.equals(SENSITIVITY)) return Math.round((Double) value * 200) + "%";
+        if (id.equals(GAMMA)) return Math.round((Double) value * 100) + "%";
+        if (id.equals("options.mouseWheelSensitivity")) return Math.round((Double) value * 100) + "%";
+        if (id.equals("options.accessibility.menu_background_blurriness")) return (Integer) value * 10 + "%";
+        // Minecraft counts ticks here.
+        if (id.equals("options.sprintWindow") && (Integer) value > 0) return String.format(java.util.Locale.ROOT, "%.2f seconds", (Integer) value / 20.0);
+        return id.equals(DEBUG_SCALE) && (Integer) value < 0 ? "Same as GUI scale" : null;
+    }
+
+    /** Some sliders say their name in other words than the option has: "Chunk Fade: 0.75 second(s)". */
+    static String amount(String label) { return label.replaceFirst("^[^:\uff1a\\d]+[:\uff1a]\\s*(?=.)", "").replace("second(s)", "seconds"); }
 
     private static String tip(OptionAccess inside, Object value) {
         //#if MC >= 11903
@@ -378,7 +438,7 @@ public final class GameOptions {
 
             @Override public void step(int by) {
                 turn(option, by);
-                changed(id, true);
+                changed(true);
             }
 
             @Override public double share() {
@@ -391,7 +451,7 @@ public final class GameOptions {
                 boolean waits = HEAVY.contains(id);
                 waiting = waits && !done ? slider.toPct(slider.toValue(share)) : Double.NaN;
                 if ((!waits || done) && slider.toValue(share) != slider.get(options())) slider.set(options(), slider.toValue(share));
-                if (done) changed(id, true);
+                if (done) changed(true);
             }
         };
     }

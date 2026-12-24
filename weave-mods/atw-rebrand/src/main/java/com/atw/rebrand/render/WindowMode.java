@@ -21,4 +21,22 @@ public final class WindowMode {
         }
         Display.setDisplayMode(mode);
     }
+
+    /** Another resolution in full screen. When the system refuses it the window is still there, and OptiFine goes back to the desktop's own. */
+    public static void resolution(DisplayMode mode) throws LWJGLException {
+        // Lunar's borderless window is as large as the desktop.
+        if (Boolean.getBoolean("org.lwjgl.opengl.Window.undecorated")) return;
+        try {
+            Field system = Display.class.getDeclaredField("display_impl");
+            system.setAccessible(true);
+            java.lang.reflect.Method ask = Class.forName("org.lwjgl.opengl.DisplayImplementation").getDeclaredMethod("switchDisplayMode", DisplayMode.class);
+            ask.setAccessible(true);
+            ask.invoke(system.get(null), mode);
+        } catch (java.lang.reflect.InvocationTargetException refused) {
+            throw new LWJGLException("The screen refuses " + mode, refused.getCause());
+        } catch (ReflectiveOperationException | RuntimeException other) {
+            throw new LWJGLException("Nobody can say whether the screen takes " + mode, other);
+        }
+        Display.setDisplayMode(mode);
+    }
 }

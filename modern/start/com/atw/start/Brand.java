@@ -23,6 +23,8 @@ final class Brand {
     private static final Pattern SEASONAL = Pattern.compile("(?:star_\\d|hat)\\.png$");
     /** LUNAR-SHADER-DEFINITION-MARKER is no name: Lunar puts the head of a shader in its place. */
     private static final Pattern WORD = Pattern.compile("(?<![A-Za-z0-9_./])(?:Lunar|LUNAR(?!-[A-Z]))(?![A-Za-z0-9_])");
+    /** What Lunar writes on the F3 screen, such as "[LC Turbo Entities] Render Types: 3". */
+    private static final Pattern OWN_LINES = Pattern.compile("^\\[LC (?=Turbo |Async |JIT\\])");
     private static final String MENU = "com/moonsworth/lunar/client/HIRRCHIIOIHCIOHCHHOHHHHHOCRIRI/";
 
     private Brand() {}
@@ -76,7 +78,7 @@ final class Brand {
     /** The texts in the constant pool of a class. menu: a class that may draw LUNAR and CLIENT as two words. */
     static byte[] type(byte[] data, boolean menu) throws IOException {
         String text = new String(data, StandardCharsets.ISO_8859_1);
-        if (!text.contains("Lunar") && !text.contains("LUNAR")) return null;
+        if (!text.contains("Lunar") && !text.contains("LUNAR") && !text.contains("[LC ")) return null;
         ByteBuffer in = ByteBuffer.wrap(data);
         if (data.length < 10 || in.getInt(0) != 0xcafebabe) throw new IOException("Not a class");
         menu &= text.contains("\0\6CLIENT");
@@ -109,6 +111,7 @@ final class Brand {
 
     private static String word(String value, boolean menu) {
         if (menu && value.equals("LUNAR")) return "ATW";
+        if (value.startsWith("[LC ")) return OWN_LINES.matcher(value).replaceFirst("[");
         if (!value.contains("Lunar") && !value.contains("LUNAR")) return value;
         String ours = value.replace("Lunar Client", "ATW Client").replace("LUNAR CLIENT", "ATW CLIENT").replace("Lunar client", "ATW Client");
         return value.contains(" ") ? WORD.matcher(ours).replaceAll("ATW") : ours;

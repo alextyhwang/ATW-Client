@@ -166,6 +166,17 @@ Minecraft's own page.
 choice whose effect its name does not tell, the status of something that takes time, two or three words for an empty list. No intro lines, no hints that repeat a
 name, nothing that sells or reassures. When a line goes, its space goes too. Shader presets are "shaders", never "looks".
 
+**The main menu** has Multiplayer, Singleplayer and one Settings button, which opens the Settings tab. Mods is the tab beside it, and the key in the corner goes there
+directly.
+
+**GUI scale**: our pages keep the design's size, so nothing on them moves when it changes. For two and a half seconds the game behind the window is clear, and
+its hotbar shows the new size; on the main menu an empty hotbar is drawn (`GuiScale`). The row offers Auto and the sizes this window has room for. From 26.3 on Minecraft has a second
+option with the same name, for the F3 screen: `GameOptions.all` keeps them apart. An option that is missing or does something else is often such a double.
+
+**A slider or choice says what its value means**: a percentage, a resolution, seconds. Never Minecraft's place in a list, and no jokes ("*yawn*"). `GameOptions` of each game has
+the exceptions. Screen resolutions count in fullscreen only, and a Mac does not get them. In 1.8.9 the system is asked
+first (`WindowMode.resolution`): LWJGL throws the window away before it tries, and a refusal ended the game.
+
 **Words of a mod**: say what the player gets, in one or two sentences. Leave out what is obvious ("it does not click for you"). A note is only for what matters
 before switching it on: servers that forbid it, what it needs, where it works.
 
@@ -266,7 +277,7 @@ tones fade first. `LEVEL` sets the peaks before mixing. Leave room for overlap.
   from A5 by -7 to +9 semitones, keeping the notes between D5 and F#6.
 - The game plays `ready` and `click` itself (`Sounds`, `sounds.json`).
   Keep the three contacts in `ready` at 330, 385 and 440 ms in sync with
-  the menu buttons in `Reveal`.
+  the menu in `Reveal`: Singleplayer, Settings, and the name on Multiplayer.
 - Both programs follow the Interface Sounds switch, `sounds` in
   `config/theme.json`. Turning it off restores Minecraft's own button click.
 
