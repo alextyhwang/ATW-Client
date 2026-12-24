@@ -391,8 +391,6 @@ public final class ClassCache {
         }
     }
 
-    /** Enough for Mixin to be complete: Lunar sets it up with the first class of the game that goes through it. */
-    private static final int ALONE = 300;
     /** One when a preparation is tried again because its threads had stopped one another. */
     private static final int WORKERS = Integer.getInteger("atw.prepare.threads", Runtime.getRuntime().availableProcessors());
     private static final long STUCK = 120_000_000_000L;
@@ -422,26 +420,19 @@ public final class ClassCache {
     }
 
 
-    static void load(List<String> names, ClassLoader game) throws InterruptedException {
-        // One thread first. While Mixin sets itself up, a class that comes from another thread gets past it, without what the mods add to it.
-        for (String name : names.subList(0, Math.min(ALONE, names.size()))) {
+    /**
+     * On this thread alone. Whoever loads a class holds its lock and then waits for Mixin's, while Mixin's owner may load the same class for itself: two
+     * threads stopped each other for good in one of four preparations. And while Mixin sets itself up, a class from another thread gets past it.
+     */
+    static void load(List<String> names, ClassLoader game) {
+        for (String name : names) {
+            beat = System.nanoTime();
             try {
                 Class.forName(name, false, game);
             } catch (Throwable other) {
-                // As below.
+                // Another version of a mod may not have it.
             }
         }
-        AtomicInteger next = new AtomicInteger(Math.min(ALONE, names.size()));
-        for (Thread each : threads("preparing", WORKERS, () -> {
-            for (int at; (at = next.getAndIncrement()) < names.size();) {
-                beat = System.nanoTime();
-                try {
-                    Class.forName(names.get(at), false, game);
-                } catch (Throwable other) {
-                    // Another version of a mod may not have it.
-                }
-            }
-        })) each.join();
     }
 
     private static void fabric(String step) throws Throwable {

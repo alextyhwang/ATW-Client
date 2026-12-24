@@ -36,7 +36,7 @@ public final class Classic {
     private static final Map<String, byte[]> known = new ConcurrentHashMap<>(1 << 13), fresh = new ConcurrentHashMap<>();
     private static final Map<String, FutureTask<Object>> models = new ConcurrentHashMap<>();
     private static final Path file = file();
-    private static volatile long last;
+    private static volatile long last, asked;
     private static volatile boolean main;
     /** What this start asks for, while there is no list of an earlier one. */
     private static volatile Set<String> order = Collections.synchronizedSet(new LinkedHashSet<>());
@@ -83,7 +83,10 @@ public final class Classic {
         }
         // By now Weave has its changes for every class in place.
         if (name.equals("net.minecraft.client.Minecraft")) read(game);
-        if (order != null) order.add(name);
+        if (order != null) {
+            order.add(name);
+            asked = System.currentTimeMillis();
+        }
         if (cached != null) return cached;
         try {
             Thread still = reading;
@@ -183,14 +186,14 @@ public final class Classic {
         try {
             while (System.currentTimeMillis() - start < LONGEST) {
                 Thread.sleep(1000);
-                if (order != null && main && System.currentTimeMillis() - start > 25_000) {
-                    List<String> asked;
+                if (order != null && main && System.currentTimeMillis() - start > 25_000 && System.currentTimeMillis() - asked > QUIET) {
+                    List<String> names;
                     synchronized (order) {
-                        asked = new ArrayList<>(order);
+                        names = new ArrayList<>(order);
                     }
                     order = null;
                     Files.createDirectories(file.getParent());
-                    Files.write(list(), asked);
+                    Files.write(list(), names);
                     if (fresh.isEmpty()) return;
                 }
                 if (fresh.isEmpty() || last == 0 || System.currentTimeMillis() - last < QUIET || System.currentTimeMillis() - start < 15_000) continue;
