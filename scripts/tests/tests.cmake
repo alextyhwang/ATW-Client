@@ -81,7 +81,7 @@ add_executable(setup_game EXCLUDE_FROM_ALL scripts/tests/setup/game.cpp)
 target_link_libraries(setup_game ${QT_VER}::Core)
 set_target_properties(setup_game PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/setup_test-package" WIN32_EXECUTABLE OFF)
 add_dependencies(setup_test setup_game)
-foreach(PART packs played line fast hide crash open settings mods tiles)
+foreach(PART packs played line fast hide crash open settings mods tiles crown)
     add_test(NAME setup${PART} COMMAND setup_test ${PART})
     set_tests_properties(setup${PART} PROPERTIES TIMEOUT 120
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORM_PLUGIN_PATH=${Qt6_DIR}/../../../plugins/platforms")

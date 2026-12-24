@@ -1,31 +1,34 @@
 package com.atw.rebrand.skin;
 
+import java.awt.image.BufferedImage;
+
 /**
- * For whoever picks Technoblade's skin: a crown comes down on it, with a few gold pixels. The launcher does the same, see
- * src/gui/widgets/crown.cpp. The sound is made for these times: its main note is where the crown lands.
+ * For whoever picks Technoblade's skin: the crown on its head, which is the skin's own second layer, lights up piece by piece,
+ * flashes and goes on glowing for a moment, and potatoes and gold fly off. The launcher does the same, see
+ * src/gui/widgets/crown.cpp. The sound is made for these times: its main note is where the crown is complete.
  */
 final class Crown {
     static final String WHO = "Technoblade";
-    private static final String[] SHAPE = {
-            ".......l.......", "l.....lgl.....l", "gl....ggg....lg", "ggl..lgggl..lgg", "gggllgggggllggg",
-            "ggggggggggggggg", "ggrggggbggggrgg", "ggggggggggggggg", "ddddddddddddddd", ".ddddddddddddd."};
-    private static final char[] TONES = {'g', 'l', 'd', 'r', 'b'};
-    private static final int[] COLORS = {0xFFFFC53D, 0xFFFFE9A0, 0xFFC27A1A, 0xFFE8484E, 0xFF5AC8FA};
-    private static final String[][] MASKS = new String[TONES.length][];
-    /** Seconds: the crown lands, is gone, and how long another click is only a click. Design pixels: one of the crown's. */
-    private static final float LANDS = 0.43f, ENDS = 2.6f, AGAIN = 1.2f, CELL = 6;
+    /** Seconds: the crown begins, is complete, is over, and how long another click is only a click. */
+    private static final float BEGINS = 0.08f, COMPLETE = 0.43f, ENDS = 2.7f, AGAIN = 1.2f, FRAMES = 30;
+    /** Where the second layer of the head is in a skin. */
+    private static final int LEFT = 32, WIDE = 32, TOP = 0, TALL = 16;
+    private static final int HOT = 0xFFFFFBE0, GLOW = 0xFFFFC62E;
+    private static final int[] GOLD = {0xFFFFC53D, 0xFFFFE9A0, 0xFFE0A020};
+    private static final String[] POTATO = {"..ddddd..", ".dlpppsd.", "dllppppsd", "dppspppsd", "dpppppsd.", ".dsppsd..", "..dddd..."};
+    private static final char[] SKINS = {'p', 'l', 's', 'd'};
+    private static final int[] BROWN = {0xFFD8A657, 0xFFF0CD8C, 0xFFB57F38, 0xFF7E5220};
+    private static final String[][] MASKS = new String[SKINS.length][POTATO.length];
 
     private static long since;
-    private static float fromX, fromY;
+    private static BufferedImage worn;
+    private static final BufferedImage[] LIT = new BufferedImage[(int) (ENDS * FRAMES) + 1];
 
     static {
-        for (int i = 0; i < TONES.length; i++) {
-            MASKS[i] = new String[SHAPE.length];
-            for (int row = 0; row < SHAPE.length; row++) {
-                StringBuilder mask = new StringBuilder();
-                for (char c : SHAPE[row].toCharArray()) mask.append(c == TONES[i] ? '#' : '.');
-                MASKS[i][row] = mask.toString();
-            }
+        for (int i = 0; i < SKINS.length; i++) for (int row = 0; row < POTATO.length; row++) {
+            StringBuilder mask = new StringBuilder();
+            for (char c : POTATO[row].toCharArray()) mask.append(c == SKINS[i] ? '#' : '.');
+            MASKS[i][row] = mask.toString();
         }
     }
 
@@ -33,51 +36,107 @@ final class Crown {
 
     private static float age() { return since == 0 ? ENDS : (System.nanoTime() - since) / 1e9f; }
 
-    static boolean shown() { return age() < ENDS; }
-
-    /** x and y are where the pointer is, in real pixels. */
-    static void begin(float x, float y) {
+    static void begin(BufferedImage skin) {
         if (age() < AGAIN) return;
         since = System.nanoTime();
-        fromX = x;
-        fromY = y;
+        if (worn != skin) java.util.Arrays.fill(LIT, null);
+        worn = skin;
         Sounds.play("techno");
     }
 
-    static void end() { since = 0; }
+    static void end() {
+        since = 0;
+        worn = null;
+        java.util.Arrays.fill(LIT, null);
+    }
 
-    /** middle is the player's and head the top of its head, in design pixels. */
-    static void draw(float middle, float head) {
+    /** The skin as it is now: a few pictures a second, each made once. */
+    static BufferedImage now(BufferedImage skin) {
         float t = age();
-        if (t >= ENDS) return;
-        float s = Paint.s, gone = Math.min(1, (ENDS - t) / 0.35f), cell = Math.max(1, Math.round(CELL * s)), wide = SHAPE[0].length() * cell, tall = SHAPE.length * cell;
-        float left = Math.round(Paint.x(middle) - wide / 2), floor = Paint.y(head) + 2 * cell - tall, here = Show.CALM ? Math.min(1, t / 0.25f) : Math.min(1, t / 0.12f);
+        if (skin != worn || t >= ENDS) return skin;
+        int frame = (int) (t * FRAMES);
+        if (LIT[frame] == null) LIT[frame] = lit(skin, Show.CALM ? Math.max(t, 1.7f) : frame / FRAMES);
+        return LIT[frame];
+    }
+
+    private static BufferedImage lit(BufferedImage skin, float t) {
+        int wide = skin.getWidth(), tall = skin.getHeight();
+        BufferedImage picture = new BufferedImage(wide, tall, BufferedImage.TYPE_INT_ARGB);
+        picture.setRGB(0, 0, wide, tall, skin.getRGB(0, 0, wide, tall, null, 0, wide), 0, wide);
+        for (int x = 0; x < WIDE; x++) for (int y = 0; y < TALL; y++) {
+            int color = picture.getRGB(LEFT + x, TOP + y);
+            if (color >>> 24 != 0) picture.setRGB(LEFT + x, TOP + y, heat(t, x) < 0 ? 0 : Paint.mix(color, HOT, heat(t, x)));
+        }
+        return picture;
+    }
+
+    /** How bright the crown is around the head, from 0 for as it is to 1 for white hot. Below 0 it is not there yet. */
+    static float heat(float t, int column) {
+        float comes = BEGINS + (COMPLETE - BEGINS) * ((column * 5 + 9) % WIDE) / WIDE;
+        if (t < comes) return -1;
+        if (t < COMPLETE) return 0.85f;
+        float after = t - COMPLETE, flash = (float) Math.exp(-after / 0.22f);
+        // A glint runs around it, twice.
+        float glint = 0;
+        for (float start : new float[] {0.45f, 1.15f}) {
+            float at = (after - start) / 0.55f * (WIDE + 8) - 4, far = Math.abs(column - at);
+            if (after > start && far < 3) glint = Math.max(glint, 0.9f * (1 - far / 3));
+        }
+        return Math.min(1, Math.max(flash, glint));
+    }
+
+    /** How much light is around the crown. */
+    private static float light(float t) {
+        if (t < BEGINS || t >= ENDS) return 0;
+        if (t < COMPLETE) return 0.45f * (t - BEGINS) / (COMPLETE - BEGINS);
+        float after = t - COMPLETE, calm = 0.5f + 0.08f * (float) Math.sin(after * 9);
+        return (calm + 0.5f * (float) Math.exp(-after / 0.25f)) * Math.min(1, (ENDS - t) / 0.6f);
+    }
+
+    /** The light behind the player. middle and head, where the crown is, in design pixels; unit is one of the skin's. */
+    static void behind(float middle, float head, float unit) {
+        float light = light(age()), s = Paint.s;
+        if (light <= 0) return;
         Paint.begin();
-        for (int i = 0; i < TONES.length; i++) Paint.cells(MASKS[i], left, Math.round(floor - height(t) * s), cell, faded(COLORS[i], here * gone));
+        glow(middle, head, 12 * unit * s, 7 * unit * s, 6 * unit * s, light * 0.95f);
+        glow(middle, head, 9 * unit * s, 4 * unit * s, 2.6f * unit * s, light * 1.2f);
+        Paint.end();
+    }
+
+    /** What is in front of it: a little of the light, potatoes and gold. */
+    static void front(float middle, float head, float unit) {
+        float t = age(), s = Paint.s;
+        if (t >= ENDS) return;
+        Paint.begin();
+        glow(middle, head, 8 * unit * s, 2 * unit * s, 2.4f * unit * s, light(t) * 0.3f);
         if (!Show.CALM) {
-            sparks(fromX, fromY, t, 22, 1);
-            sparks(left + wide / 2, floor + tall * 0.6f, t - LANDS, 26, 2);
+            float after = t - COMPLETE;
+            for (int i = 0; i < 34; i++) fly(middle, head, after, i, false, unit);
+            for (int i = 0; i < 9; i++) fly(middle, head, after, i, true, unit);
         }
         Paint.end();
     }
 
-    /** How far above its place the crown is: it falls, and hops once. */
-    private static float height(float t) {
-        if (Show.CALM) return 0;
-        if (t < LANDS) return 130 * (1 - t / LANDS * (t / LANDS));
-        float hop = (t - LANDS) / 0.2f;
-        return hop < 1 ? 13 * 4 * hop * (1 - hop) : 0;
+    private static void glow(float middle, float head, float wide, float tall, float blur, float share) {
+        Paint.softShadow(Paint.x(middle) - wide / 2, Paint.y(head) - tall / 2, wide, tall, blur, Math.round(255 * Math.min(1, share)) << 24 | GLOW & 0xFFFFFF);
     }
 
-    /** Gold pixels that fly up and fall. The same every time, so nothing has to be remembered between two frames. */
-    private static void sparks(float x, float y, float t, int count, int seed) {
-        if (t < 0 || t > 1) return;
-        float s = Paint.s;
-        for (int i = 0; i < count; i++) {
-            float turn = (float) (Math.PI * (1.08 + 0.84 * noise(seed, i, 1))), speed = 150 + 210 * noise(seed, i, 2), size = Math.max(2, Math.round((3 + 4 * noise(seed, i, 3)) * s));
-            float px = x + (float) Math.cos(turn) * speed * t * s, py = y + ((float) Math.sin(turn) * speed * t + 420 * t * t) * s, life = 1 - t / (0.6f + 0.4f * noise(seed, i, 4));
-            if (life > 0) Paint.rect(Math.round(px - size / 2), Math.round(py - size / 2), size, size, faded(COLORS[i % 3], Math.min(1, life * 2)));
+    /** One potato or piece of gold: up, to a side and down again. The same every time, so nothing has to be remembered between two frames. */
+    private static void fly(float middle, float head, float t, int i, boolean potato, float unit) {
+        int seed = potato ? 7 : 2;
+        t -= 0.12f * noise(seed, i, 5);
+        float lives = potato ? 1.5f : 0.7f + 0.8f * noise(seed, i, 4);
+        if (t < 0 || t > lives) return;
+        float s = Paint.s, scale = unit / 11.8f, turn = (float) (Math.PI * (potato ? 1.12 + 0.76 * (i + noise(seed, i, 1)) / 9 : 1.04 + 0.92 * noise(seed, i, 1))), speed = (potato ? 300 + 130 * noise(seed, i, 2) : 160 + 300 * noise(seed, i, 2)) * scale;
+        float x = Paint.x(middle + (float) Math.cos(turn) * (speed * t + 40 * scale)), y = Paint.y(head + (float) Math.sin(turn) * speed * t + 430 * scale * t * t), share = Math.min(1, (lives - t) / 0.3f);
+        if (!potato) {
+            float size = Math.max(2, Math.round((3 + 4 * noise(seed, i, 3)) * s * scale));
+            // Gold twinkles.
+            Paint.rect(Math.round(x - size / 2), Math.round(y - size / 2), size, size, faded(GOLD[(i + (int) (t * 12)) % 3], share));
+            return;
         }
+        float cell = Math.max(1, Math.round((2.4f + 1.2f * noise(seed, i, 3)) * s * scale)), left = Math.round(x - 4.5f * cell), top = Math.round(y - 3.5f * cell);
+        for (int tone = 0; tone < SKINS.length; tone++) Paint.cells(MASKS[tone], left, top, cell, faded(BROWN[tone], share));
     }
 
     private static float noise(int seed, int i, int which) {

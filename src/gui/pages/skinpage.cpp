@@ -128,7 +128,7 @@ SkinPage::SkinPage(Config& config, AccountSession* session, QWidget* parent) : C
             const LookSkin chosen = list[index - 1];
             tryOn(chosen);
             if (chosen.name == QLatin1String("Technoblade"))
-                crown->begin(player->mapTo(this, player->head()), mapFromGlobal(QPointF(QCursor::pos())), player->unit() / 2);
+                crown->begin();
         }
     });
     connect(skins, &LookTiles::removed, this, [this](int index) {
@@ -201,7 +201,7 @@ SkinPage::SkinPage(Config& config, AccountSession* session, QWidget* parent) : C
     });
     connect(AccentController::instance(), &AccentController::changed, this, &SkinPage::refresh);
     refresh();
-    crown = new Crown(this);
+    crown = new Crown(player, this);
 }
 
 // ---- When the engine runs ----

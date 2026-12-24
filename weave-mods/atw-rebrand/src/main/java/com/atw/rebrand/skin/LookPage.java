@@ -112,7 +112,6 @@ final class LookPage {
         action(look, worn);
         if (onCapes) capes(state, shownCape, worn);
         else skins(look, state, shownSkin);
-        Crown.draw(LEFT + PREVIEW / 2, (TOP + BOTTOM - 9) / 2 - 16 * MODEL);
         status(look, state);
     }
 
@@ -123,13 +122,17 @@ final class LookPage {
         String name = Minecraft.getMinecraft().getSession().getUsername();
         if (state.profile() != null) name = state.profile().name();
         name = Page.fit(name, 21, PREVIEW - 30);
-        if (!Crown.shown()) Page.text(name, LEFT + (PREVIEW - (Type.canDraw(name) ? Page.width(name, 21) : 0)) / 2, TOP + 19, 21, WHITE);
+        Page.text(name, LEFT + (PREVIEW - (Type.canDraw(name) ? Page.width(name, 21) : 0)) / 2, TOP + 19, 21, WHITE);
 
         float y = BOTTOM - 57, middle = (TOP + 48 + y) / 2;
         Page.area(LEFT, TOP + 48, PREVIEW, y - TOP - 56, button -> { turning = true; grabbed = Page.mouseX; });
         turn();
         BufferedImage pictured = shownCape == null ? null : state.capes().get(shownCape);
+        // The crown is around the lower edge of the hair, a little below the top of the head.
+        float crown = middle - 14.5f * MODEL;
+        Crown.behind(LEFT + PREVIEW / 2, crown, MODEL);
         LookModel.draw(skinTexture(shownSkin), slim(shownSkin), pictured == null ? 0 : texture(pictured), Paint.x(LEFT + PREVIEW / 2), Paint.y(middle), MODEL * Paint.s, yaw, 9);
+        Crown.front(LEFT + PREVIEW / 2, crown, MODEL);
 
         boolean armed = shownSkin != null && shownSkin != SkinImage.DEFAULT;
         Page.segments(ARMS, slim(shownSkin) ? 1 : 0, LEFT + 12, y, PREVIEW - 24, 44, 18, armed && !state.busy(), ARMS, chosen -> arms(shownSkin, chosen == 1));
@@ -208,7 +211,7 @@ final class LookPage {
             SkinImage each = choice.skin();
             boolean isWorn = each.same(worn);
             String name = choice.name() != null ? choice.name() : isWorn ? "Worn" : each.slim ? "Slim" : "Classic";
-            boolean over = tile(SKINS, SKIN_HEIGHT, i + 1, name, isWorn, each.same(seen), idle, each.front(), 92, 184, null, () -> { tryOn(each); if (Crown.WHO.equals(choice.name())) Crown.begin(Page.mouseX, Page.mouseY); }, () -> remove(choice));
+            boolean over = tile(SKINS, SKIN_HEIGHT, i + 1, name, isWorn, each.same(seen), idle, each.front(), 92, 184, null, () -> { tryOn(each); if (Crown.WHO.equals(choice.name())) Crown.begin(each.picture); }, () -> remove(choice));
             if (over || aimed == null && skin != null && each.same(skin)) aimed = choice;
         }
         end(SKINS);
@@ -342,7 +345,7 @@ final class LookPage {
 
     /** The account's default skin also stands in while the real one is still loading. */
     private static int skinTexture(SkinImage skin) {
-        if (skin != null && skin != SkinImage.DEFAULT) return texture(skin.picture);
+        if (skin != null && skin != SkinImage.DEFAULT) return texture(Crown.now(skin.picture));
         ResourceLocation stock = DefaultPlayerSkin.getDefaultSkin(player());
         Minecraft.getMinecraft().getTextureManager().bindTexture(stock);
         return Minecraft.getMinecraft().getTextureManager().getTexture(stock).getGlTextureId();

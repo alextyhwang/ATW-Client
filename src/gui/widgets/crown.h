@@ -1,33 +1,43 @@
 //
-// For whoever picks Technoblade's skin: a gold crown comes down on the player in the preview, with a few gold pixels. The game
-// does the same, see Crown.java in weave-mods/atw-rebrand. Lies over the page and lets everything through.
+// For whoever picks Technoblade's skin: the crown on its head, which is the skin's own second layer, lights up piece by piece,
+// flashes and glows for a moment, and potatoes and gold fly off. The game does the same with the same numbers, see Crown.java
+// in weave-mods/atw-rebrand. Lies over the page and lets everything through; PlayerView draws the crown itself and the light
+// behind it.
 //
 
 #ifndef ATW_GUI_CROWN_H
 #define ATW_GUI_CROWN_H
 
-#include <QPointF>
+#include <QImage>
 #include <QWidget>
 
 #include "gui/style/motion.h"
 
+class PlayerView;
+
 class Crown : public QWidget {
     Q_OBJECT
 public:
-    explicit Crown(QWidget* page);
+    Crown(PlayerView* player, QWidget* page);
 
-    // head is the middle of the top of the player's head, from where the pointer is, both on the page.
-    void begin(const QPointF& head, const QPointF& from, qreal cell);
+    void begin();
+
+    // The skin as it is after so many seconds, and how much light is around the crown then.
+    static QImage lit(const QImage& skin, qreal t);
+    static qreal light(qreal t);
+    // One soft patch of that light.
+    static void glow(QPainter& painter, const QPointF& middle, qreal wide, qreal tall, qreal share);
+    // Over after this many seconds.
+    static constexpr qreal kEnds = 2.7;
 
 protected:
     void paintEvent(QPaintEvent* event) override;
 
 private:
-    void sparks(QPainter& painter, const QPointF& from, qreal t, int count, int seed) const;
+    void fly(QPainter& painter, const QPointF& from, qreal t, int i, bool potato, qreal unit) const;
 
+    PlayerView* const player;
     Motion time;        // seconds
-    QPointF head, from;
-    qreal cell = 4;
     bool calm = false;
 };
 

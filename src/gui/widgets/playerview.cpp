@@ -1,5 +1,7 @@
 #include "playerview.h"
 
+#include "gui/widgets/crown.h"
+
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPainter>
@@ -157,6 +159,11 @@ void PlayerView::turned() {
     update();
 }
 
+void PlayerView::crown(qreal seconds) {
+    crowned = seconds;
+    turned();
+}
+
 void PlayerView::paintEvent(QPaintEvent*) {
     if (!model || skin.isNull()) {
         if (!expected)
@@ -171,10 +178,15 @@ void PlayerView::paintEvent(QPaintEvent*) {
     const QSize pixels = size() * dpr;
     if (drawn.size() != pixels) {
         const float scale = float(qMin(pixels.height() / 36.0, pixels.width() / 21.0));
-        drawn = render(*model, skin, slim, cape, pixels, scale, yaw, kPitch);
+        drawn = render(*model, crowned < Crown::kEnds ? Crown::lit(skin, crowned) : skin, slim, cape, pixels, scale, yaw, kPitch);
         drawn.setDevicePixelRatio(dpr);
     }
     QPainter painter(this);
+    if (crowned < Crown::kEnds) {
+        const qreal light = Crown::light(crowned);
+        Crown::glow(painter, crownAt(), 25 * unit(), 19 * unit(), light * 0.95);
+        Crown::glow(painter, crownAt(), 15 * unit(), 9 * unit(), light * 1.2);
+    }
     painter.drawImage(0, 0, drawn);
     if (hasFocus()) {
         painter.setPen(QPen(QColor(0xE7, 0xED, 0xF9, 90), 2));

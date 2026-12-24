@@ -13,6 +13,7 @@
 #include <QTextStream>
 #include <QTimer>
 
+#include <array>
 #include <functional>
 #include <utility>
 
@@ -21,7 +22,10 @@
 #include "gui/mods/modabout.h"
 #include "gui/style/atwtheme.h"
 #include "gui/widgets/launchbutton.h"
+#include "core/look/lookclient.h"
+#include "gui/widgets/crown.h"
 #include "gui/widgets/looktiles.h"
+#include "gui/widgets/playerview.h"
 #include "gui/widgets/segmentswitch.h"
 #include "gui/widgets/setupcards.h"
 #include "package.h"
@@ -514,6 +518,81 @@ static void tiles() {
     CHECK(key(Qt::Key_Delete, true).isEmpty());
 }
 
+// What picking Technoblade's skin does to his crown. OUT and SKIN, a skin's file, give pictures of it.
+static void crown(const QString& out, const QString& file) {
+    QImage skin(64, 64, QImage::Format_ARGB32);
+    skin.fill(Qt::transparent);
+    for (int x = 8; x < 16; ++x)
+        for (int y = 8; y < 16; ++y)
+            skin.setPixelColor(x, y, QColor(0xEE, 0x9B, 0x9B));
+    for (int x = 32; x < 64; ++x)
+        skin.setPixelColor(x, 10, QColor(0xCC, 0xBE, 0x00));
+    const auto count = [](const QImage& picture) {
+        int there = 0;
+        for (int x = 32; x < 64; ++x)
+            there += picture.pixelColor(x, 10).alpha() > 0;
+        return there;
+    };
+    CHECK(count(Crown::lit(skin, 0)) == 0 && count(Crown::lit(skin, 0.25)) > 5 && count(Crown::lit(skin, 0.25)) < 27 && count(Crown::lit(skin, 0.43)) == 32);
+    CHECK(Crown::lit(skin, 0.44).pixelColor(40, 10).blue() > 150);          // white hot
+    CHECK(Crown::lit(skin, 3) == skin && Crown::lit(skin, 0.1).pixelColor(9, 9) == skin.pixelColor(9, 9));
+    CHECK(Crown::light(0) == 0 && Crown::light(0.45) > 0.8 && Crown::light(3) == 0);
+
+    if (out.isEmpty() || !skin.load(file))
+        return;
+    LookModel model;
+    // The player's boxes: place, size, and where their pictures are in a skin.
+    const auto box = [](QVector<LookSide>& to, float x, float y, float z, float w, float h, float d, float u, float v, float more) {
+        const float l = x - more, t = y - more, b = z - more, r = x + w + more, o = y + h + more, f = z + d + more;
+        const auto side = [&](std::array<std::array<float, 3>, 4> c, float a0, float b0, float a1, float b1, float nx, float ny, float nz) {
+            LookSide each;
+            const float us[] = {a0, a1, a1, a0}, vs[] = {b0, b0, b1, b1};
+            const float normal[] = {nx, ny, nz};
+            std::copy(normal, normal + 3, each.normal);
+            for (int i = 0; i < 4; ++i) {
+                std::copy(c[i].begin(), c[i].end(), each.corner[i]);
+                each.corner[i][3] = us[i];
+                each.corner[i][4] = vs[i];
+            }
+            to << each;
+        };
+        side({{{l, t, f}, {r, t, f}, {r, o, f}, {l, o, f}}}, u + d, v + d, u + d + w, v + d + h, 0, 0, 1);
+        side({{{r, t, f}, {r, t, b}, {r, o, b}, {r, o, f}}}, u + d + w, v + d, u + 2 * d + w, v + d + h, 1, 0, 0);
+        side({{{l, t, b}, {l, t, f}, {l, o, f}, {l, o, b}}}, u, v + d, u + d, v + d + h, -1, 0, 0);
+        side({{{l, t, b}, {r, t, b}, {r, t, f}, {l, t, f}}}, u + d, v, u + d + w, v + d, 0, -1, 0);
+    };
+    for (auto* sides : {&model.classic, &model.classicOuter}) {
+        const bool outer = sides == &model.classicOuter;
+        const float more = outer ? 0.25f : 0;
+        box(*sides, -4, 0, -4, 8, 8, 8, outer ? 32 : 0, 0, outer ? 0.5f : 0);
+        box(*sides, -4, 8, -2, 8, 12, 4, 16, outer ? 32 : 16, more);
+        box(*sides, -8, 8, -2, 4, 12, 4, 40, outer ? 32 : 16, more);
+        box(*sides, 4, 8, -2, 4, 12, 4, outer ? 48 : 32, 48, more);
+        box(*sides, -4, 20, -2, 4, 12, 4, 0, outer ? 32 : 16, more);
+        box(*sides, 0, 20, -2, 4, 12, 4, outer ? 0 : 16, 48, more);
+    }
+    QWidget page;
+    page.setStyleSheet("background: #1B1B1E");
+    page.resize(230, 330);
+    PlayerView player(&page);
+    player.setGeometry(0, 20, 230, 310);
+    player.setLook(&model, skin, false, {});
+    Crown over(&player, &page);
+    page.show();
+    QImage sheet(230 * 6, 330, QImage::Format_RGB32);
+    QPainter painter(&sheet);
+    over.begin();
+    QElapsedTimer clock;
+    clock.start();
+    int n = 0;
+    for (const int at : {260, 460, 640, 950, 1400, 2700}) {
+        rest(qMax<int>(1, at - int(clock.elapsed())));
+        painter.drawPixmap(230 * n++, 0, page.grab());
+    }
+    painter.end();
+    sheet.save(out + "/crown.png");
+}
+
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
     QApplication::setApplicationName(QStringLiteral("atw-config"));
@@ -545,6 +624,8 @@ int main(int argc, char* argv[]) {
         settings();
     else if (part == QLatin1String("tiles"))
         tiles();
+    else if (part == QLatin1String("crown"))
+        crown(QString::fromLocal8Bit(argc > 2 ? argv[2] : ""), QString::fromLocal8Bit(argc > 3 ? argv[3] : ""));
     else
         ++failures;
     QTextStream(stdout) << part << ": " << (failures ? QStringLiteral("%1 failed").arg(failures) : QStringLiteral("ok")) << Qt::endl;
