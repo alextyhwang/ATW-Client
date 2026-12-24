@@ -389,8 +389,19 @@ public final class ClassCache {
         }
     }
 
+    /** Enough for Mixin to be complete: Lunar sets it up with the first class of the game that goes through it. */
+    private static final int ALONE = 300;
+
     static void load(List<String> names, ClassLoader game) throws InterruptedException {
-        AtomicInteger next = new AtomicInteger();
+        // One thread first. While Mixin sets itself up, a class that comes from another thread gets past it, without what the mods add to it.
+        for (String name : names.subList(0, Math.min(ALONE, names.size()))) {
+            try {
+                Class.forName(name, false, game);
+            } catch (Throwable other) {
+                // As below.
+            }
+        }
+        AtomicInteger next = new AtomicInteger(Math.min(ALONE, names.size()));
         for (Thread each : threads("preparing", Runtime.getRuntime().availableProcessors(), () -> {
             for (int at; (at = next.getAndIncrement()) < names.size();) {
                 try {
