@@ -143,6 +143,15 @@ public final class Classic {
         try {
             List<String> names = Files.readAllLines(list());
             order = null;
+            // The classes that change others go first, here, and the game needs them all anyway. Two threads could otherwise stop each other for good: one holds
+            // such a class and waits for Weave's mixins, the other is in the middle of a mixin and waits for that class.
+            for (String name : names)
+                if (changes(name))
+                    try {
+                        Class.forName(name, false, game);
+                    } catch (Throwable later) {
+                        // As below.
+                    }
             java.util.concurrent.atomic.AtomicInteger next = new java.util.concurrent.atomic.AtomicInteger();
             ClassCache.threads("class loading", Integer.getInteger("atw.classCache.threads", Math.max(1, Math.min(6, Runtime.getRuntime().availableProcessors() / 2 - 1))), () -> {
                 for (int at; (at = next.getAndIncrement()) < names.size();)
@@ -155,6 +164,11 @@ public final class Classic {
         } catch (IOException none) {
             log("nothing ahead, " + none);
         }
+    }
+
+    private static boolean changes(String name) {
+        return name.startsWith("net.weavemc.") || name.startsWith("kotlin.") || name.startsWith("org.spongepowered.") || name.startsWith("com.llamalad7.")
+            || name.startsWith("com.atw.") && !name.startsWith("com.atw.rebrand.skin.") && !name.startsWith("com.atw.rebrand.look.");
     }
 
     /** As ClassCache does it: everything a start needs, without the game. */
