@@ -27,20 +27,20 @@ struct PackScene {
         for (int k = 0; k < 4; ++k) box(1, 8 + k, 1 + k, 10, 8 + k, 8 - k, "bricks", "brick_block");
         box(2, 8, 2, 9, 11, 7, "bricks", "brick_block"); box(1, 9, 1, 10, 11, 1, "air"); box(1, 9, 8, 10, 11, 8, "air"); box(1, 10, 2, 10, 11, 2, "air"); box(1, 10, 7, 10, 11, 7, "air"); box(1, 11, 3, 10, 11, 3, "air"); box(1, 11, 6, 10, 11, 6, "air");
         set(10, 4, 7, "crafting_table"); set(11, 4, 7, "furnace[facing=south,lit=false]", "furnace#facing=south"); set(10, 5, 7, "bookshelf"); set(11, 4, 6, "bookshelf"); set(2, 6, 8, "wall_torch[facing=south]", "torch#facing=south"); set(3, 4, 9, "hay_block[axis=y]", "hay_block#axis=y");
-        // Water, lava, sand
-        box(14, 3, 10, 18, 3, 13, "sand"); box(15, 3, 11, 17, 3, 12, "water"); box(21, 3, 5, 23, 3, 7, "cobblestone"); set(22, 3, 6, "lava");
-        // Bed Wars: wool in the team colours, end stone, obsidian, TNT
+        // Water and sand; a stone hill with the ores; a Bed Wars wall with wool, end stone, obsidian and TNT
+        box(11, 3, 11, 15, 3, 14, "sand"); box(12, 3, 12, 14, 3, 13, "water");
+        box(18, 4, 4, 23, 6, 7, "stone"); box(19, 7, 4, 22, 7, 6, "stone"); box(18, 6, 7, 18, 6, 7, "air"); box(23, 6, 7, 23, 6, 7, "air"); box(18, 4, 8, 19, 4, 8, "cobblestone");
+        const int spots[][3] = {{19, 5, 7}, {20, 6, 7}, {21, 4, 7}, {22, 5, 7}, {20, 4, 7}, {21, 6, 7}, {23, 4, 7}}; for (int i = 0; i < 7; ++i) set(spots[i][0], spots[i][1], spots[i][2], ores[i]); set(22, 7, 6, ores[5]); set(18, 5, 7, ores[0]);
         const char* wool[] = {"red_wool", "blue_wool", "lime_wool", "yellow_wool", "white_wool"};
-        for (int i = 0; i < 5; ++i) { set(14 + i, 4, 3, wool[i]); if (i % 2 == 0) set(14 + i, 5, 3, wool[(i + 1) % 5]); }
-        box(19, 4, 3, 20, 5, 3, "end_stone"); set(21, 4, 3, "obsidian"); set(21, 5, 3, "tnt"); set(22, 4, 3, "tnt"); set(18, 5, 3, "obsidian");
-        set(20, 4, 10, "diamond_block"); set(21, 4, 10, "gold_block"); set(20, 5, 10, "emerald_block"); set(22, 4, 10, "iron_block"); set(21, 5, 10, "glowstone");
-        set(12, 4, 14, "netherrack"); set(13, 4, 14, "quartz_block", "quartz_block#normal"); set(12, 5, 14, "soul_sand");
+        for (int i = 0; i < 5; ++i) set(18 + i, 4, 12, wool[i]);
+        set(18, 5, 12, "end_stone"); set(19, 5, 12, "end_stone"); set(20, 5, 12, "obsidian"); set(21, 5, 12, "tnt"); set(19, 6, 12, "tnt"); set(23, 4, 13, "end_stone"); set(17, 4, 13, "tnt");
+        set(11, 4, 9, "diamond_block"); set(12, 4, 9, "gold_block"); set(11, 5, 9, "emerald_block"); set(13, 4, 9, "iron_block"); set(12, 5, 9, "glowstone");
         // Tree and small plants
-        box(16, 4, 7, 16, 8, 7, log, logOld);
-        for (int y = 7; y <= 10; ++y) { const int r = y > 8 ? 1 : 2; for (int z = -r; z <= r; ++z) for (int x = -r; x <= r; ++x) if (!(std::abs(x) == r && std::abs(z) == r && y != 7) && w.state0(16 + x, y, 7 + z)) set(16 + x, y, 7 + z, leaves); }
+        box(14, 4, 5, 14, 7, 5, log, logOld);
+        for (int y = 6; y <= 9; ++y) { const int r = y > 7 ? 1 : 2; for (int z = -r; z <= r; ++z) for (int x = -r; x <= r; ++x) if (!(std::abs(x) == r && std::abs(z) == r && y != 6) && w.state0(14 + x, y, 5 + z)) set(14 + x, y, 5 + z, leaves); }
         for (const auto& p : {std::pair<int, int>{5, 12}, {7, 14}, {3, 15}, {10, 16}, {19, 15}, {12, 11}, {22, 14}, {8, 10}}) set(p.first, 4, p.second, "short_grass", "tall_grass");
-        for (const auto& p : {std::pair<int, int>{6, 13}, {20, 14}, {9, 12}}) set(p.first, 4, p.second, "poppy");
-        for (const auto& p : {std::pair<int, int>{4, 13}, {17, 15}, {8, 15}}) set(p.first, 4, p.second, "dandelion");
+        for (const auto& p : {std::pair<int, int>{6, 12}, {17, 15}, {9, 14}}) set(p.first, 4, p.second, "poppy");
+        for (const auto& p : {std::pair<int, int>{4, 12}, {20, 10}, {7, 11}}) set(p.first, 4, p.second, "dandelion");
         for (quint16& c : w.cells) if (w.names[c] == "air") c = 0;
     }
 
