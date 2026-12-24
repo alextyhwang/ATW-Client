@@ -3,6 +3,7 @@ package com.atw.rebrand.skin;
 import com.atw.rebrand.hook.LunarNames;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreenResourcePacks;
+import net.minecraft.client.gui.GuiSelectWorld;
 
 /** The design's main menu, drawn over Lunar's own buttons. Their actions stay Lunar's. */
 public final class MainMenu {
@@ -44,6 +45,8 @@ public final class MainMenu {
             text(options, "ATW Options", 483, 452, 474, 1);
             text(Lunar.get(menu, LunarNames.OPTIONS), "Minecraft Options", 483, 525, 474, 2);
             Lunar.onClick(options, (x, y, button) -> ModsWindow.openMods(false));
+            // Playing alone needs no account. Lunar's button would ask for one first.
+            Lunar.onClick(Lunar.get(menu, LunarNames.SINGLEPLAYER), (x, y, button) -> { open(new GuiSelectWorld(Minecraft.getMinecraft().currentScreen)); return true; });
             Lunar.onClick(Lunar.get(menu, LunarNames.OPTIONS), (x, y, button) -> ModsWindow.openMods(true));
 
             Object packs = Lunar.get(menu, LunarNames.SKINS), color = Lunar.get(menu, LunarNames.COSMETICS), replays = Lunar.get(menu, LunarNames.REPLAYS);
@@ -116,19 +119,21 @@ public final class MainMenu {
     public static void login(Object screen) {
         Object button = Lunar.get(screen, LunarNames.LOGIN_BUTTON);
         MenuText.signIn = true;
+        if (SignIn.possible()) Lunar.onClick(button, (x, y, mouse) -> { SignIn.begin(); return true; });
         LunarButtons.paint(button, (x, y, width, height, hovered) -> {
             // At a small GUI scale Lunar's button is narrower than the words at their design size.
             float s = Paint.s = Math.min(Paint.s, width / 260), face = height - 5 * s, over = Surface.hover(button, hovered), size = Type.size(20 * s);
             boolean pressed = Surface.pressed(hovered);
             float move = Surface.raised(x, y, width, face, Surface.Size.NORMAL, null, over, pressed, true), light = Surface.light(over, pressed);
-            float words = Type.width("Sign in with Microsoft", size), mark = 19 * s, left = x + (width - words - mark - 12 * s) / 2, middle = y + move + face / 2, half = 9 * s;
+            String says = SignIn.running() ? "Sign-in is open" : "Sign in with Microsoft";
+            float words = Type.width(says, size), mark = 19 * s, left = x + (width - words - mark - 12 * s) / 2, middle = y + move + face / 2, half = 9 * s;
             Paint.begin();
             Paint.rect(left, middle - half - s / 2, half, half, 0xFFF25022);
             Paint.rect(left + half + s, middle - half - s / 2, half, half, 0xFF7FBA00);
             Paint.rect(left, middle + s / 2, half, half, 0xFF00A4EF);
             Paint.rect(left + half + s, middle + s / 2, half, half, 0xFFFFB900);
             Paint.end();
-            Surface.text("Sign in with Microsoft", left + mark + 12 * s, middle - size * 0.375f - 1 * s, size, light, true);
+            Surface.text(says, left + mark + 12 * s, middle - size * 0.375f - 1 * s, size, light, true);
         });
     }
 

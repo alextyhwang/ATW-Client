@@ -143,6 +143,7 @@ public final class LunarNames {
     public static final String HUD_TITLE = "HHHHCCCHOOHIHHIOOIRICCIOIIIIIR";
     public static final String HUD_FRAME = "RORCIROORHOOIHCHCOIOHOCICIIROR";
     public static final String CLIENT_GET = "IICIHIRIRCHHOOHIRCIIRHRIHRCHHC";
+    public static final String CLIENT_ACCOUNTS = "HOOIHOCRHOIHRRCCOHRIICOHIHOCHC";
     public static final String CLIENT_MODS = "CHROIROOCHHHCCOCIIHHOCRCICRCOO";
     public static final String CLIENT_SETTINGS = "OCOOCRHHICCRORORIHIHCCHRRICRCO";
     public static final String PRESS = "RRIHRHHCOHICCHHIIORIIHIHHRRIRC";
