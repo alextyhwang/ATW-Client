@@ -265,6 +265,18 @@ bool stoppedInWeaveStartup() {
     return log.readAll().contains("ClassCircularityError: java/lang/Long$LongCache");
 }
 
+// The game was ended by a fault in a program library, such as the graphics driver, and not by an error of its own. Java writes hs_err for most of them.
+bool stoppedByFault(qint64 code, const QDateTime& since) {
+    constexpr quint32 kAccessViolation = 0xC0000005, kHeapDamaged = 0xC0000374;
+    if (quint32(code) == kAccessViolation || quint32(code) == kHeapDamaged)
+        return true;
+    const QDir where(FS::combinePaths(FS::getLunarDirectory(), QStringLiteral("offline/multiver")));
+    for (const QFileInfo& report : where.entryInfoList({QStringLiteral("hs_err_pid*.log")}, QDir::Files))
+        if (report.lastModified() >= since)
+            return true;
+    return false;
+}
+
 // Every version but 1.8.9: the game says "running" in this note from the moment it uses the class cache until its
 // menu is up (modern/start, ClassCache), or ends with this code if the cache no longer fits its mods.
 bool stoppedInCachedStart(int code, qint64 sinceStart) {
@@ -940,6 +952,19 @@ int main(int argc, char *argv[]) {
             if (launcher.launch()) {
                 gamePid = launcher.pid();
                 logLine(QStringLiteral("[Launcher] The game stopped in Weave's startup (ClassCircularityError); started it again."));
+                if (shows)
+                    LaunchShow::put("pid", QByteArray::number(launcher.pid()));
+                return;
+            }
+        }
+        // Rare, and gone the next time. Twice in a row is a real problem, and then the player hears of it.
+        if (!retried && classic && !LaunchShow::has("quit") && running.elapsed() < 60000 && launcher.exitCode() != 0 && stoppedByFault(launcher.code(), startedAt)) {
+            retried = true;
+            QFile::remove(LaunchShow::file("pid"));
+            const QString code = QString::number(quint32(launcher.code()), 16);
+            if (launcher.launch()) {
+                gamePid = launcher.pid();
+                logLine(QStringLiteral("[Launcher] The game stopped with code 0x%1 while starting; started it again.").arg(code));
                 if (shows)
                     LaunchShow::put("pid", QByteArray::number(launcher.pid()));
                 return;
