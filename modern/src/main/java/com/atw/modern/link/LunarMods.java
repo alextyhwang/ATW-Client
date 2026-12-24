@@ -167,8 +167,18 @@ public final class LunarMods {
     }
 
     private static LunarParts parts(String id) {
-        Object mod = OBJECTS.get(id);
+        Object known = OBJECTS.get(id), mod = known != null ? known : inner(id);
         return mod == null ? null : PARTS.computeIfAbsent(id, ignored -> new LunarParts(mod));
+    }
+
+    /** A mod inside another. Lunar's page keeps an old copy of its settings, so a changed slider would jump back on screen. */
+    private static Object inner(String id) {
+        for (Mod mod : mods) for (Mod child : mod.children) if (child.id.equals(id) && OBJECTS.containsKey(mod.id)) {
+            Object found = parts(mod.id).inner.get(id);
+            if (found != null) OBJECTS.put(id, found);
+            return found;
+        }
+        return null;
     }
 
     public static List<Mod> all() {

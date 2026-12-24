@@ -23,6 +23,8 @@ final class LunarParts {
     private static final int DEEPEST = 4, MOST = 3000;
     private static final Map<Class<?>, Field[]> FIELDS = new HashMap<>();
     private final Map<String, Object> settings = new HashMap<>();
+    /** Mods held by this one, such as the four kinds of crosshair. Lunar's registry does not list them. */
+    final Map<String, Object> inner = new HashMap<>();
     private Object knob;
 
     private record Step(Object thing, int depth) {}
@@ -48,7 +50,14 @@ final class LunarParts {
                 continue;
             }
             Class<?> type = thing.getClass();
-            if (thing != mod && has(type, "updateEnabled")) continue; // another mod
+            if (thing != mod && has(type, "updateEnabled")) { // another mod
+                try {
+                    if (has(type, "getId") && call(thing, "getId") instanceof String id) inner.putIfAbsent(id, thing);
+                } catch (ReflectiveOperationException | RuntimeException unusual) {
+                    // Changed through the page then.
+                }
+                continue;
+            }
             if (setting(type)) {
                 keep(thing);
                 continue;
