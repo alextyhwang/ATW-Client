@@ -301,6 +301,8 @@ build, so nothing scrambled is written down:
   so it does not cover a small one.
 - `feature/MapScreen` is the pointer on the big map. New and changed waypoints open Lunar's own page for them.
 - The page behind the card is put together in `OptionRows.minimap`: ours by name, Lunar's by id.
+- Cost, December 2026 on an Intel laptop, median frame with 12 players near, two or three sessions of each. 1.21.11: ours before 3.46 ms, with Lunar's map on as well 3.56,
+  the one map 3.45. 26.4.1: 4.41, 4.64 and 4.43. Differences below 0.05 ms are noise. A tick of the map takes 0.60 ms instead of 0.55.
 
 ### Caves and rooms
 
