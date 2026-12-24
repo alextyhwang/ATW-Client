@@ -16,6 +16,7 @@ import lunarlibs
 import lunarnames
 import package
 import server
+import skins
 import speedmods
 
 PIN = {"java": {"major": 21}, "fabricApi": ["0.140.0+1.21.11"]}
@@ -261,6 +262,36 @@ class Server(unittest.TestCase):
         self.assertEqual({"directory": "./public", "html_handling": "none", "not_found_handling": "none"}, settings["assets"])
         self.assertNotIn("main", settings)
         self.assertIn("immutable", server.HEADERS)
+
+
+class Skins(unittest.TestCase):
+    def test_the_list_has_everything_the_page_needs(self):
+        listed = json.loads(skins.LIST.read_text("utf-8"))
+        self.assertEqual(["Dream", "Technoblade", "TommyInnit", "Wilbur Soot", "JudeLow", "DrDonut"], [skin["name"] for skin in listed][:6])
+        self.assertEqual(11, len({skin["name"] for skin in listed}))
+        for skin in listed:
+            self.assertRegex(skin["texture"], "^[0-9a-f]{1,64}$")
+            self.assertIs(type(skin["slim"]), bool)
+        kept = [path.name for path in ROOT.rglob("*.png") if path.stem in {skin["texture"] for skin in listed}]
+        self.assertEqual([], kept, "their pictures are not ours to give out")
+
+    def test_the_package_gets_the_pictures_by_their_hash(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root, asked = Path(folder), []
+
+            class Shop:
+                def get(self, wanted, url, kind):
+                    asked.append((wanted, url, kind))
+                    (root / "picture").write_bytes(wanted.encode())
+                    return root / "picture"
+            (root / "branding/skins").mkdir(parents=True)
+            (root / "branding/skins/old.png").write_bytes(b"")
+            self.assertEqual(11, skins.put(root, Shop()))
+            names = {path.name for path in (root / "branding/skins").iterdir()}
+            self.assertEqual({skin["texture"] + ".png" for skin in json.loads(skins.LIST.read_text("utf-8"))} | {"skins.json"}, names)
+            for wanted, url, kind in asked:
+                self.assertEqual((64, "sha256"), (len(wanted), kind))
+                self.assertTrue(url.startswith("https://textures.minecraft.net/texture/") and url.endswith(wanted.lstrip("0")))
 
 
 class Lists(unittest.TestCase):

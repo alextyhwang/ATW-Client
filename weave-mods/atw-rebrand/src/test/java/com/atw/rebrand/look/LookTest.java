@@ -31,7 +31,7 @@ class LookTest {
     @BeforeEach void start() throws IOException {
         System.setOut(new PrintStream(log, true));
         fake = new FakeMinecraft(0, 3);
-        look = new Look(ProfileApi.test(fake.address(), 2), () -> account, folder.resolve("skins"), changes::add, clock::get);
+        look = new Look(ProfileApi.test(fake.address(), 2), () -> account, folder, changes::add, clock::get);
     }
 
     /** Whatever a test did, the token stayed in the one header that may carry it. */
@@ -45,7 +45,7 @@ class LookTest {
             assertFalse(new String(seen.body(), StandardCharsets.ISO_8859_1).contains(FakeMinecraft.TOKEN), "body");
             if (seen.path().startsWith("/texture/")) assertNull(seen.authorization(), "pictures are asked for without the token");
         }
-        if (Files.exists(folder.resolve("skins"))) try (var files = Files.list(folder.resolve("skins"))) {
+        if (Files.exists(folder.resolve("config/skins"))) try (var files = Files.list(folder.resolve("config/skins"))) {
             for (Path file : files.toList()) assertFalse(new String(Files.readAllBytes(file), StandardCharsets.ISO_8859_1).contains(FakeMinecraft.TOKEN), "file");
         }
     }
@@ -71,7 +71,7 @@ class LookTest {
         assertEquals(3, state.capes().size());
         assertEquals("cape-0", state.profile().wornCape());
         assertEquals(List.of("Migrator", "Vanilla", "Common"), state.profile().capes().stream().map(Profile.Cape::name).toList());
-        assertEquals(1, state.recent().size(), "the skin worn now can be found again later");
+        assertEquals(1, own(), "the skin worn now can be found again later");
         assertEquals(0, fake.changes());
         int before = fake.seen.size();
         open();
@@ -84,7 +84,7 @@ class LookTest {
     @Test void aChangeInTheOtherProgramIsNoticed() {
         open();
         // Its own clock, a little later: file times only have to differ.
-        Look launcher = new Look(ProfileApi.test(fake.address(), 2), () -> account, folder.resolve("skins"), change -> { }, clock::get);
+        Look launcher = new Look(ProfileApi.test(fake.address(), 2), () -> account, folder, change -> { }, clock::get);
         launcher.open();
         await(launcher);
         launcher.wearCape("cape-2");
@@ -102,6 +102,150 @@ class LookTest {
 
     private static void await(Look other) {
         while (other.state().busy()) try { Thread.sleep(5); } catch (InterruptedException stopped) { return; }
+    }
+
+    // ---- The list ----
+
+    /** A package with Minecraft's file and two skins of its own. */
+    private void included() throws IOException {
+        Files.createDirectories(folder.resolve("runtime/weave"));
+        try (var jar = new java.util.zip.ZipOutputStream(Files.newOutputStream(folder.resolve("runtime/weave/vanilla-1.8.9.jar")))) {
+            for (String name : new String[]{"steve", "alex"}) {
+                jar.putNextEntry(new java.util.zip.ZipEntry("assets/minecraft/textures/entity/" + name + ".png"));
+                jar.write(FakeMinecraft.png(FakeMinecraft.skin(name.length(), 7, name.equals("alex"))));
+            }
+        }
+        Files.createDirectories(folder.resolve("branding/skins"));
+        Files.write(folder.resolve("branding/skins/aa.png"), FakeMinecraft.png(FakeMinecraft.skin(0x22AA22, 1, false)));
+        Files.write(folder.resolve("branding/skins/bb.png"), FakeMinecraft.png(FakeMinecraft.skin(0xAA2222, 1, false)));
+        Files.writeString(folder.resolve("branding/skins/skins.json"), """
+                [{"name": "Green", "texture": "aa", "slim": true}, {"name": "Gone", "texture": "cc", "slim": false},
+                 {"name": "Bad", "texture": "../aa", "slim": false}, {"name": "Red", "texture": "bb", "slim": false}]""");
+    }
+
+    private Look again() {
+        Look other = new Look(ProfileApi.test(fake.address(), 2), () -> account, folder, change -> { }, clock::get);
+        other.open();
+        await(other);
+        return other;
+    }
+
+    private static List<String> names(Look look) { return look.skins().stream().map(each -> String.valueOf(each.name())).toList(); }
+
+    /** Steve and Alex may come from a class path with the game on it. */
+    private long own() { return look.skins().stream().filter(each -> each.name() == null).count(); }
+
+    private static void gone(Look look) throws InterruptedException {
+        for (int i = 0; i < 600 && look.removing(); i++) Thread.sleep(5);
+        assertFalse(look.removing());
+    }
+
+    private Look.Choice named(String name) { return look.skins().stream().filter(each -> name.equals(each.name())).findFirst().orElseThrow(); }
+
+    @Test void theIncludedSkinsComeAfterTheOnesWornBefore() throws IOException {
+        included();
+        open();
+        assertEquals(List.of("null", "Steve", "Alex", "Green", "Red"), names(look));
+        assertEquals(List.of(false, false, true, true, false), look.skins().stream().map(each -> each.skin().slim).toList(), "the arms come from the list, not from the picture");
+    }
+
+    @Test void aPackageFromBeforeHasNone() {
+        open();
+        assertEquals(1, own());
+        assertFalse(names(look).contains("Green"));
+    }
+
+    @Test void aRemovedSkinIsGoneAtOnceAndStaysAway() throws Exception {
+        included();
+        open();
+        SkinImage worn = look.state().skin();
+        look.remove(named("Red"));
+        look.remove(named("Steve"));
+        look.remove(look.skins().get(0));
+        assertEquals(List.of("Alex", "Green"), names(look), "without waiting for the disk");
+        gone(look);
+        assertEquals(List.of("Alex", "Green"), names(look));
+        assertTrue(look.state().skin().same(worn), "what is worn stays on");
+        assertEquals(0, fake.changes());
+        assertEquals(List.of("Alex", "Green"), names(again()), "also the one the account wears, after a restart");
+        // An update with another picture under the same name.
+        Files.write(folder.resolve("branding/skins/bb.png"), FakeMinecraft.png(FakeMinecraft.skin(0xBB3333, 2, false)));
+        assertEquals(List.of("Alex", "Green"), names(again()));
+    }
+
+    @Test void theOtherProgramSeesItWithoutAskingMinecraft() throws Exception {
+        included();
+        open();
+        Look launcher = again();
+        int asked = fake.seen.size();
+        launcher.remove(launcher.skins().get(1));
+        gone(launcher);
+        clock.addAndGet(Look.LOOK_AGAIN);
+        look.open();
+        for (int i = 0; i < 600 && names(look).contains("Steve"); i++) Thread.sleep(5);
+        assertEquals(names(launcher), names(look));
+        assertEquals(asked, fake.seen.size());
+    }
+
+    @Test void wearingAnIncludedSkinMakesNoSecondTile() throws Exception {
+        included();
+        open();
+        look.remove(look.skins().get(0));
+        gone(look);
+        look.wear(named("Green").skin());
+        settled();
+        assertEquals(List.of("Steve", "Alex", "Green", "Red"), names(look));
+        assertEquals(List.of("Steve", "Alex", "Green", "Red"), names(again()));
+        // With other arms it is one of the player's own.
+        clock.addAndGet(Look.BETWEEN_CHANGES);
+        look.wear(named("Green").skin().withArms(false));
+        settled();
+        assertEquals(List.of("null", "Steve", "Alex", "Green", "Red"), names(look));
+    }
+
+    @Test void aRemovedSkinThatIsChosenAgainIsBack() throws Exception {
+        included();
+        open();
+        SkinImage red = named("Red").skin(), mine = skin(0x445566, false);
+        look.remove(named("Red"));
+        gone(look);
+        look.wear(red);
+        settled();
+        assertTrue(names(look).contains("Red"));
+        clock.addAndGet(Look.BETWEEN_CHANGES);
+        look.wear(mine);
+        settled();
+        look.remove(look.skins().get(0));
+        gone(look);
+        assertTrue(look.skins().stream().noneMatch(each -> each.skin().same(mine)));
+        clock.addAndGet(Look.BETWEEN_CHANGES);
+        look.wear(red);
+        settled();
+        clock.addAndGet(Look.BETWEEN_CHANGES);
+        look.wear(mine);
+        settled();
+        assertTrue(look.skins().get(0).skin().same(mine));
+    }
+
+    @Test void theSamePictureInAnotherFileIsTheSameSkin() throws IOException {
+        BufferedImage picture = FakeMinecraft.skin(0x3E7BD6, 5, false), packed = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) packed.setRGB(x, y, picture.getRGB(x, y) >>> 24 == 0 ? 0x00123456 : picture.getRGB(x, y));
+        SkinImage one = SkinImage.read(FakeMinecraft.png(picture)), two = SkinImage.read(FakeMinecraft.png(packed));
+        assertFalse(java.util.Arrays.equals(one.png, two.png));
+        assertTrue(one.same(two));
+    }
+
+    @Test void skinsKeptBy1_0AreStillThere() throws IOException {
+        byte[] file = FakeMinecraft.png(FakeMinecraft.skin(0x102030, 5, true));
+        Files.createDirectories(folder.resolve("config/skins"));
+        Path old = folder.resolve("config/skins/" + SkinImage.hash(file) + "-slim.png");
+        Files.write(old, file);
+        RecentSkins recents = new RecentSkins(folder.resolve("config/skins"));
+        assertTrue(recents.all().get(0).slim);
+        recents.remember(recents.all().get(0));
+        assertEquals(1, recents.all().size(), "and not twice under its new name");
+        recents.remove(recents.all().get(0));
+        assertTrue(recents.all().isEmpty() && !Files.exists(old));
     }
 
     @Test void theFrontHasBothArmsWhereTheyBelong() throws IOException {
@@ -142,8 +286,8 @@ class LookTest {
         assertTrue(body.contains("name=\"file\"; filename=\"skin.png\"\r\nContent-Type: image/png\r\n\r\n" + new String(skin.png, StandardCharsets.ISO_8859_1) + "\r\n--" + boundary + "--\r\n"));
         assertTrue(state.skin().same(skin));
         assertTrue(state.done().startsWith("Skin changed."), state.done());
-        assertTrue(state.recent().get(0).same(skin));
-        assertEquals(2, state.recent().size());
+        assertTrue(state.skins().get(0).skin().same(skin));
+        assertEquals(2, own());
         assertEquals(1, changes.size());
         assertTrue(changes.get(0).skinChanged() && !changes.get(0).capeChanged());
     }
@@ -152,12 +296,12 @@ class LookTest {
         open();
         look.wear(look.state().skin().withArms(true));
         assertTrue(settled().profile().slim());
-        assertEquals(1, look.state().recent().size(), "the same skin with other arms is not a second one");
+        assertEquals(1, own(), "the same skin with other arms is not a second one");
         clock.addAndGet(Look.BETWEEN_CHANGES);
         look.wear(SkinImage.DEFAULT);
         assertSame(SkinImage.DEFAULT, settled().skin());
         assertNull(look.state().profile().skinUrl());
-        assertEquals(1, look.state().recent().size(), "and it is still there to go back to");
+        assertEquals(1, own(), "and it is still there to go back to");
         clock.addAndGet(Look.BETWEEN_CHANGES);
         look.wearCape("cape-2");
         assertEquals("cape-2", settled().profile().wornCape());
@@ -218,7 +362,7 @@ class LookTest {
         fake.mode = "400";
         look.wear(skin(0x445566, false));
         assertEquals(Problem.PICTURE, settled().problem());
-        assertEquals(1, look.state().recent().size(), "a refused skin is not kept");
+        assertEquals(1, own(), "a refused skin is not kept");
     }
 
     @Test void rateLimitLocksTheButtonsForAsLongAsAsked() {

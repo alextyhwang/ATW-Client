@@ -62,7 +62,7 @@ private:
     void hearSession();
     void tryOn(const LookSkin& skin);
     void tryCape(const QString& id);
-    void undo();
+    void wornOnly();
     void chooseFile();
     void act();
     void wearNow();
@@ -77,7 +77,6 @@ private:
 
     QLabel* name;
     PlayerView* player;
-    QPushButton* undoButton;
     SegmentSwitch* tabs;        // Skins and Capes
     SegmentSwitch* arms;        // Classic and Slim
     QStackedWidget* lists;

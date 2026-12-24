@@ -99,20 +99,12 @@ SkinPage::SkinPage(Config& config, AccountSession* session, QWidget* parent) : C
         other.slim = index == 1;
         tryOn(other);
     });
-    QPushButton* turn = button(QStringLiteral("Turn"));
-    undoButton = button(QStringLiteral("Undo"));
-    connect(turn, &QPushButton::clicked, player, &PlayerView::turnAround);
-    connect(undoButton, &QPushButton::clicked, this, &SkinPage::undo);
-    QHBoxLayout* views = row();
-    views->addWidget(turn, 1);
-    views->addWidget(undoButton, 1);
     QVBoxLayout* left = new QVBoxLayout(panel);
     left->setContentsMargins(6, 10, 6, 6);
     left->setSpacing(6);
     left->addWidget(name);
     left->addWidget(player, 1);
     left->addWidget(arms);
-    left->addLayout(views);
 
     // Right: one switch and one button, then all the room for the skins or the capes.
     tabs = new SegmentSwitch({QStringLiteral("Skins"), QStringLiteral("Capes")});
@@ -126,15 +118,23 @@ SkinPage::SkinPage(Config& config, AccountSession* session, QWidget* parent) : C
 
     skins = new LookTiles({3, 2, 8, {16, 32}});
     skins->setAccessibleName(QStringLiteral("Skins"));
-    // A new file first, then the skins worn before, then Minecraft's own.
+    // A new file first, then the skins worn before and the included ones.
     connect(skins, &LookTiles::picked, this, [this](int index) {
-        const QVector<LookSkin>& recent = look->state().recent;
+        const QVector<LookSkin>& list = look->state().skins;
         if (index == 0)
             chooseFile();
-        else if (index <= recent.size())
-            tryOn(recent[index - 1]);
-        else
-            tryOn(look->state().stock);
+        else if (index <= list.size())
+            tryOn(list[index - 1]);
+    });
+    connect(skins, &LookTiles::removed, this, [this](int index) {
+        const QVector<LookSkin>& list = look->state().skins;
+        if (index < 1 || index > list.size())
+            return;
+        const LookSkin gone = list[index - 1];
+        if (tryingSkin && skin == gone)
+            tryingSkin = false;
+        look->remove(gone);
+        refresh();
     });
     capes = new LookTiles({3, 3, 8, {10, 16}});
     capes->setAccessibleName(QStringLiteral("Capes"));
@@ -212,7 +212,7 @@ void SkinPage::hideEvent(QHideEvent* event) {
     ConfigurationPage::hideEvent(event);
     if (event->spontaneous())
         return;
-    undo();
+    wornOnly();
     arriving->stop();
     idle->start();
 }
@@ -232,7 +232,7 @@ void SkinPage::rest() {
 void SkinPage::accountChanged() {
     renewed = false;
     look->stop();
-    undo();
+    wornOnly();
     if (isVisible())
         begin();
     else
@@ -323,7 +323,7 @@ void SkinPage::tryCape(const QString& id) {
     refresh();
 }
 
-void SkinPage::undo() {
+void SkinPage::wornOnly() {
     ordered = resend = false;
     tryingSkin = tryingCape = false;
     refresh();
@@ -432,7 +432,7 @@ void SkinPage::refresh() {
 
     const LookSkin shown = tryingSkin ? skin : now.worn.id.isEmpty() ? now.stock : now.worn;
     const QString shownCape = tryingCape ? cape : now.wornCape();
-    const bool trying = tryingSkin || tryingCape, own = !shown.id.isEmpty() && shown.id != now.stock.id;
+    const bool own = !shown.id.isEmpty() && shown.id != now.stock.id;
     const bool calm = live && !now.busy;
 
     name->setText(name->fontMetrics().elidedText(now.name, Qt::ElideRight, kPlayerWidth - 12));
@@ -441,7 +441,6 @@ void SkinPage::refresh() {
         if (each.id == shownCape && !each.picture.isEmpty())
             capePicture = look->picture(each.picture).whole;
     player->setLook(&look->model(), look->picture(shown.picture).whole, shown.slim, capePicture);
-    undoButton->setEnabled(trying);
 
     arms->setCurrent(shown.slim ? 1 : 0);
     arms->setEnabled(calm && own);
@@ -479,19 +478,11 @@ void SkinPage::refresh() {
     file.sign = LookTile::Sign::Plus;
     file.enabled = calm && now.loaded && !choosing;
     tiles << file;
-    for (const LookSkin& each : now.recent) {
+    for (const LookSkin& each : now.skins) {
         const LookPicture picture = look->picture(each.picture);
-        const bool worn = each == now.worn;
-        tiles << tile(worn ? QStringLiteral("Worn") : each.slim ? QStringLiteral("Slim") : QStringLiteral("Classic"),
-                      each.slim ? picture.slim : picture.front, worn, each == shown);
-    }
-    if (!now.stock.id.isEmpty()) {
-        const LookPicture picture = look->picture(now.stock.picture);
-        const bool worn = now.worn.id == now.stock.id;
-        LookTile stock = tile(worn ? QStringLiteral("Worn") : QStringLiteral("Default"), now.stock.slim ? picture.slim : picture.front,
-                              worn, now.loaded && shown.id == now.stock.id);
-        stock.enabled = calm && now.loaded;
-        tiles << stock;
+        const QString label = !each.name.isEmpty() ? each.name : each.worn ? QStringLiteral("Worn") : each.slim ? QStringLiteral("Slim") : QStringLiteral("Classic");
+        tiles << tile(label, each.slim ? picture.slim : picture.front, each.worn, each == shown || (each.worn && !tryingSkin));
+        tiles.last().removable = live;
     }
     skins->setTiles(tiles);
 

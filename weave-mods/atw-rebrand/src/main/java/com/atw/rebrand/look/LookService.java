@@ -8,7 +8,6 @@ import java.awt.image.BufferedImage;
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
@@ -40,12 +39,12 @@ public final class LookService {
     private Look.State told;
     private String last;
 
-    LookService(ProfileApi api, Path recentFolder, PrintStream out) {
+    LookService(ProfileApi api, Path root, PrintStream out) {
         this.out = out;
-        look = new Look(api, () -> account, recentFolder, change -> { });
+        look = new Look(api, () -> account, root, change -> { });
     }
 
-    /** The folder for recent skins, and for tests the address of a server on this computer. */
+    /** The package's folder, and for tests the address of a server on this computer. */
     public static void main(String[] args) throws Exception {
         // Only our own lines may go out there.
         PrintStream out = new PrintStream(System.out, false, StandardCharsets.UTF_8);
@@ -75,7 +74,7 @@ public final class LookService {
             tell();
         }
         // The launcher closed its page; a change that was already sent still gets its answer.
-        for (int i = 0; i < 500 && look.state().busy(); i++) Thread.sleep(50);
+        for (int i = 0; i < 500 && (look.state().busy() || look.removing()); i++) Thread.sleep(50);
     }
 
     private void obey(String line) {
@@ -91,6 +90,10 @@ public final class LookService {
                 case "wear" -> {
                     SkinImage skin = skins.get(order.get("skin").getAsString());
                     if (skin != null) look.wear(skin.withArms(order.get("slim").getAsBoolean()));
+                }
+                case "remove" -> {
+                    for (Look.Choice each : look.skins())
+                        if (each.skin().id.equals(order.get("skin").getAsString()) && each.skin().slim == order.get("slim").getAsBoolean()) look.remove(each);
                 }
                 case "cape" -> look.wearCape(order.get("cape").isJsonNull() ? null : order.get("cape").getAsString());
                 default -> { }
@@ -122,9 +125,15 @@ public final class LookService {
         state.add("worn", now.skin() == null ? JsonNull.INSTANCE : skin(now.skin()));
         state.add("opened", now.opened() == null ? JsonNull.INSTANCE : skin(now.opened()));
         state.add("stock", skin(SkinImage.DEFAULT));
-        JsonArray recent = new JsonArray(), capes = new JsonArray();
-        for (SkinImage each : now.recent()) recent.add(skin(each));
-        state.add("recent", recent);
+        JsonArray list = new JsonArray(), capes = new JsonArray();
+        SkinImage worn = now.skin() == SkinImage.DEFAULT ? stock() : now.skin();
+        for (Look.Choice each : look.skins()) {
+            JsonObject entry = skin(each.skin());
+            if (each.name() != null) entry.addProperty("name", each.name());
+            entry.addProperty("worn", each.skin().same(worn));
+            list.add(entry);
+        }
+        state.add("skins", list);
         if (profile != null) for (Profile.Cape each : profile.capes()) {
             JsonObject cape = new JsonObject();
             cape.addProperty("id", each.id());
@@ -158,21 +167,8 @@ public final class LookService {
         return out;
     }
 
-    private SkinImage steve, alex;
-
-    /** Minecraft's own skin for this account, from the game's files on the class path. Null without them. */
-    private SkinImage stock() {
-        boolean slim = slim(account.id);
-        SkinImage known = slim ? alex : steve;
-        if (known != null) return known;
-        try (InputStream in = LookService.class.getResourceAsStream("/assets/minecraft/textures/entity/" + (slim ? "alex" : "steve") + ".png")) {
-            if (in == null) return null;
-            known = SkinImage.read(in.readAllBytes()).withArms(slim);
-        } catch (IOException unreadable) { return null; }
-        if (slim) alex = known;
-        else steve = known;
-        return known;
-    }
+    /** Minecraft's own skin for this account. */
+    private SkinImage stock() { return look.own(slim(account.id)); }
 
     /** The game's rule for players without a skin of their own. */
     static boolean slim(String id) {

@@ -1,7 +1,7 @@
 //
 // The Skin tab's connection to the game's skin engine: LookService in ATW Rebrand's jar,
 // run by the package's own Java while the tab is open. It loads and changes skins and
-// capes, keeps the recent ones, words every message and sends the player's shape; this
+// capes, keeps the list of skins, words every message and sends the player's shape; this
 // class only starts it and unpacks what it says.
 //
 
@@ -20,6 +20,9 @@ struct LookSkin {
     QString id;                 // empty when there is none
     QString picture;            // key for LookClient::picture()
     bool slim = false;
+    // In the list only.
+    QString name;               // of the included ones
+    bool worn = false;
 
     bool operator==(const LookSkin& other) const { return id == other.id && slim == other.slim; }
     bool operator!=(const LookSkin& other) const { return !(*this == other); }
@@ -40,7 +43,7 @@ struct LookState {
     bool again = false;         // trying again makes sense now
     bool result = false;        // text, if any, is what the last change or file did
     LookSkin worn, opened, stock;
-    QVector<LookSkin> recent;
+    QVector<LookSkin> skins;    // to pick from: worn before, then included
     QVector<LookCape> capes;
 
     QString wornCape() const;
@@ -79,6 +82,8 @@ public:
     void again();
     void openFile(const QString& path);
     void wear(const LookSkin& skin);
+    // Takes it out of the list, not off the player.
+    void remove(const LookSkin& skin);
     void wearCape(const QString& id);   // empty takes the cape off
 
     const LookState& state() const { return now; }

@@ -1,5 +1,6 @@
 #include "looktiles.h"
 
+#include <QCursor>
 #include <QFocusEvent>
 #include <QHelpEvent>
 #include <QKeyEvent>
@@ -20,11 +21,12 @@
 using namespace AtwTheme;
 
 namespace {
-constexpr int kType = 16;
+constexpr int kType = 16, kSmallType = 10;
 constexpr int kName = 25;           // the line at the bottom
 constexpr int kSign = 26;
+constexpr int kRemove = 22, kRemoveGap = 5, kCross = 10;
 // The game's colors for the same tiles, see LookPage.
-constexpr QRgb kEmpty = 0x2A2A2C, kCard = 0x343435, kHot = 0x3C3C3E, kShown = 0x4D4D54, kLooking = 0x8E8F99;
+constexpr QRgb kEmpty = 0x2A2A2C, kCard = 0x343435, kHot = 0x3C3C3E, kShown = 0x4D4D54, kLooking = 0x8E8F99, kPanel = 0x1B1B1E;
 
 // The game's 14 x 14 check, see Icon.CHECK.
 void drawCheck(QPainter& painter, const QPointF& topLeft, qreal cell) {
@@ -57,8 +59,9 @@ void LookTiles::setTiles(const QVector<LookTile>& next) {
     tiles = next;
     current = qBound(0, current, qMax(0, int(tiles.size()) - 1));
     if (resized) {
-        hot = -1;
         setFixedHeight(sizeHint().height());
+        // Another tile may be under the pointer now.
+        point(underMouse() ? mapFromGlobal(QCursor::pos()) : QPoint(-1, -1));
     }
     update();
 }
@@ -87,13 +90,25 @@ QRect LookTiles::tileRect(int index) const {
 
 int LookTiles::tileAt(const QPoint& position) const {
     for (int i = 0; i < tiles.size(); ++i)
-        if (tiles[i].enabled && tileRect(i).contains(position))
+        if ((tiles[i].enabled || tiles[i].removable) && tileRect(i).contains(position))
             return i;
     return -1;
 }
 
+QRect LookTiles::removeRect(int index) const {
+    const QRect tile = tileRect(index);
+    return {tile.right() + 1 - kRemove - kRemoveGap, tile.top() + kRemoveGap, kRemove, kRemove};
+}
+
+int LookTiles::labelSize(int index, int room) const {
+    int size = kType;
+    while (size > kSmallType && QFontMetrics(AtwTheme::font(size)).horizontalAdvance(tiles[index].name) > room)
+        --size;
+    return size;
+}
+
 QString LookTiles::label(int index, int room) const {
-    const QFontMetrics metrics(AtwTheme::font(kType));
+    const QFontMetrics metrics(AtwTheme::font(labelSize(index, room)));
     QString text = tiles[index].name;
     if (metrics.horizontalAdvance(text) <= room)
         return text;
@@ -105,9 +120,9 @@ QString LookTiles::label(int index, int room) const {
 
 void LookTiles::paintEvent(QPaintEvent* event) {
     QPainter painter(this);
-    painter.setFont(AtwTheme::font(kType));
-    const QFontMetrics metrics(painter.font());
-    auto centered = [&](const QString& text, const QRect& area, const QColor& color) {
+    auto centered = [&](const QString& text, int size, const QRect& area, const QColor& color) {
+        painter.setFont(AtwTheme::font(size));
+        const QFontMetrics metrics(painter.font());
         const int x = area.left() + (area.width() - metrics.horizontalAdvance(text)) / 2, y = area.top() + (area.height() + metrics.ascent()) / 2;
         painter.setPen(QColor(0, 0, 0, 90));
         painter.drawText(x, y + 2, text);
@@ -119,7 +134,7 @@ void LookTiles::paintEvent(QPaintEvent* event) {
         const QRect r = tileRect(i);
         if (!r.intersects(event->rect()))
             continue;
-        const bool over = i == hot;
+        const bool over = i == hot && tile.enabled, removing = tile.removable && (i == hot || (keyboard && i == current && hasFocus()));
         painter.fillRect(r, QColor(tile.shown ? kShown : over ? kHot : kCard));
         if (tile.worn) {
             QColor glow = tint(Color::Accent);
@@ -146,8 +161,14 @@ void LookTiles::paintEvent(QPaintEvent* event) {
             painter.fillRect(QRect(x - kSign / 2, y - 3, kSign, 6), ink);
             painter.fillRect(QRect(x - 3, y - kSign / 2, 6, kSign), ink);
         }
-        centered(label(i, r.width() - 8), QRect(r.left(), r.bottom() + 1 - kName, r.width(), kName - 4), ink);
-        if (tile.worn) {
+        centered(label(i, r.width() - 8), labelSize(i, r.width() - 8), QRect(r.left(), r.bottom() + 1 - kName, r.width(), kName - 4), ink);
+        if (removing) {
+            const QRect button = removeRect(i);
+            const bool aim = i == hot && onRemove;
+            painter.fillRect(button, QColor(aim ? QRgb(Color::Danger) : kPanel));
+            paintGlyph(painter, Glyph::CloseCross, QRectF(button).adjusted((kRemove - kCross) / 2., (kRemove - kCross) / 2., (kCross - kRemove) / 2., (kCross - kRemove) / 2.),
+                       QColor(aim ? QRgb(0xFFFFFF) : QRgb(Color::Value)));
+        } else if (tile.worn) {
             // The check sits in the corner of the outline.
             const QRect corner(r.right() + 1 - 21, r.top(), 21, 19);
             painter.fillRect(corner, tint(Color::Glow));
@@ -165,7 +186,7 @@ bool LookTiles::event(QEvent* event) {
     if (event->type() == QEvent::ToolTip) {
         const QPoint at = static_cast<QHelpEvent*>(event)->pos();
         const int index = tileAt(at);
-        if (index >= 0 && label(index, tileRect(index).width() - 8) != tiles[index].name)
+        if (index >= 0 && !onRemove && label(index, tileRect(index).width() - 8) != tiles[index].name)
             QToolTip::showText(mapToGlobal(at), tiles[index].name, this);
         else
             QToolTip::hideText();
@@ -174,29 +195,41 @@ bool LookTiles::event(QEvent* event) {
     return QWidget::event(event);
 }
 
-void LookTiles::setHot(int index) {
-    if (hot == index)
+void LookTiles::point(const QPoint& position) {
+    const int index = tileAt(position);
+    const bool small = index >= 0 && tiles[index].removable && removeRect(index).contains(position);
+    if (hot == index && onRemove == small)
         return;
     hot = index;
-    setCursor(hot >= 0 ? Qt::PointingHandCursor : Qt::ArrowCursor);
+    onRemove = small;
+    setCursor(small || (hot >= 0 && tiles[hot].enabled) ? Qt::PointingHandCursor : Qt::ArrowCursor);
     update();
 }
 
+void LookTiles::drop(int index) {
+    if (index >= 0 && index < tiles.size() && tiles[index].removable)
+        emit removed(index);
+}
+
 void LookTiles::mouseMoveEvent(QMouseEvent* event) {
-    setHot(tileAt(event->position().toPoint()));
+    point(event->position().toPoint());
 }
 
 void LookTiles::leaveEvent(QEvent*) {
-    setHot(-1);
+    point({-1, -1});
 }
 
 void LookTiles::mousePressEvent(QMouseEvent* event) {
     const int index = tileAt(event->position().toPoint());
     if (event->button() != Qt::LeftButton || index < 0)
         return;
+    point(event->position().toPoint());
     current = index;
     keyboard = false;
-    emit picked(index);
+    if (onRemove)
+        drop(index);
+    else if (tiles[index].enabled)
+        emit picked(index);
 }
 
 void LookTiles::focusInEvent(QFocusEvent* event) {
@@ -217,6 +250,14 @@ void LookTiles::keyPressEvent(QKeyEvent* event) {
     case Qt::Key_Space:
         if (current < tiles.size() && tiles[current].enabled)
             emit picked(current);
+        return;
+    case Qt::Key_Delete:
+#ifdef Q_OS_MACOS
+    case Qt::Key_Backspace:     // called Delete there
+#endif
+        // Holding the key takes out one.
+        if (!event->isAutoRepeat())
+            drop(current);
         return;
     default:
         return QWidget::keyPressEvent(event);
