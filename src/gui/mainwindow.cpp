@@ -23,7 +23,6 @@
 #include <QStackedWidget>
 #include <QStyle>
 #include <QVBoxLayout>
-#include <QVariantAnimation>
 
 #include "pages/configurationpage.h"
 #include "pages/gamepage.h"
@@ -46,6 +45,7 @@
 #include "widgets/customtabbar.h"
 #include "widgets/customtitlebar.h"
 #include "widgets/launchbutton.h"
+#include "widgets/passage.h"
 #include "widgets/setupview.h"
 #include "widgets/windowframe.h"
 #include "util/fs.h"
@@ -64,38 +64,6 @@
 using namespace AtwTheme;
 
 namespace {
-// A picture of what was there, going down and away.
-class Sinking : public QWidget {
-public:
-    Sinking(QWidget* over, const QPixmap& picture) : QWidget(over), picture(picture) {
-        setAttribute(Qt::WA_TransparentForMouseEvents);
-        setGeometry(over->rect());
-        QEasingCurve curve(QEasingCurve::BezierSpline);
-        curve.addCubicBezierSegment({0.77, 0}, {0.175, 1}, {1, 1});     // as in the launch animation, for things that move
-        change.setEasingCurve(curve);
-        change.setDuration(420);
-        change.setStartValue(0.0);
-        change.setEndValue(1.0);
-        connect(&change, &QVariantAnimation::valueChanged, this, QOverload<>::of(&QWidget::update));
-        connect(&change, &QVariantAnimation::finished, this, &QObject::deleteLater);
-        show();
-        raise();
-        change.start();
-    }
-
-protected:
-    void paintEvent(QPaintEvent*) override {
-        QPainter painter(this);
-        const qreal gone = change.currentValue().toReal();
-        painter.setOpacity(1 - gone);
-        painter.drawPixmap(QPointF(0, 70 * gone), picture);
-    }
-
-private:
-    QPixmap picture;
-    QVariantAnimation change;
-};
-
 QScrollArea* wrapPage(QWidget* page) {
     // Pages scroll only when the window is shorter than the Figma frame.
     QScrollArea* scroll = new QScrollArea();
@@ -512,7 +480,11 @@ void MainWindow::showSetup(bool onlyImport) {
 void MainWindow::leaveSetup() {
     if (!setup || screens->currentWidget() != setup)
         return;
-    const QPixmap before = isVisible() && !LaunchShow::reducedMotion() ? screens->grab() : QPixmap();
+    // With the account and the logs, which come back above it.
+    if (!handover)
+        handover = new Passage(frame, Passage::Ground::Anything);
+    const QRect column = setup->column();
+    handover->before((titleBar->geometry() | screens->geometry()) & QRect(screens->x() + column.x(), 0, column.width(), frame->height()));
     titleBar->showAccount(true);
     titleBar->logs()->show();
     screens->setCurrentIndex(0);
@@ -520,9 +492,8 @@ void MainWindow::leaveSetup() {
     for (ConfigurationPage* page : pages)
         page->load();
     tellVersion();
-    if (!before.isNull())
-        new Sinking(screens, before);
     launchButton->setFocus(Qt::OtherFocusReason);
+    handover->go(Passage::Way::Sink);
     setupSettled();
 }
 

@@ -242,6 +242,10 @@ set(ATW_AUTH_UI_SOURCES
         src/gui/widgets/windowframe.h
         src/gui/widgets/hover.cpp
         src/gui/widgets/hover.h
+        src/gui/widgets/passage.cpp
+        src/gui/widgets/passage.h
+        src/gui/style/motion.cpp
+        src/gui/style/motion.h
         src/auth/signinpanel.cpp
         src/auth/signinpanel.h
         src/gui/widgets/setupheader.cpp

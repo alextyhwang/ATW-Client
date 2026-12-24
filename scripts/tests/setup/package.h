@@ -1,0 +1,63 @@
+// An empty package of its own around a test of the launcher's window: a made-up catalog, no account, no sounds, a made-up home.
+#pragma once
+
+#include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+
+#include "core/packs/packscanner.h"
+
+namespace Package {
+
+inline QString path(const QString& name) { return QCoreApplication::applicationDirPath() + '/' + name; }
+
+inline void put(const QString& name, const QByteArray& text) {
+    QDir().mkpath(QFileInfo(path(name)).path());
+    QFile file(path(name));
+    if (!file.open(QIODevice::WriteOnly) || file.write(text) != text.size())
+        qFatal("cannot write the test's files");
+}
+
+inline QJsonObject version(const QString& id, int packFormat, const QStringList& speed) {
+    QJsonArray mods;
+    for (const QString& mod : speed)
+        mods.append(QJsonObject{{"id", mod}, {"name", mod}, {"file", mod + ".jar"}, {"url", "https://cdn.modrinth.com/data/made/up/" + mod + ".jar"},
+                                {"sha512", QString(128, 'a')}, {"size", 1000}});
+    return {{"id", id}, {"java", "runtime/java-21"}, {"assetIndex", "1"}, {"natives", "natives"}, {"ui", "1"}, {"registry", ""}, {"mainClass", "Main"}, {"jvm", QJsonArray()},
+            {"classPath", QJsonArray{"a.jar"}}, {"externalFiles", QJsonArray()}, {"mods", QJsonArray{"ATW-" + id + ".jar"}}, {"packFormat", packFormat}, {"pin", id}, {"speed", mods}};
+}
+
+// As it is before the first start.
+inline void clean() {
+    for (const char* folder : {"config", "data", "home"})
+        QDir(path(folder)).removeRecursively();
+    put("config/theme.json", "{\"sounds\": false}");
+    QDir().mkpath(path("home"));
+}
+
+// Somebody who played Minecraft before.
+inline void minecraft() {
+    const QString folder = PackPlaces::home().minecraft.mid(path(QString()).size());
+    put(folder + "/options.txt", "version:4189\nfov:0.25\nresourcePacks:[\"vanilla\"]\nkey_key.forward:key.keyboard.w\n");
+    put(folder + "/launcher_profiles.json", "{\"profiles\": {}}");
+}
+
+// Before the first look at the catalog.
+inline void make() {
+    const QStringList speed{"sodium", "lithium", "immediatelyfast", "entityculling", "ferritecore", "modernfix", "iris", "continuity", "entity_texture_features"};
+    QJsonArray versions;
+    const QList<QPair<QString, int>> all{{"26.4.1", 90}, {"26.3", 85}, {"26.2", 84}, {"26.1.2", 80}, {"1.21.11", 75}, {"1.20.6", 32}, {"1.19.4", 13}, {"1.18.2", 8}, {"1.17.1", 7}, {"1.16.5", 6}};
+    for (const auto& each : all)
+        versions.append(version(each.first, each.second, speed));
+    put("versions/catalog.json", QJsonDocument(QJsonObject{{"classic", QJsonObject{{"pin", "made up"}}}, {"versions", versions}}).toJson());
+    clean();
+    qputenv("ATW_TEST_HOME", path("home").toLocal8Bit());
+    // What still asks for the folders of the person themselves.
+    for (const char* name : {"USERPROFILE", "HOME", "APPDATA", "LOCALAPPDATA"})
+        qputenv(name, path("home").toLocal8Bit());
+}
+
+} // namespace Package

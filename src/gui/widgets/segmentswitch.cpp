@@ -5,10 +5,8 @@
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPainter>
-#include <QVariantAnimation>
 
 #include "gui/style/atwtheme.h"
-#include "launch/launchshow.h"
 
 using namespace AtwTheme;
 
@@ -17,22 +15,14 @@ constexpr int kType = 16;
 constexpr int kHeight = 30;
 constexpr int kInset = 3;
 constexpr int kEdge = 3;
-constexpr int kSlideMs = 150;
 }
 
 SegmentSwitch::SegmentSwitch(const QStringList& names, QWidget* parent)
-    : QWidget(parent), names(names), still(LaunchShow::reducedMotion()) {
+    : QWidget(parent), names(names), slide([this]() { update(); }) {
     setMouseTracking(true);
     setFocusPolicy(Qt::TabFocus);
     setCursor(Qt::PointingHandCursor);
     setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
-    slide = new QVariantAnimation(this);
-    slide->setDuration(kSlideMs);
-    slide->setEasingCurve(QEasingCurve::OutCubic);
-    connect(slide, &QVariantAnimation::valueChanged, this, [this](const QVariant& value) {
-        at = value.toReal();
-        update();
-    });
 }
 
 QSize SegmentSwitch::sizeHint() const {
@@ -51,16 +41,10 @@ void SegmentSwitch::setCurrent(int index) {
     if (index == chosen || index < 0 || index >= names.size())
         return;
     chosen = index;
-    slide->stop();
-    if (still || !isVisible()) {
-        at = index;
-        update();
-        return;
-    }
-    // From wherever it is, so a quick second click turns it around smoothly.
-    slide->setStartValue(at);
-    slide->setEndValue(qreal(index));
-    slide->start();
+    if (isVisible())
+        slide.to(index, Motion::kShort);
+    else
+        slide.set(index);
 }
 
 void SegmentSwitch::pick(int index) {
@@ -78,7 +62,7 @@ void SegmentSwitch::paintEvent(QPaintEvent*) {
     painter.fillRect(QRect(0, height() - 1, width(), 1), QColor(0x323236));
     const qreal part = partWidth(), faceHeight = height() - 2 * kInset - kEdge;
     const bool on = isEnabled();
-    paintSurface(painter, QRectF(qRound(kInset + part * at), kInset, qRound(part), faceHeight), on ? selectedTabSurface() : tabSurface(), kEdge);
+    paintSurface(painter, QRectF(qRound(kInset + part * slide.now()), kInset, qRound(part), faceHeight), on ? selectedTabSurface() : tabSurface(), kEdge);
     for (int i = 0; i < names.size(); ++i) {
         const QPointF baseline(kInset + part * i + (part - metrics.horizontalAdvance(names[i])) / 2,
                                kInset + (faceHeight + metrics.ascent()) / 2);

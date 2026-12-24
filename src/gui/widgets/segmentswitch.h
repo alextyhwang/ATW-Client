@@ -9,7 +9,7 @@
 #include <QStringList>
 #include <QWidget>
 
-class QVariantAnimation;
+#include "gui/style/motion.h"
 
 class SegmentSwitch : public QWidget {
     Q_OBJECT
@@ -41,9 +41,8 @@ private:
 
     QStringList names;
     int chosen = 0, hot = -1;
-    qreal at = 0;
-    bool still, keyboard = false;
-    QVariantAnimation* slide;
+    bool keyboard = false;
+    Motion slide;       // where the raised part is, in parts
 };
 
 #endif // ATW_SEGMENTSWITCH_H

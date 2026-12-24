@@ -31,6 +31,7 @@ class CustomTabBar;
 class CustomTitleBar;
 class LaunchButton;
 class LaunchShow;
+class Passage;
 class SetupView;
 class VersionPanel;
 class VersionStore;
@@ -113,6 +114,7 @@ private:
     QTimer* handoffTimer = nullptr;
     LaunchShow* launchShow = nullptr;
     SetupView* setup = nullptr;      // also while it finishes something behind the launcher
+    Passage* handover = nullptr;     // from the setup to the launcher
     bool startsWhenSettled = false;  // LAUNCH was pressed before that
     bool showPending = false;        // waiting for a sign-in window to be answered
     QString doing;                   // the last words from atw-launch

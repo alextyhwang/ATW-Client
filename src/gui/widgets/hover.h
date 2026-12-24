@@ -7,7 +7,8 @@
 
 #include <QObject>
 #include <QRectF>
-#include <QVariantAnimation>
+
+#include "gui/style/motion.h"
 
 class QPainter;
 class QWidget;
@@ -23,16 +24,15 @@ public:
     void grow(QPainter& painter, const QRectF& face, qreal room) const;
     // The rectangle as it is then.
     QRectF grown(const QRectF& face, qreal room) const;
+    qreal scale(const QRectF& face, qreal room) const;
+    bool moving() const { return change.moving(); }
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
-    qreal scale(const QRectF& face, qreal room) const;
-
     QWidget* widget;
-    QVariantAnimation change;
-    qreal now = 0;      // 0 away, 1 under the pointer
+    Motion change;      // 0 away, 1 under the pointer
 };
 
 #endif // ATW_GUI_HOVER_H

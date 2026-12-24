@@ -14,12 +14,11 @@
 #include "gui/widgets/pixeltoggle.h"
 #include "gui/widgets/versionpanel.h"
 #include "gui/widgets/windowframe.h"
-#include "launch/launchshow.h"
 
 using namespace AtwTheme;
 
 namespace {
-constexpr int kBarHeight = 28, kBarBelow = 12;
+constexpr int kBarHeight = 28, kBarBelow = 12, kLogo = 72;
 
 void shadowed(QPainter& painter, const QPointF& at, const QString& words, const QColor& color) {
     painter.setPen(QColor(0, 0, 0, 90));
@@ -45,13 +44,16 @@ const char* const kChest[] = {"............", ".wwwwwwwwww.", "wbbbbbbbbbbw", "w
 
 // ---- Steps ----
 
-StepBlocks::StepBlocks(QWidget* parent) : QWidget(parent) {
+StepBlocks::StepBlocks(QWidget* parent) : QWidget(parent), filled([this]() { update(); }) {
+    setAttribute(Qt::WA_OpaquePaintEvent);
     setFixedHeight(6);
 }
 
 void StepBlocks::setStep(int now, int all) {
     step = now;
     steps = all;
+    // One step is one block; a click on Back halfway turns it around.
+    filled.to(step + 1, Motion::kShort);
     setFixedWidth(steps * 26 + (steps - 1) * 5);
     setAccessibleName(QStringLiteral("Step %1 of %2").arg(step + 1).arg(steps));
     update();
@@ -59,8 +61,21 @@ void StepBlocks::setStep(int now, int all) {
 
 void StepBlocks::paintEvent(QPaintEvent*) {
     QPainter painter(this);
-    for (int i = 0; i < steps; ++i)
-        painter.fillRect(QRect(i * 31, 0, 26, 6), i <= step ? QColor(accent().middle) : QColor(0x46, 0x46, 0x4B));
+    painter.fillRect(rect(), QColor(Color::Frame));
+    for (int i = 0; i < steps; ++i) {
+        const qreal part = qBound<qreal>(0, filled.now() - i, 1);
+        painter.fillRect(QRect(i * 31, 0, 26, 6), QColor(0x46, 0x46, 0x4B));
+        painter.fillRect(QRectF(i * 31, 0, 26 * part, 6), QColor(accent().middle));
+    }
+}
+
+CardSurface::CardSurface(QWidget* parent) : QWidget(parent) {
+    setAttribute(Qt::WA_OpaquePaintEvent);
+}
+
+void CardSurface::paintEvent(QPaintEvent* event) {
+    QPainter painter(this);
+    painter.fillRect(event->rect(), QColor(Color::Frame));
 }
 
 // ---- What was found ----
@@ -70,13 +85,17 @@ ProgramLogo::ProgramLogo(FoundGames::Kind kind, const QString& name, const QImag
     setFixedSize(116, 112);
 }
 
-void ProgramLogo::paintEvent(QPaintEvent*) {
-    QPainter painter(this);
-    constexpr int size = 72;
-    const QRectF place((width() - size) / 2, 0, size, size);
+QRect ProgramLogo::pictureRect() const { return {(width() - kLogo) / 2, 0, kLogo, kLogo}; }
+
+QPixmap ProgramLogo::picture() const {
+    const qreal dpr = devicePixelRatioF();
+    QPixmap result(QSize(kLogo, kLogo) * dpr);
+    result.setDevicePixelRatio(dpr);
+    result.fill(Qt::transparent);
+    QPainter painter(&result);
+    const QRectF place(0, 0, kLogo, kLogo);
     if (!logo.isNull()) {
-        const qreal dpr = devicePixelRatioF();
-        QImage scaled = logo.scaled(QSize(size, size) * dpr, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        QImage scaled = logo.scaled(QSize(kLogo, kLogo) * dpr, Qt::KeepAspectRatio, Qt::SmoothTransformation);
         scaled.setDevicePixelRatio(dpr);
         painter.drawImage(QPointF(place.center().x() - scaled.width() / dpr / 2, place.center().y() - scaled.height() / dpr / 2), scaled);
     } else if (kind == FoundGames::Kind::Minecraft) {
@@ -88,10 +107,55 @@ void ProgramLogo::paintEvent(QPaintEvent*) {
     } else {
         cells(painter, kChest, 12, place.topLeft(), 6, {{'w', QColor(0x5E, 0x42, 0x22)}, {'b', QColor(0xA8, 0x77, 0x36)}, {'i', QColor(0xC9, 0xCB, 0xD1)}});
     }
+    return result;
+}
+
+void ProgramLogo::paintEvent(QPaintEvent*) {
+    QPainter painter(this);
+    painter.drawPixmap(pictureRect().topLeft(), picture());
     painter.setFont(AtwTheme::font(18));
     const QFontMetricsF metrics(painter.font());
     const QString words = metrics.elidedText(name, Qt::ElideRight, width());
     shadowed(painter, {qreal(qRound((width() - metrics.horizontalAdvance(words)) / 2)), 100}, words, QColor(Color::ActiveText));
+}
+
+Flight::Flight(QWidget* over, const QVector<ProgramLogo*>& logos, const QRect& target)
+    : QWidget(over), target(target), change([this]() {
+          const QRect now = area();
+          update(painted | now);
+          painted = now;
+      }) {
+    setAttribute(Qt::WA_TransparentForMouseEvents);
+    for (ProgramLogo* logo : logos)
+        all.append({logo->picture(), QRectF(QRect(logo->mapTo(over, logo->pictureRect().topLeft()), logo->pictureRect().size()))});
+    setGeometry(over->rect());
+    painted = area();
+    show();
+    raise();
+    change.to(1, Motion::kLong, Motion::Curve::Linear, [this]() { deleteLater(); });
+}
+
+// Up first and then across, getting smaller on the way.
+QRectF Flight::place(const One& one) const {
+    const qreal t = Motion::easeInOut(change.now()), size = one.from.width() * (1 - 0.55 * t);
+    const QPointF from = one.from.center(), to = target.center();
+    const QPointF at(from.x() + (to.x() - from.x()) * t * t, from.y() + (to.y() - from.y()) * (1 - (1 - t) * (1 - t)));
+    return {at.x() - size / 2, at.y() - size / 2, size, size};
+}
+
+QRect Flight::area() const {
+    QRectF result;
+    for (const One& one : all)
+        result |= place(one);
+    return result.toAlignedRect().adjusted(-1, -1, 1, 1);
+}
+
+void Flight::paintEvent(QPaintEvent*) {
+    QPainter painter(this);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+    painter.setOpacity(qBound<qreal>(0, (1 - change.now()) / 0.35, 1));
+    for (const One& one : all)
+        painter.drawPixmap(place(one), one.picture, QRectF(one.picture.rect()));
 }
 
 ImportRow::ImportRow(const QString& title, bool on, QWidget* parent) : QWidget(parent) {
@@ -138,29 +202,114 @@ void ImportRow::mouseReleaseEvent(QMouseEvent* event) {
 
 // ---- Cards ----
 
-ChoiceCard::ChoiceCard(int faceHeight, QWidget* parent) : QAbstractButton(parent), faceHeight(faceHeight) {
+ChoiceCard::ChoiceCard(int faceHeight, QWidget* parent)
+    : QAbstractButton(parent), faceHeight(faceHeight), chosen([this]() { update(); }), coming([this]() { update(); }) {
     setAttribute(Qt::WA_Hover);
+    setAttribute(Qt::WA_OpaquePaintEvent);
     setCheckable(true);
     setFocusPolicy(Qt::StrongFocus);
     setCursor(Qt::PointingHandCursor);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     setFixedHeight(faceHeight + kEdge + 2 * kRoomAbove);
+    coming.set(1);
+    connect(AccentController::instance(), &AccentController::changed, this, [this]() { renew(); });
 }
 
-QRectF ChoiceCard::paintFace(QPainter& painter, bool lit) {
-    const qreal depth = isDown() ? 2 : 0;
-    const QRectF face(kRoom, kRoomAbove + depth, width() - 2 * kRoom, faceHeight);
-    hover.grow(painter, face, kRoom);
-    paintSurface(painter, face, lit ? selectedTabSurface() : tabSurface(), kEdge - depth);
-    return face;
+void ChoiceCard::renew(bool eased) {
+    // The one that shows stays under the new one until that is there.
+    const bool on = isChecked();
+    if (eased && isVisible() && !Motion::reduced() && !pictures[on][0].isNull()) {
+        last = pictures[on][0];
+        coming.set(0);
+        coming.to(1, Motion::kShort, Motion::Curve::Out, [this]() { last = QPixmap(); });
+    }
+    for (auto& state : pictures)
+        for (QPixmap& each : state)
+            each = QPixmap();
+    update();
 }
 
-void ChoiceCard::paintFocus(QPainter& painter, const QRectF& face) {
-    if (!keyboardFocus || !hasFocus())
-        return;
-    painter.setPen(QPen(QColor(0xE7, 0xED, 0xF9, 170), 2));
-    painter.setBrush(Qt::NoBrush);
-    painter.drawRect(face.adjusted(4, 4, -4, -4));
+const QPixmap& ChoiceCard::picture(bool on, bool large) {
+    const qreal dpr = devicePixelRatioF();
+    if (size != this->QWidget::size() * dpr) {
+        size = this->QWidget::size() * dpr;
+        last = QPixmap();
+        for (auto& state : pictures)
+            for (QPixmap& each : state)
+                each = QPixmap();
+    }
+    QPixmap& picture = pictures[on][large];
+    if (picture.isNull()) {
+        QImage image(size, QImage::Format_RGB32);
+        image.setDevicePixelRatio(dpr);
+        image.fill(QColor(Color::Frame));
+        QPainter painter(&image);
+        const QRectF face(kRoom, kRoomAbove, width() - 2 * kRoom, faceHeight);
+        if (large)
+            hover.grow(painter, face, kRoom);
+        paintSurface(painter, face, on ? selectedTabSurface() : tabSurface(), kEdge);
+        paintContent(painter, face, on);
+        paintCheck(painter, face, on);
+        painter.end();
+        picture = QPixmap::fromImage(image);
+        picture.setDevicePixelRatio(dpr);
+    }
+    return picture;
+}
+
+void ChoiceCard::paintEvent(QPaintEvent*) {
+    QPainter painter(this);
+    const QRectF face(kRoom, kRoomAbove, width() - 2 * kRoom, faceHeight);
+    // Pressed it goes down into its edge.
+    const int depth = isDown() ? 2 : 0;
+    if (depth) {
+        painter.fillRect(rect(), QColor(Color::Frame));
+        painter.setClipRect(QRect(0, 0, width(), height() - kRoomAbove));
+        painter.translate(0, depth);
+    }
+    // At rest there is a sharp picture for both sizes; between them the small one is stretched, by a few pixels.
+    const bool large = !hover.moving() && hover.scale(face, kRoom) > 1;
+    if (hover.moving()) {
+        painter.fillRect(rect(), QColor(Color::Frame));
+        hover.grow(painter, face, kRoom);
+    }
+    const qreal on = chosen.now(), there = coming.now();
+    if (there < 1 && !last.isNull()) {
+        painter.drawPixmap(0, 0, last);
+        painter.setOpacity(there);
+    }
+    if (on < 1)
+        painter.drawPixmap(0, 0, picture(false, large));
+    if (on > 0) {
+        painter.setOpacity(on < 1 ? on : there);
+        painter.drawPixmap(0, 0, picture(true, large));
+    }
+    painter.setOpacity(1);
+    if (keyboardFocus && hasFocus()) {
+        painter.setPen(QPen(QColor(0xE7, 0xED, 0xF9, 170), 2));
+        painter.setBrush(Qt::NoBrush);
+        painter.drawRect(face.adjusted(4, 4, -4, -4));
+    }
+}
+
+void ChoiceCard::checkStateSet() {
+    // From the program it is so at once, from the player it moves.
+    QAbstractButton::checkStateSet();
+    chosen.set(isChecked() ? 1 : 0);
+    update();
+}
+
+void ChoiceCard::nextCheckState() {
+    const qreal from = chosen.now();
+    QAbstractButton::nextCheckState();
+    chosen.set(from);
+    chosen.to(isChecked() ? 1 : 0, Motion::kQuick);
+}
+
+void ChoiceCard::changeEvent(QEvent* event) {
+    if (event->type() == QEvent::FontChange || event->type() == QEvent::EnabledChange)
+        renew();
+    QAbstractButton::changeEvent(event);
 }
 
 void ChoiceCard::paintCheck(QPainter& painter, const QRectF& face, bool on) {
@@ -196,23 +345,23 @@ VersionCard::VersionCard(const QString& group, QWidget* parent) : ChoiceCard(56,
 }
 
 void VersionCard::setVersion(const QString& version, const QString& text) {
+    if (version == id && text == words)
+        return;
     words = text;
     setAccessibleName(QStringLiteral("Minecraft %1, %2").arg(version, text));
     if (version != id) {
         id = version;
         VersionPanel::readScene(Scenes::file(version, Scenes::Kind::Home), this, [this, version](const QImage& image) {
-            if (version == id)
-                scene = image;
-            update();
+            if (version != id)
+                return;
+            scene = image;
+            renew(true);
         });
     }
-    update();
+    renew();
 }
 
-void VersionCard::paintEvent(QPaintEvent*) {
-    QPainter painter(this);
-    const bool on = isChecked();
-    const QRectF face = paintFace(painter, on);
+void VersionCard::paintContent(QPainter& painter, const QRectF& face, bool on) {
     if (!scene.isNull()) {
         painter.setRenderHint(QPainter::SmoothPixmapTransform);
         WindowFrame::paintScene(painter, scene, face, 0, 0);
@@ -236,8 +385,6 @@ void VersionCard::paintEvent(QPaintEvent*) {
     painter.setFont(AtwTheme::font(16));
     const QFontMetricsF metrics(painter.font());
     shadowed(painter, {face.left() + 68, face.top() + 46}, metrics.elidedText(words, Qt::ElideRight, face.width() - 68 - 44), QColor(0xC4, 0xC6, 0xCE));
-    paintCheck(painter, face, on);
-    paintFocus(painter, face);
 }
 
 PackCard::PackCard(const QString& title, const QString& words, QWidget* parent) : ChoiceCard(58, parent), title(title), words(words) {
@@ -246,18 +393,16 @@ PackCard::PackCard(const QString& title, const QString& words, QWidget* parent) 
 
 void PackCard::setPicture(const QPixmap& now) {
     picture = now;
-    update();
+    renew(true);
 }
 
 void PackCard::setWords(const QString& now) {
     words = now;
-    update();
+    renew();
 }
 
-void PackCard::paintEvent(QPaintEvent*) {
-    QPainter painter(this);
-    const bool on = isChecked();
-    const QRectF face = paintFace(painter, on), frame(face.left() + 6, face.top() + 5, 48, 48);
+void PackCard::paintContent(QPainter& painter, const QRectF& face, bool on) {
+    const QRectF frame(face.left() + 6, face.top() + 5, 48, 48);
     painter.fillRect(frame, QColor(0x18, 0x18, 0x1A));
     if (!picture.isNull()) {
         // Large pictures are drawn smooth, pixel art stays sharp.
@@ -269,80 +414,99 @@ void PackCard::paintEvent(QPaintEvent*) {
     shadowed(painter, {left, face.top() + 26}, QFontMetricsF(painter.font()).elidedText(title, Qt::ElideRight, room), QColor(on ? Color::ActiveText : 0xD2D3D8));
     painter.setFont(AtwTheme::font(16));
     shadowed(painter, {left, face.top() + 46}, QFontMetricsF(painter.font()).elidedText(words, Qt::ElideRight, room), on ? mix(QColor(Color::ActiveText), tint(0x284780), 0.15) : QColor(0x96, 0x96, 0x9C));
-    paintCheck(painter, face, on);
-    paintFocus(painter, face);
+}
+
+PackPlaceholder::PackPlaceholder(QWidget* parent) : QWidget(parent) {
+    setAttribute(Qt::WA_OpaquePaintEvent);
+    setFixedHeight(58 + ChoiceCard::kEdge + 2 * ChoiceCard::kRoomAbove);
+}
+
+void PackPlaceholder::paintEvent(QPaintEvent*) {
+    QPainter painter(this);
+    painter.fillRect(rect(), QColor(Color::Frame));
+    const QRect face(ChoiceCard::kRoom, ChoiceCard::kRoomAbove, width() - 2 * ChoiceCard::kRoom, 58);
+    painter.fillRect(face, QColor(0x2A, 0x2A, 0x2C));
+    for (const QRect& part : {QRect(6, 5, 48, 48), QRect(66, 14, qMin(170, face.width() - 120), 11), QRect(66, 35, qMin(110, face.width() - 120), 9)})
+        painter.fillRect(part.translated(face.topLeft()), QColor(0x32, 0x32, 0x35));
 }
 
 // ---- A download ----
 
-DownloadBar::DownloadBar(QWidget* parent) : QWidget(parent) {
+DownloadBar::DownloadBar(QWidget* parent)
+    : QWidget(parent), glide([this]() {
+          // A download moves by less than a pixel in most frames: then there is nothing to paint.
+          const int now = edge();
+          if (now == painted)
+              return;
+          const qreal dpr = devicePixelRatioF();
+          update(QRectF(qMin(now, painted) / dpr - 3, 0, qAbs(now - painted) / dpr + 6, kBarHeight).toAlignedRect());
+          painted = now;
+      }) {
+    setAttribute(Qt::WA_OpaquePaintEvent);
     setFixedHeight(0);
-    fold.setDuration(220);
-    fold.setEasingCurve(QEasingCurve::OutCubic);
-    connect(&fold, &QVariantAnimation::valueChanged, this, [this](const QVariant& value) { setFixedHeight(value.toInt()); });
-    // The store tells its progress in steps; the picture moves on smoothly.
-    glide.setDuration(350);
-    connect(&glide, &QVariantAnimation::valueChanged, this, [this](const QVariant& value) {
-        shown = value.toReal();
-        update();
-    });
 }
 
-void DownloadBar::open(bool wanted) {
-    if (wanted == wide)
+int DownloadBar::edge() const { return qRound(width() * devicePixelRatioF() * qBound<qreal>(0, glide.now(), 1)); }
+
+void DownloadBar::settle() {
+    setFixedHeight(wanted ? kBarHeight + kBarBelow : 0);
+}
+
+void DownloadBar::rest(const QString& last) {
+    if (!wanted)
         return;
-    wide = wanted;
-    const int height = wide ? kBarHeight + kBarBelow : 0;
-    fold.stop();
-    if (!window()->isVisible() || LaunchShow::reducedMotion())
-        return setFixedHeight(height);
-    fold.setStartValue(this->height());
-    fold.setEndValue(height);
-    fold.start();
-}
-
-void DownloadBar::rest() {
-    open(false);
-}
-
-void DownloadBar::tell(const QString& now, qreal done, const QString& text, const QString& next) {
-    words = text;
-    after = next;
-    setAccessibleName(QStringLiteral("Minecraft %1, %2").arg(now, text));
-    if (now != version) {
-        version = now;
-        glide.stop();
-        shown = done;
-        VersionPanel::readScene(Scenes::file(now, Scenes::Kind::Home), this, [this, now](const QImage& image) {
-            if (now == version)
-                scene = image;
-            update();
-        });
-    } else if (LaunchShow::reducedMotion()) {
-        shown = done;
-    } else if (!qFuzzyCompare(1 + glide.endValue().toReal(), 1 + done)) {
-        glide.stop();
-        glide.setStartValue(shown);
-        glide.setEndValue(done);
-        glide.start();
-    }
-    open(true);
+    wanted = false;
+    words = last;
+    after.clear();
+    glide.follow(1, Motion::kLong);
     update();
 }
 
-void DownloadBar::paintEvent(QPaintEvent*) {
-    QPainter painter(this);
-    const QRectF face(0, 0, width(), kBarHeight);
-    painter.fillRect(face, QColor(0x2E, 0x2E, 0x30));
-    const qreal wide = qRound(face.width() * qBound<qreal>(0, shown, 1));
-    if (!scene.isNull()) {
-        painter.save();
-        painter.setClipRect(QRectF(0, 0, wide, face.height()));
-        painter.setRenderHint(QPainter::SmoothPixmapTransform);
-        WindowFrame::paintScene(painter, scene, face, 0, 0);
-        painter.fillRect(face, QColor(14, 15, 20, 120));
-        painter.restore();
+void DownloadBar::tell(const QString& now, qreal done, const QString& text, const QString& next) {
+    wanted = true;
+    if (text != words || next != after || now != version) {
+        words = text;
+        after = next;
+        setAccessibleName(QStringLiteral("Minecraft %1, %2").arg(now, text));
+        update(0, 0, width(), kBarHeight);
     }
+    if (now != version) {
+        version = now;
+        glide.set(done);
+        VersionPanel::readScene(Scenes::file(now, Scenes::Kind::Home), this, [this, now](const QImage& image) {
+            if (now != version)
+                return;
+            scene = image;
+            cut = QPixmap();
+            update();
+        });
+    } else {
+        // The store tells its progress in steps; the picture moves on smoothly.
+        glide.follow(done, Motion::kLong);
+    }
+}
+
+void DownloadBar::paintEvent(QPaintEvent* event) {
+    QPainter painter(this);
+    const qreal dpr = devicePixelRatioF();
+    const QRectF face(0, 0, width(), kBarHeight);
+    painter.fillRect(event->rect(), QColor(Color::Frame));
+    painter.fillRect(face, QColor(0x2E, 0x2E, 0x30));
+    if (!scene.isNull() && cut.size() != QSizeF(face.size() * dpr).toSize()) {
+        QImage image(QSizeF(face.size() * dpr).toSize(), QImage::Format_RGB32);
+        image.setDevicePixelRatio(dpr);
+        QPainter into(&image);
+        into.setRenderHint(QPainter::SmoothPixmapTransform);
+        WindowFrame::paintScene(into, scene, face, 0, 0);
+        into.fillRect(face, QColor(14, 15, 20, 120));
+        into.end();
+        cut = QPixmap::fromImage(image);
+        cut.setDevicePixelRatio(dpr);
+    }
+    painted = edge();
+    const qreal wide = painted / dpr;
+    if (!cut.isNull())
+        painter.drawPixmap(QRectF(0, 0, wide, kBarHeight), cut, QRectF(0, 0, painted, cut.height()));
     if (wide < face.width())
         painter.fillRect(QRectF(qMax<qreal>(0, wide - 2), 0, 2, face.height()), tint(0x9DBEFF));
     painter.setFont(AtwTheme::font(16));
