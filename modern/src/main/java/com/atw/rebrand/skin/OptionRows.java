@@ -310,6 +310,7 @@ final class OptionRows {
         }
         List<Row> rows = new ArrayList<>();
         List<Option> options = LunarMods.options(key);
+        if (options != null && oneMap(key)) return minimap(options, wanted);
         if (options != null) for (Option option : options) add(rows, option, 0, wanted);
         if (mod != null) for (LunarMods.Mod child : mod.children) {
             List<Option> more = LunarMods.options(child.id);
@@ -321,6 +322,55 @@ final class OptionRows {
             if (!wanted.isEmpty() || UNFOLDED.contains(child.id)) rows.addAll(below);
         }
         return rows;
+    }
+
+    // ---- The minimap, which is Lunar's mod with our map
+
+    static boolean oneMap(String id) { return com.atw.modern.link.LunarMap.ID.equalsIgnoreCase(id) && com.atw.modern.link.LunarMap.linked(); }
+
+    /** The page in order: a heading, a setting of ours by its name, or one of Lunar's by its id with the words 1.8.9 has for it. */
+    private static final String[][] MINIMAP = {{"Map"}, {"Map style"}, {"Caves and rooms"}, {"mapShape", "Shape", "The big map is always round."}, {"rotateWithPlayer", "Turn with me", "Up is always where you look. When off, north stays at the top."},
+            {"Zoom"}, {"Big map zoom"}, {"scale", "Size", "In the HUD editor you can also drag a corner of the map."}, {"Move the map"},
+            {"On the map"}, {"showDistantWaypoints", "Far waypoints", "Waypoints beyond the map stay at its edge and point the way."}, {"compass", "Compass", "The letters N, E, S and W around the map."}, {"compassColor", "Compass color", ""},
+            {"showCoordinates", "Coordinates", "Your position below the map."}, {"showBiome", "Biome", "Where you are, below the map."}, {"showClock", "Time", "The day and the time in this world, below the map."}, {"border", "Border", "The line around the map."}, {"borderColor", "Border color", ""},
+            {"Keys"}, {"Big map"}, {"Pointer on the big map"}, {"Zoom in"}, {"Zoom out"}, {"Reset zoom"}};
+
+    /** Settings of Lunar's that its own drawing needed are left out: nothing would happen. */
+    private static List<Row> minimap(List<Option> options, String wanted) {
+        Map<String, Row> ours = new java.util.HashMap<>();
+        for (Row row : own(ModList.MINIMAP)) ours.put(row.name, row);
+        List<Row> rows = new ArrayList<>();
+        Row heading = null;
+        for (String[] each : MINIMAP) {
+            Row row = ours.get(each[0]);
+            Option option = each.length == 1 ? null : find(options, each[0]);
+            if (row == null && option == null) {
+                if (each.length == 1) heading = heading(each[0], "");
+                continue;
+            }
+            if (option != null) {
+                List<Row> made = new ArrayList<>();
+                add(made, option, 0, "");
+                if (made.isEmpty()) continue;
+                row = made.get(0);
+                row.name = each[1];
+                row.text = each[2];
+            }
+            if (!wanted.isEmpty() && !(row.name + " " + row.text).toLowerCase(Locale.ROOT).contains(wanted)) continue;
+            if (heading != null) rows.add(heading);
+            heading = null;
+            rows.add(row);
+        }
+        return rows;
+    }
+
+    private static Option find(List<Option> options, String id) {
+        for (Option option : options) {
+            if (option.id.equals(id)) return option;
+            Option below = find(option.children, id);
+            if (below != null) return below;
+        }
+        return null;
     }
 
     static Row heading(String name, String fold) {

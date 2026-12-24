@@ -104,7 +104,10 @@ final class ModsPage {
         Card card = new Card() {
             boolean on() { return mod.on(); }
 
-            void turn(boolean on) { mod.turn(on); }
+            void turn(boolean on) {
+                if (OptionRows.oneMap(mod.id)) com.atw.modern.Part.MINIMAP.retry();
+                mod.turn(on);
+            }
 
             void open() { OptionRows.open(this::on, switchable() ? this::turn : null, mod, this.id, note(), about); }
 
@@ -120,7 +123,7 @@ final class ModsPage {
         card.name = mod.name;
         card.group = "More mods";
         card.category = COMBAT.contains(id) ? "Combat" : PLAYERS.contains(id) ? "Players" : WORLD.contains(id) ? "World" : "HUD";
-        card.about = ModAbout.find("lunar", id, "newer");
+        card.about = OptionRows.oneMap(mod.id) ? ModAbout.find("atw", id, "newer").add("", "Modified by ATW Overlay") : ModAbout.find("lunar", id, "newer");
         if (card.about == null) card.about = ModAbout.of(mod.name, mod.text);
         return card;
     }

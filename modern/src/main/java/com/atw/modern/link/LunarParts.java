@@ -26,10 +26,12 @@ final class LunarParts {
     /** Mods held by this one, such as the four kinds of crosshair. Lunar's registry does not list them. */
     final Map<String, Object> inner = new HashMap<>();
     private Object knob;
+    final Object mod;
 
     private record Step(Object thing, int depth) {}
 
     LunarParts(Object mod) {
+        this.mod = mod;
         Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
         Deque<Step> left = new ArrayDeque<>();
         left.add(new Step(mod, 0));
@@ -64,7 +66,7 @@ final class LunarParts {
             }
             if (knob == null && has(type, "setEnabled", boolean.class) && has(type, "isEnabled")) knob = thing;
             if (step.depth >= DEEPEST || !type.getName().startsWith("com.moonsworth.lunar.client.")) continue;
-            for (Field field : fields(type)) try {
+            for (Field field : fields(type)) if (field.getType() != String.class) try {
                 left.add(new Step(field.get(thing), step.depth + 1));
             } catch (IllegalAccessException closed) {
                 // Not needed then.
@@ -72,11 +74,11 @@ final class LunarParts {
         }
     }
 
-    private static Field[] fields(Class<?> type) {
+    static Field[] fields(Class<?> type) {
         return FIELDS.computeIfAbsent(type, t -> {
             java.util.List<Field> out = new java.util.ArrayList<>();
             for (Class<?> c = t; c != null && c != Object.class; c = c.getSuperclass()) for (Field field : c.getDeclaredFields()) {
-                if (Modifier.isStatic(field.getModifiers()) || field.getType().isPrimitive() || field.getType() == String.class) continue;
+                if (Modifier.isStatic(field.getModifiers()) || field.getType().isPrimitive()) continue;
                 try {
                     field.setAccessible(true);
                     out.add(field);
@@ -117,6 +119,31 @@ final class LunarParts {
         return method.invoke(target);
     }
 
+    Object value(String id) {
+        Object setting = settings.get(id);
+        try {
+            return setting == null ? null : call(setting, "get");
+        } catch (ReflectiveOperationException | RuntimeException unusual) {
+            return null;
+        }
+    }
+
+    /** Whether this setting is as Lunar starts with it. */
+    boolean usual(String id) {
+        Object setting = settings.get(id);
+        try {
+            return setting == null || (Boolean) call(setting, "isDefault");
+        } catch (ReflectiveOperationException | RuntimeException unusual) {
+            return true;
+        }
+    }
+
+    /** Whether the player has ever changed one of its settings. */
+    boolean touched() {
+        for (String id : settings.keySet()) if (!usual(id)) return true;
+        return false;
+    }
+
     boolean switchable() {
         return knob != null;
     }
@@ -140,7 +167,7 @@ final class LunarParts {
             Object was = call(setting, "get");
             if (text.startsWith("#") && was instanceof Integer) text = String.valueOf((int) Long.parseLong(text.substring(1), 16));
             Object next = was instanceof Boolean ? (Object) Boolean.valueOf(text) : was instanceof Integer ? (Object) (int) Math.round(Double.parseDouble(text))
-                    : was instanceof Float ? (Object) Float.valueOf(text) : was instanceof Double ? (Object) Double.valueOf(text) : was instanceof Long ? (Object) Math.round(Double.parseDouble(text)) : was instanceof String ? text : null;
+                    : was instanceof Float ? (Object) Float.valueOf(text) : was instanceof Double ? (Object) Double.valueOf(text) : was instanceof Long ? (Object) Math.round(Double.parseDouble(text)) : was instanceof String ? text : was instanceof Enum<?> chosen ? named(chosen, text) : null;
             if (next == null) return false;
             for (Method method : setting.getClass().getMethods()) if (method.getName().equals("update") && method.getParameterCount() == 1) {
                 method.setAccessible(true);
@@ -151,6 +178,12 @@ final class LunarParts {
             com.atw.modern.Atw.log("Lunar kept " + id + " as it was: " + (refused.getCause() == null ? refused : refused.getCause()));
         }
         return false;
+    }
+
+    /** One of the choices, by the id Lunar's page and its files use. */
+    private static Object named(Enum<?> one, String id) throws ReflectiveOperationException {
+        for (Object each : one.getDeclaringClass().getEnumConstants()) if (has(each.getClass(), "id") && id.equalsIgnoreCase((String) call(each, "id"))) return each;
+        return null;
     }
 
     /** What Lunar has now, over what its page last said: the page's copy of mod settings is often old. */
