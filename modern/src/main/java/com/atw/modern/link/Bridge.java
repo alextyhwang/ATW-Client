@@ -179,6 +179,11 @@ public final class Bridge {
         Menus.openLunar();
     }
 
+    public static boolean ready() { return ready; }
+
+    /** Whether the middle of Lunar's HUD editor stays empty for ours. */
+    public static void middle(boolean ours) { command("middle", ours ? "ours" : "lunar"); }
+
     /** Presses one of the buttons of Lunar's home page. The page drops presses that reach it too late. */
     public static void click(String button) {
         command("click", button, String.valueOf(System.currentTimeMillis()));

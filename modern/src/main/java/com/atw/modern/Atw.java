@@ -73,6 +73,13 @@ public final class Atw {
         if (pressed(c.keyZoomReset)) minimap.zoom("auto");
     }
 
+    /** The left button, before anybody else hears of it. True when it was meant for something of ours on top of Lunar's editor. */
+    public static boolean mouse(boolean down) {
+        boolean[] ours = {false};
+        guard("Click", () -> ours[0] = com.atw.modern.menu.Menus.ours() && com.atw.rebrand.skin.PauseMenu.pressInEditor(down) || minimap.mouse(down));
+        return ours[0];
+    }
+
     /** Called with the game's own HUD, so F1 and the camera stay in step with it. */
     public static void hud(Canvas canvas, float partial) {
         Minecraft mc = Mc.mc();
@@ -85,6 +92,7 @@ public final class Atw {
             Part.LEVEL_HEAD.run(() -> tags.draw(canvas, view[0], partial));
         }
         Part.MINIMAP.run(() -> minimap.draw(canvas, partial));
+        if (com.atw.modern.menu.Menus.ours()) guard("Options", () -> com.atw.rebrand.skin.PauseMenu.drawInEditor(canvas));
         Part.ALERTS.run(() -> BaseAlert.draw(canvas));
     }
 

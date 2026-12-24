@@ -39,7 +39,28 @@
     pressed = now;
     await lunar.onClick(button);
   };
+  // Lunar's HUD editor has a logo and buttons in its middle. ATW Options has its own there, drawn by the game below this page,
+  // so Lunar's are hidden before they are ever painted. They come back when its own menus are asked for.
+  let ours = true, hidden = null, view = '';
+  const tidy = () => {
+    if (hidden && (!hidden.isConnected || !ours)) { hidden.style.visibility = ''; hidden = null; }
+    if (!ours || hidden || !(view || location.pathname).endsWith('/hud')) return;
+    const words = document.evaluate("//*[translate(normalize-space(text()),'MODS','mods')='mods']", document.body, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue;
+    if (!words) return;
+    let block = words;
+    for (let up = words.parentElement; up && up !== document.body; up = up.parentElement) {
+      const box = up.getBoundingClientRect();
+      if (box.width > innerWidth * 0.6 || box.height > innerHeight * 0.6) break;
+      block = up;
+    }
+    hidden = block;
+    hidden.style.visibility = 'hidden';
+    tell('middle', Math.round(block.getBoundingClientRect().width) + 'x' + Math.round(block.getBoundingClientRect().height));
+  };
+  new MutationObserver(tidy).observe(document, { childList: true, subtree: true });
+
   const run = async (command) => {
+    if (command.do === 'middle') { ours = command.args[0] === 'ours'; tidy(); return; }
     if (command.do === 'mods') await mods();
     else if (command.do === 'options') await options(command.args[0], command.args[1] === 'fresh');
     else if (command.do === 'accounts') await accounts();
@@ -65,7 +86,7 @@
     lunar = window.lunar;
     invoke = window.lunarInternalInvoke;
     const route = lunar.setActiveRoute.bind(lunar);
-    lunar.setActiveRoute = (path) => { tell('route', path); return route(path); };
+    lunar.setActiveRoute = (path) => { tell('route', path); view = path; tidy(); return route(path); };
     window.lunarInternalInvoke = (...args) => invoke(...args).then((answer) => { if (args[0] === 'accounts') accounts(); return answer; });
     // Whichever of the two is up first, the other says so.
     if (state.session) { tell('ready', location.pathname); accounts(); }

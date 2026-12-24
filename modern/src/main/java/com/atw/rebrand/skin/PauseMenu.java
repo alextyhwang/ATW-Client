@@ -1,60 +1,93 @@
 package com.atw.rebrand.skin;
 
 import com.atw.modern.game.Canvas;
+import com.atw.modern.game.GamePages;
+import com.atw.modern.game.HostWorld;
 import com.atw.modern.game.Mc;
 import com.atw.modern.menu.AtwScreen;
 import com.atw.modern.menu.Menus;
+import com.atw.modern.old.Minecraft;
+import com.atw.modern.old.Mouse;
 import java.util.List;
 import java.util.Locale;
-import net.minecraft.client.gui.screens.Screen;
 
-/** The design's game menu. */
+/**
+ * ATW Options: what Esc and Right Shift open in a world. {@link Menus} shows Lunar's HUD editor in its place, with {@link HudMenu} in the middle, so that
+ * the HUD can be dragged; this screen of our own has the same look for when that page is not there.
+ */
 public final class PauseMenu extends AtwScreen {
-    /** Minecraft's own menu, kept because leaving a world is its work. */
-    private final Screen original;
-
-    public PauseMenu(Screen original) {
-        super("Game menu", null);
-        this.original = original;
-    }
+    public PauseMenu() { super("ATW Options", null); }
 
     @Override protected boolean press(int button) { return Press.at(button); }
 
     @Override protected boolean key(int code) {
         if (!menuKey(code)) return false;
-        ModsWindow.openMods(this);
+        close();
         return true;
     }
 
     @Override protected void paint() {
         Paint.open();
-        try { Paint.at(MainMenu.SIZE, () -> {
+        try {
             Backdrop.window();
             Page.begin(this);
-            float s = Paint.s, size = Type.size(20 * s);
-            Wordmark.draw("GAME MENU", Paint.x(720), Paint.y(214), 305 * s);
-            String version = Version.NAME;
-            MainMenu.footer(place(), MainMenu.corner(32), MainMenu.bottom(762), size, Surface.TEXT);
-            MainMenu.footer(version, MainMenu.right(1408) - Type.width(version, size), MainMenu.bottom(762), size, Surface.TEXT);
-            one("Back to Game", 306, true, this::close);
-            one("ATW Options", 379, false, () -> ModsWindow.openMods(this));
-            one("Minecraft Options", 452, false, () -> Mc.open(MainMenu.options(this)));
-            one(Mc.mc().hasSingleplayerServer() ? "Save and Quit" : "Disconnect", 525, false, this::leave);
-        }); } finally { Paint.close(); }
+            float size = Type.size(20 * Paint.s);
+            if (playing()) MainMenu.footer(place(), MainMenu.corner(32), MainMenu.bottom(762), size, Surface.TEXT);
+            MainMenu.footer(Version.NAME, MainMenu.right(1408) - Type.width(Version.NAME, size), MainMenu.bottom(762), size, Surface.TEXT);
+            HudMenu.draw(playing(), HostWorld.owner(), "Advancements", false, PauseMenu::choose);
+            Page.drawTip();
+        } finally { Paint.close(); }
     }
 
-    private static void one(String label, float y, boolean primary, Runnable press) {
-        Page.button(label, 483, y, 474, 56, Surface.Size.NORMAL, 24, primary, label, button -> { Sounds.play("click"); press.run(); });
+    private static boolean playing() { return Mc.mc().level != null; }
+
+    // ---- The same on top of Lunar's HUD editor
+
+    private static final Object EDITOR = new Object();
+    private static boolean swallowed;
+
+    /** Drawn with the game's HUD, which is below Lunar's page; the page leaves its middle empty for it (modern/ui/atw.js). */
+    public static void drawInEditor(Canvas canvas) {
+        pointer();
+        Minecraft.canvas = canvas;
+        Paint.open();
+        try {
+            Page.begin(EDITOR);
+            HudMenu.draw(true, HostWorld.owner(), "Advancements", true, PauseMenu::choose);
+            Page.drawTip();
+        } finally { Paint.close(); }
     }
 
-    private void leave() {
-        // Its buttons exist once it knows the size of the window. It is never shown.
-        //#if MC >= 12111
-        original.init(Canvas.width(), Canvas.height());
-        //#else
-        original.init(Mc.mc(), Canvas.width(), Canvas.height());
-        //#endif
-        if (!Menus.press(original, "menu.returnToMenu", "menu.disconnect")) Menus.showOriginal(original);
+    private static void pointer() {
+        Mouse.x = (float) (Mc.pointerX() * Canvas.scale());
+        Mouse.y = (float) (Mc.pointerY() * Canvas.scale());
+    }
+
+    /** The left button over Lunar's editor. True when it was on one of our buttons and the editor must not hear of it. */
+    public static boolean pressInEditor(boolean down) {
+        Mouse.left = down;
+        pointer();
+        if (!down) {
+            boolean ours = swallowed;
+            swallowed = false;
+            return ours;
+        }
+        return swallowed = Press.at(0);
+    }
+
+    private static void choose(int number) {
+        Sounds.play("click");
+        // Whatever opens from here leads back here.
+        PauseMenu back = new PauseMenu();
+        switch (number) {
+            case HudMenu.MODS -> ModsWindow.openMods(back);
+            case HudMenu.SETTINGS -> ModsWindow.open(back, ModsWindow.SETTINGS);
+            case HudMenu.BACK -> Mc.open(null);
+            case HudMenu.ADVANCEMENTS -> GamePages.advancements(back);
+            case HudMenu.STATISTICS -> GamePages.statistics(back);
+            case HudMenu.HOST -> ModsWindow.openWorld(back);
+            default -> Menus.leaveWorld();
+        }
     }
 
     /** "Bed Wars  /  Hypixel": the sidebar's title, then the server. */

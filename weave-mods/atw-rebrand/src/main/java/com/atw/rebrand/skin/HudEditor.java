@@ -87,7 +87,7 @@ public final class HudEditor {
         faded = Math.max(0.12f, Math.min(1, faded + (moving ? -step : step)));
         Paint.alpha = alpha * faded;
         try {
-            HudMenu.draw(playing(), Minecraft.getMinecraft().isIntegratedServerRunning(), "Achievements", HudEditor::chosen);
+            HudMenu.draw(playing(), Minecraft.getMinecraft().isIntegratedServerRunning(), "Achievements", true, HudEditor::chosen);
         } finally { Paint.alpha = alpha; }
     }
 

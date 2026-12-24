@@ -13,12 +13,12 @@ public class MouseMixin {
     //#if MC >= 12109
     @Inject(method = "onButton", at = @At("HEAD"), cancellable = true)
     private void atw$press(long window, net.minecraft.client.input.MouseButtonInfo info, int action, CallbackInfo done) {
-        if (com.atw.modern.game.Keys.mouseFromGame(info.button()) == 0 && Atw.minimap.mouse(action != 0)) done.cancel();
+        if (com.atw.modern.game.Keys.mouseFromGame(info.button()) == 0 && Atw.mouse(action != 0)) done.cancel();
     }
     //#else
     @Inject(method = "onPress", at = @At("HEAD"), cancellable = true)
     private void atw$press(long window, int button, int action, int held, CallbackInfo done) {
-        if (button == 0 && Atw.minimap.mouse(action != 0)) done.cancel();
+        if (button == 0 && Atw.mouse(action != 0)) done.cancel();
     }
     //#endif
 }
