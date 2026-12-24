@@ -26,6 +26,8 @@ public:
     static QString body(Mode mode);
     // The computer cannot keep the password. Calm: everything works, it is only typed again.
     static QString notKept();
+    // Only the head and the name stay.
+    void rest();
 
     QString password() const { return edit->text(); }
     bool remember() const;
@@ -52,6 +54,7 @@ private:
     BlockPasswordEdit* edit;
     QLabel *big, *hint;
     QCheckBox* rememberBox;
+    QLabel* rememberLabel;
     FaceStore* faces;
     QString uuid, trouble;
     bool waiting = false, caps = false;

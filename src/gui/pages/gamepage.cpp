@@ -181,6 +181,9 @@ GamePage::GamePage(Config& config, QWidget *parent) : ConfigurationPage(config, 
     changePassword->setObjectName(QStringLiteral("quiet"));
     changePassword->setAccessibleName(QStringLiteral("Change the master password"));
     changePassword->setCursor(Qt::PointingHandCursor);
+    // The row stays as high as the other switches; the page has no height to spare.
+    protection->setFixedHeight(Metrics::ToggleHeight);
+    changePassword->setFixedHeight(Metrics::ToggleHeight);
     passwordLayout->addStretch();
     passwordLayout->addWidget(protection, 0, Qt::AlignVCenter);
     passwordLayout->addSpacing(12);
@@ -225,7 +228,7 @@ void GamePage::showVersion() {
 void GamePage::showProtection(bool signedIn, bool password) {
     masterPassword->setEnabled(signedIn);
     masterPassword->setChecked(password);
-    protection->setText(!signedIn ? QStringLiteral("Sign in first") : password ? QStringLiteral("Opens your sign-in anywhere") : QStringLiteral("Your sign-in opens only here"));
+    protection->setText(!signedIn ? QStringLiteral("Sign in first") : password ? QStringLiteral("Opens on any computer") : QStringLiteral("Your sign-in opens only here"));
     changePassword->setVisible(signedIn && password);
     changePassword->setEnabled(true);
     masterPassword->setToolTip(!signedIn ? QString() : password ? QStringLiteral("config/account.dat opens on any computer with your password.")

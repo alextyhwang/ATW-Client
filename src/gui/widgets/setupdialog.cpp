@@ -183,7 +183,8 @@ void BlockPasswordEdit::mouseMoveEvent(QMouseEvent* event) {
 }
 
 void BlockPasswordEdit::paintEvent(QPaintEvent* event) {
-    if (echoMode() == QLineEdit::Normal)
+    // Empty it looks the same either way.
+    if (echoMode() == QLineEdit::Normal && !text().isEmpty())
         return QLineEdit::paintEvent(event);
     QPainter painter(this);
     painter.fillRect(rect(), QColor(0x1B, 0x1B, 0x1E));

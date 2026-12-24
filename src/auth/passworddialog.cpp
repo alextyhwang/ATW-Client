@@ -42,7 +42,7 @@ QString PasswordPanel::body(Mode mode) {
 }
 
 QString PasswordPanel::notKept() {
-    return QStringLiteral("All good. This %1 can't remember the password, so you type it again next time.").arg(kComputer);
+    return QStringLiteral("This %1 can't remember your password, so you type it again next time.").arg(kComputer);
 }
 
 PasswordPanel::PasswordPanel(Mode mode, QWidget* parent) : QWidget(parent), mode(mode), faces(new FaceStore(this)) {
@@ -77,15 +77,15 @@ PasswordPanel::PasswordPanel(Mode mode, QWidget* parent) : QWidget(parent), mode
         tell();
     });
 
-    QLabel* label = new QLabel(QStringLiteral("Remember on this ") + kComputer);
-    label->setObjectName(QStringLiteral("setupBody"));
+    rememberLabel = new QLabel(QStringLiteral("Remember on this ") + kComputer);
+    rememberLabel->setObjectName(QStringLiteral("setupBody"));
     rememberBox = new PixelToggle();
     rememberBox->setChecked(true);
-    rememberBox->setAccessibleName(label->text());
+    rememberBox->setAccessibleName(rememberLabel->text());
     rememberBox->setToolTip(AccountStore::rememberedWhere());
     QHBoxLayout* row = new QHBoxLayout();
     row->setContentsMargins(0, 0, 0, 0);
-    row->addWidget(label);
+    row->addWidget(rememberLabel);
     row->addStretch();
     row->addWidget(rememberBox);
 
@@ -100,6 +100,11 @@ PasswordPanel::PasswordPanel(Mode mode, QWidget* parent) : QWidget(parent), mode
     column->addSpacing(4);
     column->addLayout(row);
     tell();
+}
+
+void PasswordPanel::rest() {
+    for (QWidget* each : std::initializer_list<QWidget*>{edit, hint, rememberLabel, rememberBox})
+        each->hide();
 }
 
 bool PasswordPanel::remember() const {
@@ -244,11 +249,11 @@ void PasswordDialog::right(bool kept) {
     if (kept)
         return pick(Choice::Password);
     over = true;
-    middle->hide();
+    middle->rest();
     for (QPushButton* other : {forgot, offline})
         if (other)
             other->hide();
-    setStatus(PasswordPanel::notKept());
+    setHeading(QStringLiteral("All good"), PasswordPanel::notKept());
     main->setEnabled(true);
     main->setText(QStringLiteral("Continue"));
     main->setFocus(Qt::OtherFocusReason);

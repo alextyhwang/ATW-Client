@@ -460,7 +460,7 @@ void SkinPage::refresh() {
     setPrimary(wear, wearing == Wear::TakeOff ? tryingCape : wearing != Wear::Nothing);
     wear->setEnabled(live && now.ready && wearing != Wear::Nothing && (wearing != Wear::TakeOff || !now.wornCape().isEmpty()));
 
-    if (resend && wear->isEnabled() && need == Need::Nothing && problem.isEmpty()) {
+    if (resend && wear->isEnabled() && !now.problem && !hearing->isActive() && need == Need::Nothing && problem.isEmpty()) {
         resend = false;
         QTimer::singleShot(0, this, &SkinPage::wearNow);
     }
@@ -508,8 +508,9 @@ void SkinPage::refresh() {
     capesHint->setText(now.loaded ? QStringLiteral("This account has no capes. Minecraft gives them out at events.") : QString());
 
     // Needing a password or a sign-in is a next step, not a failure.
-    const bool bad = need != Need::Password && need != Need::SignIn && ((!problem.isEmpty() && need == Need::Retry) || (problem.isEmpty() && now.problem));
-    QString text = !problem.isEmpty() ? problem : !live ? QString() : now.result && dismissed ? QString() : now.text;
+    const bool stale = hearing->isActive() && now.problem;     // about the token before
+    const bool bad = !stale && need != Need::Password && need != Need::SignIn && ((!problem.isEmpty() && need == Need::Retry) || (problem.isEmpty() && now.problem));
+    QString text = !problem.isEmpty() ? problem : stale ? QStringLiteral("Renewing your sign-in...") : !live ? QString() : now.result && dismissed ? QString() : now.text;
     if (live && text.isEmpty() && !now.loaded && !now.problem && problem.isEmpty())
         text = QStringLiteral("Loading your skin and capes...");
     if (live && now.result && !dismissed && !text.isEmpty()) {
@@ -524,7 +525,7 @@ void SkinPage::refresh() {
                                .arg(bad ? QColor(Color::Danger).name() : tint(Color::Accent).name()));
     action->setText(need == Need::Password ? QStringLiteral("Unlock") : need == Need::SignIn ? QStringLiteral("Sign in") : QStringLiteral("Try again"));
     setPrimary(action, need == Need::Password || need == Need::SignIn);
-    action->setVisible(need != Need::Nothing || (problem.isEmpty() && now.problem));
+    action->setVisible(need != Need::Nothing || (problem.isEmpty() && now.problem && !stale));
     action->setEnabled(need != Need::Nothing || now.again);
     message->setVisible(!text.isEmpty());
     placeMessage();
