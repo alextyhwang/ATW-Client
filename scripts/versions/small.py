@@ -98,7 +98,7 @@ def archive(root, names, target, windows):
             out.add(root / name, name, recursive=False)
 
 
-def make(source, out, cache, public):
+def make(source, out, cache, public, scenes=None):
     system = systems.of_package(source)
     listed = json.loads((source / "versions/files.json").read_text("utf-8"))
     if not listed["server"]:
@@ -142,7 +142,7 @@ def make(source, out, cache, public):
             server.put([path], public)
             add([packing.plain(name), server.sha256(path), size, ""], pictures)
             if "/scenes/" in name:
-                smaller(path, target)
+                shutil.copyfile(scenes / path.name, target) if scenes else smaller(path, target)
             continue
         shutil.copy2(path, target)
 
@@ -200,7 +200,11 @@ def publish(out, public, system, address, code):
     known = json.loads(notes.read_text("utf-8")) if notes.exists() else {}
     known[short] = sums
     notes.write_text(json.dumps(known, indent=1), "utf-8")
-    base = f"{address}get/{code}"
+    return scripts(place, known, f"{address}get/{code}", windows)
+
+
+def scripts(place, known, base, windows):
+    """The two scripts with everything known so far. The three systems are packed on three computers, so the last one writes them again."""
     for script, needs in (("windows.ps1", ("windows",)), ("unix.sh", ("mac", "linux"))):
         text = (HERE.parent / "setup" / script).read_text("utf-8").replace("@BASE@", base)
         for each in needs:
@@ -218,9 +222,10 @@ def main():
     parser.add_argument("--cache", type=Path, required=True)
     parser.add_argument("--server", type=Path, required=True, help="the folder of server.py")
     parser.add_argument("--code", required=True, help="a word nobody guesses; part of the address")
+    parser.add_argument("--scenes", type=Path, help="the small pictures of an earlier run (OUT/branding/scenes), for a computer without Pillow")
     options = parser.parse_args()
     public, out = options.server.resolve() / "public", options.out.resolve()
-    system, address = make(options.package.resolve(), out, packing.Cache(options.cache.resolve()), public)
+    system, address = make(options.package.resolve(), out, packing.Cache(options.cache.resolve()), public, options.scenes)
     for line in publish(out, public, system, address, options.code):
         print(line)
 
