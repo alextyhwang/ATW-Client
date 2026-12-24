@@ -26,10 +26,7 @@ final class Paint {
 
     static float x(float design) { return windowWidth() / 2 + (design - DESIGN_WIDTH / 2) * s; }
 
-    static float y(float design) { return windowHeight() / 2 + (design + down - DESIGN_HEIGHT / 2) * s; }
-
-    /** How far everything is moved down, in design pixels, until the next {@link #open}. {@link MenuRow} makes room for itself this way. */
-    static float down;
+    static float y(float design) { return windowHeight() / 2 + (design - DESIGN_HEIGHT / 2) * s; }
 
     static void measure() { s = notch * Math.max(0.35f, Math.min(windowWidth() / DESIGN_WIDTH, windowHeight() / DESIGN_HEIGHT)); }
 
@@ -47,7 +44,6 @@ final class Paint {
 
     /** Switches to real pixels. Returns the game's interface scale. */
     static float open() {
-        down = 0;
         measure();
         float unit = (float) Canvas.scale();
         Minecraft.canvas.push();
