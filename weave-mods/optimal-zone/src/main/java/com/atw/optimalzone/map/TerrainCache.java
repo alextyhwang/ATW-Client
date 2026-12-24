@@ -554,6 +554,7 @@ public final class TerrainCache {
         int own = slice.floor(x, z), high = Ground.NONE, low = Integer.MAX_VALUE, wall = 0;
         for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
             int floor = dx == 0 && dz == 0 ? Ground.NONE : slice.floor(x + dx, z + dz);
+            if (floor == Slice.PIT && own > floor) low = Ground.NONE;
             if (floor == Ground.NONE || floor == Slice.PIT || own == Ground.NONE && ground.matter(x, floor + 1, z) < Ground.LEAVES) continue;
             if (floor > high) {
                 high = floor;
@@ -566,17 +567,30 @@ public final class TerrainCache {
             changed = set(x, z, VOID, 0, 0, 0, 0, 0);
         } else if (own != Ground.NONE) {
             int color = scale(ground.color(x, own, z), slice.underSky(x, z) ? OUTSIDE : 1), side = low < own ? ground.color(x, Math.max(low + 1, own - 1), z) : color;
-            changed = part(x, z, own, Math.min(low, own - 2), color, side);
+            // Over a pit or a slope its side goes down as far as it is solid, and no further: a bridge has air below.
+            changed = part(x, z, own, low < own - 2 ? Math.max(low, ground.foot(x, own, z)) : own - 2, color, side);
         } else if (high != Ground.NONE) {
             int color = ground.color(x, wall, z);
             changed = part(x, z, high + WALL, low - 2, scale(color, WALL_TOP), color);
         } else {
             int top = ground.top(x, z);
             while (top != Ground.NONE && ground.matter(x, top, z) == Ground.LEAVES) top = ground.below(x, top - 1, z);
-            changed = top == Ground.NONE || top > slice.cut() ? set(x, z, VOID, 0, 0, 0, 0, 0) : columnAt(x, z, x, top, z, false);
+            changed = top == Ground.NONE || top > slice.cut() ? set(x, z, VOID, 0, 0, 0, 0, 0) : outside(x, top, z);
         }
         ground.release();
         return changed;
+    }
+
+    /** Ground the player sees from anywhere. Its side goes down only to what lies beside it, or it would hang into the empty rock like a curtain. */
+    private boolean outside(int x, int top, int z) {
+        int low = top - 2;
+        for (int i = 0; i < 4; i++) {
+            int index = solid(x + (i - 1) % 2, z + (i - 2) % 2);
+            if (index >= 0) low = Math.min(low, surfaces[index]);
+        }
+        int color = scale(ground.color(x, top, z), OUTSIDE);
+        if (low == top - 2) return part(x, z, top, low, color, color);
+        return part(x, z, top, Math.max(low, ground.foot(x, top, z)), color, scale(ground.color(x, Math.max(low, top - 2), z), OUTSIDE));
     }
 
     /** From top down to low. What is under a floor is not shown, so there is never a gap below it. */
@@ -621,8 +635,7 @@ public final class TerrainCache {
         return HeightRange.level(y, bottom);
     }
 
-    private int byHeight(int rgb, int y) {
-        if (slice != null) return scale(rgb, OUTSIDE);
+    private static int byHeight(int rgb, int y) {
         return scale(rgb, 0.78F + clamp((y - 48) / 160F, 0, 0.22F));
     }
 

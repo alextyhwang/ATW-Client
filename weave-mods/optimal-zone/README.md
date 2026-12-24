@@ -151,12 +151,18 @@ The angled view tracks the top and bottom of the two highest solid spans
 per sample, including thick floating islands. Snow and grass on top no
 longer color an entire cliff. More deeply stacked surfaces can be omitted.
 
-When a block covers your position overhead, the map opens a cutout about
+In a cave or a building both maps change to that place: floors, walls, stairs,
+water, lava and chests of what is connected to you, and nothing of what is not.
+This is the setting Caves and rooms, `rooms` in the settings file, and works in
+both styles. [VERSIONS.md](../../docs/VERSIONS.md#caves-and-rooms) says how.
+
+Under a bridge or an overhang, and with Caves and rooms off whenever a block covers
+your position overhead, the map opens a cutout about
 10 blocks in radius around you. It shows the floor and low walls nearby
 while surrounding buildings keep their height. The opening follows you
 and closes when you walk back under open sky.
 
-In the Nether the world is cut open 12 blocks above you. Hollows below the cut
+With Caves and rooms off, in the Nether the world is cut open 12 blocks above you. Hollows below the cut
 show their floor and solid rock is dark. The cut follows when you climb or drop.
 From more than 40 blocks above the ground the map stays centered on the ground
 below you instead of sliding out of view. Over the void nothing changes.

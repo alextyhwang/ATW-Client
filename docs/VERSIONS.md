@@ -218,6 +218,7 @@ Nothing in there knows Minecraft. `build.py` compiles it into the newer versions
 | --- | --- |
 | `TerrainCache`: which places are looked at per tick, heights, light, shadows, cutout, what is uploaded | `Ground`: reading loaded blocks. `render/LoadedGround` on 1.8.9, `game/Land` on newer versions |
 | `diorama.glsl`: the shader. `MapProjection`: tilt and scale | The lines around it: `map/DioramaShader` (OpenGL's fixed functions, 1.8.9 and 1.16.5), `modern/shaders/diorama.fsh` |
+| `Inside`: whether the player is in a cave or a building. `Slice`: which columns belong to it | Only what fills a block: `Ground.matter` |
 | `MapArt`: frame, markers, sizes, colors. `MapZoom`, `AutoZoom` | `MapSheet`, `MapPen`: a texture sent in parts, and plain shapes |
 
 `game/Diorama` hands the shader to the pipeline a version has, together with the game's own vertex shader for textured shapes:
@@ -234,7 +235,28 @@ it once. When it fails, the log says so in one line and the map is painted flat 
 The numbers of a frame (turn, heights, opening) travel in a texture of 16 by 1, because shapes of the interface have no uniforms of
 their own. The interface can be set larger than on 1.8.9; `Minimap.unit` keeps the map at the size it has there.
 
-Settings: `map3d` in `atw-modern.json`, `diorama` in `atw-overlay.json` on 1.8.9. Without a choice in the file the map is 3D.
+### Caves and rooms
+
+With "Caves and rooms: Automatic" the map changes to the cave or building the player is in and back by itself, the same on every version.
+"Off" is how it was before: the surface, with an opening of 10 blocks around a player under a roof.
+
+- **When** (`Inside`): something solid is overhead (leaves and water do not count), and in at least 11 of 16 directions, at the height of the head, there
+  is a wall before there are three columns under the sky. How far a direction is followed grows with the height of the ceiling, from 8 to 32 blocks. So a tree,
+  a bridge and an overhang stay outside, and the Nether is always inside. It has to stay like that for 8 ticks in a closed room, 16 in an open one,
+  and 10 ticks to go back out. Who turns round within 5 seconds, as in a doorway, waits 15 ticks longer. The change itself is instant: two maps faded into each other
+  can be read less well than either, and the waiting already keeps it from flickering.
+- **What** (`Slice`): a flood of open space from the player outwards, up to 122 blocks, with one floor for each column. It ends below the ceiling (the
+  middle one of those around, 3 to 12 blocks above the feet), so each floor of a house has its own map, and 32 blocks below. Every pass begins at the player again.
+- **Fair play.** Only what is connected to the player is looked at. Any other cave, a room without a way in and solid rock are the same empty dark. Walls have the color of the block one sees from
+  the inside, and ores have the color of their stone. Once the flood was under the sky it goes 6 blocks into another covered place, so the house next door stays closed.
+  Doors count as a way, iron ones do not. Ground under the sky that is lower than the cut is shown a little darker.
+- **How.** The slice is a third `TerrainCache`, with one sample per block, beside the small and the big map of the surface. Both maps draw it. It is made when it is first needed (about 3 MB, and 0.8 MB
+  of textures) and gets the time per tick the surface had; the surface keeps the small share the big map otherwise gets, so it is ready at the door. The big map comes as close as 1 block per pixel.
+
+Ideas came from Xaero's Minimap (a roof of a certain size, a least time between changes) and JourneyMap (slices, glass and leaves), read in their public descriptions only, and from the source of
+[MapWriter](https://github.com/daveyliam/mapwriter) (MIT: only what is connected to the player) and [JustMap](https://github.com/Bulldog83/JustMap) (LGPL-3.0: sky light). No code was copied.
+
+Settings: `mapRooms` in `atw-modern.json`, `rooms` in `atw-overlay.json`. `map3d` in `atw-modern.json`, `diorama` in `atw-overlay.json` on 1.8.9. Without a choice in the file the map is 3D.
 
 ## Speed mods
 

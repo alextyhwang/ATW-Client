@@ -68,9 +68,9 @@ public final class Inside {
         if (slice != null) slice.clear();
     }
 
-    /** Whether the map to draw is cache(). */
+    /** Whether the map to draw is cache(). Not while the player is within a block, where no room begins. */
     public boolean active() {
-        return inside && cache.canDraw();
+        return inside && slice.size() > 0 && cache.canDraw();
     }
 
     public TerrainCache cache() {

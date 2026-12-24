@@ -9,7 +9,7 @@ import java.util.Arrays;
  */
 final class Slice {
     /** How far it looks, in blocks, and how far below the player. */
-    static final int REACH = 96, DEEP = 32;
+    static final int REACH = 122, DEEP = 32;
     /** So far it looks into another covered place once it was out under the sky: a porch, not the neighbour's rooms. */
     static final int PORCH = 6;
     /** The floor is further down than it looks. */
