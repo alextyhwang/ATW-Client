@@ -11,6 +11,7 @@ Computers: **A** is a fast Windows PC with an NVIDIA card. **B** is a weak Linux
 
 | Date | Change | Before | After | Kept |
 |---|---|---|---|---|
+| Dec 24 | 26.4.1: Lunar's built-in browser is flushed once in every frame, which looked like 1.7 ms of each frame on a hidden test desktop. Left out for a test, three rounds in turns | B flying 102, 97, 105 FPS, 40 players 226, 223, 207 | 84, 92, 105 FPS and 216, 200, 223 | no: no gain. The wait only shows where the screen itself sets the pace |
 | Dec 24 | Servers whose address is typed as numbers: no question for the name behind it (1 to 5 s) | | | not tried: Minecraft compares that name with Mojang's list of blocked servers |
 | Dec 24 | 26.4.1: our loading screen is painted by a thread of its own instead of the game's (`FirstFrames`) | menu on A 7.5, 8.8, 8.9, 7.8 s (median 8.3) | A 7.5, 8.6, 7.2, 7.6, 7.3 s (median 7.5) | yes |
 | Dec 24 | 1.8.9 on Linux with Intel graphics: Mesa's second OpenGL thread; without OptiFine's Render Regions; both. Three rounds in turns | B turning 132, 141, 143 FPS, with 40 players 164, 152, 160 | second thread 138, 142, 145 and 161, 159, 159; no regions 135, 135, 126 and 159, 155, 157 | no: the same within the noise |
