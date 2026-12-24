@@ -405,7 +405,7 @@ void MainWindow::tellVersion() {
     const VersionStore::Progress progress = versions->progress(id);
     const qreal done = progress.total > 0 ? qBound<qreal>(0, qreal(progress.done) / qreal(progress.total), 1) : 0;
     launchButton->setProgress(loading ? done : -1, loading ? QStringLiteral("%1 %2%").arg(progress.words).arg(int(done * 100)) : QString());
-    QString remark = GameVersions::find(id).classic() ? QStringLiteral("The original") : GameVersions::updateName(id);
+    QString remark = GameVersions::find(id).classic() ? QStringLiteral("Made for PvP") : GameVersions::updateName(id);
     if (state == VersionStore::State::Missing) {
         const QString size = VersionPanel::size(versions->missingBytes(id));
         remark = size.isEmpty() ? QStringLiteral("Not downloaded") : size + QStringLiteral(" to download");

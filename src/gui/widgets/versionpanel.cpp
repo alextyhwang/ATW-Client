@@ -507,12 +507,8 @@ void VersionPanel::refresh() {
     const bool classic = current == QLatin1String(GameVersions::kClassic);
     const QString room = size(store->missingBytes(current));
     QString words;
-    if (classic && look.ready)
-        words = QStringLiteral("Ready to play");
-    else if (sure && look.ready)
-        words = QStringLiteral("Your worlds and settings stay.");
-    else if (look.ready)
-        words = QStringLiteral("Ready to play");
+    if (look.ready)
+        words = sure && !classic ? QStringLiteral("Your worlds and settings stay.") : QString();
     else if (look.loading)
         words = QStringLiteral("%1 %2").arg(store->progress(current).words, QString::number(int(look.progress * 100)) + QLatin1Char('%'));
     else

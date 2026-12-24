@@ -375,9 +375,9 @@ static void gate() {
             type("nonsense");
             QWidget* const same = dialog();
             press(field(), Qt::Key_Return, "\r");
-            CHECK(until([]() { return words(dialog()).contains("not the right password"); }) && dialog() == same && field()->selectedText().size() == 8);
+            CHECK(until([]() { return words(dialog()).contains("Wrong password"); }) && dialog() == same && field()->selectedText().size() == 8);
             type(kPassword);
-            CHECK(!words(dialog()).contains("not the right password"));
+            CHECK(!words(dialog()).contains("Wrong password"));
             button("Unlock")->click();
         });
         g.gate.start();
