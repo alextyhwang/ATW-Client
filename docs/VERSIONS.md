@@ -468,9 +468,9 @@ The Mods page lists ATW's mods, the player's own Fabric mods and Lunar's. Three 
   Lunar's own objects. They are found by the few names Lunar does not scramble (`getId`, `isEnabled`,
   `setEnabled`, `get`, `update`, `reset`). `scripts/versions/lunarnames.py` finds the one class to start from.
 
-Lunar's editor for places on screen, and its profiles, stay Lunar's ("Edit HUD", "Profiles"). Right Shift opens our Mods
+Lunar's editor for places on screen stays Lunar's, with our menu in its middle. Profiles are a page of ours on Lunar's own list (`link/LunarProfiles`). Right Shift opens our Mods
 page, also from our menus. In a world Lunar's key opens its editor first; `Menus` recognizes that page by the setting
-`MOD_MENU_KEYBIND` it holds and puts ours there, unless "Edit HUD" asked for it. The key itself is fixed in our code
+`MOD_MENU_KEYBIND` it holds and puts ours there. What of Lunar's may be seen at all is in [BRANDING.md](BRANDING.md#lunars-look-never-shows). The key itself is fixed in our code
 (`AtwScreen.MENU_KEY`): a player who changes it in Lunar's controls gets the new key in a world only.
 
 ## Renderer

@@ -55,6 +55,25 @@ header. Use Minecraft's F2 screenshot if Cua's OpenGL window capture is blank;
 inspect the newly written image. A build alone cannot catch resource-pack
 precedence or the split menu label.
 
+## Lunar's look never shows
+
+Nothing of ours falls back to Lunar's menus, and Lunar cannot open them by itself.
+
+| | 1.8.9 | Newer versions |
+| --- | --- | --- |
+| A drawing of ours fails | `skin/Safe`: that part is drawn plain for this frame, logged once, tried again with the next | `AtwScreen` with `menu/Safe`: the frame is a plain menu, and the page is tried again |
+| A menu goes on failing | `SafeScreen`, a main and game menu of Minecraft's rectangles and letters | the same plain menu stays, and works |
+| Lunar opens a screen | `ScreenGateHook` asks `skin/Gate` first: friends, cosmetics, skins, emotes, store, messages and bug reports stay closed | `Menus.instead` puts ours in its place before it is there. `Patch` cuts the routes in `Patch.SHUT` in Lunar's jar |
+| A page of Lunar's we use | drawn by our skin | its screen draws nothing until `Menus` names the route in `atw.page`; `modern/ui/atw.js` keeps the web page invisible but for `USED` |
+| Messages in the corner | never added | never added |
+| A hook finds nothing after an update | `atw.unfamiliar` is set and `Gate` opens `SafeScreen` | `Patch` stops the packaging with the name of the place |
+
+- `Menus.USED`, `USED` in `atw.js` and `Patch.SHUT` belong together: a page is in one list or the other.
+- Lunar ends the game when its main menu stays empty for some seconds ("main menu stayed blank"). `Patch` takes that check out; without it, hiding the menu would be a crash.
+- A logo of Lunar's in a place we do not know stops `Brand` and `patch_lunar_branding.py` with its name.
+- To provoke errors: the driver's `fail MainMenu` (`PauseMenu`, `ModsWindow`, `Loading`, ...), `lunars btnLocker` presses one of Lunar's own buttons. On 1.8.9 start with
+  `-Datw.fail=title,background` (`custom`, `layout`, `editor`, `window`, `loading`), and `once` in front lets each fail one time.
+
 ## Windows qualification, 2026-11-03
 
 Blackbox launched the branded package as `ATW Client.exe`, with native title

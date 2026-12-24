@@ -612,8 +612,11 @@ public final class Patch implements Opcodes {
 
     private static final String MIDDLE = "atw$middle";
 
-    /** Lunar's logo and the three buttons in the middle of its HUD editor are never there: ours are, which the game draws (skin/HudMenu.java). */
-    private static void middle(ClassNode c) {
+    /**
+     * Lunar's logo and the three buttons in the middle of its HUD editor are never there: ours are, which the game draws (skin/HudMenu.java). The same goes for its
+     * other buttons, a question mark and an eye in the corner.
+     */
+    private static void middle(ClassNode c, Jar jar) {
         List<MethodNode> logos = new ArrayList<>(), makers = new ArrayList<>();
         for (MethodNode m : c.methods) {
             if (ldc(m, "LUNAR") != null && ldc(m, "CLIENT") != null && m.desc.endsWith(")V")) logos.add(m);
@@ -634,8 +637,16 @@ public final class Patch implements Opcodes {
                     }
         if (when == null) throw new Missing("when its buttons are there");
         List<String> names = new ArrayList<>();
+        List<FieldNode> others = new ArrayList<>();
         for (FieldNode field : c.fields) if (field.desc.equals(buttons)) names.add(field.name);
         if (names.size() != 3) throw new Missing("its three buttons");
+        ClassNode button = jar.load(Type.getType(buttons).getInternalName());
+        String parent = button == null ? null : button.superName;
+        for (FieldNode field : c.fields) {
+            if (parent == null || parent.equals("java/lang/Object") || field.desc.equals(buttons) || !field.desc.startsWith("L") || (field.access & ACC_STATIC) != 0) continue;
+            ClassNode other = jar.load(Type.getType(field.desc).getInternalName());
+            if (other != null && parent.equals(other.superName)) others.add(field);
+        }
         MethodNode never = new MethodNode(ACC_PRIVATE | ACC_STATIC | ACC_SYNTHETIC, MIDDLE, "()Z", null, null);
         never.visitInsn(ICONST_0);
         never.visitInsn(IRETURN);
@@ -648,6 +659,12 @@ public final class Patch implements Opcodes {
                 list.add(new FieldInsnNode(GETFIELD, c.name, name, buttons));
                 list.add(new InvokeDynamicInsnNode("getAsBoolean", "()" + supplier, made.bsm, Type.getType("()Z"), new Handle(H_INVOKESTATIC, c.name, MIDDLE, "()Z", false), Type.getType("()Z")));
                 list.add(new MethodInsnNode(INVOKEVIRTUAL, when.owner, when.name, when.desc, false));
+            }
+            for (FieldNode field : others) {
+                list.add(new VarInsnNode(ALOAD, 0));
+                list.add(new FieldInsnNode(GETFIELD, c.name, field.name, field.desc));
+                list.add(new InvokeDynamicInsnNode("getAsBoolean", "()" + supplier, made.bsm, Type.getType("()Z"), new Handle(H_INVOKESTATIC, c.name, MIDDLE, "()Z", false), Type.getType("()Z")));
+                list.add(new MethodInsnNode(INVOKEVIRTUAL, Type.getType(field.desc).getInternalName(), when.name, when.desc, false));
             }
             maker.instructions.insertBefore(end, list);
         }

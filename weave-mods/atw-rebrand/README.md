@@ -39,11 +39,11 @@ menus. Actions, options and saving stay Lunar's.
 - Other Lunar screens draw through a few shared shape methods and one font class,
   redirected to `skin/MenuShapes` and `skin/MenuText`. Shapes change only between
   `menuStarts` and `menuEnds`, so HUD mods keep their look.
-- Any error turns the whole style off for the session and logs `Menu style turned off`;
-  Lunar's own menus then work as before.
+- An error costs one drawing (`Safe`) and is logged once. A menu that goes on failing gives way to `SafeScreen`; Lunar's own
+  never come back. `Gate` decides which of Lunar's screens may open.
 - `hook/LunarNames.java` holds the obfuscated names for the pinned `lunar.jar`.
   Each hook checks a class's structure first; an unfamiliar class is left alone
-  and logged.
+  and logged, and if it is one of the menus, `SafeScreen` opens instead.
 - `skin/Theme` shares `config/theme.json` with the launcher and rereads it at
   most twice a second while a menu is drawn. Its presets must match
   `src/gui/style/accent.cpp`; a test compares them.
