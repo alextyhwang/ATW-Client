@@ -119,6 +119,33 @@ SHAPES = {
             public void saved(String server) { packs.put(server, server); }
             public Map<String, String> packs() { return packs; }
         }""",
+    "com/moonsworth/lunar/client/Screen": "public class Screen { public double wide() { return 960; } public double high() { return 540; } public float x() { return 1; } }",
+    "com/moonsworth/lunar/client/Item": """
+        public abstract class Item {
+            public double left, top; public void place(Screen on) { left = on.wide() / 2; top = on.high() / 2 + on.x(); } public boolean over(Screen on) { return on.wide() > on.high(); }
+            public float width, height; 
+            public void size(float width, float height) { this.width = width; this.height = height; }
+        }""",
+    "com/moonsworth/lunar/client/Mod": "public class Mod { public final boolean on; public Mod(boolean on) { this.on = on; } }",
+    "com/moonsworth/lunar/client/MapMod": """
+        public class MapMod extends Mod { public String far = "showDistantWaypoints", wide = "mapWidth"; public MapMod() { super(false); } public String getId() { return "MINIMAP"; } }""",
+    "com/moonsworth/lunar/client/MapItem": """
+        public class MapItem extends Item {
+            public final StringBuilder drawn = new StringBuilder();
+            public boolean kept() { return true; }
+            public boolean shown(boolean editor) { return editor; }
+            public void draw(StringBuilder to, float x, float y, boolean editor) {
+                float side = editor ? 10 : 20;
+                for (int i = 0; i < 2; i++) { if (i == 1 && editor) continue; size(side, side); to.append(editor ? "minecraft:plains" : "%.2f, %.2f, %.2f"); }
+            }
+        }""",
+    "com/moonsworth/lunar/client/MapChunks": """
+        public class MapChunks {
+            public int work; public final String thread = "lunar-map-manager-thread";
+            public void setup() { work++; } public void clear() { work = 0; } public void came(String chunk) { if (chunk != null) work++; } public void left(String chunk) { work++; }
+            public void send() { work++; } public void move(int x, int z, boolean now) { work++; } public void resize(int x, int z) { own(x, z); } public void reset() { work++; }
+            private void own(int x, int z) { work++; } public int count() { return work; } public void shown(String pen, String player) { work++; }
+        }""",
     "org/spongepowered/asm/mixin/extensibility/IMixinConfigPlugin": """
         import java.util.List;
         public interface IMixinConfigPlugin {
