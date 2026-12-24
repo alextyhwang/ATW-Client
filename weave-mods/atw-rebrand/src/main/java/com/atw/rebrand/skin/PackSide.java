@@ -50,7 +50,7 @@ final class PackSide {
         for (String text : new String[] {row.usable || row.active ? row.warning : row.note, row.about}) {
             if (text.isEmpty()) continue;
             for (String line : ModAbout.wrap(text, 17, ROOM)) {
-                if (y + 17 > FILE - 8) break;
+                if (y + 17 > FILE - 4) break;
                 Page.text(line, X, y, 17, text.equals(row.about) ? Surface.TEXT : PacksPage.WARNING);
                 y += STEP;
             }
