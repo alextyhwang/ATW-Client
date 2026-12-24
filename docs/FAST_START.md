@@ -78,7 +78,8 @@ To look for a fault without all this, add to the Java arguments and delete the v
 
 ## Measure a start
 
-1. Decide what you time: from the click until the menu can be seen. Lunar's own "started" in the log comes one to two seconds earlier.
+1. Time from the click until the menu can be seen. The loading window writes these seconds into `data/tmp/launch-show/whole-VERSION` after each start. Lunar's own "started" in the log comes one to
+   two seconds earlier. Lines with `[ATW] Class cache:` in `logs/launcher/renderer.log` say whether the cache was used, or why not.
 2. Use a copy of a package, with nothing else running.
 3. Start each setup at least once unmeasured after any change of mods, jars or Java flags. The caches and Java's archive were made for the old ones.
 4. Take turns, A B A B, at least three starts each, and compare medians. A difference inside the spread of equal starts is none.

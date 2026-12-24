@@ -75,8 +75,9 @@ Mac, the game closes plainly.
 
 `src/gui/widgets/updatescene.*` over the whole window, and `updatesign.*`, the button at the top that leads there. What the player sees is in [UPDATES.md](UPDATES.md); this is how.
 
-- Everything is worked out from one clock (`Motion`, in seconds) and the numbers of the work, so `advance()` can play the scene at any pace. `update_scene OUT` saves its stages without a
-  screen, `update_scene OUT film` gives raw frames for ffmpeg, `update_scene OUT time` measures the painting.
+- Everything is worked out from one clock (`Motion`, in seconds) and the numbers of the work, so `advance()` can play the scene at any pace. `update_scene OUT` saves its stages,
+  `update_scene OUT film` gives raw frames for ffmpeg, `update_scene OUT time` measures the painting. It is a target of [the test build](../README.md#tests), lies in `update_scene-package` and runs
+  with `QT_QPA_PLATFORM=offscreen`. The moments it saves are written in `scripts/tests/setup/update_scene.cpp`: change them with the scene's timing.
 - The squares of the new number leave the ring as fast as the work goes on, and never in less than a second and a half together. The percentage is the share of them that left.
 - Letters and numbers come from `LaunchShow::lay`, colors from `LaunchShow::ink`, so they are those of the launch animation. The numbers have no counterpart in Java.
 - **The old launcher's last picture and the new one's first are the same**, the logo in the middle of the same rectangle. After a change to `paintCard` a launcher of the version before still has to

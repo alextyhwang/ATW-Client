@@ -11,7 +11,7 @@ compiles it into the newer versions as it is. **After a change there build and l
 | `TerrainCache`: which places are looked at per tick, heights, light, shadows, cutout, what is uploaded | `Ground`, reading loaded blocks: `render/LoadedGround` on 1.8.9, `game/Land` on newer versions |
 | `diorama.glsl`: the shader. `MapProjection`: tilt and scale | the lines around it: `map/DioramaShader` (OpenGL's fixed functions, 1.8.9 and 1.16.5), `modern/shaders/diorama.fsh` |
 | `Inside`: whether the player is in a cave or a building. `Slice`: which columns belong to it | what fills a block: `Ground.matter` |
-| `MapArt`: frame, markers, sizes, colors. `MapZoom`, `AutoZoom` | `MapSheet`, `MapPen`: a texture sent in parts, and plain shapes |
+| `MapArt`: frame, markers, sizes, colors. `MapZoom`, `AutoZoom` | what draws it, behind the shared interfaces `MapSheet` (a texture sent in parts) and `MapPen` (plain shapes): `render/` on 1.8.9, `game/Sheet` and `feature/Minimap` on newer versions |
 
 Settings: `map3d` and `mapRooms` in `atw-modern.json`; `diorama` and `rooms` in `atw-overlay.json` on 1.8.9. Without a choice in the file the map is 3D and Caves and
 rooms is on.
