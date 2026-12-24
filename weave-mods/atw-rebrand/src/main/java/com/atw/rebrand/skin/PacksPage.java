@@ -23,7 +23,7 @@ import org.lwjgl.opengl.Display;
  * screen. Loading packs takes the game a moment, so choices wait until Apply or until the page is left.
  */
 public final class PacksPage {
-    private static final float LEFT = ModsWindow.LEFT, WIDTH = ModsWindow.WIDTH, RIGHT = LEFT + WIDTH, LIST = ModsWindow.LIST, VIEW = ModsWindow.VIEW;
+    private static final float LEFT = ModsWindow.LEFT, WIDTH = ModsWindow.WIDTH, RIGHT = LEFT + WIDTH, START = ModSide.START, LIST = ModsWindow.LIST, VIEW = ModsWindow.VIEW;
     private static final float ROW = 66, STEP = 72, HEADING = 38, ICON = 48;
     private static final int CARD = 0xFF313135, OVER = 0xFF3C3C41, CHOSEN = 0xFF46464D, FAINT = 0xFF96979F;
     static final int WARNING = 0xFFE8B65C;
@@ -35,11 +35,11 @@ public final class PacksPage {
     private static final Map<BufferedImage, DynamicTexture> TEXTURES = new HashMap<>();
     private static TextBox search;
     private static String asked = "";
-    /** The pack whose side is open, or null, and the file last asked about. */
+    /** The pack on the left, or null before there is one, and the file last asked about. */
     private static Row open;
     private static String looked = "";
-    /** Whether it is in the list now; a search can leave it out for a while. */
-    private static boolean listed;
+    /** Whether the player chose it, and whether it is in the list now; a search can leave it out for a while. */
+    private static boolean picked, listed;
     private static boolean opened, focused;
     /** Counts the frames that say so before the game stops to load the packs. */
     private static int applying;
@@ -53,6 +53,7 @@ public final class PacksPage {
         applying = 0;
         search = null;
         open = null;
+        picked = false;
         looked = "";
         SCROLL.reset();
         PackLooks.reset();
@@ -118,13 +119,6 @@ public final class PacksPage {
 
     static boolean typing() { return search != null && search.focused(); }
 
-    /** From the open pack back to the list alone. False when none is open. */
-    static boolean back() {
-        if (open == null) return false;
-        open = null;
-        return true;
-    }
-
     /** The arrows go through the list. */
     private static boolean arrow(int code) {
         int step = code == Keyboard.KEY_UP ? -1 : code == Keyboard.KEY_DOWN ? 1 : 0;
@@ -135,7 +129,7 @@ public final class PacksPage {
         int at = open == null || !listed ? step > 0 ? -1 : rows.size() : rows.indexOf(open);
         for (at += step; at >= 0 && at < rows.size(); at += step) if (rows.get(at).pack()) {
             open = rows.get(at);
-            listed = true;
+            picked = listed = true;
             float top = 0;
             for (int i = 0; i < at; i++) top += height(rows.get(i));
             SCROLL.reveal(top, STEP, VIEW);
@@ -169,40 +163,41 @@ public final class PacksPage {
         if (!search.text().equals(asked)) { asked = search.text(); SCROLL.reset(); LINK.find(asked); }
 
         find(state.rows());
-        boolean side = open != null && listed, live = !state.busy() && applying == 0;
-        float width = side ? PackSide.LIST : WIDTH;
+        boolean live = !state.busy() && applying == 0;
         float content = 0;
         for (Row row : state.rows()) content += height(row);
         SCROLL.measure(content, VIEW);
-        Page.clip(LEFT, LIST, width, VIEW);
+        Page.clip(START, LIST, RIGHT - START, VIEW);
         float y = LIST - SCROLL.at();
         for (Row row : state.rows()) {
             if (y < LIST + VIEW && y + height(row) > LIST) {
-                if (row.pack()) pack(row, y, LEFT + width, live);
-                else if (row.kind.equals("header")) OptionsPage.heading(row.text, LEFT, y);
-                else Page.text(row.text, LEFT, y + 14, 18, Surface.QUIET);
+                if (row.pack()) pack(row, y, live);
+                else if (row.kind.equals("header")) OptionsPage.heading(row.text, START, y);
+                else Page.text(row.text, START, y + 14, 18, Surface.QUIET);
             }
             y += height(row);
         }
         Page.unclip();
         SCROLL.bar(1256, LIST, VIEW);
-        if (side) {
-            if (!open.path.equals(looked)) LINK.look(looked = open.path);
-            PackLooks.Look look = LINK.look();
-            PackSide.draw(LINK, open, look != null && look.path().equals(open.path) ? look : null, live);
-        }
+        if (open == null) { Page.rect(LEFT, LIST, PackSide.WIDTH, VIEW, 0xFF2B2B2E); return; }
+        if (!open.path.equals(looked)) LINK.look(looked = open.path);
+        PackLooks.Look look = LINK.look();
+        PackSide.draw(LINK, open, look != null && look.path().equals(open.path) ? look : null, live);
     }
 
-    /** The open pack in the list as it is now. Its id is the pack's own; before the finder came to its file, only its name in the game is known. */
+    /** The chosen pack in the list as it is now, or the first one: that is the top one in use. Its id is the pack's own; before the finder came to its file, only its name in the game is known. */
     private static void find(List<Row> rows) {
         listed = false;
-        if (open == null) return;
         Row same = null;
+        if (!picked) for (Row row : rows) if (row.pack()) { same = row; break; }
+        if (!picked && same != null) open = same;
+        if (open == null) return;
         for (Row row : rows) if (row.pack()) {
             if (row.id.equals(open.id)) { same = row; break; }
             if (!open.installed.isEmpty() && row.installed.equals(open.installed)) same = row;
         }
-        if (same == null) return;
+        // One in use is never left out by a search, so it was just taken out of use and is no longer what the side says.
+        if (same == null) { picked &= !open.active; return; }
         open = same;
         listed = true;
     }
@@ -264,17 +259,19 @@ public final class PacksPage {
         Page.small("Use Minecraft's screen", 610, 420, 220, false, "packs.vanilla", button -> Minecraft.getMinecraft().displayGuiScreen(new GuiScreenResourcePacks(Minecraft.getMinecraft().currentScreen)));
     }
 
-    private static void pack(Row row, float y, float right, boolean live) {
-        boolean chosen = row == open, over = Page.area(LEFT, y, right - LEFT, ROW, button -> { search.focus(false); open = chosen ? null : row; });
-        Page.rect(LEFT, y + ROW, right - LEFT, 3, 0xFF1C1C20);
-        Page.rect(LEFT, y, right - LEFT, ROW, chosen ? CHOSEN : over ? OVER : CARD);
-        if (row.active) Page.rect(LEFT, y, 5, ROW, 0xFF000000 | Theme.accent().middle);
-        icon(row, LEFT + 16, y + 9, ICON);
+    private static void pack(Row row, float y, boolean live) {
+        float left = START, right = RIGHT;
+        boolean chosen = row == open, over = Page.area(left, y, right - left, ROW, button -> { search.focus(false); open = row; picked = true; });
+        Page.rect(left, y + ROW, right - left, 3, 0xFF1C1C20);
+        Page.rect(left, y, right - left, ROW, chosen ? CHOSEN : over ? OVER : CARD);
+        if (row.active) Page.rect(left, y, 5, ROW, 0xFF000000 | Theme.accent().middle);
+        icon(row, left + 16, y + 9, ICON);
 
-        float x = LEFT + 80, end = right - 14 - (row.active ? 3 * 40 + 2 * 8 : 80) - 20;
+        float x = left + 80, end = right - 14 - (row.active ? 3 * 40 + 2 * 8 : 80) - 20;
         name(row, row.name.isEmpty() ? List.of(new Span(row.text, -1, false)) : row.name, x, y + 13, end - x);
         float at = x;
         at = part(row.version, at, y + 41, end, row.warn ? WARNING : 0xFF000000 | Theme.accent().top);
+        at = part(row.what, at, y + 41, end, Surface.TEXT);
         at = part(row.note, at, y + 41, end, Surface.QUIET);
         part(row.about, at, y + 41, end, FAINT);
 

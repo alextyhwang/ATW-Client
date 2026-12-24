@@ -6,12 +6,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The right third of the Packs page while a pack is open, with the look of {@link ModSide}: what the pack looks like, and below it its
- * icon, name and version, what it says about itself, its file, and what can be done with it.
+ * The left third of the Packs page, with the look of {@link ModSide}: what the pack changes, and below it its icon, name, version and
+ * what it is for, what it says about itself, its file, and what can be done with it.
  */
 final class PackSide {
-    /** The list keeps two columns of the Mods page's three. */
-    static final float WIDTH = ModCard.WIDTH, LIST = ModsWindow.WIDTH - WIDTH - 15, LEFT = ModsWindow.LEFT + LIST + 15;
+    static final float WIDTH = ModSide.WIDTH, LEFT = ModsWindow.LEFT;
     private static final float TOP = ModsWindow.LIST, END = ModsWindow.END, HIGH = 191, PAD = ModsWindow.INSET, ICON = 64, X = LEFT + PAD, ROOM = WIDTH - 2 * PAD;
     private static final float BUTTONS = END - PAD - 38, FILE = BUTTONS - 34;
 
@@ -41,12 +40,13 @@ final class PackSide {
         // In a small window letters are larger than the design's, and need more from line to line.
         float line = Page.leading(Type.ROW, 23), step = Page.leading(Type.NOTE, 22), tall = Type.of(Type.NOTE) * 0.95f / s, end = LEFT + WIDTH - PAD, names = end - left;
         List<List<Span>> name = lines(row, names);
-        float block = name.size() * line + tall * 0.75f, at = alone ? y : y + Math.max(0, (ICON - block) / 2);
+        float block = name.size() * line + (row.what.isEmpty() ? 0 : step) + tall * 0.75f, at = alone ? y : y + Math.max(0, (ICON - block) / 2);
         for (List<Span> each : name) {
             PacksPage.name(row, each, left, at, names);
             at += line;
         }
         if (!row.version.isEmpty()) Page.text(Page.fit(row.version, Type.NOTE, names), left, at, Type.NOTE, row.warn ? PacksPage.WARNING : 0xFF000000 | Theme.accent().top);
+        if (!row.what.isEmpty()) Page.text(Page.fit(row.what, Type.NOTE, names), left, at += step, Type.NOTE, Surface.TEXT);
 
         y = Math.max(at + tall, alone ? 0 : y + ICON) + 16;
         for (String text : new String[] {row.usable || row.active ? row.warning : row.note, row.about}) {
