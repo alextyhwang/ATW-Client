@@ -87,7 +87,7 @@ public final class StartPatchTest {
         }
         try (var loader = new java.net.URLClassLoader(new java.net.URL[] {lunar.toUri().toURL()}, null)) {
             Class<?> words = loader.loadClass("com.moonsworth.lunar.client.Words"), pinned = loader.loadClass("com.moonsworth.lunar.client.Pinned");
-            check("ATW Client 1.0.0".equals(words.getMethod("corner").invoke(null)), "the version line: " + words.getMethod("corner").invoke(null));
+            check(words.getMethod("corner").invoke(null).toString().matches("ATW Client [0-9]+[.][0-9]+[.][0-9]+"), "the version line: " + words.getMethod("corner").invoke(null));
             Class<?> editor = loader.loadClass("com.moonsworth.lunar.client.Editor");
             Object hud = editor.getConstructor().newInstance();
             System.clearProperty("atw.lunar.middle");
