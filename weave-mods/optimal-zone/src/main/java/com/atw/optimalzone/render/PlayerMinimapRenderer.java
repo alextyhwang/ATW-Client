@@ -13,6 +13,7 @@ import com.atw.optimalzone.map.MapProjection;
 import com.atw.optimalzone.map.MapZoom;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
+import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.gui.GuiChat;
 import net.minecraft.client.network.NetHandlerPlayClient;
@@ -447,8 +448,9 @@ public class PlayerMinimapRenderer {
             GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
             setupHudState();
             drawMinimap(mc, partialTicks, yaw, autoZoom.step(zoom.normalScale(autoZoom.wanted()), renderStartNanos), left, top, big);
-            if (!big && coordinates && words != 0 && LunarMap.linked()) {
+            if (!big && coordinates && words != 0 && !wordsPlain && LunarMap.linked()) {
                 GL11.glEnable(GL11.GL_TEXTURE_2D);
+                GL11.glBindTexture(GL11.GL_TEXTURE_2D, wordsTexture);
                 GL11.glTranslatef(left + (MapArt.SMALL - wordsWidth * wordsScale) / 2, top + MapArt.SMALL + 2, 0);
                 GL11.glScalef(wordsScale, wordsScale, 1);
                 GL11.glCallList(words);
@@ -460,6 +462,7 @@ public class PlayerMinimapRenderer {
             GL11.glPopAttrib();
             terrainManager.gpuTimer.end();
         }
+        if (!big && coordinates && wordsPlain && LunarMap.linked()) plainWords(mc, left, top);
         long renderNanos = System.nanoTime() - renderStartNanos;
         terrainManager.recordHudRender(renderNanos);
         recordRenderProfile(renderNanos);
@@ -468,31 +471,65 @@ public class PlayerMinimapRenderer {
 
     private static final float TEXT_HEIGHT = 11;
 
-    private int words, wordsWidth;
+    private int words, wordsWidth, wordsTexture;
     private float wordsScale;
+    private boolean wordsPlain;
     private final MapPosition position = new MapPosition();
 
-    /** The coordinates in Minecraft's letters. That font draws them one by one, so they are recorded whenever they change. */
+    /**
+     * The coordinates in Minecraft's letters. Its font draws them one at a time, so ours takes the same pictures and records all of them
+     * whenever the text changes. Digits lie in a fixed grid of 16 by 16 there, in every resource pack.
+     */
     private void readPosition(Minecraft mc) {
-        if (!position.at(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ) && words != 0) return;
-        if (words == 0) words = GL11.glGenLists(1);
-        // Minecraft leaves out what it believes is set already. The recording must not, and afterwards both must agree again.
-        int texture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-        GlStateManager.bindTexture(0);
-        GlStateManager.enableAlpha();
-        GlStateManager.enableTexture2D();
-        GlStateManager.resetColor();
+        FontRenderer font = mc.fontRendererObj;
+        if (!position.at(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ) && words != 0 && wordsPlain == font.getUnicodeFlag()) return;
+        // The other letters, which some languages need, are in many pictures. Then Minecraft draws the text.
+        wordsPlain = font.getUnicodeFlag();
         String text = position.toString();
-        wordsWidth = mc.fontRendererObj.getStringWidth(text);
+        wordsWidth = Math.max(1, font.getStringWidth(text));
         wordsScale = Math.min(1, MapArt.SMALL / (float) wordsWidth);
+        if (words == 0) words = GL11.glGenLists(1);
+        if (wordsPlain) return;
+        // One letter far outside the screen tells which picture the font uses.
+        font.drawString("0", -100000, 0, 0xFFFFFFFF);
+        wordsTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GL11.glNewList(words, GL11.GL_COMPILE);
-        try { mc.fontRendererObj.drawStringWithShadow(text, 0, 0, 0xFFFFFFFF); }
-        finally {
-            GL11.glEndList();
-            GlStateManager.bindTexture(0);
-            GlStateManager.bindTexture(texture);
-            GlStateManager.resetColor();
+        GL11.glBegin(GL11.GL_QUADS);
+        for (int shadow = 1; shadow >= 0; shadow--) {
+            byte light = (byte) (shadow == 1 ? 0x3F : 0xFF);
+            GL11.glColor4ub(light, light, light, (byte) 0xFF);
+            float x = shadow, y = shadow;
+            for (int i = 0; i < text.length(); i++) {
+                char letter = text.charAt(i);
+                if (letter != ' ') {
+                    float u = letter % 16 / 16F, v = letter / 16 / 16F, size = 7.99F, part = size / 128;
+                    GL11.glTexCoord2f(u, v + part);
+                    GL11.glVertex2f(x, y + size);
+                    GL11.glTexCoord2f(u + part, v + part);
+                    GL11.glVertex2f(x + size, y + size);
+                    GL11.glTexCoord2f(u + part, v);
+                    GL11.glVertex2f(x + size, y);
+                    GL11.glTexCoord2f(u, v);
+                    GL11.glVertex2f(x, y);
+                }
+                x += font.getCharWidth(letter);
+            }
         }
+        GL11.glEnd();
+        GL11.glEndList();
+    }
+
+    /** Minecraft's own way, through its own state so that it knows what is bound. */
+    private void plainWords(Minecraft mc, float left, float top) {
+        GlStateManager.enableTexture2D();
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(left + (MapArt.SMALL - wordsWidth * wordsScale) / 2, top + MapArt.SMALL + 2, 0);
+        GlStateManager.scale(wordsScale, wordsScale, 1);
+        mc.fontRendererObj.drawStringWithShadow(position.toString(), 0, 0, 0xFFFFFFFF);
+        GlStateManager.popMatrix();
+        GlStateManager.color(1, 1, 1, 1);
     }
 
     private float bigSize(Minecraft mc) {

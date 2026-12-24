@@ -57,9 +57,10 @@ own drawing, so the page leaves them out.
   collect chunks, send textures and write the map to disk end at their first line. When
   our map fails (`OverlayPart.MAP`) Lunar's comes back by itself. On another Lunar the
   hook changes nothing, and our map keeps a corner of its own.
-- `lunar/LunarMap` asks Lunar's own objects each tick. A server that switches the mod
-  or sets one of these options does it on those objects, so it holds for our map too.
-  Do not cache a value past a tick and do not write a server's value back.
+- `lunar/LunarMap` asks Lunar's own objects. A server that switches the mod or sets one
+  of these options does it on those objects, so it holds for our map too: the switch in
+  the same frame, because Lunar then stops calling us, an option within five ticks.
+  Do not keep a value longer and do not write a server's value back.
 - Lunar draws animals and monsters on its map only without a server. Ours does the same.
 - `lunar/TwoMaps` carries the choices over once (`joined` in the settings file). The map
   that was switched on keeps place, size and look; with both on that is ours.
@@ -69,6 +70,21 @@ own drawing, so the page leaves them out.
   for hiding waypoints was M too; it is cleared once if nobody had changed it.
 - Waypoints come from Lunar's store, four times a second, filtered by Lunar for world,
   dimension and server. Those beyond the map stay at its edge and point the way.
+
+What it costs on the game's thread, per second at 237 FPS with 12 players near (December
+2026, two sessions of each, `/atwoverlay perf`, Lunar's map timed around its own methods):
+
+| | Standing | Flying over new land |
+| --- | --- | --- |
+| Our map before | 21 ms | 20 ms |
+| Lunar's map | 43 ms | 37 ms |
+| Both, as they were | 64 ms | 57 ms |
+| The one map | 21 ms | 23 ms |
+
+The one map also has the compass, the coordinates and animals in it. Shapes that never
+change are recorded once (`MapPen.stamp`), and so are the coordinates until they change;
+drawn anew in every frame they took the map from 0.044 to 0.071 ms.
+
 
 ## Build and install
 
