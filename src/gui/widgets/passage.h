@@ -47,7 +47,9 @@ private:
     void end();
     int shift(qreal part) const;        // in the pictures' pixels
     // The painter is in the pictures' pixels.
-    void paint(QPainter& painter, const QRect& exposed);
+    void paint(QPainter& painter, const QRect& exposed, const QRect& dirty);
+    QRect changes(int top, int bottom) const;
+    bool still();
 
     QWidget* const area;
     const Ground ground;
@@ -56,9 +58,9 @@ private:
     Way way = Way::Here;
     qreal dpr = 1;
     QImage old, fresh;
-    QRect dirty;                        // of the pictures
-    // The pictures lie on the area in strips. At the end one after the other goes, because the widgets under them take longer
-    // to paint than a picture. Each is one rectangle: Qt paints a region of several half as fast.
+    bool arrived = false;
+    // The pictures lie on the area in strips, and each paints only the rectangle in it that changes: Qt paints a region of several
+    // half as fast. At the end they go a few at a time, because the widgets under them take longer to paint than a picture.
     QVector<Strip*> strips;
 };
 

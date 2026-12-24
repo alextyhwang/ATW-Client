@@ -170,6 +170,7 @@ bool PackShop::readFile(const QByteArray& json, const QString& version, PackOffe
 
 PackShop::PackShop(const QString& cacheFolder, QObject* parent)
     : QObject(parent), cache(cacheFolder), server(testServer().isEmpty() ? QStringLiteral("https://api.modrinth.com") : testServer()) {
+    network.setParent(this);        // so that it goes along to another thread
     network.setTransferTimeout(kPatienceMs);
 }
 

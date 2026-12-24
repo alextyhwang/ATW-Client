@@ -14,7 +14,7 @@ parts in `setupcards.*` and `setupheader.*`. The work behind them is in `src/cor
 
 After the last page the setup sinks away over the launcher. Header, card and buttons are the same objects on all pages, so nothing jumps; the old page
 leaves and the next one arrives in a quarter of a second ("Motion" in [UI_DESIGN.md](UI_DESIGN.md)). After "Bring everything over" the logos go into the ATW tile. A
-wide window has the setup in its middle, at most 760 wide. Back works everywhere, Enter
+wide window has the setup in its middle, at most 700 wide. Back works everywhere, Enter
 presses the blue button, Escape goes back. The view stays alive behind the launcher until packs and worlds have arrived (`SetupView::working`), and LAUNCH waits for
 what the game needs (`settling`).
 

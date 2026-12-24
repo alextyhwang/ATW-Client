@@ -128,7 +128,15 @@ Flight::Flight(QWidget* over, const QVector<ProgramLogo*>& logos, const QRect& t
     setAttribute(Qt::WA_TransparentForMouseEvents);
     for (ProgramLogo* logo : logos)
         all.append({logo->picture(), QRectF(QRect(logo->mapTo(over, logo->pictureRect().topLeft()), logo->pictureRect().size()))});
-    setGeometry(over->rect());
+    // Only as large as the way, because all of it is painted again when it is gone.
+    QRectF way = target;
+    for (const One& one : all)
+        way |= one.from;
+    const QRect room = way.toAlignedRect().adjusted(-8, -8, 8, 8);
+    for (One& one : all)
+        one.from.translate(-room.topLeft());
+    this->target.translate(-room.topLeft());
+    setGeometry(room);
     painted = area();
     show();
     raise();

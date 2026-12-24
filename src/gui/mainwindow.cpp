@@ -522,7 +522,8 @@ void MainWindow::setupSettled() {
     if (setup->working())
         return;
     screens->removeWidget(setup);
-    setup->deleteLater();
+    // Taking it apart takes longer than a picture on the screen, so not while it goes away.
+    QTimer::singleShot(800, setup, &QObject::deleteLater);
     setup = nullptr;
 }
 

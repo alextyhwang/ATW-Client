@@ -21,6 +21,7 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QStackedWidget>
+#include <QThread>
 #include <QThreadPool>
 #include <QTimer>
 #include <QUrl>
@@ -53,7 +54,7 @@
 using namespace AtwTheme;
 
 namespace {
-constexpr int kWidest = 760;         // a wider window has the setup in its middle
+constexpr int kWidest = 700;         // a wider window has the setup in its middle
 constexpr int kOwnShown = 40;       // of the player's own packs; the Packs tab has them all
 
 QPushButton* button(const QString& text, bool primary) {
@@ -130,7 +131,10 @@ struct ForVersion {
 
 SetupView::SetupView(Mode mode, Config& config, AccountPlate* account, VersionStore* versions, QWidget* parent)
     : QWidget(parent), mode(mode), config(config), account(account), versions(versions), importer(new Importer(this)),
-      shop(new PackShop(FS::combinePaths(FS::getPackageRoot(), QStringLiteral("data/cache/modrinth")), this)) {
+      shop(new PackShop(FS::combinePaths(FS::getPackageRoot(), QStringLiteral("data/cache/modrinth")))), shopThread(new QThread()) {
+    shop->moveToThread(shopThread);
+    connect(shopThread, &QThread::finished, shop, &QObject::deleteLater);
+    shopThread->start(QThread::LowPriority);
     places = Import::places(config);
     header = new SetupHeader();
     header->setFixedHeight(SetupHeader::kHeight);
@@ -244,7 +248,7 @@ SetupView::SetupView(Mode mode, Config& config, AccountPlate* account, VersionSt
         asking.remove(version);
         offers[version] = list;
         for (const PackOffer& offer : list)
-            shop->askPicture(offer);
+            QMetaObject::invokeMethod(shop, [shop = shop, offer]() { shop->askPicture(offer); });
         if (current == Packs && version == packVersion)
             changePacks(version);
     });
@@ -273,7 +277,12 @@ SetupView::SetupView(Mode mode, Config& config, AccountPlate* account, VersionSt
     show(Color);
 }
 
-SetupView::~SetupView() = default;
+SetupView::~SetupView() {
+    // What is on its way ends. If the system holds the thread, it is left to itself.
+    connect(shopThread, &QThread::finished, shopThread, &QObject::deleteLater);
+    shopThread->quit();
+    shopThread->wait(1500);
+}
 
 void SetupView::resizeEvent(QResizeEvent* event) {
     const int beside = qMax(0, (width() - kWidest) / 2);
@@ -853,7 +862,7 @@ void SetupView::askOffers() {
         if (offers.value(id).isEmpty() && !asking.contains(id)) {
             offers.remove(id);
             asking.insert(id);
-            shop->look(id);
+            QMetaObject::invokeMethod(shop, [shop = shop, id]() { shop->look(id); });
         }
 }
 
@@ -1009,7 +1018,7 @@ void SetupView::showPacks(const QString& version) {
     for (const PackOffer& offer : list) {
         lines.append({Line::Card, offer.project, offer.title, QStringLiteral("By %1, %2").arg(offer.author, VersionPanel::size(offer.size)), pictures.value(offer.project)});
         if (!pictures.contains(offer.project))
-            shop->askPicture(offer);
+            QMetaObject::invokeMethod(shop, [shop = shop, offer]() { shop->askPicture(offer); });
     }
     // Where they will be. Never those of another version.
     for (int i = 0; soon && i < 6; ++i)
@@ -1094,7 +1103,7 @@ void SetupView::takePacks() {
             if (offer != list.end()) {
                 if (!arriving.contains(version + '/' + key)) {
                     arriving << version + '/' + key;
-                    shop->fetch(version, *offer, folder);
+                    QMetaObject::invokeMethod(shop, [shop = shop, version, wanted = *offer, folder]() { shop->fetch(version, wanted, folder); });
                 }
                 continue;
             }

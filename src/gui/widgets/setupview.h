@@ -35,6 +35,7 @@ class QLabel;
 class QPushButton;
 class QScrollArea;
 class QStackedWidget;
+class QThread;
 class QVBoxLayout;
 class SegmentSwitch;
 class StepBlocks;
@@ -147,7 +148,8 @@ private:
     SkinPage* skin = nullptr;
 
     // Packs, for each picked version: the player's own that fit and Modrinth's.
-    PackShop* shop;
+    PackShop* const shop;
+    QThread* const shopThread;          // where it lives
     PackScanner scanner;
     PackCatalog own;
     QHash<QString, QVector<PackOffer>> offers;

@@ -14,22 +14,24 @@ namespace {
 constexpr int kTile = 32;           // of the picture's pixels
 constexpr qreal kLeaves = 0.3;      // the part of the time in which the old one is gone
 constexpr int kSide = 14, kDown = 28;
-constexpr qreal kStrip = 700000;    // pixels of the screen
+constexpr int kStrip = 128;         // of the picture's pixels
+constexpr qreal kAtOnce = 700000;   // pixels of real widgets that one frame can paint
+constexpr qreal kThere = 0.985;     // nobody sees the rest
 
 QRect scaled(const QRect& rect, qreal by) { return QRectF(rect.x() * by, rect.y() * by, rect.width() * by, rect.height() * by).toAlignedRect(); }
 
 // Where a picture differs from the other, or from one color without it, in whole tiles.
-QRect differs(const QImage& picture, const QImage& other, QRgb ground) {
+QRect differs(const QImage& picture, const QImage& other, QRgb ground, int from, int to) {
     const int width = picture.width(), columns = (width + kTile - 1) / kTile;
     int first = columns, last = -1, top = -1, bottom = -1;
-    for (int y = 0; y < picture.height(); ++y) {
+    for (int y = from; y < qMin(to, picture.height()); ++y) {
         const QRgb* line = reinterpret_cast<const QRgb*>(picture.constScanLine(y));
         const QRgb* with = other.isNull() ? nullptr : reinterpret_cast<const QRgb*>(other.constScanLine(y));
         auto same = [&](int column) {
-            const int from = column * kTile, to = qMin(from + kTile, width);
+            const int begin = column * kTile, end = qMin(begin + kTile, width);
             if (with)
-                return !std::memcmp(line + from, with + from, size_t(to - from) * sizeof(QRgb));
-            for (int x = from; x < to; ++x)
+                return !std::memcmp(line + begin, with + begin, size_t(end - begin) * sizeof(QRgb));
+            for (int x = begin; x < end; ++x)
                 if (line[x] != ground)
                     return false;
             return true;
@@ -65,8 +67,11 @@ protected:
         // One pixel of the pictures is one of the screen.
         painter.scale(1 / passage->dpr, 1 / passage->dpr);
         painter.translate(-corner.x() * passage->dpr, -corner.y() * passage->dpr);
-        passage->paint(painter, scaled(event->rect().translated(corner), passage->dpr));
+        passage->paint(painter, scaled(event->rect().translated(corner), passage->dpr), dirty);
     }
+
+public:
+    QRect dirty;        // the part of the pictures that changes in this strip
 
 private:
     Passage* const passage;
@@ -74,9 +79,11 @@ private:
 
 Passage::Passage(QWidget* area, Ground ground)
     : QObject(area), area(area), ground(ground), change([this]() {
-          const QRect moves = scaled(dirty, 1 / dpr).translated(place().topLeft());
+          if (still())
+              return;
           for (Strip* strip : strips)
-              strip->update(moves.translated(-strip->pos()));
+              if (!strip->dirty.isEmpty())
+                  strip->update(scaled(strip->dirty, 1 / dpr).translated(place().topLeft() - strip->pos()));
       }), leave([this]() {
           while (!strips.isEmpty() && strips.size() > leave.target() - leave.now())
               delete strips.takeFirst();
@@ -93,7 +100,7 @@ QImage Passage::picture() {
     if (moving()) {
         // As it is at this moment, in the middle of the change before.
         QPainter painter(&image);
-        paint(painter, image.rect());
+        paint(painter, image.rect(), image.rect());
         return image;
     }
     image.setDevicePixelRatio(dpr);
@@ -128,18 +135,6 @@ void Passage::go(Way wanted) {
     // What the change asked for would be done after this, and be seen moving.
     QCoreApplication::sendPostedEvents(nullptr, QEvent::LayoutRequest);
     fresh = picture();
-    const QRgb card = QColor(AtwTheme::Color::Frame).rgb();
-    if (way == Way::Sink) {
-        dirty = old.size() == fresh.size() ? differs(old, fresh, 0).adjusted(0, 0, 0, qRound(kDown * dpr)) : fresh.rect();
-    } else if (way == Way::Here && old.size() == fresh.size()) {
-        dirty = differs(old, fresh, 0);
-    } else {
-        const int side = way == Way::Here ? 0 : qRound(kSide * dpr);
-        dirty = (differs(old, {}, card) | differs(fresh, {}, card)).adjusted(-side, 0, side, 0);
-    }
-    dirty &= fresh.rect();
-    if (dirty.isEmpty())
-        return end();
     start(way == Way::Sink ? Motion::kLong : way == Way::Here ? Motion::kShort : Motion::kPage);
 }
 
@@ -152,23 +147,52 @@ void Passage::arrive() {
     dpr = area->devicePixelRatioF();
     QCoreApplication::sendPostedEvents(nullptr, QEvent::LayoutRequest);
     fresh = picture();
-    dirty = differs(fresh, {}, QColor(AtwTheme::Color::Frame).rgb());
     start(Motion::kShort);
+}
+
+// What changes between these rows of the pictures.
+QRect Passage::changes(int top, int bottom) const {
+    const QRgb card = QColor(AtwTheme::Color::Frame).rgb();
+    QRect rect;
+    if (way == Way::Sink) {
+        // The old one comes down into them from above.
+        rect = old.size() == fresh.size() ? differs(old, fresh, 0, qMax(0, top - qRound(kDown * dpr)), bottom) : QRect(0, top, fresh.width(), bottom - top);
+        if (!rect.isEmpty())
+            rect = QRect(rect.x(), top, rect.width(), bottom - top);
+    } else if (way == Way::Here && old.size() == fresh.size()) {
+        rect = differs(old, fresh, 0, top, bottom);
+    } else {
+        const int side = way == Way::Here ? 0 : qRound(kSide * dpr);
+        rect = differs(fresh, {}, card, top, bottom);
+        if (!old.isNull())
+            rect |= differs(old, {}, card, top, bottom);
+        if (!rect.isEmpty())
+            rect.adjust(-side, 0, side, 0);
+    }
+    return rect & fresh.rect();
 }
 
 void Passage::start(int ms) {
     const QRect whole = place();
-    const int count = qBound(1, qCeil(whole.width() * dpr * whole.height() * dpr / kStrip), 8);
-    for (int i = 0; i < count; ++i) {
-        const int top = whole.height() * i / count, bottom = whole.height() * (i + 1) / count;
-        strips << new Strip(this, QRect(whole.x(), whole.y() + top, whole.width(), bottom - top));
-        strips.last()->show();
-        strips.last()->raise();
+    const int height = qMax(16, qRound(kStrip / dpr));
+    bool any = false;
+    for (int top = 0; top < whole.height(); top += height) {
+        const int bottom = qMin(top + height, whole.height());
+        Strip* strip = new Strip(this, QRect(whole.x(), whole.y() + top, whole.width(), bottom - top));
+        strip->dirty = changes(qRound(top * dpr), qMin(qRound(bottom * dpr), fresh.height()));
+        any |= !strip->dirty.isEmpty();
+        strips << strip;
+    }
+    if (!any)
+        return end();
+    for (Strip* strip : strips) {
+        strip->show();
+        strip->raise();
     }
     change.set(old.isNull() ? kLeaves : 0);
-    change.to(1, ms, Motion::Curve::Linear, [this]() {
+    change.to(1, ms, Motion::Curve::Linear, [this, whole]() {
         leave.set(0);
-        leave.follow(strips.size(), int(strips.size()) * 16);
+        leave.follow(strips.size(), qCeil(whole.width() * dpr * whole.height() * dpr / kAtOnce) * 16);
     });
 }
 
@@ -180,12 +204,20 @@ void Passage::end() {
     old = fresh = QImage();
 }
 
+// It has arrived as far as anybody can see, and has been painted so.
+bool Passage::still() {
+    const qreal now = change.now(), part = way == Way::Sink ? Motion::easeOut(now) : Motion::easeOut(qMax<qreal>(0, (now - kLeaves) / (1 - kLeaves)));
+    const bool there = part >= kThere, before = arrived;
+    arrived = there;
+    return there && before;
+}
+
 int Passage::shift(qreal done) const {
     const int direction = way == Way::Forward ? 1 : way == Way::Back ? -1 : 0;
     return qRound(direction * kSide * dpr * done);
 }
 
-void Passage::paint(QPainter& painter, const QRect& exposed) {
+void Passage::paint(QPainter& painter, const QRect& exposed, const QRect& dirty) {
     const qreal now = change.now();
     const QRect moves = dirty & exposed;
     if (moves != exposed) {
@@ -202,9 +234,9 @@ void Passage::paint(QPainter& painter, const QRect& exposed) {
     if (way == Way::Sink) {
         const qreal gone = Motion::easeOut(now);
         draw(fresh, {}, 1);
-        if (gone < 1)
+        if (gone < kThere)
             draw(old, {0, qRound(kDown * dpr * gone)}, 1 - gone);
-    } else if (now >= 1) {
+    } else if (now >= 1 || Motion::easeOut(qMax<qreal>(0, (now - kLeaves) / (1 - kLeaves))) >= kThere) {
         draw(fresh, {}, 1);
     } else {
         painter.fillRect(moves, QColor(AtwTheme::Color::Frame));
