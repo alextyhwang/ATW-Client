@@ -57,10 +57,17 @@ def pack_of(packs, version):
     return found[0] if found else None
 
 
+def start_of(mods, version):
+    """The names of the classes a start of this version needs, in their order (scripts/versions/classlists.py). The launcher prepares the first start with it."""
+    path = Path(mods) / "starts" / f"{version}.txt.gz"
+    return path if path.is_file() else None
+
+
 def ours(mods, packs, versions):
     """Every file of ours these versions need."""
     files = [Path(mods) / SETUP, Path(mods) / LOOK] + [Path(mods) / f"ATW-{v}.jar" for v in versions] + sorted(p for p in MENU.rglob("*") if p.is_file())
     files += [pack for v in versions if (pack := pack_of(packs, v))]
+    files += [start for v in versions if (start := start_of(mods, v))]
     for path in files:
         if not path.is_file():
             raise SystemExit(f"Build the ATW mods first: {path} is missing")
