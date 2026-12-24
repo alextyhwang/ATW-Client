@@ -554,6 +554,23 @@ public final class Mc {
         //#endif
     }
 
+    /**
+     * Since 26.3 (SDL3) the game hears no letters, only keys, until somebody asks for them. Minecraft's own fields do so when they are clicked, and ours
+     * have to as well. field is who asks; one that is no longer the last to have asked stops nothing.
+     */
+    public static void typing(Object field, boolean on) {
+        //#if MC >= 260300
+        mc().textInputManager().onTextInputFocusChange(field, on);
+        //#endif
+    }
+
+    /** Nobody of ours asks for letters any more: the screen is closed. */
+    public static void stopTyping() {
+        //#if MC >= 260300
+        mc().textInputManager().stopTextInput();
+        //#endif
+    }
+
     public static void type(char c) {
         //#if MC >= 260100
         screen().charTyped(new net.minecraft.client.input.CharacterEvent(c));
