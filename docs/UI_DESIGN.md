@@ -203,7 +203,7 @@ one clock that runs only while something moves. Rules:
 `setup_motion` measures it in the real window without a screen, and saves pictures of the frames if it gets a folder. Run it alone, with Qt's `bin`
 in `PATH`, `QT_QPA_PLATFORM=offscreen` and, for a screen at 200 %, `QT_SCALE_FACTOR=2`:
 
-    setup_motion-package/setup_motion 1920x1040 12            # all; the slowest hundredth of the frames has to stay below 4 ms
+    setup_motion-package/setup_motion 1920x1040 12            # all; the slowest hundredth has to stay below 4 ms of processor time
     ATW_BUSY=8 setup_motion-package/setup_motion 1920x1040 6  # while eight threads work as an install does: are frames late?
     setup_motion-package/setup_motion 608x785 2 "+page" OUT   # one of them, with what paints how long, and its frames
 
