@@ -12,6 +12,7 @@ Private things stay outside the repository: the server's address, the word in th
       A version can be published again with the same number; the build time tells them apart.
 - [ ] `docs/NEWS.md` has one to three lines for it. `small.py` stops without them.
 - [ ] `python scripts/versions/check.py PACKAGE`: Lunar still gives out every pinned file. If not, pin again ([VERSIONS.md](VERSIONS.md)).
+      Ask twice before you believe it: right after an upload some answers fail.
 - [ ] Nothing private in the commits since the last release: paths with a user name, mail addresses, the server's address, the word.
 
 ## 2. Build
@@ -45,7 +46,10 @@ were installed with the trial word see it. Then on each system, with an empty li
 - [ ] The pasted line installs it.
 - [ ] LAUNCH starts 1.8.9 and one newer version up to the menu, then into a world.
 - [ ] The Mods, Packs, Skin and Settings pages open, and the HUD editor.
-- [ ] A copy from an earlier trial finds the update, exchanges itself and starts again.
+- [ ] A copy from an earlier trial finds the update, exchanges itself and starts again. Without an earlier one, change a line in the package's README and make the trial once more.
+
+Before you time a start, let `atw-launch --prepare VERSION` finish, as the launcher does after a download. A game that is closed right after the menu has not saved its cache, and the launcher then
+prepares the version again in the background.
 
 ## 6. Publish
 
@@ -55,3 +59,4 @@ were installed with the trial word see it. Then on each system, with an empty li
 - [ ] Install it once with the pasted line on each system.
 - [ ] Push the source to `main`.
 - [ ] Copies people play with are brought up to date with `scripts/update_copy.py NEW COPY --backup FOLDER`. It leaves everything of the player alone.
+      With an installed small download as NEW (1.8.9 downloaded), COPY updates itself from then on. A full package does not.
