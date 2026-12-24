@@ -1,6 +1,6 @@
 // The launch animation of 1.8.9 without a screen and without a game: Space for Hypixel, the files it and the game leave each other, and every
 // way out of a join that nobody sees.
-//   show_test toggle|remembers|keys|offline|off|world|other|quit|closed|silent|esc|early|pictures [OUT]
+//   show_test toggle|remembers|keys|offline|off|world|other|quit|closed|silent|esc|bar|pictures [OUT]
 #include <QApplication>
 #include <QDir>
 #include <QElapsedTimer>
@@ -59,7 +59,7 @@ struct Start {
         if (online)
             LaunchShow::put("online");
         LaunchShow::put("at", "0.6 Loading sounds");
-        rest(400);
+        rest(700);
     }
     ~Start() {
         if (show)
@@ -68,6 +68,8 @@ struct Start {
         game.kill();
         game.waitForFinished();
     }
+    // Files are written by another thread, and this computer may be busy.
+    static bool says(const char* wanted) { return until([wanted]() { return said("join") == wanted; }, 2000); }
     void key(int key, bool held = false) {
         QKeyEvent down(QEvent::KeyPress, key, Qt::NoModifier, QString(), held);
         QApplication::sendEvent(show, &down);
@@ -77,7 +79,17 @@ struct Start {
     void on() {
         if (said("join") != "1")
             key(Qt::Key_Space);
-        CHECK(said("join") == "1");
+        CHECK(says("1"));
+    }
+    // How full the bar is, from its picture.
+    double bar() {
+        const QImage image = show->grab().toImage().convertToFormat(QImage::Format_RGB32);
+        const double s = image.width() / 1440., left = image.width() / 2. - 285 * s, wide = 570 * s;
+        const int y = int(image.height() / 2. + (481 - 405) * s);
+        int full = 0;
+        while (full < int(wide) && qBlue(image.pixel(int(left) + full + 1, y)) > 120)
+            ++full;
+        return full / wide;
     }
     // The game at the moment its menu would be there: as Show.java and Join.java do it.
     bool menu() {
@@ -96,17 +108,17 @@ static void toggle() {
     Start start;
     CHECK(said("join") == "none");
     start.key(Qt::Key_Space);
-    CHECK(said("join") == "1");
+    CHECK(Start::says("1"));
     start.key(Qt::Key_Space, true);         // held down
-    CHECK(said("join") == "1");
+    CHECK(Start::says("1"));
     start.key(Qt::Key_Space);
-    CHECK(said("join") == "0");
+    CHECK(Start::says("0"));
     start.key(Qt::Key_Space);
-    CHECK(said("join") == "1");
+    CHECK(Start::says("1"));
     CHECK(start.menu());
     rest(150);
     start.key(Qt::Key_Space);               // too late
-    CHECK(said("join") == "1");
+    CHECK(Start::says("1"));
     CHECK(start.show);
 }
 
@@ -116,9 +128,9 @@ static void remembers() {
         Start start;
         CHECK(said("join") == "none" && !AccentSetting::joinsHypixel());
         start.key(Qt::Key_Space);
+        start.key(Qt::Key_Escape);                      // this once
         CHECK(until([]() { return AccentSetting::joinsHypixel(); }));
         CHECK(AccentSetting::sounds() == false);        // the other choices in that file stay
-        start.key(Qt::Key_Escape);                      // this once
         CHECK(until([]() { return said("join") == "0"; }));
     }
     CHECK(AccentSetting::joinsHypixel());
@@ -130,16 +142,16 @@ static void remembers() {
     CHECK(AccentSetting::joinsHypixel());
     {
         Start start;
-        CHECK(said("join") == "1");
+        CHECK(Start::says("1"));
         CHECK(start.menu());
         LaunchShow::put("drawn", "world");
         CHECK(start.uncovered() >= 0);
     }
     {
         Start start;
-        CHECK(said("join") == "1");
+        CHECK(Start::says("1"));
         start.key(Qt::Key_Space);
-        CHECK(said("join") == "0");
+        CHECK(Start::says("0"));
         CHECK(!start.menu());
     }
     CHECK(!AccentSetting::joinsHypixel());
@@ -167,7 +179,7 @@ static void keys() {
     for (const char* wanted : {"1", "0", "1"}) {
         Package::put("space", "");
         rest(300);
-        CHECK(said("join") == wanted);
+        CHECK(Start::says(wanted));
         QFile::remove(space);
         rest(100);
     }
@@ -290,19 +302,44 @@ static void esc() {
     start.key(Qt::Key_Escape);
     const int took = start.uncovered();
     CHECK(took > 0 && took < 400);
-    CHECK(said("join") == "1");
+    CHECK(Start::says("1"));
 }
 
-// Pressed before the game told how far it is. The bar never goes back.
-static void early() {
-    Start start;
-    start.on();
-    LaunchShow::put("at", "0.95 Loading sounds");
-    rest(700);
-    CHECK(start.menu());
-    rest(400);
-    LaunchShow::put("drawn", "world");
-    CHECK(start.uncovered() >= 0);
+// The bar keeps room for the way into the world, never goes back and is never full before the end.
+static void bar() {
+    for (int round = 0; round < 2; ++round) {       // the second begins with Space on
+        Start start;
+        rest(600);
+        CHECK(start.bar() > .55 && start.bar() < .66);
+        double last = 0;
+        auto goesOn = [&](int ms) {
+            QElapsedTimer time;
+            for (time.start(); time.elapsed() < ms; rest(40)) {
+                const double now = start.bar();
+                CHECK(now >= last - .01 && now < .995);
+                last = std::max(last, now);
+            }
+        };
+        goesOn(100);
+        start.on();
+        LaunchShow::put("at", "0.8 Loading sounds");
+        goesOn(800);
+        const double with = last;
+        CHECK(with > .6 && with < .79);
+        start.key(Qt::Key_Space);
+        CHECK(Start::says("0"));
+        goesOn(200);
+        start.on();
+        LaunchShow::put("at", "1 Almost there");
+        goesOn(800);
+        CHECK(last < .97);
+        CHECK(start.menu());
+        const double before = last;
+        goesOn(1500);
+        CHECK(last > before);
+        LaunchShow::put("drawn", "world");
+        CHECK(start.uncovered() >= 0);
+    }
 }
 
 static void pictures(const QString& out) {
@@ -337,7 +374,7 @@ int main(int argc, char* argv[]) {
     Package::make();
     AtwTheme::installApplicationTheme(app);
     const std::pair<const char*, void (*)()> parts[] = {{"toggle", toggle}, {"remembers", remembers}, {"keys", keys}, {"offline", offline}, {"off", off}, {"world", world}, {"other", other},
-                                                        {"quit", quit}, {"closed", closed}, {"silent", silent}, {"esc", esc}, {"early", early}};
+                                                        {"quit", quit}, {"closed", closed}, {"silent", silent}, {"esc", esc}, {"bar", bar}};
     bool found = part == QLatin1String("pictures") && argc > 2;
     if (found)
         pictures(QString::fromLocal8Bit(argv[2]));

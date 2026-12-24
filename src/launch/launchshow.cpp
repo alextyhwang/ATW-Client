@@ -709,6 +709,9 @@ void LaunchShow::leave() {
     // Without this window nobody would know why a server comes instead of the menu.
     if (joins && !joining)
         desk->write("join", "0");
+    // Only now: it waits for the disk, and until here the game has to hear of the next press at once.
+    if (pressed && joins != joinedLast)
+        desk->remember(joins);
     leaving.start();
     UiSounds::endLoading();
     note("sound");
@@ -825,7 +828,7 @@ void LaunchShow::step() {
         const double counted = std::max(told, quiet > 0 ? std::min(.985, told + .02 * (1 - std::exp(-quiet / 6000))) : 0);
         const double wanted = ready ? 1
             : joining ? aimEnd + (1 - aimEnd) * .96 * (1 - std::exp(-joinTime.elapsed() / 1000. / joinUsual * 1.6))
-            : aimShown + (counted - aimFrom) / std::max(.001, 1 - aimFrom) * (aimEnd - aimShown);
+            : aimed(counted);
         progress += std::max(0., wanted - progress) * (1 - std::exp(-passed / (ready ? 70. : 140.)));
         if (ready && progress > .996 && !leaving.isValid() && (!flying || film.arrived() || clock.elapsed() / 1000. - readySeconds > 1)) {     // the player never waits for the film
             progress = 1;
@@ -977,7 +980,7 @@ void LaunchShow::toggleJoin() {
     if (!offers())
         return;
     setJoins(!joins);
-    desk->remember(joins);
+    pressed = true;
 }
 
 void LaunchShow::setJoins(bool on) {
@@ -992,13 +995,14 @@ void LaunchShow::setJoins(bool on) {
 void LaunchShow::aim() {
     if (!taken || ready)
         return;
+    // The bar may still be on its way to where it belongs.
+    aimShown = std::max(progress, aimed(told));
     aimFrom = told;
-    aimShown = progress;
     aimEnd = 1;
     if (!joins)
         return;
     const double all = remaining(clock.elapsed());
-    aimEnd = progress + (1 - progress) * std::max(0., all - joinUsual) / all;
+    aimEnd = aimShown + (1 - aimShown) * std::max(0., all - joinUsual) / all;
 }
 
 // The game goes to the server behind this window. Whatever is not on the way into the world uncovers it at once.

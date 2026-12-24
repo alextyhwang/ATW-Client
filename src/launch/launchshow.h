@@ -18,6 +18,7 @@
 #include <QVector>
 #include <QWidget>
 
+#include <algorithm>
 #include <functional>
 #include <future>
 #include <memory>
@@ -123,6 +124,8 @@ private:
     void toggleJoin();
     void setJoins(bool on);
     void aim();
+    // Where the bar belongs when the game's number is this.
+    double aimed(double counted) const { return aimShown + (counted - aimFrom) / std::max(.001, 1 - aimFrom) * (aimEnd - aimShown); }
     void joinGoesOn(const QByteArray& drawn, bool quit);
     void giveKeyboard();
     double offerSeen() const;
@@ -189,7 +192,7 @@ private:
     double stood = 0, stoodAt = 0;
     double whole = 0, takenAt = 0;      // until the menu, last time; and the game's number when it began to tell one
     // The player's wish, whether it can still be changed, and how long the way from the menu into the world takes: last time, and now.
-    bool joins = false, joining = false, joinedLast = false, spaceDown = true;
+    bool joins = false, joining = false, joinedLast = false, pressed = false, spaceDown = true;
     double joinUsual = 2.5, joinSeconds = 0, readySeconds = 0;
     QElapsedTimer offered, joinTime;
     double shownOffer = 0;
