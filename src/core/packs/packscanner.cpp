@@ -157,7 +157,11 @@ QString PackPlaces::gameFolder(const QString& gameDir) {
 
 PackPlaces::Home PackPlaces::home() {
     Home at;
+#ifdef ATW_TESTING
     const QString made = qEnvironmentVariable("ATW_TEST_HOME");
+#else
+    const QString made;
+#endif
     at.test = !made.isEmpty();
     at.home = at.test ? QDir::fromNativeSeparators(made) : userHome();
 #if defined(Q_OS_WIN)

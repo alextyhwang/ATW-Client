@@ -1,13 +1,15 @@
 //
-// The first start, shown in the launcher's frame: color, what is taken over from other launchers, sign-in, versions,
-// resource packs, ready. A page that has nothing to offer is left out. "Import from Minecraft or Lunar" in the Game tab
-// shows the import page alone. Developers: docs/ONBOARDING.md.
+// The first start, shown in the launcher's frame: color, what comes over from other launchers, sign-in, versions, resource
+// packs. Then the launcher itself is there. A page that has nothing to offer is left out. "Import from Minecraft or Lunar"
+// in the Game tab shows that page alone. The heading, the card and the buttons are the same for all pages, so only what is
+// in the card changes. Developers: docs/ONBOARDING.md.
 //
 
 #ifndef ATW_GUI_SETUPVIEW_H
 #define ATW_GUI_SETUPVIEW_H
 
 #include <QHash>
+#include <QImage>
 #include <QSet>
 #include <QVector>
 #include <QWidget>
@@ -21,8 +23,9 @@ class AccountPlate;
 class Config;
 class DownloadBar;
 class ImportRow;
-class LaunchButton;
 class PackCard;
+class SetupHeader;
+class SignInPanel;
 class QHBoxLayout;
 class QLabel;
 class QPushButton;
@@ -41,9 +44,14 @@ public:
     SetupView(Mode mode, Config& config, AccountPlate* account, VersionStore* versions, QWidget* parent = nullptr);
     ~SetupView() override;
 
+    // Something the game needs is still on its way: the import, or packs. The launcher keeps this view until idle().
+    bool settling() const { return importer->settling() || !arriving.isEmpty(); }
+    bool working() const { return settling() || importer->copying(); }
+
 signals:
     void finished();
-    void launchRequested();
+    // settling() or working() may be over.
+    void settled();
     void saveFailed();
     // The version the player is going to start with.
     void versionPicked(const QString& version);
@@ -53,30 +61,24 @@ protected:
     void keyPressEvent(QKeyEvent* event) override;
 
 private:
-    enum Page { Color, Takeover, SignIn, Versions, Packs, Ready, Pages };
+    enum Page { Color, Takeover, SignIn, Versions, Packs, Pages };
 
-    struct Sheet {
-        QWidget* page = nullptr;
-        QLabel *title = nullptr, *body = nullptr;
-        QVBoxLayout* content = nullptr;
-        StepBlocks* blocks = nullptr;
-        QPushButton *back = nullptr, *skip = nullptr, *next = nullptr;
-    };
-
-    // A page with a heading, room for its content and the buttons below. A large one has the big ATW tile above it.
-    Sheet& sheet(Page page, bool large, const QString& title, const QString& body, const QString& skip, const QString& next);
+    // Makes the page and returns where its content goes.
+    QVBoxLayout* sheet(Page page);
     void buildColor();
     void buildTakeover();
     void buildSignIn();
     void buildVersions();
     void buildPacks();
-    void buildReady();
 
     // The pages there are now, in order.
     QVector<Page> plan() const;
     void show(Page page);
     void go(int by);
-    void refreshTiles();
+    void next();
+    void later();
+    // Heading and buttons of the page that shows.
+    void tell(const QString& title, const QString& body, const QString& skip, const QString& next);
 
     void foundAll(const FoundGames::Found& result);
     void fillTakeover();
@@ -92,15 +94,15 @@ private:
     void takePacks();
     void usePack(const QString& version, const QString& fileName);
 
-    void fillReady();
-
     const Mode mode;
     Config& config;
     AccountPlate* const account;
     VersionStore* const versions;
-    Sheet sheets[Pages];
+    QWidget* sheets[Pages] = {};
     QStackedWidget* pages;
-    QVector<QLabel*> tiles;
+    SetupHeader* header;
+    StepBlocks* blocks;
+    QPushButton *backButton, *skipButton, *nextButton;
     Page current = Color;
 
     // What is on this computer already.
@@ -108,8 +110,16 @@ private:
     FoundGames::Found found;
     Importer* importer;
     Import::Places places;
+    QHash<int, QImage> logos;           // by FoundGames::Kind
+    bool choosing = false;              // the list to leave single things out
+    QWidget *calm = nullptr, *choice = nullptr;
     QHBoxLayout* badges = nullptr;
+    QLabel* what = nullptr;
+    QPushButton *bring = nullptr, *choose = nullptr;
     ImportRow *optionsRow = nullptr, *serversRow = nullptr, *packsRow = nullptr, *lunarRow = nullptr, *worldsRow = nullptr;
+
+    SignInPanel* signIn = nullptr;
+    QWidget* buyRow = nullptr;
 
     QVector<VersionCard*> cards;
     QStringList picked;                 // versions to play, the first one to start with
@@ -129,10 +139,7 @@ private:
     SegmentSwitch* packSwitch = nullptr;
     QScrollArea* packScroll = nullptr;
 
-    QVector<DownloadBar*> bars;
-    LaunchButton* launch = nullptr;
-    QVBoxLayout* summary = nullptr;
-    QString worldWords;
+    DownloadBar* bar = nullptr;
     QStringList arriving;               // packs that are being downloaded, by version and id
 };
 

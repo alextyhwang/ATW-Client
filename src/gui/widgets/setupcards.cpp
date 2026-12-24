@@ -63,38 +63,33 @@ void StepBlocks::paintEvent(QPaintEvent*) {
 
 // ---- What was found ----
 
-FoundBadge::FoundBadge(FoundGames::Kind kind, QWidget* parent) : QWidget(parent), kind(kind) {
-    setAccessibleName(name(kind));
-    setFixedHeight(52);
-    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+ProgramLogo::ProgramLogo(FoundGames::Kind kind, const QString& name, const QImage& logo, QWidget* parent) : QWidget(parent), kind(kind), name(name), logo(logo) {
+    setAccessibleName(name);
+    setFixedSize(116, 112);
 }
 
-QString FoundBadge::name(FoundGames::Kind kind) {
-    switch (kind) {
-    case FoundGames::Kind::Minecraft: return QStringLiteral("Minecraft");
-    case FoundGames::Kind::Lunar: return QStringLiteral("Lunar");
-    case FoundGames::Kind::Badlion: return QStringLiteral("Badlion");
-    default: return QStringLiteral("More");
-    }
-}
-
-void FoundBadge::paintEvent(QPaintEvent*) {
+void ProgramLogo::paintEvent(QPaintEvent*) {
     QPainter painter(this);
-    painter.fillRect(rect(), QColor(0x1E, 0x1E, 0x20));
-    painter.fillRect(QRect(0, height() - 3, width(), 3), tint(0x33599F));
+    constexpr int size = 72;
+    const QRectF place((width() - size) / 2, 0, size, size);
+    if (!logo.isNull()) {
+        const qreal dpr = devicePixelRatioF();
+        QImage scaled = logo.scaled(QSize(size, size) * dpr, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        scaled.setDevicePixelRatio(dpr);
+        painter.drawImage(QPointF(place.center().x() - scaled.width() / dpr / 2, place.center().y() - scaled.height() / dpr / 2), scaled);
+    } else if (kind == FoundGames::Kind::Minecraft) {
+        painter.drawPixmap(place, QPixmap(QStringLiteral(":/res/version-icons/1.8.png")), QRectF(0, 0, 24, 24));
+    } else if (kind == FoundGames::Kind::Lunar) {
+        cells(painter, kMoon, 12, place.topLeft(), 6, {{'o', QColor(0xE7, 0xED, 0xF9)}});
+    } else if (kind == FoundGames::Kind::Badlion) {
+        cells(painter, kLion, 12, place.topLeft(), 6, {{'m', QColor(0x9C, 0x5A, 0x22)}, {'f', QColor(0xE2, 0xA9, 0x55)}, {'e', QColor(0x26, 0x1A, 0x10)}, {'n', QColor(0x5A, 0x33, 0x18)}});
+    } else {
+        cells(painter, kChest, 12, place.topLeft(), 6, {{'w', QColor(0x5E, 0x42, 0x22)}, {'b', QColor(0xA8, 0x77, 0x36)}, {'i', QColor(0xC9, 0xCB, 0xD1)}});
+    }
     painter.setFont(AtwTheme::font(18));
     const QFontMetricsF metrics(painter.font());
-    const qreal wide = 30 + 10 + metrics.horizontalAdvance(name(kind)), left = qRound((width() - wide) / 2);
-    const QPointF at(left, 9);
-    if (kind == FoundGames::Kind::Minecraft)
-        painter.drawPixmap(QRectF(left, 8, 32, 32), QPixmap(QStringLiteral(":/res/version-icons/1.8.png")), QRectF(0, 0, 24, 24));
-    else if (kind == FoundGames::Kind::Lunar)
-        cells(painter, kMoon, 12, at, 2.5, {{'o', QColor(0xE7, 0xED, 0xF9)}});
-    else if (kind == FoundGames::Kind::Badlion)
-        cells(painter, kLion, 12, at, 2.5, {{'m', QColor(0x9C, 0x5A, 0x22)}, {'f', QColor(0xE2, 0xA9, 0x55)}, {'e', QColor(0x26, 0x1A, 0x10)}, {'n', QColor(0x5A, 0x33, 0x18)}});
-    else
-        cells(painter, kChest, 12, at, 2.5, {{'w', QColor(0x5E, 0x42, 0x22)}, {'b', QColor(0xA8, 0x77, 0x36)}, {'i', QColor(0xC9, 0xCB, 0xD1)}});
-    shadowed(painter, {left + 40, 31}, name(kind), QColor(Color::ActiveText));
+    const QString words = metrics.elidedText(name, Qt::ElideRight, width());
+    shadowed(painter, {qreal(qRound((width() - metrics.horizontalAdvance(words)) / 2)), 100}, words, QColor(Color::ActiveText));
 }
 
 ImportRow::ImportRow(const QString& title, bool on, QWidget* parent) : QWidget(parent) {

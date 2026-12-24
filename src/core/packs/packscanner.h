@@ -32,7 +32,7 @@ struct FoundPack {
 
 namespace PackPlaces {
 // The player's own folders. The game runs with a private home in its environment, which a finder started by the game
-// inherits, so the system is asked instead. ATW_TEST_HOME names a made-up home, for tests only.
+// inherits, so the system is asked instead. ATW_TEST_HOME names a made-up home in builds for tests (ATW_TESTING).
 struct Home {
     QString home, roaming, local, minecraft, downloads, documents;
     bool test = false;

@@ -27,6 +27,17 @@ using namespace Import;
 
 constexpr qint64 kLargest = 32 * 1024 * 1024;       // of a settings file
 
+QByteArray read(const QString& path) {
+    QFile file(path);
+    return file.size() <= kLargest && file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+// Lunar's copy of the options in a folder, when it is the newer one. After playing without Lunar it is an old one.
+QByteArray lunarOptions(const QString& folder) {
+    const QFileInfo own(folder + QStringLiteral("/options.txt")), copy(folder + QStringLiteral("/optionsLC.txt"));
+    return copy.exists() && copy.lastModified().secsTo(own.lastModified()) < 120 ? read(copy.filePath()) : QByteArray();
+}
+
 // What Lunar keeps beside its profiles that is the player's. Its files with sign-ins are in the same folder, so everything is named.
 const char* const kLunarFiles[] = {"waypoints.json", "pinned_manager.json", "favorite_colors.json", "statistics.json"};
 const char* const kProfileFiles[] = {"mods.json", "general.json", "controls.json", "performance.json", "staff_mods.json", "sound_settings.txt", "profanity_filter.txt"};
@@ -35,11 +46,6 @@ const char* const kNewerFiles[] = {"cosmetics.json", "cosmetic-controls.json"};
 const char* const kNewerFolders[] = {"mods", "killsounds"};
 // The settings format of 1.8.9's build. Lunar brings an older one up to date by itself, and never goes back.
 constexpr int kClassicFormat = 7;
-
-QByteArray read(const QString& path) {
-    QFile file(path);
-    return file.size() <= kLargest && file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
-}
 
 QByteArray sum(const QString& path) {
     QFile file(path);
@@ -335,7 +341,7 @@ Import::Result Import::take(const FoundGames::Found& found, const Choice& choice
             options = "maxFps:260\nenableVsync:false\nonboardAccessibility:false\n";
         const QByteArray start = options;
         if (choice.options)
-            options = GameOptions::convert(from, read(game.folder + QStringLiteral("/optionsLC.txt")), target.version, options);
+            options = GameOptions::convert(from, lunarOptions(game.folder), target.version, options);
         if (choice.packs) {
             QStringList used;
             for (const QString& name : GameOptions::packs(from)) {

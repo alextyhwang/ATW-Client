@@ -345,6 +345,12 @@ static void take(const QString& scratch) {
     CHECK(get(two + "/Default/mods/FPS.json") == "{\"version\":44}" && !QFileInfo::exists(two + "/Default/mods/OLD.json") && get(two + "/version") == "44" && get(two + "/migrator-hash") == "123");
     CHECK(get(one + "/ATW/mods.json") == "{\"ours\":1}");
 
+    // After playing without Lunar its own copy of the options is an old one.
+    put(home + "/.lunarclient/profiles/1.8/options.txt", kOld);
+    age(home + "/.lunarclient/profiles/1.8/optionsLC.txt", 20);
+    Import::take(FoundGames::search(), Import::Choice(), places);
+    CHECK(value(get(ours + "/games/1.8.9/options.txt"), "key_key.sprint") == "46");
+
     // Later: a change of the player's is noticed.
     CHECK(!Import::changed(places));
     put(ours + "/games/1.21.11/options.txt", newest + "fov:0.1\n");

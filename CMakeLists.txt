@@ -242,6 +242,10 @@ set(ATW_AUTH_UI_SOURCES
         src/gui/widgets/windowframe.h
         src/gui/widgets/hover.cpp
         src/gui/widgets/hover.h
+        src/auth/signinpanel.cpp
+        src/auth/signinpanel.h
+        src/gui/widgets/setupheader.cpp
+        src/gui/widgets/setupheader.h
         src/gui/widgets/setupdialog.cpp
         src/gui/widgets/setupdialog.h
         src/gui/style/atwtheme.cpp
@@ -309,6 +313,8 @@ set(ATW_WIDGET_UI_SOURCES
         src/gui/widgets/accentpicker.h
         src/core/onboard/importer.cpp
         src/core/onboard/importer.h
+        src/core/onboard/programicons.cpp
+        src/core/onboard/programicons.h
         src/core/onboard/packshop.cpp
         src/core/onboard/packshop.h
         src/gui/widgets/setupcards.cpp
@@ -695,5 +701,7 @@ endif()
 
 option(ATW_TESTS "Add the launcher's own tests (scripts/tests/tests.cmake)" OFF)
 if(ATW_TESTS)
+    # Lets tests put a made-up home folder, Microsoft and Modrinth in place of the real ones. Not for packages.
+    add_compile_definitions(ATW_TESTING)
     include(scripts/tests/tests.cmake)
 endif()

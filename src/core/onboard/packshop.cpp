@@ -77,7 +77,11 @@ QNetworkRequest request(const QUrl& url) {
 
 // A made-up Modrinth on this computer, for tests.
 QString testServer() {
+#ifdef ATW_TESTING
     const QString server = qEnvironmentVariable("ATW_PACKS_TEST");
+#else
+    const QString server;
+#endif
     return server.startsWith(QLatin1String("http://127.0.0.1:")) ? server : QString();
 }
 }
@@ -268,6 +272,11 @@ void PackShop::fetch(const QString& version, const PackOffer& offer, const QStri
         return emit fetched(version, offer.project, QString());
     loading.insert(key);
     struct Arriving {
+        // A half one goes, also when the launcher closes.
+        ~Arriving() {
+            if (file.fileName().endsWith(QLatin1String(".part")))
+                file.remove();
+        }
         QFile file;
         QCryptographicHash sum{QCryptographicHash::Sha512};
         qint64 bytes = 0;
@@ -302,8 +311,6 @@ void PackShop::fetch(const QString& version, const PackOffer& offer, const QStri
                     name = wanted;
             }
         }
-        if (now->file.fileName().endsWith(QLatin1String(".part")))
-            now->file.remove();
         loading.remove(key);
         emit fetched(version, offer.project, name);
     });

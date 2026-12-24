@@ -1,112 +1,58 @@
 //
-// Microsoft device-code sign-in dialog. See signindialog.h.
+// Microsoft sign-in dialog. See signindialog.h.
 //
 
 #include "signindialog.h"
 
-#include <QClipboard>
-#include <QDesktopServices>
-#include <QGuiApplication>
 #include <QHBoxLayout>
-#include <QLabel>
 #include <QPushButton>
 #include <QVBoxLayout>
 
 #include "auth/accountstore.h"
-#include "auth/msaauth.h"
 #include "auth/passworddialog.h"
+#include "auth/signinpanel.h"
 
 SignInDialog::SignInDialog(const QString& clientId, bool allowOffline, const QString& notice, QWidget* parent)
-    : SetupDialog(QStringLiteral("Sign in with Microsoft"),
-                  QStringLiteral("Type this code on the page that opens. Use the account that owns Minecraft."), parent),
-      auth(new MsaAuth(clientId, this)), clientId(MsaAuth::resolveClientId(clientId)) {
+    : SetupDialog(notice.isEmpty() ? QStringLiteral("Sign in to play online") : QStringLiteral("Sign in again"),
+                  notice.isEmpty() ? QStringLiteral("Use the Microsoft account that owns Minecraft.") : notice, parent),
+      panel(new SignInPanel(clientId)) {
     setWindowTitle(QStringLiteral("ATW Client - Sign in"));
-    if (!notice.isEmpty())
-        setHeading(QStringLiteral("Sign in again"), notice);
-
-    codeLabel = new QLabel(QStringLiteral("--------"));
-    codeLabel->setObjectName(QStringLiteral("setupCode"));
-    codeLabel->setAlignment(Qt::AlignCenter);
-    codeLabel->setFixedHeight(76);
-    codeLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    content->addWidget(codeLabel);
-
-    retryButton = button(QStringLiteral("Try again"), false);
-    retryButton->hide();
-    connect(retryButton, &QPushButton::clicked, this, &SignInDialog::start);
-    leading->addWidget(retryButton);
+    content->addSpacing(24);
+    content->addWidget(panel);
     if (allowOffline) {
         QPushButton* offlineButton = button(QStringLiteral("Play offline"), false);
         offlineButton->setToolTip(QStringLiteral("Start without an account. Online servers will reject you."));
         connect(offlineButton, &QPushButton::clicked, this, [this]() {
+            panel->cancel();
             offline = true;
             accept();
         });
         trailing->addWidget(offlineButton);
     }
-    openButton = button(QStringLiteral("Copy code and open"), true);
-    openButton->setEnabled(false);
-    connect(openButton, &QPushButton::clicked, this, [this]() {
-        QGuiApplication::clipboard()->setText(userCode);
-        QDesktopServices::openUrl(verificationUri);
-        setStatus(QStringLiteral("Code copied. Paste it on the Microsoft page, then sign in. This window continues by itself."));
-    });
-    trailing->addWidget(openButton);
-
-    connect(auth, &MsaAuth::deviceCode, this, [this](const QString& code, const QUrl& uri) {
-        userCode = code;
-        verificationUri = uri;
-        codeLabel->setText(code);
-        openButton->setEnabled(true);
-        openButton->setToolTip(uri.toString());
-    });
-    connect(auth, &MsaAuth::progress, this, [this](const QString& message) { setStatus(message); });
-    connect(auth, &MsaAuth::succeeded, this, &SignInDialog::onSucceeded);
-    connect(auth, &MsaAuth::failed, this, [this](const QString& message, bool) { onFailed(message); });
-    connect(this, &QDialog::finished, auth, &MsaAuth::cancel);
-
-    start();
+    QPushButton* close = button(QStringLiteral("Close"), false);
+    connect(close, &QPushButton::clicked, this, &SignInDialog::reject);
+    trailing->addWidget(close);
+    connect(panel, &SignInPanel::saved, this, [this]() { done = true; });
+    connect(panel, &SignInPanel::finished, this, &QDialog::accept);
 }
 
-void SignInDialog::start() {
-    retryButton->hide();
-    openButton->setEnabled(false);
-    codeLabel->setText(QStringLiteral("--------"));
-    auth->startDeviceLogin();
+QString SignInDialog::accountName() const {
+    return panel->accountName();
 }
 
-void SignInDialog::onSucceeded(const MinecraftAccount& account) {
-    // Without a master password the system protects it. A failed file write must never sign out an existing account.
-    AccountStore::SavedAccount saved{QString(), clientId, account};
-    QString error;
-    bool done = AccountStore::add(saved, masterPassword, &error);
-    if (!done && masterPassword.isEmpty()) {
-        // This computer has no place for secrets, or it is locked. A password of the player's own does without.
-        AccountStore::log(QStringLiteral("The system could not protect the sign-in: ") + error);
-        PasswordDialog passwordDialog(PasswordDialog::Mode::Create, account.name, QString(), false, this);
-        if (passwordDialog.exec() == QDialog::Accepted) {
-            masterPassword = passwordDialog.password();
-            rememberIt = passwordDialog.remember();
-            done = AccountStore::add(saved, masterPassword, &error);
-        }
-    }
-    if (!done) {
-        AccountStore::log(QStringLiteral("Sign-in could not be saved: ") + error);
-        return onFailed(QStringLiteral("Signed in, but the account could not be saved. ") + error);
-    }
-    AccountStore::log(QStringLiteral("Signed in as %1.").arg(account.name));
-    signedInName = account.name;
-    if (masterPassword.isEmpty() || !rememberIt || !AccountStore::rememberPassword(saved.localId, masterPassword))
-        AccountStore::forgetPassword();
-    accept();
+QString SignInDialog::password() const {
+    return panel->masterPassword();
 }
 
-void SignInDialog::onFailed(const QString& message) {
-    AccountStore::log(QStringLiteral("Sign-in failed: ") + message);
-    setStatus(message, true);
-    openButton->setEnabled(false);
-    codeLabel->setText(QStringLiteral("--------"));
-    retryButton->show();
+void SignInDialog::useMasterPassword(const QString& password, bool remember) {
+    panel->useMasterPassword(password, remember);
+}
+
+void SignInDialog::reject() {
+    if (done)
+        return accept();
+    panel->cancel();
+    SetupDialog::reject();
 }
 
 bool signInAccount(const QString& clientId, QWidget* parent) {

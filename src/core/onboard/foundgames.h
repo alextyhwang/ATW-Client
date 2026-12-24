@@ -35,7 +35,8 @@ struct World {
 
 struct Found {
     QVector<Game> games;        // the last played first, modpacks of other launchers at the end
-    QVector<Kind> kinds;        // which launchers there are, in the order of Kind; also ones without a game folder of their own
+    QVector<Kind> kinds;        // which launchers there are, in the order of Kind. Lunar and Badlion often play in Minecraft's folder
+                                // and have none of their own; what is in it is there once.
     QString lunarSettings;      // Lunar's settings/game, when it has profiles
     QStringList lunarProfiles;  // folders in it, the active one first
     int servers = 0;            // different addresses in all server lists

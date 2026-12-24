@@ -31,17 +31,18 @@ private:
     int step = 0, steps = 1;
 };
 
-// A launcher that was found, with a small picture.
-class FoundBadge : public QWidget {
+// A launcher that was found: its logo as it is installed here (programicons.h), else a small drawing, and its name below.
+class ProgramLogo : public QWidget {
 public:
-    explicit FoundBadge(FoundGames::Kind kind, QWidget* parent = nullptr);
-    static QString name(FoundGames::Kind kind);
+    ProgramLogo(FoundGames::Kind kind, const QString& name, const QImage& logo, QWidget* parent = nullptr);
 
 protected:
     void paintEvent(QPaintEvent* event) override;
 
 private:
     FoundGames::Kind kind;
+    QString name;
+    QImage logo;
 };
 
 // One thing to take over: what, a few words and a switch. A click anywhere on it switches.

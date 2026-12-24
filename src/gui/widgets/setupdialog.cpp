@@ -19,13 +19,13 @@
 #include "gui/style/accent.h"
 #include "gui/style/atwtheme.h"
 #include "gui/widgets/customtitlebar.h"
+#include "gui/widgets/setupheader.h"
 #include "gui/widgets/windowframe.h"
 
 using namespace AtwTheme;
 
 namespace {
-constexpr int kTile = 128;
-constexpr int kHeight = 600;
+constexpr int kHeight = 560;
 constexpr int kField = 46;
 constexpr int kBlock = 16;
 constexpr int kBlockGap = 7;
@@ -39,21 +39,10 @@ SetupDialog::SetupDialog(const QString& title, const QString& body, QWidget* par
     setFixedSize(Metrics::FrameWidth + 2 * m, kHeight + 2 * m);
 
     WindowFrame* frame = new WindowFrame(this);
-    QLabel* tile = new QLabel();
-    tile->setFixedSize(kTile, kTile);
-    tile->setAccessibleName(QStringLiteral("ATW Client"));
-    const qreal dpr = devicePixelRatioF();
-    QPixmap pixmap = appTile().scaled(qRound(kTile * dpr), qRound(kTile * dpr), Qt::KeepAspectRatio, Qt::SmoothTransformation);
-    pixmap.setDevicePixelRatio(dpr);
-    tile->setPixmap(pixmap);
-
+    header = new SetupHeader();
+    header->setText(title, body);
     QFrame* card = new QFrame();
     card->setObjectName(QStringLiteral("card"));
-    heading = new QLabel(title);
-    heading->setObjectName(QStringLiteral("setupTitle"));
-    text = new QLabel(body);
-    text->setObjectName(QStringLiteral("setupBody"));
-    text->setWordWrap(true);
     status = new QLabel();
     status->setObjectName(QStringLiteral("setupStatus"));
     status->setWordWrap(true);
@@ -74,22 +63,21 @@ SetupDialog::SetupDialog(const QString& title, const QString& body, QWidget* par
     const int pad = Metrics::CardPadding + 4;
     page->setContentsMargins(pad, pad, pad, Metrics::CardPadding);
     page->setSpacing(14);
-    page->addWidget(heading);
-    page->addWidget(text);
-    page->addSpacing(4);
     page->addLayout(content);
     page->addWidget(status);
     page->addStretch();
     page->addLayout(footer);
 
-    // Same rhythm as the first-run pages: the tile overlaps the header split.
+    // Same rhythm as the first-run pages (setupview.cpp).
     QVBoxLayout* root = new QVBoxLayout(frame);
     root->setSpacing(0);
     root->setContentsMargins(m + Metrics::Margin, m + Metrics::TitleTop, m + Metrics::Margin, m + Metrics::BottomMargin);
-    root->addWidget(new CustomTitleBar(frame));
+    CustomTitleBar* titleBar = new CustomTitleBar(frame);
+    titleBar->showNothing();
+    root->addWidget(titleBar);
     root->addSpacing(12);
-    root->addWidget(tile, 0, Qt::AlignHCenter);
-    root->addSpacing(28);
+    root->addWidget(header);
+    root->addSpacing(12);
     root->addWidget(card, 1);
     QVBoxLayout* outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
@@ -122,8 +110,7 @@ void SetupDialog::showEvent(QShowEvent* event) {
 }
 
 void SetupDialog::setHeading(const QString& title, const QString& body) {
-    heading->setText(title);
-    text->setText(body);
+    header->setText(title, body);
 }
 
 void SetupDialog::setStatus(const QString& message, bool error) {

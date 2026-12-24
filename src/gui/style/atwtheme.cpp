@@ -400,11 +400,17 @@ QLabel#setupStatus {
     color: #929292;
     font-size: 16px;
 }
-QLabel#setupCode {
-    background-color: #1B1B1E;
+SetupView QPushButton#primary[tall="true"], SetupDialog QPushButton#primary[tall="true"] {
+    min-height: 48px;
+    font-size: 20px;
+}
+QLabel#signInBig {
     color: #E7EDF9;
     font-size: 40px;
-    border-bottom: 3px solid #4779D8;
+}
+QLabel#found {
+    color: #E7EDF9;
+    font-size: 18px;
 }
 QToolButton#reveal {
     background: transparent;
@@ -414,6 +420,10 @@ QToolButton#reveal {
 }
 QToolButton#reveal:hover {
     color: #E7EDF9;
+}
+SetupView QPushButton#quiet {
+    min-height: 20px;
+    font-size: 16px;
 }
 SetupView QPushButton, SetupDialog QPushButton {
     min-height: 32px;
