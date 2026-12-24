@@ -14,6 +14,8 @@ public final class Config {
     public boolean safeWalk = false, noHitDelay = true, mapRound = false, mapTurns = true, mapLeft = false;
     /** The map at an angle, as on 1.8.9, or from straight above. */
     public boolean map3d = true;
+    /** The map changes to the cave or the building the player is in. */
+    public boolean mapRooms = true;
     /** B, because M and N open Lunar's waypoints on these versions. */
     public int keyBigMap = 66, keyZoomIn = 61, keyZoomOut = 45, keyZoomReset = 92, keySafeWalk = 75;
 

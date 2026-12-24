@@ -37,6 +37,9 @@ public final class TerrainCache {
     private static final float RELIEF_PER_BLOCK = 0.035F, RELIEF_LIMIT = 0.16F;
     /** Under a roof of bedrock the world is cut open this far above the feet, and again once they come within or drop below the two others. */
     private static final int CUT_ABOVE = 12, CUT_NEAR = 5, CUT_FAR = 30, ROOF = 127;
+    /** How high walls stand over the floor in a room's map, the light on their tops, and that on the ground outside. */
+    private static final int WALL = 2;
+    private static final float WALL_TOP = 0.6F, OUTSIDE = 0.75F;
     /** From higher above the ground than this the map follows the ground instead of the feet. */
     private static final double HIGH = 40;
 
@@ -54,6 +57,10 @@ public final class TerrainCache {
     public final Work work = new Work();
     public final double blocksPerSample;
     private final int reach, cutRadius, sink;
+    /** The room this is the map of, or null for the surface. */
+    private final Slice slice;
+    /** A sample of several blocks lies around its place, one of a single block begins there. In samples. */
+    private final double shift;
     private final String name;
     private final MapSheet.Maker maker;
     private final Consumer<String> log;
@@ -76,7 +83,9 @@ public final class TerrainCache {
     private double drop, lastDrop;
 
     /** @param reach how many samples the map holds in each direction */
-    public TerrainCache(String name, double blocksPerSample, int reach, MapSheet.Maker maker, Consumer<String> log) {
+    private TerrainCache(String name, double blocksPerSample, int reach, MapSheet.Maker maker, Consumer<String> log, Slice slice) {
+        this.slice = slice;
+        shift = slice == null ? 0 : 0.5;
         this.name = name;
         this.blocksPerSample = blocksPerSample;
         this.reach = reach;
@@ -87,11 +96,16 @@ public final class TerrainCache {
     }
 
     public static TerrainCache small(MapSheet.Maker maker, Consumer<String> log) {
-        return new TerrainCache("small", 1.5, 92, maker, log);
+        return new TerrainCache("small", 1.5, 92, maker, log, null);
     }
 
     public static TerrainCache big(MapSheet.Maker maker, Consumer<String> log) {
-        return new TerrainCache("big", 2, HALF - 2, maker, log);
+        return new TerrainCache("big", 2, HALF - 2, maker, log, null);
+    }
+
+    /** Every block has its own sample, so that a tunnel or a wall one block wide is there. */
+    static TerrainCache inside(MapSheet.Maker maker, Consumer<String> log, Slice slice) {
+        return new TerrainCache("inside", 1, HALF - 2, maker, log, slice);
     }
 
     public boolean canDraw() {
@@ -177,7 +191,7 @@ public final class TerrainCache {
         prepare(currentWorld, from, x, feet, z);
         updateCutout(diorama ? indoorY : Ground.NONE);
         // What runs beside the map in view keeps to its small share.
-        boolean filling = nanos >= BUDGET_NANOS && waiting > MUCH;
+        boolean filling = nanos >= BUDGET_NANOS && waiting + (slice == null ? 0 : cutRefresh.cardinality()) > MUCH;
         if (filling) {
             nanos = Math.max(nanos, FILL_NANOS);
             most = Math.max(most, FILL_SAMPLES);
@@ -226,7 +240,7 @@ public final class TerrainCache {
             ground = from;
             if (world != currentWorld) begin(currentWorld, targetX, targetZ);
             else moveCenter(targetX, targetZ);
-            updateRoof(floor(x), feet, floor(z));
+            if (slice == null) updateRoof(floor(x), feet, floor(z));
             if (++sinceArrivals >= 5) arrivals();
         } catch (Throwable error) {
             fail("prepare", error);
@@ -294,6 +308,11 @@ public final class TerrainCache {
         cutX = centerX;
         cutZ = centerZ;
         cutY = y;
+    }
+
+    /** The room changed here: look at the place again, and at those beside it, whose walls depend on it. */
+    void refresh(int x, int z) {
+        for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) if (inside(x + dx, z + dz)) cutRefresh.set(index(x + dx, z + dz));
     }
 
     private boolean insideCutout(int dx, int dz) {
@@ -396,7 +415,8 @@ public final class TerrainCache {
         if (busy()) return 0;
         int tier = 0;
         while (tier < IDLE_TICKS.length && stableTicks >= IDLE_TICKS[tier]) tier++;
-        return tier;
+        // Hills around a room depend on its height, and only this looks at them again.
+        return slice == null ? tier : Math.min(tier, 1);
     }
 
     private void finishTick() {
@@ -481,6 +501,7 @@ public final class TerrainCache {
 
     /** One place: the highest column of the blocks it stands for, so that a bridge one block wide stays whole. */
     private boolean look(int sampleX, int sampleZ) {
+        if (slice != null) return lookInside(sampleX, sampleZ);
         boolean cut = cutY != Ground.NONE && insideCutout(sampleX - cutX, sampleZ - cutZ);
         boolean near = Math.abs(sampleX - centerX) <= NEAR && Math.abs(sampleZ - centerZ) <= NEAR;
         int width = Math.max(1, (int) Math.ceil(blocksPerSample));
@@ -520,6 +541,51 @@ public final class TerrainCache {
         return changed;
     }
 
+    /**
+     * One column of a room's map: its floor; or the wall beside a floor, as high as one can look over; or the ground under the sky,
+     * where it is lower than the cut. Everything else is rock, or a hollow the player has no way into, and both look the same: empty.
+     */
+    private boolean lookInside(int x, int z) {
+        if (!ground.loaded(x, z)) {
+            missing.set(chunkSlot(x >> 4, z >> 4));
+            ground.release();
+            return set(x, z, UNLOADED, 0, 0, 0, 0, 0);
+        }
+        int own = slice.floor(x, z), high = Ground.NONE, low = Integer.MAX_VALUE, wall = 0;
+        for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
+            int floor = dx == 0 && dz == 0 ? Ground.NONE : slice.floor(x + dx, z + dz);
+            if (floor == Ground.NONE || floor == Slice.PIT || own == Ground.NONE && ground.matter(x, floor + 1, z) < Ground.LEAVES) continue;
+            if (floor > high) {
+                high = floor;
+                wall = floor + 1;
+            }
+            low = Math.min(low, floor);
+        }
+        boolean changed;
+        if (own == Slice.PIT) {
+            changed = set(x, z, VOID, 0, 0, 0, 0, 0);
+        } else if (own != Ground.NONE) {
+            int color = scale(ground.color(x, own, z), slice.underSky(x, z) ? OUTSIDE : 1), side = low < own ? ground.color(x, Math.max(low + 1, own - 1), z) : color;
+            changed = part(x, z, own, Math.min(low, own - 2), color, side);
+        } else if (high != Ground.NONE) {
+            int color = ground.color(x, wall, z);
+            changed = part(x, z, high + WALL, low - 2, scale(color, WALL_TOP), color);
+        } else {
+            int top = ground.top(x, z);
+            while (top != Ground.NONE && ground.matter(x, top, z) == Ground.LEAVES) top = ground.below(x, top - 1, z);
+            changed = top == Ground.NONE || top > slice.cut() ? set(x, z, VOID, 0, 0, 0, 0, 0) : columnAt(x, z, x, top, z, false);
+        }
+        ground.release();
+        return changed;
+    }
+
+    /** From top down to low. What is under a floor is not shown, so there is never a gap below it. */
+    private boolean part(int x, int z, int top, int low, int color, int side) {
+        low = Math.max(low, bottom);
+        int thick = Math.max(1, Math.min(255, top - low + 1));
+        return set(x, z, SOLID, top, color, thick << 16, side & 0xFFFFFF, Math.max(1, level(top) - thick));
+    }
+
     /** Where the cut meets rock, the hollow below it; the cut itself where there is none. */
     private int underRoof(int x, int z) {
         int y = ground.below(x, roofY, z);
@@ -555,7 +621,8 @@ public final class TerrainCache {
         return HeightRange.level(y, bottom);
     }
 
-    private static int byHeight(int rgb, int y) {
+    private int byHeight(int rgb, int y) {
+        if (slice != null) return scale(rgb, OUTSIDE);
         return scale(rgb, 0.78F + clamp((y - 48) / 160F, 0, 0.22F));
     }
 
@@ -778,20 +845,20 @@ public final class TerrainCache {
         out[6] = baseX + HALF + 0.5F;
         out[7] = baseZ + HALF + 0.5F;
         out[8] = reach + 0.499F;
-        out[9] = out[6] + (float) (x / blocksPerSample - centerX);
-        out[10] = out[7] + (float) (z / blocksPerSample - centerZ);
+        out[9] = out[6] + (float) (x / blocksPerSample - shift - centerX);
+        out[10] = out[7] + (float) (z / blocksPerSample - shift - centerZ);
         out[11] = cutY == Ground.NONE ? -1 : (cutRadius - 2) * (cutRadius - 2);
     }
 
     /** The place on the texture under a point of the map, in texels. mapX and mapY count from the player, blocks is what one of them spans. */
     public float textureX(MapProjection view, float mapX, float mapY, double x, double sin, double cos, double blocks) {
         double scale = blocks / blocksPerSample / view.scale;
-        return (float) (baseX + HALF + 0.5 + x / blocksPerSample - centerX + (-cos * mapX + sin * view.groundY(mapY)) * scale);
+        return (float) (baseX + HALF + 0.5 - shift + x / blocksPerSample - centerX + (-cos * mapX + sin * view.groundY(mapY)) * scale);
     }
 
     public float textureY(MapProjection view, float mapX, float mapY, double z, double sin, double cos, double blocks) {
         double scale = blocks / blocksPerSample / view.scale;
-        return (float) (baseZ + HALF + 0.5 + z / blocksPerSample - centerZ + (-sin * mapX - cos * view.groundY(mapY)) * scale);
+        return (float) (baseZ + HALF + 0.5 - shift + z / blocksPerSample - centerZ + (-sin * mapX - cos * view.groundY(mapY)) * scale);
     }
 
     private static int floor(double value) {

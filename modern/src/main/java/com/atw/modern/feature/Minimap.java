@@ -11,6 +11,7 @@ import com.atw.modern.game.Pixels;
 import com.atw.modern.game.Sheet;
 import com.atw.optimalzone.map.AutoZoom;
 import com.atw.optimalzone.map.Ground;
+import com.atw.optimalzone.map.Inside;
 import com.atw.optimalzone.map.MapArt;
 import com.atw.optimalzone.map.MapPen;
 import com.atw.optimalzone.map.MapProjection;
@@ -41,8 +42,10 @@ public final class Minimap {
     private final MapZoom zoom = new MapZoom();
     private final AutoZoom auto = new AutoZoom();
     private final Land land = new Land();
+    private final Inside inside = new Inside(Sheet::new, Atw::log);
     private final TerrainCache[] caches = new TerrainCache[2];
     private final Diorama[] shaders = new Diorama[2];
+    private Diorama insideShader;
     private final Batch shape = new Batch(), ground = new Batch();
     private final Pen pen = new Pen();
     private final List<Mark> marks = new ArrayList<>();
@@ -78,6 +81,7 @@ public final class Minimap {
         if (world == null) return;
         world = null;
         for (TerrainCache cache : caches) if (cache != null) cache.reset();
+        inside.reset();
         land.in(null);
         auto.reset();
         marks.clear();
@@ -125,7 +129,14 @@ public final class Minimap {
         angled = c.map3d && Diorama.ready();
         cache.setDiorama(angled);
         long start = System.nanoTime();
-        int indoors = angled ? TerrainCache.indoors(land, x, y, z) : Ground.NONE;
+        if (c.mapRooms) inside.tick(world, land, x, y, z, angled);
+        else inside.reset();
+        int indoors = c.mapRooms ? inside.opening(y) : angled ? TerrainCache.indoors(land, x, y, z) : Ground.NONE;
+        if (inside.active()) {
+            // The surface stays ready for the way out.
+            cache.tick(world, land, x, y, z, indoors, TerrainCache.PREWARM_NANOS, TerrainCache.PREWARM_SAMPLES);
+            return;
+        }
         cache.tick(world, land, x, y, z, indoors, TerrainCache.BUDGET_NANOS, TerrainCache.MOST_SAMPLES);
         // Once the small map is whole, the big one gets ready in the time that is left, so it opens whole. In Bed Wars it doesn't wait.
         if (!big && (BaseAlert.base != null || cache.isWarm()) && System.nanoTime() - start <= TerrainCache.PREWARM_HEADROOM_NANOS) {
@@ -159,7 +170,7 @@ public final class Minimap {
     }
 
     private double reach() {
-        return big ? MapArt.markerReach(size() * 0.5F - MapArt.PADDING, true) * zoom.expandedScale() : MapArt.markerReach(MapArt.SMALL * 0.5F - MapArt.PADDING, Config.get().mapRound) * auto.shown();
+        return big ? MapArt.markerReach(size() * 0.5F - MapArt.PADDING, true) * inside.bigScale(zoom.expandedScale()) : MapArt.markerReach(MapArt.SMALL * 0.5F - MapArt.PADDING, Config.get().mapRound) * auto.shown();
     }
 
     /** Map pixels per interface pixel. The map keeps its size on the screen when the interface is set larger than 1.8.9 would have it. */
@@ -176,15 +187,17 @@ public final class Minimap {
     public void draw(Canvas canvas, float partial) {
         Config c = Config.get();
         if (!c.minimap || world != Mc.mc().level || Mc.screen() != null && !Mc.screen().getClass().getSimpleName().equals("ChatScreen") && !Selftest.running()) return;
-        TerrainCache cache = caches[big ? BIG : SMALL];
+        boolean indoors = inside.active();
+        TerrainCache cache = indoors ? inside.cache() : caches[big ? BIG : SMALL];
         if (cache == null) return;
+        if (indoors && insideShader == null) insideShader = new Diorama("inside");
         double unit = unit(), width = Canvas.width() / unit, height = Canvas.height() / unit;
         float size = size(), radius = size * 0.5F - MapArt.PADDING;
         boolean round = big || c.mapRound;
         // Lunar keeps its own readouts in the upper left.
         float x = (float) (big ? width / 2 : c.mapLeft ? MapArt.MARGIN + size / 2 : width - MapArt.MARGIN - size / 2), y = (float) (big ? height / 2 : Math.max(MapArt.MARGIN, READOUT / unit) + size / 2);
         double blocks = auto.step(zoom.normalScale(auto.wanted()), System.nanoTime());
-        if (big) blocks = zoom.expandedScale();
+        if (big) blocks = inside.bigScale(zoom.expandedScale());
         LocalPlayer me = Mc.mc().player;
         Vec3 at = Mc.at(me, partial);
         // North up looks south to north, as someone who faces north would.
@@ -203,7 +216,7 @@ public final class Minimap {
             if (Diorama.ready()) {
                 if (c.map3d) view = big ? MapProjection.EXPANDED : MapProjection.CORNER;
                 place(cache, view, x, y, radius, round, at, sin, cos, blocks);
-                shaders[big ? BIG : SMALL].draw(canvas, ground, cache, view, at.x, at.y, at.z, partial, sin, cos);
+                (indoors ? insideShader : shaders[big ? BIG : SMALL]).draw(canvas, ground, cache, view, at.x, at.y, at.z, partial, sin, cos);
             } else {
                 paint(canvas, cache, x, y, radius, round, at, sin, cos, blocks);
             }

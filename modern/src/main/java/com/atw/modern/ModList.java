@@ -128,6 +128,7 @@ public final class ModList {
         ALL.add(new Mod("atw-overlay", "Overlay", null)
                 .flip("Minimap", Part.MINIMAP, () -> c.minimap, v -> c.minimap = v)
                 .choice("Map style", "3D shows buildings from an angle. Flat looks straight down.", List.of("3D", "Flat"), () -> c.map3d ? 0 : 1, v -> c.map3d = v == 0)
+                .choice("Caves and rooms", "Shows the cave or building you are in instead of what is above it.", List.of("Automatic", "Off"), () -> c.mapRooms ? 0 : 1, v -> c.mapRooms = v == 0)
                 .choice("Map zoom", "Automatic moves closer when players are near. Starts on automatic each time.", List.of("Automatic", "Closest", "Close", "Normal", "Far"),
                         () -> Atw.minimap.zoomLevel(false), v -> Atw.minimap.zoomLevel(false, v))
                 .choice("Big map zoom", "How far the big map reaches. Starts on farthest each time.", List.of("Closest", "Close", "Normal", "Far", "Farthest"),

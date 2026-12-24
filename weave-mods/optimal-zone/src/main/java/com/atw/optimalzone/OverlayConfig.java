@@ -19,6 +19,8 @@ public final class OverlayConfig {
     public boolean invisible = true;
     public boolean terrain = true;
     public boolean diorama = true;
+    /** The map changes to the cave or the building the player is in. */
+    public boolean rooms = true;
     public int bigMapKey = Keyboard.KEY_M;
     public int zoomInKey = Keyboard.KEY_EQUALS;
     public int zoomOutKey = Keyboard.KEY_MINUS;
@@ -55,6 +57,7 @@ public final class OverlayConfig {
         invisible = flag(saved, "invisible", invisible);
         terrain = flag(saved, "terrain", terrain);
         diorama = flag(saved, "diorama", diorama);
+        rooms = flag(saved, "rooms", rooms);
         bigMapKey = key(saved, "bigMapKey", bigMapKey);
         zoomInKey = key(saved, "zoomInKey", zoomInKey);
         zoomOutKey = key(saved, "zoomOutKey", zoomOutKey);
@@ -80,6 +83,7 @@ public final class OverlayConfig {
         saved.addProperty("invisible", invisible);
         saved.addProperty("terrain", terrain);
         saved.addProperty("diorama", diorama);
+        saved.addProperty("rooms", rooms);
         saved.addProperty("bigMapKey", bigMapKey);
         saved.addProperty("zoomInKey", zoomInKey);
         saved.addProperty("zoomOutKey", zoomOutKey);

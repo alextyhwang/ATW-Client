@@ -3,6 +3,8 @@ package com.atw.optimalzone.map;
 /** What the map asks about the loaded world. Each Minecraft answers in its own way; the rest of this package is the same for all. */
 public interface Ground {
     int NONE = Integer.MIN_VALUE;
+    /** What fills a place. Open is what a person walks through: air, plants, torches, carpets, and doors other than iron ones. */
+    int OPEN = 0, LIQUID = 1, LEAVES = 2, SOLID = 3;
 
     /** The height of the lowest block a world can have. */
     int bottom();
@@ -17,6 +19,9 @@ public interface Ground {
 
     /** The highest block of any kind at or below y, or NONE. */
     int below(int x, int y, int z);
+
+    /** OPEN, LIQUID, LEAVES or SOLID. Open above and below the world. */
+    int matter(int x, int y, int z);
 
     /** The lowest block of the unbroken run that ends at y. */
     int foot(int x, int y, int z);

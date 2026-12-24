@@ -1,0 +1,362 @@
+package com.atw.optimalzone.map;
+
+import java.util.Arrays;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** Caves and rooms on made-up worlds of blocks: when the map changes, and what it shows then. */
+class InsideTest {
+    private static final byte AIR = 0, STONE = 1, PLANKS = 2, LEAF = 3, WATER = 4, CHEST = 5, ORE = 6, TORCH = 7, DOOR = 8, LAVA = 9;
+    private static final int[] COLORS = {0, 0x707070, 0x8F7748, 0x007C00, 0x4040FF, 0xE0A030, 0x00FFFF, 0xFFFF00, 0x8F7748, 0xE8731C};
+    private static final int WIDE = 320, HIGH = 128, HALF = WIDE / 2;
+
+    /** Ground up to 63 everywhere, until something is built. */
+    private static final class Blocks implements Ground {
+        final byte[] all = new byte[WIDE * WIDE * HIGH];
+        int loadedTo = HALF;
+
+        void fill(int x1, int y1, int z1, int x2, int y2, int z2, byte what) {
+            for (int z = z1; z <= z2; z++) for (int x = x1; x <= x2; x++) for (int y = y1; y <= y2; y++) all[at(x, y, z)] = what;
+        }
+
+        /** A house: floor at y, room for people up to y + high, then a ceiling. */
+        void house(int x1, int z1, int x2, int z2, int y, int high) {
+            fill(x1, y, z1, x2, y + high + 1, z2, PLANKS);
+            fill(x1 + 1, y + 1, z1 + 1, x2 - 1, y + high, z2 - 1, AIR);
+        }
+
+        private static int at(int x, int y, int z) { return ((z + HALF) * WIDE + x + HALF) * HIGH + y; }
+        private byte get(int x, int y, int z) { return y < 0 || y >= HIGH ? AIR : all[at(x, y, z)]; }
+
+        @Override public int bottom() { return 0; }
+        @Override public boolean roofed(int x, int z) { return false; }
+        @Override public boolean loaded(int x, int z) { return x >= -HALF && x < loadedTo && z >= -HALF && z < HALF; }
+        @Override public int top(int x, int z) { return below(x, HIGH, z); }
+        @Override public int below(int x, int y, int z) {
+            for (y = Math.min(y, HIGH - 1); y >= 0; y--) if (get(x, y, z) != AIR) return y;
+            return NONE;
+        }
+        @Override public int foot(int x, int y, int z) {
+            while (y > 0 && get(x, y - 1, z) != AIR) y--;
+            return y;
+        }
+        @Override public int matter(int x, int y, int z) {
+            byte what = get(x, y, z);
+            return what == AIR || what == TORCH || what == DOOR ? OPEN : what == WATER || what == LAVA ? LIQUID : what == LEAF ? LEAVES : SOLID;
+        }
+        @Override public int color(int x, int y, int z) { return COLORS[get(x, y, z)]; }
+        @Override public void release() {}
+    }
+
+    private static final class Sheet implements MapSheet {
+        final int[] data;
+        Sheet(String name, int width, int height) { data = new int[width * height]; }
+        @Override public int[] data() { return data; }
+        @Override public void upload(int x, int y, int w, int h) {}
+    }
+
+    private final Blocks blocks = new Blocks();
+    private final Object world = new Object();
+    private final Inside inside = new Inside(Sheet::new, text -> fail(text));
+    private double x = 0.5, feet = 64, z = 0.5;
+
+    @BeforeEach void ground() {
+        blocks.fill(-HALF, 0, -HALF, HALF - 1, 63, HALF - 1, STONE);
+    }
+
+    private void ticks(int count) {
+        for (int i = 0; i < count; i++) inside.tick(world, blocks, x, feet, z, true);
+    }
+
+    /** Ticks until the map changes, at most limit. */
+    private int until(boolean active, int limit) {
+        for (int i = 1; i <= limit; i++) {
+            ticks(1);
+            if (inside.active() == active) return i;
+        }
+        return fail("still " + !active + " after " + limit);
+    }
+
+    private void settle() {
+        until(true, 40);
+        ticks(260);
+    }
+
+    private int pixel(int px, int pz) {
+        TerrainCache cache = inside.cache();
+        int tx = (int) Math.floor(cache.textureX(MapProjection.FLAT, 0, 0, px + 0.5, 0, 1, 1)), ty = (int) Math.floor(cache.textureY(MapProjection.FLAT, 0, 0, pz + 0.5, 0, 1, 1));
+        return cache.surfaceSheet().data()[(ty & 255) * 256 + (tx & 255)];
+    }
+
+    /** The height of what the map shows there, or -2 for nothing. */
+    private int height(int px, int pz) { return HeightRange.level(pixel(px, pz)) - 2; }
+
+    private void shown(int expected, int px, int pz) { assertEquals(expected, height(px, pz), "at " + px + " " + pz); }
+
+    // ---- when
+
+    @Test void aHouseOpensSoonAndTheSurfaceComesBackOutside() {
+        blocks.house(-4, -4, 4, 4, 63, 3);
+        int in = until(true, 40);
+        assertTrue(in >= Inside.SURE_TICKS && in <= Inside.SURE_TICKS + 6, "after " + in);
+        ticks(Inside.AGAIN_WITHIN);
+        assertTrue(inside.active());
+        z = 12.5;
+        int out = until(false, 60);
+        assertTrue(out >= Inside.LEAVE_TICKS && out <= Inside.LEAVE_TICKS + 6, "after " + out);
+    }
+
+    @Test void treesBridgesAndOverhangsLeaveTheSurface() {
+        blocks.fill(-3, 67, -3, 3, 69, 3, LEAF);
+        blocks.fill(0, 68, 0, 0, 68, 0, STONE); // a branch
+        ticks(200);
+        assertFalse(inside.active(), "tree");
+        blocks.fill(-40, 67, -2, 40, 67, 2, STONE);
+        ticks(200);
+        assertFalse(inside.active(), "bridge");
+        blocks.fill(-40, 64, 3, 40, 90, 20, STONE);
+        ticks(200);
+        assertFalse(inside.active(), "overhang at a cliff");
+        assertEquals(65, inside.opening(feet), "but the surface opens there");
+    }
+
+    @Test void runningUnderThingsAndThroughDoorsDoesNotFlicker() {
+        // Every ten blocks something overhead, five blocks of it, with a wall on one side.
+        for (int at = -100; at < 100; at += 10) {
+            blocks.fill(at, 67, -3, at + 4, 67, 3, STONE);
+            blocks.fill(at, 64, 3, at + 4, 66, 3, STONE);
+        }
+        for (x = -100; x < 90; x += 0.28) {
+            ticks(1);
+            assertFalse(inside.active(), "at " + x);
+            assertEquals(Ground.NONE, inside.opening(feet));
+        }
+        // To and fro in a doorway.
+        blocks.fill(-20, 64, -20, 20, 80, 20, AIR);
+        blocks.house(-5, -5, 5, 5, 63, 3);
+        blocks.fill(0, 64, 5, 0, 65, 5, AIR);
+        x = 0.5;
+        z = 0.5;
+        until(true, 40);
+        int changes = 0;
+        boolean before = true;
+        for (int i = 0; i < 400; i++) {
+            z = 5.5 + 1.5 * Math.sin(i / 6.0);
+            ticks(1);
+            if (inside.active() != before) changes++;
+            before = inside.active();
+        }
+        assertTrue(changes <= 400 / Inside.AGAIN_WITHIN, changes + " changes in 400 ticks");
+    }
+
+    @Test void aHoleInTheRoofDoesNotEndACave() {
+        blocks.fill(-30, 40, -2, 30, 43, 2, AIR);
+        blocks.fill(-1, 44, -1, 1, 63, 1, AIR);
+        feet = 40;
+        x = -20;
+        until(true, 40);
+        for (; x < 20; x += 0.2) {
+            ticks(1);
+            assertTrue(inside.active(), "at " + x);
+        }
+    }
+
+    @Test void underARoofWithoutEndTheMapIsAlwaysTheSlice() {
+        blocks.fill(-HALF, 100, -HALF, HALF - 1, 127, HALF - 1, STONE);
+        until(true, 40);
+        feet = 80; // flying
+        ticks(100);
+        assertTrue(inside.active());
+        blocks.fill(0, 64, 0, 0, 79, 0, STONE);
+        feet = 128; // above it
+        until(false, 60);
+    }
+
+    @Test void anotherWorldStartsAgain() {
+        blocks.house(-4, -4, 4, 4, 63, 3);
+        until(true, 40);
+        inside.tick(new Object(), blocks, x, feet, z, true);
+        assertFalse(inside.active());
+    }
+
+    // ---- what
+
+    @Test void aRoomShowsFloorWallsAndFurniture() {
+        blocks.house(-6, -6, 6, 6, 63, 4);
+        blocks.fill(0, 64, -5, 0, 67, 5, PLANKS); // two rooms
+        blocks.fill(0, 64, 2, 0, 65, 2, DOOR);
+        blocks.fill(3, 64, 3, 3, 64, 3, CHEST);
+        blocks.fill(4, 64, -3, 4, 64, -3, TORCH);
+        x = -3;
+        settle();
+        shown(63, -3, 0);
+        shown(63, 3, 0);
+        shown(63, 0, 2);
+        shown(65, 0, 0);
+        shown(65, 6, 0);
+        shown(65, 6, 6);
+        shown(64, 3, 3);
+        shown(63, 4, -3);
+        int chest = pixel(3, 3);
+        assertTrue((chest >> 16 & 255) > (chest & 255) + 60, "a chest is seen by its color");
+        assertEquals(63, height(20, 0), "the ground outside, which everybody sees");
+        assertTrue((pixel(20, 0) >> 8 & 255) < (0x70 * 5 >> 2), "and a little darker");
+    }
+
+    @Test void everyFloorOfAHouseHasItsOwnMap() {
+        blocks.house(-8, -8, 8, 8, 63, 3);
+        blocks.house(-8, -8, 8, 8, 67, 3);
+        blocks.fill(-8, 67, -8, 8, 67, 8, PLANKS);
+        for (int i = 0; i < 4; i++) { // stairs from 64 up to the floor at 67, and the hole above them
+            blocks.fill(i, 64, 6, i, 64 + i, 7, PLANKS);
+            blocks.fill(i, 65 + i, 6, i, 68 + i, 7, AIR);
+        }
+        blocks.fill(3, 67, 6, 3, 67, 7, PLANKS);
+        blocks.fill(-6, 68, -6, -6, 68, -6, CHEST);
+        z = -3;
+        settle();
+        shown(63, -6, -6);
+        shown(64, 0, 6);
+        shown(65, 1, 6);
+        feet = 68;
+        ticks(300);
+        assertTrue(inside.active());
+        shown(68, -6, -6);
+        shown(67, 5, 0);
+        shown(65, 1, 6);
+        feet = 64;
+        ticks(300);
+        shown(63, -6, -6);
+        shown(63, 5, 0);
+    }
+
+    @Test void aCaveFollowsItsSlopesAndShowsWaterAndLava() {
+        blocks.fill(-5, 30, -5, 5, 34, 5, AIR);
+        for (int i = 0; i < 12; i++) blocks.fill(5 + i, 30 - i, 0, 5 + i, 33 - i, 0, AIR); // down
+        for (int i = 0; i < 3; i++) blocks.fill(-6 - i, 30 + i, 0, -6 - i, 32 + i, 0, AIR); // up
+        blocks.fill(-3, 29, -3, -2, 29, -2, WATER);
+        blocks.fill(2, 29, 2, 3, 29, 3, LAVA);
+        feet = 30;
+        settle();
+        shown(29, 0, 0);
+        shown(29, -3, -3);
+        shown(29, 2, 2);
+        assertTrue((pixel(-3, -3) & 255) > (pixel(-3, -3) >> 16 & 255) + 60, "water");
+        assertTrue((pixel(2, 2) >> 16 & 255) > (pixel(2, 2) & 255) + 60, "lava");
+        for (int i = 0; i < 12; i++) shown(29 - i, 5 + i, 0);
+        for (int i = 0; i < 3; i++) shown(29 + i, -6 - i, 0);
+        assertEquals(-2, height(30, 30), "rock");
+    }
+
+    @Test void nothingGivesAwayACaveWithoutAWayAnOreOrAHiddenRoom() {
+        blocks.fill(-5, 30, -5, 5, 33, 5, AIR);
+        settleAt(30);
+        int[] before = inside.cache().surfaceSheet().data().clone(), under = inside.cache().spanSheet().data().clone();
+        // Behind two blocks of rock, on every side, and below and above.
+        blocks.fill(8, 30, -5, 20, 33, 5, AIR);
+        blocks.fill(10, 30, 0, 10, 30, 0, CHEST);
+        blocks.fill(-20, 28, -20, 20, 28, 20, ORE);
+        blocks.fill(-20, 35, -20, 20, 36, 20, ORE);
+        blocks.fill(-20, 29, -20, -7, 34, 20, ORE);
+        blocks.fill(-5, 20, -5, 5, 26, 5, AIR);
+        blocks.fill(-20, 30, 8, 20, 33, 8, LAVA);
+        ticks(1200);
+        assertArrayEquals(before, inside.cache().surfaceSheet().data());
+        assertArrayEquals(under, inside.cache().spanSheet().data());
+        // One block of a wall is gone, and there is a way.
+        blocks.fill(6, 31, 0, 7, 31, 0, AIR);
+        ticks(400);
+        shown(29, 12, 0);
+        shown(30, 10, 0);
+    }
+
+    private void settleAt(double y) {
+        feet = y;
+        settle();
+    }
+
+    @Test void theHouseNextDoorStaysClosedBehindItsPorch() {
+        blocks.house(-4, -4, 4, 4, 63, 5);
+        blocks.fill(4, 64, 0, 4, 65, 0, DOOR);
+        blocks.house(12, -20, 50, 20, 63, 5);
+        blocks.fill(12, 64, 0, 12, 65, 0, AIR);
+        blocks.fill(40, 64, 0, 40, 64, 0, CHEST);
+        settle();
+        shown(63, 8, 0);
+        shown(63, 14, 0);
+        shown(-2, 40, 0);
+        shown(-2, 30, 10);
+    }
+
+    @Test void diggingAndBuildingShow() {
+        blocks.fill(-5, 30, -5, 5, 33, 5, AIR);
+        settleAt(30);
+        shown(31, 6, 0);
+        blocks.fill(6, 30, 0, 9, 31, 0, AIR);
+        ticks(130);
+        shown(29, 9, 0);
+        blocks.fill(6, 30, 0, 6, 31, 0, STONE);
+        ticks(130);
+        shown(-2, 9, 0);
+        shown(31, 6, 0);
+    }
+
+    @Test void aPitHasNoFloorAndTheEdgeOfTheLoadedWorldIsUnknown() {
+        blocks.fill(-20, 60, -20, 50, 62, 20, AIR);
+        blocks.fill(4, 0, 4, 8, 62, 8, AIR);
+        blocks.loadedTo = 40;
+        settleAt(60);
+        shown(59, 0, 0);
+        shown(-2, 6, 6);
+        assertEquals(0x181820, pixel(45, 0));
+        blocks.loadedTo = HALF;
+        ticks(400);
+        shown(59, 45, 0);
+    }
+
+    @Test void walkingAlongAWindingCaveShowsWhatALookFromTheEndShows() {
+        for (int i = -120; i <= 120; i++) blocks.fill(i, 30, (int) (20 * Math.sin(i / 15.0)) - 2, i, 33, (int) (20 * Math.sin(i / 15.0)) + 2, AIR);
+        feet = 30;
+        for (x = -100; x <= 20; x += 0.3) {
+            z = (int) (20 * Math.sin(Math.floor(x) / 15.0)) + 0.5;
+            ticks(1);
+        }
+        ticks(500);
+        Inside fresh = new Inside(Sheet::new, text -> fail(text));
+        for (int i = 0; i < 600; i++) fresh.tick(world, blocks, x, feet, z, true);
+        int different = 0;
+        for (int px = (int) x - 90; px <= x + 90; px++) for (int pz = -90; pz <= 90; pz++) {
+            int here = height(px, pz);
+            TerrainCache other = fresh.cache();
+            int tx = (int) Math.floor(other.textureX(MapProjection.FLAT, 0, 0, px + 0.5, 0, 1, 1)), ty = (int) Math.floor(other.textureY(MapProjection.FLAT, 0, 0, pz + 0.5, 0, 1, 1));
+            if (here != HeightRange.level(other.surfaceSheet().data()[(ty & 255) * 256 + (tx & 255)]) - 2) different++;
+        }
+        assertEquals(0, different);
+    }
+
+    // ---- how much
+
+    /** Diagnostic, as in MinimapTerrainTest: no claim about the host. */
+    @Test void whatItCosts() {
+        // A hall without end, the most there can be, and a small cave.
+        for (int kind = 0; kind < 2; kind++) {
+            blocks.fill(-HALF, 0, -HALF, HALF - 1, 127, HALF - 1, STONE);
+            if (kind == 0) blocks.fill(-HALF, 64, -HALF, HALF - 1, 90, HALF - 1, AIR);
+            else blocks.fill(-20, 64, -3, 20, 67, 3, AIR);
+            for (int round = 0; round < 3; round++) {
+                inside.reset();
+                x = 0.5;
+                long[] first = new long[60], rest = new long[200], walk = new long[60];
+                for (int i = 0; i < 60; i++) { ticks(1); first[i] = inside.nanos; }
+                ticks(300);
+                for (int i = 0; i < 200; i++) { ticks(1); rest[i] = inside.nanos; }
+                for (int i = 0; i < 60; i++) { x += 0.22; ticks(1); walk[i] = inside.nanos; }
+                if (round == 2) System.out.printf("Inside %s ms/tick: first avg %.3f max %.3f, rest avg %.3f max %.3f, walking avg %.3f max %.3f%n", kind == 0 ? "endless hall" : "small cave",
+                        Arrays.stream(first).average().orElse(0) / 1e6, Arrays.stream(first).max().orElse(0) / 1e6, Arrays.stream(rest).average().orElse(0) / 1e6, Arrays.stream(rest).max().orElse(0) / 1e6,
+                        Arrays.stream(walk).average().orElse(0) / 1e6, Arrays.stream(walk).max().orElse(0) / 1e6);
+            }
+        }
+    }
+}
