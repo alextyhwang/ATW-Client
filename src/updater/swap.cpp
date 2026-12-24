@@ -221,6 +221,36 @@ bool exchange(const QString& next, const QString& here, const QString& away, int
     }
     return move(here, away, patience) && move(next, here, patience);
 }
+
+// The names of two folders at once.
+bool cross(const QString& a, const QString& b) {
+#ifdef Q_OS_MACOS
+    const bool good = renamex_np(QFile::encodeName(a).constData(), QFile::encodeName(b).constData(), RENAME_SWAP) == 0;
+    if (good)
+        counted();
+    return good;
+#else
+    Q_UNUSED(a)
+    Q_UNUSED(b)
+    return false;
+#endif
+}
+
+bool isFolder(const QString& path) { return QFileInfo(path).isDir() && !QFileInfo(path).isSymLink(); }
+}
+
+bool Swap::isNew(const Ready& ready, const QString& name) const {
+    bool any = false;
+    for (const auto& each : ready.sums) {
+        if (!each.first.startsWith(name + QLatin1Char('/')))
+            continue;
+        QFile file(root + QLatin1Char('/') + each.first);
+        QCryptographicHash sum(QCryptographicHash::Sha256);
+        if (!file.open(QIODevice::ReadOnly) || !sum.addData(&file) || sum.result().toHex() != each.second)
+            return false;
+        any = true;
+    }
+    return any;
 }
 
 bool Swap::forward(const Ready& ready, const std::function<void(double)>& tell) const {
@@ -243,7 +273,9 @@ bool Swap::forward(const Ready& ready, const std::function<void(double)>& tell) 
     }
     for (const QString& name : ready.put) {
         const QString here = root + QLatin1Char('/') + name, old = path(QStringLiteral("old/") + name), fresh = path(QStringLiteral("new/") + name);
-        if (good && there(fresh))
+        if (good && there(fresh) && isFolder(here) && (isNew(ready, name) || cross(fresh, here)))
+            good = move(fresh, old, kPatience);     // that is the old one now
+        else if (good && there(fresh))
             good = there(here) ? exchange(fresh, here, old, kPatience) : move(fresh, here, kPatience);
         if (tell)
             tell(double(++done) / all);
@@ -262,7 +294,12 @@ bool Swap::back(const Ready& ready) const {
     std::reverse(put.begin(), put.end());
     for (const QString& name : put) {
         const QString here = root + QLatin1Char('/') + name, old = path(QStringLiteral("old/") + name), fresh = path(QStringLiteral("new/") + name);
-        if (!there(fresh) && there(here))
+        if (isFolder(here) && there(fresh) && !there(old)) {      // stopped after the exchange, or not begun
+            if (isNew(ready, name))
+                good = cross(fresh, here) && good;
+        } else if (isFolder(here) && there(old) && !there(fresh) && (!isNew(ready, name) || cross(old, here))) {
+            good = move(old, fresh, kLongPatience) && good;
+        } else if (!there(fresh) && there(here))
             good = (there(old) ? exchange(old, here, fresh, kLongPatience) : move(here, fresh, kLongPatience)) && good;
         else if (there(old) && there(here))     // stopped between the two names
             good = (twins(old, here) ? QFile::remove(old) : patient(kLongPatience, [&]() { return rename(old, here, true); })) && good;

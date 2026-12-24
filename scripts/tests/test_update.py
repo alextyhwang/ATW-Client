@@ -27,7 +27,9 @@ import update_copy  # noqa: E402
 PROGRAMS = os.environ.get("ATW_UPDATE_RUN")
 WINDOWS = os.name == "nt"
 EXE = ".exe" if WINDOWS else ""
-LAUNCHER, GAME = f"atw-config{EXE}", f"atw-launch{EXE}"
+MAC = sys.platform == "darwin"
+APP = "ATW Client.app"
+LAUNCHER, GAME = f"{APP}/Contents/MacOS/atw-config" if MAC else f"atw-config{EXE}", f"atw-launch{EXE}"
 MODS = "data/home/.weave/mods"
 CODE = "made-up-word"
 PLAYERS = {"config/settings.json": b'{"gameVersion": "1.8.9"}', "config/account.dat": b"secret", f"{update_copy.GAME}/options.txt": b"my keys", f"{update_copy.GAME}/saves/World/level.dat": b"world",
@@ -102,11 +104,20 @@ class Package:
                "versions/files.json": b"old list", "versions/catalog.json": b'{"format": 1, "versions": []}', f"{MODS}/ATWOverlay.jar": b"old mod", f"{MODS}/ATWOff.jar": b"old, switched off", f"{MODS}/ATWOld.jar": b"old name"}
         new = {**old, "README.md": b"new words", "versions/files.json": os.urandom(300000), f"{MODS}/ATWOverlay.jar": b"new mod", f"{MODS}/ATWOff.jar": b"new, switched off", "added/deep/new.txt": b"added",
                "empty.txt": b"", LAUNCHER: launcher or program + b"\0" * 64}
+        if MAC:     # more bytes would break the program's own signature
+            about = b'<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>atw-config</string><key>CFBundleIdentifier</key><string>local.atw.test</string></dict></plist>'
+            for content, words in ((old, b"old"), (new, b"new")):
+                content |= {f"{APP}/Contents/Info.plist": about, f"{APP}/Contents/Resources/{words.decode()}.txt": words}
+            new[LAUNCHER] = launcher or program
         for name in ("gone.dll", f"{MODS}/ATWOld.jar"):
             del new[name]
         for root, content in ((self.root, old), (self.next, new)):
             for name, data in content.items():
                 self.put(root, name, data)
+            if MAC:
+                (root / APP / "Contents/Resources/link").symlink_to("../Info.plist")
+                if not (root is self.next and launcher):
+                    subprocess.run(["codesign", "--force", "--sign", "-", root / APP], check=True, capture_output=True)
         self.old_build = self.publish(self.root, "1.0.2")
         time.sleep(0.01)
         self.new_build = self.publish(self.next, "1.0.3")
@@ -179,6 +190,12 @@ class Package:
             wanted[name + ".disabled" if name.endswith("ATWOff.jar") else name] = digest
         for name in ("gone.dll", f"{MODS}/ATWOld.jar"):
             del wanted[name]
+        if MAC:
+            del wanted[f"{APP}/Contents/Resources/old.txt"]
+            if subprocess.run(["codesign", "--verify", "--strict", "--deep", self.root / APP], capture_output=True).returncode:
+                return ["the signature"]
+            if "quarantine" in subprocess.run(["xattr", "-r", self.root / APP], capture_output=True, text=True).stdout:
+                return ["the mark of a download"]
         return self.differences(now, wanted)
 
     def is_old(self):

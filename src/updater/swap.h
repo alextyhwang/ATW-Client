@@ -1,8 +1,8 @@
 //
 // Puts the files of an update in the place of the old ones, and back. Only names change: a file that is here goes to update-files/old, and the new one comes
 // from update-files/new. That needs no room on the disk, Windows allows it for programs that run, and what is where says how far it got. So it can be
-// finished or taken back from any point, also by the next start after the power went. A file has a second name while it is exchanged, so there is a
-// launcher to start at every moment.
+// finished or taken back from any point, also by the next start after the power went. A file has a second name while it is exchanged, and the Mac
+// exchanges two folders in one step, so there is a launcher to start at every moment.
 //
 // update-files/
 //   parts      what was downloaded             new        complete files, checked
@@ -67,6 +67,8 @@ public:
     static Start settle(const QString& root, bool window, bool updated = false);
 
 private:
+    // Whether the program at this place, a folder on the Mac, is the new one.
+    bool isNew(const Ready& ready, const QString& name) const;
     const QString root;
 };
 
