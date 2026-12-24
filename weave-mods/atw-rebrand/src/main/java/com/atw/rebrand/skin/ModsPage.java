@@ -14,6 +14,8 @@ import org.lwjgl.input.Mouse;
 /** Every mod as a card, ours and Lunar's with its switches, search words and order, in the parts of {@link ModSections}. */
 final class ModsPage {
     private static final List<String> NAMES = ModSections.NAMES.stream().filter(name -> !name.equals(ModSections.YOURS)).toList();
+    /** Where the names of the parts end. */
+    private static final float RIGHT = 1187;
     private static final long HOLD_NANOS = 350_000_000L;
     private static final Map<Object, Card> CARDS = new WeakHashMap<>();
     private static final Scroll SCROLL = new Scroll();
@@ -131,7 +133,8 @@ final class ModsPage {
         ShaderPictures.frame();
         if (AtwModPage.shown()) { AtwModPage.draw(); return; }
         Object field = Lunar.get(page, PAGE_SEARCH), settings = menuSettings();
-        ModsWindow.searchBar(field, "Search mods...");
+        Page.rect(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.BAR, 0xFF1B1B1E);
+        ModsWindow.search(field, ModSections.HINT, ModsWindow.LEFT + ModsWindow.INSET, ModSections.room(NAMES, RIGHT));
         Page.icon(Icon.MOVE, 1196, ModsWindow.MIDDLE - 21, 42, 20, "Move what is on your screen", button -> HudEditor.open());
 
         String wanted = Lunar.<String>call(field, "getText").trim().toLowerCase(Locale.ROOT), sort = Lunar.call(Lunar.call(settings, MENU_SORT), "get").toString().toLowerCase(Locale.ROOT);
@@ -149,7 +152,7 @@ final class ModsPage {
         float height = compact ? ModCard.COMPACT : ModCard.HEIGHT, step = height + 15;
         drag(cards, movable, step);
         SECTIONS.lay(cards, card -> card.category, !wanted.isEmpty(), step, SCROLL);
-        SECTIONS.bar(NAMES, 1187, SCROLL, () -> Lunar.call(field, "setText", ""), () -> {});
+        SECTIONS.bar(NAMES, RIGHT, SCROLL, () -> Lunar.call(field, "setText", ""), () -> {});
         // Room for a card that grows.
         Page.clip(ModsWindow.LEFT - 5, ModsWindow.LIST - 5, ModsWindow.WIDTH + 10, ModsWindow.VIEW + 10);
         for (ModSections.Part<Card> part : SECTIONS.parts()) {

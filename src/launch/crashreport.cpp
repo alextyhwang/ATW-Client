@@ -482,8 +482,8 @@ Cause ofThrown(const QString& trace, const ModJars& jars, const QString& version
         cause.kind = Kind::Shader;
         cause.mod = found.mod;
         cause.found = found.line;
-        cause.sentence = QStringLiteral("It was probably the shader look that is switched on.");
-        cause.advice = QStringLiteral("Choose another look, or start without shaders.");
+        cause.sentence = QStringLiteral("It was probably the shaders.");
+        cause.advice = QStringLiteral("Choose other shaders, or start without them.");
         offer(cause, jars, found && id == QLatin1String("iris") ? QVector<int>{found.mod} : QVector<int>());
         return cause;
     }
@@ -605,9 +605,9 @@ Cause CrashReport::find(const Evidence& evidence, const ModJars& jars, const QSt
         cause = Cause();
         cause.kind = Kind::Shader;
         cause.mod = jars.byId(QStringLiteral("iris"));
-        cause.sentence = evidence.shader.isEmpty() ? QStringLiteral("A shader look probably stopped the game. Shaders are off now.")
-                                                   : QStringLiteral("The shader look %1 probably stopped the game. Shaders are off now.").arg(evidence.shader);
-        cause.advice = QStringLiteral("Try again, and choose another look on the Shaders page.");
+        cause.sentence = evidence.shader.isEmpty() ? QStringLiteral("The shaders probably stopped the game. They are off now.")
+                                                   : QStringLiteral("The %1 shaders probably stopped the game. They are off now.").arg(evidence.shader);
+        cause.advice = QStringLiteral("Try again. The Shaders page has others.");
         cause.found = QLatin1String(kShaderMarker);
         return cause;
     }

@@ -24,6 +24,7 @@
 #include "gui/style/accent.h"
 #include "gui/style/atwtheme.h"
 #include "gui/widgets/hover.h"
+#include "gui/widgets/smoothscroll.h"
 #include "launch/launchshow.h"
 
 using namespace AtwTheme;
@@ -239,7 +240,10 @@ protected:
 
     void wheelEvent(QWheelEvent* event) override {
         event->accept();
-        first = qBound(0, first - (event->angleDelta().y() > 0 ? 1 : -1), qMax(0, int(plate->accounts.size()) - kMost));
+        const int rows = SmoothScroll::rows(event, kStep, turned);
+        if (!rows)
+            return;
+        first = qBound(0, first - rows, qMax(0, int(plate->accounts.size()) - kMost));
         asking.clear();
         setHot(spotAt(event->position().toPoint()));
         update();
@@ -311,6 +315,7 @@ private:
     QVariantAnimation* fade;
     QPoint origin;
     int wide = 0, first = 0;
+    double turned = 0;          // of the wheel, not yet a whole row
     qreal shown = 0;
     Spot hot;
     bool pressed = false;
@@ -416,7 +421,7 @@ void AccountPlate::signIn() {
 #else
     const bool expired = shared->known() && shared->status() == AccountSession::Status::Expired;
     const bool done = signInAccount(config.msaClientId, window(), shared->password(),
-                                    expired ? QStringLiteral("Your sign-in has run out. That happens when it isn't used for a while.") : QString());
+                                    expired ? QStringLiteral("Your sign-in has run out.") : QString());
     refresh();
     if (done)
         emit accountChanged();
@@ -500,7 +505,7 @@ void AccountPlate::protect(const QString& password, bool remember) {
             emit message(QStringLiteral("The password could not be changed. Your sign-in is as it was."), true);
             return shared->open();
         }
-        emit message(password.isEmpty() ? QStringLiteral("Your sign-in opens by itself now, on this computer only.")
+        emit message(password.isEmpty() ? QStringLiteral("Your sign-in opens only on this computer now.")
                      : now.kept == AccountWork::Kept::No ? PasswordPanel::notKept() : QStringLiteral("Your password opens your sign-in on any computer now."), false);
     });
     shared->protect(password, remember);

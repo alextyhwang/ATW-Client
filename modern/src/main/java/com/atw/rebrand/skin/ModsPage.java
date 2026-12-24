@@ -11,6 +11,8 @@ import java.util.Locale;
 
 /** Every mod as a card, whoever made it: ours, the player's own Fabric mods and Lunar's. Laid out as on 1.8.9. */
 final class ModsPage {
+    /** Where the names of the parts end. */
+    private static final float RIGHT = 1187;
     private static final float HEIGHT = ModCard.HEIGHT, STEP = ModCard.STEP;
     private static final Scroll SCROLL = new Scroll();
     private static final ModSections<Card> SECTIONS = new ModSections<>();
@@ -167,9 +169,11 @@ final class ModsPage {
         Page.area(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.END - ModsWindow.TOP, button -> search.focus(false));
         Page.rect(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.BAR, 0xFF1B1B1E);
         ModsWindow.searchIcon(ModsWindow.LEFT + ModsWindow.INSET);
-        Page.area(201, ModsWindow.TOP, 250, ModsWindow.BAR, button -> search.focus(true));
-        if (search.text().isEmpty() && !search.focused()) Page.line("Search mods...", ModsWindow.LEFT + ModsWindow.INSET + 34, ModsWindow.MIDDLE, 21, 0xFFACACB7);
-        else search.draw(ModsWindow.LEFT + ModsWindow.INSET + 34, Page.top(ModsWindow.MIDDLE, 21), 200, 21, false);
+        List<String> names = YOURS.isEmpty() ? WITHOUT : ModSections.NAMES;
+        float room = ModSections.room(names, RIGHT);
+        Page.area(201, ModsWindow.TOP, room + 46, ModsWindow.BAR, button -> search.focus(true));
+        if (search.text().isEmpty() && !search.focused()) Page.line(ModSections.HINT, ModsWindow.LEFT + ModsWindow.INSET + 34, ModsWindow.MIDDLE, 21, 0xFFACACB7);
+        else search.draw(ModsWindow.LEFT + ModsWindow.INSET + 34, Page.top(ModsWindow.MIDDLE, 21), room, 21, false);
         Page.icon(Icon.MOVE, 1196, ModsWindow.MIDDLE - 21, 42, 20, "Move what is on your screen", button -> { Sounds.play("click"); com.atw.modern.link.Bridge.openLunar(); });
 
         String wanted = search.text().trim().toLowerCase(Locale.ROOT);
@@ -179,7 +183,7 @@ final class ModsPage {
         // A mod called that comes before one that only mentions it.
         if (!wanted.isEmpty()) shown.sort(Comparator.comparing(card -> !card.name.toLowerCase(Locale.ROOT).contains(wanted)));
         SECTIONS.lay(shown, card -> card.category, !wanted.isEmpty(), STEP, SCROLL);
-        SECTIONS.bar(YOURS.isEmpty() ? WITHOUT : ModSections.NAMES, 1187, SCROLL, search::clear, () -> Sounds.play("click"));
+        SECTIONS.bar(names, RIGHT, SCROLL, search::clear, () -> Sounds.play("click"));
         // Room for a card that grows.
         Page.clip(ModsWindow.LEFT - 5, ModsWindow.LIST - 5, ModsWindow.WIDTH + 10, ModsWindow.VIEW + 10);
         for (ModSections.Part<Card> part : SECTIONS.parts()) {

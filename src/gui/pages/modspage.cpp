@@ -119,7 +119,7 @@ QWidget* ModsPage::createMain() {
     connect(manage, &QPushButton::clicked, this, [this]() { showOthers(true); });
     folder = new QPushButton(QStringLiteral("Open Folder"));
     folder->setCursor(Qt::PointingHandCursor);
-    folder->setToolTip(QStringLiteral("Fabric mods you put there load with this version"));
+    folder->setToolTip(QStringLiteral("For your own Fabric mods"));
     connect(folder, &QPushButton::clicked, this, [this]() {
         QDir().mkpath(fabricFolder());
         QDesktopServices::openUrl(QUrl::fromLocalFile(fabricFolder()));
@@ -179,7 +179,7 @@ QVector<ModList::Entry> ModsPage::entries(const QList<Mod>& weave) const {
             const ModTexts::Text words = ModTexts::find(ModTexts::Group::Fabric, mod.id, false);
             ModList::Entry entry{!mod.speed ? Shelf::Yours : ModTexts::shelf(ModTexts::Group::Fabric, mod.id) == ModTexts::Shelf::Speed ? Shelf::Speed : Shelf::Extra, mod.file,
                                  words.name.isEmpty() ? mod.name : words.name, words.line.isEmpty() ? mod.file : words.line, ModList::icon(words.name.isEmpty() ? QString() : mod.id), mod.on};
-            entry.hint = mod.present ? mod.file : mod.on ? QStringLiteral("Downloads at the next start") : QStringLiteral("Not downloaded while it is off");
+            entry.hint = mod.present ? mod.file : mod.on ? QStringLiteral("Downloads at the next start") : QStringLiteral("Not downloaded");
             all << entry;
         }
     }
@@ -226,7 +226,7 @@ void ModsPage::showAbout(const QString& key) {
                 words = ModTexts::find(ModTexts::Group::Fabric, id, false);
                 if (words.name.isEmpty()) {
                     const QString own = GameMods::description(fabricFolder(), mod.file);
-                    words = {mod.name, mod.file, {{QString(), own.isEmpty() ? QStringLiteral("Its author wrote no description.") : own}}};
+                    words = {mod.name, mod.file, {{QString(), own.isEmpty() ? QStringLiteral("No description") : own}}};
                 }
             }
     if (words.name.isEmpty())
@@ -266,7 +266,7 @@ QWidget* ModsPage::createOthers() {
     mods->setModel(modsModel = new ModsModel(this));
     mods->setAccessibleName(QStringLiteral("Other Weave mods"));
     mods->setMinimumHeight(72);
-    WidgetUtils::installEmptyHint(mods, QStringLiteral("None. Drop a .jar here or choose Add."));
+    WidgetUtils::installEmptyHint(mods, QStringLiteral("Drop a .jar here"));
     connect(modsModel, &ModsModel::changed, this, &ModsPage::setProblem);
     // Later, because the view is still working on the row it changed.
     connect(modsModel, &ModsModel::changed, this, &ModsPage::refresh, Qt::QueuedConnection);
@@ -290,7 +290,7 @@ QWidget* ModsPage::createOthers() {
     agents->setModel(agentsModel = new AgentsModel(config.agents, this));
     agents->setAccessibleName(QStringLiteral("Java agents"));
     agents->setMinimumHeight(72);
-    WidgetUtils::installEmptyHint(agents, QStringLiteral("None. Drop a .jar here or choose Add."));
+    WidgetUtils::installEmptyHint(agents, QStringLiteral("Drop a .jar here"));
     connect(agentsModel, &QAbstractItemModel::rowsInserted, this, &ModsPage::refresh);
     connect(agentsModel, &QAbstractItemModel::rowsRemoved, this, &ModsPage::refresh);
 

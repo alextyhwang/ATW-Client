@@ -172,7 +172,7 @@ QVector<PackRow> PackBook::rows(const QString& search) const {
     if (scanned && fitting.isEmpty() && others.isEmpty()) {
         PackRow hint;
         hint.kind = PackRow::Kind::Hint;
-        hint.text = wanted.isEmpty() ? QStringLiteral("No other packs found on this computer.") : QStringLiteral("No pack matches.");
+        hint.text = wanted.isEmpty() ? QStringLiteral("No other packs") : QStringLiteral("No matching packs");
         rows << hint;
     }
     return rows;

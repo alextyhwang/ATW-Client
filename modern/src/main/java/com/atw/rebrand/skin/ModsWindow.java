@@ -75,10 +75,11 @@ public final class ModsWindow extends AtwScreen {
             return true;
         }
         if (tab == SHADERS) return ShadersPage.key(code);
+        if (tab == SKIN) return LookPage.key(code);
         if (tab == MODS) return ModsPage.typed();
         if (tab == SETTINGS) return OptionRows.typed();
         if (tab != PACKS) return false;
-        if (code == ESC) return PacksPage.back();
+        if (code == ESC && !TextBox.typing()) return PacksPage.back();
         PacksPage.typed();
         return true;
     }
@@ -97,6 +98,7 @@ public final class ModsWindow extends AtwScreen {
 
     /** Also when one of Minecraft's pages opens over it. */
     @Override public void removed() {
+        TextBox.leave();
         SettingsPage.leave();
         super.removed();
     }
@@ -151,27 +153,5 @@ public final class ModsWindow extends AtwScreen {
         Paint.begin();
         Icon.SEARCH.draw(Paint.x(x), Paint.y(MIDDLE - 10), 20 * Paint.s, 1);
         Paint.end();
-    }
-
-    /** Text being edited, with its caret and selection. */
-    static void typed(String text, int caret, int other, boolean focused, float x, float y, float room, float type) {
-        float s = Paint.s, size = Type.size(type * s), start = Paint.x(x);
-        // Keep the caret in view when the text is wider than the field.
-        int from = 0, to = text.length();
-        while (from < caret && Page.wide(text.substring(from, caret), type) > room - 14) from++;
-        while (to > caret && Page.wide(text.substring(from, to), type) > room) to--;
-        String visible = text.substring(from, to);
-        if (caret != other) {
-            float a = start + part(visible, Math.min(caret, other) - from, type), b = start + part(visible, Math.max(caret, other) - from, type);
-            // Every letter ends with a gap of an eighth of its size; the same gap goes in front.
-            Page.mark(a - size / 8, b - a + size / 8, y, type, 5, 0xB0000000 | Theme.accent().middle);
-        }
-        if (!visible.isEmpty()) Page.text(visible, x, y, type, Surface.TEXT);
-        if (focused && System.currentTimeMillis() / 500 % 2 == 0) Page.mark(Math.round(start + part(visible, caret - from, type)), Math.max(1, Math.round(2 * s)), y, type, 3, Surface.TEXT);
-    }
-
-    private static float part(String text, int end, float type) {
-        String before = text.substring(0, Math.max(0, Math.min(text.length(), end)));
-        return before.isEmpty() ? 0 : Page.wide(before, type) * Paint.s;
     }
 }

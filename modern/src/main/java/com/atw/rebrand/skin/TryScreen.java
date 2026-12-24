@@ -4,7 +4,7 @@ import com.atw.modern.menu.AtwScreen;
 
 /** Only the bar of {@link ShaderTry}: the world behind it goes on. */
 final class TryScreen extends AtwScreen {
-    TryScreen() { super("Try a look", null); }
+    TryScreen() { super("Try shaders", null); }
 
     @Override protected void paint() {
         Paint.open();

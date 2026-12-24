@@ -67,4 +67,15 @@ class ModSectionsTest {
         assertFalse(sections.headed());
         assertEquals(mods, sections.parts().get(0).cards());
     }
+
+    @Test void theSearchHasRoomBesideThePartsInEveryWindow() {
+        StringBuilder tight = new StringBuilder();
+        for (float[] window : new float[][] {{854, 480}, {1024, 768}, {1080, 607}, {1280, 720}, {1366, 768}, {1600, 900}, {1920, 1080}, {2560, 1440}, {3024, 1890}, {3840, 2160}}) {
+            Paint.s = Math.min(window[0] / 1440, window[1] / 810);
+            float room = ModSections.room(ModSections.NAMES, 1187), hint = Page.width(ModSections.HINT, 21);
+            if (hint > room) tight.append(window[0]).append(": ").append(hint).append(" in ").append(room).append('\n');
+        }
+        Paint.s = 1;
+        assertEquals("", tight.toString());
+    }
 }

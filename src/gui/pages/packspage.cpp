@@ -284,6 +284,5 @@ void PacksPage::updateStatus() {
     status->setText(running ? QStringLiteral("Change packs in the game while it runs.")
                     : adding ? QStringLiteral("Adding the pack...")
                     : !problem.isEmpty() ? problem
-                    : !book.scanned ? QStringLiteral("Looking for packs...")
-                               : QStringLiteral("Used packs are linked here, never moved."));
+                    : !book.scanned ? QStringLiteral("Looking for packs...") : QString());
 }

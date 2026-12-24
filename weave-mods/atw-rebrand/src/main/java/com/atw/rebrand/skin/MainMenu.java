@@ -38,16 +38,14 @@ public final class MainMenu {
             // Lunar's opening animation would cover the menu with its own logo.
             Lunar.set(menu, LunarNames.INTRO, false);
 
-            Object options = Lunar.get(menu, LunarNames.CLIENT_MENU);
-            Lunar.hide(Lunar.get(menu, LunarNames.LANGUAGE));
-            text(Lunar.get(menu, LunarNames.MULTIPLAYER), "Multiplayer", 483, 306, 474, -1);
-            text(Lunar.get(menu, LunarNames.SINGLEPLAYER), "Singleplayer", 483, 379, 474, 0);
-            text(options, "ATW Options", 483, 452, 474, 1);
-            text(Lunar.get(menu, LunarNames.OPTIONS), "Minecraft Options", 483, 525, 474, 2);
-            Lunar.onClick(options, (x, y, button) -> ModsWindow.openMods(false));
+            Object settings = Lunar.get(menu, LunarNames.OPTIONS);
+            for (String name : new String[]{LunarNames.LANGUAGE, LunarNames.CLIENT_MENU}) Lunar.hide(Lunar.get(menu, name));
+            text(Lunar.get(menu, LunarNames.MULTIPLAYER), "Multiplayer", 483, 342, 474, -1);
+            text(Lunar.get(menu, LunarNames.SINGLEPLAYER), "Singleplayer", 483, 415, 474, 0);
+            text(settings, "Settings", 483, 488, 474, 1);
             // Playing alone needs no account. Lunar's button would ask for one first.
             Lunar.onClick(Lunar.get(menu, LunarNames.SINGLEPLAYER), (x, y, button) -> { open(new GuiSelectWorld(Minecraft.getMinecraft().currentScreen)); return true; });
-            Lunar.onClick(Lunar.get(menu, LunarNames.OPTIONS), (x, y, button) -> ModsWindow.openMods(true));
+            Lunar.onClick(settings, (x, y, button) -> ModsWindow.openMods(true));
 
             Object packs = Lunar.get(menu, LunarNames.SKINS), color = Lunar.get(menu, LunarNames.COSMETICS), replays = Lunar.get(menu, LunarNames.REPLAYS);
             if (replays != null) icon(replays, Icon.PLAY, "Replays", right(1200), corner(28), 43, 43, 20);
@@ -137,7 +135,7 @@ public final class MainMenu {
         });
     }
 
-    /** The footer's promise: the key for ATW Options works here too. */
+    /** The footer's promise. */
     public static void key(Object menu, Object key) {
         if (menu.getClass().getName().equals(LunarNames.MAIN_MENU.replace('/', '.')) && key != null && key.toString().equals(ModsWindow.menuKey())) ModsWindow.openMods(false);
     }
@@ -173,8 +171,8 @@ public final class MainMenu {
                     Reveal.arriving(1 - Reveal.in(0, 200), 0, Loading::footer);
                 }
                 Paint.at(SIZE, () -> {
-                if (moved < 1) Wordmark.between("ATW CLIENT", Paint.x(720), Paint.y(405) - 98 * Paint.full(), 400 * Paint.full(), Paint.y(202), 474 * Paint.s, moved);
-                else Wordmark.draw("ATW CLIENT", Paint.x(720), Paint.y(202), 474 * Paint.s);
+                if (moved < 1) Wordmark.between("ATW CLIENT", Paint.x(720), Paint.y(405) - 98 * Paint.full(), 400 * Paint.full(), Paint.y(238), 474 * Paint.s, moved);
+                else Wordmark.draw("ATW CLIENT", Paint.x(720), Paint.y(238), 474 * Paint.s);
                 Reveal.arriving(Reveal.in(0, 200), 0, () -> footer(Version.NAME, corner(32), bottom(757), Type.size(20 * Paint.s), Surface.TEXT));
                 Reveal.arriving(Reveal.in(680, 220), 0, MainMenu::hint);
                 });
@@ -184,10 +182,10 @@ public final class MainMenu {
         }
     }
 
-    /** The key that opens ATW Options, in the bottom right corner. */
+    /** The key that opens the Mods page, in the bottom right corner. */
     private static void hint() {
         float s = Paint.s, size = Type.size(20 * s);
-        String hint = "ATW Options", set = ModsWindow.menuKey(), key = set.equals("KEY_RSHIFT") ? "R Shift" : OptionsPage.keys(set.replace("KEY_", ""));
+        String hint = "Mods", set = ModsWindow.menuKey(), key = set.equals("KEY_RSHIFT") ? "R Shift" : OptionsPage.keys(set.replace("KEY_", ""));
         float keyWidth = Type.width(key, size) + 18 * s, left = right(1408) - keyWidth - Type.width(hint, size) - 10 * s;
         Paint.begin();
         float top = bottom(750), line = Math.max(1, Math.round(2 * s));

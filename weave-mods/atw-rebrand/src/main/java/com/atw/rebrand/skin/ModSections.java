@@ -32,7 +32,9 @@ final class ModSections<T> {
     record Part<T>(String name, List<T> cards, float top) {}
 
     private static final String[] WHICH = {"All", "Enabled"};
-    private static final float SWITCH = 192;
+    /** The switch is this wide, and the words of the search begin here. */
+    private static final float SWITCH = 192, SEARCH = ModsWindow.LEFT + ModsWindow.INSET + 34;
+    static final String HINT = "Search mods...";
 
     private final Object mark = new Object(), which = new Object();
     private List<Part<T>> parts = List.of();
@@ -118,16 +120,34 @@ final class ModSections<T> {
         return parts.get(at(tops, scroll.at(), Math.max(0, content - ModsWindow.VIEW))).name;
     }
 
+    /** Where the bar's right end begins with letters of this size. */
+    private static float left(List<String> names, float right, float type) {
+        float x = right - SWITCH - 10;
+        for (String name : names) x -= Page.width(name, type) + 28 + 6;
+        return x;
+    }
+
+    /** Letters come in few sizes, and in some windows the next one is much wider. The search keeps its room, so the names get the largest that leaves it. */
+    private static float type(List<String> names, float right) {
+        float needed = SEARCH + Page.width(HINT, 21) + 14;
+        for (float type : new float[] {20, 17, 14}) if (left(names, right, type) >= needed) return type;
+        return 11;
+    }
+
+    /** How wide the text in the search field can be beside these names. */
+    static float room(List<String> names, float right) { return Math.min(270, left(names, right, type(names, right)) - SEARCH - 12); }
+
     /**
      * The right end of the bar: which mods, and the parts, laid out from their right end. names are the parts this game has, clear empties
      * the search and click is the sound of one.
      */
     void bar(List<String> names, float right, Scroll scroll, Runnable clear, Runnable click) {
         String now = current(scroll);
+        float type = type(names, right);
         float[] left = new float[names.size()], wide = new float[names.size()];
         float x = right;
         for (int i = names.size() - 1; i >= 0; i--) {
-            wide[i] = Page.width(names.get(i), 20) + 28;
+            wide[i] = Page.width(names.get(i), type) + 28;
             left[i] = x -= wide[i];
             x -= 6;
         }
@@ -143,8 +163,8 @@ final class ModSections<T> {
             String name = names.get(i);
             boolean there = !headed || parts.stream().anyMatch(part -> part.name.equals(name));
             boolean over = there && Page.area(left[i], ModsWindow.TOP, wide[i], ModsWindow.BAR, button -> { click.run(); clear.run(); wanted = name; });
-            Page.line(name, left[i] + 14, ModsWindow.MIDDLE, 20, !there ? GONE : over || name.equals(now) ? Surface.LIT : Surface.QUIET);
+            Page.line(name, left[i] + 14, ModsWindow.MIDDLE, type, !there ? GONE : over || name.equals(now) ? Surface.LIT : Surface.QUIET);
         }
-        Page.segments(WHICH, enabled ? 1 : 0, x - 10 - SWITCH, ModsWindow.TOP + 7, SWITCH, 36, 18, true, which, chosen -> { click.run(); enabled = chosen == 1; follow(); scroll.reset(); });
+        Page.segments(WHICH, enabled ? 1 : 0, left(names, right, type), ModsWindow.TOP + 7, SWITCH, 36, 18, true, which, chosen -> { click.run(); enabled = chosen == 1; follow(); scroll.reset(); });
     }
 }

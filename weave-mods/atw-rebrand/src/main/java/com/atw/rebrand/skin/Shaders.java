@@ -45,7 +45,7 @@ public final class Shaders {
             if (now.renderer() != null) ENGINE.wantRenderer(now.renderer());
             else load(now.pack());
         }
-        return next == null || next.pack() == null || next.pack().isEmpty() ? "" : "Building the look. This takes a few seconds...";
+        return next == null || next.pack() == null || next.pack().isEmpty() ? "" : "Loading shaders...";
     }
 
     static boolean busy() { return next != null || !LINK.tasks.isEmpty(); }
@@ -80,7 +80,7 @@ public final class Shaders {
         catch (Exception | LinkageError stuck) { ATWRebrand.log("Shaders could not be turned off: " + stuck); }
         unmark();
         LINK.failed(ENGINE, pack);
-        if (ENGINE.inWorld()) ENGINE.say("This look does not work here, so shaders are off again.");
+        if (ENGINE.inWorld()) ENGINE.say("These shaders don't work here, so they are off again.");
     }
 
     // ---- Watching ----
@@ -113,7 +113,7 @@ public final class Shaders {
         if (LINK.running()) LINK.fps(fps);
         if (fps >= COMFORTABLE || told.equals(pack)) return;
         told = pack;
-        ENGINE.say("This look runs at " + fps + " FPS. The Shaders page has faster settings.");
+        ENGINE.say("Only " + fps + " FPS with these shaders. The Shaders page has faster settings.");
     }
 
     private static Path file() { return ENGINE.gameFolder().toPath().resolve("atw-shader-loading"); }

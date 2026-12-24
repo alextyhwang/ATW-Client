@@ -149,8 +149,7 @@ private:
               {"incompatible", QJsonArray::fromStringList(book.choice.incompatible)},
               {"status", adding ? QStringLiteral("Adding the pack...")
                          : !problem.isEmpty() ? problem
-                         : !book.scanned ? QStringLiteral("Looking for packs...")
-                                         : QString()}});
+                         : !book.scanned ? QStringLiteral("Looking for packs...") : QString()}});
     }
 
     QJsonObject json(const PackRow& row) {

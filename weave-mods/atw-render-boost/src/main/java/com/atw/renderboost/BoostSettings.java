@@ -37,12 +37,12 @@ public final class BoostSettings {
                         toggle("Reuse hover details", "Keeps what a name shows when you point at it in chat.", false,
                                 () -> ForwardHoverRuntime.requested, ForwardHoverRuntime::request),
                         map("type", "fold", "name", "Advanced"),
-                        map("type", "button", "name", "Everything kept so far", "text", "Forgets it all and starts over. Try this if names or letters look wrong.",
+                        map("type", "button", "name", "Everything kept so far", "text", "Try this if names or letters look wrong.",
                                 "label", "Clear", "press", (Supplier<Object>) () -> {
                                     RenderRuntime.invalidate();
                                     return "Cleared";
                                 }),
-                        map("type", "button", "name", "Render Boost status", "text", "Writes what is on and how often it helped to chat.",
+                        map("type", "button", "name", "Render Boost status",
                                 "label", "Write to chat", "press", (Supplier<Object>) () -> {
                                     if (Minecraft.getMinecraft().thePlayer == null) return "Join a world first";
                                     RenderRuntime.message(RenderRuntime.status());

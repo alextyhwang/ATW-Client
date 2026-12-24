@@ -21,7 +21,7 @@ SignInDialog::SignInDialog(const QString& clientId, bool allowOffline, const QSt
     content->addWidget(panel);
     if (allowOffline) {
         QPushButton* offlineButton = button(QStringLiteral("Play offline"), false);
-        offlineButton->setToolTip(QStringLiteral("Start without an account. Online servers will reject you."));
+        offlineButton->setToolTip(QStringLiteral("Online servers will reject you"));
         connect(offlineButton, &QPushButton::clicked, this, [this]() {
             panel->cancel();
             offline = true;
@@ -90,7 +90,7 @@ bool signInAccount(const QString& clientId, QWidget* parent, const QString& know
 }
 
 bool signInAnew(const QString& clientId, QWidget* parent) {
-    return SignInDialog(clientId, false, QStringLiteral("Then set a new password in the Game tab, if you want one. Your settings stay."), parent).exec() == QDialog::Accepted;
+    return SignInDialog(clientId, false, QStringLiteral("You can set a new master password in the Game tab."), parent).exec() == QDialog::Accepted;
 }
 
 bool changeMasterPassword(QWidget* parent) {

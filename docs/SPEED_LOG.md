@@ -1,0 +1,16 @@
+# Speed log
+
+What was tried to make ATW Client start and run faster, what it brought, and what was dropped. One change at a time: measure, change, measure again,
+keep it only when it helps and nothing gets worse. Newest first. How the kept parts work is in [VERSIONS.md](VERSIONS.md) and
+[ATW_RENDER_BOOST.md](../ATW_RENDER_BOOST.md).
+
+Computers: **A** is a fast Windows PC with an NVIDIA card. **B** is a weak Linux laptop (i5-1135G7, Iris Xe, 16 GB), the one that counts most.
+**C** is a MacBook Pro (M3 Pro). Tests are in singleplayer or against a server on the same computer, never on somebody else's server.
+
+| Date | Change | Before | After | Kept |
+|---|---|---|---|---|
+| Dec 24 | 1.8.9: helper threads load the classes of the last start ahead | later starts A 9.8, 9.5 s | A 9.8, 9.6 s | no: no gain, and started before Weave was ready it left our changes out |
+| Dec 24 | 1.8.9: its caches are made after the download too; the preparation waits until Lunar has written its own | first start A 22.9 s (nothing prepared, right jar order) | A 13.9 s | yes |
+| Dec 24 | 26.4.1: the class cache is made right after the download, before the first start | first start A 30 to 50 s, B 50 s | A 12.3 s, B 16 s | yes |
+| Dec 24 | The same with all cores loading classes | B 44 s for the preparation | B 49 s with one thread | one thread: with several, one of four runs locked itself up |
+| Dec 24 | 1.8.9's jars in the order its shipped cache was made with (wrong in 1.0.0) | first start A 26 s | A 12.7 s | yes |

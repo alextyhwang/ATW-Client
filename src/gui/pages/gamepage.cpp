@@ -139,7 +139,6 @@ GamePage::GamePage(Config& config, QWidget *parent) : ConfigurationPage(config, 
     toggleLayout->addWidget(WidgetUtils::rowLabel(QStringLiteral("Hide Launcher While Playing"), Metrics::ToggleHeight));
     closeOnLaunch = new PixelToggle();
     closeOnLaunch->setAccessibleName(QStringLiteral("Hide Launcher While Playing"));
-    closeOnLaunch->setToolTip(QStringLiteral("It comes back when the game ends"));
     closeOnLaunch->setChecked(config.closeOnLaunch);
     toggleLayout->addStretch();
     toggleLayout->addWidget(closeOnLaunch, 0, Qt::AlignVCenter);
@@ -229,11 +228,10 @@ void GamePage::showVersion() {
 void GamePage::showProtection(bool signedIn, bool password) {
     masterPassword->setEnabled(signedIn);
     masterPassword->setChecked(password);
-    protection->setText(!signedIn ? QStringLiteral("Sign in first") : password ? QStringLiteral("Opens on any computer") : QStringLiteral("Your sign-in opens only here"));
+    protection->setText(!signedIn ? QStringLiteral("Sign in first") : password ? QStringLiteral("Opens on any computer") : QStringLiteral("Opens only here"));
     changePassword->setVisible(signedIn && password);
     changePassword->setEnabled(true);
-    masterPassword->setToolTip(!signedIn ? QString() : password ? QStringLiteral("config/account.dat opens on any computer with your password.")
-                                                                : QStringLiteral("This computer protects your sign-in. With a password it also opens on others."));
+    masterPassword->setToolTip(!signedIn || password ? QString() : QStringLiteral("With a password your sign-in opens on any computer"));
 }
 
 QString GamePage::title() {
