@@ -72,7 +72,7 @@ public final class VideoPage {
     /** From the smallest the screen can do to the largest; the first place is what the desktop has. */
     static Setting resolution() {
         Window window = Mc.mc().getWindow();
-        String name = words("options.fullscreen.exclusive.mode", I18n.get("options.fullscreen.resolution"));
+        String name = I18n.get("options.fullscreen.resolution");
         String tip = words("options.fullscreen.exclusive.mode.tooltip", "Counts in full screen, once you leave the settings.");
         return new Setting(Setting.Kind.SLIDER, "options.fullscreen.resolution", name) {
             private Monitor screen() { return window.findBestMonitor(); }
@@ -104,13 +104,19 @@ public final class VideoPage {
                 //#endif
             }
 
-            @Override public boolean usable() { return count() > 0; }
+            /** The desktop's own resolution stays except where Minecraft takes the screen for itself. */
+            @Override public boolean usable() {
+                //#if MC >= 260300
+                if (!GameOptions.options().exclusiveFullscreen().get()) return false;
+                //#endif
+                return count() > 0 && Mc.fullScreenWanted();
+            }
 
-            @Override public String text() { return usable() ? tip : I18n.get("options.fullscreen.unavailable"); }
+            @Override public String text() { return usable() ? tip : why(); }
 
             @Override public String value() {
                 int now = now();
-                if (now < 0) return I18n.get("options.fullscreen.current");
+                if (now < 0) return "Same as desktop";
                 VideoMode mode = mode(now);
                 return mode.getWidth() + " x " + mode.getHeight() + ", " + Math.round(mode.getRefreshRate()) + " Hz";
             }
@@ -128,6 +134,14 @@ public final class VideoPage {
 
             @Override public void reset() { slide(0, true); }
         };
+    }
+
+    private static String why() {
+        //#if MC >= 260300
+        return "Only in exclusive fullscreen.";
+        //#else
+        return "Only in fullscreen.";
+        //#endif
     }
 
     // ---- The warning
