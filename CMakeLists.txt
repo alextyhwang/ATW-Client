@@ -200,6 +200,8 @@ set(ATW_CORE_SOURCES
         src/util/jarentry.h
         src/core/packs/packversion.cpp
         src/core/packs/packversion.h
+        src/core/packs/packkind.cpp
+        src/core/packs/packkind.h
         src/core/packs/packreader.cpp
         src/core/packs/packreader.h
         src/core/packs/packscanner.cpp

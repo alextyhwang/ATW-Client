@@ -83,6 +83,7 @@ PackRow PackBook::rowFor(const PackCatalog::Entry& entry) const {
     row.version = PackVersion::describe(info.minFormat, info.maxFormat);
     if (info.state == PackInfo::State::Damaged)
         row.version = QStringLiteral("Damaged");
+    row.what = info.kind.words;
     row.note = entry.pack.place + (info.folder ? QStringLiteral(" folder") : QString());
     if (info.state == PackInfo::State::Ready && !info.listed)
         row.note = QStringLiteral("Can't be used in ") + game.name;
@@ -101,6 +102,24 @@ PackRow PackBook::rowFor(const PackCatalog::Entry& entry) const {
     return row;
 }
 
+const PackCatalog::Entry* PackBook::entryOf(const QString& name) const {
+    const QString path = PackPlaces::gameFolder(gameDir) + QLatin1Char('/') + name;
+    for (const PackCatalog::Entry& entry : catalog.entries())
+        if (hasPath(entry, path))
+            return &entry;
+    return nullptr;
+}
+
+QStringList PackBook::overlays() const {
+    QStringList result;
+    for (const QString& name : choice.packs) {
+        const PackCatalog::Entry* entry = entryOf(name);
+        if (entry && entry->pack.info.kind.overlay)
+            result << name;
+    }
+    return result;
+}
+
 QVector<PackRow> PackBook::rows(const QString& search) const {
     const QString folder = PackPlaces::gameFolder(gameDir);
     const QVector<PackCatalog::Entry>& entries = catalog.entries();
@@ -114,15 +133,22 @@ QVector<PackRow> PackBook::rows(const QString& search) const {
 
     rows << header(choice.packs.size() > 1 ? QStringLiteral("In use, top pack wins") : QStringLiteral("In use"));
     QVector<bool> taken(entries.size(), false);
+    const QStringList above = overlays();
+    int lowest = 0;     // the first pack that is no overlay
+    while (lowest < choice.packs.size() && above.contains(choice.packs[lowest]))
+        ++lowest;
+    int highest = int(choice.packs.size()) - 1;
+    while (highest >= 0 && above.contains(choice.packs[highest]))
+        --highest;
     for (int i = int(choice.packs.size()) - 1; i >= 0; --i) {
         const QString& name = choice.packs[i];
         PackRow row;
-        const auto entry = std::find_if(entries.begin(), entries.end(), [&](const PackCatalog::Entry& candidate) {
-            return hasPath(candidate, folder + QLatin1Char('/') + name);
-        });
-        if (entry != entries.end()) {
+        if (const PackCatalog::Entry* entry = entryOf(name)) {
             row = rowFor(*entry);
-            taken[int(entry - entries.begin())] = true;
+            taken[int(entry - entries.constData())] = true;
+            // Alone, or with a pack above it that hides its textures.
+            if (scanned && above.contains(name) && (lowest == choice.packs.size() || i < highest))
+                row.note = row.warning = QStringLiteral("Works on top of another pack");
         } else {
             row.text = PackText::displayName(name);
             row.pack.info.path = folder + QLatin1Char('/') + name;
@@ -196,9 +222,16 @@ void PackBook::addInstalled(const PackInfo& pack, const QString& name) {
     catalog.add(added);
 }
 
-void PackBook::use(PackSelection::Choice& choice, const QString& name, bool compatible) {
+void PackBook::use(const PackInfo& pack, const QString& name, PackSelection::Choice& to) const {
+    use(to, name, compatible(pack), pack.kind.overlay ? QStringList() : overlays());
+}
+
+void PackBook::use(PackSelection::Choice& choice, const QString& name, bool compatible, const QStringList& overlays) {
     choice.packs.removeAll(name);
-    choice.packs << name;
+    int at = int(choice.packs.size());
+    while (at > 0 && overlays.contains(choice.packs[at - 1]))
+        --at;
+    choice.packs.insert(at, name);
     if (!compatible && !choice.incompatible.contains(name))
         choice.incompatible << name;
 }

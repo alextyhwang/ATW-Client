@@ -223,23 +223,22 @@ void PacksPage::use(const PackRow& row) {
     if (shaders())
         return desk.use(row.installedName);
     const QString installed = row.installedName;
-    auto choose = [this](const QString& name, bool compatible) {
-        change([&](PackSelection::Choice& edited) { PackBook::use(edited, name, compatible); });
+    const PackInfo info = row.pack.info;
+    auto choose = [this, info](const QString& name) {
+        change([&](PackSelection::Choice& edited) { book.use(info, name, edited); });
     };
-    const bool compatible = PackBook::compatible(row.pack.info);
     if (!installed.isEmpty()) {
-        choose(installed, compatible);
+        choose(installed);
         return;
     }
     adding = true;
     updateStatus();
-    const PackInfo info = row.pack.info;
     const QString dir = book.gameDir;
     QPointer<PacksPage> page(this);
-    QThreadPool::globalInstance()->start([page, info, dir, choose, compatible]() {
+    QThreadPool::globalInstance()->start([page, info, dir, choose]() {
         QString error;
         const QString name = PackSelection::install(info, dir, &error);
-        QMetaObject::invokeMethod(QCoreApplication::instance(), [page, info, dir, name, error, choose, compatible]() {
+        QMetaObject::invokeMethod(QCoreApplication::instance(), [page, info, dir, name, error, choose]() {
             if (!page)
                 return;
             page->adding = false;
@@ -249,7 +248,7 @@ void PacksPage::use(const PackRow& row) {
             }
             if (dir == page->book.gameDir)
                 page->book.addInstalled(info, name);
-            choose(name, compatible);
+            choose(name);
         }, Qt::QueuedConnection);
     });
 }
