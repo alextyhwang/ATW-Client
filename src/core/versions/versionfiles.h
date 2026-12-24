@@ -22,6 +22,8 @@ struct File {
     qint64 size = 0;
     QString from;           // address; empty for ours
     QString same;           // a file of 1.8.9 with the same content
+    // Our server takes 25 MB at most. A larger file is there in pieces, each packed by qCompress, with the hash and size of what is downloaded.
+    QVector<QPair<QByteArray, qint64>> pieces;
 };
 
 // Made from archives in one go, and there or not there as a whole.
@@ -77,11 +79,12 @@ struct List {
 // What is still to do for a version. Numbers are places in the lists above.
 struct Plan {
     QVector<int> files;     // to fetch and put in place
-    QVector<int> copies;    // the same file is in 1.8.9
+    QVector<int> copies;    // the same file is in 1.8.9 or in another launcher, see Disk::nearby
     QVector<int> inputs;    // to fetch for the folders and jars below
     QVector<int> folders, jars;
     QVector<int> objects;   // to fetch
     QVector<int> links;     // 1.8.9 has them
+    QVector<int> others;    // objects another launcher has
     qint64 bytes = 0;       // to download
     qint64 room = 0;        // needed on the disk, roughly
 };
@@ -90,7 +93,8 @@ struct Plan {
 class Disk {
 public:
     // shelves: folders with files named by their hash, looked into before anything is downloaded.
-    Disk(const QString& root, const List& list, const QStringList& shelves);
+    // games: folders of other launchers with Minecraft's own files, which are only read.
+    Disk(const QString& root, const List& list, const QStringList& shelves, const QStringList& games = {});
 
     Plan plan(const QString& version);
     // Looks at everything again. Before several plans, or after changes.
@@ -102,6 +106,11 @@ public:
 
     // Where a file with this content is right now, or an empty string.
     QString shelf(const QByteArray& hash, qint64 size) const;
+    // Minecraft's own file in another launcher on this computer, by its place and size. Its content still has to be checked.
+    QString nearby(const File& file) const;
+    QString nearby(const Object& object) const;
+    // The usual places of other launchers. ATW_NEARBY names others, for tests; empty means none.
+    static QStringList launchers();
     // Where a download grows, and stays when it is stopped.
     QString part(const QByteArray& hash) const;
     // Everything needed to do its work: lock, parts, marks.
@@ -116,16 +125,18 @@ public:
 private:
     bool has(int file);
     qint64 toFetch(const QByteArray& hash, qint64 size) const;
+    qint64 toFetch(const File& file) const;
     void forget(const QStringList& gone);
 
     const QString root;
     const List& list;
-    const QStringList shelves;
+    const QStringList shelves, games;
     QHash<QString, QByteArray> known;       // path below the package, and the hash it had when it was put there
     // Since look():
     QHash<int, bool> seen;
     QHash<QByteArray, qint64> parts, shelved;      // what is in the parts and on the shelves
     QHash<QByteArray, qint64> here, classic;    // Mojang's files by name
+    QVector<QHash<QByteArray, qint64>> theirs;  // the same in each of games
 };
 
 QByteArray hashOf(const QString& path, const QByteArray& like);

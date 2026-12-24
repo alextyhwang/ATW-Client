@@ -741,12 +741,12 @@ void SetupView::fillVersions() {
         const QString& id = card->version();
         const QString size = VersionPanel::size(versions->missingBytes(id));
         const VersionStore::State state = versions->state(id);
-        QString words = id == classic ? QStringLiteral("Made for PvP. Comes with ATW")
+        QString words = id == classic ? (state == VersionStore::State::Missing && !size.isEmpty() ? QStringLiteral("Made for PvP, %1").arg(size) : QStringLiteral("Made for PvP"))
             : state == VersionStore::State::Ready ? QStringLiteral("Ready to play")
             : state != VersionStore::State::Missing ? QStringLiteral("On its way")
             : !size.isEmpty() ? size : GameVersions::updateName(id);
         if (!last.isEmpty() && GameVersions::groupOf(id) == GameVersions::groupOf(last))
-            words = id == classic ? QStringLiteral("Played last. Comes with ATW") : QStringLiteral("Played last");
+            words = QStringLiteral("Played last");
         card->setVersion(id, words);
         card->setChecked(picked.contains(id) || id == classic);
     }

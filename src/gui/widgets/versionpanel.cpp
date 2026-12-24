@@ -507,8 +507,8 @@ void VersionPanel::refresh() {
     const bool classic = current == QLatin1String(GameVersions::kClassic);
     const QString room = size(store->missingBytes(current));
     QString words;
-    if (classic)
-        words = QStringLiteral("Comes with ATW Client");
+    if (classic && look.ready)
+        words = QStringLiteral("Ready to play");
     else if (sure && look.ready)
         words = QStringLiteral("Your worlds and settings stay.");
     else if (look.ready)
