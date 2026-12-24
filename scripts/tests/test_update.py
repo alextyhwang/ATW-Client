@@ -145,7 +145,7 @@ class Package:
         with LOCK:
             small.version, small.news = lambda: version, lambda wanted: ["The launcher updates itself", "One line more"]
             try:
-                latest = small.updates(root, [name for name, _ in update_copy.files(root)], self.public, WINDOWS, f"{self.server.address}get/{CODE}", "windows", known.get("latest", {}))
+                latest = small.updates(root, [path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_symlink() or path.is_file()], self.public, WINDOWS, f"{self.server.address}get/{CODE}", "windows", known.get("latest", {}))
             finally:
                 small.version, small.news = kept
         notes.write_text(json.dumps({"latest": latest}))

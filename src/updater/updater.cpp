@@ -47,8 +47,15 @@ QString unit(const QString& name) {
 
 bool same(const QString& path, const Update::File& file) {
     const QFileInfo info(path);
-    if (!file.link.isEmpty())
+    if (!file.link.isEmpty()) {
+#ifndef Q_OS_WIN
+        char leads[1024];
+        const ssize_t length = ::readlink(QFile::encodeName(path).constData(), leads, sizeof(leads));
+        return length > 0 && QFile::decodeName(QByteArray(leads, int(length))) == file.link;
+#else
         return info.isSymLink();
+#endif
+    }
     if (info.isSymLink() || !info.isFile() || info.size() != file.size)
         return false;
 #ifndef Q_OS_WIN
