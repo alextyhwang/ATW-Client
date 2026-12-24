@@ -21,7 +21,7 @@ SHARED = [LEVELHEAD / "com/atw/levelhead" / n for n in (
     "data/BedwarsFetchResult.java", "data/BedwarsStatFormatter.java", "data/HypixelBedwarsProvider.java")] + [REBRAND / n for n in (
     "connect/Attempt.java", "connect/Pulse.java",
     "hook/LunarNames.java", "look/Account.java", "look/Body.java", "look/Look.java", "look/LookException.java", "look/Problem.java", "look/Profile.java", "look/ProfileApi.java",
-    "look/IncludedSkins.java", "look/RecentSkins.java", "look/SkinImage.java", "look/SkinList.java", "skin/HudMenu.java", "skin/Icon.java", "skin/LauncherLink.java", "skin/LookPage.java", "skin/ModAbout.java", "skin/ModCard.java", "skin/ModSide.java", "skin/PackLink.java", "skin/PacksPage.java", "skin/Page.java", "skin/Pictures.java", "skin/Reveal.java",
+    "look/IncludedSkins.java", "look/RecentSkins.java", "look/SkinImage.java", "look/SkinList.java", "skin/Columns.java", "skin/HudMenu.java", "skin/Icon.java", "skin/LauncherLink.java", "skin/LookPage.java", "skin/ModAbout.java", "skin/ModCard.java", "skin/ModSide.java", "skin/PackLink.java", "skin/PacksPage.java", "skin/Page.java", "skin/Pictures.java", "skin/Reveal.java",
     "skin/GuiScale.java", "skin/Scroll.java", "skin/ShaderEngine.java", "skin/ShaderLink.java", "skin/ShaderPictures.java", "skin/ShaderPreview.java",
     "skin/Shaders.java", "skin/ShadersPage.java", "skin/ShaderTry.java", "skin/SettingsSide.java", "skin/Surface.java", "skin/TextBox.java", "skin/TextLine.java", "skin/Theme.java", "skin/Type.java", "skin/Version.java", "skin/Wheel.java", "skin/Wordmark.java")] + sorted((OVERLAY / "java/com/atw/optimalzone/map").glob("*.java"))
 # Needed to compile our copy of Mod Menu's API, but only Mod Menu itself brings it to the game.
@@ -161,6 +161,7 @@ def build(version, options):
         sources = [(p, p.relative_to(HERE / "src/main/java")) for p in (HERE / "src/main/java").rglob("*.java")]
         if options.test:
             sources += [(p, p.relative_to(HERE / "src/test/java")) for p in (HERE / "src/test/java").rglob("*.java")]
+            sources.append((MODS / "atw-rebrand/src/test/java/com/atw/rebrand/skin/RowCheck.java", Path("com/atw/rebrand/skin/RowCheck.java")))
         for path, relative in sources + [(p, Path("shared") / p.name) for p in SHARED]:
             text = path.read_text("utf-8")
             if path in SHARED:

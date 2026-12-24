@@ -97,10 +97,10 @@ public final class ShadersPage {
         Page.rect(LEFT, ModsWindow.TOP, WIDTH, ModsWindow.BAR, 0xFF1B1B1E);
         float left = LEFT + 7, right = RIGHT - 7;
         if (Shaders.ENGINE.present()) {
-            Page.button("All settings", left, ModsWindow.TOP + 7, 132, 34, Surface.Size.SMALL, 19, false, "shaders.settings", button -> settings());
-            left += 132 + 12;
-            Page.button("Open folder", left, ModsWindow.TOP + 7, 132, 34, Surface.Size.SMALL, 19, false, "shaders.folder", button -> { if (state != null) PacksPage.openFolder(new java.io.File(state.folder())); });
-            left += 132 + 20;
+            Page.button("All settings", left, ModsWindow.TOP + 7, 146, 34, Surface.Size.SMALL, 19, false, "shaders.settings", button -> settings());
+            left += 146 + 12;
+            Page.button("Open folder", left, ModsWindow.TOP + 7, 146, 34, Surface.Size.SMALL, 19, false, "shaders.folder", button -> { if (state != null) PacksPage.openFolder(new java.io.File(state.folder())); });
+            left += 146 + 20;
         }
         if (state != null && state.levels()) {
             right -= 270;
@@ -109,8 +109,9 @@ public final class ShadersPage {
         } else right -= ModsWindow.INSET - 7;
         String words = !loading.isEmpty() ? loading : state == null ? Shaders.ENGINE.present() && !Shaders.LINK.failed() ? "Loading..." : "" : state.status();
         List<String> lines = Page.wrap(words, 18, right - left);
+        float step = Page.leading(18, 20);
         for (int i = 0; i < Math.min(2, lines.size()); i++)
-            Page.line(lines.get(i), right - Page.width(lines.get(i), 18), ModsWindow.MIDDLE + (lines.size() == 1 ? 0 : 20 * i - 10), 18, Surface.QUIET);
+            Page.line(lines.get(i), right - Page.width(lines.get(i), 18), ModsWindow.MIDDLE + (lines.size() == 1 ? 0 : step * i - step / 2), 18, Surface.QUIET);
     }
 
     private static void offer(ShaderLink.Offer offer) {
@@ -160,13 +161,14 @@ public final class ShadersPage {
 
     private static void line(Row row, float y, boolean live) {
         if (row.kind.equals("header")) { OptionsPage.heading(row.name, LEFT, y + 8); return; }
-        if (row.kind.equals("hint")) { Page.text(row.name, LEFT + 2, y + 14, 18, Surface.QUIET); return; }
+        if (row.kind.equals("hint")) { Page.text(row.name, LEFT, y + 14, 18, Surface.QUIET); return; }
         Page.rect(LEFT, y + ROW, WIDTH, 3, 0xFF1C1C20);
         Page.rect(LEFT, y, WIDTH, ROW, Page.over(LEFT, y, WIDTH, ROW) ? OVER : CARD);
         if (row.active) Page.rect(LEFT, y, 5, ROW, 0xFF000000 | Theme.accent().middle);
         String name = Page.fit(row.name, 20, 480);
         Page.line(name, LEFT + 20, y + ROW / 2, 20, Surface.TEXT);
-        Page.text(row.line, LEFT + 20 + Page.wide(name, 20) + 18, Page.top(y + ROW / 2, 17), 17, Surface.QUIET);
+        float after = LEFT + 20 + Page.wide(name, 20) + 18, end = RIGHT - 14 - 80 - 20 - (row.active || !Shaders.canTry() ? 0 : 90);
+        Page.line(Page.fit(row.line, 17, end - after), after, y + ROW / 2, 17, Surface.QUIET);
         if (row.active) { Page.text("On now", RIGHT - 14 - Page.width("On now", 17), Page.top(y + ROW / 2, 17), 17, 0xFF000000 | Theme.accent().top); return; }
         if (!live) return;
         Page.button("Use", RIGHT - 14 - 80, y + 7, 80, 32, Surface.Size.SMALL, 19, false, key(row), button -> Shaders.LINK.use(row.key));

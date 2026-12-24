@@ -140,7 +140,7 @@ public final class PacksPage {
             if (y < LIST + VIEW && y + height(row) > LIST) {
                 if (row.pack()) pack(row, y, !state.busy() && applying == 0);
                 else if (row.kind.equals("header")) OptionsPage.heading(row.text, LEFT, y);
-                else Page.text(row.text, LEFT + 4, y + 14, 18, Surface.QUIET);
+                else Page.text(row.text, LEFT, y + 14, 18, Surface.QUIET);
             }
             y += height(row);
         }
