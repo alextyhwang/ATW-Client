@@ -5,32 +5,24 @@ import com.atw.modern.link.LunarMods;
 import com.atw.modern.link.OtherMods;
 import com.atw.modern.old.Keyboard;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 
 /** Every mod as a card, whoever made it: ours, the player's own Fabric mods and Lunar's. Laid out as on 1.8.9. */
 final class ModsPage {
-    private static final List<String> FILTERS = List.of("All", "Enabled", "ATW", "Yours", "HUD", "Combat", "Players", "World");
-    private static final Set<String> COMBAT = ids("crosshair reach_display cps combo cooldowns hitbox hit_color damage_tint hurt_cam pvp_info one_seven_visuals tnt_countdown uhc_overlay shiny_pots toggle_sneak attack_indicator shields kill_sounds");
-    private static final Set<String> PLAYERS = ids("level_head nametag 3d_skins nick_hider team_view tab chat mumble_link hypixel_mod hypixel_bedwars quickplay horse_stats freelook speclook snaplook auto_text_hotkey auto_text_actions locator_bar tier_tagger");
-    private static final Set<String> WORLD = ids("minimap time_changer coordinates weather_changer waypoints block_outline chunk_borders color_saturation fog fov lighting motion_blur particle_changer "
-            + "sound_changer item_physics 2d_items glint_colorizer shulker_preview tooltip_preview worldedit_cui zoom day_counter direction_hud skyblock screenshot custom_skies mob_size waila light_overlay markers");
-    private static final float HEADING = 38, HEIGHT = ModCard.HEIGHT, STEP = ModCard.STEP;
+    private static final float HEIGHT = ModCard.HEIGHT, STEP = ModCard.STEP;
     private static final Scroll SCROLL = new Scroll();
+    private static final ModSections<Card> SECTIONS = new ModSections<>();
+    /** The parts when there are no Fabric mods. */
+    private static final List<String> WITHOUT = ModSections.NAMES.stream().filter(name -> !name.equals(ModSections.YOURS)).toList();
     private static TextBox search = new TextBox();
-    private static int filter;
 
     private ModsPage() {}
 
-    private static Set<String> ids(String words) { return new HashSet<>(Arrays.asList(words.split(" "))); }
-
     /** One card. The kinds differ only in where their switch and settings are. */
     private abstract static class Card {
-        String id, name, group, category;
+        String id, name, category;
         ModAbout about;
         final ModCard face = new ModCard();
 
@@ -70,7 +62,7 @@ final class ModsPage {
         };
         card.id = mod.id;
         card.name = mod.name;
-        card.group = card.category = "ATW";
+        card.category = ModSections.ATW;
         card.about = ModAbout.find("atw", mod.id, "newer");
         if (card.about == null) card.about = ModAbout.of(mod.name, "");
         return card;
@@ -93,7 +85,7 @@ final class ModsPage {
         };
         card.id = Sprites.has(mod.id) ? mod.id : "missing";
         card.name = mod.name;
-        card.group = card.category = "Yours";
+        card.category = ModSections.YOURS;
         card.about = ModAbout.find("fabric", mod.id, "newer");
         if (card.about == null) card.about = ModAbout.of(mod.name, mod.about);
         return card;
@@ -118,8 +110,7 @@ final class ModsPage {
         };
         card.id = Sprites.has(id) ? id : "missing";
         card.name = mod.name;
-        card.group = "More mods";
-        card.category = COMBAT.contains(id) ? "Combat" : PLAYERS.contains(id) ? "Players" : WORLD.contains(id) ? "World" : "HUD";
+        card.category = ModSections.of(id);
         card.about = ModAbout.find("lunar", id, "newer");
         if (card.about == null) card.about = ModAbout.of(mod.name, mod.text);
         return card;
@@ -143,7 +134,7 @@ final class ModsPage {
     }
 
     static void reset() {
-        filter = 0;
+        SECTIONS.reset();
         search = new TextBox();
         SCROLL.reset();
         OptionRows.close();
@@ -151,7 +142,10 @@ final class ModsPage {
 
     static void wheel(int amount) {
         if (OptionRows.shown()) OptionRows.wheel(amount);
-        else SCROLL.wheel(amount);
+        else {
+            SECTIONS.follow();
+            SCROLL.wheel(amount);
+        }
     }
 
     /** The key or letter being handed out. False leaves Escape to the window. */
@@ -161,6 +155,7 @@ final class ModsPage {
         // Typing searches right away, without a click on the field first.
         if (Keyboard.letter != 0) search.focus(true);
         search.key(Keyboard.letter, Keyboard.key);
+        SECTIONS.follow();
         SCROLL.reset();
         return true;
     }
@@ -176,50 +171,34 @@ final class ModsPage {
         if (search.text().isEmpty() && !search.focused()) Page.line("Search mods...", ModsWindow.LEFT + ModsWindow.INSET + 34, ModsWindow.MIDDLE, 21, 0xFFACACB7);
         else search.draw(ModsWindow.LEFT + ModsWindow.INSET + 34, Page.top(ModsWindow.MIDDLE, 21), 200, 21, false);
         Page.icon(Icon.MOVE, 1196, ModsWindow.MIDDLE - 21, 42, 20, "Move what is on your screen", button -> { Sounds.play("click"); com.atw.modern.link.Bridge.openLunar(); });
-        Page.filters(FILTERS, filter, 1187, chosen -> { filter = chosen; SCROLL.reset(); Sounds.play("click"); });
 
         String wanted = search.text().trim().toLowerCase(Locale.ROOT);
-        List<String> names = new ArrayList<>();
-        List<List<Card>> lists = new ArrayList<>();
-        for (List<Card> list : List.of(OWN, YOURS, LUNAR)) {
-            List<Card> shown = new ArrayList<>(list);
-            shown.removeIf(card -> !matches(card, wanted));
-            if (!wanted.isEmpty()) shown.sort(Comparator.comparing(card -> !card.name.toLowerCase(Locale.ROOT).contains(wanted)));
-            if (shown.isEmpty()) continue;
-            names.add(shown.get(0).group.equals("Yours") ? "Your mods" : shown.get(0).group);
-            lists.add(shown);
-        }
-        boolean headed = lists.size() > 1;
-        float total = 0;
-        for (List<Card> list : lists) total += (headed ? HEADING : 0) + (list.size() + 2) / 3 * STEP;
-        SCROLL.measure(total - 6, ModsWindow.VIEW);
+        List<Card> shown = new ArrayList<>();
+        for (List<Card> list : List.of(OWN, YOURS, LUNAR)) for (Card card : list)
+            if ((!SECTIONS.enabled() || card.on() && card.switchable()) && (wanted.isEmpty() || card.finds(wanted))) shown.add(card);
+        // A mod called that comes before one that only mentions it.
+        if (!wanted.isEmpty()) shown.sort(Comparator.comparing(card -> !card.name.toLowerCase(Locale.ROOT).contains(wanted)));
+        SECTIONS.lay(shown, card -> card.category, !wanted.isEmpty(), STEP, SCROLL);
+        SECTIONS.bar(YOURS.isEmpty() ? WITHOUT : ModSections.NAMES, 1187, SCROLL, search::clear, () -> Sounds.play("click"));
         // Room for a card that grows.
         Page.clip(ModsWindow.LEFT - 5, ModsWindow.LIST - 5, ModsWindow.WIDTH + 10, ModsWindow.VIEW + 10);
-        float y = ModsWindow.LIST - SCROLL.at();
-        for (int i = 0; i < lists.size(); i++) {
-            if (headed) {
-                if (y > 200 && y < ModsWindow.END) OptionRows.heading(names.get(i), ModsWindow.LEFT, y);
-                y += HEADING;
+        for (ModSections.Part<Card> part : SECTIONS.parts()) {
+            float y = ModsWindow.LIST - SCROLL.at() + part.top();
+            if (SECTIONS.headed()) {
+                if (y > 200 && y < ModsWindow.END) OptionRows.heading(part.name(), ModsWindow.LEFT, y);
+                y += ModSections.HEADING;
             }
-            List<Card> list = lists.get(i);
-            for (int n = 0; n < list.size(); n++) {
+            for (int n = 0; n < part.cards().size(); n++) {
                 float top = y + STEP * (n / 3);
-                if (top <= ModsWindow.END && top + HEIGHT + 4 >= ModsWindow.LIST) card(list.get(n), ModsWindow.LEFT + 355 * (n % 3), top);
+                if (top <= ModsWindow.END && top + HEIGHT + 4 >= ModsWindow.LIST) card(part.cards().get(n), ModsWindow.LEFT + 355 * (n % 3), top);
             }
-            y += (list.size() + 2) / 3 * STEP;
         }
         Page.unclip();
         SCROLL.bar(1256, ModsWindow.LIST, ModsWindow.VIEW);
-        if (lists.isEmpty()) {
+        if (shown.isEmpty()) {
             Page.text("No matching mods", 720 - Page.width("No matching mods", 24) / 2, 372, 24, Surface.TEXT);
-            Page.small("Clear filters", 654, 420, 132, false, "Clear filters", button -> { filter = 0; search.clear(); });
-        } else if (LUNAR.isEmpty() && filter == 0 && wanted.isEmpty()) Page.text("Loading the mods...", ModsWindow.LEFT + 2, ModsWindow.END - 22, 17, Surface.QUIET);
-    }
-
-    private static boolean matches(Card card, String wanted) {
-        String chosen = FILTERS.get(filter);
-        if (filter == 1 && !(card.on() && card.switchable()) || filter > 1 && !card.category.equals(chosen)) return false;
-        return wanted.isEmpty() || card.finds(wanted);
+            Page.small("Clear filters", 654, 420, 132, false, "Clear filters", button -> { SECTIONS.reset(); search.clear(); });
+        } else if (LUNAR.isEmpty() && wanted.isEmpty()) Page.text("Loading the mods...", ModsWindow.LEFT + 2, ModsWindow.END - 22, 17, Surface.QUIET);
     }
 
     private static void card(Card card, float x, float y) {

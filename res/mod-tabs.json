@@ -1,0 +1,22 @@
+{
+  "HUD": [
+    "action_bar", "armorstatus", "audio_subtitles", "bossbar", "clock", "container_animations", "f3_display", "fps", "gpu_usage", "gui_scale", "hotbar_customizer",
+    "inventory_hud", "inventory_mod", "item_counter", "item_tracker", "keystrokes", "media_player", "memory", "menu_blur", "momentum", "overlay_mod", "pack_display",
+    "pack_organizer", "ping", "playtime", "potion_effects", "radio", "saturation", "scoreboard", "scrollable_tooltips", "server_address", "shader_pack_display",
+    "sticky_notes", "stopwatch", "titles", "view_angles"
+  ],
+  "Combat": [
+    "attack_indicator", "combo", "cooldowns", "cps", "crosshair", "damage_tint", "hit_color", "hitbox", "hurt_cam", "kill_sounds", "knockback_trainer", "one_seven_visuals",
+    "potion_counter", "pvp_info", "reach_display", "shields", "shiny_pots", "tnt_countdown", "toggle_sneak", "totem_counter", "uhc_overlay"
+  ],
+  "Players": [
+    "3d_skins", "auto_text_actions", "auto_text_hotkey", "chat", "freelook", "hypixel_bedwars", "hypixel_mod", "hypixel_stats", "hypixel_tps", "level_head", "locator_bar",
+    "mumble_link", "nametag", "nick_hider", "quickplay", "server_command_config", "snaplook", "speclook", "tab", "team_view", "tier_tagger"
+  ],
+  "World": [
+    "2d_items", "bettermap_primary", "block_outline", "chunk_borders", "color_saturation", "coordinates", "custom_skies", "day_counter", "direction_hud", "fog", "fov",
+    "glint_colorizer", "grass", "height_limit", "horse_stats", "item_customizer", "item_physics", "light_overlay", "lighting", "markers", "minimap", "mob_size",
+    "motion_blur", "neu", "particle_changer", "profit_tracker", "replaymod", "rewind", "sba", "screenshot", "shulker_preview", "skyblock", "sound_changer", "time_changer",
+    "tooltip_preview", "waila", "waypoints", "weather_changer", "worldedit_cui", "zoom"
+  ]
+}

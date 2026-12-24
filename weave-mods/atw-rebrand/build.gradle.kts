@@ -56,7 +56,7 @@ tasks.jar {
 tasks.processResources {
     from("../../res/lunar-overrides") { into("atw-branding") }
     from("../../res/fonts/Minecraft.ttf") { into("atw-rebrand") }
-    from("../../res/mod-texts.json") { into("atw-rebrand") }
+    for (words in listOf("mod-texts", "mod-tabs")) from("../../res/$words.json") { into("atw-rebrand") }
     from("../../res/menu") { include("*.jpg", "CREDITS.txt"); into("atw-rebrand/menu") }
     from("../../res/sounds") { include("click.ogg", "ready.ogg"); into("atw-rebrand/sounds") }
     from("../../res/mod-icons") { include("*.png"); exclude("sheet.png"); into("atw-rebrand/icons") }
