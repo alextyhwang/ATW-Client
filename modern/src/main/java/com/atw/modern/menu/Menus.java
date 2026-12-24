@@ -94,6 +94,7 @@ public final class Menus {
         if (!PLAIN) seen("");
         if (PLAIN || screen == null || screen instanceof AtwScreen) return screen;
         if (screen.getClass().getName().startsWith("com.moonsworth.")) return lunars(screen);
+        if (screen instanceof net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen) servers = System.nanoTime();
         if (screen instanceof TitleScreen && Mc.mc().level == null) return new MainMenu();
         if (screen instanceof PackSelectionScreen && !packsFailed) {
             ModsWindow.openPacks(Mc.screen());
@@ -139,8 +140,16 @@ public final class Menus {
         if (path == null && playing) return screen;
         if (path == null && !left && Mc.screen() != null && !(Mc.screen() instanceof MainMenu)) return screen;
         Atw.log("Lunar's screen stays closed: " + (path == null ? screen.getClass().getSimpleName() : path));
+        // Without an account Lunar puts its own sign-in in the place of the server list. Ours is the launcher's window.
+        if (!playing && servers != 0 && System.nanoTime() - servers < 1_000_000_000L) {
+            servers = 0;
+            com.atw.modern.link.Bridge.addAccount();
+        }
         return playing ? null : new MainMenu();
     }
+
+    /** When the server list was last asked for. */
+    private static long servers;
 
     /** Tells the changed screen class in Lunar's jar which page it may draw. None is the rule. */
     private static void seen(String path) {

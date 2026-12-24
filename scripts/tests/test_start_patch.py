@@ -139,6 +139,7 @@ SHAPES = {
             private void logo(StringBuilder to) { to.append("LUNAR").append("CLIENT"); }
             public String draw() { drawn.setLength(0); for (Part k : new Part[] {mods, looks, waves, eye}) if (k.shown.getAsBoolean()) drawn.append(k.name); logo(drawn); return drawn.toString(); }
         }""",
+    "com/moonsworth/lunar/client/Drag": "public class Drag { public int frame(boolean chosen) { return chosen ? 0x507FFFD4 : 0xFF7FFFD4; } public int red() { return 0x80FF3333; } }",
     # Lunar's web pages: a route, what opens it, the screen around it and what looks after it.
     "com/moonsworth/lunar/client/Route": "public class Route { private final String path; public Route(String path) { this.path = path; } public String getPath() { return path; } }",
     "com/moonsworth/lunar/client/Browser": """

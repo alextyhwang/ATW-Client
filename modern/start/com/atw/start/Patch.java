@@ -154,6 +154,7 @@ public final class Patch implements Opcodes {
             new Change("the version line", c -> recipe(c, "Version \u0001") || recipe(c, VERSION) && (says(c, CUT) || says(c, NUMBER)), Patch::version),
             new Change("the middle of the HUD editor", c -> says(c, "btnCosmetics") && says(c, "addModsToRegion"), Patch::middle),
             new Change("the name in the HUD editor", c -> says(c, "btnCosmetics") && says(c, "addModsToRegion"), Patch::named),
+            new Change("the colors of the HUD editor", c -> paints(c, TEAL) && paints(c, SELECTED) || paints(c, LINE) && paints(c, CHOSEN), Patch::white),
             new Change("the pages Lunar can open", c -> says(c, "Routing to %s"), Patch::shut),
             new Change("the opening of Lunar's pages", c -> says(c, "GameUI Render"), Patch::shut),
             new Change("the picture of Lunar's pages", c -> says(c, LOADING), Patch::unseen),
@@ -680,6 +681,18 @@ public final class Patch implements Opcodes {
         logo.instructions.insert(first);
         logo.maxStack = Math.max(logo.maxStack, 1);
         c.methods.add(never);
+    }
+
+    /** Lunar's aquamarine around the screen, a chosen item and its handles, and the white our editor on 1.8.9 has there. One digit off the usual, so that the class is found again. */
+    private static final int TEAL = 0xFF7FFFD4, SELECTED = 0x507FFFD4, LINE = 0x88FFFFFE, CHOSEN = 0x26FFFFFE;
+
+    private static boolean paints(ClassNode c, int color) {
+        for (MethodNode m : c.methods) for (AbstractInsnNode i : m.instructions) if (i instanceof LdcInsnNode number && number.cst instanceof Integer value && value == color) return true;
+        return false;
+    }
+
+    private static void white(ClassNode c) {
+        for (MethodNode m : c.methods) for (AbstractInsnNode i : m.instructions) if (i instanceof LdcInsnNode number && number.cst instanceof Integer value) number.cst = value == TEAL ? LINE : value == SELECTED ? CHOSEN : value;
     }
 
     // ---- Lunar's own pages. All of them are one web page; a route such as "/locker" says which part of it is shown.
@@ -1291,6 +1304,7 @@ public final class Patch implements Opcodes {
         if (change.equals("the player of Lunar's menu")) return says(c, STARTING);
         if (change.equals("the age of that player")) return calls(ages(c), "isEmpty");
         if (change.equals("the check of Lunar's own lists")) return java.util.stream.StreamSupport.stream(catalog(c).instructions.spliterator(), false).anyMatch(i -> i.getOpcode() == IFNULL);
+        if (change.equals("the colors of the HUD editor")) return paints(c, LINE);
         if (change.equals("the pages Lunar can open") || change.equals("the opening of Lunar's pages")) return c.methods.stream().anyMatch(m -> m.name.equals(CLOSED));
         if (change.equals("the picture of Lunar's pages")) return c.methods.stream().anyMatch(m -> m.name.equals(SEEN));
         if (change.equals("Lunar's profiles")) return says(c, PROFILES);
