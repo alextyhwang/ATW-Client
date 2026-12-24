@@ -122,6 +122,29 @@ python scripts/versions/check.py PACKAGE
 - The repository is public and the pack is private, so the address is only in the package. Without `--server` our files go into the package
   (`versions/files`, 21 MB with three packs).
 
+### The small download
+
+What people get is the launcher alone, about 22 MB. `small.py` makes it of a finished package of any system:
+
+```powershell
+python scripts/versions/small.py PACKAGE OUT --cache FILES --server SERVER --code WORD
+npx wrangler deploy                                                      # in SERVER, as above
+```
+
+It prints the line people paste: `irm https://ADDRESS/get/WORD/windows | iex` in PowerShell, `curl -fsSL https://ADDRESS/get/WORD/unix | bash` on a Mac or
+Linux. The scripts are in `scripts/setup`. A file a terminal downloads has no mark "from the internet", so neither SmartScreen nor Gatekeeper asks.
+The same line again brings the newest version and keeps everything of the player. WORD is only in the address, never in the repository.
+
+- `catalog.json` has `classic` with a pin, and then 1.8.9 is a version that is downloaded like the others (`Version::bundled()` is false).
+- Minecraft's files come from Mojang, or from `.minecraft`, Prism, PolyMC, Modrinth or CurseForge on that computer when their content is right
+  (`Disk::nearby`). They are copied, never linked, and nothing is written there. `ATW_NEARBY` names other folders for a test.
+- Java is Azul's 17 with Mesa's OpenGL put into it on Windows. It comes first, together with what the skin page needs, because it also runs our setup program.
+  Windows unpacks that one with its own `tar.exe`, which only gets relative paths: it cannot open names outside the system's code page.
+- Files of ours above 24 MB are on the server in pieces packed with zlib (`File::pieces`).
+- Not in it: the class cache, which has Minecraft's classes in it. The first start of 1.8.9 makes it and is slower for that.
+- The pictures of the versions are in it small, and the large ones come with the first version.
+- `clean_package.py` runs over it, and what it calls personal is never put on the server.
+
 ## Fast starts
 
 A start used to read, rename and patch about 50,000 classes again each time. Now the first start keeps the finished ones, and

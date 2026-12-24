@@ -168,7 +168,7 @@ final class ModsPage {
         Page.clip(ModsWindow.LEFT - 5, ModsWindow.LIST - 5, ModsWindow.WIDTH + 10, ModsWindow.VIEW + 10);
         if (headed) {
             OptionsPage.heading("ATW", ModsWindow.LEFT, ModsWindow.LIST - SCROLL.at());
-            OptionsPage.heading("Lunar", ModsWindow.LEFT, ModsWindow.LIST - SCROLL.at() + second - HEADING);
+            OptionsPage.heading("More mods", ModsWindow.LEFT, ModsWindow.LIST - SCROLL.at() + second - HEADING);
         }
         grid(own, first, step, height, compact, wanted);
         grid(cards, second, step, height, compact, wanted);
