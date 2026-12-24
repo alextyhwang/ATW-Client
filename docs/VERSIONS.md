@@ -461,7 +461,7 @@ game's Graphics API is left on "Default". Everything else there draws with Apple
 
 - **Iris and Pure Metal exclude each other**: Iris 1.12 knows OpenGL and Vulkan and ends the game on any other renderer. `speedmods.txt` says so with
   `~iris`, and `GameMods::holdBack` lets one of them wait before each start, by what `ShaderFiles::renderer` says. A player's own Iris always wins.
-- So the Shaders page says that looks need OpenGL and offers it for the next start; from there "Use Metal" leads back.
+- So the Shaders page says that shaders need OpenGL and offers it for the next start; from there "Use Metal" leads back.
 - **Fall-back**: a start with Metal that does not reach the menu makes Minecraft itself write "opengl" into `options.txt`. Without the mod (switched off,
   not downloaded, held back) the launcher passes `--graphicsBackend opengl`, because 26.4's own choice, Vulkan through MoltenVK, stutters.
 - `ShaderFiles::renderer` and the looks say `apple` for Apple's OpenGL, `vulkan` for MoltenVK and `metal` for the mod.
@@ -514,7 +514,7 @@ page is the same for both.
   both read. The first one is chosen by the graphics card's memory; after that only the player changes it. A look's own names for
   the three stand in the list. Below 50 FPS the page and one line in the chat offer something lighter: a lower step, then a lighter look, then Off.
 - `light` means 60 FPS and more on Low on a laptop with Intel Iris Xe at 1920 x 1080, `heavy` less than that. On a computer with less than 3 GB
-  of graphics memory the page says "Too heavy here" for the heavy ones and recommends the first light one. Nothing is chosen by itself.
+  of graphics memory the page says "Too heavy here" for the heavy ones. Nothing is chosen by itself.
 - The pictures show Minecraft, so they are not in the repository: `res/menu/shaders`, copied to `branding/shaders`, which the game gets as
   `-Datw.shaders`. `<look>-<place>.jpg` (1920 x 1080; places are day, sunset, night, rain, water, cave, nether) and `<look>-card.jpg`, with
   `off` for Minecraft without shaders. One set serves all versions. Without them the pages show colors.

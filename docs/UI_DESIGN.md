@@ -150,6 +150,10 @@ the tabs; closing it goes back one step. In 1.8.9 the screen is `HudEditor`. In 
 of Minecraft, Lunar and the speed mods in our rows, sorted by subject in `SettingsSide`, with one search over all of them. What cannot be a row is a row with a button to
 Minecraft's own page.
 
+**A text may exist only when the player would otherwise do the wrong thing or see an empty page**: an error and what to do, a warning before something is lost, a
+choice whose effect its name does not tell, the status of something that takes time, two or three words for an empty list. No intro lines, no hints that repeat a
+name, nothing that sells or reassures. When a line goes, its space goes too. Shader presets are "shaders", never "looks".
+
 **Words of a mod**: say what the player gets, in one or two sentences. Leave out what is obvious ("it does not click for you"). A note is only for what matters
 before switching it on: servers that forbid it, what it needs, where it works.
 
