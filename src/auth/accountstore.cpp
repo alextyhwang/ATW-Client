@@ -13,6 +13,7 @@
 #include <QJsonObject>
 #include <QLockFile>
 #include <QMessageAuthenticationCode>
+#include <QMutex>
 #include <QPasswordDigestor>
 #include <QRandomGenerator>
 #include <QRegularExpression>
@@ -69,10 +70,32 @@ struct PasswordKeys {
     QByteArray authentication;
 };
 
+// Half a second of work on purpose, for everybody who tries passwords. The same file is opened several times in a row here,
+// so this program keeps the last few keys as long as it runs, like the password itself. They are never written down.
+struct KnownKeys {
+    QString password;
+    QByteArray salt;
+    int iterations;
+    PasswordKeys keys;
+};
+QMutex knownLock;
+QList<KnownKeys> known;
+
 PasswordKeys deriveKeys(const QString& password, const QByteArray& salt, int iterations) {
+    {
+        const QMutexLocker locker(&knownLock);
+        for (const KnownKeys& each : std::as_const(known))
+            if (each.salt == salt && each.iterations == iterations && each.password == password)
+                return each.keys;
+    }
     const QByteArray key = QPasswordDigestor::deriveKeyPbkdf2(
         QCryptographicHash::Sha256, password.toUtf8(), salt, iterations, 64);
-    return {key.left(32), key.mid(32)};
+    const PasswordKeys keys{key.left(32), key.mid(32)};
+    const QMutexLocker locker(&knownLock);
+    known.prepend({password, salt, iterations, keys});
+    while (known.size() > 8)
+        known.removeLast();
+    return keys;
 }
 
 QByteArray applyKeystream(const QByteArray& data, const QByteArray& key, const QByteArray& nonce) {
@@ -760,6 +783,10 @@ void AccountStore::forgetPassword() {
 void AccountStore::signOut() {
     const Alone alone;
     forgetPassword();
+    {
+        const QMutexLocker locker(&knownLock);
+        known.clear();
+    }
     auto forget = [](const QString& path) {
 #ifdef Q_OS_MACOS
         const QJsonObject file = readJsonFile(path);
