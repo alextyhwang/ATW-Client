@@ -264,7 +264,7 @@ public final class GameOptions {
             @Override public boolean usable() { return GameOptions.usable(id); }
 
             @Override public String text() {
-                if (held()) return "Lunar's Lighting mod makes everything bright now. A change here turns that off.";
+                if (held()) return "The Lighting mod makes everything bright now. A change here turns that off.";
                 String tip = tip(inside, now());
                 return usable() ? tip : tip.isEmpty() ? why(id) : why(id) + "\n" + tip;
             }

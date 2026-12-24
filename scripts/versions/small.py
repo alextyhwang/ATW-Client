@@ -118,7 +118,7 @@ def make(source, out, cache, public):
 
     for path in sorted(source.rglob("*")):
         name = path.relative_to(source).as_posix()
-        if update_copy.under(name, MADE) or update_copy.under(name, (JAVA,)) or update_copy.under(name, personal) or (path.is_dir() and not path.is_symlink()):
+        if update_copy.under(name, MADE) or update_copy.under(name, (JAVA,)) or update_copy.under(name, personal) or ("/" not in name and path.suffix == ".ps1") or (path.is_dir() and not path.is_symlink()):
             continue
         target = out / name
         target.parent.mkdir(parents=True, exist_ok=True)

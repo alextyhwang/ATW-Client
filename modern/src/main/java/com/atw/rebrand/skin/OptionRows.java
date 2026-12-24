@@ -445,7 +445,7 @@ final class OptionRows {
             case TEXT -> text(row, y);
             case PICK -> pick(row, left, y);
             case BUTTON -> row.setting != null ? button(row, y, row.setting.value(), row.setting::press) : row.press != null ? button(row, y, row.label, row.press) : button(row, y, "Do it", () -> row.option.press());
-            default -> button(row, y, "In Lunar's menu", Bridge::openLunar);
+            default -> button(row, y, "In the full menu", Bridge::openLunar);
         };
         if (row.option != null && row.kind != Kind.SWITCH && row.kind != Kind.BUTTON && row.kind != Kind.LUNAR && !row.option.plain) {
             free -= 43;

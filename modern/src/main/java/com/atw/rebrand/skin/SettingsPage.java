@@ -158,8 +158,8 @@ public final class SettingsPage {
         boolean last = group.equals(SettingsSide.KEYS);
         if (last) rows.addAll(ours);
         if (!theirs.isEmpty()) {
-            if (theirs.get(0).kind == Kind.HEADING) theirs.get(0).part = "Lunar";
-            else rows.add(head("Lunar", "Lunar"));
+            if (theirs.get(0).kind == Kind.HEADING) theirs.get(0).part = "Client";
+            else rows.add(head("Client", "Client"));
             rows.addAll(theirs);
         }
         if (!last) rows.addAll(ours);
@@ -249,7 +249,7 @@ public final class SettingsPage {
         part(rows, null, List.of(new Setting(Setting.Kind.BUTTON, "controls.resetAll", "All of Minecraft's keys") {
             @Override public String value() { return "Reset"; }
 
-            @Override public String text() { return "Every key above goes back to what Minecraft comes with. Lunar's keys stay."; }
+            @Override public String text() { return "Every key above goes back to what Minecraft comes with. The keys of the mods stay."; }
 
             @Override public boolean usable() { return !KeyBinds.plain(); }
 

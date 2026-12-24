@@ -41,7 +41,7 @@ final class GameRows {
             moved("fireHeight", SettingsSide.VIDEO, "Details"), moved("shieldHeight", SettingsSide.VIDEO, "Details"),
             moved("mainMenuVolume", SettingsSide.SOUNDS, "Main menu"), moved("mainMenuMuted", SettingsSide.SOUNDS, "Main menu"),
             moved("rawMouseInput", SettingsSide.CONTROLS, "Mouse"), moved("disableHotbarScrolling", SettingsSide.CONTROLS, "Mouse"), moved("modernKeybindHandling", SettingsSide.CONTROLS, "Keyboard"),
-            moved("smartDisconnect", SettingsSide.ONLINE, "Servers"), moved("verifyTransfers", SettingsSide.ONLINE, "Servers"), moved("cycleModProfiles", SettingsSide.KEYS, "Lunar"));
+            moved("smartDisconnect", SettingsSide.ONLINE, "Servers"), moved("verifyTransfers", SettingsSide.ONLINE, "Servers"), moved("cycleModProfiles", SettingsSide.KEYS, "Client"));
 
     private static Map.Entry<String, String[]> moved(String id, String group, String heading) { return Map.entry(id, new String[]{group, heading}); }
 
@@ -96,7 +96,7 @@ final class GameRows {
             if (!option.heading.equals(heading)) {
                 heading = option.heading;
                 boolean first = rows.isEmpty() && word != null;
-                rows.add(GameRow.heading(first ? word : heading.isEmpty() ? "Lunar" : heading, first ? word : option.word));
+                rows.add(GameRow.heading(first ? word : heading.isEmpty() ? "Client" : heading, first ? word : option.word));
             }
             rows.add(row(option));
         }
@@ -137,7 +137,7 @@ final class GameRows {
         List<GameRow> rows = new ArrayList<>();
         switch (group) {
             case SettingsSide.GENERAL: rows.addAll(rest(lunar, "General", null)); break;
-            case SettingsSide.KEYS: keys(rows, lunar); rows.addAll(rest(lunar, "Controls", "Lunar")); break;
+            case SettingsSide.KEYS: keys(rows, lunar); rows.addAll(rest(lunar, "Controls", "Client")); break;
             case SettingsSide.SOUNDS: sounds(rows); break;
             case SettingsSide.SKIN: skin(rows); break;
             case SettingsSide.WORLD: world(rows); break;
@@ -147,7 +147,7 @@ final class GameRows {
         switch (group) {
             case SettingsSide.GENERAL: general(rows); break;
             case SettingsSide.VIDEO: video(rows); break;
-            case SettingsSide.PERFORMANCE: rows.addAll(rest(lunar, "Performance", "Lunar")); break;
+            case SettingsSide.PERFORMANCE: rows.addAll(rest(lunar, "Performance", "Client")); break;
             case SettingsSide.LANGUAGE: language(rows); break;
             case SettingsSide.ONLINE: online(rows); break;
             default: break;
@@ -183,7 +183,7 @@ final class GameRows {
         };
         secret.label = "Next effect";
         rows.add(secret.says("Strange looks for the whole world. After the last one the world is normal again."));
-        rows.add(GameRow.heading("Lunar's own pages", null));
+        rows.add(GameRow.heading("More pages", null));
         rows.add(button("Waypoints", "The places you marked on this server.", "Open", () -> SettingsPage.lunarPage(WINDOW_WAYPOINTS, 2)));
         if (SettingsPage.staff()) rows.add(button("Staff tools", "For the staff of a server.", "Open", () -> SettingsPage.lunarPage(WINDOW_STAFF, 3)));
     }
@@ -303,7 +303,7 @@ final class GameRows {
         };
         all.label = "Reset all";
         all.asks = true;
-        rows.add(all.says("Puts every key of Minecraft and its mods back to its default. Lunar's keys stay."));
+        rows.add(all.says("Puts every key of Minecraft and its mods back to its default. The keys of the client stay."));
         String category = "";
         for (KeyBinding key : sorted(settings.keyBindings)) {
             if (!FIRST.contains(key.getKeyCategory()) && twice.contains(GameOptions.words(key.getKeyDescription()).toLowerCase(Locale.ROOT))) continue;
@@ -403,7 +403,7 @@ final class GameRows {
         };
         open.label = "Open world";
         rows.add(open.says("Players in the same network, such as your home, see this world under Multiplayer. It closes when you leave."));
-        rows.add(button("Host with Lunar", "Friends with Lunar can join from anywhere. You have to be signed in.", "Open", () -> GameActions.lunarHost()));
+        rows.add(button("Host for friends", "Friends can join from anywhere. You have to be signed in.", "Open", () -> GameActions.lunarHost()));
     }
 
     private static boolean hosted() {

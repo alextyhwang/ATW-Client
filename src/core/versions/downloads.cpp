@@ -40,7 +40,7 @@ void Downloads::add(const Item& item) {
 
 void Downloads::start() {
     // The large ones first: what is made from them can be made while the small ones arrive.
-    std::stable_sort(waiting.begin(), waiting.end(), [](const Item& a, const Item& b) { return a.size < b.size; });
+    std::stable_sort(waiting.begin(), waiting.end(), [](const Item& a, const Item& b) { return a.first != b.first ? b.first : a.size < b.size; });
     stopped = false;
     lastByte = time.elapsed();
     clock.start();
