@@ -110,6 +110,7 @@ public class OptimalZoneMod implements ModInitializer {
     private void applyMapChoices() {
         if (minimapRenderer.isTerrainEnabled() != config.terrain) minimapRenderer.toggleTerrain();
         minimapRenderer.setDiorama(config.diorama);
+        minimapRenderer.setRooms(config.rooms);
     }
 
     public PlayerMinimapRenderer minimap() {

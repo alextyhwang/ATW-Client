@@ -5,6 +5,8 @@ import com.atw.optimalzone.map.MapColors;
 import com.atw.optimalzone.map.MinimapWater;
 import java.util.Arrays;
 import net.minecraft.block.Block;
+import net.minecraft.block.BlockChest;
+import net.minecraft.block.BlockDoor;
 import net.minecraft.block.material.MapColor;
 import net.minecraft.block.material.Material;
 import net.minecraft.block.state.IBlockState;
@@ -22,6 +24,8 @@ final class LoadedGround implements Ground {
     private final int[] chunkXs = new int[4], chunkZs = new int[4];
     private final Chunk[] chunks = new Chunk[4];
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+    /** By block state: zero until asked for, then one more than what fills it. */
+    private final byte[] matters = new byte[1 << 16];
     private int count;
     private World world;
 
@@ -109,6 +113,25 @@ final class LoadedGround implements Ground {
         return 0;
     }
 
+    @Override public int matter(int x, int y, int z) {
+        ExtendedBlockStorage section = y < 0 || y > 255 ? null : chunk(x, z).getBlockStorageArray()[y >> 4];
+        if (section == null || section.isEmpty()) return OPEN;
+        char id = section.getData()[(y & 15) << 8 | (z & 15) << 4 | x & 15];
+        if (id == 0) return OPEN;
+        if (matters[id] == 0) matters[id] = (byte) (1 + matter(section.get(x & 15, y & 15, z & 15), pos.set(x, y, z)));
+        return matters[id] - 1;
+    }
+
+    private int matter(IBlockState state, BlockPos at) {
+        Block block = state.getBlock();
+        Material material = block.getMaterial();
+        if (material.isLiquid()) return LIQUID;
+        if (material == Material.leaves) return LEAVES;
+        // Half a door does not know whether it is open. Anyone can open one that is not of iron.
+        if (block instanceof BlockDoor) return material == Material.iron ? SOLID : OPEN;
+        return material == Material.air || block.isPassable(world, at) ? OPEN : SOLID;
+    }
+
     @Override public int color(int x, int y, int z) {
         Chunk chunk = chunk(x, z);
         // Light passes through a layer of snow and a carpet, so the height map ends below them.
@@ -129,6 +152,7 @@ final class LoadedGround implements Ground {
     private static int own(IBlockState state) {
         if (state.getBlock().getMaterial() == Material.lava) return MapColors.LAVA;
         if (state.getBlock() == Blocks.netherrack) return MapColors.NETHERRACK;
+        if (state.getBlock() instanceof BlockChest) return MapColors.CHEST;
         MapColor color = state.getBlock().getMapColor(state);
         return color == null || color == MapColor.airColor ? UNKNOWN : color.colorValue;
     }

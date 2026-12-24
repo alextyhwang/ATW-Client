@@ -37,6 +37,7 @@ class TerrainCacheTest {
             for (int[] run : at(x, z)) if (run[0] <= y) found = Math.min(run[1], y);
             return found;
         }
+        @Override public int matter(int x, int y, int z) { return run(x, y, z) == null ? OPEN : SOLID; }
         @Override public int foot(int x, int y, int z) { return run(x, y, z)[0]; }
         @Override public int color(int x, int y, int z) { return run(x, y, z)[2]; }
         @Override public void release() {}

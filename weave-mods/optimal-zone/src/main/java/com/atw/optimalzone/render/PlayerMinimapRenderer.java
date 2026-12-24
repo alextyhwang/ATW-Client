@@ -164,6 +164,10 @@ public class PlayerMinimapRenderer {
         terrainManager.setDiorama(enabled);
     }
 
+    public void setRooms(boolean enabled) {
+        terrainManager.setRooms(enabled);
+    }
+
     public String performanceSummary() {
         return terrainManager.performanceSummary();
     }
@@ -400,7 +404,7 @@ public class PlayerMinimapRenderer {
         float centerX = left + mapSize * 0.5F;
         float centerY = top + mapSize * 0.5F;
         float mapRadius = mapSize * 0.5F - MapArt.PADDING;
-        double blocksPerPixel = expanded ? zoom.expandedScale() : normalBlocksPerPixel;
+        double blocksPerPixel = expanded ? terrainManager.bigScale(zoom.expandedScale()) : normalBlocksPerPixel;
 
         EntityPlayerSP localPlayer = mc.thePlayer;
         double localX = OptimalZoneMod.interpolate(localPlayer.lastTickPosX, localPlayer.posX, partialTicks);
@@ -953,7 +957,7 @@ public class PlayerMinimapRenderer {
         boolean expanded = expandedMapOpen;
         ScaledResolution size = expanded ? expandedResolution(mc) : null;
         float mapSize = expanded ? MapArt.bigSize(size.getScaledWidth(), size.getScaledHeight()) : MapArt.SMALL;
-        double blocksPerPixel = expanded ? zoom.expandedScale() : autoZoom.shown();
+        double blocksPerPixel = expanded ? terrainManager.bigScale(zoom.expandedScale()) : autoZoom.shown();
         double markerRadiusPixels = MapArt.markerReach(mapSize * 0.5F - MapArt.PADDING, expanded);
         double markerRadiusBlocks = markerRadiusPixels * blocksPerPixel;
         return markerRadiusBlocks * markerRadiusBlocks;
