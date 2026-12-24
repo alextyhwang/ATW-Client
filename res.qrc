@@ -35,7 +35,11 @@
         <file>res/version-icons/26.2.png</file>
         <file>res/version-icons/26.3.png</file>
         <file>res/version-icons/26.4.png</file>
-        <file>res/mod-icons/atw-overlay.png</file>
+        <file>res/mod-icons/atw-aim.png</file>
+        <file>res/mod-icons/atw-alerts.png</file>
+        <file>res/mod-icons/atw-outlines.png</file>
+        <file>res/mod-icons/atw-paths.png</file>
+        <file>res/mod-icons/minimap.png</file>
         <file>res/mod-icons/atw-levelhead.png</file>
         <file>res/mod-icons/atw-safe-walk.png</file>
         <file>res/mod-icons/nohitdelay.png</file>

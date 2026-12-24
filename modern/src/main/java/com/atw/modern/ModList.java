@@ -108,17 +108,6 @@ public final class ModList {
             return this;
         }
 
-        /** The corners in turn. A dragged map stands at none of them. */
-        Mod place(String name, String text, Config c) {
-            List<String> corners = com.atw.optimalzone.map.MapPlace.CORNERS;
-            rows.add(new Row(name, () -> text, () -> c.place().name(), way -> {
-                int now = c.place().corner;
-                c.place().corner = now >= corners.size() ? (way < 0 ? corners.size() - 1 : 0) : Math.floorMod(now + (way < 0 ? -1 : 1), corners.size());
-                c.placed();
-            }, false, corners));
-            return this;
-        }
-
         Mod press(String name, String label, String text, Runnable press) {
             Row row = new Row(name, () -> text, () -> "", ignored -> press.run(), false);
             row.label = label;
@@ -136,30 +125,20 @@ public final class ModList {
     }
 
     public static final List<Mod> ALL = new ArrayList<>();
+    /** Ours of the minimap's settings. Once it is one with Lunar's, they are on the page behind Lunar's card, together with those of Lunar that count. */
+    public static final Mod MINIMAP = new Mod("minimap", "Minimap");
 
     static {
         Config c = Config.get();
-        ALL.add(new Mod("atw-overlay", "Overlay")
-                .flip("Minimap", Part.MINIMAP, () -> c.minimap, v -> c.minimap = v)
-                .choice("Map style", "3D shows buildings from an angle. Flat looks straight down.", List.of("3D", "Flat"), () -> c.map3d ? 0 : 1, v -> c.map3d = v == 0)
-                .choice("Caves and rooms", "Shows the cave or building you are in instead of what is above it.", List.of("Automatic", "Off"), () -> c.mapRooms ? 0 : 1, v -> c.mapRooms = v == 0)
-                .choice("Map zoom", "Automatic moves closer when players are near. Starts on automatic each time.", List.of("Automatic", "Closest", "Close", "Normal", "Far"),
-                        () -> Atw.minimap.zoomLevel(false), v -> Atw.minimap.zoomLevel(false, v))
-                .choice("Big map zoom", "How far the big map reaches. Starts on farthest each time.", List.of("Closest", "Close", "Normal", "Far", "Farthest"),
-                        () -> Atw.minimap.zoomLevel(true), v -> Atw.minimap.zoomLevel(true, v))
-                .flip("Round map", () -> c.mapRound, v -> c.mapRound = v)
-                .place("Map position", "A corner of the screen, or the place you dragged it to.", c)
-                .press("Move the map", "Move it", "Drag the map to any place on your screen.", com.atw.modern.link.Bridge::openLunar)
-                .flip("Map turns with you", () -> c.mapTurns, v -> c.mapTurns = v)
-                .flip("Outlines through walls", Part.OUTLINES, () -> c.chams, v -> c.chams = v)
-                .flip("Outline invisible players", Part.OUTLINES, () -> c.invis, v -> c.invis = v)
-                .flip("Projectile paths", Part.PATHS, () -> c.projectiles, v -> c.projectiles = v)
-                .flip("Optimal zone", Part.ZONE, () -> c.optimalZone, v -> c.optimalZone = v)
-                .flip("Base alerts", Part.ALERTS, () -> c.baseAlert, v -> c.baseAlert = v)
-                .key("Big map", () -> c.keyBigMap, v -> c.keyBigMap = v)
-                .key("Zoom in", () -> c.keyZoomIn, v -> c.keyZoomIn = v)
-                .key("Zoom out", () -> c.keyZoomOut, v -> c.keyZoomOut = v)
-                .key("Reset zoom", () -> c.keyZoomReset, v -> c.keyZoomReset = v));
+        ALL.add(new Mod("atw-aim", "Aim Point")
+                .flip("Aim Point", Part.ZONE, () -> c.optimalZone, v -> c.optimalZone = v));
+        ALL.add(new Mod("atw-paths", "Arrow Path")
+                .flip("Arrow Path", Part.PATHS, () -> c.projectiles, v -> c.projectiles = v));
+        ALL.add(new Mod("atw-alerts", "Base Alerts")
+                .flip("Base Alerts", Part.ALERTS, () -> c.baseAlert, v -> c.baseAlert = v));
+        ALL.add(new Mod("atw-outlines", "Player Outlines")
+                .flip("Players behind walls", Part.OUTLINES, () -> c.chams, v -> c.chams = v)
+                .flip("Invisible players", Part.OUTLINES, () -> c.invis, v -> c.invis = v));
         ALL.add(new Mod("atw-levelhead", "Level Head")
                 .flip("Show above players", Part.LEVEL_HEAD, () -> Atw.tags.enabled(), v -> Atw.tags.enabled(v)));
         ALL.add(new Mod("atw-safe-walk", "Safe Walk")
@@ -167,6 +146,20 @@ public final class ModList {
                 .key("Key", () -> c.keySafeWalk, v -> c.keySafeWalk = v));
         ALL.add(new Mod("nohitdelay", "No Hit Delay")
                 .flip("No Hit Delay", () -> c.noHitDelay, v -> c.noHitDelay = v));
+        MINIMAP.flip("Minimap", Part.MINIMAP, com.atw.modern.feature.Minimap::on, Atw.minimap::turn)
+                .choice("Map style", "3D shows buildings from an angle. Flat looks straight down.", List.of("3D", "Flat"), () -> c.map3d ? 0 : 1, v -> c.map3d = v == 0)
+                .choice("Caves and rooms", "Shows the cave or building you are in instead of what is above it.", List.of("Automatic", "Off"), () -> c.mapRooms ? 0 : 1, v -> c.mapRooms = v == 0)
+                .choice("Zoom", "Automatic moves closer when players are near.", List.of("Automatic", "Closest", "Close", "Normal", "Far"),
+                        () -> Atw.minimap.zoomLevel(false), v -> Atw.minimap.zoomLevel(false, v))
+                .choice("Big map zoom", "How far the big map reaches.", List.of("Closest", "Close", "Normal", "Far", "Farthest"),
+                        () -> Atw.minimap.zoomLevel(true), v -> Atw.minimap.zoomLevel(true, v))
+                .press("Move the map", "Move it", "", com.atw.modern.link.Bridge::openLunar)
+                .key("Big map", () -> c.keyBigMap, v -> c.keyBigMap = v)
+                .key("Pointer on the big map", () -> c.keyMapPointer, v -> c.keyMapPointer = v)
+                .key("Zoom in", () -> c.keyZoomIn, v -> c.keyZoomIn = v)
+                .key("Zoom out", () -> c.keyZoomOut, v -> c.keyZoomOut = v)
+                .key("Reset zoom", () -> c.keyZoomReset, v -> c.keyZoomReset = v);
+        if (!com.atw.modern.link.LunarMap.linked()) ALL.add(1, MINIMAP);
         // Raw Input, Render Boost and Audio Follow are for 1.8.9: the game does it itself since, or has no such part.
     }
 

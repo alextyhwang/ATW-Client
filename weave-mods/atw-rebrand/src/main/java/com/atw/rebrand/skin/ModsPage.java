@@ -33,6 +33,8 @@ final class ModsPage {
         final Object mod, toggle, order;
         /** Set for our own mods only; Lunar knows nothing about these. */
         final AtwMod own;
+        /** Our page for one of Lunar's mods, or null. */
+        final AtwMod page;
         final String id, name, category;
         final boolean ordered;
         final ModAbout about;
@@ -40,6 +42,7 @@ final class ModsPage {
 
         Card(AtwMod own) {
             this.own = own;
+            page = null;
             mod = order = null;
             toggle = new Object();
             id = own.id;
@@ -63,7 +66,9 @@ final class ModsPage {
             ordered = tags.stream().noneMatch(tag -> "none".equals(tag.toString()));
             category = ModSections.of(id);
             if (!ModSections.knows(id)) com.atw.rebrand.ATWRebrand.log("No place on the Mods page for " + id);
-            about = lunar(id, name, details);
+            page = AtwMod.all().stream().filter(each -> each.lunar.equals(id)).findFirst().orElse(null);
+            ModAbout ours = page == null ? null : ModAbout.find("atw", page.id, "1.8.9");
+            about = ours == null ? lunar(id, name, details) : ours.add("", page.credit);
         }
 
         boolean on() { return own != null ? own.on() : Lunar.<Boolean>call(toggle, "get"); }
@@ -114,7 +119,7 @@ final class ModsPage {
 
     private static List<Card> own() {
         List<Card> cards = new ArrayList<>();
-        for (AtwMod mod : AtwMod.all()) cards.add(CARDS.computeIfAbsent(mod, ignored -> new Card(mod)));
+        for (AtwMod mod : AtwMod.all()) if (mod.lunar.isEmpty()) cards.add(CARDS.computeIfAbsent(mod, ignored -> new Card(mod)));
         return cards;
     }
 
@@ -187,7 +192,7 @@ final class ModsPage {
     private static boolean matches(Card card, String wanted) {
         if (SECTIONS.enabled() && !card.on()) return false;
         if (wanted.isEmpty() || card.name.toLowerCase(Locale.ROOT).contains(wanted) || card.about.line.toLowerCase(Locale.ROOT).contains(wanted)) return true;
-        return card.own != null ? card.own.find(wanted) != null : Lunar.<Boolean>call(card.order, ORDER_MATCHES, wanted.replaceAll("\\s", ""));
+        return card.own != null ? card.own.find(wanted) != null : card.page != null && card.page.find(wanted) != null || Lunar.<Boolean>call(card.order, ORDER_MATCHES, wanted.replaceAll("\\s", ""));
     }
 
     private static void card(Card card, float x, float y, float height, boolean compact, boolean live, String wanted) {
@@ -257,7 +262,7 @@ final class ModsPage {
         held = null;
         if (!Page.over(heldX, heldY, ModCard.WIDTH, ModCard.HEIGHT)) return false;
         if (onSwitch) card.turn(!card.on());
-        else if (card.own != null) AtwModPage.open(card.own, card.about);
+        else if (card.own != null || card.page != null) AtwModPage.open(card.own != null ? card.own : card.page, card.about);
         else {
             Object use = Lunar.call(card.mod, MOD_USED), window = ModsWindow.window();
             if (use != null) Lunar.call(use, "setLastModified", System.currentTimeMillis());

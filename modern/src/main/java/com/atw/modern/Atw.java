@@ -36,6 +36,7 @@ public final class Atw {
     public static void tick() {
         guard("Menus", Menus::tick);
         guard("Menu link", com.atw.modern.link.Bridge::tick);
+        guard("Lunar's minimap", com.atw.modern.link.LunarMap::tick);
         guard("Start", com.atw.modern.link.Start::tick);
         guard("Leaving", com.atw.rebrand.skin.Show::tick);
         guard("Shaders", com.atw.rebrand.skin.Shaders::tick);
@@ -68,6 +69,7 @@ public final class Atw {
         }
         if (pressed(c.keySafeWalk)) SafeWalk.toggle();
         if (pressed(c.keyBigMap)) minimap.big = !minimap.big;
+        if (pressed(c.keyMapPointer)) minimap.point();
         if (pressed(c.keyZoomIn)) minimap.zoom("in");
         if (pressed(c.keyZoomOut)) minimap.zoom("out");
         if (pressed(c.keyZoomReset)) minimap.zoom("auto");

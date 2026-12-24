@@ -180,7 +180,12 @@ class SpeedMods(unittest.TestCase):
         words = json.loads((ROOT / "res/mod-texts.json").read_text("utf-8"))
         shipped = {mod["id"] for mods in json.loads((ROOT / "scripts/versions/speedmods.json").read_text("utf-8")).values() for mod in mods}
         self.assertEqual({}, {mod: words["fabric"].get(mod, {}).get("group") for mod in shipped if words["fabric"].get(mod, {}).get("group") not in ("extra", "speed")})
-        classic = set(re.findall(r'\{"([a-z-]+)", "[^"]+", Need::', (ROOT / "src/core/mods/weavemods.cpp").read_text("utf-8")))
+        launcher = (ROOT / "src/core/mods/weavemods.cpp").read_text("utf-8")
+        classic = set(re.findall(r'\{"([a-z-]+)", "[^"]+", Need::', launcher))
+        # One file with several mods in it.
+        parts = set(re.findall(r'\{"([a-z-]+)", "[A-Za-z]+"\}', launcher))
+        self.assertEqual(5, len(parts), parts)
+        classic = classic - {"atw-overlay"} | parts
         newer = set(re.findall(r'new Mod\("([a-z-]+)"|mod\("([a-z-]+)"', (ROOT / "modern/src/main/java/com/atw/modern/ModList.java").read_text("utf-8")))
         newer = {a or b for a, b in newer}
         self.assertTrue(len(classic) > 5 and len(newer) > 2, (classic, newer))

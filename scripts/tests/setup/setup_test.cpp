@@ -350,7 +350,7 @@ static void mods(const QString& out) {
                 image.save(out + "/mods-" + version + "-" + name + ".png");
             };
             const QStringList fast = old ? QStringList{"Render Boost"} : QStringList{"Sodium", "Lithium", "FerriteCore"};
-            const QStringList ours = old ? QStringList{"Overlay", "Level Head", "Safe Walk", "No Hit Delay", "Raw Input", "ATW Menu"} : QStringList{"Overlay", "Level Head", "Safe Walk", "No Hit Delay"};
+            const QStringList ours = old ? QStringList{"Minimap", "Player Outlines", "Aim Point", "Arrow Path", "Base Alerts", "Level Head", "Safe Walk", "No Hit Delay", "Raw Input", "ATW Menu"} : QStringList{"Minimap", "Player Outlines", "Aim Point", "Arrow Path", "Base Alerts", "Level Head", "Safe Walk", "No Hit Delay"};
             for (const QString& name : ours)
                 CHECK(shows(name));
             CHECK(shows(old ? "Someone's Mod" : "Their Minimap"));
@@ -367,20 +367,35 @@ static void mods(const QString& out) {
 
             if (old) {
                 // What always loads has no switch.
-                CHECK(button("Overlay") && !button("Raw Input") && !button("Render Boost"));
-                button("Overlay")->click();
-                CHECK(QFile::exists(Package::path(kWeave + QStringLiteral("atw-overlay.jar.disabled"))) && !QFile::exists(Package::path(kWeave + QStringLiteral("atw-overlay.jar"))));
+                CHECK(button("Minimap") && button("Player Outlines") && !button("Raw Input") && !button("Render Boost"));
+                const QString jar = Package::path(kWeave + QStringLiteral("atw-overlay.jar")), switches = Package::path("data/home/.weave/atw-overlay.json");
+                auto saved = [&](const char* key) {
+                    QFile file(switches);
+                    return file.open(QIODevice::ReadOnly) && QJsonDocument::fromJson(file.readAll()).object()[QLatin1String(key)].toBool(true);
+                };
+                Package::put("data/home/.weave/atw-overlay.json", R"({"chams": false, "invisible": true, "mapCorner": 3})");
+                button("Aim Point")->click();
+                CHECK(!saved("optimalZone") && saved("minimap") && !saved("chams") && QFile::exists(jar));
+                rest(100);
+                CHECK(!button("Aim Point")->isChecked() && button("Minimap")->isChecked() && button("Player Outlines")->isChecked());
+                button("Aim Point")->click();
+                CHECK(saved("optimalZone"));
+                // As the versions before left it: one switch for all, and the jar itself off.
+                Package::put("data/home/.weave/atw-overlay.json", R"({"enabled": false})");
+                CHECK(QFile::rename(jar, jar + ".disabled"));
                 rest(500);      // the folder is watched
-                CHECK(!static_cast<QAbstractButton*>(button("Overlay"))->isChecked());
-                button("Overlay")->click();
-                CHECK(QFile::exists(Package::path(kWeave + QStringLiteral("atw-overlay.jar"))));
+                CHECK(!button("Arrow Path")->isChecked() && !button("Minimap")->isChecked());
+                button("Arrow Path")->click();
+                CHECK(QFile::exists(jar) && saved("projectiles") && !saved("minimap") && !saved("outlines") && saved("enabled"));
+                rest(500);
+                CHECK(button("Arrow Path")->isChecked() && !button("Minimap")->isChecked());
                 button("Someone's Mod")->click();
                 CHECK(QFile::exists(Package::path(kWeave + QStringLiteral("theirs.jar.disabled"))));
                 rest(500);
                 button("Someone's Mod")->click();
                 CHECK(QFile::exists(Package::path(kWeave + QStringLiteral("theirs.jar"))));
             } else {
-                CHECK(!button("Overlay"));
+                CHECK(!button("Minimap"));
                 button("Iris Shaders")->click();
                 button("Their Minimap")->click();
                 QFile off(Package::path(folder + "atw-off.txt"));

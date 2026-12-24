@@ -21,6 +21,7 @@ struct Mod {
 };
 
 namespace Atw::Core::WeaveMods {
+    // Overlay's jar holds several mods, which are told apart by ids of their own here: minimap, atw-outlines, atw-aim, atw-paths and atw-alerts.
     enum class State { Off, On, Missing };
 
     QList<Mod> list();

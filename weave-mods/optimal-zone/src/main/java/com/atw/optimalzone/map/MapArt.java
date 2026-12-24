@@ -18,6 +18,10 @@ public final class MapArt {
     private static final int OUTLINE = 0xD0000000;
     private static final float GLOW_OUTER = 3.1F, GLOW_INNER = 1.3F;
     private static final float ZONE_LINE = 1.35F;
+    /** Half of a waypoint's side, and how far its middle stays from the frame. */
+    public static final float MARK = 4.5F;
+    private static final float MARK_EDGE = 6.5F, MARK_TIP = 3;
+    private static final int FRAME = 0xAAFFFFFF;
 
     private MapArt() {}
 
@@ -45,16 +49,26 @@ public final class MapArt {
 
     /** Around the ground. */
     public static void frame(MapPen pen, float x, float y, float radius, boolean round) {
+        frame(pen, x, y, radius, round, 0);
+    }
+
+    /** color is the player's own choice, or 0 for the usual one. */
+    public static void frame(MapPen pen, float x, float y, float radius, boolean round, int color) {
+        pen.stamp((round ? 'O' : '#') * 1_000_003L + Float.floatToIntBits(radius) << 32 ^ color, x, y, (to, atX, atY) -> outline(to, atX, atY, radius, round, color));
+    }
+
+    private static void outline(MapPen pen, float x, float y, float radius, boolean round, int color) {
         if (round) {
-            ring(pen, x, y, radius + 1.5F, radius, 0xE8FFFFFF);
+            ring(pen, x, y, radius + 1.5F, radius, color == 0 ? 0xE8FFFFFF : color);
             ring(pen, x, y, radius + 2.5F, radius + 1.5F, 0xD0000000);
             return;
         }
+        int line = color == 0 ? FRAME : color;
         float left = x - radius - PADDING, top = y - radius - PADDING, right = x + radius + PADDING, bottom = y + radius + PADDING;
-        pen.rect(left, top, right, top + 1, 0xAAFFFFFF);
-        pen.rect(left, bottom - 1, right, bottom, 0xAAFFFFFF);
-        pen.rect(left, top + 1, left + 1, bottom - 1, 0xAAFFFFFF);
-        pen.rect(right - 1, top + 1, right, bottom - 1, 0xAAFFFFFF);
+        pen.rect(left, top, right, top + 1, line);
+        pen.rect(left, bottom - 1, right, bottom, line);
+        pen.rect(left, top + 1, left + 1, bottom - 1, line);
+        pen.rect(right - 1, top + 1, right, bottom - 1, line);
     }
 
     public static void disc(MapPen pen, float x, float y, float radius, int argb) {
@@ -126,12 +140,82 @@ public final class MapArt {
         diamond(pen, x, y, 1.85F, 0xFFFFF06A);
     }
 
+    /** Free below the map before the words there. The plate of a letter reaches into that. */
+    public static float below(boolean compass) { return compass ? 5 : 2; }
+
+    /** N, E, S and W where they are around the map. sin and cos are those of the map's turn. */
+    public static void compass(MapPen pen, float x, float y, float radius, boolean round, double sin, double cos, double depth, int color) {
+        direction(pen, 'N', x, y, radius, round, sin, cos * depth, color);
+        direction(pen, 'E', x, y, radius, round, -cos, sin * depth, color);
+        direction(pen, 'S', x, y, radius, round, -sin, -cos * depth, color);
+        direction(pen, 'W', x, y, radius, round, cos, -sin * depth, color);
+    }
+
+    private static void direction(MapPen pen, char letter, float x, float y, float radius, boolean round, double dx, double dy, int color) {
+        float fit = fit(dx, dy, radius, round), atX = Math.round((x + (float) dx * fit) * 2) / 2F, atY = Math.round((y + (float) dy * fit) * 2) / 2F;
+        pen.stamp((long) letter << 32 | color & 0xFFFFFFFFL, atX, atY, (to, px, py) -> {
+            to.rect(px - 4.5F, py - 3.5F, px + 4.5F, py + 3.5F, 0xFF15151F);
+            to.rect(px - 3.5F, py - 4.5F, px + 3.5F, py + 4.5F, 0xFF15151F);
+            MapLetters.draw(to, letter, px, py, color);
+        });
+    }
+
+    /** What brings a place exactly to the edge. */
+    private static float fit(double x, double y, float limit, boolean round) {
+        double away = round ? Math.sqrt(x * x + y * y) : Math.max(Math.abs(x), Math.abs(y));
+        return away < 1e-6 ? 0 : (float) (limit / away);
+    }
+
+    /**
+     * A waypoint: on its place, or at the edge with a tip that points to it. dx, dy and dz count blocks from the middle of the map, scale is
+     * map pixels per block. far says whether those beyond the edge are shown.
+     */
+    public static void waypoint(MapPen pen, MapMark mark, float x, float y, float radius, boolean round, MapProjection view, double dx, double dy, double dz, double sin, double cos, float scale, boolean far) {
+        double across = (-dx * cos - dz * sin) * scale, ground = (dx * sin - dz * cos) * scale, down = view.screenY(ground, dy * scale);
+        float limit = radius - MARK_EDGE;
+        boolean out = fit(across, down, limit, round) < 1 && fit(across, down, limit, round) > 0;
+        // The height would turn the way to a far place, so it does not count there.
+        if (out) down = view.depth * ground;
+        mark.shown = !out || far;
+        if (!mark.shown) return;
+        float fit = out ? fit(across, down, limit, round) : 1;
+        float atX = mark.shownX = x + (float) across * fit, atY = mark.shownY = y + (float) down * fit;
+        int color = 0xFF000000 | mark.color, ink = MapMark.light(mark.color) > 0.55 ? 0xFF15151F : 0xFFFFFFFF;
+        if (out) {
+            float away = (float) Math.sqrt(across * across + down * down), wayX = (float) across / away, wayY = (float) down / away, base = MARK - 1;
+            float tipX = atX + wayX * (MARK + MARK_TIP), tipY = atY + wayY * (MARK + MARK_TIP);
+            pen.triangle(tipX + wayX, tipY + wayY, atX - wayY * (base + 1), atY + wayX * (base + 1), atX + wayY * (base + 1), atY - wayX * (base + 1), OUTLINE);
+            pen.triangle(tipX, tipY, atX - wayY * base, atY + wayX * base, atX + wayY * base, atY - wayX * base, color);
+        }
+        char letter = mark.letter;
+        pen.stamp(1L << 48 | (long) letter << 32 | color & 0xFFFFFFFFL, atX, atY, (to, px, py) -> {
+            // A square without its corners.
+            to.rect(px - MARK - 1, py - MARK, px + MARK + 1, py + MARK, OUTLINE);
+            to.rect(px - MARK, py - MARK - 1, px + MARK, py + MARK + 1, OUTLINE);
+            square(to, px, py, MARK, color);
+            MapLetters.draw(to, letter, px, py, ink);
+        });
+    }
+
+    /** An animal or a monster, only ever in the player's own world. */
+    public static void creature(MapPen pen, float x, float y, boolean hostile) {
+        pen.stamp(3L << 48 | (hostile ? 1 : 0), x, y, (to, atX, atY) -> {
+            square(to, atX, atY, 2, OUTLINE);
+            square(to, atX, atY, 1.25F, hostile ? 0xFFFF5C5C : 0xFFB9F27C);
+        });
+    }
+
     private static void diamond(MapPen pen, float x, float y, float radius, int argb) {
         pen.quad(x, y - radius, x + radius, y, x, y + radius, x - radius, y, argb);
     }
 
     /** The player in the middle, with a double keyline that stands out from snow and from the void. turn is zero while the map turns along. */
     public static void self(MapPen pen, float x, float y, double turn) {
+        if (turn == 0) pen.stamp(2L << 48, x, y, (to, px, py) -> arrow(to, px, py, 0));
+        else arrow(pen, x, y, turn);
+    }
+
+    private static void arrow(MapPen pen, float x, float y, double turn) {
         float sin = (float) Math.sin(turn), cos = (float) Math.cos(turn);
         wings(pen, x, y, sin, cos, 9, 7, 6, 3, 0xFF07131F, 0xFF07131F);
         wings(pen, x, y, sin, cos, 6.5F, 5, 4, 1.5F, 0xFFFFFFFF, 0xFFFFFFFF);

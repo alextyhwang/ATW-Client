@@ -49,13 +49,48 @@ public final class StartPatchTest {
             }
     }
 
+    /** Lunar's minimap draws and works as before until our map leaves a function for it. */
+    private static void minimap(ClassLoader loader) throws Exception {
+        String at = "com.moonsworth.lunar.client.";
+        Class<?> mod = loader.loadClass(at + "MapMod"), place = loader.loadClass(at + "MapItem"), chunks = loader.loadClass(at + "MapChunks");
+        check(mod.getField("on").getBoolean(mod.getConstructor().newInstance()), "the minimap starts switched off");
+        check("true".equals(System.getProperty("atw.map.lunar")), "nobody says that the changes are there");
+        Object item = place.getConstructor().newInstance(), work = chunks.getConstructor().newInstance();
+        var draw = place.getMethod("draw", StringBuilder.class, float.class, float.class, boolean.class);
+        StringBuilder theirs = new StringBuilder();
+        draw.invoke(item, theirs, 1F, 2F, true);
+        check(theirs.length() > 0 && place.getField("width").getFloat(item) == 10 && (Boolean) place.getMethod("kept").invoke(item), "Lunar's own map is gone");
+        java.util.List<Object[]> heard = new java.util.ArrayList<>();
+        float[][] answer = {{128, 138}};
+        System.getProperties().put("atw.map", (java.util.function.Function<Object[], Object>) asked -> { heard.add(asked); return answer[0]; });
+        try {
+            Class<?> screen = loader.loadClass(at + "Screen");
+            place.getMethod("place", screen).invoke(item, screen.getConstructor().newInstance());
+            check(place.getField("left").getDouble(item) == 480, "Lunar does not place it any more");
+            theirs.setLength(0);
+            draw.invoke(item, theirs, 1F, 2F, true);
+            Object[] asked = heard.get(0);
+            check(theirs.length() == 0 && place.getField("height").getFloat(item) == 138, "Lunar still draws its map");
+            check(asked[0] == item && asked[1].equals(1F) && asked[2].equals(2F) && asked[3].equals(true) && asked[4].equals(960.0), "our map hears something else");
+            check(!(Boolean) place.getMethod("kept").invoke(item), "its picture is kept for some frames");
+            for (var m : chunks.getDeclaredMethods()) if (List.of("setup", "came", "left", "send", "move", "resize", "reset").contains(m.getName()))
+                m.invoke(work, m.getParameterCount() == 0 ? new Object[0] : m.getParameterCount() == 1 ? new Object[] {"chunk"} : m.getParameterCount() == 2 ? new Object[] {1, 2} : new Object[] {1, 2, true});
+            check(chunks.getField("work").getInt(work) == 0, "Lunar still collects chunks");
+            answer[0] = null;
+            draw.invoke(item, theirs, 1F, 2F, true);
+            check(theirs.length() > 0, "Lunar's map does not come back");
+        } finally { System.getProperties().remove("atw.map"); }
+        chunks.getMethod("reset").invoke(work);
+        check(chunks.getField("work").getInt(work) == 1, "Lunar's chunks do not come back");
+    }
+
     public static void main(String[] args) throws Exception {
         Path classes = Path.of(args[0]), work = Path.of(args[1]);
         String handle = "org/spongepowered/asm/mixin/transformer/PluginHandle", boot = "com/moonsworth/lunar/genesis/ClientGameBootstrap";
         Path genesis = work.resolve("genesis-0.1.0-SNAPSHOT-all.jar"), fabric = work.resolve("lunar-fabric-mixins-0.1.0-SNAPSHOT-all.jar"), lunar = work.resolve("lunar.jar");
         jar(genesis, classes, "com/moonsworth/lunar/genesis/Deferred", "com/moonsworth/lunar/genesis/Baker", "com/moonsworth/lunar/genesis/GameLoader", "com/moonsworth/lunar/ichor/Stage", "com/moonsworth/lunar/ichor/StageLoader", "com/moonsworth/lunar/ichor/Manager", "com/moonsworth/lunar/ichor/Pipeline", "com/moonsworth/lunar/ichor/util/FileLogger", "com/moonsworth/lunar/ichor/util/Sums",
             boot, handle);
-        jar(lunar, classes, "com/moonsworth/lunar/client/Words", "com/moonsworth/lunar/client/Listed", "com/moonsworth/lunar/client/Pinned", "com/moonsworth/lunar/client/Knob", "com/moonsworth/lunar/client/Editor");
+        jar(lunar, classes, "com/moonsworth/lunar/client/Words", "com/moonsworth/lunar/client/Listed", "com/moonsworth/lunar/client/Pinned", "com/moonsworth/lunar/client/Knob", "com/moonsworth/lunar/client/Editor", "com/moonsworth/lunar/client/Screen", "com/moonsworth/lunar/client/Item", "com/moonsworth/lunar/client/Mod", "com/moonsworth/lunar/client/MapMod", "com/moonsworth/lunar/client/MapItem", "com/moonsworth/lunar/client/MapChunks");
         jar(fabric, classes, "com/moonsworth/fabric/Module");
         Patch.run(work.toString());
         byte[] once = Files.readAllBytes(genesis), other = Files.readAllBytes(fabric), third = Files.readAllBytes(lunar);
@@ -95,6 +130,7 @@ public final class StartPatchTest {
             System.setProperty("atw.lunar.middle", "true");
             check("modsbtnCosmeticsbtnEmotesLUNARCLIENT".equals(editor.getMethod("draw").invoke(hud)), "Lunar's middle does not come back");
             System.clearProperty("atw.lunar.middle");
+            minimap(loader);
             Object list = pinned.getConstructor().newInstance();
             pinned.getMethod("add", String.class).invoke(list, "lunar.example");
             pinned.getMethod("saved", String.class).invoke(list, "mine.example");

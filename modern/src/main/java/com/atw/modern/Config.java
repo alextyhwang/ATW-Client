@@ -11,7 +11,10 @@ import java.nio.file.StandardCopyOption;
 /** Settings of the ATW mods, one file for every modern version. */
 public final class Config {
     public boolean minimap = true, chams = true, invis = true, projectiles = true, optimalZone = true, baseAlert = true;
-    public boolean safeWalk = false, noHitDelay = true, mapRound = false, mapTurns = true, mapLeft = false;
+    public boolean safeWalk = false, noHitDelay = true;
+    /** Whether Lunar's minimap and ours are one. From then on Lunar has the switch, the place, the shape and whether the map turns. */
+    public boolean mapJoined = false;
+    public boolean mapRound = false, mapTurns = true, mapLeft = false;
     /** Where the small map is, see MapPlace. Null until something else than the old left or right was chosen. */
     public Integer mapCorner;
     public float mapX, mapY;
@@ -19,8 +22,12 @@ public final class Config {
     public boolean map3d = true;
     /** The map changes to the cave or the building the player is in. */
     public boolean mapRooms = true;
+    /** The zooms a game starts with, as in MapZoom.level. */
+    public int mapZoom = 0, mapBigZoom = 4;
     /** B, because M and N open Lunar's waypoints on these versions. */
     public int keyBigMap = 66, keyZoomIn = 61, keyZoomOut = 45, keyZoomReset = 92, keySafeWalk = 75;
+    /** Enter, which frees the pointer on the big map. */
+    public int keyMapPointer = 257;
 
     private transient com.atw.optimalzone.map.MapPlace place;
 

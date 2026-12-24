@@ -1,13 +1,43 @@
 {
   "atw": {
-    "atw-overlay": {
+    "minimap": {
       "group": "atw",
-      "name": "Overlay",
-      "line": "3D map, outlines and aim help",
-      "see": "A 3D map of what's around you, outlines for players behind walls, and a mark where your arrow will land.",
-      "not": "Many servers don't allow outlines through walls.",
-      "1.8.9": {"keys": "M opens the big map.", "pictures": {"": "overlay-map", "big map": "overlay-big", "aim": "overlay-aim", "path": "overlay-bow"}},
-      "newer": {"keys": "B opens the big map.", "pictures": {"": "overlay-map", "big map": "overlay-big", "outline": "overlay-outlines", "optimal": "overlay-aim", "path": "overlay-bow", "alert": "overlay-alert"}, "options": {"Minimap": "A small map in the corner with the buildings and players around you.", "Round map": "Makes the small map a circle instead of a square.", "Map turns with you": "The map turns so that up is always where you look. When off, north stays at the top.", "Outlines through walls": "Outlines players behind walls in their team color. Many servers don't allow it.", "Outline invisible players": "Shows a cyan outline where an invisible player stands. Many servers don't allow it.", "Projectile paths": "Shows where your arrow or pearl will land before you let go.", "Optimal zone": "Marks the part of a player that is closest to you with a green square.", "Base alerts": "Warns you in Bed Wars when someone comes toward your base.", "Big map": "Opens and closes the big map.", "Zoom in": "Brings the map you are looking at closer.", "Zoom out": "Shows more of the map you are looking at.", "Reset zoom": "Sets both maps back to their normal zoom."}}
+      "name": "Minimap",
+      "line": "3D map with your waypoints",
+      "see": "A 3D map of what's around you, with your waypoints and players in their team color. An arrow says who is higher or lower.",
+      "1.8.9": {"keys": "M opens the big map, and Enter there adds waypoints."},
+      "newer": {"keys": "B opens the big map, and Enter there adds waypoints."},
+      "pictures": {"": "overlay-map", "big map": "overlay-big"}
+    },
+    "atw-outlines": {
+      "group": "atw",
+      "name": "Player Outlines",
+      "line": "Shows players behind walls",
+      "see": "Outlines players behind walls in their team color, and shows where invisible players stand.",
+      "not": "Many servers don't allow it.",
+      "pictures": {"": "overlay-outlines"},
+      "newer": {"options": {"Players behind walls": "Outlines them in their team color.", "Invisible players": "Shows a cyan outline where an invisible player stands."}}
+    },
+    "atw-aim": {
+      "group": "atw",
+      "name": "Aim Point",
+      "line": "Marks where to aim at a player",
+      "see": "Marks the part of a player that is closest to you with a green square while you fight.",
+      "pictures": {"": "overlay-aim"}
+    },
+    "atw-paths": {
+      "group": "atw",
+      "name": "Arrow Path",
+      "line": "Shows where an arrow will land",
+      "see": "Draws the way your arrow or ender pearl will take and marks where it lands, before you let go.",
+      "pictures": {"": "overlay-bow"}
+    },
+    "atw-alerts": {
+      "group": "atw",
+      "name": "Base Alerts",
+      "line": "Warns of attackers in Bed Wars",
+      "see": "Warns you in Bed Wars when someone comes toward your base.",
+      "pictures": {"": "overlay-alert"}
     },
     "atw-levelhead": {
       "group": "atw",
@@ -88,7 +118,7 @@
       "name": "Entity Culling",
       "line": "Skips mobs hidden behind walls",
       "see": "Skips mobs, players and chests that are hidden behind a wall, which saves FPS in busy places.",
-      "not": "Players that Overlay outlines through walls still show."
+      "not": "Players that Player Outlines shows are still drawn."
     },
     "moreculling": {
       "group": "speed",
@@ -256,7 +286,7 @@
     "media_player": { "name": "Media Player", "line": "Shows and controls your music", "see": "Shows the song that is playing in Spotify or your browser, with buttons to pause and skip." },
     "memory": { "name": "Memory Usage", "line": "Shows how much memory is used", "see": "Shows how much memory the game uses." },
     "menu_blur": { "name": "Menu Blur", "line": "Blurs the world behind menus", "see": "Blurs the world behind an open menu." },
-    "minimap": { "name": "Minimap", "line": "A small flat map", "see": "Shows a small flat map of the world.", "not": "ATW's Overlay already has a 3D map. Use one of the two." },
+    "minimap": { "name": "Minimap", "line": "A small flat map", "see": "Shows a small flat map of the world." },
     "mob_size": { "name": "Mob Size", "line": "Makes mobs larger or smaller", "see": "Makes animals and monsters larger or smaller.", "not": "You still have to hit them at their real size." },
     "momentum": { "name": "Momentum", "line": "Shows how fast you are moving", "see": "Shows how fast you are moving right now." },
     "motion_blur": { "name": "Motion Blur", "line": "Blurs the picture when you turn", "see": "Leaves a soft trail behind quick movements, like in a film." },
@@ -265,7 +295,7 @@
     "neu": { "name": "Not Enough Updates", "line": "Many helpers for SkyBlock", "see": "Adds item lists, recipes, prices and many more pages for SkyBlock. Made by Moulberry.", "not": "Works in Hypixel SkyBlock only." },
     "nick_hider": { "name": "Nick Hider", "line": "Hides names and skins", "see": "Replaces your name and skin, or everyone's, on your screen.", "not": "Other players still see your real name." },
     "one_seven_visuals": { "name": "1.7 Visuals", "line": "Brings back the 1.7 look", "see": "Brings back how swords, blocking, bows and food moved in Minecraft 1.7." },
-    "overlay_mod": { "name": "Overlay", "line": "Less fire and pumpkin in view", "see": "Reduces the fire, pumpkin and other pictures that cover your view.", "not": "The map is in ATW's Overlay." },
+    "overlay_mod": { "name": "Overlay", "line": "Less fire and pumpkin in view", "see": "Reduces the fire, pumpkin and other pictures that cover your view." },
     "pack_display": { "name": "Pack Display", "line": "Shows which resource pack is on", "see": "Shows the name and picture of the resource pack you use." },
     "pack_organizer": { "name": "Pack Organizer", "line": "Sorts packs into folders", "see": "Adds folders to Minecraft's own list of resource packs.", "not": "The Packs tab above has its own list." },
     "particle_changer": { "name": "Particle Changer", "line": "Changes sparks and smoke", "see": "Changes the small effects of hits, smoke and potions: which appear, how many and in what color." },

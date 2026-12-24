@@ -37,7 +37,7 @@ public final class Commands {
             default: return false;
         }
         switch (what) {
-            case "minimap": Mc.say("\u00a7bMinimap " + on(c.minimap = !c.minimap)); break;
+            case "minimap": Atw.minimap.turn(!Minimap.on()); Mc.say("\u00a7bMinimap " + on(Minimap.on())); break;
             case "chams": Mc.say("\u00a7bOutlines " + on(c.chams = !c.chams)); break;
             case "invis": Mc.say("\u00a7bInvisible players " + on(c.invis = !c.invis)); break;
             case "projectiles": Mc.say("\u00a7bProjectile paths " + on(c.projectiles = !c.projectiles)); break;
@@ -50,7 +50,7 @@ public final class Commands {
             }
             case "bigmap": Atw.minimap.big = !Atw.minimap.big; break;
             default:
-                Mc.say("\u00a7bATW Overlay\u00a77: minimap " + on(c.minimap) + "\u00a77, outlines " + on(c.chams) + "\u00a77, projectiles " + on(c.projectiles)
+                Mc.say("\u00a7bATW Overlay\u00a77: minimap " + on(Minimap.on()) + "\u00a77, outlines " + on(c.chams) + "\u00a77, projectiles " + on(c.projectiles)
                         + "\u00a77, optimal zone " + on(c.optimalZone));
         }
         c.save();

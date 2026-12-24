@@ -348,10 +348,13 @@ public final class Driver implements Runnable {
                         broken.invoke(null, "made to fail");
                         break;
                     }
-                    case "on": case "off": c.minimap = with.equals("on"); break;
+                    case "on": case "off": Atw.minimap.turn(with.equals("on")); break;
                     case "rooms": case "surface": c.mapRooms = with.equals("rooms"); break;
-                    case "left": case "right": c.mapLeft = with.equals("left"); break;
-                    case "round": case "square": c.mapRound = with.equals("round"); break;
+                    case "point": Atw.minimap.point(); break;
+                    case "add": com.atw.modern.link.LunarMap.add(me.getX() + 40, me.getY(), me.getZ() + 25); break;
+                    case "where": say("map " + com.atw.modern.link.LunarMap.where()); break;
+                    case "round": case "square": com.atw.modern.link.LunarMap.set("mapShape", with.equals("round") ? "circle" : "square"); break;
+                    case "north": case "turning": com.atw.modern.link.LunarMap.set("rotateWithPlayer", String.valueOf(with.equals("turning"))); break;
                     default: Atw.minimap.zoom(with);
                 }
                 break;
@@ -457,6 +460,16 @@ public final class Driver implements Runnable {
                 break;
             }
             //#endif
+            case "letgo": {
+                // letgo X Y: the left button goes up there, after clickat.
+                double x = number(with, 0, 0), y = number(with, 1, 0);
+                //#if MC >= 12109
+                Mc.screen().mouseReleased(new net.minecraft.client.input.MouseButtonEvent(x, y, new net.minecraft.client.input.MouseButtonInfo(com.atw.modern.game.Keys.mouseToGame(0), 0)));
+                //#else
+                Mc.screen().mouseReleased(x, y, 0);
+                //#endif
+                break;
+            }
             case "clickat": {
                 // Through the screen's own input method, as Minecraft's mouse handler calls it.
                 double x = Double.parseDouble(with.split(" ")[0]), y = Double.parseDouble(with.split(" ")[1]);

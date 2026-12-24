@@ -59,13 +59,13 @@ class ModAboutTest {
     }
 
     @Test void ourOwnModsAreAllThereAndDifferWhereTheClientsDo() {
-        for (String id : List.of("atw-overlay", "atw-levelhead", "atw-safe-walk", "nohitdelay", "rawinput", "atw-render-boost", "atw-audio-follow", "atw-rebrand")) assertNotNull(ModAbout.find("atw", id, "1.8.9"), id);
+        for (String id : List.of("minimap", "atw-outlines", "atw-aim", "atw-paths", "atw-alerts", "atw-levelhead", "atw-safe-walk", "nohitdelay", "rawinput", "atw-render-boost", "atw-audio-follow", "atw-rebrand")) assertNotNull(ModAbout.find("atw", id, "1.8.9"), id);
         assertTrue(keys("1.8.9").startsWith("M opens"));
         assertTrue(keys("newer").startsWith("B opens"));
         assertNull(ModAbout.find("lunar", "no_such_mod", "newer"));
     }
 
-    private static String keys(String client) { return ModAbout.find("atw", "atw-overlay", client).parts.stream().filter(part -> part.head().startsWith("Keys")).findFirst().orElseThrow().text(); }
+    private static String keys(String client) { return ModAbout.find("atw", "minimap", client).parts.stream().filter(part -> part.head().startsWith("Keys")).findFirst().orElseThrow().text(); }
 
     @Test void aModWithoutWordsOfOursStillHasALine() {
         assertEquals("First sentence.", ModAbout.of("Someone's", "First \u00a7lsentence. More.").line);
@@ -76,17 +76,17 @@ class ModAboutTest {
         java.util.Set<String> long_ = new java.util.TreeSet<>();
         for (float[] window : new float[][] {{1280, 720}, {1920, 1080}, {2560, 1440}}) {
             Paint.s = window[1] / 810;
-            for (String[] mod : all()) for (String client : new String[] {"1.8.9", "newer"}) if (!ModSide.fits(ModAbout.find(mod[0], mod[1], client))) long_.add(mod[1] + " " + client + " " + window[1]);
+            for (String[] mod : all()) for (String client : new String[] {"1.8.9", "newer"}) if (!ModSide.fits(ModAbout.find(mod[0], mod[1], client).add("", mod[1].equals("minimap") ? "Modified by ATW Overlay" : ""))) long_.add(mod[1] + " " + client + " " + window[1]);
         }
         assertTrue(long_.isEmpty(), long_.toString());
     }
 
     @Test void anOptionHasItsOwnPictureAndWords() {
-        ModAbout overlay = ModAbout.find("atw", "atw-overlay", "newer");
-        assertEquals("overlay-map", overlay.picture(""));
-        assertEquals("overlay-outlines", overlay.picture("Outlines through walls"));
-        assertEquals("overlay-big", overlay.picture("Big map zoom"));
-        assertFalse(overlay.option("Round map", null).isEmpty());
-        assertEquals("Its own.", overlay.option("Round map", "Its own."));
+        ModAbout map = ModAbout.find("atw", "minimap", "newer"), outlines = ModAbout.find("atw", "atw-outlines", "newer");
+        assertEquals("overlay-map", map.picture(""));
+        assertEquals("overlay-big", map.picture("Big map zoom"));
+        assertEquals("overlay-outlines", outlines.picture("Invisible players"));
+        assertFalse(outlines.option("Invisible players", null).isEmpty());
+        assertEquals("Its own.", outlines.option("Invisible players", "Its own."));
     }
 }

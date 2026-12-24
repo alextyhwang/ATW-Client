@@ -232,7 +232,8 @@ Keep them inside `game/` and `mixin/`, where possible, so that features never as
 
 | Mod | Newer versions |
 | --- | --- |
-| Overlay | Big map on B, because M and N open Lunar's waypoints. Minimap, outlines, invisible players, projectile paths, optimal zone, base alerts. The map is the angled one of 1.8.9, see "The map". The filled silhouettes exist only on 1.8.9 |
+| Minimap | Lunar's minimap mod with our map in it, as on 1.8.9, see "One minimap". Big map on B, because M and N open Lunar's waypoints; Enter frees the pointer on it |
+| Player Outlines, Aim Point, Arrow Path, Base Alerts | The filled silhouettes exist only on 1.8.9 |
 | Level Head | Bed Wars stats above players. Tab list tags, chat lookups and the game overview exist only on 1.8.9 |
 | Safe Walk | Same edge check |
 | No Hit Delay | Removes the wait after a miss. The attack cooldown of 1.9 stays, because the server decides it |
@@ -285,6 +286,24 @@ it once. When it fails, the log says so in one line and the map is painted flat 
 The numbers of a frame (turn, heights, opening) travel in a texture of 16 by 1, because shapes of the interface have no uniforms of
 their own. The interface can be set larger than on 1.8.9; `Minimap.unit` keeps the map at the size it has there.
 
+### One minimap
+
+Lunar's minimap keeps its card, its switch, its place and size in the HUD editor and its server rules; the map in it is ours
+([the README of 1.8.9's module](../weave-mods/optimal-zone/README.md#one-minimap) says which settings count). Lunar's names change with every
+build, so nothing scrambled is written down:
+
+- `com.atw.start.Patch` changes three classes in the package's `lunar.jar`: the mod (on in a profile that says nothing), its HUD item (asks a function
+  under the system property `atw.map` in every frame, with its place and scale) and what collects its chunks (seven methods that end at once while
+  that function is there). A Lunar in which one of them is not found stops the packaging.
+- `link/LunarMap` leaves that function, reads Lunar's settings through `LunarParts`, and finds the waypoints by the list Lunar's own minimap draws them from.
+  Without the patched jar (`atw.map.lunar` is not set) our map has a card and a corner of its own, as before.
+- Lunar's units on the HUD are as large in every window. Size 1 of the map is the size ours always had, which grows with the window (`Minimap.usualPixels`),
+  so it does not cover a small one.
+- `feature/MapScreen` is the pointer on the big map. New and changed waypoints open Lunar's own page for them.
+- The page behind the card is put together in `OptionRows.minimap`: ours by name, Lunar's by id.
+- Cost, December 2026 on an Intel laptop, median frame with 12 players near, two or three sessions of each. 1.21.11: ours before 3.46 ms, with Lunar's map on as well 3.56,
+  the one map 3.45. 26.4.1: 4.41, 4.64 and 4.43. Differences below 0.05 ms are noise. A tick of the map takes 0.60 ms instead of 0.55.
+
 ### Caves and rooms
 
 With "Caves and rooms: Automatic" the map changes to the cave or building the player is in and back by itself, the same on every version.
@@ -309,7 +328,7 @@ With "Caves and rooms: Automatic" the map changes to the cave or building the pl
 Ideas came from Xaero's Minimap (a roof of a certain size, a least time between changes) and JourneyMap (slices, glass and leaves), read in their public descriptions only, and from the source of
 [MapWriter](https://github.com/daveyliam/mapwriter) (MIT: only what is connected to the player) and [JustMap](https://github.com/Bulldog83/JustMap) (LGPL-3.0: sky light). No code was copied.
 
-Settings: `mapRooms` in `atw-modern.json`, `rooms` in `atw-overlay.json`. `map3d` in `atw-modern.json`, `diorama` in `atw-overlay.json` on 1.8.9. Without a choice in the file the map is 3D.
+Settings of ours: `mapRooms` in `atw-modern.json`, `rooms` in `atw-overlay.json`. `map3d` in `atw-modern.json`, `diorama` in `atw-overlay.json` on 1.8.9. Without a choice in the file the map is 3D.
 
 ## Speed mods
 

@@ -9,10 +9,12 @@ import com.atw.modern.game.Land;
 import com.atw.modern.game.Mc;
 import com.atw.modern.game.Pixels;
 import com.atw.modern.game.Sheet;
+import com.atw.modern.link.LunarMap;
 import com.atw.optimalzone.map.AutoZoom;
 import com.atw.optimalzone.map.Ground;
 import com.atw.optimalzone.map.Inside;
 import com.atw.optimalzone.map.MapArt;
+import com.atw.optimalzone.map.MapMark;
 import com.atw.optimalzone.map.MapPen;
 import com.atw.optimalzone.map.MapProjection;
 import com.atw.optimalzone.map.MapSheet;
@@ -24,6 +26,8 @@ import java.util.List;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.Enemy;
 //#if MC >= 12111
 import net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingProjectile;
 //#else
@@ -34,7 +38,7 @@ import net.minecraft.world.phys.Vec3;
 /** The corner map and the big map. How they look is the 1.8.9 client's own code (com.atw.optimalzone.map); this ties it to the game. */
 public final class Minimap {
     private static final int SMALL = 0, BIG = 1, PLAIN = 224;
-    /** Lunar writes one line at the upper edge ("Flying", "Sprinting"), this high in interface pixels. The small map stays below it. */
+    /** Lunar writes one line at the upper edge ("Flying", "Sprinting"), this high in interface pixels. A small map of its own stays below it. */
     private static final double READOUT = 11;
     private static final int GONE = 0xFF949494, UNKNOWN = 0xFFADADAD;
 
@@ -53,6 +57,19 @@ public final class Minimap {
     private Pixels plain;
     private Object world;
     private boolean angled;
+    /** Lunar's waypoints here, read a few times a second, and the animals and monsters of the player's own world. */
+    private final List<MapMark> waypoints = new ArrayList<>();
+    private final List<Mob> creatures = new ArrayList<>();
+    private int waypointsAge;
+    /** What Lunar's settings said last tick. */
+    private boolean round, turns = true, border = true, compass, farWaypoints;
+    private int borderColor, compassColor;
+    /** Below the small map. */
+    private final List<String> lines = new ArrayList<>();
+    /** How far the big map was dragged away from the player, while the pointer is free. */
+    public double panX, panZ;
+    boolean pointing;
+    private int chosenSmall = 0, chosenBig = 4;
 
     /** A player on the map, looked up once per tick. */
     private record Mark(AbstractClientPlayer player, int color, boolean invisible) {}
@@ -86,6 +103,19 @@ public final class Minimap {
         auto.reset();
         marks.clear();
         fireballs.clear();
+        waypoints.clear();
+        creatures.clear();
+        waypointsAge = 0;
+        panX = panZ = 0;
+    }
+
+    /** Whether there is a map now: Lunar's switch once the two are one, which a server can have too. */
+    public static boolean on() { return LunarMap.linked() ? LunarMap.on() : Config.get().minimap; }
+
+    public void turn(boolean on) {
+        Config.get().minimap = on;
+        LunarMap.turn(on);
+        Config.get().save();
     }
 
     /** in, out or auto, for the map on screen. */
@@ -100,6 +130,8 @@ public final class Minimap {
 
     public void zoomLevel(boolean big, int level) {
         zoom.setLevel(big, level);
+        if (big) Config.get().mapBigZoom = level;
+        else Config.get().mapZoom = level;
     }
 
     private TerrainCache cache(int which) {
@@ -113,16 +145,25 @@ public final class Minimap {
 
     public void tick() {
         Config c = Config.get();
-        if (!c.minimap) return;
+        if (!on()) return;
+        if (chosenSmall != c.mapZoom) zoom.setLevel(false, chosenSmall = Math.max(0, Math.min(4, c.mapZoom)));
+        if (chosenBig != c.mapBigZoom) zoom.setLevel(true, chosenBig = Math.max(0, Math.min(4, c.mapBigZoom)));
         if (world != Mc.mc().level) {
             boolean open = big;
             leave();
             big = open;
             world = Mc.mc().level;
         }
+        if (Mc.screen() == null) {
+            // Lunar's page for a waypoint, opened from the pointer's screen, is done.
+            if (pointing && big) point();
+            else panX = panZ = 0;
+            pointing = false;
+        }
         LocalPlayer me = Mc.mc().player;
-        double x = me.getX(), y = me.getY(), z = me.getZ();
+        double x = me.getX() + panX, y = me.getY(), z = me.getZ() + panZ;
         land.in(Mc.mc().level);
+        lunar(me);
         look(me);
         int which = big ? BIG : SMALL;
         TerrainCache cache = cache(which);
@@ -145,6 +186,50 @@ public final class Minimap {
         }
     }
 
+    private final com.atw.optimalzone.map.MapPosition position = new com.atw.optimalzone.map.MapPosition();
+    private boolean hidden, coordinates;
+
+    /** What Lunar says about its minimap now, a server's word included. Four times a second are enough, except while a menu may be changing it. */
+    private void lunar(LocalPlayer me) {
+        Config c = Config.get();
+        if (coordinates && position.at(me.getX(), me.getY(), me.getZ()) && !lines.isEmpty()) lines.set(0, position.toString());
+        boolean before = hidden;
+        // Servers can hide where a player is. Lunar leaves these out then, and so does ours.
+        hidden = Mc.mc().showOnlyReducedInfo();
+        if (waypointsAge-- > 0 && Mc.screen() == null && hidden == before) return;
+        waypointsAge = 4;
+        boolean linked = LunarMap.linked();
+        round = linked ? LunarMap.is("mapShape", "CIRCLE") : c.mapRound;
+        turns = linked ? LunarMap.flag("rotateWithPlayer", true) : c.mapTurns;
+        border = !linked || LunarMap.flag("border", true);
+        borderColor = linked ? LunarMap.color("borderColor") : 0;
+        compass = linked && !hidden && LunarMap.flag("compass", true);
+        compassColor = linked ? LunarMap.color("compassColor") : 0;
+        farWaypoints = LunarMap.flag("showDistantWaypoints", true);
+        lines.clear();
+        coordinates = linked && !hidden && LunarMap.flag("showCoordinates", true);
+        if (coordinates) {
+            position.at(me.getX(), me.getY(), me.getZ());
+            lines.add(position.toString());
+        }
+        if (linked && LunarMap.flag("showClock", false) && LunarMap.clock() != null) lines.add(LunarMap.clock());
+        if (linked && !hidden && LunarMap.flag("showBiome", false)) lines.add(Mc.biome());
+        LunarMap.width = MapArt.SMALL;
+        LunarMap.height = MapArt.SMALL + (lines.isEmpty() ? 0 : MapArt.below(compass) + LINE * lines.size());
+        LunarMap.read(waypoints);
+        creatures.clear();
+        // Lunar shows them only here, so ours does too.
+        if (!linked || !Mc.mc().hasSingleplayerServer() || LunarMap.is("entityMarkerType", "NONE")) return;
+        double reach = reach();
+        for (Entity e : Mc.mc().level.entitiesForRendering()) {
+            if (!(e instanceof Mob) || !e.isAlive() || e.isInvisibleTo(me) || Math.abs(e.getY() - me.getY()) >= 20) continue;
+            double dx = e.getX() - me.getX() - panX, dz = e.getZ() - me.getZ() - panZ;
+            if (dx * dx + dz * dz <= reach * reach) creatures.add((Mob) e);
+        }
+    }
+
+    private static final float LINE = 9.5F;
+
     /** Who is near, for the markers and for the zoom. */
     private void look(LocalPlayer me) {
         marks.clear();
@@ -154,7 +239,7 @@ public final class Minimap {
         int entered = 0, around = 0, mine = BaseAlert.base == null ? -1 : Mc.teamColor(me);
         for (AbstractClientPlayer p : Mc.others()) {
             if (!p.isAlive() || !Outline.real(p)) continue;
-            double dx = p.getX() - me.getX(), dz = p.getZ() - me.getZ(), away = Math.sqrt(dx * dx + dz * dz);
+            double dx = p.getX() - me.getX() - panX, dz = p.getZ() - me.getZ() - panZ, away = Math.sqrt(dx * dx + dz * dz);
             int team = away <= Math.max(reach, AutoZoom.EXIT) ? Mc.teamColor(p) : -1;
             if (away <= reach) marks.add(new Mark(p, team < 0 ? UNKNOWN : 0xFF000000 | MapArt.bright(team), p.isInvisible()));
             if (!count || away > AutoZoom.EXIT || mine >= 0 && mine == team) continue;
@@ -164,14 +249,17 @@ public final class Minimap {
         if (count) auto.update(entered, around);
         for (Entity e : Mc.mc().level.entitiesForRendering()) {
             if (!(e instanceof AbstractHurtingProjectile) || !e.isAlive()) continue;
-            double dx = e.getX() - me.getX(), dz = e.getZ() - me.getZ();
+            double dx = e.getX() - me.getX() - panX, dz = e.getZ() - me.getZ() - panZ;
             if (dx * dx + dz * dz <= reach * reach) fireballs.add((AbstractHurtingProjectile) e);
         }
     }
 
     private double reach() {
-        return big ? MapArt.markerReach(size(true) * 0.5F - MapArt.PADDING, true) * inside.bigScale(zoom.expandedScale()) : MapArt.markerReach(MapArt.SMALL * 0.5F - MapArt.PADDING, Config.get().mapRound) * auto.shown();
+        return big ? MapArt.markerReach(size(true) * 0.5F - MapArt.PADDING, true) * inside.bigScale(zoom.expandedScale()) : MapArt.markerReach(MapArt.SMALL * 0.5F - MapArt.PADDING, round) * auto.shown();
     }
+
+    /** Real pixels of one map pixel when nobody has chosen a size: what the interface of 1.8.9 would have. */
+    public float usualPixels() { return (float) (unit() * Canvas.scale()); }
 
     /** Map pixels per interface pixel. The map keeps its size on the screen when the interface is set larger than 1.8.9 would have it. */
     private static double unit() {
@@ -184,21 +272,36 @@ public final class Minimap {
         return big ? MapArt.bigSize((int) (Canvas.width() / unit), (int) (Canvas.height() / unit)) : MapArt.SMALL;
     }
 
+    /** With the game's own HUD. The pointer's screen (MapScreen) draws the big map itself. */
     public void draw(Canvas canvas, float partial) {
+        this.partial = partial;
+        if (Mc.screen() instanceof MapScreen) return;
+        draw(canvas, partial, big && !arranging);
+    }
+
+    /** Of the frame, which the HUD hears of before a screen on top of it. */
+    float partial;
+
+    void draw(Canvas canvas, float partial, boolean big) {
         Config c = Config.get();
-        if (!c.minimap || world != Mc.mc().level || Mc.screen() != null && !Mc.screen().getClass().getSimpleName().equals("ChatScreen") && !Selftest.running() && !arranging) return;
-        // The editor is for the small map.
-        boolean big = this.big && !arranging, indoors = inside.active();
+        boolean linked = LunarMap.linked(), shows = LunarMap.shows();
+        // Wherever Lunar leaves out its HUD, and while its switch is off, the map is not there either. This way nobody has to ask in every frame.
+        if (linked ? !shows : !on()) return;
+        if (world != Mc.mc().level || Mc.screen() != null && !(Mc.screen() instanceof MapScreen) && !Mc.screen().getClass().getSimpleName().equals("ChatScreen") && !Selftest.running() && !arranging) return;
+        boolean indoors = inside.active();
         TerrainCache cache = indoors ? inside.cache() : caches[big ? BIG : SMALL];
         if (cache == null) return;
         if (indoors && insideShader == null) insideShader = new Diorama("inside");
-        double unit = unit(), width = Canvas.width() / unit, height = Canvas.height() / unit;
+        double unit = big || !linked ? unit() : LunarMap.pixels() / Canvas.scale(), width = Canvas.width() / unit, height = Canvas.height() / unit;
         float size = size(big), radius = size * 0.5F - MapArt.PADDING;
-        boolean round = big || c.mapRound;
-        // Lunar keeps its own readouts in the upper left.
+        boolean round = big || this.round;
         float x = (float) width / 2, y = (float) height / 2;
-        if (!big) {
+        if (!big && linked) {
+            x = LunarMap.left() / LunarMap.pixels() + size / 2;
+            y = LunarMap.top() / LunarMap.pixels() + size / 2;
+        } else if (!big) {
             if (dragging) drag(c, (float) width, (float) height, size, unit);
+            // Lunar keeps its own readouts in the upper left.
             x = c.place().left((float) width, size) + size / 2;
             y = c.place().top((float) height, size, above(unit)) + size / 2;
         }
@@ -206,8 +309,9 @@ public final class Minimap {
         if (big) blocks = inside.bigScale(zoom.expandedScale());
         LocalPlayer me = Mc.mc().player;
         Vec3 at = Mc.at(me, partial);
+        if (big && (panX != 0 || panZ != 0)) at = at.add(panX, 0, panZ);
         // North up looks south to north, as someone who faces north would.
-        double yaw = Math.toRadians(c.mapTurns ? Mc.yaw() : 180), sin = Math.sin(yaw), cos = Math.cos(yaw);
+        double yaw = Math.toRadians(turns ? Mc.yaw() : 180), sin = Math.sin(yaw), cos = Math.cos(yaw);
 
         pen.canvas = canvas;
         shape.clear();
@@ -228,13 +332,29 @@ public final class Minimap {
             }
         }
         float scale = (float) (view.scale / blocks);
+        if (big) {
+            bigView = view;
+            bigSin = sin;
+            bigCos = cos;
+            bigPixels = scale;
+            bigUnit = unit;
+        }
         if (big && BaseAlert.base != null) {
             double dx = BaseAlert.base.x - at.x, dz = BaseAlert.base.z - at.z;
             float zoneX = x + (float) (-dx * cos - dz * sin) * scale, zoneY = y + (float) view.screenY(dx * sin - dz * cos, BaseAlert.base.y - at.y) * scale;
             MapArt.zone(pen, x, y, radius, zoneX, zoneY, (float) BaseAlert.OUTER * scale, (float) view.depth, MapArt.OUTER_ZONE);
             MapArt.zone(pen, x, y, radius, zoneX, zoneY, (float) BaseAlert.INNER * scale, (float) view.depth, MapArt.INNER_ZONE);
         }
-        MapArt.frame(pen, x, y, radius, round);
+        if (border) MapArt.frame(pen, x, y, radius, round, borderColor);
+        for (Mob creature : creatures) {
+            if (!creature.isAlive()) continue;
+            Vec3 there = Mc.at(creature, partial);
+            double dx = there.x - at.x, dz = there.z - at.z;
+            float mapX = (float) (-dx * cos - dz * sin) * scale, mapY = (float) view.screenY(dx * sin - dz * cos, there.y - at.y) * scale;
+            if (round ? mapX * mapX + mapY * mapY < (radius - 3) * (radius - 3) : Math.max(Math.abs(mapX), Math.abs(mapY)) < radius - 3) MapArt.creature(pen, x + mapX, y + mapY, creature instanceof Enemy);
+        }
+        for (MapMark mark : waypoints) MapArt.waypoint(pen, mark, x, y, radius, round, view, mark.x - at.x, mark.y - at.y, mark.z - at.z, sin, cos, scale, farWaypoints);
+        if (compass) MapArt.compass(pen, x, y, radius + 1, round, sin, cos, view.depth, compassColor == 0 ? 0xFFFFFFFF : 0xFF000000 | compassColor);
         for (Mark mark : marks) {
             Vec3 there = Mc.at(mark.player, partial);
             double dx = there.x - at.x, dz = there.z - at.z, above = there.y - at.y;
@@ -247,13 +367,62 @@ public final class Minimap {
             float mapX = (float) (-dx * cos - dz * sin) * scale, mapY = (float) view.screenY(dx * sin - dz * cos, there.y - at.y) * scale, fit = view.markerFit(mapX, mapY, radius, round);
             MapArt.fireball(pen, x + mapX * fit, y + mapY * fit, -way.x * cos - way.z * sin, view.screenY(way.x * sin - way.z * cos, way.y));
         }
-        MapArt.self(pen, x, y, Math.toRadians(Mc.yaw()) - yaw);
-        if (arranging) outline(x - size / 2, y - size / 2, size, dragging || over(Mc.pointerX(), Mc.pointerY()));
+        double turn = Math.toRadians(Mc.yaw()) - yaw;
+        if (big && (panX != 0 || panZ != 0)) {
+            float mapX = (float) (panX * cos + panZ * sin) * scale, mapY = (float) view.screenY(-panX * sin + panZ * cos, 0) * scale, fit = Math.min(1, (radius - 11) / (float) Math.sqrt(mapX * mapX + mapY * mapY));
+            MapArt.self(pen, x + mapX * fit, y + mapY * fit, turn);
+        } else MapArt.self(pen, x, y, turn);
+        if (arranging && !linked) outline(x - size / 2, y - size / 2, size, dragging || over(Mc.pointerX(), Mc.pointerY()));
         pen.flush();
+        if (!big && linked) for (int i = 0; i < lines.size(); i++) words(canvas, lines.get(i), x, y + size / 2 + MapArt.below(compass) + LINE * i, size);
         canvas.pop();
     }
 
-    // ---- Moving it, while Lunar's HUD editor is open
+    private static void words(Canvas canvas, String text, float middle, float top, float room) {
+        float width = Canvas.textWidth(text), scale = Math.min(1, room / Math.max(1, width));
+        canvas.push();
+        canvas.translate(middle - width * scale / 2, top);
+        canvas.scale(scale, scale);
+        canvas.text(text, 0, 0, 0xFFFFFFFF, true);
+        canvas.pop();
+    }
+
+    // ---- For the pointer on the big map. x and y are interface pixels from the middle of the screen.
+
+    private MapProjection bigView = MapProjection.FLAT;
+    private double bigSin, bigCos = -1, bigPixels = 1, bigUnit = 1;
+
+    boolean onBig(double x, double y) {
+        double radius = (size(true) / 2 - MapArt.PADDING) * bigUnit;
+        return x * x + y * y < radius * radius;
+    }
+
+    /** The blocks from the map's middle to the place under the pointer. up is how much higher that is than the player's feet. */
+    double[] under(double x, double y, double up) {
+        double across = x / bigUnit / bigPixels, ground = (y / bigUnit / bigPixels + bigView.lift * up) / bigView.depth;
+        return new double[] {-across * bigCos + ground * bigSin, -across * bigSin - ground * bigCos};
+    }
+
+    MapMark waypointUnder(double x, double y) {
+        float atX = (float) ((Canvas.width() / 2.0 + x) / bigUnit), atY = (float) ((Canvas.height() / 2.0 + y) / bigUnit);
+        for (int i = waypoints.size() - 1; i >= 0; i--) if (waypoints.get(i).under(atX, atY)) return waypoints.get(i);
+        return null;
+    }
+
+    /** In interface pixels. */
+    double bigBottom() { return Canvas.height() / 2.0 + size(true) / 2 * bigUnit; }
+
+    /** Inside a cave or a house the map ends where the player could walk. */
+    boolean indoors() { return inside.active(); }
+
+    void forgetWaypoints() { waypointsAge = 0; }
+
+    /** Opens the pointer on the big map. */
+    public void point() {
+        if (big && on() && world == Mc.mc().level) Mc.open(new MapScreen(this));
+    }
+
+    // ---- Moving it where Lunar's minimap is not the one we know, while Lunar's HUD editor is open
 
     /** Set by Menus while that editor is on the screen. */
     public boolean arranging;
@@ -277,7 +446,7 @@ public final class Minimap {
             Config.get().placed();
             return true;
         }
-        if (!down || !arranging || !Config.get().minimap || world == null) return false;
+        if (!down || LunarMap.linked() || !arranging || !on() || world == null) return false;
         return dragging = over(Mc.pointerX(), Mc.pointerY());
     }
 
