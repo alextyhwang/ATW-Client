@@ -228,7 +228,7 @@ final class ModsPage {
     }
 
     private static float design(float pixel, boolean across) {
-        return (pixel - (across ? Paint.windowWidth() : Paint.windowHeight()) / 2) / Paint.s + (across ? Paint.DESIGN_WIDTH : Paint.DESIGN_HEIGHT) / 2 - (across ? 0 : Paint.down);
+        return (pixel - (across ? Paint.windowWidth() : Paint.windowHeight()) / 2) / Paint.s + (across ? Paint.DESIGN_WIDTH : Paint.DESIGN_HEIGHT) / 2;
     }
 
     /** Holding a card for a moment picks it up; the others make room under the pointer. */

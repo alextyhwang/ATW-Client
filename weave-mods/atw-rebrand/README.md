@@ -20,10 +20,14 @@ menus. Actions, options and saving stay Lunar's.
 - `skin/Paint` works in real pixels; `Paint.x`, `Paint.y` and `Paint.s` turn positions
   on the 1440 x 810 design page into them. `Surface`, `Type`, `Icon`, `Sprites` and
   `Wordmark` are the building blocks.
-- "ATW Options" is one flow, as in Lunar: `skin/HudEditor` first, then `ModsWindow` from
-  its Mods and Settings buttons. Escape goes back one step; the menu key opens and closes the editor;
-  `HudEditor.open` remembers which menu to end on. `LunarMenuHook.escape` patches the
-  screen class in Lunar's `legacy` jar, so check that jar too when Lunar changes.
+- Escape in a world opens Minecraft's `GuiIngameMenu`, over which `skin/PauseMenu` draws the shared `GameMenu`.
+  Its one invisible button takes the number of Minecraft's button that was meant, so leaving a world, achievements
+  and statistics run Minecraft's own code with Lunar's part in it. Without the skin all of Minecraft's buttons are back.
+- "ATW Options" and the menu key open `skin/ModsWindow`; its X, Escape and the menu key go back exactly one step.
+  Lunar's binding opens its HUD editor for that key, and only while no screen is open: `ModsWindow.key` turns
+  that into the window, `ModsWindow.closing` and `PauseMenu.draw` look at the key themselves.
+- `skin/HudEditor` opens from the four arrows on the Mods page and from a mod's "Move it" button, and leads back
+  there. `LunarMenuHook.escape` patches the screen class in Lunar's `legacy` jar, so check that jar too when Lunar changes.
 - `skin/ModsWindow` replaces the drawing and input of Lunar's window. `Page` registers a
   click area as it draws each control. `ModsPage`, `OptionsPage` and `ProfilesPage`
   read Lunar's own lists and press Lunar's own controls.
@@ -62,8 +66,26 @@ menus. Actions, options and saving stay Lunar's.
 - `res/mod-icons` comes from `scripts/generate_mod_icons.py`, one icon per Lunar mod id.
 
 Set `ATW_LUNAR_JAR` to the pinned `lunar.jar` and `ATW_NAMED_JAR` to
-`.gradle/weave/client-mcp-named.jar` to run the hook tests on the real classes.
+`.gradle/weave/client-mcp-named.jar` to run the hook tests on the real classes, and `ATW_OPTIFINE_JAR` to an
+mcp-named game with OptiFine in it to compare its options with ours.
 From Git Bash, redirect the build's input (`</dev/null`), or Gradle can hang.
+
+## Settings tab
+
+`SettingsPage` draws the groups of the shared `SettingsSide` and the rows of `GameRows`, and searches all of them.
+
+- `GameOptions.PARTS` puts every `GameSettings.Options` value in a group, and `LEFT_OUT` names the ones without a row and
+  why. `GameOptionsTest` fails for a value in neither. An option of another OptiFine that nobody placed appears under
+  Video, Other.
+- OptiFine is not on the compile classpath: its options are known by name, and those that are no slider by their field
+  (`FIELDS`). Changes go through `setOptionValue` and `setOptionFloatValue`, so chunks, textures and mipmaps load again as
+  after a click in the original screens. OptiFine only knows "next": for any other value the field is put on the one
+  before it, and then one step does it, with one reload.
+- Sliders in `WAITS` load something again. They show the new value while held and set it when let go. All others work at
+  once. Saving happens when a slider is let go; `setOptionValue` saves by itself.
+- Lunar's options keep their Lunar objects and are drawn by `OptionsPage`. `GameRows.MOVED` sorts some of them by subject;
+  the rest stays under Lunar's headings. Lunar's page passes keys only to one of its groups, so a click sets that group.
+- A row that cannot be undone asks "Sure?" on its own button.
 
 ## Packs page
 

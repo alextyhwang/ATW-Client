@@ -406,7 +406,7 @@ final class GameRows {
         };
         open.label = "Open world";
         rows.add(open.says("Players in the same network, such as your home, see this world under Multiplayer. It closes when you leave."));
-        rows.add(button("Host with Lunar", "Friends with Lunar can join from anywhere. You have to be signed in.", "Open", () -> GameMenu.press(GameMenu.HOST)));
+        rows.add(button("Host with Lunar", "Friends with Lunar can join from anywhere. You have to be signed in.", "Open", () -> PauseMenu.press(PauseMenu.LUNAR_HOST)));
     }
 
     private static boolean hosted() {

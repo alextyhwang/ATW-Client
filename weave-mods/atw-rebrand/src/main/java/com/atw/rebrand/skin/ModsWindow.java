@@ -51,15 +51,12 @@ public final class ModsWindow {
                 view = Minecraft.getMinecraft().currentScreen;
                 if (shown != window) open(shown);
                 float s = Paint.s;
-                boolean row = row();
-                if (row) MenuRow.makeRoom();
                 // Lunar only passes on clicks that fall inside these bounds.
                 boolean full = own == SHADERS && ShadersPage.full();
                 Lunar.set(window, "x", full ? 0f : Paint.x(168) / unit);
                 Lunar.set(window, "y", full ? 0f : Paint.y(73) / unit);
                 Lunar.set(window, "width", full ? Paint.windowWidth() / unit : 1104 * s / unit);
-                // The row of the game's buttons ends 65 below the window.
-                Lunar.set(window, "height", full ? Paint.windowHeight() / unit : (row ? 737 : 672) * s / unit);
+                Lunar.set(window, "height", full ? Paint.windowHeight() / unit : 672 * s / unit);
                 if (full) {
                     MenuText.useScale(cell());
                     ShadersPage.draw();
@@ -77,7 +74,6 @@ public final class ModsWindow {
                 else if (Lunar.is(content(), MODS_PAGE)) ModsPage.draw(content());
                 else if (Lunar.is(content(), SETTINGS_PAGE)) SettingsPage.draw(content(), matrix);
                 else OptionsPage.draw(window, content(), matrix);
-                if (row) MenuRow.draw(GameMenu.names(), button -> GameMenu.press(GameMenu.names().get(button)));
                 Page.drawTip();
             } finally {
                 Paint.close();
@@ -87,7 +83,7 @@ public final class ModsWindow {
         } catch (RuntimeException | LinkageError error) {
             // This window already answers to the skin; Lunar's next one will be entirely its own.
             // Queued from another thread, or it would run in the middle of this frame.
-            new Thread(() -> Minecraft.getMinecraft().addScheduledTask(() -> Minecraft.getMinecraft().displayGuiScreen(GameMenu.inWorld() ? new net.minecraft.client.gui.GuiIngameMenu() : null)), "ATW menu").start();
+            new Thread(() -> Minecraft.getMinecraft().addScheduledTask(() -> Minecraft.getMinecraft().displayGuiScreen(PauseMenu.inWorld() ? new net.minecraft.client.gui.GuiIngameMenu() : null)), "ATW menu").start();
             return LunarButtons.fail(error);
         }
     }
@@ -110,9 +106,6 @@ public final class ModsWindow {
         first = MODS;
     }
 
-    /** In a world the game's buttons are below the window, except while a look fills the screen. */
-    private static boolean row() { return GameMenu.inWorld() && !(own == SHADERS && ShadersPage.full()); }
-
     private static boolean clicked(int button) {
         boolean used = Page.press(button) || OptionsPage.press(button);
         if (settings()) SettingsPage.clicked();
@@ -126,15 +119,12 @@ public final class ModsWindow {
 
     private static boolean guarded(Reaction reaction) {
         if (LunarButtons.failed()) return false;
-        // A click is where the picture was, which may be moved up for the row below it.
-        Paint.down = 0;
-        if (row()) MenuRow.makeRoom();
         try { return reaction.happens(); }
         catch (RuntimeException | LinkageError error) {
             // One misbehaving option should not take the whole style down with it.
             ATWRebrand.log("Mods window action failed: " + error);
             return false;
-        } finally { Paint.down = 0; }
+        }
     }
 
     private static int tab() {
@@ -192,22 +182,21 @@ public final class ModsWindow {
 
     private static GuiScreen before() { return Lunar.call(Lunar.get(window, WINDOW_PARENT), SCREEN_BEFORE); }
 
-    /** Back to the game, or to the menu the window was opened from. */
+    /** One step back: to the menu the window was opened from, or to the game. */
     static void close() {
-        leavePage();
+        // What was chosen on this page counts.
+        PacksPage.leave();
         GuiScreen before = before();
         seen = 0;
         Minecraft.getMinecraft().displayGuiScreen(before);
     }
 
-    /** What was chosen on a page counts when the window closes. */
-    static void leavePage() { PacksPage.leave(); }
-
-    /** The menu's key or Escape in a world: the window over the game. False when it did not open. */
-    static boolean openInGame() {
+    /** The menu's key in a world: the window over the game, or over the game menu. False when it did not open. */
+    private static boolean openInGame() {
         Minecraft game = Minecraft.getMinecraft();
-        game.currentScreen = null;
-        if (!openAt(MODS) || game.currentScreen == null) return false;
+        GuiScreen menu = PauseMenu.showing();
+        game.currentScreen = menu;
+        if (!openAt(MODS) || game.currentScreen == menu) return false;
         // As behind Minecraft's own menu.
         if (game.isSingleplayer() && !game.getIntegratedServer().getPublic()) game.getSoundHandler().pauseSounds();
         return true;
@@ -219,7 +208,7 @@ public final class ModsWindow {
      */
     static boolean key(GuiScreen editor) {
         boolean here = drawn();
-        if (!here && !GameMenu.inWorld()) return false;
+        if (!here && !PauseMenu.inWorld()) return false;
         // Lunar expects to hear that its editor is gone.
         editor.onGuiClosed();
         if (!here) {
@@ -318,11 +307,8 @@ public final class ModsWindow {
         GlStateManager.scale(cell(), cell(), 1);
         GlStateManager.enableAlpha();
         lunarUnits = true;
-        float down = Paint.down;
         try { drawing.run(); }
         finally {
-            // What Lunar draws goes through Paint.open again, which puts this back to nothing.
-            Paint.down = down;
             lunarUnits = false;
             GlStateManager.popMatrix();
             GlStateManager.enableBlend();
@@ -388,6 +374,12 @@ public final class ModsWindow {
     static boolean openMods(boolean settings) { return openAt(settings ? SETTINGS : MODS); }
 
     static boolean openPacks() { return openAt(PACKS); }
+
+    /** The Settings tab at one of its groups, and there at a heading. */
+    static boolean openSettings(String group, String heading) {
+        SettingsPage.startAt(group, heading);
+        return openAt(SETTINGS);
+    }
 
     private static boolean openAt(int tab) {
         first = tab;

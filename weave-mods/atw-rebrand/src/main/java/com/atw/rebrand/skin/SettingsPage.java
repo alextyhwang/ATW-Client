@@ -32,6 +32,9 @@ final class SettingsPage {
     private static long askedAt;
     /** The part of the group the bar led to, until the list is moved. */
     private static String led;
+    /** Where a new window begins, and whether the list is there yet. */
+    private static String start, startHeading;
+    private static boolean arrived = true;
     private static List<GameRow> shown = List.of();
 
     private SettingsPage() {}
@@ -45,20 +48,22 @@ final class SettingsPage {
         SCROLL.reset();
         shown = List.of();
         if (group.equals(SettingsSide.WORLD)) group = SettingsSide.GENERAL;
+        if (start != null) group = start;
+        led = startHeading;
+        arrived = startHeading == null;
+        start = startHeading = null;
+    }
+
+    /** Where the next window begins. */
+    static void startAt(String wanted, String heading) {
+        start = wanted;
+        startHeading = heading;
     }
 
     /** Something changed that a list depends on, such as the language. */
     private static void again() {
         MADE.clear();
         found = null;
-    }
-
-    /** Opens the tab at a group, and there at a heading if one is given. */
-    static void show(String wanted, String heading) {
-        ModsWindow.showSettings();
-        choose(wanted);
-        led = heading;
-        if (heading != null) jump(heading);
     }
 
     private static void choose(String wanted) {
@@ -193,6 +198,8 @@ final class SettingsPage {
         List<String> groups = GameRows.groups();
         if (!groups.contains(group)) group = SettingsSide.GENERAL;
         Page.area(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.END - ModsWindow.TOP, then(button -> {}));
+        if (!arrived) jump(led);
+        arrived = true;
         String wanted = search.text().trim().toLowerCase(Locale.ROOT);
         boolean searching = !wanted.isEmpty();
         if (searching) find(groups, page, wanted);

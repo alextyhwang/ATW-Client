@@ -6,9 +6,9 @@ import net.weavemc.api.Hook;
 import org.jetbrains.annotations.NotNull;
 import org.objectweb.asm.tree.*;
 
-/** The background behind Minecraft's own screens. */
+/** The game menu, and the background behind Minecraft's own screens. */
 public final class GameScreenHook extends Hook {
-    private static final String GUI = "net/minecraft/client/gui/", PAUSE = GUI + "GuiIngameMenu", LIST = GUI + "GuiSlot", BUTTONS = "com/atw/rebrand/skin/GameButtons", PACKS = "com/atw/rebrand/skin/PacksPage";
+    private static final String GUI = "net/minecraft/client/gui/", PAUSE = GUI + "GuiIngameMenu", LIST = GUI + "GuiSlot", BUTTONS = "com/atw/rebrand/skin/GameButtons", MENU = "com/atw/rebrand/skin/PauseMenu", PACKS = "com/atw/rebrand/skin/PacksPage";
 
     public GameScreenHook() {
         super(PAUSE, LIST, GUI + "GuiOptions", GUI + "GuiVideoSettings", GUI + "GuiControls", GUI + "GuiLanguage", GUI + "GuiCustomizeSkin", GUI + "GuiScreenOptionsSounds",
@@ -20,6 +20,19 @@ public final class GameScreenHook extends Hook {
     @Override public void transform(@NotNull ClassNode node, @NotNull AssemblerConfig cfg) {
         if (node.name.equals(LIST)) { list(node, cfg); return; }
         for (MethodNode method : node.methods) {
+            if (node.name.equals(PAUSE) && method.name.equals("drawScreen") && method.desc.equals("(IIF)V")) {
+                InsnList code = new InsnList();
+                code.add(new VarInsnNode(ALOAD, 0));
+                code.add(new VarInsnNode(ALOAD, 0));
+                code.add(new FieldInsnNode(GETFIELD, PAUSE, "buttonList", "Ljava/util/List;"));
+                returnIf(method, code, MENU, "draw", "(L" + GUI + "GuiScreen;Ljava/util/List;)Z");
+                cfg.computeFrames();
+            } else if (node.name.equals(PAUSE) && method.name.equals("actionPerformed")) {
+                InsnList code = new InsnList();
+                code.add(new VarInsnNode(ALOAD, 1));
+                returnIf(method, code, MENU, "pressed", "(L" + GUI + "GuiButton;)Z");
+                cfg.computeFrames();
+            }
             if (node.name.equals(GUI + "GuiOptions") && method.name.equals("actionPerformed")) {
                 InsnList code = new InsnList();
                 code.add(new VarInsnNode(ALOAD, 1));
