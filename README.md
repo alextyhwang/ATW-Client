@@ -53,6 +53,7 @@ and runs on Java 17 with Weave 1.4.1.
 | [ATW's Overlay](weave-mods/optimal-zone/README.md) | Five mods in one: Lunar's minimap with a 3D map, players and waypoints on it, Player Outlines, Aim Point, Arrow Path and Base Alerts |
 | [RawInput](weave-mods/raw-input/README.md) | Raw mouse input on Windows and Linux; a Weave 1.4.1 reconstruction of koxx12dev's RawInput 1.0.1 |
 | NoHitDelay | Removes the 10-tick delay after a missed click |
+| [Feel](weave-mods/atw-feel/README.md) | Shows sure hits and thrown things at once and counts a click for the player you clicked on. Works by itself |
 | [Safe Walk](weave-mods/atw-safe-walk/README.md) | Press K to stop walking over ledges. Jump to leave a block. Starts off |
 | [Audio Follow](weave-mods/atw-audio-follow/README.md) | Optional Windows sound reload when the output device disconnects or AirSwitch signals a change |
 | [Render Boost](weave-mods/atw-render-boost/README.md) | Caches parsed names and particle lighting, batches particle vertices and measures frame times on request |

@@ -1,0 +1,379 @@
+package com.atw.feeldrive;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
+import java.net.InetAddress;
+import java.nio.ByteBuffer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.List;
+import java.util.Random;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.entity.EntityOtherPlayerMP;
+import net.minecraft.client.entity.EntityPlayerSP;
+import net.minecraft.client.gui.GuiMainMenu;
+import net.minecraft.client.multiplayer.GuiConnecting;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.settings.KeyBinding;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.ItemStack;
+import net.minecraft.network.Packet;
+import net.minecraft.network.play.client.C02PacketUseEntity;
+import net.minecraft.network.play.client.C0APacketAnimation;
+import net.minecraft.network.play.server.S0EPacketSpawnObject;
+import net.minecraft.util.MathHelper;
+import net.weavemc.api.ModInitializer;
+import net.weavemc.api.event.EventBus;
+import net.weavemc.api.event.PacketEvent;
+import net.weavemc.api.event.RenderWorldEvent;
+import net.weavemc.api.event.TickEvent;
+import org.lwjgl.opengl.Display;
+
+/** Plays against the local test server: clicks through Windows' own messages, and writes down what was sent and shown when. */
+public final class Drive implements ModInitializer {
+    private final Path file = Paths.get(System.getProperty("atw.selftest", "none"));
+    private final Deque<String> steps = new ArrayDeque<>();
+    private int wait; private boolean said;
+    static final Random random = new Random(42);
+    /** What the running step does in every frame, and in every tick. */
+    static volatile Runnable frame, tick, start;
+    static final ConcurrentLinkedQueue<long[]> log = new ConcurrentLinkedQueue<>();
+    static final int PRESS = 0, SWING = 1, ATTACK = 2, FLASH = 3, SPAWN = 4, SHOWN = 5;
+    static volatile boolean busy;
+
+    static void say(String line) { System.out.println("[ATWTEST] " + line); }
+
+    @Override public void init() {
+        if (System.getProperty("atw.selftest") == null) return;
+        EventBus.subscribe(TickEvent.Post.class, event -> tick());
+        EventBus.subscribe(TickEvent.Pre.class, event -> { Runnable run = start; if (run != null) run.run(); });
+        EventBus.subscribe(RenderWorldEvent.class, event -> { Runnable run = frame; if (run != null) run.run(); });
+        EventBus.subscribe(PacketEvent.Send.class, event -> sent(event.getPacket()));
+        EventBus.subscribe(PacketEvent.Receive.class, event -> { if (event.getPacket() instanceof S0EPacketSpawnObject) log.add(new long[]{SPAWN, System.nanoTime()}); });
+    }
+
+    private static void sent(Packet<?> packet) {
+        if (packet instanceof C0APacketAnimation) log.add(new long[]{SWING, System.nanoTime()});
+        if (packet instanceof C02PacketUseEntity) log.add(new long[]{ATTACK, System.nanoTime()});
+    }
+
+    private void tick() {
+        if (!said) { said = true; say("ready"); }
+        Runnable run = tick; if (run != null) run.run();
+        if (busy) return;
+        if (wait > 0) { wait--; return; }
+        if (steps.isEmpty()) try {
+            if (!Files.exists(file)) return;
+            steps.addAll(Files.readAllLines(file));
+            Files.delete(file);
+        } catch (java.io.IOException locked) { return; }
+        while (!steps.isEmpty() && wait == 0 && !busy) {
+            String[] step = steps.poll().trim().split(" ", 2);
+            try { Steps.step(this, step[0], step.length > 1 ? step[1] : ""); }
+            catch (Throwable error) { say("ERROR " + step[0] + ": " + error); }
+        }
+    }
+
+    /** Apart from the entry class: Java checks that one at the start, and would load these before Weave has its hooks. */
+    static final class Steps {
+        static final Minecraft mc = Minecraft.getMinecraft();
+        static int reds; static long window; static DatagramSocket hand;
+
+        static void step(Drive drive, String what, String with) throws Exception {
+            String[] a = with.split(" ");
+            switch (what) {
+                case "wait": drive.wait = Integer.parseInt(with); break;
+                case "connect": mc.displayGuiScreen(new GuiConnecting(new GuiMainMenu(), mc, new ServerData("t", with, false))); break;
+                case "say": mc.thePlayer.sendChatMessage(with); break;
+                case "limit": mc.gameSettings.limitFramerate = Integer.parseInt(with); mc.gameSettings.enableVsync = false; Display.setVSyncEnabled(false); break;
+                case "close": mc.displayGuiScreen(null); mc.setIngameFocus(); break;
+                case "state": say("state world=" + (mc.theWorld != null) + " screen=" + mc.currentScreen + " focus=" + mc.inGameHasFocus + " active=" + Display.isActive() + " fps=" + Minecraft.getDebugFPS()
+                        + " rival=" + rival() + " me=" + (mc.thePlayer == null ? "" : mc.thePlayer.posX + "," + mc.thePlayer.posY + "," + mc.thePlayer.posZ) + " ping=" + com.atw.feel.Ping.ms()); break;
+                case "slot": mc.thePlayer.inventory.currentItem = Integer.parseInt(with); break;
+                case "fight": fight(Double.parseDouble(a[0]), Double.parseDouble(a[1])); break;
+                case "sweep": sweep(Double.parseDouble(a[0]), Integer.parseInt(a[1])); break;
+                case "place": place(Integer.parseInt(a[0]), Integer.parseInt(a[1])); break;
+                case "use": use(Integer.parseInt(a[0]), Integer.parseInt(a[1])); break;
+                case "displace": displace(Float.parseFloat(a[0]), Integer.parseInt(a[1])); break;
+                case "snap": snap(a[0], Integer.parseInt(a[1])); break;
+                case "off": case "on": {
+                    Field off = com.atw.feel.Feel.class.getDeclaredField("OFF"); off.setAccessible(true);
+                    @SuppressWarnings("unchecked") java.util.Set<String> parts = (java.util.Set<String>) off.get(null);
+                    for (String part : a) if (what.equals("off")) parts.add(part); else parts.remove(part);
+                    say("off now: " + parts); break;
+                }
+                // Proof that the anticheat of the test server watches: hits without looking there, and hits after the movement of the tick.
+                case "control": control(with); break;
+                case "feel": say("feel " + feel()); break;
+                case "quit": mc.shutdown(); break;
+                default: say("unknown " + what);
+            }
+        }
+
+        static String feel() throws Exception {
+            StringBuilder out = new StringBuilder("ping=" + com.atw.feel.Ping.show());
+            for (Class<?> part : new Class<?>[]{com.atw.feel.Hits.class, com.atw.feel.Press.class, com.atw.feel.Count.class, com.atw.feel.Throws.class, com.atw.feel.Input.class})
+                for (Field field : part.getFields()) out.append(' ').append(part.getSimpleName()).append('.').append(field.getName()).append('=').append(field.get(null));
+            return out.toString();
+        }
+
+        static EntityOtherPlayerMP rival() {
+            if (mc.theWorld == null) return null;
+            for (EntityPlayer one : mc.theWorld.playerEntities) if (one instanceof EntityOtherPlayerMP && one.getName().equals("Rival")) return (EntityOtherPlayerMP) one;
+            return null;
+        }
+
+        static void hwnd() throws Exception {
+            Method implementation = Display.class.getDeclaredMethod("getImplementation");
+            implementation.setAccessible(true);
+            Object display = implementation.invoke(null);
+            Method handle = display.getClass().getDeclaredMethod("getHwnd");
+            handle.setAccessible(true);
+            window = (Long) handle.invoke(display);
+            // A hidden desktop has a mouse without buttons: clicks arrive, but LWJGL does not remember that one is down.
+            if (org.lwjgl.input.Mouse.getButtonCount() == 0) {
+                set(org.lwjgl.input.Mouse.class, null, "buttons", ByteBuffer.allocateDirect(3)); set(org.lwjgl.input.Mouse.class, null, "buttonCount", 3);
+                Field field = display.getClass().getDeclaredField("mouse"); field.setAccessible(true);
+                Object mouse = field.get(display);
+                set(mouse.getClass(), mouse, "button_states", new byte[3]); set(mouse.getClass(), mouse, "mouse_button_count", 3);
+            }
+            if (hand == null) { hand = new DatagramSocket(0, InetAddress.getLoopbackAddress()); hand.setSoTimeout(500); }
+        }
+
+        static void set(Class<?> type, Object on, String name, Object value) throws Exception { Field field = type.getDeclaredField(name); field.setAccessible(true); field.set(on, value); }
+
+        /** A real message to the window, sent by tools of the test outside the game (hand.py). */
+        static void button(boolean left, boolean press) throws Exception {
+            ByteBuffer order = ByteBuffer.allocate(18).put((byte) (left ? 'L' : 'R')).put((byte) (press ? '1' : '0')).putLong(window).putInt(Display.getWidth() / 2).putInt(Display.getHeight() / 2);
+            hand.send(new DatagramPacket(order.array(), 18, InetAddress.getLoopbackAddress(), 25577));
+            DatagramPacket done = new DatagramPacket(new byte[8], 8);
+            hand.receive(done);
+            long at = ByteBuffer.wrap(done.getData()).getLong();
+            if (at < 0) throw new IllegalStateException("the window did not take the click");
+            if (press) log.add(new long[]{PRESS, at});
+        }
+
+        static void nap(double ms) {
+            long end = System.nanoTime() + (long) (ms * 1e6);
+            while (end - System.nanoTime() > 2_000_000) try { Thread.sleep(1); } catch (InterruptedException stop) { return; }
+            while (System.nanoTime() < end) Thread.yield();
+        }
+
+        static float[] aim(Entity at) {
+            EntityPlayerSP me = mc.thePlayer;
+            double x = at.posX - me.posX, z = at.posZ - me.posZ, y = at.posY + 1.2 - me.posY - me.getEyeHeight();
+            return new float[]{(float) (MathHelper.atan2(z, x) * 180 / Math.PI) - 90, (float) -(Math.atan2(y, Math.sqrt(x * x + z * z)) * 180 / Math.PI)};
+        }
+        static void look(float yaw, float pitch) {
+            EntityPlayerSP me = mc.thePlayer;
+            float turn = MathHelper.wrapAngleTo180_float(yaw - me.rotationYaw);
+            me.rotationYaw += turn; me.prevRotationYaw = me.rotationYaw; me.rotationPitch = me.prevRotationPitch = pitch;
+        }
+
+        /** Runs on a thread of its own; the game goes on. */
+        static void apart(Work work) throws Exception {
+            hwnd();
+            log.clear();
+            reds = com.atw.feel.Hits.red;
+            busy = true;
+            Thread thread = new Thread(() -> {
+                try { work.run(); } catch (Throwable error) { say("ERROR " + error); }
+                frame = tick = null; busy = false;
+            }, "ATW test hand");
+            thread.setDaemon(true); thread.setPriority(Thread.MAX_PRIORITY); thread.start();
+        }
+        interface Work { void run() throws Exception; }
+
+        static String times(List<Double> all) {
+            if (all.isEmpty()) return "none";
+            Collections.sort(all);
+            double sum = 0; for (double one : all) sum += one;
+            return String.format("n=%d mean=%.1f p10=%.1f p50=%.1f p90=%.1f", all.size(), sum / all.size(), all.get(all.size() / 10), all.get(all.size() / 2), all.get(all.size() * 9 / 10));
+        }
+
+        /** Follows the other player with an unsteady hand and clicks. */
+        static void fight(double cps, double seconds) throws Exception {
+            final EntityOtherPlayerMP rival = rival();
+            final int[] flash = {0};
+            final long start = System.nanoTime();
+            frame = () -> {
+                float[] to = aim(rival);
+                double t = (System.nanoTime() - start) / 1e9;
+                look(to[0] + (float) (13 * Math.sin(t * 5.1) + 4 * Math.sin(t * 13)), to[1] + (float) (3 * Math.sin(t * 3)));
+                if (rival.hurtTime > flash[0]) log.add(new long[]{FLASH, System.nanoTime()});
+                flash[0] = rival.hurtTime;
+            };
+            String before = feel();
+            apart(() -> {
+                nap(300);
+                long end = System.nanoTime() + (long) (seconds * 1e9);
+                while (System.nanoTime() < end) {
+                    double gap = Math.max(45, 1000 / cps + random.nextGaussian() * 120 / cps);
+                    button(true, true); nap(gap * .5); button(true, false); nap(gap * .5);
+                }
+                nap(500);
+                report("fight " + cps + " limit " + mc.gameSettings.limitFramerate + " fps " + Minecraft.getDebugFPS());
+                say("before " + before); say("after  " + feel());
+            });
+        }
+
+        static void report(String name) {
+            List<Long> press = new ArrayList<>(), swing = new ArrayList<>(), attack = new ArrayList<>(), flash = new ArrayList<>();
+            for (long[] one : log) (one[0] == PRESS ? press : one[0] == SWING ? swing : one[0] == ATTACK ? attack : one[0] == FLASH ? flash : new ArrayList<Long>()).add(one[1]);
+            List<Double> toSwing = new ArrayList<>(), toFlash = new ArrayList<>(), sinceAttack = new ArrayList<>();
+            int next = 0;
+            for (long at : press) { while (next < swing.size() && swing.get(next) < at) next++; if (next < swing.size() && swing.get(next) - at < 150e6) toSwing.add((swing.get(next++) - at) / 1e6); }
+            // The attack behind a flash: one of this very moment if the client showed it, else the last one that can have been answered by now.
+            double least = Math.max(20, com.atw.feel.Ping.ms() * .9); int early = 0;
+            for (long at : flash) {
+                long made = 0;
+                for (long one : attack) if (one <= at && at - one < 30e6) made = one;
+                if (made != 0 && early < com.atw.feel.Hits.red - reds) early++; else made = 0;
+                if (made == 0) for (long one : attack) if (at - one > least * 1e6 && at - one < 400e6) made = one;
+                if (made == 0) continue;
+                sinceAttack.add((at - made) / 1e6);
+                long pressed = 0; for (long p : press) if (p <= made) pressed = p;
+                toFlash.add((at - pressed) / 1e6);
+            }
+            name += " | shown at once " + early;
+            say(name + " | presses " + press.size() + " swings " + swing.size() + " attacks " + attack.size() + " flashes " + flash.size());
+            say("  press to swing " + times(toSwing)); say("  press to flash " + times(toFlash)); say("  attack to flash " + times(sinceAttack));
+        }
+
+        /** The crosshair runs over the other player, the click comes while it is on them. */
+        static void sweep(double speed, int times) throws Exception {
+            final EntityOtherPlayerMP rival = rival();
+            final long[] zero = {System.nanoTime()};
+            final double[] way = {1};
+            frame = () -> { float[] to = aim(rival); double off = way[0] * (speed * (System.nanoTime() - zero[0]) / 1e9); look(to[0] + (float) Math.max(-60, Math.min(60, off)), to[1]); };
+            String before = feel();
+            apart(() -> {
+                int hit = 0;
+                for (int i = 0; i < times; i++) {
+                    way[0] = i % 2 == 0 ? 1 : -1;
+                    zero[0] = System.nanoTime() + (long) (60 / speed * 1e9 > 4e8 ? 4e8 : 60 / speed * 1e9);
+                    // Up to 10 degrees beside the middle: still on a player 2.2 blocks away, who is 21 degrees wide.
+                    double off = random.nextDouble() * 20 - 10;
+                    nap((zero[0] - System.nanoTime()) / 1e6 + off / speed * 1000);
+                    int was = count(ATTACK);
+                    button(true, true); nap(70); button(true, false);
+                    if (count(ATTACK) > was) hit++;
+                    nap(560);
+                }
+                say("sweep " + speed + " deg/s: " + hit + " of " + times + " clicks made on the player were sent as a hit");
+                say("before " + before); say("after  " + feel());
+            });
+        }
+        static int count(int what) { int n = 0; for (long[] one : log) if (one[0] == what) n++; return n; }
+
+        /** Blocks on the ground all around, one every so many ms. Writes down every change of the number in the hand. */
+        static void place(int times, int every) throws Exception {
+            final int[] last = {-1}, up = {0}; final StringBuilder seen = new StringBuilder(); final int[] spot = {0};
+            frame = () -> {
+                look(spot[0] * 24 % 360, spot[0] / 15 % 2 == 0 ? 48 : 38);
+                ItemStack stack = mc.thePlayer.inventory.getCurrentItem(); int now = stack == null ? 0 : stack.stackSize;
+                if (now != last[0]) { if (last[0] >= 0 && now > last[0]) up[0]++; seen.append(now).append(' '); last[0] = now; }
+            };
+            String before = feel();
+            apart(() -> {
+                nap(200);
+                for (int i = 0; i < times; i++) { spot[0] = i; nap(every * .4); button(false, true); nap(every * .2); button(false, false); nap(every * .4); }
+                nap(700);
+                say("place " + times + " every " + every + " ms: the number went up " + up[0] + " times: " + seen);
+                say("before " + before); say("after  " + feel());
+            });
+        }
+
+        /** Throws or shoots, and says when the first picture and when the server's own came. */
+        static void use(int times, int hold) throws Exception {
+            final float yaw = mc.thePlayer.rotationYaw;
+            frame = () -> look(yaw, -12);
+            String before = feel();
+            apart(() -> {
+                List<Double> own = new ArrayList<>(), picture = new ArrayList<>();
+                for (int i = 0; i < times; i++) {
+                    int thrown = com.atw.feel.Throws.thrown, spawned = count(SPAWN); long at = System.nanoTime();
+                    button(false, true); if (hold > 0) { nap(hold); at = System.nanoTime(); button(false, false); }
+                    boolean a = false, b = false;
+                    while (System.nanoTime() - at < 700e6) {
+                        if (!a && com.atw.feel.Throws.thrown > thrown) { a = true; picture.add((System.nanoTime() - at) / 1e6); }
+                        if (!b && count(SPAWN) > spawned) { b = true; own.add((System.nanoTime() - at) / 1e6); }
+                        nap(1);
+                    }
+                    if (hold == 0) button(false, false);
+                    nap(500);
+                }
+                say("use " + times + ": picture after " + times(picture) + " | server's own after " + times(own));
+                say("before " + before); say("after  " + feel());
+            });
+        }
+
+        static void control(String how) throws Exception {
+            final EntityOtherPlayerMP rival = rival();
+            final int[] n = {0};
+            frame = () -> { float[] to = aim(rival); look(to[0] + (how.equals("late") ? 0 : how.equals("look") ? 90 + n[0] % 7 : n[0] % 3), to[1]); };
+            Runnable hit = () -> { mc.thePlayer.swingItem(); mc.getNetHandler().addToSendQueue(new C02PacketUseEntity(rival, C02PacketUseEntity.Action.ATTACK)); };
+            // "late": after the movement packet of the tick. The others at the right moment, where Minecraft itself hits.
+            if (how.equals("late")) tick = () -> { if (++n[0] % 12 == 0) hit.run(); }; else start = () -> { if (++n[0] % 12 == 0) hit.run(); };
+            apart(() -> { nap(7000); start = null; say("control " + how + ": attacks " + count(ATTACK) + " from " + mc.thePlayer.getDistanceToEntity(rival) + " blocks"); });
+        }
+
+        static void keys(boolean forward, boolean back) {
+            mc.addScheduledTask(() -> {
+                KeyBinding.setKeyBindState(mc.gameSettings.keyBindForward.getKeyCode(), forward); KeyBinding.setKeyBindState(mc.gameSettings.keyBindBack.getKeyCode(), back);
+                KeyBinding.setKeyBindState(mc.gameSettings.keyBindSprint.getKeyCode(), forward);
+            });
+        }
+
+        /** The game's own pictures of one throw: before the server can have answered, and after. */
+        static void snap(String name, int hold) throws Exception {
+            final float yaw = mc.thePlayer.rotationYaw;
+            frame = () -> look(yaw + 25, -8);
+            apart(() -> {
+                nap(300);
+                button(false, true); nap(Math.max(hold, 60)); button(false, false);
+                long from = System.nanoTime();
+                for (int at : new int[]{40, 120, 200, 280, 360, 460}) {
+                    nap(at - (System.nanoTime() - from) / 1e6);
+                    mc.addScheduledTask(() -> {
+                        StringBuilder all = new StringBuilder(name + at + " in the world:");
+                        for (Entity one : mc.theWorld.loadedEntityList) if (!(one instanceof EntityPlayer)) all.append(String.format(" %s %.1f away%s", one.getClass().getSimpleName(), mc.thePlayer.getDistanceToEntity(one), com.atw.feel.Throws.hidden(one) ? " hidden" : ""));
+                        say(all.toString());
+                    });
+                    mc.addScheduledTask(() -> net.minecraft.util.ScreenShotHelper.saveScreenshot(mc.mcDataDir, name + at + ".png", mc.displayWidth, mc.displayHeight, mc.getFramebuffer()));
+                }
+                nap(500);
+                say("snap " + name + " spawned " + count(SPAWN) + " " + feel());
+            });
+        }
+
+        /** Knockback displacement: sprinting, looking away for some ticks, back and a hit within one tick. */
+        static void displace(float angle, int times) throws Exception {
+            final EntityOtherPlayerMP rival = rival();
+            final boolean[] away = {false};
+            frame = () -> { float[] to = aim(rival); look(to[0] + (away[0] ? angle : 0), to[1]); };
+            apart(() -> {
+                for (int i = 0; i < times; i++) {
+                    keys(false, true);
+                    for (int t = 0; t < 60 && mc.thePlayer.getDistanceToEntity(rival) < 5.2; t++) nap(25);
+                    keys(false, false); nap(450);
+                    keys(true, false);
+                    for (int t = 0; t < 80 && mc.thePlayer.getDistanceToEntity(rival) > 3.1; t++) nap(10);
+                    away[0] = angle != 0; nap(110);
+                    away[0] = false; nap(8);
+                    button(true, true); nap(50); button(true, false); keys(false, false); nap(500);
+                }
+                say("displace " + angle + ": attacks " + count(ATTACK) + " of " + times);
+            });
+        }
+    }
+}

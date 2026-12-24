@@ -1,8 +1,8 @@
 #Requires -Version 7.0
 # Builds canonical sources without requiring upgrade-work staging artifacts.
 param(
-    [ValidateSet('atw-levelhead','atw-rebrand','raw-input','no-hit-delay','optimal-zone','atw-render-boost','atw-safe-walk','atw-audio-follow')]
-    [string[]]$Modules = @('atw-levelhead','atw-rebrand','raw-input','no-hit-delay','optimal-zone','atw-render-boost','atw-safe-walk'),
+    [ValidateSet('atw-levelhead','atw-rebrand','raw-input','no-hit-delay','optimal-zone','atw-render-boost','atw-safe-walk','atw-feel','atw-audio-follow')]
+    [string[]]$Modules = @('atw-levelhead','atw-rebrand','raw-input','no-hit-delay','optimal-zone','atw-render-boost','atw-safe-walk','atw-feel'),
     [string]$JavaHome = (Join-Path $PSScriptRoot '../runtime/java'),
     [string]$GradleUserHome,
     [string]$PackageBuildDir,
@@ -46,6 +46,7 @@ $outputs = @{
     'optimal-zone' = 'ATWOverlay-0.1.0.jar'
     'atw-render-boost' = 'ATWRenderBoost-0.1.0.jar'
     'atw-safe-walk' = 'ATWSafeWalk-0.1.0.jar'
+    'atw-feel' = 'ATWFeel-0.1.0.jar'
     # Optional: select explicitly with -Modules atw-audio-follow.
     'atw-audio-follow' = 'ATWAudioFollow-0.1.0-atw-weave1.4.1.jar'
 }

@@ -19,7 +19,7 @@ Restart Minecraft to load replacements. Keep global `%USERPROFILE%/.weave`
 separate from this package.
 
 The default build set is LevelHead, Rebrand, RawInput, NoHitDelay, Overlay,
-Render Boost and Safe Walk. Select the optional Audio Follow with
+Render Boost, Safe Walk and Feel. Select the optional Audio Follow with
 `-Modules atw-audio-follow`.
 Use `-JavaHome` for another Java 17 JDK; `-Offline` requires populated caches.
 Builds use canonical sources and need no `upgrade-work` staging sources.
@@ -56,6 +56,7 @@ Keep optional experiments OFF unless the task calls for testing them.
 - Overlay rendering: [scoped instructions](weave-mods/optimal-zone/AGENTS.md).
 - RawInput continuity: [module README](weave-mods/raw-input/README.md).
 - Safe Walk controls and movement hook in the [module README](weave-mods/atw-safe-walk/README.md).
+- Feel (hits, clicks, block count and throws without waiting for the server): [module README](weave-mods/atw-feel/README.md).
 - Render Boost hooks/benchmark: [module README](weave-mods/atw-render-boost/README.md).
 - Audio output follow (reload sound on default-device change, optional build):
   [module README](weave-mods/atw-audio-follow/README.md).
