@@ -141,9 +141,9 @@ SHAPES = {
         }""",
     "com/moonsworth/lunar/client/Drag": "public class Drag { public int frame(boolean chosen) { return chosen ? 0x507FFFD4 : 0xFF7FFFD4; } public int red() { return 0x80FF3333; } private String mark; public java.util.List<String> marks() { mark = \"help\"; return java.util.List.of(mark); } }",
     # Lunar's web pages: a route, what opens it, the screen around it and what looks after it.
-    "com/moonsworth/lunar/client/Route": "public class Route { private final String path; public Route(String path) { this.path = path; } public String getPath() { return path; } }",
+    "com/moonsworth/lunar/client/Route": "public class Route { private final String path; public Route(String path) { this.path = path; } public String getPath() { return path; } public boolean takes() { return path.length() > 1; } }",
     "com/moonsworth/lunar/client/Browser": """
-        public class Browser { public String at = ""; public void go(Route route, Object state, boolean again) { System.setProperty("t.log", "Routing to %s"); if (state != null || again) at = route.getPath(); } public void home(Route route, Object state) { go(route, state, false); } }""",
+        public class Browser { public String at = ""; private Route now, before; public boolean input() { return now.takes() && now != before; } public void go(Route route, Object state, boolean again) { System.setProperty("t.log", "Routing to %s"); now = route; if (state != null || again) at = route.getPath(); } public void home(Route route, Object state) { go(route, state, false); } }""",
     "com/moonsworth/lunar/client/Opener": """
         public class Opener { public final String zone = "GameUI Render"; public Object screen; public void bridge$displayScreen(Object screen) { this.screen = screen; } public void open(Route route) { open(route, "state"); } public void open(Route route, Object state) { bridge$displayScreen(new Around(route, state)); } }""",
     "com/moonsworth/lunar/client/Around": """

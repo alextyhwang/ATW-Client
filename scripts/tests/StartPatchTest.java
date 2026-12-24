@@ -30,6 +30,8 @@ public final class StartPatchTest {
             boolean ours = Patch.SHUT.contains(path + ",") && path.length() > 1;
             browsers.getMethod("go", route, Object.class, boolean.class).invoke(browser, to, "state", false);
             check(browsers.getField("at").get(browser).equals(ours ? "" : path), "the route " + path);
+            // A page that is open gets every click, but not the main menu, which lies unseen behind ours.
+            if (!ours) check(browsers.getMethod("input").invoke(browser).equals(path.length() > 1 && !path.equals("/home")), "who gets the clicks at " + path);
             openers.getMethod("open", route).invoke(opener, to);
             check((openers.getField("screen").get(opener) == null) == ours, "the page " + path);
         }
