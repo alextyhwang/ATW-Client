@@ -34,7 +34,8 @@ struct Target {
 
 struct Places {
     QVector<Target> targets;    // 1.8.9 and every version of the catalog, also those that are not downloaded yet
-    QStringList lunarSettings;  // settings/game of each Lunar in the package
+    QString classicLunar;       // settings/game of the Lunar 1.8.9 uses, which is an older build and writes an older format
+    QString newerLunar;         // that of all others; empty without them
     QString replaced;           // where files go that something else takes the place of
     QString versionOf(int dataVersion) const;       // the first version here that can open such a world
 };
@@ -52,6 +53,9 @@ struct Result {
 
 // Everything but the worlds, which takes a moment.
 Result take(const FoundGames::Found& found, const Choice& choice, const Places& places);
+
+// Lunar's settings in the format of 1.8.9's build. there is the file it has now, which shows how it writes a value.
+QByteArray forClassicLunar(const QByteArray& newer, const QByteArray& there);
 
 } // namespace Import
 

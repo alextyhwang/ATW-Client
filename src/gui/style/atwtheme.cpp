@@ -375,6 +375,16 @@ QPushButton#primary:disabled {
     border-top-color: #3A4A68;
     border-bottom-color: #26304A;
 }
+QPushButton#quiet {
+    background: transparent;
+    border: none;
+    color: #76A5FF;
+    padding: 0px;
+    min-height: 17px;
+}
+QPushButton#quiet:hover, QPushButton#quiet:focus {
+    color: #E7EDF9;
+}
 AccountWidget QPushButton {
     min-height: 17px;
     padding: 0px 8px;

@@ -83,8 +83,21 @@ GamePage::GamePage(Config& config, QWidget *parent) : ConfigurationPage(config, 
     minecraftPathChooser = new FileChooser(QFileDialog::Directory);
     minecraftPathChooser->setPlaceholderText(QStringLiteral("Default Minecraft folder"));
     minecraftPathChooser->setAccessibleLabel(QStringLiteral("Minecraft Path"));
-    QVBoxLayout* minecraftContainer =
-        WidgetUtils::fieldGroup(WidgetUtils::fieldLabel(QStringLiteral("Minecraft Path")), minecraftPathChooser);
+    // Beside the label, so the page still fits without scrolling.
+    QPushButton* import = new QPushButton(QStringLiteral("Import from Minecraft or Lunar"));
+    import->setObjectName(QStringLiteral("quiet"));
+    import->setToolTip(QStringLiteral("Options, key binds, servers, packs, Lunar profiles and worlds"));
+    import->setCursor(Qt::PointingHandCursor);
+    connect(import, &QAbstractButton::clicked, this, &GamePage::importRequested);
+    QHBoxLayout* minecraftLabel = new QHBoxLayout();
+    minecraftLabel->setSpacing(0);
+    minecraftLabel->addWidget(WidgetUtils::fieldLabel(QStringLiteral("Minecraft Path")));
+    minecraftLabel->addStretch();
+    minecraftLabel->addWidget(import, 0, Qt::AlignTop);
+    QVBoxLayout* minecraftContainer = new QVBoxLayout();
+    minecraftContainer->setSpacing(0);
+    minecraftContainer->addLayout(minecraftLabel);
+    minecraftContainer->addWidget(minecraftPathChooser);
 
 #ifdef ATW_TEST_PORTABLE
     javaProfile = new QComboBox();
@@ -168,16 +181,6 @@ GamePage::GamePage(Config& config, QWidget *parent) : ConfigurationPage(config, 
     // The switch shows what is, once the question was answered.
     connect(masterPassword, &QAbstractButton::clicked, this, &GamePage::passwordRequested);
 
-    QHBoxLayout* importLayout = new QHBoxLayout();
-    importLayout->setSpacing(0);
-    importLayout->addWidget(WidgetUtils::rowLabel(QStringLiteral("Import from Minecraft or Lunar"), 25));
-    QPushButton* import = new QPushButton(QStringLiteral("Import"));
-    import->setAccessibleName(QStringLiteral("Import from Minecraft or Lunar"));
-    import->setCursor(Qt::PointingHandCursor);
-    importLayout->addStretch();
-    importLayout->addWidget(import, 0, Qt::AlignVCenter);
-    connect(import, &QAbstractButton::clicked, this, &GamePage::importRequested);
-
     mainLayout->addLayout(memorySliderContainer);
     mainLayout->addLayout(minecraftContainer);
     mainLayout->addLayout(jreContainer);
@@ -191,7 +194,6 @@ GamePage::GamePage(Config& config, QWidget *parent) : ConfigurationPage(config, 
     mainLayout->addLayout(soundLayout);
     mainLayout->addLayout(toggleLayout);
     mainLayout->addLayout(passwordLayout);
-    mainLayout->addLayout(importLayout);
 
     setLayout(mainLayout);
 }

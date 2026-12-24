@@ -30,6 +30,11 @@ constexpr qint64 kLargest = 32 * 1024 * 1024;       // of a settings file
 // What Lunar keeps beside its profiles that is the player's. Its files with sign-ins are in the same folder, so everything is named.
 const char* const kLunarFiles[] = {"waypoints.json", "pinned_manager.json", "favorite_colors.json", "statistics.json"};
 const char* const kProfileFiles[] = {"mods.json", "general.json", "controls.json", "performance.json", "staff_mods.json", "sound_settings.txt", "profanity_filter.txt"};
+// Only current builds have these: one file for each mod, beside mods.json with all of them.
+const char* const kNewerFiles[] = {"cosmetics.json", "cosmetic-controls.json"};
+const char* const kNewerFolders[] = {"mods", "killsounds"};
+// The settings format of 1.8.9's build. Lunar brings an older one up to date by itself, and never goes back.
+constexpr int kClassicFormat = 7;
 
 QByteArray read(const QString& path) {
     QFile file(path);
@@ -86,10 +91,62 @@ const FoundGames::Game& gameFor(const FoundGames::Found& found, const QString& v
     return last;
 }
 
-void takeLunar(const FoundGames::Found& found, const QString& target, Writer& writer, Result& result) {
+int formatOf(const QString& settings) {
+    return read(settings + QStringLiteral("/version")).trimmed().toInt();
+}
+
+// Everything of a profile, in the format of the build that is going to read it.
+void takeProfile(const QString& from, const QString& to, bool classic, bool convert, const QJsonValue& borderless, Writer& writer) {
+    for (const char* name : kProfileFiles) {
+        const QString file = '/' + QLatin1String(name);
+        QByteArray bytes = read(from + file);
+        if (bytes.isEmpty())
+            continue;
+        if (!qstrcmp(name, "performance.json")) {
+            // The launcher decides about this one: it hides the hotbar in some versions (modernlaunch.cpp).
+            QJsonObject values = QJsonDocument::fromJson(bytes).object();
+            if (values.contains(QStringLiteral("hudCaching"))) {
+                values.remove(QStringLiteral("hudCaching"));
+                bytes = QJsonDocument(values).toJson(QJsonDocument::Compact);
+            }
+        }
+        if (convert && file.endsWith(QLatin1String(".json")))
+            bytes = forClassicLunar(bytes, read(to + file));
+        if (!qstrcmp(name, "general.json") && classic) {
+            // ATW opens 1.8.9 over the whole screen without changing its mode; without this, "fullscreen" in the options would.
+            QJsonObject values = QJsonDocument::fromJson(bytes).object();
+            values[QStringLiteral("borderlessFullscreen")] = borderless;
+            bytes = QJsonDocument(values).toJson(QJsonDocument::Compact);
+        }
+        writer.write(to + file, bytes);
+    }
+    if (classic)
+        return;
+    for (const char* name : kNewerFiles) {
+        const QByteArray bytes = read(from + '/' + QLatin1String(name));
+        if (!bytes.isEmpty())
+            writer.write(to + '/' + QLatin1String(name), bytes);
+    }
+    for (const char* name : kNewerFolders) {
+        const QString source = from + '/' + QLatin1String(name), target = to + '/' + QLatin1String(name);
+        QStringList files;
+        for (const QFileInfo& file : QDir(source).entryInfoList(QDir::Files | QDir::Hidden | QDir::NoSymLinks))
+            files << file.fileName();
+        // Lunar takes these for newer than mods.json, so none of another profile may stay.
+        for (const QFileInfo& file : QDir(target).entryInfoList(QDir::Files | QDir::Hidden))
+            if (!files.contains(file.fileName()))
+                writer.remove(file.filePath());
+        for (const QString& file : files)
+            writer.write(target + '/' + file, read(source + '/' + file));
+    }
+}
+
+void takeLunar(const FoundGames::Found& found, const QString& target, bool classic, Writer& writer, Result& result) {
     const QString from = found.lunarSettings;
     const QJsonArray theirs = QJsonDocument::fromJson(read(from + QStringLiteral("/profile_manager.json"))).array();
     const QString managerPath = target + QStringLiteral("/profile_manager.json");
+    const bool convert = classic && formatOf(from) > kClassicFormat;
+    const QJsonValue borderless = QJsonDocument::fromJson(read(target + QStringLiteral("/Default/general.json"))).object()[QStringLiteral("borderlessFullscreen")].toBool(true);
     QJsonArray all;
     QStringList names;
     for (const QString& profile : found.lunarProfiles) {
@@ -104,11 +161,7 @@ void takeLunar(const FoundGames::Found& found, const QString& target, Writer& wr
     const QString own = QStringLiteral("ATW");
     if (names.contains(QStringLiteral("Default")) && !names.contains(own) && !QFileInfo::exists(target + '/' + own)
             && QFileInfo::exists(target + QStringLiteral("/Default/mods.json"))) {
-        for (const char* name : kProfileFiles) {
-            const QByteArray bytes = read(target + QStringLiteral("/Default/") + QLatin1String(name));
-            if (!bytes.isEmpty())
-                writer.write(target + '/' + own + '/' + QLatin1String(name), bytes);
-        }
+        takeProfile(target + QStringLiteral("/Default"), target + '/' + own, classic, false, borderless, writer);
         all << QJsonObject{{"name", own}, {"displayName", own}, {"default", false}, {"active", false}, {"iconName", "crossed-swords"}, {"server", ""}};
         names << own;
     }
@@ -129,35 +182,49 @@ void takeLunar(const FoundGames::Found& found, const QString& target, Writer& wr
     }
 
     for (const QString& profile : found.lunarProfiles)
-        for (const char* name : kProfileFiles) {
-            const QString file = '/' + profile + '/' + QLatin1String(name);
-            QByteArray bytes = read(from + file);
-            if (bytes.isEmpty())
-                continue;
-            if (!qstrcmp(name, "performance.json")) {
-                // The launcher decides about this one: it hides the hotbar in some versions (modernlaunch.cpp).
-                QJsonObject values = QJsonDocument::fromJson(bytes).object();
-                if (values.contains(QStringLiteral("hudCaching"))) {
-                    values.remove(QStringLiteral("hudCaching"));
-                    bytes = QJsonDocument(values).toJson(QJsonDocument::Compact);
-                }
-            }
-            writer.write(target + file, bytes);
-        }
+        takeProfile(from + '/' + profile, target + '/' + profile, classic, convert, borderless, writer);
     for (const char* name : kLunarFiles) {
         const QByteArray bytes = read(from + '/' + QLatin1String(name));
-        if (!bytes.isEmpty())
+        if (!bytes.isEmpty() && !convert)
             writer.write(target + '/' + QLatin1String(name), bytes);
     }
     writer.write(managerPath, QJsonDocument(all).toJson(QJsonDocument::Compact));
+    // The format the files have now, so that Lunar brings the right ones up to date.
+    if (!classic && formatOf(from) > 0) {
+        writer.write(target + QStringLiteral("/version"), read(from + QStringLiteral("/version")));
+        const QByteArray hash = read(from + QStringLiteral("/migrator-hash"));
+        if (hash.isEmpty())
+            writer.remove(target + QStringLiteral("/migrator-hash"));
+        else
+            writer.write(target + QStringLiteral("/migrator-hash"), hash);
+    }
     result.profiles = int(found.lunarProfiles.size());
+}
+
+// The same value as the older build writes it: it has sliders in quotes.
+QJsonValue older(const QJsonValue& value, const QJsonValue& there, bool option) {
+    if (value.isObject()) {
+        QJsonObject result;
+        const QJsonObject from = value.toObject(), known = there.toObject();
+        for (auto each = from.begin(); each != from.end(); ++each) {
+            const bool inside = option || each.key() == QLatin1String("options");
+            // Colors are numbers in both.
+            result[each.key()] = each.key() == QLatin1String("value") ? each.value() : older(each.value(), known[each.key()], inside);
+        }
+        return result;
+    }
+    if (value.isDouble() && (there.isString() || (option && there.isUndefined())))
+        return QString::number(value.toDouble(), 'g', 6);
+    return value;
 }
 
 QStringList watched(const Places& places) {
     QStringList files;
     for (const Target& target : places.targets)
         files << target.folder + QStringLiteral("/options.txt") << target.folder + QStringLiteral("/servers.dat");
-    for (const QString& settings : places.lunarSettings) {
+    for (const QString& settings : {places.classicLunar, places.newerLunar}) {
+        if (settings.isEmpty())
+            continue;
         files << settings + QStringLiteral("/profile_manager.json");
         QDirIterator it(settings, QDir::Dirs | QDir::NoDotAndDotDot);
         while (it.hasNext())
@@ -189,9 +256,9 @@ Import::Places Import::places(const Config& config) {
     Places places;
     for (const GameVersions::Version& version : GameVersions::all())
         places.targets.append({version.id, GameVersions::gameDirectory(config, version), version.packFormat});
-    places.lunarSettings << FS::combinePaths(FS::getLunarDirectory(), QStringLiteral("settings/game"));
+    places.classicLunar = FS::combinePaths(FS::getLunarDirectory(), QStringLiteral("settings/game"));
     if (GameVersions::all().size() > 1)
-        places.lunarSettings << FS::combinePaths(GameVersions::lunarDirectory(), QStringLiteral("settings/game"));
+        places.newerLunar = FS::combinePaths(GameVersions::lunarDirectory(), QStringLiteral("settings/game"));
     places.replaced = FS::combinePaths(FS::getPackageRoot(), QStringLiteral("data/replaced"));
     return places;
 }
@@ -222,12 +289,24 @@ void Import::remember(const Places& places) {
     }
 }
 
+QByteArray Import::forClassicLunar(const QByteArray& newer, const QByteArray& there) {
+    const QJsonObject from = QJsonDocument::fromJson(newer).object();
+    if (from.isEmpty())
+        return newer;
+    QJsonObject result = older(from, QJsonDocument::fromJson(there).object(), false).toObject();
+    result.remove(QStringLiteral("coreVersion"));
+    result[QStringLiteral("version")] = kClassicFormat;
+    return QJsonDocument(result).toJson(QJsonDocument::Compact);
+}
+
 Import::Result Import::take(const FoundGames::Found& found, const Choice& choice, const Places& places) {
     Result result;
     Writer writer(places.replaced);
-    if (choice.lunar && !found.lunarProfiles.isEmpty())
-        for (const QString& settings : places.lunarSettings)
-            takeLunar(found, settings, writer, result);
+    if (choice.lunar && !found.lunarProfiles.isEmpty()) {
+        takeLunar(found, places.classicLunar, true, writer, result);
+        if (!places.newerLunar.isEmpty())
+            takeLunar(found, places.newerLunar, false, writer, result);
+    }
 
     QVector<Nbt::Server> servers;
     auto addServers = [&servers](const QByteArray& file) {

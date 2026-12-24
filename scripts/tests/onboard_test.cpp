@@ -206,11 +206,13 @@ static void lunar(const QString& home, bool bothFiles = true) {
     for (const QString& name : {"Default", "Bed games"}) {
         put(settings + '/' + name + "/mods.json", "{\"theirs\":\"" + name.toUtf8() + "\"}");
         put(settings + '/' + name + "/performance.json", "{\"hudCaching\":true,\"entities\":\"x\"}");
+        put(settings + '/' + name + "/general.json", "{\"borderlessFullscreen\":false}");
         put(settings + '/' + name + "/holiday.zip", "not a setting");
     }
     put(settings + "/Empty folder/readme.txt", "x");
     put(settings + "/profile_manager.json", "[{\"name\":\"Default\",\"displayName\":\"Default\",\"default\":true,\"active\":false},{\"name\":\"Bed games\",\"displayName\":\"Bed\",\"default\":false,\"active\":true,\"iconName\":\"bed\"}]");
     put(settings + "/waypoints.json", "{\"waypoints\":1}");
+    put(settings + "/version", "7");
     put(settings + "/accounts.json", "never read");
 }
 
@@ -274,7 +276,8 @@ static void take(const QString& scratch) {
     qputenv("ATW_TEST_HOME", home.toUtf8());
     Import::Places places;
     places.targets = {{"26.4.1", ours + "/games/26.4.1", 104}, {"1.21.11", ours + "/games/1.21.11", 75}, {"1.21.4", ours + "/games/1.21.4", 46}, {"1.8.9", ours + "/games/1.8.9", 1}};
-    places.lunarSettings = QStringList{ours + "/classic/settings/game", ours + "/newer/settings/game"};
+    places.classicLunar = ours + "/classic/settings/game";
+    places.newerLunar = ours + "/newer/settings/game";
     places.replaced = ours + "/replaced";
     put(ours + "/games/1.8.9/options.txt", kOurs);
     put(ours + "/games/1.8.9/optionsLC.txt", "{\"key_key.sprint\":\"29\",\"key_Freelook\":\"56\"}");
@@ -307,7 +310,7 @@ static void take(const QString& scratch) {
     CHECK(addresses == QStringList({"play.example.org", "practice.example.org", "build.example.org", "atw.example.org"}));
     CHECK(Nbt::servers(get(ours + "/games/26.4.1/servers.dat")).size() == 3);
 
-    const QString one = places.lunarSettings[0], two = places.lunarSettings[1];
+    const QString one = places.classicLunar, two = places.newerLunar;
     CHECK(get(one + "/Default/mods.json").contains("theirs") && get(one + "/ATW/mods.json") == "{\"ours\":1}" && get(two + "/Bed games/mods.json").contains("Bed games") && !QFileInfo::exists(two + "/ATW"));
     CHECK(get(two + "/Default/performance.json") == "{\"entities\":\"x\"}" && get(two + "/waypoints.json") == "{\"waypoints\":1}");
     QStringList names;
@@ -325,6 +328,22 @@ static void take(const QString& scratch) {
     for (const QString& path : picture(places.replaced).keys())
         kept += get(path) == kOurs || get(path) == "{\"ours\":1}";
     CHECK(kept == 2);
+
+    // How the window of 1.8.9 opens is ATW's.
+    CHECK(get(one + "/Bed games/general.json") == "{\"borderlessFullscreen\":true}" && get(two + "/Bed games/general.json") == "{\"borderlessFullscreen\":false}");
+    CHECK(get(two + "/version") == "7" && !QFileInfo::exists(one + "/version"));
+
+    // A current Lunar writes another format: 1.8.9 gets it as its older build does, the others get it as it is.
+    const QString settings = home + "/.lunarclient/settings/game";
+    put(settings + "/version", "44");
+    put(settings + "/migrator-hash", "123");
+    put(settings + "/Default/mods.json", "{\"version\":44,\"coreVersion\":4,\"FPS\":{\"x\":3.5,\"enabled\":true,\"options\":{\"scale\":1.25,\"textColor\":{\"value\":-5}}}}");
+    put(settings + "/Default/mods/FPS.json", "{\"version\":44}");
+    put(two + "/Default/mods/OLD.json", "{}");
+    Import::take(FoundGames::search(), Import::Choice(), places);
+    CHECK(get(one + "/Default/mods.json") == "{\"FPS\":{\"enabled\":true,\"options\":{\"scale\":\"1.25\",\"textColor\":{\"value\":-5}},\"x\":3.5},\"version\":7}" && !QFileInfo::exists(one + "/Default/mods"));
+    CHECK(get(two + "/Default/mods/FPS.json") == "{\"version\":44}" && !QFileInfo::exists(two + "/Default/mods/OLD.json") && get(two + "/version") == "44" && get(two + "/migrator-hash") == "123");
+    CHECK(get(one + "/ATW/mods.json") == "{\"ours\":1}");
 
     // Later: a change of the player's is noticed.
     CHECK(!Import::changed(places));
