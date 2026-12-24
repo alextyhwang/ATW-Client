@@ -8,15 +8,13 @@ param(
     [switch]$IncludeMusic,
     # Complete ATW package with music, default Weave mods and the ATW pack.
     [switch]$Full,
-    # Ship config/account.dat so a fresh download unlocks with the master password.
-    # Only a version 2 (master-password) file is accepted; it holds no readable token.
-    [switch]$IncludeEncryptedAccount,
     # LZX-compress the extracted runtime on NTFS. ZIP files store plain file contents.
     [switch]$CompactRuntime
 )
 # Builds a slim, account-free Minecraft 1.8.9 package from the build's private home.
 # Only 1.8.9 files, configs, settings, Weave mods and enabled resource packs are copied.
-# Worlds, screenshots, replays, logs, caches and every login token are left out.
+# Worlds, screenshots, replays, logs, caches, every login token and everything else about the person who played in
+# the build are left out (clean_package.py). Everybody signs in with their own account.
 $ErrorActionPreference = 'Stop'
 $BuildDir = [IO.Path]::GetFullPath($BuildDir)
 $OutputDir = [IO.Path]::GetFullPath($OutputDir)
@@ -45,7 +43,7 @@ $targetMinecraft = Join-Path $targetHome 'AppData/Roaming/.minecraft'
 $targetGame = Join-Path $OutputDir $gameRelative
 
 # Files that hold Microsoft/Lunar/Mojang login tokens. Never package them.
-$secretFiles = @('accounts.json', 'launcher_lc_msa.json', 'launcher_accounts.json', 'unlock.dat', '*.bak')
+$secretFiles = @('accounts.json', 'launcher_lc_msa.json', 'launcher_accounts.json', 'account.dat', 'unlock.dat', '*.bak')
 
 function Set-Setting([string]$Name, $Value) {
     $settings | Add-Member -NotePropertyName $Name -NotePropertyValue $Value -Force
@@ -177,14 +175,12 @@ Copy-Optional (Join-Path $sourceLunar 'profiles/lunar/1.8') (Join-Path $targetLu
 
 Write-Host 'Copying Minecraft 1.8.9 game settings, mods and enabled resource packs'
 New-Item -ItemType Directory -Path $targetGame -Force | Out-Null
-foreach ($name in @('options.txt', 'optionsLC.txt', 'optionsof.txt', 'optionsshaders.txt', 'servers.dat')) {
+# No server list: it would be that of the person who built the package.
+foreach ($name in @('options.txt', 'optionsLC.txt', 'optionsof.txt', 'optionsshaders.txt')) {
     Copy-Optional (Join-Path $sourceGame $name) (Join-Path $targetGame $name)
 }
 # The game folder's versions/1.8.9 copy of the vanilla jar is never read; Lunar uses
 # .minecraft/versions/1.8.9 and Weave uses runtime/weave/vanilla-1.8.9.jar.
-foreach ($dir in @('config', 'keystrokes', 'mods')) {
-    Copy-Optional (Join-Path $sourceGame $dir) (Join-Path $targetGame $dir)
-}
 # Minecraft 1.8 writes options.txt in the Windows ANSI code page (section signs are 0xA7).
 $packLine = [IO.File]::ReadAllLines((Join-Path $sourceGame 'options.txt'), [Text.Encoding]::GetEncoding(1252)) |
     Where-Object { $_ -like 'resourcePacks:*' } | Select-Object -First 1
@@ -278,16 +274,8 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'verify_portable_bundle.ps1') -D
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'compact_portable_runtime.ps1') -Destination $OutputDir
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'diagnose_server_reachability.ps1') -Destination $OutputDir
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'portable/Start ATW.cmd') -Destination $OutputDir
-if ($IncludeEncryptedAccount) {
-    $accountSource = Join-Path $BuildDir 'config/account.dat'
-    if (!(Test-Path -LiteralPath $accountSource -PathType Leaf)) { throw "No saved sign-in to include: $accountSource" }
-    $account = Get-Content -LiteralPath $accountSource -Raw | ConvertFrom-Json
-    if ($account.version -ne 2 -or !$account.tag -or !$account.salt) {
-        throw 'config/account.dat is not master-password protected. Start ATW once and set the master password first.'
-    }
-    Copy-Item -LiteralPath $accountSource -Destination (Join-Path $OutputDir 'config/account.dat')
-    Write-Host "Included the master-password sign-in for $($account.name)."
-}
+& python (Join-Path $PSScriptRoot 'clean_package.py') $OutputDir
+if ($LASTEXITCODE -ne 0) { throw 'The package still has personal files.' }
 if ($CompactRuntime) {
     & (Join-Path $PSScriptRoot 'compact_portable_runtime.ps1') -BundleDir $OutputDir
 }

@@ -41,8 +41,8 @@
 #endif
 
 namespace {
-const int legacyFileVersion = 1;   // DPAPI blob or Mac Keychain reference
-const int passwordFileVersion = 2; // master-password encryption
+const int systemFileVersion = 1;   // sealed by the system: DPAPI, a Mac Keychain reference or keyring.h
+const int passwordFileVersion = 2; // sealed with a master password, for players who want one
 const char entropy[] = "ATW Client Microsoft account v1";
 
 // Version 2 encryption, built only from Qt so Windows and Mac match:
@@ -235,7 +235,13 @@ AccountStore::LoadStatus loadFile(const QString& path, AccountStore::SavedAccoun
         if (!sameBytes(tag, authenticationTag(keys.authentication, saved.localId, salt, nonce, ciphertext)))
             return LoadStatus::WrongPassword;
         plain = applyKeystream(ciphertext, keys.encryption, nonce);
-    } else if (version == legacyFileVersion) {
+    } else if (version == systemFileVersion) {
+#if defined(Q_OS_MACOS) && defined(ATW_CONFIG_ONLY)
+        // The Keychain entry belongs to atw-launch; macOS would ask about any other program.
+        if (error)
+            *error = QStringLiteral("Start the game once, then this works for a day.");
+        return LoadStatus::Unavailable;
+#endif
         bool unavailable = false;
         plain = AccountStore::unprotect(QByteArray::fromBase64(file["secret"].toString().toLatin1()), error, &unavailable);
         if (unavailable)
@@ -275,11 +281,11 @@ bool AccountStore::savedAccountMetadata(QString* name) {
         name->clear();
     const QJsonObject file = readJsonFile(accountFilePath());
     const int version = file["version"].toInt();
-    if ((version != legacyFileVersion && version != passwordFileVersion)
+    if ((version != systemFileVersion && version != passwordFileVersion)
             || file["localId"].toString().isEmpty() || file["name"].toString().isEmpty())
         return false;
 #ifdef Q_OS_MACOS
-    if (version == legacyFileVersion) {
+    if (version == systemFileVersion) {
         const QByteArray marker = QByteArray::fromBase64(file["secret"].toString().toLatin1());
         if (marker != QByteArray(legacyKeychainMarker) && uniqueKeychainAccount(marker).isEmpty())
             return false;
@@ -291,12 +297,10 @@ bool AccountStore::savedAccountMetadata(QString* name) {
 }
 
 namespace {
+// Without a password the system seals it, for this computer and this user.
 bool saveFile(const QString& path, const AccountStore::SavedAccount& saved, const QString& password, QString* error) {
-    if (password.isEmpty() || path.isEmpty()) {
-        if (error)
-            *error = QStringLiteral("A master password is required to save the sign-in.");
+    if (path.isEmpty())
         return false;
-    }
     const MinecraftAccount& account = saved.account;
     const QJsonObject secret{
         {"uuid", account.uuid},
@@ -304,6 +308,19 @@ bool saveFile(const QString& path, const AccountStore::SavedAccount& saved, cons
         {"accessToken", account.accessToken},
         {"expiresAt", account.expiresAt.toUTC().toString(Qt::ISODate)},
         {"refreshToken", account.refreshToken}};
+    if (password.isEmpty()) {
+        QString why;
+        QByteArray plain = QJsonDocument(secret).toJson(QJsonDocument::Compact);
+        const QByteArray sealed = AccountStore::protect(plain, &why);
+        plain.fill('\0');
+        if (sealed.isEmpty()) {
+            if (error)
+                *error = why.isEmpty() ? QStringLiteral("The system could not protect the sign-in.") : why;
+            return false;
+        }
+        return writeJsonFile(path, {{"version", systemFileVersion}, {"localId", saved.localId}, {"clientId", saved.clientId}, {"name", account.name},
+                                    {"uuid", account.uuid}, {"secret", QString::fromLatin1(sealed.toBase64())}}, error);
+    }
     const QByteArray salt = randomBytes(saltBytes);
     const QByteArray nonce = randomBytes(nonceBytes);
     const PasswordKeys keys = deriveKeys(password, salt, kdfIterations);
@@ -329,23 +346,60 @@ bool saveFile(const QString& path, const AccountStore::SavedAccount& saved, cons
 }
 }
 
+namespace {
+// Replaces the file of an account. On the Mac the Keychain entry of the one before goes afterwards.
+bool replaceFile(const QString& path, const AccountStore::SavedAccount& saved, const QString& password, QString* error) {
+#ifdef Q_OS_MACOS
+    const QJsonObject before = readJsonFile(path);
+#endif
+    if (!saveFile(path, saved, password, error))
+        return false;
+#ifdef Q_OS_MACOS
+    if (before["version"].toInt() == systemFileVersion && before["localId"].toString() == saved.localId)
+        clearReferencedKeychainSecret(QByteArray::fromBase64(before["secret"].toString().toLatin1()));
+#endif
+    return true;
+}
+
+bool hasPassword(const QString& path) {
+    return readJsonFile(path)["version"].toInt() == passwordFileVersion;
+}
+}
+
 bool AccountStore::saveOther(const SavedAccount& saved, const QString& password) {
-    return saveFile(otherPath(saved.localId), saved, password, nullptr);
+    // Each account keeps the protection it has.
+    const QString path = otherPath(saved.localId);
+    if (hasPassword(path) && password.isEmpty())
+        return false;
+    return replaceFile(path, saved, hasPassword(path) ? password : QString(), nullptr);
 }
 
 bool AccountStore::save(const SavedAccount& saved, const QString& password, QString* error) {
-#ifdef Q_OS_MACOS
-    // A version 1 file may reference a Keychain item; drop it once replaced.
-    const QJsonObject previousFile = readJsonFile(accountFilePath());
-    const QByteArray previous = previousFile["version"].toInt() == legacyFileVersion && previousFile["localId"].toString() == saved.localId
-        ? QByteArray::fromBase64(previousFile["secret"].toString().toLatin1()) : QByteArray();
-#endif
-    if (!saveFile(accountFilePath(), saved, password, error))
+    // Only changePassword() takes a master password away.
+    if (password.isEmpty() && hasPassword(accountFilePath()) && readJsonFile(accountFilePath())["localId"].toString() == saved.localId) {
+        if (error)
+            *error = QStringLiteral("This sign-in is protected by a master password.");
         return false;
-#ifdef Q_OS_MACOS
-    clearReferencedKeychainSecret(previous);
-#endif
-    return writeLunarAccount(saved, error);
+    }
+    return replaceFile(accountFilePath(), saved, password, error) && writeLunarAccount(saved, error);
+}
+
+bool AccountStore::changePassword(const QString& before, const QString& after, QString* error) {
+    SavedAccount current;
+    if (loadFile(accountFilePath(), current, before, error) != LoadStatus::Ok) {
+        if (error && error->isEmpty())
+            *error = QStringLiteral("The saved sign-in could not be opened.");
+        return false;
+    }
+    if (!replaceFile(accountFilePath(), current, after, error))
+        return false;
+    // Others may have a password of their own; those stay as they are.
+    for (const QString& id : QDir(othersPath()).entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+        SavedAccount other;
+        if (loadFile(otherPath(id), other, before, nullptr) == LoadStatus::Ok)
+            replaceFile(otherPath(id), other, after, nullptr);
+    }
+    return true;
 }
 
 bool AccountStore::writeLunarAccount(const SavedAccount& saved, QString* error, bool active) {
@@ -386,7 +440,7 @@ QList<AccountStore::AccountInfo> AccountStore::accounts() {
         const QJsonObject file = readJsonFile(path);
         const QString id = file["localId"].toString(), name = file["name"].toString();
         const int version = file["version"].toInt();
-        if (id.isEmpty() || name.isEmpty() || (version != legacyFileVersion && version != passwordFileVersion))
+        if (id.isEmpty() || name.isEmpty() || (version != systemFileVersion && version != passwordFileVersion))
             return;
         // A switch that was cut short can leave the current account in both places.
         for (const AccountInfo& known : list)
@@ -450,7 +504,8 @@ bool AccountStore::add(SavedAccount& saved, const QString& password, QString* er
     // The account before is safe in its new place before its file is replaced.
     if (!replacesCurrent && !setAside(error))
         return false;
-    if (!save(saved, password, error))
+    // A new sign-in needs no old password: the account is replaced as a whole.
+    if (!replaceFile(accountFilePath(), saved, password, error) || !writeLunarAccount(saved, error))
         return false;
     dropOther(saved.localId);
     return true;
@@ -491,10 +546,17 @@ bool AccountStore::remove(const QString& localId) {
         signOut();
         return !QFile::exists(accountFilePath());
     }
+#ifdef Q_OS_MACOS
+    const QJsonObject file = readJsonFile(current ? accountFilePath() : otherPath(localId));
+    const QByteArray marker = file["version"].toInt() == systemFileVersion ? QByteArray::fromBase64(file["secret"].toString().toLatin1()) : QByteArray();
+#endif
     // The one that stays takes over first, so there is never a moment without an account.
     if (current && !makeCurrent(next))
         return false;
     dropOther(localId);
+#ifdef Q_OS_MACOS
+    clearReferencedKeychainSecret(marker);
+#endif
     for (const QString& path : FS::getAllLunarAccountsPaths()) {
         QJsonObject root = readJsonFile(path);
         QJsonObject entries = root["accounts"].toObject();
@@ -654,17 +716,20 @@ void AccountStore::forgetPassword() {
 
 void AccountStore::signOut() {
     forgetPassword();
+    auto forget = [](const QString& path) {
 #ifdef Q_OS_MACOS
-    const QJsonObject file = readJsonFile(accountFilePath());
-    const QByteArray marker = file["version"].toInt() == legacyFileVersion
-        ? QByteArray::fromBase64(file["secret"].toString().toLatin1()) : QByteArray();
-    if (QFile::remove(accountFilePath()))
-        clearReferencedKeychainSecret(marker);
+        const QJsonObject file = readJsonFile(path);
+        if (QFile::remove(path) && file["version"].toInt() == systemFileVersion)
+            clearReferencedKeychainSecret(QByteArray::fromBase64(file["secret"].toString().toLatin1()));
 #else
-    QFile::remove(accountFilePath());
+        QFile::remove(path);
 #endif
-    for (const QString& id : QDir(othersPath()).entryList(QDir::Dirs | QDir::NoDotAndDotDot))
+    };
+    forget(accountFilePath());
+    for (const QString& id : QDir(othersPath()).entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+        forget(otherPath(id));
         dropOther(id);
+    }
     QDir().rmdir(othersPath());
 
     for (const QString& path : FS::getAllLunarAccountsPaths()) {

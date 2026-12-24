@@ -157,6 +157,27 @@ GamePage::GamePage(Config& config, QWidget *parent) : ConfigurationPage(config, 
             UiSounds::play(UiSounds::Cue::On);
     });
 
+    // The system protects the sign-in. A master password is for players who want one, or share their Windows account.
+    QHBoxLayout* passwordLayout = new QHBoxLayout();
+    passwordLayout->setSpacing(0);
+    passwordLayout->addWidget(WidgetUtils::rowLabel(QStringLiteral("Master Password"), Metrics::ToggleHeight));
+    masterPassword = new PixelToggle();
+    masterPassword->setAccessibleName(QStringLiteral("Master Password"));
+    passwordLayout->addStretch();
+    passwordLayout->addWidget(masterPassword, 0, Qt::AlignVCenter);
+    // The switch shows what is, once the question was answered.
+    connect(masterPassword, &QAbstractButton::clicked, this, &GamePage::passwordRequested);
+
+    QHBoxLayout* importLayout = new QHBoxLayout();
+    importLayout->setSpacing(0);
+    importLayout->addWidget(WidgetUtils::rowLabel(QStringLiteral("Import from Minecraft or Lunar"), 25));
+    QPushButton* import = new QPushButton(QStringLiteral("Import"));
+    import->setAccessibleName(QStringLiteral("Import from Minecraft or Lunar"));
+    import->setCursor(Qt::PointingHandCursor);
+    importLayout->addStretch();
+    importLayout->addWidget(import, 0, Qt::AlignVCenter);
+    connect(import, &QAbstractButton::clicked, this, &GamePage::importRequested);
+
     mainLayout->addLayout(memorySliderContainer);
     mainLayout->addLayout(minecraftContainer);
     mainLayout->addLayout(jreContainer);
@@ -169,6 +190,8 @@ GamePage::GamePage(Config& config, QWidget *parent) : ConfigurationPage(config, 
     mainLayout->addLayout(accentLayout);
     mainLayout->addLayout(soundLayout);
     mainLayout->addLayout(toggleLayout);
+    mainLayout->addLayout(passwordLayout);
+    mainLayout->addLayout(importLayout);
 
     setLayout(mainLayout);
 }
@@ -180,6 +203,13 @@ void GamePage::showVersion() {
         field->setEnabled(classic);
         field->setToolTip(classic ? QString() : QStringLiteral("Used by Minecraft 1.8.9 only"));
     }
+}
+
+void GamePage::showProtection(bool signedIn, bool password) {
+    masterPassword->setEnabled(signedIn);
+    masterPassword->setChecked(password);
+    masterPassword->setToolTip(signedIn ? QStringLiteral("Off: only you can open the sign-in, on this computer. On: it also asks for a password.")
+                                        : QStringLiteral("Sign in first"));
 }
 
 QString GamePage::title() {

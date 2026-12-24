@@ -41,5 +41,11 @@ atw_test(versionstore SOURCES src/core/versions/versionstore.cpp src/core/versio
          ARGUMENTS res/minecraft.ico PARTS install line resume norange hash offline crash open list)
 atw_test(packs SOURCES src/core/packs/packbook.cpp src/core/packs/packbook.h src/core/packs/packreader.cpp src/core/packs/packscanner.cpp src/core/packs/packscanner.h src/core/packs/packselection.cpp
          src/core/packs/packversion.cpp src/util/processes.cpp src/util/fs.cpp ${VERSION_FILE} ${VERSIONS} ARGUMENTS ${SCRATCH})
+# What the first start finds, converts and copies. ATW_PACKAGE_MODE keeps every path of the client below the test's own folder.
+atw_test(onboard SOURCES src/core/onboard/foundgames.cpp src/core/onboard/gameoptions.cpp src/core/onboard/nbt.cpp src/core/onboard/importer.cpp src/core/onboard/importer.h
+         src/core/onboard/packshop.cpp src/core/onboard/packshop.h src/config/config.cpp src/core/packs/packbook.cpp src/core/packs/packbook.h src/core/packs/packreader.cpp
+         src/core/packs/packscanner.cpp src/core/packs/packscanner.h src/core/packs/packselection.cpp src/core/packs/packversion.cpp src/util/processes.cpp src/util/fs.cpp ${VERSION_FILE} ${VERSIONS}
+         ARGUMENTS ${SCRATCH} PARTS options find import worlds shop)
+target_compile_definitions(onboard_test PRIVATE ATW_PACKAGE_MODE)
 get_target_property(CORE atw_core INTERFACE_SOURCES)
 atw_test(shaders SOURCES ${CORE} ${ATW_AUTH_UI_SOURCES} res.qrc ${ATW_MENU_PICTURES} res/sounds.qrc ARGUMENTS ${SCRATCH})

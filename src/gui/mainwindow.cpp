@@ -260,6 +260,20 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
         showStatus(QStringLiteral("Couldn't save the color. Check that the ATW folder is writable."), true, 10000);
     });
 #ifdef ATW_CONFIG_ONLY
+    GamePage* game = static_cast<GamePage*>(pages.first());
+    auto tellProtection = [this, game]() { game->showProtection(account->isSignedIn(), AccountStore::isPasswordProtected()); };
+    connect(account, &AccountPlate::refreshed, this, tellProtection);
+    tellProtection();
+    connect(game, &GamePage::passwordRequested, this, [this, tellProtection]() {
+        account->changePassword();
+        tellProtection();
+    });
+    connect(game, &GamePage::importRequested, this, [this]() {
+        if (handoffPid)
+            return showStatus(QStringLiteral("Close the game first."));
+        apply();
+        showSetup(true);
+    });
     if (AccentSetting::saved().isEmpty())
         showSetup();
 #endif
@@ -490,9 +504,8 @@ bool MainWindow::startLauncherHandoff() {
         // Without a saved password, or with a mod gone, a window opens first; the show waits for it.
         AccountStore::SavedAccount saved;
         const AccountStore::LoadStatus status = AccountStore::load(saved);
-        showPending = status == AccountStore::LoadStatus::Ok
-            || (status == AccountStore::LoadStatus::Locked ? !AccountStore::remembersPassword(saved.localId)
-                                                           : !AccountStore::hasUsableLunarAccount())
+        showPending = (status == AccountStore::LoadStatus::Locked ? !AccountStore::remembersPassword(saved.localId)
+                       : status != AccountStore::LoadStatus::Ok && !AccountStore::hasUsableLunarAccount())
             || (version.classic() && !Atw::Core::WeaveMods::missing(Atw::Core::WeaveMods::list()).isEmpty());
     }
     if (!QProcess::startDetached(launcher.absoluteFilePath(), arguments, root, &pid) || pid <= 0) {

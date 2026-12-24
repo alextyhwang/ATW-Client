@@ -29,6 +29,7 @@ struct Choice {
 // Where a version of this client keeps its game files.
 struct Target {
     QString version, folder;
+    int packFormat = 1;
 };
 
 struct Places {

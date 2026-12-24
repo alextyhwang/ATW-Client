@@ -24,7 +24,7 @@ public:
     QString accountName() const { return signedInName; }
     // Seals the new sign-in with this password instead of asking for one.
     void useMasterPassword(const QString& password, bool remember) { masterPassword = password; rememberIt = remember; }
-    // The master password chosen for the saved sign-in (empty if offline).
+    // The master password of the saved sign-in, empty when it has none.
     QString password() const { return masterPassword; }
 
 private:
@@ -45,8 +45,11 @@ private:
     bool rememberIt = false;
 };
 
-// Signs in one more account under the master password the saved ones have, which is asked for
-// if it is not remembered. True when an account was saved.
+// Signs in one more account. If the saved ones have a master password, it gets the same one, which is asked for if it is not
+// remembered. True when an account was saved.
 bool signInAccount(const QString& clientId, QWidget* parent);
+
+// Gives the saved sign-ins a master password, which it asks for, or takes it away again. True when that was done.
+bool changeMasterPassword(QWidget* parent);
 
 #endif // ATW_AUTH_SIGNINDIALOG_H

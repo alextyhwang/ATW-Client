@@ -137,13 +137,16 @@ bool PackShop::readFile(const QByteArray& json, const QString& version, PackOffe
                 if (each.toObject()[QStringLiteral("primary")].toBool())
                     file = each.toObject();
             const QString sum = file[QStringLiteral("hashes")].toObject()[QStringLiteral("sha512")].toString();
-            offer.file = file[QStringLiteral("filename")].toString();
-            offer.url = file[QStringLiteral("url")].toString();
-            offer.sha512 = sum.toLatin1();
-            offer.size = qint64(file[QStringLiteral("size")].toDouble());
-            if (name.match(offer.file).hasMatch() && !offer.file.startsWith(QLatin1Char('.')) && trusted(offer.url) && hash.match(sum).hasMatch()
-                    && offer.size > 0 && offer.size <= kLargest)
+            PackOffer checked = offer;
+            checked.file = file[QStringLiteral("filename")].toString();
+            checked.url = file[QStringLiteral("url")].toString();
+            checked.sha512 = sum.toLatin1();
+            checked.size = qint64(file[QStringLiteral("size")].toDouble());
+            if (name.match(checked.file).hasMatch() && !checked.file.startsWith(QLatin1Char('.')) && trusted(checked.url) && hash.match(sum).hasMatch()
+                    && checked.size > 0 && checked.size <= kLargest) {
+                offer = checked;
                 return true;
+            }
         }
     return false;
 }

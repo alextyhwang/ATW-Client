@@ -76,28 +76,27 @@ void SignInDialog::start() {
 }
 
 void SignInDialog::onSucceeded(const MinecraftAccount& account) {
-    // The session is saved only under a master password: the one the other accounts have,
-    // or one the user chooses now.
-    if (masterPassword.isEmpty()) {
-        PasswordDialog passwordDialog(PasswordDialog::Mode::Create, account.name, QString(), false, this);
-        if (passwordDialog.exec() != QDialog::Accepted) {
-            AccountStore::log(QStringLiteral("Sign-in not saved: no master password was chosen."));
-            return onFailed(QStringLiteral("Signed in, but not saved: ATW needs a master password to keep the sign-in. "
-                                           "Try again and choose one."));
-        }
-        masterPassword = passwordDialog.password();
-        rememberIt = passwordDialog.remember();
-    }
-    // A failed file write must never sign out an existing account.
+    // Without a master password the system protects it. A failed file write must never sign out an existing account.
     AccountStore::SavedAccount saved{QString(), clientId, account};
     QString error;
-    if (!AccountStore::add(saved, masterPassword, &error)) {
+    bool done = AccountStore::add(saved, masterPassword, &error);
+    if (!done && masterPassword.isEmpty()) {
+        // This computer has no place for secrets, or it is locked. A password of the player's own does without.
+        AccountStore::log(QStringLiteral("The system could not protect the sign-in: ") + error);
+        PasswordDialog passwordDialog(PasswordDialog::Mode::Create, account.name, QString(), false, this);
+        if (passwordDialog.exec() == QDialog::Accepted) {
+            masterPassword = passwordDialog.password();
+            rememberIt = passwordDialog.remember();
+            done = AccountStore::add(saved, masterPassword, &error);
+        }
+    }
+    if (!done) {
         AccountStore::log(QStringLiteral("Sign-in could not be saved: ") + error);
         return onFailed(QStringLiteral("Signed in, but the account could not be saved. ") + error);
     }
     AccountStore::log(QStringLiteral("Signed in as %1.").arg(account.name));
     signedInName = account.name;
-    if (!rememberIt || !AccountStore::rememberPassword(saved.localId, masterPassword))
+    if (masterPassword.isEmpty() || !rememberIt || !AccountStore::rememberPassword(saved.localId, masterPassword))
         AccountStore::forgetPassword();
     accept();
 }
@@ -111,7 +110,7 @@ void SignInDialog::onFailed(const QString& message) {
 }
 
 bool signInAccount(const QString& clientId, QWidget* parent) {
-    // One master password for all accounts: the one that opens the current account.
+    // An account with a master password is followed by more under the same one.
     QString password;
     bool keep = false;
     AccountStore::SavedAccount saved;
@@ -137,4 +136,38 @@ bool signInAccount(const QString& clientId, QWidget* parent) {
     if (!password.isEmpty())
         dialog.useMasterPassword(password, keep);
     return dialog.exec() == QDialog::Accepted;
+}
+
+bool changeMasterPassword(QWidget* parent) {
+    AccountStore::SavedAccount saved;
+    const bool has = AccountStore::isPasswordProtected();
+    QString before, after, notice;
+    bool keep = false;
+    if (has) {
+        before = AccountStore::load(saved) == AccountStore::LoadStatus::Locked ? AccountStore::rememberedPassword(saved.localId) : QString();
+        while (AccountStore::load(saved, before) != AccountStore::LoadStatus::Ok) {
+            PasswordDialog dialog(PasswordDialog::Mode::Unlock, saved.account.name, notice, false, parent);
+            if (dialog.exec() != QDialog::Accepted || dialog.choice() != PasswordDialog::Choice::Password)
+                return false;
+            before = dialog.password();
+            notice = QStringLiteral("That password didn't unlock the saved sign-in. Try again.");
+        }
+    } else {
+        if (AccountStore::load(saved) != AccountStore::LoadStatus::Ok)
+            return false;
+        PasswordDialog dialog(PasswordDialog::Mode::Create, saved.account.name, QString(), false, parent);
+        if (dialog.exec() != QDialog::Accepted)
+            return false;
+        after = dialog.password();
+        keep = dialog.remember();
+    }
+    QString error;
+    if (!AccountStore::changePassword(before, after, &error)) {
+        AccountStore::log(QStringLiteral("The protection of the sign-in could not be changed: ") + error);
+        return false;
+    }
+    if (after.isEmpty() || !keep || !AccountStore::rememberPassword(saved.localId, after))
+        AccountStore::forgetPassword();
+    AccountStore::log(after.isEmpty() ? QStringLiteral("The sign-in is protected by the system.") : QStringLiteral("The sign-in is protected by a master password."));
+    return true;
 }

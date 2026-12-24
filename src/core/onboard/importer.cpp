@@ -188,7 +188,7 @@ QString Import::Places::versionOf(int dataVersion) const {
 Import::Places Import::places(const Config& config) {
     Places places;
     for (const GameVersions::Version& version : GameVersions::all())
-        places.targets.append({version.id, GameVersions::gameDirectory(config, version)});
+        places.targets.append({version.id, GameVersions::gameDirectory(config, version), version.packFormat});
     places.lunarSettings << FS::combinePaths(FS::getLunarDirectory(), QStringLiteral("settings/game"));
     if (GameVersions::all().size() > 1)
         places.lunarSettings << FS::combinePaths(GameVersions::lunarDirectory(), QStringLiteral("settings/game"));
@@ -259,14 +259,13 @@ Import::Result Import::take(const FoundGames::Found& found, const Choice& choice
             options = GameOptions::convert(from, read(game.folder + QStringLiteral("/optionsLC.txt")), target.version, options);
         if (choice.packs) {
             QStringList used;
-            const int format = GameVersions::find(target.version).packFormat;
             for (const QString& name : GameOptions::packs(from)) {
                 PackInfo pack;
                 pack.path = game.folder + QStringLiteral("/resourcepacks/") + name;
                 if (name.contains(QLatin1String("..")) || !PackReader::stat(pack))
                     continue;
                 PackReader::read(pack, 16);
-                if (!pack.listed || !pack.fits(format))
+                if (!pack.listed || !pack.fits(target.packFormat))
                     continue;
                 const QString installed = PackSelection::install(pack, target.folder);
                 if (!installed.isEmpty())
@@ -354,6 +353,7 @@ void Importer::start(const FoundGames::Found& found, const Import::Choice& choic
         });
         result.problems.clear();
         if (choice.worlds) {
+            QThread::currentThread()->setPriority(QThread::LowPriority);
             FoundGames::Found all = found;
             if (all.worldBytes == 0)
                 FoundGames::measure(all);
@@ -389,5 +389,5 @@ void Importer::start(const FoundGames::Found& found, const Import::Choice& choic
             emit finished(result);
         });
     });
-    thread->start(QThread::LowPriority);
+    thread->start();
 }

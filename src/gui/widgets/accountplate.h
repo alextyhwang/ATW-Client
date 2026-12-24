@@ -34,6 +34,8 @@ public:
     void promptSignInIfSignedOut();
     // Microsoft sign-in for one more account, or again for one in the list.
     void signIn();
+    // Gives the saved sign-ins a master password, or takes it away again.
+    void changePassword();
 
     QSize sizeHint() const override;
 

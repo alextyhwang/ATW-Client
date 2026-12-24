@@ -4,13 +4,14 @@
 
 #include "setupview.h"
 
+#include <QBuffer>
 #include <QCoreApplication>
 #include <QDesktopServices>
+#include <QFileInfo>
 #include <QFrame>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QImageReader>
-#include <QBuffer>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLocale>
@@ -450,8 +451,13 @@ void SetupView::buildTakeover() {
     connect(importer, &Importer::settled, this, [this](const Import::Result& result) {
         for (const QString& problem : result.problems)
             emit message(problem, true);
-        if (this->mode != Mode::ImportOnly)
+        if (this->mode != Mode::ImportOnly) {
+            // The options say now which packs are in use.
+            chosen.clear();
+            if (current == Packs)
+                fillPacks();
             return fillReady();
+        }
         if (importer->copying())
             return;
         emit message(QStringLiteral("Done. Your things are in ATW now."), false);
@@ -782,7 +788,7 @@ void SetupView::showPacks(const QString& version) {
     packCards.clear();
     const ForVersion chosenVersion(version);
     const QString folder = PackPlaces::gameFolder(gameDir(config, version));
-    if (!chosen.contains(version)) {
+    if (!chosen.contains(version) && !importer->settling()) {
         // What the options name is in use already: from the import, or ATW's own pack.
         QStringList used;
         for (const QString& name : PackSelection::read(gameDir(config, version)).packs)
@@ -812,15 +818,26 @@ void SetupView::showPacks(const QString& version) {
         return card;
     };
 
+    if (importer->settling()) {
+        header(QStringLiteral("Bringing your things over"));
+        column->addStretch();
+        packScroll->setWidget(box);
+        return;
+    }
+
     QVector<const PackCatalog::Entry*> fits;
     for (const PackCatalog::Entry& entry : own.entries())
         if (entry.pack.info.listed && PackBook::compatible(entry.pack.info) && entry.pack.place != QLatin1String("Downloads"))
             fits << &entry;
     auto keyOf = [&](const PackCatalog::Entry* entry) {
-        // The copy in the game's folder stands for the pack, whichever was found first.
-        for (const QString& path : QStringList{entry->pack.info.path} + entry->otherPaths)
-            if (path.startsWith(folder + '/', Qt::CaseInsensitive))
+        // The copy in this version's folder stands for the pack, whichever was found first. The import may have put it there.
+        for (const QString& path : QStringList{entry->pack.info.path} + entry->otherPaths) {
+            const QString here = folder + path.mid(path.lastIndexOf('/'));
+            if (path == here || chosen[version].contains(path))
                 return path;
+            if (chosen[version].contains(here) && (entry->pack.info.folder || QFileInfo(here).size() == entry->pack.info.size))
+                return here;
+        }
         return entry->pack.info.path;
     };
     std::stable_sort(fits.begin(), fits.end(), [&](const PackCatalog::Entry* a, const PackCatalog::Entry* b) {
@@ -831,7 +848,7 @@ void SetupView::showPacks(const QString& version) {
     for (const PackCatalog::Entry* entry : fits.mid(0, kOwnShown)) {
         const PackInfo& info = entry->pack.info;
         PackCard* card = add(keyOf(entry), PackText::plain(PackText::displayName(info.fileName())),
-                             (entry->pack.place == QLatin1String("ATW Client") ? QStringLiteral("In ATW") : QStringLiteral("From ") + entry->pack.place)
+                             (entry->pack.place == QLatin1String("ATW Client") || keyOf(entry).startsWith(folder + '/') ? QStringLiteral("In ATW") : QStringLiteral("From ") + entry->pack.place)
                                  + (info.folder ? QString() : QStringLiteral(", ") + VersionPanel::size(info.size)));
         QPixmap icon;
         if (icon.loadFromData(info.icon))
@@ -860,6 +877,8 @@ void SetupView::showPacks(const QString& version) {
 }
 
 void SetupView::takePacks() {
+    if (importer->settling())
+        return;
     for (const QString& version : picked) {
         if (!chosen.contains(version))
             continue;
@@ -880,8 +899,12 @@ void SetupView::takePacks() {
                 }
                 continue;
             }
+            // One that is there, but was not in use.
+            const QString there = key.mid(folder.size() + 1);
+            if (key.startsWith(folder + '/') && !choice.packs.contains(there))
+                PackBook::use(choice, there, true);
             for (const PackCatalog::Entry& entry : own.entries())
-                if (entry.pack.info.path == key || entry.otherPaths.contains(key)) {
+                if (!key.startsWith(folder + '/') && (entry.pack.info.path == key || entry.otherPaths.contains(key))) {
                     QString error;
                     PackInfo pack = entry.pack.info;
                     pack.path = key;
