@@ -691,7 +691,18 @@ public final class Patch implements Opcodes {
         return false;
     }
 
+    /** The same class has the question mark in the corner, which explains Lunar's editor: its list of buttons is empty now. */
     private static void white(ClassNode c) {
+        List<MethodInsnNode> lists = new ArrayList<>();
+        MethodNode in = null;
+        for (MethodNode m : c.methods) if (m.desc.equals("()Ljava/util/List;") && ldc(m, "help") != null) for (AbstractInsnNode i : m.instructions) if (i instanceof MethodInsnNode call && call.owner.equals("java/util/List") && call.name.equals("of")) {
+            lists.add(call);
+            in = m;
+        }
+        MethodInsnNode list = one("its question mark", lists);
+        if (!list.desc.equals("(Ljava/lang/Object;)Ljava/util/List;")) throw new Missing("one question mark");
+        in.instructions.insertBefore(list, new InsnNode(POP));
+        list.desc = "()Ljava/util/List;";
         for (MethodNode m : c.methods) for (AbstractInsnNode i : m.instructions) if (i instanceof LdcInsnNode number && number.cst instanceof Integer value) number.cst = value == TEAL ? LINE : value == SELECTED ? CHOSEN : value;
     }
 

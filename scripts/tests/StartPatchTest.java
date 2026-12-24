@@ -171,6 +171,7 @@ public final class StartPatchTest {
             Class<?> drag = loader.loadClass("com.moonsworth.lunar.client.Drag");
             Object frame = drag.getConstructor().newInstance();
             check((int) drag.getMethod("frame", boolean.class).invoke(frame, false) == 0x88FFFFFE && (int) drag.getMethod("frame", boolean.class).invoke(frame, true) == 0x26FFFFFE && (int) drag.getMethod("red").invoke(frame) == 0x80FF3333, "the colors of the editor");
+            check(((List<?>) drag.getMethod("marks").invoke(frame)).isEmpty(), "the question mark is there");
             pages(loader);
             minimap(loader);
             Class<?> catalog = loader.loadClass("com.moonsworth.lunar.client.Catalog"), rule = loader.loadClass("com.moonsworth.lunar.client.Catalog$Rule"), page = loader.loadClass("com.moonsworth.lunar.client.Page");
