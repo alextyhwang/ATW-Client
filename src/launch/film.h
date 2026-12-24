@@ -1,0 +1,103 @@
+//
+// The flight behind the loading bar: a film of rooms that lead into each other, and an ending that comes to rest on the
+// main menu's picture. Between two rooms the camera sees only a gap that looks the same every time, so from
+// any gap the film can go on to the next room or to the ending. It never repeats before all rooms were
+// seen, and FilmPace flies a little slower or faster so that it arrives when the game does.
+//
+// The graphics card decodes and draws it (Windows: Media Foundation and Direct3D 11); the pictures never pass through the
+// processor. Where that is not possible open() or failed() says so, and the launcher shows its picture in squares as before.
+// Files: branding/film/VERSION.json (where the rooms are) with VERSION-1440.av1.mp4, VERSION-1440.mp4 and so on. AV1 is about a third of
+// the size at the same look; H.264 is what every graphics card can decode. A computer needs only the one that suits it.
+// Made by research/cinematic-launch.
+//
+
+#ifndef ATW_LAUNCH_FILM_H
+#define ATW_LAUNCH_FILM_H
+
+#include <QImage>
+#include <QPoint>
+#include <QSize>
+#include <QStringList>
+#include <QVector>
+
+#include <memory>
+
+// Where the rooms of a film begin, in seconds of the film.
+struct FilmPlan {
+    double start = 0;           // the picture the launcher shows before; somewhere in the first room
+    QVector<double> rooms;      // each starts in a gap
+    double ending = 0, end = 0;
+    QString folder, name;
+
+    bool valid() const { return !rooms.isEmpty() && ending > rooms.last() && end > ending; }
+    // Of this version of the game, or an empty one.
+    static FilmPlan of(const QString& gameVersion);
+    // The files there are, the best for a window of this height first: the smallest size that fills it, then lower ones.
+    // Of the same size AV1 comes before H.264.
+    QStringList files(int height) const;
+    // The picture the film starts from, for the launcher.
+    QString cover() const;
+};
+
+// How fast to fly and where to go at the next gap. Knows nothing of files or cards.
+class FilmPace {
+public:
+    explicit FilmPace(const FilmPlan& plan);
+
+    // The game needs about this many seconds more.
+    void expect(double seconds) { left = seconds; }
+    // The game is ready: arrive soon.
+    void hurry() { hurried = true; }
+    // Moves on by dt seconds of real time.
+    void step(double dt);
+
+    double at() const { return place; }             // seconds in the film
+    double speed() const { return rate; }
+    bool inEnding() const { return room < 0; }
+    bool arrived() const { return inEnding() && place >= plan.end - 1e-6; }
+    // Even flying fast it would keep the player waiting: fade to the last picture instead.
+    bool tooFar() const;
+    // Counts the jumps, so that a player knows when to change over; from is where the film was left.
+    int jumps() const { return jumped; }
+
+private:
+    double roomEnd() const;
+    double rest(int more) const;    // seconds of film to the end with so many rooms after this one
+
+    FilmPlan plan;
+    double place, rate = 0, left = 20;
+    int room = 0;                   // -1 in the ending
+    int jumped = 0;
+    bool hurried = false;
+};
+
+class Film {
+public:
+    Film();
+    ~Film();
+    // A window inside parent (a native handle) at this place in real pixels, hidden until show(). Decoding starts at once in another
+    // thread. last is the main menu's picture. False when this system cannot do it.
+    bool open(const FilmPlan& plan, quintptr parent, const QRect& place, const QImage& last);
+    // The first pictures are there and came fast enough.
+    bool ready() const;
+    // No decoder on the graphics card, or it is too slow. Then close it.
+    bool failed() const;
+    // From now on it is seen and moves, gently at first.
+    void show();
+    // What lies on it, such as the title or the bar: up to kLayers premultiplied pictures at these places in the window.
+    static constexpr int kLayers = 3;
+    void overlay(int layer, const QImage& image, const QPoint& at);
+    void expect(double seconds);
+    void hurry();
+    // At rest on the last picture.
+    bool arrived() const;
+    void close();
+    // For the log: size, decoder and how many pictures came late.
+    QString report() const;
+
+private:
+    struct Player;
+    std::unique_ptr<Player> player;
+};
+
+#endif // ATW_LAUNCH_FILM_H

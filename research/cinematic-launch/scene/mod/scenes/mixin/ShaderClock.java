@@ -10,6 +10,6 @@ import scenes.Scenes;
 abstract class ShaderClock {
     @ModifyVariable(method = "beginFrame", at = @At("HEAD"), argsOnly = true)
     private long time(long real) {
-        return Scenes.clock > 0 ? Scenes.clock : real;
+        return Scenes.time(real);
     }
 }

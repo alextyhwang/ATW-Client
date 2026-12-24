@@ -173,6 +173,8 @@ set(ATW_CORE_SOURCES
         src/launch/closefade.h
         src/launch/launchshow.cpp
         src/launch/launchshow.h
+        src/launch/film.cpp
+        src/launch/film.h
         src/util/uisounds.cpp
         src/util/uisounds.h
         src/config/config.cpp
@@ -332,7 +334,8 @@ target_sources(atw_core INTERFACE ${ATW_CORE_SOURCES} ${VERSION_FILE})
 target_include_directories(atw_core INTERFACE src ${CMAKE_BINARY_DIR})
 if(WIN32)
     # DPAPI (CryptProtectData) encrypts the saved Microsoft sign-in.
-    target_link_libraries(atw_core INTERFACE crypt32 winmm userenv)
+    target_link_libraries(atw_core INTERFACE crypt32 winmm userenv ole32)
+    target_sources(atw_core INTERFACE src/launch/film_win.cpp)
 elseif(APPLE)
     # The sign-in's key, the game's window from outside, sounds.
     target_link_libraries(atw_core INTERFACE "-framework Security" "-framework AppKit" "-framework AudioToolbox")
@@ -351,7 +354,9 @@ add_executable(atw-launch WIN32 MACOSX_BUNDLE src/apps/launch_main.cpp
         src/launch/crashhelp.cpp src/launch/crashhelp.h src/gui/widgets/crashdialog.cpp src/gui/widgets/crashdialog.h
         src/auth/accountgate.cpp src/auth/accountgate.h
         src/auth/othersessions.cpp src/auth/othersessions.h
-        src/auth/onlinereadiness.cpp src/auth/onlinereadiness.h ${ATW_AUTH_UI_SOURCES} res.qrc ${ATW_MENU_PICTURES} res/sounds.qrc)
+        src/auth/onlinereadiness.cpp src/auth/onlinereadiness.h ${ATW_AUTH_UI_SOURCES} res.qrc ${ATW_MENU_PICTURES} res/sounds.qrc
+        # Only the game asks for pictures of packs (packservice.h), so the launcher window does not carry them.
+        src/core/packs/packpicture.cpp src/core/packs/packpicture.h res/packpicture.qrc)
 target_compile_definitions(atw-config PRIVATE ATW_CONFIG_ONLY ATW_PACKAGE_MODE)
 target_compile_definitions(atw-launch PRIVATE ATW_PACKAGE_MODE)
 

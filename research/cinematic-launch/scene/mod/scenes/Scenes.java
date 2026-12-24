@@ -39,7 +39,13 @@ public final class Scenes implements ClientModInitializer {
     private static Process encoder;
     private static int filmed, still, stills;
     public static long clock;
-    private static long clockStep;
+    private static long clockStep, behind;
+
+    /** The shaders' clock. It never jumps, or Complementary turns black for good: after a film it goes on from the film's end. */
+    public static long time(long real) {
+        return clock > 0 ? clock : real - behind;
+    }
+
 
     @Override
     public void onInitializeClient() {
@@ -124,7 +130,7 @@ public final class Scenes implements ClientModInitializer {
                 }
                 stills = Integer.parseInt(w[3]);
                 clockStep = 1_000_000_000L / Integer.parseInt(w[2]);
-                clock = System.nanoTime();
+                clock = time(System.nanoTime());
                 List<String> command = new ArrayList<>(List.of("ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", width + "x" + height, "-r", w[2], "-i", "-"));
                 for (int i = 4; i < w.length; i++) command.add(w[i]);
                 command.add(w[1]);
@@ -203,11 +209,13 @@ public final class Scenes implements ClientModInitializer {
                     out.close();
                     say("film " + filmed + " encoder " + encoder.waitFor());
                     film = null;
+                    behind = System.nanoTime() - clock;
                     clock = 0;
                 }
             } catch (Exception e) {
                 say("ERROR film " + e);
                 film = null;
+                behind = System.nanoTime() - clock;
                 clock = 0;
             }
             busy = false;

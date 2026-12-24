@@ -1,0 +1,5 @@
+<RCC>
+    <qresource prefix="/">
+        <file alias="res/packpicture.bin">packpicture.bin</file>
+    </qresource>
+</RCC>

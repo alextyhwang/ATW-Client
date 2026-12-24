@@ -489,7 +489,7 @@ void VersionPanel::refresh() {
         look.ready &= !look.loading;
         tiles[i]->setLook(look);
         if (look.ready || look.loading)
-            showScene(tiles[i], Scenes::file(shows, Scenes::Kind::Home));
+            showScene(tiles[i], Scenes::file(shows, Scenes::Kind::Cover));
         if (i > 0)
             tiles[i]->setName(GameVersions::updateName(best(groups[i])));
         tiles[i]->setChecked(groups[i].id == GameVersions::groupOf(current));

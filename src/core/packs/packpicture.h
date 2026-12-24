@@ -16,6 +16,8 @@ namespace PackPicture {
 // packs: zips or folders, the strongest first. games: client.jar files for what they leave out, the best first.
 // Can run in any thread. Null when the recipe is missing.
 QImage make(const QStringList& packs, const QStringList& games);
+// The client.jar files in this package. Packs from before 1.13 look for the rest in 1.8.9 first.
+QStringList games(const QString& version, bool old);
 // Width and height of every picture.
 QSize size();
 }

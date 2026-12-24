@@ -271,10 +271,17 @@ LaunchShow::LaunchShow(const QRect& wanted, const Origin& start, const QString& 
     if (!has(seconds))
         usual = longStart ? 150 : 20;
 
+    whole = std::max(usual + 1.5, number("whole-" + gameVersion.toLatin1()));
+    if (!has("whole-" + gameVersion.toLatin1()))
+        whole = usual * 1.35;
+    if (!calm && !layered)
+        route = FilmPlan::of(gameVersion);
+
     const QSize size = game.size();
     const float titleWidth = 400 * s, scale = s;
+    const QString begin_ = route.valid() ? route.cover() : QString();
     AtwTheme::accent();
-    pending = std::async(std::launch::async, [gameVersion, size, titleWidth, scale]() { return paintArt(gameVersion, size, titleWidth, scale); });
+    pending = std::async(std::launch::async, [gameVersion, begin_, size, titleWidth, scale]() { return paintArt(gameVersion, begin_, size, titleWidth, scale); });
     plan();
 #ifdef Q_OS_WIN
     // Qt would add the program's own name to the title.
@@ -316,7 +323,7 @@ QVector<LaunchShow::Block> LaunchShow::title(float centerX, float top, float wid
     return lay("ATW CLIENT", std::round(centerX - across / 2), std::round(top), cell, gap, kWord * gap);
 }
 
-LaunchShow::Art LaunchShow::paintArt(const QString& gameVersion, QSize size, float titleWidth, float s) {
+LaunchShow::Art LaunchShow::paintArt(const QString& gameVersion, const QString& start, QSize size, float titleWidth, float s) {
     auto cover = [size](const QString& path) {
         QImage image = QImage(path).convertToFormat(QImage::Format_RGB32);
         if (image.isNull()) {
@@ -331,7 +338,7 @@ LaunchShow::Art LaunchShow::paintArt(const QString& gameVersion, QSize size, flo
     };
     Art art;
     art.home = cover(Scenes::file(gameVersion, Scenes::Kind::Home));
-    art.loading = cover(Scenes::file(gameVersion, Scenes::Kind::Loading));
+    art.loading = cover(start.isEmpty() ? Scenes::file(gameVersion, Scenes::Kind::Loading) : start);
 
     // The finished title with its soft shadow, as Wordmark.java bakes it.
     const float width = std::round(titleWidth);
@@ -446,6 +453,8 @@ void LaunchShow::cut() {
 void LaunchShow::leave() {
     if (leaving.isValid())
         return;
+    if (flying && !landed)
+        land();
     leaving.start();
     UiSounds::endLoading();
 #ifdef Q_OS_WIN
@@ -516,9 +525,12 @@ void LaunchShow::step() {
     if (taken) {
         // Once the game counts, move smoothly towards its number.
         progress += (told - progress) * (1 - std::exp(-passed / (ready ? 70. : 140.)));
-        if (ready && progress > .996 && !leaving.isValid()) {
+        if (ready && progress > .996 && !leaving.isValid() && (!flying || film.arrived())) {
             progress = 1;
             put(seconds, QByteArray::number(startSeconds, 'f', 1));
+            put("whole-" + gameVersion.toLatin1(), QByteArray::number(wholeSeconds, 'f', 1));
+            if (flies())
+                world = art.home;
             update();
             leave();
             return;
@@ -532,18 +544,31 @@ void LaunchShow::step() {
             put("progress", QByteArray::number(progress, 'f', 4));
         }
     }
-    sing();
-    if (t < 1700) {
+    if (flies()) {
+        fly(t);
+    } else {
+        if (tried && !landed) {     // today's squares instead, also when it ends in the middle
+            landed = true;
+            flying = false;
+            qInfo("%s", qPrintable(film.report()));
+            film.close();
+            update();
+        }
+        sing();
+    }
+    if (t < 1700 && !flying) {
         update();
         return;
     }
     if (timer->interval() < 16)
         timer->start(16);
+    if (flying)
+        return;
     if (progress - shownProgress < .0005 && !moved)
         return;
     QRegion dirty;
     for (const Tile& tile : tiles)
-        if (!tile.done && progress > tile.start)
+        if (!flies() && !tile.done && progress > tile.start)
             dirty += tile.rect.translated(game.topLeft());
     const float left = game.x() + game.width() / 2.f - 292 * s, up = game.y() + game.height() / 2.f + (428 - 405) * s;
     dirty += QRectF(left, up, 584 * s, 80 * s).toAlignedRect();
@@ -552,6 +577,76 @@ void LaunchShow::step() {
     for (const QRect& r : dirty)
         logical += QRectF(r.x() / dpr, r.y() / dpr, r.width() / dpr, r.height() / dpr).toAlignedRect();
     update(logical);
+}
+
+// ---- The flight ----
+
+// How many seconds the game still needs, from how long it took last time and what it tells now.
+double LaunchShow::remaining(double t) const {
+    const double after = std::max(1., whole - usual);       // its own loading, once it tells how far it is
+    if (ready)
+        return 0;
+    if (!taken)
+        return std::max(after, whole - t / 1000);
+    return std::max(.4, after * (1 - told) / std::max(.05, 1 - takenAt));
+}
+
+void LaunchShow::fly(double t) {
+    if (!tried && !art.home.isNull()) {
+        tried = true;
+        film.open(route, quintptr(winId()), game, art.home);
+        return;
+    }
+    // Once the letters have landed the picture that filled the window begins to move.
+    if (!flying && t > 1330 && film.ready() && !leaving.isValid()) {
+        lay(true);
+        film.show();
+        flying = true;
+    }
+    if (!flying)
+        return;
+    if (!lastGuess.isValid() || lastGuess.elapsed() > 200) {
+        lastGuess.start();
+        film.expect(remaining(t));
+    }
+    if (ready)
+        film.hurry();
+    lay(false);
+}
+
+// Title and version do not change, so only the bar and its words are drawn again.
+void LaunchShow::lay(bool all) {
+    if (!all && (std::abs(progress - shownProgress) < .0004 || (lastLay.isValid() && lastLay.elapsed() < 30)))
+        return;
+    lastLay.start();
+    shownProgress = progress;
+    const double t = 1e6;
+    const float middle = game.x() + game.width() / 2.f, up = game.y() + game.height() / 2.f - 405 * s;
+    auto part = [&](int layer, const QRectF& where, const std::function<void(QPainter&)>& paint) {
+        const QRect area = where.toAlignedRect().intersected(game);
+        QImage image(area.size(), QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::transparent);
+        QPainter painter(&image);
+        painter.translate(-area.topLeft());
+        paint(painter);
+        painter.end();
+        film.overlay(layer, image, area.topLeft() - game.topLeft());
+    };
+    part(0, QRectF(middle - 296 * s, up + 426 * s, 592 * s, 78 * s), [&](QPainter& painter) { paintLoading(painter, t); paintBar(painter, t); });
+    if (!all)
+        return;
+    part(1, QRectF(middle - 250 * s, up + 270 * s, 500 * s, 150 * s), [&](QPainter& painter) { paintTitle(painter, 1); });
+    part(2, QRectF(game.x() + 20 * s, game.y() + game.height() - 70 * s, 360 * s, 44 * s), [&](QPainter& painter) { paintFooter(painter, t); });
+}
+
+// Back to this window's own picture, the same one after a flight that arrived.
+void LaunchShow::land() {
+    landed = true;
+    if (film.arrived())
+        world = art.home;
+    repaint();
+    qInfo("%s", qPrintable(film.report()));
+    film.close();
 }
 
 // A note for the squares that arrived since the last one, from where they are.
@@ -654,8 +749,10 @@ void LaunchShow::watch() {
         const QByteArray line = at.readAll();
         const double done = line.left(line.indexOf(' ')).toDouble();
         if (done > 0) {
-            if (!taken)
+            if (!taken) {
                 startSeconds = clock.elapsed() / 1000.;
+                takenAt = done;
+            }
             taken = true;
             told = std::max(told, done);
             const QString words = QString::fromUtf8(line.mid(line.indexOf(' ') + 1)).trimmed();
@@ -669,6 +766,7 @@ void LaunchShow::watch() {
     if (!ready && clock.elapsed() > 1700 && has("drawn")) {
         if (!taken)     // a game that drew no loading screen of its own
             startSeconds = clock.elapsed() / 1000.;
+        wholeSeconds = clock.elapsed() / 1000.;
         ready = taken = true;
         told = 1;
     }
@@ -767,7 +865,7 @@ void LaunchShow::paintEvent(QPaintEvent* event) {
 void LaunchShow::paintLauncher(QPainter& painter, double t) {
     if (t > kSceneGone)
         return;
-    const QImage& picture = art.home.isNull() ? origin.scene : art.home;
+    const QImage& picture = art.home.isNull() ? origin.scene : flies() ? art.loading : art.home;
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
     if (icon) {
         painter.fillRect(shape, QColor(0x25, 0x25, 0x26));
@@ -808,7 +906,7 @@ void LaunchShow::paintWorld(QPainter& painter, double t, const QRegion& dirty) {
     {
         QPainter baked(&world);
         for (Tile& tile : tiles)
-            if (!tile.done && progress >= tile.start + .075f) {
+            if (!flies() && !tile.done && progress >= tile.start + .075f) {
                 baked.drawImage(tile.rect.topLeft(), art.home, tile.rect);
                 tile.done = true;
             }
@@ -826,7 +924,7 @@ void LaunchShow::paintWorld(QPainter& painter, double t, const QRegion& dirty) {
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
     for (const Tile& tile : tiles) {
         const double a = clamp((progress - tile.start) / .075);
-        if (tile.done || a <= 0)
+        if (flies() || tile.done || a <= 0)
             continue;
         const double e = LaunchShow::easeOut(a), scale = calm ? 1 : mixed(.8, 1, e);
         QRectF place(0, 0, tile.rect.width() * scale, tile.rect.height() * scale);
@@ -852,6 +950,10 @@ void LaunchShow::paintLoading(QPainter& painter, double t) {
         words(painter, message, size, left, up + 433.8f * s, track);
         words(painter, percent, size, left + 580 * s - wordsWidth(percent, size), up + 433.8f * s, track);
     }
+    paintFooter(painter, t);
+}
+
+void LaunchShow::paintFooter(QPainter& painter, double t) {
     words(painter, QStringLiteral("Minecraft ") + gameVersion, 20 * s, game.x() + 32 * s, game.y() + game.height() - 57.5f * s, float(out(t, 800, 260)));
 }
 
@@ -901,10 +1003,21 @@ void LaunchShow::paintBlocks(QPainter& painter, double t) {
         });
     }
     if (landed > 0 && !art.title.isNull()) {
-        painter.setOpacity(landed);
-        painter.drawImage(QPointF(std::round(middle - std::round(400 * s) / 2) - art.margin, std::round(up + 307 * s) - art.margin), art.title);
-        painter.setOpacity(1);
+        paintTitle(painter, landed);
     }
+}
+
+void LaunchShow::paintTitle(QPainter& painter, double opacity) {
+    const float middle = game.x() + game.width() / 2.f, up = game.y() + game.height() / 2.f - 405 * s;
+    painter.setOpacity(opacity);
+    painter.drawImage(QPointF(std::round(middle - std::round(400 * s) / 2) - art.margin, std::round(up + 307 * s) - art.margin), art.title);
+    painter.setOpacity(1);
+}
+
+// What the button has become once the letters have left it.
+void LaunchShow::paintBar(QPainter& painter, double) {
+    const float middle = game.x() + game.width() / 2.f, up = game.y() + game.height() / 2.f - 405 * s;
+    raised(painter, QRectF(middle - 285 * s, up + 474 * s, std::max(16. * s, 570. * s * progress), 15 * s), 3 * s, 5 * s, 2 * s, .26f, 1);
 }
 
 // Every square of the title somewhere between the start artwork (0) and its place (1).

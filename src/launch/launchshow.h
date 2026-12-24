@@ -20,6 +20,8 @@
 #include <functional>
 #include <future>
 
+#include "launch/film.h"
+
 class Config;
 
 class LaunchShow : public QWidget {
@@ -84,15 +86,21 @@ private:
     };
     struct Move { int from; float delay, height; };
     struct Tile { QRect rect; float start; bool done; bool heard = false; };
-    struct Art { QImage loading, home, title; int margin = 0; };
+    struct Art { QImage loading, home, title; int margin = 0; };    // loading: the start of the flight where there is one
 
     static QVector<Block> lay(const char* text, float x, float y, float cell, float gap, float word);
     static QVector<Block> title(float centerX, float top, float width);
-    static Art paintArt(const QString& gameVersion, QSize size, float titleWidth, float s);
+    static Art paintArt(const QString& gameVersion, const QString& cover, QSize size, float titleWidth, float s);
     void plan();
     void step();
     void watch();
     void sing();
+    // The flight behind it all (film.h), and what lies on it.
+    bool flies() const { return route.valid() && !(tried && film.failed()); }
+    void fly(double t);
+    void lay(bool all);
+    double remaining(double t) const;
+    void land();
     void follow(const QRect& inside);
     void keepOrder();
     void cut();
@@ -100,6 +108,9 @@ private:
     void paintLauncher(QPainter& painter, double t);
     void paintWorld(QPainter& painter, double t, const QRegion& dirty);
     void paintLoading(QPainter& painter, double t);
+    void paintFooter(QPainter& painter, double t);
+    void paintTitle(QPainter& painter, double opacity);
+    void paintBar(QPainter& painter, double t);
     void paintBlocks(QPainter& painter, double t);
     void paintFlying(QPainter& painter, const QRectF& base, const QRectF& small, double scale, float k, float s, const std::function<double(int)>& gone);
     void words(QPainter& painter, const QString& text, float size, float x, float y, float opacity) const;
@@ -132,7 +143,12 @@ private:
     QElapsedTimer clock, leaving, lastWatch, lastStep, lastNote, elsewhere, brought;
     QTimer* timer = nullptr;
     int fadeMs = 140;
-    double startSeconds = 20;
+    double startSeconds = 20, wholeSeconds = 27;
+    double whole = 0, takenAt = 0;      // until the menu, last time; and the game's number when it began to tell one
+    FilmPlan route;
+    Film film;
+    bool tried = false, flying = false, landed = false;
+    QElapsedTimer lastLay, lastGuess;
     qint64 gamePid = 0;
     quintptr gameWindow = 0;
 };

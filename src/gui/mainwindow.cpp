@@ -366,7 +366,7 @@ void MainWindow::tellVersion() {
         remark = size.isEmpty() ? QStringLiteral("Not downloaded yet") : size + QStringLiteral(" to download");
     }
     launchButton->setVersion(id, remark);
-    frame->setScene(Scenes::file(id, Scenes::Kind::Home));
+    frame->setScene(Scenes::file(id, Scenes::Kind::Cover));
     launchButton->setToolTip(loading ? QStringLiteral("Starts by itself when the download is done")
                              : state == VersionStore::State::Missing ? QStringLiteral("Download Minecraft %1 and start it").arg(id)
                                                                       : QStringLiteral("Save settings and start ATW Client"));

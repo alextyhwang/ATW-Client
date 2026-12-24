@@ -14,6 +14,8 @@
 
 #include <zlib.h>
 
+#include "util/fs.h"
+
 namespace {
 constexpr quint32 kMark = 0x41545750;
 constexpr quint16 kNothing = 0xFFFF;
@@ -271,6 +273,17 @@ void items(QPainter& painter, const Stack& stack, int width, int height) {
         painter.drawImage(to, image, QRectF(0, 0, image.width(), image.width()));
     }
 }
+}
+
+QStringList PackPicture::games(const QString& version, bool old) {
+    QStringList found;
+    const QString classic = QStringLiteral("1.8.9");
+    for (const QString& id : old ? QStringList{classic, version} : QStringList{version, classic}) {
+        const QString jar = FS::combinePaths(FS::getPackageRoot(), QStringLiteral("data/home/AppData/Roaming/.minecraft/versions/%1/%1.jar").arg(id));
+        if (!found.contains(jar) && QFileInfo::exists(jar))
+            found << jar;
+    }
+    return found;
 }
 
 QSize PackPicture::size() { return QSize(recipe().width, recipe().height); }

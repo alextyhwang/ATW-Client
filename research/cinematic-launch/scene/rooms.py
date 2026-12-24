@@ -88,8 +88,6 @@ def build():
     s.put((s.a==s.id(AIR))&(np.abs(Y-yy)<4)&(d<.6)&(s.r.random(s.n)<.005),'light[level=9,waterlogged=false]')
     # One gap, five times. A lantern hangs behind the bend, so every gap glows from within.
     x0=LAST+GAP[0]-START; long=GAP[1]-GAP[0]; gate=s.a[:,:,x0:x0+long].copy()
-    for name in ('sea_lantern',): gate[gate==s.id(name)]=s.id('packed_ice')
-    for y in range(24,10,-1): pass
     gx=16-GAP[0]; gz=round(zc(LAST+16)+1.6); col=[y for y in range(17,30) if gate[y,gz,gx]!=s.id(AIR)]
     if col: gate[col[0]-1,gz,gx]=s.id('lantern[hanging=true,waterlogged=false]')
     for k in range(ROOMS+1): a=x0-k*U; s.a[:,:,a:a+long]=gate
