@@ -37,8 +37,8 @@ public final class Classic {
     private static final Map<String, FutureTask<Object>> models = new ConcurrentHashMap<>();
     private static final Path file = file();
     private static volatile long last, asked;
-    private static volatile boolean main, changed;
-    /** What this start asks for, while there is no list of an earlier one. */
+    private static volatile boolean main;
+    /** What this start asks for, while there is no list of an earlier one. scripts/versions/classlists.py makes the list for preparations of it. */
     private static volatile Set<String> order = Collections.synchronizedSet(new LinkedHashSet<>());
     private static volatile Thread reading;
     private static boolean started;
@@ -80,12 +80,8 @@ public final class Classic {
             main = true;
             if (System.getProperty("atw.prepare") != null) prepare(game, Path.of(System.getProperty("atw.prepare")));
         }
-        // By now Weave has its changes for every class in place. Before that, a class would be loaded without them.
-        if (name.equals("net.minecraft.client.Minecraft") && !changed) {
-            changed = true;
-            read(game);
-            ahead(game);
-        }
+        // By now Weave has its changes for every class in place.
+        if (name.equals("net.minecraft.client.Minecraft")) read(game);
         if (order != null) {
             order.add(name);
             asked = System.currentTimeMillis();
@@ -135,43 +131,6 @@ public final class Classic {
 
     private static Path list() {
         return file.resolveSibling(file.getFileName().toString().replace(".zip", ".txt"));
-    }
-
-    /**
-     * Loads the classes of an earlier start before the game asks for them, on threads that have nothing else to do then. Nothing of a class runs
-     * here: it goes through Weave's and the agents' changes, which take most of the time, and is defined.
-     */
-    private static void ahead(ClassLoader game) {
-        if ("false".equals(System.getProperty("atw.ahead")) || !Files.exists(list())) return;
-        try {
-            List<String> names = Files.readAllLines(list());
-            order = null;
-            // The classes that change others go first, here, and the game needs them all anyway. Two threads could otherwise stop each other for good: one holds
-            // such a class and waits for Weave's mixins, the other is in the middle of a mixin and waits for that class.
-            for (String name : names)
-                if (changes(name))
-                    try {
-                        Class.forName(name, false, game);
-                    } catch (Throwable later) {
-                        // As below.
-                    }
-            java.util.concurrent.atomic.AtomicInteger next = new java.util.concurrent.atomic.AtomicInteger();
-            ClassCache.threads("class loading", Integer.getInteger("atw.classCache.threads", Math.max(1, Math.min(6, Runtime.getRuntime().availableProcessors() / 2 - 1))), () -> {
-                for (int at; (at = next.getAndIncrement()) < names.size();)
-                    try {
-                        Class.forName(names.get(at), false, game);
-                    } catch (Throwable later) {
-                        // The game meets it itself, if it ever gets there.
-                    }
-            });
-        } catch (IOException none) {
-            log("nothing ahead, " + none);
-        }
-    }
-
-    private static boolean changes(String name) {
-        return name.startsWith("net.weavemc.") || name.startsWith("kotlin.") || name.startsWith("org.spongepowered.") || name.startsWith("com.llamalad7.")
-            || name.startsWith("com.atw.") && !name.startsWith("com.atw.rebrand.skin.") && !name.startsWith("com.atw.rebrand.look.");
     }
 
     /** As ClassCache does it: everything a start needs, without the game. */
