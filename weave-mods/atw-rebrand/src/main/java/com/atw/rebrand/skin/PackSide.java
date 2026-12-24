@@ -49,8 +49,10 @@ final class PackSide {
         y = alone ? at + 35 : y + ICON + 18;
         for (String text : new String[] {row.usable || row.active ? row.warning : row.note, row.about}) {
             if (text.isEmpty()) continue;
-            for (String line : ModAbout.wrap(text, 17, ROOM)) {
-                if (y + 17 > FILE - 4) break;
+            List<String> lines = ModAbout.wrap(text, 17, ROOM);
+            for (int i = 0; i < lines.size() && y + 17 <= FILE - 12; i++) {
+                // The last one there is room for says that it goes on.
+                String line = i + 1 < lines.size() && y + STEP + 17 > FILE - 12 ? Page.cut(lines.get(i) + " " + lines.get(i + 1), 17, ROOM) : lines.get(i);
                 Page.text(line, X, y, 17, text.equals(row.about) ? Surface.TEXT : PacksPage.WARNING);
                 y += STEP;
             }
