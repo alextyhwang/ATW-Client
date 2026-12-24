@@ -22,6 +22,8 @@
 #include <future>
 #include <memory>
 
+#include "launch/film.h"
+
 class Config;
 
 class LaunchShow : public QWidget {
@@ -49,6 +51,7 @@ public:
     //   gone      this window is out of the way quit      the player chose Quit
     //   over      its last picture is kept (closefade.h), so it may end
     //   doing     what the starting program does before the game, in the player's words
+    //   film      how the flight went, or why there was none
     static QString folder();
     static QString file(const char* name);
     static bool has(const char* name);
@@ -100,10 +103,10 @@ protected:
 private:
     struct Move { int from; float delay, height; };
     struct Tile { QRect rect; float start; bool done; bool heard = false; };
-    struct Art { QImage loading, home, title; int margin = 0; };
+    struct Art { QImage loading, home, title; int margin = 0; };    // loading: the start of the flight where there is one
 
     static QVector<Block> title(float centerX, float top, float width);
-    static Art paintArt(const QString& gameVersion, QSize size, float titleWidth, float s);
+    static Art paintArt(const QString& gameVersion, const QString& cover, QSize size, float titleWidth, float s);
     void plan();
     void step();
     void watch();
@@ -111,6 +114,12 @@ private:
     void say(const QString& words);
     void patience();
     void sing();
+    // The flight behind it all (film.h), and what lies on it.
+    bool flies() const { return route.valid() && !(tried && film.failed()); }
+    void fly(double t);
+    void lay(bool all);
+    double remaining(double t) const;
+    void land();
     void follow(const QRect& inside);
     void keepOrder();
     void cut();
@@ -118,6 +127,9 @@ private:
     void paintLauncher(QPainter& painter, double t);
     void paintWorld(QPainter& painter, double t, const QRegion& dirty);
     void paintLoading(QPainter& painter, double t);
+    void paintFooter(QPainter& painter, double t);
+    void paintTitle(QPainter& painter, double opacity);
+    void paintBar(QPainter& painter, double t);
     void paintBlocks(QPainter& painter, double t);
     void paintFlying(QPainter& painter, const QRectF& base, const QRectF& small, double scale, float k, float s, const std::function<double(int)>& gone);
     void words(QPainter& painter, const QString& text, float size, float x, float y, float opacity) const;
@@ -153,7 +165,17 @@ private:
     std::unique_ptr<Desk> desk;
     QTimer* timer = nullptr;
     int fadeMs = 140;
-    double startSeconds = 20;
+    double startSeconds = 20, wholeSeconds = 27;
+    // The longest this window was held up: by what, for how many ms, and when.
+    void note(const char* what);
+    QElapsedTimer sinceNote;
+    const char* stoodIn = "";
+    double stood = 0, stoodAt = 0;
+    double whole = 0, takenAt = 0;      // until the menu, last time; and the game's number when it began to tell one
+    FilmPlan route;
+    Film film;
+    bool tried = false, flying = false, landed = false, arrived = false;
+    QElapsedTimer lastLay, lastGuess;
     qint64 gamePid = 0;
     quintptr gameWindow = 0;
 };

@@ -435,7 +435,7 @@ void MainWindow::tellVersion() {
         remark = QStringLiteral("%1 is coming, %2%").arg(coming).arg(other.total > 0 ? int(other.done * 100 / other.total) : 0);
     }
     launchButton->setVersion(id, remark);
-    frame->setScene(Scenes::file(id, Scenes::Kind::Home));
+    frame->setScene(Scenes::file(id, Scenes::Kind::Cover));
     launchButton->setToolTip(loading ? QStringLiteral("Starts by itself when the download is done") : QString());
 }
 
@@ -824,7 +824,7 @@ void MainWindow::arrive(const QRect& place) {
         return show();
     if (place.isValid())
         setGeometry(place);
-    updateScene = new UpdateScene(news, QImage(Scenes::file(config.gameVersion, Scenes::Kind::Home)), this);
+    updateScene = new UpdateScene(news, QImage(Scenes::file(config.gameVersion, Scenes::Kind::Cover)), this);
     connect(updateScene, &UpdateScene::notNow, this, [this]() { closeUpdate(false); });
     connect(updateScene, &UpdateScene::play, this, [this]() { closeUpdate(true); });
     const QPixmap behind = grab();

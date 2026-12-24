@@ -34,6 +34,8 @@ MODS = "data/home/.weave/mods"
 CODE = "made-up-word"
 PLAYERS = {"config/settings.json": b'{"gameVersion": "1.8.9"}', "config/account.dat": b"secret", f"{update_copy.GAME}/options.txt": b"my keys", f"{update_copy.GAME}/saves/World/level.dat": b"world",
            "data/games/26.4.1/mods/Own.jar": b"mine", f"{MODS}/Mine.jar": b"my own mod", "data/home/.weave/atw-overlay.json": b"mine", "data/packs/Pack.zip": b"pack", "Notes.txt": b"in the way"}
+# What an installed version brought: its large picture in the place of the small one, and its film, which no update knows.
+LARGE, FILM = b"the large picture" * 5000, {"branding/film/1.8.9-1440.film": b"film" * 9999, "branding/film/1.8.9.json": b"{}"}
 
 
 class Server:
@@ -88,8 +90,12 @@ class Server:
 
 
 def files(root):
-    skipped = ("update-files", "data/lunar", "data/cache", "data/tmp", "logs", "branding")
+    skipped = ("update-files", "data/lunar", "data/cache", "data/tmp", "logs")
     return {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in update_copy.files(root) if not update_copy.under(name, skipped) and name != "update-notes.txt"}
+
+
+def listed(words):
+    return json.dumps({"server": "", "files": [["branding/scenes/1.8.9.jpg", hashlib.sha256(LARGE).hexdigest(), len(LARGE), ""]], "words": words}).encode()
 
 
 class Package:
@@ -101,8 +107,8 @@ class Package:
         program = (Path(PROGRAMS) / f"update_run{EXE}").read_bytes() if PROGRAMS else b"program"
         game = Path(PROGRAMS or ".", f"../setup_test-package/setup_game{EXE}").resolve()
         old = {LAUNCHER: program, GAME: game.read_bytes() if game.exists() else b"game", "README.md": b"old words", "same.txt": b"the same" * 9000, "gone.dll": b"nobody needs it",
-               "versions/files.json": b"old list", "versions/catalog.json": b'{"format": 1, "versions": []}', f"{MODS}/ATWOverlay.jar": b"old mod", f"{MODS}/ATWOff.jar": b"old, switched off", f"{MODS}/ATWOld.jar": b"old name"}
-        new = {**old, "README.md": b"new words", "versions/files.json": os.urandom(300000), f"{MODS}/ATWOverlay.jar": b"new mod", f"{MODS}/ATWOff.jar": b"new, switched off", "added/deep/new.txt": b"added",
+               "versions/files.json": listed("old"), "branding/scenes/1.8.9.jpg": b"small", "branding/scenes/1.17.jpg": b"small too", "versions/catalog.json": b'{"format": 1, "versions": []}', f"{MODS}/ATWOverlay.jar": b"old mod", f"{MODS}/ATWOff.jar": b"old, switched off", f"{MODS}/ATWOld.jar": b"old name"}
+        new = {**old, "README.md": b"new words", "versions/files.json": listed(os.urandom(150000).hex()), "branding/scenes/1.8.9.jpg": b"small, painted again", "branding/scenes/1.17.jpg": b"small too, again", "branding/profiles/Somebody/keys.txt": b"new profile", f"{MODS}/ATWOverlay.jar": b"new mod", f"{MODS}/ATWOff.jar": b"new, switched off", "added/deep/new.txt": b"added",
                "empty.txt": b"", LAUNCHER: launcher or program + b"\0" * 64}
         if MAC:     # more bytes would break the program's own signature
             about = b'<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>atw-config</string><key>CFBundleIdentifier</key><string>local.atw.test</string></dict></plist>'
@@ -121,7 +127,7 @@ class Package:
         self.old_build = self.publish(self.root, "1.0.2")
         time.sleep(0.01)
         self.new_build = self.publish(self.next, "1.0.3")
-        for name, data in PLAYERS.items():
+        for name, data in {**PLAYERS, **FILM, "branding/scenes/1.8.9.jpg": LARGE}.items():
             self.put(self.root, name, data)
         self.put(self.root, "config/theme.json", b'{"sounds": false, "accent": "blue"}')
         (self.root / MODS / "ATWOff.jar").rename(self.root / MODS / "ATWOff.jar.disabled")
@@ -143,7 +149,7 @@ class Package:
         known = json.loads(notes.read_text()) if notes.exists() else {}
         kept = small.version, small.news
         with LOCK:
-            small.version, small.news = lambda: version, lambda wanted: ["The launcher updates itself", "One line more"]
+            small.version, small.news = lambda: version, lambda wanted, short: ["The launcher updates itself", "One line more"]
             try:
                 latest = small.updates(root, [path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_symlink() or path.is_file()], self.public, WINDOWS, f"{self.server.address}get/{CODE}", "windows", known.get("latest", {}))
             finally:
@@ -188,6 +194,7 @@ class Package:
         now, wanted = files(self.root), dict(self.before)
         for name, digest in files(self.next).items():
             wanted[name + ".disabled" if name.endswith("ATWOff.jar") else name] = digest
+        wanted["branding/scenes/1.8.9.jpg"] = self.before["branding/scenes/1.8.9.jpg"]
         for name in ("gone.dll", f"{MODS}/ATWOld.jar"):
             del wanted[name]
         if MAC:
@@ -224,11 +231,17 @@ class Publishing(unittest.TestCase):
             self.assertEqual({"version", "news", "build", "list"}, set(latest))
 
     def test_the_news_are_short(self):
-        self.assertLessEqual(len(small.news(small.version())), 3)
+        for short in ("windows", "mac", "linux"):
+            self.assertLessEqual(len(small.news(small.version(), short)), 3)
+        self.assertEqual([["a"], ["b"]], [small.news("1.0.0", short, "## 1.0.0\n- [windows] a\n- [mac linux] b\n") for short in ("windows", "linux")])
         for text in ("## 1.0.0\n", "## 1.0.0\n- " + "long " * 12, "## 1.0.1\n- other\n"):
             with self.assertRaises(SystemExit):
-                small.news("1.0.0", text)
-        self.assertEqual(["one"], small.news("1.0.0", "## 1.0.1\n- other\n\n## 1.0.0\n- one\n\n## 0.9\n- old\n"))
+                small.news("1.0.0", "mac", text)
+        self.assertEqual(["one"], small.news("1.0.0", "mac", "## 1.0.1\n- other\n\n## 1.0.0\n- one\n\n## 0.9\n- old\n"))
+
+    def test_a_name_no_launcher_takes_stops_the_publishing(self):
+        for name, good in (("branding/profiles/Some body/newer/mods/a.json", True), ("versions/files.json", True), (f"{MODS}/A.jar", True), ("config/a", False), ("branding/profiles/What?:/a", False), ("branding/End./a", False)):
+            self.assertEqual(good, small.allowed(name), name)
 
     def test_both_programs_know_the_same_folders_of_the_player(self):
         source = (HERE.parents[1] / "src/updater/updatefiles.cpp").read_text("utf-8")
@@ -273,7 +286,7 @@ class Updating(unittest.TestCase):
         left = [path.name for path in (p.root / "update-files").iterdir()]
         yield f"left: {left}", not left
         same = json.loads((p.public.parent / "known.json").read_text())
-        yield "only what changed was asked for", len(p.server.asked) - 2 <= (10 if MAC else 7) and same
+        yield "only what changed was asked for", len(p.server.asked) - 2 <= (12 if MAC else 9) and same
         told = json.dumps(p.server.headers)
         yield "no names were sent", "secret" not in told and os.environ.get("USERNAME", "?!") not in told
 

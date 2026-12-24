@@ -19,6 +19,7 @@
 #include "gui/widgets/hover.h"
 #include "gui/widgets/setupdialog.h"
 #include "gui/widgets/windowframe.h"
+#include "util/macdesktop.h"
 #include "util/uisounds.h"
 
 using namespace AtwTheme;
@@ -261,6 +262,10 @@ void UpdateScene::tick() {
     const double t = now(), passed = clamp(t - last, 0, 0.1);
     last = t;
     const double here = since();
+#ifdef Q_OS_MACOS
+    if (mood == Mood::Folding || mood == Mood::Unfolding || (mood == Mood::Folded && here < 0.1))
+        MacDesktop::renewShadow(window());
+#endif
     switch (mood) {
     case Mood::Opening:
         if (here >= kSpread) {

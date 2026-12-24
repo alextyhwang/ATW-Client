@@ -135,6 +135,7 @@ npx wrangler deploy                                                      # in SE
 It prints the line people paste: `irm https://ADDRESS/get/WORD/windows | iex` in PowerShell, `curl -fsSL https://ADDRESS/get/WORD/unix | bash` on a Mac or
 Linux. The scripts are in `scripts/setup`. A file a terminal downloads has no mark "from the internet", so neither SmartScreen nor Gatekeeper asks.
 The same line again brings the newest version and keeps everything of the player. WORD is only in the address, never in the repository.
+Installed launchers get it by themselves ([UPDATES.md](UPDATES.md)), so each run of `small.py` and the upload after it is an update for everybody.
 
 - `catalog.json` has `classic` with a pin, and then 1.8.9 is a version that is downloaded like the others (`Version::bundled()` is false).
 - Minecraft's files come from Mojang, or from `.minecraft`, Prism, PolyMC, Modrinth or CurseForge on that computer when their content is right
@@ -173,7 +174,7 @@ Run it after the branding, as `com.atw.start.Setup` does for a download. For 1.8
   once more and Java keeps them checked in `cache/atw-jvm/<version>` (170 to 260 MB). Java itself refuses an archive
   that does not match. Made after the first and once more after the second start with the same mods.
 - **1.8.9** (`Classic`). Weave turns Lunar's class cache off and its folder had a new name every time; both are repaired. Classes made
-  outside that cache and Lunar's emotes go into `cache/atw-store`. Weave, its mods and OptiFine load as before.
+  outside that cache and Lunar's emotes go into `cache/atw-store`, and so does what a world needs later, as long as the game runs. Weave, its mods and OptiFine load as before.
 - 1.8.9 also reads its class cache on several threads, and looks for the models of cosmetics only when `textures/assets/lunar/cosmetics/models` is there (`Models.cosmetics`).
 - The window of 1.8.9 is made once, full screen, instead of small first (`FullScreenHook`). The title and pictures of our
   menus are prepared on other threads (`Pictures`, `Wordmark`).
@@ -182,6 +183,8 @@ Run it after the branding, as `com.atw.start.Setup` does for a download. For 1.8
   behind everything else: the game's Java without a window, which loads the classes a start needs, finishes the rest on every core, writes the class cache and ends
   (`ClassCache.prepare`, `Classic.prepare`), then Java's archive. The first start of 26.4.1 then takes 12 s instead of 30 to 50. The names come from
   `versions/starts/ID.txt.gz`; `scripts/versions/classlists.py` makes those lists from caches of real starts. An old list does no harm.
+  The first class that a cache lacks makes Lunar set up its whole renaming on the thread that draws. So the lists also hold what comes after the menu
+  (`atw-late.txt` beside the cache notes it), and the starts they are made from have to go into a world.
   The loading is on one thread: with several, Mixin's lock and a class's lock stopped each other in one of four runs, and while Mixin sets itself up a class from another thread would be kept without the mods' changes.
   A stamp in `data/lunar/atw-store/prepared` says for which files it was done. LAUNCH waits for a preparation up to 90 s and gives it normal priority. One that
   makes no progress for two minutes writes its threads into `prepare.log` and is tried once more on one thread. `ATW_NO_PREPARE=1` switches it off.

@@ -177,6 +177,8 @@ set(ATW_CORE_SOURCES
         src/launch/closefade.h
         src/launch/launchshow.cpp
         src/launch/launchshow.h
+        src/launch/film.cpp
+        src/launch/film.h
         src/launch/startwords.cpp
         src/launch/startwords.h
         src/util/uisounds.cpp
@@ -220,6 +222,8 @@ set(ATW_CORE_SOURCES
         src/core/onboard/foundgames.h
         src/core/onboard/gameoptions.cpp
         src/core/onboard/gameoptions.h
+        src/core/onboard/sharedprofiles.cpp
+        src/core/onboard/sharedprofiles.h
         src/core/onboard/nbt.cpp
         src/core/onboard/nbt.h
         src/core/look/lookclient.cpp
@@ -356,7 +360,8 @@ target_sources(atw_core INTERFACE ${ATW_CORE_SOURCES} ${VERSION_FILE})
 target_include_directories(atw_core INTERFACE src ${CMAKE_BINARY_DIR})
 if(WIN32)
     # DPAPI (CryptProtectData) encrypts the saved Microsoft sign-in.
-    target_link_libraries(atw_core INTERFACE crypt32 winmm userenv)
+    target_link_libraries(atw_core INTERFACE crypt32 winmm userenv ole32)
+    target_sources(atw_core INTERFACE src/launch/film_win.cpp)
 elseif(APPLE)
     # The sign-in's key, the game's window from outside, sounds.
     target_link_libraries(atw_core INTERFACE "-framework Security" "-framework AppKit" "-framework AudioToolbox")

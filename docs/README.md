@@ -18,6 +18,7 @@ you need their evidence; this directory is not a collection to load wholesale.
 | 240 Hz frame intervals, Vulkan and Metal | [Renderer roadmap and hardware probe](RENDER_BACKEND_ROADMAP.md) |
 | Windows renderer, upgrades, benchmarks and archived experiments | [Lunar on Mesa Zink](VULKAN.md) |
 | Player skins, through-wall masks and nametag measurements | [Crowded 1.8.9 rendering](research/PLAYER_RENDERING_360.md) |
+| How the launcher updates itself | [Updates](UPDATES.md) |
 | Minecraft versions other than 1.8.9 | [More versions](VERSIONS.md) |
 | The window after a crash, its causes and the report | [Crash help](CRASH_HELP.md) |
 | Weave changes and deployment | [Mod development](../MODS.md) |

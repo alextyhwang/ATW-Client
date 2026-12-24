@@ -290,8 +290,41 @@ because `atw-launch` is busy starting Java.
 - Windows' "Animation effects" switch turns movement into fades.
 - `ATW_LAUNCH_SHOW=0` in the environment starts the game without it.
 
+**The flight** (Windows; `film.*`, versions with a film in `branding/film`). Instead of the squares the camera flies slowly through rooms while the
+game loads and comes to rest on the main menu's picture.
+
+- The launcher shows the picture where the flight begins (`Scenes::Kind::Cover`), never its end. After LAUNCH that picture fills the window, and
+  once the letters have landed it begins to move.
+- `FilmPace` decides the speed and, in the gap after each room, where to go on: next room or ending. All gaps look the same, so
+  nobody sees the change. It aims at how long the last start took (`whole-VERSION`), goes no further into the ending than that time says
+  and never into its last 4.5 seconds until the game reports its own progress, and never stands still. Once the menu is drawn it is there within half a second or fades.
+- The flight has any speed and the monitor any rate, so every picture on screen is blended from the two of the film around it, in whole steps of the
+  monitor's refresh. Showing the nearest one stutters. Each place in the file has a reading thread of its own, and where the film may go on next is
+  always read ahead, so a change of scene never waits for the disk. 0.4 seconds of decoded pictures wait.
+- The films are H.265, 1440 lines, one file a version (`VERSION-1440.film`). Windows often has no decoder for it, but nearly every graphics card since
+  about 2015 does. `pack.py` writes down what the card has to know about each picture, and the launcher hands that to it with Direct3D 11. Decoding is exact,
+  so one picture is compared with its fingerprint before the film is shown: a driver that gets it wrong, or a card slower than 1.5 times the film's
+  pace, gives the squares. The card also makes it smaller for the window; title and bar are laid on top.
+- No film, no decoder, a player's own menu picture, or less motion in Windows' settings: the squares as before. `data/tmp/launch-show/film` says why.
+- In the small download a film comes with its version and only on Windows (`scripts/versions/small.py`); another film asks for the version again.
+- The menu's picture of such a version is the film's last picture. A film has two rooms of 11 seconds and an ending of 9, so a
+  usual start sees each room once. Making one: `research/cinematic-launch/scene/README.md`.
+
 Curves: `cubic-bezier(.23,1,.32,1)` for things arriving or leaving,
 `cubic-bezier(.77,0,.175,1)` for things moving or growing.
+
+## Update scene
+
+`src/gui/widgets/updatescene.*`, over the whole window, and `updatesign.*`, the button at the top that leads there. What it shows is in [UPDATES.md](UPDATES.md); this is how.
+
+- Everything is worked out from one clock (`Motion`, in seconds) and the numbers of the work. No picture depends on the one before it but for when a square left the ring, so
+  `advance()` can play the scene at any pace: `update_scene OUT` saves its stages without a screen, `film` gives raw frames for ffmpeg, `time` measures the painting.
+- The squares of the new number leave the ring as fast as the work goes on, and never in less than a second and a half together. The percentage beside the words is the share of them that left.
+- Letters and numbers come from `LaunchShow::lay`, colors from `LaunchShow::ink`, so they are those of the launch animation. The numbers have no counterpart in Java.
+- The old launcher's last picture and the new one's first are the same: the logo in the middle of the same rectangle. Change `paintCard` only so that a launcher of the version before
+  still matches it, or the logo jumps once.
+- It scales with the window from 0.74 to 1.5 and keeps whole pixels for the squares. Under it nothing of the launcher is painted (`frame` is hidden).
+- With less motion there is no ring, no light and no folding: the number fills up in its place.
 
 ## Interface sounds
 

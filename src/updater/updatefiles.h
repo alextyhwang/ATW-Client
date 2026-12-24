@@ -41,6 +41,7 @@ struct File {
     QByteArray hash;
     qint64 size = 0, time = 0;
     int mode = 0;
+    QByteArray other;       // what an installed version puts there instead, such as a larger picture: that is right too
     QString link;           // where a link leads; then nothing else counts
     QVector<QPair<QByteArray, qint64>> pieces;      // what is downloaded, each packed by qCompress
 };

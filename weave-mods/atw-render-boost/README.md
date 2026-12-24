@@ -65,6 +65,7 @@ on for comparison. Restart after changing switches.
   byte BGR/ABGR images. Unsupported layouts, premultiplied alpha, custom
   image classes and nonstandard region requests use `getRGB`. Upload
   order and texture lifetime are unchanged. Check for `Fast texture read active`.
+  On with every graphics driver, since it is only work of the processor; `0` switches it off.
 
 ### Particle light reuse
 

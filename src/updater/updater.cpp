@@ -56,13 +56,14 @@ bool same(const QString& path, const Update::File& file) {
         return info.isSymLink();
 #endif
     }
-    if (info.isSymLink() || !info.isFile() || info.size() != file.size)
+    if (info.isSymLink() || !info.isFile() || (info.size() != file.size && file.other.isEmpty()))
         return false;
 #ifndef Q_OS_WIN
     if (file.mode & 0111 && !info.isExecutable())
         return false;
 #endif
-    return sumOf(path) == file.hash;
+    const QByteArray sum = sumOf(path);
+    return sum == file.hash || (!file.other.isEmpty() && sum == file.other);
 }
 }
 

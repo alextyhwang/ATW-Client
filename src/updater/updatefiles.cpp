@@ -97,8 +97,9 @@ QVector<Update::File> Update::readList(const QByteArray& packed) {
         file.time = qint64(row.at(4).toDouble());
         for (const QJsonValue& piece : row.at(5).toArray())
             file.pieces << qMakePair(piece.toArray().at(0).toString().toLatin1(), qint64(piece.toArray().at(1).toDouble()));
+        file.other = row.at(6).toString().toLatin1();
         const bool whole = std::all_of(file.pieces.begin(), file.pieces.end(), [](const auto& piece) { return hash(piece.first) && piece.second > 0; });
-        if (!hash(file.hash) || file.size < 0 || !whole || file.pieces.isEmpty() != (file.size == 0))
+        if (!hash(file.hash) || (!file.other.isEmpty() && !hash(file.other)) || file.size < 0 || !whole || file.pieces.isEmpty() != (file.size == 0))
             return {};
         files << file;
     }

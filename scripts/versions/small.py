@@ -110,6 +110,15 @@ def archive(root, names, target, windows):
             out.add(root / name, name, recursive=False)
 
 
+def order(version):
+    return [int(part) for part in version.split(".")]
+
+
+def film_of(path):
+    """1.8.9 for 1.8.9-1440.film, 1.8.9.jpg and 1.8.9.json."""
+    return path.stem.rsplit("-", 1)[0]
+
+
 def make(source, out, cache, public, scenes=None):
     system = systems.of_package(source)
     listed = json.loads((source / "versions/files.json").read_text("utf-8"))
@@ -121,7 +130,7 @@ def make(source, out, cache, public, scenes=None):
             web.setdefault(row[1], row[3])
     if out.exists():
         raise SystemExit(f"{out} is there already")
-    rows, pictures, theirs, ours = [], [], 0, 0
+    rows, pictures, films, theirs, ours = [], [], {}, 0, 0
     personal = {path.relative_to(source).as_posix() for path in clean_package.personal(source)}
 
     def add(row, to):
@@ -130,7 +139,7 @@ def make(source, out, cache, public, scenes=None):
 
     for path in sorted(source.rglob("*")):
         name = path.relative_to(source).as_posix()
-        if update_copy.under(name, MADE) or update_copy.under(name, (JAVA,)) or update_copy.under(name, personal) or ("/" not in name and path.suffix == ".ps1") or (path.is_dir() and not path.is_symlink()):
+        if update_copy.under(name, MADE) or update_copy.under(name, (JAVA,)) or update_copy.under(name, personal) or ("/" not in name and path.suffix == ".ps1") or ".log" in path.suffixes or (path.is_dir() and not path.is_symlink()):
             continue
         target = out / name
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -150,6 +159,12 @@ def make(source, out, cache, public, scenes=None):
                 add([packing.plain(name), server.sha256(path), size, "", *(["", pieces] if pieces else [])], rows)
                 ours += size
                 continue
+        if name.startswith("branding/film/"):
+            # The flight while a version starts: only with that version, and only Windows plays it.
+            if system == systems.WINDOWS:
+                server.put([path], public)
+                add([packing.plain(name), server.sha256(path), size, ""], films.setdefault(film_of(path), []))
+            continue
         if name.startswith(("branding/scenes/", "branding/shaders/")) and path.suffix == ".jpg":
             server.put([path], public)
             add([packing.plain(name), server.sha256(path), size, ""], pictures)
@@ -173,12 +188,18 @@ def make(source, out, cache, public, scenes=None):
     entry["key"] = hashlib.sha256(json.dumps([java["sha256"], [[name, listed["files"][number][1]] for name, number in inside]]).encode()).hexdigest()[:40]
     folder = len(listed["folders"])
     listed["folders"].append(entry)
-    for version in listed["versions"]:
-        version["files"] = sorted({*version["files"], *pictures})
-        version["folders"].append(folder)
-    listed["versions"].append({"id": "1.8.9", "files": rows + pictures, "folders": [folder], "jars": [], "objects": 31})
-    parts = [sorted(listed["files"][number][:2] for number in rows + pictures), entry["key"]]
+    # A version has the pictures, and so the film, of the last update that has some (Scenes::base).
+    updates = sorted((path.stem for path in (source / "branding/scenes").glob("*.jpg") if "-" not in path.stem), key=order)
+    film = lambda version: films.get(max((each for each in updates if order(each) <= order(version)), key=order, default=""), [])
     catalog = json.loads((source / "versions/catalog.json").read_text("utf-8"))
+    about = {each["id"]: each for each in catalog["versions"]}
+    for version in listed["versions"]:
+        version["files"] = sorted({*version["files"], *pictures, *film(version["id"])})
+        version["folders"].append(folder)
+        if film(version["id"]):     # asked for again when only the film is another one
+            about[version["id"]]["pin"] = hashlib.sha256("\n".join([about[version["id"]]["pin"], *(listed["files"][number][1] for number in film(version["id"]))]).encode()).hexdigest()
+    listed["versions"].append({"id": "1.8.9", "files": rows + pictures + film("1.8.9"), "folders": [folder], "jars": [], "objects": 31})
+    parts = [sorted(listed["files"][number][:2] for number in rows + pictures + film("1.8.9")), entry["key"]]
     catalog = {"format": catalog["format"], "classic": {"pin": hashlib.sha256(json.dumps(parts).encode()).hexdigest()}, "versions": catalog["versions"]}
     shutil.rmtree(out / "versions/files", ignore_errors=True)
     packing.write(out / "versions/files.json", packing.rows(listed))
@@ -194,38 +215,50 @@ def version():
     return re.search(r"set\(LCQT_VERSION ([\d.]+)\)", (HERE.parents[1] / "CMakeLists.txt").read_text("utf-8"))[1]
 
 
-def news(wanted, text=None):
-    """The lines of a version in docs/NEWS.md, as the launcher shows them after an update."""
+def news(wanted, short, text=None):
+    """The lines of a version in docs/NEWS.md, as the launcher shows them after an update. "[windows mac] ..." is only for these systems."""
     text = (HERE.parents[1] / "docs/NEWS.md").read_text("utf-8") if text is None else text
     part = re.search(rf"^## {re.escape(wanted)}\n(.*?)(?=^## |\Z)", text, re.M | re.S)
     lines = [line[2:].strip() for line in part[1].splitlines() if line.startswith("- ")] if part else []
+    marked = [re.fullmatch(r"(?:\[([a-z ]+)\] )?(.*)", line).groups() for line in lines]
+    lines = [line for systems_, line in marked if not systems_ or short in systems_.split()]
     if not 1 <= len(lines) <= 3 or any(len(line) > 40 for line in lines):
-        raise SystemExit(f"docs/NEWS.md needs one to three lines of at most 40 letters for {wanted}")
+        raise SystemExit(f"docs/NEWS.md needs one to three lines of at most 40 letters for {wanted} on {short}")
     return lines
 
 
-def row(out, name, windows, public):
-    """What the launcher has to know about a file: name, SHA-256, size, rights, date and where its pieces are. Of a link: where it leads."""
+def allowed(name):
+    """The same rule as in src/updater/updatefiles.cpp: one name it does not take, and no launcher takes the whole update."""
+    parts = name.split("/")
+    return not re.search(r"[\x00-\x1f\\:]", name) and all(part and part[-1] not in " ." for part in parts) and (not update_copy.under(name, update_copy.THEIRS) or update_copy.under(name, update_copy.OURS))
+
+
+def row(out, name, windows, public, brought):
+    """What the launcher has to know about a file: name, SHA-256, size, rights, date and where its pieces are. Of a link: where it leads.
+    A version that is installed puts a larger picture over some, which is then as right as ours and has to stay: the last field is its SHA-256."""
+    if not allowed(name):
+        raise SystemExit(f"No launcher would take this name in an update: {name}")
     path = out / name
     if path.is_symlink():
         return [name, path.readlink().as_posix()]
     about = path.stat()
     # The archive for Windows gives every file the same date.
-    return [name, server.sha256(path), about.st_size, 0 if windows else about.st_mode & 0o777, 0 if windows else int(about.st_mtime), packed(path, public)]
+    return [name, server.sha256(path), about.st_size, 0 if windows else about.st_mode & 0o777, 0 if windows else int(about.st_mtime), packed(path, public), *([brought[name]] if name in brought else [])]
 
 
 def updates(out, names, public, windows, base, short, before):
     """Writes the package's own note and gives the server what an installed launcher needs. Returns this build's part of latest.json."""
     names = sorted({*names, UPDATE})
-    rows = [row(out, name, windows, public) for name in names if name != UPDATE]
-    about = {"version": version(), "news": news(version())}
+    brought = {each[0]: each[1] for each in json.loads((out / "versions/files.json").read_text("utf-8"))["files"] if each[0]}
+    rows = [row(out, name, windows, public, brought) for name in names if name != UPDATE]
+    about = {"version": version(), "news": news(version(), short)}
     content = hashlib.sha256(json.dumps([about["version"], [each[:4] for each in rows]]).encode()).hexdigest()
     # The computers that pack know nothing of each other, but all know the time. The same files once more are no update.
     build = before["build"] if before.get("content") == content else int(time.strftime("%Y%m%d%H%M", time.gmtime()))
     if build <= before.get("build", 0) and before.get("content") != content:
         build = before["build"] + 1
     packing.write(out / UPDATE, json.dumps({"format": 1, "address": base + "/", "system": short, "version": about["version"], "build": build, "files": names}, indent=0))
-    rows.append(row(out, UPDATE, windows, public))
+    rows.append(row(out, UPDATE, windows, public, {}))
     text = json.dumps(sorted(rows), separators=(",", ":")).encode()
     data = len(text).to_bytes(4, "big") + zlib.compress(text, 9)
     name = hashlib.sha256(data).hexdigest()

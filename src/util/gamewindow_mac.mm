@@ -123,6 +123,10 @@ bool MacDesktop::reducedMotion() {
     return NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion;
 }
 
+void MacDesktop::renewShadow(QWidget* widget) {
+    [((__bridge NSView*)reinterpret_cast<void*>(widget->winId())).window invalidateShadow];
+}
+
 void MacDesktop::coverEverything(QWidget* widget) {
     NSWindow* window = ((__bridge NSView*)reinterpret_cast<void*>(widget->winId())).window;
     window.level = NSScreenSaverWindowLevel;
