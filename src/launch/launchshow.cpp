@@ -849,8 +849,8 @@ void LaunchShow::fly(double t) {
 void LaunchShow::lay(bool all) {
     const double now = clock.elapsed();
     const bool landing = now < kLanded;
-    if (!landing && !lettered)
-        all = lettered = true;
+    if (!landing && !lettersHome)
+        all = lettersHome = true;
     if (!all && !landing && (std::abs(progress - shownProgress) < .0004 || (lastLay.isValid() && lastLay.elapsed() < 30)))
         return;
     lastLay.start();
