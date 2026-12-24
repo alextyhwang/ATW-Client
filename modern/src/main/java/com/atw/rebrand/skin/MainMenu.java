@@ -4,7 +4,6 @@ import com.atw.modern.game.Mc;
 import com.atw.modern.link.Bridge;
 import com.atw.modern.menu.AtwScreen;
 import net.minecraft.SharedConstants;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 
@@ -20,16 +19,6 @@ public final class MainMenu extends AtwScreen {
         return SharedConstants.getCurrentVersion().name();
         //#else
         return SharedConstants.getCurrentVersion().getName();
-        //#endif
-    }
-
-    public static Screen options(Screen parent) {
-        //#if MC >= 260100 && MC < 260300
-        return new net.minecraft.client.gui.screens.options.OptionsScreen(parent, Mc.mc().options, false);
-        //#elif MC >= 12100
-        return new net.minecraft.client.gui.screens.options.OptionsScreen(parent, Mc.mc().options);
-        //#else
-        return new net.minecraft.client.gui.screens.OptionsScreen(parent, Mc.mc().options);
         //#endif
     }
 
@@ -61,12 +50,12 @@ public final class MainMenu extends AtwScreen {
             Paint.at(SIZE, () -> {
                 if (moved < 1) Wordmark.between("ATW CLIENT", Paint.x(720), Paint.y(405) - 98 * Paint.full(), 400 * Paint.full(), Paint.y(202), 474 * Paint.s, moved);
                 else Wordmark.draw("ATW CLIENT", Paint.x(720), Paint.y(202), 474 * Paint.s);
-                Reveal.arriving(Reveal.in(0, 200), 0, () -> footer("ATW Client " + version(), corner(32), bottom(757), Type.size(20 * Paint.s), Surface.TEXT));
+                Reveal.arriving(Reveal.in(0, 200), 0, () -> footer(Version.NAME, corner(32), bottom(757), Type.size(20 * Paint.s), Surface.TEXT));
                 Reveal.arriving(Reveal.in(680, 220), 0, MainMenu::hint);
                 stack("Multiplayer", 306, -1, () -> Mc.open(new JoinMultiplayerScreen(this)));
                 stack("Singleplayer", 379, 0, () -> Mc.open(new SelectWorldScreen(this)));
                 stack("ATW Options", 452, 1, () -> ModsWindow.openMods(this));
-                stack("Minecraft Options", 525, 2, () -> Mc.open(options(this)));
+                stack("Minecraft Options", 525, 2, () -> ModsWindow.open(this, ModsWindow.SETTINGS));
                 icon(Icon.STAR, "Skin and capes", 1200, () -> ModsWindow.open(this, ModsWindow.SKIN));
                 icon(Icon.GRID, "Resource packs", 1255, () -> ModsWindow.open(this, ModsWindow.PACKS));
                 icon(Icon.IMAGE, "Accent color", 1310, () -> Mc.open(new AccentScreen(this)));

@@ -3,6 +3,7 @@ package com.atw.rebrand.skin;
 import com.atw.rebrand.hook.LunarNames;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreenResourcePacks;
+import net.minecraft.client.gui.GuiSelectWorld;
 
 /** The design's main menu, drawn over Lunar's own buttons. Their actions stay Lunar's. */
 public final class MainMenu {
@@ -37,14 +38,16 @@ public final class MainMenu {
             // Lunar's opening animation would cover the menu with its own logo.
             Lunar.set(menu, LunarNames.INTRO, false);
 
-            // The same stack as the game menu, in the same place.
             Object options = Lunar.get(menu, LunarNames.CLIENT_MENU);
             Lunar.hide(Lunar.get(menu, LunarNames.LANGUAGE));
             text(Lunar.get(menu, LunarNames.MULTIPLAYER), "Multiplayer", 483, 306, 474, -1);
             text(Lunar.get(menu, LunarNames.SINGLEPLAYER), "Singleplayer", 483, 379, 474, 0);
             text(options, "ATW Options", 483, 452, 474, 1);
             text(Lunar.get(menu, LunarNames.OPTIONS), "Minecraft Options", 483, 525, 474, 2);
-            Lunar.onClick(options, (x, y, button) -> HudEditor.open());
+            Lunar.onClick(options, (x, y, button) -> ModsWindow.openMods(false));
+            // Playing alone needs no account. Lunar's button would ask for one first.
+            Lunar.onClick(Lunar.get(menu, LunarNames.SINGLEPLAYER), (x, y, button) -> { open(new GuiSelectWorld(Minecraft.getMinecraft().currentScreen)); return true; });
+            Lunar.onClick(Lunar.get(menu, LunarNames.OPTIONS), (x, y, button) -> ModsWindow.openMods(true));
 
             Object packs = Lunar.get(menu, LunarNames.SKINS), color = Lunar.get(menu, LunarNames.COSMETICS), replays = Lunar.get(menu, LunarNames.REPLAYS);
             if (replays != null) icon(replays, Icon.PLAY, "Replays", right(1200), corner(28), 43, 43, 20);
@@ -116,25 +119,27 @@ public final class MainMenu {
     public static void login(Object screen) {
         Object button = Lunar.get(screen, LunarNames.LOGIN_BUTTON);
         MenuText.signIn = true;
+        if (SignIn.possible()) Lunar.onRelease(button, (x, y, mouse) -> { SignIn.begin(); return true; });
         LunarButtons.paint(button, (x, y, width, height, hovered) -> {
             // At a small GUI scale Lunar's button is narrower than the words at their design size.
             float s = Paint.s = Math.min(Paint.s, width / 260), face = height - 5 * s, over = Surface.hover(button, hovered), size = Type.size(20 * s);
             boolean pressed = Surface.pressed(hovered);
             float move = Surface.raised(x, y, width, face, Surface.Size.NORMAL, null, over, pressed, true), light = Surface.light(over, pressed);
-            float words = Type.width("Sign in with Microsoft", size), mark = 19 * s, left = x + (width - words - mark - 12 * s) / 2, middle = y + move + face / 2, half = 9 * s;
+            String says = SignIn.running() ? "Sign-in is open" : "Sign in with Microsoft";
+            float words = Type.width(says, size), mark = 19 * s, left = x + (width - words - mark - 12 * s) / 2, middle = y + move + face / 2, half = 9 * s;
             Paint.begin();
             Paint.rect(left, middle - half - s / 2, half, half, 0xFFF25022);
             Paint.rect(left + half + s, middle - half - s / 2, half, half, 0xFF7FBA00);
             Paint.rect(left, middle + s / 2, half, half, 0xFF00A4EF);
             Paint.rect(left + half + s, middle + s / 2, half, half, 0xFFFFB900);
             Paint.end();
-            Surface.text("Sign in with Microsoft", left + mark + 12 * s, middle - size * 0.375f - 1 * s, size, light, true);
+            Surface.text(says, left + mark + 12 * s, middle - size * 0.375f - 1 * s, size, light, true);
         });
     }
 
     /** The footer's promise: the key for ATW Options works here too. */
     public static void key(Object menu, Object key) {
-        if (menu.getClass().getName().equals(LunarNames.MAIN_MENU.replace('/', '.')) && key != null && key.toString().equals(ModsWindow.menuKey())) HudEditor.open();
+        if (menu.getClass().getName().equals(LunarNames.MAIN_MENU.replace('/', '.')) && key != null && key.toString().equals(ModsWindow.menuKey())) ModsWindow.openMods(false);
     }
 
     /** Replaces Lunar's panorama. */
@@ -170,7 +175,7 @@ public final class MainMenu {
                 Paint.at(SIZE, () -> {
                 if (moved < 1) Wordmark.between("ATW CLIENT", Paint.x(720), Paint.y(405) - 98 * Paint.full(), 400 * Paint.full(), Paint.y(202), 474 * Paint.s, moved);
                 else Wordmark.draw("ATW CLIENT", Paint.x(720), Paint.y(202), 474 * Paint.s);
-                Reveal.arriving(Reveal.in(0, 200), 0, () -> footer("ATW Client 1.8.9", corner(32), bottom(757), Type.size(20 * Paint.s), Surface.TEXT));
+                Reveal.arriving(Reveal.in(0, 200), 0, () -> footer(Version.NAME, corner(32), bottom(757), Type.size(20 * Paint.s), Surface.TEXT));
                 Reveal.arriving(Reveal.in(680, 220), 0, MainMenu::hint);
                 });
             } finally { Paint.close(); }

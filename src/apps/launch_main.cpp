@@ -265,6 +265,18 @@ bool stoppedInWeaveStartup() {
     return log.readAll().contains("ClassCircularityError: java/lang/Long$LongCache");
 }
 
+// The game was ended by a fault in a program library, such as the graphics driver, and not by an error of its own. Java writes hs_err for most of them.
+bool stoppedByFault(qint64 code, const QDateTime& since) {
+    constexpr quint32 kAccessViolation = 0xC0000005, kHeapDamaged = 0xC0000374;
+    if (quint32(code) == kAccessViolation || quint32(code) == kHeapDamaged)
+        return true;
+    const QDir where(FS::combinePaths(FS::getLunarDirectory(), QStringLiteral("offline/multiver")));
+    for (const QFileInfo& report : where.entryInfoList({QStringLiteral("hs_err_pid*.log")}, QDir::Files))
+        if (report.lastModified() >= since)
+            return true;
+    return false;
+}
+
 // Every version but 1.8.9: the game says "running" in this note from the moment it uses the class cache until its
 // menu is up (modern/start, ClassCache), or ends with this code if the cache no longer fits its mods.
 bool stoppedInCachedStart(int code, qint64 sinceStart) {
@@ -321,13 +333,8 @@ int importAccount(QApplication& app, const QString& path) {
         }
         AccountStore::SavedAccount saved{
             QString(), clientId, account};
-        PasswordDialog passwordDialog(PasswordDialog::Mode::Create, account.name);
-        if (passwordDialog.exec() != QDialog::Accepted) {
-            AccountStore::log(QStringLiteral("Account import: no master password chosen; existing sign-in preserved."));
-            return app.exit(1);
-        }
         QString error;
-        if (!AccountStore::add(saved, passwordDialog.password(), &error)) {
+        if (!AccountStore::add(saved, QString(), &error)) {
             AccountStore::log(QStringLiteral("Account import could not save sign-in: ") + error);
             return app.exit(1);
         }
@@ -495,7 +502,7 @@ int runAccountStoreSelfTest() {
     timer.start();
     check(AccountStore::save(saved, password), "save account with master password");
     out << "INFO key derivation and save took " << timer.elapsed() << " ms" << Qt::endl;
-    check(!AccountStore::save(saved, QString()), "save refuses an empty master password");
+    check(!AccountStore::save(saved, QString()), "an account with a master password is not saved without it");
     check(AccountStore::isPasswordProtected(), "account.dat is a master-password file");
 
     AccountStore::SavedAccount loaded;
@@ -629,6 +636,36 @@ int runAccountStoreSelfTest() {
     file.close();
     check(AccountStore::load(loaded, password) != AccountStore::LoadStatus::Ok, "damaged account.dat is rejected");
 
+    // Without a master password: the system seals it, and nobody is asked for anything.
+    AccountStore::signOut();
+    AccountStore::SavedAccount plain{QString(), QStringLiteral("client-c"), saved.account};
+    QString why;
+    check(AccountStore::add(plain, QString(), &why) && !AccountStore::isPasswordProtected(), "sign in without a master password");
+    if (!why.isEmpty())
+        out << "INFO " << why << Qt::endl;
+    check(AccountStore::load(loaded) == AccountStore::LoadStatus::Ok && loaded.account.refreshToken == saved.account.refreshToken
+              && loaded.account.uuid == saved.account.uuid && loaded.clientId == plain.clientId, "it opens by itself");
+    const QByteArray bySystem = readAll(AccountStore::accountFilePath());
+    const QByteArray systemSecret = QByteArray::fromBase64(QJsonDocument::fromJson(bySystem).object()["secret"].toString().toLatin1());
+    check(!systemSecret.isEmpty() && !systemSecret.contains("fake-refresh-token") && !systemSecret.contains(fakeToken.toLatin1()) && !bySystem.contains("fake-refresh-token"),
+          "account.dat still holds no plain tokens");
+    loaded.account.refreshToken = QStringLiteral("renewed-refresh-token");
+    check(AccountStore::save(loaded, QString()) && AccountStore::load(loaded) == AccountStore::LoadStatus::Ok
+              && loaded.account.refreshToken == "renewed-refresh-token", "a renewed session is saved the same way");
+    AccountStore::SavedAccount more{QString(), QStringLiteral("client-b"), second.account};
+    check(AccountStore::add(more, QString()) && names() == "AtwSecond* AtwTest", "a second account without one");
+    check(AccountStore::loadOther(plain.localId, renewed, password) == AccountStore::LoadStatus::Ok && AccountStore::saveOther(renewed, password)
+              && AccountStore::loadOther(plain.localId, renewed, QString()) == AccountStore::LoadStatus::Ok, "the first one keeps its own protection");
+    check(AccountStore::changePassword(QString(), password) && AccountStore::isPasswordProtected()
+              && AccountStore::load(loaded) == AccountStore::LoadStatus::Locked && AccountStore::load(loaded, password) == AccountStore::LoadStatus::Ok
+              && AccountStore::loadOther(plain.localId, renewed, password) == AccountStore::LoadStatus::Ok
+              && AccountStore::loadOther(plain.localId, renewed, QString()) == AccountStore::LoadStatus::Locked, "a master password can be set for all of them");
+    check(!AccountStore::changePassword(QStringLiteral("wrong password"), QString()) && AccountStore::isPasswordProtected(), "it does not come off with a wrong one");
+    check(AccountStore::changePassword(password, QString()) && AccountStore::load(loaded) == AccountStore::LoadStatus::Ok
+              && loaded.account.refreshToken == "second-refresh-token"
+              && AccountStore::loadOther(plain.localId, renewed, QString()) == AccountStore::LoadStatus::Ok
+              && renewed.account.refreshToken == "renewed-refresh-token", "and can be taken away again, with every sign-in still there");
+
     AccountStore::signOut();
     check(!QFile::exists(AccountStore::accountFilePath()) && !QFileInfo::exists(shelf) && AccountStore::accounts().isEmpty(),
           "sign-out deletes every saved account");
@@ -723,6 +760,8 @@ int main(int argc, char *argv[]) {
 
     QCommandLineOption signInOption("sign-in", QStringLiteral("Manage Microsoft sign-in without launching the game"));
     QCommandLineOption signOutOption("sign-out", QStringLiteral("Sign out of this ATW installation without launching the game"));
+    QCommandLineOption passwordOption("master-password", QStringLiteral("Give the saved sign-in a master password, or take it away again"));
+    parser.addOption(passwordOption);
     parser.addOption(signInOption);
     parser.addOption(signOutOption);
 
@@ -771,6 +810,8 @@ int main(int argc, char *argv[]) {
             placeOverGame(owner);
         return signInAccount(config.msaClientId, fromGame ? &owner : nullptr) ? 0 : 1;
     }
+    if (parser.isSet(passwordOption))
+        return changeMasterPassword(nullptr) ? 0 : 1;
     if (parser.isSet(authSelfTestOption))
         return runAuthSelfTest(app, config.msaClientId);
     if (parser.isSet(storeSelfTestOption))
@@ -911,6 +952,19 @@ int main(int argc, char *argv[]) {
             if (launcher.launch()) {
                 gamePid = launcher.pid();
                 logLine(QStringLiteral("[Launcher] The game stopped in Weave's startup (ClassCircularityError); started it again."));
+                if (shows)
+                    LaunchShow::put("pid", QByteArray::number(launcher.pid()));
+                return;
+            }
+        }
+        // Rare, and gone the next time. Twice in a row is a real problem, and then the player hears of it.
+        if (!retried && classic && !LaunchShow::has("quit") && running.elapsed() < 60000 && launcher.exitCode() != 0 && stoppedByFault(launcher.code(), startedAt)) {
+            retried = true;
+            QFile::remove(LaunchShow::file("pid"));
+            const QString code = QString::number(quint32(launcher.code()), 16);
+            if (launcher.launch()) {
+                gamePid = launcher.pid();
+                logLine(QStringLiteral("[Launcher] The game stopped with code 0x%1 while starting; started it again.").arg(code));
                 if (shows)
                     LaunchShow::put("pid", QByteArray::number(launcher.pid()));
                 return;

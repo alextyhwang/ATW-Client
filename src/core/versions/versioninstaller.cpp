@@ -1,5 +1,6 @@
 #include "versioninstaller.h"
 
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -34,6 +35,9 @@ namespace GameMods = Atw::Core::GameMods;
 
 namespace {
 const QString kSetup = QStringLiteral("data/lunar/atw-store/ATW-start.jar");
+// The Java of 1.8.9 also runs our setup program, for every version.
+const QString kJava = QStringLiteral("runtime/java");
+const QByteArray kJavaReady = "java";
 #ifdef Q_OS_MACOS
 const QString kIcon = QStringLiteral("/branding/atw.icns");
 #else
@@ -155,14 +159,17 @@ void VersionInstaller::open() {
     if (disk && !list.versions.isEmpty())
         return;
     list = List::load(root);
-    for (const File& each : list.files)
+    for (const File& each : list.files) {
         sizes.insert(each.hash, each.size);
+        for (const auto& piece : each.pieces)
+            sizes.insert(piece.first, piece.second);
+    }
     for (const Object& each : list.objects)
         sizes.insert(each.hash, each.size);
     QStringList shelves{root + QStringLiteral("/versions/files")};
     if (const QString more = qEnvironmentVariable("ATW_FILES"); !more.isEmpty())
         shelves << more;    // the packager's cache
-    disk.reset(new Disk(root, list, shelves));
+    disk.reset(new Disk(root, list, shelves, Disk::launchers()));
 }
 
 void VersionInstaller::measure() {
@@ -170,10 +177,12 @@ void VersionInstaller::measure() {
     disk->look();
     QHash<QString, qint64> missing;
     for (const GameVersions::Version& each : GameVersions::all()) {
-        if (each.classic())
+        if (each.bundled())
             continue;
         qint64 bytes = 0;
-        if (!GameVersions::installed(each)) {
+        if (!GameVersions::installed(each) && each.classic())
+            bytes = disk->plan(each.id).bytes;
+        else if (!GameVersions::installed(each)) {
             bytes = disk->plan(each.id).bytes;
             for (const GameMods::Entry& mod : GameMods::list(each, GameVersions::modsDirectory(each)))
                 if (mod.speed && !mod.present)
@@ -195,12 +204,13 @@ void VersionInstaller::install(const QString& wanted) {
     inputs.clear();
     speed.clear();
     steps.clear();
+    pieced.clear();
     arriving.clear();
     plan = Plan();
     total = 0;
     downloads.reset();
     open();
-    if (version.classic() || version.id != wanted || !list.versions.contains(wanted))
+    if (version.bundled() || version.id != wanted || !list.versions.contains(wanted))
         return end(QStringLiteral("This copy of ATW Client is incomplete. Unpack ATW again."));
     if (GameVersions::installed(version))
         return end({});
@@ -223,7 +233,8 @@ void VersionInstaller::begin(const GameVersions::Version& version) {
     plan = disk->plan(id);
     total = plan.bytes;
     const QString mods = GameVersions::modsDirectory(version);
-    const GameMods::Plan more = GameMods::prepare(version, mods);
+    // 1.8.9 has its mods among its files.
+    const GameMods::Plan more = version.classic() ? GameMods::Plan() : GameMods::prepare(version, mods);
     for (const GameVersions::SpeedMod& mod : more.missing)
         total += mod.size;
     const qint64 room = QStorageInfo(root).bytesAvailable(), needed = plan.room + 200000000;
@@ -252,43 +263,78 @@ void VersionInstaller::begin(const GameVersions::Version& version) {
                 hashes.insert(list.files[number].hash);
         return hashes;
     };
+    // The Java that does the work below may be on its way as well.
+    const bool noJava = std::any_of(plan.folders.begin(), plan.folders.end(), [this](int number) { return list.folders[number].to == kJava; });
     for (const int number : plan.folders) {
         QVector<int> needs = list.folders[number].unpack;
         for (const auto& inside : list.folders[number].with)
             needs << inside.second;
-        steps.append({waits(needs), [this, number]() { return makeFolder(list.folders[number]); },
-                      [this, number]() { disk->remember(list.folders[number].to, list.folders[number].key); }});
+        QSet<QByteArray> before = waits(needs);
+        const bool java = list.folders[number].to == kJava;
+        if (noJava && !java)
+            before.insert(kJavaReady);
+        steps.append({before, [this, number]() { return makeFolder(list.folders[number]); }, [this, number, java]() {
+            disk->remember(list.folders[number].to, list.folders[number].key);
+            for (Step& step : steps)
+                if (java)
+                    step.waits.remove(kJavaReady);
+        }});
     }
     if (!plan.jars.isEmpty()) {
         QVector<int> needs;
         for (const int number : plan.jars)
             needs << list.jars[number].file;
-        steps.append({waits(needs), [this]() { return makeJars(plan.jars); }, [this]() {
+        QSet<QByteArray> before = waits(needs);
+        if (noJava)
+            before.insert(kJavaReady);
+        steps.append({before, [this]() { return makeJars(plan.jars); }, [this]() {
             for (const int number : plan.jars)
                 disk->remember(list.jars[number].to, list.jars[number].made);
         }});
     }
 
+    // Java makes the rest, and with these it shows the player's skin while the rest is on its way.
+    early.clear();
+    auto soon = [this](int number) {
+        early.insert(list.files[number].hash);
+        for (const auto& piece : list.files[number].pieces)
+            early.insert(piece.first);
+    };
+    for (const int number : plan.folders)
+        if (list.folders[number].to == kJava) {
+            for (const int archive : list.folders[number].unpack)
+                soon(archive);
+            for (const auto& inside : list.folders[number].with)
+                soon(inside.second);
+        }
+    for (const int number : plan.files)
+        if (const QString& to = list.files[number].to; to.startsWith(QLatin1String("runtime/weave/vanilla-")) || to.contains(QLatin1String("/.weave/mods/ATWRebrand")) || to.contains(QLatin1String("/libraries/com/google/code/gson/")))
+            soon(number);
     for (const int number : plan.files)
         fetch(number, false);
     for (const int number : plan.inputs)
         fetch(number, true);
     for (const int number : plan.objects)
         fetch(list.objects[number]);
+    for (const int number : std::as_const(pieced))
+        join(number);
     for (const GameVersions::SpeedMod& mod : more.missing) {
         speed.insert(mod.sha512, mod);
         arriving.insert(mod.sha512);
         downloads->add({mod.sha512, mod.size, list.address(mod.url, mod.sha512), {}, true});
     }
-    // The same content in 1.8.9. If somebody changed it there, ours is downloaded after all.
-    auto reuse = [this](const QString& from, const QString& to, const QByteArray& hash, bool link, const std::function<void()>& instead) {
-        const QString source = disk->path(from), target = disk->path(to), stage = temporary();
+    // The same content in 1.8.9 or in another launcher. If somebody changed it there, ours is downloaded after all.
+    auto reuse = [this](const QString& source, const QString& to, const QByteArray& hash, bool link, const std::function<void()>& instead) {
+        const QString target = disk->path(to), stage = temporary();
         auto good = QSharedPointer<bool>::create(false);
         work([this, source, target, stage, hash, link, good]() -> QString {
             if (!sameHash(source, hash))
                 return {};
             if (!persist([&]() { return (link && hardLink(source, stage)) || QFile::copy(source, stage); }, 5) || !moveInto(stage, target))
                 return writeTrouble(target);
+            // A copy keeps the write protection of what it was made from, and the next version of the file could not replace it.
+            if (!link)
+                QFile::setPermissions(target, QFile::permissions(target) | QFile::WriteOwner | QFile::WriteUser);
             *good = true;
             return {};
         }, [this, to, hash, link, good, instead](const QString& why) {
@@ -305,11 +351,16 @@ void VersionInstaller::begin(const GameVersions::Version& version) {
     };
     for (const int number : plan.copies) {
         const File& file = list.files[number];
-        reuse(file.same, file.to, file.hash, false, [this, number]() { fetch(number, false); });
+        const bool ours = !file.same.isEmpty() && QFileInfo(disk->path(file.same)).size() == file.size;
+        reuse(ours ? disk->path(file.same) : disk->nearby(file), file.to, file.hash, false, [this, number]() { fetch(number, false); });
     }
     for (const int number : plan.links) {
         const Object& object = list.objects[number];
-        reuse(Disk::classicObject(object.hash), Disk::object(object.hash), object.hash, true, [this, number]() { fetch(list.objects[number]); });
+        reuse(disk->path(Disk::classicObject(object.hash)), Disk::object(object.hash), object.hash, true, [this, number]() { fetch(list.objects[number]); });
+    }
+    for (const int number : plan.others) {
+        const Object& object = list.objects[number];
+        reuse(disk->nearby(object), Disk::object(object.hash), object.hash, false, [this, number]() { fetch(list.objects[number]); });
     }
     if (trouble.isEmpty())
         downloads->start();
@@ -322,8 +373,57 @@ void VersionInstaller::fetch(int number, bool input) {
         inputs.insert(file.hash);
     else
         targets[file.hash] << file.to;
-    if (!arriving.contains(file.hash))
-        download(file.hash, file.size, list.address(file));
+    if (arriving.contains(file.hash))
+        return;
+    if (file.pieces.isEmpty() || !disk->shelf(file.hash, file.size).isEmpty())
+        return download(file.hash, file.size, list.address(file));
+    arriving.insert(file.hash);
+    pieced << number;
+    for (const auto& piece : file.pieces) {
+        inputs.insert(piece.first);
+        if (!arriving.contains(piece.first))
+            download(piece.first, piece.second, list.address(list.server.isEmpty() ? QString() : list.server + QString::fromLatin1(piece.first), piece.first));
+    }
+}
+
+// Once all pieces are here, the file goes where it belongs, and what is made from it can begin.
+void VersionInstaller::join(int number) {
+    const File file = list.files[number];
+    QStringList places;
+    for (const QString& to : targets.value(file.hash))
+        places << disk->path(to);
+    if (inputs.contains(file.hash))
+        places << disk->part(file.hash);
+    QSet<QByteArray> before;
+    for (const auto& piece : file.pieces)
+        before.insert(piece.first);
+    steps.append({before, [this, file, places]() { return makeWhole(file, places); }, [this, file]() { placed(file.hash, {}, false); }});
+}
+
+QString VersionInstaller::makeWhole(const File& file, const QStringList& places) const {
+    for (const QString& to : places) {
+        const QString stage = temporary();
+        QFile whole(stage);
+        QCryptographicHash sum(file.hash.size() == 40 ? QCryptographicHash::Sha1 : file.hash.size() == 64 ? QCryptographicHash::Sha256 : QCryptographicHash::Sha512);
+        if (!whole.open(QIODevice::WriteOnly))
+            return writeTrouble(to);
+        for (const auto& piece : file.pieces) {
+            const QString shelf = disk->shelf(piece.first, piece.second);
+            QFile from(shelf.isEmpty() ? disk->part(piece.first) : shelf);
+            const QByteArray bytes = from.open(QIODevice::ReadOnly) ? qUncompress(from.readAll()) : QByteArray();
+            sum.addData(bytes);
+            if (whole.write(bytes) != bytes.size())
+                return writeTrouble(to);
+        }
+        if (!whole.flush())
+            return writeTrouble(to);
+        whole.close();
+        if (sum.result().toHex() != file.hash)
+            return QStringLiteral("Minecraft %1 could not be prepared: %2 is not what it should be.").arg(id, QFileInfo(to).fileName());
+        if (!moveInto(stage, to))
+            return writeTrouble(to);
+    }
+    return {};
 }
 
 void VersionInstaller::fetch(const Object& object) {
@@ -341,7 +441,7 @@ void VersionInstaller::download(const QByteArray& hash, qint64 size, const QStri
     }
     if (address.isEmpty())
         return fail(QStringLiteral("This copy of ATW Client is incomplete. Unpack ATW again."));
-    downloads->add({hash, size, address, size >= Downloads::kLarge ? disk->part(hash) : QString()});
+    downloads->add({hash, size, address, size >= Downloads::kLarge ? disk->part(hash) : QString(), false, early.contains(hash)});
 }
 
 // ---- What arrives
@@ -454,7 +554,7 @@ void VersionInstaller::complete() {
 #else
     const QString maybe;
 #endif
-    if (!left.files.isEmpty() || !left.folders.isEmpty() || !left.jars.isEmpty() || !left.objects.isEmpty() || !left.copies.isEmpty() || !left.links.isEmpty())
+    if (!left.files.isEmpty() || !left.folders.isEmpty() || !left.jars.isEmpty() || !left.objects.isEmpty() || !left.copies.isEmpty() || !left.links.isEmpty() || !left.others.isEmpty())
         return fail(QStringLiteral("Some files of Minecraft %1 disappeared while it was being prepared. Try again.").arg(id) + maybe);
     const QString mark = GameVersions::mark(version);
     QSaveFile file(mark);
@@ -464,6 +564,11 @@ void VersionInstaller::complete() {
     QSet<QString> wanted;
     for (const File& each : list.files)
         wanted.insert(QString::fromLatin1(each.hash));
+    // Of a version whose download was stopped.
+    for (const File& each : list.files)
+        if (!each.pieces.isEmpty() && !each.to.isEmpty() && QFileInfo(disk->path(each.to)).size() != each.size)
+            for (const auto& piece : each.pieces)
+                wanted.insert(QString::fromLatin1(piece.first));
     for (const Object& each : list.objects)
         wanted.insert(QString::fromLatin1(each.hash));
     for (const Jar& jar : list.jars)
@@ -605,6 +710,23 @@ QString VersionInstaller::makeFolder(const Folder& folder) {
         return writeTrouble(target);
     QStringList unpack{QStringLiteral("unpack"), stage, QString::number(folder.strip)};
     for (const int number : folder.unpack) {
+#ifdef Q_OS_WIN
+        // The first Java has none that could unpack it, and Windows has a program for that since 2018.
+        if (folder.to == kJava) {
+            QProcess tar;
+            tar.setProgram(qEnvironmentVariable("SystemRoot", QStringLiteral("C:/Windows")) + QStringLiteral("/System32/tar.exe"));
+            // Relative paths, because it cannot open one with letters the system's code page doesn't have, as in some users' names.
+            const QDir here(root);
+            tar.setWorkingDirectory(root);
+            tar.setArguments({QStringLiteral("-xf"), native(here.relativeFilePath(input(number))), QStringLiteral("--strip-components"), QString::number(folder.strip),
+                              QStringLiteral("-C"), native(here.relativeFilePath(stage))});
+            tar.setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments* arguments) { arguments->flags |= CREATE_NO_WINDOW; });
+            tar.start();
+            if (!tar.waitForStarted(15000) || !tar.waitForFinished(300000) || tar.exitStatus() != QProcess::NormalExit || tar.exitCode() != 0)
+                return QStringLiteral("Java could not be unpacked. This needs Windows 10 or newer.");
+            continue;
+        }
+#endif
         if (!Tarball::is(input(number)))
             unpack << input(number);
         else if (const QString why = Tarball::unpack(input(number), stage, folder.strip); !why.isEmpty())
@@ -681,7 +803,7 @@ void VersionInstaller::remove(const QString& wanted) {
     QStringList others;
     bool shared = false;
     for (const GameVersions::Version& each : GameVersions::all())
-        if (!each.classic() && each.id != wanted && GameVersions::installed(each)) {
+        if (!each.bundled() && each.id != wanted && GameVersions::installed(each)) {
             others << each.id;
             shared = shared || each.java == gone.java;
         }

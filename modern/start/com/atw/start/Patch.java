@@ -139,7 +139,8 @@ public final class Patch implements Opcodes {
 
     static List<Change> lunar() {
         return List.of(
-            new Change("the version line", c -> recipe(c, "Version \u0001") || cut(c), Patch::version),
+            new Change("the version line", c -> recipe(c, "Version \u0001") || recipe(c, VERSION) && (says(c, CUT) || says(c, NUMBER)), Patch::version),
+            new Change("the middle of the HUD editor", c -> says(c, "btnCosmetics") && says(c, "addModsToRegion"), Patch::middle),
             new Change("the servers Lunar adds", c -> says(c, "pinned_manager.json"), Patch::servers));
     }
 
@@ -463,10 +464,22 @@ public final class Patch implements Opcodes {
         return false;
     }
 
-    private static final String VERSION = "ATW Client \u0001", CUT = " \\(";
+    private static final String VERSION = "ATW Client \u0001", NUMBER = System.getProperty("atw.version", "1.0.0");
 
-    /** "Version 1.21.11 (v2.23.43-2651)" in the corner of Minecraft's option screens becomes what our main menu says. */
+    /** What the first ATW Client did there: it kept the number of Minecraft, up to the bracket. */
+    private static final String CUT = " \\(";
+
+    /** "Version 1.21.11 (v2.23.43-2651)" in the corner of Minecraft's option screens becomes "ATW Client 1.0.0", as in our main menu. */
     private static void version(ClassNode c) {
+        for (MethodNode m : c.methods) {
+            LdcInsnNode cut = recipe(c, VERSION) ? ldc(m, CUT) : null;
+            if (cut == null) continue;
+            // The bracket, split, 0 and the first part become our number.
+            for (int i = 0; i < 3; i++) m.instructions.remove(cut.getNext());
+            m.instructions.insertBefore(cut, new InsnNode(POP));
+            cut.cst = NUMBER;
+            return;
+        }
         List<InvokeDynamicInsnNode> found = new ArrayList<>();
         MethodNode in = null;
         for (MethodNode m : c.methods)
@@ -478,11 +491,67 @@ public final class Patch implements Opcodes {
         InvokeDynamicInsnNode joined = one("the line itself", found);
         joined.bsmArgs[0] = VERSION;
         InsnList list = new InsnList();
-        list.add(new LdcInsnNode(CUT));
-        list.add(new MethodInsnNode(INVOKEVIRTUAL, "java/lang/String", "split", "(Ljava/lang/String;)[Ljava/lang/String;", false));
-        list.add(new InsnNode(ICONST_0));
-        list.add(new InsnNode(AALOAD));
+        list.add(new InsnNode(POP));
+        list.add(new LdcInsnNode(NUMBER));
         in.instructions.insertBefore(joined, list);
+    }
+
+    private static final String MIDDLE = "atw$middle";
+
+    /**
+     * Lunar's logo and the three buttons in the middle of its HUD editor make room for ours, which the game draws there (skin/HudMenu.java). They come back
+     * while atw.lunar.middle is true, for the few things that are only in Lunar's own menu.
+     */
+    private static void middle(ClassNode c) {
+        List<MethodNode> logos = new ArrayList<>(), makers = new ArrayList<>();
+        for (MethodNode m : c.methods) {
+            if (ldc(m, "LUNAR") != null && ldc(m, "CLIENT") != null && m.desc.endsWith(")V")) logos.add(m);
+            if (m.name.equals("<init>") && ldc(m, "btnCosmetics") != null) makers.add(m);
+        }
+        MethodNode logo = one("its logo", logos), maker = one("its buttons", makers);
+        String supplier = "Ljava/util/function/BooleanSupplier;";
+        InvokeDynamicInsnNode made = null;
+        MethodInsnNode when = null;
+        String buttons = null;
+        for (AbstractInsnNode i : maker.instructions)
+            if (when == null && i instanceof MethodInsnNode call && call.getOpcode() == INVOKEVIRTUAL && call.desc.equals("(" + supplier + ")V") && call.getPrevious() instanceof InvokeDynamicInsnNode lambda)
+                for (AbstractInsnNode back = lambda.getPrevious(); back != null && buttons == null; back = back.getPrevious())
+                    if (back instanceof FieldInsnNode field && field.getOpcode() == GETFIELD) {
+                        buttons = field.desc;
+                        when = call;
+                        made = lambda;
+                    }
+        if (when == null) throw new Missing("when its buttons are there");
+        List<String> names = new ArrayList<>();
+        for (FieldNode field : c.fields) if (field.desc.equals(buttons)) names.add(field.name);
+        if (names.size() != 3) throw new Missing("its three buttons");
+        MethodNode asked = new MethodNode(ACC_PRIVATE | ACC_STATIC | ACC_SYNTHETIC, MIDDLE, "()Z", null, null);
+        asked.visitLdcInsn("atw.lunar.middle");
+        asked.visitMethodInsn(INVOKESTATIC, "java/lang/Boolean", "getBoolean", "(Ljava/lang/String;)Z", false);
+        asked.visitInsn(IRETURN);
+        asked.visitMaxs(1, 0);
+        for (AbstractInsnNode end : maker.instructions.toArray()) {
+            if (end.getOpcode() != RETURN) continue;
+            InsnList list = new InsnList();
+            for (String name : names) {
+                list.add(new VarInsnNode(ALOAD, 0));
+                list.add(new FieldInsnNode(GETFIELD, c.name, name, buttons));
+                list.add(new InvokeDynamicInsnNode("getAsBoolean", "()" + supplier, made.bsm, Type.getType("()Z"), new org.objectweb.asm.Handle(H_INVOKESTATIC, c.name, MIDDLE, "()Z", false), Type.getType("()Z")));
+                list.add(new MethodInsnNode(INVOKEVIRTUAL, when.owner, when.name, when.desc, false));
+            }
+            maker.instructions.insertBefore(end, list);
+        }
+        maker.maxStack = Math.max(maker.maxStack, 2);
+        org.objectweb.asm.tree.LabelNode shown = new org.objectweb.asm.tree.LabelNode();
+        InsnList first = new InsnList();
+        first.add(new MethodInsnNode(INVOKESTATIC, c.name, MIDDLE, "()Z", false));
+        first.add(new org.objectweb.asm.tree.JumpInsnNode(IFNE, shown));
+        first.add(new InsnNode(RETURN));
+        first.add(shown);
+        first.add(new org.objectweb.asm.tree.FrameNode(F_SAME, 0, null, 0, null));
+        logo.instructions.insert(first);
+        logo.maxStack = Math.max(logo.maxStack, 1);
+        c.methods.add(asked);
     }
 
     /** The list of pinned servers stays empty: the one method that puts something into its parent's map does nothing. */
@@ -571,9 +640,9 @@ public final class Patch implements Opcodes {
         return false;
     }
 
-    /** What version() leaves. Other places say "ATW Client" too, but none cuts a text. */
+    /** What version() leaves. Other places say "ATW Client" too, but none has our number. */
     private static boolean cut(ClassNode c) {
-        return recipe(c, VERSION) && says(c, CUT);
+        return recipe(c, VERSION) && says(c, NUMBER);
     }
 
     private static boolean recipe(ClassNode c, String text) {
@@ -669,6 +738,7 @@ public final class Patch implements Opcodes {
         if (change.equals("the switch of the class cache")) return says(c, SWITCH);
         if (change.equals("the name of the class cache")) return c.methods.stream().noneMatch(m -> calls(m, "hash") && m.name.equals("hash")) && c.methods.stream().anyMatch(m -> calls(m, "toHexString") && calls(m, "hashCode"));
         if (change.equals("the mixin stages")) return (stage(c).access & ACC_PUBLIC) != 0;
+        if (change.equals("the middle of the HUD editor")) return c.methods.stream().anyMatch(m -> m.name.equals(MIDDLE));
         return change.equals("the version line") && cut(c) || (change.equals("the servers Lunar adds") || change.equals("the second log file")) && c.methods.stream().anyMatch(Patch::empty);
     }
 

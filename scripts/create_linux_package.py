@@ -18,6 +18,8 @@ import tarfile
 import zipfile
 from pathlib import Path
 
+import clean_package
+
 # Lunar's Linux natives of 1.8.9 and Azul's Java 17, as versions.json pins them for the newer versions.
 HERE = Path(__file__).resolve().parent
 QT = ["Core", "Gui", "Widgets", "Svg", "Network", "DBus", "XcbQpa", "OpenGL", "WaylandClient", "WaylandEglClientHwIntegration", "WlShellIntegration"]
@@ -177,6 +179,7 @@ def main():
         copy(HERE.parent / "docs/LINUX.md", out / "README.md")
         # A Windows checkout may have given it line ends no shell reads.
         (out / START).write_bytes((HERE / "portable" / START).read_bytes().replace(b"\r\n", b"\n"))
+        clean_package.clean(out)       # the base may be older than the script that made it
         for path in out.rglob("*"):
             if path.name in SECRET:
                 raise SystemExit("A file that can hold a sign-in: " + str(path))

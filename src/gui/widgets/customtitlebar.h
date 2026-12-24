@@ -46,6 +46,8 @@ public:
     // Who is signed in, in place of the ATW tile and name.
     void setAccount(QWidget* plate);
     void showAccount(bool on);
+    // Neither the account nor the tile: setup pages have a tile of their own (setupheader.h).
+    void showNothing();
     TitleButton* logs() const { return logsButton; }
 
 protected:

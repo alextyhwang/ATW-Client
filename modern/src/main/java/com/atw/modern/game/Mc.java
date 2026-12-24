@@ -545,6 +545,34 @@ public final class Mc {
         //#endif
     }
 
+    /** The interface at the size that is set now. */
+    public static void resizeInterface() {
+        //#if MC >= 260100
+        mc().resizeGui();
+        //#else
+        mc().resizeDisplay();
+        //#endif
+    }
+
+    /** Builds what is seen of the world anew. */
+    public static void rebuildWorld() {
+        //#if MC >= 260200
+        if (mc().levelExtractor != null) mc().levelExtractor.allChanged();
+        //#else
+        if (mc().levelRenderer != null) mc().levelRenderer.allChanged();
+        //#endif
+    }
+
+    /** Whether the player may use the commands of an operator. */
+    public static boolean operator() {
+        if (mc().player == null) return false;
+        //#if MC >= 12111
+        return mc().player.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER);
+        //#else
+        return mc().player.hasPermissions(2);
+        //#endif
+    }
+
     /** For tests: what the wheel and the keyboard would send to the open screen. */
     public static void wheel(double by) {
         //#if MC >= 12002

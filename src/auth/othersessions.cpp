@@ -15,8 +15,6 @@ OtherSessions::OtherSessions(const QString& configuredClientId, QObject* parent)
 void OtherSessions::start(const QString& masterPassword) {
     password = masterPassword;
     waiting.clear();
-    if (password.isEmpty())
-        return;
     for (const AccountStore::AccountInfo& account : AccountStore::accounts())
         if (!account.current)
             waiting << account.localId;

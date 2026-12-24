@@ -254,7 +254,9 @@ public final class LunarMenuHook extends Hook {
         code = new InsnList();
         code.add(new VarInsnNode(ILOAD, 1));
         ask(wheel, code, MODS, "wheel", "(I)Z", new InsnNode(ICONST_1), new InsnNode(IRETURN));
-        ask(key, new InsnList(), MODS, "ignoresKeys", "()Z", new InsnNode(RETURN));
+        code = new InsnList();
+        code.add(new VarInsnNode(ALOAD, 2));
+        ask(key, code, MODS, "ignoresKeys", "(Ljava/lang/Object;)Z", new InsnNode(RETURN));
         return true;
     }
 

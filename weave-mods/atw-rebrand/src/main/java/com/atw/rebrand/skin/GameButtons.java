@@ -11,7 +11,7 @@ import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 
-/** Minecraft's own buttons: pause, options, worlds, servers and the rest. */
+/** Minecraft's own buttons: options, worlds, servers and the rest. */
 public final class GameButtons {
     private static final ResourceLocation WIDGETS = new ResourceLocation("textures/gui/widgets.png");
     private static final java.lang.reflect.Field HEIGHT = height();

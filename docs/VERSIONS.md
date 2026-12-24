@@ -122,6 +122,29 @@ python scripts/versions/check.py PACKAGE
 - The repository is public and the pack is private, so the address is only in the package. Without `--server` our files go into the package
   (`versions/files`, 21 MB with three packs).
 
+### The small download
+
+What people get is the launcher alone, about 22 MB. `small.py` makes it of a finished package of any system:
+
+```powershell
+python scripts/versions/small.py PACKAGE OUT --cache FILES --server SERVER --code WORD
+npx wrangler deploy                                                      # in SERVER, as above
+```
+
+It prints the line people paste: `irm https://ADDRESS/get/WORD/windows | iex` in PowerShell, `curl -fsSL https://ADDRESS/get/WORD/unix | bash` on a Mac or
+Linux. The scripts are in `scripts/setup`. A file a terminal downloads has no mark "from the internet", so neither SmartScreen nor Gatekeeper asks.
+The same line again brings the newest version and keeps everything of the player. WORD is only in the address, never in the repository.
+
+- `catalog.json` has `classic` with a pin, and then 1.8.9 is a version that is downloaded like the others (`Version::bundled()` is false).
+- Minecraft's files come from Mojang, or from `.minecraft`, Prism, PolyMC, Modrinth or CurseForge on that computer when their content is right
+  (`Disk::nearby`). They are copied, never linked, and nothing is written there. `ATW_NEARBY` names other folders for a test.
+- Java is Azul's 17 with Mesa's OpenGL put into it on Windows. It comes first, together with what the skin page needs, because it also runs our setup program.
+  Windows unpacks that one with its own `tar.exe`, which only gets relative paths: it cannot open names outside the system's code page.
+- Files of ours above 24 MB are on the server in pieces packed with zlib (`File::pieces`).
+- Not in it: the class cache, which has Minecraft's classes in it. The first start of 1.8.9 makes it and is slower for that.
+- The pictures of the versions are in it small, and the large ones come with the first version.
+- `clean_package.py` runs over it, and what it calls personal is never put on the server.
+
 ## Fast starts
 
 A start used to read, rename and patch about 50,000 classes again each time. Now the first start keeps the finished ones, and
@@ -186,6 +209,10 @@ Keep them inside `game/` and `mixin/`, where possible, so that features never as
 - `game/Canvas.draw(Batch, texture)` is the one drawing call of the menus: rectangles with a color at each corner,
   or a picture. The player on the Skin page is drawn on the processor (`LookModel`), so no renderer has to know it.
 - `ATW-look.jar` holds pictures, letters, icons and sounds for all versions.
+- The Settings tab: `game/Setting` is one row, whoever it belongs to. `game/GameOptions` reads every option from Minecraft's own list, known by the key of its name, and sets it as
+  Minecraft's screens do; `VideoPage` does what those screens do when they open and close. `KeyBinds`, `Languages`, `SkinParts` and `HostWorld` are the rest, `link/SodiumOptions` is what
+  Sodium and the mods on its page add. `SettingsPage.PLACES` says which group an option is in. A new one shows at the end of General until it is named there, and
+  `scripts/tests/test_settings_groups.py` fails: set `ATW_MC_CACHE` to the folder of `setup.py` and run it for every new version.
 - `skin/GameButtons`: the look of Minecraft's own screens (options, worlds, servers, confirm, disconnect). `BackdropMixin`,
   `ListMixin`, `ButtonMixin`, `SliderMixin` and the like only say where. Lunar's pages, inventories, chat and signs are left alone;
   other mods' screens keep their background and get our buttons. An error turns it off until the next start and logs one line.
@@ -585,8 +612,14 @@ the driver's `settle SECONDS`, which waits until every chunk in view is built.
 
 `modern/build.py --test` adds a driver (`modern/src/test`) that follows steps from the file in
 `-Datw.selftest`: press buttons by name, create a world, place players only this client sees,
-walk, draw a bow and report. `point`, `find`, `use`, `size`, `scale` and `loadpacks` cover the menus. `-Datw.slowStart=MS` holds
+walk, draw a bow and report. `point`, `find`, `use`, `size`, `scale` and `loadpacks` cover the menus; `settings` counts the settings of each group, `group NAME` opens one, and `set ID flip`, `step 1`, `slide 0.5`, `reset`, `press` or `write WORDS` uses one. `-Datw.slowStart=MS` holds
 every startup frame for pictures. The game answers on its log. From 26.3 the game drops key and mouse messages sent
 to a window without focus, so on a hidden desktop use the driver's `keyevent` and `clickat`. Test packages need an empty server
 list and volume 0. Settings copied from another package can name that package in
 `jvmArgs`, for example as a GC log path; remove it, or the test writes there.
+
+## Bringing a copy up to date
+
+`scripts/update_copy.py NEW COPY --backup FOLDER` puts the program of a new package into a copy somebody plays with, on Windows, Mac and Linux. Sign-ins, settings,
+profiles, options, servers, worlds, packs, screenshots, skins and downloaded versions stay. Close the game and the launcher first. `--dry` only counts.
+`scripts/tests/test_update_copy.py` tests it.

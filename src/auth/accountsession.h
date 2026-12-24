@@ -31,7 +31,7 @@ private:
     struct Loaded {
         AccountStore::LoadStatus status;
         AccountStore::SavedAccount saved;
-        QString password;
+        QString password, error;
     };
     void take(const Loaded& loaded);
     void refresh();

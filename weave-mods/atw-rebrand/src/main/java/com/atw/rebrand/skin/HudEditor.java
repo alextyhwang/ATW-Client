@@ -2,6 +2,7 @@ package com.atw.rebrand.skin;
 
 import static com.atw.rebrand.hook.LunarNames.*;
 
+import com.atw.rebrand.ATWRebrand;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
@@ -39,14 +40,25 @@ public final class HudEditor {
         return true;
     }
 
+    /** In a world, over the game itself: leaving goes back to the game. */
+    static void openInGame() {
+        if (LunarButtons.failed()) return;
+        asking = true;
+        menu = null;
+        Minecraft.getMinecraft().currentScreen = null;
+        try { ModsWindow.openEditor(); }
+        catch (RuntimeException | LinkageError error) { LunarButtons.fail(error); }
+        finally { asking = false; }
+        // Without the editor Minecraft's own menu is better than nothing.
+        if (Minecraft.getMinecraft().currentScreen == null) Minecraft.getMinecraft().displayGuiScreen(new net.minecraft.client.gui.GuiIngameMenu());
+    }
+
     public static void layout(Object screen) {
         if (LunarButtons.failed()) return;
         try {
             GuiScreen shown = Minecraft.getMinecraft().currentScreen;
             if (screen != current) {
-                GuiScreen before = asking ? null : ModsWindow.editorBehind();
-                // Lunar answers the menu key in its window with a new editor. The one behind it still has its undo list.
-                if (before != null) { Minecraft.getMinecraft().displayGuiScreen(before); return; }
+                if (!asking && ModsWindow.key(shown)) return;
                 from = asking ? menu : null;
                 current = screen;
                 view = shown;
@@ -58,7 +70,8 @@ public final class HudEditor {
             Object bar = Lunar.get(screen, HUD_COSMETICS);
             Lunar.show(bar, () -> true);
             // Lunar already keeps pieces from being grabbed through these two.
-            place(screen, Lunar.get(screen, HUD_MODS), 483, 379, 474, 61, () -> middle(screen));
+            float[] middle = HudMenu.area(playing());
+            place(screen, Lunar.get(screen, HUD_MODS), middle[0], middle[1], middle[2], middle[3], () -> middle(screen));
             place(screen, bar, 565.9f, 708, 308.1f, 78, () -> bar(screen));
         } catch (RuntimeException | LinkageError error) {
             LunarButtons.fail(error);
@@ -86,13 +99,23 @@ public final class HudEditor {
         faded = Math.max(0.12f, Math.min(1, faded + (moving ? -step : step)));
         Paint.alpha = alpha * faded;
         try {
-            float s = Paint.s, size = Type.size(20 * s);
-            Wordmark.draw("ATW CLIENT", Paint.x(720), Paint.y(296), 380 * s);
-            Page.button("Mods", 483, 379, 230, 56, Surface.Size.NORMAL, 24, true, "editor mods", button -> ModsWindow.openMods(false));
-            Page.button("Settings", 727, 379, 230, 56, Surface.Size.NORMAL, 24, false, "editor settings", button -> ModsWindow.openMods(true));
-            String hint = "Drag your HUD to move it";
-            MainMenu.footer(hint, Paint.x(720) - Type.width(hint, size) / 2, Paint.y(460), size, Surface.TEXT);
+            HudMenu.draw(playing(), GameActions.ownWorld(), "Achievements", true, HudEditor::chosen);
         } finally { Paint.alpha = alpha; }
+    }
+
+    private static boolean playing() { return GameActions.inWorld(); }
+
+    private static void chosen(int button) {
+        Minecraft game = Minecraft.getMinecraft();
+        switch (button) {
+            case HudMenu.MODS: ModsWindow.openMods(false); break;
+            case HudMenu.SETTINGS: ModsWindow.openMods(true); break;
+            case HudMenu.BACK: leave(); break;
+            case HudMenu.ADVANCEMENTS: GameActions.achievements(); break;
+            case HudMenu.STATISTICS: GameActions.statistics(); break;
+            case HudMenu.HOST: GameActions.hostWorld(); break;
+            default: GameActions.leave();
+        }
     }
 
     private static void bar(Object screen) {
@@ -133,7 +156,7 @@ public final class HudEditor {
     /** The menu key closes what it opened. Not with the very press that opened it, and not as part of Ctrl+Z. */
     public static void key(Object screen, Object key) {
         if (LunarButtons.failed() || screen != current || key == null || Keyboard.isRepeatEvent() || Keyboard.getEventNanoseconds() == openedBy || GuiScreen.isCtrlKeyDown()) return;
-        try { if (key.toString().equals(ModsWindow.menuKey())) leave(); }
+        try { if (key.toString().equals(ModsWindow.menuKey())) { leave(); ModsWindow.closedByKey(); } }
         catch (RuntimeException | LinkageError error) { LunarButtons.fail(error); }
     }
 
@@ -224,7 +247,10 @@ public final class HudEditor {
         }
     }
 
-    private static boolean button() { return Page.over(483, 379, 474, 61) || Page.over(565.9f, 708, 308.1f, 78); }
+    private static boolean button() {
+        float[] middle = HudMenu.area(playing());
+        return Page.over(middle[0], middle[1], middle[2], middle[3]) || Page.over(565.9f, 708, 308.1f, 78);
+    }
 
     /** Replaces the logo in the middle. */
     public static boolean title() { return !LunarButtons.failed(); }

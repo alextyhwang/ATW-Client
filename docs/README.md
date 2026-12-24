@@ -6,6 +6,7 @@ you need their evidence; this directory is not a collection to load wholesale.
 | Task | Current entry point |
 | --- | --- |
 | Build and repository layout | [Root README](../README.md) |
+| First start, import from Minecraft and Lunar, Modrinth packs | [Onboarding](ONBOARDING.md) |
 | Launcher/config UI and Figma reference | [UI design](UI_DESIGN.md) |
 | App icons, process names and game logos | [Branding](BRANDING.md) |
 | Brand kit: logo files, colours, type, screenshots | [Brand kit](../branding/README.md) |

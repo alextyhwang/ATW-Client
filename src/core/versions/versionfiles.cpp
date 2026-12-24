@@ -98,6 +98,10 @@ VersionFiles::List VersionFiles::List::load(const QString& root) {
     for (const QJsonValue& value : from["files"].toArray()) {
         const QJsonArray row = value.toArray();
         File each{row[0].toString(), row[1].toString().toLatin1(), qint64(row[2].toDouble()), row[3].toString(), row.size() > 4 ? row[4].toString() : QString()};
+        for (const QJsonValue& piece : row.size() > 5 ? row[5].toArray() : QJsonArray()) {
+            each.pieces << qMakePair(piece.toArray()[0].toString().toLatin1(), qint64(piece.toArray()[1].toDouble()));
+            good = good && isHash(each.pieces.last().first) && each.pieces.last().second > 0;
+        }
         good = good && (each.to.isEmpty() || plain(each.to)) && isHash(each.hash) && each.size >= 0 && (each.same.isEmpty() || plain(each.same));
         list.files << each;
     }
@@ -140,7 +144,7 @@ VersionFiles::List VersionFiles::List::load(const QString& root) {
     return good ? list : List();
 }
 
-VersionFiles::Disk::Disk(const QString& root, const List& list, const QStringList& shelves) : root(root), list(list), shelves(shelves) {
+VersionFiles::Disk::Disk(const QString& root, const List& list, const QStringList& shelves, const QStringList& games) : root(root), list(list), shelves(shelves), games(games) {
     QFile file(store() + kKnown);
     if (file.open(QIODevice::ReadOnly))
         for (const QByteArray& line : file.readAll().split('\n'))
@@ -169,6 +173,62 @@ QString VersionFiles::Disk::shelf(const QByteArray& hash, qint64 size) const {
 
 qint64 VersionFiles::Disk::toFetch(const QByteArray& hash, qint64 size) const {
     return shelved.value(hash, -1) == size ? 0 : qMax<qint64>(0, size - parts.value(hash));
+}
+
+qint64 VersionFiles::Disk::toFetch(const File& file) const {
+    if (file.pieces.isEmpty() || shelved.value(file.hash, -1) == file.size)
+        return toFetch(file.hash, file.size);
+    qint64 bytes = 0;
+    for (const auto& piece : file.pieces)
+        bytes += toFetch(piece.first, piece.second);
+    return bytes;
+}
+
+QStringList VersionFiles::Disk::launchers() {
+    if (qEnvironmentVariableIsSet("ATW_NEARBY"))
+        return qEnvironmentVariable("ATW_NEARBY").split(QDir::listSeparator(), Qt::SkipEmptyParts);
+    const QString home = QDir::homePath();
+#if defined(Q_OS_WIN)
+    const QString roaming = QDir::fromNativeSeparators(qEnvironmentVariable("APPDATA", home + QStringLiteral("/AppData/Roaming")));
+    QStringList places{roaming + QStringLiteral("/.minecraft")};
+#elif defined(Q_OS_MACOS)
+    const QString roaming = home + QStringLiteral("/Library/Application Support");
+    QStringList places{roaming + QStringLiteral("/minecraft")};
+#else
+    const QString roaming = home + QStringLiteral("/.local/share");
+    QStringList places{home + QStringLiteral("/.minecraft"), home + QStringLiteral("/.var/app/com.mojang.Minecraft/.minecraft")};
+#endif
+    for (const char* name : {"/PrismLauncher", "/PolyMC", "/ModrinthApp/meta", "/com.modrinth.theseus/meta"})
+        places << roaming + QLatin1String(name);
+    places << home + QStringLiteral("/curseforge/minecraft/Install");
+    places.erase(std::remove_if(places.begin(), places.end(), [](const QString& place) { return !QFileInfo(place).isDir(); }), places.end());
+    return places;
+}
+
+QString VersionFiles::Disk::nearby(const File& file) const {
+    static const QRegularExpression official(QStringLiteral("^https://(libraries|resources\\.download)\\.minecraft\\.net/|^https://(piston-data|piston-meta|launcher|launchermeta)\\.mojang\\.com/"));
+    static const QRegularExpression game(QStringLiteral("(?:/versions/|^runtime/weave/vanilla-)([0-9.]+)(?:/[0-9.]+)?\\.jar$"));
+    if (games.isEmpty() || !official.match(file.from).hasMatch())
+        return {};
+    QStringList inside;
+    if (const int at = int(file.to.lastIndexOf(QLatin1String("/libraries/"))); at >= 0)
+        inside << file.to.mid(at);
+    else if (const auto match = game.match(file.to); match.hasMatch())
+        inside << QStringLiteral("/versions/%1/%1.jar").arg(match.captured(1)) << QStringLiteral("/libraries/com/mojang/minecraft/%1/minecraft-%1-client.jar").arg(match.captured(1));
+    else if (const int objects = int(file.to.lastIndexOf(QLatin1String("/assets/objects/"))); objects >= 0)
+        inside << file.to.mid(objects);
+    for (const QString& folder : games)
+        for (const QString& place : inside)
+            if (const QFileInfo found(folder + place); found.isFile() && found.size() == file.size)
+                return found.filePath();
+    return {};
+}
+
+QString VersionFiles::Disk::nearby(const Object& object) const {
+    for (int i = 0; i < theirs.size(); ++i)
+        if (theirs[i].value(object.hash, -1) == object.size)
+            return games[i] + QStringLiteral("/assets/objects/") + QString::fromLatin1(object.hash.left(2)) + QLatin1Char('/') + QString::fromLatin1(object.hash);
+    return {};
 }
 
 void VersionFiles::Disk::remember(const QString& to, const QByteArray& hash) {
@@ -229,6 +289,9 @@ void VersionFiles::Disk::look() {
     here = listObjects(path(kObjects));
     if (classic.isEmpty())
         classic = listObjects(path(kClassicObjects));
+    if (theirs.isEmpty())
+        for (const QString& folder : games)
+            theirs << listObjects(folder + QStringLiteral("/assets/objects/"));
 }
 
 VersionFiles::Plan VersionFiles::Disk::plan(const QString& version) {
@@ -241,14 +304,14 @@ VersionFiles::Plan VersionFiles::Disk::plan(const QString& version) {
         if (plan.inputs.contains(number) || plan.files.contains(number))
             return;
         where << number;
-        plan.bytes += toFetch(file.hash, file.size);
-        plan.room += file.size;
+        plan.bytes += toFetch(file);
+        plan.room += file.pieces.isEmpty() ? file.size : file.size * 2;
     };
     for (const int number : found->files) {
         const File& file = list.files[number];
         if (has(number))
             continue;
-        if (!file.same.isEmpty() && QFileInfo(path(file.same)).size() == file.size)
+        if ((!file.same.isEmpty() && QFileInfo(path(file.same)).size() == file.size) || !nearby(file).isEmpty())
             plan.copies << number;
         else
             fetch(plan.files, number);
@@ -292,6 +355,11 @@ VersionFiles::Plan VersionFiles::Disk::plan(const QString& version) {
             continue;
         if (classic.value(object.hash, -1) == object.size) {
             plan.links << i;
+            continue;
+        }
+        if (!nearby(object).isEmpty()) {
+            plan.others << i;
+            plan.room += object.size;
             continue;
         }
         plan.objects << i;

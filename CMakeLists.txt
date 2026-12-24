@@ -70,8 +70,10 @@ find_package(ZLIB REQUIRED)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
 # ---------------------------- Get current version and tag --------------------------------
-set(LCQT_VERSION 0.0.1)
-set(LCQT_VERSION_TAG v0.0.1)
+# The version of ATW Client: the launcher shows it and hands it to the game (-Datw.version). Java falls back to the number in
+# skin/Version.java and modern/start/com/atw/start/Patch.java; test_version_package.py checks that all are the same.
+set(LCQT_VERSION 1.0.0)
+set(LCQT_VERSION_TAG v1.0.0)
 
 # Version is set above; git tags can override if desired
 if(Git_FOUND)
@@ -206,6 +208,12 @@ set(ATW_CORE_SOURCES
         src/core/packs/packbook.h
         src/core/packs/packservice.cpp
         src/core/packs/packservice.h
+        src/core/onboard/foundgames.cpp
+        src/core/onboard/foundgames.h
+        src/core/onboard/gameoptions.cpp
+        src/core/onboard/gameoptions.h
+        src/core/onboard/nbt.cpp
+        src/core/onboard/nbt.h
         src/core/look/lookclient.cpp
         src/core/look/lookclient.h
         src/core/look/facestore.cpp
@@ -234,6 +242,10 @@ set(ATW_AUTH_UI_SOURCES
         src/gui/widgets/windowframe.h
         src/gui/widgets/hover.cpp
         src/gui/widgets/hover.h
+        src/auth/signinpanel.cpp
+        src/auth/signinpanel.h
+        src/gui/widgets/setupheader.cpp
+        src/gui/widgets/setupheader.h
         src/gui/widgets/setupdialog.cpp
         src/gui/widgets/setupdialog.h
         src/gui/style/atwtheme.cpp
@@ -299,6 +311,14 @@ set(ATW_WIDGET_UI_SOURCES
         src/gui/widgets/accountplate.h
         src/gui/widgets/accentpicker.cpp
         src/gui/widgets/accentpicker.h
+        src/core/onboard/importer.cpp
+        src/core/onboard/importer.h
+        src/core/onboard/programicons.cpp
+        src/core/onboard/programicons.h
+        src/core/onboard/packshop.cpp
+        src/core/onboard/packshop.h
+        src/gui/widgets/setupcards.cpp
+        src/gui/widgets/setupcards.h
         src/gui/widgets/setupview.cpp
         src/gui/widgets/setupview.h
         ${ATW_AUTH_UI_SOURCES}
@@ -681,5 +701,7 @@ endif()
 
 option(ATW_TESTS "Add the launcher's own tests (scripts/tests/tests.cmake)" OFF)
 if(ATW_TESTS)
+    # Lets tests put a made-up home folder, Microsoft and Modrinth in place of the real ones. Not for packages.
+    add_compile_definitions(ATW_TESTING)
     include(scripts/tests/tests.cmake)
 endif()

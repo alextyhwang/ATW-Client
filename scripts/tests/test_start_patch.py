@@ -97,6 +97,17 @@ SHAPES = {
         }""",
     "com/moonsworth/lunar/client/Words": """
         public class Words { static String full() { return "1.21.11 (v2.23.43-2651)"; } public static String corner() { return "Version " + full(); } }""",
+    "com/moonsworth/lunar/client/Knob": """
+        import java.util.function.BooleanSupplier;
+        public class Knob { public String name; public BooleanSupplier shown = () -> true; public Knob(String name) { this.name = name; } public void when(BooleanSupplier shown) { this.shown = shown; } }""",
+    "com/moonsworth/lunar/client/Editor": """
+        public class Editor {
+            private final Knob mods, looks, waves; private final String other = "addModsToRegion"; public final StringBuilder drawn = new StringBuilder();
+            public Editor() { this(null); }
+            public Editor(String from) { mods = new Knob("mods"); looks = new Knob("btnCosmetics"); waves = new Knob("btnEmotes"); looks.when(() -> from == null); waves.when(() -> from == null); }
+            private void logo(StringBuilder to) { to.append("LUNAR").append("CLIENT"); }
+            public String draw() { drawn.setLength(0); for (Knob k : new Knob[] {mods, looks, waves}) if (k.shown.getAsBoolean()) drawn.append(k.name); logo(drawn); return drawn.toString(); }
+        }""",
     "com/moonsworth/lunar/client/Listed": """
         import java.util.*; public class Listed { private final Map<String, String> all = new HashMap<>(); public Map<String, String> all() { return all; } }""",
     "com/moonsworth/lunar/client/Pinned": """

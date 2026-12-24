@@ -19,7 +19,7 @@ bool AccountGate::willAsk() {
     case AccountStore::LoadStatus::Locked:
         return AccountStore::rememberedPassword(account.localId).isEmpty();
     case AccountStore::LoadStatus::Ok:
-        return true;    // a file from before master passwords
+        return false;
     default:
         return !AccountStore::hasUsableLunarAccount();
     }
@@ -29,8 +29,6 @@ void AccountGate::start() {
     QString error;
     switch (AccountStore::load(saved, password, &error)) {
     case AccountStore::LoadStatus::Ok:
-        if (!AccountStore::isPasswordProtected() && !upgradeLegacy())
-            return emit cancelled();
         if (keepPassword)
             AccountStore::rememberPassword(saved.localId, password);
         keepPassword = false;
@@ -60,7 +58,7 @@ void AccountGate::start() {
         if (AccountStore::hasUsableLunarAccount())
             return emit ready(false);
         return askSignIn(QStringLiteral(
-            "The saved sign-in could not be read. Sign in again to replace it."));
+            "Your sign-in only opens on the computer it was made on. Sign in once more here."));
     case AccountStore::LoadStatus::Unavailable: {
         AccountStore::log(QStringLiteral("Saved sign-in is temporarily unavailable: ") + error);
         if (AccountStore::hasUsableLunarAccount())
@@ -70,10 +68,13 @@ void AccountGate::start() {
                         QStringLiteral("Your saved sign-in is temporarily unavailable. It has been preserved.\n\n") + error);
         QPushButton* retry = box.addButton(QStringLiteral("Try again"), QMessageBox::AcceptRole);
         QPushButton* offline = box.addButton(QStringLiteral("Play offline"), QMessageBox::DestructiveRole);
+        QPushButton* anew = box.addButton(QStringLiteral("Sign in again"), QMessageBox::ActionRole);
         box.addButton(QMessageBox::Cancel);
         box.exec();
         if (box.clickedButton() == retry)
             return start();
+        if (box.clickedButton() == anew)
+            return askSignIn(QString());
         if (box.clickedButton() == offline)
             return emit ready(true);
         return emit cancelled();
@@ -109,28 +110,6 @@ void AccountGate::askPassword(const QString& notice) {
             AccountStore::forgetPassword();
         return start();
     }
-}
-
-// A version 1 file (DPAPI or Keychain) opened on this computer: ask for a
-// master password once and rewrite it as a portable version 2 file.
-bool AccountGate::upgradeLegacy() {
-    emit asking();
-    PasswordDialog dialog(PasswordDialog::Mode::Create, saved.account.name, QStringLiteral(
-        "ATW now protects your saved sign-in with a master password instead of locking it to this computer."));
-    if (dialog.exec() != QDialog::Accepted)
-        return false;
-    password = dialog.password();
-    QString error;
-    if (!AccountStore::save(saved, password, &error)) {
-        AccountStore::log(QStringLiteral("Could not protect the saved sign-in with a master password: ") + error);
-        emit asking();
-        QMessageBox::warning(nullptr, QStringLiteral("ATW Client"),
-            QStringLiteral("The master password could not be saved. The previous sign-in was kept.\n\n") + error);
-        return true;  // the decrypted session is still usable for this launch
-    }
-    keepPassword = dialog.remember();
-    AccountStore::log(QStringLiteral("Saved sign-in is now protected by a master password."));
-    return true;
 }
 
 void AccountGate::refreshSaved() {

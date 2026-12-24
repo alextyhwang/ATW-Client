@@ -81,6 +81,11 @@ public final class OtherMods {
             return settings != null;
         }
 
+        /** The page without opening it, for what can be read from it. */
+        Object page() {
+            return settings.apply(null);
+        }
+
         /** False when the mod has no page after all, or fails to make it. */
         public boolean open() {
             Screen before = Mc.screen();

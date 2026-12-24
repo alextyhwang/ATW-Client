@@ -217,7 +217,7 @@ public final class Driver implements Runnable {
             case "screen": say("screen " + (Mc.screen() == null ? "none" : Mc.screen().getClass().getName() + " \"" + Mc.screen().getTitle().getString() + "\"")); break;
             case "close": Mc.open(null); break;
             case "inside": inside(Mc.screen(), 0); break;
-            case "pause": Mc.mc().pauseGame(false); break;
+            case "pause": Mc.mc().pauseGame(with.equals("only")); break;
             case "server": server(with); break;
             case "cmd": chat(with); break;
             case "look": {
@@ -358,6 +358,9 @@ public final class Driver implements Runnable {
             case "up": Pages.up(); break;
             case "find": say("find " + Pages.scrollTo(with)); break;
             case "show": say("show " + Pages.show(with)); break;
+            case "settings": say("settings " + Pages.settings()); break;
+            case "group": Pages.group(with); break;
+            case "set": say("set " + Pages.set(with)); break;
             case "setting": say("setting " + Pages.setting(with)); break;
             case "default": Pages.reset(with); break;
             case "use": say("use " + with + " " + Pages.use(with)); break;
@@ -640,7 +643,7 @@ public final class Driver implements Runnable {
                 : what.equals("inventory") ? new net.minecraft.client.gui.screens.inventory.InventoryScreen(Mc.mc().player)
                 : what.equals("safety") ? new net.minecraft.client.gui.screens.multiplayer.SafetyScreen(from)
                 : what.equals("confirm") ? new net.minecraft.client.gui.screens.ConfirmScreen(yes -> Mc.open(from), Mc.words("Delete this world?"), Mc.words("It will be gone for a long time."))
-                : com.atw.rebrand.skin.MainMenu.options(from));
+                : com.atw.modern.game.GamePages.options(from));
     }
 
     private static boolean press(String label) {

@@ -24,6 +24,14 @@ HEADERS = """/*
   Cache-Control: public, max-age=31536000, immutable
   X-Content-Type-Options: nosniff
   X-Robots-Tag: noindex
+# The small download (small.py) keeps its names and changes with each release.
+/get/*
+  ! Cache-Control
+  Cache-Control: no-cache
+/get/:code/windows
+  Content-Type: text/plain; charset=utf-8
+/get/:code/unix
+  Content-Type: text/plain; charset=utf-8
 """
 WRANGLER = """{
   // Static files only, no code. "npx wrangler deploy" in this folder puts them online. Nothing lists the names,

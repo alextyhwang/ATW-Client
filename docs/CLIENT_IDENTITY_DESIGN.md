@@ -48,8 +48,9 @@ Every screen is laid out on a 1440 x 810 page and scaled to the window.
 - Removing an account in the account list asks first, in the same row.
 - Our own mods are cards in the Mods page like Lunar's, in an ATW section
   ([how a mod adds its settings](../weave-mods/MODULE_SETTINGS.md)).
-- Settings holds every Lunar setting. Waypoints is a filter there, and so is Staff
-  when the server grants it. The compact mod list sits next to the sorting order.
+- Settings holds every setting of Minecraft, OptiFine and Lunar, sorted by subject, with one search. Waypoints
+  is a button under General, and so is Staff when the server grants it. The compact mod list sits next to the
+  sorting order.
 - The HUD editor has a grid, dashed outlines and one bar: Hide grid, Reset, Done.
   Reset asks once more, and Ctrl+Z brings the old layout back.
 - ATW Options, or the key set as Mod menu, opens the HUD editor with Mods and Settings in

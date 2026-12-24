@@ -2,8 +2,11 @@ package com.atw.rebrand.skin;
 
 import com.atw.modern.ModList;
 import com.atw.modern.link.Bridge;
+import com.atw.modern.game.KeyBinds;
 import com.atw.modern.game.Keys;
+import com.atw.modern.game.Languages;
 import com.atw.modern.game.Mc;
+import com.atw.modern.game.Setting;
 import com.atw.modern.link.LunarMods;
 import com.atw.modern.link.LunarMods.Choice;
 import com.atw.modern.link.LunarMods.Option;
@@ -19,30 +22,34 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-/** The settings of one mod, or one of Lunar's groups of settings, in the rows of the 1.8.9 client. */
+/** The settings of one mod, or those of the Settings tab ({@link SettingsPage}), in the rows of the 1.8.9 client. */
 final class OptionRows {
     static final float ROW = 57, GAP = 8, RIGHT = 1227;
     private static final float TITLE = 26, PICKER = 176;
     private static final Map<String, String> KEYS = Map.ofEntries(Map.entry("LSHIFT", "Left Shift"), Map.entry("RSHIFT", "R Shift"), Map.entry("LCONTROL", "Left Ctrl"), Map.entry("RCONTROL", "Right Ctrl"),
             Map.entry("LMENU", "Left Alt"), Map.entry("RMENU", "Right Alt"), Map.entry("BACK", "Backspace"), Map.entry("RETURN", "Enter"), Map.entry("GRAVE", "`"), Map.entry("NONE", "Not set"), Map.entry("NOT BOUND", "Not set"));
 
-    enum Kind { HEADING, SWITCH, CHOICE, SLIDER, COLOR, KEY, TEXT, BUTTON, LUNAR }
+    enum Kind { HEADING, SWITCH, CHOICE, SLIDER, COLOR, KEY, TEXT, PICK, BUTTON, LUNAR }
 
     /** One line. Everything it can do is already bound to where it came from. */
     abstract static class Row {
         Kind kind;
         String name, text = "";
         int depth;
-        /** Null for our own settings. */
+        /** One of the three says whose setting it is: Lunar's, ours, or Minecraft's and the speed mods'. */
         Option option;
         ModList.Row own;
+        Setting setting;
+        /** The word in the bar that leads to this heading, or null. */
+        String part;
         /** A button of ours: its words and what it does. */
         String label;
         Runnable press;
 
-        boolean on() { return option != null ? option.on() : (Boolean) own.get.get(); }
+        boolean on() { return setting != null ? setting.on() : option != null ? option.on() : (Boolean) own.get.get(); }
 
         void flip() {
+            if (setting != null) { setting.flip(); return; }
             if (own != null) { own.press.accept(0); return; }
             boolean next = !option.on();
             option.set(new JsonPrimitive(next), String.valueOf(next));
@@ -69,7 +76,12 @@ final class OptionRows {
     private static int holding;
     private static boolean chosen;
     private static int part;
+    /** Where the pointer had the slider last, 0 to 1. */
+    private static double reached;
     private static boolean embedded;
+    /** Whether the list is at its end, and the part of it that was asked for last. */
+    private static boolean ended;
+    private static String gone;
 
     private OptionRows() {}
 
@@ -90,6 +102,14 @@ final class OptionRows {
             rows.add(row);
         }
         return rows;
+    }
+
+    static Row of(Setting from) {
+        Row row = new Line();
+        row.kind = Kind.valueOf(from.kind.name());
+        row.name = from.kind == Setting.Kind.PICK ? from.name : quiet(from.name);
+        row.setting = from;
+        return row;
     }
 
     static Row press(String name, String label, Runnable press) {
@@ -119,13 +139,46 @@ final class OptionRows {
         key = from.id;
     }
 
-    /** One of Lunar's groups, shown by the Settings tab below its own bar. */
-    static void group(String name) {
-        if (name.equals(key) && embedded) return;
+    /** The Settings tab, which has a bar and a list of groups of its own. */
+    static void embed() {
+        if (embedded) return;
         close();
         title = "";
-        key = name;
         embedded = true;
+    }
+
+    /** What is searched for, or empty. */
+    static String wanted() { return search.text().trim().toLowerCase(Locale.ROOT); }
+
+    /** One of Lunar's groups. Empty until Lunar has answered. */
+    static List<Row> lunar(String group) {
+        List<Row> rows = new ArrayList<>();
+        List<Option> options = LunarMods.options(group);
+        if (options != null) for (Option option : options) add(rows, option, 0, "");
+        return rows;
+    }
+
+    private static float top(List<Row> rows, Row wanted) {
+        float y = 0;
+        for (Row row : rows) {
+            if (row == wanted) return y;
+            y += height(row) + GAP;
+        }
+        return 0;
+    }
+
+    static void go(List<Row> rows, Row to) {
+        SCROLL.by(top(rows, to) - SCROLL.at());
+        gone = to.part;
+    }
+
+    /** Which of these headings the list has come to. */
+    static int part(List<Row> rows, List<Row> headings) {
+        int at = 0;
+        for (int i = 0; i < headings.size(); i++) if (top(rows, headings.get(i)) <= SCROLL.at() + 60) at = i;
+        // The last ones may be too short to reach the top.
+        if (ended) for (int i = at; i < headings.size(); i++) if (headings.get(i).part.equals(gone)) return i;
+        return ended ? headings.size() - 1 : at;
     }
 
     static void close() {
@@ -134,22 +187,36 @@ final class OptionRows {
         about = null;
         fixed = null;
         mod = null;
-        picking = sliding = null;
+        letGo();
+        picking = null;
         embedded = false;
         search = new TextBox();
         ModSide.reset();
         SCROLL.reset();
     }
 
-    static void wheel(int amount) { SCROLL.wheel(amount); }
+    static void wheel(int amount) {
+        SCROLL.wheel(amount);
+        gone = null;
+    }
 
     // ---- Keys ----
 
     static boolean typed() {
         int code = Keyboard.key;
         // The letter of a key that was just chosen follows on its own and is not meant for the search.
-        if (chosen && code == 0) { chosen = false; return true; }
+        boolean letter = Keyboard.letter != 0;
+        if (chosen && letter) { chosen = false; return true; }
         chosen = false;
+        if (editing != null && editing.kind == Kind.KEY && editing.setting != null) {
+            if (letter) return true;
+            Row row = editing;
+            if (code != 256 && !KeyBinds.known(Keyboard.game)) return true;
+            editing = null;
+            chosen = true;
+            if (code != 256) row.setting.bind(Keyboard.game);
+            return true;
+        }
         if (editing != null && editing.kind == Kind.KEY) {
             Row row = editing;
             if (code == 0) return true;
@@ -176,6 +243,19 @@ final class OptionRows {
         if (Keyboard.letter != 0) search.focus(true);
         search.key(Keyboard.letter, code);
         SCROLL.reset();
+        return true;
+    }
+
+    /** Whether the next key is meant for a setting. */
+    static boolean waits() { return editing != null && editing.kind == Kind.KEY; }
+
+    /** A mouse button can be a key too. True when it was taken for the one that is waited for. */
+    static boolean mouse(int button) {
+        if (editing == null || editing.kind != Kind.KEY || editing.setting == null) return false;
+        Row row = editing;
+        editing = null;
+        Sounds.play("click");
+        row.setting.bind(KeyBinds.mouse(button));
         return true;
     }
 
@@ -206,7 +286,8 @@ final class OptionRows {
         if (row.kind == Kind.KEY) return;
         String value = words.text();
         words = new TextBox();
-        if (row.kind == Kind.COLOR) {
+        if (row.setting != null) row.setting.write(value);
+        else if (row.kind == Kind.COLOR) {
             String digits = value.replace("#", "").trim();
             if (digits.matches("[0-9a-fA-F]{6}")) digits = "FF" + digits;
             if (digits.matches("[0-9a-fA-F]{8}")) paint(row.option, (int) Long.parseLong(digits, 16));
@@ -221,6 +302,7 @@ final class OptionRows {
     // ---- Rows from Lunar's settings ----
 
     private static List<Row> rows(String wanted) {
+        if (embedded) return SettingsPage.rows();
         if (fixed != null) {
             List<Row> rows = new ArrayList<>(fixed);
             if (!wanted.isEmpty()) rows.removeIf(row -> !row.name.toLowerCase(Locale.ROOT).contains(wanted));
@@ -241,10 +323,10 @@ final class OptionRows {
         return rows;
     }
 
-    private static Row heading(String name, String fold) {
+    static Row heading(String name, String fold) {
         Row row = new Line();
         row.kind = Kind.HEADING;
-        row.name = Surface.quiet(Surface.sentenceCase(name));
+        row.name = quiet(Surface.sentenceCase(name));
         row.text = fold;
         return row;
     }
@@ -286,9 +368,6 @@ final class OptionRows {
 
     private static boolean open(Row row) { return picking != null && row.option != null && picking.option.id.equals(row.option.id) && picking.option.key.equals(row.option.key); }
 
-    /** Lunar's general settings have the whole width, a mod's page has {@link ModSide} on its left. */
-    private static float start() { return embedded ? ModsWindow.LEFT : ModSide.START; }
-
     /** A page with only a few settings shows them all at once. */
     private static boolean searches() { return rows("").size() > FEW; }
 
@@ -301,8 +380,9 @@ final class OptionRows {
         float total = 4 - GAP;
         for (Row row : rows) total += GAP + height(row);
         SCROLL.measure(total, ModsWindow.VIEW);
+        ended = total > ModsWindow.VIEW && SCROLL.at() >= total - ModsWindow.VIEW - 1;
         if (!embedded) bar(!wanted.isEmpty() || rows.size() > FEW);
-        Page.clip(start(), ModsWindow.LIST, ModSide.END - start(), ModsWindow.VIEW);
+        Page.clip(ModSide.START, ModsWindow.LIST, ModSide.END - ModSide.START, ModsWindow.VIEW);
         float y = ModsWindow.LIST - SCROLL.at();
         for (Row row : rows) {
             if (y < ModsWindow.END && y + height(row) > ModsWindow.LIST) row(row, y);
@@ -312,10 +392,17 @@ final class OptionRows {
         SCROLL.bar(1256, ModsWindow.LIST, ModsWindow.VIEW);
         if (!embedded && about != null) ModSide.draw(icon, about);
         if (rows.isEmpty()) {
-            String none = fixed == null && LunarMods.options(key) == null ? "Loading..." : !wanted.isEmpty() ? "No matching settings" : "Nothing to set up";
-            Page.text(none, (start() + ModSide.END - Page.width(none, 20)) / 2, 420, 20, Surface.QUIET);
+            String none = !embedded && fixed == null && LunarMods.options(key) == null ? "Loading..." : !wanted.isEmpty() ? "No matching settings" : "Nothing to set up";
+            Page.text(none, ModSide.MIDDLE - Page.width(none, 20) / 2, 420, 20, Surface.QUIET);
         }
-        if (!Mouse.isButtonDown(0)) sliding = null;
+        if (!Mouse.isButtonDown(0)) letGo();
+    }
+
+    /** The slider is let go: what waited for that happens now. */
+    private static void letGo() {
+        Row row = sliding;
+        sliding = null;
+        if (row != null && row.setting != null) row.setting.slide(reached, true);
     }
 
     private static void bar(boolean searches) {
@@ -330,14 +417,14 @@ final class OptionRows {
     static void searchField(float x, float room) {
         ModsWindow.searchIcon(x);
         Page.area(x - 6, ModsWindow.TOP, room + 38, ModsWindow.BAR, then(button -> search.focus(true)));
-        if (search.text().isEmpty() && !search.focused()) Page.line("Search options...", x + 34, ModsWindow.MIDDLE, 21, 0xFFACACB7);
+        if (search.text().isEmpty() && !search.focused()) Page.line(embedded ? "Search all settings..." : "Search options...", x + 34, ModsWindow.MIDDLE, 21, 0xFFACACB7);
         else search.draw(x + 34, Page.top(ModsWindow.MIDDLE, 21), room, 21, false);
     }
 
     static void heading(String text, float left, float y) { Page.text(text, left + 2, y + 8, 17, Surface.QUIET); }
 
     private static void row(Row row, float y) {
-        float inset = 24 * row.depth, left = start() + inset;
+        float inset = 24 * row.depth, left = ModSide.START + inset;
         if (row.kind == Kind.HEADING) {
             if (row.text.isEmpty()) { heading(row.name, left, y); return; }
             boolean unfolded = UNFOLDED.contains(row.text), hovered = Page.area(left, y, 400, 26, then(button -> { if (!UNFOLDED.remove(row.text)) UNFOLDED.add(row.text); }));
@@ -347,7 +434,7 @@ final class OptionRows {
         }
         Page.rect(left, y, ModSide.END - left, height(row), row.depth == 0 ? 0xFF343435 : 0xFF2E2E30);
         if (row.own != null) row.text = words(row.own);
-        if (embedded || about == null) { if (Page.over(left, y, 420, ROW)) Page.tip(row.text); }
+        if (embedded || about == null) { if (Page.over(left, y, 420, ROW)) Page.tip(row.setting != null ? row.setting.text() : row.text); }
         else if (Page.over(left, y, ModSide.END - left, ROW)) ModSide.option(row.name, about.option(row.name, row.text));
         float free = switch (row.kind) {
             case SWITCH -> toggle(row, left, y);
@@ -356,15 +443,47 @@ final class OptionRows {
             case COLOR -> color(row, left, y);
             case KEY -> key(row, y);
             case TEXT -> text(row, y);
-            case BUTTON -> row.press != null ? button(row, y, row.label, row.press) : button(row, y, "Do it", () -> row.option.press());
-            default -> button(row, y, "In Lunar's menu", Bridge::openLunar);
+            case PICK -> pick(row, left, y);
+            case BUTTON -> row.setting != null ? button(row, y, row.setting.value(), row.setting::press) : row.press != null ? button(row, y, row.label, row.press) : button(row, y, "Do it", () -> row.option.press());
+            default -> button(row, y, "In the full menu", Bridge::openLunar);
         };
         if (row.option != null && row.kind != Kind.SWITCH && row.kind != Kind.BUTTON && row.kind != Kind.LUNAR && !row.option.plain) {
             free -= 43;
             Page.icon(Icon.RESET, free, y + 8, 38, 16, "Reset to default", then(button -> { row.option.reset(); picking = null; }));
         }
+        if (row.setting != null) free = more(row, free, y);
         Page.text(Page.fit(row.name, 20, free - left - 40), left + 20, Page.top(y + ROW / 2, 20), 20, Surface.TEXT);
+        if (row.setting == null || row.setting.usable()) return;
+        // It stays readable, and the click ends here.
+        Page.rect(left, y, ModSide.END - left, ROW, 0x99343435);
+        Page.area(left, y, ModSide.END - left, ROW, button -> finish());
     }
+
+    /** Between the name of a setting and its control: what else there is to know, and the way back to how it was. */
+    private static float more(Row row, float free, float y) {
+        Setting setting = row.setting;
+        if (!setting.plain() && row.kind != Kind.SWITCH) {
+            free -= 43;
+            Page.icon(Icon.RESET, free, y + 8, 38, 16, "Reset to default", then(button -> setting.reset()));
+        }
+        String note = setting.note(), clash = row.kind == Kind.KEY && !same(editing, row) ? setting.clash() : "";
+        if (!clash.isEmpty()) note = "Also used elsewhere";
+        if (note.isEmpty()) return free;
+        float width = Page.wide(note, 17);
+        free -= width + 16;
+        Page.line(note, free, y + ROW / 2, 17, clash.isEmpty() ? Surface.QUIET : 0xFFFFB45E);
+        if (!clash.isEmpty() && Page.over(free, y, width, ROW)) Page.tip("Also used for " + clash + ".");
+        return free;
+    }
+
+    /** "OFF" as "Off"; "AFK" and the like stay. */
+    private static String value(Setting setting) {
+        String value = setting.value();
+        return value.equals("ON") || value.equals("OFF") ? Surface.sentenceCase(value) : quiet(value);
+    }
+
+    /** Minecraft's words come in the player's language, and other languages need their capitals. */
+    private static String quiet(String words) { return Languages.english() ? Surface.quiet(words) : words; }
 
     private static void glyph(Icon icon, float x, float y, float size, boolean bright) {
         Paint.begin();
@@ -373,7 +492,7 @@ final class OptionRows {
     }
 
     /** One object per control for its hover fade; the rows themselves are built anew each frame. */
-    private static String name(Row row, String what) { return ((row.option == null ? row.name : row.option.key + row.option.id) + what).intern(); }
+    private static String name(Row row, String what) { return ((row.setting != null ? row.setting.id : row.option == null ? row.name : row.option.key + row.option.id) + what).intern(); }
 
     // Each draws one control at the right end and returns where the free part of the row ends.
 
@@ -383,7 +502,29 @@ final class OptionRows {
         return 1171;
     }
 
+    /** One of many: a click anywhere in the row takes it. */
+    private static float pick(Row row, float left, float y) {
+        Page.area(left, y, ModSide.END - left, ROW, then(button -> row.setting.press()));
+        if (row.on()) {
+            Paint.begin();
+            Paint.outline(Paint.x(left), Paint.y(y), (ModSide.END - left) * Paint.s, ROW * Paint.s, Math.max(1, Math.round(2 * Paint.s)), 0xFF000000 | Theme.accent().middle);
+            Paint.end();
+            glyph(Icon.CHECK, 1209, y + ROW / 2 - 9, 18, true);
+        }
+        String value = Page.fit(row.setting.value(), 20, 260);
+        float x = 1191 - Page.wide(value, 20);
+        Page.line(value, x, y + ROW / 2, 20, Surface.QUIET);
+        return x;
+    }
+
     private static float choice(Row row, float y) {
+        if (row.setting != null) {
+            arrow(Icon.LEFT, 927, y, name(row, "back"), then(button -> row.setting.step(-1)));
+            arrow(Icon.RIGHT, 1191, y, name(row, "next"), then(button -> row.setting.step(1)));
+            String value = Page.fit(value(row.setting), 20, 216);
+            Page.line(value, 1077 - Page.wide(value, 20) / 2, y + ROW / 2, 20, Surface.TEXT);
+            return 927;
+        }
         if (row.own != null) {
             arrow(Icon.LEFT, 927, y, name(row, "back"), then(button -> row.own.press.accept(-1)));
             arrow(Icon.RIGHT, 1191, y, name(row, "next"), then(button -> row.own.press.accept(1)));
@@ -425,12 +566,31 @@ final class OptionRows {
         option.set(whole(option) ? new JsonPrimitive((long) value) : new JsonPrimitive(value), text);
     }
 
+    /** The handle stays inside the groove, so that it ends where the switches do. */
+    private static final float HALF = 13;
+
+    private static float slider(Row row, Setting setting, float y) {
+        float from = 960, width = RIGHT - from, inner = width - 2 * HALF;
+        if (same(sliding, row) && Mouse.isButtonDown(0)) setting.slide(reached = share(from + HALF, inner), false);
+        Page.area(from - 14, y + 8, width + 28, ROW - 16, then(button -> {
+            sliding = row;
+            reached = share(from + HALF, inner);
+        }));
+        track(from, y + 28, width, (HALF + inner * Math.max(0, Math.min(1, setting.share()))) / width, null);
+        String value = value(setting);
+        float x = from - 24 - Page.wide(value, 20);
+        Page.line(value, x, y + ROW / 2, 20, Surface.TEXT);
+        // The sign for resetting keeps its place while the value gets longer and shorter.
+        return Math.min(x - 8, from - 124);
+    }
+
     private static float slider(Row row, float y) {
+        if (row.setting != null) return slider(row, row.setting, y);
         Option option = row.option;
-        float s = Paint.s, from = embedded ? 760 : 960, width = RIGHT - from;
-        if (same(sliding, row)) slide(option, option.min + (option.max - option.min) * share(from, width));
+        float from = 960, width = RIGHT - from, inner = width - 2 * HALF;
+        if (same(sliding, row)) slide(option, option.min + (option.max - option.min) * share(from + HALF, inner));
         Page.area(from - 14, y + 8, width + 28, ROW - 16, then(button -> sliding = row));
-        track(from, y + 28, width, (option.number() - option.min) / Math.max(1e-9, option.max - option.min), null);
+        track(from, y + 28, width, (HALF + inner * (option.number() - option.min) / Math.max(1e-9, option.max - option.min)) / width, null);
         boolean typing = same(editing, row);
         String value = whole(option) ? String.valueOf(Math.round(option.number())) : String.format(Locale.ROOT, "%.2f", option.number()).replaceFirst("\\.?0+$", "");
         boolean over = Page.area(from - 110, y + 8, 90, 41, then(button -> { editing = row; words = new TextBox(); words.focus(true); }));
@@ -546,25 +706,26 @@ final class OptionRows {
     }
 
     /** Whether both are the same setting. The rows and options are read anew whenever Lunar answers, also in the middle of a drag. */
-    private static boolean same(Row a, Row b) { return a != null && a.name.equals(b.name) && a.own == b.own && (a.option == null ? b.option == null : b.option != null && a.option.id.equals(b.option.id) && a.option.key.equals(b.option.key)); }
+    private static boolean same(Row a, Row b) { return a != null && a.name.equals(b.name) && a.own == b.own && a.setting == b.setting && (a.option == null ? b.option == null : b.option != null && a.option.id.equals(b.option.id) && a.option.key.equals(b.option.key)); }
 
     private static float key(Row row, float y) {
         if (same(editing, row)) held();
         boolean waiting = same(editing, row);
-        String label = waiting ? "Press a key" : Page.fit(keys(row.own != null ? String.valueOf(row.own.get.get()) : shown(row.option)), 19, 180);
+        String label = waiting ? "Press a key" : Page.fit(row.setting != null ? row.setting.value() : keys(row.own != null ? String.valueOf(row.own.get.get()) : shown(row.option)), 19, 180);
         Page.button(label, 1027, y + 10.5f, 200, 36, Surface.Size.SMALL, 19, waiting, name(row, "key"), button -> {
             boolean was = waiting;
             finish();
             Sounds.play("click");
             if (was) return;
             if (button == 1) {
-                if (row.own != null) row.own.press.accept(0);
+                if (row.setting != null) row.setting.bind(null);
+                else if (row.own != null) row.own.press.accept(0);
                 else row.option.bind("NONE", List.of());
                 return;
             }
             editing = row;
         });
-        if (Page.over(1027, y + 10.5f, 200, 36)) Page.tip("Click, then press a key. Right-click to clear.");
+        if (Page.over(1027, y + 10.5f, 200, 36)) Page.tip(waiting ? "Press a key" + (row.setting != null ? " or a mouse button" : "") + ". Esc leaves it as it is." : "Click, then press a key. Right-click to clear.");
         if (row.option == null || !row.option.clash || waiting) return 1027;
         Page.text("Also used elsewhere", 1003 - Page.width("Also used elsewhere", 17), Page.top(y + ROW / 2, 17), 17, 0xFFFFB45E);
         return 1003 - Page.width("Also used elsewhere", 17);
@@ -572,6 +733,7 @@ final class OptionRows {
 
     private static float text(Row row, float y) {
         boolean typing = same(editing, row);
+        String now = row.setting != null ? row.setting.value() : row.option.word(), hint = row.setting != null ? row.setting.hint() : "Type here";
         Page.rect(887, y + 8, 340, 41, 0xFF222329);
         Page.rect(887, y + 8, 340, 3, 0x52121317);
         Page.area(887, y + 8, 340, 41, button -> {
@@ -579,11 +741,11 @@ final class OptionRows {
             finish();
             editing = row;
             words = new TextBox();
-            for (char c : row.option.word().toCharArray()) words.key(c, 0);
+            for (char c : now.toCharArray()) words.key(c, 0);
             words.focus(true);
         });
         if (typing) words.draw(901, Page.top(y + ROW / 2, 19), 300, 19, false);
-        else Page.text(Page.fit(row.option.word().isEmpty() ? "Type here" : row.option.word(), 19, 310), 901, Page.top(y + ROW / 2, 19), 19, row.option.word().isEmpty() ? Surface.OFF : Surface.TEXT);
+        else Page.text(Page.fit(now.isEmpty() ? hint : now, 19, 310), 901, Page.top(y + ROW / 2, 19), 19, now.isEmpty() ? Surface.OFF : Surface.TEXT);
         return 887;
     }
 

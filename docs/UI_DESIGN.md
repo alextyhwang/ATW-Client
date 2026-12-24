@@ -33,7 +33,7 @@ Painters call `AtwTheme::tint()` (`src/gui/style/accent.*`) on the Figma blues, 
 the other seven presets derive from it. The choice is saved in `config/theme.json`
 by `src/config/accentsetting.*` and shared with the game, so either side can
 change it while the other is open. The Game tab has the picker. A package without
-a saved accent opens the first-run pages (`SetupView`): color, sign-in, ready.
+a saved accent opens the first start (`SetupView`, [ONBOARDING.md](ONBOARDING.md)).
 
 ## Rendering
 
@@ -137,6 +137,13 @@ Since 26.3 Minecraft counts the mouse buttons 1 left, 2 middle, 3 right. `Keys.m
 test with `mouse X Y down` in the test driver, which takes the game's own way, not with `tap` alone. Letters also arrive only after a field asks for them
 (`Mc.typing`), as `TextBox` and `ModsWindow` do; the driver's `type` step reports an error when that is missing.
 
+**ATW Options, the same in every version** (Alex, 2026-12-23). Esc and Right Shift in a world open one screen: the title, Back to Game on
+top, then Mods and Settings, icons for Advancements, Statistics and Host World, and Save and Quit to Title at the bottom, the order hands know from Minecraft (`HudMenu`), and around it the HUD to drag. There is no game menu of its own. Mods and Settings open the window with
+the tabs; closing it goes back one step. In 1.8.9 the screen is `HudEditor`. In the newer versions it is Lunar's HUD editor, whose own middle
+`com.atw.start.Patch` takes out; `PauseMenu.drawInEditor` draws ours there, and `PauseMenu` alone has the same look when Lunar is not ready. The Settings tab has every setting
+of Minecraft, Lunar and the speed mods in our rows, sorted by subject in `SettingsSide`, with one search over all of them. What cannot be a row is a row with a button to
+Minecraft's own page.
+
 **Words of a mod**: say what the player gets, in one or two sentences. Leave out what is obvious ("it does not click for you"). A note is only for what matters
 before switching it on: servers that forbid it, what it needs, where it works.
 
@@ -160,7 +167,8 @@ Set `ATW_LOOK_TEST=http://127.0.0.1:PORT` to try the Skin tab against `FakeMinec
 ## Dialogs
 
 Master password, Microsoft sign-in and first-run setup share one look:
-`src/gui/widgets/setupdialog.*` (frame, ATW tile, card, heading, footer buttons).
+`src/gui/widgets/setupdialog.*` (frame, header, card, footer buttons). The header with the ATW tile, a heading and up to two
+lines (`setupheader.*`) is the only place with a logo, at the same place and size on every setup page and dialog.
 Build new launcher dialogs on it rather than on a plain `QDialog`.
 
 `crashdialog.*` ("Minecraft stopped") is one of them: one sentence, the mod with its 48 px picture, name and file, one line

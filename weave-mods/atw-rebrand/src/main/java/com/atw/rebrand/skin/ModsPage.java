@@ -142,7 +142,8 @@ final class ModsPage {
         if (AtwModPage.shown()) { AtwModPage.draw(); return; }
         Object field = Lunar.get(page, PAGE_SEARCH), settings = menuSettings();
         ModsWindow.searchBar(field, "Search mods...");
-        Page.filters(FILTERS, filter, 1233, chosen -> { filter = chosen; SCROLL.reset(); });
+        Page.icon(Icon.MOVE, 1196, ModsWindow.MIDDLE - 21, 42, 20, "Move what is on your screen", button -> HudEditor.open());
+        Page.filters(FILTERS, filter, 1187, chosen -> { filter = chosen; SCROLL.reset(); });
 
         String wanted = Lunar.<String>call(field, "getText").trim().toLowerCase(Locale.ROOT), sort = Lunar.call(Lunar.call(settings, MENU_SORT), "get").toString().toLowerCase(Locale.ROOT);
         boolean compact = Lunar.<Boolean>call(Lunar.call(settings, MENU_COMPACT), "get"), custom = !sort.contains("alphabet") && !sort.contains("modified");
@@ -167,7 +168,7 @@ final class ModsPage {
         Page.clip(ModsWindow.LEFT - 5, ModsWindow.LIST - 5, ModsWindow.WIDTH + 10, ModsWindow.VIEW + 10);
         if (headed) {
             OptionsPage.heading("ATW", ModsWindow.LEFT, ModsWindow.LIST - SCROLL.at());
-            OptionsPage.heading("Lunar", ModsWindow.LEFT, ModsWindow.LIST - SCROLL.at() + second - HEADING);
+            OptionsPage.heading("More mods", ModsWindow.LEFT, ModsWindow.LIST - SCROLL.at() + second - HEADING);
         }
         grid(own, first, step, height, compact, wanted);
         grid(cards, second, step, height, compact, wanted);

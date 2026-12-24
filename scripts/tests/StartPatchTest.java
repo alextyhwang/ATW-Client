@@ -55,7 +55,7 @@ public final class StartPatchTest {
         Path genesis = work.resolve("genesis-0.1.0-SNAPSHOT-all.jar"), fabric = work.resolve("lunar-fabric-mixins-0.1.0-SNAPSHOT-all.jar"), lunar = work.resolve("lunar.jar");
         jar(genesis, classes, "com/moonsworth/lunar/genesis/Deferred", "com/moonsworth/lunar/genesis/Baker", "com/moonsworth/lunar/genesis/GameLoader", "com/moonsworth/lunar/ichor/Stage", "com/moonsworth/lunar/ichor/StageLoader", "com/moonsworth/lunar/ichor/Manager", "com/moonsworth/lunar/ichor/Pipeline", "com/moonsworth/lunar/ichor/util/FileLogger", "com/moonsworth/lunar/ichor/util/Sums",
             boot, handle);
-        jar(lunar, classes, "com/moonsworth/lunar/client/Words", "com/moonsworth/lunar/client/Listed", "com/moonsworth/lunar/client/Pinned");
+        jar(lunar, classes, "com/moonsworth/lunar/client/Words", "com/moonsworth/lunar/client/Listed", "com/moonsworth/lunar/client/Pinned", "com/moonsworth/lunar/client/Knob", "com/moonsworth/lunar/client/Editor");
         jar(fabric, classes, "com/moonsworth/fabric/Module");
         Patch.run(work.toString());
         byte[] once = Files.readAllBytes(genesis), other = Files.readAllBytes(fabric), third = Files.readAllBytes(lunar);
@@ -87,7 +87,14 @@ public final class StartPatchTest {
         }
         try (var loader = new java.net.URLClassLoader(new java.net.URL[] {lunar.toUri().toURL()}, null)) {
             Class<?> words = loader.loadClass("com.moonsworth.lunar.client.Words"), pinned = loader.loadClass("com.moonsworth.lunar.client.Pinned");
-            check("ATW Client 1.21.11".equals(words.getMethod("corner").invoke(null)), "the version line: " + words.getMethod("corner").invoke(null));
+            check("ATW Client 1.0.0".equals(words.getMethod("corner").invoke(null)), "the version line: " + words.getMethod("corner").invoke(null));
+            Class<?> editor = loader.loadClass("com.moonsworth.lunar.client.Editor");
+            Object hud = editor.getConstructor().newInstance();
+            System.clearProperty("atw.lunar.middle");
+            check("".equals(editor.getMethod("draw").invoke(hud)), "Lunar's middle of the editor is there");
+            System.setProperty("atw.lunar.middle", "true");
+            check("modsbtnCosmeticsbtnEmotesLUNARCLIENT".equals(editor.getMethod("draw").invoke(hud)), "Lunar's middle does not come back");
+            System.clearProperty("atw.lunar.middle");
             Object list = pinned.getConstructor().newInstance();
             pinned.getMethod("add", String.class).invoke(list, "lunar.example");
             pinned.getMethod("saved", String.class).invoke(list, "mine.example");

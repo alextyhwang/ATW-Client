@@ -4,6 +4,8 @@
 
 #include "utils.h"
 
+#include <algorithm>
+
 #include <QStringList>
 #include <QDir>
 #include <QVersionNumber>
@@ -128,6 +130,12 @@ QStringList Utils::getClassPath(const QStringList& files, const QString& version
 
         classPath << filename;
     }
+    // Several of these jars have the same classes, and the class cache fits one order only. The caller lists them by date, and a download or a copy
+    // changes that, so the order of 1.8.9 is written down here. Any other jar keeps its place behind them.
+    static const QStringList order{QStringLiteral("lunar.jar"), QStringLiteral("genesis-0.1.0-SNAPSHOT-all.jar"), QStringLiteral("lunar-lang.jar"), QStringLiteral("legacy-0.1.0-SNAPSHOT-all.jar"),
+                                   QStringLiteral("common-0.1.0-SNAPSHOT-all.jar"), QStringLiteral("optifine-0.1.0-SNAPSHOT-all.jar"), QStringLiteral("lunar-emote.jar")};
+    const auto place = [](const QString& name) { const qsizetype at = order.indexOf(name); return at < 0 ? order.size() : at; };
+    std::stable_sort(classPath.begin(), classPath.end(), [&place](const QString& a, const QString& b) { return place(a) < place(b); });
 
     return classPath;
 }

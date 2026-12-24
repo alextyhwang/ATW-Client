@@ -118,7 +118,7 @@ final class ModsPage {
         };
         card.id = Sprites.has(id) ? id : "missing";
         card.name = mod.name;
-        card.group = "Lunar";
+        card.group = "More mods";
         card.category = COMBAT.contains(id) ? "Combat" : PLAYERS.contains(id) ? "Players" : WORLD.contains(id) ? "World" : "HUD";
         card.about = ModAbout.find("lunar", id, "newer");
         if (card.about == null) card.about = ModAbout.of(mod.name, mod.text);
@@ -213,7 +213,7 @@ final class ModsPage {
         if (lists.isEmpty()) {
             Page.text("No matching mods", 720 - Page.width("No matching mods", 24) / 2, 372, 24, Surface.TEXT);
             Page.small("Clear filters", 654, 420, 132, false, "Clear filters", button -> { filter = 0; search.clear(); });
-        } else if (LUNAR.isEmpty() && filter == 0 && wanted.isEmpty()) Page.text("Loading Lunar's mods...", ModsWindow.LEFT + 2, ModsWindow.END - 22, 17, Surface.QUIET);
+        } else if (LUNAR.isEmpty() && filter == 0 && wanted.isEmpty()) Page.text("Loading the mods...", ModsWindow.LEFT + 2, ModsWindow.END - 22, 17, Surface.QUIET);
     }
 
     private static boolean matches(Card card, String wanted) {
