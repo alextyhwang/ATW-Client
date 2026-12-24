@@ -50,6 +50,15 @@ public final class StartPatchTest {
         messages.getMethod("friend", java.util.UUID.class, String.class).invoke(corner, null, "somebody");
         messages.getMethod("build", java.util.function.Consumer.class).invoke(corner, (java.util.function.Consumer<Object>) made -> {});
         check(((java.util.Collection<?>) messages.getField("all").get(corner)).isEmpty() && messages.getField("sounds").getInt(corner) == 0, "Lunar still has messages");
+        Class<?> profile = loader.loadClass("com.moonsworth.lunar.client.Profile"), kept = loader.loadClass("com.moonsworth.lunar.client.Profiles");
+        Object all = kept.getConstructor().newInstance(), pvp = profile.getConstructor(String.class).newInstance("PvP");
+        check(System.getProperties().remove("atw.profiles") == all, "the profiles are not left for our page");
+        kept.getMethod("atw$add", Object.class).invoke(all, pvp);
+        kept.getMethod("atw$use", Object.class).invoke(all, pvp);
+        kept.getMethod("atw$save").invoke(all);
+        check(((List<?>) kept.getMethod("atw$list").invoke(all)).equals(List.of(pvp)) && kept.getMethod("a").invoke(all) == pvp && kept.getField("saved").getInt(all) == 1, "a profile is not used");
+        kept.getMethod("atw$drop", Object.class).invoke(all, pvp);
+        check(((List<?>) kept.getMethod("b").invoke(all)).isEmpty(), "a profile is not deleted");
     }
 
     /** The store in the old class loader: what went the long way once is there the next time, and the emotes too. */
@@ -120,7 +129,7 @@ public final class StartPatchTest {
         Path genesis = work.resolve("genesis-0.1.0-SNAPSHOT-all.jar"), fabric = work.resolve("lunar-fabric-mixins-0.1.0-SNAPSHOT-all.jar"), lunar = work.resolve("lunar.jar");
         jar(genesis, classes, "com/moonsworth/lunar/genesis/Deferred", "com/moonsworth/lunar/genesis/Baker", "com/moonsworth/lunar/genesis/GameLoader", "com/moonsworth/lunar/ichor/Stage", "com/moonsworth/lunar/ichor/StageLoader", "com/moonsworth/lunar/ichor/Manager", "com/moonsworth/lunar/ichor/Pipeline", "com/moonsworth/lunar/ichor/util/FileLogger", "com/moonsworth/lunar/ichor/util/Sums",
             boot, handle);
-        jar(lunar, classes, "com/moonsworth/lunar/client/Words", "com/moonsworth/lunar/client/Listed", "com/moonsworth/lunar/client/Pinned", "com/moonsworth/lunar/client/Knob", "com/moonsworth/lunar/client/Editor", "com/moonsworth/lunar/client/Route", "com/moonsworth/lunar/client/Browser", "com/moonsworth/lunar/client/Opener", "com/moonsworth/lunar/client/Around", "com/moonsworth/lunar/client/Blank", "com/moonsworth/lunar/client/Message", "com/moonsworth/lunar/client/Messages", "com/moonsworth/lunar/client/Screen", "com/moonsworth/lunar/client/Item", "com/moonsworth/lunar/client/Mod", "com/moonsworth/lunar/client/MapMod", "com/moonsworth/lunar/client/MapItem", "com/moonsworth/lunar/client/MapChunks", "com/moonsworth/lunar/client/Catalog", "com/moonsworth/lunar/client/Catalog$Rule", "com/moonsworth/lunar/client/Catalog$Builder", "com/moonsworth/lunar/client/Page", "com/moonsworth/lunar/client/Shown");
+        jar(lunar, classes, "com/moonsworth/lunar/client/Words", "com/moonsworth/lunar/client/Listed", "com/moonsworth/lunar/client/Pinned", "com/moonsworth/lunar/client/Knob", "com/moonsworth/lunar/client/Editor", "com/moonsworth/lunar/client/Route", "com/moonsworth/lunar/client/Browser", "com/moonsworth/lunar/client/Opener", "com/moonsworth/lunar/client/Around", "com/moonsworth/lunar/client/Blank", "com/moonsworth/lunar/client/Message", "com/moonsworth/lunar/client/Profile", "com/moonsworth/lunar/client/Profiles", "com/moonsworth/lunar/client/Messages", "com/moonsworth/lunar/client/Screen", "com/moonsworth/lunar/client/Item", "com/moonsworth/lunar/client/Mod", "com/moonsworth/lunar/client/MapMod", "com/moonsworth/lunar/client/MapItem", "com/moonsworth/lunar/client/MapChunks", "com/moonsworth/lunar/client/Catalog", "com/moonsworth/lunar/client/Catalog$Rule", "com/moonsworth/lunar/client/Catalog$Builder", "com/moonsworth/lunar/client/Page", "com/moonsworth/lunar/client/Shown");
         jar(fabric, classes, "com/moonsworth/fabric/Module");
         Patch.run(work.toString());
         byte[] once = Files.readAllBytes(genesis), other = Files.readAllBytes(fabric), third = Files.readAllBytes(lunar);

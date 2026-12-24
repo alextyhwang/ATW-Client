@@ -7,6 +7,11 @@ public final class Selftest {
     public static Predicate<Object> players = p -> false;
     /** Parts that shall fail, to see them switch themselves off. */
     public static Predicate<Object> fails = p -> false;
+    /** For a test: a page that shall fail now, by its class. */
+    public static void fail(Object page) {
+        if (driver != null && fails.test(page.getClass().getSimpleName())) throw new IllegalStateException("made to fail");
+    }
+
     private static Runnable driver;
     private static boolean looked;
 

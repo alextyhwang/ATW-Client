@@ -149,6 +149,17 @@ SHAPES = {
         }""",
     "com/moonsworth/lunar/client/Blank": """
         public class Blank { public static int ends; public static void look(int seconds) { try { if (seconds > 10) throw new IllegalStateException("ATW's main menu stayed blank"); } catch (IllegalStateException e) { ends++; } } }""",
+    "com/moonsworth/lunar/client/Profile": "public class Profile { public final String name; public Profile(String name) { this.name = name; } }",
+    "com/moonsworth/lunar/client/Profiles": """
+        import java.util.*;
+        public class Profiles {
+            private final List<Profile> all = new ArrayList<>(); private Profile now; public int saved;
+            public Profiles() {} public List<Profile> b() { return all; } public Profile a() { return now; }
+            public void c(Profile p) { if (p.equals(now)) { System.setProperty("t.log", "We are attempt to switch to the current loaded profile."); return; } now = p; }
+            public void d(Profile p) { all.remove(p); deleteDirectory(p); } private static void deleteDirectory(Profile p) { }
+            public void e(Profile p) { if (all.stream().anyMatch(o -> o.name.equals(p.name))) return; all.add(p); }
+            public void f() { try { saved++; if (saved > 90) throw new Exception(); } catch (Exception x) { System.setProperty("t.log", "Couldn't save to file [%s]"); } }
+        }""",
     "com/moonsworth/lunar/client/Message": "public class Message { public String text; public Message(String text) { this.text = text; } }",
     "com/moonsworth/lunar/client/Messages": """
         public class Messages {

@@ -65,8 +65,8 @@ public final class FirstFrames {
         finished();
         reload = null;
         raster = null;
-        for (NativeImage each : new NativeImage[] {image, next}) if (each != null) each.close();
-        image = next = null;
+        for (NativeImage each : new NativeImage[] {image, next, plain}) if (each != null) each.close();
+        image = next = plain = null;
     }
 
     /** Waits for the thread, and takes its picture. From here on this thread may use everything it used. */
@@ -92,9 +92,10 @@ public final class FirstFrames {
         if (width != Mc.mc().getWindow().getWidth() || height != Mc.mc().getWindow().getHeight() || width < 64 || height < 64) return false;
         if (counted != 0 && System.nanoTime() - counted < PAUSE) return false;
         counted = 0;
+        hidden = false;
         if (Loading.hidden(reload == null ? 0 : reload.getActualProgress())) {
             counted = System.nanoTime();
-            return false;
+            return !(hidden = true);
         }
         if (painting != null && painting.isDone()) finished();
         if (raster != null && (raster.width != width || raster.height != height)) {
@@ -110,6 +111,19 @@ public final class FirstFrames {
         // The first one is worth waiting for: what lies under it is not ours.
         if (image == null) finished();
         return image != null;
+    }
+
+    /** The launcher's window covers ours, so nobody sees what the game shows. */
+    private static boolean hidden;
+    private static NativeImage plain;
+
+    /** One color, for a frame without a picture of ours: the window has just changed its size, or painting failed. Under it is Lunar's own start. */
+    private static NativeImage plain(int width, int height) {
+        if (plain != null && plain.getWidth() == width && plain.getHeight() == height) return plain;
+        if (plain != null) plain.close();
+        plain = new NativeImage(width, height, false);
+        for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) Pixels.set(plain, x, y, 0xFF1B1B21);
+        return plain;
     }
 
     private static void begin(int width, int height) {
@@ -136,7 +150,9 @@ public final class FirstFrames {
     public static void cover(GpuTexture texture) {
         if (over || com.atw.modern.menu.Menus.plain()) return;
         Atw.guard("First frames", () -> {
-            if (!paint(texture.getWidth(0), texture.getHeight(0))) return;
+            boolean ours = paint(texture.getWidth(0), texture.getHeight(0));
+            if (!ours && hidden) return;
+            NativeImage image = ours ? FirstFrames.image : plain(texture.getWidth(0), texture.getHeight(0));
             var encoder = RenderSystem.getDevice().createCommandEncoder();
             //#if MC >= 260400
             image.writeToGpuTexture(encoder, texture);
@@ -150,7 +166,9 @@ public final class FirstFrames {
     public static void cover(com.mojang.blaze3d.pipeline.RenderTarget target) {
         if (over || com.atw.modern.menu.Menus.plain() || target != Mc.mc().getMainRenderTarget()) return;
         Atw.guard("First frames", () -> {
-            if (!paint(target.width, target.height)) return;
+            boolean ours = paint(target.width, target.height);
+            if (!ours && hidden) return;
+            NativeImage image = ours ? FirstFrames.image : plain(target.width, target.height);
             //#if MC >= 11700
             com.mojang.blaze3d.systems.RenderSystem.bindTexture(target.getColorTextureId());
             //#else

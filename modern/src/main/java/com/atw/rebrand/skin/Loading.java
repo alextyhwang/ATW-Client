@@ -9,14 +9,15 @@ public final class Loading {
     static float done;
     static long lastDrawn;
     private static String text = "Loading";
-    private static boolean broken, taken;
+    private static boolean taken;
+    private static boolean told;
     private static float base = -1;
 
     private Loading() {}
 
     /** Only counts, for the launcher's bar, while its window hides ours. False when ours can be seen. */
     public static boolean hidden(float progress) {
-        if (broken || !Show.covered()) return false;
+        if (!Show.covered()) return false;
         count(progress);
         Show.loading(done, text);
         return true;
@@ -31,8 +32,8 @@ public final class Loading {
 
     /** Over the game's own startup picture. progress is what the game has loaded, 0 to 1. */
     public static boolean draw(Canvas canvas, float progress) {
-        if (broken) return false;
         try {
+            com.atw.modern.feature.Selftest.fail(new Loading());
             Minecraft.canvas = canvas;
             Paint.open();
             try {
@@ -48,8 +49,9 @@ public final class Loading {
             } finally { Paint.close(); }
             return true;
         } catch (RuntimeException | LinkageError error) {
-            broken = true;
-            Atw.log("Loading screen left to the game: " + error);
+            // On the first frames there is no game to draw with yet; whoever asked paints them plain then.
+            if (!told) Atw.log("Loading screen: " + error);
+            told = true;
             return false;
         }
     }

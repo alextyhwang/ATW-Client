@@ -159,6 +159,7 @@ public final class Patch implements Opcodes {
             new Change("the picture of Lunar's pages", c -> says(c, LOADING), Patch::unseen),
             new Change("the check for a blank menu", c -> !blank(c).isEmpty(), Patch::unchecking),
             new Change("the messages Lunar shows", c -> says(c, "notification:clear") && says(c, "sound/friend_message.ogg"), Patch::silent),
+            new Change("Lunar's profiles", c -> says(c, SWITCHES), Patch::profiles),
             new Change("the servers Lunar adds", c -> says(c, "pinned_manager.json"), Patch::servers),
             new Change("the switch of Lunar's minimap", c -> says(c, "MINIMAP") && says(c, "showDistantWaypoints") && says(c, "mapWidth"), Patch::mapped),
             new Change("the drawing of Lunar's minimap", c -> says(c, "minecraft:plains") && says(c, "%.2f, %.2f, %.2f"), Patch::drawn),
@@ -781,6 +782,50 @@ public final class Patch implements Opcodes {
         add.maxStack = 1;
     }
 
+    private static final String SWITCHES = "We are attempt to switch to the current loaded profile.", PROFILES = "atw.profiles";
+
+    /** Our Profiles page works on Lunar's own list, which is left under a name of ours: list, use, drop and save, whatever they are called in this build. */
+    private static void profiles(ClassNode c) {
+        MethodNode use = null, make = null;
+        List<MethodNode> lists = new ArrayList<>(), drops = new ArrayList<>(), saves = new ArrayList<>(), adds = new ArrayList<>();
+        for (MethodNode m : c.methods) {
+            if (ldc(m, SWITCHES) != null) use = m;
+            if (m.name.equals("<init>") && m.desc.equals("()V")) make = m;
+        }
+        for (MethodNode m : c.methods) {
+            if ((m.access & (ACC_PUBLIC | ACC_STATIC)) != ACC_PUBLIC) continue;
+            if (m.desc.equals("()Ljava/util/List;")) lists.add(m);
+            if (m.desc.equals(use.desc) && calls(m, "deleteDirectory")) drops.add(m);
+            if (m.desc.equals(use.desc) && calls(m, "anyMatch") && calls(m, "add")) adds.add(m);
+            if (m.desc.equals("()V") && ldc(m, "Couldn't save to file [%s]") != null) saves.add(m);
+        }
+        if (make == null || Type.getArgumentTypes(use.desc).length != 1) throw new Missing("how one is used");
+        String profile = Type.getArgumentTypes(use.desc)[0].getInternalName();
+        MethodNode[] theirs = {one("the list", lists), use, one("how one is deleted", drops), one("how one is added", adds), one("how they are saved", saves)};
+        String[] ours = {"atw$list", "atw$use", "atw$drop", "atw$add", "atw$save"};
+        for (int i = 0; i < ours.length; i++) {
+            boolean one = i > 0 && i < 4;
+            MethodNode m = new MethodNode(ACC_PUBLIC | ACC_SYNTHETIC, ours[i], i == 0 ? "()Ljava/util/List;" : one ? "(Ljava/lang/Object;)V" : "()V", null, null);
+            m.visitVarInsn(ALOAD, 0);
+            if (one) {
+                m.visitVarInsn(ALOAD, 1);
+                m.visitTypeInsn(CHECKCAST, profile);
+            }
+            m.visitMethodInsn(INVOKEVIRTUAL, c.name, theirs[i].name, theirs[i].desc, false);
+            m.visitInsn(i == 0 ? ARETURN : RETURN);
+            c.methods.add(m);
+        }
+        for (AbstractInsnNode end : make.instructions.toArray()) if (end.getOpcode() == RETURN) {
+            InsnList put = new InsnList();
+            put.add(new MethodInsnNode(INVOKESTATIC, "java/lang/System", "getProperties", "()Ljava/util/Properties;", false));
+            put.add(new LdcInsnNode(PROFILES));
+            put.add(new VarInsnNode(ALOAD, 0));
+            put.add(new MethodInsnNode(INVOKEVIRTUAL, "java/util/Properties", "put", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", false));
+            put.add(new InsnNode(POP));
+            make.instructions.insertBefore(end, put);
+        }
+    }
+
     /** What silent() leaves. */
     private static boolean gives(MethodNode m) {
         return m.instructions.size() == 2 && m.instructions.getFirst().getOpcode() == ALOAD && m.instructions.getLast().getOpcode() == ARETURN;
@@ -1231,6 +1276,7 @@ public final class Patch implements Opcodes {
         if (change.equals("the check of Lunar's own lists")) return java.util.stream.StreamSupport.stream(catalog(c).instructions.spliterator(), false).anyMatch(i -> i.getOpcode() == IFNULL);
         if (change.equals("the pages Lunar can open") || change.equals("the opening of Lunar's pages")) return c.methods.stream().anyMatch(m -> m.name.equals(CLOSED));
         if (change.equals("the picture of Lunar's pages")) return c.methods.stream().anyMatch(m -> m.name.equals(SEEN));
+        if (change.equals("Lunar's profiles")) return says(c, PROFILES);
         if (change.equals("the check for a blank menu")) return blank(c).stream().allMatch(m -> m.instructions.size() == 3);
         if (change.equals("the messages Lunar shows")) return c.methods.stream().anyMatch(Patch::gives);
         if (change.equals("the name in the HUD editor")) return !says(c, "LUNAR");
