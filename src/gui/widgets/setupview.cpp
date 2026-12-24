@@ -746,7 +746,7 @@ void SetupView::fillVersions() {
             : state != VersionStore::State::Missing ? QStringLiteral("On its way")
             : !size.isEmpty() ? size : GameVersions::updateName(id);
         if (!last.isEmpty() && GameVersions::groupOf(id) == GameVersions::groupOf(last))
-            words = id == classic ? QStringLiteral("Your last one. Comes with ATW") : QStringLiteral("Your last one") + (size.isEmpty() ? QString() : QStringLiteral(", ") + size);
+            words = id == classic ? QStringLiteral("Played last. Comes with ATW") : QStringLiteral("Played last");
         card->setVersion(id, words);
         card->setChecked(picked.contains(id) || id == classic);
     }

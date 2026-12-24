@@ -31,7 +31,8 @@ constexpr qint64 kLargest = 400ll * 1024 * 1024;
 // Popular, but they only do something together with mods this client does not have.
 const QStringList& needsMods() {
     static const QStringList list{QStringLiteral("50dA9Sha"), QStringLiteral("YAVTU8mK"), QStringLiteral("TAIMVZCL"), QStringLiteral("vPaHlT2U"),
-                                  QStringLiteral("LWGq2eg6"), QStringLiteral("CKEXt2kF")};
+                                  QStringLiteral("LWGq2eg6"), QStringLiteral("CKEXt2kF"),
+                                  QStringLiteral("slufHzC2"), QStringLiteral("lctgpCsu"), QStringLiteral("23O9JVMV"), QStringLiteral("VRS2YQn9"), QStringLiteral("aqKnWmBf")};
     return list;
 }
 

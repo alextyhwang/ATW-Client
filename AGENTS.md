@@ -20,6 +20,8 @@ setup for their computer, on any version Lunar offers. So:
 - Build or change the launcher: [README.md](README.md).
 - Change the launcher/config UI: [docs/UI_DESIGN.md](docs/UI_DESIGN.md)
   (Figma reference, tokens, components); styles live in `src/gui/style/atwtheme.*`.
+- Change the first start, or what comes over from Minecraft and Lunar:
+  [docs/ONBOARDING.md](docs/ONBOARDING.md).
 - Change logos, app/process icons or game branding: [docs/BRANDING.md](docs/BRANDING.md).
 - Design new branding, banners or screenshots: [branding/README.md](branding/README.md)
   (brand kit and proposal workflow).
@@ -83,8 +85,8 @@ Players read [docs/MAC.md](docs/MAC.md), which is the README inside it.
 Build, package and update details: [docs/MAC_TEST_READY.md](docs/MAC_TEST_READY.md),
 [docs/MAC_TEST_BUILD.md](docs/MAC_TEST_BUILD.md) and
 [docs/MAC_UPDATES.md](docs/MAC_UPDATES.md). Shared Windows/Mac source is on
-`main`; the sign-in is encrypted with the master password in `config/account.dat`
-(version 2). Version 1 files (DPAPI or Keychain) are read once and converted.
+`main`; the system seals the sign-in in `config/account.dat` (version 1, Keychain here,
+DPAPI on Windows), or a master password does where the player set one (version 2).
 Automatic updates come from the native Swift helper `scripts/mac/ATWUpdate.swift`
 reading the PRIVATE release feed (tags `mac-stable-vX.Y.Z`); the Qt
 `INCLUDE_UPDATER` checker stays OFF. Its tests run only on a Mac:

@@ -68,10 +68,13 @@ void AccountGate::start() {
                         QStringLiteral("Your saved sign-in is temporarily unavailable. It has been preserved.\n\n") + error);
         QPushButton* retry = box.addButton(QStringLiteral("Try again"), QMessageBox::AcceptRole);
         QPushButton* offline = box.addButton(QStringLiteral("Play offline"), QMessageBox::DestructiveRole);
+        QPushButton* anew = box.addButton(QStringLiteral("Sign in again"), QMessageBox::ActionRole);
         box.addButton(QMessageBox::Cancel);
         box.exec();
         if (box.clickedButton() == retry)
             return start();
+        if (box.clickedButton() == anew)
+            return askSignIn(QString());
         if (box.clickedButton() == offline)
             return emit ready(true);
         return emit cancelled();

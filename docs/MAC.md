@@ -21,9 +21,12 @@ Privacy & Security, scroll down and click "Open Anyway". A copy made on the same
 
 ## Your sign-in
 
-`config/account.dat` is encrypted with your master password, as on Windows. "Remember on this Mac" keeps that password in `config/unlock.dat`, sealed with a key in
-your login Keychain ("ATW Client" in Keychain Access). A copy of the folder alone opens nothing. Only the program that made the key can read it, so after an update of ATW
-you type the master password once more. The Skin page of the launcher's window asks for it as well, once each time the window was opened.
+There is no password to invent: your sign-in is in your login Keychain, and `config/account.dat` only says where. A copy of the folder alone opens nothing. After an update
+of ATW macOS may ask whether the new program may read it; choose "Always Allow", or sign in again. The Skin page of the launcher's window uses the session of the last
+start, so start the game once a day before you change skins.
+
+If you want a password as well, switch on "Master Password" in the Game tab. "Remember on this Mac" then keeps it in `config/unlock.dat`, sealed with a key in your
+Keychain ("ATW Client" in Keychain Access), and after an update you type it once more. Sign-ins that already have a master password keep it.
 
 ## Where things are
 
