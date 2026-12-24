@@ -71,8 +71,10 @@
     if (state.session) { tell('ready', location.pathname); accounts(); }
   };
 
+  // Lunar takes the first call from the page as a sign that all of the page is up, and then never sets lunarReady, for which the
+  // rest of the page waits. While the game starts there are seconds between the two, so nothing of ours calls before that.
   const wait = setInterval(() => {
-    if (!window.lunar || !window.lunar.requestPayload || !window.lunarInternalInvoke) return;
+    if (!window.lunarReady || !window.lunar || !window.lunar.requestPayload || !window.lunarInternalInvoke) return;
     clearInterval(wait);
     attach();
   }, 5);
