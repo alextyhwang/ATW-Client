@@ -46,7 +46,7 @@ public final class PauseMenu extends AtwScreen {
     private static final Object EDITOR = new Object();
     private static boolean swallowed;
 
-    /** Drawn with the game's HUD, which is below Lunar's page; the page leaves its middle empty for it (modern/ui/atw.js). */
+    /** Drawn with the game's HUD, in the middle of Lunar's editor, which com.atw.start.Patch keeps empty for it. */
     public static void drawInEditor(Canvas canvas) {
         pointer();
         Minecraft.canvas = canvas;

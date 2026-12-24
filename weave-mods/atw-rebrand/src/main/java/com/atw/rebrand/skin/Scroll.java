@@ -21,6 +21,9 @@ final class Scroll {
         if (top < target || top + row > target + view) target = Math.max(0, Math.round((top - (view - row) / 2) / row) * row);
     }
 
+    /** Goes there, as far as a list of this length allows. */
+    void to(float top, float content, float view) { target = Math.max(0, Math.min(top, content - view)); }
+
     void by(float distance) { target = clamp(target + distance); }
 
     /** Call before drawing the list. */

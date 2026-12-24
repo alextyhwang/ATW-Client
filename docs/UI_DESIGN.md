@@ -137,10 +137,12 @@ Since 26.3 Minecraft counts the mouse buttons 1 left, 2 middle, 3 right. `Keys.m
 test with `mouse X Y down` in the test driver, which takes the game's own way, not with `tap` alone. Letters also arrive only after a field asks for them
 (`Mc.typing`), as `TextBox` and `ModsWindow` do; the driver's `type` step reports an error when that is missing.
 
-**Two steps, the same in every version** (Alex, 2026-12-23). Esc in a world opens `GameMenu`: Back to Game, ATW Options, Advancements, Statistics, Host World, Save and
-Quit to Title. ATW Options, and Right Shift from the game, open the window with the tabs; closing it goes back one step. The window has no game buttons.
-The Settings tab has every setting of Minecraft, Lunar and the speed mods in our rows, sorted by subject in `SettingsSide`, with one search over all of them. What
-cannot be a row is a row with a button to Minecraft's own page. Both classes are shared by all versions.
+**ATW Options, the same in every version** (Alex, 2026-12-23). Esc and Right Shift in a world open one screen: the title, Mods and Settings, Back to Game, Save and Quit to
+Title, icons for Advancements, Statistics and Host World (`HudMenu`), and around it the HUD to drag. There is no game menu of its own. Mods and Settings open the window with
+the tabs; closing it goes back one step. In 1.8.9 the screen is `HudEditor`. In the newer versions it is Lunar's HUD editor, whose own middle
+`com.atw.start.Patch` takes out; `PauseMenu.drawInEditor` draws ours there, and `PauseMenu` alone has the same look when Lunar is not ready. The Settings tab has every setting
+of Minecraft, Lunar and the speed mods in our rows, sorted by subject in `SettingsSide`, with one search over all of them. What cannot be a row is a row with a button to
+Minecraft's own page.
 
 **Words of a mod**: say what the player gets, in one or two sentences. Leave out what is obvious ("it does not click for you"). A note is only for what matters
 before switching it on: servers that forbid it, what it needs, where it works.

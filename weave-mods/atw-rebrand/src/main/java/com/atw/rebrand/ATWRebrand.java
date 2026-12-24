@@ -19,7 +19,7 @@ implements ModInitializer {
     }
 
     @Override public void init() {
-        net.weavemc.api.event.EventBus.subscribe(net.weavemc.api.event.TickEvent.Post.class, event -> { com.atw.rebrand.skin.Shaders.tick(); title(); });
+        net.weavemc.api.event.EventBus.subscribe(net.weavemc.api.event.TickEvent.Post.class, event -> { com.atw.rebrand.skin.Shaders.tick(); title(); com.atw.rebrand.skin.PauseMenu.tick(); });
     }
 
     /** Lunar names the window after itself again and again. On Windows and Linux the launcher helps, on a Mac nobody does. */
