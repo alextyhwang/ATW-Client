@@ -193,7 +193,7 @@ are in `cache/atw-starts`. To look for a fault without all this, add `-Datw.clas
 Lunar wrote every line twice. `cache` can always be deleted.
 
 `python scripts/versions/starts.py TRIED PACKAGE` copies the caches of a tried copy into a package, so that even the first start there is
-fast (`--only-classic` for 1.8.9 alone, 42 MB). They do not depend on the folder or the computer, only on the jars and mods.
+fast (`--only-classic` for 1.8.9 alone, 42 MB). They do not depend on the folder or the computer, only on the jars and mods. Those of 1.8.9 from Windows do not fit the Mac and Linux.
 
 `Patch` also writes "ATW Client 1.21.11" in place of Lunar's version line and leaves out the servers Lunar adds to the
 server list. Servers the player saved stay.
