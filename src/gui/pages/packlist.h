@@ -11,6 +11,11 @@
 
 #include "core/packs/packbook.h"
 
+namespace PackPaint {
+// One line, following color codes and bold, cut with dots at the end of the room.
+void text(QPainter& painter, const QRectF& rect, const QString& text, const QColor& normal);
+}
+
 class PackListModel : public QAbstractListModel {
     Q_OBJECT
 public:
@@ -38,11 +43,15 @@ public:
     void setRows(QVector<PackRow> rows);
     // Buttons are gray and do nothing while the game runs or a pack is being added.
     void setLocked(bool locked);
+    // The pack a preview beside the list shows: the one clicked last, else the first, which is the top one in use.
+    const PackRow* shown() const;
+    void setPreviewed(bool previewed);
 
 signals:
     void useRequested(const PackRow& row);
     void removeRequested(const PackRow& row);
     void moveRequested(const PackRow& row, int up);   // 1 up, -1 down
+    void shownChanged();
 
 protected:
     bool viewportEvent(QEvent* event) override;
@@ -50,6 +59,7 @@ protected:
     void mouseReleaseEvent(QMouseEvent* event) override;
     void mouseDoubleClickEvent(QMouseEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
+    void currentChanged(const QModelIndex& current, const QModelIndex& previous) override;
 
 private:
     friend class PackDelegate;
@@ -66,6 +76,8 @@ private:
     PackListModel* packs;
     Spot hot, pressed;
     bool locked = false;
+    bool previewed = false;
+    bool replacing = false;     // the rows, during which the current one goes and comes back
 };
 
 #endif // ATW_PACKLIST_H

@@ -281,6 +281,8 @@ set(ATW_WIDGET_UI_SOURCES
         src/gui/pages/packspage.cpp
         src/gui/pages/packspage.h
         src/gui/pages/packlist.cpp
+        src/gui/pages/packpreview.cpp
+        src/gui/pages/packpreview.h
         src/gui/pages/packlist.h
         src/gui/pages/skinpage.cpp
         src/gui/pages/skinpage.h

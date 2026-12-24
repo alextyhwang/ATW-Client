@@ -21,6 +21,7 @@
 
 #include "core/packs/packversion.h"
 #include "core/versions/gameversions.h"
+#include "gui/pages/packpreview.h"
 #include "gui/style/atwtheme.h"
 #include "gui/widgets/segmentswitch.h"
 #include "util/fs.h"
@@ -48,6 +49,12 @@ PacksPage::PacksPage(Config& config, QWidget* parent) : ConfigurationPage(config
     list = new PackList(new PackListModel(this), this);
     list->setAccessibleName(QStringLiteral("Resource packs"));
     list->setMinimumHeight(150);
+    list->setPreviewed(true);
+    preview = new PackPreview();
+    connect(list, &PackList::shownChanged, this, [this]() {
+        if (!shaders())
+            preview->present(list->shown());
+    });
     connect(list, &PackList::useRequested, this, &PacksPage::use);
     connect(list, &PackList::removeRequested, this, [this](const PackRow& row) {
         if (shaders())
@@ -76,7 +83,9 @@ PacksPage::PacksPage(Config& config, QWidget* parent) : ConfigurationPage(config
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
     layout->addLayout(header);
-    layout->addSpacing(6);
+    layout->addSpacing(8);
+    layout->addWidget(preview);
+    layout->addSpacing(8);
     layout->addWidget(list, 1);
     layout->addSpacing(8);
     layout->addLayout(footer);
@@ -209,6 +218,8 @@ static QVector<PackRow> shaderRows(const ShaderDesk& desk) {
 
 void PacksPage::showRows() {
     search->setVisible(!shaders());
+    preview->setVisible(!shaders());
+    list->setPreviewed(!shaders());
     if (shaders()) {
         list->setRows(shaderRows(desk));
         return updateStatus();
