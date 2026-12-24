@@ -21,7 +21,7 @@ public final class PauseMenu {
                 Backdrop.window();
                 float s = Paint.s, size = Type.size(20 * s);
                 Wordmark.draw("GAME MENU", Paint.x(720), Paint.y(214), 305 * s);
-                String version = "ATW Client 1.8.9";
+                String version = Version.NAME;
                 MainMenu.footer(place(), MainMenu.corner(32), MainMenu.bottom(762), size, Surface.TEXT);
                 MainMenu.footer(version, MainMenu.right(1408) - Type.width(version, size), MainMenu.bottom(762), size, Surface.TEXT);
                 boolean online = !Minecraft.getMinecraft().isSingleplayer();

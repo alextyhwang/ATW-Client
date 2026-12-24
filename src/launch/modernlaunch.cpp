@@ -20,6 +20,7 @@
 #include <functional>
 
 #include "classarchive.h"
+#include "buildconfig.h"
 #include "core/look/scenes.h"
 #include "core/mods/modtexts.h"
 #include "core/mods/gamemods.h"
@@ -223,6 +224,7 @@ bool OfflineLauncher::launchModern(const Account& account) {
         args << "-Datw.scene=" + scene;
     if (!Scenes::shaders().isEmpty())
         args << "-Datw.shaders=" + Scenes::shaders();
+    args << "-Datw.version=" + BuildConfig::VERSION;
     if (!ModTexts::pictures().isEmpty())
         args << "-Datw.mods=" + ModTexts::pictures();
     if (!showFolder.isEmpty())

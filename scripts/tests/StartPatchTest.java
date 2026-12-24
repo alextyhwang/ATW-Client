@@ -87,7 +87,7 @@ public final class StartPatchTest {
         }
         try (var loader = new java.net.URLClassLoader(new java.net.URL[] {lunar.toUri().toURL()}, null)) {
             Class<?> words = loader.loadClass("com.moonsworth.lunar.client.Words"), pinned = loader.loadClass("com.moonsworth.lunar.client.Pinned");
-            check("ATW Client 1.21.11".equals(words.getMethod("corner").invoke(null)), "the version line: " + words.getMethod("corner").invoke(null));
+            check("ATW Client 1.0.0".equals(words.getMethod("corner").invoke(null)), "the version line: " + words.getMethod("corner").invoke(null));
             Object list = pinned.getConstructor().newInstance();
             pinned.getMethod("add", String.class).invoke(list, "lunar.example");
             pinned.getMethod("saved", String.class).invoke(list, "mine.example");

@@ -27,6 +27,7 @@
 #include <vector>
 
 #include "config/accentsetting.h"
+#include "buildconfig.h"
 #include "core/mods/weavemods.h"
 #include "core/look/scenes.h"
 #include "core/mods/modtexts.h"
@@ -857,6 +858,7 @@ bool OfflineLauncher::launch() {
         args << "-Datw.scene=" + scene;
     if (!Scenes::shaders().isEmpty())
         args << "-Datw.shaders=" + Scenes::shaders();
+    args << "-Datw.version=" + BuildConfig::VERSION;
     if (!ModTexts::pictures().isEmpty())
         args << "-Datw.mods=" + ModTexts::pictures();
     if (!showFolder.isEmpty())
@@ -1231,7 +1233,7 @@ void OfflineLauncher::scheduleMinecraftWindowIcon(qint64 pid) {
 
     auto context = std::make_shared<MinecraftWindowBrandingContext>();
     context->pid = static_cast<DWORD>(pid);
-    context->title = QStringLiteral("ATW Client %1").arg(config.gameVersion).toStdWString();
+    context->title = QStringLiteral("ATW Client %1").arg(BuildConfig::VERSION).toStdWString();
     context->loadIcons(AccentSetting::current());
 
     applyMinecraftWindowBranding(context);
@@ -1257,7 +1259,7 @@ void OfflineLauncher::scheduleMinecraftWindowIcon(qint64 pid) {
     struct Shown { quintptr window = 0; QString accent; };
     auto* timer = new QTimer(process);      // ends with the game
     timer->setInterval(1000);
-    connect(timer, &QTimer::timeout, timer, [pid, title = QStringLiteral("ATW Client %1").arg(config.gameVersion), shown = Shown()]() mutable {
+    connect(timer, &QTimer::timeout, timer, [pid, title = QStringLiteral("ATW Client %1").arg(BuildConfig::VERSION), shown = Shown()]() mutable {
         const quintptr window = GameWindow::find(pid);
         if (!window)
             return;

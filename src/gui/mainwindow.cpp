@@ -81,7 +81,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
 #ifdef ATW_CONFIG_ONLY
     setWindowTitle(QStringLiteral("ATW Config v") + BuildConfig::VERSION);
 #else
-    setWindowTitle(QStringLiteral("ATW Client v") + BuildConfig::VERSION);
+    setWindowTitle(QStringLiteral("ATW Client ") + BuildConfig::VERSION);
 #endif
     // Frameless, rounded Figma frame. The minimize hint keeps taskbar/Dock
     // minimizing working without drawing a native frame.

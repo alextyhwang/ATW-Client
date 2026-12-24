@@ -33,7 +33,7 @@ bool startWindowMove(QWidget* widget) {
 TitleBadge::TitleBadge(QWidget* parent) : QWidget(parent) {
     setFixedSize(sizeHint());
     setAttribute(Qt::WA_TransparentForMouseEvents);   // dragging passes through
-    setAccessibleName(QStringLiteral("ATW Client v") + BuildConfig::VERSION);
+    setAccessibleName(QStringLiteral("ATW Client ") + BuildConfig::VERSION);
 }
 
 void TitleBadge::paintEvent(QPaintEvent*) {

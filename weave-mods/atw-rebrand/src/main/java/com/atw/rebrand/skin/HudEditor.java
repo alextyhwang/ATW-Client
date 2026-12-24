@@ -2,6 +2,7 @@ package com.atw.rebrand.skin;
 
 import static com.atw.rebrand.hook.LunarNames.*;
 
+import com.atw.rebrand.ATWRebrand;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
@@ -58,7 +59,7 @@ public final class HudEditor {
             Object bar = Lunar.get(screen, HUD_COSMETICS);
             Lunar.show(bar, () -> true);
             // Lunar already keeps pieces from being grabbed through these two.
-            place(screen, Lunar.get(screen, HUD_MODS), 483, 379, 474, 61, () -> middle(screen));
+            place(screen, Lunar.get(screen, HUD_MODS), HudMenu.LEFT, HudMenu.TOP, HudMenu.WIDTH, playing() ? HudMenu.PLAYING : HudMenu.ALONE, () -> middle(screen));
             place(screen, bar, 565.9f, 708, 308.1f, 78, () -> bar(screen));
         } catch (RuntimeException | LinkageError error) {
             LunarButtons.fail(error);
@@ -86,13 +87,20 @@ public final class HudEditor {
         faded = Math.max(0.12f, Math.min(1, faded + (moving ? -step : step)));
         Paint.alpha = alpha * faded;
         try {
-            float s = Paint.s, size = Type.size(20 * s);
-            Wordmark.draw("ATW CLIENT", Paint.x(720), Paint.y(296), 380 * s);
-            Page.button("Mods", 483, 379, 230, 56, Surface.Size.NORMAL, 24, true, "editor mods", button -> ModsWindow.openMods(false));
-            Page.button("Settings", 727, 379, 230, 56, Surface.Size.NORMAL, 24, false, "editor settings", button -> ModsWindow.openMods(true));
-            String hint = "Drag your HUD to move it";
-            MainMenu.footer(hint, Paint.x(720) - Type.width(hint, size) / 2, Paint.y(460), size, Surface.TEXT);
+            HudMenu.draw(playing(), Minecraft.getMinecraft().isIntegratedServerRunning(), "Achievements", HudEditor::chosen);
         } finally { Paint.alpha = alpha; }
+    }
+
+    private static boolean playing() { return Minecraft.getMinecraft().theWorld != null; }
+
+    private static void chosen(int button) {
+        Minecraft game = Minecraft.getMinecraft();
+        switch (button) {
+            case HudMenu.MODS: ModsWindow.openMods(false); break;
+            case HudMenu.SETTINGS: ModsWindow.openMods(true); break;
+            case HudMenu.BACK: leave(); break;
+            default: ATWRebrand.log("Not there yet: " + button);
+        }
     }
 
     private static void bar(Object screen) {
@@ -224,7 +232,7 @@ public final class HudEditor {
         }
     }
 
-    private static boolean button() { return Page.over(483, 379, 474, 61) || Page.over(565.9f, 708, 308.1f, 78); }
+    private static boolean button() { return Page.over(HudMenu.LEFT, HudMenu.TOP, HudMenu.WIDTH, playing() ? HudMenu.PLAYING : HudMenu.ALONE) || Page.over(565.9f, 708, 308.1f, 78); }
 
     /** Replaces the logo in the middle. */
     public static boolean title() { return !LunarButtons.failed(); }

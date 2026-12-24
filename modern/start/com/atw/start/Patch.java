@@ -463,9 +463,9 @@ public final class Patch implements Opcodes {
         return false;
     }
 
-    private static final String VERSION = "ATW Client \u0001", CUT = " \\(";
+    private static final String VERSION = "ATW Client \u0001", NUMBER = System.getProperty("atw.version", "1.0.0");
 
-    /** "Version 1.21.11 (v2.23.43-2651)" in the corner of Minecraft's option screens becomes what our main menu says. */
+    /** "Version 1.21.11 (v2.23.43-2651)" in the corner of Minecraft's option screens becomes "ATW Client 1.0.0", as in our main menu. */
     private static void version(ClassNode c) {
         List<InvokeDynamicInsnNode> found = new ArrayList<>();
         MethodNode in = null;
@@ -478,10 +478,8 @@ public final class Patch implements Opcodes {
         InvokeDynamicInsnNode joined = one("the line itself", found);
         joined.bsmArgs[0] = VERSION;
         InsnList list = new InsnList();
-        list.add(new LdcInsnNode(CUT));
-        list.add(new MethodInsnNode(INVOKEVIRTUAL, "java/lang/String", "split", "(Ljava/lang/String;)[Ljava/lang/String;", false));
-        list.add(new InsnNode(ICONST_0));
-        list.add(new InsnNode(AALOAD));
+        list.add(new InsnNode(POP));
+        list.add(new LdcInsnNode(NUMBER));
         in.instructions.insertBefore(joined, list);
     }
 
@@ -571,9 +569,9 @@ public final class Patch implements Opcodes {
         return false;
     }
 
-    /** What version() leaves. Other places say "ATW Client" too, but none cuts a text. */
+    /** What version() leaves. Other places say "ATW Client" too, but none has our number. */
     private static boolean cut(ClassNode c) {
-        return recipe(c, VERSION) && says(c, CUT);
+        return recipe(c, VERSION) && says(c, NUMBER);
     }
 
     private static boolean recipe(ClassNode c, String text) {

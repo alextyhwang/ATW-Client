@@ -170,7 +170,7 @@ public final class MainMenu {
                 Paint.at(SIZE, () -> {
                 if (moved < 1) Wordmark.between("ATW CLIENT", Paint.x(720), Paint.y(405) - 98 * Paint.full(), 400 * Paint.full(), Paint.y(202), 474 * Paint.s, moved);
                 else Wordmark.draw("ATW CLIENT", Paint.x(720), Paint.y(202), 474 * Paint.s);
-                Reveal.arriving(Reveal.in(0, 200), 0, () -> footer("ATW Client 1.8.9", corner(32), bottom(757), Type.size(20 * Paint.s), Surface.TEXT));
+                Reveal.arriving(Reveal.in(0, 200), 0, () -> footer(Version.NAME, corner(32), bottom(757), Type.size(20 * Paint.s), Surface.TEXT));
                 Reveal.arriving(Reveal.in(680, 220), 0, MainMenu::hint);
                 });
             } finally { Paint.close(); }

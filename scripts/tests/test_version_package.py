@@ -132,6 +132,12 @@ class SpeedMods(unittest.TestCase):
         self.shop.put("iris", ("release", jar(id="iris"), []))
         self.assertEqual(["sodium-1.jar", "glass-0.jar"], [m["file"] for m in self.pick("sodium\nglass\niris")[0]])
 
+    def test_one_version_number_everywhere(self):
+        root = Path(__file__).resolve().parents[2]
+        number = re.search(r"set\(LCQT_VERSION ([\d.]+)\)", (root / "CMakeLists.txt").read_text("utf-8"))[1]
+        for name in ("weave-mods/atw-rebrand/src/main/java/com/atw/rebrand/skin/Version.java", "modern/start/com/atw/start/Patch.java"):
+            self.assertIn(f'"atw.version", "{number}"', (root / name).read_text("utf-8"), name)
+
     def test_a_file_that_does_not_match_its_hash_ends_the_run(self):
         self.shop.put("bad", ("release", jar(id="bad"), []))
         self.shop.files = {url: b"other" for url in self.shop.files}
