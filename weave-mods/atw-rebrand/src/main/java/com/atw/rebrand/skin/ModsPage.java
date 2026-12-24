@@ -142,7 +142,8 @@ final class ModsPage {
         if (AtwModPage.shown()) { AtwModPage.draw(); return; }
         Object field = Lunar.get(page, PAGE_SEARCH), settings = menuSettings();
         ModsWindow.searchBar(field, "Search mods...");
-        Page.filters(FILTERS, filter, 1233, chosen -> { filter = chosen; SCROLL.reset(); });
+        Page.icon(Icon.MOVE, 1196, ModsWindow.MIDDLE - 21, 42, 20, "Move what is on your screen", button -> HudEditor.open());
+        Page.filters(FILTERS, filter, 1187, chosen -> { filter = chosen; SCROLL.reset(); });
 
         String wanted = Lunar.<String>call(field, "getText").trim().toLowerCase(Locale.ROOT), sort = Lunar.call(Lunar.call(settings, MENU_SORT), "get").toString().toLowerCase(Locale.ROOT);
         boolean compact = Lunar.<Boolean>call(Lunar.call(settings, MENU_COMPACT), "get"), custom = !sort.contains("alphabet") && !sort.contains("modified");
@@ -227,7 +228,7 @@ final class ModsPage {
     }
 
     private static float design(float pixel, boolean across) {
-        return (pixel - (across ? Paint.windowWidth() : Paint.windowHeight()) / 2) / Paint.s + (across ? Paint.DESIGN_WIDTH : Paint.DESIGN_HEIGHT) / 2;
+        return (pixel - (across ? Paint.windowWidth() : Paint.windowHeight()) / 2) / Paint.s + (across ? Paint.DESIGN_WIDTH : Paint.DESIGN_HEIGHT) / 2 - (across ? 0 : Paint.down);
     }
 
     /** Holding a card for a moment picks it up; the others make room under the pointer. */

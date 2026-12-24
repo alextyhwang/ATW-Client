@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * Lunar's settings, and one mod's options, as the design's rows. Every option Lunar offers is a row.
+ * One Lunar mod's options as the design's rows, and Lunar's own settings for {@link SettingsPage}. Every option Lunar offers is a row.
  * The common kinds are drawn here; rarer ones, such as the color picker, draw themselves inside one.
  */
 public final class OptionsPage {
@@ -26,18 +26,15 @@ public final class OptionsPage {
             Map.entry("PRIOR", "Page Up"), Map.entry("NEXT", "Page Down"), Map.entry("GRAVE", "`"), Map.entry("EQUALS", "="), Map.entry("MINUS", "-"), Map.entry("BACKSLASH", "\\"), Map.entry("LMETA", "Left Win"), Map.entry("RMETA", "Right Win"));
     private static List<Row> rows = new ArrayList<>();
     private static Object pressed;
-    /** A mod's page has {@link ModSide} on its left. */
-    private static boolean split;
-
-    private static float start() { return split ? ModSide.START : ModsWindow.LEFT; }
-
     private static ModAbout about;
     private static Object aboutFor;
     private static String aboutId, aboutName;
 
-    private enum Kind { TITLE, FOLD, SWITCH, PART, PARENT, SLIDER, CHOICE, KEY, COLOR, OWN }
+    enum Kind { TITLE, FOLD, SWITCH, PART, PARENT, SLIDER, CHOICE, KEY, COLOR, OWN }
 
-    private record Row(Object component, Kind kind, String text, int depth, float height) {}
+    record Row(Object component, Kind kind, String text, int depth, float height) {
+        boolean heading() { return kind == Kind.TITLE || kind == Kind.FOLD; }
+    }
 
     private OptionsPage() {}
 
@@ -53,47 +50,65 @@ public final class OptionsPage {
         return true;
     }
 
+    /** A mod's page. Waypoints and staff tools keep Lunar's own arrangement. */
     static void draw(Object window, Object page, Object matrix) {
-        split = Lunar.is(page, MOD_PAGE);
-        boolean mod = split, settings = Lunar.is(page, SETTINGS_PAGE);
-        if (mod) ShaderPictures.frame();
-        else settingsBar(window, page, settings);
-        if (!mod && !settings) { lunarPage(page, matrix); return; }
-        Object field = Lunar.get(page, mod ? MOD_PAGE_SEARCH : PAGE_SEARCH);
+        if (!Lunar.is(page, MOD_PAGE)) { lunarPage(page, matrix); return; }
+        ShaderPictures.frame();
+        Object field = Lunar.get(page, MOD_PAGE_SEARCH);
         String wanted = Lunar.<String>call(field, "getText").trim().toLowerCase(Locale.ROOT);
         rows = new ArrayList<>();
-        if (mod) {
-            // Lunar adds and removes options here as others change.
-            Lunar.bounds(page, 0, 0, 500, 300);
-            about(page);
-            collect(Lunar.<List<Object>>get(page, PAGE_OPTIONS), 0, wanted);
-        } else {
-            Map<Object, List<Object>> groups = Lunar.get(page, SETTINGS_ROWS);
-            List<Object> group = groups.getOrDefault(Lunar.<Object>get(page, SETTINGS_GROUP), new ArrayList<>());
-            addCompactList(page, group);
-            collect(group, 0, wanted);
-        }
+        // Lunar adds and removes options here as others change.
+        Lunar.bounds(page, 0, 0, 500, 300);
+        about(page);
+        collect(Lunar.<List<Object>>get(page, PAGE_OPTIONS), 0, wanted);
         float total = -GAP;
         for (Row row : rows) total += row.height + GAP;
         SCROLL.measure(total + 4, ModsWindow.VIEW);
-        if (mod) modBar(page, !wanted.isEmpty() || rows.size() > FEW);
-        Page.clip(start(), ModsWindow.LIST, ModSide.END - start(), ModsWindow.VIEW);
+        modBar(page, !wanted.isEmpty() || rows.size() > FEW);
+        Page.clip(ModSide.START, ModsWindow.LIST, ModSide.END - ModSide.START, ModsWindow.VIEW);
         float y = ModsWindow.LIST - SCROLL.at();
         for (Row row : rows) {
             // Rows out of view still need a place, because Lunar asks each option where it is.
             boolean visible = y < ModsWindow.END && y + row.height > ModsWindow.LIST;
-            row(row, y, visible, matrix);
+            String words = row(row, y, visible, matrix);
+            if (words != null) ModSide.option(row.text, about.option(row.text, words));
             y += row.height + GAP;
         }
         Page.unclip();
         SCROLL.bar(1256, ModsWindow.LIST, ModsWindow.VIEW);
-        if (mod) ModSide.draw(aboutId, about);
+        ModSide.draw(aboutId, about);
         String none = wanted.isEmpty() ? "Nothing to set up" : "No matching settings";
-        if (rows.isEmpty()) Page.text(none, (start() + ModSide.END - Page.width(none, 20)) / 2, 420, 20, Surface.QUIET);
+        if (rows.isEmpty()) Page.text(none, ModSide.MIDDLE - Page.width(none, 20) / 2, 420, 20, Surface.QUIET);
     }
 
+    // ---- For the Settings tab ----
+
+    /** The rows of some of Lunar's options as they are now: those that open have theirs below them. */
+    static List<Row> rows(List<Object> components, String wanted) {
+        List<Row> before = rows;
+        rows = new ArrayList<>();
+        try {
+            collect(components, 0, wanted);
+            return rows;
+        } finally { rows = before; }
+    }
+
+    /** The rows on screen, which clicks beside them have to reach too. */
+    static void use(List<Row> shown) { rows = shown; }
+
+    /** The option that got the last click, until the button is let go. */
+    static Object pressed() { return pressed; }
+
+    /** True while the number of a slider is being typed. */
+    static boolean typing() {
+        for (Row row : rows) if (row.kind == Kind.SLIDER && Lunar.<Boolean>call(Lunar.<Object>get(row.component, SLIDER_FIELD), "isActive")) return true;
+        return false;
+    }
+
+    static String title(Object section) { return name(section, Kind.TITLE); }
+
     /** Lunar has this switch only as a button on its mods page. It belongs beside the sorting order. */
-    private static void addCompactList(Object page, List<Object> group) {
+    static void addCompactList(Object page, List<Object> group) {
         Object menu = ModsPage.menuSettings(), compact = Lunar.call(menu, MENU_COMPACT), sort = Lunar.call(menu, MENU_SORT);
         int after = -1;
         for (int i = 0; i < group.size(); i++) {
@@ -105,34 +120,6 @@ public final class OptionsPage {
     }
 
     // ---- The bar above the list ----
-
-    private static void settingsBar(Object window, Object page, boolean search) {
-        Object settings = Lunar.get(window, WINDOW_SETTINGS), staff = Lunar.get(window, WINDOW_STAFF);
-        List<String> names = new ArrayList<>();
-        List<Object> tabs = ModsWindow.list(Lunar.<List<Object>>get(settings, SETTINGS_FILTERS));
-        int selected = -1;
-        for (Object tab : tabs) {
-            if (search && Lunar.<Boolean>get(tab, "active")) selected = names.size();
-            names.add(Surface.sentenceCase(Lunar.<String>call(tab, "getText")));
-        }
-        int waypoints = names.size();
-        names.add("Waypoints");
-        if (Lunar.<List<Object>>get(window, WINDOW_TABS).size() > 3) names.add("Staff");
-        if (selected < 0) selected = Lunar.is(page, WAYPOINTS_PAGE) ? waypoints : waypoints + 1;
-        if (search) ModsWindow.searchBar(Lunar.get(page, PAGE_SEARCH), "Search settings...");
-        else {
-            Page.rect(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.BAR, 0xFF1B1B1E);
-            Page.line(selected == waypoints ? "Waypoints on this server" : "Staff tools", ModsWindow.LEFT + ModsWindow.INSET, ModsWindow.MIDDLE, 21, Surface.TEXT);
-        }
-        Page.filters(names, selected, 1240, chosen -> {
-            SCROLL.reset();
-            if (chosen < waypoints) {
-                ModsWindow.show(settings, 1);
-                Lunar.call(tabs.get(chosen), PRESS, 0f, 0f, 0);
-            } else if (chosen == waypoints) ModsWindow.show(Lunar.get(window, WINDOW_WAYPOINTS), 2);
-            else ModsWindow.show(staff, 3);
-        });
-    }
 
     private static void modBar(Object page, boolean searches) {
         Object mod = Lunar.<Object>get(page, MOD_PAGE_MOD), toggle = Lunar.call(mod, MOD_SWITCH);
@@ -146,8 +133,11 @@ public final class OptionsPage {
         if (searches) ModsWindow.search(field, "Search options...", ModAbout.SEARCH, ModAbout.ROOM);
     }
 
-    /** Waypoints and staff tools keep Lunar's own arrangement inside the same frame. */
+    /** Waypoints and staff tools, inside the same frame. */
     private static void lunarPage(Object page, Object matrix) {
+        Page.rect(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.BAR, 0xFF1B1B1E);
+        Page.icon(Icon.LEFT, ModsWindow.LEFT + ModsWindow.INSET - 15, ModsWindow.MIDDLE - 21, 42, 20, "All settings", button -> ModsWindow.showSettings());
+        Page.line(Lunar.is(page, WAYPOINTS_PAGE) ? "Waypoints on this server" : "Staff tools", ModsWindow.LEFT + ModsWindow.INSET + 34, ModsWindow.MIDDLE, 21, Surface.TEXT);
         float cell = ModsWindow.cell(), s = Paint.s;
         Lunar.bounds(page, Paint.x(200) / cell, Paint.y(ModsWindow.LIST + 2) / cell, 1040 * s / cell, (ModsWindow.VIEW - 6) * s / cell);
         float x = Page.mouseX / cell, y = Page.mouseY / cell;
@@ -173,7 +163,7 @@ public final class OptionsPage {
         });
     }
 
-    private static Object option(Object component) { return Lunar.call(component, "getOption"); }
+    static Object option(Object component) { return Lunar.call(component, "getOption"); }
 
     private static boolean on(Object component) { return Boolean.TRUE.equals(Lunar.call(option(component), "get")); }
 
@@ -244,23 +234,22 @@ public final class OptionsPage {
 
     private static Object key(Object component) { return KEYS.computeIfAbsent(component, ignored -> new Object()); }
 
-    private static void row(Row row, float y, boolean visible, Object matrix) {
+    /** Returns what the option says it does while the pointer is on its row, else null. */
+    static String row(Row row, float y, boolean visible, Object matrix) {
         Object component = row.component;
-        float inset = 24 * row.depth, left = start() + inset;
+        float inset = 24 * row.depth, left = ModSide.START + inset;
         if (row.kind == Kind.TITLE) {
             place(component, left, y, RIGHT - left);
             if (visible) heading(row.text, left, y);
-            return;
+            return null;
         }
         if (row.kind == Kind.FOLD) {
             place(component, left, y, RIGHT - left);
             if (visible) fold(row.text, on(component), left, y, button -> press(component, 5, 5, button));
-            return;
+            return null;
         }
         boolean hovered = visible && Page.over(left, y, ModSide.END - left, row.height);
         if (visible) Page.rect(left, y, ModSide.END - left, row.height, row.depth == 0 ? 0xFF343435 : 0xFF2E2E30);
-        if (hovered && split) ModSide.option(row.text, about.option(row.text, description(component, row.kind)));
-        else if (hovered && Page.mouseX < Paint.x(left + 420)) Page.tip(description(component, row.kind));
         switch (row.kind) {
             case SWITCH: toggle(row, left, y, visible); break;
             case PART: case PARENT: group(row, left, y, visible); break;
@@ -270,6 +259,7 @@ public final class OptionsPage {
             case KEY: key(row, left, y, visible, matrix); break;
             default: own(row, left, y, visible, hovered, matrix);
         }
+        return hovered ? description(component, row.kind) : null;
     }
 
     /** Lunar's option sits in the middle of its row, in the units its own controls use. */
@@ -363,13 +353,13 @@ public final class OptionsPage {
         Object component = row.component, field = Lunar.get(component, SLIDER_FIELD);
         float cell = ModsWindow.cell(), x = Page.mouseX / cell, my = Page.mouseY / cell;
         // Lunar leaves room for its reset button at the end; here that sits in front of the value.
-        float from = split ? 760 : 500;
+        float from = 760;
         place(component, from, y + 14.5f, RIGHT + 32 - from);
         if (!visible) return;
         Object track = Lunar.get(component, SLIDER_TRACK);
         // Lunar makes its track shorter for a longer name; here all begin and end at the same place.
         // It takes 4 off each side itself, and a third of its height for its round handle.
-        float begin = split ? 960 : 760, value = begin - 24, rim = Lunar.height(track) / 3 + 4;
+        float begin = 960, value = begin - 24, rim = Lunar.height(track) / 3 + 4;
         Lunar.bounds(track, Paint.x(begin) / cell - rim, Lunar.y(track), (RIGHT - begin) * Paint.s / cell + 2 * rim, Lunar.height(track));
         title(row.text, left, y, value - 114);
         boolean typing = Lunar.<Boolean>call(field, "isActive");

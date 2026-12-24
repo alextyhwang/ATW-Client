@@ -3,6 +3,7 @@ package com.atw.rebrand.skin;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 
+import com.atw.rebrand.hook.GameMenuHook;
 import com.atw.rebrand.hook.GameScreenHook;
 import com.atw.rebrand.hook.GuiButtonHook;
 import com.atw.rebrand.hook.LunarMenuHook;
@@ -259,7 +260,8 @@ class MenuSkinTest {
                 verify(zip, "net/minecraft/client/gui/" + slider, new GuiButtonHook(), "com/atw/rebrand/skin/GameButtons");
             verify(zip, CloseHook.GAME, new CloseHook(), "com/atw/rebrand/skin/Reveal");
             verify(zip, SoundHook.HANDLER, new SoundHook(), "com/atw/rebrand/skin/Sounds");
-            verify(zip, "net/minecraft/client/gui/GuiIngameMenu", new GameScreenHook(), "com/atw/rebrand/skin/PauseMenu");
+            verify(zip, "net/minecraft/client/gui/GuiIngameMenu", new GameScreenHook(), "com/atw/rebrand/skin/GameButtons");
+            verify(zip, CloseHook.GAME, new GameMenuHook(), "com/atw/rebrand/skin/GameMenu");
             verify(zip, "net/minecraft/client/gui/GuiSlot", new GameScreenHook(), "com/atw/rebrand/skin/GameButtons");
             verify(zip, "net/minecraft/client/gui/GuiOptions", new GameScreenHook(), "com/atw/rebrand/skin/GameButtons");
         }

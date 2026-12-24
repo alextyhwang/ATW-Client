@@ -26,6 +26,8 @@ public final class ModsWindow {
     private static int own = -1, first = MODS;
     private static boolean lunarUnits;
     private static long seen;
+    /** The game's screen around the window, which other pages lead back to. */
+    private static GuiScreen view;
 
     private ModsWindow() {}
 
@@ -34,7 +36,7 @@ public final class ModsWindow {
 
     static Object window() { return window; }
 
-    private static Object content() { return Lunar.get(window, WINDOW_CONTENT); }
+    static Object content() { return Lunar.get(window, WINDOW_CONTENT); }
 
     /** True when the window was drawn here. */
     public static boolean draw(Object shown, Object matrix) {
@@ -44,14 +46,18 @@ public final class ModsWindow {
             try {
                 Page.begin(shown);
                 seen = System.nanoTime();
+                view = Minecraft.getMinecraft().currentScreen;
                 if (shown != window) open(shown);
                 float s = Paint.s;
+                boolean row = row();
+                if (row) MenuRow.makeRoom();
                 // Lunar only passes on clicks that fall inside these bounds.
                 boolean full = own == SHADERS && ShadersPage.full();
                 Lunar.set(window, "x", full ? 0f : Paint.x(168) / unit);
                 Lunar.set(window, "y", full ? 0f : Paint.y(73) / unit);
                 Lunar.set(window, "width", full ? Paint.windowWidth() / unit : 1104 * s / unit);
-                Lunar.set(window, "height", full ? Paint.windowHeight() / unit : 672 * s / unit);
+                // The row of the game's buttons ends 65 below the window.
+                Lunar.set(window, "height", full ? Paint.windowHeight() / unit : (row ? 737 : 672) * s / unit);
                 if (full) {
                     MenuText.useScale(cell());
                     ShadersPage.draw();
@@ -67,7 +73,9 @@ public final class ModsWindow {
                 else if (tab == SKIN) LookPage.draw();
                 else if (tab == PROFILES) ProfilesPage.draw(window, matrix);
                 else if (Lunar.is(content(), MODS_PAGE)) ModsPage.draw(content());
+                else if (Lunar.is(content(), SETTINGS_PAGE)) SettingsPage.draw(content(), matrix);
                 else OptionsPage.draw(window, content(), matrix);
+                if (row) MenuRow.draw(GameMenu.names(), button -> GameMenu.press(GameMenu.names().get(button)));
                 Page.drawTip();
             } finally {
                 Paint.close();
@@ -77,7 +85,7 @@ public final class ModsWindow {
         } catch (RuntimeException | LinkageError error) {
             // This window already answers to the skin; Lunar's next one will be entirely its own.
             // Queued from another thread, or it would run in the middle of this frame.
-            new Thread(() -> Minecraft.getMinecraft().addScheduledTask(() -> Minecraft.getMinecraft().displayGuiScreen(null)), "ATW menu").start();
+            new Thread(() -> Minecraft.getMinecraft().addScheduledTask(() -> Minecraft.getMinecraft().displayGuiScreen(GameMenu.inWorld() ? new net.minecraft.client.gui.GuiIngameMenu() : null)), "ATW menu").start();
             return LunarButtons.fail(error);
         }
     }
@@ -87,28 +95,44 @@ public final class ModsWindow {
         own = -1;
         ModsPage.reset();
         OptionsPage.reset();
+        SettingsPage.reset();
         ProfilesPage.reset();
         LookPage.reset();
         PacksPage.reset();
         ShadersPage.reset();
         // Sorts out Lunar's stored order and turns on key repeat for the search fields.
         Lunar.bounds(Lunar.get(window, WINDOW_MODS), 0, 0, 500, 300);
-        Lunar.onClick(window, (x, y, button) -> guarded(() -> Page.press(button) || OptionsPage.press(button)));
+        Lunar.onClick(window, (x, y, button) -> guarded(() -> settings() && SettingsPage.grab(button) || clicked(button)));
         Lunar.onRelease(window, (x, y, button) -> guarded(() -> ModsPage.release() | OptionsPage.release(button)));
         if (first != MODS) choose(first);
         first = MODS;
     }
 
+    /** In a world the game's buttons are below the window, except while a look fills the screen. */
+    private static boolean row() { return GameMenu.inWorld() && !(own == SHADERS && ShadersPage.full()); }
+
+    private static boolean clicked(int button) {
+        boolean used = Page.press(button) || OptionsPage.press(button);
+        if (settings()) SettingsPage.clicked();
+        return used;
+    }
+
+    /** True while the Settings tab itself is shown, not one of Lunar's pages in it. */
+    private static boolean settings() { return own < 0 && Lunar.is(content(), SETTINGS_PAGE); }
+
     private interface Reaction { boolean happens(); }
 
     private static boolean guarded(Reaction reaction) {
         if (LunarButtons.failed()) return false;
+        // A click is where the picture was, which may be moved up for the row below it.
+        Paint.down = 0;
+        if (row()) MenuRow.makeRoom();
         try { return reaction.happens(); }
         catch (RuntimeException | LinkageError error) {
             // One misbehaving option should not take the whole style down with it.
             ATWRebrand.log("Mods window action failed: " + error);
             return false;
-        }
+        } finally { Paint.down = 0; }
     }
 
     private static int tab() {
@@ -156,21 +180,74 @@ public final class ModsWindow {
         else own = tab;
     }
 
+    static void showSettings() { choose(SETTINGS); }
+
+    static void showPacks() { choose(PACKS); }
+
+    static void showShaders() { choose(SHADERS); }
+
+    static void showSkin() { choose(SKIN); }
+
     private static GuiScreen before() { return Lunar.call(Lunar.get(window, WINDOW_PARENT), SCREEN_BEFORE); }
 
-    /** One step back, to the HUD editor. */
-    private static void close() {
-        PacksPage.leave();
+    /** Back to the game, or to the menu the window was opened from. */
+    static void close() {
+        leavePage();
         GuiScreen before = before();
         seen = 0;
         Minecraft.getMinecraft().displayGuiScreen(before);
     }
 
-    /** The editor to return to when Lunar replaces this window with a new one. Null while the window is not open. */
-    static GuiScreen editorBehind() {
-        if (window == null || System.nanoTime() - seen > 1_000_000_000L) return null;
-        seen = 0;
-        return before();
+    /** What was chosen on a page counts when the window closes. */
+    static void leavePage() { PacksPage.leave(); }
+
+    /** The menu's key or Escape in a world: the window over the game. False when it did not open. */
+    static boolean openInGame() {
+        Minecraft game = Minecraft.getMinecraft();
+        game.currentScreen = null;
+        if (!openAt(MODS) || game.currentScreen == null) return false;
+        // As behind Minecraft's own menu.
+        if (game.isSingleplayer() && !game.getIntegratedServer().getPublic()) game.getSoundHandler().pauseSounds();
+        return true;
+    }
+
+    /**
+     * Lunar opens its HUD editor for the menu's key, in the game and in this window. True when that was the key: then the window
+     * opens or closes instead. editor is the screen Lunar just opened.
+     */
+    static boolean key(GuiScreen editor) {
+        boolean here = window != null && view != null && System.nanoTime() - seen < 1_000_000_000L;
+        if (!here && !GameMenu.inWorld()) return false;
+        // Lunar expects to hear that its editor is gone.
+        editor.onGuiClosed();
+        if (!here) {
+            if (!openInGame()) Minecraft.getMinecraft().displayGuiScreen(null);
+            return true;
+        }
+        // The key can also be a capital letter in a search, or the new key of an option.
+        if (typing()) {
+            Minecraft.getMinecraft().currentScreen = null;
+            Minecraft.getMinecraft().displayGuiScreen(view);
+        } else {
+            Minecraft.getMinecraft().currentScreen = null;
+            close();
+        }
+        return true;
+    }
+
+    private static boolean typing() {
+        if (LunarButtons.failed()) return false;
+        try {
+            Object content = content();
+            if (own == PACKS) return PacksPage.typing();
+            if (own >= 0) return false;
+            if (Lunar.is(content, MODS_PAGE)) return AtwModPage.shown() ? AtwModPage.typing() : Lunar.<Boolean>call(Lunar.<Object>get(content, PAGE_SEARCH), FIELD_FOCUSED);
+            if (Lunar.is(content, MOD_PAGE)) return Lunar.<Boolean>call(content, "isEditing") || OptionsPage.typing() || Lunar.<Boolean>call(Lunar.<Object>get(content, MOD_PAGE_SEARCH), FIELD_FOCUSED);
+            return settings() && SettingsPage.typing();
+        } catch (RuntimeException | LinkageError error) {
+            ATWRebrand.log("Nobody knows whether something is typed: " + error);
+            return false;
+        }
     }
 
     /** True when shown is the game screen around this window, which Escape then closes. */
@@ -178,8 +255,9 @@ public final class ModsWindow {
         Object inner = Lunar.get(shown, GAME_SCREEN);
         if (Lunar.is(inner, WRAPPED_MENU)) inner = Lunar.get(inner, WRAPPED_SCREEN);
         if (window == null || inner != Lunar.get(window, WINDOW_PARENT)) return false;
-        if (own == SHADERS && ShadersPage.back()) return true;
-        close();
+        if (own == SHADERS && ShadersPage.back() || settings() && SettingsPage.back()) return true;
+        if (own < 0 && tab() == SETTINGS && !settings()) showSettings();
+        else close();
         return true;
     }
 
@@ -238,8 +316,11 @@ public final class ModsWindow {
         GlStateManager.scale(cell(), cell(), 1);
         GlStateManager.enableAlpha();
         lunarUnits = true;
+        float down = Paint.down;
         try { drawing.run(); }
         finally {
+            // What Lunar draws goes through Paint.open again, which puts this back to nothing.
+            Paint.down = down;
             lunarUnits = false;
             GlStateManager.popMatrix();
             GlStateManager.enableBlend();
@@ -268,26 +349,25 @@ public final class ModsWindow {
             else if (tab() == SKIN) LookPage.wheel(amount);
             else if (tab() == PROFILES) ProfilesPage.wheel(amount);
             else if (Lunar.is(content(), MODS_PAGE)) ModsPage.wheel(amount);
+            else if (settings()) SettingsPage.wheel(amount);
             else return OptionsPage.wheel(amount);
             return true;
         });
     }
 
     /** Typing would otherwise reach the page hidden behind Profiles or one of our own mods. */
-    public static boolean ignoresKeys() { return !LunarButtons.failed() && (own == PACKS ? guarded(PacksPage::typed) || true : own == SHADERS ? guarded(() -> ShadersPage.key(org.lwjgl.input.Keyboard.getEventKey())) || true : own >= 0 || guarded(AtwModPage::typed)); }
+    public static boolean ignoresKeys() { return !LunarButtons.failed() && (own == PACKS ? guarded(PacksPage::typed) || true : own == SHADERS ? guarded(() -> ShadersPage.key(org.lwjgl.input.Keyboard.getEventKey())) || true : own >= 0 || guarded(settings() ? SettingsPage::typed : AtwModPage::typed)); }
 
     static Object client(Object neighbor) { return Lunar.call(Lunar.type(neighbor, CLIENT), CLIENT_GET); }
 
-    /** Lunar's window builds the editor for its own Edit HUD button; the main and game menus borrow it. */
+    /** Lunar's window builds the editor for its own Edit HUD button; this one borrows it. */
     static void openEditor() {
         Object screen = Lunar.create(Lunar.type(Minecraft.getMinecraft(), WINDOW_SCREEN), new Object[]{null});
         Lunar.call(Lunar.get(Lunar.get(screen, SCREEN_WINDOW), WINDOW_EDIT), PRESS, 0f, 0f, 0);
     }
 
     /** Likewise, Lunar's HUD editor knows how to open the window over the screen showing now. */
-    static void openMods(boolean settings) {
-        openAt(settings ? SETTINGS : MODS);
-    }
+    static boolean openMods(boolean settings) { return openAt(settings ? SETTINGS : MODS); }
 
     static boolean openPacks() { return openAt(PACKS); }
 

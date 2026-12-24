@@ -37,14 +37,14 @@ public final class MainMenu {
             // Lunar's opening animation would cover the menu with its own logo.
             Lunar.set(menu, LunarNames.INTRO, false);
 
-            // The same stack as the game menu, in the same place.
             Object options = Lunar.get(menu, LunarNames.CLIENT_MENU);
             Lunar.hide(Lunar.get(menu, LunarNames.LANGUAGE));
             text(Lunar.get(menu, LunarNames.MULTIPLAYER), "Multiplayer", 483, 306, 474, -1);
             text(Lunar.get(menu, LunarNames.SINGLEPLAYER), "Singleplayer", 483, 379, 474, 0);
             text(options, "ATW Options", 483, 452, 474, 1);
             text(Lunar.get(menu, LunarNames.OPTIONS), "Minecraft Options", 483, 525, 474, 2);
-            Lunar.onClick(options, (x, y, button) -> HudEditor.open());
+            Lunar.onClick(options, (x, y, button) -> ModsWindow.openMods(false));
+            Lunar.onClick(Lunar.get(menu, LunarNames.OPTIONS), (x, y, button) -> ModsWindow.openMods(true));
 
             Object packs = Lunar.get(menu, LunarNames.SKINS), color = Lunar.get(menu, LunarNames.COSMETICS), replays = Lunar.get(menu, LunarNames.REPLAYS);
             if (replays != null) icon(replays, Icon.PLAY, "Replays", right(1200), corner(28), 43, 43, 20);
@@ -134,7 +134,7 @@ public final class MainMenu {
 
     /** The footer's promise: the key for ATW Options works here too. */
     public static void key(Object menu, Object key) {
-        if (menu.getClass().getName().equals(LunarNames.MAIN_MENU.replace('/', '.')) && key != null && key.toString().equals(ModsWindow.menuKey())) HudEditor.open();
+        if (menu.getClass().getName().equals(LunarNames.MAIN_MENU.replace('/', '.')) && key != null && key.toString().equals(ModsWindow.menuKey())) ModsWindow.openMods(false);
     }
 
     /** Replaces Lunar's panorama. */

@@ -106,6 +106,8 @@ public final class PacksPage {
 
     static void wheel(int amount) { SCROLL.wheel(amount); }
 
+    static boolean typing() { return search != null && search.focused(); }
+
     /** The key Minecraft is handing out now. */
     static boolean typed() {
         if (search != null && search.focused()) search.key(Keyboard.getEventCharacter(), Keyboard.getEventKey());
