@@ -142,7 +142,7 @@ float coverage(float at, float from, float to, float deviation) {
 // When the launcher's picture has given way to the loading screen.
 constexpr double kSceneStays = 520, kSceneGone = 1080;
 // How long one step may take before its words change, and how long the game's window has to keep another size than ours.
-constexpr int kPatience = 7000, kSettled = 700;
+constexpr int kPatience = 7000, kLastPatience = 2500, kSettled = 700;
 
 double number(const char* name) {
     QFile file(LaunchShow::file(name));
@@ -332,6 +332,17 @@ QRect LaunchShow::gameArea(const Config& config) {
     QRect area(QPoint(), (QSizeF(OfflineLauncher::gameWindowSize(config)) / screen->devicePixelRatio()).toSize());
 #endif
     area.moveCenter(whole.center());
+#ifdef Q_OS_WIN
+    // LWJGL 2 puts the corner of the window's frame where the picture's would be, so the picture lies that much lower. The newer ones center the picture.
+    if (config.gameVersion == QLatin1String(GameVersions::kClassic)) {
+        using ForDpi = BOOL(WINAPI*)(LPRECT, DWORD, BOOL, DWORD, UINT);
+        const auto forDpi = reinterpret_cast<ForDpi>(reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"user32.dll"), "AdjustWindowRectExForDpi")));
+        const qreal dpr = screen->devicePixelRatio();
+        RECT frame{0, 0, 0, 0};
+        if (forDpi && forDpi(&frame, WS_OVERLAPPEDWINDOW, FALSE, 0, UINT(qRound(96 * dpr))))
+            area.translate((QPointF(-frame.left, -frame.top) / dpr).toPoint());
+    }
+#endif
     return area;
 }
 
@@ -569,12 +580,14 @@ void LaunchShow::say(const QString& words) {
 
 // The same step for long: say that it still goes on, so that nobody takes it for frozen.
 void LaunchShow::patience() {
-    if (stepSince.elapsed() < kPatience || (taken && lastTold.isValid() && lastTold.elapsed() < kPatience / 2))
+    // The last step has no numbers of its own any more.
+    const bool last = task == QLatin1String("Almost there");
+    if (stepSince.elapsed() < (last ? kLastPatience : kPatience) || (!last && taken && lastTold.isValid() && lastTold.elapsed() < kPatience / 2))
         return;
     QString words = task;
     if (task.contains(QLatin1String("first start")))
         words = QStringLiteral("First start, this takes a few minutes");
-    else if (task == QLatin1String("Almost there"))
+    else if (last)
         words = QStringLiteral("Opening the menu");
     else if (task.section(QLatin1Char(' '), 0, 0).endsWith(QLatin1String("ing")))
         words = QStringLiteral("Still ") + task.left(1).toLower() + task.mid(1);

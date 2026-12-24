@@ -24,6 +24,9 @@ public final class Loading {
                 Wordmark.draw("ATW CLIENT", Paint.x(720), Paint.y(307), 400 * s);
                 text = Surface.sentenceCase(message(loader));
                 if (!Type.canDraw(text)) text = "Loading";
+                // Lunar's words for the first and the last step. By then the launcher has said the first one long ago.
+                if (text.equals("Starting Minecraft")) text = "Loading Minecraft";
+                if (text.equals("Finalizing")) text = "Almost there";
                 Show.loading(done, text);
                 track();
                 float bar = 570 * s * done;

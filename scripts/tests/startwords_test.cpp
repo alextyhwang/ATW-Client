@@ -34,8 +34,8 @@ int main(int argc, char* argv[]) {
     CHECK(StartWords::of(launching, false) == "Loading mods");
     CHECK(StartWords::of(recording, true) == "Preparing Minecraft for the first start");
     CHECK(StartWords::of(recording, false) == "Preparing Minecraft with your mods");
-    CHECK(StartWords::of(bootstrap, false) == "Opening Minecraft");
-    CHECK(StartWords::of("[10:29:39] [main/INFO] [net.weavemc.loader.impl.WeaveLoader]: Weave initialized in 1120ms", false) == "Opening Minecraft");
+    CHECK(StartWords::of(bootstrap, false) == "Setting up the game");
+    CHECK(StartWords::of("[10:29:39] [main/INFO] [net.weavemc.loader.impl.WeaveLoader]: Weave initialized in 1120ms", false) == "Setting up the game");
     CHECK(StartWords::of("[10:36:40] [Genesis/main/INFO] Found external file: pets.json", false).isEmpty());
 
     LaunchShow::clear();

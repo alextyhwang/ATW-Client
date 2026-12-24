@@ -30,7 +30,7 @@ public final class Steps {
                 letters |= kind instanceof FontManager;
                 sounds |= kind instanceof SoundManager;
             }
-            last = models ? "Loading textures" : letters ? "Loading letters" : sounds ? "Loading sounds" : kinds.isEmpty() ? "Setting up the game" : "Loading Minecraft";
+            last = models ? "Loading textures" : letters ? "Loading letters" : sounds ? "Loading sounds" : "Loading Minecraft";
         } catch (ConcurrentModificationException | ArrayIndexOutOfBoundsException busy) {
             // Another thread has just finished one; the next picture knows more.
         } catch (ReflectiveOperationException | RuntimeException | LinkageError unusual) {

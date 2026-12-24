@@ -46,7 +46,7 @@ QString StartWords::of(const QByteArray& line, bool first) {
     if (line.contains("Launching Minecraft ") || line.contains("Attached Weave"))
         return QStringLiteral("Loading mods");
     if (line.contains("Vanilla bootstrap took") || line.contains("Weave initialized in"))
-        return QStringLiteral("Opening Minecraft");
+        return QStringLiteral("Setting up the game");
     return {};
 }
 
