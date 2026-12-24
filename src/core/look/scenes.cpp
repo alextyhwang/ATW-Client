@@ -22,7 +22,7 @@ QString Scenes::base(const QString& version) {
 QString Scenes::file(const QString& version, Kind kind) {
     const QString from = base(version);
     if (kind == Kind::Cover) {
-        const QString home = file(version, Kind::Home), film = FS::combinePaths(FS::getPackageRoot(), QStringLiteral("branding/film/")) + from.section(QLatin1Char('/'), -1);
+        const QString home = file(version, Kind::Home), film = FS::combinePaths(FS::getPackageRoot(), QStringLiteral("branding/film")) + QLatin1Char('/') + from.section(QLatin1Char('/'), -1);
         // With a picture of the player's own there is no flight.
         const bool flies = !from.isEmpty() && home == from + QStringLiteral(".jpg") && QFile::exists(film + QStringLiteral(".json")) && QFile::exists(film + QStringLiteral(".jpg"));
         return flies ? film + QStringLiteral(".jpg") : home;
