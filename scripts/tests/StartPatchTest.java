@@ -172,7 +172,8 @@ public final class StartPatchTest {
                 hat.getMethod("load").invoke(hat.getConstructor().newInstance());
                 animated.getMethod("reloadCosmetics", Map.class).invoke(manager, Map.of("wings", "abc"));
                 check(hat.getField("looked").getInt(null) == models && animated.getField("looked").getInt(manager) == 3 * models, models == 0 ? "it looks for cosmetics that are not there" : "cosmetics that came later are left out");
-                Files.createDirectories(old.resolve(".lunarclient/textures/assets/lunar/cosmetics/models"));
+                Files.writeString(Files.createDirectories(old.resolve(".lunarclient/textures/assets/lunar/cosmetics/models/hats")).resolve("top.obj"), "v");
+                Thread.sleep(1100);
             }
         } finally {
             System.setProperty("user.home", home);

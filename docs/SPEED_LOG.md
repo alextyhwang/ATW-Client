@@ -9,7 +9,8 @@ Computers: **A** is a fast Windows PC with an NVIDIA card. **B** is a weak Linux
 
 | Date | Change | Before | After | Kept |
 |---|---|---|---|---|
-| Dec 24 | 1.8.9: its class cache is unpacked on several threads, its files are summed up by their lists, and Lunar no longer looks for 1,302 cosmetics that are not in the package. Four starts each, in turns | A 11.7, 10.2, 10.6, 11.3 s (median 10.9) | A 9.8, 10.5, 10.3, 9.8 s (median 10.0) | yes |
+| Dec 24 | 1.8.9: LWJGL waits 60 ms instead of 500 for Windows to ask for the window's icon, twice per start (`IconHook`); emotes and every class of our mods are stored by the preparation. On a hidden test desktop nobody ever asks, so on a real one the icon may gain less | A 11.1, 12.0, 10.2, 9.9 s (median 10.6) | A 9.1, 9.3, 8.8, 9.0 s (median 9.1) | yes |
+| Dec 24 | 1.8.9: its class cache is unpacked on several threads, its files are summed up by their lists, (the search for 1,302 cosmetics that are not in the package was not off yet in this test). Four starts each, in turns | A 11.7, 10.2, 10.6, 11.3 s (median 10.9) | A 9.8, 10.5, 10.3, 9.8 s (median 10.0) | yes |
 | Dec 24 | 26.x: 4 GB of memory instead of 3 where the computer has 16, Java's ZGC as before. Three rounds in turns, flying through new land and 40 players (`scripts/benchmarks`, `Bench`) | flying on B: 92 FPS, 1% low 22, 17 frames over 33 ms | 103 FPS, 1% low 26, 9 frames; with players the same | yes |
 | Dec 24 | 26.x: G1 with Mojang's settings instead of ZGC, 3 GB | as above | 98 FPS, 1% low 21, 25 frames over 33 ms; pauses up to 46 ms with players instead of 22 | no |
 | Dec 24 | 1.8.9 on Azul's Java 17 (small download) against GraalVM (full package), start only | GraalVM: A 13.4, 10.9, 12.0 s | Azul: A 12.1, 13.4, 12.6 s | no change: the same within the noise. Azul uses half the processor time |

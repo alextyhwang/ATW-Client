@@ -189,6 +189,8 @@ public final class Classic {
             if (still != null) still.join();
             order = null;
             ClassCache.load(all, game);
+            ClassCache.load(mods(), game);
+            emotes(Path.of(System.getProperty("user.home", ""), ".lunarclient", "textures", "assets", "lunar", "emotes", "models"));
             if (!fresh.isEmpty()) write();
             Files.createDirectories(file.getParent());
             if (!all.isEmpty()) Files.write(list(), all);
@@ -209,6 +211,38 @@ public final class Classic {
             Runtime.getRuntime().halt(end);
         });
         System.exit(code);
+    }
+
+    /** Every class of the mods. The list of a start is older than they are, and the first class the store lacks makes Lunar set up its whole renaming. */
+    private static List<String> mods() throws IOException {
+        List<String> names = new ArrayList<>();
+        try (DirectoryStream<Path> mods = Files.newDirectoryStream(Path.of(System.getProperty("weave.mods.directory", "mods")), "*.jar")) {
+            for (Path mod : mods)
+                try (ZipFile zip = new ZipFile(mod.toFile())) {
+                    for (var all = zip.entries(); all.hasMoreElements();) {
+                        String name = all.nextElement().getName();
+                        if (name.endsWith(".class") && !name.startsWith("META-INF/") && !name.endsWith("module-info.class")) names.add(name.substring(0, name.length() - 6).replace('/', '.'));
+                    }
+                }
+        }
+        return names;
+    }
+
+    /** The next start reads these while the game does something else (read), so they belong into the store as after a start. */
+    static void emotes(Path folder) throws IOException {
+        if (!Files.isDirectory(folder)) return;
+        try (var all = Files.walk(folder)) {
+            for (Path one : (Iterable<Path>) all.filter(file -> file.toString().endsWith(".bobj"))::iterator) {
+                byte[] text = Files.readAllBytes(one);
+                if (!known.containsKey(name(text))) fresh.put(name(text), text);
+            }
+        }
+    }
+
+    private static String name(byte[] text) {
+        CRC32 sum = new CRC32();
+        sum.update(text);
+        return MODELS + text.length + "-" + Long.toHexString(sum.getValue());
     }
 
     /** Writes what is new once the start is over and nothing more comes. */
@@ -292,9 +326,7 @@ public final class Classic {
         in.close();
         try {
             if (file != null) {
-                CRC32 sum = new CRC32();
-                sum.update(text);
-                String name = MODELS + text.length + "-" + Long.toHexString(sum.getValue());
+                String name = name(text);
                 FutureTask<Object> ahead = models.remove(name);
                 if (ahead != null)
                     try {
