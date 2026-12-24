@@ -20,7 +20,7 @@ void AccountSession::start(bool renew) {
     QThreadPool::globalInstance()->start([self, password = password]() {
         Loaded loaded;
         loaded.password = password;
-        loaded.status = AccountStore::load(loaded.saved, loaded.password);
+        loaded.status = AccountStore::load(loaded.saved, loaded.password, &loaded.error);
         if (loaded.status == AccountStore::LoadStatus::Locked) {
             loaded.password = AccountStore::rememberedPassword(loaded.saved.localId);
             if (!loaded.password.isEmpty())
@@ -44,8 +44,7 @@ void AccountSession::take(const Loaded& loaded) {
         if (keepPassword)
             AccountStore::rememberPassword(saved.localId, password);
         keepPassword = false;
-        // Only a master password can seal a new token; older files wait for the next launch.
-        if (!AccountStore::isPasswordProtected() || (!renew && AccountStore::tokenIsFresh(saved.account)))
+        if (!renew && AccountStore::tokenIsFresh(saved.account))
             return finish(saved.account);
         return refresh();
     case AccountStore::LoadStatus::Locked:
@@ -59,7 +58,10 @@ void AccountSession::take(const Loaded& loaded) {
         MinecraftAccount account;
         if (AccountStore::lunarSession(account))
             return finish(account);
-        emit signedOut();
+        if (loaded.status == AccountStore::LoadStatus::Unavailable)
+            emit failed(loaded.error);
+        else
+            emit signedOut();
     }
     }
 }

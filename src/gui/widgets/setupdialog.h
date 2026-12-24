@@ -1,6 +1,6 @@
 //
-// Dialog in the first-run look: the launcher's frame, the big ATW tile and one
-// card with a heading, text, content and buttons. Used for the master password
+// Dialog in the first-run look: the launcher's frame, the ATW tile with a heading and
+// text beside it, and one card with content and buttons. Used for the master password
 // and Microsoft sign-in, so they feel like part of setup.
 //
 
@@ -16,6 +16,7 @@ class QPushButton;
 class QToolButton;
 class QVariantAnimation;
 class QVBoxLayout;
+class SetupHeader;
 
 class SetupDialog : public QDialog {
     Q_OBJECT
@@ -35,8 +36,7 @@ protected:
     QHBoxLayout* trailing;  // main actions on the right
 
 private:
-    QLabel* heading;
-    QLabel* text;
+    SetupHeader* header;
     QLabel* status;
 };
 

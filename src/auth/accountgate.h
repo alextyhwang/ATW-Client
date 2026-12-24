@@ -1,6 +1,6 @@
 //
 // Makes sure atw-launch has a usable Minecraft account before starting the
-// game: unlocks the saved sign-in with the master password, reuses a fresh
+// game: opens the saved sign-in, asks for its master password if it has one, reuses a fresh
 // token or refreshes it silently, or asks the user to sign in.
 //
 
@@ -19,7 +19,7 @@ public:
     void start();
     // Whether start() is likely to open a window before the game can run.
     static bool willAsk();
-    // What opened the saved sign-in; empty before ready() and without a saved one.
+    // What opened the saved sign-in; empty before ready() and when it needs none.
     QString masterPassword() const { return password; }
 
 signals:
@@ -34,7 +34,6 @@ private:
     void onRefreshFailed(const QString& message, bool needsSignIn);
     void useSaved();
     void askPassword(const QString& notice);
-    bool upgradeLegacy();
     void askSignIn(const QString& notice);
 
     QString configuredClientId;

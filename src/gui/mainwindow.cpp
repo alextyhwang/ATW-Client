@@ -23,6 +23,7 @@
 #include <QStackedWidget>
 #include <QStyle>
 #include <QVBoxLayout>
+#include <QVariantAnimation>
 
 #include "pages/configurationpage.h"
 #include "pages/gamepage.h"
@@ -63,6 +64,38 @@
 using namespace AtwTheme;
 
 namespace {
+// A picture of what was there, going down and away.
+class Sinking : public QWidget {
+public:
+    Sinking(QWidget* over, const QPixmap& picture) : QWidget(over), picture(picture) {
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+        setGeometry(over->rect());
+        QEasingCurve curve(QEasingCurve::BezierSpline);
+        curve.addCubicBezierSegment({0.77, 0}, {0.175, 1}, {1, 1});     // as in the launch animation, for things that move
+        change.setEasingCurve(curve);
+        change.setDuration(420);
+        change.setStartValue(0.0);
+        change.setEndValue(1.0);
+        connect(&change, &QVariantAnimation::valueChanged, this, QOverload<>::of(&QWidget::update));
+        connect(&change, &QVariantAnimation::finished, this, &QObject::deleteLater);
+        show();
+        raise();
+        change.start();
+    }
+
+protected:
+    void paintEvent(QPaintEvent*) override {
+        QPainter painter(this);
+        const qreal gone = change.currentValue().toReal();
+        painter.setOpacity(1 - gone);
+        painter.drawPixmap(QPointF(0, 70 * gone), picture);
+    }
+
+private:
+    QPixmap picture;
+    QVariantAnimation change;
+};
+
 QScrollArea* wrapPage(QWidget* page) {
     // Pages scroll only when the window is shorter than the Figma frame.
     QScrollArea* scroll = new QScrollArea();
@@ -116,8 +149,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
     connect(versionPanel, &VersionPanel::picked, this, &MainWindow::pickVersion);
     connect(versionPanel, &VersionPanel::closed, this, [this]() { showVersions(false); });
     connect(versions, &VersionStore::changed, this, [this](const QString& id) {
-        if (id == config.gameVersion)
-            tellVersion();
+        tellVersion();
         if (id != startsWhenHere || versions->state(id) == VersionStore::State::Loading || versions->state(id) == VersionStore::State::Waiting)
             return;
         // Here now, or cancelled.
@@ -243,13 +275,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
     handoffTimer = new QTimer(this);
     handoffTimer->setInterval(250);
     connect(handoffTimer, &QTimer::timeout, this, &MainWindow::pollHandoff);
-    if (!AccentSetting::saved().isEmpty()) {
-        // Signed out later on: show the ATW window, then sign in over it. LAUNCH
-        // starts the game once the account and master password are saved.
-        QTimer::singleShot(400, this, [this]() {
-            account->promptSignInIfSignedOut();
-        });
-    }
+    // Nobody is asked to sign in here: the first start did, the button at the top left does, and LAUNCH asks before an online game.
 #endif
 
     load();
@@ -260,6 +286,20 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
         showStatus(QStringLiteral("Couldn't save the color. Check that the ATW folder is writable."), true, 10000);
     });
 #ifdef ATW_CONFIG_ONLY
+    GamePage* game = static_cast<GamePage*>(pages.first());
+    auto tellProtection = [this, game]() { game->showProtection(account->isSignedIn(), AccountStore::isPasswordProtected()); };
+    connect(account, &AccountPlate::refreshed, this, tellProtection);
+    tellProtection();
+    connect(game, &GamePage::passwordRequested, this, [this, tellProtection]() {
+        account->changePassword();
+        tellProtection();
+    });
+    connect(game, &GamePage::importRequested, this, [this]() {
+        if (handoffPid)
+            return showStatus(QStringLiteral("Close the game first."));
+        apply();
+        showSetup(true);
+    });
     if (AccentSetting::saved().isEmpty())
         showSetup();
 #endif
@@ -365,6 +405,13 @@ void MainWindow::tellVersion() {
         const QString size = VersionPanel::size(versions->missingBytes(id));
         remark = size.isEmpty() ? QStringLiteral("Not downloaded yet") : size + QStringLiteral(" to download");
     }
+    // This one is here, and another is on its way.
+    if (state == VersionStore::State::Ready)
+        for (const GameVersions::Version& other : GameVersions::all())
+            if (other.id != id && versions->state(other.id) == VersionStore::State::Loading) {
+                const VersionStore::Progress coming = versions->progress(other.id);
+                remark = QStringLiteral("%1 is coming, %2%").arg(other.id).arg(coming.total > 0 ? int(coming.done * 100 / coming.total) : 0);
+            }
     launchButton->setVersion(id, remark);
     frame->setScene(Scenes::file(id, Scenes::Kind::Home));
     launchButton->setToolTip(loading ? QStringLiteral("Starts by itself when the download is done")
@@ -398,6 +445,10 @@ void MainWindow::launchOrEndProcess() {
     }
     apply();
     config.save();
+    if (setup && setup->settling()) {
+        startsWhenSettled = true;
+        return showStatus(QStringLiteral("Your packs and settings are still on their way. The game starts by itself."), false, 10000);
+    }
     if (versions->state(config.gameVersion) != VersionStore::State::Ready) {
         // One press is enough: the game starts once it is here.
         startsWhenHere = config.gameVersion;
@@ -438,25 +489,55 @@ void MainWindow::launchOrEndProcess() {
 }
 
 #ifdef ATW_CONFIG_ONLY
-void MainWindow::showSetup() {
-    GamePage* game = static_cast<GamePage*>(pages.first());
-    SetupView* setup = new SetupView(account, screens);
-    titleBar->showAccount(false);
-    setup->setMemoryText(game->memoryText());
+void MainWindow::showSetup(bool onlyImport) {
+    if (setup) {
+        // The last one still has something to finish, such as copying worlds.
+        if (screens->currentWidget() != setup)
+            showStatus(QStringLiteral("Your things are still being copied."));
+        return;
+    }
+    setup = new SetupView(onlyImport ? SetupView::Mode::ImportOnly : SetupView::Mode::FirstStart, config, account, versions, screens);
+    titleBar->showNothing();
+    titleBar->logs()->hide();
     screens->addWidget(setup);
     screens->setCurrentWidget(setup);
-    auto leave = [this, setup]() {
-        titleBar->showAccount(true);
-        screens->setCurrentIndex(0);
-        screens->removeWidget(setup);
-        setup->deleteLater();
-    };
-    connect(setup, &SetupView::finished, this, leave);
-    connect(setup, &SetupView::launchRequested, this, [this, leave]() {
-        leave();
-        launchOrEndProcess();
-    });
+    connect(setup, &SetupView::finished, this, &MainWindow::leaveSetup);
+    connect(setup, &SetupView::settled, this, &MainWindow::setupSettled);
+    connect(setup, &SetupView::versionPicked, this, &MainWindow::pickVersion);
+    connect(setup, &SetupView::message, this, [this](const QString& text, bool error) { showStatus(text, error, error ? 10000 : 6000); });
     connect(setup, &SetupView::saveFailed, static_cast<GamePage*>(pages.first()), &GamePage::accentSaveFailed);
+}
+
+// The setup becomes the launcher: it sinks away while LAUNCH and the tabs come up under it.
+void MainWindow::leaveSetup() {
+    if (!setup || screens->currentWidget() != setup)
+        return;
+    const QPixmap before = isVisible() && !LaunchShow::reducedMotion() ? screens->grab() : QPixmap();
+    titleBar->showAccount(true);
+    titleBar->logs()->show();
+    screens->setCurrentIndex(0);
+    // Packs and options may be others now.
+    for (ConfigurationPage* page : pages)
+        page->load();
+    tellVersion();
+    if (!before.isNull())
+        new Sinking(screens, before);
+    launchButton->setFocus(Qt::OtherFocusReason);
+    setupSettled();
+}
+
+void MainWindow::setupSettled() {
+    if (!setup || screens->currentWidget() == setup)
+        return;
+    if (startsWhenSettled && !setup->settling()) {
+        startsWhenSettled = false;
+        QTimer::singleShot(0, this, &MainWindow::launchOrEndProcess);
+    }
+    if (setup->working())
+        return;
+    screens->removeWidget(setup);
+    setup->deleteLater();
+    setup = nullptr;
 }
 
 bool MainWindow::startLauncherHandoff() {
@@ -480,9 +561,8 @@ bool MainWindow::startLauncherHandoff() {
         // Without a saved password, or with a mod gone, a window opens first; the show waits for it.
         AccountStore::SavedAccount saved;
         const AccountStore::LoadStatus status = AccountStore::load(saved);
-        showPending = status == AccountStore::LoadStatus::Ok
-            || (status == AccountStore::LoadStatus::Locked ? !AccountStore::remembersPassword(saved.localId)
-                                                           : !AccountStore::hasUsableLunarAccount())
+        showPending = (status == AccountStore::LoadStatus::Locked ? !AccountStore::remembersPassword(saved.localId)
+                       : status != AccountStore::LoadStatus::Ok && !AccountStore::hasUsableLunarAccount())
             || (version.classic() && !Atw::Core::WeaveMods::missing(Atw::Core::WeaveMods::list()).isEmpty());
     }
     if (!QProcess::startDetached(launcher.absoluteFilePath(), arguments, root, &pid) || pid <= 0) {

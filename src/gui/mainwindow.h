@@ -31,6 +31,7 @@ class CustomTabBar;
 class CustomTitleBar;
 class LaunchButton;
 class LaunchShow;
+class SetupView;
 class VersionPanel;
 class VersionStore;
 class WindowFrame;
@@ -60,8 +61,11 @@ private:
 #ifdef ATW_CONFIG_ONLY
     // atw-config starts the canonical launcher, which owns sign-in and launch.
     bool startLauncherHandoff();
-    // Color, sign-in and ready pages, shown until a color has been saved.
-    void showSetup();
+    // The first start (setupview.h), shown until a color has been saved, or only its page for importing.
+    void showSetup(bool onlyImport = false);
+    void leaveSetup();
+    // Lets the view go once nothing of it is on its way any more, and starts the game that waited for it.
+    void setupSettled();
     void pollHandoff();
     void endHandoffTracking();
     // What atw-launch does before the game, such as downloading, or why something is missing.
@@ -108,6 +112,8 @@ private:
     void* handoffHandle = nullptr;   // Windows process handle while tracking
     QTimer* handoffTimer = nullptr;
     LaunchShow* launchShow = nullptr;
+    SetupView* setup = nullptr;      // also while it finishes something behind the launcher
+    bool startsWhenSettled = false;  // LAUNCH was pressed before that
     bool showPending = false;        // waiting for a sign-in window to be answered
     QString doing;                   // the last words from atw-launch
 #endif

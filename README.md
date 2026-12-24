@@ -96,6 +96,10 @@ still experimental, and what hasn't shown a gain.
 
 **Windows.** [Download the portable package](https://github.com/alextyhwang/ATW-Client-Portable/releases/latest)
 while signed in to a GitHub account that can see that private repository.
+The first start shows new players around: it brings key binds, options, servers, packs and Lunar profiles over from Minecraft
+and Lunar with one button, signs them in with Microsoft in the browser, and downloads the versions they pick
+([how it works](docs/ONBOARDING.md)).
+
 Extract the ZIP and run `Start ATW.cmd`. The [portable guide](docs/PORTABLE.md)
 covers setup, account storage, packaging and diagnostics.
 

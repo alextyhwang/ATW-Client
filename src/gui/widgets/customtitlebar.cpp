@@ -124,6 +124,12 @@ void CustomTitleBar::showAccount(bool on) {
     badge->setVisible(!on);
 }
 
+void CustomTitleBar::showNothing() {
+    if (account)
+        account->hide();
+    badge->hide();
+}
+
 void CustomTitleBar::mousePressEvent(QMouseEvent* event) {
     if (event->button() != Qt::LeftButton)
         return QWidget::mousePressEvent(event);

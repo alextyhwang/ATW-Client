@@ -12,10 +12,13 @@
 #include <QImage>
 #include <QVector>
 
+#include <functional>
+
 #include "core/versions/versiongroups.h"
 
 class QGridLayout;
 class QLabel;
+class QPainter;
 class QPushButton;
 class QScrollArea;
 class VersionChip;
@@ -29,6 +32,10 @@ public:
 
     void setCurrent(const QString& version);
 
+    // Reads the picture of a version (core/look/scenes.h) on another thread and hands it over on this one, unless the receiver is gone.
+    static void readScene(const QString& file, QObject* receiver, std::function<void(const QImage&)> done);
+    // The arrow onto a tray for a version that is not here, 16 x 14.
+    static void paintDownload(QPainter& painter, const QPointF& at, const QColor& color);
     // "820 MB", or nothing while it is unknown.
     static QString size(qint64 bytes);
 

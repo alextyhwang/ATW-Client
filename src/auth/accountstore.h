@@ -2,10 +2,9 @@
 // Saved Microsoft sign-ins. The current one is in config/account.dat, every other one in
 // config/accounts/<localId>/account.dat; choosing an account swaps the files. That name is
 // what the release scripts and .gitignore look for, so all of them stay out of packages.
-// Each file stands alone and may have its own master password. config/account.dat (version 2) holds the session
-// encrypted with a key derived from the user's master password, so the same
-// file unlocks on any PC. Version 1 files (Windows DPAPI or a Mac Keychain
-// reference) are still read once and rewritten as version 2.
+// Each file stands alone. The system seals it for this computer and this user (version 1: Windows DPAPI, a Mac Keychain
+// entry, keyring.h on Linux), so nobody has to invent a password. Players who want one get version 2, encrypted with a key
+// derived from their master password, which also opens on another computer.
 // Lunar's accounts.json receives only the short-lived Minecraft token. A package with more
 // versions has two Lunars and so two of these files; both always get the same.
 //
@@ -40,7 +39,7 @@ namespace AccountStore {
         Locked,        // password-protected; call again with the master password
         WrongPassword, // the master password does not open this file
         Unavailable,   // OS secret store or account file cannot currently be read
-        Unreadable     // legacy file from another PC or Windows user, or damaged
+        Unreadable     // sealed on another PC or for another user, or damaged
     };
 
     QString accountFilePath();
@@ -52,9 +51,11 @@ namespace AccountStore {
     // Non-secret display metadata only. Never decrypts or touches Keychain,
     // and does not establish that the saved sign-in can be used.
     bool savedAccountMetadata(QString* name = nullptr);
-    // Encrypts the session with the master password into account.dat, then
-    // writes the Minecraft token into accounts.json.
+    // Seals the session into account.dat, with the master password or, when that is empty, by the system. Then writes the
+    // Minecraft token into accounts.json. An account with a master password is not saved without it.
     bool save(const SavedAccount& saved, const QString& password, QString* error = nullptr);
+    // Gives every account that opens with "before" the password "after". Empty stands for none, so the system seals them.
+    bool changePassword(const QString& before, const QString& after, QString* error = nullptr);
     // active also makes it the account the game starts with.
     bool writeLunarAccount(const SavedAccount& saved, QString* error = nullptr, bool active = true);
 
@@ -102,7 +103,7 @@ namespace AccountStore {
     QString rememberedPassword(const QString& localId);
     void forgetPassword();
 
-    // OS-bound encryption (DPAPI / Keychain / keyring.h), used for version 1 files and unlock.dat.
+    // OS-bound encryption (DPAPI / Keychain / keyring.h) for sign-ins without a master password and for unlock.dat.
     QByteArray protect(const QByteArray& plain, QString* error = nullptr);
     QByteArray unprotect(const QByteArray& encrypted, QString* error = nullptr, bool* unavailable = nullptr);
 

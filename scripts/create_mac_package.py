@@ -17,6 +17,7 @@ import tarfile
 import zipfile
 from pathlib import Path
 
+import clean_package
 import relocate_mac_qt
 from create_linux_package import HERE, SECRET, copy, ours, readable, settings, tree
 
@@ -112,6 +113,7 @@ def main():
                 copy(jar, mods / jar.name)
         host(out, out / "runtime/java")
         copy(HERE.parent / "docs/MAC.md", out / "README.md")
+        clean_package.clean(out)       # the base may be older than the script that made it
         for path in out.rglob("*"):
             if path.name in SECRET:
                 raise SystemExit("A file that can hold a sign-in: " + str(path))

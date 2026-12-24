@@ -417,6 +417,20 @@ void AccountPlate::signIn() {
 #endif
 }
 
+void AccountPlate::signedInElsewhere() {
+    refresh();
+    emit accountChanged();
+}
+
+void AccountPlate::changePassword() {
+#ifdef Q_OS_MACOS
+    startAccountProgram(QStringLiteral("--master-password"));
+#else
+    changeMasterPassword(window());
+    refresh();
+#endif
+}
+
 void AccountPlate::paintEvent(QPaintEvent*) {
     QPainter painter(this);
     painter.setFont(AtwTheme::font(kType));

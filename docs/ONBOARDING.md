@@ -1,0 +1,75 @@
+# The first start
+
+What a new player sees, and what "Import from Minecraft or Lunar" in the Game tab does later. The pages are `src/gui/widgets/setupview.*`, with the
+parts in `setupcards.*` and `setupheader.*`. The work behind them is in `src/core/onboard`, which knows nothing about windows.
+
+| Page | Shown | |
+| --- | --- | --- |
+| Color | always | |
+| Play as you are used to | when a game or Lunar profiles are found | logos, one line of what comes over, one button; "Choose" has the switches |
+| Sign in | while nobody is signed in | `src/auth/signinpanel.*`, the same as in the launcher's sign-in window |
+| Versions | when the package has more than 1.8.9 | the version played last is checked, for a new player 1.8.9 and the newest |
+| Packs | when there are own ones, or Modrinth answers | what is in use is checked; the bar above shows the download |
+
+After the last page the setup sinks away over the launcher. Header, card and buttons are the same objects on all pages, so nothing jumps. Back works everywhere, Enter
+presses the blue button, Escape goes back. The view stays alive behind the launcher until packs and worlds have arrived (`SetupView::working`), and LAUNCH waits for
+what the game needs (`settling`).
+
+## What is found (`foundgames.*`)
+
+`FoundGames::search` looks into the official folder with its profiles, Lunar's places (`profiles/*`, `profiles/lunar/*`, `.minecraft/lunarclient`, and the folder
+chosen in its launcher), Badlion, and the instance folders of other launchers that the Packs tab knows (`PackPlaces`). It opens options, server lists, `level.dat`,
+Lunar's profile list and the launchers' own lists of profiles. It never opens a file with accounts or tokens. Nothing found is sent anywhere or logged.
+
+Lunar and Badlion often play in `.minecraft`. Each folder counts once, servers once by address, packs once by name.
+
+`programicons.*` reads the logos from the installed programs (Windows' shell, `.icns`, `.desktop`). They belong to others: never put one into the repository or a
+package. Without one there is a small drawing of ours.
+
+## What comes over (`importer.*`)
+
+Only copies; packs in use are hard links, as in the Packs tab. What it replaces in the package goes to `data/replaced/<time>` first. `data/cache/import.json` has the
+hashes of the files after the last import, so a later import asks before it replaces something the player changed.
+
+| | From | To |
+| --- | --- | --- |
+| Options, key binds | the game played last, not a modpack; for a version of the same big number one of its own, if that was played within 90 days of it | `options.txt` of every version, also of those that are not downloaded yet; for 1.8.9 `optionsLC.txt` too |
+| Servers | all lists, the last played first | `servers.dat` of every version; servers that were there stay below |
+| Packs | those in use in that game which fit the version | `resourcepacks`; all others show in the Packs tab where they are |
+| Lunar | profiles, `waypoints.json`, `pinned_manager.json`, `favorite_colors.json`, `statistics.json` | both Lunars of the package; ATW's own layout stays as the profile "ATW" |
+| Worlds, only when chosen | every `saves` | the first version here that is not older than the world |
+
+Not taken: sign-ins, frame limit, vsync, full screen and other settings of speed and screen (`ours()` in `gameoptions.cpp`), mods, shaders, Lunar's cosmetics cache, Badlion's
+own mod settings, which have another format.
+
+### Options between versions (`gameoptions.*`)
+
+- To a newer version the lines go over with the `version:` they had. Minecraft brings them up to date itself, from key numbers to key names as well.
+- To an older one nobody converts: key names become numbers for 1.8.9, and `ao`, `graphicsPreset`, quotes and languages what the older game reads.
+- Lunar's `optionsLC.txt` wins while it is not older than `options.txt`. It has some values in words of its own (`"fov":"70"`).
+- A new Minecraft version needs its number in `kVersions` (`foundgames.cpp`): the `version:` line of an `options.txt` it wrote.
+
+### Lunar's two formats
+
+The build of 1.8.9 (May 2026) writes format 7, `mods.json` with everything. Current builds write format 44, with a file for each mod in `mods/` beside it. A newer build brings
+7 up to date when `settings/game/version` says 7, so that file is copied too. For 1.8.9 `forClassicLunar` turns 44 into 7. `borderlessFullscreen` stays ATW's in 1.8.9: without
+it, `fullscreen` in the options changes the screen's mode.
+
+## Popular packs (`packshop.*`)
+
+Modrinth's `/v2/search`, `/v2/projects` and `/v2/project/ID/version`, with the user agent `ATW-Client/1.0.0` and nothing else about anybody. Answers and pictures are kept in
+`data/cache/modrinth` for a day, longer without internet. Files come from `cdn.modrinth.com` only, are checked by SHA-512 and size, and only what the player picked is loaded.
+`needsMods()` leaves out packs that do nothing without mods we do not have. For 1.8.9 the list is made by hand (`classicPicks()`): each was opened on December 23, 2026 and has a
+file for 1.8.9 with pack format 1.
+
+## Sign-in
+
+`SignInPanel` goes Idle, Preparing, Waiting (browser open, code copied), Finishing, Done, or Failed with a way on for each reason (`MsaAuth::Problem`). A lost connection while the
+person is in the browser only means to ask again. Leaving the page or closing the window ends it, and nothing is saved afterwards. How the sign-in is
+kept: [PORTABLE.md](PORTABLE.md).
+
+## Tests
+
+`-DATW_TESTS=ON` builds `onboard_test` (`options find import worlds shop`), and lets the programs of that build take a made-up home folder (`ATW_TEST_HOME`), Microsoft
+(`ATW_SIGNIN_TEST=http://127.0.0.1:PORT`) and Modrinth (`ATW_PACKS_TEST`). Do not make packages from such a build. A made-up home may have `icons/minecraft.png`,
+`lunar.png` and `badlion.png`. `atw-launch --account-store-selftest` checks the account store in an empty package.

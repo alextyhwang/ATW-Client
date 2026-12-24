@@ -33,7 +33,7 @@ Painters call `AtwTheme::tint()` (`src/gui/style/accent.*`) on the Figma blues, 
 the other seven presets derive from it. The choice is saved in `config/theme.json`
 by `src/config/accentsetting.*` and shared with the game, so either side can
 change it while the other is open. The Game tab has the picker. A package without
-a saved accent opens the first-run pages (`SetupView`): color, sign-in, ready.
+a saved accent opens the first start (`SetupView`, [ONBOARDING.md](ONBOARDING.md)).
 
 ## Rendering
 
@@ -167,7 +167,8 @@ Set `ATW_LOOK_TEST=http://127.0.0.1:PORT` to try the Skin tab against `FakeMinec
 ## Dialogs
 
 Master password, Microsoft sign-in and first-run setup share one look:
-`src/gui/widgets/setupdialog.*` (frame, ATW tile, card, heading, footer buttons).
+`src/gui/widgets/setupdialog.*` (frame, header, card, footer buttons). The header with the ATW tile, a heading and up to two
+lines (`setupheader.*`) is the only place with a logo, at the same place and size on every setup page and dialog.
 Build new launcher dialogs on it rather than on a plain `QDialog`.
 
 `crashdialog.*` ("Minecraft stopped") is one of them: one sentence, the mod with its 48 px picture, name and file, one line
