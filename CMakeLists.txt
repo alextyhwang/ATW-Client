@@ -175,6 +175,8 @@ set(ATW_CORE_SOURCES
         src/launch/closefade.h
         src/launch/launchshow.cpp
         src/launch/launchshow.h
+        src/launch/startwords.cpp
+        src/launch/startwords.h
         src/util/uisounds.cpp
         src/util/uisounds.h
         src/config/config.cpp

@@ -50,6 +50,8 @@ atw_test(onboard SOURCES src/core/onboard/foundgames.cpp src/core/onboard/gameop
 target_compile_definitions(onboard_test PRIVATE ATW_PACKAGE_MODE)
 get_target_property(CORE atw_core INTERFACE_SOURCES)
 atw_test(shaders SOURCES ${CORE} ${ATW_AUTH_UI_SOURCES} res.qrc ${ATW_MENU_PICTURES} res/sounds.qrc ARGUMENTS ${SCRATCH})
+atw_test(startwords SOURCES ${CORE} ${ATW_AUTH_UI_SOURCES} res.qrc ${ATW_MENU_PICTURES} res/sounds.qrc)
+target_compile_definitions(startwords_test PRIVATE ATW_PACKAGE_MODE)
 # The saved sign-in, its master password and atw-launch's own check, with the real dialogs. It makes a package folder of its own.
 atw_test(accounts SOURCES ${CORE} ${ATW_AUTH_UI_SOURCES} src/auth/accountsession.cpp src/auth/accountsession.h src/auth/accountgate.cpp src/auth/accountgate.h
          res.qrc ${ATW_MENU_PICTURES} res/sounds.qrc PARTS old store session gate dialog pipe)

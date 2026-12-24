@@ -131,6 +131,12 @@ void MacDesktop::coverEverything(QWidget* widget) {
     window.animationBehavior = NSWindowAnimationBehaviorNone;
 }
 
+void MacDesktop::openGamesStill() {
+    const CFStringRef bundle = CFSTR("local.atw.game");
+    CFPreferencesSetAppValue(CFSTR("NSAutomaticWindowAnimationsEnabled"), kCFBooleanFalse, bundle);
+    CFPreferencesAppSynchronize(bundle);
+}
+
 void MacDesktop::comeForward() {
     [NSApp activateIgnoringOtherApps:YES];
 }

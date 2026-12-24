@@ -19,6 +19,7 @@
 
 #include <functional>
 #include <future>
+#include <memory>
 
 class Config;
 
@@ -52,6 +53,8 @@ public:
     static bool has(const char* name);
     static void put(const char* name, const QByteArray& text = {});
     static void clear();
+    // No start of this version has reached its menu yet.
+    static bool neverStarted(const QString& gameVersion);
     // Where the game's picture will be on the primary screen.
     static QRect gameArea(const Config& config);
     // A small square at the pointer, for a start from the desktop or taskbar.
@@ -61,6 +64,7 @@ public:
     static bool isGame(quintptr window);
 
     LaunchShow(const QRect& game, const Origin& origin, const QString& gameVersion, QWidget* parent = nullptr);
+    ~LaunchShow() override;
 
     void open();
     // The starting program ended or needs the screen: get out of the way.
@@ -92,6 +96,9 @@ private:
     void plan();
     void step();
     void watch();
+    void appear();
+    void say(const QString& words);
+    void patience();
     void sing();
     void follow(const QRect& inside);
     void keepOrder();
@@ -123,13 +130,16 @@ private:
     Art art;
     QImage world;           // the background so far
     double progress = 0, shownProgress = 0, written = 0, told = 0, usual = 20;
-    QString message;
+    QString message, task;  // what stands there, and the step it is about
     const QString gameVersion;
     QByteArray seconds;     // the file that says how long this version took last time
     bool longStart = false; // the first of a newer version: Lunar prepares it and every mod for minutes
     QRect shape;
 
-    QElapsedTimer clock, leaving, lastWatch, lastStep, lastNote, elsewhere, brought;
+    QElapsedTimer clock, leaving, lastWatch, lastStep, lastNote, elsewhere, brought, stepSince, lastTold, other;
+    QSize otherSize;        // of the game's window, while it is not ours
+    class Desk;
+    std::unique_ptr<Desk> desk;
     QTimer* timer = nullptr;
     int fadeMs = 140;
     double startSeconds = 20;

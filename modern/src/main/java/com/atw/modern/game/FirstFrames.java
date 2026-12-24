@@ -22,7 +22,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
  */
 public final class FirstFrames {
     private static final long PAUSE = 40_000_000L;
-    private static boolean over;
+    private static volatile boolean over;
     private static ReloadInstance reload;
     private static Raster raster;
     /** The one that goes to the window, and the one that is painted meanwhile. */
@@ -56,6 +56,22 @@ public final class FirstFrames {
         // Lunar's own menu opens under ours until Menus takes its place, see Patch.later.
         if (!com.atw.modern.menu.Menus.plain()) System.setProperty("atw.lunar.starting", "true");
         com.atw.rebrand.skin.Pictures.ahead();
+        Thread thread = new Thread(() -> news(started), "ATW loading news");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    /** While the launcher's picture covers ours: how far it is and with what, also in the seconds in which the game draws no frame. */
+    private static void news(ReloadInstance started) {
+        try {
+            while (!over && !started.isDone()) {
+                Loading.step(Steps.of(started));
+                if (!Loading.hidden(started.getActualProgress())) return;
+                Thread.sleep(100);
+            }
+        } catch (InterruptedException | RuntimeException | LinkageError unusual) {
+            // The frames tell it too.
+        }
     }
 
     /** The game draws its own frames from here on. */
@@ -92,6 +108,7 @@ public final class FirstFrames {
         if (width != Mc.mc().getWindow().getWidth() || height != Mc.mc().getWindow().getHeight() || width < 64 || height < 64) return false;
         if (counted != 0 && System.nanoTime() - counted < PAUSE) return false;
         counted = 0;
+        Loading.step(Steps.of(reload));
         if (Loading.hidden(reload == null ? 0 : reload.getActualProgress())) {
             counted = System.nanoTime();
             return false;

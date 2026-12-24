@@ -48,6 +48,7 @@ public class LoadingMixin {
     @Inject(method = "render", at = @At("TAIL"))
     private void atw$loading(PoseStack g, int x, int y, float partial, CallbackInfo info) {
     //#endif
+        com.atw.rebrand.skin.Loading.step(com.atw.modern.game.Steps.of(reload));
         Menus.loading(this, new Canvas(g), currentProgress, fadeOutStart != -1);
     }
 }

@@ -130,6 +130,10 @@ void AccountGate::refreshSaved() {
             useSaved();
         });
         connect(auth, &MsaAuth::failed, this, &AccountGate::onRefreshFailed);
+        connect(auth, &MsaAuth::progress, this, [this](const QString& step) {
+            emit waiting(step.contains(QLatin1String("Xbox")) ? QStringLiteral("Xbox Live") : step.contains(QLatin1String("Signing in to Minecraft")) ? QStringLiteral("Minecraft's sign-in")
+                                                                                            : QStringLiteral("Microsoft"));
+        });
     }
     auth->refresh(saved.account.refreshToken);
 }
