@@ -545,7 +545,7 @@ UpdateScene::Placed UpdateScene::place(const Bit& bit) const {
     const double t = now();
     // The new launcher: they come out of the logo's place.
     if (arrives) {
-        const double at = mood == Mood::Unfolding ? since() - 0.12 : mood == Mood::Folded ? 0 : since() + kUnfolds - 0.12;
+        const double at = mood == Mood::Unfolding ? since() - 0.12 : mood == Mood::Folded ? 0 : mood == Mood::Leaving ? 60 : since() + kUnfolds - 0.12;
         const double part = calm ? 1 : inTurn(bit.order, at);
         return {mixed(area().center(), bit.to, part), cell, clamp(part * 3), 1, part > 0.97 ? 0.8 * (1 - clamp((at - 0.45 - 0.38 * bit.order) / 0.35)) : 0.8 * part, clamp((part - 0.85) / 0.15), 1, bit.row, bit.topTo};
     }
@@ -753,7 +753,7 @@ void UpdateScene::paintNews(QPainter& painter) {
     const double bullet = std::round(8 * k()), left = area().center().x() - (wide + bullet + 14 * k()) / 2;
     const double top = area().top() + area().height() * 0.575 + (3 - news.news.size()) * step / 2;
     for (int i = 0; i < news.news.size(); ++i) {
-        const double part = calm ? 1 : inTurn(0, (since() - 0.10 - i * kLine) / kLineComes * 0.55);
+        const double part = calm || mood == Mood::Leaving ? 1 : inTurn(0, (since() - 0.10 - i * kLine) / kLineComes * 0.55);
         const double x = left - 46 * k() * (1 - part), y = top + i * step;
         painter.setOpacity(veil * clamp(part * 1.4));
         const QRectF dot(std::round(x), std::round(y - size * 0.36 - bullet / 2), bullet, bullet);
