@@ -45,7 +45,7 @@ class TrajectoryPreparationLifecycleTest {
         TrajectoryPreparation p = state(renderer);
         Scene scene = new Scene(32, 160);
         assertFalse(p.requested);
-        assertTrue(mod.isEnabled() && mod.isProjectilesEnabled() && mod.isChamsEnabled()
+        assertTrue(mod.isProjectilesEnabled() && mod.isChamsEnabled()
                 && mod.isMinimapEnabled() && mod.isInvisOverlayEnabled() && mod.isOptimalZoneEnabled());
         parity(scene, renderer);
         assertEquals(5120, p.baselinePreparations);

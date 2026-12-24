@@ -3,8 +3,10 @@ package com.atw.optimalzone.render;
 import com.atw.optimalzone.OptimalZoneMod;
 import com.atw.optimalzone.OverlayConfig;
 import com.atw.optimalzone.OverlayPlayerClassifier;
+import com.atw.optimalzone.lunar.LunarMap;
 import com.atw.optimalzone.map.AutoZoom;
 import com.atw.optimalzone.map.MapArt;
+import com.atw.optimalzone.map.MapMark;
 import com.atw.optimalzone.map.MapPen;
 import com.atw.optimalzone.map.MapProjection;
 import com.atw.optimalzone.map.MapZoom;
@@ -14,9 +16,12 @@ import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.gui.GuiChat;
 import net.minecraft.client.network.NetHandlerPlayClient;
 import net.minecraft.client.network.NetworkPlayerInfo;
+import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.texture.ITextureObject;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLiving;
+import net.minecraft.entity.monster.IMob;
 import net.minecraft.entity.passive.EntityAnimal;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.projectile.EntityFireball;
@@ -30,7 +35,9 @@ import org.lwjgl.opengl.GL13;
 
 import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -60,6 +67,20 @@ public class PlayerMinimapRenderer {
     private final ProfileUuidSet currentMarkerPlayerIds = new ProfileUuidSet();
     private MarkerSnapshot[] markerSnapshots = new MarkerSnapshot[16];
     private FireballSnapshot[] fireballSnapshots = new FireballSnapshot[8];
+    /** What the settings page said last, so that the keys' choices last until it says something else. */
+    private int chosenSmall = 0, chosenBig = 4;
+    /** Lunar's waypoints of this world, read a few times a second, and the animals and monsters of the player's own one. */
+    private final List<MapMark> waypoints = new ArrayList<>();
+    private final List<EntityLiving> creatures = new ArrayList<>();
+    private int waypointsAge;
+    /** Lunar's settings for the frames until the next tick. */
+    private boolean round, turns = true, border = true, compass, coordinates, farWaypoints;
+    private int borderColor, compassColor;
+    private String position = "";
+    private float widgetHeight;
+    /** How far the big map was dragged away from the player, while the pointer is free. */
+    double panX, panZ;
+    boolean pointing;
     private int markerSnapshotCount;
     private int fireballSnapshotCount;
     private Object tickWorld;
@@ -146,6 +167,17 @@ public class PlayerMinimapRenderer {
 
     public void toggleExpandedMap() {
         expandedMapOpen = !expandedMapOpen;
+        panX = panZ = 0;
+    }
+
+    public void setZooms(int small, int big) {
+        if (small != chosenSmall) zoom.setLevel(false, chosenSmall = small);
+        if (big != chosenBig) zoom.setLevel(true, chosenBig = big);
+    }
+
+    /** Whether animals and monsters are shown where Lunar's minimap shows them: in the player's own worlds. */
+    public boolean creatures() {
+        return LunarMap.get("entityMarkerType") instanceof Enum<?> kind && !kind.name().equals("NONE");
     }
 
     public boolean toggleTerrain() {
@@ -239,6 +271,7 @@ public class PlayerMinimapRenderer {
         else if (key == keys.zoomInKey || key == Keyboard.KEY_ADD && keys.zoomInKey == Keyboard.KEY_EQUALS) mod.zoomMap("in");
         else if (key == keys.zoomOutKey || key == Keyboard.KEY_SUBTRACT && keys.zoomOutKey == Keyboard.KEY_MINUS) mod.zoomMap("out");
         else if (key == keys.zoomResetKey) mod.zoomMap("auto");
+        else if (key == keys.pointerKey) pointing = expandedMapOpen && mod.shouldRenderMinimap(); // On the next tick, or the same press would reach the screen and close it.
     }
 
     public String zoom(String action) {
@@ -264,6 +297,8 @@ public class PlayerMinimapRenderer {
                 terrainManager.reset();
             }
             tickWorld = null;
+            waypoints.clear();
+            creatures.clear();
             autoZoom.reset();
             clearPlayerTracking();
             return;
@@ -271,6 +306,10 @@ public class PlayerMinimapRenderer {
 
         if (tickWorld != mc.theWorld) {
             tickWorld = mc.theWorld;
+            waypointsAge = 0;
+            waypoints.clear();
+            creatures.clear();
+            panX = panZ = 0;
             atlas.worldChanged(mc.getResourceManager());
             terrainManager.reset();
             autoZoom.reset();
@@ -278,18 +317,25 @@ public class PlayerMinimapRenderer {
         }
 
         recordLoadedPlayerSnapshot(mc);
+        if (mc.currentScreen == null) {
+            // Also when Lunar's window for a waypoint, opened from there, is done.
+            if (pointing && expandedMapOpen) mc.displayGuiScreen(new MapScreen(this, mod.config()));
+            else panX = panZ = 0;
+            pointing = false;
+        }
         if (mod.shouldRenderMinimap()) {
             long adaptiveStartNanos = System.nanoTime();
             updateAdaptiveZoom(mc);
             long adaptiveEndNanos = System.nanoTime();
             updateMarkerSnapshots(mc);
+            readLunar(mc);
             boolean prewarmExpandedMap = !expandedMapOpen && bedwarsBaseAlerts.hasBase();
             long terrainTickStartNanos = System.nanoTime();
             terrainManager.tick(
                     mc.theWorld,
-                    mc.thePlayer.posX,
+                    mc.thePlayer.posX + panX,
                     mc.thePlayer.posY,
-                    mc.thePlayer.posZ,
+                    mc.thePlayer.posZ + panZ,
                     expandedMapOpen,
                     prewarmExpandedMap
             );
@@ -302,57 +348,77 @@ public class PlayerMinimapRenderer {
         } else {
             markerSnapshotCount = 0;
             fireballSnapshotCount = 0;
+            waypointsAge = 0;
             previousMarkerPlayerIds.clear();
             currentMarkerPlayerIds.clear();
         }
     }
 
+    /** What Lunar says about its minimap now, a server's word included. */
+    private void readLunar(Minecraft mc) {
+        if (!LunarMap.linked()) return;
+        round = LunarMap.round();
+        turns = LunarMap.flag("rotateWithPlayer", true);
+        border = LunarMap.flag("border", true);
+        borderColor = LunarMap.color("borderColor");
+        compass = LunarMap.flag("compass", true);
+        compassColor = LunarMap.color("compassColor");
+        coordinates = LunarMap.flag("showCoordinates", true);
+        farWaypoints = LunarMap.flag("showDistantWaypoints", true);
+        if (coordinates) position = String.format(Locale.ROOT, "%.1f, %.1f, %.1f", mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ);
+        if (waypointsAge-- <= 0) {
+            waypointsAge = 4;
+            LunarMap.read(waypoints);
+        }
+        creatures.clear();
+        // Lunar shows them only here, so ours does too.
+        if (mc.getCurrentServerData() != null || !creatures()) return;
+        double reach = currentMarkerRadiusSquared(mc);
+        for (Entity each : mc.theWorld.loadedEntityList) {
+            if (!(each instanceof EntityLiving living) || each.isDead || each.isInvisibleToPlayer(mc.thePlayer) || Math.abs(each.posY - mc.thePlayer.posY) >= 20) continue;
+            double dx = each.posX - mc.thePlayer.posX - panX, dz = each.posZ - mc.thePlayer.posZ - panZ;
+            if (dx * dx + dz * dz <= reach) creatures.add(living);
+        }
+    }
+
+    /** Where Lunar's minimap is not the one we know, the map has its old place in the corner. */
     public void render(RenderGameOverlayEvent.Post event) {
-        if (MinimapFrames.active()) return;
-        renderMap(event, false);
-    }
-
-    private boolean arranging;
-
-    /** For the HUD editor, which draws the map below its own buttons. */
-    public void drawForEditor() {
-        arranging = true;
-        try { renderMap(null, true); }
-        finally { arranging = false; }
-    }
-
-    /** For the HUD editor: left, top, width and height of the small map in interface pixels, or null when there is none. */
-    public float[] area() {
-        if (!mod.shouldRenderMinimap()) return null;
+        if (LunarMap.linked()) return;
         ScaledResolution size = expandedResolution(Minecraft.getMinecraft());
-        return new float[] {mod.config().place.left(size.getScaledWidth(), MapArt.SMALL), mod.config().place.top(size.getScaledHeight(), MapArt.SMALL, MapArt.MARGIN), MapArt.SMALL, MapArt.SMALL};
+        show(mod.config().place.left(size.getScaledWidth(), MapArt.SMALL), mod.config().place.top(size.getScaledHeight(), MapArt.SMALL, MapArt.MARGIN), event.getPartialTicks(), expandedMapOpen, false);
     }
 
-    public void drag(float left, float top) {
-        ScaledResolution size = expandedResolution(Minecraft.getMinecraft());
-        mod.config().place.drag(left, top, size.getScaledWidth(), size.getScaledHeight(), MapArt.SMALL);
+    /** As the content of Lunar's minimap mod, at the place and in the size Lunar has set up. preview is the HUD editor. */
+    public void paint(float left, float top, boolean preview) {
+        float height = MapArt.SMALL + (coordinates ? TEXT_HEIGHT : 0);
+        if (height != widgetHeight) LunarMap.size(MapArt.SMALL, widgetHeight = height);
+        Minecraft mc = Minecraft.getMinecraft();
+        // Menus leave no room for it, and the pointer's own screen draws the big map itself.
+        if (!preview && mc.currentScreen != null && !(mc.currentScreen instanceof GuiChat)) return;
+        if (show(left, top, 0, expandedMapOpen && !preview, false) || !preview) return;
+        // The editor over the main menu: an empty map to move.
+        GL11.glPushAttrib(HUD_STATE_MASK);
+        try {
+            setupHudState();
+            float half = MapArt.SMALL / 2F, radius = half - MapArt.PADDING;
+            MapArt.back(pen, left + half, top + half, radius, LunarMap.round());
+            MapArt.frame(pen, left + half, top + half, radius, LunarMap.round());
+            pen.flush();
+        } finally { GL11.glPopAttrib(); }
     }
 
-    public void renderFrame() {
-        renderMap(null, true);
-    }
+    /** For the screen with the pointer. */
+    void drawBig(float partialTicks) { show(0, 0, partialTicks, true, true); }
 
-    private void renderMap(RenderGameOverlayEvent.Post event, boolean direct) {
+    /** Draws one of the two maps. False when there is nothing to draw yet. */
+    private boolean show(float left, float top, float eventPartialTicks, boolean big, boolean pointer) {
         long renderStartNanos = System.nanoTime();
         recordFrameInterval(renderStartNanos);
-        if (!mod.shouldRenderMinimap()) {
-            return;
-        }
-
         Minecraft mc = Minecraft.getMinecraft();
         // A world may change before its first snapshot tick. Never draw the previous world's map.
-        if (mc == null || mc.thePlayer == null || mc.theWorld == null || mc.theWorld != tickWorld) {
-            return;
-        }
-
-        if (direct && mc.currentScreen != null && !(mc.currentScreen instanceof GuiChat) && !arranging) return;
-        float partialTicks = framePartialTicks(mc, direct ? 0.0F : event.getPartialTicks());
-        float yaw = cameraYaw(mc, partialTicks);
+        if (!mod.shouldRenderMinimap() || mc.theWorld != tickWorld) return false;
+        float partialTicks = framePartialTicks(mc, eventPartialTicks);
+        float yaw = turns ? cameraYaw(mc, partialTicks) : 180;
         resetCurrentRenderProfile();
 
         terrainManager.gpuTimer.begin();
@@ -362,23 +428,24 @@ public class PlayerMinimapRenderer {
         GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glPushMatrix();
         try {
-            if (direct) {
+            if (big) {
+                // In the middle of the screen, whatever Lunar's place and size for the small one.
                 ScaledResolution size = expandedResolution(mc);
-                GL11.glViewport(0, 0, mc.displayWidth, mc.displayHeight);
                 GL11.glMatrixMode(GL11.GL_PROJECTION);
                 GL11.glLoadIdentity();
                 GL11.glOrtho(0, size.getScaledWidth_double(), size.getScaledHeight_double(), 0, -1, 1);
                 GL11.glMatrixMode(GL11.GL_MODELVIEW);
                 GL11.glLoadIdentity();
-                GL13.glActiveTexture(GL13.GL_TEXTURE0);
-                GL11.glDisable(GL11.GL_FOG);
-                GL11.glDisable(GL11.GL_LIGHTING);
-                GL11.glDisable(GL11.GL_SCISSOR_TEST);
-                GL11.glDisable(GL11.GL_STENCIL_TEST);
-                GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
+                float side = bigSize(mc);
+                left = (size.getScaledWidth() - side) * 0.5F;
+                top = (size.getScaledHeight() - side) * 0.5F;
             }
+            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+            GL11.glDisable(GL11.GL_FOG);
+            GL11.glDisable(GL11.GL_LIGHTING);
+            GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
             setupHudState();
-            drawMinimap(mc, partialTicks, yaw, autoZoom.step(zoom.normalScale(autoZoom.wanted()), renderStartNanos));
+            drawMinimap(mc, partialTicks, yaw, autoZoom.step(zoom.normalScale(autoZoom.wanted()), renderStartNanos), left, top, big);
         } finally {
             GL11.glPopMatrix();
             GL11.glMatrixMode(GL11.GL_PROJECTION);
@@ -386,21 +453,64 @@ public class PlayerMinimapRenderer {
             GL11.glPopAttrib();
             terrainManager.gpuTimer.end();
         }
+        if (!big && coordinates && LunarMap.linked()) words(mc, position, left + MapArt.SMALL / 2F, top + MapArt.SMALL + 2);
         long renderNanos = System.nanoTime() - renderStartNanos;
         terrainManager.recordHudRender(renderNanos);
         recordRenderProfile(renderNanos);
+        return true;
     }
 
-    private void drawMinimap(Minecraft mc, float partialTicks, float yaw, double normalBlocksPerPixel) {
-        boolean expanded = expandedMapOpen && !arranging;
-        ScaledResolution resolution = expandedResolution(mc);
-        float mapSize = expanded ? MapArt.bigSize(resolution.getScaledWidth(), resolution.getScaledHeight()) : MapArt.SMALL;
-        float left = expanded
-                ? (resolution.getScaledWidth() - mapSize) * 0.5F
-                : mod.config().place.left(resolution.getScaledWidth(), mapSize);
-        float top = expanded
-                ? (resolution.getScaledHeight() - mapSize) * 0.5F
-                : mod.config().place.top(resolution.getScaledHeight(), mapSize, MapArt.MARGIN);
+    private static final float TEXT_HEIGHT = 11;
+
+    /** Minecraft's letters, through its own state so that it knows what is bound. */
+    private static void words(Minecraft mc, String text, float middle, float top) {
+        GlStateManager.enableTexture2D();
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        float width = mc.fontRendererObj.getStringWidth(text), scale = Math.min(1, MapArt.SMALL / width);
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(middle - width * scale / 2, top, 0);
+        GlStateManager.scale(scale, scale, 1);
+        mc.fontRendererObj.drawStringWithShadow(text, 0, 0, 0xFFFFFFFF);
+        GlStateManager.popMatrix();
+        GlStateManager.color(1, 1, 1, 1);
+    }
+
+    private float bigSize(Minecraft mc) {
+        ScaledResolution size = expandedResolution(mc);
+        return MapArt.bigSize(size.getScaledWidth(), size.getScaledHeight());
+    }
+
+    // ---- For the pointer on the big map. x and y are interface pixels from the middle of the screen.
+
+    private MapProjection bigView = MapProjection.FLAT;
+    private double bigSin, bigCos = -1, bigPixels = 1;
+
+    boolean onBig(float x, float y) {
+        float radius = bigSize(Minecraft.getMinecraft()) / 2 - MapArt.PADDING;
+        return x * x + y * y < radius * radius;
+    }
+
+    /** The blocks from the map's middle to the place under the pointer. up is how much higher that is than the player's feet. */
+    double[] under(float x, float y, double up) {
+        double across = x / bigPixels, ground = (y / bigPixels + bigView.lift * up) / bigView.depth;
+        return new double[] {-across * bigCos + ground * bigSin, -across * bigSin - ground * bigCos};
+    }
+
+    MapMark waypointUnder(float x, float y) {
+        ScaledResolution size = expandedResolution(Minecraft.getMinecraft());
+        for (int i = waypoints.size() - 1; i >= 0; i--) if (waypoints.get(i).under(size.getScaledWidth() / 2F + x, size.getScaledHeight() / 2F + y)) return waypoints.get(i);
+        return null;
+    }
+
+    /** Inside a cave or a house the map ends where the player could walk. */
+    boolean indoors() { return terrainManager.indoors(); }
+
+    void forgetWaypoints() { waypointsAge = 0; }
+
+    private void drawMinimap(Minecraft mc, float partialTicks, float yaw, double normalBlocksPerPixel, float left, float top, boolean expanded) {
+        float mapSize = expanded ? bigSize(mc) : MapArt.SMALL;
+        boolean round = expanded || this.round;
         float centerX = left + mapSize * 0.5F;
         float centerY = top + mapSize * 0.5F;
         float mapRadius = mapSize * 0.5F - MapArt.PADDING;
@@ -410,15 +520,21 @@ public class PlayerMinimapRenderer {
         double localX = OptimalZoneMod.interpolate(localPlayer.lastTickPosX, localPlayer.posX, partialTicks);
         double localY = OptimalZoneMod.interpolate(localPlayer.lastTickPosY, localPlayer.posY, partialTicks);
         double localZ = OptimalZoneMod.interpolate(localPlayer.lastTickPosZ, localPlayer.posZ, partialTicks);
+        double feet = localY;
+        if (expanded) {
+            localX += panX;
+            localZ += panZ;
+        }
         double yawRadians = Math.toRadians(yaw);
         double yawSin = Math.sin(yawRadians);
         double yawCos = Math.cos(yawRadians);
 
-        MapArt.back(pen, centerX, centerY, mapRadius, expanded);
+        MapArt.back(pen, centerX, centerY, mapRadius, round);
         pen.flush();
         long terrainDrawStartNanos = System.nanoTime();
         MapProjection view = terrainManager.draw(
                 expanded,
+                round,
                 centerX,
                 centerY,
                 mapRadius,
@@ -433,9 +549,26 @@ public class PlayerMinimapRenderer {
         currentTerrainDrawNanos += System.nanoTime() - terrainDrawStartNanos;
         float pixelsPerBlock = (float) (view.scale / blocksPerPixel);
         if (expanded) {
+            bigView = view;
+            bigSin = yawSin;
+            bigCos = yawCos;
+            bigPixels = pixelsPerBlock;
             drawBaseZones(centerX, centerY, mapRadius, localX, localY, localZ, yawSin, yawCos, pixelsPerBlock, view);
         }
-        MapArt.frame(pen, centerX, centerY, mapRadius, expanded);
+        if (border) MapArt.frame(pen, centerX, centerY, mapRadius, round, borderColor);
+        for (EntityLiving creature : creatures) {
+            double deltaX = OptimalZoneMod.interpolate(creature.lastTickPosX, creature.posX, partialTicks) - localX;
+            double deltaZ = OptimalZoneMod.interpolate(creature.lastTickPosZ, creature.posZ, partialTicks) - localZ;
+            float mapX = (float) ((-deltaX * yawCos - deltaZ * yawSin) * pixelsPerBlock);
+            float mapY = (float) (view.screenY(deltaX * yawSin - deltaZ * yawCos, creature.posY - localY) * pixelsPerBlock);
+            if (round ? mapX * mapX + mapY * mapY < (mapRadius - 3) * (mapRadius - 3) : Math.max(Math.abs(mapX), Math.abs(mapY)) < mapRadius - 3)
+                MapArt.creature(pen, centerX + mapX, centerY + mapY, creature instanceof IMob);
+        }
+        for (int i = 0; i < waypoints.size(); i++) {
+            MapMark mark = waypoints.get(i);
+            MapArt.waypoint(pen, mark, centerX, centerY, mapRadius, round, view, mark.x - localX, mark.y - feet, mark.z - localZ, yawSin, yawCos, pixelsPerBlock, farWaypoints);
+        }
+        if (compass) MapArt.compass(pen, centerX, centerY, mapRadius + 1, round, yawSin, yawCos, view.depth, compassColor == 0 ? 0xFFFFFFFF : 0xFF000000 | compassColor);
         pen.flush();
 
         long markerStartNanos = System.nanoTime();
@@ -459,7 +592,7 @@ public class PlayerMinimapRenderer {
                 double deltaZ = playerZ - localZ;
                 float mapX = (float) ((-deltaX * yawCos - deltaZ * yawSin) * pixelsPerBlock);
                 float mapY = (float) (view.screenY(deltaX * yawSin - deltaZ * yawCos, playerY - localY) * pixelsPerBlock);
-                float fit = view.markerFit(mapX, mapY, mapRadius, expanded);
+                float fit = view.markerFit(mapX, mapY, mapRadius, round);
                 currentMarkersDrawn++;
                 drawPlayerHead(index, marker, centerX + mapX * fit, centerY + mapY * fit, playerY - localY, playerY < VOIDING_PLAYER_Y_THRESHOLD);
             }
@@ -481,7 +614,7 @@ public class PlayerMinimapRenderer {
             double height = fireballY - localY;
             double ground = deltaX * yawSin - deltaZ * yawCos;
             float mapY = (float) (view.screenY(ground, height) * pixelsPerBlock);
-            float fit = view.markerFit(mapX, mapY, mapRadius, expanded);
+            float fit = view.markerFit(mapX, mapY, mapRadius, round);
             currentFireballMarkersDrawn++;
             double velocityX = -fireball.motionX * yawCos - fireball.motionZ * yawSin;
             double velocityY = view.screenY(fireball.motionX * yawSin - fireball.motionZ * yawCos, height + fireball.motionY)
@@ -490,7 +623,12 @@ public class PlayerMinimapRenderer {
         }
         currentMarkerNanos += System.nanoTime() - markerStartNanos;
 
-        MapArt.self(pen, centerX, centerY, 0);
+        double turn = turns ? 0 : Math.toRadians(cameraYaw(mc, partialTicks)) - yawRadians;
+        if (expanded && (panX != 0 || panZ != 0)) {
+            float mapX = (float) ((panX * yawCos + panZ * yawSin) * pixelsPerBlock), mapY = (float) (view.screenY(-panX * yawSin + panZ * yawCos, 0) * pixelsPerBlock);
+            float away = (float) Math.sqrt(mapX * mapX + mapY * mapY), fit = Math.min(1, (mapRadius - 11) / away);
+            MapArt.self(pen, centerX + mapX * fit, centerY + mapY * fit, turn);
+        } else MapArt.self(pen, centerX, centerY, turn);
         pen.flush();
     }
 
@@ -590,8 +728,8 @@ public class PlayerMinimapRenderer {
         fireballSnapshotCount = 0;
 
         EntityPlayerSP localPlayer = mc.thePlayer;
-        double localX = localPlayer.posX;
-        double localZ = localPlayer.posZ;
+        double localX = localPlayer.posX + panX;
+        double localZ = localPlayer.posZ + panZ;
         double playerRadiusSquared = currentMarkerRadiusSquared(mc);
         for (EntityPlayer player : mc.theWorld.playerEntities) {
             currentPlayersScanned++;
@@ -958,7 +1096,7 @@ public class PlayerMinimapRenderer {
         ScaledResolution size = expanded ? expandedResolution(mc) : null;
         float mapSize = expanded ? MapArt.bigSize(size.getScaledWidth(), size.getScaledHeight()) : MapArt.SMALL;
         double blocksPerPixel = expanded ? terrainManager.bigScale(zoom.expandedScale()) : autoZoom.shown();
-        double markerRadiusPixels = MapArt.markerReach(mapSize * 0.5F - MapArt.PADDING, expanded);
+        double markerRadiusPixels = MapArt.markerReach(mapSize * 0.5F - MapArt.PADDING, expanded || round);
         double markerRadiusBlocks = markerRadiusPixels * blocksPerPixel;
         return markerRadiusBlocks * markerRadiusBlocks;
     }

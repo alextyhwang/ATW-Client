@@ -152,6 +152,7 @@ final class AtwModPage {
             case KEY -> key(row, y);
             case SECRET -> secret(row, y);
             case BUTTON -> button(row, y);
+            case COLOR -> color(row, y);
             default -> accent(row, y);
         };
         if (row.kind != Kind.SWITCH && row.resettable()) {
@@ -216,6 +217,24 @@ final class AtwModPage {
     private static float button(Setting row, float y) {
         Page.button(row.label(), 1027, y + 10.5f, 200, 36, Surface.Size.SMALL, 19, false, row, then(button -> { row.press(); if (row.opens().equals("hud")) HudEditor.open(); }));
         return 1027;
+    }
+
+    /** A few colors to pick from. One that was chosen elsewhere has no frame here and stays until another is picked. */
+    private static float color(Setting row, float y) {
+        List<Integer> colors = row.colors();
+        float side = 24, step = 34, x = OptionsPage.RIGHT - step * colors.size() + step - side, top = y + (OptionsPage.ROW - side) / 2, s = Paint.s;
+        for (int i = 0; i < colors.size(); i++) {
+            int color = colors.get(i);
+            float at = x + step * i;
+            boolean hovered = Page.area(at - 5, y, step, OptionsPage.ROW, then(button -> row.set(color)));
+            if (Integer.valueOf(color).equals(row.get()) || hovered) {
+                Paint.begin();
+                Paint.outline(Paint.x(at - 4), Paint.y(top - 4), (side + 8) * s, (side + 8) * s, Math.max(1, Math.round(2 * s)), Integer.valueOf(color).equals(row.get()) ? Surface.TEXT : Surface.OFF);
+                Paint.end();
+            }
+            Page.rect(at, top, side, side, color);
+        }
+        return x - 5;
     }
 
     private static float accent(Setting row, float y) {

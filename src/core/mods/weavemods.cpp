@@ -8,6 +8,7 @@
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QSaveFile>
 
 #include <algorithm>
 
@@ -32,6 +33,39 @@ constexpr AtwMod kAtwMods[] = {
     {"nohitdelay", "No Hit Delay", Need::Required},
     {"atw-audio-follow", "Audio Follow", Need::Included},
 };
+
+// Several mods in one jar. The game keeps their switches in a file of its own, and so does the launcher.
+struct OverlayPart {
+    const char* id;
+    const char* key;
+};
+constexpr const char* kOverlay = "atw-overlay";
+constexpr OverlayPart kOverlayParts[] = {
+    {"minimap", "minimap"}, {"atw-outlines", "outlines"}, {"atw-aim", "optimalZone"}, {"atw-paths", "projectiles"}, {"atw-alerts", "alerts"},
+};
+
+const OverlayPart* overlayPart(const QString& id) {
+    const auto part = std::find_if(std::begin(kOverlayParts), std::end(kOverlayParts), [&id](const OverlayPart& each) { return id == QLatin1String(each.id); });
+    return part == std::end(kOverlayParts) ? nullptr : part;
+}
+
+QString overlayFile() {
+    return QDir::cleanPath(FS::combinePaths(FS::getWeaveModsDirectory(), QStringLiteral("../atw-overlay.json")));
+}
+
+// What the game would read, also from the time when all of it was one mod (OverlayConfig in weave-mods/optimal-zone).
+QJsonObject overlaySwitches() {
+    QFile file(overlayFile());
+    QJsonObject saved = file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).object() : QJsonObject();
+    if (!saved.contains(QStringLiteral("outlines")) && !saved[QStringLiteral("chams")].toBool(true) && !saved[QStringLiteral("invisible")].toBool(true)) {
+        saved[QStringLiteral("outlines")] = false;
+        saved[QStringLiteral("chams")] = saved[QStringLiteral("invisible")] = true;
+    }
+    if (!saved.take(QStringLiteral("enabled")).toBool(true))
+        for (const OverlayPart& part : kOverlayParts)
+            saved[QLatin1String(part.key)] = false;
+    return saved;
+}
 
 const QString kOn = QStringLiteral(".jar");
 const QString kOff = QStringLiteral(".jar.disabled");
@@ -91,12 +125,16 @@ QList<Mod> Atw::Core::WeaveMods::added(const QList<Mod>& mods) {
 }
 
 Atw::Core::WeaveMods::State Atw::Core::WeaveMods::state(const QList<Mod>& mods, const QString& id) {
+    if (const OverlayPart* part = overlayPart(id)) {
+        const State jar = state(mods, QLatin1String(kOverlay));
+        return jar != State::On ? jar : overlaySwitches()[QLatin1String(part->key)].toBool(true) ? State::On : State::Off;
+    }
     const QList<Mod> copies = copiesOf(mods, id);
     return copies.isEmpty() ? State::Missing : countEnabled(copies) ? State::On : State::Off;
 }
 
 bool Atw::Core::WeaveMods::optional(const QString& id) {
-    return std::any_of(std::begin(kAtwMods), std::end(kAtwMods), [&id](const AtwMod& atw) { return id == QLatin1String(atw.id) && atw.need == Need::Optional; });
+    return overlayPart(id) || std::any_of(std::begin(kAtwMods), std::end(kAtwMods), [&id](const AtwMod& atw) { return id == QLatin1String(atw.id) && atw.need == Need::Optional; });
 }
 
 QStringList Atw::Core::WeaveMods::missing(const QList<Mod>& mods) {
@@ -109,6 +147,23 @@ QStringList Atw::Core::WeaveMods::missing(const QList<Mod>& mods) {
 }
 
 bool Atw::Core::WeaveMods::setEnabled(const QString& id, bool enabled) {
+    if (const OverlayPart* part = overlayPart(id)) {
+        QJsonObject saved = overlaySwitches();
+        const State jar = state(list(), QLatin1String(kOverlay));
+        if (jar != State::On) {
+            if (!enabled)
+                return true;
+            // The whole jar was off, so the others stay off.
+            for (const OverlayPart& other : kOverlayParts)
+                saved[QLatin1String(other.key)] = false;
+        }
+        saved[QLatin1String(part->key)] = enabled;
+        QSaveFile file(overlayFile());
+        const QByteArray text = QJsonDocument(saved).toJson(QJsonDocument::Compact);
+        if (!file.open(QIODevice::WriteOnly) || file.write(text) != text.size() || !file.commit())
+            return false;
+        return jar == State::On || setEnabled(QLatin1String(kOverlay), true);
+    }
     QList<Mod> copies = copiesOf(list(), id);
     if (copies.isEmpty())
         return false;
