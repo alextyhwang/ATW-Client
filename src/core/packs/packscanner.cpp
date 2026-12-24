@@ -30,8 +30,6 @@
 #endif
 
 namespace {
-// The player's own folders. The game runs with a private home in its environment, which
-// a finder started by the game inherits, so the system is asked instead.
 #ifdef Q_OS_WIN
 QString userFolder(int csidl, const QString& otherwise) {
     wchar_t path[MAX_PATH];
@@ -51,7 +49,7 @@ QString userHome() {
 }
 
 constexpr quint32 kCacheMagic = 0x41545750;   // "ATWP"
-constexpr quint32 kCacheVersion = 1;
+constexpr quint32 kCacheVersion = 2;     // also counted up when packkind.cpp judges differently
 constexpr int kMaxCandidates = 20000;
 constexpr int kBatchMs = 25;
 
@@ -84,6 +82,34 @@ QStringList subfolders(const QString& folder) {
     return result;
 }
 
+QDataStream& operator<<(QDataStream& out, const PackFile& file) {
+    return out << file.name << file.flags << file.method << file.packed << file.full << file.crc << file.offset;
+}
+
+QDataStream& operator>>(QDataStream& in, PackFile& file) {
+    return in >> file.name >> file.flags >> file.method >> file.packed >> file.full >> file.crc >> file.offset;
+}
+
+QDataStream& operator<<(QDataStream& out, const PackKind& kind) {
+    out << kind.words << kind.overlay << quint16(kind.pictures.size());
+    for (const PackPicture& picture : kind.pictures)
+        out << quint8(picture.part) << picture.classic << picture.file;
+    return out;
+}
+
+QDataStream& operator>>(QDataStream& in, PackKind& kind) {
+    quint16 count = 0;
+    in >> kind.words >> kind.overlay >> count;
+    for (int i = 0; i < count && in.status() == QDataStream::Ok; ++i) {
+        PackPicture picture;
+        quint8 part = 0;
+        in >> part >> picture.classic >> picture.file;
+        picture.part = PackPicture::Part(part);
+        kind.pictures << picture;
+    }
+    return in;
+}
+
 QHash<QString, PackInfo> loadCache(const QString& path, int iconPixels) {
     QHash<QString, PackInfo> cache;
     QFile file(path);
@@ -100,7 +126,7 @@ QHash<QString, PackInfo> loadCache(const QString& path, int iconPixels) {
         PackInfo pack;
         quint8 state = 0;
         in >> pack.path >> pack.folder >> pack.size >> pack.modified >> state >> pack.format >> pack.minFormat
-           >> pack.maxFormat >> pack.listed >> pack.description >> pack.icon >> pack.identity;
+           >> pack.maxFormat >> pack.listed >> pack.description >> pack.icon >> pack.identity >> pack.iconFile >> pack.kind;
         if (in.status() != QDataStream::Ok || state > quint8(PackInfo::State::Ready))
             break;
         pack.state = PackInfo::State(state);
@@ -120,7 +146,7 @@ void saveCache(const QString& path, int iconPixels, const QVector<PackInfo>& pac
     out << kCacheMagic << kCacheVersion << qint32(iconPixels) << qint32(packs.size());
     for (const PackInfo& pack : packs)
         out << pack.path << pack.folder << pack.size << pack.modified << quint8(pack.state) << pack.format
-            << pack.minFormat << pack.maxFormat << pack.listed << pack.description << pack.icon << pack.identity;
+            << pack.minFormat << pack.maxFormat << pack.listed << pack.description << pack.icon << pack.identity << pack.iconFile << pack.kind;
     file.commit();
 }
 
@@ -157,23 +183,41 @@ QString PackPlaces::gameFolder(const QString& gameDir) {
     return QDir::cleanPath(gameDir + QStringLiteral("/resourcepacks"));
 }
 
-QVector<PackPlace> PackPlaces::all(const QString& gameDir) {
-    const QString home = userHome();
-#if defined(Q_OS_WIN)
-    const QString roaming = userFolder(CSIDL_APPDATA, home + "/AppData/Roaming");
-    const QString local = userFolder(CSIDL_LOCAL_APPDATA, home + "/AppData/Local");
-    const QString minecraft = roaming + QStringLiteral("/.minecraft");
-#elif defined(Q_OS_MACOS)
-    const QString roaming = home + QStringLiteral("/Library/Application Support");
-    const QString local = roaming;
-    const QString minecraft = roaming + QStringLiteral("/minecraft");
+PackPlaces::Home PackPlaces::home() {
+    Home at;
+#ifdef ATW_TESTING
+    const QString made = qEnvironmentVariable("ATW_TEST_HOME");
 #else
-    const QString roaming = home + QStringLiteral("/.local/share");
-    const QString local = roaming;
-    const QString minecraft = home + QStringLiteral("/.minecraft");
+    const QString made;
 #endif
+    at.test = !made.isEmpty();
+    at.home = at.test ? QDir::fromNativeSeparators(made) : userHome();
+#if defined(Q_OS_WIN)
+    at.roaming = at.home + QStringLiteral("/AppData/Roaming");
+    at.local = at.home + QStringLiteral("/AppData/Local");
+    if (!at.test) {
+        at.roaming = userFolder(CSIDL_APPDATA, at.roaming);
+        at.local = userFolder(CSIDL_LOCAL_APPDATA, at.local);
+    }
+    at.minecraft = at.roaming + QStringLiteral("/.minecraft");
+#elif defined(Q_OS_MACOS)
+    at.roaming = at.local = at.home + QStringLiteral("/Library/Application Support");
+    at.minecraft = at.roaming + QStringLiteral("/minecraft");
+#else
+    at.roaming = at.local = at.home + QStringLiteral("/.local/share");
+    at.minecraft = at.home + QStringLiteral("/.minecraft");
+#endif
+    at.downloads = at.test ? at.home + QStringLiteral("/Downloads") : QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
+    at.documents = at.test ? at.home + QStringLiteral("/Documents") : QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
+    return at;
+}
+
+QVector<PackPlace> PackPlaces::all(const QString& gameDir) {
+    const Home at = PackPlaces::home();
+    const QString home = at.home, roaming = at.roaming, local = at.local, minecraft = at.minecraft;
     Places places;
-    places.add(QStringLiteral("ATW Client"), gameFolder(gameDir));
+    if (!gameDir.isEmpty())
+        places.add(QStringLiteral("ATW Client"), gameFolder(gameDir));
 
     // Badlion, Feather, LabyMod and OptiFine use .minecraft itself; some clients keep a
     // folder or an isolated version inside it.
@@ -201,14 +245,14 @@ QVector<PackPlace> PackPlaces::all(const QString& gameDir) {
         {"PolyMC", "PolyMC", "polymc.cfg"},
         {"MultiMC", "MultiMC", "multimc.cfg"},
     };
-    const QString downloads = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
+    const QString downloads = at.downloads;
     for (const auto& launcher : multi) {
         const QString name = QLatin1String(launcher.folder);
         for (const QString& root : {roaming + '/' + name, local + '/' + name, local + "/Programs/" + name,
                                     home + '/' + name, home + "/Desktop/" + name, downloads + '/' + name,
                                     home + "/scoop/persist/" + name.toLower(),
 #ifdef Q_OS_WIN
-                                    "C:/" + name,
+                                    at.test ? QString() : "C:/" + name,
 #endif
                                     roaming + "/multimc"}) {
             QString instances = QStringLiteral("instances");
@@ -225,7 +269,7 @@ QVector<PackPlace> PackPlaces::all(const QString& gameDir) {
 
     places.addInstances(QStringLiteral("Modrinth"), roaming + QStringLiteral("/ModrinthApp/profiles"));
     places.addInstances(QStringLiteral("Modrinth"), roaming + QStringLiteral("/com.modrinth.theseus/profiles"));
-    const QString documents = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
+    const QString documents = at.documents;
     for (const QString& root : {home + "/curseforge/minecraft/Instances", documents + "/curseforge/minecraft/Instances",
                                 home + "/Twitch/Minecraft/Instances", documents + "/Curse/Minecraft/Instances"})
         places.addInstances(QStringLiteral("CurseForge"), root);

@@ -14,6 +14,7 @@
 #include "gui/widgets/filechooser.h"
 
 class QComboBox;
+class QLabel;
 
 class GamePage : public ConfigurationPage{
 Q_OBJECT
@@ -30,8 +31,14 @@ public:
     // Another version was picked.
     void showVersion();
 
+    // Whether there is a sign-in, and whether it has a master password.
+    void showProtection(bool signedIn, bool password);
+
 signals:
     void accentSaveFailed();
+    void importRequested();
+    void passwordRequested();       // a new one, the first or another
+    void passwordDropped();
 
 private:
     QSlider* memorySlider;
@@ -45,6 +52,9 @@ private:
     QCheckBox* showGpuReminder;
 #endif
     QCheckBox* closeOnLaunch;
+    QCheckBox* masterPassword;
+    QLabel* protection;             // how the sign-in is protected, in a few words
+    QPushButton* changePassword;
     QPlainTextEdit* jvmArgs;
 };
 

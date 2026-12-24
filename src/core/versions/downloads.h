@@ -28,6 +28,7 @@ public:
         QString url;
         QString part;           // where a large one grows; it is complete when it arrives
         bool optional = false;  // the rest goes on without it
+        bool first = false;     // before the others, because something waits for it
         int tries = 0;
         qint64 notBefore = 0;
         qint64 counted = 0;     // of its part, in received()

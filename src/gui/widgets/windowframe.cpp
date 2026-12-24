@@ -12,12 +12,10 @@
 #include <QPainterPath>
 #include <QPointer>
 #include <QThreadPool>
-#include <QVariantAnimation>
 #include <QWindow>
 
 #include "gui/style/atwtheme.h"
 #include "gui/widgets/customtitlebar.h"
-#include "launch/launchshow.h"
 
 using namespace AtwTheme;
 
@@ -31,20 +29,13 @@ constexpr int kOutsideGrip = 9;         // and inside the shadow margin
 constexpr int kCorner = kRadius + 18;   // 9-slice corner extent (radius + blur reach)
 }
 
-WindowFrame::WindowFrame(QWidget* parent) : QWidget(parent) {
+WindowFrame::WindowFrame(QWidget* parent) : QWidget(parent), mixed([this]() {
+    const QRect frame = frameRect();
+    update(frame.left(), frame.top(), frame.width(), qMin(kSceneHeight, frame.height()));
+}) {
     setObjectName(QStringLiteral("windowFrame"));
     setAttribute(Qt::WA_TranslucentBackground);
     setMouseTracking(true);
-    fade = new QVariantAnimation(this);
-    fade->setStartValue(0.0);
-    fade->setEndValue(1.0);
-    fade->setDuration(420);
-    fade->setEasingCurve(QEasingCurve::InOutSine);
-    connect(fade, &QVariantAnimation::valueChanged, this, [this](const QVariant& value) {
-        mixed = value.toReal();
-        update();
-    });
-    connect(fade, &QVariantAnimation::finished, this, [this]() { before = {}; });
 }
 
 void WindowFrame::setScene(const QString& file) {
@@ -62,13 +53,21 @@ void WindowFrame::setScene(const QString& file) {
             if (!self || self->sceneFile != file)
                 return;     // another version was picked meanwhile
             const bool first = self->now.full.isNull();
-            self->before = self->now;
+            Scene shown = self->now;
+            if (self->mixed.moving() && self->before.size == shown.size && !shown.cut.isNull()) {
+                // From what is on the screen, halfway between the last two.
+                QPixmap both = self->before.cut;
+                QPainter painter(&both);
+                painter.setOpacity(self->mixed.now());
+                painter.drawPixmap(0, 0, shown.cut);
+                painter.end();
+                shown.cut = both;
+            }
+            self->before = shown;
             self->now = {};
             self->now.full = image;
-            self->fade->stop();
-            self->mixed = 1;
-            if (!first && self->isVisible() && !LaunchShow::reducedMotion())
-                self->fade->start();
+            self->mixed.set(first || !self->isVisible() ? 1 : 0);
+            self->mixed.to(1, Motion::kLong, Motion::Curve::Out, [self = self.data()]() { self->before = {}; });
             self->update();
         });
     });
@@ -111,8 +110,8 @@ void WindowFrame::paintScene(QPainter& painter, const QImage& picture, const QRe
     }
 }
 
-void WindowFrame::paintScene(QPainter& painter, Scene& scene, const QRect& area, qreal opacity) {
-    if (scene.full.isNull())
+void WindowFrame::paintScene(QPainter& painter, Scene& scene, const QRect& area, const QRect& part, qreal opacity) {
+    if (scene.full.isNull() || part.isEmpty())
         return;
     const qreal dpr = devicePixelRatioF();
     const QSize size = area.size() * dpr;
@@ -126,8 +125,9 @@ void WindowFrame::paintScene(QPainter& painter, Scene& scene, const QRect& area,
         into.end();
         scene.cut = QPixmap::fromImage(cut);
     }
+    const QPoint at = part.topLeft() - area.topLeft();
     painter.setOpacity(opacity);
-    painter.drawPixmap(QRectF(area), scene.cut, scene.cut.rect());
+    painter.drawPixmap(QRectF(part), scene.cut, QRectF(at.x() * dpr, at.y() * dpr, part.width() * dpr, part.height() * dpr));
     painter.setOpacity(1);
 }
 
@@ -195,28 +195,41 @@ void WindowFrame::paintShadow(QPainter& painter, const QRect& frame) {
     painter.drawPixmap(QRectF(outer.right() + 1 - c, outer.top() + c, c, midH), source, src(s - c, c, c, 2));
 }
 
-void WindowFrame::paintEvent(QPaintEvent*) {
+void WindowFrame::paintEvent(QPaintEvent* event) {
     if (bare)
         return;
     QPainter painter(this);
-    const QRect frame = frameRect();
-    paintShadow(painter, frame);
-
-    painter.setRenderHint(QPainter::Antialiasing);
-    QPainterPath path;
-    path.addRoundedRect(QRectF(frame), kRadius, kRadius);
-    painter.fillPath(path, QColor(Color::Frame));
-    painter.save();
-    painter.setClipPath(path);
-    painter.fillRect(QRect(frame.left(), frame.top() + Metrics::HeaderHeight,
-                           frame.width(), frame.height() - Metrics::HeaderHeight),
-                     QColor(Color::Body));
-    if (!now.full.isNull() || !before.full.isNull()) {
-        const QRect area(frame.left(), frame.top(), frame.width(), qMin(kSceneHeight, frame.height()));
-        paintScene(painter, before, area, 1);
-        paintScene(painter, now, area, before.full.isNull() ? 1 : mixed);
+    const QRect frame = frameRect(), upper(frame.left(), frame.top(), frame.width(), qMin(kSceneHeight, frame.height()));
+    const QRect lower(frame.left(), frame.top() + Metrics::HeaderHeight, frame.width(), frame.height() - Metrics::HeaderHeight);
+    // What lies between the corners is plain rectangles. Mostly only that has to be painted again, when something moves on it.
+    auto paint = [&](const QRect& wanted) {
+        const QRect part = wanted & event->rect();
+        if (part.isEmpty())
+            return;
+        painter.fillRect(part, QColor(Color::Frame));
+        painter.fillRect(part & lower, QColor(Color::Body));
+        paintScene(painter, before, upper, part & upper, 1);
+        paintScene(painter, now, upper, part & upper, before.full.isNull() ? 1 : mixed.now());
+    };
+    constexpr int r = kRadius;
+    if (!frame.contains(event->rect()))
+        paintShadow(painter, frame);
+    paint({frame.left() + r, frame.top(), frame.width() - 2 * r, r});
+    paint({frame.left(), frame.top() + r, frame.width(), frame.height() - 2 * r});
+    paint({frame.left() + r, frame.bottom() + 1 - r, frame.width() - 2 * r, r});
+    const int right = frame.right() + 1 - r, bottom = frame.bottom() + 1 - r;
+    for (const QRect& corner : {QRect(frame.left(), frame.top(), r, r), QRect(right, frame.top(), r, r), QRect(frame.left(), bottom, r, r), QRect(right, bottom, r, r)}) {
+        if (!corner.intersects(event->rect()))
+            continue;
+        QPainterPath path;
+        path.addRoundedRect(QRectF(frame), r, r);
+        painter.save();
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setClipRect(corner);
+        painter.setClipPath(path, Qt::IntersectClip);
+        paint(corner);
+        painter.restore();
     }
-    painter.restore();
 }
 
 Qt::Edges WindowFrame::edgesAt(const QPoint& p) const {

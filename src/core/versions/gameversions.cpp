@@ -57,7 +57,10 @@ QVector<Version> load() {
     if (!file.open(QIODevice::ReadOnly))
         return versions;
     static const QRegularExpression name(QStringLiteral("^\\d+(\\.\\d+){1,2}$"));
-    for (const QJsonValue& value : QJsonDocument::fromJson(file.readAll()).object().value(QStringLiteral("versions")).toArray()) {
+    const QJsonObject catalog = QJsonDocument::fromJson(file.readAll()).object();
+    // Only the small download has this: there 1.8.9 has to be downloaded like the others.
+    versions.first().pin = catalog[QStringLiteral("classic")].toObject()[QStringLiteral("pin")].toString().toLatin1();
+    for (const QJsonValue& value : catalog[QStringLiteral("versions")].toArray()) {
         const QJsonObject from = value.toObject();
         Version version;
         version.id = from["id"].toString();
@@ -93,6 +96,10 @@ bool GameVersions::Version::classic() const {
     return id == QLatin1String(kClassic);
 }
 
+bool GameVersions::Version::bundled() const {
+    return classic() && pin.isEmpty();
+}
+
 const QVector<GameVersions::Version>& GameVersions::all() {
     static const QVector<Version> versions = load();
     return versions;
@@ -111,7 +118,7 @@ QString GameVersions::mark(const Version& version) {
 }
 
 bool GameVersions::installed(const Version& version) {
-    if (version.classic())
+    if (version.bundled())
         return true;
     QFile file(mark(version));
     return file.open(QIODevice::ReadOnly) && file.readAll() == version.pin;

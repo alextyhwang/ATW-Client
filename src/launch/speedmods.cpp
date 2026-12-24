@@ -11,6 +11,7 @@ using namespace Atw::Core;
 
 namespace {
 constexpr int kSilentMs = 15000;    // no byte for this long means no internet
+constexpr int kSlowMs = 3000;
 constexpr double kMegabyte = 1024 * 1024;
 }
 
@@ -19,6 +20,9 @@ SpeedMods::SpeedMods(const GameVersions::Version& version, const QString& folder
     silence.setSingleShot(true);
     silence.setInterval(kSilentMs);
     connect(&silence, &QTimer::timeout, this, &SpeedMods::giveUp);
+    slow.setSingleShot(true);
+    slow.setInterval(kSlowMs);
+    connect(&slow, &QTimer::timeout, this, [this]() { emit doing(said = QStringLiteral("Slow internet, waiting for speed mods")); });
 }
 
 void SpeedMods::start() {
@@ -33,6 +37,7 @@ void SpeedMods::start() {
         get(mod);
     count();
     silence.start();
+    slow.start();
 }
 
 void SpeedMods::get(const GameVersions::SpeedMod& mod) {
@@ -45,6 +50,7 @@ void SpeedMods::get(const GameVersions::SpeedMod& mod) {
             return reply->abort();
         running[reply] = received;
         silence.start();
+        slow.start();
         count();
     });
     connect(reply, &QNetworkReply::finished, this, [this, reply, mod]() { got(reply, mod); });
@@ -79,6 +85,7 @@ void SpeedMods::giveUp() {
     if (offline)
         return;
     offline = true;
+    slow.stop();
     const QList<QNetworkReply*> others = running.keys();
     for (QNetworkReply* other : others)
         other->abort();     // each ends up in got()
@@ -100,6 +107,7 @@ void SpeedMods::end() {
         return;
     ended = true;
     silence.stop();
+    slow.stop();
     if (lost)
         emit doing(came ? QStringLiteral("Some speed mods could not be downloaded.") : offline ? QStringLiteral("No internet. Starting without speed mods.")
                                                                                               : QStringLiteral("Speed mods could not be downloaded."));

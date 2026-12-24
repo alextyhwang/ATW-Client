@@ -1,6 +1,6 @@
 #include "packservice.h"
 
-#include <QBuffer>
+#include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
@@ -13,7 +13,6 @@
 
 #include "core/versions/gameversions.h"
 #include "packbook.h"
-#include "packpicture.h"
 #include "packversion.h"
 #include "util/fs.h"
 #include "util/lineservice.h"
@@ -40,21 +39,18 @@ public:
         } else if (what == QLatin1String("remove")) {
             PackBook::remove(book.choice, name);
             tell();
-        } else if (what == QLatin1String("look")) {
-            wanted = order;
-            if (!looking)
-                look();
         } else if (what == QLatin1String("move")) {
             PackBook::move(book.choice, name, order["up"].toInt());
             tell();
+        } else if (what == QLatin1String("look")) {
+            look(order["path"].toString());
         }
     }
 
 private:
     void open(const QJsonObject& order) {
         // Only games newer than 1.8.9 say which they are.
-        version = order["version"].toString(QString::fromLatin1(GameVersions::kClassic));
-        PackVersion::setCurrent(version);
+        PackVersion::setCurrent(order["version"].toString(QString::fromLatin1(GameVersions::kClassic)));
         const QString dir = QDir::cleanPath(QDir::fromNativeSeparators(order["game"].toString()));
         if (dir != book.gameDir) {
             book.catalog.clear();
@@ -73,6 +69,7 @@ private:
                               target.add(pack);
                           if (!book.scanned)
                               tell();
+                          lookAgain();
                       },
                       [this]() {
                           if (book.scanned)
@@ -80,6 +77,7 @@ private:
                           next.clear();
                           book.scanned = true;
                           tell();
+                          lookAgain();
                       });
     }
 
@@ -90,21 +88,20 @@ private:
         for (const PackRow& row : book.rows(QString())) {
             if (row.kind != PackRow::Kind::Pack || row.active || !row.usable || row.key() != key)
                 continue;
-            const bool compatible = PackBook::compatible(row.pack.info);
             if (!row.installedName.isEmpty()) {
-                PackBook::use(book.choice, row.installedName, compatible);
+                book.use(row.pack.info, row.installedName, book.choice);
                 break;
             }
             adding = true;
-            QThreadPool::globalInstance()->start([this, info = row.pack.info, dir = book.gameDir, compatible]() {
+            QThreadPool::globalInstance()->start([this, info = row.pack.info, dir = book.gameDir]() {
                 QString error;
                 const QString name = PackSelection::install(info, dir, &error);
-                QMetaObject::invokeMethod(this, [this, info, dir, name, error, compatible]() {
+                QMetaObject::invokeMethod(this, [this, info, dir, name, error]() {
                     adding = false;
                     problem = error;
                     if (!name.isEmpty() && dir == book.gameDir) {
                         book.addInstalled(info, name);
-                        PackBook::use(book.choice, name, compatible);
+                        book.use(info, name, book.choice);
                     }
                     tell();
                 }, Qt::QueuedConnection);
@@ -114,39 +111,42 @@ private:
         tell();
     }
 
-    // One picture at a time, in another thread. What the pointer passed in the meantime is left out.
-    void look() {
-        const QJsonObject order = wanted;
-        wanted = {};
-        const QString key = order["key"].toString();
-        QStringList files;
-        bool old = false;
+    void lookAgain() {
+        if (!waiting.isEmpty())
+            look(QString(waiting));
+    }
+
+    void look(const QString& path) {
         for (const PackRow& row : book.rows(QString())) {
-            if (row.kind != PackRow::Kind::Pack || row.pack.info.path.isEmpty() || (key.isEmpty() ? !row.active : row.key() != key))
+            if (row.kind != PackRow::Kind::Pack || row.pack.info.path != path)
                 continue;
-            files << row.pack.info.path;        // the list has the strongest on top
-            if (key.isEmpty())
-                continue;
-            old = row.pack.info.format > 0 && row.pack.info.format < 4;
-            break;
+            // The scan has not come to it yet. It is asked again once it has.
+            waiting = row.pack.info.identity.isEmpty() && !book.scanned ? path : QString();
+            if (!waiting.isEmpty())
+                return;
+            QThreadPool::globalInstance()->start([info = row.pack.info, classic = PackVersion::classic()]() {
+                const PackLook look = PackReader::look(info, classic);
+                const auto list = [](const QVector<QByteArray>& pictures) {
+                    QJsonArray result;
+                    for (const QByteArray& png : pictures)
+                        result << QString::fromLatin1(png.toBase64());
+                    return result;
+                };
+                const QJsonObject answer{{"is", "look"}, {"path", info.path}, {"png", QString::fromLatin1(look.icon.toBase64())}, {"items", list(look.items)}, {"blocks", list(look.blocks)},
+                                         {"wide", QString::fromLatin1(look.wide.toBase64())}};
+                // Answers are written on one thread, or two of them could mix.
+                const auto later = [](const QJsonObject& message) { QMetaObject::invokeMethod(QCoreApplication::instance(), [message]() { send(message); }, Qt::QueuedConnection); };
+                later(answer);
+                if (const qint64 bytes = PackReader::size(info))
+                    later({{"is", "size"}, {"path", info.path}, {"text", size(bytes)}});
+            });
+            return;
         }
-        const QSize size(qBound(1, order["width"].toInt(), 2048), qBound(1, order["height"].toInt(), 2048));
-        looking = true;
-        QThreadPool::globalInstance()->start([this, files, size, id = order["id"].toString(), games = PackPicture::games(version, old)]() {
-            QByteArray jpg;
-            const QImage image = PackPicture::make(files, games);
-            if (!image.isNull()) {
-                QBuffer buffer(&jpg);
-                image.scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation).convertToFormat(QImage::Format_RGB32).save(&buffer, "JPG", 92);
-            }
-            QMetaObject::invokeMethod(this, [this, id, jpg]() {
-                looking = false;
-                if (!jpg.isEmpty())
-                    send({{"is", "look"}, {"id", id}, {"jpg", QString::fromLatin1(jpg.toBase64())}});
-                if (!wanted.isEmpty())
-                    look();
-            }, Qt::QueuedConnection);
-        });
+    }
+
+    static QString size(qint64 bytes) {
+        const double mega = bytes / 1048576.0;
+        return mega < 1 ? QStringLiteral("%1 KB").arg(qMax<qint64>(1, bytes / 1024)) : QStringLiteral("%1 MB").arg(mega, 0, 'f', mega < 10 ? 1 : 0);
     }
 
     // ---- Answers ----
@@ -160,8 +160,7 @@ private:
               {"incompatible", QJsonArray::fromStringList(book.choice.incompatible)},
               {"status", adding ? QStringLiteral("Adding the pack...")
                          : !problem.isEmpty() ? problem
-                         : !book.scanned ? QStringLiteral("Looking for packs...")
-                                         : QStringLiteral("Used packs are linked here, never moved.")}});
+                         : !book.scanned ? QStringLiteral("Looking for packs...") : QString()}});
     }
 
     QJsonObject json(const PackRow& row) {
@@ -170,10 +169,12 @@ private:
         QJsonArray name;
         for (const PackSpan& span : PackText::spans(row.text))
             name << QJsonObject{{"text", span.text}, {"color", span.color}, {"bold", span.bold}};
-        QJsonObject result{{"kind", "pack"}, {"name", name}, {"version", row.version}, {"note", row.note},
-                           {"description", row.description.left(200)}, {"warning", row.warning}, {"warn", row.warn},
+        QJsonObject result{{"kind", "pack"}, {"name", name}, {"version", row.version}, {"what", row.what}, {"note", row.note},
+                           {"description", row.description.left(200)}, {"warn", row.warn},
                            {"usable", row.usable}, {"active", row.active}, {"first", row.first}, {"last", row.last},
-                           {"key", row.key()}, {"installed", row.installedName}};
+                           {"key", row.key()}, {"installed", row.installedName}, {"path", row.pack.info.path}, {"warning", row.warning},
+                           // Stays the same when the pack is put into the game's folder.
+                           {"id", row.pack.info.identity.isEmpty() ? row.pack.info.path : QString::fromLatin1(row.pack.info.identity.toHex())}};
         const QByteArray& icon = row.pack.info.icon;
         if (!icon.isEmpty()) {
             const QString id = QString::fromLatin1(QCryptographicHash::hash(icon, QCryptographicHash::Md5).toHex());
@@ -192,9 +193,9 @@ private:
     PackCatalog next;           // a repeated scan, shown once it is complete
     PackScanner scanner;
     QSet<QString> sent;
-    QString search, problem, version;
-    QJsonObject wanted;         // the next picture
-    bool adding = false, looking = false;
+    QString search, problem;
+    QString waiting;            // the pack to look at as soon as the scan finds it
+    bool adding = false;
 };
 }
 

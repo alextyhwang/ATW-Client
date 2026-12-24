@@ -342,6 +342,21 @@ public final class Mc {
         return state.getMapColor(mc().level, pos).col;
     }
 
+    /** The name of the biome the player is in. */
+    public static String biome() {
+        var biome = mc().level.getBiome(mc().player.blockPosition());
+        //#if MC >= 12111
+        var key = biome.unwrapKey();
+        return key.isEmpty() ? "" : net.minecraft.client.resources.language.I18n.get(key.get().identifier().toLanguageKey("biome"));
+        //#elif MC >= 11802
+        var key = biome.unwrapKey();
+        return key.isEmpty() ? "" : net.minecraft.client.resources.language.I18n.get(net.minecraft.Util.makeDescriptionId("biome", key.get().location()));
+        //#else
+        var key = mc().level.registryAccess().registryOrThrow(net.minecraft.core.Registry.BIOME_REGISTRY).getKey(biome);
+        return key == null ? "" : net.minecraft.client.resources.language.I18n.get(net.minecraft.Util.makeDescriptionId("biome", key));
+        //#endif
+    }
+
     // ---- server
 
     public static String server() {
@@ -474,21 +489,30 @@ public final class Mc {
         //#endif
     }
 
-    /** One of our own sounds, named in assets/atw/sounds.json. */
+    /** Menu clicks use the game sound, including any resource pack override. */
     public static void play(String name) {
         mc().getSoundManager().play(sound(name));
     }
 
     public static net.minecraft.client.resources.sounds.SoundInstance sound(String name) {
+        if ("click".equals(name)) {
+            var click = net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK;
+            //#if MC >= 260400
+            return net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(click);
+            //#else
+            return net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(click, 1);
+            //#endif
+        }
+        float volume = "techno".equals(name) ? 1 : .25f;
         //#if MC >= 11903
         var sound = net.minecraft.sounds.SoundEvent.createVariableRangeEvent(id("atw", name));
         //#else
         var sound = new net.minecraft.sounds.SoundEvent(id("atw", name));
         //#endif
         //#if MC >= 260400
-        return net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(sound));
+        return net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(sound), 1, volume);
         //#else
-        return net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(sound, 1);
+        return net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(sound, 1, volume);
         //#endif
     }
 
@@ -589,6 +613,9 @@ public final class Mc {
     public static void typing(Object field, boolean on) {
         //#if MC >= 260300
         mc().textInputManager().onTextInputFocusChange(field, on);
+        //#elif MC < 11903
+        // Held keys repeat only for who asks.
+        mc().keyboardHandler.setSendRepeatsToGui(on);
         //#endif
     }
 
@@ -596,6 +623,8 @@ public final class Mc {
     public static void stopTyping() {
         //#if MC >= 260300
         mc().textInputManager().stopTextInput();
+        //#elif MC < 11903
+        mc().keyboardHandler.setSendRepeatsToGui(false);
         //#endif
     }
 

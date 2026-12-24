@@ -20,9 +20,16 @@ import java.util.regex.Pattern;
  */
 final class Brand {
     private static final Pattern SIGNED = Pattern.compile("META-INF/[^/]+\\.(SF|RSA|DSA|EC)", Pattern.CASE_INSENSITIVE);
-    private static final Pattern SEASONAL = Pattern.compile("(?:star_\\d|hat)\\.png$");
+    private static final Pattern SEASONAL = Pattern.compile("(?:star_\\d|hat)\\.png$|/anniversary/big-");
+    /** Lunar's moon and name outside its folder of logos. */
+    private static final Pattern MARKS = Pattern.compile("assets/lunar/icons/(?:moon-64\\.png|mainmenu/(?:logo\\.svg|easter_eggs/lunar-client\\.png|april_fools/lunar-bedrock\\.png|anniversary/big-[a-z]+-moon[^/]*\\.png))");
+    /** A picture named like a logo that is none: Discord's, the diamonds of an old theme and two sheets of buttons. */
+    private static final Pattern OTHERS = Pattern.compile("discord-logo|icons/stars/lunar_32x32|replaymod/gui_");
+    private static final Pattern SUSPECT = Pattern.compile("(?:logo|moon|lunar)[^/]*\\.(?:png|svg|jpe?g|webp)$", Pattern.CASE_INSENSITIVE);
     /** LUNAR-SHADER-DEFINITION-MARKER is no name: Lunar puts the head of a shader in its place. */
     private static final Pattern WORD = Pattern.compile("(?<![A-Za-z0-9_./])(?:Lunar|LUNAR(?!-[A-Z]))(?![A-Za-z0-9_])");
+    /** What Lunar writes on the F3 screen, such as "[LC Turbo Entities] Render Types: 3". */
+    private static final Pattern OWN_LINES = Pattern.compile("^\\[LC (?=Turbo |Async |JIT\\])");
     private static final String MENU = "com/moonsworth/lunar/client/HIRRCHIIOIHCIOHCHHOHHHHHOCRIRI/";
 
     private Brand() {}
@@ -53,7 +60,7 @@ final class Brand {
         byte[] own = ours("overrides/" + name);
         if (own != null) return own;
         boolean logo = name.startsWith("assets/lunar/logo/") || name.startsWith("assets/lunar/animatedlogo/")
-            || name.equals("assets/lunar/icons/assets/logo-22x22.png") || name.equals("assets/lunar/icons/auth/icon.png");
+            || name.equals("assets/lunar/icons/assets/logo-22x22.png") || name.equals("assets/lunar/icons/auth/icon.png") || MARKS.matcher(name).matches();
         if (logo && name.endsWith(".png")) {
             ByteBuffer picture = ByteBuffer.wrap(jar.read(entry));
             String size = picture.getInt(16) + "x" + picture.getInt(20) + ".png";
@@ -62,6 +69,7 @@ final class Brand {
             return ours;
         }
         if (logo && name.endsWith(".svg")) return ours("logo/atw.svg");
+        if (name.startsWith("assets/lunar/") && SUSPECT.matcher(name).find() && !OTHERS.matcher(name).find()) throw new IOException("Lunar has another logo, which would be shown: " + name);
         if (name.startsWith("lang/lunar/") && name.endsWith(".json")) return words(jar.read(entry));
         if (name.startsWith("com/moonsworth/lunar/") && name.endsWith(".class")) return type(jar.read(entry), name.startsWith(MENU));
         return null;
@@ -76,7 +84,7 @@ final class Brand {
     /** The texts in the constant pool of a class. menu: a class that may draw LUNAR and CLIENT as two words. */
     static byte[] type(byte[] data, boolean menu) throws IOException {
         String text = new String(data, StandardCharsets.ISO_8859_1);
-        if (!text.contains("Lunar") && !text.contains("LUNAR")) return null;
+        if (!text.contains("Lunar") && !text.contains("LUNAR") && !text.contains("[LC ")) return null;
         ByteBuffer in = ByteBuffer.wrap(data);
         if (data.length < 10 || in.getInt(0) != 0xcafebabe) throw new IOException("Not a class");
         menu &= text.contains("\0\6CLIENT");
@@ -109,6 +117,7 @@ final class Brand {
 
     private static String word(String value, boolean menu) {
         if (menu && value.equals("LUNAR")) return "ATW";
+        if (value.startsWith("[LC ")) return OWN_LINES.matcher(value).replaceFirst("[");
         if (!value.contains("Lunar") && !value.contains("LUNAR")) return value;
         String ours = value.replace("Lunar Client", "ATW Client").replace("LUNAR CLIENT", "ATW CLIENT").replace("Lunar client", "ATW Client");
         return value.contains(" ") ? WORD.matcher(ours).replaceAll("ATW") : ours;

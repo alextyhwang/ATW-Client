@@ -2,6 +2,7 @@
 // and the .cpp files in that folder except packservice.cpp.
 //   packs_test SCRATCH            checks in a new folder under SCRATCH
 //   packs_test --scan GAME CACHE  times a scan of this computer; prints counts only
+//   packs_test --kinds GAME OUT   what each pack of this computer is taken for, with times and pictures; no names
 #include "../../src/core/packs/packbook.h"
 #include "../../src/core/packs/packscanner.h"
 #include "../../src/core/packs/packselection.h"
@@ -15,6 +16,7 @@
 #include <QGuiApplication>
 #include <QImage>
 #include <QMap>
+#include <QPainter>
 #include <QTemporaryDir>
 #include <QTextStream>
 #include <QtEndian>
@@ -102,6 +104,205 @@ static void testVersions() {
     CHECK(PackVersion::describe(0, 0).isEmpty());
     CHECK(PackText::plain(PackText::displayName(QStringLiteral("!   \u00a7b\u00a7lBlue \u00a76[16x].zip"))) == "Blue [16x]");
     CHECK(PackText::displayName(QStringLiteral("!!!.zip")) == "!!!.zip");
+}
+
+// The upper square is green, what is below it blue.
+static QByteArray strip(int width, int height) {
+    QImage image(width, height, QImage::Format_ARGB32);
+    image.fill(Qt::blue);
+    for (int x = 0; x < width; ++x)
+        for (int y = 0; y < qMin(width, height); ++y)
+            image.setPixelColor(x, y, Qt::green);
+    QByteArray bytes;
+    QBuffer buffer(&bytes);
+    image.save(&buffer, "png");
+    return bytes;
+}
+
+// A picture of its own for every name.
+static QByteArray tile(int width, int height, int seed) {
+    QImage image(width, height, QImage::Format_ARGB32);
+    for (int y = 0; y < height; ++y)
+        for (int x = 0; x < width; ++x)
+            image.setPixelColor(x, y, QColor(x * 8 % 256, seed % 256, (seed / 256 * 16 + y / 8) % 256));
+    QByteArray bytes;
+    QBuffer buffer(&bytes);
+    image.save(&buffer, "png");
+    return bytes;
+}
+
+static void testLook(const QString& dir) {
+    const QByteArray textures = "assets/minecraft/textures/";
+    const QList<Item> files{{"pack.mcmeta", meta("1")}, {"pack.png", png(512), true}, {textures + "items/diamond_sword.png", tile(32, 32, 7), true},
+                            {textures + "items/ender_pearl.png", "not a picture"}, {textures + "blocks/diamond_ore.png", strip(16, 64), true},
+                            {textures + "blocks/obsidian.png", strip(512, 512)}, {textures + "block/oak_planks.png", strip(16, 16)}};
+    save(dir + "/look/a.zip", zip(files));
+    for (const Item& file : files)
+        save(dir + "/look/folder/" + QString::fromLatin1(file.name), file.data);
+    for (const char* name : {"/look/a.zip", "/look/folder"}) {
+        const PackInfo pack = reading(dir + name);
+        const PackLook look = PackReader::look(pack, true);
+        CHECK(QImage::fromData(look.icon).size() == QSize(256, 256));
+        CHECK(look.items.size() == 1 && QImage::fromData(look.items.value(0)).size() == QSize(32, 32));
+        // An animation shows its first picture, a large one is made smaller.
+        CHECK(look.blocks.size() == 2 && QImage::fromData(look.blocks.value(0)).size() == QSize(16, 16));
+        CHECK(QImage::fromData(look.blocks.value(0)).pixelColor(8, 15) == QColor(Qt::green));
+        CHECK(QImage::fromData(look.blocks.value(1)).size() == QSize(128, 128));
+        CHECK(PackReader::size(pack) > 1000);
+        // Newer versions look for their own names first, and take the old ones where there are no others.
+        const PackLook newer = PackReader::look(pack, false);
+        CHECK(newer.blocks.size() == 1 && newer.items.size() == 1);
+    }
+    PackInfo missing;
+    missing.path = dir + "/look/missing.zip";
+    CHECK(PackReader::look(missing, true).items.isEmpty());
+}
+
+// Each kind of pack, made up from names and small pictures, as a zip and as a folder.
+static void testKinds(const QString& dir) {
+    int count = 0;
+    const auto check = [&](const QList<Item>& files, const char* format = "1") {
+        QList<Item> all{{"pack.mcmeta", meta(format)}};
+        all += files;
+        const QString path = dir + QStringLiteral("/kinds/%1").arg(++count);
+        save(path + ".zip", zip(all));
+        for (const Item& file : all)
+            save(path + "/" + QString::fromLatin1(file.name), file.data);
+        const PackInfo pack = reading(path + ".zip"), folder = reading(path);
+        CHECK(pack.kind.words == folder.kind.words && pack.kind.overlay == folder.kind.overlay);
+        CHECK(PackReader::look(pack, true).items == PackReader::look(folder, true).items);
+        return pack;
+    };
+    const auto many = [](const QByteArray& folder, int number, int from = 0) {
+        QList<Item> result;
+        for (int i = 0; i < number; ++i)
+            result.append({folder + "thing" + QByteArray::number(from + i) + ".png", tile(16, 16, from + i)});
+        return result;
+    };
+    const QByteArray textures = "assets/minecraft/textures/", cit = "assets/minecraft/mcpatcher/cit/";
+
+    // A reskin of everything, and one of blocks and items.
+    QList<Item> files = many(textures + "blocks/", 200) + many(textures + "items/", 130, 500);
+    files.append({textures + "items/diamond_sword.png", tile(16, 16, 900)});
+    files.append({textures + "blocks/planks_oak.png", tile(16, 16, 901)});
+    PackInfo pack = check(files);
+    CHECK(pack.kind.words == "Blocks and items" && !pack.kind.overlay);
+    PackLook look = PackReader::look(pack, true);
+    CHECK(look.items.size() == 5 && look.blocks.size() == 5 && look.items.first() == tile(16, 16, 900) && look.blocks.first() == tile(16, 16, 901));
+    const QList<Item> base = files + many(textures + "gui/", 10, 1000) + many(textures + "entity/", 10, 1100);
+    CHECK(check(base).kind.words == "All textures");
+
+    // SkyBlock's items by their ids. Thousands of others may lie in one folder: every folder gets its place.
+    QList<Item> skyblock;
+    for (const char* folder : {"armor/", "pets/", "swords/"})
+        for (int i = 0; i < 30; ++i) {
+            const QByteArray name = cit + folder + "thing" + QByteArray::number(i);
+            skyblock.append({name + ".properties", "type=item\nitems=diamond_sword\nnbt.ExtraAttributes.id=THING_" + QByteArray::number(i) + "\n", true});
+            skyblock.append({name + ".png", tile(16, 16 * (1 + i % 2), 2000 + i + 40 * folder[1])});
+        }
+    skyblock.append({cit + "none/empty.png", png(16)});
+    skyblock.append({cit + "none/broken.png", "no picture"});
+    pack = check(skyblock);
+    CHECK(pack.kind.words == "Skyblock items" && pack.kind.overlay);
+    look = PackReader::look(pack, true);
+    CHECK(look.items.size() == PackLook::kSpecial && look.blocks.isEmpty() && look.wide.isEmpty());
+    for (const QByteArray& picture : look.items)
+        CHECK(QImage::fromData(picture).size() == QSize(16, 16));
+    QMap<QByteArray, int> folders;
+    for (const PackPicture& picture : pack.kind.pictures)
+        ++folders[picture.file.name.split('/')[4]];
+    CHECK(folders.value("armor") >= 10 && folders.value("pets") >= 10 && folders.value("swords") >= 10);
+    // With all blocks and items too it needs no other pack.
+    pack = check(base + skyblock);
+    CHECK(!pack.kind.overlay);
+    pack = check(many(textures + "blocks/", 200) + many(textures + "items/", 130, 500) + skyblock + many(cit + "more/", 400, 3000));
+    CHECK(pack.kind.words == "Skyblock items and blocks" && !pack.kind.overlay);
+    look = PackReader::look(pack, true);
+    CHECK(look.blocks.size() == 5 && look.items.size() == PackLook::kSpecial);
+
+    // A head shows its face, and many frames of one item show it once.
+    QImage skin(64, 64, QImage::Format_ARGB32);
+    skin.fill(Qt::transparent);
+    for (int i = 0; i < 128; ++i) {
+        skin.setPixelColor(8 + i % 16, i / 16, Qt::gray);
+        skin.setPixelColor(8 + i % 8, 8 + i / 8 % 8, i % 2 ? Qt::yellow : Qt::red);
+    }
+    QByteArray skinned;
+    QBuffer skinFile(&skinned);
+    skin.save(&skinFile, "png");
+    pack = check(skyblock + QList<Item>{{cit + "heads/a_head.png", skinned}});
+    bool shown = false;
+    for (const QByteArray& picture : PackReader::look(pack, true).items)
+        shown |= QImage::fromData(picture).size() == QSize(8, 8);
+    CHECK(shown);
+    QList<Item> frames = many(cit + "all/", 30);
+    for (int i = 0; i < 200; ++i)
+        frames.append({cit + "all/moving/frame" + QByteArray::number(i) + ".png", tile(16, 16, 5000 + i)});
+    for (int i = 0; i < 30; ++i)
+        frames.append({cit + "all/item" + char('a' + i % 26) + char('a' + i / 26) + ".png", tile(16, 16, 6000 + i)});
+    pack = check(frames);
+    int moving = 0;
+    for (const PackPicture& picture : pack.kind.pictures)
+        moving += picture.file.name.contains("/moving/");
+    CHECK(moving == 1);
+
+    // The same for newer versions: folders of other mods, and item models with conditions.
+    pack = check(many("assets/firmskyblock/textures/item/", 20), "46");
+    CHECK(pack.kind.words == "Skyblock items" && pack.kind.overlay);
+    pack = check(many("assets/skyblockhud/textures/bars/", 20));
+    CHECK(pack.kind.words == "Skyblock interface" && pack.kind.overlay);
+    pack = check(many("assets/server/textures/item/", 20) + QList<Item>{{"assets/minecraft/items/stick.json", "{\"model\":{\"property\":\"minecraft:custom_model_data\"}}"}}, "46");
+    CHECK(pack.kind.words == "Custom items" && pack.kind.overlay);
+    // Names given in an anvil belong to no game mode.
+    QList<Item> named = many(cit, 20);
+    named.append({cit + "a.properties", "items=iron_sword\nnbt.display.Name=ipattern:*excalibur*\n"});
+    CHECK(check(named).kind.words == "Custom items");
+
+    // The pictures of a clock are one item.
+    QList<Item> clock;
+    for (int i = 0; i < 64; ++i)
+        clock.append({textures + "item/clock_" + QByteArray::number(i) + ".png", tile(16, 16, 7000 + i)});
+    for (const char* name : {"apple", "bone", "book", "bowl", "brick", "coal", "egg"})
+        clock.append({textures + "item/" + name + ".png", tile(16, 16, 7100 + name[0] * 2 + name[1])});
+    pack = check(clock, "46");
+    int clocks = 0;
+    for (const PackPicture& picture : pack.kind.pictures)
+        clocks += picture.file.name.contains("clock");
+    CHECK(clocks == 1);
+
+    // Parts of the game.
+    pack = check({{textures + "items/diamond_sword.png", tile(16, 16, 1)}, {textures + "items/iron_sword.png", tile(16, 16, 2)}, {textures + "items/diamond_helmet.png", tile(16, 16, 3)},
+                  {textures + "models/armor/diamond_layer_1.png", tile(64, 32, 4)}});
+    CHECK(pack.kind.words == "PvP: swords and armor" && !pack.kind.overlay && PackReader::look(pack, true).items.size() == 3);
+    pack = check({{"assets/minecraft/mcpatcher/sky/world0/sky1.properties", "startFadeIn=6:00\n"}, {"assets/minecraft/mcpatcher/sky/world0/a.png", tile(96, 64, 1)}});
+    CHECK(pack.kind.words == "Sky");
+    look = PackReader::look(pack, true);
+    CHECK(!look.wide.isEmpty() && look.items.isEmpty() && QImage::fromData(look.wide).size() == QSize(56, 32));
+    pack = check({{textures + "gui/container/inventory.png", tile(256, 256, 1)}, {textures + "gui/widgets.png", tile(256, 256, 2)}});
+    CHECK(pack.kind.words == "Interface" && QImage::fromData(PackReader::look(pack, true).wide).size() == QSize(176, 166));
+    CHECK(check({{textures + "font/ascii.png", tile(128, 128, 1)}}).kind.words == "Font");
+    pack = check({{"assets/minecraft/sounds/random/bow.ogg", "x"}, {"assets/minecraft/sounds.json", "{}"}});
+    look = PackReader::look(pack, true);
+    CHECK(pack.kind.words == "Sounds" && look.items.isEmpty() && look.blocks.isEmpty() && look.wide.isEmpty());
+    CHECK(check({{textures + "item/totem_of_undying.png", tile(16, 16, 1)}}, "46").kind.words == "Totem of undying");
+    CHECK(check({{textures + "entity/zombie/zombie.png", tile(64, 64, 1)}}).kind.words == "Mobs");
+    CHECK(check({{"assets/minecraft/optifine/ctm/glass/0.png", tile(16, 16, 1)}}, "46").kind.words == "Connected textures");
+
+    // Nothing in it, and pictures that show nothing.
+    CHECK(check({{"assets/a", "x"}}).kind.words.isEmpty());
+    QImage squares(16, 16, QImage::Format_ARGB32);
+    for (int i = 0; i < 256; ++i)
+        squares.setPixelColor(i % 16, i / 16, (i % 16 < 8) == (i / 16 < 8) ? QColor(Qt::black) : QColor(248, 0, 248));
+    QByteArray missing;
+    QBuffer buffer(&missing);
+    squares.save(&buffer, "png");
+    pack = check({{textures + "items/diamond_sword.png", missing}, {textures + "items/bow_standby.png", tile(1, 1, 0)}, {textures + "items/apple.png", "cut off"}});
+    CHECK(PackReader::look(pack, true).items.isEmpty());
+
+    // The file was replaced after it was read: nothing wrong is shown.
+    pack = check(skyblock);
+    save(pack.path, zip({{"pack.mcmeta", meta("1")}, {"assets/minecraft/other", QByteArray(60000, 'x')}}));
+    CHECK(PackReader::look(pack, true).items.isEmpty());
 }
 
 static void testReader(const QString& dir) {
@@ -229,6 +430,26 @@ static void testCatalog() {
     CHECK(again.sameAs(catalog));
 }
 
+// What was found in a pack comes back from the cache as it was.
+static void testCache(QGuiApplication& app, const QString& dir) {
+    qputenv("ATW_TEST_HOME", QFile::encodeName(dir + "/home"));
+    save(dir + "/cached/resourcepacks/sky.zip", zip({{"pack.mcmeta", meta("1")}, {"assets/minecraft/mcpatcher/sky/world0/a.png", tile(96, 64, 1)}}));
+    QVector<PackInfo> seen;
+    for (int round = 0; round < 2; ++round) {
+        PackScanner scanner;
+        scanner.start(dir + "/cached", dir + "/packs.bin", 36, &app, [&](const QVector<FoundPack>& packs) {
+            for (const FoundPack& pack : packs)
+                if (pack.info.path.contains("/cached/"))
+                    seen << pack.info;
+        }, [&]() { app.quit(); });
+        app.exec();
+    }
+    CHECK(seen.size() == 2);
+    if (seen.size() != 2) return;
+    CHECK(seen[1].kind.words == "Sky" && seen[1].kind.pictures.size() == seen[0].kind.pictures.size());
+    CHECK(PackReader::look(seen[1], true).wide == PackReader::look(seen[0], true).wide && !PackReader::look(seen[1], true).wide.isEmpty());
+}
+
 static double peakMb() {
 #ifdef Q_OS_WIN
     PROCESS_MEMORY_COUNTERS counters{};
@@ -270,6 +491,46 @@ static int scan(QGuiApplication& app, const QString& game, const QString& cache)
     for (const auto* map : {&places, &versions}) {
         for (auto it = map->begin(); it != map->end(); ++it) out << "  " << (it.key().isEmpty() ? "unknown" : it.key()) << ": " << it.value();
         out << Qt::endl;
+    }
+    return 0;
+}
+
+// Every pack of this computer on one picture, in the order of its lines. Names stay out of both.
+static int kinds(QGuiApplication& app, const QString& game, const QString& target) {
+    QTextStream out(stdout);
+    PackScanner scanner;
+    PackCatalog catalog;
+    scanner.start(game, target + "/packs.bin", 72, &app, [&](const QVector<FoundPack>& packs) {
+        for (const FoundPack& pack : packs) catalog.add(pack);
+    }, [&]() { app.quit(); });
+    app.exec();
+    int number = 0;
+    for (const PackCatalog::Entry& entry : catalog.entries()) {
+        PackInfo pack = entry.pack.info;
+        QElapsedTimer timer;
+        timer.start();
+        PackReader::read(pack, 72);
+        const double read = timer.nsecsElapsed() / 1e6;
+        timer.restart();
+        const PackLook look = PackReader::look(pack, false);
+        const double shown = timer.nsecsElapsed() / 1e6;
+        QImage picture(1020, 573, QImage::Format_ARGB32);
+        picture.fill(0xFF303036);
+        QPainter painter(&picture);
+        int at = 0;
+        if (!look.wide.isEmpty()) {
+            const QImage wide = QImage::fromData(look.wide);
+            painter.drawImage(QPoint(0, 0), wide.scaled(picture.size(), Qt::KeepAspectRatio));
+        }
+        for (const QVector<QByteArray>* list : {&look.items, &look.blocks})
+            for (const QByteArray& png : *list) {
+                painter.drawImage(QRect(at % 6 * 170 + 20, at / 6 * 140 + 6, 128, 128), QImage::fromData(png));
+                ++at;
+            }
+        painter.end();
+        picture.save(target + QStringLiteral("/%1.png").arg(number, 3, 10, QLatin1Char('0')));
+        out << number++ << ": " << (pack.folder ? "folder " : "") << pack.size / 1024 << " KB, read " << QString::number(read, 'f', 1) << " ms, look " << QString::number(shown, 'f', 1) << " ms; "
+            << look.items.size() << " items, " << look.blocks.size() << " blocks" << (look.wide.isEmpty() ? "" : ", wide") << "; \"" << pack.kind.words << "\"" << (pack.kind.overlay ? " overlay" : "") << Qt::endl;
     }
     return 0;
 }
@@ -321,6 +582,24 @@ static void testBook() {
     CHECK(choice.packs == QStringList({"Gone.zip", "New.zip", "Mine.zip"}));
     PackBook::remove(choice, "New.zip");
     CHECK(choice.packs == QStringList({"Gone.zip", "Mine.zip"}) && choice.incompatible.isEmpty());
+    // An overlay stays on top of what is chosen after it, and says so where it can do nothing.
+    FoundPack overlay = found("C:/game/resourcepacks/Over.zip", 1, "e", "ATW Client", 0);
+    overlay.info.kind.overlay = true;
+    overlay.info.kind.words = "Skyblock items";
+    book.catalog.add(overlay);
+    const auto note = [&]() { for (const PackRow& row : book.rows({})) if (row.text == "Over") return row.note; return QString("no row"); };
+    choice.packs.clear();
+    book.use(overlay.info, "Over.zip", choice);
+    CHECK(note() == "Works on top of another pack" && book.rows({})[1].what == "Skyblock items");
+    book.use(found("", 1, "c", "", 0).info, "Mine.zip", choice);
+    CHECK(choice.packs == QStringList({"Mine.zip", "Over.zip"}) && note() == "ATW Client");
+    PackBook::move(choice, "Over.zip", -1);
+    CHECK(note() == "Works on top of another pack");
+    book.use(overlay.info, "Over.zip", choice);
+    CHECK(choice.packs == QStringList({"Mine.zip", "Over.zip"}));
+    PackBook::use(choice, "Gone.zip", true);
+    CHECK(choice.packs.last() == "Gone.zip");
+    choice.packs = QStringList{"Gone.zip", "Mine.zip"};
     book.addInstalled(found("D:/downloads/pack 2.zip", 1, "b", "", 1).info, "pack 2.zip");
     int copies = 0;
     for (const PackRow& row : book.rows({})) if (row.text == "pack 2") { ++copies; CHECK(row.installedName == "pack 2.zip"); }
@@ -333,11 +612,16 @@ int main(int argc, char** argv) {
     const QStringList args = app.arguments();
     if (args.size() == 4 && args[1] == "--scan")
         return scan(app, args[2], args[3]);
+    if (args.size() == 4 && args[1] == "--kinds")
+        return kinds(app, args[2], args[3]);
     if (args.size() != 2) return 2;
     QTemporaryDir scratch(QDir(args[1]).filePath("packs-test-XXXXXX"));
     if (!scratch.isValid()) return 3;
     testVersions();
     testReader(scratch.path());
+    testLook(scratch.path());
+    testKinds(scratch.path());
+    testCache(app, scratch.path());
     testSelection(scratch.path());
     testCatalog();
     testBook();

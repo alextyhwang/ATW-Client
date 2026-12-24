@@ -47,6 +47,7 @@ struct Version {
     bool hudCaching = true;     // false where Lunar's own HUD caching hides the hotbar
 
     bool classic() const;
+    bool bundled() const;   // came with the package, so there is nothing to download
 };
 
 extern const char* const kClassic;      // "1.8.9"

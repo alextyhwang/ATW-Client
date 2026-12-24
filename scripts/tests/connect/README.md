@@ -1,0 +1,17 @@
+# Connections that break off
+
+A made-up server and a runner for "Connecting to the server" in 1.8.9 and the newer versions. Everything stays on this computer.
+
+1. `python scripts/tests/connect/server.py --log server.log` listens on 127.0.0.1; its first lines name the ways and ports.
+2. Build `SlowNames.java` as a Java agent (`Premain-Class: SlowNames`, `Can-Retransform-Classes: true`, ASM 9 on the class path). It lets name
+   lookups and the account check hang on demand and sends SRV questions to the server above.
+3. Put the driver into a **test package**, never into one somebody plays with: for 1.8.9 the jar of `gradlew driverJar` in
+   `weave-mods/atw-rebrand`, into `.weave/mods`; for the newer versions build the mod with `modern/build.py --test`.
+4. Start the game with these arguments and an empty server list. The hosts file keeps every other name off the network; it needs
+   `127.0.0.1 localhost`, `127.0.0.1 made.slowsrv.test` and the file servers the game starts from.
+   `-javaagent:slownames.jar=asm=asm-9.x.jar,dns=25653 -Djdk.net.hosts.file=HOSTS -Datw.selftest=STEPS.txt`
+5. `python scripts/tests/connect/cases.py --log GAME.log --steps STEPS.txt`, and once more with `--ends`.
+
+`lan PORT` (1.8.9: `lan`, the port is in the log) opens the world of one test game to a second one, without accounts; `connect 127.0.0.1:PORT` joins it.
+
+Without an account Lunar shows its sign-in page in the place of the server list, so the tests put a stand-in behind the connecting screen.

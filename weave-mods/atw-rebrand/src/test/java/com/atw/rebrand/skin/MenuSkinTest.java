@@ -66,7 +66,7 @@ class MenuSkinTest {
 
     @Test void menuSoundsHaveTheirFiles() throws IOException {
         com.google.gson.JsonObject sounds = new com.google.gson.JsonParser().parse(Files.readString(Path.of("src/main/resources/atw-rebrand/sounds.json"))).getAsJsonObject();
-        for (String name : new String[]{"click", "ready"}) {
+        for (String name : new String[]{"techno", "ready"}) {
             assertEquals("master", sounds.getAsJsonObject(name).get("category").getAsString());
             byte[] file = Files.readAllBytes(Path.of("../../res/sounds", sounds.getAsJsonObject(name).getAsJsonArray("sounds").get(0).getAsString() + ".ogg"));
             assertEquals("OggS", new String(file, 0, 4, java.nio.charset.StandardCharsets.US_ASCII), name);
@@ -126,7 +126,8 @@ class MenuSkinTest {
             assertEquals(0, size % 8, "whole pixels per stem at " + wanted);
             assertTrue(size > wanted * 0.67f && size < wanted + 8, wanted + " became " + size);
         }
-        assertEquals(8, Type.size(17 * MenuText.GAME_SCALE), "Lunar's switches at GUI scale Small");
+        assertEquals(8, Type.small(17 * MenuText.GAME_SCALE), "Lunar's switches at GUI scale Small");
+        assertEquals(16, Type.size(9), "never smaller in our own menus");
         assertEquals(24, Type.size(24 * MainMenu.SIZE * 720 / 810), "the menus in a 720 line window");
         assertEquals(40, Type.size(24 * MainMenu.SIZE * 1440 / 810));
         // Every size, also an odd multiple of eight, has the same stem everywhere and no soft pixels.
@@ -184,14 +185,29 @@ class MenuSkinTest {
         return sum;
     }
 
+    @Test void theNameHasOneSpacingAtEverySize() throws IOException {
+        for (int room = 100; room < 1600; room += 7) {
+            int cell = Wordmark.cell("ATW CLIENT", room), width = Wordmark.width("ATW CLIENT", room);
+            assertTrue(width <= room, room + " became " + width);
+            // 75 squares wide and 10 tall, as the one in the Mods menu.
+            assertEquals(75, width / (float) cell, cell == 1 ? 2 : 1, "cell " + cell);
+            assertTrue(Wordmark.gap(cell) >= cell && Wordmark.gap(cell) <= cell * 1.5f, "letters are this close: " + Wordmark.gap(cell) + " for " + cell);
+        }
+        // The launcher and the logo files draw the same one.
+        String launcher = Files.readString(Path.of("../../src/launch/launchshow.cpp")), logos = Files.readString(Path.of("../../scripts/generate_branding.py")), kit = Files.readString(Path.of("../../branding/tools/build_kit.py"));
+        for (String part : new String[]{"qRound(cell * 4 / 3.f)", "qRound(cell * 14 / 3.f)", "markWidth(cell + 1) <= width)"}) assertTrue(launcher.contains(part), part);
+        assertTrue(logos.contains("int(cell * 4 / 3 + .5), int(cell * 14 / 3 + .5)"));
+        assertTrue(kit.contains("cell, gap, word, pad = 12, 16, 56, 6"));
+    }
+
     @Test void titleFillsItsWidthAndOnlyTheNameTakesTheAccent() {
-        for (int width : new int[]{230, 400, 711}) {
-            BufferedImage title = Wordmark.paint("ATW CLIENT", width, 20, Theme.Accent.GREEN);
-            int first = width, last = 0, middle = 20 + Wordmark.cell("ATW CLIENT", width) / 2 + 2;
+        for (int cell : new int[]{2, 3, 5, 9}) {
+            BufferedImage title = Wordmark.paint("ATW CLIENT", cell, 20, Theme.Accent.GREEN);
+            int width = Wordmark.across("ATW CLIENT", cell), first = width, last = 0, middle = 20 + cell / 2 + 2;
             for (int x = 0; x < width; x++) if (light(title.getRGB(20 + x, middle)) > 90) { first = Math.min(first, x); last = Math.max(last, x); }
             assertTrue(first <= 1 && last >= width - 3, width + ": " + first + " to " + last);
         }
-        BufferedImage menu = Wordmark.paint("GAME MENU", 305, 20, null);
+        BufferedImage menu = Wordmark.paint("GAME MENU", 4, 20, null);
         for (int y = 0; y < menu.getHeight(); y++) for (int x = 0; x < menu.getWidth(); x++) {
             int color = menu.getRGB(x, y);
             if (color >>> 24 == 255) assertTrue(Math.abs((color >> 16 & 255) - (color >> 8 & 255)) < 20, "grey only");
@@ -277,5 +293,27 @@ class MenuSkinTest {
                 if (insn instanceof MethodInsnNode && ((MethodInsnNode) insn).owner.startsWith(expected)) calls++;
         }
         assertTrue(calls >= 1, name + " was not restyled");
+    }
+
+    /** The title's shadow is made of averages. Nobody may see that it is not the exact curve. */
+    @Test void shadowIsAsSoftAsTheExactOne() {
+        int width = 400, height = 120;
+        float[] shape = new float[width * height];
+        for (int y = 40; y < 80; y++) for (int x = 60; x < 340; x++) if (x / 20 % 3 != 0) shape[y * width + x] = 1;
+        for (float soft : new float[] {5, 9, 13.5f, 18}) for (boolean across : new boolean[] {true, false}) {
+            float[] quick = Wordmark.blur(shape, width, height, soft, across);
+            float worst = 0;
+            for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) {
+                double value = 0, all = 0;
+                for (int i = -80; i <= 80; i++) {
+                    double part = Math.exp(-i * i / (2.0 * soft * soft));
+                    int px = across ? x + i : x, py = across ? y : y + i;
+                    all += part;
+                    if (px >= 0 && py >= 0 && px < width && py < height) value += part * shape[py * width + px];
+                }
+                worst = Math.max(worst, (float) Math.abs(value / all - quick[y * width + x]));
+            }
+            assertTrue(worst < 0.035f, "deviation " + soft + ": " + worst);
+        }
     }
 }

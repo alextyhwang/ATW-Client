@@ -30,6 +30,7 @@
 #include "util/fs.h"
 #include "util/javahost.h"
 #include "util/linuxdesktop.h"
+#include "util/systemmemory.h"
 
 #ifdef Q_OS_WIN
 #ifndef NOMINMAX
@@ -188,21 +189,27 @@ bool OfflineLauncher::launchModern(const Account& account) {
         return false;
     }
     FS::linkMinecraftFolder();
-    firstOptions(gameDir, config.maxFps);
-    setHudCaching(version.hudCaching);
-    PackSelection::applyDefault(gameDir);
-    // The game died with a shader pack last time: this start goes without one.
-    const QString shaders = ShaderFiles(version.id, gameDir).beforeStart();
-    if (!shaders.isEmpty())
-        notes << shaders;
+    if (preparing.isEmpty()) {      // otherwise the player's options may still be on their way
+        firstOptions(gameDir, config.maxFps);
+        setHudCaching(version.hudCaching);
+        PackSelection::applyDefault(gameDir);
+        // The game died with a shader pack last time: this start goes without one.
+        const QString shaders = ShaderFiles(version.id, gameDir).beforeStart();
+        if (!shaders.isEmpty())
+            notes << shaders;
+    }
 
     const QString natives = FS::combinePaths(files, QStringLiteral("natives"), version.natives);
     QStringList classPath;
     for (const QString& name : version.classPath)
         classPath << QDir::toNativeSeparators(FS::combinePaths(files, name));
     QStringList args = version.jvm;
+    // Java's own choice is G1 with pauses of up to 200 ms in mind. Minecraft's launcher asks for 50, and on the laptop that was a tenth more frames too.
+    if (args.filter(QRegularExpression(QStringLiteral("^-XX:\\+Use\\w+GC$"))).isEmpty())
+        args << QStringLiteral("-XX:+UnlockExperimentalVMOptions") << QStringLiteral("-XX:+UseG1GC") << QStringLiteral("-XX:G1NewSizePercent=20")
+             << QStringLiteral("-XX:G1ReservePercent=20") << QStringLiteral("-XX:MaxGCPauseMillis=50") << QStringLiteral("-XX:G1HeapRegionSize=32M");
     args << portableArgs(sanitizeJvmArgs(QProcess::splitCommand(config.jvmArgs)))
-         << QStringLiteral("-Xmx%1m").arg(config.maximumMemory)
+         << QStringLiteral("-Xmx%1m").arg(Atw::heapMb(config.maximumMemory, Atw::systemMemoryBytes(), version.jvm.contains(QStringLiteral("-XX:+UseZGC"))))
          << "-Dlunar.dataDir=" + lunar << "-Djava.library.path=" + natives
          << "-Duser.home=" + home << "-Djava.io.tmpdir=" + temp
          << QStringLiteral("-Dichor.usingIsolatedProfiles=true") << QStringLiteral("-Dichor.fabric.versionedModDirs=false")
@@ -224,7 +231,7 @@ bool OfflineLauncher::launchModern(const Account& account) {
         args << "-Datw.scene=" + scene;
     if (!Scenes::shaders().isEmpty())
         args << "-Datw.shaders=" + Scenes::shaders();
-    args << "-Datw.version=" + BuildConfig::VERSION;
+    args << "-Datw.version=" + BuildConfig::VERSION << "-Datw.minecraft=" + version.id;
     if (!ModTexts::pictures().isEmpty())
         args << "-Datw.mods=" + ModTexts::pictures();
     if (!showFolder.isEmpty())
@@ -250,7 +257,7 @@ bool OfflineLauncher::launchModern(const Account& account) {
         return false;
     }
 
-    const QSize window = gameWindowSize(config);
+    const QSize window = preparing.isEmpty() ? gameWindowSize(config) : QSize(854, 480);
     QStringList command{QLatin1Char('@') + argsPath, "--width", QString::number(window.width()), "--height", QString::number(window.height()),
                         "--accessToken", account.accessToken.isEmpty() ? QStringLiteral("0") : account.accessToken,
                         "--userProperties", account.userProperties.isEmpty() ? QStringLiteral("{}") : account.userProperties};
@@ -258,6 +265,8 @@ bool OfflineLauncher::launchModern(const Account& account) {
         command << "--username" << account.username;
     if (!account.uuid.isEmpty())
         command << "--uuid" << account.uuid;
+    if (!preparing.isEmpty())
+        command = QStringList{"-Datw.prepare=" + preparing} + (preparesAlone ? QStringList{"-Datw.prepare.threads=1"} : QStringList()) + command;
 #ifdef Q_OS_MACOS
     // Without the mod for Metal the game would take its own Vulkan. This counts for one start and leaves the player's setting alone.
     if (version.vulkan && ShaderFiles(version.id, gameDir).chosenRenderer().isEmpty() && !Atw::Core::GameMods::rendererOf(version, mods, true))
@@ -282,6 +291,11 @@ bool OfflineLauncher::launchModern(const Account& account) {
     env.insert("allow_glsl_extension_directive_midshader", "true");
     LinuxDesktop::useUtf8(env);
 #endif
+#ifdef Q_OS_MACOS
+    // While the loading picture lies over a full-screen game, SDL takes the game for left behind and puts it into the Dock.
+    if (!env.contains("SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS"))
+        env.insert("SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS", "0");
+#endif
     // On Linux and the Mac the game's own files go by Java's user.home above. HOME stays the player's, or a link opened from the game would start
     // a browser without their bookmarks and sign-ins.
     // OBS and Overwolf leave capture layers that Windows loads into every Vulkan game, even with
@@ -299,6 +313,17 @@ bool OfflineLauncher::launchModern(const Account& account) {
     process->setArguments(command);
     process->setProcessEnvironment(env);
     process->setWorkingDirectory(files);
+    if (!preparing.isEmpty()) {
+        behind(logs);
+        process->start();
+        if (!process->waitForStarted(5000)) {
+            emit error("Failed to start process: " + process->errorString());
+            return false;
+        }
+        launchedPid = process->processId();
+        emit processStarted();
+        return true;
+    }
     process->setStandardInputFile(QProcess::nullDevice());
     process->setStandardOutputFile(FS::combinePaths(logs, QStringLiteral("renderer.log")), QIODevice::Truncate);
     // The launcher's own lines come first. Java goes on where they end, and would write over later ones.

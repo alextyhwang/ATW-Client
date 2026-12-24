@@ -115,7 +115,7 @@ class MinimapFrameTest {
             mc.theWorld = allocate(WorldClient.class);
             put(mc, Minecraft.class, "renderViewEntity", mc.thePlayer);
             mc.thePlayer.setAngles(-500, 0);
-            renderer.render(null); // Must exit before touching the HUD event or GL.
+            renderer.paint(0, 0, false); // Must exit before touching GL.
             assertEquals(-75, cameraYaw(mc, 0.75F));
         } finally {
             put(null, Minecraft.class, "theMinecraft", original);

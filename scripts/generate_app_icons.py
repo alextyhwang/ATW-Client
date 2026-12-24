@@ -46,6 +46,18 @@ def recolour(svg, name, top, middle, bottom):
     return svg
 
 
+def launcher(svg, top, middle):
+    """The launcher's own icon, so that nobody mixes it up with the running game: the same tile in dark, with the letters and the lower edge in
+    the accent color."""
+    grey = lambda v: " ".join(f"0 0 0 0 {v:.6f}" for _ in range(3))
+    for old, new in (("#76A5FF", "#5A5A5C"), ("#4779D8", "#38383A"), ("#2F4876", "#242426"), ("#2B426C", middle), ('fill="white"', f'fill="{top}"'),
+                     ("0 0 0 0 0.396078 0 0 0 0 0.584314 0 0 0 0 0.945098", grey(.5)), ("0 0 0 0 0.807692 0 0 0 0 0.872717 0 0 0 0 1", grey(.85))):
+        if old not in svg:
+            raise ValueError(f"tile.svg no longer contains {old}")
+        svg = svg.replace(old, new)
+    return svg
+
+
 def main():
     from playwright.sync_api import sync_playwright
     OUT.mkdir(parents=True, exist_ok=True)
@@ -54,17 +66,25 @@ def main():
     with sync_playwright() as p:
         browser = p.chromium.launch()
         page = browser.new_page(viewport={"width": 1024, "height": 1024})
-        for name, (top, middle, bottom) in presets().items():
-            uri = "data:image/svg+xml;base64," + base64.b64encode(recolour(svg, name, top, middle, bottom).encode()).decode()
+        def draw(drawing):
+            uri = "data:image/svg+xml;base64," + base64.b64encode(drawing.encode()).decode()
             page.set_content(f'<style>body{{margin:0}}img{{display:block;width:1024px}}</style><img src="{uri}">')
             page.locator("img").evaluate("i => i.decode()")
-            icon = Image.open(io.BytesIO(page.screenshot(omit_background=True))).convert("RGBA")
+            return Image.open(io.BytesIO(page.screenshot(omit_background=True))).convert("RGBA")
+
+        for name, (top, middle, bottom) in presets().items():
+            own = draw(launcher(svg, top, middle))
+            own.resize((256, 256), Image.Resampling.LANCZOS).save(OUT / f"{name}-launcher.png", optimize=True)
+            icon = draw(recolour(svg, name, top, middle, bottom))
             icon.resize((256, 256), Image.Resampling.LANCZOS).save(OUT / f"{name}.png", optimize=True)
             icon.save(OUT / f"{name}.ico", sizes=ICO_SIZES)
             if name == "blue":
                 icon.save(RES / "branding/atw.icns", sizes=[(s, s) for s in (16, 32, 64, 128, 256, 512, 1024)])
-                for ico in ("icon.ico", "icon-config.ico", "icon-launch.ico", "minecraft.ico"):
+                for ico in ("icon-launch.ico", "minecraft.ico"):
                     icon.save(RES / ico, sizes=ICO_SIZES)
+                own.save(RES / "branding/atw-launcher.icns", sizes=[(s, s) for s in (16, 32, 64, 128, 256, 512, 1024)])
+                for ico in ("icon.ico", "icon-config.ico"):
+                    own.save(RES / ico, sizes=ICO_SIZES)
             else:
                 # Light, middle and dark rows of the list check mark.
                 shade = lambda other, t: "#" + "".join(

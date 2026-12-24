@@ -1,5 +1,7 @@
 #include "playerview.h"
 
+#include "gui/widgets/crown.h"
+
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPainter>
@@ -112,7 +114,6 @@ PlayerView::PlayerView(QWidget* parent) : QWidget(parent), still(LaunchShow::red
     setCursor(Qt::OpenHandCursor);
     setFocusPolicy(Qt::TabFocus);
     setAccessibleName(QStringLiteral("Your player"));
-    setToolTip(QStringLiteral("Drag to turn"));
     timer = new QTimer(this);
     timer->setInterval(16);
     connect(timer, &QTimer::timeout, this, &PlayerView::step);
@@ -128,6 +129,11 @@ void PlayerView::setLook(const LookModel* shape, const QImage& newSkin, bool new
     turned();
 }
 
+void PlayerView::setExpected(bool now) {
+    expected = now;
+    update();
+}
+
 void PlayerView::turnTo(float view) {
     target = view + 360 * std::round((yaw - view) / 360);
     if (still) {
@@ -136,11 +142,6 @@ void PlayerView::turnTo(float view) {
     }
     last.start();
     timer->start();
-}
-
-void PlayerView::turnAround() {
-    const float front = kFront + 360 * std::round((target - kFront) / 360);
-    turnTo(std::fabs(target - front) < 90 ? kBack : kFront);
 }
 
 void PlayerView::step() {
@@ -158,17 +159,34 @@ void PlayerView::turned() {
     update();
 }
 
+void PlayerView::crown(qreal seconds) {
+    crowned = seconds;
+    turned();
+}
+
 void PlayerView::paintEvent(QPaintEvent*) {
-    if (!model || skin.isNull())
+    if (!model || skin.isNull()) {
+        if (!expected)
+            return;
+        QPainter painter(this);
+        const qreal unit = qMin(height() / 36.0, width() / 21.0), left = width() / 2.0 - 8 * unit, top = height() / 2.0 - 16 * unit;
+        for (const QRectF& part : {QRectF(4, 0, 8, 8), QRectF(0, 8, 16, 12), QRectF(4, 20, 8, 12)})
+            painter.fillRect(QRectF(left + part.x() * unit, top + part.y() * unit, part.width() * unit, part.height() * unit), QColor(0x29, 0x29, 0x2D));
         return;
+    }
     const qreal dpr = devicePixelRatioF();
     const QSize pixels = size() * dpr;
     if (drawn.size() != pixels) {
         const float scale = float(qMin(pixels.height() / 36.0, pixels.width() / 21.0));
-        drawn = render(*model, skin, slim, cape, pixels, scale, yaw, kPitch);
+        drawn = render(*model, crowned < Crown::kEnds ? Crown::lit(skin, crowned) : skin, slim, cape, pixels, scale, yaw, kPitch);
         drawn.setDevicePixelRatio(dpr);
     }
     QPainter painter(this);
+    if (crowned < Crown::kEnds) {
+        const qreal light = Crown::light(crowned);
+        Crown::glow(painter, crownAt(), 25 * unit(), 19 * unit(), light * 0.95);
+        Crown::glow(painter, crownAt(), 15 * unit(), 9 * unit(), light * 1.2);
+    }
     painter.drawImage(0, 0, drawn);
     if (hasFocus()) {
         painter.setPen(QPen(QColor(0xE7, 0xED, 0xF9, 90), 2));

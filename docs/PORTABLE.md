@@ -15,19 +15,29 @@ Pass an explicit `-SettingsPath` when building to retain custom heap settings.
    "Windows protected your PC", choose **More info** > **Run anyway**. This is
    SmartScreen, not an administrator prompt. The first run clears Windows'
    "downloaded from the internet" mark on the package files.
-4. The ATW window opens. If no sign-in is saved, sign in with Microsoft: enter
-   the code shown at microsoft.com/link with the account that owns Minecraft,
-   then choose a master password. Press **LAUNCH** to start the game. A new
-   install asks for the master password once, then remembers it. (`Start ATW.cmd --offline` still goes straight to the game.)
+4. The ATW window opens and shows you around, once. Every step can be skipped:
+   - your color;
+   - your things from Minecraft, Lunar and Badlion, if you have them: key binds, options, servers, resource packs, and Lunar's
+     profiles with their mod settings. **Bring everything over** copies them; nothing changes in the other folders. **Choose**
+     leaves single things out, or brings your worlds too;
+   - sign-in with Microsoft: your browser opens, and you use the account that owns Minecraft. There is no password to invent;
+   - the versions you want to play, which download while you go on;
+   - resource packs, your own and popular ones from Modrinth.
 
-The saved sign-in (`config/account.dat`) is encrypted with your master password,
-not with this PC, so a package that includes it works on any PC once you type
-the password. It holds Microsoft's refresh token, which ATW uses to get a fresh
-Minecraft token (valid about 24 hours) at each start. The refresh token stays
-valid for roughly 90 days after its last use; after that, or if Microsoft revokes
-it, ATW asks you to sign in again. Forgot the password? Choose **Forgot? Sign in
-again**. A release can carry the encrypted file with
-`create_portable_bundle.ps1 -IncludeEncryptedAccount`.
+   Then press **LAUNCH**. (`Start ATW.cmd --offline` still goes straight to the game.) In the Game tab,
+   **Import from Minecraft or Lunar** does the second step again later. How it works: [ONBOARDING.md](ONBOARDING.md).
+
+Windows protects the saved sign-in (`config/account.dat`) for your Windows account on this PC. A copy of the folder on
+another PC, or for another Windows user, cannot open it: sign in once more there. It holds Microsoft's refresh token,
+which ATW uses to get a fresh Minecraft token (valid about 24 hours) at each start. The refresh token stays valid for
+roughly 90 days after its last use; after that, or if Microsoft revokes it, ATW asks you to sign in again. Packages never
+contain a sign-in: everybody uses their own account.
+
+If you share your Windows account, or want one sign-in for several PCs, switch on **Master Password** in the Game tab. The
+file is then encrypted with that password and opens on any computer where you type it, Windows, Mac or Linux: copy
+`config/account.dat` into the other package, and its first start says "Welcome back" and asks for the password instead of
+Microsoft. **Change** beside the switch sets another one. Sign-ins that already have a master password keep it. Switching it
+off gives them back to Windows. Forgot the password? Choose **Forgot it?** and sign in again; your settings stay.
 
 A relocated Java binary may trigger Windows Firewall's network-access prompt.
 The local multiplayer test passed after cancelling it; no firewall rule change
@@ -38,15 +48,12 @@ Quit with Lunar's in-game close button. Open `atw-config.exe` to change settings
 `data/cache/packs.bin` lists resource packs with their paths on this computer. Never
 ship it; the release script copies neither it nor `unlock.dat`.
 
-ATW keeps the master password in `config/unlock.dat`, encrypted by Windows for your
-Windows account only. A copy of the folder on another PC or for another Windows user
-cannot open it and asks once more. Anyone using your Windows account can start the game
-as you; clear **Remember on this PC** when typing the password to be asked every time.
-Signing out deletes the file, and packages never include it. The Mac app still asks
-at each start.
+With a master password, ATW keeps it in `config/unlock.dat`, encrypted by Windows for your Windows account only, so you type
+it once on each PC. Clear **Remember on this PC** when typing it to be asked once every time the launcher is opened. Signing out deletes the file, and
+packages never include it.
 
 **On a shared PC:** open `atw-config.exe` and choose **Sign out** before you leave,
-then delete the folder and the zip. Without the master password nobody can use
+then delete the folder and the zip. Other Windows users cannot open
 `config/account.dat`, but `accounts.json` keeps the current Minecraft token
 (about 24 hours) until you sign out.
 
@@ -133,7 +140,9 @@ reads the finished pack directly.
 
 It never contains worlds, screenshots, replays, logs, caches, other Minecraft
 versions or any account file (`accounts.json`, `launcher_lc_msa.json`,
-`launcher_accounts.json`, `account.dat`). The build fails if one is present or
+`launcher_accounts.json`, `account.dat`), and nothing else about the person who played in the build folder:
+`scripts/clean_package.py` takes out Lunar's statistics, waypoints, saved skins and other profiles, the server list, the
+last server and old mod settings, and `clean_package.py PACKAGE --check` looks for them. The build fails if one is present or
 if a path is too long for Windows' built-in extraction.
 
 Files the game never opens are left out as well: Lunar's Forge-only mods (NEU,
@@ -200,16 +209,17 @@ Diagnostic launch options:
   scratch copy of the package, never in a signed-in installation.
 - `--online-readiness` produces the redacted account/session report described above.
 - `--sign-in` and `--sign-out` manage the account without starting Minecraft.
+- `--master-password` gives the saved sign-ins a master password, or takes it away again.
+- `--account-work` and `--password-from` are for the launcher's window, see below.
 - `--import-account <file>` consumes a one-time private JSON transfer containing
   `clientId`, `uuid` and `refreshToken`, refreshes the session, checks its profile,
   and saves it in the destination package. On Mac the input must be a
   regular nonsymlink file with mode 0600. Never distribute or log this file.
 
 `atw-launch` signs in with Microsoft's device-code flow, then Xbox Live, XSTS and
-Minecraft services. Current Windows and Mac builds encrypt the saved account
-in `config/account.dat` with the master password. Older Windows DPAPI and Mac
-Keychain saves need the original computer and user session for conversion.
-Upgrade the account there before moving an older package to another PC.
+Minecraft services. `config/account.dat` is sealed by the system (version 1: Windows DPAPI, a Mac Keychain entry, or
+`src/auth/keyring.*` on Linux). With a master password it is version 2, encrypted with a key derived from it. Each account
+keeps the protection it has when its session is renewed; only `AccountStore::changePassword` changes it.
 Temporary Keychain failures preserve the saved account. On Mac, `atw-config`
 reads only nonsecret account metadata and delegates account actions to
 `atw-launch`, keeping Keychain access under one executable identity. Run live
@@ -222,9 +232,24 @@ file keeps the name `account.dat`, which is what the release checks and `.gitign
 At each start `atw-launch` also renews the other accounts (`src/auth/othersessions.*`), so that
 switching works in the game. Add accounts in the launcher.
 
-The launcher's Skin tab reads the saved sign-in too (`src/auth/accountsession.*`): it uses the
-remembered master password, refreshes an old token without a window and hands the token to its
-helper through standard input, never on a command line.
+### Who opens the sign-in, and who asks for the password
+
+- The launcher's window has one `AccountSession` (`src/auth/accountsession.*`), which belongs to the account plate. The setup, both
+  skin pages, the Game tab and LAUNCH all use it and listen to `changed()`, so the password is typed once and everybody who
+  waited goes on. It tries what was typed since the window opened, then the remembered password, renews an old token without a
+  window, and asks nobody. `AccountPlate::unlock()` is the only place in the window that opens the password dialog.
+- `AccountWork` does the errand: open, renew, change the protection. On the Mac the Keychain answers `atw-launch` alone, so the
+  window runs `atw-launch --account-work` for each errand; one line of JSON goes in and one or two come out, through pipes. That
+  is also how the window's skin page gets a token of a sign-in without a password there.
+- LAUNCH hands the typed password on through `PasswordPipe`: the command line names a pipe that is open for this user only,
+  answers once, and only the process LAUNCH has started. `atw-launch` tries that one, then the remembered one, and asks
+  itself (`src/auth/accountgate.*`) when it was started without the window or neither fits.
+- The remembered password (`config/unlock.dat`) counts for every saved account. Where it cannot be kept the player reads that
+  once and types it at each start; it is no error.
+- `AccountStore::renew` saves a renewed session where the account is now and never brings back an account or a password that
+  was changed or removed meanwhile. `config/account.lock` exists while one of the two programs replaces a file.
+
+The Skin tab hands the token to its Java helper through standard input, never on a command line.
 Before each launch the
 launcher refreshes the Minecraft token if it expires within 10 minutes and
 writes it to Lunar's `accounts.json`. That entry has no `refreshToken` key at

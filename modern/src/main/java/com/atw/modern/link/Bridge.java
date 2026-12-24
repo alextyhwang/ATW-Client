@@ -173,21 +173,7 @@ public final class Bridge {
 
     // ---- What our menus ask for
 
-    /** Lunar's own editor and menus, for what ours leave to it. */
-    public static void openLunar() {
-        if (!ready) Atw.log("Lunar's menu has not answered yet");
-        Menus.openLunar();
-    }
-
     public static boolean ready() { return ready; }
-
-    /** Whether the middle of Lunar's HUD editor stays empty for ours. */
-    public static void middle(boolean ours) { command("middle", ours ? "ours" : "lunar"); }
-
-    /** Presses one of the buttons of Lunar's home page. The page drops presses that reach it too late. */
-    public static void click(String button) {
-        command("click", button, String.valueOf(System.currentTimeMillis()));
-    }
 
     public static void switchTo(Person person) {
         if (!LunarAccounts.switchTo(person.uuid())) command("invoke", "accounts", "selectAccount", person.uuid());

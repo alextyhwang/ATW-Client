@@ -93,6 +93,10 @@ final class MinimapTerrainManager {
         rooms = enabled;
     }
 
+    boolean indoors() {
+        return inside.active();
+    }
+
     /** Blocks per map pixel on the big map. */
     double bigScale(double chosen) {
         return inside.bigScale(chosen);
@@ -136,6 +140,7 @@ final class MinimapTerrainManager {
 
     MapProjection draw(
             boolean expanded,
+            boolean round,
             float centerX,
             float centerY,
             float mapRadius,
@@ -168,10 +173,10 @@ final class MinimapTerrainManager {
         }
         try {
             GL11.glBegin(GL11.GL_TRIANGLE_FAN);
-            if (expanded) corner(cache, centerX, centerY, 0, 0, localX, localZ, yawSin, yawCos, displayBlocksPerPixel);
-            for (int i = 0; i <= (expanded ? MinimapCircle.SEGMENTS : 3); i++) {
-                float offsetX = expanded ? MinimapCircle.x(i) * mapRadius : i == 0 || i == 3 ? -mapRadius : mapRadius;
-                float offsetY = expanded ? MinimapCircle.y(i) * mapRadius : i < 2 ? mapRadius : -mapRadius;
+            if (round) corner(cache, centerX, centerY, 0, 0, localX, localZ, yawSin, yawCos, displayBlocksPerPixel);
+            for (int i = 0; i <= (round ? MinimapCircle.SEGMENTS : 3); i++) {
+                float offsetX = round ? MinimapCircle.x(i) * mapRadius : i == 0 || i == 3 ? -mapRadius : mapRadius;
+                float offsetY = round ? MinimapCircle.y(i) * mapRadius : i < 2 ? mapRadius : -mapRadius;
                 corner(cache, centerX, centerY, offsetX, offsetY, localX, localZ, yawSin, yawCos, displayBlocksPerPixel);
             }
             GL11.glEnd();

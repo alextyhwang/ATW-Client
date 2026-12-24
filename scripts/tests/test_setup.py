@@ -72,12 +72,13 @@ class Setup(unittest.TestCase):
         texts = {"a": "Lunar Client and LUNAR, Lunars, lunar.Lunar", "b": ["Lunar", {"c": "\u00e9 \u2603 \"\\\n\t\u0001 Lunar"}, [], {}, 1.50, -3, True, None], "Lunar": "key stays"}
         menu = "com/moonsworth/lunar/client/HIRRCHIIOIHCIOHCHHOHHHHHOCRIRI/Head.class"
         files = {"lang/lunar/en.json": json.dumps(texts), "lang/lunar/de.json": '{"a":"nichts"}', "lang/other/en.json": json.dumps(texts),
-                 "com/moonsworth/lunar/A.class": compiled(b"Lunar Client", b"See Lunar now", b"com/moonsworth/lunar/Lunar", b"https://Lunar/x y", b"Lunar", b"\xc0\x80 LUNAR", b"LUNAR-SHADER-DEFINITION-MARKER\n\nvoid main() { }"),
+                 "com/moonsworth/lunar/A.class": compiled(b"Lunar Client", b"See Lunar now", b"com/moonsworth/lunar/Lunar", b"https://Lunar/x y", b"Lunar", b"\xc0\x80 LUNAR", b"[LC Turbo Entities] Render Types: \x01", b"[LC Error] {}", b"LUNAR-SHADER-DEFINITION-MARKER\n\nvoid main() { }"),
                  "com/moonsworth/lunar/B.class": compiled(b"nothing", b"LunarThing here"), "org/other/C.class": compiled(b"Lunar Client"),
                  menu: compiled(b"LUNAR", b"CLIENT"), menu.replace("Head", "Tail"): compiled(b"LUNAR", b"OTHER"),
                  "assets/lunar/logo/logo-128x117.png": picture((128, 117)), "assets/lunar/animatedlogo/64/hat.png": picture((64, 59)), "assets/lunar/logo/logo.svg": "<svg/>",
                  "assets/lunar/icons/assets/logo-22x22.png": picture((22, 22)), "assets/lunar/animatedlogo/128/logo_128_no_stars.png": picture((128, 117)),
-                 "assets/lunar/icons/other.png": picture((22, 22)), "stored.txt": "Lunar Client", "empty/": "", "long.txt": "x" * 200000}
+                 "assets/lunar/icons/other.png": picture((22, 22)), "assets/lunar/icons/moon-64.png": picture((64, 64)), "assets/lunar/icons/mainmenu/logo.svg": "<svg/>",
+                 "assets/lunar/icons/mainmenu/anniversary/big-red-moon-burst1.png": picture((60, 82)), "assets/lunar/icons/stars/lunar_32x32_pink.png": picture((26, 26)), "stored.txt": "Lunar Client", "empty/": "", "long.txt": "x" * 200000}
         self.jar("in.jar", files)
         shutil.copyfile(self.work / "in.jar", self.work / "python.jar")
         changed = branding.patch(self.work / "python.jar", ROOT / "res")
@@ -97,12 +98,13 @@ class Setup(unittest.TestCase):
 
     def test_a_logo_of_a_new_size_a_signed_and_a_damaged_jar_stop_it(self):
         self.jar("size.jar", {"assets/lunar/logo/new.png": picture((7, 9))})
+        self.jar("moon.jar", {"assets/lunar/icons/new-moon.png": picture((64, 64))})
         self.jar("signed.jar", {"META-INF/VENDOR.RSA": "signature"})
         self.jar("whole.jar", {"com/moonsworth/lunar/A.class": compiled(b"Lunar Client" * 50)})
         damaged = bytearray((self.work / "whole.jar").read_bytes())
         damaged[80] ^= 0xFF
         (self.work / "damaged.jar").write_bytes(damaged)
-        for name, words in (("size.jar", "7x9"), ("signed.jar", "signed"), ("damaged.jar", "amaged")):
+        for name, words in (("size.jar", "7x9"), ("moon.jar", "another logo"), ("signed.jar", "signed"), ("damaged.jar", "amaged")):
             done = self.run_jobs(("brand", name, "out.jar"))
             self.assertEqual(1, done.returncode)
             self.assertIn(words, done.stderr)
@@ -121,7 +123,10 @@ class Setup(unittest.TestCase):
         page = self.work / "ui/index.html"
         page.parent.mkdir()
         page.write_bytes(b'<head>\r\n      <script type="module" crossorigin src="/static/index.js"></script>\r\n</head>')
+        (page.parent / "static").mkdir()
+        (page.parent / "static/index.js").write_bytes('const a="Lunar Client \u2603",isLunarPlus=1'.encode())
         self.assertEqual(0, self.run_jobs(("page", "ui")).returncode)
+        self.assertEqual('const a="ATW Client \u2603",isLunarPlus=1', (page.parent / "static/index.js").read_text("utf-8"))
         self.assertEqual(b'<head>\n      <script src="/atw.js"></script>\n      <script type="module" crossorigin src="/static/index.js"></script>\n</head>', page.read_bytes())
         page.write_text("<head></head>")
         self.assertIn("menu page has changed", self.run_jobs(("page", "ui")).stderr)

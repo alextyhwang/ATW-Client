@@ -2,6 +2,7 @@ package com.atw.rebrand.skin;
 
 import com.atw.rebrand.look.Account;
 import com.atw.rebrand.look.Look;
+import com.atw.rebrand.look.Problem;
 import com.atw.rebrand.look.Profile;
 import com.atw.rebrand.look.ProfileApi;
 import com.atw.rebrand.look.SkinImage;
@@ -15,6 +16,7 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.Session;
+import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
 /**
@@ -28,10 +30,12 @@ final class LookPage {
     private static final int COLUMNS = 5, SKIN_ROWS = 2, CAPE_ROWS = 3;
     private static final float SKIN_HEIGHT = height(SKIN_ROWS), CAPE_HEIGHT = height(CAPE_ROWS);
     private static final long RESULT_NANOS = 5_000_000_000L;
-    private static final float TILE = (WIDTH - (COLUMNS - 1) * GAP) / COLUMNS;
+    private static final float TILE = (WIDTH - (COLUMNS - 1) * GAP) / COLUMNS, REMOVE = 30;
+    private static final boolean MAC = System.getProperty("os.name", "").startsWith("Mac");
     private static final String[] TABS = {"Skins", "Capes"}, ARMS = {"Classic", "Slim"};
     private static final int PANEL = 0xFF1B1B1E, CARD = 0xFF343435, SHOWN = 0xFF4D4D54, QUIET = Surface.QUIET, WHITE = Surface.TEXT;
-    private static final float FRONT = -24, BACK = 152;
+    /** The player's size, for each of its 32 pixels. */
+    private static final float FRONT = -24, BACK = 152, MODEL = 11.8f;
 
     private static final Scroll SKINS = new Scroll(), CAPES = new Scroll();
     private static final Map<Object, DynamicTexture> TEXTURES = new HashMap<>();
@@ -46,6 +50,9 @@ final class LookPage {
     /** The worn cape the list has been opened at. */
     private static boolean placed;
     private static boolean tryingCape, turning, onCapes;
+    /** What the Delete key takes out of the list: the skin under the pointer, else the one being tried on. One for each press. */
+    private static Look.Choice aimed;
+    private static boolean released = true;
     private static SkinImage stock;
     private static java.util.UUID stockOwner;
     private static float yaw = FRONT, target = FRONT, grabbed;
@@ -59,7 +66,9 @@ final class LookPage {
         SKINS.reset();
         CAPES.reset();
         placed = false;
-        undo();
+        aimed = null;
+        wornOnly();
+        Crown.end();
         yaw = target = FRONT;
         for (DynamicTexture texture : TEXTURES.values()) texture.deleteGlTexture();
         TEXTURES.clear();
@@ -71,7 +80,7 @@ final class LookPage {
         else SKINS.wheel(amount, SKIN_HEIGHT + GAP);
     }
 
-    private static void undo() { skin = null; cape = null; tryingCape = false; }
+    private static void wornOnly() { skin = null; cape = null; tryingCape = false; }
 
     private static Look look() {
         if (look != null) return look;
@@ -81,7 +90,7 @@ final class LookPage {
         return look = new Look(api, () -> {
             Session session = Minecraft.getMinecraft().getSession();
             return new Account(session.getPlayerID(), api.isTest() ? "made-up-token-for-the-fake-server" : session.getToken());
-        }, Theme.folder().resolve("skins"), LookInGame::show);
+        }, Theme.folder().getParent(), LookInGame::show);
     }
 
     static void draw() {
@@ -117,17 +126,17 @@ final class LookPage {
         Page.text(name, LEFT + (PREVIEW - (Type.canDraw(name) ? Page.width(name, 21) : 0)) / 2, TOP + 19, 21, WHITE);
 
         float y = BOTTOM - 57, middle = (TOP + 48 + y) / 2;
-        boolean over = Page.area(LEFT, TOP + 48, PREVIEW, y - TOP - 56, button -> { turning = true; grabbed = Page.mouseX; });
-        if (over && !turning) Page.tip("Drag to turn");
+        Page.area(LEFT, TOP + 48, PREVIEW, y - TOP - 56, button -> { turning = true; grabbed = Page.mouseX; });
         turn();
         BufferedImage pictured = shownCape == null ? null : state.capes().get(shownCape);
-        LookModel.draw(skinTexture(shownSkin), slim(shownSkin), pictured == null ? 0 : texture(pictured), Paint.x(LEFT + PREVIEW / 2), Paint.y(middle), 11.8f * Paint.s, yaw, 9);
+        // The crown is around the lower edge of the hair, a little below the top of the head.
+        float crown = middle - 14.5f * MODEL;
+        Crown.behind(LEFT + PREVIEW / 2, crown, MODEL);
+        LookModel.draw(skinTexture(shownSkin), slim(shownSkin), pictured == null ? 0 : texture(pictured), Paint.x(LEFT + PREVIEW / 2), Paint.y(middle), MODEL * Paint.s, yaw, 9);
+        Crown.front(LEFT + PREVIEW / 2, crown, MODEL);
 
-        boolean trying = skin != null || tryingCape;
         boolean armed = shownSkin != null && shownSkin != SkinImage.DEFAULT;
-        Page.segments(ARMS, slim(shownSkin) ? 1 : 0, LEFT + 12, y, 168, 44, 18, armed && !state.busy(), ARMS, chosen -> arms(shownSkin, chosen == 1));
-        button("Turn", LEFT + 188, y, 62, false, true, "look.turn", () -> target = nearest(Math.abs(target - nearest(FRONT)) < 90 ? BACK : FRONT));
-        button("Undo", LEFT + 256, y, 62, false, trying, "look.undo", LookPage::undo);
+        Page.segments(ARMS, slim(shownSkin) ? 1 : 0, LEFT + 12, y, PREVIEW - 24, 44, 18, armed && !state.busy(), ARMS, chosen -> arms(shownSkin, chosen == 1));
     }
 
     private static void turn() {
@@ -170,7 +179,9 @@ final class LookPage {
         List<String> lines = Page.wrap(text, 18, WIDTH - (again ? 170 : 40));
         int count = Math.min(2, lines.size());
         for (int i = 0; i < count; i++) Page.text(lines.get(i), X + 20, top + STATUS / 2 - 11.5f * count + 5 + 23 * i, 18, WHITE);
-        if (again) button("Try again", RIGHT - 126, top + 4, 120, false, look.waiting() == 0, "look.again", look::again);
+        // Another account loads by itself.
+        if (state.problem() == Problem.SIGNED_OUT) button("Sign in", RIGHT - 126, top + 4, 120, true, !LookInGame.signingIn(), "look.again", LookInGame::signIn);
+        else if (again) button("Try again", RIGHT - 126, top + 4, 120, false, look.waiting() == 0, "look.again", look::again);
     }
 
     /** The button at the top right: what is being tried on in this tab comes first, then in the other. */
@@ -189,21 +200,37 @@ final class LookPage {
 
     // ---- Skins ----
 
-    /** A new file first, then the skins worn before, then Minecraft's own. */
+    /** A new file first, then the skins worn before and the included ones. */
     private static void skins(Look look, Look.State state, SkinImage shown) {
-        List<SkinImage> recent = state.recent();
+        List<Look.Choice> list = look.skins();
         boolean idle = !state.busy(), choosing = LookPicker.open();
-        begin(SKINS, recent.size() + 2, SKIN_HEIGHT);
-        tile(SKINS, SKIN_HEIGHT, 0, choosing ? "Choosing..." : "Upload", false, false, idle && !choosing, null, 0, 0, Icon.PLUS, () -> LookPicker.choose(look::openFile));
-        for (int i = 0; i < recent.size(); i++) {
-            SkinImage each = recent.get(i);
-            boolean isWorn = each.same(state.skin());
-            tile(SKINS, SKIN_HEIGHT, i + 1, isWorn ? "Worn" : each.slim ? "Slim" : "Classic", isWorn, each.same(shown), idle, each.front(), 92, 184, null, () -> tryOn(each));
+        SkinImage worn = state.skin() == SkinImage.DEFAULT ? stock() : state.skin(), seen = shown == SkinImage.DEFAULT ? worn : shown;
+        if (!Keyboard.isKeyDown(Keyboard.KEY_DELETE) && !(MAC && Keyboard.isKeyDown(Keyboard.KEY_BACK))) released = true;
+        aimed = null;
+        begin(SKINS, list.size() + 1, SKIN_HEIGHT);
+        tile(SKINS, SKIN_HEIGHT, 0, choosing ? "Choosing..." : "Upload", false, false, idle && !choosing, null, 0, 0, Icon.PLUS, () -> LookPicker.choose(look::openFile), null);
+        for (int i = 0; i < list.size(); i++) {
+            Look.Choice choice = list.get(i);
+            SkinImage each = choice.skin();
+            boolean isWorn = each.same(worn);
+            String name = choice.name() != null ? choice.name() : isWorn ? "Worn" : each.slim ? "Slim" : "Classic";
+            boolean over = tile(SKINS, SKIN_HEIGHT, i + 1, name, isWorn, each.same(seen), idle, each.front(), 92, 184, null, () -> { tryOn(each); if (Crown.WHO.equals(choice.name())) Crown.begin(each.picture); }, () -> remove(choice));
+            if (over || aimed == null && skin != null && each.same(skin)) aimed = choice;
         }
-        boolean stockWorn = state.skin() == SkinImage.DEFAULT;
-        SkinImage own = stock();
-        tile(SKINS, SKIN_HEIGHT, recent.size() + 1, stockWorn ? "Worn" : "Default", stockWorn, shown == SkinImage.DEFAULT, idle && state.profile() != null, own == null ? null : own.front(), 92, 184, Icon.RESET, () -> tryOn(SkinImage.DEFAULT));
         end(SKINS);
+    }
+
+    private static void remove(Look.Choice choice) {
+        if (skin != null && choice.skin().same(skin)) skin = null;
+        look().remove(choice);
+    }
+
+    static boolean key(int code) {
+        if (onCapes || code != Keyboard.KEY_DELETE && !(MAC && code == Keyboard.KEY_BACK)) return false;
+        if (aimed != null && released) remove(aimed);
+        aimed = null;
+        released = false;
+        return true;
     }
 
     private static void tryOn(SkinImage other) { skin = other; read = look.state().done(); target = nearest(FRONT); }
@@ -237,11 +264,11 @@ final class LookPage {
             for (int i = 0; i < capes.size(); i++) if (capes.get(i).worn()) CAPES.reveal((i + 1) / COLUMNS * (CAPE_HEIGHT + GAP), CAPE_HEIGHT + GAP, VIEW + GAP);
         }
         begin(CAPES, capes.size() + 1, CAPE_HEIGHT);
-        tile(CAPES, CAPE_HEIGHT, 0, "No cape", worn == null, shown == null, !state.busy(), null, 0, 0, Icon.X, () -> tryCape(null));
+        tile(CAPES, CAPE_HEIGHT, 0, "No cape", worn == null, shown == null, !state.busy(), null, 0, 0, Icon.X, () -> tryCape(null), null);
         for (int i = 0; i < capes.size(); i++) {
             Profile.Cape each = capes.get(i);
             BufferedImage picture = state.capes().get(each.id());
-            tile(CAPES, CAPE_HEIGHT, i + 1, each.name(), each.worn(), each.id().equals(shown), !state.busy(), picture == null ? null : CAPES_OUTSIDE.computeIfAbsent(picture, SkinImage::outside), 65, 104, null, () -> tryCape(each.id()));
+            tile(CAPES, CAPE_HEIGHT, i + 1, each.name(), each.worn(), each.id().equals(shown), !state.busy(), picture == null ? null : CAPES_OUTSIDE.computeIfAbsent(picture, SkinImage::outside), 65, 104, null, () -> tryCape(each.id()), null);
         }
         end(CAPES);
     }
@@ -260,11 +287,11 @@ final class LookPage {
         scroll.bar(1256, GRID, VIEW);
     }
 
-    /** One skin or cape. The worn one has an outline in the accent color and a check, the one being looked at a lighter card. */
-    private static void tile(Scroll scroll, float height, int index, String label, boolean worn, boolean shown, boolean live, BufferedImage picture, float wide, float tall, Icon icon, Runnable pick) {
+    /** One skin or cape, and whether the pointer is on it. The worn one has an outline in the accent color and a check, the one being looked at a lighter card. */
+    private static boolean tile(Scroll scroll, float height, int index, String label, boolean worn, boolean shown, boolean live, BufferedImage picture, float wide, float tall, Icon icon, Runnable pick, Runnable remove) {
         float x = X + index % COLUMNS * (TILE + GAP), y = GRID + index / COLUMNS * (height + GAP) - scroll.at(), s = Paint.s;
-        if (y >= GRID + VIEW || y + height <= GRID) return;
-        boolean over = Page.area(x, y, TILE, height, button -> { if (live) pick.run(); }) && live;
+        if (y >= GRID + VIEW || y + height <= GRID) return false;
+        boolean inside = Page.area(x, y, TILE, height, button -> { if (live) pick.run(); }), over = inside && live;
         Theme.Accent accent = Theme.accent();
         Page.rect(x, y, TILE, height, shown ? SHOWN : over ? 0xFF3C3C3E : CARD);
         Paint.begin();
@@ -280,15 +307,27 @@ final class LookPage {
             icon.draw(Paint.x(x + TILE / 2 - 17), Paint.y(middle - 17), 34 * s, !live ? Surface.OFF : over ? Surface.LIT : QUIET, true);
             Paint.end();
         }
-        String text = Page.fit(label, 17, TILE - 14);
+        // A long name gets a little smaller before it is cut.
+        float size = 17;
+        while (size > 12 && Page.wide(label, size) > TILE - 14) size--;
+        String text = Page.fit(label, size, TILE - 14);
         if (over && !text.equals(label)) Page.tip(label);
-        Page.text(text, x + (TILE - Page.wide(text, 17)) / 2, y + height - 27, 17, worn ? Surface.LIT : shown || over ? WHITE : QUIET);
-        if (!worn) return;
+        Page.text(text, x + (TILE - Page.wide(text, size)) / 2, y + height - 27 + (17 - size) * 0.375f, size, worn ? Surface.LIT : shown || over ? WHITE : QUIET);
+        if (inside && remove != null) {
+            boolean aim = Page.area(x + TILE - REMOVE - 6, y + 6, REMOVE, REMOVE, button -> remove.run());
+            Page.rect(x + TILE - REMOVE - 6, y + 6, REMOVE, REMOVE, aim ? 0xFFD84747 : 0xFF1B1B1E);
+            Paint.begin();
+            Icon.X.draw(Paint.x(x + TILE - REMOVE + 2), Paint.y(y + 14), 14 * s, aim ? 0xFFFFFFFF : QUIET, false);
+            Paint.end();
+            return true;
+        }
+        if (!worn) return inside;
         // The check sits in the corner of the outline.
         Paint.begin();
         Paint.rect(Paint.x(x + TILE - 28), Paint.y(y), 28 * s, 26 * s, 0xFF000000 | accent.top);
         Icon.CHECK.draw(Paint.x(x + TILE - 21), Paint.y(y + 6), 14 * s, 0xFFFFFFFF, false);
         Paint.end();
+        return inside;
     }
 
     // ---- Shared pieces ----
@@ -309,7 +348,7 @@ final class LookPage {
 
     /** The account's default skin also stands in while the real one is still loading. */
     private static int skinTexture(SkinImage skin) {
-        if (skin != null && skin != SkinImage.DEFAULT) return texture(skin.picture);
+        if (skin != null && skin != SkinImage.DEFAULT) return texture(Crown.now(skin.picture));
         ResourceLocation stock = DefaultPlayerSkin.getDefaultSkin(player());
         Minecraft.getMinecraft().getTextureManager().bindTexture(stock);
         return Minecraft.getMinecraft().getTextureManager().getTexture(stock).getGlTextureId();

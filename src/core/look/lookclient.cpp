@@ -52,7 +52,7 @@ QImage image(const QJsonValue& value) {
 
 LookSkin skin(const QJsonValue& value) {
     const QJsonObject from = value.toObject();
-    return {from["skin"].toString(), from["picture"].toString(), from["slim"].toBool()};
+    return {from["skin"].toString(), from["picture"].toString(), from["slim"].toBool(), from["name"].toString(), from["worn"].toBool()};
 }
 
 QVector<LookSide> sides(const QJsonValue& value) {
@@ -97,7 +97,7 @@ bool LookClient::start() {
     QStringList arguments{QStringLiteral("-Xmx96m"), QStringLiteral("-XX:TieredStopAtLevel=1"), QStringLiteral("-XX:+UseSerialGC"),
                           QStringLiteral("-Djava.awt.headless=true"), QStringLiteral("-cp"), QDir::toNativeSeparators(jars),
                           QStringLiteral("com.atw.rebrand.look.LookService"),
-                          QDir::toNativeSeparators(FS::combinePaths(FS::getPackageRoot(), QStringLiteral("config/skins")))};
+                          QDir::toNativeSeparators(FS::getPackageRoot())};
     if (isTest())
         arguments << qEnvironmentVariable("ATW_LOOK_TEST");
     now = {};
@@ -155,6 +155,10 @@ void LookClient::wear(const LookSkin& skin) {
     send({{"do", "wear"}, {"skin", skin.id}, {"slim", skin.slim}});
 }
 
+void LookClient::remove(const LookSkin& skin) {
+    send({{"do", "remove"}, {"skin", skin.id}, {"slim", skin.slim}});
+}
+
 void LookClient::wearCape(const QString& id) {
     send({{"do", "cape"}, {"cape", id.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(id)}});
 }
@@ -195,8 +199,8 @@ void LookClient::take(const QJsonObject& message) {
         next.worn = skin(message["worn"]);
         next.opened = skin(message["opened"]);
         next.stock = skin(message["stock"]);
-        for (const QJsonValue& each : message["recent"].toArray())
-            next.recent << skin(each);
+        for (const QJsonValue& each : message["skins"].toArray())
+            next.skins << skin(each);
         for (const QJsonValue& each : message["capes"].toArray())
             next.capes << LookCape{each["id"].toString(), each["name"].toString(), each["picture"].toString(), each["worn"].toBool()};
         now = next;

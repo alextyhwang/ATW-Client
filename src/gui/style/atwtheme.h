@@ -110,11 +110,14 @@ QFont font(qreal pixelSize);
 // Application-wide look for atw-config (Fusion + palette + stylesheet).
 void installApplicationTheme(QApplication& app);
 QString applicationStyleSheet();
+// Another accent shows at once in what can be seen, and a moment later in all the rest. Before new things are shown: now.
+void settleAccent();
 
 // Painting primitives used by the custom widgets.
 void paintSurface(QPainter& painter, const QRectF& face, const Surface& surface, qreal edgeHeight);
 void paintInnerGlow(QPainter& painter, const QRectF& rect, const QColor& glow, qreal spread = 4, qreal blur = 3.5);
-void paintThumb(QPainter& painter, const QPointF& topLeft, bool hovered, bool pressed, bool enabled = true);
+// lit runs from 0, gray as the thumb of a switch that is off, to 1, the accent.
+void paintThumb(QPainter& painter, const QPointF& topLeft, bool hovered, bool pressed, bool enabled = true, qreal lit = 1);
 QPainterPath notchedRect(const QRectF& rect, qreal notch);
 // Draws a vector glyph from res/ui into target (scaled to fit, centred).
 void paintGlyph(QPainter& painter, Glyph glyph, const QRectF& target, const QColor& color);

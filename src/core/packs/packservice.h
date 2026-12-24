@@ -6,11 +6,12 @@
 //
 // In   open {game, packs, incompatible, version}   the game folder and the list it uses now; also looks again
 //      find {text}                        search
-//      look {id, key, width, height}      a picture of a pack, or of the packs in use for an empty key
 //      use {key} / remove {name} / move {name, up}
+//      look {path}                        a closer look at one pack
 // Out  icon {icon, png}                   once for each icon, before the first row that shows it
-//      look {id, jpg}                  only for the last one asked for
 //      rows {rows, packs, incompatible, hint, status, busy}
+//      look {path, png, items, blocks, wide}   the larger icon, and pictures of what the pack changes (PackLook)
+//      size {path, text}
 //
 
 #ifndef ATW_PACKSERVICE_H

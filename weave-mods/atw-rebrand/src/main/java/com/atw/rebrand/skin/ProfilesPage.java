@@ -54,6 +54,14 @@ final class ProfilesPage {
         SCROLL.bar(1256, ModsWindow.TOP, ModsWindow.END - ModsWindow.TOP);
     }
 
+    private static void use(Object window, Object profile, Object component) {
+        Map<Object, Object> all = Lunar.get(window, WINDOW_PROFILES);
+        java.io.File before = null, now = Lunar.call(profile, "getFile");
+        for (Object each : all.keySet()) if (Lunar.<Boolean>call(each, "isActive")) before = Lunar.call(each, "getFile");
+        Lunar.call(component, PRESS, -1f, -1f, 0);
+        if (before != null && now != null && Lunar.<Boolean>call(profile, "isActive")) ProfileKeys.switched(before.toPath(), now.toPath());
+    }
+
     private static void row(Object window, Object matrix, Object profile, Object component, int index, float y) {
         if (y > ModsWindow.END || y + 77 < ModsWindow.TOP) return;
         boolean active = Lunar.<Boolean>call(profile, "isActive"), hovered = Page.over(ModsWindow.LEFT, y, ModsWindow.WIDTH, 77);
@@ -62,7 +70,7 @@ final class ProfilesPage {
         Page.text(Page.fit(Lunar.call(profile, "getDisplayName"), 22, 700), 269, Page.top(y + 38.5f, 22), 22, Surface.TEXT);
         float width = active ? 82.2f : 73.9f;
         // Outside the window's own bounds Lunar reads the click as "switch to this profile".
-        Page.small(active ? "Active" : "Apply", 1227 - width, y + 17, width, active, component, button -> { if (!active) Lunar.call(component, PRESS, -1f, -1f, 0); });
+        Page.small(active ? "Active" : "Apply", 1227 - width, y + 17, width, active, component, button -> { if (!active) use(window, profile, component); });
         if (hovered) Page.icon(Icon.GEAR, 1227 - width - 58, y + 17, 43, 20, "Rename, change icon or delete", button ->
                 Lunar.call(component, PRESS, Lunar.x(window) + 100, Lunar.y(window) + 50 + 16 * index, 0));
     }

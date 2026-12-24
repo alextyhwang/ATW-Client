@@ -19,10 +19,11 @@ OVERLAY = MODS / "optimal-zone/src/main"
 SHARED = [LEVELHEAD / "com/atw/levelhead" / n for n in (
     "config/LevelHeadConfig.java", "data/LevelheadProvider.java", "data/LevelTag.java", "data/HttpJsonClient.java", "data/BedwarsPlayerStats.java",
     "data/BedwarsFetchResult.java", "data/BedwarsStatFormatter.java", "data/HypixelBedwarsProvider.java")] + [REBRAND / n for n in (
+    "connect/Attempt.java", "connect/Pulse.java",
     "hook/LunarNames.java", "look/Account.java", "look/Body.java", "look/Look.java", "look/LookException.java", "look/Problem.java", "look/Profile.java", "look/ProfileApi.java",
-    "look/RecentSkins.java", "look/SkinImage.java", "skin/HudMenu.java", "skin/Icon.java", "skin/LauncherLink.java", "skin/LookPage.java", "skin/ModAbout.java", "skin/ModCard.java", "skin/ModSide.java", "skin/PackLink.java", "skin/PacksPage.java", "skin/Page.java", "skin/Pictures.java", "skin/Reveal.java",
-    "skin/Scroll.java", "skin/ShaderEngine.java", "skin/ShaderLink.java", "skin/ShaderPictures.java", "skin/ShaderPreview.java",
-    "skin/Shaders.java", "skin/ShadersPage.java", "skin/ShaderTry.java", "skin/SettingsSide.java", "skin/Surface.java", "skin/Theme.java", "skin/Type.java", "skin/Version.java", "skin/Wordmark.java")] + sorted((OVERLAY / "java/com/atw/optimalzone/map").glob("*.java"))
+    "look/IncludedSkins.java", "look/RecentSkins.java", "look/SkinImage.java", "look/SkinList.java", "skin/Columns.java", "skin/HudMenu.java", "skin/Icon.java", "skin/LauncherLink.java", "skin/LookPage.java", "skin/ModAbout.java", "skin/ModCard.java", "skin/Crown.java", "skin/QuitBox.java", "skin/ProfileKeys.java", "skin/ModSections.java", "skin/ModSide.java", "skin/PackLink.java", "skin/PackLooks.java", "skin/PackSide.java", "skin/PacksPage.java", "skin/Page.java", "skin/Pictures.java", "skin/Reveal.java",
+    "skin/GuiScale.java", "skin/Scroll.java", "skin/ShaderEngine.java", "skin/ShaderLink.java", "skin/ShaderPictures.java", "skin/ShaderPreview.java",
+    "skin/Shaders.java", "skin/ShadersPage.java", "skin/ShaderTry.java", "skin/SettingsSide.java", "skin/Surface.java", "skin/TextBox.java", "skin/TextLine.java", "skin/Theme.java", "skin/Type.java", "skin/Version.java", "skin/Wheel.java", "skin/Wordmark.java")] + sorted((OVERLAY / "java/com/atw/optimalzone/map").glob("*.java"))
 # Needed to compile our copy of Mod Menu's API, but only Mod Menu itself brings it to the game.
 ABSENT = {"UpdateChecker.class"}
 OLD = "com.atw.modern.old."
@@ -32,7 +33,7 @@ RENAMES = {
         "net.minecraft.client.renderer.texture.DynamicTexture", "net.minecraft.client.renderer.GlStateManager", "net.minecraft.client.resources.DefaultPlayerSkin",
         "net.minecraft.client.resources.ResourcePackRepository", "net.minecraft.client.settings.GameSettings", "net.minecraft.client.gui.GuiScreenResourcePacks",
         "net.minecraft.client.gui.GuiButton", "net.minecraft.util.ResourceLocation", "net.minecraft.util.Session", "net.minecraft.client.Minecraft",
-        "org.lwjgl.input.Mouse", "org.lwjgl.input.Keyboard", "org.lwjgl.opengl.Display", "org.lwjgl.Sys")},
+        "org.lwjgl.input.Mouse", "org.lwjgl.input.Keyboard", "org.lwjgl.opengl.Display")},
     'order("open");\n': 'order("open");\n        order.addProperty("version", MainMenu.version());\n',
 }
 
@@ -91,20 +92,22 @@ def look(out):
     with zipfile.ZipFile(out / "ATW-look.jar", "w", zipfile.ZIP_DEFLATED) as jar:
         jar.writestr("fabric.mod.json", json.dumps({"schemaVersion": 1, "id": "atw-look", "version": "0.1.0", "name": "ATW Client look", "environment": "client"}, indent=1))
         jar.write(res / "fonts/Minecraft.ttf", "atw-rebrand/Minecraft.ttf")
-        jar.write(res / "mod-texts.json", "atw-rebrand/mod-texts.json")
+        for name in ("mod-texts.json", "mod-tabs.json"):
+            jar.write(res / name, "atw-rebrand/" + name)
         for path in sorted((res / "menu").glob("*.jpg")):
             jar.write(path, "atw-rebrand/menu/" + path.name)
         for path in sorted((res / "mod-icons").glob("*.png")):
             if path.name != "sheet.png":
                 jar.write(path, "atw-rebrand/icons/" + path.name)
-        jar.writestr("assets/atw/sounds.json", json.dumps({name: {"sounds": ["atw:" + name]} for name in ("click", "ready")}, indent=1))
-        for name in ("click", "ready"):
+        sounds = ("techno", "ready")
+        jar.writestr("assets/atw/sounds.json", json.dumps({name: {"sounds": ["atw:" + name]} for name in sounds}, indent=1))
+        for name in sounds:
             jar.write(res / "sounds" / (name + ".ogg"), f"assets/atw/sounds/{name}.ogg")
 
 
 # The sizes of the logo pictures in Lunar's jars, and of the seasonal ones, which stay empty. The packager stops at a new one.
-LOGOS = [(16, 16), (22, 22), (24, 24), (32, 32), (63, 40), (64, 59), (64, 64), (100, 100), (128, 117), (215, 33), (216, 33), (256, 256), (300, 60), (390, 60), (430, 66), (440, 88)]
-HATS = [(64, 59), (128, 117), (256, 234)]
+LOGOS = [(16, 16), (22, 22), (24, 24), (32, 32), (63, 40), (64, 59), (64, 64), (100, 100), (128, 117), (215, 33), (216, 33), (256, 256), (300, 60), (360, 60), (390, 60), (430, 66), (440, 88), (1280, 360)]
+HATS = [(60, 82), (64, 59), (128, 117), (256, 234)]
 
 
 def brand():
@@ -160,6 +163,7 @@ def build(version, options):
         sources = [(p, p.relative_to(HERE / "src/main/java")) for p in (HERE / "src/main/java").rglob("*.java")]
         if options.test:
             sources += [(p, p.relative_to(HERE / "src/test/java")) for p in (HERE / "src/test/java").rglob("*.java")]
+            sources.append((MODS / "atw-rebrand/src/test/java/com/atw/rebrand/skin/RowCheck.java", Path("com/atw/rebrand/skin/RowCheck.java")))
         for path, relative in sources + [(p, Path("shared") / p.name) for p in SHARED]:
             text = path.read_text("utf-8")
             if path in SHARED:

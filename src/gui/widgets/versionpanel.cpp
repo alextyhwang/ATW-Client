@@ -63,15 +63,6 @@ QPixmap dimmed(const QPixmap& picture) {
     return QPixmap::fromImage(image);
 }
 
-// Arrow onto a tray, of 2 px squares.
-void paintDownload(QPainter& painter, const QPointF& at, const QColor& color) {
-    static const char* const rows[] = {"...##...", "...##...", ".######.", "..####..", "...##...", "#......#", "########"};
-    for (int y = 0; y < 7; ++y)
-        for (int x = 0; x < 8; ++x)
-            if (rows[y][x] == '#')
-                painter.fillRect(QRectF(at.x() + 2 * x, at.y() + 2 * y, 2, 2), color);
-}
-
 void shadowed(QPainter& painter, const QPointF& at, const QString& words, const QColor& color) {
     painter.setPen(QColor(0, 0, 0, 80));
     painter.drawText(at + QPointF(0, 2), words);
@@ -251,7 +242,7 @@ protected:
         shadowed(painter, {left, face.top() + 44}, metrics.elidedText(name, Qt::ElideRight, right - left),
                  isChecked() ? mix(lit, tint(0x284780), 0.15) : QColor(here ? 0xC4C6CE : 0x85858B));
         if (!here)
-            paintDownload(painter, {face.right() - 28, face.top() + 19}, isChecked() ? lit : QColor(0x7A7A80));
+            VersionPanel::paintDownload(painter, {face.right() - 28, face.top() + 19}, isChecked() ? lit : QColor(0x7A7A80));
         else if (look.loading) {
             const QString words = QString::number(int(look.progress * 100)) + QLatin1Char('%');
             shadowed(painter, {face.right() - 10 - metrics.horizontalAdvance(words), face.top() + 24}, words, lit);
@@ -325,7 +316,7 @@ VersionPanel::VersionPanel(VersionStore* store, QWidget* parent) : QFrame(parent
     for (int i = 0; i < groups.size(); ++i) {
         const GameVersions::Group& group = groups[i];
         const bool classic = group.versions.contains(QLatin1String(GameVersions::kClassic));
-        VersionTile* tile = classic ? new VersionTile(QLatin1String(GameVersions::kClassic), QStringLiteral("The original ATW Client, made for PvP"), group.id, this)
+        VersionTile* tile = classic ? new VersionTile(QLatin1String(GameVersions::kClassic), QStringLiteral("Made for PvP"), group.id, this)
                                     : new VersionTile(group.id, GameVersions::updateName(group.id), group.id, this);
         if (classic)
             grid->addWidget(tile, 0, 0, 1, 2);
@@ -389,22 +380,35 @@ void VersionPanel::showScene(VersionTile* tile, const QString& file) {
     tile->setProperty("scene", file);
     if (scenes.contains(file))
         return tile->setScene(scenes[file]);
-    QPointer<VersionPanel> self(this);
     QPointer<VersionTile> target(tile);
-    QThreadPool::globalInstance()->start([self, target, file]() {
+    readScene(file, this, [this, target, file](const QImage& image) {
+        scenes[file] = image;
+        if (target && target->property("scene").toString() == file)
+            target->setScene(image);
+    });
+}
+
+void VersionPanel::readScene(const QString& file, QObject* receiver, std::function<void(const QImage&)> done) {
+    QPointer<QObject> self(receiver);
+    QThreadPool::globalInstance()->start([self, file, done]() {
         QImageReader reader(file);
         const QSize size = reader.size();
         if (size.isValid())
             reader.setScaledSize(size.scaled(1000, 1000, Qt::KeepAspectRatio));      // a JPEG is read much faster this way
         const QImage image = reader.read().convertToFormat(QImage::Format_RGB32);
-        QMetaObject::invokeMethod(QCoreApplication::instance(), [self, target, file, image]() {
-            if (!self)
-                return;
-            self->scenes[file] = image;
-            if (target && target->property("scene").toString() == file)
-                target->setScene(image);
+        QMetaObject::invokeMethod(QCoreApplication::instance(), [self, done, image]() {
+            if (self)
+                done(image);
         });
     });
+}
+
+void VersionPanel::paintDownload(QPainter& painter, const QPointF& at, const QColor& color) {
+    static const char* const rows[] = {"...##...", "...##...", ".######.", "..####..", "...##...", "#......#", "########"};
+    for (int y = 0; y < 7; ++y)
+        for (int x = 0; x < 8; ++x)
+            if (rows[y][x] == '#')
+                painter.fillRect(QRectF(at.x() + 2 * x, at.y() + 2 * y, 2, 2), color);
 }
 
 QString VersionPanel::size(qint64 bytes) {
@@ -503,16 +507,12 @@ void VersionPanel::refresh() {
     const bool classic = current == QLatin1String(GameVersions::kClassic);
     const QString room = size(store->missingBytes(current));
     QString words;
-    if (classic)
-        words = QStringLiteral("Comes with ATW Client");
-    else if (sure && look.ready)
-        words = QStringLiteral("Your worlds and settings stay.");
-    else if (look.ready)
-        words = QStringLiteral("Ready to play");
+    if (look.ready)
+        words = sure && !classic ? QStringLiteral("Your worlds and settings stay.") : QString();
     else if (look.loading)
         words = QStringLiteral("%1 %2").arg(store->progress(current).words, QString::number(int(look.progress * 100)) + QLatin1Char('%'));
     else
-        words = QStringLiteral("LAUNCH downloads it first") + (room.isEmpty() ? QString() : QStringLiteral(" (%1)").arg(room));
+        words = room.isEmpty() ? QStringLiteral("Not downloaded") : room + QStringLiteral(" to download");
     about->setText(words);
     action->setVisible(look.loading || (look.ready && !classic));
     action->setText(look.loading ? QStringLiteral("Cancel") : sure ? QStringLiteral("Really remove") : QStringLiteral("Remove"));

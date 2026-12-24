@@ -36,6 +36,24 @@ public class AtwModTest {
 
     public static final class NotStarted { public static Map<String, Object> describe() { return null; } }
 
+    /** Two mods in one jar, one of them the page behind a card of Lunar's. */
+    public static final class Several {
+        public static List<Map<String, Object>> describe() {
+            return List.of(Map.of("id", "one", "name", "One", "about", ""), Map.of("id", "map", "name", "Map", "about", "", "lunar", "minimap", "credit", "By two.", "settings", List.of(
+                    Map.of("type", "color", "name", "Line", "text", "", "choices", List.of(1, 2), "get", (Supplier<Object>) () -> 2))));
+        }
+    }
+
+    @Test void oneJarCanHoldSeveralMods() throws Exception {
+        List<AtwMod> mods = find(Several.class.getName());
+        assertEquals(List.of("ATW Menu", "Map", "One"), mods.stream().map(mod -> mod.name).toList());
+        AtwMod map = mods.get(1);
+        assertEquals("minimap", map.lunar);
+        assertEquals("By two.", map.credit);
+        assertEquals("", mods.get(2).lunar);
+        assertEquals(List.of(1, 2), map.settings.get(0).colors());
+    }
+
     private List<AtwMod> find(String... classes) throws Exception {
         URL[] places = new URL[classes.length];
         for (int i = 0; i < classes.length; i++) {

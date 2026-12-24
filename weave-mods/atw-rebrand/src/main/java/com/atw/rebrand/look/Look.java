@@ -7,6 +7,8 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
@@ -26,25 +28,28 @@ public final class Look {
     /** What a change did, for the player in the world. cape is null when none is worn. */
     public record Change(boolean skinChanged, SkinImage skin, boolean capeChanged, BufferedImage cape) {}
 
+    /** One skin of the list. Only the included ones have a name. */
+    public record Choice(String name, SkinImage skin) {}
+
     /**
      * One moment of the page. doing is the running job in words, or null; problem and done are how the last
      * one ended. profile is null until it has loaded; skin is null while its picture is missing.
      */
     public record State(String doing, Problem problem, String done, long waitUntil, Profile profile, SkinImage skin,
-                        Map<String, BufferedImage> capes, List<SkinImage> recent, SkinImage opened) {
-        State doing(String now) { return new State(now, null, null, waitUntil, profile, skin, capes, recent, opened); }
+                        Map<String, BufferedImage> capes, List<Choice> skins, SkinImage opened) {
+        State doing(String now) { return new State(now, null, null, waitUntil, profile, skin, capes, skins, opened); }
 
-        State failed(Problem why, long until) { return new State(null, why, null, until, profile, skin, capes, recent, opened); }
+        State failed(Problem why, long until) { return new State(null, why, null, until, profile, skin, capes, skins, opened); }
 
-        State done(String what) { return new State(null, null, what, waitUntil, profile, skin, capes, recent, opened); }
+        State done(String what) { return new State(null, null, what, waitUntil, profile, skin, capes, skins, opened); }
 
-        State with(Profile p, SkinImage s) { return new State(doing, problem, done, waitUntil, p, s, capes, recent, opened); }
+        State with(Profile p, SkinImage s) { return new State(doing, problem, done, waitUntil, p, s, capes, skins, opened); }
 
-        State capes(Map<String, BufferedImage> pictures) { return new State(doing, problem, done, waitUntil, profile, skin, pictures, recent, opened); }
+        State capes(Map<String, BufferedImage> pictures) { return new State(doing, problem, done, waitUntil, profile, skin, pictures, skins, opened); }
 
-        State recent(List<SkinImage> skins) { return new State(doing, problem, done, waitUntil, profile, skin, capes, skins, opened); }
+        State skins(List<Choice> list) { return new State(doing, problem, done, waitUntil, profile, skin, capes, list, opened); }
 
-        State opened(SkinImage file) { return new State(doing, problem, done, waitUntil, profile, skin, capes, recent, file); }
+        State opened(SkinImage file) { return new State(doing, problem, done, waitUntil, profile, skin, capes, skins, file); }
 
         public boolean busy() { return doing != null; }
     }
@@ -54,7 +59,10 @@ public final class Look {
 
     private final ProfileApi api;
     private final Supplier<Account> account;
-    private final RecentSkins recents;
+    private final IncludedSkins included;
+    private final SkinList skins;
+    /** Removed a moment ago; the file is still being written. */
+    private final Set<Choice> leaving = ConcurrentHashMap.newKeySet();
     /** Touched after every change, so the launcher and the game notice each other's. */
     private final Path stamp;
     private final Consumer<Change> changed;
@@ -69,14 +77,28 @@ public final class Look {
     private long loaded, looked, lastChange = Long.MIN_VALUE / 2;
     private volatile long stamped;
 
-    /** account is asked right before each request, so a token is never kept here. changed runs on the worker. */
-    public Look(ProfileApi api, Supplier<Account> account, Path recentFolder, Consumer<Change> changed) { this(api, account, recentFolder, changed, System::currentTimeMillis); }
+    /** root is the package's folder. account is asked right before each request, so a token is never kept here. changed runs on the worker. */
+    public Look(ProfileApi api, Supplier<Account> account, Path root, Consumer<Change> changed) { this(api, account, root, changed, System::currentTimeMillis); }
 
-    Look(ProfileApi api, Supplier<Account> account, Path recentFolder, Consumer<Change> changed, LongSupplier clock) {
-        this.api = api; this.account = account; this.recents = new RecentSkins(recentFolder); this.stamp = recentFolder.resolve("changed"); this.changed = changed; this.clock = clock;
+    Look(ProfileApi api, Supplier<Account> account, Path root, Consumer<Change> changed, LongSupplier clock) {
+        Path folder = root.resolve("config/skins");
+        this.api = api; this.account = account; this.stamp = folder.resolve("changed"); this.changed = changed; this.clock = clock;
+        included = new IncludedSkins(root);
+        skins = new SkinList(folder, included);
     }
 
     public State state() { return state; }
+
+    /** The skins to pick from now. */
+    public List<Choice> skins() {
+        List<Choice> list = state.skins;
+        return leaving.isEmpty() ? list : list.stream().filter(each -> !leaving.contains(each)).toList();
+    }
+
+    boolean removing() { return !leaving.isEmpty(); }
+
+    /** Minecraft's own Steve, or Alex with slim arms, or null. */
+    SkinImage own(boolean slim) { return included.own(slim); }
 
     /** Seconds until the service may be asked again, or 0. */
     public int waiting() { return (int) Math.max(0, (state.waitUntil - clock.getAsLong() + 999) / 1000); }
@@ -102,16 +124,31 @@ public final class Look {
     public synchronized void open() {
         String id = account.get().id;
         boolean same = id.equals(owner);
-        if (same && (state.busy() || state.problem != null || clock.getAsLong() - loaded < FRESH && !changedElsewhere())) return;
+        if (same && state.busy()) return;
+        boolean look = same && clock.getAsLong() - looked >= LOOK_AGAIN;
+        if (look) looked = clock.getAsLong();
+        if (same && (state.problem != null || clock.getAsLong() - loaded < FRESH && !(look && stamp.toFile().lastModified() != stamped))) {
+            if (look && skins.changed()) worker.execute(this::list);
+            return;
+        }
         if (!same) state = EMPTY;
         load(id);
     }
 
-    private boolean changedElsewhere() {
-        long now = clock.getAsLong();
-        if (now - looked < LOOK_AGAIN) return false;
-        looked = now;
-        return stamp.toFile().lastModified() != stamped;
+    /** On the worker. The list needs no answer from Minecraft. */
+    private void list() {
+        List<Choice> now = skins.all();
+        synchronized (this) { state = state.skins(now); }
+    }
+
+    /** Takes a skin out of the list for good. What the account wears stays as it is. */
+    public void remove(Choice choice) {
+        if (!leaving.add(choice)) return;
+        worker.execute(() -> {
+            skins.remove(choice);
+            list();
+            leaving.remove(choice);
+        });
     }
 
     private void stamp() {
@@ -132,15 +169,15 @@ public final class Look {
         stamped = stamp.toFile().lastModified();
         state = state.doing(LOADING);
         run(id, () -> {
-            state = state.recent(recents.all());
+            state = state.skins(skins.all());
             Profile profile = api.profile(signedIn(id));
             SkinImage skin = SkinImage.DEFAULT;
             if (profile.skinUrl() != null) try {
                 skin = SkinImage.read(api.picture(profile.skinUrl())).withArms(profile.slim());
-                recents.remember(skin);
+                skins.seen(skin);
             } catch (LookException | IOException missing) { skin = null; }
             require(id);
-            state = state.with(profile, skin).recent(recents.all());
+            state = state.with(profile, skin).skins(skins.all());
             pictures(profile);
             require(id);
             state = state.done(null);
@@ -181,10 +218,10 @@ public final class Look {
         run(id, () -> {
             Account who = signedIn(id);
             Profile answer = skin.png == null ? api.resetSkin(who) : api.upload(who, skin);
-            boolean kept = recents.remember(skin);
+            boolean kept = skins.chosen(skin);
             stamp();
-            state = state.with(answer == null ? state.profile : answer, skin).recent(recents.all()).opened(null)
-                    .done(kept ? "Skin changed. Other players see it after you rejoin a server." : "Skin changed, but it could not be kept under recent skins.");
+            state = state.with(answer == null ? state.profile : answer, skin).skins(skins.all()).opened(null)
+                    .done(kept ? "Skin changed. Other players see it after you rejoin a server." : "Skin changed, but it could not be kept in the list.");
             changed.accept(new Change(true, skin, false, null));
         });
     }

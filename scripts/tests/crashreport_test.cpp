@@ -199,7 +199,7 @@ static void theReport(const ModJars& jars) {
     marked.shaderMarked = true;
     marked.shader = "BSL";
     c = find(marked, jars);
-    CHECK(c.kind == Kind::Shader && c.sentence == "The shader look BSL probably stopped the game. Shaders are off now." && c.off.isEmpty());
+    CHECK(c.kind == Kind::Shader && c.sentence == "The BSL shaders probably stopped the game. They are off now." && c.off.isEmpty());
     marked.report.replace("net.irisshaders.iris.Iris", "dev.lomka.Main");
     CHECK(nameOf(find(marked, jars), jars) == "lomka");     // another mod was it
 }

@@ -48,8 +48,8 @@ QByteArray node(const QString& key, const QByteArray& value, const QVector<QByte
 QByteArray versionResource() {
     QVector<QByteArray> strings;
     for (const auto& pair : {qMakePair("CompanyName", "ATW Client"), qMakePair("FileDescription", "ATW Client"), qMakePair("ProductName", "ATW Client"),
-                             qMakePair("InternalName", "ATW Client"), qMakePair("OriginalFilename", "ATW Client.exe"), qMakePair("FileVersion", "1.0.0.0"),
-                             qMakePair("ProductVersion", "1.0.0.0"), qMakePair("Comments", "ATW Client game host; bundled OpenJDK 17 launcher")})
+                             qMakePair("InternalName", "ATW Client"), qMakePair("OriginalFilename", "ATW Client.exe"), qMakePair("FileVersion", "1.0.1.0"),
+                             qMakePair("ProductVersion", "1.0.1.0"), qMakePair("Comments", "ATW Client game host; bundled OpenJDK 17 launcher")})
         strings << node(QString::fromLatin1(pair.first), wide(QString::fromLatin1(pair.second)), {}, true);
     QByteArray fixed, language;
     for (const quint32 value : {0xFEEF04BDu, 0x10000u, 0x10000u, 0u, 0x10000u, 0u, 0x3fu, 0u, 0x40004u, 1u, 0u, 0u, 0u})
@@ -127,7 +127,7 @@ const char* const kAbout = R"(<?xml version="1.0" encoding="UTF-8"?>
     <key>CFBundleIconFile</key><string>atw.icns</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-    <key>CFBundleShortVersionString</key><string>1.0.0</string>
+    <key>CFBundleShortVersionString</key><string>1.0.1</string>
     <key>CFBundleVersion</key><string>1</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.games</string>
     <key>LSSupportsGameMode</key><true/>

@@ -1,109 +1,85 @@
 #include "accountsession.h"
 
-#include <QCoreApplication>
-#include <QPointer>
-#include <QThreadPool>
-
-#include "auth/passworddialog.h"
-#include "auth/signindialog.h"
-
 AccountSession::AccountSession(const QString& configuredClientId, QObject* parent)
-    : QObject(parent), configuredClientId(configuredClientId) {}
-
-void AccountSession::start(bool renew) {
-    renewing = renewing || renew;
-    if (loading)
-        return;
-    loading = true;
-    // Turning a password into a key takes a moment on purpose, so not on this thread.
-    QPointer<AccountSession> self(this);
-    QThreadPool::globalInstance()->start([self, password = password]() {
-        Loaded loaded;
-        loaded.password = password;
-        loaded.status = AccountStore::load(loaded.saved, loaded.password);
-        if (loaded.status == AccountStore::LoadStatus::Locked) {
-            loaded.password = AccountStore::rememberedPassword(loaded.saved.localId);
-            if (!loaded.password.isEmpty())
-                loaded.status = AccountStore::load(loaded.saved, loaded.password);
+    : QObject(parent), configuredClientId(configuredClientId), work(new AccountWork(configuredClientId, this)) {
+    connect(work, &AccountWork::done, this, [this](const AccountWork::Answer& news) {
+        busy = !news.last();
+        if (outdated) {
+            if (busy)
+                return;
+            // About the account before. Whoever waits hears of the one there is now.
+            outdated = false;
+            if (waiting.isEmpty())
+                waiting << AccountWork::Order{};
+            return next();
         }
-        QMetaObject::invokeMethod(QCoreApplication::instance(), [self, loaded]() {
-            if (self)
-                self->take(loaded);
-        }, Qt::QueuedConnection);
+        answered = true;
+        answer = news;
+        if (news.opened())
+            secret = news.password;
+        // A typed one that was wrong says nothing about the one that was right before.
+        else if (news.status == Status::Locked)
+            secret.clear();
+        // The next errand may begin in one of these calls.
+        emit changed();
+        if (!busy)
+            next();
     });
 }
 
-void AccountSession::take(const Loaded& loaded) {
-    loading = false;
-    const bool renew = renewing;
-    renewing = false;
-    saved = loaded.saved;
-    switch (loaded.status) {
-    case AccountStore::LoadStatus::Ok:
-        password = loaded.password;
-        if (keepPassword)
-            AccountStore::rememberPassword(saved.localId, password);
-        keepPassword = false;
-        // Only a master password can seal a new token; older files wait for the next launch.
-        if (!AccountStore::isPasswordProtected() || (!renew && AccountStore::tokenIsFresh(saved.account)))
-            return finish(saved.account);
-        return refresh();
-    case AccountStore::LoadStatus::Locked:
-    case AccountStore::LoadStatus::WrongPassword:
-        password.clear();
-        keepPassword = false;
-        emit locked();
+void AccountSession::open(bool renew) {
+    AccountWork::Order order;
+    order.renew = renew;
+    add(order);
+}
+
+void AccountSession::unlock(const QString& password, bool remember) {
+    AccountWork::Order order;
+    order.password = password;
+    order.typed = true;
+    order.remember = remember;
+    add(order);
+}
+
+void AccountSession::protect(const QString& after, bool remember) {
+    AccountWork::Order order;
+    order.protect = true;
+    order.after = after;
+    order.remember = remember;
+    add(order);
+}
+
+void AccountSession::reset(const QString& password) {
+    if (!password.isEmpty())
+        secret = password;
+    answered = false;
+    answer = {};
+    outdated = busy;
+}
+
+bool AccountSession::needsPassword() const {
+    if (!AccountStore::isPasswordProtected() || (answered && answer.opened()))
+        return false;
+    return (answered && (answer.status == Status::Locked || answer.status == Status::WrongPassword)) || (secret.isEmpty() && !AccountStore::remembersPassword());
+}
+
+void AccountSession::add(const AccountWork::Order& order) {
+    // Two that only want to look are one.
+    const bool looks = !order.typed && !order.protect;
+    if (looks && !waiting.isEmpty() && !waiting.last().typed && !waiting.last().protect)
+        waiting.last().renew |= order.renew;
+    else if (!looks || !busy || outdated || order.renew)
+        waiting << order;
+    if (!busy)
+        next();
+}
+
+void AccountSession::next() {
+    if (waiting.isEmpty())
         return;
-    default: {
-        // Packages made from a copied Lunar profile have no file of ours.
-        MinecraftAccount account;
-        if (AccountStore::lunarSession(account))
-            return finish(account);
-        emit signedOut();
-    }
-    }
-}
-
-void AccountSession::refresh() {
-    MsaAuth* auth = new MsaAuth(saved.clientId.isEmpty() ? configuredClientId : saved.clientId, this);
-    connect(auth, &MsaAuth::succeeded, this, [this, auth](const MinecraftAccount& account) {
-        auth->deleteLater();
-        saved.account = account;
-        QString error;
-        if (!AccountStore::save(saved, password, &error))
-            AccountStore::log(QStringLiteral("Refreshed sign-in could not be saved: ") + error);
-        finish(account);
-    });
-    connect(auth, &MsaAuth::failed, this, [this, auth](const QString& message, bool needsSignIn) {
-        auth->deleteLater();
-        AccountStore::log(QStringLiteral("Session refresh for the Skin tab failed: ") + message);
-        if (needsSignIn)
-            emit signedOut();
-        else if (AccountStore::tokenIsFresh(saved.account, 60))
-            finish(saved.account);
-        else
-            emit failed(QStringLiteral("Microsoft's sign-in could not be reached. Check your internet connection."));
-    });
-    auth->refresh(saved.account.refreshToken);
-}
-
-void AccountSession::finish(const MinecraftAccount& account) {
-    emit ready(account.uuid, account.accessToken);
-}
-
-void AccountSession::unlock(QWidget* parent) {
-    PasswordDialog dialog(PasswordDialog::Mode::Unlock, saved.account.name, QString(), false, parent);
-    if (dialog.exec() != QDialog::Accepted) {
-        emit locked();
-        return;
-    }
-    if (dialog.choice() == PasswordDialog::Choice::SignInAgain) {
-        SignInDialog signIn(configuredClientId, false, QString(), parent);
-        signIn.exec();
-        password = signIn.password();
-        return start();
-    }
-    password = dialog.password();
-    keepPassword = dialog.remember();
-    start();
+    AccountWork::Order order = waiting.takeFirst();
+    if (!order.typed)
+        order.password = secret;
+    busy = true;
+    work->start(order);
 }

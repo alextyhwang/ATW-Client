@@ -33,6 +33,10 @@ struct MinecraftAccount {
 class MsaAuth : public QObject {
 Q_OBJECT
 public:
+    // Why it failed, for a page that helps with it.
+    enum class Problem { Other, Offline, Declined, Expired, NoMinecraft, Xbox };
+    Problem problem() const { return why; }
+
     // An empty clientId selects the built-in Minecraft title ID.
     explicit MsaAuth(const QString& clientId, QObject* parent = nullptr);
 
@@ -47,6 +51,8 @@ signals:
     void deviceCode(const QString& userCode, const QUrl& verificationUri);
     void progress(const QString& message);
     void succeeded(const MinecraftAccount& account);
+    // The person is done in the browser; the rest takes a few seconds.
+    void approved();
     // needsSignIn is true when only a fresh interactive sign-in can help.
     void failed(const QString& message, bool needsSignIn);
 
@@ -67,7 +73,7 @@ private:
     void authorizeXsts(const QString& xblToken);
     void loginMinecraft(const QString& userHash, const QString& xstsToken);
     void fetchProfile();
-    void fail(const QString& message, bool needsSignIn = false);
+    void fail(const QString& message, bool needsSignIn = false, Problem problem = Problem::Other);
 
     QNetworkAccessManager* network;
     QTimer* pollTimer;
@@ -77,6 +83,8 @@ private:
     QString clientId;
     QString deviceCodeValue;
     int pollIntervalSeconds = 5;
+    bool patient = false;   // a lost connection only means to ask again
+    Problem why = Problem::Other;
     QDateTime deviceCodeExpiry;
     MinecraftAccount account;
 };

@@ -50,7 +50,7 @@ and runs on Java 17 with Weave 1.4.1.
 | Mod | What it does |
 | --- | --- |
 | [LevelHead](weave-mods/atw-levelhead/README.md) | Shows Hypixel network level, or Bed Wars stars and FKDR during Bed Wars games, above heads and in the tab list |
-| [ATW's Overlay](weave-mods/optimal-zone/README.md) | Client-side visual overlays: closest-hitbox marker, bow and pearl trajectory, minimap, player and invisible-player highlights |
+| [ATW's Overlay](weave-mods/optimal-zone/README.md) | Five mods in one: Lunar's minimap with a 3D map, players and waypoints on it, Player Outlines, Aim Point, Arrow Path and Base Alerts |
 | [RawInput](weave-mods/raw-input/README.md) | Raw mouse input on Windows and Linux; a Weave 1.4.1 reconstruction of koxx12dev's RawInput 1.0.1 |
 | NoHitDelay | Removes the 10-tick delay after a missed click |
 | [Safe Walk](weave-mods/atw-safe-walk/README.md) | Press K to stop walking over ledges. Jump to leave a block. Starts off |
@@ -60,7 +60,7 @@ and runs on Java 17 with Weave 1.4.1.
 
 The minimap turns with each camera frame. The cyan pointer marks your position.
 Arrows show relative player height on both maps. Press **M** to expand,
-**=** or **-** to zoom and **\\** to reset. Use `/atwoverlay mapstyle classic`
+**=** or **-** to zoom and **\\** to reset; **Enter** on the big map frees the pointer for waypoints. Use `/atwoverlay mapstyle classic`
 to switch from the angled map to a flat one, or Map style on the Mods page.
 The newer Minecraft versions show the same map (big map on **B**).
 
@@ -96,6 +96,10 @@ still experimental, and what hasn't shown a gain.
 
 **Windows.** [Download the portable package](https://github.com/alextyhwang/ATW-Client-Portable/releases/latest)
 while signed in to a GitHub account that can see that private repository.
+The first start shows new players around: it brings key binds, options, servers, packs and Lunar profiles over from Minecraft
+and Lunar with one button, signs them in with Microsoft in the browser, and downloads the versions they pick
+([how it works](docs/ONBOARDING.md)).
+
 Extract the ZIP and run `Start ATW.cmd`. The [portable guide](docs/PORTABLE.md)
 covers setup, account storage, packaging and diagnostics.
 

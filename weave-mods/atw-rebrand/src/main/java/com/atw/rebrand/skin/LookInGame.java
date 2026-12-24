@@ -87,4 +87,9 @@ final class LookInGame {
         try { return UUID.fromString(player.replace("-", "").replaceFirst("(\\w{8})(\\w{4})(\\w{4})(\\w{4})(\\w{12})", "$1-$2-$3-$4-$5")); }
         catch (RuntimeException unusual) { return new UUID(0, 0); }
     }
+
+    /** The launcher's sign-in over the game. */
+    static void signIn() { SignIn.begin(); }
+
+    static boolean signingIn() { return SignIn.running(); }
 }

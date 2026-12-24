@@ -18,9 +18,8 @@ import com.atw.rebrand.skin.PauseMenu;
 public final class Menus {
     private static final boolean PLAIN = Boolean.getBoolean("atw.plainMenus");
     private static Screen last, original;
-    private static String home;
-    /** Whether the Lunar page on screen was asked for, and whether a world was left since our menu was last shown. */
-    private static boolean chosen, left;
+    /** Whether a world was left since our menu was last shown. */
+    private static boolean left;
     private static long expected;
     /** Set when our page cannot be used, so that Minecraft's own may open. */
     public static boolean packsFailed;
@@ -33,46 +32,38 @@ public final class Menus {
 
     /** A computer that is still busy starting can take this long to bring up Lunar's page. */
     private static final long PATIENCE = 6_000_000_000L;
-    private static Screen lunarHome;
-    private static int asked, waited;
-    /** Whether a page has just come up, and whether Lunar's pages now are the ones we asked for. */
-    private static boolean opened, edits;
-    private static String route = "";
+    /** What Lunar's web page shows now, and the page on the screen that may show it. */
+    private static String route = "", page = "";
 
-    /**
-     * Opens Lunar's own menu for one of our buttons. In a world its key does that. On the main menu
-     * only a button of Lunar's home page does, so that page comes up for a moment.
-     */
-    public static void openLunar() {
-        lunars = true;
-        com.atw.modern.link.Bridge.middle(false);
-        reach();
-    }
-
-    /** Whether Lunar's editor was opened for its own buttons; else ours are in its middle. */
-    private static boolean lunars;
     /** Ticks until Lunar's editor should be there. */
     private static int coming;
 
-    /** ATW Options: Lunar's editor with our middle, as soon as nothing else is on the screen. */
+    /** ATW Options: Lunar's editor for the HUD with our middle, as soon as nothing else is on the screen. */
     private static Screen editor() {
-        lunars = false;
         coming = 40;
         return null;
     }
 
+    /** The places of things on the screen, for one of our buttons. In a world that is ATW Options; on the main menu there is no HUD to see. */
+    public static void arrange() {
+        if (Mc.mc().level != null) Mc.open(new PauseMenu());
+    }
+
+    public static boolean canArrange() { return Mc.mc().level != null; }
+
     /** Whether the middle of Lunar's editor is ours now. */
-    public static boolean ours() { return Atw.minimap.arranging && !lunars; }
+    public static boolean ours() { return Atw.minimap.arranging; }
+
+    /** Our part of the editor could not be drawn: the menu of our own instead, which has a plain form as well. */
+    public static void editorFailed() {
+        fallen = true;
+        Mc.open(new PauseMenu());
+    }
 
     private static void reach() {
         expected = System.nanoTime();
-        if (Mc.mc().level != null) {
-            Mc.open(null);
-            Mc.press(com.atw.modern.game.Keys.toGame(com.atw.modern.link.LunarMods.menuCode()));
-        } else if (lunarHome != null) {
-            asked = 0;
-            Mc.open(lunarHome);
-        }
+        Mc.open(null);
+        Mc.press(com.atw.modern.game.Keys.toGame(com.atw.modern.link.LunarMods.menuCode()));
     }
 
     /** Set when Lunar's editor did not come. */
@@ -100,7 +91,10 @@ public final class Menus {
         }
         if (screen instanceof PauseMenu && !fallen && Mc.mc().level != null && com.atw.modern.link.Bridge.ready()) return editor();
         fallen = false;
+        if (!PLAIN) seen("");
         if (PLAIN || screen == null || screen instanceof AtwScreen) return screen;
+        if (screen.getClass().getName().startsWith("com.moonsworth.")) return lunars(screen);
+        if (screen instanceof net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen) servers = System.nanoTime();
         if (screen instanceof TitleScreen && Mc.mc().level == null) return new MainMenu();
         if (screen instanceof PackSelectionScreen && !packsFailed) {
             ModsWindow.openPacks(Mc.screen());
@@ -124,62 +118,105 @@ public final class Menus {
         Mc.open(menu);
     }
 
+    // ---- Lunar's own screens
+
+    /**
+     * The pages of Lunar's we use: a new or changed waypoint, and what single mods bring along, such as the recordings of Replay. Every other
+     * page is ours, or has no place here; com.atw.start.Patch cuts those in Lunar's jar as well.
+     */
+    static final java.util.Set<String> USED = java.util.Set.of("/navigator", "/configure_waypoint", "/marker_wheel", "/spirit_leap", "/profit_tracker", "/profile_viewer", "/rewind", "/rewind_effects", "/rewinds_list");
+
+    /** What opens in the place of one of Lunar's screens. It is asked before the screen is there, so not one frame of it is seen. */
+    private static Screen lunars(Screen screen) {
+        String path = path(screen);
+        boolean playing = Mc.mc().level != null;
+        if (path != null && USED.contains(path)) {
+            page = path;
+            // The web page may be there already.
+            if (route.equals(path)) seen(path);
+            return screen;
+        }
+        // Its screens without a web page are the HUD editor and what its mods and servers ask in a world.
+        if (path == null && playing) return screen;
+        if (path == null && !left && Mc.screen() != null && !(Mc.screen() instanceof MainMenu)) return screen;
+        Atw.log("Lunar's screen stays closed: " + (path == null ? screen.getClass().getSimpleName() : path));
+        // Without an account Lunar puts its own sign-in in the place of the server list. Ours is the launcher's window.
+        if (!playing && servers != 0 && System.nanoTime() - servers < 1_000_000_000L) {
+            servers = 0;
+            com.atw.modern.link.Bridge.addAccount();
+        }
+        return playing ? null : new MainMenu();
+    }
+
+    /** When the server list was last asked for. */
+    private static long servers;
+
+    /** Tells the changed screen class in Lunar's jar which page it may draw. None is the rule. */
+    private static void seen(String path) {
+        if (path.isEmpty()) page = "";
+        System.setProperty("atw.page", path);
+    }
+
+    /** The route of a web page, or null for a screen without one. getPath is one of the few names Lunar does not scramble. */
+    private static String path(Screen screen) {
+        Object inside = inside(screen);
+        String[] found = {null};
+        if (inside != null) held(inside, value -> {
+            if (!value.getClass().getName().startsWith("com.moonsworth.")) return false;
+            try {
+                java.lang.reflect.Method method = value.getClass().getMethod("getPath");
+                if (method.getReturnType() != String.class) return false;
+                method.setAccessible(true);
+                String path = (String) method.invoke(value);
+                if (path == null || !path.startsWith("/")) return false;
+                found[0] = path;
+                return true;
+            } catch (ReflectiveOperationException none) {
+                return false;
+            }
+        });
+        return found[0];
+    }
+
     public static void tick() {
         boolean playing = Mc.mc().level != null;
         Screen now = Mc.screen();
-        opened = false;
         if (now != last) {
-            // A Lunar page opened over one of our menus by the player's own key stays.
-            chosen = last instanceof AtwScreen && !left || expecting() || chosen && !left && last != null && page(last) != null;
-            edits = expecting() || edits && now != null && page(now) != null;
-            opened = true;
             // It is here, so closing it again is the player's wish and no reason to ask once more.
             if (now != null && editor(now)) expected = 0;
             last = now;
-            waited = 0;
             Atw.minimap.arranging = !PLAIN && playing && now != null && editor(now);
             Atw.log("screen " + (now == null ? "none" : now.getClass().getName()));
         }
         if (coming > 0 && playing) {
             if (now != null) coming = 0;
-            else if (coming-- == 40) {
-                com.atw.modern.link.Bridge.middle(true);
-                reach();
-            } else if (coming == 0) {
+            else if (coming-- == 40) reach();
+            else if (coming == 0) {
                 fallen = true;
                 Mc.open(new PauseMenu());
             }
         }
-        // Lunar's page takes a moment to listen, so its button is pressed until something opens.
-        if (now != null && now == lunarHome && expecting() && ++asked % 6 == 0) com.atw.modern.link.Bridge.click("gui.components.btnMenu");
         if (playing) left = true;
-        if (PLAIN || now == null || now instanceof AtwScreen) return;
-        // The player's own key opens it with our middle.
-        if (playing && opened && editor(now) && !expecting() && !edits) lunars = false;
-        if (playing) return;
-        // At startup and after leaving a world Lunar opens its main menu without asking.
-        String page = page(now);
-        if (page == null || page.equals(home) && expecting()) return;
-        // Its editor and mods list are the same kind of page as its home; the view tells them apart (/home_wrapped).
-        if (chosen && !(page.equals(home) && route.equals("/home") && ++waited > 6)) return;
-        home = page;
-        lunarHome = now;
-        left = false;
-        Mc.open(new MainMenu());
+        else if (now instanceof AtwScreen) {
+            left = false;
+            System.clearProperty("atw.lunar.starting");
+        }
+        // However it came here: past setScreen, or a page Lunar changed into another one.
+        if (!PLAIN && now != null && !(now instanceof AtwScreen) && now.getClass().getName().startsWith("com.moonsworth.")) {
+            Screen ours = lunars(now);
+            if (ours != now) Mc.open(ours);
+        }
     }
 
     /** Which of its views Lunar's web page shows now. */
     public static void route(String path) {
         route = path;
-        waited = 0;
+        if (path.equals(page)) seen(path);
         Atw.log("menu page at " + path);
     }
 
-    /** Lunar shows all of its pages in one screen class. This is the class of the page inside, or null for other screens. */
-    private static String page(Screen screen) {
-        Object inside = inside(screen);
-        return inside == null ? null : inside.getClass().getName();
-    }
+    /** A page of Lunar's is on its way. It shows nothing until it is there, so these words do. */
+    public static boolean waiting() { return !page.isEmpty() && !page.equals(route); }
 
     private static Object inside(Screen screen) {
         return !screen.getClass().getName().startsWith("com.moonsworth.") ? null : held(screen, value -> value.getClass().getName().startsWith("com.moonsworth."));
@@ -240,21 +277,12 @@ public final class Menus {
             if (loading != null) com.atw.rebrand.skin.Loading.again();
             loading = overlay;
         }
-        com.atw.rebrand.skin.Loading.draw(canvas, done ? 1 : progress);
+        if (!com.atw.rebrand.skin.Loading.draw(canvas, done ? 1 : progress)) Safe.loading(canvas, progress);
         if (done) Atw.guard("Loading done", () -> Mc.endLoading());
     }
 
-    /** Minecraft's click while our interface sounds are on. */
+    /** The sound hook leaves Minecraft and Lunar buttons alone. */
     public static net.minecraft.client.resources.sounds.SoundInstance sound(net.minecraft.client.resources.sounds.SoundInstance sound) {
-        try {
-            //#if MC >= 12111
-            String name = sound.getIdentifier().toString();
-            //#else
-            String name = sound.getLocation().toString();
-            //#endif
-            return name.equals("minecraft:ui.button.click") && com.atw.rebrand.skin.Sounds.ours() ? Mc.sound("click") : sound;
-        } catch (RuntimeException | LinkageError unusual) {
-            return sound;
-        }
+        return sound;
     }
 }

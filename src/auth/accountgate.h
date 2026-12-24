@@ -1,6 +1,6 @@
 //
 // Makes sure atw-launch has a usable Minecraft account before starting the
-// game: unlocks the saved sign-in with the master password, reuses a fresh
+// game: opens the saved sign-in, asks for its master password if it has one, reuses a fresh
 // token or refreshes it silently, or asks the user to sign in.
 //
 
@@ -18,13 +18,17 @@ public:
 
     void start();
     // Whether start() is likely to open a window before the game can run.
-    static bool willAsk();
-    // What opened the saved sign-in; empty before ready() and without a saved one.
+    bool willAsk() const;
+    // The master password, if the launcher's window knows it already.
+    void setPassword(const QString& typed) { password = typed; }
+    // What opened the saved sign-in; empty before ready() and when it needs none.
     QString masterPassword() const { return password; }
 
 signals:
     // A window is about to open; an animation over the screen has to make room.
     void asking();
+    // The session is being renewed and these have to answer now: Microsoft, Xbox Live, Minecraft.
+    void waiting(const QString& forWhom);
     void ready(bool offline);
     void cancelled();
 
@@ -33,16 +37,12 @@ private:
     void refreshSaved();
     void onRefreshFailed(const QString& message, bool needsSignIn);
     void useSaved();
-    void askPassword(const QString& notice);
-    bool upgradeLegacy();
+    void askPassword();
     void askSignIn(const QString& notice);
 
     QString configuredClientId;
     AccountStore::SavedAccount saved;
-    QString password;  // master password, typed now or remembered on this PC
-    bool usingRemembered = false;
-    bool triedRemembered = false;
-    bool keepPassword = false;  // the user typed it and wants it remembered
+    QString password;  // master password: typed now, typed in the window, or remembered on this PC
     MsaAuth* auth = nullptr;
 };
 

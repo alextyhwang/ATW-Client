@@ -36,20 +36,20 @@ public final class GamePages {
     public static List<Setting> general() {
         List<Setting> rows = new ArrayList<>();
         //#if MC >= 11903
-        rows.add(page("page.telemetry", "What Minecraft sends about your game", "Minecraft's page about the data it collects, with all details.",
+        rows.add(page("page.telemetry", "What Minecraft sends about your game", "",
                 () -> new net.minecraft.client.gui.screens.telemetry.TelemetryInfoScreen(Mc.screen(), Mc.mc().options)));
         //#endif
         //#if MC >= 11904
         rows.add(page("page.credits", I18n.get("options.credits_and_attribution").replaceAll("\\.+$", ""), "", () -> new net.minecraft.client.gui.screens.CreditsAndAttributionScreen(Mc.screen())));
         //#endif
-        rows.add(page("page.options", "Minecraft's own options", "The menu Minecraft comes with. Everything in it is also here.", () -> options(Mc.screen())));
+        rows.add(page("page.options", "Minecraft's own options", "", () -> options(Mc.screen())));
         return rows;
     }
 
     public static List<Setting> online() {
         List<Setting> rows = new ArrayList<>();
         //#if MC >= 260200
-        rows.add(page("page.friends", "Friends list", "Minecraft's page for friends: the list, requests and your Xbox settings.", () -> new net.minecraft.client.gui.screens.options.OnlineOptionsScreen(Mc.screen(), Mc.mc().options)));
+        rows.add(page("page.friends", "Friends list", "", () -> new net.minecraft.client.gui.screens.options.OnlineOptionsScreen(Mc.screen(), Mc.mc().options)));
         //#endif
         if (Mc.mc().level != null && !Mc.mc().hasSingleplayerServer())
             rows.add(Setting.button("page.players", "Players on this server", "Open", "Hide or report other players.", GamePages::players));
@@ -71,7 +71,7 @@ public final class GamePages {
 
             @Override public boolean usable() { return Mc.operator() && !Mc.mc().level.getLevelData().isHardcore(); }
 
-            @Override public String text() { return usable() ? "What happens in this world, such as fire, weather and keeping your things." : I18n.get("editGamerule.inGame.disabled.tooltip"); }
+            @Override public String text() { return usable() ? "Such as fire, weather and keeping your things." : I18n.get("editGamerule.inGame.disabled.tooltip"); }
 
             @Override public void press() {
                 Screen back = Mc.screen();
@@ -81,7 +81,7 @@ public final class GamePages {
     }
 
     static Setting worldOptions() {
-        return page("page.world", "Chat and other limits", "Minecraft's page for this world, which also says what your account may do.",
+        return page("page.world", "Chat and other limits", "What your account may do in this world.",
                 //#if MC >= 260300
                 () -> new net.minecraft.client.gui.screens.WorldOptionsScreen(Mc.screen(), Mc.mc().level));
                 //#else

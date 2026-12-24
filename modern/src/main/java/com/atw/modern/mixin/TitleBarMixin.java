@@ -11,6 +11,6 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 public class TitleBarMixin {
     @ModifyVariable(method = "setTitle", at = @At("HEAD"), argsOnly = true)
     private String atw$name(String title) {
-        return Version.NAME;
+        return Version.TITLE;
     }
 }

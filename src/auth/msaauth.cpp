@@ -20,6 +20,16 @@ const QString liveScope = QStringLiteral("service::user.auth.xboxlive.com::MBI_S
 const QString azureScope = QStringLiteral("XboxLive.signin offline_access");
 const int requestTimeoutMs = 20000;
 
+// A made-up Microsoft on this computer, only in builds for tests: every address goes there, with its host first in the path.
+QUrl at(const QUrl& url) {
+#ifdef ATW_TESTING
+    const QString server = qEnvironmentVariable("ATW_SIGNIN_TEST");
+    if (server.startsWith(QLatin1String("http://127.0.0.1:")))
+        return QUrl(server + '/' + url.host() + url.path());
+#endif
+    return url;
+}
+
 QString describeOAuthError(const QString& prefix, const QJsonObject& body) {
     QString detail = body["error_description"].toString();
     if (detail.isEmpty())
@@ -120,16 +130,24 @@ void MsaAuth::startDeviceLogin() {
 
 void MsaAuth::pollToken() {
     if (QDateTime::currentDateTimeUtc() >= deviceCodeExpiry)
-        return fail(QStringLiteral("The sign-in code expired. Click Try again for a new code."));
+        return fail(QStringLiteral("The sign-in code expired. Click Try again for a new code."), false, Problem::Expired);
 
     QUrlQuery form;
     form.addQueryItem(QStringLiteral("client_id"), clientId);
     form.addQueryItem(QStringLiteral("grant_type"), QStringLiteral("urn:ietf:params:oauth:grant-type:device_code"));
     form.addQueryItem(QStringLiteral("device_code"), deviceCodeValue);
 
+    patient = true;
     postForm(oauthUrl(false), form, [this](int status, const QJsonObject& body) {
-        if (status == 200)
+        if (status == 200) {
+            emit approved();
             return onMicrosoftTokens(body, false);
+        }
+        // Microsoft has a bad moment; the code is still good.
+        if (status >= 500) {
+            pollTimer->start(pollIntervalSeconds * 1000);
+            return;
+        }
 
         const QString error = body["error"].toString();
         if (error == QLatin1String("authorization_pending")) {
@@ -138,9 +156,9 @@ void MsaAuth::pollToken() {
             pollIntervalSeconds += 5;
             pollTimer->start(pollIntervalSeconds * 1000);
         } else if (error == QLatin1String("expired_token") || error == QLatin1String("code_expired")) {
-            fail(QStringLiteral("The sign-in code expired. Click Try again for a new code."));
+            fail(QStringLiteral("The sign-in code expired. Click Try again for a new code."), false, Problem::Expired);
         } else if (error == QLatin1String("authorization_declined") || error == QLatin1String("access_denied")) {
-            fail(QStringLiteral("Sign-in was declined in the browser."));
+            fail(QStringLiteral("Sign-in was declined in the browser."), false, Problem::Declined);
         } else {
             fail(describeOAuthError(QStringLiteral("Microsoft sign-in failed"), body));
         }
@@ -217,7 +235,7 @@ void MsaAuth::authorizeXsts(const QString& xblToken) {
     postJson(QUrl(QStringLiteral("https://xsts.auth.xboxlive.com/xsts/authorize")), request,
              [this](int status, const QJsonObject& body) {
         if (status == 401)
-            return fail(describeXstsError(qint64(body["XErr"].toDouble())), true);
+            return fail(describeXstsError(qint64(body["XErr"].toDouble())), true, Problem::Xbox);
         const QString token = body["Token"].toString();
         const QString userHash = body["DisplayClaims"].toObject()["xui"].toArray()
             .at(0).toObject()["uhs"].toString();
@@ -251,7 +269,7 @@ void MsaAuth::loginMinecraft(const QString& userHash, const QString& xstsToken) 
 }
 
 void MsaAuth::fetchProfile() {
-    QNetworkRequest request(QUrl(QStringLiteral("https://api.minecraftservices.com/minecraft/profile")));
+    QNetworkRequest request(at(QUrl(QStringLiteral("https://api.minecraftservices.com/minecraft/profile"))));
     request.setTransferTimeout(requestTimeoutMs);
     request.setRawHeader("Accept", "application/json");
     request.setRawHeader("Authorization", "Bearer " + account.accessToken.toUtf8());
@@ -260,7 +278,7 @@ void MsaAuth::fetchProfile() {
         if (status == 404) {
             return fail(QStringLiteral("This Microsoft account does not own Minecraft: Java Edition, "
                                        "or has not chosen a Java profile name yet. Set it up at minecraft.net, "
-                                       "then sign in again."), true);
+                                       "then sign in again."), true, Problem::NoMinecraft);
         }
         account.uuid = body["id"].toString();
         account.name = body["name"].toString();
@@ -272,7 +290,7 @@ void MsaAuth::fetchProfile() {
 }
 
 void MsaAuth::postForm(const QUrl& url, const QUrlQuery& form, Handler handler) {
-    QNetworkRequest request(url);
+    QNetworkRequest request(at(url));
     request.setTransferTimeout(requestTimeoutMs);
     request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/x-www-form-urlencoded"));
     request.setRawHeader("Accept", "application/json");
@@ -287,7 +305,7 @@ void MsaAuth::postForm(const QUrl& url, const QUrlQuery& form, Handler handler) 
 }
 
 void MsaAuth::postJson(const QUrl& url, const QJsonObject& body, Handler handler) {
-    QNetworkRequest request(url);
+    QNetworkRequest request(at(url));
     request.setTransferTimeout(requestTimeoutMs);
     request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
     request.setRawHeader("Accept", "application/json");
@@ -297,19 +315,26 @@ void MsaAuth::postJson(const QUrl& url, const QJsonObject& body, Handler handler
 void MsaAuth::send(QNetworkReply* reply, Handler handler) {
     activeReply = reply;
     const quint64 requestGeneration = generation;
-    connect(reply, &QNetworkReply::finished, this, [this, reply, handler, requestGeneration]() {
+    const bool again = patient;
+    patient = false;
+    connect(reply, &QNetworkReply::finished, this, [this, reply, handler, requestGeneration, again]() {
         reply->deleteLater();
         if (requestGeneration != generation)
             return; // cancelled
         activeReply = nullptr;
 
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (status == 0 && again) {
+            // The person is in the browser, perhaps on another computer. The code runs out by itself.
+            pollTimer->start(pollIntervalSeconds * 1000);
+            return;
+        }
         if (status == 0) {
             const QString reason = reply->error() == QNetworkReply::OperationCanceledError
                 ? QStringLiteral("the request timed out")
                 : reply->errorString();
             return fail(QStringLiteral("Could not reach %1 (%2). Check your internet connection.")
-                            .arg(reply->url().host(), reason));
+                            .arg(reply->url().host(), reason), false, Problem::Offline);
         }
         handler(status, QJsonDocument::fromJson(reply->readAll()).object());
     });
@@ -323,8 +348,9 @@ void MsaAuth::cancel() {
     activeReply = nullptr;
 }
 
-void MsaAuth::fail(const QString& message, bool needsSignIn) {
+void MsaAuth::fail(const QString& message, bool needsSignIn, Problem problem) {
     cancel();
+    why = problem;
     account = {};
     emit failed(message, needsSignIn);
 }

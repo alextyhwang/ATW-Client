@@ -83,8 +83,21 @@ GamePage::GamePage(Config& config, QWidget *parent) : ConfigurationPage(config, 
     minecraftPathChooser = new FileChooser(QFileDialog::Directory);
     minecraftPathChooser->setPlaceholderText(QStringLiteral("Default Minecraft folder"));
     minecraftPathChooser->setAccessibleLabel(QStringLiteral("Minecraft Path"));
-    QVBoxLayout* minecraftContainer =
-        WidgetUtils::fieldGroup(WidgetUtils::fieldLabel(QStringLiteral("Minecraft Path")), minecraftPathChooser);
+    // Beside the label, so the page still fits without scrolling.
+    QPushButton* import = new QPushButton(QStringLiteral("Import from Minecraft or Lunar"));
+    import->setObjectName(QStringLiteral("quiet"));
+    import->setToolTip(QStringLiteral("Options, key binds, servers, packs, Lunar profiles and worlds"));
+    import->setCursor(Qt::PointingHandCursor);
+    connect(import, &QAbstractButton::clicked, this, &GamePage::importRequested);
+    QHBoxLayout* minecraftLabel = new QHBoxLayout();
+    minecraftLabel->setSpacing(0);
+    minecraftLabel->addWidget(WidgetUtils::fieldLabel(QStringLiteral("Minecraft Path")));
+    minecraftLabel->addStretch();
+    minecraftLabel->addWidget(import, 0, Qt::AlignTop);
+    QVBoxLayout* minecraftContainer = new QVBoxLayout();
+    minecraftContainer->setSpacing(0);
+    minecraftContainer->addLayout(minecraftLabel);
+    minecraftContainer->addWidget(minecraftPathChooser);
 
 #ifdef ATW_TEST_PORTABLE
     javaProfile = new QComboBox();
@@ -123,10 +136,10 @@ GamePage::GamePage(Config& config, QWidget *parent) : ConfigurationPage(config, 
 
     QHBoxLayout* toggleLayout = new QHBoxLayout();
     toggleLayout->setSpacing(0);
-    toggleLayout->addWidget(WidgetUtils::rowLabel(QStringLiteral("Launcher Open after Launch"), Metrics::ToggleHeight));
+    toggleLayout->addWidget(WidgetUtils::rowLabel(QStringLiteral("Hide Launcher While Playing"), Metrics::ToggleHeight));
     closeOnLaunch = new PixelToggle();
-    closeOnLaunch->setAccessibleName(QStringLiteral("Launcher Open after Launch"));
-    closeOnLaunch->setChecked(!config.closeOnLaunch); // Note: we should probably map this properly
+    closeOnLaunch->setAccessibleName(QStringLiteral("Hide Launcher While Playing"));
+    closeOnLaunch->setChecked(config.closeOnLaunch);
     toggleLayout->addStretch();
     toggleLayout->addWidget(closeOnLaunch, 0, Qt::AlignVCenter);
 
@@ -157,6 +170,35 @@ GamePage::GamePage(Config& config, QWidget *parent) : ConfigurationPage(config, 
             UiSounds::play(UiSounds::Cue::On);
     });
 
+    // The system protects the sign-in. A master password is for players who want one, or share their Windows account.
+    QHBoxLayout* passwordLayout = new QHBoxLayout();
+    passwordLayout->setSpacing(0);
+    passwordLayout->addWidget(WidgetUtils::rowLabel(QStringLiteral("Master Password"), Metrics::ToggleHeight));
+    masterPassword = new PixelToggle();
+    masterPassword->setAccessibleName(QStringLiteral("Master Password"));
+    protection = WidgetUtils::fieldValue();
+    changePassword = new QPushButton(QStringLiteral("Change"));
+    changePassword->setObjectName(QStringLiteral("quiet"));
+    changePassword->setAccessibleName(QStringLiteral("Change the master password"));
+    changePassword->setCursor(Qt::PointingHandCursor);
+    // The row stays as high as the other switches; the page has no height to spare.
+    protection->setFixedHeight(Metrics::ToggleHeight);
+    changePassword->setFixedHeight(Metrics::ToggleHeight);
+    passwordLayout->addStretch();
+    passwordLayout->addWidget(protection, 0, Qt::AlignVCenter);
+    passwordLayout->addSpacing(12);
+    passwordLayout->addWidget(changePassword, 0, Qt::AlignVCenter);
+    passwordLayout->addSpacing(12);
+    passwordLayout->addWidget(masterPassword, 0, Qt::AlignVCenter);
+    // The switch shows what is, once the question was answered.
+    auto ask = [this](bool wanted) {
+        masterPassword->setEnabled(false);
+        changePassword->setEnabled(false);
+        wanted ? emit passwordRequested() : emit passwordDropped();
+    };
+    connect(masterPassword, &QAbstractButton::clicked, this, ask);
+    connect(changePassword, &QAbstractButton::clicked, this, [ask]() { ask(true); });
+
     mainLayout->addLayout(memorySliderContainer);
     mainLayout->addLayout(minecraftContainer);
     mainLayout->addLayout(jreContainer);
@@ -169,6 +211,7 @@ GamePage::GamePage(Config& config, QWidget *parent) : ConfigurationPage(config, 
     mainLayout->addLayout(accentLayout);
     mainLayout->addLayout(soundLayout);
     mainLayout->addLayout(toggleLayout);
+    mainLayout->addLayout(passwordLayout);
 
     setLayout(mainLayout);
 }
@@ -180,6 +223,15 @@ void GamePage::showVersion() {
         field->setEnabled(classic);
         field->setToolTip(classic ? QString() : QStringLiteral("Used by Minecraft 1.8.9 only"));
     }
+}
+
+void GamePage::showProtection(bool signedIn, bool password) {
+    masterPassword->setEnabled(signedIn);
+    masterPassword->setChecked(password);
+    protection->setText(!signedIn ? QStringLiteral("Sign in first") : password ? QStringLiteral("Opens on any computer") : QStringLiteral("Opens only here"));
+    changePassword->setVisible(signedIn && password);
+    changePassword->setEnabled(true);
+    masterPassword->setToolTip(!signedIn || password ? QString() : QStringLiteral("With a password your sign-in opens on any computer"));
 }
 
 QString GamePage::title() {
@@ -210,7 +262,7 @@ void GamePage::apply() {
     config.useLargePages = useLargePages->isChecked();
     config.showGpuReminder = showGpuReminder->isChecked();
 #endif
-    config.closeOnLaunch = !closeOnLaunch->isChecked();
+    config.closeOnLaunch = closeOnLaunch->isChecked();
 }
 
 void GamePage::load() {
@@ -225,7 +277,7 @@ void GamePage::load() {
     useLargePages->setChecked(config.useLargePages);
     showGpuReminder->setChecked(config.showGpuReminder);
 #endif
-    closeOnLaunch->setChecked(!config.closeOnLaunch);
+    closeOnLaunch->setChecked(config.closeOnLaunch);
 }
 
 QString GamePage::memoryText() const {

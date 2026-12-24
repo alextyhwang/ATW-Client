@@ -4,6 +4,10 @@
 
 #include "offlinelauncher.h"
 
+#ifndef Q_OS_WIN
+#include <sys/resource.h>
+#endif
+
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QProcess>
@@ -31,6 +35,7 @@
 #include "core/mods/weavemods.h"
 #include "core/look/scenes.h"
 #include "core/mods/modtexts.h"
+#include "core/onboard/sharedprofiles.h"
 #include "core/packs/packselection.h"
 #include "core/shaders/shaderfiles.h"
 #include "core/versions/gameversions.h"
@@ -253,6 +258,11 @@ void OfflineLauncher::scheduleRenderCore() {
 // (for example 2560x1440 copied from the owner's monitor) opens maximized or
 // with its edges off-screen on smaller displays, so it cannot be resized.
 // Shrink it to fit inside the work area, keeping the aspect ratio.
+// As skin/Version.java writes it.
+static QString gameTitle(const QString& version) {
+    return QStringLiteral("ATW Client %1 - Minecraft %2").arg(BuildConfig::VERSION, version);
+}
+
 static QSize fitGameWindow(int width, int height) {
     width = qMax(width, 320);
     height = qMax(height, 240);
@@ -577,9 +587,28 @@ void OfflineLauncher::endProcess() {
     emit processFinished();
 }
 
+void OfflineLauncher::behind(const QString& logs) {
+    process->setProcessChannelMode(QProcess::MergedChannels);
+    // The second attempt leaves what the first one wrote: it says where its threads stood.
+    process->setStandardOutputFile(FS::combinePaths(logs, QStringLiteral("prepare.log")), preparesAlone ? QIODevice::Append : QIODevice::Truncate);
+    process->setStandardInputFile(QProcess::nullDevice());
+#ifdef Q_OS_WIN
+    process->setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments* arguments) { arguments->flags |= CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS; });
+#else
+    process->setChildProcessModifier([]() { setsid(); setpriority(PRIO_PROCESS, 0, 10); });
+#endif
+}
+
 void OfflineLauncher::onProcessFinished(int exitCode, QProcess::ExitStatus status) {
     lastExitCode = status == QProcess::NormalExit ? exitCode : -1;
     lastCode = quint32(exitCode);
+    if (!preparing.isEmpty()) {
+        launchedPid = 0;
+        process->deleteLater();
+        process = nullptr;
+        emit processFinished();
+        return;
+    }
     QString logsDir = FS::getLunarLogsPath();
     QDir().mkpath(logsDir);
     QFile logFile(FS::combinePaths(logsDir, QStringLiteral("main.log")));
@@ -625,7 +654,10 @@ bool OfflineLauncher::launch() {
         emit error("Game is already running.");
         return false;
     }
-    if (!GameVersions::find(config.gameVersion).classic()) {
+    const bool classicGame = GameVersions::find(config.gameVersion).classic();
+    SharedProfiles::offer(FS::combinePaths(FS::getPackageRoot(), QStringLiteral("branding/profiles")),
+                          FS::combinePaths(classicGame ? FS::getLunarDirectory() : GameVersions::lunarDirectory(), QStringLiteral("settings/game")), classicGame);
+    if (!classicGame) {
         Account account;
         if (!offlineMode)
             loadActiveAccount(account.accessToken, account.username, account.uuid, account.userProperties);
@@ -763,6 +795,8 @@ bool OfflineLauncher::launch() {
          "-Djava.library.path=" + nativesFile,
          "-cp", classPath.join(QDir::listSeparator())
     };
+    if (!preparing.isEmpty())
+        args = QStringList{"-Datw.prepare=" + preparing} + (preparesAlone ? QStringList{"-Datw.prepare.threads=1"} : QStringList()) + args;
 
     // Preserve agent order. The verified extraction already exists, so the
     // legacy agent's exists-only extractor does not write unvalidated files.
@@ -858,7 +892,7 @@ bool OfflineLauncher::launch() {
         args << "-Datw.scene=" + scene;
     if (!Scenes::shaders().isEmpty())
         args << "-Datw.shaders=" + Scenes::shaders();
-    args << "-Datw.version=" + BuildConfig::VERSION;
+    args << "-Datw.version=" + BuildConfig::VERSION << "-Datw.minecraft=" + config.gameVersion;
     if (!ModTexts::pictures().isEmpty())
         args << "-Datw.mods=" + ModTexts::pictures();
     if (!showFolder.isEmpty())
@@ -892,14 +926,16 @@ bool OfflineLauncher::launch() {
     }
 
     QString gameDir = config.useCustomMinecraftDir ? config.customMinecraftDir : FS::getMinecraftDirectory();
-    PackSelection::applyDefault(gameDir);
-    // The game died with a shader pack last time: this start goes without one.
-    const QString stopped = ShaderFiles(config.gameVersion, gameDir).beforeStart();
-    if (!stopped.isEmpty())
-        appendLauncherLog(stopped);
-    sanitizeMinecraftOptions(gameDir, config.maxFps);
+    if (preparing.isEmpty()) {      // otherwise the player's options may still be on their way
+        PackSelection::applyDefault(gameDir);
+        // The game died with a shader pack last time: this start goes without one.
+        const QString stopped = ShaderFiles(config.gameVersion, gameDir).beforeStart();
+        if (!stopped.isEmpty())
+            appendLauncherLog(stopped);
+        sanitizeMinecraftOptions(gameDir, config.maxFps);
+    }
 
-    const QSize gameWindow = gameWindowSize(config);
+    const QSize gameWindow = preparing.isEmpty() ? gameWindowSize(config) : QSize(854, 480);
     QStringList genesisArgs{
             "com.moonsworth.lunar.genesis.Genesis",
             "--version", Utils::getGameVersion(config.gameVersion),
@@ -984,6 +1020,8 @@ bool OfflineLauncher::launch() {
 #else
     process->setChildProcessModifier([]() { setsid(); });
 #endif
+    if (!preparing.isEmpty())
+        behind(logsDir);
 
     process->start();
     if (!process->waitForStarted(5000)) {
@@ -994,6 +1032,10 @@ bool OfflineLauncher::launch() {
     }
 
     launchedPid = process->processId();
+    if (!preparing.isEmpty()) {
+        emit processStarted();
+        return true;
+    }
     // Logged after start: starting the game truncates main.log.
     for (const QString& change : modChanges)
         appendLauncherLog(QStringLiteral("[Mods] ") + change);
@@ -1233,7 +1275,7 @@ void OfflineLauncher::scheduleMinecraftWindowIcon(qint64 pid) {
 
     auto context = std::make_shared<MinecraftWindowBrandingContext>();
     context->pid = static_cast<DWORD>(pid);
-    context->title = QStringLiteral("ATW Client %1").arg(BuildConfig::VERSION).toStdWString();
+    context->title = gameTitle(config.gameVersion).toStdWString();
     context->loadIcons(AccentSetting::current());
 
     applyMinecraftWindowBranding(context);
@@ -1259,7 +1301,7 @@ void OfflineLauncher::scheduleMinecraftWindowIcon(qint64 pid) {
     struct Shown { quintptr window = 0; QString accent; };
     auto* timer = new QTimer(process);      // ends with the game
     timer->setInterval(1000);
-    connect(timer, &QTimer::timeout, timer, [pid, title = QStringLiteral("ATW Client %1").arg(BuildConfig::VERSION), shown = Shown()]() mutable {
+    connect(timer, &QTimer::timeout, timer, [pid, title = gameTitle(config.gameVersion), shown = Shown()]() mutable {
         const quintptr window = GameWindow::find(pid);
         if (!window)
             return;

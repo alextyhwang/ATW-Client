@@ -72,8 +72,8 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 # ---------------------------- Get current version and tag --------------------------------
 # The version of ATW Client: the launcher shows it and hands it to the game (-Datw.version). Java falls back to the number in
 # skin/Version.java and modern/start/com/atw/start/Patch.java; test_version_package.py checks that all are the same.
-set(LCQT_VERSION 1.0.0)
-set(LCQT_VERSION_TAG v1.0.0)
+set(LCQT_VERSION 1.0.2)
+set(LCQT_VERSION_TAG v1.0.2)
 
 # Version is set above; git tags can override if desired
 if(Git_FOUND)
@@ -160,6 +160,8 @@ set(ATW_CORE_SOURCES
         src/launch/launcher.h
         src/launch/launcher.cpp
         src/launch/classarchive.cpp
+        src/launch/preparation.cpp
+        src/launch/preparation.h
         src/launch/classarchive.h
         src/launch/speedmods.cpp
         src/launch/speedmods.h
@@ -175,6 +177,8 @@ set(ATW_CORE_SOURCES
         src/launch/launchshow.h
         src/launch/film.cpp
         src/launch/film.h
+        src/launch/startwords.cpp
+        src/launch/startwords.h
         src/util/uisounds.cpp
         src/util/uisounds.h
         src/config/config.cpp
@@ -200,6 +204,8 @@ set(ATW_CORE_SOURCES
         src/util/jarentry.h
         src/core/packs/packversion.cpp
         src/core/packs/packversion.h
+        src/core/packs/packkind.cpp
+        src/core/packs/packkind.h
         src/core/packs/packreader.cpp
         src/core/packs/packreader.h
         src/core/packs/packscanner.cpp
@@ -208,12 +214,26 @@ set(ATW_CORE_SOURCES
         src/core/packs/packselection.h
         src/core/packs/packbook.cpp
         src/core/packs/packbook.h
+        src/core/packs/packservice.cpp
+        src/core/packs/packservice.h
+        src/core/onboard/foundgames.cpp
+        src/core/onboard/foundgames.h
+        src/core/onboard/gameoptions.cpp
+        src/core/onboard/gameoptions.h
+        src/core/onboard/sharedprofiles.cpp
+        src/core/onboard/sharedprofiles.h
+        src/core/onboard/nbt.cpp
+        src/core/onboard/nbt.h
         src/core/look/lookclient.cpp
         src/core/look/lookclient.h
         src/core/look/facestore.cpp
         src/core/look/facestore.h
         src/auth/msaauth.cpp
         src/auth/msaauth.h
+        src/auth/accountwork.cpp
+        src/auth/accountwork.h
+        src/auth/passwordpipe.cpp
+        src/auth/passwordpipe.h
         src/auth/accountstore.cpp
         src/auth/accountstore.h
 )
@@ -236,6 +256,16 @@ set(ATW_AUTH_UI_SOURCES
         src/gui/widgets/windowframe.h
         src/gui/widgets/hover.cpp
         src/gui/widgets/hover.h
+        src/gui/widgets/smoothscroll.cpp
+        src/gui/widgets/smoothscroll.h
+        src/gui/widgets/passage.cpp
+        src/gui/widgets/passage.h
+        src/gui/style/motion.cpp
+        src/gui/style/motion.h
+        src/auth/signinpanel.cpp
+        src/auth/signinpanel.h
+        src/gui/widgets/setupheader.cpp
+        src/gui/widgets/setupheader.h
         src/gui/widgets/setupdialog.cpp
         src/gui/widgets/setupdialog.h
         src/gui/style/atwtheme.cpp
@@ -252,13 +282,13 @@ set(ATW_WIDGET_UI_SOURCES
         src/gui/pages/gamepage.cpp
         src/gui/pages/gamepage.h
         src/gui/pages/configurationpage.h
-        src/gui/pages/agentspage.cpp
-        src/gui/pages/agentspage.h
         src/gui/pages/modspage.cpp
         src/gui/pages/modspage.h
         src/gui/pages/packspage.cpp
         src/gui/pages/packspage.h
         src/gui/pages/packlist.cpp
+        src/gui/pages/packpreview.cpp
+        src/gui/pages/packpreview.h
         src/gui/pages/packlist.h
         src/gui/pages/skinpage.cpp
         src/gui/pages/skinpage.h
@@ -283,24 +313,24 @@ set(ATW_WIDGET_UI_SOURCES
         src/gui/widgets/widgetutils.cpp
         src/gui/widgets/widgetutils.h
         src/buildconfig.h
-        src/gui/agents/agentsmodel.cpp
-        src/gui/agents/agentsmodel.h
-        src/gui/agents/agentsview.cpp
-        src/gui/agents/agentsview.h
-        src/gui/mods/modsmodel.cpp
-        src/gui/mods/modsmodel.h
-        src/gui/mods/gamemodsmodel.cpp
+        src/gui/mods/modlist.cpp
         src/gui/mods/modabout.cpp
         src/gui/mods/modabout.h
-        src/gui/mods/gamemodsmodel.h
-        src/gui/mods/modsview.cpp
-        src/gui/mods/modsview.h
-        src/gui/style/removeoutline.cpp
-        src/gui/style/removeoutline.h
+        src/gui/mods/modlist.h
         src/gui/widgets/accountplate.cpp
         src/gui/widgets/accountplate.h
         src/gui/widgets/accentpicker.cpp
         src/gui/widgets/accentpicker.h
+        src/core/onboard/importer.cpp
+        src/core/onboard/importer.h
+        src/core/onboard/programicons.cpp
+        src/core/onboard/programicons.h
+        src/core/onboard/packshop.cpp
+        src/core/onboard/packshop.h
+        src/gui/widgets/crown.cpp
+        src/gui/widgets/crown.h
+        src/gui/widgets/setupcards.cpp
+        src/gui/widgets/setupcards.h
         src/gui/widgets/setupview.cpp
         src/gui/widgets/setupview.h
         ${ATW_AUTH_UI_SOURCES}
@@ -352,9 +382,7 @@ add_executable(atw-launch WIN32 MACOSX_BUNDLE src/apps/launch_main.cpp
         src/launch/crashhelp.cpp src/launch/crashhelp.h src/gui/widgets/crashdialog.cpp src/gui/widgets/crashdialog.h
         src/auth/accountgate.cpp src/auth/accountgate.h
         src/auth/othersessions.cpp src/auth/othersessions.h
-        src/auth/onlinereadiness.cpp src/auth/onlinereadiness.h ${ATW_AUTH_UI_SOURCES} res.qrc ${ATW_MENU_PICTURES} res/sounds.qrc
-        # Only the game asks for these, so the launcher's window does not carry them.
-        src/core/packs/packservice.cpp src/core/packs/packservice.h src/core/packs/packpicture.cpp src/core/packs/packpicture.h res/packpicture.qrc)
+        src/auth/onlinereadiness.cpp src/auth/onlinereadiness.h ${ATW_AUTH_UI_SOURCES} res.qrc ${ATW_MENU_PICTURES} res/sounds.qrc)
 target_compile_definitions(atw-config PRIVATE ATW_CONFIG_ONLY ATW_PACKAGE_MODE)
 target_compile_definitions(atw-launch PRIVATE ATW_PACKAGE_MODE)
 
@@ -381,14 +409,25 @@ if(APPLE)
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${LCQT_VERSION}")
     set_target_properties(atw-config PROPERTIES MACOSX_BUNDLE_GUI_IDENTIFIER "local.atw.config")
     set_target_properties(atw-launch PROPERTIES MACOSX_BUNDLE_GUI_IDENTIFIER "local.atw.launch")
-    set(ATW_MAC_ICON "${CMAKE_SOURCE_DIR}/res/branding/atw.icns")
-    set_source_files_properties("${ATW_MAC_ICON}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
-    foreach(ATW_TARGET atw-config atw-launch)
+    # The launcher has an icon of its own; the game's belongs to atw-launch, which has no place in the Dock, and to Java (javahost.cpp).
+    foreach(ATW_ICON "atw-config:atw-launcher" "atw-launch:atw")
+        string(REPLACE ":" ";" ATW_ICON "${ATW_ICON}")
+        list(GET ATW_ICON 0 ATW_TARGET)
+        list(GET ATW_ICON 1 ATW_ICON_NAME)
+        set(ATW_MAC_ICON "${CMAKE_SOURCE_DIR}/res/branding/${ATW_ICON_NAME}.icns")
+        set_source_files_properties("${ATW_MAC_ICON}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
         target_sources(${ATW_TARGET} PRIVATE "${ATW_MAC_ICON}")
-        set_target_properties(${ATW_TARGET} PROPERTIES MACOSX_BUNDLE_ICON_FILE "atw.icns")
+        set_target_properties(${ATW_TARGET} PROPERTIES MACOSX_BUNDLE_ICON_FILE "${ATW_ICON_NAME}.icns")
     endforeach()
     set_target_properties(atw-config PROPERTIES MACOSX_BUNDLE_BUNDLE_NAME "ATW Client")
     set_target_properties(atw-launch PROPERTIES MACOSX_BUNDLE_BUNDLE_NAME "ATW Client")
+    # What macOS says about scrolling, for 1.8.9. create_mac_package.py puts it into runtime.
+    add_library(atw-scroll SHARED src/mac/scroll.mm)
+    set_target_properties(atw-scroll PROPERTIES OBJCXX_VISIBILITY_PRESET hidden INSTALL_NAME_DIR "@rpath" BUILD_WITH_INSTALL_NAME_DIR ON
+            LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+    target_compile_options(atw-scroll PRIVATE -fobjc-arc)
+    target_link_libraries(atw-scroll PRIVATE "-framework AppKit")
+    add_dependencies(atw-launch atw-scroll)
     # Only the launcher's window and the game are in the Dock, not the program between them.
     set_target_properties(atw-launch PROPERTIES MACOSX_BUNDLE_INFO_PLIST "${CMAKE_SOURCE_DIR}/cmake/MacAgent.plist.in")
 endif()
@@ -686,5 +725,7 @@ endif()
 
 option(ATW_TESTS "Add the launcher's own tests (scripts/tests/tests.cmake)" OFF)
 if(ATW_TESTS)
+    # Lets tests put a made-up home folder, Microsoft and Modrinth in place of the real ones. Not for packages.
+    add_compile_definitions(ATW_TESTING)
     include(scripts/tests/tests.cmake)
 endif()

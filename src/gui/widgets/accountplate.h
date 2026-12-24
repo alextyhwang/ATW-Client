@@ -12,6 +12,7 @@
 #include "auth/accountstore.h"
 
 class AccountMenu;
+class AccountSession;
 class Config;
 class FaceStore;
 class Hover;
@@ -27,6 +28,8 @@ public:
     bool isSignedIn() const { return !accounts.isEmpty(); }
     QString accountName() const { return isSignedIn() ? accounts.first().name : QString(); }
     FaceStore* faceStore() const { return faces; }
+    // The saved sign-in, for everybody in this window who needs it.
+    AccountSession* session() const { return shared; }
     // While the game runs, accounts are switched there.
     void setPlaying(bool playing);
 
@@ -34,6 +37,14 @@ public:
     void promptSignInIfSignedOut();
     // Microsoft sign-in for one more account, or again for one in the list.
     void signIn();
+    // Somebody signed in on a page of the first start.
+    void signedInElsewhere();
+    enum class Unlocked { No, Yes, Offline };
+    // Asks for the master password in the one window there is for it. Yes when the sign-in is open, also after signing in anew.
+    Unlocked unlock(bool allowOffline = false);
+    // Asks for a new master password for the saved sign-ins, or takes it away again.
+    void setPassword();
+    void dropPassword();
 
     QSize sizeHint() const override;
 
@@ -43,6 +54,7 @@ signals:
     void message(const QString& text, bool error);
 
 protected:
+    bool event(QEvent* event) override;
     void paintEvent(QPaintEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
@@ -55,15 +67,19 @@ private:
     void closeMenu();
     void choose(const QString& localId);
     void remove(const QString& localId);
+    void protect(const QString& password, bool remember);
 
     const Config& config;
     FaceStore* faces;
+    AccountSession* shared;
+    bool asking = false;        // the window for the password is open
+    bool protecting = false;    // the protection is being changed
     QList<AccountStore::AccountInfo> accounts;
     AccountMenu* menu = nullptr;
     bool playing = false;
     Hover* const hover = nullptr;
 #ifdef Q_OS_MACOS
-    void startAccountProgram(const QString& option);
+    void startAccountProgram(bool anew = false);
     QProcess* accountProcess = nullptr;
 #endif
 };

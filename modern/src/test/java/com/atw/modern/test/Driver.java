@@ -50,6 +50,9 @@ public final class Driver implements Runnable {
 
     @Override
     public void run() {
+        //#if MC >= 12000
+        Watch.tick();
+        //#endif
         if (Bench.running()) return;
         if (wait > 0) {
             wait--;
@@ -214,6 +217,20 @@ public final class Driver implements Runnable {
             }
             case "press": say("press " + with + " " + press(with)); break;
             case "buttons": say("buttons " + buttons()); break;
+            case "lunars": {
+                // lunars btnLocker: presses one of the buttons Lunar has for its own pages, as its web page would.
+                var command = com.atw.modern.link.Bridge.class.getDeclaredMethod("command", String.class, String[].class);
+                command.setAccessible(true);
+                command.invoke(null, "click", new String[] {with.contains(".") ? with : "gui.components." + with, String.valueOf(System.currentTimeMillis())});
+                break;
+            }
+            case "tab": {
+                // tab 5: one of the six tabs of our window.
+                var at = com.atw.rebrand.skin.ModsWindow.class.getDeclaredMethod("open", Screen.class, int.class);
+                at.setAccessible(true);
+                at.invoke(null, Mc.screen(), Integer.parseInt(with));
+                break;
+            }
             case "screen": say("screen " + (Mc.screen() == null ? "none" : Mc.screen().getClass().getName() + " \"" + Mc.screen().getTitle().getString() + "\"")); break;
             case "close": Mc.open(null); break;
             case "inside": inside(Mc.screen(), 0); break;
@@ -283,10 +300,17 @@ public final class Driver implements Runnable {
             //#endif
             case "advancements": Mc.open(new net.minecraft.client.gui.screens.advancements.AdvancementsScreen(me.connection.getAdvancements())); break;
             case "ride": me.sendOpenInventory(); break;
-            //#if MC >= 260300
+            //#if MC >= 12111
             case "snap":
-                // The game's own picture: programs outside often see a Vulkan window black.
-                net.minecraft.client.Screenshot.grab(Mc.mc().gameDirectory, Mc.mc().gameRenderer.mainRenderTarget(), said -> say("snap " + said.getString()));
+                // snap [NAME]: the game's own picture. Programs outside often see a Vulkan window black, and no more of a window than the screen has room for.
+                if (!with.isEmpty()) new java.io.File(Mc.mc().gameDirectory, "screenshots/" + with + ".png").delete();
+                net.minecraft.client.Screenshot.grab(Mc.mc().gameDirectory, with.isEmpty() ? null : with + ".png",
+                        //#if MC >= 260300
+                        Mc.mc().gameRenderer.mainRenderTarget(),
+                        //#else
+                        Mc.mc().getMainRenderTarget(),
+                        //#endif
+                        1, said -> say("snap " + said.getString()));
                 break;
             //#endif
             case "picture": {
@@ -338,10 +362,13 @@ public final class Driver implements Runnable {
                         broken.invoke(null, "made to fail");
                         break;
                     }
-                    case "on": case "off": c.minimap = with.equals("on"); break;
+                    case "on": case "off": Atw.minimap.turn(with.equals("on")); break;
                     case "rooms": case "surface": c.mapRooms = with.equals("rooms"); break;
-                    case "left": case "right": c.mapLeft = with.equals("left"); break;
-                    case "round": case "square": c.mapRound = with.equals("round"); break;
+                    case "point": Atw.minimap.point(); break;
+                    case "add": com.atw.modern.link.LunarMap.add(me.getX() + 40, me.getY(), me.getZ() + 25); break;
+                    case "where": say("map " + com.atw.modern.link.LunarMap.where()); break;
+                    case "round": case "square": com.atw.modern.link.LunarMap.set("mapShape", with.equals("round") ? "circle" : "square"); break;
+                    case "north": case "turning": com.atw.modern.link.LunarMap.set("rotateWithPlayer", String.valueOf(with.equals("turning"))); break;
                     default: Atw.minimap.zoom(with);
                 }
                 break;
@@ -365,6 +392,8 @@ public final class Driver implements Runnable {
             case "default": Pages.reset(with); break;
             case "use": say("use " + with + " " + Pages.use(with)); break;
             case "cards": say("cards " + Pages.cards(with)); break;
+            case "atw": com.atw.rebrand.skin.RowTour.show(with); break;
+            case "rows": say("rows " + (with.equals("ask") ? com.atw.rebrand.skin.RowTour.ask() : com.atw.rebrand.skin.RowTour.all(with.isEmpty() ? "0" : with))); break;
             case "size": Pages.window((int) number(with, 0, 1920), (int) number(with, 1, 1080)); break;
             case "scale": Pages.scale(Integer.parseInt(with)); break;
             case "loadpacks": Mc.mc().reloadResourcePacks(); break;
@@ -373,6 +402,46 @@ public final class Driver implements Runnable {
             case "strike": Mc.press(com.atw.modern.game.Keys.toGame(Integer.parseInt(with))); break;
             case "esc": Mc.press(com.atw.modern.game.Keys.toGame(256)); break;
             case "window": say("window " + com.atw.modern.old.Display.getWidth() + "x" + com.atw.modern.old.Display.getHeight() + " gui " + com.atw.modern.game.Canvas.scale()); break;
+            //#if MC >= 260400
+            case "swipe": {
+                // swipe PARTS: a trackpad swipe downwards, 120 events a second, PARTS of a notch for each point, through the game's own entry.
+                double part = Double.parseDouble(with);
+                long window = Mc.mc().getWindow().handle();
+                Thread fingers = new Thread(() -> {
+                    double run = 34;
+                    long next = System.nanoTime();
+                    for (int i = 0; run >= 1; i++) {
+                        double point = i < 40 ? Math.max(1, Math.round(40 * Math.sin(Math.PI * i / 60))) : Math.rint(run);
+                        if (i >= 40) run *= 0.94;
+                        Mc.mc().execute(() -> Mc.mc().mouseHandler.onScroll(window, 0, -point * part));
+                        next += 8_333_333;
+                        java.util.concurrent.locks.LockSupport.parkNanos(next - System.nanoTime());
+                    }
+                }, "swipe");
+                fingers.setDaemon(true);
+                fingers.start();
+                break;
+            }
+            case "chord": {
+                // chord MODS CODE...: keys with Shift 1, Ctrl 2, Alt 4, Cmd 8 held, as the event says it.
+                String[] w = with.split(" ");
+                int held = Integer.parseInt(w[0]), mods = (held & 1) | (held & 2) << 5 | (held & 4) << 6 | (held & 8) << 7;
+                for (int i = 1; i < w.length; i++)
+                    Mc.mc().keyboardHandler.keyPress(Mc.mc().getWindow().handle(), 1, new net.minecraft.client.input.KeyEvent(com.atw.modern.game.Keys.toGame(Integer.parseInt(w[i])), 0, mods, false));
+                break;
+            }
+            //#endif
+            case "mac": {
+                // mac fingers|momentum|mouse|off: what macOS would say about the turns that follow.
+                Class<?> type = Class.forName("com.atw.modern.game.MacEvent");
+                java.lang.reflect.Constructor<?> make = type.getDeclaredConstructor(boolean.class, boolean.class);
+                java.lang.reflect.Field kept = type.getDeclaredField("pretended");
+                make.setAccessible(true);
+                kept.setAccessible(true);
+                kept.set(null, with.equals("off") ? null : make.newInstance(!with.equals("mouse"), with.equals("momentum")));
+                break;
+            }
+            case "trace": ScrollTrace.start(with); break;
             case "wheel": Mc.wheel(Double.parseDouble(with)); break;
             case "type":
                 //#if MC >= 260300
@@ -388,7 +457,7 @@ public final class Driver implements Runnable {
             case "tap": {
                 // Design pixels from the middle of the window, then through the real click path.
                 String[] w = with.split(" ");
-                double s = Math.min(com.atw.modern.old.Display.getWidth() / 1440.0, com.atw.modern.old.Display.getHeight() / 810.0) * (w.length > 2 ? Double.parseDouble(w[2]) : 1), g = com.atw.modern.game.Canvas.scale();
+                double s = Pages.scale(w.length > 2 ? Double.parseDouble(w[2]) : 1), g = com.atw.modern.game.Canvas.scale();
                 double x = (com.atw.modern.old.Display.getWidth() / 2.0 + (Double.parseDouble(w[0]) - 720) * s) / g, y = (com.atw.modern.old.Display.getHeight() / 2.0 + (Double.parseDouble(w[1]) - 405) * s) / g;
                 say("tap " + ((AtwScreen) Mc.screen()).click(x, y, com.atw.modern.game.Keys.mouseToGame(0)));
                 com.atw.modern.old.Mouse.left = false;
@@ -405,6 +474,16 @@ public final class Driver implements Runnable {
                 break;
             }
             //#endif
+            case "letgo": {
+                // letgo X Y: the left button goes up there, after clickat.
+                double x = number(with, 0, 0), y = number(with, 1, 0);
+                //#if MC >= 12109
+                Mc.screen().mouseReleased(new net.minecraft.client.input.MouseButtonEvent(x, y, new net.minecraft.client.input.MouseButtonInfo(com.atw.modern.game.Keys.mouseToGame(0), 0)));
+                //#else
+                Mc.screen().mouseReleased(x, y, 0);
+                //#endif
+                break;
+            }
             case "clickat": {
                 // Through the screen's own input method, as Minecraft's mouse handler calls it.
                 double x = Double.parseDouble(with.split(" ")[0]), y = Double.parseDouble(with.split(" ")[1]);
@@ -431,6 +510,30 @@ public final class Driver implements Runnable {
             }
             //#endif
             case "gui": say("gui " + com.atw.modern.game.Canvas.width() + "x" + com.atw.modern.game.Canvas.height()); break;
+            //#if MC >= 12111
+            case "lan": {
+                // lan PORT: this world for a second game on the same computer, without accounts.
+                var host = Mc.mc().getSingleplayerServer();
+                host.setUsesAuthentication(false);
+                //#if MC >= 260200
+                say("lan " + host.publishServer(net.minecraft.server.MinecraftServer.MultiplayerScope.LAN, false, Integer.parseInt(with)));
+                //#else
+                say("lan " + host.publishServer(net.minecraft.world.level.GameType.CREATIVE, false, Integer.parseInt(with)));
+                //#endif
+                break;
+            }
+            //#endif
+            //#if MC >= 12000
+            case "connect": Watch.connect(with); break;
+            case "servers": Mc.open(new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(new net.minecraft.client.gui.screens.TitleScreen())); break;
+            case "places": Watch.buttons(); break;
+            case "cancel": Watch.cancel(with.equals("esc")); break;
+            //#endif
+            //#if MC >= 11800
+            case "modded": say("modded " + net.minecraft.client.Minecraft.checkModStatus().fullDescription() + " / server hears " + net.minecraft.client.ClientBrandRetriever.getClientModName()); break;
+            //#endif
+            case "prop": System.setProperty(with.split(" ")[0], with.split(" ")[1]); break;
+            case "now": say("NOW " + System.currentTimeMillis()); break;
             case "quit": Mc.mc().stop(); break;
             case "shader": {
                 // shader PACK.zip or off, as a click on the Shaders page ends.

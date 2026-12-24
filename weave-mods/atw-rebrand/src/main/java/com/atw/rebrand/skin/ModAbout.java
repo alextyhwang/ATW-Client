@@ -24,7 +24,7 @@ final class ModAbout {
     private static final JsonObject WORDS = read();
     private static final Map<String, List<String>> WRAPPED = new HashMap<>();
 
-    private static float sizedFor, lineSize;
+    private static float sizedFor, nameSize;
 
     final String name, line;
     /** False for words from a mod's own file, which can be of any length. */
@@ -67,12 +67,18 @@ final class ModAbout {
         return about;
     }
 
+    /** One word of the file about a mod, or an empty one. */
+    static String said(String group, String id, String key) {
+        JsonObject all = WORDS.getAsJsonObject(group), mod = all == null ? null : all.getAsJsonObject(id);
+        return mod == null ? "" : word(mod, key);
+    }
+
     /** For a mod we have no words for: what it says about itself. */
     static ModAbout of(String name, String text) {
         String words = text == null ? "" : text.replaceAll("\u00a7.", "").replaceAll("\\s+", " ").trim();
         int end = words.indexOf(". ");
         ModAbout about = new ModAbout(name, words.isEmpty() ? "No description" : end < 0 ? words : words.substring(0, end + 1), false);
-        about.add("", words.isEmpty() ? "Its author wrote no description." : words);
+        about.add("", words.isEmpty() ? "No description" : words);
         return about;
     }
 
@@ -93,19 +99,17 @@ final class ModAbout {
 
     private static String word(JsonObject from, String key) { return from.has(key) ? from.get(key).getAsString() : ""; }
 
-    /** One size for the lines of all cards: the largest in which every line of ours fits, because in small windows letters are wider for their size. */
-    static float lineSize() {
-        if (sizedFor == Paint.s) return lineSize;
+    /** One size for the names of all cards: the larger one where nearly every name has room for it. In between, letters that only grow by whole pixels are too wide. */
+    static float nameSize() {
+        if (sizedFor == Paint.s) return nameSize;
         sizedFor = Paint.s;
-        for (float size : new float[] {17, 14, 11}) {
-            lineSize = size;
-            boolean fits = true;
-            for (java.util.Map.Entry<String, com.google.gson.JsonElement> group : WORDS.entrySet())
-                for (java.util.Map.Entry<String, com.google.gson.JsonElement> mod : group.getValue().getAsJsonObject().entrySet())
-                    fits &= Page.width(word(mod.getValue().getAsJsonObject(), "line"), size) <= ModCard.LINE;
-            if (fits) break;
-        }
-        return lineSize;
+        int all = 0, cut = 0;
+        for (java.util.Map.Entry<String, com.google.gson.JsonElement> group : WORDS.entrySet())
+            for (java.util.Map.Entry<String, com.google.gson.JsonElement> mod : group.getValue().getAsJsonObject().entrySet()) {
+                all++;
+                if (Page.width(word(mod.getValue().getAsJsonObject(), "name"), Type.ROW) > ModCard.nameRoom(true)) cut++;
+            }
+        return nameSize = cut * 25 <= all ? Type.ROW : Type.NOTE;
     }
 
     /** Measuring letters is slow, and the same words are asked for in every frame. */
@@ -137,6 +141,6 @@ final class ModAbout {
     /** The mod's own switch at the right end of the bar, where the switches of its settings are too. */
     static void toggle(boolean on, Object key, Page.Action flip) {
         boolean hovered = Page.area(1161, ModsWindow.TOP, 76, ModsWindow.BAR, flip);
-        Surface.toggle(Paint.x(1171), Paint.y(ModsWindow.MIDDLE - 11.5f), on, Surface.hover(key, on), hovered ? 1 : 0);
+        Surface.toggle(Paint.x(1171), Paint.y(ModsWindow.MIDDLE - 11.5f), on, Surface.flip(key, on), hovered ? 1 : 0);
     }
 }

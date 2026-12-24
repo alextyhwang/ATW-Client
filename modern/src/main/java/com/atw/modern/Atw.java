@@ -22,20 +22,26 @@ public final class Atw {
         System.out.println("[ATW] " + line);
     }
 
-    public static void guard(String part, Runnable work) {
+    public static void guard(String part, Runnable work) { tried(part, work); }
+
+    /** False when it failed, which is written down once for each kind of error. */
+    public static boolean tried(String part, Runnable work) {
         try {
             work.run();
+            return true;
         } catch (Throwable t) {
             if (reported.add(part + t.getClass())) {
                 log(part + " failed: " + t);
                 t.printStackTrace();
             }
+            return false;
         }
     }
 
     public static void tick() {
         guard("Menus", Menus::tick);
         guard("Menu link", com.atw.modern.link.Bridge::tick);
+        guard("Lunar's minimap", com.atw.modern.link.LunarMap::tick);
         guard("Start", com.atw.modern.link.Start::tick);
         guard("Leaving", com.atw.rebrand.skin.Show::tick);
         guard("Shaders", com.atw.rebrand.skin.Shaders::tick);
@@ -68,6 +74,7 @@ public final class Atw {
         }
         if (pressed(c.keySafeWalk)) SafeWalk.toggle();
         if (pressed(c.keyBigMap)) minimap.big = !minimap.big;
+        if (pressed(c.keyMapPointer)) minimap.point();
         if (pressed(c.keyZoomIn)) minimap.zoom("in");
         if (pressed(c.keyZoomOut)) minimap.zoom("out");
         if (pressed(c.keyZoomReset)) minimap.zoom("auto");
@@ -92,8 +99,9 @@ public final class Atw {
             Part.LEVEL_HEAD.run(() -> tags.draw(canvas, view[0], partial));
         }
         Part.MINIMAP.run(() -> minimap.draw(canvas, partial));
-        if (com.atw.modern.menu.Menus.ours()) guard("Options", () -> com.atw.rebrand.skin.PauseMenu.drawInEditor(canvas));
+        if (com.atw.modern.menu.Menus.ours() && !tried("Options", () -> com.atw.rebrand.skin.PauseMenu.drawInEditor(canvas))) com.atw.modern.menu.Menus.editorFailed();
         Part.ALERTS.run(() -> BaseAlert.draw(canvas));
+        if (com.atw.modern.menu.Menus.waiting()) canvas.centered("Opening", Canvas.width() / 2, Canvas.height() / 2, 0xFFF0F0F4, true);
     }
 
     /** True when the line was ours and must not reach the server. */

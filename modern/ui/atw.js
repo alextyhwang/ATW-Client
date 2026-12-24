@@ -39,28 +39,7 @@
     pressed = now;
     await lunar.onClick(button);
   };
-  // Lunar's HUD editor has a logo and buttons in its middle. ATW Options has its own there, drawn by the game below this page,
-  // so Lunar's are hidden before they are ever painted. They come back when its own menus are asked for.
-  let ours = true, hidden = null, view = '';
-  const tidy = () => {
-    if (hidden && (!hidden.isConnected || !ours)) { hidden.style.visibility = ''; hidden = null; }
-    if (!ours || hidden || !(view || location.pathname).endsWith('/hud')) return;
-    const words = document.evaluate("//*[translate(normalize-space(text()),'MODS','mods')='mods']", document.body, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue;
-    if (!words) return;
-    let block = words;
-    for (let up = words.parentElement; up && up !== document.body; up = up.parentElement) {
-      const box = up.getBoundingClientRect();
-      if (box.width > innerWidth * 0.6 || box.height > innerHeight * 0.6) break;
-      block = up;
-    }
-    hidden = block;
-    hidden.style.visibility = 'hidden';
-    tell('middle', Math.round(block.getBoundingClientRect().width) + 'x' + Math.round(block.getBoundingClientRect().height));
-  };
-  new MutationObserver(tidy).observe(document, { childList: true, subtree: true });
-
   const run = async (command) => {
-    if (command.do === 'middle') { ours = command.args[0] === 'ours'; tidy(); return; }
     if (command.do === 'mods') await mods();
     else if (command.do === 'options') await options(command.args[0], command.args[1] === 'fresh');
     else if (command.do === 'accounts') await accounts();
@@ -82,18 +61,29 @@
     setTimeout(poll, 120);
   };
 
+  // Only the few pages our menus open may be seen (com.atw.modern.menu.Menus.USED). All others, also what Lunar draws around its HUD editor and over the game,
+  // stay invisible from the first moment, whatever happens to the rest of this script.
+  const USED = ['/navigator', '/configure_waypoint', '/marker_wheel', '/spirit_leap', '/profit_tracker', '/profile_viewer', '/rewind', '/rewind_effects', '/rewinds_list'];
+  const style = document.createElement('style');
+  style.textContent = `html:not([data-atw="seen"]) body, html:not([data-atw="seen"]) body * { visibility: hidden !important; }
+    body, body * { font-family: Minecraft, sans-serif !important; border-radius: 0 !important; }`;
+  document.documentElement.appendChild(style);
+  const seen = (path) => document.documentElement.setAttribute('data-atw', USED.includes(path) ? 'seen' : 'hidden');
+
   const attach = () => {
     lunar = window.lunar;
     invoke = window.lunarInternalInvoke;
     const route = lunar.setActiveRoute.bind(lunar);
-    lunar.setActiveRoute = (path) => { tell('route', path); view = path; tidy(); return route(path); };
+    lunar.setActiveRoute = (path) => { seen(path); tell('route', path); return route(path); };
     window.lunarInternalInvoke = (...args) => invoke(...args).then((answer) => { if (args[0] === 'accounts') accounts(); return answer; });
     // Whichever of the two is up first, the other says so.
     if (state.session) { tell('ready', location.pathname); accounts(); }
   };
 
+  // Lunar takes the first call from the page as a sign that all of the page is up, and then never sets lunarReady, for which the
+  // rest of the page waits. While the game starts there are seconds between the two, so nothing of ours calls before that.
   const wait = setInterval(() => {
-    if (!window.lunar || !window.lunar.requestPayload || !window.lunarInternalInvoke) return;
+    if (!window.lunarReady || !window.lunar || !window.lunar.requestPayload || !window.lunarInternalInvoke) return;
     clearInterval(wait);
     attach();
   }, 5);

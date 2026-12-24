@@ -21,12 +21,15 @@ struct Mod {
 };
 
 namespace Atw::Core::WeaveMods {
+    // Overlay's jar holds several mods, which are told apart by ids of their own here: minimap, atw-outlines, atw-aim, atw-paths and atw-alerts.
     enum class State { Off, On, Missing };
 
     QList<Mod> list();
     // The mods the player added: everything ATW does not ship.
     QList<Mod> added(const QList<Mod>& mods);
     State state(const QList<Mod>& mods, const QString& id);
+    // Whether the player may switch one of ours. The others always load.
+    bool optional(const QString& id);
     // Names of the mods the game needs whose jar is gone or damaged.
     QStringList missing(const QList<Mod>& mods);
 

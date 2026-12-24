@@ -20,10 +20,12 @@ final class AtwMod {
     private static List<AtwMod> all;
 
     final String id, name, about;
+    /** The id of one of Lunar's mods when this is the page behind its card, and a line about who had a hand in it. Else empty. */
+    final String lunar, credit;
     final List<Setting> settings = new ArrayList<>();
     private final Map<?, ?> described;
 
-    enum Kind { GROUP, FOLD, SWITCH, CHOICE, KEY, SECRET, BUTTON, ACCENT }
+    enum Kind { GROUP, FOLD, SWITCH, CHOICE, KEY, SECRET, BUTTON, ACCENT, COLOR }
 
     /** One row. Reading never throws; a mod that fails just shows nothing there. */
     static final class Setting {
@@ -56,6 +58,9 @@ final class AtwMod {
 
         List<String> choices() { return as(described.get("choices")); }
 
+        /** ARGB. */
+        List<Integer> colors() { return as(described.get("choices")); }
+
         String label() { return word(described, "label"); }
 
         /** What the last press or change answered, or the state the mod reports. */
@@ -74,6 +79,8 @@ final class AtwMod {
         id = word(described, "id");
         name = word(described, "name");
         about = word(described, "about");
+        lunar = word(described, "lunar");
+        credit = word(described, "credit");
         List<Map<?, ?>> rows = as(described.get("settings"));
         if (rows != null) for (Map<?, ?> row : rows) try { settings.add(new Setting(row)); }
         catch (RuntimeException unknown) { ATWRebrand.log("Skipped a setting of " + id + ": " + unknown.getMessage()); }
@@ -139,7 +146,8 @@ final class AtwMod {
                     connection.setUseCaches(false);
                     try (InputStream in = connection.getInputStream()) { type = new String(in.readAllBytes(), StandardCharsets.UTF_8).trim(); }
                     Object described = Class.forName(type, true, loader).getMethod("describe").invoke(null);
-                    if (described != null) found.add(new AtwMod((Map<?, ?>) described));
+                    // One jar can hold several mods.
+                    if (described != null) for (Object each : described instanceof List<?> several ? several : List.of(described)) found.add(new AtwMod((Map<?, ?>) each));
                 } catch (Exception | LinkageError broken) { ATWRebrand.log("No settings from " + type + ": " + (broken.getCause() == null ? broken : broken.getCause())); }
             }
         } catch (java.io.IOException unreadable) { ATWRebrand.log("Could not look for mod settings: " + unreadable); }

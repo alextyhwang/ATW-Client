@@ -12,6 +12,7 @@
 #include <QPainter>
 #include <QPushButton>
 #include <QScreen>
+#include <QStyle>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QVariantAnimation>
@@ -19,13 +20,13 @@
 #include "gui/style/accent.h"
 #include "gui/style/atwtheme.h"
 #include "gui/widgets/customtitlebar.h"
+#include "gui/widgets/setupheader.h"
 #include "gui/widgets/windowframe.h"
 
 using namespace AtwTheme;
 
 namespace {
-constexpr int kTile = 128;
-constexpr int kHeight = 600;
+constexpr int kHeight = 560;
 constexpr int kField = 46;
 constexpr int kBlock = 16;
 constexpr int kBlockGap = 7;
@@ -39,21 +40,10 @@ SetupDialog::SetupDialog(const QString& title, const QString& body, QWidget* par
     setFixedSize(Metrics::FrameWidth + 2 * m, kHeight + 2 * m);
 
     WindowFrame* frame = new WindowFrame(this);
-    QLabel* tile = new QLabel();
-    tile->setFixedSize(kTile, kTile);
-    tile->setAccessibleName(QStringLiteral("ATW Client"));
-    const qreal dpr = devicePixelRatioF();
-    QPixmap pixmap = appTile().scaled(qRound(kTile * dpr), qRound(kTile * dpr), Qt::KeepAspectRatio, Qt::SmoothTransformation);
-    pixmap.setDevicePixelRatio(dpr);
-    tile->setPixmap(pixmap);
-
+    header = new SetupHeader();
+    header->setText(title, body);
     QFrame* card = new QFrame();
     card->setObjectName(QStringLiteral("card"));
-    heading = new QLabel(title);
-    heading->setObjectName(QStringLiteral("setupTitle"));
-    text = new QLabel(body);
-    text->setObjectName(QStringLiteral("setupBody"));
-    text->setWordWrap(true);
     status = new QLabel();
     status->setObjectName(QStringLiteral("setupStatus"));
     status->setWordWrap(true);
@@ -74,22 +64,21 @@ SetupDialog::SetupDialog(const QString& title, const QString& body, QWidget* par
     const int pad = Metrics::CardPadding + 4;
     page->setContentsMargins(pad, pad, pad, Metrics::CardPadding);
     page->setSpacing(14);
-    page->addWidget(heading);
-    page->addWidget(text);
-    page->addSpacing(4);
     page->addLayout(content);
     page->addWidget(status);
     page->addStretch();
     page->addLayout(footer);
 
-    // Same rhythm as the first-run pages: the tile overlaps the header split.
+    // Same rhythm as the first-run pages (setupview.cpp).
     QVBoxLayout* root = new QVBoxLayout(frame);
     root->setSpacing(0);
     root->setContentsMargins(m + Metrics::Margin, m + Metrics::TitleTop, m + Metrics::Margin, m + Metrics::BottomMargin);
-    root->addWidget(new CustomTitleBar(frame));
+    CustomTitleBar* titleBar = new CustomTitleBar(frame);
+    titleBar->showNothing();
+    root->addWidget(titleBar);
     root->addSpacing(12);
-    root->addWidget(tile, 0, Qt::AlignHCenter);
-    root->addSpacing(28);
+    root->addWidget(header);
+    root->addSpacing(12);
     root->addWidget(card, 1);
     QVBoxLayout* outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
@@ -122,8 +111,7 @@ void SetupDialog::showEvent(QShowEvent* event) {
 }
 
 void SetupDialog::setHeading(const QString& title, const QString& body) {
-    heading->setText(title);
-    text->setText(body);
+    header->setText(title, body);
 }
 
 void SetupDialog::setStatus(const QString& message, bool error) {
@@ -133,6 +121,7 @@ void SetupDialog::setStatus(const QString& message, bool error) {
 }
 
 BlockPasswordEdit::BlockPasswordEdit(const QString& placeholder, QWidget* parent) : QLineEdit(parent) {
+    setObjectName(QStringLiteral("password"));
     setEchoMode(QLineEdit::Password);
     setPlaceholderText(placeholder);
     setFixedHeight(kField);
@@ -167,6 +156,20 @@ BlockPasswordEdit::BlockPasswordEdit(const QString& placeholder, QWidget* parent
     });
 }
 
+void BlockPasswordEdit::setShown(bool plain) {
+    reveal->setChecked(plain);
+}
+
+void BlockPasswordEdit::setWrong(bool wrong) {
+    if (refused == wrong)
+        return;
+    refused = wrong;
+    setProperty("wrong", wrong);
+    style()->unpolish(this);
+    style()->polish(this);
+    update();
+}
+
 void BlockPasswordEdit::resizeEvent(QResizeEvent* event) {
     QLineEdit::resizeEvent(event);
     reveal->setGeometry(width() - 64, 0, 64, height() - 3);
@@ -180,12 +183,13 @@ void BlockPasswordEdit::mouseMoveEvent(QMouseEvent* event) {
 }
 
 void BlockPasswordEdit::paintEvent(QPaintEvent* event) {
-    if (echoMode() == QLineEdit::Normal)
+    // Empty it looks the same either way.
+    if (echoMode() == QLineEdit::Normal && !text().isEmpty())
         return QLineEdit::paintEvent(event);
     QPainter painter(this);
     painter.fillRect(rect(), QColor(0x1B, 0x1B, 0x1E));
     painter.fillRect(QRect(0, 0, width(), 3), QColor(0x13, 0x13, 0x16));
-    painter.fillRect(QRect(0, height() - 3, width(), 3), hasFocus() ? QColor(accent().middle) : QColor(Color::Edge));
+    painter.fillRect(QRect(0, height() - 3, width(), 3), refused ? QColor(Color::Danger) : hasFocus() ? QColor(accent().middle) : QColor(Color::Edge));
     const int count = text().size(), step = kBlock + kBlockGap;
     const int room = (width() - kInset - 74) / step;
     // A long password keeps its newest blocks in view.

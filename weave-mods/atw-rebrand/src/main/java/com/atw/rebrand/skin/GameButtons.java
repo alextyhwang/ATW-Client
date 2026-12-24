@@ -11,7 +11,7 @@ import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 
-/** Minecraft's own buttons: pause, options, worlds, servers and the rest. */
+/** Minecraft's own buttons: options, worlds, servers and the rest. */
 public final class GameButtons {
     private static final ResourceLocation WIDGETS = new ResourceLocation("textures/gui/widgets.png");
     private static final java.lang.reflect.Field HEIGHT = height();
@@ -33,28 +33,27 @@ public final class GameButtons {
 
     /** OptiFine's lines in the corners of Video Settings. Lunar's mark already stands where the game's version would go. */
     public static void corner(net.minecraft.client.gui.Gui screen, net.minecraft.client.gui.FontRenderer font, String text, int x, int y, int color) {
-        if (LunarButtons.failed() || !text.startsWith("Minecraft ")) screen.drawString(font, text, x, y, color);
+        if (!text.startsWith("Minecraft ")) screen.drawString(font, text, x, y, color);
     }
 
     private static boolean drawn;
 
     /** The blurred village, or the softened game while a world is open. */
     public static void background(GuiScreen screen) {
-        if (!LunarButtons.failed()) try {
+        try {
             drawn = true;
             Paint.open();
             try { Backdrop.window(); }
             finally { Paint.close(); }
             return;
         } catch (RuntimeException | LinkageError error) {
-            LunarButtons.fail(error);
+            Safe.ground();
+            Safe.caught(error);
         }
-        screen.drawDefaultBackground();
     }
 
     /** Stands in for the last step of a list's dirt background; the shape is already queued in the tessellator. */
     public static void listBackground(Tessellator queued, int left, int right, int top, int bottom) {
-        if (LunarButtons.failed()) { queued.draw(); return; }
         queued.getWorldRenderer().finishDrawing();
         queued.getWorldRenderer().reset();
         float unit = Paint.open();
@@ -69,7 +68,6 @@ public final class GameButtons {
 
     /** The strips above and below a list, which cover rows that scrolled out of it. */
     public static boolean listEdge(int left, int right, int from, int to) {
-        if (LunarButtons.failed()) return false;
         float unit = Paint.open(), height = Paint.windowHeight();
         boolean clipped = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
         if (!clipped) {
@@ -84,7 +82,6 @@ public final class GameButtons {
 
     /** Draws the body. The caller then runs the button's own drag code and {@link #label}. */
     public static boolean panel(GuiButton button, int width, int height, boolean hovered) {
-        if (LunarButtons.failed()) return false;
         try {
             float unit = Paint.open();
             try {
@@ -99,7 +96,8 @@ public final class GameButtons {
             Minecraft.getMinecraft().getTextureManager().bindTexture(WIDGETS);
             return true;
         } catch (RuntimeException | LinkageError error) {
-            return LunarButtons.fail(error);
+            Safe.button(null, button.xPosition, button.yPosition, width, height, hovered);
+            return Safe.caught(error);
         }
     }
 

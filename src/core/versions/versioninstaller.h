@@ -63,6 +63,7 @@ private:
     void begin(const GameVersions::Version& version);
     void fetch(int file, bool input);
     void fetch(const VersionFiles::Object& object);
+    void join(int file);
     void download(const QByteArray& hash, qint64 size, const QString& address);
     void place(const QByteArray& hash, From from, const QByteArray& data = {});
     void placed(const QByteArray& hash, const QString& why, bool damaged);
@@ -74,6 +75,7 @@ private:
     void tell();
     void refused(Downloads::Problem problem, const QString& host, int status);
 
+    QString makeWhole(const VersionFiles::File& file, const QStringList& places) const;
     QString makeFolder(const VersionFiles::Folder& folder);
     QString makeJars(const QVector<int>& jars);
     QString runSetup(const QStringList& jobs);
@@ -97,6 +99,8 @@ private:
     QSet<QByteArray> inputs;                    // files something is made from
     QHash<QByteArray, GameVersions::SpeedMod> speed;
     QVector<Step> steps;
+    QVector<int> pieced;                        // files that come in pieces
+    QSet<QByteArray> early;                     // what the setup needs before the game is complete
     QSet<QByteArray> arriving;
     QThreadPool files, makers;
     int busy = 0;       // jobs in the pools

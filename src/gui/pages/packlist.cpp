@@ -24,37 +24,6 @@ constexpr int kGap = 4;
 constexpr int kEdge = 3;
 constexpr int kButtons = 3 * kButton + 2 * kGap;
 
-// Draws one line, following color codes and bold, cut with "..." (the font has no ellipsis).
-void drawText(QPainter& painter, const QRectF& rect, const QString& text, const QColor& normal) {
-    const QFontMetricsF metrics(painter.font());
-    const QString plain = PackText::plain(text);
-    const QString dots = QStringLiteral("...");
-    const bool cut = metrics.horizontalAdvance(plain) > rect.width();
-    const qreal right = rect.right() - (cut ? metrics.horizontalAdvance(dots) : 0);
-    const qreal baseline = rect.top() + (rect.height() + metrics.ascent()) / 2;
-    qreal x = rect.left();
-    QColor color = normal;
-    for (const PackSpan& span : PackText::spans(text)) {
-        if (x >= right)
-            break;
-        QString run = span.text;
-        while (!run.isEmpty() && x + metrics.horizontalAdvance(run) > right + 0.5)
-            run.chop(1);
-        color = span.color < 0 ? normal : QColor(QRgb(span.color));
-        painter.setPen(color);
-        painter.drawText(QPointF(x, baseline), run);
-        if (span.bold)
-            painter.drawText(QPointF(x + 1, baseline), run);
-        x += metrics.horizontalAdvance(run);
-        if (run.size() < span.text.size())
-            break;
-    }
-    if (cut) {
-        painter.setPen(color);
-        painter.drawText(QPointF(x, baseline), dots);
-    }
-}
-
 // Stands in for a pack without an icon: a pixel block in the accent color.
 void drawBlock(QPainter& painter, const QRectF& rect) {
     painter.save();
@@ -99,6 +68,36 @@ void drawArrow(QPainter& painter, const QRectF& face, bool up, const QColor& col
 }
 }
 
+void PackPaint::text(QPainter& painter, const QRectF& rect, const QString& text, const QColor& normal) {
+    const QFontMetricsF metrics(painter.font());
+    const QString plain = PackText::plain(text);
+    const QString dots = QStringLiteral("...");
+    const bool cut = metrics.horizontalAdvance(plain) > rect.width();
+    const qreal right = rect.right() - (cut ? metrics.horizontalAdvance(dots) : 0);
+    const qreal baseline = rect.top() + (rect.height() + metrics.ascent()) / 2;
+    qreal x = rect.left();
+    QColor color = normal;
+    for (const PackSpan& span : PackText::spans(text)) {
+        if (x >= right)
+            break;
+        QString run = span.text;
+        while (!run.isEmpty() && x + metrics.horizontalAdvance(run) > right + 0.5)
+            run.chop(1);
+        color = span.color < 0 ? normal : QColor(QRgb(span.color));
+        painter.setPen(color);
+        painter.drawText(QPointF(x, baseline), run);
+        if (span.bold)
+            painter.drawText(QPointF(x + 1, baseline), run);
+        x += metrics.horizontalAdvance(run);
+        if (run.size() < span.text.size())
+            break;
+    }
+    if (cut) {
+        painter.setPen(color);
+        painter.drawText(QPointF(x, baseline), dots);
+    }
+}
+
 class PackDelegate : public QStyledItemDelegate {
 public:
     explicit PackDelegate(PackList* list) : QStyledItemDelegate(list), list(list) {}
@@ -115,16 +114,16 @@ public:
         painter.setFont(font(16));
         if (row.kind == PackRow::Kind::Header) {
             painter.fillRect(r, QColor(Color::Edge));
-            drawText(painter, QRectF(r).adjusted(kPad, 0, -kPad, 0), row.text, QColor(Color::Label));
+            PackPaint::text(painter, QRectF(r).adjusted(kPad, 0, -kPad, 0), row.text, QColor(Color::Label));
             painter.restore();
             return;
         }
         if (row.kind == PackRow::Kind::Hint) {
-            drawText(painter, QRectF(r).adjusted(kPad, 0, -kPad, 0), row.text, QColor(0x7C7C80));
+            PackPaint::text(painter, QRectF(r).adjusted(kPad, 0, -kPad, 0), row.text, QColor(0x7C7C80));
             painter.restore();
             return;
         }
-        const bool current = list->currentIndex() == index && list->hasFocus();
+        const bool current = list->previewed ? list->shown() == &row : list->currentIndex() == index && list->hasFocus();
         const bool hovered = list->hot.row == index.row();
         if (current || hovered)
             painter.fillRect(r, QColor(current ? 0x414147 : 0x3A3A3D));
@@ -135,7 +134,8 @@ public:
         drawIcon(painter, icon, row.pack.info);
         const int left = icon.right() + 1 + 10;
         const int right = r.right() + 1 - kPad - kButtons - 10;
-        drawText(painter, QRectF(left, r.top() + 5, right - left, 18), row.text,
+        const bool lone = row.version.isEmpty() && row.note.isEmpty() && row.description.isEmpty();
+        PackPaint::text(painter, QRectF(left, lone ? r.top() + (r.height() - 18) / 2 : r.top() + 5, right - left, 18), row.text,
                  QColor(row.usable || row.active ? Color::ActiveText : Color::Label));
 
         const QFontMetricsF metrics(painter.font());
@@ -144,10 +144,11 @@ public:
         auto part = [&](const QString& text, const QColor& color) {
             if (text.isEmpty() || x > right - 20)
                 return;
-            drawText(painter, QRectF(x, top, right - x, 18), text, color);
+            PackPaint::text(painter, QRectF(x, top, right - x, 18), text, color);
             x += metrics.horizontalAdvance(PackText::plain(text)) + 10;
         };
         part(row.version, row.warn ? QColor(Color::Warning) : tint(Color::Glow));
+        part(row.what, QColor(Color::Value));
         part(row.note, QColor(Color::Label));
         part(row.description, QColor(0x7C7C80));
 
@@ -250,6 +251,7 @@ void PackList::setRows(QVector<PackRow> rows) {
     const QModelIndex current = currentIndex();
     const QString key = current.isValid() ? packs->row(current.row()).pack.info.path : QString();
     const int scroll = verticalScrollBar()->value();
+    replacing = true;
     packs->setRows(std::move(rows));
     hot = pressed = {};
     if (!key.isEmpty()) {
@@ -264,6 +266,8 @@ void PackList::setRows(QVector<PackRow> rows) {
     verticalScrollBar()->setValue(scroll);
     if (viewport()->underMouse())
         setHot(spotAt(viewport()->mapFromGlobal(QCursor::pos())));
+    replacing = false;
+    emit shownChanged();
 }
 
 void PackList::setLocked(bool value) {
@@ -271,6 +275,27 @@ void PackList::setLocked(bool value) {
         return;
     locked = value;
     viewport()->update();
+}
+
+const PackRow* PackList::shown() const {
+    if (currentIndex().isValid() && packs->row(currentIndex().row()).kind == PackRow::Kind::Pack)
+        return &packs->row(currentIndex().row());
+    for (int i = 0; i < packs->rowCount(); ++i)
+        if (packs->row(i).kind == PackRow::Kind::Pack)
+            return &packs->row(i);
+    return nullptr;
+}
+
+void PackList::setPreviewed(bool value) {
+    previewed = value;
+    viewport()->update();
+}
+
+void PackList::currentChanged(const QModelIndex& current, const QModelIndex& previous) {
+    QListView::currentChanged(current, previous);
+    viewport()->update();
+    if (!replacing)
+        emit shownChanged();
 }
 
 QRect PackList::buttonRect(const QRect& row, Button button) {

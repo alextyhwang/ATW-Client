@@ -1,7 +1,8 @@
 //
-// Reads what the Packs tab shows about one resource pack: pack.mcmeta, a small icon and
-// a fingerprint. Of a zip it opens only the directory at the end and those two entries,
-// with a limit on every size, so a damaged or huge file costs no more than a normal one.
+// Reads what the Packs tab shows about one resource pack: pack.mcmeta, a small icon, a
+// fingerprint and what it is for (packkind.h). Of a zip it opens only the directory at the end,
+// those two entries and a few rules, with a limit on every size, so a damaged or huge file
+// costs no more than a normal one.
 //
 
 #ifndef ATW_PACKREADER_H
@@ -9,6 +10,9 @@
 
 #include <QByteArray>
 #include <QString>
+#include <QVector>
+
+#include "packkind.h"
 
 struct PackInfo {
     enum class State : quint8 {
@@ -30,9 +34,20 @@ struct PackInfo {
     QString description;        // may contain color codes
     QByteArray icon;            // PNG no larger than the size asked for; empty without pack.png
     QByteArray identity;        // equal for copies of the same pack
+    PackFile iconFile;
+    PackKind kind;
 
     QString fileName() const;
     bool fits(int gameFormat) const { return minFormat > 0 && minFormat <= gameFormat && gameFormat <= maxFormat; }
+};
+
+// What a pack looks like: a few of its own pictures, small, as PNG. Those of items and blocks are square.
+struct PackLook {
+    static constexpr int kItems = 5, kSpecial = 18, kBlocks = 5;
+
+    QByteArray icon;            // larger than PackInfo's
+    QVector<QByteArray> items, blocks;  // up to kSpecial items where they are what the pack is for
+    QByteArray wide;            // a sky or a page of the interface, when there are no items and blocks
 };
 
 namespace PackReader {
@@ -41,6 +56,10 @@ namespace PackReader {
 bool stat(PackInfo& pack);
 // Reads the pack at pack.path; stat() must have run. iconPixels is the display size.
 void read(PackInfo& pack, int iconPixels);
+// Opens the pictures that were chosen when the pack was read, and only those. classic: 1.8.9, whose files have other names.
+PackLook look(const PackInfo& pack, bool classic);
+// Bytes on the disk. A folder is counted with everything in it, which can take a second.
+qint64 size(const PackInfo& pack);
 }
 
 namespace PackText {

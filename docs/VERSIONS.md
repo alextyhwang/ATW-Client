@@ -38,6 +38,7 @@ python scripts/versions/package.py PACKAGE --cache FILES --mods MODS
   error it prints when the mods folder has none.
 - `pin.py`, then `lunarlibs.py`: Lunar's bootstrap has a list of libraries it fetches from Mojang on the first start, without checking
   them. `game.json` pins them, with Mojang's version file and the game, so that the install brings them and the first start needs no internet.
+- `package.py` also puts the included skins into `branding/skins`, from Minecraft's picture server and checked by hash (`skins.py`, which can be run alone; the list is `skins.json`).
 - `package.py` writes the lists into a package made by `scripts/create_portable_bundle.ps1`, about 1.4 MB for 31 versions. To know every
   size and hash it downloads some files into its cache, from Lunar, Lunar's Maven mirror, Mojang and Azul only.
 - `setup.py` also fetches the Eclipse compiler: the repository's Java 17 cannot read the classes of newer games.
@@ -122,6 +123,29 @@ python scripts/versions/check.py PACKAGE
 - The repository is public and the pack is private, so the address is only in the package. Without `--server` our files go into the package
   (`versions/files`, 21 MB with three packs).
 
+### The small download
+
+What people get is the launcher alone, about 22 MB. `small.py` makes it of a finished package of any system:
+
+```powershell
+python scripts/versions/small.py PACKAGE OUT --cache FILES --server SERVER --code WORD
+npx wrangler deploy                                                      # in SERVER, as above
+```
+
+It prints the line people paste: `irm https://ADDRESS/get/WORD/windows | iex` in PowerShell, `curl -fsSL https://ADDRESS/get/WORD/unix | bash` on a Mac or
+Linux. The scripts are in `scripts/setup`. A file a terminal downloads has no mark "from the internet", so neither SmartScreen nor Gatekeeper asks.
+The same line again brings the newest version and keeps everything of the player. WORD is only in the address, never in the repository.
+
+- `catalog.json` has `classic` with a pin, and then 1.8.9 is a version that is downloaded like the others (`Version::bundled()` is false).
+- Minecraft's files come from Mojang, or from `.minecraft`, Prism, PolyMC, Modrinth or CurseForge on that computer when their content is right
+  (`Disk::nearby`). They are copied, never linked, and nothing is written there. `ATW_NEARBY` names other folders for a test.
+- Java is Azul's 17 with Mesa's OpenGL put into it on Windows. It comes first, together with what the skin page needs, because it also runs our setup program.
+  Windows unpacks that one with its own `tar.exe`, which only gets relative paths: it cannot open names outside the system's code page.
+- Files of ours above 24 MB are on the server in pieces packed with zlib (`File::pieces`).
+- Not in it: the class cache, which has Minecraft's classes in it. The first start of 1.8.9 makes it and is slower for that.
+- The pictures of the versions are in it small, and the large ones come with the first version.
+- `clean_package.py` runs over it, and what it calls personal is never put on the server.
+
 ## Fast starts
 
 A start used to read, rename and patch about 50,000 classes again each time. Now the first start keeps the finished ones, and
@@ -150,8 +174,17 @@ Run it after the branding, as `com.atw.start.Setup` does for a download. For 1.8
   that does not match. Made after the first and once more after the second start with the same mods.
 - **1.8.9** (`Classic`). Weave turns Lunar's class cache off and its folder had a new name every time; both are repaired. Classes made
   outside that cache and Lunar's emotes go into `cache/atw-store`. Weave, its mods and OptiFine load as before.
+- 1.8.9 also reads its class cache on several threads, and looks for the models of cosmetics only when `textures/assets/lunar/cosmetics/models` is there (`Models.cosmetics`).
 - The window of 1.8.9 is made once, full screen, instead of small first (`FullScreenHook`). The title and pictures of our
   menus are prepared on other threads (`Pictures`, `Wordmark`).
+
+- **Before the first start** (`launch/preparation.*`). After a download, an update or a change of the mods the launcher runs `atw-launch --prepare VERSION`
+  behind everything else: the game's Java without a window, which loads the classes a start needs, finishes the rest on every core, writes the class cache and ends
+  (`ClassCache.prepare`, `Classic.prepare`), then Java's archive. The first start of 26.4.1 then takes 12 s instead of 30 to 50. The names come from
+  `versions/starts/ID.txt.gz`; `scripts/versions/classlists.py` makes those lists from caches of real starts. An old list does no harm.
+  The loading is on one thread: with several, Mixin's lock and a class's lock stopped each other in one of four runs, and while Mixin sets itself up a class from another thread would be kept without the mods' changes.
+  A stamp in `data/lunar/atw-store/prepared` says for which files it was done. LAUNCH waits for a preparation up to 90 s and gives it normal priority. One that
+  makes no progress for two minutes writes its threads into `prepare.log` and is tried once more on one thread. `ATW_NO_PREPARE=1` switches it off.
 
 If a plugin answers differently or a cached start ends early, the cache goes, the game leaves with exit code 77 and the launcher starts it
 once more; that start records a new cache. After three such starts in a row the mods are left to Lunar's own cache. The notes
@@ -160,7 +193,7 @@ are in `cache/atw-starts`. To look for a fault without all this, add `-Datw.clas
 Lunar wrote every line twice. `cache` can always be deleted.
 
 `python scripts/versions/starts.py TRIED PACKAGE` copies the caches of a tried copy into a package, so that even the first start there is
-fast (`--only-classic` for 1.8.9 alone, 42 MB). They do not depend on the folder or the computer, only on the jars and mods.
+fast (`--only-classic` for 1.8.9 alone, 42 MB). They do not depend on the folder or the computer, only on the jars and mods. Those of 1.8.9 from Windows do not fit the Mac and Linux.
 
 `Patch` also writes "ATW Client 1.21.11" in place of Lunar's version line and leaves out the servers Lunar adds to the
 server list. Servers the player saved stay.
@@ -194,12 +227,14 @@ Keep them inside `game/` and `mixin/`, where possible, so that features never as
   `ListMixin`, `ButtonMixin`, `SliderMixin` and the like only say where. Lunar's pages, inventories, chat and signs are left alone;
   other mods' screens keep their background and get our buttons. An error turns it off until the next start and logs one line.
   Raised buttons are painted once for each height and state and then stretched, because their glow is about a thousand shapes.
+- `ConnectMixin`, `ConnectThreadMixin` and `AbortMixin` (from 1.20): "Connecting to the server" can always be left, see below.
 - `ModList` has the switches of our mods on a version. A mod without meaning says so there and in the
   launcher's Mods tab; the two lists must agree. What each mod does is in `res/mod-texts.json`.
 
 | Mod | Newer versions |
 | --- | --- |
-| Overlay | Big map on B, because M and N open Lunar's waypoints. Minimap, outlines, invisible players, projectile paths, optimal zone, base alerts. The map is the angled one of 1.8.9, see "The map". The filled silhouettes exist only on 1.8.9 |
+| Minimap | Lunar's minimap mod with our map in it, as on 1.8.9, see "One minimap". Big map on B, because M and N open Lunar's waypoints; Enter frees the pointer on it |
+| Player Outlines, Aim Point, Arrow Path, Base Alerts | The filled silhouettes exist only on 1.8.9 |
 | Level Head | Bed Wars stats above players. Tab list tags, chat lookups and the game overview exist only on 1.8.9 |
 | Safe Walk | Same edge check |
 | No Hit Delay | Removes the wait after a miss. The attack cooldown of 1.9 stays, because the server decides it |
@@ -212,6 +247,19 @@ the Mods page shows it with its switch, which tries it again. It comes back at t
 starts in a row. Whatever the hooks call goes through `Part.run` or `Part.ask`, also questions the game asks while drawing: an error
 there would end the game. `Atw.guard` is for what we cannot do without. On 1.8.9 Weave hands errors on to the game, so Overlay
 wraps its listeners in `OverlayPart` and Level Head its tags.
+
+### Connecting to a server
+
+Cancel and Esc leave "Connecting to the server" at once, whatever the network does, and a cancelled attempt is dead: its connection is
+cut and nothing it still brings is shown or joined. After 8 seconds without a sign of life a line says that the server has not answered
+yet, after 30 the attempt ends with Minecraft's "Timed out". Every byte from the server starts the clock again, and once the server let
+us in only Minecraft's own limits count, so queues and resource packs are not touched. `connect/Attempt` has these rules for all versions.
+
+- 1.8.9 (`ConnectHook`, `connect/Connecting` in atw-rebrand) had three faults. Lunar drops the press on Cancel until the connection is up
+  (`blockDisconnectButton`), because Minecraft would otherwise still join a cancelled server. Minecraft asks the account servers on its network
+  thread, and Cancel waited for that thread, which froze the game. The SRV lookup ran on the client thread before the screen even came.
+- Newer versions: Esc did nothing, and a name lookup that hangs had no limit.
+- A name lookup inside Windows cannot be interrupted. The thread of a cancelled attempt ends when Windows answers, without any effect.
 
 ## The map
 
@@ -239,6 +287,24 @@ it once. When it fails, the log says so in one line and the map is painted flat 
 The numbers of a frame (turn, heights, opening) travel in a texture of 16 by 1, because shapes of the interface have no uniforms of
 their own. The interface can be set larger than on 1.8.9; `Minimap.unit` keeps the map at the size it has there.
 
+### One minimap
+
+Lunar's minimap keeps its card, its switch, its place and size in the HUD editor and its server rules; the map in it is ours
+([the README of 1.8.9's module](../weave-mods/optimal-zone/README.md#one-minimap) says which settings count). Lunar's names change with every
+build, so nothing scrambled is written down:
+
+- `com.atw.start.Patch` changes three classes in the package's `lunar.jar`: the mod (on in a profile that says nothing), its HUD item (asks a function
+  under the system property `atw.map` in every frame, with its place and scale) and what collects its chunks (seven methods that end at once while
+  that function is there). A Lunar in which one of them is not found stops the packaging.
+- `link/LunarMap` leaves that function, reads Lunar's settings through `LunarParts`, and finds the waypoints by the list Lunar's own minimap draws them from.
+  Without the patched jar (`atw.map.lunar` is not set) our map has a card and a corner of its own, as before.
+- Lunar's units on the HUD are as large in every window. Size 1 of the map is the size ours always had, which grows with the window (`Minimap.usualPixels`),
+  so it does not cover a small one.
+- `feature/MapScreen` is the pointer on the big map. New and changed waypoints open Lunar's own page for them.
+- The page behind the card is put together in `OptionRows.minimap`: ours by name, Lunar's by id.
+- Cost, December 2026 on an Intel laptop, median frame with 12 players near, two or three sessions of each. 1.21.11: ours before 3.46 ms, with Lunar's map on as well 3.56,
+  the one map 3.45. 26.4.1: 4.41, 4.64 and 4.43. Differences below 0.05 ms are noise. A tick of the map takes 0.60 ms instead of 0.55.
+
 ### Caves and rooms
 
 With "Caves and rooms: Automatic" the map changes to the cave or building the player is in and back by itself, the same on every version.
@@ -263,7 +329,7 @@ With "Caves and rooms: Automatic" the map changes to the cave or building the pl
 Ideas came from Xaero's Minimap (a roof of a certain size, a least time between changes) and JourneyMap (slices, glass and leaves), read in their public descriptions only, and from the source of
 [MapWriter](https://github.com/daveyliam/mapwriter) (MIT: only what is connected to the player) and [JustMap](https://github.com/Bulldog83/JustMap) (LGPL-3.0: sky light). No code was copied.
 
-Settings: `mapRooms` in `atw-modern.json`, `rooms` in `atw-overlay.json`. `map3d` in `atw-modern.json`, `diorama` in `atw-overlay.json` on 1.8.9. Without a choice in the file the map is 3D.
+Settings of ours: `mapRooms` in `atw-modern.json`, `rooms` in `atw-overlay.json`. `map3d` in `atw-modern.json`, `diorama` in `atw-overlay.json` on 1.8.9. Without a choice in the file the map is 3D.
 
 ## Speed mods
 
@@ -402,9 +468,9 @@ The Mods page lists ATW's mods, the player's own Fabric mods and Lunar's. Three 
   Lunar's own objects. They are found by the few names Lunar does not scramble (`getId`, `isEnabled`,
   `setEnabled`, `get`, `update`, `reset`). `scripts/versions/lunarnames.py` finds the one class to start from.
 
-Lunar's editor for places on screen, and its profiles, stay Lunar's ("Edit HUD", "Profiles"). Right Shift opens our Mods
+Lunar's editor for places on screen stays Lunar's, with our menu in its middle. Profiles are a page of ours on Lunar's own list (`link/LunarProfiles`). Right Shift opens our Mods
 page, also from our menus. In a world Lunar's key opens its editor first; `Menus` recognizes that page by the setting
-`MOD_MENU_KEYBIND` it holds and puts ours there, unless "Edit HUD" asked for it. The key itself is fixed in our code
+`MOD_MENU_KEYBIND` it holds and puts ours there. What of Lunar's may be seen at all is in [BRANDING.md](BRANDING.md#lunars-look-never-shows). The key itself is fixed in our code
 (`AtwScreen.MENU_KEY`): a player who changes it in Lunar's controls gets the new key in a world only.
 
 ## Renderer
@@ -424,7 +490,7 @@ game's Graphics API is left on "Default". Everything else there draws with Apple
 
 - **Iris and Pure Metal exclude each other**: Iris 1.12 knows OpenGL and Vulkan and ends the game on any other renderer. `speedmods.txt` says so with
   `~iris`, and `GameMods::holdBack` lets one of them wait before each start, by what `ShaderFiles::renderer` says. A player's own Iris always wins.
-- So the Shaders page says that looks need OpenGL and offers it for the next start; from there "Use Metal" leads back.
+- So the Shaders page says that shaders need OpenGL and offers it for the next start; from there "Use Metal" leads back.
 - **Fall-back**: a start with Metal that does not reach the menu makes Minecraft itself write "opengl" into `options.txt`. Without the mod (switched off,
   not downloaded, held back) the launcher passes `--graphicsBackend opengl`, because 26.4's own choice, Vulkan through MoltenVK, stutters.
 - `ShaderFiles::renderer` and the looks say `apple` for Apple's OpenGL, `vulkan` for MoltenVK and `metal` for the mod.
@@ -477,7 +543,7 @@ page is the same for both.
   both read. The first one is chosen by the graphics card's memory; after that only the player changes it. A look's own names for
   the three stand in the list. Below 50 FPS the page and one line in the chat offer something lighter: a lower step, then a lighter look, then Off.
 - `light` means 60 FPS and more on Low on a laptop with Intel Iris Xe at 1920 x 1080, `heavy` less than that. On a computer with less than 3 GB
-  of graphics memory the page says "Too heavy here" for the heavy ones and recommends the first light one. Nothing is chosen by itself.
+  of graphics memory the page says "Too heavy here" for the heavy ones. Nothing is chosen by itself.
 - The pictures show Minecraft, so they are not in the repository: `res/menu/shaders`, copied to `branding/shaders`, which the game gets as
   `-Datw.shaders`. `<look>-<place>.jpg` (1920 x 1080; places are day, sunset, night, rain, water, cave, nether) and `<look>-card.jpg`, with
   `off` for Minecraft without shaders. One set serves all versions. Without them the pages show colors.
@@ -585,6 +651,8 @@ stay outside the repository.
 difference real only when all runs of one setup beat all of the other by more than runs of the same setup differ. Start a measurement with
 the driver's `settle SECONDS`, which waits until every chunk in view is built.
 
+**Connections.** `scripts/tests/connect` has a made-up server that breaks off in every way and runs 1.8.9 and the newer versions through it; its README says how.
+
 **Broken parts.** `fail MINIMAP PATHS` makes parts throw, `fail` ends that, `works` lists which are on.
 
 `modern/build.py --test` adds a driver (`modern/src/test`) that follows steps from the file in
@@ -594,3 +662,9 @@ every startup frame for pictures. The game answers on its log. From 26.3 the gam
 to a window without focus, so on a hidden desktop use the driver's `keyevent` and `clickat`. Test packages need an empty server
 list and volume 0. Settings copied from another package can name that package in
 `jvmArgs`, for example as a GC log path; remove it, or the test writes there.
+
+## Bringing a copy up to date
+
+`scripts/update_copy.py NEW COPY --backup FOLDER` puts the program of a new package into a copy somebody plays with, on Windows, Mac and Linux. Sign-ins, settings,
+profiles, options, servers, worlds, packs, screenshots, skins and downloaded versions stay. Close the game and the launcher first. `--dry` only counts.
+`scripts/tests/test_update_copy.py` tests it.

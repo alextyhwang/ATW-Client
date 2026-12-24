@@ -42,13 +42,15 @@ Minecraft chooses for itself. 1.8.9 always needs X11 or Xwayland.
 
 ## Your sign-in
 
-`config/account.dat` is encrypted with your master password, as on Windows. "Remember on this PC" keeps that password in `config/unlock.dat`, sealed with a
-key of this computer:
+There is no password to invent. `config/account.dat` is sealed with a key of this computer:
 
 - in your desktop's keyring (GNOME Keyring, KWallet, KeePassXC: anything that speaks Secret Service), if there is one
 - otherwise in `~/.local/share/atw-client/unlock.key`, a file only your user can read
 
-The window says which one it is when you point at the switch, and `logs/launcher/main.log` says it too. A copy of the folder alone opens nothing.
+A copy of the folder alone opens nothing. If you want one sign-in for several computers, switch on "Master Password" in the Game tab: `config/account.dat` then opens
+with that password anywhere, on Windows and the Mac too. Copy it into the other package, and its first start asks for the password instead of Microsoft.
+"Remember on this PC" keeps the password in `config/unlock.dat`, sealed with the same key as above. If that key can't be reached, you type the password once each time you
+open the launcher. Forgot it? Sign in again; your settings stay.
 
 ## Where things are
 

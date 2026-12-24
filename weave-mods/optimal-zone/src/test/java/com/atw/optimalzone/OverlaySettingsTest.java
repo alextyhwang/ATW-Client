@@ -34,8 +34,16 @@ class OverlaySettingsTest {
     }
 
     @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> rows() {
+        return OverlaySettings.describe(mod).stream().flatMap(module -> ((List<Map<String, Object>>) module.get("settings")).stream()).toList();
+    }
+
+    private Map<String, Object> module(String id) {
+        return OverlaySettings.describe(mod).stream().filter(module -> module.get("id").equals(id)).findFirst().orElseThrow();
+    }
+
     private Map<String, Object> row(String name) {
-        return ((List<Map<String, Object>>) OverlaySettings.describe(mod).get("settings")).stream().filter(row -> row.get("name").equals(name)).findFirst().orElseThrow();
+        return rows().stream().filter(row -> row.get("name").equals(name)).findFirst().orElseThrow();
     }
 
     @SuppressWarnings("unchecked")
@@ -44,20 +52,55 @@ class OverlaySettingsTest {
     private static Object now(Map<String, Object> row) { return ((Supplier<?>) row.get("get")).get(); }
 
     @Test void everythingStartsAsItAlwaysDid() {
-        assertTrue(mod.isEnabled() && mod.isChamsEnabled() && mod.isMinimapEnabled() && mod.isOptimalZoneEnabled() && mod.isProjectilesEnabled() && mod.isInvisOverlayEnabled());
+        assertTrue(mod.isChamsEnabled() && mod.isMinimapEnabled() && mod.isOptimalZoneEnabled() && mod.isProjectilesEnabled() && mod.isInvisOverlayEnabled());
         assertEquals("diorama", mod.minimap().mapStyle());
         assertEquals(Keyboard.KEY_M, mod.config().bigMapKey);
         assertFalse(Files.exists(file), "looking changes nothing");
     }
 
-    @SuppressWarnings("unchecked")
     @Test void everySettingStandsAtItsDefaultAndCanBeRead() {
-        for (Map<String, Object> row : (List<Map<String, Object>>) OverlaySettings.describe(mod).get("settings"))
-            if (row.containsKey("default") && !row.get("name").equals("Reuse player boxes for paths")) assertEquals(row.get("default"), now(row), row.get("name").toString());
+        // Lunar is not here, so what is asked of its minimap has no answer.
+        for (Map<String, Object> row : rows())
+            if (row.containsKey("default") && !List.of("Reuse player boxes for paths", "Animals and monsters").contains(row.get("name"))) assertEquals(row.get("default"), now(row), row.get("name").toString());
+    }
+
+    @Test void eachPartIsAModWithItsOwnSwitch() {
+        assertEquals(List.of("atw-outlines", "atw-aim", "atw-paths", "atw-alerts", "minimap"), OverlaySettings.describe(mod).stream().map(module -> module.get("id")).toList());
+        choose(module("atw-aim"), false);
+        choose(module("atw-alerts"), false);
+        assertFalse(mod.isOptimalZoneEnabled() || mod.config().alerts);
+        assertTrue(mod.isChamsEnabled() && mod.isProjectilesEnabled() && mod.isMinimapEnabled());
+        choose(module("atw-outlines"), false);
+        assertFalse(mod.isChamsEnabled() || mod.isInvisOverlayEnabled());
+        mod.toggleChams();
+        assertTrue(mod.isChamsEnabled() && Boolean.TRUE.equals(now(module("atw-outlines"))), "the command switches the mod on with it");
+        assertFalse(mod.isInvisOverlayEnabled(), "and nothing else");
+        assertEquals("minimap", module("minimap").get("lunar"));
+        OverlayConfig next = OverlayConfig.load(file);
+        assertFalse(next.optimalZone || next.alerts || next.invisible);
+        assertTrue(next.outlines && next.chams);
+    }
+
+    @Test void theOneSwitchOfBeforeBecomesOneForEach() throws Exception {
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, "{\"enabled\":false,\"chams\":true,\"invisible\":true,\"optimalZone\":false,\"projectiles\":true,\"minimap\":true}");
+        OverlayConfig off = OverlayConfig.load(file);
+        assertFalse(off.outlines || off.optimalZone || off.projectiles || off.alerts || off.minimap);
+        off.save();
+        OverlayConfig next = OverlayConfig.load(file);
+        assertTrue(next.flipAll());
+        assertTrue(next.outlines && next.projectiles && next.minimap && next.alerts, "what was on comes back");
+        assertFalse(next.optimalZone, "and what was off stays off");
+        Files.writeString(file, "{\"enabled\":true,\"chams\":false,\"invisible\":false}");
+        OverlayConfig outlines = OverlayConfig.load(file);
+        assertFalse(outlines.outlines);
+        assertTrue(outlines.chams && outlines.invisible, "its switch shows both kinds again");
+        Files.writeString(file, "{\"enabled\":false,\"chams\":false,\"invisible\":false,\"optimalZone\":false,\"projectiles\":false,\"alerts\":false,\"minimap\":false}");
+        assertFalse(OverlayConfig.load(file).projectiles, "nothing was on, so nothing goes on");
     }
 
     @Test void commandsAndMenuChangeTheSameSettingAndItLasts() {
-        Map<String, Object> chams = row("Show players through walls"), style = row("Map style"), terrain = row("Blocks on the map");
+        Map<String, Object> chams = row("Show players through walls"), style = row("Map style");
         mod.toggleChams();
         assertEquals(false, now(chams));
         choose(chams, true);
@@ -66,12 +109,12 @@ class OverlaySettingsTest {
         mod.setMinimapStyle("classic");
         assertEquals("Flat", now(style));
         mod.toggleMinimapTerrain();
-        assertEquals(false, now(terrain));
+        assertEquals("No blocks", now(style));
         assertFalse(mod.minimap().isTerrainEnabled());
         choose(row("Big map"), Keyboard.KEY_B);
         OverlayConfig next = OverlayConfig.load(file);
         assertFalse(next.chams || next.diorama || next.terrain);
-        assertTrue(next.enabled && next.minimap);
+        assertTrue(next.outlines && next.minimap);
         assertEquals(Keyboard.KEY_B, next.bigMapKey);
     }
 
@@ -101,7 +144,7 @@ class OverlaySettingsTest {
     }
 
     @Test void zoomChoicesFollowTheKeys() {
-        Map<String, Object> small = row("Map zoom"), big = row("Big map zoom");
+        Map<String, Object> small = row("Zoom"), big = row("Big map zoom");
         mod.minimap().zoom("in");
         assertEquals("Normal", now(small), "one step in from automatic");
         choose(small, "Closest");
@@ -110,5 +153,13 @@ class OverlaySettingsTest {
         mod.minimap().zoom("auto");
         assertEquals("Automatic", now(small));
         assertEquals("Farthest", now(big));
+        choose(small, "Close");
+        choose(big, "Far");
+        mod.minimap().zoom("auto");
+        mod.changed();
+        assertEquals("Automatic", now(small), "the key counts until the page says something else");
+        OverlayConfig next = OverlayConfig.load(file);
+        assertEquals(2, next.smallZoom);
+        assertEquals(3, next.bigZoom);
     }
 }

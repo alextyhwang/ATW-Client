@@ -26,6 +26,12 @@ SHAPES = {
             void write(java.util.Map<String, byte[]> all, Path part, Path file) throws java.io.IOException {
                 java.util.TreeMap<String, byte[]> sorted = new java.util.TreeMap<>(all); System.out.println(sorted.size()); Files.move(part, file);
             }
+            java.util.Set<String> getSyntheticClasses() { return java.util.Set.of("Late"); }
+            private void one(String name, java.util.concurrent.ConcurrentMap<String, byte[]> all, java.util.Set<Object> seen) { if (seen.add(name)) all.put(name, new byte[1]); }
+            void left(java.util.concurrent.ConcurrentMap<String, byte[]> all) {
+                java.util.TreeSet<String> names = new java.util.TreeSet<>(getSyntheticClasses()); java.util.Set<Object> seen = new java.util.HashSet<>();
+                for (String name : names) one(name, all, seen);
+            }
         }""",
     "com/moonsworth/lunar/ichor/util/FileLogger": """
         public class FileLogger { public final StringBuilder file = new StringBuilder(); private void saveToFile(String text) { file.append(text); } public void print(String text) { saveToFile(text); } }""",
@@ -48,7 +54,28 @@ SHAPES = {
             enum Version { v1_8 }
             public static String folder() { return hash(Version.v1_8, "lunar"); }
             private static String hash(Object... of) { return Integer.toHexString(java.util.Objects.hash(of)); }
+            public static java.util.List<String> sums(java.util.List<java.nio.file.Path> files) { return files.stream().map(com.moonsworth.lunar.ichor.util.Sha::of).toList(); }
             public Void apply(Object from) { System.out.println("LUNARCLIENT_STATUS_PREINIT"); return null; } }""",
+    "com/moonsworth/lunar/ichor/util/Sha": """
+        public class Sha { public static String of(java.nio.file.Path file) { throw new IllegalStateException("read to the last byte"); } }""",
+    "com/moonsworth/lunar/genesis/OldBaker": """
+        import java.util.*; import java.util.zip.*;
+        public class OldBaker {
+            public static void read(java.nio.file.Path from, Map<String, byte[]> to) throws java.io.IOException {
+                try (ZipFile zip = new ZipFile(from.toFile())) {
+                    System.out.println("Loading baked classes...");
+                    for (Enumeration<? extends ZipEntry> all = zip.entries(); all.hasMoreElements();) { ZipEntry one = all.nextElement(); to.put(one.getName(), zip.getInputStream(one).readAllBytes()); }
+                }
+            }
+        }""",
+    "com/moonsworth/lunar/client/Hat": """
+        public class Hat {
+            public static int looked; public boolean loaded; private String model = "hats/top.obj", name = "top";
+            public void load() { if (loaded) throw new IllegalStateException(); looked++; if (model.isEmpty()) { loaded = true; return; } System.out.println("Could not load the model at " + model + " for cosmetic " + name + " since it does not exist"); }
+        }""",
+    "software/bernie/geckolib3/GeckolibCosmeticManager": """
+        import java.util.*;
+        public class GeckolibCosmeticManager { public int looked; public void reloadCosmetics(Map<String, String> all) { for (String one : all.values()) looked += one.length(); } }""",
     "com/moonsworth/lunar/ichor/Stage": "public enum Stage { EXTERNAL_REMAP, MIXIN }",
     "com/moonsworth/lunar/ichor/StageLoader": """
         public class StageLoader extends ClassLoader {
@@ -97,6 +124,55 @@ SHAPES = {
         }""",
     "com/moonsworth/lunar/client/Words": """
         public class Words { static String full() { return "1.21.11 (v2.23.43-2651)"; } public static String corner() { return "Version " + full(); } }""",
+    "com/moonsworth/lunar/client/Knob": """
+        import java.util.function.BooleanSupplier;
+        public class Knob extends Part { public Knob(String name) { super(name); } }""",
+    "com/moonsworth/lunar/client/Eye": "public class Eye extends Part { public Eye() { super(\"eye\"); } }",
+    "com/moonsworth/lunar/client/Part": """
+        import java.util.function.BooleanSupplier;
+        public class Part { public String name; public BooleanSupplier shown = () -> true; public Part(String name) { this.name = name; } public void when(BooleanSupplier shown) { this.shown = shown; } }""",
+    "com/moonsworth/lunar/client/Editor": """
+        public class Editor {
+            private final Knob mods, looks, waves; private final Eye eye = new Eye(); private final String other = "addModsToRegion"; public final StringBuilder drawn = new StringBuilder();
+            public Editor() { this(null); }
+            public Editor(String from) { mods = new Knob("mods"); looks = new Knob("btnCosmetics"); waves = new Knob("btnEmotes"); looks.when(() -> from == null); waves.when(() -> from == null); }
+            private void logo(StringBuilder to) { to.append("LUNAR").append("CLIENT"); }
+            public String draw() { drawn.setLength(0); for (Part k : new Part[] {mods, looks, waves, eye}) if (k.shown.getAsBoolean()) drawn.append(k.name); logo(drawn); return drawn.toString(); }
+        }""",
+    "com/moonsworth/lunar/client/Drag": "public class Drag { public int frame(boolean chosen) { return chosen ? 0x507FFFD4 : 0xFF7FFFD4; } public int red() { return 0x80FF3333; } private String mark; public java.util.List<String> marks() { mark = \"help\"; return java.util.List.of(mark); } }",
+    # Lunar's web pages: a route, what opens it, the screen around it and what looks after it.
+    "com/moonsworth/lunar/client/Route": "public class Route { private final String path; public Route(String path) { this.path = path; } public String getPath() { return path; } }",
+    "com/moonsworth/lunar/client/Browser": """
+        public class Browser { public String at = ""; public void go(Route route, Object state, boolean again) { System.setProperty("t.log", "Routing to %s"); if (state != null || again) at = route.getPath(); } public void home(Route route, Object state) { go(route, state, false); } }""",
+    "com/moonsworth/lunar/client/Opener": """
+        public class Opener { public final String zone = "GameUI Render"; public Object screen; public void bridge$displayScreen(Object screen) { this.screen = screen; } public void open(Route route) { open(route, "state"); } public void open(Route route, Object state) { bridge$displayScreen(new Around(route, state)); } }""",
+    "com/moonsworth/lunar/client/Around": """
+        public class Around {
+            private final Route route; private final Object state; public boolean ready; public Around(Route route) { this(route, null); } public Around(Route route, Object state) { this.route = route; this.state = state; }
+            public void draw(StringBuilder to, Object pointer, float part) { if (!ready) { waits(to, state); return; } to.append(route.getPath()); }
+            private void waits(StringBuilder to, Object state) { to.append("logo/logo-128x117.png").append("loadingInterface"); }
+        }""",
+    "com/moonsworth/lunar/client/Blank": """
+        public class Blank { public static int ends; public static void look(int seconds) { try { if (seconds > 10) throw new IllegalStateException("ATW's main menu stayed blank"); } catch (IllegalStateException e) { ends++; } } }""",
+    "com/moonsworth/lunar/client/Profile": "public class Profile { public final String name; public Profile(String name) { this.name = name; } }",
+    "com/moonsworth/lunar/client/Profiles": """
+        import java.util.*;
+        public class Profiles {
+            private final List<Profile> all = new ArrayList<>(); private Profile now; public int saved;
+            public Profiles() {} public List<Profile> b() { return all; } public Profile a() { return now; }
+            public void c(Profile p) { if (p.equals(now)) { System.setProperty("t.log", "We are attempt to switch to the current loaded profile."); return; } now = p; }
+            public void d(Profile p) { all.remove(p); deleteDirectory(p); } private static void deleteDirectory(Profile p) { }
+            public void e(Profile p) { if (all.stream().anyMatch(o -> o.name.equals(p.name))) return; all.add(p); }
+            public void f() { try { saved++; if (saved > 90) throw new Exception(); } catch (Exception x) { System.setProperty("t.log", "Couldn't save to file [%s]"); } }
+        }""",
+    "com/moonsworth/lunar/client/Message": "public class Message { public String text; public Message(String text) { this.text = text; } }",
+    "com/moonsworth/lunar/client/Messages": """
+        public class Messages {
+            public static final String SOUND; static { String folder = "lunar"; SOUND = folder.concat(":").concat("sound/friend_message.ogg"); }
+            public final java.util.Queue<Message> all = new java.util.concurrent.ConcurrentLinkedQueue<>(); public int sounds;
+            public Message add(Message one) { all.add(one); return one; } public void build(java.util.function.Consumer<Message> how) { Message one = new Message(""); how.accept(one); add(one); }
+            public void friend(java.util.UUID id, String name) { if (SOUND.isEmpty()) return; sounds++; add(new Message(name)); } public String clear() { return "notification:clear"; }
+        }""",
     "com/moonsworth/lunar/client/Listed": """
         import java.util.*; public class Listed { private final Map<String, String> all = new HashMap<>(); public Map<String, String> all() { return all; } }""",
     "com/moonsworth/lunar/client/Pinned": """
@@ -107,6 +183,65 @@ SHAPES = {
             public void add(String server) { if (server.isEmpty()) return; super.all().put(server, server); }
             public void saved(String server) { packs.put(server, server); }
             public Map<String, String> packs() { return packs; }
+        }""",
+    "com/moonsworth/lunar/client/Screen": "public class Screen { public double wide() { return 960; } public double high() { return 540; } public float x() { return 1; } }",
+    "com/moonsworth/lunar/client/Item": """
+        public abstract class Item {
+            public double left, top; public void place(Screen on) { left = on.wide() / 2; top = on.high() / 2 + on.x(); } public boolean over(Screen on) { return on.wide() > on.high(); }
+            public float width, height; 
+            public void size(float width, float height) { this.width = width; this.height = height; }
+        }""",
+    "com/moonsworth/lunar/client/Mod": "public class Mod { public final boolean on; public Mod(boolean on) { this.on = on; } }",
+    "com/moonsworth/lunar/client/MapMod": """
+        public class MapMod extends Mod { public String far = "showDistantWaypoints", wide = "mapWidth"; public MapMod() { super(false); } public String getId() { return "MINIMAP"; } }""",
+    "com/moonsworth/lunar/client/MapItem": """
+        public class MapItem extends Item {
+            public final StringBuilder drawn = new StringBuilder();
+            public boolean kept() { return true; }
+            public boolean shown(boolean editor) { return editor; }
+            public void draw(StringBuilder to, float x, float y, boolean editor) {
+                float side = editor ? 10 : 20;
+                for (int i = 0; i < 2; i++) { if (i == 1 && editor) continue; size(side, side); to.append(editor ? "minecraft:plains" : "%.2f, %.2f, %.2f"); }
+            }
+        }""",
+    "com/moonsworth/lunar/client/MapChunks": """
+        public class MapChunks {
+            public int work; public final String thread = "lunar-map-manager-thread";
+            public void setup() { work++; } public void clear() { work = 0; } public void came(String chunk) { if (chunk != null) work++; } public void left(String chunk) { work++; }
+            public void send() { work++; } public void move(int x, int z, boolean now) { work++; } public void resize(int x, int z) { own(x, z); } public void reset() { work++; }
+            private void own(int x, int z) { work++; } public int count() { return work; } public void shown(String pen, String player) { work++; }
+        }""",
+    "com/moonsworth/lunar/client/Catalog": """
+        import java.util.*; import java.util.function.UnaryOperator;
+        public class Catalog {
+            public interface Rule { boolean drops(String entry, String found); }
+            public final Map<String, String> all; public final int looked;
+            public Catalog(String name, Collection<String> entries, int version, UnaryOperator<String> find) { this(name, entries, version, find, null); }
+            public Catalog(String name, Collection<String> entries, int version, UnaryOperator<String> find, Rule rule) {
+                Builder b = new Builder(name, version, find); b.fill(entries); b.find(); b.compare(); b.rule(rule); b.news(); all = b.all; looked = b.looked;
+            }
+            static class Builder {
+                final Map<String, String> all = new TreeMap<>(), found = new HashMap<>(); final UnaryOperator<String> find; int looked;
+                Builder(String name, int version, UnaryOperator<String> find) { this.find = find; }
+                void fill(Collection<String> entries) { for (String e : entries) all.put(e, e); }
+                void find() { all.keySet().removeIf(e -> { looked++; found.put(e, find.apply(e)); return found.get(e) == null; }); }
+                void compare() { looked += 100; } void news() { looked += 1000; }
+                void rule(Rule rule) { if (rule != null) all.keySet().removeIf(e -> rule.drops(e, found.get(e))); }
+            }
+        }""",
+    "com/moonsworth/lunar/client/Page": """
+        public class Page {
+            public int players, prepared; public boolean home = true;
+            private Page inside() { return home ? this : null; } private Object player() { players++; return this; }
+            public Object bridge$getWorld() { return null; } public void bridge$prepare(Object player) { prepared++; }
+            public void initGui() { if (inside() != null) { Object player = inside().player(); if (player != null && bridge$getWorld() == null) bridge$prepare(player); } }
+        }""",
+    "com/moonsworth/lunar/client/Shown": """
+        import java.util.concurrent.ConcurrentHashMap;
+        public class Shown {
+            public final ConcurrentHashMap<String, StringBuilder> all = new ConcurrentHashMap<>(); public static int made, ticks; private static Shown player;
+            private static Shown player() { if (player == null) { made++; player = new Shown(); } return player; } public void incrementTicksExisted() { ticks++; }
+            public void tick(String event) { if (player() != null) { player().incrementTicksExisted(); for (StringBuilder s : all.values()) s.append(event); } }
         }""",
     "org/spongepowered/asm/mixin/extensibility/IMixinConfigPlugin": """
         import java.util.List;

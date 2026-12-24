@@ -17,11 +17,19 @@ weave {
             "com.atw.rebrand.hook.ItemEntityLogHook",
             // Menu look only: Lunar's shared buttons and main menu, and vanilla buttons.
             "com.atw.rebrand.hook.LunarMenuHook",
+            "com.atw.rebrand.hook.ScreenGateHook",
             "com.atw.rebrand.hook.GuiButtonHook",
             "com.atw.rebrand.hook.GameScreenHook",
             "com.atw.rebrand.hook.SoundHook",
+            // Cancel and Esc on "Connecting to the server".
+            "com.atw.rebrand.hook.ConnectHook",
             "com.atw.rebrand.hook.CloseHook",
-            "com.atw.rebrand.hook.FullScreenHook"
+            "com.atw.rebrand.hook.DebugScreenHook",
+            "com.atw.rebrand.hook.FullScreenHook",
+            "com.atw.rebrand.hook.IconHook", "com.atw.rebrand.hook.CornerHook",
+            "com.atw.rebrand.hook.AnswerHook",
+            "com.atw.rebrand.hook.FramesHook",
+            "com.atw.rebrand.hook.KeysHook"
         )
         mcpMappings()
     }
@@ -54,9 +62,9 @@ tasks.jar {
 tasks.processResources {
     from("../../res/lunar-overrides") { into("atw-branding") }
     from("../../res/fonts/Minecraft.ttf") { into("atw-rebrand") }
-    from("../../res/mod-texts.json") { into("atw-rebrand") }
+    for (words in listOf("mod-texts", "mod-tabs")) from("../../res/$words.json") { into("atw-rebrand") }
     from("../../res/menu") { include("*.jpg", "CREDITS.txt"); into("atw-rebrand/menu") }
-    from("../../res/sounds") { include("click.ogg", "ready.ogg"); into("atw-rebrand/sounds") }
+    from("../../res/sounds") { include("techno.ogg", "ready.ogg"); into("atw-rebrand/sounds") }
     from("../../res/mod-icons") { include("*.png"); exclude("sheet.png"); into("atw-rebrand/icons") }
     // The plugin generates the authoritative 1.4.1 metadata from weave.configure.
     exclude("weave.mod.json", "atw-levelhead-local.properties")
@@ -69,6 +77,15 @@ tasks.test {
     systemProperty("atw.namedJar", System.getenv("ATW_NAMED_JAR") ?: "")
     // Optional: point ATW_LUNAR_JAR at the pinned lunar.jar to check the menu hooks on it.
     systemProperty("atw.lunarJar", System.getenv("ATW_LUNAR_JAR") ?: "")
+    // Optional: point ATW_OPTIFINE_JAR at an mcp-named game with OptiFine in it to check its options.
+    systemProperty("atw.optifineJar", System.getenv("ATW_OPTIFINE_JAR") ?: "")
+}
+
+// The driver of scripts/tests/connect: a mod of its own, only for test packages.
+val driver by sourceSets.creating { compileClasspath += sourceSets.main.get().compileClasspath }
+tasks.register<Jar>("driverJar") {
+    archiveBaseName.set("ATWConnectDrive")
+    from(driver.output)
 }
 
 tasks.named<Jar>("sourcesJar") {

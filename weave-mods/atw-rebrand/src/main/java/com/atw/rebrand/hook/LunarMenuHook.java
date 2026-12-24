@@ -18,7 +18,7 @@ public final class LunarMenuHook extends Hook {
     private static final String TRANSLATE_DESC = "(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;";
 
     public LunarMenuHook() { super(TEXT_BUTTON, ICON_BUTTON, MAIN_MENU, GRAPHICS, FONT, MENU_BASE,
-            TEXT_FIELD, HUD_SCREEN, LOGO, HEADER, ACCOUNT, LOADING, WINDOW, SLIDER, SWITCH_OPTION, ARROW, LOGIN, GAME_SIDE); }
+            TEXT_FIELD, HUD_SCREEN, LOGO, HEADER, ACCOUNT, LOADING, WINDOW, SLIDER, SWITCH_OPTION, ARROW, LOGIN, GAME_SIDE, FIELD_KEYS); }
 
     @Override public void transform(@NotNull ClassNode node, @NotNull AssemblerConfig cfg) {
         boolean changed = node.name.equals(TEXT_BUTTON) ? textButton(node)
@@ -36,10 +36,15 @@ public final class LunarMenuHook extends Hook {
                 : node.name.equals(LOGIN) ? login(node)
                 : node.name.equals(GAME_SIDE) ? escape(node)
                 : node.name.equals(TEXT_FIELD) ? textField(node)
+                : node.name.equals(FIELD_KEYS) ? fieldKeys(node)
                 : node.name.equals(LOGO) || node.name.equals(HEADER) ? mark(node)
                 : node.name.equals(MAIN_MENU) && mainMenu(node);
         if (changed) cfg.computeFrames();
-        else ATWRebrand.log("Menu style skipped an unfamiliar class.");
+        else {
+            ATWRebrand.log("Menu style skipped an unfamiliar class: " + node.name);
+            // One of the menus would then be Lunar's, so Gate opens the plain one.
+            if (java.util.Set.of(MAIN_MENU, MENU_BASE, HUD_SCREEN, WINDOW, TEXT_BUTTON, ICON_BUTTON).contains(node.name)) System.setProperty("atw.unfamiliar", node.name);
+        }
     }
 
     private static boolean textButton(ClassNode node) {
@@ -202,6 +207,23 @@ public final class LunarMenuHook extends Hook {
         return changed > 0;
     }
 
+    /** Lunar's fields copy and paste by the signs Ctrl makes of letters. Cmd on the Mac makes none. */
+    private static boolean fieldKeys(ClassNode node) {
+        for (MethodNode m : node.methods) {
+            if (!m.desc.startsWith("(CL") || !m.desc.endsWith(";)Z")) continue;
+            for (AbstractInsnNode insn : m.instructions.toArray()) {
+                if (insn.getOpcode() != LOOKUPSWITCH || !((LookupSwitchInsnNode) insn).keys.equals(java.util.List.of(1, 3, 22, 24))) continue;
+                InsnList code = new InsnList();
+                code.add(new VarInsnNode(ILOAD, 1));
+                code.add(new MethodInsnNode(INVOKESTATIC, "com/atw/rebrand/skin/TextKeys", "forLunar", "(C)C", false));
+                code.add(new VarInsnNode(ISTORE, 1));
+                m.instructions.insert(code);
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static boolean textField(ClassNode node) {
         MethodInsnNode panel = null;
         for (MethodNode m : node.methods) if (panel == null) panel = panelCall(m);
@@ -254,7 +276,9 @@ public final class LunarMenuHook extends Hook {
         code = new InsnList();
         code.add(new VarInsnNode(ILOAD, 1));
         ask(wheel, code, MODS, "wheel", "(I)Z", new InsnNode(ICONST_1), new InsnNode(IRETURN));
-        ask(key, new InsnList(), MODS, "ignoresKeys", "()Z", new InsnNode(RETURN));
+        code = new InsnList();
+        code.add(new VarInsnNode(ALOAD, 2));
+        ask(key, code, MODS, "ignoresKeys", "(Ljava/lang/Object;)Z", new InsnNode(RETURN));
         return true;
     }
 

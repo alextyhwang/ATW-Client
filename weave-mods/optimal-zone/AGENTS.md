@@ -17,6 +17,9 @@ for the shared loader and installation contracts.
 - Restore GL state after every pass. The HUD guard uses raw GL attribute/matrix
   stacks; mixing cached GlStateManager mutations into that guard desynchronizes
   Minecraft's state.
+- The minimap is Lunar's mod with our map in it (README, "One minimap"). Lunar's switch,
+  settings and server rules count; never keep our map up where Lunar would hide its own,
+  and never let Lunar's own drawing or chunk collecting run beside ours.
 - Minimap data comes from loaded client entities/blocks. Build snapshots and
   bounded terrain samples on ticks; the HUD path interpolates and draws cached
   textures. Preserve dirty-region uploads and world-change cleanup.

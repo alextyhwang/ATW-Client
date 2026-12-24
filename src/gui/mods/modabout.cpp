@@ -2,6 +2,7 @@
 
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QLineEdit>
 #include <QPainter>
 #include <QPushButton>
 #include <QScrollArea>
@@ -51,6 +52,9 @@ ModAbout::ModAbout(QWidget* parent) : QWidget(parent) {
     back = new QPushButton(QStringLiteral("Back"));
     back->setCursor(Qt::PointingHandCursor);
     connect(back, &QPushButton::clicked, this, &ModAbout::closed);
+    remove = new QPushButton(QStringLiteral("Remove"));
+    remove->setCursor(Qt::PointingHandCursor);
+    connect(remove, &QPushButton::clicked, this, &ModAbout::removed);
 
     QVBoxLayout* words = new QVBoxLayout();
     words->setSpacing(5);
@@ -62,6 +66,7 @@ ModAbout::ModAbout(QWidget* parent) : QWidget(parent) {
     header->setSpacing(14);
     header->addWidget(icon);
     header->addLayout(words, 1);
+    header->addWidget(remove, 0, Qt::AlignVCenter);
     header->addWidget(back, 0, Qt::AlignVCenter);
 
     scroll = new QScrollArea();
@@ -77,10 +82,11 @@ ModAbout::ModAbout(QWidget* parent) : QWidget(parent) {
     layout->addWidget(scroll, 1);
 }
 
-void ModAbout::show(const QPixmap& picture, const ModTexts::Text& about, const QString& state) {
+void ModAbout::show(const QPixmap& picture, const ModTexts::Text& about, const Own& own) {
     icon->setPixmap(picture.scaled(kIcon, kIcon));
     name->setText(about.name);
-    line->setText(state.isEmpty() ? about.line : about.line + QLatin1Char('\n') + state);
+    line->setText(about.line);
+    remove->setVisible(own.removable);
 
     QWidget* page = new QWidget();
     page->setObjectName(QStringLiteral("modAboutPage"));
@@ -96,6 +102,14 @@ void ModAbout::show(const QPixmap& picture, const ModTexts::Text& about, const Q
             layout->addWidget(text(part.head, "setupStatus"));
         layout->addWidget(text(part.text, "modText"));
         layout->addSpacing(9);
+    }
+    if (own.agent) {
+        layout->addWidget(text(QStringLiteral("Option"), "setupStatus"));
+        QLineEdit* option = new QLineEdit(own.option);
+        option->setPlaceholderText(QStringLiteral("None"));
+        option->setAccessibleName(QStringLiteral("Option"));
+        connect(option, &QLineEdit::textEdited, this, &ModAbout::optionChanged);
+        layout->addWidget(option);
     }
     layout->addStretch();
     scroll->setWidget(page);    // deletes the one before

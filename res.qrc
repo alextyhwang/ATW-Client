@@ -2,18 +2,25 @@
     <qresource prefix="/">
         <file>res/fonts/Minecraft.ttf</file>
         <file>res/branding/accents/blue.png</file>
+        <file>res/branding/accents/blue-launcher.png</file>
         <file>res/branding/accents/cyan.png</file>
+        <file>res/branding/accents/cyan-launcher.png</file>
         <file>res/branding/accents/green.png</file>
+        <file>res/branding/accents/green-launcher.png</file>
         <file>res/branding/accents/gold.png</file>
+        <file>res/branding/accents/gold-launcher.png</file>
         <file>res/branding/accents/orange.png</file>
+        <file>res/branding/accents/orange-launcher.png</file>
         <file>res/branding/accents/red.png</file>
+        <file>res/branding/accents/red-launcher.png</file>
         <file>res/branding/accents/pink.png</file>
+        <file>res/branding/accents/pink-launcher.png</file>
         <file>res/branding/accents/purple.png</file>
+        <file>res/branding/accents/purple-launcher.png</file>
         <file>res/icons/cog.svg</file>
         <file>res/icons/config.svg</file>
         <file>res/icons/launch.svg</file>
         <file>res/icons/openfolder.svg</file>
-        <file>res/icons/agent.svg</file>
         <file>res/icons/minecraft.svg</file>
         <file>res/icons/mod.svg</file>
         <file>res/version-icons/1.16.png</file>
@@ -27,10 +34,16 @@
         <file>res/version-icons/26.2.png</file>
         <file>res/version-icons/26.3.png</file>
         <file>res/version-icons/26.4.png</file>
-        <file>res/mod-icons/atw-overlay.png</file>
+        <file>res/mod-icons/atw-aim.png</file>
+        <file>res/mod-icons/atw-alerts.png</file>
+        <file>res/mod-icons/atw-outlines.png</file>
+        <file>res/mod-icons/atw-paths.png</file>
+        <file>res/mod-icons/minimap.png</file>
         <file>res/mod-icons/atw-levelhead.png</file>
         <file>res/mod-icons/atw-safe-walk.png</file>
         <file>res/mod-icons/nohitdelay.png</file>
+        <file>res/mod-icons/pack_organizer.png</file>
+        <file>res/mod-icons/server_address.png</file>
         <file>res/mod-icons/rawinput.png</file>
         <file>res/mod-icons/atw-render-boost.png</file>
         <file>res/mod-icons/atw-audio-follow.png</file>

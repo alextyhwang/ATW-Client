@@ -13,8 +13,10 @@
 #include <QVBoxLayout>
 
 #include "auth/accountsession.h"
+#include "core/versions/gameversions.h"
 #include "gui/style/accent.h"
 #include "gui/style/atwtheme.h"
+#include "gui/widgets/crown.h"
 #include "gui/widgets/looktiles.h"
 #include "gui/widgets/playerview.h"
 #include "gui/widgets/segmentswitch.h"
@@ -27,6 +29,8 @@ constexpr int kPlayerWidth = 172;
 constexpr int kGap = 14;
 constexpr int kResultMs = 5000;    // how long "Cape changed" and the like stay
 constexpr int kKeepMs = 20000;      // how long the engine stays after leaving the tab
+constexpr int kLookMs = 400;        // how often to look whether its files have arrived
+constexpr int kHearMs = 1500;       // how long the engine may take to say something about a new token
 
 QPushButton* button(const QString& text) {
     QPushButton* result = new QPushButton(text);
@@ -49,32 +53,36 @@ QHBoxLayout* row() {
     layout->setSpacing(8);
     return layout;
 }
+
+// A made-up Minecraft alone knows one made-up token. Beside a made-up Microsoft (ATW_SIGNIN_TEST) the real way is taken.
+bool withoutSignIn() {
+#ifdef ATW_TESTING
+    if (!qEnvironmentVariableIsEmpty("ATW_SIGNIN_TEST"))
+        return false;
+#endif
+    return LookClient::isTest();
+}
 }
 
-SkinPage::SkinPage(Config& config, QWidget* parent) : ConfigurationPage(config, parent) {
+SkinPage::SkinPage(Config& config, AccountSession* session, QWidget* parent) : ConfigurationPage(config, parent), session(session) {
     look = new LookClient(this);
     connect(look, &LookClient::changed, this, &SkinPage::refresh);
     connect(look, &LookClient::ended, this, [this]() {
         say(QStringLiteral("The skin page stopped. Try again."), Need::Retry);
     });
-    session = new AccountSession(config.msaClientId, this);
-    connect(session, &AccountSession::ready, this, [this](const QString& id, const QString& token) {
-        say({}, Need::Nothing);
-        look->open(id, token);
-        if (renewed)
-            look->again();
-    });
-    connect(session, &AccountSession::locked, this, [this]() {
-        say(QStringLiteral("Enter your master password to see your skin and capes."), Need::Password);
-    });
-    connect(session, &AccountSession::signedOut, this, [this]() {
-        say(QStringLiteral("Sign in to see and change your skin and capes."), Need::SignIn);
-    });
-    connect(session, &AccountSession::failed, this, [this](const QString& message) { say(message, Need::Retry); });
+    connect(session, &AccountSession::changed, this, &SkinPage::hearSession);
     idle = new QTimer(this);
     idle->setSingleShot(true);
     idle->setInterval(kKeepMs);
     connect(idle, &QTimer::timeout, look, &LookClient::stop);
+    arriving = new QTimer(this);
+    arriving->setInterval(kLookMs);
+    connect(arriving, &QTimer::timeout, this, &SkinPage::begin);
+
+    hearing = new QTimer(this);
+    hearing->setSingleShot(true);
+    hearing->setInterval(kHearMs);
+    connect(hearing, &QTimer::timeout, this, &SkinPage::refresh);
 
     // Left: the player, on the game page's darker panel.
     QWidget* panel = new QWidget();
@@ -92,20 +100,12 @@ SkinPage::SkinPage(Config& config, QWidget* parent) : ConfigurationPage(config, 
         other.slim = index == 1;
         tryOn(other);
     });
-    QPushButton* turn = button(QStringLiteral("Turn"));
-    undoButton = button(QStringLiteral("Undo"));
-    connect(turn, &QPushButton::clicked, player, &PlayerView::turnAround);
-    connect(undoButton, &QPushButton::clicked, this, &SkinPage::undo);
-    QHBoxLayout* views = row();
-    views->addWidget(turn, 1);
-    views->addWidget(undoButton, 1);
     QVBoxLayout* left = new QVBoxLayout(panel);
     left->setContentsMargins(6, 10, 6, 6);
     left->setSpacing(6);
     left->addWidget(name);
     left->addWidget(player, 1);
     left->addWidget(arms);
-    left->addLayout(views);
 
     // Right: one switch and one button, then all the room for the skins or the capes.
     tabs = new SegmentSwitch({QStringLiteral("Skins"), QStringLiteral("Capes")});
@@ -119,15 +119,27 @@ SkinPage::SkinPage(Config& config, QWidget* parent) : ConfigurationPage(config, 
 
     skins = new LookTiles({3, 2, 8, {16, 32}});
     skins->setAccessibleName(QStringLiteral("Skins"));
-    // A new file first, then the skins worn before, then Minecraft's own.
+    // A new file first, then the skins worn before and the included ones.
     connect(skins, &LookTiles::picked, this, [this](int index) {
-        const QVector<LookSkin>& recent = look->state().recent;
+        const QVector<LookSkin>& list = look->state().skins;
         if (index == 0)
             chooseFile();
-        else if (index <= recent.size())
-            tryOn(recent[index - 1]);
-        else
-            tryOn(look->state().stock);
+        else if (index <= list.size()) {
+            const LookSkin chosen = list[index - 1];
+            tryOn(chosen);
+            if (chosen.name == QLatin1String("Technoblade"))
+                crown->begin();
+        }
+    });
+    connect(skins, &LookTiles::removed, this, [this](int index) {
+        const QVector<LookSkin>& list = look->state().skins;
+        if (index < 1 || index > list.size())
+            return;
+        const LookSkin gone = list[index - 1];
+        if (tryingSkin && skin == gone)
+            tryingSkin = false;
+        look->remove(gone);
+        refresh();
     });
     capes = new LookTiles({3, 3, 8, {10, 16}});
     capes->setAccessibleName(QStringLiteral("Capes"));
@@ -189,6 +201,7 @@ SkinPage::SkinPage(Config& config, QWidget* parent) : ConfigurationPage(config, 
     });
     connect(AccentController::instance(), &AccentController::changed, this, &SkinPage::refresh);
     refresh();
+    crown = new Crown(player, this);
 }
 
 // ---- When the engine runs ----
@@ -205,7 +218,8 @@ void SkinPage::hideEvent(QHideEvent* event) {
     ConfigurationPage::hideEvent(event);
     if (event->spontaneous())
         return;
-    undo();
+    wornOnly();
+    arriving->stop();
     idle->start();
 }
 
@@ -224,31 +238,81 @@ void SkinPage::rest() {
 void SkinPage::accountChanged() {
     renewed = false;
     look->stop();
-    undo();
+    wornOnly();
     if (isVisible())
         begin();
     else
         refresh();
 }
 
-void SkinPage::begin() {
-    if (look->running())
+void SkinPage::hearSession() {
+    if (!look->running() || withoutSignIn())
         return;
+    const AccountWork::Answer& now = session->last();
+    switch (now.status) {
+    case AccountSession::Status::Ready: {
+        // The engine still says what it thought of the token before.
+        const bool again = renewed || look->state().problem;
+        hearing->start();
+        look->open(now.id, now.token);
+        if (again)
+            look->again();
+        return say({}, Need::Nothing);
+    }
+    case AccountSession::Status::Renewing:
+        return say(QStringLiteral("Renewing your sign-in..."), Need::Nothing);
+    case AccountSession::Status::Locked:
+    case AccountSession::Status::WrongPassword:
+        return say(QStringLiteral("Your sign-in is locked. Unlock it to see your skin and capes."), Need::Password);
+    case AccountSession::Status::SignedOut:
+        return say(QStringLiteral("Sign in to see and change your skin and capes."), Need::SignIn);
+    case AccountSession::Status::Foreign:
+        return say(QStringLiteral("Your sign-in only opens on the computer it was made on. Sign in once more here."), Need::SignIn);
+    case AccountSession::Status::Expired:
+        return say(QStringLiteral("Your sign-in has run out. Sign in once more."), Need::SignIn);
+    case AccountSession::Status::Offline:
+        return say(QStringLiteral("Microsoft can't be reached. Check your internet connection."), Need::Retry);
+    case AccountSession::Status::Failed:
+        return say(now.why.isEmpty() ? QStringLiteral("Your sign-in could not be opened.") : now.why, Need::Retry);
+    }
+}
+
+void SkinPage::begin() {
+    if (look->running()) {
+        // Back on the page: the password may have been typed elsewhere, or the internet may be there again.
+        if (need == Need::Password || (need == Need::Retry && session->status() == AccountSession::Status::Offline))
+            session->open();
+        return;
+    }
+    hearing->stop();
     renewed = false;
-    if (!look->start())
+    const bool started = look->start();
+    if (!started && !GameVersions::installed(GameVersions::find(QLatin1String(GameVersions::kClassic)))) {
+        // The small download brings the engine along with Minecraft 1.8.9.
+        if (!arriving->isActive()) {
+            arriving->start();
+            player->setExpected(true);
+            say(QStringLiteral("Minecraft is on its way. Your skin shows up here in a moment."), Need::Nothing);
+        }
+        return;
+    }
+    arriving->stop();
+    player->setExpected(false);
+    if (!started)
         return say(QStringLiteral("Java or an ATW file is missing. Unpack ATW again to get it back."), Need::Nothing);
     say({}, Need::Nothing);
-    if (LookClient::isTest()) {
+    if (withoutSignIn()) {
         const QList<AccountStore::AccountInfo> accounts = AccountStore::accounts();
         look->open(accounts.isEmpty() ? QStringLiteral("0123") : accounts.first().uuid, QStringLiteral("made-up-token-for-the-fake-server"));
     }
     else
-        session->start();
+        session->open();
 }
 
 // ---- Trying on ----
 
 void SkinPage::tryOn(const LookSkin& other) {
+    ordered = resend = false;
     skin = other;
     tryingSkin = true;
     dismissed = true;
@@ -257,6 +321,7 @@ void SkinPage::tryOn(const LookSkin& other) {
 }
 
 void SkinPage::tryCape(const QString& id) {
+    ordered = resend = false;
     cape = id;
     tryingCape = true;
     dismissed = true;
@@ -264,7 +329,8 @@ void SkinPage::tryCape(const QString& id) {
     refresh();
 }
 
-void SkinPage::undo() {
+void SkinPage::wornOnly() {
+    ordered = resend = false;
     tryingSkin = tryingCape = false;
     refresh();
 }
@@ -285,6 +351,7 @@ void SkinPage::chooseFile() {
 }
 
 void SkinPage::wearNow() {
+    ordered = true;
     switch (wearing) {
     case Wear::Skin:
         look->wear(skin);
@@ -313,14 +380,14 @@ void SkinPage::say(const QString& text, Need next) {
 void SkinPage::act() {
     switch (need) {
     case Need::Password:
-        session->unlock(window());
+        emit unlockRequested();
         break;
     case Need::SignIn:
         emit signInRequested();
         break;
     case Need::Retry:
         if (look->running())
-            session->start();
+            session->open();
         else
             begin();
         break;
@@ -333,12 +400,20 @@ void SkinPage::act() {
 void SkinPage::refresh() {
     const LookState& now = look->state();
     const bool live = look->running();
-    if (live && now.signIn && !now.busy && !LookClient::isTest() && need == Need::Nothing && problem.isEmpty()) {
+    if (now.busy || !now.signIn)
+        hearing->stop();
+    if (now.result && !now.busy)
+        ordered = false;
+    // The token works, so another day it may be refused and renewed once more.
+    if (live && now.loaded && !now.busy && !now.problem && need == Need::Nothing && problem.isEmpty())
+        renewed = false;
+    if (live && now.signIn && !now.busy && !hearing->isActive() && !withoutSignIn() && need == Need::Nothing && problem.isEmpty()) {
         // The saved token may have been replaced elsewhere; one new one, then the player has to help.
         if (!renewed) {
             renewed = true;
+            resend = ordered;
             say(QStringLiteral("Renewing your sign-in..."), Need::Nothing);
-            session->start(true);
+            session->open(true);
             return;
         }
         problem = QStringLiteral("Minecraft did not accept your sign-in. Sign in again.");
@@ -363,7 +438,7 @@ void SkinPage::refresh() {
 
     const LookSkin shown = tryingSkin ? skin : now.worn.id.isEmpty() ? now.stock : now.worn;
     const QString shownCape = tryingCape ? cape : now.wornCape();
-    const bool trying = tryingSkin || tryingCape, own = !shown.id.isEmpty() && shown.id != now.stock.id;
+    const bool own = !shown.id.isEmpty() && shown.id != now.stock.id;
     const bool calm = live && !now.busy;
 
     name->setText(name->fontMetrics().elidedText(now.name, Qt::ElideRight, kPlayerWidth - 12));
@@ -372,7 +447,6 @@ void SkinPage::refresh() {
         if (each.id == shownCape && !each.picture.isEmpty())
             capePicture = look->picture(each.picture).whole;
     player->setLook(&look->model(), look->picture(shown.picture).whole, shown.slim, capePicture);
-    undoButton->setEnabled(trying);
 
     arms->setCurrent(shown.slim ? 1 : 0);
     arms->setEnabled(calm && own);
@@ -391,6 +465,11 @@ void SkinPage::refresh() {
     setPrimary(wear, wearing == Wear::TakeOff ? tryingCape : wearing != Wear::Nothing);
     wear->setEnabled(live && now.ready && wearing != Wear::Nothing && (wearing != Wear::TakeOff || !now.wornCape().isEmpty()));
 
+    if (resend && wear->isEnabled() && !now.problem && !hearing->isActive() && need == Need::Nothing && problem.isEmpty()) {
+        resend = false;
+        QTimer::singleShot(0, this, &SkinPage::wearNow);
+    }
+
     auto tile = [&](const QString& label, const QImage& picture, bool worn, bool looking) {
         LookTile result;
         result.name = label;
@@ -405,19 +484,11 @@ void SkinPage::refresh() {
     file.sign = LookTile::Sign::Plus;
     file.enabled = calm && now.loaded && !choosing;
     tiles << file;
-    for (const LookSkin& each : now.recent) {
+    for (const LookSkin& each : now.skins) {
         const LookPicture picture = look->picture(each.picture);
-        const bool worn = each == now.worn;
-        tiles << tile(worn ? QStringLiteral("Worn") : each.slim ? QStringLiteral("Slim") : QStringLiteral("Classic"),
-                      each.slim ? picture.slim : picture.front, worn, each == shown);
-    }
-    if (!now.stock.id.isEmpty()) {
-        const LookPicture picture = look->picture(now.stock.picture);
-        const bool worn = now.worn.id == now.stock.id;
-        LookTile stock = tile(worn ? QStringLiteral("Worn") : QStringLiteral("Default"), now.stock.slim ? picture.slim : picture.front,
-                              worn, now.loaded && shown.id == now.stock.id);
-        stock.enabled = calm && now.loaded;
-        tiles << stock;
+        const QString label = !each.name.isEmpty() ? each.name : each.worn ? QStringLiteral("Worn") : each.slim ? QStringLiteral("Slim") : QStringLiteral("Classic");
+        tiles << tile(label, each.slim ? picture.slim : picture.front, each.worn, each == shown || (each.worn && !tryingSkin));
+        tiles.last().removable = live;
     }
     skins->setTiles(tiles);
 
@@ -434,8 +505,9 @@ void SkinPage::refresh() {
     capesHint->setText(now.loaded ? QStringLiteral("This account has no capes. Minecraft gives them out at events.") : QString());
 
     // Needing a password or a sign-in is a next step, not a failure.
-    const bool bad = need != Need::Password && need != Need::SignIn && ((!problem.isEmpty() && need == Need::Retry) || (problem.isEmpty() && now.problem));
-    QString text = !problem.isEmpty() ? problem : !live ? QString() : now.result && dismissed ? QString() : now.text;
+    const bool stale = hearing->isActive() && now.problem;     // about the token before
+    const bool bad = !stale && need != Need::Password && need != Need::SignIn && ((!problem.isEmpty() && need == Need::Retry) || (problem.isEmpty() && now.problem));
+    QString text = !problem.isEmpty() ? problem : stale ? QStringLiteral("Renewing your sign-in...") : !live ? QString() : now.result && dismissed ? QString() : now.text;
     if (live && text.isEmpty() && !now.loaded && !now.problem && problem.isEmpty())
         text = QStringLiteral("Loading your skin and capes...");
     if (live && now.result && !dismissed && !text.isEmpty()) {
@@ -450,7 +522,7 @@ void SkinPage::refresh() {
                                .arg(bad ? QColor(Color::Danger).name() : tint(Color::Accent).name()));
     action->setText(need == Need::Password ? QStringLiteral("Unlock") : need == Need::SignIn ? QStringLiteral("Sign in") : QStringLiteral("Try again"));
     setPrimary(action, need == Need::Password || need == Need::SignIn);
-    action->setVisible(need != Need::Nothing || (problem.isEmpty() && now.problem));
+    action->setVisible(need != Need::Nothing || (problem.isEmpty() && now.problem && !stale));
     action->setEnabled(need != Need::Nothing || now.again);
     message->setVisible(!text.isEmpty());
     placeMessage();

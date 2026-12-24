@@ -47,7 +47,7 @@ class LinuxPackage(unittest.TestCase):
             put(base / name)
         os.utime(home / ".lunarclient/offline/multiver/lunar.jar", (1700000000, 1700000000))
         put(home / "AppData/Roaming/.minecraft/libraries/net/java/dev/jna/jna/4.4.0/jna-4.4.0.jar", packed({"com/sun/jna/linux-x86-64/libjnidispatch.so": b"jna"}))
-        put(base / "config/settings.json", b"\xef\xbb\xbf" + json.dumps({"customJrePath": "runtime\\java\\bin\\java.exe", "customMinecraftDir": "data\\home\\AppData", "maxMemory": 9, "joinServerOnLaunch": True,
+        put(base / "config/settings.json", b"\xef\xbb\xbf" + json.dumps({"customJrePath": "runtime\\java\\bin\\java.exe", "customMinecraftDir": "data\\home\\AppData", "maxMemory": 9, "closeOnLaunch": False, "joinServerOnLaunch": True,
                                                                           "agents": [{"path": "data\\agents-custom\\0\\Fix.jar", "enabled": True}]}).encode())
         for name in ("atw-launch", "atw-config"):
             put(self.root / "programs" / name, b"\x7fELF")
@@ -94,7 +94,7 @@ class LinuxPackage(unittest.TestCase):
         settings = json.loads((out / "config/settings.json").read_text("utf-8"))
         self.assertEqual(("runtime/java/bin/java", "data/home/AppData", False, "data/agents-custom/0/Fix.jar"),
                          (settings["customJrePath"], settings["customMinecraftDir"], settings["joinServerOnLaunch"], settings["agents"][0]["path"]))
-        self.assertNotIn("maxMemory", settings)
+        self.assertFalse({"maxMemory", "closeOnLaunch"} & set(settings))
         with tarfile.open(self.root / "ATW.tar.gz") as packed_:
             modes = {member.name: member.mode for member in packed_.getmembers()}
             self.assertEqual({0}, {member.uid for member in packed_.getmembers()})

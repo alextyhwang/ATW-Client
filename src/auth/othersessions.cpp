@@ -15,8 +15,6 @@ OtherSessions::OtherSessions(const QString& configuredClientId, QObject* parent)
 void OtherSessions::start(const QString& masterPassword) {
     password = masterPassword;
     waiting.clear();
-    if (password.isEmpty())
-        return;
     for (const AccountStore::AccountInfo& account : AccountStore::accounts())
         if (!account.current)
             waiting << account.localId;
@@ -42,7 +40,7 @@ void OtherSessions::next() {
     connect(auth, &MsaAuth::succeeded, this, [this, auth, saved, tellGame](const MinecraftAccount& account) mutable {
         auth->deleteLater();
         saved.account = account;
-        AccountStore::saveOther(saved, password);
+        AccountStore::renew(saved, password);
         tellGame(saved);
         next();
     });

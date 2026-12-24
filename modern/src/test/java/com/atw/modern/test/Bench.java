@@ -73,6 +73,11 @@ public final class Bench {
         }
     }
 
+    /** Frames that took longer: one long pause hardly shows in the 1% low. */
+    private static long over(long[] took, long limit) {
+        return Arrays.stream(took).filter(t -> t > limit).count();
+    }
+
     private static void report() {
         int n = count - 1;
         long[] took = new long[n];
@@ -82,7 +87,7 @@ public final class Bench {
         int worst = Math.max(1, n / 100);
         long slow = 0;
         for (int i = n - worst; i < n; i++) slow += took[i];
-        System.out.println(String.format(Locale.ROOT, "[ATWTEST] BENCH %s fps=%.1f low1=%.1f p50=%.3f p99=%.3f max=%.1f frames=%d gc=%dms",
-                name, n / seconds, worst * 1e9 / slow, took[n / 2] / 1e6, took[(int) (n * 0.99)] / 1e6, took[n - 1] / 1e6, n, collections() - collected));
+        System.out.println(String.format(Locale.ROOT, "[ATWTEST] BENCH %s fps=%.1f low1=%.1f p50=%.3f p99=%.3f max=%.1f over16=%d over33=%d frames=%d gc=%dms",
+                name, n / seconds, worst * 1e9 / slow, took[n / 2] / 1e6, took[(int) (n * 0.99)] / 1e6, took[n - 1] / 1e6, over(took, 16_700_000), over(took, 33_400_000), n, collections() - collected));
     }
 }

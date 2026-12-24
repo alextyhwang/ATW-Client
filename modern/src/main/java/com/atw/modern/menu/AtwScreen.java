@@ -32,6 +32,8 @@ public abstract class AtwScreen extends Screen {
     protected final Screen parent;
     /** The places to click come from the last frame, which until then is another screen's. */
     private boolean drawn;
+    /** The last frame is the plain one of {@link Safe}, because this page could not be drawn. */
+    private boolean safe;
 
     protected AtwScreen(String title, Screen parent) {
         super(Mc.words(title));
@@ -44,7 +46,7 @@ public abstract class AtwScreen extends Screen {
 
     protected void released() {}
 
-    /** In steps of 120, one notch of the wheel, as LWJGL 2 counted. */
+    /** In steps of 120, one notch of the wheel, as LWJGL 2 counted. What it really was, {@link com.atw.rebrand.skin.Wheel} knows. */
     protected void wheel(int amount) {}
 
     protected boolean key(int code) {
@@ -70,15 +72,21 @@ public abstract class AtwScreen extends Screen {
     private void draw(Canvas canvas, double x, double y) {
         pointer(x, y);
         Minecraft.canvas = canvas;
-        Atw.guard(getClass().getSimpleName(), () -> {
+        drawn = true;
+        safe = !Atw.tried(getClass().getSimpleName(), () -> {
             canvas.above();
-            drawn = true;
+            com.atw.modern.feature.Selftest.fail(this);
             paint();
         });
+        if (safe) Atw.guard("Safe menu", () -> Safe.draw(canvas, this, x, y));
     }
 
     public boolean drawn() {
         return drawn;
+    }
+
+    public boolean safe() {
+        return safe;
     }
 
     /** Also for tests: x and y are the game's interface units, raw is the game's number of the button. */
@@ -88,7 +96,7 @@ public abstract class AtwScreen extends Screen {
         pointer(x, y);
         if (button == 0) Mouse.left = true;
         boolean[] done = {false};
-        Atw.guard("Click", () -> done[0] = press(button));
+        Atw.guard("Click", () -> done[0] = safe ? Safe.press(this, x, y) : press(button));
         return done[0];
     }
 
@@ -98,12 +106,14 @@ public abstract class AtwScreen extends Screen {
         return true;
     }
 
-    private boolean pressed(int raw, Object key) {
+    private boolean pressed(int raw, int mods, Object key) {
+        Keyboard.held = Keys.heldFromGame(mods);
         Keyboard.key = Keys.fromGame(raw);
         Keyboard.game = key;
         Keyboard.letter = 0;
         boolean[] done = {false};
         Atw.guard("Key", () -> done[0] = key(Keyboard.key));
+        Keyboard.held = 0;
         if (!done[0] && Keyboard.key == ESC && escapes()) close();
         return done[0] || Keyboard.key == ESC;
     }
@@ -116,7 +126,7 @@ public abstract class AtwScreen extends Screen {
     }
 
     private boolean scrolled(double by) {
-        Atw.guard("Wheel", () -> wheel((int) Math.round(by * 120)));
+        Atw.guard("Wheel", () -> com.atw.modern.game.Turns.tell(by, this::wheel));
         return true;
     }
 
@@ -182,12 +192,15 @@ public abstract class AtwScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent e) {
-        return pressed(e.key(), com.mojang.blaze3d.platform.InputConstants.getKey(e));
+        return pressed(e.key(), e.modifiers(), com.mojang.blaze3d.platform.InputConstants.getKey(e));
     }
 
     @Override
     public boolean charTyped(CharacterEvent e) {
-        return letter((char) e.codepoint());
+        boolean done = false;
+        // Signs beyond the first 65536, such as emoji, are two letters for Java.
+        for (char c : Character.toChars(e.codepoint())) done |= letter(c);
+        return done;
     }
     //#else
     @Override
@@ -202,7 +215,7 @@ public abstract class AtwScreen extends Screen {
 
     @Override
     public boolean keyPressed(int code, int scan, int mods) {
-        return pressed(code, com.mojang.blaze3d.platform.InputConstants.getKey(code, scan));
+        return pressed(code, mods, com.mojang.blaze3d.platform.InputConstants.getKey(code, scan));
     }
 
     @Override

@@ -1,6 +1,6 @@
 //
 // Figma toggle (51 x 21): pixel thumb on a recessed track, sliding between
-// off (left) and on (right). Keeps the QCheckBox API and accessibility role.
+// off (left, gray) and on (right, in the accent). Keeps the QCheckBox API and accessibility role.
 //
 
 #ifndef ATW_GUI_PIXELTOGGLE_H
@@ -8,7 +8,7 @@
 
 #include <QCheckBox>
 
-class QVariantAnimation;
+#include "gui/style/motion.h"
 
 class PixelToggle : public QCheckBox {
     Q_OBJECT
@@ -31,12 +31,9 @@ protected:
     void focusOutEvent(QFocusEvent* event) override;
 
 private:
-    void animateTo(bool on);
-
-    qreal position = 0;            // 0 = off (thumb left), 1 = on (thumb right)
+    Motion slide;                  // 0 = off (thumb left), 1 = on (thumb right)
     bool hovered = false;
     bool keyboardFocus = false;
-    QVariantAnimation* animation = nullptr;
 };
 
 #endif // ATW_GUI_PIXELTOGGLE_H

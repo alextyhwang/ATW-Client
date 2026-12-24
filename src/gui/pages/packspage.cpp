@@ -21,6 +21,7 @@
 
 #include "core/packs/packversion.h"
 #include "core/versions/gameversions.h"
+#include "gui/pages/packpreview.h"
 #include "gui/style/atwtheme.h"
 #include "gui/widgets/segmentswitch.h"
 #include "util/fs.h"
@@ -48,6 +49,12 @@ PacksPage::PacksPage(Config& config, QWidget* parent) : ConfigurationPage(config
     list = new PackList(new PackListModel(this), this);
     list->setAccessibleName(QStringLiteral("Resource packs"));
     list->setMinimumHeight(150);
+    list->setPreviewed(true);
+    preview = new PackPreview();
+    connect(list, &PackList::shownChanged, this, [this]() {
+        if (!shaders())
+            preview->present(list->shown());
+    });
     connect(list, &PackList::useRequested, this, &PacksPage::use);
     connect(list, &PackList::removeRequested, this, [this](const PackRow& row) {
         if (shaders())
@@ -76,7 +83,9 @@ PacksPage::PacksPage(Config& config, QWidget* parent) : ConfigurationPage(config
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
     layout->addLayout(header);
-    layout->addSpacing(6);
+    layout->addSpacing(8);
+    layout->addWidget(preview);
+    layout->addSpacing(8);
     layout->addWidget(list, 1);
     layout->addSpacing(8);
     layout->addLayout(footer);
@@ -209,6 +218,8 @@ static QVector<PackRow> shaderRows(const ShaderDesk& desk) {
 
 void PacksPage::showRows() {
     search->setVisible(!shaders());
+    preview->setVisible(!shaders());
+    list->setPreviewed(!shaders());
     if (shaders()) {
         list->setRows(shaderRows(desk));
         return updateStatus();
@@ -223,23 +234,22 @@ void PacksPage::use(const PackRow& row) {
     if (shaders())
         return desk.use(row.installedName);
     const QString installed = row.installedName;
-    auto choose = [this](const QString& name, bool compatible) {
-        change([&](PackSelection::Choice& edited) { PackBook::use(edited, name, compatible); });
+    const PackInfo info = row.pack.info;
+    auto choose = [this, info](const QString& name) {
+        change([&](PackSelection::Choice& edited) { book.use(info, name, edited); });
     };
-    const bool compatible = PackBook::compatible(row.pack.info);
     if (!installed.isEmpty()) {
-        choose(installed, compatible);
+        choose(installed);
         return;
     }
     adding = true;
     updateStatus();
-    const PackInfo info = row.pack.info;
     const QString dir = book.gameDir;
     QPointer<PacksPage> page(this);
-    QThreadPool::globalInstance()->start([page, info, dir, choose, compatible]() {
+    QThreadPool::globalInstance()->start([page, info, dir, choose]() {
         QString error;
         const QString name = PackSelection::install(info, dir, &error);
-        QMetaObject::invokeMethod(QCoreApplication::instance(), [page, info, dir, name, error, choose, compatible]() {
+        QMetaObject::invokeMethod(QCoreApplication::instance(), [page, info, dir, name, error, choose]() {
             if (!page)
                 return;
             page->adding = false;
@@ -249,7 +259,7 @@ void PacksPage::use(const PackRow& row) {
             }
             if (dir == page->book.gameDir)
                 page->book.addInstalled(info, name);
-            choose(name, compatible);
+            choose(name);
         }, Qt::QueuedConnection);
     });
 }
@@ -284,6 +294,5 @@ void PacksPage::updateStatus() {
     status->setText(running ? QStringLiteral("Change packs in the game while it runs.")
                     : adding ? QStringLiteral("Adding the pack...")
                     : !problem.isEmpty() ? problem
-                    : !book.scanned ? QStringLiteral("Looking for packs...")
-                               : QStringLiteral("Used packs are linked here, never moved."));
+                    : !book.scanned ? QStringLiteral("Looking for packs...") : QString());
 }

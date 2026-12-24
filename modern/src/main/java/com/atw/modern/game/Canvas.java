@@ -125,7 +125,9 @@ public class Canvas {
     }
 
     public static double scale() {
-        return Minecraft.getInstance().getWindow().getGuiScale();
+        // The first picture of the loading screen is begun before the game knows its window. It counts in pixels.
+        var window = Minecraft.getInstance().getWindow();
+        return window == null ? 1 : window.getGuiScale();
     }
 
     public static int textWidth(String text) {
@@ -305,6 +307,7 @@ public class Canvas {
     /** Any shapes in one go. id is a texture, or null for plain colors. */
     public void draw(Batch batch, Object id) {
         if (batch.empty()) return;
+        com.atw.modern.old.Textures.ready(id);
         //#if MC >= 12106
         TextureSetup texture = TextureSetup.noTexture();
         if (id != null) {

@@ -23,9 +23,16 @@ public:
 
     // model must outlive this widget. An empty cape draws none.
     void setLook(const LookModel* model, const QImage& skin, bool slim, const QImage& cape);
+    // Without a skin: an outline where somebody is going to stand.
+    void setExpected(bool expected);
     // Turns there the short way round.
     void turnTo(float view);
-    void turnAround();
+
+    // Technoblade's crown so many seconds after his skin was picked, see Crown. It is around the hair, a little below the top.
+    void crown(qreal seconds);
+    QPointF crownAt() const { return {width() / 2.0, height() / 2.0 - 14.5 * unit()}; }
+    // The size of one of the skin's pixels.
+    qreal unit() const { return qMin(height() / 36.0, width() / 21.0); }
 
     // Also for tests: the picture alone, on nothing.
     static QImage render(const LookModel& model, const QImage& skin, bool slim, const QImage& cape,
@@ -44,7 +51,8 @@ private:
 
     const LookModel* model = nullptr;
     QImage skin, cape, drawn;
-    bool slim = false, still = false;
+    qreal crowned = 1000;           // seconds; long over
+    bool slim = false, still = false, expected = false;
     float yaw = kFront, target = kFront;
     qreal grabbed = 0;
     QTimer* timer;

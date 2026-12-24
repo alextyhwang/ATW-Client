@@ -1,21 +1,16 @@
 //
-// Mods tab: a switch for each optional ATW mod. The mods the game needs always
-// load and are not listed. Everything else in use sits behind Manage.
+// Mods tab: every mod of the chosen version in one list, Java agents too: first what gives the player something, then what
+// they added, and what the game needs or gets faster by behind one line. A click on a mod tells what it does.
 //
 
 #ifndef LUNAR_CLIENT_QT_MODSPAGE_H
 #define LUNAR_CLIENT_QT_MODSPAGE_H
 
 #include "configurationpage.h"
-#include "core/mods/modtexts.h"
+#include "core/mods/weavemods.h"
+#include "gui/mods/modlist.h"
 
-class AgentsModel;
-class AgentsView;
-class GameModsModel;
 class ModAbout;
-class ModsModel;
-class ModsView;
-class QCheckBox;
 class QFileSystemWatcher;
 class QLabel;
 class QPushButton;
@@ -39,56 +34,31 @@ protected:
     void showEvent(QShowEvent* event) override;
 
 private:
-    struct Row {
-        QString id;
-        QString about;
-        QLabel* line;
-        QCheckBox* toggle;
-    };
-
     QWidget* createMain();
-    QWidget* createOthers();
-    // Versions other than 1.8.9: one ATW mod holds all of them, so this only tells what works.
-    QWidget* createModern();
-    // Their Fabric mods: the speed mods ATW picks and whatever the player added.
-    QWidget* createFabric();
-    void showFabric(bool fabric);
-    void refreshFabric();
+    bool classic() const;
     QString fabricFolder() const;
-    void showModern();
-    // What one mod does, in place of the list it was clicked in.
-    void showAbout(const QPixmap& icon, const ModTexts::Text& text, const QString& state, QWidget* from);
-    void showOthers(bool others);
-    void addMods(const QStringList& files);
+    QVector<ModList::Entry> entries(const QList<Mod>& weave) const;
+    void turn(const QString& key, bool on);
+    void showAbout(const QString& key);
+    void showList();
+    // Weave mods and Java agents, whichever each file is. For 1.8.9 only.
+    void addFiles(const QStringList& files);
+    void remove();
+    // The Java agent with this key, or null.
+    Agent* agentOf(const QString& key);
     void refresh();
     // What went wrong last; nothing falls back to the mods the game misses.
     void setProblem(const QString& text);
 
     QWidget* mainView;
-    QWidget* othersView;
-    QWidget* modernView;
-    QWidget* fabricView;
-    QLabel* fabricHeading;
-    QLabel* fabricCount;
-    QPushButton* fabricManage;
-    QPushButton* fabricBack;
-    GameModsModel* fabricModel;
-    QFileSystemWatcher* fabricWatcher;
-    QLabel* modernHeading;
     ModAbout* aboutView;
-    QWidget* behind = nullptr;
-    QList<Row> rows;
-    QLabel* hint;
-    QLabel* othersCount;
-    QPushButton* manage;
-    QPushButton* back;
+    ModList* list;
+    QString about;              // the mod whose page is open
+    QPushButton* add;
+    QPushButton* folder;
     QLabel* notice;
     QString missing;
-
-    ModsModel* modsModel;
-    ModsView* mods;
-    AgentsModel* agentsModel;
-    AgentsView* agents;
+    QFileSystemWatcher* fabricWatcher;
 };
 
 #endif //LUNAR_CLIENT_QT_MODSPAGE_H

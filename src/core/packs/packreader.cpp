@@ -4,6 +4,7 @@
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
 #include <QImage>
@@ -11,7 +12,10 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QPainter>
 #include <QRegularExpression>
+#include <QSet>
+#include <QSize>
 #include <QtEndian>
 
 #include <climits>
@@ -22,6 +26,11 @@ constexpr qint64 kMaxDirectory = 64 * 1024 * 1024;   // about half a million fil
 constexpr qint64 kMaxMeta = 1024 * 1024;
 constexpr qint64 kMaxIcon = 8 * 1024 * 1024;
 constexpr int kMaxDescription = 400;
+constexpr qint64 kMaxTexture = 4 * 1024 * 1024;
+constexpr qint64 kMaxRule = 256 * 1024;
+constexpr qint64 kMaxSky = 48 * 1024 * 1024;
+constexpr int kLookIcon = 256, kLookPixels = 128, kWidePixels = 1024;
+constexpr int kMaxFiles = 100000;        // of one pack; what comes after them is not looked at
 
 quint16 u16(const char* p) { return qFromLittleEndian<quint16>(p); }
 quint32 u32(const char* p) { return qFromLittleEndian<quint32>(p); }
@@ -32,15 +41,6 @@ QByteArray readAt(QFile& file, qint64 position, qint64 length) {
         return {};
     return file.read(qMin(length, file.size() - position));
 }
-
-struct ZipEntry {
-    bool found = false;
-    quint16 flags = 0;
-    quint16 method = 0;
-    quint64 packed = 0;
-    quint64 full = 0;
-    qint64 offset = 0;
-};
 
 struct ZipDirectory {
     qint64 start = 0;
@@ -85,11 +85,12 @@ bool findDirectory(QFile& file, ZipDirectory& directory) {
 }
 
 struct ZipContents {
-    ZipEntry meta;
-    ZipEntry icon;
+    PackFile meta;
+    PackFile icon;
     bool assets = false;
     bool data = false;
     QByteArray identity;
+    QVector<PackFile> files;            // everything below assets/
 };
 
 // Walks the directory in small pieces. The digest covers every name, size and checksum
@@ -123,18 +124,24 @@ bool readDirectory(QFile& file, const ZipDirectory& directory, ZipContents& cont
             return false;
         p = buffer.constData() + at;
         const QByteArray name = QByteArray::fromRawData(p + 46, nameLength);
-        ZipEntry* wanted = name == "pack.mcmeta" ? &contents.meta : name == "pack.png" ? &contents.icon : nullptr;
+        PackFile* wanted = name == "pack.mcmeta" ? &contents.meta : name == "pack.png" ? &contents.icon : nullptr;
+        if (!wanted && name.startsWith("assets/")) {
+            contents.assets = true;
+            if (!name.endsWith('/') && contents.files.size() < kMaxFiles) {
+                contents.files.append(PackFile());
+                wanted = &contents.files.last();
+            }
+        } else if (!contents.data && name.startsWith("data/")) {
+            contents.data = true;
+        }
         if (wanted) {
-            wanted->found = true;
+            wanted->name = QByteArray(p + 46, nameLength);
             wanted->flags = u16(p + 8);
             wanted->method = u16(p + 10);
+            wanted->crc = u32(p + 16);
             wanted->packed = u32(p + 20);
             wanted->full = u32(p + 24);
             wanted->offset = qint64(u32(p + 42)) + directory.shift;
-        } else if (!contents.assets && name.startsWith("assets/")) {
-            contents.assets = true;
-        } else if (!contents.data && name.startsWith("data/")) {
-            contents.data = true;
         }
         at += total;
     }
@@ -144,11 +151,14 @@ bool readDirectory(QFile& file, const ZipDirectory& directory, ZipContents& cont
     return true;
 }
 
-QByteArray unpack(QFile& file, const ZipEntry& entry, qint64 limit) {
-    if (!entry.found || (entry.flags & 1) || entry.full > quint64(limit) || entry.packed > quint64(limit) + 65536)
+QByteArray unpack(QFile& file, const PackFile& entry, qint64 limit) {
+    if (entry.offset < 0 || (entry.flags & 1) || entry.full > quint64(limit) || entry.packed > quint64(limit) + 65536)
         return {};
     const QByteArray header = readAt(file, entry.offset, 30);
     if (header.size() < 30 || u32(header.constData()) != 0x04034b50)
+        return {};
+    // The place can be one remembered from a file that has been replaced since.
+    if (readAt(file, entry.offset + 30, u16(header.constData() + 26)) != entry.name)
         return {};
     QByteArray packed = readAt(file, entry.offset + 30 + u16(header.constData() + 26) + u16(header.constData() + 28),
                                qint64(entry.packed));
@@ -273,11 +283,13 @@ void readZip(PackInfo& pack, int iconPixels) {
     ZipDirectory directory;
     ZipContents contents;
     if (!file.open(QIODevice::ReadOnly) || !findDirectory(file, directory)
-            || !readDirectory(file, directory, contents) || !contents.meta.found || (contents.data && !contents.assets))
+            || !readDirectory(file, directory, contents) || contents.meta.offset < 0 || (contents.data && !contents.assets))
         return;
     pack.identity = contents.identity;
     parseMeta(unpack(file, contents.meta, kMaxMeta), pack);
+    pack.iconFile = contents.icon;
     pack.icon = smallIcon(unpack(file, contents.icon, kMaxIcon), iconPixels);
+    pack.kind = PackKind::of(std::move(contents.files), pack.minFormat, [&](const PackFile& entry) { return unpack(file, entry, kMaxRule); });
 }
 
 void readFolder(PackInfo& pack, int iconPixels) {
@@ -287,6 +299,7 @@ void readFolder(PackInfo& pack, int iconPixels) {
     const QByteArray meta = readSmall(dir.filePath(QStringLiteral("pack.mcmeta")), kMaxMeta);
     const QByteArray icon = readSmall(dir.filePath(QStringLiteral("pack.png")), kMaxIcon);
     parseMeta(meta, pack);
+    pack.iconFile.name = "pack.png";
     pack.icon = smallIcon(icon, iconPixels);
     // Comparing every file would be slow; the same name, text and icon is the same pack.
     QCryptographicHash digest(QCryptographicHash::Md5);
@@ -294,6 +307,131 @@ void readFolder(PackInfo& pack, int iconPixels) {
     digest.addData(meta);
     digest.addData(icon);
     pack.identity = "folder" + digest.result();
+    QVector<PackFile> files;
+    const int root = int(pack.path.size()) + 1;
+    for (QDirIterator it(dir.filePath(QStringLiteral("assets")), QDir::Files, QDirIterator::Subdirectories); it.hasNext() && files.size() < kMaxFiles;) {
+        PackFile file;
+        file.name = it.next().mid(root).toUtf8();
+        files.append(file);
+    }
+    pack.kind = PackKind::of(std::move(files), pack.minFormat, [&](const PackFile& file) { return readSmall(dir.filePath(QString::fromUtf8(file.name)), kMaxRule); });
+}
+
+QByteArray saved(const QImage& image) {
+    QByteArray result;
+    QBuffer output(&result);
+    image.save(&output, "png");
+    return result;
+}
+
+// Width and height from the file's first bytes, or nothing if it is no picture.
+QSize pictureSize(const QByteArray& png) {
+    if (png.size() < 33 || !png.startsWith("\x89PNG\r\n\x1a\n"))
+        return {};
+    const quint32 width = qFromBigEndian<quint32>(png.constData() + 16), height = qFromBigEndian<quint32>(png.constData() + 20);
+    return width && height && width <= 16384 && height <= 65536 ? QSize(int(width), int(height)) : QSize();
+}
+
+// Nothing to see: empty, all in one color, or the black and pink squares that stand for a missing texture.
+bool blank(const QImage& image, bool oneColor) {
+    bool same = true, missing = true;
+    int visible = 0;
+    const QRgb first = image.pixel(0, 0);
+    for (int y = 0; y < image.height(); ++y) {
+        const QRgb* line = reinterpret_cast<const QRgb*>(image.constScanLine(y));
+        for (int x = 0; x < image.width(); ++x) {
+            const QRgb pixel = line[x];
+            same = same && pixel == first;
+            const bool pink = qRed(pixel) > 240 && qGreen(pixel) < 8 && qBlue(pixel) > 240, black = qRed(pixel) < 8 && qGreen(pixel) < 8 && qBlue(pixel) < 8;
+            visible += qAlpha(pixel) > 16;
+            missing = missing && qAlpha(pixel) == 255 && (pink || black);
+        }
+    }
+    return visible * 40 < image.width() * image.height() || missing || (oneColor && same);
+}
+
+// The front of a player's head, with what is above it, if this is a skin: custom items are often heads.
+QImage face(const QImage& image, bool sure) {
+    const int cell = image.width() / 8;
+    if (image.width() < 64 || image.width() % 64 || (image.height() != image.width() && image.height() * 2 != image.width()))
+        return {};
+    const auto seen = [&](int column, int row) {
+        int count = 0;
+        for (int i = 0; i < 16; ++i)
+            count += qAlpha(image.pixel(column * cell + (i % 4 * 2 + 1) * cell / 8, row * cell + (i / 4 * 2 + 1) * cell / 8)) > 16;
+        return count;
+    };
+    // Nothing is drawn in the corners beside the top of the head.
+    if (seen(1, 1) < 12 || (!sure && (seen(0, 0) || seen(3, 0) || seen(4, 0) || seen(7, 0))))
+        return {};
+    QImage result = image.copy(cell, cell, cell, cell);
+    QPainter(&result).drawImage(0, 0, image, 5 * cell, cell, cell, cell);
+    return result;
+}
+
+// An animation has its pictures below each other; the first is enough. A sheet gets a square around it.
+QByteArray smallPicture(const QByteArray& png, bool block, bool sheet, bool skull = false) {
+    const QSize size = pictureSize(png);
+    if (size.isEmpty() || qint64(size.width()) * size.height() > 16 * 1024 * 1024)
+        return {};
+    QImage image = QImage::fromData(png, "png").convertToFormat(QImage::Format_ARGB32);
+    if (image.isNull())
+        return {};
+    const int width = image.width(), height = image.height();
+    const QImage head = block || sheet ? QImage() : face(image, skull);
+    if (!head.isNull()) {
+        image = head;
+    } else if (height > width && height % width == 0) {
+        image = image.copy(0, 0, width, width);
+    } else if (height != width) {
+        if (!sheet)
+            return {};
+        const int side = qMax(width, height);
+        image = image.copy((width - side) / 2, (height - side) / 2, side, side);
+    }
+    if (blank(image, !block))
+        return {};
+    if (image.width() > kLookPixels)
+        image = image.scaled(kLookPixels, kLookPixels, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    return saved(image);
+}
+
+// A sky is a cube laid out in two rows of three; the lower one is what is seen when looking around.
+QByteArray skyPicture(QByteArray png) {
+    const QSize size = pictureSize(png);
+    // Interlaced ones are decoded whole before they are made smaller, others line by line.
+    if (size.isEmpty() || qint64(size.width()) * size.height() > (png.at(28) ? 16 : 128) * 1024 * 1024)
+        return {};
+    const bool cube = size.width() * 2 == size.height() * 3;
+    if (!cube && size.width() != size.height() * 2)
+        return {};      // the sun or the moon
+    QBuffer input(&png);
+    QImageReader reader(&input, "png");
+    if (size.width() > 2 * kWidePixels)
+        reader.setScaledSize({2 * kWidePixels, qMax(1, int(qint64(size.height()) * 2 * kWidePixels / size.width()))});
+    QImage image = reader.read().convertToFormat(QImage::Format_ARGB32);
+    if (image.isNull())
+        return {};
+    const int width = cube ? image.height() / 2 * 16 / 9 : image.width() * 8 / 9, height = image.height() / (cube ? 2 : 1);
+    image = image.copy((image.width() - width) / 2, image.height() - height, width, height);
+    if (blank(image, true))
+        return {};
+    return saved(image.width() > kWidePixels ? image.scaledToWidth(kWidePixels, Qt::SmoothTransformation) : image);
+}
+
+// A page of the interface fills 176 x 166 of its 256 x 256.
+QByteArray screenPicture(const QByteArray& png, bool letters) {
+    const QSize size = pictureSize(png);
+    if (size.isEmpty() || size.width() != size.height() || size.width() > 4096)
+        return {};
+    QImage image = QImage::fromData(png, "png").convertToFormat(QImage::Format_ARGB32);
+    if (image.isNull())
+        return {};
+    if (!letters)
+        image = image.copy(0, 0, image.width() * 176 / 256, image.height() * 166 / 256);
+    if (blank(image, true))
+        return {};
+    return saved(image.width() > kWidePixels ? image.scaledToWidth(kWidePixels, Qt::SmoothTransformation) : image);
 }
 }
 
@@ -326,6 +464,73 @@ void PackReader::read(PackInfo& pack, int iconPixels) {
         readFolder(pack, iconPixels);
     else
         readZip(pack, iconPixels);
+}
+
+PackLook PackReader::look(const PackInfo& pack, bool classic) {
+    using Part = PackPicture::Part;
+    PackLook look;
+    QFile file(pack.path);
+    if (!pack.folder && !file.open(QIODevice::ReadOnly))
+        return look;
+    const auto contents = [&](const PackFile& entry, qint64 limit) {
+        return pack.folder ? readSmall(pack.path + QLatin1Char('/') + QString::fromUtf8(entry.name), limit) : unpack(file, entry, limit);
+    };
+    look.icon = smallIcon(contents(pack.iconFile, kMaxIcon), kLookIcon);
+
+    const auto pictures = [&](Part part, bool old, int count, QVector<QByteArray>& to) {
+        QSet<QByteArray> seen;
+        for (const PackPicture& each : pack.kind.pictures) {
+            if (to.size() >= count)
+                return;
+            if (each.part != part || each.classic != old || seen.contains(each.file.name))
+                continue;
+            seen.insert(each.file.name);
+            const QByteArray picture = smallPicture(contents(each.file, kMaxTexture), part == Part::Block, part == Part::Sheet, each.file.name.contains("skull"));
+            if (!picture.isEmpty() && !to.contains(picture))
+                to << picture;
+        }
+    };
+    pictures(Part::Special, false, PackLook::kSpecial, look.items);
+    pictures(Part::Special, true, PackLook::kSpecial, look.items);
+    if (look.items.isEmpty())
+        pictures(Part::Sheet, false, PackLook::kSpecial, look.items);
+    const bool special = !look.items.isEmpty();
+    // Many packs are not made for the version that runs, and are still used there.
+    for (const bool old : {classic, !classic}) {
+        if (look.blocks.isEmpty())
+            pictures(Part::Block, old, PackLook::kBlocks, look.blocks);
+        if (!special && look.items.isEmpty())
+            pictures(Part::Item, old, PackLook::kSpecial, look.items);
+    }
+    if (!special && !look.blocks.isEmpty())
+        look.items = look.items.mid(0, PackLook::kItems);
+    for (const PackPicture& each : pack.kind.pictures) {
+        if (!look.wide.isEmpty() || (each.part != Part::Sky && each.part != Part::Screen))
+            continue;
+        const bool sky = each.part == Part::Sky;
+        look.wide = sky ? skyPicture(contents(each.file, kMaxSky)) : screenPicture(contents(each.file, kMaxTexture), each.file.name.contains("/font/"));
+        // A pack with only the sun and the moon.
+        if (sky && look.wide.isEmpty() && look.items.size() < PackLook::kItems) {
+            const QByteArray picture = smallPicture(contents(each.file, kMaxTexture), false, true);
+            if (!picture.isEmpty())
+                look.items << picture;
+        }
+    }
+    if (!look.wide.isEmpty())
+        look.items.clear();
+    return look;
+}
+
+qint64 PackReader::size(const PackInfo& pack) {
+    if (!pack.folder)
+        return QFileInfo(pack.path).size();
+    qint64 bytes = 0;
+    int files = 0;
+    for (QDirIterator it(pack.path, QDir::Files | QDir::Hidden, QDirIterator::Subdirectories); it.hasNext() && ++files < 200000;) {
+        it.next();
+        bytes += it.fileInfo().size();
+    }
+    return bytes;
 }
 
 QString PackText::displayName(const QString& fileName) {

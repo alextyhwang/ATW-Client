@@ -17,12 +17,14 @@ import tarfile
 import zipfile
 from pathlib import Path
 
+import clean_package
 import relocate_mac_qt
 from create_linux_package import HERE, SECRET, copy, ours, readable, settings, tree
 
 # What Finder shows. atw-launch.app works behind it and is no program to open by hand.
 WINDOW, LAUNCH = "ATW Client.app", "atw-launch.app"
 NATIVES = "client-natives-macos-aarch64-v1_8.zip"
+SCROLL = "libatw-scroll.dylib"     # src/mac/scroll.mm, for 1.8.9
 HOME = "Contents/Home/"
 
 
@@ -110,8 +112,10 @@ def main():
                     raise SystemExit("The base has no mod like " + jar.name)
                 before[0].unlink()
                 copy(jar, mods / jar.name)
+        copy(options.programs / SCROLL, out / "runtime" / SCROLL)
         host(out, out / "runtime/java")
         copy(HERE.parent / "docs/MAC.md", out / "README.md")
+        clean_package.clean(out)       # the base may be older than the script that made it
         for path in out.rglob("*"):
             if path.name in SECRET:
                 raise SystemExit("A file that can hold a sign-in: " + str(path))

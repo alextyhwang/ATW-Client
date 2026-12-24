@@ -4,7 +4,7 @@
 //   for f in versionstore versioninstaller downloads; do moc src/core/versions/$f.h -o moc_$f.cpp; done
 //   g++ -std=c++17 -Isrc scripts/tests/versionstore_test.cpp moc_*.cpp src/core/versions/{versionstore,versioninstaller,versionfiles,downloads,gameversions}.cpp
 //       src/core/mods/gamemods.cpp src/util/jarentry.cpp src/util/javahost.cpp -lQt6Network -lQt6Core -lz
-//   versionstore_test res/minecraft.ico [install|line|resume|norange|hash|offline|crash|open|list]
+//   versionstore_test res/minecraft.ico [install|line|resume|norange|hash|offline|crash|open|list|small]
 #include "core/versions/gameversions.h"
 #include "core/versions/versionfiles.h"
 #include "core/versions/versionstore.h"
@@ -459,6 +459,85 @@ static void refusesABadList(World& world) {
     CHECK(install(store, "2.0").contains("Unpack ATW again"));
 }
 
+// The small download: no Java and no 1.8.9 yet. A large file of ours comes in pieces, and Minecraft's own ones are taken from another launcher.
+static void startsFromNothing(World& world, const QString& self, const QString& other) {
+    world.fresh();
+    QDir(root + "/runtime").removeRecursively();
+    // A real archive with this program as its Java.
+    QDir().mkpath(root + "/pack/jre/bin");
+    for (const char* name : {kJava, kGame})
+        QFile::copy(self, root + "/pack/jre/bin/" + name);
+    QProcess tar;
+    tar.setWorkingDirectory(root);
+    tar.start("tar", {"-czf", "java.tar.gz", "-C", "pack", "jre"});
+    CHECK(tar.waitForFinished() && tar.exitCode() == 0);
+    QByteArray whole(3 * 1024 * 1024, 'w');
+    for (int i = 0; i < whole.size(); ++i)
+        whole[i] = char((i * 7919) >> 5);
+    const int cut = 2 * 1024 * 1024 + 500000;
+    QJsonObject list = QJsonDocument::fromJson(get(root + "/versions/files.json")).object();
+    QJsonArray files = list["files"].toArray(), folders = list["folders"].toArray(), versions = list["versions"].toArray(), pieces;
+    for (const QByteArray& piece : {qCompress(whole.left(cut)), qCompress(whole.mid(cut))})
+        pieces << QJsonArray{QString::fromLatin1(world.shop.add(piece)), piece.size()};
+    const QString home = "data/home/AppData/Roaming/.minecraft";
+    auto add = [&](const QString& to, const QByteArray& data, const QString& from) {
+        files << QJsonArray{to, QString::fromLatin1(world.shop.add(data)), data.size(), from};
+        return int(files.size()) - 1;
+    };
+    const int large = add("data/home/large.jar", whole, "");
+    files[large] = QJsonArray{"data/home/large.jar", QString::fromLatin1(sha1(whole)), whole.size(), "", "", pieces};
+    world.shop.files.remove(sha1(whole));       // only the pieces are there
+    const int library = add(home + "/libraries/a/b.jar", "a library", "https://libraries.minecraft.net/a/b.jar");
+    const int changed = add(home + "/libraries/a/c.jar", "another one", "https://libraries.minecraft.net/a/c.jar");
+    const int game = add(home + "/versions/1.8.9/1.8.9.jar", "the game", "https://piston-data.mojang.com/v1/objects/x/client.jar");
+    const int again = add("runtime/weave/vanilla-1.8.9.jar", "the game", "https://piston-data.mojang.com/v1/objects/x/client.jar");
+    const int ours = add("data/home/ours.jar", "not Mojang's", "");
+    const int sound = add(home + "/lunarclient/assets/objects/" + sha1("a cow").left(2) + '/' + sha1("a cow"), "a cow", "https://resources.download.minecraft.net/x");
+    const int java = add("", get(root + "/java.tar.gz"), "https://cdn.azul.com/x");
+    folders << QJsonObject{{"to", "runtime/java"}, {"unpack", QJsonArray{java}}, {"strip", 1}, {"with", QJsonArray{QJsonArray{"bin/large.dll", large}}}, {"java", true}, {"key", "k9"}};
+    for (int i = 0; i < versions.size(); ++i) {
+        QJsonObject version = versions[i].toObject();
+        QJsonArray needs = version["folders"].toArray();
+        needs << folders.size() - 1;
+        version["folders"] = needs;
+        versions[i] = version;
+    }
+    versions << QJsonObject{{"id", "1.8.9"}, {"files", QJsonArray{large, library, changed, game, again, ours, sound}}, {"folders", QJsonArray{folders.size() - 1}}, {"jars", QJsonArray()}, {"objects", 31}};
+    list["files"] = files;
+    list["folders"] = folders;
+    list["versions"] = versions;
+    put(root + "/versions/files.json", QJsonDocument(list).toJson());
+    put(other + "/libraries/a/b.jar", "a library");
+    QFile::setPermissions(other + "/libraries/a/b.jar", QFile::ReadOwner | QFile::ReadUser);
+    put(other + "/libraries/a/c.jar", "another onX");
+    put(other + "/versions/1.8.9/1.8.9.jar", "the game");
+    put(other + "/assets/objects/" + sha1("a cow").left(2) + '/' + sha1("a cow"), "a cow");
+    put(other + "/assets/objects/" + sha1(world.shared).left(2) + '/' + sha1(world.shared), world.shared);
+
+    // A newer version first: it needs the same Java for its own work.
+    VersionStore store;
+    CHECK(store.state("1.8.9") == State::Missing);
+    SAME(install(store, "2.0"), QString());
+    SAME(get(lunar("offline/multiver/p.jar")), QByteArray("patched jar+brand+patch"));
+    CHECK(get(root + "/runtime/java/bin/large.dll") == whole && QFileInfo::exists(root + "/runtime/java/bin/" + kOurs));
+    SAME(get(root + '/' + VersionFiles::Disk::object(sha1(world.shared))), world.shared);
+    CHECK(!world.shop.asked.contains(sha1(world.shared)) && store.state("1.8.9") == State::Missing);
+
+    SAME(install(store, "1.8.9"), QString());
+    CHECK(store.state("1.8.9") == State::Ready && get(root + "/data/home/large.jar") == whole);
+    SAME(get(root + '/' + home + "/libraries/a/b.jar") + get(root + '/' + home + "/libraries/a/c.jar"), QByteArray("a libraryanother one"));
+    SAME(get(root + '/' + home + "/versions/1.8.9/1.8.9.jar") + get(root + "/runtime/weave/vanilla-1.8.9.jar"), QByteArray("the gamethe game"));
+    CHECK(!world.shop.asked.contains(sha1("a library")) && !world.shop.asked.contains(sha1("the game")) && !world.shop.asked.contains(sha1("a cow")));
+    CHECK(world.shop.asked.contains(sha1("another one")) && world.shop.asked.contains(sha1("not Mojang's")));
+    CHECK(QFileInfo(root + '/' + home + "/libraries/a/b.jar").isWritable());
+    SAME(get(other + "/libraries/a/c.jar"), QByteArray("another onX"));
+    CHECK(tree("data/lunar/atw-store/parts").isEmpty());
+    // The other version goes, and what 1.8.9 needs stays.
+    store.remove("2.0");
+    SAME(settle(store, {"2.0"}), QString());
+    CHECK(store.state("1.8.9") == State::Ready && QFileInfo::exists(root + "/runtime/java/bin/large.dll") && !QFileInfo::exists(root + "/runtime/java-9"));
+}
+
 int main(int argc, char* argv[]) {
     QCoreApplication app(argc, argv);
     if (app.arguments().contains("com.atw.start.Setup"))
@@ -466,6 +545,8 @@ int main(int argc, char* argv[]) {
     QTemporaryDir place;
     root = place.path() + QString::fromUtf8("/ATW \xc3\xa9\xd0\xb6");     // a folder with letters no code page has together
     qputenv("ATW_PATIENCE", "1500");
+    qputenv("ATW_NEARBY", QFile::encodeName(place.path() + "/other launcher"));     // never the launchers of whoever runs this
+    const bool small = app.arguments().value(2) == "small";
     put(root + "/minecraft.ico", get(app.arguments().value(1)));
     put(root + "/branding/atw.icns", "a picture");     // the Mac's
     QDir().mkpath(root + "/runtime/java/bin");
@@ -476,7 +557,7 @@ int main(int argc, char* argv[]) {
                                 {"classPath", QJsonArray{"common.jar"}}, {"mods", QJsonArray{"ATW.jar"}},
                                 {"speed", id == QByteArray("2.0") ? QJsonArray{QJsonObject{{"id", "speed"}, {"name", "Speed"}, {"file", "speed.jar"}, {"url", "https://cdn.modrinth.com/x"},
                                                                                            {"sha512", QString::fromLatin1(sha512(kSpeed))}, {"size", kSpeed.size()}}} : QJsonArray()}};
-    put(root + "/versions/catalog.json", QJsonDocument(QJsonObject{{"format", 2}, {"versions", versions}}).toJson());
+    put(root + "/versions/catalog.json", QJsonDocument(QJsonObject{{"format", 2}, {"classic", small ? QJsonObject{{"pin", "pin of 1.8.9"}} : QJsonObject()}, {"versions", versions}}).toJson());
     World world;
     CHECK(world.shop.listen(QHostAddress::LocalHost));
     // Without a name all of them. With one they can run side by side, each in a folder of its own.
@@ -484,6 +565,9 @@ int main(int argc, char* argv[]) {
     const QVector<QPair<QString, std::function<void()>>> tests{{"install", [&]() { installsAndShares(world); }}, {"line", [&]() { waitsInLine(world); }}, {"resume", [&]() { goesOnAfterAStop(world, true); }},
         {"norange", [&]() { goesOnAfterAStop(world, false); }}, {"hash", [&]() { doesNotTrustTheServer(world); }}, {"offline", [&]() { saysThatThereIsNoInternet(world); }},
         {"crash", [&]() { survivesACrash(world); }}, {"open", [&]() { leavesAnOpenGameAlone(world); }}, {"list", [&]() { refusesABadList(world); }}};
+    // Whether 1.8.9 came with the package is read once, so this one needs a run of its own.
+    if (small)
+        startsFromNothing(world, app.applicationFilePath(), place.path() + "/other launcher");
     for (const auto& test : tests)
         if (only.isEmpty() || only == test.first)
             test.second();

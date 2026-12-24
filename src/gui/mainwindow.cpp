@@ -4,13 +4,14 @@
 
 #include "mainwindow.h"
 
+#include <QApplication>
 #include <QCloseEvent>
 #include <QCoreApplication>
 #include <QCursor>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QFileSystemModel>
+#include <QFileSystemWatcher>
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QIODevice>
@@ -28,9 +29,13 @@
 #include "pages/gamepage.h"
 #include "pages/logspage.h"
 #include "pages/packspage.h"
+#include "launch/closefade.h"
 #include "launch/launcher.h"
 #include "launch/launchshow.h"
+#include "auth/accountsession.h"
+#include "launch/preparation.h"
 #include "auth/accountstore.h"
+#include "auth/passwordpipe.h"
 #include "buildconfig.h"
 #include "config/accentsetting.h"
 #include "core/versions/gameversions.h"
@@ -45,6 +50,7 @@
 #include "widgets/customtabbar.h"
 #include "widgets/customtitlebar.h"
 #include "widgets/launchbutton.h"
+#include "widgets/passage.h"
 #include "widgets/setupview.h"
 #include "widgets/windowframe.h"
 #include "util/fs.h"
@@ -115,9 +121,17 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
     lower->addWidget(versionPanel);
     connect(versionPanel, &VersionPanel::picked, this, &MainWindow::pickVersion);
     connect(versionPanel, &VersionPanel::closed, this, [this]() { showVersions(false); });
+    told = new QTimer(this);
+    told->setSingleShot(true);
+    told->setInterval(0);
+    connect(told, &QTimer::timeout, this, &MainWindow::tellVersion);
     connect(versions, &VersionStore::changed, this, [this](const QString& id) {
-        if (id == config.gameVersion)
-            tellVersion();
+        if (versions->state(id) == VersionStore::State::Loading)
+            coming = id;
+        else if (coming == id)
+            coming.clear();
+        if (!told->isActive())
+            told->start();
         if (id != startsWhenHere || versions->state(id) == VersionStore::State::Loading || versions->state(id) == VersionStore::State::Waiting)
             return;
         // Here now, or cancelled.
@@ -157,7 +171,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
         new GamePage(config),
         new ModsPage(config),
         new PacksPage(config),
-        skinPage = new SkinPage(config)
+        skinPage = new SkinPage(config, account->session())
     };
     for (ConfigurationPage* page : pages) {
         tabBar->addTab(page->title());
@@ -165,6 +179,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
     }
     connect(tabBar, &QTabBar::currentChanged, pageStack, &QStackedWidget::setCurrentIndex);
     connect(skinPage, &SkinPage::signInRequested, account, &AccountPlate::signIn);
+    connect(skinPage, &SkinPage::unlockRequested, account, [this]() { account->unlock(); });
     connect(skinPage, &SkinPage::wornSeen, account->faceStore(), &FaceStore::learn);
     connect(account, &AccountPlate::accountChanged, skinPage, &SkinPage::accountChanged);
 
@@ -243,13 +258,14 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
     handoffTimer = new QTimer(this);
     handoffTimer->setInterval(250);
     connect(handoffTimer, &QTimer::timeout, this, &MainWindow::pollHandoff);
-    if (!AccentSetting::saved().isEmpty()) {
-        // Signed out later on: show the ATW window, then sign in over it. LAUNCH
-        // starts the game once the account and master password are saved.
-        QTimer::singleShot(400, this, [this]() {
-            account->promptSignInIfSignedOut();
-        });
-    }
+#ifdef Q_OS_MACOS
+    // A click on its picture in the Dock.
+    connect(qApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
+        if (state == Qt::ApplicationActive && away)
+            bringForward();
+    });
+#endif
+    // Nobody is asked to sign in here: the first start did, the button at the top left does, and LAUNCH asks before an online game.
 #endif
 
     load();
@@ -260,6 +276,33 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
         showStatus(QStringLiteral("Couldn't save the color. Check that the ATW folder is writable."), true, 10000);
     });
 #ifdef ATW_CONFIG_ONLY
+    GamePage* game = static_cast<GamePage*>(pages.first());
+    auto tellProtection = [this, game]() { game->showProtection(account->isSignedIn(), AccountStore::isPasswordProtected()); };
+    connect(account, &AccountPlate::refreshed, this, tellProtection);
+    tellProtection();
+    connect(game, &GamePage::passwordRequested, account, &AccountPlate::setPassword);
+    connect(game, &GamePage::passwordDropped, account, &AccountPlate::dropPassword);
+    connect(game, &GamePage::importRequested, this, [this]() {
+        if (handoffPid)
+            return showStatus(QStringLiteral("Close the game first."));
+        apply();
+        showSetup(true);
+    });
+    // Right after a download, and after a change of the mods, the next start is made fast while nobody waits for it (launch/preparation.h).
+    auto* preparing = new QTimer(this);
+    preparing->setInterval(4000);
+    connect(preparing, &QTimer::timeout, this, [this]() {
+        if (handoffPid || launchShow)
+            return;
+        // The one that starts next first, then the others that are here.
+        const GameVersions::Version& next = GameVersions::find(config.gameVersion);
+        if (Preparation::wanted(next))
+            return Preparation::begin(next);
+        for (const GameVersions::Version& other : GameVersions::all())
+            if (versions->state(other.id) == VersionStore::State::Ready && Preparation::wanted(other))
+                return Preparation::begin(other);
+    });
+    preparing->start();
     if (AccentSetting::saved().isEmpty())
         showSetup();
 #endif
@@ -276,6 +319,8 @@ MainWindow::~MainWindow() {
 #ifdef ATW_CONFIG_ONLY
     // The handed-off launcher keeps running; only drop our observation handle.
     endHandoffTracking();
+    if (passwordPipe)
+        passwordPipe->disconnect(this);
 #endif
 }
 
@@ -360,16 +405,19 @@ void MainWindow::tellVersion() {
     const VersionStore::Progress progress = versions->progress(id);
     const qreal done = progress.total > 0 ? qBound<qreal>(0, qreal(progress.done) / qreal(progress.total), 1) : 0;
     launchButton->setProgress(loading ? done : -1, loading ? QStringLiteral("%1 %2%").arg(progress.words).arg(int(done * 100)) : QString());
-    QString remark = GameVersions::find(id).classic() ? QStringLiteral("The original") : GameVersions::updateName(id);
+    QString remark = GameVersions::find(id).classic() ? QStringLiteral("Made for PvP") : GameVersions::updateName(id);
     if (state == VersionStore::State::Missing) {
         const QString size = VersionPanel::size(versions->missingBytes(id));
-        remark = size.isEmpty() ? QStringLiteral("Not downloaded yet") : size + QStringLiteral(" to download");
+        remark = size.isEmpty() ? QStringLiteral("Not downloaded") : size + QStringLiteral(" to download");
+    }
+    // This one is here, and another is on its way.
+    if (state == VersionStore::State::Ready && !coming.isEmpty() && coming != id) {
+        const VersionStore::Progress other = versions->progress(coming);
+        remark = QStringLiteral("%1 is coming, %2%").arg(coming).arg(other.total > 0 ? int(other.done * 100 / other.total) : 0);
     }
     launchButton->setVersion(id, remark);
     frame->setScene(Scenes::file(id, Scenes::Kind::Cover));
-    launchButton->setToolTip(loading ? QStringLiteral("Starts by itself when the download is done")
-                             : state == VersionStore::State::Missing ? QStringLiteral("Download Minecraft %1 and start it").arg(id)
-                                                                      : QStringLiteral("Save settings and start ATW Client"));
+    launchButton->setToolTip(loading ? QStringLiteral("Starts by itself when the download is done") : QString());
 }
 
 void MainWindow::resetLaunchButtons() {
@@ -398,6 +446,10 @@ void MainWindow::launchOrEndProcess() {
     }
     apply();
     config.save();
+    if (setup && setup->settling()) {
+        startsWhenSettled = true;
+        return showStatus(QStringLiteral("Still copying your packs and settings. The game starts by itself."), false, 10000);
+    }
     if (versions->state(config.gameVersion) != VersionStore::State::Ready) {
         // One press is enough: the game starts once it is here.
         startsWhenHere = config.gameVersion;
@@ -406,18 +458,25 @@ void MainWindow::launchOrEndProcess() {
         return;
     }
     showVersions(false);
-    if (!startLauncherHandoff())
-        return;
-    if (config.closeOnLaunch && !launchShow && !showPending) {
-        close();
-        return;
+    // Asked here, so that the skin page has the account too, and atw-launch does not ask again.
+    bool offline = false;
+    if (account->session()->needsPassword()) {
+        const AccountPlate::Unlocked answer = account->unlock(true);
+        if (answer == AccountPlate::Unlocked::No)
+            return;
+        offline = answer == AccountPlate::Unlocked::Offline;
     }
+    if (!startLauncherHandoff(offline))
+        return;
     launchButton->setMode(LaunchButton::Mode::Busy);
     showStatus(QStringLiteral("Starting Minecraft %1...").arg(config.gameVersion));
     handoffTimer->start();
     // atw-launch writes the same package logs this window shows.
     if (logsPage)
         logsPage->startPolling();
+    // Without the start animation nothing tells when the game is there.
+    if (config.closeOnLaunch && !LaunchShow::supported())
+        hideForGame();
 #else
     if (offlineLauncher.isProcessRunning()) {
         offlineLauncher.endProcess();
@@ -438,28 +497,62 @@ void MainWindow::launchOrEndProcess() {
 }
 
 #ifdef ATW_CONFIG_ONLY
-void MainWindow::showSetup() {
-    GamePage* game = static_cast<GamePage*>(pages.first());
-    SetupView* setup = new SetupView(account, screens);
-    titleBar->showAccount(false);
-    setup->setMemoryText(game->memoryText());
+void MainWindow::showSetup(bool onlyImport) {
+    if (setup) {
+        // The last one still has something to finish, such as copying worlds.
+        if (screens->currentWidget() != setup)
+            showStatus(QStringLiteral("Your things are still being copied."));
+        return;
+    }
+    setup = new SetupView(onlyImport ? SetupView::Mode::ImportOnly : SetupView::Mode::FirstStart, config, account, versions, screens);
+    titleBar->showNothing();
+    titleBar->logs()->hide();
     screens->addWidget(setup);
     screens->setCurrentWidget(setup);
-    auto leave = [this, setup]() {
-        titleBar->showAccount(true);
-        screens->setCurrentIndex(0);
-        screens->removeWidget(setup);
-        setup->deleteLater();
-    };
-    connect(setup, &SetupView::finished, this, leave);
-    connect(setup, &SetupView::launchRequested, this, [this, leave]() {
-        leave();
-        launchOrEndProcess();
-    });
+    connect(setup, &SetupView::finished, this, &MainWindow::leaveSetup);
+    connect(setup, &SetupView::settled, this, &MainWindow::setupSettled);
+    connect(setup, &SetupView::versionPicked, this, &MainWindow::pickVersion);
+    connect(setup, &SetupView::message, this, [this](const QString& text, bool error) { showStatus(text, error, error ? 10000 : 6000); });
     connect(setup, &SetupView::saveFailed, static_cast<GamePage*>(pages.first()), &GamePage::accentSaveFailed);
 }
 
-bool MainWindow::startLauncherHandoff() {
+// The setup becomes the launcher: it sinks away while LAUNCH and the tabs come up under it.
+void MainWindow::leaveSetup() {
+    if (!setup || screens->currentWidget() != setup)
+        return;
+    // With the account and the logs, which come back above it.
+    if (!handover)
+        handover = new Passage(frame, Passage::Ground::Anything);
+    const QRect column = setup->column();
+    handover->before((titleBar->geometry() | screens->geometry()) & QRect(screens->x() + column.x(), 0, column.width(), frame->height()));
+    titleBar->showAccount(true);
+    titleBar->logs()->show();
+    screens->setCurrentIndex(0);
+    // Packs and options may be others now.
+    for (ConfigurationPage* page : pages)
+        page->load();
+    tellVersion();
+    launchButton->setFocus(Qt::OtherFocusReason);
+    handover->go(Passage::Way::Sink);
+    setupSettled();
+}
+
+void MainWindow::setupSettled() {
+    if (!setup || screens->currentWidget() == setup)
+        return;
+    if (startsWhenSettled && !setup->settling()) {
+        startsWhenSettled = false;
+        QTimer::singleShot(0, this, &MainWindow::launchOrEndProcess);
+    }
+    if (setup->working())
+        return;
+    screens->removeWidget(setup);
+    // Taking it apart takes longer than a picture on the screen, so not while it goes away.
+    QTimer::singleShot(800, setup, &QObject::deleteLater);
+    setup = nullptr;
+}
+
+bool MainWindow::startLauncherHandoff(bool offline) {
     const QString root = FS::getPackageRoot();
     const QFileInfo launcher(FS::program(QStringLiteral("atw-launch")));
     if (!launcher.isFile() || !launcher.isExecutable()) {
@@ -479,18 +572,27 @@ bool MainWindow::startLauncherHandoff() {
                   << QStringLiteral("--launcher-window") << QString::number(quintptr(winId()));
         // Without a saved password, or with a mod gone, a window opens first; the show waits for it.
         AccountStore::SavedAccount saved;
-        const AccountStore::LoadStatus status = AccountStore::load(saved);
-        showPending = status == AccountStore::LoadStatus::Ok
-            || (status == AccountStore::LoadStatus::Locked ? !AccountStore::remembersPassword(saved.localId)
-                                                           : !AccountStore::hasUsableLunarAccount())
+        const AccountStore::LoadStatus status = offline ? AccountStore::LoadStatus::Ok : AccountStore::load(saved);
+        showPending = (status == AccountStore::LoadStatus::Locked ? account->session()->needsPassword()
+                       : status != AccountStore::LoadStatus::Ok && !AccountStore::hasUsableLunarAccount())
             || (version.classic() && !Atw::Core::WeaveMods::missing(Atw::Core::WeaveMods::list()).isEmpty());
     }
-    if (!QProcess::startDetached(launcher.absoluteFilePath(), arguments, root, &pid) || pid <= 0) {
+    if (offline)
+        arguments << QStringLiteral("--offline");
+    else if (!account->session()->password().isEmpty()) {
+        passwordPipe = new PasswordPipe(account->session()->password(), this);
+        arguments << QStringLiteral("--password-from") << passwordPipe->name();
+    }
+    const bool started = QProcess::startDetached(launcher.absoluteFilePath(), arguments, root, &pid) && pid > 0;
+    if (passwordPipe)
+        passwordPipe->answer(pid);
+    if (!started) {
         showPending = false;
         showStatus(QStringLiteral("Could not start atw-launch."), true, 10000);
         return false;
     }
     handoffPid = pid;
+    stays = false;
     skinPage->rest();
     account->setPlaying(true);
     if (shows && !showPending)
@@ -509,6 +611,12 @@ void MainWindow::pollHandoff() {
     running = handoffPid > 0 && (::kill(pid_t(handoffPid), 0) == 0 || errno == EPERM);
 #endif
     if (running) {
+        if (away && LaunchShow::supported() && (LaunchShow::has("quit") || LaunchShow::has("stop"))) {
+            // The last picture of the game goes away over this window, or a question about it opens above.
+            if (LaunchShow::has("quit"))
+                launchButton->setMode(LaunchButton::Mode::Launch);
+            comeBack(false);
+        }
         tellDoing();
         // The closing animation ends on this button, so it says LAUNCH again by then.
         if (LaunchShow::supported() && LaunchShow::has("quit"))
@@ -520,6 +628,9 @@ void MainWindow::pollHandoff() {
             showPending = false;
             playShow(globalFrame());
         }
+        // The animation was ended early, and now the game is there.
+        if (config.closeOnLaunch && !launchShow && !showPending && LaunchShow::supported() && LaunchShow::has("drawn") && !LaunchShow::has("quit") && !LaunchShow::has("stop"))
+            hideForGame();
         return;
     }
     endHandoffTracking();
@@ -530,6 +641,7 @@ void MainWindow::pollHandoff() {
     }
     if (logsPage)
         logsPage->stopPolling();
+    comeBack(true);
     // The game is over and this window is gone: nothing is left to stay for.
     if (!isVisible() && !launchShow)
         return QCoreApplication::quit();
@@ -537,6 +649,8 @@ void MainWindow::pollHandoff() {
     // atw-launch may have signed in or out; show the current account.
     account->setPlaying(false);
     account->refresh();
+    if (account->session()->status() == AccountSession::Status::Locked)
+        account->session()->open();
 }
 
 QRect MainWindow::globalFrame() const {
@@ -566,18 +680,76 @@ void MainWindow::playShow(const QRect& frameRect) {
         launchShow = nullptr;
         if (LaunchShow::has("stop"))
             showPending = true;
-        if (config.closeOnLaunch && LaunchShow::has("drawn"))
-            close();
-        else if (isVisible()) {
+        if (config.closeOnLaunch && !stays && isVisible() && LaunchShow::has("drawn") && !LaunchShow::has("quit") && !LaunchShow::has("stop")) {
+            hideForGame();
+        } else if (isVisible()) {
             setWindowOpacity(1);
             tellDoing(true);
         }
         // Closed now or while the animation played: the music still has to fade.
-        if (!isVisible())
+        if (!isVisible() && !away)
             QTimer::singleShot(UiSounds::kFadeMs, qApp, &QCoreApplication::quit);
     });
     launchShow->open();
     UiSounds::playOpening(false);
+}
+
+void MainWindow::hideForGame() {
+    if (away || stays || !isVisible())
+        return;
+    away = true;
+    // The windows of the animation close after this one, and would be the last.
+    QApplication::setQuitOnLastWindowClosed(false);
+    if (logsPage)
+        logsPage->stopPolling();
+    hide();
+    // Next to a game this looks once a second whether it still runs. Everything else comes as a file.
+    handoffTimer->setInterval(1000);
+    if (LaunchShow::supported()) {
+        signs = new QFileSystemWatcher({LaunchShow::folder()}, this);
+        connect(signs, &QFileSystemWatcher::directoryChanged, this, &MainWindow::pollHandoff);
+    }
+}
+
+void MainWindow::comeBack(bool inFront) {
+    if (!away)
+        return;
+    away = false;
+    if (signs)
+        signs->deleteLater();       // maybe it is the one that called
+    signs = nullptr;
+    handoffTimer->setInterval(250);
+    if (logsPage && handoffPid)
+        logsPage->startPolling();
+#ifdef Q_OS_WIN
+    if (!inFront) {
+        QFile file(LaunchShow::file("pid"));
+        const quintptr game = file.open(QIODevice::ReadOnly) ? CloseFade::find(file.readAll().trimmed().toLongLong()) : 0;
+        if (game)
+            SetWindowPos(HWND(winId()), HWND(game), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+#endif
+    setWindowOpacity(1);
+    setAttribute(Qt::WA_ShowWithoutActivating, !inFront);
+    show();
+    setAttribute(Qt::WA_ShowWithoutActivating, false);
+    if (inFront) {
+        raise();
+        activateWindow();
+    }
+    QApplication::setQuitOnLastWindowClosed(true);
+}
+
+void MainWindow::bringForward() {
+    if (launchShow)
+        return;     // the animation is on the screen, and this window under it
+    if (away)
+        stays = true;
+    comeBack(true);
+    setWindowState(windowState() & ~Qt::WindowMinimized);
+    show();
+    raise();
+    activateWindow();
 }
 
 void MainWindow::tellDoing(bool again) {

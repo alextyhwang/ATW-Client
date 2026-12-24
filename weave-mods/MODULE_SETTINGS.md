@@ -7,6 +7,7 @@ everything passed between them is a plain Java type.
 1. Add the resource `META-INF/atw-module` holding one class name.
 2. Give that class `public static Map<String, Object> describe()`. It runs once, on the
    game thread, after every mod has started. Return null if the mod did not start.
+   A jar with several mods returns a `List` of such maps instead.
 
 | Module key | Type | Meaning |
 |---|---|---|
@@ -15,14 +16,16 @@ everything passed between them is a plain Java type.
 | `get`, `set` | Supplier / Consumer of Boolean | The card's switch. Leave both out for a mod that is always on |
 | `settings` | List of Map | The rows, in order |
 | `hud` | List of Map | What the player can drag in the HUD editor, see below |
+| `lunar` | String | The id of one of Lunar's mods, lower case. The module then has no card of its own: it is the page behind Lunar's card, which keeps its switch |
+| `credit` | String | A short line under what the mod does, such as who changed it |
 
 | Setting key | Type | Meaning |
 |---|---|---|
-| `type` | String | `group`, `fold`, `switch`, `choice`, `key`, `secret` or `button`. Others are skipped |
+| `type` | String | `group`, `fold`, `switch`, `choice`, `color`, `key`, `secret` or `button`. Others are skipped |
 | `name`, `text` | String | Label and one-line tooltip |
-| `get`, `set` | Supplier / Consumer of Object | Boolean for a switch, one of `choices` for a choice, an LWJGL key code for a key (0 is none) |
+| `get`, `set` | Supplier / Consumer of Object | Boolean for a switch, one of `choices` for a choice, ARGB as Integer for a color, an LWJGL key code for a key (0 is none) |
 | `default` | same as `get` | Shows the reset button. Leave out for things with no sensible default |
-| `choices` | List of String | Labels for a choice |
+| `choices` | List of String | Labels for a choice. For a color a list of Integer |
 | `label`, `press` | String, Supplier of String | A button's words, and its action, which returns a short reply to show |
 | `opens` | String | `hud` for a button that leads to the HUD editor |
 | `note` | Supplier of String | Optional short state shown beside the control, such as `Not available` |
