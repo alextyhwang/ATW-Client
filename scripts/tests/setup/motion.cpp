@@ -277,6 +277,8 @@ int main(int argc, char* argv[]) {
 
     open();
     MadeUpStore::megabytesPerSecond = 0;
+    // Nothing moves here, but all of it changes: "first" is what a click takes.
+    measure(QStringLiteral("color"), 200, {[&]() { press(QStringLiteral("Green")); }, [&]() { press(QStringLiteral("Blue")); }}, qMax(1, repeats / 2));
     measure(QStringLiteral("page"), 330, {[&]() { press(QStringLiteral("Continue")); }, [&]() { press(QStringLiteral("Back")); }}, repeats);
     measure(QStringLiteral("page, pressed fast"), 330, {[&]() {
         press(QStringLiteral("Continue"));

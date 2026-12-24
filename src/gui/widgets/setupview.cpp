@@ -401,6 +401,7 @@ void SetupView::later() {
 void SetupView::next() {
     switch (current) {
     case Color:
+        settleAccent();
         if (!AccentController::instance()->choose(accent().id))
             emit saveFailed();
         if (searched)

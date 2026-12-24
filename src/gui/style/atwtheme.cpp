@@ -17,6 +17,7 @@
 #include <QPixmapCache>
 #include <QStyleFactory>
 #include <QSvgRenderer>
+#include <QTimer>
 #include <QWidget>
 
 #include <cmath>
@@ -169,6 +170,34 @@ QFont font(qreal pixelSize) {
 
 // ---- Application theme -----------------------------------------------------
 
+// The buttons in the accent's color.
+static const char* const kAccentButtons = R"(QPushButton#primary {
+    background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #5B8DEE, stop:0.55 #4779D8, stop:1 #3A63B1);
+    color: #E7EDF9;
+    border-top-color: #76A5FF;
+    border-bottom-color: #29354B;
+}
+QPushButton#primary:hover {
+    background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #6A98F3, stop:0.55 #5285E2, stop:1 #4069BA);
+}
+QPushButton#primary:disabled {
+    background-color: #33415C;
+    color: #7F8BA3;
+    border-top-color: #3A4A68;
+    border-bottom-color: #26304A;
+}
+QPushButton#quiet {
+    background: transparent;
+    border: none;
+    color: #76A5FF;
+    padding: 0px;
+    min-height: 17px;
+}
+QPushButton#quiet:hover, QPushButton#quiet:focus {
+    color: #E7EDF9;
+}
+)";
+
 static void applyAccentToApplication(QApplication& app);
 
 void installApplicationTheme(QApplication& app) {
@@ -198,13 +227,43 @@ void installApplicationTheme(QApplication& app) {
         palette.setColor(QPalette::Disabled, role, rgb(Color::InactiveText));
     app.setPalette(palette);
     applyAccentToApplication(app);
-    QObject::connect(AccentController::instance(), &AccentController::changed, &app, [&app]() {
-        applyAccentToApplication(app);
+    QTimer* later = new QTimer(&app);
+    later->setObjectName(QStringLiteral("accentLater"));
+    later->setSingleShot(true);
+    later->setInterval(450);
+    QObject::connect(later, &QTimer::timeout, &app, [&app]() { applyAccentToApplication(app); });
+    QObject::connect(AccentController::instance(), &AccentController::changed, &app, [later]() {
+        // A new style sheet for the program goes through every widget there is, which takes a tenth of a second on a fast computer.
+        // So what is seen changes now, and the rest when the hand is at rest.
+        const QString sheet = tintStyleSheet(QLatin1String(kAccentButtons));
+        for (QWidget* widget : QApplication::allWidgets()) {
+            if (!widget->isVisible())
+                continue;
+            if (widget->objectName() == QLatin1String("primary") || widget->objectName() == QLatin1String("quiet")) {
+                widget->setStyleSheet(sheet);
+                widget->setProperty("accentAhead", true);
+            }
+            widget->update();
+        }
+        later->start();
     });
     AccentController::instance()->followFile();
 }
 
+void settleAccent() {
+    QTimer* later = qApp->findChild<QTimer*>(QStringLiteral("accentLater"), Qt::FindDirectChildrenOnly);
+    if (!later || !later->isActive())
+        return;
+    later->stop();
+    applyAccentToApplication(*qApp);
+}
+
 static void applyAccentToApplication(QApplication& app) {
+    for (QWidget* widget : QApplication::allWidgets())
+        if (widget->property("accentAhead").toBool()) {
+            widget->setProperty("accentAhead", QVariant());
+            widget->setStyleSheet({});
+        }
     QPalette palette = app.palette();
     palette.setColor(QPalette::Highlight, tint(Color::Accent));
     palette.setColor(QPalette::Link, tint(0x76A5FF));
@@ -364,32 +423,7 @@ QPushButton:disabled {
     border-top-color: #333335;
     border-bottom-color: #2A2A2B;
 }
-QPushButton#primary {
-    background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #5B8DEE, stop:0.55 #4779D8, stop:1 #3A63B1);
-    color: #E7EDF9;
-    border-top-color: #76A5FF;
-    border-bottom-color: #29354B;
-}
-QPushButton#primary:hover {
-    background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #6A98F3, stop:0.55 #5285E2, stop:1 #4069BA);
-}
-QPushButton#primary:disabled {
-    background-color: #33415C;
-    color: #7F8BA3;
-    border-top-color: #3A4A68;
-    border-bottom-color: #26304A;
-}
-QPushButton#quiet {
-    background: transparent;
-    border: none;
-    color: #76A5FF;
-    padding: 0px;
-    min-height: 17px;
-}
-QPushButton#quiet:hover, QPushButton#quiet:focus {
-    color: #E7EDF9;
-}
-AccountWidget QPushButton {
+%3AccountWidget QPushButton {
     min-height: 17px;
     padding: 0px 8px;
 }
@@ -617,7 +651,7 @@ QMenu::separator {
     // QApplication::setFont does not override; the stylesheet does. The weight
     // is pinned to 500 because "Minecraft Ten" (the Figma LAUNCH face, weight
     // 400) also registers as typographic family "Minecraft" where installed.
-    return tintStyleSheet(css.arg(fixedFontFamily(), fontFamily()));
+    return tintStyleSheet(css.arg(fixedFontFamily(), fontFamily(), QLatin1String(kAccentButtons)));
 }
 
 // ---- Painting --------------------------------------------------------------

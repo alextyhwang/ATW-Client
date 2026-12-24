@@ -185,10 +185,11 @@ static void played(MadeUpShop& shop) {
 
 // The line at the top says how it is, keeps its place until the page changes, and a download that stopped is tried again there.
 static void line(MadeUpShop& shop) {
-    MadeUpStore::fails = true;
-    MadeUpStore::megabytesPerSecond = 2000;
     MadeUpStore::size = 1000;
     Setup setup(shop);
+    rest(800);      // the search is done, which asks for downloads once more
+    MadeUpStore::fails = true;
+    MadeUpStore::megabytesPerSecond = 2000;
     DownloadBar* bar = setup.window.findChild<DownloadBar*>();
     CHECK(until([&]() { return bar->accessibleName() == "Minecraft 1.8.9, Stopped for now"; }));
     CHECK(bar->height() > 0);
