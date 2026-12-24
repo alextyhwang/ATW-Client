@@ -365,12 +365,12 @@ static void mods(const QString& out) {
             // Java agents stand among the mods: ours with what the game needs, the player's with their own.
             CHECK(shows("TheirAgent") == old && shows("No Pinned Servers") == (old && before));
             CHECK(old || (shows("Iris Shaders") && shows("Continuity") && shows("Entity Texture Features")));
-            CHECK(old || (!shows("Raw Input") && !shows("ATW Menu")));
+            CHECK(old || (!shows("Raw Input") && shows("ATW Menu") == before));
             // Closed at first, and as it was left after that.
             for (const QString& name : fast)
                 CHECK(shows(name) == before);
             QAbstractButton* line = button("Performance, ");
-            CHECK(line && line->accessibleName() == (old ? "Performance, 5" : "Performance, 6"));
+            CHECK(line && line->accessibleName() == (old ? "Performance, 5" : "Performance, 7"));
             if (before && old) {
                 // Its page has the line it starts with, and takes it out of the list.
                 for (QWidget* each : window.findChildren<QWidget*>())

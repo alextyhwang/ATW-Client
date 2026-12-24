@@ -16,10 +16,9 @@ constexpr qreal kBegins = 0.08, kComplete = 0.43, kAgain = 1.2;
 constexpr int kLeft = 32, kWide = 32, kTall = 16;
 const QColor kHot(0xFF, 0xFB, 0xE0), kGlow(0xFF, 0xC6, 0x2E);
 const QColor kGold[] = {QColor(0xFF, 0xC5, 0x3D), QColor(0xFF, 0xE9, 0xA0), QColor(0xE0, 0xA0, 0x20)};
-const char* const kPotato[] = {"..ddddd..", ".dlpppsd.", "dllppppsd", "dppspppsd", "dpppppsd.", ".dsppsd..", "..dddd..."};
 
-qreal noise(int seed, int i, int which) {
-    const double wave = std::sin(seed * 12.9898 + i * 78.233 + which * 37.719) * 43758.5453;
+qreal noise(int i, int which) {
+    const double wave = std::sin(25.9796 + i * 78.233 + which * 37.719) * 43758.5453;
     return wave - std::floor(wave);
 }
 
@@ -43,10 +42,6 @@ qreal heat(qreal t, int column) {
 
 QColor between(const QColor& a, const QColor& b, qreal t) {
     return QColor(qRound(a.red() + (b.red() - a.red()) * t), qRound(a.green() + (b.green() - a.green()) * t), qRound(a.blue() + (b.blue() - a.blue()) * t), a.alpha());
-}
-
-QColor brown(char c) {
-    return c == 'l' ? QColor(0xF0, 0xCD, 0x8C) : c == 's' ? QColor(0xB5, 0x7F, 0x38) : c == 'd' ? QColor(0x7E, 0x52, 0x20) : QColor(0xD8, 0xA6, 0x57);
 }
 }
 
@@ -128,33 +123,21 @@ void Crown::paintEvent(QPaintEvent*) {
     glow(painter, crown, 15 * unit, 9 * unit, light(t) * 0.3);
     if (calm)
         return;
-    for (int i = 0; i < 34; ++i)
-        fly(painter, crown, t - kComplete, i, false, unit);
-    for (int i = 0; i < 9; ++i)
-        fly(painter, crown, t - kComplete, i, true, unit);
+    for (int i = 0; i < 44; ++i)
+        fly(painter, crown, t - kComplete, i, unit);
 }
 
-// One potato or piece of gold: up, to a side and down again. The same every time, so nothing has to be remembered between two frames.
-void Crown::fly(QPainter& painter, const QPointF& from, qreal t, int i, bool potato, qreal unit) const {
-    const int seed = potato ? 7 : 2;
-    t -= 0.12 * noise(seed, i, 5);
-    const qreal lives = potato ? 1.5 : 0.7 + 0.8 * noise(seed, i, 4);
+// One piece of gold: up, to a side and down again. The same every time, so nothing has to be remembered between two frames.
+void Crown::fly(QPainter& painter, const QPointF& from, qreal t, int i, qreal unit) const {
+    t -= 0.12 * noise(i, 5);
+    const qreal lives = 0.7 + 0.8 * noise(i, 4);
     if (t < 0 || t > lives)
         return;
-    const qreal scale = unit / 11.8, turn = 3.14159265 * (potato ? 1.12 + 0.76 * (i + noise(seed, i, 1)) / 9 : 1.04 + 0.92 * noise(seed, i, 1));
-    const qreal speed = (potato ? 300 + 130 * noise(seed, i, 2) : 160 + 300 * noise(seed, i, 2)) * scale;
+    const qreal scale = unit / 11.8, turn = 3.14159265 * (1.04 + 0.92 * noise(i, 1)), speed = (160 + 300 * noise(i, 2)) * scale;
     const QPointF at = from + QPointF(std::cos(turn) * (speed * t + 40 * scale), std::sin(turn) * speed * t + 430 * scale * t * t);
+    const int size = qMax(2, qRound((3 + 4 * noise(i, 3)) * scale));
     painter.setOpacity(qMin<qreal>(1, (lives - t) / 0.3));
-    if (!potato) {
-        const int size = qMax(2, qRound((3 + 4 * noise(seed, i, 3)) * scale));
-        // Gold twinkles.
-        painter.fillRect(QRect(qRound(at.x() - size / 2.0), qRound(at.y() - size / 2.0), size, size), kGold[(i + int(t * 12)) % 3]);
-    } else {
-        const int cell = qMax(1, qRound((2.4 + 1.2 * noise(seed, i, 3)) * scale)), left = qRound(at.x() - 4.5 * cell), top = qRound(at.y() - 3.5 * cell);
-        for (int y = 0; y < 7; ++y)
-            for (int x = 0; x < 9; ++x)
-                if (kPotato[y][x] != '.')
-                    painter.fillRect(QRect(left + x * cell, top + y * cell, cell, cell), brown(kPotato[y][x]));
-    }
+    // It twinkles.
+    painter.fillRect(QRect(qRound(at.x() - size / 2.0), qRound(at.y() - size / 2.0), size, size), kGold[(i + int(t * 12)) % 3]);
     painter.setOpacity(1);
 }

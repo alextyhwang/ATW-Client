@@ -95,7 +95,6 @@
     },
     "atw-rebrand": {
       "group": "speed",
-      "only": "1.8.9",
       "name": "ATW Menu",
       "line": "Menu color and sounds",
       "see": "Sets the color of the menus and turns their sounds on or off."

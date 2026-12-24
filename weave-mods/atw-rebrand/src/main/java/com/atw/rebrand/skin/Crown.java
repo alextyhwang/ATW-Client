@@ -4,7 +4,7 @@ import java.awt.image.BufferedImage;
 
 /**
  * For whoever picks Technoblade's skin: the crown on its head, which is the skin's own second layer, lights up piece by piece,
- * flashes and goes on glowing for a moment, and potatoes and gold fly off. The launcher does the same, see
+ * flashes and goes on glowing for a moment, and gold flies off. The launcher does the same, see
  * src/gui/widgets/crown.cpp. The sound is made for these times: its main note is where the crown is complete.
  */
 final class Crown {
@@ -15,22 +15,10 @@ final class Crown {
     private static final int LEFT = 32, WIDE = 32, TOP = 0, TALL = 16;
     private static final int HOT = 0xFFFFFBE0, GLOW = 0xFFFFC62E;
     private static final int[] GOLD = {0xFFFFC53D, 0xFFFFE9A0, 0xFFE0A020};
-    private static final String[] POTATO = {"..ddddd..", ".dlpppsd.", "dllppppsd", "dppspppsd", "dpppppsd.", ".dsppsd..", "..dddd..."};
-    private static final char[] SKINS = {'p', 'l', 's', 'd'};
-    private static final int[] BROWN = {0xFFD8A657, 0xFFF0CD8C, 0xFFB57F38, 0xFF7E5220};
-    private static final String[][] MASKS = new String[SKINS.length][POTATO.length];
 
     private static long since;
     private static BufferedImage worn;
     private static final BufferedImage[] LIT = new BufferedImage[(int) (ENDS * FRAMES) + 1];
-
-    static {
-        for (int i = 0; i < SKINS.length; i++) for (int row = 0; row < POTATO.length; row++) {
-            StringBuilder mask = new StringBuilder();
-            for (char c : POTATO[row].toCharArray()) mask.append(c == SKINS[i] ? '#' : '.');
-            MASKS[i][row] = mask.toString();
-        }
-    }
 
     private Crown() {}
 
@@ -103,7 +91,7 @@ final class Crown {
         Paint.end();
     }
 
-    /** What is in front of it: a little of the light, potatoes and gold. */
+    /** What is in front of it: a little of the light, and gold. */
     static void front(float middle, float head, float unit) {
         float t = age(), s = Paint.s;
         if (t >= ENDS) return;
@@ -111,8 +99,7 @@ final class Crown {
         glow(middle, head, 8 * unit * s, 2 * unit * s, 2.4f * unit * s, light(t) * 0.3f);
         if (!Show.CALM) {
             float after = t - COMPLETE;
-            for (int i = 0; i < 34; i++) fly(middle, head, after, i, false, unit);
-            for (int i = 0; i < 9; i++) fly(middle, head, after, i, true, unit);
+            for (int i = 0; i < 44; i++) fly(middle, head, after, i, unit);
         }
         Paint.end();
     }
@@ -121,26 +108,20 @@ final class Crown {
         Paint.softShadow(Paint.x(middle) - wide / 2, Paint.y(head) - tall / 2, wide, tall, blur, Math.round(255 * Math.min(1, share)) << 24 | GLOW & 0xFFFFFF);
     }
 
-    /** One potato or piece of gold: up, to a side and down again. The same every time, so nothing has to be remembered between two frames. */
-    private static void fly(float middle, float head, float t, int i, boolean potato, float unit) {
-        int seed = potato ? 7 : 2;
-        t -= 0.12f * noise(seed, i, 5);
-        float lives = potato ? 1.5f : 0.7f + 0.8f * noise(seed, i, 4);
+    /** One piece of gold: up, to a side and down again. The same every time, so nothing has to be remembered between two frames. */
+    private static void fly(float middle, float head, float t, int i, float unit) {
+        t -= 0.12f * noise(i, 5);
+        float lives = 0.7f + 0.8f * noise(i, 4);
         if (t < 0 || t > lives) return;
-        float s = Paint.s, scale = unit / 11.8f, turn = (float) (Math.PI * (potato ? 1.12 + 0.76 * (i + noise(seed, i, 1)) / 9 : 1.04 + 0.92 * noise(seed, i, 1))), speed = (potato ? 300 + 130 * noise(seed, i, 2) : 160 + 300 * noise(seed, i, 2)) * scale;
-        float x = Paint.x(middle + (float) Math.cos(turn) * (speed * t + 40 * scale)), y = Paint.y(head + (float) Math.sin(turn) * speed * t + 430 * scale * t * t), share = Math.min(1, (lives - t) / 0.3f);
-        if (!potato) {
-            float size = Math.max(2, Math.round((3 + 4 * noise(seed, i, 3)) * s * scale));
-            // Gold twinkles.
-            Paint.rect(Math.round(x - size / 2), Math.round(y - size / 2), size, size, faded(GOLD[(i + (int) (t * 12)) % 3], share));
-            return;
-        }
-        float cell = Math.max(1, Math.round((2.4f + 1.2f * noise(seed, i, 3)) * s * scale)), left = Math.round(x - 4.5f * cell), top = Math.round(y - 3.5f * cell);
-        for (int tone = 0; tone < SKINS.length; tone++) Paint.cells(MASKS[tone], left, top, cell, faded(BROWN[tone], share));
+        float s = Paint.s, scale = unit / 11.8f, turn = (float) (Math.PI * (1.04 + 0.92 * noise(i, 1))), speed = (160 + 300 * noise(i, 2)) * scale;
+        float x = Paint.x(middle + (float) Math.cos(turn) * (speed * t + 40 * scale)), y = Paint.y(head + (float) Math.sin(turn) * speed * t + 430 * scale * t * t);
+        float size = Math.max(2, Math.round((3 + 4 * noise(i, 3)) * s * scale)), share = Math.min(1, (lives - t) / 0.3f);
+        // It twinkles.
+        Paint.rect(Math.round(x - size / 2), Math.round(y - size / 2), size, size, faded(GOLD[(i + (int) (t * 12)) % 3], share));
     }
 
-    private static float noise(int seed, int i, int which) {
-        double wave = Math.sin(seed * 12.9898 + i * 78.233 + which * 37.719) * 43758.5453;
+    private static float noise(int i, int which) {
+        double wave = Math.sin(25.9796 + i * 78.233 + which * 37.719) * 43758.5453;
         return (float) (wave - Math.floor(wave));
     }
 

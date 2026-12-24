@@ -1,6 +1,6 @@
 //
 // For whoever picks Technoblade's skin: the crown on its head, which is the skin's own second layer, lights up piece by piece,
-// flashes and glows for a moment, and potatoes and gold fly off. The game does the same with the same numbers, see Crown.java
+// flashes and glows for a moment, and gold flies off. The game does the same with the same numbers, see Crown.java
 // in weave-mods/atw-rebrand. Lies over the page and lets everything through; PlayerView draws the crown itself and the light
 // behind it.
 //
@@ -34,7 +34,7 @@ protected:
     void paintEvent(QPaintEvent* event) override;
 
 private:
-    void fly(QPainter& painter, const QPointF& from, qreal t, int i, bool potato, qreal unit) const;
+    void fly(QPainter& painter, const QPointF& from, qreal t, int i, qreal unit) const;
 
     PlayerView* const player;
     Motion time;        // seconds

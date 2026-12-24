@@ -54,7 +54,7 @@ final class ModsPage {
 
             void open() { OptionRows.open(this::on, switchable() ? this::turn : null, mod.name, id, note(), about, OptionRows.own(mod)); }
 
-            boolean switchable() { return true; }
+            boolean switchable() { return mod.switchable(); }
 
             String note() { return mod.broken() != null ? mod.broken() : ""; }
 
