@@ -47,7 +47,7 @@ final class ModsPage {
             toggle = new Object();
             id = own.id;
             name = own.name;
-            category = ModSections.ATW;
+            category = ModSections.of("atw", id);
             ordered = false;
             ModAbout words = ModAbout.find("atw", id, "1.8.9");
             about = words == null ? ModAbout.of(name, own.about) : words;
@@ -191,6 +191,7 @@ final class ModsPage {
 
     private static boolean matches(Card card, String wanted) {
         if (SECTIONS.enabled() && !card.on()) return false;
+        if (ModCard.asksForOurs(wanted) && (card.own != null || card.page != null)) return true;
         if (wanted.isEmpty() || card.name.toLowerCase(Locale.ROOT).contains(wanted) || card.about.line.toLowerCase(Locale.ROOT).contains(wanted)) return true;
         return card.own != null ? card.own.find(wanted) != null : card.page != null && card.page.find(wanted) != null || Lunar.<Boolean>call(card.order, ORDER_MATCHES, wanted.replaceAll("\\s", ""));
     }
@@ -215,6 +216,7 @@ final class ModsPage {
         face.state = locked ? "Locked by server" : found != null ? found.name : "";
         face.on = card.on();
         face.switchable = card.switchable();
+        face.ours = card.own != null || card.page != null;
         face.key = card;
         face.toggle = card.toggle;
         face.draw(x, y, height, compact, live, inside);

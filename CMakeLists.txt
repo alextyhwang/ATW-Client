@@ -274,8 +274,6 @@ set(ATW_WIDGET_UI_SOURCES
         src/gui/pages/gamepage.cpp
         src/gui/pages/gamepage.h
         src/gui/pages/configurationpage.h
-        src/gui/pages/agentspage.cpp
-        src/gui/pages/agentspage.h
         src/gui/pages/modspage.cpp
         src/gui/pages/modspage.h
         src/gui/pages/packspage.cpp
@@ -305,20 +303,10 @@ set(ATW_WIDGET_UI_SOURCES
         src/gui/widgets/widgetutils.cpp
         src/gui/widgets/widgetutils.h
         src/buildconfig.h
-        src/gui/agents/agentsmodel.cpp
-        src/gui/agents/agentsmodel.h
-        src/gui/agents/agentsview.cpp
-        src/gui/agents/agentsview.h
-        src/gui/mods/modsmodel.cpp
-        src/gui/mods/modsmodel.h
         src/gui/mods/modlist.cpp
         src/gui/mods/modabout.cpp
         src/gui/mods/modabout.h
         src/gui/mods/modlist.h
-        src/gui/mods/modsview.cpp
-        src/gui/mods/modsview.h
-        src/gui/style/removeoutline.cpp
-        src/gui/style/removeoutline.h
         src/gui/widgets/accountplate.cpp
         src/gui/widgets/accountplate.h
         src/gui/widgets/accentpicker.cpp
@@ -329,6 +317,8 @@ set(ATW_WIDGET_UI_SOURCES
         src/core/onboard/programicons.h
         src/core/onboard/packshop.cpp
         src/core/onboard/packshop.h
+        src/gui/widgets/crown.cpp
+        src/gui/widgets/crown.h
         src/gui/widgets/setupcards.cpp
         src/gui/widgets/setupcards.h
         src/gui/widgets/setupview.cpp

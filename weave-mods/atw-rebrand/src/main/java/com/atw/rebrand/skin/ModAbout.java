@@ -67,6 +67,12 @@ final class ModAbout {
         return about;
     }
 
+    /** One word of the file about a mod, or an empty one. */
+    static String said(String group, String id, String key) {
+        JsonObject all = WORDS.getAsJsonObject(group), mod = all == null ? null : all.getAsJsonObject(id);
+        return mod == null ? "" : word(mod, key);
+    }
+
     /** For a mod we have no words for: what it says about itself. */
     static ModAbout of(String name, String text) {
         String words = text == null ? "" : text.replaceAll("\u00a7.", "").replaceAll("\\s+", " ").trim();
@@ -135,6 +141,6 @@ final class ModAbout {
     /** The mod's own switch at the right end of the bar, where the switches of its settings are too. */
     static void toggle(boolean on, Object key, Page.Action flip) {
         boolean hovered = Page.area(1161, ModsWindow.TOP, 76, ModsWindow.BAR, flip);
-        Surface.toggle(Paint.x(1171), Paint.y(ModsWindow.MIDDLE - 11.5f), on, Surface.hover(key, on), hovered ? 1 : 0);
+        Surface.toggle(Paint.x(1171), Paint.y(ModsWindow.MIDDLE - 11.5f), on, Surface.flip(key, on), hovered ? 1 : 0);
     }
 }

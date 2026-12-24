@@ -9,6 +9,7 @@
 #include <QTabBar>
 #include <QEventLoop>
 #include <QLabel>
+#include <QLineEdit>
 #include <QTextStream>
 #include <QTimer>
 
@@ -17,6 +18,7 @@
 
 #include "config/config.h"
 #include "gui/mainwindow.h"
+#include "gui/mods/modabout.h"
 #include "gui/style/atwtheme.h"
 #include "gui/widgets/launchbutton.h"
 #include "gui/widgets/looktiles.h"
@@ -318,7 +320,9 @@ static void mods(const QString& out) {
 
     for (const QString& version : {QStringLiteral("1.8.9"), QStringLiteral("26.4.1")}) {
         const bool old = version == QLatin1String("1.8.9");
-        Package::put("config/settings.json", "{\"version\": \"" + version.toLatin1() + "\"}");
+        Package::put("config/settings.json", "{\"version\": \"" + version.toLatin1() + R"(", "agents": [{"path": "data/agents-custom/0/NoPinnedServers.jar", "option": "", "enabled": true}, {"path": "own/TheirAgent.jar", "option": "x", "enabled": true}]})");
+        Package::put("data/agents-custom/0/NoPinnedServers.jar", "");
+        Package::put("own/TheirAgent.jar", "");
         for (const bool before : {false, true}) {
             MainWindow window;
             window.show();
@@ -349,18 +353,42 @@ static void mods(const QString& out) {
                 painter.end();
                 image.save(out + "/mods-" + version + "-" + name + ".png");
             };
-            const QStringList fast = old ? QStringList{"Render Boost"} : QStringList{"Sodium", "Lithium", "FerriteCore"};
-            const QStringList ours = old ? QStringList{"Minimap", "Player Outlines", "Aim Point", "Arrow Path", "Base Alerts", "Level Head", "Safe Walk", "No Hit Delay", "Raw Input", "ATW Menu"} : QStringList{"Minimap", "Player Outlines", "Aim Point", "Arrow Path", "Base Alerts", "Level Head", "Safe Walk", "No Hit Delay"};
+            const QStringList fast = old ? QStringList{"Render Boost", "Raw Input", "ATW Menu", "Audio Follow", "No Pinned Servers"} : QStringList{"Sodium", "Lithium", "FerriteCore"};
+            const QStringList ours = old ? QStringList{"Minimap", "Player Outlines", "Aim Point", "Arrow Path", "Base Alerts", "Level Head", "Safe Walk", "No Hit Delay"} : QStringList{"Minimap", "Player Outlines", "Aim Point", "Arrow Path", "Base Alerts", "Level Head", "Safe Walk", "No Hit Delay"};
             for (const QString& name : ours)
                 CHECK(shows(name));
             CHECK(shows(old ? "Someone's Mod" : "Their Minimap"));
+            // Java agents stand among the mods: ours with what the game needs, the player's with their own.
+            CHECK(shows("TheirAgent") == old && shows("No Pinned Servers") == (old && before));
             CHECK(old || (shows("Iris Shaders") && shows("Continuity") && shows("Entity Texture Features")));
             CHECK(old || (!shows("Raw Input") && !shows("ATW Menu")));
             // Closed at first, and as it was left after that.
             for (const QString& name : fast)
                 CHECK(shows(name) == before);
             QAbstractButton* line = button("Performance, ");
-            CHECK(line && line->accessibleName() == (old ? "Performance, 1" : "Performance, 6"));
+            CHECK(line && line->accessibleName() == (old ? "Performance, 5" : "Performance, 6"));
+            if (before && old) {
+                // Its page has the line it starts with, and takes it out of the list.
+                for (QWidget* each : window.findChildren<QWidget*>())
+                    if (each->isVisible() && each->accessibleName() == "About TheirAgent") {
+                        QMouseEvent up(QEvent::MouseButtonRelease, QPointF(20, 10), each->mapToGlobal(QPointF(20, 10)), Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+                        QApplication::sendEvent(each, &up);
+                        break;
+                    }
+                rest(100);
+                QLineEdit* option = window.findChild<ModAbout*>()->findChild<QLineEdit*>();
+                CHECK(option && option->text() == "x");
+                picture("agent");
+                QAbstractButton* gone = nullptr;
+                for (QAbstractButton* each : window.findChild<ModAbout*>()->findChildren<QAbstractButton*>())
+                    if (each->text() == "Remove" && each->isVisible())
+                        gone = each;
+                CHECK(gone);
+                if (gone)
+                    gone->click();
+                rest(100);
+                CHECK(!shows("TheirAgent") && Config::load().agents.size() == 1 && QFile::exists(Package::path("own/TheirAgent.jar")));
+            }
             if (before || !line)
                 continue;
             picture("closed");

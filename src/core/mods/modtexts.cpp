@@ -17,10 +17,14 @@ const QJsonObject& words() {
     }();
     return all;
 }
+
+QString name(ModTexts::Group group) {
+    return group == ModTexts::Group::Atw ? QStringLiteral("atw") : group == ModTexts::Group::Fabric ? QStringLiteral("fabric") : QStringLiteral("agents");
+}
 }
 
 ModTexts::Shelf ModTexts::shelf(Group group, const QString& id) {
-    const QString name = words()[group == Group::Atw ? QStringLiteral("atw") : QStringLiteral("fabric")].toObject()[id].toObject()[QStringLiteral("group")].toString();
+    const QString name = words()[::name(group)].toObject()[id].toObject()[QStringLiteral("group")].toString();
     return name == QLatin1String("atw") ? Shelf::Atw : name == QLatin1String("extra") ? Shelf::Extra : name == QLatin1String("speed") ? Shelf::Speed : Shelf::None;
 }
 
@@ -37,7 +41,7 @@ QStringList ModTexts::ours(bool classic) {
 }
 
 ModTexts::Text ModTexts::find(Group group, const QString& id, bool classic) {
-    const QJsonObject mod = words()[group == Group::Atw ? QStringLiteral("atw") : QStringLiteral("fabric")].toObject()[id].toObject();
+    const QJsonObject mod = words()[name(group)].toObject()[id].toObject();
     if (mod.isEmpty())
         return {};
     const QJsonObject here = mod[classic ? QStringLiteral("1.8.9") : QStringLiteral("newer")].toObject();
@@ -62,6 +66,8 @@ ModTexts::Text ModTexts::find(Group group, const QString& id, bool classic) {
         text.picture = file;
     return text;
 }
+
+QString ModTexts::agentIcon(const QString& id) { return words()[name(Group::Agents)].toObject()[id].toObject()[QStringLiteral("icon")].toString(); }
 
 QString ModTexts::pictures() {
     const QString folder = FS::combinePaths(FS::getPackageRoot(), QStringLiteral("branding/mods"));

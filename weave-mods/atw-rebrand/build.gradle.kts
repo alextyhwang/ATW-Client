@@ -62,7 +62,7 @@ tasks.processResources {
     from("../../res/fonts/Minecraft.ttf") { into("atw-rebrand") }
     for (words in listOf("mod-texts", "mod-tabs")) from("../../res/$words.json") { into("atw-rebrand") }
     from("../../res/menu") { include("*.jpg", "CREDITS.txt"); into("atw-rebrand/menu") }
-    from("../../res/sounds") { include("click.ogg", "ready.ogg"); into("atw-rebrand/sounds") }
+    from("../../res/sounds") { include("techno.ogg", "ready.ogg"); into("atw-rebrand/sounds") }
     from("../../res/mod-icons") { include("*.png"); exclude("sheet.png"); into("atw-rebrand/icons") }
     // The plugin generates the authoritative 1.4.1 metadata from weave.configure.
     exclude("weave.mod.json", "atw-levelhead-local.properties")

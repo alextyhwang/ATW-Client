@@ -55,10 +55,8 @@ public final class MainMenu extends AtwScreen {
                 stack("Multiplayer", 342, -1, () -> Mc.open(new JoinMultiplayerScreen(this)));
                 stack("Singleplayer", 415, 0, () -> Mc.open(new SelectWorldScreen(this)));
                 stack("Settings", 488, 1, () -> ModsWindow.open(this, ModsWindow.SETTINGS));
-                icon(Icon.STAR, "Skin and capes", 1200, () -> ModsWindow.open(this, ModsWindow.SKIN));
-                icon(Icon.GRID, "Resource packs", 1255, () -> ModsWindow.open(this, ModsWindow.PACKS));
-                icon(Icon.IMAGE, "Accent color", 1310, () -> Mc.open(new AccentScreen(this)));
-                icon(Icon.POWER, "Quit", 1365, Show::leave);
+                icon(Icon.STAR, "Skin and capes", 1310, () -> ModsWindow.open(this, ModsWindow.SKIN));
+                icon(Icon.POWER, "Quit", 1365, () -> Mc.open(new QuitScreen(this)));
                 AccountList.draw(corner(32), corner(28), 43 * Paint.s, Type.ROW);
                 Page.drawTip();
             });

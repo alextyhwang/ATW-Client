@@ -1,13 +1,13 @@
 //
-// Short interface sounds and the music of the launch animation. Every one is
-// synthesized by scripts/generate_sounds.py; res/sounds holds the results.
+// Interface sounds and launch music. The installed game supplies the button
+// click. scripts/generate_sounds.py makes the fallback and the other sounds.
 //
 
 #ifndef ATW_UTIL_UISOUNDS_H
 #define ATW_UTIL_UISOUNDS_H
 
 namespace UiSounds {
-    enum class Cue { Hello, Click, Launch, Tab, On, Off, Tick };
+    enum class Cue { Hello, Click, Launch, Tab, On, Off, Tick, Techno };
 
     // Decodes the sounds in the background.
     void prepare();

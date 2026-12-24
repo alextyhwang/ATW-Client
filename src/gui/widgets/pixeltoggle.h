@@ -1,6 +1,6 @@
 //
 // Figma toggle (51 x 21): pixel thumb on a recessed track, sliding between
-// off (left) and on (right). Keeps the QCheckBox API and accessibility role.
+// off (left, gray) and on (right, in the accent). Keeps the QCheckBox API and accessibility role.
 //
 
 #ifndef ATW_GUI_PIXELTOGGLE_H

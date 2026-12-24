@@ -2,6 +2,7 @@
   "atw": {
     "minimap": {
       "group": "atw",
+      "tab": "World",
       "name": "Minimap",
       "line": "3D map with your waypoints",
       "see": "A 3D map of what's around you, with your waypoints and players in their team color. An arrow says who is higher or lower.",
@@ -11,6 +12,7 @@
     },
     "atw-outlines": {
       "group": "atw",
+      "tab": "Players",
       "name": "Player Outlines",
       "line": "Shows players behind walls",
       "see": "Outlines players behind walls in their team color, and shows where invisible players stand.",
@@ -20,6 +22,7 @@
     },
     "atw-aim": {
       "group": "atw",
+      "tab": "Combat",
       "name": "Aim Point",
       "line": "Marks where to aim at a player",
       "see": "Marks the part of a player that is closest to you with a green square while you fight.",
@@ -27,6 +30,7 @@
     },
     "atw-paths": {
       "group": "atw",
+      "tab": "Combat",
       "name": "Arrow Path",
       "line": "Shows where an arrow will land",
       "see": "Draws the way your arrow or ender pearl will take and marks where it lands, before you let go.",
@@ -34,6 +38,7 @@
     },
     "atw-alerts": {
       "group": "atw",
+      "tab": "Players",
       "name": "Base Alerts",
       "line": "Warns of attackers in Bed Wars",
       "see": "Warns you in Bed Wars when someone comes toward your base.",
@@ -41,6 +46,7 @@
     },
     "atw-levelhead": {
       "group": "atw",
+      "tab": "Players",
       "name": "Level Head",
       "line": "Bed Wars stats above players",
       "see": "Shows every player's Bed Wars star and FKDR (final kills per final death) above their name.",
@@ -50,6 +56,7 @@
     },
     "atw-safe-walk": {
       "group": "atw",
+      "tab": "World",
       "name": "Safe Walk",
       "line": "Stops you at the edge of blocks",
       "see": "Stops you at the edge of a block, at full speed and without sneaking. Jump to get across.",
@@ -58,13 +65,14 @@
     },
     "nohitdelay": {
       "group": "atw",
+      "tab": "Combat",
       "name": "No Hit Delay",
       "line": "No pause after a missed click",
       "see": "Minecraft ignores your clicks for half a second after you miss. This removes that pause.",
       "newer": {"options": {"No Hit Delay": "The attack cooldown of newer versions stays, because the server controls it."}}
     },
     "rawinput": {
-      "group": "atw",
+      "group": "speed",
       "only": "1.8.9",
       "name": "Raw Input",
       "line": "Exact mouse, no acceleration",
@@ -79,18 +87,41 @@
       "see": "Remembers finished work such as name tags instead of redoing it for every frame."
     },
     "atw-audio-follow": {
-      "group": "atw",
+      "group": "speed",
       "only": "1.8.9",
       "name": "Audio Follow",
       "line": "No silence after unplugging",
       "see": "Continues the sound on your speakers when your headphones disconnect."
     },
     "atw-rebrand": {
-      "group": "atw",
+      "group": "speed",
       "only": "1.8.9",
       "name": "ATW Menu",
-      "line": "Menu color and button sounds",
-      "see": "Sets the color of the menus and turns button sounds on or off."
+      "line": "Menu color and sounds",
+      "see": "Sets the color of the menus and turns their sounds on or off."
+    }
+  },
+  "agents": {
+    "NoPinnedServers": {
+      "group": "speed",
+      "icon": "server_address",
+      "name": "No Pinned Servers",
+      "line": "Only your servers in the list",
+      "see": "Keeps advertised servers out of your server list, so only the ones you added are there."
+    },
+    "LunarPacksFix": {
+      "group": "speed",
+      "icon": "pack_organizer",
+      "name": "Pack Fix",
+      "line": "Lets more resource packs load",
+      "see": "Repairs a bug that keeps some resource packs from showing their textures."
+    },
+    "HitDelayFix": {
+      "group": "speed",
+      "icon": "nohitdelay",
+      "name": "Hit Delay Fix",
+      "line": "Clicks count right away",
+      "see": "Works together with No Hit Delay, so a click after a miss counts at once."
     }
   },
   "fabric": {
@@ -191,6 +222,7 @@
     },
     "iris": {
       "group": "extra",
+      "tab": "World",
       "name": "Iris Shaders",
       "line": "Lets you use shaders",
       "see": "Adds shaders: real shadows, moving water and warmer light.",
@@ -211,6 +243,7 @@
     },
     "continuity": {
       "group": "extra",
+      "tab": "World",
       "name": "Continuity",
       "line": "Glass joins into one window",
       "see": "Joins glass blocks into one large window without lines between them.",
@@ -218,6 +251,7 @@
     },
     "entity_texture_features": {
       "group": "extra",
+      "tab": "World",
       "name": "Entity Texture Features",
       "line": "Mobs of one kind look different",
       "see": "Gives mobs of the same kind different looks, such as zombies with different faces.",

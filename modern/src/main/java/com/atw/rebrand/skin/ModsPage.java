@@ -16,8 +16,8 @@ final class ModsPage {
     private static final float HEIGHT = ModCard.HEIGHT, STEP = ModCard.STEP;
     private static final Scroll SCROLL = new Scroll();
     private static final ModSections<Card> SECTIONS = new ModSections<>();
-    /** The parts when there are no Fabric mods. */
-    private static final List<String> WITHOUT = ModSections.NAMES.stream().filter(name -> !name.equals(ModSections.YOURS)).toList();
+    /** The parts that have a mod in this game. */
+    private static final List<String> NAMES = new ArrayList<>();
     private static TextBox search = new TextBox();
 
     private ModsPage() {}
@@ -43,7 +43,7 @@ final class ModsPage {
 
         String tip() { return null; }
 
-        boolean finds(String wanted) { return (name + " " + about.line).toLowerCase(Locale.ROOT).contains(wanted); }
+        boolean finds(String wanted) { return face.ours && ModCard.asksForOurs(wanted) || (name + " " + about.line).toLowerCase(Locale.ROOT).contains(wanted); }
     }
 
     private static Card own(ModList.Mod mod) {
@@ -64,7 +64,8 @@ final class ModsPage {
         };
         card.id = mod.id;
         card.name = mod.name;
-        card.category = ModSections.ATW;
+        card.category = ModSections.of("atw", mod.id);
+        card.face.ours = true;
         card.about = ModAbout.find("atw", mod.id, "newer");
         if (card.about == null) card.about = ModAbout.of(mod.name, "");
         return card;
@@ -87,7 +88,7 @@ final class ModsPage {
         };
         card.id = Sprites.has(mod.id) ? mod.id : "missing";
         card.name = mod.name;
-        card.category = ModSections.YOURS;
+        card.category = ModSections.of("fabric", mod.id);
         card.about = ModAbout.find("fabric", mod.id, "newer");
         if (card.about == null) card.about = ModAbout.of(mod.name, mod.about);
         return card;
@@ -116,6 +117,7 @@ final class ModsPage {
         card.id = Sprites.has(id) ? id : "missing";
         card.name = mod.name;
         card.category = ModSections.of(id);
+        card.face.ours = OptionRows.oneMap(mod.id);
         card.about = OptionRows.oneMap(mod.id) ? ModAbout.find("atw", id, "newer").add("", "Modified by ATW Overlay") : ModAbout.find("lunar", id, "newer");
         if (card.about == null) card.about = ModAbout.of(mod.name, mod.text);
         return card;
@@ -129,6 +131,8 @@ final class ModsPage {
             for (ModList.Mod mod : ModList.ALL) OWN.add(own(mod));
             for (OtherMods.Entry mod : OtherMods.all()) YOURS.add(yours(mod));
             YOURS.sort(Comparator.comparing(card -> card.name.toLowerCase(Locale.ROOT)));
+            for (String name : ModSections.NAMES)
+                if (!name.equals(ModSections.YOURS) && !name.equals(ModSections.PERFORMANCE) || YOURS.stream().anyMatch(card -> card.category.equals(name))) NAMES.add(name);
         }
         List<LunarMods.Mod> now = LunarMods.all();
         if (now == read) return;
@@ -172,7 +176,7 @@ final class ModsPage {
         Page.area(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.END - ModsWindow.TOP, button -> search.focus(false));
         Page.rect(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.BAR, 0xFF1B1B1E);
         ModsWindow.searchIcon(ModsWindow.LEFT + ModsWindow.INSET);
-        List<String> names = YOURS.isEmpty() ? WITHOUT : ModSections.NAMES;
+        List<String> names = NAMES;
         float room = ModSections.room(names, RIGHT);
         Page.area(201, ModsWindow.TOP, room + 46, ModsWindow.BAR, button -> search.focus(true));
         if (search.text().isEmpty() && !search.focused()) Page.line(ModSections.HINT, ModsWindow.LEFT + ModsWindow.INSET + 34, ModsWindow.MIDDLE, 21, 0xFFACACB7);

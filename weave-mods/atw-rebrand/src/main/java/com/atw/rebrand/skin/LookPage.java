@@ -33,7 +33,8 @@ final class LookPage {
     private static final boolean MAC = System.getProperty("os.name", "").startsWith("Mac");
     private static final String[] TABS = {"Skins", "Capes"}, ARMS = {"Classic", "Slim"};
     private static final int PANEL = 0xFF1B1B1E, CARD = 0xFF343435, SHOWN = 0xFF4D4D54, QUIET = Surface.QUIET, WHITE = Surface.TEXT;
-    private static final float FRONT = -24, BACK = 152;
+    /** The player's size, for each of its 32 pixels. */
+    private static final float FRONT = -24, BACK = 152, MODEL = 11.8f;
 
     private static final Scroll SKINS = new Scroll(), CAPES = new Scroll();
     private static final Map<Object, DynamicTexture> TEXTURES = new HashMap<>();
@@ -66,6 +67,7 @@ final class LookPage {
         placed = false;
         aimed = null;
         wornOnly();
+        Crown.end();
         yaw = target = FRONT;
         for (DynamicTexture texture : TEXTURES.values()) texture.deleteGlTexture();
         TEXTURES.clear();
@@ -110,6 +112,7 @@ final class LookPage {
         action(look, worn);
         if (onCapes) capes(state, shownCape, worn);
         else skins(look, state, shownSkin);
+        Crown.draw(LEFT + PREVIEW / 2, (TOP + BOTTOM - 9) / 2 - 16 * MODEL);
         status(look, state);
     }
 
@@ -120,13 +123,13 @@ final class LookPage {
         String name = Minecraft.getMinecraft().getSession().getUsername();
         if (state.profile() != null) name = state.profile().name();
         name = Page.fit(name, 21, PREVIEW - 30);
-        Page.text(name, LEFT + (PREVIEW - (Type.canDraw(name) ? Page.width(name, 21) : 0)) / 2, TOP + 19, 21, WHITE);
+        if (!Crown.shown()) Page.text(name, LEFT + (PREVIEW - (Type.canDraw(name) ? Page.width(name, 21) : 0)) / 2, TOP + 19, 21, WHITE);
 
         float y = BOTTOM - 57, middle = (TOP + 48 + y) / 2;
         Page.area(LEFT, TOP + 48, PREVIEW, y - TOP - 56, button -> { turning = true; grabbed = Page.mouseX; });
         turn();
         BufferedImage pictured = shownCape == null ? null : state.capes().get(shownCape);
-        LookModel.draw(skinTexture(shownSkin), slim(shownSkin), pictured == null ? 0 : texture(pictured), Paint.x(LEFT + PREVIEW / 2), Paint.y(middle), 11.8f * Paint.s, yaw, 9);
+        LookModel.draw(skinTexture(shownSkin), slim(shownSkin), pictured == null ? 0 : texture(pictured), Paint.x(LEFT + PREVIEW / 2), Paint.y(middle), MODEL * Paint.s, yaw, 9);
 
         boolean armed = shownSkin != null && shownSkin != SkinImage.DEFAULT;
         Page.segments(ARMS, slim(shownSkin) ? 1 : 0, LEFT + 12, y, PREVIEW - 24, 44, 18, armed && !state.busy(), ARMS, chosen -> arms(shownSkin, chosen == 1));
@@ -205,7 +208,7 @@ final class LookPage {
             SkinImage each = choice.skin();
             boolean isWorn = each.same(worn);
             String name = choice.name() != null ? choice.name() : isWorn ? "Worn" : each.slim ? "Slim" : "Classic";
-            boolean over = tile(SKINS, SKIN_HEIGHT, i + 1, name, isWorn, each.same(seen), idle, each.front(), 92, 184, null, () -> tryOn(each), () -> remove(choice));
+            boolean over = tile(SKINS, SKIN_HEIGHT, i + 1, name, isWorn, each.same(seen), idle, each.front(), 92, 184, null, () -> { tryOn(each); if (Crown.WHO.equals(choice.name())) Crown.begin(Page.mouseX, Page.mouseY); }, () -> remove(choice));
             if (over || aimed == null && skin != null && each.same(skin)) aimed = choice;
         }
         end(SKINS);

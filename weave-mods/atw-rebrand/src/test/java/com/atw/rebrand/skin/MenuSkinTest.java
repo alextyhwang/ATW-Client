@@ -66,7 +66,7 @@ class MenuSkinTest {
 
     @Test void menuSoundsHaveTheirFiles() throws IOException {
         com.google.gson.JsonObject sounds = new com.google.gson.JsonParser().parse(Files.readString(Path.of("src/main/resources/atw-rebrand/sounds.json"))).getAsJsonObject();
-        for (String name : new String[]{"click", "ready"}) {
+        for (String name : new String[]{"techno", "ready"}) {
             assertEquals("master", sounds.getAsJsonObject(name).get("category").getAsString());
             byte[] file = Files.readAllBytes(Path.of("../../res/sounds", sounds.getAsJsonObject(name).getAsJsonArray("sounds").get(0).getAsString() + ".ogg"));
             assertEquals("OggS", new String(file, 0, 4, java.nio.charset.StandardCharsets.US_ASCII), name);

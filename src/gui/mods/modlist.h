@@ -1,6 +1,6 @@
 //
-// The list on the Mods tab: one low row for each mod, with its icon, its name, a line and its switch, in groups. The mods
-// that only make the game faster are behind one line, closed until somebody wants to see them.
+// The list on the Mods tab: one low row for each mod, with its icon, its name, a line and its switch. A dot marks the ones
+// only ATW Client has. What the game needs, or only gets faster by, is behind one line, closed until somebody wants to see it.
 //
 
 #ifndef ATW_GUI_MODS_MODLIST_H
@@ -23,7 +23,7 @@ class QVBoxLayout;
 class ModList : public QWidget {
     Q_OBJECT
 public:
-    enum class Shelf { Atw, Extra, Yours, Speed };
+    enum class Shelf { Main, Yours, Speed };
 
     struct Entry {
         Shelf shelf;
@@ -34,6 +34,7 @@ public:
         QString instead = {};   // in place of a switch: why there is none
         QString hint = {};
         bool usable = true;     // the switch does something
+        bool ours = false;      // no other client has it
 
         bool same(const Entry& o) const { return shelf == o.shelf && key == o.key && instead.isEmpty() == o.instead.isEmpty(); }
     };

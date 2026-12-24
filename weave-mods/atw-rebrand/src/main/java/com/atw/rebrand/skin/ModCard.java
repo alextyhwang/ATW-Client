@@ -6,7 +6,8 @@ package com.atw.rebrand.skin;
  */
 final class ModCard {
     static final float WIDTH = 340, HEIGHT = 96, STEP = HEIGHT + 15, COMPACT = 58, PAD = 16, LINE = WIDTH - 2 * PAD;
-    private static final float ICON = 36, NAME = PAD + ICON + 12;
+    private static final float ICON = 36, NAME = PAD + ICON + 12, DOT = 7;
+    static final String ONLY = "Only in ATW Client";
 
     String icon, name;
     ModAbout about;
@@ -15,8 +16,13 @@ final class ModCard {
     /** False when there is nothing the player should do about it. */
     boolean warns = true;
     boolean on, switchable;
+    /** Marked with a dot: a mod that no other client has. */
+    boolean ours;
     /** One object per card, for its hover and its switch. */
     Object key, toggle;
+
+    /** Whether a search is for the mods with the dot. */
+    static boolean asksForOurs(String wanted) { return wanted.length() > 2 && "atw client".startsWith(wanted); }
 
     static boolean overSwitch(float x, float y, float height, boolean compact) { return Page.over(x + 254, y, 86, compact ? height : PAD + ICON + 4); }
 
@@ -34,11 +40,18 @@ final class ModCard {
         float middle = compact ? y + height / 2 : y + PAD + ICON / 2, room = nameRoom(switchable);
         Sprites.draw(Sprites.has(icon) ? icon : "missing", Paint.x(x + PAD), Paint.y(middle - ICON / 2), ICON * s, true);
         float letters = ModAbout.nameSize();
-        String shown = Page.fit(name, letters, room);
+        String shown = Page.fit(name, letters, ours ? room - DOT - 9 : room);
         Page.line(shown, x + NAME, middle, letters, Surface.TEXT);
+        if (ours) {
+            float dot = Math.max(3, Math.round(DOT * s)), at = Math.round(Paint.x(x + NAME + 9) + Page.width(shown, letters) * s);
+            Paint.begin();
+            Paint.rect(at, Math.round(Paint.y(middle) - dot / 2), dot, dot, 0xFF000000 | Theme.accent().top);
+            Paint.end();
+        }
         if (inside && !shown.equals(name)) Page.whole(name);
+        else if (inside && ours) Page.tip(ONLY);
         boolean overSwitch = inside && switchable && overSwitch(x, y, height, compact);
-        if (switchable) Surface.toggle(Paint.x(x + 268), Paint.y(middle - 11.5f), on, Surface.hover(toggle, on), overSwitch ? 1 : 0);
+        if (switchable) Surface.toggle(Paint.x(x + 268), Paint.y(middle - 11.5f), on, Surface.flip(toggle, on), overSwitch ? 1 : 0);
         if (compact) return;
         String words = state.isEmpty() ? about.line : state, line = Page.fit(words, Type.NOTE, LINE);
         if (inside && !line.equals(words)) Page.tip(words);

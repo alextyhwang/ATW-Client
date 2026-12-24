@@ -28,6 +28,10 @@ public:
     // Turns there the short way round.
     void turnTo(float view);
 
+    // The middle of the top of the head, and the size of one of the skin's pixels.
+    QPointF head() const { return {width() / 2.0, height() / 2.0 - 16 * unit()}; }
+    qreal unit() const { return qMin(height() / 36.0, width() / 21.0); }
+
     // Also for tests: the picture alone, on nothing.
     static QImage render(const LookModel& model, const QImage& skin, bool slim, const QImage& cape,
                          QSize size, float scale, float yaw, float pitch);

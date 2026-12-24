@@ -543,7 +543,7 @@ final class OptionRows {
 
     private static float toggle(Row row, float left, float y) {
         boolean on = row.on(), hovered = Page.area(left, y, ModsWindow.LEFT + ModsWindow.WIDTH - left, ROW, then(button -> row.flip()));
-        Columns.toggle(RIGHT, y, on, Surface.hover(name(row, "on"), on), hovered);
+        Columns.toggle(RIGHT, y, on, Surface.flip(name(row, "on"), on), hovered);
         return RIGHT - Columns.SWITCH;
     }
 

@@ -2,7 +2,6 @@ package com.atw.rebrand.skin;
 
 import com.atw.rebrand.hook.LunarNames;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiScreenResourcePacks;
 import net.minecraft.client.gui.GuiSelectWorld;
 
 /** The design's main menu, drawn over Lunar's own buttons. Their actions stay Lunar's. */
@@ -47,15 +46,10 @@ public final class MainMenu {
             Lunar.onClick(Lunar.get(menu, LunarNames.SINGLEPLAYER), (x, y, button) -> { open(new GuiSelectWorld(Minecraft.getMinecraft().currentScreen)); return true; });
             Lunar.onClick(settings, (x, y, button) -> ModsWindow.openMods(true));
 
-            Object packs = Lunar.get(menu, LunarNames.SKINS), color = Lunar.get(menu, LunarNames.COSMETICS), replays = Lunar.get(menu, LunarNames.REPLAYS);
-            if (replays != null) icon(replays, Icon.PLAY, "Replays", right(1200), corner(28), 43, 43, 20);
-            icon(packs, Icon.GRID, "Resource packs", right(1255), corner(28), 43, 43, 20);
-            Lunar.onClick(packs, (x, y, button) -> { open(new GuiScreenResourcePacks(Minecraft.getMinecraft().currentScreen)); return true; });
-            icon(color, Icon.IMAGE, "Accent color", right(1310), corner(28), 43, 43, 20);
-            Lunar.onClick(color, (x, y, button) -> { open(new AccentScreen(Minecraft.getMinecraft().currentScreen)); return true; });
+            Object replays = Lunar.get(menu, LunarNames.REPLAYS);
+            if (replays != null) icon(replays, Icon.PLAY, "Replays", right(1310), corner(28), 43, 43, 20);
             icon(Lunar.get(menu, LunarNames.QUIT), Icon.POWER, "Quit", right(1365), corner(28), 43, 43, 20);
-            if (Show.present()) Lunar.onClick(Lunar.get(menu, LunarNames.QUIT), (x, y, button) -> Reveal.quit());
-            for (Object shown : new Object[]{packs, color}) Lunar.show(shown, () -> true);
+            Lunar.onClick(Lunar.get(menu, LunarNames.QUIT), (x, y, button) -> { open(new QuitScreen(Minecraft.getMinecraft().currentScreen)); return true; });
             account(Lunar.get(menu, LunarNames.ACCOUNTS));
         } catch (RuntimeException error) {
             LunarButtons.fail(error);

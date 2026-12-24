@@ -246,17 +246,8 @@ public final class Menus {
         if (done) Atw.guard("Loading done", () -> Mc.endLoading());
     }
 
-    /** Minecraft's click while our interface sounds are on. */
+    /** The sound hook leaves Minecraft and Lunar buttons alone. */
     public static net.minecraft.client.resources.sounds.SoundInstance sound(net.minecraft.client.resources.sounds.SoundInstance sound) {
-        try {
-            //#if MC >= 12111
-            String name = sound.getIdentifier().toString();
-            //#else
-            String name = sound.getLocation().toString();
-            //#endif
-            return name.equals("minecraft:ui.button.click") && com.atw.rebrand.skin.Sounds.ours() ? Mc.sound("click") : sound;
-        } catch (RuntimeException | LinkageError unusual) {
-            return sound;
-        }
+        return sound;
     }
 }

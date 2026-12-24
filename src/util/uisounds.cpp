@@ -7,6 +7,7 @@
 #include <QAbstractButton>
 #include <QApplication>
 #include <QCheckBox>
+#include <QCryptographicHash>
 #include <QEvent>
 #include <QFile>
 #include <QMouseEvent>
@@ -24,6 +25,7 @@
 #include <vector>
 
 #include "config/accentsetting.h"
+#include "util/fs.h"
 
 #ifdef Q_OS_WIN
 #ifndef WIN32_LEAN_AND_MEAN
@@ -66,12 +68,15 @@ struct Voice {
     int fadeOut = -1;           // frames left once it is told to end
 };
 
+using Sample = std::vector<float>;  // stereo, interleaved
+using Samples = std::map<std::string, Sample>;
+
 struct Mixer {
     std::mutex mutex;
     std::condition_variable wake;
-    std::map<std::string, std::vector<float>> samples;  // stereo, interleaved
+    Samples samples;
     std::vector<Voice> voices;
-    bool decoded = false, running = false;
+    bool decoded = false, running = false, retryClick = false;
 };
 
 // Kept until the process ends: a sound may still be playing then.
@@ -91,8 +96,9 @@ bool mix(Mixer& m, std::vector<float>& out) {
         if (v.wait < 0) {
             const double late = std::chrono::duration<double>(now - v.start).count();
             v.wait = std::max(0LL, (long long)(-late * kRate));
-            // A late start skips ahead, so later sounds stay on time with the picture.
-            v.at = std::max(0., std::min(late, 0.25) * kRate - kBlock) * v.step;
+            // Keep the opening in sync, but never skip the attack of a short button sound.
+            if (frames > kRate / 2)
+                v.at = std::max(0., std::min(late, 0.25) * kRate - kBlock) * v.step;
         }
         for (int i = 0; i < kBlock; ++i) {
             if (v.wait > 0) {
@@ -238,16 +244,15 @@ private:
 };
 #endif
 
+void waitForVoices(Mixer& m);
+
 #ifndef Q_OS_WIN
 void run() {
     Mixer& m = mixer();
     std::vector<float> sum(kBlock * 2);
     std::vector<short> pcm(kBlock * 2);
     for (;;) {
-        {
-            std::unique_lock<std::mutex> lock(m.mutex);
-            m.wake.wait(lock, [&m]() { return m.decoded && !m.voices.empty(); });
-        }
+        waitForVoices(m);
         Output output;
         bool good = output.good();
         for (int silent = 0; good && silent < kRate / kBlock;) {
@@ -272,10 +277,7 @@ void run() {
     std::vector<short> pcm[kBlocks];
     WAVEHDR headers[kBlocks]{};
     for (;;) {
-        {
-            std::unique_lock<std::mutex> lock(m.mutex);
-            m.wake.wait(lock, [&m]() { return m.decoded && !m.voices.empty(); });
-        }
+        waitForVoices(m);
         WAVEFORMATEX format{WAVE_FORMAT_PCM, 2, kRate, kRate * 4, 4, 16, 0};
         const HANDLE done = CreateEventW(nullptr, FALSE, FALSE, nullptr);
         HWAVEOUT device = nullptr;
@@ -370,40 +372,145 @@ protected:
 }
 
 namespace {
-void decode(std::vector<const char*> names) {
 #ifdef ATW_HAS_SOUNDS
-    std::thread([names]() {
-        std::map<std::string, std::vector<float>> found;
-        for (const char* name : names) {
-            QFile file(QStringLiteral(":/res/sounds/%1.ogg").arg(QLatin1String(name)));
-            if (!file.open(QIODevice::ReadOnly))
-                continue;
-            const QByteArray ogg = file.readAll();
-            int channels = 0, rate = 0;
-            short* pcm = nullptr;
-            const int frames = stb_vorbis_decode_memory(reinterpret_cast<const unsigned char*>(ogg.constData()), ogg.size(), &channels, &rate, &pcm);
-            std::vector<float>& out = found[name];
-            if (frames > 0 && channels == 2 && rate == kRate) {
-                out.resize(size_t(frames) * 2);
-                for (size_t i = 0; i < out.size(); ++i)
-                    out[i] = pcm[i] / 32768.f;
+Sample decodeOgg(const QByteArray& ogg) {
+    int channels = 0, rate = 0;
+    short* pcm = nullptr;
+    const int frames = stb_vorbis_decode_memory(reinterpret_cast<const unsigned char*>(ogg.constData()), ogg.size(), &channels, &rate, &pcm);
+    Sample out;
+    if (frames > 0 && (channels == 1 || channels == 2) && rate > 0) {
+        const int count = int(std::round(double(frames) * kRate / rate));
+        out.resize(size_t(count) * 2);
+        if (rate == kRate && channels == 2) {
+            for (size_t i = 0; i < out.size(); ++i)
+                out[i] = pcm[i] / 32768.f;
+        } else {
+            // A windowed sinc keeps the sharp edge of the 44.1 kHz click.
+            constexpr double pi = 3.141592653589793;
+            const double cutoff = std::min(1., double(kRate) / rate);
+            for (int i = 0; i < count; ++i) {
+                const double pos = double(i) * rate / kRate;
+                double left = 0, right = 0, weight = 0;
+                for (int j = std::max(0, int(pos) - 11); j <= std::min(frames - 1, int(pos) + 12); ++j) {
+                    const double x = pi * (pos - j);
+                    const double w = (x == 0 ? cutoff : std::sin(x * cutoff) / x) * (.5 + .5 * std::cos(x / 12));
+                    left += w * pcm[j * channels];
+                    right += w * pcm[j * channels + channels - 1];
+                    weight += w;
+                }
+                out[2 * i] = float(left / (32768 * weight));
+                out[2 * i + 1] = float(right / (32768 * weight));
             }
-            std::free(pcm);
         }
+    }
+    std::free(pcm);
+    return out;
+}
+
+Sample bundled(const char* name) {
+    QFile file(QStringLiteral(":/res/sounds/%1.ogg").arg(QLatin1String(name)));
+    return file.open(QIODevice::ReadOnly) ? decodeOgg(file.readAll()) : Sample{};
+}
+
+Sample gameClick() {
+    const QByteArray hash("2fe092579d9637e2d160319820ee08e60a237bb7");
+    const QString root = FS::getPackageRoot();
+    for (const auto& folder : {QStringLiteral("data/lunar/shared/assets/objects/2f/"),
+                               QStringLiteral("data/home/AppData/Roaming/.minecraft/lunarclient/assets/objects/2f/")}) {
+        QFile file(FS::combinePaths(root, folder + QString::fromLatin1(hash)));
+        if (!file.open(QIODevice::ReadOnly) || file.size() != 7046)
+            continue;
+        const QByteArray ogg = file.readAll();
+        if (QCryptographicHash::hash(ogg, QCryptographicHash::Sha1).toHex() == hash)
+            return decodeOgg(ogg);
+    }
+    return {};
+}
+
+void buttons(Samples& sounds, Sample base, bool installed) {
+    if (base.empty())
+        return;
+    // The original has a quiet lead-in. Keep it on the plain click only.
+    const int first = installed ? 65 * kRate / 1000 : 0;
+    auto tap = [&](const char* name, int atMs, double speed, float gain, int ms, float filter) {
+        Sample& out = sounds[name];
+        const int start = atMs * kRate / 1000, length = ms * kRate / 1000;
+        out.resize(2 * (start + length));
+        float low[2]{};
+        for (int i = 0; i < length; ++i) {
+            const double pos = first + i * speed;
+            const int frame = int(pos);
+            if (frame + 1 >= int(base.size() / 2))
+                break;
+            const float part = float(pos - frame);
+            const float fade = std::min(1.f, float(length - 1 - i) / (kRate / 125));
+            for (int c = 0; c < 2; ++c) {
+                const int j = frame * 2 + c;
+                const float value = base[j] + part * (base[j + 2] - base[j]);
+                low[c] += filter * (value - low[c]);
+                out[2 * (start + i) + c] += low[c] * gain * fade;
+            }
+        }
+    };
+    tap("tab",   0, 1.06, .19f,  65, .60f);
+    tap("on",    0,  .88, .13f,  40, .53f);
+    tap("on",   46, 1.08, .16f,  53, .53f);
+    tap("off",   0, 1.04, .13f,  40, .53f);
+    tap("off",  46,  .84, .15f,  58, .53f);
+    tap("tick",  0,  .96, .07f,  21, .28f);
+    tap("press", 0,  .77, .27f, 140, .65f);
+    for (float& value : base)
+        value *= .25f;
+    sounds["click"] = std::move(base);
+}
+
+// Check again only when the audio device wakes after a second of silence.
+// No voice is mid-click, and disk access stays off the window thread.
+void waitForVoices(Mixer& m) {
+    std::unique_lock<std::mutex> lock(m.mutex);
+    m.wake.wait(lock, [&m]() { return m.decoded && !m.voices.empty(); });
+    if (!m.retryClick)
+        return;
+    lock.unlock();
+    Sample base = gameClick();
+    if (base.empty())
+        return;
+    Samples fresh;
+    buttons(fresh, std::move(base), true);
+    lock.lock();
+    for (auto& entry : fresh)
+        m.samples[entry.first].swap(entry.second);
+    m.retryClick = false;
+}
+#endif
+
+void decode(std::vector<const char*> names, bool withButtons = false) {
+#ifdef ATW_HAS_SOUNDS
+    std::thread([names, withButtons]() {
+        Samples found;
+        bool installed = false;
+        if (withButtons) {
+            Sample base = gameClick();
+            installed = !base.empty();
+            buttons(found, installed ? std::move(base) : bundled("click"), installed);
+        }
+        for (const char* name : names)
+            found[name] = bundled(name);
         Mixer& m = mixer();
         std::lock_guard<std::mutex> lock(m.mutex);
+        m.retryClick = withButtons && !installed;
         m.samples.swap(found);
         m.decoded = true;
         m.wake.notify_one();
     }).detach();
 #else
-    Q_UNUSED(names);
+    Q_UNUSED(names); Q_UNUSED(withButtons);
 #endif
 }
 }
 
 void UiSounds::prepare() {
-    decode({"hello", "click", "tab", "on", "off", "tick", "press", "grow", "letters", "square", "loading"});
+    decode({"hello", "techno", "grow", "letters", "square", "loading"}, true);
 }
 
 void UiSounds::playClosing() {
@@ -420,6 +527,7 @@ void UiSounds::play(Cue cue) {
     case Cue::On: return start("on");
     case Cue::Off: return start("off");
     case Cue::Tick: return start("tick");
+    case Cue::Techno: return start("techno");
     }
 }
 

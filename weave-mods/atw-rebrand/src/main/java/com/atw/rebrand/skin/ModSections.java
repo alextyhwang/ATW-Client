@@ -19,9 +19,9 @@ import java.util.function.Predicate;
  * name goes to its part. All and Enabled beside them choose which mods are listed. T is the page's card.
  */
 final class ModSections<T> {
-    static final String ATW = "ATW", YOURS = "Yours", OTHER = "HUD";
-    /** The parts in their order. res/mod-tabs.json says which of Lunar's mods is where. */
-    static final List<String> NAMES = List.of(ATW, YOURS, "HUD", "Combat", "Players", "World");
+    static final String PERFORMANCE = "Performance", YOURS = "Yours", OTHER = "HUD";
+    /** The parts in their order. res/mod-tabs.json says which of Lunar's mods is where; for the others it is in res/mod-texts.json. */
+    static final List<String> NAMES = List.of("HUD", "Combat", "Players", "World", PERFORMANCE, YOURS);
     /** A heading and the gap below it. */
     static final float HEADING = 38;
     /** A name counts as soon as its heading is this close to the top, and the last ones have this much of the way at least. */
@@ -35,7 +35,7 @@ final class ModSections<T> {
     private static final String[] WHICH = {"All", "Enabled"};
     /** Where the words of the search begin, and the design's room beside a name and between two. */
     private static final float SEARCH = ModsWindow.LEFT + ModsWindow.INSET + 34, PAD = 14, GAP = 6;
-    static final String HINT = "Search mods...";
+    static final String HINT = "Search...";
 
     private final Object mark = new Object(), which = new Object();
     private List<Part<T>> parts = List.of();
@@ -57,6 +57,12 @@ final class ModSections<T> {
     static String of(String id) { return PLACES.getOrDefault(id, OTHER); }
 
     static boolean knows(String id) { return PLACES.containsKey(id); }
+
+    /** Where one of ours ("atw") or a Fabric mod ("fabric") is listed. What the game needs or only gets faster by is together; a mod we have no words for is the player's. */
+    static String of(String group, String id) {
+        String tab = ModAbout.said(group, id, "tab");
+        return ModAbout.said(group, id, "group").equals("speed") ? PERFORMANCE : !tab.isEmpty() ? tab : group.equals("fabric") ? YOURS : OTHER;
+    }
 
     void reset() {
         enabled = false;

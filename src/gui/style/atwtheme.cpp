@@ -318,10 +318,6 @@ QLabel#setupBody {
 QLabel#modName {
     color: #E7EDF9;
 }
-QLabel#modRemark {
-    color: #6C6C6C;
-    font-size: 16px;
-}
 QLabel#modText {
     color: #BFBFBF;
     font-size: 16px;
@@ -727,13 +723,21 @@ void paintSurface(QPainter& painter, const QRectF& face, const Surface& surface,
     painter.restore();
 }
 
-void paintThumb(QPainter& painter, const QPointF& topLeft, bool hovered, bool pressed, bool enabled) {
+void paintThumb(QPainter& painter, const QPointF& topLeft, bool hovered, bool pressed, bool enabled, qreal lit) {
     // Figma thumb (30 x 21): base, 3 px bevel, inner row and two grip columns.
     QColor base = tint(Color::Accent);
     QColor light = tint(Color::AccentLight);
     QColor mid = tint(Color::AccentMid);
     QColor dark = tint(Color::AccentDark);
     QColor deep = tint(Color::AccentDeep);
+    if (enabled && lit < 1) {
+        // The grays of the game's switch, see Surface.toggle in weave-mods/atw-rebrand.
+        base = mix(rgb(0x4A4B53), base, lit);
+        light = mix(rgb(0x5E6069), light, lit);
+        mid = mix(rgb(0x3D3E45), mid, lit);
+        dark = mix(rgb(0x2B2C32), dark, lit);
+        deep = mix(rgb(0x212227), deep, lit);
+    }
     if (!enabled) {
         base = rgb(0x4A4A4E);
         light = rgb(0x55555A);

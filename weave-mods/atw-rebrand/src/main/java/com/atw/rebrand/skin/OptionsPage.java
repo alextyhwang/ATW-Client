@@ -309,7 +309,7 @@ public final class OptionsPage {
         float end = end(component);
         if (applies(component)) apply(component, y);
         title(row.text, left, y, end - Columns.SWITCH);
-        Columns.toggle(end, y, on, Surface.hover(key(component), on), hovered);
+        Columns.toggle(end, y, on, Surface.flip(key(component), on), hovered);
     }
 
     /** Lunar has a few settings whose value goes to all mods at the press of a button, which is a part of the row. */
@@ -340,7 +340,7 @@ public final class OptionsPage {
         boolean overSwitch = Page.area(1155, y, 92, row.height, button -> press(component, 5, 5, button)), on = on(component);
         title(row.text, left, y, 1127);
         if (more) glyph(open ? Icon.DOWN : Icon.GEAR, 1127, y + 19.5f, 18, hovered);
-        Columns.toggle(RIGHT, y, on, Surface.hover(key(component), on), overSwitch);
+        Columns.toggle(RIGHT, y, on, Surface.flip(key(component), on), overSwitch);
     }
 
     private static void choice(Row row, float left, float y, boolean visible) {
@@ -431,7 +431,7 @@ public final class OptionsPage {
         float unit = Paint.open(), s = ModsWindow.lunarUnits() ? Paint.s : (Paint.s = unit * MenuText.GAME_SCALE), x = Lunar.x(component) * unit, middle = (Lunar.y(component) + 7) * unit, size = ModsWindow.lunarUnits() ? Type.of(Type.ROW) : Type.small(19 * s);
         boolean on = on(component);
         String name = Surface.quiet(Lunar.<String>call(option(component), "getName"));
-        Surface.toggle(x, middle - 11.5f * s, on, Surface.hover(key(component), on), 0);
+        Surface.toggle(x, middle - 11.5f * s, on, Surface.flip(key(component), on), 0);
         boolean plain = Type.canDraw(name);
         if (plain) Type.draw(name, size, x + 36 * unit, middle - size * 0.375f, Surface.TEXT, 3 * s, Surface.DROP);
         Paint.close();
