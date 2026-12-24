@@ -53,10 +53,10 @@ public final class ModsWindow {
                 seen = System.nanoTime();
                 view = Minecraft.getMinecraft().currentScreen;
                 if (shown != window) open(shown);
-                float s = Paint.s;
-                // Lunar only passes on clicks that fall inside these bounds.
                 boolean full = own == SHADERS && ShadersPage.full();
                 Paint.roomy(!full);
+                // Lunar only passes on clicks that fall inside these bounds, so they need the scale the window is drawn with.
+                float s = Paint.s;
                 Lunar.set(window, "x", full ? 0f : Paint.x(168) / unit);
                 Lunar.set(window, "y", full ? 0f : Paint.y(73) / unit);
                 Lunar.set(window, "width", full ? Paint.windowWidth() / unit : 1104 * s / unit);

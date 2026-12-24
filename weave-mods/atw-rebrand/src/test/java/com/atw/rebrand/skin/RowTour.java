@@ -69,11 +69,40 @@ public final class RowTour {
         }
     }
 
+    /** Whether Lunar passes on a click everywhere in the window, in real pixels: its bounds and those of the picture. */
+    public static String bounds() {
+        Object window = ModsWindow.window();
+        net.minecraft.client.gui.ScaledResolution gui = new net.minecraft.client.gui.ScaledResolution(net.minecraft.client.Minecraft.getMinecraft());
+        float unit = gui.getScaleFactor(), right = (Lunar.x(window) + Lunar.width(window)) * unit, bottom = (Lunar.y(window) + Lunar.height(window)) * unit;
+        Paint.roomy(true);
+        String said = "clicks reach " + right + "," + bottom + " of " + Paint.x(1272) + "," + Paint.y(737);
+        boolean wrong = right < Paint.x(1272) - 2 || bottom < Paint.y(737) - 2;
+        Paint.roomy(false);
+        return said + (wrong ? " WRONG" : " fine");
+    }
+
     /** For pictures: moves the list of the open group to its heading of that number. */
     public static String part(String group, String number) {
         int left = Integer.parseInt(number);
         for (GameRow row : SettingsPage.made(group, ModsWindow.content())) if (row.kind == GameRow.Kind.HEADING && left-- == 0) { SettingsPage.jump(row.name); return row.name; }
         return "none";
+    }
+
+    /** The value of the setting of that name for all mods, and how many mods have which value for theirs: "Show_background". */
+    public static String spread(String name) {
+        String wanted = name.replace('_', ' ');
+        StringBuilder said = new StringBuilder();
+        for (GameRow row : SettingsPage.rows(SettingsPage.made("General", Lunar.get(ModsWindow.window(), WINDOW_SETTINGS)), ""))
+            if (row.lunar != null && row.lunar.text().equals(wanted)) said.append("all mods ").append((Object) Lunar.call(OptionsPage.option(row.lunar.component()), "getId")).append(' ').append(String.valueOf((Object) Lunar.call(OptionsPage.option(row.lunar.component()), "get"))).append("; ");
+        java.util.Map<String, Integer> have = new java.util.TreeMap<>();
+        Object window = ModsWindow.window();
+        for (Object component : ModsWindow.list(Lunar.<List<Object>>get(Lunar.get(window, WINDOW_MODS), PAGE_CARDS))) {
+            Object mod = Lunar.call(component, "getValue"), options = PAGES.computeIfAbsent(mod, ignored -> Lunar.create(Lunar.type(window, MOD_PAGE), window, mod));
+            Lunar.bounds(options, 0, 0, 500, 300);
+            for (OptionsPage.Row row : OptionsPage.rows(Lunar.<List<Object>>get(options, PAGE_OPTIONS), "")) if (row.text().equalsIgnoreCase(wanted) || wanted.endsWith(row.text().toLowerCase(java.util.Locale.ROOT)))
+                have.merge(Lunar.call(OptionsPage.option(row.component()), "getId") + "=" + (Object) Lunar.call(OptionsPage.option(row.component()), "get"), 1, Integer::sum);
+        }
+        return said + "mods " + have;
     }
 
     /** For pictures: opens the page of the mod of that number in Lunar's list. */
