@@ -62,7 +62,7 @@ public final class PacksPage {
 
     /** Minecraft's Options screen: our page instead of its own. */
     public static boolean pressed(GuiButton button) {
-        if (LunarButtons.failed() || LINK.failed() || button.id != OPTIONS_BUTTON) return false;
+        if (LINK.failed() || button.id != OPTIONS_BUTTON) return false;
         return ModsWindow.openPacks();
     }
 

@@ -37,7 +37,7 @@ public final class MenuText {
         if (clean == null) return Float.NaN;
         // OptiFine writes its own version in the same corner.
         // The sign-in button draws its own words over Lunar's, which can be wider than the button.
-        if (clean.isEmpty() || MenuShapes.crowded() && clean.startsWith("Version ") || signIn && !LunarButtons.failed() && clean.equalsIgnoreCase("Sign in with Microsoft")) return (float) x;
+        if (clean.isEmpty() || MenuShapes.crowded() && clean.startsWith("Version ") || signIn && clean.equalsIgnoreCase("Sign in with Microsoft")) return (float) x;
         int argb = color == 0x20FFFFFF ? Surface.TEXT : (color & 0xFC000000) == 0 ? color | 0xFF000000 : color;
         if (shadow) argb = (argb & 0xFCFCFC) >> 2 | argb & 0xFF000000;
         boolean onButton = MenuShapes.onButton((float) x + 1, (float) y + halfHeight), dark = (argb & 0xFFFFFF) == 0 && argb >>> 24 < 0x80;

@@ -427,7 +427,6 @@ public final class OptionsPage {
 
     /** Lunar's switch where Lunar places it itself, such as the resource pack screen. */
     public static boolean looseSwitch(Object component) {
-        if (LunarButtons.failed()) return false;
         float unit = Paint.open(), s = ModsWindow.lunarUnits() ? Paint.s : (Paint.s = unit * MenuText.GAME_SCALE), x = Lunar.x(component) * unit, middle = (Lunar.y(component) + 7) * unit, size = ModsWindow.lunarUnits() ? Type.of(Type.ROW) : Type.small(19 * s);
         boolean on = on(component);
         String name = Surface.quiet(Lunar.<String>call(option(component), "getName"));
@@ -439,7 +438,6 @@ public final class OptionsPage {
     }
 
     public static boolean looseArrow(Object component, Object image) {
-        if (LunarButtons.failed()) return false;
         float unit = Paint.open(), size = 15 * unit * MenuText.GAME_SCALE;
         boolean blocked = Lunar.<Boolean>get(component, IS_BLOCKED);
         Paint.begin();

@@ -22,6 +22,45 @@ public final class StartPatchTest {
         }
     }
 
+    /** Pages without a place in ATW cannot be opened, the others show nothing before our menus say so, and nothing of Lunar's looks in between. */
+    private static void pages(ClassLoader loader) throws Exception {
+        Class<?> route = loader.loadClass("com.moonsworth.lunar.client.Route"), browsers = loader.loadClass("com.moonsworth.lunar.client.Browser"), openers = loader.loadClass("com.moonsworth.lunar.client.Opener"), arounds = loader.loadClass("com.moonsworth.lunar.client.Around");
+        for (String path : new String[] {"/locker", "/language", "/server_discovery", "/store_preview_escape_menu", "/", "/home", "/home_wrapped", "/hud", "/configure_waypoint"}) {
+            Object to = route.getConstructor(String.class).newInstance(path), browser = browsers.getConstructor().newInstance(), opener = openers.getConstructor().newInstance();
+            boolean ours = Patch.SHUT.contains(path + ",") && path.length() > 1;
+            browsers.getMethod("go", route, Object.class, boolean.class).invoke(browser, to, "state", false);
+            check(browsers.getField("at").get(browser).equals(ours ? "" : path), "the route " + path);
+            openers.getMethod("open", route).invoke(opener, to);
+            check((openers.getField("screen").get(opener) == null) == ours, "the page " + path);
+        }
+        Object page = arounds.getConstructor(route).newInstance(route.getConstructor(String.class).newInstance("/configure_waypoint"));
+        for (boolean ready : new boolean[] {false, true}) for (String seen : new String[] {null, "/home", "/configure_waypoint"}) {
+            StringBuilder drawn = new StringBuilder();
+            if (seen == null) System.clearProperty("atw.page"); else System.setProperty("atw.page", seen);
+            arounds.getField("ready").setBoolean(page, ready);
+            arounds.getMethod("draw", StringBuilder.class, Object.class, float.class).invoke(page, drawn, null, 0f);
+            check(drawn.toString().equals(ready && "/configure_waypoint".equals(seen) ? "/configure_waypoint" : ""), "drawn: " + drawn);
+        }
+        System.clearProperty("atw.page");
+        Class<?> blank = loader.loadClass("com.moonsworth.lunar.client.Blank"), messages = loader.loadClass("com.moonsworth.lunar.client.Messages"), message = loader.loadClass("com.moonsworth.lunar.client.Message");
+        blank.getMethod("look", int.class).invoke(null, 60);
+        check(blank.getField("ends").getInt(null) == 0, "an empty menu still ends the game");
+        Object corner = messages.getConstructor().newInstance(), one = message.getConstructor(String.class).newInstance("news");
+        check(messages.getMethod("add", message).invoke(corner, one) == one, "whoever adds a message gets it back");
+        messages.getMethod("friend", java.util.UUID.class, String.class).invoke(corner, null, "somebody");
+        messages.getMethod("build", java.util.function.Consumer.class).invoke(corner, (java.util.function.Consumer<Object>) made -> {});
+        check(((java.util.Collection<?>) messages.getField("all").get(corner)).isEmpty() && messages.getField("sounds").getInt(corner) == 0, "Lunar still has messages");
+        Class<?> profile = loader.loadClass("com.moonsworth.lunar.client.Profile"), kept = loader.loadClass("com.moonsworth.lunar.client.Profiles");
+        Object all = kept.getConstructor().newInstance(), pvp = profile.getConstructor(String.class).newInstance("PvP");
+        check(System.getProperties().remove("atw.profiles") == all, "the profiles are not left for our page");
+        kept.getMethod("atw$add", Object.class).invoke(all, pvp);
+        kept.getMethod("atw$use", Object.class).invoke(all, pvp);
+        kept.getMethod("atw$save").invoke(all);
+        check(((List<?>) kept.getMethod("atw$list").invoke(all)).equals(List.of(pvp)) && kept.getMethod("a").invoke(all) == pvp && kept.getField("saved").getInt(all) == 1, "a profile is not used");
+        kept.getMethod("atw$drop", Object.class).invoke(all, pvp);
+        check(((List<?>) kept.getMethod("b").invoke(all)).isEmpty(), "a profile is not deleted");
+    }
+
     /** The store in the old class loader: what went the long way once is there the next time, and the emotes too. */
     private static void classic(Path folder, String loads, String emotes) throws Exception {
         Path mods = Files.createDirectories(folder.resolve("mods"));
@@ -90,7 +129,7 @@ public final class StartPatchTest {
         Path genesis = work.resolve("genesis-0.1.0-SNAPSHOT-all.jar"), fabric = work.resolve("lunar-fabric-mixins-0.1.0-SNAPSHOT-all.jar"), lunar = work.resolve("lunar.jar");
         jar(genesis, classes, "com/moonsworth/lunar/genesis/Deferred", "com/moonsworth/lunar/genesis/Baker", "com/moonsworth/lunar/genesis/GameLoader", "com/moonsworth/lunar/ichor/Stage", "com/moonsworth/lunar/ichor/StageLoader", "com/moonsworth/lunar/ichor/Manager", "com/moonsworth/lunar/ichor/Pipeline", "com/moonsworth/lunar/ichor/util/FileLogger", "com/moonsworth/lunar/ichor/util/Sums",
             boot, handle);
-        jar(lunar, classes, "com/moonsworth/lunar/client/Words", "com/moonsworth/lunar/client/Listed", "com/moonsworth/lunar/client/Pinned", "com/moonsworth/lunar/client/Knob", "com/moonsworth/lunar/client/Editor", "com/moonsworth/lunar/client/Screen", "com/moonsworth/lunar/client/Item", "com/moonsworth/lunar/client/Mod", "com/moonsworth/lunar/client/MapMod", "com/moonsworth/lunar/client/MapItem", "com/moonsworth/lunar/client/MapChunks", "com/moonsworth/lunar/client/Catalog", "com/moonsworth/lunar/client/Catalog$Rule", "com/moonsworth/lunar/client/Catalog$Builder", "com/moonsworth/lunar/client/Page", "com/moonsworth/lunar/client/Shown");
+        jar(lunar, classes, "com/moonsworth/lunar/client/Words", "com/moonsworth/lunar/client/Listed", "com/moonsworth/lunar/client/Pinned", "com/moonsworth/lunar/client/Knob", "com/moonsworth/lunar/client/Part", "com/moonsworth/lunar/client/Drag", "com/moonsworth/lunar/client/Eye", "com/moonsworth/lunar/client/Editor", "com/moonsworth/lunar/client/Route", "com/moonsworth/lunar/client/Browser", "com/moonsworth/lunar/client/Opener", "com/moonsworth/lunar/client/Around", "com/moonsworth/lunar/client/Blank", "com/moonsworth/lunar/client/Message", "com/moonsworth/lunar/client/Profile", "com/moonsworth/lunar/client/Profiles", "com/moonsworth/lunar/client/Messages", "com/moonsworth/lunar/client/Screen", "com/moonsworth/lunar/client/Item", "com/moonsworth/lunar/client/Mod", "com/moonsworth/lunar/client/MapMod", "com/moonsworth/lunar/client/MapItem", "com/moonsworth/lunar/client/MapChunks", "com/moonsworth/lunar/client/Catalog", "com/moonsworth/lunar/client/Catalog$Rule", "com/moonsworth/lunar/client/Catalog$Builder", "com/moonsworth/lunar/client/Page", "com/moonsworth/lunar/client/Shown");
         jar(fabric, classes, "com/moonsworth/fabric/Module");
         Patch.run(work.toString());
         byte[] once = Files.readAllBytes(genesis), other = Files.readAllBytes(fabric), third = Files.readAllBytes(lunar);
@@ -125,11 +164,15 @@ public final class StartPatchTest {
             check(words.getMethod("corner").invoke(null).toString().matches("ATW Client [0-9]+[.][0-9]+[.][0-9]+"), "the version line: " + words.getMethod("corner").invoke(null));
             Class<?> editor = loader.loadClass("com.moonsworth.lunar.client.Editor");
             Object hud = editor.getConstructor().newInstance();
-            System.clearProperty("atw.lunar.middle");
-            check("".equals(editor.getMethod("draw").invoke(hud)), "Lunar's middle of the editor is there");
-            System.setProperty("atw.lunar.middle", "true");
-            check("modsbtnCosmeticsbtnEmotesATWCLIENT".equals(editor.getMethod("draw").invoke(hud)), "Lunar's middle does not come back");
-            System.clearProperty("atw.lunar.middle");
+            for (String asked : new String[] {"false", "true"}) {
+                System.setProperty("atw.lunar.middle", asked);
+                check("".equals(editor.getMethod("draw").invoke(hud)), "Lunar's middle of the editor is there");
+            }
+            Class<?> drag = loader.loadClass("com.moonsworth.lunar.client.Drag");
+            Object frame = drag.getConstructor().newInstance();
+            check((int) drag.getMethod("frame", boolean.class).invoke(frame, false) == 0x88FFFFFE && (int) drag.getMethod("frame", boolean.class).invoke(frame, true) == 0x26FFFFFE && (int) drag.getMethod("red").invoke(frame) == 0x80FF3333, "the colors of the editor");
+            check(((List<?>) drag.getMethod("marks").invoke(frame)).isEmpty(), "the question mark is there");
+            pages(loader);
             minimap(loader);
             Class<?> catalog = loader.loadClass("com.moonsworth.lunar.client.Catalog"), rule = loader.loadClass("com.moonsworth.lunar.client.Catalog$Rule"), page = loader.loadClass("com.moonsworth.lunar.client.Page");
             java.util.function.UnaryOperator<String> find = entry -> entry + "!";

@@ -1,7 +1,6 @@
 package com.atw.rebrand.skin;
 
 import com.atw.modern.game.Mc;
-import com.atw.modern.link.Bridge;
 import com.atw.modern.link.LunarMods;
 import com.atw.modern.menu.AtwScreen;
 import com.atw.modern.old.Keyboard;
@@ -10,8 +9,8 @@ import net.minecraft.client.gui.screens.Screen;
 
 /**
  * The design's window with its six tabs, for everything there is to set up. Packs, Shaders and Skin are the
- * very pages of 1.8.9; Mods and Settings show Lunar's and Minecraft's next to ours. Profiles and the places of
- * things on screen are left to Lunar's own editor. It opens from the main menu, the game menu
+ * very pages of 1.8.9; Mods, Settings and Profiles show Lunar's and Minecraft's next to ours. The places of
+ * things on screen are set in the game menu. It opens from the main menu, the game menu
  * ({@link PauseMenu}) or the game, and closing it leads back there.
  */
 public final class ModsWindow extends AtwScreen {
@@ -38,6 +37,7 @@ public final class ModsWindow extends AtwScreen {
         PacksPage.reset();
         ShadersPage.reset();
         LookPage.reset();
+        ProfilesPage.reset();
         LunarMods.forget();
         TextBox.leave();
         Mc.open(new ModsWindow(parent, tab));
@@ -65,6 +65,7 @@ public final class ModsWindow extends AtwScreen {
         else if (tab == SHADERS) ShadersPage.wheel(amount);
         else if (tab == SKIN) LookPage.wheel(amount);
         else if (tab == MODS) ModsPage.wheel(amount);
+        else if (tab == PROFILES) ProfilesPage.wheel(amount);
         else OptionRows.wheel(amount);
     }
 
@@ -77,6 +78,7 @@ public final class ModsWindow extends AtwScreen {
         if (tab == SHADERS) return ShadersPage.key(code);
         if (tab == SKIN) return LookPage.key(code);
         if (tab == MODS) return ModsPage.typed();
+        if (tab == PROFILES) return ProfilesPage.typed();
         if (tab == SETTINGS) return OptionRows.typed();
         if (tab != PACKS) return false;
         if (code == ESC && !TextBox.typing()) return PacksPage.back();
@@ -87,6 +89,7 @@ public final class ModsWindow extends AtwScreen {
     @Override protected void typed() {
         if (tab == PACKS) PacksPage.typed();
         else if (tab == MODS) ModsPage.typed();
+        else if (tab == PROFILES) ProfilesPage.typed();
         else if (tab == SETTINGS) OptionRows.typed();
     }
 
@@ -115,6 +118,7 @@ public final class ModsWindow extends AtwScreen {
             else if (tab == SHADERS) ShadersPage.draw();
             else if (tab == SKIN) LookPage.draw();
             else if (tab == MODS) ModsPage.draw();
+            else if (tab == PROFILES) ProfilesPage.draw();
             else SettingsPage.draw();
             Page.drawTip();
         } finally {
@@ -147,7 +151,6 @@ public final class ModsWindow extends AtwScreen {
 
     private void choose(int next) {
         Sounds.play("click");
-        if (next == PROFILES) { PacksPage.leave(); Bridge.openLunar(); return; }
         if (next != PACKS) PacksPage.leave();
         if (next != SETTINGS) SettingsPage.leave();
         OptionRows.close();

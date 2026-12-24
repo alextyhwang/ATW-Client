@@ -61,11 +61,20 @@
     setTimeout(poll, 120);
   };
 
+  // Only the few pages our menus open may be seen (com.atw.modern.menu.Menus.USED). All others, also what Lunar draws around its HUD editor and over the game,
+  // stay invisible from the first moment, whatever happens to the rest of this script.
+  const USED = ['/navigator', '/configure_waypoint', '/marker_wheel', '/spirit_leap', '/profit_tracker', '/profile_viewer', '/rewind', '/rewind_effects', '/rewinds_list'];
+  const style = document.createElement('style');
+  style.textContent = `html:not([data-atw="seen"]) body, html:not([data-atw="seen"]) body * { visibility: hidden !important; }
+    body, body * { font-family: Minecraft, sans-serif !important; border-radius: 0 !important; }`;
+  document.documentElement.appendChild(style);
+  const seen = (path) => document.documentElement.setAttribute('data-atw', USED.includes(path) ? 'seen' : 'hidden');
+
   const attach = () => {
     lunar = window.lunar;
     invoke = window.lunarInternalInvoke;
     const route = lunar.setActiveRoute.bind(lunar);
-    lunar.setActiveRoute = (path) => { tell('route', path); return route(path); };
+    lunar.setActiveRoute = (path) => { seen(path); tell('route', path); return route(path); };
     window.lunarInternalInvoke = (...args) => invoke(...args).then((answer) => { if (args[0] === 'accounts') accounts(); return answer; });
     // Whichever of the two is up first, the other says so.
     if (state.session) { tell('ready', location.pathname); accounts(); }

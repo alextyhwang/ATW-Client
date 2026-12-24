@@ -217,6 +217,20 @@ public final class Driver implements Runnable {
             }
             case "press": say("press " + with + " " + press(with)); break;
             case "buttons": say("buttons " + buttons()); break;
+            case "lunars": {
+                // lunars btnLocker: presses one of the buttons Lunar has for its own pages, as its web page would.
+                var command = com.atw.modern.link.Bridge.class.getDeclaredMethod("command", String.class, String[].class);
+                command.setAccessible(true);
+                command.invoke(null, "click", new String[] {with.contains(".") ? with : "gui.components." + with, String.valueOf(System.currentTimeMillis())});
+                break;
+            }
+            case "tab": {
+                // tab 5: one of the six tabs of our window.
+                var at = com.atw.rebrand.skin.ModsWindow.class.getDeclaredMethod("open", Screen.class, int.class);
+                at.setAccessible(true);
+                at.invoke(null, Mc.screen(), Integer.parseInt(with));
+                break;
+            }
             case "screen": say("screen " + (Mc.screen() == null ? "none" : Mc.screen().getClass().getName() + " \"" + Mc.screen().getTitle().getString() + "\"")); break;
             case "close": Mc.open(null); break;
             case "inside": inside(Mc.screen(), 0); break;

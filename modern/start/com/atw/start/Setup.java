@@ -98,10 +98,23 @@ public final class Setup {
         }
     }
 
+    /** The words of the page that name Lunar. The names in its code have no space behind them. */
+    static String named(String script) {
+        return script.replace("Lunar Client", "ATW Client").replace("LUNAR CLIENT", "ATW CLIENT").replace("\"Purchase Lunar+\"", "\"Not available\"");
+    }
+
     static void page(Path file) throws IOException {
         String mark = "<script type=\"module\"", text = Files.readString(file).replace("\r\n", "\n").replace('\r', '\n');
         int at = text.indexOf(mark);
         if (at < 0 || text.indexOf(mark, at + 1) >= 0) throw new IOException("Lunar's menu page has changed, so ours cannot be linked into it");
         Files.writeString(file, text.substring(0, at) + "<script src=\"/atw.js\"></script>\n      " + text.substring(at));
+        Path scripts = file.resolveSibling("static");
+        if (!Files.isDirectory(scripts)) return;
+        try (java.util.stream.Stream<Path> all = Files.list(scripts)) {
+            for (Path each : (Iterable<Path>) all.sorted()::iterator) {
+                String script = Files.readString(each), ours = named(script);
+                if (!ours.equals(script)) Files.writeString(each, ours);
+            }
+        }
     }
 }

@@ -17,6 +17,7 @@ weave {
             "com.atw.rebrand.hook.ItemEntityLogHook",
             // Menu look only: Lunar's shared buttons and main menu, and vanilla buttons.
             "com.atw.rebrand.hook.LunarMenuHook",
+            "com.atw.rebrand.hook.ScreenGateHook",
             "com.atw.rebrand.hook.GuiButtonHook",
             "com.atw.rebrand.hook.GameScreenHook",
             "com.atw.rebrand.hook.SoundHook",
