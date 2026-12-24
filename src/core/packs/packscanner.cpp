@@ -49,7 +49,7 @@ QString userHome() {
 }
 
 constexpr quint32 kCacheMagic = 0x41545750;   // "ATWP"
-constexpr quint32 kCacheVersion = 1;
+constexpr quint32 kCacheVersion = 2;     // also counted up when packkind.cpp judges differently
 constexpr int kMaxCandidates = 20000;
 constexpr int kBatchMs = 25;
 
@@ -82,6 +82,34 @@ QStringList subfolders(const QString& folder) {
     return result;
 }
 
+QDataStream& operator<<(QDataStream& out, const PackFile& file) {
+    return out << file.name << file.flags << file.method << file.packed << file.full << file.crc << file.offset;
+}
+
+QDataStream& operator>>(QDataStream& in, PackFile& file) {
+    return in >> file.name >> file.flags >> file.method >> file.packed >> file.full >> file.crc >> file.offset;
+}
+
+QDataStream& operator<<(QDataStream& out, const PackKind& kind) {
+    out << kind.words << kind.overlay << quint16(kind.pictures.size());
+    for (const PackPicture& picture : kind.pictures)
+        out << quint8(picture.part) << picture.classic << picture.file;
+    return out;
+}
+
+QDataStream& operator>>(QDataStream& in, PackKind& kind) {
+    quint16 count = 0;
+    in >> kind.words >> kind.overlay >> count;
+    for (int i = 0; i < count && in.status() == QDataStream::Ok; ++i) {
+        PackPicture picture;
+        quint8 part = 0;
+        in >> part >> picture.classic >> picture.file;
+        picture.part = PackPicture::Part(part);
+        kind.pictures << picture;
+    }
+    return in;
+}
+
 QHash<QString, PackInfo> loadCache(const QString& path, int iconPixels) {
     QHash<QString, PackInfo> cache;
     QFile file(path);
@@ -98,7 +126,7 @@ QHash<QString, PackInfo> loadCache(const QString& path, int iconPixels) {
         PackInfo pack;
         quint8 state = 0;
         in >> pack.path >> pack.folder >> pack.size >> pack.modified >> state >> pack.format >> pack.minFormat
-           >> pack.maxFormat >> pack.listed >> pack.description >> pack.icon >> pack.identity;
+           >> pack.maxFormat >> pack.listed >> pack.description >> pack.icon >> pack.identity >> pack.iconFile >> pack.kind;
         if (in.status() != QDataStream::Ok || state > quint8(PackInfo::State::Ready))
             break;
         pack.state = PackInfo::State(state);
@@ -118,7 +146,7 @@ void saveCache(const QString& path, int iconPixels, const QVector<PackInfo>& pac
     out << kCacheMagic << kCacheVersion << qint32(iconPixels) << qint32(packs.size());
     for (const PackInfo& pack : packs)
         out << pack.path << pack.folder << pack.size << pack.modified << quint8(pack.state) << pack.format
-            << pack.minFormat << pack.maxFormat << pack.listed << pack.description << pack.icon << pack.identity;
+            << pack.minFormat << pack.maxFormat << pack.listed << pack.description << pack.icon << pack.identity << pack.iconFile << pack.kind;
     file.commit();
 }
 

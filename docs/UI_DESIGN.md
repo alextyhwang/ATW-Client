@@ -210,10 +210,16 @@ Packs, Shaders and Skin are also pages in the game, and each has one engine that
 | Shaders | `src/core/shaders` (`ShaderDesk` has the rows and every word in them) | `packspage`, `packlist` | `ShaderLink` runs `atw-launch --shaders` (`shaderservice.h`), `ShadersPage` draws, `GameShaders` loads |
 | Skin | `com.atw.rebrand.look` in ATW Rebrand | `LookClient` runs `LookService` in the package's Java, `skinpage`, `playerview`, `looktiles` draw | `LookPage` draws |
 
-In the game a click on a pack, or the arrow keys, opens it beside the list (`PackSide`): five of its items above five of its blocks, its icon, name, version,
-file and size. The engine reads those from the pack when it is opened (`PackReader::look`), and `PackLooks` puts them together off the game's thread in the
-size they have on the screen. A pack without any of these textures shows its icon there.
-
+A pack is always shown next to the list: on the left in the game (`PackSide`, in the columns of a mod's page), above the list in the launcher
+(`PackPreview`). Without a choice it is the top one in use. `PackKind` finds what a pack is for from its files, never from its name: how much of
+Minecraft's textures it replaces, and what it adds for special cases (cit, ctm and sky of OptiFine and MCPatcher, conditions such as
+`nbt.ExtraAttributes.id`, folders of other mods). That gives its words ("Blocks and items", "Skyblock items", "Sky"), whether it is an overlay,
+and the pictures that show it best. An overlay goes on top when it is used and stays there; "Works on top of another pack" stands in its
+row only where it is alone or below one. All of it is found while the pack is scanned, from one walk through its files and at most 40 of its
+rules, and is kept in `data/cache/packs.bin`; count `kCacheVersion` up after a change to `packkind.cpp`. Opening a pack reads only the chosen
+pictures (`PackReader::look`): items above blocks, up to 18 items of an overlay, a sky, or a page of the interface. `PackLooks` and
+`PackPreview` put them together off the drawing thread in the size they have on the screen. A pack without any of these shows its icon there.
+`packs_test --kinds GAME OUT` prints what every pack of this computer is taken for, with times and pictures.
 Change what a page knows, says or does in the engine, and how it looks in both drawing parts.
 Each engine runs only while its page is in use, and packs can be changed only in the game
 while the game runs. `config/skins/changed` tells the other program about a new skin or cape.

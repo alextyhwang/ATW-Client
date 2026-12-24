@@ -40,7 +40,7 @@ class PartsTest {
     }
 
     private static String pack(String name, String about, boolean active, boolean warn) {
-        return "{\"kind\":\"pack\",\"name\":[{\"text\":\"" + name + "\",\"color\":-1,\"bold\":false}],\"version\":\"1.20.5 - 1.21.11\",\"note\":\"Downloads\",\"description\":\"" + about + "\",\"usable\":true,\"active\":"
+        return "{\"kind\":\"pack\",\"name\":[{\"text\":\"" + name + "\",\"color\":-1,\"bold\":false}],\"version\":\"1.20.5 - 1.21.11\",\"what\":\"Skyblock items and blocks\",\"note\":\"Downloads\",\"description\":\"" + about + "\",\"usable\":true,\"active\":"
                 + active + ",\"warn\":" + warn + ",\"warning\":\"" + (warn ? "Some textures may be missing in 1.21.11." : "") + "\",\"path\":\"C:/packs/" + name + ".zip\",\"id\":\"" + name + active + warn + "\",\"key\":\"k\",\"installed\":\"\"}";
     }
 
@@ -58,7 +58,7 @@ class PartsTest {
             for (PackLink.Row row : link.state().rows()) {
                 link.look(row.path);
                 link.take("{\"is\":\"size\",\"path\":\"" + row.path + "\",\"text\":\"100 MB\"}");
-                PackLooks.Look plain = new PackLooks.Look(row.path, null, List.of(), List.of());
+                PackLooks.Look plain = new PackLooks.Look(row.path, null, List.of(), List.of(), null);
                 for (PackLooks.Look look : new PackLooks.Look[] {null, plain}) {
                     List<Paint.Mark> marks = RowCheck.drawn(() -> PackSide.draw(link, row, look, true));
                     String found = RowCheck.touching(marks, PackSide.LEFT, PackSide.LEFT + PackSide.WIDTH);

@@ -40,11 +40,11 @@ atw_test(gamemods SOURCES src/launch/speedmods.cpp src/launch/speedmods.h src/co
 atw_test(versionstore SOURCES src/core/versions/versionstore.cpp src/core/versions/versionstore.h src/core/versions/versioninstaller.cpp src/core/versions/versioninstaller.h
          src/core/versions/versionfiles.cpp src/core/versions/downloads.cpp src/core/versions/downloads.h src/core/versions/tarball.cpp src/util/processes.cpp src/util/javahost.cpp ${VERSIONS}
          ARGUMENTS res/minecraft.ico PARTS install line resume norange hash offline crash open list small)
-atw_test(packs SOURCES src/core/packs/packbook.cpp src/core/packs/packbook.h src/core/packs/packreader.cpp src/core/packs/packscanner.cpp src/core/packs/packscanner.h src/core/packs/packselection.cpp
+atw_test(packs SOURCES src/core/packs/packbook.cpp src/core/packs/packbook.h src/core/packs/packkind.cpp src/core/packs/packreader.cpp src/core/packs/packscanner.cpp src/core/packs/packscanner.h src/core/packs/packselection.cpp
          src/core/packs/packversion.cpp src/util/processes.cpp src/util/fs.cpp ${VERSION_FILE} ${VERSIONS} ARGUMENTS ${SCRATCH})
 # What the first start finds, converts and copies. ATW_PACKAGE_MODE keeps every path of the client below the test's own folder.
 atw_test(onboard SOURCES src/core/onboard/foundgames.cpp src/core/onboard/gameoptions.cpp src/core/onboard/nbt.cpp src/core/onboard/importer.cpp src/core/onboard/importer.h
-         src/core/onboard/packshop.cpp src/core/onboard/packshop.h src/config/config.cpp src/core/packs/packbook.cpp src/core/packs/packbook.h src/core/packs/packreader.cpp
+         src/core/onboard/packshop.cpp src/core/onboard/packshop.h src/config/config.cpp src/core/packs/packbook.cpp src/core/packs/packbook.h src/core/packs/packkind.cpp src/core/packs/packreader.cpp
          src/core/packs/packscanner.cpp src/core/packs/packscanner.h src/core/packs/packselection.cpp src/core/packs/packversion.cpp src/util/processes.cpp src/util/fs.cpp ${VERSION_FILE} ${VERSIONS}
          ARGUMENTS ${SCRATCH} PARTS options find import worlds shop)
 target_compile_definitions(onboard_test PRIVATE ATW_PACKAGE_MODE)
@@ -83,7 +83,7 @@ add_executable(setup_game EXCLUDE_FROM_ALL scripts/tests/setup/game.cpp)
 target_link_libraries(setup_game ${QT_VER}::Core)
 set_target_properties(setup_game PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/setup_test-package" WIN32_EXECUTABLE OFF)
 add_dependencies(setup_test setup_game)
-foreach(PART packs played line fast hide crash open settings mods tiles crown)
+foreach(PART packs played line fast hide crash open settings mods tiles crown looks)
     add_test(NAME setup${PART} COMMAND setup_test ${PART})
     set_tests_properties(setup${PART} PROPERTIES TIMEOUT 120
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORM_PLUGIN_PATH=${Qt6_DIR}/../../../plugins/platforms")

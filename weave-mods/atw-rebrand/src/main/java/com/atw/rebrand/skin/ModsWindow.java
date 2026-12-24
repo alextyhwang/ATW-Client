@@ -251,7 +251,7 @@ public final class ModsWindow {
         if (Lunar.is(inner, WRAPPED_MENU)) inner = Lunar.get(inner, WRAPPED_SCREEN);
         if (window == null || inner != Lunar.get(window, WINDOW_PARENT)) return false;
         if (own < 0 && AtwModPage.stop() || TextBox.escape()) return true;
-        if (own == SHADERS && ShadersPage.back() || own == PACKS && PacksPage.back() || settings() && SettingsPage.back()) return true;
+        if (own == SHADERS && ShadersPage.back() || settings() && SettingsPage.back()) return true;
         if (own < 0 && tab() == SETTINGS && !settings()) showSettings();
         else close();
         return true;

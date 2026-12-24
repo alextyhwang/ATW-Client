@@ -81,7 +81,7 @@ public final class ModsWindow extends AtwScreen {
         if (tab == PROFILES) return ProfilesPage.typed();
         if (tab == SETTINGS) return OptionRows.typed();
         if (tab != PACKS) return false;
-        if (code == ESC && !TextBox.typing()) return PacksPage.back();
+        if (code == ESC && !TextBox.typing()) return false;
         PacksPage.typed();
         return true;
     }

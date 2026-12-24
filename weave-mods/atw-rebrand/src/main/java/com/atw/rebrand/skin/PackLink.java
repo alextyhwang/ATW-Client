@@ -25,17 +25,21 @@ final class PackLink extends LauncherLink {
 
     /** One line of the list. Only packs have more than a text. */
     static final class Row {
-        final String kind, text, version, note, about, key, installed, icon, id, path, warning;
+        /** what: what the pack is for, in a word or two. */
+        final String kind, text, version, what, note, about, key, installed, icon, id, path, warning;
+        /** Its file, without the codes for colors, which are letters here, and the rows of spaces that sort it first. */
+        final String file;
         final List<Span> name = new ArrayList<>();
         final boolean warn, usable, active, first, last;
         /** Stable while the row is on the page, for the fades of its buttons. */
         final Object use = new Object(), up = new Object(), down = new Object(), remove = new Object(), sideUp = new Object(), sideDown = new Object();
 
         Row(JsonObject from) {
-            kind = string(from, "kind"); text = string(from, "text"); version = string(from, "version"); note = string(from, "note");
+            kind = string(from, "kind"); text = string(from, "text"); version = string(from, "version"); what = string(from, "what"); note = string(from, "note");
             about = string(from, "description").replace('\n', ' '); key = string(from, "key");
             installed = string(from, "installed"); icon = string(from, "icon");
             id = string(from, "id"); path = string(from, "path"); warning = string(from, "warning");
+            file = path.substring(path.lastIndexOf('/') + 1).replaceAll("\u00a7.", "").replaceAll(" +", " ").trim();
             warn = is(from, "warn"); usable = is(from, "usable"); active = is(from, "active"); first = is(from, "first"); last = is(from, "last");
             if (from.has("name")) for (JsonElement each : from.getAsJsonArray("name")) {
                 JsonObject span = each.getAsJsonObject();
@@ -44,9 +48,6 @@ final class PackLink extends LauncherLink {
         }
 
         boolean pack() { return kind.equals("pack"); }
-
-        /** Without the codes for colors, which are letters here, and the rows of spaces that sort it first. */
-        String file() { return path.substring(path.lastIndexOf('/') + 1).replaceAll("\u00a7.", "").replaceAll(" +", " ").trim(); }
 
         String plain() {
             StringBuilder out = new StringBuilder();
@@ -114,7 +115,7 @@ final class PackLink extends LauncherLink {
         }
         if (string(message, "is").equals("look")) {
             // A small pack can overtake a large one that was asked about before it.
-            if (string(message, "path").equals(lookedAt)) look = new PackLooks.Look(string(message, "path"), picture(string(message, "png")), pictures(message, "items"), pictures(message, "blocks"));
+            if (string(message, "path").equals(lookedAt)) look = new PackLooks.Look(string(message, "path"), picture(string(message, "png")), pictures(message, "items"), pictures(message, "blocks"), picture(string(message, "wide")));
             return;
         }
         if (string(message, "is").equals("size")) {
