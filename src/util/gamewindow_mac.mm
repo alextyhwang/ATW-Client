@@ -6,6 +6,7 @@
 #include "gamewindow.h"
 #include "macdesktop.h"
 
+#include <QGuiApplication>
 #include <QWidget>
 
 #import <AppKit/AppKit.h>
@@ -123,12 +124,24 @@ bool MacDesktop::reducedMotion() {
     return NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion;
 }
 
+void MacDesktop::renewShadow(QWidget* widget) {
+    if (QGuiApplication::platformName() != QLatin1String("cocoa"))
+        return;     // tests without a screen have no such window
+    [((__bridge NSView*)reinterpret_cast<void*>(widget->winId())).window invalidateShadow];
+}
+
 void MacDesktop::coverEverything(QWidget* widget) {
     NSWindow* window = ((__bridge NSView*)reinterpret_cast<void*>(widget->winId())).window;
     window.level = NSScreenSaverWindowLevel;
     window.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorFullScreenAuxiliary | NSWindowCollectionBehaviorStationary;
     window.hasShadow = NO;
     window.animationBehavior = NSWindowAnimationBehaviorNone;
+}
+
+void MacDesktop::openGamesStill() {
+    const CFStringRef bundle = CFSTR("local.atw.game");
+    CFPreferencesSetAppValue(CFSTR("NSAutomaticWindowAnimationsEnabled"), kCFBooleanFalse, bundle);
+    CFPreferencesAppSynchronize(bundle);
 }
 
 void MacDesktop::comeForward() {

@@ -21,6 +21,13 @@ RUNTIME_JARS = ("lunar.jar", "legacy-0.1.0-SNAPSHOT-all.jar", "modern-0.1.0-SNAP
                 "legacy-0.1.0-SNAPSHOT-all-nomappings.jar", "modern-0.1.0-SNAPSHOT-all-nomappings.jar")
 
 
+# Lunar's moon and name outside its folder of logos.
+MARKS = re.compile(r"assets/lunar/icons/(?:moon-64\.png|mainmenu/(?:logo\.svg|easter_eggs/lunar-client\.png|april_fools/lunar-bedrock\.png|anniversary/big-[a-z]+-moon[^/]*\.png))")
+# A picture named like a logo that is none: Discord's, the diamonds of an old theme and two sheets of buttons.
+OTHERS = re.compile(r"discord-logo|icons/stars/lunar_32x32|replaymod/gui_")
+SUSPECT = re.compile(r"(?:logo|moon|lunar)[^/]*\.(?:png|svg|jpe?g|webp)$", re.I)
+
+
 def display_text(value):
     # Human-facing brand words only; identifiers and service URLs retain their spelling.
     # So does LUNAR-SHADER-DEFINITION-MARKER, where Lunar puts the head of a shader.
@@ -89,14 +96,16 @@ def patch(jar, resources):
                 data = source.read(info); name = info.filename; replacement = data
                 overlay = resources / "lunar-overrides" / name
                 logo = (name.startswith(("assets/lunar/logo/", "assets/lunar/animatedlogo/"))
-                        or name in ("assets/lunar/icons/assets/logo-22x22.png", "assets/lunar/icons/auth/icon.png"))
+                        or name in ("assets/lunar/icons/assets/logo-22x22.png", "assets/lunar/icons/auth/icon.png") or MARKS.fullmatch(name))
                 if overlay.is_file(): replacement = overlay.read_bytes()
                 elif logo and name.endswith(".png"):
                     with Image.open(io.BytesIO(data)) as original: size = original.size
                     # Keep seasonal stars/hats transparent; the base ATW lettering remains.
-                    replacement = logo_png(icon, size, bool(re.search(r"(?:star_\d|hat)\.png$", name)))
+                    replacement = logo_png(icon, size, bool(re.search(r"(?:star_\d|hat)\.png$|/anniversary/big-", name)))
                 elif logo and name.endswith(".svg"):
                     replacement=(resources / "branding/atw.svg").read_bytes()
+                elif name.startswith("assets/lunar/") and SUSPECT.search(name) and not OTHERS.search(name):
+                    raise ValueError("Lunar has another logo, which would be shown: " + name)
                 elif name.startswith("lang/lunar/") and name.endswith(".json"):
                     translated = json.loads(data)
                     branded = translate_values(translated)

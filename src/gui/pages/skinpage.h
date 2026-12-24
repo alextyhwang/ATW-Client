@@ -12,6 +12,7 @@
 
 class AccountSession;
 class LookTiles;
+class Crown;
 class PlayerView;
 class QLabel;
 class QPushButton;
@@ -77,6 +78,7 @@ private:
 
     QLabel* name;
     PlayerView* player;
+    Crown* crown;
     SegmentSwitch* tabs;        // Skins and Capes
     SegmentSwitch* arms;        // Classic and Slim
     QStackedWidget* lists;

@@ -83,7 +83,7 @@ void PixelToggle::draw(QPainter& painter, const QPointF& at, qreal position, boo
     if (thumbX < kTravel)
         painter.fillRect(QRectF(thumbX + Metrics::ThumbWidth, kHeight - 3, kTravel - thumbX, 3), edge);
 
-    paintThumb(painter, QPointF(thumbX, 0), hovered && enabled, down, enabled);
+    paintThumb(painter, QPointF(thumbX, 0), hovered && enabled, down, enabled, position);
     painter.restore();
 }
 

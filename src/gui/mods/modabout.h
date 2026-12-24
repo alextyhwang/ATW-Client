@@ -18,16 +18,24 @@ class ModAbout : public QWidget {
 public:
     explicit ModAbout(QWidget* parent = nullptr);
 
-    void show(const QPixmap& icon, const ModTexts::Text& text, const QString& state);
+    // What only a mod of the player's has: it can be taken out again, and a Java agent gets a line of its own to start with.
+    struct Own {
+        bool removable = false, agent = false;
+        QString option = {};
+    };
+    void show(const QPixmap& icon, const ModTexts::Text& text, const Own& own);
 
 signals:
     void closed();
+    void removed();
+    void optionChanged(const QString& option);
 
 private:
     QLabel* icon;
     QLabel* name;
     QLabel* line;
     QPushButton* back;
+    QPushButton* remove;
     QScrollArea* scroll;
 };
 

@@ -19,6 +19,7 @@ final class Show {
     private static float base = -1, told = -1;
     private static long since, drawn;
     private static int frames;
+    private static String said = "";
 
     private Show() {}
 
@@ -43,8 +44,9 @@ final class Show {
 
     /** Passes the bar and what is loading on to the launcher. */
     static void loading(float done, String what) {
-        if (FOLDER == null || done - told < 0.004f && told >= 0) return;
+        if (FOLDER == null || done - told < 0.004f && told >= 0 && what.equals(said)) return;
         told = done;
+        said = what;
         tell("at", done + " " + what);
     }
 

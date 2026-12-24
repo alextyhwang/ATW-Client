@@ -16,6 +16,7 @@
 #include "core/versions/gameversions.h"
 #include "gui/style/accent.h"
 #include "gui/style/atwtheme.h"
+#include "gui/widgets/crown.h"
 #include "gui/widgets/looktiles.h"
 #include "gui/widgets/playerview.h"
 #include "gui/widgets/segmentswitch.h"
@@ -123,8 +124,12 @@ SkinPage::SkinPage(Config& config, AccountSession* session, QWidget* parent) : C
         const QVector<LookSkin>& list = look->state().skins;
         if (index == 0)
             chooseFile();
-        else if (index <= list.size())
-            tryOn(list[index - 1]);
+        else if (index <= list.size()) {
+            const LookSkin chosen = list[index - 1];
+            tryOn(chosen);
+            if (chosen.name == QLatin1String("Technoblade"))
+                crown->begin();
+        }
     });
     connect(skins, &LookTiles::removed, this, [this](int index) {
         const QVector<LookSkin>& list = look->state().skins;
@@ -196,6 +201,7 @@ SkinPage::SkinPage(Config& config, AccountSession* session, QWidget* parent) : C
     });
     connect(AccentController::instance(), &AccentController::changed, this, &SkinPage::refresh);
     refresh();
+    crown = new Crown(player, this);
 }
 
 // ---- When the engine runs ----

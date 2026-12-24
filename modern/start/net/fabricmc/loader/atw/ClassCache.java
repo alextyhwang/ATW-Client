@@ -41,7 +41,7 @@ import java.util.zip.ZipFile;
  * leaves to its parent, so the game, the mods and Lunar's boot code all see the same class.
  */
 public final class ClassCache {
-    private static final String FORM = "atw-class-cache-1", PLUGINS = "atw-plugins.txt", ORDER = "atw-classes.txt", USED = "atw-lambdas.txt", API = "com.moonsworth.lunar.ichor.api.IchorAPI";
+    private static final String FORM = "atw-class-cache-1", PLUGINS = "atw-plugins.txt", ORDER = "atw-classes.txt", USED = "atw-lambdas.txt", LATE = "atw-late.txt", API = "com.moonsworth.lunar.ichor.api.IchorAPI";
     /** Starts in a row that may fail or find the cache outdated before it is left alone for these mods. */
     private static final int PATIENCE = 3;
     private static final int KEPT = 3;
@@ -145,6 +145,7 @@ public final class ClassCache {
             for (Method each : game.getClass().getMethods())
                 if (each.getParameterCount() == 0 && each.getReturnType() == ConcurrentMap.class) {
                     ((Map<String, byte[]>) each.invoke(game)).putAll(unpacked);
+                    kept = unpacked.keySet().stream().mapToInt(String::hashCode).sorted().toArray();
                     good = true;
                 }
         }
@@ -178,7 +179,47 @@ public final class ClassCache {
 
     /** The game's class loader has made a class. */
     public static void made(Class<?> type) {
+        if (type != null && menu != 0 && hit && kept.length > 0) late(type.getName());
         if (whole && menu == 0 && (!hit || learning && type.getName().contains(Lambdas.MARK))) order.add(type.getName());
+    }
+
+    /** What the cache held when this start read it, as sorted numbers: the names alone would take several MB. */
+    private static volatile int[] kept = {};
+    private static final Object lock = new Object();
+    private static Set<String> late;
+
+    /**
+     * A class that the menu did not need and the cache does not have, as for the first movement of the mouse. It makes Lunar set up its whole renaming,
+     * and the picture stands still for one to three seconds on a weak laptop. scripts/versions/classlists.py puts these into the lists for preparations.
+     */
+    private static void late(String name) {
+        if (!keeps(name, true) || java.util.Arrays.binarySearch(kept, name.hashCode()) >= 0) return;
+        synchronized (lock) {
+            if (late == null) {
+                late = new LinkedHashSet<>();
+                threads("late classes", 1, ClassCache::keepLate);
+            }
+            late.add(name);
+        }
+    }
+
+    private static void keepLate() {
+        Path file = folder.resolve(LATE);
+        int written = 0;
+        try {
+            Set<String> before = Files.exists(file) ? new LinkedHashSet<>(Files.readAllLines(file)) : new LinkedHashSet<>();
+            while (true) {
+                Thread.sleep(5000);
+                synchronized (lock) {
+                    if (late.size() == written) continue;
+                    written = late.size();
+                    before.addAll(late);
+                }
+                Files.write(file, before);
+            }
+        } catch (IOException | InterruptedException none) {
+            log("no note of later classes, " + none);
+        }
     }
 
     /**
@@ -669,7 +710,7 @@ public final class ClassCache {
         for (Path one : old.subList(Math.min(keep, old.size()), old.size())) {
             if (one.equals(folder.toAbsolutePath())) continue;
             // Only what a start of ours leaves there; the folder itself goes when nothing else is in it.
-            for (String name : List.of("bake.zip", "loaded-classes.txt", USED, ORDER, PLUGINS)) Files.deleteIfExists(one.resolve(name));
+            for (String name : List.of("bake.zip", "loaded-classes.txt", USED, LATE, ORDER, PLUGINS)) Files.deleteIfExists(one.resolve(name));
             try {
                 Files.delete(one);
             } catch (DirectoryNotEmptyException others) {

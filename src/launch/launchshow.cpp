@@ -9,17 +9,21 @@
 #include <QDir>
 #include <QFile>
 #include <QGuiApplication>
+#include <QHash>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QKeyEvent>
 #include <QPainter>
 #include <QPainterPath>
-#include <QSaveFile>
 #include <QScreen>
 #include <QTimer>
 
 #include <algorithm>
 #include <cmath>
+#include <condition_variable>
+#include <mutex>
+#include <thread>
+#include <utility>
 
 #include "config/config.h"
 #include "core/versions/gameversions.h"
@@ -27,6 +31,7 @@
 #include "gui/style/atwtheme.h"
 #include "gui/widgets/windowframe.h"
 #include "launch/offlinelauncher.h"
+#include "launch/preparation.h"
 #include "core/look/scenes.h"
 #include "util/fs.h"
 #include "util/gamewindow.h"
@@ -39,9 +44,9 @@
 #endif
 
 namespace {
-const char* const kFiles[] = {"pid", "stop", "go", "progress", "at", "drawn", "gone", "quit", "over", "doing"};
+const char* const kFiles[] = {"pid", "stop", "go", "progress", "at", "drawn", "gone", "quit", "over", "doing", "film"};
 
-// ---- Motion. Times are milliseconds, curves the ones in docs/UI_DESIGN.md. ----
+// ---- Motion. Times are milliseconds, curves the ones in docs/MOTION.md. ----
 
 double clamp(double v, double low = 0, double high = 1) { return std::max(low, std::min(high, v)); }
 double mixed(double a, double b, double t) { return a + (b - a) * t; }
@@ -83,13 +88,30 @@ const char* const* letter(char c) {
     static const char* N[] = {"###..###", "###..###", "####.###", "####.###", "########", "########", "###.####", "###.####", "###..###", "###..###"};
     static const char* U[] = {"###.###", "###.###", "###.###", "###.###", "###.###", "###.###", "###.###", "###.###", "#######", "#######"};
     static const char* H[] = {"###.###", "###.###", "###.###", "###.###", "#######", "#######", "###.###", "###.###", "###.###", "###.###"};
+    // The numbers of a version.
+    static const char* numbers[][10] = {
+        {"#######", "#######", "###.###", "###.###", "###.###", "###.###", "###.###", "###.###", "#######", "#######"},
+        {"####", "####", ".###", ".###", ".###", ".###", ".###", ".###", ".###", ".###"},
+        {"#######", "#######", "....###", "....###", "#######", "#######", "###....", "###....", "#######", "#######"},
+        {"#######", "#######", "....###", "....###", ".######", ".######", "....###", "....###", "#######", "#######"},
+        {"###.###", "###.###", "###.###", "###.###", "#######", "#######", "....###", "....###", "....###", "....###"},
+        {"#######", "#######", "###....", "###....", "#######", "#######", "....###", "....###", "#######", "#######"},
+        {"#######", "#######", "###....", "###....", "#######", "#######", "###.###", "###.###", "#######", "#######"},
+        {"#######", "#######", "....###", "....###", "....###", "....###", "....###", "....###", "....###", "....###"},
+        {"#######", "#######", "###.###", "###.###", "#######", "#######", "###.###", "###.###", "#######", "#######"},
+        {"#######", "#######", "###.###", "###.###", "#######", "#######", "....###", "....###", "#######", "#######"}};
+    static const char* dot[] = {"...", "...", "...", "...", "...", "...", "...", "###", "###", "###"};
+    if (c >= '0' && c <= '9')
+        return numbers[c - '0'];
+    if (c == '.')
+        return dot;
     switch (c) {
     case 'A': return A; case 'T': return T; case 'W': return W; case 'C': return C; case 'L': return L;
     case 'I': return I; case 'E': return E; case 'N': return N; case 'U': return U; default: return H;
     }
 }
 
-constexpr int kRows = 10, kSquares = 61;    // of "ATW CLIENT"
+constexpr int kSquares = 61;    // of "ATW CLIENT"
 
 // The one spacing of the mark, as in Wordmark.java: it is only ever scaled as a whole.
 int markGap(int cell) { return qRound(cell * 4 / 3.f); }
@@ -108,16 +130,6 @@ QColor shade(double down, const QColor& top, const QColor& middle, const QColor&
     return down < .55 ? AtwTheme::mix(top, middle, down / .55) : AtwTheme::mix(middle, bottom, (down - .55) / .45);
 }
 
-struct Inks { QColor face, edge, lit; };
-Inks ink(bool accented, double down) {
-    if (!accented)
-        return {shade(down, QColor(0xFF, 0xFF, 0xFF), QColor(0xF1, 0xF4, 0xFA), QColor(0xC6, 0xCE, 0xDD)), kWhiteEdge, Qt::white};
-    const AtwTheme::AccentPreset& a = AtwTheme::accent();
-    const QColor top(a.top), middle(a.middle);
-    return {shade(down, AtwTheme::mix(top, Qt::white, .17), AtwTheme::mix(top, middle, .45), middle), QColor(a.bottom),
-            AtwTheme::mix(top, Qt::white, .6)};
-}
-
 // ---- The order background squares arrive in. Loading.java computes the same numbers. ----
 
 double scatter(int column, int row) {
@@ -133,8 +145,11 @@ float coverage(float at, float from, float to, float deviation) {
     return normal((at - from) / deviation) - normal((at - to) / deviation);
 }
 
+constexpr float kMenuSize = .9f;    // MainMenu.SIZE
 // When the launcher's picture has given way to the loading screen.
 constexpr double kSceneStays = 520, kSceneGone = 1080;
+// How long one step may take before its words change, and how long the game's window has to keep another size than ours.
+constexpr int kPatience = 7000, kLastPatience = 2500, kSettled = 700;
 
 double number(const char* name) {
     QFile file(LaunchShow::file(name));
@@ -154,6 +169,94 @@ BOOL CALLBACK findGame(HWND window, LPARAM data) {
 }
 #endif
 }
+
+// The files the three programs leave for each other, read and written beside the window's thread: a virus scanner or a busy disk can hold
+// one for half a second, and the picture has to go on. On the Mac the list of all windows, which takes up to 30 ms, is asked for here too.
+class LaunchShow::Desk {
+public:
+    struct Signs {
+        qint64 pid = 0;
+        bool stop = false, quit = false, drawn = false;
+        QByteArray at;
+        QString doing;
+        quintptr window = 0;
+        QRect area;
+    };
+
+    Desk() : worker([this]() { work(); }) {}
+    ~Desk() {
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            over = true;
+        }
+        wake.notify_one();
+        worker.join();
+    }
+    Signs signs() {
+        std::lock_guard<std::mutex> lock(mutex);
+        return now;
+    }
+    // Only the last text of a file counts.
+    void write(const QByteArray& name, const QByteArray& text) {
+        std::lock_guard<std::mutex> lock(mutex);
+        texts[name] = text;
+    }
+
+private:
+    static QByteArray read(const char* name) {
+        QFile in(file(name));
+        return in.open(QIODevice::ReadOnly) ? in.readAll() : QByteArray();
+    }
+    void work() {
+        std::unique_lock<std::mutex> lock(mutex);
+        while (true) {
+            const QHash<QByteArray, QByteArray> out = std::exchange(texts, {});
+            const bool last = over;
+            lock.unlock();
+            for (auto text = out.begin(); text != out.end(); ++text)
+                put(text.key().constData(), text.value());
+            if (last)
+                return;
+            Signs next;
+            next.pid = read("pid").trimmed().toLongLong();
+            next.at = read("at");
+            next.doing = QString::fromUtf8(read("doing"));
+            next.stop = has("stop");
+            next.quit = has("quit");
+            next.drawn = has("drawn");
+#ifdef Q_OS_MACOS
+            window = window && GameWindow::exists(window) ? window : next.pid ? GameWindow::find(next.pid) : 0;
+            next.window = window;
+            next.area = window ? GameWindow::area(window) : QRect();
+#endif
+            lock.lock();
+            now = next;
+            wake.wait_for(lock, std::chrono::milliseconds(30), [this]() { return over; });
+        }
+    }
+
+    std::mutex mutex;
+    std::condition_variable wake;
+    bool over = false;
+    Signs now;
+    QHash<QByteArray, QByteArray> texts;
+#ifdef Q_OS_MACOS
+    quintptr window = 0;
+#endif
+    std::thread worker;     // last: it uses the others
+};
+
+// Java loads thousands of classes on every core meanwhile. The picture needs little of one, but at once, or it stands still and Windows
+// counts its window as not responding. The Mac gives a program's first thread that by itself, and Linux does not let anybody ask.
+static void firstInLine(bool on) {
+#ifdef Q_OS_WIN
+    SetThreadPriority(GetCurrentThread(), on ? THREAD_PRIORITY_HIGHEST : THREAD_PRIORITY_NORMAL);
+#else
+    Q_UNUSED(on)
+#endif
+}
+
+LaunchShow::~LaunchShow() { firstInLine(false); }
 
 double LaunchShow::easeOut(double x) { return bezier(.23, 1, .32, 1, x); }
 
@@ -175,6 +278,10 @@ bool LaunchShow::isGame(quintptr window) {
 }
 
 bool LaunchShow::reducedMotion() {
+#ifdef ATW_TESTING
+    if (qEnvironmentVariableIsSet("ATW_TEST_CALM"))
+        return true;
+#endif
 #ifdef Q_OS_WIN
     BOOL on = TRUE;
     return SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &on, 0) && !on;
@@ -195,17 +302,31 @@ bool LaunchShow::has(const char* name) { return QFile::exists(file(name)); }
 
 void LaunchShow::put(const char* name, const QByteArray& text) {
     QDir().mkpath(folder());
-    QSaveFile out(file(name));
-    if (out.open(QIODevice::WriteOnly)) {
-        out.write(text);
-        out.commit();
-    }
+    // Written beside it and moved over it, so nobody reads half of one. Not with QSaveFile: that waits until the disk has it, and beside a build
+    // or a download the menu waited too.
+    const QString to = file(name), from = to + QStringLiteral(".new");
+    QFile out(from);
+    if (!out.open(QIODevice::WriteOnly) || out.write(text) != text.size())
+        return;
+    out.close();
+#ifdef Q_OS_WIN
+    MoveFileExW(LPCWSTR(from.utf16()), LPCWSTR(to.utf16()), MOVEFILE_REPLACE_EXISTING);
+#else
+    ::rename(QFile::encodeName(from).constData(), QFile::encodeName(to).constData());
+#endif
 }
 
 void LaunchShow::clear() {
     for (const char* name : kFiles)
         QFile::remove(file(name));
 }
+
+// The file that says how long this version took last time.
+static QByteArray secondsFile(const QString& gameVersion) {
+    return gameVersion == QLatin1String(GameVersions::kClassic) ? QByteArray("seconds") : "seconds-" + gameVersion.toLatin1();
+}
+
+bool LaunchShow::neverStarted(const QString& gameVersion) { return !has(secondsFile(gameVersion)); }
 
 QRect LaunchShow::gameArea(const Config& config) {
     QScreen* screen = QGuiApplication::primaryScreen();
@@ -229,6 +350,17 @@ QRect LaunchShow::gameArea(const Config& config) {
     QRect area(QPoint(), (QSizeF(OfflineLauncher::gameWindowSize(config)) / screen->devicePixelRatio()).toSize());
 #endif
     area.moveCenter(whole.center());
+#ifdef Q_OS_WIN
+    // LWJGL 2 puts the corner of the window's frame where the picture's would be, so the picture lies that much lower. The newer ones center the picture.
+    if (config.gameVersion == QLatin1String(GameVersions::kClassic)) {
+        using ForDpi = BOOL(WINAPI*)(LPRECT, DWORD, BOOL, DWORD, UINT);
+        const auto forDpi = reinterpret_cast<ForDpi>(reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"user32.dll"), "AdjustWindowRectExForDpi")));
+        const qreal dpr = screen->devicePixelRatio();
+        RECT frame{0, 0, 0, 0};
+        if (forDpi && forDpi(&frame, WS_OVERLAPPEDWINDOW, FALSE, 0, UINT(qRound(96 * dpr))))
+            area.translate((QPointF(-frame.left, -frame.top) / dpr).toPoint());
+    }
+#endif
     return area;
 }
 
@@ -240,7 +372,7 @@ LaunchShow::Origin LaunchShow::iconAtPointer() {
 
 LaunchShow::LaunchShow(const QRect& wanted, const Origin& start, const QString& gameVersion, QWidget* parent)
     : QWidget(parent), origin(start), gameVersion(gameVersion),
-      seconds(gameVersion == QLatin1String(GameVersions::kClassic) ? QByteArray("seconds") : "seconds-" + gameVersion.toLatin1()) {
+      seconds(secondsFile(gameVersion)) {
 #ifdef Q_OS_LINUX
     layered = QGuiApplication::platformName().startsWith(QLatin1String("wayland"));
     // Under X11 no window manager may put it in a tile or under a panel.
@@ -275,24 +407,49 @@ LaunchShow::LaunchShow(const QRect& wanted, const Origin& start, const QString& 
     icon = origin.button.isEmpty();
     calm = reducedMotion();
     s = std::max(.35f, std::min(game.width() / 1440.f, game.height() / 810.f));
-    message = QStringLiteral("Starting Minecraft");
+    say(QStringLiteral("Starting Minecraft"));
     usual = clamp(number(seconds), 6, 60);
-    longStart = !has(seconds) && gameVersion != QLatin1String(GameVersions::kClassic);
+    // A version that was prepared after its download starts as fast the first time.
+    longStart = !has(seconds) && gameVersion != QLatin1String(GameVersions::kClassic) && Preparation::wanted(GameVersions::find(gameVersion));
     if (!has(seconds))
         usual = longStart ? 150 : 20;
 
+    whole = std::max(usual + 1.5, number("whole-" + gameVersion.toLatin1()));
+    if (!has("whole-" + gameVersion.toLatin1()))
+        whole = usual * 1.35;
+    if (!calm && !layered)
+        route = FilmPlan::of(gameVersion);
+
     const QSize size = game.size();
     const float titleWidth = 400 * s, scale = s;
+    const QString begin_ = route.valid() ? route.cover() : QString();
     AtwTheme::accent();
-    pending = std::async(std::launch::async, [gameVersion, size, titleWidth, scale]() { return paintArt(gameVersion, size, titleWidth, scale); });
+    pending = std::async(std::launch::async, [gameVersion, begin_, size, titleWidth, scale]() { return paintArt(gameVersion, begin_, size, titleWidth, scale); });
     plan();
 #ifdef Q_OS_WIN
     // Qt would add the program's own name to the title.
     SetWindowTextW(HWND(winId()), L"ATW Client");
 #endif
+    desk = std::make_unique<Desk>();
     timer = new QTimer(this);
     timer->setTimerType(Qt::PreciseTimer);
     connect(timer, &QTimer::timeout, this, &LaunchShow::step);
+}
+
+LaunchShow::Inks LaunchShow::ink(bool accented, double down) {
+    if (!accented)
+        return {shade(down, QColor(0xFF, 0xFF, 0xFF), QColor(0xF1, 0xF4, 0xFA), QColor(0xC6, 0xCE, 0xDD)), kWhiteEdge, Qt::white};
+    const AtwTheme::AccentPreset& a = AtwTheme::accent();
+    const QColor top(a.top), middle(a.middle);
+    return {shade(down, AtwTheme::mix(top, Qt::white, .17), AtwTheme::mix(top, middle, .45), middle), QColor(a.bottom),
+            AtwTheme::mix(top, Qt::white, .6)};
+}
+
+float LaunchShow::across(const char* text, float cell, float gap, float word) {
+    float x = 0;
+    for (const char* c = text; *c; ++c)
+        x += *c == ' ' ? word - gap : qstrlen(letter(*c)[0]) * cell + gap;
+    return x - gap;
 }
 
 QVector<LaunchShow::Block> LaunchShow::lay(const char* text, float x, float y, float cell, float gap, float word) {
@@ -324,7 +481,7 @@ QVector<LaunchShow::Block> LaunchShow::title(float centerX, float top, float wid
     return lay("ATW CLIENT", std::round(centerX - markWidth(cell) / 2.f), std::round(top), cell, markGap(cell), markWord(cell));
 }
 
-LaunchShow::Art LaunchShow::paintArt(const QString& gameVersion, QSize size, float titleWidth, float s) {
+LaunchShow::Art LaunchShow::paintArt(const QString& gameVersion, const QString& start, QSize size, float titleWidth, float s) {
     auto cover = [size](const QString& path) {
         QImage image = QImage(path).convertToFormat(QImage::Format_RGB32);
         if (image.isNull()) {
@@ -339,10 +496,16 @@ LaunchShow::Art LaunchShow::paintArt(const QString& gameVersion, QSize size, flo
     };
     Art art;
     art.home = cover(Scenes::file(gameVersion, Scenes::Kind::Home));
-    art.loading = cover(Scenes::file(gameVersion, Scenes::Kind::Loading));
+    art.loading = cover(start.isEmpty() ? Scenes::file(gameVersion, Scenes::Kind::Loading) : start);
 
-    // The finished title with its soft shadow, as Wordmark.java bakes it.
-    const int margin = int(std::ceil(30 * s)), cell = markCell(titleWidth), width = markWidth(cell);
+    art.title = wordmark(titleWidth, s, art.margin);
+    return art;
+}
+
+// As Wordmark.java bakes it.
+QImage LaunchShow::wordmark(float titleWidth, float s, int& margin) {
+    margin = int(std::ceil(30 * s));
+    const int cell = markCell(titleWidth), width = markWidth(cell);
     const int depth = qRound(cell * 2.25f), line = std::max(1, qRound(cell / 2.f)), tall = kRows * cell;
     const QVector<Block> blocks = title(margin + width / 2.f, margin, titleWidth);
     const QSize box(width + 2 * margin, tall + depth + 2 * margin);
@@ -356,9 +519,9 @@ LaunchShow::Art LaunchShow::paintArt(const QString& gameVersion, QSize size, flo
     }
     // Three box passes stand in for the game's Gaussian with a deviation of 9 design pixels.
     shadow = AtwTheme::blurred(shadow, std::max(1, qRound(9 * s)));
-    art.title = QImage(box, QImage::Format_ARGB32_Premultiplied);
-    art.title.fill(Qt::transparent);
-    QPainter painter(&art.title);
+    QImage picture(box, QImage::Format_ARGB32_Premultiplied);
+    picture.fill(Qt::transparent);
+    QPainter painter(&picture);
     painter.setOpacity(.6);
     painter.drawImage(0, qRound(5 * s), shadow);
     painter.setOpacity(1);
@@ -373,8 +536,8 @@ LaunchShow::Art LaunchShow::paintArt(const QString& gameVersion, QSize size, flo
         if (b.top)
             painter.fillRect(face.x(), face.y(), cell, line, ink(b.ink == 'a', 0).lit);
     }
-    art.margin = margin;
-    return art;
+    painter.end();
+    return picture;
 }
 
 // Which square of the start becomes which square of the title. Letters both share keep
@@ -428,6 +591,7 @@ void LaunchShow::plan() {
 }
 
 void LaunchShow::open() {
+    firstInLine(true);
     clock.start();
     lastWatch.start();
     shape = snapped(from);
@@ -435,13 +599,49 @@ void LaunchShow::open() {
     // Layered from the start: switching it on for the fade could flash.
     if (!layered)
         setWindowOpacity(254 / 255.);
+    appear();
+    raise();
+    activateWindow();
+    timer->start(4);
+}
+
+void LaunchShow::appear() {
+#ifdef Q_OS_MACOS
+    // Before it is shown: macOS lets a window grow into its place otherwise. And after, because Qt may set a level of its own.
+    MacDesktop::coverEverything(this);
+#endif
     layered ? showFullScreen() : show();
 #ifdef Q_OS_MACOS
     MacDesktop::coverEverything(this);
 #endif
-    raise();
-    activateWindow();
-    timer->start(4);
+}
+
+// What happens now, in a few words.
+void LaunchShow::say(const QString& words) {
+    if (words == task)
+        return;
+    task = message = words;
+    stepSince.start();
+    shownProgress = -1;
+}
+
+// The same step for long: say that it still goes on, so that nobody takes it for frozen.
+void LaunchShow::patience() {
+    // The last step has no numbers of its own any more.
+    const bool last = task == QLatin1String("Almost there");
+    if (stepSince.elapsed() < (last ? kLastPatience : kPatience) || (!last && taken && lastTold.isValid() && lastTold.elapsed() < kPatience / 2))
+        return;
+    QString words = task;
+    if (task.contains(QLatin1String("first start")))
+        words = QStringLiteral("First start, this takes a few minutes");
+    else if (last)
+        words = QStringLiteral("Opening the menu");
+    else if (task.section(QLatin1Char(' '), 0, 0).endsWith(QLatin1String("ing")))
+        words = QStringLiteral("Still ") + task.left(1).toLower() + task.mid(1);
+    if (words != message) {
+        message = words;
+        shownProgress = -1;
+    }
 }
 
 // Only the picture is there, not the rest of the window.
@@ -453,14 +653,18 @@ void LaunchShow::cut() {
 void LaunchShow::leave() {
     if (leaving.isValid())
         return;
+    if (flying && !landed)
+        land();
     leaving.start();
     UiSounds::endLoading();
+    note("sound");
 #ifdef Q_OS_WIN
     // Let the game have the keyboard as soon as it can be seen.
     DWORD owner = 0;
     GetWindowThreadProcessId(GetForegroundWindow(), &owner);
     if (gameWindow && owner == GetCurrentProcessId())
         SetForegroundWindow(HWND(gameWindow));
+    note("foreground");
 #else
     const qint64 front = GameWindow::activePid();
     if (gameWindow && (front == 0 || front == QCoreApplication::applicationPid()))
@@ -484,14 +688,36 @@ QRectF LaunchShow::opening(double t) const {
     return mixed(from, QRectF(game), k);
 }
 
+void LaunchShow::note(const char* what) {
+    const double took = sinceNote.isValid() ? sinceNote.nsecsElapsed() / 1e6 : 0;
+    sinceNote.start();
+    if (took > stood) {
+        stood = took;
+        stoodIn = what;
+        stoodAt = clock.elapsed() / 1000.;
+    }
+}
+
 void LaunchShow::step() {
+    note("between steps");
     const double t = clock.elapsed();
     if (leaving.isValid()) {
         const double k = leaving.elapsed() / double(fadeMs);
         if (k >= 1) {
             timer->stop();
             hide();
+            note("hide");
             put("gone");
+            note("put gone");
+            if (arrived) {      // for the next start's guess; nobody waits for it now
+                desk->write(seconds, QByteArray::number(startSeconds, 'f', 1));
+                desk->write("whole-" + gameVersion.toLatin1(), QByteArray::number(wholeSeconds, 'f', 1));
+            }
+            if (tried) {
+                desk->write("film", film.report().toUtf8() + QStringLiteral("; menu drawn at %1 s, seen from %2 s; held up for %3 ms at most, by %4, until %5 s")
+                    .arg(wholeSeconds, 0, 'f', 2).arg((clock.elapsed() - leaving.elapsed()) / 1000., 0, 'f', 2).arg(qRound(stood)).arg(QLatin1String(stoodIn)).arg(stoodAt, 0, 'f', 2).toUtf8());
+                film.close();
+            }
             emit finished();
             deleteLater();
             return;
@@ -502,6 +728,7 @@ void LaunchShow::step() {
         } else {
             setWindowOpacity((1 - k) * 254 / 255.);
         }
+        note("opacity");
     }
     const QRect next = snapped(opening(t));
     const bool moved = next != shape;
@@ -512,6 +739,7 @@ void LaunchShow::step() {
     if (lastWatch.elapsed() >= (gameWindow ? 30 : 60)) {
         lastWatch.restart();
         watch();
+        note("watch");
     }
     if (!announced && t > 320) {
         announced = true;
@@ -522,10 +750,15 @@ void LaunchShow::step() {
     lastStep.start();
     if (taken) {
         // Once the game counts, move smoothly towards its number.
-        progress += (told - progress) * (1 - std::exp(-passed / (ready ? 70. : 140.)));
-        if (ready && progress > .996 && !leaving.isValid()) {
+        // A step without news still creeps on a little. The game counted from what our bar was when it asked, so its number can be behind ours.
+        const double quiet = lastTold.isValid() ? lastTold.elapsed() - 1500. : 0;
+        const double wanted = ready ? 1 : std::max(told, quiet > 0 ? std::min(.985, told + .02 * (1 - std::exp(-quiet / 6000))) : 0);
+        progress += std::max(0., wanted - progress) * (1 - std::exp(-passed / (ready ? 70. : 140.)));
+        if (ready && progress > .996 && !leaving.isValid() && (!flying || film.arrived() || clock.elapsed() / 1000. - wholeSeconds > 1)) {     // the player never waits for the film
             progress = 1;
-            put(seconds, QByteArray::number(startSeconds, 'f', 1));
+            arrived = true;
+            if (flies())
+                world = art.home;
             update();
             leave();
             return;
@@ -536,29 +769,115 @@ void LaunchShow::step() {
         progress = std::max(progress, .8 * (x < .85 ? clamp(x) : .85 + .15 * (1 - std::exp((.85 - x) / .15))));
         if (progress - written > .002) {
             written = progress;
-            put("progress", QByteArray::number(progress, 'f', 4));
+            desk->write("progress", QByteArray::number(progress, 'f', 4));
         }
     }
-    sing();
-    if (t < 1700) {
+    if (flies()) {
+        fly(t);
+        note("fly");
+    } else {
+        if (tried && !landed) {     // today's squares instead, also when it ends in the middle
+            landed = true;
+            flying = false;
+            desk->write("film", film.report().toUtf8());
+            film.close();
+            update();
+        }
+        sing();
+    }
+    if (t < 1700 && !flying) {
         update();
         return;
     }
     if (timer->interval() < 16)
         timer->start(16);
+    if (flying)
+        return;
     if (progress - shownProgress < .0005 && !moved)
         return;
     QRegion dirty;
     for (const Tile& tile : tiles)
-        if (!tile.done && progress > tile.start)
+        if (!flies() && !tile.done && progress > tile.start)
             dirty += tile.rect.translated(game.topLeft());
-    const float left = game.x() + game.width() / 2.f - 292 * s, up = game.y() + game.height() / 2.f + (428 - 405) * s;
-    dirty += QRectF(left, up, 584 * s, 80 * s).toAlignedRect();
+    const float left = game.x() + game.width() / 2.f - 292 * s, up = game.y() + game.height() / 2.f + (412 - 405) * s;
+    dirty += QRectF(left, up, 584 * s, 96 * s).toAlignedRect();
     shownProgress = progress;
     QRegion logical;
     for (const QRect& r : dirty)
         logical += QRectF(r.x() / dpr, r.y() / dpr, r.width() / dpr, r.height() / dpr).toAlignedRect();
     update(logical);
+}
+
+// ---- The flight ----
+
+// How many seconds the game still needs, from how long it took last time and what it tells now.
+double LaunchShow::remaining(double t) const {
+    const double after = std::max(1., whole - usual);       // its own loading, once it tells how far it is
+    if (ready)
+        return 0;
+    if (!taken)
+        return std::max(after, whole - t / 1000);
+    return std::max(.4, after * (1 - told) / std::max(.05, 1 - takenAt));
+}
+
+void LaunchShow::fly(double t) {
+    if (!tried && !art.home.isNull()) {
+        tried = true;
+        film.open(route, quintptr(winId()), game, art.home);
+        return;
+    }
+    // Once the letters have landed the picture that filled the window begins to move.
+    if (!flying && t > 1330 && film.ready() && !leaving.isValid()) {
+        lay(true);
+        film.show();
+        flying = true;
+    }
+    if (!flying)
+        return;
+    if (!lastGuess.isValid() || lastGuess.elapsed() > 200) {
+        lastGuess.start();
+        film.expect(remaining(t), taken);
+    }
+    if (ready)
+        film.hurry();
+    lay(false);
+}
+
+// Title and version do not change, so only the bar and its words are drawn again.
+void LaunchShow::lay(bool all) {
+    if (!all && (std::abs(progress - shownProgress) < .0004 || (lastLay.isValid() && lastLay.elapsed() < 30)))
+        return;
+    lastLay.start();
+    shownProgress = progress;
+    const double t = 1e6;
+    const float middle = game.x() + game.width() / 2.f, up = game.y() + game.height() / 2.f - 405 * s;
+    auto part = [&](int layer, const QRectF& where, const std::function<void(QPainter&)>& paint) {
+        const QRect area = where.toAlignedRect().intersected(game);
+        QImage image(area.size(), QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::transparent);
+        QPainter painter(&image);
+        painter.translate(-area.topLeft());
+        paint(painter);
+        painter.end();
+        film.overlay(layer, image, area.topLeft() - game.topLeft());
+    };
+    part(0, QRectF(middle - 296 * s, up + 412 * s, 592 * s, 92 * s), [&](QPainter& painter) { paintLoading(painter, t); paintBar(painter, t); });
+    if (!all)
+        return;
+    part(1, QRectF(middle - 250 * s, up + 270 * s, 500 * s, 150 * s), [&](QPainter& painter) { paintTitle(painter, 1); });
+    part(2, QRectF(game.x() + 20 * s, game.y() + game.height() - 70 * s, 360 * s, 44 * s), [&](QPainter& painter) { paintFooter(painter, t); });
+}
+
+// Back to this window's own picture, the same one after a flight that arrived.
+void LaunchShow::land() {
+    landed = true;
+    if (film.arrived())
+        world = art.home;
+    note("before landing");
+    repaint();
+    note("repaint");
+    film.hide();
+    note("film hide");
 }
 
 // A note for the squares that arrived since the last one, from where they are.
@@ -585,10 +904,11 @@ void LaunchShow::watch() {
         return;
     // The newer versions may need minutes when their mods have changed. If they end, someone says so.
     const bool classic = gameVersion == QLatin1String(GameVersions::kClassic);
-    if (has("stop") || clock.elapsed() > (classic ? 150000 : 600000) || (!classic && has("quit")))
+    const Desk::Signs signs = desk->signs();
+    if (signs.stop || clock.elapsed() > (classic ? 150000 : 600000) || (!classic && signs.quit))
         return leave();
     if (!gameWindow)    // read again: a failed start is repeated once
-        gamePid = qint64(number("pid"));
+        gamePid = signs.pid;
 #ifdef Q_OS_WIN
     if (gameWindow && !IsWindow(HWND(gameWindow)))
         gameWindow = 0;
@@ -596,39 +916,37 @@ void LaunchShow::watch() {
         Search search{DWORD(gamePid), nullptr};
         EnumWindows(findGame, LPARAM(&search));
         gameWindow = quintptr(search.found);
-        if (gameWindow && !taken) {
-            message = QStringLiteral("Loading the game");
-            shownProgress = -1;
-        } else {
+        if (gameWindow && !taken)
+            say(QStringLiteral("Loading the game"));
+        else
             AllowSetForegroundWindow(DWORD(gamePid));
-        }
     }
 #else
+#ifdef Q_OS_MACOS
+    const auto find = [&signs]() { return signs.window; };
+#else
+    const auto find = [this]() { return GameWindow::find(gamePid); };
+#endif
     if (gameWindow && !GameWindow::exists(gameWindow))
         gameWindow = 0;
     if (gamePid && !gameWindow) {
-        gameWindow = GameWindow::find(gamePid);
+        gameWindow = find();
         if (gameWindow) {
             const qint64 front = GameWindow::activePid();
             if (front == 0 || front == QCoreApplication::applicationPid())
                 GameWindow::activate(gameWindow);
-            if (!taken) {
-                message = QStringLiteral("Loading the game");
-                shownProgress = -1;
-            }
+            if (!taken)
+                say(QStringLiteral("Loading the game"));
         }
     }
 #endif
+    note("find window");
     if (!gameWindow && !taken) {
-        QFile doing(file("doing"));
-        QString words = doing.open(QIODevice::ReadOnly) ? QString::fromUtf8(doing.readAll()) : QString();
+        QString words = signs.doing;
         if (words.isEmpty())
             words = longStart ? QStringLiteral("First start, this takes a few minutes")
                 : !classic && clock.elapsed() > 60000 ? QStringLiteral("Still starting, this can take minutes") : QStringLiteral("Starting Minecraft");
-        if (words != message) {
-            message = words;
-            shownProgress = -1;
-        }
+        say(words);
     }
 #ifdef Q_OS_WIN
     if (gameWindow) {
@@ -653,32 +971,42 @@ void LaunchShow::watch() {
     }
 #else
     if (gameWindow && !layered && clock.elapsed() > 1700)
+#ifdef Q_OS_MACOS
+        follow(signs.area);
+#else
         follow(GameWindow::area(gameWindow));
 #endif
+#endif
+    note("place");
     keepOrder();
-    QFile at(file("at"));
-    if (at.open(QIODevice::ReadOnly)) {
-        const QByteArray line = at.readAll();
+    note("order");
+    if (!signs.at.isEmpty()) {
+        const QByteArray line = signs.at;
         const double done = line.left(line.indexOf(' ')).toDouble();
         if (done > 0) {
-            if (!taken)
+            if (!taken) {
                 startSeconds = clock.elapsed() / 1000.;
-            taken = true;
-            told = std::max(told, done);
-            const QString words = QString::fromUtf8(line.mid(line.indexOf(' ') + 1)).trimmed();
-            if (!words.isEmpty() && words != message) {
-                message = words;
-                shownProgress = -1;
+                takenAt = done;
             }
+            taken = true;
+            if (done > told || !lastTold.isValid()) {
+                told = std::max(told, done);
+                lastTold.start();
+            }
+            const QString words = QString::fromUtf8(line.mid(line.indexOf(' ') + 1)).trimmed();
+            if (!words.isEmpty())
+                say(words);
         }
     }
     // The letters land first, however fast the game is.
-    if (!ready && clock.elapsed() > 1700 && has("drawn")) {
+    if (!ready && clock.elapsed() > 1700 && signs.drawn) {
         if (!taken)     // a game that drew no loading screen of its own
             startSeconds = clock.elapsed() / 1000.;
+        wholeSeconds = clock.elapsed() / 1000.;
         ready = taken = true;
         told = 1;
     }
+    patience();
 }
 
 // Linux and the Mac: the window manager decides where the game's window is, and in a tiling one how large. This goes where it is; over one of
@@ -687,10 +1015,16 @@ void LaunchShow::follow(const QRect& inside) {
     if (inside.isEmpty() || game.size() == (QSizeF(QGuiApplication::primaryScreen()->size()) * dpr).toSize())
         return;
     if (inside.size() != game.size()) {
-        if (taken)
+        // Not while it still changes: a window that opens may grow into its place, or be resized by the window manager.
+        if (inside.size() != otherSize || !other.isValid()) {
+            otherSize = inside.size();
+            other.start();
+        }
+        if (taken && other.elapsed() > kSettled)
             leave();
         return;
     }
+    other.invalidate();
     const QPointF mine = QPointF(mapToGlobal(QPoint())) * dpr + game.topLeft();
     if (inside.topLeft() != mine.toPoint())
         move(pos() + ((inside.topLeft() - mine) / dpr).toPoint());
@@ -722,10 +1056,7 @@ void LaunchShow::keepOrder() {
     if (front == 0 || front == gamePid || front == QCoreApplication::applicationPid()) {
         elsewhere.invalidate();
         if (!isVisible()) {
-            show();
-#ifdef Q_OS_MACOS
-            MacDesktop::coverEverything(this);
-#endif
+            appear();
         }
         raise();
         return;
@@ -750,7 +1081,8 @@ void LaunchShow::paintEvent(QPaintEvent* event) {
         painter.setClipRect(shape);
     }
     const double t = clock.isValid() ? clock.elapsed() : 0;
-    if (art.home.isNull() && (t > 100 || pending.wait_for(std::chrono::seconds(0)) == std::future_status::ready)) {
+    // Never waited for: until they are there, the launcher's own picture or the plain ground stands in.
+    if (pending.valid() && pending.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
         art = pending.get();
         world = art.loading;
     }
@@ -774,7 +1106,7 @@ void LaunchShow::paintEvent(QPaintEvent* event) {
 void LaunchShow::paintLauncher(QPainter& painter, double t) {
     if (t > kSceneGone)
         return;
-    const QImage& picture = art.home.isNull() ? origin.scene : art.home;
+    const QImage& picture = art.home.isNull() ? origin.scene : flies() ? art.loading : art.home;
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
     if (icon) {
         painter.fillRect(shape, QColor(0x25, 0x25, 0x26));
@@ -815,7 +1147,7 @@ void LaunchShow::paintWorld(QPainter& painter, double t, const QRegion& dirty) {
     {
         QPainter baked(&world);
         for (Tile& tile : tiles)
-            if (!tile.done && progress >= tile.start + .075f) {
+            if (!flies() && !tile.done && progress >= tile.start + .075f) {
                 baked.drawImage(tile.rect.topLeft(), art.home, tile.rect);
                 tile.done = true;
             }
@@ -833,7 +1165,7 @@ void LaunchShow::paintWorld(QPainter& painter, double t, const QRegion& dirty) {
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
     for (const Tile& tile : tiles) {
         const double a = clamp((progress - tile.start) / .075);
-        if (tile.done || a <= 0)
+        if (flies() || tile.done || a <= 0)
             continue;
         const double e = LaunchShow::easeOut(a), scale = calm ? 1 : mixed(.8, 1, e);
         QRectF place(0, 0, tile.rect.width() * scale, tile.rect.height() * scale);
@@ -854,12 +1186,19 @@ void LaunchShow::paintLoading(QPainter& painter, double t) {
         fill(left, up + 471 * s, 580 * s, 28 * s, QColor(255, 255, 255, 0x20));
         fill(left, up + 469 * s, 580 * s, 28 * s, QColor(0x12, 0x12, 0x16));
         painter.setOpacity(1);
-        const float size = 21 * s;
+        const int size = typeSize();
         const QString percent = QString::number(qRound(progress * 100)) + QLatin1Char('%');
-        words(painter, message, size, left, up + 433.8f * s, track);
-        words(painter, percent, size, left + 580 * s - wordsWidth(percent, size), up + 433.8f * s, track);
+        const float top = std::round(up + 449.5f * s) - size * .75f, end = left + 580 * s - wordsWidth(percent, size);
+        words(painter, message, size, left, top, 3 * s, Qt::white, track);
+        if (end >= left + wordsWidth(message, size) + size)
+            words(painter, percent, size, end, top, 3 * s, Qt::white, track);
     }
-    words(painter, QStringLiteral("Minecraft ") + gameVersion, 20 * s, game.x() + 32 * s, game.y() + game.height() - 57.5f * s, float(out(t, 800, 260)));
+    paintFooter(painter, t);
+}
+
+void LaunchShow::paintFooter(QPainter& painter, double t) {
+    const float k = kMenuSize * s;
+    words(painter, QStringLiteral("Minecraft ") + gameVersion, typeSize(), game.x() + 32 * k, game.y() + game.height() - 53 * k, 3 * k, QColor(0xE8, 0xE9, 0xEE), float(out(t, 800, 260)));
 }
 
 // One blue object throughout: the button (or icon), then the bar.
@@ -908,10 +1247,21 @@ void LaunchShow::paintBlocks(QPainter& painter, double t) {
         });
     }
     if (landed > 0 && !art.title.isNull()) {
-        painter.setOpacity(landed);
-        painter.drawImage(QPointF(std::round(middle - markWidth(markCell(400 * s)) / 2.f) - art.margin, std::round(up + 307 * s) - art.margin), art.title);
-        painter.setOpacity(1);
+        paintTitle(painter, landed);
     }
+}
+
+void LaunchShow::paintTitle(QPainter& painter, double opacity) {
+    const float middle = game.x() + game.width() / 2.f, up = game.y() + game.height() / 2.f - 405 * s;
+    painter.setOpacity(opacity);
+    painter.drawImage(QPointF(std::round(middle - markWidth(markCell(400 * s)) / 2.f) - art.margin, std::round(up + 307 * s) - art.margin), art.title);
+    painter.setOpacity(1);
+}
+
+// What the button has become once the letters have left it.
+void LaunchShow::paintBar(QPainter& painter, double) {
+    const float middle = game.x() + game.width() / 2.f, up = game.y() + game.height() / 2.f - 405 * s;
+    raised(painter, QRectF(middle - 285 * s, up + 474 * s, std::max(16. * s, 570. * s * progress), 15 * s), 3 * s, 5 * s, 2 * s, .26f, 1);
 }
 
 // Every square of the title somewhere between the start artwork (0) and its place (1).
@@ -948,40 +1298,51 @@ void LaunchShow::paintFlying(QPainter& painter, const QRectF& base, const QRectF
     }
 }
 
-// Type.java's snapping: whole steps of the 8 per em the face is drawn on, when close.
-static float typeSize(float wanted) {
-    const float whole = std::max(1.f, std::round(wanted / 8)) * 8;
-    return std::abs(whole - wanted) / wanted <= .035f ? whole : std::round(wanted * 4) / 4;
+// The game's letters (Type.java): only sizes whose stems are whole pixels, every corner and every letter on one. Its sizes for the main menu's
+// small words, which are the loading screen's too.
+int LaunchShow::typeSize() const {
+    const float wanted = 21 * s * kMenuSize;
+    const int up = std::max(2, int(std::ceil(wanted / 8 - .01f))) * 8;
+    const int size = up <= 16 || up <= wanted * 1.12f || up - 8 < wanted * .85f ? up : up - 8;
+    return size > 25 * s * kMenuSize && size > 16 ? size - 8 : size;
 }
 
-// Outlines from a large size, because the font engine rounds small ones to whole pixels.
-static QPainterPath outline(const QString& text) {
+static int advance(QChar letter, int size) { return qRound(size * QFontMetricsF(AtwTheme::font(1024)).horizontalAdvance(letter) / 1024); }
+
+static QPainterPath lettered(const QString& text, int size) {
     QPainterPath path;
     path.setFillRule(Qt::WindingFill);
-    path.addText(0, 0, AtwTheme::font(800), text);
+    int left = 0;
+    for (const QChar letter : text) {
+        QPainterPath one;
+        one.addText(0, 0, AtwTheme::font(1024), letter);
+        for (QPolygonF shape : one.toSubpathPolygons()) {
+            for (QPointF& at : shape)
+                at = {left + std::floor(at.x() * size / 1024 + .501), std::floor(at.y() * size / 1024 + .501)};
+            path.addPolygon(shape);
+        }
+        left += advance(letter, size);
+    }
     return path;
 }
 
-float LaunchShow::wordsWidth(const QString& text, float size) const {
-    return float(QFontMetricsF(AtwTheme::font(800)).horizontalAdvance(text) * typeSize(size) / 800);
+int LaunchShow::wordsWidth(const QString& text, int size) const {
+    int width = 0;
+    for (const QChar letter : text)
+        width += advance(letter, size);
+    return width;
 }
 
-void LaunchShow::words(QPainter& painter, const QString& text, float wanted, float x, float y, float opacity) const {
+void LaunchShow::words(QPainter& painter, const QString& text, int size, float x, float y, float drop, const QColor& color, float opacity) const {
     if (opacity <= 0)
         return;
-    const float size = typeSize(wanted);
-    const QPainterPath path = outline(text);
+    const QPainterPath path = lettered(text, size);
     painter.save();
-    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setRenderHint(QPainter::Antialiasing, false);
     painter.setOpacity(opacity);
-    painter.translate(std::round(x), std::round(y) + std::round(size * .75f));
-    for (int pass = 0; pass < 2; ++pass) {
-        painter.save();
-        painter.translate(0, pass ? 0 : std::max(1.f, std::round(3 * s)));
-        painter.scale(size / 800, size / 800);
-        painter.fillPath(path, pass ? QColor(Qt::white) : QColor(0x17, 0x17, 0x21, 0xCC));
-        painter.restore();
-    }
+    painter.translate(std::round(x), std::round(y) + size * 3 / 4);
+    painter.fillPath(path.translated(0, std::max(1.f, std::round(drop))), QColor(0x17, 0x17, 0x21, 0xCC));
+    painter.fillPath(path, color);
     painter.restore();
 }
 

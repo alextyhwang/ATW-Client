@@ -39,7 +39,7 @@ final class Surface {
     /** Whether the last face drawn was an accent one; its label follows. */
     private static boolean accented;
 
-    private static final class Fade { float value; long last = System.nanoTime(); }
+    private static final class Fade { float value; long last = System.nanoTime(); boolean fresh = true; }
 
     private Surface() {}
 
@@ -50,6 +50,9 @@ final class Surface {
         fade.last = now;
         return fade.value = Math.max(0f, Math.min(1f, fade.value + (hovered ? step : -step)));
     }
+
+    /** The next one starts from the beginning. */
+    static void forget(Object button) { FADES.remove(button); }
 
     private static final Map<Object, Fade> SLIDES = new WeakHashMap<>();
 
@@ -63,6 +66,25 @@ final class Surface {
         else slide.value += (target - slide.value) * (1 - (float) Math.exp(-(now - slide.last) / 45_000_000.0));
         slide.last = now;
         if (Math.abs(target - slide.value) < 0.005f) slide.value = target;
+        return slide.value;
+    }
+
+    /**
+     * Where a switch's thumb is: 0 for off, 1 for on. A switch that comes into view, as in a list that scrolls, is where it belongs;
+     * it slides only when it is turned while somebody sees it.
+     */
+    static float flip(Object key, boolean on) {
+        float target = on ? 1 : 0;
+        long now = System.nanoTime();
+        Fade slide = SLIDES.get(key);
+        if (slide == null) SLIDES.put(key, slide = new Fade());
+        if (slide.fresh || now - slide.last > 300_000_000L) slide.value = target;
+        else {
+            float step = (now - slide.last) / 1_000_000f / FADE_MILLIS;
+            slide.value = target > slide.value ? Math.min(target, slide.value + step) : Math.max(target, slide.value - step);
+        }
+        slide.fresh = false;
+        slide.last = now;
         return slide.value;
     }
 
@@ -165,7 +187,10 @@ final class Surface {
         Paint.end();
     }
 
-    /** The recessed track and raised thumb. x, y is the 56 x 23 box. */
+    /**
+     * The recessed track and raised thumb with its two lines, as in the launcher (PixelToggle). x, y is the 56 x 23 box. The thumb is gray
+     * where it is off and takes the accent on its way to the other side.
+     */
     static void toggle(float x, float y, boolean on, float progress, float over) {
         float s = Paint.s, thumb = 30 * s;
         Paint.mark("switch", "", x, y, 56 * s, 23 * s);
@@ -173,8 +198,21 @@ final class Surface {
         Paint.rect(x, y, 56 * s, 23 * s, 0xFF222329);
         Paint.rect(x, y, 56 * s, 3 * s, 0x52121317);
         Paint.end();
-        raised(x + 26 * s * progress, y, thumb, 22 * s, Size.SWITCH, on ? Theme.accent() : null, over, false, true);
+        Theme.Accent accent = Theme.accent();
+        float light = light(over, false), left = x + 26 * s * progress, tall = 22 * s, bend = tall * BEND, face = Math.round(y + tall) - y;
+        int top = lit(TOP, accent.top, progress, light), middle = lit(MIDDLE, accent.middle, progress, light), bottom = lit(BOTTOM, accent.bottom, progress, light), rim = lit(EDGE, accent.edge, progress, light);
+        Paint.begin();
+        Paint.rect(left, y + face, thumb, Math.max(1, Math.round(Size.SWITCH.edge * s)), rim);
+        Paint.gradient(left, y, thumb, bend, top, middle);
+        Paint.gradient(left, y + bend, thumb, tall - bend, middle, bottom);
+        Paint.innerGlow(left, y, thumb, tall, Size.SWITCH.blur * s, Size.SWITCH.spread * s, GLOW);
+        // Whole pixels, so both lines are equally wide.
+        float line = Math.max(1, Math.round(3 * s)), first = Math.round(left + 16.5f * s), from = Math.round(y + 5 * s), high = Math.round(12 * s);
+        for (float at : new float[] {first, first + 2 * line}) Paint.gradient(at, from, line, high, Paint.mix(rim, middle, 0.25f), rim);
+        Paint.end();
     }
+
+    private static int lit(int gray, int accent, float share, float light) { return Paint.brighten(Paint.mix(gray, 0xFF000000 | accent, share), light); }
 
     /** Lunar spaces capitals out as "E D I T   H U D"; returns "EDIT HUD". */
     static String unspaced(String text) {

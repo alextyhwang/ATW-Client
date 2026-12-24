@@ -1,0 +1,8 @@
+{
+    "name": "ATW feel tests",
+    "modId": "atw-feel-drive",
+    "entryPoints": ["com.atw.feeldrive.Drive"],
+    "hooks": [],
+    "namespace": "mcp-named",
+    "compiledFor": "1.8.9"
+}

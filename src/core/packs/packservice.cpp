@@ -69,6 +69,7 @@ private:
                               target.add(pack);
                           if (!book.scanned)
                               tell();
+                          lookAgain();
                       },
                       [this]() {
                           if (book.scanned)
@@ -76,6 +77,7 @@ private:
                           next.clear();
                           book.scanned = true;
                           tell();
+                          lookAgain();
                       });
     }
 
@@ -86,21 +88,20 @@ private:
         for (const PackRow& row : book.rows(QString())) {
             if (row.kind != PackRow::Kind::Pack || row.active || !row.usable || row.key() != key)
                 continue;
-            const bool compatible = PackBook::compatible(row.pack.info);
             if (!row.installedName.isEmpty()) {
-                PackBook::use(book.choice, row.installedName, compatible);
+                book.use(row.pack.info, row.installedName, book.choice);
                 break;
             }
             adding = true;
-            QThreadPool::globalInstance()->start([this, info = row.pack.info, dir = book.gameDir, compatible]() {
+            QThreadPool::globalInstance()->start([this, info = row.pack.info, dir = book.gameDir]() {
                 QString error;
                 const QString name = PackSelection::install(info, dir, &error);
-                QMetaObject::invokeMethod(this, [this, info, dir, name, error, compatible]() {
+                QMetaObject::invokeMethod(this, [this, info, dir, name, error]() {
                     adding = false;
                     problem = error;
                     if (!name.isEmpty() && dir == book.gameDir) {
                         book.addInstalled(info, name);
-                        PackBook::use(book.choice, name, compatible);
+                        book.use(info, name, book.choice);
                     }
                     tell();
                 }, Qt::QueuedConnection);
@@ -110,10 +111,19 @@ private:
         tell();
     }
 
+    void lookAgain() {
+        if (!waiting.isEmpty())
+            look(QString(waiting));
+    }
+
     void look(const QString& path) {
         for (const PackRow& row : book.rows(QString())) {
             if (row.kind != PackRow::Kind::Pack || row.pack.info.path != path)
                 continue;
+            // The scan has not come to it yet. It is asked again once it has.
+            waiting = row.pack.info.identity.isEmpty() && !book.scanned ? path : QString();
+            if (!waiting.isEmpty())
+                return;
             QThreadPool::globalInstance()->start([info = row.pack.info, classic = PackVersion::classic()]() {
                 const PackLook look = PackReader::look(info, classic);
                 const auto list = [](const QVector<QByteArray>& pictures) {
@@ -122,7 +132,8 @@ private:
                         result << QString::fromLatin1(png.toBase64());
                     return result;
                 };
-                const QJsonObject answer{{"is", "look"}, {"path", info.path}, {"png", QString::fromLatin1(look.icon.toBase64())}, {"items", list(look.items)}, {"blocks", list(look.blocks)}};
+                const QJsonObject answer{{"is", "look"}, {"path", info.path}, {"png", QString::fromLatin1(look.icon.toBase64())}, {"items", list(look.items)}, {"blocks", list(look.blocks)},
+                                         {"wide", QString::fromLatin1(look.wide.toBase64())}};
                 // Answers are written on one thread, or two of them could mix.
                 const auto later = [](const QJsonObject& message) { QMetaObject::invokeMethod(QCoreApplication::instance(), [message]() { send(message); }, Qt::QueuedConnection); };
                 later(answer);
@@ -158,7 +169,7 @@ private:
         QJsonArray name;
         for (const PackSpan& span : PackText::spans(row.text))
             name << QJsonObject{{"text", span.text}, {"color", span.color}, {"bold", span.bold}};
-        QJsonObject result{{"kind", "pack"}, {"name", name}, {"version", row.version}, {"note", row.note},
+        QJsonObject result{{"kind", "pack"}, {"name", name}, {"version", row.version}, {"what", row.what}, {"note", row.note},
                            {"description", row.description.left(200)}, {"warn", row.warn},
                            {"usable", row.usable}, {"active", row.active}, {"first", row.first}, {"last", row.last},
                            {"key", row.key()}, {"installed", row.installedName}, {"path", row.pack.info.path}, {"warning", row.warning},
@@ -183,6 +194,7 @@ private:
     PackScanner scanner;
     QSet<QString> sent;
     QString search, problem;
+    QString waiting;            // the pack to look at as soon as the scan finds it
     bool adding = false;
 };
 }

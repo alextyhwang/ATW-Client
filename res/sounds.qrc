@@ -2,14 +2,11 @@
     <qresource prefix="/res/sounds">
         <file alias="hello.ogg">sounds/hello.ogg</file>
         <file alias="click.ogg">sounds/click.ogg</file>
-        <file alias="tab.ogg">sounds/tab.ogg</file>
-        <file alias="on.ogg">sounds/on.ogg</file>
-        <file alias="off.ogg">sounds/off.ogg</file>
-        <file alias="tick.ogg">sounds/tick.ogg</file>
-        <file alias="press.ogg">sounds/press.ogg</file>
+        <file alias="techno.ogg">sounds/techno.ogg</file>
         <file alias="grow.ogg">sounds/grow.ogg</file>
         <file alias="letters.ogg">sounds/letters.ogg</file>
         <file alias="square.ogg">sounds/square.ogg</file>
+        <file alias="ready.ogg">sounds/ready.ogg</file>
         <file alias="loading.ogg">sounds/loading.ogg</file>
         <file alias="close.ogg">sounds/close.ogg</file>
     </qresource>

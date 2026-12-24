@@ -137,8 +137,14 @@ final class Page {
         return text.substring(0, end).trim() + "...";
     }
 
+    private static final java.util.Map<String, String> CUT = new java.util.HashMap<>();
+
     /** Cuts a label that would run into the next control. */
-    static String fit(String text, float size, float room) { return wide(text, size) <= room ? text : cut(text, size, room); }
+    static String fit(String text, float size, float room) {
+        if (wide(text, size) <= room) return text;
+        if (CUT.size() > 600) CUT.clear();
+        return CUT.computeIfAbsent(Paint.s + "|" + size + "|" + room + "|" + text, key -> cut(text, size, room));
+    }
 
     /** From one line of text to the next. Letters that had to be larger than the design's need more than it has. */
     static float leading(float size, float design) { return Math.max(design, Type.of(size) * 1.22f / Paint.s); }

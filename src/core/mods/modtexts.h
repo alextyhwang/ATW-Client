@@ -22,7 +22,7 @@ struct Text {
     QString picture;        // a file that is there, or empty
 };
 
-enum class Group { Atw, Fabric };
+enum class Group { Atw, Fabric, Agents };
 
 // Where the launcher lists a mod: ours, others that give the player something to see or use, and those that only make the game
 // faster or that other mods need. "group" in the file says it.
@@ -33,6 +33,9 @@ QStringList ours(bool classic);
 
 // Our own mods differ between 1.8.9 (classic) and the newer versions.
 Text find(Group group, const QString& id, bool classic);
+
+// The icon that stands for one of the Java agents we ship.
+QString agentIcon(const QString& id);
 
 // The pictures, branding/mods, also for the game (-Datw.mods). Empty when the package has none.
 QString pictures();

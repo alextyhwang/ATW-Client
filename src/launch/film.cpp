@@ -1,0 +1,149 @@
+//
+// Where the film is and how fast it goes. See film.h; drawing it is in film_win.cpp.
+//
+
+#include "film.h"
+
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QRect>
+
+#include <algorithm>
+#include <cmath>
+
+#include "core/look/scenes.h"
+#include "util/fs.h"
+
+namespace {
+constexpr double kSlow = .55, kFast = 1.6;      // still looks like the same calm flight
+constexpr double kDrift = .06;                  // in the ending: it never stands still on the last picture before the game is there
+constexpr double kKeep = .5;                    // seconds of the ending that stay for that moment
+constexpr double kTunnel = 2.;                  // seconds of the ending before the last scene can be seen
+constexpr double kHidden = 4.5;                 // seconds at the end that nobody sees before the game tells how far it is
+constexpr double kHurry = 3.2, kPatience = .55; // once the game is ready: at most this fast, at most this long
+}
+
+FilmPlan FilmPlan::of(const QString& gameVersion) {
+    FilmPlan plan;
+    const QString base = Scenes::base(gameVersion);
+    // The player's own menu picture would not be where the film ends.
+    if (base.isEmpty() || Scenes::file(gameVersion, Scenes::Kind::Home) != base + QStringLiteral(".jpg"))
+        return plan;
+    plan.name = QFileInfo(base + QStringLiteral(".jpg")).completeBaseName();
+    plan.folder = FS::combinePaths(FS::getPackageRoot(), QStringLiteral("branding/film"));
+    QFile file(plan.folder + QLatin1Char('/') + plan.name + QStringLiteral(".json"));
+    if (!file.open(QIODevice::ReadOnly))
+        return FilmPlan();
+    const QJsonObject json = QJsonDocument::fromJson(file.readAll()).object();
+    plan.start = json[QStringLiteral("start")].toDouble();
+    plan.ending = json[QStringLiteral("ending")].toDouble();
+    plan.end = json[QStringLiteral("end")].toDouble();
+    for (const QJsonValue& room : json[QStringLiteral("rooms")].toArray())
+        plan.rooms << room.toDouble();
+    return plan.valid() && !plan.files(0).isEmpty() && QFileInfo::exists(plan.cover()) ? plan : FilmPlan();
+}
+
+QStringList FilmPlan::files(int height) const {
+    QVector<int> sizes;
+    const QDir place(folder);
+    for (const QString& each : place.entryList({name + QStringLiteral("-*.film")}, QDir::Files)) {
+        const int size = each.mid(name.size() + 1).chopped(5).toInt();
+        if (size > 0 && !sizes.contains(size))
+            sizes << size;
+    }
+    std::sort(sizes.begin(), sizes.end());
+    int pick = 0;
+    // A window a little larger than a film does not need the next one.
+    while (pick + 1 < sizes.size() && sizes[pick] < height * .95)
+        ++pick;
+    QStringList files;
+    for (; pick >= 0 && pick < sizes.size(); --pick)
+        files << place.filePath(QStringLiteral("%1-%2.film").arg(name).arg(sizes[pick]));
+    return files;
+}
+
+QString FilmPlan::cover() const { return folder + QLatin1Char('/') + name + QStringLiteral(".jpg"); }
+
+// ---- Pace ----
+
+FilmPace::FilmPace(const FilmPlan& plan) : plan(plan), place(plan.start) {}
+
+double FilmPace::roomEnd() const { return room < 0 ? plan.end : room + 1 < plan.rooms.size() ? plan.rooms[room + 1] : plan.ending; }
+
+double FilmPace::rest(int more) const {
+    double sum = roomEnd() - place;
+    if (room < 0)
+        return sum;
+    for (int i = 1; i <= more; ++i) {
+        const int next = (room + i) % int(plan.rooms.size());
+        sum += (next + 1 < plan.rooms.size() ? plan.rooms[next + 1] : plan.ending) - plan.rooms[next];
+    }
+    return sum + plan.end - plan.ending;
+}
+
+bool FilmPace::tooFar() const { return hurried && rest(0) / kHurry > kPatience; }
+
+void FilmPace::step(double dt) {
+    if (arrived() || dt <= 0)
+        return;
+    left = std::max(0., left - dt);
+    // As many rooms as bring the speed closest to normal.
+    int more = 0;
+    if (room >= 0 && !hurried) {
+        double best = 1e9;
+        for (int n = 0; n < 40; ++n) {
+            const double off = std::abs(std::log(rest(n) / std::max(.5, left)));
+            if (off >= best)
+                break;
+            best = off;
+            more = n;
+        }
+    }
+    const double wanted = rest(more) / std::max(.4, hurried ? std::min(left, .8) : left);
+    double target = std::min(hurried ? kHurry : kFast, std::max(room < 0 ? kDrift : kSlow, wanted));
+    if (hurried)                    // the film slows down there by itself
+        target = std::min(kHurry, std::max(2., rest(0) / .25));
+    else if (room < 0)              // the closer to the end, the less of the way is given away
+        target = std::min(target, std::max(known ? kDrift : kDrift / 4, ((known ? plan.end - kKeep : std::max(plan.ending + kTunnel, plan.end - std::max(kHidden, left))) - place) / (known ? 2.2 : 1.6)));
+    rate += (target - rate) * (1 - std::exp(-dt / (hurried ? .08 : .7)));
+    place += rate * dt;
+    if (room >= 0 && place >= roomEnd()) {
+        const double over = place - roomEnd();
+        if (!more) {
+            // The last room runs into the ending by itself; from the others it is a jump.
+            jumped += room + 1 < plan.rooms.size();
+            room = -1;
+            place = plan.ending + over;
+        } else if (room + 1 < plan.rooms.size()) {
+            ++room;
+        } else {
+            room = 0;
+            ++jumped;
+            place = plan.rooms[0] + over;
+        }
+    }
+    if (room < 0)
+        place = std::min(place, hurried ? plan.end : plan.end - kStill);
+}
+
+#ifndef Q_OS_WIN
+// Linux and the Mac keep the picture in squares for now.
+struct Film::Player {};
+Film::Film() = default;
+Film::~Film() = default;
+bool Film::open(const FilmPlan&, quintptr, const QRect&, const QImage&) { return false; }
+bool Film::ready() const { return false; }
+bool Film::failed() const { return true; }
+void Film::show() {}
+void Film::overlay(int, const QImage&, const QPoint&) {}
+void Film::expect(double, bool) {}
+void Film::hurry() {}
+bool Film::arrived() const { return false; }
+void Film::hide() {}
+void Film::close() {}
+QString Film::report() const { return {}; }
+#endif

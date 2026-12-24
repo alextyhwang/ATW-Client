@@ -60,7 +60,7 @@ public final class Theme {
     }
 
     /** The launcher's Interface Sounds switch. */
-    static boolean sounds() {
+    public static boolean sounds() {
         check();
         return sounds;
     }
@@ -98,7 +98,7 @@ public final class Theme {
         return true;
     }
 
-    static boolean sounds(boolean on) {
+    public static boolean sounds(boolean on) {
         if (!save("sounds", new JsonPrimitive(on))) return false;
         sounds = on;
         return true;

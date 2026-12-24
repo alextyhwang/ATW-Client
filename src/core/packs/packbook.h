@@ -26,6 +26,7 @@ struct PackRow {
     Kind kind = Kind::Pack;
     QString text;               // header or hint; otherwise the name with color codes
     QString version;
+    QString what;               // what the pack is for
     QString note;               // where it is, or what is wrong with it
     QString description;
     QString tip;
@@ -67,13 +68,18 @@ public:
     // A pack that was just put into the game's folder.
     void addInstalled(const PackInfo& pack, const QString& name);
 
-    // Changes to the list. The newest pack goes on top; up is 1 or -1.
-    static void use(PackSelection::Choice& choice, const QString& name, bool compatible);
+    // The packs in use that lie on top of others by what they are.
+    QStringList overlays() const;
+
+    // Changes to the list. The newest pack goes on top, but below the overlays that are there; up is 1 or -1.
+    static void use(PackSelection::Choice& choice, const QString& name, bool compatible, const QStringList& overlays = {});
+    void use(const PackInfo& pack, const QString& name, PackSelection::Choice& choice) const;
     static void remove(PackSelection::Choice& choice, const QString& name);
     static void move(PackSelection::Choice& choice, const QString& name, int up);
 
 private:
     PackRow rowFor(const PackCatalog::Entry& entry) const;
+    const PackCatalog::Entry* entryOf(const QString& name) const;
 };
 
 #endif // ATW_PACKBOOK_H

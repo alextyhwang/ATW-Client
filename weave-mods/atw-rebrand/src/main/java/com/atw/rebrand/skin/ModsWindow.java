@@ -49,8 +49,8 @@ public final class ModsWindow {
 
     /** True when the window was drawn here. */
     public static boolean draw(Object shown, Object matrix) {
-        if (LunarButtons.failed()) return false;
         try {
+            Safe.test("window");
             float unit = Paint.open();
             try {
                 Page.begin(shown);
@@ -91,10 +91,8 @@ public final class ModsWindow {
             }
             return true;
         } catch (RuntimeException | LinkageError error) {
-            // This window already answers to the skin; Lunar's next one will be entirely its own.
-            // Queued from another thread, or it would run in the middle of this frame.
-            new Thread(() -> Minecraft.getMinecraft().addScheduledTask(() -> Minecraft.getMinecraft().displayGuiScreen(GameActions.inWorld() ? new net.minecraft.client.gui.GuiIngameMenu() : null)), "ATW menu").start();
-            return LunarButtons.fail(error);
+            Safe.ground();
+            return Safe.broken(error);
         }
     }
 
@@ -132,7 +130,6 @@ public final class ModsWindow {
     private interface Reaction { boolean happens(); }
 
     private static boolean guarded(Reaction reaction) {
-        if (LunarButtons.failed()) return false;
         // Clicks are looked up at the scale the window was drawn with.
         Paint.roomy(!(own == SHADERS && ShadersPage.full()));
         try { return reaction.happens(); }
@@ -235,7 +232,6 @@ public final class ModsWindow {
     }
 
     private static boolean typing() {
-        if (LunarButtons.failed()) return false;
         try {
             if (TextBox.typing()) return true;
             Object content = content();
@@ -255,7 +251,7 @@ public final class ModsWindow {
         if (Lunar.is(inner, WRAPPED_MENU)) inner = Lunar.get(inner, WRAPPED_SCREEN);
         if (window == null || inner != Lunar.get(window, WINDOW_PARENT)) return false;
         if (own < 0 && AtwModPage.stop() || TextBox.escape()) return true;
-        if (own == SHADERS && ShadersPage.back() || own == PACKS && PacksPage.back() || settings() && SettingsPage.back()) return true;
+        if (own == SHADERS && ShadersPage.back() || settings() && SettingsPage.back()) return true;
         if (own < 0 && tab() == SETTINGS && !settings()) showSettings();
         else close();
         return true;
@@ -338,7 +334,7 @@ public final class ModsWindow {
 
     /** The wheel goes to the list on screen. */
     public static boolean wheel(int amount) {
-        if (LunarButtons.failed() || amount == 0) return false;
+        if (amount == 0) return false;
         // Every frame asks by itself.
         Turns.event(amount, ModsWindow::turn);
         return true;
@@ -358,7 +354,7 @@ public final class ModsWindow {
     }
 
     /** Typing would otherwise reach the page hidden behind Profiles or one of our own mods. key is Lunar's name for it. */
-    public static boolean ignoresKeys(Object key) { return !LunarButtons.failed() && (!drawn() || guarded(() -> closing(key)) || own == PACKS ? guarded(PacksPage::typed) || true : own == SHADERS ? guarded(() -> ShadersPage.key(org.lwjgl.input.Keyboard.getEventKey())) || true : own == SKIN ? guarded(() -> LookPage.key(org.lwjgl.input.Keyboard.getEventKey())) || true : own >= 0 || guarded(settings() ? SettingsPage::typed : AtwModPage::typed) || guarded(ModsWindow::lunarKey)); }
+    public static boolean ignoresKeys(Object key) { return (!drawn() || guarded(() -> closing(key)) || own == PACKS ? guarded(PacksPage::typed) || true : own == SHADERS ? guarded(() -> ShadersPage.key(org.lwjgl.input.Keyboard.getEventKey())) || true : own == SKIN ? guarded(() -> LookPage.key(org.lwjgl.input.Keyboard.getEventKey())) || true : own >= 0 || guarded(settings() ? SettingsPage::typed : AtwModPage::typed) || guarded(ModsWindow::lunarKey)); }
 
     static void closedByKey() { closedByKey = System.nanoTime(); }
 

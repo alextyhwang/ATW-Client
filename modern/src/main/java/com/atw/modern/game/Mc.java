@@ -489,21 +489,30 @@ public final class Mc {
         //#endif
     }
 
-    /** One of our own sounds, named in assets/atw/sounds.json. */
+    /** Menu clicks use the game sound, including any resource pack override. */
     public static void play(String name) {
         mc().getSoundManager().play(sound(name));
     }
 
     public static net.minecraft.client.resources.sounds.SoundInstance sound(String name) {
+        if ("click".equals(name)) {
+            var click = net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK;
+            //#if MC >= 260400
+            return net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(click);
+            //#else
+            return net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(click, 1);
+            //#endif
+        }
+        float volume = "techno".equals(name) ? 1 : .25f;
         //#if MC >= 11903
         var sound = net.minecraft.sounds.SoundEvent.createVariableRangeEvent(id("atw", name));
         //#else
         var sound = new net.minecraft.sounds.SoundEvent(id("atw", name));
         //#endif
         //#if MC >= 260400
-        return net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(sound));
+        return net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(sound), 1, volume);
         //#else
-        return net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(sound, 1);
+        return net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(sound, 1, volume);
         //#endif
     }
 

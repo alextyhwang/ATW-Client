@@ -261,6 +261,7 @@ secrets.*
 !/weave-mods/raw-input/
 !/weave-mods/no-hit-delay/
 !/weave-mods/atw-safe-walk/
+!/weave-mods/atw-feel/
 !/weave-mods/atw-render-boost/
 !/weave-mods/atw-audio-follow/
 /weave-mods/*/*

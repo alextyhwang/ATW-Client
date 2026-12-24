@@ -1,15 +1,19 @@
 # ATW Client for the Mac
 
-One folder with everything in it, like the packages for Windows and Linux: Minecraft 1.8.9 is inside, the other 31 versions are downloaded when you pick them.
-Nothing has to be installed and no administrator password is asked for.
+One folder with everything in it. Nothing has to be installed and no administrator password is asked for. Minecraft versions that are not here yet are downloaded when you pick them.
 
 It runs on Macs with Apple Silicon (M1 and newer) and macOS 14.4 or newer.
 
 ## Using it
 
+If you installed ATW Client with one line in the Terminal, it is in `Applications/ATW Client` in your home folder. A new version shows up as a button "Update" at the top of its window. The same line
+again also brings the newest version. Both keep everything of yours.
+
+If you have the folder itself:
+
 1. Put the folder where you want to keep it, for example into your home folder. Everything has to stay together in it.
 2. Double-click **ATW Client** in the folder. The ATW window with LAUNCH opens.
-3. Sign in at the top right. 1.8.9 starts right away; another version is downloaded first when you press LAUNCH.
+3. Sign in at the top right. A version that is not here yet is downloaded first when you press LAUNCH.
 
 You can keep ATW Client in the Dock (right-click its icon, Options, Keep in Dock). Do not drag the program alone into Applications: it looks for the rest beside itself.
 

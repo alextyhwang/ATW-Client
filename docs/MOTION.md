@@ -1,0 +1,101 @@
+# Movement and sounds
+
+How things move in the launcher, how LAUNCH turns into the game and the game closes, the scene of an update, and the interface sounds. How things look at rest is in
+[UI_DESIGN.md](UI_DESIGN.md).
+
+## Rules
+
+The setup and the launcher's widgets move with `Motion` (`src/gui/style/motion.*`): one number on its way to another, on one clock that runs only while something moves.
+
+- `kQuick` (120 ms) for an answer to the hand, `kShort` (180) for a change of state, `kPage` (240) for another page, never more than `kLong` (280). Eased, no bouncing.
+- `to()` starts from where the number is now, so a second click turns a movement around. Nothing waits for a movement, and no click is lost to one.
+- With the system's switch for less motion (`Motion::reduced()`) everything is there at once.
+- A frame that comes late makes a movement later and takes nothing out of it, because downloads keep the processor busy.
+- Only pictures move. `Passage` lays one of how an area was and one of how it is over the real thing, which already works; clicks go through. In a frame there is no layout, no
+  `setFixedHeight` and no repaint of the window for something small. What lies on a card lies on a `CardSurface`, which is opaque.
+- At rest nothing is painted.
+- Scenes take `LaunchShow::easeOut`, `cubic-bezier(.23,1,.32,1)`, for things that arrive or leave, and `cubic-bezier(.77,0,.175,1)` for things that move or grow.
+
+### Measuring
+
+`setup_motion` measures the real window without a screen. Build with `-DATW_TESTS=ON`, put Qt's `bin` in `PATH`, set `QT_QPA_PLATFORM=offscreen` and, for a screen at 200 %,
+`QT_SCALE_FACTOR=2`. Run it alone; it is not in ctest because it measures.
+
+    setup_motion-package/setup_motion 1920x1040 12            # all; the slowest hundredth has to stay below 4 ms of processor time
+    ATW_BUSY=8 setup_motion-package/setup_motion 1920x1040 6  # while eight threads work as an install does: are frames late?
+    setup_motion-package/setup_motion 608x785 2 "+page" OUT   # one of them, with what paints how long, and its frames
+
+## Launch animation
+
+`LaunchShow` (`src/launch/launchshow.*`) turns the launcher into the game on Windows, Linux and the Mac. It is an opaque window over the screen: the launcher's rows fade, the window grows,
+the letters of LAUNCH break into squares and become the title, and the button becomes the loading bar. `atw-config` plays it itself. A start from the desktop runs it as
+`atw-launch --show`, because `atw-launch` is busy starting Java.
+
+- Minecraft loads in a small window and fills the screen only when its menu opens, so the animation stays until then. The game (`Show`, `Loading`, `Reveal`) draws the same
+  picture underneath and goes on with it as the main menu.
+- **Title, bar and background squares use the same formulas in C++ and Java. Change both.** `MenuSkinTest` compares the order of the squares, the letters and the wordmark. The words
+  are as large as the main menu's small ones (`Type.loading`).
+- Both sides talk through small files in `data/tmp/launch-show`, listed in `launchshow.h`. How long the last start of a version took is kept there for the bar's pace.
+- The window appears once, at its final place, and always answers: a thread beside it (`Desk`) reads files and the Mac's list of windows, and nothing waits for the pictures.
+- It gives way to a game window of another size only after that size has stayed for 0.7 s. macOS lets every window grow into its place; ours and the game's do not
+  (`MacDesktop::coverEverything`, `openGamesStill`).
+- Full screen is read from Lunar's `optionsLC.txt`, which wins over `options.txt`.
+- A sign-in or password window comes first: `AccountGate::asking` ends the animation, and it plays after the answer.
+- Esc or the end of the game end it, and so do 150 seconds on 1.8.9 and 10 minutes on newer versions, which may prepare their mods for minutes.
+- With less motion, movement becomes fades. `ATW_LAUNCH_SHOW=0` in the environment starts the game without it.
+
+**The line above the bar** says what happens now. `StartWords` has it until the game's window is there, from what Java writes into its log; then `Steps` (newer versions) or Lunar's own list
+(1.8.9). A server that has not answered for 2 s is named, after 8 s it is the internet that is slow. The same step for 7 s gets other words ("Still loading mods"). The bar never goes back, and
+creeps on a little while there is no news.
+
+### The flight
+
+On Windows, a version with a film in `branding/film` has a camera flight through rooms instead of the squares, which comes to rest on the main menu's picture (`src/launch/film.*`).
+
+- The launcher shows the picture where the flight begins (`Scenes::Kind::Cover`), never its end. It fills the window after LAUNCH and begins to move once the letters have landed.
+- `FilmPace` decides the speed and, in the gap after each room, whether the next room or the ending follows. All gaps look the same, so nobody sees the change. It aims at how long the
+  last start took, goes no further into the ending than that says, never into the last 4.5 seconds before the game reports its own progress, and never stands still. Once the menu is drawn
+  it arrives within half a second or fades.
+- Every picture on the screen is blended from the two of the film around it, in whole steps of the monitor's refresh. Showing the nearest one stutters.
+- Each place in the file has a reading thread of its own, and where the film may go on next is always read ahead, so a change of scene never waits for the disk.
+- The films are H.265 with 1440 lines. Windows often has no decoder for it, but nearly every graphics card since about 2015 does: `pack.py` writes down what the card has to know about each
+  picture, and Direct3D 11 hands that over. One picture is compared with its fingerprint before the film is shown. A driver that gets it wrong, or a card slower than 1.5 times the film's
+  pace, gives the squares.
+- No film, no decoder, a player's own menu picture or less motion give the squares too. `data/tmp/launch-show/film` says why.
+- The menu's picture of such a version is the film's last picture. A film has two rooms of 11 seconds and an ending of 9, so a usual start sees each room once.
+- Making one: [research/cinematic-launch/scene](../research/cinematic-launch/scene/README.md). Why a film: [the research](research/cinematic-launch.md).
+
+## Closing
+
+Quit, Alt+F4 and the window's X look the same from every screen: the game's last picture gets 5 percent smaller and fades in 0.3 seconds, with the launcher or the desktop behind it.
+`atw-launch` draws it (`src/launch/closefade.*`) from a photo of the game's window, so nothing in the menus has to match. With less motion it only fades. Without a photo, and on a
+Mac, the game closes plainly.
+
+## Update scene
+
+`src/gui/widgets/updatescene.*` over the whole window, and `updatesign.*`, the button at the top that leads there. What the player sees is in [UPDATES.md](UPDATES.md); this is how.
+
+- Everything is worked out from one clock (`Motion`, in seconds) and the numbers of the work, so `advance()` can play the scene at any pace. `update_scene OUT` saves its stages,
+  `update_scene OUT film` gives raw frames for ffmpeg, `update_scene OUT time` measures the painting. It is a target of [the test build](../README.md#tests), lies in `update_scene-package` and runs
+  with `QT_QPA_PLATFORM=offscreen`. The moments it saves are written in `scripts/tests/setup/update_scene.cpp`: change them with the scene's timing.
+- The squares of the new number leave the ring as fast as the work goes on, and never in less than a second and a half together. The percentage is the share of them that left.
+- Letters and numbers come from `LaunchShow::lay`, colors from `LaunchShow::ink`, so they are those of the launch animation. The numbers have no counterpart in Java.
+- **The old launcher's last picture and the new one's first are the same**, the logo in the middle of the same rectangle. After a change to `paintCard` a launcher of the version before still has to
+  match it, or the logo jumps once.
+- It scales with the window from 0.5 to 1.5 and keeps whole pixels for the squares. Under it nothing of the launcher is painted.
+- With less motion there is no ring, no light and no folding: the number fills up in its place.
+
+## Interface sounds
+
+Buttons have Minecraft's own click, in the game and in the launcher. The launcher makes its tab, switch, slider and LAUNCH sounds from that click too, out of the installed game
+(`gameClick()` and `buttons()` in `src/util/uisounds.cpp`), and takes `click.ogg` until a game is there.
+
+`python scripts/generate_sounds.py` (NumPy, SciPy, ffmpeg with libvorbis) makes the files in `res/sounds` from nothing, without recordings. Alex found
+reused Minecraft sounds not good enough for the launch and asked for calm, made ones. `LEVEL` sets their peaks; leave room, because the launcher adds its voices and limits the sum with `tanh`.
+
+- In the launch, `grow` starts 170 ms after the press. In `letters` nine letters leave 46 ms apart and land 505 ms later. Both follow the times in `launchshow.cpp`.
+- `loading` is a loop of 16 s whose last chord and room run into the first. Listen to the join after encoding.
+- `playSquare` plays one note for squares that arrive, panned to where they are, from the pentatonic scale of D major.
+- The game plays `ready` itself (`Sounds`, `sounds.json`). Its three contacts at 330, 385 and 440 ms belong to Singleplayer, Settings and
+  the name on Multiplayer arriving in the main menu (`Reveal`, `MainMenu`); move them together.
+- Both programs follow the switch Interface Sounds, `sounds` in `config/theme.json`. Off, our menus are silent.

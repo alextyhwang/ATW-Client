@@ -48,8 +48,10 @@ final class Type {
     static float step(float design) { return design < 19.5f ? NOTE : design == BAR ? BAR : design < 23 ? ROW : design < 26 ? TITLE : HEAD; }
 
     /** The real pixels for a size of the design in this window. */
-    static float of(float design) {
-        float step = step(design), size = size((step == ROW ? BAR : step) * Paint.s), most = (step == NOTE ? 18.1f : step == ROW ? 25 : step == BAR ? 23 : step * 1.17f) * Paint.s;
+    static float of(float design) { return of(design, Paint.s); }
+
+    private static float of(float design, float s) {
+        float step = step(design), size = size((step == ROW ? BAR : step) * s), most = (step == NOTE ? 18.1f : step == ROW ? 25 : step == BAR ? 23 : step * 1.17f) * s;
         // Rounded up, words would need more room than the design has for them.
         return size > most && size > LEAST ? size - 8 : size;
     }
@@ -75,16 +77,25 @@ final class Type {
         return size;
     }
 
-    /** The loading screen's sizes, which the launcher draws too (src/launch/launchshow.cpp). */
-    static float loading(float wanted) {
-        float snapped = Math.max(1, Math.round(wanted / 8)) * 8;
-        // Just off the grid, so it is drawn smoothly as the launcher does.
-        return Math.abs(snapped - wanted) / wanted <= 0.035f ? Math.nextUp(snapped) : Math.round(wanted * 4) / 4f;
-    }
+    /** All words of the loading screen are as large as the main menu's small ones. s is the page's scale; the launcher has the same (src/launch/launchshow.cpp). */
+    static float loading(float s) { return of(ROW, s * MainMenu.SIZE); }
 
     private static boolean onGrid(float size) { return size % 8 == 0; }
 
+    /** Measuring takes far longer than drawing, and a page asks for the same words in every frame. */
+    private static final java.util.Map<String, Float> WIDTHS = new java.util.concurrent.ConcurrentHashMap<>();
+
     static float width(String text, float size) {
+        String key = size + "|" + text;
+        Float known = WIDTHS.get(key);
+        if (known != null) return known;
+        if (WIDTHS.size() > 4000) WIDTHS.clear();
+        float width = measured(text, size);
+        WIDTHS.put(key, width);
+        return width;
+    }
+
+    private static float measured(String text, float size) {
         if (!onGrid(size)) return (float) FONT.deriveFont(size).getStringBounds(text, CONTEXT).getWidth();
         int width = 0;
         for (int i = 0; i < text.length(); i++) width += advance(text.charAt(i), size);

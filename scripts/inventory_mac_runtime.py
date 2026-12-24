@@ -3,7 +3,7 @@
 
 No subprocesses, extraction, downloads, account/settings reads or JVM loading.
 CLI JSON goes to stdout; --output exclusively creates one explicitly named file.
-See docs/MAC_RUNTIME_INVENTORY.md for schema, limits and qualification boundaries.
+See docs/archive/MAC_RUNTIME_INVENTORY.md for schema, limits and qualification boundaries.
 """
 
 import argparse

@@ -8,6 +8,8 @@
 #include <QCloseEvent>
 #include <QCoreApplication>
 #include <QCursor>
+#include <QElapsedTimer>
+#include <QImage>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -52,8 +54,11 @@
 #include "widgets/launchbutton.h"
 #include "widgets/passage.h"
 #include "widgets/setupview.h"
+#include "widgets/updatescene.h"
+#include "widgets/updatesign.h"
 #include "widgets/windowframe.h"
 #include "util/fs.h"
+#include "updater/updater.h"
 #include "util/uisounds.h"
 
 #ifdef ATW_CONFIG_ONLY
@@ -69,6 +74,11 @@
 using namespace AtwTheme;
 
 namespace {
+#ifdef ATW_CONFIG_ONLY
+// A virus scanner reads a new program from end to end before it lets it start.
+constexpr int kNewComesWithin = 60000;
+#endif
+
 QScrollArea* wrapPage(QWidget* page) {
     // Pages scroll only when the window is shorter than the Figma frame.
     QScrollArea* scroll = new QScrollArea();
@@ -132,6 +142,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
             coming.clear();
         if (!told->isActive())
             told->start();
+#ifdef ATW_CONFIG_ONLY
+        QTimer::singleShot(0, this, &MainWindow::tellUpdate);
+#endif
         if (id != startsWhenHere || versions->state(id) == VersionStore::State::Loading || versions->state(id) == VersionStore::State::Waiting)
             return;
         // Here now, or cancelled.
@@ -270,7 +283,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
 
     load();
     UiSounds::prepare();
-    UiSounds::play(UiSounds::Cue::Hello);
+    // A launcher that was just updated has a scene with sounds of its own.
+    if (!QCoreApplication::arguments().contains(QStringLiteral("--updated")))
+        UiSounds::play(UiSounds::Cue::Hello);
     UiSounds::attachToApplication();
     connect(static_cast<GamePage*>(pages.first()), &GamePage::accentSaveFailed, this, [this]() {
         showStatus(QStringLiteral("Couldn't save the color. Check that the ATW folder is writable."), true, 10000);
@@ -292,7 +307,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
     auto* preparing = new QTimer(this);
     preparing->setInterval(4000);
     connect(preparing, &QTimer::timeout, this, [this]() {
-        if (handoffPid || launchShow)
+        if (handoffPid || launchShow || updateScene)
             return;
         // The one that starts next first, then the others that are here.
         const GameVersions::Version& next = GameVersions::find(config.gameVersion);
@@ -303,15 +318,12 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
                 return Preparation::begin(other);
     });
     preparing->start();
+    updateSign = new UpdateSign(frame);     // not in the row, which has no room for its light
+    connect(updateSign, &QAbstractButton::clicked, this, &MainWindow::openUpdate);
+    if ((updater = Updater::make(this)))
+        connect(updater, &Updater::changed, this, &MainWindow::tellUpdate);
     if (AccentSetting::saved().isEmpty())
         showSetup();
-#endif
-
-#ifdef INCLUDE_UPDATER
-    connect(&updaterChecker, &UpdateChecker::updateAvailable, this, &MainWindow::updateAvailable);
-    connect(&updaterChecker, &UpdateChecker::noUpdatesAvailable, this, &MainWindow::noUpdatesAvailable);
-
-    updaterChecker.checkForUpdates(false);
 #endif
 }
 
@@ -350,6 +362,13 @@ void MainWindow::resizeEvent(QResizeEvent* event) {
 void MainWindow::positionToast() {
     if (!toast || !frame)
         return;
+#ifdef ATW_CONFIG_ONLY
+    if (updateSign) {
+        const QRect logs(titleBar->logs()->mapTo(frame, QPoint()), titleBar->logs()->size());
+        const QRect face = updateSign->face();
+        updateSign->move(logs.left() - 6 - face.right(), logs.top() + (logs.height() - face.height()) / 2 - face.top());
+    }
+#endif
     const QRect visible = frame->frameRect();
     toast->setMaximumWidth(visible.width() - 2 * Metrics::Margin);
     toast->adjustSize();
@@ -416,7 +435,7 @@ void MainWindow::tellVersion() {
         remark = QStringLiteral("%1 is coming, %2%").arg(coming).arg(other.total > 0 ? int(other.done * 100 / other.total) : 0);
     }
     launchButton->setVersion(id, remark);
-    frame->setScene(Scenes::file(id, Scenes::Kind::Home));
+    frame->setScene(Scenes::file(id, Scenes::Kind::Cover));
     launchButton->setToolTip(loading ? QStringLiteral("Starts by itself when the download is done") : QString());
 }
 
@@ -533,6 +552,7 @@ void MainWindow::leaveSetup() {
         page->load();
     tellVersion();
     launchButton->setFocus(Qt::OtherFocusReason);
+    tellUpdate();
     handover->go(Passage::Way::Sink);
     setupSettled();
 }
@@ -595,6 +615,8 @@ bool MainWindow::startLauncherHandoff(bool offline) {
     stays = false;
     skinPage->rest();
     account->setPlaying(true);
+    if (updater)
+        updater->rest(true);
     if (shows && !showPending)
         playShow(globalFrame());
 #ifdef Q_OS_WIN
@@ -634,6 +656,8 @@ void MainWindow::pollHandoff() {
         return;
     }
     endHandoffTracking();
+    if (updater)
+        updater->rest(false);
     showPending = false;
     if (launchShow) {
         launchShow->leave();
@@ -692,6 +716,125 @@ void MainWindow::playShow(const QRect& frameRect) {
     });
     launchShow->open();
     UiSounds::playOpening(false);
+}
+
+void MainWindow::tellUpdate() {
+    if (!updater)
+        return;
+    const UpdateNews& news = updater->news();
+    // Not beside a download or the first start: those have their own files on the way.
+    const bool offers = news.step == UpdateNews::Step::Ready && !news.tried && !updateScene && coming.isEmpty() && !(setup && screens->currentWidget() == setup);
+    if (offers)
+        positionToast();
+    offers ? updateSign->offer(news.version) : updateSign->take();
+    if (updateScene)
+        updateScene->tell(news, handoffPid != 0);
+}
+
+void MainWindow::openUpdate() {
+    if (updateScene || launchShow)
+        return;
+    apply();
+    config.save();
+    showLogs(false);
+    // The skins' Java has files of the package open.
+    skinPage->rest();
+    const QRect from(updateSign->mapTo(this, updateSign->face().topLeft()), updateSign->face().size());
+    const QPixmap now = grab();
+    updateScene = new UpdateScene(updater->news(), frame->sceneImage(), this);
+    connect(updateScene, &UpdateScene::unfolded, frame, &QWidget::hide);
+    connect(updateScene, &UpdateScene::folded, this, &MainWindow::startNew);
+    connect(updateScene, &UpdateScene::again, this, [this]() { updater->wish(); });
+    connect(updateScene, &UpdateScene::notNow, this, [this]() { closeUpdate(false); });
+    updateScene->open(now, from);
+    updateSign->take();
+    updater->wish();
+}
+
+// The launcher is there again under the scene, which goes away over it.
+void MainWindow::closeUpdate(bool play) {
+    if (!updateScene)
+        return;
+    disconnect(updateScene, nullptr, this, nullptr);
+    if (updater)
+        updater->wish(false);
+    frame->show();
+    connect(updateScene, &UpdateScene::left, this, [this, play]() {
+        updateScene->deleteLater();
+        updateScene = nullptr;
+        launchButton->setFocus(Qt::OtherFocusReason);
+        tellUpdate();
+        if (play)
+            launchOrEndProcess();
+    });
+    updateScene->raise();
+    updateScene->leave(frame->grab());
+}
+
+// The programs are the new ones and only the logo is left of this window. The new launcher draws the same logo at the same place, and says when.
+void MainWindow::startNew() {
+    emit replaced(true);
+    const QRect place = geometry();
+    qint64 pid = 0;
+    const QStringList arguments{QStringLiteral("--updated"), QStringLiteral("%1,%2,%3,%4").arg(place.x()).arg(place.y()).arg(place.width()).arg(place.height())};
+#ifdef Q_OS_WIN
+    AllowSetForegroundWindow(ASFW_ANY);
+#endif
+    if (!QProcess::startDetached(FS::program(QStringLiteral("atw-config")), arguments, FS::getPackageRoot(), &pid))
+        pid = 0;
+#ifdef Q_OS_WIN
+    const HANDLE process = pid ? OpenProcess(SYNCHRONIZE | PROCESS_TERMINATE, FALSE, DWORD(pid)) : nullptr;
+    const auto runs = [process]() { return process && WaitForSingleObject(process, 0) == WAIT_TIMEOUT; };
+    const auto end = [process]() { TerminateProcess(process, 1); WaitForSingleObject(process, 3000); };
+    const auto forget = [process]() { if (process) CloseHandle(process); };
+#else
+    const auto runs = [pid]() { return pid > 0 && (::kill(pid_t(pid), 0) == 0 || errno == EPERM); };
+    const auto end = [pid]() { ::kill(pid_t(pid), SIGKILL); };
+    const auto forget = []() {};
+#endif
+    auto* wait = new QTimer(this);
+    wait->setInterval(30);
+    QElapsedTimer since;
+    since.start();
+    connect(wait, &QTimer::timeout, this, [=]() {
+        const bool here = Updater::hasArrived();
+        if (!here && runs() && since.elapsed() < kNewComesWithin)
+            return;
+        wait->stop();
+        wait->deleteLater();
+        if (here) {
+            forget();
+            hide();
+            // Nothing is saved any more: the settings belong to the new one.
+            return QCoreApplication::exit(0);
+        }
+        if (runs())
+            end();
+        forget();
+        updater->undo();
+        updateScene->unfold();
+        emit replaced(false);
+    });
+    wait->start();
+}
+
+void MainWindow::arrive(const QRect& place) {
+    const UpdateNews news = Updater::justMade();
+    if (news.step != UpdateNews::Step::Done)
+        return show();
+    if (place.isValid())
+        setGeometry(place);
+    updateScene = new UpdateScene(news, QImage(Scenes::file(config.gameVersion, Scenes::Kind::Cover)), this);
+    connect(updateScene, &UpdateScene::notNow, this, [this]() { closeUpdate(false); });
+    connect(updateScene, &UpdateScene::play, this, [this]() { closeUpdate(true); });
+    const QPixmap behind = grab();
+    frame->hide();
+    updateScene->arrive(behind);
+    show();
+    raise();
+    activateWindow();
+    // On the screen, and the program answers: that is as far as the old one has to look after it.
+    QTimer::singleShot(80, this, []() { Updater::arrived(); });
 }
 
 void MainWindow::hideForGame() {
@@ -811,14 +954,3 @@ void MainWindow::errorCallback(const QString &message) {
     }
 }
 
-#ifdef INCLUDE_UPDATER
-
-void MainWindow::updateAvailable(const QString &url) {
-    showStatus(QStringLiteral("Update available: ") + url, false, 15000);
-}
-
-void MainWindow::noUpdatesAvailable() {
-    showStatus(QStringLiteral("No updates available."), false, 3000);
-}
-
-#endif

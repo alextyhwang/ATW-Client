@@ -1,141 +1,74 @@
 # ATW Rebrand
 
-Supplies ATW logos after user resource packs through a single hook on
-`SimpleReloadableResourceManager.reloadResources`. The input pack list is
-copied; one branding layer is appended, replacing only known Lunar logo assets.
-The hook runs during resource reload, with no per-frame cost. The old
-GuiScreen fallback hook is inactive.
+The Weave mod that makes 1.8.9 look like ATW: logos, menus, and the engine behind the Skin page. `modern/build.py` also compiles its pages into the mod of the newer versions, so a change here can
+change them too. How the menus should look and what their code is made of: [GAME_MENUS.md](../../docs/GAME_MENUS.md).
 
-Assets come from `res/lunar-overrides`, copied under the mod's unique
-`atw-branding/` resource prefix at build time. Native packaging also brands the
-early splash and display strings before Weave starts; see
-[branding](../../docs/BRANDING.md).
+Build, test and install with `scripts/build_mods.ps1 -Modules atw-rebrand -Install` (PowerShell 7, Java 17). From Git Bash, redirect the build's input (`</dev/null`), or Gradle can hang.
 
-`ConnectHook` and `connect/` let the player leave "Connecting to the server" at any moment; what was wrong and the rules are in
-[VERSIONS.md](../../docs/VERSIONS.md#connecting-to-a-server). If a place is not found after an update of Lunar, it logs `Cancelling a connection`.
+These make the tests check the hooks on real classes; without them those tests are skipped:
 
-## Menu style
+| Variable | Points at |
+| --- | --- |
+| `ATW_LUNAR_JAR` | the pinned `lunar.jar` |
+| `ATW_NAMED_JAR` | `.gradle/weave/client-mcp-named.jar`, for Minecraft's own classes |
+| `ATW_OPTIFINE_JAR` | an mcp-named game with OptiFine in it, to compare its options with ours |
 
-`LunarMenuHook`, `GuiButtonHook` and `GameScreenHook` draw the
-[client's design](../../docs/CLIENT_IDENTITY_DESIGN.md) over Lunar's and Minecraft's
-menus. Actions, options and saving stay Lunar's.
+## Hooks
 
-- `skin/Paint` works in real pixels; `Paint.x`, `Paint.y` and `Paint.s` turn positions
-  on the 1440 x 810 design page into them. `Surface`, `Type`, `Icon`, `Sprites` and
-  `Wordmark` are the building blocks.
-- `skin/ModsWindow` opens over any screen with `openMods`, `openPacks` or `openSettings(group, heading)`, and its X and
-  Escape lead back exactly one step. `GameActions` has what Minecraft's game menu is for: achievements, statistics,
-  hosting, leaving a world. Minecraft's own screen does the leaving, unseen, because Lunar has a part in it.
-- `skin/HudEditor` opens from the four arrows on the Mods page and from a mod's "Move it" button too, and leads back
-  there. `LunarMenuHook.escape` patches the screen class in Lunar's `legacy` jar, so check that jar too when Lunar changes.
-- `skin/ModsWindow` replaces the drawing and input of Lunar's window. `Page` registers a
-  click area as it draws each control. `ModsPage`, `OptionsPage` and `ProfilesPage`
+The list is in `build.gradle.kts`; a hook that is not in it does nothing. `LunarLogoResourceHook` and `MenuLogoOverlayHook` are old ones, not listed.
+
+- `hook/LunarNames.java` holds the obfuscated names for the pinned `lunar.jar`. Each hook checks a class's structure first. An unfamiliar class is left alone and logged, and if it is one of the
+  menus, the plain `SafeScreen` opens instead ([Lunar's look never shows](../../docs/BRANDING.md#lunars-look-never-shows)).
+- `LunarMenuHook.escape` patches a class in Lunar's `legacy` jar, so check that jar too when Lunar changes.
+- `BrandingResourcesHook` adds our logos after the player's resource packs, once per reload: a pack may replace Lunar's logo textures. It touches no other texture and no pack setting. The files come
+  from `res/lunar-overrides`, under the prefix `atw-branding/`.
+- `ConnectHook` with `connect/` lets the player leave "Connecting to the server" at any moment: [CONNECTING.md](../../docs/CONNECTING.md).
+- `SoundHook` hands every sound to `Sounds.replace`, which changes none today: buttons keep Minecraft's click.
+- `SessionLogRedactionHook` logs `<redacted by ATW>` instead of the access token in Minecraft's "(Session ID is ...)" line. The session is untouched.
+- `ItemEntityLogHook` drops the "Item entity N has no item?!" error of `EntityItem.getEntityItem`, which Hypixel triggered 771 times in half an hour from the render path. The stone it returns is unchanged.
+
+## Drawing over Lunar's menus
+
+`LunarMenuHook`, `GuiButtonHook` and `GameScreenHook` draw our look over Lunar's and Minecraft's menus. Actions, options and saving stay Lunar's.
+
+- `ModsWindow` replaces the drawing and input of Lunar's window and opens over any screen with `openMods`, `openPacks` or `openSettings(group, heading)`. `ModsPage`, `OptionsPage` and `ProfilesPage`
   read Lunar's own lists and press Lunar's own controls.
-- `AtwMod` finds our own mods by the `META-INF/atw-module` file in their jars, and
-  `AtwModPage` shows their settings with the pieces of `OptionsPage`. A mod describes
-  itself; nothing here names one. See [MODULE_SETTINGS.md](../MODULE_SETTINGS.md).
-- A new kind of Lunar option needs nothing: `OptionsPage` lets it draw itself in a
-  row (`Kind.OWN`). `inLunarUnits` gives it a grid that follows the window's size.
-- Other Lunar screens draw through a few shared shape methods and one font class,
-  redirected to `skin/MenuShapes` and `skin/MenuText`. Shapes change only between
-  `menuStarts` and `menuEnds`, so HUD mods keep their look.
-- Any error turns the whole style off for the session and logs `Menu style turned off`;
-  Lunar's own menus then work as before.
-- `hook/LunarNames.java` holds the obfuscated names for the pinned `lunar.jar`.
-  Each hook checks a class's structure first; an unfamiliar class is left alone
-  and logged.
-- `skin/Theme` shares `config/theme.json` with the launcher and rereads it at
-  most twice a second while a menu is drawn. Its presets must match
-  `src/gui/style/accent.cpp`; a test compares them.
-- `MenuShapes.Tone` maps only Lunar's own button colors. Match exact colors, not
-  hues: a player's color settings are drawn with the same method.
-- `Loading`, `Reveal` and `Show` are the game's half of the launch animation; see
-  [UI design](../../docs/UI_DESIGN.md#launch-animation). `Paint.alpha` and `Paint.lift`
-  fade and move everything drawn while they are set.
-- `Sounds` plays the names in `sounds.json`; the files come from `res/sounds`.
-  `SoundHook` swaps `gui.button.press` for ours in `SoundHandler.playSound`.
-- ATW's and Lunar's menus use `res/fonts/Minecraft.ttf`. `Type.size` only returns
-  multiples of eight pixels, which keep every stem one whole width. Text the face
-  cannot show, such as accented letters, stays in the original font. The loading
-  screen uses `Type.loading`, because the launcher draws the same words.
-- Minecraft's own buttons use the resource pack's font at the GUI scale (`GameText`).
-  Their edge, glow and shadow follow the GUI scale too, not the window.
-- `Paint.at(MainMenu.SIZE, ...)` draws the main and game menus a step smaller than the
-  design page. `Paint.full()` is the scale without it, for the loading screen's motion.
-- Text colors are the constants in `Surface`: `TEXT`, `ON_ACCENT`, `LIT`, `QUIET`, `OFF`.
-- `res/mod-icons` comes from `scripts/generate_mod_icons.py`, one icon per Lunar mod id.
+- `AtwMod` finds our own mods by the file `META-INF/atw-module` in their jars, and `AtwModPage` shows their settings. A mod describes itself ([MODULE_SETTINGS.md](../MODULE_SETTINGS.md)); nothing here names one.
+- A new kind of Lunar option needs nothing: `OptionsPage` lets it draw itself in a row (`Kind.OWN`), and `inLunarUnits` gives it a grid that follows the window's size.
+- Lunar's other screens draw through a few shared shape methods and one font class, redirected to `MenuShapes` and `MenuText`. Shapes change only between `menuStarts` and `menuEnds`, so HUD mods keep their look.
+- `MenuShapes.Tone` maps only Lunar's own button colors. Match exact colors, not hues: a player's color settings are drawn with the same method.
+- `GameActions` has what Minecraft's game menu is for. Minecraft's own screen does the leaving of a world, unseen, because Lunar has a part in it.
+- `HudEditor` also opens from the four arrows on the Mods page and from a mod's "Move it", and leads back there.
 
-Set `ATW_LUNAR_JAR` to the pinned `lunar.jar` and `ATW_NAMED_JAR` to
-`.gradle/weave/client-mcp-named.jar` to run the hook tests on the real classes, and `ATW_OPTIFINE_JAR` to an
-mcp-named game with OptiFine in it to compare its options with ours.
-From Git Bash, redirect the build's input (`</dev/null`), or Gradle can hang.
+## The Settings tab of 1.8.9
 
-## Settings tab
+`SettingsPage` draws the groups of the shared `SettingsSide` and the rows of `GameRows`.
 
-`SettingsPage` draws the groups of the shared `SettingsSide` and the rows of `GameRows`, and searches all of them.
-
-- `GameOptions.PARTS` puts every `GameSettings.Options` value in a group, and `LEFT_OUT` names the ones without a row and
-  why. `GameOptionsTest` fails for a value in neither. An option of another OptiFine that nobody placed appears under
-  Video, Other.
-- OptiFine is not on the compile classpath: its options are known by name, and those that are no slider by their field
-  (`FIELDS`). Changes go through `setOptionValue` and `setOptionFloatValue`, so chunks, textures and mipmaps load again as
-  after a click in the original screens. OptiFine only knows "next": for any other value the field is put on the one
-  before it, and then one step does it, with one reload.
-- Sliders in `WAITS` load something again. They show the new value while held and set it when let go. All others work at
-  once. Saving happens when a slider is let go; `setOptionValue` saves by itself.
-- Lunar's options keep their Lunar objects and are drawn by `OptionsPage`. `GameRows.MOVED` sorts some of them by subject;
-  the rest stays under Lunar's headings. Lunar's page passes keys only to one of its groups, so a click sets that group.
+- `GameOptions.PARTS` puts every `GameSettings.Options` value in a group, and `LEFT_OUT` names the ones without a row and why. `GameOptionsTest` fails for a value in neither. An option of another OptiFine
+  that nobody placed appears under Video, Other.
+- OptiFine is not on the compile classpath: its options are known by name, and those that are no slider by their field (`FIELDS`). Changes go through `setOptionValue` and `setOptionFloatValue`, so chunks,
+  textures and mipmaps load again as after a click in the original screens. OptiFine only knows "next": for any other value the field is put on the one before it, and then one step does it, with one reload.
+- Sliders in `WAITS` load something again. They show the new value while held and set it when let go; all others work at once. A slider saves when it is let go, `setOptionValue` by itself.
+- Lunar's options keep their Lunar objects. `GameRows.MOVED` sorts some of them by subject; the rest stays under Lunar's headings. Lunar's page passes keys only to one of its groups, so a click sets that group.
 - A row that cannot be undone asks "Sure?" on its own button.
 
-## Packs page
+## Skin engine
 
-`skin/PacksPage` draws the rows that `atw-launch --packs` sends (`PackLink`; the messages are in
-`src/core/packs/packservice.h`) and loads packs with the calls Minecraft's own screen makes. The
-finder starts with the page and ends about 20 seconds after it was last drawn. Without it a
-button opens Minecraft's screen. `-Datw.launcher=PATH` names another launcher for tests.
+`look/` knows nothing of the game. `ProfileApi` makes the calls, `Look` runs them on one thread and holds the state, `SkinImage` checks files, `Body` is the player's shape. `SkinList` is what there is to
+pick from: the last 24 worn (`RecentSkins`, in `config/skins`), then the included ones. What the page looks like: [SHARED_PAGES.md](../../docs/SHARED_PAGES.md#skin).
 
-## Skin page
+- **The session token goes into one header, to `https://api.minecraftservices.com` only.** Errors carry a kind and a status code, never server text. Redirects are not followed.
+- **A failed change is never repeated by itself**, and a 429 locks the buttons for the time Minecraft asks for: accounts that kept uploading have been suspended.
+- Only `Look.wear` and `Look.wearCape` send a change.
+- `Look.remove` leaves the account alone. `config/skins/removed` remembers an included skin by its name, so it stays away when an update brings another picture, and every skin by its picture, so the one being
+  worn does not come back. Wearing it again puts it back.
+- Capes can be worn or taken off if the account owns them. Minecraft has no upload for them.
+- The included skins are Steve and Alex from Minecraft's own file and those of `scripts/versions/skins.json`, which `skins.py` puts into `branding/skins` of a package. Their pictures are not in the repository.
 
-`look/` knows nothing of the game: `ProfileApi` makes the calls, `Look` runs them on one
-thread and holds the state, `SkinImage` checks files, and `Body` is the player's shape. `SkinList` is what there is to
-pick from: `RecentSkins`, the last 24 worn, in `config/skins`, then `IncludedSkins`. `skin/LookPage` draws the tab, `LookModel` the player, `LookPicker` opens the
-system's file window and `LookInGame` shows a change on our own player.
-
-The launcher's Skin tab uses the same classes through `LookService`, a small Java program that
-reads and writes one JSON object per line:
+The launcher's Skin tab uses the same classes through `LookService`, a small Java program with one JSON object per line:
 
 - In: `open {id, token}`, `again`, `file {path}`, `wear {skin, slim}`, `remove {skin, slim}`, `cape {cape}` (null for none).
-- Out: `model` once (the shape), `picture` once per skin or cape, and `state`
-  whenever something changed: what is worn, the list of skins, capes, the message and whether a change can be sent.
+- Out: `model` once (the shape), `picture` once per skin or cape, and `state` whenever something changed: what is worn, the skins, the capes, the message and whether a change can be sent.
 
-- The included skins are Steve and Alex from Minecraft's own file and those of `scripts/versions/skins.json`, which `skins.py`
-  puts into `branding/skins` of a package. Their pictures are not in the repository.
-- `Look.remove` takes a skin out of the list and leaves the account alone. `config/skins/removed` remembers it: an included
-  skin by its name, so it stays away when an update brings another picture, and every skin by its picture, so the one being worn does not come back.
-  Wearing it again, from a file for example, puts it back.
-- Clicking a skin or cape only previews it. Only `Look.wear` and `Look.wearCape` send a change.
-- The game's session token goes into one header, to `https://api.minecraftservices.com` only.
-  Errors carry a kind and a status code, never server text. Redirects are not followed.
-- A failed change is never repeated by itself, and a 429 locks the buttons for the time Minecraft
-  asks for: accounts that kept uploading have been suspended.
-- Capes can be worn or taken off if the account owns them. Minecraft has no upload for them.
-- `-Datw.look.test=http://127.0.0.1:PORT` uses a server on this computer instead, with a made-up
-  token. `FakeMinecraft` in the tests is that server and can be run by itself: port, a file
-  holding the mode (`ok`, `401`, `429`, `slow`...), and a folder for sample skins.
-
-## Log hygiene
-
-Two load-time hooks each remove one vanilla log statement:
-
-- `SessionLogRedactionHook` logs `<redacted by ATW>` instead of the access
-  token in Minecraft's "(Session ID is ...)" line. The session is untouched.
-- `ItemEntityLogHook` drops `EntityItem.getEntityItem`'s "Item entity N has no
-  item?!" ERROR, which Hypixel triggered 771 times in a 30-minute session from
-  the render path. The stone placeholder it returns is unchanged.
-
-If a pattern is not found (for example, a Lunar change), the hook leaves the
-class alone. Set `ATW_NAMED_JAR` to Weave's mcp-named 1.8.9 cache jar to also
-test both hooks against the real classes.
-
-Build/test/install with
-`scripts/build_mods.ps1 -Modules atw-rebrand -Install` (PowerShell 7, Java 17).
+To try it without Minecraft's servers, run `FakeMinecraft` from the tests: port, a file holding the mode (`ok`, `401`, `429`, `slow`...), and a folder for sample skins. Then start the launcher with
+`ATW_LOOK_TEST=http://127.0.0.1:PORT`, or the game with `-Datw.look.test=http://127.0.0.1:PORT`. Both use a made-up token.

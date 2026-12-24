@@ -126,14 +126,52 @@ SHAPES = {
         public class Words { static String full() { return "1.21.11 (v2.23.43-2651)"; } public static String corner() { return "Version " + full(); } }""",
     "com/moonsworth/lunar/client/Knob": """
         import java.util.function.BooleanSupplier;
-        public class Knob { public String name; public BooleanSupplier shown = () -> true; public Knob(String name) { this.name = name; } public void when(BooleanSupplier shown) { this.shown = shown; } }""",
+        public class Knob extends Part { public Knob(String name) { super(name); } }""",
+    "com/moonsworth/lunar/client/Eye": "public class Eye extends Part { public Eye() { super(\"eye\"); } }",
+    "com/moonsworth/lunar/client/Part": """
+        import java.util.function.BooleanSupplier;
+        public class Part { public String name; public BooleanSupplier shown = () -> true; public Part(String name) { this.name = name; } public void when(BooleanSupplier shown) { this.shown = shown; } }""",
     "com/moonsworth/lunar/client/Editor": """
         public class Editor {
-            private final Knob mods, looks, waves; private final String other = "addModsToRegion"; public final StringBuilder drawn = new StringBuilder();
+            private final Knob mods, looks, waves; private final Eye eye = new Eye(); private final String other = "addModsToRegion"; public final StringBuilder drawn = new StringBuilder();
             public Editor() { this(null); }
             public Editor(String from) { mods = new Knob("mods"); looks = new Knob("btnCosmetics"); waves = new Knob("btnEmotes"); looks.when(() -> from == null); waves.when(() -> from == null); }
             private void logo(StringBuilder to) { to.append("LUNAR").append("CLIENT"); }
-            public String draw() { drawn.setLength(0); for (Knob k : new Knob[] {mods, looks, waves}) if (k.shown.getAsBoolean()) drawn.append(k.name); logo(drawn); return drawn.toString(); }
+            public String draw() { drawn.setLength(0); for (Part k : new Part[] {mods, looks, waves, eye}) if (k.shown.getAsBoolean()) drawn.append(k.name); logo(drawn); return drawn.toString(); }
+        }""",
+    "com/moonsworth/lunar/client/Drag": "public class Drag { public int frame(boolean chosen) { return chosen ? 0x507FFFD4 : 0xFF7FFFD4; } public int red() { return 0x80FF3333; } private String mark; public java.util.List<String> marks() { mark = \"help\"; return java.util.List.of(mark); } }",
+    # Lunar's web pages: a route, what opens it, the screen around it and what looks after it.
+    "com/moonsworth/lunar/client/Route": "public class Route { private final String path; public Route(String path) { this.path = path; } public String getPath() { return path; } }",
+    "com/moonsworth/lunar/client/Browser": """
+        public class Browser { public String at = ""; public void go(Route route, Object state, boolean again) { System.setProperty("t.log", "Routing to %s"); if (state != null || again) at = route.getPath(); } public void home(Route route, Object state) { go(route, state, false); } }""",
+    "com/moonsworth/lunar/client/Opener": """
+        public class Opener { public final String zone = "GameUI Render"; public Object screen; public void bridge$displayScreen(Object screen) { this.screen = screen; } public void open(Route route) { open(route, "state"); } public void open(Route route, Object state) { bridge$displayScreen(new Around(route, state)); } }""",
+    "com/moonsworth/lunar/client/Around": """
+        public class Around {
+            private final Route route; private final Object state; public boolean ready; public Around(Route route) { this(route, null); } public Around(Route route, Object state) { this.route = route; this.state = state; }
+            public void draw(StringBuilder to, Object pointer, float part) { if (!ready) { waits(to, state); return; } to.append(route.getPath()); }
+            private void waits(StringBuilder to, Object state) { to.append("logo/logo-128x117.png").append("loadingInterface"); }
+        }""",
+    "com/moonsworth/lunar/client/Blank": """
+        public class Blank { public static int ends; public static void look(int seconds) { try { if (seconds > 10) throw new IllegalStateException("ATW's main menu stayed blank"); } catch (IllegalStateException e) { ends++; } } }""",
+    "com/moonsworth/lunar/client/Profile": "public class Profile { public final String name; public Profile(String name) { this.name = name; } }",
+    "com/moonsworth/lunar/client/Profiles": """
+        import java.util.*;
+        public class Profiles {
+            private final List<Profile> all = new ArrayList<>(); private Profile now; public int saved;
+            public Profiles() {} public List<Profile> b() { return all; } public Profile a() { return now; }
+            public void c(Profile p) { if (p.equals(now)) { System.setProperty("t.log", "We are attempt to switch to the current loaded profile."); return; } now = p; }
+            public void d(Profile p) { all.remove(p); deleteDirectory(p); } private static void deleteDirectory(Profile p) { }
+            public void e(Profile p) { if (all.stream().anyMatch(o -> o.name.equals(p.name))) return; all.add(p); }
+            public void f() { try { saved++; if (saved > 90) throw new Exception(); } catch (Exception x) { System.setProperty("t.log", "Couldn't save to file [%s]"); } }
+        }""",
+    "com/moonsworth/lunar/client/Message": "public class Message { public String text; public Message(String text) { this.text = text; } }",
+    "com/moonsworth/lunar/client/Messages": """
+        public class Messages {
+            public static final String SOUND; static { String folder = "lunar"; SOUND = folder.concat(":").concat("sound/friend_message.ogg"); }
+            public final java.util.Queue<Message> all = new java.util.concurrent.ConcurrentLinkedQueue<>(); public int sounds;
+            public Message add(Message one) { all.add(one); return one; } public void build(java.util.function.Consumer<Message> how) { Message one = new Message(""); how.accept(one); add(one); }
+            public void friend(java.util.UUID id, String name) { if (SOUND.isEmpty()) return; sounds++; add(new Message(name)); } public String clear() { return "notification:clear"; }
         }""",
     "com/moonsworth/lunar/client/Listed": """
         import java.util.*; public class Listed { private final Map<String, String> all = new HashMap<>(); public Map<String, String> all() { return all; } }""",

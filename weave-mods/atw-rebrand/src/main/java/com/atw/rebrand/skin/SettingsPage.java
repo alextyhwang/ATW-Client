@@ -310,7 +310,7 @@ final class SettingsPage {
     private static float toggle(GameRow row, float y) {
         boolean on = row.on(), live = row.enabled();
         boolean hovered = live && Page.area(ModSide.START, y, ModSide.END - ModSide.START, OptionsPage.ROW, then(button -> row.flip()));
-        Columns.toggle(Columns.RIGHT, y, on, Surface.hover(row, on), hovered);
+        Columns.toggle(Columns.RIGHT, y, on, Surface.flip(row, on), hovered);
         return Columns.RIGHT - Columns.SWITCH;
     }
 

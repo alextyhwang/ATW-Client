@@ -11,6 +11,7 @@
 #ifndef ATW_LAUNCH_LAUNCHSHOW_H
 #define ATW_LAUNCH_LAUNCHSHOW_H
 
+#include <QColor>
 #include <QElapsedTimer>
 #include <QImage>
 #include <QRegion>
@@ -19,6 +20,9 @@
 
 #include <functional>
 #include <future>
+#include <memory>
+
+#include "launch/film.h"
 
 class Config;
 
@@ -38,7 +42,7 @@ public:
     static bool supported();
     // The system's switch for less animation.
     static bool reducedMotion();
-    // The curve for things arriving or leaving, from docs/UI_DESIGN.md.
+    // The curve for things arriving or leaving, from docs/MOTION.md.
     static double easeOut(double x);
     // Files the launcher, this window and the game leave for each other:
     //   pid       the game's process            progress  how full our bar is
@@ -47,11 +51,31 @@ public:
     //   gone      this window is out of the way quit      the player chose Quit
     //   over      its last picture is kept (closefade.h), so it may end
     //   doing     what the starting program does before the game, in the player's words
+    //   film      how the flight went, or why there was none
     static QString folder();
     static QString file(const char* name);
     static bool has(const char* name);
     static void put(const char* name, const QByteArray& text = {});
     static void clear();
+    // The squares of the mark's letters, and of numbers in the same hand, for whoever draws with them (updatescene.cpp).
+    struct Block {
+        int row, letter, cell;
+        bool top;
+        char ink;
+        float x, y, c;
+    };
+    struct Inks { QColor face, edge, lit; };
+    static constexpr int kRows = 10;
+    static QVector<Block> lay(const char* text, float x, float y, float cell, float gap, float word);
+    // How wide that is.
+    static float across(const char* text, float cell, float gap, float word);
+    // The color of a square; down runs from 0 at the top of a letter to 1.
+    static Inks ink(bool accented, double down);
+    // ATW CLIENT with its soft shadow, which takes this margin around it. s is the shadow's scale.
+    static QImage wordmark(float width, float s, int& margin);
+
+    // No start of this version has reached its menu yet.
+    static bool neverStarted(const QString& gameVersion);
     // Where the game's picture will be on the primary screen.
     static QRect gameArea(const Config& config);
     // A small square at the pointer, for a start from the desktop or taskbar.
@@ -61,6 +85,7 @@ public:
     static bool isGame(quintptr window);
 
     LaunchShow(const QRect& game, const Origin& origin, const QString& gameVersion, QWidget* parent = nullptr);
+    ~LaunchShow() override;
 
     void open();
     // The starting program ended or needs the screen: get out of the way.
@@ -76,23 +101,25 @@ protected:
     void closeEvent(QCloseEvent* event) override;
 
 private:
-    struct Block {
-        int row, letter, cell;
-        bool top;
-        char ink;
-        float x, y, c;
-    };
     struct Move { int from; float delay, height; };
     struct Tile { QRect rect; float start; bool done; bool heard = false; };
-    struct Art { QImage loading, home, title; int margin = 0; };
+    struct Art { QImage loading, home, title; int margin = 0; };    // loading: the start of the flight where there is one
 
-    static QVector<Block> lay(const char* text, float x, float y, float cell, float gap, float word);
     static QVector<Block> title(float centerX, float top, float width);
-    static Art paintArt(const QString& gameVersion, QSize size, float titleWidth, float s);
+    static Art paintArt(const QString& gameVersion, const QString& cover, QSize size, float titleWidth, float s);
     void plan();
     void step();
     void watch();
+    void appear();
+    void say(const QString& words);
+    void patience();
     void sing();
+    // The flight behind it all (film.h), and what lies on it.
+    bool flies() const { return route.valid() && !(tried && film.failed()); }
+    void fly(double t);
+    void lay(bool all);
+    double remaining(double t) const;
+    void land();
     void follow(const QRect& inside);
     void keepOrder();
     void cut();
@@ -100,10 +127,14 @@ private:
     void paintLauncher(QPainter& painter, double t);
     void paintWorld(QPainter& painter, double t, const QRegion& dirty);
     void paintLoading(QPainter& painter, double t);
+    void paintFooter(QPainter& painter, double t);
+    void paintTitle(QPainter& painter, double opacity);
+    void paintBar(QPainter& painter, double t);
     void paintBlocks(QPainter& painter, double t);
     void paintFlying(QPainter& painter, const QRectF& base, const QRectF& small, double scale, float k, float s, const std::function<double(int)>& gone);
-    void words(QPainter& painter, const QString& text, float size, float x, float y, float opacity) const;
-    float wordsWidth(const QString& text, float size) const;
+    int typeSize() const;
+    void words(QPainter& painter, const QString& text, int size, float x, float y, float drop, const QColor& color, float opacity) const;
+    int wordsWidth(const QString& text, int size) const;
     void raised(QPainter& painter, QRectF face, float edge, float blur, float spread, float glow, float opacity) const;
 
     QRect game;             // in this window, real pixels
@@ -123,16 +154,29 @@ private:
     Art art;
     QImage world;           // the background so far
     double progress = 0, shownProgress = 0, written = 0, told = 0, usual = 20;
-    QString message;
+    QString message, task;  // what stands there, and the step it is about
     const QString gameVersion;
     QByteArray seconds;     // the file that says how long this version took last time
     bool longStart = false; // the first of a newer version: Lunar prepares it and every mod for minutes
     QRect shape;
 
-    QElapsedTimer clock, leaving, lastWatch, lastStep, lastNote, elsewhere, brought;
+    QElapsedTimer clock, leaving, lastWatch, lastStep, lastNote, elsewhere, brought, stepSince, lastTold, other;
+    QSize otherSize;        // of the game's window, while it is not ours
+    class Desk;
+    std::unique_ptr<Desk> desk;
     QTimer* timer = nullptr;
     int fadeMs = 140;
-    double startSeconds = 20;
+    double startSeconds = 20, wholeSeconds = 27;
+    // The longest this window was held up: by what, for how many ms, and when.
+    void note(const char* what);
+    QElapsedTimer sinceNote;
+    const char* stoodIn = "";
+    double stood = 0, stoodAt = 0;
+    double whole = 0, takenAt = 0;      // until the menu, last time; and the game's number when it began to tell one
+    FilmPlan route;
+    Film film;
+    bool tried = false, flying = false, landed = false, arrived = false;
+    QElapsedTimer lastLay, lastGuess;
     qint64 gamePid = 0;
     quintptr gameWindow = 0;
 };

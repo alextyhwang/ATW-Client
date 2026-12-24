@@ -105,8 +105,8 @@ foreach ($file in @('atw-launch.exe', 'atw-config.exe', 'minecraft.ico', 'icon-c
 }
 # One icon per accent color for the game window (config/theme.json picks it).
 Copy-Tree (Join-Path $BuildDir 'branding/accents') (Join-Path $OutputDir 'branding/accents')
-# The pictures of the Minecraft updates, of the shader looks and of the mods, which a public checkout does not have.
-foreach ($pictures in @('scenes', 'shaders', 'mods')) {
+# The pictures of the Minecraft updates, of the shader looks and of the mods, and the films, which a public checkout does not have.
+foreach ($pictures in @('scenes', 'film', 'shaders', 'mods')) {
     if (Test-Path (Join-Path $BuildDir "branding/$pictures")) {
         Copy-Tree (Join-Path $BuildDir "branding/$pictures") (Join-Path $OutputDir "branding/$pictures")
     }
@@ -271,7 +271,7 @@ Set-Setting 'useLargePages' $false
 New-Item -ItemType Directory -Path (Join-Path $OutputDir 'config') -Force | Out-Null
 $settings | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath (Join-Path $OutputDir 'config/settings.json') -Encoding UTF8
 
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../docs/PORTABLE.md') -Destination (Join-Path $OutputDir 'README.md')
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../docs/WINDOWS.md') -Destination (Join-Path $OutputDir 'README.md')
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'verify_portable_bundle.ps1') -Destination $OutputDir
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'compact_portable_runtime.ps1') -Destination $OutputDir
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'diagnose_server_reachability.ps1') -Destination $OutputDir

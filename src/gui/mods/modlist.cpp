@@ -13,6 +13,7 @@
 
 #include <algorithm>
 
+#include "gui/style/accent.h"
 #include "gui/style/atwtheme.h"
 #include "gui/widgets/passage.h"
 #include "gui/widgets/pixeltoggle.h"
@@ -20,7 +21,7 @@
 using namespace AtwTheme;
 
 namespace {
-constexpr int kRow = 38, kIcon = 24, kEdge = 6, kGap = 10, kHead = 24, kFold = 32;
+constexpr int kRow = 38, kIcon = 24, kEdge = 6, kGap = 10, kHead = 24, kFold = 32, kDot = 5;
 const QColor kUnderPointer(0x2E, 0x2E, 0x31);
 
 void ring(QPainter& painter, const QRect& rect) {
@@ -33,8 +34,7 @@ void ring(QPainter& painter, const QRect& rect) {
 // A click anywhere but on the switch opens what the mod does.
 class ModRow : public QWidget {
 public:
-    // Quiet: why there is no switch stands above all of them.
-    ModRow(ModList* list, const ModList::Entry& entry, bool quiet) : list(list), quiet(quiet) {
+    ModRow(ModList* list, const ModList::Entry& entry) : list(list) {
         setAttribute(Qt::WA_Hover);
         setCursor(Qt::PointingHandCursor);
         setFocusPolicy(Qt::TabFocus);
@@ -49,7 +49,8 @@ public:
     void show(const ModList::Entry& now) {
         entry = now;
         setAccessibleName(QStringLiteral("About ") + entry.name);
-        setToolTip(entry.hint);
+        setToolTip(!entry.hint.isEmpty() ? entry.hint : entry.ours ? QStringLiteral("Only in ATW Client") : QString());
+        setAccessibleDescription(entry.ours ? QStringLiteral("Only in ATW Client") : QString());
         if (toggle) {
             toggle->setAccessibleName(entry.name);
             toggle->setAccessibleDescription(entry.line);
@@ -77,7 +78,8 @@ protected:
         const QFont large = AtwTheme::font(18), small = AtwTheme::font(16);
         const int left = kEdge + kIcon + kGap;
         int right = width() - kEdge - (toggle ? toggle->width() + kGap : 0);
-        if (!toggle && !quiet) {
+        // The same words in every row would be all there is to see, so they wait for the pointer.
+        if (!toggle && underMouse()) {
             painter.setFont(small);
             painter.setPen(QColor(Color::InputText));
             const int words = painter.fontMetrics().horizontalAdvance(entry.instead);
@@ -86,7 +88,13 @@ protected:
         }
         painter.setFont(large);
         painter.setPen(dim ? QColor(0xA8, 0xAA, 0xB2) : QColor(Color::ActiveText));
-        painter.drawText(left, 17, painter.fontMetrics().elidedText(entry.name, Qt::ElideRight, right - left));
+        const QString name = painter.fontMetrics().elidedText(entry.name, Qt::ElideRight, right - left - (entry.ours ? kDot + 8 : 0));
+        painter.drawText(left, 17, name);
+        if (entry.ours) {
+            painter.setOpacity(dim ? 0.6 : 1);
+            painter.fillRect(QRect(left + painter.fontMetrics().horizontalAdvance(name) + 8, 9, kDot, kDot), tint(Color::AccentLight));
+            painter.setOpacity(1);
+        }
         painter.setFont(small);
         painter.setPen(QColor(Color::Label));
         painter.drawText(left, 33, painter.fontMetrics().elidedText(entry.line, Qt::ElideRight, right - left));
@@ -109,7 +117,6 @@ private:
     ModList* const list;
     ModList::Entry entry;
     PixelToggle* toggle = nullptr;
-    const bool quiet;
 };
 
 // "Performance 13", with an arrow that turns down when it is open.
@@ -213,7 +220,6 @@ void ModList::show(const QVector<Entry>& now) {
     line = nullptr;
     fast = nullptr;
     QVBoxLayout* into = column;
-    bool once = false;
     for (int i = 0; i < entries.size(); ++i) {
         const Entry& entry = entries[i];
         if (i == 0 || entries[i - 1].shelf != entry.shelf) {
@@ -231,27 +237,19 @@ void ModList::show(const QVector<Entry>& now) {
                 into->setSpacing(0);
                 column->addWidget(fast);
                 fast->setVisible(open);
+            } else if (entry.shelf == Shelf::Main) {
+                into = column;
             } else {
-                // Said once when it is so for all of them.
-                const auto next = std::find_if(entries.begin() + i, entries.end(), [&entry](const Entry& each) { return each.shelf != entry.shelf; });
-                once = std::all_of(entries.begin() + i, next, [&entry](const Entry& each) { return !entry.instead.isEmpty() && each.instead == entry.instead; });
-                QLabel* head = new QLabel(entry.shelf == Shelf::Atw ? QStringLiteral("ATW") : entry.shelf == Shelf::Extra ? QStringLiteral("Extra") : QStringLiteral("Added by you"));
+                QLabel* head = new QLabel(QStringLiteral("Added by you"));
                 head->setObjectName(QStringLiteral("setupStatus"));
                 head->setAlignment(Qt::AlignLeft | Qt::AlignTop);
                 head->setContentsMargins(kEdge, 2, 0, 0);
                 head->setFixedHeight(kHead);
-                QLabel* remark = new QLabel(once ? entry.instead : QString());
-                remark->setObjectName(QStringLiteral("modRemark"));
-                remark->setAlignment(Qt::AlignRight | Qt::AlignTop);
-                remark->setContentsMargins(0, 2, kEdge, 0);
-                QHBoxLayout* top = new QHBoxLayout();
-                top->addWidget(head, 1);
-                top->addWidget(remark);
-                column->addLayout(top);
+                column->addWidget(head);
                 into = column;
             }
         }
-        rows << new ModRow(this, entry, once && entry.shelf != Shelf::Speed);
+        rows << new ModRow(this, entry);
         into->addWidget(rows.last());
     }
     column->addStretch();

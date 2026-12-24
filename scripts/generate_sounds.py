@@ -154,57 +154,70 @@ class Mix:
         return result
 
 
-def contact(pitch, decay, seed, edge=1):
-    """A rough impact exciting three short, inharmonic block resonances."""
-    t = times(.10)
-    rng = np.random.default_rng(seed)
-    noise = rng.standard_normal(len(t))
-    strike = noise * envelope(t, .0002, decay * .54, .01)
-    body = np.zeros_like(t)
-    for ratio, gain in ((1, 1), (1.64, .68), (2.73, .39)):
-        b, a = iirpeak(pitch * ratio, 4.2, fs=RATE)
-        mode = lfilter(b, a, strike)
-        body += gain * mode / np.max(np.abs(mode))
-    chip = band(noise, 1150, 4300) * envelope(t, .00012, .0038, .01)
-    hit = body + edge * .78 * chip
-    return np.tanh(1.55 * hit) * ease((t[-1] - t) / .014)
-
-
-def interaction(length, pitch, decay, seed, edge=1, second=None):
-    # Keep the original buffer durations. Dry, centered contacts stay clear
-    # when the game folds them to mono or the launcher overlaps voices.
-    mono = np.zeros(round(length * RATE))
-
-    def add(at, frequency, gain, variant):
-        hit = contact(frequency, decay, variant, edge)
-        start = round(at * RATE)
-        mono[start:start + len(hit)] += gain * hit
-
-    add(.002, pitch, 1, seed)
-    if second:
-        add(.036, second, .86, seed + 1)
-    return np.stack((mono, mono))
-
-
 def click():
-    return interaction(.60, 480, .022, 11)
+    """A dry plastic button for packages without an installed game."""
+    t = times(.11)
+    rng = np.random.default_rng(212)
+    noise = rng.standard_normal(len(t))
+    # A short scrape, then the cap taps the housing.
+    hit = noise * envelope(t, .0004, .005, .01)
+    cap = band(hit, 620, 4200)
+    for freq, width, gain in ((430, 160, 2.3), (1070, 95, 2.8), (1680, 210, 1.3)):
+        b, a = iirpeak(freq, freq / width, fs=RATE)
+        cap += gain * lfilter(b, a, hit)
+    cap += .18 * band(noise, 240, 2200) * envelope(t, .001, .014, .04)
+    cap *= ease((t[-1] - t) / .025)
+    return np.stack((cap, cap))
 
 
-def tab():
-    return interaction(.60, 650, .016, 12, .85)
+def oink():
+    """One breath. Round lips open to a nasal squeak, then close abruptly."""
+    t = times(.325)
+    rng = np.random.default_rng(517)
+    pitch = np.interp(t, [0, .042, .094, .152, .19, .255], [125, 151, 165, 253, 227, 116])
+    pitch *= 1 + .035 * np.sin(TAU * 38 * t) + .06 * rng.normal(size=len(t))
+    phase = np.cumsum(pitch) / RATE
+    pulses = np.exp(-((phase % 1 - .5) / .048) ** 2)
+    breath = rng.normal(size=len(t))
+    throat = (pulses - .085) * (1 + .24 * np.sin(np.pi * phase)) + .05 * breath
+
+    def formant(freq, width):
+        b, a = iirpeak(freq, freq / width, fs=RATE)
+        return lfilter(b, a, throat)
+
+    change = ease((t - .073) / .096)
+    mouth = 1.35 * formant(555, 215) + 1.18 * formant(960, 245)
+    snout = 1.1 * formant(390, 140) + 1.82 * formant(1940, 380) + .7 * formant(2620, 510)
+    voice = mouth * (1 - change) + snout * change + .53 * formant(265, 145)
+    voice = .4 * np.tanh(2.9 * voice)
+    voice *= ease(t / .028) * ease((.267 - t) / .075)
+    # A soft puff of air on the final k.
+    puff = band(breath, 820, 3600) * ease((t - .253) / .006) * np.exp(-np.maximum(0, t - .259) / .014)
+    return (voice + .21 * puff) * ease((t[-1] - t) / .025)
 
 
-def switch(on):
-    low, high = 395, 665
-    return interaction(.80, low if on else high, .014, 13, .75, high if on else low)
-
-
-def tick():
-    return interaction(.25, 545, .007, 15, .32)
-
-
-def press():
-    return interaction(1.20, 285, .032, 16, .78)
+def techno():
+    """A pig snorts, a loose metal crown settles on its head, and three bells of the menu's own ring for it."""
+    m = Mix(1.40)
+    m.add(oink(), 0, room=.18)
+    rng = np.random.default_rng(518)
+    # A soft landing under the rattle of the rim and the small loose points.
+    t = times(.65)
+    noise = rng.normal(size=len(t))
+    m.add(band(noise, 190, 1360) * envelope(t, .0008, .019, .04), .43, 1.15)
+    for at, pan, level in ((.43, 0, 1), (.458, -.31, .32), (.515, .37, .18), (.599, .12, .07)):
+        strike = rng.normal(size=len(t)) * envelope(t, .00025, .0023, .01)
+        ring = np.zeros_like(t)
+        for freq, decay, gain in ((738, .135, .13), (1186, .19, .105), (1781, .105, .078),
+                                  (2850, .15, .045), (3217, .087, .041), (4730, .062, .032)):
+            b, a = iirpeak(freq, np.pi * freq * decay, fs=RATE)
+            mode = lfilter(b, a, strike)
+            ring += gain * mode / np.max(np.abs(mode))
+        m.add(ring * ease((t[-1] - t) / .14), at, level, pan, .48)
+    m.add(air(.64, .045, .147, [(0, 1750), (.14, 4830), (.49, 2800)], 519), .398, .023)
+    for at, note, level, pan in ((.43, "D5", .30, -.25), (.505, "F#5", .27, .25), (.58, "A5", .33, 0)):
+        m.add(tine(note, 1.40 - at - .01, .21, .003, .85), at, level, pan, .45)
+    return m.finish(.16)
 
 
 def hello():
@@ -332,22 +345,19 @@ def close():
 
 
 # Peak targets in dBFS, before the launcher sums voices and applies tanh.
-LEVEL = {"hello": -16, "click": -20, "tab": -20.5, "on": -22, "off": -23,
-         "tick": -28, "press": -14, "grow": -19, "letters": -15, "square": -22.5,
-         "loading": -22, "ready": -9, "close": -17}
+LEVEL = {"hello": -16, "click": -4, "techno": -14, "grow": -19, "letters": -15,
+         "square": -22.5, "loading": -22, "ready": -9, "close": -17}
 
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    for name, build in (("hello", hello), ("click", click), ("tab", tab),
-                        ("on", lambda: switch(True)), ("off", lambda: switch(False)),
-                        ("tick", tick), ("press", press), ("grow", grow),
+    for name, build in (("hello", hello), ("click", click), ("techno", techno), ("grow", grow),
                         ("letters", letters), ("square", square), ("loading", loading),
                         ("ready", ready), ("close", close)):
         sound = build()
         sound *= 10 ** (LEVEL[name] / 20) / np.max(np.abs(sound))
         path = OUT / f"{name}.ogg"
-        # Short Ogg pages also keep the first and last packet of a tick on
+        # Short Ogg pages also keep the first and last packet of a click on
         # separate pages. The decoder can account for encoder delay exactly.
         quality = "10" if name == "loading" else "7"
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE),

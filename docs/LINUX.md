@@ -1,12 +1,16 @@
 # ATW Client for Linux
 
-One folder with everything in it, like the Windows package: Minecraft 1.8.9 is inside, the other 31 versions are downloaded when you pick them.
-Nothing has to be installed and no administrator password is asked for.
+One folder with everything in it. Nothing has to be installed and no administrator password is asked for. Minecraft versions that are not here yet are downloaded when you pick them.
 
 ## Using it
 
-1. Unpack `ATW-Linux-*.tar.gz` into a folder of your own, for example your home folder:
-   `tar -xzf ATW-Linux-*.tar.gz`. Your file manager's "Extract here" does the same.
+If you installed ATW Client with one line in a terminal, it is in your list of programs and its folder is `~/.local/share/atw-client`. A new version shows up as a button "Update" at the top of its
+window. The same line again also brings the newest version. Both keep everything of yours.
+
+If you have the archive:
+
+1. Unpack `ATW-Linux*.tar.gz` into a folder of your own, for example your home folder:
+   `tar -xzf ATW-Linux*.tar.gz`. Your file manager's "Extract here" does the same.
 2. Open the folder and start **Start ATW.sh**. In GNOME (Ubuntu, Fedora) right-click it and choose "Run as a Program"; KDE and most others
    ask or start it with a double click. The ATW window with LAUNCH opens.
 3. After the first start ATW Client is in your desktop's menu as well. The entry goes away by itself when you delete the folder.

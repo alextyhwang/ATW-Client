@@ -47,7 +47,7 @@ final class ModsPage {
             toggle = new Object();
             id = own.id;
             name = own.name;
-            category = ModSections.ATW;
+            category = ModSections.of("atw", id);
             ordered = false;
             ModAbout words = ModAbout.find("atw", id, "1.8.9");
             about = words == null ? ModAbout.of(name, own.about) : words;
@@ -176,10 +176,10 @@ final class ModsPage {
 
     private static void grid(List<Card> cards, float from, float step, float height, boolean compact, String wanted) {
         for (int i = 0; i < cards.size(); i++) {
-            float x = ModsWindow.LEFT + 355 * (i % 3), y = from + step * (i / 3);
+            float x = ModsWindow.LEFT + (ModCard.width() + ModCard.GAP) * (i % ModCard.columns()), y = from + step * (i / ModCard.columns());
             if (y > ModsWindow.END || y + height + 4 < ModsWindow.LIST) continue;
             Card card = cards.get(i);
-            if (dragging && card == held) Page.rect(x, y, 340, height, 0xFF1E1E21);
+            if (dragging && card == held) Page.rect(x, y, ModCard.width(), height, 0xFF1E1E21);
             else card(card, x, y, height, compact, true, wanted);
         }
     }
@@ -191,14 +191,15 @@ final class ModsPage {
 
     private static boolean matches(Card card, String wanted) {
         if (SECTIONS.enabled() && !card.on()) return false;
+        if (ModCard.asksForOurs(wanted) && (card.own != null || card.page != null)) return true;
         if (wanted.isEmpty() || card.name.toLowerCase(Locale.ROOT).contains(wanted) || card.about.line.toLowerCase(Locale.ROOT).contains(wanted)) return true;
         return card.own != null ? card.own.find(wanted) != null : card.page != null && card.page.find(wanted) != null || Lunar.<Boolean>call(card.order, ORDER_MATCHES, wanted.replaceAll("\\s", ""));
     }
 
     private static void card(Card card, float x, float y, float height, boolean compact, boolean live, String wanted) {
-        boolean inside = live && !dragging && Page.over(x, y, ModCard.WIDTH, height), locked = card.locked(), overSwitch = inside && card.switchable() && ModCard.overSwitch(x, y, height, compact);
+        boolean inside = live && !dragging && Page.over(x, y, ModCard.width(), height), locked = card.locked(), overSwitch = inside && card.switchable() && ModCard.overSwitch(x, y, height, compact);
         ModCard face = card.face;
-        if (live) Page.area(x, y, ModCard.WIDTH, height, button -> {
+        if (live) Page.area(x, y, ModCard.width(), height, button -> {
             held = card;
             onSwitch = overSwitch;
             heldSince = System.nanoTime();
@@ -215,6 +216,7 @@ final class ModsPage {
         face.state = locked ? "Locked by server" : found != null ? found.name : "";
         face.on = card.on();
         face.switchable = card.switchable();
+        face.ours = card.own != null || card.page != null;
         face.key = card;
         face.toggle = card.toggle;
         face.draw(x, y, height, compact, live, inside);
@@ -238,9 +240,9 @@ final class ModsPage {
         else if (y > ModsWindow.END - 20) SCROLL.by(9);
         // The parts are where they were in the last frame: moving a card inside its own changes none of them.
         for (ModSections.Part<Card> part : SECTIONS.parts()) if (part.name().equals(held.category)) from += part.top();
-        int column = Math.max(0, Math.min(2, (int) ((design(Page.mouseX, true) - ModsWindow.LEFT) / 355)));
+        int column = Math.max(0, Math.min(ModCard.columns() - 1, (int) ((design(Page.mouseX, true) - ModsWindow.LEFT) / (ModCard.width() + ModCard.GAP))));
         int row = Math.max(0, (int) ((y - ModsWindow.LIST + SCROLL.at() - from) / step));
-        slot = row * 3 + column;
+        slot = row * ModCard.columns() + column;
         place(cards);
     }
 
@@ -260,7 +262,7 @@ final class ModsPage {
         Card card = held;
         if (card == null || dragging) return false;
         held = null;
-        if (!Page.over(heldX, heldY, ModCard.WIDTH, ModCard.HEIGHT)) return false;
+        if (!Page.over(heldX, heldY, ModCard.width(), ModCard.HEIGHT)) return false;
         if (onSwitch) card.turn(!card.on());
         else if (card.own != null || card.page != null) AtwModPage.open(card.own != null ? card.own : card.page, card.about);
         else {

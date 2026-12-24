@@ -1,5 +1,5 @@
 //
-// Accent presets. See accent.h and docs/CLIENT_IDENTITY_DESIGN.md.
+// Accent presets. See accent.h and docs/UI_DESIGN.md.
 //
 
 #include "accent.h"

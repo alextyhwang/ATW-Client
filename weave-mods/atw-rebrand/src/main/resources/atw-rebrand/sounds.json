@@ -1,4 +1,4 @@
 {
-  "click": {"category": "master", "sounds": ["click"]},
+  "techno": {"category": "master", "sounds": ["techno"]},
   "ready": {"category": "master", "sounds": ["ready"]}
 }

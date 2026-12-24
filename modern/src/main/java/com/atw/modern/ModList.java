@@ -60,6 +60,9 @@ public final class ModList {
             return rows.stream().anyMatch(r -> r.toggle() && (Boolean) r.get.get());
         }
 
+        /** Whether there is something to turn off at all. */
+        public boolean switchable() { return rows.stream().anyMatch(Row::toggle); }
+
         /** Off turns every part off and remembers them; on brings those back. */
         public void flipAll() {
             if (on()) {
@@ -153,13 +156,17 @@ public final class ModList {
                         () -> Atw.minimap.zoomLevel(false), v -> Atw.minimap.zoomLevel(false, v))
                 .choice("Big map zoom", "How far the big map reaches.", List.of("Closest", "Close", "Normal", "Far", "Farthest"),
                         () -> Atw.minimap.zoomLevel(true), v -> Atw.minimap.zoomLevel(true, v))
-                .press("Move the map", "Move it", "", com.atw.modern.link.Bridge::openLunar)
+                .press("Move the map", "Move it", "", com.atw.modern.menu.Menus::arrange)
                 .key("Big map", () -> c.keyBigMap, v -> c.keyBigMap = v)
                 .key("Pointer on the big map", () -> c.keyMapPointer, v -> c.keyMapPointer = v)
                 .key("Zoom in", () -> c.keyZoomIn, v -> c.keyZoomIn = v)
                 .key("Zoom out", () -> c.keyZoomOut, v -> c.keyZoomOut = v)
                 .key("Reset zoom", () -> c.keyZoomReset, v -> c.keyZoomReset = v);
         if (!com.atw.modern.link.LunarMap.linked()) ALL.add(1, MINIMAP);
+        List<com.atw.rebrand.skin.Theme.Accent> colors = com.atw.rebrand.skin.Theme.all();
+        ALL.add(new Mod("atw-rebrand", "ATW Menu")
+                .choice("Accent color", null, colors.stream().map(com.atw.rebrand.skin.Theme.Accent::label).toList(), () -> colors.indexOf(com.atw.rebrand.skin.Theme.accent()), v -> com.atw.rebrand.skin.Theme.choose(colors.get(v)))
+                .choice("Interface sounds", null, List.of("On", "Off"), () -> com.atw.rebrand.skin.Theme.sounds() ? 0 : 1, v -> com.atw.rebrand.skin.Theme.sounds(v == 0)));
         // Raw Input, Render Boost and Audio Follow are for 1.8.9: the game does it itself since, or has no such part.
     }
 

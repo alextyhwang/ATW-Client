@@ -1,6 +1,6 @@
 //
-// Mods tab: every mod of the chosen version in one list, ATW's own first, then others that give the player something, then
-// the player's own, and the ones that only make the game faster behind one line. A click on a mod tells what it does.
+// Mods tab: every mod of the chosen version in one list, Java agents too: first what gives the player something, then what
+// they added, and what the game needs or gets faster by behind one line. A click on a mod tells what it does.
 //
 
 #ifndef LUNAR_CLIENT_QT_MODSPAGE_H
@@ -10,11 +10,7 @@
 #include "core/mods/weavemods.h"
 #include "gui/mods/modlist.h"
 
-class AgentsModel;
-class AgentsView;
 class ModAbout;
-class ModsModel;
-class ModsView;
 class QFileSystemWatcher;
 class QLabel;
 class QPushButton;
@@ -39,36 +35,30 @@ protected:
 
 private:
     QWidget* createMain();
-    // Removing mods, and Java agents. For 1.8.9 only.
-    QWidget* createOthers();
     bool classic() const;
     QString fabricFolder() const;
     QVector<ModList::Entry> entries(const QList<Mod>& weave) const;
     void turn(const QString& key, bool on);
     void showAbout(const QString& key);
     void showList();
-    void showOthers(bool others);
-    void addMods(const QStringList& files);
+    // Weave mods and Java agents, whichever each file is. For 1.8.9 only.
+    void addFiles(const QStringList& files);
+    void remove();
+    // The Java agent with this key, or null.
+    Agent* agentOf(const QString& key);
     void refresh();
     // What went wrong last; nothing falls back to the mods the game misses.
     void setProblem(const QString& text);
 
     QWidget* mainView;
-    QWidget* othersView;
     ModAbout* aboutView;
     ModList* list;
-    QLabel* hint;
-    QPushButton* manage;
+    QString about;              // the mod whose page is open
+    QPushButton* add;
     QPushButton* folder;
-    QPushButton* back;
     QLabel* notice;
     QString missing;
     QFileSystemWatcher* fabricWatcher;
-
-    ModsModel* modsModel;
-    ModsView* mods;
-    AgentsModel* agentsModel;
-    AgentsView* agents;
 };
 
 #endif //LUNAR_CLIENT_QT_MODSPAGE_H

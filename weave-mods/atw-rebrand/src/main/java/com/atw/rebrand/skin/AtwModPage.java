@@ -171,7 +171,7 @@ final class AtwModPage {
 
     private static float toggle(Setting row, float y) {
         boolean on = Boolean.TRUE.equals(row.get()), hovered = Page.area(ModSide.START, y, ModSide.END - ModSide.START, OptionsPage.ROW, then(button -> row.set(!on)));
-        Columns.toggle(Columns.RIGHT, y, on, Surface.hover(row, on), hovered);
+        Columns.toggle(Columns.RIGHT, y, on, Surface.flip(row, on), hovered);
         return Columns.RIGHT - Columns.SWITCH;
     }
 

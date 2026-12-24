@@ -9,14 +9,19 @@ public final class Loading {
     static float done;
     static long lastDrawn;
     private static String text = "Loading";
-    private static boolean broken, taken;
+    private static boolean taken;
+    private static boolean told;
     private static float base = -1;
+    /** What the game is busy with, from {@link com.atw.modern.game.Steps}. */
+    private static volatile String step = "";
 
     private Loading() {}
 
+    public static void step(String words) { step = words; }
+
     /** Only counts, for the launcher's bar, while its window hides ours. False when ours can be seen. */
-    public static boolean hidden(float progress) {
-        if (broken || !Show.covered()) return false;
+    public static synchronized boolean hidden(float progress) {
+        if (!Show.covered()) return false;
         count(progress);
         Show.loading(done, text);
         return true;
@@ -26,13 +31,13 @@ public final class Loading {
         if (base < 0) base = Show.base();
         done = Math.max(done, base + (1 - base) * Math.max(0, Math.min(1, progress)));
         lastDrawn = System.nanoTime();
-        text = done < 0.98f ? "Loading Minecraft" : "Almost there";
+        text = done >= 0.98f ? "Almost there" : step.isEmpty() ? "Loading Minecraft" : step;
     }
 
     /** Over the game's own startup picture. progress is what the game has loaded, 0 to 1. */
     public static boolean draw(Canvas canvas, float progress) {
-        if (broken) return false;
         try {
+            com.atw.modern.feature.Selftest.fail(new Loading());
             Minecraft.canvas = canvas;
             Paint.open();
             try {
@@ -48,8 +53,9 @@ public final class Loading {
             } finally { Paint.close(); }
             return true;
         } catch (RuntimeException | LinkageError error) {
-            broken = true;
-            Atw.log("Loading screen left to the game: " + error);
+            // On the first frames there is no game to draw with yet; whoever asked paints them plain then.
+            if (!told) Atw.log("Loading screen: " + error);
+            told = true;
             return false;
         }
     }
@@ -78,16 +84,18 @@ public final class Loading {
 
     static void track() {
         String percent = Math.round(done * 100) + "%";
-        float s = Paint.s, x = Paint.x(430), y = Paint.y(433.8f), size = Type.loading(21 * s);
-        Type.draw(text, size, x, y, 0xFFFFFFFF, 3 * s, 0xCC171721);
-        Type.draw(percent, size, x + 580 * s - Type.width(percent, size), y, 0xFFFFFFFF, 3 * s, 0xCC171721);
+        float s = Paint.s, x = Paint.x(430), size = Type.loading(s), y = Math.round(Paint.y(449.5f)) - size * 0.75f, end = x + 580 * s - Type.width(percent, size);
+        Type.draw(text, size, x, y, 0xFFFFFFFF, 3 * s, Surface.DROP);
+        // Letters are never too small to read, so a tiny window may have no room for both.
+        if (end >= x + Type.width(text, size) + size) Type.draw(percent, size, end, y, 0xFFFFFFFF, 3 * s, Surface.DROP);
         Paint.begin();
         Paint.rect(x, Paint.y(471), 580 * s, 28 * s, 0x20FFFFFF);
         Paint.rect(x, Paint.y(469), 580 * s, 28 * s, 0xFF121216);
         Paint.end();
     }
 
+    /** Where the main menu then has its own, in the same letters. */
     static void footer() {
-        MainMenu.footer("Minecraft " + MainMenu.version(), MainMenu.corner(32), MainMenu.bottom(752.5f), Type.loading(20 * Paint.s), 0xFFF0F0F4);
+        Paint.at(MainMenu.SIZE, () -> MainMenu.footer("Minecraft " + MainMenu.version(), MainMenu.corner(32), MainMenu.bottom(757), Type.of(Type.ROW), Surface.TEXT));
     }
 }

@@ -66,7 +66,7 @@ class MenuSkinTest {
 
     @Test void menuSoundsHaveTheirFiles() throws IOException {
         com.google.gson.JsonObject sounds = new com.google.gson.JsonParser().parse(Files.readString(Path.of("src/main/resources/atw-rebrand/sounds.json"))).getAsJsonObject();
-        for (String name : new String[]{"click", "ready"}) {
+        for (String name : new String[]{"techno", "ready"}) {
             assertEquals("master", sounds.getAsJsonObject(name).get("category").getAsString());
             byte[] file = Files.readAllBytes(Path.of("../../res/sounds", sounds.getAsJsonObject(name).getAsJsonArray("sounds").get(0).getAsString() + ".ogg"));
             assertEquals("OggS", new String(file, 0, 4, java.nio.charset.StandardCharsets.US_ASCII), name);
@@ -144,13 +144,13 @@ class MenuSkinTest {
         }
     }
 
-    @Test void loadingScreenKeepsTheLaunchersSizes() throws IOException {
-        // launchshow.cpp draws the same words; it knows nothing of the menus' whole-pixel sizes.
-        assertEquals(37.25f, Type.loading(21 * 16 / 9f));
-        assertEquals(35.5f, Type.loading(20 * 16 / 9f));
-        assertEquals(56, Type.loading(56), 0.001f);
+    @Test void loadingScreenHasTheMainMenusLetters() throws IOException {
+        // A window of 720, 1080, 1440 and 2160 lines.
+        assertArrayEquals(new float[]{16, 24, 32, 56}, new float[]{Type.loading(720 / 810f), Type.loading(1080 / 810f), Type.loading(1440 / 810f), Type.loading(2160 / 810f)});
+        // launchshow.cpp draws the same words, with the numbers of Type.of(ROW).
         String launcher = Files.readString(Path.of("../../src/launch/launchshow.cpp"));
-        for (String part : new String[]{"size = 21 * s", "20 * s, game.x() + 32 * s", "400 * s"}) assertTrue(launcher.contains(part), part);
+        for (String part : new String[]{"kMenuSize = " + (MainMenu.SIZE + "f").substring(1), "wanted = 21 * s * kMenuSize", "size > 25 * s * kMenuSize", "wanted * 1.12f", "wanted * .85f", "game.height() - 53 * k", "400 * s"})
+            assertTrue(launcher.contains(part), part);
     }
 
     @Test void gameLabelsUseTheGuiScaleAndShrinkOnlyInWholeSteps() {

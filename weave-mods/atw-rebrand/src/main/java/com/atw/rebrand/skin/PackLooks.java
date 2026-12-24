@@ -13,13 +13,13 @@ import java.util.concurrent.Executors;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 
 /**
- * The pictures of the pack that is open: a few of its blocks in a row with some of its items above them, and its icon. Both are put
- * together on another thread in exactly the size they have on the screen, so every pixel of the pack stays square.
+ * The pictures of the pack that is shown: a few of its blocks in a row with some of its items above them, or a sky or a page of the interface,
+ * and its icon. Both are put together on another thread in exactly the size they have on the screen, so every pixel of the pack stays square.
  */
 final class PackLooks {
-    /** What the launcher read from a pack. icon can be null and the lists empty. */
-    record Look(String path, BufferedImage icon, List<BufferedImage> items, List<BufferedImage> blocks) {
-        boolean empty() { return items.isEmpty() && blocks.isEmpty(); }
+    /** What the launcher read from a pack. icon and wide can be null and the lists empty. */
+    record Look(String path, BufferedImage icon, List<BufferedImage> items, List<BufferedImage> blocks, BufferedImage wide) {
+        boolean empty() { return items.isEmpty() && blocks.isEmpty() && wide == null; }
     }
 
     private static final ExecutorService MAKER = Executors.newSingleThreadExecutor(job -> {
@@ -108,14 +108,27 @@ final class PackLooks {
             for (int i = 0; i < count; i++) pen.drawImage(sized(look.blocks.get(i % look.blocks.size()), block), left + i * block, free - block, null);
             free -= block;
         }
-        int items = look.items.size();
-        for (int i = 0; i < items; i++) {
+        if (look.wide != null && look.items.isEmpty()) wide(pen, look.wide, width, free);
+        // As many in a row as fit well, and only full rows where there are several.
+        int items = look.items.size(), across = Math.min(items, 6), rows = across == 0 ? 0 : Math.max(1, Math.min(items / across, free * 6 / width));
+        if (items == 7 || items == 8) { across = items / 2; rows = 2; }
+        for (int i = 0; i < across * rows; i++) {
             BufferedImage item = look.items.get(i);
-            int side = side(item.getWidth(), width / 6.6f), middle = Math.round(width * (i + 0.5f) / items);
-            pen.drawImage(sized(item, side), middle - side / 2, (free - side) / 2, null);
+            int side = side(item.getWidth(), width / (rows > 1 ? 8f : 6.6f)), x = Math.round(width * (i % across + 0.5f) / across), y = Math.round(free * (i / across + 0.5f) / rows);
+            pen.drawImage(sized(item, side), x - side / 2, y - side / 2, null);
         }
         pen.dispose();
         return out;
+    }
+
+    /** A sky fills the room; a page of the interface is in the middle of it, as large as its pixels allow. */
+    private static void wide(Graphics2D pen, BufferedImage from, int width, int height) {
+        float fill = Math.max((float) width / from.getWidth(), (float) height / from.getHeight()), fit = Math.min((float) width / from.getWidth(), (height - 16f) / from.getHeight());
+        boolean sky = from.getWidth() * 10 > from.getHeight() * 16;
+        float scale = sky ? fill : fit >= 1 ? (float) Math.floor(fit * 2) / 2 : fit;
+        int across = Math.round(from.getWidth() * scale), down = Math.round(from.getHeight() * scale);
+        pen.setRenderingHint(RenderingHints.KEY_INTERPOLATION, scale == Math.round(scale) ? RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR : RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        pen.drawImage(from, (width - across) / 2, (height - down) / 2, across, down, null);
     }
 
     /** Larger pixel by pixel, smaller by halves, which mixes each four pixels into one. */

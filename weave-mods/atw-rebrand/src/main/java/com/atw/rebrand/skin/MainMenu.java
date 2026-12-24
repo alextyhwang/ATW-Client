@@ -2,7 +2,6 @@ package com.atw.rebrand.skin;
 
 import com.atw.rebrand.hook.LunarNames;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiScreenResourcePacks;
 import net.minecraft.client.gui.GuiSelectWorld;
 
 /** The design's main menu, drawn over Lunar's own buttons. Their actions stay Lunar's. */
@@ -13,7 +12,7 @@ public final class MainMenu {
 
     private MainMenu() {}
 
-    public static boolean styled() { return !LunarButtons.failed(); }
+    public static boolean styled() { return true; }
 
     /** Every Lunar menu with the shared corner and bottom buttons; only the main menu keeps them. */
     public static void trim(Object menu) {
@@ -23,8 +22,8 @@ public final class MainMenu {
             if (menu.getClass().getName().equals(LunarNames.MAIN_MENU.replace('/', '.'))) return;
             for (String name : new String[]{LunarNames.OPTIONS, LunarNames.LANGUAGE, LunarNames.CLIENT_MENU, LunarNames.REPLAYS, LunarNames.FABRIC_MODS, LunarNames.ACCOUNTS, LunarNames.QUIT})
                 Lunar.hide(Lunar.get(menu, name));
-        } catch (RuntimeException error) {
-            LunarButtons.fail(error);
+        } catch (RuntimeException | LinkageError error) {
+            Safe.broken(error);
         }
     }
 
@@ -32,6 +31,7 @@ public final class MainMenu {
 
     private static void arrange(Object menu) {
         try {
+            Safe.test("layout");
             float height = Lunar.call(menu, LunarNames.MENU_HEIGHT);
             unit = Paint.windowHeight() / height;
             Lunar.hide(Lunar.get(menu, LunarNames.STORE));
@@ -47,18 +47,14 @@ public final class MainMenu {
             Lunar.onClick(Lunar.get(menu, LunarNames.SINGLEPLAYER), (x, y, button) -> { open(new GuiSelectWorld(Minecraft.getMinecraft().currentScreen)); return true; });
             Lunar.onClick(settings, (x, y, button) -> ModsWindow.openMods(true));
 
-            Object packs = Lunar.get(menu, LunarNames.SKINS), color = Lunar.get(menu, LunarNames.COSMETICS), replays = Lunar.get(menu, LunarNames.REPLAYS);
-            if (replays != null) icon(replays, Icon.PLAY, "Replays", right(1200), corner(28), 43, 43, 20);
-            icon(packs, Icon.GRID, "Resource packs", right(1255), corner(28), 43, 43, 20);
-            Lunar.onClick(packs, (x, y, button) -> { open(new GuiScreenResourcePacks(Minecraft.getMinecraft().currentScreen)); return true; });
-            icon(color, Icon.IMAGE, "Accent color", right(1310), corner(28), 43, 43, 20);
-            Lunar.onClick(color, (x, y, button) -> { open(new AccentScreen(Minecraft.getMinecraft().currentScreen)); return true; });
+            Object replays = Lunar.get(menu, LunarNames.REPLAYS);
+            if (replays != null) icon(replays, Icon.PLAY, "Replays", right(1310), corner(28), 43, 43, 20);
             icon(Lunar.get(menu, LunarNames.QUIT), Icon.POWER, "Quit", right(1365), corner(28), 43, 43, 20);
-            if (Show.present()) Lunar.onClick(Lunar.get(menu, LunarNames.QUIT), (x, y, button) -> Reveal.quit());
-            for (Object shown : new Object[]{packs, color}) Lunar.show(shown, () -> true);
+            Lunar.onClick(Lunar.get(menu, LunarNames.QUIT), (x, y, button) -> { open(new QuitScreen(Minecraft.getMinecraft().currentScreen)); return true; });
             account(Lunar.get(menu, LunarNames.ACCOUNTS));
-        } catch (RuntimeException error) {
-            LunarButtons.fail(error);
+        } catch (RuntimeException | LinkageError error) {
+            // Without its places the menu is Lunar's, and it is laid out only once.
+            Safe.now(error);
         }
     }
 
@@ -142,8 +138,8 @@ public final class MainMenu {
 
     /** Replaces Lunar's panorama. */
     public static boolean background(Object menu) {
-        if (LunarButtons.failed()) return false;
         try {
+            Safe.test("background");
             Paint.open();
             try {
                 boolean editor = Lunar.is(menu, LunarNames.WRAPPED_MENU) && Lunar.is(Lunar.get(menu, LunarNames.WRAPPED_SCREEN), LunarNames.HUD_SCREEN);
@@ -155,14 +151,15 @@ public final class MainMenu {
             } finally { Paint.close(); }
             return true;
         } catch (RuntimeException | LinkageError error) {
-            return LunarButtons.fail(error);
+            Safe.ground();
+            return Safe.broken(error);
         }
     }
 
     /** The title and footer. Runs before the buttons, so nothing here can cover them. */
     public static void title(Object menu) {
-        if (LunarButtons.failed()) return;
         try {
+            Safe.test("title");
             Paint.open();
             try {
                 float moved = Reveal.moved();
@@ -178,7 +175,8 @@ public final class MainMenu {
                 });
             } finally { Paint.close(); }
         } catch (RuntimeException | LinkageError error) {
-            LunarButtons.fail(error);
+            Safe.title("ATW CLIENT", 40);
+            Safe.broken(error);
         }
     }
 

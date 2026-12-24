@@ -2,7 +2,8 @@
 
 python scripts/versions/starts.py TRIED PACKAGE [--only-classic]
 
-TRIED is a copy of PACKAGE in which each version was started twice, up to the main menu and half a minute longer.
+TRIED is a copy of PACKAGE in which each version was started twice: once up to the main menu and half a minute longer, and once
+into a world with animals and players for a minute. What only a world needs would otherwise be missing, and the picture stands still when it comes.
 A cache belongs to the jars and mods it was recorded with, wherever they are, and any other start leaves it alone.
 Sizes: 1.8.9 about 40 MB, every other version 45 to 75 MB. The caches hold Lunar's and Minecraft's classes, so they
 belong into the private package only. Java's own class archive stays behind: it fits one computer.
