@@ -160,7 +160,11 @@ class RoomTest {
                     Thread.sleep(4);
                     page.getValue().run();
                 }
-                for (Paint.Mark mark : Paint.marks) Paint.edges.add(new float[] {mark.x(), mark.y(), mark.what().equals("text") ? mark.x() : mark.x() + mark.width(), mark.y() + mark.height()});
+                for (Paint.Mark mark : Paint.marks) {
+                    // The words of large buttons are the one thing on real pixels: they only have to be in the middle, which largeButtonsHaveLargeWords looks at.
+                    if (mark.what().equals("text") && mark.height() == Type.capitals(Type.of(Type.BUTTON))) continue;
+                    Paint.edges.add(new float[] {mark.x(), mark.y(), mark.what().equals("text") ? mark.x() : mark.x() + mark.width(), mark.y() + mark.height()});
+                }
                 assertFalse(Paint.edges.isEmpty(), page.getKey());
                 for (float[] edge : Paint.edges) for (int i = 0; i < 4; i++) edge[i] /= cell;
                 for (float[] edge : Paint.edges) for (int i = 0; i < 4; i++) {
@@ -173,6 +177,23 @@ class RoomTest {
             }
         }
         assertTrue(wrong.isEmpty(), wrong.size() + ":\n" + String.join("\n", wrong.stream().limit(60).toList()));
+    }
+
+    @Test void largeButtonsHaveLargeWords() {
+        for (float[] each : RowCheck.WINDOWS) {
+            window(each);
+            String where = RowCheck.name(each);
+            float size = Type.of(Type.BUTTON);
+            assertEquals(0, size % Type.GRID, where);
+            assertTrue(size >= Type.of(Type.ROW) * 4 / 3 - 0.01f && size <= Type.of(Type.ROW) * 3 / 2, where + ": " + size);
+            List<Paint.Mark> marks = RowCheck.drawn(() -> HudMenu.draw(true, true, "Advancements", false, button -> { }));
+            for (String word : new String[] {"Back to Game", "Mods", "Settings", "Save and Quit to Title"}) {
+                Paint.Mark text = marks.stream().filter(mark -> mark.what().equals("text") && mark.words().equals(word)).reduce((shadow, letters) -> letters).orElseThrow(() -> new AssertionError(word + " is cut in " + where));
+                Paint.Mark face = marks.stream().filter(mark -> mark.what().equals("button") && mark.x() <= text.x() && mark.x() + mark.width() >= text.x() + text.width() && mark.y() <= text.y() && mark.y() + mark.height() >= text.y() + text.height()).findFirst().orElseThrow(() -> new AssertionError(word + " is beside its button in " + where));
+                assertEquals(face.y() + face.height() / 2, text.y() + text.height() / 2, 1.01f, word + " in " + where);
+                assertEquals(face.x() + face.width() / 2, text.x() + text.width() / 2, size / Type.GRID + 1, word + " in " + where);
+            }
+        }
     }
 
     @Test void theTabsAndTheirWordsFit() {

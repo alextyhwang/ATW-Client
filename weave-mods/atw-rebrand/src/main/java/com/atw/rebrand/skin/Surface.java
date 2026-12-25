@@ -120,7 +120,7 @@ final class Surface {
 
     /** The loading bar turning into the main menu's first button. grown is 0 for the bar and 1 for the button. */
     static void between(float x, float y, float width, float height, float grown, Theme.Accent accent) {
-        Size bar = Size.SWITCH, button = Size.NORMAL;
+        Size bar = Size.SWITCH, button = Size.LARGE;
         float s = Paint.s, edge = Math.max(1, Math.round((bar.edge + (button.edge - bar.edge) * grown) * s)), bend = Paint.whole(height * BEND);
         accented = true;
         // A short brightening as the bar fills up, gone by the time it is a button.
@@ -149,8 +149,10 @@ final class Surface {
             while (end > 1 && Type.width(text.substring(0, end).trim() + "...", size) > room) end--;
             wide = Type.width(text = text.substring(0, end).trim() + "...", size);
         }
-        // Capitals are three quarters of the size tall.
-        text(text, x + Paint.whole((width - wide) / 2), y + Type.inside(height, size), size, light, enabled);
+        boolean large = size == Type.of(Type.BUTTON);
+        float left = (width - wide) / 2;
+        // The shadow is one cell of the letters.
+        Type.draw(text, size, x + (large ? Math.round(left) : Paint.whole(left)), y + Type.inside(height, size), ink(light, enabled), large ? size / Type.GRID : Paint.cell(), TEXT_SHADOW);
     }
 
     static void text(String text, float x, float y, float size, float light, boolean enabled) {
