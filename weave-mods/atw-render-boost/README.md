@@ -12,7 +12,8 @@ new Lunar or OptiFine must cost speed at worst, never a picture.
 | --- | --- | --- | --- |
 | `NameParseHook` | Keeps the parsed form of a player's hover text, see [below](#the-name-parse-cache) | one of ten classes differs from the known build | `-Datwboost.names=false`, `/atwboost names off` |
 | `ActiveChunkHook` | `World.setActivePlayerChunksAndCheckLight` skips chunks an earlier player already added. Same chunks, same order, same light checks | the two nested loops look different; past 64 players' places it runs the old loops | `-Datw.renderboost.uniqueChunks=false` |
-| `ChunkBufferHook` | Chunk building starts with small buffers. Minecraft enlarges one when a chunk needs it | a size is not Minecraft's own | `-Datw.renderboost.leanChunkBuffers=false` |
+| `ChunkBufferHook` | Chunk building starts with small buffers. Minecraft enlarges one when a chunk needs it | a size is not Minecraft's own; `BufferGrowHook` could not do its part | `-Datw.renderboost.leanChunkBuffers=false` |
+| `BufferGrowHook` | The buffer grows for water and lava too. Minecraft enlarges it only for blocks, and the game ended in a piece with very much water, sooner with a shader pack, whose corners are twice as long | `WorldRenderer` is another one | none: it only prevents a crash |
 | `TextureReadHook` | Reads the pixels of standard pictures directly for uploads, with every graphics driver | custom image classes, premultiplied alpha, parts of a picture: `getRGB` as before | `ATW_FAST_TEXTURE_READ=0` |
 | `GroundHook`, regions | One draw for each of OptiFine's Render Regions and layer, see [below](#the-ground) | a shader pack, Render Regions off, a field or a place in the code it needs is missing | `-Datw.ground.regions=false` |
 | `GroundHook`, sides | Leaves out the sides of blocks that look away from the camera | the same, and water. Off on a Mac, where it was slower | `-Datw.ground.sides=false`, on a Mac `=true` |

@@ -12,10 +12,12 @@ import org.objectweb.asm.tree.*;
  * sized at roughly 30% of the heap (93 builders, 977 MB of direct memory with a
  * 3 GB heap, measured 2026-12-20), almost all of it empty.
  *
- * Start each buffer smaller instead. WorldRenderer.growBuffer already enlarges a
- * buffer in 2 MB steps when a chunk needs more, and a grown buffer stays grown,
- * so memory follows what chunks actually use. Builder count and worker threads
- * are unchanged. Disable with -Datw.renderboost.leanChunkBuffers=false.
+ * Start each buffer smaller instead. WorldRenderer.growBuffer enlarges a buffer
+ * in 2 MB steps when a chunk needs more, and a grown buffer stays grown, so memory
+ * follows what chunks actually use. For water and lava it does so only since
+ * {@link BufferGrowHook}: without that one the sizes stay Minecraft's own. Builder
+ * count and worker threads are unchanged. Disable with
+ * -Datw.renderboost.leanChunkBuffers=false.
  */
 public final class ChunkBufferHook extends Hook {
     static final String PROPERTY = "atw.renderboost.leanChunkBuffers";
@@ -33,6 +35,9 @@ public final class ChunkBufferHook extends Hook {
         }
     }
 
+    /** Called where a buffer is made. By then WorldRenderer is loaded, so it is known whether it can grow. */
+    public static int size(int vanillaInts) { return BufferGrowHook.grows() ? leanSize(vanillaInts) : vanillaInts; }
+
     static boolean enabled() {
         return !"false".equalsIgnoreCase(System.getProperty(PROPERTY, "true"));
     }
@@ -46,14 +51,13 @@ public final class ChunkBufferHook extends Hook {
                 if (!(insn instanceof LdcInsnNode) || !(((LdcInsnNode) insn).cst instanceof Integer)) continue;
                 if (!constructsWorldRenderer(insn)) continue;
                 int vanilla = (Integer) ((LdcInsnNode) insn).cst;
-                int lean = leanSize(vanilla);
-                if (lean != vanilla) {
-                    ((LdcInsnNode) insn).cst = lean;
+                if (leanSize(vanilla) != vanilla) {
+                    method.instructions.insert(insn, new MethodInsnNode(Opcodes.INVOKESTATIC, "com/atw/renderboost/hook/ChunkBufferHook", "size", "(I)I", false));
                     changed++;
                 }
             }
         }
-        if (changed > 0) System.out.println("[ATW Render Boost] Lean chunk buffers: " + changed + " initial sizes reduced");
+        if (changed > 0) System.out.println("[ATW Render Boost] Lean chunk buffers: " + changed + " places found");
     }
 
     /** True when the next real instruction is new WorldRenderer(int). */
