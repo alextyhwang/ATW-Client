@@ -52,7 +52,7 @@ Update::Package Update::Package::read(const QString& root) {
         return {};
     const QJsonObject note = QJsonDocument::fromJson(file.readAll()).object();
     Package package{note[QStringLiteral("address")].toString(), note[QStringLiteral("system")].toString(), note[QStringLiteral("version")].toString(),
-                    qint64(note[QStringLiteral("build")].toDouble()), strings(note[QStringLiteral("files")])};
+                    qint64(note[QStringLiteral("build")].toDouble()), strings(note[QStringLiteral("files")]), note[QStringLiteral("nightly")].toBool()};
     // Programs come from there, so nobody on the way may change them. This computer itself is for tests.
     const QUrl address(package.address);
     const bool safe = address.scheme() == QLatin1String("https") || (address.scheme() == QLatin1String("http") && address.host() == QLatin1String("127.0.0.1"));
@@ -67,6 +67,10 @@ Update::Latest Update::Latest::read(const QByteArray& json, const QString& syste
     Latest latest{one[QStringLiteral("version")].toString(), qint64(one[QStringLiteral("build")].toDouble()), strings(one[QStringLiteral("news")]).mid(0, 3),
                   list.at(0).toString().toLatin1(), qint64(list.at(1).toDouble())};
     latest.big = qint64(one[QStringLiteral("big")].toDouble(double(latest.build)));
+    static const QRegularExpression count(QStringLiteral("^v\\d{1,5}$"));
+    latest.inner = one[QStringLiteral("inner")].toString();
+    if (!count.match(latest.inner).hasMatch())
+        latest.inner.clear();
     static const QRegularExpression number(QStringLiteral("^\\d{1,3}(\\.\\d{1,3}){1,3}$"));
     if (all[QStringLiteral("format")].toInt() != 1 || !hash(latest.list) || latest.size <= 0 || latest.size > (64 << 20) || !number.match(latest.version).hasMatch())
         return {};

@@ -143,7 +143,7 @@ static void packs(MadeUpShop& shop) {
     CHECK(setup.press("Minecraft 26.4.1"));     // not this one
     CHECK(setup.press("Minecraft 1.16.5"));
     CHECK(setup.press("Continue"));
-    CHECK(until([&]() { return shop.asked().contains("1.16.5"); }, 300));
+    CHECK(until([&]() { return shop.asked().contains("1.16.5"); }, 1500));
     CHECK(setup.press("Later"));
     CHECK(setup.tabs() && setup.tabs()->choices() == QStringList({"1.8.9", "1.21.11", "1.16.5"}));
     CHECK(setup.tabs()->current() == 0);

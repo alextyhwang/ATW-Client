@@ -19,6 +19,7 @@
 #include <memory>
 #include <mutex>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "launch/film.h"
@@ -52,6 +53,10 @@ struct Reel {
     QByteArray all, table;
     ReelHead head{};
     const char* data = nullptr;
+    // What it shows, in order: number and layer. A film counts in 240ths of a second and need not have all of them: each fourth one is there everywhere, the others only where
+    // the camera may fly slowly. No picture leans on one of a higher layer (0: 60 a second, 1: 120, 2: 240), so those are left out where nobody needs them.
+    std::vector<std::pair<quint32, quint8>> numbers;
+    std::vector<quint8> layers;         // in decoding order, as entry()
     const ReelEntry* entry(quint32 i) const { return reinterpret_cast<const ReelEntry*>(table.constData()) + i; }
     bool load(const QString& path);
     // Where to begin decoding for a place in the film: the last picture before it that needs no other.
@@ -80,7 +85,6 @@ public:
     std::thread thread;
     std::atomic<bool> stop{false}, isReady{false}, hasFailed{false}, visible{false}, hasArrived{false}, hurried{false}, toSpawn{false};
     std::atomic<double> expected{-1};
-    std::atomic<bool> sure{false};
     std::mutex lock;        // over, said and kept
     struct Over { QImage image; QPoint at; bool changed = false; } over[Film::kLayers];
     QImage kept;
@@ -91,7 +95,16 @@ protected:
     // One place in the file that is being read, by a thread of its own: reading takes longer now and then, drawing must not.
     struct Tape {
         virtual ~Tape() = default;
-        quint32 at = 0, show = 0;               // the next one to decode, and to show
+        quint32 at = 0, show = 0;               // the next one to decode, and the number of the next one to show
+        size_t turn = 0;                        // where that is in Reel::numbers
+        std::atomic<int> detail{0};             // the highest layer that is wanted from now on
+        std::vector<std::pair<quint32, int>> layers;    // and what was wanted from which number on
+        int wanted(quint32 number) const {
+            for (auto each = layers.rbegin(); each != layers.rend(); ++each)
+                if (each->first <= number)
+                    return each->second;
+            return 0;
+        }
         std::map<quint32, Image> early;         // decoded before their turn
         size_t ahead = 0;
         std::vector<Image> spare, drawn;        // drawn: passed, but maybe still in the last picture on the screen
@@ -148,7 +161,8 @@ protected:
 
 private:
     bool read(Tape& from, Picture& p);
-    TapeRef play(double from);
+    TapeRef play(double from, int detail);
+    void turnTo(Tape& tape, quint32 number) const;
     static void ahead(const TapeRef& which);
     static void end(TapeRef& which);
     static bool waitFor(const TapeRef& which, size_t count);

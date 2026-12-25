@@ -10,7 +10,8 @@ python modern/build.py --cache CACHE --out MODS --java JAVA25/bin/java.exe 26.4.
 ## One set of sources
 
 `src/main/java` serves every version. Lines between `//#if MC >= 12100` and `//#endif` are kept per version; 1.21 is 12100 and 26.4.1 is 260401. `//#only RULE` in
-the first line keeps a whole file to some versions. Keep these marks inside `game/` and `mixin/` where possible, so that features never ask for the version.
+the first line keeps a whole file to some versions. A place a mixin reaches for can be missing in one version and still compile, so every build looks
+them all up in that version's jar (`tools/Hooks.java`) and fails by name. Keep these marks inside `game/` and `mixin/` where possible, so that features never ask for the version.
 
 | Folder | What is in it |
 | --- | --- |
