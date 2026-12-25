@@ -118,6 +118,7 @@ public final class Inside {
         if (world != currentWorld) {
             reset();
             world = currentWorld;
+            make();
         }
         int bx = floor(x), bz = floor(z), at = floor(feet + 0.01);
         if (ground.loaded(bx, bz)) {
@@ -213,11 +214,15 @@ public final class Inside {
         stale = true;
     }
 
+    /** On joining a world, not at the first door: it takes about 4 MB and the length of a frame or two. */
+    private void make() {
+        if (cache != null) return;
+        slice = new Slice((bx, bz) -> cache.refresh(bx, bz));
+        cache = TerrainCache.inside(maker, log, slice);
+        cache.make();
+    }
+
     private void prepare(Ground ground, double x, int at, double z, double feet, boolean angled, long start) {
-        if (cache == null) {
-            slice = new Slice((bx, bz) -> cache.refresh(bx, bz));
-            cache = TerrainCache.inside(maker, log, slice);
-        }
         cache.setDiorama(angled);
         int bx = floor(x), bz = floor(z);
         sincePass++;

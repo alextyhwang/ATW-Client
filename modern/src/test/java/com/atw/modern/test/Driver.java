@@ -412,6 +412,7 @@ public final class Driver implements Runnable {
                         time.setInt(null, 8000);
                         break;
                     }
+                    case "left": c.place().corner = 0; break; // beside Lunar's own, where that is there too
                     case "change": say("map " + Atw.minimap.change()); break;
                     case "point": Atw.minimap.point(); break;
                     case "add": com.atw.modern.link.LunarMap.add(me.getX() + 40, me.getY(), me.getZ() + 25); break;

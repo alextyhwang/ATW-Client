@@ -28,7 +28,7 @@ public final class TerrainCache {
     /** The same for the big map while the small one is in view. */
     public static final long PREWARM_NANOS = 125000, PREWARM_HEADROOM_NANOS = 350000;
     public static final int PREWARM_SAMPLES = 192;
-    private static final int NEAR = 24, FIRST = 16, RING = 8;
+    private static final int NEAR = 24, FIRST = 24, RING = 8;
     private static final int[] IDLE_TICKS = {20, 80, 200}, IDLE_SAMPLES = {256, 128, 64};
     private static final int NEAR_REFRESH_DIVISOR = 5;
     /** The second also stands for what was not looked at yet. The shader tells the two apart by their red. */
@@ -119,11 +119,14 @@ public final class TerrainCache {
         return canDraw() && !busy();
     }
 
-    /** Whether everything this many blocks around the player was looked at and sent. */
+    /** Whether everything this many blocks around the player was looked at and sent: each place near them, and farther away every second one, from which the others are filled. */
     boolean knows(int blocks) {
         if (!canDraw() || !nearRefresh.isEmpty() || needsFullUpload || dirtyCount > 0) return false;
-        int away = Math.min(reach, (int) (blocks / blocksPerSample));
-        for (int z = centerZ - away; z <= centerZ + away; z++) for (int x = centerX - away; x <= centerX + away; x++) if (!valid[index(x, z)]) return false;
+        int away = Math.min(reach, (int) (blocks / blocksPerSample)), near = Math.min(FIRST, away);
+        for (int z = centerZ - away; z <= centerZ + away; z++) for (int x = centerX - away; x <= centerX + away; x++) {
+            if (((x | z) & 1) != 0 && (Math.abs(x - centerX) > near || Math.abs(z - centerZ) > near)) continue;
+            if (!valid[index(x, z)]) return false;
+        }
         return true;
     }
 
@@ -237,17 +240,20 @@ public final class TerrainCache {
         return count;
     }
 
+    /** Its two pictures. */
+    void make() {
+        surfaceSheet = maker.make(name, SIZE, SIZE);
+        spanSheet = maker.make(name + "_under", 2 * SIZE, SIZE);
+        pixels = surfaceSheet.data();
+        spans = spanSheet.data();
+        Arrays.fill(pixels, UNLOADED_COLOR);
+        Arrays.fill(spans, 0);
+        needsFullUpload = true;
+    }
+
     private void prepare(Object currentWorld, Ground from, double x, double feet, double z) {
         try {
-            if (surfaceSheet == null) {
-                surfaceSheet = maker.make(name, SIZE, SIZE);
-                spanSheet = maker.make(name + "_under", 2 * SIZE, SIZE);
-                pixels = surfaceSheet.data();
-                spans = spanSheet.data();
-                Arrays.fill(pixels, UNLOADED_COLOR);
-                Arrays.fill(spans, 0);
-                needsFullUpload = true;
-            }
+            if (surfaceSheet == null) make();
             int targetX = floor(x / blocksPerSample), targetZ = floor(z / blocksPerSample);
             moved = false;
             ground = from;
@@ -362,12 +368,13 @@ public final class TerrainCache {
 
     /** From the player outwards, ring by ring, so the edge of what is not known yet stays away from the middle. */
     private void enqueueAll() {
+        // Around the player each place at once. Farther away every second one first, and the others from it until it is their turn.
+        enqueue(centerX - FIRST, centerX + FIRST, centerZ - FIRST, centerZ + FIRST, Task.ALL);
         enqueueAll(Task.COARSE);
         enqueueAll(Task.REST);
     }
 
     private void enqueueAll(int part) {
-        enqueue(centerX - FIRST, centerX + FIRST, centerZ - FIRST, centerZ + FIRST, part);
         for (int done = FIRST; done < reach; ) {
             int next = Math.min(reach, done + RING);
             enqueue(centerX - next, centerX + next, centerZ - next, centerZ - done - 1, part);

@@ -69,8 +69,9 @@ dark. Walls have the color of the block one sees from the inside, and ores have 
 - **One change, not two.** The opening of 10 blocks in the map of the surface, for a cover without walls, is a state of its own. It waits while a room may still come,
   is gone after one, comes after 1.5 s under a cover, and stays 1.5 s without. Without these rules a house changed the map twice within a fifth of a second. It grows
   and closes by one sample a tick.
-- **The new map is ready first**: `Inside.show` waits until everything the map can show is known and sent, for a second at most. The room itself has to be found for 32
-  blocks only, because outside a door the slice runs over the whole landscape. Until then a tick may take 1.5 ms for it.
+- **The new map is ready first**: `Inside.show` waits until everything the map can show is known and sent, for a second at most: each place within 24 blocks, and every second
+  one farther away, from which the others are filled. Before this, half of the new map was dark for almost a second. The slice looks at the player's own room first and at what lies under the sky
+  after it, because through an open door it runs over the whole landscape. Until the room is shown a tick may take 1.5 ms for it.
 - **The change** (`MapChange`) takes 340 ms, slow at both ends (the menus' own curve is too quick in its middle, on a map it looks like a jump): the new map grows from the player outwards, with a soft edge, over the old one. Who turns round
   halfway sees it go back from where it is. The big map's zoom glides along; players, frame and compass are drawn once, over both, and never jump. With "less motion"
   (`-Datw.calm`) it is a plain fade of 120 ms. Only while it runs the ground is drawn twice. Where the shader does not work there is no change to see.
@@ -78,8 +79,8 @@ dark. Walls have the color of the block one sees from the inside, and ores have 
   above the feet), so each floor of a house has its own map, and 32 blocks below. Every pass begins at the player again.
 - Once the flood was under the sky it goes 6 blocks into another covered place, so the house next door stays closed. Doors count as a way, iron ones do not. Ground
   under the sky that is lower than the cut is a little darker.
-- **How**: the slice is a third `TerrainCache`, one sample a block, beside the small and the big map of the surface. It is made when first needed (about 4 MB) and
-  gets the time per tick the surface had. The surface keeps a small share, so it is ready at the door. The big map comes as close as 1 block per pixel.
+- **How**: the slice is a third `TerrainCache`, one sample a block, beside the small and the big map of the surface. It is made on joining a world (about 4 MB; made at
+  the first door it was a long frame) and gets the time per tick the surface had. The surface keeps a small share, so it is ready at the door. The big map comes as close as 1 block per pixel.
 
 ## Test and measure
 
