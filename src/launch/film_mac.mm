@@ -12,6 +12,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
+#include <map>
 
 #import <AppKit/AppKit.h>
 #import <CoreVideo/CoreVideo.h>
@@ -77,10 +79,20 @@ void profile(Bits& b) {
     b.u(153, 8);                        // level 5.1
 }
 
-// What all pictures of a film say about it. pack.py lets nothing else through: no tiles, scaling lists, PCM or long term references, and no lists of references that
+// What every picture of a part of a film says about it: only this may be another one in the next part, which begins with a picture of its own.
+QByteArray kind(const HevcPicture& p) {
+    HevcPicture same = p;
+    same.place = same.lean = 0;
+    same.setBits = 0;
+    same.more &= 0xffffu;       // not whether a picture begins a group
+    same.number = 0;
+    memset(same.rest, 0, sizeof same.rest);
+    return QByteArray(reinterpret_cast<const char*>(&same), sizeof same);
+}
+
+// The same as an H.265 stream says it. pack.py lets nothing else through: no tiles, scaling lists, PCM or long term references, and no lists of references that
 // belong to the stream.
-CMVideoFormatDescriptionRef describe(const Reel& reel) {
-    const HevcPicture& p = reel.entry(0)->about;
+CMVideoFormatDescriptionRef describe(const Reel& reel, const HevcPicture& p) {
     if (p.sets || p.longSets)
         return nullptr;
     const auto tool = [&p](int bit) { return p.tools >> bit & 1; };
@@ -157,19 +169,18 @@ class FilmMac : public FilmPlayer {
     CVMetalTextureCacheRef cache = nullptr;
     struct Layer { id<MTLTexture> texture = nil; QPoint at; } layers[Film::kLayers + 1];
     float part[4] = {0, 0, 1, 1};   // of the film's picture that the window shows
-    CMVideoFormatDescriptionRef about = nullptr;
+    std::map<QByteArray, CMVideoFormatDescriptionRef> about;        // of each kind of part in this file
     const Reel* aboutReel = nullptr;
     bool presented = false;
 
     struct Reader : Tape {
         VTDecompressionSessionRef session = nullptr;
-        CMVideoFormatDescriptionRef about = nullptr;
+        QByteArray kind;
     };
 
 public:
     ~FilmMac() override {
-        if (about)
-            CFRelease(about);
+        forget();
         if (cache)
             CFRelease(cache);
     }
@@ -201,6 +212,12 @@ public:
     void detach() override { [view removeFromSuperview]; view = nil; }
 
 private:
+    void forget() {
+        for (const auto& each : about)
+            if (each.second)
+                CFRelease(each.second);
+        about.clear();
+    }
     void beginThread(bool) override { pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0); }
     void endThread(bool) override {}
 
@@ -243,25 +260,32 @@ private:
     TapeRef blank() override {
         // Called by the film's thread alone, before any reader has this file.
         if (aboutReel != reel.get()) {
-            if (about)
-                CFRelease(about);
-            about = describe(*reel);
+            forget();
+            for (quint32 i = 0; i < reel->head.count; ++i)
+                if (const HevcPicture& p = reel->entry(i)->about; p.begins())
+                    if (const QByteArray one = kind(p); !about.count(one))
+                        about[one] = describe(*reel, p);
             aboutReel = reel.get();
         }
-        auto tape = std::make_shared<Reader>();
-        tape->about = about;
-        return tape;
+        return std::make_shared<Reader>();
     }
 
-    bool open(Tape& tape) override {
+    bool open(Tape& tape) override { return begin(static_cast<Reader&>(tape), reel->entry(tape.at)->about); }
+
+    // A decoder for the part that begins with this picture.
+    bool begin(Reader& to, const HevcPicture& first) {
         @autoreleasepool {
-            auto& to = static_cast<Reader&>(tape);
-            if (!to.about)
+            to.kind = kind(first);
+            const auto found = about.find(to.kind);
+            if (found == about.end() || !found->second)
                 return say("the film does not say what it is");
+            if (to.session && VTDecompressionSessionCanAcceptFormatDescription(to.session, found->second))
+                return true;
+            shut(to);
             NSDictionary* how = @{(id)kVTVideoDecoderSpecification_RequireHardwareAcceleratedVideoDecoder: @YES};
             NSDictionary* pictures = @{(id)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange), (id)kCVPixelBufferMetalCompatibilityKey: @YES,
                                        (id)kCVPixelBufferIOSurfacePropertiesKey: @{}};
-            const OSStatus r = VTDecompressionSessionCreate(kCFAllocatorDefault, to.about, (__bridge CFDictionaryRef)how, (__bridge CFDictionaryRef)pictures, nullptr, &to.session);
+            const OSStatus r = VTDecompressionSessionCreate(kCFAllocatorDefault, found->second, (__bridge CFDictionaryRef)how, (__bridge CFDictionaryRef)pictures, nullptr, &to.session);
             if (r)
                 return say("no H.265 decoder", r);
             VTSessionSetProperty(to.session, kVTDecompressionPropertyKey_RealTime, kCFBooleanTrue);
@@ -281,6 +305,8 @@ private:
     bool decode(Tape& tape, const ReelEntry& entry) override {
         @autoreleasepool {
             auto& from = static_cast<Reader&>(tape);
+            if (entry.about.begins() && kind(entry.about) != from.kind && !begin(from, entry.about))
+                return false;
             {
                 std::lock_guard<std::mutex> hold(from.lock);
                 from.spare.clear();     // the decoder has a pool of its own and takes them back
@@ -296,7 +322,7 @@ private:
             if (!r)
                 r = CMBlockBufferReplaceDataBytes(reel->data + entry.at + 3, block, 4, bytes);
             if (!r)
-                r = CMSampleBufferCreateReady(kCFAllocatorDefault, block, from.about, 1, 0, nullptr, 1, &whole, &sample);
+                r = CMSampleBufferCreateReady(kCFAllocatorDefault, block, about.at(from.kind), 1, 0, nullptr, 1, &whole, &sample);
             if (!r) {
                 __block CVImageBufferRef seen = nullptr;
                 __block OSStatus done = noErr;

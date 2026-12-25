@@ -65,7 +65,7 @@ int main(int argc, char* argv[]) {
         film.show();
         time.restart();
         while (time.elapsed() < seconds * 1000 && !film.failed()) {
-            film.expect(seconds - time.elapsed() / 1000., time.elapsed() > seconds * 600);
+            film.expect(seconds - time.elapsed() / 1000.);
             rest(200);
         }
         film.hurry();

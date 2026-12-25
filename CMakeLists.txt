@@ -165,6 +165,8 @@ set(ATW_CORE_SOURCES
         src/launch/launchshow.h
         src/launch/film.cpp
         src/launch/film.h
+        src/launch/startguess.cpp
+        src/launch/startguess.h
         src/launch/filmplayer.cpp
         src/launch/filmplayer.h
         src/launch/startwords.cpp
