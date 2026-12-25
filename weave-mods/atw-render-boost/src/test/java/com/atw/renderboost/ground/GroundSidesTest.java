@@ -59,7 +59,7 @@ class GroundSidesTest {
         Holes holes = new Holes(64, 64);
         holes.note(16, 0, 16, 16);
         GroundSides sides = new GroundSides();
-        sides.sort(in, out, where, quads, holes);
+        sides.sort(in, out, where, quads, holes, false);
         assertEquals(quads * 4, sides.from[GroundSides.ALL]);
         boolean[] there = new boolean[quads];
         for (int s = 0; s < GroundSides.ALL; s++) for (int corner = sides.from[s], last = -1; corner < sides.from[s + 1]; corner += 4) {
@@ -86,7 +86,7 @@ class GroundSidesTest {
         // Two corners changed places: one half looks up, one down.
         for (int i = 0; i < 3; i++) { int a = GroundSides.CORNER + i, b = 2 * GroundSides.CORNER + i, keep = in[a]; in[a] = in[b]; in[b] = keep; }
         GroundSides sides = new GroundSides();
-        sides.sort(in, out, new int[2], 2, null);
+        sides.sort(in, out, new int[2], 2, null, false);
         assertEquals(8, sides.from[GroundSides.OTHER + 1] - sides.from[GroundSides.OTHER]);
     }
 }

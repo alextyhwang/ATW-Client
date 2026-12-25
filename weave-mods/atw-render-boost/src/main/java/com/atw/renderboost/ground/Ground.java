@@ -50,6 +50,8 @@ public final class Ground {
         int x, z, far;
         /** What nobody can see through, and the rest. */
         final Ranges plain = new Ranges(), holes = new Ranges();
+        /** The same of what {@link PackedGround} cannot pack. Empty everywhere else. */
+        final Ranges plainOdd = new Ranges(), holesOdd = new Ranges();
 
         @Override public int compareTo(Group other) { return Integer.compare(far, other.far); }
     }
@@ -82,17 +84,18 @@ public final class Ground {
             if (sides != null && sides.from[GroundSides.ALL] == range.size) {
                 if (GroundSides.on) sides.add(last, range.position);
                 else sides.addAll(last, range.position);
-            } else (layer == 0 ? last.plain : last.holes).add(range.position, range.size, water);
+            } else (!PackedGround.WANTED || water ? layer == 0 ? last.plain : last.holes : layer == 0 ? last.plainOdd : last.holesOdd).add(range.position, range.size, water);
         }
         if (used > 1) Arrays.sort(groups, 0, used);
+        if (!water) PackedGround.layer();
         // The top of grass and its sides stand in the layer with holes. Without the test for holes a graphics chip can tell before it paints a pixel whether it shows.
         boolean some = false;
-        for (int i = 0; i < used; i++) some |= groups[i].plain.n > 0;
+        for (int i = 0; i < used; i++) some |= groups[i].plain.n + groups[i].plainOdd.n > 0;
         boolean test = layer != 0 && !water && plain && some;
         if (test) GlStateManager.disableAlpha();
-        for (int i = 0; i < used; i++) draw(list, groups[i], groups[i].plain, x, y, z);
+        for (int i = 0; i < used; i++) draw(list, groups[i], groups[i].plain, groups[i].plainOdd, x, y, z, water, false);
         if (test) GlStateManager.enableAlpha();
-        for (int i = 0; i < used; i++) { Group group = groups[water ? used - 1 - i : i]; draw(list, group, group.holes, x, y, z); }
+        for (int i = 0; i < used; i++) { Group group = groups[water ? used - 1 - i : i]; draw(list, group, group.holes, group.holesOdd, x, y, z, water, true); }
         for (int i = 0; i < used; i++) {
             VboRegion region = groups[i].region;
             // As OptiFine does after each draw: holes are closed bit by bit.
@@ -107,16 +110,19 @@ public final class Ground {
         return true;
     }
 
-    private static void draw(GroundList list, Group group, Ranges which, double x, double y, double z) {
-        if (which.n == 0) return;
+    private static void draw(GroundList list, Group group, Ranges which, Ranges odd, double x, double y, double z, boolean water, boolean test) {
+        if (which.n + odd.n == 0) return;
         GlStateManager.pushMatrix();
         GlStateManager.translate((float) (group.x - x), (float) -y, (float) (group.z - z));
-        group.region.bindBuffer();
-        list.atw$pointers();
-        GroundArrays.draw(which);
+        if (water || !PackedGround.draw(group.region, which, odd, test)) {
+            group.region.bindBuffer();
+            list.atw$pointers();
+            if (which.n > 0) GroundArrays.draw(which);
+            if (odd.n > 0) GroundArrays.draw(odd);
+        }
         GlStateManager.popMatrix();
         draws++;
-        ranges += which.n;
+        ranges += which.n + odd.n;
     }
 
     private static Group group(VboRegion region, int x, int z, int cellX, int cellZ) {
@@ -130,7 +136,7 @@ public final class Ground {
         group.x = x;
         group.z = z;
         group.far = Math.abs((group.x >> 8) - cellX) + Math.abs((group.z >> 8) - cellZ);
-        group.plain.n = group.holes.n = 0;
+        group.plain.n = group.holes.n = group.plainOdd.n = group.holesOdd.n = 0;
         return group;
     }
 

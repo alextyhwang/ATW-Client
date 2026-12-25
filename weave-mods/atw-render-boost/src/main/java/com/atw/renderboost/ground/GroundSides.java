@@ -48,17 +48,17 @@ public final class GroundSides {
         if (space[0] == null || space[0].length < size) { space[0] = new int[size + size / 2]; space[1] = new int[size + size / 2]; space[2] = new int[quads + quads / 2 + 1]; }
         ints.get(space[0], 0, size);
         GroundSides sides = new GroundSides();
-        sides.sort(space[0], space[1], space[2], quads, layer == 0 ? null : Holes.now());
+        sides.sort(space[0], space[1], space[2], quads, layer == 0 ? null : Holes.now(), PackedGround.WANTED);
         ints.clear();
         ints.put(space[1], 0, size);
         mesh.atw$sides(sides);
     }
 
     /** Holes null: nothing here has any. */
-    void sort(int[] in, int[] out, int[] side, int quads, Holes holes) {
+    void sort(int[] in, int[] out, int[] side, int quads, Holes holes, boolean packed) {
         for (int i = 0; i < ALL; i++) plane[i] = i % WAYS < OTHER ? Float.NEGATIVE_INFINITY : Float.POSITIVE_INFINITY;
         for (int quad = 0; quad < quads; quad++) {
-            int which = side(in, quad * QUAD, holes == null || holes.none(in, quad * QUAD) ? 0 : WAYS);
+            int which = side(in, quad * QUAD, holes == null || holes.none(in, quad * QUAD) ? 0 : WAYS, packed);
             side[quad] = which;
             from[which + 1] += 4;
         }
@@ -71,7 +71,9 @@ public final class GroundSides {
         }
     }
 
-    private int side(int[] in, int at, int first) {
+    private int side(int[] in, int at, int first, boolean packed) {
+        // What cannot be packed stands with those that look everywhere, which are drawn from OptiFine's own buffer.
+        if (packed && !PackedGround.fits(in, at)) return first + OTHER;
         for (int axis = 0; axis < 3; axis++) {
             int p = in[at + axis];
             if (p != in[at + CORNER + axis] || p != in[at + 2 * CORNER + axis] || p != in[at + 3 * CORNER + axis]) continue;
@@ -120,14 +122,14 @@ public final class GroundSides {
         for (int first = 0; first < ALL; first += WAYS) {
             if (from[first + WAYS] == from[first]) continue;
             int seen = seen(x, y, z, first);
-            Ground.Ranges to = first == 0 ? group.plain : group.holes;
-            for (int i = 0; i < WAYS; i++) if ((seen >> i & 1) != 0 && from[first + i + 1] > from[first + i]) to.add(position + from[first + i], from[first + i + 1] - from[first + i], true);
+            Ground.Ranges to = first == 0 ? group.plain : group.holes, odd = !PackedGround.WANTED ? to : first == 0 ? group.plainOdd : group.holesOdd;
+            for (int i = 0; i < WAYS; i++) if ((seen >> i & 1) != 0 && from[first + i + 1] > from[first + i]) (i == OTHER ? odd : to).add(position + from[first + i], from[first + i + 1] - from[first + i], true);
         }
     }
 
     void addAll(Ground.Group group, int position) {
-        if (from[WAYS] > 0) group.plain.add(position, from[WAYS], true);
-        if (from[ALL] > from[WAYS]) group.holes.add(position + from[WAYS], from[ALL] - from[WAYS], true);
+        if (from[WAYS] > 0) (PackedGround.WANTED ? group.plainOdd : group.plain).add(position, from[WAYS], true);
+        if (from[ALL] > from[WAYS]) (PackedGround.WANTED ? group.holesOdd : group.holes).add(position + from[WAYS], from[ALL] - from[WAYS], true);
     }
 
     int seen(float x, float y, float z, int first) {

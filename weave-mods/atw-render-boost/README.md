@@ -18,6 +18,7 @@ new Lunar or OptiFine must cost speed at worst, never a picture.
 | `GroundHook`, regions | One draw for each of OptiFine's Render Regions and layer, see [below](#the-ground) | Render Regions off, a field or a place in the code it needs is missing | `-Datw.ground.regions=false` |
 | `GroundHook`, sides | Leaves out the sides of blocks that look away from the camera | the same, and water. Off on a Mac, where it was slower | `-Datw.ground.sides=false`, on a Mac `=true` |
 | `GroundHook`, no holes | Draws the top and the sides of grass, and whatever else in the layers with holes has none, without the test for holes, see [below](#sides-without-holes) | as for the sides above; a picture that moves, is smaller than 16 pixels or was never seen whole counts as having holes | `-Datw.ground.plain=false` |
+| `PackedGroundHook` | With our Metal library only: the ground from 20 bytes a corner in place of 28 and with functions of its own, see [below](#packed-ground) | no library that takes draws in one call; another `VboRegion`; red and blue glasses. While the library refuses, OpenGL draws | `-Datw.ground.packed=false` |
 | `GroundSearchHook` | Finds the ground in view without searching again whenever the camera turns, see [below](#the-ground-in-view) | a field or a place in the code it needs is missing; the camera above or below the world, a spectator, F3's switch for seeing through everything, the shadow of a shader pack | `-Datw.ground.search=false` |
 | `RegionGapsHook` | Pieces of ground go into gaps in OptiFine's Render Regions and are never moved, see [below](#pieces-that-never-move) | OptiFine's class looks different; on a Mac | `-Datw.ground.gaps=false` |
 | `RegionChoiceHook` | No Render Regions while a shader pack is on | OptiFine's option or the making of the pieces looks different; on a Mac | `-Datw.pack.regions=true`: with a pack too |
@@ -127,6 +128,16 @@ test off, then the rest with it.
 
 - `Holes` knows which pictures have none. It looks when Minecraft throws a picture's pixels away after it went into the block texture (`TextureAtlasSprite.clearFramesTextureData`), and begins anew with each new texture.
 - The green edge lies exactly on the side below it. The side comes first in any case now, as it did before.
+
+### Packed ground
+
+On a Mac with [our Metal library](../../src/mac/atwgl/README.md) the graphics chip is the limit, and most of what the ground costs there is its corners. OptiFine's have 28 bytes. `PackedGround` keeps a second buffer beside each of
+OptiFine's, with the same corners in the same places and 20 bytes for each: the place in 128ths of a block, light in two bytes, color and the texture's place as they were. It hands the library whole lists of draws.
+
+- `PackedGroundHook` tells it when OptiFine sends ground, moves it within a buffer or drops the buffer. OptiFine makes its buffers larger without moving anything in them, so ours grows by itself.
+- What does not lie on the grid, as flowers, is found while a piece is built. `GroundSides` puts it with the sides that look everywhere, and all of those come from OptiFine's own buffer.
+- The Metal functions have to make the same sums as the library's own for old OpenGL, or depth and colors differ by a hair.
+- 16 bytes, with the texture's place rounded too, brought 0.02 ms more and showed.
 
 ## The ground in view
 
