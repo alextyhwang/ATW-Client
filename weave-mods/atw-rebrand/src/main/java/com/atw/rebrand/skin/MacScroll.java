@@ -6,7 +6,7 @@ import org.lwjgl.input.Mouse;
 
 /**
  * What macOS itself says about scrolling, from our small library (src/mac/scroll.mm). LWJGL 2 keeps neither the kind nor the momentum. Each number is what
- * came since it was last asked. The library also keeps a left click one while Control, which sprints, is held.
+ * came since it was last asked. The library also keeps a left click one while Control, which sprints, is held, and hears of Space for {@link Show#listen}.
  */
 public final class MacScroll {
     private static Boolean ready;
@@ -41,6 +41,9 @@ public final class MacScroll {
     private static native void start();
 
     private static native void playing(boolean on);
+
+    /** How often Space was pressed in the game's window. */
+    static native int spaces();
 
     /** Points the fingers moved. */
     static native double finger();

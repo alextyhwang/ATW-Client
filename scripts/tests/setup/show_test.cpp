@@ -1,6 +1,6 @@
 // The launch animation of 1.8.9 without a screen and without a game: Space for Hypixel, the files it and the game leave each other, and every
 // way out of a join that nobody sees.
-//   show_test toggle|remembers|keys|offline|off|world|other|quit|closed|silent|esc|bar|pictures [OUT]
+//   show_test toggle|remembers|keys|offline|off|late|landing|unanswered|quick|world|other|quit|closed|silent|esc|bar|pictures [OUT]
 #include <QApplication>
 #include <QDir>
 #include <QElapsedTimer>
@@ -47,7 +47,7 @@ struct Start {
     QPointer<LaunchShow> show;
     QElapsedTimer since;
 
-    explicit Start(bool online = true, QSize size = QSize(960, 540)) {
+    explicit Start(bool online = true, QSize size = QSize(960, 540), bool quick = false) {
         LaunchShow::clear();
         game.start(QCoreApplication::applicationFilePath(), {QStringLiteral("game")});
         game.waitForStarted();
@@ -55,6 +55,13 @@ struct Start {
         const QRect screen(QPoint(), size);
         show = new LaunchShow(screen, {QRect(100, 40, 400, 460), QRect(140, 380, 320, 62), QImage()}, QStringLiteral("1.8.9"));
         show->open();
+        if (quick) {
+            LaunchShow::put("online");
+            rest(900);
+            LaunchShow::put("at", "1 Almost there");
+            CHECK(!menu());
+            return;
+        }
         rest(1800);
         if (online)
             LaunchShow::put("online");
@@ -97,6 +104,25 @@ struct Start {
         LaunchShow::put(joins ? "joining" : "drawn");
         since.start();
         return joins;
+    }
+    // Its menu is there, and it still looks for a yes until the launcher is gone. True when it joins.
+    static bool looks(int ms = 3000) {
+        QElapsedTimer time;
+        for (time.start(); time.elapsed() < ms && !LaunchShow::has("gone"); rest(80))
+            if (said("join") == "1") {
+                LaunchShow::put("joining");
+                return true;
+            }
+        return false;
+    }
+    void arrives() {        // in the world, and the window gives way to it
+        rest(600);
+        CHECK(show && !LaunchShow::has("gone"));
+        since.start();
+        LaunchShow::put("drawn", "world");
+        const int took = uncovered();
+        CHECK(took > 400 && took < 1050);
+        CHECK(until([]() { return LaunchShow::has("joined-1.8.9"); }));
     }
     int uncovered(int ms = 4000) {
         until([this]() { return !show; }, ms);
@@ -168,21 +194,26 @@ static void keys() {
     // Still down from before, when ours had it.
     Package::put("space", "");
     rest(100);
-    QWidget game;
-    game.show();
-    game.activateWindow();
-    CHECK(until([&]() { return !start.show->isActiveWindow(); }));
+    Package::put("space", "game");
     rest(200);
     CHECK(said("join") == "none");
     QFile::remove(space);
     rest(100);
     for (const char* wanted : {"1", "0", "1"}) {
-        Package::put("space", "");
+        Package::put("space", "game");
         rest(300);
         CHECK(Start::says(wanted));
         QFile::remove(space);
         rest(100);
     }
+    // On the Mac the game counts them.
+    LaunchShow::put("space", "1");
+    CHECK(Start::says("0"));
+    LaunchShow::put("space", "");           // half written
+    LaunchShow::put("space", "2");
+    CHECK(Start::says("1"));
+    rest(200);
+    CHECK(said("join") == "1");
 }
 
 static void offline() {
@@ -208,6 +239,78 @@ static void off() {
     start.key(Qt::Key_Space);
     CHECK(!start.menu());
     CHECK(start.uncovered() >= 0);
+}
+
+// Space when the menu is there already, but the launcher still over it.
+static void late() {
+    Start start;
+    CHECK(!start.menu());
+    rest(100);
+    start.key(Qt::Key_Space);
+    CHECK(Start::looks());
+    start.arrives();
+    CHECK(until([]() { return AccentSetting::joinsHypixel(); }));
+    CHECK(said("whole-1.8.9").toDouble() < 3.2);        // when the menu was there, not the world
+}
+
+// On, off and on again in the last moments, then Esc.
+static void landing() {
+    {
+        Start start;
+        CHECK(!start.menu());
+        rest(100);
+        for (int i = 0; i < 3; ++i)
+            start.key(Qt::Key_Space);
+        CHECK(Start::says("1"));
+        CHECK(Start::looks());
+        rest(150);
+        start.key(Qt::Key_Space);           // too late
+        CHECK(Start::says("1"));
+        start.arrives();
+    }
+    {
+        Start start;                        // begins with yes
+        CHECK(Start::says("1"));
+        start.key(Qt::Key_Space);
+        CHECK(Start::says("0"));
+        CHECK(!start.menu());
+        rest(60);
+        start.key(Qt::Key_Space);
+        start.key(Qt::Key_Space);
+        CHECK(!Start::looks());
+        CHECK(said("join") == "0");
+    }
+    Start start;
+    CHECK(!start.menu());
+    rest(60);
+    start.key(Qt::Key_Space);
+    start.since.start();
+    start.key(Qt::Key_Escape);
+    const int took = start.uncovered();
+    CHECK(took > 0 && took < 400);
+    CHECK(until([]() { return said("join") == "0"; }));
+}
+
+// A game that does not answer a late yes: its menu, a second later.
+static void unanswered() {
+    Start start;
+    CHECK(!start.menu());
+    rest(100);
+    start.since.start();
+    start.key(Qt::Key_Space);
+    const int took = start.uncovered();
+    QTextStream(stdout) << "uncovered after " << took << " ms" << Qt::endl;
+    CHECK(took > 1000 && took < 1600);
+    CHECK(until([]() { return said("join") == "0"; }));
+    CHECK(until([]() { return AccentSetting::joinsHypixel(); }));       // the next start does
+}
+
+// The menu is there before the letters are at home, and Space was on the last time: nobody has to press anything.
+static void quick() {
+    AccentSetting::saveJoinsHypixel(true);
+    Start start(true, QSize(960, 540), true);
+    CHECK(Start::looks());
+    start.arrives();
 }
 
 static void world() {
@@ -373,7 +476,8 @@ int main(int argc, char* argv[]) {
     }
     Package::make();
     AtwTheme::installApplicationTheme(app);
-    const std::pair<const char*, void (*)()> parts[] = {{"toggle", toggle}, {"remembers", remembers}, {"keys", keys}, {"offline", offline}, {"off", off}, {"world", world}, {"other", other},
+    const std::pair<const char*, void (*)()> parts[] = {{"toggle", toggle}, {"remembers", remembers}, {"keys", keys}, {"offline", offline}, {"off", off}, {"late", late}, {"landing", landing}, {"unanswered", unanswered}, {"quick", quick},
+                                                        {"world", world}, {"other", other},
                                                         {"quit", quit}, {"closed", closed}, {"silent", silent}, {"esc", esc}, {"bar", bar}};
     bool found = part == QLatin1String("pictures") && argc > 2;
     if (found)
