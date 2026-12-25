@@ -52,7 +52,7 @@ game's log, `This start takes Apple's OpenGL`. A newer library gets a new chance
 
 ## Not there yet
 
-Shader packs of OptiFine, multisampling, textures of one and three dimensions, a picture on two graphics chips. The End portal and the logic operation of selected text are written and were never looked at.
+Shader packs of OptiFine, multisampling, textures of one and three dimensions, a picture on two graphics chips. Not tried: the launcher's flight into the first menu frame, and another screen while the game runs.
 
 ## The switch, a proposal
 
