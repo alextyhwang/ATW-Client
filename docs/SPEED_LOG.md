@@ -22,6 +22,17 @@ word one to two seconds earlier.
 
 ## Native Metal
 
+C, 2026-12-25. [Native terrain in the driver](research/metal-1.8.9.md#native-terrain-inside-the-driver).
+Same game setup as [the driver](#legacy-metal-driver), including the fixed uniform cache. Two turns, Apple then
+hybrid, hybrid then Apple. All four completed with zero GL errors. No background disturbance flag on reported samples.
+The driver forces 120 Hz display sync. The first hybrid fight ended across a measurement file read and is excluded.
+
+| Trial | Apple | Metal with native terrain | Decision |
+|---|---|---|---|
+| 40 players, average / slowest 1% FPS | 216.1 / 106.6 and 221.8 / 124.5 | 120.0 / 89.3 and 120.0 / 91.9 | Keep Apple. Hybrid swap 2.25 and 2.23 ms, Apple 1.06 and 1.09. |
+| Fight | 221.5 / 133.2 and 217.5 / 116.3 | 77.8 / 61.5 | One clean hybrid sample. |
+| Same 19,443 calls in driver replay, native terrain off then on, 120 repeats | Driver alone, issue 7.62 ms, through finish 12.49 | Issue 4.56 ms, through finish 9.00 | First pair. The 406 terrain calls cost 3.092 then 0.107 ms in a separate profile. GPU query rose from 4.29 to 5.46 ms. |
+
 C, 2026-12-25. [Native scene](research/metal-1.8.9.md#native-scene-replay) from the same 19,443-call recording as
 the driver tests below. 40 players at 2400×1560, 300 prepared frames per run, Apple/Metal/Metal/Apple at nice 19,
 background CPU peaked at 1.04 cores. Wall interval in ms with up to three unfinished GL frames or two on Metal.

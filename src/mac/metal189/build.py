@@ -16,6 +16,24 @@ def run(*command, cwd=None):
     subprocess.run(command, cwd=cwd, check=True)
 
 
+def add_regions(source):
+    # These two hooks stay local to the opt-in experiment. No changes to Apple's framework.
+    base = source / "src/gl"
+    with (base / "compat.mm").open("a", encoding="utf-8") as f:
+        f.write('\n#include "region_state.inc"\n')
+    shutil.copy(HERE / "region_state.inc", base)
+    shader = (HERE / "regions.metal").read_text(encoding="utf-8")
+    (base / "regions.inc").write_text('static const char* atwRegionShader = R"msl(' + shader + ')msl";\n'
+                                      + (HERE / "regions.inc").read_text(encoding="utf-8"), encoding="utf-8")
+    path = base / "draw.mm"
+    code = path.read_text(encoding="utf-8")
+    start = code.index("API void APIENTRY glMultiDrawArrays(")
+    split = code.index("    if (drawcount > 1", start)
+    code = (code[:start] + '#include "regions.inc"\n\n' + code[start:split] +
+            '    if (mode == GL_QUADS && atwRegions(ctx, first, count, drawcount)) return;\n' + code[split:])
+    path.write_text(code, encoding="utf-8")
+
+
 def map_shader():
     shared = HERE.parents[2] / "weave-mods/optimal-zone/src/main/resources/atw-overlay/diorama.glsl"
     code = shared.read_text(encoding="utf-8").replace("vec", "float").replace("mod(", "fmod(")
@@ -50,6 +68,7 @@ def build(checkout, out):
         run("git", "clone", "--local", "--no-hardlinks", "--no-checkout", checkout, source)
         run("git", "checkout", "--detach", REVISION, cwd=source)
         run("git", "apply", HERE / "compat.patch", cwd=source)
+        add_regions(source)
         run("cmake", "-G", "Ninja", "-S", source, "-B", obj, "-DCMAKE_BUILD_TYPE=Release",
             "-DMGL_BUILD_TESTS=OFF", "-DCMAKE_OSX_DEPLOYMENT_TARGET=26.0", "-DCMAKE_OSX_ARCHITECTURES=arm64")
         run("cmake", "--build", obj, "-j", "4", "--target", "metalgldrv")

@@ -120,6 +120,21 @@ The timed loop alternates two shared pose buffers. `issue` includes copying pose
 All three are in nanoseconds. Extraction, initial uploads, shader compilation and readback happen outside timing.
 The [result](../SPEED_LOG.md#native-metal) excludes ground, gear, names, outlines, hand, HUD and presentation.
 
+### Native terrain inside the driver
+
+With the private Metal launch above, set `ATW_METAL_REGIONS=1` in the game environment. The same variable
+works in driver replay. Look for `ATW native regions active` in the driver log. Without it the normal driver draws.
+The [state check](../../src/mac/metal189/region_state.inc) accepts legacy GL quads over the original 28-byte
+OptiFine region buffers, with two modulating textures, no fog or lighting, and no custom program.
+[The encoder](../../src/mac/metal189/regions.inc) uses the driver's own textures, sampler views, VBO addresses,
+current render encoder, attachments, scissor, viewport and dynamic state. It retains the original range order,
+including translucent terrain. Resource use is marked against the driver's command serial.
+Other draws still go through GL. The switch leaves the game's Java submissions unchanged.
+
+The driver ordinarily presents with display sync even with vsync off in game. Its explicit
+`METALGLDRV_SWAP_INTERVAL=0` override is for measurement only. The driver warns of tearing and out-of-order
+presentation. See [the measurements](../SPEED_LOG.md#native-metal).
+
 ### Native scene replay
 
 Use the unhurt crowd recording with Render Regions, normal body and stencil shaders, ATW's angled map and
