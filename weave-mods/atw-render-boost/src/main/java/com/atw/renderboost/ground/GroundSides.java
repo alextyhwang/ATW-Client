@@ -1,5 +1,6 @@
 package com.atw.renderboost.ground;
 
+import com.atw.renderboost.MacOptions;
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 import net.minecraft.client.renderer.ActiveRenderInfo;
@@ -11,8 +12,8 @@ import net.minecraft.util.Vec3;
  * away one by one. Sorted on the thread that built the piece. Quads of the same direction keep their order, since some lie on top of each other.
  */
 public final class GroundSides {
-    /** Sorted when built, so that the switch below works for ground that is there already. */
-    private static final boolean SORT = Ground.on && !"false".equals(System.getProperty("atw.ground.sides"));
+    /** Not on a Mac: there each piece in a draw costs more than the corners it saves. Sorted when built, so that the switch below works for ground that is there already. */
+    private static final boolean SORT = Ground.on && Boolean.parseBoolean(System.getProperty("atw.ground.sides", String.valueOf(!MacOptions.mac())));
     public static boolean on = SORT;
     /** Bytes 0 to 11 of a corner are its place. OptiFine's shader packs use longer corners, which stay unsorted. */
     static final int CORNER = 7, QUAD = CORNER * 4;

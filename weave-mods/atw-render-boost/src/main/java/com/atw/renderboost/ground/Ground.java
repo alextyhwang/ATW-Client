@@ -1,6 +1,5 @@
 package com.atw.renderboost.ground;
 
-import com.atw.renderboost.MacOptions;
 import java.util.Arrays;
 import java.util.List;
 import net.minecraft.client.renderer.GlStateManager;
@@ -16,8 +15,7 @@ import org.lwjgl.opengl.GL15;
  * the regions by it is a true order from near to far, and for water from far to near. Inside a region the pieces keep OptiFine's order.
  */
 public final class Ground {
-    /** On a Mac not yet: nobody has measured it there. */
-    public static boolean on = Boolean.parseBoolean(System.getProperty("atw.ground.regions", String.valueOf(!MacOptions.mac())));
+    public static boolean on = !"false".equals(System.getProperty("atw.ground.regions"));
     static final int WATER = 3, QUADS = 7;
     private static final Group[] NONE = {};
     private static Group[] groups = NONE;
