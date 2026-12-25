@@ -3,12 +3,18 @@
 #include "../../src/core/shaders/shaderdesk.h"
 
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDir>
+#include <QEventLoop>
 #include <QFile>
+#include <QHash>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QTcpServer>
+#include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTextStream>
+#include <QTimer>
 
 // What 1.8.9 draws with.
 #ifdef Q_OS_WIN
@@ -137,6 +143,13 @@ static void words(const QString& dir) {
         return QString();
     };
     CHECK(note(laptop, "unbound") == "Too heavy here|" && note(strong, "unbound") == "Heavy|" && note(strong, "mellow") == "Light|");
+    // The first one after Off is the best for this computer.
+    CHECK(note(laptop, "makeup") == "Best here|" && note(laptop, "reimagined") == "Too heavy here|" && note(strong, "reimagined") == "Best here|" && note(strong, "makeup") == "Light|");
+    ShaderDesk order(strong);
+    order.open("1.21.11", dir, "opengl", QString(), true);
+    CHECK(order.rows().value(1).key == "reimagined" && order.rows().size() == 6 && order.rows().first().active);
+    order.open("1.8.9", dir, "apple", QString(), true);
+    CHECK(order.rows().value(1).key == "makeup" && order.rows().value(1).note == "Best here" && order.rows().value(2).key == "bsl" && order.rows().value(3).kind != ShaderRow::Kind::Look);
     // A look's own names for Low, Medium and High.
     const ShaderFiles files("1.21.11", dir);
     QDir().mkpath(dir + "/shaderpacks/Mellow v3.5.1.zip/shaders");
@@ -222,6 +235,81 @@ static void desk(const QString& dir) {
     CHECK(bare.rows().size() == 2 && bare.rows().last().kind == ShaderRow::Kind::Pack);
 }
 
+// A server on this computer that answers with FILES by path, or with 404, and remembers what it was asked for.
+struct Server : QTcpServer {
+    QHash<QString, QByteArray> files;
+    QStringList asked;
+    Server() {
+        listen(QHostAddress::LocalHost);
+        connect(this, &QTcpServer::newConnection, this, [this]() {
+            QTcpSocket* socket = nextPendingConnection();
+            connect(socket, &QTcpSocket::readyRead, this, [this, socket]() {
+                const QString path = QString::fromLatin1(socket->readAll().split(' ').value(1));
+                asked << path;
+                const QByteArray body = files.value(path);
+                socket->write((files.contains(path) ? "HTTP/1.1 200 OK" : "HTTP/1.1 404 No") + QByteArray("\r\nConnection: close\r\nContent-Length: ") + QByteArray::number(body.size()) + "\r\n\r\n" + body);
+                socket->disconnectFromHost();
+            });
+        });
+    }
+    ShaderLook::File file(const QString& name, const QByteArray& bytes) {
+        files["/" + name] = bytes;
+        return {name, QStringLiteral("http://127.0.0.1:%1/%2").arg(serverPort()).arg(name), QCryptographicHash::hash(bytes, QCryptographicHash::Sha512).toHex(), bytes.size()};
+    }
+};
+
+static void get(LookStore& store, const QVector<ShaderLook::File>& files) {
+    QEventLoop loop;
+    QTimer::singleShot(10000, &loop, &QEventLoop::quit);
+    QObject::connect(&store, &LookStore::done, &loop, &QEventLoop::quit, Qt::QueuedConnection);
+    store.want(files);
+    loop.exec();
+}
+
+static void included(const QString& dir) {
+    Server server;
+    const ShaderLook::File one = server.file("one.zip", "the first pack"), two = server.file("two.zip", "the second pack"), three = server.file("three.zip", "a newer file");
+    LookStore store(dir + "/looks");
+    get(store, {one, two, one});      // two versions share one
+    CHECK(server.asked == (QStringList{"/one.zip", "/two.zip"}) && LookStore::take(dir + "/looks", one) == "the first pack");
+    get(store, {one, two});
+    CHECK(server.asked.size() == 2);        // once
+    // Removed on purpose: it stays away. A look's newer file comes, and the one it replaces goes.
+    QFile::remove(dir + "/looks/two.zip");
+    get(store, {one, two});
+    CHECK(server.asked.size() == 2 && LookStore::take(dir + "/looks", two).isEmpty());
+    get(store, {three, two});
+    CHECK(server.asked.size() == 3 && !QFile::exists(dir + "/looks/one.zip") && LookStore::take(dir + "/looks", three) == "a newer file");
+    // Cut off on the disk: it comes again. Another file than the known one is thrown away, and the rest goes on.
+    put(dir + "/looks/three.zip", "a new");
+    ShaderLook::File wrong = server.file("wrong.zip", "somebody else's");
+    wrong.sha512 = one.sha512;
+    get(store, {wrong, three});
+    CHECK(LookStore::take(dir + "/looks", three) == "a newer file" && !QFile::exists(dir + "/looks/wrong.zip"));
+    // No internet: quiet, and the next time it is asked again.
+    server.close();
+    const ShaderLook::File later = server.file("later.zip", "later");
+    get(store, {later});
+    CHECK(!store.busy() && !QFile::exists(dir + "/looks/later.zip"));
+
+    // A click with the pack in the store: there at once, without internet, and only in this version's folder.
+    const ShaderLook* mellow = ShaderLooks::ofFile("Mellow v3.5.1.zip");
+    CHECK(mellow && LookStore::offered("1.21.11", dir + "/game").size() == 5 && LookStore::offered("no such version", dir + "/game").isEmpty());
+    GraphicsCard strong;
+    strong.megabytes = 12000;
+    const QByteArray pack = qgetenv("ATW_LOOK_PACK").isEmpty() ? QByteArray() : readAll(QString::fromLocal8Bit(qgetenv("ATW_LOOK_PACK")));
+    if (!pack.isEmpty() && mellow) {     // the real file, which is not ours to pass on
+        LookStore::keep(dir + "/looks", *mellow->file("1.21.11", "opengl"), pack);
+        ShaderDesk desk(strong, nullptr, dir + "/looks");
+        QStringList loads;
+        QObject::connect(&desk, &ShaderDesk::load, [&loads](const QString& name) { loads << name; });
+        desk.open("1.21.11", dir + "/game", "opengl", QString(), true);
+        CHECK(!QFile::exists(dir + "/game/shaderpacks"));       // nothing before the click
+        desk.use("mellow");
+        CHECK(loads == QStringList{"Mellow v3.5.1.zip"} && !desk.busy() && desk.level() == 2 && QFile::exists(dir + "/game/shaderpacks/Mellow v3.5.1.zip"));
+    }
+}
+
 int main(int argc, char* argv[]) {
     QCoreApplication app(argc, argv);
     Q_INIT_RESOURCE(res);
@@ -234,6 +322,7 @@ int main(int argc, char* argv[]) {
     mark(scratch.path() + "/mark");
     words(scratch.path() + "/words");
     desk(scratch.path() + "/desk");
+    included(scratch.path() + "/included");
     QTextStream(stdout) << (failures ? "FAILED" : "OK") << Qt::endl;
     return failures ? 1 : 0;
 }

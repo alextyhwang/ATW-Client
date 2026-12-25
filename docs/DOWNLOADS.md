@@ -13,6 +13,7 @@ thread of its own, one version after the other.
 | Lunar's jars, browser, menu page, textures | Lunar | `data/lunar` |
 | Sounds and pictures, version file, game, libraries | Mojang, Lunar's Maven mirror | `data/lunar/shared/assets`, `data/home/AppData/Roaming/.minecraft` |
 | Java | Azul | `runtime/java-<n>` |
+| Packs of the shader looks | Modrinth, by the open launcher ([SHADERS.md](SHADERS.md#offer-a-look)) | `data/looks` |
 | Fabric API, speed mods | Lunar's mirror, Modrinth | `versions/mods`, `data/games/<version>/mods` |
 | ATW's mods, menu script, setup program, converted pack | our server | `versions/mods`, `data/lunar`, `data/games/<version>/resourcepacks` |
 

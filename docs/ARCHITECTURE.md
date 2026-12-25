@@ -53,6 +53,7 @@ Both have the same menus: `modern/build.py` compiles files of `weave-mods/atw-re
 | `config/` | The launcher's settings, the sealed sign-in (`account.dat`), accent and sounds |
 | `data/home/` | Java's home for 1.8.9: Lunar, Weave with our mods, Minecraft |
 | `data/games/`, `data/lunar/` | The newer versions |
+| `data/looks/` | Shader packs, once for all versions |
 | `versions/` | `catalog.json` (what a version starts with), `files.json` (every file with hash and source), `update.json` (small download only) |
 | `branding/` | Pictures, films, included skins and profiles |
 | `runtime/` | Java and Weave |

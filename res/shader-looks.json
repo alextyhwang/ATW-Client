@@ -158,7 +158,8 @@
    "seen": {
     "1.8.9": {
      "zink": "MakeUp-UltraFast-9.6b",
-     "opengl": "MakeUp-UltraFast-9.6b"
+     "opengl": "MakeUp-UltraFast-9.6b",
+     "apple": "MakeUp-UltraFast-9.6b"
     },
     "1.18.2": {
      "opengl": "MakeUp-UltraFast-9.6b"
@@ -506,7 +507,8 @@
    "seen": {
     "1.8.9": {
      "zink": "BSL_v10.1.10",
-     "opengl": "BSL_v10.1.10"
+     "opengl": "BSL_v10.1.10",
+     "apple": "BSL_v10.1.10"
     },
     "1.16.5": {
      "opengl": "BSL_v10.1.10"
