@@ -106,10 +106,10 @@ enum class Glyph { Launch, Close, Atw, CloseCross };
 void ensureFonts();
 QString fontFamily();
 QString fixedFontFamily();
-// The font has one pixel size for a word: normal text, and twice that for a title. Everything else is told apart by its color.
-inline constexpr int kTextSize = 16, kTitleSize = 32;
+// Three sizes: text, the tabs with headings and version numbers, and a name or a code that stands alone. Bold is for the name in a row with a line below it.
+inline constexpr int kTextSize = 16, kHeadSize = 24, kTitleSize = 32;
 qreal typeSize(qreal wanted);       // the nearest size below at which a cell is whole real pixels, at least two
-QFont font(qreal wanted = kTextSize);
+QFont font(qreal wanted = kTextSize, bool bold = false);
 QFont outlines(int pixelSize);
 // As many whole words as there is room for: a name such as "Caves & Cliffs II" is still one without its end, and dots look broken.
 QString wholeWords(const QString& words, const QFontMetricsF& metrics, qreal room);

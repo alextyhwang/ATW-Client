@@ -279,7 +279,10 @@ void LaunchButton::paintStrip(QPainter& painter, const QRectF& area) {
         return x + metrics.horizontalAdvance(words);
     };
     const qreal right = area.right() - kArrowRoom - (fetch->isHidden() ? 0 : kFetchWidth + 8);
-    const qreal after = write(area.left() + 44, version, bright) + 10;
+    painter.setFont(AtwTheme::font(kTextSize, true));
+    const qreal after = area.left() + 44 + QFontMetricsF(painter.font()).horizontalAdvance(version) + 8;
+    write(area.left() + 44, version, bright);
+    painter.setFont(AtwTheme::font());
     // The bar already shows that something comes, so the number alone will do.
     const bool narrow = loading && metrics.horizontalAdvance(progressWords) > right - after;
     write(after, wholeWords(narrow ? progressWords.section(QLatin1Char(' '), -1) : loading ? progressWords : remark, metrics, right - after), loading ? bright : dim);

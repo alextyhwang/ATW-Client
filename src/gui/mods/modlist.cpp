@@ -85,6 +85,7 @@ protected:
             painter.drawText(right - words, (kRow + 14) / 2, entry.instead);
             right -= words + kGap;
         }
+        painter.setFont(AtwTheme::font(kTextSize, true));
         painter.setPen(dim ? QColor(0xA8, 0xAA, 0xB2) : QColor(Color::ActiveText));
         const QString name = painter.fontMetrics().elidedText(entry.name, Qt::ElideRight, right - left - (entry.ours ? kDot + 8 : 0));
         painter.drawText(left, 18, name);
@@ -94,6 +95,7 @@ protected:
             painter.setOpacity(1);
         }
         const int behind = left + painter.fontMetrics().horizontalAdvance(name) + (entry.ours ? kDot + 8 : 0) + 12;
+        painter.setFont(AtwTheme::font());
         painter.setPen(QColor(Color::Label));
         if (!entry.also.isEmpty() && behind + painter.fontMetrics().horizontalAdvance(entry.also) <= right)
             painter.drawText(behind, 18, entry.also);

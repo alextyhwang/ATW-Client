@@ -257,10 +257,11 @@ protected:
         painter.setOpacity(1);
         const QColor lit(Color::ActiveText);
         const qreal left = face.left() + 62, right = face.right() - 4 - fetchRoom();
+        painter.setFont(AtwTheme::font(kHeadSize));
+        shadowed(painter, {left, face.top() + 25}, title, bright ? lit : QColor(Color::Label));
         painter.setFont(AtwTheme::font());
-        shadowed(painter, {left, face.top() + 23}, title, bright ? lit : QColor(Color::Label));
         const QFontMetricsF metrics(painter.font());
-        shadowed(painter, {left, face.top() + 44}, wholeWords(look.waiting ? QStringLiteral("Waiting") : name, metrics, right - left),
+        shadowed(painter, {left, face.top() + 46}, wholeWords(look.waiting ? QStringLiteral("Waiting") : name, metrics, right - left),
                  isChecked() ? mix(lit, tint(0x284780), 0.15) : QColor(here ? 0xC4C6CE : 0x85858B));
         if (look.loading && !look.waiting) {
             const QString words = QString::number(int(look.progress * 100)) + QLatin1Char('%');

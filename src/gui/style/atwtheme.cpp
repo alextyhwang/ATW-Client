@@ -146,6 +146,7 @@ void ensureFonts() {
     const int id = QFontDatabase::addApplicationFont(QStringLiteral(":/res/fonts/ATW-Pixel.ttf"));
     if (id < 0)
         return;
+    QFontDatabase::addApplicationFont(QStringLiteral(":/res/fonts/ATW-Pixel-Bold.ttf"));
     const QStringList families = QFontDatabase::applicationFontFamilies(id);
     if (!families.isEmpty())
         g_fontFamily = families.first();
@@ -181,14 +182,14 @@ qreal typeSize(qreal wanted) {
     return kCells * qMax(2., std::floor(wanted * ratio / kCells + 0.02)) / ratio;
 }
 
-QFont font(qreal wanted) {
+QFont font(qreal wanted, bool bold) {
     QFont result(fontFamily());
     const qreal size = typeSize(wanted);
     if (size == qRound(size))
         result.setPixelSize(qRound(size));
     else
         result.setPointSizeF(points(size));     // the only way to a part of a pixel
-    result.setWeight(QFont::Medium);
+    result.setWeight(bold ? QFont::Bold : QFont::Medium);
     result.setHintingPreference(QFont::PreferFullHinting);     // or Qt begins letters between two pixels at 125 %
     // Grayscale antialiasing like the Figma render; subpixel (ClearType) fringes
     // colour the pixel glyphs on the translucent frameless window.
@@ -349,12 +350,14 @@ QLabel#fieldValue {
 }
 QLabel#setupTitle {
     color: #E7EDF9;
+    font-size: %6;
 }
 QLabel#setupBody {
     color: #BFBFBF;
 }
 QLabel#modName {
     color: #E7EDF9;
+    font-weight: 700;
 }
 QLabel#modText {
     color: #BFBFBF;
@@ -466,6 +469,7 @@ QLabel#setupStatus {
 }
 SetupView QPushButton#primary[tall="true"], SetupDialog QPushButton#primary[tall="true"] {
     min-height: 48px;
+    font-weight: 700;
 }
 QLabel#signInBig {
     color: #E7EDF9;
@@ -681,7 +685,7 @@ QMenu::separator {
     // %2: platform themes assign item views/headers their own fonts, which
     // QApplication::setFont does not override; the stylesheet does. The weight
     // is the font's own; with another one it would be made bold.
-    return tintStyleSheet(css.arg(fixedFontFamily(), fontFamily(), QLatin1String(kAccentButtons), inPoints(kTextSize), inPoints(kTitleSize)));
+    return tintStyleSheet(css.arg(fixedFontFamily(), fontFamily(), QLatin1String(kAccentButtons), inPoints(kTextSize), inPoints(kTitleSize), inPoints(kHeadSize)));
 }
 
 // ---- Painting --------------------------------------------------------------

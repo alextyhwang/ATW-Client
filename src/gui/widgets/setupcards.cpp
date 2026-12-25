@@ -388,8 +388,9 @@ void VersionCard::paintContent(QPainter& painter, const QRectF& face, bool on) {
     painter.setOpacity(on ? 1 : 0.8);
     painter.drawPixmap(face.topLeft() + QPointF(9, 4), icon);
     painter.setOpacity(1);
+    painter.setFont(AtwTheme::font(kHeadSize));
+    shadowed(painter, {face.left() + 68, face.top() + 26}, id, on ? QColor(Color::ActiveText) : QColor(0xC4, 0xC6, 0xCE));
     painter.setFont(AtwTheme::font());
-    shadowed(painter, {face.left() + 68, face.top() + 25}, id, on ? QColor(Color::ActiveText) : QColor(0xC4, 0xC6, 0xCE));
     const QFontMetricsF metrics(painter.font());
     shadowed(painter, {face.left() + 68, face.top() + 46}, metrics.elidedText(words, Qt::ElideRight, face.width() - 68 - 44), QColor(0xC4, 0xC6, 0xCE));
 }
@@ -417,8 +418,9 @@ void PackCard::paintContent(QPainter& painter, const QRectF& face, bool on) {
         painter.drawPixmap(frame, picture, QRectF(picture.rect()));
     }
     const qreal left = face.left() + 66, room = face.width() - 66 - 48;
-    painter.setFont(AtwTheme::font());
+    painter.setFont(AtwTheme::font(kTextSize, true));
     shadowed(painter, {left, face.top() + 25}, QFontMetricsF(painter.font()).elidedText(title, Qt::ElideRight, room), QColor(on ? Color::ActiveText : 0xD2D3D8));
+    painter.setFont(AtwTheme::font());
     shadowed(painter, {left, face.top() + 46}, QFontMetricsF(painter.font()).elidedText(words, Qt::ElideRight, room), on ? mix(QColor(Color::ActiveText), tint(0x284780), 0.15) : QColor(0x96, 0x96, 0x9C));
 }
 

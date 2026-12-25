@@ -1,4 +1,4 @@
-"""Writes res/fonts/ATW-Pixel.ttf from the grids in letters.py: python scripts/fonts/generate.py [--check]
+"""Writes res/fonts/ATW-Pixel.ttf and its bold from the grids in letters.py: python scripts/fonts/generate.py [--check]
 
 At multiples of 8 real pixels from 16 on every corner stands on a whole pixel. --check only says whether the file is what the grids give.
 """
@@ -12,7 +12,8 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 
 import letters
 
-FILE = Path(__file__).resolve().parents[2] / "res/fonts/ATW-Pixel.ttf"
+FOLDER = Path(__file__).resolve().parents[2] / "res/fonts"
+FILES = {"ATW-Pixel.ttf": False, "ATW-Pixel-Bold.ttf": True}
 UNIT = 128      # font units for one cell
 
 
@@ -51,13 +52,15 @@ def outlines(on):
     return paths
 
 
-def build(target):
+def build(target, bold):
     family = "ATW Pixel"
     names, shapes, widths, codes = [".notdef", "space"], {}, {}, {32: "space", 160: "space"}
     shapes[".notdef"] = shapes["space"] = TTGlyphPen(None).glyph()
-    widths[".notdef"] = widths["space"] = (letters.SPACE * UNIT, 0)
+    widths[".notdef"] = widths["space"] = ((letters.SPACE + bold) * UNIT, 0)
     for sign in letters.LETTERS:
         picture, above, wide = letters.draw(sign)
+        if bold:
+            picture, wide = letters.bolder(picture), wide + 1
         name, pen = f"uni{ord(sign):04X}", TTGlyphPen(None)
         for path in outlines(picture):
             corners = [(x * UNIT, (above - y) * UNIT) for x, y in path]
@@ -74,11 +77,12 @@ def build(target):
     font.setupHorizontalMetrics(widths)
     up, down = letters.CAP * UNIT, letters.LOW * UNIT
     font.setupHorizontalHeader(ascent=up, descent=-down, lineGap=UNIT)
-    font.setupNameTable({"familyName": family, "styleName": "Regular", "psName": family.replace(" ", ""), "fullName": family, "uniqueFontIdentifier": family,
+    font.setupNameTable({"familyName": family, "styleName": "Bold" if bold else "Regular", "psName": family.replace(" ", "") + "-Bold" * bold, "fullName": family + " Bold" * bold, "uniqueFontIdentifier": family + " Bold" * bold,
                          "copyright": "Drawn for ATW Client by scripts/fonts", "licenseDescription": "GNU General Public License, version 3, as ATW Client"})
-    font.setupOS2(sTypoAscender=up, sTypoDescender=-down, sTypoLineGap=UNIT, usWinAscent=up, usWinDescent=down, sCapHeight=letters.CAP * UNIT, sxHeight=letters.X * UNIT, usWeightClass=500)
+    font.setupOS2(sTypoAscender=up, sTypoDescender=-down, sTypoLineGap=UNIT, usWinAscent=up, usWinDescent=down, sCapHeight=letters.CAP * UNIT, sxHeight=letters.X * UNIT, usWeightClass=700 if bold else 500, fsSelection=0x20 if bold else 0x40)
     font.setupPost(isFixedPitch=0)
     font.font["head"].created = font.font["head"].modified = 3849984000      # the same grids give the same file
+    font.font["head"].macStyle = int(bold)
     font.font.recalcTimestamp = False
     font.save(target)
 
@@ -86,11 +90,14 @@ def build(target):
 def main():
     ask = argparse.ArgumentParser()
     ask.add_argument("--check", action="store_true")
-    if ask.parse_args().check:
+    check = ask.parse_args().check
+    for name, bold in FILES.items():
         made = io.BytesIO()
-        build(made)
-        raise SystemExit(0 if made.getvalue() == FILE.read_bytes() else f"{FILE.name} is older than letters.py: run generate.py")
-    build(FILE)
+        build(made, bold)
+        if not check:
+            (FOLDER / name).write_bytes(made.getvalue())
+        elif made.getvalue() != (FOLDER / name).read_bytes():
+            raise SystemExit(f"{name} is older than letters.py: run generate.py")
 
 
 if __name__ == "__main__":

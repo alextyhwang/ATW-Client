@@ -110,7 +110,7 @@ void CustomTabBar::focusOutEvent(QFocusEvent* event) {
 
 void CustomTabBar::paintEvent(QPaintEvent*) {
     QPainter painter(this);
-    painter.setFont(AtwTheme::font());
+    painter.setFont(AtwTheme::font(kHeadSize));
     const QFontMetricsF metrics(painter.font());
     for (int i = 0; i < count(); ++i) {
         const bool selected = i == currentIndex();

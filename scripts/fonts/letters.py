@@ -92,6 +92,14 @@ def shape(name):
     return grid(name)
 
 
+def bolder(picture):
+    """Every stroke one cell wider to the right, as Minecraft makes its bold. A gap of one cell stays, or M and W would close up."""
+    wide = np.pad(picture, ((0, 0), (0, 2)))
+    moved = np.roll(wide, 1, 1)
+    narrow = ~wide & np.roll(wide, -1, 1) & moved
+    return (wide | moved & ~narrow)[:, :-1]
+
+
 def draw(name):
     """A letter as (picture in cells, how many of its rows are above the line, cells to the next letter)."""
     rows, below = shape(name)
