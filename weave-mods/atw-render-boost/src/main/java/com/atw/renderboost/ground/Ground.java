@@ -74,19 +74,17 @@ public final class Ground {
             last.add(range.position, range.size, water);
         }
         if (used > 1) Arrays.sort(groups, 0, used);
-        boolean triangles = GroundIndirect.begin(groups, used);
         for (int i = 0; i < used; i++) {
             Group group = groups[water ? used - 1 - i : i];
             GlStateManager.pushMatrix();
             GlStateManager.translate((float) (group.x - x), (float) -y, (float) (group.z - z));
             group.region.bindBuffer();
             list.atw$pointers();
-            if (triangles) GroundIndirect.draw(group); else GroundArrays.draw(group);
+            GroundArrays.draw(group);
             GlStateManager.popMatrix();
             draws++;
             ranges += group.n;
         }
-        if (triangles) GroundIndirect.end();
         for (int i = 0; i < used; i++) {
             VboRegion region = groups[i].region;
             // As OptiFine does after each draw: holes are closed bit by bit.

@@ -78,7 +78,6 @@ public final class StillTiles {
     private static FontRenderer font;
     private static GameFont letters;
     private static boolean open;
-    private static Ground.Group[] groups = {};
     private static long now, last;
     private static float part;
     /** The one Minecraft's way is being asked about. */
@@ -391,20 +390,15 @@ public final class StillTiles {
         GL11.glTexCoordPointer(2, GL11.GL_SHORT, 28, 24L);
         OpenGlHelper.setClientActiveTexture(OpenGlHelper.defaultTexUnit);
         boolean writes = true;
-        int used = 0;
-        if (groups.length < PARTS.size()) groups = new Ground.Group[PARTS.size() * 2];
-        for (Part part : PARTS) if (part.group.n > 0) groups[used++] = part.group;
-        boolean triangles = GroundIndirect.begin(groups, used);
         for (Part part : PARTS) {
             if (part.group.n == 0) continue;
             // Boards come first in the list, their words after all of them.
             if (part.text && writes) { GlStateManager.depthMask(false); writes = false; }
             game.getTextureManager().bindTexture(part.picture);
-            if (triangles) GroundIndirect.draw(part.group); else GroundArrays.draw(part.group);
+            GroundArrays.draw(part.group);
             part.group.n = 0;
             draws++;
         }
-        if (triangles) GroundIndirect.end();
         if (!writes) GlStateManager.depthMask(true);
         GL11.glDisableClientState(GL11.GL_VERTEX_ARRAY);
         GL11.glDisableClientState(GL11.GL_COLOR_ARRAY);
