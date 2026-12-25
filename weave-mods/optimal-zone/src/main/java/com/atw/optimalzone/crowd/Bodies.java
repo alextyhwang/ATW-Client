@@ -628,7 +628,7 @@ public final class Bodies {
 
     private static boolean holding, wearing;
     private static byte[] mesh;
-    private static int glints, glint;
+    private static int ways, glint;
     private static float[] crowns;
     private static final float[] seen = new float[16];
 
@@ -653,7 +653,7 @@ public final class Bodies {
         broken = false;
         mesh = null;
         crowns = new float[0];
-        glints = 0;
+        ways = 0;
         int before2 = found.size();
         holding = true;
         wearing = skull;
@@ -665,9 +665,13 @@ public final class Bodies {
             holding = wearing = false;
             arm.rotateAngleX = was[0]; arm.rotateAngleY = was[1]; arm.rotateAngleZ = was[2]; arm.rotationPointX = was[3]; arm.rotationPointY = was[4]; arm.rotationPointZ = was[5];
         }
-        boolean fine = !broken && (skull ? mesh == null && crowns.length > 0 : mesh != null && glints == (!hat && thing.hasEffect() || glints > 0 ? 2 : 0));
+        boolean fine = !broken && (skull ? mesh == null && crowns.length > 0 : mesh != null && (ways != 0 || hat || !thing.hasEffect()));
         broken = before;
-        if (!fine) { found.subList(before2, found.size()).clear(); return false; }
+        if (!fine) {
+            found.subList(before2, found.size()).clear();
+            if (Clock.ON) Clock.why("not caught: " + thing.getItem().getUnlocalizedName() + (broken ? " broken" : "") + (mesh == null ? " nothing" : ""));
+            return false;
+        }
         // The layer bends down with a sneaking wearer, and so does the matrix of their head.
         float bent = hat && rig.who.isSneaking() ? 0.2F : 0;
         if (skull) {
@@ -678,7 +682,7 @@ public final class Bodies {
         float[] to = hat ? rig.brim : rig.grip;
         for (int row = 0; row < 3; row++) for (int c = 0; c < 4; c++) to[row * 4 + c] = seen[c * 4 + row];
         to[7] -= bent;
-        int model = GlThings.things.model(mesh, glints > 0 ? glint : 0);
+        int model = GlThings.things.model(mesh, ways == 0 ? 0 : glint, ways);
         if (hat) rig.hat = model; else rig.thing = model;
         return true;
     }
@@ -717,16 +721,20 @@ public final class Bodies {
         }
     }
 
-    /** Whether an item shines as {@link GlThings} does it. */
-    private static boolean glints(int pass, int color) {
-        if (pass > 1 || pass == 1 && color != glint || GL11.glGetInteger(GL11.GL_BLEND_SRC) != GL11.GL_SRC_COLOR || GL11.glGetInteger(GL11.GL_BLEND_DST) != GL11.GL_ONE || GL11.glIsEnabled(GL11.GL_LIGHTING)
-                || GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D) != Minecraft.getMinecraft().getTextureManager().getTexture(Game.SHINE).getGlTextureId()) return false;
+    /** How an item shines in this pass, as a bit for {@link GlThings}, or 0 when our shader cannot do it. */
+    private static int shines(int color) {
+        if (ways != 0 && color != glint || GL11.glGetInteger(GL11.GL_BLEND_SRC) != GL11.GL_SRC_COLOR || GL11.glGetInteger(GL11.GL_BLEND_DST) != GL11.GL_ONE || GL11.glIsEnabled(GL11.GL_LIGHTING)
+                || GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D) != Minecraft.getMinecraft().getTextureManager().getTexture(Game.SHINE).getGlTextureId()) return 0;
         glint = color;
         numbers.clear();
         GL11.glGetFloat(GL11.GL_TEXTURE_MATRIX, numbers);
-        double turn = Math.toRadians(GlThings.turn(pass)), c = Math.cos(turn) * 8, s = Math.sin(turn) * 8;
-        double late = Math.abs(numbers.get(12) - GlThings.way(pass) * 8);
-        return Math.abs(numbers.get(0) - c) + Math.abs(numbers.get(1) - s) + Math.abs(numbers.get(4) + s) + Math.abs(numbers.get(5) - c) + Math.abs(numbers.get(13)) < 1e-3 && (late < 0.05 || late > 0.95);
+        for (int way = 0; way < GlThings.WAYS; way++) {
+            double turn = Math.toRadians(GlThings.turn(way)), c = Math.cos(turn) * 8, s = Math.sin(turn) * 8;
+            // A few milliseconds may lie between the game's look at the clock and ours.
+            double late = Math.abs(numbers.get(12) - GlThings.way(way) * 8);
+            if (Math.abs(numbers.get(0) - c) + Math.abs(numbers.get(1) - s) + Math.abs(numbers.get(4) + s) + Math.abs(numbers.get(5) - c) + Math.abs(numbers.get(13)) < 1e-3 && (late < 0.01 || late > 0.99)) return 1 << way;
+        }
+        return 0;
     }
 
     /** Called where the game would draw a finished buffer of corners. */
@@ -735,7 +743,7 @@ public final class Bodies {
         if (!holding || quads.getVertexFormat() != DefaultVertexFormats.ITEM || quads.getDrawMode() != GL11.GL_QUADS) broken = true;
         else if (size > 0) {
             boolean shines = GL11.glGetInteger(GL11.GL_DEPTH_FUNC) == GL11.GL_EQUAL;
-            if (glints > 0 && !shines || mesh == null && shines) broken = true;
+            if (ways != 0 && !shines || mesh == null && shines) broken = true;
             numbers.clear();
             GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, numbers);
             for (int i = 0; i < 16; i++) {
@@ -744,7 +752,9 @@ public final class Bodies {
                 seen[i] = v;
             }
             if (shines) {
-                if (size != mesh.length || !glints(glints++, quads.getByteBuffer().getInt(12))) broken = true;
+                int way = mesh != null && size == mesh.length ? shines(quads.getByteBuffer().getInt(12)) : 0;
+                if (way == 0 || (ways & way) != 0) broken = true;
+                ways |= way;
                 quads.finishDrawing();
                 quads.reset();
                 return;

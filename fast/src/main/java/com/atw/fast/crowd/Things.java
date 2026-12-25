@@ -15,15 +15,15 @@ public final class Things {
 
     private static final class Key {
         final byte[] bytes;
-        final int hash, shine;
-        Key(byte[] bytes, int shine) { this.bytes = bytes; this.shine = shine; hash = Arrays.hashCode(bytes) * 31 + shine; }
+        final int hash, shine, ways;
+        Key(byte[] bytes, int shine, int ways) { this.bytes = bytes; this.shine = shine; this.ways = ways; hash = (Arrays.hashCode(bytes) * 31 + shine) * 31 + ways; }
         @Override public int hashCode() { return hash; }
-        @Override public boolean equals(Object other) { return other instanceof Key && shine == ((Key) other).shine && Arrays.equals(bytes, ((Key) other).bytes); }
+        @Override public boolean equals(Object other) { return other instanceof Key && shine == ((Key) other).shine && ways == ((Key) other).ways && Arrays.equals(bytes, ((Key) other).bytes); }
     }
 
     /** One model. Its number stays until {@link #clear}. */
     private final Map<Key, Integer> known = new HashMap<Key, Integer>();
-    private int[] first = new int[32], corners = new int[32], shine = new int[32];
+    private int[] first = new int[32], corners = new int[32], shine = new int[32], ways = new int[32];
     private ByteBuffer meshes = ByteBuffer.allocateDirect(1 << 16).order(ByteOrder.nativeOrder());
     private int models, revision;
 
@@ -37,6 +37,8 @@ public final class Things {
     public int corners(int model) { return corners[model]; }
     /** The color in which it shines, red in the lowest byte, or 0. */
     public int shine(int model) { return shine[model]; }
+    /** In which passes it shines, a bit each. */
+    public int ways(int model) { return ways[model]; }
     /** How many hold this one in this frame. */
     public int many(int model) { return many[model]; }
     public int count() { return count; }
@@ -44,14 +46,15 @@ public final class Things {
     public int revision() { return revision; }
     public int bytes() { return meshes.position(); }
 
-    public int model(byte[] mesh, int color) {
-        Key key = new Key(mesh, color);
+    public int model(byte[] mesh, int color, int passes) {
+        Key key = new Key(mesh, color, passes);
         Integer at = known.get(key);
         if (at != null) return at;
         if (models == first.length) {
             first = Arrays.copyOf(first, models * 2);
             corners = Arrays.copyOf(corners, models * 2);
             shine = Arrays.copyOf(shine, models * 2);
+            ways = Arrays.copyOf(ways, models * 2);
             many = Arrays.copyOf(many, models * 2);
             held = Arrays.copyOf(held, models * 2);
         }
@@ -64,6 +67,7 @@ public final class Things {
         first[models] = meshes.position() / CORNER;
         corners[models] = mesh.length / CORNER;
         shine[models] = color;
+        ways[models] = passes;
         meshes.put(mesh);
         known.put(key, models);
         revision++;

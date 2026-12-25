@@ -67,9 +67,9 @@ class BoxesTest {
         Things things = new Things();
         byte[] sword = new byte[4 * Things.CORNER], bow = new byte[8 * Things.CORNER];
         bow[3] = 1;
-        assertEquals(0, things.model(sword, 0));
-        assertEquals(1, things.model(bow, 0));
-        assertEquals(1, things.model(bow.clone(), 0));
+        assertEquals(0, things.model(sword, 0, 0));
+        assertEquals(1, things.model(bow, 0, 0));
+        assertEquals(1, things.model(bow.clone(), 0, 0));
         assertArrayEquals(new int[]{4, 8, 2}, new int[]{things.first(1), things.corners(1), things.revision()});
         float[] m = {0, 1, 0, 5, 1, 0, 0, 6, 0, 0, 1, 7}, local = {2, 0, 0, 1, 0, 2, 0, 2, 0, 0, 2, 3};
         for (int i = 0; i < 9; i++) things.add(1, m, 0, local, i);
@@ -95,8 +95,8 @@ class BoxesTest {
     void whatShinesIsAModelOfItsOwn() {
         Things things = new Things();
         byte[] bow = new byte[Things.CORNER * 4];
-        assertEquals(0, things.model(bow, 0));
-        assertEquals(1, things.model(bow, 7));
+        assertEquals(0, things.model(bow, 0, 0));
+        assertEquals(1, things.model(bow, 7, 1));
         assertEquals(7, things.shine(1));
     }
 

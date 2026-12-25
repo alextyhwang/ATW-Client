@@ -74,10 +74,10 @@ final class GlThings {
             GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, stream);
             GL15.glBufferData(GL15.GL_ARRAY_BUFFER, things.records(), GL15.GL_STREAM_DRAW);
             for (int i = ThingShader.STILL; i < ThingShader.ATTRIBUTES.length; i++) GlBoxes.step(i, 1);
-            models(false);
-            boolean shining = false;
-            for (int model = 0; model < things.models(); model++) shining |= things.many(model) > 0 && things.shine(model) != 0;
-            if (shining) shine(textures);
+            models(0);
+            int ways = 0;
+            for (int model = 0; model < things.models(); model++) if (things.many(model) > 0) ways |= things.ways(model);
+            if (ways != 0) shine(textures, ways);
         } finally {
             for (int i = 0; i < ThingShader.ATTRIBUTES.length; i++) {
                 GL20.glDisableVertexAttribArray(i);
@@ -94,12 +94,12 @@ final class GlThings {
         }
     }
 
-    private static void models(boolean shining) {
+    private static void models(int way) {
         for (int model = 0, from = 0; model < things.models(); model++) {
             int many = things.many(model), color = things.shine(model);
             if (many == 0) continue;
-            if (!shining || color != 0) {
-                if (shining) GL20.glUniform4f(shine.tint, (color & 255) / 255F, (color >> 8 & 255) / 255F, (color >> 16 & 255) / 255F, (color >>> 24) / 255F);
+            if (way == 0 || (things.ways(model) & way) != 0) {
+                if (way != 0) GL20.glUniform4f(shine.tint, (color & 255) / 255F, (color >> 8 & 255) / 255F, (color >> 16 & 255) / 255F, (color >>> 24) / 255F);
                 for (int i = 0; i < 3; i++) GL20.glVertexAttribPointer(4 + i, 4, GL11.GL_FLOAT, false, Things.STRIDE, from + i * 16);
                 GL20.glVertexAttribPointer(7, 4, GL11.GL_UNSIGNED_BYTE, false, Things.STRIDE, from + 48);
                 GlBoxes.many(GL11.GL_QUADS, things.first(model), things.corners(model), many);
@@ -108,24 +108,30 @@ final class GlThings {
         }
     }
 
-    /** Two moving pictures over what shines, as RenderItem.renderEffect lays them. {@link Bodies} has checked that the game does it this way. */
-    private static void shine(TextureManager textures) {
+    /**
+     * Moving pictures over what shines. The game lays two (RenderItem.renderEffect), Lunar only the second and the other way round. {@link Bodies} looks which one it is:
+     * a bit for each picture and direction.
+     */
+    private static void shine(TextureManager textures, int ways) {
         if (shine == null) shine = new Program(ThingShader.SHINE_VERTEX);
         shine.use();
         textures.bindTexture(Game.SHINE);
         GlStateManager.depthFunc(514);
         GlStateManager.depthMask(false);
         GlStateManager.blendFunc(768, 1);
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < WAYS; i++) {
+            if ((ways & 1 << i) == 0) continue;
             double turn = Math.toRadians(turn(i));
             GL20.glUniform3f(shine.way, (float) Math.cos(turn), (float) Math.sin(turn), way(i));
-            models(true);
+            models(1 << i);
         }
     }
 
-    static int turn(int pass) { return pass == 0 ? -50 : 10; }
-    static float way(int pass) {
-        long time = Minecraft.getSystemTime();
-        return pass == 0 ? time % 3000 / 3000F / 8 : -(time % 4873) / 4873F / 8;
+    static final int WAYS = 4;
+    static int turn(int way) { return way < 2 ? -50 : 10; }
+    static float way(int way) {
+        int round = way < 2 ? 3000 : 4873;
+        float at = (float) (Minecraft.getSystemTime() % round) / round / 8;
+        return (way & 1) == 0 ? at : -at;
     }
 }
