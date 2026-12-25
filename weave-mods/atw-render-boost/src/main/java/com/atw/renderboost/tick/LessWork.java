@@ -15,7 +15,7 @@ public final class LessWork {
 
     private LessWork() {}
 
-    private static boolean on(String name) { return Boolean.parseBoolean(System.getProperty("atw.renderboost.tick." + name, "false")); }
+    private static boolean on(String name) { return Boolean.parseBoolean(System.getProperty("atw.renderboost.tick." + name, "true")); }
 
     /** Whether Lunar's own font makes its random letters now, or when scrambled text asks for them. */
     public static boolean lettersNow() { return !letters; }

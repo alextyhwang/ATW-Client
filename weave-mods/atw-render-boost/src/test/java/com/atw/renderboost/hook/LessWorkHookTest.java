@@ -13,7 +13,7 @@ import org.objectweb.asm.tree.*;
 import org.objectweb.asm.tree.analysis.*;
 
 public class LessWorkHookTest {
-    @AfterEach void off() { LessWork.letters = LessWork.lines = false; }
+    @BeforeEach void off() { LessWork.letters = LessWork.lines = false; }
 
     /** A line with scrambled text goes after each tick as before, or it would stand still. */
     @Test void linesAreLookedForOnceASecondUnlessOneIsScrambled() {

@@ -17,7 +17,7 @@ import net.minecraft.util.ResourceLocation;
  */
 public final class ListIcons {
     /** Can change while the game runs. */
-    public static boolean together = Boolean.parseBoolean(System.getProperty("atw.renderboost.listIcons", "false"));
+    public static boolean together = Boolean.parseBoolean(System.getProperty("atw.renderboost.listIcons", "true"));
     /** Corners: x, y, u, v, then depth and color of the whole. */
     private static final int SIZE = 9;
 
