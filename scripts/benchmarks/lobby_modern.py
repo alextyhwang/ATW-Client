@@ -36,10 +36,12 @@ def steps(out, a, rounds, extra, unseen=False):
     folder = out.as_posix()
     play = ['wait 40', 'enter', 'wait 20', f'size {a.size.replace("x", " ")}', *CALM, 'server tp @a 0.5 200 -11', 'fly', 'wait 80', 'unlimit', f'lobby frames {folder}', f'lobby build {folder}/scene.txt', 'lobby enter', 'wait 40', 'settle 40', *(['lobby show off'] if unseen else []), *extra]
     for step in [more for _, some in rounds for more in some]:
-        if not step.startswith(('mix ', 'side ', 'set ')): sys.exit(f'"{step}" is not known in {a.game}: only set CLASS FIELD VALUE')
+        if not step.startswith(('mix ', 'side ', 'set ', 'outlines ')): sys.exit(f'"{step}" is not known in {a.game}: only set CLASS FIELD VALUE and outlines on|off')
     for number, (name, more) in enumerate(rounds):
         play += [f'lobby {step}' for step in more] + (['lobby round warm'] if number == 0 else []) + [f'lobby round {name}']
     play += ['lobby end']
+    # Java's recorder, for whoever wants to take a frame apart. Its round is slower and counts for nothing else.
+    if a.profile: play += ['lobby record start', 'lobby round recorded', 'lobby end', f'lobby record {folder}/lobby.jfr']
     # Twice each: a picture shows the frame that was there when it was asked for.
     if a.picture: play += [f'lobby at {second}; snap lobby-{part}' for part, second in zip(('stand', 'turn', 'walk', 'fight', 'list'), (2, 5, 9.3, 14, 18))]
     return [one.strip() for step in play for one in step.split('; ')] + ['wait 20', 'mark lobby done', 'quit']
@@ -71,7 +73,7 @@ def run(package, out, a, before, rounds, extra, unseen, start, stop, games, prop
         time.sleep(3); stop(); end()
         shutil.copy(package / f'lobby-own-{a.game}.jar', package / 'versions/mods' / f'ATW-{a.game}.jar')
     for line in lines:
-        if line.startswith(('ERROR', 'NOT SETTLED', 'lobby ')): print('  ' + line[:260])
+        if line.startswith(('ERROR', 'NOT SETTLED', 'lobby ', 'recorder: Stopped')): print('  ' + line[:260])
     if found := re.search(r'Using graphics backend [^\n]{0,80}', text): print('  ' + found[0])
     for picture in (package / 'data/games' / a.game / 'screenshots').glob('lobby-*.png'): shutil.move(picture, out / picture.name)
     results = {}

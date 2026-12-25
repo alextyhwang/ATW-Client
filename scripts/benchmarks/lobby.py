@@ -46,6 +46,8 @@ def games(package):
 
 
 def stop(package):
+    # Everything that runs from this folder is ended, so it has to be one of our packages and nothing above it.
+    if not (package / ('atw-launch.exe' if WINDOWS else 'atw-launch.app' if MAC else 'atw-launch')).exists(): sys.exit(f'{package} is no package')
     if not WINDOWS: return mac.stop(package) if MAC else [os.kill(pid, 9) for pid in games(package)]
     subprocess.run(['powershell', '-NoProfile', '-c', f"Get-Process | Where-Object {{ $_.Path -like '{package}\\*' }} | Stop-Process -Force"], capture_output=True)
 
@@ -117,7 +119,7 @@ def recorder(package, out):
 def run(package, out, a, before, rounds, extra):
     """One start: the round the game joins in and one more that nobody counts, for Java to compile what it needs, then the rounds asked for. Gives the lines of each."""
     if a.game != '1.8.9':
-        if a.profile or a.late or a.ticks or a.chip or a.allocations: sys.exit('--profile, --late, --chip and --allocations are for 1.8.9')
+        if a.late or a.ticks or a.chip or a.allocations: sys.exit('--late, --chip and --allocations are for 1.8.9')
         stop(package); hosts = out / 'hosts.txt'; hosts.write_text(f'127.0.0.1 localhost\n127.0.0.1 {socket.gethostname()}\n')
         return lobby_modern.run(package, out, a, before, rounds, extra, bool(DESKTOP and not a.visible), lambda: start(package, out, a, before), lambda: stop(package), lambda: of_version(package, a.game), [f'-Djdk.net.hosts.file={hosts.as_posix()}'])
     steps = [*FIRST, *extra, *(['show off'] if DESKTOP and not a.visible else [])]
@@ -178,6 +180,7 @@ def show(name, found):
     gc = re.search(r'gc=(\S+)', found['BENCH'])[1]
     print(f'{name:>8}  {n["fps"]:7.1f} FPS   1% low {n["low1"]:6.1f}   0.1% low {n["low01"]:6.1f}   longest {n["longest"]:6.2f} ms   {n["frames"]:.0f} frames   {n["made"]:.0f} KB a frame   collector {gc}   processor {n["cpu"]:.3f} ms')
     print('          ' + found['PARTS'].split(' ', 2)[2])
+    if 'draws' in n: print(f'          {n["draws"]:.0f} draws a frame')
     seen = found.get('seen')
     if seen: print(f'          others used {seen["others"]:.1f} cores, at most {seen["peak"]:.1f}; the game {seen["game"]:.1f}; chip {seen["busy"]:.0f} % busy, never below {seen["clock"]} MHz; Java compiled {n["compiler"] / 1000:.1f} s' + ('   DISTURBED' if lobby_rounds.disturbed(seen) else '') + ('   WAITED FOR THE CHIP: is another program drawing?' if seen['game'] < .85 else '') + (f' by {found["who"]}' if found.get('who') else ''))
 

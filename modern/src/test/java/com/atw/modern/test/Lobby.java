@@ -50,7 +50,7 @@ import net.minecraft.world.scores.criteria.ObjectiveCriteria;
 /**
  * Plays the lobby of 1.8.9 (scripts/benchmarks/lobby_scene.py wrote it down) in a world on this computer: the same players at the same places in the same tick, and the
  * camera's same way. The ground is set by the game's own server; whoever is there exists only in this client, so nothing goes over a network.
- * Steps: lobby build FILE, lobby enter, lobby round NAME, lobby side a|b STEP, lobby mix even|odd|off, lobby frames FOLDER, lobby at SECOND, lobby show on|off.
+ * Steps: lobby build FILE, lobby enter, lobby round NAME, lobby side a|b STEP, lobby mix even|odd|off, lobby frames FOLDER, lobby at SECOND, lobby show on|off, lobby outlines on|off, lobby record start|FILE.
  */
 final class Lobby {
     private static final int ROUND = 400, PLAYER = -1000, STAND = -3000, FRAME = -5000, HEIGHT = 200;
@@ -92,7 +92,8 @@ final class Lobby {
             case "frames": folder = Path.of(w[1]); return true;
             case "side": MIX.get(w[1].charAt(0) - 'a').add(w[1].substring(2)); return true;
             case "mix": mixing = !w[1].equals("off"); turned = w[1].equals("even") ? 0 : 1; mixed = -1; return true;
-            case "set": set(w[1]); return true;
+            case "set": case "outlines": apply(with); return true;
+            case "record": record(w[1]); return true;
             case "show": Bench.unseen = w[1].equals("off"); return true;
             case "round":
                 if (name != null) return false;
@@ -106,6 +107,20 @@ final class Lobby {
             case "at": { double t = at() - Double.parseDouble(w[1]); return t >= 0 && t < .2; }
             default: throw new IllegalArgumentException(with);
         }
+    }
+
+    /** What a variant may switch in the middle of a round: "set CLASS FIELD VALUE", or "outlines on|off" for the players behind walls. */
+    private static void apply(String step) throws Exception {
+        if (step.startsWith("set ")) set(step.substring(4));
+        else if (step.startsWith("outlines ")) com.atw.modern.Config.get().chams = step.endsWith("on");
+        else throw new IllegalArgumentException(step);
+    }
+
+    /** Java's own recorder, from inside, because the launcher passes only -D arguments on: "start", then the file. */
+    private static void record(String with) throws Exception {
+        boolean start = with.equals("start");
+        String[] words = start ? new String[]{"name=lobby", "settings=profile"} : new String[]{"name=lobby", "filename=" + with};
+        say("recorder: " + ManagementFactory.getPlatformMBeanServer().invoke(new javax.management.ObjectName("com.sun.management:type=DiagnosticCommand"), start ? "jfrStart" : "jfrStop", new Object[]{words}, new String[]{String[].class.getName()}).toString().replaceAll("\\s+", " "));
     }
 
     /** A switch of a mod: set CLASS FIELD VALUE. */
@@ -292,7 +307,7 @@ final class Lobby {
             int now = (int) (at() * 2) + turned & 1;
             if (now != mixed) {
                 side = mixed = now;
-                for (String step : MIX.get(now)) try { set(step.substring(4)); } catch (Exception wrong) { say("ERROR " + step + ": " + wrong); }
+                for (String step : MIX.get(now)) try { apply(step); } catch (Exception wrong) { say("ERROR " + step + ": " + wrong); }
             }
         }
     }
@@ -390,8 +405,8 @@ final class Lobby {
         Arrays.sort(took);
         long[] now2 = used();
         for (int i = 0; i < now2.length; i++) now2[i] -= before[i];
-        say(String.format(Locale.ROOT, "BENCH %s fps=%.1f low1=%.1f low01=%.1f longest=%.2f p50=%.3f frames=%d made=%.1fKB cpu=%.3f gc=%dx%dms compiler=%dms", name, frames * 1e9 / (AT[frames] - AT[0]), low(took, 100), low(took, 1000), took[frames - 1] / 1e6, took[frames / 2] / 1e6, frames,
-                now2[0] / 1024.0 / frames, now2[1] / 1e6 / frames, now2[2], now2[3], now2[4]));
+        say(String.format(Locale.ROOT, "BENCH %s fps=%.1f low1=%.1f low01=%.1f longest=%.2f p50=%.3f frames=%d made=%.1fKB cpu=%.3f gc=%dx%dms compiler=%dms draws=%.0f", name, frames * 1e9 / (AT[frames] - AT[0]), low(took, 100), low(took, 1000), took[frames - 1] / 1e6, took[frames / 2] / 1e6, frames,
+                now2[0] / 1024.0 / frames, now2[1] / 1e6 / frames, now2[2], now2[3], now2[4], now2[5] / (double) frames));
         say(parts.toString());
         name = null;
     }
@@ -400,7 +415,7 @@ final class Lobby {
     private static long[] used() {
         long stops = 0, stood = 0;
         for (var one : ManagementFactory.getGarbageCollectorMXBeans()) if (!one.getName().contains("Cycles")) { stops += Math.max(0, one.getCollectionCount()); stood += Math.max(0, one.getCollectionTime()); }
-        return new long[]{THREADS.getThreadAllocatedBytes(Thread.currentThread().threadId()), THREADS.getCurrentThreadCpuTime(), stops, stood, ManagementFactory.getCompilationMXBean().getTotalCompilationTime()};
+        return new long[]{THREADS.getThreadAllocatedBytes(Thread.currentThread().threadId()), THREADS.getCurrentThreadCpuTime(), stops, stood, ManagementFactory.getCompilationMXBean().getTotalCompilationTime(), Bench.draws};
     }
 
     private static double low(long[] sorted, int share) {
