@@ -3,7 +3,9 @@ package com.atw.optimalzone.crowd;
 import com.atw.fast.crowd.LabelBank;
 import com.atw.fast.crowd.LabelShader;
 import net.minecraft.client.Minecraft;
+import com.atw.optimalzone.render.AfterShaders;
 import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.util.ResourceLocation;
 import org.lwjgl.BufferUtils;
@@ -22,7 +24,7 @@ final class Labels {
 
     private static final Map<Integer, Copy> COPIES = new HashMap<>();
     private static ContextCapabilities context;
-    private static boolean able;
+    private static boolean able, late;
     private static int program, room, places, right, down, first, faint, round, fog;
     private static FloatBuffer numbers;
 
@@ -37,12 +39,30 @@ final class Labels {
             // The light comes from a texture and the places from an array, both in the vertex shader.
             able = now.OpenGL20 && GL11.glGetInteger(GL20.GL_MAX_VERTEX_TEXTURE_IMAGE_UNITS) > 0 && room() >= 64;
         }
-        return able && !Game.shaders() && GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM) == 0;
+        // With a shader pack its program is on now, but the names wait until it has finished.
+        return able && (Game.shaders() ? AfterShaders.reached() : GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM) == 0);
     }
 
     static int texture(int page) {
         Minecraft.getMinecraft().getTextureManager().bindTexture(Game.letters(page));
         return GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+    }
+
+    /** After a shader pack has finished its picture: with its depth, and with the light the game would have bound. */
+    static void after(float[] at, int labels) {
+        int light = Game.lightmap();
+        GlStateManager.setActiveTexture(OpenGlHelper.lightmapTexUnit);
+        int before = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        GlStateManager.bindTexture(light);
+        GlStateManager.setActiveTexture(OpenGlHelper.defaultTexUnit);
+        late = true;
+        try { draw(at, labels); }
+        finally {
+            late = false;
+            GlStateManager.setActiveTexture(OpenGlHelper.lightmapTexUnit);
+            GlStateManager.bindTexture(before);
+            GlStateManager.setActiveTexture(OpenGlHelper.defaultTexUnit);
+        }
     }
 
     static void draw(float[] at, int labels) {
@@ -66,10 +86,13 @@ final class Labels {
                 numbers.put(at, from * 4, many * 4).flip();
                 GL20.glUniform4(places, numbers);
                 GL20.glUniform1f(first, from);
-                GlStateManager.disableDepth();
+                // Through everything, but not over the own hand.
+                if (late) GL11.glDepthRange(AfterShaders.BEHIND_HAND, AfterShaders.BEHIND_HAND);
+                else GlStateManager.disableDepth();
                 GlStateManager.depthMask(false);
                 GL20.glUniform1f(faint, 1);
                 pages();
+                if (late) GL11.glDepthRange(0, 1);
                 GlStateManager.enableDepth();
                 GlStateManager.depthMask(true);
                 GL20.glUniform1f(faint, 0);
@@ -79,6 +102,7 @@ final class Labels {
             for (int i = 0; i < 4; i++) GL20.glDisableVertexAttribArray(i);
             GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
             GL20.glUseProgram(0);
+            if (late) GL11.glDepthRange(0, 1);
             GlStateManager.enableDepth();
             GlStateManager.depthMask(true);
             GlStateManager.disableBlend();

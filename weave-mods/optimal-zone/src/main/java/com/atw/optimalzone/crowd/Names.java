@@ -2,6 +2,7 @@ package com.atw.optimalzone.crowd;
 
 import com.atw.fast.crowd.*;
 import com.atw.optimalzone.OptimalZoneMod;
+import com.atw.optimalzone.render.AfterShaders;
 import com.atw.optimalzone.render.RenderOptions;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
@@ -105,7 +106,7 @@ public final class Names {
     /** Changes with whatever counts for all names, and what stands below them. */
     private static int global;
     private static ScoreObjective below;
-    private static boolean open, reported, moved;
+    private static boolean open, skip, reported, moved;
     private static Object world, font;
     private static int fontMark;
 
@@ -122,7 +123,9 @@ public final class Names {
 
     static void begin() {
         open = false;
-        if (!on || !Labels.possible()) return;
+        // Nobody sees names in a shadow map.
+        skip = AfterShaders.shadowMap();
+        if (skip || !on || !Labels.possible()) return;
         Minecraft game = Minecraft.getMinecraft();
         now = System.nanoTime();
         int mark = Font.mark(game.fontRendererObj);
@@ -167,6 +170,7 @@ public final class Names {
 
     /** In place of the call that draws an entity's name. */
     public static void draw(Render<Entity> render, Entity who, double x, double y, double z) {
+        if (skip) return;
         if (!open || writing || !(render instanceof RendererLivingEntity) || who.isSneaking()) { old(render, who, x, y, z); return; }
         draw(tag(who), render, who, x, y, z, Game.light(true), Game.light(false));
     }
@@ -220,6 +224,7 @@ public final class Names {
     }
 
     static void end() {
+        if (skip) { skip = false; return; }
         for (Old name : OLD) {
             OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, name.block, name.sky);
             name.render.renderName(name.who, name.x, name.y, name.z);
@@ -233,11 +238,8 @@ public final class Names {
                 OptimalZoneMod.log("[ATW Overlay] Names of a crowd in one buffer");
             }
             Clock.in(Clock.NAME_DRAW);
-            try { Labels.draw(places, labels); }
-            catch (RuntimeException | LinkageError error) {
-                on = false;
-                OptimalZoneMod.log("[ATW Overlay] Names in the old way: " + error);
-            }
+            if (AfterShaders.active()) AfterShaders.add(() -> send(true));
+            else send(false);
             Clock.out(Clock.NAME_DRAW);
         }
         for (int i = ALL.size() - 1, looked = 0; i >= 0 && looked < 8; i--, looked++) {
@@ -246,6 +248,15 @@ public final class Names {
             if (now - tag.seen > GONE) { ALL.remove(i); TAGS.removeObject(tag.id); tag.gone = true; drop(tag.lines); drop(tag.level); }
         }
         if (ALL.size() > 8) ALL.add(0, ALL.remove(ALL.size() - 1));
+    }
+
+    /** Nothing about the names changes until the next frame begins. */
+    private static void send(boolean late) {
+        try { if (late) Labels.after(places, labels); else Labels.draw(places, labels); }
+        catch (RuntimeException | LinkageError error) {
+            on = false;
+            OptimalZoneMod.log("[ATW Overlay] Names in the old way: " + error);
+        }
     }
 
     static void clear() {
@@ -330,6 +341,7 @@ public final class Names {
      * Faint and without a shadow through walls, solid with a shadow in view, as LevelHead does it.
      */
     public static boolean level(Entity who, double x, double y, double z, String first, int firstColor, String second, int secondColor, boolean plate) {
+        if (skip) return true;
         if (!open || writing) { Clock.why("level closed"); return false; }
         Tag tag = TAGS.lookup(who.getEntityId());
         if (tag == null || tag.who != who) { Clock.why("level " + (tag == null ? "no tag" : "other")); return false; }

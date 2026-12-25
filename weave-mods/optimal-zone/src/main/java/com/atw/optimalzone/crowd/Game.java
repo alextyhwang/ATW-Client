@@ -49,6 +49,16 @@ public final class Game {
         } catch (Throwable unknown) { return true; }
     }
 
+    private static java.lang.reflect.Field light;
+
+    /** The texture with the light of each level. */
+    static int lightmap() {
+        try {
+            if (light == null) { light = net.minecraft.client.renderer.EntityRenderer.class.getDeclaredField("lightmapTexture"); light.setAccessible(true); }
+            return ((net.minecraft.client.renderer.texture.AbstractTexture) light.get(Minecraft.getMinecraft().entityRenderer)).getGlTextureId();
+        } catch (ReflectiveOperationException other) { throw new IllegalStateException(other); }
+    }
+
     private static MethodHandle glowing, custom;
 
     /** A pack brings models of its own or parts that glow. */
