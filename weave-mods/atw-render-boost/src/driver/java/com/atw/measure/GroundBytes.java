@@ -70,7 +70,7 @@ public final class GroundBytes {
 
     private static void check(Minecraft game) throws Exception {
         Object frustum = get(game.renderGlobal, "viewFrustum"), chunks = get(frustum, "renderChunks");
-        int pieces = 0, damaged = 0, unknown = 0, inRegions = 0;
+        int pieces = 0, damaged = 0, emptied = 0, unknown = 0, inRegions = 0;
         String example = "";
         List<String> wrong = new ArrayList<>();
         java.util.Set<Object> known = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
@@ -85,6 +85,8 @@ public final class GroundBytes {
             long[] then = WRITTEN.get(region != null ? range : part);
             if (then == null) { if (region != null ? range.getSize() > 0 : (Integer) get(part, "count") > 0) unknown++; continue; }
             if (then[1] == 0) continue;
+            // Taken out of its region: many sides of a piece go when its neighbor appears, and not every way of writing tells us.
+            if (region != null && range.getPosition() < 0 && range.getSize() == 0) { emptied++; continue; }
             pieces++;
             if (region != null) inRegions++;
             ByteBuffer now = region != null ? read(region.glBufferId, (long) range.getPosition() * region.vertexBytes, (int) then[1]) : read((Integer) get(part, "glBufferId"), 0, (int) then[1]);
@@ -95,7 +97,7 @@ public final class GroundBytes {
         }
         int errors = 0;
         while (GL11.glGetError() != 0 && errors < 100) errors++;
-        Measure.say("BYTES check pieces=" + pieces + " damaged=" + damaged + " inRegions=" + inRegions + " unknown=" + unknown + " whole=" + whole + " corner=" + DefaultVertexFormats.BLOCK.getNextOffset() + " errors=" + errors + example);
+        Measure.say("BYTES check pieces=" + pieces + " damaged=" + damaged + " emptied=" + emptied + " inRegions=" + inRegions + " unknown=" + unknown + " whole=" + whole + " corner=" + DefaultVertexFormats.BLOCK.getNextOffset() + " errors=" + errors + example);
         for (String one : wrong) Measure.say("BYTES   " + one);
     }
 

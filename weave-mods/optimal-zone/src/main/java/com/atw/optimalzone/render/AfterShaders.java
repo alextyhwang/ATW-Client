@@ -157,17 +157,11 @@ public final class AfterShaders {
         GL11.glStencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_REPLACE);
         GlStateManager.colorMask(false, false, false, false);
         GlStateManager.depthMask(false);
-        // The pack drew them with a program of its own, so the depth is the same but for the last digits.
-        GlStateManager.enablePolygonOffset();
-        GL11.glEnable(GL11.GL_POLYGON_OFFSET_LINE);
-        GlStateManager.doPolygonOffset(-0.5F, -16);
+        // The pack drew them with a program of its own, and many packs shift each picture by part of a pixel. So a little nearer, the same for every slope.
+        nearer(0.994);
         boolean some;
         try { some = people.getAsBoolean(); }
-        finally {
-            GlStateManager.doPolygonOffset(0, 0);
-            GL11.glDisable(GL11.GL_POLYGON_OFFSET_LINE);
-            GlStateManager.disablePolygonOffset();
-        }
+        finally { GL11.glLoadMatrix(VIEW); }
         if (some) {
             GL11.glStencilFunc(GL11.GL_EQUAL, PERSON, PERSON);
             GL11.glStencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_ZERO);

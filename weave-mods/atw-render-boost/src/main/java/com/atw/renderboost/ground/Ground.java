@@ -16,7 +16,9 @@ import org.lwjgl.opengl.GL15;
  */
 public final class Ground {
     public static boolean on = !"false".equals(System.getProperty("atw.ground.regions")), packs = !"false".equals(System.getProperty("atw.pack.regions"));
-    static final int WATER = 3, QUADS = 7;
+    static final int SOLID = 0, WATER = 3, QUADS = 7;
+    /** For a comparison: solid ground with one side only in a shadow map. */
+    public static boolean sun = true;
     private static final Group[] NONE = {};
     private static Group[] groups = NONE;
     private static int used;
@@ -74,6 +76,9 @@ public final class Ground {
             last.add(range.position, range.size, water);
         }
         if (used > 1) Arrays.sort(groups, 0, used);
+        // OptiFine draws both sides of everything into a shadow map. What is solid is closed, so the side that looks at the sun always lies before the other one.
+        boolean front = layer == SOLID && sun && OptiFine.shaders() && OptiFine.shadowMap();
+        if (front) GlStateManager.enableCull();
         for (int i = 0; i < used; i++) {
             Group group = groups[water ? used - 1 - i : i];
             GlStateManager.pushMatrix();
@@ -92,6 +97,7 @@ public final class Ground {
         }
         pieces += size;
         forget();
+        if (front) GlStateManager.disableCull();
         GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
         GlStateManager.resetColor();
         all.clear();
