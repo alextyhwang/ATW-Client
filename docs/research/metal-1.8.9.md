@@ -42,7 +42,26 @@ that window.
 | MoltenVK | Apache-2.0 | [Khronos no longer maintains it](https://www.vulkan.org/porting) | No |
 | Pure Metal and the others for 26.x | several | Built on the renderer Minecraft has had since 26.x | Ideas only |
 
-## Two ways
+## Private Metal experiment
+
+On macOS 26 and Apple silicon the first candidate is now [metalgldrv](https://github.com/bomberfish/metalgldrv/tree/d012bd06ea0965faeddf42e220e9a0a27b86a5a6) (MIT).
+Its CGL and Cocoa hooks let LWJGL 2, OptiFine and Lunar keep their window and shader programs. [metal189](https://github.com/bomberfish/metal189/tree/745930f43b9c1fc1138a5bac6cac0f33dc8a34c5)
+(Apache-2.0) replaces the Forge renderer and disables itself alongside OptiFine. Its terrain, batch and presentation code are candidates for native draws. Its FPS on other computers
+does not measure this client.
+
+Use an isolated offline test package and an empty private output directory outside the repository. With a local checkout of the pinned driver, CMake, Ninja, the macOS 26 SDK and JDK 17,
+run `nice -n 19 python3 src/mac/metal189/build.py DRIVER OUT`. The [builder](../../src/mac/metal189/build.py) applies the [compatibility changes](../../src/mac/metal189/compat.patch)
+in a disposable clone. Keep the [licence](../../src/mac/metal189/LICENSE.metalgldrv) with the driver. No build product is part of the launcher.
+
+Add `-javaagent:OUT/bridge.jar` before Weave. Apple OpenGL is the default. For the Metal trial set `METALGLDRV_CONF=none` and use
+`-Datw.gl=metal -Dmetalgldrv.version_string=2.1 -Dmetalgldrv.glsl_version_string=1.20` to stay on the legacy array path. A failed start leaves
+`OUT/.metal-before-menu`. The next launch uses Apple until the tester removes that file. A completed title draw clears it.
+
+For recording on either driver add `-Datw.gl.record=PRIVATE_PATH.gz`. This records the calls from process start and marks swaps. It slows the game.
+Keep captures private, including shader sources, textures and buffers. Check the log for missing input and unresolved capture coverage. A lookup alone does not mean the game called the function.
+The recorder handles the legacy path, including saved client arrays, with no guarantee for an arbitrary mod. Keep it out of FPS runs.
+
+## Original alternatives
 
 **A. gl4es on ANGLE.** Two finished parts, one window to make, two places in LWJGL to turn. It shows soon whether the picture is right and how much Metal brings. Its ceiling is lower: every call still goes
 through two translators.

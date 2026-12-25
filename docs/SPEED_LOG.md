@@ -15,6 +15,7 @@ word one to two seconds earlier.
 
 | Change | What is known |
 |---|---|
+| 2026-12-25, C, 1.8.9 [Metal driver experiment](research/metal-1.8.9.md#private-metal-experiment) | Apple, 40 players at 2400×1560, one frame of 19,602 calls. Player loop 11,868 including 1,647 state queries, terrain 5,203, map 1,434. Metal reached the world but dropped list geometry. No speed result until pictures agree. |
 | 1.8.9: skip neighbors already visited in the search for the ground in view (`ATW_FAST_TERRAIN=1`, off). That search is 24 to 40 % of the game's thread | one pair on B, flying 160 to 119 FPS, 40 players 89 to 52, but other programs ran. Not valid |
 | Java on Linux: compiler threads at a lower priority (`-XX:ThreadPriorityPolicy=1 -XX:CompilerThreadPriority=6`), transparent huge pages (`-XX:+UseTransparentHugePages`). Both work without root in Java 17, 21 and 25 | not measured. In 26.4.1 the three compiler threads take three times as much as the one that draws, while new land comes |
 | Versions other than 26.4.1: lists for preparations with the classes that come after the menu (below) | not measured. All lists have to be made again for each release |

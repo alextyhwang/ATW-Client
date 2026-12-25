@@ -1,0 +1,314 @@
+diff --git a/src/gl/api_shader.mm b/src/gl/api_shader.mm
+index dc8945f..682ec3e 100644
+--- a/src/gl/api_shader.mm
++++ b/src/gl/api_shader.mm
+@@ -584,6 +584,19 @@ API void APIENTRY glLinkProgram(GLuint program) {
+             in.shaders.push_back(s->shader);
+         }
+     }
++    // Fragment-only compatibility programs need an implicit vertex stage.
++    if (!ctx->coreProfile && !p->separable && allCompiled && !spirvShaders &&
++        p->attached.size() == 1 && p->attached.front()->type == GL_FRAGMENT_SHADER) {
++        auto vs = glsl::compile(glsl::Stage::Vertex, {R"(#version 120
++void main() {
++    gl_Position = gl_ModelViewProjectionMatrix * gl_Vertex;
++    gl_TexCoord[0] = gl_TextureMatrix[0] * gl_MultiTexCoord0;
++    gl_FrontColor = gl_Color;
++    gl_BackColor = gl_Color;
++}
++)"}, compileOptions(ctx));
++        if (vs.shader) in.shaders.push_back(vs.shader);
++    }
+     if (spirvShaders && spirvShaders != (int)p->attached.size()) {
+         // GL 4.6 §7.3: all attached shaders must have the same SPIR_V_BINARY state
+         p->linkGeneration++;
+diff --git a/src/gl/api_texture.mm b/src/gl/api_texture.mm
+index fb71983..81aac78 100644
+--- a/src/gl/api_texture.mm
++++ b/src/gl/api_texture.mm
+@@ -200,7 +200,7 @@ static void texImage(Context* ctx, GLenum target, GLint level, GLint internalfor
+     if (!validTexTarget(target, dims)) return ctx->setError(GL_INVALID_ENUM);
+     if (level < 0 || level >= Texture::kMaxLevels) return ctx->setError(GL_INVALID_VALUE);
+     if (w < 0 || h < 0 || d < 0 || border != 0) return ctx->setError(GL_INVALID_VALUE);
+-    if (w > 16384 || h > 16384 || d > 2048) return ctx->setError(GL_INVALID_VALUE);
++    if (!isProxy(target) && (w > 16384 || h > 16384 || d > 2048)) return ctx->setError(GL_INVALID_VALUE);
+     if (GLenum e = pixelFormatTypeError(format, type)) return ctx->setError(e, "bad format/type 0x%x/0x%x", format, type);
+     const FormatInfo* f = resolveInternalFormat(internalformat, format, type);
+     if (!f) return ctx->setError(GL_INVALID_VALUE, "unsupported internal format 0x%x", internalformat);
+@@ -1610,7 +1610,7 @@ static void copySubImageChecked(Context* ctx, Texture* t, GLenum target, int dim
+     if (xo < 0 || xo + w > lw) return ctx->setError(GL_INVALID_VALUE);
+     if (dims >= 2 && (yo < 0 || yo + h > lh)) return ctx->setError(GL_INVALID_VALUE);
+     if (dims == 3 && (zo < 0 || zo >= ld)) return ctx->setError(GL_INVALID_VALUE);
+-    if (fb->readBuffer == GL_NONE) return ctx->setError(GL_INVALID_OPERATION, "copy: read buffer is NONE");
++    if (fb->readBuffer == GL_NONE && !isDepthOrStencil(L.fmt)) return ctx->setError(GL_INVALID_OPERATION, "copy: read buffer is NONE");
+     copyTexSubImage(ctx, t, target, level, xo, yo, zo, x, y, w, h);
+ }
+
+diff --git a/src/gl/compat.mm b/src/gl/compat.mm
+index b7faa4c..0dd6ae8 100644
+--- a/src/gl/compat.mm
++++ b/src/gl/compat.mm
+@@ -9,12 +9,14 @@
+ #include <cmath>
+ #include <functional>
+ #include <map>
++#include <memory>
+ #include <unordered_map>
+ #include "gl/gltypes.h"
+ #include "gl/pipeline.h"
+ #include "util/log.h"
+
+ using namespace mgl;
++void mglDrawArraysInternal(Context*, GLenum, GLint, GLsizei);
+ #define API extern "C" __attribute__((visibility("default")))
+
+ namespace mgl {
+@@ -198,6 +200,13 @@ struct mgl::CompatState {
+     float pointSizeMin = 0, pointSizeMax = 511, pointAtt[3] = {1, 0, 0};
+
+     ClientArray arrays[CA_COUNT];
++    struct SavedArrays {
++        ClientArray arrays[CA_COUNT];
++        Ref<Buffer> buffer;
++        GLuint active;
++        GLbitfield mask;
++    };
++    std::vector<SavedArrays> clientStack;
+     GLuint clientActiveTexture = 0;
+     // raster position (window coordinates) and the values it carries; pixel zoom; internal objects for
+     // glBitmap / glDrawPixels / glCopyPixels (created on first use)
+@@ -236,7 +245,7 @@ struct mgl::CompatState {
+     std::vector<ImmVertex> imm;
+
+     // display lists
+-    std::map<GLuint, std::vector<ListCmd>> lists;
++    std::map<GLuint, std::shared_ptr<const std::vector<ListCmd>>> lists;
+     GLuint compilingList = 0;
+     GLenum listMode = 0;
+     std::vector<ListCmd> listBuf;
+@@ -555,7 +564,7 @@ API void APIENTRY glPushMatrix(void) {
+     CompatState* cs = compat(ctx);
+     auto& s = cs->stack();
+     size_t max = cs->matrixMode == GL_MODELVIEW ? 32 : 4;
+-    if (s.size() >= max) return ctx->setError(GL_STACK_OVERFLOW);
++    if (s.size() >= max) return ctx->setError(GL_STACK_OVERFLOW, "matrix stack 0x%x, unit %d", cs->matrixMode, cs->activeUnitForMatrix);
+     s.push_back(s.back());
+ }
+
+@@ -564,7 +573,7 @@ API void APIENTRY glPopMatrix(void) {
+     RECORD(glPopMatrix());
+     CompatState* cs = compat(ctx);
+     auto& s = cs->stack();
+-    if (s.size() <= 1) return ctx->setError(GL_STACK_UNDERFLOW);
++    if (s.size() <= 1) return ctx->setError(GL_STACK_UNDERFLOW, "matrix stack 0x%x, unit %d", cs->matrixMode, cs->activeUnitForMatrix);
+     s.pop_back();
+     cs->matrixVersion++;
+ }
+@@ -1403,7 +1412,7 @@ API void APIENTRY glEndList(void) {
+     MGL_CTX();
+     CompatState* cs = compat(ctx);
+     if (!cs->compilingList) return ctx->setError(GL_INVALID_OPERATION);
+-    cs->lists[cs->compilingList] = std::move(cs->listBuf);
++    cs->lists[cs->compilingList] = std::make_shared<const std::vector<ListCmd>>(std::move(cs->listBuf));
+     cs->listBuf.clear();
+     cs->compilingList = 0;
+     cs->listMode = 0;
+@@ -1413,10 +1422,10 @@ static void callList(Context* ctx, GLuint list) {
+     CompatState* cs = compat(ctx);
+     if (cs->callDepth >= 64) return;
+     auto it = cs->lists.find(list);
+-    if (it == cs->lists.end()) return;
++    if (it == cs->lists.end() || !it->second) return;
+     cs->callDepth++;
+-    auto cmds = it->second;  // copy: lists may be redefined while executing
+-    for (auto& c : cmds) c();
++    auto cmds = it->second;  // keep the old definition alive through nested calls
++    for (auto& c : *cmds) c();
+     cs->callDepth--;
+ }
+
+@@ -1470,7 +1479,7 @@ struct AttribSnapshot {
+     float lineWidth, pointSize;
+     GLuint activeTexture;
+     bool lighting, fog, alphaTest, colorMaterial, normalize;
+-    GLenum alphaFunc, shadeModel, fogMode;
++    GLenum alphaFunc, shadeModel, fogMode, matrixMode;
+     float alphaRef, fogDensity, fogStart, fogEnd, fogColor[4];
+     float color[4];
+     uint32_t texEnabled[8];
+@@ -1514,6 +1523,7 @@ API void APIENTRY glPushAttrib(GLbitfield mask) {
+     s.alphaTest = cs->alphaTest;
+     s.colorMaterial = cs->colorMaterial;
+     s.normalize = cs->normalize;
++    s.matrixMode = cs->matrixMode;
+     s.alphaFunc = cs->alphaFunc;
+     s.shadeModel = cs->shadeModel;
+     s.fogMode = cs->fogMode;
+@@ -1602,14 +1612,37 @@ API void APIENTRY glPopAttrib(void) {
+             memcpy(cs->fogColor, s.fogColor, 16);
+         }
+     }
+-    if (mask & GL_TRANSFORM_BIT) cs->normalize = s.normalize;
++    if (mask & GL_TRANSFORM_BIT) cs->matrixMode = s.matrixMode;
++    if (mask & (GL_TRANSFORM_BIT | GL_ENABLE_BIT)) cs->normalize = s.normalize;
+     if (mask & GL_CURRENT_BIT) memcpy(cs->current[CA_COLOR], s.color, 16);
+     if (mask & (GL_TEXTURE_BIT | GL_ENABLE_BIT)) memcpy(cs->texEnabled, s.texEnabled, sizeof s.texEnabled);
+     if (mask & GL_TEXTURE_BIT) ctx->activeTexture = s.activeTexture;
+ }
+
+-API void APIENTRY glPushClientAttrib(GLbitfield mask) {}
+-API void APIENTRY glPopClientAttrib(void) {}
++API void APIENTRY glPushClientAttrib(GLbitfield mask) {
++    MGL_CTX();
++    auto* cs = compat(ctx);
++    if (cs->clientStack.size() >= 16) return ctx->setError(GL_STACK_OVERFLOW);
++    auto& saved = cs->clientStack.emplace_back();
++    saved.mask = mask;
++    if (mask & GL_CLIENT_VERTEX_ARRAY_BIT) {
++        std::copy_n(cs->arrays, CA_COUNT, saved.arrays);
++        saved.buffer = ctx->arrayBuffer;
++        saved.active = cs->clientActiveTexture;
++    }
++}
++API void APIENTRY glPopClientAttrib(void) {
++    MGL_CTX();
++    auto* cs = compat(ctx);
++    if (cs->clientStack.empty()) return ctx->setError(GL_STACK_UNDERFLOW);
++    auto& saved = cs->clientStack.back();
++    if (saved.mask & GL_CLIENT_VERTEX_ARRAY_BIT) {
++        std::copy_n(saved.arrays, CA_COUNT, cs->arrays);
++        ctx->arrayBuffer = saved.buffer;
++        cs->clientActiveTexture = saved.active;
++    }
++    cs->clientStack.pop_back();
++}
+
+ // ---------------------------------------------------------------------------
+ // fixed-function program generation
+@@ -2141,9 +2174,9 @@ static void bindCompatAttribs(Context* ctx, CompatState* cs, ProgramObj* p) {
+     VertexArray* vao = ctx->vao.get();
+     bool isDefault = vao == ctx->defaultVao.get();
+     for (const auto& a : p->refl.attributes) {
+-        if ((a.name.compare(0, 3, "gl_") != 0 && a.name != kAttrNames[CA_POINTSIZE]) || a.location < 0 || a.location >= kMaxVertexAttribs)
+-            continue;
+-        int idx = -1;
++        if (a.location < 0 || a.location >= kMaxVertexAttribs) continue;
++        // The legacy post effects consume GL_VERTEX_ARRAY through generic attribute zero.
++        int idx = a.location == 0 && a.name.compare(0, 3, "gl_") != 0 && cs->arrays[CA_VERTEX].enabled && isDefault ? CA_VERTEX : -1;
+         for (int k = 0; k < CA_COUNT; k++)
+             if (a.name == kAttrNames[k]) idx = k;
+         if (idx < 0) continue;
+@@ -2263,6 +2296,38 @@ ProgramObj* mglCompatPrepareDraw(Context* ctx, ProgramObj* prog) {
+         prog = it->second.get();
+         if (!prog) return nullptr;
+     }
++    if (userProg && !prog->separable && prog->attached.size() == 1 &&
++        prog->attached.front()->type == GL_VERTEX_SHADER && ctx->blend[0].colorMask) {
++        // Vertex-only programs leave the texture combiners, fog and alpha test to the driver.
++        bool units[8] = {};
++        auto* input = prog;
++        auto shader = input->attached.front();
++        auto key = "vertex:" + ffKey(ctx, cs, units);
++        for (const auto& part : shader->sources) key += part;
++        for (auto& [name, location] : input->attribBindings) key += ":" + name + "=" + std::to_string(location);
++        auto it = cs->ffPrograms.find(key);
++        if (it == cs->ffPrograms.end()) {
++            std::string vs, fs;
++            ffSources(ctx, cs, vs, fs);
++            vs.clear();
++            for (const auto& part : shader->sources) vs += part;
++            it = cs->ffPrograms.emplace(key, linkCompatProgram(vs, fs, input->attribBindings)).first;
++        }
++        prog = it->second.get();
++        if (!prog) return ctx->setError(GL_INVALID_OPERATION, "missing fixed fragment stage"), nullptr;
++        for (auto& u : input->refl.uniforms) {
++            if (u.offset < 0 || u.blockIndex >= 0 || u.name.compare(0, 3, "gl_") == 0) continue;
++            for (auto& v : prog->refl.uniforms) if (v.name == u.name && v.offset >= 0 && v.type == u.type) {
++                auto shape = typeShape(u.type);
++                if (u.arrayStride != v.arrayStride || u.matrixStride != v.matrixStride) continue;
++                size_t span = shape.cols > 1 ? shape.cols * u.matrixStride : shape.rows * 4;
++                size_t size = (std::min(u.arraySize, v.arraySize) - 1) * size_t(u.arrayStride) + span;
++                if (u.offset + size <= input->uniformData.size() && v.offset + size <= prog->uniformData.size())
++                    memcpy(prog->uniformData.data() + v.offset, input->uniformData.data() + u.offset, size);
++            }
++        }
++        prog->uniformVersion++;
++    }
+     // GL_APPLE_vertex_point_size: fixed-function programs then write gl_PointSize, which the draw must use.
+     ctx->compatVertexPointSize = !userProg && (cs->vertexPointSize || pointParamsActive(cs));
+     feedUniforms(ctx, cs, prog);
+@@ -2312,7 +2377,6 @@ static void drawImmediate(Context* ctx, GLenum mode, const std::vector<ImmVertex
+         vao->bindings[i].stride = sizeof(ImmVertex);
+     }
+     if (cs->immGeneric) vao->version++;
+-    extern void mglDrawArraysInternal(Context*, GLenum, GLint, GLsizei);
+     mglDrawArraysInternal(ctx, mode, 0, (GLsizei)verts.size());
+     if (cs->immGeneric) {
+         for (int i = 0; i < kMaxVertexAttribs; i++)
+@@ -3135,6 +3199,54 @@ static const uint8_t* clientElement(const ClientArray& a, GLint i) {
+     return base + (size_t)i * stride;
+ }
+
++// Conventional client arrays are evaluated at list compilation, including their buffer bindings.
++// Leave disabled attributes unspecified here. Their current values come from the caller of the list.
++API void APIENTRY glDrawArrays(GLenum mode, GLint first, GLsizei count) {
++    MGL_CTX();
++    if (first < 0 || count < 0) return ctx->setError(GL_INVALID_VALUE);
++    auto* cs = ctx->coreProfile ? nullptr : compat(ctx);
++    if (cs && cs->compilingList && !cs->callDepth && count) {
++        struct Geometry {
++            ClientArray arrays[CA_COUNT];
++            std::vector<uint8_t> bytes[CA_COUNT];
++        };
++        auto mesh = std::make_shared<Geometry>();
++        for (int i = 0; i < CA_COUNT; ++i) {
++            const auto& a = cs->arrays[i];
++            if (!a.enabled) continue;
++            size_t width = (a.size == GL_BGRA ? 4 : a.size) * typeBytes(a.type);
++            size_t step = a.stride ? a.stride : width;
++            if (a.buffer) {
++                size_t end = (size_t(first) + count - 1) * step + width;
++                if (end > size_t(a.buffer->size) || uintptr_t(a.pointer) > size_t(a.buffer->size) - end)
++                    return ctx->setError(GL_INVALID_OPERATION, "display list array out of bounds");
++            }
++            const uint8_t* data = clientElement(a, first);
++            if (!data) return ctx->setError(GL_INVALID_OPERATION, "unavailable display list array");
++            auto& bytes = mesh->bytes[i];
++            bytes.resize(size_t(count) * width);
++            for (GLsizei j = 0; j < count; ++j)
++                memcpy(bytes.data() + j * width, data + j * step, width);
++            auto& dst = mesh->arrays[i];
++            dst.enabled = true;
++            dst.size = a.size;
++            dst.type = a.type;
++            dst.pointer = bytes.data();
++        }
++        cs->listBuf.emplace_back([mesh, mode, count]() {
++            auto* c = currentContext();
++            auto* state = compat(c);
++            ClientArray saved[CA_COUNT];
++            std::copy_n(state->arrays, CA_COUNT, saved);
++            std::copy_n(mesh->arrays, CA_COUNT, state->arrays);
++            mglDrawArraysInternal(c, mode, 0, count);
++            std::copy_n(saved, CA_COUNT, state->arrays);
++        });
++        if (cs->listMode == GL_COMPILE) return;
++    }
++    mglDrawArraysInternal(ctx, mode, first, count);
++}
++
+ static void arrayElement(Context* ctx, GLint i) {
+     CompatState* cs = compat(ctx);
+     for (int a = CA_COUNT - 1; a >= 0; a--) {  // the vertex last: it emits
+diff --git a/src/gl/draw.mm b/src/gl/draw.mm
+index bf3aca3..717d8dc 100644
+--- a/src/gl/draw.mm
++++ b/src/gl/draw.mm
+@@ -4108,7 +4108,6 @@ void mglDrawArraysInternal(Context* ctx, GLenum mode, GLint first, GLsizei count
+     draw(ctx, d);
+ }
+
+-API void APIENTRY glDrawArrays(GLenum mode, GLint first, GLsizei count) { glDrawArraysInstancedBaseInstance(mode, first, count, 1, 0); }
+ API void APIENTRY glDrawArraysInstanced(GLenum mode, GLint first, GLsizei count, GLsizei instancecount) {
+     glDrawArraysInstancedBaseInstance(mode, first, count, instancecount, 0);
+ }
