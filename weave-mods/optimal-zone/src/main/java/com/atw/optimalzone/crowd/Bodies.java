@@ -37,6 +37,8 @@ import java.util.*;
 public final class Bodies {
     /** The switch. Can change at any time. */
     public static boolean on = RenderOptions.CROWD_BODIES;
+    /** Without this, whoever has an outline is drawn in the old way as long as the overlay shows one for them. */
+    public static boolean outlines = RenderOptions.CROWD_OUTLINES;
     private static final long FRESH = 1_000_000_000L, GONE = 3_000_000_000L;
     private static final float PIXEL = 0.0625F, LIFT = 1.5078125F, GROWN = 1.07F, FILL = 0.44F, EDGE = 0.72F, UNSEEN_FILL = 0.52F, UNSEEN_EDGE = 0.88F;
 
@@ -158,7 +160,7 @@ public final class Bodies {
             rig.refused = !write(rig, partial, x, y, z);
             if (!slots && GlBoxes.crowded()) { restart(); return false; }
         }
-        if (rig.refused) return false;
+        if (rig.refused || !outlines && rig.real && (rig.unseen ? mod.shouldRenderInvisOverlay() : mod.shouldRenderChams())) return false;
         if (rig.away) return true;
         taking = true;
         try {
@@ -182,6 +184,7 @@ public final class Bodies {
     private static void look(Rig rig) {
         if (!(rig.who instanceof AbstractClientPlayer player) || rig.refused || rig.away || rig.bones == null) return;
         ((RenderPlayer) (Object) rig.render).setModelVisibilities(player);
+        Lunar.body(rig.model, player, 0, 0, 0, 0, 0, PIXEL);
         if (outer(rig.bones) != rig.outer) rig.read = 0;
     }
 
@@ -383,7 +386,6 @@ public final class Bodies {
                 if (Lunar.hides(render, player, x, y, z, partial)) { rig.away = true; return true; }
                 ((RenderPlayer) (Object) render).setModelVisibilities(player);
             }
-            rig.outer = player == null ? 63 : outer(rig.bones);
             rig.left = model.heldItemLeft;
             rig.right = model.heldItemRight;
             rig.aims = model.aimedBow;
@@ -396,6 +398,7 @@ public final class Bodies {
             flashing = true;
             GlStateManager.color(1, 1, 1, 1);
             Lunar.model(render, who, swing, amount, age, head, pitch, PIXEL);
+            rig.outer = player == null ? 63 : outer(rig.bones);
             for (LayerRenderer<EntityLivingBase> layer : render.layerRenderers) {
                 Object kind = layer;
                 if (kind instanceof LayerBipedArmor) {
@@ -455,6 +458,7 @@ public final class Bodies {
         if (broken) return;
         if (!(model instanceof ModelBiped) || scale != PIXEL || model.isChild) { broken = true; return; }
         model.setRotationAngles(swing, amount, age, head, pitch, scale, who);
+        Lunar.body(model, who, swing, amount, age, head, pitch, scale);
         Class<?> type = model.getClass();
         if (type != ModelPlayer.class && type != ModelArmorStand.class && type != ModelBiped.class && !(model instanceof ModelArmorStandArmor)) { broken = true; return; }
         ModelRenderer[] parts = parts(model);

@@ -20,6 +20,7 @@ public final class RenderOptions {
     public static final boolean CROWD = enabled("ATW_CROWD", ZINK);
     public static final boolean CROWD_NAMES = CROWD && enabled("ATW_CROWD_NAMES", true);
     public static final boolean CROWD_BODIES = CROWD && enabled("ATW_CROWD_BODIES", true);
+    public static final boolean CROWD_OUTLINES = CROWD_BODIES && enabled("ATW_CROWD_OUTLINES", true);
     public static final boolean FAST_TERRAIN = enabled("ATW_FAST_TERRAIN", false);
 
     private RenderOptions() {}
