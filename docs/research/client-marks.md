@@ -7,7 +7,7 @@ Looked up on December 24, 2026, for the [marks beside names](../CLIENT_MARKS.md)
 | Lunar | yes | its service tells every game about the players around | nothing: our game is built on Lunar and has it in memory | yes |
 | ATW | yes | [our own service](../CLIENT_MARKS.md#our-service) | a Mojang certificate of the player's | yes, not online yet |
 | Dawn, until June 2026 Feather | yes, [new owner and name](https://dawn.gg/community/news/feather-is-now-dawn) | a [public address](https://dawn.gg/servers/docs/rewards-api#presence) says it for one id | nothing | yes, switched off |
-| Badlion | [through Lunar's launcher](https://www.lunarclient.com/news/how-to-launch-badlion-client-on-lunar-client-step-by-step-guide) | its own signed-in service | Badlion's sign-in and its protected code | no |
+| Badlion | [through Lunar's launcher](https://www.lunarclient.com/news/how-to-launch-badlion-client-on-lunar-client-step-by-step-guide) | its own signed-in service | Badlion's sign-in and its protected code | no, and not planned |
 
 ## Lunar
 
@@ -32,4 +32,4 @@ So it is built, asks at most once in 1.5 s, and is off. Dawn's own mark in the g
   client's classes are encrypted. Asking there would mean signing in as Badlion's client and opening protected code. That was not done.
 - A server sees the name `badlion`, but does not pass it on to other players. Lunar's service says `is_badlion` for friends only.
 
-Ways that are left: ask Lunar's makers, who own both, for an address like Dawn's; or no mark. Its picture is drawn (`scripts/generate_marks.py`).
+So Badlion is left out: it would need bypassing its sign-in and anti-cheat, which we will not do.

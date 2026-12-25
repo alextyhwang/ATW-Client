@@ -1,8 +1,10 @@
 # Marks of players' clients
 
-A small picture after a player's name, above the head and in the player list, says which client they use: **A** for ATW, a moon for Lunar, an orange D for Dawn (once Feather). ATW wins: a player on ATW gets no other
-mark, although Lunar's service counts them as Lunar's. One switch for all versions, **Client badges** in Settings > General, saved as `marks` in `config/theme.json`. What other clients offer, and why Badlion has no
-mark: [research](research/client-marks.md).
+A small picture after a player's name, above the head and in the player list, says which client they use: **A** for ATW, a moon for Lunar. An orange D for Dawn (once Feather) is built and off. ATW wins: a player on ATW gets no other
+mark, although Lunar's service counts them as Lunar's. One switch for all versions, **Client badges** in Settings > General, saved as `marks` in `config/theme.json`. What other clients offer:
+[research](research/client-marks.md).
+
+**Badlion has no mark and gets none.** Its players are only told to Badlion's own client, behind its sign-in and its anti-cheat. We do not bypass those.
 
 ## How a name gets its mark
 
@@ -31,7 +33,7 @@ Measured with 80 players in the open list and 19 marks: 0.05 ms longer on 1.8.9 
 | --- | --- |
 | Lunar | nothing new: the game is told anyway, over the connection Lunar has |
 | ATW, `services/marks` | our service gets the ids of the players around, and who asks if they are signed in. It stores and logs nothing |
-| Dawn | gets the ids of players around without another mark, one by one, and the address of the asking computer. **Off** (`Marks.DAWN`) until Alex decides |
+| Dawn | gets the ids of players around without another mark, one by one, and the address of the asking computer. **Off** (`Marks.DAWN`), decided by Alex, so it is asked nothing |
 
 With the switch off, or alone in a world, nobody is asked and nobody is told that this player is on ATW.
 
@@ -63,11 +65,14 @@ because static files are free and without a limit.
 ```powershell
 node services/marks/test.mjs                    # made-up accounts, a stand-in for Mojang, nothing leaves this computer
 node services/marks/test.mjs --stay ID ID ...   # keeps running for a test game
-npx wrangler deploy                             # in services/marks: only with Alex's word. Prints the address
+npx wrangler deploy --dry-run                   # in services/marks: checks the bundle, puts nothing online
+npx wrangler deploy                             # in services/marks: by the release thread. Prints the address
 python scripts/versions/package.py PACKAGE ... --marks wss://ADDRESS/v1
 ```
 
 - The address is only in packages, never in the repository, a log or a report.
+- It is a project of its own: name `atw-marks`, address and limits apart from the files of [DOWNLOADS.md](DOWNLOADS.md#our-server). Never deploy it from that folder, nor that one from here.
+- It needs no secret and no setting. After the first deployment somebody with an account joins a server where another player on ATW is, and both look for the **A**.
 - `MarksTest` checks asking, remembering and failing, `MarkHookTest` the hooks on Lunar's finished classes (`ATW_BAKED`), `MarksLiveTest` the real connection to a service that stays (`ATW_MARKS_STAY`).
 - In a game: port 25619 of the [connect server](../scripts/tests/connect/README.md) has 80 players in the list, and the steps `onlunar NAMES`, `playerlist on`, `marks off` of both drivers and `marked 80` of the newer one.
   `-Datw.marks=FILE` names a file with the service's address, `-Datw.look.test=http://127.0.0.1:8798` its stand-in for Mojang, `-Datw.marks.dawn=true -Datw.marks.dawn.test=` the same address for Dawn's.

@@ -31,7 +31,7 @@ import java.util.function.Supplier;
  * Whom to ask about is looked at once a second, and the asking is on a thread of its own.
  */
 public final class Marks {
-    /** Off until Alex has decided whether every player's game may ask Dawn (docs/CLIENT_MARKS.md). */
+    /** Off: no player's game asks Dawn (docs/CLIENT_MARKS.md). The property is for tests. */
     private static final boolean DAWN = Boolean.getBoolean("atw.marks.dawn");
     private static final Map<UUID, Mark> SHOWN = new ConcurrentHashMap<>();
     /** Whom Lunar itself told this game about. Asked on the game's thread only. */

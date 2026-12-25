@@ -3,8 +3,7 @@
 python scripts/generate_marks.py [SHEET.png]     (Pillow)     SHEET shows them eight times as large
 
 A mark is a letter of 16 by 16 pixels, drawn at half size beside Minecraft's own: two empty columns, then a tile as high as a capital
-letter. The order is that of marks/Mark.java. All are drawn here by hand after each client's logo; no file of theirs is used. Badlion's is
-ready but shown for nobody, because nothing open says who uses it (docs/research/client-marks.md)."""
+letter. The order is that of marks/Mark.java. All are drawn here by hand after each client's logo; no file of theirs is used."""
 from pathlib import Path
 import sys
 
@@ -59,21 +58,6 @@ MARKS = {
 ...######.....
 ..............
 .............."""),
-    "Badlion": ({".": "#2EAEE0", "#": "#0B0B0D", "o": "#FFB52E"}, """
-..............
-...########...
-..##########..
-.############.
-.###oooooo###.
-.##oooooooo##.
-.############.
-.##o##oo##o##.
-.##oooooooo##.
-.##ooo##ooo##.
-.###oooooo###.
-..###oooo###..
-...########...
-.....####....."""),
 }
 
 
