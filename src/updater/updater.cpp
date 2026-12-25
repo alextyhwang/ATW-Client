@@ -13,6 +13,7 @@
 #include <QTimer>
 #include <QUrl>
 
+#include "buildconfig.h"
 #include "core/versions/downloads.h"
 #include "launch/preparation.h"
 #include "util/fs.h"
@@ -67,6 +68,17 @@ bool same(const QString& path, const Update::File& file) {
 }
 }
 
+// Players see 1.0.0 before and after, which says nothing: only our own copies have a number that grows.
+void UpdateNews::name(const QString& from, const QString& to) {
+    oldName = to.isEmpty() || from == to ? QString() : from;
+    newName = to;
+}
+
+QString UpdateNews::before(qint64 build) {
+    // Builds of the nightly track from before the count was handed on.
+    return build >= 202612250700 ? QStringLiteral("v9") : QString();
+}
+
 UpdateWork::UpdateWork(const QString& root) : root(root), swap(root) {}
 
 UpdateWork::~UpdateWork() = default;
@@ -83,7 +95,8 @@ void UpdateWork::tell(UpdateNews::Step step, double done, const QString& problem
     now.old = package.version;
     now.version = ready.valid() ? ready.version : latest.version;
     now.news = ready.valid() ? ready.news : latest.news;
-    now.big = ready.valid() ? ready.big : latest.big > package.build;
+    now.big = package.nightly || (ready.valid() ? ready.big : latest.big > package.build);
+    now.name(package.nightly ? BuildConfig::VERSION_TAG : QString(), ready.valid() ? ready.inner : latest.inner);
     emit changed(now);
 }
 
@@ -259,7 +272,7 @@ void UpdateWork::look() {
         if (place != each.name)
             places.insert(each.name, place);
     }
-    Swap::Ready plan{package.build, latest.build, package.version, latest.version, latest.news, {}, {}, {}, latest.big > package.build};
+    Swap::Ready plan{package.build, latest.build, package.version, latest.version, latest.news, {}, {}, {}, latest.big > package.build, package.nightly ? latest.inner : QString(), package.nightly ? BuildConfig::VERSION_TAG : QString()};
     for (const QString& old : package.files)
         if (Update::allowed(old) && !names.contains(old)) {
             if (unit(old) != old)
@@ -357,7 +370,7 @@ bool UpdateWork::make(const Update::File& file) {
 }
 
 void UpdateWork::build() {
-    Swap::Ready plan{package.build, latest.build, package.version, latest.version, latest.news, ready.put, ready.remove, {}, latest.big > package.build};
+    Swap::Ready plan{package.build, latest.build, package.version, latest.version, latest.news, ready.put, ready.remove, {}, latest.big > package.build, package.nightly ? latest.inner : QString(), package.nightly ? BuildConfig::VERSION_TAG : QString()};
     ready = {};
     QDir(swap.path(QStringLiteral("new"))).removeRecursively();
     qint64 all = 0, done = 0;
@@ -538,7 +551,11 @@ UpdateNews Updater::justMade() {
         news.old = ready.old;
         news.version = ready.version;
         news.news = ready.news;
-        news.big = ready.big;
+        const bool nightly = Update::Package::read(FS::getPackageRoot()).nightly;
+        news.big = nightly || ready.big;
+        // A launcher that knew nothing of our count has not shown it: then all of it happens here.
+        news.retells = nightly && ready.inner.isEmpty();
+        news.name(nightly ? news.retells ? UpdateNews::before(ready.from) : ready.innerOld : QString(), nightly ? BuildConfig::VERSION_TAG : QString());
     }
     return news;
 }

@@ -1,6 +1,6 @@
 // Pictures and a film of an update's scene, in the real window without a screen, with made-up news.
 // time: how long a picture takes to paint, in the real window, the median, the slowest hundredth and the slowest of each part.
-//   update_scene OUT [stages|film|small|wide|calm|time] [ACCENT]     stages: one picture of each moment; film: every picture of 60 in a second, as raw frames for ffmpeg
+//   update_scene OUT [stages|film|retell|small|wide|calm|time] [ACCENT] [plain]     stages: one picture of each moment; film: every picture of 60 in a second, as raw frames for ffmpeg; plain: as players see it, without our own numbers
 // With QT_SCALE_FACTOR=2 for a screen at 200 %.
 #include <QApplication>
 #include <QDir>
@@ -59,13 +59,17 @@ static const QColor kDesk(0x2E, 0x3A, 0x4C);
 
 class Stage {
 public:
-    Stage(const QString& out, bool film, QSize size) : out(out), film(film) {
+    Stage(const QString& out, bool film, QSize size, bool plain) : out(out), film(film) {
         window.show();
         if (size.isValid())
             window.resize(size);
         QCoreApplication::processEvents();
-        news.old = "1.0.2";
-        news.version = "1.0.3";
+        news.old = news.version = "1.0.0";
+        news.big = true;
+        if (!plain) {
+            news.oldName = "v9";
+            news.newName = "v10";
+        }
         news.news = QStringList{"The launcher updates itself", "Starts without stutter", "See a pack before you use it"};
         sign = window.findChild<UpdateSign*>();
         frame = window.findChild<WindowFrame*>();
@@ -117,9 +121,9 @@ int main(int argc, char* argv[]) {
     Package::put("config/theme.json", "{\"sounds\": false, \"accent\": \"" + arguments.value(3, "blue").toLatin1() + "\"}");
     Package::put("config/settings.json", "{\"gameVersion\": \"1.21.11\"}");
     AtwTheme::installApplicationTheme(app);
-    const bool film = what == "film";
+    const bool film = what == "film" || what == "retell";       // retell: only the new launcher, after one that could not show the numbers
     // MainWindow keeps no scene of its own here: these are driven by hand, so that every picture is the same each time.
-    Stage stage(out, film, what == "small" ? QSize(608, 596) : what == "wide" ? QSize(1000, 900) : film ? QSize(608, 785) : QSize());
+    Stage stage(out, film, what == "small" ? QSize(608, 596) : what == "wide" ? QSize(1000, 900) : film ? QSize(608, 785) : QSize(), arguments.contains("plain"));
     const auto nothing = [](double) {};
     {
         QResizeEvent placed(stage.window.size(), stage.window.size());
@@ -207,6 +211,14 @@ int main(int argc, char* argv[]) {
         return 0;
     }
 
+    if (what == "retell") {
+        stage.news.step = Step::Done;
+        stage.news.retells = true;
+        begin();
+        stage.scene->arrive(before);
+        go(7.5, nothing);
+        return 0;
+    }
     begin();
     stage.scene->open(before, from);
     struct Moment { double until; const char* name; };

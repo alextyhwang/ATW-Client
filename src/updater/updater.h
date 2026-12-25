@@ -42,6 +42,11 @@ struct UpdateNews {
     QString old, version;
     QStringList news;
     bool big = true;        // the whole scene, not only a still picture
+    // What the scene shows of it, in our own copies: "v9" and "v10". Empty where a player would see 1.0.0 twice, and the old one where nobody knows it.
+    QString oldName, newName;
+    bool retells = false;   // the old launcher could not show the numbers, so the new one does
+    void name(const QString& from, const QString& to);
+    static QString before(qint64 build);
     double done = 0;        // of Getting, Checking or Swapping
     QString problem;        // one sentence for the player
     bool tried = false;     // this build did not start before, so nobody is told about it again
