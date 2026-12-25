@@ -5,6 +5,7 @@ import com.atw.optimalzone.OptimalZoneMod;
 import com.atw.optimalzone.render.RenderOptions;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.WorldRenderer;
 import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.client.renderer.entity.RendererLivingEntity;
@@ -92,9 +93,25 @@ public final class Names {
         open = true;
     }
 
+    /** Names for the game to draw, once the bodies stand: before that, they would shine through whoever comes later. */
+    private static final class Old {
+        final Render<Entity> render;
+        final Entity who;
+        final double x, y, z;
+        final int block = Game.light(true), sky = Game.light(false);
+        Old(Render<Entity> render, Entity who, double x, double y, double z) { this.render = render; this.who = who; this.x = x; this.y = y; this.z = z; }
+    }
+
+    private static final ArrayList<Old> OLD = new ArrayList<>();
+
+    private static void old(Render<Entity> render, Entity who, double x, double y, double z) {
+        if (Bodies.waiting()) OLD.add(new Old(render, who, x, y, z));
+        else render.renderName(who, x, y, z);
+    }
+
     /** In place of the call that draws an entity's name. */
     public static void draw(Render<Entity> render, Entity who, double x, double y, double z) {
-        if (!open || writing || !(render instanceof RendererLivingEntity) || who.isSneaking()) { render.renderName(who, x, y, z); return; }
+        if (!open || writing || !(render instanceof RendererLivingEntity) || who.isSneaking()) { old(render, who, x, y, z); return; }
         Tag tag = TAGS.lookup(who.getEntityId());
         if (tag == null) {
             tag = new Tag(who.getEntityId());
@@ -103,18 +120,23 @@ public final class Names {
         }
         tag.seen = now;
         boolean other = tag.who != who;
-        if (tag.refused && !other && now - tag.read < REFUSED) { render.renderName(who, x, y, z); return; }
+        if (tag.refused && !other && now - tag.read < REFUSED) { old(render, who, x, y, z); return; }
         if (other || tag.refused || now - tag.read > FRESH && budget-- > 0) {
             tag.who = who;
             tag.read = now;
             tag.refused = !write(tag, render, who, x, y, z);
-            if (tag.refused) { render.renderName(who, x, y, z); return; }
+            if (tag.refused) { old(render, who, x, y, z); return; }
         }
         float light = LabelShader.light(Game.light(true), Game.light(false));
         for (Line line : tag.lines) show(line, x, y, z, light);
     }
 
     static void end() {
+        for (Old name : OLD) {
+            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, name.block, name.sky);
+            name.render.renderName(name.who, name.x, name.y, name.z);
+        }
+        OLD.clear();
         if (!open) return;
         open = false;
         if (shown > 0) {

@@ -7,9 +7,10 @@ import org.objectweb.asm.tree.*;
 
 /** Leads living things and their names into our buffers. A method that looks unknown stays as it is, and then nothing here runs. */
 public final class CrowdHook extends Hook implements Opcodes {
-    private static final String R = "net/minecraft/client/renderer/", E = R + "entity/", CROWD = "com/atw/optimalzone/crowd/", NAMES = CROWD + "Names", ENTITY = "Lnet/minecraft/entity/Entity;";
+    private static final String R = "net/minecraft/client/renderer/", E = R + "entity/", CROWD = "com/atw/optimalzone/crowd/", NAMES = CROWD + "Names", BODIES = CROWD + "Bodies", M = "net/minecraft/client/model/", ENTITY = "Lnet/minecraft/entity/Entity;";
 
-    public CrowdHook() { super(R + "RenderGlobal", E + "Render", E + "RendererLivingEntity", R + "Tessellator", "net/minecraft/client/gui/FontRenderer"); }
+    public CrowdHook() { super(R + "RenderGlobal", E + "Render", E + "RendererLivingEntity", R + "Tessellator", "net/minecraft/client/gui/FontRenderer",
+            E + "RenderManager", R + "GlStateManager", M + "ModelBiped", M + "ModelPlayer", M + "ModelArmorStand"); }
 
     @Override public void transform(ClassNode node, AssemblerConfig config) {
         if (!RenderOptions.CROWD) return;
@@ -30,27 +31,42 @@ public final class CrowdHook extends Hook implements Opcodes {
                 m.instructions.insert(place);
                 return true;
             case "Tessellator": if (!m.name.equals("draw") || !m.desc.equals("()V")) return false;
-                InsnList quads = new InsnList();
-                quads.add(new VarInsnNode(ALOAD, 0));
-                quads.add(new FieldInsnNode(GETFIELD, owner, "worldRenderer", "L" + R + "WorldRenderer;"));
-                quads.add(new MethodInsnNode(INVOKESTATIC, NAMES, "drawn", "(L" + R + "WorldRenderer;)V", false));
-                return early(m, quads);
+                for (String who : new String[]{NAMES, BODIES}) {
+                    InsnList quads = new InsnList();
+                    quads.add(new VarInsnNode(ALOAD, 0));
+                    quads.add(new FieldInsnNode(GETFIELD, owner, "worldRenderer", "L" + R + "WorldRenderer;"));
+                    quads.add(new MethodInsnNode(INVOKESTATIC, who, "drawn", "(L" + R + "WorldRenderer;)V", false));
+                    early(m, who, quads);
+                }
+                return true;
             case "FontRenderer": if (!m.name.endsWith("renderStringAtPos") || !m.desc.equals("(Ljava/lang/String;ZI)V") || (m.access & ACC_STATIC) != 0) return false;
                 InsnList text = new InsnList();
                 text.add(new VarInsnNode(ALOAD, 0));
                 text.add(new VarInsnNode(ALOAD, 1));
                 text.add(new VarInsnNode(ILOAD, 2));
                 text.add(new MethodInsnNode(INVOKESTATIC, NAMES, "text", "(Ljava/lang/Object;Ljava/lang/String;Z)V", false));
-                return early(m, text);
+                return early(m, NAMES, text);
+            case "RenderManager": return m.name.equals("doRenderEntity") && m.desc.equals("(" + ENTITY + "DDDFFZ)Z") && entity(m);
+            case "GlStateManager": if (!m.name.equals("deleteTexture") || !m.desc.equals("(I)V")) return false;
+                m.instructions.insert(new MethodInsnNode(INVOKESTATIC, CROWD + "Game", "gone", "(I)V", false));
+                m.instructions.insert(new VarInsnNode(ILOAD, 0));
+                return true;
+            case "ModelBiped": case "ModelPlayer": case "ModelArmorStand": if (!m.name.equals("render") || !m.desc.equals("(" + ENTITY + "FFFFFF)V")) return false;
+                InsnList model = new InsnList();
+                model.add(new VarInsnNode(ALOAD, 0));
+                model.add(new VarInsnNode(ALOAD, 1));
+                for (int i = 2; i < 8; i++) model.add(new VarInsnNode(FLOAD, i));
+                model.add(new MethodInsnNode(INVOKESTATIC, BODIES, "model", "(L" + M + "ModelBase;" + ENTITY + "FFFFFF)V", false));
+                return early(m, BODIES, model);
             default: return false;
         }
     }
 
-    /** While a name is written down: this, and nothing else of the method. */
-    private static boolean early(MethodNode m, InsnList instead) {
+    /** While somebody or a name is written down: this, and nothing else of the method. */
+    private static boolean early(MethodNode m, String who, InsnList instead) {
         LabelNode usual = new LabelNode();
         InsnList code = new InsnList();
-        code.add(new MethodInsnNode(INVOKESTATIC, NAMES, "writing", "()Z", false));
+        code.add(new MethodInsnNode(INVOKESTATIC, who, "writing", "()Z", false));
         code.add(new JumpInsnNode(IFEQ, usual));
         code.add(instead);
         code.add(new InsnNode(RETURN));
@@ -67,6 +83,17 @@ public final class CrowdHook extends Hook implements Opcodes {
         }
         if (only == null || only.getOpcode() != INVOKEVIRTUAL) return false;
         m.instructions.set(only, new MethodInsnNode(INVOKESTATIC, NAMES, "draw", "(L" + E + "Render;" + ENTITY + "DDD)V", false));
+        return true;
+    }
+
+    private static boolean entity(MethodNode m) {
+        MethodInsnNode only = null;
+        for (AbstractInsnNode n : m.instructions) if (n instanceof MethodInsnNode call && call.name.equals("doRender") && call.desc.equals("(" + ENTITY + "DDDFF)V") && call.owner.equals(E + "Render")) {
+            if (only != null) return false;
+            only = call;
+        }
+        if (only == null || only.getOpcode() != INVOKEVIRTUAL) return false;
+        m.instructions.set(only, new MethodInsnNode(INVOKESTATIC, BODIES, "draw", "(L" + E + "Render;" + ENTITY + "DDDFF)V", false));
         return true;
     }
 

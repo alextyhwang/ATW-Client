@@ -33,17 +33,21 @@ final class Labels {
         return now.OpenGL20 && !Game.shaders() && GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM) == 0;
     }
 
+    static int texture(int page) {
+        Minecraft.getMinecraft().getTextureManager().bindTexture(Game.letters(page));
+        return GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+    }
+
     static void draw(float[] at, int labels) {
+        turn();
+        if (HandOver.labels(at, labels, side, low)) return;
         if (program == 0) compile();
         GL20.glUseProgram(program);
         int mode = GL11.glIsEnabled(GL11.GL_FOG) ? GL11.glGetInteger(GL11.GL_FOG_MODE) : 0;
         GL20.glUniform1i(fog, mode);
         GL20.glUniform1f(round, mode != 0 && context.GL_NV_fog_distance && GL11.glGetInteger(FOG_DISTANCE) == RADIAL ? 1 : 0);
-        // translate, turn by -viewY and viewX, scale by -s -s s, as the game does it for each label.
-        RenderManager view = Minecraft.getMinecraft().getRenderManager();
-        double a = Math.toRadians(-view.playerViewY), b = Math.toRadians(view.playerViewX), s = 0.02666667F;
-        GL20.glUniform3f(right, (float) (-s * Math.cos(a)), 0, (float) (s * Math.sin(a)));
-        GL20.glUniform3f(down, (float) (-s * Math.sin(b) * Math.sin(a)), (float) (-s * Math.cos(b)), (float) (-s * Math.sin(b) * Math.cos(a)));
+        GL20.glUniform3f(right, side[0], side[1], side[2]);
+        GL20.glUniform3f(down, low[0], low[1], low[2]);
         GlStateManager.disableCull();
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
@@ -73,6 +77,19 @@ final class Labels {
             GlStateManager.disableBlend();
             GlStateManager.enableCull();
         }
+    }
+
+    private static final float[] side = new float[3], low = new float[3];
+
+    /** To the eye: translate, turn by -viewY and viewX, scale by -s -s s, as the game does it for each label. */
+    private static void turn() {
+        RenderManager view = Minecraft.getMinecraft().getRenderManager();
+        double a = Math.toRadians(-view.playerViewY), b = Math.toRadians(view.playerViewX), s = 0.02666667F;
+        side[0] = (float) (-s * Math.cos(a));
+        side[2] = (float) (s * Math.sin(a));
+        low[0] = (float) (-s * Math.sin(b) * Math.sin(a));
+        low[1] = (float) (-s * Math.cos(b));
+        low[2] = (float) (-s * Math.sin(b) * Math.cos(a));
     }
 
     private static void pages() {

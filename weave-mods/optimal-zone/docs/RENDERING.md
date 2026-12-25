@@ -65,6 +65,31 @@ Traps:
 To compare masks with the original draw, use a throwaway singleplayer copy with `ATW_LAB_DISPOSABLE=1` and `ATW_LAB_COMPARE_STENCIL=1`. The first 32 are read back; one difference keeps the ordinary
 draw for that run. The shape is all it compares: look at skins, armor and cosmetics yourself. Never time such a run.
 
+## A crowd in a handful of draws (`crowd/Bodies`)
+
+Players and armor stands with armor, shine, things in hands and outlines, on where the faster paths above are. Switches: `ATW_CROWD_BODIES`, `ATW_CROWD_OUTLINES` (`0` before the start), or `Bodies.on` and `Bodies.outlines`
+while the game runs. Without outlines in the new way, only those who show one are drawn in the old way.
+
+- **Once a second, or when something about them changes, somebody is "written down":** the game's own code draws them while `CrowdHook` catches the last step of each method. We keep which boxes there are, on which part of the body they hang,
+  their texture and color. A few people in each frame. What Lunar, a server or a pack changes about them is in it by itself.
+- **Each frame** the game's model still says how they stand (`setRotationAngles`); we make a matrix for each part and a record of 76 bytes for each box (`fast/`, `Boxes`). `BoxShader` draws all of them at once, with light, the flash of a hit
+  and the color of an outline in the record. Skins and armor lie in one texture (`Atlas`).
+- **Things in hands** are caught with the arm at zero (`Things`): equal ones are one model and one draw.
+- **Outlines** are the same boxes again, first at their size, then larger, each pixel taking one color only. A copy of the world's depth from before the crowd says what blocks hide.
+- **Behind walls** (`OverlayConfig.behindWalls`, the setting of that name): a flat shape in the team's color (1, as it comes), only its edge (2), or the whole player as before (0). The shape lies on the wall's own surface, so each pixel decides:
+  whole where in view, flat behind blocks, and nothing over somebody who stands before the wall. Whoever is wholly hidden (`Sight`: rays through full blocks, asked again when somebody moved) is only the shape, without armor, things and
+  layers; where a gap was missed, the shape shows in it. With whole players, outlines behind other players always show; the old way did that only for whoever happened to be drawn later.
+- **Layers the game still draws itself,** once the bodies stand: capes, arrows, heads and blocks on heads, shining or built-in things in hands, bows being drawn, Lunar's cosmetics and its raised skins.
+- **Drawn in the old way as a whole:** riding, sleeping, dying, spectators, children, somebody upside down, an emote, other model classes or boxes that do not follow Minecraft's rule for textures. Everybody: with a shader pack, OptiFine's
+  own entity models or glowing textures. An error switches it off.
+
+Traps:
+
+- The first use of a model's part builds its display list. Whatever is caught at that moment is missing in the list for good, so a list that is being built is never caught.
+- Lunar hides the outer layer of a skin and shows it again inside its own events (3D Skins). Ask the model only after them.
+- Parts that touch lie in one plane. `turn` in the record keeps the game's order there; without it armor has stripes between the legs.
+- `Crowds.backend` gives the same records to another renderer (Metal). When it says no, OpenGL or the game draws in the same frame.
+
 ## Name tags
 
 Lunar's own code decides which label shows, where, with which score and color, and draws both passes. We only keep what cannot change:
