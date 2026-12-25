@@ -23,7 +23,7 @@ index 9ed063f19e481ee80d272cd45461637ebbd7e07b..edb65bc0a0a564c18ee80f4bcbc2706d
  		localRuntime "maven.modrinth:sodium:${sodiumVersion}"
  	}
 diff --git a/gradle.properties b/gradle.properties
-index dc4cc143059b24912697ede4c97c04f69cb249a3..ab41c8d3571da521c49f1a43ae31aa21743dc878 100644
+index dc4cc143059b24912697ede4c97c04f69cb249a3..4bc8f0cc56b204555291631d9764808df578cc60 100644
 --- a/gradle.properties
 +++ b/gradle.properties
 @@ -7,5 +7,5 @@ loom_version=1.19.7
@@ -31,7 +31,7 @@ index dc4cc143059b24912697ede4c97c04f69cb249a3..ab41c8d3571da521c49f1a43ae31aa21
  moddev_version=2.0.150
  
 -version=1.4.0
-+version=1.4.0+atw.1
++version=1.4.0+atw.2
  group=io.github.imcinq
 diff --git a/src/main/java/io/github/imcinq/puremetal/backend/Metal4Config.java b/src/main/java/io/github/imcinq/puremetal/backend/Metal4Config.java
 index 0aafe0ffbcae9dab743962b3fea5ae0cc7514e7f..32368c7d173628d0df00c223a242ba3312b7c416 100644
@@ -860,38 +860,6 @@ index a6eb6488a151a32bdcb30c77967c99f1b7b57c5b..e0fde757343e0997dd42b2464d02574f
          if (mixinClassName.endsWith(".KeyboardShadersIsolateMixin")) {
              return System.getProperty("puremetal.shadersDebug") != null; // debug only (ShadersIsolate)
          }
-diff --git a/src/main/java/io/github/imcinq/puremetal/scale/RenderScale.java b/src/main/java/io/github/imcinq/puremetal/scale/RenderScale.java
-index 6f7cb4ff5bc5b4c056cb4a24fa9ce0f319a0c00f..99737c04057289320074dd991abf7232da093095 100644
---- a/src/main/java/io/github/imcinq/puremetal/scale/RenderScale.java
-+++ b/src/main/java/io/github/imcinq/puremetal/scale/RenderScale.java
-@@ -1,3 +1,4 @@
-+// Changed for ATW Client, so that Iris runs on it: see NOTICE.
- package io.github.imcinq.puremetal.scale;
- 
- import com.mojang.blaze3d.pipeline.RenderTarget;
-@@ -49,11 +50,11 @@ public final class RenderScale {
- 
-     /** Render scale applies: below 100%, or 100% with MetalFX Temporal 1:1 anti-aliasing, on Pure Metal. */
-     public static boolean enabled() {
--        return MetalUpscaler.active() && (ScaleConfig.scale() < ScaleConfig.MAX_SCALE || ScaleConfig.nativeAaActive());
-+        return MetalUpscaler.active() && !TemporalUpscaler.shaderPackActive() && (ScaleConfig.scale() < ScaleConfig.MAX_SCALE || ScaleConfig.nativeAaActive());
-     }
- 
-     private static boolean enabled(final RenderTarget main) {
--        if (!MetalUpscaler.active()) {
-+        if (!MetalUpscaler.active() || TemporalUpscaler.shaderPackActive()) {
-             return false;
-         }
-         if (ScaleConfig.scale() < ScaleConfig.MAX_SCALE) {
-@@ -65,7 +66,7 @@ public final class RenderScale {
-     }
- 
-     public static int scaled(final int size) {
--        if (!MetalUpscaler.active() || ScaleConfig.scale() >= ScaleConfig.MAX_SCALE) {
-+        if (!MetalUpscaler.active() || TemporalUpscaler.shaderPackActive() || ScaleConfig.scale() >= ScaleConfig.MAX_SCALE) {
-             return size;
-         }
-         return Math.max(1, Math.round(size * ScaleConfig.worldFraction(ScaleConfig.scale())));
 diff --git a/src/main/java/io/github/imcinq/puremetal/visual/ShaderPasses.java b/src/main/java/io/github/imcinq/puremetal/visual/ShaderPasses.java
 index 09d70ed5d2a6fdfcf02fbb5cadb2148168c8a1a0..85afd946e3d7506ac1b18737022dd1733aa25c8a 100644
 --- a/src/main/java/io/github/imcinq/puremetal/visual/ShaderPasses.java
@@ -920,7 +888,7 @@ index b64f6098866f5e322b6d33a28b867bbba0affe88..dad5d293d58a43821aae8ffeb063a58f
  // Pure Metal native bridge. Every object handed to Java is retained (+1) and released with pm_release.
  // Java owns ordering: all encoding happens on the render thread, in call order, into the device's current
  // command buffer. Enums arrive as Pure Metal codes (see MetalConst.java) and are mapped here by name.
-@@ -215,6 +216,7 @@ static void pm_copy_string(NSString *s, char *out, int cap) {
+@@ -215,6 +216,7 @@ static const MTLPixelFormat PIXEL_FORMATS[] = {
      MTLPixelFormatRGB10A2Unorm, MTLPixelFormatRGB10A2Uint, MTLPixelFormatRG11B10Float,
      MTLPixelFormatDepth32Float, MTLPixelFormatDepth32Float_Stencil8, MTLPixelFormatDepth32Float_Stencil8,
      MTLPixelFormatDepth16Unorm, MTLPixelFormatStencil8,
@@ -928,7 +896,7 @@ index b64f6098866f5e322b6d33a28b867bbba0affe88..dad5d293d58a43821aae8ffeb063a58f
  };
  
  static const MTLVertexFormat VERTEX_FORMATS[] = {
-@@ -232,6 +234,7 @@ static void pm_copy_string(NSString *s, char *out, int cap) {
+@@ -232,6 +234,7 @@ static const MTLVertexFormat VERTEX_FORMATS[] = {
      MTLVertexFormatFloat, MTLVertexFormatFloat2, MTLVertexFormatFloat3, MTLVertexFormatFloat4,
      MTLVertexFormatUInt1010102Normalized, MTLVertexFormatInvalid, MTLVertexFormatFloatRG11B10,
      MTLVertexFormatInvalid, MTLVertexFormatInvalid, MTLVertexFormatInvalid, MTLVertexFormatInvalid, MTLVertexFormatInvalid,
@@ -936,7 +904,7 @@ index b64f6098866f5e322b6d33a28b867bbba0affe88..dad5d293d58a43821aae8ffeb063a58f
  };
  
  #define FORMAT_COUNT ((int)(sizeof(PIXEL_FORMATS) / sizeof(PIXEL_FORMATS[0])))
-@@ -834,6 +837,23 @@ static MTLPrimitiveTopologyClass topology_class(int c) {
+@@ -834,6 +837,23 @@ typedef struct PMDevice {
      void *mtl4Compiler;      // id<MTL4Compiler>
      pthread_mutex_t compilerLock;
      void *byteCopyPipeline, *byteMovePipeline; // id<MTLComputePipelineState>, lazy compute kernels for unaligned copies
@@ -989,7 +957,7 @@ index b64f6098866f5e322b6d33a28b867bbba0affe88..dad5d293d58a43821aae8ffeb063a58f
          pm_release(d->mtl4Compiler);
          pm_release(d->upscaleDepthPipeline);
          pm_release(d->noDepthState);
-@@ -5002,6 +5037,7 @@ PM_EXPORT void pm_device_destroy(PMDevice *d) {
+@@ -5002,6 +5037,7 @@ PM_EXPORT void *pm_texture_create(PMDevice *d, int format, int width, int height
          // compressing the texture (render targets especially).
          MTLTextureUsage u = MTLTextureUsageShaderRead;
          if (usage & 8) u |= MTLTextureUsageRenderTarget;
@@ -997,7 +965,7 @@ index b64f6098866f5e322b6d33a28b867bbba0affe88..dad5d293d58a43821aae8ffeb063a58f
          desc.usage = u;
          return pm_retain([DEV_MTL(d) newTextureWithDescriptor:desc]);
      }
-@@ -5053,7 +5089,7 @@ PM_EXPORT void pm_device_destroy(PMDevice *d) {
+@@ -5053,7 +5089,7 @@ PM_EXPORT void *pm_sampler_create(PMDevice *d, int addressU, int addressV, int m
          desc.maxAnisotropy = (NSUInteger)(maxAnisotropy < 1 ? 1 : maxAnisotropy > 16 ? 16 : maxAnisotropy);
          desc.lodMinClamp = 0.0f;
          desc.lodMaxClamp = maxLod;
@@ -1006,7 +974,7 @@ index b64f6098866f5e322b6d33a28b867bbba0affe88..dad5d293d58a43821aae8ffeb063a58f
          return pm_retain([DEV_MTL(d) newSamplerStateWithDescriptor:desc]);
      }
  }
-@@ -5074,11 +5110,11 @@ PM_EXPORT void pm_device_destroy(PMDevice *d) {
+@@ -5074,11 +5110,11 @@ PM_EXPORT void *pm_library_create(PMDevice *d, const char *source, char *err, in
          // Older macOS: the only switch is the legacy fastMathEnabled, which also lets the compiler assume no NaN or
          // infinity, so Pure Metal does not turn relaxed math on by default there (see FastTerrainMath).
          if (@available(macOS 15.0, *)) {
@@ -1020,7 +988,7 @@ index b64f6098866f5e322b6d33a28b867bbba0affe88..dad5d293d58a43821aae8ffeb063a58f
  #pragma clang diagnostic pop
          }
          NSError *error = nil;
-@@ -5160,7 +5196,8 @@ PM_EXPORT void pm_device_destroy(PMDevice *d) {
+@@ -5160,7 +5196,8 @@ PM_EXPORT void *pm_pipeline_create(PMDevice *d, void *vertexFn, void *fragmentFn
              }
              MTLVertexBufferLayoutDescriptor *l = vd.layouts[(NSUInteger)(PM_VERTEX_BUFFER_BASE + cursor[0])];
              l.stride = (NSUInteger)cursor[1];
