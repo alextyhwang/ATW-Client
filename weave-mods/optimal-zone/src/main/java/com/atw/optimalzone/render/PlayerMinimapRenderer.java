@@ -290,10 +290,31 @@ public class PlayerMinimapRenderer {
         zoom.setLevel(big, level);
     }
 
+    /** Off: in the tick itself. Can change while the game runs. */
+    static boolean groundLater = Boolean.parseBoolean(System.getProperty("atwoverlay.groundLater", "false"));
+    private double groundX, groundY, groundZ;
+    private int groundWaits;
+    private long groundNanos;
+
+    /**
+     * The map's look at the ground for the last tick, once. A tick's own frame has the most to do, so this happens in the next one, right before the map is drawn. Where that
+     * frame does not come before the next tick, or shows no map, the next tick does it first.
+     */
+    private void lookAtGround() {
+        if (groundWaits == 0) return;
+        groundWaits = 0;
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.theWorld == null || mc.theWorld != tickWorld) return;
+        long start = System.nanoTime();
+        terrainManager.tick(mc.theWorld, groundX, groundY, groundZ, expandedMapOpen, !expandedMapOpen && bedwarsBaseAlerts.hasBase());
+        groundNanos = System.nanoTime() - start;
+    }
+
     public void onTick(TickEvent.Post event) {
         OverlayColorResolver.beginTick();
         long tickStartNanos = System.nanoTime();
         Minecraft mc = Minecraft.getMinecraft();
+        lookAtGround();
 
         if (mc == null || mc.thePlayer == null || mc.theWorld == null) {
             if (tickWorld != null) {
@@ -332,23 +353,15 @@ public class PlayerMinimapRenderer {
             long adaptiveEndNanos = System.nanoTime();
             updateMarkerSnapshots(mc);
             readLunar(mc);
-            boolean prewarmExpandedMap = !expandedMapOpen && bedwarsBaseAlerts.hasBase();
-            long terrainTickStartNanos = System.nanoTime();
-            terrainManager.tick(
-                    mc.theWorld,
-                    mc.thePlayer.posX + panX,
-                    mc.thePlayer.posY,
-                    mc.thePlayer.posZ + panZ,
-                    expandedMapOpen,
-                    prewarmExpandedMap
-            );
-            long tickEndNanos = System.nanoTime();
-            recordTickProfile(
-                    tickEndNanos - tickStartNanos,
-                    adaptiveEndNanos - adaptiveStartNanos,
-                    tickEndNanos - terrainTickStartNanos
-            );
+            groundX = mc.thePlayer.posX + panX;
+            groundY = mc.thePlayer.posY;
+            groundZ = mc.thePlayer.posZ + panZ;
+            groundWaits = 2;
+            if (!groundLater) lookAtGround();
+            recordTickProfile(System.nanoTime() - tickStartNanos + groundNanos, adaptiveEndNanos - adaptiveStartNanos, groundNanos);
+            groundNanos = 0;
         } else {
+            groundWaits = 0;
             markerSnapshotCount = 0;
             fireballSnapshotCount = 0;
             waypointsAge = 0;
@@ -419,6 +432,10 @@ public class PlayerMinimapRenderer {
         Minecraft mc = Minecraft.getMinecraft();
         // A world may change before its first snapshot tick. Never draw the previous world's map.
         if (!mod.shouldRenderMinimap() || mc.theWorld != tickWorld) return false;
+        if (groundWaits > 0 && --groundWaits == 0) {
+            groundWaits = 1;
+            lookAtGround();
+        }
         float partialTicks = framePartialTicks(mc, eventPartialTicks);
         float yaw = turns ? cameraYaw(mc, partialTicks) : 180;
         resetCurrentRenderProfile();
