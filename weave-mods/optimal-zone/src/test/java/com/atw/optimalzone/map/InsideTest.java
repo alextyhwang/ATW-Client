@@ -291,6 +291,25 @@ class InsideTest {
         assertTrue(slice.knows(8));
     }
 
+    @Test void treesBeyondItsReachAreWholeBelowTheCutAndBareAboveIt() {
+        blocks.house(-8, -8, 8, 8, 63, 3);
+        blocks.house(-8, -8, 8, 8, 67, 3);
+        blocks.fill(12, 64, -8, 30, 80, 8, STONE); // a yard nobody gets into
+        blocks.fill(13, 64, -7, 29, 80, 7, AIR);
+        blocks.fill(16, 65, -2, 18, 66, 0, LEAF);
+        blocks.fill(23, 65, -2, 25, 69, 0, LEAF);
+        settle();
+        shown(66, 17, -1);
+        shown(63, 24, -1);
+        feet = 68;
+        ticks(300);
+        shown(66, 17, -1);
+        shown(69, 24, -1);
+        feet = 64;
+        ticks(300);
+        shown(63, 24, -1);
+    }
+
     @Test void hillsAndRoofsAroundFollowTheHeightOfTheFloorWithinASecond() {
         blocks.house(-4, -4, 4, 4, 63, 4);
         blocks.house(-4, -4, 4, 4, 68, 4);

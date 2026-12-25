@@ -80,7 +80,8 @@ dark. Walls have the color of the block one sees from the inside, and ores have 
 - **What** (`Slice`): a flood of open space from the player outwards, up to 122 blocks, with one floor for each column. It ends below the ceiling (3 to 12 blocks
   above the feet), so each floor of a house has its own map, and 32 blocks below. Every pass begins at the player again.
 - Once the flood was under the sky it goes 6 blocks into another covered place, so the house next door stays closed. Doors count as a way, iron ones do not. Ground
-  under the sky that is lower than the cut is a little darker.
+  under the sky that is lower than the cut is a little darker. Trees it has not reached are whole if they end below the cut, as it will find them, and lose
+  their leaves if they are higher: a forest below the house grew its trees back for seconds.
 - **How**: the slice is a third `TerrainCache`, one sample a block, beside the small and the big map of the surface. It is made on joining a world (about 4 MB; made at
   the first door it was a long frame) and gets the time per tick the surface had. The surface keeps a small share, so it is ready at the door. The big map comes as close as 1 block per pixel.
 

@@ -61,8 +61,8 @@ public final class TerrainCache {
     private final Slice slice;
     /** A sample of several blocks lies around its place, one of a single block begins there. In samples. */
     private final double shift;
-    /** How high the ground is where the room does not reach, so that a new height of the cut only concerns the places between. */
-    private final short[] tops;
+    /** How high the ground and the trees on it are where the room does not reach, so that a new height of the cut only concerns the places between. */
+    private final short[] tops, crowns;
     private final String name;
     private final MapSheet.Maker maker;
     private final Consumer<String> log;
@@ -89,6 +89,7 @@ public final class TerrainCache {
         this.slice = slice;
         shift = slice == null ? 0 : 0.5;
         tops = slice == null ? null : new short[SIZE * SIZE];
+        crowns = slice == null ? null : new short[SIZE * SIZE];
         this.name = name;
         this.blocksPerSample = blocksPerSample;
         this.reach = reach;
@@ -344,7 +345,7 @@ public final class TerrainCache {
     /** The room is cut at another height: hills and roofs between the two come or go. */
     void recut(int before, int after) {
         for (int index = 0; index < tops.length; index++) {
-            if (valid[index] && tops[index] != Short.MIN_VALUE && tops[index] <= before != tops[index] <= after) refresh(sampleX(index), sampleZ(index));
+            if (valid[index] && tops[index] != Short.MIN_VALUE && (tops[index] <= before != tops[index] <= after || crowns[index] <= before != crowns[index] <= after)) refresh(sampleX(index), sampleZ(index));
         }
     }
 
@@ -615,7 +616,9 @@ public final class TerrainCache {
             changed = part(x, z, high + WALL, low - 2, scale(color, WALL_TOP), color);
         } else {
             int top = ground.top(x, z);
-            while (top != Ground.NONE && ground.matter(x, top, z) == Ground.LEAVES) top = ground.below(x, top - 1, z);
+            // A tree that ends below the cut is seen from above, as the slice will find it. Of a higher one the crown is cut away.
+            crowns[index(x, z)] = top == Ground.NONE ? Short.MIN_VALUE : (short) top;
+            if (top > slice.cut()) while (top != Ground.NONE && ground.matter(x, top, z) == Ground.LEAVES) top = ground.below(x, top - 1, z);
             if (top != Ground.NONE) tops[index(x, z)] = (short) top;
             changed = top == Ground.NONE || top > slice.cut() ? set(x, z, VOID, 0, 0, 0, 0, 0) : outside(x, top, z);
         }
