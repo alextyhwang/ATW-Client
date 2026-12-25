@@ -50,17 +50,24 @@ creeps on a little while there is no news.
 
 ### The flight
 
-On Windows, a version with a film in `branding/film` has a camera flight through rooms instead of the squares, which comes to rest on the main menu's picture (`src/launch/film.*`).
+On Windows and the Mac, a version with a film in `branding/film` has a camera flight through rooms instead of the squares, which comes to rest on the main menu's picture (`src/launch/film.*`).
+Linux keeps the squares: its package has no decoder for H.265, and what a system brings differs with the graphics card and the distribution.
 
 - The launcher shows the picture where the flight begins (`Scenes::Kind::Cover`), never its end. It moves from the moment it fills the window, and the letters land over it: it never stands still.
 - `FilmPace` decides the speed and, in the gap after each room, whether the next room or the ending follows. All gaps look the same, so nobody sees the change. It aims at how long the
   last start took, goes no further into the ending than that says, never into the last 4.5 seconds before the game reports its own progress, and never stands still. Once the menu is drawn
   it arrives within half a second or fades.
 - Every picture on the screen is blended from the two of the film around it, in whole steps of the monitor's refresh. Showing the nearest one stutters.
+- `filmplayer.*` reads the file, keeps the pace and changes scenes for both systems. `film_win.cpp` and `film_mac.mm` only decode and draw.
 - Each place in the file has a reading thread of its own, and where the film may go on next is always read ahead, so a change of scene never waits for the disk.
 - The films are H.265 with 1440 lines. Windows often has no decoder for it, but nearly every graphics card since about 2015 does: `pack.py` writes down what the card has to know about each
   picture, and Direct3D 11 hands that over. One picture is compared with its fingerprint before the film is shown. A driver that gets it wrong, or a card slower than 1.5 times the film's
   pace, gives the squares.
+- The Mac plays the same files with VideoToolbox and Metal, at the real pixels of a Retina screen. VideoToolbox wants to hear about the whole stream first, which the files leave out, so `film_mac.mm`
+  writes that down again from the table of the pictures. The fingerprint has to match there too. It shows about 60 pictures a second, also on a screen with 120, to keep the Mac cool. A Mac that is
+  already hot or has no memory left gets the squares.
+- `film_test VERSION SECONDS` ([the test build](../README.md#tests)) plays a film alone, without a game, and says how many pictures came late. In a test build on the Mac the folder `ATW_FILM_OUT` gets a picture of every
+  second and the times the screen really showed each one.
 - No film, no decoder, a player's own menu picture or less motion give the squares too. `data/tmp/launch-show/film` says why.
 - The menu's picture of such a version is the film's last picture. A usual start sees each room once.
 - A film can have a second ending (`spawn` in its `.json`), where a player appears on the server. `Film::finale` chooses, until the film is in an ending.

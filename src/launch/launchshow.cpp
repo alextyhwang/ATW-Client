@@ -697,6 +697,11 @@ void LaunchShow::patience() {
 
 // Only the picture is there, not the rest of the window.
 void LaunchShow::cut() {
+#ifdef Q_OS_MACOS
+    // A mask costs a pass of its own for every picture of the film.
+    if (shape.contains(QRect(QPoint(), (QSizeF(size()) * dpr).toSize())))
+        return clearMask();
+#endif
     if (!layered)
         setMask(QRegion(QRect(int(std::floor(shape.x() / dpr)), int(std::floor(shape.y() / dpr)), int(std::ceil(shape.width() / dpr)), int(std::ceil(shape.height() / dpr)))));
 }
@@ -779,7 +784,7 @@ void LaunchShow::step() {
                     desk->write("joined-" + gameVersion.toLatin1(), QByteArray::number(joinSeconds, 'f', 1));
             }
             if (tried) {
-                desk->write("film", film.report().toUtf8() + QStringLiteral("; menu drawn at %1 s, seen from %2 s; moving from %6 s; held up for %3 ms at most, by %4, until %5 s")
+                desk->write("film", (noFilm.isEmpty() ? film.report() : noFilm).toUtf8() + QStringLiteral("; menu drawn at %1 s, seen from %2 s; moving from %6 s; held up for %3 ms at most, by %4, until %5 s")
                     .arg(wholeSeconds, 0, 'f', 2).arg((clock.elapsed() - leaving.elapsed()) / 1000., 0, 'f', 2).arg(qRound(stood)).arg(QLatin1String(stoodIn)).arg(stoodAt, 0, 'f', 2).arg(flyingSince / 1000, 0, 'f', 2).toUtf8());
                 film.close();
             }
@@ -855,7 +860,8 @@ void LaunchShow::step() {
         if (tried && !landed) {     // today's squares instead, also when it ends in the middle
             landed = true;
             flying = false;
-            desk->write("film", film.report().toUtf8());
+            noFilm = film.report();
+            desk->write("film", noFilm.toUtf8());
             film.close();
             update();
         }

@@ -200,6 +200,7 @@ private:
     double aimFrom = 0, aimShown = 0, aimEnd = 1;
     FilmPlan route;
     Film film;
+    QString noFilm;         // why it did not play, or stopped
     bool tried = false, flying = false, landed = false, arrived = false, lettersHome = false;
     double flyingSince = 0;
     QElapsedTimer lastLay, lastGuess;

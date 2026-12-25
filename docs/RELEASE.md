@@ -54,7 +54,7 @@ prepares the version again in the background.
 ## 6. Publish
 
 - [ ] Take the trial word's folder and its `get-WORD.json` out of the server's folder, but none of the files by hash.
-- [ ] `scripts/versions/small.py` with the real word for each system. It writes `latest.json`, the list of files and the setup scripts. Films are only in the one for Windows.
+- [ ] `scripts/versions/small.py` with the real word for each system. It writes `latest.json`, the list of files and the setup scripts. Films are in the ones for Windows and the Mac.
 - [ ] Upload the server's folder. From here on people get it.
 - [ ] Install it once with the pasted line on each system.
 - [ ] Push the source to `main`.
