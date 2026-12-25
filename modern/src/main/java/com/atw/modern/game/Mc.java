@@ -560,6 +560,15 @@ public final class Mc {
         }
     }
 
+    /** Whether the game's loading screen is over everything. */
+    public static boolean loading() {
+        //#if MC >= 260200
+        return mc().gui.overlay() != null;
+        //#else
+        return mc().getOverlay() != null;
+        //#endif
+    }
+
     /** Takes the loading screen away without its fade. */
     public static void endLoading() {
         //#if MC >= 260200

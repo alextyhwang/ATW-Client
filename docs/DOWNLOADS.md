@@ -34,6 +34,7 @@ thread of its own, one version after the other.
 - Below Java's `user.home` Lunar looks for `.minecraft` where the system usually has it. `FS::linkMinecraftFolder` links that place to ours on Linux and the Mac;
   without it Lunar fetches all libraries again, unchecked.
 - A start from a desktop icon does not download. It says that the version is not here yet and opens the launcher.
+- The icon pressed twice opens one game: until the menu is there (at most a minute) `data/tmp/starting-VERSION.lock` ends a second start of the same version. Later a second game is possible.
 
 Without a window: `atw-launch --install VERSION...` and `--remove VERSION...`. `package.py --install` uses that to make a package with versions in it. `ATW_FILES`
 names a folder of files by hash that is looked into first, such as the packager's cache.

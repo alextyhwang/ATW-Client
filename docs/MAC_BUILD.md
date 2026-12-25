@@ -37,6 +37,7 @@ python3 scripts/create_mac_package.py ATW-Mac --archive        # ATW-Mac.zip and
 - **`HOME` stays the player's**, as on Linux.
 - **Keychain.** macOS lets only the program that made an entry read it without a question, and a program that was built again is another one. So only `atw-launch` opens the saved sign-in
   ([SIGN_IN.md](SIGN_IN.md#the-macs-keychain)). For the kept master password it asks without showing a window, and an entry that cannot be read counts as none: the password is typed once more.
+- **Mice with 2,000 reports a second or more** made clicks late and lost them in 1.8.9, because LWJGL 2 keeps movements and clicks in one short line. [Low Ping Feel](../weave-mods/atw-feel/README.md) leaves the movements out.
 - **Control and a click.** On the Mac LWJGL 2, and Minecraft from 1.13 to 26.2, make a right click of a left click while Control is held. Control also sprints: whoever ran at somebody blocked with the
   sword and hit nothing. In the game we take the Control off the click, in menus it stays a right click. From 26.3 on Minecraft has a switch for it, which is off.
 - **No closing fade.** It needs a picture of the game's window, for which macOS would ask the player whether ATW may record the screen.

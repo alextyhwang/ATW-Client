@@ -11,6 +11,7 @@
 #include <QHBoxLayout>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLockFile>
 #include <QPointer>
 #include <QProcess>
 #include <QPushButton>
@@ -883,6 +884,13 @@ int main(int argc, char *argv[]) {
     if (config.keepMemorySame)
         config.initialMemory = config.maximumMemory;
 
+    // The icon pressed twice is one wish: until the menu is there, or a minute has passed, a second start of the same version ends here.
+    QDir().mkpath(FS::combinePaths(FS::getPackageRoot(), QStringLiteral("data/tmp")));
+    QLockFile starting(FS::combinePaths(FS::getPackageRoot(), QStringLiteral("data/tmp/starting-") + version.id + QStringLiteral(".lock")));
+    starting.setStaleLockTime(0);
+    if (!starting.tryLock(0) && starting.error() == QLockFile::LockFailedError)
+        return 0;
+
     OfflineLauncher launcher(config, parser.isSet(assetIndexOption), parser.value(assetIndexOption), &app);
     QObject::connect(&launcher, &OfflineLauncher::error, [&app](const QString& message) {
         logLine(QStringLiteral("[Launcher Error] ") + message);
@@ -930,6 +938,14 @@ int main(int argc, char *argv[]) {
     qint64 gamePid = 0;
     QDateTime startedAt;
     StartWords words;
+    QTimer startingOver;
+    startingOver.setInterval(500);
+    QObject::connect(&startingOver, &QTimer::timeout, &app, [&]() {
+        if (!gameEnded && !(shows && LaunchShow::has("drawn")) && running.elapsed() < 60000)
+            return;
+        startingOver.stop();
+        starting.unlock();
+    });
     auto launch = [&](bool offline) {
         launcher.setOfflineMode(offlineNow = offline);
         launcher.setOnlyOurs(onlyOurs);
@@ -946,6 +962,7 @@ int main(int argc, char *argv[]) {
 #endif
         startedAt = QDateTime::currentDateTime();
         running.start();
+        startingOver.start();
         if (!launcher.launch())
             return app.exit(1);
         gamePid = launcher.pid();

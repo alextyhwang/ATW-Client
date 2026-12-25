@@ -70,6 +70,9 @@ public final class Show {
 
     public static void tick() {
         if (joins) joins = Join.goOn();
+        // A server from the settings comes in the place of our menu: the launcher's picture must not stay over it.
+        Minecraft mc = Minecraft.getMinecraft();
+        if (drawn == 0 && FOLDER != null && (mc.theWorld != null || mc.currentScreen instanceof net.minecraft.client.multiplayer.GuiConnecting || mc.currentScreen instanceof net.minecraft.client.gui.GuiDisconnected)) uncovered();
     }
 
     static void tell(String name, String text) {
