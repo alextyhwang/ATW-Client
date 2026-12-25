@@ -24,6 +24,21 @@ class ShelfTest {
         assertTrue(plain.wanted());
     }
 
+    /** 1.21.11: one list for each holder, filled anew in every frame. */
+    @Test
+    void aListThatIsFilledAnewIsWhatIsInIt() {
+        Shelf<String, String> shelf = new Shelf<>();
+        Object blade = new Object(), grip = new Object(), gem = new Object();
+        List<Object> hand = new ArrayList<>(List.of(blade, grip));
+        Shelf.Look sword = shelf.lookInto(hand, "", new int[0]);
+        assertSame(sword, shelf.lookInto(new ArrayList<>(List.of(blade, grip)), "", new int[0]));
+        hand.set(1, gem);
+        assertNotSame(sword, shelf.lookInto(hand, "", new int[0]));
+        hand.set(1, grip);
+        hand.add(gem);
+        assertNotSame(sword, shelf.lookInto(hand, "", new int[0]));
+    }
+
     @Test
     void aThingInEveryColorIsNotKept() {
         Shelf<String, String> shelf = new Shelf<>();

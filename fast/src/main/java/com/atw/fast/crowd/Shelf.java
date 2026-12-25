@@ -16,6 +16,7 @@ public final class Shelf<T, F> {
     public static final class Look {
         final Object kind;
         final int[] tints;
+        private Object[] parts;
         /** Cannot be kept, the game has to draw it. */
         public boolean never;
         /** Numbers of its models, or null as long as nobody has made them. */
@@ -67,13 +68,27 @@ public final class Shelf<T, F> {
     private final List<Store<F>> stores = new ArrayList<Store<F>>();
     private int frame, longest;
 
-    /** what is compared by identity: the game's own list of a model's faces. */
-    public Look look(Object what, Object kind, int[] tints) {
+    /** For versions where a finished model has one list of faces that never changes: what is that list, compared by identity. */
+    public Look look(Object what, Object kind, int[] tints) { return look(what, null, kind, tints); }
+
+    /** For versions where whoever holds something fills a list of their own anew each time: only the faces in it say what it is, each compared by identity. */
+    public Look lookInto(List<?> faces, Object kind, int[] tints) { return look(faces.get(0), faces, kind, tints); }
+
+    private static boolean same(Object[] parts, List<?> faces) {
+        if (faces == null) return true;
+        if (parts.length != faces.size()) return false;
+        for (int i = 0; i < parts.length; i++) if (parts[i] != faces.get(i)) return false;
+        return true;
+    }
+
+    private Look look(Object what, List<?> faces, Object kind, int[] tints) {
         Look first = looks.get(what);
         int many = 0;
-        for (Look look = first; look != null; look = look.next, many++) if (look.kind.equals(kind) && Arrays.equals(look.tints, tints)) { look.frame = frame; return look; }
+        for (Look look = first; look != null; look = look.next, many++)
+            if (look.kind.equals(kind) && Arrays.equals(look.tints, tints) && same(look.parts, faces)) { look.frame = frame; return look; }
         Look look = new Look(kind, tints.clone());
         look.frame = frame;
+        look.parts = faces == null ? null : faces.toArray();
         // Somebody changes the colors all the time.
         look.never = many >= KINDS;
         if (look.never) return look;

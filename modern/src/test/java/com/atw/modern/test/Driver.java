@@ -141,6 +141,7 @@ public final class Driver implements Runnable {
             case "crowd": crowd(Integer.parseInt(with)); break;
             //#if MC == 260401 || MC == 12111
             case "hands": if (with.equals("stands")) Hands.stands(Mc.mc().level, me.getX(), me.getY(), me.getZ()); else Hands.fill(fakes); break;
+            case "setfield": Hands.set(with.split(" ")); break;
             //#endif
             case "fighters":
                 c.chams = c.minimap = true;

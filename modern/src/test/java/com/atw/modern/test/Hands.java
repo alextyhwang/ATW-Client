@@ -9,7 +9,6 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.DyedItemColor;
 
 /** Everything a hand can hold that is drawn in a way of its own, for pictures of the copies beside the game's way: the step "hands", after the players are there. */
@@ -56,10 +55,10 @@ final class Hands {
         }
     }
 
-    private static Item item(String name) {
-        for (var field : Items.class.getFields()) if (field.getName().equalsIgnoreCase(name)) try { if (field.get(null) instanceof Item item) return item; } catch (IllegalAccessException never) { }
-        return Items.STICK;
-    }
+    private static Item item(String name) { return net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.withDefaultNamespace(name)); }
+
+    /** A switch of a mod: CLASS FIELD true or false. */
+    static void set(String[] w) throws ReflectiveOperationException { Class.forName(w[0]).getField(w[1]).setBoolean(null, Boolean.parseBoolean(w[2])); }
 
     /** In every tick: arms sway with a player's age, and two pictures shall be of the same moment. */
     static void hold() { for (RemotePlayer p : HELD) p.tickCount = 40; }

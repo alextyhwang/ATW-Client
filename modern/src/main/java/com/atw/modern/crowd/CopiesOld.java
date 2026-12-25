@@ -93,7 +93,7 @@ public final class CopiesOld {
             boolean outline = buffers instanceof Colored;
             RenderType own = outline ? type.outline().orElse(null) : type;
             if (own == null) return false;
-            Shelf.Look look = SHELF.look(quads, outline ? OUTLINE : foil == FoilType.NONE ? type : List.of(foil, type), outline ? NONE : tints);
+            Shelf.Look look = SHELF.lookInto(quads, outline ? OUTLINE : foil == FoilType.NONE ? type : List.of(foil, type), outline ? NONE : tints);
             if (look.never) return why("cannot be kept: " + quads.get(0).sprite().contents().name());
             if (look.models == null) {
                 if (!look.wanted()) return why("new");
@@ -226,7 +226,8 @@ public final class CopiesOld {
             boolean[] colored = new boolean[SHELF.models()];
             for (int i = 0; i < colored.length; i++) colored[i] = SHELF.model(i).type.isOutline();
             ByteBuffer records = RUNS.blocks(Math.max(64, RenderSystem.getDevice().getUniformOffsetAlignment()), colored);
-            GpuBuffer to = buffer(records.remaining());
+            // A shader sees a whole block, also behind the last copy.
+            GpuBuffer to = buffer(records.remaining() + Runs.BLOCK * 64);
             RenderSystem.getDevice().createCommandEncoder().writeToBuffer(to.slice(0, records.remaining()), records);
             for (ArrayList<Ride> all : WAITING.values()) for (Ride ride : all) if (ride.records == null) ride.records = to;
             RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS).getBuffer(SHELF.longest() / 4 * 6);

@@ -64,6 +64,22 @@ RawInput and NoHitDelay change how the game feels, not its frame rate or ping.
 (`scripts/versions/versions.json`). A version without a collector there gets Minecraft's own G1 settings (`modernlaunch.cpp`), 1.8.9 G1 with a pause goal of 50 ms (`config.cpp`). Java arguments
 in the settings pass a filter: on 1.8.9 what `sanitizeJvmArgs` lists, on newer versions only `-D`.
 
+
+## Things in hands on 1.21.11 and 26.4.1
+
+What somebody holds, wears as a block, dropped or put into a frame, and its outline, is written by the game corner by corner in every frame. With `crowd/Copies` (26.4.1) and
+`crowd/CopiesOld` (1.21.11) each thing lies on the graphics card once, and a frame only says where its copies are. Switch: `ATW_COPIES=0`, or `Copies.on` while the game runs.
+
+- **The game keeps its draws.** For each texture it draws one shape without area, which binds everything as always, and right after that, inside the same draw, our copies follow. So fog, light, textures and what Lunar
+  or a mod does around a draw count for them too, on OpenGL, Vulkan and Metal.
+- **The shader is the game's own,** or a resource pack's, with a layer before its `main` (`CopyShader`): place, normal and light of a corner are worked out from the model and the copy's record. 26.4.1 gives the records as a
+  buffer with one entry per copy, 1.21.11 as a uniform block.
+- **The game does it itself** for first person and screens, moving and half see-through pictures, a shader pack, Lunar's own color for what shines and its outlines with depth, and the first two times something is seen. A shader
+  that cannot be made keeps that texture with the game; any other error switches copies off with one line in the log.
+- **What a thing is** says its list of faces. In 26.4.1 that list never changes. In 1.21.11 whoever holds something refills a list of their own, so there the faces are compared one by one.
+- Lunar measures from the corners how much of the picture the outlines need. For each outlined copy it gets the corners of its box, as lines without area.
+- `-Datw.copies.log=true` writes every 300 frames what rides along and what does not, with the reason.
+
 ## Tried, brought nothing
 
 | What | Result |
