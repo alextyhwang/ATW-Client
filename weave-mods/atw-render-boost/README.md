@@ -118,6 +118,7 @@ through the card, and its neighbor directly. Both share 64 bytes at the seam, an
 - `RegionGrowth` copies only up to where pieces really lie, so everything new goes the direct way. With Mesa on Vulkan it also waits for the copy.
 - New pieces begin at a multiple of 64 bytes, which is every 16 corners.
 - A region grows to 32,768 corners at first, not in five small steps. That halves how often it happens.
+- With Mesa on Vulkan each growth is a wait of 2 to 20 ms, so a region doubles there and starts at 65,536 corners: 10 growths instead of 22 after a turn to new ground, for about a fifth more of the card's memory by calculation.
 - Waiting *before* the copy does not help: it is what comes after it that gets lost.
 
 ### Sides without holes

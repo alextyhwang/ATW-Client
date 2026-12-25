@@ -32,11 +32,14 @@ public final class RegionGrowth {
     /** Sixteen corners of 28 bytes are seven times the 64 bytes that processors and graphics cards read and write at once. */
     static final int SEAM = 16;
 
+    /** Where each growth waits for the card it is a late frame, so a buffer doubles there and grows half as often. */
+    static boolean doubles = wait;
+
     private RegionGrowth() {}
 
     static int room(int now, int needed) {
-        int room = Math.max(now, LEAST * 2 / 3 + 1);
-        do room = (int) Math.min(Integer.MAX_VALUE, room * 3L / 2); while (room < needed);
+        int room = Math.max(now, doubles ? LEAST : LEAST * 2 / 3 + 1);
+        do room = (int) Math.min(Integer.MAX_VALUE, doubles ? room * 2L : room * 3L / 2); while (room < needed);
         return room;
     }
 
