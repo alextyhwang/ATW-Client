@@ -75,7 +75,8 @@ shining things), `ATW_CROWD_CALM` (rare asking); `0` before the start, or `Bodie
   cloak, arrows, team and Lunar's own table ten times a second. What Lunar, a server or a pack changes about them is in it by itself.
 - **Each frame** the game's model still says how they stand (`setRotationAngles`); we make a matrix for each part and a record of 76 bytes for each box (`fast/`, `Boxes`). `BoxShader` draws all of them at once, with light, the flash of a hit
   and the color of an outline in the record. Skins and armor lie in one texture (`Atlas`).
-- **Things in hands and blocks on the heads of stands** are caught with the arm or head at zero (`Things`): equal ones are one model and one draw. What shines is drawn twice more over itself, if the game shines as our shader does.
+- **Things in hands and blocks on the heads of stands** are caught with the arm or head at zero (`Things`): equal ones are one model and one draw. What shines is drawn over itself
+  once more for each moving picture: the game has two, Lunar one that moves the other way. Any other way of shining stays with the game.
 - **Worn heads** (`skull`) are boxes like all others, with a matrix of their own from the wearer's head. Their skin can come late, so whoever wears one is written down every second.
 - **Outlines** are the same boxes again, first at their size, then larger, each pixel taking one color only. Shapes and edges behind walls come
   before the bodies, on the bare world with the depth test turned round: they show behind its surface, and whoever stands before it covers them later. The invisible come after the bodies, over everything. Whole players behind walls, or
