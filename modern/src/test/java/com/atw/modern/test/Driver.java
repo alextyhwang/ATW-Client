@@ -631,9 +631,19 @@ public final class Driver implements Runnable {
                 // worldscale PERCENT [METALFX|BILINEAR] [OFF|LOW|HIGH]: Pure Metal draws the world smaller and scales it up. Not saved.
                 String[] w = with.split(" ");
                 Class<?> scale = Class.forName("io.github.imcinq.puremetal.scale.ScaleConfig");
-                for (int i = 1; i < w.length; i++) for (var set : scale.getMethods()) if (set.getName().equals(i == 1 ? "setUpscaler" : "setSharpening"))
-                    for (Object each : set.getParameterTypes()[0].getEnumConstants()) if (each.toString().equals(w[i])) set.invoke(null, each);
+                if (w.length > 1) {
+                    Object way = null;
+                    for (Object each : scale.getMethod("upscaler").getReturnType().getEnumConstants()) if (each.toString().equals(w[1])) way = each;
+                    scale.getMethod("setUpscaler", way.getClass()).invoke(null, way);
+                }
+                if (w.length > 2) {
+                    // Without a public way to set it for one session, straight into the field.
+                    var sharp = scale.getDeclaredField("sharpening");
+                    sharp.setAccessible(true);
+                    for (Object each : sharp.getType().getEnumConstants()) if (each.toString().equals(w[2])) sharp.set(null, each);
+                }
                 scale.getMethod("setScaleTransient", int.class).invoke(null, Integer.parseInt(w[0]));
+                say("worldscale " + scale.getMethod("scale").invoke(null) + " " + scale.getMethod("upscaler").invoke(null) + " " + scale.getMethod("sharpening").invoke(null));
                 break;
             }
             case "ownlook": {
