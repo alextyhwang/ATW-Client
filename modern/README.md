@@ -106,6 +106,7 @@ To try a build in a package, let `package.py` write it in and `atw-launch --inst
 | `rows ask`, `list FILE` | every setting and mod into a file, for the [search](../docs/SHARED_PAGES.md#searching) |
 | `settings`, `group NAME`, `set ID flip` (or `step 1`, `slide 0.5`, `reset`, `press`, `write WORDS`) | the Settings tab: count, open a group, use one setting |
 | `fail MINIMAP PATHS`, `fail`, `works` | makes parts (or pages, such as `MainMenu`) throw, ends that, lists what is on |
+| `ground NAME` | waits for the next change of world, then says how many pieces of ground are drawn, and how many after building everything anew. Fewer means that some were lost |
 | `bench`, `culling`, `map ...`, `cost` | [measuring](../docs/PERFORMANCE.md#measure), [culling](../docs/SPEED_MODS.md#traps), [the map](../docs/MAP.md#test-and-measure) |
 
 The `BENCH` line includes the full sample and two subsets. `tickFrames` counts frame intervals that include at least one game tick.
