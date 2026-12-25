@@ -64,6 +64,12 @@ RawInput and NoHitDelay change how the game feels, not its frame rate or ping.
 (`scripts/versions/versions.json`). A version without a collector there gets Minecraft's own G1 settings (`modernlaunch.cpp`), 1.8.9 G1 with a pause goal of 50 ms (`config.cpp`). Java arguments
 in the settings pass a filter: on 1.8.9 what `sanitizeJvmArgs` lists, on newer versions only `-D`.
 
+## On by default in the newer versions, besides the speed mods
+
+| What | Where | Why it is on |
+| --- | --- | --- |
+| Work of a tick that nobody waits for comes in the frames after it: the [map's look at the ground](MAP.md) and the game's random look at blocks that drip or spark (`RandomBlocks`). Spawners look how far away a player is first (`NearPlayer`) | `modern/` | In the lobby of 26.4.1 frames with a tick are 16 % faster, the slowest twentieth 10 %. The log says once which way it goes |
+
 ## Tried, brought nothing
 
 | What | Result |

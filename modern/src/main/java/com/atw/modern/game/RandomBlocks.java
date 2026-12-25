@@ -1,20 +1,24 @@
 package com.atw.modern.game;
 
+import com.atw.modern.Atw;
 import com.atw.optimalzone.map.AfterTick;
 import net.minecraft.client.multiplayer.ClientLevel;
 
 /** Drips, sparks and quiet sounds of blocks around the player. The game looks for them at some 1,300 random places in each tick; here it does so once for each tick too, two frames later. */
 public final class RandomBlocks {
     /** Off: in the tick itself. Can change while the game runs. */
-    public static boolean later = Boolean.parseBoolean(System.getProperty("atw.randomBlocksLater", "false"));
+    public static boolean later = Boolean.parseBoolean(System.getProperty("atw.randomBlocksLater", "true"));
     private static final AfterTick after = new AfterTick(1, RandomBlocks::look);
     private static ClientLevel level;
     private static int x, y, z;
+    private static boolean told;
 
     private RandomBlocks() {}
 
     /** In the place of the game's own call. */
     public static void tick(ClientLevel in, int atX, int atY, int atZ) {
+        if (!told) Atw.log("Random blocks " + (later ? "two frames after their tick" : "in their tick"));
+        told = true;
         after.rest();
         level = in;
         x = atX;

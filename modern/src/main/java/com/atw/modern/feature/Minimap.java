@@ -174,7 +174,7 @@ public final class Minimap {
     }
 
     /** Off: in the tick itself. Can change while the game runs. */
-    public static boolean groundLater = Boolean.parseBoolean(System.getProperty("atw.groundLater", "false"));
+    public static boolean groundLater = Boolean.parseBoolean(System.getProperty("atw.groundLater", "true"));
     /** The look at the ground for the last tick, at the beginning of the next frames, where nothing is being drawn yet: what is in view first, then the big map while it is only prepared. */
     private final com.atw.optimalzone.map.AfterTick pieces = new com.atw.optimalzone.map.AfterTick(0, this::lookAtGround, this::prepareBig);
     private double groundX, groundY, groundZ;
