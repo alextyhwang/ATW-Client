@@ -88,6 +88,7 @@ def disturbed(seen): return bool(seen) and (seen['others'] > MANY or seen['peak'
 def frames(file):
     out = []
     for line in Path(file).read_text().splitlines():
+        if line.startswith('#'): continue
         place, took, tick, *side = line.split(); out.append((int(place) / 1e6, int(took) / 1e6, tick == '1', side == ['1']))
     return out
 

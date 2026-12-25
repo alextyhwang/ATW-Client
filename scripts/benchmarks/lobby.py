@@ -19,7 +19,7 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / 'scripts' / 'mac'))
 import classic_measure as mac  # noqa: E402  its small helpers; the Mac's way to start a game
 sys.path.insert(0, str(HERE))
-import lobby_profile, lobby_rounds, lobby_server  # noqa: E402
+import lobby_clock, lobby_profile, lobby_rounds, lobby_server  # noqa: E402
 
 WINDOWS, MAC = os.name == 'nt', sys.platform == 'darwin'
 JAVA = 'java.exe' if WINDOWS else 'java'
@@ -111,6 +111,7 @@ def run(package, out, a, before, rounds, extra):
     if MAC: steps = [f'library {out / "measure.dylib"}', 'front', *steps]
     for number, (name, more) in enumerate(rounds):
         steps += [*more, *(['round warm'] if number == 0 else []), f'round {name}']
+    if a.late: extra = [*extra]; steps.insert(len(FIRST), f'late {a.late}')
     if a.profile: steps += ['round profile 12']
     if a.allocations: steps += ['round recorded']
     # Pictures stop the game's clock for a moment, so they come last.
@@ -118,8 +119,10 @@ def run(package, out, a, before, rounds, extra):
     steps = [one.strip().replace('PORT', str(a.port)) for step in steps for one in step.split(' ; ')]
     file, found = out / 'steps.txt', out / 'steps.txt.out'
     file.write_text('\n'.join([*steps, 'errors', 'quit']) + '\n'); found.unlink(missing_ok=True)
+    if a.late: before = {**before, 'jvm': [*before['jvm'], f'-Xlog:gc*,safepoint:file={(out / "java.log").as_posix()}:timenanos']}
     stop(package); prepare(package, out, a, before)
     began, lines, recording, end, watch, times, busy = time.time(), [], False, start(package, out, a, before), None, {}, {}
+    clock = None
     try:
         while time.time() - began < 110 + 21 * (len(rounds) + 8):
             time.sleep(1)
@@ -128,6 +131,7 @@ def run(package, out, a, before, rounds, extra):
                 key = tuple(line.split(' ')[:2])
                 if key[0] in ('ROUND', 'BENCH') and key not in times: times[key] = time.time(); busy[key] = lobby_rounds.programs()
             if watch is None and 'READY' in lines and games(package): watch = lobby_rounds.Watch(games(package)[0]); watch.start()
+            if a.late and clock is None and ('ROUND', 'warm') in times: clock = subprocess.Popen([sys.executable, str(HERE / 'lobby_clock.py'), str(games(package)[0]), str(out / 'clock.txt')])
             if lines and lines[-1] == 'DONE': break
             if a.allocations and not recording and 'ROUND recorded' in lines: recorder(package, out); recording = True
             if time.time() - began > 40 and not (watch.alive() if watch else games(package)): print('  the game ended by itself; see logs/launcher in the package'); break
@@ -160,14 +164,14 @@ def show(name, found):
     print(f'{name:>8}  {n["fps"]:7.1f} FPS   1% low {n["low1"]:6.1f}   0.1% low {n["low01"]:6.1f}   longest {n["longest"]:6.2f} ms   {n["frames"]:.0f} frames   {n["made"]:.0f} KB a frame   collector {gc}   processor {n["cpu"]:.3f} ms')
     print('          ' + found['PARTS'].split(' ', 2)[2])
     seen = found.get('seen')
-    if seen: print(f'          others used {seen["others"]:.1f} cores, at most {seen["peak"]:.1f}; the game {seen["game"]:.1f}; chip {seen["busy"]:.0f} % busy, never below {seen["clock"]} MHz; Java compiled {n["compiler"] / 1000:.1f} s' + ('   DISTURBED' if lobby_rounds.disturbed(seen) else '') + (f' by {found["who"]}' if found.get('who') else ''))
+    if seen: print(f'          others used {seen["others"]:.1f} cores, at most {seen["peak"]:.1f}; the game {seen["game"]:.1f}; chip {seen["busy"]:.0f} % busy, never below {seen["clock"]} MHz; Java compiled {n["compiler"] / 1000:.1f} s' + ('   DISTURBED' if lobby_rounds.disturbed(seen) else '') + ('   WAITED FOR THE CHIP: is another program drawing?' if seen['game'] < .85 else '') + (f' by {found["who"]}' if found.get('who') else ''))
 
 
 def main():
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument('package', type=Path); ask.add_argument('--a'); ask.add_argument('--b'); ask.add_argument('--rounds', type=int, help='8 when A and B take turns within one start, else 1'); ask.add_argument('--turns', default='ABBAABBA')
     ask.add_argument('--mods', nargs='*', default=[], help='jars for every variant'); ask.add_argument('--steps', default='', help='steps for every variant')
-    ask.add_argument('--profile', action='store_true'); ask.add_argument('--allocations', action='store_true'); ask.add_argument('--picture', action='store_true'); ask.add_argument('--visible', action='store_true', help='on the screen, with frames shown')
+    ask.add_argument('--profile', action='store_true'); ask.add_argument('--allocations', action='store_true'); ask.add_argument('--late', type=int, metavar='MS', help='what frames longer than this were: us, Java or the computer'); ask.add_argument('--picture', action='store_true'); ask.add_argument('--visible', action='store_true', help='on the screen, with frames shown')
     ask.add_argument('--size', default='1440x900' if MAC else '2560x1440'); ask.add_argument('--chunks', type=int, default=12); ask.add_argument('--port', type=int, default=lobby_server.PORT)
     ask.add_argument('--driver', type=Path, default=ROOT / 'weave-mods/atw-render-boost/build/libs/ATWMeasure-0.1.0.jar'); ask.add_argument('--out', type=Path)
     a = ask.parse_args(); package = a.package.resolve(); out = (a.out or package.parent / (package.name + '-lobby')).resolve(); out.mkdir(parents=True, exist_ok=True)
@@ -197,6 +201,7 @@ def main():
     names = [name for name, found in results if name[0] in 'AB' and 'BENCH' in found]
     played = [name for name, found in results if name[0] == 'R' and 'BENCH' in found]
     if len(played) > 1: lobby_rounds.typical(out, played)
+    if a.late: lobby_clock.report(out, None, a.late)
     if a.b is not None and same: lobby_rounds.compare_turns(out, [name for name, found in results if name[0] == 'M' and 'BENCH' in found])
     elif a.b is not None: lobby_rounds.compare(out, names, [name for name, found in results if lobby_rounds.disturbed(found.get('seen'))])
     print(f'{time.time() - began:.0f} s, everything in {out}')

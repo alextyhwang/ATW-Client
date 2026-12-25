@@ -20,6 +20,8 @@ public final class Frames {
     static int side;
     static double burn;
     private static long worked;
+    /** When the last frame ended. */
+    static volatile long last;
     /** Asked for once: what stands in the window itself, just before it is shown. */
     static Runnable window;
     private static final long[] AT = new long[400_000];
@@ -63,7 +65,7 @@ public final class Frames {
 
     /** Every frame for lobby.py: its place in the round in microseconds, how long it took in nanoseconds, whether a tick was in it, and the variant. */
     private static void write(long[] took) {
-        StringBuilder all = new StringBuilder(took.length * 18);
+        StringBuilder all = new StringBuilder(took.length * 18).append("# ").append(Lobby.began()).append('\n');
         for (int i = 0; i < took.length; i++) all.append(PLACE[i + 1]).append(' ').append(took[i]).append(' ').append(KIND[i + 1] >> 3 & 1).append(' ').append(KIND[i + 1] >> 4 & 1).append('\n');
         try { java.nio.file.Files.write(java.nio.file.Paths.get(Measure.plan() + "." + name + ".frames"), all.toString().getBytes(java.nio.charset.StandardCharsets.US_ASCII)); }
         catch (java.io.IOException full) { Measure.say("ERROR frames: " + full); }
@@ -106,7 +108,7 @@ public final class Frames {
 
     static void frame() {
         if (burn > 0 && worked != 0) for (long now = System.nanoTime(), until = now + (long) ((now - worked) * burn / 100); System.nanoTime() < until; ) { }
-        worked = System.nanoTime();
+        last = worked = System.nanoTime();
         if (name == null) return;
         long now = System.nanoTime();
         if (count < AT.length) { PLACE[count] = (int) (Lobby.at() * 1e6); KIND[count] = (byte) (Math.max(0, Lobby.part()) | (ticked ? 8 : 0) | side << 4); AT[count++] = now; }
@@ -122,7 +124,7 @@ public final class Frames {
         double seconds = (AT[frames] - AT[0]) / 1e9;
         if (profile != null) { Sampler.stop(profile, frames, seconds); profile = null; }
         long compiler = compiled() - compiling;
-        if (Lobby.round()) { parts(took, frames); write(took); }
+        if (Lobby.round()) { parts(took, frames); write(took); Sampler.late(); }
         Arrays.sort(took);
         Measure.say(String.format(Locale.ROOT, "BENCH %s fps=%.1f low1=%.1f low01=%.1f longest=%.2f p50=%.3f p99=%.3f swap=%.3f update=%.3f ahead=%s inactive=%d%% drawn=%s frames=%d made=%.1fKB cpu=%.3f gc=%dx%dms compiler=%dms", name, frames / seconds, low(took, 100), low(took, 1000), took[frames - 1] / 1e6,
                 took[frames / 2] / 1e6, took[(int) (frames * 0.99)] / 1e6, swapped / 1e6 / Math.max(1, swaps), updated / 1e6 / Math.max(1, swaps), queue ? String.format(Locale.ROOT, "%.2f", waiting / (double) Math.max(1, asked)) : "-",

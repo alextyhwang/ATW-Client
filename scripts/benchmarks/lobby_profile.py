@@ -13,13 +13,15 @@ RULES = [
     ('Sidebar', r'renderScoreboard'),
     ('Chat', r'GuiNewChat'),
     ('Our map', r'optimalzone[^;]*[mM]ap|Minimap'),
-    ('Names above heads', r'renderName|renderLivingLabel|drawLabel|renderOffsetLivingLabel|AboveHeadRenderer|LabelBridge'),
+    ('Names above heads', r'crowd\.(Names|Labels|Letters)|renderName|renderLivingLabel|drawLabel|renderOffsetLivingLabel|AboveHeadRenderer|LabelBridge'),
+    ('Bodies, armor and outlines in one batch', r'optimalzone\.crowd\.(?!GlThings)'),
     ('Outlines through walls', r'OccludedPlayer|StencilBatch|Outline'),
-    ('Armor, items in hands, capes, second layers', r'renderLayers|doRenderLayer'),
+    ('Armor, items in hands, capes, second layers', r'crowd\.GlThings|renderLayers|doRenderLayer'),
     ('Armor stands', r'ArmorStand'),
-    ('Item frames', r'RenderItemFrame'),
+    ('Item frames', r'FrameWood|FrameMaps|RenderItemFrame'),
     ('Players', r'RenderPlayer|AbstractClientPlayer'),
     ('Signs, banners, chests, heads', r'TileEntity\w*Renderer|TileEntityRendererDispatcher'),
+    ('Round shadows', r'ground\.Shadows|renderShadow'),
     ('Other entities, and finding them', r'RenderGlobal\.renderEntities|RenderManager'),
     ('Particles', r'EffectRenderer\.render|renderParticles|renderLitParticles'),
     ('Ground: building and upload', r'updateChunks|ChunkRenderDispatcher|uploadChunk'),
@@ -61,7 +63,7 @@ def table(file, word=None, frame=None):
         print(f'{sum(ways.values()) * each:.3f} ms of {frame:.3f}'); [print(f'{count * each:7.4f}  {way}') for way, count in ways.most_common(25)]; return
     sums, native, where, tops = collections.Counter(), collections.Counter(), collections.defaultdict(collections.Counter), collections.defaultdict(collections.Counter)
     # A frame with a tick: marked by the sampler after the tick, and the tick itself.
-    listed = Path(str(file) + '.frames'); kinds = [line.split()[2] == '1' for line in listed.read_text().splitlines()] if listed.exists() else []
+    listed = Path(str(file) + '.frames'); kinds = [line.split()[2] == '1' for line in listed.read_text().splitlines() if line[0] != '#'] if listed.exists() else []
     many = {True: sum(kinds), False: len(kinds) - sum(kinds)}; by = collections.defaultdict(collections.Counter); per = collections.Counter()
     for part, stack, count in stacks:
         tick = part.endswith('+') or 'Minecraft.runTick' in stack; part = part.rstrip('+'); per[part] += count

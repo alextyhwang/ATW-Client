@@ -20,7 +20,8 @@ python scripts/benchmarks/lobby.py PACKAGE --allocations
   Eight rounds take under four minutes. With files or Java arguments each round is a start of its own, and only large differences can be seen: equal rounds lie up to 20 % apart on a computer in use.
 - The answer is a difference with its reach, 19 times of 20: "B is faster", "B is slower", or "not decided", with the smallest difference that would have shown. The first tenth of a second after a change does not count.
   A cache that needs longer to fill looks slower than it is.
-- `--a "burn 0" --b "burn 3"` makes B's frames 3 % longer on purpose: the test of the comparison itself.
+- `--a "burn 0" --b "burn 3"` makes B's frames 3 % longer on purpose: the test of the comparison itself. On December 25, 2026 it answered
+  -3.0 % +- 1.6 to that, and -0.9 % +- 2.4, "not decided", to two equal variants while other programs compiled.
 - `--rounds 4` without variants plays four rounds and gives their typical value: in each second of the scene the middle one of the four.
 - Each round says how many cores other programs used, which ones, and what the graphics chip ran at. More than one core is called DISTURBED. Averages of such rounds are too low; comparisons in turns stay sound.
 - On Windows the game gets a higher priority while it is measured.
