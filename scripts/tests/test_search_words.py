@@ -1,6 +1,6 @@
 """Every mod and every setting has other words to be found by, and every word belongs to something (res/search-words.json).
 
-scripts/tests/search/settings.txt has the ids of the settings of 1.8.9, 1.21.11, 26.3 and 26.4.1. To renew it, let RowTour.list write the
+scripts/tests/search/settings.txt has the ids of the settings of 1.8.9, 1.21.11, 26.3 and 26.4.1, and lunar.txt those whose own words name Lunar. To renew it, let RowTour.list write the
 settings of a running test game (docs/SHARED_PAGES.md) and give its files to this one: test_search_words.py --read LIST..."""
 import json
 from pathlib import Path
@@ -10,6 +10,9 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 WORDS = json.loads((ROOT / "res/search-words.json").read_text("utf-8"))
+SHOWN = json.loads((ROOT / "res/settings-shown.json").read_text("utf-8"))
+# Settings that are never shown, in any version (docs/BRANDING.md).
+OUT = {setting for group in SHOWN["out"].values() for setting in group.split(", ")}
 LIST = ROOT / "scripts/tests/search/settings.txt"
 REBRAND = "weave-mods/atw-rebrand/src/main/java/com/atw/rebrand/skin/"
 
@@ -95,6 +98,9 @@ class SearchWords(unittest.TestCase):
         self.assertEqual([], unused, "a term is written as Search.parts gives it")
         self.assertTrue(terms)
 
+    def test_what_is_not_shown_has_no_words(self):
+        self.assertEqual([], [key for key in [*WORDS["settings"], *self.listed] if key in OUT or key.rsplit("/", 1)[-1] in OUT])
+
     def test_the_words_themselves(self):
         for part, least, most in (("mods", 2, 6), ("settings", 2, 6), ("terms", 1, 4)):
             for key, said in WORDS[part].items():
@@ -115,6 +121,7 @@ class SearchWords(unittest.TestCase):
 
 def read(files):
     """The ids of the lists, those of Lunar's settings without their mod where that says nothing more."""
+    lunar = set()
     found, own = set(), {mod for mod in json.loads(text("res/mod-texts.json"))["atw"]}
     for file in files:
         for line in Path(file).read_text("utf-8").splitlines():
@@ -124,10 +131,15 @@ def read(files):
                 continue
             if setting.startswith("language."):
                 setting = "language.any"
+            if setting in OUT or name in OUT:
+                continue
             whole = not slash or mod in own or setting in WORDS["settings"]
             found.add(setting if whole else mod + "/*" if mod + "/*" in WORDS["settings"] else "any/" + name)
+            if re.search(r"\b(Lunar|LC)\b", line.split("\t", 1)[1]):
+                lunar.add(setting if setting in SHOWN["words"] else name or setting)
     LIST.write_text("\n".join(sorted(found)) + "\n", "utf-8", newline="\n")
-    print(len(found), "settings")
+    (LIST.parent / "lunar.txt").write_text("\n".join(sorted(lunar)) + "\n", "utf-8", newline="\n")
+    print(len(found), "settings,", len(lunar), "name Lunar")
 
 
 if __name__ == "__main__":

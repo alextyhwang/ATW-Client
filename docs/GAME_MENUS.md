@@ -68,7 +68,7 @@ pack's font at the GUI scale (`GameText`); their edge and glow follow the GUI sc
 
 - **Main menu**: Multiplayer, Singleplayer and one Settings button, which opens the Settings tab; the key in the corner opens Mods. The wordmark is as wide
   as the buttons. Accounts top left, Quit top right. No store, cosmetics or news.
-- **One window** has the tabs Mods, Settings, Packs, Shaders, Skin and Profiles (`ModsWindow`). It never moves or resizes between them. X and Escape lead back exactly one step.
+- **One window** has the tabs Mods, Settings, Packs, Shaders, Skin and Profiles (`ModsWindow`). It never moves or resizes between them. X closes it to where it was opened from. Escape goes one step at a time: from the page of a mod to the list, then out.
 - **ATW Options is the same in every version.** Esc and the menu key (Right Shift) in a world open one screen with the HUD around it to drag, and in the middle the order hands know from Minecraft: Back to
   Game in the accent, Mods and Settings, then Save and Quit to Title or Disconnect, and below that, small and quiet, Advancements, Statistics and Host World (`HudMenu`). Name and buttons together
   have their middle a touch above the window's, at every size (`PartsTest`). There is no game menu of its own. In 1.8.9 the screen

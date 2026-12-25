@@ -91,6 +91,21 @@ qint64 pidOf(Window window) {
     return pid.empty() ? 0 : qint64(pid[0]);
 }
 
+// The window of 1.8.9 says no process: LWJGL 2 leaves it out. Its title is ours, and every window of the launcher does say one.
+bool nameless(Window window) {
+    if (pidOf(window))
+        return false;
+    Atom is = 0;
+    int format = 0;
+    unsigned long count = 0, more = 0;
+    unsigned char* name = nullptr;
+    const bool ours = x().getWindowProperty(x().display, window, XA_WM_NAME, 0, 64, False, AnyPropertyType, &is, &format, &count, &more, &name) == Success && name && format == 8
+                      && QByteArray(reinterpret_cast<const char*>(name), int(count)).startsWith("ATW Client");
+    if (name)
+        x().free(name);
+    return ours;
+}
+
 bool shown(Window window, XWindowAttributes* about) {
     return x().getWindowAttributes(x().display, window, about) && about->map_state == IsViewable && about->width > 1 && about->height > 1;
 }
@@ -123,6 +138,9 @@ quintptr GameWindow::find(qint64 pid) {
     XWindowAttributes about{};
     for (const Window window : all)
         if (pidOf(window) == pid && shown(window, &about))
+            return window;
+    for (const Window window : all)
+        if (nameless(window) && shown(window, &about))
             return window;
     return 0;
 }

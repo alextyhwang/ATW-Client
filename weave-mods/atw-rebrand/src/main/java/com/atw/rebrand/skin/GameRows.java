@@ -37,9 +37,9 @@ final class GameRows {
     /** Lunar's options that belong to another subject than Lunar's own list says: their id, the group, the heading there, and the option of the game they follow, if any. */
     static final Map<String, String[]> MOVED = Map.ofEntries(
             Map.entry("borderlessFullscreen", new String[]{SettingsSide.VIDEO, "Display", "USE_FULLSCREEN"}), moved("minimalViewBobbing", SettingsSide.VIDEO, "Display"),
-            moved("transparentBackground", SettingsSide.VIDEO, "Details"), moved("redString", SettingsSide.VIDEO, "Details"), moved("clearGlass", SettingsSide.VIDEO, "Details"),
+            moved("redString", SettingsSide.VIDEO, "Details"), moved("clearGlass", SettingsSide.VIDEO, "Details"),
             moved("fireHeight", SettingsSide.VIDEO, "Details"), moved("shieldHeight", SettingsSide.VIDEO, "Details"),
-            moved("mainMenuVolume", SettingsSide.SOUNDS, "Main menu"), moved("mainMenuMuted", SettingsSide.SOUNDS, "Main menu"),
+            moved("achievements", SettingsSide.GENERAL, "Game"), moved("mainMenuVolume", SettingsSide.SOUNDS, "Main menu"), moved("mainMenuMuted", SettingsSide.SOUNDS, "Main menu"),
             moved("rawMouseInput", SettingsSide.CONTROLS, "Mouse"), moved("disableHotbarScrolling", SettingsSide.CONTROLS, "Mouse"), moved("modernKeybindHandling", SettingsSide.CONTROLS, "Keyboard"),
             moved("smartDisconnect", SettingsSide.ONLINE, "Servers"), moved("verifyTransfers", SettingsSide.ONLINE, "Servers"), moved("cycleModProfiles", SettingsSide.KEYS, "Client"));
 
@@ -47,9 +47,9 @@ final class GameRows {
 
     /** Lunar's headings by their id, shorter than its own, and those that get a word in the bar. */
     private static final Map<String, String> HEADINGS = Map.ofEntries(Map.entry("generalOptions", "Game"), Map.entry("hudOptions", "HUD"), Map.entry("notificationOptions", "Notifications"), Map.entry("modOptions", "Mods page"),
-            Map.entry("cosmeticOptions", "Cosmetics"), Map.entry("emoteOptions", "Emotes"), Map.entry("globalColorOptions", "Colors of all mods"), Map.entry("globalNumberOptions", "Sizes of all mods"),
+            Map.entry("cosmeticOptions", "What others wear"), Map.entry("emoteOptions", "Emotes"), Map.entry("globalColorOptions", "Colors of all mods"), Map.entry("globalNumberOptions", "Sizes of all mods"),
             Map.entry("globalBooleanOptions", "Backgrounds and text of all mods"), Map.entry("entityOptions", "Entities"), Map.entry("renderOptions", "Armor"));
-    private static final Map<String, String> SHORT = Map.of("generalOptions", "Game", "hudOptions", "HUD", "notificationOptions", "Notifications", "cosmeticOptions", "Cosmetics", "globalColorOptions", "All mods", "entityOptions", "Entities", "renderOptions", "Armor");
+    private static final Map<String, String> SHORT = Map.of("generalOptions", "Game", "hudOptions", "HUD", "notificationOptions", "Notifications", "cosmeticOptions", "Others", "globalColorOptions", "All mods", "entityOptions", "Entities", "renderOptions", "Armor");
 
     /** One of Lunar's options with the list and the heading it came under. */
     private record Placed(Object group, Object component, String id, String heading, String word) {}
@@ -308,6 +308,7 @@ final class GameRows {
         rows.add(all.called("controls.resetAll").says("The client's own keys stay."));
         String category = "";
         for (KeyBinding key : sorted(settings.keyBindings)) {
+            if (Offered.out(key.getKeyDescription())) continue;
             if (!FIRST.contains(key.getKeyCategory()) && twice.contains(GameOptions.words(key.getKeyDescription()).toLowerCase(Locale.ROOT))) continue;
             if (!key.getKeyCategory().equals(category)) {
                 category = key.getKeyCategory();
