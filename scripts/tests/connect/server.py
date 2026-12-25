@@ -18,6 +18,7 @@ It listens on 127.0.0.1, each way on a port of its own:
     25615 pack      the world, but before the place in it the question about a resource pack
     25616 limbo     a place in a world without a single chunk
     25617 placeless the chunks at once, the place in them after 1.5 s
+    25618 sendson   the world, and two seconds later the wish to send the player on to 25611, as servers ask Lunar for it. The answer goes to the log
     25653 (UDP)     name lookups: _minecraft._tcp.slowsrv.* is never answered, everything else does not exist
 
 An address that drops packets needs no server: 10.255.255.1. A name whose lookup hangs comes from SlowNames.java.
@@ -26,7 +27,7 @@ import argparse, io, json, socket, struct, sys, threading, time, uuid
 
 HOST = '127.0.0.1'
 WAYS = {25601: 'silent', 25602: 'deaf', 25603: 'key', 25604: 'login', 25605: 'slow', 25606: 'closes', 25607: 'late',
-        25611: 'world', 25612: 'slowworld', 25613: 'refuses', 25614: 'kicks', 25615: 'pack', 25616: 'limbo', 25617: 'placeless'}
+        25611: 'world', 25612: 'slowworld', 25613: 'refuses', 25614: 'kicks', 25615: 'pack', 25616: 'limbo', 25617: 'placeless', 25618: 'sendson'}
 NAMES = 25653
 # A 1024 bit RSA key made for this file; the game only needs one it can read.
 KEY = bytes.fromhex(
@@ -114,6 +115,27 @@ def login_success(protocol, name):
 
 def goodbye(words):
     return packet(0, text(json.dumps({'text': words})))
+
+
+def field(number, content):
+    """One part of a protobuf message: text, bytes or yes."""
+    if content is True:
+        return varint(number << 3) + b'\1'
+    raw = content.encode() if isinstance(content, str) else content
+    return varint(number << 3 | 2) + varint(len(raw)) + raw
+
+
+def apollo(kind, message):
+    """What Lunar hears from servers, for 1.8.9: a message in its channel that says its own kind."""
+    return packet(0x3F, text('lunar:apollo') + field(1, 'type.googleapis.com/lunarclient.apollo.' + kind) + field(2, message))
+
+
+def apollo_on(module):
+    return apollo('configurable.v1.OverrideConfigurableSettingsMessage', field(1, field(2, module) + field(3, True)))
+
+
+def transfer(address):
+    return apollo('transfer.v1.TransferRequest', field(1, uuid.uuid4().bytes) + field(2, address))
 
 
 def joined():
@@ -267,8 +289,12 @@ class Server:
         heard = {}
         try:
             while True:
-                kind, _ = read_packet(stream)
+                kind, body = read_packet(stream)
                 heard[kind] = heard.get(kind, 0) + 1
+                if kind == 0x17 and body.read(read_varint(body)) == b'lunar:apollo':
+                    said = body.read()
+                    if b'TransferResponse' in said:
+                        self.say(f'#{number} sent on: ' + {1: 'accepted', 2: 'refused'}.get(said[-1], str(said[-1])))
         finally:
             gone.set()
             self.say(f'#{number} heard ' + ', '.join(f'0x{kind:02x}: {count}' for kind, count in sorted(heard.items())))
@@ -286,6 +312,10 @@ class Server:
 
     def slowworld(self, connection, stream, number):
         self.world(connection, stream, number, 5)
+
+    def sendson(self, connection, stream, number):
+        threading.Timer(2.5, lambda: [connection.sendall(whole) for whole in (apollo_on('transfer'), transfer('localhost:25611'))]).start()
+        self.world(connection, stream, number)
 
     def refuses(self, connection, stream, number):
         self.into(connection, stream, number)
