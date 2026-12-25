@@ -11,6 +11,7 @@
 #include <QFileInfo>
 #include <QDir>
 #include <QFile>
+#include <QSaveFile>
 #include <QJsonDocument>
 #include <QApplication>
 
@@ -195,8 +196,8 @@ Config Config::load() {
         resolvePortablePath(jsonObj["customMinecraftDir"].toString()),
         jsonObj["joinServerOnLaunch"].toBool(false),
         jsonObj["serverIp"].toString(),
-        jsonObj["windowWidth"].toInt(640),
-        jsonObj["windowHeight"].toInt(480),
+        jsonObj["windowWidth"].toInt(2560),
+        jsonObj["windowHeight"].toInt(1440),
         jsonObj["maxFps"].toInt(480) > 0 ? jsonObj["maxFps"].toInt(480) : 480,
         jsonObj["useWeave"].toBool(
 #ifdef ATW_PACKAGE_MODE
@@ -220,13 +221,13 @@ void Config::saveJsonToConfig(const QJsonObject &jsonObject) {
         dir.mkpath(path);
     }
 
-    QFile configFile(filePath);
-
-    configFile.open(QIODevice::WriteOnly);
-
-    configFile.write(QJsonDocument(jsonObject).toJson());
-
-    configFile.close();
+    // In one step: a power cut while it is written must not lose the settings.
+    QSaveFile configFile(filePath);
+    configFile.setDirectWriteFallback(true);
+    if (configFile.open(QIODevice::WriteOnly)) {
+        configFile.write(QJsonDocument(jsonObject).toJson());
+        configFile.commit();
+    }
 }
 
 QJsonObject Config::loadJsonFromConfig() {

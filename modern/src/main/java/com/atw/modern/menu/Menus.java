@@ -96,6 +96,14 @@ public final class Menus {
         if (screen.getClass().getName().startsWith("com.moonsworth.")) return lunars(screen);
         if (screen instanceof net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen) servers = System.nanoTime();
         if (screen instanceof TitleScreen && Mc.mc().level == null) return new MainMenu();
+        //#if MC >= 11904
+        // Minecraft's welcome before its first menu, also when it could not read its settings. ATW asks nothing, and the settings are in ours.
+        if (screen instanceof net.minecraft.client.gui.screens.AccessibilityOnboardingScreen) {
+            Mc.mc().options.onboardAccessibility = false;
+            Mc.mc().options.save();
+            return new MainMenu();
+        }
+        //#endif
         if (screen instanceof PackSelectionScreen && !packsFailed) {
             ModsWindow.openPacks(Mc.screen());
             return Mc.screen();
@@ -200,6 +208,8 @@ public final class Menus {
         Screen now = Mc.screen();
         if (now instanceof net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen) servers = 0;
         rest(now);
+        // Whatever comes in the place of our menu first, a server from the settings or a question of Minecraft's: the launcher's picture must not stay over it.
+        if ((playing || now != null && !(now instanceof AtwScreen) && !now.getClass().getName().startsWith("com.moonsworth.")) && !Mc.loading()) com.atw.rebrand.skin.Show.other();
         if (now != last) {
             // It is here, so closing it again is the player's wish and no reason to ask once more.
             if (now != null && editor(now)) expected = 0;
