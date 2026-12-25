@@ -173,6 +173,8 @@ QString fixedFontFamily() {
     return QFontDatabase::systemFont(QFontDatabase::FixedFont).family();
 }
 
+constexpr int kCells = 8;      // how many cells of the font make its size
+
 // A cell of the font takes two real pixels or more, and always a whole number: at 125 % a word is a little smaller than the rest, not blurred.
 qreal typeSize(qreal wanted) {
     const qreal ratio = qGuiApp ? qGuiApp->devicePixelRatio() : 1;
@@ -665,7 +667,7 @@ QMenu::separator {
     // %2: platform themes assign item views/headers their own fonts, which
     // QApplication::setFont does not override; the stylesheet does. The weight
     // is the font's own; with another one it would be made bold.
-    return tintStyleSheet(css.arg(fixedFontFamily(), fontFamily(), QLatin1String(kAccentButtons), inPoints(kText), inPoints(kTitle)));
+    return tintStyleSheet(css.arg(fixedFontFamily(), fontFamily(), QLatin1String(kAccentButtons), inPoints(kTextSize), inPoints(kTitleSize)));
 }
 
 // ---- Painting --------------------------------------------------------------

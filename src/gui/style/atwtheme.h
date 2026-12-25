@@ -106,9 +106,9 @@ void ensureFonts();
 QString fontFamily();
 QString fixedFontFamily();
 // The font has one pixel size for a word: normal text, and twice that for a title. Everything else is told apart by its color.
-inline constexpr int kText = 16, kTitle = 32, kCells = 8;     // kCells: how many of its cells make its size
+inline constexpr int kTextSize = 16, kTitleSize = 32;
 qreal typeSize(qreal wanted);       // the nearest size below at which a cell is whole real pixels, at least two
-QFont font(qreal wanted = kText);
+QFont font(qreal wanted = kTextSize);
 QFont outlines(int pixelSize);
 
 // Application-wide look for atw-config (Fusion + palette + stylesheet).

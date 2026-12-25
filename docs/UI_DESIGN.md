@@ -53,7 +53,7 @@ because saving that writes the whole file from memory and would undo a choice ma
 ## Painting
 
 - Raised surfaces, the slider and the switches are painted, not bitmaps, so they stay sharp at every display scale.
-- The launcher's windows have 16 px for text and 32 for a name or a code that stands alone (`AtwTheme::kText`, `kTitle`). `AtwTheme::typeSize` takes them to a size with whole real pixels: at 125 % the
+- The launcher's windows have 16 px for text and 32 for a name or a code that stands alone (`AtwTheme::kTextSize`, `kTitleSize`). `AtwTheme::typeSize` takes them to a size with whole real pixels: at 125 % the
   letters are those of 100 %, at 150 % one real pixel more for each of theirs. So never write a size into the stylesheet or a painter. Lines are 20 px apart. A row of two lines is 44 px high.
 - LAUNCH, CLOSE and ATW are outlined paths in `res/ui/launch-button` and `res/ui/window`, not letters of the font.
 - Text has grayscale antialiasing. ClearType colors the pixel letters on the translucent window.
