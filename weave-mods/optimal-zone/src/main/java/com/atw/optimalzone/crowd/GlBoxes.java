@@ -32,7 +32,7 @@ final class GlBoxes {
 
     private static ContextCapabilities context;
     private static boolean core, able;
-    private static Program body, outline, shine, flat;
+    private static Program body, outline, shine, flat, early;
     private static int cube, stream, copier;
     private static int world, worldWidth, worldHeight;
     /** Whether the world's depth of this frame is there. */
@@ -51,7 +51,7 @@ final class GlBoxes {
             context = now;
             core = now.OpenGL33;
             able = core || now.OpenGL20 && now.GL_ARB_draw_instanced && now.GL_ARB_instanced_arrays;
-            body = outline = shine = flat = null;
+            body = outline = shine = flat = early = null;
             cube = stream = copier = world = picture = 0;
             atlas = null;
         }
@@ -181,22 +181,7 @@ final class GlBoxes {
         if (!able) return;
         prepare();
         if (Bodies.through && !depth) world();
-        boolean once = StencilSetup.ready();
-        GlStateManager.enableDepth();
-        GlStateManager.depthMask(false);
-        GlStateManager.depthFunc(515);
-        GlStateManager.enableBlend();
-        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
-        GlStateManager.disableCull();
-        GlStateManager.disableAlpha();
-        if (once) {
-            GL11.glEnable(GL11.GL_STENCIL_TEST);
-            GL11.glStencilMask(0xFF);
-            GL11.glClearStencil(0);
-            GL11.glClear(GL11.GL_STENCIL_BUFFER_BIT);
-            GL11.glStencilFunc(GL11.GL_EQUAL, 0, 0xFF);
-            GL11.glStencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_INCR);
-        }
+        once(true);
         try {
             Program shapes = Bodies.walls == Bodies.FULL ? outline : flat;
             use(shapes);
@@ -207,9 +192,65 @@ final class GlBoxes {
                 stream(Bodies.fills, false);
                 stream(Bodies.edges, false);
             }
-        } finally {
+        } finally { once(false); }
+    }
+
+    /** Before the bodies: whatever of a living thing lies behind the world's surface. */
+    static void shapes() {
+        if (!able) return;
+        prepare();
+        once(true);
+        try {
+            use(early);
+            GL20.glUniform1f(early.others, 0);
+            GlStateManager.depthFunc(516);
+            stream(Bodies.fills, false);
+            stream(Bodies.edges, false);
+            if (Bodies.gaps) {
+                // They have no body, so in a gap of the wall the shape stands for it: whoever is behind stays behind.
+                GL20.glUniform1f(early.others, 1);
+                GlStateManager.depthFunc(515);
+                GlStateManager.depthMask(true);
+                stream(Bodies.fills, false);
+                stream(Bodies.edges, false);
+            }
+        } finally { once(false); }
+    }
+
+    /** After the bodies: the invisible, in front of everything. */
+    static void fronts() {
+        if (!able) return;
+        prepare();
+        once(true);
+        try {
+            use(early);
+            GL20.glUniform1f(early.others, 0);
+            GlStateManager.depthFunc(519);
+            stream(Bodies.frontFills, false);
+            stream(Bodies.frontEdges, false);
+        } finally { once(false); }
+    }
+
+    /** Each pixel takes one color only, by the stencil. On, and everything back. */
+    private static void once(boolean begin) {
+        boolean stencil = StencilSetup.ready();
+        if (begin) {
+            GlStateManager.enableDepth();
+            GlStateManager.depthMask(false);
+            GlStateManager.enableBlend();
+            GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+            GlStateManager.disableCull();
+            GlStateManager.disableAlpha();
+            if (!stencil) return;
+            GL11.glEnable(GL11.GL_STENCIL_TEST);
+            GL11.glStencilMask(0xFF);
+            GL11.glClearStencil(0);
+            GL11.glClear(GL11.GL_STENCIL_BUFFER_BIT);
+            GL11.glStencilFunc(GL11.GL_EQUAL, 0, 0xFF);
+            GL11.glStencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_INCR);
+        } else {
             GL20.glUseProgram(0);
-            if (once) {
+            if (stencil) {
                 GL11.glStencilFunc(GL11.GL_ALWAYS, 0, 0xFF);
                 GL11.glStencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_KEEP);
                 GL11.glDisable(GL11.GL_STENCIL_TEST);
@@ -224,6 +265,7 @@ final class GlBoxes {
 
     private static void prepare() {
         if (body != null) return;
+        early = new Program(BoxShader.EARLY_VERTEX, BoxShader.EARLY_FRAGMENT);
         body = new Program(BoxShader.VERTEX, BoxShader.FRAGMENT);
         shine = new Program(BoxShader.SHINE_VERTEX, BoxShader.FRAGMENT);
         outline = new Program(BoxShader.OUTLINE_VERTEX, BoxShader.OUTLINE_FRAGMENT);

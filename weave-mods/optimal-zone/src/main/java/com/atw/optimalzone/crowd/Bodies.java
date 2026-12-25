@@ -52,6 +52,10 @@ public final class Bodies {
     public static boolean skip = true;
     private static final long LOOKED = 100_000_000L, SURE = 400_000_000L;
     private static final double MARGIN = 0.6;
+    /** Without this, shapes behind walls come after the bodies, with a copy of the world's depth. */
+    public static boolean early = RenderOptions.CROWD_EARLY;
+    /** Whether it is so in this frame, and whether somebody is nothing but a shape. */
+    static boolean first, gaps;
     /** Without this, worn heads and shining things are drawn by the game. */
     public static boolean heads = RenderOptions.CROWD_HEADS;
     private static boolean headed = heads;
@@ -118,7 +122,7 @@ public final class Bodies {
 
     private static final IntHashMap<Rig> RIGS = new IntHashMap<>();
     private static final ArrayList<Rig> ALL = new ArrayList<>();
-    static final Boxes bodies = new Boxes(2048), fills = new Boxes(512), edges = new Boxes(512), shines = new Boxes(256);
+    static final Boxes bodies = new Boxes(2048), fills = new Boxes(512), edges = new Boxes(512), frontFills = new Boxes(64), frontEdges = new Boxes(64), shines = new Boxes(256);
     static boolean through;
     private static final ArrayList<Later> LATER = new ArrayList<>();
     private static int laters;
@@ -159,7 +163,10 @@ public final class Bodies {
         edges.clear();
         shines.clear();
         GlThings.things.begin();
-        through = false;
+        frontFills.clear();
+        frontEdges.clear();
+        through = gaps = false;
+        first = early && walls != FULL && !HandOver.asked();
         laters = 0;
         open = true;
     }
@@ -355,7 +362,9 @@ public final class Bodies {
             int hidden = 0, marks = 0;
             if (shown) {
                 OverlayColorResolver.Color color = rig.unseen ? OverlayColorResolver.invisiblePlayer() : OverlayColorResolver.colorFor((EntityPlayer) who), dark = color.darker();
-                if (!rig.unseen) through = true;
+                if (!rig.unseen && !first) through = true;
+                gaps |= !whole;
+                Boxes fills = first && rig.unseen ? frontFills : Bodies.fills, edges = first && rig.unseen ? frontEdges : Bodies.edges;
                 if (!rig.unseen && !flat) { hidden = Boxes.color(color.red, color.green, color.blue, FILL); marks = Boxes.SEEN_THROUGH; }
                 int state = Boxes.state(block, sky, 0, rig.unseen ? Boxes.FRONT : whole ? 0 : Boxes.WHOLE);
                 int fill = Boxes.color(color.red, color.green, color.blue, rig.unseen ? UNSEEN_FILL : !flat ? FILL : walls == FLAT ? SHAPE : 0), edge = flat && walls == EDGE_ONLY ? Boxes.color(color.red, color.green, color.blue, 1) : Boxes.color(dark.red, dark.green, dark.blue, rig.unseen ? UNSEEN_EDGE : EDGE);
@@ -388,6 +397,11 @@ public final class Bodies {
         if (!open) return;
         open = false;
         try {
+            if (first && fills.count() > 0) {
+                Clock.in(Clock.OUTLINES);
+                GlBoxes.shapes();
+                Clock.out(Clock.OUTLINES);
+            }
             if (bodies.count() + fills.count() + GlThings.things.count() > 0) {
                 if (!reported) { reported = true; OptimalZoneMod.log("[ATW Overlay] Players, armor and outlines of a crowd in one buffer"); }
                 Clock.in(Clock.BODY_DRAW);
@@ -403,7 +417,8 @@ public final class Bodies {
             if (laters > 0) { GlStateManager.disableBlend(); GlStateManager.enableCull(); GlStateManager.color(1, 1, 1, 1); }
             Clock.out(Clock.LAYERS);
             Clock.in(Clock.OUTLINES);
-            if (fills.count() > 0) GlBoxes.outlines();
+            if (first) { if (frontFills.count() > 0) GlBoxes.fronts(); }
+            else if (fills.count() > 0) GlBoxes.outlines();
             Clock.out(Clock.OUTLINES);
             // What comes after somebody in the game, names and the events of other mods, has to find them drawn.
             for (int i = 0; i < laters; i++) after(LATER.get(i));

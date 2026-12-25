@@ -24,6 +24,8 @@ public final class RenderOptions {
     public static final boolean CROWD_BODIES = CROWD && enabled("ATW_CROWD_BODIES", true);
     /** Heads on stands and things that shine. */
     public static final boolean CROWD_HEADS = CROWD_BODIES && enabled("ATW_CROWD_HEADS", true);
+    /** Shapes behind walls before the bodies: no copy of the world's depth. */
+    public static final boolean CROWD_EARLY = CROWD_BODIES && enabled("ATW_CROWD_EARLY", true);
     public static final boolean CROWD_OUTLINES = CROWD_BODIES && enabled("ATW_CROWD_OUTLINES", true);
     public static final boolean FAST_TERRAIN = enabled("ATW_FAST_TERRAIN", false);
 

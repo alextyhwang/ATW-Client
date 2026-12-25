@@ -77,7 +77,9 @@ shining things), `ATW_CROWD_CALM` (rare asking); `0` before the start, or `Bodie
   and the color of an outline in the record. Skins and armor lie in one texture (`Atlas`).
 - **Things in hands and blocks on the heads of stands** are caught with the arm or head at zero (`Things`): equal ones are one model and one draw. What shines is drawn twice more over itself, if the game shines as our shader does.
 - **Worn heads** (`skull`) are boxes like all others, with a matrix of their own from the wearer's head. Their skin can come late, so whoever wears one is written down every second.
-- **Outlines** are the same boxes again, first at their size, then larger, each pixel taking one color only. A copy of the world's depth from before the crowd says what blocks hide.
+- **Outlines** are the same boxes again, first at their size, then larger, each pixel taking one color only. Shapes and edges behind walls come
+  before the bodies, on the bare world with the depth test turned round: they show behind its surface, and whoever stands before it covers them later. The invisible come after the bodies, over everything. Whole players behind walls, or
+  `Bodies.early` off (`ATW_CROWD_EARLY=0`), take a copy of the world's depth instead, which costs the chip more than all bodies.
 - **Behind walls** (`OverlayConfig.behindWalls`, the setting of that name): a flat shape in the team's color (1, as it comes), only its edge (2), or the whole player as before (0). The shape lies on the wall's own surface, so each pixel decides:
   whole where in view, flat behind blocks, and nothing over somebody who stands before the wall. Whoever is wholly hidden (`Sight`: rays through full blocks, asked again when somebody moved) is only the shape, without armor, things and
   layers; where a gap was missed, the shape shows in it. With whole players, outlines behind other players always show; the old way did that only for whoever happened to be drawn later.
