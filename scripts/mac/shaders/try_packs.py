@@ -326,10 +326,12 @@ class Run:
         def raised(steps):
             return re.sub(r"(setblock|fill|text_display|minecraft:text_display) (\S+) ([\d.]+) (\S+)( \S+ [\d]+ \S+)?", lambda m: f"{m[1]} {m[2]} {float(m[3]) + higher:g} {m[4]}" + (" {} {} {}".format(m[5].split()[0], int(m[5].split()[1]) + higher, m[5].split()[2]) if m[5] and m[1] == "fill" else m[5] or ""), steps)
         if higher:
-            self.do(raised("server fill 150 63 200 186 63 246 minecraft:sandstone; server fill 163 62 235 176 63 244 minecraft:water; wait 10") + f"; server tp @a {land}; arrive {land}; look 0 5; settle 8; fake Near 1.2 0 2.4; fake Rival 3 0 9; wait 10", 40)
+            self.do(raised("server fill 150 63 200 186 63 246 minecraft:sandstone; server fill 163 62 235 176 63 244 minecraft:water; wait 10") + f"; server tp @a {land}; arrive {land}; look 0 5; settle 8; fake Closer 1.2 0 2.4; fake Farther 3 0 9; wait 10", 40)
         self.do(raised("""server setblock 167 64 219 minecraft:oak_sign[rotation=8]{front_text:{messages:["One sign","with small","words on it","64 blocks"]}}; server setblock 170 64 220 minecraft:glass; server fill 171 64 221 173 66 221 minecraft:stone;"""
                 """server summon minecraft:text_display 169.6 66.5 221 {text:"Floating words",billboard:"center"}; server summon minecraft:text_display 172 65.4 223 {text:"Behind the wall, never seen",billboard:"center"}; server summon minecraft:text_display 167.3 64.35 216.0 {text:"Behind the hand",billboard:"center"}; server summon minecraft:text_display 167.5 63.2 238 {text:"Behind and in water",billboard:"center"}"""), 20)
         self.do((f"size {self.about['size']}; wait 20; " if "size" in self.about else "") + f"window", 30)
+        # Without a pack first: what is missing there is no fault of the words.
+        self.do("look 0 8; wait 30; snap try-words-nopack; wait 8", 20)
         many = len(self.about.get("only", [1]))
         for name in self.about.get("only", ["reimagined-medium"]):
             look, word = name.rsplit("-", 1)
