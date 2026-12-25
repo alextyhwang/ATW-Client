@@ -432,7 +432,7 @@ LaunchShow::Origin LaunchShow::iconAtPointer() {
 
 LaunchShow::LaunchShow(const QRect& wanted, const Origin& start, const QString& gameVersion, QWidget* parent)
     : QWidget(parent), origin(start), gameVersion(gameVersion),
-      seconds(secondsFile(gameVersion)) {
+      seconds(secondsFile(gameVersion)), guess(FilmPlan::guess(gameVersion)) {
 #ifdef Q_OS_LINUX
     layered = QGuiApplication::platformName().startsWith(QLatin1String("wayland"));
     // Under X11 no window manager may put it in a tile or under a panel.
@@ -478,9 +478,6 @@ LaunchShow::LaunchShow(const QRect& wanted, const Origin& start, const QString& 
     if (!has(seconds))
         usual = longStart ? 150 : gameVersion == QLatin1String(GameVersions::kClassic) ? 12 : 20;
 
-    whole = std::max(usual + 1.5, number("whole-" + gameVersion.toLatin1()));
-    if (!has("whole-" + gameVersion.toLatin1()))
-        whole = usual * 1.35;
     joinUsual = has("joined-" + gameVersion.toLatin1()) ? clamp(number("joined-" + gameVersion.toLatin1()), .5, 15) : joinUsual;
     joinedLast = gameVersion == QLatin1String(GameVersions::kClassic) && AccentSetting::joinsHypixel();
     if (!calm && !layered)
@@ -815,6 +812,7 @@ void LaunchShow::step() {
             if (arrived) {      // for the next start's guess; nobody waits for it now
                 desk->write(seconds, QByteArray::number(startSeconds, 'f', 1));
                 desk->write("whole-" + gameVersion.toLatin1(), QByteArray::number(wholeSeconds, 'f', 1));
+                desk->write("start-" + gameVersion.toLatin1(), guess.save(wholeSeconds));
                 if (joining)
                     desk->write("joined-" + gameVersion.toLatin1(), QByteArray::number(joinSeconds, 'f', 1));
             }
@@ -937,17 +935,13 @@ void LaunchShow::step() {
 
 // ---- The flight ----
 
-// How many seconds the game still needs, from how long it took last time and what it tells now.
+// How many seconds the game still needs.
 double LaunchShow::remaining(double t) const {
-    const double after = std::max(1., whole - usual);       // its own loading, once it tells how far it is
-    const double more = joins ? joinUsual : 0;
     if (ready)
         return 0;
     if (joining)
         return std::max(.4, joinUsual - joinTime.elapsed() / 1000.);
-    if (!taken)
-        return std::max(after, whole - t / 1000) + more;
-    return std::max(.4, after * (1 - told) / std::max(.05, 1 - takenAt)) + more;
+    return guess.left(t / 1000) + (joins ? joinUsual : 0);
 }
 
 void LaunchShow::fly(double t) {
@@ -965,9 +959,9 @@ void LaunchShow::fly(double t) {
     }
     if (!flying)
         return;
-    if (!lastGuess.isValid() || lastGuess.elapsed() > 200) {
+    if (!lastGuess.isValid() || lastGuess.elapsed() > 100) {
         lastGuess.start();
-        film.expect(remaining(t), taken);
+        film.expect(remaining(t));
     }
     film.finale(joins);     // at the lobby's spawn, not at the menu's picture
     if (ready)
@@ -1152,6 +1146,14 @@ void LaunchShow::watch() {
         return leave();
     if (!gameWindow)    // read again: a failed start is repeated once
         gamePid = signs.pid;
+    // What is on the way, for the guess of when the menu comes.
+    const double at = clock.elapsed() / 1000.;
+    if (gamePid)
+        guess.reached("java", at);
+    if (!signs.doing.isEmpty())
+        guess.reached("java " + signs.doing.toUtf8(), at);
+    if (gameWindow)
+        guess.reached("window", at);
 #ifdef Q_OS_WIN
     if (gameWindow && !IsWindow(HWND(gameWindow)))
         gameWindow = 0;
@@ -1240,6 +1242,12 @@ void LaunchShow::watch() {
             if (first && joins)
                 aim();
             const QString words = QString::fromUtf8(line.mid(line.indexOf(' ') + 1)).trimmed();
+            guess.reached("game", at);
+            if (!words.isEmpty())
+                guess.reached("game " + words.toUtf8(), at);
+            for (const int part : {25, 50, 75, 90})
+                if (done * 100 >= part)
+                    guess.reached("game " + QByteArray::number(part), at);
             if (!words.isEmpty() && !joining)
                 say(words);
         }

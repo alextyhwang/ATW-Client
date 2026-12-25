@@ -2,7 +2,7 @@
 // The flight behind the loading bar: a film of rooms that lead into each other, and an ending that comes to rest on the
 // main menu's picture. Between two rooms the camera sees only a gap that looks the same every time, so from
 // any gap the film can go on to the next room or to the ending. It never repeats before all rooms were
-// seen. The last stretch waits for the game: once the menu is there, the camera always flies it, and the menu comes with it.
+// seen. It flies between .6 and 1.5 times the film's own speed, by a guess of when the menu will be there (startguess.h).
 //
 // The graphics card decodes and draws it (Windows: Direct3D 11; Mac: VideoToolbox and Metal); the pictures never pass through the
 // processor. Where that is not possible open() or failed() says so, and the launcher shows its picture in squares as before.
@@ -22,6 +22,8 @@
 
 #include <memory>
 
+#include "launch/startguess.h"
+
 // Where the rooms of a film begin, in seconds of the film.
 struct FilmPlan {
     double start = 0;           // the picture the launcher shows before; the one of starts that leaves as much film as the game will need
@@ -34,6 +36,8 @@ struct FilmPlan {
     bool valid() const { return !rooms.isEmpty() && ending > rooms.last() && end > ending; }
     // Of this version of the game, or an empty one. It begins where the last start of the version says.
     static FilmPlan of(const QString& gameVersion);
+    // What the last starts of this version say.
+    static StartGuess guess(const QString& gameVersion);
     // As if the game needed so many seconds. joins: to the second ending, which only follows a room.
     void begin(double seconds, bool joins);
     // The files there are, the best for a window of this height first: the smallest size that fills it, then lower ones.
@@ -49,11 +53,10 @@ class FilmPace {
 public:
     explicit FilmPace(const FilmPlan& plan);
 
-    // The game needs about this many seconds more. sure: it said so itself; before that the camera goes no further than the last
-    // start's time says, and never to the end, however long the start takes this time.
-    void expect(double seconds, bool sure) { left = seconds; known = sure; }
-    // The game is ready: fly the rest in one curve, at most this many times as fast as the film.
-    void hurry(double fastest);
+    // The game needs about this many seconds more.
+    void expect(double seconds) { left = seconds; }
+    // The game is ready: fly the rest.
+    void hurry() { hurried = true; }
     // Which ending to fly to, if the film has two. In an ending it is too late to change.
     void finale(bool spawn);
     bool atSpawn() const { return goal > plan.ending; }
@@ -62,6 +65,8 @@ public:
 
     double at() const { return place; }             // seconds in the film
     double speed() const { return rate; }
+    // How many of the film's pictures it needs for 60 new ones a second: 0 for 60 a second of film, 1 for 120, 2 for all 240.
+    int detail() const;
     // Where it would go on if it does not simply go on at the next gap: the ending, or after the last room the first one.
     double other() const { return room + 1 < plan.rooms.size() || (atSpawn() && !more) ? goal : plan.rooms.first(); }
     bool inEnding() const { return room < 0; }
@@ -79,15 +84,14 @@ private:
     double roomEnd() const;
     double rest(int more) const;    // seconds of film to the end with so many rooms after this one
     double goal, goalEnd;           // the ending it flies to
-    int more = 1;                   // rooms after this one, as far as is known now
+    int more = 0;                   // rooms after this one, as far as is known now
 
     FilmPlan plan;
     double place, rate = 1, left = 20;      // it is seen moving, so it does not begin at a standstill
     int room = 0;                   // -1 in the ending
     int jumped = 0;
-    bool hurried = false, known = false;
-    double flown = 0, length = 0, whole = 0, first = 0;     // the last stretch: seconds since it began and altogether, how much film, and the speed at its begin
-    double fastest = 1;
+    bool hurried = false;
+    double wanted = 1;              // the speed it is changing to
 };
 
 class FilmPlayer;
@@ -108,7 +112,7 @@ public:
     // What lies on it, such as the title or the bar: up to kLayers premultiplied pictures at these places in the window.
     static constexpr int kLayers = 3;
     void overlay(int layer, const QImage& image, const QPoint& at);
-    void expect(double seconds, bool sure);
+    void expect(double seconds);
     void hurry();
     // The ending at the server's spawn instead of the menu's picture.
     void finale(bool atSpawn);

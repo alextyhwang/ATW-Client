@@ -1,13 +1,16 @@
-"""pack.py IN.hevc OUT.film [CHECK]: a film for the launcher.
+"""pack.py OUT.film CHECK IN.hevc[@FIRST[:STEP]] ...: a film for the launcher.
 
 Windows often has no decoder for H.265, but nearly every graphics card since 2015 does, and it wants to be told about each picture in a fixed
 form (DXVA_PicParams_HEVC in Microsoft's "DirectX Video Acceleration Specification for High Efficiency Video Coding"). This reads the stream
 once, here, so that the launcher only hands things on. CHECK is the picture (counted as shown) whose fingerprint the launcher compares: a card
 or driver that gets it wrong is noticed before anyone sees it.
 
-File, little endian: "ATWFILM1", u16 width, height, pictures a second, slots; u32 pictures, check; 16 bytes MD5 of every eighth row of the check
+The film counts in 240ths of a second. FIRST is the number of the part's first picture and STEP how far apart they are: 4 (the default) for a room with 60 pictures a second,
+1 for an ending with 240. Such an ending is in three layers (x265: temporal-layers=3), so the launcher can leave out those it does not need. CHECK counts in the same way and is in the first part.
+
+File, little endian: "ATWFILM2", u16 width, height, pictures a second, slots; u32 pictures, check; 16 bytes MD5 of every eighth row of the check
 picture's brightness; u32 size of the table; the table as qUncompress wants it; then the pictures. The table has, in decoding order: u32 place,
-u32 size, u32 number as shown, the picture parameters.
+u32 size, u32 number as shown with the layer in its two highest bits, the picture parameters.
 
 Made for what x265 writes here: one slice a picture, closed groups, no tiles, long term references, scaling lists or PCM. Anything else stops it.
 """
@@ -136,7 +139,25 @@ def flags(*parts):
     return v
 
 
-def pack(source, target, check=None):
+def pack(parts, target, check):
+    data, table, slots, shown, about = bytearray(), bytearray(), 0, set(), set()
+    for source, first, step in parts:
+        slots = max(slots, part(source, first, step, data, table, shown, about))
+    need(len({each[:2] for each in about}) == 1, 'the parts have different sizes')
+    need(check in shown, 'there is no such check picture')
+    source, first, step = parts[0]
+    w, h = next(iter(about))[:2]
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', source, '-vf', f'select=eq(n\\,{(check - first) // step})', '-frames:v', '1', '-pix_fmt', 'yuv420p', '-f', 'rawvideo', '-'],
+                         capture_output=True, check=True).stdout
+    need(len(raw) == w * h * 3 // 2, 'the check picture cannot be read')
+    print_of = hashlib.md5(b''.join(raw[y * w:(y + 1) * w] for y in range(0, h, 8))).digest()
+    packed = struct.pack('>I', len(table)) + zlib.compress(bytes(table), 9)
+    with open(target, 'wb') as f:
+        f.write(b'ATWFILM2' + struct.pack('<4H2I', w, h, 240, slots, len(shown), check) + print_of + struct.pack('<I', len(packed)) + packed + data)
+    print(f'{target}: {w} x {h}, {len(shown)} pictures, {slots} slots, table {len(packed) / 1e3:.0f} KB, {(len(packed) + len(data)) / 1e6:.1f} MB')
+
+
+def part(source, first, step, data, table, all_shown, about):
     stream = open(source, 'rb').read()
     # What lies between two starts (00 00 01); a zero before a start belongs to the start.
     starts, at = [], stream.find(b'\0\0\1')
@@ -144,12 +165,12 @@ def pack(source, target, check=None):
         starts.append(at + 3)
         at = stream.find(b'\0\0\1', at + 3)
     sps = pps = None
-    data, table = bytearray(), bytearray()
+    layers = {}
     known, slots, shown, group, last, count = {}, 0, set(), 0, 0, 0
     groups_end = 0
     for i, at in enumerate(starts):
-        nal = stream[at:starts[i + 1] - 3 if i + 1 < len(starts) else len(stream)].rstrip(b'\0')
-        kind = nal[0] >> 1 & 63
+        nal = bytearray(stream[at:starts[i + 1] - 3 if i + 1 < len(starts) else len(stream)].rstrip(b'\0'))
+        kind, layer = nal[0] >> 1 & 63, (nal[1] & 7) - 1
         if kind == 33:
             sps = read_sps(Bits(nal[2:]))
         elif kind == 34:
@@ -171,7 +192,7 @@ def pack(source, target, check=None):
         if idr:
             group = groups_end
             poc = last = 0
-            known = {}
+            known, layers = {}, {}
         else:
             size = sps['poc'] + 4
             low, top = b.u(size), 1 << size
@@ -203,7 +224,13 @@ def pack(source, target, check=None):
                 lists[side].append(n)
         fill = lambda x, n, v=255: (list(x) + [v] * n)[:n]
         need(len(refs) <= 15 and max(map(len, lists)) <= 8, 'too many references')
-        table += struct.pack('<III', len(data), len(nal) + 3, group + poc) + PARAMS.pack(
+        number = first + (group + poc) * step
+        need(layer < 3 and all(layers[r] <= layer for r, used, _ in refs if used), f'picture {number} leans on a higher layer')
+        # Both decoders are told of a stream without layers.
+        if kind in (2, 3):
+            nal[0] = (kind - 2) << 1
+        nal[1] = 1
+        table += struct.pack('<III', len(data), len(nal) + 3, number | layer << 30) + PARAMS.pack(
             sps['w'] >> sps['mincb'] + 3, sps['h'] >> sps['mincb'] + 3,
             flags((sps['chroma'], 2), (0, 1), (0, 3), (0, 3), (sps['poc'], 4)),
             slot, sps['buffering'], sps['mincb'], sps['diffcb'], sps['mintb'], sps['difftb'], sps['inter'], sps['intra'], len(sps['sets']), 0,
@@ -217,23 +244,24 @@ def pack(source, target, check=None):
             *fill([known[r] for r, _, _ in refs], 15), 0, *fill([r for r, _, _ in refs], 15, 0),
             *fill(lists[0], 8), *fill(lists[1], 8), *[255] * 8, 0, 0, count + 1)
         data += b'\0\0\1' + nal
-        need(group + poc not in shown, 'two pictures at one time')
+        need(group + poc not in shown and number not in all_shown, 'two pictures at one time')
+        all_shown.add(number)
         shown.add(group + poc)
         groups_end = max(groups_end, group + poc + 1)
         known[poc] = slot
+        layers[poc] = layer
         count += 1
     need(shown == set(range(count)), 'pictures missing')
-    w, h = sps['w'], sps['h']
-    check = count // 2 if check is None else check
-    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', source, '-vf', f'select=eq(n\\,{check})', '-frames:v', '1', '-pix_fmt', 'yuv420p', '-f', 'rawvideo', '-'],
-                         capture_output=True, check=True).stdout
-    need(len(raw) == w * h * 3 // 2, 'the check picture cannot be read')
-    print_of = hashlib.md5(b''.join(raw[y * w:(y + 1) * w] for y in range(0, h, 8))).digest()
-    packed = struct.pack('>I', len(table)) + zlib.compress(bytes(table), 9)
-    with open(target, 'wb') as f:
-        f.write(b'ATWFILM1' + struct.pack('<4H2I', w, h, 60, slots, count, check) + print_of + struct.pack('<I', len(packed)) + packed + data)
-    print(f'{target}: {w} x {h}, {count} pictures, {slots} slots, table {len(packed) / 1e3:.0f} KB, {(len(packed) + len(data)) / 1e6:.1f} MB')
+    # The rest may be another one in each part: both systems are told of it with the part's first picture.
+    need(not sps['sets'], 'lists of references that belong to the stream')
+    about.add((sps['w'], sps['h'], source))
+    return slots
 
 
 if __name__ == '__main__':
-    pack(sys.argv[1], sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else None)
+    given = []
+    for each in sys.argv[3:]:
+        name, _, where = each.partition('@')
+        begins, _, apart = where.partition(':')
+        given.append((name, int(begins or 0), int(apart or 4)))
+    pack(given, sys.argv[1], int(sys.argv[2]))

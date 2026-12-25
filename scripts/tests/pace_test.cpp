@@ -1,7 +1,7 @@
-// The pace of the flight (launch/film.h) without a film: starts as short and as long as there are, right and wrong guesses. The camera always comes to rest on the
-// menu's picture, soon after the menu is ready, never backwards, never still, and never with a jump in its speed.
-// And which picture a real package begins with, from the files the last start left.
-//   pace_test [trace]
+// The pace of the flight (launch/film.h) and the guess of when the menu comes (launch/startguess.h), without a film: starts as short and as long as there are, guessed right
+// and wrong. The camera flies between .6 and 1.5 times the film's own speed, changes it gently, brings 60 new pictures every second and comes to rest on the menu's
+// picture within about two seconds of the menu. And which picture a real package begins with, from the files the last start left.
+//   pace_test [table]
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -11,7 +11,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
+#include "buildconfig.h"
 #include "core/look/scenes.h"
 #include "launch/film.h"
 #include "util/fs.h"
@@ -20,50 +22,88 @@ static int failures = 0;
 #define CHECK(condition) \
     do { if (!(condition)) { ++failures; QTextStream(stdout) << "FAIL line " << __LINE__ << ": " #condition << Qt::endl; } } while (0)
 
-struct Case { double guess, real, told; };      // how long the last start took, this one, and when the game began to tell
+struct Flight { double begins = 0, slowest = 9, fastest = 0, fewest = 60, wait = 0, turn = 0; bool arrived = false, tooFar = false; };
 
-static void fly(const FilmPlan& films, const Case& each, double card, bool trace) {
+// steps: when each step of this start comes; the last start had the same ones in their usual places.
+static Flight fly(const FilmPlan& films, StartGuess guess, const std::vector<QPair<QByteArray, double>>& steps, double real) {
+    Flight f;
     FilmPlan plan = films;
-    plan.begin(each.guess, false);
+    plan.begin(guess.whole(), false);
+    f.begins = plan.start;
     FilmPace pace(plan);
-    const double dt = 1 / 60., from = .92;
-    const double after = std::max(1., (each.guess) * .3);
-    double t = from, fastest = 0, slowest = 9, kink = 0, before = pace.at(), rate = 1, ready = 0, rest = 0;
-    int jumps = 0;
-    bool tooFar = false;
-    while (t < 200 && !pace.arrived()) {
-        if (t < each.real) {
-            const bool sure = t > each.told;
-            pace.expect(sure ? std::max(.4, each.real - t) : std::max(after, each.guess - t), sure);
-        } else {
-            if (!ready) {
-                ready = t;
-                rest = plan.end - pace.at();
-            }
-            pace.hurry(std::min(10., card * .75));
-        }
+    const double dt = 1 / 60.;
+    double t = .6, before = pace.at(), rate = pace.speed();
+    int jumps = 0, frame = 0;
+    std::vector<double> fresh;
+    while (t < 300 && !pace.arrived()) {
+        for (const auto& step : steps)
+            if (step.second <= t)
+                guess.reached(step.first, step.second);
+        if (t >= real)
+            pace.hurry();
+        else if (frame++ % 6 == 0)
+            pace.expect(guess.left(t));
+        const bool room = !pace.inEnding();
         pace.step(dt);
-        tooFar |= pace.tooFar();
-        if (pace.jumps() == jumps && !pace.arrived()) {      // the last step is only as long as the rest
+        f.tooFar |= pace.tooFar();
+        if (pace.jumps() == jumps && !pace.arrived()) {     // the last step is only as long as the rest
             const double now = (pace.at() - before) / dt;
-            kink = std::max(kink, std::abs(now - rate));
+            f.turn = std::max(f.turn, std::abs(now - rate) / dt);
             rate = now;
-            slowest = std::min(slowest, now);
-            fastest = std::max(fastest, now);
+            f.slowest = std::min(f.slowest, now);
+            f.fastest = std::max(f.fastest, now);
+            fresh.push_back(std::min(60., now * 60 * (room ? 1 : now >= 1 ? 1 : now >= .5 ? 2 : 4)));
         }
         jumps = pace.jumps();
         before = pace.at();
         t += dt;
     }
-    if (trace)
-        QTextStream(stdout) << QStringLiteral("%1: last %2 s, now %3 s: from %4, %5 s of film left when the menu is there, arrived %6 s later, speed %7 to %8, largest step %9").arg(plan.name).arg(each.guess).arg(each.real)
-            .arg(plan.start).arg(rest, 0, 'f', 1).arg(t - ready, 0, 'f', 2).arg(slowest, 0, 'f', 3).arg(fastest, 0, 'f', 1).arg(kink, 0, 'f', 2) << Qt::endl;
-    CHECK(pace.arrived() && ready > 0 && !tooFar);
-    CHECK(t - ready > .5 && t - ready < 3.3);   // it is always seen, and nobody waits long
-    CHECK(slowest > .001 && rest > 1);
-    CHECK(kink < 1.2);
-    // On its last moments the menu's own picture comes over the film's.
-    CHECK(pace.settled() > .9);
+    for (size_t i = 0; i + 60 <= fresh.size(); i += 6) {
+        double sum = 0;
+        for (size_t k = i; k < i + 60; ++k)
+            sum += fresh[k] / 60;
+        f.fewest = std::min(f.fewest, sum);
+    }
+    f.wait = t - real;
+    f.arrived = pace.arrived() && pace.settled() > .9;
+    return f;
+}
+
+static const std::vector<QPair<QByteArray, double>> kSteps = {{"java", .12}, {"java Loading", .22}, {"java Setting up", .36}, {"window", .5}, {"game", .7}, {"game 25", .78}, {"game 50", .86}, {"game 75", .93}, {"game 90", .97}};
+
+// As a real start of 1.8.9 told them, on a computer whose menu was there after 7.43 s.
+static const std::vector<QPair<QByteArray, double>> kTold = {{"java", .08}, {"java Loading mods", .38}, {"java Setting up the game", 2.02}, {"window", 3.39}, {"game", 5.21}, {"game Loading Minecraft", 5.21}, {"game 25", 5.21}, {"game 50", 5.21},
+    {"game Loading font textures", 6.3}, {"game Loading cosmetics", 6.66}, {"game Loading metadata", 6.69}, {"game 75", 6.69}, {"game Almost there", 6.78}, {"game 90", 6.78}};
+
+// And one of 26.4.1, after 8.18 s.
+static const std::vector<QPair<QByteArray, double>> kToldNewer = {{"java", .08}, {"java Loading mods", .32}, {"java Setting up the game", 4.4}, {"game", 5.68}, {"game 25", 5.68}, {"game 50", 5.68}, {"game Loading textures", 5.87},
+    {"game 75", 6.}, {"game 90", 6.32}, {"game Almost there", 6.51}, {"window", 7.5}};
+
+static StartGuess after(double whole) {
+    StartGuess first({}, "v1", whole);
+    for (const auto& step : kSteps)
+        first.reached(step.first, step.second * whole);
+    return StartGuess(first.save(whole), "v1", 99);
+}
+
+static void table(const FilmPlan& plan, bool show) {
+    QTextStream out(stdout);
+    if (show)
+        out << plan.name << "\n  menu after | guess | begins at | slowest | fastest | fewest new pictures a second | wait at the menu" << Qt::endl;
+    for (const double real : {8., 10., 12., 15., 20., 38.})
+        for (const double off : {1., .7, 1.3}) {
+            // Everything of this start is slower or faster than the last one.
+            std::vector<QPair<QByteArray, double>> steps;
+            for (const auto& step : kSteps)
+                steps.push_back({step.first, step.second * real});
+            const Flight f = fly(plan, after(real * off), steps, real);
+            if (show)
+                out << QStringLiteral("  %1 s | %2 s | %3 | %4 | %5 | %6 | %7 s").arg(real).arg(real * off, 0, 'f', 1).arg(f.begins).arg(f.slowest, 0, 'f', 2).arg(f.fastest, 0, 'f', 2).arg(f.fewest, 0, 'f', 0).arg(f.wait, 0, 'f', 1) << Qt::endl;
+            CHECK(f.arrived && !f.tooFar);
+            CHECK(f.slowest > .55 && f.fastest < 1.55 && f.turn < 1.7);
+            CHECK(f.fewest > 58);
+            CHECK(f.wait > .5 && f.wait < 2.3);
+        }
 }
 
 static void put(const QString& name, const QByteArray& text) {
@@ -77,7 +117,7 @@ static void package() {
     for (const char* name : {"branding/scenes/1.8.9.jpg", "branding/film/1.8.9.jpg", "branding/film/1.8.9-28.jpg", "branding/film/1.8.9-32.jpg", "branding/film/1.8.9-1440.film"})
         put(QLatin1String(name), "x");
     // No picture for 35: then it is no place to begin.
-    put(QStringLiteral("branding/film/1.8.9.json"), R"({"starts": [7, 28, 32, 35], "start": 7, "rooms": [0, 14.0], "ending": 28.0, "end": 42.983, "spawn": 43.0, "spawnEnd": 59.983})");
+    put(QStringLiteral("branding/film/1.8.9.json"), R"({"starts": [7, 28, 32, 35], "start": 7, "rooms": [0, 14.0], "ending": 28.0, "end": 39.77, "spawn": 43.0, "spawnEnd": 59.983})");
     const QString last = QStringLiteral("data/tmp/launch-show/whole-1.8.9"), theme = QStringLiteral("config/theme.json");
     const auto begins = [](double at, const char* picture) {
         const FilmPlan plan = FilmPlan::of(QStringLiteral("1.8.9"));
@@ -93,8 +133,10 @@ static void package() {
     begins(32, "/1.8.9-32.jpg");
     put(last, "12.5");
     begins(28, "/1.8.9-28.jpg");
-    put(last, "30");
+    // The file with the steps counts before that one.
+    put(QStringLiteral("data/tmp/launch-show/start-1.8.9"), "build " + BuildConfig::VERSION_TAG.toUtf8() + "\nwhole 30 31\nsteps 30\nstep 3 java\n");
     begins(7, "/1.8.9.jpg");
+    QFile::remove(FS::combinePaths(FS::getPackageRoot(), QStringLiteral("data/tmp/launch-show"), QStringLiteral("start-1.8.9")));
     // Straight into Hypixel: that ending only follows a room.
     put(last, "8.1");
     put(theme, "{\"joinHypixel\": true}");
@@ -117,41 +159,65 @@ int main(int argc, char* argv[]) {
         return process.waitForFinished(60000) && process.exitStatus() == QProcess::NormalExit ? process.exitCode() : 3;
     }
     package();
-    const bool trace = argc > 1 && !qstrcmp(argv[1], "trace");
+    const bool show = argc > 1 && !qstrcmp(argv[1], "table");
     FilmPlan lobby, cave;
     lobby.name = QStringLiteral("1.8.9");
-    lobby.starts = {7, 28, 32, 35};
+    lobby.starts = {7, 25, 28, 29.5, 31, 33};
     lobby.start = 7;
     lobby.rooms = {0, 14};
     lobby.ending = 28;
-    lobby.end = 42.983;
+    lobby.end = 39.77;
     lobby.spawn = 43;
     lobby.spawnEnd = 59.983;
     cave.name = QStringLiteral("26.4");
-    cave.starts = {4.2, 21, 24};
+    cave.starts = {4.2, 18.5, 21, 23, 24.3};
     cave.start = 4.2;
     cave.rooms = {0, 11.4167};
     cave.ending = 22.8333;
-    cave.end = 31.816;
-    for (const FilmPlan& plan : {lobby, cave}) {
-        for (const double real : {4., 6., 8.1, 10., 15., 22., 30., 60.})
-            for (const double off : {.8, 1., 1.3})
-                fly(plan, {real / off, real, real * .7}, 12, trace && off == 1);
-        // A first start, and one that is far from the last.
-        fly(plan, {plan.spawn ? 16. : 27., 8, 6}, 12, trace);
-        fly(plan, {8, 40, 30}, 12, trace);
-        fly(plan, {40, 9, 7}, 12, trace);
+    cave.end = 31.03;
+    table(lobby, show);
+    table(cave, show);
+    // Worse than that: every step comes as the last time, and then the menu does not, or is there far too soon. Then it glides almost to a stand, or the menu waits longer.
+    for (const FilmPlan& plan : {lobby, cave})
+        for (const auto& [guess, real] : std::initializer_list<std::pair<double, double>>{{8, 38}, {12, 20}, {15, 11}, {20, 14}}) {
+            std::vector<QPair<QByteArray, double>> steps;
+            for (const auto& step : kSteps)
+                steps.push_back({step.first, std::min(step.second * guess, real)});
+            const Flight f = fly(plan, after(guess), steps, real);
+            if (show)
+                QTextStream(stdout) << QStringLiteral("  %1, all steps as before but the menu after %2 instead of %3 s: speed %4 to %5, wait %6 s").arg(plan.name).arg(real).arg(guess).arg(f.slowest, 0, 'f', 2).arg(f.fastest, 0, 'f', 2).arg(f.wait, 0, 'f', 1) << Qt::endl;
+            CHECK(f.arrived && !f.tooFar && f.wait < 7 && f.fastest < 1.55);
+        }
+    // The very first start: nothing is remembered.
+    for (const bool classic : {true, false}) for (const double real : {8., 10., 14., 25.}) {
+        std::vector<QPair<QByteArray, double>> steps;
+        for (const auto& step : classic ? kTold : kToldNewer)
+            steps.push_back({step.first, step.second * real / (classic ? 7.43 : 8.18)});
+        const Flight f = fly(classic ? lobby : cave, StartGuess({}, "v1", 12, classic), steps, real);
+        if (show)
+            QTextStream(stdout) << QStringLiteral("  a very first start of %1 s%7: from %2, speed %3 to %4, %5 new pictures, wait %6 s").arg(real).arg(f.begins).arg(f.slowest, 0, 'f', 2).arg(f.fastest, 0, 'f', 2).arg(f.fewest, 0, 'f', 0).arg(f.wait, 0, 'f', 1).arg(classic ? QString() : QStringLiteral(" of a newer version")) << Qt::endl;
+        CHECK(f.arrived && !f.tooFar && f.fastest < 1.55 && f.wait < 4 && f.fewest > 50);
     }
     FilmPlan plan = lobby;
     plan.begin(8.1, true);      // the way to the spawn begins in a room
     CHECK(plan.start < plan.ending);
     plan.begin(8.1, false);
     CHECK(plan.start >= plan.ending);
-    // A slow card says that it cannot, instead of letting the player wait.
+    // One slow start among the others does not make the next one slow, and the first one of a new build is remembered apart.
+    QByteArray notes;
+    for (const double whole : {8., 8.4, 31., 7.9})
+        notes = StartGuess(notes, "v1", 16).save(whole);
+    CHECK(StartGuess(notes, "v1", 16).whole() < 9);
+    notes = StartGuess(notes, "v2", 16).save(19);
+    CHECK(StartGuess(notes, "v2", 16).whole() < 9);
+    CHECK(StartGuess(notes, "v3", 16).whole() == 19);
+    CHECK(StartGuess("rubbish\n\n x\nwhole a b", "v1", 16).whole() == 16);
+    // A film with 60 pictures a second everywhere but in its endings is never asked for more in a room.
     FilmPace slow(lobby);
-    slow.step(.1);
-    slow.hurry(1.5);
-    CHECK(slow.tooFar());
+    slow.expect(200);
+    for (int i = 0; i < 300; ++i)
+        slow.step(1 / 60.);
+    CHECK(slow.speed() > .95 && slow.detail() == 0);
     QTextStream(stdout) << failures << " failed" << Qt::endl;
     return failures;
 }

@@ -24,6 +24,7 @@
 #include <memory>
 
 #include "launch/film.h"
+#include "launch/startguess.h"
 
 class Config;
 
@@ -202,7 +203,8 @@ private:
     QElapsedTimer sinceNote;
     const char* stoodIn = "";
     double stood = 0, stoodAt = 0;
-    double whole = 0, takenAt = 0;      // until the menu, last time; and the game's number when it began to tell one
+    double takenAt = 0;                 // the game's number when it began to tell one
+    StartGuess guess;                   // when the menu will be there
     // The player's wish, whether it can still be changed, and how long the way from the menu into the world takes: last time, and now.
     bool joins = false, joining = false, joinedLast = false, pressed = false, spaceDown = true;
     double joinUsual = 2.5, joinSeconds = 0, readySeconds = 0;
