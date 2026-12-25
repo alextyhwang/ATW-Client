@@ -4,7 +4,7 @@
 
 Whole rounds are not compared. The scene is cut into seconds, and each second of a round is compared with the same second of its partner, so the scene's own ups and
 downs fall out. A pair's difference is the mean over its seconds without the two highest and lowest, so that one long pause does not decide; how sure it is comes from the pairs."""
-import collections, ctypes, math, os, re, statistics, subprocess, sys, threading, time
+import bisect, collections, ctypes, math, os, re, statistics, subprocess, sys, threading, time
 from pathlib import Path
 
 try: import psutil
@@ -19,7 +19,7 @@ SURE = {1: 12.71, 2: 4.30, 3: 3.18, 4: 2.78, 5: 2.57, 6: 2.45, 7: 2.36, 8: 2.31,
 class Watch(threading.Thread):
     """Notes three times a second how many cores the game and the others use, and what the graphics chip runs at."""
     def __init__(self, pid):
-        super().__init__(daemon=True); self.pid, self.notes, self.over, self.chip = pid, [], False, (0, 0)
+        super().__init__(daemon=True); self.clock = []; self.pid, self.notes, self.over, self.chip = pid, [], False, (0, 0)
         try:
             self.asked = subprocess.Popen(['nvidia-smi', '--query-gpu=clocks.gr,utilization.gpu', '--format=csv,noheader,nounits', '-lms', '400'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
             threading.Thread(target=self.listen, daemon=True).start()
@@ -58,14 +58,16 @@ class Watch(threading.Thread):
             try: now, then = self.used(), time.perf_counter()
             except (OSError, IndexError): return
             whole, own = ((b - a) / (then - at) for a, b in zip(last, now))
-            self.notes.append((time.time(), max(0, whole - own), own, *self.chip)); last, at = now, then
+            self.notes.append((time.time(), max(0, whole - own), own, *self.chip)); self.clock.append((time.perf_counter_ns(), own)); last, at = now, then
 
     def between(self, begin, end):
         some = [note for note in self.notes if begin + .3 <= note[0] <= end]
         if not some: return None
-        return {'others': statistics.mean(n[1] for n in some), 'peak': max(n[1] for n in some), 'game': statistics.mean(n[2] for n in some), 'clock': min(n[3] for n in some), 'busy': statistics.mean(n[4] for n in some)}
+        return {'others': statistics.mean(n[1] for n in some), 'peak': max(n[1] for n in some), 'game': statistics.mean(n[2] for n in some), 'clock': min(n[3] for n in some), 'busy': statistics.mean(n[4] for n in some),
+                'moments': [(n[1] > 2, n[2] < .85) for n in some]}
 
-    def end(self):
+    def end(self, file=None):
+        if file: file.write_text(''.join(f'{at} {own:.2f}\n' for at, own in self.clock))
         self.over = True
         if self.asked: self.asked.kill()
 
@@ -78,8 +80,33 @@ def programs():
     return out
 
 
+def free(file):
+    """Whether at a moment of the game's clock the game's thread ran without waiting: then nobody else had the graphics chip. A note covers the third of a second before it."""
+    notes = [(int(at), float(own)) for at, own in (line.split() for line in Path(file).read_text().splitlines())] if Path(file).exists() else []
+    times = [at for at, _ in notes]
+    def answer(moment):
+        i = bisect.bisect_left(times, moment)
+        return not notes or i < len(notes) and all(notes[k][1] > .85 for k in range(max(0, i - 1), min(len(notes), i + 2)))
+    return answer
+
+
 # More than this beside the game and a round is called disturbed: a core that belongs to somebody else for the whole round, or three for a moment.
 MANY, MOMENT = 1.0, 3.0
+
+
+def word(found):
+    """One word for all rounds: may a number stand alone, or does only the comparison count?"""
+    moments = [one for seen, _ in found if seen for one in seen['moments']]
+    if not moments: return 'not watched: nobody knows whether the computer was quiet'
+    share = 100 * sum(crowded or waited for crowded, waited in moments) / len(moments)
+    if share < 5: return 'QUIET: these numbers can stand alone'
+    names = collections.Counter()
+    for _, who in found:
+        for one in (who or '').split(', '):
+            name, _, cores = one.rpartition(' ')
+            if name: names[name.removesuffix('.exe')] += float(cores)
+    waited = 100 * sum(waited for _, waited in moments) / len(moments)
+    return f'DISTURBED {share:.0f} % of the time' + (f', most by {names.most_common(1)[0][0]}' if names else '') + (f' (the graphics chip was taken {waited:.0f} %)' if waited >= 5 else '') + ': only a comparison in turns counts, a number alone is too low'
 
 
 def disturbed(seen): return bool(seen) and (seen['others'] > MANY or seen['peak'] > MOMENT)
