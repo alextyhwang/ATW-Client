@@ -303,6 +303,7 @@ static void applyAccentToApplication(QApplication& app) {
 }
 
 QString wholeWords(const QString& words, const QFontMetricsF& metrics, qreal room) {
+    room += 2;      // the gap after the last letter
     QStringList left = words.split(QLatin1Char(' '));
     auto small = [&]() { return QStringList{QStringLiteral("of"), QStringLiteral("&"), QStringLiteral("to"), QStringLiteral("and")}.contains(left.last()); };
     while (left.size() > 1 && metrics.horizontalAdvance(left.join(QLatin1Char(' '))) > room)
