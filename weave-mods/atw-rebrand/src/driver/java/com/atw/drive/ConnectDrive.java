@@ -110,6 +110,17 @@ public final class ConnectDrive implements ModInitializer {
                             + (mc.thePlayer == null ? "" : " at " + Math.round(mc.thePlayer.posX) + " " + Math.round(mc.thePlayer.posY) + " " + Math.round(mc.thePlayer.posZ) + " in " + mc.thePlayer.dimension + " health " + mc.thePlayer.getHealth()));
                     break;
                 }
+                // call CLASS METHOD: one of our pages, such as com.atw.rebrand.skin.ModsWindow showPacks
+                case "call": { Method method = Class.forName(with.split(" ")[0]).getDeclaredMethod(with.split(" ")[1]); method.setAccessible(true); method.invoke(null); break; }
+                case "find": {
+                    // find WORDS: types into the search of the Settings tab.
+                    Field box = Class.forName("com.atw.rebrand.skin.SettingsPage").getDeclaredField("search");
+                    box.setAccessible(true);
+                    Method set = Class.forName("com.atw.rebrand.skin.TextBox").getDeclaredMethod("set", String.class);
+                    set.setAccessible(true);
+                    set.invoke(box.get(null), with);
+                    break;
+                }
                 case "playerlist": net.minecraft.client.settings.KeyBinding.setKeyBindState(mc.gameSettings.keyBindPlayerList.getKeyCode(), with.equals("on")); break;
                 case "person": mc.gameSettings.thirdPersonView = Integer.parseInt(with); break;
                 case "marks": Class.forName("com.atw.rebrand.skin.Theme").getMethod("marks", boolean.class).invoke(null, with.equals("on")); break;

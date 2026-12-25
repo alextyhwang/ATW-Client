@@ -101,7 +101,7 @@ def look(out):
                 jar.write(path, "atw-rebrand/icons/" + path.name)
         # The marks beside players' names, as letters of a font (marks/Mark.java).
         jar.write(res / "marks/row.png", "assets/atw/textures/font/marks.png")
-        jar.writestr("assets/atw/font/marks.json", json.dumps({"providers": [{"type": "bitmap", "file": "atw:font/marks.png", "height": 8, "ascent": 7, "chars": ["\uf5a0\uf5a1\uf5a2\uf5a3"]}]}))
+        jar.writestr("assets/atw/font/marks.json", json.dumps({"providers": [{"type": "bitmap", "file": "atw:font/marks.png", "height": 8, "ascent": 7, "chars": ["\uf5a0\uf5a2\uf5a4\uf5a6"]}]}))
         sounds = ("techno", "ready")
         jar.writestr("assets/atw/sounds.json", json.dumps({name: {"sounds": ["atw:" + name]} for name in sounds}, indent=1))
         for name in sounds:

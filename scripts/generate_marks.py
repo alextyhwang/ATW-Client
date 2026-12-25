@@ -92,7 +92,8 @@ def main():
     for i, each in enumerate(MARKS.values()):
         drawn = mark(*each)
         row.paste(drawn, (16 * i, 0))
-        page.paste(drawn, ((FIRST + i) % 16 * 16, (FIRST + i) // 16 * 16))
+        # Every other place: a neighbor would show as a thin line beside the letter.
+        page.paste(drawn, ((FIRST + 2 * i) % 16 * 16, (FIRST + 2 * i) // 16 * 16))
     page.save(RES / "page.png", optimize=True)
     row.save(RES / "row.png", optimize=True)
     if len(sys.argv) > 1:
