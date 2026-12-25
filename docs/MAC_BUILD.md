@@ -52,6 +52,9 @@ two classes for the Mac, so the game, Lunar and our pages see one window with mo
 
 - **LWJGL's own switch, `org.lwjgl.opengl.Display.enableHighDPI`, does nothing here.** Lunar's LWJGL for Apple Silicon tells macOS NO whatever the switch says, but reports two pixels per point: the game would
   fill a quarter of its window. So `sharpen()` in `src/mac/scroll.mm` asks macOS itself after each new window, and only its answer switches the rest on. An older library or none leaves everything in points.
+- **Lunar has its own copy of Minecraft's GUI scale**, and places the crosshair, the chat and its HUD with it. Its HUD keeps one size by a table for the scales 1 to 4, and
+  its crosshair divides its size by the scale. `RetinaHook` corrects all of them. After a new 1.8.9 build of Lunar run `classic_measure.py --only mouse,mouse-before`:
+  the same pictures at three scales, in a window and in full screen, and a real mouse in menus, inventory and world, with all pixels and without.
 - How far the mouse moved while it is caught stays as macOS says it, so looking around feels the same. Its place in menus is in pixels.
 - LWJGL's full screen has its size in pixels already. It gets the desktop's mode with all pixels, which macOS does not list (`Retina.modes`).
 - macOS calls LWJGL from its main thread while the game's thread may hold LWJGL's lock and wait for it. Nothing called from there may ask `Display`.

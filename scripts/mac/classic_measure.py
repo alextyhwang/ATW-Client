@@ -24,7 +24,8 @@ def ground(name, how): return [f'ground {how}', 'settle 12', 'outline on', *benc
 def looks(name, like=''):
     """With and without outlines, in a fight, and in fog."""
     shot = lambda what: f'picture {name}-{what} {like}-{what}' if like else f'picture {name}-{what}'
-    return ['outline on', shot('on'), 'outline off', shot('off'), 'fight on', 'wait 5', shot('fight'), 'outline on', shot('fight-on'), 'fight off', 'server effect @a 15 30 0 true', 'wait 40', shot('fog'), 'server effect @a clear', 'wait 40']
+    # Lunar places its HUD by a rule of its own, so each GUI scale is a picture to look at.
+    return ['outline on', *(s for scale in (3, 2, 0) for s in (f'scale {scale}', 'wait 25', f'picture {name}-gui{scale}')), 'scale 0', 'wait 5', shot('on'), 'outline off', shot('off'), 'fight on', 'wait 5', shot('fight'), 'outline on', shot('fight-on'), 'fight off', 'server effect @a 15 30 0 true', 'wait 40', shot('fog'), 'server effect @a clear', 'wait 40']
 
 
 def plan(old):
@@ -37,11 +38,19 @@ def plan(old):
                 *both([ground('lists', 'lists'), ground('vbo', 'vbo'), ground('regions', 'regions')]), 'ground vbo', 'settle 12',
                 *both([bench('frame', ['update frame', 'outline on']), bench('lean', ['update lean'], ['update frame']), bench('engine', ['engine on'], ['engine off'])]),
                 *bench('plain', ['outline off']), *bench('queue', ['outline on'], (), True), *bench('fence', ['limit fence'], ['limit none']), *bench('finish', ['limit finish'], ['limit none'])]
-    if old.startswith('looks'): return looks(old, '' if old == 'looks-old' else 'looks-old')
+    if old.startswith('looks'): return looks(old, 'looks-old' if old == 'looks-new' else '')
     if old in ('shipped', 'now'):
         first = ['ground lists', 'settle 12'] if old == 'shipped' else ['ground regions', 'settle 12']
         return [*first, *both([bench('outlines', ['outline on']), bench('plain', ['outline off'])]), *bench('queue', ['outline on'], (), True), *([] if old == 'shipped' else
             ['value com.atw.feel.Input again', *bench('limit60', ['fps 60'], ['fps 260']), 'value com.atw.feel.Input again'])]
+    if old.startswith('mouse'):
+        # The wheel changes the slot only where Lunar's setting disableHotbarScrolling is off.
+        sizes = [s for scale in (3, 2, 0) for s in (f'scale {scale}', 'wait 25', f'picture {old}-SIZE{scale}')]    # Lunar looks at the scale once a second
+        inside = ['scale 0', 'active', 'play', 'wait 5', 'state caught', 'inventory', 'wait 5', 'state opened', 'hand wheel 0', 'hand click tab 1', 'wait 4', 'state clicked', 'hand click tab 0', 'wait 4', 'hand wheel -2', 'wait 4', 'state scrolled', 'close', 'wait 5']
+        turns = ['active', 'unpin', 'play', 'wait 5', 'state before', *(s for speed in (500, 8000) for s in (f'hand turn 400 {speed}', 'wait 5', f'state turned-at-{speed}'))]
+        world = ['pin 8.5 130 8.5 0 14', 'wait 3', 'active', 'play', 'wait 5', 'state aiming', 'hand click', 'wait 3', 'state broke', 'hand wheel -1', 'wait 3', 'state slot', 'hand wheel 1', 'wait 3', 'state slot-back']
+        return ['value com.atw.feel.Moves skipped', *(s.replace('SIZE', 'window') for s in sizes), *inside, *turns, *world, 'value com.atw.feel.Moves skipped',
+                'fullscreen', 'wait 30', 'front', 'info', *(s.replace('SIZE', 'full') for s in sizes), *inside, 'fullscreen', 'wait 30', 'info']
     if old == 'close':
         return both([['ground vbo', 'settle 12', *bench('vbo', ['outline on']), *bench('vbo-lean', ['update lean'], ['update frame'])],
                      ['ground regions', 'settle 12', *bench('regions', ['outline on']), *bench('regions-lean', ['update lean'], ['update frame'])]]) * 2
@@ -51,8 +60,13 @@ def plan(old):
 
 STARTS = {'points': ['-Datw.retina=false', '-Datw.mac.fast=regions'], 'sharp': ['-Datw.mac.fast=regions'], 'players': ['-Datw.mac.fast=players,regions'],
           'shipped': ['-Datw.retina=false', '-Datw.mac.fast=false'], 'now': [],    # 1.0.2 against what is on by itself today
-          'looks-old': ['-Datw.mac.fast=false'], 'looks-new': ['-Datw.mac.fast=true'],    # pictures only
+          'looks-old': ['-Datw.mac.fast=false'], 'looks-new': ['-Datw.mac.fast=true'], 'looks-points': ['-Datw.retina=false'],    # pictures only
+          'mouse': [], 'mouse-before': ['-Datw.retina=false', '-Datw.feel.off=moves'],    # a real mouse in menus and in a world
           'close': ['-Datw.mac.fast=players,regions']}    # the last two once more, in turns
+
+
+# In the main menu, before there is a world: Singleplayer, and back.
+BEFORE = ['front', 'wait 20', 'active', 'info', 'state menu', 'hand click design 0 34', 'wait 10', 'state singleplayer', 'close', 'wait 10']
 
 
 def option(text, key, value):
@@ -110,7 +124,7 @@ def run(package, out, name, steps, properties, size, limit):
     if lunar.exists():
         saved = json.loads(lunar.read_text('utf8')); saved.update(fullscreen='false', pauseOnLostFocus='false'); lunar.write_text(json.dumps(saved, separators=(',', ':')), 'utf8')
     hosts = out / 'hosts.txt'; hosts.write_text('127.0.0.1 localhost\n')
-    asked = out / f'{name}.txt'; asked.write_text('\n'.join(steps) + '\n'); found = Path(str(asked) + '.out'); found.unlink(missing_ok=True)
+    asked = out / f'{name}.txt'; asked.write_text('\n'.join(steps) + '\n'); [old.unlink() for old in out.glob(f'{name}.txt.hand*')]; found = Path(str(asked) + '.out'); found.unlink(missing_ok=True)
     config = package / 'config/settings.json'; settings = json.loads(config.read_text('utf-8-sig'))
     kept = re.sub(r'\s*-D(jdk\.net\.hosts\.file|atw\.\S+?)=\S+', '', settings.get('jvmArgs', ''))
     settings['jvmArgs'] = ' '.join([kept.strip(), f'-Djdk.net.hosts.file={hosts}', f'-Datw.measure={asked}', *properties]); settings['windowWidth'], settings['windowHeight'] = size
@@ -119,7 +133,10 @@ def run(package, out, name, steps, properties, size, limit):
     try:
         while time.time() - began < limit:
             time.sleep(.5); lines = found.read_text('utf8').splitlines() if found.exists() else []
-            if lines: busy[len(lines)] = max(busy.get(len(lines), 0), others(package))
+            for number, order in re.findall(r'^HAND (\d+) (.*)$', '\n'.join(lines), re.M):
+                done = Path(f'{asked}.hand{number}')
+                if not done.exists(): done.write_text(subprocess.run([str(out / 'hand'), *order.split()], capture_output=True, text=True).stdout)
+            if lines and not name.startswith('mouse'): busy[len(lines)] = max(busy.get(len(lines), 0), others(package))
             if lines and lines[-1] == 'DONE': break
             if time.time() - began > 25 and not games(package): print(f'{name}: the game ended'); break
         else: print(f'{name}: not finished after {limit} s')
@@ -138,10 +155,11 @@ def main():
     home = package / 'data/home/.weave/mods'; library = out / 'measure.dylib'
     for jar in a.mods.glob('*.jar'): shutil.copy(jar, home / jar.name)
     subprocess.run(['clang', '-O2', '-dynamiclib', '-framework', 'AppKit', '-framework', 'OpenGL', str(HERE / 'classic_measure.m'), '-o', str(library)], check=True)
+    subprocess.run(['clang', '-O2', '-framework', 'ApplicationServices', str(HERE / 'classic_hand.c'), '-o', str(out / 'hand')], check=True)
     began = time.time()
     try:
         for name in a.only.split(','):
-            steps = [f'library {library}', *SCENE, *([s.strip() for s in a.steps.split(';')] if a.steps else plan(name)), 'errors', 'quit']
+            steps = [f'library {library}', *(BEFORE if name.startswith('mouse') else []), *SCENE, *([s.strip() for s in a.steps.split(';')] if a.steps else plan(name)), 'errors', 'quit']
             for line in run(package, out, name, [s.replace('SECONDS', a.seconds) for s in steps], STARTS[name], tuple(map(int, a.size.split('x'))), 280):
                 if not line.startswith(('EXTENSIONS', 'READY', 'DONE', 'crowd')): print('  ' + line)
     finally: (home / 'ATWMeasure-0.1.0.jar').unlink(missing_ok=True)

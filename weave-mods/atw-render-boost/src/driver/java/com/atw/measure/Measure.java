@@ -45,7 +45,8 @@ public final class Measure implements ModInitializer {
     private static Boolean regions;
     private final Deque<String> steps = new ArrayDeque<String>();
     private int wait, calm, built, still = -1;
-    private long settling, watching;
+    private long settling, watching, handed;
+    private int hands, tries;
     private boolean pressed, fight;
     private double[] pin;
     private String picture;
@@ -134,6 +135,21 @@ public final class Measure implements ModInitializer {
             case "info": info(game); break;
             case "fps": game.gameSettings.limitFramerate = Integer.parseInt(w[1]); break;
             case "value": { Field field = Class.forName(w[1]).getDeclaredField(w[2]); field.setAccessible(true); say("VALUE " + w[2] + " " + field.get(null)); break; }
+            case "unpin": pin = null; break;
+            case "play": game.displayGuiScreen(null); game.setIngameFocus(); break;
+            case "active": // A click on the window's bar, until macOS sends the mouse and the keys here.
+                if (Display.isActive()) { tries = 0; break; }
+                if (++tries > 4) { say("ERROR the game does not become active"); tries = 0; break; }
+                hand(game, new String[]{"hand", "click", String.valueOf(Display.getWidth() / Display.getPixelScaleFactor() / 2), "-14"});
+                String handedStep = steps.poll();
+                steps.addFirst("active");
+                steps.addFirst("wait 6");
+                steps.addFirst(handedStep);
+                break;
+            case "hand": hand(game, w); break;
+            case "handed": if (!Files.exists(Paths.get(plan + ".hand" + w[1])) && System.nanoTime() < handed) { steps.addFirst("handed " + w[1]); wait = 1; } break;
+            case "state": state(game, rest); break;
+            case "scale": game.gameSettings.guiScale = Integer.parseInt(w[1]); break;
             case "fight": fight = w[1].equals("on"); break;
             case "fullscreen": game.toggleFullscreen(); break;
             case "resize": size(Integer.parseInt(w[1]), Integer.parseInt(w[2])); break;
@@ -144,6 +160,49 @@ public final class Measure implements ModInitializer {
             case "quit": say("DONE"); game.shutdown(); break;
             default: say("ERROR unknown " + w[0]);
         }
+    }
+
+    /**
+     * Asks classic_measure.py for the real mouse and waits for it. Places are points of the window, or "design X Y" from the middle of our menus, or "tab N" of
+     * the creative inventory.
+     */
+    private void hand(Minecraft game, String[] w) {
+        StringBuilder order = new StringBuilder(w[1]);
+        double scale = Display.getPixelScaleFactor(), wide = Display.getWidth() / scale, high = Display.getHeight() / scale;
+        double[] at = null;
+        if (w.length > 2 && w[2].equals("design")) {
+            double size = Math.min(wide / 1440, high / 810);
+            at = new double[]{wide / 2 + Double.parseDouble(w[3]) * size, high / 2 + Double.parseDouble(w[4]) * size};
+        } else if (w.length > 2 && w[2].equals("tab")) {
+            ScaledResolution gui = new ScaledResolution(game);
+            double unit = gui.getScaleFactor() / scale;
+            at = new double[]{((gui.getScaledWidth() - 195) / 2 + 28 * Integer.parseInt(w[3]) + 14) * unit, ((gui.getScaledHeight() - 136) / 2 - 14) * unit};
+        } else if (w[1].equals("move") || w[1].equals("click") || w[1].equals("right")) at = w.length > 3 ? new double[]{Double.parseDouble(w[2]), Double.parseDouble(w[3])} : new double[]{wide / 2, high / 2};
+        if (at == null) for (int i = 2; i < w.length; i++) order.append(' ').append(w[i]);
+        // The bar above a window is 28 points high in Java's programs.
+        else order.append(String.format(Locale.ROOT, " %.1f %.1f", Display.getX() + at[0], (Display.isFullscreen() ? 0 : Display.getY() + 28) + at[1]));
+        handed = System.nanoTime() + 20_000_000_000L;
+        say("HAND " + ++hands + " " + order);
+        steps.addFirst("handed " + hands);
+    }
+
+    private static Object field(Object of, String name) {
+        for (Class<?> type = of.getClass(); type != null; type = type.getSuperclass()) try {
+            Field field = type.getDeclaredField(name);
+            field.setAccessible(true);
+            return field.get(of);
+        } catch (ReflectiveOperationException next) { /* In the class above, or nowhere. */ }
+        return "-";
+    }
+
+    /** What the game made of the mouse. */
+    private static void state(Minecraft game, String name) {
+        Object screen = game.currentScreen;
+        EntityPlayerSP me = game.thePlayer;
+        say("STATE " + name + " screen=" + (screen == null ? "none" : screen.getClass().getSimpleName()) + " active=" + Display.isActive() + " caught=" + org.lwjgl.input.Mouse.isGrabbed()
+                + " pointer=" + org.lwjgl.input.Mouse.getX() + "," + org.lwjgl.input.Mouse.getY() + " of " + Display.getWidth() + "x" + Display.getHeight()
+                + (screen == null ? "" : " tab=" + field(screen, "selectedTabIndex") + " scrolled=" + field(screen, "currentScroll"))
+                + (me == null ? "" : String.format(Locale.ROOT, " yaw=%.3f pitch=%.3f slot=%d target=%s", me.rotationYaw, me.rotationPitch, me.inventory.currentItem, game.objectMouseOver == null ? "-" : String.valueOf(game.objectMouseOver.getBlockPos()))));
     }
 
     /** Until hardly any ground is built anew for two seconds. */
@@ -342,7 +401,7 @@ public final class Measure implements ModInitializer {
     private static void info(Minecraft game) {
         ScaledResolution gui = new ScaledResolution(game);
         say("INFO game=" + game.displayWidth + "x" + game.displayHeight + " window=" + Display.getWidth() + "x" + Display.getHeight() + " asked=" + Display.getDisplayMode() + " desktop=" + Display.getDesktopDisplayMode()
-                + " scale=" + Display.getPixelScaleFactor() + " gui=" + gui.getScaledWidth() + "x" + gui.getScaledHeight() + " x" + gui.getScaleFactor() + " gl=" + GL11.glGetString(GL11.GL_VERSION) + " on " + GL11.glGetString(GL11.GL_RENDERER)
+                + " scale=" + Display.getPixelScaleFactor() + " wanted=" + game.gameSettings.guiScale + " gui=" + gui.getScaledWidth() + "x" + gui.getScaledHeight() + " x" + gui.getScaleFactor() + " gl=" + GL11.glGetString(GL11.GL_VERSION) + " on " + GL11.glGetString(GL11.GL_RENDERER)
                 + " buffers=" + OpenGlHelper.useVbo() + " chunks=" + game.gameSettings.renderDistanceChunks);
         say("EXTENSIONS " + GL11.glGetString(GL11.GL_EXTENSIONS));
     }

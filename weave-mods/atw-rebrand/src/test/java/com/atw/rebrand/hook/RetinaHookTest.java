@@ -110,6 +110,20 @@ class RetinaHookTest {
         assertEquals(5, at.get(1));
     }
 
+    @Test void lunarsOwnScaleIsFound() throws Exception {
+        String jar = System.getProperty("atw.lunarJar", "");
+        org.junit.jupiter.api.Assumptions.assumeTrue(!jar.isEmpty() && new java.io.File(jar).isFile(), "ATW_LUNAR_JAR not set");
+        try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(jar)) {
+            for (String name : new String[]{RetinaHook.LUNAR_SCALED, LunarNames.GRAPHICS, RetinaHook.LUNAR_CROSSHAIR}) {
+                java.util.zip.ZipEntry entry = zip.getEntry(name + ".class");
+                assertNotNull(entry, "Lunar's names changed");
+                ClassNode node = new ClassNode();
+                new ClassReader(zip.getInputStream(entry)).accept(node, 0);
+                assertTrue(RetinaHook.lunars(node), name);
+            }
+        }
+    }
+
     @Test void otherSystemsAreLeftAlone() throws Exception {
         if (com.atw.rebrand.render.Retina.on()) return;
         ClassNode window = read(RetinaHook.WINDOW);

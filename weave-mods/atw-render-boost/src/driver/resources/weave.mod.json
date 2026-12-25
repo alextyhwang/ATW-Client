@@ -1,0 +1,8 @@
+{
+    "name": "ATW measurement",
+    "modId": "atw-measure",
+    "entryPoints": ["com.atw.measure.Measure"],
+    "hooks": ["com.atw.measure.SwapHook"],
+    "namespace": "mcp-named",
+    "compiledFor": "1.8.9"
+}

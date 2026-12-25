@@ -142,6 +142,13 @@ public final class Retina {
     /** Minecraft's own choice of a GUI scale, made as if the window had points for pixels, so that menus and HUD keep their size and place. 0: nothing to change. */
     public static int gui(int width, int height, int wanted, boolean even) { return gui(width, height, wanted, even, scale()); }
 
+    /** What Lunar's own copy of that rule has to want to come to the same scale. */
+    public static int lunar(int wanted) {
+        net.minecraft.client.Minecraft game = net.minecraft.client.Minecraft.getMinecraft();
+        int ours = gui(game.displayWidth, game.displayHeight, wanted, game.isUnicode());
+        return ours == 0 ? wanted : ours;
+    }
+
     static int gui(int width, int height, int wanted, boolean even, float scale) {
         int times = Math.round(scale);
         if (times <= 1) return 0;
@@ -151,7 +158,7 @@ public final class Retina {
         return size * times;
     }
 
-    /** From pixels to what the player calls the window's size. */
+    /** From pixels to what the player calls the window's size, and from our GUI scale to the one Lunar's table knows. */
     public static int points(int pixels) { return Math.round(pixels / scale()); }
 
     /** A line of two pixels would be half as thick. */
