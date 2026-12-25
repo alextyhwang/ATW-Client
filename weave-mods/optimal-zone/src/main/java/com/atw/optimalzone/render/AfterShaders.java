@@ -209,6 +209,16 @@ public final class AfterShaders {
         return some;
     }
 
+    /** Everything drawn next lies this many pixels to the right and up. */
+    public static void aside(int x, int y) {
+        Minecraft game = Minecraft.getMinecraft();
+        GL11.glMatrixMode(GL11.GL_PROJECTION);
+        GL11.glLoadIdentity();
+        if (x != 0 || y != 0) GL11.glTranslatef(2F * x / game.displayWidth, 2F * y / game.displayHeight, 0);
+        GL11.glMultMatrix(LENS);
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
+    }
+
     /** Everything drawn next covers the same pixels, but at this share of its distance from the eye. */
     static void nearer(double share) {
         GL11.glLoadIdentity();

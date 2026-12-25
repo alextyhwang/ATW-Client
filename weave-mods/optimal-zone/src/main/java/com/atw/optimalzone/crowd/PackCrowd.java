@@ -28,8 +28,6 @@ final class PackCrowd {
     private static final int VERTEX = GL11.GL_VERTEX_ARRAY, NORMAL = GL11.GL_NORMAL_ARRAY, COLOR = GL11.GL_COLOR_ARRAY, PLACE = GL11.GL_TEXTURE_COORD_ARRAY;
 
     private static boolean looked, able, told;
-    /** For a comparison. */
-    public static boolean smooth = true;
     private static MethodHandle entity, red, corners, shine, shineEnd, many, plain, plainOf;
     private static int[] slots;
 
@@ -88,10 +86,9 @@ final class PackCrowd {
             GL11.glVertexPointer(3, GL11.GL_FLOAT, 56, 0L);
             GL11.glTexCoordPointer(2, GL11.GL_FLOAT, 56, 16L);
             GlStateManager.disableCull();
-            // Once more by their edges: many packs shift each picture by part of a pixel, and a bright line would show beside them.
-            for (int way : new int[]{GL11.GL_FILL, GL11.GL_LINE}) {
-                GL11.glPolygonMode(GL11.GL_FRONT_AND_BACK, way);
-                if (way == GL11.GL_LINE) GL11.glLineWidth(5);
+            // Many packs shift each picture by part of a pixel, and a bright line would show beside people and in the holes of their armor. So a pixel to each side, too.
+            for (int side = 0; side < 5; side++) {
+                AfterShaders.aside(side == 1 ? 1 : side == 2 ? -1 : 0, side == 3 ? 1 : side == 4 ? -1 : 0);
                 for (PackPiece piece : pieces) {
                     if (piece.kind != PackPiece.BODY && piece.kind != PackPiece.THING) continue;
                     GlStateManager.bindTexture(piece.texture);
@@ -99,8 +96,7 @@ final class PackCrowd {
                 }
             }
         } finally {
-            GL11.glPolygonMode(GL11.GL_FRONT_AND_BACK, GL11.GL_FILL);
-            GL11.glLineWidth(1);
+            AfterShaders.aside(0, 0);
             GL11.glDisableClientState(VERTEX);
             GL11.glDisableClientState(PLACE);
             GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
@@ -121,8 +117,6 @@ final class PackCrowd {
             GlStateManager.disableCull();
             GlStateManager.enableDepth();
             GlStateManager.depthMask(true);
-            // The game has flat colors here. Mesa on Vulkan then sends every quad through one more step on the chip; our quads have one color each, so nobody sees a difference.
-            if (smooth) GlStateManager.shadeModel(GL11.GL_SMOOTH);
             for (PackPiece piece : pieces) piece(piece, shadowMap);
             if (!told) { told = true; OptimalZoneMod.log("[ATW Overlay] A crowd in few draws under a shader pack"); }
         } catch (Throwable error) {
@@ -131,7 +125,6 @@ final class PackCrowd {
         } finally {
             arrays(false);
             GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
-            if (smooth) GlStateManager.shadeModel(GL11.GL_FLAT);
             GlStateManager.enableCull();
             GlStateManager.disableBlend();
             GlStateManager.depthMask(true);
