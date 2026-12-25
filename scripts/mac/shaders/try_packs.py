@@ -262,7 +262,10 @@ class Run:
                     continue
                 (packs / (file + ".txt")).write_text(profile(packs / file, level))
                 self.say(name)
-                self.do(f"shader {file}; wait {self.about.get('warm', 60)}; pack; bench {name} {SPIN} {self.about.get('motion', 'spin')} gpu; wait {SPIN * 20 + 6}; look {LAND[1]}", 60)
+seconds = self.about.get("seconds", SPIN)
+                self.do(f"shader {file}; wait {self.about.get('warm', 60)}; pack", 60)
+                for way in self.about.get("ways", [""]):
+                    self.do((f"keepshadow {way}; wait 10; " if way else "") + f"bench {name}{'-' + way if way else ''} {seconds} {self.about.get('motion', 'spin')} gpu; wait {seconds * 20 + 4}; look {LAND[1]}" + ("; keepshadow" if way else ""), 60)
 
     def keep(self, packs):
         """The ground's shadow kept against drawn anew, in turns, and pictures of both while walking and turning. "only": one look and level."""
@@ -274,8 +277,11 @@ class Run:
         self.do(f"shader {file}; wait 60; settle 5; pack; keepshadow", 60)
         for turn, way in enumerate(self.about.get("turns", ["off", "on", "on", "off"])):
             self.do(f"keepshadow {way}; wait 10; bench {way}{turn} 5 spin gpu; wait 104; keepshadow; look {LAND[1]}", 40)
-        for way in ("off", "on") if self.about.get("pictures", True) else ():
-            self.do(f"keepshadow {way}; server tp @a {LAND[0]}; arrive {LAND[0]}; look 60 12; wait 20; bench walk-{way} 3.4 walk pictures3; wait 72; server tp @a {LAND[0]}; arrive {LAND[0]}; look 60 12; wait 10; bench spin-{way} 3.4 spin pictures3; wait 72", 40)
+        # Twice the old way first: what differs between those two is the pack's own noise. Above the ground, where nothing is in the way.
+        above = "150.5 76 214.5"
+        for way, name in (("off", "same"), ("off", "off"), ("on", "on")) if self.about.get("pictures", True) else ():
+            for motion, seconds in (("walk", 3.4), ("spin", 2.4)):
+                self.do(f"keepshadow {way}; server gamemode spectator @a; server tp @a {above}; arrive {above}; look -60 30; wait 16; bench {motion}-{name} {seconds} {motion} pictures{int(seconds)}; wait {int(seconds * 20) + 4}", 40)
 
     def places(self, packs):
         for level in ("LOW", "MEDIUM"):
