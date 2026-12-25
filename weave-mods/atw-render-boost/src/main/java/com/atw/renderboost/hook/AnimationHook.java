@@ -22,6 +22,9 @@ public final class AnimationHook extends Hook implements Opcodes {
     static boolean map(ClassNode node) {
         if (node.methods.stream().noneMatch(method -> method.name.equals("getGlTextureId") && method.desc.equals("()I"))
                 && !"net/minecraft/client/renderer/texture/AbstractTexture".equals(node.superName)) return false;
+        List<MethodNode> made = new ArrayList<MethodNode>();
+        for (MethodNode method : node.methods) if (NameParseHookStage.logicalName(method.name).equals("loadTextureAtlas")) made.add(method);
+        if (made.isEmpty()) return false;
         for (MethodNode method : node.methods) {
             if (!method.name.equals("updateAnimations") || !method.desc.equals("()V")) continue;
             MethodInsnNode bind = null, picture = null;
@@ -44,6 +47,7 @@ public final class AnimationHook extends Hook implements Opcodes {
                 if (insn instanceof MethodInsnNode && ((MethodInsnNode) insn).name.equals("isMultiTexture")) after = insn;
             if (after == null) for (AbstractInsnNode insn = method.instructions.getLast(); insn != null && after == null; insn = insn.getPrevious()) if (insn.getOpcode() == RETURN) after = insn;
             method.instructions.insertBefore(after, new MethodInsnNode(INVOKESTATIC, OURS, "close", "()V", false));
+            for (MethodNode anew : made) anew.instructions.insert(new MethodInsnNode(INVOKESTATIC, OURS, "forget", "()V", false));
             return true;
         }
         return false;
