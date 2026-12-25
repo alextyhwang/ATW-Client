@@ -737,11 +737,6 @@ public final class Driver implements Runnable {
             case "film": Film.begin(with); wait = 1; break;
             case "sunsides": com.atw.modern.shaders.SunSides.wanted = with.equals("on"); break;
             case "fullwords": com.atw.modern.shaders.FullSize.wanted = with.equals("on"); break;
-            case "keepshadow":
-                // keepshadow on|off, or nothing to ask.
-                if (!with.isEmpty()) com.atw.modern.shaders.KeptShadow.wanted = with.equals("on");
-                else say("shadow " + com.atw.modern.shaders.KeptShadow.state());
-                break;
             //#endif
             //#if MC >= 260300
             case "offscreen": {

@@ -70,7 +70,7 @@ public final class FullSize {
     /** The world begins: from here on words are ours, if a pack draws it. */
     public static void begin(Matrix4f viewRotation) {
         collecting = any = ready = false;
-        if (!wanted || failed || !ASKED && net.irisshaders.iris.pipeline.GraphicsBackend.isOpenGL() || !(Iris.getPipelineManager().getPipelineNullable() instanceof IrisRenderingPipeline)) return;
+        if (!Packs.IRIS || !wanted || failed || !ASKED && net.irisshaders.iris.pipeline.GraphicsBackend.isOpenGL() || !(Iris.getPipelineManager().getPipelineNullable() instanceof IrisRenderingPipeline)) return;
         try {
             if (words == null) {
                 Minecraft mc = Mc.mc();

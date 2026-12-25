@@ -1,6 +1,6 @@
 """One short game that tells whether shader packs work here: it plays itself, takes the game's own pictures, counts frames and ends.
 
-python3 try_packs.py try.json [PLAN]       PLAN: places (the usual one), cost, keep, scale, words, compare, medium, packs, stress, plain, launcher; docs/METAL.md
+python3 try_packs.py try.json [PLAN]       PLAN: places (the usual one), cost, scale, words, compare, medium, packs, stress, plain, launcher; docs/METAL.md
 
 No made-up mouse or keys: the test driver in our mod (modern/build.py --test) does the steps. Whatever happens, the game is closed
 after four minutes, or "limit" seconds in try.json, by a second process of its own, so it also ends when this one is stopped. try.json says how the game starts:
@@ -266,8 +266,7 @@ class Run:
                 self.say(name)
                 seconds = self.about.get("seconds", SPIN)
                 self.do(f"shader {file}; wait {self.about.get('warm', 60)}; pack", 60)
-                for way in self.about.get("ways", [""]):
-                    self.do((f"keepshadow {way}; wait 10; " if way else "") + f"bench {name}{'-' + way if way else ''} {seconds} {self.about.get('motion', 'spin')} {self.about.get('timer', 'gpu')}; wait {seconds * 20 + 4}; look {LAND[1]}" + ("; keepshadow" if way else ""), 60)
+                self.do(f"bench {name} {seconds} {self.about.get('motion', 'spin')} {self.about.get('timer', 'gpu')}; wait {seconds * 20 + 4}; look {LAND[1]}", 60)
 
     def scale(self, packs):
         """The world drawn smaller and scaled up, against full size, and the same pictures of each. "sizes": percent of each side, with the scaler and sharpening."""
@@ -319,22 +318,6 @@ class Run:
                     self.do(f"server time set 18000; wait 24; snap try-words-{tag}-night; wait 8; server time set 2500; wait 10", 30)
                 for motion, view in (("turn", "60 -4"), ("walk", "60 -4")) if tag in self.about.get("films", ["100-full", "67-full"]) else ():
                     self.do(f"server tp @a {LAND[0]}; look {view}; wait 16; film {motion}-{tag} 48 {motion} 1500 420 900 640; wait 5; server tp @a {LAND[0]}; arrive {LAND[0]}", 60)
-
-    def keep(self, packs):
-        """The ground's shadow kept against drawn anew, in turns, and pictures of both while walking and turning. "only": one look and level."""
-        name = self.about.get("only", ["reimagined-medium"])[0]
-        look, word = name.rsplit("-", 1)
-        file, levels = LOOKS[look]
-        (packs / (file + ".txt")).write_text(profile(packs / file, levels[("low", "medium", "high").index(word)]))
-        self.do((f"size {self.about['size']}; wait 20; " if "size" in self.about else "") + ("offscreen on; " if self.about.get("offscreen") else "") + "window", 30)
-        self.do(f"shader {file}; wait 60; settle 5; pack; keepshadow", 60)
-        for turn, way in enumerate(self.about.get("turns", ["off", "on", "on", "off"])):
-            self.do(f"keepshadow {way}; wait 10; bench {way}{turn} 5 spin {self.about.get('timer', 'gpu')}; wait 104; keepshadow; look {LAND[1]}", 40)
-        # Twice the old way first: what differs between those two is the pack's own noise. Above the ground, where nothing is in the way.
-        above = "150.5 76 214.5"
-        for way, name in (("off", "same"), ("off", "off"), ("on", "on")) if self.about.get("pictures", True) else ():
-            for motion, seconds in (("walk", 3.4), ("spin", 2.4)):
-                self.do(f"keepshadow {way}; server gamemode spectator @a; server tp @a {above}; arrive {above}; look -60 30; wait 16; bench {motion}-{name} {seconds} {motion} pictures{int(seconds)}; wait {int(seconds * 20) + 4}", 40)
 
     def places(self, packs):
         for level in ("LOW", "MEDIUM"):
