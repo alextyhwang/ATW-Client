@@ -21,11 +21,13 @@ public:
 
     // 8 x 8 pixels, or null until it is known. uuid has no dashes.
     QImage face(const QString& uuid);
+    // Whether Minecraft is being asked, so that one may still come.
+    bool asking(const QString& uuid) const { return coming.contains(uuid); }
     // The Skin page has just seen what this player wears.
     void learn(const QString& uuid, const QImage& skin);
 
 signals:
-    void changed();
+    void changed();             // also when none came
 
 private:
     void ask(const QString& uuid);
@@ -34,7 +36,9 @@ private:
 
     QNetworkAccessManager* network = nullptr;
     QHash<QString, QImage> faces;
-    QSet<QString> asked;
+    void ended(const QString& uuid);
+
+    QSet<QString> asked, coming;
 };
 
 #endif // ATW_FACESTORE_H

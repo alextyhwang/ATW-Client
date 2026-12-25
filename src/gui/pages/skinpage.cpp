@@ -12,6 +12,8 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
 #include "auth/accountsession.h"
 #include "core/versions/gameversions.h"
 #include "gui/style/accent.h"
@@ -20,6 +22,7 @@
 #include "gui/widgets/looktiles.h"
 #include "gui/widgets/playerview.h"
 #include "gui/widgets/segmentswitch.h"
+#include "gui/widgets/skeleton.h"
 #include "gui/widgets/widgetutils.h"
 
 using namespace AtwTheme;
@@ -65,6 +68,7 @@ bool withoutSignIn() {
 }
 
 SkinPage::SkinPage(Config& config, AccountSession* session, QWidget* parent) : ConfigurationPage(config, parent), session(session) {
+    soon = std::make_unique<Skeleton>([this]() { refresh(); });
     look = new LookClient(this);
     connect(look, &LookClient::changed, this, &SkinPage::refresh);
     connect(look, &LookClient::ended, this, [this]() {
@@ -204,6 +208,8 @@ SkinPage::SkinPage(Config& config, AccountSession* session, QWidget* parent) : C
     crown = new Crown(player, this);
 }
 
+SkinPage::~SkinPage() = default;
+
 // ---- When the engine runs ----
 
 void SkinPage::showEvent(QShowEvent* event) {
@@ -291,18 +297,18 @@ void SkinPage::begin() {
         // The small download brings the engine along with Minecraft 1.8.9.
         if (!arriving->isActive()) {
             arriving->start();
-            player->setExpected(true);
             say(QStringLiteral("Minecraft is on its way. Your skin shows up here in a moment."), Need::Nothing);
         }
         return;
     }
     arriving->stop();
-    player->setExpected(false);
+    const QList<AccountStore::AccountInfo> accounts = AccountStore::accounts();
+    known = accounts.isEmpty() ? QString() : accounts.first().name;
+    somebody = withoutSignIn() || ((!accounts.isEmpty() || AccountStore::hasUsableLunarAccount(&known)) && !session->needsPassword());
     if (!started)
         return say(QStringLiteral("Java or an ATW file is missing. Unpack ATW again to get it back."), Need::Nothing);
     say({}, Need::Nothing);
     if (withoutSignIn()) {
-        const QList<AccountStore::AccountInfo> accounts = AccountStore::accounts();
         look->open(accounts.isEmpty() ? QStringLiteral("0123") : accounts.first().uuid, QStringLiteral("made-up-token-for-the-fake-server"));
     }
     else
@@ -436,17 +442,29 @@ void SkinPage::refresh() {
     if (tryingCape && (cape == now.wornCape() || (!now.loaded && !now.busy)))
         tryingCape = false;
 
+    // Loading: until it is known what the account wears, and then until the pictures of its capes are here. While a
+    // picture is only missing the engine is not busy, and other work has words.
+    const bool stale = hearing->isActive() && now.problem;     // about the token before
+    const bool loading = live && !now.loaded && (somebody || session->known()) && need == Need::Nothing && (!now.problem || stale || !problem.isEmpty());
+    const bool drawing = live && now.loaded && now.busy && now.text.isEmpty()
+        && std::any_of(now.capes.begin(), now.capes.end(), [](const LookCape& each) { return each.picture.isEmpty(); });
+    soon->expect(loading || drawing);
+    const bool shapes = soon->shows(), blank = soon->holds(), empty = loading || blank;
+
     const LookSkin shown = tryingSkin ? skin : now.worn.id.isEmpty() ? now.stock : now.worn;
     const QString shownCape = tryingCape ? cape : now.wornCape();
     const bool own = !shown.id.isEmpty() && shown.id != now.stock.id;
     const bool calm = live && !now.busy;
 
-    name->setText(name->fontMetrics().elidedText(now.name, Qt::ElideRight, kPlayerWidth - 12));
+    name->setText(name->fontMetrics().elidedText(now.name.isEmpty() && live ? known : now.name, Qt::ElideRight, kPlayerWidth - 12));
     QImage capePicture;
     for (const LookCape& each : now.capes)
         if (each.id == shownCape && !each.picture.isEmpty())
             capePicture = look->picture(each.picture).whole;
-    player->setLook(&look->model(), look->picture(shown.picture).whole, shown.slim, capePicture);
+    // Nobody else's skin while that of the account is on its way.
+    const bool nobody = empty && !tryingSkin;
+    player->setLook(&look->model(), nobody ? QImage() : look->picture(shown.picture).whole, shown.slim, nobody ? QImage() : capePicture);
+    player->setExpected(arriving->isActive() || (nobody && shapes));
 
     arms->setCurrent(shown.slim ? 1 : 0);
     arms->setEnabled(calm && own);
@@ -484,32 +502,45 @@ void SkinPage::refresh() {
     file.sign = LookTile::Sign::Plus;
     file.enabled = calm && now.loaded && !choosing;
     tiles << file;
-    for (const LookSkin& each : now.skins) {
+    const auto fill = [&](const char* what, const LookTiles* list) {
+        const int count = Skeleton::last(QLatin1String(what), list->fits());
+        while (tiles.size() < count)
+            tiles << LookTile::shape();
+    };
+    if (shapes && (blank || (loading && now.skins.isEmpty())))
+        fill("skins", skins);
+    else for (const LookSkin& each : now.skins) {
         const LookPicture picture = look->picture(each.picture);
         const QString label = !each.name.isEmpty() ? each.name : each.worn ? QStringLiteral("Worn") : each.slim ? QStringLiteral("Slim") : QStringLiteral("Classic");
         tiles << tile(label, each.slim ? picture.slim : picture.front, each.worn, each == shown || (each.worn && !tryingSkin));
         tiles.last().removable = live;
     }
     skins->setTiles(tiles);
+    if (live && now.loaded && !now.busy && !blank)
+        Skeleton::remember(QStringLiteral("skins"), int(tiles.size()));
 
     tiles.clear();
-    if (!now.capes.isEmpty()) {
+    if (shapes && empty) {
+        fill("capes", capes);
+    } else if (!now.capes.isEmpty()) {
         tiles << tile(QStringLiteral("No cape"), {}, now.loaded && now.wornCape().isEmpty(), shownCape.isEmpty());
         tiles.last().sign = LookTile::Sign::Cross;
-        for (const LookCape& each : now.capes)
+        for (const LookCape& each : now.capes) {
             tiles << tile(each.name, look->picture(each.picture).front, each.worn, each.id == shownCape);
+            if (shapes && drawing && each.picture.isEmpty())
+                tiles.last().soon = LookTile::Soon::Picture;
+        }
     }
+    if (live && now.loaded && !now.busy && !blank)
+        Skeleton::remember(QStringLiteral("capes"), int(tiles.size()));
     capes->setTiles(tiles);
     capes->setVisible(!tiles.isEmpty());
     capesHint->setVisible(tiles.isEmpty());
-    capesHint->setText(now.loaded ? QStringLiteral("This account has no capes. Minecraft gives them out at events.") : QString());
+    capesHint->setText(now.loaded && !blank ? QStringLiteral("This account has no capes. Minecraft gives them out at events.") : QString());
 
     // Needing a password or a sign-in is a next step, not a failure.
-    const bool stale = hearing->isActive() && now.problem;     // about the token before
     const bool bad = !stale && need != Need::Password && need != Need::SignIn && ((!problem.isEmpty() && need == Need::Retry) || (problem.isEmpty() && now.problem));
-    QString text = !problem.isEmpty() ? problem : stale ? QStringLiteral("Renewing your sign-in...") : !live ? QString() : now.result && dismissed ? QString() : now.text;
-    if (live && text.isEmpty() && !now.loaded && !now.problem && problem.isEmpty())
-        text = QStringLiteral("Loading your skin and capes...");
+    QString text = !problem.isEmpty() ? problem : stale ? QStringLiteral("Renewing your sign-in...") : !live ? QString() : loading || (now.result && dismissed) ? QString() : now.text;
     if (live && now.result && !dismissed && !text.isEmpty()) {
         if (!messageTimer->isActive())
             messageTimer->start();

@@ -31,6 +31,8 @@ public final class PacksPage {
 
     private static final Scroll SCROLL = new Scroll();
     private static final PackLink LINK = new PackLink();
+    /** The packs that are not found yet. */
+    private static final Skeleton SOON = new Skeleton();
     private static final Map<BufferedImage, DynamicTexture> TEXTURES = new HashMap<>();
     private static TextBox search;
     private static String asked = "";
@@ -40,6 +42,8 @@ public final class PacksPage {
     /** Whether the player chose it, and whether it is in the list now; a search can leave it out for a while. */
     private static boolean picked, listed;
     private static boolean opened, focused;
+    /** Where the shapes begin in the list. */
+    private static float below = Room.list;
     /** Counts the frames that say so before the game stops to load the packs. */
     private static int applying;
 
@@ -158,7 +162,18 @@ public final class PacksPage {
         State state = LINK.state();
         bar(state);
         if (LINK.failed()) { unavailable(); return; }
-        if (state == null) return;
+        SOON.expect(state == null || state.looking());
+        if (state == null) {
+            Page.rect(Room.left, Room.list, Room.side, Room.view, 0xFF2B2B2E);
+            // As the list is going to begin: with what is in use, or "None".
+            int used = Minecraft.getMinecraft().gameSettings.resourcePacks.size();
+            Page.clip(Room.start, Room.list, Room.right - Room.start, Room.view);
+            Skeleton.piece(Room.start, Room.list + 12, 90, 12, 0xFF37373A, SOON.amount());
+            for (int i = 0; i < used; i++) row(Room.list + HEADING + i * STEP, i + 1);
+            shapes(Room.list + HEADING + (used == 0 ? 48 : used * STEP), true);
+            Page.unclip();
+            return;
+        }
         if (!search.text().equals(asked)) { asked = search.text(); SCROLL.reset(); LINK.find(asked); }
 
         find(state.rows());
@@ -176,12 +191,43 @@ public final class PacksPage {
             }
             y += height(row);
         }
+        int found = 0, headers = 0;
+        for (Row row : state.rows()) if (row.kind.equals("header")) headers++; else if (row.pack() && !row.active) found++;
+        if (state.looking() && asked.isEmpty()) {
+            below = y + SCROLL.at();
+            shapes(y, headers < 2);
+        } else if (!state.looking()) {
+            if (asked.isEmpty()) Skeleton.remember("packs", found);
+            // They go away over what took their place.
+            if (asked.isEmpty() && SCROLL.at() == 0) shapes(below, true);
+        }
         Page.unclip();
         SCROLL.bar( Room.list, Room.view);
         if (open == null) { Page.rect(Room.left, Room.list, Room.side, Room.view, 0xFF2B2B2E); return; }
         if (!open.path.equals(looked)) LINK.look(looked = open.path);
         PackLooks.Look look = LINK.look();
         PackSide.draw(LINK, open, look != null && look.path().equals(open.path) ? look : null, live);
+    }
+
+    /** Rows from y on to the end of the list, with the heading before them. */
+    private static void shapes(float y, boolean heading) {
+        float amount = SOON.amount(), left = Room.start, end = Room.list + Room.view;
+        int count = Skeleton.last("packs", 100);
+        if (amount <= 0 || count == 0) return;
+        if (heading) {
+            Skeleton.piece(left, y + 12, 148, 12, 0xFF37373A, amount);
+            y += HEADING;
+        }
+        for (int i = 0; i < count && y < end; i++, y += STEP) row(y, i);
+    }
+
+    private static void row(float y, int turn) {
+        float left = Room.start, wide = Room.right - left, amount = SOON.amount();
+        Skeleton.piece(left, y, wide, ROW, 0xFF2B2B2E, amount);
+        Skeleton.piece(left + 16, y + 8, ICON, ICON, 0xFF39393C, amount);
+        Skeleton.piece(left + 80, y + 14, turn % 3 == 0 ? 256 : turn % 3 == 1 ? 312 : 184, 14, 0xFF434347, amount);
+        Skeleton.piece(left + 80, y + 38, turn % 3 == 0 ? 300 : turn % 3 == 1 ? 208 : 328, 12, 0xFF39393C, amount);
+        Skeleton.piece(left + wide - 14 - 80, y + 14, 80, BUTTON, 0xFF39393C, amount);
     }
 
     /** The chosen pack in the list as it is now, or the first one: that is the top one in use. Its id is the pack's own; before the finder came to its file, only its name in the game is known. */

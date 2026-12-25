@@ -19,6 +19,8 @@
 #include <QUrl>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
 #include "core/packs/packversion.h"
 #include "core/versions/gameversions.h"
 #include "gui/style/atwtheme.h"
@@ -210,11 +212,28 @@ static QVector<PackRow> shaderRows(const ShaderDesk& desk) {
 
 void PacksPage::showRows() {
     search->setVisible(!shaders());
+    const bool looking = !shaders() && scanning && !book.scanned;
+    soon.expect(looking);
     if (shaders()) {
         list->setRows(shaderRows(desk));
+        list->setLooking(false);
         return updateStatus();
     }
-    list->setRows(book.rows(search->text()));
+    QVector<PackRow> rows = book.rows(search->text());
+    const bool all = search->text().trimmed().isEmpty();
+    if (all && ((looking && sinceScan.elapsed() < PackBook::kTogetherMs) || soon.holds())) {
+        const auto rest = std::find_if(rows.begin() + 1, rows.end(), [](const PackRow& row) { return row.kind == PackRow::Kind::Header; });
+        rows.erase(rest, rows.end());
+        // "No other packs" would lie where the shapes are.
+        if (rows.last().kind == PackRow::Kind::Hint && rows.size() > 2)
+            rows.removeLast();
+    }
+    const int found = int(std::count_if(rows.begin(), rows.end(), [](const PackRow& row) { return row.kind == PackRow::Kind::Pack && !row.active; }));
+    list->setRows(rows);
+    const int before = Skeleton::last(QStringLiteral("packs"), 100);
+    list->setLooking(looking, soon.shows() && all, before - found);
+    if (book.scanned && !scanning && all && !soon.holds())
+        Skeleton::remember(QStringLiteral("packs"), found);
     search->setPlaceholderText(book.searchHint());
     updateStatus();
 }
@@ -284,5 +303,5 @@ void PacksPage::updateStatus() {
     status->setText(running ? QStringLiteral("Change packs in the game while it runs.")
                     : adding ? QStringLiteral("Adding the pack...")
                     : !problem.isEmpty() ? problem
-                    : !book.scanned ? QStringLiteral("Looking for packs...") : QString());
+                    : soon.shows() ? QStringLiteral("Looking for packs...") : QString());
 }

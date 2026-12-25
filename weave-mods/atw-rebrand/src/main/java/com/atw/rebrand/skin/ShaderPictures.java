@@ -65,6 +65,12 @@ final class ShaderPictures {
         return entry.texture.getGlTextureId();
     }
 
+    /** Whether {@link #texture} has none only because it is still being read. */
+    static boolean soon(String name, int width, int height) {
+        Entry entry = ENTRIES.get(new Key(name, width, height));
+        return entry != null && entry.texture == null && (!entry.file.isDone() || entry.file.join() != null);
+    }
+
     /** Once in a frame: lets go of what is no longer shown. */
     static void frame() {
         uploaded = false;

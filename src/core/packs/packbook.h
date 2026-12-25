@@ -53,6 +53,8 @@ class PackBook {
 public:
     // Icons are read in one size, so that the launcher and the game share data/cache/packs.bin.
     static constexpr int kIconPixels = 72;
+    // The first time packs are looked for, those found in this time appear together, in their order; later each as it is found.
+    static constexpr int kTogetherMs = 3000;
 
     PackCatalog catalog;
     PackSelection::Choice choice;

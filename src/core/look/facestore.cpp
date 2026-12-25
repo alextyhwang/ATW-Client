@@ -80,29 +80,44 @@ QNetworkReply* FaceStore::get(const QString& address) {
 }
 
 void FaceStore::ask(const QString& uuid) {
+    QString server = QStringLiteral("https://sessionserver.mojang.com");
+#ifdef ATW_TESTING
+    if (qEnvironmentVariable("ATW_FACES_TEST").startsWith(QLatin1String("http://127.0.0.1:")))
+        server = qEnvironmentVariable("ATW_FACES_TEST");
+    else
+#endif
     if (LookClient::isTest())
         return;
-    QNetworkReply* reply = get(QStringLiteral("https://sessionserver.mojang.com/session/minecraft/profile/") + uuid);
+    coming.insert(uuid);
+    QNetworkReply* reply = get(server + QStringLiteral("/session/minecraft/profile/") + uuid);
     connect(reply, &QNetworkReply::finished, this, [this, reply, uuid]() {
         if (reply->error() != QNetworkReply::NoError)
-            return;
+            return ended(uuid);
+        QString skin;
         const QJsonArray properties = QJsonDocument::fromJson(reply->readAll()).object()["properties"].toArray();
         for (const QJsonValue& property : properties) {
             if (property["name"].toString() != QLatin1String("textures"))
                 continue;
             const QJsonObject textures = QJsonDocument::fromJson(QByteArray::fromBase64(property["value"].toString().toLatin1())).object();
-            fetchSkin(uuid, textures["textures"].toObject()["SKIN"].toObject()["url"].toString());
+            skin = textures["textures"].toObject()["SKIN"].toObject()["url"].toString();
         }
+        fetchSkin(uuid, skin);
     });
 }
 
 void FaceStore::fetchSkin(const QString& uuid, const QString& address) {
     const QUrl url(address);
     if (url.host() != QLatin1String("textures.minecraft.net"))
-        return;
+        return ended(uuid);
     QNetworkReply* reply = get(QStringLiteral("https://textures.minecraft.net") + url.path());
     connect(reply, &QNetworkReply::finished, this, [this, reply, uuid]() {
         if (reply->error() == QNetworkReply::NoError)
             learn(uuid, QImage::fromData(reply->readAll(), "PNG").convertToFormat(QImage::Format_ARGB32));
+        ended(uuid);
     });
+}
+
+void FaceStore::ended(const QString& uuid) {
+    if (coming.remove(uuid))
+        emit changed();
 }

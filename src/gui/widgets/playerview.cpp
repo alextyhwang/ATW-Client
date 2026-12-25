@@ -1,6 +1,7 @@
 #include "playerview.h"
 
 #include "gui/widgets/crown.h"
+#include "gui/widgets/skeleton.h"
 
 #include <QKeyEvent>
 #include <QMouseEvent>
@@ -110,7 +111,8 @@ QImage PlayerView::render(const LookModel& model, const QImage& skin, bool slim,
     return canvas.image.scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
 }
 
-PlayerView::PlayerView(QWidget* parent) : QWidget(parent), still(LaunchShow::reducedMotion()) {
+PlayerView::PlayerView(QWidget* parent) : QWidget(parent), still(LaunchShow::reducedMotion()), there([this]() { update(); }) {
+    there.set(1);
     setCursor(Qt::OpenHandCursor);
     setFocusPolicy(Qt::TabFocus);
     setAccessibleName(QStringLiteral("Your player"));
@@ -126,12 +128,25 @@ void PlayerView::setLook(const LookModel* shape, const QImage& newSkin, bool new
     skin = newSkin;
     slim = newSlim;
     cape = newCape;
+    turnShape();
     turned();
 }
 
 void PlayerView::setExpected(bool now) {
+    if (expected == now)
+        return;
     expected = now;
+    turnShape();
     update();
+}
+
+void PlayerView::turnShape() {
+    const bool now = expected && (!model || skin.isNull());
+    if (now == shaped)
+        return;
+    shaped = now;
+    there.set(0);
+    there.to(1, Motion::kShort);
 }
 
 void PlayerView::turnTo(float view) {
@@ -165,13 +180,15 @@ void PlayerView::crown(qreal seconds) {
 }
 
 void PlayerView::paintEvent(QPaintEvent*) {
+    const auto shape = [this](QPainter& painter, qreal opacity) {
+        painter.setOpacity(opacity);
+        Skeleton::figure(painter, this, {width() / 2.0 - 8 * unit(), height() / 2.0 - 16 * unit()}, unit(), QColor(0x29, 0x29, 0x2D));
+        painter.setOpacity(1);
+    };
     if (!model || skin.isNull()) {
-        if (!expected)
-            return;
         QPainter painter(this);
-        const qreal unit = qMin(height() / 36.0, width() / 21.0), left = width() / 2.0 - 8 * unit, top = height() / 2.0 - 16 * unit;
-        for (const QRectF& part : {QRectF(4, 0, 8, 8), QRectF(0, 8, 16, 12), QRectF(4, 20, 8, 12)})
-            painter.fillRect(QRectF(left + part.x() * unit, top + part.y() * unit, part.width() * unit, part.height() * unit), QColor(0x29, 0x29, 0x2D));
+        if (shaped)
+            shape(painter, there.now());
         return;
     }
     const qreal dpr = devicePixelRatioF();
@@ -188,6 +205,8 @@ void PlayerView::paintEvent(QPaintEvent*) {
         Crown::glow(painter, crownAt(), 15 * unit(), 9 * unit(), light * 1.2);
     }
     painter.drawImage(0, 0, drawn);
+    if (there.now() < 1)
+        shape(painter, 1 - there.now());
     if (hasFocus()) {
         painter.setPen(QPen(QColor(0xE7, 0xED, 0xF9, 90), 2));
         painter.drawRect(rect().adjusted(2, 2, -3, -3));

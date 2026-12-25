@@ -10,6 +10,7 @@
 #include <QWidget>
 
 #include "auth/accountstore.h"
+#include "gui/widgets/skeleton.h"
 
 class AccountMenu;
 class AccountSession;
@@ -64,6 +65,8 @@ protected:
 private:
     friend class AccountMenu;
     void activate();
+    void head(QPainter& painter, QWidget* on, const QString& uuid, qreal left, qreal top);
+    void faceNews();
     void closeMenu();
     void choose(const QString& localId);
     void remove(const QString& localId);
@@ -72,6 +75,8 @@ private:
     const Config& config;
     FaceStore* faces;
     AccountSession* shared;
+    // The shape of a head Minecraft is still asked for.
+    Skeleton soon{[this]() { faceNews(); }};
     bool asking = false;        // the window for the password is open
     bool protecting = false;    // the protection is being changed
     QList<AccountStore::AccountInfo> accounts;
