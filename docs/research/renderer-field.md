@@ -79,6 +79,32 @@ These are test strata, not evidence that two versions perform alike. Check both 
 * 26.2 has optional Vulkan, 26.3 moves to SDL and enables Pure Metal on the Mac, 26.4 and 26.4.1 default to Vulkan on Windows and Linux. Check both 26.4 builds for differing Iris support.
   Expect Pure Metal to lead on Apple silicon. Test Nvidium for NVIDIA terrain separately from the entity-heavy lobby.
 
+## Parts by family
+
+Each cell applies to Windows, Linux and Mac unless qualified W, L or M. A name means present where pinned, with gaps per
+[speedmods.json](../../scripts/versions/speedmods.json). A question mark means missing or unmeasured. An em dash means unnecessary for that path.
+The 1.8.9 Mac renderer belongs to [its own study](metal-1.8.9.md). Classic here covers W and L.
+The newer columns split at Sodium 0.5, the graphics API changes and the native Vulkan default. Check the exceptions above.
+
+| Work | 1.8.9 | 1.16.5–1.20 | 1.20.1–1.21.11 | 26.1–26.2 | 26.3 | 26.4–26.4.1 |
+|---|---|---|---|---|---|---|
+| Ground | Render Regions, W +62% in terrain trial | Sodium | Sodium, Nvidium? WL | Sodium, Meshelium? 26.2 WL | Sodium, Nvidium? WL | Sodium, Nvidium? WL |
+| Crowd | GPU skins W, armor? | Entity Culling | Entity Culling | Entity Culling | Entity Culling | Entity Culling |
+| Names | Render Boost and Overlay | batch? | batch? | batch? | batch? | batch? |
+| HUD | Lunar, LevelHead | Lunar | Lunar except 1.21.6/7 | Lunar | Lunar | Lunar |
+| Particles | light and vertex batches W | ImmediatelyFast where pinned | ImmediatelyFast, Particle Core? | same | same | same |
+| Signs and chests | cache? | cache? | Better Block Entities from 1.21 | BBE | BBE | BBE |
+| Visibility | OptiFine, earlier neighbor check? | Entity Culling | More Culling where pinned | Entity Culling | Entity Culling | Entity Culling |
+| Chunk building | smaller buffers | Sodium | Sodium | Sodium | Sodium | Sodium |
+| Light | OptiFine | Phosphor or Starlight | Starlight or ScalableLux | ScalableLux | ScalableLux | ScalableLux |
+| Network | stock protocol | Krypton where pinned | Krypton where pinned | check pin | check pin | check pin |
+| Memory | G1 | G1, FerriteCore | G1, FerriteCore | ZGC, FerriteCore | same | same |
+| Start | Classic | class archive, LazyDFU | archive, ModernFix | archive, ModernFix | same | same |
+| Upscaling | pack-safe path? | pack-safe path? | MetalFX? M, shader path? WL | same | Pure Metal M without Iris, WL? | same |
+| Driver | Zink W, native GL L | GL | GL, Mercury? M | GL, Vulkan optional 26.2 | GL WL, Pure Metal M | Vulkan WL, Pure Metal M |
+
+Gains belong to their [original scenes](../PERFORMANCE.md) and [tested versions](../archive/VERSIONS_MEASUREMENTS_2026-12.md). No cell implies a lobby win.
+
 ## Port priorities
 
 Estimates for one developer, before qualification. No measured ATW gain yet. Rank again after profiling the lobby.
