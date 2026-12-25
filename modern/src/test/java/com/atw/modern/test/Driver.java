@@ -53,6 +53,9 @@ public final class Driver implements Runnable {
     @Override
     public void run() {
         com.atw.measure.TickFrames.tick();
+        //#if MC >= 260400
+        Lobby.tick();
+        //#endif
         if (traffic != 0 || effects != 0) activity();
         //#if MC >= 12000
         Watch.tick();
@@ -129,6 +132,9 @@ public final class Driver implements Runnable {
                 wait = 1;
                 break;
             case "bench": Bench.begin(with); wait = 1; break;
+            //#if MC >= 260400
+            case "lobby": if (!Lobby.step(with)) { steps.addFirst("lobby " + with); wait = 1; } break;
+            //#endif
             case "crowd": crowd(Integer.parseInt(with)); break;
             case "fighters":
                 c.chams = c.minimap = true;
@@ -921,12 +927,12 @@ public final class Driver implements Runnable {
         }
     }
 
-    private static void register(net.minecraft.client.multiplayer.ClientPacketListener link, UUID id, net.minecraft.client.multiplayer.PlayerInfo info) throws Exception {
+    static void register(net.minecraft.client.multiplayer.ClientPacketListener link, UUID id, net.minecraft.client.multiplayer.PlayerInfo info) throws Exception {
         for (Class<?> type = link.getClass(); type != Object.class; type = type.getSuperclass()) for (java.lang.reflect.Field field : type.getDeclaredFields()) if (field.getType() == java.util.Map.class && !java.lang.reflect.Modifier.isStatic(field.getModifiers())) {
             field.setAccessible(true);
             java.util.Map<Object, Object> map = (java.util.Map<Object, Object>) field.get(link);
             if (map != null && !map.isEmpty() && map.values().iterator().next() instanceof net.minecraft.client.multiplayer.PlayerInfo) {
-                map.put(id, info);
+                if (info == null) map.remove(id); else map.put(id, info);
                 return;
             }
         }

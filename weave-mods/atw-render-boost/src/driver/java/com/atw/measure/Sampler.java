@@ -117,7 +117,52 @@ public final class Sampler {
 
     // ---- The graphics chip. Called by SectionHook on the game's thread ----
 
+    // ---- Only ticks ----
+
+    /** Which tick runs now, or 0. Minecraft's sections say when: tasks, which are the packets, then the ticks, then the drawing. */
+    private static volatile int ticking;
+    private static int ticks;
+    private static volatile boolean onlyTicks;
+    private static final List<String> LOOKS = new ArrayList<String>();
+
+    /** Looks about four times a millisecond, but only while a tick or its packets run, and keeps every look: tick, nanoseconds, part of the lobby, stack from the outside in. */
+    static void startTicks() {
+        game = Thread.currentThread();
+        ticks = 0;
+        LOOKS.clear();
+        onlyTicks = true;
+        watcher = new Thread(() -> {
+            long next = 0;
+            while (onlyTicks) {
+                int tick = ticking;
+                if (tick == 0 || System.nanoTime() < next) { Thread.yield(); continue; }
+                next = System.nanoTime() + 250_000L;
+                StackTraceElement[] stack = game.getStackTrace();
+                long now = System.nanoTime();
+                // The look may have come too late.
+                if (ticking != tick) continue;
+                StringBuilder line = new StringBuilder(4096).append(tick).append(' ').append(now).append(' ').append(Lobby.PARTS[Math.max(0, Lobby.part())]).append(' ');
+                for (int i = stack.length - 1; i >= 0; i--) line.append(stack[i].getClassName()).append('.').append(stack[i].getMethodName()).append(stack[i].isNativeMethod() ? "*" : "").append(i == 0 ? "" : ";");
+                LOOKS.add(line.toString());
+            }
+        }, "ATW lobby tick sampler");
+        watcher.setDaemon(true);
+        watcher.setPriority(Thread.MAX_PRIORITY);
+        watcher.start();
+    }
+
+    static void stopTicks(Path file) {
+        if (!onlyTicks) return;
+        onlyTicks = false;
+        try { watcher.join(1000); Files.write(file, LOOKS, StandardCharsets.UTF_8); } catch (InterruptedException | IOException wrong) { Measure.say("ERROR ticks: " + wrong); }
+        LOOKS.clear();
+    }
+
     public static void section(String name) {
+        if (onlyTicks && Thread.currentThread() == game) {
+            if (name.equals("scheduledExecutables")) ticking = ++ticks;
+            else if (name.equals("preRenderErrors")) ticking = 0;
+        }
         StateCheck.section(name);
         Chip.section(name);
         if (!stamping || Thread.currentThread() != game || used >= MOST - 1) return;
