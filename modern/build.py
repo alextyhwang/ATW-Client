@@ -154,6 +154,15 @@ def start(options):
         shutil.rmtree(work, ignore_errors=True)
 
 
+def asm(cache): return [str(p) for p in (cache / "tools").glob("asm-*.jar")]
+
+
+def checks(options):
+    """tools/Hooks.java, once for all versions. The Java that runs the tools may have no compiler."""
+    subprocess.run([str(options.java), "-jar", str(next((options.cache / "tools").glob("ecj-*.jar"))), "-17", "-proc:none", "-nowarn", "-encoding", "UTF-8", "-d", str(options.checks),
+                    "-cp", os.pathsep.join(asm(options.cache)), str(HERE / "tools/Hooks.java")], check=True)
+
+
 def build(version, options):
     cache, mc, java = options.cache, number(version), str(options.java)
     root, plain = cache / version, number(version) >= 260100
@@ -199,6 +208,10 @@ def build(version, options):
                 "mixins": ["atw.mixins.json"], "depends": {"minecraft": version, "atw-look": "*"}}, indent=1))
             jar.writestr("atw.mixins.json", json.dumps({
                 "required": True, "package": "com.atw.modern.mixin", "compatibilityLevel": "JAVA_17", "client": mixins, "injectors": {"defaultRequire": 1}}, indent=1))
+        # Before names are changed: whether everything our mixins reach for is there in this version.
+        hooks = subprocess.run([java, "-cp", os.pathsep.join([str(options.checks), *asm(cache)]), "Hooks", str(named), str(game), *api, *libraries], capture_output=True, text=True)
+        if hooks.returncode:
+            return version, False, hooks.stderr[-3000:] + hooks.stdout
         out = options.out / f"ATW-{version}.jar"
         if plain:
             shutil.copyfile(named, out)
@@ -223,11 +236,14 @@ def main():
     options.out.mkdir(parents=True, exist_ok=True)
     look(options.out)
     start(options)
+    options.checks = Path(tempfile.mkdtemp(prefix="atw-checks-"))
+    checks(options)
     bad = 0
     with cf.ThreadPoolExecutor(5) as pool:
         for version, good, words in pool.map(lambda v: build(v, options), options.versions):
             print(("built " if good else "FAILED ") + version, words if good else "\n" + words[:6000], flush=True)
             bad += not good
+    shutil.rmtree(options.checks, ignore_errors=True)
     sys.exit(bool(bad))
 
 

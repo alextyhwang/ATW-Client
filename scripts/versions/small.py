@@ -161,14 +161,14 @@ def make(source, out, cache, public, scenes=None):
                 continue
         if name.startswith("branding/scenes/") and path.suffix == ".loop":
             # The main menu's picture in motion: only with that version, on every system.
-            server.put([path], public)
-            add([packing.plain(name), server.sha256(path), size, ""], films.setdefault(path.stem, []))
+            pieces = give(path, public)
+            add([packing.plain(name), server.sha256(path), size, "", *(["", pieces] if pieces else [])], films.setdefault(path.stem, []))
             continue
         if name.startswith("branding/film/"):
             # The flight while a version starts: only with that version, and not on Linux, which has no player for it.
             if system != systems.LINUX:
-                server.put([path], public)
-                add([packing.plain(name), server.sha256(path), size, ""], films.setdefault(film_of(path), []))
+                pieces = give(path, public)
+                add([packing.plain(name), server.sha256(path), size, "", *(["", pieces] if pieces else [])], films.setdefault(film_of(path), []))
             continue
         if name.startswith(("branding/scenes/", "branding/shaders/")) and path.suffix == ".jpg":
             server.put([path], public)

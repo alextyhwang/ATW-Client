@@ -20,6 +20,7 @@ struct Package {
     QString system, version;
     qint64 build = 0;
     QStringList files;      // the program's, all of them
+    bool nightly = false;   // follows our own branch: every update has the whole scene, with our own numbers
 
     bool valid() const { return build > 0; }
     static Package read(const QString& root);
@@ -32,6 +33,7 @@ struct Latest {
     QByteArray list;        // SHA-256 of the packed list
     qint64 size = 0;
     qint64 big = 0;         // the build of the last big update: who is older sees the whole scene
+    QString inner;          // our own count, such as v10
 
     bool valid() const { return build > 0; }
     static Latest read(const QByteArray& json, const QString& system);

@@ -11,12 +11,20 @@ import org.lwjgl.opengl.GLContext;
 
 import java.nio.ByteBuffer;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
 
-/** HUD-only RGBA texture. One 16x8 slot per marker, with the last slot reserved for solid colors. */
+/** Everybody's face in one RGBA texture for the map: 16x8 for each skin, which keeps its place while others come and go. The last place is white, for plain colors. */
 final class HeadAtlas implements IResourceManagerReloadListener {
     static final int WIDTH = 256, HEIGHT = 128, LIMIT = WIDTH * HEIGHT / 128 - 1;
     private final int[] sources = new int[LIMIT];
-    private int texture, reader, budget;
+    /** The texture a face came from. A number alone is not enough: OpenGL gives those of deleted textures out again. */
+    private final Object[] owners = new Object[LIMIT];
+    private final int[] seen = new int[LIMIT];
+    /** Skins that are not 64x64. */
+    private final Set<Object> odd = Collections.newSetFromMap(new IdentityHashMap<>());
+    private int texture, reader, budget, now;
     private boolean disabled = !Boolean.parseBoolean(System.getProperty("atwoverlay.headAtlas", "true"));
 
     private IResourceManager resources;
@@ -26,19 +34,26 @@ final class HeadAtlas implements IResourceManagerReloadListener {
             resources = manager;
             reloadable.registerReloadListener(this);
         }
-        Arrays.fill(sources, 0);
+        forget();
     }
 
     @Override public void onResourceManagerReload(IResourceManager manager) {
-        Arrays.fill(sources, 0);
+        forget();
     }
 
-    boolean prepare(int count) {
-        if (disabled || count < 8 || count > LIMIT) return false;
+    private void forget() {
+        Arrays.fill(sources, 0);
+        Arrays.fill(owners, null);
+        odd.clear();
+    }
+
+    /** Before the faces of a frame. The texture, or 0 where it cannot be used. */
+    int begin() {
+        if (disabled) return 0;
         if (texture == 0) {
             if (!GLContext.getCapabilities().OpenGL30) {
                 disabled = true;
-                return false;
+                return 0;
             }
             reader = GL30.glGenFramebuffers();
             texture = GL11.glGenTextures();
@@ -49,28 +64,46 @@ final class HeadAtlas implements IResourceManagerReloadListener {
             data.putInt(data.capacity() - 4, -1);
             GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, WIDTH, HEIGHT, 0,
                     GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, data);
-        } else {
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
         }
+        // So that many joins at once do not make a long frame.
         budget = 8;
+        now++;
+        return texture;
+    }
+
+    /** Where the face of this skin lies, copied there if need be. -1 when it has to be drawn from the skin itself. last is what this gave for the same marker before. */
+    int slot(int skin, Object owner, int last) {
+        if (last >= 0 && holds(last, skin, owner)) return last;
+        int free = -1;
+        for (int i = 0; i < LIMIT; i++) {
+            if (holds(i, skin, owner)) return i;
+            if (seen[i] != now && (free < 0 || sources[free] != 0 && (sources[i] == 0 || seen[i] - seen[free] < 0))) free = i;
+        }
+        if (free < 0 || budget <= 0 || odd.contains(owner)) return -1;
+        budget--;
+        if (!copy(free, skin, owner)) return -1;
+        sources[free] = skin;
+        owners[free] = owner;
+        seen[free] = now;
+        return free;
+    }
+
+    private boolean holds(int slot, int skin, Object owner) {
+        if (sources[slot] != skin || owners[slot] != owner) return false;
+        seen[slot] = now;
         return true;
     }
 
-    // Copy on first use or skin change only. Keep rendering directly until all
-    // slots are ready, so a burst of joins cannot cause a long upload frame.
-    boolean ensure(int slot, int skin) {
-        if (skin <= 0) {
-            sources[slot] = 0;
-            return true;
-        }
-        if (sources[slot] == skin) return true;
-        if (budget-- <= 0) return false;
+    private boolean copy(int slot, int skin, Object owner) {
         if (!GL11.glIsTexture(skin)) return false;
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, skin);
         boolean standard = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH) == 64
                 && GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT) == 64;
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
-        if (!standard) return false;
+        if (!standard) {
+            odd.add(owner);
+            return false;
+        }
         int previous = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
         GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, reader);
         try {
@@ -84,7 +117,6 @@ final class HeadAtlas implements IResourceManagerReloadListener {
             int x = x(slot), y = y(slot);
             GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, x, y, 8, 8, 8, 8);
             GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, x + 8, y, 40, 8, 8, 8);
-            sources[slot] = skin;
             return true;
         } finally {
             GL30.glFramebufferTexture2D(GL30.GL_READ_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0,
@@ -95,8 +127,4 @@ final class HeadAtlas implements IResourceManagerReloadListener {
 
     static int x(int slot) { return (slot % (WIDTH / 16)) * 16; }
     static int y(int slot) { return (slot / (WIDTH / 16)) * 8; }
-
-    static void solid() {
-        GL11.glTexCoord2f(1 - 0.5F / WIDTH, 1 - 0.5F / HEIGHT);
-    }
 }
