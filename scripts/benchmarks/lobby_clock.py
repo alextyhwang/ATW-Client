@@ -40,16 +40,55 @@ def watch(pid, file):
             time.sleep(.001)
 
 
-def report(folder, names=None, limit=12):
-    folder = Path(folder); raw = (folder / 'clock.txt').read_text().splitlines(); notes = [tuple(map(int, line.split())) for line in raw if line.count(' ') == 1]
-    at = [note[0] for note in notes]; fastest = sorted((b[1] - a[1]) / (b[0] - a[0]) for a, b in zip(notes, notes[20:]) if b[0] > a[0]); rate = fastest[int(len(fastest) * .98)]
-    stops, loaded = [], []
+def evidence(folder):
+    """The clock outside, Java's stops (begin, end, why), the classes it loaded, and the stacks of late frames."""
+    notes = [tuple(map(int, line.split())) for line in (folder / 'clock.txt').read_text().splitlines() if line.count(' ') == 1]
+    stops, loaded, seen = [], [], []
     for line in (folder / 'java.log').read_text('utf8', 'replace').splitlines() if (folder / 'java.log').exists() else ():
         if found := re.match(r'\[(\d+)ns\].*Safepoint "(\w+)".*Total: *(\d+) ns', line): end = int(found[1]); stops.append((end - int(found[3]), end, found[2]))
         elif found := re.match(r'\[(\d+)ns\] (\S+) source: ', line): loaded.append((int(found[1]), found[2]))
-    seen = []
     for line in (folder / 'steps.txt.slow').read_text('utf8').splitlines() if (folder / 'steps.txt.slow').exists() else ():
         when, _, stack = line.partition(' '); seen.append((int(when), stack))
+    fastest = sorted((b[1] - a[1]) / (b[0] - a[0]) for a, b in zip(notes, notes[20:]) if b[0] > a[0])
+    return notes, fastest[int(len(fastest) * .98)], stops, loaded, seen
+
+
+LOADS = re.compile(r'loadClass|findClass|defineClass|ClassLoader\.')
+WHY = ('Java stood still for its collector', 'Java stood still for something else', 'a class was loaded', 'a tick', 'the thread did not run', 'the rest')
+
+
+def hundredth(folder, names):
+    """The slowest hundredth of the frames of each round, by cause. A frame has the first cause of the list that explains it; 'also' counts the others it had."""
+    folder = Path(folder); notes, rate, stops, loaded, seen = evidence(folder); at = [note[0] for note in notes]
+    count, extra, also, total, own = collections.Counter(), collections.Counter(), collections.Counter(), 0, collections.defaultdict(list)
+    where = collections.Counter(); import lobby_profile
+    for name in names:
+        lines = (folder / f'steps.txt.{name}.frames').read_text().splitlines(); began = int(lines[0][2:])
+        frames = [(int(took), int(place), tick == '1') for place, took, tick, *_ in (line.split() for line in lines[1:])]
+        middle = sorted(took for took, _, tick in frames if not tick)[len(frames) // 2]; total += len(frames)
+        for took, place, tick in sorted(frames, reverse=True)[:max(1, len(frames) // 100)]:
+            end = began + place * 1000; begin = end - took; late = took - middle
+            stood = collections.Counter()
+            for s, e, why in stops:
+                if e > begin and s < end: stood['G1' in why or 'Collect' in why] += min(end, e) - max(begin, s)
+            inside = [stack for when, stack in seen if begin < when <= end + 1e6]
+            a, b = bisect.bisect_left(at, begin - 1e6), min(bisect.bisect_right(at, end + 1e6), len(at) - 1)
+            ran = (notes[b][1] - notes[a][1]) / rate / max(1, at[b] - at[a]) if b - a >= 3 else 1
+            classes = [n for when, n in loaded if begin <= when <= end]
+            causes = [stood[True] > .3 * late, stood[False] > .3 * late, any(LOADS.search(s) for s in inside) or len(classes) >= 3, tick, ran < .6]
+            why = next((w for w, is_ in zip(WHY, causes) if is_), WHY[-1]); count[why] += 1; extra[why] += late; own[why].append(took / 1e6)
+            for w, is_ in zip(WHY, causes):
+                if is_ and w != why: also[w] += 1
+            if why == WHY[-1] and inside: where[collections.Counter(next(n for n, rule in lobby_profile.RULES if re.search(rule, s)) for s in inside).most_common(1)[0][0]] += 1
+    many, lost = sum(count.values()), sum(extra.values())
+    print(f'\nThe slowest hundredth: {many} of {total} frames, {sum(map(sum, own.values())) / many:.2f} ms in the mean, so a 1% low of {1000 * many / sum(map(sum, own.values())):.0f}\n\n| Cause | frames | share | mean ms | longest | share of the time lost | also in |\n| --- | --- | --- | --- | --- | --- | --- |')
+    for why in WHY:
+        if count[why]: print(f'| {why} | {count[why]} | {100 * count[why] / many:.0f} % | {sum(own[why]) / count[why]:.2f} | {max(own[why]):.1f} | {100 * extra[why] / lost:.0f} % | {also[why]} |')
+    if where: print('The rest was at: ' + ', '.join(f'{n} {c}' for n, c in where.most_common(6)))
+
+
+def report(folder, names=None, limit=12):
+    folder = Path(folder); notes, rate, stops, loaded, seen = evidence(folder); at = [note[0] for note in notes]
     import lobby_profile
     kinds, rows, total, spent = collections.Counter(), [], 0, collections.Counter()
     for file in sorted(folder.glob('steps.txt.*.frames')):

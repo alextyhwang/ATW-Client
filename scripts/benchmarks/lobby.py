@@ -19,7 +19,7 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / 'scripts' / 'mac'))
 import classic_measure as mac  # noqa: E402  its small helpers; the Mac's way to start a game
 sys.path.insert(0, str(HERE))
-import lobby_clock, lobby_profile, lobby_rounds, lobby_server  # noqa: E402
+import lobby_clock, lobby_modern, lobby_profile, lobby_rounds, lobby_server  # noqa: E402
 
 WINDOWS, MAC = os.name == 'nt', sys.platform == 'darwin'
 JAVA = 'java.exe' if WINDOWS else 'java'
@@ -48,6 +48,13 @@ def games(package):
 def stop(package):
     if not WINDOWS: return mac.stop(package) if MAC else [os.kill(pid, 9) for pid in games(package)]
     subprocess.run(['powershell', '-NoProfile', '-c', f"Get-Process | Where-Object {{ $_.Path -like '{package}\\*' }} | Stop-Process -Force"], capture_output=True)
+
+
+def of_version(package, version):
+    """A newer version runs on a Java of its own somewhere in the package."""
+    if MAC or not WINDOWS: return games(package)
+    ask = f"Get-Process | Where-Object {{ $_.Path -like '{package}\\*' -and $_.Name -in 'java','javaw','ATW Client' }} | Sort-Object WS -Descending | ForEach-Object Id"
+    return [int(line) for line in subprocess.run(['powershell', '-NoProfile', '-c', ask], capture_output=True, text=True).stdout.split()]
 
 
 def split(variant):
@@ -87,7 +94,7 @@ def start(package, out, a, before):
     if MAC:
         os.environ.update(values)
         return mac.desktop(package, out)
-    program = [str(package / ('atw-launch.exe' if WINDOWS else 'atw-launch')), '--offline', '--game-version', '1.8.9']
+    program = [str(package / ('atw-launch.exe' if WINDOWS else 'atw-launch')), '--offline', '--game-version', a.game]
     if DESKTOP and not a.visible:
         script = out / 'game.cmd'
         script.write_text('@echo off\n' + ''.join(f'set {key}={value}\n' for key, value in values.items()) + f'cd /d "{package}"\n{subprocess.list2cmdline(program)}\n')
@@ -109,6 +116,10 @@ def recorder(package, out):
 
 def run(package, out, a, before, rounds, extra):
     """One start: the round the game joins in and one more that nobody counts, for Java to compile what it needs, then the rounds asked for. Gives the lines of each."""
+    if a.game != '1.8.9':
+        if a.profile or a.late or a.chip or a.allocations: sys.exit('--profile, --late, --chip and --allocations are for 1.8.9')
+        stop(package); hosts = out / 'hosts.txt'; hosts.write_text(f'127.0.0.1 localhost\n127.0.0.1 {socket.gethostname()}\n')
+        return lobby_modern.run(package, out, a, before, rounds, extra, lambda: start(package, out, a, before), lambda: stop(package), lambda: of_version(package, a.game), [f'-Djdk.net.hosts.file={hosts.as_posix()}'])
     steps = [*FIRST, *extra, *(['show off'] if DESKTOP and not a.visible else [])]
     if MAC: steps = [f'library {out / "measure.dylib"}', 'front', *steps]
     for number, (name, more) in enumerate(rounds):
@@ -174,7 +185,7 @@ def main():
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument('package', type=Path); ask.add_argument('--a'); ask.add_argument('--b'); ask.add_argument('--rounds', type=int, help='8 when A and B take turns within one start, else 1'); ask.add_argument('--turns', default='ABBAABBA')
     ask.add_argument('--mods', nargs='*', default=[], help='jars for every variant'); ask.add_argument('--steps', default='', help='steps for every variant')
-    ask.add_argument('--profile', action='store_true'); ask.add_argument('--allocations', action='store_true'); ask.add_argument('--chip', action='store_true', help='where the graphics chip spends a frame'); ask.add_argument('--late', type=int, metavar='MS', help='what frames longer than this were: us, Java or the computer'); ask.add_argument('--picture', action='store_true'); ask.add_argument('--visible', action='store_true', help='on the screen, with frames shown')
+    ask.add_argument('--profile', action='store_true'); ask.add_argument('--allocations', action='store_true'); ask.add_argument('--chip', action='store_true', help='where the graphics chip spends a frame'); ask.add_argument('--late', type=int, metavar='MS', help='what frames longer than this were: us, Java or the computer'); ask.add_argument('--game', default='1.8.9', help='a newer version that is installed in the package'); ask.add_argument('--world', type=Path, help='a saved world for the newer versions'); ask.add_argument('--picture', action='store_true'); ask.add_argument('--visible', action='store_true', help='on the screen, with frames shown')
     ask.add_argument('--size', default='1440x900' if MAC else '2560x1440'); ask.add_argument('--chunks', type=int, default=12); ask.add_argument('--port', type=int, default=lobby_server.PORT)
     ask.add_argument('--driver', type=Path, default=ROOT / 'weave-mods/atw-render-boost/build/libs/ATWMeasure-0.1.0.jar'); ask.add_argument('--out', type=Path)
     a = ask.parse_args(); package = a.package.resolve(); out = (a.out or package.parent / (package.name + '-lobby')).resolve(); out.mkdir(parents=True, exist_ok=True)
@@ -204,7 +215,7 @@ def main():
     names = [name for name, found in results if name[0] in 'AB' and 'BENCH' in found]
     played = [name for name, found in results if name[0] == 'R' and 'BENCH' in found]
     if len(played) > 1: lobby_rounds.typical(out, played)
-    if a.late: lobby_clock.report(out, None, a.late)
+    if a.late: lobby_clock.report(out, None, a.late); lobby_clock.hundredth(out, [name for name, found in results if name[0] in 'RM' and 'BENCH' in found])
     if a.b is not None and same: lobby_rounds.compare_turns(out, [name for name, found in results if name[0] == 'M' and 'BENCH' in found])
     elif a.b is not None: lobby_rounds.compare(out, names, [name for name, found in results if lobby_rounds.disturbed(found.get('seen'))])
     print('\n' + lobby_rounds.word([(found.get('seen'), found.get('who')) for name, found in results if 'BENCH' in found and not name.startswith('chip')]))

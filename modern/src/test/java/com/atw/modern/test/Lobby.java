@@ -5,6 +5,7 @@ import com.atw.modern.game.Mc;
 import com.atw.modern.game.Pixels;
 import com.mojang.authlib.GameProfile;
 import java.awt.image.BufferedImage;
+import java.lang.management.ManagementFactory;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -49,7 +50,7 @@ import net.minecraft.world.scores.criteria.ObjectiveCriteria;
 /**
  * Plays the lobby of 1.8.9 (scripts/benchmarks/lobby_scene.py wrote it down) in a world on this computer: the same players at the same places in the same tick, and the
  * camera's same way. The ground is set by the game's own server; whoever is there exists only in this client, so nothing goes over a network.
- * Steps: lobby build FILE, lobby enter, lobby round NAME, lobby side a|b STEP, lobby mix even|odd|off, lobby frames FOLDER.
+ * Steps: lobby build FILE, lobby enter, lobby round NAME, lobby side a|b STEP, lobby mix even|odd|off, lobby frames FOLDER, lobby at SECOND.
  */
 final class Lobby {
     private static final int ROUND = 400, PLAYER = -1000, STAND = -3000, FRAME = -5000, HEIGHT = 200;
@@ -75,6 +76,8 @@ final class Lobby {
     private static String name;
     private static boolean ticked;
     private static Path folder;
+    private static final com.sun.management.ThreadMXBean THREADS = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
+    private static long[] before;
 
     private Lobby() {}
 
@@ -94,10 +97,12 @@ final class Lobby {
                 if (name != null) return false;
                 if (began == 0 || at() < 1 || at() > 1.5) return false;
                 count = 0;
+                before = used();
                 name = w[1];
                 say("ROUND " + name);
                 return true;
             case "end": return name == null;
+            case "at": { double t = at() - Double.parseDouble(w[1]); return t >= 0 && t < .2; }
             default: throw new IllegalArgumentException(with);
         }
     }
@@ -382,9 +387,19 @@ final class Lobby {
             if (many > 0) parts.append(String.format(Locale.ROOT, " %s=%.0f/%.3fms", PARTS[p], many * 1e9 / sum, sum / 1e6 / many));
         }
         Arrays.sort(took);
-        say(String.format(Locale.ROOT, "BENCH %s fps=%.1f low1=%.1f low01=%.1f longest=%.2f p50=%.3f frames=%d", name, frames * 1e9 / (AT[frames] - AT[0]), low(took, 100), low(took, 1000), took[frames - 1] / 1e6, took[frames / 2] / 1e6, frames));
+        long[] now2 = used();
+        for (int i = 0; i < now2.length; i++) now2[i] -= before[i];
+        say(String.format(Locale.ROOT, "BENCH %s fps=%.1f low1=%.1f low01=%.1f longest=%.2f p50=%.3f frames=%d made=%.1fKB cpu=%.3f gc=%dx%dms compiler=%dms", name, frames * 1e9 / (AT[frames] - AT[0]), low(took, 100), low(took, 1000), took[frames - 1] / 1e6, took[frames / 2] / 1e6, frames,
+                now2[0] / 1024.0 / frames, now2[1] / 1e6 / frames, now2[2], now2[3], now2[4]));
         say(parts.toString());
         name = null;
+    }
+
+    /** Garbage and processor time of this thread, the collector's stops and their milliseconds, the compiler's milliseconds. */
+    private static long[] used() {
+        long stops = 0, stood = 0;
+        for (var one : ManagementFactory.getGarbageCollectorMXBeans()) if (!one.getName().contains("Cycles")) { stops += Math.max(0, one.getCollectionCount()); stood += Math.max(0, one.getCollectionTime()); }
+        return new long[]{THREADS.getThreadAllocatedBytes(Thread.currentThread().threadId()), THREADS.getCurrentThreadCpuTime(), stops, stood, ManagementFactory.getCompilationMXBean().getTotalCompilationTime()};
     }
 
     private static double low(long[] sorted, int share) {
