@@ -60,12 +60,8 @@ QVector<PackSpan> PackText::spans(const QString& text) {
                 color = qRgb(lift(qRed(color)), lift(qGreen(color)), lift(qBlue(color)));
             }
             span.color = int(color & 0xFFFFFF);
-            span.bold = false;
         } else if (code == QLatin1Char('r')) {
             span.color = -1;
-            span.bold = false;
-        } else if (code == QLatin1Char('l')) {
-            span.bold = true;
         }
     }
     flush();

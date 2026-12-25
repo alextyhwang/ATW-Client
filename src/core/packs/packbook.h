@@ -12,11 +12,10 @@
 #include "packscanner.h"
 #include "packselection.h"
 
-// A piece of a name in one color. Minecraft's color codes are already worked in.
+// A piece of a name in one color. Minecraft's color codes are already worked in; its code for bold counts for nothing, because every name is bold.
 struct PackSpan {
     QString text;
     int color = -1;             // -1: whatever the row uses
-    bool bold = false;
 };
 
 struct PackRow {

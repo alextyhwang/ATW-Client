@@ -42,7 +42,7 @@ void drawText(QPainter& painter, const QRectF& rect, const QString& text, const 
             run.chop(1);
         color = span.color < 0 ? normal : QColor(QRgb(span.color));
         painter.setPen(color);
-        painter.setFont(font(kTextSize, qEnvironmentVariableIsSet("TRY_OWN") ? name && span.bold : name));
+        painter.setFont(font(kTextSize, name));
         painter.drawText(QPointF(x, baseline), run);
         x += metrics.horizontalAdvance(run);
         if (run.size() < span.text.size())

@@ -267,7 +267,7 @@ public final class PacksPage {
         icon(row, left + 16, y + 8, ICON);
 
         float x = left + 80, end = right - 14 - (row.active ? 3 * 40 + 2 * 8 : 80) - 20;
-        name(row, row.name.isEmpty() ? List.of(new Span(row.text, -1, false)) : row.name, x, y + 14, end - x);
+        name(row, row.name.isEmpty() ? List.of(new Span(row.text, -1)) : row.name, x, y + 14, end - x);
         float at = x;
         at = part(row.version, at, y + 38, end, row.warn ? WARNING : 0xFF000000 | Theme.accent().top);
         at = part(row.what, at, y + 38, end, Surface.TEXT);

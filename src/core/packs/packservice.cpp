@@ -168,7 +168,7 @@ private:
             return {{"kind", row.kind == PackRow::Kind::Header ? "header" : "hint"}, {"text", row.text}};
         QJsonArray name;
         for (const PackSpan& span : PackText::spans(row.text))
-            name << QJsonObject{{"text", span.text}, {"color", span.color}, {"bold", span.bold}};
+            name << QJsonObject{{"text", span.text}, {"color", span.color}};
         QJsonObject result{{"kind", "pack"}, {"name", name}, {"version", row.version}, {"what", row.what}, {"note", row.note},
                            {"description", row.description.left(200)}, {"warn", row.warn},
                            {"usable", row.usable}, {"active", row.active}, {"first", row.first}, {"last", row.last},
