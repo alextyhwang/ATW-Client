@@ -190,7 +190,8 @@ final class Type {
     static void draw(String text, float size, float x, float y, int argb, float drop, int shadow) { draw(text, size, x, y, argb, drop, shadow, false); }
 
     static void draw(String text, float size, float x, float y, int argb, float drop, int shadow, boolean bold) {
-        if (drop > 0) draw(text, size, x, y + Math.max(1, Math.round(drop)), shadow, bold, 0);
+        // Strong letters stand a little higher: the shadow is half a cell deeper, down to a whole pixel, and begins right below them all the same.
+        if (drop > 0) draw(text, size, x, y + Math.max(1, Math.round(drop)), shadow, bold, bold ? stronger(size) : 0);
         draw(text, size, x, y, argb, bold);
     }
 

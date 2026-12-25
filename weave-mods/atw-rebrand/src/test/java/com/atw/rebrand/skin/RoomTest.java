@@ -235,7 +235,7 @@ class RoomTest {
 
     /** The letters of large buttons are smaller by what is between their strokes, so all strokes stay equally thick, on whole pixels. */
     @Test void tightLettersKeepTheirStrokes() {
-        for (int cell : new int[] {3, 4, 5, 7, 8}) for (String word : new String[] {"H", "E", "T", "m", "a", "S", "g"}) {
+        for (int cell : new int[] {3, 4, 5, 7, 8}) for (String word : new String[] {"H", "E", "T", "m", "n", "h", "u"}) {
             java.awt.image.BufferedImage whole = Type.raster(word, 8 * cell), tight = Type.raster(word, 8 * cell - 0.5f);
             for (java.awt.image.BufferedImage image : new java.awt.image.BufferedImage[] {whole, tight}) for (int y = 0; y < image.getHeight(); y++) for (int x = 0; x < image.getWidth(); x++) {
                 int alpha = image.getRGB(x, y) >>> 24;

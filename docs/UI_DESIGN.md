@@ -12,7 +12,7 @@ Alex decided these. They hold for the launcher and the game.
   that for the name on a large picture; everything else is told apart by its color. Text takes `Type` in the game, `LaunchShow::words` in the launcher's scenes and `AtwTheme::font()` in its windows.
 - **Bold is the name of a thing in a list or on a card**, in launcher and game alike: a mod, a pack, a shader, a version, a skin, a profile, and the same name above its own page. Headings, tabs,
   buttons, settings and their values, and every line below a name are normal. Bold makes each stroke half a pixel of the font stronger, in whole real pixels, and no word longer, so nothing has to be
-  measured twice. `Page.name` draws it in the game, `AtwTheme::font(size, true)` in the launcher.
+  measured twice. `Page.name` draws it in the game, `AtwTheme::font(size, true)` in the launcher. Its hard shadow is half a pixel of the font deeper than that of other words and starts right below the letters, also in whole real pixels (`Type.java`, `AtwTheme::shadowed`).
 - **The game's pages come in a few fixed sizes**, not one for every window: a GUI pixel is 2, 3, 4 or more real ones and everything is made of them. The usual screens show the same
   picture, with three mods in a row. [How](GAME_MENUS.md#sizes). The launcher's own window has one size and follows the system's scale.
 - **One wordmark**: ATW CLIENT on one line in raised pixel letters with a deep edge and a dark outline, ATW in the accent, CLIENT in white. Between letters 4/3 of a letter
