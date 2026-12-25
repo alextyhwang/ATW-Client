@@ -50,7 +50,7 @@ public final class Sampler {
         long next = System.nanoTime();
         while (on) {
             StackTraceElement[] stack = game.getStackTrace();
-            StringBuilder line = new StringBuilder(4096).append(Lobby.PARTS[Math.max(0, Lobby.part())]);
+            StringBuilder line = new StringBuilder(4096).append(Lobby.PARTS[Math.max(0, Lobby.part())]).append(Frames.ticked() ? "+" : "");
             for (int i = stack.length - 1; i >= 0; i--) line.append(';').append(stack[i].getClassName()).append('.').append(stack[i].getMethodName()).append(stack[i].isNativeMethod() ? "*" : "");
             STACKS.computeIfAbsent(line.toString(), k -> new int[1])[0]++;
             next += period;

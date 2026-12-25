@@ -51,6 +51,8 @@ public final class Measure implements Runnable {
     private String picture;
     private boolean ready;
 
+    static Path plan() { return plan; }
+
     static void say(String line) {
         System.out.println("[ATWMEASURE] " + line);
         try { Files.write(out, Collections.singletonList(line), StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND); }

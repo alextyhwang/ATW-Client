@@ -39,7 +39,7 @@ def read(file):
         elif line.startswith('# thread '): threads.append((float(line.split(' ', 3)[2]), line.split(' ', 3)[3]))
         elif line.startswith('# chip '): chip.append((float(line.split(' ', 4)[2]), float(line.split(' ', 4)[3]), line.split(' ', 4)[4]))
         elif line:
-            stack, count = line.rsplit(' ', 1); part, _, stack = stack.partition(';'); stacks.append((part, stack, int(count)))
+            stack, count = line.rsplit(' ', 1); part, _, stack = stack.partition(';'); part = part.rstrip('+'); stacks.append((part, stack, int(count)))
     return about, threads, chip, stacks
 
 
