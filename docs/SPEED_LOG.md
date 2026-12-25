@@ -40,6 +40,14 @@ ours, ours, Apple at the first size and ours, Apple, Apple, ours at the next two
 | Ours, every pass as the game asks | 1.88, later the same day 1.62 | 142 of 3,744,000 differ by more than 32 in the world, in the menu none by more than 1 |
 | The HUD straight into the window's picture | 1.50 against 1.62 in turns | the same as without |
 
+| Step, in the running game at 2400×1560 | Before | After | Pixels |
+|---|---|---|---|
+| World, motion blur and HUD in one pass, switched at random every 16 frames, three blocks of 3,300 frames | chip 3.03, 2.97, 2.95 ms with up to three frames under way, a frame 1.97, 1.93, 1.92 ms | chip 2.57, 2.49, 2.46, a frame 1.73, 1.69, 1.67 | the same, in the replay |
+| Depth for the outlines copied on the chip instead of through memory, one start each | 540 FPS on average, one pass half of the time | 593 and 623, 880 without outlines | the same, in the replay |
+
+After the one pass, before the depth: 2560×1440 559/181, 573/283, 560/276, 586/299 against 240/82, 253/118, 251/119, 246/116 with Apple's OpenGL in turns. Full screen 3024×1964 360/106 and 366/133 with a compiler beside it, then 406/239 and
+413/176, against 180/92, 182/102, 182/96, 181/74.
+
 Sides of the ground that look away left out (`GroundSides`), in the game, switched at random: chip 2.155 instead of 2.292 ms, −6.0 % (−0.145 to −0.072 ms), rounds of 491 to 501 instead of 471 to 490 FPS, no ground pixel differs. Slower with Apple's
 OpenGL, so the agent switches it on only for this library.
 

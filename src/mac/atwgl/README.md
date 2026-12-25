@@ -23,6 +23,9 @@ Why it is faster: the Mac waits for its graphics chip. Apple's OpenGL gives it t
 - Rows count from below in all pictures. Only the way to the screen turns them round.
 - A texture without alpha reads 1 there, whatever a copy from the framebuffer left in it. Lines are at most 16 pixels wide, as with Apple's OpenGL.
 - Textures and buffers change through copies in the order of the draws, never directly: frames on their way still read the old bytes.
+- **World, motion blur and HUD are one pass** (`Frame::join`). The blur reads the world only at its own pixel, so the world need never leave the chip's tiles. `glsl::link` proves that from the text of the shader, `screenWide` from its
+  corners. A picture that stayed in the tiles and is asked for after all goes through `gone`, which ends the joining and is a doubt.
+- A pass that begins because of a copy in the middle, as for the outlines' depth, costs a store and a load of everything. Without outlines a frame takes 1.10 instead of 1.59 ms.
 - The game's own picture goes straight to the window. Who reads it between two frames, as a screenshot does, goes through `back`.
 - **Compiling a shader takes up to 0.4 s.** `looks` and `shaders/` beside the library list every pipeline a game needed. They are built on other threads while the next game loads. `shaders/` holds texts made from the game's and Lunar's
   shaders: they belong into a package, never into this repository.
@@ -43,6 +46,7 @@ game's log, `This start takes Apple's OpenGL`. A newer library gets a new chance
 | `ATW_GL_TRIAL=1` | does not write `apple` |
 | `ATW_GL_PASSES=N` | lists the passes of frame N |
 | `ATW_GL_WINDOW=1`, `ATW_REPLAY_AFTER=1` | treats the last picture of a replay as the window, and looks at it after the end of the frame |
+| `ATW_GL_JOIN=0`, `ATW_GL_COMPARE=1` | without the one pass; both ways at random in a running game, with the chip's time |
 | `ATW_GL_WATCH=1` | every 30 seconds: numbers of textures, buffers, lists, and Metal's memory |
 | `ATW_GL_FOLDER=DIR` | another place for `apple`, `looks` and `shaders` |
 
