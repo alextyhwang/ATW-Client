@@ -12,6 +12,7 @@
 #include <set>
 #include <memory>
 #include <time.h>
+#include <sys/stat.h>
 #include <simd/simd.h>
 #ifndef GL_COPY_READ_BUFFER
 #define GL_COPY_READ_BUFFER 0x8F36
@@ -208,9 +209,10 @@ uint32_t layout(const Layout& l) { auto k=key(l); auto f=layoutIds.find(k); if (
 
 /** What a pipeline is made of, without the numbers of this session: written down, so that the next start builds it before it is needed. */
 struct Recipe { uint64_t code; Look look; Layout layout; };
-std::mutex gate; std::unordered_map<std::string,std::shared_future<id<MTLRenderPipelineState>>> made; std::unordered_map<std::string,std::shared_future<id<MTLLibrary>>> sources; std::vector<Recipe> known,fresh; std::unordered_map<uint64_t,std::string> texts;
+std::mutex gate; std::unordered_map<std::string,std::shared_future<id<MTLRenderPipelineState>>> made; std::unordered_map<std::string,std::shared_future<id<MTLLibrary>>> sources; std::vector<Recipe> known,fresh; std::unordered_map<uint64_t,std::string> texts; std::unordered_map<uint64_t,bool> stored;
 dispatch_queue_t builders() { static dispatch_queue_t q=dispatch_queue_create("atw.metal.pipelines",dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_CONCURRENT,QOS_CLASS_USER_INITIATED,0)); return q; }
 uint64_t hashOf(const std::string& t) { uint64_t h=1469598103934665603ull; for (unsigned char c:t) h=(h^c)*1099511628211ull; return h; }
+std::string name(uint64_t h) { char b[24]; snprintf(b,sizeof b,"%016llx.metal",h); return b; }
 std::string headOf(const Look& k,const Layout& l) {
     std::string head; for (int i=0;i<16;++i) if (k.whole>>i&1 && l.format[i]) { auto f=MTLVertexFormat(l.format[i]); bool sign=f==MTLVertexFormatShort2||f==MTLVertexFormatShort4||f==MTLVertexFormatChar4; int n=f==MTLVertexFormatUShort2||f==MTLVertexFormatShort2||f==MTLVertexFormatUChar2?2:4; head+="#define INT_"+std::to_string(i)+(sign?" int":" uint")+std::to_string(n)+"\n"; }
     if (l.format[Color]) head+="#define HAS_COLOR\n"; if (l.format[Normal]) head+="#define HAS_NORMAL\n"; if (l.format[Uv0]) head+="#define HAS_UV0\n"; return head;
@@ -246,14 +248,18 @@ void prepare(const Recipe& r,const std::string& text) {
     auto own=std::make_shared<std::promise<id<MTLRenderPipelineState>>>(); { std::lock_guard<std::mutex> l(gate); auto k=key(r); if (made.count(k)) return; made[k]=own->get_future().share(); }
     dispatch_async(builders(),^{ own->set_value(build(r,text)); });
 }
-const char VERSION[]="ATW1";
+const char VERSION[]="ATW2";
 void recall() {
     if (folder.empty()) return; auto* f=fopen((folder+"/looks").c_str(),"rb"); if (!f) return; char v[4]; uint32_t size=0; if (fread(v,4,1,f)==1 && !memcmp(v,VERSION,4) && fread(&size,4,1,f)==1 && size==sizeof(Recipe)) { Recipe r; while (known.size()<4000 && fread(&r,sizeof r,1,f)==1) known.push_back(r); } fclose(f);
-    for (auto& r:known) if (!r.code) prepare(r,"");
+    // With the texts beside the list everything is built while the game still loads, a first start too when the package brings both.
+    for (auto& r:known) if (r.code && !texts.count(r.code)) { auto& t=texts[r.code]; if (auto* f=fopen((folder+"/shaders/"+name(r.code)).c_str(),"rb")) { char b[4096]; size_t n; while ((n=fread(b,1,sizeof b,f))>0) t.append(b,n); fclose(f); if (hashOf(t)!=r.code) t.clear(); } }
+    for (auto& r:known) if (!r.code) prepare(r,""); else if (!texts[r.code].empty()) prepare(r,texts[r.code]);
 }
 void note() {
     if (fresh.empty()||folder.empty()) { fresh.clear(); return; } auto path=folder+"/looks"; bool there=false; if (!known.empty()) if (auto* f=fopen(path.c_str(),"rb")) { there=true; fclose(f); }
-    if (auto* f=fopen(path.c_str(),there?"ab":"wb")) { if (!there) { uint32_t size=sizeof(Recipe); fwrite(VERSION,4,1,f); fwrite(&size,4,1,f); } fwrite(fresh.data(),sizeof(Recipe),fresh.size(),f); fclose(f); } known.insert(known.end(),fresh.begin(),fresh.end()); fresh.clear();
+    if (auto* f=fopen(path.c_str(),there?"ab":"wb")) { if (!there) { uint32_t size=sizeof(Recipe); fwrite(VERSION,4,1,f); fwrite(&size,4,1,f); } fwrite(fresh.data(),sizeof(Recipe),fresh.size(),f); fclose(f); }
+    mkdir((folder+"/shaders").c_str(),0755); for (auto& r:fresh) if (r.code && !stored[r.code]) { stored[r.code]=true; for (auto& [n,p]:programs) if (p.hash==r.code) { if (auto* f=fopen((folder+"/shaders/"+name(r.code)).c_str(),"wb")) { fwrite(p.code.source.data(),1,p.code.source.size(),f); fclose(f); } break; } }
+     known.insert(known.end(),fresh.begin(),fresh.end()); fresh.clear();
 }
 id<MTLRenderPipelineState> pipeline(const Look& k) {
     static std::string lastKey; static __unsafe_unretained id<MTLRenderPipelineState> last=nil; auto asked=key(k);
