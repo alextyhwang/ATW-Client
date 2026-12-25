@@ -19,6 +19,8 @@ bool reducedMotion();
 // Lays a window over the menu bar, the Dock and a full-screen game, in every Space. Before show(), so that it opens without
 // macOS's zoom, and again after it, because Qt sets its own level then.
 void coverEverything(QWidget* widget);
+// Its colors mean sRGB. Without this they are the screen's own, which are stronger on every Mac of the last years.
+void standardColors(QWidget* widget);
 // Above our other windows, and the program in front stays in front. QWidget::raise() takes the keyboard from it.
 void lift(QWidget* widget);
 // Without a window a program has no business in the Dock or in Cmd+Tab. Starting it again or clicking it where it was kept there still reaches it.

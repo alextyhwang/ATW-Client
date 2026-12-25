@@ -246,4 +246,11 @@ class RoomTest {
         for (String part : new String[] {"kLeast = " + Room.LEAST, "kMost = " + Room.MOST, "wide / 600, tall / 333", "wide >= cell * 540 && tall >= cell * 320", "kMark = " + Room.MARK, "kName = " + (int) Room.NAME, "kWords = " + (int) Room.WORDS,
                 "kTrack = " + (int) Room.TRACK, "kTrackWide = " + (int) Room.TRACK_WIDE, "kBarHigh = " + (int) Room.BAR_HIGH, "kLetters = " + 2 * Type.GRID, "game.height() - 52 * s"}) assertTrue(launcher.contains(part), part);
     }
+
+    /** On the Mac each surface says what its colors mean. With another answer than the game's all of them jump where the menu takes over, and no saved picture shows it. */
+    @Test void onTheMacFilmLauncherAndGameMeanTheSameColors() throws IOException {
+        String launcher = Files.readString(Path.of("../../src/launch/launchshow.cpp")), film = Files.readString(Path.of("../../src/launch/film_mac.mm"));
+        assertTrue(film.contains("layer.colorspace = over.window.colorSpace.CGColorSpace"), "the film takes its window's colors");
+        assertTrue(launcher.replaceAll("\s+", " ").contains("if (QVersionNumber::fromString(gameVersion) >= QVersionNumber(26, 2)) MacDesktop::standardColors(this)"), "the window takes the game's");
+    }
 }
