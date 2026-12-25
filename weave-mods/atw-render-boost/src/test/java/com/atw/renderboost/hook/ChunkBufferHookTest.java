@@ -59,10 +59,18 @@ class ChunkBufferHookTest {
     @Test void shrinksOnlyWorldRendererInitialSizesAndIsIdempotent() throws Exception {
         ClassNode node = builder(2097152, 131072, 131072, 262144);
         new ChunkBufferHook().transform(node, cfg());
-        assertEquals(java.util.Arrays.asList(393216, 49152, 49152, 98304, 2097152), ints(node));
+        assertEquals(java.util.Arrays.asList(2097152, 131072, 131072, 262144), asked(node.methods.get(0)));
         new ChunkBufferHook().transform(node, cfg());
-        assertEquals(java.util.Arrays.asList(393216, 49152, 49152, 98304, 2097152), ints(node), "second pass changes nothing");
+        assertEquals(java.util.Arrays.asList(2097152, 131072, 131072, 262144), asked(node.methods.get(0)), "second pass changes nothing");
         new Analyzer<>(new BasicVerifier()).analyze(node.name, node.methods.get(0));
+    }
+
+    /** The sizes that are given to ChunkBufferHook.size where the buffer is made. */
+    private static List<Integer> asked(MethodNode method) {
+        List<Integer> out = new ArrayList<>();
+        for (AbstractInsnNode insn : method.instructions)
+            if (insn instanceof MethodInsnNode && ((MethodInsnNode) insn).name.equals("size")) out.add((Integer) ((LdcInsnNode) insn.getPrevious()).cst);
+        return out;
     }
 
     @Test void leanSizesAreSmallerAndNeverVanillaSizes() {
@@ -96,10 +104,7 @@ class ChunkBufferHookTest {
         }
         new ChunkBufferHook().transform(node, cfg());
         MethodNode init = node.methods.stream().filter(m -> m.name.equals("<init>")).findFirst().get();
-        List<Integer> sizes = new ArrayList<>();
-        for (AbstractInsnNode insn : init.instructions)
-            if (insn instanceof LdcInsnNode && ((LdcInsnNode) insn).cst instanceof Integer) sizes.add((Integer) ((LdcInsnNode) insn).cst);
-        assertEquals(java.util.Arrays.asList(393216, 49152, 49152, 98304), sizes);
+        assertEquals(java.util.Arrays.asList(2097152, 131072, 131072, 262144), asked(init));
         new Analyzer<>(new BasicVerifier()).analyze(node.name, init);
     }
 }
