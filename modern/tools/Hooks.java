@@ -15,7 +15,7 @@ public final class Hooks {
     private static final List<String> missing = new ArrayList<>();
 
     public static void main(String[] args) throws Exception {
-        for (int i = 1; i < args.length; i++) if (Files.exists(Path.of(args[i]))) jars.add(new ZipFile(args[i]));
+        for (int i = 0; i < args.length; i++) if (Files.exists(Path.of(args[i]))) jars.add(new ZipFile(args[i]));
         int looked = 0;
         try (ZipFile mod = new ZipFile(args[0])) {
             for (ZipEntry entry : Collections.list(mod.entries())) {
