@@ -66,6 +66,7 @@ Update::Latest Update::Latest::read(const QByteArray& json, const QString& syste
     const QJsonArray list = one[QStringLiteral("list")].toArray();
     Latest latest{one[QStringLiteral("version")].toString(), qint64(one[QStringLiteral("build")].toDouble()), strings(one[QStringLiteral("news")]).mid(0, 3),
                   list.at(0).toString().toLatin1(), qint64(list.at(1).toDouble())};
+    latest.big = qint64(one[QStringLiteral("big")].toDouble(double(latest.build)));
     static const QRegularExpression number(QStringLiteral("^\\d{1,3}(\\.\\d{1,3}){1,3}$"));
     if (all[QStringLiteral("format")].toInt() != 1 || !hash(latest.list) || latest.size <= 0 || latest.size > (64 << 20) || !number.match(latest.version).hasMatch())
         return {};

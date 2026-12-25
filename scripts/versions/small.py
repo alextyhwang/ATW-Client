@@ -215,10 +215,24 @@ def version():
     return re.search(r"set\(LCQT_VERSION ([\d.]+)\)", (HERE.parents[1] / "CMakeLists.txt").read_text("utf-8"))[1]
 
 
+def inner():
+    """Our own count, which players never see: "v5"."""
+    return re.search(r"set\(LCQT_VERSION_TAG (v\d+)\)", (HERE.parents[1] / "CMakeLists.txt").read_text("utf-8"))[1]
+
+
+def written(text):
+    return (HERE.parents[1] / "docs/NEWS.md").read_text("utf-8") if text is None else text
+
+
+def big(wanted, text=None):
+    """Whether the launcher plays the whole scene for this update: "big" behind the name in docs/NEWS.md."""
+    return bool(re.search(rf"^## {re.escape(wanted)} big$", written(text), re.M))
+
+
 def news(wanted, short, text=None):
-    """The lines of a version in docs/NEWS.md, as the launcher shows them after an update. "[windows mac] ..." is only for these systems."""
-    text = (HERE.parents[1] / "docs/NEWS.md").read_text("utf-8") if text is None else text
-    part = re.search(rf"^## {re.escape(wanted)}\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    """The lines of a build in docs/NEWS.md, as the launcher shows them after an update. "[windows mac] ..." is only for these systems."""
+    text = written(text)
+    part = re.search(rf"^## {re.escape(wanted)}(?: big)?\n(.*?)(?=^## |\Z)", text, re.M | re.S)
     lines = [line[2:].strip() for line in part[1].splitlines() if line.startswith("- ")] if part else []
     marked = [re.fullmatch(r"(?:\[([a-z ]+)\] )?(.*)", line).groups() for line in lines]
     lines = [line for systems_, line in marked if not systems_ or short in systems_.split()]
@@ -251,12 +265,14 @@ def updates(out, names, public, windows, base, short, before):
     names = sorted({*names, UPDATE})
     brought = {each[0]: each[1] for each in json.loads((out / "versions/files.json").read_text("utf-8"))["files"] if each[0]}
     rows = [row(out, name, windows, public, brought) for name in names if name != UPDATE]
-    about = {"version": version(), "news": news(version(), short)}
+    about = {"version": version(), "inner": inner(), "news": news(inner(), short)}
     content = hashlib.sha256(json.dumps([about["version"], [each[:4] for each in rows]]).encode()).hexdigest()
     # The computers that pack know nothing of each other, but all know the time. The same files once more are no update.
     build = before["build"] if before.get("content") == content else int(time.strftime("%Y%m%d%H%M", time.gmtime()))
     if build <= before.get("build", 0) and before.get("content") != content:
         build = before["build"] + 1
+    # Whoever is older than the last big update sees the scene, also when a small one came after it.
+    about["big"] = build if big(inner()) and before.get("inner") != inner() else before.get("big", 0)
     packing.write(out / UPDATE, json.dumps({"format": 1, "address": base + "/", "system": short, "version": about["version"], "build": build, "files": names}, indent=0))
     rows.append(row(out, UPDATE, windows, public, {}))
     text = json.dumps(sorted(rows), separators=(",", ":")).encode()

@@ -59,7 +59,7 @@ QString lockPath(const GameVersions::Version& version) { return store(version.id
 // Everything the class cache depends on, by name, size and date. The game itself looks at the contents, and says so when this was too careful.
 QByteArray stamp(const GameVersions::Version& version) {
     QCryptographicHash sum(QCryptographicHash::Sha1);
-    sum.addData(QByteArray(BuildConfig::VERSION.toUtf8()) + '\n' + version.id.toUtf8() + '\n' + version.pin + '\n');
+    sum.addData(QByteArray((BuildConfig::VERSION + BuildConfig::VERSION_TAG).toUtf8()) + '\n' + version.id.toUtf8() + '\n' + version.pin + '\n');
     QStringList folders{version.classic() ? FS::getWeaveModsDirectory() : GameVersions::modsDirectory(version)};
     if (version.classic())
         folders << FS::combinePaths(FS::getLunarDirectory(), QStringLiteral("offline/multiver")) << FS::combinePaths(FS::getPackageRoot(), QStringLiteral("runtime/weave"));

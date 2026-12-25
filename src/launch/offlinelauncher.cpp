@@ -27,6 +27,7 @@
 #include <QGuiApplication>
 #include <QScreen>
 
+#include <algorithm>
 #include <memory>
 #include <vector>
 
@@ -1207,6 +1208,13 @@ QStringList OfflineLauncher::sanitizeJvmArgs(const QStringList& args, QStringLis
     return filteredArgs;
 }
 
+// A list with a gap, such as ["a.zip",], ends 1.8.9 before its window. Only the shape counts: names can be in the system's code page.
+static bool isPackList(const QByteArray& text) {
+    const QJsonDocument list = QJsonDocument::fromJson(QString::fromLatin1(text).toUtf8());
+    const QJsonArray all = list.array();
+    return list.isArray() && std::all_of(all.begin(), all.end(), [](const QJsonValue& each) { return each.isString(); });
+}
+
 void OfflineLauncher::sanitizeMinecraftOptions(const QString& gameDir, int maxFps) {
     QString optionsPath = FS::combinePaths(gameDir, QStringLiteral("options.txt"));
     QFile optionsFile(optionsPath);
@@ -1220,6 +1228,9 @@ void OfflineLauncher::sanitizeMinecraftOptions(const QString& gameDir, int maxFp
             QByteArray trimmed = line.trimmed();
             if (trimmed == "streamPreferredServer:") {
                 line = "streamPreferredServer:default";
+                changed = true;
+            } else if (const qsizetype at = trimmed.indexOf(':'); (trimmed.startsWith("resourcePacks:") || trimmed.startsWith("incompatibleResourcePacks:")) && !isPackList(trimmed.mid(at + 1))) {
+                line = trimmed.left(at + 1) + "[]";
                 changed = true;
             } else if (trimmed.startsWith("maxFps:")) {
                 foundMaxFps = true;

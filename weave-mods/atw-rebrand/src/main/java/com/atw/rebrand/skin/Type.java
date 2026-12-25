@@ -47,19 +47,28 @@ final class Type {
      * What belongs together is told apart by its color: a row (ROW), what leads through a page (BAR), and small words (NOTE).
      */
     static final float NOTE = 2 * GRID, ROW = NOTE, BAR = NOTE, HEAD = 2 * NOTE;
+    /** The words on the large buttons of the main menu, the Esc menu and the question before quitting. In between, so the one size whose cells are whole real pixels and not whole GUI pixels. */
+    static final float BUTTON = 1.5f * NOTE;
     /** Letters are never smaller than this, in real pixels. */
     static final int LEAST = Room.LEAST * GRID;
 
-    static float step(float design) { return design <= ROW ? ROW : HEAD; }
+    static float step(float design) { return design <= ROW ? ROW : design <= BUTTON ? BUTTON : HEAD; }
 
     /** The real pixels for a size of the design in this window. */
-    static float of(float design) { return Math.max(GRID, GRID * (float) Math.floor(step(design) * Paint.s / GRID + 0.001f)); }
+    static float of(float design) {
+        // Half as large again as a row, up to the next real pixel: 3, 5, 6, 8 and 9 for GUI pixels of 2 to 6.
+        if (step(design) == BUTTON) return GRID * Math.max(1, (float) Math.ceil(Paint.cell() * 1.5f - 0.01f));
+        return Math.max(GRID, GRID * (float) Math.floor(step(design) * Paint.s / GRID + 0.001f));
+    }
 
     /** The height of its capitals. */
     static float capitals(float size) { return size * CAPITALS / GRID; }
 
-    /** How far below the upper edge of something this tall its capitals begin when they are in the middle, on a whole GUI pixel. Small letters weigh more at the bottom, so an odd one goes above them. */
-    static float inside(float height, float size) { return (float) Math.floor((height - capitals(size)) / 2 / Paint.cell() + 0.01f) * Paint.cell(); }
+    /** How far below the upper edge of something this tall its capitals begin when they are in the middle, on a whole GUI pixel, or a real one for the letters of large buttons. Small letters weigh more at the bottom, so an odd one goes above them. */
+    static float inside(float height, float size) {
+        float grain = size == of(BUTTON) ? 1 : Paint.cell();
+        return (float) Math.floor((height - capitals(size)) / 2 / grain + 0.01f) * grain;
+    }
 
     /** For Minecraft's own screens, where everything follows its GUI scale and the smallest one is small. */
     static float small(float wanted) {

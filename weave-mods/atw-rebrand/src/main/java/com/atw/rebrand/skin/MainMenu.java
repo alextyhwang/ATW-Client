@@ -8,7 +8,7 @@ import net.minecraft.client.gui.GuiSelectWorld;
 public final class MainMenu {
     private static float unit = 2;
     /** The three buttons, as wide as the name above them, and their distance. */
-    static final float WIDE = Wordmark.width(Wordmark.NAME, Room.MARK), LEFT = 720 - WIDE / 2, HIGH = 52, FIRST = 347, STEP = HIGH + 4 + 12, NAME = 239;
+    static final float WIDE = Wordmark.width(Wordmark.NAME, Room.MARK), LEFT = 720 - WIDE / 2, HIGH = 56, EDGE = 6, FIRST = 347, STEP = HIGH + EDGE + 12, NAME = 239;
 
 
     private MainMenu() {}
@@ -88,11 +88,11 @@ public final class MainMenu {
                 float barX = Paint.x(720 - Room.bar() / 2), barY = Paint.y(Room.TRACK + 6), barWide = Room.bar() * s, barFace = Room.BAR_HIGH * s;
                 float nowX = barX + (left - barX) * grown, nowY = barY + (top - barY) * grown, nowWide = barWide + (wide - barWide) * grown, nowFace = barFace + (face - barFace) * grown;
                 Surface.between(nowX, nowY, nowWide, nowFace, grown, Theme.accent());
-                Reveal.arriving(Reveal.in(430, 90), 0, () -> Surface.label(label, nowX, nowY, nowWide, nowFace, Type.ROW, 1, true));
+                Reveal.arriving(Reveal.in(430, 90), 0, () -> Surface.label(label, nowX, nowY, nowWide, nowFace, Type.BUTTON, 1, true));
                 return;
             }
-            float move = Surface.raised(left, top, wide, face, Surface.Size.NORMAL, primary ? Theme.accent() : null, over, pressed, true);
-            Surface.label(label, left, top + move, wide, face, Type.ROW, Surface.light(over, pressed), true);
+            float move = Surface.raised(left, top, wide, face, Surface.Size.LARGE, primary ? Theme.accent() : null, over, pressed, true);
+            Surface.label(label, left, top + move, wide, face, Type.BUTTON, Surface.light(over, pressed), true);
         }));
     }
 

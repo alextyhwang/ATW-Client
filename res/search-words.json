@@ -362,7 +362,6 @@
     "shieldHeight": "low shield, small shield, block, hand",
     "overlay_mod/waterSourceOutline": "water block, source block, liquid, find water",
     "overlay_mod/oreOutlines": "ores, diamonds, highlight ore, glowing ores",
-    "general/smartDisconnect": "leave confirm, are you sure, quit warning, disconnect",
     "general/verifyTransfers": "server transfer, redirect, security, cookies",
     "general/autoReconnect": "rejoin, kicked, lost connection, disconnected",
     "general/streamerMode": "hide ip, recording, obs, twitch, privacy",

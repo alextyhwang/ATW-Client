@@ -35,7 +35,7 @@ helps is fewer calls. FPS of an M3 Pro, 1200 x 780 points, 12 chunks, 40 players
 
 | | FPS |
 | --- | --- |
-| As in 1.0.2, one pixel per point | 80, 85 |
+| As in v4, one pixel per point | 80, 85 |
 | All pixels, nothing else changed | 70, 72 |
 | The ground from vertex buffers | 116, 117 |
 | Players, labels and particles as on Zink | 143, 152, 168 |
@@ -47,7 +47,7 @@ helps is fewer calls. FPS of an M3 Pro, 1200 x 780 points, 12 chunks, 40 players
   VBOs" says, and draws from display lists. `RegionCopies` in Render Boost moves the ground without that extension. Where even that is not possible, the option counts as off, and the buffers stay.
 - **The window.** After each frame LWJGL calls `NSOpenGLContext`'s update, for which Lunar's build goes to macOS's main thread and waits, 0.3 ms every time (`MacFrames`).
 - `-Datw.mac.fast=false` in the Java arguments switches all of it off, `-Datw.mac.fast=players,update,regions` names what stays on.
-- Without outlines 1.0.2 had 95 and 98 FPS, today 224 and 227.
+- Without outlines v4 had 95 and 98 FPS, today 224 and 227.
 - Hardly anything waits behind the graphics chip: at the end of a frame 0.4 frames on average were not drawn yet. So a limit on waiting frames brought nothing, and `glFinish` cost a fifth of the frames.
 
 RawInput and NoHitDelay change how the game feels, not its frame rate or ping.
