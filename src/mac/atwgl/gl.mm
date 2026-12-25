@@ -307,7 +307,8 @@ id<MTLRenderPipelineState> build(const Recipe& r,const std::string& text) { @aut
 } }
 void prepare(const Recipe& r,const std::string& text) {
     auto own=std::make_shared<std::promise<id<MTLRenderPipelineState>>>(); { std::lock_guard<std::mutex> l(gate); auto k=key(r); if (made.count(k)) return; made[k]=own->get_future().share(); }
-    dispatch_async(builders(),^{ own->set_value(build(r,text)); });
+    // Copies of its own: a block keeps references as they are, and what they point to may be gone by then.
+    Recipe mine=r; std::string words=text; dispatch_async(builders(),^{ own->set_value(build(mine,words)); });
 }
 const char VERSION[]="ATW3";
 void recall() {
