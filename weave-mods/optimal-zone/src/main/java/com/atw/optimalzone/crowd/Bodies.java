@@ -148,6 +148,8 @@ public final class Bodies {
     public static boolean writing() { return writing && GL11.glGetInteger(GL11.GL_LIST_INDEX) == 0; }
     /** While true, our other outline code leaves the living thing of an event to us. */
     public static boolean taking() { return taking; }
+    /** The bodies of this frame are not drawn yet. */
+    static boolean waiting() { return open; }
 
     /** In place of the call that draws an entity. */
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -183,9 +185,11 @@ public final class Bodies {
             RenderLivingEvent before = new RenderLivingEvent.Pre(render, who, x, y, z, partial);
             EventBus.postEvent(before);
             if (before.isCancelled()) return true;
-            if (rig.pieces.length + rig.rest.length > 0 || rig.thing >= 0 || rig.unseen && rig.real) build(rig, x, y, z, partial);
-            Names.draw((Render) render, who, x, y, z);
-            EventBus.postEvent(new RenderLivingEvent.Post(render, who, x, y, z, partial));
+            if (laters == LATER.size()) LATER.add(new Later());
+            Later l = LATER.get(laters++);
+            l.rig = rig; l.x = x; l.y = y; l.z = z; l.partial = partial; l.block = Game.light(true); l.sky = Game.light(false); l.through = false;
+            l.sneak = rig.sneaks && who instanceof EntityPlayer;
+            if (rig.pieces.length + rig.rest.length > 0 || rig.thing >= 0 || rig.unseen && rig.real) build(rig, l);
         } finally { taking = false; }
         return true;
     }
@@ -230,13 +234,14 @@ public final class Bodies {
         model.setRotationAngles(swing, amount, age, head, pitch, PIXEL, rig.who);
     }
 
-    private static void build(Rig rig, double x, double y, double z, float partial) {
+    private static void build(Rig rig, Later l) {
         EntityLivingBase who = rig.who;
+        double x = l.x, y = l.y, z = l.z;
+        float partial = l.partial;
         float body = between(who.prevRenderYawOffset, who.renderYawOffset, partial), head = between(who.prevRotationYawHead, who.rotationYawHead, partial) - body;
         float pitch = who.prevRotationPitch + (who.rotationPitch - who.prevRotationPitch) * partial, age = who.ticksExisted + partial;
         float amount = Math.min(1, who.prevLimbSwingAmount + (who.limbSwingAmount - who.prevLimbSwingAmount) * partial), swing = who.limbSwing - who.limbSwingAmount * (1 - partial);
-        boolean player = who instanceof EntityPlayer;
-        int block = Game.light(true), sky = Game.light(false);
+        int block = l.block, sky = l.sky;
         boolean shown = rig.real && (rig.unseen ? mod.shouldRenderInvisOverlay() : mod.shouldRenderChams());
         if (rig.pieces.length > 0 || shown || rig.thing >= 0) {
             pose(rig, swing, amount, age, head, pitch, partial);
@@ -274,13 +279,8 @@ public final class Bodies {
                 GlThings.things.add(rig.thing, poses, 2 * Pose.SIZE, rig.grip, plain);
             }
         }
-        if (rig.rest.length > 0 || HandOver.asked()) {
-            if (laters == LATER.size()) LATER.add(new Later());
-            Later l = LATER.get(laters++);
-            l.rig = rig; l.x = x; l.y = y; l.z = z; l.partial = partial; l.body = body; l.swing = swing; l.amount = amount; l.age = age; l.head = head; l.pitch = pitch; l.block = block; l.sky = sky;
-            l.through = shown && !rig.unseen;
-            l.sneak = rig.sneaks && player;
-        }
+        l.body = body; l.swing = swing; l.amount = amount; l.age = age; l.head = head; l.pitch = pitch;
+        l.through = shown && !rig.unseen;
     }
 
     static void end() {
@@ -295,6 +295,8 @@ public final class Bodies {
             for (int i = 0; i < laters; i++) if (LATER.get(i).rig.rest.length > 0) later(LATER.get(i));
             if (laters > 0) { GlStateManager.disableBlend(); GlStateManager.enableCull(); GlStateManager.color(1, 1, 1, 1); }
             if (fills.count() > 0) GlBoxes.outlines();
+            // What comes after somebody in the game, names and the events of other mods, has to find them drawn.
+            for (int i = 0; i < laters; i++) after(LATER.get(i));
         } catch (RuntimeException | LinkageError error) {
             on = false;
             OptimalZoneMod.log("[ATW Overlay] Players in the old way: " + error);
@@ -305,6 +307,16 @@ public final class Bodies {
             ALL.add(0, rig);
             if (rig.seen == now) look(rig);
         }
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void after(Later l) {
+        OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, l.block, l.sky);
+        taking = true;
+        try {
+            Names.draw((Render) l.rig.render, l.rig.who, l.x, l.y, l.z);
+            EventBus.postEvent(new RenderLivingEvent.Post(l.rig.render, l.rig.who, l.x, l.y, l.z, l.partial));
+        } finally { taking = false; }
     }
 
     /** Nobody could draw them: the game does, still in this frame, and in the next second too. */
