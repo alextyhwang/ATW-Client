@@ -6,6 +6,8 @@ namespace {
 constexpr int kStarts = 5;          // so many are remembered
 constexpr double kFirst = 1.15;     // the first start of a build against a usual one, when nobody knows
 constexpr double kTrust = .6;       // how much one step moves the guess
+constexpr double kEarly = .8;       // steps before that say little: they are late by half a second for nothing
+constexpr double kGrace = .4;       // so much a step may be late before that means anything
 constexpr double kLeast = .4;       // there is always something left before the menu is drawn
 // Where the steps of a start usually are between the click and the menu, for a computer that has never started this one. The names are those LaunchShow::watch gives.
 struct Usual { const char* name; double part; };
@@ -67,7 +69,7 @@ void StartGuess::reached(const QByteArray& step, double seconds) {
         return;
     now << Step{step, seconds};
     const double was = known(step);
-    if (was <= from || was < .8)        // the first moments say little
+    if (was <= from || was < kEarly)
         return;
     // How fast it is on the way so far, and on the last part of it.
     const double all = seconds / was, part = was - from > .4 ? (seconds - at) / (was - from) : all;
@@ -80,8 +82,8 @@ double StartGuess::left(double seconds) const {
     double slow = scale;
     // The next step has not come although it should have.
     for (const Step& each : then)
-        if (each.at > from + .05 && !std::any_of(now.begin(), now.end(), [&](const Step& one) { return one.name == each.name; })) {
-            slow = std::max(slow, (seconds - at) / std::max(.3, each.at - from));
+        if (each.at > from + .05 && each.at >= kEarly && !std::any_of(now.begin(), now.end(), [&](const Step& one) { return one.name == each.name; })) {
+            slow = std::max(slow, (seconds - at - kGrace) / std::max(.8, each.at - from));
             break;
         }
     const double rest = at + (thenWhole - from) * slow - seconds;

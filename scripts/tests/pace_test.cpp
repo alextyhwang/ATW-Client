@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <tuple>
 #include <vector>
 
 #include "buildconfig.h"
@@ -189,13 +190,14 @@ int main(int argc, char* argv[]) {
             CHECK(f.arrived && !f.tooFar && f.wait < 7 && f.fastest < 1.55);
         }
     // The very first start: nothing is remembered.
-    for (const bool classic : {true, false}) for (const double real : {8., 10., 14., 25.}) {
+    for (const auto& [classic, thought, real] : std::initializer_list<std::tuple<bool, double, double>>{{true, 12, 8}, {true, 12, 10}, {true, 12, 14}, {true, 12, 25}, {false, 12, 8}, {false, 12, 10}, {false, 12, 14},
+                                                                                                       {false, 18, 12}, {false, 18, 18}, {false, 18, 25}}) {
         std::vector<QPair<QByteArray, double>> steps;
         for (const auto& step : classic ? kTold : kToldNewer)
             steps.push_back({step.first, step.second * real / (classic ? 7.43 : 8.18)});
-        const Flight f = fly(classic ? lobby : cave, StartGuess({}, "v1", 12, classic), steps, real);
+        const Flight f = fly(classic ? lobby : cave, StartGuess({}, "v1", thought, classic), steps, real);
         if (show)
-            QTextStream(stdout) << QStringLiteral("  a very first start of %1 s%7: from %2, speed %3 to %4, %5 new pictures, wait %6 s").arg(real).arg(f.begins).arg(f.slowest, 0, 'f', 2).arg(f.fastest, 0, 'f', 2).arg(f.fewest, 0, 'f', 0).arg(f.wait, 0, 'f', 1).arg(classic ? QString() : QStringLiteral(" of a newer version")) << Qt::endl;
+            QTextStream(stdout) << QStringLiteral("  a very first start of %1 s%7, guessed %8: from %2, speed %3 to %4, %5 new pictures, wait %6 s").arg(real).arg(f.begins).arg(f.slowest, 0, 'f', 2).arg(f.fastest, 0, 'f', 2).arg(f.fewest, 0, 'f', 0).arg(f.wait, 0, 'f', 1).arg(classic ? QString() : QStringLiteral(" of a newer version")).arg(thought) << Qt::endl;
         CHECK(f.arrived && !f.tooFar && f.fastest < 1.55 && f.wait < 4 && f.fewest > 50);
     }
     FilmPlan plan = lobby;
@@ -203,6 +205,13 @@ int main(int argc, char* argv[]) {
     CHECK(plan.start < plan.ending);
     plan.begin(8.1, false);
     CHECK(plan.start >= plan.ending);
+    // The first moments of a start waver: Java's first word half a second late is no sign of anything.
+    {
+        StartGuess guess = after(9);
+        const double before = guess.left(.6);
+        for (const double t : {.7, .9, 1.1, 1.3})
+            CHECK(guess.left(t) < before + .3);
+    }
     // One slow start among the others does not make the next one slow, and the first one of a new build is remembered apart.
     QByteArray notes;
     for (const double whole : {8., 8.4, 31., 7.9})

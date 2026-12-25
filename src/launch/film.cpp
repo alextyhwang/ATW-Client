@@ -32,7 +32,12 @@ constexpr double kPatience = 7.;                // no player waits longer than t
 constexpr double kSpawnFast = 3.2, kSpawnPatience = .55;
 constexpr double kMoving = .6;                  // seconds after the click until the film moves
 constexpr double kEase = .97;                  // as much film as fills the time at about its own speed
-constexpr double kUnknown = 12.;    // a first start; rather too short, because a slow camera is better than a menu that waits
+// A first start; rather too short, because a slow camera is better than a menu that waits.
+#ifdef Q_OS_WIN
+constexpr double kUnknown = 12., kUnknownNewer = 18.;
+#else
+constexpr double kUnknown = 12., kUnknownNewer = 12.;
+#endif
 
 QByteArray noted(const QString& name) {
     QFile file(FS::combinePaths(FS::getPackageRoot(), QStringLiteral("data/tmp/launch-show"), name));
@@ -76,7 +81,7 @@ StartGuess FilmPlan::guess(const QString& gameVersion) {
     if (const QByteArray last = noted(QStringLiteral("whole-") + gameVersion).trimmed(); earlier.isEmpty() && last.toDouble() > 0)
         earlier = "build " + BuildConfig::VERSION_TAG.toUtf8() + "\nwhole " + last;
     const bool classic = gameVersion == QLatin1String(GameVersions::kClassic);
-    return StartGuess(earlier, BuildConfig::VERSION_TAG.toUtf8(), kUnknown, classic);
+    return StartGuess(earlier, BuildConfig::VERSION_TAG.toUtf8(), classic ? kUnknown : kUnknownNewer, classic);
 }
 
 void FilmPlan::begin(double seconds, bool joins) {
@@ -173,7 +178,7 @@ void FilmPace::step(double dt) {
     } else if (roomEnd() - place > 1.6) {
         double best = 1e9;
         for (int n = 0; n < 40; ++n) {
-            const double off = std::abs(std::log(std::max(.05, (rest(n) - kLast) / std::max(.6, left)) / 1.05));
+            const double off = std::abs(std::log(std::max(.05, (rest(n) - kLast) / std::max(.6, left))));
             if (off >= best)
                 break;
             best = off;
