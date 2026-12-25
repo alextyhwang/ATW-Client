@@ -18,7 +18,7 @@ new Lunar or OptiFine must cost speed at worst, never a picture.
 | `GroundHook`, regions | One draw for each of OptiFine's Render Regions and layer, see [below](#the-ground) | a shader pack, Render Regions off, a field or a place in the code it needs is missing | `-Datw.ground.regions=false` |
 | `GroundHook`, sides | Leaves out the sides of blocks that look away from the camera | the same, and water. Off on a Mac, where it was slower | `-Datw.ground.sides=false`, on a Mac `=true` |
 | `GroundSearchHook` | Finds the ground in view without searching again whenever the camera turns, see [below](#the-ground-in-view) | a field or a place in the code it needs is missing; the camera above or below the world, a spectator, F3's switch for seeing through everything, the shadow of a shader pack | `-Datw.ground.search=false` |
-| `LoadHook` | All of the map appears after a change of world, and sooner, see [below](#how-the-ground-appears) | a field or a place in the code it needs is missing: that part only, and the log says how many were found | `-Datw.ground.load=` with the parts that stay on: `place,again,search,air,pace` |
+| `LoadHook` | All of the map appears after a change of world, and sooner, see [below](#how-the-ground-appears) | a field or a place in the code it needs is missing: that part only, and the log says how many were found | `-Datw.ground.load=` with the parts that stay on: `place,again,search,air,pace,own` |
 | `StillHook`, wood | The wood of item frames is kept on the graphics card, one mesh for each model (`FrameWood`). Minecraft sends each of its sides as a draw of its own | a shader pack, a wood whose picture moves, a texture for each sprite (antialiasing, anisotropic filter) | `-Datw.ground.frames=false` |
 | `StillHook`, maps | The maps in item frames in one draw, from one texture for up to 64 of them (`FrameMaps`), and no throwaway entity for each. Behind the see-through part of a map the neighbor's wood now always shows; before, it depended on which frame came first | a shader pack, a map with marks on it, more maps in view than places | `-Datw.ground.maps=false` |
 | `StillHook`, shadows | The round shadows below entities in one draw after the last entity (`Shadows`). The lowest 1/64 block of a foot in somebody else's shadow is now always dark; that too depended on the order | a shader pack; entities in menus | `-Datw.ground.shadows=false` |
@@ -101,8 +101,18 @@ moves far enough or presses F3 + A. `Loading` holds the parts, `LoadHook` the pl
 | `search` | The search for ground in view runs only when the player moves or a piece was built. When blocks come to a piece that was empty, or the camera still glides to the new place, nobody searches again |
 | `air` | Only the ways through built pieces are known, so the search gets one piece further each time a builder is done. A piece without blocks needs no builder: it is what the builder would make of it at once |
 | `pace` | OptiFine gives the builders one or two pieces a frame, so a map takes as long as the frames do. Until the first view is whole, 20 s at most, they now get what they can work off, and finished pieces go to the graphics card for up to 10 ms a frame. Afterwards as many a second as at 250 FPS, and OptiFine sends them as ever: a limit there would make a block that changes near the player wait behind them |
+| `own` | A piece in which the player places or breaks a block has to show it in the frame of that tick, so OptiFine builds it in this frame, and everything waits. See [below](#the-players-own-blocks) |
 
 Nothing of this sends or holds back a packet. A shader pack changes nothing about it.
+
+### The player's own blocks
+
+What others build goes to the helpers and costs the game's thread nothing. For the player's own blocks `OwnBlocks` has the helpers begin right after the clicks (`RenderGlobal.updateClouds`, the next thing in the tick that is ours to
+reach) and beside the rest of the tick. Where OptiFine would build the piece, it is collected, or waited for if it is not finished. So the block shows in the same frame as ever, and all pieces of an edge are there before anything is drawn.
+
+- No helper free, not begun yet, not finished after 4 ms of waiting, or changed once more since: the game's thread builds it as OptiFine does. A helper that another program pushed aside can take 10 ms and more.
+- A block of the player's own that shows a frame later is no way to save time here: that is a rule.
+- `OwnBlocks.on` can be switched while the game runs, `report()` counts which way the pieces went.
 
 **The line in the log.** Once the ground is there, or after 60 s, `Arrival` writes `Ground after a change of world: ...`: how many chunks came in what time, the longest gap, when the first and all
 of it was on the screen, and how often `place` (looked at too early) and `again` (empty at first) stepped in. A long time for the chunks is the line or the server; a long time after them is
