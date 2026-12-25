@@ -111,7 +111,11 @@ final class Labels {
     }
 
     /** OpenGL's buffer with everything that stands on this page. */
-    static int buffer(int page) { send(page); return COPIES.get(page).buffer; }
+    static int buffer(int page) {
+        send(page);
+        GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
+        return COPIES.get(page).buffer;
+    }
 
     private static void send(int page) {
         LabelBank bank = Names.bank(page);
