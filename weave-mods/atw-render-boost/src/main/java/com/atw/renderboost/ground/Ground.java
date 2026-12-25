@@ -30,6 +30,9 @@ public final class Ground {
 
     private Ground() {}
 
+    /** Whether we draw by region now. Then an area can have several: OptiFine would begin a draw at each change from one to another. */
+    public static boolean regions() { return on && com.atw.renderboost.hook.GroundHook.ready() && (packs || !OptiFine.shaders()); }
+
     /** Pieces of a region's buffer that are drawn with one call. */
     static final class Ranges {
         int n;
