@@ -24,7 +24,8 @@ Why it is faster: the Mac waits for its graphics chip. Apple's OpenGL gives it t
 - A texture without alpha reads 1 there, whatever a copy from the framebuffer left in it. Lines are at most 16 pixels wide, as with Apple's OpenGL.
 - Textures and buffers change through copies in the order of the draws, never directly: frames on their way still read the old bytes.
 - **World, motion blur and HUD are one pass** (`Frame::join`). The blur reads the world only at its own pixel, so the world need never leave the chip's tiles. `glsl::link` proves that from the text of the shader, `screenWide` from its
-  corners. A picture that stayed in the tiles and is asked for after all goes through `gone`, which ends the joining and is a doubt.
+  corners. A picture that stayed in the tiles and is asked for after all goes through `gone` and gets what the blur wrote beside it. Whatever remembers a picture by its address has to hear of its end (`ends`): the next picture may get
+  the same address, and the game deletes the blur's pictures whenever a world is left.
 - A pass that begins because of a copy in the middle, as for the outlines' depth, costs a store and a load of everything. Without outlines a frame takes 1.10 instead of 1.59 ms.
 - The game's own picture goes straight to the window. Who reads it between two frames, as a screenshot does, goes through `back`.
 - **A texture gets its place on the chip when somebody first draws or reads it** (`real`), depth when a draw first uses it. Until then the pixels wait packed. So ask `w`, not `t`, whether a texture exists: the game ends itself when
