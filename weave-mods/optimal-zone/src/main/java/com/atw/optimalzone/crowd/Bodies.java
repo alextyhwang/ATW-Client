@@ -6,7 +6,6 @@ import com.atw.optimalzone.OverlayPlayerClassifier;
 import com.atw.optimalzone.render.OverlayColorResolver;
 import com.atw.optimalzone.render.AfterShaders;
 import com.atw.optimalzone.render.RenderOptions;
-import com.atw.optimalzone.render.StencilSetup;
 import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.AbstractClientPlayer;
@@ -187,7 +186,7 @@ public final class Bodies {
         laters = 0;
         if (packed) Packed.begin(shadow);
         // Whole people behind walls are drawn after a pack in the old way, one by one.
-        marking = packed && !shadow && first && outlines && StencilSetup.ready();
+        marking = packed && !shadow && first && outlines;
         open = true;
     }
 
