@@ -1,4 +1,5 @@
 // Capture only in a private, account-free game. The trace contains textures and shader sources.
+#include <dlfcn.h>
 #include "trace.h"
 #include <jni.h>
 #include <zlib.h>
@@ -257,3 +258,16 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_atw_metal_Bridge_address(JNIEnv* e,j
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_atw_metal_Bridge_frame(JNIEnv*,jclass) { Call(0).finish(); }
+
+extern "C" JNIEXPORT jboolean JNICALL Java_com_atw_metal_Bridge_batch(JNIEnv* e,jclass,jobject header,jobject data) {
+    using BatchFn=bool(*)(const void*,size_t,const void*,size_t);
+    static BatchFn fn=nullptr;
+    static bool looked=false;
+    if (!looked) { looked=true; fn=(BatchFn)dlsym(RTLD_DEFAULT,"atwMetalBatch"); }
+    if (!fn || !header || !data) return JNI_FALSE;
+    auto* h=e->GetDirectBufferAddress(header);
+    auto* d=e->GetDirectBufferAddress(data);
+    auto hc=e->GetDirectBufferCapacity(header), dc=e->GetDirectBufferCapacity(data);
+    if (!h || !d || hc<0 || dc<0) return JNI_FALSE;
+    return fn(h,size_t(hc),d,size_t(dc)) ? JNI_TRUE : JNI_FALSE;
+}

@@ -658,7 +658,7 @@ struct Replay {
     }
 };
 
-#include "crowd.inc"
+#include "native_bodies.inc"
 int main(int argc,char** argv) {
     if (argc!=2 && argc!=7 && argc!=8) {
         fprintf(stderr,"replay apple|DRIVER [TRACE FRAME WIDTH HEIGHT OUT.ppm [REPEATS]]\n");

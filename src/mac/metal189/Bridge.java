@@ -2,11 +2,13 @@ package com.atw.metal;
 
 import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.Instrumentation;
+import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.ProtectionDomain;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiPredicate;
 import java.util.function.ToLongBiFunction;
 import jdk.internal.org.objectweb.asm.*;
 
@@ -40,6 +42,9 @@ public final class Bridge {
         instrumentation.redefineModule(Object.class.getModule(), Set.of(),
                 Map.of(ASM, Set.of(Bridge.class.getModule())), Map.of(), Set.of(), Map.of());
         if (enabled) instrumentation.addTransformer(new Menu(pending.toString()));
+        if (enabled && "com.atw.metal.MetalBackend".equals(System.getProperty("atw.crowd.backend"))) {
+            System.getProperties().put("atw.metal.batch.v1", (BiPredicate<ByteBuffer, ByteBuffer>) Bridge::batch);
+        }
         if (capture == null) return;
         System.load(home.resolve("record.dylib").toString());
         open(Path.of(capture).toAbsolutePath().toString());
@@ -49,6 +54,7 @@ public final class Bridge {
         System.getProperties().put(FRAME, (Runnable) Bridge::frame);
     }
 
+    private static native boolean batch(ByteBuffer header, ByteBuffer data);
     private static native void open(String path);
     private static native long address(long original, String name);
     private static native void frame();

@@ -24,7 +24,7 @@ def add_regions(source):
     shutil.copy(HERE / "region_state.inc", base)
     shader = (HERE / "regions.metal").read_text(encoding="utf-8")
     (base / "regions.inc").write_text('static const char* atwRegionShader = R"msl(' + shader + ')msl";\n'
-                                      + (HERE / "regions.inc").read_text(encoding="utf-8"), encoding="utf-8")
+                                      + (HERE / "regions.inc").read_text(encoding="utf-8") + "\n" + (HERE / "crowd.inc").read_text(encoding="utf-8"), encoding="utf-8")
     path = base / "draw.mm"
     code = path.read_text(encoding="utf-8")
     start = code.index("API void APIENTRY glMultiDrawArrays(")
