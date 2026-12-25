@@ -37,7 +37,8 @@ final class Lobby {
     static void tick(Minecraft game) {
         if (!on || game.theWorld == null || game.thePlayer == null) return;
         long now = game.theWorld.getTotalWorldTime();
-        if (age > 300 && now < 100) began = System.nanoTime();
+        // The first round begins with the connection; the camera joins in once the ground is there.
+        if (age > 300 && now < 100 || began == 0 && now >= 40) began = System.nanoTime() - now * 50_000_000L;
         age = now;
         try { dress(game); } catch (ReflectiveOperationException error) { Measure.say("ERROR dress: " + error); on = false; }
         if (part() == 3 && ++swung % 3 == 0) game.thePlayer.swingItem();

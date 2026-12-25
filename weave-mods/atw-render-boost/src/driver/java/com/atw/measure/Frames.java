@@ -15,7 +15,6 @@ public final class Frames {
 
     static volatile Limit limit = Limit.NONE;
     static volatile boolean hidden;
-    static volatile String way = "on";
     static java.nio.file.Path profile;
     /** Asked for once: what stands in the window itself, just before it is shown. */
     static Runnable window;
@@ -106,7 +105,7 @@ public final class Frames {
                 took[frames / 2] / 1e6, took[(int) (frames * 0.99)] / 1e6, swapped / 1e6 / Math.max(1, swaps), updated / 1e6 / Math.max(1, swaps), queue ? String.format(Locale.ROOT, "%.2f", waiting / (double) Math.max(1, asked)) : "-",
                 100 * inactive / Math.max(1, count), Measure.seen(), frames, made / 1024.0 / frames, cpu / 1e6 / frames, gc[0] - pauses, gc[1] - paused));
         name = null;
-        if (!hidden) while (!FENCES.isEmpty()) delete(FENCES.poll());
+        while (!FENCES.isEmpty()) delete(FENCES.poll());
     }
 
     // ---- Called by SwapHook ----
@@ -124,18 +123,11 @@ public final class Frames {
         }
         swapFrom = System.nanoTime();
         if (!hidden) return false;
-        if (way.equals("query")) {
-            if (LATER[0] == 0) for (int i = 0; i < LATER.length; i++) LATER[i] = GL15.glGenQueries();
-            GL33.glQueryCounter(LATER[turn % 3], GL33.GL_TIMESTAMP);
-            GL11.glFlush();
-            // The stamp of two frames ago: asking for it waits until it is there.
-            if (++turn >= 3) GL33.glGetQueryObjectui64(LATER[turn % 3], GL15.GL_QUERY_RESULT);
-        } else if (way.equals("off")) {
-            GL11.glFlush();
-            FENCES.add(fence());
-            GL11.glFlush();
-            while (FENCES.size() > 2) { Object last = FENCES.poll(); await(last); delete(last); }
-        } else GL11.glFlush();
+        // Asking for the time stamp of two frames ago waits until it is there. A fence will not do: Zink leaves it lying and the wait lasts its whole second.
+        if (LATER[0] == 0) for (int i = 0; i < LATER.length; i++) LATER[i] = GL15.glGenQueries();
+        GL33.glQueryCounter(LATER[turn % 3], GL33.GL_TIMESTAMP);
+        GL11.glFlush();
+        if (++turn >= 3) GL33.glGetQueryObjectui64(LATER[turn % 3], GL15.GL_QUERY_RESULT);
         swapped += System.nanoTime() - swapFrom;
         swaps++;
         return true;

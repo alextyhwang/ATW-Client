@@ -9,7 +9,7 @@ import java.util.*;
 import org.lwjgl.opengl.*;
 
 /**
- * Where a round goes. A second thread looks at the game's thread every two milliseconds and notes its whole stack, in Java and in native code alike (Java's own
+ * Where a round goes. A second thread looks at the game's thread every few milliseconds and notes its whole stack, in Java and in native code alike (Java's own
  * recorder looks at one native thread at a time and so misses most of the driver). The graphics chip notes when it reaches Minecraft's own sections, in every 16th frame.
  */
 public final class Sampler {
@@ -17,11 +17,12 @@ public final class Sampler {
     private static Thread watcher, game;
     private static final Map<String, int[]> STACKS = new HashMap<String, int[]>();
     private static Map<Long, Long> before;
-    private static long process, began;
+    private static long process, period;
 
     // One frame's stamps, read some frames later.
     private static final int MOST = 64;
     private static final int[] ids = new int[MOST];
+    private static final long[] clock = new long[MOST];
     private static final String[] at = new String[MOST];
     private static int used, frame;
     private static boolean stamping, asked;
@@ -30,13 +31,15 @@ public final class Sampler {
 
     private Sampler() {}
 
-    static void start() {
+    static void start(long every) {
+        period = every * 1_000_000L;
         game = Thread.currentThread();
         STACKS.clear(); CHIP.clear(); read = 0;
         before = threads();
         process = processor();
-        began = System.nanoTime();
         on = true;
+        // 0: only the clocks, to see whether looking changes what is seen.
+        if (every == 0) { watcher = null; return; }
         watcher = new Thread(Sampler::watch, "ATW lobby sampler");
         watcher.setDaemon(true);
         watcher.setPriority(Thread.MAX_PRIORITY);
@@ -50,7 +53,7 @@ public final class Sampler {
             StringBuilder line = new StringBuilder(4096).append(Lobby.PARTS[Math.max(0, Lobby.part())]);
             for (int i = stack.length - 1; i >= 0; i--) line.append(';').append(stack[i].getClassName()).append('.').append(stack[i].getMethodName()).append(stack[i].isNativeMethod() ? "*" : "");
             STACKS.computeIfAbsent(line.toString(), k -> new int[1])[0]++;
-            next += 2_000_000L;
+            next += period;
             long wait = next - System.nanoTime();
             if (wait > 0) java.util.concurrent.locks.LockSupport.parkNanos(wait); else next = System.nanoTime();
         }
@@ -58,7 +61,7 @@ public final class Sampler {
 
     static void stop(Path file, int frames, double seconds) {
         on = false;
-        try { watcher.join(1000); } catch (InterruptedException e) { return; }
+        if (watcher != null) try { watcher.join(1000); } catch (InterruptedException e) { return; }
         List<String> out = new ArrayList<String>();
         out.add(String.format(Locale.ROOT, "# frames=%d seconds=%.3f processor=%.3f", frames, seconds, (processor() - process) / 1e9));
         for (Map.Entry<Long, Long> one : threads().entrySet()) {
@@ -66,7 +69,7 @@ public final class Sampler {
             ThreadInfo info = ManagementFactory.getThreadMXBean().getThreadInfo(one.getKey());
             if (used > 20_000_000L && info != null) out.add(String.format(Locale.ROOT, "# thread %.3f %s", used / 1e9, info.getThreadName()));
         }
-        for (Map.Entry<String, long[]> one : CHIP.entrySet()) out.add(String.format(Locale.ROOT, "# chip %.4f %s", one.getValue()[0] / 1e6 / Math.max(1, read), one.getKey()));
+        for (Map.Entry<String, long[]> one : CHIP.entrySet()) out.add(String.format(Locale.ROOT, "# chip %.4f %.4f %s", one.getValue()[0] / 1e6 / Math.max(1, read), one.getValue()[1] / 1e6 / Math.max(1, read), one.getKey()));
         for (Map.Entry<String, int[]> one : STACKS.entrySet()) out.add(one.getKey() + " " + one.getValue()[0]);
         try { Files.write(file, out, StandardCharsets.UTF_8); } catch (IOException full) { Measure.say("ERROR " + full); }
     }
@@ -86,6 +89,7 @@ public final class Sampler {
     public static void section(String name) {
         if (!stamping || Thread.currentThread() != game || used >= MOST - 1) return;
         at[used] = name;
+        clock[used] = System.nanoTime();
         GL33.glQueryCounter(ids[used++], GL33.GL_TIMESTAMP);
     }
 
@@ -93,15 +97,16 @@ public final class Sampler {
         if (!on || !GLContext.getCapabilities().OpenGL33) return;
         if (ids[0] == 0) for (int i = 0; i < MOST; i++) ids[i] = GL15.glGenQueries();
         frame++;
-        if (stamping) { stamping = false; asked = true; at[used] = "end"; GL33.glQueryCounter(ids[used++], GL33.GL_TIMESTAMP); }
+        if (stamping) { stamping = false; asked = true; at[used] = "end"; clock[used] = System.nanoTime(); GL33.glQueryCounter(ids[used++], GL33.GL_TIMESTAMP); }
         else if (asked && GL15.glGetQueryObjecti(ids[used - 1], GL15.GL_QUERY_RESULT_AVAILABLE) != 0) {
             asked = false;
             long last = GL33.glGetQueryObjectui64(ids[0], GL15.GL_QUERY_RESULT);
             for (int i = 1; i < used; i++) {
                 long now = GL33.glGetQueryObjectui64(ids[i], GL15.GL_QUERY_RESULT);
                 long[] sum = CHIP.get(at[i - 1]);
-                if (sum == null) CHIP.put(at[i - 1], sum = new long[1]);
+                if (sum == null) CHIP.put(at[i - 1], sum = new long[2]);
                 sum[0] += now - last;
+                sum[1] += clock[i] - clock[i - 1];
                 last = now;
             }
             read++;

@@ -65,7 +65,7 @@ def prepare(package, out, a, before):
     (game / 'options.txt').write_text(text, 'latin1')
     lunar = game / 'optionsLC.txt'
     if lunar.exists():
-        saved = json.loads(lunar.read_text('utf8')); saved.update(fullscreen='false', pauseOnLostFocus='false'); lunar.write_text(json.dumps(saved, separators=(',', ':')), 'utf8')
+        saved = json.loads(lunar.read_text('latin1')); saved.update(fullscreen='false', pauseOnLostFocus='false'); lunar.write_text(json.dumps(saved, separators=(',', ':'), ensure_ascii=False), 'latin1')
     hosts = out / 'hosts.txt'; hosts.write_text(f'127.0.0.1 localhost\n127.0.0.1 {socket.gethostname()}\n')
     config = package / 'config/settings.json'; settings = json.loads(config.read_text('utf-8-sig'))
     kept = settings.setdefault('lobbyKept', settings.get('jvmArgs', ''))
@@ -97,21 +97,21 @@ def start(package, out, a, before):
     return lambda: None
 
 
-def recorder(package, out, order):
-    """Java's own recorder, from outside, so that nothing of it runs in a measured round."""
-    pid = games(package)[0]
-    order = ['JFR.start', 'name=lobby', f'settings={HERE / "lobby.jfc"}'] if order == 'start' else ['JFR.stop', 'name=lobby', f'filename={out / "lobby.jfr"}']
-    done = subprocess.run([str(package / 'runtime/java/bin' / ('jcmd.exe' if WINDOWS else 'jcmd')), str(pid), *order], capture_output=True, text=True)
+def recorder(package, out):
+    """Java's own recorder, from outside. It ends by itself inside the round: the game may be gone right after it."""
+    (out / 'lobby.jfr').unlink(missing_ok=True)
+    order = ['JFR.start', 'name=lobby', f'settings={HERE / "lobby.jfc"}', 'duration=17s', f'filename={out / "lobby.jfr"}']
+    done = subprocess.run([str(package / 'runtime/java/bin' / ('jcmd.exe' if WINDOWS else 'jcmd')), str(games(package)[0]), *order], capture_output=True, text=True)
     if done.returncode: print('  the recorder does not answer: ' + (done.stderr or done.stdout).strip()[:300])
 
 
 def run(package, out, a, before, rounds, extra):
-    """One start: a round that nobody counts, for Java to compile what it needs, then the rounds asked for. Gives the lines of each."""
+    """One start: the round the game joins in and one more that nobody counts, for Java to compile what it needs, then the rounds asked for. Gives the lines of each."""
     steps = [*FIRST, *extra, *(['show off'] if DESKTOP and not a.visible else [])]
     if MAC: steps = [f'library {out / "measure.dylib"}', 'front', *steps]
     for number, (name, more) in enumerate(rounds):
         steps += [*more, *(['round warm'] if number == 0 else []), f'round {name}']
-    if a.profile: steps += ['round profile sampled']
+    if a.profile: steps += ['round profile 12']
     if a.allocations: steps += ['round recorded']
     # Pictures stop the game's clock for a moment, so they come last.
     if a.picture: steps += [f'at {second} ; picture lobby-{part}' for part, second in zip(('stand', 'turn', 'walk', 'fight', 'list'), (2, 5, 9.3, 14, 18))]
@@ -119,15 +119,13 @@ def run(package, out, a, before, rounds, extra):
     file, found = out / 'steps.txt', out / 'steps.txt.out'
     file.write_text('\n'.join([*steps, 'errors', 'quit']) + '\n'); found.unlink(missing_ok=True)
     stop(package); prepare(package, out, a, before)
-    began, lines, recording, end = time.time(), [], None, start(package, out, a, before)
+    began, lines, recording, end = time.time(), [], False, start(package, out, a, before)
     try:
-        while time.time() - began < 110 + 21 * (len(rounds) + 6):
+        while time.time() - began < 110 + 21 * (len(rounds) + 8):
             time.sleep(.3)
             lines = found.read_text('utf8').splitlines() if found.exists() else []
             if lines and lines[-1] == 'DONE': break
-            if a.allocations and 'ROUND recorded' in lines:
-                if recording is None: recorder(package, out, 'start'); recording = True
-                elif recording and any(line.startswith('BENCH recorded') for line in lines): recorder(package, out, 'stop'); recording = False
+            if a.allocations and not recording and 'ROUND recorded' in lines: recorder(package, out); recording = True
             if time.time() - began > 40 and not games(package): print('  the game ended by itself; see logs/launcher in the package'); break
         else: print('  not finished in time')
     finally:
@@ -186,7 +184,8 @@ def main():
             apart = max(max(side) / min(side) - 1 for side in sides.values()) * 100
             print(f'{words:>8}: A {one:.1f}, B {two:.1f}: B is {100 * (two / one - 1):+.1f} %. Equal rounds differ by up to {apart:.1f} %' + ('' if abs(two / one - 1) * 100 > apart else ', so this says nothing'))
     print(f'{time.time() - began:.0f} s, everything in {out}')
-    if a.profile and (out / 'steps.txt.stacks').exists(): lobby_profile.table(out / 'steps.txt.stacks')
+    # The shares hold, but looking costs a tenth of the frames, so the milliseconds are those of the round nobody looked at.
+    if a.profile and (out / 'steps.txt.profile').exists(): lobby_profile.table(out / 'steps.txt.profile', None, 1000 / numbers(results[0][1]['BENCH'])['fps'])
     if a.allocations and (out / 'lobby.jfr').exists(): subprocess.run([str(package / 'runtime/java/bin' / JAVA), str(HERE / 'LobbyAllocations.java'), str(out / 'lobby.jfr')])
 
 

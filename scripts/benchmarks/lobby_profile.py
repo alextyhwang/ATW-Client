@@ -37,7 +37,7 @@ def read(file):
     for line in Path(file).read_text('utf8').splitlines():
         if line.startswith('# frames'): about = {key: float(value) for key, value in re.findall(r'(\w+)=([\d.]+)', line)}
         elif line.startswith('# thread '): threads.append((float(line.split(' ', 3)[2]), line.split(' ', 3)[3]))
-        elif line.startswith('# chip '): chip.append((float(line.split(' ', 3)[2]), line.split(' ', 3)[3]))
+        elif line.startswith('# chip '): chip.append((float(line.split(' ', 4)[2]), float(line.split(' ', 4)[3]), line.split(' ', 4)[4]))
         elif line:
             stack, count = line.rsplit(' ', 1); part, _, stack = stack.partition(';'); stacks.append((part, stack, int(count)))
     return about, threads, chip, stacks
@@ -48,9 +48,9 @@ def short(frame):
     return owner.rsplit('.', 1)[-1] + '.' + method
 
 
-def table(file, word=None):
+def table(file, word=None, frame=None):
     about, threads, chip, stacks = read(file)
-    total = sum(count for *_, count in stacks); frame = about['seconds'] * 1000 / about['frames']; each = frame / total
+    total = sum(count for *_, count in stacks); frame = frame or about['seconds'] * 1000 / about['frames']; each = frame / total
     if word:
         ways = collections.Counter()
         for _, stack, count in stacks:
@@ -71,7 +71,7 @@ def table(file, word=None):
     for name, count in sums.most_common():
         parts = ' '.join(f'{where[name][part] / max(1, per[part]) * 100:.0f}%' for part in ('stand', 'turn', 'walk', 'fight', 'list'))
         print(f'| {name} | {count * each:.3f} | {native[name] * each:.3f} | {parts} | ' + ', '.join(f'{one} {n * each:.3f}' for one, n in tops[name].most_common(3)) + ' |')
-    if chip: print('\nThe graphics chip, ms a frame from each of Minecraft\'s sections to the next: ' + ', '.join(f'{name} {ms:.3f}' for ms, name in sorted(chip, reverse=True)[:14]) + f'; together {sum(ms for ms, _ in chip):.3f}')
+    if chip: print('\nFrom each of Minecraft\'s sections to the next, by plain clocks in every 16th frame, ms on the game\'s thread / until the graphics chip had drawn it: ' + ', '.join(f'{name} {own:.3f}/{ms:.3f}' for ms, own, name in sorted(chip, key=lambda one: -one[1])[:14]))
     if threads:
         print(f'\nOther threads, share of one core: ' + ', '.join(f'{name} {seconds / about["seconds"] * 100:.0f}%' for seconds, name in sorted(threads, reverse=True)[:12]) +
               f'; Java itself (collector, compiler) and the driver\'s threads {(about["processor"] - sum(s for s, _ in threads)) / about["seconds"] * 100:.0f}%')
