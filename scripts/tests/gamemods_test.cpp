@@ -228,6 +228,23 @@ int main(int argc, char** argv) {
         // Not downloaded yet: it is what the next start wants, but this one has to do without.
         Folder h;
         CHECK(GameMods::rendererOf(mac, h.path) && !GameMods::rendererOf(mac, h.path, true));
+        // A build that says about itself that it runs beside Iris: neither waits, whoever put them there, and it draws.
+        const QByteArray both = jar("metal", "\", \"custom\": {\"atw:beside\": [\"iris\"]}, \"more\": \"");
+        mac.speed[1] = speed("metal", "both.jar", both);
+        mac.speed[1].without = QStringList{"iris"};
+        for (const bool added : {false, true}) {
+            Folder i;
+            if (added) {
+                i.put("their-iris.jar", iris);
+                i.put("their-metal.jar", both);
+            } else {
+                CHECK(GameMods::install(mac.speed[0], iris, i.path, &error) && GameMods::install(mac.speed[1], both, i.path, &error));
+            }
+            const QString before = i.jars();
+            CHECK(GameMods::besideInstead(i.path, "metal", "iris") && GameMods::rendererOf(mac, i.path, true));
+            CHECK(GameMods::holdBack(mac, i.path, true).isEmpty() && GameMods::holdBack(mac, i.path).isEmpty() && i.jars() == before);
+        }
+        CHECK(!GameMods::besideInstead(f.path, "metal", "iris") && !GameMods::besideInstead(h.path, "metal", "iris"));
     }
     {   // One is gone from the site, one was changed: neither gets in.
         server.files = {{"extra.jar", extra}};

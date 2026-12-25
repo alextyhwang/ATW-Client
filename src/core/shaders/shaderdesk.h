@@ -85,7 +85,7 @@ private:
     ShaderFiles files;
     QString renderer, active, problem, waiting;    // waiting: the renderer from the next start on
     QStringList profiles;
-    bool inGame = false, troubled = false;
+    bool inGame = false, troubled = false, metalRunsPacks = false;
     int fps = -1;
 
     QNetworkAccessManager network;

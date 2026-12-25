@@ -41,6 +41,7 @@ void ShaderDesk::open(const QString& version, const QString& gameDir, const QStr
         fps = -1;
     }
     files = next;
+    metalRunsPacks = files.metalRunsPacks();
     renderer = now;
     active = pack;
     inGame = game;
@@ -83,10 +84,11 @@ QVector<ShaderRow> ShaderDesk::rows() const {
         shown << file->name;
         rows << row;
     }
-    // Iris is not in the game then, so a pack could not be loaded either. The game's page has the offer to change that, if a restart leads to anything.
-    if (renderer == QLatin1String(ShaderFiles::kMetal) && !openGlHelps())
+    // With Metal Iris is not in the game, so a pack could not be loaded either. The game's page has the offer to change that, if a restart leads to anything.
+    const bool without = renderer == QLatin1String(ShaderFiles::kMetal) && !metalRunsPacks;
+    if (without && !openGlHelps())
         return rows.size() > 1 ? rows : rows << ShaderRow{ShaderRow::Kind::Hint, {}, QStringLiteral("No shaders for this version on the Mac yet")};
-    if (renderer == QLatin1String(ShaderFiles::kMetal))
+    if (without)
         return inGame ? rows : rows << ShaderRow{ShaderRow::Kind::Hint, {}, QStringLiteral("Shaders need OpenGL. The game's Shaders page turns it on.")};
     QVector<ShaderRow> own;
     for (const QString& name : files.packs()) {
@@ -130,7 +132,7 @@ const ShaderLook* ShaderDesk::light() const {
 
 // Whether a start with OpenGL has a look or a pack of the player's own to offer.
 bool ShaderDesk::openGlHelps() const {
-    return ShaderLooks::any(files.version(), QString::fromLatin1(ShaderFiles::kOpenGl)) || (renderer == QLatin1String(ShaderFiles::kMetal) && !files.packs().isEmpty());
+    return ShaderLooks::any(files.version(), QString::fromLatin1(ShaderFiles::kOpenGl)) || (renderer == QLatin1String(ShaderFiles::kMetal) && !metalRunsPacks && !files.packs().isEmpty());
 }
 
 ShaderOffer ShaderDesk::offer() const {
