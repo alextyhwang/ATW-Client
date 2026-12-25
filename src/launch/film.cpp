@@ -15,17 +15,26 @@
 #include <algorithm>
 #include <cmath>
 
+#include "config/accentsetting.h"
 #include "core/look/scenes.h"
+#include "core/versions/gameversions.h"
 #include "launch/filmplayer.h"
 #include "util/fs.h"
 
 namespace {
 constexpr double kSlow = .55, kFast = 1.3;      // still looks like the same calm flight
-constexpr double kDrift = .06;                  // in the ending: it never stands still on the last picture before the game is there
-constexpr double kKeep = .5;                    // seconds of the ending that stay for that moment
+constexpr double kDrift = .06;                  // in the ending: it never stands still before the game is there
+constexpr double kKeep = 4.2;                   // seconds at the end that are flown only once the menu is there, a good second of real time
 constexpr double kTunnel = 2.;                  // seconds of the ending before the last scene can be seen
-constexpr double kHidden = 4.5;                 // seconds at the end that nobody sees before the game tells how far it is
-constexpr double kHurry = 3.2, kPatience = .55; // once the game is ready: at most this fast, at most this long
+constexpr double kPatience = 4.;                // no player waits longer than this for the camera
+constexpr double kSpawnFast = 3.2, kSpawnPatience = .55;
+constexpr double kMoving = .92;                 // seconds after the click until the film moves
+constexpr double kUnknown = 16., kUnknownNewer = 27.;    // a first start
+
+double lastTime(const QString& name) {
+    QFile file(FS::combinePaths(FS::getPackageRoot(), QStringLiteral("data/tmp/launch-show/")) + name);
+    return file.open(QIODevice::ReadOnly) ? file.readAll().trimmed().toDouble() : 0;
+}
 }
 
 FilmPlan FilmPlan::of(const QString& gameVersion) {
@@ -49,7 +58,29 @@ FilmPlan FilmPlan::of(const QString& gameVersion) {
         plan.spawn = plan.spawnEnd = 0;
     for (const QJsonValue& room : json[QStringLiteral("rooms")].toArray())
         plan.rooms << room.toDouble();
+    plan.starts << plan.start;
+    for (const QJsonValue& start : json[QStringLiteral("starts")].toArray())
+        if (start.toDouble() > plan.start && start.toDouble() < plan.end - kKeep && QFileInfo::exists(plan.picture(start.toDouble())))
+            plan.starts << start.toDouble();
+    const double last = lastTime(QStringLiteral("whole-") + gameVersion);
+    const bool joins = plan.spawn > 0 && AccentSetting::joinsHypixel();
+    plan.begin((last > 0 ? last : gameVersion == QLatin1String(GameVersions::kClassic) ? kUnknown : kUnknownNewer) + (joins ? lastTime(QStringLiteral("joined-") + gameVersion) : 0), joins);
     return plan.valid() && !plan.files(0).isEmpty() && QFileInfo::exists(plan.cover()) ? plan : FilmPlan();
+}
+
+void FilmPlan::begin(double seconds, bool joins) {
+    const double wanted = std::max(1., seconds - kMoving + kKeep);
+    double best = 1e9;
+    for (const double each : std::as_const(starts)) {
+        if (joins && each >= ending)
+            continue;
+        // From the first room the film can go straight to the ending.
+        const double way = (rooms.size() > 1 && each < rooms[1] ? rooms[1] - each : each < ending ? ending - each : 0) + end - std::max(each, ending);
+        if (const double off = std::abs(std::log(way / wanted)); off < best) {
+            best = off;
+            start = each;
+        }
+    }
 }
 
 QStringList FilmPlan::files(int height) const {
@@ -71,11 +102,21 @@ QStringList FilmPlan::files(int height) const {
     return files;
 }
 
-QString FilmPlan::cover() const { return folder + QLatin1Char('/') + name + QStringLiteral(".jpg"); }
+QString FilmPlan::cover() const { return picture(start); }
+
+QString FilmPlan::picture(double at) const {
+    return folder + QLatin1Char('/') + name + (at == starts.first() ? QString() : QLatin1Char('-') + QString::number(at)) + QStringLiteral(".jpg");
+}
 
 // ---- Pace ----
 
-FilmPace::FilmPace(const FilmPlan& plan) : goal(plan.ending), goalEnd(plan.end), plan(plan), place(plan.start) {}
+FilmPace::FilmPace(const FilmPlan& plan) : goal(plan.ending), goalEnd(plan.end), plan(plan), place(plan.start) {
+    if (place >= plan.ending)
+        room = -1;
+    else
+        while (room + 1 < plan.rooms.size() && place >= plan.rooms[room + 1])
+            ++room;
+}
 
 void FilmPace::finale(bool spawn) {
     if (room < 0 || (spawn && !plan.spawn))
@@ -97,12 +138,39 @@ double FilmPace::rest(int more) const {
     return sum + goalEnd - goal;
 }
 
-bool FilmPace::tooFar() const { return hurried && rest(0) / kHurry > kPatience; }
+bool FilmPace::tooFar() const { return hurried && (atSpawn() ? rest(0) / kSpawnFast > kSpawnPatience : length > kPatience); }
+
+double FilmPace::settled() const {
+    const double over = hurried && inEnding() && !atSpawn() ? std::min(1., std::max(0., 1 - (goalEnd - place) / kStill)) : 0;
+    return over * over * (3 - 2 * over);
+}
+
+// Longer for a longer way, but not as much longer: the menu is waiting. The curve is fastest in its middle.
+void FilmPace::hurry(double most) {
+    if (hurried)
+        return;
+    hurried = true;
+    more = 0;
+    fastest = std::max(1.5, most);
+    whole = rest(0);
+    first = rate;
+    length = std::max(.55 * std::sqrt(whole), 1.5 * whole / fastest);
+}
 
 void FilmPace::step(double dt) {
     if (arrived() || dt <= 0)
         return;
     left = std::max(0., left - dt);
+    if (hurried && !atSpawn()) {
+        // From the speed it has to the film's own, which slows down by itself at the end.
+        const auto way = [&](double seconds) {
+            const double u = std::min(1., seconds / length), a = std::min(3., first * length / whole), b = std::min(1., .8 * length / whole);
+            return whole * ((((a + b - 2) * u + 3 - 2 * a - b) * u + a) * u);
+        };
+        const double before = way(flown);
+        flown += dt;
+        rate = flown < length ? (way(flown) - before) / dt : rest(0) / dt;
+    }
     // As many rooms as bring the speed closest to normal.
     // Near the gap it stays with what it wanted: the pictures of the other way would not be there in time.
     if (hurried || room < 0) {
@@ -117,13 +185,16 @@ void FilmPace::step(double dt) {
             more = n;
         }
     }
-    const double wanted = rest(more) / std::max(.4, hurried ? std::min(left, .8) : left);
-    double target = std::min(hurried ? kHurry : kFast, std::max(room < 0 ? kDrift : kSlow, wanted));
-    if (hurried)                    // the film slows down there by itself
-        target = std::min(kHurry, std::max(2., rest(0) / .25));
-    else if (room < 0)              // the closer to the end, the less of the way is given away
-        target = std::min(target, std::max(known ? kDrift : kDrift / 4, ((known ? goalEnd - kKeep : std::max(goal + kTunnel, goalEnd - std::max(kHidden, left))) - place) / (known ? 2.2 : 1.6)));
-    rate += (target - rate) * (1 - std::exp(-dt / (hurried ? .08 : .7)));
+    const double wanted = (rest(more) - kKeep) / std::max(.4, left);
+    // However long the game takes, more than a second of the last stretch stays.
+    const double drift = (known ? kDrift : kDrift / 4) * std::min(1., std::max(.08, (goalEnd - kKeep / 2 - place) / (kKeep / 2)));
+    double target = std::min(kFast, std::max(room < 0 ? kDrift : kSlow, wanted));
+    if (hurried)                    // to the spawn
+        target = std::min(kSpawnFast, std::max(2., rest(0) / .25));
+    else if (room < 0)              // the closer to the last stretch, the less of the way is given away
+        target = std::min(target, std::max(drift, ((known ? goalEnd - kKeep : std::max(goal + kTunnel, goalEnd - kKeep - left)) - place) / 1.6));
+    if (!hurried || atSpawn())
+        rate += (target - rate) * (1 - std::exp(-dt / (hurried ? .08 : .7)));
     place += rate * dt;
     if (room >= 0 && place >= roomEnd()) {
         const double over = place - roomEnd();

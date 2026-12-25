@@ -210,6 +210,7 @@ public final class Menus {
         Screen now = Mc.screen();
         if (now instanceof net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen) servers = 0;
         rest(now);
+        com.atw.rebrand.skin.Living.tick();
         // Whatever comes in the place of our menu first, a server from the settings or a question of Minecraft's: the launcher's picture must not stay over it.
         if ((playing || now != null && !(now instanceof AtwScreen) && !now.getClass().getName().startsWith("com.moonsworth.")) && !Mc.loading()) com.atw.rebrand.skin.Show.other();
         if (now != last) {

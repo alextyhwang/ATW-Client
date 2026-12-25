@@ -143,8 +143,8 @@ public final class Scenes implements ClientModInitializer {
                     film.add(new double[] {c[0], c[1], c[2], c[3], c[4], c[6], c[5]});
                 }
                 stills = Integer.parseInt(w[3]);
-                clockStep = 1_000_000_000L / Integer.parseInt(w[2]);
-                filmRate = Integer.parseInt(w[2]);
+                clockStep = Math.round(1e9 / Double.parseDouble(w[2]));
+                filmRate = Double.parseDouble(w[2]);
                 SWIMMERS.clear();
                 breath = 1;
                 clock = time(System.nanoTime());
@@ -159,7 +159,16 @@ public final class Scenes implements ClientModInitializer {
                 camera = film.get(0);
                 break;
             }
-            case "alive": alive = with.equals("on"); break;
+            case "clock":
+                // clock SECONDS: until the shaders have counted that far, so what they move is at a known place.
+                if (net.irisshaders.iris.uniforms.SystemTimeUniforms.TIMER.getFrameTimeCounter() < Double.parseDouble(with)) again("clock " + with, 0);
+                break;
+            case "alive":
+                // alive on, off, or loop SECONDS LEAD: every animal is where it was put after LEAD, and there again after SECONDS more.
+                round = w[0].equals("loop") ? Double.parseDouble(w[1]) : 0;
+                lead = round > 0 ? Double.parseDouble(w[2]) : 0;
+                alive = round > 0 || with.equals("on");
+                break;
             case "free": camera = null; break;
             case "settle":
                 // Until all visible land has been drawn, for a while without a break.
@@ -224,7 +233,7 @@ public final class Scenes implements ClientModInitializer {
     private static void live() {
         Minecraft mc = Minecraft.getInstance();
         double[] c = camera;
-        double now = filmed / filmRate;
+        double now = filmed / filmRate - lead, once = round > 0 ? 2 * Math.PI / round : 0;
         var me = mc.player;
         me.setPos(c[0], c[1] - me.getEyeHeight(), c[2]);
         me.xo = me.xOld = c[0]; me.yo = me.yOld = c[1] - me.getEyeHeight(); me.zo = me.zOld = c[2];
@@ -245,7 +254,21 @@ public final class Scenes implements ClientModInitializer {
                 return new double[] {e.getX(), e.getY(), e.getZ(), e.getYRot(), best / filmRate};
             });
             double t = now - at[4], yaw = Math.toRadians(at[3]), x = at[0], y = at[1], z = at[2], turn = 0, own = e.getId() * 1.7;
-            if (fish) {
+            if (round > 0) {
+                double a = once * now + own;
+                if (fish) {
+                    double r = 0.55 + 0.15 * Math.cos(own);
+                    x += r * (Math.cos(a) - Math.cos(own));
+                    z += r * (Math.sin(a) - Math.sin(own));
+                    y += 0.15 * (Math.sin(2 * once * now + own) - Math.sin(own));
+                    turn = Math.toDegrees(Math.atan2(Math.sin(a), Math.cos(a)));
+                } else {
+                    double way = 0.16 * (Math.sin(a) - Math.sin(own));
+                    x += -Math.sin(yaw) * way;
+                    z += Math.cos(yaw) * way;
+                    y += 0.06 * (Math.sin(2 * once * now + own) - Math.sin(own));
+                }
+            } else if (fish) {
                 // A loose round, each with its own pace.
                 double w = 0.55 + 0.1 * Math.sin(own), r = 1.5 + 0.4 * Math.cos(own);
                 x += r * (Math.cos(w * t + own) - Math.cos(own));
@@ -265,6 +288,7 @@ public final class Scenes implements ClientModInitializer {
                 l.setYRot((float) turn); l.yRotO = (float) turn; l.yBodyRot = l.yBodyRotO = l.yHeadRot = l.yHeadRotO = (float) turn;
             }
         }
+        if (round > 0) return;      // the game's menu draws its own specks
         // Fine specks in the water, more than the game makes by itself.
         if (filmed % Math.max(1, (int) (filmRate / 20)) == 0) for (int i = 0; i < 14; i++) {
             double far = 1.5 + RANDOM.nextDouble() * 9, turn = Math.toRadians(c[3] + (RANDOM.nextDouble() - 0.5) * 110), up = (RANDOM.nextDouble() - 0.5) * far;
@@ -283,6 +307,8 @@ public final class Scenes implements ClientModInitializer {
     }
     private static double filmRate = 240;
     private static boolean alive;
+    /** Seconds after which a loop begins again, or 0. */
+    private static double round, lead;
 
     private static void film() {
         if (still++ < stills) return;

@@ -99,9 +99,9 @@ QScrollArea* wrapPage(QWidget* page) {
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::load()), offlineLauncher(config, false, NULL){
 #ifdef ATW_CONFIG_ONLY
-    setWindowTitle(QStringLiteral("ATW Config v") + BuildConfig::VERSION);
+    setWindowTitle(QStringLiteral("ATW Config ") + BuildConfig::shown());
 #else
-    setWindowTitle(QStringLiteral("ATW Client ") + BuildConfig::VERSION);
+    setWindowTitle(QStringLiteral("ATW Client ") + BuildConfig::shown());
 #endif
     // Frameless, rounded Figma frame. The minimize hint keeps taskbar/Dock
     // minimizing working without drawing a native frame.
@@ -727,6 +727,8 @@ void MainWindow::playShow(const QRect& frameRect) {
     connect(launchShow, &LaunchShow::covered, this, [this]() { setWindowOpacity(0); });
     connect(launchShow, &LaunchShow::finished, this, [this]() {
         launchShow = nullptr;
+        // The next flight can begin somewhere else, now that it is known how long this start took.
+        QTimer::singleShot(500, this, [this]() { frame->setScene(Scenes::file(config.gameVersion, Scenes::Kind::Cover)); });
         if (LaunchShow::has("stop"))
             showPending = true;
         if (config.closeOnLaunch && !stays && isVisible() && LaunchShow::has("drawn") && !LaunchShow::has("quit") && !LaunchShow::has("stop")) {

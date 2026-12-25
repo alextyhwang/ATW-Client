@@ -159,6 +159,11 @@ def make(source, out, cache, public, scenes=None):
                 add([packing.plain(name), server.sha256(path), size, "", *(["", pieces] if pieces else [])], rows)
                 ours += size
                 continue
+        if name.startswith("branding/scenes/") and path.suffix == ".loop":
+            # The main menu's picture in motion: only with that version, on every system.
+            server.put([path], public)
+            add([packing.plain(name), server.sha256(path), size, ""], films.setdefault(path.stem, []))
+            continue
         if name.startswith("branding/film/"):
             # The flight while a version starts: only with that version, and not on Linux, which has no player for it.
             if system != systems.LINUX:
@@ -188,7 +193,7 @@ def make(source, out, cache, public, scenes=None):
     entry["key"] = hashlib.sha256(json.dumps([java["sha256"], [[name, listed["files"][number][1]] for name, number in inside]]).encode()).hexdigest()[:40]
     folder = len(listed["folders"])
     listed["folders"].append(entry)
-    # A version has the pictures, and so the film, of the last update that has some (Scenes::base).
+    # A version has the pictures, and so the film and the moving menu, of the last update that has some (Scenes::base).
     updates = sorted((path.stem for path in (source / "branding/scenes").glob("*.jpg") if "-" not in path.stem), key=order)
     film = lambda version: films.get(max((each for each in updates if order(each) <= order(version)), key=order, default=""), [])
     catalog = json.loads((source / "versions/catalog.json").read_text("utf-8"))
@@ -196,7 +201,7 @@ def make(source, out, cache, public, scenes=None):
     for version in listed["versions"]:
         version["files"] = sorted({*version["files"], *pictures, *film(version["id"])})
         version["folders"].append(folder)
-        if film(version["id"]):     # asked for again when only the film is another one
+        if film(version["id"]):     # asked for again when only these are other ones
             about[version["id"]]["pin"] = hashlib.sha256("\n".join([about[version["id"]]["pin"], *(listed["files"][number][1] for number in film(version["id"]))]).encode()).hexdigest()
     listed["versions"].append({"id": "1.8.9", "files": rows + pictures + film("1.8.9"), "folders": [folder], "jars": [], "objects": 31})
     parts = [sorted(listed["files"][number][:2] for number in rows + pictures + film("1.8.9")), entry["key"]]
@@ -260,7 +265,7 @@ def row(out, name, windows, public, brought):
     return [name, server.sha256(path), about.st_size, 0 if windows else about.st_mode & 0o777, 0 if windows else int(about.st_mtime), packed(path, public), *([brought[name]] if name in brought else [])]
 
 
-def updates(out, names, public, windows, base, short, before):
+def updates(out, names, public, windows, base, short, before, nightly=False):
     """Writes the package's own note and gives the server what an installed launcher needs. Returns this build's part of latest.json."""
     names = sorted({*names, UPDATE})
     brought = {each[0]: each[1] for each in json.loads((out / "versions/files.json").read_text("utf-8"))["files"] if each[0]}
@@ -273,7 +278,7 @@ def updates(out, names, public, windows, base, short, before):
         build = before["build"] + 1
     # Whoever is older than the last big update sees the scene, also when a small one came after it.
     about["big"] = build if big(inner()) and before.get("inner") != inner() else before.get("big", 0)
-    packing.write(out / UPDATE, json.dumps({"format": 1, "address": base + "/", "system": short, "version": about["version"], "build": build, "files": names}, indent=0))
+    packing.write(out / UPDATE, json.dumps({"format": 1, "address": base + "/", "system": short, "version": about["version"], "build": build, **({"nightly": True} if nightly else {}), "files": names}, indent=0))
     rows.append(row(out, UPDATE, windows, public, {}))
     text = json.dumps(sorted(rows), separators=(",", ":")).encode()
     data = len(text).to_bytes(4, "big") + zlib.compress(text, 9)
@@ -282,7 +287,7 @@ def updates(out, names, public, windows, base, short, before):
     return {**about, "build": build, "list": [name, len(data)], "content": content}
 
 
-def publish(out, public, system, address, code):
+def publish(out, public, system, address, code, nightly=False):
     """The archives and the scripts with their hashes. Returns the lines people paste."""
     if not re.fullmatch(r"[a-z0-9-]{8,64}", code):
         raise SystemExit("The code needs 8 to 64 small letters, digits or dashes")
@@ -295,7 +300,7 @@ def publish(out, public, system, address, code):
     notes = place.parent.parent.parent / f"get-{code}.json"      # beside public, never on the server
     known = json.loads(notes.read_text("utf-8")) if notes.exists() else {}
     base = f"{address}get/{code}"
-    latest = updates(out, [name for name in names if name not in set(player)], public, windows, base, short, known.get(short, {}).get("latest", {}))
+    latest = updates(out, [name for name in names if name not in set(player)], public, windows, base, short, known.get(short, {}).get("latest", {}), nightly)
     names, latest["archives"] = sorted({*names, UPDATE}), {}
     sums = {"latest": latest}
     for old in place.glob(f"{short}-*"):
@@ -340,11 +345,12 @@ def main():
     parser.add_argument("--cache", type=Path, required=True)
     parser.add_argument("--server", type=Path, required=True, help="the folder of server.py")
     parser.add_argument("--code", required=True, help="a word nobody guesses; part of the address")
+    parser.add_argument("--nightly", action="store_true", help="for the trial word: the launcher and the game then show our own number")
     parser.add_argument("--scenes", type=Path, help="the small pictures of an earlier run (OUT/branding/scenes), for a computer without Pillow")
     options = parser.parse_args()
     public, out = options.server.resolve() / "public", options.out.resolve()
     system, address = make(options.package.resolve(), out, packing.Cache(options.cache.resolve()), public, options.scenes)
-    for line in publish(out, public, system, address, options.code):
+    for line in publish(out, public, system, address, options.code, options.nightly):
         print(line)
 
 

@@ -33,7 +33,7 @@ bool startWindowMove(QWidget* widget) {
 TitleBadge::TitleBadge(QWidget* parent) : QWidget(parent) {
     setFixedSize(sizeHint());
     setAttribute(Qt::WA_TransparentForMouseEvents);   // dragging passes through
-    setAccessibleName(QStringLiteral("ATW Client ") + BuildConfig::VERSION);
+    setAccessibleName(QStringLiteral("ATW Client ") + BuildConfig::shown());
 }
 
 void TitleBadge::paintEvent(QPaintEvent*) {
@@ -49,6 +49,28 @@ void TitleBadge::paintEvent(QPaintEvent*) {
     painter.drawText(QRectF(kTile + 10, 2, width() - kTile - 10, height()), Qt::AlignVCenter | Qt::AlignLeft,
                      QStringLiteral("ATW Client"));
 }
+
+// ---- Build -----------------------------------------------------------------
+
+// "v8 nightly" beside the tiles, only in our own copies. Over the picture, so with a shadow like the game's text.
+class BuildMark : public QWidget {
+public:
+    explicit BuildMark(QWidget* parent) : QWidget(parent) {
+        setAttribute(Qt::WA_TransparentForMouseEvents);   // dragging passes through
+        setAccessibleName(BuildConfig::shown());
+        setFixedSize(QFontMetrics(AtwTheme::font()).horizontalAdvance(BuildConfig::shown()) + 2, 34);
+    }
+
+protected:
+    void paintEvent(QPaintEvent*) override {
+        QPainter painter(this);
+        painter.setFont(AtwTheme::font());
+        painter.setPen(QColor(0, 0, 0, 150));
+        painter.drawText(rect().translated(1, 3), Qt::AlignVCenter | Qt::AlignLeft, BuildConfig::shown());
+        painter.setPen(QColor(Color::ActiveText));
+        painter.drawText(rect().translated(0, 2), Qt::AlignVCenter | Qt::AlignLeft, BuildConfig::shown());
+    }
+};
 
 // ---- Tiles -----------------------------------------------------------------
 
@@ -107,6 +129,10 @@ CustomTitleBar::CustomTitleBar(QWidget* parent) : QWidget(parent) {
     layout->setSpacing(0);
     layout->addWidget(badge, 0, Qt::AlignVCenter);
     layout->addStretch();
+    if (BuildConfig::shown() != BuildConfig::VERSION) {
+        layout->addWidget(new BuildMark(this), 0, Qt::AlignVCenter);
+        layout->addSpacing(10);
+    }
     layout->addWidget(logsButton, 0, Qt::AlignVCenter);
     layout->addSpacing(4);
     layout->addWidget(closeButton, 0, Qt::AlignVCenter);

@@ -234,6 +234,10 @@ final class OptionRows {
 
     static boolean typed() {
         int code = Keyboard.key;
+        if (NumberBox.open()) {
+            NumberBox.typed(Keyboard.letter, code, code == 256, code == 257 || code == 335);
+            return true;
+        }
         // The letter of a key that was just chosen follows on its own and is not meant for the search.
         boolean letter = Keyboard.letter != 0;
         if (chosen && letter) { chosen = false; return true; }
@@ -321,9 +325,6 @@ final class OptionRows {
             String digits = value.replace("#", "").trim();
             if (digits.matches("[0-9a-fA-F]{6}")) digits = "FF" + digits;
             if (digits.matches("[0-9a-fA-F]{8}")) paint(row.option, (int) Long.parseLong(digits, 16));
-        } else if (row.kind == Kind.SLIDER) {
-            try { slide(row.option, Double.parseDouble(value.replace(',', '.').trim())); }
-            catch (NumberFormatException notANumber) { /* The old value stays. */ }
         } else row.option.set(new JsonPrimitive(value), value);
     }
 
@@ -685,23 +686,25 @@ final class OptionRows {
             reached = share(from + HALF, inner);
         }));
         Columns.track(from, right(), y, setting.share(), same(sliding, row));
-        return Columns.value(name(row, "track"), value(setting), from, y, Surface.TEXT);
+        return NumberBox.value(name(row, "track"), value(setting), setting.digits(), from, y, number -> { setting.type(number); Sounds.play("click"); }, OptionRows::finish);
     }
 
     private static float slider(Row row, float y) {
         if (row.setting != null) return slider(row, row.setting, y);
         Option option = row.option;
-        boolean typing = same(editing, row);
         String value = whole(option) ? String.valueOf(Math.round(option.number())) : String.format(Locale.ROOT, "%.2f", option.number()).replaceFirst("\\.?0+$", "");
         float from = from(row, value), width = right() - from, inner = width - 2 * HALF;
         if (same(sliding, row)) slide(option, option.min + (option.max - option.min) * share(from + HALF, inner));
         Page.area(from - 14, y + 8, width + 28, ROW - 16, then(button -> { sliding = row; heldFrom = from; }));
         Columns.track(from, right(), y, (option.number() - option.min) / Math.max(1e-9, option.max - option.min), same(sliding, row));
-        boolean over = Page.area(from - 100, y + 8, 82, 41, typing ? button -> words.focus(true) : then(button -> { editing = row; words = new TextBox(); words.focus(true); }));
-        if (over && !typing) Page.tip("Type a number");
-        if (!typing) return Columns.value(name(row, "track"), value, from, y, over ? Surface.LIT : Surface.TEXT);
-        words.draw(from - 94, Page.top(y + ROW / 2, Type.ROW), 80, Type.ROW, false);
-        return from - 100;
+        return NumberBox.value(name(row, "track"), value, value, from, y, number -> exact(option, number), OptionRows::finish);
+    }
+
+    /** What is typed is not rounded as a place on the slider is. */
+    private static void exact(Option option, double number) {
+        number = Math.max(option.min, Math.min(option.max, number));
+        if (whole(option)) { slide(option, number); return; }
+        option.set(new JsonPrimitive(number), Numbers.plain(number));
     }
 
     private static double share(float from, float width) {
