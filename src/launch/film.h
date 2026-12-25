@@ -91,6 +91,7 @@ private:
     int room = 0;                   // -1 in the ending
     int jumped = 0;
     bool hurried = false;
+    double glided = 0;              // seconds
     double wanted = 1;              // the speed it is changing to
 };
 
