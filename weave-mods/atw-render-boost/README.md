@@ -110,6 +110,15 @@ makes one draw a region possible with a shader pack, for the shadow map and for 
 - The threads that build pieces ask OptiFine about regions too. So the answer changes only where OptiFine makes all pieces anew (`ViewFrustum`), when none of them builds.
 - The test mod's `bytes` steps compare every piece on the graphics card with what was sent.
 
+### A full region gets another beside it
+
+When neither a gap nor the end of a region has room, its area gets a further buffer, twice as large as the last (`RegionGaps`). Nothing is copied, so nothing can get lost and nothing waits for the graphics card. A piece looks
+through all buffers of its area before one is added. Each is one draw more, and only an empty buffer still grows in place.
+
+- Only where `Ground` draws: it collects pieces by buffer, while OptiFine begins a draw at each change from one buffer to another.
+- `RegionGapsHook` lets a piece move to another region and throws the further ones away with the first.
+- Not on a Mac. `-Datw.ground.further=false`: one buffer for each area, which grows as below.
+
 ### How a region grows
 
 When a region is full, OptiFine lets the graphics card copy its buffer into one half as large again, all of it, and goes on writing at once. On an Intel laptop about half of the loadings then had one to three pieces
