@@ -34,6 +34,7 @@ public:
         QStringList put, remove;            // files and, on the Mac, whole programs
         QVector<QPair<QString, QByteArray>> sums;       // of every file in new
         bool big = true;                    // with the whole scene
+        QString inner, innerOld;            // our own count of the new one and of the one it was, on the nightly track
         bool valid() const { return build > 0; }
     };
 

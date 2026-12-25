@@ -1,7 +1,9 @@
 //
-// The launcher becoming a newer one, over its whole window. Squares spread from the button and leave the picture of the version; the old number breaks into
-// squares that circle around its place, and the new one is built from them, each for a piece of the work that is really done. Light runs through it,
-// the window folds into the logo, and the new launcher, which draws the same picture from its first moment, unfolds from there with what is new.
+// The launcher becoming a newer one, over its whole window. Squares spread from the button and leave the picture of the version; the old number shrinks to its
+// place in the line below while its squares burst into a ring, which turns faster the further the work is, and the new one is built from them, each for a piece
+// that is really done. Then the ring falls into the number and a wave of light runs through the window. It folds into the logo, and the new launcher, which
+// draws the same picture from its first moment, unfolds from there with what is new. Our own copies show "v9" and "v10"; players would see 1.0.0 twice, so there the
+// squares build "ATW".
 // Every picture is worked out from the time and the numbers alone. All of it moves with one Motion, and stands still with less motion.
 //
 
@@ -12,6 +14,8 @@
 #include <QPixmap>
 #include <QVector>
 #include <QWidget>
+
+#include <algorithm>
 
 #include "gui/style/motion.h"
 #include "launch/launchshow.h"
@@ -83,7 +87,14 @@ private:
     QPointF around(const Bit& bit, double* depth) const;
     void paintContents(QPainter& painter);
     void paintNumber(QPainter& painter);
+    void paintSteps(QPainter& painter);             // "v9 >>> v10" below the number
+    void paintSparks(QPainter& painter, bool front);
+    void paintFloor(QPainter& painter);             // the wave in the squares of the ground
+    bool plain() const { return arrives && !news.retells; }     // the number is there already
+    double done() const { return plain() ? 1 : std::min(1., std::max(0., released / std::max(1, count))); }
+    double shock() const { return waveAt < 0 || calm ? -1 : now() - waveAt; }     // seconds since the ring fell into the number
     void paintDust(QPainter& painter);
+    void paintBurst(QPainter& painter);
     void paintMark(QPainter& painter);
     void paintWords(QPainter& painter);
     void paintNews(QPainter& painter);
@@ -98,11 +109,16 @@ private:
 
     UpdateNews news;
     const QImage picture;
-    QPixmap under, rim, flat, backdrop, light, logo, halo;
+    QPixmap under, rim, flat, backdrop, light, logo, halo, rays[2];
     QImage mark, shine;
     int markMargin = 0;
     QPointF source;                 // where the squares spread from
     QVector<Bit> bits;
+    struct Small { QPointF from, to; int row; bool top; };
+    QVector<Small> smallOld, smallNew;      // of the line below; the old one comes out of the large number
+    QVector<QPointF> arrow;
+    double tiny = 3;                // the size of its squares
+    double turn = 0, falls = -1;    // how far the ring has turned, and since when it falls
     int count = 0, landed = 0;      // squares of the new number, and how many of them are there
     double cell = 12;
     double released = 0, wanted = 0, last = 0;
@@ -112,7 +128,7 @@ private:
     Motion clock;                   // seconds
     double started = 0;
     Mood mood = Mood::Opening;
-    bool calm = false, playing = false, arrives = false;
+    bool calm = false, playing = false, arrives = false, chimed = false;
     QPushButton* tryAgain;
     QPushButton* later;
     QAbstractButton* start;

@@ -151,7 +151,11 @@ Mac, the game closes plainly.
 - Everything is worked out from one clock (`Motion`, in seconds) and the numbers of the work, so `advance()` can play the scene at any pace. `update_scene OUT` saves its stages,
   `update_scene OUT film` gives raw frames for ffmpeg, `update_scene OUT time` measures the painting. It is a target of [the test build](../README.md#tests), lies in `update_scene-package` and runs
   with `QT_QPA_PLATFORM=offscreen`. The moments it saves are written in `scripts/tests/setup/update_scene.cpp`: change them with the scene's timing.
-- The squares of the new number leave the ring as fast as the work goes on, and never in less than a second and a half together. The percentage is the share of them that left.
+- What the squares build: in our own copies the numbers of the two builds, "v9" and then "v10"; for players "ATW", because 1.0.0 before and after says nothing (`UpdateNews::oldName`, `newName`).
+- The old number shrinks into the line below, "v9 >>> v10", while its squares burst into a ring. They leave it as fast as the work goes on, and never in less than a second and a half together; the percentage and the arrows
+  are the share of them that left, and the ring turns faster the further it is. When all is there the ring falls into the number (`falls`), and the moment it arrives (`shock`) starts everything else: the wave
+  through the squares of the ground, the beams, the burst, a shake of a few pixels.
+- A launcher from before v10 does not know the numbers, so the new one shows all of that itself (`retells`).
 - Letters and numbers come from `LaunchShow::lay`, colors from `LaunchShow::ink`, so they are those of the launch animation. The numbers have no counterpart in Java.
 - **The old launcher's last picture and the new one's first are the same**, the logo in the middle of the same rectangle. After a change to `paintCard` a launcher of the version before still has to
   match it, or the logo jumps once.
