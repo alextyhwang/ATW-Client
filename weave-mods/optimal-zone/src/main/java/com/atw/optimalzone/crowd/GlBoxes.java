@@ -105,7 +105,7 @@ final class GlBoxes {
 
     /** From texture to texture on the graphics chip. */
     private static void copy(Atlas.Slot slot) {
-        int before = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        int before = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D), target = GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING);
         if (copier == 0) copier = OpenGlHelper.glGenFramebuffers();
         OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, copier);
         try {
@@ -117,7 +117,8 @@ final class GlBoxes {
             generation++;
         } finally {
             OpenGlHelper.glFramebufferTexture2D(OpenGlHelper.GL_FRAMEBUFFER, OpenGlHelper.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, 0, 0);
-            Minecraft.getMinecraft().getFramebuffer().bindFramebuffer(false);
+            // Not always the game's own: a shader pack draws into others.
+            OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, target);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, before);
         }
     }
@@ -331,6 +332,10 @@ final class GlBoxes {
     }
 
     static boolean able() { return able; }
+
+    /** The one large texture of all skins and armor, and how wide and high it is. */
+    static int picture() { return picture; }
+    static int size() { return atlas == null ? 1 : atlas.size; }
 
     static void many(int mode, int first, int corners, int many) {
         if (core) GL31.glDrawArraysInstanced(mode, first, corners, many);

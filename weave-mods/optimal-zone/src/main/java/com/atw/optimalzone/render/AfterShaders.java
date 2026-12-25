@@ -23,7 +23,7 @@ public final class AfterShaders {
     private static final List<Runnable> WAITING = new ArrayList<>();
     private static final FloatBuffer VIEW = BufferUtils.createFloatBuffer(16), LENS = BufferUtils.createFloatBuffer(16);
     private static Field loaded, shadow, depths;
-    private static boolean looked;
+    private static boolean looked, reached;
     private static int program = -1;
 
     private AfterShaders() {}
@@ -47,6 +47,15 @@ public final class AfterShaders {
             return false;
         }
     }
+
+    /** True while OptiFine draws everybody into a pack's shadow map. */
+    public static boolean shadowMap() { return active() && shadows(); }
+
+    /** Whether what is put off gets its turn: the place after the world was reached before. */
+    public static boolean reached() { return reached; }
+
+    /** The own hand is in the picture by then. OptiFine presses its depth into the middle, 0.44 to 0.56, and the world begins behind 0.75. */
+    public static final double BEHIND_HAND = 0.65;
 
     private static boolean shadows() {
         try {
@@ -77,6 +86,7 @@ public final class AfterShaders {
 
     /** Right after the world was drawn, from AfterShadersHook. */
     public static void draw() {
+        reached = true;
         if (WAITING.isEmpty()) return;
         List<Runnable> all = new ArrayList<>(WAITING);
         WAITING.clear();
