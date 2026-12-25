@@ -238,7 +238,8 @@ def compare_turns(folder, names):
     for words, measure in MEASURES:
         each = [turns(some, measure) for some in data]; units = [u for i in range(0, len(each) - 1, 2) for u in crossed(each[i], each[i + 1])]
         if len(units) < 10: print(f'  {words:22} too little to compare'); continue
-        middle, off = (100 * v for v in trimmed(units)); sure = abs(middle) > off
+        # The units are logarithms, so that faster and slower weigh the same. In percent that only looks alike while they are small.
+        log, reach = trimmed(units); sure = abs(log) > reach; middle = 100 * (math.exp(log) - 1); off = 100 * math.exp(log) * (math.exp(reach) - 1)
         print(f'  {words:22} {middle:+6.1f} %  +- {off:.1f}   ' + (('B is faster' if middle > 0 else 'B is slower') if sure else f'not decided: a difference below {off:.1f} % would not show'))
 
 

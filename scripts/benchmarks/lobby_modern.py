@@ -64,7 +64,7 @@ def run(package, out, a, before, rounds, extra, unseen, start, stop, games, prop
                 key = tuple(line.split(' ')[:2])
                 if key[0] in ('ROUND', 'BENCH') and key not in times: times[key] = time.time(); busy[key] = lobby_rounds.programs()
             if watch is None and any(line.startswith('lobby entered') for line in lines) and games(): watch = lobby_rounds.Watch(games()[0]); watch.start()
-            if lines and lines[-1] == 'MARK lobby done': break
+            if 'MARK lobby done' in lines: break
             if watch and not watch.alive(): print('  the game ended by itself; see logs/launcher in the package'); break
             if any(line.startswith(('ERROR lobby', 'ERROR enter')) for line in lines): break
         else: print('  not finished in time')

@@ -69,6 +69,9 @@ PACKAGE needs 26.4.1 installed (`atw-launch --install 26.4.1`), WORLD is any sav
 the rest. **Do not set these numbers beside those of 1.8.9:** the players exist in this client only, so no network is in it; the world's own server runs in the same program; levels and marks beside names are missing.
 On a hidden desktop Windows shows 128 frames a second there. So the test mod draws them without asking for the window's picture (`lobby show off`), as `show off` does in 1.8.9.
 
+v11 on Blackbox at 2560 x 1440, Vulkan, 12 chunks, four quiet rounds: **315 to 358 FPS, 1% low 117 to 153, 0.1% low 99 to 116**, 182 draws and 1.7 MB of garbage a frame. The graphics chip is only a third busy and runs at a
+low clock, so the game's thread is the limit. The outlines through walls cost 29 % of the frames.
+
 ## Where a frame goes
 
 Blackbox (7800X3D, RTX 4070), 2296 x 1292, 12 chunks, `nightly` of December 25, 2026, 06:00. Three rounds: **534 to 573 FPS, 1% low 197 to 237, 0.1% low 126 to 170**, 330 KB of garbage a frame. Build v6 had
