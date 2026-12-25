@@ -40,6 +40,9 @@ ours, ours, Apple at the first size and ours, Apple, Apple, ours at the next two
 | Ours, every pass as the game asks | 1.88, later the same day 1.62 | 142 of 3,744,000 differ by more than 32 in the world, in the menu none by more than 1 |
 | The HUD straight into the window's picture | 1.50 against 1.62 in turns | the same as without |
 
+Sides of the ground that look away left out (`GroundSides`), in the game, switched at random: chip 2.155 instead of 2.292 ms, −6.0 % (−0.145 to −0.072 ms), rounds of 491 to 501 instead of 471 to 490 FPS, no ground pixel differs. Slower with Apple's
+OpenGL, so the agent switches it on only for this library.
+
 ### One Metal pass
 
 C, 2026-12-25, 2400×1560, 40 players and 30 named stands, motion blur, map and outlines on. In the game with nightly and Apple's OpenGL: 244 to 250 FPS, 1% low 118 to 124, the game's thread 2.1 to 2.4 ms, the chip 92 to 97 % busy.

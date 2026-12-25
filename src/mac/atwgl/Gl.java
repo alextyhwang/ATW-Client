@@ -23,6 +23,8 @@ public final class Gl {
         try { System.load(home.resolve("libatwgl.dylib").toString()); }
         catch (UnsatisfiedLinkError wrong) { System.err.println("[ATW Metal] This start takes Apple's OpenGL. " + wrong.getMessage()); return; }
         instrumentation.redefineModule(Object.class.getModule(), Set.of(), Map.of(ASM, Set.of(Gl.class.getModule())), Map.of(), Set.of(), Map.of());
+        // Slower with Apple's OpenGL and therefore off on a Mac. Here the chip needs 6 % less, with the same ground.
+        if (System.getProperty("atw.ground.sides") == null) System.setProperty("atw.ground.sides", "true");
         System.getProperties().put(FIND, (ToLongFunction<String>) Gl::address);
         System.getProperties().put(END, (Runnable) Gl::frame);
         System.getProperties().put(SYNC, (Consumer<Integer>) on -> sync(on != 0));
