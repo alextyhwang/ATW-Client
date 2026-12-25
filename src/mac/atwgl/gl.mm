@@ -234,11 +234,19 @@ MTLBlendFactor factor(unsigned f,bool alpha) {
 MTLCompareFunction compare(unsigned f) { return MTLCompareFunction(f-GL_NEVER); }
 MTLStencilOperation operation(unsigned f) { switch (f) { case GL_ZERO:return MTLStencilOperationZero; case GL_REPLACE:return MTLStencilOperationReplace; case GL_INCR:return MTLStencilOperationIncrementClamp; case GL_DECR:return MTLStencilOperationDecrementClamp; case GL_INVERT:return MTLStencilOperationInvert; } return MTLStencilOperationKeep; }
 
-uint32_t layout(const Layout& l) { auto k=key(l); auto f=layoutIds.find(k); if (f!=layoutIds.end()) return f->second; layouts.push_back(l); return layoutIds[k]=layouts.size()-1; }
+/** What was asked for lately, found by its bytes and without a text on the heap: most draws look like one just before. */
+template<class K,class V> struct Near {
+    static_assert(sizeof(K)%4==0); struct { K k; V v; bool on=false; } all[256];
+    static uint32_t at(const K& k) { uint32_t w[sizeof(K)/4]; memcpy(w,&k,sizeof k); uint64_t h=0x9E3779B97F4A7C15ull; for (auto x:w) h=(h^x)*0xff51afd7ed558ccdull,h^=h>>29; return h&255; }
+    template<class F> V get(const K& k,F make) { auto& e=all[at(k)]; if (!e.on || memcmp(&e.k,&k,sizeof k)) { V v=make(); e.k=k; e.v=v; e.on=true; } return e.v; }
+};
+uint32_t layoutOf(const Layout& l);
+uint32_t layout(const Layout& l) { static Near<Layout,uint32_t> near; return near.get(l,[&]{ return layoutOf(l); }); }
+uint32_t layoutOf(const Layout& l) { auto k=key(l); auto f=layoutIds.find(k); if (f!=layoutIds.end()) return f->second; layouts.push_back(l); return layoutIds[k]=layouts.size()-1; }
 
 /** What a pipeline is made of, without the numbers of this session: written down, so that the next start builds it before it is needed. */
 struct Recipe { uint64_t code; Look look; Layout layout; };
-std::mutex gate; std::unordered_map<std::string,std::shared_future<id<MTLRenderPipelineState>>> made; std::unordered_map<std::string,std::shared_future<id<MTLLibrary>>> sources; std::vector<Recipe> known,fresh; struct Built { Recipe r; std::string text; std::shared_future<id<MTLRenderPipelineState>> beside[2]; }; std::vector<Built> built; std::unordered_map<std::string,uint32_t> builtIds; uint32_t lastBuilt=0; std::unordered_map<uint64_t,std::string> texts; std::unordered_map<uint64_t,bool> stored;
+std::mutex gate; std::unordered_map<std::string,std::shared_future<id<MTLRenderPipelineState>>> made; std::unordered_map<std::string,std::shared_future<id<MTLLibrary>>> sources; std::vector<Recipe> known,fresh; struct Built { Recipe r; std::string text; std::shared_future<id<MTLRenderPipelineState>> beside[2]; __unsafe_unretained id<MTLRenderPipelineState> there[2]={}; }; std::vector<Built> built; std::unordered_map<std::string,uint32_t> builtIds; uint32_t lastBuilt=0; std::unordered_map<uint64_t,std::string> texts; std::unordered_map<uint64_t,bool> stored;
 dispatch_queue_t builders() { static dispatch_queue_t q=dispatch_queue_create("atw.metal.pipelines",dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_CONCURRENT,QOS_CLASS_USER_INITIATED,0)); return q; }
 uint64_t hashOf(const std::string& t) { uint64_t h=1469598103934665603ull; for (unsigned char c:t) h=(h^c)*1099511628211ull; return h; }
 std::string name(uint64_t h) { char b[24]; snprintf(b,sizeof b,"%016llx.metal",h); return b; }
@@ -293,24 +301,27 @@ void note() {
     mkdir((folder+"/shaders").c_str(),0755); for (auto& r:fresh) if (r.code && !stored[r.code]) { stored[r.code]=true; if (auto own=texts.find(r.code); r.look.program==2 && own!=texts.end()) { if (auto* f=fopen((folder+"/shaders/"+name(r.code)).c_str(),"wb")) { fwrite(own->second.data(),1,own->second.size(),f); fclose(f); } continue; } for (auto& [n,p]:programs) if (p.hash==r.code) { if (auto* f=fopen((folder+"/shaders/"+name(r.code)).c_str(),"wb")) { fwrite(p.code.source.data(),1,p.code.source.size(),f); fclose(f); } break; } }
      known.insert(known.end(),fresh.begin(),fresh.end()); fresh.clear();
 }
-id<MTLRenderPipelineState> pipeline(const Look& k) {
-    static std::string lastKey; static __unsafe_unretained id<MTLRenderPipelineState> last=nil; auto asked=key(k);
-    if (last && asked==lastKey) return last;
-    auto f=pipelines.find(asked); if (f!=pipelines.end()) { lastKey=asked; lastBuilt=builtIds[asked]; return last=f->second; }
+struct Found { __unsafe_unretained id<MTLRenderPipelineState> p; uint32_t recipe; };
+Found pipelineOf(const Look& k);
+id<MTLRenderPipelineState> pipeline(const Look& k) { static Near<Look,Found> near; auto f=near.get(k,[&]{ return pipelineOf(k); }); lastBuilt=f.recipe; return f.p; }
+Found pipelineOf(const Look& k) {
+    auto asked=key(k); auto f=pipelines.find(asked); if (f!=pipelines.end()) return {f->second,builtIds[asked]};
     Recipe r; memset(&r,0,sizeof r); r.look=k; r.look.layout=0; r.layout=k.program==~0u?layouts[0]:layouts[k.layout]; std::string text; if (k.program && k.program!=~0u) { auto& p=programs[k.program]; r.code=p.hash; r.look.program=1; text=p.code.source; }
     std::shared_future<id<MTLRenderPipelineState>> there; { std::lock_guard<std::mutex> l(gate); auto g=made.find(key(r)); if (g!=made.end()) there=g->second; }
     auto from=clock_gettime_nsec_np(CLOCK_UPTIME_RAW); id<MTLRenderPipelineState> p=there.valid()?there.get():build(r,text); float ms=(clock_gettime_nsec_np(CLOCK_UPTIME_RAW)-from)/1e6f;
     if (!there.valid()) { std::promise<id<MTLRenderPipelineState>> own; own.set_value(p); std::lock_guard<std::mutex> l(gate); made[key(r)]=own.get_future().share(); fresh.push_back(r); }
     if (ms>3) fprintf(stderr,"[ATW Metal] late: a pipeline took %.0f ms in frame %llu (%s, %s)\n",ms,frame.frames,k.program==~0u?"clear":k.program?"shader":"fixed",there.valid()?"waited":"new");
     static std::unordered_map<std::string,uint32_t> byRecipe; auto [at,first]=byRecipe.try_emplace(key(r),built.size()); if (first) built.push_back({r,text,{}}); builtIds[asked]=lastBuilt=at->second;
-    lastKey=asked; return last=pipelines[asked]=p;
+    pipelines[asked]=p; return {p,at->second};
 }
 /** The same draw in a pass with a second picture, or reading its own pixel out of the tile. Built beside the game; nil until it is there. */
 id<MTLRenderPipelineState> other(uint32_t n,bool tile) {
-    auto& b=built[n]; auto& f=b.beside[tile]; if (!f.valid()) { Recipe r=b.r; r.look.color|=tile?5:2; auto own=std::make_shared<std::promise<id<MTLRenderPipelineState>>>(); f=own->get_future().share(); auto text=b.text; dispatch_async(builders(),^{ own->set_value(build(r,text)); }); return nil; }
-    if (f.wait_for(std::chrono::seconds(0))!=std::future_status::ready) return nil; return f.get();
+    auto& b=built[n]; if (b.there[tile]) return b.there[tile]; auto& f=b.beside[tile]; if (!f.valid()) { Recipe r=b.r; r.look.color|=tile?5:2; auto own=std::make_shared<std::promise<id<MTLRenderPipelineState>>>(); f=own->get_future().share(); auto text=b.text; dispatch_async(builders(),^{ own->set_value(build(r,text)); }); return nil; }
+    if (f.wait_for(std::chrono::seconds(0))!=std::future_status::ready) return nil; return b.there[tile]=f.get();
 }
-id<MTLDepthStencilState> depthState(const Depth& k) {
+id<MTLDepthStencilState> depthOf(const Depth& k);
+id<MTLDepthStencilState> depthState(const Depth& k) { struct Same { Depth k; uint8_t none[(4-sizeof(Depth)%4)%4+4]; } s; memset(&s,0,sizeof s); s.k=k; static Near<Same,__unsafe_unretained id<MTLDepthStencilState>> near; return near.get(s,[&]{ return depthOf(k); }); }
+id<MTLDepthStencilState> depthOf(const Depth& k) {
     auto& r=depths[key(k)]; if (r) return r;
     auto d=[MTLDepthStencilDescriptor new]; d.depthCompareFunction=k.test?compare(k.func):MTLCompareFunctionAlways; d.depthWriteEnabled=k.test&&k.write;
     if (k.on) { auto f=[MTLStencilDescriptor new]; f.stencilCompareFunction=compare(k.stencil); f.stencilFailureOperation=operation(k.fail); f.depthFailureOperation=operation(k.zfail); f.depthStencilPassOperation=operation(k.pass); f.readMask=k.read; f.writeMask=k.written; d.frontFaceStencil=d.backFaceStencil=f; }

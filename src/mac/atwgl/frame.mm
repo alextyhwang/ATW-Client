@@ -102,7 +102,7 @@ void Frame::encode(id<MTLRenderCommandEncoder> e,const Pass& p,const Job& j) {
     [e setFrontFacingWinding:MTLWindingClockwise];
     const Draw* last=nullptr;
     __unsafe_unretained id<MTLTexture> tex[8]={}; __unsafe_unretained id<MTLSamplerState> samplers[8]={}; __unsafe_unretained id<MTLBuffer> bound[4]={}; uint32_t offsets[4]={};
-    for (uint32_t i=p.from;i<p.until;++i) {
+    for (const Pass* part=&p;part;part=part->more?&j.passes[part->more]:nullptr) for (uint32_t i=part->from;i<part->until;++i) {
         const Draw& d=draws[i]; if (omits && leftOut(d)) continue;
         int x0=std::max(0,d.scissor[0]),y0=std::max(0,d.scissor[1]),x1=std::min(p.to.w,d.scissor[0]+d.scissor[2]),y1=std::min(p.to.h,d.scissor[1]+d.scissor[3]);
         if (x1<=x0 || y1<=y0) continue;
@@ -164,11 +164,12 @@ void Frame::join() {
         bool looks=false; for (size_t k=at[1];k<steps.size()&&!looks;++k) { if (steps[k].move) { auto& v=moves[steps[k].at]; looks=v.fromTexture==m; continue; } auto& p=passes[steps[k].at]; for (uint32_t q=p.from;q<p.until&&!looks;++q) for (int t=0;t<draws[q].textures;++t) looks|=draws[q].tex[t]==m; } if (looks) continue;
         // All pipelines have to be there. Asking for them starts building.
         bool all=true; auto turn=[&](uint32_t from,uint32_t until,bool tile) { for (uint32_t q=from;q<until;++q) if (!other(draws[q].recipe,tile)) all=false; }; turn(a.from,a.until,false); turn(b.from,b.until,true); turn(d.from,d.until,false); if (!all) continue;
-        uint32_t start=draws.size(); auto add=[&](uint32_t from,uint32_t until,bool tile) { for (uint32_t q=from;q<until;++q) { Draw x=draws[q]; x.pipeline=other(x.recipe,tile); if (tile) x.tex[x.own]=x.tex[x.own==0?1:0]; draws.push_back(x); } };
-        add(a.from,a.until,false); add(b.from,b.until,true); if (d.clearDepth && a.to.depth) { Draw w=wipe(d.z,d.stencil,a.to.w,a.to.h); if (!w.pipeline) { draws.resize(start); continue; } draws.push_back(w); } add(d.from,d.until,false);
+        // The draws stay where they are; the passes are strung together.
+        uint32_t last=steps[at[1]].at; if (d.clearDepth && a.to.depth) { Draw w=wipe(d.z,d.stencil,a.to.w,a.to.h); if (!w.pipeline) continue; Pass p{}; p.from=draws.size(); draws.push_back(w); p.until=draws.size(); p.more=last; last=passes.size(); passes.push_back(p); }
+        auto change=[&](uint32_t from,uint32_t until,bool tile) { for (uint32_t q=from;q<until;++q) { auto& x=draws[q]; x.pipeline=other(x.recipe,tile); if (tile) x.tex[x.own]=x.tex[x.own==0?1:0]; } }; change(a.from,a.until,false); change(b.from,b.until,true); change(d.from,d.until,false);
         for (size_t k:world) passes[steps[k].at].to.color[0]=d.to.color[0];
-        Pass& to=passes[steps[i].at]; to.to.color[1]=d.to.color[0]==b.to.color[0]?b.to.color[1]:b.to.color[0]; to.from=start; to.until=draws.size();
-        for (int k=0;k<2;++k) { auto& p=passes[steps[at[k]].at]; p.to.color[0]=p.to.color[1]=p.to.depth=nil; p.from=p.until; } left.push_back((__bridge const void*)m); return;
+        Pass& to=passes[steps[i].at]; to.to.color[1]=d.to.color[0]==b.to.color[0]?b.to.color[1]:b.to.color[0]; to.more=steps[at[0]].at; passes[steps[at[0]].at].more=last;
+        for (int k=0;k<2;++k) { auto& p=passes[steps[at[k]].at]; p.to.color[0]=p.to.color[1]=p.to.depth=nil; } left.push_back((__bridge const void*)m); return;
     }
 }
 
@@ -251,7 +252,7 @@ void Frame::write(Job& j) { @autoreleasepool {
         if (blit) { [blit endEncoding]; blit=nil; }
         const Pass& p=passes[steps[i].at];
         if (!p.to.color[0] && !p.to.depth) continue;
-        bool whole=p.to.color[1] && p.until-p.from>1; // a joined pass: the blur writes all of its second picture
+        bool whole=p.to.color[1] && p.more; // a joined pass: the blur writes all of its second picture
         auto d=[MTLRenderPassDescriptor renderPassDescriptor];
         for (int c=0;c<2;++c) if (p.to.color[c]) {
             auto a=d.colorAttachments[c]; a.texture=shown&&p.to.color[c]==window?into:p.to.color[c]; a.loadAction=p.clearColor?MTLLoadActionClear:MTLLoadActionLoad; a.storeAction=MTLStoreActionStore;
@@ -270,7 +271,7 @@ void Frame::write(Job& j) { @autoreleasepool {
             d.stencilAttachment.texture=p.to.depth; d.stencilAttachment.loadAction=load; d.stencilAttachment.storeAction=store; d.stencilAttachment.clearStencil=p.stencil;
         }
         if (times.on) { ++times.passes; if (marks && marked.size()<64) { auto s=d.sampleBufferAttachments[0]; s.sampleBuffer=marks; NSUInteger at=marked.size()*4; s.startOfVertexSampleIndex=at; s.endOfVertexSampleIndex=at+1; s.startOfFragmentSampleIndex=at+2; s.endOfFragmentSampleIndex=at+3;
-            uint32_t n=p.until-p.from; char name[160]; snprintf(name,sizeof name,"%dx%d%s%s, %s draws%s%s%s",p.to.w,p.to.h,p.to.color[0]?shown&&p.to.color[0]==window?" window":" color":"",p.to.color[1]?"+another":"",n<2?"0-1":n<10?"2-9":n<50?"10-49":n<200?"50-199":"200+",
+            uint32_t n=0; for (const Pass* q=&p;q;q=q->more?&passes[q->more]:nullptr) n+=q->until-q->from; char name[160]; snprintf(name,sizeof name,"%dx%d%s%s, %s draws%s%s%s",p.to.w,p.to.h,p.to.color[0]?shown&&p.to.color[0]==window?" window":" color":"",p.to.color[1]?"+another":"",n<2?"0-1":n<10?"2-9":n<50?"10-49":n<200?"50-199":"200+",
                 p.to.depth?d.depthAttachment.storeAction==MTLStoreActionStore?", depth kept":", depth let go":"",p.to.color[0]&&!p.clearColor?", loads color":"",p.to.depth&&!p.clearDepth?", loads depth":""); marked.push_back(name); } }
         auto e=[work renderCommandEncoderWithDescriptor:d];
         encode(e,p,j);

@@ -69,7 +69,7 @@ struct Target {
     __unsafe_unretained id<MTLTexture> color[2],depth; int w,h;
     bool operator==(const Target& o) const { return color[0]==o.color[0] && color[1]==o.color[1] && depth==o.depth; }
 };
-struct Pass { Target to; bool clearColor,clearDepth; float color[4],z; uint8_t stencil; uint32_t from,until; };
+struct Pass { Target to; bool clearColor,clearDepth; float color[4],z; uint8_t stencil; uint32_t from,until; /** The pass whose draws come next in the same one, or 0. */ uint32_t more; };
 struct Move { // between textures and buffers
     __unsafe_unretained id<MTLTexture> toTexture,fromTexture; __unsafe_unretained id<MTLBuffer> toBuffer,fromBuffer;
     size_t from,to,bytes,row; int level,x,y,fx,fy,w,h; bool depth;
