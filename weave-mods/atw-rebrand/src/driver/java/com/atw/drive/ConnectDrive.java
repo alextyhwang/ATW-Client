@@ -97,6 +97,7 @@ public final class ConnectDrive implements ModInitializer {
                 case "screen": say("screen " + screen()); break;
                 case "places": places(mc); break;
                 case "close": mc.displayGuiScreen(null); break;
+                case "title": mc.displayGuiScreen(new net.minecraft.client.gui.GuiMainMenu()); break;
                 case "leave": mc.theWorld.sendQuittingDisconnectingPacket(); mc.loadWorld(null); mc.displayGuiScreen(new net.minecraft.client.gui.GuiMainMenu()); break;
                 case "server": mc.getIntegratedServer().addScheduledTask(() -> mc.getIntegratedServer().getCommandManager().executeCommand(mc.getIntegratedServer(), with)); break;
                 case "loadpacks": mc.refreshResources(); break;
