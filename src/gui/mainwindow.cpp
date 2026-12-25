@@ -727,6 +727,8 @@ void MainWindow::playShow(const QRect& frameRect) {
     connect(launchShow, &LaunchShow::covered, this, [this]() { setWindowOpacity(0); });
     connect(launchShow, &LaunchShow::finished, this, [this]() {
         launchShow = nullptr;
+        // The next flight can begin somewhere else, now that it is known how long this start took.
+        QTimer::singleShot(500, this, [this]() { frame->setScene(Scenes::file(config.gameVersion, Scenes::Kind::Cover)); });
         if (LaunchShow::has("stop"))
             showPending = true;
         if (config.closeOnLaunch && !stays && isVisible() && LaunchShow::has("drawn") && !LaunchShow::has("quit") && !LaunchShow::has("stop")) {

@@ -52,6 +52,8 @@ atw_test(onboard SOURCES src/core/search/search.cpp src/core/onboard/sharedprofi
 target_compile_definitions(onboard_test PRIVATE ATW_PACKAGE_MODE)
 get_target_property(CORE atw_core INTERFACE_SOURCES)
 atw_test(shaders SOURCES ${CORE} ${ATW_AUTH_UI_SOURCES} res.qrc ${ATW_MENU_PICTURES} res/sounds.qrc ARGUMENTS ${SCRATCH})
+atw_test(pace SOURCES ${CORE} ${ATW_AUTH_UI_SOURCES} res.qrc ${ATW_MENU_PICTURES} res/sounds.qrc)
+target_compile_definitions(pace_test PRIVATE ATW_PACKAGE_MODE)
 atw_test(startwords SOURCES ${CORE} ${ATW_AUTH_UI_SOURCES} res.qrc ${ATW_MENU_PICTURES} res/sounds.qrc)
 target_compile_definitions(startwords_test PRIVATE ATW_PACKAGE_MODE)
 # The saved sign-in, its master password and atw-launch's own check, with the real dialogs. It makes a package folder of its own.

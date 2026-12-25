@@ -163,7 +163,8 @@ public final class MainMenu {
                 boolean main = menu.getClass().getName().equals(LunarNames.MAIN_MENU.replace('/', '.'));
                 if (main) Reveal.tick();
                 if (main && Reveal.running()) Backdrop.arriving(Loading.done + (1 - Loading.done) * Math.min(1, Reveal.time() / 250));
-                else if (editor || main) Backdrop.home();
+                else if (main) Living.draw(Backdrop::home);
+                else if (editor) Backdrop.home();
                 else Backdrop.window();
             } finally { Paint.close(); }
             return true;

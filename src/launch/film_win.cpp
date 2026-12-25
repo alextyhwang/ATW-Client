@@ -87,7 +87,7 @@ class FilmWindows : public FilmPlayer {
     struct Layer { Ref<ID3D11Texture2D> texture; Ref<ID3D11ShaderResourceView> view; QSize size; QPoint at; } overlays[Film::kLayers], final;
     // The two pictures of the film around the present place, as colours in the window's size; and two more for the scene before, which
     // fades out over a change: the gaps are the same, but specks in the water or a flame are not.
-    struct Frame { Layer layer; double at = -1; const void* tape = nullptr; } frames[4];
+    struct Frame { Layer layer; double at = -1; const void* tape = nullptr; } frames[2 * (kBlur + 1)];
 
     struct Reader : Tape {
         Ref<ID3D11VideoDecoder> decoder;
@@ -466,7 +466,7 @@ private:
         return true;
     }
 
-    void keepPicture(ID3D11Texture2D* from) {
+    QImage picture(ID3D11Texture2D* from) {
         D3D11_TEXTURE2D_DESC d;
         from->GetDesc(&d);
         d.Usage = D3D11_USAGE_STAGING;
@@ -475,13 +475,13 @@ private:
         Ref<ID3D11Texture2D> copy;
         D3D11_MAPPED_SUBRESOURCE in{};
         if (FAILED(device->CreateTexture2D(&d, nullptr, copy.put())))
-            return;
+            return {};
         context->CopyResource(copy.get(), from);
         if (FAILED(context->Map(copy.get(), 0, D3D11_MAP_READ, 0, &in)))
-            return;
+            return {};
         const QImage image = QImage(static_cast<const uchar*>(in.pData), int(d.Width), int(d.Height), int(in.RowPitch), QImage::Format_RGB32).copy();
         context->Unmap(copy.get(), 0);
-        keep(image);
+        return image;
     }
 
     bool draw(const std::vector<Scene>& scenes, float toLast, bool there) override {
@@ -495,9 +495,13 @@ private:
                 return false;
         lay(target.get(), final, QSize(width, height), toLast);
         if (there)
-            keepPicture(back.get());
+            keep(picture(back.get()));
         for (const Layer& layer : overlays)
             lay(target.get(), layer, layer.size, 1);
+#ifdef ATW_TESTING
+        if (wantsFilm())
+            filmIt(picture(back.get()), scenes);
+#endif
         r = chain->Present(every, 0);
         return SUCCEEDED(r) || say("present", r);
     }

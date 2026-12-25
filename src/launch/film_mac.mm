@@ -440,7 +440,6 @@ private:
 
 #ifdef ATW_TESTING
     // ATW_FILM_OUT names a folder: a picture of every second, and when the monitor showed which.
-    QString out = qEnvironmentVariable("ATW_FILM_OUT");
     int drawn = 0;
     void watch(const std::vector<Scene>& scenes, float toLast, id<CAMetalDrawable> drawable) {
         if (out.isEmpty())
@@ -454,7 +453,9 @@ private:
             if (file.open(QIODevice::Append))
                 file.write(QStringLiteral("%1 %2 %3 %4\n").arg(number).arg(place, 0, 'f', 4).arg(asked, 0, 'f', 5).arg(shown.presentedTime, 0, 'f', 5).toUtf8());
         }];
-        if (number % 60 == 0)
+        if (wantsFilm())
+            filmIt(look(scenes, toLast, true), scenes);
+        else if (!every_ && number % 60 == 0)
             look(scenes, toLast, true).scaledToWidth(1000, Qt::SmoothTransformation).save(out + QStringLiteral("/%1.jpg").arg(number, 4, 10, QLatin1Char('0')));
     }
 #endif

@@ -1,6 +1,10 @@
 #include "filmplayer.h"
 
 #include <QFile>
+#ifdef ATW_TESTING
+#include <QDateTime>
+#include <QThreadPool>
+#endif
 
 #include <algorithm>
 #include <chrono>
@@ -56,6 +60,14 @@ void FilmPlayer::keep(const QImage& image) {
     std::lock_guard<std::mutex> hold(lock);
     kept = image;
 }
+
+#ifdef ATW_TESTING
+void FilmPlayer::filmIt(const QImage& image, const std::vector<Scene>& scenes) const {
+    const Scene& one = scenes.front();
+    const QString name = QStringLiteral("%1/%2-%3.jpg").arg(out).arg(QDateTime::currentMSecsSinceEpoch()).arg(one.first.at + one.between * (one.second.at - one.first.at), 0, 'f', 3);
+    QThreadPool::globalInstance()->start([image, name]() { image.save(name, "JPG", 90); });
+}
+#endif
 
 QString FilmPlayer::report() {
     std::lock_guard<std::mutex> hold(lock);
@@ -143,9 +155,12 @@ bool FilmPlayer::waitFor(const TapeRef& which, size_t count) {
 bool FilmPlayer::around(const TapeRef& from, double place, Scene& scene) {
     std::unique_lock<std::mutex> hold(from->lock);
     auto& all = from->pictures;
+    from->spare.insert(from->spare.end(), from->drawn.begin(), from->drawn.end());     // can be written over now
+    from->drawn.clear();
     for (;;) {
         while (all.size() > 1 && all[1].at <= place) {
-            from->spare.push_back(all.front().image);     // drawn, so it can be written over
+            from->drawn.push_back(all.front().image);
+            scene.passed.push_back(all.front());
             all.pop_front();
             from->room.notify_all();
         }
@@ -246,7 +261,7 @@ bool FilmPlayer::film() {
         said = QStringLiteral("film %1 x %2, H.265 decoded by the graphics card, %3 times as fast as needed").arg(filmWidth).arg(filmHeight).arg(speed, 0, 'f', 1);
     }
     isReady = true;
-    double clock = now(), fade = 0;
+    double clock = now();
     int jumps = 0;
     bool seen = false;
     int counted = 0, slow = 0;
@@ -280,14 +295,11 @@ bool FilmPlayer::film() {
             pace.expect(expected.exchange(-1), sure);
         pace.finale(toSpawn);
         if (hurried)
-            pace.hurry();
+            pace.hurry(std::min(10., speed * .75));      // what the card does beside a game that has just started
         const double before = pace.at();
-        if (fade <= 0)
-            pace.step(dt);
-        // Too far from the menu's picture: fade to it. Too far from the spawn: the game itself comes next, from any picture.
-        const bool enough = seen && pace.tooFar() && toSpawn;
-        if (fade > 0 || (seen && pace.tooFar() && !enough))
-            fade += dt / .3;
+        pace.step(dt);
+        // Too far from the spawn: the game itself comes next, from any picture. Never so to the menu: two views do not fade into each other.
+        const bool enough = seen && pace.tooFar();
         if (pace.jumps() != jumps) {
             jumps = pace.jumps();
             end(old);
@@ -301,7 +313,7 @@ bool FilmPlayer::film() {
         if (old) {
             // Both fly on through the same gap while one gives way to the other.
             oldPlace += pace.speed() * dt;
-            if ((oldLeft -= dt / .45) <= 0)
+            if ((oldLeft -= dt * std::max(1., pace.speed()) / .45) <= 0)     // the gap is over sooner when it flies faster
                 end(old);
         }
         if (!pace.inEnding() && (!next || nextAt != pace.other())) {
@@ -316,7 +328,7 @@ bool FilmPlayer::film() {
                     over[i].changed = false;
                 }
         }
-        const bool there = seen && !hasArrived && (enough || fade >= 1 || pace.arrived());
+        const bool there = seen && !hasArrived && (enough || pace.arrived());
         double from = now();
         std::vector<Scene> scenes(1);
         if (!around(tape, pace.at(), scenes[0])) {
@@ -332,7 +344,26 @@ bool FilmPlayer::film() {
             scenes.push_back(leaving);
         }
         from = now();
-        if (!draw(scenes, float(std::min(1., fade)), there))
+        if (enough && !pace.atSpawn()) {
+            draw(scenes, 0, true);
+            return say("this card is too slow for the way that is left");
+        }
+        // Faster than the film the camera would jump from one picture to the next: the mean of those it passed, as a real one sees them.
+        if (const std::vector<Picture> passed = std::move(scenes[0].passed); passed.size() > 1) {
+            const Scene last = scenes[0];
+            const size_t count = std::min(passed.size(), size_t(kBlur));
+            std::vector<Scene> blurred;
+            for (size_t i = 0; i < count; ++i) {
+                Scene one = last;
+                one.first = one.second = passed[passed.size() - 1 - i * passed.size() / count];
+                one.between = 0;
+                one.solid = 1.f / float(i + 1);
+                blurred.push_back(one);
+            }
+            scenes.erase(scenes.begin());
+            scenes.insert(scenes.begin(), blurred.begin(), blurred.end());
+        }
+        if (!draw(scenes, there && !pace.atSpawn() ? 1.f : float(pace.settled()), there))
             return false;
         if (seen)
             showing = std::max(showing, now() - from);

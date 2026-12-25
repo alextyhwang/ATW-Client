@@ -46,7 +46,7 @@ public final class MainMenu extends AtwScreen {
             Loading.missed();
             Reveal.tick();
             if (Reveal.running()) Backdrop.arriving(Loading.done + (1 - Loading.done) * Math.min(1, Reveal.time() / 250));
-            else Backdrop.home();
+            else Living.draw(Backdrop::home);
             Page.begin(this);
             float moved = Reveal.moved();
             if (Reveal.running()) {

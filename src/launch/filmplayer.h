@@ -94,7 +94,7 @@ protected:
         quint32 at = 0, show = 0;               // the next one to decode, and to show
         std::map<quint32, Image> early;         // decoded before their turn
         size_t ahead = 0;
-        std::vector<Image> spare;
+        std::vector<Image> spare, drawn;        // drawn: passed, but maybe still in the last picture on the screen
         std::mutex lock;
         std::condition_variable more, room;
         std::deque<Picture> pictures;
@@ -107,6 +107,7 @@ protected:
         const Tape* tape = nullptr;
         Picture first, second;
         float between = 0, solid = 1;
+        std::vector<Picture> passed;    // since the last one, when it goes faster than the film
     };
 
     // ---- What a system brings, called in the film's thread or a reader's ----
@@ -122,6 +123,7 @@ protected:
     virtual void meetMonitor() = 0;                             // sets period
     virtual void fill(int layer, const QImage& image, const QPoint& at) = 0;     // kFinal is the menu's picture
     static constexpr int kFinal = Film::kLayers;
+    static constexpr int kBlur = 5;                              // so many of the film's pictures in one, where it goes fast
     // scenes: one, or a second one that fades out over it. there: keep() what is seen, without the layers.
     virtual bool draw(const std::vector<Scene>& scenes, float toLast, bool there) = 0;
     virtual void beginThread(bool drawing) = 0;
@@ -130,6 +132,14 @@ protected:
     // Why there is no film. Always false.
     bool say(const char* what, qint64 result = 0);
     void keep(const QImage& image);
+#ifdef ATW_TESTING
+    // ATW_FILM_OUT names a folder. With ATW_FILM_ALL it gets every so-many-th picture as it was shown, named by the clock in ms and its place in the film.
+    const QString out = qEnvironmentVariable("ATW_FILM_OUT");
+    const int every_ = qEnvironmentVariableIntValue("ATW_FILM_ALL");
+    int filmed = 0;
+    bool wantsFilm() { return !out.isEmpty() && every_ > 0 && visible && filmed++ % every_ == 0; }
+    void filmIt(const QImage& image, const std::vector<Scene>& scenes) const;
+#endif
     static double now();
 
     std::shared_ptr<const Reel> reel;
