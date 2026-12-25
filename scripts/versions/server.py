@@ -93,6 +93,9 @@ def ours(mods, packs, versions):
 
 def put(files, folder):
     """Copies them there under their hashes. Returns how many were new."""
+    for path in files:
+        if path.stat().st_size > LARGEST:      # one such file, and Cloudflare refuses the whole upload
+            raise SystemExit(f"Too large for the server, which takes {LARGEST >> 20} MB at most: {path}")
     folder.mkdir(parents=True, exist_ok=True)
     new = 0
     for path in files:
