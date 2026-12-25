@@ -52,6 +52,8 @@ word one to two seconds earlier.
 
 | Change | Before | After | Kept |
 |---|---|---|---|
+| 26.4.1 with Complementary Reimagined, Medium, 2560x1440: the ground's shadow kept and renewed in slices (`KeptShadow`). The chip's own time for a frame, off, on, on, off, December 25 | A 4.38, 4.40 ms, of it shadows 0.66; 228, 227 FPS | A 4.26, 4.27 ms, shadows 0.53; 235, 234 FPS | yes, from about 130 FPS. Other games may have run beside it, so the 1% lows (126 to 197) say nothing |
+| The same on the M3 Pro, one pair for each level | C Low 88.1, Medium 61.6 and 61.3, High 51.6 FPS | C 88.2, 59.3 and 58.4, 47.3 | no: at 60 FPS there are 3 slices, and the ground on all sides is about three times what Iris draws |
 | 1.8.9 on the Mac, sharp picture with 40 players and outlines, 12 chunks; two to four rounds each, in turns. The ground from vertex buffers instead of display lists, which OptiFine takes while Render Regions are on and cannot work | C 70 FPS, 1% low 49 | 117, 56 | yes |
 | The same: players, labels and particles in fewer draws, as on Zink, with shaders for OpenGL 2.1; marks cleared around a player only. Same pixels | C 117 FPS | 143 to 168 | yes |
 | The same: Render Regions without `ARB_copy_buffer`, moving ground by reading it back | C 143 to 168 FPS | 175 to 195 | yes |

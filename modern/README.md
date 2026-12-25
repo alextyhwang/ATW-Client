@@ -19,6 +19,7 @@ the first line keeps a whole file to some versions. Keep these marks inside `gam
 | `menu/` | `AtwScreen` passes frames, clicks and keys on; `Menus` puts our menus in the place of Minecraft's and Lunar's |
 | `link/` | everything that talks to Lunar and to other mods |
 | `mixin/` | the hooks. They only say where; the work is elsewhere |
+| `shaders/` | [what we change below a shader pack](../docs/SHADERS.md#below-a-pack). `tools/setup.py` fetches Iris and Sodium to compile against |
 | `cit/` | [custom item textures](../docs/PACKS.md#custom-item-textures) |
 | `old/`, `com/atw/rebrand/skin` | what the shared menu pages stand on |
 | `start/` (beside `src`) | [`ATW-start.jar`](../docs/FAST_START.md): caches and the changes in Lunar's own files |

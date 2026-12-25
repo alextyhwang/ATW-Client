@@ -54,6 +54,27 @@ versions; without them the pages show colors. `scripts/scenes/lookset.py SHOTS O
 - Iris for 26.2 ends the game while it starts with Vulkan. So while Iris is on, 26.2 starts with OpenGL and the page says so (`ShaderFiles::beforeStart`).
 - Iris runs with Metal only on our own build of Pure Metal, on 26.4.1: [METAL.md](METAL.md#iris-on-pure-metal). `ShaderDesk::packsRun` asks for it, so looks seen with Metal are not offered without it.
 
+## Below a pack
+
+The packs stay as their makers give them out. What we change lies under them, on 26.4.1 with Iris so far.
+
+**Where a frame goes**, Complementary Reimagined, Medium, 2560x1440, the chip's own times. On the M3 Pro each pass is then apart, which adds a little:
+
+| | RTX 4070, Vulkan | M3 Pro, Metal |
+| --- | --- | --- |
+| Whole frame | 4.4 ms | 16.3 ms |
+| Passes over the screen | 1.9 | 7.0 |
+| Ground, players, water, sky | 1.6 | 6.1 |
+| Shadows | 0.66 | 2.6 |
+
+So on a Mac about four fifths grow with the number of pixels, and shadows alone cannot bring 144 FPS.
+
+**The ground's shadow is kept** (`KeptShadow` in `modern/`): one map is used while a second one grows by a slice of the ground in each frame, and takes its place about every 50 ms. Players and water are drawn anew each
+time, and the pack is told the matrix its map was made with. It works from about 130 FPS and steps aside below 100, because the slices hold the ground on all sides, three times what Iris draws. Packs that write colored
+light in the shadow pass keep Iris's way. `-Datw.shadow.keep=false` switches it off, and an error does too. A changed block's shadow follows 50 to 100 ms later.
+
+Measure with `try_packs.py`: `cost` for every look and level with the chip's times, `keep` for both ways in turns with pictures while moving. On a Mac start with `-Dpuremetal.passTiming=true`.
+
 ## Known failures
 
 - MakeUp has wrong colors on 1.16.5 and is white on 1.17.1. Mellow stays black on 1.16.5 and does nothing on 1.17.1.
