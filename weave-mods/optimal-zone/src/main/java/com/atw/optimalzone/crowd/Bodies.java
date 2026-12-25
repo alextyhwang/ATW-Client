@@ -144,7 +144,8 @@ public final class Bodies {
     /** All textures got new places. */
     static void restart() { for (Rig rig : ALL) rig.read = 0; }
 
-    public static boolean writing() { return writing; }
+    /** What the game stores in a display list meanwhile has to get there. */
+    public static boolean writing() { return writing && GL11.glGetInteger(GL11.GL_LIST_INDEX) == 0; }
     /** While true, our other outline code leaves the living thing of an event to us. */
     public static boolean taking() { return taking; }
 
@@ -513,7 +514,6 @@ public final class Bodies {
 
     /** Called where the game would draw a finished buffer of corners. */
     public static void drawn(WorldRenderer quads) {
-        if (GL11.glGetInteger(GL11.GL_LIST_INDEX) != 0) throw new IllegalStateException("a display list is being built");
         int size = quads.getVertexCount() * Things.CORNER;
         if (!holding || quads.getVertexFormat() != DefaultVertexFormats.ITEM || quads.getDrawMode() != GL11.GL_QUADS) broken = true;
         else if (size > 0) {
