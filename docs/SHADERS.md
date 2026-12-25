@@ -76,6 +76,8 @@ So on a Mac about four fifths grow with the number of pixels. There the world is
 | Low, 3024x1842 | 71 / 65 | 110 / 93 |
 | Medium, 3024x1842 | 50 / 43 | 79 / 70 |
 
+At 67 % the picture was compared with full size by day, at night, over water and in the Nether: the same light and shapes, with the ripples on water a little stronger.
+
 RTX 4070, Vulkan, 2560x1440, full size, Medium. Other games ran on the computer meanwhile, so only the average and the chip's time count here:
 
 | | Average FPS | Chip's time for a frame |
