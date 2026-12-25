@@ -86,6 +86,19 @@ The compatibility driver updates model-view and projection on each draw. Other f
 fog and related state. A byte comparison against the last inputs for that linked program skips rebuilding them when unchanged.
 Re-linking or a different uniform version invalidates the cache. The [timings](../SPEED_LOG.md#legacy-metal-driver) still favor Apple.
 
+### Finding the cost of a pass
+
+With a repeat count, `ATW_REPLAY_STREAM=1` runs back to back with at most three unfinished frames and one final wait.
+`stream` gives total wall nanoseconds divided by frame count. `issue` includes any waiting in the calls. GPU elapsed queries run separately and
+can change scheduling. `ATW_REPLAY_HALF=1` halves both dimensions of screen-sized targets and viewport for diagnosis. Shader inputs stay unchanged.
+
+`ATW_REPLAY_DUMP=1` lists one-based call numbers with pointer arguments hidden. Use these numbers only with that exact frame and build.
+Set `ATW_REPLAY_CASES` to the path of a private text file, one trial per line. A label alone runs the whole frame. Follow the label with pairs of
+inclusive first and last call numbers to omit complete sections. Keep matrix stacks balanced and restore necessary state. The special label
+`merged` copies visible region vertices into one static buffer per layer in draw order, baking translations at preparation time.
+`one` forces them into a single draw with the first layer's state, losing correct blending and alpha test. Both exclude rebuilding the buffers.
+These are counterfactuals. Output pictures come from the original frame before timing. No game or shipping renderer uses these omissions.
+
 ## Original alternatives
 
 **A. gl4es on ANGLE.** Two finished parts, one window to make, two places in LWJGL to turn. It shows soon whether the picture is right and how much Metal brings. Its ceiling is lower: every call still goes

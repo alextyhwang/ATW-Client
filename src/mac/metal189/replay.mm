@@ -1,6 +1,8 @@
 // Headless legacy CGL lab. Only replay private recordings from this build, never untrusted input.
 #include "trace.h"
 #include <array>
+#include <fstream>
+#include <sstream>
 #include <deque>
 #include <time.h>
 #include <cstdlib>
@@ -32,7 +34,7 @@ static void* symbol(const char* name) {
 
 
 struct Command {
-    unsigned op;
+    unsigned op, ordinal;
     uint64_t args[10];
 };
 static std::vector<Command> tape;
@@ -51,6 +53,7 @@ static uint64_t invoke(unsigned op, const uint64_t* a) {
         if (entries[op].count>10) fail("too many arguments");
         auto& cmd=tape.emplace_back();
         cmd.op=op;
+        cmd.ordinal=ordinal;
         std::copy_n(a,entries[op].count,cmd.args);
     }
     return dispatch(op,a);
@@ -105,7 +108,161 @@ static void repeat(unsigned times, bool apple) {
     GL(glDeleteQueries)(1,&timer);
 }
 
+
+static void stream(unsigned times, bool apple) {
+    auto finish=GL(glFinish);
+    auto flush=GL(glFlush);
+    auto begin=GL(glBeginQuery);
+    auto end=GL(glEndQuery);
+    auto result=apple?GL(glGetQueryObjectui64vEXT):GL(glGetQueryObjectui64v);
+    constexpr unsigned depth=3;
+    GLuint queries[depth];
+    GL(glGenQueries)(depth,queries);
+    auto issue=[&] {
+        for (auto& cmd:tape) dispatch(cmd.op,cmd.args);
+    };
+    auto drain=[&](unsigned i,bool report) {
+        GLuint64 ns=0;
+        result(queries[i%depth],GL_QUERY_RESULT,&ns);
+        if (!ns || GL(glGetError)()) fail("timer unavailable");
+        if (report) printf("gpu %llu\n",ns);
+    };
+    for (unsigned i=0;i<32;i++) @autoreleasepool {
+        issue();
+        flush();
+        if (i%depth==depth-1) finish();
+    }
+    finish();
+    // Uninstrumented throughput. Bound the in-flight work using GL sync objects.
+    auto fence=GL(glFenceSync);
+    auto wait=GL(glClientWaitSync);
+    auto release=GL(glDeleteSync);
+    GLsync ring[depth]={};
+    auto start=now();
+    for (unsigned i=0;i<times;i++) @autoreleasepool {
+        auto& old=ring[i%depth];
+        if (old) {
+            GLenum status=wait(old,GL_SYNC_FLUSH_COMMANDS_BIT,1000000000);
+            if (status!=GL_ALREADY_SIGNALED && status!=GL_CONDITION_SATISFIED) fail("sync failed");
+            release(old);
+        }
+        auto t0=now();
+        issue();
+        auto t1=now();
+        old=fence(GL_SYNC_GPU_COMMANDS_COMPLETE,0);
+        flush();
+        printf("issue %llu\n",t1-t0);
+    }
+    finish();
+    printf("stream %llu\n",(now()-start)/times);
+    for (auto f:ring) if (f) release(f);
+    if (GL(glGetError)()) fail("stream error");
+    if (getenv("ATW_REPLAY_CASES")) {
+        GL(glDeleteQueries)(depth,queries);
+        return;
+    }
+    // The query pass uses its own ring, which avoids serializing every frame on a readback.
+    for (unsigned i=0;i<times+depth;i++) @autoreleasepool {
+        if (i>=depth) drain(i,i>=depth+8);
+        if (i>=times) continue;
+        begin(GL_TIME_ELAPSED,queries[i%depth]);
+        issue();
+        end(GL_TIME_ELAPSED);
+        flush();
+    }
+    GL(glDeleteQueries)(depth,queries);
+}
+
+
+// Diagnostic only. Copy the recorded 28-byte region ranges once. Translation becomes part of
+// each vertex so the original order can be drawn with one array per layer.
+static void combineRegions(unsigned layers,std::vector<GLuint>& temporary) {
+    struct Vertex { float xyz[3]; uint8_t rest[16]; };
+    static_assert(sizeof(Vertex)==28);
+    struct Layer {
+        size_t first=0,last=0;
+        std::vector<Vertex> data;
+    };
+    std::vector<Layer> groups;
+    GLint saved=0;
+    GL(glGetIntegerv)(GL_ARRAY_BUFFER_BINDING,&saved);
+    for (size_t i=0;i<tape.size();++i) {
+        if (tape[i].op!=op_glMultiDrawArrays) continue;
+        constexpr unsigned pattern[]={op_glPushMatrix,op_glTranslatef,op_glBindBuffer,op_glVertexPointer,
+            op_glColorPointer,op_glTexCoordPointer,op_glClientActiveTexture,op_glTexCoordPointer,
+            op_glClientActiveTexture,op_glMultiDrawArrays,op_glPopMatrix};
+        if (i<9 || i+1==tape.size()) fail("incomplete region draw");
+        auto* begin=&tape[i-9];
+        for (unsigned j=0;j<std::size(pattern);j++) if (begin[j].op!=pattern[j]) fail("unexpected region layout");
+        if (begin[3].args[2]!=28 || begin[3].args[3] || tape[i].args[0]!=GL_QUADS) fail("unexpected vertex format");
+        if (groups.empty() || groups.back().last!=i-9) {
+            groups.emplace_back();
+            groups.back().first=i-9;
+        }
+        groups.back().last=i+2;
+        auto& data=groups[layers==1 ? 0 : groups.size()-1].data;
+        GL(glBindBuffer)(GL_ARRAY_BUFFER,begin[2].args[1]);
+        auto* start=unpack<const GLint*>(tape[i].args[1]);
+        auto* count=unpack<const GLsizei*>(tape[i].args[2]);
+        for (size_t k=0;k<tape[i].args[3];k++) {
+            if (start[k]<0 || count[k]<0 || count[k]%4) fail("invalid quad range");
+            size_t off=data.size();
+            data.resize(off+count[k]);
+            GL(glGetBufferSubData)(GL_ARRAY_BUFFER,sizeof(Vertex)*start[k],sizeof(Vertex)*count[k],data.data()+off);
+            for (size_t j=off;j<data.size();++j) for (int axis=0;axis<3;axis++)
+                data[j].xyz[axis]+=unpack<float>(begin[1].args[axis]);
+        }
+    }
+    if (groups.empty()) fail("no region draws");
+    for (auto it=groups.rbegin();it!=groups.rend();++it) {
+        auto& layer=*it;
+        auto begin=tape.begin()+layer.first;
+        if (layer.data.empty()) {
+            tape.erase(begin,tape.begin()+layer.last);
+            continue;
+        }
+        GLuint id;
+        GL(glGenBuffers)(1,&id);
+        temporary.push_back(id);
+        GL(glBindBuffer)(GL_ARRAY_BUFFER,id);
+        GL(glBufferData)(GL_ARRAY_BUFFER,layer.data.size()*sizeof(Vertex),layer.data.data(),GL_STATIC_DRAW);
+        for (int axis=0;axis<3;axis++) begin[1].args[axis]=bits(0.0f);
+        begin[2].args[1]=id;
+        begin[9]={op_glDrawArrays,begin[9].ordinal,{GL_QUADS,0,layer.data.size()}};
+        tape.erase(begin+11,tape.begin()+layer.last);
+        fprintf(stderr,"merged %zu vertices\n",layer.data.size());
+    }
+    GL(glBindBuffer)(GL_ARRAY_BUFFER,saved);
+    if (GL(glGetError)()) fail("cannot merge regions");
+}
+
+static void experiments(const char* file, unsigned times, bool apple) {
+    auto full=tape;
+    std::ifstream spec(file);
+    if (!spec) fail("cannot open experiment list");
+    std::string line;
+    while (std::getline(spec,line)) @autoreleasepool {
+        std::istringstream fields(line);
+        std::string label;
+        if (!(fields>>label) || label.starts_with("#")) continue;
+        std::vector<bool> omit(ordinal+1);
+        unsigned first,last;
+        while (fields>>first) {
+            if (!(fields>>last) || first<1 || first>last || last>=ordinal) fail("invalid omission range");
+            for (unsigned i=first;i<=last;i++) omit[i]=true;
+        }
+        tape=full;
+        std::vector<GLuint> temporary;
+        if (label=="merged" || label=="one") combineRegions(label=="one"?1:0,temporary);
+        std::erase_if(tape,[&](const Command& cmd){return omit[cmd.ordinal];});
+        printf("case %s %zu\n",label.c_str(),tape.size());
+        stream(times,apple);
+        if (!temporary.empty()) GL(glDeleteBuffers)(temporary.size(),temporary.data());
+        fflush(stdout);
+    }
+}
 static GLuint screen;
+static bool halfSize;
 static void start(const char* driver, int width, int height) {
     const char* path = !strcmp(driver, "apple") ? "/System/Library/Frameworks/OpenGL.framework/OpenGL" : driver;
     library = dlopen(path, RTLD_NOW | RTLD_LOCAL | RTLD_FIRST);
@@ -347,6 +504,17 @@ struct Replay {
         const unsigned op=p.h.op;
         auto name=base(entries[op].name);
         auto* a=p.a;
+        if (halfSize) {
+            // Diagnostic only. Retain logical camera, vertices, sampling and uniform inputs.
+            int i = op==op_glCopyTexSubImage2D ? 6 : op==op_glTexImage2D ? 3 : op==op_glRenderbufferStorage ||
+                    op==op_glViewport || op==op_glReadPixels ? 2 : -1;
+            if (i>=0 && a[i]==width*2 && a[i+1]==height*2) {
+                if (op==op_glTexImage2D && a[8]) fail("populated target needs resampling");
+                a[i]/=2; a[i+1]/=2;
+            }
+            if (op==op_glScissor)
+                for (int j=0;j<4;++j) a[j]=bits(GLint(a[j])/2);
+        }
         switch (op) {
             case op_glGenTextures:return objects(p,tex,true);
             case op_glGenFramebuffers:return objects(p,fb,true);
@@ -502,6 +670,8 @@ int main(int argc,char** argv) {
         if (!in) fail("cannot open trace");
         gzbuffer(in,1<<20);
         Packet::checkRegistry(in);
+        halfSize=getenv("ATW_REPLAY_HALF")!=nullptr;
+        if (halfSize) { width/=2; height/=2; }
         start(argv[1],width,height);
         Replay replay(width,height,argv[6]);
         Packet temp;
@@ -536,7 +706,18 @@ int main(int argc,char** argv) {
         gzclose(in);
         if (iterations) {
             prepare=false;
-            repeat(iterations,!strcmp(argv[1],"apple"));
+            if (getenv("ATW_REPLAY_DUMP")) {
+                for (const auto& cmd:tape) {
+                    auto& e=entries[cmd.op];
+                    printf("%u %s",cmd.ordinal,e.name.data());
+                    for (unsigned i=0;i<e.count;i++) printf(" %llu",(e.pointers&(1<<i)) ? 0ull : cmd.args[i]);
+                    puts("");
+                }
+                return 0;
+            }
+            if (const char* list=getenv("ATW_REPLAY_CASES")) experiments(list,iterations,!strcmp(argv[1],"apple"));
+            else if (getenv("ATW_REPLAY_STREAM")) stream(iterations,!strcmp(argv[1],"apple"));
+            else repeat(iterations,!strcmp(argv[1],"apple"));
         }
     }
 }

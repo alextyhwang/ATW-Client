@@ -39,6 +39,25 @@ The most expensive calls before the change were display lists (12.36 ms), multi-
 |---|---|---|---|
 | 2026-12-25, reuse unchanged fixed uniforms | Issue 23.05 and 23.35, through finish 29.96 and 30.41 | Issue 7.64 and 7.81, through finish 12.64 and 12.82 | Keep in the lab. Six frames including the menu, both terrain paths, fight and inventory identical between builds. Apple issues the crowd frame in 2.49 to 2.83. |
 
+2026-12-25, C, [back-to-back Apple replay](research/metal-1.8.9.md#finding-the-cost-of-a-pass), same 40-player frame. Four passes, forward/reverse/reverse/forward,
+96 repeats after 32 warmups per case. Background CPU peaked at 1.46 cores. Full median 4.20 ms (4.13–4.42). No window swap. Omissions are diagnostic only.
+The changes overlap and can alter occlusion, synchronization and clock speed. A slower result after omitting a stage cannot establish its individual cost.
+
+| Omitted or changed | Median ms | Difference from full, ms |
+|---|---|---|
+| Player loop including names and outlines | 3.12 | −1.08 |
+| Alpha-tested terrain, 1,000,836 of 1,237,320 vertices | 3.35 | −0.85 |
+| Sky | 4.11 | −0.09 |
+| Map | 4.13 | −0.07 |
+| Lunar HUD framebuffer and composite | 4.15 | −0.05 |
+| Outlines | 4.26 | +0.06 |
+| Three static terrain draws | 4.44 | +0.24 |
+| Names | 4.64 | +0.44 |
+| All terrain | 4.79 | +0.59 |
+| Three post effects | 4.99 | +0.79 |
+| Final copy | 5.06 | +0.86 |
+| One static terrain draw, wrong layer state | 5.15 | +0.95 |
+
 ## Starts of the newer versions
 
 | Change | Before | After | Kept |
