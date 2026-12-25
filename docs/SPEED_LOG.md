@@ -52,6 +52,7 @@ word one to two seconds earlier.
 
 | Change | Before | After | Kept |
 |---|---|---|---|
+| 1.8.9, [the lobby](LOBBY.md): Lunar's motion blur in one pass instead of three (`frame.MotionBlur`), motion blur on. On and off every half second, eight rounds, quiet | A 563 FPS, 1% low 223 | 561, 224: not decided, a difference from 0.8 % on would have shown | costs nothing on A; it is there for C |
 | 1.8.9, [the lobby](LOBBY.md): the map's look at the ground for a tick comes one frame later (`groundLater`). On and off every half second, eight rounds | A frames with a tick | 15.8 % faster, +- 1.6; the slowest twentieth 11.3 %, +- 2.0; average 0.9 %, +- 0.7 | off until it is switched on |
 | 1.8.9, the lobby: water, fire and other moving pictures of a tick are sent over the frames after it (`Animations.spread`). The same way | A frames with a tick | 8.6 % faster, +- 1.8; the slowest twentieth 6.2 %, +- 2.8; average the same, +- 1.0 | off until it is switched on |
 | December 25: 1.8.9, our map in three draws of one list of corners (`MapBatch`) instead of about five calls for each corner. The map's own time per frame, middle of 9,000 frames with four players on it; with 100 players in the lobby. Same picture | A 0.034 ms; 0.24 to 0.28 ms | A 0.020 ms; 0.09 to 0.15 ms, its look at the ground included | yes |
