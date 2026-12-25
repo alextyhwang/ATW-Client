@@ -5,7 +5,7 @@ decides by itself when it is of use.
 
 | Part | What it does | When |
 | --- | --- | --- |
-| `Input` | Reads the mouse and keyboard again after the sleep of an FPS limit, as newer versions do | With an FPS limit; not on the Mac |
+| `Input` | Reads the mouse and keyboard again after the sleep of an FPS limit, as newer versions do | With an FPS limit |
 | `Press` | A click counts for the player who was under the crosshair when it was made, not for who is there at the next tick | Only if Minecraft 1.8.9 itself could have made the hit: the yaw of the last tick and the pitch of this one, within 3 blocks, no wall |
 | `Hits` | The red flash of a hit at once | Only for hits that are sure to count, on a server that has confirmed at least 5 in a row and missed at most one of the last 25 |
 | `Count` | The number of blocks in the hand does not jump back while placing fast | Always |

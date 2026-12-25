@@ -15,11 +15,20 @@ new Lunar or OptiFine must cost speed at worst, never a picture.
 | `ChunkBufferHook` | Chunk building starts with small buffers. Minecraft enlarges one when a chunk needs it | a size is not Minecraft's own | `-Datw.renderboost.leanChunkBuffers=false` |
 | `TextureReadHook` | Reads the pixels of standard pictures directly for uploads, with every graphics driver | custom image classes, premultiplied alpha, parts of a picture: `getRGB` as before | `ATW_FAST_TEXTURE_READ=0` |
 
+On a Mac also these, and the three of the next section ([why, and the numbers](../../docs/PERFORMANCE.md#189-on-the-mac)). `-Datw.mac.fast=false` switches them off (`MacOptions`):
+
+| Hook | What it does | Steps aside when |
+| --- | --- | --- |
+| `RegionCopyHook` | OptiFine's Render Regions without `ARB_copy_buffer`: the few bytes that move are read back and written again. Where there are no regions, the option counts as off, so that OptiFine keeps its vertex buffers | OptiFine's class has another number of copies |
+| `MacFrameHook` | LWJGL tells OpenGL about the window for three seconds after it was made, when its size changed, and once a second | LWJGL's `update` begins otherwise |
+
+`gradlew driverJar` builds the measurement for `scripts/mac/classic_measure.py`, a mod of its own that never belongs into a package somebody plays with.
+
 `FrameHook` and `HudHook` only tell the benchmark and the tests below where a frame and the HUD begin and end.
 
 ### Windows Lunar Vulkan
 
-These three are on where the launcher chose Zink (`GALLIUM_DRIVER=zink`). `0` switches one off and `1` forces it on with another driver. They are environment variables, read once at the start.
+These three are on where the launcher chose Zink (`GALLIUM_DRIVER=zink`), and on a Mac. `0` switches one off and `1` forces it on with another driver. They are environment variables, read once at the start.
 
 | Variable | What it does | Steps aside when |
 | --- | --- | --- |

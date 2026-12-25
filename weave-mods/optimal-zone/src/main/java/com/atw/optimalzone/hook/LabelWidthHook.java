@@ -17,7 +17,7 @@ public final class LabelWidthHook extends Hook implements Opcodes {
 
     @Override public void transform(ClassNode node, AssemblerConfig config) {
         String override = System.getenv("ATW_NAME_WIDTH");
-        if (override == null ? !"zink".equals(System.getenv("GALLIUM_DRIVER")) : !"1".equals(override)) return;
+        if (override == null ? !com.atw.optimalzone.render.RenderOptions.fast() : !"1".equals(override)) return;
         for (MethodNode m : node.methods) {
             if (node.name.equals(FONT)) {
                 if (m.name.equals("onResourceManagerReload") || m.name.equals("setUnicodeFlag")

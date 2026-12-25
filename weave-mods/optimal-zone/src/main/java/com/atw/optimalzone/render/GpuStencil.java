@@ -110,10 +110,14 @@ final class GpuStencil {
         if (!prepare(model, sneak ? 0.2F : 0, scale, mesh)) return false;
         if (program == 0) compile(outline);
         if (instanced && outline != compiledOutline) return false;
-        int oldVao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
+        boolean plain = PlainArrays.needed(), set = false;
+        int oldVao = plain ? 0 : GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
         try {
-            if (mesh.model == null) upload(mesh, model);
-            GL30.glBindVertexArray(mesh.vao);
+            if (mesh.model == null) upload(mesh, model, plain);
+            if (plain) {
+                PlainArrays.begin(mesh.vbo, 0, -1, -1);
+                set = true;
+            } else GL30.glBindVertexArray(mesh.vao);
             GL20.glUseProgram(program);
             GL20.glUniform4(uniform, rows);
             if (instanced) {
@@ -146,24 +150,27 @@ final class GpuStencil {
             return true;
         } finally {
             GL20.glUseProgram(0);
-            GL30.glBindVertexArray(oldVao);
+            if (set) PlainArrays.end();
+            if (!plain) GL30.glBindVertexArray(oldVao);
         }
     }
 
-    private void upload(Mesh mesh, ModelPlayer model) {
+    private void upload(Mesh mesh, ModelPlayer model, boolean plain) {
         int oldBuffer = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING);
         int ebo = 0;
         try {
-            mesh.vao = GL30.glGenVertexArrays();
+            mesh.vao = plain ? 0 : GL30.glGenVertexArrays();
             mesh.vbo = GL15.glGenBuffers();
-            if (mesh.vao == 0 || mesh.vbo == 0) throw new IllegalStateException("stencil mesh allocation");
-            GL30.glBindVertexArray(mesh.vao);
+            if (mesh.vao == 0 && !plain || mesh.vbo == 0) throw new IllegalStateException("stencil mesh allocation");
+            if (!plain) GL30.glBindVertexArray(mesh.vao);
             GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, mesh.vbo);
             GL15.glBufferData(GL15.GL_ARRAY_BUFFER, vertices, GL15.GL_STATIC_DRAW);
             if (GL15.glGetBufferParameteri(GL15.GL_ARRAY_BUFFER, GL15.GL_BUFFER_SIZE) != COUNT * 16)
                 throw new IllegalStateException("stencil mesh upload");
-            GL11.glVertexPointer(4, GL11.GL_FLOAT, 0, 0L);
-            GL11.glEnableClientState(GL11.GL_VERTEX_ARRAY);
+            if (!plain) {
+                GL11.glVertexPointer(4, GL11.GL_FLOAT, 0, 0L);
+                GL11.glEnableClientState(GL11.GL_VERTEX_ARRAY);
+            }
             if (instanced) {
                 ebo = GL15.glGenBuffers();
                 if (ebo == 0) throw new IllegalStateException("stencil index allocation");

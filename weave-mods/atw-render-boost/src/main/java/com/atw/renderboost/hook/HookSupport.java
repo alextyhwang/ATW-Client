@@ -7,7 +7,7 @@ final class HookSupport {
     // The Windows launcher selects Zink for bundled Java. Let explicit test switches win.
     static boolean zinkFeature(String key) {
         String value = System.getenv(key);
-        return value == null ? "zink".equals(System.getenv("GALLIUM_DRIVER")) : "1".equals(value);
+        return value == null ? "zink".equals(System.getenv("GALLIUM_DRIVER")) || com.atw.renderboost.MacOptions.on("players") : "1".equals(value);
     }
 
     static final String RUNTIME = "com/atw/renderboost/RenderRuntime";

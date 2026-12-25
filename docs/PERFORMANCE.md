@@ -17,7 +17,7 @@ newer versions run on [speed mods](SPEED_MODS.md). Starting quickly has [its own
 | What | Where | Why it is on |
 | --- | --- | --- |
 | Name parse cache | [Render Boost](../weave-mods/atw-render-boost/README.md) | 473 to 532 FPS in Bed Wars Practice ([numbers](archive/NAME_PARSE_PERFORMANCE.md)) |
-| OptiFine's Render Regions | option in the package | 626 to 1,017 FPS over terrain on an RTX 4070 ([numbers](archive/RENDER_REGIONS_QUALIFICATION.md)), no difference on Intel Iris Xe. Not measured on the Mac, and Lunar advises against it there |
+| OptiFine's Render Regions | option in the package | 626 to 1,017 FPS over terrain on an RTX 4070 ([numbers](archive/RENDER_REGIONS_QUALIFICATION.md)), no difference on Intel Iris Xe. On the Mac see [below](#189-on-the-mac) |
 | Small chunk buffers at first | Render Boost | 977 to 256 MB beside a 3 GB heap. Speed not measured |
 | No repeated chunk lists for players close together | Render Boost | With 80 players spread out that loop took 70 instead of 235 µs |
 | Fast reading of pictures | Render Boost | The weak laptop starts 4 s sooner |
@@ -27,6 +27,28 @@ newer versions run on [speed mods](SPEED_MODS.md). Starting quickly has [its own
 | Windows with a 7800X3D: a core for the game's thread | [Vulkan](VULKAN.md#scheduling-on-windows) | 310 to 334 FPS |
 
 The Zink tricks are off on other drivers because they gained nothing there: on the laptop's own OpenGL 176 instead of 189 FPS with 40 players.
+
+### 1.8.9 on the Mac
+
+It draws with Apple's OpenGL 2.1, which macOS turns into Metal, call by call on the game's thread. **That thread is the limit, not the graphics chip**: with the ground in vertex buffers, four times the pixels cost 2 %. So what
+helps is fewer calls. FPS of an M3 Pro, 1200 x 780 points, 12 chunks, 40 players, every second in armor, outlines on, December 24, 2026:
+
+| | FPS |
+| --- | --- |
+| As in 1.0.2, one pixel per point | 80, 85 |
+| All pixels, nothing else changed | 70, 72 |
+| The ground from vertex buffers | 116, 117 |
+| Players, labels and particles as on Zink | 143, 152, 168 |
+| Render Regions | 175, 187, 192, 195 |
+| LWJGL tells OpenGL about its window only when that changed | 196, 204, 205, 206 |
+| What is on today, in the same quarter of an hour as the first row | 210, 211 |
+
+- **The ground.** OptiFine's Render Regions need `ARB_copy_buffer`, which Apple does not have. OptiFine then not only leaves them out: as long as the option is on, it takes the vertex buffers away too, whatever "Use
+  VBOs" says, and draws from display lists. `RegionCopies` in Render Boost moves the ground without that extension. Where even that is not possible, the option counts as off, and the buffers stay.
+- **The window.** After each frame LWJGL calls `NSOpenGLContext`'s update, for which Lunar's build goes to macOS's main thread and waits, 0.3 ms every time (`MacFrames`).
+- `-Datw.mac.fast=false` in the Java arguments switches all of it off, `-Datw.mac.fast=players,update,regions` names what stays on.
+- Without outlines 1.0.2 had 95 and 98 FPS, today 224 and 227.
+- Hardly anything waits behind the graphics chip: at the end of a frame 0.4 frames on average were not drawn yet. So a limit on waiting frames brought nothing, and `glFinish` cost a fifth of the frames.
 
 RawInput and NoHitDelay change how the game feels, not its frame rate or ping.
 
@@ -47,6 +69,7 @@ in the settings pass a filter: on 1.8.9 what `sanitizeJvmArgs` lists, on newer v
 | Particle vertices with wider writes (`ATW_FAST_PARTICLES`) | 293 against 294 FPS |
 | Skin parts from a buffer the processor fills (`ATW_BODY_BATCH`) | 226 against 244 FPS, and shading differs |
 | Outline scale in the shader, a display list for outline colors, label colors kept, triangles instead of quads for skins | Each slower than its control |
+| Mac: Apple's second OpenGL thread (`kCGLCEMPEngine`) | 176 instead of 192 FPS; without the faster paths 120 instead of 119 |
 | Higher process priority | Nothing measurable |
 | Zink's own options, Mesa's second OpenGL thread | Nothing or slower, on Windows and on Linux with Intel |
 | 8 instead of 12 chunks with a crowd | The same. The time goes into players |
@@ -66,6 +89,7 @@ Use a copy of a package, alone on a quiet computer. A forgotten game in the back
 | Newer versions | A package with the test driver (`modern/build.py --test`): `settle`, `unlimit`, then `bench NAME SECONDS spin`, `sweep`, `fly` or `still`; `crowd 40` for players |
 | Is it real | `scripts/benchmarks/rounds.py`: three runs each in turns. It judges average and 1% low; for collectors also compare `p99`, `max` and `over33` |
 | 1.8.9 with a crowd, fast Windows PC | The [lab probe](VULKAN.md#measure-with-the-lab-probe) |
+| 1.8.9 on the Mac | [`scripts/mac/classic_measure.py`](../scripts/mac/classic_measure.py) in a copy of a package without an account: about eight minutes, no hands, also over SSH. It compares its pictures too and says when one is empty or when other programs disturbed a run |
 | 1.8.9 terrain or one spot | [`/atwboost bench 30 10 moving`](../weave-mods/atw-render-boost/README.md#benchmark) in a loaded world |
 | 1.8.9 on a server | `ATW_LOBBY_TIMING=1` ([Render Boost](../weave-mods/atw-render-boost/README.md#live-multiplayer-frame-timing)) |
 | The map alone | `/atwoverlay perfreset`, walk, `/atwoverlay perf` |
@@ -86,7 +110,7 @@ Frames:
 1. Pure Metal's Render Scale at 50 to 75 % on the Mac (26.x). Retina draws four times the pixels. Alex has to like the picture.
 2. Slipstream on 1.21.11 on the Mac: another way to show frames. Check our menus, Lunar's editor and resizing.
 3. Lunar's Lazy Chunk Loading "Medium" on 1.8.9. Fewer long frames while flying, but ground may come later, which matters when bridging.
-4. Render Regions off on the Mac, for 1.8.9.
+4. [Real Metal for 1.8.9](research/metal-1.8.9.md).
 5. Compiler threads at low priority and transparent huge pages on Linux (flags in the speed log).
 6. Particle Core on newer versions, in a scene full of particles. It brings 11 MB of libraries.
 7. Ixeris on Windows: mouse and keys on a thread of their own. Somebody has to play for that test.

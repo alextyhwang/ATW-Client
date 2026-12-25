@@ -1,0 +1,357 @@
+package com.atw.measure;
+
+import com.mojang.authlib.GameProfile;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.IOException;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.nio.IntBuffer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.util.*;
+import javax.imageio.ImageIO;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.entity.EntityOtherPlayerMP;
+import net.minecraft.client.entity.EntityPlayerSP;
+import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.network.NetHandlerPlayClient;
+import net.minecraft.client.network.NetworkPlayerInfo;
+import net.minecraft.client.renderer.OpenGlHelper;
+import net.minecraft.client.renderer.chunk.RenderChunk;
+import net.minecraft.client.shader.Framebuffer;
+import net.minecraft.init.Blocks;
+import net.minecraft.init.Items;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.BlockPos;
+import net.minecraft.world.WorldSettings;
+import net.minecraft.world.WorldType;
+import net.weavemc.api.ModInitializer;
+import net.weavemc.api.event.*;
+import org.lwjgl.BufferUtils;
+import org.lwjgl.opengl.*;
+
+/**
+ * Measures 1.8.9 by itself: does the steps of the file named by -Datw.measure, one in a line, writes what it finds beside it (.out), and ends. For
+ * scripts/mac/classic_measure.py. Only ever in a throwaway package, with worlds on this computer.
+ */
+public final class Measure implements ModInitializer {
+    private static Path plan, out;
+    private static final Map<String, int[]> PICTURES = new HashMap<String, int[]>();
+    private static final List<EntityOtherPlayerMP> CROWD = new ArrayList<EntityOtherPlayerMP>();
+    private static Boolean regions;
+    private final Deque<String> steps = new ArrayDeque<String>();
+    private int wait, calm, built, still = -1;
+    private long settling, watching;
+    private boolean pressed, fight;
+    private double[] pin;
+    private String picture;
+    private boolean ready;
+
+    static void say(String line) {
+        System.out.println("[ATWMEASURE] " + line);
+        try { Files.write(out, Collections.singletonList(line), StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND); }
+        catch (IOException full) { /* It is in the log too. */ }
+    }
+
+    @Override public void init() {
+        String file = System.getProperty("atw.measure");
+        if (file == null) return;
+        plan = Paths.get(file);
+        out = Paths.get(file + ".out");
+        EventBus.subscribe(TickEvent.Post.class, e -> tick());
+        EventBus.subscribe(RenderWorldEvent.class, e -> frame());
+        EventBus.subscribe(RenderGameOverlayEvent.Post.class, e -> finished());
+    }
+
+    private void tick() {
+        Minecraft game = Minecraft.getMinecraft();
+        if (!ready) {
+            if (game.currentScreen == null && game.theWorld == null) return;
+            ready = true;
+            try { steps.addAll(Files.readAllLines(plan, StandardCharsets.UTF_8)); }
+            catch (IOException none) { say("ERROR no plan"); }
+            say("READY");
+        }
+        for (int i = 0; i < CROWD.size(); i++) {
+            EntityOtherPlayerMP player = CROWD.get(i);
+            player.ticksExisted = 100;
+            // What a fight adds to a picture: red flashes and sneaking.
+            player.hurtTime = fight && i % 5 == 1 ? 8 : 0;
+            player.maxHurtTime = 10;
+            player.setSneaking(fight && i % 7 == 3);
+        }
+        if (picture != null || Frames.busy()) return;
+        if (wait > 0) { wait--; return; }
+        while (!steps.isEmpty() && wait == 0 && picture == null && !Frames.busy()) {
+            String step = steps.poll().trim();
+            if (step.isEmpty()) continue;
+            String[] words = step.split(" ");
+            try { step(game, words); }
+            catch (Throwable error) { say("ERROR " + step + ": " + error); error.printStackTrace(); }
+        }
+    }
+
+    private void step(Minecraft game, String[] w) throws Exception {
+        EntityPlayerSP me = game.thePlayer;
+        String rest = String.join(" ", Arrays.asList(w).subList(1, w.length));
+        switch (w[0]) {
+            case "wait": wait = Integer.parseInt(w[1]); break;
+            case "world":
+                game.launchIntegratedServer(w[1], w[1], new WorldSettings(Long.parseLong(w[2]), WorldSettings.GameType.CREATIVE, false, false, WorldType.DEFAULT).enableCommands());
+                break;
+            case "server": MinecraftServer.getServer().addScheduledTask(() -> { MinecraftServer.getServer().getCommandManager().executeCommand(MinecraftServer.getServer(), rest); }); break;
+            case "free":
+                game.gameSettings.limitFramerate = 260;
+                game.gameSettings.enableVsync = false;
+                game.gameSettings.clouds = 0;
+                game.gameSettings.viewBobbing = false;
+                Display.setVSyncEnabled(false);
+                break;
+            case "pin":
+                pin = new double[5];
+                for (int i = 0; i < 5; i++) pin[i] = Double.parseDouble(w[i + 1]);
+                break;
+            case "settle": settle(w[1]); break;
+            case "wall":
+                for (int x = -9; x <= 9; x++) for (int y = -1; y < 4; y++) if (Math.floorMod(x, 4) < 2)
+                    game.theWorld.setBlockState(new BlockPos(pin[0] + x, pin[1] + y, pin[2] + 3), Blocks.stone.getDefaultState());
+                break;
+            case "crowd": for (int i = 0; i < Integer.parseInt(w[1]); i++) player(game, i); say("crowd " + CROWD.size()); break;
+            case "outline": outline(w[1].equals("on")); break;
+            case "ground": ground(game, w[1]); break;
+            case "update": Class.forName("com.atw.renderboost.MacFrames").getField("lean").setBoolean(null, w[1].equals("lean")); break;
+            case "engine": say("engine " + w[1] + " answered " + engine(w[1].equals("on") ? 1 : 0)); break;
+            case "limit": Frames.limit = Frames.Limit.valueOf(w[1].toUpperCase(Locale.ROOT)); break;
+            case "front": try { front(); } catch (UnsatisfiedLinkError none) { say("front: no library"); } break;
+            case "library": System.load(rest); break;
+            case "bench": Frames.begin(w[1], Double.parseDouble(w[2]), w.length > 3); break;
+            case "picture": picture = rest; still = 0; break;
+            case "surface": Frames.window = () -> surface(game); break;
+            case "info": info(game); break;
+            case "fps": game.gameSettings.limitFramerate = Integer.parseInt(w[1]); break;
+            case "value": { Field field = Class.forName(w[1]).getDeclaredField(w[2]); field.setAccessible(true); say("VALUE " + w[2] + " " + field.get(null)); break; }
+            case "fight": fight = w[1].equals("on"); break;
+            case "fullscreen": game.toggleFullscreen(); break;
+            case "resize": size(Integer.parseInt(w[1]), Integer.parseInt(w[2])); break;
+            case "inventory": game.displayGuiScreen(new net.minecraft.client.gui.inventory.GuiInventory(me)); break;
+            case "close": game.displayGuiScreen(null); break;
+            case "watch": watching = System.nanoTime() + Long.parseLong(w[1]) * 1_000_000_000L; wait = 20 * Integer.parseInt(w[1]); say("WATCHING from " + Display.getX() + "," + Display.getY()); break;
+            case "errors": { int errors = 0; while (GL11.glGetError() != 0) errors++; say("ERRORS " + errors); break; }
+            case "quit": say("DONE"); game.shutdown(); break;
+            default: say("ERROR unknown " + w[0]);
+        }
+    }
+
+    /** Until hardly any ground is built anew for two seconds. */
+    private void settle(String seconds) {
+        int now = RenderChunk.renderChunksUpdated;
+        if (settling == 0) { settling = System.nanoTime() + Long.parseLong(seconds) * 1_000_000_000L; calm = 0; built = now; }
+        int more = now - built;
+        built = now;
+        // The counter starts again once a second.
+        calm = Math.abs(more) <= 6 ? calm + 1 : 0;
+        if (calm < 4 && System.nanoTime() < settling) { steps.addFirst("settle " + seconds); wait = 10; return; }
+        if (calm < 4) say("NOT SETTLED " + more);
+        settling = 0;
+    }
+
+    private void player(Minecraft game, int number) throws Exception {
+        GameProfile who = new GameProfile(UUID.nameUUIDFromBytes(("P" + number).getBytes(StandardCharsets.UTF_8)), "P" + number);
+        for (Field field : NetHandlerPlayClient.class.getDeclaredFields()) if (field.getType() == Map.class && !Modifier.isStatic(field.getModifiers())) {
+            field.setAccessible(true);
+            @SuppressWarnings("unchecked") Map<UUID, NetworkPlayerInfo> known = (Map<UUID, NetworkPlayerInfo>) field.get(game.getNetHandler());
+            known.put(who.getId(), new NetworkPlayerInfo(who));
+            break;
+        }
+        EntityOtherPlayerMP player = new EntityOtherPlayerMP(game.theWorld, who);
+        double x = pin[0] + number % 8 * 2 - 7, y = pin[1], z = pin[2] + 5 + number / 8 * 2;
+        player.setPositionAndRotation(x, y, z, 180, 0);
+        player.prevPosX = player.lastTickPosX = x;
+        player.prevPosY = player.lastTickPosY = y;
+        player.prevPosZ = player.lastTickPosZ = z;
+        player.prevRenderYawOffset = player.renderYawOffset = player.prevRotationYawHead = player.rotationYawHead = player.prevRotationYaw = 180;
+        // Every second one in armor, as in a lobby.
+        if (number % 2 == 0) {
+            Item[] wears = {Items.diamond_sword, Items.diamond_boots, Items.diamond_leggings, Items.diamond_chestplate, Items.diamond_helmet};
+            for (int i = 0; i < wears.length; i++) player.setCurrentItemOrArmor(i, new ItemStack(wears[i]));
+        }
+        game.theWorld.addEntityToWorld(-1000 - number, player);
+        CROWD.add(player);
+    }
+
+    private static void outline(boolean on) throws Exception {
+        Field field = Class.forName("com.atw.optimalzone.OverlaySettings").getDeclaredField("mod");
+        field.setAccessible(true);
+        Object mod = field.get(null);
+        Method get = mod.getClass().getDeclaredMethod("config");
+        get.setAccessible(true);
+        Object config = get.invoke(mod);
+        for (String name : new String[]{"outlines", "chams"}) {
+            Field each = config.getClass().getDeclaredField(name);
+            each.setAccessible(true);
+            each.setBoolean(config, on);
+        }
+    }
+
+    /** lists: what a Mac got from OptiFine with Render Regions switched on. vbo: a buffer for each piece. regions: OptiFine's large buffers. */
+    private static void ground(Minecraft game, String how) throws Exception {
+        Field possible = OpenGlHelper.class.getField("vboRegions");
+        if (regions == null) regions = possible.getBoolean(null);
+        if (how.equals("regions") && !regions) { say("SKIPPED regions: not possible in this start"); return; }
+        game.gameSettings.getClass().getField("ofRenderRegions").setBoolean(game.gameSettings, !how.equals("vbo"));
+        game.gameSettings.useVbo = true;
+        Class.forName("com.atw.renderboost.terrain.RegionCopies").getField("honest").setBoolean(null, !how.equals("lists"));
+        possible.setBoolean(null, how.equals("regions"));
+        game.renderGlobal.loadRenderers();
+        say("ground " + how + ", vertex buffers " + OpenGlHelper.useVbo());
+    }
+
+    static String seen() {
+        try {
+            Field field = Minecraft.getMinecraft().renderGlobal.getClass().getDeclaredField("countEntitiesRendered");
+            field.setAccessible(true);
+            return String.valueOf(field.getInt(Minecraft.getMinecraft().renderGlobal));
+        } catch (ReflectiveOperationException other) { return "0"; }
+    }
+
+    private void frame() {
+        boolean down = org.lwjgl.input.Mouse.isButtonDown(0);
+        if (down && !pressed && System.nanoTime() < watching) {
+            ScaledResolution gui = new ScaledResolution(Minecraft.getMinecraft());
+            say("CLICK pixel " + org.lwjgl.input.Mouse.getX() + "," + org.lwjgl.input.Mouse.getY() + " of " + Display.getWidth() + "x" + Display.getHeight() + ", gui " + org.lwjgl.input.Mouse.getX() * gui.getScaledWidth() / Display.getWidth()
+                    + "," + (gui.getScaledHeight() - org.lwjgl.input.Mouse.getY() * gui.getScaledHeight() / Display.getHeight() - 1));
+        }
+        pressed = down;
+        EntityPlayerSP me = Minecraft.getMinecraft().thePlayer;
+        if (pin != null && me != null) {
+            double turn = Frames.busy() ? 25 * Math.sin(System.nanoTime() / 1e9 * 0.9) : 0;
+            me.capabilities.isFlying = true;
+            me.motionX = me.motionY = me.motionZ = 0;
+            me.setPosition(pin[0], pin[1], pin[2]);
+            me.prevPosX = me.lastTickPosX = me.posX;
+            me.prevPosY = me.lastTickPosY = me.posY;
+            me.prevPosZ = me.lastTickPosZ = me.posZ;
+            me.rotationYaw = me.prevRotationYaw = (float) (pin[3] + turn);
+            me.rotationPitch = me.prevRotationPitch = (float) pin[4];
+        }
+        Frames.frame();
+    }
+
+    /** A frame with its HUD is done. For a picture the clock stands still, so that the same scene gives the same picture. */
+    private void finished() {
+        if (picture == null) return;
+        Minecraft game = Minecraft.getMinecraft();
+        try {
+            clock(game, 0);
+            if (still++ < 15) return;
+            if (Frames.window != null) return;
+            // Not now: Lunar draws the HUD into a picture of its own, and that is the one in hand here.
+            Frames.window = () -> {
+                String[] names = picture.split(" ");
+                try { clock(game, 1); keep(game, names[0], names.length > 1 ? names[1] : null); }
+                catch (Exception error) { say("ERROR picture " + error); }
+                picture = null;
+            };
+        } catch (Exception error) { say("ERROR picture " + error); picture = null; }
+    }
+
+    private static void clock(Minecraft game, float speed) throws Exception {
+        for (Field field : Minecraft.class.getDeclaredFields()) if (field.getType().getName().equals("net.minecraft.util.Timer")) {
+            field.setAccessible(true);
+            Object timer = field.get(game);
+            timer.getClass().getField("timerSpeed").setFloat(timer, speed);
+            if (speed == 0) for (String part : new String[]{"elapsedPartialTicks", "renderPartialTicks"}) timer.getClass().getField(part).setFloat(timer, 0);
+        }
+    }
+
+    private static int[] read(int width, int height) {
+        IntBuffer pixels = BufferUtils.createIntBuffer(width * height);
+        GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 1);
+        GL11.glReadPixels(0, 0, width, height, GL12.GL_BGRA, GL12.GL_UNSIGNED_INT_8_8_8_8_REV, pixels);
+        int[] all = new int[width * height];
+        pixels.get(all);
+        for (int i = 0; i < all.length; i++) all[i] &= 0xFFFFFF;
+        return all;
+    }
+
+    private static void keep(Minecraft game, String name, String like) throws IOException {
+        Framebuffer from = game.getFramebuffer();
+        int width = from.framebufferWidth, height = from.framebufferHeight;
+        from.bindFramebuffer(false);
+        int[] now = read(width, height);
+        OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, 0);
+        PICTURES.put(name, now);
+        write(now, width, height, name);
+        Set<Integer> colors = new HashSet<Integer>();
+        for (int i = 0; i < now.length; i += 7) colors.add(now[i]);
+        // Black pictures are equal too. That is not what is asked here.
+        say((colors.size() < 300 || Integer.parseInt(seen()) < 30 ? "EMPTY " : "PICTURE ") + name + " " + width + "x" + height + " colors=" + colors.size() + " drawn=" + seen());
+        if (like == null) return;
+        int[] was = PICTURES.get(like);
+        if (was == null) {
+            File file = new File(plan.toFile().getParentFile(), like + ".png");
+            if (!file.isFile()) { say("ERROR no picture " + like); return; }
+            BufferedImage old = ImageIO.read(file);
+            if (old.getWidth() != width || old.getHeight() != height) { say("ERROR " + like + " has another size"); return; }
+            was = new int[width * height];
+            for (int y = 0; y < height; y++) old.getRGB(0, height - 1 - y, width, 1, was, y * width, width);
+            for (int i = 0; i < was.length; i++) was[i] &= 0xFFFFFF;
+        }
+        // Without the HUD, whose numbers change.
+        int any = 0, clear = 0, all = 0;
+        for (int y = height * 18 / 100; y < height * 88 / 100; y++) for (int x = width * 27 / 100; x < width; x++) {
+            int far = far(now[y * width + x], was[y * width + x]);
+            all++;
+            if (far > 0) any++;
+            if (far > 24) clear++;
+        }
+        say("COMPARED " + name + " " + like + " other=" + any + " clearly=" + clear + " of=" + all);
+    }
+
+    private static void write(int[] pixels, int width, int height, String name) throws IOException {
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        for (int y = 0; y < height; y++) image.setRGB(0, height - 1 - y, width, 1, pixels, y * width, width);
+        ImageIO.write(image, "png", new File(plan.toFile().getParentFile(), name + ".png"));
+    }
+
+    private static int far(int a, int b) {
+        int far = 0;
+        for (int shift = 0; shift < 24; shift += 8) far = Math.max(far, Math.abs((a >> shift & 255) - (b >> shift & 255)));
+        return far;
+    }
+
+    /** Whether the window itself has all the pixels: its last ones have to be those of the game's own picture. */
+    private static void surface(Minecraft game) {
+        Framebuffer from = game.getFramebuffer();
+        int width = from.framebufferWidth, height = from.framebufferHeight;
+        from.bindFramebuffer(false);
+        int[] picture = read(width, height);
+        OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, 0);
+        GL11.glReadBuffer(GL11.GL_BACK);
+        int[] shown = read(width, height);
+        int same = 0;
+        for (int i = 0; i < shown.length; i++) if (far(picture[i], shown[i]) <= 2) same++;
+        try { write(shown, width, height, "window"); } catch (IOException full) { say("ERROR " + full); }
+        say(String.format(Locale.ROOT, "SURFACE %dx%d same=%.1f%%", width, height, 100.0 * same / shown.length));
+    }
+
+    private static void info(Minecraft game) {
+        ScaledResolution gui = new ScaledResolution(game);
+        say("INFO game=" + game.displayWidth + "x" + game.displayHeight + " window=" + Display.getWidth() + "x" + Display.getHeight() + " asked=" + Display.getDisplayMode() + " desktop=" + Display.getDesktopDisplayMode()
+                + " scale=" + Display.getPixelScaleFactor() + " gui=" + gui.getScaledWidth() + "x" + gui.getScaledHeight() + " x" + gui.getScaleFactor() + " gl=" + GL11.glGetString(GL11.GL_VERSION) + " on " + GL11.glGetString(GL11.GL_RENDERER)
+                + " buffers=" + OpenGlHelper.useVbo() + " chunks=" + game.gameSettings.renderDistanceChunks);
+        say("EXTENSIONS " + GL11.glGetString(GL11.GL_EXTENSIONS));
+    }
+
+    /** From scripts/mac/classic_measure.m. */
+    private static native int engine(int on);
+
+    private static native void front();
+
+    /** As if somebody pulled at the window's corner. In points. */
+    private static native void size(int width, int height);
+}

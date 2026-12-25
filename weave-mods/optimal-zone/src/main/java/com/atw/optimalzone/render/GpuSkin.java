@@ -73,13 +73,57 @@ final class GpuSkin {
             }
             """;
 
+    /** The same for OpenGL 2.1, where a corner itself says which part it belongs to and nobody promises the order of the arithmetic. */
+    private static final String PLAIN_TRANSFORM = """
+            #version 120
+            uniform vec4 rows[36];
+            void main() {
+                int i = int(gl_Vertex.w);
+                vec4 t = rows[i], a = rows[i+1], b = rows[i+2];
+                // Columns of T * Rz * Ry * Rx, as ModelRenderer turns a part.
+                vec3 x = vec3(a.x*a.z, t.w*a.z, -a.y);
+                vec3 down = vec3(a.x*a.y, t.w*a.y, a.z);
+                vec3 y = vec3(-t.w, a.x, 0.0) * b.x + down * a.w;
+                vec3 z = vec3(t.w, -a.x, 0.0) * a.w + down * b.x;
+                mat3 turn = mat3(x, y, z);
+                vec4 place = vec4(turn * gl_Vertex.xyz + t.xyz + b.yzw, 1.0);
+                gl_Position = gl_ModelViewProjectionMatrix * place;
+                gl_FogFragCoord = abs((gl_ModelViewMatrix * place).z);
+                gl_TexCoord[1] = gl_TextureMatrix[1] * gl_MultiTexCoord1;
+            """;
+    static final String PLAIN_MASK = PLAIN_TRANSFORM + """
+                gl_FrontColor = gl_BackColor = gl_Color;
+            }
+            """;
+    static final String PLAIN_VERTEX = PLAIN_TRANSFORM + """
+                vec3 n = normalize((gl_ModelViewMatrix * vec4(turn * gl_Normal, 0.0)).xyz);
+                vec3 light = gl_LightModel.ambient.rgb
+                    + gl_LightSource[0].diffuse.rgb * max(0.0, dot(n, gl_LightSource[0].position.xyz))
+                    + gl_LightSource[1].diffuse.rgb * max(0.0, dot(n, gl_LightSource[1].position.xyz));
+                gl_FrontColor = gl_BackColor = vec4(min(gl_Color.rgb * light, vec3(1.0)), gl_Color.a);
+                gl_TexCoord[0] = gl_TextureMatrix[0] * gl_MultiTexCoord0;
+                gl_TexCoord[2] = gl_TextureMatrix[2] * gl_MultiTexCoord2;
+            }
+            """;
+
+    /** x y z u v nx ny nz becomes x y z part u v nx ny nz. */
+    static FloatBuffer withParts(FloatBuffer corners) {
+        FloatBuffer out = BufferUtils.createFloatBuffer(corners.remaining() / 8 * 9);
+        for (int corner = 0; corners.hasRemaining(); corner++) {
+            out.put(corners.get()).put(corners.get()).put(corners.get()).put(corner / 24 * 3);
+            for (int i = 0; i < 5; i++) out.put(corners.get());
+        }
+        out.flip();
+        return out;
+    }
+
     static final class Mesh {
         final int count;
         final Vec3[] positions;
         final float[] texCoords;
         final FloatBuffer vertices;
         ModelPlayer model;
-        int vao;
+        int vao, vbo;
 
         Mesh(int parts) {
             count = parts * 24;
@@ -111,7 +155,8 @@ final class GpuSkin {
                 || GL11.glGetInteger(GL11.GL_COLOR_MATERIAL_PARAMETER) != GL11.GL_AMBIENT_AND_DIFFUSE))
             return false;
         ContextCapabilities current = GLContext.getCapabilities();
-        if (!current.OpenGL40) return false;
+        // From 3.0 to 3.3 neither of the two shaders was ever tried.
+        if (!current.OpenGL40 && (current.OpenGL30 || !current.OpenGL20)) return false;
         if (context != current) {
             context = current;
             program = 0;
@@ -176,10 +221,17 @@ final class GpuSkin {
     void submit() {
         if (index != mesh.count) throw new IllegalStateException("incomplete skin mesh");
         if (program == 0) compile();
-        int previous = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
+        boolean plain = PlainArrays.needed(), set = false;
+        int previous = plain ? 0 : GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
         try {
-            if (mesh.model == null) upload();
-            GL30.glBindVertexArray(mesh.vao);
+            if (mesh.model == null) {
+                if (plain) uploadPlain();
+                else upload();
+            }
+            if (plain) {
+                PlainArrays.begin(mesh.vbo, 36, 16, 24);
+                set = true;
+            } else GL30.glBindVertexArray(mesh.vao);
             GL20.glUseProgram(program);
             rows.limit((mesh.count / 24) * 12).position(0);
             GL20.glUniform4(uniform, rows);
@@ -196,7 +248,24 @@ final class GpuSkin {
             }
         } finally {
             GL20.glUseProgram(0);
-            GL30.glBindVertexArray(previous);
+            if (set) PlainArrays.end();
+            if (!plain) GL30.glBindVertexArray(previous);
+        }
+    }
+
+    private void uploadPlain() {
+        int old = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING), vbo = GL15.glGenBuffers();
+        if (vbo == 0) throw new IllegalStateException("skin mesh allocation");
+        try {
+            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, vbo);
+            mesh.vertices.flip();
+            GL15.glBufferData(GL15.GL_ARRAY_BUFFER, withParts(mesh.vertices), GL15.GL_STATIC_DRAW);
+            if (GL15.glGetBufferParameteri(GL15.GL_ARRAY_BUFFER, GL15.GL_BUFFER_SIZE) != mesh.count * 36) throw new IllegalStateException("skin mesh upload");
+            mesh.vbo = vbo;
+            mesh.model = model;
+        } finally {
+            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, old);
+            if (mesh.model == null) GL15.glDeleteBuffers(vbo);
         }
     }
 
@@ -237,7 +306,7 @@ final class GpuSkin {
         int shader = GL20.glCreateShader(GL20.GL_VERTEX_SHADER);
         int candidate = GL20.glCreateProgram();
         try {
-            GL20.glShaderSource(shader, stencil ? MASK : VERTEX);
+            GL20.glShaderSource(shader, PlainArrays.needed() ? stencil ? PLAIN_MASK : PLAIN_VERTEX : stencil ? MASK : VERTEX);
             GL20.glCompileShader(shader);
             if (GL20.glGetShaderi(shader, GL20.GL_COMPILE_STATUS) == 0)
                 throw new IllegalStateException(GL20.glGetShaderInfoLog(shader, 512));

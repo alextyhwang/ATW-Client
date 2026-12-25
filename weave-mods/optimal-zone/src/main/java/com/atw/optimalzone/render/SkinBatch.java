@@ -125,7 +125,7 @@ public final class SkinBatch {
     }
 
     private boolean render(ModelPlayer m, boolean wear, float scale, boolean joined) throws ReflectiveOperationException {
-        if (!GLContext.getCapabilities().OpenGL30 || GL11.glIsEnabled(GL11.GL_TEXTURE_2D) == stencil
+        if (!(GLContext.getCapabilities().OpenGL30 || gpu != null && GLContext.getCapabilities().OpenGL20) || GL11.glIsEnabled(GL11.GL_TEXTURE_2D) == stencil
                 || GL11.glIsEnabled(GL11.GL_LIGHTING) == stencil
                 || (stencil && (!GL11.glIsEnabled(GL11.GL_STENCIL_TEST) || GL11.glIsEnabled(GL11.GL_BLEND)))
                 || GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM) != 0
