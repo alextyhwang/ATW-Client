@@ -52,6 +52,7 @@ word one to two seconds earlier.
 
 | Change | Before | After | Kept |
 |---|---|---|---|
+| 1.8.9: players and armor stands with armor, shine, things in hands and outlines from one buffer of boxes (`crowd.Bodies`), names already in one buffer. December 25, the [lobby](LOBBY.md), turns of half a second over 8 rounds | A about 240 FPS | A about 410 FPS, 71 % (+- 6) more; frames with a tick 50 % (+- 4), the slowest twentieth 58 % (+- 5) | yes. The same pictures but for single pixels at edges; in a crowd outlines behind others now always show |
 | 1.8.9: all names above heads, with levels, from one buffer (`crowd.Names`); each name is asked anew about once in 50 ms at a moment of its own, not all in the frame of a tick. December 25, the [lobby](LOBBY.md), A B B A in one start | A 174 and 159 FPS, 1% low 62 and 51, 0.1% low 25 and 37, 1.25 MB of garbage a frame | A 193 and 228 FPS, 1% low 74 and 98, 0.1% low 59 and 76, 0.62 MB | yes. Equal rounds differ by up to 18 %, but both new ones beat both old ones |
 | 1.8.9 on the Mac, sharp picture with 40 players and outlines, 12 chunks; two to four rounds each, in turns. The ground from vertex buffers instead of display lists, which OptiFine takes while Render Regions are on and cannot work | C 70 FPS, 1% low 49 | 117, 56 | yes |
 | The same: players, labels and particles in fewer draws, as on Zink, with shaders for OpenGL 2.1; marks cleared around a player only. Same pixels | C 117 FPS | 143 to 168 | yes |
