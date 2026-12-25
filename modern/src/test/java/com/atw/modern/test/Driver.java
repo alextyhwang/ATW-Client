@@ -578,6 +578,32 @@ public final class Driver implements Runnable {
                 say("pack " + words + "front=" + Mc.mc().isWindowActive());
                 break;
             }
+            case "looks":
+            case "pick": {
+                // looks: what the Shaders page offers, asked as the page asks. pick ID: as a click on that look.
+                Class<?> pages = Class.forName("com.atw.rebrand.skin.Shaders");
+                var held = pages.getDeclaredField("LINK");
+                held.setAccessible(true);
+                Object link = held.get(null);
+                if (what.equals("pick")) {
+                    var use = link.getClass().getDeclaredMethod("use", String.class);
+                    use.setAccessible(true);
+                    use.invoke(link, with);
+                    break;
+                }
+                if (with.equals("open")) {
+                    var engine = pages.getDeclaredField("ENGINE");
+                    engine.setAccessible(true);
+                    var open = link.getClass().getDeclaredMethod("open", Class.forName("com.atw.rebrand.skin.ShaderEngine"));
+                    open.setAccessible(true);
+                    open.invoke(link, engine.get(null));
+                    break;
+                }
+                var state = link.getClass().getDeclaredMethod("state");
+                state.setAccessible(true);
+                say("looks " + state.invoke(link));
+                break;
+            }
             //#if MC >= 260300
             case "full":
                 // full on|off: full screen, by the option that F11 changes too.

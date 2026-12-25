@@ -1,12 +1,12 @@
 """One short game that tells whether shader packs work here: it plays itself, takes the game's own pictures, counts frames and ends.
 
-python3 try_packs.py try.json [PLAN]       PLAN: places (the usual one), medium, packs, stress; docs/METAL.md
+python3 try_packs.py try.json [PLAN]       PLAN: places (the usual one), medium, packs, stress, launcher; docs/METAL.md
 
 No made-up mouse or keys: the test driver in our mod (modern/build.py --test) does the steps. Whatever happens, the game is closed
 after four minutes, or "limit" seconds in try.json, by a second process of its own, so it also ends when this one is stopped. try.json says how the game starts:
 java, args, cwd, env, world (copied into the game before each run; without it a new one is made), game (its folder, with the pack in shaderpacks, no servers), steps
 (the driver's file), own (also Pure Metal's own Medium at the end) and, on a Mac, front (a program that brings the window of a process
-to the front).
+to the front). To start through the launcher java is atw-launch, and log its logs/launcher/renderer.log.
 Everything worth reading is in a new folder results-TIME beside try.json; summary.txt first.
 """
 import json
@@ -83,7 +83,8 @@ class Run:
         self.about, self.folder, self.began = about, folder, time.time()
         self.limit = about.get("limit", LIMIT)
         self.game, self.steps = Path(about["game"]), Path(about["steps"])
-        self.log = folder / "game.log"
+        self.log = Path(about.get("log", folder / "game.log"))
+        self.log.unlink(missing_ok=True)
         self.summary = open(folder / "summary.txt", "w", encoding="utf-8", buffering=1)
         self.steps.parent.mkdir(parents=True, exist_ok=True)
         self.steps.unlink(missing_ok=True)
@@ -96,7 +97,7 @@ class Run:
         (self.game / "config").mkdir(exist_ok=True)
         (self.game / "config/iris.properties").write_text("enableShaders=false\ndisableUpdateMessage=true\nshaderPack=\n")
         env = {**os.environ, **about.get("env", {})}
-        self.process = subprocess.Popen([about["java"], *about["args"]], cwd=about["cwd"], env=env, stdout=open(self.log, "w"), stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
+        self.process = subprocess.Popen([about["java"], *about["args"]], cwd=about["cwd"], env=env, stdout=open(folder / ("launcher.log" if "log" in about else "game.log"), "w"), stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
         apart = {"creationflags": 0x00000208} if os.name == "nt" else {"start_new_session": True}
         self.guard = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "--guard", str(self.process.pid), str(self.began + self.limit)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **apart)
 
@@ -109,6 +110,8 @@ class Run:
         self.summary.write(line + "\n")
 
     def text(self, since=0):
+        if not self.log.exists():
+            return ""
         with open(self.log, "rb") as file:
             file.seek(since)
             return file.read().decode("utf-8", "replace")
@@ -219,6 +222,14 @@ class Run:
             self.memory(f"after round {turn}")
         self.do("snap try-after; wait 8")
 
+    def launcher(self, packs):
+        """What a player does: started by the launcher, the look chosen as on the Shaders page."""
+        self.do("looks open; wait 100; looks", 20)
+        self.look("picked", "pick reimagined; wait 200")
+        self.memory("with the look")
+        self.do("looks; pick mellow; wait 200; pack; looks; snap try-second; wait 8", 40)
+        self.do("pick; wait 60; pack", 20)
+
     def medium(self, packs):
         """The places with Medium alone, for a renderer that does not survive a change of the pack."""
         (packs / (PACK + ".txt")).write_text(profile(packs / PACK, "MEDIUM"))
@@ -254,6 +265,9 @@ class Run:
         for file in Path(self.about["cwd"]).glob("hs_err*"):
             if file.stat().st_mtime > self.began:
                 shutil.copy(file, self.folder)
+        if "log" in self.about:
+            shutil.copy(self.log, self.folder / "game.log")
+            shutil.copy(self.log.with_name("main.log"), self.folder)
         for file in self.folder.glob("*.log"):
             file.write_text(CLEAN.sub(r"\1<removed>", file.read_text("utf-8", "replace")), "utf-8")
         whole = (self.folder / "game.log").read_text("utf-8", "replace")
