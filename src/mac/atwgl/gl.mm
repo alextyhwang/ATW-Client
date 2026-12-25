@@ -195,7 +195,7 @@ id<MTLRenderPipelineState> pipeline(const Look& k) {
     if (k.color&1) d.depthAttachmentPixelFormat=d.stencilAttachmentPixelFormat=MTLPixelFormatDepth32Float_Stencil8;
     if (k.program!=~0u) { const Layout& l=layouts[k.layout]; auto v=[MTLVertexDescriptor new];
         for (int i=0;i<Attributes;++i) if (l.format[i]) { v.attributes[i].format=MTLVertexFormat(l.format[i]); v.attributes[i].offset=l.offset[i]; v.attributes[i].bufferIndex=l.buffer[i]; }
-        for (int i=0;i<4;++i) if (l.stride[i]) { v.layouts[i].stride=l.stride[i]; if (l.step[i]) { v.layouts[i].stepFunction=MTLVertexStepFunctionPerInstance; v.layouts[i].stepRate=l.step[i]; } }
+        for (int i=0;i<4;++i) if (l.stride[i]) { v.layouts[i].stride=l.stride[i]; if (l.step[i]==255) { v.layouts[i].stepFunction=MTLVertexStepFunctionConstant; v.layouts[i].stepRate=0; } else if (l.step[i]) { v.layouts[i].stepFunction=MTLVertexStepFunctionPerInstance; v.layouts[i].stepRate=l.step[i]; } }
         d.vertexDescriptor=v; }
     r=[frame.dev newRenderPipelineStateWithDescriptor:d error:&e]; if (!r) fail("pipeline",e);
     return last=r;
@@ -264,7 +264,7 @@ void finish(Draw& d,Layout& l,uint32_t whole) {
 uint8_t kind(unsigned mode) { switch (mode) { case GL_TRIANGLES:return 0; case GL_TRIANGLE_STRIP:return 1; case GL_LINES:return 2; case GL_LINE_STRIP:return 3; case GL_QUADS:return 4; case GL_TRIANGLE_FAN:case GL_POLYGON:return 5; case GL_QUAD_STRIP:return 1; } tell("primitive "+std::to_string(mode)); return 0; }
 
 void arrays(unsigned mode,int first,int count,int instances,const GLint* firsts=nullptr,const GLsizei* counts=nullptr,int many=0,unsigned type=0,const void* indices=nullptr) {
-    ready(); Draw d; memset(&d,0,sizeof d); Layout l; memset(&l,0,sizeof l); uint32_t whole=0;
+    ready(); Draw d; memset(&d,0,sizeof d); Layout l; memset(&l,0,sizeof l); uint32_t whole=0,none=0;
     int end=first+count; for (int i=0;i<many;++i) end=std::max(end,firsts[i]+counts[i]);
     struct Source { const char* at; int stride; unsigned vbo; int step; } from[4]; int n=0;
     bool aliased=program && !c.a[0].on && c.a[Position].on;
@@ -275,37 +275,57 @@ void arrays(unsigned mode,int first,int count,int instances,const GLint* firsts=
         if (a.at<from[b].at) from[b].at=a.at;
         bool w; l.format[slot]=format(a,w); l.buffer[slot]=b; if (w) whole|=1u<<slot;
     };
-    if (program) { auto& p=programs[program]; for (auto& a:p.code.attributes) { if (c.a[a.location].on) take(a.location,c.a[a.location]); else if (aliased && a.location==0) take(0,c.a[Position]); else { tell("no corners for "+a.name); return; } } }
+    if (program) { auto& p=programs[program]; for (auto& a:p.code.attributes) { if (c.a[a.location].on) take(a.location,c.a[a.location]); else if (aliased && a.location==0) take(0,c.a[Position]); else none|=1u<<a.location; } }
     static const int old[]={Position,Color,Normal,Uv0,Uv1}; for (int i:old) if (c.a[i].on && !(program && i==Uv1)) { auto& a=c.a[i]; int slot=i; bool w=false; if (i==Uv1) { format(a,w); if (w) slot=Uv1Whole; } if (i==Uv0 && a.type!=GL_FLOAT) { tell("whole coordinates"); continue; } take(slot,a); }
     if (!n) return;
+    // An attribute without an array is the same for all corners: 0, 0, 0, 1.
+    int alike=-1; if (none) { if (n==4) { tell("no room for attributes without an array"); return; } alike=n++; from[alike]={nullptr,16,0,255}; for (int i=0;i<16;++i) if (none>>i&1) { l.format[i]=MTLVertexFormatFloat4; l.buffer[i]=alike; } }
     const Array* of[Attributes]; for (int i=0;i<Attributes;++i) of[i]=&c.a[i==Uv1Whole?Uv1:i];
     if (aliased) of[0]=&c.a[Position];
-    for (int i=0;i<Attributes;++i) if (l.format[i]) l.offset[i]=of[i]->at-from[l.buffer[i]].at;
+    for (int i=0;i<Attributes;++i) if (l.format[i] && l.buffer[i]!=alike) l.offset[i]=of[i]->at-from[l.buffer[i]].at;
     for (int b=0;b<n;++b) { l.stride[b]=from[b].stride; l.step[b]=from[b].step;
-        if (from[b].vbo) { auto& v=buffers[from[b].vbo]; if (!v.b) return; v.used=frame.number; d.vertex[b]=v.b; d.offset[b]=uint32_t(uintptr_t(from[b].at)); }
+        if (b==alike) { static const float zero[4]={0,0,0,1}; auto p=frame.room(16,16); memcpy(p.cpu,zero,16); d.vertex[b]=p.b; d.offset[b]=p.at; }
+        else if (from[b].vbo) { auto& v=buffers[from[b].vbo]; if (!v.b) return; v.used=frame.number; d.vertex[b]=v.b; d.offset[b]=uint32_t(uintptr_t(from[b].at)); }
         else { size_t bytes=size_t(from[b].stride)*(from[b].step?instances:end); auto p=frame.room(bytes,16); memcpy(p.cpu,from[b].at,bytes); d.vertex[b]=p.b; d.offset[b]=p.at; } }
     d.buffers=n; d.kind=kind(mode); d.first=first; d.count=count; d.instances=instances;
     if (many) { d.ranges=frame.ranges.size(); d.rangeCount=many; int most=0; for (int i=0;i<many;++i) { most=std::max(most,counts[i]); frame.ranges.push_back({uint32_t(firsts[i]),uint32_t(counts[i])}); } count=most; }
     if (d.kind==4) frame.quadIndices(count/4+1);
     finish(d,l,whole);
 }
+/** Metal's lines are one pixel wide. OpenGL widens a line up and down when it runs more sideways, else left and right. */
+bool thick(const Mesh& m) {
+    if (s.line<=1.01f || (m.mode!=GL_LINES && m.mode!=GL_LINE_STRIP) || program) return false;
+    struct Wide { V4 at; uint8_t color[4]; float rest[3]; }; Mat both=matrix_multiply(stacks[1].back(),stacks[0].back()),back=simd_inverse(both); std::vector<Wide> out; size_t step=m.mode==GL_LINES?2:1;
+    for (size_t i=0;i+1<m.corners.size();i+=step) { const Corner* e[]={&m.corners[i],&m.corners[i+1]}; V4 c[2]; for (int k=0;k<2;++k) c[k]=matrix_multiply(both,V4{e[k]->x,e[k]->y,e[k]->z,1});
+        // The part behind the eye has no place on the screen.
+        const float near=1e-4f; if (c[0].w<near && c[1].w<near) continue; for (int k=0;k<2;++k) if (c[k].w<near) c[k]=c[k]+(c[1-k]-c[k])*((near-c[k].w)/(c[1-k].w-c[k].w));
+        float dx=fabsf(c[0].x/c[0].w-c[1].x/c[1].w)*s.view[2],dy=fabsf(c[0].y/c[0].w-c[1].y/c[1].w)*s.view[3]; V4 side=dx>dy?V4{0,s.line/s.view[3],0,0}:V4{s.line/s.view[2],0,0,0}; Wide q[4];
+        for (int k=0;k<4;++k) { int at=k==0||k==3?0:1; q[k].at=matrix_multiply(back,c[at]+side*(c[at].w*(k<2?-1:1))); memcpy(q[k].color,e[at]->color,4); } int six[]={0,1,2,0,2,3}; for (int k:six) out.push_back(q[k]); }
+    if (out.empty()) return true;
+    Draw d; memset(&d,0,sizeof d); Layout l; memset(&l,0,sizeof l); l.stride[0]=sizeof(Wide); l.format[Position]=MTLVertexFormatFloat4; if (m.has&1) { l.format[Color]=MTLVertexFormatUChar4Normalized; l.offset[Color]=16; }
+    auto p=frame.room(out.size()*sizeof(Wide),16); memcpy(p.cpu,out.data(),out.size()*sizeof(Wide)); d.vertex[0]=p.b; d.offset[0]=p.at; d.buffers=1; d.count=out.size(); d.instances=1; bool cull=s.cull; s.cull=false; finish(d,l,0); s.cull=cull; return true;
+}
 const Layout& cornerLayout(uint8_t has) {
     static Layout all[32]; auto& l=all[has]; if (l.stride[0]) return l; l.stride[0]=sizeof(Corner); l.format[Position]=MTLVertexFormatFloat3; if (has&1) { l.format[Color]=MTLVertexFormatUChar4Normalized; l.offset[Color]=12; } if (has&2) { l.format[Normal]=MTLVertexFormatFloat3; l.offset[Normal]=16; }
     if (has&4) { l.format[Uv0]=MTLVertexFormatFloat2; l.offset[Uv0]=28; } if (has&8) { l.format[Uv1]=MTLVertexFormatFloat2; l.offset[Uv1]=36; } return l;
 }
 void show(const Mesh& m) {
-    ready(); size_t n=m.corners.size(); if (!n) return; Draw d; memset(&d,0,sizeof d); Layout l=cornerLayout(m.has);
+    ready(); size_t n=m.corners.size(); if (!n || thick(m)) return; Draw d; memset(&d,0,sizeof d); Layout l=cornerLayout(m.has);
     if (program) { auto& p=programs[program]; for (auto& a:p.code.attributes) if (a.location==0) { l.format[0]=l.format[Position]; } }
     if (m.b) { d.vertex[0]=m.b; d.offset[0]=0; } else { auto p=frame.room(n*sizeof(Corner),16); memcpy(p.cpu,m.corners.data(),n*sizeof(Corner)); d.vertex[0]=p.b; d.offset[0]=p.at; }
     d.buffers=1; d.kind=kind(m.mode); d.count=n; d.instances=1; if (d.kind==4) frame.quadIndices(n/4+1); if (d.kind==5 && n>255) { tell("a large fan"); d.count=255; }
     finish(d,l,0);
 }
-/** Arrays inside a list are read now, not when the list is drawn. */
-void bake(unsigned mode,int first,int count) {
-    auto m=std::make_shared<Mesh>(); m->mode=mode; auto get=[&](int i,int at,float* out) { auto& a=c.a[i]; const char* p=a.vbo?(const char*)buffers[a.vbo].b.contents+uintptr_t(a.at):a.at; p+=size_t(a.stride?a.stride:a.size*width(a.type))*at;
+/** The corners of the arrays as they are now. */
+void gather(Mesh* m,unsigned mode,int first,int count) {
+    m->mode=mode; auto get=[&](int i,int at,float* out) { auto& a=c.a[i]; const char* p=a.vbo?(const char*)buffers[a.vbo].b.contents+uintptr_t(a.at):a.at; p+=size_t(a.stride?a.stride:a.size*width(a.type))*at;
         for (int k=0;k<a.size&&k<4;++k) switch (a.type) { case GL_FLOAT:out[k]=((const float*)p)[k]; break; case GL_UNSIGNED_BYTE:out[k]=((const uint8_t*)p)[k]/255.f; break; case GL_BYTE:out[k]=((const int8_t*)p)[k]/127.f; break; case GL_SHORT:out[k]=((const int16_t*)p)[k]; break; default:tell("array in a list"); } };
     m->has=(c.a[Color].on?1:0)|(c.a[Normal].on?2:0)|(c.a[Uv0].on?4:0)|(c.a[Uv1].on?8:0);
     for (int i=0;i<count;++i) { Corner q{}; float v[4]={}; get(Position,first+i,v); q.x=v[0];q.y=v[1];q.z=v[2]; if (m->has&1) { get(Color,first+i,v); for (int k=0;k<4;++k) q.color[k]=v[k]*255+.5f; } if (m->has&2) { get(Normal,first+i,v); q.nx=v[0];q.ny=v[1];q.nz=v[2]; } if (m->has&4) { get(Uv0,first+i,v); q.u=v[0];q.v=v[1]; } if (m->has&8) { get(Uv1,first+i,v); q.u1=v[0];q.v1=v[1]; } m->corners.push_back(q); }
+}
+/** Arrays inside a list are read now, not when the list is drawn. */
+void bake(unsigned mode,int first,int count) {
+    auto m=std::make_shared<Mesh>(); gather(m.get(),mode,first,count);
     if (count) m->b=[frame.dev newBufferWithBytes:m->corners.data() length:count*sizeof(Corner) options:MTLResourceStorageModeShared];
     list->push_back([m]{ show(*m); });
 }
@@ -433,7 +453,7 @@ API void glVertexAttribPointer(GLuint i,GLint n,GLenum t,GLboolean unit,GLsizei 
 API void glVertexAttribDivisorARB(GLuint i,GLuint d) { if (i<16) c.a[i].step=d; }
 API void glPushClientAttrib(GLbitfield m) { keptClients.push_back({m,c}); }
 API void glPopClientAttrib(void) { if (keptClients.empty()) return; if (keptClients.back().first&GL_CLIENT_VERTEX_ARRAY_BIT) c=keptClients.back().second; keptClients.pop_back(); }
-API void glDrawArrays(GLenum m,GLint f,GLsizei n) { if (n<=0) return; if (list) { bake(m,f,n); return; } arrays(m,f,n,1); }
+API void glDrawArrays(GLenum m,GLint f,GLsizei n) { if (n<=0) return; if (list) { bake(m,f,n); return; } if ((m==GL_LINES||m==GL_LINE_STRIP) && s.line>1.01f && !program) { Mesh e; gather(&e,m,f,n); thick(e); return; } arrays(m,f,n,1); }
 API void glMultiDrawArrays(GLenum m,const GLint* f,const GLsizei* n,GLsizei many) { if (many>0) arrays(m,0,0,1,f,n,many); }
 API void glDrawArraysInstancedARB(GLenum m,GLint f,GLsizei n,GLsizei many) { if (n>0&&many>0) arrays(m,f,n,many); }
 API void glGenBuffers(GLsizei n,GLuint* o) { for (int i=0;i<n;++i) { o[i]=names++; buffers[o[i]]; } }
@@ -451,7 +471,7 @@ API void glActiveTexture(GLenum t) { LISTED(glActiveTexture(t)); s.unit=(t-GL_TE
 API void glGenTextures(GLsizei n,GLuint* o) { for (int i=0;i<n;++i) { o[i]=names++; auto t=std::make_unique<Texture>(); t->name=o[i]; t->min=0x2702; textures[o[i]]=std::move(t); } }
 API void glBindTexture(GLenum k,GLuint n) { LISTED(glBindTexture(k,n)); if (k!=GL_TEXTURE_2D) { tell("texture of kind "+std::to_string(k)); return; } if (!n) { s.bound[s.unit]=nullptr; return; } auto& t=textures[n]; if (!t) { t=std::make_unique<Texture>(); t->name=n; names=std::max(names,n+1); } s.bound[s.unit]=t.get(); }
 API void glDeleteTextures(GLsizei n,const GLuint* o) { for (int i=0;i<n;++i) { auto f=textures.find(o[i]); if (f==textures.end()) continue; auto* t=f->second.get(); for (auto& b:s.bound) if (b==t) b=nullptr; for (auto& k:kept) for (auto& b:k.second.bound) if (b==t) b=nullptr; for (auto& k:fbos) for (auto& a:k.second.color) if (a.texture==t) a.texture=nullptr; if (t->t) frame.keep.push_back(t->t); textures.erase(f); } }
-API void glTexParameterf(GLenum,GLenum p,GLfloat v) { auto* t=bound(); if (!t) return; unsigned i=v; switch (p) { case GL_TEXTURE_MIN_FILTER:t->min=i; break; case GL_TEXTURE_MAG_FILTER:t->mag=i; break; case GL_TEXTURE_WRAP_S:t->s=i; break; case GL_TEXTURE_WRAP_T:t->r=i; break; case GL_TEXTURE_MAX_LEVEL:t->most=i; break; case 0x84FE:t->aniso=v; break; case GL_TEXTURE_MIN_LOD:case GL_TEXTURE_MAX_LOD:case GL_TEXTURE_LOD_BIAS:if (p==GL_TEXTURE_LOD_BIAS&&v!=0) tell("texture bias"); break; default:tell("texture parameter "+std::to_string(p)); } t->sampler=nil; }
+API void glTexParameterf(GLenum,GLenum p,GLfloat v) { auto* t=bound(); if (!t) return; unsigned i=v; switch (p) { case GL_TEXTURE_MIN_FILTER:t->min=i; break; case GL_TEXTURE_MAG_FILTER:t->mag=i; break; case GL_TEXTURE_WRAP_S:t->s=i; break; case GL_TEXTURE_WRAP_T:t->r=i; break; case GL_TEXTURE_MAX_LEVEL:t->most=i; break; case 0x84FE:t->aniso=v; break; case 0x884C:if (i) tell("texture that compares"); break; case GL_TEXTURE_MIN_LOD:case GL_TEXTURE_MAX_LOD:case GL_TEXTURE_LOD_BIAS:if (p==GL_TEXTURE_LOD_BIAS&&v!=0) tell("texture bias"); break; default:tell("texture parameter "+std::to_string(p)); } t->sampler=nil; }
 API void glTexParameteri(GLenum k,GLenum p,GLint v) { glTexParameterf(k,p,v); }
 static int proxyW,proxyH;
 API void glTexImage2D(GLenum k,GLint level,GLint f,GLsizei w,GLsizei h,GLint,GLenum format,GLenum type,const GLvoid* p) { ready(); if (k==GL_PROXY_TEXTURE_2D) { bool fits=w<=16384&&h<=16384; proxyW=fits?w:0; proxyH=fits?h:0; return; } auto* t=bound(); if (!t||w<=0||h<=0) return;

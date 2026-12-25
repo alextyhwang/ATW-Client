@@ -74,8 +74,9 @@ const char* const HEAD=R"msl(#include <metal_stdlib>
 using namespace metal;
 typedef float2 vec2; typedef float3 vec3; typedef float4 vec4; typedef int2 ivec2; typedef int3 ivec3; typedef int4 ivec4; typedef bool2 bvec2; typedef bool3 bvec3; typedef bool4 bvec4;
 typedef float2x2 mat2; typedef float3x3 mat3; typedef float4x4 mat4;
-template<class T> inline T mod(T a,T b) { return a-b*floor(a/b); }
-template<class T> inline T mod(T a,float b) { return a-b*floor(a/b); }
+inline float mod(float a,float b) { return a-b*floor(a/b); }
+#define ATW_MOD(T) inline T mod(T a,T b) { return a-b*floor(a/b); } inline T mod(T a,float b) { return a-b*floor(a/b); }
+ATW_MOD(float2) ATW_MOD(float3) ATW_MOD(float4)
 inline float atan(float y,float x) { return atan2(y,x); }
 template<class T> inline T inversesqrt(T a) { return rsqrt(a); }
 template<class T> inline T dFdx(T a) { return dfdx(a); }
@@ -100,7 +101,9 @@ struct Fixed0 { float4 position [[attribute(16)]]; };
 
 Program link(const string& vertex,const string& fragment,const std::map<string,int>& places) {
     Program p;
-    Part v=take(vertex),f=take(fragment);
+    // Without a vertex shader the corners go the fixed way.
+    Part v=take(vertex.empty()?"void main() { gl_Position = ftransform(); gl_TexCoord[0] = gl_TextureMatrix[0] * gl_MultiTexCoord0; gl_FrontColor = gl_Color; }":vertex),f=take(fragment);
+    if (fragment.empty()) { p.error="no fragment shader"; return p; }
     string s=HEAD;
     // Uniforms of both shaders with one name are one.
     std::set<string> known;
