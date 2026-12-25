@@ -1,6 +1,6 @@
 # Our OpenGL on Metal, for 1.8.9 on the Mac
 
-`libatwgl.dylib` answers the OpenGL 2.1 that Minecraft 1.8.9, OptiFine, Lunar and our mods use, and draws with Metal. No class of the game changes. **No package brings it yet**; it is tried in test packages only.
+`libatwgl.dylib` answers the OpenGL 2.1 that Minecraft 1.8.9, OptiFine, Lunar and our mods use, and draws with Metal. No class of the game changes. It is off by default; the player switches it on.
 The numbers are in the [speed log](../../../docs/SPEED_LOG.md#our-own-opengl-on-metal), how it came to this in the [research](../../../docs/research/metal-1.8.9.md).
 
 Why it is faster: the Mac waits for its graphics chip. Apple's OpenGL gives it the calls one by one. This library keeps a whole frame, then leaves out what nobody sees.
@@ -69,9 +69,9 @@ No frame for 8 seconds: a watch (`watchOver`) has Java write down where every th
 
 ## Not there yet
 
-A run of 30 minutes with today's memory: with ours the game's graphics hold about 0.3 GB more than with Apple's OpenGL ([numbers](../../../docs/SPEED_LOG.md#our-own-opengl-on-metal)), and whether that stays flat is not known.
+With ours the game's graphics hold about 0.3 GB more than with Apple's OpenGL ([numbers](../../../docs/SPEED_LOG.md#our-own-opengl-on-metal)).
 
-Shader packs of OptiFine, multisampling, textures of one and three dimensions, a picture on two graphics chips. Not tried: the launcher's flight into the first menu frame, and another screen while the game runs.
+Shader packs of OptiFine, multisampling, textures of one and three dimensions, a picture on two graphics chips. Not tried: another screen while the game runs.
 
 ## The switch
 
@@ -86,4 +86,4 @@ Off by default. It shows only in 1.8.9 on a Mac whose package brings the library
 | Shader packs | A chosen pack wins: that start takes Apple's OpenGL. A pack picked while Metal draws is only written down and counts from the next start (`GameShaders.later`) |
 | Package | `create_mac_package.py --metal FOLDER` puts `atwgl.jar`, `libatwgl.dylib`, `looks` and `shaders/` into `runtime/metal189`. FOLDER is OUT of `build.py` after a test game ran with it, or the list is missing. The folder has to be writable, or the way back has no memory |
 
-No package has been made with it, and no game was started through the launcher's switch yet.
+The launcher's switch, its flight and the way back by itself were played on December 25; another resolution of the screen was not.

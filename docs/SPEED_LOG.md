@@ -64,6 +64,31 @@ The lobby afterwards: 392/207 in one round. The run over 30 minutes has still to
 Sides of the ground that look away left out (`GroundSides`), in the game, switched at random: chip 2.155 instead of 2.292 ms, −6.0 % (−0.145 to −0.072 ms), rounds of 491 to 501 instead of 471 to 490 FPS, no ground pixel differs. Slower with Apple's
 OpenGL, so the agent switches it on only for this library.
 
+**Full screen before December 25, 11:30 showed nothing of ours**: the layer stayed on the closed window. The numbers above for 3024×1964 are therefore without the way to the screen. Since then the layer goes along.
+
+C, 2026-12-25, M3 Pro, 3024×1964, v11's mods, one start each. Where one frame goes, from `ATW_GL_TIMES`:
+
+| ms a frame | Landscape | Lobby |
+|---|---|---|
+| Frame | 1.89 | 1.86 |
+| The game's thread: Java and its calls | 0.63 | 1.11 to 1.27 |
+| The library at the frame's end | 0.13 | 0.25 to 0.35 |
+| Waiting for the chip | 1.14 | 0.25 to 0.53 |
+| Chip: corners / pixels, which overlap | 0.56 / 1.74 | 0.6 / 1.5 to 1.7 |
+
+What the landscape's frame of 1.58 ms saves without one kind of draw, left out at random in the running game (`ATW_GL_OMIT`). The parts do not add up: ground with holes 0.58 (700,000 corners), our map's relief 0.17 to 0.20, motion blur 0.14 to
+0.19, the custom sky's three layers about 0.2, Lunar's HUD picture 0.14 to 0.16, solid ground 0.11, the empty outline picture 0.07 to 0.09. With nothing drawn 0.24 remain for the chip. In the lobby the scene changes too much, small numbers there are chance.
+
+| Step | Lobby, full screen, FPS / 1% low | Pixels |
+|---|---|---|
+| The layer goes along, no copy of the whole picture | 537/268 | |
+| Encoding on a thread of its own, the sky after the solid ground, cheaper draws | 587/242 and 589/253 | four frames the same, in the replay |
+
+**The long run**, 17 minutes, five rounds of 40 players, a fight, the inventory, other packs, full screen and back, another world: 760 to 870 FPS in the window at 2560×1560, 680 to 700 in full screen, no drift. The whole game 4.95, 5.10, 5.17, 5.24 and
+5.29 GB at the same point of each round. Not compared with Apple's OpenGL.
+
+A run before it stood still after 9.5 minutes. That was Minecraft: leaving a world waits without end for a server that has ended already (`LeavingHook`). In a loop of 50 times in and out, the hook was needed 7 times.
+
 ### One Metal pass
 
 C, 2026-12-25, 2400×1560, 40 players and 30 named stands, motion blur, map and outlines on. In the game with nightly and Apple's OpenGL: 244 to 250 FPS, 1% low 118 to 124, the game's thread 2.1 to 2.4 ms, the chip 92 to 97 % busy.
