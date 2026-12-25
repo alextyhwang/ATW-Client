@@ -10,7 +10,7 @@ compiles it into the newer versions as it is. **After a change there build and l
 | --- | --- |
 | `TerrainCache`: which places are looked at per tick, heights, light, shadows, cutout, what is uploaded | `Ground`, reading loaded blocks: `render/LoadedGround` on 1.8.9, `game/Land` on newer versions |
 | `diorama.glsl`: the shader. `MapProjection`: tilt and scale | the lines around it: `map/DioramaShader` (OpenGL's fixed functions, 1.8.9 and 1.16.5), `modern/shaders/diorama.fsh` |
-| `Inside`: whether the player is in a cave or a building. `Slice`: which columns belong to it | what fills a block: `Ground.matter` |
+| `Inside`: whether the player is in a cave or a building. `Slice`: which columns belong to it. `MapChange`: how the map changes between the two | what fills a block: `Ground.matter` |
 | `MapArt`: frame, markers, sizes, colors. `MapZoom`, `AutoZoom` | what draws it, behind the shared interfaces `MapSheet` (a texture sent in parts) and `MapPen` (plain shapes): `render/` on 1.8.9, `game/Sheet` and `feature/Minimap` on newer versions |
 
 Settings: `map3d` and `mapRooms` in `atw-modern.json`; `diorama` and `rooms` in `atw-overlay.json` on 1.8.9. Without a choice in the file the map is 3D and Caves and
@@ -65,18 +65,31 @@ dark. Walls have the color of the block one sees from the inside, and ores have 
   before three columns under the sky. How far a direction is followed grows with the height of the ceiling, from 8 to 32 blocks. So a tree, a bridge and an overhang
   stay outside, and the Nether is always inside.
 - **Waiting keeps it from flickering**: 8 ticks in a closed room, 16 in an open one, 10 to go back out, and 15 more for who turns round within 5 seconds, as in a
-  doorway. The change itself is instant: two maps faded into each other can be read less well than either.
+  doorway.
+- **One change, not two.** The opening of 10 blocks in the map of the surface, for a cover without walls, is a state of its own. It waits while a room may still come,
+  is gone after one, comes after 1.5 s under a cover, and stays 1.5 s without. Without these rules a house changed the map twice within a fifth of a second. It grows
+  and closes by one sample a tick.
+- **The new map is ready first**: `Inside.show` waits until everything the map can show is known and sent, for three seconds at most on a busy computer (after one, places nobody had looked at were holes): each place within 24 blocks, and every second
+  one farther away, from which the others are filled. Before this, half of the new map was dark for almost a second. The slice looks at the player's own room first and at what lies under the sky
+  after it, because through an open door it runs over the whole landscape. Until the room is shown a tick may take 1.5 ms for it.
+  What an earlier visit found does not count (`Slice.renew`), and on the way out the height of the cut stays, or the open sky would lift it over the roof: a house entered again
+  showed its roof for a second.
+- **The change** (`MapChange`) takes 340 ms, slow at both ends (the menus' own curve is too quick in its middle, on a map it looks like a jump): the new map grows from the player outwards, with a soft edge, over the old one. Who turns round
+  halfway sees it go back from where it is. The big map's zoom glides along; players, frame and compass are drawn once, over both, and never jump. With "less motion"
+  (`-Datw.calm`) it is a plain fade of 120 ms. Only while it runs the ground is drawn twice. Where the shader does not work there is no change to see.
 - **What** (`Slice`): a flood of open space from the player outwards, up to 122 blocks, with one floor for each column. It ends below the ceiling (3 to 12 blocks
   above the feet), so each floor of a house has its own map, and 32 blocks below. Every pass begins at the player again.
 - Once the flood was under the sky it goes 6 blocks into another covered place, so the house next door stays closed. Doors count as a way, iron ones do not. Ground
-  under the sky that is lower than the cut is a little darker.
-- **How**: the slice is a third `TerrainCache`, one sample a block, beside the small and the big map of the surface. It is made when first needed (about 4 MB) and
-  gets the time per tick the surface had. The surface keeps a small share, so it is ready at the door. The big map comes as close as 1 block per pixel.
+  under the sky that is lower than the cut is a little darker. Trees it has not reached are whole if they end below the cut, as it will find them, and lose
+  their leaves if they are higher: a forest below the house grew its trees back for seconds.
+- **How**: the slice is a third `TerrainCache`, one sample a block, beside the small and the big map of the surface. It is made on joining a world (about 4 MB; made at
+  the first door it was a long frame) and gets the time per tick the surface had. The surface keeps a small share, so it is ready at the door. The big map comes as close as 1 block per pixel.
 
 ## Test and measure
 
 - `Inside`, `Slice` and `TerrainCache` on made-up worlds: the tests in `weave-mods/optimal-zone/src/test/java/com/atw/optimalzone/map`.
-- In a newer version with the [test driver](../modern/README.md#test-it): `map 3d|flat|rooms|surface|round|square|north|turning|point|add|where|on|off`, `big`, and
+- `InsideTest.walksChangeTheMapSeldom` walks through a door, along trees, eaves, an overhang and an arcade, and limits how often the map may change.
+- In a newer version with the [test driver](../modern/README.md#test-it): `map slow` (the change in eight seconds), `map 3d|flat|rooms|surface|round|square|north|turning|point|add|where|on|off`, `big`, and
   `mapcost` for the time of a tick. On 1.8.9 `/atwoverlay perf`.
 - A tick takes about 0.6 ms on the surface on a weak laptop, and 0.25 ms in a cave on a fast PC. In the first second of a new place it can take 2 ms. Frame
   differences below 0.05 ms are noise. [Measurements](archive/VERSIONS_MEASUREMENTS_2026-12.md#the-minimap).

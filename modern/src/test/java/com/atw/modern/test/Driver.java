@@ -409,6 +409,14 @@ public final class Driver implements Runnable {
                     }
                     case "on": case "off": Atw.minimap.turn(with.equals("on")); break;
                     case "rooms": case "surface": c.mapRooms = with.equals("rooms"); break;
+                    case "slow": { // the change between surface and room takes eight seconds
+                        var time = com.atw.optimalzone.map.MapChange.class.getDeclaredField("time");
+                        time.setAccessible(true);
+                        time.setInt(null, 8000);
+                        break;
+                    }
+                    case "left": c.place().corner = 0; break; // beside Lunar's own, where that is there too
+                    case "change": say("map " + Atw.minimap.change()); break;
                     case "point": Atw.minimap.point(); break;
                     case "add": com.atw.modern.link.LunarMap.add(me.getX() + 40, me.getY(), me.getZ() + 25); break;
                     case "where": say("map " + com.atw.modern.link.LunarMap.where()); break;
