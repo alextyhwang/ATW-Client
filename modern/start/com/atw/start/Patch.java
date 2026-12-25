@@ -580,7 +580,7 @@ public final class Patch implements Opcodes {
         return false;
     }
 
-    private static final String VERSION = "ATW Client \u0001", NUMBER = System.getProperty("atw.version", "1.0.2");
+    private static final String VERSION = "ATW Client \u0001", NUMBER = System.getProperty("atw.version", "1.0.0");
 
     /** What the first ATW Client did there: it kept the number of Minecraft, up to the bracket. */
     private static final String CUT = " \\(";
@@ -601,7 +601,7 @@ public final class Patch implements Opcodes {
         return false;
     }
 
-    /** Where the line is a text of its own it becomes "ATW Client 1.0.2". */
+    /** Where the line is a text of its own it becomes "ATW Client 1.0.0". */
     private static void numbered(ClassNode c) {
         for (MethodNode m : c.methods) {
             LdcInsnNode cut = recipe(c, VERSION) ? ldc(m, CUT) : null;

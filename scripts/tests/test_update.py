@@ -147,13 +147,14 @@ class Package:
         place.mkdir(parents=True, exist_ok=True)
         notes = self.public.parent / "known.json"
         known = json.loads(notes.read_text()) if notes.exists() else {}
-        kept = small.version, small.news
+        kept = small.version, small.news, small.inner, small.big
         with LOCK:
-            small.version, small.news = lambda: version, lambda wanted, short: ["The launcher updates itself", "One line more"]
+            small.version, small.inner, small.big = lambda: version, lambda: version, lambda wanted: True
+            small.news = lambda wanted, short: ["The launcher updates itself", "One line more"]
             try:
                 latest = small.updates(root, [path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_symlink() or path.is_file()], self.public, WINDOWS, f"{self.server.address}get/{CODE}", "windows", known.get("latest", {}))
             finally:
-                small.version, small.news = kept
+                small.version, small.news, small.inner, small.big = kept
         notes.write_text(json.dumps({"latest": latest}))
         small.scripts(place, {"windows": {"latest": latest}}, f"{self.server.address}get/{CODE}", WINDOWS)
         return latest
@@ -228,16 +229,20 @@ class Publishing(unittest.TestCase):
             (package.next / "README.md").write_bytes(b"newest words")
             self.assertGreater(package.publish(package.next, "1.0.3")["build"], second["build"])
             latest = json.loads((package.public / "get" / CODE / "latest.json").read_text())["systems"]["windows"]
-            self.assertEqual({"version", "news", "build", "list"}, set(latest))
+            self.assertEqual({"version", "inner", "news", "big", "build", "list"}, set(latest))
+            # Who missed a big update still sees the scene when a small one came after it.
+            self.assertEqual(second["build"], latest["big"])
 
     def test_the_news_are_short(self):
         for short in ("windows", "mac", "linux"):
-            self.assertLessEqual(len(small.news(small.version(), short)), 3)
+            self.assertLessEqual(len(small.news(small.inner(), short)), 3)
         self.assertEqual([["a"], ["b"]], [small.news("1.0.0", short, "## 1.0.0\n- [windows] a\n- [mac linux] b\n") for short in ("windows", "linux")])
         for text in ("## 1.0.0\n", "## 1.0.0\n- " + "long " * 12, "## 1.0.1\n- other\n"):
             with self.assertRaises(SystemExit):
                 small.news("1.0.0", "mac", text)
         self.assertEqual(["one"], small.news("1.0.0", "mac", "## 1.0.1\n- other\n\n## 1.0.0\n- one\n\n## 0.9\n- old\n"))
+        self.assertEqual([True, False, False], [small.big(each, "## v5 big\n- one\n\n## v4\n- two\n") for each in ("v5", "v4", "v")])
+        self.assertEqual(["one"], small.news("v5", "mac", "## v5 big\n- one\n\n## v4\n- two\n"))
 
     def test_a_name_no_launcher_takes_stops_the_publishing(self):
         for name, good in (("branding/profiles/Some body/newer/mods/a.json", True), ("versions/files.json", True), (f"{MODS}/A.jar", True), ("config/a", False), ("branding/profiles/What?:/a", False), ("branding/End./a", False)):
@@ -366,7 +371,7 @@ class Updating(unittest.TestCase):
         for name, launcher in (("noprogram", b"no program" * 999), ("ends", ends)):
             p = cls.package(name, launcher=launcher)
             p.start(until="button Try again")
-            yield f"{name}: it says so", p.told("button Try again: 1.0.3 did not start", within=25)
+            yield f"{name}: it says so", p.told("button Try again: The update did not start", within=25)
             yield f"{name}: other files: {p.is_old()}", not p.is_old() and p.quiet()
             p.start(ends=3)
             yield f"{name}: the old one still starts", p.told("window", 2) and p.quiet()

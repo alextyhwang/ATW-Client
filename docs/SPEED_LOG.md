@@ -55,7 +55,7 @@ word one to two seconds earlier.
 | 1.8.9 on the Mac, sharp picture with 40 players and outlines, 12 chunks; two to four rounds each, in turns. The ground from vertex buffers instead of display lists, which OptiFine takes while Render Regions are on and cannot work | C 70 FPS, 1% low 49 | 117, 56 | yes |
 | The same: players, labels and particles in fewer draws, as on Zink, with shaders for OpenGL 2.1; marks cleared around a player only. Same pixels | C 117 FPS | 143 to 168 | yes |
 | The same: Render Regions without `ARB_copy_buffer`, moving ground by reading it back | C 143 to 168 FPS | 175 to 195 | yes |
-| The same, all of it together against 1.0.2 with a quarter of the pixels, two rounds each | C 80 and 85 FPS, without outlines 95 and 98 | 210 and 211, 224 and 227 | yes |
+| The same, all of it together against v4 with a quarter of the pixels, two rounds each | C 80 and 85 FPS, without outlines 95 and 98 | 210 and 211, 224 and 227 | yes |
 | The same: LWJGL tells OpenGL about its window only when that changed | C 175 to 195 FPS | 196 to 206, better in each of four pairs | yes |
 | The same: Apple's second OpenGL thread (`kCGLCEMPEngine`) | C 192 FPS | 176 | no. One pair; two pairs without the rows above: 119, 120 |
 | The same: at most one frame ahead (a fence), or none (`glFinish`) | C 118 FPS | 119; 97 | no: no frame ever waited behind the graphics chip |
