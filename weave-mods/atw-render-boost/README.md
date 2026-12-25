@@ -51,7 +51,8 @@ Because of the motion blur the number of the main framebuffer's texture changes 
 
 `gradlew driverJar` builds the measurement for `scripts/mac/classic_measure.py`, a mod of its own that never belongs into a package somebody plays with.
 `same NAME FRAMES CLASS FIELD` paints our map twice in each frame, with a switch off and on, counts the pixels that differ and keeps the worst pair as a picture. With `-Datw.measure.calls=true`, `calls NAME FRAMES`
-writes down who makes which OpenGL calls. Its step `flip NAME SECONDS CLASS FIELD` throws a switch at random every eight frames and compares what the graphics chip needs, on Apple's OpenGL too. `blur NAME` takes four frames in a row, sends them through the game's three passes and through ours from the same beginning, compares every bit and saves both results.
+writes down who makes which OpenGL calls. With `-Datw.measure.skip=true` the fields of `Skip` leave out a part altogether (chat, sky, particles and so on), to see what a change to it could bring at most.
+Its step `flip NAME SECONDS CLASS FIELD` throws a switch at random every eight frames and compares what the graphics chip needs, on Apple's OpenGL too. `blur NAME` takes four frames in a row, sends them through the game's three passes and through ours from the same beginning, compares every bit and saves both results.
 
 **After a pass of ours OpenGL has to be as `GlStateManager` believes it is**, or the fault shows somewhere else or in no picture at all. `check on`, some seconds of the scene, `check off` compares the two at each of
 Minecraft's sections (switches, texture unit and its texture, blending, depth, color mask), and once a frame the matrix stacks and OpenGL's errors. Each fault is told with the section in which it began. The matrix stack
