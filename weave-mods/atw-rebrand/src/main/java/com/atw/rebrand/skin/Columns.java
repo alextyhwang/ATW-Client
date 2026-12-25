@@ -13,9 +13,9 @@ final class Columns {
     /** Between two parts, and between a value and its slider. */
     private static final float GAP = 14, VALUE = 24;
     static final float RESET = 36, SWITCH = 56, BUTTON = 200, BUTTON_HIGH = 32, ABOVE = (ROW - BUTTON_HIGH - 4) / 2, KNOB = 28;
-    private static final float LONG = 268, SHORT = 100, WIDEST = 170;
+    private static final float LONG = 268, SHORT = 72, WIDEST = 170;
     /** The button behind a control that sets something for all mods at once, and where the control ends then. */
-    static final float APPLY = 98;
+    static final float APPLY = 84;
     /** The widest value a slider has had, so that its track does not move while the number changes. */
     private static final Map<Object, Float> VALUES = new HashMap<>();
     private static float valuesFor;
@@ -27,7 +27,7 @@ final class Columns {
     /** Where the controls of a row end, and where one ends that has the button for all mods behind it. */
     static float right() { return Room.right - Room.INSET; }
 
-    static float beforeApply() { return right() - APPLY - 16; }
+    static float beforeApply() { return right() - APPLY - 8; }
 
     /** Where the arrows around a choice begin, and the middle between them. */
     static float back() { return right() - 300; }
@@ -114,5 +114,5 @@ final class Columns {
         if (!also.isEmpty() && shown.equals(text) && at + Page.wide(also, Type.NOTE) <= free - GAP) Page.line(also, at, y + ROW / 2, Type.NOTE, Surface.OFF);
     }
 
-    static void heading(String text, float left, float y) { Page.text(text, left, y + 8, Type.NOTE, Surface.QUIET); }
+    static void heading(String text, float left, float y) { Page.text(Page.fit(text, Type.NOTE, right() - left), left, y + 8, Type.NOTE, Surface.QUIET); }
 }

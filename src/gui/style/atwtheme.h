@@ -9,6 +9,7 @@
 
 #include <QColor>
 #include <QFont>
+#include <QFontMetricsF>
 #include <QImage>
 #include <QRectF>
 #include <QString>
@@ -110,6 +111,8 @@ inline constexpr int kTextSize = 16, kTitleSize = 32;
 qreal typeSize(qreal wanted);       // the nearest size below at which a cell is whole real pixels, at least two
 QFont font(qreal wanted = kTextSize);
 QFont outlines(int pixelSize);
+// As many whole words as there is room for: a name such as "Caves & Cliffs II" is still one without its end, and dots look broken.
+QString wholeWords(const QString& words, const QFontMetricsF& metrics, qreal room);
 
 // Application-wide look for atw-config (Fusion + palette + stylesheet).
 void installApplicationTheme(QApplication& app);

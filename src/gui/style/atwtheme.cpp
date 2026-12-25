@@ -302,6 +302,19 @@ static void applyAccentToApplication(QApplication& app) {
         widget->update();
 }
 
+QString wholeWords(const QString& words, const QFontMetricsF& metrics, qreal room) {
+    QStringList left = words.split(QLatin1Char(' '));
+    auto small = [&]() { return QStringList{QStringLiteral("of"), QStringLiteral("&"), QStringLiteral("to"), QStringLiteral("and")}.contains(left.last()); };
+    while (left.size() > 1 && metrics.horizontalAdvance(left.join(QLatin1Char(' '))) > room)
+        do
+            left.removeLast();
+        while (left.size() > 1 && small());
+    QString result = left.join(QLatin1Char(' '));
+    if (result.endsWith(QLatin1Char(',')))
+        result.chop(1);
+    return metrics.elidedText(result, Qt::ElideRight, room);
+}
+
 static QString inPoints(qreal size) { return QString::number(points(typeSize(size)), 'f', 3) + QStringLiteral("pt"); }
 
 QString applicationStyleSheet() {

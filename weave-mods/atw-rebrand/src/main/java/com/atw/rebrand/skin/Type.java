@@ -38,8 +38,10 @@ final class Type {
 
     /** What belongs to the font: its letters are this many cells tall, with stems of one cell. Another font changes this number and the file. */
     static final int GRID = 8;
+    /** How many of its cells a capital is tall. The file says it, so that a page fits whatever font there is. */
+    static final int CAPITALS = FONT == null ? 6 : (int) Math.round(-FONT.deriveFont(1024f).createGlyphVector(CONTEXT, "H").getVisualBounds().getY() * GRID / 1024);
     /** Cells from one line of text to the next; letters such as l may be one cell taller than a capital, so there is one free above. */
-    static final int LINE = 10;
+    static final int LINE = 11;
     /**
      * The sizes there are, in design pixels. A cell of the font is one GUI pixel in everything a page says, and two in the name on a large picture.
      * What belongs together is told apart by its color: a row (ROW), what leads through a page (BAR), and small words (NOTE).
@@ -52,6 +54,12 @@ final class Type {
 
     /** The real pixels for a size of the design in this window. */
     static float of(float design) { return Math.max(GRID, GRID * (float) Math.floor(step(design) * Paint.s / GRID + 0.001f)); }
+
+    /** The height of its capitals. */
+    static float capitals(float size) { return size * CAPITALS / GRID; }
+
+    /** How far below the upper edge of something this tall its capitals begin when they are in the middle, on a whole GUI pixel. Small letters weigh more at the bottom, so an odd one goes above them. */
+    static float inside(float height, float size) { return (float) Math.floor((height - capitals(size)) / 2 / Paint.cell() + 0.01f) * Paint.cell(); }
 
     /** For Minecraft's own screens, where everything follows its GUI scale and the smallest one is small. */
     static float small(float wanted) {
@@ -119,7 +127,7 @@ final class Type {
     static void draw(String text, float size, float x, float y, int argb) {
         if (Paint.marks != null) {
             // Every letter ends with a gap of an eighth of its size.
-            Paint.mark("text", text, Math.round(x), Math.round(y), width(text, size) - size / 8, size * 0.75f);
+            Paint.mark("text", text, Math.round(x), Math.round(y), width(text, size) - size / GRID, capitals(size));
             if (Paint.dry()) return;
         }
         Label label = label(text, size);
@@ -150,13 +158,13 @@ final class Type {
     private static int above(float size) { return PAD + 4 * (int) Math.ceil(size / GRID); }
 
     static BufferedImage raster(String text, float size) {
-        BufferedImage image = new BufferedImage((int) Math.ceil(width(text, size)) + 2 * PAD, (int) Math.ceil(size * 1.05f) + above(size) + PAD, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage image = new BufferedImage((int) Math.ceil(width(text, size)) + 2 * PAD, (int) Math.ceil(capitals(size) + size * 0.3f) + above(size) + PAD, BufferedImage.TYPE_INT_ARGB);
         Graphics2D out = image.createGraphics();
         out.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         out.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
         out.setFont(FONT.deriveFont(size));
         out.setColor(Color.WHITE);
-        int left = PAD, line = above(size) + Math.round(size * 0.75f);
+        int left = PAD, line = above(size) + Math.round(capitals(size));
         if (!onGrid(size)) out.drawString(text, left, line);
         else for (int i = 0; i < text.length(); i++) out.fill(letter(text.charAt(i), size, left + Math.round(before(text, i) * size / STEPS), line));
         out.dispose();

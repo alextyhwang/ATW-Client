@@ -280,7 +280,9 @@ void LaunchButton::paintStrip(QPainter& painter, const QRectF& area) {
     };
     const qreal right = area.right() - kArrowRoom - (fetch->isHidden() ? 0 : kFetchWidth + 8);
     const qreal after = write(area.left() + 44, version, bright) + 10;
-    write(after, metrics.elidedText(loading ? progressWords : remark, Qt::ElideRight, right - after), loading ? bright : dim);
+    // The bar already shows that something comes, so the number alone will do.
+    const bool narrow = loading && metrics.horizontalAdvance(progressWords) > right - after;
+    write(after, wholeWords(narrow ? progressWords.section(QLatin1Char(' '), -1) : loading ? progressWords : remark, metrics, right - after), loading ? bright : dim);
     fetch->paint(painter, QRectF(area.right() - kArrowRoom - kFetchWidth, area.top() + 2, kFetchWidth, area.height() - 2), dim, bright);
     painter.restore();
 

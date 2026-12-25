@@ -454,7 +454,7 @@ public final class OptionsPage {
         String name = Surface.quiet(Lunar.<String>call(option(component), "getName"));
         Surface.toggle(x, middle - 12 * s, on, Surface.flip(key(component), on), 0);
         boolean plain = Type.canDraw(name);
-        if (plain) Type.draw(name, size, x + 36 * unit, middle - size * 0.375f, Surface.TEXT, 2 * s, Surface.DROP);
+        if (plain) Type.draw(name, size, x + 36 * unit, middle - Type.capitals(size) / 2, Surface.TEXT, 2 * s, Surface.DROP);
         Paint.close();
         return plain;
     }

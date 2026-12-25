@@ -73,10 +73,10 @@ def build(target):
     font.setupGlyf(shapes)
     font.setupHorizontalMetrics(widths)
     up, down = letters.CAP * UNIT, letters.LOW * UNIT
-    font.setupHorizontalHeader(ascent=up, descent=-down)
+    font.setupHorizontalHeader(ascent=up, descent=-down, lineGap=UNIT)
     font.setupNameTable({"familyName": family, "styleName": "Regular", "psName": family.replace(" ", ""), "fullName": family, "uniqueFontIdentifier": family,
                          "copyright": "Drawn for ATW Client by scripts/fonts", "licenseDescription": "GNU General Public License, version 3, as ATW Client"})
-    font.setupOS2(sTypoAscender=up, sTypoDescender=-down, sTypoLineGap=0, usWinAscent=up, usWinDescent=down, sCapHeight=letters.CAP * UNIT, sxHeight=letters.X * UNIT, usWeightClass=500)
+    font.setupOS2(sTypoAscender=up, sTypoDescender=-down, sTypoLineGap=UNIT, usWinAscent=up, usWinDescent=down, sCapHeight=letters.CAP * UNIT, sxHeight=letters.X * UNIT, usWeightClass=500)
     font.setupPost(isFixedPitch=0)
     font.font["head"].created = font.font["head"].modified = 3849984000      # the same grids give the same file
     font.font.recalcTimestamp = False
