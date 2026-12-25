@@ -36,7 +36,7 @@ Start from a copy of the last clean package, never from one somebody plays with.
 - [ ] Copy in the two programs, `java/agents/ATWLunarEnable.jar`, 1.8.9's mods, `branding/`, and `docs/WINDOWS.md` as `README.md`.
 - [ ] `python scripts/clean_package.py PACKAGE` takes out everything personal.
 - [ ] `python scripts/patch_lunar_branding.py PACKAGE/data/home/.lunarclient/offline/multiver` changes Lunar's names and pictures in 1.8.9's jar.
-- [ ] `scripts/versions/server.py FOLDER --mods DIR --packs DIR` fills the server's folder. Then `scripts/versions/package.py PACKAGE ... --server ADDRESS` writes the lists of versions.
+- [ ] `scripts/versions/server.py FOLDER --mods DIR --packs DIR` fills the server's folder. Then `scripts/versions/package.py PACKAGE ... --server ADDRESS --marks ADDRESS` writes the lists of versions; `--marks` is the address of [services/marks](CLIENT_MARKS.md#test-it-and-put-it-online).
 - [ ] Record the starts: play a copy as `scripts/versions/starts.py` describes, twice, once into a world, and let `starts.py COPY PACKAGE` take the caches over. Skipping this makes the first start slow.
 
 ## 4. Linux and Mac

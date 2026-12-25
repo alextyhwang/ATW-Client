@@ -233,6 +233,14 @@ public final class Mc {
         //#endif
     }
 
+    public static java.util.UUID id(PlayerInfo player) {
+        //#if MC >= 12109
+        return player.getProfile().id();
+        //#else
+        return player.getProfile().getId();
+        //#endif
+    }
+
     public static PlayerInfo info(AbstractClientPlayer player) {
         return mc().getConnection() == null ? null : mc().getConnection().getPlayerInfo(player.getUUID());
     }

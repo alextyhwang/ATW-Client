@@ -19,15 +19,17 @@ It listens on 127.0.0.1, each way on a port of its own:
     25616 limbo     a place in a world without a single chunk
     25617 placeless the chunks at once, the place in them after 1.5 s
     25618 sendson   the world, and two seconds later the wish to send the player on to 25611, as servers ask Lunar for it. The answer goes to the log
+    25619 crowd     the world with 80 players in the list, 12 of them in front of the player (for the marks beside names)
+    25620 hears     any version: login success, and then the log has what the game says about itself: its brand and channels
     25653 (UDP)     name lookups: _minecraft._tcp.slowsrv.* is never answered, everything else does not exist
 
 An address that drops packets needs no server: 10.255.255.1. A name whose lookup hangs comes from SlowNames.java.
 Every connection and how it ended goes to the log, so a test can see what the game left behind."""
-import argparse, io, json, socket, struct, sys, threading, time, uuid
+import argparse, hashlib, io, json, re, socket, struct, sys, threading, time, uuid
 
 HOST = '127.0.0.1'
 WAYS = {25601: 'silent', 25602: 'deaf', 25603: 'key', 25604: 'login', 25605: 'slow', 25606: 'closes', 25607: 'late',
-        25611: 'world', 25612: 'slowworld', 25613: 'refuses', 25614: 'kicks', 25615: 'pack', 25616: 'limbo', 25617: 'placeless', 25618: 'sendson'}
+        25611: 'world', 25612: 'slowworld', 25613: 'refuses', 25614: 'kicks', 25615: 'pack', 25616: 'limbo', 25617: 'placeless', 25618: 'sendson', 25619: 'crowd', 25620: 'hears'}
 NAMES = 25653
 # A 1024 bit RSA key made for this file; the game only needs one it can read.
 KEY = bytes.fromhex(
@@ -166,6 +168,24 @@ def chunks(far=8):
     return out
 
 
+def rival(number):
+    """A made-up player's name and id. The id says version 4, as those of real accounts do; the test drivers count the same way."""
+    name = f'Rival{number}'
+    raw = bytearray(hashlib.md5(name.encode()).digest())
+    raw[6], raw[8] = raw[6] & 0x0F | 0x40, raw[8] & 0x3F | 0x80
+    return name, uuid.UUID(bytes=bytes(raw))
+
+
+def players(count, near):
+    everybody = [rival(number) for number in range(count)]
+    listed = b''.join(who.bytes + text(name) + varint(0) + varint(0) + varint(20 + 30 * (number % 9)) + b'\0' for number, (name, who) in enumerate(everybody))
+    out = packet(0x38, varint(0) + varint(count) + listed)
+    for number, (_, who) in enumerate(everybody[:near]):
+        x, z = -31 + number // 6 * 3, .5 + (number % 6 - 2.5) * 2.2
+        out += packet(0x0C, varint(1000 + number) + who.bytes + struct.pack('>iiiBBh', int(x * 32), 72 * 32, int(z * 32), 64, 0, 0) + b'\x7f')
+    return out
+
+
 def farewell(words):
     return packet(0x40, text(json.dumps({'text': words})))
 
@@ -267,6 +287,25 @@ class Server:
         connection.sendall(goodbye('A late goodbye'))
         self.until_gone(stream)
 
+    def hears(self, connection, stream, number):
+        protocol, name = self.enter(stream, connection, number)
+        # As a server with plugins does, it names channels of its own first: many clients only answer that with theirs.
+        ours = b'\0'.join([b'lunar:apollo', b'lunarclient:pm', b'apollo:json', b'badlion:mods', b'minecraft:register', b'fabric:registry/sync'])
+        connection.sendall(login_success(protocol, name) + (joined() + packet(0x3F, text('REGISTER') + ours) if protocol == 47 else packet(1, text('minecraft:register') + ours)))
+        connection.settimeout(20)
+        while True:
+            kind, body = read_packet(stream)
+            whole = body.read()
+            try:
+                inside = io.BytesIO(whole)
+                channel = inside.read(read_varint(inside)).decode()
+                rest = inside.read()
+            except (EOFError, UnicodeDecodeError):
+                continue
+            # A channel's name; what follows is a text of its own or names with a zero between them.
+            if re.fullmatch(r'[\w.-]+[:|][\w./-]+|REGISTER', channel):
+                self.say(f'#{number} says {channel}: ' + re.sub(r'[^ -~]+', ' ', rest.decode('latin1')).strip()[:1500] + f' ({len(rest)} bytes)')
+
     # ---- A world ----
 
     def into(self, connection, stream, number):
@@ -308,6 +347,11 @@ class Server:
             connection.sendall(part)
             time.sleep(.05)
         self.say(f'#{number} world sent')
+        self.live(connection, stream, number)
+
+    def crowd(self, connection, stream, number):
+        name = self.into(connection, stream, number)
+        connection.sendall(login_success(47, name) + joined() + placed() + b''.join(chunks()) + players(80, 12))
         self.live(connection, stream, number)
 
     def slowworld(self, connection, stream, number):

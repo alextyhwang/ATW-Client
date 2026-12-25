@@ -46,6 +46,7 @@ public final class Atw {
         guard("Leaving", com.atw.rebrand.skin.Show::tick);
         guard("Shaders", com.atw.rebrand.skin.Shaders::tick);
         guard("Test", Selftest::tick);
+        Part.MARKS.run(NameMarks::tick);
         if (Mc.mc().player == null || Mc.mc().level == null) {
             guard("Leave", () -> {
                 BaseAlert.reset();

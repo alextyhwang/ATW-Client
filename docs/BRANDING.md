@@ -27,8 +27,8 @@ Lunar's textures keep Lunar's exact sizes, or its menus lay out wrong. `generate
 Two programs do the same to Lunar's files, and `scripts/tests/test_setup.py` holds them together: `scripts/patch_lunar_branding.py` for 1.8.9 while CMake builds, and `Brand` in `modern/start` for the newer
 versions at their install. **Change both.**
 
-- They replace logo pictures and the words a player reads. Class and package names, translation keys, addresses, everything about accounts and protocols, and credits stay. What a server is told
-  (`ClientBrandRetriever`) stays Lunar's too.
+- They replace logo pictures and the words a player reads. Class and package names, translation keys, addresses, everything about accounts and protocols, and credits stay. What a server is told is in
+  [What a server hears](#what-a-server-hears).
 - Signed jars are refused. A logo of Lunar's in a place we do not know stops both with its name.
 - Never commit a patched jar.
 - A finished 1.8.9 package gets a new rule only when `patch_lunar_branding.py` runs over its `offline/multiver` again. That changes `lunar.jar`, so its class cache has to be recorded again
@@ -37,6 +37,22 @@ versions at their install. **Change both.**
 
 Tests: `python -B -m unittest scripts.tests.test_branding scripts.tests.test_setup`, and the tests of [ATW Rebrand](../weave-mods/atw-rebrand/README.md). Then start the real package and look at the title, the icon in
 the taskbar, the main menu and the settings, with a resource pack on: a build alone does not show which picture wins. If a picture of the window is blank, use Minecraft's own screenshot (F2).
+
+## What a server hears
+
+Servers get our own name and nothing that hides what runs. `DebugScreenHook` (1.8.9) and `ServerBrandMixin` change the one message; `ClientBrandRetriever` itself stays Lunar's, because Lunar's own parts read it.
+
+| | 1.8.9 | 26.4.1 | Whose |
+| --- | --- | --- | --- |
+| Brand | `ATW Client` | `ATW Client,fabric` | ours. Before: `lunarclient:VERSION`, `lunarclient:VERSION,fabric` |
+| Channels, as an answer to a server that names its own | `lunar:apollo apollo:json lunarclient:pm` | while connecting Fabric API's, `fabric:registry/sync` and others; in the world by Lunar's code also its own three and `badlion:timers` | Lunar's and Fabric's, stay: Apollo works with them |
+| Mod list | none | `minecraft:mod_list`, empty | Minecraft's own |
+| Handshake | the address alone | the same | nothing added |
+
+- **What reads the brand.** Apollo, Lunar's features on servers, finds its players by the channels, so those go on working. Servers and plugins that look for `lunarclient` in the brand no longer count our players: a rank or
+  message for Lunar players, a list of allowed clients, statistics.
+- **Players on Lunar Client still see ours as Lunar.** Lunar's service says so, because our game signs in there. That goes with the sign-in and stays.
+- Port 25620 of the [connect server](../scripts/tests/connect/README.md) writes down what a game says.
 
 ## Lunar's look never shows
 
@@ -53,7 +69,7 @@ Nothing of ours falls back to Lunar's menus, and Lunar cannot open them by itsel
 
 - **A setting for something that is shut is not offered.** `res/settings-shown.json` lists those by what is shut (`out`; `out-newer` for the versions after 1.8.9) and has our words for the ones whose
   own words name Lunar. `skin/Offered` reads it for lists, key binds and search in both games. Saved values stay. What hides or eases what other players wear, their emotes and sprays, has a use and stays.
-  Words nobody has looked at yet say "client" for Lunar. `test_settings_shown.py` checks the list against `scripts/tests/search/lunar.txt`, which is renewed with the
+  One setting names Lunar on purpose: `MarkRow`, where it is the client of other players ([Client marks](CLIENT_MARKS.md)). Words nobody has looked at yet say "client" for Lunar. `test_settings_shown.py` checks the list against `scripts/tests/search/lunar.txt`, which is renewed with the
   [search lists](SHARED_PAGES.md#searching); `RowTour.list` names those left in a running game.
 - **`Menus.USED`, `USED` in `atw.js` and `Patch.SHUT` belong together.** Opening one can give settings in `res/settings-shown.json` a use again. To use another page of Lunar's, add its route to the first two and take it out of the third.
 - **What Lunar asks comes in our window.** All its questions are one class, with its lines and what hears the answer: a server that wants to send the player on (its setting "Verify transfers", on by

@@ -35,6 +35,7 @@ Find your task, open that guide. Each stands on its own.
 | Change how shaders are offered or loaded | [Shaders](SHADERS.md) |
 | Bring shaders to every version and renderer | [the plan](research/shaders-everywhere.md) |
 | Change what happens while connecting to a server | [Connecting](CONNECTING.md) |
+| Change the marks of players' clients beside names, or their service | [Client marks](CLIENT_MARKS.md), [how other clients do it](research/client-marks.md) |
 
 ## Speed
 

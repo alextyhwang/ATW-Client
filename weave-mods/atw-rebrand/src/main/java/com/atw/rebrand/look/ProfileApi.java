@@ -66,6 +66,12 @@ public final class ProfileApi {
         return changed(account, call(account, "DELETE", "/minecraft/profile/skins/active", null, null, Problem.SERVICE));
     }
 
+    /** Proves to our own service who this is. The token goes to Mojang, as with everything here, and the service sees only the certificate. */
+    public Certificate certificate(Account account) throws LookException {
+        if (isTest()) account = new Account(account.id, "made-up-token-for-the-fake-server");
+        return Certificate.parse(account.id, call(account, "POST", "/player/certificates", "application/json", BodyPublishers.noBody(), Problem.SERVICE));
+    }
+
     /** The account must own the cape; nothing can add one. */
     Profile wearCape(Account account, String cape) throws LookException {
         JsonObject body = new JsonObject();

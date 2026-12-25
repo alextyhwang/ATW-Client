@@ -22,7 +22,7 @@ Render Boost, Safe Walk and Low Ping Feel. Select the optional Audio Follow with
 `-Modules atw-audio-follow`.
 Without `-JavaHome` it takes `runtime/java`, which a fresh clone does not have. `-Offline` requires populated caches.
 
-Some tests need the game itself and are skipped without it: `ATW_LUNAR_JAR` names the pinned `lunar.jar`, `ATW_NAMED_JAR` and `ATW_OPTIFINE_JAR` the ones Rebrand's build file describes.
+Some tests need the game itself and are skipped without it: `ATW_BAKED` names a package's `bake.cache`, `ATW_LUNAR_JAR` names the pinned `lunar.jar`, `ATW_NAMED_JAR` and `ATW_OPTIFINE_JAR` the ones Rebrand's build file describes.
 
 In a package the game's log is `data/home/.lunarclient/offline/multiver/logs/latest.log`, the launcher's are in `logs/launcher`. Take single lines out of them: they can hold account data.
 
