@@ -65,6 +65,7 @@ public final class SettingsPage {
     private SettingsPage() {}
 
     static void reset() {
+        Search.warm();
         group = SettingsSide.GENERAL;
         OptionRows.close();
         forget();
@@ -103,7 +104,8 @@ public final class SettingsPage {
         if (wanted.isEmpty()) shown = of(group);
         else {
             hits = new int[groups.size()];
-            shown = found(groups, wanted, hits);
+            int[] count = hits;
+            shown = Search.rows(wanted, search -> found(groups, search, count));
         }
         Page.rect(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.BAR, 0xFF1B1B1E);
         OptionRows.draw();
@@ -116,29 +118,31 @@ public final class SettingsPage {
     private static void parts() {
         List<Row> rows = shown, parts = new ArrayList<>();
         float room = PARTS;
-        for (Row row : rows) if (row.part != null && (room -= Page.width(row.part, 20) + 40) > 0) parts.add(row);
+        for (Row row : rows) if (row.part != null && (room -= Page.width(row.part, Type.BAR) + 40) > 0) parts.add(row);
         if (parts.size() < 2) return;
         List<String> names = new ArrayList<>();
         for (Row part : parts) names.add(part.part);
         Page.filters(names, OptionRows.part(rows, parts), 1240, chosen -> { Sounds.play("click"); OptionRows.go(rows, parts.get(chosen)); });
     }
 
-    /** Settings that fit, below the name of their group. One that is in two groups counts in the first. */
-    private static List<Row> found(List<String> groups, String wanted, int[] hits) {
+    /** Settings that fit, below the name of their group, the best first. One that is in two groups counts in the first. */
+    private static List<Row> found(List<String> groups, Search wanted, int[] hits) {
         List<Row> all = new ArrayList<>();
         Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
         for (int i = 0; i < hits.length; i++) {
             List<Row> here = new ArrayList<>();
-            for (Row row : of(groups.get(i))) if (row.kind != Kind.HEADING && fits(row, wanted) && seen.add(row.setting != null ? row.setting : row.option)) here.add(row);
+            for (Row row : of(groups.get(i))) if (row.kind != Kind.HEADING && row.fits(wanted) && seen.add(row.setting != null ? row.setting : row.option)) here.add(row);
             hits[i] = here.size();
             if (here.isEmpty()) continue;
             all.add(OptionRows.heading(groups.get(i), ""));
             all.addAll(here);
         }
+        all = Search.sorted(all, Row::level, Row::rank);
+        List<FoundMods.Entry> mods = FoundMods.find(wanted, ModsPage.mods(), ModsPage.inside());
+        if (!mods.isEmpty()) all.add(OptionRows.heading(FoundMods.HEADING, ""));
+        for (FoundMods.Entry mod : mods) all.add(OptionRows.of(mod));
         return all;
     }
-
-    private static boolean fits(Row row, String wanted) { return row.name.toLowerCase(Locale.ROOT).contains(wanted) || row.text.toLowerCase(Locale.ROOT).contains(wanted); }
 
     // ---- What is in the groups ----
 

@@ -95,8 +95,11 @@ protected:
             painter.fillRect(QRect(left + painter.fontMetrics().horizontalAdvance(name) + 8, 9, kDot, kDot), tint(Color::AccentLight));
             painter.setOpacity(1);
         }
+        const int behind = left + painter.fontMetrics().horizontalAdvance(name) + (entry.ours ? kDot + 8 : 0) + 12;
         painter.setFont(small);
         painter.setPen(QColor(Color::Label));
+        if (!entry.also.isEmpty() && behind + painter.fontMetrics().horizontalAdvance(entry.also) <= right)
+            painter.drawText(behind, 17, entry.also);
         painter.drawText(left, 33, painter.fontMetrics().elidedText(entry.line, Qt::ElideRight, right - left));
         if (hasFocus())
             ring(painter, rect());
@@ -251,6 +254,12 @@ void ModList::show(const QVector<Entry>& now) {
         }
         rows << new ModRow(this, entry);
         into->addWidget(rows.last());
+    }
+    if (entries.isEmpty()) {
+        QLabel* none = new QLabel(QStringLiteral("No matching mods"));
+        none->setObjectName(QStringLiteral("setupStatus"));
+        none->setContentsMargins(kEdge, 8, 0, 0);
+        column->addWidget(none);
     }
     column->addStretch();
     scroll->setWidget(box);

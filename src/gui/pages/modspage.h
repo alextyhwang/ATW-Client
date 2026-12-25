@@ -13,6 +13,7 @@
 class ModAbout;
 class QFileSystemWatcher;
 class QLabel;
+class QLineEdit;
 class QPushButton;
 
 class ModsPage : public ConfigurationPage {
@@ -47,6 +48,8 @@ private:
     // The Java agent with this key, or null.
     Agent* agentOf(const QString& key);
     void refresh();
+    // Those that fit what is typed, the best first and without shelves.
+    QVector<ModList::Entry> found(const QVector<ModList::Entry>& all) const;
     // What went wrong last; nothing falls back to the mods the game misses.
     void setProblem(const QString& text);
 
@@ -54,6 +57,7 @@ private:
     ModAbout* aboutView;
     ModList* list;
     QString about;              // the mod whose page is open
+    QLineEdit* search;
     QPushButton* add;
     QPushButton* folder;
     QLabel* notice;

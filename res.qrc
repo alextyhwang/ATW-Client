@@ -72,6 +72,7 @@
         <file>res/mod-icons/missing.png</file>
         <file>res/shader-looks.json</file>
         <file>res/mod-texts.json</file>
+        <file>res/search-words.json</file>
         <file>res/icons/log.svg</file>
         <file>res/ui/launch-button/label-launch.svg</file>
         <file>res/ui/launch-button/label-close.svg</file>

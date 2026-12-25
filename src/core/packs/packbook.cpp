@@ -6,6 +6,7 @@
 
 #include <algorithm>
 
+#include "core/search/search.h"
 #include "packversion.h"
 
 namespace {
@@ -169,16 +170,18 @@ QVector<PackRow> PackBook::rows(const QString& search) const {
         rows << hint;
     }
 
-    const QString wanted = search.trimmed();
+    QVector<PackRow> rest;
     for (int i = 0; i < entries.size(); ++i) {
         if (taken[i])
             continue;
-        const PackRow row = rowFor(entries[i]);
-        if (!wanted.isEmpty() && !PackText::plain(row.text).contains(wanted, Qt::CaseInsensitive)
-                && !row.description.contains(wanted, Qt::CaseInsensitive))
-            continue;
-        (row.warn ? others : fitting) << row;
+        rest << rowFor(entries[i]);
     }
+    Search::look(search, [&](const Search& wanted) {
+        for (const PackRow& row : rest)
+            if (wanted.fit(QString(), PackText::plain(row.text), row.description + QLatin1Char(' ') + row.what))
+                (row.warn ? others : fitting) << row;
+        return !fitting.isEmpty() || !others.isEmpty();
+    });
     // Without a language, as in a bare Linux session, "10" would come before "2".
     QCollator order(QLocale().language() == QLocale::C ? QLocale(QLocale::English) : QLocale());
     order.setCaseSensitivity(Qt::CaseInsensitive);
@@ -198,7 +201,7 @@ QVector<PackRow> PackBook::rows(const QString& search) const {
     if (scanned && fitting.isEmpty() && others.isEmpty()) {
         PackRow hint;
         hint.kind = PackRow::Kind::Hint;
-        hint.text = wanted.isEmpty() ? QStringLiteral("No other packs") : QStringLiteral("No matching packs");
+        hint.text = search.trimmed().isEmpty() ? QStringLiteral("No other packs") : QStringLiteral("No matching packs");
         rows << hint;
     }
     return rows;

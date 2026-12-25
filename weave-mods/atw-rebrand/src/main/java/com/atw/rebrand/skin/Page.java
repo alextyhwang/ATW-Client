@@ -213,11 +213,6 @@ final class Page {
     static void filters(List<String> names, int selected, float right, Action choose) {
         float x = right, words = 0, room = 765, type = Type.BAR;
         for (String name : names) words += width(name, type);
-        if (words + 20 * names.size() > room) {
-            type = Type.NOTE;
-            words = 0;
-            for (String name : names) words += width(name, type);
-        }
         float loose = Math.max(0.4f, Math.min(1, (room - words) / (28 * names.size() + 11.9f * (names.size() - 1)))), pad = 14 * loose;
         for (int i = names.size() - 1; i >= 0; i--) {
             int index = i;

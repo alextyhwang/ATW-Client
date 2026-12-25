@@ -1518,10 +1518,8 @@ void LaunchShow::paintFlying(QPainter& painter, const QRectF& base, const QRectF
 // The game's letters (Type.java): only sizes whose stems are whole pixels, every corner and every letter on one. Its sizes for the main menu's
 // small words, which are the loading screen's too.
 int LaunchShow::typeSize() const {
-    const float wanted = 21 * s * kMenuSize;
-    const int up = std::max(2, int(std::ceil(wanted / 8 - .01f))) * 8;
-    const int size = up <= 16 || up <= wanted * 1.12f || up - 8 < wanted * .85f ? up : up - 8;
-    return size > 25 * s * kMenuSize && size > 16 ? size - 8 : size;
+    const float wanted = 20 * s * kMenuSize;
+    return std::max(16, 8 * int(wanted * 1.1f / 8));
 }
 
 static int advance(QChar letter, int size) { return qRound(size * QFontMetricsF(AtwTheme::font(1024)).horizontalAdvance(letter) / 1024); }

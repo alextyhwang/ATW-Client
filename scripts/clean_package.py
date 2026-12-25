@@ -52,16 +52,16 @@ def personal(package):
     return sorted({path for path in found if not any(parent in found for parent in path.parents)})
 
 
-# Minecraft 1.8.9's own keys and mouse, by LWJGL 2's numbers. A new player gets these; who imports a game keeps their own.
+# Minecraft 1.8.9's own keys and mouse, by LWJGL 2's numbers, and all particles. A new player gets these; who imports a game keeps their own.
 KEYS = {"attack": -100, "use": -99, "forward": 17, "left": 30, "back": 31, "right": 32, "jump": 57, "sneak": 42, "sprint": 29, "drop": 16, "inventory": 18, "chat": 20,
         "playerlist": 15, "pickItem": -98, "command": 53, "screenshot": 60, "togglePerspective": 63, "fullscreen": 87, **{f"hotbar.{i}": i + 1 for i in range(1, 10)}}
-CONTROLS = {**{f"key_key.{name}": str(code) for name, code in KEYS.items()}, "mouseSensitivity": "0.5"}
+FRESH = {**{f"key_key.{name}": str(code) for name, code in KEYS.items()}, "mouseSensitivity": "0.5", "particles": "0"}
 
 
-def controls(line):
+def fresh(line):
     """One line of options.txt with Minecraft's own value."""
     name, _, value = line.rstrip(b"\r").partition(b":")
-    own = CONTROLS.get(name.decode("latin-1"))
+    own = FRESH.get(name.decode("latin-1"))
     return line if own is None else name + b":" + own.encode() + (b"\r" if line.endswith(b"\r") else b"")
 
 
@@ -74,13 +74,13 @@ def options(package):
         data = path.read_bytes()
         if name == "options.txt":
             lines = data.split(b"\n")
-            clean = b"\n".join(b"lastServer:" + (b"\r" if line.endswith(b"\r") else b"") if line.startswith(b"lastServer:") else controls(line) for line in lines)
+            clean = b"\n".join(b"lastServer:" + (b"\r" if line.endswith(b"\r") else b"") if line.startswith(b"lastServer:") else fresh(line) for line in lines)
         else:
             text = data.decode("utf-8", "surrogateescape") if utf8(data) else data.decode("cp1252")
             values = json.loads(text)
             clean = data
             # A newer version's keys are words there.
-            own = {name: value for name, value in {"lastServer": "", **CONTROLS}.items() if name in values and values[name] != value and not str(values[name]).startswith("key.")}
+            own = {name: value for name, value in {"lastServer": "", **FRESH}.items() if name in values and values[name] != value and not str(values[name]).startswith("key.")}
             if own:
                 values.update(own)
                 clean = json.dumps(values, separators=(",", ":")).encode("ascii")

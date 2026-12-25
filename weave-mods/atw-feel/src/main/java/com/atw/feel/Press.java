@@ -1,5 +1,7 @@
 package com.atw.feel;
 
+import java.lang.reflect.Field;
+import java.nio.ByteBuffer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityOtherPlayerMP;
 import net.minecraft.client.entity.EntityPlayerSP;
@@ -35,9 +37,39 @@ public final class Press {
     /** Right after every reading of the mouse. */
     static void sample() {
         int button = Minecraft.getMinecraft().gameSettings.keyBindAttack.getKeyCode() + 100;
-        boolean now = button >= 0 && button < 16 && Mouse.isCreated() && Mouse.isButtonDown(button);
-        if (now && !down) pressed = shown != null ? shown : before;
+        if (button < 0 || button >= 16 || !Mouse.isCreated()) { down = false; return; }
+        boolean now = Mouse.isButtonDown(button);
+        if (now && !down || quick(button)) pressed = shown != null ? shown : before;
         down = now;
+    }
+
+    private static final int EVENT = 22;
+    private static Field waiting;
+    private static boolean unknown;
+    private static long heard;
+
+    /** A press since the last look that may be over already: LWJGL keeps it for the next tick, but no longer calls the button down. */
+    private static boolean quick(int button) {
+        if (unknown) return false;
+        try {
+            if (waiting == null) { waiting = Mouse.class.getDeclaredField("readBuffer"); waiting.setAccessible(true); }
+            ByteBuffer events = (ByteBuffer) waiting.get(null);
+            boolean found = false;
+            long newest = heard;
+            // Button, state, x, y, wheel, time.
+            for (int at = events.position(); at + EVENT <= events.limit(); at += EVENT) {
+                long time = events.getLong(at + 14);
+                if (time <= heard) continue;
+                newest = Math.max(newest, time);
+                found |= events.get(at) == button && events.get(at + 1) != 0;
+            }
+            heard = newest;
+            return found;
+        } catch (ReflectiveOperationException | RuntimeException other) {
+            unknown = true;
+            System.out.println("[ATW Feel] A click shorter than a frame counts as Minecraft has it: " + other);
+            return false;
+        }
     }
 
     static void ticked() {

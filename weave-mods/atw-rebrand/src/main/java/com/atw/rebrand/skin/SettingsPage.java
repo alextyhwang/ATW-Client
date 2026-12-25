@@ -5,7 +5,6 @@ import static com.atw.rebrand.hook.LunarNames.*;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
@@ -42,6 +41,8 @@ final class SettingsPage {
 
     static void reset() {
         MADE.clear();
+        ModsPage.forget();
+        Search.warm();
         search = null;
         found = null;
         waiting = held = asked = null;
@@ -154,7 +155,7 @@ final class SettingsPage {
     }
 
     /** The rows with Lunar's options in their present state: groups of them open and close, and some come and go. */
-    static List<GameRow> rows(List<GameRow> made, String wanted) {
+    static List<GameRow> rows(List<GameRow> made, Search wanted) {
         List<GameRow> rows = new ArrayList<>();
         GameRow heading = null;
         for (GameRow row : made) {
@@ -163,12 +164,13 @@ final class SettingsPage {
             if (row.components != null) for (OptionsPage.Row option : OptionsPage.rows(row.components, wanted)) {
                 GameRow lunar = new GameRow(GameRow.Kind.LUNAR, option.text());
                 lunar.lunar = option;
+                lunar.hit = option.hit();
                 lunar.group = row.group;
                 here.add(lunar);
-            } else if (wanted.isEmpty() || row.matches(wanted)) here.add(row);
+            } else if (row.fits(wanted)) here.add(row);
             if (here.isEmpty()) continue;
             // In a search the headings are the groups.
-            if (heading != null && wanted.isEmpty()) rows.add(heading);
+            if (heading != null && wanted.empty()) rows.add(heading);
             heading = null;
             rows.addAll(here);
         }
@@ -176,12 +178,19 @@ final class SettingsPage {
     }
 
     private static void find(List<String> groups, Object page, String wanted) {
+        // The settings inside the mods come in while the first search is shown.
+        ModsPage.readMore();
         long now = System.nanoTime();
         if (found != null && wanted.equals(foundFor) && hits.length == groups.size() && now - foundAt < AGAIN_NANOS) return;
         foundFor = wanted;
         foundAt = now;
-        found = new ArrayList<>();
         hits = new int[groups.size()];
+        found = Search.rows(wanted, search -> find(groups, page, search));
+    }
+
+    /** All that fits, below the name of its group, the best first. */
+    private static List<GameRow> find(List<String> groups, Object page, Search wanted) {
+        List<GameRow> found = new ArrayList<>();
         for (int i = 0; i < groups.size(); i++) {
             List<GameRow> here = rows(made(groups.get(i), page), wanted);
             for (GameRow row : here) if (!row.heading()) hits[i]++;
@@ -189,6 +198,16 @@ final class SettingsPage {
             found.add(GameRow.heading(groups.get(i), null));
             found.addAll(here);
         }
+        found = Search.sorted(found, GameRow::level, GameRow::rank);
+        List<FoundMods.Entry> mods = FoundMods.find(wanted, ModsPage.mods(), ModsPage.inside());
+        if (!mods.isEmpty()) found.add(GameRow.heading(FoundMods.HEADING, null));
+        for (FoundMods.Entry mod : mods) {
+            GameRow row = new GameRow(GameRow.Kind.MOD, mod.name);
+            row.mod = mod;
+            row.hit = mod.hit;
+            found.add(row);
+        }
+        return found;
     }
 
     // ---- Drawing ----
@@ -201,11 +220,11 @@ final class SettingsPage {
         Page.area(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.END - ModsWindow.TOP, then(button -> {}));
         if (!arrived) jump(led);
         arrived = true;
-        String wanted = search.text().trim().toLowerCase(Locale.ROOT);
+        String wanted = search.text().trim();
         boolean searching = !wanted.isEmpty();
         if (searching) find(groups, page, wanted);
         else found = null;
-        List<GameRow> rows = shown = searching ? found : rows(made(group, page), "");
+        List<GameRow> rows = shown = searching ? found : rows(made(group, page), Search.of(""));
         List<OptionsPage.Row> lunar = new ArrayList<>();
         float total = 4 - OptionsPage.GAP;
         for (GameRow row : rows) {
@@ -220,8 +239,8 @@ final class SettingsPage {
         float field = ModsWindow.LEFT + ModsWindow.INSET;
         ModsWindow.searchIcon(field);
         Page.area(field - 6, ModsWindow.TOP, 308, ModsWindow.BAR, then(button -> { if (button == 1) search.clear(); search.focus(true); }));
-        if (search.text().isEmpty() && !search.focused()) Page.line("Search all settings...", field + 34, ModsWindow.MIDDLE, 21, 0xFFACACB7);
-        else search.draw(field + 34, Page.top(ModsWindow.MIDDLE, 21), 270, 21, false);
+        if (search.text().isEmpty() && !search.focused()) Page.line("Search all settings...", field + 34, ModsWindow.MIDDLE, Type.BAR, 0xFFACACB7);
+        else search.draw(field + 34, Page.top(ModsWindow.MIDDLE, Type.BAR), 270, Type.BAR, false);
         if (!searching) parts(rows);
         SettingsSide.draw(groups, groups.indexOf(group), searching ? hits : null, then(index -> choose(groups.get(index))));
 
@@ -230,11 +249,13 @@ final class SettingsPage {
         for (GameRow row : rows) {
             // Lunar asks each of its options where it is, also those out of view.
             boolean visible = y < ModsWindow.END && y + row.height() > ModsWindow.LIST;
-            if (row.lunar != null) {
-                String words = OptionsPage.row(row.lunar, y, visible, matrix);
-                if (words != null && Page.over(ModSide.START, y, 420, row.height())) Page.tip(words);
-            }
-            else if (visible) row(row, y);
+            float top = y;
+            Columns.also(row.hit == null ? "" : row.hit.also(), () -> {
+                if (row.lunar != null) {
+                    String words = OptionsPage.row(row.lunar, top, visible, matrix);
+                    if (words != null && Page.over(ModSide.START, top, 420, row.height())) Page.tip(words);
+                } else if (visible) row(row, top);
+            });
             y += row.height() + OptionsPage.GAP;
         }
         Page.unclip();
@@ -267,7 +288,7 @@ final class SettingsPage {
     }
 
     static void jump(String heading) {
-        List<GameRow> rows = rows(made(group, ModsWindow.content()), "");
+        List<GameRow> rows = rows(made(group, ModsWindow.content()), Search.of(""));
         float y = 0, total = 4 - OptionsPage.GAP, to = 0;
         for (GameRow row : rows) {
             if (row.kind == GameRow.Kind.HEADING && row.name.equals(heading)) to = total + OptionsPage.GAP - 4;
@@ -288,6 +309,7 @@ final class SettingsPage {
 
     static void row(GameRow row, float y) {
         float left = ModSide.START;
+        if (row.mod != null) { FoundMods.draw(row.mod, y, SettingsPage::then); return; }
         if (row.kind == GameRow.Kind.HEADING) { OptionsPage.heading(row.name, left + Columns.LEFT, y); return; }
         Page.rect(left, y, ModSide.END - left, OptionsPage.ROW, 0xFF343435);
         if (Page.over(left, y, 420, OptionsPage.ROW)) Page.tip(row.text);

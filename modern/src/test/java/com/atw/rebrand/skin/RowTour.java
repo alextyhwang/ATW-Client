@@ -10,11 +10,16 @@ import java.util.TreeSet;
 public final class RowTour {
     private RowTour() {}
 
-    /** Lunar answers a moment later. */
+    /** Lunar answers a moment later, and the line to it holds 40 questions. So ask again after a second until nothing is missing. */
     public static String ask() {
-        for (LunarMods.Mod mod : LunarMods.all()) LunarMods.options(mod.id);
-        for (String group : LunarMods.GROUPS) LunarMods.options(group);
-        return "asked for " + LunarMods.all().size() + " mods";
+        List<String> ids = new java.util.ArrayList<>(LunarMods.GROUPS);
+        for (LunarMods.Mod mod : LunarMods.all()) {
+            ids.add(mod.id);
+            for (LunarMods.Mod child : mod.children) ids.add(child.id);
+        }
+        int missing = 0;
+        for (String id : ids) if (LunarMods.options(id) == null && ++missing == 35) break;
+        return ids.size() + " mods and groups, " + (missing == 35 ? "35 or more" : missing) + " to come";
     }
 
     private static int rows, cut;
@@ -49,6 +54,27 @@ public final class RowTour {
             Paint.roomy(false);
         }
         return "rows/cut " + said + "WRONG " + wrong.size() + " " + wrong.stream().limit(25).toList();
+    }
+
+    /** Writes every setting and mod there is into a file, one a line: id, name and what it says about itself. scripts/tests/search has the ids. */
+    public static String list(String file) throws java.io.IOException {
+        Set<String> lines = new TreeSet<>();
+        for (String group : SettingsPage.groups()) for (OptionRows.Row row : SettingsPage.of(group)) line(lines, row);
+        for (ModList.Mod mod : ModList.ALL) for (OptionRows.Row row : OptionRows.own(mod)) line(lines, row);
+        for (OptionRows.Row row : OptionRows.own(ModList.MINIMAP)) line(lines, row);
+        for (LunarMods.Mod mod : LunarMods.all()) {
+            lines.add("mod:" + mod.id.toLowerCase(java.util.Locale.ROOT) + "\t" + mod.name + "\t" + mod.words);
+            for (OptionRows.Row row : OptionRows.lunar(mod.id)) line(lines, row);
+            for (LunarMods.Mod child : mod.children) for (OptionRows.Row row : OptionRows.lunar(child.id)) line(lines, row);
+        }
+        java.nio.file.Files.write(java.nio.file.Path.of(file), lines);
+        long bare = lines.stream().map(line -> line.split("\t")).filter(line -> Search.known(line[0], line[1]) < 2).count();
+        return lines.size() + " lines, " + bare + " without words";
+    }
+
+    private static void line(Set<String> lines, OptionRows.Row row) {
+        if (row.kind == OptionRows.Kind.HEADING) return;
+        lines.add(row.id + "\t" + row.name + "\t" + (row.setting != null ? row.setting.text() : row.text).replaceAll("\\s+", " "));
     }
 
     /** For pictures: "menu", "options" for the screen Esc opens in a world, or the number of a tab, wherever the game is. */

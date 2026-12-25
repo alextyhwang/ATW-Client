@@ -6,8 +6,8 @@ import java.util.List;
 /** Whether the parts of a drawn row touch. For the tests here and for the drivers, which check every setting of a running game with it (modern/build.py --test). */
 final class RowCheck {
     /** The smallest window, the one a MacBook opens, that one at two pixels for a point, and the usual screens. */
-    static final float[][] WINDOWS = {{854, 480}, {1024, 600}, {1080, 607}, {1100, 640}, {1200, 675}, {1280, 720}, {1366, 768}, {1440, 900}, {1512, 982}, {1600, 900}, {1728, 1117}, {1920, 1080},
-            {2400, 1350}, {2560, 1440}, {2880, 1800}, {3024, 1890}, {3440, 1440}, {3840, 2160}};
+    static final float[][] WINDOWS = {{854, 480}, {1024, 600}, {1080, 607}, {1100, 640}, {1200, 675}, {1200, 780}, {1280, 720}, {1366, 768}, {1440, 900}, {1512, 864}, {1512, 982}, {1600, 900}, {1728, 1117}, {1920, 1080},
+            {2400, 1350}, {2400, 1560}, {2560, 1440}, {2880, 1800}, {3024, 1890}, {3440, 1440}, {3840, 2160}};
 
     private RowCheck() {}
 

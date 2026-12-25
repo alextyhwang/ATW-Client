@@ -138,7 +138,7 @@ final class GameOptions {
     private static GameRow row(Options option) {
         GameRow row = option.name().equals("FULLSCREEN_MODE") ? new Resolution(option) : option.getEnumFloat() ? new Slider(option) : option.getEnumBoolean() ? new Flag(option)
                 : option == Options.GUI_SCALE ? new Scale(option) : cycle(option) == null && OPTIFINE.containsKey(option.name()) ? new Mark(option) : new Choice(option);
-        return row.says(explained(option));
+        return row.called(option.getEnumString()).says(explained(option));
     }
 
     static String name(Options option) { return NAMES.getOrDefault(option.name(), words(option.getEnumString())); }
