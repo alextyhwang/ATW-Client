@@ -217,7 +217,7 @@ final class SettingsPage {
         if (search == null) search = new TextBox();
         List<String> groups = GameRows.groups();
         if (!groups.contains(group)) group = SettingsSide.GENERAL;
-        Page.area(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.END - ModsWindow.TOP, then(button -> {}));
+        Page.area(Room.left, Room.top, Room.width, Room.end - Room.top, then(button -> {}));
         if (!arrived) jump(led);
         arrived = true;
         String wanted = search.text().trim();
@@ -232,40 +232,42 @@ final class SettingsPage {
             if (row.lunar != null) lunar.add(row.lunar);
         }
         OptionsPage.use(lunar);
-        SCROLL.measure(total, ModsWindow.VIEW);
+        SCROLL.measure(total, Room.view);
         slide();
 
-        Page.rect(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.BAR, 0xFF1B1B1E);
-        float field = ModsWindow.LEFT + ModsWindow.INSET;
+        Page.rect(Room.left, Room.top, Room.width, Room.BAR, 0xFF1B1B1E);
+        float field = field();
         ModsWindow.searchIcon(field);
-        Page.area(field - 6, ModsWindow.TOP, 308, ModsWindow.BAR, then(button -> { if (button == 1) search.clear(); search.focus(true); }));
-        if (search.text().isEmpty() && !search.focused()) Page.line("Search all settings...", field + 34, ModsWindow.MIDDLE, Type.BAR, 0xFFACACB7);
-        else search.draw(field + 34, Page.top(ModsWindow.MIDDLE, Type.BAR), 270, Type.BAR, false);
+        Page.area(field - 6, Room.top, 308, Room.BAR, then(button -> { if (button == 1) search.clear(); search.focus(true); }));
+        if (search.text().isEmpty() && !search.focused()) Page.line("Search all settings...", field + 34, Room.middle, Type.BAR, 0xFFACACB7);
+        else search.draw(field + 34, Page.top(Room.middle, Type.BAR), 270, Type.BAR, false);
         if (!searching) parts(rows);
         SettingsSide.draw(groups, groups.indexOf(group), searching ? hits : null, then(index -> choose(groups.get(index))));
 
-        Page.clip(ModSide.START, ModsWindow.LIST, ModSide.END - ModSide.START, ModsWindow.VIEW);
-        float y = ModsWindow.LIST - SCROLL.at();
+        Page.clip(Room.start, Room.list, Room.right - Room.start, Room.view);
+        float y = Room.list - SCROLL.at();
         for (GameRow row : rows) {
             // Lunar asks each of its options where it is, also those out of view.
-            boolean visible = y < ModsWindow.END && y + row.height() > ModsWindow.LIST;
+            boolean visible = y < Room.end && y + row.height() > Room.list;
             float top = y;
             Columns.also(row.hit == null ? "" : row.hit.also(), () -> {
                 if (row.lunar != null) {
                     String words = OptionsPage.row(row.lunar, top, visible, matrix);
-                    if (words != null && Page.over(ModSide.START, top, 420, row.height())) Page.tip(words);
+                    if (words != null && Page.over(Room.start, top, 420, row.height())) Page.tip(words);
                 } else if (visible) row(row, top);
             });
             y += row.height() + OptionsPage.GAP;
         }
         Page.unclip();
-        SCROLL.bar(1256, ModsWindow.LIST, ModsWindow.VIEW);
+        SCROLL.bar( Room.list, Room.view);
         if (SCROLL.dragging()) led = null;
         if (rows.isEmpty()) {
             String none = searching ? "No matching settings" : "Nothing to set up";
-            Page.text(none, ModSide.MIDDLE - Page.width(none, 20) / 2, 420, 20, Surface.QUIET);
+            Page.text(none, Room.across() - Page.width(none, Type.ROW) / 2, 421, Type.ROW, Surface.QUIET);
         }
     }
+
+    private static float field() { return Room.left + Room.INSET; }
 
     /** The parts of a long group, at the right end of the bar. */
     private static void parts(List<GameRow> rows) {
@@ -281,7 +283,7 @@ final class SettingsPage {
             y += row.height() + OptionsPage.GAP;
         }
         if (names.size() < 2) return;
-        Page.filters(names, selected, 1240, then(chosen -> {
+        Page.filters(names, selected, field() + 34 + 270, Room.right - 8, then(chosen -> {
             led = headings.get(chosen);
             jump(led);
         }));
@@ -294,7 +296,7 @@ final class SettingsPage {
             if (row.kind == GameRow.Kind.HEADING && row.name.equals(heading)) to = total + OptionsPage.GAP - 4;
             total += OptionsPage.GAP + row.height();
         }
-        SCROLL.to(to, total, ModsWindow.VIEW);
+        SCROLL.to(to, total, Room.view);
     }
 
     /** A held slider follows the mouse, and its setting takes effect for good when it is let go. */
@@ -303,15 +305,15 @@ final class SettingsPage {
         GameRow row = held;
         boolean down = Mouse.isButtonDown(0);
         if (!down) held = null;
-        float pointer = (Page.mouseX - Paint.x(heldFrom + Columns.KNOB / 2)) / Paint.s / (Columns.RIGHT - heldFrom - Columns.KNOB);
+        float pointer = (Page.mouseX - Paint.x(heldFrom + Columns.KNOB / 2)) / Paint.s / (Columns.right() - heldFrom - Columns.KNOB);
         row.share(Math.max(0, Math.min(1, pointer)), !down);
     }
 
     static void row(GameRow row, float y) {
-        float left = ModSide.START;
+        float left = Room.start;
         if (row.mod != null) { FoundMods.draw(row.mod, y, SettingsPage::then); return; }
         if (row.kind == GameRow.Kind.HEADING) { OptionsPage.heading(row.name, left + Columns.LEFT, y); return; }
-        Page.rect(left, y, ModSide.END - left, OptionsPage.ROW, 0xFF343435);
+        Page.rect(left, y, Room.right - left, OptionsPage.ROW, 0xFF343435);
         if (Page.over(left, y, 420, OptionsPage.ROW)) Page.tip(row.text);
         float free = switch (row.kind) {
             case SWITCH -> toggle(row, y);
@@ -331,30 +333,30 @@ final class SettingsPage {
 
     private static float toggle(GameRow row, float y) {
         boolean on = row.on(), live = row.enabled();
-        boolean hovered = live && Page.area(ModSide.START, y, ModSide.END - ModSide.START, OptionsPage.ROW, then(button -> row.flip()));
-        Columns.toggle(Columns.RIGHT, y, on, Surface.flip(row, on), hovered);
-        return Columns.RIGHT - Columns.SWITCH;
+        boolean hovered = live && Page.area(Room.start, y, Room.right - Room.start, OptionsPage.ROW, then(button -> row.flip()));
+        Columns.toggle(Columns.right(), y, on, Surface.flip(row, on), hovered);
+        return Columns.right() - Columns.SWITCH;
     }
 
     private static float choice(GameRow row, float y) {
         if (row.enabled()) {
-            OptionsPage.arrow(Icon.LEFT, 927, y, row, then(button -> row.step(-1)));
-            OptionsPage.arrow(Icon.RIGHT, 1191, y, row.name, then(button -> row.step(1)));
+            OptionsPage.arrow(Icon.LEFT, Columns.back(), y, row, then(button -> row.step(-1)));
+            OptionsPage.arrow(Icon.RIGHT, Columns.next(), y, row.name, then(button -> row.step(1)));
         }
         OptionsPage.chosen(row.value(), y);
-        return 927;
+        return Columns.back();
     }
 
     private static float slider(GameRow row, float y) {
         String value = row.value();
         // A track that is held stays where it is, or the handle would run away from the pointer.
-        float from = held == row ? heldFrom : Columns.slider(row, row.name, ModSide.START, value, Columns.RIGHT);
-        boolean hovered = Page.area(from - 10, y + 8, Columns.RIGHT - from + 20, OptionsPage.ROW - 16, then(button -> {
+        float from = held == row ? heldFrom : Columns.slider(row, row.name, Room.start, value, Columns.right());
+        boolean hovered = Page.area(from - 10, y + 8, Columns.right() - from + 20, OptionsPage.ROW - 16, then(button -> {
             if (button != 0) return;
             held = row;
             heldFrom = from;
         }));
-        Columns.track(from, Columns.RIGHT, y, row.share(), hovered || held == row);
+        Columns.track(from, Columns.right(), y, row.share(), hovered || held == row);
         return Columns.value(row, value, from, y, Surface.TEXT);
     }
 
@@ -365,27 +367,27 @@ final class SettingsPage {
             else waiting = row;
         }));
         if (Columns.overButton(y)) Page.tip(mine ? "Escape clears it" : "Right-click to clear");
-        return 1027;
+        return Columns.right() - Columns.BUTTON;
     }
 
     /** One of a long list, such as the languages. The one in use has a check. */
     private static float pick(GameRow row, float y) {
         boolean on = row.on();
-        boolean hovered = Page.area(ModSide.START, y, ModSide.END - ModSide.START, OptionsPage.ROW, then(button -> {
+        boolean hovered = Page.area(Room.start, y, Room.right - Room.start, OptionsPage.ROW, then(button -> {
             if (on) return;
             row.press();
             again();
         }));
-        if (hovered && !on) Page.rect(ModSide.START, y, ModSide.END - ModSide.START, OptionsPage.ROW, 0xFF3C3C41);
-        if (on) OptionsPage.glyph(Icon.CHECK, 1201, y + 17.5f, 22, true);
+        if (hovered && !on) Page.rect(Room.start, y, Room.right - Room.start, OptionsPage.ROW, 0xFF3C3C41);
+        if (on) OptionsPage.glyph(Icon.CHECK, Columns.right() - 24, y + 16, true);
         String value = Page.fit(row.value(), Type.ROW, 280);
-        float end = 1181 - Page.wide(value, Type.ROW);
+        float end = Columns.right() - 44 - Page.wide(value, Type.ROW);
         Page.line(value, end, y + OptionsPage.ROW / 2, Type.ROW, Surface.QUIET);
         return end;
     }
 
     private static float button(GameRow row, float y) {
-        if (!row.enabled()) return OptionsPage.RIGHT;
+        if (!row.enabled()) return Columns.right();
         boolean sure = asked == row && System.nanoTime() - askedAt < SURE_NANOS;
         Columns.button(sure ? "Sure?" : row.label, y, sure, row, then(button -> {
             if (row.asks && !sure) {
@@ -396,5 +398,5 @@ final class SettingsPage {
             asked = null;
             row.press();
         }));
-        return 1027;
+        return Columns.right() - Columns.BUTTON;
     }}

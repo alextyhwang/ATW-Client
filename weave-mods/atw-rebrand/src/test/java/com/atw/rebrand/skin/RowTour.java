@@ -18,7 +18,7 @@ public final class RowTour {
 
     private static void check(String where, String name, float left, Runnable drawing, Set<String> wrong) {
         List<Paint.Mark> marks = RowCheck.drawn(drawing);
-        String found = RowCheck.touching(marks, left, Columns.RIGHT);
+        String found = RowCheck.touching(marks, left, Columns.right());
         rows++;
         if (marks.stream().anyMatch(mark -> mark.words().endsWith("..."))) cut++;
         if (found != null) wrong.add((int) Paint.windowWidth() + "x" + (int) Paint.windowHeight() + " " + where + " / " + name + ": " + found);
@@ -35,7 +35,7 @@ public final class RowTour {
                 if (window[0] < Float.parseFloat(least)) continue;
                 rows = cut = 0;
                 Paint.pretended = window;
-                Paint.roomy(true);
+                Paint.measure();
                 each(wrong);
                 said.append((int) window[0]).append(':').append(rows).append('/').append(cut).append(' ');
             }
@@ -43,7 +43,7 @@ public final class RowTour {
             Page.mouseX = x;
             Paint.pretended = null;
             Paint.marks = null;
-            Paint.roomy(false);
+            Paint.measure();
         }
         return "rows/cut " + said + "LUNAR " + OWN + " WRONG " + wrong.size() + " " + wrong.stream().limit(25).toList();
     }
@@ -51,7 +51,7 @@ public final class RowTour {
     private static void lunar(String where, OptionsPage.Row row, Set<String> wrong) {
         // Lunar draws these itself.
         if (row.kind() == OptionsPage.Kind.OWN) { OWN.add(where + "/" + row.text()); return; }
-        float left = ModSide.START + 24 * row.depth();
+        float left = Room.start + 24 * row.depth();
         check(where, row.text(), left + (row.kind() == OptionsPage.Kind.FOLD ? 0 : Columns.LEFT), () -> OptionsPage.row(row, 300, true, null), wrong);
     }
 
@@ -59,9 +59,9 @@ public final class RowTour {
         Object window = ModsWindow.window(), page = Lunar.get(window, WINDOW_SETTINGS);
         for (String group : GameRows.groups()) for (GameRow row : SettingsPage.rows(SettingsPage.made(group, page), Search.of(""))) {
             if (row.lunar != null) lunar(group, row.lunar, wrong);
-            else check(group, row.name, ModSide.START + Columns.LEFT, () -> SettingsPage.row(row, 300), wrong);
+            else check(group, row.name, Room.start + Columns.LEFT, () -> SettingsPage.row(row, 300), wrong);
         }
-        for (AtwMod mod : AtwMod.all()) for (AtwMod.Setting row : mod.settings) check(mod.name, row.name, ModSide.START + Columns.LEFT, () -> AtwModPage.row(row, 300), wrong);
+        for (AtwMod mod : AtwMod.all()) for (AtwMod.Setting row : mod.settings) check(mod.name, row.name, Room.start + Columns.LEFT, () -> AtwModPage.row(row, 300), wrong);
         for (Object component : ModsWindow.list(Lunar.<List<Object>>get(Lunar.get(window, WINDOW_MODS), PAGE_CARDS))) {
             Object mod = Lunar.call(component, "getValue"), options = PAGES.computeIfAbsent(mod, ignored -> Lunar.create(Lunar.type(window, MOD_PAGE), window, mod));
             Lunar.bounds(options, 0, 0, 500, 300);
@@ -138,12 +138,12 @@ public final class RowTour {
     /** Whether Lunar passes on a click everywhere in the window, in real pixels: its bounds and those of the picture. */
     public static String bounds() {
         Object window = ModsWindow.window();
-        Paint.roomy(true);
+        Paint.measure();
         // Both begin at the same place, which gives Lunar's unit.
-        float unit = Paint.x(168) / Lunar.x(window), right = (Lunar.x(window) + Lunar.width(window)) * unit, bottom = (Lunar.y(window) + Lunar.height(window)) * unit;
-        String said = "clicks reach " + right + "," + bottom + " of " + Paint.x(1272) + "," + Paint.y(737);
-        boolean wrong = right < Paint.x(1272) - 2 || bottom < Paint.y(737) - 2;
-        Paint.roomy(false);
+        float unit = Paint.x(Room.left - 24) / Lunar.x(window), right = (Lunar.x(window) + Lunar.width(window)) * unit, bottom = (Lunar.y(window) + Lunar.height(window)) * unit;
+        String said = "clicks reach " + right + "," + bottom + " of " + Paint.x(Room.right + 24) + "," + Paint.y(Room.end + 24);
+        boolean wrong = right < Paint.x(Room.right + 24) - 2 || bottom < Paint.y(Room.end + 24) - 2;
+        Paint.measure();
         return said + (wrong ? " WRONG" : " fine");
     }
 

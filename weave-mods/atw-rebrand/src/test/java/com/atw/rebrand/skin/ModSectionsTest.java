@@ -68,7 +68,7 @@ class ModSectionsTest {
         List<String> mods = List.of("World a", "HUD a", "Performance a", "HUD b", "HUD c", "HUD d");
         sections.lay(mods, mod -> mod.split(" ")[0], false, 100, new Scroll());
         assertEquals(List.of("HUD", "World", "Performance"), sections.parts().stream().map(ModSections.Part::name).toList());
-        assertEquals(List.of(0f, 238f, 376f), sections.parts().stream().map(ModSections.Part::top).toList());
+        assertEquals(List.of(0f, 236f, 372f), sections.parts().stream().map(ModSections.Part::top).toList());
         assertEquals(List.of("HUD a", "HUD b", "HUD c", "HUD d"), sections.parts().get(0).cards());
         sections.lay(mods, mod -> mod.split(" ")[0], true, 100, new Scroll());
         assertFalse(sections.headed());

@@ -10,8 +10,10 @@ Alex decided these. They hold for the launcher and the game.
 - **One font for everything**: `res/fonts/Minecraft.ttf`. Its strokes are an eighth of its size, so a size is a multiple of 8 real pixels with every corner on a
   whole one, and at least 16. In between, strokes get uneven and it looks like another font. New text takes `Type.of` in the game, `LaunchShow::words` in the
   scenes of the launcher, and 16 or 24 in its windows (the 18 of some older rows there is no model).
+- **The game's pages come in a few fixed sizes**, not one for every window: a GUI pixel is 2, 3, 4, 5 or 6 real ones and everything is made of them. When in doubt the
+  smaller one. [How](GAME_MENUS.md#sizes). The launcher's own window has one size and follows the system's scale.
 - **One wordmark**: ATW CLIENT on one line in raised pixel letters with a deep edge and a dark outline, ATW in the accent, CLIENT in white. Between letters 4/3 of a letter
-  square, between words 14/3, at every size. It is scaled as a whole, by whole pixels for a square, and never pulled apart to fill a width.
+  square, between words 14/3, at every size. It is scaled as a whole, by whole GUI pixels for a square, and never pulled apart to fill a width.
 - **Raised buttons**: gradient face, soft inner glow, hard lower edge, no outline. Buttons that stand together have one size and lettering; the main one differs only in color.
 - **One accent** for the main action, the selected tab and what is switched on. Everything else is gray, also Quit, Disconnect and "off". Chat, team colors, the
   scoreboard, HUD mods and colors a player chose never take it.

@@ -85,11 +85,11 @@ final class ShaderTry {
         else measure();
         if (leaving && !Shaders.busy() && active(state).equals(before)) { Shaders.ENGINE.closeScreen(); return; }
 
-        float bottom = 405 + Paint.windowHeight() / 2 / Paint.s, width = 940, x = 720 - width / 2, y = bottom - 74 - 14;
+        float bottom = Room.bottom(), width = Math.min(940, 2 * (720 - Paint.design(0, true)) - 24), x = 720 - width / 2, y = bottom - 84;
         Page.area(x, y, width, 66, button -> { });
         Paint.begin();
         Paint.softShadow(Paint.x(x), Paint.y(y + 6), width * Paint.s, 66 * Paint.s, 24 * Paint.s, 0x80070612);
-        Paint.rect(Paint.x(x), Paint.y(y + 66), width * Paint.s, 5 * Paint.s, 0xF2151519);
+        Paint.rect(Paint.x(x), Paint.y(y + 66), width * Paint.s, 4 * Paint.s, 0xF2151519);
         Paint.rect(Paint.x(x), Paint.y(y), width * Paint.s, 66 * Paint.s, 0xF2252526);
         Paint.end();
         step(Icon.LEFT, x + 12, y, -1);
@@ -98,11 +98,11 @@ final class ShaderTry {
         Page.small("Keep", x + width - 12 - 110 - 10 - 110, y + 10, 110, true, "try.keep", button -> keep());
 
         float left = x + 68;
-        String name = row == null ? "" : Page.fit(row.name, 22, 300);
-        Page.text(name, left, y + 13, 22, Surface.LIT);
+        String name = row == null ? "" : Page.fit(row.name, Type.ROW, 300);
+        Page.text(name, left, y + 14, Type.ROW, Surface.LIT);
         String words = !loading.isEmpty() ? loading : busy || state != null && failed(state) ? state.status()
                 : now < 0 ? "Measuring..." : now + " FPS now, " + then + " before";
-        Page.text(Page.fit(words, 18, 500), left, y + 40, 18, asked && !busy && now >= 0 ? Surface.TEXT : Surface.QUIET);
+        Page.text(Page.fit(words, Type.NOTE, Math.min(500, width - 460)), left, y + 40, Type.NOTE, asked && !busy && now >= 0 ? Surface.TEXT : Surface.QUIET);
     }
 
     /** What we asked for is not what is on. */
@@ -129,7 +129,7 @@ final class ShaderTry {
     }
 
     private static void step(Icon icon, float x, float y, int by) {
-        boolean over = Page.area(x, y + 10, 40, 42, button -> turn(by));
-        Surface.iconButton(icon, Paint.x(x), Paint.y(y + 10), 40 * Paint.s, 42 * Paint.s, 16, by < 0 ? "try.left" : "try.right", over);
+        boolean over = Page.area(x, y + 12, 40, 40, button -> turn(by));
+        Surface.iconButton(icon, Paint.x(x), Paint.y(y + 12), 40 * Paint.s, 40 * Paint.s, by < 0 ? "try.left" : "try.right", over);
     }
 }

@@ -44,11 +44,11 @@ public final class Loading {
                 float s = Paint.s;
                 count(progress);
                 Backdrop.arriving(done);
-                Wordmark.draw("ATW CLIENT", Paint.x(720), Paint.y(307), 400 * s);
+                Wordmark.draw(Wordmark.NAME, Paint.x(720), Paint.y(Room.NAME), Room.MARK);
                 Show.loading(done, text);
                 track();
-                float bar = 570 * s * done;
-                if (bar >= 1) Surface.raised(Paint.x(435), Paint.y(474), Math.max(16 * s, bar), 15 * s, Surface.Size.SWITCH, Theme.accent(), 0, false, true);
+                float bar = Room.bar() * s * done;
+                if (bar >= 1) Surface.raised(Paint.x(720 - Room.bar() / 2), Paint.y(Room.TRACK + 6), Math.max(16 * s, bar), Room.BAR_HIGH * s, Surface.Size.SWITCH, Theme.accent(), 0, false, true);
                 footer();
             } finally { Paint.close(); }
             return true;
@@ -84,18 +84,18 @@ public final class Loading {
 
     static void track() {
         String percent = Math.round(done * 100) + "%";
-        float s = Paint.s, x = Paint.x(430), size = Type.loading(s), y = Math.round(Paint.y(449.5f)) - size * 0.75f, end = x + 580 * s - Type.width(percent, size);
-        Type.draw(text, size, x, y, 0xFFFFFFFF, 3 * s, Surface.DROP);
+        float s = Paint.s, x = Paint.x(720 - Room.track / 2), size = Type.of(Type.ROW), y = Paint.y(Room.WORDS), end = x + (Room.track - Page.width(percent, Type.ROW)) * s;
+        Type.draw(text, size, x, y, 0xFFFFFFFF, 2 * s, Surface.DROP);
         // Letters are never too small to read, so a tiny window may have no room for both.
-        if (end >= x + Type.width(text, size) + size) Type.draw(percent, size, end, y, 0xFFFFFFFF, 3 * s, Surface.DROP);
+        if (end >= x + Type.width(text, size) + size) Type.draw(percent, size, end, y, 0xFFFFFFFF, 2 * s, Surface.DROP);
         Paint.begin();
-        Paint.rect(x, Paint.y(471), 580 * s, 28 * s, 0x20FFFFFF);
-        Paint.rect(x, Paint.y(469), 580 * s, 28 * s, 0xFF121216);
+        Paint.rect(x, Paint.y(Room.TRACK + 2), Room.track * s, 28 * s, 0x20FFFFFF);
+        Paint.rect(x, Paint.y(Room.TRACK), Room.track * s, 28 * s, 0xFF121216);
         Paint.end();
     }
 
     /** Where the main menu then has its own, in the same letters. */
     static void footer() {
-        Paint.at(MainMenu.SIZE, () -> MainMenu.footer("Minecraft " + MainMenu.version(), MainMenu.corner(32), MainMenu.bottom(757), Type.of(Type.ROW), Surface.TEXT));
+        MainMenu.footer("Minecraft " + MainMenu.version(), MainMenu.corner(32), MainMenu.bottom(758), Type.of(Type.ROW), Surface.TEXT);
     }
 }

@@ -12,7 +12,7 @@ import java.util.Locale;
 /** Every mod as a card, whoever made it: ours, the player's own Fabric mods and Lunar's. Laid out as on 1.8.9. */
 final class ModsPage {
     /** Where the names of the parts end. */
-    private static final float RIGHT = 1187;
+    private static float right() { return Room.right - 60; }
     private static final float HEIGHT = ModCard.HEIGHT, STEP = ModCard.STEP;
     private static final Scroll SCROLL = new Scroll();
     private static final ModSections<Card> SECTIONS = new ModSections<>();
@@ -289,46 +289,46 @@ final class ModsPage {
         ShaderPictures.frame();
         if (OptionRows.shown()) { OptionRows.draw(); return; }
         collect();
-        Page.area(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.END - ModsWindow.TOP, button -> search.focus(false));
-        Page.rect(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.BAR, 0xFF1B1B1E);
-        ModsWindow.searchIcon(ModsWindow.LEFT + ModsWindow.INSET);
+        Page.area(Room.left, Room.top, Room.width, Room.end - Room.top, button -> search.focus(false));
+        Page.rect(Room.left, Room.top, Room.width, Room.BAR, 0xFF1B1B1E);
+        ModsWindow.searchIcon(Room.left + Room.INSET);
         List<String> names = NAMES;
-        float room = ModSections.room(names, RIGHT);
-        Page.area(201, ModsWindow.TOP, room + 46, ModsWindow.BAR, button -> search.focus(true));
-        if (search.text().isEmpty() && !search.focused()) Page.line(ModSections.HINT, ModsWindow.LEFT + ModsWindow.INSET + 34, ModsWindow.MIDDLE, Type.BAR, 0xFFACACB7);
-        else search.draw(ModsWindow.LEFT + ModsWindow.INSET + 34, Page.top(ModsWindow.MIDDLE, Type.BAR), room, Type.BAR, false);
-        if (com.atw.modern.menu.Menus.canArrange()) Page.icon(Icon.MOVE, 1196, ModsWindow.MIDDLE - 21, 42, 20, "Move what is on your screen", button -> { Sounds.play("click"); com.atw.modern.menu.Menus.arrange(); });
+        float room = ModSections.room(names, right());
+        Page.area(Room.left + 8, Room.top, room + 46, Room.BAR, button -> search.focus(true));
+        if (search.text().isEmpty() && !search.focused()) Page.line(ModSections.HINT, Room.left + Room.INSET + 34, Room.middle, Type.BAR, 0xFFACACB7);
+        else search.draw(Room.left + Room.INSET + 34, Page.top(Room.middle, Type.BAR), room, Type.BAR, false);
+        if (com.atw.modern.menu.Menus.canArrange()) Page.icon(Icon.MOVE, Room.right - 52, Room.middle - 22, 44, "Move what is on your screen", button -> { Sounds.play("click"); com.atw.modern.menu.Menus.arrange(); });
 
         String wanted = search.text().trim();
         List<Card> all = new ArrayList<>();
         for (List<Card> list : List.of(OWN, YOURS, LUNAR)) for (Card card : list) if (!SECTIONS.enabled() || card.on() && card.switchable()) all.add(card);
         List<Card> shown = wanted.isEmpty() ? all : Search.rows(wanted, typed -> all.stream().filter(card -> (card.hit = card.fit(typed)) != null).sorted(Comparator.comparingInt(card -> card.hit.rank())).toList());
         SECTIONS.lay(shown, card -> card.category, !wanted.isEmpty(), STEP, SCROLL);
-        SECTIONS.bar(names, RIGHT, SCROLL, search::clear, () -> Sounds.play("click"));
+        SECTIONS.bar(names, right(), SCROLL, search::clear, () -> Sounds.play("click"));
         // Room for a card that grows.
-        Page.clip(ModsWindow.LEFT - 5, ModsWindow.LIST - 5, ModsWindow.WIDTH + 10, ModsWindow.VIEW + 10);
+        Page.clip(Room.left - 4, Room.list - 4, Room.width + 8, Room.view + 8);
         for (ModSections.Part<Card> part : SECTIONS.parts()) {
-            float y = ModsWindow.LIST - SCROLL.at() + part.top();
+            float y = Room.list - SCROLL.at() + part.top();
             if (SECTIONS.headed()) {
-                if (y > 200 && y < ModsWindow.END) OptionRows.heading(part.name(), ModsWindow.LEFT, y);
+                if (y > Room.list - 30 && y < Room.end) OptionRows.heading(part.name(), Room.left, y);
                 y += ModSections.HEADING;
             }
             for (int n = 0; n < part.cards().size(); n++) {
-                float top = y + STEP * (n / ModCard.columns());
-                if (top <= ModsWindow.END && top + HEIGHT + 4 >= ModsWindow.LIST) card(part.cards().get(n), !wanted.isEmpty(), ModsWindow.LEFT + (ModCard.width() + ModCard.GAP) * (n % ModCard.columns()), top);
+                float top = y + STEP * (n / Room.columns());
+                if (top <= Room.end && top + HEIGHT + 4 >= Room.list) card(part.cards().get(n), !wanted.isEmpty(), Room.left + (Room.card() + Room.GAP) * (n % Room.columns()), top);
             }
         }
         Page.unclip();
-        SCROLL.bar(1256, ModsWindow.LIST, ModsWindow.VIEW);
+        SCROLL.bar( Room.list, Room.view);
         if (shown.isEmpty()) {
-            Page.text("No matching mods", 720 - Page.width("No matching mods", 24) / 2, 372, 24, Surface.TEXT);
-            Page.small("Clear filters", 654, 420, 132, false, "Clear filters", button -> { SECTIONS.reset(); search.clear(); });
-        } else if (LUNAR.isEmpty() && wanted.isEmpty()) Page.text("Loading the mods...", ModsWindow.LEFT + 2, ModsWindow.END - 22, 17, Surface.QUIET);
+            Page.text("No matching mods", 720 - Page.width("No matching mods", Type.ROW) / 2, 373, Type.ROW, Surface.TEXT);
+            Page.small("Clear filters", 654, 409, 132, false, "Clear filters", button -> { SECTIONS.reset(); search.clear(); });
+        } else if (LUNAR.isEmpty() && wanted.isEmpty()) Page.text("Loading the mods...", Room.left + 2, Room.end - 14, Type.NOTE, Surface.QUIET);
     }
 
     private static void card(Card card, boolean searched, float x, float y) {
-        boolean inside = Page.over(x, y, ModCard.width(), HEIGHT), on = card.on();
-        Page.area(x, y, ModCard.width(), HEIGHT, button -> {
+        boolean inside = Page.over(x, y, Room.card(), HEIGHT), on = card.on();
+        Page.area(x, y, Room.card(), HEIGHT, button -> {
             Sounds.play("click");
             if (card.switchable() && ModCard.overSwitch(x, y, HEIGHT, false)) card.turn(!on);
             else card.open();

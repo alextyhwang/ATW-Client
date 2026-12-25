@@ -53,7 +53,6 @@ public final class SettingsPage {
     /** Kinds of keys by the end of their name, in the order of the page. Mods' own come before the last. */
     private static final List<String> KEYS = List.of("movement", "gameplay", "inventory", "creative", "multiplayer", "spectator", "misc", "", "debug");
     /** Room for the words in the bar beside the search field. */
-    private static final float PARTS = 700;
 
     private static String group = SettingsSide.GENERAL;
     /** Minecraft's options, and the rows of the groups that stay as they are during a visit. */
@@ -107,9 +106,9 @@ public final class SettingsPage {
             int[] count = hits;
             shown = Search.rows(wanted, search -> found(groups, search, count));
         }
-        Page.rect(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.BAR, 0xFF1B1B1E);
+        Page.rect(Room.left, Room.top, Room.width, Room.BAR, 0xFF1B1B1E);
         OptionRows.draw();
-        OptionRows.searchField(ModsWindow.LEFT + ModsWindow.INSET, 270);
+        OptionRows.searchField(Room.left + Room.INSET, 270);
         SettingsSide.draw(groups, groups.indexOf(group), hits, index -> { Sounds.play("click"); choose(groups.get(index)); });
         if (hits == null) parts();
     }
@@ -117,12 +116,12 @@ public final class SettingsPage {
     /** The parts of a long group. A click goes there. */
     private static void parts() {
         List<Row> rows = shown, parts = new ArrayList<>();
-        float room = PARTS;
-        for (Row row : rows) if (row.part != null && (room -= Page.width(row.part, Type.BAR) + 40) > 0) parts.add(row);
+        float from = Room.left + Room.INSET + 34 + 270, room = Room.right - 8 - from;
+        for (Row row : rows) if (row.part != null && (room -= Page.width(row.part, Type.BAR) + 20) > 0) parts.add(row);
         if (parts.size() < 2) return;
         List<String> names = new ArrayList<>();
         for (Row part : parts) names.add(part.part);
-        Page.filters(names, OptionRows.part(rows, parts), 1240, chosen -> { Sounds.play("click"); OptionRows.go(rows, parts.get(chosen)); });
+        Page.filters(names, OptionRows.part(rows, parts), from, Room.right - 8, chosen -> { Sounds.play("click"); OptionRows.go(rows, parts.get(chosen)); });
     }
 
     /** Settings that fit, below the name of their group, the best first. One that is in two groups counts in the first. */

@@ -23,11 +23,12 @@ final class Sprites {
         DynamicTexture[] pair = textures(id);
         if (pair == null) pair = textures("missing");
         if (pair == null) return;
-        if (shadow) Paint.texture(pair[1].getGlTextureId(), Math.round(x), Math.round(y + 3 * Paint.s), Math.round(size), Math.round(size), 0, 0, 1, 1, SHADOW);
+        if (shadow) Paint.texture(pair[1].getGlTextureId(), Math.round(x), Math.round(y + Paint.cell()), Math.round(size), Math.round(size), 0, 0, 1, 1, SHADOW);
         Paint.texture(pair[0].getGlTextureId(), Math.round(x), Math.round(y), Math.round(size), Math.round(size), 0, 0, 1, 1, 0xFFFFFFFF);
     }
 
     private static DynamicTexture[] textures(String id) {
+        if (Paint.dry()) return null;
         if (SPRITES.containsKey(id)) return SPRITES.get(id);
         DynamicTexture[] pair = null;
         try (InputStream in = Sprites.class.getResourceAsStream("/atw-rebrand/icons/" + id + ".png")) {
@@ -46,10 +47,15 @@ final class Sprites {
 
     /** A face from a skin texture; the stock avatar until there is one. */
     static void face(Object skin, float x, float y, float size) {
-        if (skin == null) { draw("avatar", x, y, size, false); return; }
-        float line = size / 24, in = 2 * line, side = size - 4 * line;
+        if (skin == null) {
+            DynamicTexture[] pair = textures("avatar");
+            // The stock face without its frame, 18 of its 24 pixels.
+            if (pair != null) Paint.texture(pair[0].getGlTextureId(), Math.round(x), Math.round(y), size, size, 3 / 24f, 3 / 24f, 21 / 24f, 21 / 24f, 0xFFFFFFFF);
+            return;
+        }
+        float in = size / 18, side = size - 2 * in;
         Paint.begin();
-        Paint.rect(x + line, y + line, size - 2 * line, size - 2 * line, 0xFF15151F);
+        Paint.rect(x, y, size, size, 0xFF15151F);
         Paint.end();
         int id = Textures.game(skin);
         Paint.texture(id, x + in, y + in, side, side, 8 / 64f, 8 / 64f, 16 / 64f, 16 / 64f, 0xFFFFFFFF);

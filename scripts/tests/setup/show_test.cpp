@@ -84,7 +84,7 @@ struct Start {
     // How full the bar is, from its picture.
     double bar() {
         const QImage image = show->grab().toImage().convertToFormat(QImage::Format_RGB32);
-        const double s = image.width() / 1440., left = image.width() / 2. - 285 * s, wide = 570 * s;
+        const double s = LaunchShow::cell(image.width(), image.height(), 1) / 2., left = image.width() / 2 - 284 * s, wide = 568 * s;
         const int y = int(image.height() / 2. + (481 - 405) * s);
         int full = 0;
         while (full < int(wide) && qBlue(image.pixel(int(left) + full + 1, y)) > 120)
@@ -343,7 +343,7 @@ static void bar() {
 }
 
 static void pictures(const QString& out) {
-    for (const QSize size : {QSize(1440, 810), QSize(854, 480), QSize(504, 283)}) {
+    for (const QSize size : {QSize(1280, 720), QSize(1920, 1080), QSize(2560, 1440), QSize(3840, 2160), QSize(2400, 1560), QSize(854, 480), QSize(504, 283)}) {
         Start start(true, size);
         const QString name = QStringLiteral("%1/squares-%2").arg(out).arg(size.width());
         rest(400);

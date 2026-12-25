@@ -117,16 +117,16 @@ const char* const* letter(char c) {
 
 constexpr int kSquares = 61;    // of "ATW CLIENT"
 
-// The one spacing of the mark, as in Wordmark.java: it is only ever scaled as a whole.
-int markGap(int cell) { return qRound(cell * 4 / 3.f); }
-int markWord(int cell) { return qRound(cell * 14 / 3.f); }
-int markWidth(int cell) { return kSquares * cell + 7 * markGap(cell) + markWord(cell); }
-int markCell(float width) {
-    int cell = 1;
-    while (markWidth(cell + 1) <= width)
-        ++cell;
-    return cell;
-}
+// The one spacing of the mark, as in Wordmark.java, in GUI pixels for a square of this many: it is only ever scaled as a whole.
+int markGap(int square) { return qRound(square * 4 / 3.f); }
+int markWord(int square) { return qRound(square * 14 / 3.f); }
+int markWidth(int square) { return kSquares * square + 7 * markGap(square) + markWord(square); }
+int markDepth(int square) { return qRound(square * 2.25f); }
+int markLine(int square) { return std::max(1, qRound(square / 2.f)); }
+
+// How large the game's pages are, and where its loading screen has its parts, in design pixels: Room.java has the same numbers.
+constexpr int kLeast = 2, kMost = 6, kMark = 3, kLetters = 16;
+constexpr float kName = 307, kWords = 439, kTrack = 469, kTrackWide = 580, kBarHigh = 16;
 
 const QColor kOutline(0x15, 0x16, 0x1D), kWhiteEdge(0x6B, 0x73, 0x84), kPlain(0xE7, 0xED, 0xF9), kPlainEdge(0x32, 0x32, 0x3A);
 
@@ -149,7 +149,6 @@ float coverage(float at, float from, float to, float deviation) {
     return normal((at - from) / deviation) - normal((at - to) / deviation);
 }
 
-constexpr float kMenuSize = .9f;    // MainMenu.SIZE
 // When the launcher's picture has given way to the loading screen.
 constexpr double kLanded = 1450;       // all letters and the bar are at their places
 constexpr double kSceneStays = 520, kSceneGone = 1080;
@@ -455,7 +454,11 @@ LaunchShow::LaunchShow(const QRect& wanted, const Origin& start, const QString& 
     button = real(origin.button);
     icon = origin.button.isEmpty();
     calm = reducedMotion();
-    s = std::max(.35f, std::min(game.width() / 1440.f, game.height() / 810.f));
+#ifdef Q_OS_MACOS
+    s = cell(game.width(), game.height(), float(dpr)) / 2.f;
+#else
+    s = cell(game.width(), game.height(), 1) / 2.f;     // the game's window is told its size in pixels here
+#endif
     say(QStringLiteral("Starting Minecraft"));
     usual = clamp(number(seconds), 6, 60);
     // A version that was prepared after its download starts as fast the first time.
@@ -472,10 +475,10 @@ LaunchShow::LaunchShow(const QRect& wanted, const Origin& start, const QString& 
         route = FilmPlan::of(gameVersion);
 
     const QSize size = game.size();
-    const float titleWidth = 400 * s, scale = s;
+    const int unit = int(2 * s);
     const QString begin_ = route.valid() ? route.cover() : QString();
     AtwTheme::accent();
-    pending = std::async(std::launch::async, [gameVersion, begin_, size, titleWidth, scale]() { return paintArt(gameVersion, begin_, size, titleWidth, scale); });
+    pending = std::async(std::launch::async, [gameVersion, begin_, size, unit]() { return paintArt(gameVersion, begin_, size, unit); });
     plan();
 #ifdef Q_OS_WIN
     // Qt would add the program's own name to the title.
@@ -527,12 +530,27 @@ QVector<LaunchShow::Block> LaunchShow::lay(const char* text, float x, float y, f
 }
 
 // As Wordmark.java places it.
-QVector<LaunchShow::Block> LaunchShow::title(float centerX, float top, float width) {
-    const int cell = markCell(width);
-    return lay("ATW CLIENT", std::round(centerX - markWidth(cell) / 2.f), std::round(top), cell, markGap(cell), markWord(cell));
+QVector<LaunchShow::Block> LaunchShow::title(float centerX, float top, int square, int unit) {
+    return lay("ATW CLIENT", std::round(centerX - markWidth(square) * unit / 2.f), std::round(top), square * unit, markGap(square) * unit, markWord(square) * unit);
 }
 
-LaunchShow::Art LaunchShow::paintArt(const QString& gameVersion, const QString& start, QSize size, float titleWidth, float s) {
+int LaunchShow::markFor(float width) {
+    int square = 1;
+    while (markWidth(square + 1) <= width)
+        ++square;
+    return square;
+}
+
+// Real pixels for one GUI pixel, as Room.cell has it: few sizes, and on a screen with more pixels for a point two points where that leaves enough room.
+int LaunchShow::cell(int wide, int tall, float scale) {
+    const int calm = std::max(kLeast, std::min(kMost, std::min(wide / 780, tall / 440)));
+    for (int cell = std::min(kMost, qRound(kLeast * scale)); cell > calm; --cell)
+        if (wide >= cell * 540 && tall >= cell * 320)
+            return cell;
+    return calm;
+}
+
+LaunchShow::Art LaunchShow::paintArt(const QString& gameVersion, const QString& start, QSize size, int unit) {
     auto cover = [size](const QString& path) {
         QImage image = QImage(path).convertToFormat(QImage::Format_RGB32);
         if (image.isNull()) {
@@ -549,24 +567,24 @@ LaunchShow::Art LaunchShow::paintArt(const QString& gameVersion, const QString& 
     art.home = cover(Scenes::file(gameVersion, Scenes::Kind::Home));
     art.loading = cover(start.isEmpty() ? Scenes::file(gameVersion, Scenes::Kind::Loading) : start);
 
-    art.title = wordmark(titleWidth, s, art.margin);
+    art.title = wordmark(kMark, unit, unit / 2.f, art.margin);
     return art;
 }
 
 // As Wordmark.java bakes it.
-QImage LaunchShow::wordmark(float titleWidth, float s, int& margin) {
+QImage LaunchShow::wordmark(int square, int unit, float s, int& margin) {
     margin = int(std::ceil(30 * s));
-    const int cell = markCell(titleWidth), width = markWidth(cell);
-    const int depth = qRound(cell * 2.25f), line = std::max(1, qRound(cell / 2.f)), tall = kRows * cell;
-    const QVector<Block> blocks = title(margin + width / 2.f, margin, titleWidth);
+    const int cell = square * unit, width = markWidth(square) * unit;
+    const int depth = markDepth(square) * unit, line = markLine(square) * unit, tall = kRows * cell;
+    const QVector<Block> blocks = title(margin + width / 2.f, margin, square, unit);
     const QSize box(width + 2 * margin, tall + depth + 2 * margin);
     QImage shadow(box, QImage::Format_ARGB32_Premultiplied);
     shadow.fill(Qt::transparent);
-    auto square = [](const Block& b, int c) { return QRect(qRound(b.x), qRound(b.y), c, c); };
+    auto place = [](const Block& b, int c) { return QRect(qRound(b.x), qRound(b.y), c, c); };
     {
         QPainter painter(&shadow);
         for (const Block& b : blocks)
-            painter.fillRect(square(b, cell).adjusted(0, 0, 0, depth), QColor(0x0C, 0x0D, 0x18));
+            painter.fillRect(place(b, cell).adjusted(0, 0, 0, depth), QColor(0x0C, 0x0D, 0x18));
     }
     // Three box passes stand in for the game's Gaussian with a deviation of 9 design pixels.
     shadow = AtwTheme::blurred(shadow, std::max(1, qRound(9 * s)));
@@ -574,16 +592,16 @@ QImage LaunchShow::wordmark(float titleWidth, float s, int& margin) {
     picture.fill(Qt::transparent);
     QPainter painter(&picture);
     painter.setOpacity(.6);
-    painter.drawImage(0, qRound(5 * s), shadow);
+    painter.drawImage(0, qRound(4 * s), shadow);
     painter.setOpacity(1);
     for (const Block& b : blocks)
-        painter.fillRect(square(b, cell).adjusted(-line, -line, line, depth + line), kOutline);
+        painter.fillRect(place(b, cell).adjusted(-line, -line, line, depth + line), kOutline);
     for (const Block& b : blocks)
-        painter.fillRect(square(b, cell).adjusted(0, 0, 0, depth), ink(b.ink == 'a', 0).edge);
+        painter.fillRect(place(b, cell).adjusted(0, 0, 0, depth), ink(b.ink == 'a', 0).edge);
     for (const Block& b : blocks) {
-        const QRect face = square(b, cell);
+        const QRect face = place(b, cell);
         for (int y = 0; y < cell; ++y)
-            painter.fillRect(face.x(), face.y() + y, cell, 1, ink(b.ink == 'a', (b.row * cell + y) / double(tall - 1)).face);
+            painter.fillRect(face.x(), face.y() + y, cell, 1, ink(b.ink == 'a', (b.row * cell + y) / unit * unit / double(tall - unit)).face);
         if (b.top)
             painter.fillRect(face.x(), face.y(), cell, line, ink(b.ink == 'a', 0).lit);
     }
@@ -594,8 +612,8 @@ QImage LaunchShow::wordmark(float titleWidth, float s, int& margin) {
 // Which square of the start becomes which square of the title. Letters both share keep
 // theirs; the rest is built from the squares left over.
 void LaunchShow::plan() {
-    const float middle = game.x() + game.width() / 2.f, up = game.y() + game.height() / 2.f;
-    target = title(middle, up + (307 - 405) * s, 400 * s);
+    const float middle = this->middle(), up = center();
+    target = title(middle, up + (kName - 405) * s, kMark, int(2 * s));
     const float k = icon ? from.width() / 48 : button.width() / 322;
     source = icon ? lay("ATW", from.x() + 5.5f * k, from.y() + 14.8f * k, 1.384f * k, 1.98f * k, 0)
                   : lay("LAUNCH", button.x() + 52.2f * k, button.y() + 16.2f * k, 4.48f * k, 6.37f * k, 0);
@@ -885,7 +903,7 @@ void LaunchShow::step() {
     for (const Tile& tile : tiles)
         if (!flies() && !tile.done && progress > tile.start)
             dirty += tile.rect.translated(game.topLeft());
-    const float left = game.x() + game.width() / 2.f - 292 * s, up = game.y() + game.height() / 2.f + (412 - 405) * s;
+    const float left = middle() - 292 * s, up = center() + (412 - 405) * s;
     dirty += QRectF(left, up, 584 * s, 96 * s).toAlignedRect();
     shownProgress = progress;
     QRegion logical;
@@ -940,7 +958,7 @@ void LaunchShow::lay(bool all) {
     const bool landing = now < kLanded;
     if (!landing && !lettersHome)
         all = lettersHome = true;
-    const float middle = game.x() + game.width() / 2.f, up = game.y() + game.height() / 2.f - 405 * s;
+    const float middle = this->middle(), up = center() - 405 * s;
     const QRectF corner(game.x() + 20 * s, game.y() + game.height() - 70 * s, 360 * s, 44 * s);
     // The version in the corner and the line about Space share a picture.
     const double offer = offerSeen();
@@ -966,7 +984,7 @@ void LaunchShow::lay(bool all) {
     layer(0, QRectF(middle - 296 * s, up + 412 * s, 592 * s, 92 * s), [&](QPainter& painter) { paintLoading(painter, t); paintBar(painter, t); });
     if (!all)
         return;
-    layer(1, QRectF(middle - 250 * s, up + 270 * s, 500 * s, 150 * s), [&](QPainter& painter) { paintTitle(painter, 1); });
+    layer(1, QRectF(middle - 262 * s, up + 270 * s, 524 * s, 160 * s), [&](QPainter& painter) { paintTitle(painter, 1); });
 }
 
 void LaunchShow::layer(int layer, const QRectF& where, const std::function<void(QPainter&)>& paint) {
@@ -1045,9 +1063,9 @@ double LaunchShow::offerSeen() const {
 }
 
 QRectF LaunchShow::offerArea() const {
-    const float middle = game.x() + game.width() / 2.f, up = game.y() + game.height() / 2.f - 405 * s;
+    const float middle = this->middle(), up = center() - 405 * s;
     const float wide = std::max(290 * s, (wordsWidth(QString::fromLatin1(kWillJoin) + QLatin1String(kCancel), typeSize()) + typeSize()) / 2.f + 8);
-    return QRectF(middle - wide, up + 522 * s, 2 * wide, 40 * s);
+    return QRectF(middle - wide, up + 523 * s, 2 * wide, 40 * s);
 }
 
 void LaunchShow::paintOffer(QPainter& painter) {
@@ -1057,11 +1075,11 @@ void LaunchShow::paintOffer(QPainter& painter) {
     // It may be on from the last start, so it always says both: that it is, and how to change that.
     const QString first = QLatin1String(joins ? kWillJoin : kOffer), second = QLatin1String(joins ? kCancel : "");
     const int size = typeSize(), lead = wordsWidth(first, size) + (joins ? size : 0);
-    const float left = game.x() + (game.width() - lead - wordsWidth(second, size)) / 2.f, top = float(offerArea().y()) + 9 * s;
+    const float left = game.x() + (game.width() - lead - wordsWidth(second, size)) / 2.f, top = float(offerArea().y()) + 10 * s;
     const QColor plain(0xE8, 0xE9, 0xEE);
-    words(painter, first, size, left, top, 3 * s, joins ? AtwTheme::mix(QColor(AtwTheme::accent().top), Qt::white, .4) : plain, float(seen));
+    words(painter, first, size, left, top, 2 * s, joins ? AtwTheme::mix(QColor(AtwTheme::accent().top), Qt::white, .4) : plain, float(seen));
     if (joins)
-        words(painter, second, size, left + lead, top, 3 * s, plain, float(seen));
+        words(painter, second, size, left + lead, top, 2 * s, plain, float(seen));
 }
 
 // Back to this window's own picture, the same one after a flight that arrived.
@@ -1395,33 +1413,32 @@ void LaunchShow::paintWorld(QPainter& painter, double t, const QRegion& dirty) {
 
 // The same track, words and footer as Loading.java.
 void LaunchShow::paintLoading(QPainter& painter, double t) {
-    const float middle = game.x() + game.width() / 2.f, up = game.y() + game.height() / 2.f - 405 * s, left = middle - 290 * s;
+    const float middle = this->middle(), up = center() - 405 * s, left = middle - trackWide() / 2 * s;
     auto fill = [&](float x, float y, float w, float h, const QColor& color) { painter.fillRect(snapped(QRectF(x, y, w, h)), color); };
     const float track = float(out(t, icon ? 1000 : 760, 240));
     if (track > 0) {
         painter.setOpacity(track);
-        fill(left, up + 471 * s, 580 * s, 28 * s, QColor(255, 255, 255, 0x20));
-        fill(left, up + 469 * s, 580 * s, 28 * s, QColor(0x12, 0x12, 0x16));
+        fill(left, up + (kTrack + 2) * s, trackWide() * s, 28 * s, QColor(255, 255, 255, 0x20));
+        fill(left, up + kTrack * s, trackWide() * s, 28 * s, QColor(0x12, 0x12, 0x16));
         painter.setOpacity(1);
         const int size = typeSize();
         const QString percent = QString::number(qRound(progress * 100)) + QLatin1Char('%');
-        const float top = std::round(up + 449.5f * s) - size * .75f, end = left + 580 * s - wordsWidth(percent, size);
-        words(painter, message, size, left, top, 3 * s, Qt::white, track);
+        const float top = up + kWords * s, end = left + trackWide() * s - std::ceil(wordsWidth(percent, size) / (2 * s) - .01f) * 2 * s;
+        words(painter, message, size, left, top, 2 * s, Qt::white, track);
         if (end >= left + wordsWidth(message, size) + size)
-            words(painter, percent, size, end, top, 3 * s, Qt::white, track);
+            words(painter, percent, size, end, top, 2 * s, Qt::white, track);
     }
     paintFooter(painter, t);
 }
 
 void LaunchShow::paintFooter(QPainter& painter, double t) {
-    const float k = kMenuSize * s;
-    words(painter, QStringLiteral("Minecraft ") + gameVersion, typeSize(), game.x() + 32 * k, game.y() + game.height() - 53 * k, 3 * k, QColor(0xE8, 0xE9, 0xEE), float(out(t, 800, 260)));
+    words(painter, QStringLiteral("Minecraft ") + gameVersion, typeSize(), game.x() + 32 * s, game.y() + game.height() - 52 * s, 2 * s, QColor(0xE8, 0xE9, 0xEE), float(out(t, 800, 260)));
 }
 
 // One blue object throughout: the button (or icon), then the bar.
 void LaunchShow::paintBlocks(QPainter& painter, double t) {
-    const float middle = game.x() + game.width() / 2.f, up = game.y() + game.height() / 2.f - 405 * s;
-    const QRectF bar(middle - 285 * s, up + 474 * s, std::max(16. * s, 570. * s * progress), 15 * s);
+    const float middle = this->middle(), up = center() - 405 * s;
+    const QRectF bar(middle - barWide() / 2 * s, up + (kTrack + 6) * s, std::max(16. * s, double(barWide()) * s * progress), kBarHigh * s);
     const float k = icon ? float(from.width() / 48) : float(button.width() / 322);
     const double grown = inOut(t, icon ? 760 : 330, calm ? 1 : icon ? 460 : 620);
     QRectF face = icon ? QRectF(from.x(), from.y(), 48 * k, 45 * k) : QRectF(button.x(), button.y(), button.width(), button.height() - 6 * k);
@@ -1435,7 +1452,7 @@ void LaunchShow::paintBlocks(QPainter& painter, double t) {
     if (!icon && grown <= 0)
         AtwTheme::paintSurface(painter, face, AtwTheme::launchSurface(), edge);
     else
-        raised(painter, mixed(face, bar, grown), float(mixed(edge, 3 * s, grown)), float(mixed(7 * k, 5 * s, grown)),
+        raised(painter, mixed(face, bar, grown), float(mixed(edge, 2 * s, grown)), float(mixed(7 * k, 5 * s, grown)),
                float(mixed(4 * k, 2 * s, grown)), float(mixed(.30, .26, grown)), 1);
     // The version named along the bottom of the button goes first, before the button changes its shape.
     if (!icon && t < 240 && !origin.strip.isNull()) {
@@ -1469,16 +1486,16 @@ void LaunchShow::paintBlocks(QPainter& painter, double t) {
 }
 
 void LaunchShow::paintTitle(QPainter& painter, double opacity) {
-    const float middle = game.x() + game.width() / 2.f, up = game.y() + game.height() / 2.f - 405 * s;
+    const float middle = this->middle(), up = center() - 405 * s;
     painter.setOpacity(opacity);
-    painter.drawImage(QPointF(std::round(middle - markWidth(markCell(400 * s)) / 2.f) - art.margin, std::round(up + 307 * s) - art.margin), art.title);
+    painter.drawImage(QPointF(std::round(middle - markWidth(kMark) * s) - art.margin, std::round(up + kName * s) - art.margin), art.title);
     painter.setOpacity(1);
 }
 
 // What the button has become once the letters have left it.
 void LaunchShow::paintBar(QPainter& painter, double) {
-    const float middle = game.x() + game.width() / 2.f, up = game.y() + game.height() / 2.f - 405 * s;
-    raised(painter, QRectF(middle - 285 * s, up + 474 * s, std::max(16. * s, 570. * s * progress), 15 * s), 3 * s, 5 * s, 2 * s, .26f, 1);
+    const float middle = this->middle(), up = center() - 405 * s;
+    raised(painter, QRectF(middle - barWide() / 2 * s, up + (kTrack + 6) * s, std::max(16. * s, double(barWide()) * s * progress), kBarHigh * s), 2 * s, 5 * s, 2 * s, .26f, 1);
 }
 
 // Every square of the title somewhere between the start artwork (0) and its place (1).
@@ -1487,7 +1504,7 @@ void LaunchShow::paintFlying(QPainter& painter, const QRectF& base, const QRectF
     struct Flying { QRectF square; float depth, line; QColor face, edge, lit; float shine; };
     QVector<Flying> flying;
     flying.reserve(target.size());
-    const int cell = int(target.first().c), depth = qRound(cell * 2.25f), line = std::max(1, qRound(cell / 2.f));
+    const int cell = int(target.first().c), unit = cell / kMark, depth = markDepth(kMark) * unit, line = markLine(kMark) * unit;
     for (int i = 0; i < target.size(); ++i) {
         const Block& to = target[i];
         const Block& a = source[moves[i].from];
@@ -1515,20 +1532,20 @@ void LaunchShow::paintFlying(QPainter& painter, const QRectF& base, const QRectF
     }
 }
 
-// The game's letters (Type.java): only sizes whose stems are whole pixels, every corner and every letter on one. Its sizes for the main menu's
-// small words, which are the loading screen's too.
-int LaunchShow::typeSize() const {
-    const float wanted = 20 * s * kMenuSize;
-    return std::max(16, 8 * int(wanted * 1.1f / 8));
-}
+// The game's letters (Type.java): a cell of the font is one GUI pixel, and every corner is on a whole pixel.
+int LaunchShow::typeSize() const { return qRound(kLetters * s); }
 
-static int advance(QChar letter, int size) { return qRound(size * QFontMetricsF(AtwTheme::font(1024)).horizontalAdvance(letter) / 1024); }
+float LaunchShow::trackWide() const { return 4 * std::floor(std::min(kTrackWide, float(game.width()) / s - 40) / 4); }
+
+// In half cells, so that words take the same share of the picture at every size.
+static int advance(QChar letter) { return qRound(kLetters * QFontMetricsF(AtwTheme::font(1024)).horizontalAdvance(letter) / 1024); }
 
 static QPainterPath lettered(const QString& text, int size) {
     QPainterPath path;
     path.setFillRule(Qt::WindingFill);
-    int left = 0;
+    int before = 0;
     for (const QChar letter : text) {
+        const int left = qRound(before * size / double(kLetters));
         QPainterPath one;
         one.addText(0, 0, AtwTheme::font(1024), letter);
         for (QPolygonF shape : one.toSubpathPolygons()) {
@@ -1536,7 +1553,7 @@ static QPainterPath lettered(const QString& text, int size) {
                 at = {left + std::floor(at.x() * size / 1024 + .501), std::floor(at.y() * size / 1024 + .501)};
             path.addPolygon(shape);
         }
-        left += advance(letter, size);
+        before += advance(letter);
     }
     return path;
 }
@@ -1544,8 +1561,8 @@ static QPainterPath lettered(const QString& text, int size) {
 int LaunchShow::wordsWidth(const QString& text, int size) const {
     int width = 0;
     for (const QChar letter : text)
-        width += advance(letter, size);
-    return width;
+        width += advance(letter);
+    return int(std::ceil(width * size / double(kLetters)));
 }
 
 void LaunchShow::words(QPainter& painter, const QString& text, int size, float x, float y, float drop, const QColor& color, float opacity) const {

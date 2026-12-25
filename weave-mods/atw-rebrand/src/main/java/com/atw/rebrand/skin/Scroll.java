@@ -56,11 +56,11 @@ final class Scroll {
 
     private float clamp(float value) { return Math.max(0, Math.min(limit, value)); }
 
-    /** Sits in the panel's margin, so the list keeps the design's width. */
-    void bar(float x, float y, float height) {
+    /** Sits in the panel's margin, so the list keeps its width. */
+    void bar(float y, float height) {
         if (limit <= 0) { grip = Float.NaN; return; }
-        float thumb = Math.max(36, height * height / (height + limit)), travel = height - thumb, top = y + travel * at / limit;
-        float pointer = (Page.mouseY - Paint.y(0)) / Paint.s;
+        float x = Room.right + 8, thumb = Math.max(36, height * height / (height + limit)), travel = height - thumb, top = y + travel * at / limit;
+        float pointer = Paint.design(Page.mouseY, false);
         boolean hovered = Page.area(x - 5, y, 16, height, button -> {
             grip = pointer >= top && pointer < top + thumb ? pointer - top : thumb / 2;
         });

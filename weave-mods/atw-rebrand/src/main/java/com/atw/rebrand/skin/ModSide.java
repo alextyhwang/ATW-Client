@@ -7,14 +7,15 @@ import java.util.List;
  * is explained there instead, with a picture of its own where there is one. The settings are on the right.
  */
 final class ModSide {
-    /** As wide as a card of the list, so both pages have the same columns. START is where the settings begin. */
-    static final float WIDTH = ModCard.WIDTH, START = ModsWindow.LEFT + WIDTH + 15, END = ModsWindow.LEFT + ModsWindow.WIDTH, MIDDLE = (START + END) / 2;
-    private static final float HIGH = 191, PAD = ModsWindow.INSET, ROOM = WIDTH - 2 * PAD, BETWEEN = 12, TEXT = ModsWindow.VIEW - HIGH - 2 * PAD;
+    private static final float PAD = Room.INSET, BETWEEN = 12, STEP = Page.LINE;
     private static String name = "", text = "";
 
     private ModSide() {}
 
-    private static float step() { return Page.leading(Type.NOTE, 22); }
+    /** The picture is 16 by 9. A low window has room for the words only. */
+    static float high() { return Room.view < 380 ? 0 : 2 * Math.round(Room.side * 9 / 32); }
+
+    private static float room() { return Room.side - 2 * PAD; }
 
     static void reset() { name = text = ""; }
 
@@ -28,48 +29,48 @@ final class ModSide {
     /** Called after the settings, which say what the pointer is on. */
     static void draw(String icon, ModAbout about) {
         // Between two rows the last one stays, so that the words do not flicker.
-        if (!Page.over(START, ModsWindow.LIST, END - START, ModsWindow.VIEW)) reset();
-        float left = ModsWindow.LEFT, top = ModsWindow.LIST, s = Paint.s;
-        Page.rect(left, top, WIDTH, ModsWindow.VIEW, 0xFF2B2B2E);
+        if (!Page.over(Room.start, Room.list, Room.right - Room.start, Room.view)) reset();
+        float left = Room.left, top = Room.list, s = Paint.s;
+        Page.rect(left, top, Room.side, Room.view, 0xFF2B2B2E);
         String picture = "mods/" + about.picture(name);
-        int across = Math.round(WIDTH * s), down = Math.round(HIGH * s), texture = ShaderPictures.texture(picture, across, down);
+        int across = Math.round(Room.side * s), down = Math.round(high() * s), texture = ShaderPictures.texture(picture, across, down);
         if (texture != 0) Paint.texture(texture, Math.round(Paint.x(left)), Math.round(Paint.y(top)), across, down, 0, 0, 1, 1, 0xFFFFFFFF);
         else {
             Paint.begin();
-            Paint.gradient(Paint.x(left), Paint.y(top), WIDTH * s, HIGH * s, 0xFF3A3A40, 0xFF242428);
+            Paint.gradient(Paint.x(left), Paint.y(top), Room.side * s, high() * s, 0xFF3A3A40, 0xFF242428);
             Paint.end();
             // Empty for a moment while the picture is read.
-            if (!ShaderPictures.has(picture)) Sprites.draw(Sprites.has(icon) ? icon : "missing", Paint.x(left + (WIDTH - 96) / 2), Paint.y(top + (HIGH - 96) / 2), 96 * s, true);
+            if (!ShaderPictures.has(picture)) Sprites.draw(Sprites.has(icon) ? icon : "missing", Paint.x(left + (Room.side - 96) / 2), Paint.y(top + (high() - 96) / 2), 96 * s, true);
         }
-        float at = top + HIGH + PAD, end = top + ModsWindow.VIEW - PAD + 6;
+        float at = top + high() + PAD, end = top + Room.view - PAD + 8;
         if (!name.isEmpty()) {
-            Page.text(Page.fit(name, 20, ROOM), left + PAD, at, 20, Surface.LIT);
-            lines(ModAbout.wrap(text, 17, ROOM), left + PAD, at + 30, end, Surface.TEXT);
+            Page.text(Page.fit(name, Type.ROW, room()), left + PAD, at, Type.ROW, Surface.LIT);
+            lines(ModAbout.wrap(text, Type.NOTE, room()), left + PAD, at + 24, end, Surface.TEXT);
             return;
         }
         for (ModAbout.Part part : about.parts) {
             // A part that does not fit in a small window is left out rather than cut.
             if (at + height(part) > end) break;
-            if (!part.head().isEmpty()) { Page.text(part.head(), left + PAD, at, 17, Surface.QUIET); at += step(); }
-            at = lines(ModAbout.wrap(part.text(), 17, ROOM), left + PAD, at, end, Surface.TEXT) + BETWEEN;
+            if (!part.head().isEmpty()) { Page.text(part.head(), left + PAD, at, Type.NOTE, Surface.QUIET); at += STEP; }
+            at = lines(ModAbout.wrap(part.text(), Type.NOTE, room()), left + PAD, at, end, Surface.TEXT) + BETWEEN;
         }
     }
 
     private static float lines(List<String> lines, float x, float y, float end, int color) {
         for (String line : lines) {
-            if (y + 17 > end) break;
-            Page.text(line, x, y, 17, color);
-            y += step();
+            if (y + 14 > end) break;
+            Page.text(line, x, y, Type.NOTE, color);
+            y += STEP;
         }
         return y;
     }
 
-    private static float height(ModAbout.Part part) { return step() * (ModAbout.wrap(part.text(), 17, ROOM).size() + (part.head().isEmpty() ? 0 : 1)) - 5; }
+    private static float height(ModAbout.Part part) { return STEP * (ModAbout.wrap(part.text(), Type.NOTE, room()).size() + (part.head().isEmpty() ? 0 : 1)) - 10; }
 
     /** Whether everything about a mod has room below the picture. */
     static boolean fits(ModAbout about) {
         float height = -BETWEEN;
-        for (ModAbout.Part part : about.parts) height += height(part) + 5 + BETWEEN;
-        return height <= TEXT + 6;
+        for (ModAbout.Part part : about.parts) height += height(part) + 10 + BETWEEN;
+        return height <= Room.view - high() - 2 * PAD + 8;
     }
 }

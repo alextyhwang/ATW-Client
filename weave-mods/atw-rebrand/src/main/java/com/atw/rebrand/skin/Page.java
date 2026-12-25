@@ -86,35 +86,36 @@ final class Page {
         Paint.end();
     }
 
-    static float width(String text, float size) { return Type.width(text, Type.of(size)) / Paint.s; }
+    /** Up to a whole GUI pixel, for whatever is laid out around the words. {@link #wide} has the exact number. */
+    static float width(String text, float size) { return 2 * (float) Math.ceil(Type.share(text, size) / 2); }
 
-    /** Game text falls back to the game's font when the pixel face lacks a character. */
+    /** y is the top of the capitals. Game text falls back to the game's font when the pixel face lacks a character. */
     static void text(String text, float x, float y, float size, int argb) {
         if (text.isEmpty()) return;
         float pixels = Type.of(size);
-        // Letters of a snapped size stay centered on the line the design gives them.
-        float top = Paint.y(y) + (size * Paint.s - pixels) * 0.375f;
-        if (Type.canDraw(text)) Type.draw(text, pixels, Paint.x(x), top, argb, 3 * Paint.s, Surface.DROP);
+        float top = Paint.y(y);
+        if (Type.canDraw(text)) Type.draw(text, pixels, Paint.x(x), top, argb, Paint.cell(), Surface.DROP);
         else foreign(text, Paint.x(x), top, pixels, argb);
     }
 
     /** The y at which capitals of this size have their middle on the given line, where the icons and switches beside them have theirs. */
-    static float top(float middle, float size) { return middle - size * 0.375f; }
+    static float top(float middle, float size) { return middle - Type.step(size) * 0.375f; }
 
     /** Text in a row with icons or controls: placed by the middle of its capitals. */
     static void line(String text, float x, float middle, float size, int argb) { text(text, x, top(middle, size), size, argb); }
 
     /** The caret or the highlight of text at y: as far above its capitals as below them, for letters such as g. x and width are real pixels. */
     static void mark(float x, float width, float y, float size, float beyond, int color) {
-        float pixels = Type.of(size), capitals = Math.round(pixels * 0.75f), top = Math.round(Paint.y(y) + (size * Paint.s - pixels) * 0.375f), more = Math.round(beyond * Paint.s);
+        float capitals = Math.round(Type.of(size) * 0.75f), top = Math.round(Paint.y(y)), more = Math.round(beyond * Paint.s);
         Paint.begin();
         Paint.rect(x, top - more, width, capitals + 2 * more, color);
         Paint.end();
     }
 
     private static void foreign(String text, float x, float y, float size, int argb) {
-        float scale = size * 0.75f / 7;
-        Paint.mark("text", text, x, y, net.minecraft.client.Minecraft.getMinecraft().fontRendererObj.getStringWidth(text) * scale, size * 0.75f);
+        // One of its pixels is one of ours.
+        float scale = size / Type.GRID;
+        Paint.mark("text", text, x, y, net.minecraft.client.Minecraft.getMinecraft().fontRendererObj.getStringWidth(text) * scale, 7 * scale);
         if (Paint.dry()) return;
         net.minecraft.client.renderer.GlStateManager.pushMatrix();
         net.minecraft.client.renderer.GlStateManager.translate(x, y, 0);
@@ -126,8 +127,8 @@ final class Page {
     /** Like {@link #width}, also for text the pixel face cannot draw. */
     static float wide(String text, float size) {
         if (text.isEmpty()) return 0;
-        return Type.canDraw(text) ? width(text, size)
-                : net.minecraft.client.Minecraft.getMinecraft().fontRendererObj.getStringWidth(text) * Type.of(size) * 0.75f / 7 / Paint.s;
+        return Type.canDraw(text) ? Type.share(text, size)
+                : net.minecraft.client.Minecraft.getMinecraft().fontRendererObj.getStringWidth(text) * Type.of(size) / Type.GRID / Paint.s;
     }
 
     /** As much of a text as fits, with dots after it. */
@@ -146,8 +147,8 @@ final class Page {
         return CUT.computeIfAbsent(Paint.s + "|" + size + "|" + room + "|" + text, key -> cut(text, size, room));
     }
 
-    /** From one line of text to the next. Letters that had to be larger than the design's need more than it has. */
-    static float leading(float size, float design) { return Math.max(design, Type.of(size) * 1.22f / Paint.s); }
+    /** From one line of text to the next. */
+    static final float LINE = 2 * Type.LINE;
 
     static List<String> wrap(String text, float size, float room) {
         List<String> lines = new ArrayList<>();
@@ -167,64 +168,63 @@ final class Page {
 
     /** A raised button; height is the face, without the edge below it. */
     static void button(String label, float x, float y, float width, float height, Surface.Size size, float type, boolean accent, Object key, Action action) {
-        lettered(label, x, y, width, height, size, Type.of(type), accent, key, action);
-    }
-
-    /** The same with letters of that many real pixels, for buttons that share one size. */
-    static void lettered(String label, float x, float y, float width, float height, Surface.Size size, float letters, boolean accent, Object key, Action action) {
         boolean hovered = area(x, y, width, height, action), pressed = Surface.pressed(hovered);
         float s = Paint.s, over = Surface.hover(key, hovered);
         float move = Surface.raised(Paint.x(x), Paint.y(y), width * s, height * s, size, accent ? Theme.accent() : null, over, pressed, true);
-        if (label != null) Surface.labelAt(label, Paint.x(x), Paint.y(y) + move, width * s, height * s, letters, Type.LEAST, Surface.light(over, pressed), true);
+        if (label != null) Surface.labelAt(label, Paint.x(x), Paint.y(y) + move, width * s, height * s, Type.of(type), Type.LEAST, Surface.light(over, pressed), true);
     }
+
+    static final float SMALL = 44;
 
     static void small(String label, float x, float y, float width, boolean accent, Object key, Action action) {
-        button(label, x, y, width, 43, Surface.Size.SMALL, 19, accent, key, action);
+        button(label, x, y, width, SMALL, Surface.Size.SMALL, Type.NOTE, accent, key, action);
     }
 
-    /** A recessed track with one raised part that slides to the chosen side. key is one object per switch. */
+    /** A recessed track with one raised part that slides to the chosen side. The parts are as wide as width has room for in whole GUI pixels; key is one object per switch. */
     static void segments(String[] names, int selected, float x, float y, float width, float height, float type, boolean enabled, Object key, Action choose) {
-        float s = Paint.s, part = (width - 8) / names.length, at = Surface.slide(key, selected), size = Type.together(type, (part - 8) * s, names);
+        float s = Paint.s, part = 2 * (float) Math.floor((width - 8) / names.length / 2), at = Surface.slide(key, selected), size = Type.of(type);
+        width = 8 + part * names.length;
         Paint.begin();
-        Paint.rect(Paint.x(x), Paint.y(y) + s, width * s, height * s, 0x18FFFFFF);
+        Paint.rect(Paint.x(x), Paint.y(y) + 2 * s, width * s, height * s, 0x18FFFFFF);
         Paint.rect(Paint.x(x), Paint.y(y), width * s, height * s, 0xFF17171A);
         Paint.end();
-        Surface.raised(Paint.x(x + 4 + part * at), Paint.y(y + 4), part * s, (height - 11) * s, Surface.Size.SWITCH, enabled ? Theme.accent() : null, 0, false, enabled);
+        Surface.raised(Paint.loose(x + 4 + part * at), Paint.y(y + 4), part * s, (height - 12) * s, Surface.Size.SWITCH, enabled ? Theme.accent() : null, 0, false, enabled);
         for (int i = 0; i < names.length; i++) {
             int index = i;
             boolean over = area(x + 4 + part * i, y, part, height, button -> { if (enabled && index != selected) choose.run(index); }), chosen = i == selected;
             float wide = Type.width(names[i], size);
             int color = !enabled ? Surface.OFF : chosen ? Surface.ON_ACCENT : over ? Surface.LIT : Surface.QUIET;
-            Type.draw(names[i], size, Paint.x(x + 4 + part * (i + 0.5f)) - wide / 2, Paint.y(y + 4 + (height - 11) / 2) - size * 0.375f - s, color, 3 * s, Surface.TEXT_SHADOW);
+            Type.draw(names[i], size, Paint.x(x + 4 + part * i) + Paint.whole((part * s - wide) / 2), Paint.y(y + 4 + (height - 12) / 2) - size * 0.375f, color, Paint.cell(), Surface.TEXT_SHADOW);
         }
     }
 
     /** A bare icon in a square click area, for actions the design leaves room for. */
-    static void icon(Icon icon, float x, float y, float side, float size, String tooltip, Action action) {
+    static void icon(Icon icon, float x, float y, float side, String tooltip, Action action) {
         boolean hovered = area(x, y, side, side, action);
         if (hovered) tip(tooltip);
-        Paint.mark("icon", tooltip, Paint.x(x + (side - size) / 2), Paint.y(y + (side - size) / 2), size * Paint.s, size * Paint.s);
+        float in = (side - Icon.BOX) / 2;
+        Paint.mark("icon", tooltip, Paint.x(x + in), Paint.y(y + in), Icon.BOX * Paint.s, Icon.BOX * Paint.s);
         Paint.begin();
-        icon.draw(Paint.x(x + (side - size) / 2), Paint.y(y + (side - size) / 2), size * Paint.s, hovered ? Surface.LIT : Surface.QUIET, true);
+        icon.draw(Paint.x(x + in), Paint.y(y + in), Icon.BOX * Paint.s, hovered ? Surface.LIT : Surface.QUIET, true);
         Paint.end();
     }
 
-    /** The word buttons on the right of the dark bar. They are laid out from their right end, closer together where the search would be in their way. */
-    static void filters(List<String> names, int selected, float right, Action choose) {
-        float x = right, words = 0, room = 765, type = Type.BAR;
+    /** The word buttons on the right of the dark bar. They are laid out from their right end, closer together where the search, which ends at from, would be in their way. */
+    static void filters(List<String> names, int selected, float from, float right, Action choose) {
+        float x = right, words = 0, room = right - from, type = Type.BAR;
         for (String name : names) words += width(name, type);
-        float loose = Math.max(0.4f, Math.min(1, (room - words) / (28 * names.size() + 11.9f * (names.size() - 1)))), pad = 14 * loose;
+        float loose = Math.max(0.4f, Math.min(1, (room - words) / (28 * names.size() + 12f * (names.size() - 1)))), pad = 2 * Math.round(7 * loose), gap = 2 * Math.round(6 * loose);
         for (int i = names.size() - 1; i >= 0; i--) {
             int index = i;
             float width = width(names.get(i), type) + 2 * pad;
             x -= width;
-            boolean hovered = area(x, ModsWindow.TOP + 7, width, 34, button -> choose.run(index));
+            boolean hovered = area(x, Room.top + 8, width, 32, button -> choose.run(index));
             if (i == selected) {
-                rect(x, ModsWindow.TOP + 10, width, 34, 0xFF131316);
-                rect(x, ModsWindow.TOP + 7, width, 34, hovered ? 0xFF4D4D54 : 0xFF404046);
+                rect(x, Room.top + 10, width, 32, 0xFF131316);
+                rect(x, Room.top + 8, width, 32, hovered ? 0xFF4D4D54 : 0xFF404046);
             }
-            line(names.get(i), x + pad, ModsWindow.MIDDLE, type, i == selected || hovered ? Surface.LIT : Surface.QUIET);
-            x -= 11.9f * loose;
+            line(names.get(i), x + pad, Room.middle, type, i == selected || hovered ? Surface.LIT : Surface.QUIET);
+            x -= gap;
         }
     }
 
@@ -240,19 +240,19 @@ final class Page {
         lastTip = tip;
         if (tip == null || System.nanoTime() - tipSince < TIP_NANOS) return;
         List<String> lines = new ArrayList<>();
-        for (String line : tip.split("\n")) lines.addAll(wrap(line, 17, 380));
-        float s = Paint.s, wide = 0, step = leading(17, 23);
-        for (String line : lines) wide = Math.max(wide, wide(line, 17));
-        float width = (wide + 24) * s, height = (lines.size() * step + 17) * s;
-        float x = Math.min(mouseX + 16 * s, Paint.windowWidth() - width - 8 * s), y = mouseY + 14 * s;
-        if (y + height + 12 * s > Paint.windowHeight()) y = mouseY - height - 14 * s;
+        for (String line : tip.split("\n")) lines.addAll(wrap(line, Type.NOTE, 380));
+        float s = Paint.s, wide = 0;
+        for (String line : lines) wide = Math.max(wide, width(line, Type.NOTE));
+        float width = (wide + 24) * s, height = (lines.size() * LINE + 16) * s;
+        float x = Math.round(Math.min(mouseX + 16 * s, Paint.windowWidth() - width - 8 * s)), y = Math.round(mouseY + 14 * s);
+        if (y + height + 12 * s > Paint.windowHeight()) y = Math.round(mouseY - height - 14 * s);
         Paint.begin();
         Paint.softShadow(x, y + 5 * s, width, height, 14 * s, 0x66070612);
         Paint.rect(x, y + height, width, 4 * s, 0xFF0F0F12);
         Paint.rect(x, y, width, height, 0xFF1B1B1E);
         Paint.end();
         for (int i = 0; i < lines.size(); i++) {
-            float size = Type.of(17), ty = y + (11 + step * i) * s;
+            float size = Type.of(Type.NOTE), ty = y + (12 + LINE * i) * s;
             if (Type.canDraw(lines.get(i))) Type.draw(lines.get(i), size, x + 12 * s, ty, Surface.TEXT, 2 * s, 0xCC111116);
             else foreign(lines.get(i), x + 12 * s, ty, size, Surface.TEXT);
         }

@@ -38,14 +38,15 @@ public final class FirstFrames {
     /** Is this the thread that paints them? */
     public static boolean painting() { return Thread.currentThread() == painter; }
 
-    /** How large the window is while the game does not know it yet. */
-    public static volatile int width, height;
+    /** How large the window is while the game does not know it yet, and how wide in the points of its screen. */
+    public static volatile int width, height, points;
 
     /** The window is there. The first picture takes half a second, so it is begun here, and is ready when the game has one to show. */
-    public static void opened(int wide, int high) {
+    public static void opened(int wide, int high, int across) {
         if (over || raster != null || com.atw.modern.menu.Menus.plain() || wide < 64 || high < 64) return;
         width = wide;
         height = high;
+        points = across;
         Atw.guard("First frames", () -> begin(wide, high));
     }
 

@@ -63,18 +63,18 @@ final class FoundMods {
 
     /** then is what the page does around every click. */
     static void draw(Entry entry, float y, UnaryOperator<Page.Action> then) {
-        float left = ModSide.START, middle = y + Columns.ROW / 2, s = Paint.s;
+        float left = Room.start, middle = y + Columns.ROW / 2, s = Paint.s;
         Boolean on = entry.on();
-        boolean hovered = Page.area(left, y, ModSide.END - left, Columns.ROW, then.apply(button -> entry.open()));
-        Page.rect(left, y, ModSide.END - left, Columns.ROW, hovered ? 0xFF3C3C41 : 0xFF343435);
-        float free = Columns.RIGHT - 18;
+        boolean hovered = Page.area(left, y, Room.right - left, Columns.ROW, then.apply(button -> entry.open()));
+        Page.rect(left, y, Room.right - left, Columns.ROW, hovered ? 0xFF3C3C41 : 0xFF343435);
+        float free = Columns.right() - 24;
         if (on != null) {
-            boolean over = entry.locked().isEmpty() && Page.area(1155, y, ModSide.END - 1155, Columns.ROW, then.apply(button -> entry.flip()));
-            Columns.toggle(Columns.RIGHT, y, on, Surface.flip(entry, on), over);
-            free = 1127;
+            boolean over = entry.locked().isEmpty() && Page.area(Columns.right() - 72, y, Room.right - Columns.right() - 72, Columns.ROW, then.apply(button -> entry.flip()));
+            Columns.toggle(Columns.right(), y, on, Surface.flip(entry, on), over);
+            free = Columns.right() - 100;
         }
         Paint.begin();
-        Icon.RIGHT.draw(Paint.x(free), Paint.y(middle - 8), 16 * s, hovered ? Surface.TEXT : Surface.QUIET, true);
+        Icon.RIGHT.draw(Paint.x(free), Paint.y(middle - 12), Icon.BOX * s, hovered ? Surface.TEXT : Surface.QUIET, true);
         Paint.end();
         String note = entry.locked().isEmpty() ? entry.mod : entry.locked();
         free = Columns.note(note, note, entry.name, left, free, y, entry.locked().isEmpty() ? Surface.QUIET : 0xFFFFB45E);

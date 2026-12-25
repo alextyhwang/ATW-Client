@@ -17,8 +17,11 @@ public abstract class WindowMixin {
     @Shadow
     public abstract int getHeight();
 
+    @Shadow
+    public abstract int getScreenWidth();
+
     @Inject(method = "<init>", at = @At("TAIL"))
     private void atw$opened(CallbackInfo info) {
-        FirstFrames.opened(getWidth(), getHeight());
+        FirstFrames.opened(getWidth(), getHeight(), getScreenWidth());
     }
 }

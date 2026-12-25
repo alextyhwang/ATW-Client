@@ -16,9 +16,6 @@ import net.minecraft.client.renderer.GlStateManager;
  * the saving; this draws them in one fixed frame and sends clicks back to them.
  */
 public final class ModsWindow {
-    static final float LEFT = 193, WIDTH = 1054, TOP = 170, END = 713,
-            /** The dark bar at the top of a page, and the list below it. */
-            BAR = 48, MIDDLE = TOP + BAR / 2, INSET = 20, LIST = TOP + BAR + 12, VIEW = END - LIST;
     private static final String[] TABS = {"Mods", "Settings", "Packs", "Shaders", "Skin", "Profiles"};
     private static Object window;
     private static final int MODS = 0, SETTINGS = 1, PACKS = 2, SHADERS = 3, SKIN = 4, PROFILES = 5;
@@ -59,13 +56,12 @@ public final class ModsWindow {
                 if (shown != window) open(shown);
                 Turns.frame(ModsWindow::turn);
                 boolean full = own == SHADERS && ShadersPage.full();
-                Paint.roomy(!full);
                 // Lunar only passes on clicks that fall inside these bounds, so they need the scale the window is drawn with.
                 float s = Paint.s;
-                Lunar.set(window, "x", full ? 0f : Paint.x(168) / unit);
-                Lunar.set(window, "y", full ? 0f : Paint.y(73) / unit);
-                Lunar.set(window, "width", full ? Paint.windowWidth() / unit : 1104 * s / unit);
-                Lunar.set(window, "height", full ? Paint.windowHeight() / unit : 672 * s / unit);
+                Lunar.set(window, "x", full ? 0f : Paint.x(Room.left - 24) / unit);
+                Lunar.set(window, "y", full ? 0f : Paint.y(Room.top - 98) / unit);
+                Lunar.set(window, "width", full ? Paint.windowWidth() / unit : (Room.width + 48) * s / unit);
+                Lunar.set(window, "height", full ? Paint.windowHeight() / unit : (Room.end - Room.top + 130) * s / unit);
                 if (full) {
                     MenuText.useScale(cell());
                     ShadersPage.draw();
@@ -74,8 +70,8 @@ public final class ModsWindow {
                 // Also covers the sample HUD Lunar shows behind its menus.
                 Backdrop.window();
                 MenuText.useScale(cell());
-                frame();
                 int tab = tab();
+                Room.frame(TABS, tab, ModsWindow::choose, button -> close());
                 if (tab == PACKS) PacksPage.draw();
                 else if (tab == SHADERS) ShadersPage.draw();
                 else if (tab == SKIN) LookPage.draw();
@@ -85,7 +81,6 @@ public final class ModsWindow {
                 else OptionsPage.draw(window, content(), matrix);
                 Page.drawTip();
             } finally {
-                Paint.roomy(false);
                 Paint.close();
                 MenuText.useScale(unit);
             }
@@ -131,13 +126,13 @@ public final class ModsWindow {
 
     private static boolean guarded(Reaction reaction) {
         // Clicks are looked up at the scale the window was drawn with.
-        Paint.roomy(!(own == SHADERS && ShadersPage.full()));
+        Paint.measure();
         try { return reaction.happens(); }
         catch (RuntimeException | LinkageError error) {
             // One misbehaving option should not take the whole style down with it.
             ATWRebrand.log("Mods window action failed: " + error);
             return false;
-        } finally { Paint.roomy(false); }
+        }
     }
 
     private static int tab() {
@@ -155,26 +150,6 @@ public final class ModsWindow {
     static void showMods() {
         AtwModPage.close();
         show(Lunar.get(window, WINDOW_MODS), 0);
-    }
-
-    private static void frame() {
-        float s = Paint.s, left = Paint.x(168), top = Paint.y(73), width = 1104 * s, height = 664 * s;
-        Paint.begin();
-        Paint.softShadow(left, top + 22 * s, width, height, 70 * s, 0x6606071E);
-        Paint.rect(left, top + height, width, 8 * s, 0xFF151519);
-        Paint.rect(left, top, width, height, 0xFF252526);
-        Paint.end();
-        // Level with the tabs beside it, raised edge included.
-        float room = 240 * s;
-        Wordmark.draw("ATW CLIENT", Paint.x(LEFT) + Wordmark.width("ATW CLIENT", room) / 2f, Paint.y(124.5f) - Wordmark.height("ATW CLIENT", room) / 2, room);
-        int tab = tab();
-        float letters = Type.together(Type.ROW, 90 * s, TABS);
-        for (int i = 0; i < TABS.length; i++) {
-            int chosen = i;
-            Page.lettered(TABS[i], 447 + 123 * i, 98, 113, 50, Surface.Size.NORMAL, letters, i == tab, TABS[i], button -> choose(chosen));
-        }
-        boolean close = Page.area(1204, 101.5f, 43, 43, button -> close());
-        Surface.iconButton(Icon.X, Paint.x(1204), Paint.y(101.5f), 43 * s, 43 * s, 20, Icon.X, close);
     }
 
     private static void choose(int tab) {
@@ -268,9 +243,9 @@ public final class ModsWindow {
             told = SEARCH.text();
         } else sync();
         searchIcon(x);
-        Page.area(x - 6, TOP, room + 38, BAR, button -> SEARCH.focus(true));
-        if (SEARCH.text().isEmpty() && !SEARCH.focused()) Page.line(hint, x + 34, MIDDLE, Type.BAR, 0xFFACACB7);
-        else SEARCH.draw(x + 34, Page.top(MIDDLE, Type.BAR), room, Type.BAR, false);
+        Page.area(x - 6, Room.top, room + 38, Room.BAR, button -> SEARCH.focus(true));
+        if (SEARCH.text().isEmpty() && !SEARCH.focused()) Page.line(hint, x + 34, Room.middle, Type.BAR, 0xFFACACB7);
+        else SEARCH.draw(x + 34, Page.top(Room.middle, Type.BAR), room, Type.BAR, false);
     }
 
     /** What was typed goes to Lunar's field, and what a page put there comes back. */
@@ -300,7 +275,7 @@ public final class ModsWindow {
 
     static void searchIcon(float x) {
         Paint.begin();
-        Icon.SEARCH.draw(Paint.x(x), Paint.y(MIDDLE - 10), 20 * Paint.s, 1);
+        Icon.SEARCH.draw(Paint.x(x), Paint.y(Room.middle - 12), Icon.BOX * Paint.s, 1);
         Paint.end();
     }
 

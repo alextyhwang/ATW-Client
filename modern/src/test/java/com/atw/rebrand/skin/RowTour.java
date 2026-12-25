@@ -26,7 +26,7 @@ public final class RowTour {
 
     private static void check(String where, String name, float left, Runnable drawing, Set<String> wrong) {
         List<Paint.Mark> marks = RowCheck.drawn(drawing);
-        String found = RowCheck.touching(marks, left, Columns.RIGHT);
+        String found = RowCheck.touching(marks, left, Columns.right());
         rows++;
         if (marks.stream().anyMatch(mark -> mark.words().endsWith("..."))) cut++;
         if (found != null) wrong.add((int) Paint.windowWidth() + "x" + (int) Paint.windowHeight() + " " + where + " / " + name + ": " + found);
@@ -43,7 +43,7 @@ public final class RowTour {
                 if (window[0] < Float.parseFloat(least)) continue;
                 rows = cut = 0;
                 Paint.pretended = window;
-                Paint.roomy(true);
+                Paint.measure();
                 each(wrong);
                 said.append((int) window[0]).append(':').append(rows).append('/').append(cut).append(' ');
             }
@@ -51,7 +51,7 @@ public final class RowTour {
             Page.mouseX = x;
             Paint.pretended = null;
             Paint.marks = null;
-            Paint.roomy(false);
+            Paint.measure();
         }
         return "rows/cut " + said + "WRONG " + wrong.size() + " " + wrong.stream().limit(25).toList();
     }
@@ -89,5 +89,11 @@ public final class RowTour {
         for (LunarMods.Mod mod : LunarMods.all()) for (OptionRows.Row row : OptionRows.lunar(mod.id)) one(mod.id, row, wrong);
     }
 
-    private static void one(String where, OptionRows.Row row, Set<String> wrong) { check(where, row.name, ModSide.START + 24 * row.depth + Columns.LEFT, () -> OptionRows.row(row, 300), wrong); }
+    private static void one(String where, OptionRows.Row row, Set<String> wrong) { check(where, row.name, Room.start + 24 * row.depth + Columns.LEFT, () -> OptionRows.row(row, 300), wrong); }
+
+    /** For the driver: real pixels for one of the design in the window as it is. */
+    public static float scale() {
+        Paint.measure();
+        return Paint.s;
+    }
 }

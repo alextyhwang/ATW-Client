@@ -8,7 +8,9 @@ import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 
 /** The design's main menu, with the places and motion of the 1.8.9 client's. */
 public final class MainMenu extends AtwScreen {
-    static final float SIZE = 0.9f;
+    /** The three buttons, as wide as the name above them, and their distance. */
+    static final float WIDE = Wordmark.width(Wordmark.NAME, Room.MARK), LEFT = 720 - WIDE / 2, HIGH = 52, FIRST = 347, STEP = HIGH + 4 + 12, NAME = 239;
+
 
     public MainMenu() { super("ATW Client", null); }
 
@@ -49,23 +51,23 @@ public final class MainMenu extends AtwScreen {
                 Reveal.arriving(1 - Reveal.out(Reveal.time() / 160), 0, Loading::track);
                 Reveal.arriving(1 - Reveal.in(0, 200), 0, Loading::footer);
             }
-            Paint.at(SIZE, () -> {
-                if (moved < 1) Wordmark.between("ATW CLIENT", Paint.x(720), Paint.y(405) - 98 * Paint.full(), 400 * Paint.full(), Paint.y(238), 474 * Paint.s, moved);
-                else Wordmark.draw("ATW CLIENT", Paint.x(720), Paint.y(238), 474 * Paint.s);
-                Reveal.arriving(Reveal.in(0, 200), 0, () -> footer(Version.NAME, corner(32), bottom(757), Type.of(20), Surface.TEXT));
-                Reveal.arriving(Reveal.in(680, 220), 0, MainMenu::hint);
-                stack("Multiplayer", 342, -1, () -> com.atw.modern.menu.Menus.openServers(this));
-                stack("Singleplayer", 415, 0, () -> Mc.open(new SelectWorldScreen(this)));
-                stack("Settings", 488, 1, () -> ModsWindow.open(this, ModsWindow.SETTINGS));
-                icon(Icon.STAR, "Skin and capes", 1310, () -> ModsWindow.open(this, ModsWindow.SKIN));
-                icon(Icon.POWER, "Quit", 1365, () -> Mc.open(new QuitScreen(this)));
-                AccountList.draw(corner(32), corner(28), 43 * Paint.s, Type.ROW);
-                Page.drawTip();
-            });
+            Wordmark.draw(Wordmark.NAME, Paint.x(720), Paint.y(Room.NAME + (NAME - Room.NAME) * moved), Room.MARK);
+            Reveal.arriving(Reveal.in(0, 200), 0, () -> footer(Version.NAME, corner(32), bottom(758), Type.of(Type.ROW), Surface.TEXT));
+            Reveal.arriving(Reveal.in(680, 220), 0, MainMenu::hint);
+            stack("Multiplayer", FIRST, -1, () -> com.atw.modern.menu.Menus.openServers(this));
+            stack("Singleplayer", FIRST + STEP, 0, () -> Mc.open(new SelectWorldScreen(this)));
+            stack("Settings", FIRST + 2 * STEP, 1, () -> ModsWindow.open(this, ModsWindow.SETTINGS));
+            icon(Icon.STAR, "Skin and capes", 1308, () -> ModsWindow.open(this, ModsWindow.SKIN));
+            icon(Icon.POWER, "Quit", 1364, () -> Mc.open(new QuitScreen(this)));
+            AccountList.draw(corner(32), upper(), 44 * Paint.s, Type.ROW);
+            Page.drawTip();
         } finally { Paint.close(); }
     }
 
     static float corner(float design) { return design * Paint.s; }
+
+    /** Where the parts in the upper corners begin; in a low window higher, clear of the name. */
+    private static float upper() { return corner(Room.low() ? 12 : 28); }
 
     static float right(float design) { return Paint.windowWidth() - (Paint.DESIGN_WIDTH - design) * Paint.s; }
 
@@ -73,46 +75,46 @@ public final class MainMenu extends AtwScreen {
 
     /** One of the three main buttons. order -1 is the main one, which grows out of the loading bar. */
     private static void stack(String label, float y, int order, Runnable press) {
-        boolean primary = order < 0, hovered = Page.area(483, y, 474, 56, button -> { Sounds.play("click"); press.run(); });
-        float s = Paint.s, left = Paint.x(483), top = Paint.y(y), wide = 474 * s, face = 56 * s;
+        boolean primary = order < 0, hovered = Page.area(LEFT, y, WIDE, HIGH, button -> { Sounds.play("click"); press.run(); });
+        float s = Paint.s, left = Paint.x(LEFT), top = Paint.y(y), wide = WIDE * s, face = HIGH * s;
         Reveal.arriving(primary ? 1 : Reveal.in(300 + order * 55, 240), 16, () -> {
             float over = Surface.hover(label, hovered), grown = Reveal.moved();
             boolean pressed = Surface.pressed(hovered);
             if (primary && grown < 1) {
-                float full = Paint.full(), barX = Paint.x(720) - 285 * full, barY = Paint.y(405) + 69 * full, barWide = 570 * full, barFace = 15 * full;
+                float barX = Paint.x(720 - Room.bar() / 2), barY = Paint.y(Room.TRACK + 6), barWide = Room.bar() * s, barFace = Room.BAR_HIGH * s;
                 float nowX = barX + (left - barX) * grown, nowY = barY + (top - barY) * grown, nowWide = barWide + (wide - barWide) * grown, nowFace = barFace + (face - barFace) * grown;
                 Surface.between(nowX, nowY, nowWide, nowFace, grown, Theme.accent());
-                Reveal.arriving(Reveal.in(430, 90), 0, () -> Surface.label(label, nowX, nowY, nowWide, nowFace, 24, 1, true));
+                Reveal.arriving(Reveal.in(430, 90), 0, () -> Surface.label(label, nowX, nowY, nowWide, nowFace, Type.ROW, 1, true));
                 return;
             }
             float move = Surface.raised(left, top, wide, face, Surface.Size.NORMAL, primary ? Theme.accent() : null, over, pressed, true);
-            Surface.label(label, left, top + move, wide, face, 24, Surface.light(over, pressed), true);
+            Surface.label(label, left, top + move, wide, face, Type.ROW, Surface.light(over, pressed), true);
         });
     }
 
     /** x counts from the right edge of the page, so the corner keeps its distance on wide windows. */
     private static void icon(Icon icon, String tooltip, float x, Runnable press) {
-        float s = Paint.s, left = right(x), top = corner(28), dx = Paint.DESIGN_WIDTH / 2 + (left - Paint.windowWidth() / 2) / s, dy = Paint.DESIGN_HEIGHT / 2 + (top - Paint.windowHeight() / 2) / s;
-        boolean hovered = Page.area(dx, dy, 43, 43, button -> { Sounds.play("click"); press.run(); });
+        float s = Paint.s, left = right(x), top = upper(), dx = Paint.design(left, true), dy = Paint.design(top, false);
+        boolean hovered = Page.area(dx, dy, Page.SMALL, Page.SMALL, button -> { Sounds.play("click"); press.run(); });
         if (hovered) Page.tip(tooltip);
-        Reveal.arriving(Reveal.in(560, 260), 0, () -> Surface.iconButton(icon, left, top, 43 * s, 43 * s, 20, icon, hovered));
+        Reveal.arriving(Reveal.in(560, 260), 0, () -> Surface.iconButton(icon, left, top, Page.SMALL * s, Page.SMALL * s, icon, hovered));
     }
 
     /** The key that opens the Mods page, in the bottom right corner. */
     private static void hint() {
-        float s = Paint.s, size = Type.of(20);
+        float s = Paint.s, size = Type.of(Type.ROW);
         String hint = "Mods", key = OptionRows.menuKey();
         if (key.equals("Not set")) return;
-        float keyWidth = Type.width(key, size) + 18 * s, left = right(1408) - keyWidth - Type.width(hint, size) - 10 * s;
+        float keyWidth = (Page.width(key, Type.NOTE) + 20) * s, left = right(1408) - keyWidth - (Page.width(hint, Type.NOTE) + 10) * s;
         Paint.begin();
-        float top = bottom(750), line = Math.max(1, Math.round(2 * s));
-        Paint.rect(left, top + 2 * s, keyWidth, 34 * s, 0x8813131C);
-        Paint.rect(left, top, keyWidth, 34 * s, 0xC9272731);
-        Paint.outline(left, top, keyWidth, 34 * s, line, 0x77FFFFFF);
+        float top = bottom(748), line = 2 * s;
+        Paint.rect(left, top + 2 * s, keyWidth, 32 * s, 0x8813131C);
+        Paint.rect(left, top, keyWidth, 32 * s, 0xC9272731);
+        Paint.outline(left, top, keyWidth, 32 * s, line, 0x77FFFFFF);
         Paint.end();
-        footer(key, left + 9 * s, bottom(757), size, Surface.TEXT);
-        footer(hint, left + keyWidth + 10 * s, bottom(757), size, Surface.TEXT);
+        footer(key, left + 10 * s, bottom(758), size, Surface.TEXT);
+        footer(hint, left + keyWidth + 10 * s, bottom(758), size, Surface.TEXT);
     }
 
-    static void footer(String text, float x, float y, float size, int color) { Type.draw(text, size, x, y, color, 3 * Paint.s, Surface.DROP); }
+    static void footer(String text, float x, float y, float size, int color) { Type.draw(text, size, x, y, color, 2 * Paint.s, Surface.DROP); }
 }

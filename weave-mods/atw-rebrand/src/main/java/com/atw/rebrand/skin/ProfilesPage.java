@@ -34,24 +34,24 @@ final class ProfilesPage {
     static void draw(Object window, Object matrix) {
         Map<Object, Object> all = Lunar.get(window, WINDOW_PROFILES);
         int count = all.size();
-        SCROLL.measure((count + (count < MOST ? 1 : 0)) * 89 - 12, ModsWindow.END - ModsWindow.TOP);
-        Page.clip(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.END - ModsWindow.TOP);
+        SCROLL.measure((count + (count < MOST ? 1 : 0)) * 88 - 12, Room.end - Room.top);
+        Page.clip(Room.left, Room.top, Room.width, Room.end - Room.top);
         int index = 0;
         for (Map.Entry<Object, Object> entry : ModsWindow.list(all.entrySet()).stream().map(e -> (Map.Entry<Object, Object>) e).toList()) {
-            row(window, matrix, entry.getKey(), entry.getValue(), index, ModsWindow.TOP + 89 * index - SCROLL.at());
+            row(window, matrix, entry.getKey(), entry.getValue(), index, Room.top + 88 * index - SCROLL.at());
             index++;
         }
         if (count < MOST) {
-            float y = ModsWindow.TOP + 89 * index - SCROLL.at();
-            boolean hovered = Page.area(ModsWindow.LEFT, y, ModsWindow.WIDTH, 77, button -> Lunar.call(Lunar.get(window, WINDOW_SAVE), PRESS, 0f, 0f, 0));
-            Page.rect(ModsWindow.LEFT, y, ModsWindow.WIDTH, 77, hovered ? 0xFF303032 : 0xFF2A2A2C);
+            float y = Room.top + 88 * index - SCROLL.at();
+            boolean hovered = Page.area(Room.left, y, Room.width, 76, button -> Lunar.call(Lunar.get(window, WINDOW_SAVE), PRESS, 0f, 0f, 0));
+            Page.rect(Room.left, y, Room.width, 76, hovered ? 0xFF303032 : 0xFF2A2A2C);
             Paint.begin();
-            Icon.PLUS.draw(Paint.x(223), Paint.y(y + 29.5f), 18 * Paint.s, hovered ? Surface.LIT : Surface.QUIET, true);
+            Icon.PLUS.draw(Paint.x(Room.left + 26), Paint.y(y + 26), Icon.BOX * Paint.s, hovered ? Surface.LIT : Surface.QUIET, true);
             Paint.end();
-            Page.text("New profile from these settings", 269, Page.top(y + 38.5f, 22), 22, hovered ? Surface.LIT : Surface.QUIET);
+            Page.text("New profile from these settings", Room.left + 76, Page.top(y + 38, Type.ROW), Type.ROW, hovered ? Surface.LIT : Surface.QUIET);
         }
         Page.unclip();
-        SCROLL.bar(1256, ModsWindow.TOP, ModsWindow.END - ModsWindow.TOP);
+        SCROLL.bar( Room.top, Room.end - Room.top);
     }
 
     private static void use(Object window, Object profile, Object component) {
@@ -63,15 +63,15 @@ final class ProfilesPage {
     }
 
     private static void row(Object window, Object matrix, Object profile, Object component, int index, float y) {
-        if (y > ModsWindow.END || y + 77 < ModsWindow.TOP) return;
-        boolean active = Lunar.<Boolean>call(profile, "isActive"), hovered = Page.over(ModsWindow.LEFT, y, ModsWindow.WIDTH, 77);
-        Page.rect(ModsWindow.LEFT, y, ModsWindow.WIDTH, 77, 0xFF343435);
-        icon(profile, index, 213, y + 19.5f, 38, matrix);
-        Page.text(Page.fit(Lunar.call(profile, "getDisplayName"), 22, 700), 269, Page.top(y + 38.5f, 22), 22, Surface.TEXT);
-        float width = active ? 82.2f : 73.9f;
+        if (y > Room.end || y + 76 < Room.top) return;
+        boolean active = Lunar.<Boolean>call(profile, "isActive"), hovered = Page.over(Room.left, y, Room.width, 76);
+        Page.rect(Room.left, y, Room.width, 76, 0xFF343435);
+        icon(profile, index, Room.left + 14, y + 14, 48, matrix);
+        Page.text(Page.fit(Lunar.call(profile, "getDisplayName"), Type.ROW, Room.width - 270), Room.left + 76, Page.top(y + 38, Type.ROW), Type.ROW, Surface.TEXT);
+        float width = active ? 84 : 76;
         // Outside the window's own bounds Lunar reads the click as "switch to this profile".
-        Page.small(active ? "Active" : "Apply", 1227 - width, y + 17, width, active, component, button -> { if (!active) use(window, profile, component); });
-        if (hovered) Page.icon(Icon.GEAR, 1227 - width - 58, y + 17, 43, 20, "Rename, change icon or delete", button ->
+        Page.small(active ? "Active" : "Apply", Columns.right() - width, y + 14, width, active, component, button -> { if (!active) use(window, profile, component); });
+        if (hovered) Page.icon(Icon.GEAR, Columns.right() - width - 58, y + 14, 44, "Rename, change icon or delete", button ->
                 Lunar.call(component, PRESS, Lunar.x(window) + 100, Lunar.y(window) + 50 + 16 * index, 0));
     }
 }

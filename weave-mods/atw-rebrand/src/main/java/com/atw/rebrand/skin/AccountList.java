@@ -18,7 +18,7 @@ import net.minecraft.util.Session;
  */
 public final class AccountList {
     /** The plate the design was drawn with; everything in it and the list scales with its face. */
-    private static final float DESIGN_FACE = 43;
+    private static final float DESIGN_FACE = 44;
     private static final float FADE_MILLIS = 120;
     /** Other accounts shown at once; the wheel reaches the rest. */
     private static final int MOST = 6;
@@ -59,7 +59,7 @@ public final class AccountList {
     /** Lunar returns to this size whenever the list closes. */
     private static void measure(Object switcher) {
         name = signedIn();
-        plate = 90 * scale + Type.width(shownName(name), letters);
+        plate = (98 + Page.width(shownName(name), Type.ROW)) * scale;
         Lunar.set(switcher, LunarNames.ACCOUNT_WIDTH, plate / unit);
         Lunar.set(switcher, LunarNames.ACCOUNT_HEIGHT, face / unit);
     }
@@ -150,7 +150,7 @@ public final class AccountList {
         });
     }
 
-    private static float word(String text) { return Type.width(text, letters) + 22 * scale; }
+    private static float word(String text) { return (Page.width(text, Type.ROW) + 20) * scale; }
 
     private static float noLeft() { return x + wide - word("No"); }
 
@@ -161,9 +161,9 @@ public final class AccountList {
 
     // ---- Rows ----
 
-    private static float step() { return face + (4 + 3) * scale; }
+    private static float step() { return face + (4 + 4) * scale; }
 
-    private static float top(int row) { return y + face + 11 * scale + row * step(); }
+    private static float top(int row) { return y + face + 12 * scale + row * step(); }
 
     /** Left side of the remove button at a row's right end. */
     private static float removeLeft() { return x + wide - 40 * scale; }
@@ -203,7 +203,7 @@ public final class AccountList {
         first = Math.max(0, Math.min(others - MOST, first));
         // Always, so that the list keeps its width when a row asks.
         if (others > 0 || active != null) widest = Math.max(widest, question());
-        wide = Math.max(plate, 66 * scale + widest);
+        wide = Math.max(plate, Paint.whole(66 * scale + widest + Paint.cell() / 2));
 
         if (active != null && session != null) remover(Lunar.get(header, LunarNames.ROW_REMOVE), Kind.CURRENT, session.getUsername(), top(0));
         else place(Lunar.get(header, LunarNames.ROW_REMOVE), 0, 0, 0, 0);
@@ -258,7 +258,7 @@ public final class AccountList {
         portrait(y + move);
         Surface.text(shownName(name), x + 54 * scale, letterTop(y) + move, letters, light, true);
         Paint.begin();
-        Icon.DOWN.draw(x + plate - 26 * scale, y + move + 14.5f * scale, 14 * scale, light);
+        Icon.DOWN.draw(x + plate - 34 * scale, y + move + 10 * scale, Icon.BOX * scale, light);
         Paint.end();
 
         long now = System.nanoTime();
@@ -282,19 +282,19 @@ public final class AccountList {
         float over = Surface.hover(key(row.kind + row.name), hovered), light = Surface.light(over, pressed);
         float at = top + Surface.raised(x, top, wide, face, Surface.Size.SMALL, row.kind == Kind.CURRENT ? Theme.accent() : null, over, pressed, true);
         if (row.kind == Kind.CURRENT) portrait(at);
-        else if (row.kind == Kind.OTHER) head(row.face, x + 12 * scale, at + 5.5f * scale, 32 * scale);
+        else if (row.kind == Kind.OTHER) head(row.face, x + 8 * scale, at + 4 * scale, 36 * scale);
         else {
             Paint.begin();
-            Icon.PLUS.draw(x + 21 * scale, at + 14.5f * scale, 14 * scale, light);
+            Icon.PLUS.draw(x + 14 * scale, at + 10 * scale, Icon.BOX * scale, light);
             Paint.end();
         }
         if (row.valid) Surface.text(row.name, x + 54 * scale, letterTop(at), letters, light, true);
         else {
-            Type.draw(row.name, letters, x + 54 * scale, letterTop(at), EXPIRED, 4 * Paint.s, Surface.TEXT_SHADOW);
+            Type.draw(row.name, letters, x + 54 * scale, letterTop(at), EXPIRED, 2 * Paint.s, Surface.TEXT_SHADOW);
             if (hovered) Page.tip("Sign in again");
         }
         if (!row.removable) return;
-        float lit = Surface.hover(key("remove " + row.name), onRemove), size = 12 * scale, sink = Surface.pressed(onRemove) ? 2 * scale : 0;
+        float lit = Surface.hover(key("remove " + row.name), onRemove), size = Icon.BOX * scale, sink = Surface.pressed(onRemove) ? 2 * scale : 0;
         Paint.begin();
         Icon.X.draw(removeLeft() + (40 * scale - size) / 2, at + sink + (face - size) / 2, size, Paint.mix(QUIET, Surface.LIT, row.kind == Kind.CURRENT ? 1 : lit), true);
         if (lit > 0 && row.kind == Kind.CURRENT) Paint.rect(removeLeft(), at, 40 * scale, face, Math.round(0x24 * lit) << 24 | 0xFFFFFF);
@@ -305,7 +305,7 @@ public final class AccountList {
     private static void question(Row row, float top, boolean live) {
         Surface.raised(x, top, wide, face, Surface.Size.SMALL, Theme.Accent.RED, 0, false, true);
         if (row.kind == Kind.CURRENT) portrait(top);
-        else head(row.face, x + 12 * scale, top + 5.5f * scale, 32 * scale);
+        else head(row.face, x + 8 * scale, top + 4 * scale, 36 * scale);
         Surface.text("Remove?", x + 54 * scale, letterTop(top), letters, 1, true);
         answer("Yes", yesLeft(), top, live);
         answer("No", noLeft(), top, live);
@@ -316,24 +316,24 @@ public final class AccountList {
         Paint.begin();
         Paint.rect(left, top, width, face, Math.round(0x18 + 0x30 * over) << 24 | 0xFFFFFF);
         Paint.end();
-        Surface.text(text, left + 11 * scale, letterTop(top), letters, 1, true);
+        Surface.text(text, left + 10 * scale, letterTop(top), letters, 1, true);
         // A thin line between the two answers.
         Paint.begin();
-        Paint.rect(left, top, Math.max(1, Math.round(scale)), face, 0x40000000);
+        Paint.rect(left, top, 2 * scale, face, 0x40000000);
         Paint.end();
     }
 
     /** Where in the list the visible rows are, in the style of the other lists' bar. */
     private static void bar() {
         int from = rows.get(0).kind == Kind.CURRENT ? 1 : 0;
-        float left = x + wide + 6 * scale, top = top(from), height = top(from + MOST) - 7 * scale - top, thumb = height * MOST / others;
+        float left = x + wide + 6 * scale, top = top(from), height = top(from + MOST) - 8 * scale - top, thumb = height * MOST / others;
         Paint.begin();
         Paint.rect(left, top, 6 * scale, height, 0xFF19191D);
         Paint.rect(left, top + (height - thumb) * first / (others - MOST), 6 * scale, thumb, 0xFF000000 | Theme.accent().middle);
         Paint.end();
     }
 
-    private static float letterTop(float top) { return top + 11.1f * scale; }
+    private static float letterTop(float top) { return top + 16 * scale; }
 
     private static boolean inside(float left, float top, float width, float height) {
         return Page.mouseX > left && Page.mouseX < left + width && Page.mouseY > top && Page.mouseY < top + height;
@@ -343,16 +343,16 @@ public final class AccountList {
     private static String key(String control) { return KEYS.computeIfAbsent(control, same -> same); }
 
     private static void portrait(float top) {
-        if (name == null) Sprites.draw("avatar", x + 12 * scale, top + 5.5f * scale, 32 * scale, false);
-        else Sprites.face(x + 12 * scale, top + 5.5f * scale, 32 * scale);
+        if (name == null) Sprites.avatar(x + 8 * scale, top + 4 * scale, 36 * scale);
+        else Sprites.face(x + 8 * scale, top + 4 * scale, 36 * scale);
     }
 
     /** Lunar's own picture of an account's head, in the frame {@link Sprites#face} uses. */
     private static void head(Object picture, float left, float top, float size) {
-        if (!(picture instanceof ResourceLocation)) { Sprites.draw("avatar", left, top, size, false); return; }
-        float line = size / 24, in = 2 * line, side = size - 4 * line;
+        if (!(picture instanceof ResourceLocation)) { Sprites.avatar(left, top, size); return; }
+        float in = size / 18, side = size - 2 * in;
         Paint.begin();
-        Paint.rect(left + line, top + line, size - 2 * line, size - 2 * line, 0xFF15151F);
+        Paint.rect(left, top, size, size, 0xFF15151F);
         Paint.end();
         var textures = Minecraft.getMinecraft().getTextureManager();
         textures.bindTexture((ResourceLocation) picture);
