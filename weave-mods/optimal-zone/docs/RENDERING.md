@@ -73,6 +73,17 @@ Lunar's own code decides which label shows, where, with which score and color, a
 - A call that is missing or there twice leaves Lunar's code alone.
 - `ATW_LAB_DISPOSABLE=1` with `ATW_LAB_VERIFY_BRIDGE=1` does each conversion again and compares; a difference switches the cache off.
 
+### All names in one buffer (`crowd/Names`, and `fast/` for every version)
+
+A name costs Lunar about 60 calls to OpenGL. With `ATW_CROWD_NAMES` (on where the other faster paths are, `ATW_CROWD=0` takes away its hooks too) all names of a frame are two draws per picture of letters.
+
+- Lunar's code still says what stands there. About every 50 ms a name is "written down": Lunar draws it as always, but the last step of each method (`CrowdHook`) hands us the plate and the texts instead of
+  drawing. A few names in each frame, so that the frame of a tick is not longer than the others. In between only the place and the light are new.
+- `Letters` lays the text out as Lunar's font does, `LabelBank` keeps all letters in one buffer and sends only the label that changed, `LabelShader` turns them to the eye. The first pass goes through walls with
+  the plate, the second only where the name is in view. A shadow lies a hair behind its letters: both share a plane, and rounding decided which one was seen.
+- **The old way for one name:** sneaking, magic letters (`§k`), Lunar's own icon, another font, other passes than these two. For all: a shader pack or a running shader program. An error switches it off.
+- The names now come after all living things of a frame and not each after its own, so the plate of one no longer darkens the letters of another in front of it.
+
 ## The map on the screen (`PlayerMinimapRenderer`)
 
 - Lunar calls `paint` in every frame at the place and size of its HUD item. The HUD event draws only where Lunar's minimap is not the one we know. Menus other than the chat hide it.
