@@ -73,8 +73,9 @@ public final class Bodies {
         int pose, texels, color;
         Shape shape;
         Atlas.Slot slot;
-        boolean flash, solid, shine;
-        boolean same(Piece p) { return turn == p.turn && pose == p.pose && texels == p.texels && color == p.color && shape == p.shape && slot == p.slot && flash == p.flash && solid == p.solid && shine == p.shine; }
+        /** Closed: solid all round, so from outside its far sides are never seen. */
+        boolean flash, solid, shine, closed;
+        boolean same(Piece p) { return turn == p.turn && pose == p.pose && texels == p.texels && color == p.color && shape == p.shape && slot == p.slot && flash == p.flash && solid == p.solid && shine == p.shine && closed == p.closed; }
     }
 
     static final class Rig {
@@ -126,6 +127,8 @@ public final class Bodies {
     private static final IntHashMap<Rig> RIGS = new IntHashMap<>();
     private static final ArrayList<Rig> ALL = new ArrayList<>();
     static final Boxes bodies = new Boxes(2048), fills = new Boxes(512), edges = new Boxes(512), frontFills = new Boxes(64), frontEdges = new Boxes(64), frontBodies = new Boxes(128), frontShines = new Boxes(64), shines = new Boxes(256);
+    /** The solid boxes, apart only where that saves work. */
+    static final Boxes closed = new Boxes(1024);
     static boolean through;
     /** What the invisible carry comes a second time, over their shapes. */
     private static final class Held { int model, state; float[] grip; final float[] hand = new float[Pose.SIZE]; }
@@ -172,6 +175,7 @@ public final class Bodies {
         turns = Names.share(turns, ALL.size(), now - last, LOOK);
         last = now;
         bodies.clear();
+        closed.clear();
         fills.clear();
         edges.clear();
         shines.clear();
@@ -396,9 +400,11 @@ public final class Bodies {
             int plain = Boxes.state(block, sky, 0, marks), red = Boxes.state(block, sky, 1, marks);
             int ticks = who.ticksExisted & 0xFFFF | (int) (partial * 65535) << 16;
             for (int again = l.front ? 1 : 0; again >= 0; again--) {
+                // Whoever stands so close that the eye could be inside one stays whole.
+                boolean apart = again == 0 && x * x + y * y + z * z > 9 && Direct.apart();
                 Boxes bodies = again == 1 ? frontBodies : Bodies.bodies, shines = again == 1 ? frontShines : Bodies.shines;
                 for (Piece p : rig.pieces) if (p.shine) shines.add(p.shape, poses, p.pose * Pose.SIZE, ticks, p.texels, p.color, hurt && p.flash ? red : plain, 0, p.turn);
-                else bodies.add(p.shape, poses, p.pose * Pose.SIZE, p.slot.place(), p.texels, p.color, (hurt && p.flash ? red : plain) | (p.solid ? Boxes.SOLID << 24 : 0), hidden, p.turn);
+                else (apart && p.closed ? closed : bodies).add(p.shape, poses, p.pose * Pose.SIZE, p.slot.place(), p.texels, p.color, (hurt && p.flash ? red : plain) | (p.solid ? Boxes.SOLID << 24 : 0), hidden, p.turn);
             }
             if (rig.hat >= 0) hang(l, rig.hat, 0, rig.brim, plain);
             // The third matrix is the right arm. Only the body itself bends down by another 0.2, what it holds does not.
@@ -472,14 +478,14 @@ public final class Bodies {
         try {
             if (packed) { packed(); return; }
             Clock.in(Clock.BODY_DRAW);
-            boolean direct = bodies.count() + fills.count() + GlThings.things.count() > 0 && Direct.crowd();
+            boolean direct = bodies.count() + closed.count() + fills.count() + GlThings.things.count() > 0 && Direct.crowd();
             Clock.out(Clock.BODY_DRAW);
             if (first && !direct && fills.count() > 0) {
                 Clock.in(Clock.OUTLINES);
                 GlBoxes.shapes();
                 Clock.out(Clock.OUTLINES);
             }
-            if (bodies.count() + fills.count() + GlThings.things.count() > 0) {
+            if (bodies.count() + closed.count() + fills.count() + GlThings.things.count() > 0) {
                 if (!reported) { reported = true; OptimalZoneMod.log("[ATW Overlay] Players, armor and outlines of a crowd in one buffer"); }
                 Clock.in(Clock.BODY_DRAW);
                 if (!direct) GlBoxes.bodies();
@@ -917,8 +923,12 @@ public final class Bodies {
             if (from.rotateAngleX != part.rotateAngleX || from.rotateAngleY != part.rotateAngleY || from.rotateAngleZ != part.rotateAngleZ) { broken = true; return; }
             int pose = hang(base, (part.rotationPointX - from.rotationPointX) * PIXEL + part.offsetX - from.offsetX, (part.rotationPointY - from.rotationPointY) * PIXEL + part.offsetY - from.offsetY,
                     (part.rotationPointZ - from.rotationPointZ) * PIXEL + part.offsetZ - from.offsetZ);
+            Cover cover = shine ? null : Covers.of(texture);
             for (Shape shape : shapes) {
+                // A second layer nobody has painted.
+                if (cover != null && cover.empty(shape, part.textureWidth, part.textureHeight)) continue;
                 Piece piece = new Piece();
+                piece.closed = cover != null && color >>> 24 == 255 && cover.solid(shape, part.textureWidth, part.textureHeight);
                 piece.pose = pose;
                 piece.turn = base > 5 || base < 2 ? 0 : 1 + (base & 1);
                 piece.shape = shape;

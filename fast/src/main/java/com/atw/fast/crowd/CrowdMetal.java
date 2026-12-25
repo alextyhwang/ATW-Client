@@ -10,7 +10,7 @@ public final class CrowdMetal {
     private CrowdMetal() {}
 
     /** Ways of drawing, by their place in {@link #recipes}. */
-    public static final int SHAPE = 0, GAP = 1, BODY = 2, SHINE = 3, THING = 4, THING_SHINE = 5, NAME_FAINT = 6, NAME = 7, ALL = 8;
+    public static final int SHAPE = 0, GAP = 1, BODY = 2, SHINE = 3, THING = 4, THING_SHINE = 5, NAME_FAINT = 6, NAME = 7, CLOSED = 8, ALL = 9;
 
     /** Asks for all of them. A 0 among them means that OpenGL draws. */
     public static int[] recipes() {
@@ -23,6 +23,10 @@ public final class CrowdMetal {
         r[THING_SHINE] = Handed.make(TEXT, "thingShineVertex", "thingPixel", Handed.state(768, 1, 768, 1, 514, false));
         r[NAME_FAINT] = Handed.make(TEXT, "faintVertex", "namePixel", Handed.state(770, 771, 1, 0, 0, false));
         r[NAME] = Handed.make(TEXT, "nameVertex", "namePixel", Handed.state(770, 771, 1, 0, 515, true));
+        // Nothing to mix and no holes: then the chip need not work out what somebody stands before.
+        int[] whole = Handed.state(1, 0, 1, 0, 515, true);
+        whole[0] = 0;
+        r[CLOSED] = Handed.make(TEXT, "closedVertex", "closedPixel", whole);
         return r;
     }
 
@@ -96,6 +100,17 @@ public final class CrowdMetal {
             + "                          texture2d<float> light [[texture(1)]],sampler s [[sampler(1)]]) {\n"
             + "    const device Box& r=boxes[copy]; float2 texel; BodyOut o=body(r,id,b,light,s,texel);\n"
             + "    o.uv=(float2(r.place)+texel*float2(r.scale)/256.0f+cube[id%24].inset*0.02f)/p.atlas; return o;\n"
+            + "}\n"
+            // A solid box from outside: of each two sides that face each other the one toward the eye, 12 corners.
+            + "vertex BodyOut closedVertex(uint id [[vertex_id]],uint copy [[instance_id]],const device Box* boxes [[buffer(0)]],constant Builtin& b [[buffer(29)]],constant Bodies& p [[buffer(30)]],\n"
+            + "                            texture2d<float> light [[texture(1)]],sampler s [[sampler(1)]]) {\n"
+            + "    const device Box& r=boxes[copy]; uint axis=id/4,side=axis*8; constant Corner& c=cube[side]; float2 texel;\n"
+            + "    float3 out=c.normal,away=float3(dot(float4(r.row[0]).xyz,out),dot(float4(r.row[1]).xyz,out),dot(float4(r.row[2]).xyz,out));\n"
+            + "    if (dot((b.modelView*float4(away,0)).xyz,(b.modelView*stand(r,c.at)).xyz)>0) side+=4;\n"
+            + "    side+=id%4; BodyOut o=body(r,side,b,light,s,texel); o.uv=(float2(r.place)+texel*float2(r.scale)/256.0f+cube[side].inset*0.02f)/p.atlas; return o;\n"
+            + "}\n"
+            + "fragment float4 closedPixel(BodyOut in [[stage_in]],constant Builtin& b [[buffer(29)]],constant Bodies& p [[buffer(30)]],texture2d<float> skins [[texture(0)]],sampler s [[sampler(0)]]) {\n"
+            + "    float3 c=skins.sample(s,in.uv).rgb*in.color.rgb; return float4(foggy(mix(c,p.flash.rgb,p.flash.a*in.flash)*in.bright,in.away,b),1);\n"
             + "}\n"
             // Over the armor at exactly the same depth. Where the place in the atlas stands is the time in ticks, and the scale is the size of the model's picture.
             + "vertex BodyOut shineVertex(uint id [[vertex_id]],uint copy [[instance_id]],const device Box* boxes [[buffer(0)]],constant Builtin& b [[buffer(29)]],constant Bodies& p [[buffer(30)]],\n"
