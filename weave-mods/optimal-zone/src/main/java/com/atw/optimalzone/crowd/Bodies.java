@@ -186,7 +186,7 @@ public final class Bodies {
         empty();
         if (full) { full = false; people.clear(); }
         first = early && walls != FULL;
-        quick = first && !packed && Direct.people();
+        quick = first && !packed && (Direct.people() || GlBoxes.people());
         laters = 0;
         if (packed) Packed.begin(shadow);
         // Whole people behind walls are drawn after a pack in the old way, one by one.
@@ -568,15 +568,15 @@ public final class Bodies {
             if (packed) { packed(); return; }
             Clock.in(Clock.BODY_DRAW);
             boolean direct = people.count() + bodies.count() + closed.count() + fills.count() + GlThings.things.count() > 0 && Direct.crowd();
-            if (!direct && people.count() > 0) boxes();
+            if (!direct && people.count() > 0 && !GlBoxes.people()) boxes();
             Clock.out(Clock.BODY_DRAW);
-            if (first && !direct && fills.count() > 0) {
+            if (first && !direct && fills.count() + people.shape.count() > 0) {
                 Clock.in(Clock.OUTLINES);
                 GlBoxes.shapes();
                 Clock.out(Clock.OUTLINES);
             }
             if (people.count() + bodies.count() + closed.count() + fills.count() + GlThings.things.count() > 0) {
-                if (!reported) { reported = true; OptimalZoneMod.log("[ATW Overlay] Players, armor and outlines of a crowd in one buffer"); }
+                if (!reported) { reported = true; OptimalZoneMod.log("[ATW Overlay] Players, armor and outlines of a crowd in one buffer" + (people.count() > 0 ? ", the graphics chip works out how they stand" : "")); }
                 Clock.in(Clock.BODY_DRAW);
                 if (!direct) GlBoxes.bodies();
                 Clock.out(Clock.BODY_DRAW);

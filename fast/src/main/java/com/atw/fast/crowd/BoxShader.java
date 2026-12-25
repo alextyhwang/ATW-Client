@@ -130,4 +130,46 @@ public final class BoxShader {
             + Fog.APPLY
             + "    gl_FragColor = c;\n"
             + "}\n";
+
+    /**
+     * One of the texts above for {@link People}: what comes with each box there is worked out here from three buffers, four whole numbers a texel, and the matrix is the one of
+     * {@link Pose#stand} and {@link Pose#part}. Needs OpenGL 3.3. grown: how much larger than somebody, and 1 for the color of their edge, or x 0 for the bodies themselves.
+     */
+    public static String people(String text) {
+        text = text.replace("#version 120", "#version 330 compatibility");
+        if (!text.contains("attribute ")) return text;
+        return text.replace("attribute vec4 row0, row1, row2, place, size; attribute vec2 texels; attribute vec4 tint, state, hidden;\n", PEOPLE).replace("void main() {\n", "void main() {\n    read();\n");
+    }
+
+    /** The attributes of {@link #people}: a fifth one, a pair of box and person. */
+    public static final String[] PEOPLE_ATTRIBUTES = {"corner", "coef", "normal", "inset", "pair"};
+
+    private static final String PEOPLE = "layout(location = 4) in uint pair;\n"
+            + "vec4 row0, row1, row2, place, size, tint, state, hidden; vec2 texels;\n"
+            + "uniform usamplerBuffer stills, persons, parts; uniform vec2 grown; uniform float shining;\n"
+            + "vec4 bytes(uint v) { return vec4(uvec4(v, v >> 8, v >> 16, v >> 24) & 255u); }\n"
+            + "vec2 halves(uint v) { return vec2(uvec2(v, v >> 16) & 65535u); }\n"
+            + "void read() {\n"
+            + "    int box = int(pair & 65535u) * 4, who = int(pair >> 16) * 3;\n"
+            + "    uvec4 q0 = texelFetch(stills, box), q1 = texelFetch(stills, box + 1), q2 = texelFetch(stills, box + 2), q3 = texelFetch(stills, box + 3);\n"
+            + "    uvec4 w0 = texelFetch(persons, who), w1 = texelFetch(persons, who + 1), w2 = texelFetch(persons, who + 2);\n"
+            + "    int part = int(w2.z + (q3.z & 255u)) * 2;\n"
+            + "    vec3 from = uintBitsToFloat(q0.xyz), large = uintBitsToFloat(uvec3(q0.w, q1.xy)), moved = uintBitsToFloat(uvec3(q1.zw, q2.x)), hangs = uintBitsToFloat(texelFetch(parts, part).xyz), turn = uintBitsToFloat(texelFetch(parts, part + 1).xyz);\n"
+            + "    vec4 at = uintBitsToFloat(w0); vec2 way = uintBitsToFloat(w1.xy) * at.w; vec3 c = cos(turn), s = sin(turn);\n"
+            + "    mat3 turned = mat3(c.z * c.y, s.z * c.y, -s.y,  c.z * s.y * s.x - s.z * c.x, s.z * s.y * s.x + c.z * c.x, c.y * s.x,  c.z * s.y * c.x + s.z * s.x, s.z * s.y * c.x - c.z * s.x, c.y * c.x);\n"
+            + "    mat3 stands = mat3(-way.x, 0.0, way.y,  0.0, -at.w, 0.0,  way.y, 0.0, way.x), whole = stands * turned;\n"
+            + "    vec3 to = stands * (hangs + moved) + at.xyz + whole * from;\n"
+            + "    row0 = vec4(whole[0].x * large.x, whole[1].x * large.y, whole[2].x * large.z, to.x);\n"
+            + "    row1 = vec4(whole[0].y * large.x, whole[1].y * large.y, whole[2].y * large.z, to.y);\n"
+            + "    row2 = vec4(whole[0].z * large.x, whole[1].z * large.y, whole[2].z * large.z, to.z);\n"
+            + "    hidden = vec4(0.0); size = bytes(q2.w); texels = halves(q3.x); state = bytes(w1.z);\n"
+            + "    if (grown.x > 0.0) {\n"
+            + "        vec3 middle = vec3(at.x, uintBitsToFloat(w2.w), at.z) * (1.0 - grown.x);\n"
+            + "        row0 = row0 * grown.x + vec4(0.0, 0.0, 0.0, middle.x); row1 = row1 * grown.x + vec4(0.0, 0.0, 0.0, middle.y); row2 = row2 * grown.x + vec4(0.0, 0.0, 0.0, middle.z);\n"
+            + "        place = vec4(at.x, uintBitsToFloat(w2.w), at.z, 0.0); tint = bytes(grown.y > 0.5 ? w2.y : w2.x) / 255.0;\n"
+            + "    } else {\n"
+            + "        vec4 own = bytes(q3.z); state = vec4(state.xy, own.z > 0.5 ? state.z : 0.0, own.y);\n"
+            + "        place = vec4(halves(shining > 0.5 ? w1.w : q2.y), halves(q2.z)); tint = bytes(q3.y) / 255.0;\n"
+            + "    }\n"
+            + "}\n";
 }

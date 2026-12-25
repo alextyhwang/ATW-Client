@@ -25,12 +25,12 @@ import java.util.Arrays;
  * 32  ubyte4 x 2  color of their shape and of its edge
  * 40  uint        the first of their parts
  * 44  float       the height their edge grows around
- * a part, {@link #PART} bytes: float3 where it hangs, float3 how it is turned around x y z
+ * a part, {@link #PART} bytes: float4 where it hangs, float4 how it is turned around x y z, both with an empty end
  * a list: a box in the lower 16 bits, a person in the upper
  * </pre>
  */
 public final class People {
-    public static final int STILL = 64, PERSON = 48, PART = 24, MOST = 1 << 16;
+    public static final int STILL = 64, PERSON = 48, PART = 32, MOST = 1 << 16;
     private static final int STILL_INTS = STILL / 4, PERSON_INTS = PERSON / 4;
 
     /** Where somebody's boxes lie. Solid ones first, then the others, those that shine, and those of the shape. */
@@ -57,7 +57,7 @@ public final class People {
     private IntBuffer stills = still.asIntBuffer();
     private int boxes, age, dirtyFrom = Integer.MAX_VALUE, dirtyTo;
     private int[] persons = new int[128 * PERSON_INTS];
-    private float[] parts = new float[1024 * 6];
+    private float[] parts = new float[1024 * 8];
     private int many, turned;
     public final Pairs solid = new Pairs(), open = new Pairs(), shines = new Pairs(), shape = new Pairs();
 
@@ -128,10 +128,10 @@ public final class People {
     }
 
     public void part(float x, float y, float z, float ax, float ay, float az) {
-        int i = turned++ * 6;
+        int i = turned++ * 8;
         if (i == parts.length) parts = Arrays.copyOf(parts, i * 2);
         float[] d = parts;
-        d[i] = x; d[i + 1] = y; d[i + 2] = z; d[i + 3] = ax; d[i + 4] = ay; d[i + 5] = az;
+        d[i] = x; d[i + 1] = y; d[i + 2] = z; d[i + 4] = ax; d[i + 5] = ay; d[i + 6] = az;
     }
 
     /** Another one fits into the lists. */
@@ -139,7 +139,7 @@ public final class People {
     public int count() { return many; }
     public int parts() { return turned; }
     public void persons(IntBuffer to) { to.put(persons, 0, many * PERSON_INTS); }
-    public void parts(java.nio.FloatBuffer to) { to.put(parts, 0, turned * 6); }
+    public void parts(java.nio.FloatBuffer to) { to.put(parts, 0, turned * 8); }
 
     /** Room for all boxes that stay, in bytes. */
     public int size() { return still.capacity(); }

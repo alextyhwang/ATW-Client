@@ -67,4 +67,14 @@ class PeopleTest {
         assertTrue(people.known(a));
         assertTrue(people.size() >= 60_000 * People.STILL);
     }
+
+    /** The shader for people is made out of the other one's text. */
+    @Test
+    void theShaderReadsPeopleInPlaceOfAttributes() {
+        for (String text : new String[]{BoxShader.VERTEX, BoxShader.SHINE_VERTEX, BoxShader.EARLY_VERTEX}) {
+            String people = BoxShader.people(text);
+            assertTrue(people.startsWith("#version 330 compatibility\n") && people.contains("void main() {\n    read();\n") && people.contains("void read() {"));
+            assertFalse(people.contains("attribute vec4 row0") || people.contains("attribute vec4 tint"));
+        }
+    }
 }
