@@ -297,7 +297,7 @@ class Run:
             self.do(f"{switch} {way}; look {LAND[1]}; wait 14; bench {switch}-{way}{turn} 5 spin {self.about.get('timer', '')}; wait 104", 40)
         for time in () if self.about.get("nopictures") else (2500, 6000, 11500):
             for way in ("off", "on"):
-                self.do(f"{switch} {way}; server time set {time}; look 60 20; wait 24; snap try-{switch}-{way}-{time}; wait 8", 30)
+                self.do(f"{switch} {way}; server time set {time}; look {self.about.get('view', '60 20')}; wait 24; snap try-{switch}-{way}-{time}; wait 8", 30)
 
     def words(self, packs):
         """Names, a sign, floating words and outlines, by the pack and at full size, and films of small movements for shimmer. "only", "sizes", "films"."""

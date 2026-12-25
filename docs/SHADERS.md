@@ -74,6 +74,9 @@ faint. Words take the depth of the pack's solid world and of the hand, so they s
 list. `-Datw.words.full=false` leaves words to the pack, and an error does too. Outlines get a target of the screen's size and are laid on after the world was scaled up; Lunar draws them against the world's depth, which is
 brought to that size first.
 
+The outline effect and the words' depth are worked out only in the part of the screen where outlined players and words are (`Spot`, `-Datw.spots=false` for the whole screen), with and without a pack. 1.21.11 has the names and signs (`FullWords`),
+but no scaling, so outlines there are as always.
+
 **The shadow map gets no sides of solid blocks that look away from the sun** (`SunSides`): behind them the map is dark already. Leaves and plants keep all sides. `-Datw.shadow.sides=false` sends them all.
 
 Measure with `try_packs.py`: `cost` for every look and level with the chip's times, `scale` for sizes, `compare` for one switch, `words` for names, signs and outlines with films of small movements. On a Mac start with `-Dpuremetal.passTiming=true`.

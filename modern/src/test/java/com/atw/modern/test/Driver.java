@@ -735,6 +735,7 @@ public final class Driver implements Runnable {
             }
             //#if MC == 260401
             case "film": Film.begin(with); wait = 1; break;
+            case "spots": com.atw.modern.shaders.Spot.wanted = with.equals("on"); break;
             case "sunsides": com.atw.modern.shaders.SunSides.wanted = with.equals("on"); break;
             case "fullwords": com.atw.modern.shaders.FullSize.wanted = with.equals("on"); break;
             //#endif

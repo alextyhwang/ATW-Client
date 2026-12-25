@@ -2,9 +2,13 @@
 package com.atw.modern.mixin;
 
 import com.atw.modern.shaders.FullSize;
+import com.atw.modern.shaders.Spot;
 import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.PostChain;
+import net.minecraft.client.renderer.state.level.LevelRenderState;
+import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -21,11 +25,16 @@ public class WorldWordsMixin {
     private RenderTarget entityOutlineTarget;
     @Shadow
     @Final
-    private net.minecraft.client.renderer.GameRenderer gameRenderer;
+    private GameRenderer gameRenderer;
+    @Shadow
+    @Final
+    private LevelRenderState levelRenderState;
 
     @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;submitFeatures(Lnet/minecraft/client/renderer/state/level/LevelRenderState;Lnet/minecraft/client/renderer/SubmitNodeCollector;Z)V"))
     private void atw$begin(CallbackInfo info) {
-        FullSize.begin(new org.joml.Matrix4f(com.mojang.blaze3d.systems.RenderSystem.getModelViewStack()));
+        Matrix4f view = new Matrix4f(RenderSystem.getModelViewStack());
+        Spot.collect(levelRenderState.entityRenderStates, levelRenderState.cameraRenderState.pos, view);
+        FullSize.begin(view);
     }
 
     @Inject(method = "render", at = @At(value = "INVOKE", shift = At.Shift.AFTER, target = "Lnet/minecraft/client/renderer/LevelRenderer;submitFeatures(Lnet/minecraft/client/renderer/state/level/LevelRenderState;Lnet/minecraft/client/renderer/SubmitNodeCollector;Z)V"))
