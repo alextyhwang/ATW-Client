@@ -10,7 +10,8 @@ there is [a plan for real Metal in 1.8.9](research/metal-1.8.9.md).
 
 - **Iris and Pure Metal exclude each other.** Iris 1.12 knows OpenGL and Vulkan and ends the game on any other renderer. `speedmods.txt` says so with `~iris`, and
   `GameMods::holdBack` lets one of them wait before each start, by what `ShaderFiles::renderer` says. An Iris the player added always wins.
-- So the Shaders page says that shaders need OpenGL and offers it for the next start. From there "Use Metal" leads back.
+- So the Shaders page says that shaders need OpenGL and offers it for the next start, if a look was seen with Apple's OpenGL on that version or the player has packs of their own. From there "Use Metal" leads back.
+  Otherwise it says in one line that there are none yet (`ShaderDesk::openGlHelps`).
 - **When Metal does not work**: after a start that does not reach the menu Minecraft itself writes "opengl" into `options.txt`. Without the mod (switched off, not
   downloaded, held back) the launcher passes `--graphicsBackend opengl`, because 26.4's own choice, Vulkan through MoltenVK, stutters.
 - `ShaderFiles::renderer` and the shader looks say `apple` for Apple's OpenGL, `vulkan` for MoltenVK and `metal` for the mod.

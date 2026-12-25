@@ -39,8 +39,8 @@ final class Wordmark {
 
     /**
      * The one spacing there is, whatever the size: a third more than a square between letters, and the same as three and a half such gaps between
-     * words. A square is 2 GUI pixels beside the tabs and above the Esc menu and 3 on the main menu and the loading screen; everything here is rounded
-     * in GUI pixels, so the mark is the same picture in every window. src/launch/launchshow.cpp and scripts/generate_branding.py have the same numbers.
+     * words. A square is 2 GUI pixels beside the tabs and above the Esc menu and 3 on the loading screen; everything here is rounded
+     * in GUI pixels, so the mark is the same picture in every window. Only the main menu's is counted in real pixels (menu). src/launch/launchshow.cpp and scripts/generate_branding.py have the same numbers.
      */
     static int gap(int cell) { return Math.round(cell * 4 / 3f); }
 
@@ -77,6 +77,35 @@ final class Wordmark {
         Paint.texture(baked.texture.getGlTextureId(), left - baked.margin, Math.round(top) - baked.margin, baked.width, baked.height, 0, 0, 1, 1, 0xFFFFFFFF);
     }
 
+    /**
+     * The name on the main menu. Its buttons are narrower than the loading screen's bar, so the name gets smaller on its way there: moved is 0 for the loading
+     * screen and 1 for the menu. There its squares are whole real pixels, the most that stay within the buttons.
+     */
+    static void menu(float centerX, float from, float to, float moved) {
+        Baked small = fine(NAME, menuSquare(), Theme.accent());
+        if (moved >= 1) {
+            float left = Math.round(centerX - across(NAME, menuSquare()) / 2f);
+            Paint.texture(small.texture.getGlTextureId(), left - small.margin, Math.round(to) - small.margin, small.width, small.height, 0, 0, 1, 1, 0xFFFFFFFF);
+            return;
+        }
+        Baked large = baked(NAME, Room.MARK, Theme.accent());
+        float scale = 1 + (across(NAME, menuSquare()) / (across(NAME, Room.MARK) * Paint.cell()) - 1) * moved, wide = large.width * scale;
+        Paint.texture(large.texture.getGlTextureId(), centerX - wide / 2, from + (to - from) * moved - large.margin * scale, wide, large.height * scale, 0, 0, 1, 1, 0xFFFFFFFF);
+    }
+
+    /** Real pixels for a square of the name on the main menu: 5, 7, 9, 12 and 14 for GUI pixels of 2 to 6. */
+    static int menuSquare() { return Math.max(1, Math.round(Paint.cell() * 7 / 3)); }
+
+    private static Baked fine(String text, int pixels, Theme.Accent accent) {
+        String key = text + "fine" + pixels + accent + Paint.s;
+        Baked baked = BAKED.get(key);
+        if (baked != null) return baked;
+        int unit = Math.max(1, Math.round(Paint.cell())), margin = 15 * unit;
+        BufferedImage image = paint(text, pixels, 1, unit, margin, accent);
+        BAKED.put(key, baked = new Baked(new DynamicTexture(image), image.getWidth(), image.getHeight(), margin));
+        return baked;
+    }
+
     private static Baked baked(String text, int square, Theme.Accent accent) {
         String key = text + square + accent + Paint.s;
         Baked baked = BAKED.get(key);
@@ -88,7 +117,10 @@ final class Wordmark {
     }
 
     /** Shaded faces with a lit top edge, a deep solid edge below, a dark outline and a soft shadow. unit is how many real pixels a GUI pixel has. */
-    static BufferedImage paint(String text, int square, int unit, int margin, Theme.Accent accent) {
+    static BufferedImage paint(String text, int square, int unit, int margin, Theme.Accent accent) { return paint(text, square, unit, unit, margin, accent); }
+
+    /** soft is what the shadow is measured in. */
+    private static BufferedImage paint(String text, int square, int unit, int soft, int margin, Theme.Accent accent) {
         int cell = square * unit, across = across(text, square) * unit, depth = depth(square) * unit, line = line(square) * unit, tall = HEIGHT * cell;
         int width = across + 2 * margin, height = tall + depth + 2 * margin;
         int left = margin;
@@ -106,11 +138,11 @@ final class Wordmark {
             for (int px = 0; px < width; px++)
                 for (int up = 0; up <= depth && up <= y && body[y * width + px] == 0; up++) body[y * width + px] = face[(y - up) * width + px];
         });
-        float[] soft = new float[width * height];
-        for (int i = 0; i < soft.length; i++) soft[i] = body[i] != 0 ? 1 : 0;
-        float spread = 4.5f * unit;
-        float[] shadow = blur(blur(soft, width, height, spread, true), width, height, spread, false);
-        int fall = 2 * unit;
+        float[] shape = new float[width * height];
+        for (int i = 0; i < shape.length; i++) shape[i] = body[i] != 0 ? 1 : 0;
+        float spread = 4.5f * soft;
+        float[] shadow = blur(blur(shape, width, height, spread, true), width, height, spread, false);
+        int fall = 2 * soft;
         int[] pixels = new int[width * height];
         rows(height, y -> { for (int px = 0; px < width; px++) {
             int i = y * width + px, color;

@@ -186,7 +186,7 @@ class RoomTest {
             String where = RowCheck.name(each);
             float size = Type.of(Type.BUTTON);
             assertEquals(0, size % Type.GRID, where);
-            assertTrue(size >= Type.of(Type.ROW) * 3 / 2 && size <= Type.of(Type.ROW) * 5 / 3 + 0.01f, where + ": " + size);
+            assertTrue(size >= Type.of(Type.ROW) * 5 / 4 && size <= Type.of(Type.ROW) * 3 / 2, where + ": " + size);
             List<Paint.Mark> marks = RowCheck.drawn(() -> HudMenu.draw(true, true, "Advancements", false, button -> { }));
             for (String word : new String[] {"Back to Game", "Mods", "Settings", "Save and Quit to Title"}) {
                 Paint.Mark text = marks.stream().filter(mark -> mark.what().equals("text") && mark.words().equals(word)).reduce((shadow, letters) -> letters).orElseThrow(() -> new AssertionError(word + " is cut in " + where));
@@ -194,6 +194,24 @@ class RoomTest {
                 assertEquals(face.y() + face.height() / 2, text.y() + text.height() / 2, 1.01f, word + " in " + where);
                 assertEquals(face.x() + face.width() / 2, text.x() + text.width() / 2, size / Type.GRID + 1, word + " in " + where);
             }
+        }
+    }
+
+    /** The end of an address says whose it is. */
+    @Test void aQuestionShowsAWholeAddress() throws Exception {
+        String address = "play.a-server-with-a-very-long-name-of-many-letters.example.net";
+        for (float[] each : RowCheck.WINDOWS) {
+            window(each);
+            String where = RowCheck.name(each);
+            assertEquals(address, String.join("", AskBox.wrap(address)), where);
+            List<Paint.Mark> marks = RowCheck.drawn(() -> AskBox.draw(address, List.of(), "Cancel", "Join", () -> { }, () -> { }));
+            // It comes up slowly.
+            for (int again = 0; marks.isEmpty() && again < 50; again++) {
+                Thread.sleep(4);
+                marks = RowCheck.drawn(() -> AskBox.draw(address, List.of(), "Cancel", "Join", () -> { }, () -> { }));
+            }
+            assertTrue(marks.stream().anyMatch(mark -> mark.words().equals("Cancel")), where);
+            assertNull(RowCheck.touching(marks, 720 - 178 + 24, 720 + 178 - 24), where);
         }
     }
 
