@@ -43,11 +43,6 @@ final class Labels {
         return able && (Game.shaders() ? AfterShaders.reached() : GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM) == 0);
     }
 
-    static int texture(int page) {
-        Minecraft.getMinecraft().getTextureManager().bindTexture(Game.letters(page));
-        return GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-    }
-
     /** After a shader pack has finished its picture: with its depth, and with the light the game would have bound. */
     static void after(float[] at, int labels) {
         int light = Game.lightmap();
@@ -67,7 +62,7 @@ final class Labels {
 
     static void draw(float[] at, int labels) {
         turn();
-        if (HandOver.labels(at, labels, side, low)) return;
+        if (!late && Direct.names(at, labels, side, low)) return;
         if (program == 0) compile();
         GL20.glUseProgram(program);
         int mode = GL11.glIsEnabled(GL11.GL_FOG) ? GL11.glGetInteger(GL11.GL_FOG_MODE) : 0;
@@ -137,6 +132,13 @@ final class Labels {
             GL20.glVertexAttribPointer(3, 2, GL11.GL_UNSIGNED_SHORT, false, LabelBank.STRIDE, 20L);
             GL11.glDrawArrays(GL11.GL_QUADS, 0, quads * 4);
         }
+    }
+
+    /** OpenGL's buffer with everything that stands on this page. */
+    static int buffer(int page) {
+        send(page);
+        GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
+        return COPIES.get(page).buffer;
     }
 
     private static void send(int page) {

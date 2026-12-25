@@ -133,7 +133,7 @@ public final class Bodies {
     private static int helds;
     private static final ArrayList<Later> LATER = new ArrayList<>();
     private static int laters;
-    private static long now, last, denied;
+    private static long now, last;
     private static double budget, turns;
     private static boolean open, writing, taking, reported, packed, shadow;
     /** With a shader pack too. */
@@ -182,7 +182,7 @@ public final class Bodies {
         frontShines.clear();
         helds = 0;
         through = gaps = false;
-        first = early && walls != FULL && !HandOver.asked();
+        first = early && walls != FULL;
         laters = 0;
         if (packed) Packed.begin(shadow);
         open = true;
@@ -208,7 +208,7 @@ public final class Bodies {
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static void draw(Render render, Entity who, double x, double y, double z, float yaw, float partial) {
         if (!open || writing || !(who instanceof EntityOtherPlayerMP && render.getClass() == RenderPlayer.class || who.getClass() == EntityArmorStand.class && render.getClass() == ArmorStandRenderer.class)
-                || now < denied || !timed((RendererLivingEntity<EntityLivingBase>) render, (EntityLivingBase) who, x, y, z, yaw, partial)) render.doRender(who, x, y, z, yaw, partial);
+                || !timed((RendererLivingEntity<EntityLivingBase>) render, (EntityLivingBase) who, x, y, z, yaw, partial)) render.doRender(who, x, y, z, yaw, partial);
     }
 
     private static boolean timed(RendererLivingEntity<EntityLivingBase> render, EntityLivingBase who, double x, double y, double z, float yaw, float partial) {
@@ -359,7 +359,7 @@ public final class Bodies {
         int block = l.block, sky = l.sky;
         boolean shown = !packed && rig.real && (rig.unseen ? mod.shouldRenderInvisOverlay() : mod.shouldRenderChams());
         // Behind walls a shape is enough. Where nobody could draw it, everybody stays whole.
-        boolean flat = shown && !rig.unseen && walls != FULL && !HandOver.asked(), whole = !flat || !skip || !hidden(rig, x, y, z);
+        boolean flat = shown && !rig.unseen && walls != FULL, whole = !flat || !skip || !hidden(rig, x, y, z);
         l.whole = whole;
         l.front = first && shown && rig.unseen;
         l.through = shown && !rig.unseen && !flat;
@@ -464,7 +464,10 @@ public final class Bodies {
         open = false;
         try {
             if (packed) { packed(); return; }
-            if (first && fills.count() > 0) {
+            Clock.in(Clock.BODY_DRAW);
+            boolean direct = bodies.count() + fills.count() + GlThings.things.count() > 0 && Direct.crowd();
+            Clock.out(Clock.BODY_DRAW);
+            if (first && !direct && fills.count() > 0) {
                 Clock.in(Clock.OUTLINES);
                 GlBoxes.shapes();
                 Clock.out(Clock.OUTLINES);
@@ -472,12 +475,11 @@ public final class Bodies {
             if (bodies.count() + fills.count() + GlThings.things.count() > 0) {
                 if (!reported) { reported = true; OptimalZoneMod.log("[ATW Overlay] Players, armor and outlines of a crowd in one buffer"); }
                 Clock.in(Clock.BODY_DRAW);
-                boolean drawn = GlBoxes.bodies();
+                if (!direct) GlBoxes.bodies();
                 Clock.out(Clock.BODY_DRAW);
-                if (!drawn) { again(); return; }
             }
             Clock.in(Clock.THINGS);
-            GlThings.draw();
+            if (!direct) GlThings.draw();
             Clock.out(Clock.THINGS);
             Clock.in(Clock.LAYERS);
             for (int i = 0; i < laters; i++) if (LATER.get(i).whole && LATER.get(i).rig.rest.length > 0) later(LATER.get(i));
@@ -527,17 +529,6 @@ public final class Bodies {
         if (laters > 0) { GlStateManager.disableBlend(); GlStateManager.enableCull(); GlStateManager.color(1, 1, 1, 1); }
         Clock.out(Clock.LAYERS);
         for (int i = 0; i < laters; i++) after(LATER.get(i));
-    }
-
-    /** Nobody could draw them: the game does, still in this frame, and in the next second too. */
-    private static void again() {
-        denied = now + FRESH;
-        for (int i = 0; i < laters; i++) {
-            Later l = LATER.get(i);
-            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, l.block, l.sky);
-            GlStateManager.color(1, 1, 1, 1);
-            l.rig.render.doRender(l.rig.who, l.x, l.sneak ? l.y + 0.125 : l.y, l.z, l.rig.yaw, l.partial);
-        }
     }
 
     private static void later(Later l) {
@@ -672,7 +663,7 @@ public final class Bodies {
                     flashing = layer.shouldCombineTextures();
                     int plain = found.size();
                     boolean before2 = broken;
-                    broken = shining && HandOver.asked();
+                    broken = false;
                     shineAge = age;
                     shines2 = 0;
                     layer.doRenderLayer(who, swing, amount, partial, age, head, pitch, PIXEL);

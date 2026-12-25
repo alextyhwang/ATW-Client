@@ -104,7 +104,8 @@ Traps:
 - The shine on armor is drawn where the depth is the same to the last bit. So its corners come out of the same program as the armor's, with a switch, and not out of one of its own.
 - With a shader pack the game's corners of an item are 56 bytes instead of 28, and the normal comes after the light (`Bodies.drawn`).
 - `-Datw.crowd.clock=log` writes every ten seconds where the time of a crowd goes, and what went the old way and why. Look there first: a level line drawn alone cost more than all names together, and nothing said so.
-- `Crowds.backend` gives the same records to another renderer (Metal). When it says no, OpenGL or the game draws in the same frame.
+- Where our Metal library draws, `Direct` gives it the same records in one call for bodies, things and shapes and one for names ([how](../../../fast/README.md#straight-to-metal)). When it says no, and for whole bodies behind walls and
+  everything in front, OpenGL draws in the same frame. `ATW_CROWD_DIRECT=0`, or `Direct.on` while the game runs, for comparisons.
 
 ## Name tags
 

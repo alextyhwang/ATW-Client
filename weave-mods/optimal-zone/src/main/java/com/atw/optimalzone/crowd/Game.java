@@ -22,7 +22,7 @@ public final class Game {
 
     private Game() {}
 
-    public static void use(OptimalZoneMod mod) { Bodies.mod = mod; }
+    public static void use(OptimalZoneMod mod) { Bodies.mod = mod; Direct.prepare(); }
 
     public static void begin() { Names.begin(); Bodies.begin(); }
 
