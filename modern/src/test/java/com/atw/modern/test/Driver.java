@@ -93,6 +93,9 @@ public final class Driver implements Runnable {
                 return;
             }
         }
+        //#if MC == 260401 || MC == 12111
+        Hands.hold();
+        //#endif
         while (!steps.isEmpty() && wait == 0 && settling == 0) {
             String step = steps.poll().trim();
             // A player clicks what is on screen; a busy computer may not have drawn it yet.
@@ -136,6 +139,9 @@ public final class Driver implements Runnable {
             case "lobby": if (!Lobby.step(with)) { steps.addFirst("lobby " + with); wait = 1; } break;
             //#endif
             case "crowd": crowd(Integer.parseInt(with)); break;
+            //#if MC == 260401 || MC == 12111
+            case "hands": Hands.fill(fakes); break;
+            //#endif
             case "fighters":
                 c.chams = c.minimap = true;
                 if (Mc.hudHidden()) throw new IllegalStateException("HUD hidden");
