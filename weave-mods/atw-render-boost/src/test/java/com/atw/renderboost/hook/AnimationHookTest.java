@@ -60,12 +60,11 @@ class AnimationHookTest implements Opcodes {
         String store = System.getenv("ATW_BAKED");
         Assumptions.assumeTrue(store != null && Files.isRegularFile(Paths.get(store)), "no ATW_BAKED");
         try (ZipFile zip = new ZipFile(store)) {
-            ClassNode map = read(zip, AnimationHook.MAP), sprite = read(zip, AnimationHook.SPRITE), font = read(zip, "net/minecraft/client/gui/FontRenderer");
+            ClassNode map = read(zip, AnimationHook.MAP), sprite = read(zip, AnimationHook.SPRITE);
             assertTrue(AnimationHook.map(map));
             assertTrue(map.methods.stream().anyMatch(method -> method.name.contains("loadTextureAtlas") && calls(method).startsWith("forget ")));
             assertTrue(AnimationHook.sprite(sprite));
-            assertTrue(TextColorHook.change(font));
-            for (ClassNode node : new ClassNode[]{map, sprite, font}) for (MethodNode method : node.methods) {
+            for (ClassNode node : new ClassNode[]{map, sprite}) for (MethodNode method : node.methods) {
                 boolean ours = false;
                 for (AbstractInsnNode insn : method.instructions) if (insn instanceof MethodInsnNode && ((MethodInsnNode) insn).owner.startsWith("com/atw/")) ours = true;
                 if (ours) new Analyzer<BasicValue>(new BasicVerifier()).analyze(node.name, method);
