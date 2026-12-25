@@ -66,13 +66,17 @@ creeps on a little while there is no news.
 On Windows and the Mac, a version with a film in `branding/film` has a camera flight through rooms instead of the squares, which comes to rest on the main menu's picture (`src/launch/film.*`).
 Linux keeps the squares: its package has no decoder for H.265, and what a system brings differs with the graphics card and the distribution.
 
-- The launcher shows the picture where the flight begins (`Scenes::Kind::Cover`), never its end. It moves from the moment it fills the window, and the letters land over it: it never stands still.
-- `FilmPace` decides the speed and, in the gap after each room, whether the next room or the ending follows. All gaps look the same, so nobody sees the change. It aims at how long the
-  last start took, goes no further into the ending than that says, never into the last 4.5 seconds before the game reports its own progress, and never stands still. Once the menu is drawn
-  it arrives within half a second or fades.
-- Every picture on the screen is blended from the two of the film around it, in whole steps of the monitor's refresh. Showing the nearest one stutters.
+- A film can begin at several places (`starts` in its `.json`, each with a picture). `FilmPlan::begin` takes the one that leaves as much of the film as the game needed the last time, so a computer that is ready
+  after 8 seconds sees a short flight and not the first third of a long one. The launcher shows that picture (`Scenes::Kind::Cover`), never the end. It moves from the moment it fills the window, and the letters land over
+  it: it never stands still.
+- `FilmPace` decides the speed and, in the gap after each room, whether the next room or the ending follows. All gaps look the same, so nobody sees the change. It aims at how long the last start took and never stands
+  still. **The last 4.2 seconds of the film wait for the menu**: once it is drawn, the camera flies what is left in one curve, about a second long and never more than four, down to the film's last picture, and the menu
+  waits for it. A guess that was wrong only makes that curve longer. Nothing fades from one view to another. `pace_test` plays starts of 4 to 60 seconds with right and wrong guesses.
+- A graphics card that could not fly the rest in four seconds stops the film, and the menu's picture comes over it in squares.
+- Every picture on the screen is blended from the two of the film around it, in whole steps of the monitor's refresh. Showing the nearest one stutters. Where it goes faster than the film, it is the mean of up to
+  five that it passed, as in a real camera.
 - **The last picture of the launcher and the first of the game are the same**, so the change cannot be seen: name, words and bar on the same pixels (`RoomTest`), the film's last
-  picture is the menu's. So a film and `branding/scenes/VERSION.jpg` are made together and go into every package together. On the Mac the colors have to mean the same too: up to 26.1 the game's window takes the screen's own, since 26.2 it asks for sRGB. `LaunchShow::appear` does as the
+  picture is the menu's, also where the menu's is darker in the middle (`NIGHT` in `encode.sh`). So a film and `branding/scenes/VERSION.jpg` are made together and go into every package together. On the Mac the colors have to mean the same too: up to 26.1 the game's window takes the screen's own, since 26.2 it asks for sRGB. `LaunchShow::appear` does as the
   game does, and the film's layer as its window. Saved pictures do not show a difference there; only what macOS makes of a window does (`CGWindowListCreateImage`, which a program may ask about its own).
 - In full screen on the Mac the picture stands still for up to 0.2 s shortly before the menu, while macOS gives the game the whole screen.
 - `filmplayer.*` reads the file, keeps the pace and changes scenes for both systems. `film_win.cpp` and `film_mac.mm` only decode and draw.
@@ -83,7 +87,8 @@ Linux keeps the squares: its package has no decoder for H.265, and what a system
 - The Mac plays the same files with VideoToolbox and Metal, at the real pixels of a Retina screen. VideoToolbox wants to hear about the whole stream first, which the files leave out, so `film_mac.mm`
   writes that down again from the table of the pictures. The fingerprint has to match there too. It shows about 60 pictures a second, also on a screen with 120, to keep the Mac cool. A Mac that is
   already hot or has no memory left gets the squares.
-- `film_test VERSION SECONDS` ([the test build](../README.md#tests)) plays a film alone, without a game, and says how many pictures came late. In a test build on the Mac the folder `ATW_FILM_OUT` gets a picture of every
+- `film_test VERSION SECONDS` ([the test build](../README.md#tests)) plays a film alone, without a game, and says how many pictures came late. In a test build of the launcher `ATW_FILM_OUT` (a folder) and
+  `ATW_FILM_ALL=2` save every second picture of a real start as the player sees it. In a test build on the Mac the folder `ATW_FILM_OUT` gets a picture of every
   second and the times the screen really showed each one.
 - No film, no decoder, a player's own menu picture or less motion give the squares too. `data/tmp/launch-show/film` says why.
 - The menu's picture of such a version is the film's last picture. A usual start sees each room once.
