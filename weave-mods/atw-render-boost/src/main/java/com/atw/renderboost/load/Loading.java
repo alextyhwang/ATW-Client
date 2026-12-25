@@ -4,6 +4,7 @@ import java.lang.reflect.Field;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
+import com.atw.renderboost.ground.GroundSearch;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.client.renderer.chunk.ChunkRenderDispatcher;
@@ -112,6 +113,7 @@ public final class Loading {
 
     /** At the start of a frame: whether to search although nothing moved. */
     public static boolean owed() {
+        if (GroundSearch.late()) return true;
         if (!SEARCH || owed == 0) return false;
         if (System.nanoTime() > until && !gliding(Minecraft.getMinecraft().getRenderViewEntity())) owed--;
         return true;
