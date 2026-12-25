@@ -1,8 +1,6 @@
 All video settings
-Emote Wheel
 Everything that moves
 Freelook
-Join Emote
 Mod Menu
 Nothing that moves
 OptiFine cape
@@ -12,8 +10,6 @@ Skip Node
 Snaplook
 Sneak Keybind
 Snooper data
-Spray Snap Keybind
-Spray Wheel
 Sprint Keybind
 Super secret settings
 Toggle Chat Visibility
@@ -77,7 +73,6 @@ any/answerColor
 any/answerSphinxQuestionKeybind
 any/apolloButtonCommandWhitelist
 any/apolloButtonUrlWhitelist
-any/apolloNotifications
 any/apolloTeams
 any/appendPreviewToTooltip
 any/applyToAll
@@ -507,15 +502,6 @@ any/dynamicSprint
 any/earlyColor
 any/eggsAndSnowballsUsed
 any/elements
-any/emote1Keybind
-any/emote2Keybind
-any/emote3Keybind
-any/emote4Keybind
-any/emote5Keybind
-any/emote6Keybind
-any/emote7Keybind
-any/emote8Keybind
-any/emoteWheelKeybind
 any/enableAll
 any/enableFlyBoostKeybind
 any/enableHat
@@ -592,11 +578,7 @@ any/forwardPersonKey
 any/fovToggleKeybind
 any/fpsToggleKeybind
 any/freelookToggleKeybind
-any/friendMenuKey
-any/friendOnlineStatus
 any/friendlyColor
-any/friendsMenu
-any/friendsMenuLeft
 any/frostOverlay
 any/fuelAmount
 any/fullBrightToggle
@@ -628,8 +610,6 @@ any/griffinBurrowEstimates
 any/groundArrows
 any/groundScanCap
 any/groupBait
-any/groupEmoteJoinRadius
-any/groupEmoteJoinRadiusColor
 any/growthHudInGarden
 any/guiAnimationDirection
 any/guiAnimationDuration
@@ -679,7 +659,6 @@ any/hideLeaveMessages
 any/hideLeggings
 any/hideLobbyID
 any/hideLocatorBar
-any/hideLockedCosmetics
 any/hideMidasStaff
 any/hideMysteryBoxAnnouncements
 any/hideNPC
@@ -834,7 +813,6 @@ any/hotspotOverlay
 any/hotspotOverlayColor
 any/hoverImagePreview
 any/hudCaching
-any/hudLayoutColor
 any/hudStyle
 any/hurtCamToggleKeybind
 any/hurtCameraShake
@@ -893,7 +871,6 @@ any/itemStarsAsStack
 any/itemTrackerToggleKeybind
 any/itemTransforms
 any/jamsOthersVolume
-any/joinEmoteKeybind
 any/jumpColor
 any/keepBold
 any/keepItalic
@@ -936,7 +913,6 @@ any/labelScale
 any/lateColor
 any/lavaSourceOutline
 any/leapMessage
-any/legacyLightingWarning
 any/levelHead
 any/lifeBlessingColor
 any/lightOverlayDynamicColor
@@ -974,8 +950,6 @@ any/lowMemColor
 any/lowPingNumberColor
 any/lowercase
 any/lowestColor
-any/lunarFriends
-any/lunarNotify
 any/lunarSoundsVolume
 any/m7CustomDragonPriority
 any/m7DragonAlerts
@@ -991,7 +965,6 @@ any/m7RelicWaypoints
 any/mageBeamColor
 any/mageBeamThickness
 any/mageBeamTime
-any/mainMenuStyle
 any/maliciousServerIpWhitelist
 any/mapName
 any/mapPreviewSize
@@ -1027,7 +1000,6 @@ any/minimalViewBobbing
 any/minimizeStats
 any/minionLevelAsStack
 any/modMenu
-any/modToggleNotification
 any/mode
 any/modernKeybindHandling
 any/momentumToggleKeybind
@@ -1103,7 +1075,6 @@ any/overrideItemGlint
 any/overridePingTextColor
 any/overridePreviewSettings
 any/overrideXpOrbColor
-any/ownJamsVolume
 any/ownName
 any/ownerDisplay
 any/ownerSuffix
@@ -1113,10 +1084,7 @@ any/packExtension
 any/packIcon
 any/packOrder
 any/packOrganizerToggleKeybind
-any/packPreviews
 any/padding
-any/pairedEmoteJoinRadius
-any/pairedEmoteJoinRadiusColor
 any/particleChangerToggleKeybind
 any/particleMultiplier
 any/particlePhysics
@@ -1156,7 +1124,6 @@ any/popAnimCustomPos
 any/popAnimDuration
 any/popRotateSpeed
 any/popupDurationSec
-any/popupLocation
 any/position
 any/positionOneColor
 any/positionTwoColor
@@ -1179,7 +1146,6 @@ any/powerBlessingColor
 any/preferAccept
 any/prefixColor
 any/presetBiomeColor
-any/previewAntiAliasing
 any/previewKey
 any/previousPageKeybind
 any/previousTrackKeybind
@@ -1251,7 +1217,6 @@ any/remove
 any/removeGuildMotd
 any/removeGuildOnTab
 any/removeLobbyStatuses
-any/removeSprayKeybind
 any/renderBar
 any/renderBossText
 any/renderClothCloaks
@@ -1488,7 +1453,6 @@ any/showHoe
 any/showHotkeyButton
 any/showHud
 any/showHudIcons
-any/showHudInShiftTab
 any/showIcon
 any/showIconExamples
 any/showIcons
@@ -1528,11 +1492,7 @@ any/showLividHealth
 any/showLootShareWarning
 any/showLosses
 any/showLotus
-any/showLunarCosmetics
 any/showLunarIconsOnRight
-any/showLunarJIT
-any/showLunarResources
-any/showLunarTurbo
 any/showMageOutlaw
 any/showMagmaBoss
 any/showMagmafish
@@ -1552,7 +1512,6 @@ any/showNametag
 any/showNearbyHooks
 any/showNearbyPlayers
 any/showNeckwear
-any/showNewBubbles
 any/showNextRain
 any/showOnlyOnPauseScreen
 any/showOthers
@@ -1647,7 +1606,6 @@ any/showTokens
 any/showTotal
 any/showToxicArrowPoison
 any/showTwilightArrowPoison
-any/showUICursors
 any/showUltimateEnchant
 any/showUpgradeCost
 any/showVacuumTrail
@@ -1926,17 +1884,7 @@ any/spiritLeapNames
 any/spiritLeapQuickLeapScale
 any/spiritLeapTankColor
 any/spiritLeapTankKeybind
-any/spray1Keybind
-any/spray2Keybind
-any/spray3Keybind
-any/spray4Keybind
-any/spray5Keybind
-any/spray6Keybind
-any/spray7Keybind
-any/spray8Keybind
-any/sprayAlwaysSnap
 any/sprayRenderMode
-any/sprayWheelKeybind
 any/sprintKeybindOverride
 any/sprintMax
 any/sprintMin
@@ -1993,7 +1941,6 @@ any/stormEnragedTimeToShow
 any/stormPurplePadDynamicColor
 any/stormPurplePadTime
 any/streamerModeBehaviour
-any/streamerModeNotification
 any/stuckArrows
 any/style
 any/subjectColor
@@ -2102,7 +2049,6 @@ any/valueColor
 any/vampireIchorDisplay
 any/vampireSteakDisplay
 any/vanillaBlendingColor
-any/vanillaLanguageMenu
 any/vanillaMode
 any/vertical
 any/verticalKeybind
@@ -2258,11 +2204,9 @@ general/cloak
 general/compactMenu
 general/disableHotbarScrolling
 general/entityShadow
-general/fullbrightDisabledNotice
 general/glasses
 general/groundArrows
 general/highDPIScale
-general/ingameUiTransparency
 general/keepInventoryCentered
 general/lazyChunkLoading
 general/lockMods
@@ -2272,7 +2216,6 @@ general/minimalViewBobbing
 general/neckwear
 general/rawMouseInput
 general/redString
-general/reducedDebugInfoWarning
 general/searchOptions
 general/shoes
 general/showHudInDebug
@@ -2281,10 +2224,7 @@ general/sortingOptions
 general/streamerMode
 general/stuckArrows
 general/suits
-general/transparentBackground
 general/tutorialHints
-general/uiScrollMomentum
-general/uiScrollSpeed
 general/verifyTransfers
 gui_scale/hotbarScale
 gui_scale/inventoryScale
@@ -2652,12 +2592,10 @@ particle_changer/hideFirstPersonParticles
 particle_changer/particleMultiplier
 performance/fastEntityState
 performance/fasterPackLoading
-performance/limitMenuFps
 performance/terrainAtlasMinLod
 performance/turboBlockEntityMode
 performance/turboBoost
 performance/turboEntityMode
-performance/webUiSamples
 potion_effects/*
 rawinput/Mouse
 scoreboard/hideScoreboard

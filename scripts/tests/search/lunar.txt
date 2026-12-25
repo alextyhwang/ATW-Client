@@ -1,0 +1,15 @@
+allowAnalyticsCollection
+blurLunarBackground
+blurLunarToggle
+chatEmojiSendShortcodes
+highDPIScale
+lunarSoundsVolume
+nametagBadge
+nametagLogo
+showLunarIconsOnRight
+tabBadge
+tabLogo
+turboBoost
+useLunarAlias
+useMinecraftGUIScale
+useMinecraftScale
