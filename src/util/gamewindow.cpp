@@ -27,6 +27,8 @@ struct Library {
     decltype(&::XSetErrorHandler) setErrorHandler = nullptr;
     decltype(&::XSync) sync = nullptr;
     decltype(&::XGetSelectionOwner) getSelectionOwner = nullptr;
+    decltype(&::XQueryKeymap) queryKeymap = nullptr;
+    decltype(&::XKeysymToKeycode) keysymToKeycode = nullptr;
     Display* display = nullptr;
     Window root = 0;
 
@@ -42,7 +44,8 @@ struct Library {
         if (take(openDisplay, "XOpenDisplay") && take(internAtom, "XInternAtom") && take(getWindowProperty, "XGetWindowProperty") && take(changeProperty, "XChangeProperty")
                 && take(free, "XFree") && take(queryTree, "XQueryTree") && take(getWindowAttributes, "XGetWindowAttributes")
                 && take(translateCoordinates, "XTranslateCoordinates") && take(sendEvent, "XSendEvent") && take(withdrawWindow, "XWithdrawWindow")
-                && take(getImage, "XGetImage") && take(setErrorHandler, "XSetErrorHandler") && take(sync, "XSync") && take(getSelectionOwner, "XGetSelectionOwner")) {
+                && take(getImage, "XGetImage") && take(setErrorHandler, "XSetErrorHandler") && take(sync, "XSync") && take(getSelectionOwner, "XGetSelectionOwner")
+                && take(queryKeymap, "XQueryKeymap") && take(keysymToKeycode, "XKeysymToKeycode")) {
             // A connection of our own; Qt's may be a Wayland one.
             display = openDisplay(nullptr);
             root = display ? DefaultRootWindow(display) : 0;
@@ -165,6 +168,16 @@ void GameWindow::activate(quintptr window) {
         return;
     const Careful careful;
     tell(window, "_NET_ACTIVE_WINDOW", 2);      // 2: the player asked for it
+}
+
+bool GameWindow::spaceDown() {
+    if (!x().display)
+        return false;
+    const Careful careful;
+    char keys[32] = {};
+    x().queryKeymap(x().display, keys);
+    const int code = x().keysymToKeycode(x().display, 0x20);      // XK_space
+    return code && keys[code / 8] & 1 << code % 8;
 }
 
 void GameWindow::hide(quintptr window) {

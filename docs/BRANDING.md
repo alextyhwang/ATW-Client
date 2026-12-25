@@ -53,5 +53,7 @@ Nothing of ours falls back to Lunar's menus, and Lunar cannot open them by itsel
 
 - **`Menus.USED`, `USED` in `atw.js` and `Patch.SHUT` belong together.** To use another page of Lunar's, add its route to the first two and take it out of the third.
 - Lunar ends the game when its main menu stays empty for some seconds ("main menu stayed blank"). `Patch` takes that check out; without it, hiding the menu would be a crash.
+- Lunar's main menu, `/home`, opens unseen behind ours whenever the title screen is asked for, and Lunar's start waits for it. A page that is open gets every click and key, so `Patch.unheard` says
+  no for that one; without it our buttons are dead after leaving a world. To test it: the driver's `open title`, then a real click.
 - To provoke errors in newer versions, use the driver's `fail MainMenu` (`PauseMenu`, `ModsWindow`, `Loading`, ...); `lunars btnLocker` presses one of Lunar's own buttons. On 1.8.9 start with
   `-Datw.fail=title,background` (`custom`, `layout`, `editor`, `window`, `loading`); `once` in front lets each fail one time.
