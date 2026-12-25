@@ -245,7 +245,7 @@ public final class ModsWindow {
         }
     }
 
-    /** True when shown is the game screen around this window, which Escape then closes. */
+    /** True when shown is the game screen around this window. Escape then goes one step back in it, and closes it at last. */
     static boolean escape(Object shown) {
         Object inner = Lunar.get(shown, GAME_SCREEN);
         if (Lunar.is(inner, WRAPPED_MENU)) inner = Lunar.get(inner, WRAPPED_SCREEN);
@@ -253,6 +253,9 @@ public final class ModsWindow {
         if (own < 0 && AtwModPage.stop() || TextBox.escape()) return true;
         if (own == SHADERS && ShadersPage.back() || settings() && SettingsPage.back()) return true;
         if (own < 0 && tab() == SETTINGS && !settings()) showSettings();
+        // From the page of a mod to the list, as its arrow does.
+        else if (own < 0 && Lunar.is(content(), MODS_PAGE) && AtwModPage.shown()) AtwModPage.close();
+        else if (own < 0 && Lunar.is(content(), MOD_PAGE)) showMods();
         else close();
         return true;
     }
