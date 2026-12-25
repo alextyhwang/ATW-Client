@@ -13,6 +13,7 @@ weave {
         entryPoints = listOf("com.atw.optimalzone.OverlayInitializer")
         hooks = listOf(
             "com.atw.optimalzone.hook.LunarMapHook",
+            "com.atw.optimalzone.hook.ArmorPlacesHook",
             "com.atw.optimalzone.hook.PlayerDrawHook",
             "com.atw.optimalzone.hook.AfterShadersHook",
             "com.atw.optimalzone.hook.FastTerrainHook",

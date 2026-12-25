@@ -50,6 +50,12 @@ the map is ours. The rest of Lunar's settings only served its own drawing, so th
 The one map costs what ours alone did, 21 ms of a second at 237 FPS, where both had cost 64 ([numbers](../../docs/archive/OVERLAY_MEASUREMENTS.md)). Shapes that never change are kept
 (`MapPen.stamp`), and so are the coordinates until they change. How it is drawn: [RENDERING.md](docs/RENDERING.md#the-map-on-the-screen-playerminimaprenderer).
 
+## Armor Status
+
+Our packages up to v14 brought a layout in which leggings and boots were counted from the right edge of the screen and slid over the hotbar at most window sizes. `ArmorPlaces` mirrors
+helmet and chestplate for them, whenever Lunar reads a profile in which all four are still exactly where that layout had them. Whoever moved one keeps all of them. No file is changed by us; Lunar
+writes the new places down the next time it saves.
+
 ## Keys and commands
 
 | Key (can be changed on the page) | What it does |
