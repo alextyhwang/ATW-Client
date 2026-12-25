@@ -69,9 +69,9 @@ The packs stay as their makers give them out. What we change lies under them, on
 
 So on a Mac about four fifths grow with the number of pixels, and shadows alone cannot bring 144 FPS.
 
-**The ground's shadow is kept** (`KeptShadow` in `modern/`): one map is used while a second one grows by a slice of the ground in each frame, and takes its place about every 50 ms. Players and water are drawn anew each
+**The ground's shadow can be kept** (`KeptShadow` in `modern/`), but this is off, because it gained 3 % on the RTX 4070 and lost on the Mac. One map is used while a second one grows by a slice of the ground in each frame, and takes its place about every 50 ms. Players and water are drawn anew each
 time, and the pack is told the matrix its map was made with. It works from about 130 FPS and steps aside below 100, because the slices hold the ground on all sides, three times what Iris draws. Packs that write colored
-light in the shadow pass keep Iris's way. `-Datw.shadow.keep=false` switches it off, and an error does too. A changed block's shadow follows 50 to 100 ms later.
+light in the shadow pass keep Iris's way. `-Datw.shadow.keep=true` tries it, and an error ends it. A changed block's shadow follows 50 to 100 ms later.
 
 Measure with `try_packs.py`: `cost` for every look and level with the chip's times, `keep` for both ways in turns with pictures while moving. On a Mac start with `-Dpuremetal.passTiming=true`.
 

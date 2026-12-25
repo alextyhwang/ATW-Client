@@ -265,7 +265,7 @@ class Run:
                 seconds = self.about.get("seconds", SPIN)
                 self.do(f"shader {file}; wait {self.about.get('warm', 60)}; pack", 60)
                 for way in self.about.get("ways", [""]):
-                    self.do((f"keepshadow {way}; wait 10; " if way else "") + f"bench {name}{'-' + way if way else ''} {seconds} {self.about.get('motion', 'spin')} gpu; wait {seconds * 20 + 4}; look {LAND[1]}" + ("; keepshadow" if way else ""), 60)
+                    self.do((f"keepshadow {way}; wait 10; " if way else "") + f"bench {name}{'-' + way if way else ''} {seconds} {self.about.get('motion', 'spin')} {self.about.get('timer', 'gpu')}; wait {seconds * 20 + 4}; look {LAND[1]}" + ("; keepshadow" if way else ""), 60)
 
     def keep(self, packs):
         """The ground's shadow kept against drawn anew, in turns, and pictures of both while walking and turning. "only": one look and level."""
@@ -276,7 +276,7 @@ class Run:
         self.do((f"size {self.about['size']}; wait 20; " if "size" in self.about else "") + ("offscreen on; " if self.about.get("offscreen") else "") + "window", 30)
         self.do(f"shader {file}; wait 60; settle 5; pack; keepshadow", 60)
         for turn, way in enumerate(self.about.get("turns", ["off", "on", "on", "off"])):
-            self.do(f"keepshadow {way}; wait 10; bench {way}{turn} 5 spin gpu; wait 104; keepshadow; look {LAND[1]}", 40)
+            self.do(f"keepshadow {way}; wait 10; bench {way}{turn} 5 spin {self.about.get('timer', 'gpu')}; wait 104; keepshadow; look {LAND[1]}", 40)
         # Twice the old way first: what differs between those two is the pack's own noise. Above the ground, where nothing is in the way.
         above = "150.5 76 214.5"
         for way, name in (("off", "same"), ("off", "off"), ("on", "on")) if self.about.get("pictures", True) else ():

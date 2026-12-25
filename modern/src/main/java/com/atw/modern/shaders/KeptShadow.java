@@ -44,8 +44,8 @@ import org.lwjgl.system.MemoryUtil;
  * as colored light, and those that work on the map afterwards, get every frame drawn anew, as Iris does it.
  */
 public final class KeptShadow {
-    /** -Datw.shadow.keep=false goes back to Iris's own way. The test driver changes it while playing. */
-    public static boolean wanted = !"false".equals(System.getProperty("atw.shadow.keep"));
+    /** Off: it gained 3 % on an RTX 4070 and lost on an M3 Pro. -Datw.shadow.keep=true tries it, and the test driver changes it while playing. */
+    public static boolean wanted = Boolean.getBoolean("atw.shadow.keep");
     /** How long one map may take to grow, in seconds. What changes in the ground shows after one to two of these. */
     private static final double PERIOD = 0.05;
     private static final int MOST = 12;
