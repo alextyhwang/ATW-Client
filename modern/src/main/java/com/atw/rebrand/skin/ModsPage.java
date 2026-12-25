@@ -44,6 +44,12 @@ final class ModsPage {
 
         String tip() { return null; }
 
+        /** Whose card it is, for the search of the Settings tab: ours or Lunar's. */
+        ModList.Mod ours;
+        LunarMods.Mod lunar;
+
+        boolean locked() { return lunar != null && !lunar.allowed; }
+
         /** What the search says about it. */
         Search.Hit hit;
 
@@ -72,6 +78,7 @@ final class ModsPage {
             @Override String inside(Search search) { return setting(mod, search); }
         };
         card.id = card.key = mod.id;
+        card.ours = mod;
         card.name = mod.name;
         card.category = ModSections.of("atw", mod.id);
         card.face.ours = true;
@@ -95,6 +102,7 @@ final class ModsPage {
 
             String tip() { return mod.waits() ? "Switches " + (mod.on() ? "on" : "off") + " the next time the game starts." : null; }
         };
+        card.key = mod.id;
         card.id = Sprites.has(mod.id) ? mod.id : "missing";
         card.name = mod.name;
         card.category = ModSections.of("fabric", mod.id);
@@ -128,6 +136,7 @@ final class ModsPage {
             }
         };
         card.key = id;
+        card.lunar = mod;
         card.id = Sprites.has(id) ? id : "missing";
         card.name = mod.name;
         card.category = ModSections.of(id);
@@ -141,6 +150,93 @@ final class ModsPage {
         List<OptionRows.Row> rows = new ArrayList<>(OptionRows.own(mod));
         rows.removeIf(row -> !row.fits(search));
         return rows.stream().min(Comparator.comparingInt(OptionRows.Row::rank)).map(row -> row.name).orElse(null);
+    }
+
+    // ---- For the search of the Settings tab ----
+
+    /** Not read for it: thousands of single sounds, and the parts of two mods that have a card for each. */
+    private static final List<String> APART = List.of("SOUND_CHANGER", "SKYBLOCK_", "PARTICLE_CHANGER_");
+    /** Lunar's page answers one question after the other. */
+    private static final int ASKED = 12;
+    private static List<FoundMods.Entry> mods = List.of(), inside = List.of();
+    private static List<LunarMods.Mod> modsOf;
+    /** The answers the settings were made of, by mod. */
+    private static final java.util.Map<String, List<LunarMods.Option>> ANSWERS = new java.util.HashMap<>();
+    private static final java.util.Map<String, List<FoundMods.Entry>> SETTINGS = new java.util.LinkedHashMap<>();
+
+    private static final class Found extends FoundMods.Entry {
+        final Card card;
+
+        Found(Card card) {
+            super(String.valueOf(card.key), card.name, card.about.line, "");
+            this.card = card;
+        }
+
+        @Override Boolean on() { return card.switchable() ? card.on() : null; }
+
+        @Override void flip() { card.turn(!card.on()); }
+
+        @Override void open() { ModsWindow.toMods(card::open); }
+
+        @Override String locked() { return card.locked() ? card.note() : ""; }
+    }
+
+    private static final class Inside extends FoundMods.Entry {
+        private final Card card;
+        private final OptionRows.Row row;
+
+        Inside(Card card, OptionRows.Row row) {
+            super(row.id, row.name, "", card.name);
+            this.card = card;
+            this.row = row;
+        }
+
+        @Override Boolean on() { return row.kind == OptionRows.Kind.SWITCH ? row.on() : null; }
+
+        @Override void flip() { row.flip(); }
+
+        @Override void open() { ModsWindow.toMods(() -> { card.open(); OptionRows.look(name); }); }
+    }
+
+    static List<FoundMods.Entry> mods() {
+        collect();
+        if (modsOf == read && !mods.isEmpty()) return mods;
+        modsOf = read;
+        mods = new ArrayList<>();
+        ANSWERS.clear();
+        SETTINGS.clear();
+        for (List<Card> list : List.of(OWN, YOURS, LUNAR)) for (Card card : list) mods.add(new Found(card));
+        for (Card card : OWN) SETTINGS.put(card.key, inside(card, OptionRows.own(card.ours)));
+        return mods;
+    }
+
+    private static List<FoundMods.Entry> inside(Card card, List<OptionRows.Row> rows) {
+        List<FoundMods.Entry> made = new ArrayList<>();
+        for (OptionRows.Row row : rows) if (row.kind != OptionRows.Kind.HEADING) made.add(new Inside(card, row));
+        return made;
+    }
+
+    /** The settings inside the mods, as far as Lunar has told them. Each call asks for a few more. */
+    static List<FoundMods.Entry> inside() {
+        boolean changed = inside.isEmpty();
+        int waiting = 0;
+        for (Card card : LUNAR) {
+            List<LunarMods.Mod> parts = new ArrayList<>(card.lunar.children);
+            parts.add(0, card.lunar);
+            for (LunarMods.Mod part : parts) {
+                if (waiting >= ASKED || APART.stream().anyMatch(part.id::startsWith)) continue;
+                List<LunarMods.Option> now = LunarMods.options(part.id);
+                if (now == null) waiting++;
+                if (now == null || ANSWERS.put(part.id, now) == now) continue;
+                changed = true;
+                SETTINGS.put(part.id, inside(card, OptionRows.oneMap(part.id) ? OptionRows.minimap(now) : OptionRows.all(now)));
+            }
+        }
+        if (changed) {
+            inside = new ArrayList<>();
+            SETTINGS.values().forEach(inside::addAll);
+        }
+        return inside;
     }
 
     private static final List<Card> OWN = new ArrayList<>(), YOURS = new ArrayList<>(), LUNAR = new ArrayList<>();

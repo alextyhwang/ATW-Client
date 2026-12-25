@@ -88,7 +88,7 @@ menu's picture only. Inside a world the menus blur the game instead.
 ## Tests
 
 - `scripts/build_mods.ps1 -Modules atw-rebrand` runs the tests of the shared pages: `MenuSkinTest` (presets, letters, wordmark, contrast), `RowsTest` (rows of every kind in windows of many sizes, nothing may
-  touch), `PartsTest`, `ScrollTest`, `TextLineTest`, `ModAboutTest`, `ModSectionsTest`, `SearchTest`.
+  touch), `PartsTest`, `ScrollTest`, `TextLineTest`, `ModAboutTest`, `ModSectionsTest`, `SearchTest`, `FoundModsTest`.
 - `RowTour` measures every real setting of a running game. Newer versions: driver step `rows ask`, later `rows`. In 1.8.9 put the test classes `RowTour` and `RowCheck` into the mod of a test package
   and call `RowTour.all`.
 - `scripts/tests/menu_pictures.py` compares pictures of the pages with approved ones.

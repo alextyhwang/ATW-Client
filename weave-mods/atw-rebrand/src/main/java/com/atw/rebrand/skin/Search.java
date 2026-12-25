@@ -33,7 +33,8 @@ final class Search {
     /** All of these words. One that is known here is no slip of another: "chams" is not "chats". */
     private static final java.util.Set<String> SAID = new java.util.HashSet<>();
     static { read(); }
-    private static final Map<String, Others> FOUND = new HashMap<>();
+    /** Every thing that was searched, made ready once: that takes longer than looking through it. */
+    private static final Map<Key, Thing> THINGS = new HashMap<>();
     private static final Search NOTHING = new Search("", false);
     private static Search last = NOTHING;
 
@@ -45,10 +46,13 @@ final class Search {
 
     private record Key(String id, String name, String text) {}
 
+    private record Thing(Words name, Others others, Words text) {}
+
     /** Letters and digits of a text without spaces and signs, and where its words begin. */
     private record Words(String said, String all, int[] starts) {
         static Words of(String said) {
-            String plain = Normalizer.normalize(said.toLowerCase(Locale.ROOT), Normalizer.Form.NFD);
+            String plain = said.toLowerCase(Locale.ROOT);
+            if (!plain.chars().allMatch(letter -> letter < 128)) plain = Normalizer.normalize(plain, Normalizer.Form.NFD);
             StringBuilder all = new StringBuilder();
             int[] starts = new int[plain.length()];
             int count = 0;
@@ -139,6 +143,13 @@ final class Search {
         return last;
     }
 
+    /** Reads the words on a thread of its own, so that the first letter does not wait for them. */
+    static void warm() {
+        Thread reader = new Thread(() -> of(""), "ATW search words");
+        reader.setDaemon(true);
+        reader.start();
+    }
+
     /** The rows that fit. Only when there are none is a mistake in the typing forgiven. */
     static <T> List<T> rows(String typed, Function<Search, List<T>> look) {
         Search search = of(typed);
@@ -156,31 +167,42 @@ final class Search {
      * Those of terms come from the name and the id, because the id is English in every language.
      */
     private static Others others(String id, String name) {
-        return FOUND.computeIfAbsent(id + "\n" + name, ignored -> {
-            List<Words> own = new ArrayList<>(OTHERS.getOrDefault(id, List.of())), terms = new ArrayList<>();
-            if (id.isEmpty() || id.startsWith(MOD)) return new Others(own, terms);
-            int slash = id.indexOf('/'), dot = id.indexOf('.');
-            if (slash >= 0) own.addAll(OTHERS.getOrDefault(id.substring(slash + 1), List.of()));
-            own.addAll(OTHERS.getOrDefault(id.substring(0, Math.max(0, (slash >= 0 ? slash : dot) + 1)) + "*", List.of()));
-            for (String said : List.of(name, id.substring(slash + 1))) {
-                List<String> parts = parts(said);
-                for (int from = 0; from < parts.size(); from++) for (int to = from + 1; to <= Math.min(from + 2, parts.size()); to++)
-                    for (Words word : TERMS.getOrDefault(String.join(" ", parts.subList(from, to)), List.of())) if (terms.stream().noneMatch(there -> there.said.equals(word.said))) terms.add(word);
-            }
-            return new Others(own, terms);
-        });
+        List<Words> own = new ArrayList<>(OTHERS.getOrDefault(id, List.of())), terms = new ArrayList<>();
+        if (id.isEmpty() || id.startsWith(MOD)) return new Others(own, terms);
+        int slash = id.indexOf('/'), dot = id.indexOf('.');
+        if (slash >= 0) own.addAll(OTHERS.getOrDefault(id.substring(slash + 1), List.of()));
+        own.addAll(OTHERS.getOrDefault(id.substring(0, Math.max(0, (slash >= 0 ? slash : dot) + 1)) + "*", List.of()));
+        for (String said : List.of(name, id.substring(slash + 1))) {
+            List<String> parts = parts(said);
+            for (int from = 0; from < parts.size(); from++) for (int to = from + 1; to <= Math.min(from + 2, parts.size()); to++)
+                for (Words word : TERMS.getOrDefault(to == from + 1 ? parts.get(from) : parts.get(from) + " " + parts.get(from + 1), List.of())) if (terms.stream().noneMatch(there -> there.said.equals(word.said))) terms.add(word);
+        }
+        return new Others(own, terms);
     }
 
     /** "showBackgroundColors" and "Show background colors" as show, background, color. */
     static List<String> parts(String said) {
         List<String> parts = new ArrayList<>();
-        for (String part : said.replaceAll("([a-z0-9])([A-Z])", "$1 $2").toLowerCase(Locale.ROOT).split("[^a-z0-9]+")) {
-            if (part.endsWith("ies") && part.length() > 4) part = part.substring(0, part.length() - 3) + "y";
-            else if (part.endsWith("xes")) part = part.substring(0, part.length() - 2);
-            else if (part.length() > 3 && part.endsWith("s") && !part.matches(".*[sui]s")) part = part.substring(0, part.length() - 1);
-            if (!part.isEmpty()) parts.add(part);
+        StringBuilder part = new StringBuilder();
+        boolean small = false;
+        for (int i = 0; i <= said.length(); i++) {
+            char letter = i < said.length() ? said.charAt(i) : ' ';
+            boolean large = letter >= 'A' && letter <= 'Z', plain = letter >= 'a' && letter <= 'z' || letter >= '0' && letter <= '9';
+            if ((!plain && !large || large && small) && part.length() > 0) {
+                parts.add(singular(part.toString()));
+                part.setLength(0);
+            }
+            if (plain || large) part.append(Character.toLowerCase(letter));
+            small = plain;
         }
         return parts;
+    }
+
+    private static String singular(String part) {
+        int end = part.length();
+        if (part.endsWith("ies") && end > 4) return part.substring(0, end - 3) + "y";
+        if (part.endsWith("xes")) return part.substring(0, end - 2);
+        return end > 3 && part.endsWith("s") && "sui".indexOf(part.charAt(end - 2)) < 0 ? part.substring(0, end - 1) : part;
     }
 
     /** How many other words there are for it. */
@@ -194,7 +216,8 @@ final class Search {
         if (empty()) return new Hit(0, "");
         Key key = new Key(id, name, text);
         if (known.containsKey(key)) return known.get(key);
-        Hit hit = look(Words.of(name), others(id, name), Words.of(text));
+        Thing thing = THINGS.computeIfAbsent(key, ignored -> new Thing(Words.of(name), others(id, name), Words.of(text)));
+        Hit hit = look(thing.name, thing.others, thing.text);
         known.put(key, hit);
         return hit;
     }

@@ -77,6 +77,8 @@ One search serves the Settings and Mods pages of both games, the settings of a m
 - Every typed word has to fit. Spaces, signs, capitals and accents do not count. Only when nothing fits, one slip is forgiven in words of five letters or more, and never in a word the file knows:
   "chams" must not find "chats".
 - The word that was meant stands quietly behind the name: `Columns.also` in a row, `ModCard.also` on a card, there in place of the line where the name leaves no room.
+- **The Settings search finds mods too** (`FoundMods`), below the settings: first the mods, then single settings inside them, with the mod's name in the row. A click opens the page on the Mods tab. A setting
+  whose name more than three mods have, such as "Scale", is left out, and one is only found by its name or its own words. The settings of all mods are read during the first search, a few a frame.
 - `python scripts/tests/test_search_words.py` fails for a mod or setting without words and for words of nothing. `scripts/tests/search/settings.txt` lists the settings. After a new Lunar, Sodium or
   Minecraft let a test game write them (newer: driver steps `rows ask` until nothing is to come, then `list FILE`; 1.8.9: `RowTour.list` with the window open) and give the files to that test with `--read`.
 

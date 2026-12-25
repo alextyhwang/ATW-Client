@@ -267,13 +267,100 @@ final class ModsPage {
         held = null;
         if (!Page.over(heldX, heldY, ModCard.width(), ModCard.HEIGHT)) return false;
         if (onSwitch) card.turn(!card.on());
-        else if (card.own != null || card.page != null) AtwModPage.open(card.own != null ? card.own : card.page, card.about);
-        else {
-            Object use = Lunar.call(card.mod, MOD_USED), window = ModsWindow.window();
-            if (use != null) Lunar.call(use, "setLastModified", System.currentTimeMillis());
-            ModsWindow.show(Lunar.create(Lunar.type(window, MOD_PAGE), window, card.mod), 0);
-            OptionsPage.reset();
-        }
+        else open(card, "");
         return true;
+    }
+
+    /** The page of a mod, with a search for one of its settings if one is named. */
+    private static void open(Card card, String setting) {
+        if (card.own != null || card.page != null) { AtwModPage.open(card.own != null ? card.own : card.page, card.about, setting); return; }
+        Object use = Lunar.call(card.mod, MOD_USED), window = ModsWindow.window(), page = Lunar.create(Lunar.type(window, MOD_PAGE), window, card.mod);
+        if (use != null) Lunar.call(use, "setLastModified", System.currentTimeMillis());
+        ModsWindow.show(page, 0);
+        OptionsPage.reset();
+        if (!setting.isEmpty()) Lunar.call(Lunar.<Object>get(page, MOD_PAGE_SEARCH), "setText", setting);
+    }
+
+    // ---- For the search of the Settings tab ----
+
+    /** Its own page has more than 1500 sounds, which nobody means there. */
+    private static final Set<String> APART = Set.of("sound_changer");
+    /** Lunar makes the settings of a mod with its page, so that is spread over the frames of a search. */
+    private static final long SLICE_NANOS = 4_000_000L;
+    private static List<FoundMods.Entry> mods;
+    private static final List<FoundMods.Entry> INSIDE = new ArrayList<>();
+    private static int read;
+
+    /** The entries belong to one window, as Lunar's settings do. */
+    static void forget() {
+        mods = null;
+        INSIDE.clear();
+        read = 0;
+    }
+
+    private static final class Found extends FoundMods.Entry {
+        final Card card;
+
+        Found(Card card) {
+            super(card.id, card.name, card.about.line, "");
+            this.card = card;
+        }
+
+        @Override Boolean on() { return card.switchable() ? card.on() : null; }
+
+        @Override void flip() { card.turn(!card.on()); }
+
+        @Override void open() { ModsWindow.showMods(); ModsPage.open(card, ""); }
+
+        @Override String locked() { return card.locked() ? "Locked by server" : ""; }
+    }
+
+    static List<FoundMods.Entry> mods() {
+        if (mods != null) return mods;
+        mods = new ArrayList<>();
+        List<Card> all = own();
+        all.addAll(cards(Lunar.get(ModsWindow.window(), WINDOW_MODS)));
+        for (Card card : all) mods.add(new Found(card));
+        return mods;
+    }
+
+    /** The settings inside the mods, as far as they are read. A frame reads a few more. */
+    static List<FoundMods.Entry> inside() { return INSIDE; }
+
+    /** False once all are there. At least one mod is read, however slow the computer is. */
+    static boolean readMore() {
+        List<FoundMods.Entry> all = mods();
+        long until = System.nanoTime() + SLICE_NANOS;
+        for (boolean first = true; read < all.size() && (first || System.nanoTime() < until); read++, first = false) {
+            Card card = ((Found) all.get(read)).card;
+            AtwMod ours = card.own != null ? card.own : card.page;
+            if (ours != null) {
+                for (AtwMod.Setting setting : ours.settings) if (!setting.heading()) INSIDE.add(new Inside(card, ours.id + "/" + setting.name, setting.name, setting.kind != AtwMod.Kind.SWITCH ? null : () -> Boolean.TRUE.equals(setting.get()), setting::set));
+            } else if (!APART.contains(card.id)) {
+                Object window = ModsWindow.window(), page = Lunar.create(Lunar.type(window, MOD_PAGE), window, card.mod);
+                Lunar.bounds(page, 0, 0, 500, 300);
+                OptionsPage.inside(Lunar.get(page, PAGE_OPTIONS), card.id, (row, option) -> INSIDE.add(new Inside(card, row.id(), row.text(), row.kind() != OptionsPage.Kind.SWITCH ? null : () -> Boolean.TRUE.equals(Lunar.call(option, "get")), on -> Lunar.call(option, VALUE_SET, on))));
+            }
+        }
+        return read < all.size();
+    }
+
+    private static final class Inside extends FoundMods.Entry {
+        private final Card card;
+        private final java.util.function.BooleanSupplier on;
+        private final java.util.function.Consumer<Object> set;
+
+        Inside(Card card, String id, String name, java.util.function.BooleanSupplier on, java.util.function.Consumer<Object> set) {
+            super(id, name, "", card.name);
+            this.card = card;
+            this.on = on;
+            this.set = set;
+        }
+
+        @Override Boolean on() { return on == null ? null : on.getAsBoolean(); }
+
+        @Override void flip() { set.accept(!on.getAsBoolean()); }
+
+        @Override void open() { ModsWindow.showMods(); ModsPage.open(card, name); }
     }
 }

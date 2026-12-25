@@ -4,7 +4,7 @@ import java.util.List;
 
 /** One line of the Settings tab. What it does is bound where it is made, see {@link GameRows}; {@link SettingsPage} draws it. */
 class GameRow {
-    enum Kind { HEADING, SWITCH, CHOICE, SLIDER, KEY, BUTTON, PICK, LUNAR }
+    enum Kind { HEADING, SWITCH, CHOICE, SLIDER, KEY, BUTTON, PICK, LUNAR, MOD }
 
     final Kind kind;
     final String name;
@@ -21,6 +21,8 @@ class GameRow {
     /** Lunar's own options. In a list that is drawn there is one, with its row; before that, all of a section. */
     List<Object> components;
     OptionsPage.Row lunar;
+    /** A mod or a setting inside one, among the results of a search. */
+    FoundMods.Entry mod;
     /** Lunar's group they come from: its page passes keys only to the options of one group. */
     Object group;
 

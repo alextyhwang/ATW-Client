@@ -120,7 +120,7 @@ class SearchTest {
     /** A thousand settings, looked at in every frame while somebody types. */
     @Test void typingStaysFast() {
         String[] typed = {"", "c", "ch", "chu", "chun", "chunk", "chunks", "chunks d"};
-        long worst = 0;
+        List<Long> took = new ArrayList<>();
         for (int round = 0; round < 40; round++) for (String each : typed) {
             long from = System.nanoTime();
             Search.rows(each, search -> {
@@ -128,9 +128,12 @@ class SearchTest {
                 for (int i = 0; i < 1000; i++) if (search.fit("general/backgroundChunk" + i, "Background chunk " + i, "What it does for the chunks in view.") != null) found.add(i);
                 return found;
             });
-            if (round > 20) worst = Math.max(worst, System.nanoTime() - from);
+            took.add(System.nanoTime() - from);
         }
-        assertTrue(worst < 60_000_000, "a search took " + worst / 1_000_000 + " ms");
-        System.out.println("The slowest search of 1000 settings: " + worst / 1000 + " us");
+        // Other programs on the computer make single ones slow.
+        took.sort(null);
+        long usual = took.get(took.size() / 2);
+        assertTrue(usual < 10_000_000, "a search takes " + usual / 1000 + " us");
+        System.out.println("A search of 1000 settings: " + usual / 1000 + " us");
     }
 }

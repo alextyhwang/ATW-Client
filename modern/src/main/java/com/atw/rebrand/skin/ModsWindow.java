@@ -151,11 +151,21 @@ public final class ModsWindow extends AtwScreen {
 
     private void choose(int next) {
         Sounds.play("click");
+        go(next);
+    }
+
+    private void go(int next) {
         if (next != PACKS) PacksPage.leave();
         if (next != SETTINGS) SettingsPage.leave();
         OptionRows.close();
         TextBox.leave();
         tab = next;
+    }
+
+    /** From a result of the Settings tab to a page of the Mods tab. */
+    static void toMods(Runnable open) {
+        if (Mc.screen() instanceof ModsWindow) ((ModsWindow) Mc.screen()).go(MODS);
+        open.run();
     }
 
     // ---- Shared by the pages ----

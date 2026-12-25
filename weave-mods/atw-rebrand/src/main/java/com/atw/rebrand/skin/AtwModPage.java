@@ -25,11 +25,13 @@ final class AtwModPage {
 
     static boolean typing() { return editing != null || search.focused(); }
 
-    static void open(AtwMod chosen, ModAbout words) {
+    /** wanted is a setting to search for at once, or empty. A short page shows all of them anyway. */
+    static void open(AtwMod chosen, ModAbout words, String wanted) {
         close();
         mod = chosen;
         about = words;
         search = new TextBox();
+        if (mod.settings.size() > OptionsPage.FEW) search.set(wanted);
         secret = new TextBox();
         for (Setting setting : mod.settings) setting.forget();
         SCROLL.reset();
