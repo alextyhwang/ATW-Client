@@ -18,7 +18,8 @@ Why it is made like this:
   `-Datwoverlay.resolveMask=false` always does.
 - Minecraft's framebuffer has no stencil at first. `prepareStencilBuffer` replaces its depth buffer. Where that fails, the shape is drawn without marks.
 - **OptiFine's shaders:** a pack draws the world into its own framebuffers, and touching those turned the world black. So all our marks in the world wait in `AfterShaders` until the pack is done. By then
-  the player is already in the picture, so the shape is scaled towards the eye to lie in front of it. The skin does not show through walls then.
+  the player is already in the picture, so the shape is scaled towards the eye to lie in front of it. The skin is
+  drawn once more there, where the mask says that the player is hidden; armor and items are not.
 - Team color: `OverlayColorResolver` takes the name's color as the scoreboard formats it, then prefix, suffix, the team's own, the display name, light gray. It is kept for one tick per player.
 
 ## Faster paths on Zink

@@ -102,7 +102,7 @@ public final class Measure implements Runnable {
         switch (w[0]) {
             case "wait": wait = Integer.parseInt(w[1]); break;
             case "world":
-                game.launchIntegratedServer(w[1], w[1], new WorldSettings(Long.parseLong(w[2]), WorldSettings.GameType.CREATIVE, false, false, WorldType.DEFAULT).enableCommands());
+                game.launchIntegratedServer(w[1], w[1], new WorldSettings(Long.parseLong(w[2]), WorldSettings.GameType.CREATIVE, false, false, w.length > 3 ? WorldType.FLAT : WorldType.DEFAULT).enableCommands());
                 break;
             case "server": MinecraftServer.getServer().addScheduledTask(() -> { MinecraftServer.getServer().getCommandManager().executeCommand(MinecraftServer.getServer(), rest); }); break;
             case "free":
