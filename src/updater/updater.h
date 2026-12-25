@@ -41,6 +41,7 @@ struct UpdateNews {
     Step step = Step::None;
     QString old, version;
     QStringList news;
+    bool big = true;        // the whole scene, not only a still picture
     double done = 0;        // of Getting, Checking or Swapping
     QString problem;        // one sentence for the player
     bool tried = false;     // this build did not start before, so nobody is told about it again

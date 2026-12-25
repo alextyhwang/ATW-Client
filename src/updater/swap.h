@@ -33,6 +33,7 @@ public:
         QStringList news;
         QStringList put, remove;            // files and, on the Mac, whole programs
         QVector<QPair<QString, QByteArray>> sums;       // of every file in new
+        bool big = true;                    // with the whole scene
         bool valid() const { return build > 0; }
     };
 

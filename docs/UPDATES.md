@@ -6,8 +6,11 @@ does not, and nothing of this happens there. The code is in `src/updater`. The v
 ## What the player sees
 
 A button "Update" at the top once everything is downloaded and checked. One click opens the scene ([MOTION.md](MOTION.md#update-scene)): the old number breaks into squares, the new
-one is built from them, the window folds into the logo, and the new launcher unfolds from it with up to three lines of news, "Play" and "Not now". While a game runs it waits
+one is built from them (today both are 1.0.0), the window folds into the logo, and the new launcher unfolds from it with up to three lines of news, "Play" and "Not now". While a game runs it waits
 and goes on by itself. Nothing happens without that click, and LAUNCH never waits for any of it.
+
+That scene is for **big updates**, marked in [NEWS.md](NEWS.md). A small one shows the same steps and news as a still picture, as with less motion. `big` in `latest.json` is the build of the last big
+update, so a launcher that missed it still plays the scene when a small one came after it.
 
 ## Publishing
 
@@ -19,7 +22,7 @@ and goes on by itself. Nothing happens without that click, and LAUNCH never wait
 | `get/WORD/latest.json` | for each system the version, its build, the news, the archives, and the hash of the list |
 | the list and the files, by their hash | name, SHA-256, size, rights and date of each file, and its pieces, each packed by zlib |
 
-- The build is the time in minutes, so it grows on every computer that packs. The same files again keep the build and are no update; a version can be published as often as needed.
+- **Only the build decides what is newer**, never the version, which stays 1.0.0. The build is the time in minutes, so it grows on every computer that packs. The same files again keep the build and are no update; a version can be published as often as needed.
 - The three systems are packed on three computers, which use the same SERVER folder one after the other. `get-WORD.json` beside `public` carries their part of `latest.json`, and `small.scripts` writes it with the setup scripts.
 - `latest.json` is below `/get`, which is never cached (`HEADERS` in `server.py`): launchers see it at their next look, 2.5 s after they open and then every three hours.
 - An installed version puts its large pictures over the small ones in `branding/scenes`. Both hashes are in the list, so an update leaves them. Films are not in it at all: they belong to a version.

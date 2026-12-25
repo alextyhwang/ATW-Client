@@ -44,6 +44,7 @@ Lunar's settings count](../weave-mods/optimal-zone/README.md). On newer versions
 - `link/LunarMap` leaves that function, reads Lunar's settings through `LunarParts`, and finds the waypoints by the list Lunar's own minimap draws them from. While
   our map is broken the function is gone and Lunar's own map is back. Without the patched jar (`atw.map.lunar` is not set) our map has a card and a corner of its
   own.
+- Under F3 Lunar draws no HUD, unless its "Show HUD in F3" is on. Our map follows that at once (`LunarMap.shows`); elsewhere it bridges some frames without a word from Lunar.
 - Always ask Lunar's objects anew: a server that switches the mod or an option does it there, and it has to hold for our map too.
 - Lunar's units on the HUD are equally large in every window. Ours grow with it (`Minimap.usualPixels`), so the map does not cover a small window.
 - `feature/MapScreen` is the pointer on the big map. New and changed waypoints open Lunar's own page for them.
