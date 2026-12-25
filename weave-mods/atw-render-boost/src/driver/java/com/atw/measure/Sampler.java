@@ -159,6 +159,7 @@ public final class Sampler {
     }
 
     public static void section(String name) {
+        Slow.section(name);
         if (onlyTicks && Thread.currentThread() == game) {
             if (name.equals("scheduledExecutables")) ticking = ++ticks;
             else if (name.equals("preRenderErrors")) ticking = 0;

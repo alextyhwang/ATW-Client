@@ -57,6 +57,7 @@ public final class Frames {
         pauses = gc[0];
         paused = gc[1];
         end = System.nanoTime() + (long) (seconds * 1e9);
+        Slow.begin();
     }
 
     static void tick() { ticked = true; }
@@ -141,6 +142,7 @@ public final class Frames {
         last = worked = System.nanoTime();
         if (name == null) return;
         long now = System.nanoTime();
+        Slow.frame(now, ticked);
         if (count < AT.length) { PLACE[count] = (int) (Lobby.at() * 1e6); KIND[count] = (byte) (Math.max(0, Lobby.part()) | (ticked ? 8 : 0) | side << 4); SHOWN[count] = shownNow; AT[count++] = now; }
         ticked = false;
         if (!Display.isActive()) inactive++;
@@ -152,6 +154,7 @@ public final class Frames {
         cpu = THREADS.getCurrentThreadCpuTime() - cpu;
         long[] gc = collector();
         double seconds = (AT[frames] - AT[0]) / 1e9;
+        Slow.end(name);
         if (profile != null) { Sampler.stop(profile, frames, seconds); profile = null; }
         long compiler = compiled() - compiling;
         if (Lobby.round()) { parts(took, frames); write(took); Sampler.late(); Sampler.stopTicks(java.nio.file.Paths.get(Measure.plan() + "." + name + ".ticks")); Chip.stop(java.nio.file.Paths.get(Measure.plan() + "." + name + ".chip")); }
@@ -172,6 +175,7 @@ public final class Frames {
         if (window != null) { Runnable look = window; window = null; look.run(); }
         StateCheck.swap();
         Flip.swap();
+        Slow.wait(true);
         GroundBytes.swap(net.minecraft.client.Minecraft.getMinecraft());
         Sampler.swap();
         Chip.swap();
@@ -191,10 +195,12 @@ public final class Frames {
         if (++turn >= 3) GL33.glGetQueryObjectui64(LATER[turn % 3], GL15.GL_QUERY_RESULT);
         swapped += System.nanoTime() - swapFrom;
         swaps++;
+        Slow.wait(false);
         return true;
     }
 
     public static void swapDone() {
+        Slow.wait(false);
         Flip.next();
         shownNow = (System.nanoTime() - swapFrom) / 1e6f;
         swapped += System.nanoTime() - swapFrom;

@@ -169,6 +169,7 @@ public final class Measure implements Runnable {
             case "fps": game.gameSettings.limitFramerate = Integer.parseInt(w[1]); break;
             case "value": { Field field = Class.forName(w[1]).getDeclaredField(w[2]); field.setAccessible(true); say("VALUE " + w[2] + " " + field.get(null)); break; }
             case "shaders": shaders(rest); break;
+            case "slow": Slow.on = w[1].equals("on"); break;
             case "bytes": GroundBytes.step(game, w); break;
             case "drift": drift = Double.parseDouble(w[1]); break;
             case "copy": { // copy FROM|TO, in the game's folder: another level of a pack, or what OptiFine made of it

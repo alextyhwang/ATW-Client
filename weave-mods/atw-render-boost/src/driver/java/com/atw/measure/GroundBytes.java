@@ -44,6 +44,7 @@ public final class GroundBytes {
 
     /** From the hook, before the bytes leave. */
     public static void wrote(ByteBuffer data, Object where) {
+        Slow.sent(data.limit());
         if (!noting || where == null) return;
         ByteBuffer all = data.duplicate();
         all.rewind();
