@@ -4,21 +4,23 @@ import net.weavemc.api.Hook;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.*;
 
-/** Where LWJGL puts what the mouse did into its line, on each system. */
+/** The line in which LWJGL keeps what the mouse did, the same on each system. */
 public final class MoveHook extends Hook {
-    public MoveHook() { super("org/lwjgl/opengl/MacOSXNativeMouse", "org/lwjgl/opengl/LinuxMouse", "org/lwjgl/opengl/WindowsMouse"); }
+    private static final String LINE = "org/lwjgl/opengl/EventQueue", BYTES = "Ljava/nio/ByteBuffer;";
+    public MoveHook() { super(LINE); }
 
     @Override public void transform(ClassNode node, AssemblerConfig config) {
-        // Button, state, x, y, wheel, time.
-        MethodNode put = Hooks.find(node, "putMouseEventWithCoords", "(BBIIIJ)V");
+        MethodNode put = Hooks.find(node, "putEvent", "(" + BYTES + ")Z");
         if (put == null) return;
         LabelNode on = new LabelNode();
         InsnList ask = new InsnList();
-        ask.add(new VarInsnNode(Opcodes.ILOAD, 1));
-        ask.add(new VarInsnNode(Opcodes.ILOAD, 5));
-        ask.add(Hooks.call("Moves", "needless", "(BI)Z"));
+        ask.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        ask.add(new FieldInsnNode(Opcodes.GETFIELD, LINE, "queue", BYTES));
+        ask.add(new VarInsnNode(Opcodes.ALOAD, 1));
+        ask.add(Hooks.call("Moves", "join", "(" + BYTES + BYTES + ")Z"));
         ask.add(new JumpInsnNode(Opcodes.IFEQ, on));
-        ask.add(new InsnNode(Opcodes.RETURN));
+        ask.add(new InsnNode(Opcodes.ICONST_1));
+        ask.add(new InsnNode(Opcodes.IRETURN));
         ask.add(on);
         put.instructions.insert(ask);
         config.computeFrames();
