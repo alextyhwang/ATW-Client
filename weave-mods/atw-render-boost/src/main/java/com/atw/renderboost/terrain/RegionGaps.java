@@ -96,8 +96,9 @@ public final class RegionGaps {
         size = Math.max(size, 0);
         range.setSize(size);
         region.sizeUsed += size - had;
-        if (size == 0) return;
+        // Also when nothing is left: many sides of a piece go when its neighbor appears.
         if (watcher != null) watcher.accept(range, data);
+        if (size == 0) return;
         region.bindBuffer();
         GL15.glBufferSubData(GL15.GL_ARRAY_BUFFER, (long) range.getPosition() * region.vertexBytes, data);
         GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
