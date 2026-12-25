@@ -10,6 +10,10 @@ public final class CopyShader {
     /** First place for our attributes. The game's own end before it. */
     private static final int FIRST = 8;
 
+    /** The end of a function that turns a corner's normal, once a, b, c are the rows and x is b cross c. */
+    private static final String NORMAL = "    vec3 n = vec3(dot(x, Normal), dot(cross(c, a), Normal), dot(cross(a, b), Normal)) * sign(dot(a, x));\n"
+            + "    return trunc(clamp(normalize(n), -1.0, 1.0) * 127.0) / 127.0;\n}\n#define Normal atwNormal()\n";
+
     private CopyShader() {}
 
     /** With a record per copy as attributes. Null when this shader is written in a way we do not know. */
@@ -35,8 +39,7 @@ public final class CopyShader {
         // Each function reads the attribute itself, because its second meaning begins only after it.
         more.append("vec3 atwPosition() { vec4 p = vec4(Position, 1.0); return vec3(dot(AtwRow0, p), dot(AtwRow1, p), dot(AtwRow2, p)); }\n#define Position atwPosition()\n");
         if (normal) more.append("vec3 atwNormal() {\n    vec3 a = AtwRow0.xyz, b = AtwRow1.xyz, c = AtwRow2.xyz, x = cross(b, c);\n")
-                .append("    vec3 n = vec3(dot(x, Normal), dot(cross(c, a), Normal), dot(cross(a, b), Normal)) * sign(dot(a, x));\n")
-                .append("    return trunc(clamp(normalize(n), -1.0, 1.0) * 127.0) / 127.0;\n}\n#define Normal atwNormal()\n");
+                .append(NORMAL);
         if (light) {
             if (!blocks) in(more, 3, "ivec2 AtwLight");
             more.append("ivec2 atwLight() { return max(UV2, AtwLight); }\n#define UV2 atwLight()\n");
@@ -49,6 +52,28 @@ public final class CopyShader {
             if (!blocks) in(more, 5, "vec4 AtwColor");
             more.append("#define Color AtwColor\n");
         }
+        return head + more + own.substring(main);
+    }
+
+    /**
+     * For {@link Bones}: a corner's red says which part it belongs to and its green how many parts its model has, so a model's own corners need no layout of their own. The number
+     * of the copy comes as an attribute, or from the graphics card itself where pipelines know no data per copy.
+     */
+    public static String bones(String own, boolean numbered) {
+        int main = own.indexOf("void main()");
+        String head = main < 0 ? "" : own.substring(0, main);
+        if (!reads(head, "Position") || !reads(head, "Color")) return null;
+        StringBuilder more = new StringBuilder("invariant gl_Position;\n");
+        more.append("layout(std140) uniform AtwCopies { vec4 AtwCopy[").append(Bones.BLOCK * 4).append("]; };\n");
+        if (numbered) in(more, 0, "int AtwNumber"); else more.append("#define AtwNumber gl_InstanceID\n");
+        more.append("int atwPart() { ivec2 of = ivec2(Color.rg * 255.0 + 0.5); return (AtwNumber * of.g + of.r) * 4; }\n")
+                .append("vec2 atwPair(float both) { return vec2(mod(both, 256.0), floor(both / 256.0)); }\n")
+                .append("vec3 atwPosition() { int i = atwPart(); vec4 p = vec4(Position, 1.0); return vec3(dot(AtwCopy[i], p), dot(AtwCopy[i + 1], p), dot(AtwCopy[i + 2], p)); }\n")
+                .append("#define Position atwPosition()\n");
+        if (reads(head, "Normal")) more.append("vec3 atwNormal() {\n    int i = atwPart();\n    vec3 a = AtwCopy[i].xyz, b = AtwCopy[i + 1].xyz, c = AtwCopy[i + 2].xyz, x = cross(b, c);\n").append(NORMAL);
+        if (reads(head, "UV2")) more.append("ivec2 atwLight() { return ivec2(atwPair(AtwCopy[atwPart() + 3].x)); }\n#define UV2 atwLight()\n");
+        if (reads(head, "UV1")) more.append("ivec2 atwOverlay() { return ivec2(atwPair(AtwCopy[atwPart() + 3].y)); }\n#define UV1 atwOverlay()\n");
+        more.append("vec4 atwColor() { vec4 r = AtwCopy[atwPart() + 3]; return vec4(atwPair(r.z), atwPair(r.w)) / 255.0; }\n#define Color atwColor()\n");
         return head + more + own.substring(main);
     }
 

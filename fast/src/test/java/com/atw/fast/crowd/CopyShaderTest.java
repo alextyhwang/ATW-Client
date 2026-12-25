@@ -43,4 +43,15 @@ class CopyShaderTest {
         assertFalse(ours.contains("in vec4 AtwRow"));
         assertFalse(ours.contains("in ivec2 AtwLight"));
     }
+
+    @Test
+    void aBodysCornerSaysWhichPartItIs() {
+        String ours = CopyShader.bones(ITEM, true);
+        assertTrue(ours.contains("in int AtwNumber;"));
+        assertTrue(ours.indexOf("ivec2(Color.rg * 255.0 + 0.5)") < ours.indexOf("#define Color"));
+        assertTrue(ours.contains("#define UV2 atwLight()"));
+        assertTrue(ours.contains("#define Normal atwNormal()"));
+        assertTrue(CopyShader.bones(ITEM, false).contains("#define AtwNumber gl_InstanceID"));
+        assertNull(CopyShader.bones("in vec3 Position;\nvoid main() { }", true));
+    }
 }

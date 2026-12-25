@@ -12,7 +12,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.DyedItemColor;
 
 /** Everything a hand can hold that is drawn in a way of its own, for pictures of the copies beside the game's way: the step "hands", after the players are there. */
-final class Hands {
+public final class Hands {
     private static final List<RemotePlayer> HELD = new ArrayList<>();
     /** A star: it shines. A minus: in the left hand. An exclamation mark: in use. A number sign: dyed. */
     private static final String[] THINGS = {"diamond_sword", "diamond_sword*", "bow", "bow!", "shield", "shield!", "stone", "filled_map", "trident", "trident!", "spyglass", "spyglass!", "leather_helmet#",
@@ -62,4 +62,62 @@ final class Hands {
 
     /** In every tick: arms sway with a player's age, and two pictures shall be of the same moment. */
     static void hold() { for (RemotePlayer p : HELD) p.tickCount = 40; }
+
+    /** With the step "poses": every made-up player looks another way that a body can look, and stands still in it, so that two pictures can be the same. */
+    static boolean poses;
+
+    public static void pose(net.minecraft.client.renderer.entity.state.AvatarRenderState s) {
+        if (!poses || s.id > -1000) return;
+        int which = -1000 - s.id;
+        s.ageInTicks = 40;
+        s.walkAnimationPos = which;
+        switch (which % 24) {
+            case 0: break;
+            case 1: s.hasRedOverlay = true; break;
+            case 2: s.isFullyFrozen = true; break;
+            case 3: s.isCrouching = true; s.pose = net.minecraft.world.entity.Pose.CROUCHING; break;
+            case 4: s.isVisuallySwimming = true; s.swimAmount = 1; s.xRot = 20; s.pose = net.minecraft.world.entity.Pose.SWIMMING; break;
+            case 5: s.isPassenger = true; break;
+            case 6: s.pose = net.minecraft.world.entity.Pose.SLEEPING; break;
+            case 7: s.isUpsideDown = true; break;
+            case 8: s.isInvisible = true; s.isInvisibleToPlayer = false; break;
+            case 9: s.isInvisible = s.isInvisibleToPlayer = true; break;
+            case 10: s.isSpectator = true; break;
+            case 11: s.showHat = s.showJacket = s.showLeftSleeve = s.showRightPants = false; break;
+            case 12: s.arrowCount = 6; s.stingerCount = 3; break;
+            case 13: s.isBaby = true; break;
+            case 14: s.isFallFlying = true; s.fallFlyingTimeInTicks = 20; s.pose = net.minecraft.world.entity.Pose.FALL_FLYING; break;
+            case 15: s.walkAnimationSpeed = 1; break;
+            case 16: s.deathTime = 8; s.hasRedOverlay = true; break;
+            case 17: s.scale = 1.6F; break;
+            case 18: s.isAutoSpinAttack = true; s.pose = net.minecraft.world.entity.Pose.SPIN_ATTACK; break;
+            case 19: s.outlineColor = 0xFF40C040; break;
+            case 20: s.xRot = 70; s.yRot = 60; break;
+            case 21: s.lightCoords = 0x300010; break;
+            case 22: s.displayFireAnimation = true; break;
+            default: s.isCrouching = true; s.walkAnimationSpeed = 0.7F;
+        }
+    }
+
+    /** Armor stands as servers use them: small, without a plate, turned in every joint, or not there but for what they wear. */
+    static void turned(net.minecraft.client.multiplayer.ClientLevel level, double x, double y, double z) {
+        for (int i = 0; i < 18; i++) {
+            var stand = new net.minecraft.world.entity.decoration.ArmorStand(level, x + (i % 9 - 4) * 1.5, y + (1 - i / 9) * 2.1 - 1, z + 5);
+            stand.setId(-800 - i);
+            stand.setNoGravity(true);
+            stand.setShowArms(i % 2 == 0);
+            stand.setNoBasePlate(i % 3 == 0);
+            byte flags = stand.getEntityData().get(net.minecraft.world.entity.decoration.ArmorStand.DATA_CLIENT_FLAGS);
+            if (i % 4 == 1) stand.getEntityData().set(net.minecraft.world.entity.decoration.ArmorStand.DATA_CLIENT_FLAGS, (byte) (flags | net.minecraft.world.entity.decoration.ArmorStand.CLIENT_FLAG_SMALL));
+            stand.setHeadPose(new net.minecraft.core.Rotations(i * 11 % 60, i * 23 % 90, i * 7 % 40));
+            stand.setBodyPose(new net.minecraft.core.Rotations(i * 5 % 20, 0, i * 3 % 15));
+            stand.setRightArmPose(new net.minecraft.core.Rotations(-i * 19 % 170, i * 13 % 50, 0));
+            stand.setLeftLegPose(new net.minecraft.core.Rotations(i * 17 % 60, 0, -10));
+            stand.setYRot(120 + i * 37 % 120);
+            stand.setYBodyRot(stand.getYRot());
+            stand.yBodyRotO = stand.yRotO = stand.getYRot();
+            stand.setInvisible(i % 7 == 6);
+            level.addEntity(stand);
+        }
+    }
 }

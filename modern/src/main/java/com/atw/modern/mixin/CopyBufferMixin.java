@@ -13,8 +13,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /** The moments in the life of the game's draws that {@link Copies} needs. */
 @Mixin(StagedVertexBuffer.class)
 public class CopyBufferMixin {
-    @Inject(method = "getVertexBuilder", at = @At("HEAD"))
-    private void atw$building(StagedVertexBuffer.Draw draw, CallbackInfoReturnable<VertexConsumer> info) { Copies.building(draw); }
+    @Inject(method = "getVertexBuilder", at = @At("RETURN"))
+    private void atw$building(StagedVertexBuffer.Draw draw, CallbackInfoReturnable<VertexConsumer> info) { Copies.building(draw, info.getReturnValue()); }
 
     @Inject(method = "upload", at = @At("HEAD"))
     private void atw$send(CallbackInfo info) { Copies.send(); }
