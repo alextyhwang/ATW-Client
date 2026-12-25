@@ -12,10 +12,7 @@ import org.lwjgl.opengl.Display;
 public final class ShadersPage {
     private static final float GAP = Room.GAP, HIGH = 220, ROW = 48, STEP = ROW + 4 + 4, OFFER = 60;
 
-    /** Two pictures side by side, or three in a wide window. */
-    private static int columns() { return Math.max(2, Room.columns() - 1); }
-
-    private static float wide() { return 2 * (float) Math.floor((Room.width - GAP * (columns() - 1)) / columns() / 2); }
+    private static float wide() { return 2 * (float) Math.floor((Room.width - GAP) / 4); }
 
     private static final int CARD = 0xFF313135, OVER = 0xFF3C3C41;
 
@@ -78,15 +75,15 @@ public final class ShadersPage {
         boolean live = !Shaders.busy();
         int cards = 0;
         for (Row row : state.rows()) if (row.card()) cards++;
-        float tall = (cards + columns() - 1) / columns() * (HIGH + GAP);
+        float tall = (cards + 1) / 2 * (HIGH + GAP);
         SCROLL.measure(tall + (state.rows().size() - cards) * STEP, Room.end - top);
         Page.clip(Room.left, top, Room.width, Room.end - top);
         float y = top - SCROLL.at(), line = y + tall;
         int card = 0;
         for (Row row : state.rows()) {
             if (row.card()) {
-                float at = y + card / columns() * (HIGH + GAP);
-                if (at < Room.end && at + HIGH > top) card(row, Room.left + card % columns() * (wide() + GAP), at, live);
+                float at = y + card / 2 * (HIGH + GAP);
+                if (at < Room.end && at + HIGH > top) card(row, Room.left + card % 2 * (wide() + GAP), at, live);
                 card++;
             } else {
                 if (line < Room.end && line + STEP > top) line(row, line, live);

@@ -3,14 +3,17 @@ package com.atw.rebrand.skin;
 /**
  * How large our pages are and what room they have, the same for every version. The one place that decides it.
  *
- * Everything is made of GUI pixels, squares of 2 to 6 real pixels, and a window only chooses how many: so a page is the same picture at every size.
+ * Everything is made of GUI pixels, squares of 2 real pixels and more, and a window only chooses how many: so a page is the same picture at every size.
  * The pages count in design pixels, two for each GUI pixel. So a size is even there, and x is even and y odd, counted from the middle 720, 405.
- * A window too small for the smallest size gets a smaller page, not smaller letters, and one with much room more cards. src/launch/launchshow.cpp has the same numbers for its picture.
+ * A window too small for the smallest size gets a smaller page, not smaller letters, and one with much room wider cards. src/launch/launchshow.cpp has the same numbers for its picture.
  */
 final class Room {
-    static final int LEAST = 2, MOST = 6;
-    /** The GUI pixels a window has to have, across and down, before one takes another real pixel: more than the pages need, so that they stay calm. */
-    private static final int ACROSS = 780, DOWN = 440;
+    static final int LEAST = 2, MOST = 12;
+    /**
+     * The GUI pixels a window has to have, across and down, before one takes another real pixel: what a page with three cards needs. So 1280 x 720,
+     * 1920 x 1080, 2560 x 1440 and 3840 x 2160 all have 640 x 360 and show the same picture, and with a title bar and a taskbar they keep their size.
+     */
+    private static final int ACROSS = 600, DOWN = 333;
     /**
      * The same on a screen with more pixels for a point, such as a MacBook's. There a GUI pixel of fewer than two points is hard to read, so it keeps
      * two as long as this much is left, and the pages take less room.
@@ -23,8 +26,10 @@ final class Room {
 
     /** The bar at the top of a page, and how far everything begins from the edge of its box. */
     static final float BAR = 48, INSET = 20, GAP = 12;
-    /** The page has room for three cards side by side, or for four and more rows where the window is much larger than that. */
-    private static final float CARD = 344, WIDER = 4 * CARD + 3 * GAP, WIDE = 3 * CARD + 2 * GAP, NARROWEST = 660, TALLEST = 832, TALL = 664, LOWEST = 400, FULL = 0.8f, EDGE = 24, FROM_BAR = 98;
+    /** The page has room for three cards side by side. Where the window has much more than that, they get wider, up to this, and the lists longer. */
+    private static final float WIDE = 3 * 344 + 2 * GAP, WIDEST = 3 * 416 + 2 * GAP, NARROWEST = 660, TALL = 664, TALLEST = 832, LOWEST = 400, FULL = 0.8f, EDGE = 24, FROM_BAR = 98;
+    /** What stays of the window above and below a page together, its lower edge included. */
+    private static final float MARGIN = 40;
     /** Below the frame's upper edge the tabs, as high as the mark beside them. */
     private static final float TABS = 48, TAB = 104, BETWEEN = 8;
     /** The page inside the window with the tabs, the bar's middle, and the list below the bar. Design pixels. */
@@ -62,9 +67,9 @@ final class Room {
 
     /** The window's size in design pixels. */
     private static void lay(float wide, float tall) {
-        float across = wide * FULL >= WIDER + 2 * EDGE ? WIDER : WIDE, down = Math.max(TALL, Math.min(TALLEST, tall * FULL));
+        float across = Math.max(WIDE, Math.min(WIDEST, wide * FULL - 2 * EDGE)), down = Math.max(TALL, Math.min(TALLEST, tall * FULL));
         width = 12 * (float) Math.floor(Math.max(NARROWEST, Math.min(across, wide - 2 * EDGE - 24)) / 12);
-        float high = 4 * (float) Math.floor(Math.max(LOWEST, Math.min(down, tall - 24)) / 4), upper = 405 - high / 2;
+        float high = 4 * (float) Math.floor(Math.max(LOWEST, Math.min(down, tall - MARGIN)) / 4), upper = 405 - high / 2;
         left = 720 - width / 2;
         right = left + width;
         top = upper + FROM_BAR;
@@ -77,8 +82,8 @@ final class Room {
         start = left + side + GAP;
     }
 
-    /** Cards side by side on the Mods page. */
-    static int columns() { return width > WIDE ? 4 : width >= 1032 ? 3 : 2; }
+    /** Cards side by side on the Mods page: three, and two only where three have no room. */
+    static int columns() { return width >= 1032 ? 3 : 2; }
 
     static float card() { return (width - (columns() - 1) * GAP) / columns(); }
 

@@ -25,7 +25,7 @@ import org.lwjgl.input.Mouse;
  */
 final class LookPage {
     /** A tile is tall enough for a skin, or a cape, three GUI pixels for each of its own, and the name below. */
-    private static final float SKIN_HEIGHT = 238, CAPE_HEIGHT = 154, GAP = 10, STATUS = 52, WIDE = 132, NARROW = 110, REMOVE = 28;
+    private static final float SKIN_HEIGHT = 238, CAPE_HEIGHT = 154, GAP = 10, STATUS = 52, NARROW = 110, REMOVE = 28;
     private static final long RESULT_NANOS = 5_000_000_000L;
     private static final boolean MAC = System.getProperty("os.name", "").startsWith("Mac");
     private static final String[] TABS = {"Skins", "Capes"}, ARMS = {"Classic", "Slim"};
@@ -62,8 +62,8 @@ final class LookPage {
 
     private static float view() { return Room.end - grid(); }
 
-    /** Five in a row, more in a wide window and fewer in a narrow one. */
-    private static int columns() { return Math.max((int) ((across() + GAP) / (WIDE + GAP)), Math.min(5, (int) ((across() + GAP) / (NARROW + GAP)))); }
+    /** Five in a row, or fewer in a narrow window. */
+    private static int columns() { return Math.min(5, (int) ((across() + GAP) / (NARROW + GAP))); }
 
     private static float tile() { return 2 * (float) Math.floor((across() - (columns() - 1) * GAP) / columns() / 2); }
 
