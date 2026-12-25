@@ -11,10 +11,12 @@
 #include <QVBoxLayout>
 #include <QVariantAnimation>
 
+#include <algorithm>
 #include <cmath>
 
 #include "gui/style/accent.h"
 #include "gui/style/atwtheme.h"
+#include "gui/widgets/skeleton.h"
 #include "launch/launchshow.h"
 
 using namespace AtwTheme;
@@ -24,7 +26,7 @@ constexpr int kName = 25;           // the line at the bottom
 constexpr int kSign = 26;
 constexpr int kRemove = 22, kRemoveGap = 5, kCross = 10;
 // The game's colors for the same tiles, see LookPage.
-constexpr QRgb kEmpty = 0x2A2A2C, kCard = 0x343435, kHot = 0x3C3C3E, kShown = 0x4D4D54, kLooking = 0x8E8F99, kPanel = 0x1B1B1E;
+constexpr QRgb kEmpty = 0x2B2B2D, kCard = 0x343435, kHot = 0x3C3C3E, kShown = 0x4D4D54, kLooking = 0x8E8F99, kPanel = 0x1B1B1E;
 
 // The game's 14 x 14 check, see Icon.CHECK.
 void drawCheck(QPainter& painter, const QPointF& topLeft, qreal cell) {
@@ -54,6 +56,21 @@ LookTiles::LookTiles(const Shape& shape, QWidget* parent) : QWidget(parent), sha
 
 void LookTiles::setTiles(const QVector<LookTile>& next) {
     const bool resized = next.size() != tiles.size();
+    for (int i = int(turns.size()); i < next.size(); ++i) {
+        Turn turn;
+        turn.there = std::make_unique<Motion>([this, i]() { update(tileRect(i)); });
+        turn.there->set(1);
+        turns.push_back(std::move(turn));
+    }
+    turns.resize(size_t(next.size()));
+    for (int i = 0; i < next.size(); ++i) {
+        const LookTile::Soon before = i < tiles.size() ? tiles[i].soon : LookTile::Soon::Nothing;
+        if (next[i].soon == before)
+            continue;
+        turns[i].before = before;
+        turns[i].there->set(0);
+        turns[i].there->to(1, Motion::kShort);
+    }
     tiles = next;
     current = qBound(0, current, qMax(0, int(tiles.size()) - 1));
     if (resized) {
@@ -93,6 +110,10 @@ int LookTiles::tileAt(const QPoint& position) const {
     return -1;
 }
 
+int LookTiles::waiting() const {
+    return int(std::count_if(tiles.begin(), tiles.end(), [](const LookTile& tile) { return tile.soon != LookTile::Soon::Nothing; }));
+}
+
 QRect LookTiles::removeRect(int index) const {
     const QRect tile = tileRect(index);
     return {tile.right() + 1 - kRemove - kRemoveGap, tile.top() + kRemoveGap, kRemove, kRemove};
@@ -109,10 +130,34 @@ QString LookTiles::label(int index, int room) const {
     return text.trimmed() + QStringLiteral("...");
 }
 
+QRectF LookTiles::pictureRect(const QRect& tile) const {
+    const QRect room(tile.left(), tile.top() + 2, tile.width(), tile.height() - kName);
+    // Whole screen pixels for each of the picture's, so all of them are the same size.
+    const qreal dpr = devicePixelRatioF();
+    const qreal scale = qMax<qreal>(1, std::floor(qMin((room.width() - 10) * dpr / shape.picture.width(), (room.height() - 6) * dpr / shape.picture.height()))) / dpr;
+    const QSizeF size = QSizeF(shape.picture) * scale;
+    return {QPointF(room.left() + qRound((room.width() - size.width()) / 2), room.top() + qRound((room.height() - size.height()) / 2)), size};
+}
+
+void LookTiles::paintShape(QPainter& painter, int index, LookTile::Soon what) {
+    const QRect tile = tileRect(index);
+    const QColor piece(what == LookTile::Soon::All ? 0x37373A : 0x46464A);
+    if (what == LookTile::Soon::All) {
+        Skeleton::paint(painter, this, tile, QColor(kEmpty));
+        const int wide = tile.width() * (index % 3 == 0 ? 44 : index % 3 == 1 ? 60 : 36) / 100 / 2 * 2;
+        Skeleton::paint(painter, this, QRect(tile.left() + (tile.width() - wide) / 2, tile.bottom() - 17, wide, 8), piece);
+    }
+    const QRectF picture = pictureRect(tile);
+    if (shape.picture == QSize(16, 32))
+        Skeleton::figure(painter, this, picture.topLeft(), picture.width() / 16, piece);
+    else
+        Skeleton::paint(painter, this, picture, piece);
+}
+
 void LookTiles::paintEvent(QPaintEvent* event) {
     QPainter painter(this);
     auto centered = [&](const QString& text, const QRect& area, const QColor& color) {
-        painter.setFont(AtwTheme::font());
+        painter.setFont(AtwTheme::font(kTextSize, true));
         const QFontMetrics metrics(painter.font());
         const int x = area.left() + (area.width() - metrics.horizontalAdvance(text)) / 2, y = area.top() + (area.height() + metrics.ascent()) / 2;
         painter.setPen(QColor(0, 0, 0, 90));
@@ -125,6 +170,13 @@ void LookTiles::paintEvent(QPaintEvent* event) {
         const QRect r = tileRect(i);
         if (!r.intersects(event->rect()))
             continue;
+        const qreal there = turns[i].there->now();
+        if (tile.soon == LookTile::Soon::All) {
+            painter.setOpacity(there);
+            paintShape(painter, i, tile.soon);
+            painter.setOpacity(1);
+            continue;
+        }
         const bool over = i == hot && tile.enabled, removing = tile.removable && (i == hot || (keyboard && i == current && hasFocus()));
         painter.fillRect(r, QColor(tile.shown ? kShown : over ? kHot : kCard));
         if (tile.worn) {
@@ -138,12 +190,8 @@ void LookTiles::paintEvent(QPaintEvent* event) {
         const QRect room(r.left(), r.top() + 2, r.width(), r.height() - kName);
         const QColor ink(!tile.enabled ? Color::InactiveText : tile.worn || tile.shown || over ? Color::ActiveText : Color::Value);
         if (!tile.picture.isNull()) {
-            // Whole screen pixels for each of the picture's, so all of them are the same size.
-            const qreal dpr = devicePixelRatioF();
-            const qreal scale = qMax<qreal>(1, std::floor(qMin((room.width() - 10) * dpr / shape.picture.width(), (room.height() - 6) * dpr / shape.picture.height()))) / dpr;
-            const QSizeF size = QSizeF(shape.picture) * scale;
-            const QRectF picture(QPointF(room.left() + qRound((room.width() - size.width()) / 2), room.top() + qRound((room.height() - size.height()) / 2)), size);
-            painter.setRenderHint(QPainter::SmoothPixmapTransform, tile.picture.width() > size.width() * dpr);
+            const QRectF picture = pictureRect(r);
+            painter.setRenderHint(QPainter::SmoothPixmapTransform, tile.picture.width() > picture.width() * devicePixelRatioF());
             painter.drawImage(picture, tile.picture);
         } else if (tile.sign == LookTile::Sign::Cross) {
             paintGlyph(painter, Glyph::CloseCross, QRectF(room.center().x() - kSign / 2 + 1, room.center().y() - kSign / 2 + 1, kSign, kSign), ink);
@@ -151,6 +199,13 @@ void LookTiles::paintEvent(QPaintEvent* event) {
             const int x = room.center().x() + 1, y = room.center().y() + 1;
             painter.fillRect(QRect(x - kSign / 2, y - 3, kSign, 6), ink);
             painter.fillRect(QRect(x - 3, y - kSign / 2, 6, kSign), ink);
+        }
+        // The shape goes away over what took its place.
+        const LookTile::Soon shape = tile.soon != LookTile::Soon::Nothing ? tile.soon : turns[i].before;
+        if (shape == LookTile::Soon::Picture && (tile.soon == shape || there < 1)) {
+            painter.setOpacity(tile.soon == shape ? there : 1 - there);
+            paintShape(painter, i, shape);
+            painter.setOpacity(1);
         }
         centered(label(i, r.width() - 8), QRect(r.left(), r.bottom() + 1 - kName, r.width(), kName - 4), ink);
         if (removing) {
@@ -169,6 +224,11 @@ void LookTiles::paintEvent(QPaintEvent* event) {
             painter.setPen(QPen(QColor(0xE7, 0xED, 0xF9, 160), 2));
             painter.setBrush(Qt::NoBrush);
             painter.drawRect(r.adjusted(4, 4, -4, -4));
+        }
+        if (turns[i].before == LookTile::Soon::All && there < 1) {
+            painter.setOpacity(1 - there);
+            paintShape(painter, i, LookTile::Soon::All);
+            painter.setOpacity(1);
         }
     }
 }

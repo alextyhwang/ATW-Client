@@ -137,6 +137,20 @@ class MenuSkinTest {
         }
     }
 
+    @Test void aBoldNameIsClearlyStrongerAndNoLonger() {
+        for (int size : new int[]{16, 24, 32, 40, 48}) {
+            BufferedImage plain = Type.raster("Minimap Hill", size), bold = Type.raster("Minimap Hill", size, true);
+            int cell = size / Type.GRID, more = Type.stronger(size);
+            assertTrue(more >= 1 && more * 2 <= cell, size + ": half a cell at most, so that the gaps stay open");
+            assertEquals(plain.getWidth() + more, bold.getWidth(), size + ": only the last stroke sticks out, into the gap after it");
+            for (int y = 0; y < plain.getHeight(); y++) for (int x = 0; x < bold.getWidth(); x++) {
+                boolean ink = false;
+                for (int step = 0; step <= more; step++) ink |= x - step >= 0 && x - step < plain.getWidth() && plain.getRGB(x - step, y) >>> 24 == 255;
+                assertEquals(ink ? 255 : 0, bold.getRGB(x, y) >>> 24, size + " at " + x + ", " + y);
+            }
+        }
+    }
+
     @Test void gameLabelsUseTheGuiScaleAndShrinkOnlyInWholeSteps() {
         assertEquals(1, GameText.scale(100, 146, 1));
         assertEquals(3, GameText.scale(120, 146 * 3, 3));

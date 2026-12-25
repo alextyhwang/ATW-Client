@@ -13,6 +13,7 @@ Four pages the launcher and the game both have, and what a mod's words are. The 
 | Skin | `com.atw.rebrand.look` in ATW Rebrand | `LookClient` runs `LookService` in the package's Java; `skinpage`, `playerview`, `looktiles` draw | `LookPage` draws |
 
 - Change what a page knows, says or does in the engine, and how it looks in both drawing parts.
+- Until an engine has answered, the page shows the [shapes](MOTION.md#while-something-loads) of what is coming, in both programs.
 - An engine runs only while its page is in use. The game's ends about 20 seconds after the page was last drawn.
 - While the game runs, packs and shaders can be changed only there. `config/skins/changed` tells the other program about a new skin or cape.
 - The switches of mods differ on purpose: the launcher's decides whether a mod loads, the game's turns it on and off.
@@ -88,6 +89,7 @@ One search serves the Settings and Mods pages of both games, the settings of a m
 The list has every resource pack in the known launcher folders and Downloads. Used packs are hard-linked into the package, else copied. In the game the chosen pack is always
 shown on the left (`PackSide`), at first the top one in use. The launcher has only the list, on purpose: Alex wants the preview in the game alone. Formats and how versions differ: [PACKS.md](PACKS.md).
 
+- The first look through the folders shows the packs together, in their order, once it is done, or after three seconds each as it is found (`PackBook::kTogetherMs`).
 - **`PackKind` finds what a pack is for from its files, never from its name**: how much of Minecraft's textures it replaces, and what it adds for special cases (cit, ctm and sky of OptiFine and
   MCPatcher, conditions such as `nbt.ExtraAttributes.id`, folders of other mods). That gives its words ("Blocks and items", "Skyblock items", "Sky"), whether it is an overlay, and its best pictures.
 - An overlay goes on top when it is used and stays there. "Works on top of another pack" stands in its row only where it is alone or below one.

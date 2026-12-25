@@ -23,8 +23,10 @@
 
 #include "buildconfig.h"
 #include "config/config.h"
+#include "core/shaders/shaderfiles.h"
 #include "launch/classarchive.h"
 #include "launch/offlinelauncher.h"
+#include "launch/speedmods.h"
 #include "util/fs.h"
 
 namespace {
@@ -67,6 +69,17 @@ QByteArray stamp(const GameVersions::Version& version) {
         for (const QFileInfo& file : QDir(folder).entryInfoList({QStringLiteral("*.jar")}, QDir::Files, QDir::Name))
             sum.addData(file.fileName().toUtf8() + ' ' + QByteArray::number(file.size()) + ' ' + QByteArray::number(file.lastModified().toSecsSinceEpoch()) + '\n');
     return sum.result().toHex();
+}
+
+// Puts in, gets and holds back the same mods as a start does. With others the cache would be made for a game nobody plays, and the first start would make its own.
+void settle(const GameVersions::Version& version, const Config& config) {
+    const QString game = GameVersions::gameDirectory(config);
+    SpeedMods mods(version, FS::combinePaths(game, QStringLiteral("mods")));
+    mods.ownRenderer = ShaderFiles(version.id, game).renderer() == QLatin1String(ShaderFiles::kMetal);
+    QEventLoop loop;
+    QObject::connect(&mods, &SpeedMods::finished, &loop, &QEventLoop::quit);
+    mods.start();
+    loop.exec();
 }
 
 QByteArray saved(const GameVersions::Version& version) {
@@ -138,7 +151,11 @@ int Preparation::run(const Config& config) {
     all.setStaleLockTime(0);
     if (!own.tryLock(0))
         return 0;
-    if (!all.tryLock(kLongest) || !wanted(version))
+    if (!all.tryLock(kLongest))
+        return 0;
+    if (!version.classic())
+        settle(version, config);
+    if (!wanted(version))
         return 0;
     int code = kStuck;
     // Now and then its threads wait for one another for good. One thread takes longer and cannot do that.

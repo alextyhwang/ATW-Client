@@ -21,7 +21,7 @@ import javax.imageio.ImageIO;
  */
 final class PackLink extends LauncherLink {
     /** Part of a name in one color; -1 is the row's own. */
-    record Span(String text, int color, boolean bold) {}
+    record Span(String text, int color) {}
 
     /** One line of the list. Only packs have more than a text. */
     static final class Row {
@@ -43,7 +43,7 @@ final class PackLink extends LauncherLink {
             warn = is(from, "warn"); usable = is(from, "usable"); active = is(from, "active"); first = is(from, "first"); last = is(from, "last");
             if (from.has("name")) for (JsonElement each : from.getAsJsonArray("name")) {
                 JsonObject span = each.getAsJsonObject();
-                name.add(new Span(string(span, "text"), span.get("color").getAsInt(), is(span, "bold")));
+                name.add(new Span(string(span, "text"), span.get("color").getAsInt()));
             }
         }
 
@@ -56,7 +56,7 @@ final class PackLink extends LauncherLink {
         }
     }
 
-    record State(List<Row> rows, List<String> packs, List<String> incompatible, String hint, String status, boolean busy) {}
+    record State(List<Row> rows, List<String> packs, List<String> incompatible, String hint, String status, boolean busy, boolean looking) {}
 
     private final Map<String, BufferedImage> icons = new ConcurrentHashMap<>();
     private volatile State state;
@@ -126,7 +126,7 @@ final class PackLink extends LauncherLink {
         }
         List<Row> rows = new ArrayList<>();
         for (JsonElement each : message.getAsJsonArray("rows")) rows.add(new Row(each.getAsJsonObject()));
-        state = new State(rows, strings(message, "packs"), strings(message, "incompatible"), string(message, "hint"), string(message, "status"), is(message, "busy"));
+        state = new State(rows, strings(message, "packs"), strings(message, "incompatible"), string(message, "hint"), string(message, "status"), is(message, "busy"), is(message, "looking"));
     }
 
     private static BufferedImage picture(String png) throws IOException { return png.isEmpty() ? null : ImageIO.read(new ByteArrayInputStream(Base64.getDecoder().decode(png))); }

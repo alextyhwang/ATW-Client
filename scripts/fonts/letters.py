@@ -92,12 +92,12 @@ def shape(name):
     return grid(name)
 
 
-def bolder(picture):
-    """Every stroke one cell wider to the right, as Minecraft makes its bold. A gap of one cell stays, or M and W would close up."""
-    wide = np.pad(picture, ((0, 0), (0, 2)))
-    moved = np.roll(wide, 1, 1)
-    narrow = ~wide & np.roll(wide, -1, 1) & moved
-    return (wide | moved & ~narrow)[:, :-1]
+def bolder(picture, parts):
+    """The softer bold for names: every stroke half a cell wider to the right, in whole real pixels, and no letter longer than it was.
+    parts is how many real pixels a cell has, or what they have in common: 2 for all even numbers. Columns are that many times finer."""
+    more = parts // 2
+    fine = np.pad(np.repeat(picture, parts, 1), ((0, 0), (0, more)))
+    return np.logical_or.reduce([np.roll(fine, step, 1) for step in range(more + 1)])
 
 
 def draw(name):

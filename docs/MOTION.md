@@ -16,6 +16,19 @@ The setup and the launcher's widgets move with `Motion` (`src/gui/style/motion.*
 - At rest nothing is painted.
 - Scenes take `LaunchShow::easeOut`, `cubic-bezier(.23,1,.32,1)`, for things that arrive or leave, and `cubic-bezier(.77,0,.175,1)` for things that move or grow.
 
+### While something loads
+
+What comes later than its page has its empty shape there, in its place and size, with a slow band of light over it: `Skeleton` (`src/gui/widgets/skeleton.*`) in the launcher, `Skeleton.java` in the game.
+
+- A page has one `Skeleton` and tells it whenever something may have changed whether anything is still missing (`expect`). The shapes come after 150 ms, stay at least 350, and go away in `kShort` over what took their
+  place. While it `holds()`, the page shows shapes although all is here.
+- `Skeleton::paint` draws a piece and its part of the light. The light is one for the whole window and goes on from tile to tile. It is the one movement longer than `kLong`.
+- **No timer to stop**: painting a piece is what keeps the light going, so it ends by itself when no shape is painted, also in a hidden window. With less motion the shapes stand still.
+- There are as many shapes as things the last time (`last`, `remember`: `data/cache/shapes.json`), otherwise as many as fit.
+- Loading that failed is not missing any more: `expect(false)`, and the page says what is wrong. Where somebody has to sign in first there are no shapes.
+- What is known already is never a shape: the account's name, the names of the packs in use.
+- `setup_test skeleton OUT` plays all of it with a made-up engine that answers late, and saves rows of pictures.
+
 ### Measuring
 
 `setup_motion` measures the real window without a screen. Build with `-DATW_TESTS=ON`, put Qt's `bin` in `PATH`, set `QT_QPA_PLATFORM=offscreen` and, for a screen at 200 %,

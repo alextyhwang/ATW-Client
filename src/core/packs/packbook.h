@@ -12,11 +12,10 @@
 #include "packscanner.h"
 #include "packselection.h"
 
-// A piece of a name in one color. Minecraft's color codes are already worked in.
+// A piece of a name in one color. Minecraft's color codes are already worked in; its code for bold counts for nothing, because every name is bold.
 struct PackSpan {
     QString text;
     int color = -1;             // -1: whatever the row uses
-    bool bold = false;
 };
 
 struct PackRow {
@@ -54,6 +53,8 @@ class PackBook {
 public:
     // Icons are read in one size, so that the launcher and the game share data/cache/packs.bin.
     static constexpr int kIconPixels = 72;
+    // The first time packs are looked for, those found in this time appear together, in their order; later each as it is found.
+    static constexpr int kTogetherMs = 3000;
 
     PackCatalog catalog;
     PackSelection::Choice choice;

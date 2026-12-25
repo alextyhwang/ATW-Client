@@ -56,6 +56,8 @@ first start of 26.4.1 then takes 12 s instead of 30 to 50.
   renaming on the thread that draws: a standstill of one to three seconds on a weak laptop. `atw-late.txt` beside the cache notes what came after the menu.
 - **The loading is on one thread.** With several, Mixin's lock and a class's lock stopped each other for good in one of four runs, and while Mixin sets itself up a
   class from another thread would be kept without the mods' changes.
+- It first puts in, gets and holds back the same mods as a start does (`settle`, with `SpeedMods`). The key of the cache names every mod, so with one more or less it is made for nothing: the first start
+  says "Class cache: recording" in `renderer.log` and takes two to three times as long. That line after a finished preparation is a fault.
 - One that makes no progress for two minutes writes its threads into `prepare.log` and is tried once more with one thread for everything.
 - The stamp in `data/lunar/atw-store/prepared` says for which files it was done. LAUNCH waits for a running one up to 90 s and gives it normal priority on Windows.
 - `ATW_NO_PREPARE=1` switches it off.

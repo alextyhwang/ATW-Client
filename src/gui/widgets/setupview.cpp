@@ -260,10 +260,11 @@ SetupView::SetupView(Mode mode, Config& config, AccountPlate* account, VersionSt
         QThreadPool::globalInstance()->start([self = QPointer<SetupView>(this), project, bytes]() {
             const QImage image = pictureFrom(bytes);
             QMetaObject::invokeMethod(QCoreApplication::instance(), [self, project, image]() {
-                if (!self || image.isNull())
+                if (!self)
                     return;
                 const QPixmap picture = QPixmap::fromImage(image);
-                self->pictures[project] = picture;
+                if (!image.isNull())
+                    self->pictures[project] = picture;
                 if (PackCard* card = self->packCards.value(project))
                     card->setPicture(picture);
             });
@@ -1085,6 +1086,7 @@ void SetupView::showPacks(const QString& version) {
         enum { Heading, Card, Soon } kind;
         QString key, title, words;
         QPixmap picture = {};
+        bool pictureSoon = false;
     };
     QVector<Line> lines;
     if (importer->settling())
@@ -1128,7 +1130,7 @@ void SetupView::showPacks(const QString& version) {
     if (!list.isEmpty() || soon)
         lines.append({Line::Heading, {}, QStringLiteral("Popular for ") + version, {}});
     for (const PackOffer& offer : list) {
-        lines.append({Line::Card, offer.project, offer.title, QStringLiteral("By %1, %2").arg(offer.author, VersionPanel::size(offer.size)), pictures.value(offer.project)});
+        lines.append({Line::Card, offer.project, offer.title, QStringLiteral("By %1, %2").arg(offer.author, VersionPanel::size(offer.size)), pictures.value(offer.project), !offer.icon.isEmpty() && !pictures.contains(offer.project)});
         if (!pictures.contains(offer.project))
             QMetaObject::invokeMethod(shop, [shop = shop, offer]() { shop->askPicture(offer); });
     }
@@ -1174,6 +1176,8 @@ void SetupView::showPacks(const QString& version) {
                 card->setChecked(chosen[version].contains(line.key));
                 if (!line.picture.isNull())
                     card->setPicture(line.picture);
+                else if (line.pictureSoon)
+                    card->expectPicture();
                 connect(card, &QAbstractButton::toggled, this, [this, version, key = line.key](bool on) {
                     chosen[version].removeAll(key);
                     if (on)

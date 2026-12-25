@@ -67,7 +67,7 @@ final class ProfilesPage {
         boolean active = Lunar.<Boolean>call(profile, "isActive"), hovered = Page.over(Room.left, y, Room.width, 76);
         Page.rect(Room.left, y, Room.width, 76, 0xFF343435);
         icon(profile, index, Room.left + 14, y + 14, 48, matrix);
-        Page.text(Page.fit(Lunar.call(profile, "getDisplayName"), Type.ROW, Room.width - 270), Room.left + 76, Page.top(y + 38, Type.ROW), Type.ROW, Surface.TEXT);
+        Page.name(Page.fit(Lunar.call(profile, "getDisplayName"), Type.ROW, Room.width - 270), Room.left + 76, Page.top(y + 38, Type.ROW), Type.ROW, Surface.TEXT);
         float width = active ? 84 : 76;
         // Outside the window's own bounds Lunar reads the click as "switch to this profile".
         Page.small(active ? "Active" : "Apply", Columns.right() - width, y + 14, width, active, component, button -> { if (!active) use(window, profile, component); });
