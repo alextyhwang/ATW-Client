@@ -77,7 +77,7 @@ fragment float4 fixedPixel(Out in [[stage_in]],constant Builtin& b [[buffer(29)]
         c=saturate(float4(mixed(e.what.z,x[0],x[1],x[2]),mixed(e.what.w,y[0],y[1],y[2])));
     } else { if (tex0) c*=a; if (tex1) c*=two; }
     if (test && c.a<=b.cutoff) discard_fragment();
-    if (fog) c.rgb=mix(b.fog.color.rgb,c.rgb,saturate((b.fog.end-in.away)*b.fog.scale));
+    if (fog) { float thick=b.fog.density*in.away; c.rgb=mix(b.fog.color.rgb,c.rgb,saturate(b.pad[0]==0?(b.fog.end-in.away)*b.fog.scale:exp(b.pad[0]==1?-thick:-thick*thick))); }
     if (logic) { uint4 x=uint4(round(saturate(c)*255)),d=uint4(round(under*255)),z; switch (logicOp) { case 0:z=0;break; case 1:z=x&d;break; case 2:z=x&~d;break; case 3:z=x;break; case 4:z=~x&d;break; case 5:z=d;break; case 6:z=x^d;break; case 7:z=x|d;break;
         case 8:z=~(x|d);break; case 9:z=~(x^d);break; case 10:z=~d;break; case 11:z=x|~d;break; case 12:z=~x;break; case 13:z=~x|d;break; case 14:z=~(x&d);break; default:z=255; } c=float4(z&255)/255; }
     return c;
@@ -155,10 +155,10 @@ Mat& top() { auto& k=stacks[s.matrixMode==GL_MODELVIEW?0:s.matrixMode==GL_PROJEC
 Fbo& target() { return framebuffer?fbos[framebuffer]:window; }
 
 // ---- Textures ----
-id<MTLTexture> make(int w,int h,int levels,MTLPixelFormat f) {
+id<MTLTexture> make(int w,int h,int levels,MTLPixelFormat f) { @autoreleasepool { // Java's threads have none
     auto d=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:f width:w height:h mipmapped:NO]; d.mipmapLevelCount=levels; d.storageMode=MTLStorageModePrivate; d.usage=MTLTextureUsageShaderRead|MTLTextureUsageRenderTarget;
     auto t=[frame.dev newTextureWithDescriptor:d]; if (!t) fail("texture"); return t;
-}
+} }
 id<MTLSamplerState> sampler(Texture& t) {
     if (t.sampler) return t.sampler;
     unsigned k=(t.min&7)|(t.min>=0x2700?8:0)|(t.mag&1)<<4|(t.s==GL_REPEAT?0:32)|(t.r==GL_REPEAT?0:64)|unsigned(t.aniso)<<8;
@@ -304,7 +304,7 @@ Piece builtin() {
     simd_float3x3 m{b.modelView.columns[0].xyz,b.modelView.columns[1].xyz,b.modelView.columns[2].xyz}; auto in=simd_inverse(m); b.normal=simd_transpose(in); b.rescale=s.rescale?1/simd_length(V3{in.columns[0].z,in.columns[1].z,in.columns[2].z}):1;
     for (int i=0;i<2;++i) b.light[i]=s.light[i]?s.lights[i]:LightState{};
     b.ambient=s.ambient; b.fogColor=s.fogColor; b.density=s.density; b.start=s.start; b.end=s.end; b.scale=s.end==s.start?0:1/(s.end-s.start);
-    b.color=s.color; b.normalNow=s.normal; b.uv[0]=s.uv[0]; b.uv[1]=s.uv[1]; b.matAmbient=s.matAmbient; b.matDiffuse=s.matDiffuse; b.line=V4{s.line,0,0,0}; b.cutoff=s.cutoff; b.pad[0]=b.pad[1]=0;
+    b.color=s.color; b.normalNow=s.normal; b.uv[0]=s.uv[0]; b.uv[1]=s.uv[1]; b.matAmbient=s.matAmbient; b.matDiffuse=s.matDiffuse; b.line=V4{s.line,0,0,0}; b.cutoff=s.cutoff; b.pad[0]=s.fogMode==GL_LINEAR?0:s.fogMode==GL_EXP?1:2; b.pad[1]=0;
     builtinAt=frame.room(sizeof b,256); memcpy(builtinAt.cpu,&b,sizeof b); builtinFrame=frame.number; dirty=false;
     return builtinAt;
 }
@@ -362,7 +362,6 @@ void finish(Draw& d,Layout& l,uint32_t whole) {
         bool t0=s.tex[0]&&s.bound[0]&&s.bound[0]->t,t1=s.tex[1]&&s.bound[1]&&s.bound[1]->t;
         k.fixed=(l.format[Color]?1:0)|(l.format[Uv0]&&t0?2:0)|(l.format[Uv1]&&t1?4:0)|(l.format[Uv1Whole]&&t1?8:0)|(l.format[Normal]?16:0)|(t0?32:0)|(t1?64:0)|(s.lighting?128:0)|(s.fog?256:0)|(s.alpha&&s.alphaFunc!=GL_ALWAYS?512:0)|(s.material?1024:0);
         if (s.alpha && s.alphaFunc!=GL_GREATER && s.alphaFunc!=GL_ALWAYS) doubt("alpha test "+std::to_string(s.alphaFunc));
-        if (s.fog && s.fogMode!=GL_LINEAR) doubt("fog of mode "+std::to_string(s.fogMode));
         if ((t0&&s.bound[0]->depth)||(t1&&s.bound[1]->depth)) doubt("depth as a picture");
         if (s.lighting && s.material && s.materialOf!=GL_AMBIENT_AND_DIFFUSE) doubt("color material "+std::to_string(s.materialOf));
         if (logic) { k.fixed|=4096|(logicOp-GL_CLEAR&15)<<16; k.blend=0; k.src=k.dst=k.sa=k.da=0; }
@@ -620,7 +619,7 @@ API void glGenBuffers(GLsizei n,GLuint* o) { for (int i=0;i<n;++i) { o[i]=buffer
 API void glDeleteBuffers(GLsizei n,const GLuint* o) { for (int i=0;i<n;++i) { auto f=buffers.find(o[i]); if (f==buffers.end()) continue; if (f->second.b) frame.keep.push_back(f->second.b); buffers.erase(f); bufferNumbers.give(o[i]); if (c.vbo==o[i]) c.vbo=0; if (elementBuffer==o[i]) elementBuffer=0; } }
 API void glBindBuffer(GLenum t,GLuint b) { if (t==GL_COPY_READ_BUFFER) copyFrom=b; else if (t==GL_COPY_WRITE_BUFFER) copyTo=b; else if (t==GL_ARRAY_BUFFER) c.vbo=b; else if (t==GL_ELEMENT_ARRAY_BUFFER) elementBuffer=b; else doubt("buffer for "+std::to_string(t)); }
 static Buffer& buffer(GLenum t) { return buffers[t==GL_ELEMENT_ARRAY_BUFFER?elementBuffer:t==GL_COPY_READ_BUFFER?copyFrom:t==GL_COPY_WRITE_BUFFER?copyTo:c.vbo]; }
-API void glBufferData(GLenum t,GLsizeiptr n,const GLvoid* p,GLenum) { ready(); auto& b=buffer(t); if (b.b) frame.keep.push_back(b.b); b.size=n; b.b=[frame.dev newBufferWithLength:std::max<size_t>(n,16) options:MTLResourceStorageModeShared]; if (!b.b) fail("buffer"); if (p) memcpy(b.b.contents,p,n); b.used=0; }
+API void glBufferData(GLenum t,GLsizeiptr n,const GLvoid* p,GLenum) { ready(); @autoreleasepool { auto& b=buffer(t); if (b.b) frame.keep.push_back(b.b); b.size=n; b.b=[frame.dev newBufferWithLength:std::max<size_t>(n,16) options:MTLResourceStorageModeShared]; if (!b.b) fail("buffer"); if (p) memcpy(b.b.contents,p,n); b.used=0; } }
 API void glBufferSubData(GLenum t,GLintptr at,GLsizeiptr n,const GLvoid* p) { auto& b=buffer(t); if (!b.b||n<=0) return;
     // Frames on their way may still read the old bytes, so the new ones go in with this frame's work.
     if (!b.used) { memcpy((char*)b.b.contents+at,p,n); return; } auto q=frame.room(n,16); memcpy(q.cpu,p,n); Move m{}; m.fromBuffer=q.b; m.from=q.at; m.toBuffer=b.b; m.to=at; m.bytes=n; frame.move(m,b.used!=frame.number); }
@@ -758,6 +757,8 @@ static void fit() {
 API void atwFrame(void) { ready(); frame.send(true,false); fit();
     // For long runs: does anything grow?
     static const bool watch=getenv("ATW_GL_WATCH")!=nullptr; static uint64_t next=0; if (watch) { auto t=clock_gettime_nsec_np(CLOCK_UPTIME_RAW); if (t>next) { next=t+30000000000ull; size_t pages=0; for (auto& k:frame.slots) for (auto b:k.pages) pages+=b.length;
+        size_t all=0,unseen=0,count=0,store=0; std::map<size_t,int> large; for (auto& [n,x]:textures) if (x->t) { size_t b=x->t.allocatedSize; all+=b; if (!x->used) { unseen+=b; ++count; } if (b>4000000) ++large[b>>20]; } for (auto& [n,b]:buffers) if (b.b) store+=b.b.length; std::string big; for (auto& [m,n]:large) big+=" "+std::to_string(n)+"x"+std::to_string(m);
+        fprintf(stderr,"[ATW Metal] watch: textures %zu MB, %zu never drawn with %zu MB, buffers %zu MB, large ones (count x MB)%s\n",all>>20,count,unseen>>20,store>>20,big.c_str());
         fprintf(stderr,"[ATW Metal] watch: frame %llu, %zu textures, %zu buffers, %zu lists, %zu framebuffers, %zu programs, %zu pipelines, frame memory %zu MB, Metal %zu MB\n",frame.frames,textures.size(),buffers.size(),lists.size(),fbos.size(),programs.size(),pipelines.size(),pages>>20,size_t(frame.dev.currentAllocatedSize>>20)); } }
     if (frame.frames==600) if (auto* f=fopen((home()+"/running").c_str(),"r+")) { fputs("playing ",f); fclose(f); } if (!fresh.empty() && frame.frames%256==0) note(); }
 API uint64_t atwChipTime(void) { return frame.chipTime; }

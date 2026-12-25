@@ -52,6 +52,9 @@ game's log, `This start takes Apple's OpenGL`. A newer library gets a new chance
 
 ## Not there yet
 
+**Memory first.** The game holds about 1.3 GB more than with Apple's OpenGL ([numbers](../../../docs/SPEED_LOG.md#our-own-opengl-on-metal)). Every texture gets its place on the chip at once, also the hundred that nobody ever draws; they should wait
+for their first draw. Every framebuffer gets its depth at once, though most effects never use it. Then a run of 30 minutes again.
+
 Shader packs of OptiFine, multisampling, textures of one and three dimensions, a picture on two graphics chips. Not tried: the launcher's flight into the first menu frame, and another screen while the game runs.
 
 ## The switch, a proposal
