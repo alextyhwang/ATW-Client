@@ -49,7 +49,7 @@
 #endif
 
 namespace {
-const char* const kFiles[] = {"pid", "stop", "go", "progress", "at", "drawn", "gone", "quit", "over", "doing", "film", "online", "join", "joining"};
+const char* const kFiles[] = {"pid", "stop", "go", "progress", "at", "drawn", "gone", "quit", "over", "doing", "film", "online", "join", "joining", "space"};
 
 // ---- Motion. Times are milliseconds, curves the ones in docs/MOTION.md. ----
 
@@ -158,6 +158,8 @@ constexpr double kSceneStays = 520, kSceneGone = 1080;
 constexpr int kPatience = 7000, kLastPatience = 2500, kSettled = 700;
 // How long the way from the menu into the world may take, unseen.
 constexpr int kJoinLimit = 20000, kWorldFade = 400;
+// How long the game may take to answer a yes when its menu is there. It looks at least ten times a second.
+constexpr int kAnswer = 1000;
 // A film that arrives by itself needs at most four seconds. The squares over a film that could not go on.
 constexpr double kFilmStuck = 5.5, kSquaresAlone = 900;
 const char* const kOffer = "Press Space to join Hypixel", * const kWillJoin = "Will join Hypixel", * const kCancel = "Space to cancel";
@@ -180,19 +182,36 @@ bool runs(qint64 pid) {
 #endif
 }
 
-// Space is down in the game's window. The game reads its keys only between two steps of its loading, sometimes seconds apart, so it is no help.
-bool spaceInGame(qint64 pid) {
+// Space is down, whichever window has the keyboard. The Mac says that to nobody; there the game counts (Show.listen). Elsewhere it reads its keys only between two steps of its loading, sometimes seconds apart.
+bool spaceHeld() {
 #ifdef ATW_TESTING
     if (qEnvironmentVariableIsSet("ATW_TEST_SPACE"))
         return QFile::exists(qEnvironmentVariable("ATW_TEST_SPACE"));
 #endif
 #ifdef Q_OS_WIN
+    return GetAsyncKeyState(VK_SPACE) < 0;
+#elif defined(Q_OS_LINUX)
+    return GameWindow::spaceDown();
+#else
+    return false;
+#endif
+}
+
+// The game has the keyboard, so this window hears of no key.
+bool gameInFront(qint64 pid) {
+#ifdef ATW_TESTING
+    if (qEnvironmentVariableIsSet("ATW_TEST_SPACE")) {
+        QFile where(qEnvironmentVariable("ATW_TEST_SPACE"));
+        return where.open(QIODevice::ReadOnly) && where.readAll() == "game";
+    }
+#endif
+    if (!pid)
+        return false;
+#ifdef Q_OS_WIN
     DWORD owner = 0;
     GetWindowThreadProcessId(GetForegroundWindow(), &owner);
-    return pid && owner == DWORD(pid) && GetAsyncKeyState(VK_SPACE) < 0;
+    return owner == DWORD(pid);
 #else
-    if (!pid || !GameWindow::spaceDown())
-        return false;
 #ifdef Q_OS_LINUX
     // The window of 1.8.9 does not say its process.
     const quintptr window = GameWindow::active();
@@ -226,6 +245,7 @@ public:
         bool stop = false, quit = false, drawn = false, online = false, joining = false;
         QByteArray at, seen;    // seen: what drawn says
         QString doing;
+        int spaces = 0;
         quintptr window = 0;
         QRect area;
     };
@@ -281,6 +301,7 @@ private:
             next.drawn = has("drawn");
             next.online = has("online");
             next.joining = has("joining");
+            next.spaces = read("space").toInt();
             if (next.joining && next.drawn)
                 next.seen = read("drawn").trimmed();
 #ifdef Q_OS_MACOS
@@ -850,11 +871,11 @@ void LaunchShow::step() {
     }
 
     if (offers()) {
-        // Pressed before the game had the keyboard, it counted already.
-        const bool down = spaceInGame(gamePid);
-        if (down && !spaceDown)
+        // Down since before the game had the keyboard, it counted already. Who has it is for the system to say: Qt can take this window for the active one long after.
+        const bool held = spaceHeld();
+        if (held && !spaceDown && gameInFront(gamePid))
             toggleJoin();
-        spaceDown = down || isActiveWindow();
+        spaceDown = held;
     }
 
     const double passed = lastStep.isValid() ? lastStep.elapsed() : 0;
@@ -868,7 +889,7 @@ void LaunchShow::step() {
             : joining ? aimEnd + (1 - aimEnd) * .96 * (1 - std::exp(-joinTime.elapsed() / 1000. / joinUsual * 1.6))
             : aimed(counted);
         progress += std::max(0., wanted - progress) * (1 - std::exp(-passed / (ready ? 70. : 140.)));
-        if (ready && squares() > .996 && !leaving.isValid() && (!flying || film.arrived() || clock.elapsed() / 1000. - readySeconds > kFilmStuck)) {
+        if (ready && squares() > .996 && !leaving.isValid() && !awaitsGame() && (!flying || film.arrived() || clock.elapsed() / 1000. - readySeconds > kFilmStuck)) {
             progress = 1;
             arrived = true;
             if (flies())
@@ -963,7 +984,8 @@ void LaunchShow::fly(double t) {
         lastGuess.start();
         film.expect(remaining(t));
     }
-    film.finale(joins);     // at the lobby's spawn, not at the menu's picture
+    if (!menuFirst)
+        film.finale(joins); // at the lobby's spawn, not at the menu's picture
     if (ready)
         film.hurry();
     lay(false);
@@ -1017,7 +1039,7 @@ void LaunchShow::layer(int layer, const QRectF& where, const std::function<void(
 
 // ---- Straight into Hypixel ----
 
-// Until the game has begun to join. The next starts begin with what it is then.
+// Until the game has begun to join or this window goes: the game looks as long as it is covered. The next starts begin with what it is then.
 void LaunchShow::toggleJoin() {
     if (!offers())
         return;
@@ -1028,9 +1050,12 @@ void LaunchShow::toggleJoin() {
 void LaunchShow::setJoins(bool on) {
     joins = on;
     desk->write("join", joins ? "1" : "0");
+    asked.start();
     aim();
     lastGuess.invalidate();
 }
+
+bool LaunchShow::awaitsGame() const { return joins && !joining && asked.isValid() && asked.elapsed() < kAnswer; }
 
 // The bar gets room for the way into the world, or gives it back, without a jump and never backwards.
 void LaunchShow::aim() {
@@ -1051,7 +1076,9 @@ void LaunchShow::joinGoesOn(const QByteArray& drawn, bool quit) {
     if (!joining) {
         joining = taken = true;
         joinTime.start();
-        wholeSeconds = clock.elapsed() / 1000.;
+        if (!menuFirst)
+            wholeSeconds = clock.elapsed() / 1000.;
+        ready = false;      // now it is the world that has to come
         told = 1;
         aimEnd = std::min(std::max(aimEnd, progress), .97);
         say(QStringLiteral("Joining Hypixel"));
@@ -1254,20 +1281,27 @@ void LaunchShow::watch() {
     }
     // The letters land first, however fast the game is.
     const bool atHome = clock.elapsed() > 1700;
-    if (classic && atHome && signs.online && !offered.isValid() && !ready) {
+    if (classic && atHome && signs.online && !offered.isValid()) {
         offered.start();
         if (joinedLast)
             setJoins(true);
     }
+    if (signs.spaces > spaces) {
+        const bool changes = (signs.spaces - spaces) % 2;
+        spaces = signs.spaces;
+        if (changes)
+            toggleJoin();
+    }
     if (atHome && signs.joining) {
-        if (!ready)
+        if (!ready || !joining)
             joinGoesOn(signs.seen, signs.quit);
     } else if (!ready && atHome && signs.drawn) {
         if (!taken)     // a game that drew no loading screen of its own
             startSeconds = clock.elapsed() / 1000.;
         wholeSeconds = readySeconds = clock.elapsed() / 1000.;
-        ready = taken = true;
+        ready = taken = menuFirst = true;
         told = 1;
+        asked.start();      // a yes may have come at the same moment
     }
     patience();
 }

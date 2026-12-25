@@ -66,6 +66,7 @@ public final class Retina {
         if (sharp) screen = percent / 100f;
         changed = true;
         System.out.println("[ATW Rebrand] " + (sharp ? "Pixels per point: " + screen : "The window stays in points"));
+        com.atw.rebrand.skin.Show.listen();
     }
 
     /** Pixels per point of the window in percent, 0 if there is none. From src/mac/scroll.mm. */

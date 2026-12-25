@@ -114,8 +114,13 @@ otherwise the picture would stay for minutes. Minecraft's own welcome page is le
 In 1.8.9 one line below the bar offers to join Hypixel, and Space turns that on or off, whichever window has the keyboard. The last choice stays (`joinHypixel` in `config/theme.json`, off at
 first). The line is not there when the start is offline, nobody is signed in or a server was chosen in the settings.
 
-- `atw-launch` writes `online` when somebody is signed in, the launcher writes `join`. The game reads that once, when its menu would be drawn, writes `joining` and connects as a click on
-  Hypixel in the server list does (`Join.java`): once, without asking the other servers of the list and without sending a command.
+- `atw-launch` writes `online` when somebody is signed in, and the game takes its word for it. The launcher writes `join`. The game reads that from the moment its menu would be drawn until
+  the launcher is gone, writes `joining` and connects as a click on Hypixel in the server list does (`Join.java`): once, without asking the other servers of the list and without sending a command.
+- Windows and Linux tell the launcher that Space is down while the game has the keyboard. macOS tells no program about the keys in another's window, so there the game counts them for it from
+  the moment it has a window (`space`; `Show.listen`, `src/mac/scroll.mm`).
+- The menu is there seconds before the camera has landed, and in those seconds the line is offered as well. After such a late yes the camera still lands at the menu, and the launcher waits up to a
+  second for `joining`. If the game does not answer, or on Esc, the yes is taken back.
+- The game's log has one line about it (`Hypixel from the loading screen`): asked or not, whether launcher and game say that somebody is signed in, and joining or menu.
 - The window stays over the connecting screens until the game writes `world` into `drawn`: the player has a place, and what is in view within 100 blocks is drawn (`Arrival.java`).
   `joined-VERSION` keeps how long that took. The film fades into the game for 400 ms, because it has shaders and the game mostly has none.
 - Anything else uncovers the game at once with the screen it has: a refusal, an old sign-in, a question about a resource pack, an empty world, a game that ended, or 20 seconds. Launcher and

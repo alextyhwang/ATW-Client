@@ -1,6 +1,7 @@
 #pragma once
 #import <Metal/Metal.h>
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <cstring>
 #include <map>
@@ -16,6 +17,10 @@ namespace atw {
 void tell(const std::string& once);
 /** Something we do not know or cannot do. It is written down, and the next start takes Apple's OpenGL by itself. */
 void doubt(const std::string& why);
+/** While one of these lives, the game's thread waits for something of ours. */
+struct Waits { static std::atomic<const char*> what; static std::atomic<uint64_t> times; Waits(const char* w) { ++times; what=w; } ~Waits() { what=nullptr; } };
+/** Looks from a thread of its own whether frames still come. */
+void watchOver();
 /** The folder of this library, for what is kept from start to start. */
 std::string home();
 
@@ -60,12 +65,15 @@ struct Draw {
     bool copies;
     /** Which recipe its pipeline comes from, and the texture it reads only at its own pixel, or -1. */
     uint32_t recipe; int8_t own;
+    /** What `skyLast` has to know, and whether this one is drawn only where nothing lies in front of the sky. */
+    enum : uint8_t { NEARER=1, WRITES=2, ODD=4, SOLID=8 }; uint8_t layer; bool behind;
+    uint16_t sort;    // for ATW_GL_OMIT: which kind of draw this is
 };
 struct Target {
     __unsafe_unretained id<MTLTexture> color[2],depth; int w,h;
     bool operator==(const Target& o) const { return color[0]==o.color[0] && color[1]==o.color[1] && depth==o.depth; }
 };
-struct Pass { Target to; bool clearColor,clearDepth; float color[4],z; uint8_t stencil; uint32_t from,until; };
+struct Pass { Target to; bool clearColor,clearDepth; float color[4],z; uint8_t stencil; uint32_t from,until; /** The pass whose draws come next in the same one, or 0. */ uint32_t more; };
 struct Move { // between textures and buffers
     __unsafe_unretained id<MTLTexture> toTexture,fromTexture; __unsafe_unretained id<MTLBuffer> toBuffer,fromBuffer;
     size_t from,to,bytes,row; int level,x,y,fx,fy,w,h; bool depth;
@@ -73,13 +81,20 @@ struct Move { // between textures and buffers
 struct Step { bool move; uint32_t at; };
 struct Piece { id<MTLBuffer> b; size_t at; char* cpu; };
 
+/** What the writing thread gets: everything a frame drew. */
+struct Job { std::vector<Step> steps; std::vector<Pass> passes; std::vector<Draw> draws; std::vector<Move> moves,early; std::vector<std::array<uint32_t,2>> ranges; std::vector<id> keep;
+    id<MTLBuffer> quads; id<MTLTexture> into,window; void* shown; bool end; int slot,mode; uint64_t frame; id<MTLCommandBuffer> work; };
+
 struct Frame {
     static constexpr int RING=3;
     id<MTLDevice> dev; id<MTLCommandQueue> queue;
-    uint64_t number=1; int slot=0; uint64_t chipTime=0,frames=0;
-    struct Slot { id<MTLCommandBuffer> work=nil; std::vector<id<MTLBuffer>> pages; size_t page=0,at=0; int idle=0; } slots[RING];
+    uint64_t number=1; int slot=0; std::atomic<uint64_t> chipTime{0}; uint64_t frames=0;
+    struct Slot { dispatch_semaphore_t free;    // taken from the first draw until the chip is done
+        std::vector<id<MTLBuffer>> pages; size_t page=0,at=0; int idle=0; } slots[RING];
     std::vector<Step> steps; std::vector<Pass> passes; std::vector<Draw> draws; std::vector<Move> moves,early; std::vector<std::array<uint32_t,2>> ranges;
     std::vector<id> keep;    // replaced or deleted while this frame still needs it
+    /** The program ends: nothing new for the writer, and nothing to keep. */
+    bool over=false;
     bool open=false; id<MTLBuffer> quads=nil; uint32_t quadRoom=0; id<MTLBuffer> fans=nil;
     /** Stands for the window's next picture, which is asked for only when the frame is complete. */
     id<MTLTexture> window=nil;
@@ -101,12 +116,17 @@ struct Frame {
     id<MTLCommandBuffer> send(bool end,bool wait);
     id<MTLBuffer> quadIndices(uint32_t quads);
 private:
+    Job jobs[2]; int turn=0; dispatch_queue_t writer;
+    void write(Job& j);
+    void skyLast(Pass& p); id<MTLDepthStencilState> uncovered=nil;
     void lighten();
     void direct();
     void join();
     bool only(__unsafe_unretained id<MTLTexture> m,size_t from,size_t until,std::vector<size_t>& into);
-    void encode(id<MTLRenderCommandEncoder> e,const Pass& p);
+    void encode(id<MTLRenderCommandEncoder> e,const Pass& p,const Job& j);
     void encode(id<MTLBlitCommandEncoder> e,const Move& m);
 };
+/** ATW_GL_OMIT=1 leaves out one kind of draw at a time and says what the chip saves. */
+extern const bool omits; uint16_t sortOf(const std::string& what);
 extern Frame frame;
 } // namespace atw
