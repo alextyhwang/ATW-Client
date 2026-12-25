@@ -98,6 +98,13 @@ tenth of the frames. On the Mac this was never checked. To find out what changed
 `upgrade-work/environment-20261005/name-parse-cache/hookstage`, as a full path. One report per class lists what differs; it holds no code. Compare the new code by hand before you write new
 fingerprints, and never loosen the comparison: Weave renames conflicting methods while hooks run, which `NameParseHookStage` already undoes for the comparison only.
 
+## New, off until measured
+
+| Hook | What it does | Steps aside when | Switch it on |
+| --- | --- | --- | --- |
+| `TextColorHook` | Lunar asks OpenGL for the color before each line of text it has kept: every name, score and chat line, and once more for its shadow. The font has just set that color, so it is taken from there | the font has other fields, or the question is missing or there twice | `-Datw.renderboost.textColor=true` |
+| `AnimationHook` | Water, fire and other moving block pictures of a tick go to the graphics card over the frames of the next 25 ms, in the same order, in place of all in one frame | red-and-blue 3D, pictures for shaders, another OptiFine: as before | `-Datw.renderboost.spreadAnimations=true` |
+
 ## Off, and why they are still here
 
 Each was finished, guarded and measured without a gain. Commands and the menu page's Tests switch them until the game closes. How they work and what was measured is in

@@ -47,8 +47,8 @@ the map is ours. The rest of Lunar's settings only served its own drawing, so th
 - Waypoints come from Lunar's store, four times a second, already filtered for world, dimension and server.
 - The hook tells Lunar never to keep a picture of this item, so it moves in every frame while Lunar's HUD caching stays on.
 
-The one map costs what ours alone did, 21 ms of a second at 237 FPS, where both had cost 64 ([numbers](../../docs/archive/OVERLAY_MEASUREMENTS.md)). Shapes that never change are recorded once
-(`MapPen.stamp`), and so are the coordinates until they change; drawn anew in every frame they made the map more than half as expensive again.
+The one map costs what ours alone did, 21 ms of a second at 237 FPS, where both had cost 64 ([numbers](../../docs/archive/OVERLAY_MEASUREMENTS.md)). Shapes that never change are kept
+(`MapPen.stamp`), and so are the coordinates until they change. How it is drawn: [RENDERING.md](docs/RENDERING.md#the-map-on-the-screen-playerminimaprenderer).
 
 ## Keys and commands
 

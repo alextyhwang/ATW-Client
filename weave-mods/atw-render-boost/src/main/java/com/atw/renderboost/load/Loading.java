@@ -131,6 +131,8 @@ public final class Loading {
             }
             waiting++;
         } else if (!built.isEmpty()) drawn++;
+        // Blocks came to a piece that was empty: it is not finished either.
+        else if (piece.isNeedsUpdate() && filled(piece)) waiting++;
         return built;
     }
 

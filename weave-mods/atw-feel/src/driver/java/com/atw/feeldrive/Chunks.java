@@ -35,6 +35,8 @@ final class Chunks {
     private static final Map<Long, Long> known = new HashMap<>();
     private static volatile long change, shown; private static volatile int drawn, open; private static volatile boolean ask; private static volatile Set<BlockPos> answer;
     private static final List<Long> frames = new ArrayList<>();
+    /** The most pieces one of these maps ever had in view, and how many maps had some later than after the quiet. */
+    private static int most, late;
     private static Field infos, frustum, piece; private static volatile int count; private static volatile boolean sent;
     /** Time without a change in which the game drew: a frame counts for 50 ms at most, so that a standstill of the computer is no quiet. And the longest frame of that time. */
     private static volatile long calm, stall; private static long drew, saw;
@@ -117,6 +119,10 @@ final class Chunks {
         while (!hop && !sent && System.nanoTime() - began < 30e9) Drive.Steps.nap(5);
         if (!hop && !sent) Drive.say("ERROR the server never finished " + where);
         quiet(900, 90000); long end = change, still = stall;
+        // What is only late comes by itself while nobody moves; what is lost stays away.
+        int now = seen().size(); long since = System.nanoTime();
+        while (now < most && System.nanoTime() - since < 10e9) { Drive.Steps.nap(100); now = seen().size(); }
+        if (!hop && since != 0 && now >= most && System.nanoTime() - since > 150e6) { late++; Drive.say("  late, not lost: the last piece came " + s(System.nanoTime() - since) + " s after the quiet"); }
         Set<BlockPos> before = seen(); List<long[]> times = new ArrayList<>(); long[] took;
         try { times = mc.addScheduledTask(() -> new ArrayList<>(pieces.values())).get(); } catch (Exception error) { Drive.say("ERROR " + error); }
         List<Long> drew; synchronized (frames) { drew = new ArrayList<>(frames); }
@@ -231,9 +237,9 @@ final class Chunks {
     static void many(int times, String where) throws Exception {
         Drive.frame = Chunks::frame;
         Drive.Steps.apart(() -> {
-            int bad = 0; int[] lost = new int[times]; int whole = 0;
-            for (int i = 0; i < times; i++) { int[] one = change(where, false); if (one[0] > 0) bad++; lost[i] = one[0]; whole = Math.max(whole, one[0] + one[1]); }
-            Drive.say("many " + where + ": " + bad + " of " + times + " maps not whole, pieces missing " + Arrays.toString(lost) + " of " + whole);
+            most = late = 0; int bad = 0; int[] lost = new int[times]; int whole = 0;
+            for (int i = 0; i < times; i++) { int[] one = change(where, false); most = Math.max(most, one[0] + one[1]); if (one[0] > 0) bad++; lost[i] = one[0]; whole = Math.max(whole, one[0] + one[1]); }
+            Drive.say("many " + where + ": " + bad + " of " + times + " maps not whole, pieces missing " + Arrays.toString(lost) + " of " + whole + ", late " + late); most = 0;
         });
     }
 }
