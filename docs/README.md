@@ -33,6 +33,7 @@ Find your task, open that guide. Each stands on its own.
 | Change outlines, aim point or arrow path on 1.8.9 | [Overlay](../weave-mods/optimal-zone/README.md) |
 | Change packs, their conversion or custom item textures | [Resource packs](PACKS.md) |
 | Change how shaders are offered or loaded | [Shaders](SHADERS.md) |
+| Bring shaders to every version and renderer | [the plan](research/shaders-everywhere.md) |
 | Change what happens while connecting to a server | [Connecting](CONNECTING.md) |
 
 ## Speed
