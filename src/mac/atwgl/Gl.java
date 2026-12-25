@@ -40,16 +40,23 @@ public final class Gl {
     }
 
     /**
-     * Why not to start with our library, or null. "apple" holds a reason, written by the library itself, until there is a newer library. "running" is there while a game runs:
+     * Why not to start with our library, or null. "apple" holds a reason, written by the library itself, until there is another library. "library" says which one was here last, by its contents: an update
+     * gives its files the date they were made, which can lie before that of an old reason. "running" is there while a game runs:
      * "starting" until it has drawn 600 frames, then "playing". Found at a start, the last game did not end by itself. One that never got going is enough, of the others two in a row.
      */
     private static String trust(Path home) {
-        Path apple = home.resolve("apple"), running = home.resolve("running"), ended = home.resolve("ended");
+        Path apple = home.resolve("apple"), running = home.resolve("running"), ended = home.resolve("ended"), last = home.resolve("library");
         try {
-            if (Files.exists(apple)) {
-                if (Files.getLastModifiedTime(apple).compareTo(Files.getLastModifiedTime(home.resolve("libatwgl.dylib"))) > 0) return "The last one said: " + Files.readString(apple);
-                Files.delete(apple);
+            java.util.zip.CRC32 sum = new java.util.zip.CRC32();
+            byte[] all = Files.readAllBytes(home.resolve("libatwgl.dylib"));
+            sum.update(all);
+            String now = all.length + " " + Long.toHexString(sum.getValue());
+            if (!Files.exists(last) || !Files.readString(last).equals(now)) {
+                // What was held against another library does not count for this one.
+                for (Path old : new Path[]{apple, running, ended}) Files.deleteIfExists(old);
+                Files.writeString(last, now);
             }
+            if (Files.exists(apple)) return "The last one said: " + Files.readString(apple);
             if (Files.exists(running)) {
                 boolean early = Files.readString(running).startsWith("starting"), again = Files.exists(ended);
                 if (early || again) {
