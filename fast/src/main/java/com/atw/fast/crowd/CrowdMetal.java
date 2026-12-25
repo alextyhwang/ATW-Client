@@ -10,7 +10,7 @@ public final class CrowdMetal {
     private CrowdMetal() {}
 
     /** Ways of drawing, by their place in {@link #recipes}. */
-    public static final int SHAPE = 0, GAP = 1, BODY = 2, SHINE = 3, THING = 4, THING_SHINE = 5, NAME_FAINT = 6, NAME = 7, CLOSED = 8, ALL = 9;
+    public static final int SHAPE = 0, GAP = 1, BODY = 2, SHINE = 3, THING = 4, THING_SHINE = 5, NAME_FAINT = 6, NAME = 7, CLOSED = 8, PLATE = 9, ALL = 10;
 
     /** Asks for all of them. A 0 among them means that OpenGL draws. */
     public static int[] recipes() {
@@ -21,7 +21,9 @@ public final class CrowdMetal {
         r[SHINE] = Handed.make(TEXT, "shineVertex", "bodyPixel", Handed.state(768, 1, 768, 1, 514, false));
         r[THING] = Handed.make(TEXT, "thingVertex", "thingPixel", Handed.state(770, 771, 1, 0, 515, true));
         r[THING_SHINE] = Handed.make(TEXT, "thingShineVertex", "thingPixel", Handed.state(768, 1, 768, 1, 514, false));
-        r[NAME_FAINT] = Handed.make(TEXT, "faintVertex", "namePixel", Handed.state(770, 771, 1, 0, 0, false));
+        // Faint only where something hides the letter: elsewhere the solid one covers it. Both stand at the same depth, so each point of a letter is worked on once.
+        r[NAME_FAINT] = Handed.make(TEXT, "faintVertex", "namePixel", Handed.state(770, 771, 1, 0, 516, false));
+        r[PLATE] = Handed.make(TEXT, "faintVertex", "namePixel", Handed.state(770, 771, 1, 0, 0, false));
         r[NAME] = Handed.make(TEXT, "nameVertex", "namePixel", Handed.state(770, 771, 1, 0, 515, true));
         // Nothing to mix and no holes: then the chip need not work out what somebody stands before.
         int[] whole = Handed.state(1, 0, 1, 0, 515, true);
@@ -144,12 +146,11 @@ public final class CrowdMetal {
             + "struct NameOut { float4 position [[position,invariant]]; float4 color; float2 uv; float letter,away; };\n"
             + "static NameOut name(const device Letter& c,const device float4* places,constant Builtin& b,constant Names& p,texture2d<float> light,sampler s,bool faint) {\n"
             + "    NameOut o; o.position=float4(0,0,-1,1); o.color=0; o.uv=0; o.letter=o.away=0; uint sort=c.kind&15;\n"
-            // The plate belongs to the pass through walls only.
-            + "    if (float(c.label)>=p.places || (faint?sort>7:sort==0)) return o;\n"
+            + "    if (float(c.label)>=p.places || (faint && sort>7)) return o;\n"
             + "    float4 place=places[c.label]; if (place.w<0) return o;\n"
             + "    float3 right=p.right.xyz,down=p.down.xyz,at=place.xyz+right*c.at[0]+down*c.at[1];\n"
-            + "    if (!faint) at+=cross(right,down)/length(right)*((float(c.kind>>4)-2048.0f)/256.0f);\n"
-            + "    float4 world=float4(at,1),clip=b.both*world; if (!faint && (sort&4)) clip.z+=0.000002f*clip.w;\n"
+            + "    at+=cross(right,down)/length(right)*((float(c.kind>>4)-2048.0f)/256.0f);\n"
+            + "    float4 world=float4(at,1),clip=b.both*world; if (sort&4) clip.z+=0.000002f*clip.w;\n"
             + "    o.position=project(clip); o.away=abs((b.modelView*world).z); float block=floor(place.w/16.0f);\n"
             + "    float3 lit=light.sample(s,float2(block+0.5f,place.w-block*16.0f+0.5f)/16.0f,level(0)).rgb; float4 tint=float4(c.tint)/255.0f;\n"
             + "    o.color=float4(tint.rgb*lit,faint?tint.a:1.0f); o.letter=(sort&3)==1?1:0; o.uv=float2(c.uv); return o;\n"

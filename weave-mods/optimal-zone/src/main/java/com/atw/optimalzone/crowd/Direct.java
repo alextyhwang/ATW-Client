@@ -121,9 +121,9 @@ public final class Direct {
         java.nio.FloatBuffer to = HAND.records().asFloatBuffer();
         to.position(places / 4);
         to.put(at, 0, labels * 4);
-        for (int recipe = CrowdMetal.NAME_FAINT; recipe <= CrowdMetal.NAME; recipe++) for (int page : Names.PAGES) {
-            int quads = Names.bank(page).quads();
-            if (quads > 0) HAND.draw(recipes[recipe], Handed.QUADS, quads * 4, 0, 1).buffer(0, Labels.buffer(page), 0).records(1, places).with(parameters).texture(0, Game.texture(Game.letters(page))).texture(1, light);
+        for (int pass = CrowdMetal.NAME_FAINT; pass <= CrowdMetal.NAME; pass++) for (int page : Names.PAGES) {
+            int quads = Names.bank(page).quads(), recipe = page == Quads.PLATES ? CrowdMetal.PLATE : pass;
+            if (quads > 0 && (recipe != CrowdMetal.PLATE || pass == CrowdMetal.NAME_FAINT)) HAND.draw(recipes[recipe], Handed.QUADS, quads * 4, 0, 1).buffer(0, Labels.buffer(page), 0).records(1, places).with(parameters).texture(0, Game.texture(Game.letters(page))).texture(1, light);
         }
         return send();
     }

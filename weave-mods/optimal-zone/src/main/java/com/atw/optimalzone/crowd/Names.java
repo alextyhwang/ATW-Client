@@ -323,7 +323,7 @@ public final class Names {
             for (int[] at : line.places) had |= at[0] == page;
             if (had) continue;
             for (int k = i; k < line.quads.count(); k++) if (line.quads.page(k) == page) quads++;
-            if (bank(page) == null) { BANKS.addKey(page + 1, new LabelBank()); PAGES.add(page); }
+            if (bank(page) == null) { BANKS.addKey(page + 1, new LabelBank()); PAGES.add(page == Quads.PLATES ? 0 : PAGES.size(), page); }
             line.places.add(new int[]{page, bank(page).put(line.quads, page, label), quads});
         }
     }
@@ -378,7 +378,7 @@ public final class Names {
         if (found.isEmpty()) { if (solid.count() + faint.count() > 0) no("nowhere"); return; }
         Line line = found.get(found.size() - 1);
         int plates = 0;
-        while (plates < faint.count() && faint.page(plates) == -1 && plates < 1) plates++;
+        while (plates < faint.count() && faint.page(plates) == Quads.PLATES && plates < 1) plates++;
         if (faint.count() != plates + solid.count() || !Quads.same(solid, 0, solid.count(), faint, plates)) no("passes differ " + solid.count() + "+" + plates + "/" + faint.count());
         if (!broken) faint.raise(solid, plates);
         line.quads = faint.copy();
