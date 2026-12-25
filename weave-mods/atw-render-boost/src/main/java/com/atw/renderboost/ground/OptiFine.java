@@ -13,7 +13,7 @@ import org.lwjgl.opengl.GL14;
 
 /** What only OptiFine knows. Without an answer each says what costs speed, not picture. */
 public final class OptiFine {
-    private static final MethodHandle SHADERS = find("net.optifine.Config", "isShaders"), DRAW = multi(), TEXTURES = find("net.optifine.Config", "isMultiTexture"), SPRITE = sprite(), FOG = find("net.optifine.Config", "isFogOn"), ENTITIES = find("net.optifine.util.ChunkUtils", "hasEntities", Chunk.class),
+    private static final MethodHandle SHADERS = find("net.optifine.Config", "isShaders"), CLOUDS_OFF = find("net.optifine.Config", "isCloudsOff"), DRAW = multi(), TEXTURES = find("net.optifine.Config", "isMultiTexture"), SPRITE = sprite(), FOG = find("net.optifine.Config", "isFogOn"), ENTITIES = find("net.optifine.util.ChunkUtils", "hasEntities", Chunk.class),
             MODELS = find("net.optifine.Config", "isCustomEntityModels"), RANDOM = find("net.optifine.Config", "isRandomEntities"), SHINE = find("net.optifine.EmissiveTextures", "isActive"),
             READ = find("net.minecraft.client.renderer.tileentity.TileEntitySignRenderer", "isRenderText", TileEntitySign.class), CUSTOM = find("net.optifine.Config", "isCustomColors"), INK = ink();
 
@@ -33,6 +33,12 @@ public final class OptiFine {
     static boolean entities(Chunk chunk) {
         if (ENTITIES == null) return true;
         try { return (boolean) ENTITIES.invokeExact(chunk); } catch (Throwable error) { return true; }
+    }
+
+    /** Whether no clouds are drawn at all. */
+    public static boolean cloudsOff() {
+        if (CLOUDS_OFF == null) return false;
+        try { return (boolean) CLOUDS_OFF.invokeExact(); } catch (Throwable error) { return false; }
     }
 
     /** Whether a shader pack is on. */
