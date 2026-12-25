@@ -109,10 +109,21 @@ def managers(package):
                 yield path
 
 
+def wheels(package):
+    """Lunar's settings of the Default profile that keep the wheel from the hotbar, as (file, text without that)."""
+    for home in HOMES:
+        path = package / home / "settings/game/Default/general.json"
+        if path.is_file():
+            values = json.loads(path.read_text("utf-8-sig"))
+            if values.pop("disableHotbarScrolling", False):
+                yield path, json.dumps(values, separators=(",", ":"))
+
+
 def check(package):
     """In words, what is personal in the package. It names no contents."""
     return [str(path.relative_to(package)) for path in personal(package)] + [f"{path.relative_to(package)}: last server or keys" for path, _ in options(package)] \
-        + [f"{path.relative_to(package)}: profiles of a player" for path in managers(package)]
+        + [f"{path.relative_to(package)}: profiles of a player" for path in managers(package)] \
+        + [f"{path.relative_to(package)}: the wheel does not reach the hotbar" for path, _ in wheels(package)]
 
 
 def clean(package):
@@ -120,6 +131,8 @@ def clean(package):
         shutil.rmtree(path) if path.is_dir() and not path.is_symlink() else path.unlink()
     for path, data in list(options(package)):
         path.write_bytes(data)
+    for path, text in list(wheels(package)):
+        path.write_text(text, "utf-8")
     for path in managers(package):
         path.write_text(json.dumps(PROFILES, separators=(",", ":")), "utf-8")
 
