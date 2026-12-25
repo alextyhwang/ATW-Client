@@ -105,7 +105,7 @@ foreach(PART packs played line fast hide crash open settings mods tiles crown lo
     set_tests_properties(setup${PART} PROPERTIES TIMEOUT 120
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORM_PLUGIN_PATH=${Qt6_DIR}/../../../plugins/platforms")
 endforeach()
-foreach(PART toggle remembers keys offline off world other quit closed silent esc bar)
+foreach(PART toggle remembers keys offline off late landing unanswered quick world other quit closed silent esc bar)
     add_test(NAME show${PART} COMMAND show_test ${PART})
     set_tests_properties(show${PART} PROPERTIES TIMEOUT 120
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORM_PLUGIN_PATH=${Qt6_DIR}/../../../plugins/platforms")

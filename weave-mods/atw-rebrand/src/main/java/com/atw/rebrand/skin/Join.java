@@ -16,6 +16,7 @@ import net.minecraft.client.renderer.chunk.RenderChunk;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.BlockPos;
 import net.minecraft.util.MathHelper;
+import net.minecraft.util.Session;
 import net.minecraft.world.World;
 
 /**
@@ -28,7 +29,7 @@ final class Join {
 
     private Join() {}
 
-    /** At the moment the main menu would be shown, in the middle of drawing it. False when the menu has to do. */
+    /** When the main menu would be shown, in the middle of drawing it, or later while the launcher still covers it. False when the menu has to do. */
     static boolean begin() {
         if (!signedIn()) return false;
         Show.tell("joining", "");
@@ -79,11 +80,16 @@ final class Join {
         return address != null && address.matches("127\\.0\\.0\\.1:\\d+") ? address : null;
     }
 
-    /** The launcher asked already; the player may have changed something since. */
-    private static boolean signedIn() {
-        String token = Minecraft.getMinecraft().getSession().getToken();
-        return test() != null || token != null && token.length() > 1;
+    /** The launcher started the game with the account, so its word counts. The game's own is for a start without it. */
+    private static boolean signedIn() { return Show.told("online") || test() != null || token(); }
+
+    private static boolean token() {
+        Session session = Minecraft.getMinecraft().getSession();
+        return session != null && session.getToken() != null && session.getToken().length() > 1;
     }
+
+    /** For the log: who says that somebody is signed in. */
+    static String account() { return "signed in: launcher " + (Show.told("online") ? "yes" : "no") + ", game " + (token() ? "yes" : "no"); }
 
     // ---- What can be seen ----
 

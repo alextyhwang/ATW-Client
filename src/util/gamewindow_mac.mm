@@ -110,8 +110,6 @@ quintptr GameWindow::active() {
     return find(activePid());
 }
 
-bool GameWindow::spaceDown() { return CGEventSourceKeyState(kCGEventSourceStateCombinedSessionState, 49); }
-
 void GameWindow::activate(quintptr window) {
     @autoreleasepool {
         const pid_t owner = about(window).owner;

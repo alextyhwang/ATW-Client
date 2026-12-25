@@ -1,5 +1,6 @@
 package com.atw.rebrand.skin;
 
+import com.atw.rebrand.ATWRebrand;
 import java.io.IOException;
 import java.nio.file.*;
 import net.minecraft.client.Minecraft;
@@ -15,12 +16,12 @@ public final class Show {
     private static final Path FOLDER = folder();
     /** Windows' animation setting, passed on by the launcher. */
     static final boolean CALM = Boolean.getBoolean("atw.calm");
-    private static final long SETTLE = 1_500_000_000L, UNCOVER = 9_000_000_000L, LOOK = 25_000_000L;
+    private static final long SETTLE = 1_500_000_000L, UNCOVER = 9_000_000_000L, LOADS = 600_000_000_000L, LOOK = 25_000_000L;
     private static float base = -1, told = -1;
     private static long since, drawn;
     private static int frames;
     private static String said = "";
-    private static boolean joins;
+    private static boolean joins, decided, listens;
 
     private Show() {}
 
@@ -60,19 +61,55 @@ public final class Show {
             boolean small = Minecraft.getMinecraft().gameSettings.fullScreen && com.atw.rebrand.render.Retina.points(Display.getWidth()) < Display.getDesktopDisplayMode().getWidth();
             if (frames < 3 || small && now - since < SETTLE) return false;
             drawn = now;
-            // Space in the launcher: a server comes in the place of the menu, and the launcher stays until it can be seen.
-            joins = wants("join") && !told("gone") && Join.begin();
-            if (joins) Reveal.skip();
-            else tell("drawn", "");
+            decide();
+            if (!joins) tell("drawn", "");
         }
         return told("gone") || now - drawn > UNCOVER;
     }
 
+    /**
+     * Space in the launcher: a server comes in the place of the menu, and the launcher stays until it can be seen. Its camera still lands for seconds when the menu is there, and a
+     * yes from those seconds counts as well: so this looks until the launcher is gone. What came of it is one line in the log.
+     */
+    private static void decide() {
+        if (decided) return;
+        boolean asked = wants("join"), over = told("gone") || System.nanoTime() - drawn > UNCOVER;
+        if (!asked && !over) return;
+        decided = true;
+        joins = asked && !over && Join.begin();
+        if (joins) Reveal.skip();
+        ATWRebrand.log("Hypixel from the loading screen: " + (asked ? "asked" : told("join") ? "taken back" : "not asked") + ", " + Join.account() + ", "
+                + (joins ? "joining" : "menu") + String.format(java.util.Locale.ROOT, ", %.1f s after the menu was drawn", (System.nanoTime() - drawn) / 1e9));
+    }
+
     public static void tick() {
+        if (drawn != 0 && FOLDER != null) decide();
         if (joins) joins = Join.goOn();
         // A server from the settings comes in the place of our menu: the launcher's picture must not stay over it.
         Minecraft mc = Minecraft.getMinecraft();
         if (drawn == 0 && FOLDER != null && (mc.theWorld != null || mc.currentScreen instanceof net.minecraft.client.multiplayer.GuiConnecting || mc.currentScreen instanceof net.minecraft.client.gui.GuiDisconnected)) uncovered();
+    }
+
+    /**
+     * As soon as the game has its window. The launcher offers Space, but on a Mac no program hears of the keys in another's window. So the game counts them for it, on a thread of its own:
+     * the game's is busy loading.
+     */
+    public static void listen() {
+        if (listens || !told("online") || !MacScroll.ready()) return;
+        listens = true;
+        Thread thread = new Thread(() -> {
+            int pressed = 0;
+            try {
+                for (long since = System.nanoTime(); !told("gone") && System.nanoTime() - since < LOADS; Thread.sleep(20)) {
+                    int more = MacScroll.spaces();
+                    if (more > 0) tell("space", String.valueOf(pressed += more));
+                }
+            } catch (InterruptedException | UnsatisfiedLinkError older) {
+                // Then only a press before the game's window is there counts.
+            }
+        }, "ATW Space");
+        thread.setDaemon(true);
+        thread.start();
     }
 
     static void tell(String name, String text) {
