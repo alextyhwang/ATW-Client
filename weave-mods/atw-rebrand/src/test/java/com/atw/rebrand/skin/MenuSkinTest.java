@@ -53,7 +53,7 @@ class MenuSkinTest {
     @Test void launcherAndGameRevealTheSameSquares() throws IOException {
         String launcher = Files.readString(Path.of("../../src/launch/launchshow.cpp"));
         for (String part : new String[]{"quint32(column) * 73856093u ^ quint32(row) * 19349663u", "h ^= h >> 13", "h *= 1274126177u", "h ^= h >> 16",
-                "std::hypot(column + .5, (row + .5) * 1.3) / 12 + scatter(column, row) * .42", ".06 + tile.start / most * .86", "progress - tile.start) / .075"})
+                "std::hypot(column + .5, (row + .5) * 1.3) / 12 + scatter(column, row) * .42", ".06 + tile.start / most * .86", "squares() - tile.start) / .075"})
             assertTrue(launcher.contains(part), part);
         assertEquals(Math.hypot(0.5, 0.65) / 12, Backdrop.order(0, 0), 1e-9);
         double lowest = 9, highest = 0;

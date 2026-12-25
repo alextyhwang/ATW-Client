@@ -124,6 +124,7 @@ private:
     void say(const QString& words);
     void patience();
     void sing();
+    double squares() const;
     // Straight into Hypixel: the line that offers it, and the way there behind this window.
     bool offers() const { return offered.isValid() && !joining && !ready && !leaving.isValid(); }
     void toggleJoin();
@@ -214,7 +215,7 @@ private:
     QString noFilm;         // why it did not play, or stopped
     bool tried = false, flying = false, landed = false, arrived = false, lettersHome = false;
     double flyingSince = 0;
-    QElapsedTimer lastLay, lastGuess;
+    QElapsedTimer lastLay, lastGuess, squaresSince;     // the last: since a film stopped on the way
     qint64 gamePid = 0;
     quintptr gameWindow = 0;
 };

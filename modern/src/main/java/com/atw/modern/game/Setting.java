@@ -39,6 +39,12 @@ public abstract class Setting {
     /** done is false while the slider is still in the hand. */
     public void slide(double share, boolean done) {}
 
+    /** What stands in a slider's field when somebody begins to type a number, or null where that cannot be done. See {@link com.atw.rebrand.skin.Numbers}. */
+    public String digits() { return null; }
+
+    /** A number in the unit of value. What is out of range becomes the nearest there is. */
+    public void type(double number) {}
+
     /** Whether it is as Minecraft comes, or nobody knows how that was. */
     public boolean plain() { return true; }
 

@@ -78,6 +78,30 @@ final class GameOptions {
             Map.entry("MIPMAP_TYPE", 0f), Map.entry("AO_LEVEL", 1f), Map.entry("AF_LEVEL", 1f), Map.entry("AA_LEVEL", 0f), Map.entry("CLOUD_HEIGHT", 0f));
     /** These load chunks or textures again, so they change when the slider is let go. */
     static final Set<String> WAITS = Set.of("RENDER_DISTANCE", "AO_LEVEL", "MIPMAP_LEVELS", "MIPMAP_TYPE", "AF_LEVEL", "AA_LEVEL");
+    /** What a slider's number is made of its value by: so many times it, and so much more. Minecraft's own words are made the same way. MIPMAP_TYPE has names instead. */
+    static final Map<String, float[]> NUMBERS = Map.ofEntries(Map.entry("RENDER_DISTANCE", new float[]{1, 0}), Map.entry("AO_LEVEL", new float[]{100, 0}), Map.entry("MIPMAP_LEVELS", new float[]{1, 0}), Map.entry("AF_LEVEL", new float[]{1, 0}),
+            Map.entry("AA_LEVEL", new float[]{1, 0}), Map.entry("FOV", new float[]{1, 0}), Map.entry("SENSITIVITY", new float[]{200, 0}), Map.entry("GAMMA", new float[]{100, 0}), Map.entry("FRAMERATE_LIMIT", new float[]{1, 0}),
+            Map.entry("CHAT_OPACITY", new float[]{90, 10}), Map.entry("CHAT_SCALE", new float[]{100, 0}), Map.entry("CHAT_WIDTH", new float[]{280, 40}), Map.entry("CHAT_HEIGHT_FOCUSED", new float[]{160, 20}),
+            Map.entry("CHAT_HEIGHT_UNFOCUSED", new float[]{160, 20}), Map.entry("CLOUD_HEIGHT", new float[]{100, 0}));
+    /** Fewer frames than this are no game any more, and OptiFine's 0 is VSync. */
+    private static final float FEWEST = 10;
+
+    /** The value for a number that was typed, between least and most. */
+    static float typed(String option, double number, float least, float most) {
+        float[] made = NUMBERS.get(option), stops = STOPS.get(option);
+        float value = (float) ((number - made[1]) / made[0]);
+        if (option.equals("FRAMERATE_LIMIT")) least = Math.max(least, FEWEST);
+        value = Math.max(least, Math.min(most, value));
+        // What only comes whole: chunks, levels, degrees and frames.
+        if (made[0] == 1) value = Math.round(value);
+        if (stops != null) {
+            float near = stops[0];
+            for (float stop : stops) if (Math.abs(stop - value) < Math.abs(near - value)) near = stop;
+            value = near;
+        }
+        return value;
+    }
+
     /** Only these values exist; OptiFine takes the next lower one for all others. */
     private static final Map<String, float[]> STOPS = Map.of("AF_LEVEL", new float[]{1, 2, 4, 8, 16}, "AA_LEVEL", new float[]{0, 2, 4, 6, 8, 12, 16});
 
@@ -437,6 +461,20 @@ final class GameOptions {
         private void use(float value) {
             // Before the game has the new value, for the note.
             if (option.name().equals("AA_LEVEL") && Float.isNaN(smoothing)) smoothing = settings().getOptionFloatValue(option);settings().setOptionFloatValue(option, value);
+        }
+
+        @Override String digits() {
+            float[] made = NUMBERS.get(option.name());
+            if (made == null) return null;
+            String said = Numbers.said(value());
+            return said != null ? said : option == Options.FRAMERATE_LIMIT ? "" : String.valueOf(Math.round(now() * made[0] + made[1]));
+        }
+
+        @Override void type(double number) {
+            waiting = Float.NaN;
+            float value = typed(option.name(), number, stops != null ? stops[0] : option.denormalizeValue(0), stops != null ? stops[stops.length - 1] : option.denormalizeValue(1));
+            if (value != settings().getOptionFloatValue(option)) use(value);
+            settings().saveOptions();
         }
 
         @Override String value() {

@@ -42,9 +42,18 @@ final class TextBox {
         return typing;
     }
 
+    /** With these words, all of them selected: the first letter takes their place. */
+    void edit(String words) {
+        set(words);
+        focus(true, false);
+        line.all();
+    }
+
     /** From a click on the field, too: the caret goes to the pointer with the next frame. */
-    void focus(boolean on) {
-        if (on) pressed = TextKeys.clicking();
+    void focus(boolean on) { focus(on, on && TextKeys.clicking()); }
+
+    private void focus(boolean on, boolean clicked) {
+        if (on) pressed = clicked;
         else { line.drop(); held = false; }
         if (on && current != null && current != this) current.focus(false);
         if (on != focused) awake = System.nanoTime();

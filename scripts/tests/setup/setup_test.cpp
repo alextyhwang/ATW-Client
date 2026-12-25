@@ -28,6 +28,7 @@
 #include "gui/widgets/fetchbutton.h"
 #include "gui/widgets/launchbutton.h"
 #include "core/look/facestore.h"
+#include "core/mods/weavemods.h"
 #include "core/look/lookclient.h"
 #include "gui/widgets/crown.h"
 #include "gui/widgets/looktiles.h"
@@ -35,6 +36,7 @@
 #include "gui/widgets/segmentswitch.h"
 #include "gui/widgets/setupcards.h"
 #include "gui/widgets/skeleton.h"
+#include "gui/widgets/valuefield.h"
 #include "package.h"
 #include "person.h"
 #include "shop.h"
@@ -641,6 +643,28 @@ static void mods(const QString& out) {
                 CHECK(QFile::exists(jar) && saved("projectiles") && !saved("minimap") && !saved("outlines") && saved("enabled"));
                 rest(500);
                 CHECK(button("Arrow Path")->isChecked() && !button("Minimap")->isChecked());
+                // Level Head's jar stays on, or the game would not list it. Its own settings stay too.
+                const QString level = Package::path(kWeave + QStringLiteral("atw-levelhead.jar")), own = Package::path("data/home/.weave/atw-levelhead.json");
+                Package::put("data/home/.weave/atw-levelhead.json", R"({"enabled": true, "displayMode": "bedwars", "hypixelApiKey": "k"})");
+                button("Level Head")->click();
+                auto levelHead = [&]() {
+                    QFile file(own);
+                    return file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).object() : QJsonObject();
+                };
+                CHECK(QFile::exists(level) && !levelHead()["enabled"].toBool(true) && levelHead()["hypixelApiKey"].toString() == "k");
+                rest(100);
+                CHECK(!button("Level Head")->isChecked());
+                button("Level Head")->click();
+                CHECK(levelHead()["enabled"].toBool() && levelHead()["displayMode"].toString() == "bedwars");
+                CHECK(!button("Safe Walk"));      // it starts off each time, so its switch is in the game
+                // Both jars off, as the versions before left them: they load again, and what was off stays off.
+                const QString walk = Package::path(kWeave + QStringLiteral("atw-safe-walk.jar"));
+                CHECK(QFile::rename(level, level + ".disabled") && QFile::rename(walk, walk + ".disabled"));
+                Atw::Core::WeaveMods::prepareForLaunch();
+                CHECK(QFile::exists(level) && QFile::exists(walk) && !levelHead()["enabled"].toBool(true));
+                rest(500);
+                CHECK(!button("Level Head")->isChecked());
+                button("Level Head")->click();
                 button("Someone's Mod")->click();
                 CHECK(QFile::exists(Package::path(kWeave + QStringLiteral("theirs.jar.disabled"))));
                 rest(500);
@@ -698,6 +722,29 @@ static void settings() {
     CHECK(!Config::load().closeOnLaunch);
     Config::load().save();
     CHECK(!Config::load().closeOnLaunch);
+}
+
+// The memory's number can be typed: Enter takes it, Escape and nonsense keep the old one.
+static void typedValue() {
+    ValueField field;
+    QStringList told;
+    QObject::connect(&field, &ValueField::entered, [&](double number, const QString& unit) { told << QString::number(number) + unit; });
+    const auto type = [&](const char* words, int end) {
+        field.setValue(QStringLiteral("4.0GB"));
+        field.setText(QString::fromLatin1(words));
+        QKeyEvent key(QEvent::KeyPress, end, Qt::NoModifier);
+        QApplication::sendEvent(&field, &key);
+        CHECK(field.text() == QLatin1String("4.0GB"));
+    };
+    type("6", Qt::Key_Return);
+    type("6,5 GB", Qt::Key_Enter);
+    type("5120mb", Qt::Key_Return);
+    CHECK(told == QStringList({"6", "6.5gb", "5120mb"}));
+    type("7", Qt::Key_Escape);
+    type("much", Qt::Key_Return);
+    type("", Qt::Key_Return);
+    type("4.0GB", Qt::Key_Return);
+    CHECK(told.size() == 3);
 }
 
 // A skin leaves the list by its small X or by Delete, and only that one.
@@ -964,7 +1011,7 @@ int main(int argc, char* argv[]) {
     else if (part == QLatin1String("skeleton"))
         skeleton(QString::fromLocal8Bit(argc > 2 ? argv[2] : ""));
     else if (part == QLatin1String("settings"))
-        settings();
+        settings(), typedValue();
     else if (part == QLatin1String("tiles"))
         tiles();
     else if (part == QLatin1String("crown"))

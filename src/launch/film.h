@@ -2,11 +2,11 @@
 // The flight behind the loading bar: a film of rooms that lead into each other, and an ending that comes to rest on the
 // main menu's picture. Between two rooms the camera sees only a gap that looks the same every time, so from
 // any gap the film can go on to the next room or to the ending. It never repeats before all rooms were
-// seen, and FilmPace flies a little slower or faster so that it arrives when the game does.
+// seen. The last stretch waits for the game: once the menu is there, the camera always flies it, and the menu comes with it.
 //
 // The graphics card decodes and draws it (Windows: Direct3D 11; Mac: VideoToolbox and Metal); the pictures never pass through the
 // processor. Where that is not possible open() or failed() says so, and the launcher shows its picture in squares as before.
-// Files: branding/film/VERSION.json (where the rooms are) with VERSION.jpg (the start) and VERSION-1440.film: H.265 with what a graphics card has
+// Files: branding/film/VERSION.json (where the rooms are) with VERSION.jpg and VERSION-SECOND.jpg (the starts) and VERSION-1440.film: H.265 with what a graphics card has
 // to know about each picture, written by pack.py. Half the size of H.264 at the same quality; cards from before about 2015 show the squares.
 // Made by research/cinematic-launch.
 //
@@ -24,19 +24,24 @@
 
 // Where the rooms of a film begin, in seconds of the film.
 struct FilmPlan {
-    double start = 0;           // the picture the launcher shows before; somewhere in the first room
+    double start = 0;           // the picture the launcher shows before; the one of starts that leaves as much film as the game will need
+    QVector<double> starts;     // the first one in the first room, the others further on, for a game that is there sooner
     QVector<double> rooms;      // each starts in a gap
     double ending = 0, end = 0;
     double spawn = 0, spawnEnd = 0;     // a second ending, where the player appears on a server; 0 without one
     QString folder, name;
 
     bool valid() const { return !rooms.isEmpty() && ending > rooms.last() && end > ending; }
-    // Of this version of the game, or an empty one.
+    // Of this version of the game, or an empty one. It begins where the last start of the version says.
     static FilmPlan of(const QString& gameVersion);
+    // As if the game needed so many seconds. joins: to the second ending, which only follows a room.
+    void begin(double seconds, bool joins);
     // The files there are, the best for a window of this height first: the smallest size that fills it, then lower ones.
     QStringList files(int height) const;
     // The picture the film starts from, for the launcher.
     QString cover() const;
+    // Of one of starts.
+    QString picture(double at) const;
 };
 
 // How fast to fly and where to go at the next gap. Knows nothing of files or cards.
@@ -47,8 +52,8 @@ public:
     // The game needs about this many seconds more. sure: it said so itself; before that the camera goes no further than the last
     // start's time says, and never to the end, however long the start takes this time.
     void expect(double seconds, bool sure) { left = seconds; known = sure; }
-    // The game is ready: arrive soon.
-    void hurry() { hurried = true; }
+    // The game is ready: fly the rest in one curve, at most this many times as fast as the film.
+    void hurry(double fastest);
     // Which ending to fly to, if the film has two. In an ending it is too late to change.
     void finale(bool spawn);
     bool atSpawn() const { return goal > plan.ending; }
@@ -60,9 +65,11 @@ public:
     // Where it would go on if it does not simply go on at the next gap: the ending, or after the last room the first one.
     double other() const { return room + 1 < plan.rooms.size() || (atSpawn() && !more) ? goal : plan.rooms.first(); }
     bool inEnding() const { return room < 0; }
-    // The film comes to rest so gently that its last moments (kStill) already look like the menu's picture.
-    bool arrived() const { return inEnding() && place >= goalEnd - (hurried ? kStill : 0) - 1e-6; }
-    // Even flying fast it would keep the player waiting: fade to the last picture instead.
+    // On the last picture. At the spawn its last moments (kStill) already look like it.
+    bool arrived() const { return inEnding() && place >= goalEnd - (hurried && atSpawn() ? kStill : 0) - 1e-6; }
+    // How much of the menu's own picture lies over the film's: from nothing to all in the last moments, where the two show the same.
+    double settled() const;
+    // This card cannot fly the rest in the time a player waits. At the spawn half a second is too long already: the game shows itself there.
     bool tooFar() const;
     // Counts the jumps, so that a player knows when to change over; from is where the film was left.
     int jumps() const { return jumped; }
@@ -79,6 +86,8 @@ private:
     int room = 0;                   // -1 in the ending
     int jumped = 0;
     bool hurried = false, known = false;
+    double flown = 0, length = 0, whole = 0, first = 0;     // the last stretch: seconds since it began and altogether, how much film, and the speed at its begin
+    double fastest = 1;
 };
 
 class FilmPlayer;

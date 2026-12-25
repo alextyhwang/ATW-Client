@@ -44,6 +44,8 @@ final class Lobby {
         if (part() == 3 && ++swung % 3 == 0) game.thePlayer.swingItem();
     }
 
+    static long began() { return began; }
+
     static boolean round() { return began != 0; }
 
     /** Seconds in this round. */

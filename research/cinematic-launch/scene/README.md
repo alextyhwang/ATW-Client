@@ -10,9 +10,12 @@ on the main menu's picture. Films, pictures and the game stay in the lab folder 
   holds the game place.
 - `lobby.py` (1.8.9): the flight over a Bed Wars lobby, a world of its own in the lab. Its parts are far apart, so each is filmed for itself in a fresh copy of
   the world, between floating islands with the same cave; `check` measures how near the way comes to blocks. The lens is a normal camera's (50 degrees).
-- `encode.sh NAME VERSION START [LUT]`: the film in 1440 lines (H.265, `pack.py` makes the launcher's `.film` of it), its `json`, the launcher's picture and the menu's picture.
+- `encode.sh NAME VERSION STARTS [LUT]`: the film in 1440 lines (H.265, `pack.py` makes the launcher's `.film` of it), its `json`, the launcher's picture at each of STARTS and the menu's picture. STARTS are the seconds where it can begin, such as `7,28,32,35`: from each to the end about a third less than from the one before, and nothing of the last view in the picture yet. `NIGHT=1` for 1.8.9, `Q=30` keeps its longer film small. Do not change the script while it runs: bash reads it as it goes.
 
 They go to `branding/film` in the package, the menu's picture to `branding/scenes/VERSION.jpg` (with its `-loading` and `-dim` from
 `scripts/generate_menu_backgrounds.py`).
+
+The [moving menu](../../../docs/MOTION.md#the-menu-in-motion) is filmed here too: 480 times the same place of the camera, `clock SECONDS` for the shaders' time where it begins and `alive loop SECONDS LEAD`
+for animals that come back to where they were. `../loop/loop.py` makes the menu's file of it.
 
 Traps: reload the shader pack (`pack`) before every `film`: a second one after another comes out black; the shaders' clock must never jump back; after a jump of the camera wait until all land is drawn (`settle`); an encode is only done when ffmpeg has ended.

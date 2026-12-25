@@ -70,7 +70,7 @@ int main(int argc, char* argv[]) {
         }
         film.hurry();
         time.restart();
-        while (!film.arrived() && !film.failed() && time.elapsed() < 3000)
+        while (!film.arrived() && !film.failed() && time.elapsed() < 6000)
             rest(5);
         out << "arrived " << film.arrived() << " after " << time.elapsed() << " ms" << Qt::endl;
         if (const QString to = arguments.value(3); !to.isEmpty() && to != QLatin1String("-")) {
