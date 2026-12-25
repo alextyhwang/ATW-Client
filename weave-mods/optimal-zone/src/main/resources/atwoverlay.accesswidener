@@ -25,3 +25,14 @@ accessible field net/minecraft/client/renderer/WorldRenderer isDrawing Z
 accessible method net/minecraft/world/World isChunkLoaded (IIZ)Z
 accessible method net/minecraft/client/renderer/texture/TextureUtil bindTexture (I)V
 accessible method net/minecraft/client/renderer/texture/TextureUtil uploadTextureSub (I[IIIIIZZZ)V
+
+# Crowds: call an entity's own name drawing, and see where and in which color a text stands.
+accessible method net/minecraft/client/renderer/entity/Render renderName (Lnet/minecraft/entity/Entity;DDD)V
+accessible field net/minecraft/client/gui/FontRenderer red F
+accessible field net/minecraft/client/gui/FontRenderer blue F
+accessible field net/minecraft/client/gui/FontRenderer green F
+accessible field net/minecraft/client/gui/FontRenderer alpha F
+accessible field net/minecraft/client/gui/FontRenderer posX F
+accessible field net/minecraft/client/gui/FontRenderer posY F
+accessible field net/minecraft/client/gui/FontRenderer glyphWidth [B
+accessible field net/minecraft/client/gui/FontRenderer locationFontTexture Lnet/minecraft/util/ResourceLocation;

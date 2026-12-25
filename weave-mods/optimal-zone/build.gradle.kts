@@ -17,7 +17,8 @@ weave {
             "com.atw.optimalzone.hook.AfterShadersHook",
             "com.atw.optimalzone.hook.FastTerrainHook",
             "com.atw.optimalzone.hook.FastLabelHook",
-            "com.atw.optimalzone.hook.LabelWidthHook"
+            "com.atw.optimalzone.hook.LabelWidthHook",
+            "com.atw.optimalzone.hook.CrowdHook"
         )
         accessWideners = listOf("atwoverlay.accesswidener")
         mcpMappings()
@@ -38,6 +39,12 @@ dependencies {
     testImplementation(files(sourceSets.main.get().compileClasspath))
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+// What all versions of the game share has no class of the game in it.
+sourceSets {
+    main { java.srcDir("../../fast/src/main/java") }
+    test { java.srcDir("../../fast/src/test/java") }
 }
 
 tasks.test {
