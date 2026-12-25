@@ -165,7 +165,10 @@ public final class RenderRuntime {
 
     public static void hudEnter() {
         if (Thread.currentThread() != renderThread) return;
-        if (hudDepth++ == 0) hudStarted = System.nanoTime();
+        if (hudDepth++ == 0) {
+            hudStarted = System.nanoTime();
+            com.atw.renderboost.hud.ChatPicture.hud();
+        }
     }
     public static void hudExit() {
         if (Thread.currentThread() != renderThread || hudDepth == 0) return;

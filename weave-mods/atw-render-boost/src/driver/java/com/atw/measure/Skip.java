@@ -50,6 +50,7 @@ public final class Skip {
                     InsnList first = new InsnList();
                     // Also counts as a tick when it is left out.
                     if (part[2].equals("tick")) first.add(new MethodInsnNode(INVOKESTATIC, "com/atw/measure/Factors", "tick", "()V", false));
+                    if (part[2].equals("hud")) first.add(new MethodInsnNode(INVOKESTATIC, "com/atw/measure/Events", "hud", "()V", false));
                     first.add(new FieldInsnNode(GETSTATIC, "com/atw/measure/Skip", part[2], "Z"));
                     first.add(new JumpInsnNode(IFEQ, go));
                     first.add(new InsnNode(RETURN));

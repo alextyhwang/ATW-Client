@@ -179,6 +179,7 @@ public final class Frames {
         StateCheck.swap();
         Flip.swap();
         Factors.swap();
+        Events.swap();
         Slow.wait(true);
         GroundBytes.swap(net.minecraft.client.Minecraft.getMinecraft());
         Sampler.swap();
