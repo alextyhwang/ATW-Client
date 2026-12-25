@@ -86,7 +86,7 @@ private:
     // The one this computer should try first.
     const ShaderLook* best() const;
     bool weak() const { return card.megabytes < 3000; }
-    // What the screen asks of this card, in millions of pixels a second of an RTX 4070; 0 when unknown.
+    // What the screen asks of this card at its own rate, 144 Hz at most, in millions of pixels a second of an RTX 4070; 0 when unknown.
     double demand() const;
     static bool same(const QString& path, const ShaderLook::File& file);
 

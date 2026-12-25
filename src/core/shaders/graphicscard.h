@@ -8,7 +8,8 @@
 struct GraphicsCard {
     bool amd = false;
     int megabytes = 0;          // 0 when unknown
-    int pixels = 0;             // millions a second that fill the main screen at its own rate; 0 when unknown
+    double screen = 0;          // millions of pixels of the main screen; 0 when unknown
+    int rate = 0;               // and how often a second it shows a new picture
 
     static const GraphicsCard& best();
 };

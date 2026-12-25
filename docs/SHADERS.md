@@ -40,7 +40,7 @@ python scripts/versions/shaderlooks.py seen 26.4.1 vulkan mellow makeup reimagin
 | Mac, whose memory says little | Complementary | Low | Medium |
 | Mac, 1.8.9 | MakeUp | Low | Low |
 
-  On Windows a fast or large main screen lowers that, so that its rate holds. What counts is its pixels a second (2560x1440 at 144 Hz: 531 million). By the time its chip takes for the slowest frames in a hundred, an RTX 4070 does about 600 million on High, 720 on Medium and
+  On Windows a fast or large main screen lowers that, so that its rate holds, or 144 FPS on a faster one. What counts is the pixels a second (2560x1440 at 144 Hz: 531 million). By the time its chip takes for the slowest frames in a hundred, an RTX 4070 does about 600 million on High, 720 on Medium and
   1000 on Low with the heavy looks, and 720 on High with MakeUp; above 1000 MakeUp is "Best here". Only that card was measured. Others are reckoned from their memory: 0.35 of it below 6 GB, 0.55 below 10 GB, 1.5 from
   20 GB (`ShaderDesk::demand`). On Linux the screen is not asked. On a Mac the size of the world follows the screen's rate instead ([Metal](METAL.md#iris-on-pure-metal)).
 

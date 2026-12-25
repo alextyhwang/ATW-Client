@@ -44,8 +44,10 @@ const GraphicsCard& GraphicsCard::best() {
         DEVMODEW screen{};
         screen.dmSize = sizeof(screen);
         // A rate of 0 or 1 stands for "the usual one".
-        if (EnumDisplaySettingsW(nullptr, ENUM_CURRENT_SETTINGS, &screen))
-            found.pixels = int(double(screen.dmPelsWidth) * screen.dmPelsHeight * (screen.dmDisplayFrequency > 1 ? screen.dmDisplayFrequency : 60) / 1e6);
+        if (EnumDisplaySettingsW(nullptr, ENUM_CURRENT_SETTINGS, &screen)) {
+            found.screen = double(screen.dmPelsWidth) * screen.dmPelsHeight / 1e6;
+            found.rate = screen.dmDisplayFrequency > 1 ? int(screen.dmDisplayFrequency) : 60;
+        }
 #elif defined(__APPLE__)
         // Apple's chips share the computer's memory, and macOS lets the graphics use about two thirds of it.
         unsigned long long bytes = 0;

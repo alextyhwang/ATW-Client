@@ -141,9 +141,12 @@ const ShaderLook* ShaderDesk::light() const {
 // How much one RTX 4070 draws in a second, in millions of pixels, by the chip's own time for its slowest frames in a hundred, measured with the slowest look of each kind (docs/SHADERS.md).
 static constexpr double kHeavyHigh = 600, kHeavyMedium = 720, kHeavyLow = 1000, kLightHigh = 720;
 
+// A stable 144 is the aim, also on a faster screen, which would cost the looks a level.
+static constexpr int kFastest = 144;
+
 // Only the RTX 4070 was measured. Its memory says roughly how other cards compare.
 double ShaderDesk::demand() const {
-    return card.pixels / (card.megabytes < 5900 ? 0.35 : card.megabytes < 10000 ? 0.55 : card.megabytes < 20000 ? 1 : 1.5);
+    return card.screen * qMin(card.rate, kFastest) / (card.megabytes < 5900 ? 0.35 : card.megabytes < 10000 ? 0.55 : card.megabytes < 20000 ? 1 : 1.5);
 }
 
 // Light where frames are short, Complementary everywhere else (docs/SHADERS.md).
