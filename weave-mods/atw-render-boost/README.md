@@ -18,6 +18,7 @@ new Lunar or OptiFine must cost speed at worst, never a picture.
 | `GroundHook`, regions | One draw for each of OptiFine's Render Regions and layer, see [below](#the-ground) | a shader pack, Render Regions off, a field or a place in the code it needs is missing | `-Datw.ground.regions=false` |
 | `GroundHook`, sides | Leaves out the sides of blocks that look away from the camera | the same, and water. Off on a Mac, where it was slower | `-Datw.ground.sides=false`, on a Mac `=true` |
 | `GroundSearchHook` | Finds the ground in view without searching again whenever the camera turns, see [below](#the-ground-in-view) | a field or a place in the code it needs is missing; the camera above or below the world, a spectator, F3's switch for seeing through everything, the shadow of a shader pack | `-Datw.ground.search=false` |
+| `RegionChoiceHook` | No Render Regions while a shader pack is on, see [below](#regions-and-shader-packs) | OptiFine's option or the making of the pieces looks different; on a Mac | `-Datw.pack.regions=true` |
 | `LoadHook` | All of the map appears after a change of world, and sooner, see [below](#how-the-ground-appears) | a field or a place in the code it needs is missing: that part only, and the log says how many were found | `-Datw.ground.load=` with the parts that stay on: `place,again,search,air,pace,own` |
 | `StillHook`, wood | The wood of item frames is kept on the graphics card, one mesh for each model (`FrameWood`). Minecraft sends each of its sides as a draw of its own | a shader pack, a wood whose picture moves, a texture for each sprite (antialiasing, anisotropic filter) | `-Datw.ground.frames=false` |
 | `StillHook`, maps | The maps in item frames in one draw, from one texture for up to 64 of them (`FrameMaps`), and no throwaway entity for each. Behind the see-through part of a map the neighbor's wood now always shows; before, it depended on which frame came first | a shader pack, a map with marks on it, more maps in view than places | `-Datw.ground.maps=false` |
@@ -76,6 +77,15 @@ in one of the six directions is always drawn, and sides of one direction keep th
 - A piece that moved to another place keeps its buffer. So one buffer can hold pieces of several regions: group by buffer **and** corner, or whole landscapes vanish.
 - Where the picture is taken from comes from `ActiveRenderInfo`, not from the player: third person and view bobbing move it.
 - Both switches are static fields, so [the lobby](../../docs/LOBBY.md) can compare them within one start.
+
+### Regions and shader packs
+
+While a shader pack is on, each piece of ground has a buffer of its own (`RegionChoice`). OptiFine closes the gaps in a region by moving one piece after each draw, inside the same buffer: each lands where the one before it came
+from. With Mesa on Vulkan (Zink) that order is lost, though the copies don't overlap and OpenGL reports no error. A piece then has corners of another: holes in the ground and long streaks, until it is built again.
+
+- The threads that build pieces ask OptiFine about regions too. So the answer changes only where OptiFine makes all pieces anew (`ViewFrustum`), when none of them builds.
+- Without a pack regions stay. With our drawing by region no piece was ever damaged.
+- On a Mac they stay with packs too: `RegionCopyHook` reads each piece back and writes it again, in order.
 
 ## The ground in view
 
