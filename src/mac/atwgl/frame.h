@@ -19,7 +19,7 @@ std::string home();
 
 struct Texture {
     unsigned name=0;
-    id<MTLTexture> t=nil;
+    id<MTLTexture> t=nil,seen=nil;    // seen: without an alpha channel OpenGL reads 1 there
     int w=0,h=0,levels=1,most=1000;
     bool opaque=false,depth=false;
     unsigned min=0x2702,mag=0x2601,s=0x2901,r=0x2901; float aniso=1;
@@ -47,7 +47,8 @@ struct Draw {
     __unsafe_unretained id<MTLBuffer> vertex[4]; uint32_t offset[4];
     __unsafe_unretained id<MTLBuffer> builtin,uniforms; uint32_t builtinAt,uniformsAt;
     __unsafe_unretained id<MTLTexture> tex[8]; __unsafe_unretained id<MTLSamplerState> sampler[8];
-    uint8_t textures,buffers,kind,cull; // kind: 0 triangles, 1 strip, 2 lines, 3 line strip, 4 quads, 5 fan
+    __unsafe_unretained id<MTLBuffer> index; uint32_t indexAt;
+    uint8_t textures,buffers,kind,cull; // kind: 0 triangles, 1 strip, 2 lines, 3 line strip, 4 quads, 5 fan, 6 numbered triangles, 7 numbered strip
     uint32_t first,count,instances,ranges,rangeCount;
     int view[4],scissor[4]; float bias,slope; uint8_t reference;
 };
