@@ -216,19 +216,24 @@ def goes(number):
     return packet(0x13, varint(1) + varint(PLAYER + number)) + packet(0x3E, text(f'{9 - number % 6}{name}'[:16]) + b'\1') + packet(0x38, varint(4) + varint(1) + who.bytes)
 
 
+def stand(i):
+    """Place, direction, name, whether it is a figure, and its number among its kind."""
+    figure = i >= HOLOGRAMS
+    n = i - HOLOGRAMS if figure else i
+    if figure:
+        a = n / FIGURES * 2 * math.pi
+        x, y, z = 14.5 * math.sin(a) + (n % 3 - 1) * 1.7, FLOOR, 14.5 * math.cos(a) + (n % 2) * 1.5
+    else:       # three lines above every second figure
+        a = n // 3 * 2 / FIGURES * 2 * math.pi
+        x, y, z = 14.5 * math.sin(a) + (n // 3 * 2 % 3 - 1) * 1.7, FLOOR + 2.1 + .28 * (2 - n % 3), 14.5 * math.cos(a)
+    name = f'\u00a7e\u00a7lGame {n + 1}' if figure else ('\u00a7b\u00a7lCLICK TO PLAY', f'\u00a7a{100 + n * 13} players', '\u00a77v2.1 \u00a7fSolo & Teams')[n % 3]
+    return x, y, z, math.degrees(math.atan2(x, -z)), name, figure, n
+
+
 def stands():
     out = []
     for i in range(HOLOGRAMS + FIGURES):
-        figure = i >= HOLOGRAMS
-        n = i - HOLOGRAMS if figure else i
-        if figure:
-            a = n / FIGURES * 2 * math.pi
-            x, y, z = 14.5 * math.sin(a) + (n % 3 - 1) * 1.7, FLOOR, 14.5 * math.cos(a) + (n % 2) * 1.5
-        else:       # three lines above every second figure
-            a = n // 3 * 2 / FIGURES * 2 * math.pi
-            x, y, z = 14.5 * math.sin(a) + (n // 3 * 2 % 3 - 1) * 1.7, FLOOR + 2.1 + .28 * (2 - n % 3), 14.5 * math.cos(a)
-        yaw = math.degrees(math.atan2(x, -z))
-        name = f'\u00a7e\u00a7lGame {n + 1}' if figure else ('\u00a7b\u00a7lCLICK TO PLAY', f'\u00a7a{100 + n * 13} players', '\u00a77v2.1 \u00a7fSolo & Teams')[n % 3]
+        x, y, z, yaw, name, figure, n = stand(i)
         out.append(packet(0x0E, varint(STAND + i) + b'\x4e' + struct.pack('>iii', fixed(x), fixed(y), fixed(z)) + turn(0) + turn(yaw) + struct.pack('>i', 0)))
         out.append(packet(0x1C, varint(STAND + i) + meta((0, 0, 0 if figure else 0x20), (2, 4, name), (3, 0, 1), (6, 3, 20.0), (10, 0, 4 | 8 if figure else 1 | 16))))
         if figure:
