@@ -46,7 +46,7 @@ game's log, `This start takes Apple's OpenGL`. A newer library gets a new chance
 | Variable | For |
 | --- | --- |
 | `ATW_GL_TRIAL=1` | does not write `apple` |
-| `ATW_GL_PASSES=N` | lists the passes of frame N |
+| `ATW_GL_PASSES=N` | lists the passes of every Nth frame |
 | `ATW_GL_WINDOW=1`, `ATW_REPLAY_AFTER=1` | treats the last picture of a replay as the window, and looks at it after the end of the frame |
 | `ATW_GL_JOIN=0`, `ATW_GL_COMPARE=1` | without the one pass; both ways at random in a running game, with the chip's time |
 | `ATW_GL_WATCH=1` | every 30 seconds: numbers of textures, buffers, lists, and Metal's memory |

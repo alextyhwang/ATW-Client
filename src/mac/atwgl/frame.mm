@@ -125,7 +125,7 @@ void Frame::lighten() {
             if (steps[k].move) { auto& m=moves[steps[k].at]; if (m.fromTexture==p.to.color[0]||m.fromTexture==p.to.depth||m.toTexture==p.to.color[0]) break; continue; }
             Pass& q=passes[steps[k].at]; bool looks=false;
             if (q.to==p.to) { if (!q.clearColor&&p.clearColor) { q.clearColor=true; memcpy(q.color,p.color,16); } if (!q.clearDepth&&p.clearDepth) { q.clearDepth=true; q.z=p.z; q.stencil=p.stencil; } p.clearColor=p.clearDepth=false; p.to.color[0]=p.to.color[1]=p.to.depth=nil; break; }
-            if (q.to.depth==p.to.depth || q.to.color[0]==p.to.color[0]) break;
+            auto shares=[&](id<MTLTexture> x) { return x && (q.to.color[0]==x||q.to.color[1]==x||q.to.depth==x); }; if (shares(p.to.color[0])||shares(p.to.color[1])||shares(p.to.depth)) break;
             for (uint32_t d=q.from;d<q.until&&!looks;++d) for (int t=0;t<draws[d].textures;++t) looks|=draws[d].tex[t]==p.to.color[0]||(p.to.color[1]&&draws[d].tex[t]==p.to.color[1]);
             if (looks) break;
         }
@@ -191,17 +191,35 @@ static void compare(uint64_t frames) {
     if (frames%4096==0) { std::lock_guard<std::mutex> l(door); fprintf(stderr,"[ATW Metal] watch: one pass off/on: chip %.3f/%.3f ms, frame %.3f/%.3f ms, %zu and %zu frames\n",middle(trial.chip[0]),middle(trial.chip[1]),middle(trial.wall[0]),middle(trial.wall[1]),trial.chip[0].size(),trial.chip[1].size()); for (int i=0;i<2;++i) { trial.chip[i].clear(); trial.wall[i].clear(); } }
 }
 
+/** ATW_GL_TIMES=1 says every five seconds where a frame goes: the game's thread between two frames and in here, what it waits for, and the chip by pass. */
+static uint64_t clock() { return clock_gettime_nsec_np(CLOCK_UPTIME_RAW); }
+static struct Times {
+    bool on=getenv("ATW_GL_TIMES")!=nullptr; id<MTLCounterSet> set=nil; uint64_t since=0,left=0; int frames=0; double game=0,plan=0,encode=0,commit=0,room=0,picture=0,draws=0,passes=0,moved=0; int waits=0;
+    std::map<std::string,std::pair<double,double>> chip; std::map<std::string,int> had; double busy=0,over=0; std::vector<float> walls;
+    void begin(id<MTLDevice> dev) { if (set || !on) return; for (id<MTLCounterSet> s in dev.counterSets) if ([s.name isEqualToString:MTLCommonCounterSetTimestamp]) set=s; }
+} times;
+static void tellTimes() {
+    auto now=clock(); if (!times.since) times.since=now; if (now-times.since<5000000000ull || !times.frames) return; std::lock_guard<std::mutex> l(door); double n=times.frames,k=1e6*n; std::sort(times.walls.begin(),times.walls.end());
+    fprintf(stderr,"[ATW Metal] times: %.0f frames, %.3f ms each, half under %.3f, 99 %% under %.3f | game's thread outside the end of a frame %.3f, in it: plan %.3f encode %.3f commit %.3f | waits: a free frame %.3f (%d), a picture %.3f | %.0f draws, %.1f passes, %.1f copies | chip %.3f ms a frame\n",
+        n,(now-times.since)/k,times.walls[times.walls.size()/2],times.walls[times.walls.size()*99/100],times.game/k,times.plan/k,times.encode/k,times.commit/k,times.room/k,times.waits,times.picture/k,times.draws/n,times.passes/n,times.moved/n,times.busy/n);
+    std::vector<std::pair<double,std::string>> all; for (auto& c:times.chip) all.push_back({c.second.first+c.second.second,c.first}); std::sort(all.rbegin(),all.rend());
+    for (size_t i=0;i<all.size()&&i<14;++i) { auto& c=times.chip[all[i].second]; fprintf(stderr,"[ATW Metal] times:   corners %.3f pixels %.3f ms, in %.2f of the frames: %s\n",c.first/n,c.second/n,times.had[all[i].second]/n,all[i].second.c_str()); }
+    times=Times{}; times.since=now;
+}
+
 id<MTLCommandBuffer> Frame::send(bool end,bool wait) { @autoreleasepool {
+    uint64_t t0=0,t1=0,t2=0,t3=0,shownFor=0; if (times.on) { times.begin(dev); t0=clock(); if (times.left) times.game+=t0-times.left; times.draws+=draws.size(); }
     if (open) { passes.back().until=draws.size(); open=false; }
     lighten(); if (end) { join(); direct(); }
     void* shown=nullptr; id<MTLTexture> into=nil;
-    if (end && window) for (auto& p:passes) if (p.to.color[0]==window) { shown=picture(window.width,window.height,&into); break; }
+    if (end && window) for (auto& p:passes) if (p.to.color[0]==window) { { uint64_t w=times.on?clock():0; shown=picture(window.width,window.height,&into); if (w) shownFor=clock()-w; } break; }
     static const char* listing=getenv("ATW_GL_PASSES"); // the passes of this frame, for looking
-    if (listing && frames==uint64_t(atoi(listing))) for (auto& s:steps) {
+    if (listing && end && frames && frames%uint64_t(std::max(1,atoi(listing)))==0) for (auto& s:steps) {
         if (s.move) { auto& m=moves[s.at]; fprintf(stderr,"  copy %s to %s %dx%d %zu bytes\n",m.fromTexture?(m.depth?"depth":"picture"):"memory",m.toTexture?"picture":"memory",m.w,m.h,m.bytes); continue; }
         auto& p=passes[s.at]; if (!p.to.color[0]&&!p.to.depth) continue; std::set<const void*> pipes; for (uint32_t i=p.from;i<p.until;++i) pipes.insert((__bridge const void*)draws[i].pipeline);
         fprintf(stderr,"  pass into %p%s depth %p %dx%d: %u draws, %zu pipelines, %s color, %s depth\n",p.to.color[0],p.to.color[1]?" and another":"",p.to.depth,p.to.w,p.to.h,p.until-p.from,pipes.size(),p.clearColor?"clears":"loads",p.clearDepth?"clears":"loads"); }
     id<MTLCommandBuffer> work=[queue commandBuffer];
+    id<MTLCounterSampleBuffer> marks=nil; std::vector<std::string> marked; if (times.on) { t1=clock(); times.plan+=t1-t0-shownFor; times.picture+=shownFor; if (times.set) { auto m=[MTLCounterSampleBufferDescriptor new]; m.counterSet=times.set; m.storageMode=MTLStorageModeShared; m.sampleCount=256; marks=[dev newCounterSampleBufferWithDescriptor:m error:nil]; } }
     id<MTLBlitCommandEncoder> blit=nil;
     if (!early.empty()) { blit=[work blitCommandEncoder]; for (auto& m:early) encode(blit,m); }
     for (size_t i=0;i<steps.size();++i) {
@@ -227,6 +245,9 @@ id<MTLCommandBuffer> Frame::send(bool end,bool wait) { @autoreleasepool {
             d.depthAttachment.texture=p.to.depth; d.depthAttachment.loadAction=load; d.depthAttachment.storeAction=store; d.depthAttachment.clearDepth=p.z;
             d.stencilAttachment.texture=p.to.depth; d.stencilAttachment.loadAction=load; d.stencilAttachment.storeAction=store; d.stencilAttachment.clearStencil=p.stencil;
         }
+        if (times.on) { ++times.passes; if (marks && marked.size()<64) { auto s=d.sampleBufferAttachments[0]; s.sampleBuffer=marks; NSUInteger at=marked.size()*4; s.startOfVertexSampleIndex=at; s.endOfVertexSampleIndex=at+1; s.startOfFragmentSampleIndex=at+2; s.endOfFragmentSampleIndex=at+3;
+            uint32_t n=p.until-p.from; char name[160]; snprintf(name,sizeof name,"%dx%d%s%s, %s draws%s%s%s",p.to.w,p.to.h,p.to.color[0]?shown&&p.to.color[0]==window?" window":" color":"",p.to.color[1]?"+another":"",n<2?"0-1":n<10?"2-9":n<50?"10-49":n<200?"50-199":"200+",
+                p.to.depth?d.depthAttachment.storeAction==MTLStoreActionStore?", depth kept":", depth let go":"",p.to.color[0]&&!p.clearColor?", loads color":"",p.to.depth&&!p.clearDepth?", loads depth":""); marked.push_back(name); } }
         auto e=[work renderCommandEncoderWithDescriptor:d];
         encode(e,p);
         [e endEncoding];
@@ -235,7 +256,10 @@ id<MTLCommandBuffer> Frame::send(bool end,bool wait) { @autoreleasepool {
     if (shown) [work addCompletedHandler:^(id<MTLCommandBuffer>) { finished(shown); }];
     if (moved && into) movedTo=into;
     if (end && trial.on && frames%16>=3) { int mode=trial.mode; [work addCompletedHandler:^(id<MTLCommandBuffer> b) { float ms=(b.GPUEndTime-b.GPUStartTime)*1e3; std::lock_guard<std::mutex> l(door); trial.chip[mode].push_back(ms); }]; }
-    [work commit];
+    if (times.on) { t2=clock(); times.encode+=t2-t1; for (auto& s:steps) times.moved+=s.move; times.moved+=early.size();
+        [work addCompletedHandler:^(id<MTLCommandBuffer> b) { NSData* got=marks&&!marked.empty()?[marks resolveCounterRange:NSMakeRange(0,marked.size()*4)]:nil; std::lock_guard<std::mutex> l(door); times.busy+=(b.GPUEndTime-b.GPUStartTime)*1e3; if (!got) return;
+            auto* v=(const MTLCounterResultTimestamp*)got.bytes; for (size_t i=0;i<marked.size();++i) { auto took=[&](int a) { uint64_t x=v[i*4+a].timestamp,y=v[i*4+a+1].timestamp; return x==MTLCounterErrorValue||y==MTLCounterErrorValue||y<x||y-x>1000000000ull?0.0:(y-x)/1e6; }; auto& c=times.chip[marked[i]]; c.first+=took(0); c.second+=took(2); ++times.had[marked[i]]; } }]; }
+    [work commit]; if (times.on) { t3=clock(); times.commit+=t3-t2; }
     if (end && trial.on) compare(frames);
     if (shown) waitShown(shown);
     steps.clear(); passes.clear(); draws.clear(); moves.clear(); early.clear(); ranges.clear();
@@ -246,11 +270,12 @@ id<MTLCommandBuffer> Frame::send(bool end,bool wait) { @autoreleasepool {
         slot=(slot+1)%RING;
     } else { ++number; ++frames; slot=(slot+1)%RING; }
     auto& s=slots[slot];
-    if (s.work) { [s.work waitUntilCompleted]; count(s.work); s.work=nil; }
+    if (s.work) { if (times.on) { auto w=clock(); times.waits+=s.work.status!=MTLCommandBufferStatusCompleted; [s.work waitUntilCompleted]; times.room+=clock()-w; } else [s.work waitUntilCompleted]; count(s.work); s.work=nil; }
     // Loading a world needs far more than a frame of play. What has lain idle for 120 rounds goes back, page by page.
     if (s.pages.size()>s.page+2) { if (++s.idle>120) s.pages.pop_back(); } else s.idle=0;
     s.page=s.at=0;
     keep.clear();
+    if (times.on) { static uint64_t before=0; auto now=clock(); if (end) { if (before) times.walls.push_back((now-before)/1e6f); before=now; ++times.frames; } times.left=now; if (end) tellTimes(); }
     return work;
 } }
 } // namespace atw
