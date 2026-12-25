@@ -130,11 +130,32 @@ void Frame::lighten() {
     }
 }
 
+/**
+ * The end of each frame copies the game's picture M into the window. When the pass before that drew into M, began by clearing it, and nothing reads M later, that pass can
+ * draw into the window's picture itself. M is then old, which matters only to somebody who reads it before the next frame clears it: `moved` remembers where it is.
+ */
+void Frame::direct() {
+    static const bool pretend=getenv("ATW_GL_WINDOW")!=nullptr; // tests have no window: the last target is one
+    moved=nil; if (!straight || (!window && !pretend)) return; id<MTLTexture> window=this->window;
+    int last=-1; for (int i=int(steps.size())-1;i>=0;--i) if (!steps[i].move && passes[steps[i].at].to.color[0]) { last=i; break; }
+    if (last<1) return; Pass& w=passes[steps[last].at]; if (!window) window=w.to.color[0]; if (w.to.color[0]!=window || w.from==w.until || !draws[w.from].copies) return;
+    __unsafe_unretained id<MTLTexture> m=draws[w.from].tex[0]; for (uint32_t d=w.from+1;d<w.until;++d) if (draws[d].count!=3) return; // only clears after it
+    int from=-1; for (int i=last-1;i>=0;--i) { if (steps[i].move) { auto& k=moves[steps[i].at]; if (k.fromTexture==m||k.toTexture==m) return; continue; } if (passes[steps[i].at].to.color[0]==m) { from=i; break; } }
+    if (from<0) return; Pass& p=passes[steps[from].at]; if (!p.clearColor || p.to.color[1] || p.to.w!=int(window.width) || p.to.h!=int(window.height) || m.pixelFormat!=window.pixelFormat) return;
+    for (int i=from;i<last;++i) if (!steps[i].move) { auto& q=passes[steps[i].at]; for (uint32_t d=q.from;d<q.until;++d) for (int k=0;k<draws[d].textures;++k) if (draws[d].tex[k]==m) return; if (i>from && q.to.color[0]==window) return; }
+    p.to.color[0]=window; w.to.color[0]=w.to.depth=nil; w.from=w.until; moved=m; movedTo=window;
+}
+
 id<MTLCommandBuffer> Frame::send(bool end,bool wait) { @autoreleasepool {
     if (open) { passes.back().until=draws.size(); open=false; }
-    lighten();
+    lighten(); if (end) direct();
     void* shown=nullptr; id<MTLTexture> into=nil;
     if (end && window) for (auto& p:passes) if (p.to.color[0]==window) { shown=picture(window.width,window.height,&into); break; }
+    static const char* listing=getenv("ATW_GL_PASSES"); // the passes of this frame, for looking
+    if (listing && frames==uint64_t(atoi(listing))) for (auto& s:steps) {
+        if (s.move) { auto& m=moves[s.at]; fprintf(stderr,"  copy %s to %s %dx%d %zu bytes\n",m.fromTexture?(m.depth?"depth":"picture"):"memory",m.toTexture?"picture":"memory",m.w,m.h,m.bytes); continue; }
+        auto& p=passes[s.at]; if (!p.to.color[0]&&!p.to.depth) continue; std::set<const void*> pipes; for (uint32_t i=p.from;i<p.until;++i) pipes.insert((__bridge const void*)draws[i].pipeline);
+        fprintf(stderr,"  pass into %p%s depth %p %dx%d: %u draws, %zu pipelines, %s color, %s depth\n",p.to.color[0],p.to.color[1]?" and another":"",p.to.depth,p.to.w,p.to.h,p.until-p.from,pipes.size(),p.clearColor?"clears":"loads",p.clearDepth?"clears":"loads"); }
     id<MTLCommandBuffer> work=[queue commandBuffer];
     id<MTLBlitCommandEncoder> blit=nil;
     if (!early.empty()) { blit=[work blitCommandEncoder]; for (auto& m:early) encode(blit,m); }
@@ -165,6 +186,7 @@ id<MTLCommandBuffer> Frame::send(bool end,bool wait) { @autoreleasepool {
     }
     if (blit) [blit endEncoding];
     if (shown) [work addCompletedHandler:^(id<MTLCommandBuffer>) { finished(shown); }];
+    if (moved && into) movedTo=into;
     [work commit];
     if (shown) waitShown(shown);
     steps.clear(); passes.clear(); draws.clear(); moves.clear(); early.clear(); ranges.clear();

@@ -714,7 +714,7 @@ int main(int argc,char** argv) {
         bool bodies=getenv("ATW_NATIVE_BODIES")!=nullptr;
         if (bodies && (strcmp(argv[1],"apple") || !iterations)) fail("body test requires Apple and a repeat count");
         for (frame=0;frame<=unsigned(target);frame++) @autoreleasepool {
-            replay.captured=false;
+            replay.captured=getenv("ATW_REPLAY_AFTER")!=nullptr;
             for (ordinal=1;;++ordinal) {
                 extract::active=nativeScene && frame==unsigned(target);
                 if (extract::active && extract::limit && ordinal>extract::limit) break;
@@ -737,8 +737,12 @@ int main(int argc,char** argv) {
                     fputc('\n',stderr);
                 }
             }
-            if (frame==unsigned(target) && !replay.captured) replay.picture();
+            // Our library changes the last passes of a frame when it ends, so this looks at the window after that.
+            static const bool after=getenv("ATW_REPLAY_AFTER")!=nullptr;
+            if (after) replay.captured=true;
+            else if (frame==unsigned(target) && !replay.captured) replay.picture();
             if (ours) ours(); else GL(glFlush)();
+            if (after && frame==unsigned(target)) { GL(glBindFramebuffer)(GL_FRAMEBUFFER,screen); replay.picture(); }
             if (auto error=GL(glGetError)()) {
                 fprintf(stderr,"GL error 0x%x\n",error);
                 fail("unexpected error at end of frame");

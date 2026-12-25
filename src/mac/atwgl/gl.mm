@@ -274,8 +274,9 @@ id<MTLDepthStencilState> depthState(const Depth& k) {
 }
 
 // ---- Draws ----
-Target where() {
-    auto& f=target(); Target t{}; Attachment* first=&f.color[0]; for (int i=0;i<f.outputs&&i<2;++i) t.color[i]=f.color[i].t(); t.depth=f.depth.t(); id<MTLTexture> any=first->t()?first->t():f.depth.t(); if (any) { t.w=any.width; t.h=any.height; }
+void back();
+Target where(bool cleared=false) {
+    auto& f=target(); if (frame.moved && f.color[0].t()==frame.moved) { if (cleared) frame.moved=nil; else back(); } Target t{}; Attachment* first=&f.color[0]; for (int i=0;i<f.outputs&&i<2;++i) t.color[i]=f.color[i].t(); t.depth=f.depth.t(); id<MTLTexture> any=first->t()?first->t():f.depth.t(); if (any) { t.w=any.width; t.h=any.height; }
     for (auto& a:f.color) if (a.texture) a.texture->used=frame.number;
     return t;
 }
@@ -303,12 +304,26 @@ MTLVertexFormat format(const Array& a,bool& whole) {
 int width(unsigned type) { return type==GL_FLOAT||type==GL_INT||type==GL_UNSIGNED_INT?4:type==GL_SHORT||type==GL_UNSIGNED_SHORT?2:type==GL_DOUBLE?8:1; }
 bool sampled() { if (program) return false; return s.tex[0]||s.tex[1]; }
 
+/** Does this quad lie corner on corner over the whole target, with the whole picture, white, upright? Its corners are in the frame's own memory. */
+bool fills(const Draw& d,const Layout& l) {
+    if (!l.format[Position] || !l.format[Uv0] || l.format[Position]!=MTLVertexFormatFloat3 || l.format[Uv0]!=MTLVertexFormatFloat2) return false;
+    Mat both=matrix_multiply(stacks[1].back(),stacks[0].back()); auto* p=(const char*)d.vertex[l.buffer[Position]].contents; if (!p) return false; int seen=0;
+    for (int i=0;i<4;++i) { auto* at=p+d.offset[l.buffer[Position]]+size_t(d.first+i)*l.stride[l.buffer[Position]]+l.offset[Position]; auto* uv=(const float*)((const char*)d.vertex[l.buffer[Uv0]].contents+d.offset[l.buffer[Uv0]]+size_t(d.first+i)*l.stride[l.buffer[Uv0]]+l.offset[Uv0]); auto* x=(const float*)at;
+        V4 c=matrix_multiply(both,V4{x[0],x[1],x[2],1}),t=matrix_multiply(stacks[2].back(),V4{uv[0],uv[1],0,1}); if (l.format[Color]) { auto* q=(const uint8_t*)d.vertex[l.buffer[Color]].contents+d.offset[l.buffer[Color]]+size_t(d.first+i)*l.stride[l.buffer[Color]]+l.offset[Color]; if (q[0]!=255||q[1]!=255||q[2]!=255) return false; } else if (s.color.x<1||s.color.y<1||s.color.z<1) return false;
+        if (fabsf(fabsf(c.x)-1)>1e-4f||fabsf(fabsf(c.y)-1)>1e-4f||fabsf(c.w-1)>1e-4f||fabsf(t.x-(c.x+1)/2)>1e-4f||fabsf(t.y-(c.y+1)/2)>1e-4f) return false; seen|=1<<((c.x>0?1:0)+(c.y>0?2:0)); }
+    return seen==15;
+}
+/** Somebody looks at the game's picture after its frame has gone straight to the window. */
+void back() {
+    if (!frame.moved) return; __unsafe_unretained id<MTLTexture> m=frame.moved; id<MTLTexture> from=frame.movedTo; frame.moved=nil; if (!from) return; Move k{}; k.fromTexture=from; k.toTexture=m; k.w=m.width; k.h=m.height; frame.keep.push_back(from); frame.move(k,false);
+}
+
 /** Everything but where the corners come from. */
 void finish(Draw& d,Layout& l,uint32_t whole) {
     Target to=where(); if (!to.color[0] && !to.depth) return;
     Look k; memset(&k,0,sizeof k); k.program=program; k.layout=layout(l); k.whole=whole; k.mask=s.mask; k.blend=s.blend; if (s.blend) { k.src=s.src;k.dst=s.dst;k.sa=s.sa;k.da=s.da; } k.color=to.depth?1:0; k.colors=(to.color[0]?1:0)+(to.color[1]?1:0);
     d.textures=0;
-    auto put=[&](int at,Texture* t) { if (!t || !t->t) t=&white; t->used=frame.number; d.tex[at]=t->seen?t->seen:t->t; d.sampler[at]=sampler(*t); d.textures=at+1; };
+    auto put=[&](int at,Texture* t) { if (!t || !t->t) t=&white; if (t->t==frame.moved) back(); t->used=frame.number; d.tex[at]=t->seen?t->seen:t->t; d.sampler[at]=sampler(*t); d.textures=at+1; };
     if (program) {
         auto& p=programs[program]; if (!p.linked) return;
         for (size_t i=0;i<p.units.size();++i) put(i,s.bound[p.units[i]&7]);
@@ -334,6 +349,7 @@ void finish(Draw& d,Layout& l,uint32_t whole) {
     d.pipeline=pipeline(k); if (!d.pipeline) return; d.depth=depthState(z); auto b=builtin(); d.builtin=b.b; d.builtinAt=b.at;
     memcpy(d.view,s.view,sizeof d.view); if (s.scissor) memcpy(d.scissor,s.scissorBox,sizeof d.scissor); else { d.scissor[0]=d.scissor[1]=0; d.scissor[2]=to.w; d.scissor[3]=to.h; }
     d.cull=!s.cull?0:s.cullFace==GL_BACK?1:2; d.bias=s.offset?s.units:0; d.slope=s.offset?s.slope:0; d.reference=s.reference;
+    d.copies=!program && d.kind==4 && !d.rangeCount && d.count==4 && d.textures==1 && !s.blend && !z.test && !z.on && !s.scissor && (s.mask&7)==7 && !(k.fixed&~(1u|2u|16u|32u|1024u)) && d.tex[0].width==NSUInteger(to.w) && d.tex[0].height==NSUInteger(to.h) && s.view[0]==0 && s.view[1]==0 && s.view[2]==to.w && s.view[3]==to.h && fills(d,l);
     frame.pass(to); frame.draws.push_back(d);
 }
 uint8_t kind(unsigned mode) { switch (mode) { case GL_TRIANGLES:return 0; case GL_TRIANGLE_STRIP:return 1; case GL_LINES:return 2; case GL_LINE_STRIP:return 3; case GL_QUADS:return 4; case GL_TRIANGLE_FAN:case GL_POLYGON:return 5; case GL_QUAD_STRIP:return 1; } doubt("primitive "+std::to_string(mode)); return 0; }
@@ -408,7 +424,7 @@ void bake(unsigned mode,int first,int count) {
 #define LISTED(call) if (list) { list->push_back([=]{ call; }); return; }
 
 void clear(unsigned what) {
-    ready(); if (!framebuffer&&!windowColor.t) fit(); Target to=where(); bool color=(what&GL_COLOR_BUFFER_BIT)&&to.color[0]&&s.mask,depth=(what&(GL_DEPTH_BUFFER_BIT|GL_STENCIL_BUFFER_BIT))&&to.depth; if (!color&&!depth) return;
+    ready(); if (!framebuffer&&!windowColor.t) fit(); Target to=where((what&GL_COLOR_BUFFER_BIT)&&s.mask==15&&!s.scissor); bool color=(what&GL_COLOR_BUFFER_BIT)&&to.color[0]&&s.mask,depth=(what&(GL_DEPTH_BUFFER_BIT|GL_STENCIL_BUFFER_BIT))&&to.depth; if (!color&&!depth) return;
     bool full=!s.scissor||(s.scissorBox[0]<=0&&s.scissorBox[1]<=0&&s.scissorBox[2]>=to.w&&s.scissorBox[3]>=to.h); auto& p=frame.pass(to);
     if (p.from==frame.draws.size() && full && (!color||s.mask==15) && (!depth||(what&GL_DEPTH_BUFFER_BIT))) { if (color) { p.clearColor=true; memcpy(p.color,s.clear,16); } if (depth) { p.clearDepth=true; p.z=s.z; p.stencil=s.stencilClear; } return; }
     Draw d; memset(&d,0,sizeof d); Look k; memset(&k,0,sizeof k); k.program=~0u; k.mask=color?s.mask:0; k.color=to.depth?1:0; k.colors=(to.color[0]?1:0)+(to.color[1]?1:0);
@@ -417,6 +433,7 @@ void clear(unsigned what) {
     d.view[2]=to.w; d.view[3]=to.h; if (s.scissor) memcpy(d.scissor,s.scissorBox,sizeof d.scissor); else { d.scissor[2]=to.w; d.scissor[3]=to.h; } d.count=3; d.instances=1; frame.draws.push_back(d);
 }
 void read(id<MTLTexture> t,int level,int x,int y,int w,int h,void* out) {
+    if (t==frame.moved) back();
     auto b=[frame.dev newBufferWithLength:size_t(w)*4*h options:MTLResourceStorageModeShared]; Move m{}; m.fromTexture=t; m.toBuffer=b; m.row=size_t(w)*4; m.level=level; m.fx=x;m.fy=y;m.w=w;m.h=h; frame.move(m,false); frame.keep.push_back(b); frame.send(false,true);
     int row=(pack.row?pack.row:w)*4; for (int j=0;j<h;++j) memcpy((char*)out+size_t(j+pack.skipRows)*row+pack.skipPixels*4,(const char*)b.contents+size_t(j)*w*4,size_t(w)*4);
 }
@@ -583,7 +600,7 @@ API void glGetBufferSubData(GLenum t,GLintptr at,GLsizeiptr n,GLvoid* p) { auto&
 API void glActiveTexture(GLenum t) { LISTED(glActiveTexture(t)); s.unit=(t-GL_TEXTURE0)&7; }
 API void glGenTextures(GLsizei n,GLuint* o) { for (int i=0;i<n;++i) { o[i]=textureNumbers.take(); auto t=std::make_unique<Texture>(); t->name=o[i]; t->min=0x2702; textures[o[i]]=std::move(t); } }
 API void glBindTexture(GLenum k,GLuint n) { LISTED(glBindTexture(k,n)); if (k!=GL_TEXTURE_2D) { doubt("texture of kind "+std::to_string(k)); return; } if (!n) { s.bound[s.unit]=nullptr; return; } auto& t=textures[n]; if (!t) { t=std::make_unique<Texture>(); t->name=n; textureNumbers.mine(n); } s.bound[s.unit]=t.get(); }
-API void glDeleteTextures(GLsizei n,const GLuint* o) { for (int i=0;i<n;++i) { auto f=textures.find(o[i]); if (f==textures.end()) continue; auto* t=f->second.get(); for (auto& b:s.bound) if (b==t) b=nullptr; for (auto& k:kept) for (auto& b:k.second.bound) if (b==t) b=nullptr; for (auto& k:fbos) for (auto& a:k.second.color) if (a.texture==t) a.texture=nullptr; if (t->t) frame.keep.push_back(t->t); if (t->seen) frame.keep.push_back(t->seen); textures.erase(f); textureNumbers.give(o[i]); } }
+API void glDeleteTextures(GLsizei n,const GLuint* o) { for (int i=0;i<n;++i) { auto f=textures.find(o[i]); if (f==textures.end()) continue; auto* t=f->second.get(); for (auto& b:s.bound) if (b==t) b=nullptr; for (auto& k:kept) for (auto& b:k.second.bound) if (b==t) b=nullptr; for (auto& k:fbos) for (auto& a:k.second.color) if (a.texture==t) a.texture=nullptr; if (t->t && t->t==frame.moved) frame.moved=nil; if (t->t) frame.keep.push_back(t->t); if (t->seen) frame.keep.push_back(t->seen); textures.erase(f); textureNumbers.give(o[i]); } }
 API void glTexParameterf(GLenum,GLenum p,GLfloat v) { auto* t=bound(); if (!t) return; unsigned i=v; switch (p) { case GL_TEXTURE_MIN_FILTER:t->min=i; break; case GL_TEXTURE_MAG_FILTER:t->mag=i; break; case GL_TEXTURE_WRAP_S:t->s=i; break; case GL_TEXTURE_WRAP_T:t->r=i; break; case GL_TEXTURE_MAX_LEVEL:t->most=i; break; case 0x84FE:t->aniso=v; break; case 0x884C:if (i) doubt("texture that compares"); break; case GL_TEXTURE_MIN_LOD:case GL_TEXTURE_MAX_LOD:case GL_TEXTURE_LOD_BIAS:if (p==GL_TEXTURE_LOD_BIAS&&v!=0) doubt("texture bias"); break; default:doubt("texture parameter "+std::to_string(p)); } t->sampler=nil; }
 API void glTexParameteri(GLenum k,GLenum p,GLint v) { glTexParameterf(k,p,v); }
 static int proxyW,proxyH;
@@ -593,7 +610,7 @@ API void glTexImage2D(GLenum k,GLint level,GLint f,GLsizei w,GLsizei h,GLint,GLe
 API void glTexSubImage2D(GLenum,GLint level,GLint x,GLint y,GLsizei w,GLsizei h,GLenum format,GLenum type,const GLvoid* p) { ready(); auto* t=bound(); if (t&&t->t&&level<t->levels) upload(*t,level,x,y,w,h,format,type,p); }
 static void copyIn(int level,int x,int y,int fx,int fy,int w,int h) { auto* t=bound(); auto& f=target(); if (!t||!t->t) return; Move m{}; m.w=w; m.h=h; m.x=x; m.y=y; m.fx=fx; m.fy=fy; m.level=level;
     if (t->depth) { auto from=f.depth.t(); if (!from) return; int row=int(from.width)*4; auto b=frame.room(size_t(row)*from.height,256); Move a{}; a.fromTexture=from; a.toBuffer=b.b; a.to=b.at; a.row=row; a.w=from.width; a.h=from.height; a.depth=true; frame.move(a,false); m.fromBuffer=b.b; m.from=b.at+size_t(fy)*row+fx*4; m.row=row; m.toTexture=t->t; }
-    else { m.fromTexture=f.color[0].t(); if (!m.fromTexture) return; m.toTexture=t->t; }
+    else { m.fromTexture=f.color[0].t(); if (!m.fromTexture) return; if (m.fromTexture==frame.moved) back(); m.toTexture=t->t; }
     t->used=frame.number; frame.move(m,false); }
 API void glCopyTexImage2D(GLenum,GLint level,GLenum f,GLint x,GLint y,GLsizei w,GLsizei h,GLint) { ready(); auto* t=bound(); if (!t) return; bool depth=f==GL_DEPTH_COMPONENT||f==0x81A5||f==0x81A6||f==0x81A7||f==0x88F0||f==0x84F9; storage(*t,w,h,1,false,depth); copyIn(level,0,0,x,y,w,h); }
 API void glCopyTexSubImage2D(GLenum,GLint level,GLint x,GLint y,GLint fx,GLint fy,GLsizei w,GLsizei h) { ready(); copyIn(level,x,y,fx,fy,w,h); }
@@ -706,7 +723,11 @@ static void fit() {
     if (first) { s.view[2]=s.scissorBox[2]=w; s.view[3]=s.scissorBox[3]=h; }
 }
 /** The frame is complete. In a test without a window that is all. */
-API void atwFrame(void) { ready(); frame.send(true,false); fit(); if (frame.frames==600) if (auto* f=fopen((home()+"/running").c_str(),"r+")) { fputs("playing ",f); fclose(f); } if (!fresh.empty() && frame.frames%256==0) note(); }
+API void atwFrame(void) { ready(); frame.send(true,false); fit();
+    // For long runs: does anything grow?
+    static const bool watch=getenv("ATW_GL_WATCH")!=nullptr; static uint64_t next=0; if (watch) { auto t=clock_gettime_nsec_np(CLOCK_UPTIME_RAW); if (t>next) { next=t+30000000000ull; size_t pages=0; for (auto& k:frame.slots) for (auto b:k.pages) pages+=b.length;
+        fprintf(stderr,"[ATW Metal] watch: frame %llu, %zu textures, %zu buffers, %zu lists, %zu framebuffers, %zu programs, %zu pipelines, frame memory %zu MB, Metal %zu MB\n",frame.frames,textures.size(),buffers.size(),lists.size(),fbos.size(),programs.size(),pipelines.size(),pages>>20,size_t(frame.dev.currentAllocatedSize>>20)); } }
+    if (frame.frames==600) if (auto* f=fopen((home()+"/running").c_str(),"r+")) { fputs("playing ",f); fclose(f); } if (!fresh.empty() && frame.frames%256==0) note(); }
 API uint64_t atwChipTime(void) { return frame.chipTime; }
 static uint64_t clockFrom;
 API void glGenQueries(GLsizei n,GLuint* o) { for (int i=0;i<n;++i) o[i]=names++; }

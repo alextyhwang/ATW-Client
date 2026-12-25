@@ -51,6 +51,8 @@ struct Draw {
     uint8_t textures,buffers,kind,cull; // kind: 0 triangles, 1 strip, 2 lines, 3 line strip, 4 quads, 5 fan, 6 numbered triangles, 7 numbered strip
     uint32_t first,count,instances,ranges,rangeCount;
     int view[4],scissor[4]; float bias,slope; uint8_t reference;
+    /** Fills its target with its first picture, corner on corner, and changes no color: a copy. */
+    bool copies;
 };
 struct Target {
     __unsafe_unretained id<MTLTexture> color[2],depth; int w,h;
@@ -74,6 +76,8 @@ struct Frame {
     bool open=false; id<MTLBuffer> quads=nil; uint32_t quadRoom=0; id<MTLBuffer> fans=nil;
     /** Stands for the window's next picture, which is asked for only when the frame is complete. */
     id<MTLTexture> window=nil;
+    /** The game's own picture went straight to the window in the last frame. Whoever wants to read it finds it there. */
+    __unsafe_unretained id<MTLTexture> moved=nil; id<MTLTexture> movedTo=nil; bool straight=true;
 
     void start();
     Piece room(size_t bytes,size_t align);
@@ -84,6 +88,7 @@ struct Frame {
     id<MTLBuffer> quadIndices(uint32_t quads);
 private:
     void lighten();
+    void direct();
     void encode(id<MTLRenderCommandEncoder> e,const Pass& p);
     void encode(id<MTLBlitCommandEncoder> e,const Move& m);
 };
