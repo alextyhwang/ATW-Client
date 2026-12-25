@@ -7,6 +7,8 @@ import net.minecraft.client.gui.GuiSelectWorld;
 /** The design's main menu, drawn over Lunar's own buttons. Their actions stay Lunar's. */
 public final class MainMenu {
     private static float unit = 2;
+    /** The window's size and the GUI pixel that the menu was laid out for. */
+    private static float wide, tall, size;
     /** The three buttons, as wide as the name above them, and their distance. */
     static final float WIDE = 380, LEFT = 720 - WIDE / 2, HIGH = 48, EDGE = 4, FIRST = 363, STEP = HIGH + EDGE + 8, NAME = 275;
 
@@ -33,6 +35,11 @@ public final class MainMenu {
     private static void arrange(Object menu) {
         try {
             Safe.test("layout");
+            // Lunar lays a menu out before anything of it is drawn.
+            Paint.measure();
+            wide = Paint.windowWidth();
+            tall = Paint.windowHeight();
+            size = Paint.s;
             float height = Lunar.call(menu, LunarNames.MENU_HEIGHT);
             unit = Paint.windowHeight() / height;
             Lunar.hide(Lunar.get(menu, LunarNames.STORE));
@@ -78,9 +85,10 @@ public final class MainMenu {
     /** The accent alone marks the main action (order -1); size and lettering are the same for all. */
     private static void text(Object button, String label, float y, int order) {
         boolean primary = order < 0;
-        float s = Paint.s, left = Paint.x(LEFT), top = Paint.y(y), wide = WIDE * s, face = HIGH * s;
-        place(button, left, top, wide, face);
+        float[] at = area(y);
+        place(button, at[0], at[1], at[2], at[3]);
         LunarButtons.paint(button, (px, py, w, h, hovered) -> Reveal.arriving(primary ? 1 : Reveal.in(300 + order * 55, 240), 16, () -> {
+            float s = Paint.s, left = at[0], top = at[1], wide = at[2], face = at[3];
             float over = Surface.hover(button, hovered), grown = Reveal.moved();
             boolean pressed = Surface.pressed(hovered);
             if (primary && grown < 1) {
@@ -95,6 +103,9 @@ public final class MainMenu {
             Surface.label(label, left, top + move, wide, face, Type.BUTTON, Surface.light(over, pressed), true);
         }));
     }
+
+    /** A button's left, top, width and height in real pixels. */
+    static float[] area(float y) { return new float[] {Paint.x(LEFT), Paint.y(y), WIDE * Paint.s, HIGH * Paint.s}; }
 
     private static void icon(Object button, Icon icon, String tooltip, float x, float y) {
         float s = Paint.s, side = Page.SMALL * s;
@@ -166,6 +177,8 @@ public final class MainMenu {
         try {
             Safe.test("title");
             Paint.open();
+            // The buttons take clicks where they were laid out, so that has to be where the name is drawn.
+            if (Paint.windowWidth() != wide || Paint.windowHeight() != tall || Paint.s != size) layout(menu);
             try {
                 float moved = Reveal.moved();
                 if (Reveal.running()) {

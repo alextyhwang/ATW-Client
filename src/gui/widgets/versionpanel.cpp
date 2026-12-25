@@ -27,6 +27,7 @@
 #include "gui/style/atwtheme.h"
 #include "gui/widgets/fetchbutton.h"
 #include "gui/widgets/hover.h"
+#include "gui/widgets/skeleton.h"
 #include "gui/widgets/windowframe.h"
 #include "launch/launchshow.h"
 
@@ -114,7 +115,7 @@ public:
 
 protected:
     // Returns the face, which sinks while it is pressed. A picture covers it up to where the download is.
-    QRectF paintFace(QPainter& painter, int height, int edge, const QImage& picture = {}, qreal shown = 0) {
+    QRectF paintFace(QPainter& painter, int height, int edge, const QImage& picture = {}, qreal shown = 0, qreal there = 1) {
         const qreal depth = isDown() ? 2 : 0;
         const QRectF face(kRoom, kRoomAbove + depth, width() - 2 * kRoom, height);
         hover.grow(painter, face, kRoom);
@@ -126,6 +127,7 @@ protected:
             painter.save();
             painter.setClipRect(QRectF(face.left(), face.top(), wide, face.height()));
             painter.setRenderHint(QPainter::SmoothPixmapTransform);
+            painter.setOpacity(there);
             WindowFrame::paintScene(painter, picture, face, 0, 0);
             // Dark on the left, where the words are, and in the accent color when picked.
             const QColor side = isChecked() ? tint(0x1B3468) : QColor(14, 15, 20);
@@ -234,9 +236,15 @@ public:
         }
     }
 
-    // The picture of the version it stands for.
+    // The picture of the version it stands for is being read, and here it is; empty when it cannot be.
+    void expectScene() { soon.expect(true); }
     void setScene(const QImage& image) {
+        const bool waited = soon.shows() || (scene.isNull() && isVisible());
         scene = image;
+        soon.expect(false);
+        there.set(waited ? 0 : 1);
+        if (!soon.holds())
+            there.to(1, Motion::kShort);
         update();
     }
 
@@ -250,14 +258,16 @@ public:
 protected:
     void paintEvent(QPaintEvent*) override {
         QPainter painter(this);
-        const QRectF face = paintFace(painter, kTileFace, kTileEdge, scene, shown);
+        const QRectF face = paintFace(painter, kTileFace, kTileEdge, scene, shown, there.now());
+        if (soon.shows() && (look.ready || look.loading))
+            Skeleton::light(painter, this, face);
         const bool here = look.ready || look.loading, bright = here || isChecked();
         painter.setOpacity(bright ? 1 : 0.75);
         painter.drawPixmap(face.topLeft() + QPointF(7, 2), bright ? full : gray);
         painter.setOpacity(1);
         const QColor lit(Color::ActiveText);
         const qreal left = face.left() + 62, right = face.right() - 4 - fetchRoom();
-        painter.setFont(AtwTheme::font(kHeadSize));
+        painter.setFont(AtwTheme::font(kHeadSize, true));
         shadowed(painter, {left, face.top() + 25}, title, bright ? lit : QColor(Color::Label));
         painter.setFont(AtwTheme::font());
         const QFontMetricsF metrics(painter.font());
@@ -276,6 +286,12 @@ private:
     QPixmap full, gray;
     QImage scene;
     qreal shown = 0, goal = 0;
+    Motion there{[this]() { update(); }};      // how far the picture has come in
+    Skeleton soon{[this]() {
+        if (!soon.shows())
+            there.to(1, Motion::kShort);
+        update();
+    }};
     QVariantAnimation glide;
 };
 
@@ -293,7 +309,7 @@ protected:
     void paintEvent(QPaintEvent*) override {
         QPainter painter(this);
         const QRectF face = paintFace(painter, kChipFace, kChipEdge);
-        painter.setFont(AtwTheme::font());
+        painter.setFont(AtwTheme::font(kTextSize, true));
         const QFontMetricsF metrics(painter.font());
         shadowed(painter, {face.left() + qRound((face.width() - fetchRoom() - metrics.horizontalAdvance(text())) / 2), face.top() + 19}, text(),
                  QColor(isChecked() ? Color::ActiveText : look.ready || look.loading ? Color::Value : 0x8A8A90));
@@ -403,6 +419,7 @@ void VersionPanel::showScene(VersionTile* tile, const QString& file) {
     tile->setProperty("scene", file);
     if (scenes.contains(file))
         return tile->setScene(scenes[file]);
+    tile->expectScene();
     QPointer<VersionTile> target(tile);
     readScene(file, this, [this, target, file](const QImage& image) {
         scenes[file] = image;

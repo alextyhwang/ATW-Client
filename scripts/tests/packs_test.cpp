@@ -553,7 +553,7 @@ static void testBook() {
     const QVector<PackSpan> spans = PackText::spans(QString("a?l?bb?rc?0d").replace(QChar('?'), code));
     CHECK(spans.size() == 4);
     if (spans.size() != 4) return;
-    CHECK(spans[0].color == -1 && spans[1].text == "b" && spans[1].color == 0x55FFFF && !spans[1].bold);
+    CHECK(spans[0].color == -1 && spans[1].text == "b" && spans[1].color == 0x55FFFF);
     CHECK(spans[2].color == -1 && spans[3].color > 0x404040);      // black is lifted to stay readable
     CHECK(PackText::spans(QString("%1lx%1").arg(code)).size() == 1);
 

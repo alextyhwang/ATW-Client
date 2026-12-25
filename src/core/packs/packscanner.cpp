@@ -353,6 +353,9 @@ struct PackScanner::Job : std::enable_shared_from_this<PackScanner::Job> {
     }
 
     void walk() {
+#ifdef ATW_TESTING
+        QThread::msleep(qMax(0, qEnvironmentVariableIntValue("ATW_SLOW_PACKS")));
+#endif
         const QHash<QString, PackInfo> cache = loadCache(cacheFile, iconPixels);
         cached = cache.size();
         QSet<QString> seen;

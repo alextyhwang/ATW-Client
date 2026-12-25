@@ -16,6 +16,19 @@ The setup and the launcher's widgets move with `Motion` (`src/gui/style/motion.*
 - At rest nothing is painted.
 - Scenes take `LaunchShow::easeOut`, `cubic-bezier(.23,1,.32,1)`, for things that arrive or leave, and `cubic-bezier(.77,0,.175,1)` for things that move or grow.
 
+### While something loads
+
+What comes later than its page has its empty shape there, in its place and size, with a slow band of light over it: `Skeleton` (`src/gui/widgets/skeleton.*`) in the launcher, `Skeleton.java` in the game.
+
+- A page has one `Skeleton` and tells it whenever something may have changed whether anything is still missing (`expect`). The shapes come after 150 ms, stay at least 350, and go away in `kShort` over what took their
+  place. While it `holds()`, the page shows shapes although all is here.
+- `Skeleton::paint` draws a piece and its part of the light. The light is one for the whole window and goes on from tile to tile. It is the one movement longer than `kLong`.
+- **No timer to stop**: painting a piece is what keeps the light going, so it ends by itself when no shape is painted, also in a hidden window. With less motion the shapes stand still.
+- There are as many shapes as things the last time (`last`, `remember`: `data/cache/shapes.json`), otherwise as many as fit.
+- Loading that failed is not missing any more: `expect(false)`, and the page says what is wrong. Where somebody has to sign in first there are no shapes.
+- What is known already is never a shape: the account's name, the names of the packs in use.
+- `setup_test skeleton OUT` plays all of it with a made-up engine that answers late, and saves rows of pictures.
+
 ### Measuring
 
 `setup_motion` measures the real window without a screen. Build with `-DATW_TESTS=ON`, put Qt's `bin` in `PATH`, set `QT_QPA_PLATFORM=offscreen` and, for a screen at 200 %,
@@ -58,6 +71,10 @@ Linux keeps the squares: its package has no decoder for H.265, and what a system
   last start took, goes no further into the ending than that says, never into the last 4.5 seconds before the game reports its own progress, and never stands still. Once the menu is drawn
   it arrives within half a second or fades.
 - Every picture on the screen is blended from the two of the film around it, in whole steps of the monitor's refresh. Showing the nearest one stutters.
+- **The last picture of the launcher and the first of the game are the same**, so the change cannot be seen: name, words and bar on the same pixels (`RoomTest`), the film's last
+  picture is the menu's. So a film and `branding/scenes/VERSION.jpg` are made together and go into every package together. On the Mac the colors have to mean the same too: up to 26.1 the game's window takes the screen's own, since 26.2 it asks for sRGB. `LaunchShow::appear` does as the
+  game does, and the film's layer as its window. Saved pictures do not show a difference there; only what macOS makes of a window does (`CGWindowListCreateImage`, which a program may ask about its own).
+- In full screen on the Mac the picture stands still for up to 0.2 s shortly before the menu, while macOS gives the game the whole screen.
 - `filmplayer.*` reads the file, keeps the pace and changes scenes for both systems. `film_win.cpp` and `film_mac.mm` only decode and draw.
 - Each place in the file has a reading thread of its own, and where the film may go on next is always read ahead, so a change of scene never waits for the disk.
 - The films are H.265 with 1440 lines. Windows often has no decoder for it, but nearly every graphics card since about 2015 does: `pack.py` writes down what the card has to know about each

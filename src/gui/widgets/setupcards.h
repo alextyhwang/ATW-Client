@@ -13,6 +13,7 @@
 
 #include "core/onboard/foundgames.h"
 #include "gui/style/motion.h"
+#include "gui/widgets/skeleton.h"
 #include "gui/widgets/hover.h"
 
 class PixelToggle;
@@ -156,15 +157,19 @@ class PackCard : public ChoiceCard {
     Q_OBJECT
 public:
     PackCard(const QString& title, const QString& words, QWidget* parent = nullptr);
+    // It is on its way; then it is here, or empty when there is none.
+    void expectPicture();
     void setPicture(const QPixmap& picture);
     void setWords(const QString& words);
 
 protected:
     void paintContent(QPainter& painter, const QRectF& face, bool on) override;
+    void paintEvent(QPaintEvent* event) override;
 
 private:
     QString title, words;
     QPixmap picture;
+    Skeleton soon{[this]() { update(); }};
 };
 
 // Where packs will be as soon as their list is here.

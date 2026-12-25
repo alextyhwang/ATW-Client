@@ -57,7 +57,7 @@ public final class LunarButtons {
         boolean pressed = Surface.pressed(hovered);
         float move = Surface.raised(x, y, width, face, size, primary ? Theme.accent() : null, over, pressed, true);
         // Lunar's low buttons on Minecraft's screens follow the GUI scale; everywhere else letters keep their least size.
-        boolean low = face < Type.LEAST * 1.1f;
+        boolean low = face < Type.of(Type.NOTE) * 1.5f;
         float type = size == Surface.Size.LARGE ? Type.of(Type.HEAD) : low ? Type.small(face * 0.62f) : Type.of(Type.NOTE);
         Surface.labelAt(label, x, y + move, width, face, type, low ? 8 : Type.LEAST, Surface.light(over, pressed), true);
     }

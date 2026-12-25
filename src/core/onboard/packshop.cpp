@@ -266,7 +266,7 @@ void PackShop::askPicture(const PackOffer& offer) {
         pictures.remove(project);
         const QByteArray image = reply->error() == QNetworkReply::NoError ? reply->readAll() : QByteArray();
         if (image.isEmpty() || image.size() > 4 * 1024 * 1024)
-            return;
+            return void(emit pictureCame(project, {}));
         keep(kept, image);
         emit pictureCame(project, image);
     });

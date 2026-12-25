@@ -162,7 +162,8 @@ def main():
         for folder in ("branding", "agents (DON'T TOUCH)", "libs (DON'T TOUCH)"):
             tree(base / folder, out / folder)
         # The base may be older than the pictures of the menus: what the build collected (CMakeLists.txt, res/menu) goes on top.
-        tree(options.programs / "branding", out / "branding")
+        # Not its scenes: a film of the base ends on the base's picture of the menu, and with another one the picture would change there.
+        tree(options.programs / "branding", out / "branding", lambda path: path.parent.name != "scenes" or not (base / "branding/scenes" / path.name).exists())
         copy(HERE.parent / "res/branding/accents/blue.png", out / "branding/atw.png")
         copy(base / "minecraft.ico", out / "minecraft.ico")
         settings(base, out)

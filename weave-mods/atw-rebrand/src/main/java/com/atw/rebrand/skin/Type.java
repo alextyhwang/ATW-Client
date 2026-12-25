@@ -133,23 +133,32 @@ final class Type {
     }
 
     /** x, y is the top left of the capitals; they are three quarters of the size tall. */
-    static void draw(String text, float size, float x, float y, int argb) {
+    /** For tests: which words were in bold. */
+    static java.util.Set<String> bolds;
+
+    static void draw(String text, float size, float x, float y, int argb) { draw(text, size, x, y, argb, false); }
+
+    /** bold is for the name of a thing in a list or on a card. It is no longer than the same words without it. */
+    static void draw(String text, float size, float x, float y, int argb, boolean bold) {
         if (Paint.marks != null) {
             // Every letter ends with a gap of an eighth of its size.
+            if (bold && bolds != null) bolds.add(text);
             Paint.mark("text", text, Math.round(x), Math.round(y), width(text, size) - size / GRID, capitals(size));
             if (Paint.dry()) return;
         }
-        Label label = label(text, size);
+        Label label = label(text, size, bold);
         Paint.texture(label.texture.getGlTextureId(), Math.round(x) - PAD, Math.round(y) - above(size), label.width, label.height, 0, 0, 1, 1, argb);
     }
 
-    static void draw(String text, float size, float x, float y, int argb, float drop, int shadow) {
-        if (drop > 0) draw(text, size, x, y + Math.max(1, Math.round(drop)), shadow);
-        draw(text, size, x, y, argb);
+    static void draw(String text, float size, float x, float y, int argb, float drop, int shadow) { draw(text, size, x, y, argb, drop, shadow, false); }
+
+    static void draw(String text, float size, float x, float y, int argb, float drop, int shadow, boolean bold) {
+        if (drop > 0) draw(text, size, x, y + Math.max(1, Math.round(drop)), shadow, bold);
+        draw(text, size, x, y, argb, bold);
     }
 
-    private static Label label(String text, float size) {
-        String key = size + ":" + text;
+    private static Label label(String text, float size, boolean bold) {
+        String key = (bold ? "b" : "") + size + ":" + text;
         Label existing = LABELS.get(key);
         if (existing != null) return existing;
         if (LABELS.size() >= LIMIT) {
@@ -157,7 +166,7 @@ final class Type {
             oldest.next().texture.deleteGlTexture();
             oldest.remove();
         }
-        BufferedImage image = raster(text, size);
+        BufferedImage image = raster(text, size, bold);
         Label created = new Label(new DynamicTexture(image), image.getWidth(), image.getHeight());
         LABELS.put(key, created);
         return created;
@@ -166,8 +175,14 @@ final class Type {
     /** What a picture has above the capitals: four cells, for the ring of an Å. */
     private static int above(float size) { return PAD + 4 * (int) Math.ceil(size / GRID); }
 
-    static BufferedImage raster(String text, float size) {
-        BufferedImage image = new BufferedImage((int) Math.ceil(width(text, size)) + 2 * PAD, (int) Math.ceil(capitals(size) + size * 0.3f) + above(size) + PAD, BufferedImage.TYPE_INT_ARGB);
+    static BufferedImage raster(String text, float size) { return raster(text, size, false); }
+
+    /** How many real pixels wider bold makes every stroke: half a cell, rounded down. So the gaps between letters stay open and nothing gets longer. */
+    static int stronger(float size) { return Math.max(1, (int) (size / GRID / 2)); }
+
+    static BufferedImage raster(String text, float size, boolean bold) {
+        int more = bold ? stronger(size) : 0;
+        BufferedImage image = new BufferedImage((int) Math.ceil(width(text, size)) + 2 * PAD + more, (int) Math.ceil(capitals(size) + size * 0.3f) + above(size) + PAD, BufferedImage.TYPE_INT_ARGB);
         Graphics2D out = image.createGraphics();
         out.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         out.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
@@ -175,7 +190,8 @@ final class Type {
         out.setColor(Color.WHITE);
         int left = PAD, line = above(size) + Math.round(capitals(size));
         if (!onGrid(size)) out.drawString(text, left, line);
-        else for (int i = 0; i < text.length(); i++) out.fill(letter(text.charAt(i), size, left + Math.round(before(text, i) * size / STEPS), line));
+        else for (int step = 0; step <= more; step++)
+            for (int i = 0; i < text.length(); i++) out.fill(letter(text.charAt(i), size, left + step + Math.round(before(text, i) * size / STEPS), line));
         out.dispose();
         // Fully transparent pixels stay white so filtering never darkens an edge.
         for (int y = 0; y < image.getHeight(); y++) for (int x = 0; x < image.getWidth(); x++)

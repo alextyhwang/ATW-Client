@@ -9,14 +9,19 @@
 #include <QImage>
 #include <QScrollArea>
 
+#include "gui/style/motion.h"
 #include "gui/widgets/smoothscroll.h"
 #include <QVector>
 #include <QWidget>
+
+#include <memory>
+#include <vector>
 
 class QVariantAnimation;
 
 struct LookTile {
     enum class Sign { None, Plus, Cross };
+    enum class Soon { Nothing, Picture, All };      // what is still on its way, and has its shape here
 
     QString name;
     QImage picture;
@@ -25,6 +30,14 @@ struct LookTile {
     bool enabled = true;
     bool removable = false;     // has a small button to take it out of the list, and answers to Delete
     Sign sign = Sign::None;     // instead of a picture
+    Soon soon = Soon::Nothing;
+
+    static LookTile shape() {
+        LookTile tile;
+        tile.enabled = false;
+        tile.soon = Soon::All;
+        return tile;
+    }
 };
 
 class LookTiles : public QWidget {
@@ -41,6 +54,9 @@ public:
     // Gives the tiles the height that makes their rows fill the list.
     void fit(int viewHeight);
     int rowStep() const { return tall + shape.gap; }
+    // As many as the list shows at once.
+    int fits() const { return shape.columns * shape.rows; }
+    int waiting() const;        // tiles with a shape
 
     QSize sizeHint() const override;
 
@@ -66,9 +82,19 @@ private:
     void drop(int index);
     // The size at which a name fits, a little smaller for long ones.
     QString label(int index, int room) const;
+    // Where the picture is, and its shape there or that of the whole tile.
+    QRectF pictureRect(const QRect& tile) const;
+    void paintShape(QPainter& painter, int index, LookTile::Soon what);
+
+    // A shape and what takes its place: the new one comes in over the one before.
+    struct Turn {
+        std::unique_ptr<Motion> there;
+        LookTile::Soon before = LookTile::Soon::Nothing;
+    };
 
     Shape shape;
     QVector<LookTile> tiles;
+    std::vector<Turn> turns;    // one for each tile
     int tall = 100;
     int hot = -1, current = 0;
     bool onRemove = false, keyboard = false;

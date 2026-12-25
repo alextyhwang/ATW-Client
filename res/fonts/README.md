@@ -1,1 +1,1 @@
-`ATW-Pixel.ttf` and `ATW-Pixel-Bold.ttf` were drawn for ATW Client and have its [license](../../LICENSE), the GNU General Public License, version 3. They are written by [`scripts/fonts/generate.py`](../../scripts/fonts/README.md); do not edit them.
+`ATW-Pixel.ttf` and its bold were drawn for ATW Client and have its [license](../../LICENSE), the GNU General Public License, version 3. They are written by [`scripts/fonts/generate.py`](../../scripts/fonts/README.md); do not edit them.

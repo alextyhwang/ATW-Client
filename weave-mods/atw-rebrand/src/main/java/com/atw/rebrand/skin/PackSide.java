@@ -89,7 +89,7 @@ final class PackSide {
 
     /** The name in one line or two, broken between words. */
     private static List<List<Span>> lines(Row row, float room) {
-        List<Span> whole = row.name.isEmpty() ? List.of(new Span(row.text, -1, false)) : row.name;
+        List<Span> whole = row.name.isEmpty() ? List.of(new Span(row.text, -1)) : row.name;
         float width = 0;
         for (Span span : whole) width += Page.wide(span.text(), Type.ROW);
         if (width <= room) return List.of(whole);
@@ -102,7 +102,7 @@ final class PackSide {
                 boolean fits = second.isEmpty() && (x + wide <= room || first.isEmpty());
                 x += wide;
                 List<Span> line = fits ? first : second;
-                line.add(new Span(!fits && second.isEmpty() ? word.stripLeading() : word, span.color(), span.bold()));
+                line.add(new Span(!fits && second.isEmpty() ? word.stripLeading() : word, span.color()));
             }
         }
         return second.isEmpty() ? List.of(first) : List.of(first, second);

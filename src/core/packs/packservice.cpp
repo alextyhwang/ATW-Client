@@ -2,6 +2,7 @@
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
+#include <QElapsedTimer>
 #include <QDir>
 #include <QFile>
 #include <QJsonArray>
@@ -62,12 +63,13 @@ private:
         problem.clear();
         next.clear();
         tell();
+        since.start();
         scanner.start(dir, FS::combinePaths(FS::getPackageRoot(), QStringLiteral("data/cache/packs.bin")), PackBook::kIconPixels, this,
                       [this](const QVector<FoundPack>& packs) {
                           PackCatalog& target = book.scanned ? next : book.catalog;
                           for (const FoundPack& pack : packs)
                               target.add(pack);
-                          if (!book.scanned)
+                          if (!book.scanned && since.elapsed() >= PackBook::kTogetherMs)
                               tell();
                           lookAgain();
                       },
@@ -155,7 +157,7 @@ private:
         QJsonArray rows;
         for (const PackRow& row : book.rows(search))
             rows << json(row);
-        send({{"is", "rows"}, {"rows", rows}, {"busy", adding}, {"hint", book.searchHint()},
+        send({{"is", "rows"}, {"rows", rows}, {"busy", adding}, {"looking", !book.scanned}, {"hint", book.searchHint()},
               {"packs", QJsonArray::fromStringList(book.choice.packs)},
               {"incompatible", QJsonArray::fromStringList(book.choice.incompatible)},
               {"status", adding ? QStringLiteral("Adding the pack...")
@@ -168,7 +170,7 @@ private:
             return {{"kind", row.kind == PackRow::Kind::Header ? "header" : "hint"}, {"text", row.text}};
         QJsonArray name;
         for (const PackSpan& span : PackText::spans(row.text))
-            name << QJsonObject{{"text", span.text}, {"color", span.color}, {"bold", span.bold}};
+            name << QJsonObject{{"text", span.text}, {"color", span.color}};
         QJsonObject result{{"kind", "pack"}, {"name", name}, {"version", row.version}, {"what", row.what}, {"note", row.note},
                            {"description", row.description.left(200)}, {"warn", row.warn},
                            {"usable", row.usable}, {"active", row.active}, {"first", row.first}, {"last", row.last},
@@ -196,6 +198,7 @@ private:
     QString search, problem;
     QString waiting;            // the pack to look at as soon as the scan finds it
     bool adding = false;
+    QElapsedTimer since;        // the packs are looked for
 };
 }
 

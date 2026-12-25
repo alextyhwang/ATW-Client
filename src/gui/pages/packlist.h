@@ -10,6 +10,7 @@
 #include <QListView>
 
 #include "core/packs/packbook.h"
+#include "gui/style/motion.h"
 
 class PackListModel : public QAbstractListModel {
     Q_OBJECT
@@ -38,6 +39,11 @@ public:
     void setRows(QVector<PackRow> rows);
     // Buttons are gray and do nothing while the game runs or a pack is being added.
     void setLocked(bool locked);
+    // While packs are looked for: rows in use whose file was not found yet have no picture and no second line. With shapes these get
+    // theirs, and below the last row there are up to so many more; at most as many as fit.
+    void setLooking(bool looking, bool shapes = false, int more = 0);
+    // Shapes of whole rows there are now.
+    int waiting() const;
 
 signals:
     void useRequested(const PackRow& row);
@@ -46,6 +52,7 @@ signals:
 
 protected:
     bool viewportEvent(QEvent* event) override;
+    void paintEvent(QPaintEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
     void mouseDoubleClickEvent(QMouseEvent* event) override;
@@ -62,10 +69,18 @@ private:
     Spot spotAt(const QPoint& position) const;
     void setHot(const Spot& spot);
     void trigger(int row, PackRow::Button button);
+    bool pending(const PackRow& row) const { return looking && row.kind == PackRow::Kind::Pack && row.active && row.version.isEmpty(); }
+    void measureShapes();
 
     PackListModel* packs;
     Spot hot, pressed;
     bool locked = false;
+    bool looking = false, shaped = false;
+    int more = 0;
+    // The last ones stay a moment longer and go away over what took their place.
+    QVector<QRect> grounds;
+    QVector<QPair<QRect, QRgb>> pieces;
+    Motion there;
 };
 
 #endif // ATW_PACKLIST_H

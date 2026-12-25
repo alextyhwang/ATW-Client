@@ -64,13 +64,18 @@ final class Paint {
     /** Switches to real pixels. Returns the game's interface scale. */
     static float open() {
         measure();
+        if (dry()) return 1;
         float unit = (float) Canvas.scale();
         Minecraft.canvas.push();
         Minecraft.canvas.scale(1 / unit, 1 / unit);
         return unit;
     }
 
-    static void close() { Minecraft.canvas.pop(); }
+    /** Between open and close a painter may take another size, as buttons on Minecraft's screens do. It ends here, or the next page would be laid out with it. */
+    static void close() {
+        measure();
+        if (!dry()) Minecraft.canvas.pop();
+    }
 
     static void begin() { BATCH.clear(); }
 

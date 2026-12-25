@@ -189,6 +189,8 @@ public:
         layer.contentsScale = scale;
         layer.drawableSize = CGSizeMake(place.width(), place.height());
         layer.pixelFormat = MTLPixelFormatBGRA8Unorm;
+        // The same colors as its window (LaunchShow::appear). macOS 27 gives a new layer sRGB whatever the window has, and all colors would change where the film ends.
+        layer.colorspace = over.window.colorSpace.CGColorSpace;
         layer.maximumDrawableCount = 2;
         layer.opaque = NO;          // until there is a picture; the launcher's own is below
         [over addSubview:view];

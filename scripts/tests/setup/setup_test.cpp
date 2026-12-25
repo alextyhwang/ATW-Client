@@ -1,5 +1,5 @@
 // The launcher's own window without a screen, clicked through: what the setup offers, and the launcher that hides for the game.
-//   setup_test packs|played|line|fast|hide|crash|open|settings|mods|tiles|looks|fetch [OUT]
+//   setup_test packs|played|line|fast|hide|crash|open|settings|mods|tiles|crown|looks|fetch|skeleton [OUT]
 // hide, crash and open work on a real screen too, with QT_QPA_PLATFORM=windows, xcb, wayland or cocoa: then the made-up game's window takes the keyboard.
 #include <QAbstractButton>
 #include <QBuffer>
@@ -8,6 +8,7 @@
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QPushButton>
 #include <QTabBar>
 #include <QEventLoop>
 #include <QLabel>
@@ -15,7 +16,6 @@
 #include <QTextStream>
 #include <QTimer>
 
-#include <array>
 #include <functional>
 #include <utility>
 
@@ -23,16 +23,20 @@
 #include "gui/mainwindow.h"
 #include "gui/mods/modabout.h"
 #include "gui/pages/packlist.h"
+#include "gui/pages/skinpage.h"
 #include "gui/style/atwtheme.h"
 #include "gui/widgets/fetchbutton.h"
 #include "gui/widgets/launchbutton.h"
+#include "core/look/facestore.h"
 #include "core/look/lookclient.h"
 #include "gui/widgets/crown.h"
 #include "gui/widgets/looktiles.h"
 #include "gui/widgets/playerview.h"
 #include "gui/widgets/segmentswitch.h"
 #include "gui/widgets/setupcards.h"
+#include "gui/widgets/skeleton.h"
 #include "package.h"
+#include "person.h"
 #include "shop.h"
 #include "store.h"
 
@@ -756,37 +760,7 @@ static void crown(const QString& out, const QString& file) {
 
     if (out.isEmpty() || !skin.load(file))
         return;
-    LookModel model;
-    // The player's boxes: place, size, and where their pictures are in a skin.
-    const auto box = [](QVector<LookSide>& to, float x, float y, float z, float w, float h, float d, float u, float v, float more) {
-        const float l = x - more, t = y - more, b = z - more, r = x + w + more, o = y + h + more, f = z + d + more;
-        const auto side = [&](std::array<std::array<float, 3>, 4> c, float a0, float b0, float a1, float b1, float nx, float ny, float nz) {
-            LookSide each;
-            const float us[] = {a0, a1, a1, a0}, vs[] = {b0, b0, b1, b1};
-            const float normal[] = {nx, ny, nz};
-            std::copy(normal, normal + 3, each.normal);
-            for (int i = 0; i < 4; ++i) {
-                std::copy(c[i].begin(), c[i].end(), each.corner[i]);
-                each.corner[i][3] = us[i];
-                each.corner[i][4] = vs[i];
-            }
-            to << each;
-        };
-        side({{{l, t, f}, {r, t, f}, {r, o, f}, {l, o, f}}}, u + d, v + d, u + d + w, v + d + h, 0, 0, 1);
-        side({{{r, t, f}, {r, t, b}, {r, o, b}, {r, o, f}}}, u + d + w, v + d, u + 2 * d + w, v + d + h, 1, 0, 0);
-        side({{{l, t, b}, {l, t, f}, {l, o, f}, {l, o, b}}}, u, v + d, u + d, v + d + h, -1, 0, 0);
-        side({{{l, t, b}, {r, t, b}, {r, t, f}, {l, t, f}}}, u + d, v, u + d + w, v + d, 0, -1, 0);
-    };
-    for (auto* sides : {&model.classic, &model.classicOuter}) {
-        const bool outer = sides == &model.classicOuter;
-        const float more = outer ? 0.25f : 0;
-        box(*sides, -4, 0, -4, 8, 8, 8, outer ? 32 : 0, 0, outer ? 0.5f : 0);
-        box(*sides, -4, 8, -2, 8, 12, 4, 16, outer ? 32 : 16, more);
-        box(*sides, -8, 8, -2, 4, 12, 4, 40, outer ? 32 : 16, more);
-        box(*sides, 4, 8, -2, 4, 12, 4, outer ? 48 : 32, 48, more);
-        box(*sides, -4, 20, -2, 4, 12, 4, 0, outer ? 32 : 16, more);
-        box(*sides, 0, 20, -2, 4, 12, 4, outer ? 0 : 16, 48, more);
-    }
+    const LookModel model = Person::model();
     QWidget page;
     page.setStyleSheet("background: #1B1B1E");
     page.resize(230, 330);
@@ -807,6 +781,153 @@ static void crown(const QString& out, const QString& file) {
     }
     painter.end();
     sheet.save(out + "/crown.png");
+}
+
+// Everything on the Skin and Packs tabs that comes later than its page. OUT gets rows of pictures: the page after so many milliseconds.
+static void skeleton(const QString& out) {
+    ready();
+    qputenv("ATW_LOOK_TEST", "made up");
+#ifdef Q_OS_WIN
+    const QString java = QStringLiteral("runtime/java/bin/javaw.exe");
+#else
+    const QString java = QStringLiteral("runtime/java/bin/java");
+#endif
+    QDir().mkpath(QFileInfo(Package::path(java)).path());
+    const QString stand = QFileInfo(FS::program("setup_look")).fileName();
+    CHECK(QFile::copy(Package::path("../" + stand), Package::path(java)));
+    Package::put("data/home/AppData/Roaming/.minecraft/libraries/com/google/code/gson/gson/2.2.4/gson-2.2.4.jar", "x");
+    Package::put(QDir(FS::getPackageRoot()).relativeFilePath(FS::getWeaveModsDirectory()) + "/atw-rebrand.jar", Package::jar("weave.mod.json", "{\"modId\": \"atw-rebrand\", \"name\": \"ATW\"}"));
+    Package::put("config/settings.json", "{\"version\": \"1.8.9\"}");
+    Package::put("look.txt", "300 1300 250 7 6");
+
+    MainWindow window;
+    window.show();
+    window.resize(608, 785);
+    QTabBar* tabs = window.findChild<QTabBar*>("mainTabBar");
+    const auto show = [&](const QString& name) {
+        for (int i = 0; i < tabs->count(); ++i)
+            if (tabs->tabText(i) == name)
+                tabs->setCurrentIndex(i);
+    };
+    // The body of the window at these times after what() was done.
+    const auto film = [&](const QString& name, const std::function<void()>& what, const QVector<int>& times) {
+        const QRect body(18, 18 + 278, 572, 449);
+        QImage row(body.width() * int(times.size()), body.height(), QImage::Format_RGB32);
+        QPainter painter(&row);
+        what();
+        QElapsedTimer clock;
+        clock.start();
+        for (int i = 0; i < times.size(); ++i) {
+            rest(qMax<int>(1, times[i] - int(clock.elapsed())));
+            painter.drawPixmap(i * body.width(), 0, window.grab(body));
+        }
+        painter.end();
+        if (!out.isEmpty())
+            row.save(out + "/skeleton-" + name + ".png");
+    };
+    const auto tiles = [&](const char* name) {
+        for (LookTiles* each : window.findChildren<LookTiles*>())
+            if (each->accessibleName() == QLatin1String(name) && each->isVisible())
+                return each;
+        return static_cast<LookTiles*>(nullptr);
+    };
+    const auto waiting = [&](const char* name) { return tiles(name) ? tiles(name)->waiting() : -1; };
+    const auto message = [&]() {
+        const QFrame* frame = window.findChild<QFrame*>("lookMessage");
+        return frame && frame->isVisible() ? frame->findChild<QLabel*>("setupStatus")->text() : QString();
+    };
+    const auto capes = [&](int index) {
+        for (SegmentSwitch* each : window.findChildren<SegmentSwitch*>())
+            if (each->isVisible() && each->accessibleName() == QLatin1String("Skins or capes")) {
+                each->setCurrent(index);
+                emit each->picked(index);
+            }
+    };
+    // Leaves the tab long enough for the engine to end, without waiting for that.
+    const auto again = [&](const QByteArray& times) {
+        show("Game");
+        Package::put("look.txt", times);
+        for (SkinPage* page : window.findChildren<SkinPage*>())
+            page->rest();
+        rest(200);
+    };
+    rest(600);
+    CHECK(!Skeleton::moving());
+
+    film("skins", [&]() { show("Skin"); }, {60, 330, 900, 1500, 2100, 3400});
+    CHECK(waiting("Skins") == 0 && message().isEmpty());
+    rest(900);
+    CHECK(!Skeleton::moving());
+
+    // As many capes as the last time; each picture comes into its own place.
+    again("300 1300 250 7 6");
+    film("capes", [&]() { show("Skin"); capes(1); }, {60, 330, 900, 1500, 2000, 2500, 3600});
+    CHECK(waiting("Capes") == 0);
+    again("300 1300 250 7 6");
+    show("Skin");
+    CHECK(until([&]() { return waiting("Capes") == 7; }) && message().isEmpty());
+    CHECK(until([&]() { return waiting("Capes") > 0 && waiting("Capes") < 6; }));
+    CHECK(until([&]() { return waiting("Capes") == 0; }));
+
+    // What is there at once has no shape, and one that has just come stays a moment.
+    again("0 0 0 7 6");
+    show("Skin");
+    bool seen = false;
+    QElapsedTimer since;
+    CHECK(until([&]() {
+        const bool now = waiting("Capes") > 0;
+        if (now && !seen)
+            since.start();
+        if (seen && !now)
+            CHECK(since.elapsed() >= Skeleton::kLeastMs - 40);
+        const bool over = seen && !now;
+        seen = now;
+        return over || (!now && tiles("Capes") && tiles("Capes")->height() > 100);
+    }));
+
+    // No answer: the page's own words, and with "Try again" it all comes.
+    again("100 700 50 7 6 fail");
+    film("fails", [&]() { show("Skin"); }, {330, 700, 1700});
+    CHECK(waiting("Capes") <= 0 && message().startsWith("Minecraft's servers"));
+    rest(900);
+    CHECK(!Skeleton::moving());
+    for (QPushButton* button : window.findChildren<QPushButton*>())
+        if (button->isVisible() && button->text() == QLatin1String("Try again"))
+            button->click();
+    CHECK(until([&]() { return waiting("Capes") > 0; }) && message().isEmpty());
+    CHECK(until([&]() { return waiting("Capes") == 0; }));
+
+    // Packs, found late. The one in use has its name at once.
+    const QString packs = QDir::fromNativeSeparators(FS::getMinecraftDirectory()).mid(Package::path(QString()).size()) + QStringLiteral("/resourcepacks/");
+    QImage icon(64, 64, QImage::Format_RGB32);
+    for (int i = 0; i < 9; ++i) {
+        const QString name = packs + QStringLiteral("Pack %1").arg(i + 1);
+        icon.fill(QColor::fromHsv(i * 40, 140, 170));
+        QByteArray bytes;
+        QBuffer buffer(&bytes);
+        icon.save(&buffer, "png");
+        Package::put(name + "/pack.png", bytes);
+        Package::put(name + "/pack.mcmeta", "{\"pack\":{\"pack_format\":1,\"description\":\"Words of its own\"}}");
+        Package::put(name + "/assets/minecraft/textures/blocks/dirt.png", bytes);
+    }
+    Package::put(packs + "../options.txt", "resourcePacks:[\"Pack 3\"]\nincompatibleResourcePacks:[]\n");
+    qputenv("ATW_SLOW_PACKS", "1100");
+    PackList* list = window.findChild<PackList*>();
+    int most = 0;
+    const QMetaObject::Connection watch = QObject::connect(list->model(), &QAbstractItemModel::modelReset, [&]() { QTimer::singleShot(0, list, [&]() { most = qMax(most, list->waiting()); }); });
+    film("packs", [&]() { show("Packs"); }, {60, 330, 1000, 1250, 1500});
+    QObject::disconnect(watch);
+    CHECK(most > 3 && list->waiting() == 0 && list->model()->rowCount() == 11);
+    qunsetenv("ATW_SLOW_PACKS");
+    rest(900);
+    CHECK(!Skeleton::moving());
+
+    // A head nobody can tell us about is not waited for forever.
+    qputenv("ATW_FACES_TEST", qgetenv("ATW_PACKS_TEST"));
+    FaceStore faces;
+    const QString who(32, QLatin1Char('a'));
+    CHECK(faces.face(who).isNull() && faces.asking(who));
+    CHECK(until([&]() { return !faces.asking(who); }) && faces.face(who).isNull());
 }
 
 int main(int argc, char* argv[]) {
@@ -840,6 +961,8 @@ int main(int argc, char* argv[]) {
         looks(QString::fromLocal8Bit(argc > 2 ? argv[2] : ""));
     else if (part == QLatin1String("fetch"))
         fetch(QString::fromLocal8Bit(argc > 2 ? argv[2] : ""));
+    else if (part == QLatin1String("skeleton"))
+        skeleton(QString::fromLocal8Bit(argc > 2 ? argv[2] : ""));
     else if (part == QLatin1String("settings"))
         settings();
     else if (part == QLatin1String("tiles"))

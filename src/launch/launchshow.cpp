@@ -17,6 +17,7 @@
 #include <QPainterPath>
 #include <QScreen>
 #include <QTimer>
+#include <QVersionNumber>
 
 #include <algorithm>
 #include <cmath>
@@ -686,6 +687,9 @@ void LaunchShow::appear() {
 #ifdef Q_OS_MACOS
     // Before it is shown: macOS lets a window grow into its place otherwise. And after, because Qt may set a level of its own.
     MacDesktop::coverEverything(this);
+    // As the game's window has them, or all colors change where the menu takes over: since 26.2 Minecraft asks for sRGB, before that it takes the screen's.
+    if (QVersionNumber::fromString(gameVersion) >= QVersionNumber(26, 2))
+        MacDesktop::standardColors(this);
 #endif
     layered ? showFullScreen() : show();
 #ifdef Q_OS_MACOS

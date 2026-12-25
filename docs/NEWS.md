@@ -4,6 +4,12 @@ The launcher shows the lines of a build once, right after it updated itself to i
 [whole scene](MOTION.md#update-scene). `scripts/versions/small.py` puts the lines on the server and makes no package without them. One to three lines for each system, at most 40 letters each, for people who only play: what they get, not how it was done. A line that begins with
 `[windows]` or `[mac linux]` is only for these.
 
+## v7
+
+- Smooth from loading into the menu
+- [mac] 26.4.1 opens much faster
+- Skins and capes load nicely
+
 ## v6
 
 - See who else plays on ATW

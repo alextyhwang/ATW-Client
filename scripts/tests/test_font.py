@@ -34,6 +34,16 @@ class FontTest(unittest.TestCase):
             (a, _, _), (b, _, _) = letters.draw(one), letters.draw(two)
             self.assertTrue(a.shape != b.shape or (a != b).sum() > 2, one + two)
 
+    def test_bold_is_stronger_and_no_longer(self):
+        from fontTools.ttLib import TTFont
+        plain, *bolds = (TTFont(ROOT / "res/fonts" / name) for name in ("ATW-Pixel.ttf", "ATW-Pixel-Bold.ttf", "ATW-Pixel-Bold-3.ttf", "ATW-Pixel-Bold-5.ttf"))
+        for bold, parts in zip(bolds, (2, 3, 5)):
+            self.assertEqual({k: v[0] for k, v in plain["hmtx"].metrics.items()}, {k: v[0] for k, v in bold["hmtx"].metrics.items()}, "every letter is as long as without")
+            cell = bold["head"].unitsPerEm // letters.LINE
+            for name in "lIHn":
+                a, b = (font["glyf"][f"uni{ord(name):04X}"] for font in (plain, bold))
+                self.assertEqual(cell * (parts // 2) // parts, b.xMax - a.xMax, name)
+
     def test_heights_and_widths(self):
         self.assertEqual(1, len({letters.draw(d)[2] for d in "0123456789"}))
         for name in map(chr, range(33, 127)):

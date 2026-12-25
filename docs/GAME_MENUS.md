@@ -40,6 +40,8 @@ which of Lunar's screens may open: [BRANDING.md](BRANDING.md#lunars-look-never-s
 - Less room takes away: two cards in a row, tabs without the mark beside them, no picture above a
   mod's words, no hint in the Esc menu, no choice between all and enabled mods. Never make letters smaller.
 - While somebody drags the window's edge, the next larger size waits for 24 more pixels, so it cannot flicker between two.
+- **`Paint.s` is asked for in `Paint.open`, never kept.** Buttons on Minecraft's own screens borrow it for their GUI scale; `Paint.close` gives it back. What is laid out before anything is
+  drawn, such as Lunar's main menu, calls `Paint.measure` first (`MainMenu.arrange`), or it takes the size of the screen before. `RoomTest` goes there and back.
 - World pictures, the minimap and Lunar's HUD have their own scale, and Minecraft's GUI scale stays the player's.
 
 ### Letters
@@ -54,7 +56,7 @@ pack's font at the GUI scale (`GameText`); their edge and glow follow the GUI sc
 
 **Large buttons have larger words** (`Type.BUTTON`): the main menu, the Esc menu and the question before quitting. A row's letters look thin on a face that wide. Theirs are a third larger, to the
 nearest whole real pixel for a cell, with a shadow of one cell. They, the name on the main menu (`Wordmark.menu`) and the mods' icons are the only things not on whole GUI pixels; they are put in the middle by real ones. The face is `MainMenu.HIGH` and
-its edge `MainMenu.EDGE`. The bold of the font is not used there: beside the other words it looks like a second font.
+its edge `MainMenu.EDGE`. They are normal, not bold: only [names](UI_DESIGN.md#design-rules) are.
 
 ### Rows
 
