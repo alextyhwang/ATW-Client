@@ -10,7 +10,7 @@ public final class CrowdHook extends Hook implements Opcodes {
     private static final String R = "net/minecraft/client/renderer/", E = R + "entity/", CROWD = "com/atw/optimalzone/crowd/", NAMES = CROWD + "Names", BODIES = CROWD + "Bodies", M = "net/minecraft/client/model/", ENTITY = "Lnet/minecraft/entity/Entity;";
 
     public CrowdHook() { super(R + "RenderGlobal", E + "Render", E + "RendererLivingEntity", R + "Tessellator", "net/minecraft/client/gui/FontRenderer",
-            E + "RenderManager", R + "GlStateManager", M + "ModelBiped", M + "ModelPlayer", M + "ModelArmorStand", M + "ModelSkeletonHead", M + "ModelHumanoidHead"); }
+            E + "RenderManager", R + "GlStateManager", R + "texture/TextureUtil", M + "ModelBiped", M + "ModelPlayer", M + "ModelArmorStand", M + "ModelSkeletonHead", M + "ModelHumanoidHead"); }
 
     @Override public void transform(ClassNode node, AssemblerConfig config) {
         if (!RenderOptions.CROWD) return;
@@ -50,6 +50,16 @@ public final class CrowdHook extends Hook implements Opcodes {
             case "GlStateManager": if (!m.name.equals("deleteTexture") || !m.desc.equals("(I)V")) return false;
                 m.instructions.insert(new MethodInsnNode(INVOKESTATIC, CROWD + "Game", "gone", "(I)V", false));
                 m.instructions.insert(new VarInsnNode(ILOAD, 0));
+                return true;
+            case "TextureUtil":
+                boolean image = m.name.equals("uploadTextureImageAllocate") && m.desc.equals("(ILjava/awt/image/BufferedImage;ZZ)I");
+                if (!image && !(m.name.equals("uploadTexture") && m.desc.equals("(I[III)V"))) return false;
+                InsnList sent = new InsnList();
+                sent.add(new VarInsnNode(ILOAD, 0));
+                sent.add(new VarInsnNode(ALOAD, 1));
+                if (!image) { sent.add(new VarInsnNode(ILOAD, 2)); sent.add(new VarInsnNode(ILOAD, 3)); }
+                sent.add(new MethodInsnNode(INVOKESTATIC, CROWD + "Covers", "sent", image ? "(ILjava/awt/image/BufferedImage;)V" : "(I[III)V", false));
+                m.instructions.insert(sent);
                 return true;
             case "ModelBiped": case "ModelPlayer": case "ModelArmorStand": case "ModelSkeletonHead": case "ModelHumanoidHead": if (!m.name.equals("render") || !m.desc.equals("(" + ENTITY + "FFFFFF)V")) return false;
                 InsnList model = new InsnList();

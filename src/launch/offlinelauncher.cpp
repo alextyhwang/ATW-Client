@@ -554,6 +554,20 @@ QSize OfflineLauncher::gameWindowSize(const Config& config) {
     return fitGameWindow(config.windowWidth, config.windowHeight);
 }
 
+QStringList OfflineLauncher::manners(const QString& showFolder) {
+#ifdef Q_OS_MACOS
+    // Java refuses to start with an agent it cannot use, and an older library is none.
+    const QString path = FS::combinePaths(FS::getPackageRoot(), QStringLiteral("runtime/libatw-scroll.dylib"));
+    QFile library(path);
+    if (library.open(QIODevice::ReadOnly) && library.readAll().contains("Agent_OnLoad"))
+        // Under the loading window Java's own window code shall not make a program with an icon of it, which macOS then puts in front.
+        return QStringList{"-agentpath:" + path + '=' + showFolder} + (showFolder.isEmpty() ? QStringList() : QStringList{QStringLiteral("-Dapple.awt.UIElement=true")});
+#else
+    Q_UNUSED(showFolder);
+#endif
+    return {};
+}
+
 bool OfflineLauncher::isProcessRunning() const {
     if (process && process->state() != QProcess::NotRunning)
         return true;
@@ -917,6 +931,8 @@ bool OfflineLauncher::launch() {
         args << "-Datw.marks=" + marks;
     if (!showFolder.isEmpty())
         args << "-Datw.show=" + showFolder;
+    if (preparing.isEmpty())
+        args << manners(showFolder);
     if (reducedMotion)
         args << QStringLiteral("-Datw.calm=true");
 

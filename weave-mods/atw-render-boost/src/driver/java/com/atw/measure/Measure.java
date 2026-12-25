@@ -49,6 +49,9 @@ public final class Measure implements Runnable {
     private boolean pressed, fight;
     private double[] pin;
     private String picture;
+    private boolean kinds;
+    private double drift;
+    private long drifted;
     private boolean ready;
 
     static Path plan() { return plan; }
@@ -84,6 +87,7 @@ public final class Measure implements Runnable {
             player.hurtTime = fight && i % 5 == 1 ? 8 : 0;
             player.maxHurtTime = 10;
             player.setSneaking(fight && i % 7 == 3);
+            if (kinds) { player.hurtTime = i % 8 == 4 ? 8 : 0; player.setSneaking(i % 8 == 3); player.setInvisible(i % 8 == 2); }
         }
         Lobby.tick(game);
         Frames.tick();
@@ -126,6 +130,7 @@ public final class Measure implements Runnable {
                     game.theWorld.setBlockState(new BlockPos(pin[0] + x, pin[1] + y, pin[2] + 3), Blocks.stone.getDefaultState());
                 break;
             case "crowd": for (int i = 0; i < Integer.parseInt(w[1]); i++) player(game, i); say("crowd " + CROWD.size()); break;
+            case "kinds": kinds(); break;
             case "outline": outline(w[1].equals("on")); break;
             case "ground": ground(game, w[1]); break;
             case "update": Class.forName("com.atw.renderboost.MacFrames").getField("lean").setBoolean(null, w[1].equals("lean")); break;
@@ -176,6 +181,14 @@ public final class Measure implements Runnable {
             case "fps": game.gameSettings.limitFramerate = Integer.parseInt(w[1]); break;
             case "value": { Field field = Class.forName(w[1]).getDeclaredField(w[2]); field.setAccessible(true); say("VALUE " + w[2] + " " + field.get(null)); break; }
             case "shaders": shaders(rest); break;
+            case "passes": // passes NAME SECONDS [MILLISECONDS between two looks at the thread]: where the chip and the thread spend a frame
+                Sampler.start(w.length > 3 ? Long.parseLong(w[3]) : 0);
+                Frames.profile = Paths.get(plan + "." + w[1] + ".passes");
+                Frames.begin(w[1], Double.parseDouble(w[2]), false);
+                break;
+            case "slow": Slow.on = w[1].equals("on"); break;
+            case "bytes": GroundBytes.step(game, w); break;
+            case "drift": drift = Double.parseDouble(w[1]); break;
             case "copy": { // copy FROM|TO, in the game's folder: another level of a pack, or what OptiFine made of it
                 Path from = game.mcDataDir.toPath().resolve(rest.substring(0, rest.indexOf('|'))), to = game.mcDataDir.toPath().resolve(rest.substring(rest.indexOf('|') + 1));
                 if (Files.isDirectory(from)) Files.move(from, to); else Files.copy(from, to, StandardCopyOption.REPLACE_EXISTING);
@@ -361,6 +374,26 @@ public final class Measure implements Runnable {
         CROWD.add(player);
     }
 
+    /** Of eight people one each: enchanted, unseen in armor, sneaking, hit, in dyed leather, with a block, with a bow, plain. */
+    private void kinds() {
+        kinds = true;
+        Item[][] wears = {{Items.diamond_boots, Items.diamond_leggings, Items.diamond_chestplate, Items.diamond_helmet}, {Items.leather_boots, Items.leather_leggings, Items.leather_chestplate, Items.leather_helmet}};
+        for (int i = 0; i < CROWD.size(); i++) {
+            EntityOtherPlayerMP player = CROWD.get(i);
+            int kind = i % 8;
+            for (int slot = 0; slot < 5; slot++) player.setCurrentItemOrArmor(slot, null);
+            if (kind == 0 || kind == 1 || kind == 2 || kind == 5) for (int slot = 0; slot < 4; slot++) {
+                ItemStack worn = new ItemStack(wears[kind == 5 ? 1 : 0][slot]);
+                if (kind == 5) ((net.minecraft.item.ItemArmor) worn.getItem()).setColor(worn, i % 16 == 5 ? 0xFF5555 : 0x5555FF);
+                if (kind == 1) worn.addEnchantment(net.minecraft.enchantment.Enchantment.protection, 4);
+                player.setCurrentItemOrArmor(slot + 1, worn);
+            }
+            ItemStack held = kind == 6 ? new ItemStack(Blocks.tnt) : kind == 7 ? new ItemStack(Items.bow) : kind == 5 ? null : new ItemStack(Items.diamond_sword);
+            if (kind == 1) held.addEnchantment(net.minecraft.enchantment.Enchantment.sharpness, 5);
+            player.setCurrentItemOrArmor(0, held);
+        }
+    }
+
     private static void outline(boolean on) throws Exception {
         Field field = Class.forName("com.atw.optimalzone.OverlaySettings").getDeclaredField("mod");
         field.setAccessible(true);
@@ -407,6 +440,10 @@ public final class Measure implements Runnable {
         EntityPlayerSP me = Minecraft.getMinecraft().thePlayer;
         if (pin != null && me != null) {
             double turn = Frames.busy() ? 25 * Math.sin(System.nanoTime() / 1e9 * 0.9) : 0;
+            // Flight over new ground while it measures: so many blocks a second to the south.
+            long now = System.nanoTime();
+            if (drift != 0 && Frames.busy()) pin[2] += drift * Math.min(0.1, (now - drifted) / 1e9);
+            drifted = now;
             me.capabilities.isFlying = true;
             me.motionX = me.motionY = me.motionZ = 0;
             me.setPosition(pin[0], pin[1], pin[2]);

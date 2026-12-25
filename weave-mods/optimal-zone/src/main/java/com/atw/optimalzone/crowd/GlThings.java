@@ -38,17 +38,29 @@ final class GlThings {
 
     private GlThings() {}
 
-    static void draw() {
-        if (things.count() == 0) return;
+    /** OpenGL's buffer with the corners of all models. */
+    static int meshes() {
         ContextCapabilities now = GLContext.getCapabilities();
         if (context != now) {
             context = now;
-            plain = new Program(ThingShader.VERTEX);
-            shine = null;
+            plain = shine = null;
             meshes = GL15.glGenBuffers();
             stream = GL15.glGenBuffers();
             revision = -1;
         }
+        if (revision != things.revision()) {
+            revision = things.revision();
+            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, meshes);
+            GL15.glBufferData(GL15.GL_ARRAY_BUFFER, things.meshes(), GL15.GL_STATIC_DRAW);
+            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
+        }
+        return meshes;
+    }
+
+    static void draw() {
+        if (things.count() == 0) return;
+        meshes();
+        if (plain == null) plain = new Program(ThingShader.VERTEX);
         TextureManager textures = Minecraft.getMinecraft().getTextureManager();
         textures.bindTexture(TextureMap.locationBlocksTexture);
         ITextureObject blocks = textures.getTexture(TextureMap.locationBlocksTexture);
@@ -62,10 +74,6 @@ final class GlThings {
         try {
             plain.use();
             GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, meshes);
-            if (revision != things.revision()) {
-                revision = things.revision();
-                GL15.glBufferData(GL15.GL_ARRAY_BUFFER, things.meshes(), GL15.GL_STATIC_DRAW);
-            }
             for (int i = 0; i < ThingShader.ATTRIBUTES.length; i++) GL20.glEnableVertexAttribArray(i);
             GL20.glVertexAttribPointer(0, 3, GL11.GL_FLOAT, false, Things.CORNER, 0);
             GL20.glVertexAttribPointer(1, 4, GL11.GL_UNSIGNED_BYTE, true, Things.CORNER, 12);

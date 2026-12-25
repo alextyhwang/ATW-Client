@@ -57,13 +57,13 @@ class MacPackage(unittest.TestCase):
         host.assert_called_once_with(r / "ATW", r / "ATW/runtime/java")
 
     def test_metal_only_when_asked(self):
-        """Our OpenGL on Metal for 1.8.9 (src/mac/atwgl) with its list of pipelines, and without what its build leaves beside them."""
+        """Our OpenGL on Metal for 1.8.9 (src/mac/atwgl) with its list of pipelines, without what its build leaves beside them and without the texts made from the game's shaders."""
         made = self.root / "metal"
         for name in ("atwgl.jar", "libatwgl.dylib", "looks", "shaders/1.metal", "gl.o", "stubs.cpp"):
             put(made / name)
         self.make("--metal", str(made))
         there = {path.relative_to(self.root / "ATW/runtime/metal189").as_posix() for path in (self.root / "ATW/runtime/metal189").rglob("*") if path.is_file()}
-        self.assertEqual({"atwgl.jar", "libatwgl.dylib", "looks", "shaders/1.metal"}, there)
+        self.assertEqual({"atwgl.jar", "libatwgl.dylib", "looks"}, there)
 
     def test_what_goes_along_and_what_stays(self):
         self.make()

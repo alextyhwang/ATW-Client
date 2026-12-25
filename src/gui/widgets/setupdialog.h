@@ -27,6 +27,7 @@ public:
 
 protected:
     void showEvent(QShowEvent* event) override;
+    void hideEvent(QHideEvent* event) override;
     // Text under the content: hints, progress, and errors in a warmer color.
     void setStatus(const QString& text, bool error = false);
     void setHeading(const QString& title, const QString& body);

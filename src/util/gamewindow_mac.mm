@@ -5,6 +5,7 @@
 
 #include "gamewindow.h"
 #include "macdesktop.h"
+#include "mac/front.h"
 
 #include <QGuiApplication>
 #include <QTimer>
@@ -86,6 +87,8 @@ bool GameWindow::exists(quintptr window) {
     return about(window).window != 0;
 }
 
+bool GameWindow::shown(quintptr window) { return about(window).shown; }
+
 QRect GameWindow::area(quintptr window) {
     const Found found = about(window);
     if (!found.window)
@@ -152,19 +155,101 @@ void MacDesktop::standardColors(QWidget* widget) {
         ((__bridge NSView*)reinterpret_cast<void*>(widget->winId())).window.colorSpace = NSColorSpace.sRGBColorSpace;
 }
 
-void MacDesktop::coverEverything(QWidget* widget) {
-    if (!onScreen())
-        return;
-    NSWindow* window = ((__bridge NSView*)reinterpret_cast<void*>(widget->winId())).window;
-    window.level = NSScreenSaverWindowLevel;
-    window.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorFullScreenAuxiliary | NSWindowCollectionBehaviorStationary;
-    window.hasShadow = NO;
-    window.animationBehavior = NSWindowAnimationBehaviorNone;
+// The program that had the front before the one that has it now, whether it was one of ours, and when that changed. A program that ended does not say any more what it was.
+static NSRunningApplication* before;
+static NSRunningApplication* now;
+static bool beforeOurs, nowOurs, endedThen;
+static NSDate* changed;
+constexpr double kEnds = .4;        // seconds until macOS says of a program that it ended
+
+void MacDesktop::waitToBeAsked(bool beside) {
+    if (beside)
+        Front::allowed = []() { return false; };
+    Front::onlyWhenAllowed();
+    now = NSWorkspace.sharedWorkspace.frontmostApplication;
+    nowOurs = Front::ours();
+    [NSWorkspace.sharedWorkspace.notificationCenter addObserverForName:NSWorkspaceDidActivateApplicationNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification* note) {
+        before = now;
+        beforeOurs = nowOurs;
+        now = note.userInfo[NSWorkspaceApplicationKey];
+        nowOurs = [now.bundleIdentifier hasPrefix:@"local.atw."];
+        NSDate* const moment = changed = NSDate.date;
+        // Whether that program ended with the change, and not some time after the player had left it.
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, int64_t(kEnds * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            if (changed == moment)
+                endedThen = before.terminated;
+        });
+    }];
 }
 
-void MacDesktop::lift(QWidget* widget) {
+bool MacDesktop::inFront() {
+    @autoreleasepool {
+        if (Front::ours())
+            return true;
+        // The game ended, and macOS gave the front to whichever program was next. The player did not go there.
+        const double since = -changed.timeIntervalSinceNow;
+        return beforeOurs && since < 5 && (since < kEnds ? before.terminated : endedThen);
+    }
+}
+
+static NSWindow* windowOf(QWidget* widget) { return ((__bridge NSView*)reinterpret_cast<void*>(widget->winId())).window; }
+
+void MacDesktop::ordinary(QWidget* widget, bool fillsScreen) {
+    if (!onScreen())
+        return;
+    NSWindow* window = windowOf(widget);
+    window.level = NSNormalWindowLevel;
+    window.collectionBehavior = NSWindowCollectionBehaviorManaged | NSWindowCollectionBehaviorParticipatesInCycle | NSWindowCollectionBehaviorFullScreenAuxiliary;
+    window.hasShadow = NO;
+    window.animationBehavior = NSWindowAnimationBehaviorNone;
+    NSApp.presentationOptions = fillsScreen ? NSApplicationPresentationAutoHideDock | NSApplicationPresentationAutoHideMenuBar : NSApplicationPresentationDefault;
+}
+
+quintptr MacDesktop::number(QWidget* widget) { return onScreen() ? quintptr(windowOf(widget).windowNumber) : 0; }
+
+bool MacDesktop::above(quintptr window, quintptr that) {
+    const CFArrayRef over = CGWindowListCreate(kCGWindowListOptionOnScreenAboveWindow, CGWindowID(that));
+    if (!over)
+        return false;
+    const bool found = CFArrayContainsValue(over, CFRangeMake(0, CFArrayGetCount(over)), reinterpret_cast<const void*>(window));
+    CFRelease(over);
+    return found;
+}
+
+void MacDesktop::putOver(QWidget* widget, quintptr window) {
     if (onScreen())
-        [((__bridge NSView*)reinterpret_cast<void*>(widget->winId())).window orderFrontRegardless];
+        [windowOf(widget) orderWindow:NSWindowAbove relativeTo:NSInteger(window)];
+}
+
+void MacDesktop::putUnder(QWidget* widget, quintptr window) {
+    if (onScreen())
+        [windowOf(widget) orderWindow:NSWindowBelow relativeTo:NSInteger(window)];
+}
+
+void MacDesktop::putAway(QWidget* widget, bool away) {
+    if (onScreen())
+        away ? [windowOf(widget) orderOut:nil] : [windowOf(widget) orderFront:nil];
+}
+
+void MacDesktop::hold(QWidget* widget, bool on) {
+    if (onScreen())
+        windowOf(widget).level = on ? NSFloatingWindowLevel : NSNormalWindowLevel;
+}
+
+void MacDesktop::stayAwake(bool on) {
+    static id<NSObject> awake;
+    if (on == (awake != nil))
+        return;
+    if (!on)
+        [NSProcessInfo.processInfo endActivity:awake];
+    if (!on && onScreen())
+        NSApp.presentationOptions = NSApplicationPresentationDefault;
+    awake = on ? [NSProcessInfo.processInfo beginActivityWithOptions:NSActivityUserInitiated | NSActivityLatencyCritical reason:@"starting the game"] : nil;
+}
+
+void MacDesktop::callForPlayer() {
+    if (onScreen())
+        [NSApp requestUserAttention:NSInformationalRequest];
 }
 
 void MacDesktop::showInDock(bool on) {
@@ -191,5 +276,8 @@ void MacDesktop::openGamesStill() {
 }
 
 void MacDesktop::comeForward() {
-    [NSApp activateIgnoringOtherApps:YES];
+    if (Front::activateNow)
+        Front::activateNow(NSApp, @selector(activateIgnoringOtherApps:), YES);
+    else
+        [NSApp activateIgnoringOtherApps:YES];
 }

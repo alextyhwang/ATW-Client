@@ -106,7 +106,7 @@ bool nameless(Window window) {
     return ours;
 }
 
-bool shown(Window window, XWindowAttributes* about) {
+bool mapped(Window window, XWindowAttributes* about) {
     return x().getWindowAttributes(x().display, window, about) && about->map_state == IsViewable && about->width > 1 && about->height > 1;
 }
 
@@ -137,10 +137,10 @@ quintptr GameWindow::find(qint64 pid) {
     }
     XWindowAttributes about{};
     for (const Window window : all)
-        if (pidOf(window) == pid && shown(window, &about))
+        if (pidOf(window) == pid && mapped(window, &about))
             return window;
     for (const Window window : all)
-        if (nameless(window) && shown(window, &about))
+        if (nameless(window) && mapped(window, &about))
             return window;
     return 0;
 }
@@ -150,7 +150,7 @@ bool GameWindow::exists(quintptr window) {
         return false;
     const Careful careful;
     XWindowAttributes about{};
-    return shown(window, &about);
+    return mapped(window, &about);
 }
 
 QRect GameWindow::area(quintptr window) {
@@ -160,7 +160,7 @@ QRect GameWindow::area(quintptr window) {
     XWindowAttributes about{};
     int left = 0, top = 0;
     Window child = 0;
-    if (!shown(window, &about) || !x().translateCoordinates(x().display, window, x().root, 0, 0, &left, &top, &child))
+    if (!mapped(window, &about) || !x().translateCoordinates(x().display, window, x().root, 0, 0, &left, &top, &child))
         return {};
     return QRect(left, top, about.width, about.height);
 }

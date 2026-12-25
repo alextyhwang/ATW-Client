@@ -73,7 +73,7 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 # skin/Version.java and modern/start/com/atw/start/Patch.java; test_version_package.py checks that all are the same.
 set(LCQT_VERSION 1.0.0)
 # Our own count of the builds that went out, never shown to players (docs/RELEASE.md). One more for every release.
-set(LCQT_VERSION_TAG v12)
+set(LCQT_VERSION_TAG v14)
 
 message(STATUS "ATW Client version: ${LCQT_VERSION} (${LCQT_VERSION_TAG})")
 
@@ -418,7 +418,8 @@ if(APPLE)
     set_target_properties(atw-config PROPERTIES MACOSX_BUNDLE_BUNDLE_NAME "ATW Client")
     set_target_properties(atw-launch PROPERTIES MACOSX_BUNDLE_BUNDLE_NAME "ATW Client")
     # What macOS says about scrolling, for 1.8.9. create_mac_package.py puts it into runtime.
-    add_library(atw-scroll SHARED src/mac/scroll.mm)
+    # With front.mm, the game's good manners, for every version.
+    add_library(atw-scroll SHARED src/mac/scroll.mm src/mac/front.mm)
     set_target_properties(atw-scroll PROPERTIES OBJCXX_VISIBILITY_PRESET hidden INSTALL_NAME_DIR "@rpath" BUILD_WITH_INSTALL_NAME_DIR ON
             LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
     target_compile_options(atw-scroll PRIVATE -fobjc-arc)

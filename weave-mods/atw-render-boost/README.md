@@ -15,13 +15,17 @@ new Lunar or OptiFine must cost speed at worst, never a picture.
 | `ChunkBufferHook` | Chunk building starts with small buffers. Minecraft enlarges one when a chunk needs it | a size is not Minecraft's own; `BufferGrowHook` could not do its part | `-Datw.renderboost.leanChunkBuffers=false` |
 | `BufferGrowHook` | The buffer grows for water and lava too. Minecraft enlarges it only for blocks, and the game ended in a piece with very much water, sooner with a shader pack, whose corners are twice as long | `WorldRenderer` is another one | none: it only prevents a crash |
 | `TextureReadHook` | Reads the pixels of standard pictures directly for uploads, with every graphics driver | custom image classes, premultiplied alpha, parts of a picture: `getRGB` as before | `ATW_FAST_TEXTURE_READ=0` |
-| `GroundHook`, regions | One draw for each of OptiFine's Render Regions and layer, see [below](#the-ground) | a shader pack, Render Regions off, a field or a place in the code it needs is missing | `-Datw.ground.regions=false` |
+| `GroundHook`, regions | One draw for each of OptiFine's Render Regions and layer, see [below](#the-ground) | Render Regions off, a field or a place in the code it needs is missing | `-Datw.ground.regions=false` |
 | `GroundHook`, sides | Leaves out the sides of blocks that look away from the camera | the same, and water. Off on a Mac, where it was slower | `-Datw.ground.sides=false`, on a Mac `=true` |
+| `GroundHook`, no holes | Draws the top and the sides of grass, and whatever else in the layers with holes has none, without the test for holes, see [below](#sides-without-holes) | as for the sides above; a picture that moves, is smaller than 16 pixels or was never seen whole counts as having holes | `-Datw.ground.plain=false` |
+| `PackedGroundHook` | With our Metal library only: the ground from 20 bytes a corner in place of 28 and with functions of its own, see [below](#packed-ground) | no library that takes draws in one call; another `VboRegion`; red and blue glasses. While the library refuses, OpenGL draws | `-Datw.ground.packed=false` |
 | `GroundSearchHook` | Finds the ground in view without searching again whenever the camera turns, see [below](#the-ground-in-view) | a field or a place in the code it needs is missing; the camera above or below the world, a spectator, F3's switch for seeing through everything, the shadow of a shader pack | `-Datw.ground.search=false` |
-| `RegionChoiceHook` | No Render Regions while a shader pack is on, see [below](#regions-and-shader-packs) | OptiFine's option or the making of the pieces looks different; on a Mac | `-Datw.pack.regions=true` |
+| `RegionGapsHook` | Pieces of ground go into gaps in OptiFine's Render Regions and are never moved, see [below](#pieces-that-never-move) | OptiFine's class looks different; on a Mac | `-Datw.ground.gaps=false` |
+| `RegionChoiceHook` | No Render Regions while a shader pack is on | OptiFine's option or the making of the pieces looks different; on a Mac | `-Datw.pack.regions=true`: with a pack too |
 | `SkyHook`, sky | Draws the sky after the solid ground, see [below](#the-sky-after-the-ground) | a shader pack, clouds, the Nether and the End, red and blue glasses, another order of drawing. Off on a Mac, where nobody measured it | `-Datw.sky.later=false`, on a Mac `=true` |
 | `SkyHook`, outlines | The picture into which glowing entities are drawn is not laid over the screen while it is empty (`OutlinePicture`) | Lunar does not note any more whether it is empty | `-Datw.outline.empty=false` |
 | `LoadHook` | All of the map appears after a change of world, and sooner, see [below](#how-the-ground-appears) | a field or a place in the code it needs is missing: that part only, and the log says how many were found | `-Datw.ground.load=` with the parts that stay on: `place,again,search,air,pace,own` |
+| `LeavingHook` | Leaving a world of one's own cannot stand still any more (`Leaving`). Minecraft waits without end for a last task of its own server, which may have ended already. And an empty `usercache.json`, left by a computer that stopped while it was written, no longer keeps the game from starting | the place in the code looks different: that one stays as it is, and the log says UNAVAILABLE | none |
 | `StillHook`, wood | The wood of item frames is kept on the graphics card, one mesh for each model (`FrameWood`). Minecraft sends each of its sides as a draw of its own | a shader pack, a wood whose picture moves, a texture for each sprite (antialiasing, anisotropic filter) | `-Datw.ground.frames=false`, already so on a Mac |
 | `StillHook`, maps | The maps in item frames in one draw, from one texture for up to 64 of them (`FrameMaps`), and no throwaway entity for each. Behind the see-through part of a map the neighbor's wood now always shows; before, it depended on which frame came first | a shader pack, a map with marks on it, more maps in view than places | `-Datw.ground.maps=false` |
 | `StillHook`, shadows | The round shadows below entities in one draw after the last entity (`Shadows`). The lowest 1/64 block of a foot in somebody else's shadow is now always dark; that too depended on the order | a shader pack; entities in menus | `-Datw.ground.shadows=false` |
@@ -47,6 +51,7 @@ On a Mac also these, and the three of the next section ([why, and the numbers](.
 | --- | --- | --- |
 | `ShaderPackHook` | Single words in shader packs that Apple's OpenGL or Mesa refuses, and new pictures of a pack that OptiFine does not clear ([why](../../docs/SHADERS.md#known-failures)). `-Datw.pack.words=false` and `-Datw.pack.fresh=false` switch them off | OptiFine's class hands its shaders over in another way |
 | `RegionCopyHook` | OptiFine's Render Regions without `ARB_copy_buffer`: the few bytes that move are read back and written again. Where there are no regions, the option counts as off, so that OptiFine keeps its vertex buffers | OptiFine's class has another number of copies |
+| `RegionGrowthHook` | OptiFine's Render Regions get larger without damage to the ground that is written next, see [below](#how-a-region-grows) | another OptiFine; on a Mac, where `RegionCopyHook` copies | `-Datw.ground.growth=false` |
 | `MacFrameHook` | LWJGL tells OpenGL about the window for three seconds after it was made, when its size changed, and once a second | LWJGL's `update` begins otherwise |
 
 Because of the motion blur the number of the main framebuffer's texture changes from frame to frame. Ask `framebufferTexture` each time and never keep it.
@@ -90,14 +95,50 @@ in one of the six directions is always drawn, and sides of one direction keep th
 - Where the picture is taken from comes from `ActiveRenderInfo`, not from the player: third person and view bobbing move it.
 - Both switches are static fields, so [the lobby](../../docs/LOBBY.md) can compare them within one start.
 
-### Regions and shader packs
+### Pieces that never move
 
-While a shader pack is on, each piece of ground has a buffer of its own (`RegionChoice`). OptiFine closes the gaps in a region by moving one piece after each draw, inside the same buffer: each lands where the one before it came
-from. With Mesa on Vulkan (Zink) that order is lost, though the copies don't overlap and OpenGL reports no error. A piece then has corners of another: holes in the ground and long streaks, until it is built again.
+OptiFine closes the gaps in a region by moving one piece after each draw, inside the same buffer: each lands where the one before it came from. With Mesa on Vulkan (Zink) that order is lost, though the copies don't overlap and
+OpenGL reports no error. A piece then has corners of another: holes in the ground and long streaks, until it is built again. Shader packs showed it most, because every change of pack fills all regions anew. Without a pack about one in seven new worlds had such a piece.
 
+So here nothing moves (`RegionGaps`). A piece that has grown goes into the smallest gap that is large enough, or to the end of the buffer. A gap rests for 0.2 s first, so that the graphics card has finished with it. That also
+makes one draw a region possible with a shader pack, for the shadow map and for the picture (`Ground`): with `-Datw.pack.regions=true`, until it was tried with packs on every driver.
+
+- On a Mac OptiFine still moves pieces: `RegionCopyHook` reads each back and writes it again, in order.
+- With `-Datw.ground.gaps=false` OptiFine places. Then, and without `-Datw.pack.regions=true`, each piece has a buffer of its own while a pack is on (`RegionChoice`): right as well, but a draw for each piece.
 - The threads that build pieces ask OptiFine about regions too. So the answer changes only where OptiFine makes all pieces anew (`ViewFrustum`), when none of them builds.
-- Without a pack regions stay. With our drawing by region no piece was ever damaged.
-- On a Mac they stay with packs too: `RegionCopyHook` reads each piece back and writes it again, in order.
+- The test mod's `bytes` steps compare every piece on the graphics card with what was sent.
+
+### How a region grows
+
+When a region is full, OptiFine lets the graphics card copy its buffer into one half as large again, all of it, and goes on writing at once. On an Intel laptop about half of the loadings then had one to three pieces
+whose first corners were wrong until they were built again, and Mesa on Vulkan once lost four whole pieces. OpenGL reports no error.
+
+Mesa writes a piece directly from the processor when it lies wholly where the buffer never held anything, and through the graphics card when it does not. The piece a region grows for began before the old end, so it went
+through the card, and its neighbor directly. Both share 64 bytes at the seam, and the card wrote back what had stood there before.
+
+- `RegionGrowth` copies only up to where pieces really lie, so everything new goes the direct way. With Mesa on Vulkan it also waits for the copy.
+- New pieces begin at a multiple of 64 bytes, which is every 16 corners.
+- A region grows to 32,768 corners at first, not in five small steps. That halves how often it happens.
+- Waiting *before* the copy does not help: it is what comes after it that gets lost.
+
+### Sides without holes
+
+1.8.9 puts all of a grass block into the layer with holes, because of the green edge over its sides. So nearly half of that layer's corners, and most of the picture, went through a test for holes that they do not have, and
+as long as a pixel may still turn out to be a hole a graphics chip cannot leave out those behind it. `GroundSides` therefore sorts the sides without holes to the front of each piece. `Ground` draws them with the
+test off, then the rest with it.
+
+- `Holes` knows which pictures have none. It looks when Minecraft throws a picture's pixels away after it went into the block texture (`TextureAtlasSprite.clearFramesTextureData`), and begins anew with each new texture.
+- The green edge lies exactly on the side below it. The side comes first in any case now, as it did before.
+
+### Packed ground
+
+On a Mac with [our Metal library](../../src/mac/atwgl/README.md) the graphics chip is the limit, and most of what the ground costs there is its corners. OptiFine's have 28 bytes. `PackedGround` keeps a second buffer beside each of
+OptiFine's, with the same corners in the same places and 20 bytes for each: the place in 128ths of a block, light in two bytes, color and the texture's place as they were. It hands the library whole lists of draws.
+
+- `PackedGroundHook` tells it when OptiFine sends ground, moves it within a buffer or drops the buffer. OptiFine makes its buffers larger without moving anything in them, so ours grows by itself.
+- What does not lie on the grid, as flowers, is found while a piece is built. `GroundSides` puts it with the sides that look everywhere, and all of those come from OptiFine's own buffer.
+- The Metal functions have to make the same sums as the library's own for old OpenGL, or depth and colors differ by a hair.
+- 16 bytes, with the texture's place rounded too, brought 0.02 ms more and showed.
 
 ## The ground in view
 
@@ -106,11 +147,16 @@ OptiFine walks from piece to piece of the ground through openings, anew for each
 
 - OptiFine's `SetVisibility.getBit` shifts by more than 31, so four pairs of faces also say yes when others do, and it draws ground nobody can see. Ground takes the true answer. Entities keep the
   wider one: outlines show players behind walls.
+- **Straight looks.** Caves are so connected that the walk finds a way to nearly all of them, and a fifth to a half of the solid ground that was drawn could not be seen. `StraightLooks` keeps, for each piece, which
+  looks from the camera come through all openings before it, as the least and most slope between each two directions. An opening none of them goes through ends the way. A helper thread works this out beside the
+  frame. Its answer holds for the camera anywhere within a block, and the next one is asked for after half a block. Pieces not built yet count as open there, so while ground arrives an answer never becomes too small.
+  Without a valid one, after a way through finished ground opened or a leap, the walk's larger answer counts until it is there. So does it with the camera away from the eyes, as in third person. Entities always keep the larger one. Switch: `-Datw.ground.narrow=false`.
 - **While ground arrives** a new walk for each finished piece made the frames longer, and pieces that nobody sees were built among the others: after a turn to new ground all was there in 1.7 s instead of 0.9 s
   on the laptop. So a piece is built only when it can be seen, and a walk because of a piece built for the first time waits until four times as long as the last walk has passed (`SHARE`). All other
   changes, such as a block that is broken, are walked in the same frame. `Loading.owed` asks for the search until the late walk is made.
 - The grid follows the player in steps and can lie one piece to a side of the camera, so the walk goes one piece further than the view distance.
 - `GroundSearch.check` lets OptiFine search too and counts in `missed` what the wider answer lacks. After a new OptiFine or Lunar it has to stay 0 while turning and flying.
+- With a still camera Minecraft does not search at all. A comparison of two pictures with a switch of the search says nothing unless `setDisplayListEntitiesDirty` is called in every frame.
 - Minecraft learns the ways through ground while the walk is under way. The walk therefore asks `Loading.reached` for each piece it comes to, and tells `Loading.met` how many are still to be built, as
   OptiFine's own search does. Without the first, ground stays missing after [a change of world](#how-the-ground-appears): test all five orders of `many` there after a change here.
 

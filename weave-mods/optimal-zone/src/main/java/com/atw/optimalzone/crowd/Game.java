@@ -22,14 +22,14 @@ public final class Game {
 
     private Game() {}
 
-    public static void use(OptimalZoneMod mod) { Bodies.mod = mod; }
+    public static void use(OptimalZoneMod mod) { Bodies.mod = mod; Direct.prepare(); }
 
     public static void begin() { Names.begin(); Bodies.begin(); }
 
     public static void end() { Bodies.end(); Names.end(); Clock.frame(); }
 
     /** The game deletes a texture. */
-    public static void gone(int texture) { GlBoxes.gone(texture); }
+    public static void gone(int texture) { GlBoxes.gone(texture); Covers.gone(texture); }
 
     private static MethodHandle light(String name) {
         try { return MethodHandles.publicLookup().findStaticGetter(OpenGlHelper.class, name, float.class); }
@@ -47,6 +47,16 @@ public final class Game {
             if (shaders == null) shaders = MethodHandles.publicLookup().findStatic(Class.forName("net.optifine.Config"), "isShaders", MethodType.methodType(boolean.class));
             return (boolean) shaders.invokeExact();
         } catch (Throwable unknown) { return true; }
+    }
+
+    private static java.lang.reflect.Field light;
+
+    /** The texture with the light of each level. */
+    static int lightmap() {
+        try {
+            if (light == null) { light = net.minecraft.client.renderer.EntityRenderer.class.getDeclaredField("lightmapTexture"); light.setAccessible(true); }
+            return ((net.minecraft.client.renderer.texture.AbstractTexture) light.get(Minecraft.getMinecraft().entityRenderer)).getGlTextureId();
+        } catch (ReflectiveOperationException other) { throw new IllegalStateException(other); }
     }
 
     private static MethodHandle glowing, custom;
@@ -70,6 +80,12 @@ public final class Game {
             for (String name : new String[]{"scaleX", "scaleY", "scaleZ"}) if (ModelRenderer.class.getField(name).getFloat(part) != 1) return true;
             return !((java.util.List<?>) ModelRenderer.class.getField("spriteList").get(part)).isEmpty();
         } catch (ReflectiveOperationException other) { return true; }
+    }
+
+    static int texture(ResourceLocation of) {
+        net.minecraft.client.renderer.texture.TextureManager all = Minecraft.getMinecraft().getTextureManager();
+        if (all.getTexture(of) == null) all.bindTexture(of);
+        return all.getTexture(of).getGlTextureId();
     }
 
     static ResourceLocation letters(int page) {

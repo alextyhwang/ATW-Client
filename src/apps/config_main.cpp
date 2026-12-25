@@ -8,6 +8,7 @@
 #include "updater/swap.h"
 #include "util/fs.h"
 #include "util/linuxdesktop.h"
+#include "util/macdesktop.h"
 
 #ifndef Q_OS_MACOS
 #include <QCryptographicHash>
@@ -53,6 +54,9 @@ bool alreadyOpen(QLocalServer& door) {
 int main(int argc, char *argv[]) {
 #ifdef Q_OS_LINUX
     LinuxDesktop::beforeApplication();
+#endif
+#ifdef Q_OS_MACOS
+    MacDesktop::waitToBeAsked();
 #endif
     QApplication app(argc, argv);
 #ifdef Q_OS_LINUX

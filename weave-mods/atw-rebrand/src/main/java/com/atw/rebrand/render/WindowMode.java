@@ -7,7 +7,34 @@ import org.lwjgl.opengl.DisplayMode;
 
 /** Called by {@link com.atw.rebrand.hook.FullScreenHook} in the place of Display.setDisplayMode. */
 public final class WindowMode {
+    private static boolean waits;
+
     private WindowMode() {}
+
+    /**
+     * At the end of loading, in the place of toggleFullscreen. On the Mac it waits until the game's own window has the keyboard: full screen lies over everything, and the player may be in
+     * another program. Nor while the launcher still has it: the window then fills the screen, but the game goes on drawing the size it had before.
+     */
+    public static void start(net.minecraft.client.Minecraft game) {
+        waits = !there();
+        if (waits) System.out.println("[ATW Rebrand] Full screen waits until this window has the keyboard");
+        else game.toggleFullscreen();
+    }
+
+    /** Once a tick. */
+    public static void tick() {
+        if (!waits || !there()) return;
+        waits = false;
+        net.minecraft.client.Minecraft game = net.minecraft.client.Minecraft.getMinecraft();
+        if (!game.isFullScreen()) game.toggleFullscreen();
+    }
+
+    private static boolean there() {
+        return !System.getProperty("os.name", "").startsWith("Mac") || Display.isActive();
+    }
+
+    /** Full screen is wanted and comes later: nobody has to wait for the large window before the menu. */
+    public static boolean waits() { return waits; }
 
     /** The mode the window gets when it is made anew, which the caller does next. */
     public static void next(DisplayMode mode) throws LWJGLException {

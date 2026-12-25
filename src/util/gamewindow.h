@@ -19,6 +19,8 @@ namespace GameWindow {
 // The visible window of this process, or 0.
 quintptr find(qint64 pid);
 bool exists(quintptr window);
+// On the Mac: and it is on the screen. The window from before full screen exists on, unseen.
+bool shown(quintptr window);
 // Its inside on the screen, in real pixels.
 QRect area(quintptr window);
 // The process whose window has the keyboard, or 0 when nobody says.

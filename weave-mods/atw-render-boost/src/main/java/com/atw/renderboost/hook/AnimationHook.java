@@ -11,7 +11,7 @@ import org.objectweb.asm.tree.*;
 public final class AnimationHook extends Hook implements Opcodes {
     static final String MAP = "net/minecraft/client/renderer/texture/TextureMap", SPRITE = "net/minecraft/client/renderer/texture/TextureAtlasSprite",
             COMPASS = "net/minecraft/client/renderer/texture/TextureCompass", CLOCK = "net/minecraft/client/renderer/texture/TextureClock";
-    private static final String UTIL = "net/minecraft/client/renderer/texture/TextureUtil", UPLOAD = "([[IIIIIZZ)V", OURS = "com/atw/renderboost/Animations";
+    private static final String UTIL = "net/minecraft/client/renderer/texture/TextureUtil", UPLOAD = "([[IIIIIZZ)V", OURS = "com/atw/renderboost/Animations", HOLES = "com/atw/renderboost/ground/Holes";
 
     public AnimationHook() { super(MAP, SPRITE, COMPASS, CLOCK); }
 
@@ -48,13 +48,22 @@ public final class AnimationHook extends Hook implements Opcodes {
                 if (insn instanceof MethodInsnNode && ((MethodInsnNode) insn).name.equals("isMultiTexture")) after = insn;
             if (after == null) for (AbstractInsnNode insn = method.instructions.getLast(); insn != null && after == null; insn = insn.getPrevious()) if (insn.getOpcode() == RETURN) after = insn;
             method.instructions.insertBefore(after, new MethodInsnNode(INVOKESTATIC, OURS, "close", "()V", false));
-            for (MethodNode anew : made) anew.instructions.insert(new MethodInsnNode(INVOKESTATIC, OURS, "forget", "()V", false));
+            for (MethodNode anew : made) {
+                anew.instructions.insert(new MethodInsnNode(INVOKESTATIC, OURS, "forget", "()V", false));
+                anew.instructions.insert(new MethodInsnNode(INVOKESTATIC, HOLES, "forget", "()V", false));
+            }
             return true;
         }
         return false;
     }
 
     static boolean sprite(ClassNode node) {
+        for (MethodNode method : node.methods) if (NameParseHookStage.logicalName(method.name).equals("clearFramesTextureData") && method.desc.equals("()V")) {
+            InsnList learn = new InsnList();
+            learn.add(new VarInsnNode(ALOAD, 0));
+            learn.add(new MethodInsnNode(INVOKESTATIC, HOLES, "learn", "(L" + SPRITE + ";)V", false));
+            method.instructions.insert(learn);
+        }
         List<MethodInsnNode> found = new ArrayList<MethodInsnNode>();
         for (MethodNode method : node.methods) if (method.name.startsWith("updateAnimation") && method.desc.equals("()V")) for (AbstractInsnNode insn : method.instructions)
             if (insn instanceof MethodInsnNode && ((MethodInsnNode) insn).owner.equals(UTIL) && ((MethodInsnNode) insn).name.equals("uploadTextureMipmap") && ((MethodInsnNode) insn).desc.equals(UPLOAD)) found.add((MethodInsnNode) insn);

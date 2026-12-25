@@ -1,6 +1,8 @@
 package com.atw.optimalzone.crowd;
 
 import com.atw.fast.crowd.*;
+import com.atw.optimalzone.OptimalZoneMod;
+import com.atw.optimalzone.render.RenderOptions;
 import com.atw.optimalzone.render.StencilSetup;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
@@ -17,20 +19,30 @@ final class GlBoxes {
     private static final int DEPTH = GL14.GL_DEPTH_COMPONENT24;
 
     private static final class Program {
-        final int id, round, fog, screen, flash, atlas, others, way;
-        Program(String vertex, String fragment) {
-            id = Game.program(vertex, fragment, BoxShader.ATTRIBUTES);
-            round = at("round"); fog = at("fog"); screen = at("screen"); flash = at("flash"); atlas = at("atlas"); others = at("others"); way = at("way");
+        final int id, round, fog, screen, flash, atlas, others, way, grown;
+        Program(String vertex, String fragment) { this(vertex, fragment, BoxShader.ATTRIBUTES); }
+        Program(String vertex, String fragment, String[] attributes) {
+            id = Game.program(vertex, fragment, attributes);
+            round = at("round"); fog = at("fog"); screen = at("screen"); flash = at("flash"); atlas = at("atlas"); others = at("others"); way = at("way"); grown = at("grown");
             GL20.glUseProgram(id);
             GL20.glUniform1i(at("skins"), 0);
             GL20.glUniform1i(at("lightmap"), 1);
             GL20.glUniform1i(at("world"), 3);
+            for (int i = 0; i < KEPT.length; i++) GL20.glUniform1i(at(KEPT[i]), KEEP + i);
             GL20.glUseProgram(0);
         }
         private int at(String name) { return GL20.glGetUniformLocation(id, name); }
     }
 
+    /** What {@link People} has for the graphics chip, each in a texture of its own: these names from this unit on. */
+    private static final String[] KEPT = {"stills", "persons", "parts"};
+    private static final int KEEP = 4;
+    private static final int[] kept = new int[3], views = new int[3], lists = new int[3];
+    private static int room;
+    private static Program theirs, theirShine, theirShape;
+
     private static ContextCapabilities context;
+    private static final Boxes NONE = new Boxes(1);
     private static boolean core, able;
     private static Program body, outline, shine, flat, early;
     private static int cube, copier;
@@ -46,20 +58,41 @@ final class GlBoxes {
     private GlBoxes() {}
 
     static boolean possible() {
-        depth = false;
+        depth = sent = false;
         ContextCapabilities now = GLContext.getCapabilities();
         if (context != now) {
             context = now;
             core = now.OpenGL33;
             able = (core || now.OpenGL20 && now.GL_ARB_draw_instanced && now.GL_ARB_instanced_arrays) && GL11.glGetInteger(GL20.GL_MAX_VERTEX_TEXTURE_IMAGE_UNITS) > 0
                     && GL11.glGetInteger(GL20.GL_MAX_VERTEX_ATTRIBS) >= BoxShader.ATTRIBUTES.length;
-            body = outline = shine = flat = early = null;
+            body = outline = shine = flat = early = theirs = theirShine = theirShape = null;
+            room = kept[0] = 0;
             STREAMS.clear();
             cube = copier = world = picture = 0;
             atlas = null;
         }
-        return (able || HandOver.asked()) && !Game.shaders() && GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM) == 0 && OpenGlHelper.isFramebufferEnabled();
+        return able && !Game.shaders() && GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM) == 0 && OpenGlHelper.isFramebufferEnabled();
     }
+
+    /** Whether the graphics chip can work out how people stand. */
+    static boolean people() {
+        if (!RenderOptions.CROWD_PEOPLE || !Direct.people || !core || !able || failed) return false;
+        if (theirs != null) return true;
+        try {
+            theirShape = new Program(BoxShader.people(BoxShader.EARLY_VERTEX), BoxShader.people(BoxShader.EARLY_FRAGMENT), BoxShader.PEOPLE_ATTRIBUTES);
+            theirShine = new Program(BoxShader.people(BoxShader.SHINE_VERTEX), BoxShader.people(BoxShader.FRAGMENT), BoxShader.PEOPLE_ATTRIBUTES);
+            GL20.glUseProgram(theirShine.id);
+            GL20.glUniform1f(GL20.glGetUniformLocation(theirShine.id, "shining"), 1);
+            GL20.glUseProgram(0);
+            theirs = new Program(BoxShader.people(BoxShader.VERTEX), BoxShader.people(BoxShader.FRAGMENT), BoxShader.PEOPLE_ATTRIBUTES);
+        } catch (IllegalStateException error) {
+            failed = true;
+            OptimalZoneMod.log("[ATW Overlay] A record for each box, because this driver does not take the shader for people: " + error.getMessage());
+        }
+        return !failed;
+    }
+
+    private static boolean failed;
 
     // ---- Textures ----
 
@@ -90,6 +123,14 @@ final class GlBoxes {
     /** The game deletes a texture, and its number can come back for another one. */
     static void gone(int texture) { if (atlas != null) atlas.forget(texture); }
 
+    /** It gets another picture under the same number: ours is old, and so is what we know of whoever wears it. */
+    static void changed(int texture) {
+        Atlas.Slot slot = atlas == null ? null : atlas.find(texture);
+        if (slot == null) return;
+        slot.stale = true;
+        Bodies.restart();
+    }
+
     private static void atlas(int size) {
         if (picture != 0) GL11.glDeleteTextures(picture);
         int before = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
@@ -105,7 +146,7 @@ final class GlBoxes {
 
     /** From texture to texture on the graphics chip. */
     private static void copy(Atlas.Slot slot) {
-        int before = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        int before = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D), target = GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING);
         if (copier == 0) copier = OpenGlHelper.glGenFramebuffers();
         OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, copier);
         try {
@@ -117,23 +158,26 @@ final class GlBoxes {
             generation++;
         } finally {
             OpenGlHelper.glFramebufferTexture2D(OpenGlHelper.GL_FRAMEBUFFER, OpenGlHelper.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, 0, 0);
-            Minecraft.getMinecraft().getFramebuffer().bindFramebuffer(false);
+            // Not always the game's own: a shader pack draws into others.
+            OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, target);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, before);
         }
     }
 
     // ---- Drawing ----
 
-    /** False when neither the other way out nor this OpenGL can: nothing is drawn then. */
-    static boolean bodies() {
-        // Shining needs the very same depth, so it stays with whoever draws the bodies. Nobody else can yet.
-        if (Bodies.bodies.count() > 0 && Bodies.shines.count() == 0 && HandOver.boxes(Bodies.bodies, Crowds.BODIES_V1, picture, generation)) return true;
-        if (!able) return Bodies.bodies.count() == 0;
+    static void bodies() {
         prepare();
+        send();
         if (Bodies.through) world();
-        if (Bodies.bodies.count() > 0) bodies(Bodies.bodies, Bodies.shines);
-        return true;
+        // They are apart when our Metal library should have drawn them and then said no.
+        if (Bodies.closed.count() > 0) bodies(Bodies.closed, Bodies.bodies.count() > 0 ? NONE : Bodies.shines);
+        if (Bodies.bodies.count() > 0 || Bodies.people.open.count() > 0) bodies(Bodies.bodies, Bodies.shines);
     }
+
+    /** The one large texture of all skins and armor, and how wide and high it is. */
+    static int picture() { return picture; }
+    static int size() { return atlas == null ? 1 : atlas.size; }
 
     private static void bodies(Boxes boxes, Boxes shining) {
         GlStateManager.enableDepth();
@@ -150,7 +194,14 @@ final class GlBoxes {
             float[] f = Bodies.flash;
             GL20.glUniform4f(body.flash, f[0], f[1], f[2], f[3]);
             stream(boxes, true);
-            if (shining.count() > 0) shine(shining);
+            boolean all = boxes == Bodies.bodies && Bodies.people.open.count() > 0;
+            if (all) {
+                use(theirs);
+                GL20.glUniform2f(theirs.atlas, atlas.size, atlas.size);
+                GL20.glUniform4f(theirs.flash, f[0], f[1], f[2], f[3]);
+                people(Bodies.people.open, 0, false);
+            }
+            if (shining.count() > 0 || all && Bodies.people.shines.count() > 0) shine(shining, all);
         } finally {
             GL20.glUseProgram(0);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, before);
@@ -160,10 +211,7 @@ final class GlBoxes {
     }
 
     /** Two moving pictures, added to the armor. */
-    private static void shine(Boxes shining) {
-        use(shine);
-        float[] f = Bodies.flash;
-        GL20.glUniform4f(shine.flash, f[0], f[1], f[2], f[3]);
+    private static void shine(Boxes shining, boolean all) {
         Minecraft.getMinecraft().getTextureManager().bindTexture(Game.SHINE);
         GlStateManager.depthFunc(514);
         GlStateManager.depthMask(false);
@@ -171,8 +219,14 @@ final class GlBoxes {
         try {
             for (int i = 0; i < 2; i++) {
                 double turn = Math.toRadians(30 - i * 60);
-                GL20.glUniform3f(shine.way, (float) Math.cos(turn), (float) Math.sin(turn), (0.001F + i * 0.003F) * 20);
-                stream(shining, true, i > 0);
+                float[] f = Bodies.flash;
+                for (Program p : new Program[]{shine, theirShine}) {
+                    if (p == shine ? shining.count() == 0 : !all || Bodies.people.shines.count() == 0) continue;
+                    use(p);
+                    GL20.glUniform4f(p.flash, f[0], f[1], f[2], f[3]);
+                    GL20.glUniform3f(p.way, (float) Math.cos(turn), (float) Math.sin(turn), (0.001F + i * 0.003F) * 20);
+                    if (p == shine) stream(shining, true, i > 0); else people(Bodies.people.shines, 1, i > 0);
+                }
             }
         } finally {
             GlStateManager.depthFunc(515);
@@ -183,7 +237,6 @@ final class GlBoxes {
 
     /** First the shapes at their size, then the larger ones where those did not go. Each pixel takes one color only. */
     static void outlines() {
-        if (Bodies.walls == Bodies.FULL && HandOver.boxes(Bodies.fills, Crowds.FILLS_V1, 0, 0)) { HandOver.boxes(Bodies.edges, Crowds.EDGES_V1, 0, 0); return; }
         if (!able) return;
         prepare();
         if (Bodies.through && !depth) world();
@@ -205,22 +258,110 @@ final class GlBoxes {
     static void shapes() {
         if (!able) return;
         prepare();
+        send();
         once(true);
         try {
-            use(early);
-            GL20.glUniform1f(early.others, 0);
             GlStateManager.depthFunc(516);
-            stream(Bodies.fills, false);
-            stream(Bodies.edges, false);
+            shapes(0);
             if (Bodies.gaps) {
                 // They have no body, so in a gap of the wall the shape stands for it: whoever is behind stays behind.
-                GL20.glUniform1f(early.others, 1);
                 GlStateManager.depthFunc(515);
                 GlStateManager.depthMask(true);
-                stream(Bodies.fills, false, true);
-                stream(Bodies.edges, false, true);
+                shapes(1);
             }
         } finally { once(false); }
+    }
+
+    /** All shapes at their size, then all edges. */
+    private static void shapes(int others) {
+        People.Pairs all = Bodies.people.shape;
+        for (int edge = 0; edge < 2; edge++) {
+            Boxes boxes = edge == 0 ? Bodies.fills : Bodies.edges;
+            if (boxes.count() > 0) {
+                use(early);
+                GL20.glUniform1f(early.others, others);
+                stream(boxes, false, others > 0);
+            }
+            if (all.count() > 0) {
+                use(theirShape);
+                GL20.glUniform1f(theirShape.others, others);
+                GL20.glUniform2f(theirShape.grown, edge == 0 ? 1 : Bodies.GROWN, edge);
+                people(all, 2, edge + others > 0);
+            }
+        }
+    }
+
+    /** Everything about the people of this frame, once. */
+    private static void send() {
+        People all = Bodies.people;
+        if (all.count() == 0 || sent) return;
+        sent = true;
+        if (kept[0] == 0) for (int i = 0; i < 3; i++) { kept[i] = GL15.glGenBuffers(); views[i] = GL11.glGenTextures(); lists[i] = GL15.glGenBuffers(); }
+        int persons = all.count() * People.PERSON, parts = all.parts() * People.PART;
+        if (records.capacity() < persons + parts) records = BufferUtils.createByteBuffer((persons + parts) * 2);
+        records.clear();
+        all.persons(records.asIntBuffer());
+        records.position(persons);
+        all.parts(records.slice().order(records.order()).asFloatBuffer());
+        ByteBuffer changes = all.changes();
+        boolean larger = room != all.size();
+        if (larger || changes.hasRemaining()) {
+            GL15.glBindBuffer(GL31.GL_TEXTURE_BUFFER, kept[0]);
+            if (larger) {
+                room = all.size();
+                GL15.glBufferData(GL31.GL_TEXTURE_BUFFER, room, GL15.GL_DYNAMIC_DRAW);
+                GL15.glBufferSubData(GL31.GL_TEXTURE_BUFFER, 0, all.all());
+            } else GL15.glBufferSubData(GL31.GL_TEXTURE_BUFFER, all.from(), changes);
+            all.sent();
+        }
+        records.limit(persons).position(0);
+        GL15.glBindBuffer(GL31.GL_TEXTURE_BUFFER, kept[1]);
+        GL15.glBufferData(GL31.GL_TEXTURE_BUFFER, records, GL15.GL_STREAM_DRAW);
+        records.limit(persons + parts).position(persons);
+        GL15.glBindBuffer(GL31.GL_TEXTURE_BUFFER, kept[2]);
+        GL15.glBufferData(GL31.GL_TEXTURE_BUFFER, records, GL15.GL_STREAM_DRAW);
+        GL15.glBindBuffer(GL31.GL_TEXTURE_BUFFER, 0);
+    }
+
+    private static boolean sent;
+    private static ByteBuffer records = BufferUtils.createByteBuffer(1 << 14);
+
+    /** One list of them: bodies 0, shine 1, shapes 2. again: the list is there already. */
+    private static void people(People.Pairs pairs, int list, boolean again) {
+        if (pairs.count() == 0) return;
+        for (int i = 0; i < 3; i++) {
+            GL13.glActiveTexture(GL13.GL_TEXTURE0 + KEEP + i);
+            GL11.glBindTexture(GL31.GL_TEXTURE_BUFFER, views[i]);
+            GL31.glTexBuffer(GL31.GL_TEXTURE_BUFFER, GL30.GL_RGBA32UI, kept[i]);
+        }
+        try {
+            mesh();
+            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, lists[list]);
+            if (!again) {
+                records.clear();
+                if (records.capacity() < pairs.count() * 4) records = BufferUtils.createByteBuffer(pairs.count() * 8);
+                pairs.write(records.asIntBuffer());
+                records.limit(pairs.count() * 4);
+                GL15.glBufferData(GL15.GL_ARRAY_BUFFER, records, GL15.GL_STREAM_DRAW);
+            }
+            GL20.glEnableVertexAttribArray(4);
+            GL30.glVertexAttribIPointer(4, 1, GL11.GL_UNSIGNED_INT, 4, 0);
+            step(4, 1);
+            many(GL11.GL_QUADS, 0, Shape.CORNERS, pairs.count());
+        } finally {
+            for (int i = 0; i < 5; i++) GL20.glDisableVertexAttribArray(i);
+            step(4, 0);
+            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
+            for (int i = 2; i >= 0; i--) { GL13.glActiveTexture(GL13.GL_TEXTURE0 + KEEP + i); GL11.glBindTexture(GL31.GL_TEXTURE_BUFFER, 0); }
+            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+        }
+    }
+
+    /** The corners of a cube as the first four attributes. */
+    private static void mesh() {
+        GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, cube);
+        int[] sizes = {3, 4, 3, 2};
+        for (int i = 0, at = 0; i < 4; at += sizes[i++] * 4) { GL20.glEnableVertexAttribArray(i); GL20.glVertexAttribPointer(i, sizes[i], GL11.GL_FLOAT, false, Shape.CORNER, at); }
     }
 
     /** After the bodies: the invisible, in front of everything. */
@@ -300,9 +441,7 @@ final class GlBoxes {
         if (boxes.count() == 0) return;
         int[] own = STREAMS.computeIfAbsent(boxes, none -> new int[]{GL15.glGenBuffers()});
         try {
-            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, cube);
-            int[] sizes = {3, 4, 3, 2};
-            for (int i = 0, at = 0; i < 4; at += sizes[i++] * 4) { GL20.glEnableVertexAttribArray(i); GL20.glVertexAttribPointer(i, sizes[i], GL11.GL_FLOAT, false, Shape.CORNER, at); }
+            mesh();
             GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, own[0]);
             if (!again) GL15.glBufferData(GL15.GL_ARRAY_BUFFER, boxes.bytes(), GL15.GL_STREAM_DRAW);
             for (int i = 0; i < 3; i++) once(4 + i, 4, GL11.GL_FLOAT, false, i * 16);

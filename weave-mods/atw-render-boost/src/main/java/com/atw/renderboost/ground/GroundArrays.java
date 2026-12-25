@@ -9,7 +9,7 @@ final class GroundArrays {
 
     private GroundArrays() {}
 
-    static void draw(Ground.Group group) {
+    static void draw(Ground.Ranges group) {
         if (first.capacity() < group.n) {
             first = BufferUtils.createIntBuffer(group.n * 2);
             count = BufferUtils.createIntBuffer(group.n * 2);
