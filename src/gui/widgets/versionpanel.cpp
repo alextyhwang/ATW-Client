@@ -10,6 +10,7 @@
 #include <QPainter>
 #include <QPointer>
 #include <QPushButton>
+#include <QResizeEvent>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QShortcut>
@@ -24,6 +25,7 @@
 #include "core/versions/versionstore.h"
 #include "gui/style/accent.h"
 #include "gui/style/atwtheme.h"
+#include "gui/widgets/fetchbutton.h"
 #include "gui/widgets/hover.h"
 #include "gui/widgets/windowframe.h"
 #include "launch/launchshow.h"
@@ -33,10 +35,12 @@ using namespace AtwTheme;
 namespace {
 constexpr int kTileFace = 52, kTileEdge = 4, kTileGap = 10, kIcon = 48;
 constexpr int kRoom = 5, kRoomAbove = 2;     // around tiles and chips, to grow into under the pointer
-constexpr int kChipFace = 24, kChipEdge = 3, kChipsInRow = 6, kChipGap = 10;
+constexpr int kChipFace = 26, kChipEdge = 3, kChipsInRow = 4, kChipGap = 10;
+constexpr int kTileFetch = 36, kChipFetch = 34;      // how wide the part with the arrow is
 
 struct Look {
-    bool ready = false, loading = false;
+    bool ready = false, loading = false;     // loading: also while it waits for another one
+    bool waiting = false;
     qreal progress = 0;
 };
 
@@ -44,7 +48,8 @@ Look lookOf(const VersionStore& store, const QString& version) {
     const VersionStore::State state = store.state(version);
     Look look;
     look.ready = state == VersionStore::State::Ready;
-    look.loading = state == VersionStore::State::Loading || state == VersionStore::State::Waiting;
+    look.waiting = state == VersionStore::State::Waiting;
+    look.loading = look.waiting || state == VersionStore::State::Loading;
     const VersionStore::Progress progress = store.progress(version);
     if (look.loading && progress.total > 0)
         look.progress = qBound<qreal>(0, qreal(progress.done) / qreal(progress.total), 1);
@@ -74,7 +79,8 @@ void shadowed(QPainter& painter, const QPointF& at, const QString& words, const 
 // What tiles and chips share: hover, focus and the raised face.
 class VersionButton : public QAbstractButton {
 public:
-    explicit VersionButton(QWidget* parent) : QAbstractButton(parent) {
+    // Its right end with the arrow, as wide as told, and as high as the button.
+    VersionButton(int fetchWidth, QWidget* parent) : QAbstractButton(parent), fetch(new FetchButton(this)), fetchWidth(fetchWidth) {
         setAttribute(Qt::WA_Hover);
         setCheckable(true);
         setFocusPolicy(Qt::StrongFocus);
@@ -100,7 +106,7 @@ public:
     }
 
     virtual void setLook(const Look& now) {
-        if (now.ready == look.ready && now.loading == look.loading && qFuzzyCompare(1 + now.progress, 1 + look.progress))
+        if (now.ready == look.ready && now.loading == look.loading && now.waiting == look.waiting && qFuzzyCompare(1 + now.progress, 1 + look.progress))
             return;
         look = now;
         update();
@@ -150,6 +156,17 @@ protected:
         return face;
     }
 
+    // The room the arrow takes, 0 where there is none.
+    int fetchRoom() const { return fetch->isHidden() ? 0 : fetchWidth; }
+    void paintFetch(QPainter& painter, const QRectF& face, const QColor& color) {
+        fetch->paint(painter, QRectF(face.right() - fetchWidth, face.top(), fetchWidth, face.height()), color, QColor(Color::ActiveText));
+    }
+
+    void resizeEvent(QResizeEvent* event) override {
+        QAbstractButton::resizeEvent(event);
+        fetch->setGeometry(width() - kRoom - fetchWidth, 0, fetchWidth + kRoom, height());
+    }
+
     void focusInEvent(QFocusEvent* event) override {
         keyboardFocus = event->reason() == Qt::TabFocusReason || event->reason() == Qt::BacktabFocusReason;
         QAbstractButton::focusInEvent(event);
@@ -166,10 +183,15 @@ protected:
         painter.fillRect(rect(), card);
     }
 
+public:
+    FetchButton* const fetch;
+
+protected:
     Look look;
     Hover hover{this};
 
 private:
+    const int fetchWidth;
     bool keyboardFocus = false;
     QVariantAnimation entrance;
     qreal arrived = 1;
@@ -179,7 +201,7 @@ private:
 class VersionTile : public VersionButton {
 public:
     VersionTile(const QString& title, const QString& name, const QString& picture, QWidget* parent)
-        : VersionButton(parent), title(title), name(name) {
+        : VersionButton(kTileFetch, parent), title(title), name(name) {
         const QPixmap small(QStringLiteral(":/res/version-icons/%1.png").arg(picture));
         full = small.scaled(kIcon, kIcon);
         gray = dimmed(small).scaled(kIcon, kIcon);
@@ -234,19 +256,18 @@ protected:
         painter.drawPixmap(face.topLeft() + QPointF(9, 2), bright ? full : gray);
         painter.setOpacity(1);
         const QColor lit(Color::ActiveText);
-        const qreal left = face.left() + 68, right = face.right() - 12 - (here ? 0 : 26);
+        const qreal left = face.left() + 68, right = face.right() - (fetchRoom() ? 4 : 10) - fetchRoom();
         painter.setFont(AtwTheme::font(24));
         shadowed(painter, {left, face.top() + 26}, title, bright ? lit : QColor(Color::Label));
         painter.setFont(AtwTheme::font(16));
         const QFontMetricsF metrics(painter.font());
-        shadowed(painter, {left, face.top() + 44}, metrics.elidedText(name, Qt::ElideRight, right - left),
+        shadowed(painter, {left, face.top() + 44}, metrics.elidedText(look.waiting ? QStringLiteral("Waiting") : name, Qt::ElideRight, right - left),
                  isChecked() ? mix(lit, tint(0x284780), 0.15) : QColor(here ? 0xC4C6CE : 0x85858B));
-        if (!here)
-            VersionPanel::paintDownload(painter, {face.right() - 28, face.top() + 19}, isChecked() ? lit : QColor(0x7A7A80));
-        else if (look.loading) {
+        if (look.loading && !look.waiting) {
             const QString words = QString::number(int(look.progress * 100)) + QLatin1Char('%');
-            shadowed(painter, {face.right() - 10 - metrics.horizontalAdvance(words), face.top() + 24}, words, lit);
+            shadowed(painter, {right - metrics.horizontalAdvance(words), face.top() + 24}, words, lit);
         }
+        paintFetch(painter, face, bright ? lit : QColor(0x9A9AA2));
         paintArrival(painter);
     }
 
@@ -260,7 +281,7 @@ private:
 
 class VersionChip : public VersionButton {
 public:
-    VersionChip(const QString& version, QWidget* parent) : VersionButton(parent) {
+    VersionChip(const QString& version, QWidget* parent) : VersionButton(kChipFetch, parent) {
         setText(version);
         setAccessibleName(QStringLiteral("Minecraft ") + version);
         setToolTip(GameVersions::updateName(version));
@@ -274,8 +295,9 @@ protected:
         const QRectF face = paintFace(painter, kChipFace, kChipEdge);
         painter.setFont(AtwTheme::font(16));
         const QFontMetricsF metrics(painter.font());
-        shadowed(painter, {face.left() + qRound((face.width() - metrics.horizontalAdvance(text())) / 2), face.top() + 18}, text(),
+        shadowed(painter, {face.left() + qRound((face.width() - fetchRoom() - metrics.horizontalAdvance(text())) / 2), face.top() + 19}, text(),
                  QColor(isChecked() ? Color::ActiveText : look.ready || look.loading ? Color::Value : 0x8A8A90));
+        paintFetch(painter, face, QColor(isChecked() || look.loading ? Color::ActiveText : 0x9A9AA2));
         paintArrival(painter);
     }
 };
@@ -323,6 +345,7 @@ VersionPanel::VersionPanel(VersionStore* store, QWidget* parent) : QFrame(parent
         else
             grid->addWidget(tile, 1 + (i - 1) / 2, (i - 1) % 2);
         connect(tile, &QAbstractButton::clicked, this, [this, i]() { emit picked(best(groups[i])); });
+        connect(tile->fetch, &QAbstractButton::clicked, this, [this, tile]() { tile->fetch->act(*this->store); });
         tiles << tile;
     }
     listLayout->addLayout(grid);
@@ -403,14 +426,6 @@ void VersionPanel::readScene(const QString& file, QObject* receiver, std::functi
     });
 }
 
-void VersionPanel::paintDownload(QPainter& painter, const QPointF& at, const QColor& color) {
-    static const char* const rows[] = {"...##...", "...##...", ".######.", "..####..", "...##...", "#......#", "########"};
-    for (int y = 0; y < 7; ++y)
-        for (int x = 0; x < 8; ++x)
-            if (rows[y][x] == '#')
-                painter.fillRect(QRectF(at.x() + 2 * x, at.y() + 2 * y, 2, 2), color);
-}
-
 QString VersionPanel::size(qint64 bytes) {
     if (bytes <= 0)
         return {};
@@ -470,6 +485,7 @@ void VersionPanel::showChips() {
             VersionChip* chip = new VersionChip(version, chipBox);
             chipGrid->addWidget(chip, i / kChipsInRow, i % kChipsInRow);
             connect(chip, &QAbstractButton::clicked, this, [this, version]() { emit picked(version); });
+            connect(chip->fetch, &QAbstractButton::clicked, this, [this, chip]() { chip->fetch->act(*store); });
             chips << chip;
             chip->arrive(14 * i);
         }
@@ -484,13 +500,16 @@ void VersionPanel::refresh() {
         for (const QString& version : groups[i].versions) {
             const Look one = lookOf(*store, version);
             look.ready |= one.ready;
-            if (one.loading) {
+            // The one that runs comes before those that wait.
+            if (one.loading && (!look.loading || look.waiting)) {
                 look.loading = true;
+                look.waiting = one.waiting;
                 look.progress = one.progress;
                 shows = version;
             }
         }
         look.ready &= !look.loading;
+        tiles[i]->fetch->tell(*store, shows);
         tiles[i]->setLook(look);
         if (look.ready || look.loading)
             showScene(tiles[i], Scenes::file(shows, Scenes::Kind::Cover));
@@ -499,6 +518,7 @@ void VersionPanel::refresh() {
         tiles[i]->setChecked(groups[i].id == GameVersions::groupOf(current));
     }
     for (VersionChip* chip : chips) {
+        chip->fetch->tell(*store, chip->text());
         chip->setLook(lookOf(*store, chip->text()));
         chip->setChecked(chip->text() == current);
     }
@@ -509,6 +529,8 @@ void VersionPanel::refresh() {
     QString words;
     if (look.ready)
         words = sure && !classic ? QStringLiteral("Your worlds and settings stay.") : QString();
+    else if (look.waiting)
+        words = QStringLiteral("Waiting");
     else if (look.loading)
         words = QStringLiteral("%1 %2").arg(store->progress(current).words, QString::number(int(look.progress * 100)) + QLatin1Char('%'));
     else

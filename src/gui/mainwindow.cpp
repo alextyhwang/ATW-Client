@@ -50,6 +50,7 @@
 #include "widgets/accountplate.h"
 #include "widgets/versionpanel.h"
 #include "widgets/customtabbar.h"
+#include "widgets/fetchbutton.h"
 #include "widgets/customtitlebar.h"
 #include "widgets/launchbutton.h"
 #include "widgets/passage.h"
@@ -58,6 +59,8 @@
 #include "widgets/updatesign.h"
 #include "widgets/windowframe.h"
 #include "util/fs.h"
+#include "util/gamewindow.h"
+#include "util/macdesktop.h"
 #include "updater/updater.h"
 #include "util/uisounds.h"
 
@@ -123,6 +126,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
     connect(launchButton, &LaunchButton::versionClicked, this, [this]() { showVersions(lower->currentWidget() != versionPanel); });
 
     versions = new VersionStore(this);
+    connect(launchButton->fetchButton(), &QAbstractButton::clicked, this, [this]() { launchButton->fetchButton()->act(*versions); });
     lower = new QStackedWidget(pane);
     lower->setObjectName(QStringLiteral("pageStack"));
     QWidget* tabs = new QWidget(lower);
@@ -272,11 +276,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
     handoffTimer->setInterval(250);
     connect(handoffTimer, &QTimer::timeout, this, &MainWindow::pollHandoff);
 #ifdef Q_OS_MACOS
-    // A click on its picture in the Dock.
-    connect(qApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
-        if (state == Qt::ApplicationActive && away)
-            bringForward();
-    });
+    MacDesktop::whenOpenedAgain([this]() { bringForward(); });
 #endif
     // Nobody is asked to sign in here: the first start did, the button at the top left does, and LAUNCH asks before an online game.
 #endif
@@ -423,11 +423,13 @@ void MainWindow::tellVersion() {
     const bool loading = state == VersionStore::State::Loading || state == VersionStore::State::Waiting;
     const VersionStore::Progress progress = versions->progress(id);
     const qreal done = progress.total > 0 ? qBound<qreal>(0, qreal(progress.done) / qreal(progress.total), 1) : 0;
-    launchButton->setProgress(loading ? done : -1, loading ? QStringLiteral("%1 %2%").arg(progress.words).arg(int(done * 100)) : QString());
+    launchButton->setProgress(loading ? done : -1, state == VersionStore::State::Waiting ? QStringLiteral("Waiting") : loading ? QStringLiteral("%1 %2%").arg(progress.words).arg(int(done * 100)) : QString());
+    launchButton->fetchButton()->tell(*versions, id);
     QString remark = GameVersions::find(id).classic() ? QStringLiteral("Made for PvP") : GameVersions::updateName(id);
     if (state == VersionStore::State::Missing) {
+        // The arrow beside it says that this is a download.
         const QString size = VersionPanel::size(versions->missingBytes(id));
-        remark = size.isEmpty() ? QStringLiteral("Not downloaded") : size + QStringLiteral(" to download");
+        remark = size.isEmpty() ? QStringLiteral("Not here yet") : size;
     }
     // This one is here, and another is on its way.
     if (state == VersionStore::State::Ready && !coming.isEmpty() && coming != id) {
@@ -436,7 +438,7 @@ void MainWindow::tellVersion() {
     }
     launchButton->setVersion(id, remark);
     frame->setScene(Scenes::file(id, Scenes::Kind::Cover));
-    launchButton->setToolTip(loading ? QStringLiteral("Starts by itself when the download is done") : QString());
+    launchButton->setToolTip(loading && startsWhenHere == id ? QStringLiteral("Starts by itself when the download is done") : QString());
 }
 
 void MainWindow::resetLaunchButtons() {
@@ -837,6 +839,13 @@ void MainWindow::arrive(const QRect& place) {
     QTimer::singleShot(80, this, []() { Updater::arrived(); });
 }
 
+#ifndef Q_OS_LINUX
+static quintptr gameWindow() {
+    QFile file(LaunchShow::file("pid"));
+    return file.open(QIODevice::ReadOnly) ? CloseFade::find(file.readAll().trimmed().toLongLong()) : 0;
+}
+#endif
+
 void MainWindow::hideForGame() {
     if (away || stays || !isVisible())
         return;
@@ -846,6 +855,12 @@ void MainWindow::hideForGame() {
     if (logsPage)
         logsPage->stopPolling();
     hide();
+#ifdef Q_OS_MACOS
+    MacDesktop::showInDock(false);
+    // The keyboard goes with this window. macOS gives it to nobody by itself when a program has no window left.
+    if (const quintptr game = gameWindow(); game && GameWindow::activePid() == QCoreApplication::applicationPid())
+        GameWindow::activate(game);
+#endif
     // Next to a game this looks once a second whether it still runs. Everything else comes as a file.
     handoffTimer->setInterval(1000);
     if (LaunchShow::supported()) {
@@ -866,11 +881,12 @@ void MainWindow::comeBack(bool inFront) {
         logsPage->startPolling();
 #ifdef Q_OS_WIN
     if (!inFront) {
-        QFile file(LaunchShow::file("pid"));
-        const quintptr game = file.open(QIODevice::ReadOnly) ? CloseFade::find(file.readAll().trimmed().toLongLong()) : 0;
-        if (game)
+        if (const quintptr game = gameWindow())
             SetWindowPos(HWND(winId()), HWND(game), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     }
+#endif
+#ifdef Q_OS_MACOS
+    MacDesktop::showInDock(true);
 #endif
     setWindowOpacity(1);
     setAttribute(Qt::WA_ShowWithoutActivating, !inFront);

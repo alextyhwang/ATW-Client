@@ -63,6 +63,8 @@ because saving that writes the whole file from memory and would undo a choice ma
 - **Hide Launcher While Playing** is on by default. The window hides once the game's menu is on the screen and is back for the game's last picture, for the question after a crash,
   and whenever `atw-launch` ends (`MainWindow::hideForGame`, `comeBack`). Starting the launcher while it is hidden brings it back, and then it stays for that game. Before settings version 2
   the launcher wrote the old default down without being asked, so a `false` from then counts as no choice (`readCloseOnLaunch`).
+  While it is hidden it has no button in the taskbar and no place in the Dock. On the Mac only a click in the Dock or another start counts as "show it again" (`MacDesktop::whenOpenedAgain`):
+  macOS makes programs active by itself too, also while the game's window opens, so never take `applicationStateChanged` for the player's wish.
 - The window can be resized from every edge. Tabs share the width, LAUNCH stays in the middle, the box for the JVM arguments takes additional height, and pages scroll when the
   window is lower than the frame. Ctrl+1 to Ctrl+4 choose the tabs (Cmd on the Mac).
 
@@ -72,7 +74,10 @@ The strip along the bottom of LAUNCH names the Minecraft version and shows its d
 
 - One tile for each big version, its smaller ones as chips below, in the order they came out, oldest first.
 - A tile shows the picture of its version. During the download the picture fills it from left to right.
-- What is not on this computer is gray with an arrow. LAUNCH downloads it and starts the game by itself. A tile picks a version that is here before one that is not.
+- What is not on this computer is gray with an arrow (`FetchButton`). The arrow downloads it at once: on a tile, on a chip and in the strip, where it gets the chosen version. Nothing else changes,
+  neither the chosen version nor what is open. Several clicks queue up. While a version comes or waits, a cross in the same place ends that. The rest of the tile only picks.
+- The arrow's part of the button is at least 32 px in both directions, lights up under the pointer and is reached with Tab after its tile. Two quick clicks count as one.
+- LAUNCH downloads a missing version too, and then starts the game by itself. A tile picks a version that is here before one that is not.
 - The version decides what Mods and Packs show. Minecraft Path and JRE Path belong to 1.8.9 and are disabled for others.
 - A new big version needs a 24 px picture in `res/version-icons` (`scripts/generate_version_icons.py`), its line in `res.qrc` and its name in `src/core/versions/versiongroups.cpp`.
 
@@ -89,3 +94,5 @@ Caps Lock or a hint, then "Remember on this PC". The line always has its room, s
 - Build `atw-config` and `atw-launch`, and compare the Game tab with Frame 21 at 100 % scale. Use a scratch package without account files. The look needs no game.
 - `scripts/tests/launcher_pictures/run.py` takes pictures of the pages without a window, and `scripts/tests/menu_pictures.py` compares them with approved ones.
 - `setup_test` (built with `-DATW_TESTS=ON`) clicks through the real window without a screen; its parts are in `scripts/tests/tests.cmake`.
+- Hiding for the game depends on the system's windows. `setup_test hide`, `crash` and `open` run on a real screen as well, without Minecraft and without an account: set `QT_QPA_PLATFORM` to
+  `windows`, `xcb`, `wayland` or `cocoa`. A small window plays the game, and the launcher has to be gone while it is there.
