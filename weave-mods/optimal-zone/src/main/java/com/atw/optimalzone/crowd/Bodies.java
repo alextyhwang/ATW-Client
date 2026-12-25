@@ -31,6 +31,7 @@ import net.weavemc.api.event.EventBus;
 import net.weavemc.api.event.RenderLivingEvent;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
 
 import java.nio.FloatBuffer;
 import java.util.*;
@@ -600,6 +601,7 @@ public final class Bodies {
         GL11.glPushMatrix();
         int before = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         ArrayList<LayerRenderer<EntityLivingBase>> rest = new ArrayList<>();
+        boolean blend = GL11.glIsEnabled(GL11.GL_BLEND), rescale = GL11.glIsEnabled(GL12.GL_RESCALE_NORMAL);
         try {
             if (player != null) {
                 if (Lunar.hides(render, player, x, y, z, partial)) { rig.away = true; return true; }
@@ -645,6 +647,13 @@ public final class Bodies {
         } finally {
             writing = false;
             GL11.glPopMatrix();
+            // Some layers put OpenGL back past the memory of GlStateManager. On and off once, and both say the same again.
+            GlStateManager.enableBlend();
+            GlStateManager.disableBlend();
+            if (blend) GlStateManager.enableBlend();
+            GlStateManager.enableRescaleNormal();
+            GlStateManager.disableRescaleNormal();
+            if (rescale) GlStateManager.enableRescaleNormal();
             GlStateManager.bindTexture(before);
             GlStateManager.color(1, 1, 1, 1);
         }

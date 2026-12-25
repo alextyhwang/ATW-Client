@@ -93,6 +93,8 @@ Traps:
 
 - The first use of a model's part builds its display list. Whatever is caught at that moment is missing in the list for good, so a list that is being built is never caught.
 - Lunar hides the outer layer of a skin and shows it again inside its own events (3D Skins). What counts is how it stands at the moment the body is drawn, not before and not after.
+- After an item in a frame, `GlStateManager` believes that both lights and the color material are off, and OpenGL has them on: Minecraft's `RenderItemFrame` puts OpenGL back with `popAttrib`, past that memory. It has always been so and nothing
+  looks wrong, because `GL_LIGHTING` itself is right. Ask OpenGL, not the memory, when it matters.
 - Parts that touch lie in one plane. `turn` in the record keeps the game's order there; without it armor has stripes between the legs.
 - `-Datw.crowd.clock=log` writes every ten seconds where the time of a crowd goes, and what went the old way and why. Look there first: a level line drawn alone cost more than all names together, and nothing said so.
 - `Crowds.backend` gives the same records to another renderer (Metal). When it says no, OpenGL or the game draws in the same frame.
