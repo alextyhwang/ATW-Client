@@ -36,6 +36,26 @@ final class Hands {
         }
     }
 
+    /** The same things in the hands of armor stands, which never sway: here two pictures can be the same to the last pixel, but for what shines. */
+    static void stands(net.minecraft.client.multiplayer.ClientLevel level, double x, double y, double z) {
+        for (int i = 0; i < THINGS.length; i++) {
+            String what = THINGS[i], name = what.replaceAll("[*!#-]", "");
+            var stand = new net.minecraft.world.entity.decoration.ArmorStand(level, x + (i % 9 - 4) * 1.5, y + (3 - i / 9) * 2.1 - 3, z + 5);
+            stand.setId(-700 - i);
+            stand.setShowArms(true);
+            stand.setNoGravity(true);
+            stand.setYRot(140 + i * 17 % 80);
+            stand.setYBodyRot(stand.getYRot());
+            stand.yBodyRotO = stand.yRotO = stand.getYRot();
+            ItemStack stack = new ItemStack(item(name));
+            if (what.contains("*")) stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+            if (what.contains("#")) stack.set(DataComponents.DYED_COLOR, new DyedItemColor(0x3F76E4 + i * 0x1F0A03));
+            stand.setItemSlot(what.contains("-") ? EquipmentSlot.OFFHAND : EquipmentSlot.MAINHAND, stack);
+            if (i % 3 == 0) stand.setItemSlot(EquipmentSlot.HEAD, new ItemStack(item(new String[]{"carved_pumpkin", "stone", "oak_leaves"}[i / 3 % 3])));
+            level.addEntity(stand);
+        }
+    }
+
     private static Item item(String name) {
         for (var field : Items.class.getFields()) if (field.getName().equalsIgnoreCase(name)) try { if (field.get(null) instanceof Item item) return item; } catch (IllegalAccessException never) { }
         return Items.STICK;

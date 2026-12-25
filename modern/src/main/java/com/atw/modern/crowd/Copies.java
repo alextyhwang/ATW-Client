@@ -109,6 +109,11 @@ public final class Copies {
     private static final PoseStack.Pose STRAIGHT = new PoseStack().last(), POINT;
     static { PoseStack none = new PoseStack(); none.last().pose().scale(0); POINT = none.last(); }
 
+    /** With -Datw.copies.log=true: how often a frame something went the game's way, by reason, every few seconds in the log. */
+    private static final boolean LOG = Boolean.getBoolean("atw.copies.log");
+    private static final java.util.TreeMap<String, Integer> WHY = new java.util.TreeMap<>();
+    private static boolean why(String reason) { if (LOG) WHY.merge(reason, 1, Integer::sum); return false; }
+
     private static boolean broken, reported, pack = true;
     private static int frame, longest, taken;
     /** The draw the game asked corners for last, and the one it is about to do. */
@@ -140,21 +145,21 @@ public final class Copies {
 
     /** True when this thing rides along, false when the game has to do it. */
     public static boolean take(ItemFeatureRenderer renderer, ItemFeatureRenderer.Submit submit, boolean outline, Function<RenderType, VertexConsumer> corners) {
-        if (!on || broken || pack || !RenderSystem.isRenderingLevel) return false;
+        if (!on || broken || pack || !RenderSystem.isRenderingLevel) return LOG && on && why(broken ? "broken" : pack ? "a shader pack" : "not the world");
         ItemDisplayContext where = submit.displayContext();
-        if (where == ItemDisplayContext.GUI || where.firstPerson() || submit.quads().isEmpty()) return false;
+        if (where == ItemDisplayContext.GUI || where.firstPerson() || submit.quads().isEmpty()) return why("in " + where);
         try {
-            if (outline && asked(DEPTH, submit) || !outline && submit.foilType() == FoilType.STANDARD && asked(RECOLORED, renderer)) return false;
+            if (outline && asked(DEPTH, submit) || !outline && submit.foilType() == FoilType.STANDARD && asked(RECOLORED, renderer)) return why("Lunar's own look");
             Look look = look(submit, outline);
-            if (look.never) return false;
+            if (look.never) return why("cannot be kept: " + submit.quads().get(0).materialInfo().sprite().contents().name());
             look.frame = frame;
             if (look.models == null) {
                 // What is only there for a moment is not worth keeping.
-                if (++look.asked < 3) return false;
+                if (++look.asked < 3) return why("new");
                 build(submit, look);
                 if (look.never) return false;
             }
-            for (int model : look.models) if (!way(MODELS.get(model).type)) return false;
+            for (int model : look.models) if (!way(MODELS.get(model).type)) return why("no way yet for " + ((TypeAccess) (Object) MODELS.get(model).type).atw$pipeline().getLocation() + " @" + Integer.toHexString(System.identityHashCode(((TypeAccess) (Object) MODELS.get(model).type).atw$pipeline())));
             Matrix4fc m = submit.pose().pose();
             for (int number : look.models) {
                 Model model = MODELS.get(number);
@@ -169,6 +174,7 @@ public final class Copies {
                 run.row(at + 4, m.m01(), m.m11(), m.m21(), m.m31());
                 run.row(at + 8, m.m02(), m.m12(), m.m22(), m.m32());
             }
+            if (LOG) why("rides along");
             return true;
         } catch (RuntimeException | LinkageError error) { stop(error); return false; }
     }
@@ -360,6 +366,7 @@ public final class Copies {
         if (broken || WAYS.isEmpty()) return;
         try {
             Way way = WAYS.get(own);
+            if (LOG) why("drawn: " + own.getLocation() + (way == null ? "" : way.good ? " good" : " new") + " @" + Integer.toHexString(System.identityHashCode(own)));
             if (way == null) return;
             if (way.copies == null) {
                 way.copies = copies(own);
@@ -392,6 +399,12 @@ public final class Copies {
     /** The frame is out. */
     public static void frame() {
         frame++;
+        if (LOG && frame % 300 == 0) {
+            StringBuilder all = new StringBuilder("Copies, " + MODELS.size() + " models, " + WAYS.size() + " ways");
+            WHY.forEach((reason, times) -> all.append(String.format(java.util.Locale.ROOT, "\n  %7.2f  %s", times / 300.0, reason)));
+            WHY.clear();
+            Atw.log(all.toString());
+        }
         taken = 0;
         RUNS.clear();
         WAITING.clear();

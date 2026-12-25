@@ -1,11 +1,10 @@
 package com.atw.fast.crowd;
 
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * A vertex shader of the newer versions, made to draw copies ({@link Runs}): what it reads as a corner's place, normal and light is worked out from the model's corner and the
- * copy's record. The shader itself stays as it is, whoever wrote it. The numbers are rounded as the game rounds them when it writes corners itself.
+ * A vertex shader of the newer versions, made to draw copies ({@link Runs}): before its main, everything it reads of a corner gets a second meaning, worked out from the model's
+ * corner and the copy's record. The rest of the shader stays as it is, whoever wrote it. The numbers are rounded as the game rounds them when it writes corners itself.
  */
 public final class CopyShader {
     /** First place for our attributes. The game's own end before it. */
@@ -15,34 +14,36 @@ public final class CopyShader {
 
     /** Null when this shader is written in a way we do not know. */
     public static String around(String own) {
-        String text = own;
-        boolean[] there = new boolean[5];
-        String[] names = {"Position", "Normal", "UV1", "UV2", "Color"};
-        int end = 0;
-        for (int i = 0; i < names.length; i++) {
-            Matcher found = Pattern.compile("\\bin\\s+(?:highp\\s+)?(\\w+)\\s+" + names[i] + "\\s*;").matcher(text);
-            if (!found.find()) continue;
-            there[i] = true;
-            text = text.substring(0, found.start()) + "in " + found.group(1) + " AtwOwn" + names[i] + ";" + text.substring(found.end());
-        }
-        if (!there[0]) return null;
-        int main = text.indexOf("void main()");
-        if (main < 0) return null;
-        StringBuilder more = new StringBuilder();
-        String[] records = {"vec4 AtwRow0", "vec4 AtwRow1", "vec4 AtwRow2", "ivec2 AtwLight", "ivec2 AtwOverlay", "vec4 AtwColor"};
+        int main = own.indexOf("void main()");
+        String head = main < 0 ? "" : own.substring(0, main);
+        if (!reads(head, "Position")) return null;
         // Only the outline takes its color from the copy: it has no light of its own.
-        boolean outline = !there[3];
-        for (int i = 0; i < records.length; i++) {
-            if (i == 3 && outline || i == 4 && !there[2] || i == 5 && !outline) continue;
-            more.append("layout(location = ").append(FIRST + i).append(") in ").append(records[i]).append(";\n");
-        }
-        more.append("vec3 atwPosition() { vec4 p = vec4(AtwOwnPosition, 1.0); return vec3(dot(AtwRow0, p), dot(AtwRow1, p), dot(AtwRow2, p)); }\n#define Position atwPosition()\n");
-        if (there[1]) more.append("vec3 atwNormal() {\n    vec3 a = AtwRow0.xyz, b = AtwRow1.xyz, c = AtwRow2.xyz, x = cross(b, c);\n")
-                .append("    vec3 n = vec3(dot(x, AtwOwnNormal), dot(cross(c, a), AtwOwnNormal), dot(cross(a, b), AtwOwnNormal)) * sign(dot(a, x));\n")
+        boolean light = reads(head, "UV2"), flash = reads(head, "UV1"), normal = reads(head, "Normal");
+        StringBuilder more = new StringBuilder();
+        in(more, 0, "vec4 AtwRow0");
+        in(more, 1, "vec4 AtwRow1");
+        in(more, 2, "vec4 AtwRow2");
+        // Each function reads the attribute itself, because its second meaning begins only after it.
+        more.append("vec3 atwPosition() { vec4 p = vec4(Position, 1.0); return vec3(dot(AtwRow0, p), dot(AtwRow1, p), dot(AtwRow2, p)); }\n#define Position atwPosition()\n");
+        if (normal) more.append("vec3 atwNormal() {\n    vec3 a = AtwRow0.xyz, b = AtwRow1.xyz, c = AtwRow2.xyz, x = cross(b, c);\n")
+                .append("    vec3 n = vec3(dot(x, Normal), dot(cross(c, a), Normal), dot(cross(a, b), Normal)) * sign(dot(a, x));\n")
                 .append("    return trunc(clamp(normalize(n), -1.0, 1.0) * 127.0) / 127.0;\n}\n#define Normal atwNormal()\n");
-        if (there[2]) more.append("#define UV1 AtwOverlay\n");
-        if (there[3]) more.append("#define UV2 max(AtwOwnUV2, AtwLight)\n");
-        if (there[4]) more.append(outline ? "#define Color AtwColor\n" : "#define Color AtwOwnColor\n");
-        return text.substring(0, main) + more + text.substring(main);
+        if (light) {
+            in(more, 3, "ivec2 AtwLight");
+            more.append("ivec2 atwLight() { return max(UV2, AtwLight); }\n#define UV2 atwLight()\n");
+        }
+        if (flash) {
+            in(more, 4, "ivec2 AtwOverlay");
+            more.append("#define UV1 AtwOverlay\n");
+        }
+        if (!light && reads(head, "Color")) {
+            in(more, 5, "vec4 AtwColor");
+            more.append("#define Color AtwColor\n");
+        }
+        return head + more + own.substring(main);
     }
+
+    private static boolean reads(String head, String name) { return Pattern.compile("\\bin\\s+(?:highp\\s+)?\\w+\\s+" + name + "\\s*;").matcher(head).find(); }
+
+    private static void in(StringBuilder to, int number, String what) { to.append("layout(location = ").append(FIRST + number).append(") in ").append(what).append(";\n"); }
 }

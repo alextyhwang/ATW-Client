@@ -8,23 +8,25 @@ class CopyShaderTest {
     private static final String ITEM = "#version 330\nlayout(location = 0) in vec3 Position;\nlayout(location = 1) in vec4 Color;\nlayout(location = 3) in ivec2 UV1;\nlayout(location = 4) in ivec2 UV2;\n"
             + "layout(location = 6) in vec3 Normal;\nvoid main() { gl_Position = vec4(Position, 1.0) + Color * Normal.x; }\n";
 
+    /** The game finds a corner's numbers by the names of the attributes, so those stay. */
     @Test
     void theShaderStaysAndOnlyWhatItReadsIsNew() {
         String ours = CopyShader.around(ITEM);
-        assertTrue(ours.contains("layout(location = 0) in vec3 AtwOwnPosition;"));
-        assertTrue(ours.contains("#define UV2 max(AtwOwnUV2, AtwLight)"));
-        assertTrue(ours.contains("#define Color AtwOwnColor"));
-        assertFalse(ours.contains("AtwColor;"));
-        assertTrue(ours.endsWith("void main() { gl_Position = vec4(Position, 1.0) + Color * Normal.x; }\n"));
-        assertTrue(ours.indexOf("in ivec2 AtwLight;") < ours.indexOf("#define UV2"));
+        int main = ITEM.indexOf("void main()");
+        assertTrue(ours.startsWith(ITEM.substring(0, main)));
+        assertTrue(ours.endsWith(ITEM.substring(main)));
+        assertTrue(ours.indexOf("vec4(Position, 1.0); return") < ours.indexOf("#define Position"));
+        assertTrue(ours.contains("return max(UV2, AtwLight); }\n#define UV2 atwLight()"));
+        assertTrue(ours.contains("#define UV1 AtwOverlay"));
+        assertFalse(ours.contains("AtwColor"));
     }
 
     @Test
     void anOutlineTakesItsColorFromTheCopy() {
         String ours = CopyShader.around("in vec3 Position;\nin vec4 Color;\nin vec2 UV0;\nvoid main() { }\n");
-        assertTrue(ours.contains("#define Color AtwColor"));
-        assertTrue(ours.contains("in vec4 AtwColor;"));
+        assertTrue(ours.contains("in vec4 AtwColor;\n#define Color AtwColor"));
         assertFalse(ours.contains("AtwLight"));
+        assertFalse(ours.contains("atwNormal"));
     }
 
     @Test
