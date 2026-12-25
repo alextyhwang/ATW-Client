@@ -47,6 +47,8 @@ public final class Bodies {
     private static final float PIXEL = 0.0625F, LIFT = 1.5078125F, GROWN = 1.07F, FILL = 0.44F, EDGE = 0.72F, UNSEEN_FILL = 0.52F, UNSEEN_EDGE = 0.88F;
 
     static final class Piece {
+        /** The arms and legs meet the body and each other in one plane. The game draws right ones before left ones. */
+        int turn;
         int pose, texels, color;
         Shape shape;
         Atlas.Slot slot;
@@ -260,7 +262,7 @@ public final class Bodies {
             boolean hurt = who.hurtTime > 0;
             if (hurt) flash(rig, partial);
             int plain = Boxes.state(block, sky, 0, marks), red = Boxes.state(block, sky, 1, marks);
-            for (Piece p : rig.pieces) bodies.add(p.shape, poses, p.pose * Pose.SIZE, p.slot.place(), p.texels, p.color, (hurt && p.flash ? red : plain) | (p.solid ? Boxes.SOLID << 24 : 0), hidden);
+            for (Piece p : rig.pieces) bodies.add(p.shape, poses, p.pose * Pose.SIZE, p.slot.place(), p.texels, p.color, (hurt && p.flash ? red : plain) | (p.solid ? Boxes.SOLID << 24 : 0), hidden, p.turn);
             // The third matrix is the right arm.
             if (rig.thing >= 0) GlThings.things.add(rig.thing, poses, 2 * Pose.SIZE, rig.grip, plain);
         }
@@ -564,6 +566,7 @@ public final class Bodies {
             for (Shape shape : shapes) {
                 Piece piece = new Piece();
                 piece.pose = pose;
+                piece.turn = base > 5 || base < 2 ? 0 : 1 + (base & 1);
                 piece.shape = shape;
                 piece.slot = slot;
                 piece.texels = slot.texels(part.textureWidth, part.textureHeight);

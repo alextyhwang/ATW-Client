@@ -11,7 +11,7 @@ import java.util.Arrays;
  *  0  float4 x 3  rows of the matrix from the unit cube to the place seen from the eye
  * 48  ushort2     where the texture begins in the atlas
  * 52  ushort2     the box's u v in the model's texels
- * 56  ubyte4      its width, height, depth in texels, spare
+ * 56  ubyte4      its width, height, depth in texels, and its turn: of parts in one plane the one with the later turn is seen
  * 60  ushort2     texels of the atlas for one of the model, in 1/256
  * 64  ubyte4      color, red first
  * 68  ubyte4      block light and sky light (0 to 240), strength of the flash of a hit, {@link #SEEN_THROUGH} and other marks
@@ -35,14 +35,14 @@ public final class Boxes {
     public void clear() { end = 0; }
 
     /** m[at] is the part's matrix. */
-    public void add(Shape s, float[] m, int at, int slot, int texels, int color, int state, int hidden) {
+    public void add(Shape s, float[] m, int at, int slot, int texels, int color, int state, int hidden, int turn) {
         if (end == data.length) data = Arrays.copyOf(data, end * 2);
         int[] d = data;
         int i = end;
         matrix(s, m, at, d, i);
         d[i + 12] = slot;
         d[i + 13] = s.texture;
-        d[i + 14] = s.size;
+        d[i + 14] = s.size | turn << 24;
         d[i + 15] = texels;
         d[i + 16] = color;
         d[i + 17] = state;

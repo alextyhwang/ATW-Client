@@ -229,7 +229,7 @@ final class GlBoxes {
             for (int i = 0; i < 3; i++) once(4 + i, 4, GL11.GL_FLOAT, false, i * 16);
             if (textured) {
                 once(7, 4, GL11.GL_UNSIGNED_SHORT, false, 48);
-                once(8, 3, GL11.GL_UNSIGNED_BYTE, false, 56);
+                once(8, 4, GL11.GL_UNSIGNED_BYTE, false, 56);
                 once(9, 2, GL11.GL_UNSIGNED_SHORT, false, 60);
                 once(12, 4, GL11.GL_UNSIGNED_BYTE, true, 72);
             } else once(7, 3, GL11.GL_FLOAT, false, 48);

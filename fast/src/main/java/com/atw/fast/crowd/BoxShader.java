@@ -13,7 +13,7 @@ public final class BoxShader {
 
     private static final String HEAD = "#version 120\n"
             + "attribute vec3 corner; attribute vec4 coef; attribute vec3 normal; attribute vec2 inset;\n"
-            + "attribute vec4 row0, row1, row2, place; attribute vec3 size; attribute vec2 texels; attribute vec4 tint, state, hidden;\n"
+            + "attribute vec4 row0, row1, row2, place, size; attribute vec2 texels; attribute vec4 tint, state, hidden;\n"
             + "uniform float round; varying float away; varying vec2 depth;\n"
             + "vec4 stand() { vec4 c = vec4(corner, 1.0); return vec4(dot(row0, c), dot(row1, c), dot(row2, c), 1.0); }\n";
 
@@ -25,7 +25,7 @@ public final class BoxShader {
             + "    vec4 clip = gl_ModelViewProjectionMatrix * world;\n"
             + "    depth = clip.zw;\n"
             + "    float through = mod(state.w, 2.0);\n"
-            + "    gl_Position = vec4(clip.xy, clip.z - through * " + NEARER + " * clip.w, clip.w);\n"
+            + "    gl_Position = vec4(clip.xy, clip.z - (through * " + NEARER + " + size.w * 0.0000004) * clip.w, clip.w);\n"
             + "    vec3 n = normalize(gl_NormalMatrix * vec3(dot(row0.xyz, normal), dot(row1.xyz, normal), dot(row2.xyz, normal)));\n"
             // The two lamps of the game's RenderHelper.
             + "    vec3 lamps = gl_LightModel.ambient.rgb + gl_LightSource[0].diffuse.rgb * max(0.0, dot(n, gl_LightSource[0].position.xyz))\n"
