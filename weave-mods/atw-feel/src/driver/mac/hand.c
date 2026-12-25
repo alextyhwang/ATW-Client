@@ -7,7 +7,7 @@
 #include <pthread.h>
 #include <stdatomic.h>
 // M1 with a number: that many small movements a second, there and back or, below 0, always to the right, until 0 or 20 s have passed.
-static atomic_int often; static atomic_bool held; static atomic_ullong until;
+static atomic_int often, posted; static atomic_bool held; static atomic_ullong until;
 static CGPoint spot, goal, start; static atomic_ullong left_at;     // a way from start to goal, and when it began
 static const double WAY = 300e6;
 static void* moving(void* none) {
@@ -25,7 +25,7 @@ static void* moving(void* none) {
         }
         CGPoint at = CGPointMake(spot.x + (way > 0), spot.y);
         CGEventRef e = CGEventCreateMouseEvent(from, held ? kCGEventLeftMouseDragged : kCGEventMouseMoved, at, kCGMouseButtonLeft);
-        CGEventSetIntegerValueField(e, kCGMouseEventDeltaX, way); CGEventPost(kCGHIDEventTap, e); CFRelease(e);
+        CGEventSetIntegerValueField(e, kCGMouseEventDeltaX, way); CGEventPost(kCGHIDEventTap, e); CFRelease(e); posted++;
     }
     return none;
 }
@@ -40,7 +40,7 @@ static bool look(void) {
         CGRectMakeWithDictionaryRepresentation(CFDictionaryGetValue(one, kCGWindowBounds), &w[n].r);
         CFStringRef owner = CFDictionaryGetValue(one, kCGWindowOwnerName); if (owner) CFStringGetCString(owner, name, sizeof name, kCFStringEncodingUTF8);
         if (layer > 2000000000) continue;       // the pointer itself
-        w[n].ours = !layer && w[n].r.size.width > 600 && (!strcmp(name, "ATW Client") || !strcmp(name, "java"));
+        w[n].ours = !layer && w[n].r.size.width > 400 && (!strcmp(name, "ATW Client") || !strcmp(name, "java"));
         if (w[n].ours && !big.size.width) big = w[n].r;
         windows++;
     }
@@ -77,6 +77,16 @@ int main(void) {
             else { spot = at; CGEventRef e = CGEventCreateMouseEvent(from, kCGEventMouseMoved, at, kCGMouseButtonLeft); CGEventPost(kCGHIDEventTap, e); CFRelease(e); }
             now = CFSwapInt64HostToBig(now); sendto(s, &now, 8, 0, (void*)&who, n); continue;
         }
+        if (d[0] == 'W') {
+            // The window's lower right corner, 120 and 90 points inwards.
+            bool there = look(); CGPoint corner = CGPointMake(CGRectGetMaxX(big) - 3, CGRectGetMaxY(big) - 3), end = CGPointMake(corner.x - 120, corner.y - 90);
+            if (!there || !ours(corner)) { int64_t no = -1; sendto(s, &no, 8, 0, (void*)&who, n); continue; }
+            uint64_t now = CFSwapInt64HostToBig(clock_gettime_nsec_np(CLOCK_UPTIME_RAW)); sendto(s, &now, 8, 0, (void*)&who, n);
+            CGEventRef e = CGEventCreateMouseEvent(from, kCGEventMouseMoved, corner, kCGMouseButtonLeft); CGEventPost(kCGHIDEventTap, e); CFRelease(e); usleep(100000);
+            e = CGEventCreateMouseEvent(from, kCGEventLeftMouseDown, corner, kCGMouseButtonLeft); CGEventPost(kCGHIDEventTap, e); CFRelease(e);
+            spot = start = corner; goal = end; held = true; left_at = clock_gettime_nsec_np(CLOCK_UPTIME_RAW); usleep(400000);
+            e = CGEventCreateMouseEvent(from, kCGEventLeftMouseUp, end, kCGMouseButtonLeft); CGEventPost(kCGHIDEventTap, e); CFRelease(e); held = false; placed = false; continue;
+        }
         if (d[0] == 'F') placed = false;
         if (placed && (d[0] == 'L' || d[0] == 'R')) { if (d[1] == '1' && !(look() && ours(at))) { int64_t no = -1; sendto(s, &no, 8, 0, (void*)&who, n); continue; } }
         else if (d[0] != 'C' && d[0] != 'S' && d[0] != 'M' && !game(&at)) {
@@ -85,13 +95,20 @@ int main(void) {
         }
         spot = at; bool down = d[1] == '1'; CGEventFlags flags = control ? kCGEventFlagMaskControl | 0x1 : 0;
         uint64_t time = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
-        if (d[0] == 'M') { until = time + 20000000000ull; often = x = (int)ntohl(x); }
+        if (d[0] == 'M') { static uint64_t began; if (often) printf("posted %.0f movements a second\n", posted / ((time - began) / 1e9)); fflush(stdout); posted = 0; began = time; until = time + 20000000000ull; often = x = (int)ntohl(x); }
         else if (d[0] == 'C') { control = down; CGEventRef e = CGEventCreateKeyboardEvent(from, 59, down); CGEventSetFlags(e, down ? kCGEventFlagMaskControl | 0x1 : 0); CGEventPost(kCGHIDEventTap, e); CFRelease(e); }
         else if (d[0] == 'S') { shift = down; CGEventRef e = CGEventCreateKeyboardEvent(from, 56, down); CGEventSetFlags(e, down ? kCGEventFlagMaskShift | 0x2 : 0); CGEventPost(kCGHIDEventTap, e); CFRelease(e); }
         else if (d[0] == 'F') for (int k = 0; k < 2; k++) { CGEventRef e = CGEventCreateMouseEvent(from, k ? kCGEventLeftMouseUp : kCGEventLeftMouseDown, at, kCGMouseButtonLeft); CGEventPost(kCGHIDEventTap, e); CFRelease(e); usleep(60000); }
         else {
             bool left = d[0] == 'L'; if (left) held = down; CGEventRef e = CGEventCreateMouseEvent(from, left ? down ? kCGEventLeftMouseDown : kCGEventLeftMouseUp : down ? kCGEventRightMouseDown : kCGEventRightMouseUp, at, left ? kCGMouseButtonLeft : kCGMouseButtonRight);
-            if (control) CGEventSetFlags(e, flags); if (shift) CGEventSetFlags(e, kCGEventFlagMaskShift | 0x2); CGEventPost(kCGHIDEventTap, e); CFRelease(e);
+            if (control) CGEventSetFlags(e, flags); if (shift) CGEventSetFlags(e, kCGEventFlagMaskShift | 0x2);
+            // How long macOS itself needs until it counts the click. That part of a delay is not the game's.
+            uint32_t was = CGEventSourceCounterForEventType(kCGEventSourceStateHIDSystemState, kCGEventLeftMouseDown);
+            CGEventPost(kCGHIDEventTap, e); CFRelease(e);
+            if (left && down) {
+                while (CGEventSourceCounterForEventType(kCGEventSourceStateHIDSystemState, kCGEventLeftMouseDown) == was && clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - time < 600000000ull) usleep(200);
+                printf("click counted by macOS after %.1f ms, movements asked for %d\n", (clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - time) / 1e6, (int)often); fflush(stdout);
+            }
         }
         uint64_t big = CFSwapInt64HostToBig(time); sendto(s, &big, 8, 0, (void*)&who, n);
     }
