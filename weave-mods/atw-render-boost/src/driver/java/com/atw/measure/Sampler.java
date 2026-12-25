@@ -83,7 +83,7 @@ public final class Sampler {
             StackTraceElement[] stack = game.getStackTrace();
             StringBuilder line = new StringBuilder(4096).append(Lobby.PARTS[Math.max(0, Lobby.part())]).append(Frames.ticked() ? "+" : "");
             for (int i = stack.length - 1; i >= 0; i--) line.append(';').append(stack[i].getClassName()).append('.').append(stack[i].getMethodName()).append(stack[i].isNativeMethod() ? "*" : "");
-            STACKS.computeIfAbsent(line.toString(), k -> new int[1])[0]++;
+            STACKS.computeIfAbsent(System.nanoTime() / 333_000_000L + "@" + line, k -> new int[1])[0]++;
             next += period;
             long wait = next - System.nanoTime();
             if (wait > 0) java.util.concurrent.locks.LockSupport.parkNanos(wait); else next = System.nanoTime();
@@ -118,6 +118,7 @@ public final class Sampler {
     // ---- The graphics chip. Called by SectionHook on the game's thread ----
 
     public static void section(String name) {
+        Chip.section(name);
         if (!stamping || Thread.currentThread() != game || used >= MOST - 1) return;
         at[used] = name;
         clock[used] = System.nanoTime();
