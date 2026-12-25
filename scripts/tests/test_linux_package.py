@@ -63,6 +63,7 @@ class LinuxPackage(unittest.TestCase):
         put(self.root / "natives.zip", packed({"liblwjgl64.so": b"n"}))
         for folder in (base, self.root / "programs"):
             put(folder / "branding/shaders/off-card.jpg", folder.name.encode())
+            put(folder / "branding/scenes/1.8.9.jpg", folder.name.encode())
         put(self.root / "programs/branding/mods/minimap.jpg")
         self.java()
 
@@ -88,6 +89,7 @@ class LinuxPackage(unittest.TestCase):
         self.assertEqual([], [name for name in files if name.endswith((".exe", ".dll", "accounts.json")) or "win-x86" in name or ".log" in name or "/cache/" in name])
         self.assertTrue({"branding/mods/minimap.jpg", "branding/accents/blue.png"} <= files)
         self.assertEqual("programs", (out / "branding/shaders/off-card.jpg").read_text())     # the build's is the newer one
+        self.assertEqual("base", (out / "branding/scenes/1.8.9.jpg").read_text())     # but the menu's picture is the one the base's film ends on
         dates = [round(os.stat(root / "data/home/.lunarclient/offline/multiver/lunar.jar").st_mtime) for root in (self.base, out)]
         self.assertEqual([1700000000] * 2, dates)
         self.assertEqual('resourcePacks:["\u00a7bPack.zip"]\n', (out / GAME / "options.txt").read_text("utf-8"))

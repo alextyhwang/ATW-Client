@@ -35,6 +35,8 @@ class MacPackage(unittest.TestCase):
         put(self.root / "natives.zip", packed({"liblwjgl.dylib": b"n"}))
         for folder in (base, self.root / "programs"):
             put(folder / "branding/shaders/off-card.jpg", folder.name.encode())
+            put(folder / "branding/scenes/1.8.9.jpg", folder.name.encode())
+        put(self.root / "programs/branding/scenes/99.jpg")
         put(self.root / "programs/branding/mods/minimap.jpg")
         put(self.root / "programs/libatw-scroll.dylib")
         self.java()
@@ -63,6 +65,8 @@ class MacPackage(unittest.TestCase):
             self.assertIn(name, files)
         self.assertFalse([name for name in files if "accounts.json" in name or "linux" in name or "libjli" in name or name.startswith(("lib/", "atw-launch/"))])
         self.assertEqual("programs", (out / "branding/shaders/off-card.jpg").read_text())     # the build's is the newer one
+        self.assertEqual("base", (out / "branding/scenes/1.8.9.jpg").read_text())     # but the menu's picture is the one the base's film ends on
+        self.assertTrue((out / "branding/scenes/99.jpg").exists())
         self.assertTrue(os.access(out / "runtime/java/bin/java", os.X_OK) or os.name == "nt")
         self.assertEqual(1700000000, int((out / "data/home/.lunarclient/offline/multiver/lunar.jar").stat().st_mtime))
         settings = json.loads((out / "config/settings.json").read_text("utf-8"))
