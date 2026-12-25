@@ -82,16 +82,17 @@ public final class Boxes {
         }
     }
 
-    /** All records for the graphics chip. Valid until the next change. */
+    /** All records for the graphics chip, from the buffer's position on; before them is room for {@link Crowds#HEADER}. Valid until the next change. */
     public ByteBuffer bytes() {
-        if (out == null || out.capacity() < end * 4) {
-            out = ByteBuffer.allocateDirect(Math.max(end, data.length) * 4).order(ByteOrder.LITTLE_ENDIAN);
-            ints = out.asIntBuffer();
+        if (out == null || out.capacity() < end * 4 + Crowds.HEADER) {
+            out = ByteBuffer.allocateDirect(Math.max(end, data.length) * 4 + Crowds.HEADER).order(ByteOrder.LITTLE_ENDIAN);
+            out.position(Crowds.HEADER);
+            ints = out.slice().order(ByteOrder.LITTLE_ENDIAN).asIntBuffer();
         }
         ints.clear();
         ints.put(data, 0, end);
         out.clear();
-        out.limit(end * 4);
+        out.limit(Crowds.HEADER + end * 4).position(Crowds.HEADER);
         return out;
     }
 

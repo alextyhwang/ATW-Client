@@ -18,10 +18,15 @@ public final class LabelBank {
     private int end, dirtyFrom = Integer.MAX_VALUE, dirtyTo;
     /** Rises when the whole buffer moved: the graphics chip's copy has to be made anew. */
     private int generation;
+    private long revision = 1;
 
     private static ByteBuffer buffer(int quads) { return ByteBuffer.allocateDirect(quads * QUAD).order(ByteOrder.nativeOrder()); }
 
     public int generation() { return generation; }
+    /** Rises with every change. */
+    public long revision() { return revision; }
+    /** Everything from the first quad on, for a way out that keeps copies by revision. */
+    public ByteBuffer all() { data.clear(); return data; }
     public int capacity() { return used.length * STEP * QUAD; }
     /** Quads to draw, holes included. */
     public int quads() { return end; }
@@ -61,6 +66,7 @@ public final class LabelBank {
     public void clear() {
         Arrays.fill(used, false);
         end = 0;
+        revision++;
         dirtyFrom = Integer.MAX_VALUE;
         dirtyTo = 0;
     }
@@ -93,5 +99,5 @@ public final class LabelBank {
 
     private void blank(int from, int to) { for (int i = from; i < to; i += 4) data.putInt(i, 0); }
 
-    private void touch(int from, int to) { dirtyFrom = Math.min(dirtyFrom, from); dirtyTo = Math.max(dirtyTo, to); }
+    private void touch(int from, int to) { revision++; dirtyFrom = Math.min(dirtyFrom, from); dirtyTo = Math.max(dirtyTo, to); }
 }

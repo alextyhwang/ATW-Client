@@ -57,7 +57,7 @@ public final class Bodies {
         ModelRenderer[] bones;
         long read, seen;
         boolean refused, away, real, unseen, sneaks, uses;
-        float scale;
+        float scale, yaw;
         byte flags;
         int left, right;
         /** Which parts of the skin's outer layer are flat, a bit each. The others Lunar draws raised. */
@@ -79,7 +79,7 @@ public final class Bodies {
         double x, y, z;
         float partial, body, swing, amount, age, head, pitch;
         int block, sky;
-        boolean through;
+        boolean through, sneak;
     }
 
     private static final IntHashMap<Rig> RIGS = new IntHashMap<>();
@@ -88,7 +88,7 @@ public final class Bodies {
     static boolean through;
     private static final ArrayList<Later> LATER = new ArrayList<>();
     private static int laters;
-    private static long now, last;
+    private static long now, last, denied;
     private static int budget;
     private static boolean open, writing, taking, reported;
     private static Object world;
@@ -140,10 +140,10 @@ public final class Bodies {
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static void draw(Render render, Entity who, double x, double y, double z, float yaw, float partial) {
         if (!open || writing || !(who instanceof EntityOtherPlayerMP && render.getClass() == RenderPlayer.class || who.getClass() == EntityArmorStand.class && render.getClass() == ArmorStandRenderer.class)
-                || !take((RendererLivingEntity<EntityLivingBase>) render, (EntityLivingBase) who, x, y, z, partial)) render.doRender(who, x, y, z, yaw, partial);
+                || now < denied || !take((RendererLivingEntity<EntityLivingBase>) render, (EntityLivingBase) who, x, y, z, yaw, partial)) render.doRender(who, x, y, z, yaw, partial);
     }
 
-    private static boolean take(RendererLivingEntity<EntityLivingBase> render, EntityLivingBase who, double x, double y, double z, float partial) {
+    private static boolean take(RendererLivingEntity<EntityLivingBase> render, EntityLivingBase who, double x, double y, double z, float yaw, float partial) {
         if (who.ridingEntity != null || who.deathTime > 0 || render.renderOutlines || who instanceof EntityPlayer && (who.isPlayerSleeping() || ((EntityPlayer) who).isSpectator())) return false;
         Rig rig = RIGS.lookup(who.getEntityId());
         if (rig == null) {
@@ -152,6 +152,7 @@ public final class Bodies {
             ALL.add(rig);
         }
         rig.seen = now;
+        rig.yaw = yaw;
         if (rig.who != who || rig.render != render || rig.read == 0 || changed(rig, who) || now - rig.read > FRESH && budget-- > 0) {
             rig.who = who;
             rig.render = render;
@@ -252,11 +253,12 @@ public final class Bodies {
             int plain = Boxes.state(block, sky, 0, marks), red = Boxes.state(block, sky, 1, marks);
             for (Piece p : rig.pieces) bodies.add(p.shape, poses, p.pose * Pose.SIZE, p.slot.place(), p.texels, p.color, (hurt && p.flash ? red : plain) | (p.solid ? Boxes.SOLID << 24 : 0), hidden);
         }
-        if (rig.rest.length > 0) {
+        if (rig.rest.length > 0 || HandOver.asked()) {
             if (laters == LATER.size()) LATER.add(new Later());
             Later l = LATER.get(laters++);
             l.rig = rig; l.x = x; l.y = y; l.z = z; l.partial = partial; l.body = body; l.swing = swing; l.amount = amount; l.age = age; l.head = head; l.pitch = pitch; l.block = block; l.sky = sky;
             l.through = shown && !rig.unseen;
+            l.sneak = rig.sneaks && player;
         }
     }
 
@@ -266,9 +268,9 @@ public final class Bodies {
         try {
             if (bodies.count() + fills.count() > 0) {
                 if (!reported) { reported = true; OptimalZoneMod.log("[ATW Overlay] Players, armor and outlines of a crowd in one buffer"); }
-                GlBoxes.bodies();
+                if (!GlBoxes.bodies()) { again(); return; }
             }
-            for (int i = 0; i < laters; i++) later(LATER.get(i));
+            for (int i = 0; i < laters; i++) if (LATER.get(i).rig.rest.length > 0) later(LATER.get(i));
             if (laters > 0) { GlStateManager.disableBlend(); GlStateManager.enableCull(); GlStateManager.color(1, 1, 1, 1); }
             if (fills.count() > 0) GlBoxes.outlines();
         } catch (RuntimeException | LinkageError error) {
@@ -280,6 +282,17 @@ public final class Bodies {
             if (now - rig.seen > GONE) { RIGS.removeObject(rig.id); continue; }
             ALL.add(0, rig);
             if (rig.seen == now) look(rig);
+        }
+    }
+
+    /** Nobody could draw them: the game does, still in this frame, and in the next second too. */
+    private static void again() {
+        denied = now + FRESH;
+        for (int i = 0; i < laters; i++) {
+            Later l = LATER.get(i);
+            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, l.block, l.sky);
+            GlStateManager.color(1, 1, 1, 1);
+            l.rig.render.doRender(l.rig.who, l.x, l.sneak ? l.y + 0.125 : l.y, l.z, l.rig.yaw, l.partial);
         }
     }
 

@@ -35,13 +35,17 @@ final class GlBoxes {
     private static Program body, outline;
     private static int cube, stream, copier;
     private static int world, worldWidth, worldHeight;
+    /** Whether the world's depth of this frame is there. */
+    private static boolean depth;
     private static Atlas atlas;
     private static int picture;
     private static int crowded;
+    private static long generation;
 
     private GlBoxes() {}
 
     static boolean possible() {
+        depth = false;
         ContextCapabilities now = GLContext.getCapabilities();
         if (context != now) {
             context = now;
@@ -51,7 +55,7 @@ final class GlBoxes {
             cube = stream = copier = world = picture = 0;
             atlas = null;
         }
-        return able && !Game.shaders() && GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM) == 0 && OpenGlHelper.isFramebufferEnabled();
+        return (able || HandOver.asked()) && !Game.shaders() && GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM) == 0 && OpenGlHelper.isFramebufferEnabled();
     }
 
     // ---- Textures ----
@@ -107,6 +111,7 @@ final class GlBoxes {
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, picture);
             GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, slot.x, slot.y, 0, 0, slot.width, slot.height);
             slot.stale = false;
+            generation++;
         } finally {
             OpenGlHelper.glFramebufferTexture2D(OpenGlHelper.GL_FRAMEBUFFER, OpenGlHelper.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, 0, 0);
             Minecraft.getMinecraft().getFramebuffer().bindFramebuffer(false);
@@ -116,10 +121,13 @@ final class GlBoxes {
 
     // ---- Drawing ----
 
-    static void bodies() {
+    /** False when neither the other way out nor this OpenGL can: nothing is drawn then. */
+    static boolean bodies() {
+        if (Bodies.bodies.count() > 0 && HandOver.boxes(Bodies.bodies, Crowds.BODIES_V1, picture, generation)) return true;
+        if (!able) return Bodies.bodies.count() == 0;
         prepare();
         if (Bodies.through) world();
-        if (Bodies.bodies.count() == 0) return;
+        if (Bodies.bodies.count() == 0) return true;
         GlStateManager.enableDepth();
         GlStateManager.depthMask(true);
         GlStateManager.depthFunc(515);
@@ -140,11 +148,15 @@ final class GlBoxes {
             GlStateManager.disableBlend();
             GlStateManager.enableCull();
         }
+        return true;
     }
 
     /** First the shapes at their size, then the larger ones where those did not go. Each pixel takes one color only. */
     static void outlines() {
+        if (HandOver.boxes(Bodies.fills, Crowds.FILLS_V1, 0, 0)) { HandOver.boxes(Bodies.edges, Crowds.EDGES_V1, 0, 0); return; }
+        if (!able) return;
         prepare();
+        if (Bodies.through && !depth) world();
         boolean once = StencilSetup.ready();
         GlStateManager.enableDepth();
         GlStateManager.depthMask(false);
@@ -247,6 +259,7 @@ final class GlBoxes {
 
     /** The world's depth as it is before the crowd: what lies in front of a body hides it. */
     private static void world() {
+        depth = true;
         Framebuffer from = Minecraft.getMinecraft().getFramebuffer();
         int width = from.framebufferWidth, height = from.framebufferHeight;
         GL13.glActiveTexture(GL13.GL_TEXTURE3);
