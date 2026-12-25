@@ -8,8 +8,8 @@ names = re.findall(r'ENTRY\(\d+, (\w+),', Path(sys.argv[1]).read_text())
 out = Path(sys.argv[2]).resolve(); out.mkdir(parents=True, exist_ok=True)
 have = set(re.findall(r'^API [^;{]*?\b(\w+)\(', (HERE / 'gl.mm').read_text(encoding='utf-8'), re.M))
 missing = [n for n in names if n not in have]
-(out / 'stubs.cpp').write_text('#include <string>\nnamespace atw { void tell(const std::string&); }\n' + ''.join(
-    f'extern "C" __attribute__((visibility("default"))) long {n}() {{ atw::tell("missing: {n}"); return 0; }}\n' for n in missing))
+(out / 'stubs.cpp').write_text('#include <string>\nnamespace atw { void doubt(const std::string&); }\n' + ''.join(
+    f'extern "C" __attribute__((visibility("default"))) long {n}() {{ atw::doubt("missing: {n}"); return 0; }}\n' for n in missing))
 JDK = Path(__import__('os').environ.get('JAVA_HOME') or '/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home')
 flags = ['clang++', f'-I{JDK}/include', f'-I{JDK}/include/darwin', '-std=c++20', '-O2', '-fobjc-arc', '-fvisibility=hidden', '-Wno-deprecated-declarations', '-Wno-dangling-else', '-Wno-parentheses', '-Wno-logical-op-parentheses', '-mmacosx-version-min=13.0', '-c']
 jobs = [(subprocess.Popen([*flags, str(f), '-o', str(out / (f.stem + '.o'))], stderr=subprocess.PIPE, text=True), f) for f in (HERE / 'gl.mm', HERE / 'frame.mm', HERE / 'glsl.cpp', HERE / 'window.mm', out / 'stubs.cpp')]

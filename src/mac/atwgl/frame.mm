@@ -1,17 +1,26 @@
 #include "frame.h"
 #include "window.h"
 #include <set>
+#include <mutex>
+#include <dlfcn.h>
 
 namespace atw {
 Frame frame;
 
 void fail(const char* what,NSError* e) {
-    fprintf(stderr,"[ATW Metal] %s %s\n",what,e.localizedDescription.UTF8String ?: "");
+    fprintf(stderr,"[ATW Metal] %s %s\n",what,e.localizedDescription.UTF8String ?: ""); doubt(what);
     exit(3);
 }
+static std::mutex door;
 void tell(const std::string& once) {
-    static std::set<std::string> told;
+    static std::set<std::string> told; std::lock_guard<std::mutex> l(door);
     if (told.insert(once).second) fprintf(stderr,"[ATW Metal] %s\n",once.c_str());
+}
+
+std::string home() { static std::string at=[] { if (const char* f=getenv("ATW_GL_FOLDER")) return std::string(f); Dl_info i; dladdr((void*)&home,&i); std::string p=i.dli_fname; return p.substr(0,p.rfind('/')); }(); return at; }
+void doubt(const std::string& why) {
+    static std::mutex own; { std::lock_guard<std::mutex> l(own); static bool once=false; if (!once && getenv("ATW_GL_TRIAL")==nullptr) { once=true; if (auto* f=fopen((home()+"/apple").c_str(),"w")) { fputs(why.c_str(),f); fclose(f); } } }
+    tell("not known: "+why+". The next start takes Apple's OpenGL.");
 }
 
 void Frame::start() {
@@ -158,7 +167,7 @@ id<MTLCommandBuffer> Frame::send(bool end,bool wait) { @autoreleasepool {
     [work commit];
     if (shown) waitShown(shown);
     steps.clear(); passes.clear(); draws.clear(); moves.clear(); early.clear(); ranges.clear();
-    auto count=[&](id<MTLCommandBuffer> b) { if (b.status==MTLCommandBufferStatusError) fail("the chip gave up:",b.error); chipTime+=uint64_t((b.GPUEndTime-b.GPUStartTime)*1e9); };
+    auto count=[&](id<MTLCommandBuffer> b) { if (b.status==MTLCommandBufferStatusError) doubt(std::string("the chip gave up: ")+(b.error.localizedDescription.UTF8String?:"")); chipTime+=uint64_t((b.GPUEndTime-b.GPUStartTime)*1e9); };
     if (wait) { [work waitUntilCompleted]; count(work); keep.clear(); if (!end) return work; }
     slots[slot].work=wait?nil:work;
     if (!end) { // The same memory goes on being used: a frame in two parts.

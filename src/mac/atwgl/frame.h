@@ -12,6 +12,10 @@
 namespace atw {
 [[noreturn]] void fail(const char* what,NSError* e=nil);
 void tell(const std::string& once);
+/** Something we do not know or cannot do. It is written down, and the next start takes Apple's OpenGL by itself. */
+void doubt(const std::string& why);
+/** The folder of this library, for what is kept from start to start. */
+std::string home();
 
 struct Texture {
     unsigned name=0;

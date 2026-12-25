@@ -2,6 +2,7 @@ package com.atw.metal;
 
 import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.Instrumentation;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.ProtectionDomain;
 import java.util.Map;
@@ -17,13 +18,44 @@ public final class Gl {
     public static void premain(String option, Instrumentation instrumentation) throws Exception {
         if (!"metal".equals(System.getProperty("atw.gl"))) return;
         Path home = Path.of(Gl.class.getProtectionDomain().getCodeSource().getLocation().toURI()).getParent();
-        System.load(home.resolve("libatwgl.dylib").toString());
+        String why = trust(home);
+        if (why != null) { System.err.println("[ATW Metal] This start takes Apple's OpenGL. " + why); return; }
+        try { System.load(home.resolve("libatwgl.dylib").toString()); }
+        catch (UnsatisfiedLinkError wrong) { System.err.println("[ATW Metal] This start takes Apple's OpenGL. " + wrong.getMessage()); return; }
         instrumentation.redefineModule(Object.class.getModule(), Set.of(), Map.of(ASM, Set.of(Gl.class.getModule())), Map.of(), Set.of(), Map.of());
         System.getProperties().put(FIND, (ToLongFunction<String>) Gl::address);
         System.getProperties().put(END, (Runnable) Gl::frame);
         System.getProperties().put(SYNC, (Consumer<Integer>) on -> sync(on != 0));
         instrumentation.addTransformer(new Turn());
         System.err.println("[ATW Metal] our OpenGL is ready");
+    }
+
+    /**
+     * Why not to start with our library, or null. "apple" holds a reason, written by the library itself, until there is a newer library. "running" is there while a game runs:
+     * "starting" until it has drawn 600 frames, then "playing". Found at a start, the last game did not end by itself. One that never got going is enough, of the others two in a row.
+     */
+    private static String trust(Path home) {
+        Path apple = home.resolve("apple"), running = home.resolve("running"), ended = home.resolve("ended");
+        try {
+            if (Files.exists(apple)) {
+                if (Files.getLastModifiedTime(apple).compareTo(Files.getLastModifiedTime(home.resolve("libatwgl.dylib"))) > 0) return "The last one said: " + Files.readString(apple);
+                Files.delete(apple);
+            }
+            if (Files.exists(running)) {
+                boolean early = Files.readString(running).startsWith("starting"), again = Files.exists(ended);
+                if (early || again) {
+                    String why = early ? "the last start did not get going" : "the last two games did not end by themselves";
+                    Files.writeString(apple, why);
+                    Files.deleteIfExists(running);
+                    Files.deleteIfExists(ended);
+                    return why;
+                }
+                Files.writeString(ended, "1");
+            } else Files.deleteIfExists(ended);
+            Files.writeString(running, "starting");
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> { try { Files.deleteIfExists(running); } catch (java.io.IOException held) { /* The next start counts it. */ } }));
+            return null;
+        } catch (java.io.IOException wrong) { return "Its folder cannot be written: " + wrong; }
     }
 
     private static native long address(String name);
