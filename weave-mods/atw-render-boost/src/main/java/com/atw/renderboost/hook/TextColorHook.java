@@ -19,12 +19,13 @@ public final class TextColorHook extends Hook implements Opcodes {
 
     static boolean change(ClassNode node) {
         for (String part : PARTS) if (node.fields.stream().noneMatch(field -> field.name.equals(part) && field.desc.equals("F"))) return false;
+        // While hooks run, Weave has put a word before the names of what Lunar added.
         MethodNode text = null;
         MethodInsnNode question = null;
         for (MethodNode method : node.methods) for (AbstractInsnNode insn : method.instructions) {
             if (!(insn instanceof MethodInsnNode) || !((MethodInsnNode) insn).name.equals("glGetFloat") || !((MethodInsnNode) insn).desc.equals("(I" + FLOATS + ")V")) continue;
             AbstractInsnNode buffer = insn.getPrevious(), number = buffer == null ? null : buffer.getPrevious();
-            if (question != null || !method.name.equals("renderStringAtPos") || !method.desc.equals("(Ljava/lang/String;ZI)V") || (method.access & ACC_STATIC) != 0
+            if (question != null || !NameParseHookStage.logicalName(method.name).equals("renderStringAtPos") || !method.desc.equals("(Ljava/lang/String;ZI)V") || (method.access & ACC_STATIC) != 0
                     || buffer.getOpcode() != GETSTATIC || !((FieldInsnNode) buffer).desc.equals(FLOATS) || !(number instanceof IntInsnNode) || ((IntInsnNode) number).operand != 2816) return false;
             text = method;
             question = (MethodInsnNode) insn;

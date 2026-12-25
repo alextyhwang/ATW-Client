@@ -54,6 +54,13 @@ class TextColorHookTest implements Opcodes {
         assertEquals(0, to.position(), "Lunar reads it from its beginning");
     }
 
+    /** As Weave shows it to a hook. The finished classes in ATW_BAKED no longer have this name. */
+    @Test void lunarsMethodIsFoundUnderWeavesNameForIt() {
+        ClassNode node = font(1, 2816);
+        node.methods.get(1).name = NameParseHookStage.PREFIX + "renderStringAtPos";
+        assertTrue(TextColorHook.change(node));
+    }
+
     @Test void anotherFontStaysAsItIs() {
         for (ClassNode other : new ClassNode[]{font(0, 2816), font(2, 2816), font(1, 2982)}) {
             int before = other.methods.get(1).instructions.size();
