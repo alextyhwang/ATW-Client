@@ -22,6 +22,16 @@ word one to two seconds earlier.
 
 ## Native Metal
 
+C, 2026-12-25. [Native scene](research/metal-1.8.9.md#native-scene-replay) from the same 19,443-call recording as
+the driver tests below. 40 players at 2400×1560, 300 prepared frames per run, Apple/Metal/Metal/Apple at nice 19,
+background CPU peaked at 1.04 cores. Wall interval in ms with up to three unfinished GL frames or two on Metal.
+GL includes recorded uploads. Metal reuses the prepared meshes and textures while copying state and poses per frame.
+No Java, presentation or window. These timings cannot be converted into in-game FPS.
+
+| Step | Apple | Native Metal | Scope |
+|---|---|---|---|
+| Full scene, compatible terrain ranges combined, other draws in original order | 4.601 and 4.568 | 2.985 and 2.973. Median submit 0.194 and 0.185, GPU 2.959 and 2.958 | About 35% less elapsed time for prepared work. Of 3,744,000 pixels, 3 differ by more than 8 in a channel, none by more than 32. Before trail blending, 2,377 and 161 respectively, mostly distant foliage. |
+
 C, 2026-12-25. [Body test](research/metal-1.8.9.md#native-body-test) from a 40-player recording, 2400×1560,
 two runs of 1,000 repeats after warmup, background CPU at most 1.50 cores. Times in ms. No window.
 

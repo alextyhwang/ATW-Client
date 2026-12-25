@@ -120,6 +120,36 @@ The timed loop alternates two shared pose buffers. `issue` includes copying pose
 All three are in nanoseconds. Extraction, initial uploads, shader compilation and readback happen outside timing.
 The [result](../SPEED_LOG.md#native-metal) excludes ground, gear, names, outlines, hand, HUD and presentation.
 
+### Native scene replay
+
+Use the unhurt crowd recording with Render Regions, normal body and stencil shaders, ATW's angled map and
+the stock trail and copy passes. From the build directory run
+
+```sh
+ATW_NATIVE_SCENE=scene.metal nice -n 19 ./replay apple PRIVATE.gz FRAME WIDTH HEIGHT apple.ppm 300
+python3 /path/to/compare.py apple.ppm apple.ppm.metal.ppm --diff scene-diff.png
+```
+
+One repeat just saves the pair. `ATW_SCENE_END` stops after a one-based GL call number. Choose a point outside
+a primitive with the intended framebuffer bound. Also compare before the trail pass. Its previous frame can
+hide missing geometry. Use `ATW_REPLAY_DUMP` in a separate ordinary replay to locate that boundary.
+
+During preparation [the adapter](../../src/mac/metal189/extract.inc) reads the original arrays while lists compile,
+then records the matrices and render state at each call. It gathers 28-byte region vertices in draw order and adds
+a 4-byte index into the frame's state array. It reads textures once, including the previous frame's feedback.
+Textures already drawn in this frame come from Metal. The [scene](../../src/mac/metal189/scene.h) holds plain data.
+[The encoder](../../src/mac/metal189/scene.mm) only uses Metal. It caches pipelines, depth/stencil and sampler states,
+alternates two shared buffers for uniforms and poses, and keeps the original order for stencil masks, bodies, equipment,
+labels, translucency and the hand. The build adapts [the shared map](../../weave-mods/optimal-zone/src/main/resources/atw-overlay/diorama.glsl)
+for [the Metal shaders](../../src/mac/metal189/scene.metal). Compilation uses the system's runtime compiler.
+
+The first Metal frame supplies the picture, before the warmups change feedback history. Timing uses the same
+fields as the body test. The [trial](../SPEED_LOG.md#native-metal) covers drawing a prepared frame.
+GL extraction, mesh building, buffer and texture updates from the game, Java, input and display are outside it.
+The adapter supports the layouts and state combinations in this recording. It assumes a full viewport, a common
+depth/stencil target per pass, no pack, ordinary two-light models and the simple trail and copy uniforms.
+Treat other recordings as development inputs. Check each pass before trusting their numbers.
+
 ## Original alternatives
 
 **A. gl4es on ANGLE.** Two finished parts, one window to make, two places in LWJGL to turn. It shows soon whether the picture is right and how much Metal brings. Its ceiling is lower: every call still goes

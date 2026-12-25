@@ -47,6 +47,8 @@ static inline uint64_t dispatch(unsigned op, const uint64_t* a) {
     }
 }
 
+#include "extract.inc"
+static bool nativeScene;
 static uint64_t invoke(unsigned op, const uint64_t* a) {
     if (!procs[op]) procs[op] = symbol(entries[op].name.data());
     if (prepare) {
@@ -56,7 +58,10 @@ static uint64_t invoke(unsigned op, const uint64_t* a) {
         cmd.ordinal=ordinal;
         std::copy_n(a,entries[op].count,cmd.args);
     }
-    return dispatch(op,a);
+    if (nativeScene && op!=op_glEnd) extract::capture(op,a);
+    uint64_t result=dispatch(op,a);
+    if (nativeScene && op==op_glEnd) extract::capture(op,a);
+    return result;
 }
 
 static uint64_t now() { return clock_gettime_nsec_np(CLOCK_UPTIME_RAW); }
@@ -679,12 +684,21 @@ int main(int argc,char** argv) {
         std::deque<Packet> storage;
         int iterations=argc>7 ? atoi(argv[7]) : 0;
         if (iterations<0 || iterations>5000) fail("invalid iteration count");
+        const char* sceneShader=getenv("ATW_NATIVE_SCENE");
+        nativeScene=sceneShader!=nullptr;
+        if (nativeScene) {
+            if (strcmp(argv[1],"apple") || !iterations) fail("scene test requires Apple and a repeat count");
+            extract::scene.width=width;extract::scene.height=height;
+            if (auto* value=getenv("ATW_SCENE_END")) extract::limit=atoi(value);
+        }
         bool bodies=getenv("ATW_NATIVE_BODIES")!=nullptr;
         if (bodies && (strcmp(argv[1],"apple") || !iterations)) fail("body test requires Apple and a repeat count");
         for (frame=0;frame<=unsigned(target);frame++) @autoreleasepool {
             replay.captured=false;
             for (ordinal=1;;++ordinal) {
-                prepare=frame==unsigned(target) && iterations;
+                extract::active=nativeScene && frame==unsigned(target);
+                if (extract::active && extract::limit && ordinal>extract::limit) break;
+                prepare=!nativeScene && frame==unsigned(target) && iterations;
                 auto& packet=prepare ? storage.emplace_back() : temp;
                 packet.next(in);
                 if (!packet.h.op) break;
@@ -709,6 +723,11 @@ int main(int argc,char** argv) {
         gzclose(in);
         if (iterations) {
             prepare=false;
+            if (nativeScene) {
+                auto dest=std::string(replay.path)+".metal.ppm";
+                metal::render(extract::scene,sceneShader,dest.c_str(),iterations);
+                return 0;
+            }
             if (bodies) { captureBodies(replay,iterations); return 0; }
             if (getenv("ATW_REPLAY_DUMP")) {
                 for (const auto& cmd:tape) {

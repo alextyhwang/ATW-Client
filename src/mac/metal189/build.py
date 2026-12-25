@@ -16,6 +16,23 @@ def run(*command, cwd=None):
     subprocess.run(command, cwd=cwd, check=True)
 
 
+def map_shader():
+    shared = HERE.parents[2] / "weave-mods/optimal-zone/src/main/resources/atw-overlay/diorama.glsl"
+    code = shared.read_text(encoding="utf-8").replace("vec", "float").replace("mod(", "fmod(")
+    code = code.replace("greaterThan(abs(origin - ring.xy), float2(ring.z))", "abs(origin - ring.xy) > float2(ring.z)")
+    return code.replace("float3 cutout) {", """float3 cutout, texture2d<float> terrain, texture2d<float> underside) {
+    constexpr sampler lookup(coord::normalized,address::repeat,filter::nearest);
+    #define columnAt(cell) terrain.sample(lookup, (cell + 0.5f) / 256.0f)
+    #define spanAt(cell) underside.sample(lookup, (cell + float2(0.25f,0.5f)) / 256.0f)
+    #define sideAt(cell) underside.sample(lookup, (cell + float2(0.75f,0.5f)) / 256.0f)""") + """
+fragment float4 mapColor(Out o [[stage_in]], const device State* states [[buffer(1)]],
+                         texture2d<float> terrain [[texture(0)]], texture2d<float> underside [[texture(1)]]) {
+    const device State& s=states[o.state];
+    return diorama(o.uv*256.0f,s.map[0].xy,s.map[1],s.map[2].xyz,s.map[3].xyz,terrain,underside);
+}
+"""
+
+
 def build(checkout, out):
     if out.exists() and any(out.iterdir()):
         raise SystemExit("Use a new output directory outside the repository")
@@ -47,8 +64,10 @@ def build(checkout, out):
         run(*flags, "-dynamiclib", "-I", jdk / "include", "-I", jdk / "include/darwin",
             HERE / "record.cpp", "-o", recorder)
         run(*flags, "-O3", "-fobjc-arc", "-framework", "Metal", "-framework", "Foundation",
-            HERE / "replay.mm", HERE / "native.mm", "-o", out / "replay")
+            HERE / "replay.mm", HERE / "native.mm", HERE / "scene.mm", "-o", out / "replay")
         shutil.copy(HERE / "body.metal", out)
+        (out / "scene.metal").write_text((HERE / "scene.metal").read_text(encoding="utf-8") + "\n" + map_shader(),
+                                         encoding="utf-8")
         for lib in (recorder, driver):
             run("codesign", "--force", "--sign", "-", lib)
             run("codesign", "--verify", lib)
