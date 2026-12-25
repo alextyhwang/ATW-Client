@@ -9,7 +9,7 @@
 //      use {key} / remove {name} / move {name, up}
 //      look {path}                        a closer look at one pack
 // Out  icon {icon, png}                   once for each icon, before the first row that shows it
-//      rows {rows, packs, incompatible, hint, status, busy}
+//      rows {rows, packs, incompatible, hint, status, busy, looking}
 //      look {path, png, items, blocks, wide}   the larger icon, and pictures of what the pack changes (PackLook)
 //      size {path, text}
 //

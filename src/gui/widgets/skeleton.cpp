@@ -158,7 +158,7 @@ int Skeleton::last(const QString& what, int fits) {
         if (file.open(QIODevice::ReadOnly))
             counts = QJsonDocument::fromJson(file.readAll()).object();
     }
-    return qMax(0, counts[what].toInt(fits));
+    return qMax(0, counts.value(what).toInt(fits));
 }
 
 void Skeleton::remember(const QString& what, int count) {

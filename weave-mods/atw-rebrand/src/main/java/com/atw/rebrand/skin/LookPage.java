@@ -34,6 +34,8 @@ final class LookPage {
     private static final float FRONT = -24, BACK = 152, MODEL = 12;
 
     private static final Scroll SKINS = new Scroll(), CAPES = new Scroll();
+    /** The player and the capes until it is known what the account wears; the list of skins is there earlier. */
+    private static final Skeleton SOON = new Skeleton(), LIST = new Skeleton();
     private static final Map<Object, DynamicTexture> TEXTURES = new HashMap<>();
     private static final Map<BufferedImage, BufferedImage> CAPES_OUTSIDE = new HashMap<>();
     private static Look look;
@@ -110,20 +112,24 @@ final class LookPage {
         if (skin != null && skin.same(state.skin())) skin = null;
         if (tryingCape && Objects.equals(cape, worn)) { cape = null; tryingCape = false; }
         if (state.profile() == null && !state.busy()) { cape = null; tryingCape = false; }
+        boolean loading = state.profile() == null && state.busy();
+        SOON.expect(loading);
+        LIST.expect(loading && look.skins().isEmpty());
+        boolean empty = loading || SOON.covers();
         SkinImage shownSkin = skin != null ? skin : state.skin();
         String shownCape = tryingCape ? cape : worn;
 
-        preview(state, shownSkin, shownCape);
+        preview(state, shownSkin, shownCape, empty && skin == null);
         Page.segments(TABS, onCapes ? 1 : 0, Room.start, Room.top, 240, 44, Type.BAR, true, TABS, chosen -> { onCapes = chosen == 1; placed = false; target = nearest(onCapes ? BACK : FRONT); });
         action(look, worn);
-        if (onCapes) capes(state, shownCape, worn);
-        else skins(look, state, shownSkin);
-        status(look, state);
+        if (onCapes) capes(state, shownCape, worn, empty);
+        else skins(look, state, shownSkin, LIST.covers());
+        if (!loading) status(look, state);
     }
 
     // ---- The player ----
 
-    private static void preview(Look.State state, SkinImage shownSkin, String shownCape) {
+    private static void preview(Look.State state, SkinImage shownSkin, String shownCape, boolean nobody) {
         Page.rect(Room.left, Room.top, Room.side, Room.end - Room.top, PANEL);
         String name = Minecraft.getMinecraft().getSession().getUsername();
         if (state.profile() != null) name = state.profile().name();
@@ -137,7 +143,9 @@ final class LookPage {
         // The crown is around the lower edge of the hair, a little below the top of the head.
         float crown = middle - 14.5f * model;
         Crown.behind(Room.left + Room.side / 2, crown, model);
-        LookModel.draw(skinTexture(shownSkin), slim(shownSkin), pictured == null ? 0 : texture(pictured), Paint.x(Room.left + Room.side / 2), Paint.y(middle), model * Paint.s, yaw, 9);
+        // Nobody else's skin while that of the account is on its way.
+        if (!nobody) LookModel.draw(skinTexture(shownSkin), slim(shownSkin), pictured == null ? 0 : texture(pictured), Paint.x(Room.left + Room.side / 2), Paint.y(middle), model * Paint.s, yaw, 9);
+        if (nobody || skin == null) Skeleton.figure(Room.left + Room.side / 2 - 8 * model, middle - 16 * model, model, 0xFF29292D, SOON.amount());
         Crown.front(Room.left + Room.side / 2, crown, model);
 
         boolean armed = shownSkin != null && shownSkin != SkinImage.DEFAULT;
@@ -206,13 +214,15 @@ final class LookPage {
     // ---- Skins ----
 
     /** A new file first, then the skins worn before and the included ones. */
-    private static void skins(Look look, Look.State state, SkinImage shown) {
-        List<Look.Choice> list = look.skins();
+    private static void skins(Look look, Look.State state, SkinImage shown, boolean blank) {
+        List<Look.Choice> list = blank ? List.of() : look.skins();
         boolean idle = !state.busy(), choosing = LookPicker.open();
         SkinImage worn = state.skin() == SkinImage.DEFAULT ? stock() : state.skin(), seen = shown == SkinImage.DEFAULT ? worn : shown;
         if (!Keyboard.isKeyDown(Keyboard.KEY_DELETE) && !(MAC && Keyboard.isKeyDown(Keyboard.KEY_BACK))) released = true;
         aimed = null;
-        begin(SKINS, list.size() + 1, SKIN_HEIGHT);
+        int shapes = LIST.amount() > 0 ? Skeleton.last("skins", 2 * columns()) : 0;
+        if (!state.busy() && !blank && state.profile() != null) Skeleton.remember("skins", list.size() + 1);
+        begin(SKINS, blank ? Math.max(1, shapes) : list.size() + 1, SKIN_HEIGHT);
         tile(SKINS, SKIN_HEIGHT, 0, choosing ? "Choosing..." : "Upload", false, false, idle && !choosing, null, 0, 0, Icon.PLUS, () -> LookPicker.choose(look::openFile), null);
         for (int i = 0; i < list.size(); i++) {
             Look.Choice choice = list.get(i);
@@ -222,6 +232,8 @@ final class LookPage {
             boolean over = tile(SKINS, SKIN_HEIGHT, i + 1, name, isWorn, each.same(seen), idle, each.front(), 96, 192, null, () -> { tryOn(each); if (Crown.WHO.equals(choice.name())) Crown.begin(each.picture); }, () -> remove(choice));
             if (over || aimed == null && skin != null && each.same(skin)) aimed = choice;
         }
+        // While they go away they lie over the real ones.
+        for (int i = 1; i < (blank ? shapes : Math.min(shapes, list.size() + 1)); i++) shape(SKINS, SKIN_HEIGHT, i, 96, 192, LIST.amount());
         end(SKINS);
     }
 
@@ -255,9 +267,17 @@ final class LookPage {
 
     // ---- Capes ----
 
-    private static void capes(Look.State state, String shown, String worn) {
+    private static void capes(Look.State state, String shown, String worn, boolean empty) {
         Profile profile = state.profile();
         List<Profile.Cape> capes = profile == null ? List.of() : profile.capes();
+        int shapes = SOON.amount() > 0 ? Skeleton.last("capes", 3 * columns()) : 0;
+        if (empty) {
+            begin(CAPES, Math.max(1, shapes), CAPE_HEIGHT);
+            for (int i = 0; i < shapes; i++) shape(CAPES, CAPE_HEIGHT, i, 60, 96, SOON.amount());
+            end(CAPES);
+            return;
+        }
+        if (profile != null && !state.busy()) Skeleton.remember("capes", capes.isEmpty() ? 0 : capes.size() + 1);
         if (capes.isEmpty()) {
             Page.rect(Room.start, grid(), across(), view(), 0xFF2A2A2C);
             String text = profile == null ? state.busy() ? "" : "Your capes show up here once they can be loaded." : "This account has no capes. Minecraft gives them out at events.";
@@ -273,8 +293,12 @@ final class LookPage {
         for (int i = 0; i < capes.size(); i++) {
             Profile.Cape each = capes.get(i);
             BufferedImage picture = state.capes().get(each.id());
+            // Without a picture while the engine only loads, and has no words for it: that is on its way.
+            boolean soon = picture == null && state.busy() && look().message(state) == null;
             tile(CAPES, CAPE_HEIGHT, i + 1, each.name(), each.worn(), each.id().equals(shown), !state.busy(), picture == null ? null : CAPES_OUTSIDE.computeIfAbsent(picture, SkinImage::outside), 60, 96, null, () -> tryCape(each.id()), null);
+            if (soon) picture(CAPES, CAPE_HEIGHT, i + 1, 60, 96, 0xFF46464A, 1);
         }
+        for (int i = 0; i < Math.min(shapes, capes.size() + 1); i++) shape(CAPES, CAPE_HEIGHT, i, 60, 96, SOON.amount());
         end(CAPES);
     }
 
@@ -290,6 +314,21 @@ final class LookPage {
     private static void end(Scroll scroll) {
         Page.unclip();
         scroll.bar( grid(), view());
+    }
+
+    /** Where a tile is going to be: its ground, the picture and the name. */
+    private static void shape(Scroll scroll, float height, int index, float wide, float tall, float amount) {
+        float x = Room.start + index % columns() * (tile() + GAP), y = grid() + index / columns() * (height + GAP) - scroll.at(), name = 2 * Math.round(tile() * (index % 3 == 0 ? 0.22f : index % 3 == 1 ? 0.3f : 0.18f));
+        if (y >= grid() + view() || y + height <= grid()) return;
+        Skeleton.piece(x, y, tile(), height, 0xFF2B2B2D, amount);
+        Skeleton.piece(x + 2 * Math.round((tile() - name) / 4), y + height - 24, name, 12, 0xFF37373A, amount);
+        picture(scroll, height, index, wide, tall, 0xFF37373A, amount);
+    }
+
+    private static void picture(Scroll scroll, float height, int index, float wide, float tall, int color, float amount) {
+        float x = Room.start + index % columns() * (tile() + GAP) + (tile() - wide) / 2, y = grid() + index / columns() * (height + GAP) - scroll.at() + (height - 26) / 2 + 2 - tall / 2;
+        if (tall == 2 * wide) Skeleton.figure(x, y, wide / 16, color, amount);
+        else Skeleton.piece(x, y, wide, tall, color, amount);
     }
 
     /** One skin or cape, and whether the pointer is on it. The worn one has an outline in the accent color and a check, the one being looked at a lighter card. */

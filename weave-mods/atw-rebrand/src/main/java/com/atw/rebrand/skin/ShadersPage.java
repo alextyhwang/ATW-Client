@@ -17,6 +17,9 @@ public final class ShadersPage {
     private static final int CARD = 0xFF313135, OVER = 0xFF3C3C41;
 
     private static final Scroll SCROLL = new Scroll();
+    /** The cards until the launcher has said which there are, and how many there were the last time. */
+    private static final Skeleton SOON = new Skeleton();
+    private static int last = 4;
     private static final Map<String, Object> KEYS = new HashMap<>();
     private static final Object LEVELS = new Object();
     private static boolean opened, focused;
@@ -69,13 +72,20 @@ public final class ShadersPage {
         State state = link.state();
         bar(state, loading);
         if (link.failed()) { centered("The shaders could not be listed."); return; }
-        if (state == null) return;
+        SOON.expect(state == null);
+        if (state == null) {
+            Page.clip(Room.left, Room.list, Room.width, Room.end - Room.list);
+            for (int i = 0; i < last; i++) shape(Room.left + i % 2 * (wide() + GAP), Room.list + i / 2 * (HIGH + GAP), SOON.amount());
+            Page.unclip();
+            return;
+        }
         float top = Room.list;
         if (!state.offer().button().isEmpty()) { offer(state.offer()); top += OFFER; }
         boolean live = !Shaders.busy();
         int cards = 0;
         for (Row row : state.rows()) if (row.card()) cards++;
         float tall = (cards + 1) / 2 * (HIGH + GAP);
+        last = cards;
         SCROLL.measure(tall + (state.rows().size() - cards) * STEP, Room.end - top);
         Page.clip(Room.left, top, Room.width, Room.end - top);
         float y = top - SCROLL.at(), line = y + tall;
@@ -83,7 +93,10 @@ public final class ShadersPage {
         for (Row row : state.rows()) {
             if (row.card()) {
                 float at = y + card / 2 * (HIGH + GAP);
-                if (at < Room.end && at + HIGH > top) card(row, Room.left + card % 2 * (wide() + GAP), at, live);
+                if (at < Room.end && at + HIGH > top) {
+                    card(row, Room.left + card % 2 * (wide() + GAP), at, live);
+                    shape(Room.left + card % 2 * (wide() + GAP), at, SOON.amount());
+                }
                 card++;
             } else {
                 if (line < Room.end && line + STEP > top) line(row, line, live);
@@ -109,7 +122,7 @@ public final class ShadersPage {
             Page.segments(new String[]{"Low", "Medium", "High"}, Math.max(0, state.level()), right, Room.top + 8, 270, 36, Type.NOTE, !Shaders.busy(), LEVELS, choice -> Shaders.LINK.level(choice));
             right -= 20;
         } else right -= Room.INSET - 8;
-        String words = !loading.isEmpty() ? loading : state == null ? Shaders.ENGINE.present() && !Shaders.LINK.failed() ? "Loading..." : "" : state.status();
+        String words = !loading.isEmpty() ? loading : state == null ? "" : state.status();
         List<String> lines = Page.wrap(words, Type.NOTE, right - left);
         float step = 20;
         for (int i = 0; i < Math.min(2, lines.size()); i++)
@@ -126,6 +139,12 @@ public final class ShadersPage {
 
     private static Object key(Row row) { return KEYS.computeIfAbsent(row.kind + row.key, ignored -> new Object()); }
 
+    private static void shape(float x, float y, float amount) {
+        Skeleton.piece(x, y, wide(), HIGH, 0xFF2B2B2E, amount);
+        Skeleton.piece(x + 16, y + HIGH - 68, 180, 22, 0xFF39393C, amount);
+        Skeleton.piece(x + 16, y + HIGH - 28, 280, 12, 0xFF39393C, amount);
+    }
+
     private static void card(Row row, float x, float y, boolean live) {
         boolean off = row.kind.equals("off"), over = Page.over(x, y, wide(), HIGH);
         if (live) Page.area(x, y, wide(), HIGH, button -> {
@@ -138,8 +157,10 @@ public final class ShadersPage {
         String name = (off ? "off" : row.key) + "-card";
         int width = Math.round(wide() * s), height = Math.round(HIGH * s), picture = ShaderPictures.texture(name, width, height);
         if (picture != 0) Paint.texture(picture, Math.round(Paint.x(x)), Math.round(Paint.y(y)), width, height, 0, 0, 1, 1, 0xFFFFFFFF);
+        boolean soon = picture == 0 && ShaderPictures.soon(name, width, height);
+        if (soon) Skeleton.piece(x, y, wide(), HIGH, 0xFF2B2B2E, 1);
         Paint.begin();
-        if (picture == 0) {
+        if (picture == 0 && !soon) {
             // Without the pictures: evening light over water, in the accent color.
             Paint.gradient(Paint.x(x), Paint.y(y), wide() * s, 132 * s, off ? 0xFF4A4B52 : 0xFF000000 | accent.edge, off ? 0xFF5B5C64 : 0xFF000000 | accent.top);
             Paint.gradient(Paint.x(x), Paint.y(y + 132), wide() * s, 88 * s, off ? 0xFF3D3E45 : 0xFF000000 | accent.middle, off ? 0xFF33343A : 0xFF000000 | accent.bottom);

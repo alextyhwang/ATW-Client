@@ -27,10 +27,6 @@
 #include "gui/widgets/segmentswitch.h"
 #include "util/fs.h"
 
-namespace {
-constexpr int kTogetherMs = 3000;   // what is found in this time appears at once, in its order; later each pack as it is found
-}
-
 PacksPage::PacksPage(Config& config, QWidget* parent) : ConfigurationPage(config, parent) {
     search = new QLineEdit();
     search->setFixedSize(200, AtwTheme::Metrics::FieldHeight);
@@ -224,7 +220,7 @@ void PacksPage::showRows() {
     }
     QVector<PackRow> rows = book.rows(search->text());
     const bool all = search->text().trimmed().isEmpty();
-    if (all && ((looking && sinceScan.elapsed() < kTogetherMs) || soon.holds())) {
+    if (all && ((looking && sinceScan.elapsed() < PackBook::kTogetherMs) || soon.holds())) {
         const auto rest = std::find_if(rows.begin() + 1, rows.end(), [](const PackRow& row) { return row.kind == PackRow::Kind::Header; });
         rows.erase(rest, rows.end());
         // "No other packs" would lie where the shapes are.
