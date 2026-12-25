@@ -6,6 +6,7 @@ import net.minecraft.client.renderer.entity.RenderPlayer;
 import net.minecraft.client.renderer.entity.RendererLivingEntity;
 import net.minecraft.entity.EntityLivingBase;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Optional;
 import java.util.UUID;
@@ -47,7 +48,18 @@ final class Lunar {
         catch (ReflectiveOperationException other) { return true; }
     }
 
-    static boolean theirs(Object layer) { return look != null && layer.getClass().getName().startsWith("com.moonsworth.lunar."); }
+    /** A layer of Lunar's that only draws for those it knows. */
+    static boolean theirs(Object layer) { return look != null && layer.getClass().getName().startsWith("com.moonsworth.lunar.") && !raised(layer); }
+
+    /** Lunar's 3D Skins: up close the outer layer of a skin is hidden, and this layer draws it as raised blocks. */
+    static boolean raised(Object layer) {
+        for (Field field : layer.getClass().getDeclaredFields()) try {
+            field.setAccessible(true);
+            Object inside = field.get(layer);
+            if (inside != null && inside.getClass().getName().startsWith(LunarNames.RAISED_SKINS)) return true;
+        } catch (ReflectiveOperationException other) { return true; }
+        return false;
+    }
 
     /** Something of Lunar's does not want this player to be seen. */
     static boolean hides(Object render, AbstractClientPlayer player, double x, double y, double z, float partial) {

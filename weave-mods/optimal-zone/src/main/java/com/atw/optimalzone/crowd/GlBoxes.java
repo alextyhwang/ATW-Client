@@ -17,10 +17,10 @@ final class GlBoxes {
     private static final int DEPTH = GL14.GL_DEPTH_COMPONENT24;
 
     private static final class Program {
-        final int id, round, fog, screen, flash, atlas;
+        final int id, round, fog, screen, flash, atlas, others;
         Program(String vertex, String fragment) {
             id = Game.program(vertex, fragment, BoxShader.ATTRIBUTES);
-            round = at("round"); fog = at("fog"); screen = at("screen"); flash = at("flash"); atlas = at("atlas");
+            round = at("round"); fog = at("fog"); screen = at("screen"); flash = at("flash"); atlas = at("atlas"); others = at("others");
             GL20.glUseProgram(id);
             GL20.glUniform1i(at("skins"), 0);
             GL20.glUniform1i(at("lightmap"), 1);
@@ -163,8 +163,13 @@ final class GlBoxes {
         }
         try {
             use(outline);
-            stream(Bodies.fills, false);
-            stream(Bodies.edges, false);
+            // Behind the world, then behind others.
+            for (int go = 0; go < 2; go++) {
+                GL20.glUniform1f(outline.others, go);
+                GlStateManager.depthFunc(go == 0 ? 515 : 516);
+                stream(Bodies.fills, false);
+                stream(Bodies.edges, false);
+            }
         } finally {
             GL20.glUseProgram(0);
             if (once) {
@@ -172,6 +177,7 @@ final class GlBoxes {
                 GL11.glStencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_KEEP);
                 GL11.glDisable(GL11.GL_STENCIL_TEST);
             }
+            GlStateManager.depthFunc(515);
             GlStateManager.enableAlpha();
             GlStateManager.disableBlend();
             GlStateManager.depthMask(true);

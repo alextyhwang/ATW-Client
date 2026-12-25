@@ -6,7 +6,8 @@ public final class BoxShader {
     public static final String[] ATTRIBUTES = {"corner", "coef", "normal", "inset", "row0", "row1", "row2", "place", "size", "texels", "tint", "state", "hidden"};
     public static final int STILL = 4;
     /** How far a body that shows through walls comes nearer, in depth of the window: the polygon offset of 1,100,000 units it had before. */
-    private static final String NEARER = "0.13113";
+    public static final float NEAR = 0.13113F;
+    private static final String NEARER = String.valueOf(NEAR);
 
     private BoxShader() {}
 
@@ -53,25 +54,29 @@ public final class BoxShader {
             + "    gl_FragColor = c;\n"
             + "}\n";
 
-    /** Outlines. All boxes of one living thing lie at one depth, a block behind its middle: its own body stands before them, others stand where they are. */
+    /**
+     * Outlines, in two goes. Behind the world (others 0): all boxes of one living thing lie at one depth, a block behind its middle, so that its own body stands before
+     * them. Behind other living things (others 1), with the depth test turned round: a block before its middle, so that only what stands nearer than that hides it.
+     */
     public static final String OUTLINE_VERTEX = HEAD
-            + "uniform sampler2D lightmap; varying vec4 color; varying float always;\n"
+            + "uniform sampler2D lightmap; uniform float others; varying vec4 color; varying float always;\n"
             + "void main() {\n"
             + "    vec4 world = stand();\n"
             + "    vec4 clip = gl_ModelViewProjectionMatrix * world;\n"
             + "    depth = clip.zw;\n"
             + "    always = state.w > 3.5 ? 1.0 : 0.0;\n"
-            + "    vec4 middle = gl_ProjectionMatrix * vec4(0.0, 0.0, (gl_ModelViewMatrix * vec4(place.xyz, 1.0)).z - 1.0, 1.0);\n"
-            + "    gl_Position = vec4(clip.xy, (always > 0.5 ? -0.999 : max(-0.999, middle.z / middle.w - " + NEARER + ")) * clip.w, clip.w);\n"
+            + "    float middle = (gl_ModelViewMatrix * vec4(place.xyz, 1.0)).z;\n"
+            + "    vec4 plane = gl_ProjectionMatrix * vec4(0.0, 0.0, others > 0.5 ? min(middle + 1.0, -0.06) : middle - 1.0, 1.0);\n"
+            + "    gl_Position = vec4(clip.xy, (always > 0.5 ? -0.999 : max(-0.999, plane.z / plane.w - " + NEARER + ")) * clip.w, clip.w);\n"
             + "    color = vec4(tint.rgb * texture2DLod(lightmap, (state.xy + 8.0) / 256.0, 0.0).rgb, tint.a);\n"
             + "    vec3 eye = (gl_ModelViewMatrix * world).xyz;\n"
             + "    away = round > 0.5 ? length(eye) : abs(eye.z);\n"
             + "}\n";
 
     public static final String OUTLINE_FRAGMENT = "#version 120\n"
-            + "uniform sampler2D world; uniform vec2 screen; uniform int fog; varying vec4 color; varying float always, away; varying vec2 depth;\n"
+            + "uniform sampler2D world; uniform vec2 screen; uniform int fog; uniform float others; varying vec4 color; varying float always, away; varying vec2 depth;\n"
             + "void main() {\n"
-            + "    if (always < 0.5 && depth.x / depth.y * 0.5 + 0.5 <= texture2D(world, gl_FragCoord.xy / screen).r) discard;\n"
+            + "    if (always < 0.5 && others < 0.5 && depth.x / depth.y * 0.5 + 0.5 <= texture2D(world, gl_FragCoord.xy / screen).r) discard;\n"
             + "    vec4 c = color;\n"
             + Fog.APPLY
             + "    gl_FragColor = c;\n"

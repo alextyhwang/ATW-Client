@@ -58,6 +58,8 @@ public final class Bodies {
         float scale;
         byte flags;
         int left, right;
+        /** Which parts of the skin's outer layer are flat, a bit each. The others Lunar draws raised. */
+        int outer;
         boolean aims;
         ResourceLocation skin;
         final ItemStack[] things = new ItemStack[5];
@@ -148,7 +150,7 @@ public final class Bodies {
             ALL.add(rig);
         }
         rig.seen = now;
-        if (rig.who != who || rig.render != render || changed(rig, who) || now - rig.read > FRESH && budget-- > 0) {
+        if (rig.who != who || rig.render != render || rig.read == 0 || changed(rig, who) || now - rig.read > FRESH && budget-- > 0) {
             rig.who = who;
             rig.render = render;
             rig.read = now;
@@ -168,6 +170,19 @@ public final class Bodies {
             EventBus.postEvent(new RenderLivingEvent.Post(render, who, x, y, z, partial));
         } finally { taking = false; }
         return true;
+    }
+
+    private static int outer(ModelRenderer[] bones) {
+        int flat = 0;
+        for (int i = 0; i < 6; i++) if (bones[6 + i].showModel) flat |= 1 << i;
+        return flat;
+    }
+
+    /** Asks the game which parts are to be seen now: raised skins become flat with distance. */
+    private static void look(Rig rig) {
+        if (!(rig.who instanceof AbstractClientPlayer player) || rig.refused || rig.away || rig.bones == null) return;
+        ((RenderPlayer) (Object) rig.render).setModelVisibilities(player);
+        if (outer(rig.bones) != rig.outer) rig.read = 0;
     }
 
     /** Cheap signs that somebody has to be written down anew at once. */
@@ -259,8 +274,9 @@ public final class Bodies {
         }
         for (int i = 0; i < 4 && !ALL.isEmpty(); i++) {
             Rig rig = ALL.remove(ALL.size() - 1);
-            if (now - rig.seen > GONE) RIGS.removeObject(rig.id);
-            else ALL.add(0, rig);
+            if (now - rig.seen > GONE) { RIGS.removeObject(rig.id); continue; }
+            ALL.add(0, rig);
+            if (rig.seen == now) look(rig);
         }
     }
 
@@ -279,8 +295,9 @@ public final class Bodies {
         GlStateManager.scale(-rig.scale, -rig.scale, rig.scale);
         GlStateManager.translate(0, -LIFT, 0);
         GlStateManager.enableAlpha();
-        if (l.through) { GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL); GL11.glPolygonOffset(1, -1_100_000); }
+        if (l.through) nearer();
         try {
+            if (rig.outer != 63) look(rig);
             pose(rig, l.swing, l.amount, l.age, l.head, l.pitch, l.partial);
             for (LayerRenderer<EntityLivingBase> layer : rig.rest) {
                 boolean bright = render.setBrightness(rig.who, l.partial, layer.shouldCombineTextures());
@@ -288,10 +305,21 @@ public final class Bodies {
                 if (bright) render.unsetBrightness();
             }
         } finally {
-            if (l.through) { GL11.glPolygonOffset(0, 0); GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL); }
+            if (l.through) { GL11.glMatrixMode(GL11.GL_PROJECTION); GL11.glPopMatrix(); GL11.glMatrixMode(GL11.GL_MODELVIEW); }
             GlStateManager.disableRescaleNormal();
             GlStateManager.popMatrix();
         }
+    }
+
+    /** As near as the shader brings a body that shows through walls. A polygon offset would not do: each driver has its own idea of how much one unit is. */
+    private static void nearer() {
+        numbers.clear();
+        GL11.glGetFloat(GL11.GL_PROJECTION_MATRIX, numbers);
+        for (int i = 0; i < 16; i += 4) numbers.put(i + 2, numbers.get(i + 2) - BoxShader.NEAR * numbers.get(i + 3));
+        GL11.glMatrixMode(GL11.GL_PROJECTION);
+        GL11.glPushMatrix();
+        GL11.glLoadMatrix(numbers);
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
     }
 
     /** The color of a hit is a setting of Lunar's. Asked through the game's own code, once a second while somebody is hurt. */
@@ -355,6 +383,7 @@ public final class Bodies {
                 if (Lunar.hides(render, player, x, y, z, partial)) { rig.away = true; return true; }
                 ((RenderPlayer) (Object) render).setModelVisibilities(player);
             }
+            rig.outer = player == null ? 63 : outer(rig.bones);
             rig.left = model.heldItemLeft;
             rig.right = model.heldItemRight;
             rig.aims = model.aimedBow;
@@ -382,6 +411,7 @@ public final class Bodies {
                 else if (kind instanceof LayerArrow) { if (who.getArrowCountInEntity() > 0) rest.add(layer); }
                 else if (kind instanceof LayerDeadmau5Head) { if ("deadmau5".equals(who.getName())) rest.add(layer); }
                 else if (kind instanceof LayerCape) { if (!rig.unseen && (fan || player.getLocationCape() != null)) rest.add(layer); }
+                else if (Lunar.raised(layer)) { if (rig.outer != 63) rest.add(layer); }
                 else if (fan || !Lunar.theirs(layer)) rest.add(layer);
             }
         } finally {
