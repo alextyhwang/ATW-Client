@@ -49,6 +49,7 @@ public final class Measure implements Runnable {
     private boolean pressed, fight;
     private double[] pin;
     private String picture;
+    private boolean kinds;
     private double drift;
     private long drifted;
     private boolean ready;
@@ -86,6 +87,7 @@ public final class Measure implements Runnable {
             player.hurtTime = fight && i % 5 == 1 ? 8 : 0;
             player.maxHurtTime = 10;
             player.setSneaking(fight && i % 7 == 3);
+            if (kinds) { player.hurtTime = i % 8 == 4 ? 8 : 0; player.setSneaking(i % 8 == 3); player.setInvisible(i % 8 == 2); }
         }
         Lobby.tick(game);
         Frames.tick();
@@ -127,6 +129,7 @@ public final class Measure implements Runnable {
                     game.theWorld.setBlockState(new BlockPos(pin[0] + x, pin[1] + y, pin[2] + 3), Blocks.stone.getDefaultState());
                 break;
             case "crowd": for (int i = 0; i < Integer.parseInt(w[1]); i++) player(game, i); say("crowd " + CROWD.size()); break;
+            case "kinds": kinds(); break;
             case "outline": outline(w[1].equals("on")); break;
             case "ground": ground(game, w[1]); break;
             case "update": Class.forName("com.atw.renderboost.MacFrames").getField("lean").setBoolean(null, w[1].equals("lean")); break;
@@ -360,6 +363,26 @@ public final class Measure implements Runnable {
         }
         game.theWorld.addEntityToWorld(-1000 - number, player);
         CROWD.add(player);
+    }
+
+    /** Of eight people one each: enchanted, unseen in armor, sneaking, hit, in dyed leather, with a block, with a bow, plain. */
+    private void kinds() {
+        kinds = true;
+        Item[][] wears = {{Items.diamond_boots, Items.diamond_leggings, Items.diamond_chestplate, Items.diamond_helmet}, {Items.leather_boots, Items.leather_leggings, Items.leather_chestplate, Items.leather_helmet}};
+        for (int i = 0; i < CROWD.size(); i++) {
+            EntityOtherPlayerMP player = CROWD.get(i);
+            int kind = i % 8;
+            for (int slot = 0; slot < 5; slot++) player.setCurrentItemOrArmor(slot, null);
+            if (kind == 0 || kind == 1 || kind == 2 || kind == 5) for (int slot = 0; slot < 4; slot++) {
+                ItemStack worn = new ItemStack(wears[kind == 5 ? 1 : 0][slot]);
+                if (kind == 5) ((net.minecraft.item.ItemArmor) worn.getItem()).setColor(worn, i % 16 == 5 ? 0xFF5555 : 0x5555FF);
+                if (kind == 1) worn.addEnchantment(net.minecraft.enchantment.Enchantment.protection, 4);
+                player.setCurrentItemOrArmor(slot + 1, worn);
+            }
+            ItemStack held = kind == 6 ? new ItemStack(Blocks.tnt) : kind == 7 ? new ItemStack(Items.bow) : kind == 5 ? null : new ItemStack(Items.diamond_sword);
+            if (kind == 1) held.addEnchantment(net.minecraft.enchantment.Enchantment.sharpness, 5);
+            player.setCurrentItemOrArmor(0, held);
+        }
     }
 
     private static void outline(boolean on) throws Exception {
