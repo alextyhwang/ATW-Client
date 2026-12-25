@@ -38,3 +38,6 @@ For tests: `-Datw.feel.off=input,press,hits,count,throws,sparks,moves` switches 
 test driver, which never belongs into a package somebody plays with. On a Mac it clicks through `src/driver/mac/hand.c`, which makes real clicks of the whole
 computer, with Control if asked, and moves the mouse up to 4,000 times a second (`move 2000; fight 10 6`). It clicks only where the game's own window is on top. On Linux `src/driver/linux/hand.py` does the same inside the test's own X server. `move 8000; slots` clicks, shift-clicks and drags in
 the inventory, `move 8000; pages` and `rows` in our Settings, `corner` pulls the window's corner on the Mac; both count what came late or never. The driver only asks while the game has the mouse. `strike 3; control on; strike 3; control off` shows whether a click stays a hit.
+
+`src/driver/worlds.py PORT` is a server of one player on this computer that sends its ground in the orders in which it once got lost: `go island again`, `many 50 island late`, `price turn 4`, `air 20`
+([what they measure](../atw-render-boost/README.md#how-the-ground-appears)). `say line 60 0.01 12000` makes the line one of 60 ms, 1 % loss and 12 MB/s.

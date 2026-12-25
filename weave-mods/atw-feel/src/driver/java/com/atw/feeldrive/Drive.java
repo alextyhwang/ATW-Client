@@ -63,7 +63,7 @@ public final class Drive implements ModInitializer {
         EventBus.subscribe(TickEvent.Pre.class, event -> { Runnable run = start; if (run != null) run.run(); });
         EventBus.subscribe(RenderWorldEvent.class, event -> { Steps.drawing(); Runnable run = frame; if (run != null) run.run(); pace(); });
         EventBus.subscribe(PacketEvent.Send.class, event -> sent(event.getPacket()));
-        EventBus.subscribe(PacketEvent.Receive.class, event -> { if (event.getPacket() instanceof S0EPacketSpawnObject) log.add(new long[]{SPAWN, System.nanoTime()}); });
+        EventBus.subscribe(PacketEvent.Receive.class, event -> { Chunks.packet(event.getPacket()); if (event.getPacket() instanceof S0EPacketSpawnObject) log.add(new long[]{SPAWN, System.nanoTime()}); });
     }
 
     /** Frames as uneven as those of a slower computer: each takes a random time between the two, in ms. 0 is off. */
@@ -114,6 +114,11 @@ public final class Drive implements ModInitializer {
                 case "hz": shortest = 1000 / Double.parseDouble(a[1]); longest = Double.parseDouble(a[0]) == 0 ? 0 : 1000 / Double.parseDouble(a[0]); break;
                 case "control": control = with.equals("on"); if (!with.equals("on") && !with.equals("off")) { control(with); break; } hwnd(); button('C', control); break;
                 case "crowd": crowd(Integer.parseInt(with)); break;
+                case "go": Chunks.go(with); break;
+                case "price": Chunks.price(a[0], Integer.parseInt(a[1]), java.util.Arrays.copyOfRange(a, 2, a.length)); break;
+                case "view": mc.gameSettings.renderDistanceChunks = Integer.parseInt(with); break;
+                case "air": Chunks.air(Integer.parseInt(with)); break;
+                case "many": Chunks.many(Integer.parseInt(a[0]), with.substring(a[0].length() + 1)); break;
                 case "slots": slots(); break;
                 case "pages": pages(); break;
                 case "rows": rows(); break;
