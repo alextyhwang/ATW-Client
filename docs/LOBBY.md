@@ -67,6 +67,7 @@ Milliseconds of the game's thread in a frame of 5.46 ms; the goal for all of it 
 
 - **About three fifths of the frame is spent inside OpenGL calls**, so fewer calls count for more than faster Java.
 - **A frame with a tick in it takes 8.7 ms, one without 5.1.** The 1% low is made of those: at 20 ticks a second and more than 160 FPS, every eighth or ninth frame has one.
+- **The graphics chip is not the limit**: 1280 x 720 instead of 2296 x 1292, a third of the pixels, gave no more frames (144 FPS in one start). At what rate the chip would become the limit is not known.
 - Turning at the edge of the crowd is the lightest part (307 FPS), standing, the fight and the list are the heaviest (125 to 136).
 - Garbage comes almost only from the game's thread. The largest single reason, at least an eighth of all of it, is `Entity.getHoverEvent`: the text for hovering over a name, made for names again in every frame.
 - The parts add up to more in some rounds than in others, by about a tenth between starts. Shares are steadier than milliseconds.

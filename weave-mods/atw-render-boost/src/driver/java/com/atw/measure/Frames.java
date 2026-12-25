@@ -16,6 +16,8 @@ public final class Frames {
     static volatile Limit limit = Limit.NONE;
     static volatile boolean hidden;
     static java.nio.file.Path profile;
+    /** Which of two variants draws now, and work nobody needs, in microseconds a frame, to see whether a comparison notices it. */
+    static int side, burn;
     /** Asked for once: what stands in the window itself, just before it is shown. */
     static Runnable window;
     private static final long[] AT = new long[400_000];
@@ -57,10 +59,10 @@ public final class Frames {
 
     private static long compiled() { return ManagementFactory.getCompilationMXBean().getTotalCompilationTime(); }
 
-    /** Every frame for lobby.py: its place in the round in microseconds, how long it took in nanoseconds, whether a tick was in it. */
+    /** Every frame for lobby.py: its place in the round in microseconds, how long it took in nanoseconds, whether a tick was in it, and the variant. */
     private static void write(long[] took) {
         StringBuilder all = new StringBuilder(took.length * 18);
-        for (int i = 0; i < took.length; i++) all.append(PLACE[i + 1]).append(' ').append(took[i]).append(' ').append(KIND[i + 1] >> 3).append('\n');
+        for (int i = 0; i < took.length; i++) all.append(PLACE[i + 1]).append(' ').append(took[i]).append(' ').append(KIND[i + 1] >> 3 & 1).append(' ').append(KIND[i + 1] >> 4 & 1).append('\n');
         try { java.nio.file.Files.write(java.nio.file.Paths.get(Measure.plan() + "." + name + ".frames"), all.toString().getBytes(java.nio.charset.StandardCharsets.US_ASCII)); }
         catch (java.io.IOException full) { Measure.say("ERROR frames: " + full); }
     }
@@ -101,9 +103,10 @@ public final class Frames {
     static boolean busy() { return name != null; }
 
     static void frame() {
+        if (burn > 0) for (long until = System.nanoTime() + burn * 1000L; System.nanoTime() < until; ) { }
         if (name == null) return;
         long now = System.nanoTime();
-        if (count < AT.length) { PLACE[count] = (int) (Lobby.at() * 1e6); KIND[count] = (byte) (Math.max(0, Lobby.part()) | (ticked ? 8 : 0)); AT[count++] = now; }
+        if (count < AT.length) { PLACE[count] = (int) (Lobby.at() * 1e6); KIND[count] = (byte) (Math.max(0, Lobby.part()) | (ticked ? 8 : 0) | side << 4); AT[count++] = now; }
         ticked = false;
         if (!Display.isActive()) inactive++;
         if (now < end) return;

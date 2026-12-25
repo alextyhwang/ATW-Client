@@ -122,14 +122,14 @@ def run(package, out, a, before, rounds, extra):
     began, lines, recording, end, watch, times = time.time(), [], False, start(package, out, a, before), None, {}
     try:
         while time.time() - began < 110 + 21 * (len(rounds) + 8):
-            time.sleep(.3)
+            time.sleep(1)
             lines = found.read_text('utf8').splitlines() if found.exists() else []
             for line in lines:
                 if line.startswith(('ROUND ', 'BENCH ')): times.setdefault(tuple(line.split(' ')[:2]), time.time())
             if watch is None and 'READY' in lines and games(package): watch = lobby_rounds.Watch(games(package)[0]); watch.start()
             if lines and lines[-1] == 'DONE': break
             if a.allocations and not recording and 'ROUND recorded' in lines: recorder(package, out); recording = True
-            if time.time() - began > 40 and not games(package): print('  the game ended by itself; see logs/launcher in the package'); break
+            if time.time() - began > 40 and not (watch.alive() if watch else games(package)): print('  the game ended by itself; see logs/launcher in the package'); break
         else: print('  not finished in time')
     finally:
         if watch: watch.end()
@@ -161,7 +161,7 @@ def show(name, found):
 
 def main():
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ask.add_argument('package', type=Path); ask.add_argument('--a'); ask.add_argument('--b'); ask.add_argument('--turns', default='ABBAABBA')
+    ask.add_argument('package', type=Path); ask.add_argument('--a'); ask.add_argument('--b'); ask.add_argument('--rounds', type=int, default=8, help='when A and B take turns within one start'); ask.add_argument('--turns', default='ABBAABBA')
     ask.add_argument('--mods', nargs='*', default=[], help='jars for every variant'); ask.add_argument('--steps', default='', help='steps for every variant')
     ask.add_argument('--profile', action='store_true'); ask.add_argument('--allocations', action='store_true'); ask.add_argument('--picture', action='store_true'); ask.add_argument('--visible', action='store_true', help='on the screen, with frames shown')
     ask.add_argument('--size', default='1440x900' if MAC else '2560x1440'); ask.add_argument('--chunks', type=int, default=12); ask.add_argument('--port', type=int, default=lobby_server.PORT)
@@ -181,14 +181,18 @@ def main():
         else:
             variants = {'A': split(a.a), 'B': split(a.b)}
             names = [(f'{letter}{a.turns[:i + 1].count(letter)}', letter) for i, letter in enumerate(a.turns)]
-            if variants['A'][0] == variants['B'][0]: results = list(run(package, out, a, variants['A'][0], [(name, variants[letter][1]) for name, letter in names], extra).items())
+            same = variants['A'][0] == variants['B'][0]
+            if same:
+                sides = [f'side {letter.lower()} {step}' for letter in 'AB' for step in variants[letter][1]]
+                results = list(run(package, out, a, variants['A'][0], [(f'M{i + 1}', ['mix ' + ('odd' if i % 2 else 'even')]) for i in range(a.rounds)], [*extra, *sides]).items())
             else:
                 for name, letter in names: results += run(package, out, a, variants[letter][0], [(name, variants[letter][1])], extra).items()
     finally: server.terminate(); server.wait(); log.close()
     print((out / 'server.log').read_text().splitlines()[0])
     for name, found in results: show(name, found)
     names = [name for name, found in results if name[0] in 'AB' and 'BENCH' in found]
-    if a.b is not None: lobby_rounds.compare(out, names, [name for name, found in results if lobby_rounds.disturbed(found.get('seen'))])
+    if a.b is not None and same: lobby_rounds.compare_turns(out, [name for name, found in results if name[0] == 'M' and 'BENCH' in found])
+    elif a.b is not None: lobby_rounds.compare(out, names, [name for name, found in results if lobby_rounds.disturbed(found.get('seen'))])
     print(f'{time.time() - began:.0f} s, everything in {out}')
     # The shares hold, but looking costs a tenth of the frames, so the milliseconds are those of the round nobody looked at.
     if a.profile and (out / 'steps.txt.profile').exists(): lobby_profile.table(out / 'steps.txt.profile', None, 1000 / numbers(results[0][1]['BENCH'])['fps'])

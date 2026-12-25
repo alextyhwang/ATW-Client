@@ -21,12 +21,20 @@ class Watch(threading.Thread):
             self.asked = subprocess.Popen(['nvidia-smi', '--query-gpu=clocks.gr,utilization.gpu', '--format=csv,noheader,nounits', '-lms', '400'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
             threading.Thread(target=self.listen, daemon=True).start()
         except OSError: self.asked = None
-        if WINDOWS: self.game = ctypes.windll.kernel32.OpenProcess(0x1000, False, pid)
+        if WINDOWS:
+            # Before other programs, for both variants alike. It changes nothing on a quiet computer.
+            self.game = ctypes.windll.kernel32.OpenProcess(0x1000 | 0x200, False, pid); ctypes.windll.kernel32.SetPriorityClass(ctypes.c_void_p(self.game), 0x80)
 
     def listen(self):
         for line in self.asked.stdout:
             try: self.chip = tuple(map(int, line.split(',')))
             except ValueError: pass
+
+    def alive(self):
+        """Asked often, so it must cost nothing."""
+        if WINDOWS: code = ctypes.c_ulong(); return bool(ctypes.windll.kernel32.GetExitCodeProcess(ctypes.c_void_p(self.game), ctypes.byref(code))) and code.value == 259
+        try: os.kill(self.pid, 0); return True
+        except OSError: return False
 
     def used(self):
         """Seconds of all cores together, and of the game."""
@@ -69,14 +77,14 @@ def disturbed(seen): return bool(seen) and (seen['others'] > MANY or seen['peak'
 def frames(file):
     out = []
     for line in Path(file).read_text().splitlines():
-        place, took, tick = line.split(); out.append((int(place) / 1e6, int(took) / 1e6, tick == '1'))
+        place, took, tick, *side = line.split(); out.append((int(place) / 1e6, int(took) / 1e6, tick == '1', side == ['1']))
     return out
 
 
 def seconds(some, only=None):
     """Mean milliseconds of a frame in each second of the scene; only: with (True) or without (False) a tick."""
     sums = collections.defaultdict(lambda: [0, 0])
-    for place, took, tick in some:
+    for place, took, tick, _ in some:
         if only is None or tick == only: one = sums[int(place)]; one[0] += took; one[1] += 1
     return {second: total / count for second, (total, count) in sums.items() if second in SECONDS}
 
@@ -84,7 +92,7 @@ def seconds(some, only=None):
 def slow(some, share=100):
     """The slowest hundredth of each second's frames, at least two, as their mean. A second has a tick in 20 frames, so ticks show here."""
     each = collections.defaultdict(list)
-    for place, took, _ in some: each[int(place)].append(took)
+    for place, took, *_ in some: each[int(place)].append(took)
     return {second: statistics.mean(sorted(own)[-max(2, len(own) // share):]) for second, own in each.items() if second in SECONDS}
 
 
@@ -125,6 +133,57 @@ def compare(folder, names, marked=()):
         # Fewer than four pairs can agree by luck.
         sure = abs(middle) > off and len(each) >= 4
         print(f'  {words:22} {middle:+6.1f} %  +- {off:.1f}   {("B is faster" if middle > 0 else "B is slower") if sure else "not decided"}   (pairs: {" ".join(f"{100 * (math.exp(p) - 1):+.1f}" for p in each)})')
+
+
+# ---- Two variants in turns within a round ----
+
+HALF, FRESH = .5, .1       # seconds of a turn, and how much of its beginning does not count: the switch comes with a tick, and caches fill
+
+
+def turns(some, measure):
+    """The measure of each half second: {place: (value, which variant)}."""
+    each = collections.defaultdict(list)
+    for place, took, tick, side in some:
+        if 1 <= place < 19.5 and place % HALF >= FRESH: each[int(place / HALF)].append((took, tick, side))
+    out = {}
+    for place, own in each.items():
+        side = own[-1][2]; value = measure([(took, tick) for took, tick, s in own if s == side])
+        if value: out[place] = value, side
+    return out
+
+
+def crossed(one, two):
+    """From two rounds with the variants the other way round: four turns, both places and both rounds once with A and once with B, so place and round fall out."""
+    out = []
+    for place in range(2, 38, 2):
+        four = [r.get(p) for r in (one, two) for p in (place, place + 1)]
+        if None in four or four[0][1] == four[1][1] or four[0][1] != four[3][1] or four[1][1] != four[2][1]: continue
+        out.append(sum(math.log(value) * (-1 if side else 1) for value, side in four) / 2)
+    return out
+
+
+def trimmed(some, share=.2):
+    """Mean without the highest and lowest fifth, and how far off it may be, 19 times of 20 (Yuen)."""
+    own = sorted(some); n = len(own); cut = int(n * share); kept = own[cut:n - cut]
+    held = [min(max(v, kept[0]), kept[-1]) for v in own]
+    return statistics.mean(kept), 2.0 * statistics.stdev(held) / ((1 - 2 * share) * math.sqrt(n))
+
+
+def mean(own): return statistics.mean(t for t, _ in own) if own else None
+
+
+MEASURES = (('average', mean), ('frames without a tick', lambda own: mean([o for o in own if not o[1]])), ('frames with a tick', lambda own: mean([o for o in own if o[1]])),
+            ('slowest twentieth', lambda own: statistics.mean(sorted(t for t, _ in own)[-max(1, len(own) // 20):])))
+
+
+def compare_turns(folder, names):
+    data = [frames(Path(folder) / f'steps.txt.{name}.frames') for name in names]
+    print(f'\nB against A, in turns of half a second over {len(data)} rounds:')
+    for words, measure in MEASURES:
+        each = [turns(some, measure) for some in data]; units = [u for i in range(0, len(each) - 1, 2) for u in crossed(each[i], each[i + 1])]
+        if len(units) < 10: print(f'  {words:22} too little to compare'); continue
+        middle, off = (100 * v for v in trimmed(units)); sure = abs(middle) > off
+        print(f'  {words:22} {middle:+6.1f} %  +- {off:.1f}   ' + (('B is faster' if middle > 0 else 'B is slower') if sure else f'not decided: a difference below {off:.1f} % would not show'))
 
 
 if __name__ == '__main__': compare(sys.argv[1], sys.argv[2:])
