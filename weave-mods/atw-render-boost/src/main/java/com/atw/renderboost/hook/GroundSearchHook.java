@@ -92,7 +92,10 @@ public final class GroundSearchHook extends Hook implements Opcodes {
             } else if (field.equals("position")) {
                 method.instructions.insert(insn, new MethodInsnNode(INVOKESTATIC, OURS + "GroundSearch", "moved", "()V", false));
             } else if (field.equals("needsUpdate")) {
-                method.instructions.insert(insn, new MethodInsnNode(INVOKESTATIC, OURS + "GroundSearch", "touched", "()V", false));
+                InsnList after = new InsnList();
+                after.add(new VarInsnNode(ALOAD, 0));
+                after.add(new MethodInsnNode(INVOKESTATIC, OURS + "GroundSearch", "touched", "(L" + PIECE + ";)V", false));
+                method.instructions.insert(insn, after);
             }
         }
     }

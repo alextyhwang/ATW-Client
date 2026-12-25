@@ -23,8 +23,10 @@ import net.minecraft.world.chunk.Chunk;
  * would. That is never less than OptiFine's walk finds.
  *
  * OptiFine keeps 36 answers for a piece but shifts by 32 at most, so four of them say yes when others do, and it draws ground nobody can see. Entities stay
- * with that wider result, since outlines show players behind walls, and so do pieces that wait to be built. Finished ground takes the true one. Both come
- * from the same walk.
+ * with that wider result, since outlines show players behind walls. Ground takes the true one. Both come from the same walk.
+ *
+ * While ground arrives, nearly every frame has a new piece that opens the way to others. A walk for each would make these frames longer, and the ground
+ * later. So such walks wait a little, all others are made at once.
  */
 public final class GroundSearch {
     public static boolean on = !"false".equals(System.getProperty("atw.ground.search"));
@@ -37,6 +39,12 @@ public final class GroundSearch {
     /** Set by any thread after a piece got other openings or another place. */
     private static volatile boolean changed = true;
     private static Thread walking;
+    /** A piece was built for the first time. It hid what lies behind it until now, so that may wait a little. */
+    private static volatile boolean grown;
+    /** While ground arrives, at most one part in this many of the time goes into walks. */
+    static int SHARE = 5;
+    private static long walkedAt, walkTook;
+    private static boolean late;
     /** The same for what a piece holds. */
     private static volatile boolean touched = true;
 
@@ -79,12 +87,20 @@ public final class GroundSearch {
         // Air that the walk itself finishes is no news to it.
         if (walking == Thread.currentThread()) return;
         if (was == now) return;
+        // While ground arrives this is nearly every call, and such a piece is among the held ones already.
+        if (was == CompiledChunk.DUMMY && now != null) {
+            if (pack(now) != 0) grown = true;
+            return;
+        }
         touched = true;
         if (was == null || now == null || pack(was) != pack(now)) changed = true;
     }
 
-    /** A piece waits to be built, or does not any more. */
-    public static void touched() { touched = true; }
+    /** Whether to search in this frame although nothing moved: a walk was put off. */
+    public static boolean late() { return late; }
+
+    /** A piece waits to be built, or does not any more. Only the first can bring one to those that are held. */
+    public static void touched(RenderChunk piece) { if (piece.isNeedsUpdate()) touched = true; }
 
     /** Another world, or none: nothing of the old one stays. */
     public static void forget() {
@@ -117,6 +133,7 @@ public final class GroundSearch {
     /** True when the lists are filled. False: OptiFine searches. */
     @SuppressWarnings("unchecked")
     public static boolean run(GroundWorld world, Entity viewer, double part, Object camera, int highest, boolean spectator) {
+        late = false;
         if (check) compare(world);
         if (!on || !(camera instanceof GroundCamera)) return false;
         Minecraft game = Minecraft.getMinecraft();
@@ -132,18 +149,23 @@ public final class GroundSearch {
         RenderChunk start = at(pieces, x, y, z);
         if (start == null) return false;
         boolean walked = false;
-        if (changed || grid != pieces.renderChunks || x != centerX || y != centerY || z != centerZ || distance != world.atw$distance()) {
+        long now = grown ? System.nanoTime() : 0;
+        boolean soon = grown && now - walkedAt >= walkTook * (SHARE - 1);
+        if (changed || soon || grid != pieces.renderChunks || x != centerX || y != centerY || z != centerZ || distance != world.atw$distance()) {
             // Before reading: what changes from here on asks for the next walk.
-            changed = false;
+            changed = grown = false;
             grid = pieces.renderChunks;
             distance = world.atw$distance();
             centerX = x;
             centerY = y;
             centerZ = z;
             walking = Thread.currentThread();
+            long began = System.nanoTime();
             try { walk(pieces, start); } finally { walking = null; }
+            walkedAt = System.nanoTime();
+            walkTook = walkedAt - began;
             walked = true;
-        }
+        } else late = grown;
         asked++;
         look((GroundCamera) camera);
         List<Object> infos, entities, tiles;
@@ -167,6 +189,8 @@ public final class GroundSearch {
             if (!inPicture(i, highest, fog, eye, farthest)) continue;
             RenderChunk piece = found[i];
             CompiledChunk compiled = piece.compiledChunk;
+            // Not built before it can be seen: with the wider answer the builders made ground for nobody, and the rest came later for it.
+            if (compiled == CompiledChunk.DUMMY && !seeable[i]) continue;
             if (compiled == CompiledChunk.DUMMY) open++; else if (!compiled.isEmpty()) full++;
             Object info = ((GroundPlace) piece).atw$info();
             if (piece.isNeedsUpdate() || !compiled.isEmpty() && seeable[i]) infos.add(info);
