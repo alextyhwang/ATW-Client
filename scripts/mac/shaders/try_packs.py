@@ -162,7 +162,7 @@ class Run:
         self.do(f"look {(WATER if name.endswith('water') else LAND)[1]}; wait 12; snap try-{name}; wait 8", 20)
 
     def play(self, plan):
-        if not self.wait("[ATWTEST] ready", 0, 100):
+        if not self.wait("[ATWTEST] ready", 0, self.about.get("start", 100)):
             self.say("  ! the menu never came")
             return
         self.say("menu")
