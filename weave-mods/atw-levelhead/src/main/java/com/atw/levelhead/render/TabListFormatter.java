@@ -21,7 +21,7 @@ public class TabListFormatter {
 
     public static String appendLevelTag(String playerName, NetworkPlayerInfo playerInfo) {
         totalCalls.incrementAndGet();
-        lastPlayerName = stripFormatting(playerName);
+        lastPlayerName = playerName;
         if (playerName == null || playerInfo == null) {
             return playerName;
         }
@@ -58,8 +58,7 @@ public class TabListFormatter {
         }
 
         taggedRows.incrementAndGet();
-        lastTaggedName = "[" + stripFormatting(tag.getText()) + "] " + stripFormatting(playerName);
-        return "\u00a78[" + tag.getText() + "\u00a78] " + playerName;
+        return lastTaggedName = "\u00a78[" + tag.getText() + "\u00a78] " + playerName;
     }
 
     public static String debugStatus() {
@@ -69,8 +68,8 @@ public class TabListFormatter {
                 + ", tabNpcSkipped=" + npcRows.get()
                 + ", tabSelfRows=" + selfRows.get()
                 + ", tabDisabled=" + disabledRows.get()
-                + ", lastTab='" + lastPlayerName + "'"
-                + ", lastTagged='" + lastTaggedName + "'";
+                + ", lastTab='" + stripFormatting(lastPlayerName) + "'"
+                + ", lastTagged='" + stripFormatting(lastTaggedName) + "'";
     }
 
     private static boolean isSelf(UUID uuid) {
@@ -78,6 +77,7 @@ public class TabListFormatter {
         return uuid != null && mc.thePlayer != null && uuid.equals(mc.thePlayer.getUniqueID());
     }
 
+    /** For the status only: a list of a hundred names is drawn twenty times a second. */
     private static String stripFormatting(String value) {
         return value == null ? "" : value.replaceAll("\u00a7.", "");
     }
