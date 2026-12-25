@@ -67,9 +67,10 @@ public final class Hands {
     static boolean poses;
 
     public static void pose(net.minecraft.client.renderer.entity.state.AvatarRenderState s) {
-        if (!poses || s.id > -1000) return;
-        int which = -1000 - s.id;
+        if (!poses) return;
         s.ageInTicks = 40;
+        if (s.id > -1000) return;
+        int which = -1000 - s.id;
         s.walkAnimationPos = which;
         switch (which % 24) {
             case 0: break;
