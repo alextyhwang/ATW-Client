@@ -25,6 +25,9 @@ final class MapPicture {
     private static final double OFF = 0.75;
     private static final int BOUND = 0x8CA6;
 
+    /** How often one was drawn, for the test mod. */
+    static int made;
+
     private final FloatBuffer model = BufferUtils.createFloatBuffer(16), lens = BufferUtils.createFloatBuffer(16);
     private final IntBuffer window = BufferUtils.createIntBuffer(16);
     private final float[] numbers = new float[12];
@@ -164,6 +167,7 @@ final class MapPicture {
                 }
                 pen.draw(GL11.GL_QUADS);
             } finally { shader.end(); }
+            made++;
             kept = now;
             shown = wanted;
             this.changes = changes;

@@ -91,10 +91,12 @@ public final class Measure implements Runnable {
         }
         Lobby.tick(game);
         Frames.tick();
+        Factors.tick();
+        Events.tick();
         if (mixing) mix(game);
-        if (picture != null || Frames.busy() || Flip.busy()) return;
+        if (picture != null || Frames.busy() || Flip.busy() || Factors.busy() || Events.busy()) return;
         if (wait > 0) { wait--; return; }
-        while (!steps.isEmpty() && wait == 0 && picture == null && !Frames.busy() && !Flip.busy()) {
+        while (!steps.isEmpty() && wait == 0 && picture == null && !Frames.busy() && !Flip.busy() && !Factors.busy() && !Events.busy()) {
             String step = steps.poll().trim();
             if (step.isEmpty()) continue;
             String[] words = step.split(" ");
@@ -147,6 +149,10 @@ public final class Measure implements Runnable {
             case "chip": Chip.start(); break;
             // calls NAME FRAMES: who makes which OpenGL calls in the next frames. Needs -Datw.measure.calls=true, and the game is slow meanwhile.
             case "calls": Calls.start(w[1], Integer.parseInt(w[2]), plan); break;
+            // events NAME SECONDS: what each frame held and how long it took, see Events.
+            case "events": Events.begin(w[1], Double.parseDouble(w[2])); break;
+            // factors NAME SECONDS CLASS.FIELD ...: many switches at random at once, see Factors.
+            case "factors": Factors.begin(w[1], Double.parseDouble(w[2]), w, 3); break;
             // samechat NAME: the chat both ways, after the next frame.
             case "samechat": Frames.window = () -> { try { Same.chat(w[1]); } catch (Exception | LinkageError failed) { say("ERROR samechat " + failed); } }; break;
             // same NAME FRAMES CLASS FIELD: our map painted with that switch off and on in the same frame.

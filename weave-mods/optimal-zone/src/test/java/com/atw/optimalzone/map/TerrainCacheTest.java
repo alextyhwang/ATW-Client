@@ -226,6 +226,43 @@ class TerrainCacheTest {
         assertEquals(angled, pixel(10, 10));
     }
 
+    /** One tick's look in parts, as the frames after it do. */
+    private int inParts(int parts) {
+        Sheet surface = (Sheet) cache.surfaceSheet(), under = (Sheet) cache.spanSheet();
+        cache.tick(world, island, x, feet, z, Ground.NONE, Long.MAX_VALUE / 2, TerrainCache.MOST_SAMPLES, parts);
+        int more = 0;
+        while (cache.unfinished()) {
+            int sent = surface.uploads + under.uploads;
+            assertTrue(cache.more());
+            more++;
+            if (cache.unfinished()) assertEquals(sent, surface.uploads + under.uploads, "sent with the last part only");
+        }
+        assertFalse(cache.more());
+        assertArrayEquals(surface.data, surface.sent);
+        assertArrayEquals(under.data, under.sent);
+        return more;
+    }
+
+    @Test void aLookInPartsSeesAsMuchAndSendsItOnce() {
+        fill();
+        int before = pixel(10, 10);
+        for (int i = 0; i < 300 && pixel(10, 10) == before; i++) {
+            if (i == 3) island.put(10, 10, new int[]{0, 90, 0x3355AA});
+            int most = cache.work.limit;
+            int more = inParts(8);
+            if (more > 0) assertEquals(cache.work.limit / 8 * 8, cache.work.samples);
+        }
+        assertNotEquals(before, pixel(10, 10), "a change is found");
+        // On the way everything goes at once, or the edge would show places from the other side.
+        x += 9;
+        assertEquals(0, inParts(8));
+        // A tick that comes before the last part leaves nothing behind.
+        ticks(200);
+        cache.tick(world, island, x, feet, z, Ground.NONE, Long.MAX_VALUE / 2, TerrainCache.MOST_SAMPLES, 4);
+        ticks(1);
+        assertFalse(cache.unfinished());
+    }
+
     @Test void quietPlacesCostLess() {
         fill();
         ticks(300);

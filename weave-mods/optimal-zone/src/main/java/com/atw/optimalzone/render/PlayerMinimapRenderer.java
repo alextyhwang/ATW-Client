@@ -293,9 +293,22 @@ public class PlayerMinimapRenderer {
     private long groundNanos;
 
     /**
-     * The map's look at the ground for the last tick, right before the map is drawn: what is in view first, then the big map while it is only prepared.
+     * The map's look at the ground for the last tick, right before the map is drawn: what is in view first, then the big map while it is only prepared, then the rest of a look in parts.
      */
-    private final AfterTick ground = new AfterTick(1, this::lookAtGround, this::prepareBig);
+    private final AfterTick ground = new AfterTick(1, this::lookAtGround, this::prepareBig, this::lookOn, this::lookOn, this::lookOn, this::lookOn, this::lookOn, this::lookOn, this::lookOn);
+    private static final int PARTS = 8;
+    /** Off: a look comes whole, in one frame. Can change while the game runs. */
+    static boolean groundInParts = Boolean.parseBoolean(System.getProperty("atwoverlay.groundInParts", "true"));
+    /** Maps drawn since the last tick, and in the one before it. */
+    private int framesNow, framesLast;
+
+    private void lookOn() {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.theWorld == null || mc.theWorld != tickWorld) return;
+        long start = System.nanoTime();
+        terrainManager.lookOn(mc.theWorld);
+        groundNanos += System.nanoTime() - start;
+    }
 
     private void prepareBig() {
         Minecraft mc = Minecraft.getMinecraft();
@@ -310,7 +323,9 @@ public class PlayerMinimapRenderer {
         if (mc.theWorld == null || mc.theWorld != tickWorld) return;
         long start = System.nanoTime();
         double wide = expandedMapOpen ? bigSize(mc) / 2 * terrainManager.bigScale(zoom.expandedScale()) : MapArt.SMALL / 2.0 * zoom.normalScale(autoZoom.wanted());
-        terrainManager.tick(mc.theWorld, groundX, groundY, groundZ, expandedMapOpen, !expandedMapOpen && bedwarsBaseAlerts.hasBase(), wide);
+        terrainManager.tick(mc.theWorld, groundX, groundY, groundZ, expandedMapOpen, !expandedMapOpen && bedwarsBaseAlerts.hasBase(), wide,
+                // Every part has to find a frame before the next tick, or that tick would have to do it.
+                groundInParts ? Math.max(1, Math.min(PARTS, framesLast - 6)) : 1);
         groundNanos += System.nanoTime() - start;
     }
 
@@ -360,6 +375,8 @@ public class PlayerMinimapRenderer {
             groundX = mc.thePlayer.posX + panX;
             groundY = mc.thePlayer.posY;
             groundZ = mc.thePlayer.posZ + panZ;
+            framesLast = framesNow;
+            framesNow = 0;
             ground.begin(groundLater);
             recordTickProfile(System.nanoTime() - tickStartNanos + groundNanos, adaptiveEndNanos - adaptiveStartNanos, groundNanos);
             groundNanos = 0;
@@ -435,6 +452,7 @@ public class PlayerMinimapRenderer {
         Minecraft mc = Minecraft.getMinecraft();
         // A world may change before its first snapshot tick. Never draw the previous world's map.
         if (!mod.shouldRenderMinimap() || mc.theWorld != tickWorld) return false;
+        framesNow++;
         ground.frame();
         float partialTicks = framePartialTicks(mc, eventPartialTicks);
         float yaw = turns ? cameraYaw(mc, partialTicks) : 180;
