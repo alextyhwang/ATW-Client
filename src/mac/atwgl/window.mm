@@ -32,9 +32,7 @@ bool openWindow() {
     if (layer) return true;
     NSView* v=NSOpenGLContext.currentContext.view; if (!v) return false;
     under=v; layer=[CAMetalLayer layer];
-    layer.device=frame.dev; layer.pixelFormat=MTLPixelFormatBGRA8Unorm; layer.framebufferOnly=NO; layer.opaque=YES; layer.maximumDrawableCount=3; layer.displaySyncEnabled=NO; layer.allowsNextDrawableTimeout=YES;
-    // OpenGL counts its rows from below. The window server turns the picture round for nothing.
-    layer.transform=CATransform3DMakeScale(1,-1,1);
+    layer.device=frame.dev; layer.pixelFormat=MTLPixelFormatBGRA8Unorm; layer.framebufferOnly=YES; layer.opaque=YES; layer.maximumDrawableCount=3; layer.displaySyncEnabled=NO; layer.allowsNextDrawableTimeout=YES;
     void (^make)(void)=^{
         auto top=[[AtwView alloc] initWithFrame:v.bounds]; top.autoresizingMask=NSViewWidthSizable|NSViewHeightSizable; top.wantsLayer=YES;
         layer.frame=top.bounds; layer.autoresizingMask=kCALayerWidthSizable|kCALayerHeightSizable; [top.layer addSublayer:layer]; [v addSubview:top];
@@ -51,8 +49,14 @@ bool windowSize(int& w,int& h) { int64_t s=size; if (!s) return false; w=int(s>>
 // and shows it. Frames in between are drawn and never seen, as with Apple's OpenGL.
 struct Picture { id<MTLTexture> t; enum { Free, Drawn, Ready, Shown } state=Free; uint64_t number=0; };
 static Picture pictures[5]; static uint64_t counted; static NSCondition* changed; static Picture* shownLast;
+static std::atomic<uint64_t> seen{0};
 static void show() {
-    id<MTLCommandQueue> queue=[layer.device newCommandQueue];
+    id<MTLCommandQueue> queue=[layer.device newCommandQueue]; NSError* wrong=nil;
+    // OpenGL counts its rows from below, the screen from above.
+    auto code=[layer.device newLibraryWithSource:@"#include <metal_stdlib>\nusing namespace metal;\nvertex float4 whole(uint i [[vertex_id]]) { return float4(i==2?3.0f:-1.0f,i==1?3.0f:-1.0f,0,1); }\n"
+        "fragment float4 turned(float4 p [[position]],texture2d<float,access::read> t [[texture(0)]]) { return float4(t.read(uint2(uint(p.x),t.get_height()-1-uint(p.y))).rgb,1); }" options:nil error:&wrong];
+    auto d=[MTLRenderPipelineDescriptor new]; d.vertexFunction=[code newFunctionWithName:@"whole"]; d.fragmentFunction=[code newFunctionWithName:@"turned"]; d.colorAttachments[0].pixelFormat=layer.pixelFormat;
+    id<MTLRenderPipelineState> turned=[layer.device newRenderPipelineStateWithDescriptor:d error:&wrong]; if (!turned) fail("picture",wrong);
     for (;;) @autoreleasepool {
         id<CAMetalDrawable> next=[layer nextDrawable]; if (!next) { usleep(2000); continue; }
         [changed lock]; Picture* best=nullptr;
@@ -62,7 +66,11 @@ static void show() {
         bool fits=next.texture.width==t.width && next.texture.height==t.height; if (!fits) layer.drawableSize=CGSizeMake(t.width,t.height);
         if (layer.displaySyncEnabled!=sync) layer.displaySyncEnabled=sync;
         id<MTLCommandBuffer> work=[queue commandBuffer];
-        if (fits) { auto e=[work blitCommandEncoder]; [e copyFromTexture:t toTexture:next.texture]; [e endEncoding]; [work presentDrawable:next]; }
+        if (fits) {
+            auto pass=[MTLRenderPassDescriptor renderPassDescriptor]; pass.colorAttachments[0].texture=next.texture; pass.colorAttachments[0].loadAction=MTLLoadActionDontCare; pass.colorAttachments[0].storeAction=MTLStoreActionStore;
+            auto e=[work renderCommandEncoderWithDescriptor:pass]; [e setRenderPipelineState:turned]; [e setFragmentTexture:t atIndex:0]; [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3]; [e endEncoding];
+            uint64_t made=best->number; [next addPresentedHandler:^(id<MTLDrawable> on) { if (on.presentedTime>0 && ++seen==1000) tell("the screen showed 1000 pictures of "+std::to_string(made)+" drawn"); }];
+            [work presentDrawable:next]; }
         [work addCompletedHandler:^(id<MTLCommandBuffer>) { [changed lock]; best->state=Picture::Free; [changed broadcast]; [changed unlock]; }];
         [work commit];
     }
