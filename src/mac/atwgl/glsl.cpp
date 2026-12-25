@@ -89,6 +89,7 @@ inline float4 wide(float4 a) { return a; } inline float4 wide(int4 a) { return f
 inline float4 wide(int2 a) { return float4(float2(a),0,1); } inline float4 wide(uint2 a) { return float4(float2(a),0,1); }
 struct sampler2D { texture2d<float> t; sampler s; };
 struct Tile { float4 c; };
+struct Deep { depth2d<float> t; sampler s; };
 struct FogState { float4 color; float density,start,end,scale; };
 struct LightState { float4 ambient,diffuse,position; };
 struct ModelState { float4 ambient; };
@@ -153,10 +154,10 @@ Program link(const string& vertex,const string& fragment,const std::map<string,i
     s+="};\n";
     auto body=[&](Part& part,const char* name,bool isVertex) {
         s+=string("struct ")+name+" {\n";
-        if (isVertex) s+="    static float4 texture2DLod(sampler2D m,float2 uv,float l) { return m.t.sample(m.s,uv,level(l)); }\n    static float4 texture2D(sampler2D m,float2 uv) { return m.t.sample(m.s,uv,level(0)); }\n";
-        else s+="    static float4 texture2DLod(sampler2D m,float2 uv,float l) { return m.t.sample(m.s,uv,level(l)); }\n    static float4 texture2D(sampler2D m,float2 uv) { return m.t.sample(m.s,uv); }\n    static float4 texture2D(sampler2D m,float2 uv,float b) { return m.t.sample(m.s,uv,bias(b)); }\n    static float4 texture2D(Tile m,float2) { return m.c; }\n";
+        if (isVertex) s+="    static float4 texture2DLod(sampler2D m,float2 uv,float l) { return m.t.sample(m.s,uv,level(l)); }\n    static float4 texture2D(sampler2D m,float2 uv) { return m.t.sample(m.s,uv,level(0)); }\n    static float4 texture2D(Deep m,float2 uv) { float d=m.t.sample(m.s,uv,level(0)); return float4(d,d,d,1); }\n";
+        else s+="    static float4 texture2DLod(sampler2D m,float2 uv,float l) { return m.t.sample(m.s,uv,level(l)); }\n    static float4 texture2D(sampler2D m,float2 uv) { return m.t.sample(m.s,uv); }\n    static float4 texture2D(sampler2D m,float2 uv,float b) { return m.t.sample(m.s,uv,bias(b)); }\n    static float4 texture2D(Tile m,float2) { return m.c; }\n    static float4 texture2D(Deep m,float2 uv) { float d=m.t.sample(m.s,uv); return float4(d,d,d,1); }\n    static float4 texture2DLod(Deep m,float2 uv,float l) { float d=m.t.sample(m.s,uv,level(l)); return float4(d,d,d,1); }\n";
         for (auto& u:p.uniforms) s+="    constant "+metal(u.type)+(u.count>1?" (&"+u.name+")["+std::to_string(u.count)+"];\n":"& "+u.name+";\n");
-        for (size_t i=0;i<p.samplers.size();++i) if (!isVertex && int(i)==p.own) s+="#ifdef TILE\n    Tile "+p.samplers[i].name+";\n#else\n    sampler2D "+p.samplers[i].name+";\n#endif\n"; else s+="    sampler2D "+p.samplers[i].name+";\n";
+        for (size_t i=0;i<p.samplers.size();++i) if (!(!isVertex && int(i)==p.own)) s+="#ifdef DEEP_"+std::to_string(i)+"\n    Deep "+p.samplers[i].name+";\n#else\n    sampler2D "+p.samplers[i].name+";\n#endif\n"; else s+="#ifdef TILE\n    Tile "+p.samplers[i].name+";\n#else\n    sampler2D "+p.samplers[i].name+";\n#endif\n";
         s+="    constant float4x4 &gl_ModelViewMatrix,&gl_ProjectionMatrix,&gl_ModelViewProjectionMatrix; constant float3x3& gl_NormalMatrix; constant float4x4 (&gl_TextureMatrix)[2];\n"
            "    constant LightState (&gl_LightSource)[2]; constant ModelState& gl_LightModel; constant FogState& gl_Fog;\n";
         if (isVertex) { for (auto& a:p.attributes) s+="    "+a.type+" "+a.name+";\n"; s+="    float4 gl_Position,gl_Vertex,gl_Color,gl_MultiTexCoord0,gl_MultiTexCoord1,gl_FrontColor; float3 gl_Normal; float4 ftransform() { return gl_ModelViewProjectionMatrix*gl_Vertex; }\n"; }
@@ -168,7 +169,7 @@ Program link(const string& vertex,const string& fragment,const std::map<string,i
     };
     auto refs=[&](bool isVertex) { string r; for (auto& u:p.uniforms) r+="u."+u.name+","; int i=0; for (auto& t:p.samplers) { (void)t; string plain="{t"+std::to_string(i)+",s"+std::to_string(i)+"},"; r+=!isVertex&&i==p.own?"\n#ifdef TILE\n{tile},\n#else\n"+plain+"\n#endif\n":plain; ++i; }
         return r+"b.modelView,b.projection,b.both,b.normal,b.texture,b.light,b.model,b.fog"; };
-    string textures; for (size_t i=0;i<p.samplers.size();++i) { string n=std::to_string(i); textures+=",texture2d<float> t"+n+" [[texture("+n+")]],sampler s"+n+" [[sampler("+n+")]]"; }
+    string textures; for (size_t i=0;i<p.samplers.size();++i) { string n=std::to_string(i); textures+="\n#ifdef DEEP_"+n+"\n,depth2d<float> t"+n+" [[texture("+n+")]]\n#else\n,texture2d<float> t"+n+" [[texture("+n+")]]\n#endif\n,sampler s"+n+" [[sampler("+n+")]]"; }
     body(v,"VertexCode",true);
     s+="vertex Between vertexMain(VertexIn in [[stage_in]],constant U& u [[buffer(30)]],constant Builtin& b [[buffer(29)]]"+textures+") {\n    VertexCode c{"+refs(true)+"};\n";
     for (auto& a:p.attributes) s+="    c."+a.name+"="+a.type+"("+(a.type=="float"?"wide(in.a"+std::to_string(a.location)+").x":"wide(in.a"+std::to_string(a.location)+")"+(a.type=="vec2"?".xy":a.type=="vec3"?".xyz":""))+");\n";

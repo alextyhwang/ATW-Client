@@ -187,9 +187,9 @@ void upload(Texture& t,int level,int x,int y,int w,int h,GLenum format,GLenum ty
 }
 void storage(Texture& t,int w,int h,int levels,bool opaque,bool depth=false) {
     if (t.t && t.w==w && t.h==h && t.levels>=levels && t.opaque==opaque && t.depth==depth) return;
-    auto old=t.t; int had=t.levels; bool grow=old && t.w==w && t.h==h && t.depth==depth;
+    auto old=t.t; int had=t.levels; bool grow=old && t.w==w && t.h==h && t.depth==depth && !depth;
     if (old) frame.keep.push_back(old);
-    t.t=make(w,h,levels,depth?MTLPixelFormatR32Float:MTLPixelFormatBGRA8Unorm); t.w=w;t.h=h;t.levels=levels;t.opaque=opaque;t.depth=depth;
+    t.t=make(w,h,levels,depth?MTLPixelFormatDepth32Float_Stencil8:MTLPixelFormatBGRA8Unorm); t.w=w;t.h=h;t.levels=levels;t.opaque=opaque;t.depth=depth;
     if (t.seen) frame.keep.push_back(t.seen); t.seen=opaque?[t.t newTextureViewWithPixelFormat:t.t.pixelFormat textureType:MTLTextureType2D levels:NSMakeRange(0,levels) slices:NSMakeRange(0,1) swizzle:MTLTextureSwizzleChannelsMake(MTLTextureSwizzleRed,MTLTextureSwizzleGreen,MTLTextureSwizzleBlue,MTLTextureSwizzleOne)]:nil;
     if (grow) for (int i=0;i<had;++i) { // level by level through memory: a frame may have filled them just now
         int a=std::max(1,w>>i),b=std::max(1,h>>i); auto p=frame.room(size_t(a)*4*b,256); Move m{}; m.fromTexture=old; m.toBuffer=p.b; m.to=p.at; m.row=size_t(a)*4; m.level=i; m.w=a; m.h=b; bool first=t.used!=frame.number; frame.move(m,first);
@@ -216,6 +216,7 @@ uint64_t hashOf(const std::string& t) { uint64_t h=1469598103934665603ull; for (
 std::string name(uint64_t h) { char b[24]; snprintf(b,sizeof b,"%016llx.metal",h); return b; }
 std::string headOf(const Look& k,const Layout& l) {
     std::string head; for (int i=0;i<16;++i) if (k.whole>>i&1 && l.format[i]) { auto f=MTLVertexFormat(l.format[i]); bool sign=f==MTLVertexFormatShort2||f==MTLVertexFormatShort4||f==MTLVertexFormatChar4; int n=f==MTLVertexFormatUShort2||f==MTLVertexFormatShort2||f==MTLVertexFormatUChar2?2:4; head+="#define INT_"+std::to_string(i)+(sign?" int":" uint")+std::to_string(n)+"\n"; }
+    for (int i=0;i<8;++i) if (k.whole>>(24+i)&1) head+="#define DEEP_"+std::to_string(i)+"\n";
     if (l.format[Color]) head+="#define HAS_COLOR\n"; if (l.format[Normal]) head+="#define HAS_NORMAL\n"; if (l.format[Uv0]) head+="#define HAS_UV0\n"; return head;
 }
 /** One text is compiled once, whoever asks first. */
@@ -250,7 +251,7 @@ void prepare(const Recipe& r,const std::string& text) {
     auto own=std::make_shared<std::promise<id<MTLRenderPipelineState>>>(); { std::lock_guard<std::mutex> l(gate); auto k=key(r); if (made.count(k)) return; made[k]=own->get_future().share(); }
     dispatch_async(builders(),^{ own->set_value(build(r,text)); });
 }
-const char VERSION[]="ATW2";
+const char VERSION[]="ATW3";
 void recall() {
     if (folder.empty()) return; auto* f=fopen((folder+"/looks").c_str(),"rb"); if (!f) return; char v[4]; uint32_t size=0; if (fread(v,4,1,f)==1 && !memcmp(v,VERSION,4) && fread(&size,4,1,f)==1 && size==sizeof(Recipe)) { Recipe r; while (known.size()<4000 && fread(&r,sizeof r,1,f)==1) known.push_back(r); } fclose(f);
     // With the texts beside the list everything is built while the game still loads, a first start too when the package brings both.
@@ -354,7 +355,7 @@ void finish(Draw& d,Layout& l,uint32_t whole) {
     auto put=[&](int at,Texture* t) { if (!t || !t->t) t=&white; if (t->t==frame.moved) back(); if (!frame.left.empty()) gone(t->t); t->used=frame.number; d.tex[at]=t->seen?t->seen:t->t; d.sampler[at]=sampler(*t); d.textures=at+1; };
     if (program) {
         auto& p=programs[program]; if (!p.linked) return;
-        for (size_t i=0;i<p.units.size();++i) put(i,s.bound[p.units[i]&7]);
+        for (size_t i=0;i<p.units.size();++i) { auto* t=s.bound[p.units[i]&7]; put(i,t); if (t&&t->t&&t->depth&&i<8) k.whole|=1u<<(24+i); }
         if (p.dirty || p.atFrame!=frame.number) { p.at=frame.room(p.values.size(),256); memcpy(p.at.cpu,p.values.data(),p.values.size()); p.dirty=false; p.atFrame=frame.number; }
         d.uniforms=p.at.b; d.uniformsAt=p.at.at;
     } else {
@@ -362,6 +363,7 @@ void finish(Draw& d,Layout& l,uint32_t whole) {
         k.fixed=(l.format[Color]?1:0)|(l.format[Uv0]&&t0?2:0)|(l.format[Uv1]&&t1?4:0)|(l.format[Uv1Whole]&&t1?8:0)|(l.format[Normal]?16:0)|(t0?32:0)|(t1?64:0)|(s.lighting?128:0)|(s.fog?256:0)|(s.alpha&&s.alphaFunc!=GL_ALWAYS?512:0)|(s.material?1024:0);
         if (s.alpha && s.alphaFunc!=GL_GREATER && s.alphaFunc!=GL_ALWAYS) doubt("alpha test "+std::to_string(s.alphaFunc));
         if (s.fog && s.fogMode!=GL_LINEAR) doubt("fog of mode "+std::to_string(s.fogMode));
+        if ((t0&&s.bound[0]->depth)||(t1&&s.bound[1]->depth)) doubt("depth as a picture");
         if (s.lighting && s.material && s.materialOf!=GL_AMBIENT_AND_DIFFUSE) doubt("color material "+std::to_string(s.materialOf));
         if (logic) { k.fixed|=4096|(logicOp-GL_CLEAR&15)<<16; k.blend=0; k.src=k.dst=k.sa=k.da=0; }
         bool combines=s.tex[2] || (t0&&!envs[0].plain(0)) || (t1&&!envs[1].plain(1)),makes=t0&&(gen[0]||gen[1]||gen[2]||gen[3]);
@@ -637,7 +639,7 @@ API void glTexImage2D(GLenum k,GLint level,GLint f,GLsizei w,GLsizei h,GLint,GLe
     if (level==0) storage(*t,w,h,t->most<1000?t->most+1:1,opaque); else if (level>=t->levels) storage(*t,t->w,t->h,level+1,opaque); upload(*t,level,0,0,w,h,format,type,p); }
 API void glTexSubImage2D(GLenum,GLint level,GLint x,GLint y,GLsizei w,GLsizei h,GLenum format,GLenum type,const GLvoid* p) { ready(); auto* t=bound(); if (t&&t->t&&level<t->levels) upload(*t,level,x,y,w,h,format,type,p); }
 static void copyIn(int level,int x,int y,int fx,int fy,int w,int h) { auto* t=bound(); auto& f=target(); if (!t||!t->t) return; Move m{}; m.w=w; m.h=h; m.x=x; m.y=y; m.fx=fx; m.fy=fy; m.level=level;
-    if (t->depth) { auto from=f.depth.t(); if (!from) return; int row=int(from.width)*4; auto b=frame.room(size_t(row)*from.height,256); Move a{}; a.fromTexture=from; a.toBuffer=b.b; a.to=b.at; a.row=row; a.w=from.width; a.h=from.height; a.depth=true; frame.move(a,false); m.fromBuffer=b.b; m.from=b.at+size_t(fy)*row+fx*4; m.row=row; m.toTexture=t->t; }
+    if (t->depth) { m.fromTexture=f.depth.t(); m.toTexture=t->t; if (!m.fromTexture) return; if (fx||fy||x||y||w!=int(m.fromTexture.width)||h!=int(m.fromTexture.height)||w!=t->w||h!=t->h) { doubt("a part of the depth"); return; } }
     else { m.fromTexture=f.color[0].t(); if (!m.fromTexture) return; if (m.fromTexture==frame.moved) back(); m.toTexture=t->t; }
     t->used=frame.number; frame.move(m,false); }
 API void glCopyTexImage2D(GLenum,GLint level,GLenum f,GLint x,GLint y,GLsizei w,GLsizei h,GLint) { ready(); auto* t=bound(); if (!t) return; bool depth=f==GL_DEPTH_COMPONENT||f==0x81A5||f==0x81A6||f==0x81A7||f==0x88F0||f==0x84F9; storage(*t,w,h,1,false,depth); copyIn(level,0,0,x,y,w,h); }
