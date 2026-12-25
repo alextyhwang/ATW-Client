@@ -12,7 +12,7 @@ from pathlib import Path
 GAME = "data/home/AppData/Roaming/.minecraft/lunarclient"
 LUNAR = "data/home/.lunarclient"
 # The player's: a file or folder of these is only copied when COPY has none.
-THEIRS = ("config", "logs", "data/agents-custom", "data/games", "data/lunar", "data/packs", f"{LUNAR}/settings", f"{LUNAR}/profiles", f"{LUNAR}/licenses", "data/home/.weave", GAME)
+THEIRS = ("config", "logs", "data/agents-custom", "data/games", "data/looks", "data/lunar", "data/packs", f"{LUNAR}/settings", f"{LUNAR}/profiles", f"{LUNAR}/licenses", "data/home/.weave", GAME)
 # Below those, but the program's.
 OURS = ("data/home/.weave/mods", "data/home/.weave/.cache", f"{GAME}/assets")
 # Made from the program's files, so the old ones must go.

@@ -42,7 +42,7 @@ PIECE = 24_000_000
 # Tells an installed launcher where it came from and which of its files are the program's.
 UPDATE = "versions/update.json"
 # Made by the program or the game, and old or full of Minecraft's classes.
-MADE = ("logs", "data/cache", "data/tmp", "data/replaced", f"{update_copy.LUNAR}/offline/multiver/cache", "data/lunar", "data/games", "update-files")
+MADE = ("logs", "data/cache", "data/tmp", "data/replaced", f"{update_copy.LUNAR}/offline/multiver/cache", "data/lunar", "data/games", "data/looks", "update-files")
 # What we put into the Java of 1.8.9, by system: OpenGL on Vulkan for Windows.
 INTO_JAVA = {systems.WINDOWS: ("bin/libgallium_wgl.dll", "bin/opengl32.dll")}
 SCENE_WIDTH = 960

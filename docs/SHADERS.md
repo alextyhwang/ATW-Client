@@ -8,6 +8,7 @@ is in [SHARED_PAGES.md](SHARED_PAGES.md#shaders).
 | --- | --- |
 | `res/shader-looks.json` | the looks: name, one line, weight, the pack's own Low, Medium and High, files by hash, and on which version and renderer each was seen working |
 | `src/core/shaders/shaderdesk.*` | which looks are offered, every word, downloads, questions; for the launcher's list and, through `atw-launch --shaders` (`shaderservice.h`), the game's page |
+| `src/core/shaders/lookstore.*` | the packs of the looks, once for all versions, in `data/looks` |
 | `src/core/shaders/shaderfiles.*` | what Iris and OptiFine read: the pack in use, a pack's settings, the renderer in `options.txt` |
 | `Shaders`, `ShaderLink`, `ShadersPage`, `ShaderPreview`, `ShaderTry`, `ShaderPictures` in ATW Rebrand | loading a pack in the game, watching over it, the pages and their pictures; shared by all versions |
 | `GameShaders`, one in ATW Rebrand and one in `modern/` | OptiFine and Iris behind the interface `ShaderEngine`, by reflection |
@@ -24,9 +25,21 @@ python scripts/versions/shaderlooks.py seen 26.4.1 vulkan mellow makeup reimagin
 - `light` means 60 FPS and more on Low on a laptop with Intel Iris Xe at 1920 x 1080, `heavy` less than that.
   [Measured](archive/VERSIONS_MEASUREMENTS_2026-12.md#what-the-shader-looks-cost-on-a-laptop) there on Low, with 150 to 240 FPS without a look: Mellow 85 to 121,
   MakeUp 79 to 89, BSL 33 to 39, both Complementary 24 to 33.
-- Packs come from Modrinth to the player's own computer when a look is clicked, checked by SHA-512. They are never in our package: most may not be passed on.
-- Low, Medium and High are profiles of the packs. `ShaderFiles::setProfile` writes one into `<pack>.txt`, which Iris and OptiFine both read. The first one is chosen
-  by the graphics card's memory, and with Metal it is the lowest, because a Mac's memory says little; after that only the player changes it.
+- Packs come from Modrinth to the player's own computer, checked by SHA-512. They are never in our package or on our server: most may not be passed on.
+- The launcher gets them by itself (`LookStore`, about 5 MB): the ones offered on the versions that are here, 20 seconds after it opens and after a version arrived, without a
+  word and never beside the download of a version. A click copies one into that version's `shaderpacks`, so it starts at once and works without internet. One the player
+  deletes, there or in `data/looks`, stays away until its look is clicked. A newer file in the list replaces the older one. What is not there yet is downloaded with the click.
+- Low, Medium and High are profiles of the packs. `ShaderFiles::setProfile` writes one into `<pack>.txt`, which Iris and OptiFine both read. The first click
+  chooses one for this computer (`ShaderDesk::firstLevel`), after that only the player changes it. The look the page shows first, "Best here", is `ShaderDesk::best`:
+
+| Computer | Best here | Complementary, Unbound, BSL | MakeUp, Mellow |
+| --- | --- | --- | --- |
+| Weak: less than 3 GB of graphics memory | MakeUp | Low | Low |
+| Middle: less than 6 GB | Complementary | Low | High |
+| Strong | Complementary | Medium, from 10 GB High | High |
+| Mac, whose memory says little | Complementary | Low | Medium |
+| Mac, 1.8.9 | MakeUp | Low | Low |
+
 - Below 50 FPS the page and one line in the chat offer something lighter: a lower step, then a lighter look, then Off. With less than 3 GB of graphics memory the
   page says "Too heavy here" for the heavy ones.
 
@@ -48,6 +61,9 @@ versions; without them the pages show colors. `scripts/scenes/lookset.py SHOTS O
 - Mac: all five were seen on 26.4.1 (Metal and MoltenVK), 1.21.11 and 1.20.1 (Apple's OpenGL). On 1.16.5 none works ("Buffer blending is not supported on this platform"). The
   other versions were not looked at there, so they offer none.
 - Mac, 26.3 and 26.4.1 with Apple's OpenGL: packs are drawn, but the game crashed in Apple's driver (`GLEngine`) as soon as another pack or level was chosen, on both. So no look is offered there.
+- Mac, 1.8.9: Apple's OpenGL knows GLSL 1.20 only. Both Complementary (1.30) and Mellow (4.00) cannot work. BSL and MakeUp have single newer words, which `AppleShaders` in Render Boost
+  changes on the way to the driver; without it players were black. `scripts/mac/shaders/apple_glsl.c` tells without a window whether a pack's finished shaders compile. On an M3 Pro
+  in a window of 2400 x 1560: 175 FPS without, BSL 70 to 76 and MakeUp 67 on Low, 58 and 56 on High. Changing packs did not crash. In the Nether they were compiled, not looked at.
 - Mesa refuses programs of BSL that name an extension in the middle of a shader. The launcher sets `allow_glsl_extension_directive_midshader=true`.
 - 1.8.9: Fast Render, antialiasing and anisotropic filtering stop OptiFine's shaders, and its Render Quality above 1 draws the world at up to four times the pixels.
   They go off with a look and come back with Off.
