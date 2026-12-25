@@ -87,7 +87,7 @@ public final class MenuText {
         // Text is measured before it is drawn, when another page may have left its scale.
         float before = Paint.s;
         Paint.measure();
-        try { return design > 30 ? Type.size(design * Paint.s) : Type.of(design); }
+        try { return design > 30 ? Type.large(design * Paint.s) : Type.of(design); }
         finally { Paint.s = before; }
     }
 

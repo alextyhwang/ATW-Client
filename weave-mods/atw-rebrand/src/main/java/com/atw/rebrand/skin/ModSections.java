@@ -145,29 +145,23 @@ final class ModSections<T> {
         return parts.get(at(tops, scroll.at(), Math.max(0, content - ModsWindow.VIEW))).name;
     }
 
-    /** The size of the names, how much of the design's gaps is left between them, and where the switch and the names begin. */
-    private record Bar(float type, float loose, float wide, float left, float[] at) {}
+    /** How much of the design's gaps is left between them, and where the switch and the names begin. */
+    private record Bar(float loose, float wide, float left, float[] at) {}
 
-    /** The search keeps its room. In a window where the names would be in its way they come closer together, and then they get smaller letters. */
+    /** The search keeps its room. In a window where the names would be in its way they come closer together. */
     private static Bar layout(List<String> names, float right) {
         // The switch is as wide as its longer word asks for.
-        float wide = Math.max(192, 2 * (Page.width("Enabled", Type.NOTE) + 20) + 8), room = right - wide - 10 - SEARCH - Page.width(HINT, Type.BAR) - 14;
-        float type = Type.BAR, loose = 0;
-        for (float size : new float[] {Type.BAR, Type.NOTE}) {
-            float words = 0;
-            for (String name : names) words += Page.width(name, size);
-            type = size;
-            loose = Math.min(1, (room - words) / (names.size() * (2 * PAD + GAP)));
-            if (loose >= 0.6f) break;
-        }
-        loose = Math.max(0.25f, loose);
+        float wide = Math.max(192, 2 * (Page.width("Enabled", Type.BAR) + 20) + 8), room = right - wide - 10 - SEARCH - Page.width(HINT, Type.BAR) - 14;
+        float words = 0;
+        for (String name : names) words += Page.width(name, Type.BAR);
+        float loose = Math.max(0.25f, Math.min(1, (room - words) / (names.size() * (2 * PAD + GAP))));
         float[] at = new float[names.size()];
         float x = right;
         for (int i = at.length - 1; i >= 0; i--) {
-            at[i] = x -= Page.width(names.get(i), type) + 2 * PAD * loose;
+            at[i] = x -= Page.width(names.get(i), Type.BAR) + 2 * PAD * loose;
             x -= GAP * loose;
         }
-        return new Bar(type, loose, wide, x - 10 - wide, at);
+        return new Bar(loose, wide, x - 10 - wide, at);
     }
 
     /** How wide the text in the search field can be beside these names. */
@@ -182,7 +176,7 @@ final class ModSections<T> {
         Bar bar = layout(names, right);
         float pad = PAD * bar.loose;
         float[] wide = new float[names.size()];
-        for (int i = 0; i < wide.length; i++) wide[i] = Page.width(names.get(i), bar.type) + 2 * pad;
+        for (int i = 0; i < wide.length; i++) wide[i] = Page.width(names.get(i), Type.BAR) + 2 * pad;
         if (now != null) {
             // From name to name without a jump.
             float at = Surface.slide(mark, names.indexOf(now));
@@ -195,8 +189,8 @@ final class ModSections<T> {
             String name = names.get(i);
             boolean there = !headed || parts.stream().anyMatch(part -> part.name.equals(name));
             boolean over = there && Page.area(bar.at[i], ModsWindow.TOP, wide[i], ModsWindow.BAR, button -> { click.run(); clear.run(); go(name); });
-            Page.line(name, bar.at[i] + pad, ModsWindow.MIDDLE, bar.type, !there ? GONE : over || name.equals(now) ? Surface.LIT : Surface.QUIET);
+            Page.line(name, bar.at[i] + pad, ModsWindow.MIDDLE, Type.BAR, !there ? GONE : over || name.equals(now) ? Surface.LIT : Surface.QUIET);
         }
-        Page.segments(WHICH, enabled ? 1 : 0, bar.left, ModsWindow.TOP + 7, bar.wide, 36, 18, true, which, chosen -> { click.run(); enabled = chosen == 1; follow(); scroll.reset(); });
+        Page.segments(WHICH, enabled ? 1 : 0, bar.left, ModsWindow.TOP + 7, bar.wide, 36, Type.BAR, true, which, chosen -> { click.run(); enabled = chosen == 1; follow(); scroll.reset(); });
     }
 }

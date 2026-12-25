@@ -22,7 +22,6 @@
 #include "gui/mainwindow.h"
 #include "gui/mods/modabout.h"
 #include "gui/pages/packlist.h"
-#include "gui/pages/packpreview.h"
 #include "gui/style/atwtheme.h"
 #include "gui/widgets/launchbutton.h"
 #include "core/look/lookclient.h"
@@ -310,7 +309,7 @@ static void open() {
     CHECK(window.isVisible());
 }
 
-// The Packs tab: a pack is shown above the list all the time. OUT gets pictures, of the packs in ATW_PACKS_FROM too.
+// The Packs tab: a plain list to use packs, order them and take them out, and the shaders in the same list. OUT gets pictures.
 static void looks(const QString& out) {
     ready();
     const auto tile = [](int seed) {
@@ -332,19 +331,15 @@ static void looks(const QString& out) {
         Package::put(packs + "Over/assets/minecraft/mcpatcher/cit/i" + name + ".png", tile(i + 120));
         Package::put(packs + "Over/assets/minecraft/mcpatcher/cit/i" + name + ".properties", "items=stick\nnbt.ExtraAttributes.id=THING_" + name.toLatin1());
     }
-    const QString from = qEnvironmentVariable("ATW_PACKS_FROM");
-    for (const QString& name : from.isEmpty() ? QStringList() : QDir(from).entryList({"*.zip"}, QDir::Files))
-        QFile::copy(from + '/' + name, Package::path(packs) + name);
     Package::put(game + "options.txt", "resourcePacks:[\"Blocks\"]\nincompatibleResourcePacks:[]\n");
     Package::put("config/settings.json", "{\"version\": \"1.8.9\"}");
     MainWindow window;
     window.show();
     window.resize(608, 785);
     window.findChild<QTabBar*>("mainTabBar")->setCurrentIndex(2);
-    PackPreview* preview = window.findChild<PackPreview*>();
     PackList* list = window.findChild<PackList*>();
-    CHECK(preview && list);
-    if (!preview || !list)
+    CHECK(list);
+    if (!list)
         return;
     const auto rowOf = [&](const QString& name) {
         for (int i = 0; i < list->model()->rowCount(); ++i)
@@ -372,34 +367,37 @@ static void looks(const QString& out) {
         painter.end();
         image.save(out + "/looks-" + name + ".png");
     };
-    // Nothing chosen: the pack in use.
-    CHECK(until([&]() { return preview->name() == "Blocks" && preview->ready() && rowOf("Over").isValid(); }));
+    const auto used = [&](const QStringList& packs) { return until([&]() { return PackSelection::read(Package::path(game)).packs == packs; }); };
+    CHECK(until([&]() { return rowOf("Blocks").isValid() && rowOf("Over").isValid(); }));
     picture("first");
-    press("Over", 0);
-    CHECK(preview->name() == "Over" && until([&]() { return preview->ready(); }));
-    picture("overlay");
-    // It goes above the other one, and stays the one that is shown.
+    // An overlay goes above the other one.
     press("Over", 30);
-    CHECK(until([&]() { return PackSelection::read(Package::path(game)).packs == QStringList({"Blocks", "Over"}); }));
-    CHECK(preview->name() == "Over");
+    CHECK(used({"Blocks", "Over"}));
     picture("used");
+    // Down with the middle one of its three buttons, then out with the last.
+    press("Over", 48);
+    CHECK(used({"Over", "Blocks"}));
+    press("Over", 20);
+    CHECK(used({"Blocks"}));
     QLineEdit* search = nullptr;
     for (QLineEdit* each : window.findChildren<QLineEdit*>())
         if (each->accessibleName() == "Search packs")
             search = each;
     CHECK(search);
+    // What is in use is never left out.
     search->setText("nothing like it");
-    CHECK(preview->isVisible() && !preview->name().isEmpty());
+    CHECK(rowOf("Blocks").isValid() && !rowOf("Over").isValid());
     search->clear();
-    if (!from.isEmpty())
-        for (int i = 0, shown = 0; i < list->model()->rowCount() && shown < 12; ++i) {
-            const QModelIndex index = list->model()->index(i, 0);
-            if (!(index.flags() & Qt::ItemIsEnabled))
-                continue;
-            list->setCurrentIndex(index);
-            until([&]() { return preview->ready(); });
-            picture(QString::number(shown++));
+    CHECK(rowOf("Over").isValid());
+    // The shaders take the place of the packs, without the search.
+    for (SegmentSwitch* each : window.findChildren<SegmentSwitch*>())
+        if (each->accessibleName() == "What to show") {
+            QKeyEvent right(QEvent::KeyPress, Qt::Key_Right, Qt::NoModifier);
+            QApplication::sendEvent(each, &right);
         }
+    rest(50);
+    CHECK(!rowOf("Blocks").isValid() && !search->isVisible());
+    picture("shaders");
 }
 
 static const char* const kWeave = "data/home/.weave/mods/";

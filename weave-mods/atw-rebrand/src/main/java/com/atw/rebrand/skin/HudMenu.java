@@ -2,53 +2,80 @@ package com.atw.rebrand.skin;
 
 /**
  * The middle of the ATW Options screen, which Esc and Right Shift open in every version while the HUD around it can be dragged. In a world the order is
- * the one hands know from Minecraft's game menu: Back to Game on top, leaving at the bottom, everything else between them.
+ * the one hands know from Minecraft's game menu: Back to Game on top, leaving below Mods and Settings. What is seldom wanted is below that, smaller.
  */
 final class HudMenu {
     /** The numbers press gets. */
     static final int MODS = 0, SETTINGS = 1, BACK = 2, LEAVE = 3, ADVANCEMENTS = 4, STATISTICS = 5, HOST = 6;
-    private static final float WIDTH = 400, LEFT = 720 - WIDTH / 2, GAP = 14, HALF = (WIDTH - GAP) / 2, SIDE = 56, STEP = 70, TITLE = 83, HINT = 81;
+    private static final String NAME = "ATW CLIENT";
+    private static final float WIDTH = 400, LEFT = 720 - WIDTH / 2, GAP = 12, HIGH = 52, STEP = HIGH + 5 + GAP, SMALL = 36, SMALL_EDGE = 4,
+            /** The room for the name, what is between it and the buttons, and how far the middle of everything is above the window's. */
+            MARK = 380, BELOW = 34, LIFT = 10,
+            /** Above the buttons at the lower end of the HUD editor. */
+            HINT = 680;
 
     private HudMenu() {}
 
-    private static float top(boolean playing) { return playing ? 335 : 379; }
+    /** The buttons, without the name above them. */
+    private static float height(boolean playing) { return playing ? 3 * STEP + SMALL + SMALL_EDGE : HIGH + 5; }
 
-    private static float height(boolean playing) { return playing ? 3 * STEP + SIDE + 5 : SIDE + 5; }
+    /** Where the name begins. It grows in whole steps of its own, so its height is asked for. */
+    private static float start(boolean playing) { return 405 - LIFT - (mark() + BELOW + height(playing)) / 2; }
+
+    private static float mark() { return Wordmark.height(NAME, MARK * Paint.s) / Paint.s; }
 
     /** What the buttons cover: left, top, width and height, for whoever has to tell a click on them from one on the HUD. */
-    static float[] area(boolean playing) { return new float[] {LEFT, top(playing), WIDTH, height(playing)}; }
+    static float[] area(boolean playing) { return new float[] {LEFT, start(playing) + mark() + BELOW, WIDTH, height(playing)}; }
 
     /** playing is false on the main menu, own is true in the player's own world. advancements is "Achievements" on 1.8.9. hint is whether the HUD can be dragged now. */
     static void draw(boolean playing, boolean own, String advancements, boolean hint, Page.Action press) {
-        float s = Paint.s, size = Type.of(20), y = top(playing);
-        Wordmark.draw("ATW CLIENT", Paint.x(720), Paint.y(y - TITLE), 380 * s);
+        float s = Paint.s, half = (WIDTH - GAP) / 2, y = area(playing)[1];
+        Wordmark.draw(NAME, Paint.x(720), Paint.y(start(playing)), MARK * s);
         if (playing) {
-            button(BACK, "Back to Game", LEFT, y, WIDTH, press);
+            button(BACK, "Back to Game", LEFT, y, WIDTH, true, press);
             y += STEP;
         }
-        button(MODS, "Mods", LEFT, y, HALF, press);
-        button(SETTINGS, "Settings", LEFT + HALF + GAP, y, HALF, press);
+        button(MODS, "Mods", LEFT, y, half, !playing, press);
+        button(SETTINGS, "Settings", LEFT + half + GAP, y, half, false, press);
         if (playing) {
             y += STEP;
-            int count = own ? 3 : 2;
-            float x = 720 - (count * SIDE + (count - 1) * GAP) / 2;
-            icon(ADVANCEMENTS, Icon.TROPHY, advancements, x, y, press);
-            icon(STATISTICS, Icon.CHART, "Statistics", x + SIDE + GAP, y, press);
-            if (own) icon(HOST, Icon.GLOBE, "Host World", x + 2 * (SIDE + GAP), y, press);
+            button(LEAVE, own ? "Save and Quit to Title" : "Disconnect", LEFT, y, WIDTH, false, press);
             y += STEP;
-            button(LEAVE, own ? "Save and Quit to Title" : "Disconnect", LEFT, y, WIDTH, press);
+            if (own) row(y, new int[] {ADVANCEMENTS, STATISTICS, HOST}, new String[] {advancements, "Statistics", "Host World"}, press);
+            else row(y, new int[] {ADVANCEMENTS, STATISTICS}, new String[] {advancements, "Statistics"}, press);
         }
+        if (!hint) return;
         String words = "Drag your HUD to move it";
-        if (hint) MainMenu.footer(words, Paint.x(720) - Type.width(words, size) / 2, Paint.y(y + HINT), size, Surface.TEXT);
+        float size = Type.of(Type.NOTE);
+        MainMenu.footer(words, Paint.x(720) - Type.width(words, size) / 2, Paint.y(HINT), size, Surface.TEXT);
     }
 
-    private static void button(int number, String label, float x, float y, float width, Page.Action press) {
-        Page.button(label, x, y, width, SIDE, Surface.Size.NORMAL, 24, number == MODS, "hud " + number, button -> press.run(number));
+    private static void button(int number, String label, float x, float y, float width, boolean main, Page.Action press) {
+        Page.button(label, x, y, width, HIGH, Surface.Size.NORMAL, Type.ROW, main, "hud " + number, button -> press.run(number));
     }
 
-    private static void icon(int number, Icon icon, String name, float x, float y, Page.Action press) {
-        boolean over = Page.area(x, y, SIDE, SIDE, button -> press.run(number));
-        Surface.iconButton(icon, Paint.x(x), Paint.y(y), SIDE * Paint.s, SIDE * Paint.s, 28, "hud " + number, over);
-        if (over) Page.tip(name);
+    /** Small buttons side by side, as wide together as the ones above. Two have the same width; of three each has what its word needs and a share of the rest. */
+    private static void row(float y, int[] numbers, String[] labels, Page.Action press) {
+        float words = 0, rest = WIDTH - GAP * (labels.length - 1), widest = 0;
+        for (String label : labels) {
+            float wide = Page.width(label, Type.NOTE);
+            words += wide;
+            widest = Math.max(widest, wide);
+        }
+        boolean same = (widest + 12) * labels.length <= rest;
+        // In a tiny window the letters do not get smaller any more, so the row gets wider.
+        float share = Math.max(12, (rest - words) / labels.length), whole = same ? rest : words + share * labels.length, x = 720 - (whole + GAP * (labels.length - 1)) / 2;
+        for (int i = 0; i < labels.length; i++) {
+            float width = same ? rest / labels.length : Page.width(labels[i], Type.NOTE) + share;
+            small(numbers[i], labels[i], x, y, width, press);
+            x += width + GAP;
+        }
+    }
+
+    private static void small(int number, String label, float x, float y, float width, Page.Action press) {
+        boolean hovered = Page.area(x, y, width, SMALL, button -> press.run(number));
+        float s = Paint.s, over = Surface.hover("hud " + number, hovered), size = Type.of(Type.NOTE);
+        float move = Surface.raised(Paint.x(x), Paint.y(y), width * s, SMALL * s, Surface.Size.SMALL, null, over, Surface.pressed(hovered), true);
+        Type.draw(label, size, Paint.x(x) + (width * s - Type.width(label, size)) / 2, Paint.y(y) + move + (SMALL * s - size * 0.75f - 2 * s) / 2, Paint.mix(Surface.QUIET, Surface.LIT, over), 3 * s, Surface.TEXT_SHADOW);
     }
 }

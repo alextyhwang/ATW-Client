@@ -168,7 +168,7 @@ public final class ModsWindow {
         float room = 240 * s;
         Wordmark.draw("ATW CLIENT", Paint.x(LEFT) + Wordmark.width("ATW CLIENT", room) / 2f, Paint.y(124.5f) - Wordmark.height("ATW CLIENT", room) / 2, room);
         int tab = tab();
-        float letters = Type.together(Type.BAR, 90 * s, TABS);
+        float letters = Type.together(Type.ROW, 90 * s, TABS);
         for (int i = 0; i < TABS.length; i++) {
             int chosen = i;
             Page.lettered(TABS[i], 447 + 123 * i, 98, 113, 50, Surface.Size.NORMAL, letters, i == tab, TABS[i], button -> choose(chosen));
@@ -269,8 +269,8 @@ public final class ModsWindow {
         } else sync();
         searchIcon(x);
         Page.area(x - 6, TOP, room + 38, BAR, button -> SEARCH.focus(true));
-        if (SEARCH.text().isEmpty() && !SEARCH.focused()) Page.line(hint, x + 34, MIDDLE, 21, 0xFFACACB7);
-        else SEARCH.draw(x + 34, Page.top(MIDDLE, 21), room, 21, false);
+        if (SEARCH.text().isEmpty() && !SEARCH.focused()) Page.line(hint, x + 34, MIDDLE, Type.BAR, 0xFFACACB7);
+        else SEARCH.draw(x + 34, Page.top(MIDDLE, Type.BAR), room, Type.BAR, false);
     }
 
     /** What was typed goes to Lunar's field, and what a page put there comes back. */

@@ -104,12 +104,26 @@ class RowsTest {
         }
     }
 
+    /** A font with few sizes must not make a small window shout. */
+    @Test void noWordIsMuchLargerThanItsDesignAndSectionsAreNoLouderThanRows() {
+        for (float[] window : WINDOWS) {
+            Paint.pretended = window;
+            Paint.roomy(true);
+            for (float design : new float[]{Type.NOTE, Type.ROW, Type.TITLE, Type.HEAD}) {
+                float size = Type.of(design);
+                assertTrue(size == Type.LEAST || size <= design * Paint.s * (1.001f + Type.over(design)), design + " is " + size / Paint.s + " at " + window[0] + "x" + window[1]);
+                assertTrue(size >= design * Paint.s * 0.75f, design + " is only " + size / Paint.s + " at " + window[0] + "x" + window[1]);
+            }
+            assertTrue(Type.of(Type.BAR) <= Type.of(Type.ROW));
+        }
+    }
+
     @Test void wordsOnTabsHaveOneSizeAndFit() {
         String[] tabs = {"Mods", "Settings", "Packs", "Shaders", "Skin", "Profiles"};
         for (float[] window : WINDOWS) {
             Paint.pretended = window;
             Paint.roomy(true);
-            float size = Type.together(Type.BAR, 90 * Paint.s, tabs);
+            float size = Type.together(Type.ROW, 90 * Paint.s, tabs);
             for (String tab : tabs) assertTrue(Type.width(tab, size) <= 100 * Paint.s, tab + " at " + window[0]);
         }
     }

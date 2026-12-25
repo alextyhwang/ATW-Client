@@ -8,7 +8,7 @@ Four pages the launcher and the game both have, and what a mod's words are. The 
 | | Engine | The launcher | The game |
 | --- | --- | --- | --- |
 | Mods | the words in `res/mod-texts.json` | `modspage`, `src/gui/mods`; words by `src/core/mods/modtexts` | `ModsPage`, `ModSections`, `ModCard`, `ModSide`; words by `ModAbout` |
-| Packs | `src/core/packs` (`PackBook` has the rows and every word in them) | `packspage`, `packlist`, `packpreview` | `PackLink` runs `atw-launch --packs` (`packservice.h` has the messages), `PacksPage` and `PackSide` draw |
+| Packs | `src/core/packs` (`PackBook` has the rows and every word in them) | `packspage`, `packlist` | `PackLink` runs `atw-launch --packs` (`packservice.h` has the messages), `PacksPage` and `PackSide` draw |
 | Shaders | `src/core/shaders` (`ShaderDesk` has the rows and every word in them) | `packspage`, `packlist` | `ShaderLink` runs `atw-launch --shaders` (`shaderservice.h`), `ShadersPage` draws, `GameShaders` loads |
 | Skin | `com.atw.rebrand.look` in ATW Rebrand | `LookClient` runs `LookService` in the package's Java; `skinpage`, `playerview`, `looktiles` draw | `LookPage` draws |
 
@@ -61,15 +61,15 @@ How a mod of ours hands over its settings: [MODULE_SETTINGS.md](../weave-mods/MO
 
 ## Packs
 
-The list has every resource pack in the known launcher folders and Downloads. Used packs are hard-linked into the package, else copied. The chosen pack is always shown next to the list,
-at first the top one in use: on the left in the game (`PackSide`), above the list in the launcher (`PackPreview`). Formats and how versions differ: [PACKS.md](PACKS.md).
+The list has every resource pack in the known launcher folders and Downloads. Used packs are hard-linked into the package, else copied. In the game the chosen pack is always
+shown on the left (`PackSide`), at first the top one in use. The launcher has only the list, on purpose: Alex wants the preview in the game alone. Formats and how versions differ: [PACKS.md](PACKS.md).
 
 - **`PackKind` finds what a pack is for from its files, never from its name**: how much of Minecraft's textures it replaces, and what it adds for special cases (cit, ctm and sky of OptiFine and
   MCPatcher, conditions such as `nbt.ExtraAttributes.id`, folders of other mods). That gives its words ("Blocks and items", "Skyblock items", "Sky"), whether it is an overlay, and its best pictures.
 - An overlay goes on top when it is used and stays there. "Works on top of another pack" stands in its row only where it is alone or below one.
 - All of it is found while the pack is scanned, with one walk through its files and at most 40 of its rules, and kept in `data/cache/packs.bin`. **After a change to `packkind.cpp`, count
   `kCacheVersion` in `packscanner.cpp` up**, or old answers stay.
-- Opening a pack reads only the chosen pictures (`PackReader::look`): items above blocks, up to 18 items of an overlay, a sky, or a page of the interface. `PackLooks` and `PackPreview` put them
+- Opening a pack reads only the chosen pictures (`PackReader::look`): items above blocks, up to 18 items of an overlay, a sky, or a page of the interface. `PackLooks` puts them
   together off the drawing thread, in the size they have on the screen.
 - `packs_test --kinds GAME OUT` writes what every pack of this computer is taken for, with times and pictures.
 - In the game the page takes the place of Minecraft's own, also when it is opened from elsewhere, and loads packs with the calls that screen makes. New choices load with Apply or on leaving the

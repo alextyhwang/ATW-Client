@@ -140,7 +140,7 @@ public final class OptionsPage {
     private static void lunarPage(Object page, Object matrix) {
         Page.rect(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.BAR, 0xFF1B1B1E);
         Page.icon(Icon.LEFT, ModsWindow.LEFT + ModsWindow.INSET - 15, ModsWindow.MIDDLE - 21, 42, 20, "All settings", button -> ModsWindow.showSettings());
-        Page.line(Lunar.is(page, WAYPOINTS_PAGE) ? "Waypoints on this server" : "Staff tools", ModsWindow.LEFT + ModsWindow.INSET + 34, ModsWindow.MIDDLE, 21, Surface.TEXT);
+        Page.line(Lunar.is(page, WAYPOINTS_PAGE) ? "Waypoints on this server" : "Staff tools", ModsWindow.LEFT + ModsWindow.INSET + 34, ModsWindow.MIDDLE, Type.ROW, Surface.TEXT);
         float cell = ModsWindow.cell(), s = Paint.s;
         Lunar.bounds(page, Paint.x(200) / cell, Paint.y(ModsWindow.LIST + 2) / cell, 1040 * s / cell, (ModsWindow.VIEW - 6) * s / cell);
         float x = Page.mouseX / cell, y = Page.mouseY / cell;

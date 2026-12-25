@@ -468,8 +468,8 @@ final class OptionRows {
     static void searchField(float x, float room) {
         ModsWindow.searchIcon(x);
         Page.area(x - 6, ModsWindow.TOP, room + 38, ModsWindow.BAR, then(button -> search.focus(true)));
-        if (search.text().isEmpty() && !search.focused()) Page.line(embedded ? "Search all settings..." : "Search options...", x + 34, ModsWindow.MIDDLE, 21, 0xFFACACB7);
-        else search.draw(x + 34, Page.top(ModsWindow.MIDDLE, 21), room, 21, false);
+        if (search.text().isEmpty() && !search.focused()) Page.line(embedded ? "Search all settings..." : "Search options...", x + 34, ModsWindow.MIDDLE, Type.BAR, 0xFFACACB7);
+        else search.draw(x + 34, Page.top(ModsWindow.MIDDLE, Type.BAR), room, Type.BAR, false);
     }
 
     /** left is where the words begin: at a card's edge above cards, at the names above settings. */
