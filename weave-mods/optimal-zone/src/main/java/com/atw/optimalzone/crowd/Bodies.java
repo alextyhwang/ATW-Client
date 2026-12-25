@@ -482,6 +482,12 @@ public final class Bodies {
         if (!GlBoxes.able() || rig.uses || thing.hasEffect() || rig.who instanceof EntityPlayer player && player.fishEntity != null
                 || Block.getBlockFromItem(thing.getItem()) != null && Block.getBlockFromItem(thing.getItem()).getBlockLayer() == EnumWorldBlockLayer.TRANSLUCENT
                 || Minecraft.getMinecraft().getRenderItem().getItemModelMesher().getItemModel(thing).isBuiltInRenderer()) return false;
+        // The first use of a part builds its display list. Nothing may be caught meanwhile, or the list stays empty for good.
+        writing = false;
+        GL11.glPushMatrix();
+        rig.model.postRenderArm(PIXEL);
+        GL11.glPopMatrix();
+        writing = true;
         ModelRenderer arm = rig.model.bipedRightArm;
         float[] was = {arm.rotateAngleX, arm.rotateAngleY, arm.rotateAngleZ, arm.rotationPointX, arm.rotationPointY, arm.rotationPointZ};
         arm.rotateAngleX = arm.rotateAngleY = arm.rotateAngleZ = arm.rotationPointX = arm.rotationPointY = arm.rotationPointZ = 0;
@@ -507,6 +513,7 @@ public final class Bodies {
 
     /** Called where the game would draw a finished buffer of corners. */
     public static void drawn(WorldRenderer quads) {
+        if (GL11.glGetInteger(GL11.GL_LIST_INDEX) != 0) throw new IllegalStateException("a display list is being built");
         int size = quads.getVertexCount() * Things.CORNER;
         if (!holding || quads.getVertexFormat() != DefaultVertexFormats.ITEM || quads.getDrawMode() != GL11.GL_QUADS) broken = true;
         else if (size > 0) {
