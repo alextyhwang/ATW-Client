@@ -215,6 +215,8 @@ private:
     // On the Mac: the game was told that it gets the keyboard, and has been given it.
     QElapsedTimer handing;
     bool given = false;
+    // This window fills the screen, because the game's will.
+    bool fills() const;
     int spaces = 0;                     // of the file
     QElapsedTimer offered, joinTime, asked;     // asked: since the game could last read a new answer
     bool menuFirst = false;             // its menu was there before a yes, so the camera lands there
