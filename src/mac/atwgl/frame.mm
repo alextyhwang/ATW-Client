@@ -5,6 +5,8 @@
 #include <time.h>
 #include <mutex>
 #include <dlfcn.h>
+#include <signal.h>
+#include <unistd.h>
 
 namespace atw {
 Frame frame;
@@ -23,6 +25,16 @@ std::string home() { static std::string at=[] { if (const char* f=getenv("ATW_GL
 void doubt(const std::string& why) {
     static std::mutex own; { std::lock_guard<std::mutex> l(own); static bool once=false; if (!once && getenv("ATW_GL_TRIAL")==nullptr) { once=true; if (auto* f=fopen((home()+"/apple").c_str(),"w")) { fputs(why.c_str(),f); fclose(f); } } }
     tell("not known: "+why+". The next start takes Apple's OpenGL.");
+}
+
+std::atomic<const char*> Waits::what{nullptr}; std::atomic<uint64_t> Waits::times{0}; static std::atomic<uint64_t> lastFrame{0};
+/**
+ * No frame for eight seconds: loading takes that long at times, but a game that stands still does too. Every thread then says once where it is; Java writes that into the game's log when asked by this signal.
+ * When the game waits for something of ours, and for the same thing three seconds later, that is our fault, and the next start takes Apple's OpenGL.
+ */
+void watchOver() {
+    auto t=[[NSThread alloc] initWithBlock:^{ uint64_t told=0; for (;;) { usleep(500000); uint64_t f=lastFrame,now=clock_gettime_nsec_np(CLOCK_UPTIME_RAW); if (!f || now<f || now-f<8000000000ull || told==f) continue; told=f;
+        const char* w=Waits::what; uint64_t n=Waits::times; if (w) { sleep(3); if (lastFrame!=f) continue; if (Waits::what!=w || Waits::times!=n) w=nullptr; } fprintf(stderr,"[ATW Metal] no frame for 8 seconds, %s%s. Where everybody stands:\n",w?"the game waits for ":"and not because of our library",w?w:""); if (w) doubt(std::string("stood still, waiting for ")+w); kill(getpid(),SIGQUIT); } }]; t.name=@"ATW watch"; [t start];
 }
 
 void Frame::start() {
@@ -128,6 +140,7 @@ void Frame::encode(id<MTLRenderCommandEncoder> e,const Pass& p,const Job& j) {
             if (d.kind==4) { if (count<4) continue; [e drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:count/4*6 indexType:MTLIndexTypeUInt32 indexBuffer:quads indexBufferOffset:0 instanceCount:d.instances baseVertex:first baseInstance:0]; }
             else if (d.kind==5) { if (count<3) continue; [e drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:(count-2)*3 indexType:MTLIndexTypeUInt16 indexBuffer:fans indexBufferOffset:0 instanceCount:d.instances baseVertex:first baseInstance:0]; }
             else if (d.kind>=6) [e drawIndexedPrimitives:d.kind==6?MTLPrimitiveTypeTriangle:MTLPrimitiveTypeTriangleStrip indexCount:count indexType:MTLIndexTypeUInt32 indexBuffer:d.index indexBufferOffset:d.indexAt instanceCount:d.instances baseVertex:0 baseInstance:0];
+            else if (d.kind==8) [e drawPrimitives:MTLPrimitiveTypeTriangle indirectBuffer:d.index indirectBufferOffset:0];
             else [e drawPrimitives:d.kind==0?MTLPrimitiveTypeTriangle:d.kind==1?MTLPrimitiveTypeTriangleStrip:d.kind==2?MTLPrimitiveTypeLine:MTLPrimitiveTypeLineStrip vertexStart:first vertexCount:count instanceCount:d.instances];
         }
     }
@@ -214,13 +227,13 @@ void Frame::skyLast(Pass& p) {
 
 /** ATW_GL_COMPARE=1 draws in one pass or not, at random every 16 frames, and says what the chip and the whole frame took. */
 static struct { bool on=getenv("ATW_GL_COMPARE")!=nullptr; int mode=1; uint64_t last=0; std::vector<float> chip[2],wall[2]; } trial;
-/** ATW_GL_OFF=N leaves improvements out, a bit each, and ATW_GL_COMPARE=N switches those of N: 1 the sky last, 2 the one pass. */
+/** ATW_GL_OFF=N leaves improvements out, a bit each: 1 the sky last, 2 the one pass, and in gl.mm 4 half precision, 8 the empty squares. ATW_GL_COMPARE=N switches 1 or 2. */
 static const int off=getenv("ATW_GL_OFF")?atoi(getenv("ATW_GL_OFF")):0; static const int tried=getenv("ATW_GL_COMPARE")?atoi(getenv("ATW_GL_COMPARE")):0;
 static bool with(int bit) { return !(off&bit) && (!(tried&bit) || trial.mode); }
 static float middle(std::vector<float>& v) { if (v.empty()) return 0; std::sort(v.begin(),v.end()); return v[v.size()/2]; }
 static void compare(uint64_t frames) {
     auto t=clock_gettime_nsec_np(CLOCK_UPTIME_RAW); if (trial.last && frames%16>=3) trial.wall[trial.mode].push_back((t-trial.last)/1e6f); trial.last=t;
-    if (frames%16==15) { trial.mode=arc4random()&1; if (tried&2) frame.joins=trial.mode; }
+    if (frames%16==15) { trial.mode=arc4random()&1; if (tried&2) frame.joins=trial.mode; if (tried&16) frame.untested=trial.mode; }
     if (frames%4096==0) { std::lock_guard<std::mutex> l(door); fprintf(stderr,"[ATW Metal] watch: without/with the change: chip %.3f/%.3f ms, frame %.3f/%.3f ms, %zu and %zu frames\n",middle(trial.chip[0]),middle(trial.chip[1]),middle(trial.wall[0]),middle(trial.wall[1]),trial.chip[0].size(),trial.chip[1].size()); for (int i=0;i<2;++i) { trial.chip[i].clear(); trial.wall[i].clear(); } }
 }
 
@@ -246,7 +259,9 @@ void Frame::write(Job& j) { @autoreleasepool {
     id<MTLCommandBuffer> work=[queue commandBuffer];
     id<MTLCounterSampleBuffer> marks=nil; std::vector<std::string> marked; if (times.on) { if (stamps(dev)) { auto m=[MTLCounterSampleBufferDescriptor new]; m.counterSet=stamps(dev); m.storageMode=MTLStorageModeShared; m.sampleCount=256; marks=[dev newCounterSampleBufferWithDescriptor:m error:nil]; } }
     id<MTLBlitCommandEncoder> blit=nil;
-    if (!early.empty()) { blit=[work blitCommandEncoder]; for (auto& m:early) encode(blit,m); }
+    for (auto& m:early) if (!m.look) { if (!blit) blit=[work blitCommandEncoder]; encode(blit,m); }
+    for (auto& m:early) if (m.look) { if (blit) { [blit endEncoding]; blit=nil; } auto e=[work computeCommandEncoder]; [e setComputePipelineState:finder]; [e setTexture:m.fromTexture atIndex:0]; [e setBuffer:m.toBuffer offset:0 atIndex:0];
+        [e dispatchThreads:MTLSizeMake((m.w+TILE-1)/TILE,(m.h+TILE-1)/TILE,1) threadsPerThreadgroup:MTLSizeMake(finder.threadExecutionWidth,1,1)]; [e endEncoding]; }
     for (size_t i=0;i<steps.size();++i) {
         if (steps[i].move) { if (!blit) blit=[work blitCommandEncoder]; encode(blit,moves[steps[i].at]); continue; }
         if (blit) { [blit endEncoding]; blit=nil; }
@@ -298,7 +313,7 @@ void Frame::write(Job& j) { @autoreleasepool {
 id<MTLCommandBuffer> Frame::send(bool end,bool wait) { @autoreleasepool {
     uint64_t t0=0,t1=0,shownFor=0; if (times.on) { t0=clock(); if (times.left) times.game+=t0-times.left; times.draws+=draws.size(); }
     if (open) { passes.back().until=draws.size(); open=false; }
-    lighten(); if (end) { join(); direct(); } if (with(1)) for (auto& p:passes) if (p.to.color[0]) skyLast(p);
+    lighten(); if (end) { if (!(off&2)) join(); direct(); } if (with(1)) for (auto& p:passes) if (p.to.color[0]) skyLast(p);
     void* shown=nullptr; id<MTLTexture> into=nil;
     if (end && window) for (auto& p:passes) if (p.to.color[0]==window) { { uint64_t w=times.on?clock():0; shown=picture(window.width,window.height,&into); if (w) shownFor=clock()-w; } break; }
     static const char* listing=getenv("ATW_GL_PASSES"); // the passes of this frame, for looking
@@ -309,16 +324,16 @@ id<MTLCommandBuffer> Frame::send(bool end,bool wait) { @autoreleasepool {
     if (times.on) { t1=clock(); times.plan+=t1-t0-shownFor; times.picture+=shownFor; }
     if (moved && into) movedTo=into;
     // Two sets of lists go to and fro. The other one is free as soon as the frame before is written.
-    dispatch_sync(writer,^{}); if (times.on) times.queue+=clock()-t1;
+    { Waits w("the writer"); dispatch_sync(writer,^{}); } if (times.on) times.queue+=clock()-t1;
     Job& j=jobs[turn^=1]; j.steps.swap(steps); j.passes.swap(passes); j.draws.swap(draws); j.moves.swap(moves); j.early.swap(early); j.ranges.swap(ranges); j.keep.swap(keep); j.quads=quads; j.end=end; j.shown=shown; j.into=into; j.window=window; j.slot=slot; j.frame=frames; j.mode=trial.mode;
     static const bool beside=!getenv("ATW_GL_WRITER") || *getenv("ATW_GL_WRITER")!='0';
     if (end && !wait && beside) { Job* own=&j; dispatch_async(writer,^{ write(*own); }); } else write(j);
     if (end && trial.on) compare(frames);
     if (shown) waitShown(shown);
-    id<MTLCommandBuffer> work=nil; if (wait) { work=j.work; [work waitUntilCompleted]; if (!end) { dispatch_semaphore_wait(slots[slot].free,DISPATCH_TIME_FOREVER); return work; } }
+    id<MTLCommandBuffer> work=nil; if (wait) { Waits w("the chip to finish"); work=j.work; [work waitUntilCompleted]; if (!end) { dispatch_semaphore_wait(slots[slot].free,DISPATCH_TIME_FOREVER); return work; } }
     if (end) { ++number; ++frames; }
     // The same memory goes on being used when a frame comes in two parts.
-    slot=(slot+1)%RING; auto& s=slots[slot];
+    lastFrame=clock(); slot=(slot+1)%RING; auto& s=slots[slot]; Waits w("a free frame");
     if (times.on) { auto w=clock(); bool there=!dispatch_semaphore_wait(s.free,DISPATCH_TIME_NOW); if (!there) { ++times.waits; dispatch_semaphore_wait(s.free,DISPATCH_TIME_FOREVER); } times.room+=clock()-w; } else dispatch_semaphore_wait(s.free,DISPATCH_TIME_FOREVER);
     // Loading a world needs far more than a frame of play. What has lain idle for 120 rounds goes back, page by page.
     if (s.pages.size()>s.page+2) { if (++s.idle>120) s.pages.pop_back(); } else s.idle=0;
