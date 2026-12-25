@@ -188,7 +188,15 @@ bool spaceInGame(qint64 pid) {
     GetWindowThreadProcessId(GetForegroundWindow(), &owner);
     return pid && owner == DWORD(pid) && GetAsyncKeyState(VK_SPACE) < 0;
 #else
-    return pid && GameWindow::activePid() == pid && GameWindow::spaceDown();
+    if (!pid || !GameWindow::spaceDown())
+        return false;
+#ifdef Q_OS_LINUX
+    // The window of 1.8.9 does not say its process.
+    const quintptr window = GameWindow::active();
+    return window && window == GameWindow::find(pid);
+#else
+    return GameWindow::activePid() == pid;
+#endif
 #endif
 }
 

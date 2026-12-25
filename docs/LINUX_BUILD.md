@@ -37,6 +37,8 @@ python3 scripts/create_linux_package.py ATW-Linux --archive        # ATW-Linux.t
 - **The game's folder.** Below Java's `user.home` Lunar and Weave look for libraries in `.minecraft` on Linux, not in `AppData/Roaming/.minecraft` as in our package. Without the link
   from `FS::linkMinecraftFolder()` Weave finds no game, and Lunar downloads every library once more, unchecked.
 - **`HOME` stays the player's.** Java gets the package's home as `user.home`. With another `HOME` a browser opened from the game would start without bookmarks and sign-ins.
+- **The window of 1.8.9 does not say its process**: LWJGL 2 leaves `_NET_WM_PID` out. `GameWindow::find` takes a window without one whose title begins with "ATW Client". Without that the launcher's picture does
+  not follow the game's window, its title stays Lunar's, and Space on the loading screen is not heard.
 - **`xrandr`.** LWJGL 2 runs this program to learn about the screens and ends the game without it. Many systems no longer have it, so ours is in `tools`, last in the path.
 - **JNA.** Lunar stops JNA from unpacking its native part, and Lunar's Linux archive does not have it. It is in `lib/jna`.
 - **glibc and libstdc++.** `src/util/olderglibc.h` keeps the launcher at glibc 2.34 and GCC 11. After a change look: `objdump -T atw-launch | grep -oE 'GLIBC(XX)?_[0-9.]+' | sort -Vu`.
