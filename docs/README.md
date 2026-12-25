@@ -45,6 +45,8 @@ Find your task, open that guide. Each stands on its own.
 | Measure a full lobby on 1.8.9, or see where its frames go | [The lobby](LOBBY.md) |
 | A quicker start | [Fast starts](FAST_START.md) |
 | See what was tried, write down a trial | [Speed log](SPEED_LOG.md) |
+| Compare renderer candidates and version groups | [Renderer field](research/renderer-field.md) |
+| Share draws between game versions | [Renderer interfaces](../fast/README.md) |
 | Choose or update mods for speed in newer versions | [Speed mods](SPEED_MODS.md) |
 | 1.8.9 on Vulkan under Windows | [Vulkan](VULKAN.md) |
 | Newer versions on Metal | [Metal](METAL.md) |
