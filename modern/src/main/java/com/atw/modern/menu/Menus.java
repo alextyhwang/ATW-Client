@@ -141,15 +141,32 @@ public final class Menus {
         if (path == null && !left && Mc.screen() != null && !(Mc.screen() instanceof MainMenu)) return screen;
         Atw.log("Lunar's screen stays closed: " + (path == null ? screen.getClass().getSimpleName() : path));
         // Without an account Lunar puts its own sign-in in the place of the server list. Ours is the launcher's window.
-        if (!playing && servers != 0 && System.nanoTime() - servers < 1_000_000_000L) {
+        if (!playing && servers != 0 && System.nanoTime() - servers < PATIENCE) {
             servers = 0;
             com.atw.modern.link.Bridge.addAccount();
         }
         return playing ? null : new MainMenu();
     }
 
-    /** When the server list was last asked for. */
+    /** When the server list was last asked for, and 0 once it is there. */
     private static long servers;
+
+    /** For our button. Lunar can put its page in the place of the list before {@link #instead} is asked, which then never sees the list. */
+    public static void openServers(Screen from) {
+        servers = System.nanoTime();
+        Mc.open(new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(from));
+    }
+
+    /** Lunar's own main menu, which opens unseen behind ours. */
+    private static final String HOME = "/home";
+    private static boolean behind;
+
+    /** Until another page opens it works on for every frame: three quarters of a small graphics chip, for nothing. Showing our menu once more closes it, as every page of ours does. */
+    private static void rest(Screen now) {
+        if (!behind || !(now instanceof MainMenu) || !((MainMenu) now).settled()) return;
+        behind = false;
+        Mc.open(now);
+    }
 
     /** Tells the changed screen class in Lunar's jar which page it may draw. None is the rule. */
     private static void seen(String path) {
@@ -181,6 +198,8 @@ public final class Menus {
     public static void tick() {
         boolean playing = Mc.mc().level != null;
         Screen now = Mc.screen();
+        if (now instanceof net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen) servers = 0;
+        rest(now);
         if (now != last) {
             // It is here, so closing it again is the player's wish and no reason to ask once more.
             if (now != null && editor(now)) expected = 0;
@@ -211,6 +230,7 @@ public final class Menus {
     /** Which of its views Lunar's web page shows now. */
     public static void route(String path) {
         route = path;
+        behind = path.equals(HOME);
         if (path.equals(page)) seen(path);
         Atw.log("menu page at " + path);
     }

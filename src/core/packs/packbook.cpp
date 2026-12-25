@@ -208,7 +208,8 @@ QVector<PackRow> PackBook::rows(const QString& search) const {
 }
 
 QString PackBook::searchHint() const {
-    return scanned ? QStringLiteral("Search %1 packs").arg(catalog.entries().size()) : QStringLiteral("Search");
+    const qsizetype all = catalog.entries().size();
+    return !scanned || all == 0 ? QStringLiteral("Search") : all == 1 ? QStringLiteral("Search 1 pack") : QStringLiteral("Search %1 packs").arg(all);
 }
 
 bool PackBook::compatible(const PackInfo& pack) {

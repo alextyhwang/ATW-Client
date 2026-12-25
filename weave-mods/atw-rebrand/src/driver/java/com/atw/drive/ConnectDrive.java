@@ -93,7 +93,47 @@ public final class ConnectDrive implements ModInitializer {
                     break;
                 }
                 case "quit": mc.shutdown(); break;
+                case "mark": say("MARK " + with); break;
+                case "screen": say("screen " + screen()); break;
+                case "places": places(mc); break;
+                case "close": mc.displayGuiScreen(null); break;
+                case "title": mc.displayGuiScreen(new net.minecraft.client.gui.GuiMainMenu()); break;
+                case "leave": mc.theWorld.sendQuittingDisconnectingPacket(); mc.loadWorld(null); mc.displayGuiScreen(new net.minecraft.client.gui.GuiMainMenu()); break;
+                case "server": mc.getIntegratedServer().addScheduledTask(() -> mc.getIntegratedServer().getCommandManager().executeCommand(mc.getIntegratedServer(), with)); break;
+                case "loadpacks": mc.refreshResources(); break;
+                case "scale": mc.gameSettings.guiScale = Integer.parseInt(with); break;
+                case "snap": net.minecraft.util.ScreenShotHelper.saveScreenshot(mc.mcDataDir, with + ".png", mc.displayWidth, mc.displayHeight, mc.getFramebuffer()); say("snap " + with); break;
+                case "state": {
+                    Runtime java = Runtime.getRuntime();
+                    say("state fps " + Minecraft.getDebugFPS() + " window " + mc.displayWidth + "x" + mc.displayHeight + " full " + mc.isFullScreen() + " scale " + mc.gameSettings.guiScale + " used " + (java.totalMemory() - java.freeMemory() >> 20) + " MB"
+                            + (mc.thePlayer == null ? "" : " at " + Math.round(mc.thePlayer.posX) + " " + Math.round(mc.thePlayer.posY) + " " + Math.round(mc.thePlayer.posZ) + " in " + mc.thePlayer.dimension + " health " + mc.thePlayer.getHealth()));
+                    break;
+                }
                 default: say("unknown " + what);
+            }
+        }
+
+        /** Minecraft's buttons, and what the last frame of one of our pages can be clicked on, in pixels of the window: a real click there has to do something. */
+        private static void places(Minecraft mc) throws Exception {
+            if (mc.currentScreen == null) return;
+            int scale = new net.minecraft.client.gui.ScaledResolution(mc).getScaleFactor();
+            for (Field field : GuiScreen.class.getDeclaredFields()) if (field.getType() == java.util.List.class) {
+                field.setAccessible(true);
+                for (Object one : (java.util.List<?>) field.get(mc.currentScreen)) if (one instanceof GuiButton) {
+                    GuiButton button = (GuiButton) one;
+                    say("button " + (button.xPosition + button.getButtonWidth() / 2) * scale + "," + (button.yPosition + 10) * scale + " " + button.displayString + (button.enabled && button.visible ? "" : " (off)"));
+                }
+            }
+            Field all = Class.forName("com.atw.rebrand.skin.Page").getDeclaredField("AREAS");
+            all.setAccessible(true);
+            for (Object area : java.util.List.copyOf((java.util.List<?>) all.get(null))) {
+                StringBuilder where = new StringBuilder("area");
+                for (String side : new String[] {"left", "top", "right", "bottom"}) {
+                    Field part = area.getClass().getDeclaredField(side);
+                    part.setAccessible(true);
+                    where.append(' ').append(Math.round(part.getFloat(area)));
+                }
+                say(where.toString());
             }
         }
 

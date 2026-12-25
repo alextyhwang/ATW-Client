@@ -6,7 +6,6 @@ import com.atw.modern.game.Mc;
 import com.atw.rebrand.skin.MainMenu;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 
 /**
@@ -26,7 +25,7 @@ public final class Safe {
         if (on.parent != null) all.add(new Choice("Back", () -> Mc.open(on.parent)));
         else if (playing) all.add(new Choice("Back to Game", () -> Mc.open(null)));
         else {
-            all.add(new Choice("Multiplayer", () -> Mc.open(new JoinMultiplayerScreen(on))));
+            all.add(new Choice("Multiplayer", () -> Menus.openServers(on)));
             all.add(new Choice("Singleplayer", () -> Mc.open(new SelectWorldScreen(on))));
         }
         all.add(new Choice("Options", () -> Mc.open(GamePages.options(on))));

@@ -122,5 +122,21 @@ final class Watch extends Thread {
             System.out.println("[ATWTEST] button " + (int) ((Mc.x(w) + w.getWidth() / 2) * g) + "," + (int) ((Mc.y(w) + w.getHeight() / 2) * g) + " " + w.getMessage().getString());
         }
         System.out.println("[ATWTEST] size " + g);
+        try { areas(); } catch (ReflectiveOperationException changed) { System.out.println("[ATWTEST] ERROR places " + changed); }
+    }
+
+    /** What the last frame of one of our pages can be clicked on, in pixels of the window: a real click there has to do something. */
+    private static void areas() throws ReflectiveOperationException {
+        var all = Class.forName("com.atw.rebrand.skin.Page").getDeclaredField("AREAS");
+        all.setAccessible(true);
+        for (Object area : java.util.List.copyOf((java.util.List<?>) all.get(null))) {
+            StringBuilder where = new StringBuilder("[ATWTEST] area");
+            for (String side : new String[] {"left", "top", "right", "bottom"}) {
+                var part = area.getClass().getDeclaredField(side);
+                part.setAccessible(true);
+                where.append(' ').append(Math.round(part.getFloat(area)));
+            }
+            System.out.println(where);
+        }
     }
 }

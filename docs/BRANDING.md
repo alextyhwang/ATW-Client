@@ -55,5 +55,9 @@ Nothing of ours falls back to Lunar's menus, and Lunar cannot open them by itsel
 - Lunar ends the game when its main menu stays empty for some seconds ("main menu stayed blank"). `Patch` takes that check out; without it, hiding the menu would be a crash.
 - Lunar's main menu, `/home`, opens unseen behind ours whenever the title screen is asked for, and Lunar's start waits for it. A page that is open gets every click and key, so `Patch.unheard` says
   no for that one; without it our buttons are dead after leaving a world. To test it: the driver's `open title`, then a real click.
+- As long as that page is open it works for every frame, though nothing of it is seen: on the laptop 75 instead of 11 percent of the graphics chip, and 47 instead of 120 FPS in our menu. So `Menus.rest`
+  shows our menu once more when Lunar has reported `/home`, which closes it. In the log `menu page at /home` has to be followed by `menu page at /`.
+- Without an account Lunar puts its page in the place of the server list before `Menus.instead` sees the list. So our button says itself that the list was asked for (`Menus.openServers`), and
+  the launcher's sign-in opens.
 - To provoke errors in newer versions, use the driver's `fail MainMenu` (`PauseMenu`, `ModsWindow`, `Loading`, ...); `lunars btnLocker` presses one of Lunar's own buttons. On 1.8.9 start with
   `-Datw.fail=title,background` (`custom`, `layout`, `editor`, `window`, `loading`); `once` in front lets each fail one time.

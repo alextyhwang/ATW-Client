@@ -97,6 +97,7 @@ To try a build in a package, let `package.py` write it in and `atw-launch --inst
 | --- | --- |
 | `enter`, `press LABEL`, `cmd /...`, `crowd 40`, `fake ...` | getting into the first world, pressing buttons, players only this client sees |
 | `settle SECONDS` | waits until every chunk in view is built. Before every measurement or picture |
+| `places`, `screen` | where everything that can be clicked lies, in pixels of the window, and which screen is open. For clicks from outside, with the system's own pointer: the steps below press inside the game, which also works when a real click does nothing |
 | `open`, `show`, `point`, `tap`, `find`, `use`, `size`, `scale`, `loadpacks` | the menus |
 | `rows ask`, `list FILE` | every setting and mod into a file, for the [search](../docs/SHARED_PAGES.md#searching) |
 | `settings`, `group NAME`, `set ID flip` (or `step 1`, `slide 0.5`, `reset`, `press`, `write WORDS`) | the Settings tab: count, open a group, use one setting |
