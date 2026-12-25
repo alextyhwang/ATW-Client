@@ -232,6 +232,9 @@ MEASURES = (('average', mean), ('frames without a tick', lambda own: mean([o for
 def compare_turns(folder, names):
     data = [frames(Path(folder) / f'steps.txt.{name}.frames') for name in names]
     print(f'\nB against A, in turns of half a second over {len(data)} rounds:')
+    for side, letter in ((False, 'A'), (True, 'B')):
+        own = sorted(took for some in data for place, took, _, s in some if s == side and 1 <= place < 19.5 and place % HALF >= FRESH)
+        if own: print(f'  {letter}: {1000 / statistics.mean(own):.0f} FPS, 1% low {1000 / statistics.mean(own[-max(1, len(own) // 100):]):.0f}')
     for words, measure in MEASURES:
         each = [turns(some, measure) for some in data]; units = [u for i in range(0, len(each) - 1, 2) for u in crossed(each[i], each[i + 1])]
         if len(units) < 10: print(f'  {words:22} too little to compare'); continue
