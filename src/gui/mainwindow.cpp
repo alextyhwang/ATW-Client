@@ -654,7 +654,7 @@ bool MainWindow::startLauncherHandoff(bool offline) {
         return false;
     }
     handoffPid = pid;
-    stays = false;
+    stays = quitting = false;
     skinPage->rest();
     account->setPlaying(true);
     if (updater)
@@ -681,6 +681,11 @@ void MainWindow::pollHandoff() {
                 launchButton->setMode(LaunchButton::Mode::Launch);
             comeBack(false);
         }
+#ifdef Q_OS_MACOS
+        // Now, not when atw-launch ends some seconds later: macOS would put another program in front until then.
+        if (LaunchShow::has("quit") && !std::exchange(quitting, true) && MacDesktop::inFront())
+            MacDesktop::comeForward();
+#endif
         tellDoing();
         // The closing animation ends on this button, so it says LAUNCH again by then.
         if (LaunchShow::supported() && LaunchShow::has("quit"))
