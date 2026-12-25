@@ -69,7 +69,7 @@
       "only": "1.8.9",
       "name": "Low Ping Feel",
       "line": "Shows hits and throws at once",
-      "see": "Shows your hits, pearls, arrows and fishing rod right away, not only when the server answers. A click counts for the player you clicked on, even if your crosshair moves on. Crits and other players' potion swirls always show, whatever Particles is set to.",
+      "see": "Shows your hits, pearls, arrows and fishing rod right away. A click counts for the player you clicked on, even if your crosshair moves on. Crits and other players' potion swirls always show.",
       "not": "Your ping stays the same. A player turns red early only when the hit is sure to count."
     },
     "nohitdelay": {
