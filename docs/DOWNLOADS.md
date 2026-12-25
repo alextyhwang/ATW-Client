@@ -81,5 +81,5 @@ scripts are in `scripts/setup`. The same line again brings the newest version an
   Windows unpacks it with its own `tar.exe`, which only gets relative paths: it cannot open names outside the system's code page.
 - Files of ours above 24 MB are on the server in pieces packed with zlib (`File::pieces`).
 - The class cache is not in it, because it has Minecraft's classes. The launcher makes it after the download ([FAST_START.md](FAST_START.md#before-the-first-start)).
-- The pictures of the versions are in it small. The large ones come with the first version, a film with its own version and only on Windows.
+- The pictures of the versions are in it small. The large ones come with the first version, a film with its own version, on Windows and the Mac.
 - `clean_package.py` runs over it, and what it calls personal is never put on the server.

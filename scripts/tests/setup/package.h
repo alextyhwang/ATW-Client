@@ -46,10 +46,12 @@ inline int elsewhere(const QString& part) {
     QDir().mkpath(QFileInfo(starter).path());
     if (!QFile::copy(QCoreApplication::applicationFilePath(), program) || !QFile::copy(path(stand), starter))
         qFatal("cannot make the test's folder");
-    for (const QString& scene : QDir(path("branding/scenes")).entryList(QDir::Files)) {
-        QDir().mkpath(folder + "/branding/scenes");
-        QFile::copy(path("branding/scenes/" + scene), folder + "/branding/scenes/" + scene);
-    }
+    // A film only where somebody put one beside the program.
+    for (const QString& kind : {QStringLiteral("/branding/scenes/"), QStringLiteral("/branding/film/")})
+        for (const QString& each : QDir(path(kind.mid(1))).entryList(QDir::Files)) {
+            QDir().mkpath(folder + kind);
+            QFile::copy(path(kind.mid(1) + each), folder + kind + each);
+        }
     QProcess process;
     process.setProcessChannelMode(QProcess::ForwardedChannels);
     process.start(program, QCoreApplication::arguments().mid(1));

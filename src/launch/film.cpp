@@ -1,5 +1,5 @@
 //
-// Where the film is and how fast it goes. See film.h; drawing it is in film_win.cpp.
+// Where the film is and how fast it goes. See film.h; playing it is in filmplayer.*, film_win.cpp and film_mac.mm.
 //
 
 #include "film.h"
@@ -16,6 +16,7 @@
 #include <cmath>
 
 #include "core/look/scenes.h"
+#include "launch/filmplayer.h"
 #include "util/fs.h"
 
 namespace {
@@ -143,22 +144,80 @@ void FilmPace::step(double dt) {
         place = std::min(place, hurried ? goalEnd : goalEnd - kStill);
 }
 
-#ifndef Q_OS_WIN
-// Linux and the Mac keep the picture in squares for now.
-struct Film::Player {};
-Film::Film() = default;
-Film::~Film() = default;
-bool Film::open(const FilmPlan&, quintptr, const QRect&, const QImage&) { return false; }
-bool Film::ready() const { return false; }
-bool Film::failed() const { return true; }
-void Film::show() {}
-void Film::overlay(int, const QImage&, const QPoint&) {}
-void Film::expect(double, bool) {}
-void Film::hurry() {}
-void Film::finale(bool) {}
-QImage Film::seen() const { return {}; }
-bool Film::arrived() const { return false; }
-void Film::hide() {}
-void Film::close() {}
-QString Film::report() const { return {}; }
+// ---- The player of this system ----
+
+#if !defined(Q_OS_WIN) && !defined(Q_OS_MACOS)
+// Linux keeps the picture in squares: the package brings no decoder for H.265, and the system's own ones are another for every maker.
+std::unique_ptr<FilmPlayer> FilmPlayer::make() { return nullptr; }
 #endif
+
+Film::Film() = default;
+Film::~Film() { close(); }
+
+bool Film::open(const FilmPlan& plan, quintptr parent, const QRect& place, const QImage& last) {
+    close();
+    if (!plan.valid() || last.isNull() || place.isEmpty() || !(player = FilmPlayer::make()))
+        return false;
+    player->plan = plan;
+    player->last = last;
+    player->width = place.width();
+    player->height = place.height();
+    if (!player->attach(parent, place)) {
+        player.reset();
+        return false;
+    }
+    player->thread = std::thread([p = player.get()] { p->run(); });
+    return true;
+}
+
+bool Film::ready() const { return player && player->isReady && !player->hasFailed; }
+bool Film::failed() const { return !player || player->hasFailed; }
+
+void Film::show() {
+    if (!player || player->visible)
+        return;
+    player->appear();
+    player->visible = true;
+}
+
+void Film::overlay(int layer, const QImage& image, const QPoint& at) {
+    if (!player || layer < 0 || layer >= kLayers)
+        return;
+    std::lock_guard<std::mutex> hold(player->lock);
+    player->over[layer] = {image, at, true};
+}
+
+void Film::expect(double seconds, bool sure) {
+    if (!player)
+        return;
+    player->sure = sure;
+    player->expected = std::max(0., seconds);
+}
+void Film::hurry() { if (player) player->hurried = true; }
+void Film::finale(bool atSpawn) { if (player) player->toSpawn = atSpawn; }
+
+QImage Film::seen() const {
+    if (!player)
+        return {};
+    std::lock_guard<std::mutex> hold(player->lock);
+    return player->kept;
+}
+bool Film::arrived() const { return player && player->hasArrived; }
+QString Film::report() const { return player ? player->report() : QString(); }
+
+void Film::hide() {
+    if (!player)
+        return;
+    player->stop = true;
+    player->vanish();
+}
+
+void Film::close() {
+    if (!player)
+        return;
+    player->stop = true;
+    if (player->thread.joinable())
+        player->thread.join();
+    player->detach();
+    player.reset();
+}

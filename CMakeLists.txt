@@ -179,6 +179,8 @@ set(ATW_CORE_SOURCES
         src/launch/launchshow.h
         src/launch/film.cpp
         src/launch/film.h
+        src/launch/filmplayer.cpp
+        src/launch/filmplayer.h
         src/launch/startwords.cpp
         src/launch/startwords.h
         src/util/uisounds.cpp
@@ -241,8 +243,8 @@ set(ATW_CORE_SOURCES
 )
 
 if(APPLE)
-    list(APPEND ATW_CORE_SOURCES src/util/gamewindow_mac.mm src/util/macdesktop.h)
-    set_source_files_properties(src/util/gamewindow_mac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    list(APPEND ATW_CORE_SOURCES src/util/gamewindow_mac.mm src/util/macdesktop.h src/launch/film_mac.mm)
+    set_source_files_properties(src/util/gamewindow_mac.mm src/launch/film_mac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 endif()
 
 set(ATW_AUTH_UI_SOURCES
@@ -365,8 +367,10 @@ if(WIN32)
     target_link_libraries(atw_core INTERFACE crypt32 winmm userenv ole32)
     target_sources(atw_core INTERFACE src/launch/film_win.cpp)
 elseif(APPLE)
-    # The sign-in's key, the game's window from outside, sounds.
-    target_link_libraries(atw_core INTERFACE "-framework Security" "-framework AppKit" "-framework AudioToolbox")
+    # The sign-in's key, the game's window from outside, sounds, the film.
+    set(ATW_MAC_FRAMEWORKS "-framework Security" "-framework AppKit" "-framework AudioToolbox"
+        "-framework VideoToolbox" "-framework CoreMedia" "-framework CoreVideo" "-framework Metal" "-framework QuartzCore")
+    target_link_libraries(atw_core INTERFACE ${ATW_MAC_FRAMEWORKS})
 endif()
 
 # ----------------------------- Executable --------------------------------------

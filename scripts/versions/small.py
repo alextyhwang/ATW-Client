@@ -160,8 +160,8 @@ def make(source, out, cache, public, scenes=None):
                 ours += size
                 continue
         if name.startswith("branding/film/"):
-            # The flight while a version starts: only with that version, and only Windows plays it.
-            if system == systems.WINDOWS:
+            # The flight while a version starts: only with that version, and not on Linux, which has no player for it.
+            if system != systems.LINUX:
                 server.put([path], public)
                 add([packing.plain(name), server.sha256(path), size, ""], films.setdefault(film_of(path), []))
             continue
