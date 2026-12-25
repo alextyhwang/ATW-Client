@@ -4,7 +4,7 @@ The test driver of the newer versions (modern/src/test, Lobby.java) plays it in 
 A line is a word and its parts, with tabs between them:
 
     do COMMAND                          the ground and what is on it, for the game's own server
-    player NUMBER NAME ID PREFIX SUFFIX SLOT=ITEM[*COLOR][!]...     ! glows, *COLOR is dyed leather
+    player NUMBER NAME ID PREFIX SUFFIX COLOR SLOT=ITEM[*COLOR][!]...     ! glows, *COLOR is dyed leather
     here NUMBER X Y Z YAW PITCH         who is there at the beginning
     stand NUMBER X Y Z YAW NAME FIGURE SLOT=ITEM...
     frame NUMBER X Y Z ITEM             an item, or map:NUMBER
@@ -88,6 +88,16 @@ def furniture():
     return out
 
 
+def own():
+    """What lobby_server.own puts into the player's hands and on them."""
+    for slot, thing in (('armor.head', 'diamond_helmet!'), ('armor.chest', 'diamond_chestplate'), ('armor.legs', 'diamond_leggings'), ('armor.feet', 'diamond_boots'), ('hotbar.0', 'diamond_sword!'), ('hotbar.1', 'red_wool 64'),
+                        ('hotbar.2', 'bow!'), ('hotbar.3', 'ender_pearl 16'), ('hotbar.4', 'golden_apple 8'), ('hotbar.8', 'nether_star!')):
+        name, _, many = thing.partition(' ')
+        yield f'item replace entity @a {slot} with ' + (name[:-1] + '[enchantment_glint_override=true]' if name.endswith('!') else name) + (f' {many}' if many else '')
+    yield 'effect give @a speed infinite 1'
+    yield 'effect give @a regeneration infinite 0'
+
+
 SLOTS = {0: 'mainhand', 1: 'feet', 2: 'legs', 3: 'chest', 4: 'head'}
 
 
@@ -110,10 +120,10 @@ def stands():
 
 
 def lines():
-    for command in ground() + furniture(): yield 'do', command
+    for command in [*ground(), *furniture(), *own()]: yield 'do', command
     for number in range(lobby.STEADY + lobby.POOL):
         name, who = lobby.rival(number)
-        yield 'player', number, name, who, lobby.RANKS[number % 6], ' \u00a7e[ATW]' if number % 7 == 0 else '', *clothes(number)
+        yield 'player', number, name, who, lobby.RANKS[number % 6], ' \u00a7e[ATW]' if number % 7 == 0 else '', ('gray', 'green', 'green', 'aqua', 'aqua', 'gold')[number % 6], *clothes(number)
     for number in range(lobby.STEADY + lobby.POOL // 2): yield 'here', number, *where(*lobby.at(number, 0))
     yield from stands()
     for i in range(40):

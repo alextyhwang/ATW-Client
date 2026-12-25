@@ -43,6 +43,7 @@ import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.ScoreHolder;
 import net.minecraft.world.scores.Scoreboard;
+import net.minecraft.world.scores.TeamColor;
 import net.minecraft.world.scores.criteria.ObjectiveCriteria;
 
 /**
@@ -202,11 +203,13 @@ final class Lobby {
         PlayerTeam team = level.getScoreboard().addPlayerTeam("p" + (9 - number % 6) + p[2]);
         team.setPlayerPrefix(words(p[4]));
         team.setPlayerSuffix(words(p[5]));
+        // Since 1.13 a name has its team's color and not that of the prefix.
+        team.setColor(java.util.Optional.of(TeamColor.valueOf(p[6].toUpperCase(Locale.ROOT))));
         level.getScoreboard().addPlayerToTeam(p[2], team);
         RemotePlayer made = new RemotePlayer(level, who);
         made.setId(PLAYER - number);
         put(made, w, 2);
-        wear(made, p, 6);
+        wear(made, p, 7);
         level.addEntity(made);
         HERE.put(number, made);
     }
