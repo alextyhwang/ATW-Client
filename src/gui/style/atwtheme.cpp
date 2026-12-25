@@ -189,7 +189,7 @@ QFont font(qreal wanted) {
     else
         result.setPointSizeF(points(size));     // the only way to a part of a pixel
     result.setWeight(QFont::Medium);
-    result.setHintingPreference(QFont::PreferNoHinting);
+    result.setHintingPreference(QFont::PreferFullHinting);     // or Qt begins letters between two pixels at 125 %
     // Grayscale antialiasing like the Figma render; subpixel (ClearType) fringes
     // colour the pixel glyphs on the translucent frameless window.
     result.setStyleStrategy(QFont::StyleStrategy(QFont::PreferAntialias | QFont::NoSubpixelAntialias));
