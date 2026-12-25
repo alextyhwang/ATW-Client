@@ -6,9 +6,9 @@ The launcher shows the lines of a build once, right after it updated itself to i
 
 ## v14
 
-- [mac] Far more FPS in 1.8.9 with Metal
 - [mac] Switch away while the game loads
 - [windows linux] More FPS in 1.8.9
+- [windows linux] No more holes in new ground
 
 ## v13
 
