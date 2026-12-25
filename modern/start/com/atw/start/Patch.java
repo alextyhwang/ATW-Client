@@ -154,12 +154,14 @@ public final class Patch implements Opcodes {
             new Change("the version line", c -> recipe(c, "Version \u0001") || recipe(c, VERSION) && (says(c, CUT) || says(c, NUMBER)) || says(c, CORNER), Patch::version),
             new Change("the middle of the HUD editor", c -> says(c, "btnCosmetics") && says(c, "addModsToRegion"), Patch::middle),
             new Change("the name in the HUD editor", c -> says(c, "btnCosmetics") && says(c, "addModsToRegion"), Patch::named),
+            new Change("the frame of the HUD editor", c -> says(c, "btnCosmetics") && says(c, "addModsToRegion"), Patch::frameless),
             new Change("the colors of the HUD editor", c -> paints(c, TEAL) && paints(c, SELECTED) || paints(c, LINE) && paints(c, CHOSEN), Patch::white),
             new Change("the pages Lunar can open", c -> says(c, "Routing to %s"), Patch::shut),
             new Change("who gets the clicks", c -> says(c, "Routing to %s"), Patch::unheard),
             new Change("the opening of Lunar's pages", c -> says(c, "GameUI Render"), Patch::shut),
             new Change("the picture of Lunar's pages", c -> says(c, LOADING), Patch::unseen),
             new Change("the check for a blank menu", c -> !blank(c).isEmpty(), Patch::unchecking),
+            new Change("the question before a world is left", c -> says(c, LEAVING), Patch::unasked),
             new Change("the messages Lunar shows", c -> says(c, "notification:clear") && says(c, "sound/friend_message.ogg"), Patch::silent),
             new Change("Lunar's profiles", c -> says(c, SWITCHES), Patch::profiles),
             new Change("the servers Lunar adds", c -> says(c, "pinned_manager.json"), Patch::servers),
@@ -708,6 +710,14 @@ public final class Patch implements Opcodes {
         return false;
     }
 
+    /** The edge of what waits there for reporting a bug to Lunar. It runs around the whole screen, in cyan. */
+    private static final int FRAME = 0x5500FFFF, UNSEEN = 0x00FFFFFE;
+
+    private static void frameless(ClassNode c) {
+        if (!paints(c, FRAME) && !paints(c, UNSEEN)) throw new Missing("the color of the frame");
+        for (MethodNode m : c.methods) for (AbstractInsnNode i : m.instructions) if (i instanceof LdcInsnNode number && number.cst instanceof Integer value && value == FRAME) number.cst = UNSEEN;
+    }
+
     /** The same class has the question mark in the corner, which explains Lunar's editor: its list of buttons is empty now. */
     private static void white(ClassNode c) {
         List<MethodInsnNode> lists = new ArrayList<>();
@@ -835,7 +845,12 @@ public final class Patch implements Opcodes {
         only(one("where it looks", blank(c)), BLANK);
     }
 
-    private static final String BLANK = " main menu stayed blank";
+    private static final String BLANK = " main menu stayed blank", LEAVING = "gui.smartDisconnect";
+
+    /** Lunar holds the leaving of a world back and asks in a window of its own, when its setting "Smart disconnect" is on or friends play in the world. Now it is just left. */
+    private static void unasked(ClassNode c) {
+        only(one("where it asks", c.methods.stream().filter(m -> ldc(m, LEAVING) != null).toList()), LEAVING);
+    }
 
     /** Nothing is left of a method but the words it is found by, for the next run. */
     private static void only(MethodNode m, String words) {

@@ -56,6 +56,8 @@ Nothing of ours falls back to Lunar's menus, and Lunar cannot open them by itsel
   Words nobody has looked at yet say "client" for Lunar. `test_settings_shown.py` checks the list against `scripts/tests/search/lunar.txt`, which is renewed with the
   [search lists](SHARED_PAGES.md#searching); `RowTour.list` names those left in a running game.
 - **`Menus.USED`, `USED` in `atw.js` and `Patch.SHUT` belong together.** Opening one can give settings in `res/settings-shown.json` a use again. To use another page of Lunar's, add its route to the first two and take it out of the third.
+- **Leaving a world is never held back.** Lunar would ask in its own window, with its setting "Smart disconnect" on or with friends in the world. `Patch.unasked` and `LeaveHook` (1.8.9) take the question out,
+  so a saved "on" does nothing, and the setting is not offered.
 - Lunar ends the game when its main menu stays empty for some seconds ("main menu stayed blank"). `Patch` takes that check out; without it, hiding the menu would be a crash.
 - Lunar's main menu, `/home`, opens unseen behind ours whenever the title screen is asked for, and Lunar's start waits for it. A page that is open gets every click and key, so `Patch.unheard` says
   no for that one; without it our buttons are dead after leaving a world. To test it: the driver's `open title`, then a real click.
