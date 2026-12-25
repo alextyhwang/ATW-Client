@@ -50,7 +50,7 @@ import net.minecraft.world.scores.criteria.ObjectiveCriteria;
 /**
  * Plays the lobby of 1.8.9 (scripts/benchmarks/lobby_scene.py wrote it down) in a world on this computer: the same players at the same places in the same tick, and the
  * camera's same way. The ground is set by the game's own server; whoever is there exists only in this client, so nothing goes over a network.
- * Steps: lobby build FILE, lobby enter, lobby round NAME, lobby side a|b STEP, lobby mix even|odd|off, lobby frames FOLDER, lobby at SECOND, lobby show on|off, lobby outlines on|off, lobby record start|FILE.
+ * Steps: lobby build FILE, lobby enter, lobby round NAME [ticks], lobby side a|b STEP, lobby mix even|odd|off, lobby frames FOLDER, lobby at SECOND, lobby show on|off, lobby outlines on|off, lobby record start|FILE.
  */
 final class Lobby {
     private static final int ROUND = 400, PLAYER = -1000, STAND = -3000, FRAME = -5000, HEIGHT = 200;
@@ -100,7 +100,8 @@ final class Lobby {
                 if (began == 0 || at() < 1 || at() > 1.5) return false;
                 count = 0;
                 before = used();
-                name = w[1];
+                if (w[1].endsWith(" ticks")) TickLooks.start();
+                name = w[1].split(" ")[0];
                 say("ROUND " + name);
                 return true;
             case "end": return name == null;
@@ -357,6 +358,8 @@ final class Lobby {
 
     private static double at() { return (System.nanoTime() - began) / 1e9; }
 
+    static String place() { return PARTS[Math.max(0, part())]; }
+
     private static int part() { return began == 0 ? -1 : (int) Math.min(4, at() / 4); }
 
     /** At the end of each frame, from Bench. The way is that of com.atw.measure.Lobby for 1.8.9. */
@@ -394,7 +397,7 @@ final class Lobby {
             took[i] = AT[i + 1] - AT[i];
             all.append(PLACE[i + 1]).append(' ').append(took[i]).append(' ').append(KIND[i + 1] & 1).append(' ').append(KIND[i + 1] >> 1).append('\n');
         }
-        try { Files.writeString(folder.resolve("steps.txt." + name + ".frames"), all); } catch (java.io.IOException full) { say("ERROR " + full); }
+        try { Files.writeString(folder.resolve("steps.txt." + name + ".frames"), all); TickLooks.stop(folder.resolve("steps.txt." + name + ".ticks")); } catch (java.io.IOException | InterruptedException full) { say("ERROR " + full); }
         StringBuilder parts = new StringBuilder("PARTS ").append(name);
         for (int p = 0; p < PARTS.length; p++) {
             long sum = 0;

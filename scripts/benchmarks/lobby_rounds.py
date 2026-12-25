@@ -42,16 +42,16 @@ class Watch(threading.Thread):
         except OSError: return False
 
     def used(self):
-        """Seconds of all cores together, and of the game."""
+        """Seconds of all cores that others used, and those of the game."""
         if WINDOWS:
-            idle, kernel, user, ran = (ctypes.c_ulonglong() for _ in range(4)); at = ctypes.byref
-            ctypes.windll.kernel32.GetSystemTimes(at(idle), at(kernel), at(user))
-            # Cycles, because Windows' times count in steps of a clock tick, and a sampler that keeps time with it hides the game's work.
-            ctypes.windll.kernel32.QueryProcessCycleTime(ctypes.c_void_p(self.game), at(ran))
-            return (kernel.value + user.value - idle.value) / 1e7, ran.value / self.speed
+            idle, kernel, user, _, k, u, ran = (ctypes.c_ulonglong() for _ in range(7)); at = ctypes.byref; game = ctypes.c_void_p(self.game)
+            ctypes.windll.kernel32.GetSystemTimes(at(idle), at(kernel), at(user)); ctypes.windll.kernel32.GetProcessTimes(game, at(_), at(_), at(k), at(u)); ctypes.windll.kernel32.QueryProcessCycleTime(game, at(ran))
+            # The others are the whole less the game, both in Windows' times: those count in steps of a clock tick, and what they miss of the game they miss in both.
+            # Whether the game had to wait is told by its cycles, which miss nothing.
+            return (kernel.value + user.value - idle.value - k.value - u.value) / 1e7, ran.value / self.speed
         tick = os.sysconf('SC_CLK_TCK')
         whole = list(map(int, Path('/proc/stat').read_text().split('\n', 1)[0].split()[1:9])); own = Path(f'/proc/{self.pid}/stat').read_text().rsplit(')', 1)[1].split()
-        return (sum(whole) - whole[3] - whole[4]) / tick, (int(own[11]) + int(own[12])) / tick
+        ran = int(own[11]) + int(own[12]); return (sum(whole) - whole[3] - whole[4] - ran) / tick, ran / tick
 
     def run(self):
         if MAC: return
@@ -60,8 +60,8 @@ class Watch(threading.Thread):
             time.sleep(.33)
             try: now, then = self.used(), time.perf_counter()
             except (OSError, IndexError): return
-            whole, own = ((b - a) / (then - at) for a, b in zip(last, now))
-            self.notes.append((time.time(), max(0, whole - own), own, *self.chip)); self.clock.append((time.perf_counter_ns(), own)); last, at = now, then
+            others, own = ((b - a) / (then - at) for a, b in zip(last, now))
+            self.notes.append((time.time(), max(0, others), own, *self.chip)); self.clock.append((time.perf_counter_ns(), own)); last, at = now, then
 
     def between(self, begin, end):
         some = [note for note in self.notes if begin + .3 <= note[0] <= end]
@@ -98,19 +98,24 @@ def free(file):
 MANY, MOMENT = 1.0, 3.0
 
 
+# From here on others take something from the game on average.
+SOME = .5
+
+
 def word(found):
-    """One word for all rounds: may a number stand alone, or does only the comparison count?"""
-    moments = [one for seen, _ in found if seen for one in seen['moments']]
-    if not moments: return 'not watched: nobody knows whether the computer was quiet'
-    share = 100 * sum(crowded or waited for crowded, waited in moments) / len(moments)
-    if share < 5: return 'QUIET: these numbers can stand alone'
+    """One word for all rounds: may a number stand alone, or does only the comparison count? It cannot be kinder than its worst round."""
+    watched = [(seen, who) for seen, who in found if seen]
+    if not watched: return 'not watched: nobody knows whether the computer was quiet'
+    moments = [one for seen, _ in watched for one in seen['moments']]; share, waited = (100 * sum(some) / len(moments) for some in zip(*((a or b, b) for a, b in moments)))
+    bad = sum(disturbed(seen) for seen, _ in watched); others = statistics.mean(seen['others'] for seen, _ in watched)
+    if not bad and others < SOME and share < 5: return 'QUIET: these numbers can stand alone'
     names = collections.Counter()
-    for _, who in found:
+    for _, who in watched:
         for one in (who or '').split(', '):
             name, _, cores = one.rpartition(' ')
             if name: names[name.removesuffix('.exe')] += float(cores)
-    waited = 100 * sum(waited for _, waited in moments) / len(moments)
-    return f'DISTURBED {share:.0f} % of the time' + (f', most by {names.most_common(1)[0][0]}' if names else '') + (f' (the graphics chip was taken {waited:.0f} %)' if waited >= 5 else '') + ': only a comparison in turns counts, a number alone is too low'
+    return (f'DISTURBED in {bad} of {len(watched)} rounds, others took {others:.1f} cores on average' + (f', most of it {names.most_common(1)[0][0]}' if names else '') +
+            (f'; the graphics chip was taken {waited:.0f} % of the time' if waited >= 5 else '') + ': only a comparison in turns counts, a number alone is too low')
 
 
 def disturbed(seen): return bool(seen) and (seen['others'] > MANY or seen['peak'] > MOMENT)

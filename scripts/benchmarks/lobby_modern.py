@@ -40,6 +40,7 @@ def steps(out, a, rounds, extra, unseen=False):
     for number, (name, more) in enumerate(rounds):
         play += [f'lobby {step}' for step in more] + (['lobby round warm'] if number == 0 else []) + [f'lobby round {name}']
     play += ['lobby end']
+    if a.ticks: play += [step for i in range(4) for step in (f'lobby round ticks{i + 1} ticks', 'lobby end')]
     # Java's recorder, for whoever wants to take a frame apart. Its round is slower and counts for nothing else.
     if a.profile: play += ['lobby record start', 'lobby round recorded', 'lobby end', f'lobby record {folder}/lobby.jfr']
     # Twice each: a picture shows the frame that was there when it was asked for.
@@ -56,7 +57,7 @@ def run(package, out, a, before, rounds, extra, unseen, start, stop, games, prop
     log = package / 'logs/launcher/renderer.log'; log.unlink(missing_ok=True)
     began, lines, watch, times, busy, end = time.time(), [], None, {}, {}, start()
     try:
-        while time.time() - began < 200 + 21 * (len(rounds) + 6):
+        while time.time() - began < 200 + 21 * (len(rounds) + 10):
             time.sleep(1)
             text = log.read_text('utf8', 'replace') if log.exists() else ''
             lines = [line.split('[ATWTEST] ', 1)[1] for line in text.splitlines() if '[ATWTEST] ' in line]
@@ -77,7 +78,7 @@ def run(package, out, a, before, rounds, extra, unseen, start, stop, games, prop
     if found := re.search(r'Using graphics backend [^\n]{0,80}', text): print('  ' + found[0])
     for picture in (package / 'data/games' / a.game / 'screenshots').glob('lobby-*.png'): shutil.move(picture, out / picture.name)
     results = {}
-    for name, _ in rounds:
+    for name in [name for name, _ in rounds] + [f'ticks{i + 1}' for i in range(4) if a.ticks]:
         results[name] = {kind: line for line in lines for kind in ('BENCH', 'PARTS') if line.startswith(f'{kind} {name} ')}
         if ('ROUND', name) in busy and ('BENCH', name) in busy:
             took = {who: used - busy['ROUND', name][who] for who, used in busy['BENCH', name].items() if who not in ('System Idle Process', 'ATW Client.exe')}
