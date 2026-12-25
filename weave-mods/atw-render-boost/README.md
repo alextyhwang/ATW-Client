@@ -16,6 +16,9 @@ new Lunar or OptiFine must cost speed at worst, never a picture.
 | `TextureReadHook` | Reads the pixels of standard pictures directly for uploads, with every graphics driver | custom image classes, premultiplied alpha, parts of a picture: `getRGB` as before | `ATW_FAST_TEXTURE_READ=0` |
 | `GroundHook`, regions | One draw for each of OptiFine's Render Regions and layer, see [below](#the-ground) | a shader pack, Render Regions off, a field or a place in the code it needs is missing. Off on a Mac until it is measured there | `-Datw.ground.regions=false` |
 | `GroundHook`, sides | Leaves out the sides of blocks that look away from the camera | the same, and water | `-Datw.ground.sides=false` |
+| `StillHook`, wood | The wood of item frames is kept on the graphics card, one mesh for each model (`FrameWood`). Minecraft sends each of its sides as a draw of its own | a shader pack, a wood whose picture moves, a texture for each sprite (antialiasing, anisotropic filter) | `-Datw.ground.frames=false` |
+| `StillHook`, maps | The maps in item frames in one draw, from one texture for up to 64 of them (`FrameMaps`), and no throwaway entity for each. Behind the see-through part of a map the neighbor's wood now always shows; before, it depended on which frame came first | a shader pack, a map with marks on it, more maps in view than places | `-Datw.ground.maps=false` |
+| `StillHook`, shadows | The round shadows below entities in one draw after the last entity (`Shadows`). The lowest 1/64 block of a foot in somebody else's shadow is now always dark; that too depended on the order | a shader pack; entities in menus | `-Datw.ground.shadows=false` |
 
 On a Mac also these, and the three of the next section ([why, and the numbers](../../docs/PERFORMANCE.md#189-on-the-mac)). `-Datw.mac.fast=false` switches them off (`MacOptions`):
 

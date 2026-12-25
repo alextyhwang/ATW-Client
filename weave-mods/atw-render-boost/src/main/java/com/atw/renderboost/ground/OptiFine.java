@@ -5,11 +5,13 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.nio.IntBuffer;
 import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import org.lwjgl.opengl.GL14;
 
 /** What only OptiFine knows. Without an answer each says what costs speed, not picture. */
 final class OptiFine {
-    private static final MethodHandle SHADERS = find("net.optifine.Config", "isShaders"), DRAW = multi();
+    private static final MethodHandle SHADERS = find("net.optifine.Config", "isShaders"), DRAW = multi(), TEXTURES = find("net.optifine.Config", "isMultiTexture"), SPRITE = sprite();
 
     private OptiFine() {}
 
@@ -36,4 +38,20 @@ final class OptiFine {
         catch (ReflectiveOperationException | LinkageError other) { return null; }
     }
 
+    /** Whether each sprite has a texture of its own instead of one large one for all. */
+    static boolean manyTextures() {
+        if (TEXTURES == null) return true;
+        try { return (boolean) TEXTURES.invokeExact(); } catch (Throwable error) { return true; }
+    }
+
+    /** Whether the picture on this side of a block moves. */
+    static boolean moves(BakedQuad quad) {
+        if (SPRITE == null) return true;
+        try { TextureAtlasSprite sprite = (TextureAtlasSprite) SPRITE.invokeExact(quad); return sprite == null || sprite.getFrameCount() > 1; } catch (Throwable error) { return true; }
+    }
+
+    private static MethodHandle sprite() {
+        try { return MethodHandles.publicLookup().findVirtual(BakedQuad.class, "getSprite", MethodType.methodType(TextureAtlasSprite.class)); }
+        catch (ReflectiveOperationException | LinkageError other) { return null; }
+    }
 }

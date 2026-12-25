@@ -52,6 +52,9 @@ word one to two seconds earlier.
 
 | Change | Before | After | Kept |
 |---|---|---|---|
+| 1.8.9: the wood of item frames kept as one mesh (`FrameWood`) instead of a draw for each of its sides | A in the lobby, 40 frames 0.34 ms; B 0.54 ms | A 0.09 ms, the whole frame 0.37 ms less, 2 to 3 standard errors; B 0.19 ms | yes |
+| 1.8.9: maps in item frames in one draw from one texture (`FrameMaps`) | A in the lobby, 24 maps: 0.24 ms for all frames; B, 50 maps in view, all entities 0.51 and 0.50 ms | A 0.20 ms; B 0.23 and 0.22 ms | yes |
+| 1.8.9: round shadows in one draw (`Shadows`). In the lobby on A the difference is lost in the noise | B, 64 animals, all entities 2.31 and 2.31 ms | 1.95 and 2.00 ms | yes |
 | 1.8.9: sides of blocks that look away from the camera are not sent (`GroundSides`), on top of the next row. Same pictures at nine places | B over terrain, 12 chunks, turning: 297 and 307 FPS, 1% low 159 and 172, graphics chip 3.3 ms | 388 and 385 FPS, 202 and 199, 2.6 ms. A in the lobby: 0.02 ms more on the game's thread, the frame the same | yes |
 | 1.8.9: one draw for each Render Region and layer instead of one whenever the next piece lies in another region (`Ground`) | A in the lobby, drawing the ground 0.35 ms; B 0.66 ms | A 0.07 ms; B 0.25 ms | yes, off on the Mac until measured |
 | The same as triangles from a list the graphics card reads by itself, without the geometry shader Zink uses for quads | A in the lobby 0.074 ms | 0.072 ms | no: nothing beyond the noise |
