@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <cstring>
 #include <map>
+#include <memory>
+#include <mutex>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -17,6 +19,8 @@ void doubt(const std::string& why);
 /** The folder of this library, for what is kept from start to start. */
 std::string home();
 
+/** Pixels of a texture nobody has drawn yet. Packed on another thread, as most of them wait for ever. */
+struct Waiting { int level,x,y,w,h; std::vector<uint8_t> bytes; bool packed=false; std::mutex busy; };
 struct Texture {
     unsigned name=0;
     id<MTLTexture> t=nil,seen=nil;    // seen: without an alpha channel OpenGL reads 1 there
@@ -25,6 +29,7 @@ struct Texture {
     unsigned min=0x2702,mag=0x2601,s=0x2901,r=0x2901; float aniso=1;
     __unsafe_unretained id<MTLSamplerState> sampler=nil;
     uint64_t used=0;    // the frame that last drew with it or into it
+    std::vector<std::shared_ptr<Waiting>> waiting;    // while t is nil: w and h say that it exists all the same
 };
 struct Buffer { id<MTLBuffer> b=nil; size_t size=0; uint64_t used=0; std::vector<char> shadow; };
 

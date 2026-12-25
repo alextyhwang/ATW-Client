@@ -670,7 +670,9 @@ struct Replay {
                     fail("missing or unsupported pointer");
             }
         }
-        invoke(op,a);
+        auto answer=invoke(op,a);
+        // The game ends itself over a wrong answer here, and no picture shows it.
+        if (op==op_glCheckFramebufferStatus && GLuint(answer)!=GLuint(p.h.result)) { fprintf(stderr,"framebuffer 0x%x, recorded 0x%x\n",GLuint(answer),GLuint(p.h.result)); fail("another answer about a framebuffer"); }
         if (op==op_glCompileShader || op==op_glLinkProgram) {
             GLint ok=0;
             if (op==op_glCompileShader) GL(glGetShaderiv)(a[0],GL_COMPILE_STATUS,&ok);
