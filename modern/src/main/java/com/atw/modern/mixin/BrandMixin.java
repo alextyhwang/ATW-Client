@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import net.minecraft.client.gui.components.DebugScreenOverlay;
 //#endif
 
-/** The F3 screen names the client the player started. What a server is told comes from ClientBrandRetriever itself, which stays Lunar's. */
+/** The F3 screen names the client the player started. What a server is told: {@link ServerBrandMixin}. */
 //#if MC >= 12109
 @Mixin(targets = "net.minecraft.client.gui.components.debug.DebugEntryVersion")
 //#else
