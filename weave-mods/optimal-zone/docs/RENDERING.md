@@ -67,27 +67,34 @@ draw for that run. The shape is all it compares: look at skins, armor and cosmet
 
 ## A crowd in a handful of draws (`crowd/Bodies`)
 
-Players and armor stands with armor, shine, things in hands and outlines, on where the faster paths above are. Switches: `ATW_CROWD_BODIES`, `ATW_CROWD_OUTLINES` (`0` before the start), or `Bodies.on` and `Bodies.outlines`
-while the game runs. Without outlines in the new way, only those who show one are drawn in the old way.
+Players and armor stands with armor, shine, things in hands and outlines, on every driver that can: OpenGL 3.3, or 2.1 with instances (Apple). `GlBoxes.possible` asks OpenGL itself, never the driver's name, and a shader that cannot be made
+switches back to the game's way. Switches: `ATW_CROWD_BODIES`, `ATW_CROWD_OUTLINES`, `ATW_CROWD_HEADS` (worn heads and
+shining things), `ATW_CROWD_CALM` (rare asking); `0` before the start, or `Bodies.on`, `outlines`, `heads` and `calm` while the game runs. Without outlines in the new way, only those who show one are drawn in the old way.
 
-- **Once a second, or when something about them changes, somebody is "written down":** the game's own code draws them while `CrowdHook` catches the last step of each method. We keep which boxes there are, on which part of the body they hang,
-  their texture and color. A few people in each frame. What Lunar, a server or a pack changes about them is in it by itself.
+- **When something about them changes, and after one to four seconds in any case, somebody is "written down":** the game's own code draws them while `CrowdHook` catches the last step of each method. We keep which boxes there are, on which part of the body they hang,
+  their texture and color. A few people in each frame. The signs of a change: sneaking, burning, things, skin and using something are looked at in each frame;
+  cloak, arrows, team and Lunar's own table ten times a second. What Lunar, a server or a pack changes about them is in it by itself.
 - **Each frame** the game's model still says how they stand (`setRotationAngles`); we make a matrix for each part and a record of 76 bytes for each box (`fast/`, `Boxes`). `BoxShader` draws all of them at once, with light, the flash of a hit
   and the color of an outline in the record. Skins and armor lie in one texture (`Atlas`).
-- **Things in hands** are caught with the arm at zero (`Things`): equal ones are one model and one draw.
-- **Outlines** are the same boxes again, first at their size, then larger, each pixel taking one color only. A copy of the world's depth from before the crowd says what blocks hide.
+- **Things in hands and blocks on the heads of stands** are caught with the arm or head at zero (`Things`): equal ones are one model and one draw. What shines is drawn over itself
+  once more for each moving picture: the game has two, Lunar one that moves the other way. Any other way of shining stays with the game.
+- **Worn heads** (`skull`) are boxes like all others, with a matrix of their own from the wearer's head. Their skin can come late, so whoever wears one is written down every second.
+- **Outlines** are the same boxes again, first at their size, then larger, each pixel taking one color only. Shapes and edges behind walls come
+  before the bodies, on the bare world with the depth test turned round: they show behind its surface, and whoever stands before it covers them later. The invisible come after the bodies, over everything, and what they hold and wear once more over that. Whole players behind walls, or
+  `Bodies.early` off (`ATW_CROWD_EARLY=0`), take a copy of the world's depth instead, which costs the chip more than all bodies.
 - **Behind walls** (`OverlayConfig.behindWalls`, the setting of that name): a flat shape in the team's color (1, as it comes), only its edge (2), or the whole player as before (0). The shape lies on the wall's own surface, so each pixel decides:
   whole where in view, flat behind blocks, and nothing over somebody who stands before the wall. Whoever is wholly hidden (`Sight`: rays through full blocks, asked again when somebody moved) is only the shape, without armor, things and
   layers; where a gap was missed, the shape shows in it. With whole players, outlines behind other players always show; the old way did that only for whoever happened to be drawn later.
-- **Layers the game still draws itself,** once the bodies stand: capes, arrows, heads and blocks on heads, shining or built-in things in hands, bows being drawn, Lunar's cosmetics and its raised skins.
+- **Layers the game still draws itself,** once the bodies stand: capes, arrows, blocks on the heads of players, built-in things in hands (chests, heads), bows being drawn, Lunar's cosmetics and its raised skins.
 - **Drawn in the old way as a whole:** riding, sleeping, dying, spectators, children, somebody upside down, an emote, other model classes or boxes that do not follow Minecraft's rule for textures. Everybody: with a shader pack, OptiFine's
   own entity models or glowing textures. An error switches it off.
 
 Traps:
 
 - The first use of a model's part builds its display list. Whatever is caught at that moment is missing in the list for good, so a list that is being built is never caught.
-- Lunar hides the outer layer of a skin and shows it again inside its own events (3D Skins). Ask the model only after them.
+- Lunar hides the outer layer of a skin and shows it again inside its own events (3D Skins). What counts is how it stands at the moment the body is drawn, not before and not after.
 - Parts that touch lie in one plane. `turn` in the record keeps the game's order there; without it armor has stripes between the legs.
+- `-Datw.crowd.clock=log` writes every ten seconds where the time of a crowd goes, and what went the old way and why. Look there first: a level line drawn alone cost more than all names together, and nothing said so.
 - `Crowds.backend` gives the same records to another renderer (Metal). When it says no, OpenGL or the game draws in the same frame.
 
 ## Name tags
@@ -101,14 +108,15 @@ Lunar's own code decides which label shows, where, with which score and color, a
 
 ### All names in one buffer (`crowd/Names`, and `fast/` for every version)
 
-A name costs Lunar about 60 calls to OpenGL. With `ATW_CROWD_NAMES` (on where the other faster paths are, `ATW_CROWD=0` takes away its hooks too) all names of a frame are two draws per picture of letters.
+A name costs Lunar about 60 calls to OpenGL. With `ATW_CROWD_NAMES` (on wherever OpenGL 2.0 reads a texture in the vertex shader; `ATW_CROWD=0` takes away its hooks too) all names of a frame are two draws per picture of letters.
 
-- Lunar's code still says what stands there. About every 50 ms a name is "written down": Lunar draws it as always, but the last step of each method (`CrowdHook`) hands us the plate and the texts instead of
-  drawing. A few names in each frame, so that the frame of a tick is not longer than the others. In between only the place and the light are new.
+- Lunar's code still says what stands there. A name is "written down": Lunar draws it as always, but the last step of each method (`CrowdHook`) hands us the plate and the texts instead of drawing. That happens
+  within 50 ms after something it is made of changed (team, own name, score below, distance step, invisible, somebody on top), else twice a second. A name that changed without such a sign is asked every 50 ms for five seconds
+  (moving colors). `Names.calm` off: all every 50 ms. A few names in each frame, so that the frame of a tick is not longer than the others. In between only the place and the light are new.
 - `Letters` lays the text out as Lunar's font does, `LabelBank` keeps all letters in one buffer and sends only the label that changed, `LabelShader` turns them to the eye. The first pass goes through walls with
   the plate, the second only where the name is in view. Lunar lifts letters
   a little over their shadow; how far is read from the matrix while a name is written down.
-- LevelHead's line over a name goes into the same buffer (`Names.level`, asked by name, because it is another jar). Whether a player has a level is asked once in 50 ms, for each at a moment of their own.
+- LevelHead's line over a name goes into the same buffer (`Names.level`, asked by name, because it is another jar: a failed call says so once in the log). Whether a player has a level is asked once in 50 ms, for each at a moment of their own.
 - **The old way for one name:** sneaking, magic letters (`§k`), Lunar's own icon, another font, other passes than these two. For all: a shader pack or a running shader program. An error switches it off.
 - The names now come after all living things of a frame and not each after its own, so the plate of one no longer darkens the letters of another in front of it.
 

@@ -10,7 +10,7 @@ public final class CrowdHook extends Hook implements Opcodes {
     private static final String R = "net/minecraft/client/renderer/", E = R + "entity/", CROWD = "com/atw/optimalzone/crowd/", NAMES = CROWD + "Names", BODIES = CROWD + "Bodies", M = "net/minecraft/client/model/", ENTITY = "Lnet/minecraft/entity/Entity;";
 
     public CrowdHook() { super(R + "RenderGlobal", E + "Render", E + "RendererLivingEntity", R + "Tessellator", "net/minecraft/client/gui/FontRenderer",
-            E + "RenderManager", R + "GlStateManager", M + "ModelBiped", M + "ModelPlayer", M + "ModelArmorStand"); }
+            E + "RenderManager", R + "GlStateManager", M + "ModelBiped", M + "ModelPlayer", M + "ModelArmorStand", M + "ModelSkeletonHead", M + "ModelHumanoidHead"); }
 
     @Override public void transform(ClassNode node, AssemblerConfig config) {
         if (!RenderOptions.CROWD) return;
@@ -51,12 +51,12 @@ public final class CrowdHook extends Hook implements Opcodes {
                 m.instructions.insert(new MethodInsnNode(INVOKESTATIC, CROWD + "Game", "gone", "(I)V", false));
                 m.instructions.insert(new VarInsnNode(ILOAD, 0));
                 return true;
-            case "ModelBiped": case "ModelPlayer": case "ModelArmorStand": if (!m.name.equals("render") || !m.desc.equals("(" + ENTITY + "FFFFFF)V")) return false;
+            case "ModelBiped": case "ModelPlayer": case "ModelArmorStand": case "ModelSkeletonHead": case "ModelHumanoidHead": if (!m.name.equals("render") || !m.desc.equals("(" + ENTITY + "FFFFFF)V")) return false;
                 InsnList model = new InsnList();
                 model.add(new VarInsnNode(ALOAD, 0));
                 model.add(new VarInsnNode(ALOAD, 1));
                 for (int i = 2; i < 8; i++) model.add(new VarInsnNode(FLOAD, i));
-                model.add(new MethodInsnNode(INVOKESTATIC, BODIES, "model", "(L" + M + "ModelBase;" + ENTITY + "FFFFFF)V", false));
+                model.add(new MethodInsnNode(INVOKESTATIC, BODIES, owner.endsWith("Head") ? "skull" : "model", "(L" + M + "ModelBase;" + ENTITY + "FFFFFF)V", false));
                 return early(m, BODIES, model);
             default: return false;
         }

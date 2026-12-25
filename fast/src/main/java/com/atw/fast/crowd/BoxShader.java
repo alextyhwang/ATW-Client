@@ -94,6 +94,29 @@ public final class BoxShader {
             + "}\n";
 
     /**
+     * The same shapes, drawn before the crowd and right on the world with the depth test turned round: they show behind its surface, and whoever stands before that is drawn
+     * over them later. No copy of the world's depth and no depth of their own. With others 1 only those who are nothing but a shape ({@link Boxes#WHOLE}), for gaps.
+     */
+    public static final String EARLY_VERTEX = HEAD
+            + "uniform sampler2D lightmap; uniform float others; varying vec4 color;\n"
+            + "void main() {\n"
+            + "    vec4 world = stand();\n"
+            + "    depth = vec2(0.0);\n"
+            + "    gl_Position = others > 0.5 && state.w < 7.5 ? vec4(0.0, 0.0, -2.0, 1.0) : gl_ModelViewProjectionMatrix * world;\n"
+            + "    color = vec4(tint.rgb * texture2DLod(lightmap, (state.xy + 8.0) / 256.0, 0.0).rgb, tint.a);\n"
+            + "    vec3 eye = (gl_ModelViewMatrix * world).xyz;\n"
+            + "    away = round > 0.5 ? length(eye) : abs(eye.z);\n"
+            + "}\n";
+
+    public static final String EARLY_FRAGMENT = "#version 120\n"
+            + "uniform int fog; varying vec4 color; varying float away;\n"
+            + "void main() {\n"
+            + "    vec4 c = color;\n"
+            + Fog.APPLY
+            + "    gl_FragColor = c;\n"
+            + "}\n";
+
+    /**
      * Shapes in place of bodies behind walls. A pixel lies where the world's own surface is, so it only shows where nobody of the crowd stands before that. Somebody
      * who is nothing but a shape ({@link Boxes#WHOLE}) also shows in a gap of the wall, at their own depth.
      */

@@ -26,7 +26,7 @@ public final class Game {
 
     public static void begin() { Names.begin(); Bodies.begin(); }
 
-    public static void end() { Bodies.end(); Names.end(); }
+    public static void end() { Bodies.end(); Names.end(); Clock.frame(); }
 
     /** The game deletes a texture. */
     public static void gone(int texture) { GlBoxes.gone(texture); }

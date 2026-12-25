@@ -22,6 +22,7 @@ final class Labels {
 
     private static final Map<Integer, Copy> COPIES = new HashMap<>();
     private static ContextCapabilities context;
+    private static boolean able;
     private static int program, room, places, right, down, first, faint, round, fog;
     private static FloatBuffer numbers;
 
@@ -29,8 +30,14 @@ final class Labels {
 
     static boolean possible() {
         ContextCapabilities now = GLContext.getCapabilities();
-        if (context != now) { context = now; program = 0; COPIES.clear(); }
-        return now.OpenGL20 && !Game.shaders() && GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM) == 0;
+        if (context != now) {
+            context = now;
+            program = 0;
+            COPIES.clear();
+            // The light comes from a texture and the places from an array, both in the vertex shader.
+            able = now.OpenGL20 && GL11.glGetInteger(GL20.GL_MAX_VERTEX_TEXTURE_IMAGE_UNITS) > 0 && room() >= 64;
+        }
+        return able && !Game.shaders() && GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM) == 0;
     }
 
     static int texture(int page) {
@@ -122,9 +129,11 @@ final class Labels {
         if (part != null) GL15.glBufferSubData(GL15.GL_ARRAY_BUFFER, part.position(), part);
     }
 
+    /** How many places fit. Two uniforms of the shader and the fixed pipeline's own need room too. */
+    private static int room() { return Math.min(1000, GL11.glGetInteger(GL20.GL_MAX_VERTEX_UNIFORM_COMPONENTS) / 4 - 56); }
+
     private static void compile() {
-        // Two uniforms of the shader and the fixed pipeline's own need room too.
-        room = Math.min(1000, GL11.glGetInteger(GL20.GL_MAX_VERTEX_UNIFORM_COMPONENTS) / 4 - 56);
+        room = room();
         numbers = BufferUtils.createFloatBuffer(room * 4);
         program = Game.program(LabelShader.vertex(room), LabelShader.FRAGMENT, LabelShader.ATTRIBUTES);
         places = GL20.glGetUniformLocation(program, "places[0]");
