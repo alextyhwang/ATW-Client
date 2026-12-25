@@ -54,6 +54,14 @@ final class Slice {
         return pass > 1 || pass == 1 && !running;
     }
 
+    /** Whether it knows everything up to so many blocks from the player. It looks from there outwards. */
+    boolean knows(int blocks) {
+        if (whole()) return true;
+        if (pass == 0 || head == tail) return false;
+        int dx = x(queue[head]) - centerX, dz = z(queue[head]) - centerZ;
+        return dx * dx + dz * dz > blocks * blocks;
+    }
+
     /** Columns looked at in this pass, or the last. */
     int size() {
         return tail;

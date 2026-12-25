@@ -4,6 +4,7 @@ import com.atw.optimalzone.OptimalZoneMod;
 import com.atw.optimalzone.map.DioramaShader;
 import com.atw.optimalzone.map.Ground;
 import com.atw.optimalzone.map.Inside;
+import com.atw.optimalzone.map.MapChange;
 import com.atw.optimalzone.map.MapProjection;
 import com.atw.optimalzone.map.MapSheet;
 import com.atw.optimalzone.map.MinimapCircle;
@@ -120,16 +121,19 @@ final class MinimapTerrainManager {
         if (rooms) inside.tick(world, ground, localX, localY, localZ, diorama);
         int indoors = rooms ? inside.opening(localY) : diorama ? TerrainCache.indoors(ground, localX, localY, localZ) : Ground.NONE;
         TerrainCache active = expandedActive ? expandedCache : normalCache;
-        if (inside.active()) {
+        boolean room = inside.active();
+        if (room) {
             // The surface stays ready for the way out.
             active.tick(world, ground, localX, localY, localZ, indoors, TerrainCache.PREWARM_NANOS, TerrainCache.PREWARM_SAMPLES);
             recordTerrainTick(inside.cache().work);
             recordPrewarmTick(active.work);
+            inside.show(active);
             maybeLogPerformance(System.nanoTime());
             return;
         }
         active.tick(world, ground, localX, localY, localZ, indoors, TerrainCache.BUDGET_NANOS, TerrainCache.MOST_SAMPLES);
         recordTerrainTick(active.work);
+        if (rooms) inside.show(active);
         // Once the small map is whole, the big one gets ready in the time that is left, so it opens whole. In Bed Wars it doesn't wait.
         if (!expandedActive && (prewarmExpanded || normalCache.isWarm()) && System.nanoTime() - start <= TerrainCache.PREWARM_HEADROOM_NANOS) {
             expandedCache.tick(world, ground, localX, localY, localZ, indoors, TerrainCache.PREWARM_NANOS, TerrainCache.PREWARM_SAMPLES);
@@ -137,6 +141,9 @@ final class MinimapTerrainManager {
         }
         maybeLogPerformance(System.nanoTime());
     }
+
+    /** Once a frame, before the zoom is asked. */
+    void step(long now) { inside.change().step(now); }
 
     MapProjection draw(
             MapBatch pen,
@@ -153,43 +160,53 @@ final class MinimapTerrainManager {
             double yawCos,
             double displayBlocksPerPixel
     ) {
-        TerrainCache cache = inside.active() ? inside.cache() : expanded ? expandedCache : normalCache;
         projection = MapProjection.FLAT;
-        if (!terrainEnabled || !cache.canDraw()) return projection;
-
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, ((Sheet) cache.surfaceSheet()).id());
+        if (!terrainEnabled) return projection;
+        MapChange change = inside.change();
+        TerrainCache surface = expanded ? expandedCache : normalCache;
         MapProjection view = expanded ? MapProjection.EXPANDED : MapProjection.CORNER;
-        if (diorama && shader.begin(cache, ((Sheet) cache.spanSheet()).id(), view, localX, localY, localZ, partialTicks, yawSin, yawCos)) {
-            projection = view;
-        } else {
-            // Classic and shader fallback use the same RGB, ignoring the packed height.
-            GL11.glPushAttrib(GL11.GL_TEXTURE_BIT);
-            GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL11.GL_TEXTURE_ENV_MODE, GL13.GL_COMBINE);
-            GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL13.GL_COMBINE_RGB, GL11.GL_REPLACE);
-            GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL13.GL_SOURCE0_RGB, GL11.GL_TEXTURE);
-            GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL13.GL_COMBINE_ALPHA, GL11.GL_REPLACE);
-            GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL13.GL_SOURCE0_ALPHA, GL13.GL_PRIMARY_COLOR);
-        }
-        try {
-            if (round) corner(pen, cache, centerX, centerY, 0, 0, localX, localZ, yawSin, yawCos, displayBlocksPerPixel);
-            for (int i = 0; i <= (round ? MinimapCircle.SEGMENTS : 3); i++) {
-                float offsetX = round ? MinimapCircle.x(i) * mapRadius : i == 0 || i == 3 ? -mapRadius : mapRadius;
-                float offsetY = round ? MinimapCircle.y(i) * mapRadius : i < 2 ? mapRadius : -mapRadius;
-                corner(pen, cache, centerX, centerY, offsetX, offsetY, localX, localZ, yawSin, yawCos, displayBlocksPerPixel);
+        for (int layer = 0; layer < (change.running() ? 2 : 1); layer++) {
+            TerrainCache cache = change.roomBelow() == (layer == 0) ? inside.cache() : surface;
+            if (cache == null || !cache.canDraw()) continue;
+            boolean upper = layer == 1;
+            GL11.glEnable(GL11.GL_TEXTURE_2D);
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, ((Sheet) cache.surfaceSheet()).id());
+            projection = MapProjection.FLAT;
+            if (diorama && shader.begin(cache, ((Sheet) cache.spanSheet()).id(), view, localX, localY, localZ, partialTicks, yawSin, yawCos)) {
+                projection = view;
+            } else {
+                // Classic and shader fallback use the same RGB, ignoring the packed height.
+                GL11.glPushAttrib(GL11.GL_TEXTURE_BIT);
+                GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL11.GL_TEXTURE_ENV_MODE, GL13.GL_COMBINE);
+                GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL13.GL_COMBINE_RGB, GL11.GL_REPLACE);
+                GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL13.GL_SOURCE0_RGB, GL11.GL_TEXTURE);
+                GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL13.GL_COMBINE_ALPHA, GL11.GL_REPLACE);
+                GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL13.GL_SOURCE0_ALPHA, GL13.GL_PRIMARY_COLOR);
             }
-            pen.draw(GL11.GL_TRIANGLE_FAN);
-        } finally {
-            if (projection == MapProjection.FLAT) GL11.glPopAttrib();
-            else shader.end();
-            GL11.glDisable(GL11.GL_TEXTURE_2D);
+            try {
+                MapChange.Corner corner = (x, y, alpha) -> pen.corner(centerX + x, centerY + y,
+                        cache.textureX(projection, x, y, localX, yawSin, yawCos, displayBlocksPerPixel) / TerrainCache.SIZE,
+                        cache.textureY(projection, x, y, localZ, yawSin, yawCos, displayBlocksPerPixel) / TerrainCache.SIZE,
+                        // The shader brings the ground's own alpha.
+                        Math.round(alpha * (projection == MapProjection.FLAT ? 240 : 255)) << 24 | 0xFFFFFF);
+                if (change.running()) {
+                    change.ground(upper, mapRadius, round, corner);
+                    pen.draw(GL11.GL_QUADS);
+                } else {
+                    if (round) corner.at(0, 0, 1);
+                    for (int i = 0; i <= (round ? MinimapCircle.SEGMENTS : 3); i++) {
+                        if (round) corner.at(MinimapCircle.x(i) * mapRadius, MinimapCircle.y(i) * mapRadius, 1);
+                        else corner.at(i == 0 || i == 3 ? -mapRadius : mapRadius, i < 2 ? mapRadius : -mapRadius, 1);
+                    }
+                    pen.draw(GL11.GL_TRIANGLE_FAN);
+                }
+            } finally {
+                if (projection == MapProjection.FLAT) GL11.glPopAttrib();
+                else shader.end();
+                GL11.glDisable(GL11.GL_TEXTURE_2D);
+            }
         }
         return projection;
-    }
-
-    private void corner(MapBatch pen, TerrainCache cache, float centerX, float centerY, float x, float y, double localX, double localZ, double sin, double cos, double blocks) {
-        // Only the flat map takes the color's alpha.
-        pen.corner(centerX + x, centerY + y, cache.textureX(projection, x, y, localX, sin, cos, blocks) / TerrainCache.SIZE, cache.textureY(projection, x, y, localZ, sin, cos, blocks) / TerrainCache.SIZE, 0xF0FFFFFF);
     }
 
     void recordHudRender(long renderNanos) {

@@ -14,6 +14,7 @@ import com.atw.optimalzone.map.AutoZoom;
 import com.atw.optimalzone.map.Ground;
 import com.atw.optimalzone.map.Inside;
 import com.atw.optimalzone.map.MapArt;
+import com.atw.optimalzone.map.MapChange;
 import com.atw.optimalzone.map.MapMark;
 import com.atw.optimalzone.map.MapPen;
 import com.atw.optimalzone.map.MapProjection;
@@ -176,9 +177,13 @@ public final class Minimap {
         if (inside.active()) {
             // The surface stays ready for the way out.
             cache.tick(world, land, x, y, z, indoors, TerrainCache.PREWARM_NANOS, TerrainCache.PREWARM_SAMPLES);
+            inside.show(cache);
             return;
         }
         cache.tick(world, land, x, y, z, indoors, TerrainCache.BUDGET_NANOS, TerrainCache.MOST_SAMPLES);
+        if (c.mapRooms) inside.show(cache);
+        // Made here, or the first change would have to.
+        if (inside.cache() != null && insideShader == null) insideShader = new Diorama("inside");
         // Once the small map is whole, the big one gets ready in the time that is left, so it opens whole. In Bed Wars it doesn't wait.
         if (!big && (BaseAlert.base != null || cache.isWarm()) && System.nanoTime() - start <= TerrainCache.PREWARM_HEADROOM_NANOS) {
             cache(BIG).setDiorama(angled);
@@ -288,10 +293,10 @@ public final class Minimap {
         // Wherever Lunar leaves out its HUD, and while its switch is off, the map is not there either. This way nobody has to ask in every frame.
         if (linked ? !shows : !on()) return;
         if (world != Mc.mc().level || Mc.screen() != null && !(Mc.screen() instanceof MapScreen) && !Mc.screen().getClass().getSimpleName().equals("ChatScreen") && !Selftest.running() && !arranging) return;
-        boolean indoors = inside.active();
-        TerrainCache cache = indoors ? inside.cache() : caches[big ? BIG : SMALL];
-        if (cache == null) return;
-        if (indoors && insideShader == null) insideShader = new Diorama("inside");
+        TerrainCache surface = caches[big ? BIG : SMALL];
+        if (surface == null) return;
+        MapChange change = inside.change();
+        change.step(System.nanoTime());
         double unit = big || !linked ? unit() : LunarMap.pixels() / Canvas.scale(), width = Canvas.width() / unit, height = Canvas.height() / unit;
         float size = size(big), radius = size * 0.5F - MapArt.PADDING;
         boolean round = big || this.round;
@@ -321,14 +326,27 @@ public final class Minimap {
         canvas.scale(unit, unit);
         MapArt.back(pen, x, y, radius, round);
         pen.flush();
+        float x0 = x, y0 = y;
         MapProjection view = MapProjection.FLAT;
-        if (cache.canDraw()) {
-            if (Diorama.ready()) {
-                if (c.map3d) view = big ? MapProjection.EXPANDED : MapProjection.CORNER;
-                place(cache, view, x, y, radius, round, at, sin, cos, blocks);
-                (indoors ? insideShader : shaders[big ? BIG : SMALL]).draw(canvas, ground, cache, view, at.x, at.y, at.z, partial, sin, cos);
-            } else {
-                paint(canvas, cache, x, y, radius, round, at, sin, cos, blocks);
+        if (!Diorama.ready()) {
+            // Pixel by pixel there is only one of them.
+            TerrainCache cache = inside.active() ? inside.cache() : surface;
+            if (cache.canDraw()) paint(canvas, cache, x, y, radius, round, at, sin, cos, blocks);
+        } else {
+            if (c.map3d) view = big ? MapProjection.EXPANDED : MapProjection.CORNER;
+            for (int layer = 0; layer < (change.running() ? 2 : 1); layer++) {
+                boolean room = change.roomBelow() == (layer == 0);
+                TerrainCache cache = room ? inside.cache() : surface;
+                if (cache == null || !cache.canDraw()) continue;
+                ground.clear();
+                if (change.running()) {
+                    MapProjection seen = view;
+                    Vec3 here = at;
+                    double wide = blocks;
+                    change.ground(layer == 1, radius, round, (mapX, mapY, alpha) -> corner(cache, seen, x0, y0, mapX, mapY, here, sin, cos, wide, alpha));
+                    if (ground.empty()) continue;
+                } else place(cache, view, x, y, radius, round, at, sin, cos, blocks);
+                (room ? insideShader : shaders[big ? BIG : SMALL]).draw(canvas, ground, cache, view, at.x, at.y, at.z, partial, sin, cos);
             }
         }
         float scale = (float) (view.scale / blocks);
@@ -481,17 +499,17 @@ public final class Minimap {
     private void place(TerrainCache cache, MapProjection view, float x, float y, float radius, boolean round, Vec3 at, double sin, double cos, double blocks) {
         ground.clear();
         if (!round) {
-            for (int i = 0; i < 4; i++) corner(cache, view, x, y, i < 2 ? -radius : radius, i == 0 || i == 3 ? -radius : radius, at, sin, cos, blocks);
+            for (int i = 0; i < 4; i++) corner(cache, view, x, y, i < 2 ? -radius : radius, i == 0 || i == 3 ? -radius : radius, at, sin, cos, blocks, 1);
             return;
         }
         for (int i = MinimapCircle.SEGMENTS; i > 0; i -= 2) {
-            corner(cache, view, x, y, 0, 0, at, sin, cos, blocks);
-            for (int j = i; j >= i - 2; j--) corner(cache, view, x, y, MinimapCircle.x(j) * radius, MinimapCircle.y(j) * radius, at, sin, cos, blocks);
+            corner(cache, view, x, y, 0, 0, at, sin, cos, blocks, 1);
+            for (int j = i; j >= i - 2; j--) corner(cache, view, x, y, MinimapCircle.x(j) * radius, MinimapCircle.y(j) * radius, at, sin, cos, blocks, 1);
         }
     }
 
-    private void corner(TerrainCache cache, MapProjection view, float x, float y, float mapX, float mapY, Vec3 at, double sin, double cos, double blocks) {
-        ground.corner(x + mapX, y + mapY, cache.textureX(view, mapX, mapY, at.x, sin, cos, blocks), cache.textureY(view, mapX, mapY, at.z, sin, cos, blocks), -1);
+    private void corner(TerrainCache cache, MapProjection view, float x, float y, float mapX, float mapY, Vec3 at, double sin, double cos, double blocks, float alpha) {
+        ground.corner(x + mapX, y + mapY, cache.textureX(view, mapX, mapY, at.x, sin, cos, blocks), cache.textureY(view, mapX, mapY, at.z, sin, cos, blocks), Math.round(alpha * 255) << 24 | 0xFFFFFF);
     }
 
     /** Without the shader: the ground from straight above, pixel by pixel. */

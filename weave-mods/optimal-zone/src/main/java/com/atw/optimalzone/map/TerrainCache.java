@@ -67,7 +67,7 @@ public final class TerrainCache {
     private final MapSheet.Maker maker;
     private final Consumer<String> log;
     private final ArrayDeque<Task> tasks = new ArrayDeque<>();
-    private final BitSet cutRefresh = new BitSet(), spanDirty = new BitSet(), missing = new BitSet();
+    private final BitSet cutRefresh = new BitSet(), nearRefresh = new BitSet(), spanDirty = new BitSet(), missing = new BitSet();
     private final boolean[] valid = new boolean[SIZE * SIZE], dirty = new boolean[SIZE * SIZE];
     private final byte[] kinds = new byte[SIZE * SIZE];
     private final int[] surfaces = new int[SIZE * SIZE], colors = new int[SIZE * SIZE], shadows = new int[SIZE * SIZE];
@@ -79,7 +79,7 @@ public final class TerrainCache {
     private Object world;
     private Ground ground;
     private boolean diorama = true, failed, needsFullUpload, moved, coarse;
-    private int bottom, cutY = Ground.NONE, cutX, cutZ, roofY = Ground.NONE;
+    private int bottom, cutY = Ground.NONE, cutX, cutZ, cutSize, roofY = Ground.NONE;
     private int centerX, centerZ, baseX, baseZ;
     private int nearCursor, farCursor, refreshSelector, sinceArrivals, sinceSent, waiting, dirtyCount, relightCursor = SIZE * SIZE, stableTicks;
     private double drop, lastDrop;
@@ -119,6 +119,14 @@ public final class TerrainCache {
         return canDraw() && !busy();
     }
 
+    /** Whether everything this many blocks around the player was looked at and sent. */
+    boolean knows(int blocks) {
+        if (!canDraw() || !nearRefresh.isEmpty() || needsFullUpload || dirtyCount > 0) return false;
+        int away = Math.min(reach, (int) (blocks / blocksPerSample));
+        for (int z = centerZ - away; z <= centerZ + away; z++) for (int x = centerX - away; x <= centerX + away; x++) if (!valid[index(x, z)]) return false;
+        return true;
+    }
+
     public MapSheet surfaceSheet() {
         return surfaceSheet;
     }
@@ -154,7 +162,9 @@ public final class TerrainCache {
         spanDirty.clear();
         if (spans != null) Arrays.fill(spans, 0);
         cutY = roofY = Ground.NONE;
+        cutSize = 0;
         cutRefresh.clear();
+        nearRefresh.clear();
         missing.clear();
         heights.clear();
         relightCursor = valid.length;
@@ -194,7 +204,7 @@ public final class TerrainCache {
         prepare(currentWorld, from, x, feet, z);
         updateCutout(diorama ? indoorY : Ground.NONE);
         // What runs beside the map in view keeps to its small share.
-        boolean filling = nanos >= BUDGET_NANOS && waiting + (slice == null ? 0 : cutRefresh.cardinality()) > MUCH;
+        boolean filling = nanos >= BUDGET_NANOS && waiting + (slice == null ? 0 : cutRefresh.cardinality() + nearRefresh.cardinality()) > MUCH;
         if (filling) {
             nanos = Math.max(nanos, FILL_NANOS);
             most = Math.max(most, FILL_SAMPLES);
@@ -300,22 +310,29 @@ public final class TerrainCache {
         enqueueAll();
     }
 
-    // Refresh the old footprint too, so walking out restores the roof even
-    // while standing still. Work stays inside the existing tick budget.
+    /** The opening grows from the player outwards and closes the same way, a little in each tick. What it leaves is looked at again too, also while standing still. */
     private void updateCutout(int y) {
-        if (failed || world == null || cutY == y && (y == Ground.NONE || cutX == centerX && cutZ == centerZ)) return;
-        // When the player moves on the same floor, only refresh the two
-        // crescents that changed. A physical cell can be queued only once.
-        if (cutY != Ground.NONE) refreshCutout(cutX, cutZ, centerX, centerZ, cutY == y);
-        if (y != Ground.NONE) refreshCutout(centerX, centerZ, cutX, cutZ, cutY == y);
+        if (failed || world == null || y == Ground.NONE && cutSize == 0) return;
+        int size = Math.max(0, Math.min(cutRadius, cutSize + (y == Ground.NONE ? -1 : 1))), height = y == Ground.NONE ? cutY : y;
+        if (size == cutSize && height == cutY && cutX == centerX && cutZ == centerZ) return;
+        // Only the places that change. Each can be queued only once.
+        refreshCutout(cutX, cutZ, cutSize, centerX, centerZ, size, height == cutY);
+        refreshCutout(centerX, centerZ, size, cutX, cutZ, cutSize, height == cutY);
         cutX = centerX;
         cutZ = centerZ;
-        cutY = y;
+        cutSize = size;
+        cutY = size == 0 ? Ground.NONE : height;
+    }
+
+    /** To be looked at again, and before all else near the player. */
+    private void again(int x, int z) {
+        double near = Inside.KNOWN / blocksPerSample;
+        (Math.abs(x - centerX) <= near && Math.abs(z - centerZ) <= near ? nearRefresh : cutRefresh).set(index(x, z));
     }
 
     /** The room changed here: look at the place again, and at those beside it, whose walls depend on it. */
     void refresh(int x, int z) {
-        for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) if (inside(x + dx, z + dz)) cutRefresh.set(index(x + dx, z + dz));
+        for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) if (inside(x + dx, z + dz)) again(x + dx, z + dz);
     }
 
     /** The room is cut at another height: hills and roofs between the two come or go. */
@@ -325,16 +342,20 @@ public final class TerrainCache {
         }
     }
 
-    private boolean insideCutout(int dx, int dz) {
-        return dx * dx + dz * dz <= cutRadius * cutRadius;
+    private static boolean within(int dx, int dz, int size) {
+        return size > 0 && dx * dx + dz * dz <= size * size;
     }
 
-    private void refreshCutout(int x, int z, int otherX, int otherZ, boolean skipOverlap) {
-        for (int dz = -cutRadius; dz <= cutRadius; dz++) {
-            for (int dx = -cutRadius; dx <= cutRadius; dx++) {
-                if (!insideCutout(dx, dz)) continue;
-                if (skipOverlap && insideCutout(x + dx - otherX, z + dz - otherZ)) continue;
-                cutRefresh.set(index(x + dx, z + dz));
+    private boolean insideCutout(int dx, int dz) {
+        return within(dx, dz, cutSize);
+    }
+
+    private void refreshCutout(int x, int z, int size, int otherX, int otherZ, int otherSize, boolean skipOverlap) {
+        for (int dz = -size; dz <= size; dz++) {
+            for (int dx = -size; dx <= size; dx++) {
+                if (!within(dx, dz, size) || !inside(x + dx, z + dz)) continue;
+                if (skipOverlap && within(x + dx - otherX, z + dz - otherZ, otherSize)) continue;
+                again(x + dx, z + dz);
             }
         }
     }
@@ -418,7 +439,7 @@ public final class TerrainCache {
     }
 
     private boolean busy() {
-        return moved || needsFullUpload || dirtyCount > 0 || !tasks.isEmpty() || !cutRefresh.isEmpty() || relightCursor < valid.length;
+        return moved || needsFullUpload || dirtyCount > 0 || !tasks.isEmpty() || !cutRefresh.isEmpty() || !nearRefresh.isEmpty() || relightCursor < valid.length;
     }
 
     private int idleTier() {
@@ -486,12 +507,14 @@ public final class TerrainCache {
 
     private long nextPlace() {
         coarse = false;
-        if (!cutRefresh.isEmpty()) {
-            int index = cutRefresh.nextSetBit(0);
-            cutRefresh.clear(index);
+        Task task = tasks.peekFirst();
+        // The first look at the places around the player comes before a second one farther away.
+        BitSet refresh = !nearRefresh.isEmpty() || task != null && (cutRefresh.isEmpty() || !valid[index(centerX, centerZ)]) ? nearRefresh : cutRefresh;
+        if (!refresh.isEmpty() && !(refresh == cutRefresh && task != null && (refreshSelector++ & 1) == 0)) {
+            int index = refresh.nextSetBit(0);
+            refresh.clear(index);
             return pack(sampleX(index), sampleZ(index));
         }
-        Task task = tasks.peekFirst();
         if (task != null) {
             coarse = task.part == Task.COARSE;
             long place = task.next();
@@ -872,7 +895,7 @@ public final class TerrainCache {
         out[8] = reach + 0.499F;
         out[9] = out[6] + (float) (x / blocksPerSample - shift - centerX);
         out[10] = out[7] + (float) (z / blocksPerSample - shift - centerZ);
-        out[11] = cutY == Ground.NONE ? -1 : (cutRadius - 2) * (cutRadius - 2);
+        out[11] = cutSize <= 2 ? -1 : (cutSize - 2) * (cutSize - 2);
     }
 
     /** The place on the texture under a point of the map, in texels. mapX and mapY count from the player, blocks is what one of them spans. */

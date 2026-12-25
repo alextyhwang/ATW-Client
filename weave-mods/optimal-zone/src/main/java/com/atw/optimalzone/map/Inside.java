@@ -18,7 +18,10 @@ public final class Inside {
     /** Who comes straight back, as in a doorway, waits so much longer. */
     static final int AGAIN_TICKS = 15, AGAIN_WITHIN = 100;
     /** A place with a cover but no walls opens in the map of the surface after the first, and closes after the second. */
-    private static final int COVER_TICKS = 20, UNCOVER_TICKS = 10;
+    private static final int COVER_TICKS = 30, UNCOVER_TICKS = 30;
+    /** The new map has to be known this many blocks around the player before it comes, but it is not waited for longer than so many ticks. */
+    static final int KNOWN = 48;
+    private static final int WAIT_IN = 20, WAIT_OUT = 10;
     private static final int PROBE_EVERY = 4;
     /** How far a direction is followed, by the height of the ceiling, and how many columns under the sky end it. */
     private static final int NEAR = 8, FAR = 32, SKY_COLUMNS = 3;
@@ -49,6 +52,8 @@ public final class Inside {
     private int level, cut = Ground.NONE, cutTicks, sincePass;
     /** The slice changed its height since the last pass began. */
     private boolean stale;
+    private int waited;
+    private final MapChange change = new MapChange();
     /** What the last tick took, for measurements. */
     public long nanos;
 
@@ -66,13 +71,31 @@ public final class Inside {
         sinceChange = AGAIN_WITHIN;
         cut = Ground.NONE;
         stale = false;
+        waited = 0;
+        change.set(false);
         if (cache != null) cache.reset();
         if (slice != null) slice.clear();
     }
 
-    /** Whether the map to draw is cache(). Not while the player is within a block, where no room begins. */
+    /** Whether the map to draw is cache(), or will be at the end of the change that is going on. */
     public boolean active() {
-        return inside && slice.size() > 0 && cache.canDraw();
+        return change.running() ? inside : change.resting(true);
+    }
+
+    /** Once per tick, after the map of the surface: whether the map changes now. */
+    public void show(TerrainCache surface) {
+        if (world == null || change.resting(inside)) { waited = 0; return; }
+        // Not while the player is within a block, where no room begins.
+        if (inside && (slice.size() == 0 || !cache.canDraw()) || !surface.canDraw()) return;
+        boolean known = inside ? slice.knows(KNOWN) && cache.knows(KNOWN) : surface.knows(KNOWN);
+        if (!change.running() && !known && ++waited < (inside ? WAIT_IN : WAIT_OUT)) return;
+        waited = 0;
+        change.aim(inside, System.nanoTime());
+    }
+
+    /** What to draw: one of the two maps, or both while they change. */
+    public MapChange change() {
+        return change;
     }
 
     public TerrainCache cache() {
@@ -81,12 +104,12 @@ public final class Inside {
 
     /** Blocks per map pixel: the big map comes closer inside, because its map of the room is smaller than the one of the surface. */
     public double bigScale(double chosen) {
-        return active() ? Math.min(1, chosen) : chosen;
+        return change.room() == 0 || chosen <= 1 ? chosen : Math.pow(chosen, 1 - change.room());
     }
 
     /** Where the map of the surface opens around the player, one block above the feet, or NONE. */
     public int opening(double feet) {
-        return opened && !inside ? floor(feet) + 1 : Ground.NONE;
+        return opened ? floor(feet) + 1 : Ground.NONE;
     }
 
     /** Once per tick, before the map of the surface. */
@@ -111,11 +134,14 @@ public final class Inside {
     }
 
     private void decide() {
+        // Where a room may come the surface does not open first, and after one it does not open on the way out: one change, not two.
+        if (change.resting(true)) opened = false;
         if (covered) {
             uncoverTicks = 0;
-            if (++coverTicks >= COVER_TICKS) opened = true;
+            if (inside || closed >= ENTER) coverTicks = Math.min(0, coverTicks);
+            else if (++coverTicks >= COVER_TICKS) opened = true;
         } else {
-            coverTicks = 0;
+            coverTicks = Math.min(0, coverTicks);
             if (++uncoverTicks >= UNCOVER_TICKS) opened = false;
         }
         trying = false;
@@ -126,6 +152,7 @@ public final class Inside {
             if (leaveTicks < LEAVE_TICKS + again && skyTicks < SKY_TICKS) return;
             inside = false;
             enterTicks = sinceChange = 0;
+            coverTicks = -AGAIN_TICKS;
         } else if (covered && closed >= ENTER) {
             trying = true;
             if (++enterTicks < (closed >= SURE ? SURE_TICKS : ENTER_TICKS) + again) return;
@@ -204,11 +231,13 @@ public final class Inside {
             sincePass = 0;
             stale = false;
         }
-        slice.step(ground, System.nanoTime() + (inside && slice.whole() ? FIND_NANOS : FIRST_NANOS));
-        long left = (inside ? TerrainCache.BUDGET_NANOS : PREPARE_NANOS) - (inside ? System.nanoTime() - start : 0);
+        // Until it is shown it may take more, to be ready soon.
+        boolean shown = inside && !change.resting(false);
+        slice.step(ground, System.nanoTime() + (shown && slice.whole() ? FIND_NANOS : FIRST_NANOS));
+        long left = (shown ? TerrainCache.BUDGET_NANOS : PREPARE_NANOS) - (shown ? System.nanoTime() - start : 0);
         // The full share also allows it to catch up after a change of place.
-        if (inside && !cache.isWarm()) left = TerrainCache.BUDGET_NANOS;
-        cache.tick(world, ground, x, feet, z, Ground.NONE, left, inside ? TerrainCache.MOST_SAMPLES : PREPARE_SAMPLES);
+        if (shown && !cache.isWarm()) left = TerrainCache.BUDGET_NANOS;
+        cache.tick(world, ground, x, feet, z, Ground.NONE, left, shown ? TerrainCache.MOST_SAMPLES : PREPARE_SAMPLES);
     }
 
     private static int floor(double value) {

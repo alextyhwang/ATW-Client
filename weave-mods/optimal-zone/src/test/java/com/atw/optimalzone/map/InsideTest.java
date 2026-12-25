@@ -60,6 +60,7 @@ class InsideTest {
     private final Blocks blocks = new Blocks();
     private final Object world = new Object();
     private final Inside inside = new Inside(Sheet::new, text -> fail(text));
+    private final TerrainCache surface = TerrainCache.small(Sheet::new, text -> fail(text));
     private double x = 0.5, feet = 64, z = 0.5;
 
     @BeforeEach void ground() {
@@ -67,7 +68,13 @@ class InsideTest {
     }
 
     private void ticks(int count) {
-        for (int i = 0; i < count; i++) inside.tick(world, blocks, x, feet, z, true);
+        for (int i = 0; i < count; i++) {
+            inside.tick(world, blocks, x, feet, z, true);
+            // As both clients do it. A frame long after ends a change at once.
+            surface.tick(world, blocks, x, feet, z, inside.opening(feet), inside.active() ? TerrainCache.PREWARM_NANOS : TerrainCache.BUDGET_NANOS, inside.active() ? TerrainCache.PREWARM_SAMPLES : TerrainCache.MOST_SAMPLES);
+            inside.show(surface);
+            inside.change().step(System.nanoTime() + 1_000_000_000L);
+        }
     }
 
     /** Ticks until the map changes, at most limit. */
@@ -403,6 +410,69 @@ class InsideTest {
             if (here != HeightRange.level(other.surfaceSheet().data()[(ty & 255) * 256 + (tx & 255)]) - 2) different++;
         }
         assertEquals(0, different);
+    }
+
+    // ---- walks: how often the map changes on them. Each says when in the log.
+
+    private void trees() {
+        java.util.Random random = new java.util.Random(5);
+        for (int i = 0; i < 60; i++) {
+            int tx = -60 + 2 * i + random.nextInt(2), tz = 4 + random.nextInt(9);
+            blocks.fill(tx - 3, 67, tz - 3, tx + 3, 70, tz + 3, LEAF);
+            blocks.fill(tx, 64, tz, tx, 69, tz, PLANKS);
+            int bz = tz - 1 - random.nextInt(3); // a branch towards the path
+            blocks.fill(tx - 1, 68, bz, tx + 1, 68, tz, PLANKS);
+        }
+    }
+
+    private int walk(String name, int most, double[]... path) {
+        inside.reset();
+        x = path[0][0]; z = path[0][1];
+        ticks(120);
+        String before = inside.active() ? "room" : inside.opening(feet) != Ground.NONE ? "opened" : "surface";
+        StringBuilder line = new StringBuilder(name + ": " + before);
+        int changes = 0, tick = 0;
+        for (int i = 1; i < path.length; i++) {
+            double dx = path[i][0] - path[i - 1][0], dz = path[i][1] - path[i - 1][1];
+            int steps = Math.max((int) path[i][2], (int) Math.ceil(Math.hypot(dx, dz) / 0.216));
+            for (int k = 1; k <= steps; k++) {
+                x = path[i - 1][0] + dx * k / steps;
+                z = path[i - 1][1] + dz * k / steps;
+                ticks(1);
+                tick++;
+                String now = inside.active() ? "room" : inside.opening(feet) != Ground.NONE ? "opened" : "surface";
+                if (now.equals(before)) continue;
+                changes++;
+                line.append(String.format(java.util.Locale.ROOT, " | %.1f s %s", tick / 20.0, now));
+                if (now.equals("room")) {
+                    int known = 0, all = 0;
+                    for (int px = -44; px <= 44; px++) for (int pz = -44; pz <= 44; pz++) { all++; if ((pixel((int) Math.floor(x) + px, (int) Math.floor(z) + pz) & 0xFFFFFF) != 0x181820) known++; }
+                    line.append(" (" + 100 * known / all + "% of it known)");
+                }
+                before = now;
+            }
+        }
+        System.out.println("WALK " + line);
+        assertTrue(changes <= most, line.toString());
+        return changes;
+    }
+
+    @Test void walksChangeTheMapSeldom() {
+        blocks.house(-6, -6, 6, 6, 63, 4);
+        blocks.fill(0, 64, 6, 1, 65, 6, AIR);
+        blocks.fill(-6, 67, 7, 6, 67, 8, PLANKS); // eaves
+        walk("in and out of a house", 2, new double[]{0.5, 20.5, 0}, new double[]{0.5, 0.5, 0}, new double[]{0.5, 0.5, 80}, new double[]{0.5, 20.5, 0}, new double[]{0.5, 20.5, 60});
+        walk("waiting in the doorway", 2, new double[]{0.5, 0.5, 0}, new double[]{0.5, 6.5, 0}, new double[]{0.5, 6.5, 100}, new double[]{0.5, 9.5, 0}, new double[]{0.5, 9.5, 60}, new double[]{0.5, 0.5, 0}, new double[]{0.5, 0.5, 60});
+        walk("along the eaves", 6, new double[]{-20.5, 7.5, 0}, new double[]{20.5, 7.5, 0}, new double[]{-20.5, 8.5, 0}, new double[]{0.5, 8.5, 0}, new double[]{0.5, 8.5, 60}, new double[]{0.5, 20.5, 0});
+        blocks.fill(-20, 64, -20, 20, 80, 20, AIR);
+        trees();
+        walk("along a tree edge", 0, new double[]{-60.5, 2.5, 0}, new double[]{60.5, 2.5, 0}, new double[]{60.5, 5.5, 0}, new double[]{-60.5, 5.5, 0});
+        blocks.fill(-80, 64, -20, 80, 90, 20, AIR);
+        for (int i = -60; i < 60; i++) { int out = 2 + Math.floorMod(i / 5, 3); blocks.fill(i, 64, 3, i, 75, 12, STONE); blocks.fill(i, 67, 3 - out, i, 69, 3, STONE); }
+        walk("under an uneven overhang", 4, new double[]{-62.5, 0.5, 0}, new double[]{62.5, 0.5, 0});
+        blocks.fill(-80, 64, -20, 80, 90, 20, AIR);
+        for (int i = -40; i < 40; i++) { blocks.fill(i, 68, -4, i, 68, 6, STONE); if (Math.floorMod(i, 5) < 2) blocks.fill(i, 64, -4, i, 67, -4, STONE); blocks.fill(i, 64, 6, i, 67, 6, STONE); }
+        walk("an arcade with pillars", 4, new double[]{-50.5, 1.5, 0}, new double[]{50.5, 1.5, 0}, new double[]{50.5, -3.5, 0}, new double[]{-50.5, -3.5, 0});
     }
 
     // ---- how much

@@ -420,8 +420,8 @@ public class Canvas {
             try {
                 var pose = g.last().pose();
                 BufferBuilder out = Tesselator.getInstance().getBuilder();
-                out.begin(7, DefaultVertexFormat.POSITION_TEX);
-                for (int i = 0; i < batch.corners; i++) out.vertex(pose, batch.at[4 * i], batch.at[4 * i + 1], 0).uv(batch.at[4 * i + 2] / 256, batch.at[4 * i + 3] / 256).endVertex();
+                out.begin(7, DefaultVertexFormat.POSITION_TEX_COLOR);
+                for (int i = 0; i < batch.corners; i++) out.vertex(pose, batch.at[4 * i], batch.at[4 * i + 1], 0).uv(batch.at[4 * i + 2] / 256, batch.at[4 * i + 3] / 256).color(255, 255, 255, batch.colors[i] >>> 24).endVertex();
                 out.end();
                 BufferUploader.end(out);
             } finally {
@@ -468,7 +468,7 @@ public class Canvas {
         g.drawSpecial(source -> {
             var out = source.getBuffer(Diorama.layer(columns, spans, numbers));
             var pose = g.pose().last().pose();
-            for (int i = 0; i < batch.corners; i++) out.addVertex(pose, batch.at[4 * i], batch.at[4 * i + 1], 0).setUv(batch.at[4 * i + 2], batch.at[4 * i + 3]).setColor(-1);
+            for (int i = 0; i < batch.corners; i++) out.addVertex(pose, batch.at[4 * i], batch.at[4 * i + 1], 0).setUv(batch.at[4 * i + 2], batch.at[4 * i + 3]).setColor(batch.colors[i]);
         });
         //#else
         //#if MC >= 12000
@@ -479,11 +479,11 @@ public class Canvas {
         //#endif
         //#if MC >= 12100
         var out = com.mojang.blaze3d.vertex.Tesselator.getInstance().begin(com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX_COLOR);
-        for (int i = 0; i < batch.corners; i++) out.addVertex(pose, batch.at[4 * i], batch.at[4 * i + 1], 0).setUv(batch.at[4 * i + 2], batch.at[4 * i + 3]).setColor(-1);
+        for (int i = 0; i < batch.corners; i++) out.addVertex(pose, batch.at[4 * i], batch.at[4 * i + 1], 0).setUv(batch.at[4 * i + 2], batch.at[4 * i + 3]).setColor(batch.colors[i]);
         //#else
         BufferBuilder out = Tesselator.getInstance().getBuilder();
         out.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-        for (int i = 0; i < batch.corners; i++) out.vertex(pose, batch.at[4 * i], batch.at[4 * i + 1], 0).uv(batch.at[4 * i + 2], batch.at[4 * i + 3]).color(255, 255, 255, 255).endVertex();
+        for (int i = 0; i < batch.corners; i++) out.vertex(pose, batch.at[4 * i], batch.at[4 * i + 1], 0).uv(batch.at[4 * i + 2], batch.at[4 * i + 3]).color(255, 255, 255, batch.colors[i] >>> 24).endVertex();
         //#endif
         com.mojang.blaze3d.systems.RenderSystem.enableBlend();
         com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();

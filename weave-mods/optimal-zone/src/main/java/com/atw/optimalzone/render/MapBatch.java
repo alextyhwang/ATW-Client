@@ -116,6 +116,7 @@ final class MapBatch implements MapPen {
     void draw(int mode) {
         int length = used;
         used = 0;
+        if (length == 0) return;
         if (arrays) arrays(mode, length);
         else single(mode, length);
     }

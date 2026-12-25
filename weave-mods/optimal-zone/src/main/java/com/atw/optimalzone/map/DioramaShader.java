@@ -25,7 +25,7 @@ public final class DioramaShader {
             vec4 sideAt(vec2 cell) { return texture2D(underside, vec2(cell.x + 0.75, cell.y + 0.5) / 256.0); }
             """, TAIL = """
             void main() {
-                gl_FragColor = diorama(gl_TexCoord[0].xy * 256.0, towardCamera, elevation, ring, cutout);
+                gl_FragColor = diorama(gl_TexCoord[0].xy * 256.0, towardCamera, elevation, ring, cutout) * vec4(1.0, 1.0, 1.0, gl_Color.a);
             }
             """;
 

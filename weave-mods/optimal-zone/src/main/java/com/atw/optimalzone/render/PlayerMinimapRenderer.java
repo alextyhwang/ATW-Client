@@ -435,6 +435,7 @@ public class PlayerMinimapRenderer {
         float partialTicks = framePartialTicks(mc, eventPartialTicks);
         float yaw = turns ? cameraYaw(mc, partialTicks) : 180;
         resetCurrentRenderProfile();
+        terrainManager.step(renderStartNanos);
 
         terrainManager.gpuTimer.begin();
         GL11.glPushAttrib(HUD_STATE_MASK);
