@@ -18,6 +18,8 @@ import org.lwjgl.input.Keyboard;
 public final class OverlayConfig {
     /** Player Outlines has a switch of its own over two kinds of players. */
     public boolean outlines = true, chams = true, invisible = true;
+    /** How somebody behind a wall is shown: 0 with all they wear, 1 as one flat shape, 2 only its edge ({@code crowd.Bodies}). */
+    public int behindWalls = 1;
     public boolean optimalZone = true;
     public boolean projectiles = true;
     public boolean alerts = true;
@@ -68,6 +70,7 @@ public final class OverlayConfig {
         optimalZone = flag(saved, "optimalZone", optimalZone);
         projectiles = flag(saved, "projectiles", projectiles);
         chams = flag(saved, "chams", chams);
+        if (saved.has("behindWalls")) behindWalls = Math.max(0, Math.min(2, saved.get("behindWalls").getAsInt()));
         minimap = flag(saved, "minimap", minimap);
         invisible = flag(saved, "invisible", invisible);
         alerts = flag(saved, "alerts", alerts);
@@ -137,6 +140,7 @@ public final class OverlayConfig {
         JsonObject saved = new JsonObject();
         saved.addProperty("outlines", outlines);
         saved.addProperty("chams", chams);
+        saved.addProperty("behindWalls", behindWalls);
         saved.addProperty("invisible", invisible);
         saved.addProperty("optimalZone", optimalZone);
         saved.addProperty("projectiles", projectiles);

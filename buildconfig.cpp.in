@@ -4,11 +4,28 @@
 
 #include "buildconfig.h"
 
+#include "util/fs.h"
+
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
+
 namespace BuildConfig {
 
     const QString VERSION = QSL("@LCQT_VERSION@");
     const QString VERSION_TAG = QSL("@LCQT_VERSION_TAG@");
     const QString AGENTS_DIR = QSL("@AGENTS_DEST_DIR@");
     const QString LIBS_DIR = QSL("@LIBS_DEST_DIR@");
+
+    const QString& shown() {
+        static const QString text = []() -> QString {
+            // Only what came from the small download has this note, and scripts/versions/small.py --nightly marks the ones that follow our own branch.
+            QFile note(FS::getPackageRoot() + QSL("/versions/update.json"));
+            if (!note.open(QIODevice::ReadOnly))
+                return VERSION_TAG + QSL(" dev");
+            return QJsonDocument::fromJson(note.readAll()).object()[QSL("nightly")].toBool() ? VERSION_TAG + QSL(" nightly") : VERSION;
+        }();
+        return text;
+    }
 
 }

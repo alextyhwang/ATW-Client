@@ -104,6 +104,10 @@ class OverlaySettingsTest {
         mod.toggleChams();
         assertEquals(false, now(chams));
         choose(chams, true);
+        assertEquals("Shape", now(row("Behind walls")));
+        choose(row("Behind walls"), "Whole player");
+        assertEquals(0, mod.config().behindWalls);
+        choose(row("Behind walls"), "Outline");
         assertTrue(mod.isChamsEnabled());
         choose(chams, false);
         mod.setMinimapStyle("classic");
@@ -114,6 +118,7 @@ class OverlaySettingsTest {
         choose(row("Big map"), Keyboard.KEY_B);
         OverlayConfig next = OverlayConfig.load(file);
         assertFalse(next.chams || next.diorama || next.terrain);
+        assertEquals(2, next.behindWalls);
         assertTrue(next.outlines && next.minimap);
         assertEquals(Keyboard.KEY_B, next.bigMapKey);
     }

@@ -99,9 +99,9 @@ QScrollArea* wrapPage(QWidget* page) {
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::load()), offlineLauncher(config, false, NULL){
 #ifdef ATW_CONFIG_ONLY
-    setWindowTitle(QStringLiteral("ATW Config v") + BuildConfig::VERSION);
+    setWindowTitle(QStringLiteral("ATW Config ") + BuildConfig::shown());
 #else
-    setWindowTitle(QStringLiteral("ATW Client ") + BuildConfig::VERSION);
+    setWindowTitle(QStringLiteral("ATW Client ") + BuildConfig::shown());
 #endif
     // Frameless, rounded Figma frame. The minimize hint keeps taskbar/Dock
     // minimizing working without drawing a native frame.

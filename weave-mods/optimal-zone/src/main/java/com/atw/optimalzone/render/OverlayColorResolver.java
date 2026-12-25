@@ -21,12 +21,27 @@ public final class OverlayColorResolver {
     private static final float VOIDING_BLUE = 0.58F;
     private static final String CHAT_COLOR_CODES = "0123456789abcdef";
     private static final float COLOR_BRIGHTEN_AMOUNT = 0.35F;
-    // Shared by tick snapshots and the following render frames on the client thread.
-    // Keep only resolved RGB, never the mutable display name or hover component.
-    private static final IdentityHashMap<EntityPlayer, Color> colors = new IdentityHashMap<>();
+    // Shared by tick snapshots and render frames on the client thread. Keep only resolved RGB, never the mutable display name or hover component.
+    // Each player is asked anew at a moment of their own within the 50 ms of a tick: all in one frame would make that frame long.
+    private static final long KEPT = 50_000_000L;
+    private static final IdentityHashMap<EntityPlayer, Kept> colors = new IdentityHashMap<>();
+    private static int ticks;
+
+    private static final class Kept {
+        Color color;
+        long until;
+    }
+
+    /** The player's next moment after now. */
+    static long until(long now, int id) {
+        long own = Math.floorMod(id * 0x9E3779B9L, KEPT);
+        return now + KEPT - Math.floorMod(now - own, KEPT);
+    }
 
     static void beginTick() {
-        colors.clear();
+        if (++ticks % 40 != 0) return;
+        long now = System.nanoTime();
+        colors.values().removeIf(kept -> now - kept.until > 0);
     }
 
     private OverlayColorResolver() {
@@ -37,12 +52,14 @@ public final class OverlayColorResolver {
             return fallback();
         }
 
-        Color color = colors.get(player);
-        if (color == null) {
-            color = resolve(player);
-            colors.put(player, color);
+        Kept kept = colors.get(player);
+        long now = System.nanoTime();
+        if (kept == null) colors.put(player, kept = new Kept());
+        if (kept.color == null || now - kept.until > 0) {
+            kept.color = resolve(player);
+            kept.until = until(now, player.getEntityId());
         }
-        return color;
+        return kept.color;
     }
 
     private static Color resolve(EntityPlayer player) {

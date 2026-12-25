@@ -2116,6 +2116,7 @@ atw-levelhead/Show above players
 atw-levelhead/Stats of people in chat
 atw-levelhead/Test the key
 atw-levelhead/Where am I
+atw-outlines/Behind walls
 atw-outlines/Invisible players
 atw-outlines/Player in the crosshair
 atw-outlines/Players behind walls

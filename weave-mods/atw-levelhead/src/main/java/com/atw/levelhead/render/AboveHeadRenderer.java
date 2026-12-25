@@ -2,12 +2,18 @@ package com.atw.levelhead.render;
 
 import com.atw.levelhead.ATWLevelHead;
 import com.atw.levelhead.data.LevelTag;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+import java.util.Map;
+import java.util.WeakHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.WorldRenderer;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.potion.Potion;
@@ -20,7 +26,10 @@ public class AboveHeadRenderer {
     private static final int FOOTER_COLOR = 0xFFFF55;
     private static final int NICKED_COLOR = 0xFF5555;
 
+    private static final long KEPT = 50_000_000L;
+
     private final ATWLevelHead mod;
+    private final Map<EntityPlayer, Known> tags = new WeakHashMap<>();
 
     public AboveHeadRenderer(ATWLevelHead mod) {
         this.mod = mod;
@@ -38,16 +47,8 @@ public class AboveHeadRenderer {
 
         EntityPlayer player = (EntityPlayer) entity;
         if (!shouldRender(player)) return;
-        String name = ATWLevelHead.formattedName(player);
-        if (name == null || name.contains("\u00a7k") || ATWLevelHead.isHypixelNpcDisplayName(name)) {
-            return;
-        }
-
-        LevelTag tag = mod.getTag(player.getUniqueID());
-        if (tag == null) {
-            mod.queueRenderedPlayer(player, name);
-            return;
-        }
+        LevelTag tag = tag(player);
+        if (tag == null) return;
 
         double yOffset = 0.32D;
         if (player.worldObj != null
@@ -58,6 +59,48 @@ public class AboveHeadRenderer {
         }
 
         drawName(tag, player, event.getX(), event.getY() + yOffset, event.getZ());
+    }
+
+    /** Asked anew every 50 ms, for each player at a moment of their own: the name is a costly question, and the same one in every frame. */
+    private LevelTag tag(EntityPlayer player) {
+        long now = System.nanoTime();
+        Known known = tags.get(player);
+        if (known != null && now - known.until < 0) return known.tag;
+        if (known == null) tags.put(player, known = new Known());
+        known.until = now + KEPT - Math.floorMod(now - player.getEntityId() * 7_919_000L, KEPT);
+        known.tag = null;
+        String name = ATWLevelHead.formattedName(player);
+        if (name == null || name.contains("\u00a7k") || ATWLevelHead.isHypixelNpcDisplayName(name)) return null;
+        known.tag = mod.getTag(player.getUniqueID());
+        if (known.tag == null) mod.queueRenderedPlayer(player, name);
+        return known.tag;
+    }
+
+    /** Overlay draws all names of a frame at once and takes our line along. It is another jar and may be missing or switched off. */
+    private static MethodHandle together() {
+        try {
+            return MethodHandles.publicLookup().findStatic(Class.forName("com.atw.optimalzone.crowd.Names"), "level", MethodType.methodType(boolean.class, Entity.class, double.class, double.class, double.class,
+                    String.class, int.class, String.class, int.class, boolean.class));
+        } catch (ReflectiveOperationException | LinkageError none) { return null; }
+    }
+
+    private boolean together(LevelTag tag, EntityPlayer player, double x, double y, double z) {
+        if (!Together.ASKED) return false;
+        try {
+            boolean nicked = tag.isNicked();
+            return (boolean) Together.DRAW.invokeExact((Entity) player, x, y, z, nicked ? tag.getText() : tag.getHeader(), nicked ? NICKED_COLOR : HEADER_COLOR, nicked ? "" : tag.getFooter(), FOOTER_COLOR,
+                    mod.getConfig().isBackgroundEnabled());
+        } catch (Throwable other) { return false; }
+    }
+
+    private static final class Together {
+        static final MethodHandle DRAW = together();
+        static final boolean ASKED = DRAW != null;
+    }
+
+    private static final class Known {
+        long until;
+        LevelTag tag;
     }
 
     private boolean shouldRender(EntityPlayer player) {
@@ -102,6 +145,7 @@ public class AboveHeadRenderer {
     }
 
     private void drawName(LevelTag tag, EntityPlayer player, double x, double y, double z) {
+        if (together(tag, player, x, y + player.height + 0.5F, z)) return;
         Minecraft mc = Minecraft.getMinecraft();
         FontRenderer fontRenderer = mc.fontRendererObj;
         String text = tag.getText();
