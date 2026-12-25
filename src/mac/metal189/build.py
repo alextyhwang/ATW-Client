@@ -84,6 +84,7 @@ def build(checkout, out):
             HERE / "record.cpp", "-o", recorder)
         run(*flags, "-O3", "-fobjc-arc", "-framework", "Metal", "-framework", "Foundation",
             HERE / "replay.mm", HERE / "native.mm", HERE / "scene.mm", "-o", out / "replay")
+        run(*flags[:3], "-O3", "-fobjc-arc", "-framework", "Metal", "-framework", "Foundation", HERE / "scenelab.mm", "-o", out / "scenelab")
         shutil.copy(HERE / "body.metal", out)
         (out / "scene.metal").write_text((HERE / "scene.metal").read_text(encoding="utf-8") + "\n" + map_shader(),
                                          encoding="utf-8")

@@ -579,7 +579,7 @@ struct Replay {
                 break;
             case op_glCompileShader:case op_glDeleteShader:case op_glGetShaderiv:
                 a[0]=shader.get(a[0]);break;
-            case op_glLinkProgram:case op_glGetProgramiv:case op_glGetAttribLocation:
+            case op_glLinkProgram:case op_glGetProgramiv:case op_glGetAttribLocation:case op_glBindAttribLocation:
                 a[0]=program.get(a[0]);break;
             case op_glUseProgram:prog=a[0];a[0]=program.get(prog);break;
             case op_glGetUniformLocation:{
@@ -603,6 +603,12 @@ struct Replay {
             case op_glNormalPointer:return point(p,normal,2);
             case op_glColorPointer:return point(p,color,3);
             case op_glTexCoordPointer:return point(p,index(GL_TEXTURE_COORD_ARRAY),3);
+            case op_glVertexAttribPointer:
+                if (a[0]>=16) fail("attribute index");
+                return point(p,attribute+a[0],4);
+            case op_glEnableVertexAttribArray:case op_glDisableVertexAttribArray:
+                if (a[0]<16) client.arrays[attribute+a[0]].enabled=op==op_glEnableVertexAttribArray;
+                break;
             case op_glDrawArrays:case op_glMultiDrawArrays:
                 if (a[op==op_glDrawArrays?2:3]) arrays(p);
                 break;
@@ -645,6 +651,7 @@ struct Replay {
                 case op_glTexImage2D:case op_glBufferData:
                     if (a[op==op_glBufferData ? 2 : 8]) fail("unrecorded storage data");
                     break;
+                case op_glDrawElements:case op_glDrawElementsInstanced:break; // an offset in the bound buffer
                 default:fail("missing or unsupported pointer");
             }
         }
@@ -709,6 +716,13 @@ int main(int argc,char** argv) {
                         fail("choose a frame without object churn for timing");
                 }
                 replay.execute(packet,frame==unsigned(target));
+                // Which call the driver refuses. Slow, for looking only.
+                static const bool each=getenv("ATW_REPLAY_ERRORS")!=nullptr;
+                if (each && entries[packet.h.op].name!="glGetError" && entries[packet.h.op].name!="glBegin") if (auto wrong=GL(glGetError)()) {
+                    fprintf(stderr,"frame %u call %u %s: GL error 0x%x, arguments",frame,ordinal,entries[packet.h.op].name.data(),wrong);
+                    for (unsigned i=0;i<entries[packet.h.op].count;i++) fprintf(stderr," %llx",packet.a[i]);
+                    fputc('\n',stderr);
+                }
             }
             if (frame==unsigned(target) && !replay.captured) replay.picture();
             GL(glFlush)();

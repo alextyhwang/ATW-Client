@@ -27,6 +27,8 @@ MTLBlendFactor blend(unsigned factor,bool alpha) {
     }
 }
 
+// How each pipeline was made, for the variants of scenelab.
+std::map<const void*,MTLRenderPipelineDescriptor*> recipes;
 struct Work {
     Draw draw;
     id<MTLRenderPipelineState> pipeline;
@@ -101,6 +103,7 @@ struct Renderer {
         NSError* err=nil;
         result=[dev newRenderPipelineStateWithDescriptor:d error:&err];
         require(result,"pipeline",err);
+        recipes[(__bridge const void*)result]=d;
         return result;
     }
 
@@ -271,7 +274,29 @@ struct Renderer {
 };
 } // namespace
 
+namespace {
+struct File {
+    FILE* f; bool in;
+    void raw(void* p,size_t n) { if (n && (in?fread(p,1,n,f):fwrite(p,1,n,f))!=n) { fprintf(stderr,"scene file\n"); exit(2); } }
+    template<class T> void one(T& v) { raw(&v,sizeof v); }
+    template<class T> void list(std::vector<T>& v) { size_t n=v.size(); one(n); if(in) v.resize(n); raw(v.data(),n*sizeof(T)); }
+};
+}
+void keep(Scene& s,const char* path,bool load) {
+    File f{fopen(path,load?"rb":"wb"),load}; if(!f.f) { fprintf(stderr,"scene file %s\n",path); exit(2); }
+    f.one(s.width);f.one(s.height);f.one(s.output);f.list(s.draws);f.list(s.states);f.list(s.poses);f.list(s.vertices);f.list(s.tiles);f.list(s.indices);
+    size_t n=s.textures.size(); f.one(n);
+    auto it=s.textures.begin();
+    for(size_t i=0;i<n;++i) {
+        unsigned name=load?0:it->first; f.one(name); auto& levels=load?s.textures[name]:it->second; size_t k=levels.size(); f.one(k); if(load) levels.resize(k);
+        for(auto& l:levels) { f.one(l.width); f.one(l.height); f.list(l.pixels); }
+        if(!load) ++it;
+    }
+    fclose(f.f);
+}
+
 void render(const Scene& s,const char* shader,const char* path,unsigned iterations) {
+    if (const char* file=getenv("ATW_SCENE_SAVE")) { keep(const_cast<Scene&>(s),file,false); return; }
     Renderer r(s,shader);
     fprintf(stderr,"%zu draws, %zu tiles, %zu corners, %zu states, %zu textures, %zu passes\n",
         s.draws.size(),s.tiles.size(),s.vertices.size(),s.states.size(),s.textures.size(),r.passes.size());

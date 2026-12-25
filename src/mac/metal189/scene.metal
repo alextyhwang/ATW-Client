@@ -77,8 +77,7 @@ vertex Out wideLine(uint id [[vertex_id]],const device Vertex* vertices [[buffer
     return o;
 }
 
-vertex Out fixed(uint id [[vertex_id]],const device Vertex* vertices [[buffer(0)]],
-                 const device State* states [[buffer(1)]],const device float4* rows [[buffer(2)]]) {
+static Out fixedBody(uint id,const device Vertex* vertices,const device State* states,const device float4* rows) {
     const device Vertex& v=vertices[id];
     const device State& s=states[v.state];
     float4 source=v.position;
@@ -111,6 +110,9 @@ vertex Out fixed(uint id [[vertex_id]],const device Vertex* vertices [[buffer(0)
     return o;
 }
 
+vertex Out fixed(uint id [[vertex_id]],const device Vertex* vertices [[buffer(0)]],
+                 const device State* states [[buffer(1)]],const device float4* rows [[buffer(2)]]) { return fixedBody(id,vertices,states,rows); }
+
 fragment float4 surface(Out o [[stage_in]],const device State* states [[buffer(1)]],
                         texture2d<float> tex [[texture(0)]],texture2d<float> light [[texture(1)]],
                         sampler filter0 [[sampler(0)]],sampler filter1 [[sampler(1)]]) {
@@ -142,6 +144,33 @@ fragment float4 history(float4 p [[position]],texture2d<float,access::read> sour
                         texture2d<float,access::read> previous [[texture(1)]],constant float4& fade [[buffer(0)]]) {
     float4 c=source.read(uint2(p.xy)),prev=previous.read(uint2(p.xy));
     return float4(mix(c.rgb,prev.rgb,fade.x),1.0f);
+}
+
+fragment float4 groundSolid(Out o [[stage_in]],texture2d<float> tex [[texture(0)]],texture2d<float> light [[texture(1)]],
+                            sampler filter0 [[sampler(0)]],sampler filter1 [[sampler(1)]]) {
+    return tex.sample(filter0,o.uv)*o.color*light.sample(filter1,o.light);
+}
+
+constant bool hasTexture [[function_constant(0)]]; constant bool hasLight [[function_constant(1)]]; constant bool hasFog [[function_constant(2)]]; constant bool hasTest [[function_constant(3)]];
+fragment float4 surfaceLean(Out o [[stage_in]],const device State* states [[buffer(1)]],
+                        texture2d<float> tex [[texture(0),function_constant(hasTexture)]],texture2d<float> light [[texture(1),function_constant(hasLight)]],
+                        sampler filter0 [[sampler(0)]],sampler filter1 [[sampler(1)]]) {
+    float4 c=o.color;
+    if (hasTexture) c*=tex.sample(filter0,o.uv);
+    if (hasLight) c*=light.sample(filter1,o.light);
+    if (hasTest && c.a<=states[o.state].params.x) discard_fragment();
+    if (hasFog) { const device State& s=states[o.state]; c.rgb=mix(s.fog.rgb,c.rgb,saturate((s.params.z-o.fog)/(s.params.z-s.params.y))); }
+    return c;
+}
+
+// Sky after the ground: at the far end of the depth, so that only what nothing covers is worked out.
+vertex Out fixedFar(uint id [[vertex_id]],const device Vertex* vertices [[buffer(0)]],const device State* states [[buffer(1)]],const device float4* rows [[buffer(2)]]) {
+    Out o=fixedBody(id,vertices,states,rows); o.position.z=o.position.w; return o;
+}
+// The motion trail without a pass of its own: the picture so far is still in the tile.
+struct Trail { float4 picture [[color(0)]]; float4 history [[color(1)]]; };
+fragment Trail trailTile(float4 p [[position]],float4 now [[color(0)]],texture2d<float,access::read> previous [[texture(1)]],constant float4& fade [[buffer(0)]]) {
+    float4 c=float4(mix(now.rgb,previous.read(uint2(p.xy)).rgb,fade.x),1); return {c,c};
 }
 
 // The build appends the shared angled map function in Metal syntax here.

@@ -152,9 +152,8 @@ a plane. It accepts the atlas's current GL texture and sampler views. A depth sa
 depth attachment usable as a shader read. If a framebuffer or texture lacks that usage, the batch is rejected before
 drawing.
 
-This path has no measured in-game result yet. It needs the crowd hand-off jar and the private bridge build together.
-The next trial is a clean A/B/B/A lobby run with `ATW_METAL_REGIONS=1`, then bodies, outlines and names in that
-order. Keep the OpenGL fallback available for items in hand, shining armor, capes and unusual entities.
+In a game the picture is wrong: torn bodies, holes in the ground. It is not mended, because [the numbers](../SPEED_LOG.md#one-metal-pass) say that a
+hybrid inside this driver loses even if its crowd costs nothing.
 
 ### Native scene replay
 
@@ -185,6 +184,24 @@ GL extraction, mesh building, buffer and texture updates from the game, Java, in
 The adapter supports the layouts and state combinations in this recording. It assumes a full viewport, a common
 depth/stencil target per pass, no pack, ordinary two-light models and the simple trail and copy uniforms.
 Treat other recordings as development inputs. Check each pass before trusting their numbers.
+
+### One pass, and what it needs
+
+Since nightly draws the crowd and the ground with few calls, a frame has 3,500 of them and Apple's driver takes 0.36 ms for all. The game waits for the graphics chip, not the other way round.
+So Metal wins only by giving the chip less work for the same picture. `scenelab` finds out how much: it loads a scene kept by `ATW_SCENE_SAVE=FILE` during a native scene replay, draws it in
+several ways in turns and prints the chip's own time stamps, vertices and pixels of each pass.
+
+```sh
+ATW_SCENE_SKY="480 779" ./scenelab FILE scene.metal 5 plain lean split+lean split+lean+late+one+private+nostore
+```
+
+`lean` compiles one shader per kind of draw. `split` draws solid quads with a shader that cannot discard, so that the chip skips what they hide. `late` draws the sky after the solid ground, at the far end of the
+depth. `one` goes from the sky to the HUD in one pass, straight into the final picture: Lunar's motion blur mixes in the tile and keeps its history in a second attachment. `private` and `nostore` keep textures
+and depth where only the chip needs them. Compare each saved picture with `plain`. `one` knows the order of passes of its recording (world, three of motion blur, HUD, copy) and the sky's
+calls differ in each. A draw of the recording can hold layers with and without an alpha test, so the test is looked up for each quad.
+
+This needs the whole frame. A driver that answers call by call cannot know that the ground will cover the sky, or that a picture is only copied. So a renderer that gains has to collect the frame's
+draws and order them before it hands anything to the chip.
 
 ## Original alternatives
 

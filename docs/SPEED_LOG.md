@@ -22,9 +22,27 @@ word one to two seconds earlier.
 
 ## Native Metal
 
-C, 2026-12-25. [Native crowd hand-off](research/metal-1.8.9.md#native-crowd-hand-off) is built and compiles
-against the reviewed crowd layout. The game trial is pending because another authorized Mac turn currently owns
-the screen. No crowd speed claim is made yet.
+### One Metal pass
+
+C, 2026-12-25, 2400×1560, 40 players and 30 named stands, motion blur, map and outlines on. In the game with nightly and Apple's OpenGL: 244 to 250 FPS, 1% low 118 to 124, the game's thread 2.1 to 2.4 ms, the chip 92 to 97 % busy.
+
+| Nightly's frame of 3,496 calls, replayed without a window, ms | Per frame | Calls | Chip | Decision |
+|---|---|---|---|---|
+| Apple's OpenGL | 2.65 to 2.89 | 0.35 to 0.50 | 2.56 to 2.61 | the mark |
+| Metal driver | 4.05 | 4.03 | 3.46 | no |
+| Metal driver, native ground | 3.05 | 1.59 | 3.48 | no. No hybrid in this driver can win |
+
+One start of the hybrid with crowd and ground in Metal: 80 FPS, thread 3.5 to 4.0 ms, still bound to the display, wrong picture. Left out one at a time from Apple's replay, of about 3.2 ms: motion blur's three passes 1.05, ground 0.76,
+last copy 0.34, HUD 0.25, all living things with names 0.11, sky 0.10.
+
+| [Native scene](research/metal-1.8.9.md#one-pass-and-what-it-needs), older recording with 19,443 calls | Chip, ms | Pixels that differ |
+|---|---|---|
+| As the game draws it, 8 passes | 3.25 | |
+| A shader for each kind of draw | 2.70 | 0 |
+| and solid quads without a discard | 2.56 | 0 |
+| and the sky last, one pass from sky to HUD, no copies | 1.69 | 0 |
+
+No game has run with this yet. Window and display took about 1 ms on top of Apple's replay.
 
 C, 2026-12-25. [Native terrain in the driver](research/metal-1.8.9.md#native-terrain-inside-the-driver).
 Same game setup as [the driver](#legacy-metal-driver), including the fixed uniform cache. Two turns, Apple then
