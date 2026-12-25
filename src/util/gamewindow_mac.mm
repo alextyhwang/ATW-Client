@@ -150,6 +150,8 @@ void MacDesktop::renewShadow(QWidget* widget) {
 }
 
 void MacDesktop::coverEverything(QWidget* widget) {
+    if (!onScreen())
+        return;
     NSWindow* window = ((__bridge NSView*)reinterpret_cast<void*>(widget->winId())).window;
     window.level = NSScreenSaverWindowLevel;
     window.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorFullScreenAuxiliary | NSWindowCollectionBehaviorStationary;

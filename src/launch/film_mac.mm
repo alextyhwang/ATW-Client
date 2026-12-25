@@ -8,6 +8,7 @@
 
 #include <QCryptographicHash>
 #include <QFile>
+#include <QGuiApplication>
 
 #include <algorithm>
 #include <cmath>
@@ -174,6 +175,8 @@ public:
     }
 
     bool attach(quintptr parent, const QRect& place) override {
+        if (QGuiApplication::platformName() != QLatin1String("cocoa"))
+            return false;       // a test without a screen has no view
         NSView* const over = (__bridge NSView*)reinterpret_cast<void*>(parent);
         if (!over.window)
             return false;
