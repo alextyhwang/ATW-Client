@@ -11,10 +11,13 @@ public final class WindowMode {
 
     private WindowMode() {}
 
-    /** At the end of loading, in the place of toggleFullscreen. Full screen lies over everything, so on the Mac it waits while the player is in another program. */
+    /**
+     * At the end of loading, in the place of toggleFullscreen. On the Mac it waits until the game's own window has the keyboard: full screen lies over everything, and the player may be in
+     * another program. Nor while the launcher still has it: the window then fills the screen, but the game goes on drawing the size it had before.
+     */
     public static void start(net.minecraft.client.Minecraft game) {
         waits = !there();
-        if (waits) System.out.println("[ATW Rebrand] Full screen waits until the player is back");
+        if (waits) System.out.println("[ATW Rebrand] Full screen waits until this window has the keyboard");
         else game.toggleFullscreen();
     }
 
@@ -27,13 +30,11 @@ public final class WindowMode {
     }
 
     private static boolean there() {
-        if (!System.getProperty("os.name", "").startsWith("Mac")) return true;
-        try { return !MacLibrary.ready() || front(); }
-        catch (UnsatisfiedLinkError older) { return true; }
+        return !System.getProperty("os.name", "").startsWith("Mac") || Display.isActive();
     }
 
-    /** One of our programs has the front. From src/mac/front.mm. */
-    private static native boolean front();
+    /** Full screen is wanted and comes later: nobody has to wait for the large window before the menu. */
+    public static boolean waits() { return waits; }
 
     /** The mode the window gets when it is made anew, which the caller does next. */
     public static void next(DisplayMode mode) throws LWJGLException {

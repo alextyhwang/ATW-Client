@@ -164,6 +164,8 @@ constexpr int kAnswer = 1000;
 #ifdef Q_OS_MACOS
 // How long the game may take to get its icon in the Dock. It looks every 50 ms.
 constexpr int kIcon = 160;
+// How long it may take to fill the screen once it has the keyboard.
+constexpr int kFills = 2500;
 #endif
 // A film that arrives by itself needs at most four seconds. The squares over a film that could not go on.
 constexpr double kFilmStuck = 5.5, kSquaresAlone = 900;
@@ -725,18 +727,19 @@ void LaunchShow::open() {
     timer->start(4);
 }
 
+bool LaunchShow::fills() const { return game.size() == (QSizeF(QGuiApplication::primaryScreen()->size()) * dpr).toSize(); }
+
 void LaunchShow::appear() {
 #ifdef Q_OS_MACOS
     // Before it is shown: macOS lets a window grow into its place otherwise. And after, because Qt may set a level of its own.
-    const bool fills = game.size() == (QSizeF(QGuiApplication::primaryScreen()->size()) * dpr).toSize();
-    MacDesktop::ordinary(this, fills);
+    MacDesktop::ordinary(this, fills());
     // As the game's window has them, or all colors change where the menu takes over: since 26.2 Minecraft asks for sRGB, before that it takes the screen's.
     if (QVersionNumber::fromString(gameVersion) >= QVersionNumber(26, 2))
         MacDesktop::standardColors(this);
 #endif
     layered ? showFullScreen() : show();
 #ifdef Q_OS_MACOS
-    MacDesktop::ordinary(this, fills);
+    MacDesktop::ordinary(this, fills());
     desk->own = MacDesktop::number(this);
 #endif
 }
@@ -1404,7 +1407,8 @@ void LaunchShow::keepOrder() {
     if (!gameWindow)
         return;
     if (handing.isValid()) {
-        const bool ours = GameWindow::activePid() == QCoreApplication::applicationPid();
+        const qint64 front = GameWindow::activePid();
+        const bool ours = front == QCoreApplication::applicationPid();
         if (ours && !given) {
             if (handing.elapsed() < kIcon)
                 return;
@@ -1414,6 +1418,9 @@ void LaunchShow::keepOrder() {
             return;
         }
         if (ours && handing.elapsed() < 600)
+            return;
+        // Now it goes to full screen, with a new window that comes up over everything ordinary.
+        if (front == gamePid && fills() && desk->signs().area.size() != game.size() && handing.elapsed() < kFills)
             return;
         handing.invalidate();
         MacDesktop::hold(this, false);

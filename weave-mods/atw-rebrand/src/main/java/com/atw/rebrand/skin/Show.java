@@ -58,7 +58,7 @@ public final class Show {
         long now = System.nanoTime();
         if (frames++ == 0) { since = now; return false; }
         if (drawn == 0) {
-            boolean small = Minecraft.getMinecraft().gameSettings.fullScreen && com.atw.rebrand.render.Retina.points(Display.getWidth()) < Display.getDesktopDisplayMode().getWidth();
+            boolean small = Minecraft.getMinecraft().gameSettings.fullScreen && !com.atw.rebrand.render.WindowMode.waits() && com.atw.rebrand.render.Retina.points(Display.getWidth()) < Display.getDesktopDisplayMode().getWidth();
             if (frames < 3 || small && now - since < SETTLE) return false;
             drawn = now;
             decide();
