@@ -141,7 +141,7 @@ id<MTLLibrary> fixedLibrary;
 
 void ready() {
     static bool once=false; if (once) return; once=true; @autoreleasepool {
-    frame.start(); frame.other=other; frame.wipe=wipe; frame.joins=getenv("ATW_GL_JOIN")!=nullptr;
+    frame.start(); frame.other=other; frame.wipe=wipe; { const char* j=getenv("ATW_GL_JOIN"); frame.joins=!j||*j!='0'; }
     NSError* e=nil; auto o=[MTLCompileOptions new]; o.mathMode=MTLMathModeSafe;
     fixedLibrary=[frame.dev newLibraryWithSource:@(FIXED) options:o error:&e]; if (!fixedLibrary) fail("fixed shader",e);
     for (auto& k:stacks) k.push_back(matrix_identity_float4x4);

@@ -1,6 +1,8 @@
 #include "frame.h"
 #include "window.h"
 #include <set>
+#include <algorithm>
+#include <time.h>
 #include <mutex>
 #include <dlfcn.h>
 
@@ -180,6 +182,15 @@ void Frame::direct() {
     w.to.color[0]=w.to.depth=nil; w.from=w.until; moved=m; movedTo=window;
 }
 
+/** ATW_GL_COMPARE=1 draws in one pass or not, at random every 16 frames, and says what the chip and the whole frame took. */
+static struct { bool on=getenv("ATW_GL_COMPARE")!=nullptr; int mode=1; uint64_t last=0; std::vector<float> chip[2],wall[2]; } trial;
+static float middle(std::vector<float>& v) { if (v.empty()) return 0; std::sort(v.begin(),v.end()); return v[v.size()/2]; }
+static void compare(uint64_t frames) {
+    auto t=clock_gettime_nsec_np(CLOCK_UPTIME_RAW); if (trial.last && frames%16>=3) trial.wall[trial.mode].push_back((t-trial.last)/1e6f); trial.last=t;
+    if (frames%16==15) { trial.mode=arc4random()&1; frame.joins=trial.mode; }
+    if (frames%4096==0) { std::lock_guard<std::mutex> l(door); fprintf(stderr,"[ATW Metal] watch: one pass off/on: chip %.3f/%.3f ms, frame %.3f/%.3f ms, %zu and %zu frames\n",middle(trial.chip[0]),middle(trial.chip[1]),middle(trial.wall[0]),middle(trial.wall[1]),trial.chip[0].size(),trial.chip[1].size()); for (int i=0;i<2;++i) { trial.chip[i].clear(); trial.wall[i].clear(); } }
+}
+
 id<MTLCommandBuffer> Frame::send(bool end,bool wait) { @autoreleasepool {
     if (open) { passes.back().until=draws.size(); open=false; }
     lighten(); if (end) { join(); direct(); }
@@ -223,7 +234,9 @@ id<MTLCommandBuffer> Frame::send(bool end,bool wait) { @autoreleasepool {
     if (blit) [blit endEncoding];
     if (shown) [work addCompletedHandler:^(id<MTLCommandBuffer>) { finished(shown); }];
     if (moved && into) movedTo=into;
+    if (end && trial.on && frames%16>=3) { int mode=trial.mode; [work addCompletedHandler:^(id<MTLCommandBuffer> b) { float ms=(b.GPUEndTime-b.GPUStartTime)*1e3; std::lock_guard<std::mutex> l(door); trial.chip[mode].push_back(ms); }]; }
     [work commit];
+    if (end && trial.on) compare(frames);
     if (shown) waitShown(shown);
     steps.clear(); passes.clear(); draws.clear(); moves.clear(); early.clear(); ranges.clear();
     auto count=[&](id<MTLCommandBuffer> b) { if (b.status==MTLCommandBufferStatusError) doubt(std::string("the chip gave up: ")+(b.error.localizedDescription.UTF8String?:"")); chipTime+=uint64_t((b.GPUEndTime-b.GPUStartTime)*1e9); };
