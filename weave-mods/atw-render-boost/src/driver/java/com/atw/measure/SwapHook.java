@@ -14,7 +14,16 @@ public final class SwapHook extends Hook {
             String name = method.name.equals("swapBuffers") && method.desc.equals("()V") ? "swap" : method.name.equals("update") && method.desc.equals("(Ljava/nio/ByteBuffer;)V") ? "update" : null;
             if (name == null) continue;
             for (AbstractInsnNode insn : method.instructions.toArray()) if (insn.getOpcode() == Opcodes.RETURN) method.instructions.insertBefore(insn, call(name + "Done"));
-            method.instructions.insert(call(name));
+            if (name.equals("swap")) {
+                LabelNode show = new LabelNode();
+                InsnList first = new InsnList();
+                first.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "com/atw/measure/Frames", name, "()Z", false));
+                first.add(new JumpInsnNode(Opcodes.IFEQ, show));
+                first.add(new InsnNode(Opcodes.RETURN));
+                first.add(show);
+                method.instructions.insert(first);
+                cfg.computeFrames();
+            } else method.instructions.insert(call(name));
         }
     }
 
