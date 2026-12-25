@@ -30,7 +30,7 @@ class CrowdMetalTest {
 
     @Test
     void everyFunctionThatIsAskedForIsThere() {
-        for (String name : new String[]{"shapeVertex", "gapVertex", "bodyVertex", "shineVertex", "thingVertex", "thingShineVertex", "faintVertex", "nameVertex"}) assertTrue(CrowdMetal.TEXT.contains("vertex ") && CrowdMetal.TEXT.contains(" " + name + "("), name);
+        for (String name : new String[]{"shapeVertex", "gapVertex", "bodyVertex", "shineVertex", "thingVertex", "thingShineVertex", "faintVertex", "nameVertex", "peopleShapeVertex", "peopleGapVertex", "peopleBodyVertex", "peopleShineVertex", "peopleClosedVertex"}) assertTrue(CrowdMetal.TEXT.contains("vertex ") && CrowdMetal.TEXT.contains(" " + name + "("), name);
         for (String name : new String[]{"shapePixel", "bodyPixel", "thingPixel", "namePixel"}) assertTrue(CrowdMetal.TEXT.contains("fragment float4 " + name + "("), name);
     }
 }

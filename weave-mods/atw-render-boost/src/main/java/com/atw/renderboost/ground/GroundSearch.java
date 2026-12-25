@@ -4,12 +4,14 @@ import com.atw.renderboost.load.Loading;
 import java.util.Arrays;
 import java.util.List;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.ActiveRenderInfo;
 import net.minecraft.client.renderer.ViewFrustum;
 import net.minecraft.client.renderer.chunk.CompiledChunk;
 import net.minecraft.client.renderer.chunk.RenderChunk;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.BlockPos;
 import net.minecraft.util.EnumFacing;
+import net.minecraft.util.Vec3;
 import net.minecraft.world.chunk.Chunk;
 
 /**
@@ -24,6 +26,8 @@ import net.minecraft.world.chunk.Chunk;
  *
  * OptiFine keeps 36 answers for a piece but shifts by 32 at most, so four of them say yes when others do, and it draws ground nobody can see. Entities stay
  * with that wider result, since outlines show players behind walls. Ground takes the true one. Both come from the same walk.
+ *
+ * Of that only what a straight look can reach is drawn, see {@link StraightLooks}.
  *
  * While ground arrives, nearly every frame has a new piece that opens the way to others. A walk for each would make these frames longer, and the ground
  * later. So such walks wait a little, all others are made at once.
@@ -54,6 +58,17 @@ public final class GroundSearch {
     private static int reach;
     private static CompiledChunk[] known = {};
     private static long[] openings = {}, sure = {};
+    /** Whether only what a straight look can reach is drawn. */
+    public static volatile boolean narrow = !"false".equals(System.getProperty("atw.ground.narrow"));
+    /** For tests: what is left out because no straight look reaches it, in the last picture. */
+    public static java.util.List<RenderChunk> left;
+    /** Set by any thread after a finished piece got a way through it that it did not have. For the straight looks a piece that is not built counts as open, so nothing else can make an answer too small. */
+    private static volatile boolean opened;
+    /** Changes with that. And when the helper was last asked, after which walk. */
+    private static int openingsNow;
+    private static long askedAt, askedWalk;
+    /** While ways open all the time the helper is not asked more often than this; and than that while they only close and the old answer is just larger than it has to be. */
+    private static final long PAUSE = 50_000_000L, LARGER = 250_000_000L;
     // The walk: for each place the faces it was entered through, and the walk that did so.
     private static byte[] entered = {}, surely = {};
     private static int[] stamp = {}, queue = {};
@@ -62,6 +77,9 @@ public final class GroundSearch {
     private static RenderChunk[] found = {};
     private static int[] foundX = {}, foundY = {}, foundZ = {}, foundCell = {};
     private static boolean[] seeable = {};
+    /** The ways through each piece of the last walk, by its place there, and the highest level that holds anything. */
+    private static long[] ways = {};
+    private static int top;
     private static int many;
     // Those of them that hold ground, chests or signs, or wait to be built. Most of what is found is air.
     private static int[] held = {};
@@ -93,7 +111,10 @@ public final class GroundSearch {
             return;
         }
         touched = true;
-        if (was == null || now == null || pack(was) != pack(now)) changed = true;
+        long before = was == null ? 0 : pack(was), after = now == null ? 0 : pack(now);
+        // First this one, which is only looked at together with the other.
+        if ((after & ~before) != 0) opened = true;
+        if (was == null || now == null || before != after) changed = true;
     }
 
     /** Whether to search in this frame although nothing moved: a walk was put off. */
@@ -110,6 +131,7 @@ public final class GroundSearch {
         many = holds = columnsFound = 0;
         grid = null;
         changed = true;
+        StraightLooks.forget();
     }
 
     public static void moved() { changed = true; }
@@ -144,8 +166,9 @@ public final class GroundSearch {
                 eyeZ = viewer.lastTickPosZ + (viewer.posZ - viewer.lastTickPosZ) * part;
         BlockPos eye = new BlockPos(eyeX, eyeY, eyeZ);
         int x = eye.getX() >> 4, y = eye.getY() >> 4, z = eye.getZ() >> 4;
-        // Above or below the world OptiFine starts from a whole layer.
-        if (pieces == null || y < 0 || y >= HIGH || y << 4 > highest) return false;
+        // Above or below the world OptiFine starts from a whole layer. In singleplayer it also names the highest piece with blocks; above it all is air.
+        if (pieces == null || y < 0 || y >= HIGH) return false;
+        highest = Math.max(highest, y << 4);
         RenderChunk start = at(pieces, x, y, z);
         if (start == null) return false;
         boolean walked = false;
@@ -154,6 +177,10 @@ public final class GroundSearch {
         if (changed || soon || grid != pieces.renderChunks || x != centerX || y != centerY || z != centerZ || distance != world.atw$distance()) {
             // Before reading: what changes from here on asks for the next walk.
             changed = grown = false;
+            if (opened || grid != pieces.renderChunks) {
+                opened = false;
+                openingsNow++;
+            }
             grid = pieces.renderChunks;
             distance = world.atw$distance();
             centerX = x;
@@ -183,18 +210,25 @@ public final class GroundSearch {
             touched = false;
             sort();
         }
+        StraightLooks.Answer straight = straight(viewer, eyeX, eyeY, eyeZ);
+        if (left != null) left.clear();
         int full = 0, open = 0;
         for (int n = 0; n < holds; n++) {
             int i = held[n];
             if (!inPicture(i, highest, fog, eye, farthest)) continue;
             RenderChunk piece = found[i];
             CompiledChunk compiled = piece.compiledChunk;
+            boolean shows = seeable[i] && (straight == null || straight.sees(foundX[i] >> 4, foundY[i] >> 4, foundZ[i] >> 4));
             // Not built before it can be seen: with the wider answer the builders made ground for nobody, and the rest came later for it.
-            if (compiled == CompiledChunk.DUMMY && !seeable[i]) continue;
+            if (compiled == CompiledChunk.DUMMY && !shows) { if (check) infos.add(((GroundPlace) piece).atw$info()); continue; }
             if (compiled == CompiledChunk.DUMMY) open++; else if (!compiled.isEmpty()) full++;
             Object info = ((GroundPlace) piece).atw$info();
-            if (piece.isNeedsUpdate() || !compiled.isEmpty() && seeable[i]) infos.add(info);
-            else if (!compiled.isEmpty()) { hidden++; if (check) infos.add(info); }
+            if (piece.isNeedsUpdate() || !compiled.isEmpty() && shows) infos.add(info);
+            else if (!compiled.isEmpty()) {
+                hidden++;
+                if (check) infos.add(info);
+                if (left != null && seeable[i]) left.add(piece);
+            }
             if (!compiled.getTileEntities().isEmpty()) tiles.add(info);
         }
         if (!check) Loading.met(full, open);
@@ -217,6 +251,35 @@ public final class GroundSearch {
         return false;
     }
 
+    /** The helper's newest answer, or null if none holds. Asks for the next one in time. */
+    private static StraightLooks.Answer straight(Entity viewer, double x, double y, double z) {
+        // Behind the player, or wherever else another mod puts the camera, looks do not begin at the eyes.
+        Vec3 from = ActiveRenderInfo.getPosition();
+        boolean eyes = narrow && Math.abs(from.xCoord) < 0.4 && Math.abs(from.yCoord - viewer.getEyeHeight()) < 0.4 && Math.abs(from.zCoord) < 0.4;
+        StraightLooks.Answer now = eyes ? StraightLooks.now(x, y, z, openingsNow) : null;
+        boolean near = now != null && now.far(x, y, z) < StraightLooks.NEXT;
+        if (!eyes || near && askedWalk == walks) return now;
+        // With a still camera nobody would come back for the answer.
+        if (now == null || near) late = true;
+        long time = System.nanoTime();
+        if (StraightLooks.busy() || (now == null || near) && time - askedAt < (near ? LARGER : PAUSE)) return now;
+        StraightLooks.Question one = StraightLooks.question(reach);
+        if (one == null) return now;
+        askedAt = time;
+        askedWalk = walks;
+        one.x = x;
+        one.y = y;
+        one.z = z;
+        one.centerX = centerX;
+        one.centerY = centerY;
+        one.centerZ = centerZ;
+        one.world = openingsNow;
+        one.top = top;
+        System.arraycopy(ways, 0, one.ways, 0, ways.length);
+        StraightLooks.ask(one);
+        return now;
+    }
+
     private static boolean inPicture(int i, int highest, boolean fog, BlockPos eye, int farthest) {
         byte cell = cells[foundCell[i]];
         if (cell == OUT || foundY[i] > highest) return false;
@@ -227,11 +290,14 @@ public final class GroundSearch {
     }
 
     private static void sort() {
-        holds = 0;
+        holds = top = 0;
         for (int i = 0; i < many; i++) {
             RenderChunk piece = found[i];
             CompiledChunk compiled = piece.compiledChunk;
-            if (piece.isNeedsUpdate() || compiled == CompiledChunk.DUMMY || !compiled.isEmpty() || !compiled.getTileEntities().isEmpty()) held[holds++] = i;
+            if (piece.isNeedsUpdate() || compiled == CompiledChunk.DUMMY || !compiled.isEmpty() || !compiled.getTileEntities().isEmpty()) {
+                held[holds++] = i;
+                top = Math.max(top, foundY[i] >> 4);
+            }
         }
     }
 
@@ -259,6 +325,7 @@ public final class GroundSearch {
             entered = new byte[size];
             surely = new byte[size];
             seeable = new boolean[size];
+            ways = new long[size];
             queue = new int[size];
             found = new RenderChunk[size];
             foundX = new int[size];
@@ -286,6 +353,8 @@ public final class GroundSearch {
         columnsFound = 0;
         Arrays.fill(columnAt, -1);
         Arrays.fill(columns, null);
+        // What the walk does not come to is not known, and counts as open.
+        Arrays.fill(ways, StraightLooks.ANY);
         int first = place(0, centerY, 0);
         stamp[first] = turn;
         entered[first] = surely[first] = 0;
@@ -317,6 +386,7 @@ public final class GroundSearch {
             if (node != first) {
                 CompiledChunk compiled = Loading.reached(piece);
                 if (known[index] != compiled) { known[index] = compiled; openings[index] = pack(compiled); sure[index] = both(openings[index]); }
+                ways[node] = compiled == CompiledChunk.DUMMY ? StraightLooks.ANY : sure[index];
                 out &= through(openings[index], entered[node]);
                 plain &= through(sure[index], surely[node]);
             }
@@ -334,7 +404,7 @@ public final class GroundSearch {
         reached = many;
     }
 
-    private static int through(long open, int faces) {
+    static int through(long open, int faces) {
         int out = 0;
         for (; faces != 0; faces &= faces - 1) out |= (int) (open >> Integer.numberOfTrailingZeros(faces) * 6) & 63;
         return out;

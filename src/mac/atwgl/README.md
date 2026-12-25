@@ -24,7 +24,8 @@ Why it is faster: the Mac waits for its graphics chip. Apple's OpenGL gives it t
 - A texture without alpha reads 1 there, whatever a copy from the framebuffer left in it. Lines are at most 16 pixels wide, as with Apple's OpenGL.
 - Textures and buffers change through copies in the order of the draws, never directly: frames on their way still read the old bytes.
 - **World, motion blur and HUD are one pass** (`Frame::join`). The blur reads the world only at its own pixel, so the world need never leave the chip's tiles. `glsl::link` proves that from the text of the shader, `screenWide` from its
-  corners. A picture that stayed in the tiles and is asked for after all goes through `gone`, which ends the joining and is a doubt.
+  corners. A picture that stayed in the tiles and is asked for after all goes through `gone` and gets what the blur wrote beside it. Whatever remembers a picture by its address has to hear of its end (`ends`): the next picture may get
+  the same address, and the game deletes the blur's pictures whenever a world is left.
 - A pass that begins because of a copy in the middle, as for the outlines' depth, costs a store and a load of everything. Without outlines a frame takes 1.10 instead of 1.59 ms.
 - The game's own picture goes straight to the window. Who reads it between two frames, as a screenshot does, goes through `back`.
 - **A texture gets its place on the chip when somebody first draws or reads it** (`real`), depth when a draw first uses it. Until then the pixels wait packed. So ask `w`, not `t`, whether a texture exists: the game ends itself when
@@ -43,8 +44,8 @@ Why it is faster: the Mac waits for its graphics chip. Apple's OpenGL gives it t
 
 ## The way back
 
-`Gl.trust` decides at each start. Apple's OpenGL draws when `apple` is newer than the library, when the last game did not reach 600 frames, or when two games in a row did not end by themselves. The reason stands in the
-game's log, `This start takes Apple's OpenGL`. A newer library gets a new chance.
+`Gl.trust` decides at each start. Apple's OpenGL draws when there is a file `apple`, when the last game did not reach 600 frames, or when two games in a row did not end by themselves. The reason stands in the
+game's log, `This start takes Apple's OpenGL`. Another library gets a new chance: `library` holds the size and checksum of the last one. Not the date, as an update gives its files the date they were made.
 
 No frame for 8 seconds: a watch (`watchOver`) has Java write down where every thread stands, in the launcher's `main.log`. When the game waits for something of ours all that time, that is written into `apple` too.
 

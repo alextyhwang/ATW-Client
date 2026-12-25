@@ -18,3 +18,4 @@ OpenGL: a list of draws and the records they read.
 
 The bytes of the list are a contract with `gl.mm`: [HandedTest](src/test/java/com/atw/fast/HandedTest.java) holds them. The library takes a list it cannot read for a fault, and the next start draws with Apple's OpenGL.
 The crowd's functions are in [CrowdMetal](src/main/java/com/atw/fast/crowd/CrowdMetal.java). Whoever changes a shader of `BoxShader`, `ThingShader` or `LabelShader` changes them there too.
+How somebody stands is worked out in three places that have to say the same: [Pose](src/main/java/com/atw/fast/crowd/Pose.java), `person` in `CrowdMetal` and `read` in `BoxShader`.

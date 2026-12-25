@@ -48,12 +48,21 @@ class GroundSidesTest {
             side[i] = random.nextInt(7);
             place[i] = new float[]{random.nextInt(16) + 32, random.nextInt(16) + 64, random.nextInt(16) + 240};
             quad(in, i, side[i], place[i][0], place[i][1], place[i][2]);
+            // Every third one has a picture with holes, the third of four beside each other.
+            float u = i % 3 == 0 ? 0.5F : 0.25F;
+            for (int corner = 0; corner < 4; corner++) {
+                in[i * GroundSides.QUAD + corner * GroundSides.CORNER + 4] = Float.floatToRawIntBits(u + (corner & 1) * 0.25F);
+                in[i * GroundSides.QUAD + corner * GroundSides.CORNER + 5] = Float.floatToRawIntBits((corner >> 1) * 0.25F);
+            }
+            if (i % 3 == 0) side[i] += GroundSides.WAYS;
         }
+        Holes holes = new Holes(64, 64);
+        holes.note(16, 0, 16, 16);
         GroundSides sides = new GroundSides();
-        sides.sort(in, out, where, quads);
-        assertEquals(quads * 4, sides.from[7]);
+        sides.sort(in, out, where, quads, holes, false);
+        assertEquals(quads * 4, sides.from[GroundSides.ALL]);
         boolean[] there = new boolean[quads];
-        for (int s = 0; s < 7; s++) for (int corner = sides.from[s], last = -1; corner < sides.from[s + 1]; corner += 4) {
+        for (int s = 0; s < GroundSides.ALL; s++) for (int corner = sides.from[s], last = -1; corner < sides.from[s + 1]; corner += 4) {
             int number = out[corner * GroundSides.CORNER + 3];
             assertEquals(s, side[number]);
             assertTrue(number > last, "order within a side");
@@ -64,9 +73,9 @@ class GroundSidesTest {
         int left = 0;
         for (int look = 0; look < 3000; look++) {
             float x = random.nextFloat() * 60 + 10, y = random.nextFloat() * 60 + 40, z = random.nextFloat() * 60 + 215;
-            int seen = sides.seen(x, y, z);
-            left += 7 - Integer.bitCount(seen);
-            for (int i = 0; i < quads; i++) if (looksAt(side[i], place[i], x, y, z)) assertTrue((seen >> side[i] & 1) != 0);
+            int seen = sides.seen(x, y, z, 0) | sides.seen(x, y, z, GroundSides.WAYS) << GroundSides.WAYS;
+            left += GroundSides.ALL - Integer.bitCount(seen);
+            for (int i = 0; i < quads; i++) if (looksAt(side[i] % GroundSides.WAYS, place[i], x, y, z)) assertTrue((seen >> side[i] & 1) != 0);
         }
         assertTrue(left > 3000, "leaves something out");
     }
@@ -77,7 +86,7 @@ class GroundSidesTest {
         // Two corners changed places: one half looks up, one down.
         for (int i = 0; i < 3; i++) { int a = GroundSides.CORNER + i, b = 2 * GroundSides.CORNER + i, keep = in[a]; in[a] = in[b]; in[b] = keep; }
         GroundSides sides = new GroundSides();
-        sides.sort(in, out, new int[2], 2);
+        sides.sort(in, out, new int[2], 2, null, false);
         assertEquals(8, sides.from[GroundSides.OTHER + 1] - sides.from[GroundSides.OTHER]);
     }
 }
