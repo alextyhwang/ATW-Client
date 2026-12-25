@@ -187,7 +187,7 @@ int main(int argc, char* argv[]) {
             const Flight f = fly(plan, after(guess), steps, real);
             if (show)
                 QTextStream(stdout) << QStringLiteral("  %1, all steps as before but the menu after %2 instead of %3 s: speed %4 to %5, wait %6 s").arg(plan.name).arg(real).arg(guess).arg(f.slowest, 0, 'f', 2).arg(f.fastest, 0, 'f', 2).arg(f.wait, 0, 'f', 1) << Qt::endl;
-            CHECK(f.arrived && !f.tooFar && f.wait < 7 && f.fastest < 1.55);
+            CHECK(f.arrived && !f.tooFar && f.wait < 7 && f.fastest < 2.05);
         }
     // The very first start: nothing is remembered.
     for (const auto& [classic, thought, real] : std::initializer_list<std::tuple<bool, double, double>>{{true, 12, 8}, {true, 12, 10}, {true, 12, 14}, {true, 12, 25}, {false, 12, 8}, {false, 12, 10}, {false, 12, 14},
@@ -200,7 +200,8 @@ int main(int argc, char* argv[]) {
             QTextStream(stdout) << QStringLiteral("  a very first start of %1 s%7, guessed %8: from %2, speed %3 to %4, %5 new pictures, wait %6 s").arg(real).arg(f.begins).arg(f.slowest, 0, 'f', 2).arg(f.fastest, 0, 'f', 2).arg(f.fewest, 0, 'f', 0).arg(f.wait, 0, 'f', 1).arg(classic ? QString() : QStringLiteral(" of a newer version")).arg(thought) << Qt::endl;
         CHECK(f.arrived && !f.tooFar && f.fastest < 1.55 && f.wait < 4 && f.fewest > (real >= 25 ? 38 : 58));     // it glides there
     }
-    // Real starts of a busy PC with Windows: a first one of 48 s when nobody knows, and after it one of 34 s whose first moments took a tenth of the cold ones.
+    // Real starts of a busy PC with Windows: a first one of 48 s when nobody knows, and after it one of 34 s whose first moments took a tenth of the cold ones: it may glide, but never stands still. And one of 17 s after
+    // that, with its real steps: the menu is there when the camera is still in a room, and it lands all the same.
     {
         const std::vector<QPair<QByteArray, double>> cold = {{"java Starting Minecraft", .9}, {"java", 2.6}, {"java Loading mods", 6.}, {"java Setting up the game", 21.}, {"window", 29.}, {"game", 35.}, {"game 25", 35.}, {"game 50", 43.}, {"game 75", 45.}, {"game 90", 46.}},
             warm = {{"java Starting Minecraft", .06}, {"java", .37}, {"java Loading mods", .64}, {"java Setting up the game", 8.98}, {"window", 17.35}, {"game", 22.67}, {"game 25", 22.67}, {"game 50", 29.61}, {"game 75", 30.52}, {"game 90", 31.09}};
@@ -212,8 +213,16 @@ int main(int argc, char* argv[]) {
         if (show)
             for (const Flight& each : {f, then})
                 QTextStream(stdout) << QStringLiteral("  a busy PC: from %1, speed %2 to %3, wait %4 s").arg(each.begins).arg(each.slowest, 0, 'f', 2).arg(each.fastest, 0, 'f', 2).arg(each.wait, 0, 'f', 1) << Qt::endl;
+        StartGuess second({}, "v1", 12, true);
+        for (const auto& step : warm)
+            second.reached(step.first, step.second);
+        const Flight quick = fly(lobby, StartGuess(second.save(33.6), "v1", 12, true), {{"java", .27}, {"java Loading mods", .59}, {"java Setting up the game", 5.89}, {"window", 8.36}, {"game", 11.07}, {"game 25", 11.07},
+            {"game 50", 14.69}, {"game 75", 15.34}, {"game 90", 15.86}}, 17.1);
+        if (show)
+            QTextStream(stdout) << QStringLiteral("  twice as quick as the last one: speed %1 to %2, wait %3 s").arg(quick.slowest, 0, 'f', 2).arg(quick.fastest, 0, 'f', 2).arg(quick.wait, 0, 'f', 1) << Qt::endl;
+        CHECK(quick.arrived && !quick.tooFar && quick.fastest < 2.05 && quick.wait < 8);
         CHECK(f.arrived && f.slowest > .03 && f.fastest < 1.55 && f.wait < 5);
-        CHECK(then.arrived && then.slowest > .55 && then.fastest < 1.55 && then.wait < 3);
+        CHECK(then.arrived && then.slowest > .1 && then.fastest < 1.55 && then.wait < 3);
     }
     FilmPlan plan = lobby;
     plan.begin(8.1, true);      // the way to the spawn begins in a room

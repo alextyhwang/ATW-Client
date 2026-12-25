@@ -74,13 +74,13 @@ Linux keeps the squares: its package has no decoder for H.265, and what a system
   picture. Nothing fades from one view to another. Only a menu that comes more than twice as late as thought gets a glide at .25, slower still in its last
   seconds: it never stands still, however long the game takes.
 - **`StartGuess` says when the menu comes.** It keeps the times of the last five starts (`start-VERSION` in `data/tmp/launch-show`) and of the steps on the way: Java, the window, what the game loads. Each step of this start
-  that comes sooner or later corrects the guess, so a slow start is known early. A step in the first fifth counts less when it is sooner:
-  Java begins ten times as fast when its files were read lately, and the rest does not. The first start of a new build counts apart. A very first one is compared with usual steps.
+  that comes sooner or later corrects the guess, so a slow start is known early. The first start of a new build counts apart. A very first one is compared with usual steps.
 - At least 60 new pictures reach the screen every second. Rooms have 60 for a second of film and are never flown slower than that. The endings have 240 in three layers, and the reader decodes only the layers the speed
   needs (`FilmPace::detail`, `Reel::layers`).
 - `pace_test table` prints speeds, new pictures and waits for menus after 8 to 38 seconds, guessed right and 30 % off both ways. In a real start `ATW_FILM_OUT` and `ATW_FILM_ALL=1` (below) save every picture with
   its place in the film.
-- A graphics card that could not fly the rest in seven seconds, or a menu that is there far too soon, stops the film, and the menu's picture comes over it in squares.
+- A menu that is there so much too soon that it would wait more than five seconds is flown to at up to twice the film's speed. What still takes over seven seconds, or a graphics card that is too slow, stops
+  the film, and the menu's picture comes over it in squares.
 - Every picture on the screen is blended from the two of the film around it, in whole steps of the monitor's refresh. Showing the nearest one stutters. Where it goes faster than the film, it is the mean of up to
   five that it passed, as in a real camera.
 - **The last picture of the launcher and the first of the game are the same**, so the change cannot be seen: name, words and bar on the same pixels (`RoomTest`), the film's last
