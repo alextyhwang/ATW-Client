@@ -12,7 +12,7 @@ weave {
         entryPoints = listOf("com.atw.renderboost.RenderBoostMod")
         hooks = listOf("com.atw.renderboost.hook.FrameHook", "com.atw.renderboost.hook.FrameErrorHook", "com.atw.renderboost.hook.FontHook", "com.atw.renderboost.hook.HudHook", "com.atw.renderboost.hook.TerrainHook", "com.atw.renderboost.hook.NameProbeHook", "com.atw.renderboost.hook.NameParseHook", "com.atw.renderboost.hook.NameEncodingHook", "com.atw.renderboost.hook.ForwardHoverHook", "com.atw.renderboost.hook.NamePrepHook", "com.atw.renderboost.hook.ChunkBufferHook", "com.atw.renderboost.hook.ActiveChunkHook",
             "com.atw.renderboost.hook.ParticleHook", "com.atw.renderboost.hook.TextureReadHook",
-            "com.atw.renderboost.hook.ParticleLightHook", "com.atw.renderboost.hook.RegionCopyHook", "com.atw.renderboost.hook.ShaderPackHook", "com.atw.renderboost.hook.MacFrameHook")
+            "com.atw.renderboost.hook.ParticleLightHook", "com.atw.renderboost.hook.RegionCopyHook", "com.atw.renderboost.hook.ShaderPackHook", "com.atw.renderboost.hook.MacFrameHook", "com.atw.renderboost.hook.GroundHook", "com.atw.renderboost.hook.StillHook")
         mcpMappings()
     }
     version("1.8.9")
@@ -23,7 +23,10 @@ repositories {
     mavenCentral()
     maven("https://gitlab.com/api/v4/projects/80566527/packages/maven")
 }
+// Names of OptiFine's classes to compile against. They are not in the jar.
+val stubs by sourceSets.creating
 dependencies {
+    compileOnly(stubs.output)
     compileOnly("net.weavemc.api:api:1.4.1")
     compileOnly("net.weavemc.api:api-v1_8:1.4.1")
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
