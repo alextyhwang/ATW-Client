@@ -120,7 +120,7 @@ final class Surface {
 
     /** The loading bar turning into the main menu's first button. grown is 0 for the bar and 1 for the button. */
     static void between(float x, float y, float width, float height, float grown, Theme.Accent accent) {
-        Size bar = Size.SWITCH, button = Size.LARGE;
+        Size bar = Size.SWITCH, button = Size.NORMAL;
         float s = Paint.s, edge = Math.max(1, Math.round((bar.edge + (button.edge - bar.edge) * grown) * s)), bend = Paint.whole(height * BEND);
         accented = true;
         // A short brightening as the bar fills up, gone by the time it is a button.
@@ -178,8 +178,11 @@ final class Surface {
     }
 
     /** A button holding only an icon. */
-    static void iconButton(Icon icon, float x, float y, float width, float height, Object key, boolean hovered) {
-        float over = hover(key, hovered), size = Icon.BOX * Paint.s;
+    static void iconButton(Icon icon, float x, float y, float width, float height, Object key, boolean hovered) { iconButton(icon, Icon.BOX, x, y, width, height, key, hovered); }
+
+    /** box is the square the icon fits in, in design pixels. */
+    static void iconButton(Icon icon, float box, float x, float y, float width, float height, Object key, boolean hovered) {
+        float over = hover(key, hovered), size = box * Paint.s;
         boolean pressed = pressed(hovered);
         float move = raised(x, y, width, height, Size.of(height / Paint.s), null, over, pressed, true);
         Paint.begin();

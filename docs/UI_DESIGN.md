@@ -13,7 +13,7 @@ Alex decided these. They hold for the launcher and the game.
 - **The game's pages come in a few fixed sizes**, not one for every window: a GUI pixel is 2, 3, 4 or more real ones and everything is made of them. The usual screens show the same
   picture, with three mods in a row. [How](GAME_MENUS.md#sizes). The launcher's own window has one size and follows the system's scale.
 - **One wordmark**: ATW CLIENT on one line in raised pixel letters with a deep edge and a dark outline, ATW in the accent, CLIENT in white. Between letters 4/3 of a letter
-  square, between words 14/3, at every size. It is scaled as a whole, by whole GUI pixels for a square, and never pulled apart to fill a width.
+  square, between words 14/3, at every size. It is scaled as a whole, by whole GUI pixels for a square (on the main menu whole real ones), and never pulled apart to fill a width.
 - **Raised buttons**: gradient face, soft inner glow, hard lower edge, no outline. Buttons that stand together have one size and lettering; the main one differs only in color.
 - **One accent** for the main action, the selected tab and what is switched on. Everything else is gray, also Quit, Disconnect and "off". Chat, team colors, the
   scoreboard, HUD mods and colors a player chose never take it.

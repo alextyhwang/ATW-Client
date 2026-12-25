@@ -27,7 +27,7 @@ final class Sprites {
         DynamicTexture[] pair = textures(id);
         if (pair == null) pair = textures("missing");
         if (pair == null) return;
-        if (shadow) Paint.texture(pair[1].getGlTextureId(), Math.round(x), Math.round(y + Paint.cell()), Math.round(size), Math.round(size), 0, 0, 1, 1, SHADOW);
+        if (shadow) Paint.texture(pair[1].getGlTextureId(), Math.round(x), Math.round(y + Math.min(Paint.cell(), Math.max(1, Math.round(size / 24)))), Math.round(size), Math.round(size), 0, 0, 1, 1, SHADOW);
         Paint.texture(pair[0].getGlTextureId(), Math.round(x), Math.round(y), Math.round(size), Math.round(size), 0, 0, 1, 1, 0xFFFFFFFF);
     }
 

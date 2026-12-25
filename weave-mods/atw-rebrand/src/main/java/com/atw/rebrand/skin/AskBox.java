@@ -5,7 +5,7 @@ import java.util.List;
 
 /** A question with two answers, for both games: the box in the middle of a page. */
 final class AskBox {
-    private static final float WIDTH = 400, HEIGHT = 150, LEFT = 720 - WIDTH / 2, TOP = 333, PAD = 24, BUTTON = (WIDTH - 2 * PAD - 12) / 2;
+    private static final float WIDTH = 356, HEIGHT = 140, LEFT = 720 - WIDTH / 2, TOP = 333, PAD = 24, BUTTON = (WIDTH - 2 * PAD - 12) / 2;
     private static final Object SHOWN = new Object(), YES = new Object(), NO = new Object();
 
     private AskBox() {}
@@ -25,8 +25,8 @@ final class AskBox {
             for (String line : head) y = line(line, y, step, Surface.TEXT);
             y += gap;
             for (String line : more) y = line(line, y, step, Surface.QUIET);
-            Page.button(no, LEFT + PAD, top + height - 86, BUTTON, MainMenu.HIGH, Surface.Size.LARGE, Type.BUTTON, false, NO, button -> refuse.run());
-            Page.button(yes, LEFT + PAD + BUTTON + 12, top + height - 86, BUTTON, MainMenu.HIGH, Surface.Size.LARGE, Type.BUTTON, true, YES, button -> agree.run());
+            Page.button(no, LEFT + PAD, top + height - 76, BUTTON, MainMenu.HIGH, Surface.Size.NORMAL, Type.BUTTON, false, NO, button -> refuse.run());
+            Page.button(yes, LEFT + PAD + BUTTON + 12, top + height - 76, BUTTON, MainMenu.HIGH, Surface.Size.NORMAL, Type.BUTTON, true, YES, button -> agree.run());
         });
     }
 
