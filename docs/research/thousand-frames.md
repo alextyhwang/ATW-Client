@@ -25,8 +25,10 @@ Code was read in parts, so read a file whole before taking it.
 | Tick, HUD, input | 0.16 | input | scoreboard, list, chat, map | asking OpenGL for its state | 0.20 |
 
 **In the full lobby** (`5b04e84e`, the same PC) frames without a tick take 6.5 ms, with one 10.9 [us, one round of 18.8 s]. So the whole way is from 6.5 to below 0.9, and the shares above come from a lighter scene. Of the 4.4 ms more, `runTick` is 2.28:
-moving block pictures 0.73, our Overlay 0.49 (the map's look at the ground about 0.4), entities 0.31, Lunar's listeners 0.28, particles 0.08. Packets are 0.13. About 2 ms are not explained. First suspect: Overlay keeps four things per player for one tick (the reference
-draw of the mask, the team's color, the label's width and its first conversion), so all of them are made anew in the same frame. Ticks also cost the average: 20 times 4.4 ms are 9 % of each second.
+moving block pictures 0.73, our Overlay 0.49 (the map's look at the ground about 0.4), entities 0.31, Lunar's listeners 0.28, particles 0.08. Packets are 0.13. About 1.9 more lie in drawing the
+world: names 0.97, other entities 0.42, layers 0.33, outlines 0.21 [us, one round, noisy]. That fits our Overlay, which keeps the team's color, the label's width, its first conversion and the mask's reference draw for one tick per player, so all are made anew in the same frame.
+Ticks also cost the average: 20 times 4.4 ms are 9 % of each second.
+**The longest frames are something else:** single ones of 78 and 322 ms, in rounds where the collector took 12 to 13 ms in all [us]. Their cause is open.
 
 The table's last column is together about 0.8 ms, plus what is unforeseen. The same place without players and particles takes 0.84 ms today, so the empty world has to become cheaper too.
 
@@ -127,4 +129,4 @@ Steps 3, 5 and 8 need the Metal way out: Apple's OpenGL 2.1 has no compute shade
 
 **Not reachable as asked:** a 1 % low of 1,000 in a lobby, because the tick alone would have to fit beside the drawing in one millisecond; and Complementary, BSL or MakeUp with 144 in all pixels of the MacBook.
 
-**Not known:** about 2 ms of the frames with a tick, OptiFine's shadow culling, the exact shares of each pack on the M3 Pro, the lobby on the Mac.
+**Not known:** where the longest frames come from, OptiFine's shadow culling, the exact shares of each pack on the M3 Pro, the lobby on the Mac.
