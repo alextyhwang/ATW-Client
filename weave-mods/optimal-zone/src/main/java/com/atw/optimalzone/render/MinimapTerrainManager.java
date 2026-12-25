@@ -139,6 +139,7 @@ final class MinimapTerrainManager {
     }
 
     MapProjection draw(
+            MapBatch pen,
             boolean expanded,
             boolean round,
             float centerX,
@@ -164,7 +165,6 @@ final class MinimapTerrainManager {
         } else {
             // Classic and shader fallback use the same RGB, ignoring the packed height.
             GL11.glPushAttrib(GL11.GL_TEXTURE_BIT);
-            GL11.glColor4f(1, 1, 1, 240 / 255.0F);
             GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL11.GL_TEXTURE_ENV_MODE, GL13.GL_COMBINE);
             GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL13.GL_COMBINE_RGB, GL11.GL_REPLACE);
             GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL13.GL_SOURCE0_RGB, GL11.GL_TEXTURE);
@@ -172,14 +172,13 @@ final class MinimapTerrainManager {
             GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL13.GL_SOURCE0_ALPHA, GL13.GL_PRIMARY_COLOR);
         }
         try {
-            GL11.glBegin(GL11.GL_TRIANGLE_FAN);
-            if (round) corner(cache, centerX, centerY, 0, 0, localX, localZ, yawSin, yawCos, displayBlocksPerPixel);
+            if (round) corner(pen, cache, centerX, centerY, 0, 0, localX, localZ, yawSin, yawCos, displayBlocksPerPixel);
             for (int i = 0; i <= (round ? MinimapCircle.SEGMENTS : 3); i++) {
                 float offsetX = round ? MinimapCircle.x(i) * mapRadius : i == 0 || i == 3 ? -mapRadius : mapRadius;
                 float offsetY = round ? MinimapCircle.y(i) * mapRadius : i < 2 ? mapRadius : -mapRadius;
-                corner(cache, centerX, centerY, offsetX, offsetY, localX, localZ, yawSin, yawCos, displayBlocksPerPixel);
+                corner(pen, cache, centerX, centerY, offsetX, offsetY, localX, localZ, yawSin, yawCos, displayBlocksPerPixel);
             }
-            GL11.glEnd();
+            pen.draw(GL11.GL_TRIANGLE_FAN);
         } finally {
             if (projection == MapProjection.FLAT) GL11.glPopAttrib();
             else shader.end();
@@ -188,9 +187,9 @@ final class MinimapTerrainManager {
         return projection;
     }
 
-    private void corner(TerrainCache cache, float centerX, float centerY, float x, float y, double localX, double localZ, double sin, double cos, double blocks) {
-        GL11.glTexCoord2f(cache.textureX(projection, x, y, localX, sin, cos, blocks) / TerrainCache.SIZE, cache.textureY(projection, x, y, localZ, sin, cos, blocks) / TerrainCache.SIZE);
-        GL11.glVertex2f(centerX + x, centerY + y);
+    private void corner(MapBatch pen, TerrainCache cache, float centerX, float centerY, float x, float y, double localX, double localZ, double sin, double cos, double blocks) {
+        // Only the flat map takes the color's alpha.
+        pen.corner(centerX + x, centerY + y, cache.textureX(projection, x, y, localX, sin, cos, blocks) / TerrainCache.SIZE, cache.textureY(projection, x, y, localZ, sin, cos, blocks) / TerrainCache.SIZE, 0xF0FFFFFF);
     }
 
     void recordHudRender(long renderNanos) {
