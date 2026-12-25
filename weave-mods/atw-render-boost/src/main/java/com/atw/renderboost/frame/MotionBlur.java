@@ -61,6 +61,8 @@ public final class MotionBlur {
         give(last, newLast);
         give(main, newMain);
         // As the game's own two copies leave it.
+        // The texture unit above all: the game takes its matrix back right after this, and each unit has a stack of its own.
+        GlStateManager.setActiveTexture(OpenGlHelper.defaultTexUnit);
         GlStateManager.blendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
         OpenGlHelper.glBindFramebuffer(TARGET, main.framebufferObject);
         frames++;

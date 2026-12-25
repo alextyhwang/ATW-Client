@@ -170,6 +170,7 @@ public final class Frames {
     /** Says whether the frame is not to be shown. */
     public static boolean swap() {
         if (window != null) { Runnable look = window; window = null; look.run(); }
+        StateCheck.swap();
         Flip.swap();
         Sampler.swap();
         if (limit == Limit.FINISH) GL11.glFinish();

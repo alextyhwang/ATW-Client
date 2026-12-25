@@ -146,6 +146,8 @@ public final class Measure implements Runnable {
             case "library": System.load(rest); break;
             case "bench": Frames.begin(w[1], Double.parseDouble(w[2]), w.length > 3); break;
             case "picture": picture = rest; still = 0; break;
+            // Does OpenGL have the state the game believes it has? "check on", some seconds, "check off" tells.
+            case "check": if (w[1].equals("on")) StateCheck.begin(); else if (w[1].equals("spoil")) StateCheck.spoil = true; else StateCheck.end(); break;
             // flip NAME SECONDS CLASS FIELD: a switch thrown at random, and what the chip needs with and without it.
             case "flip": Flip.begin(w[1], Double.parseDouble(w[2]), w[3], w[4]); break;
             case "blur": Frames.window = () -> { try { blur(game); } catch (Exception wrong) { say("ERROR blur " + wrong); } }; break;
