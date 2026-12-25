@@ -49,7 +49,7 @@ public final class Bodies {
     public static int walls = FLAT;
     /** Leaves out everything but the shape of those who are wholly hidden. Only a test turns it off. */
     public static boolean skip = true;
-    private static final long LOOKED = 50_000_000L;
+    private static final long LOOKED = 100_000_000L, SURE = 400_000_000L;
     private static final double MARGIN = 0.6;
     private static final long FRESH = 1_000_000_000L, GONE = 3_000_000_000L;
     private static final float PIXEL = 0.0625F, LIFT = 1.5078125F, GROWN = 1.07F, FILL = 0.44F, EDGE = 0.72F, UNSEEN_FILL = 0.52F, UNSEEN_EDGE = 0.88F, SHAPE = 0.6F;
@@ -72,6 +72,7 @@ public final class Bodies {
         long read, seen;
         boolean refused, away, real, unseen, sneaks, uses, hidden;
         long looked;
+        double seenX, seenY, seenZ, eyeX, eyeY, eyeZ;
         float scale, yaw;
         byte flags;
         int left, right;
@@ -249,16 +250,28 @@ public final class Bodies {
         return y >= 0 && y < 256 && in.getBlockState(place.set(x, y, z)).getBlock().isOpaqueCube();
     };
 
-    /** Asked for each at a moment of their own, about once in 50 ms. */
+    /**
+     * Whoever is hidden stays so for a while: asked again when they moved, when the eye moved, or after 0.4 s, for each at a moment of their own. A yes that came too old
+     * does no harm, the shape is there in any gap.
+     */
     private static boolean hidden(Rig rig, double x, double y, double z) {
-        if (now - rig.looked < 0) return rig.hidden;
-        rig.looked = now + LOOKED - Math.floorMod(now - rig.id * 7_919_000L, LOOKED);
-        RenderManager view = Minecraft.getMinecraft().getRenderManager();
-        Entity eye = Minecraft.getMinecraft().getRenderViewEntity();
+        Minecraft game = Minecraft.getMinecraft();
         // The camera can stand behind the player or in front of them.
-        if (Minecraft.getMinecraft().gameSettings.thirdPersonView != 0) return rig.hidden = false;
-        return rig.hidden = Sight.hidden(BLOCKS, view.viewerPosX, view.viewerPosY + eye.getEyeHeight(), view.viewerPosZ, view.viewerPosX + x, view.viewerPosY + y, view.viewerPosZ + z, 2, 0.8, MARGIN);
+        if (game.gameSettings.thirdPersonView != 0) return false;
+        RenderManager view = game.getRenderManager();
+        double ex = view.viewerPosX, ey = view.viewerPosY + game.getRenderViewEntity().getEyeHeight(), ez = view.viewerPosZ;
+        double px = view.viewerPosX + x, py = view.viewerPosY + y, pz = view.viewerPosZ + z;
+        boolean late = now - rig.looked >= 0;
+        if (!late && (!rig.hidden || near(px - rig.seenX, py - rig.seenY, pz - rig.seenZ, 0.4) && near(ex - rig.eyeX, ey - rig.eyeY, ez - rig.eyeZ, 0.3))) return rig.hidden;
+        rig.hidden = Sight.hidden(BLOCKS, ex, ey, ez, px, py, pz, 2, 0.8, MARGIN);
+        long rest = rig.hidden ? SURE : LOOKED;
+        rig.looked = now + rest / 2 + Math.floorMod(now / 1000 + rig.id * 7_919L, rest / 2);
+        rig.seenX = px; rig.seenY = py; rig.seenZ = pz;
+        rig.eyeX = ex; rig.eyeY = ey; rig.eyeZ = ez;
+        return rig.hidden;
     }
+
+    private static boolean near(double x, double y, double z, double far) { return x * x + y * y + z * z < far * far; }
 
     private static void build(Rig rig, Later l) {
         EntityLivingBase who = rig.who;
@@ -290,7 +303,7 @@ public final class Bodies {
                 if (!rig.unseen) through = true;
                 if (!rig.unseen && !flat) { hidden = Boxes.color(color.red, color.green, color.blue, FILL); marks = Boxes.SEEN_THROUGH; }
                 int state = Boxes.state(block, sky, 0, rig.unseen ? Boxes.FRONT : whole ? 0 : Boxes.WHOLE);
-                int fill = Boxes.color(color.red, color.green, color.blue, rig.unseen ? UNSEEN_FILL : !flat ? FILL : walls == FLAT ? SHAPE : 0), edge = Boxes.color(dark.red, dark.green, dark.blue, rig.unseen ? UNSEEN_EDGE : EDGE);
+                int fill = Boxes.color(color.red, color.green, color.blue, rig.unseen ? UNSEEN_FILL : !flat ? FILL : walls == FLAT ? SHAPE : 0), edge = flat && walls == EDGE_ONLY ? Boxes.color(color.red, color.green, color.blue, 1) : Boxes.color(dark.red, dark.green, dark.blue, rig.unseen ? UNSEEN_EDGE : EDGE);
                 float mx = (float) x, my = (float) y + rig.scale * LIFT, mz = (float) z;
                 // The first six matrices are the plain parts; around each lies its outer layer.
                 for (int i = 0; i < 6; i++) for (Shape shape : shapes(parts[6 + i])) {

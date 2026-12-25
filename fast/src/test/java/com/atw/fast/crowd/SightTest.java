@@ -18,12 +18,21 @@ class SightTest {
         assertFalse(hidden((x, y, z) -> z == 5 && y < 65, .5, 10.5), "head over a low wall");
     }
 
+    /** Whoever can be seen through a hole of one block does not count as hidden, whatever the angle. A strip of less than a twentieth may be missed. */
     @Test void throughAHoleOfOneBlock() {
-        for (int hx = -1; hx <= 1; hx++) for (int hy = 64; hy <= 65; hy++) {
-            int ox = hx, oy = hy;
-            Sight.Blocks wall = (x, y, z) -> z == 9 && !(x == ox && y == oy);
-            assertFalse(hidden(wall, .5, 11.5), hx + " " + hy);
+        java.util.Random random = new java.util.Random(8);
+        int seen = 0;
+        for (int run = 0; run < 4000; run++) {
+            int at = 3 + random.nextInt(12), hx = random.nextInt(9) - 4, hy = 62 + random.nextInt(6), thick = 1 + random.nextInt(2);
+            Sight.Blocks wall = (x, y, z) -> z >= at && z < at + thick && !(x == hx && y == hy);
+            double x = random.nextDouble() * 16 - 8, z = at + thick + 0.5 + random.nextDouble() * 6;
+            int view = 0;
+            for (int i = 0; i <= 12; i++) for (int k = 0; k <= 36; k++) if (Sight.open(wall, .5, 65.6, .5, x - .3 + i * .05, 64 + k * .05, z)) view++;
+            if (view < 24) continue;
+            seen++;
+            assertFalse(Sight.hidden(wall, .5, 65.6, .5, x, 64, z, 2, .8, .6), "run " + run + ": hole " + hx + " " + hy + " " + at + ", body " + x + " " + z);
         }
+        assertTrue(seen > 100, "seen " + seen);
     }
 
     @Test void raysAsWalkedInSmallSteps() {
