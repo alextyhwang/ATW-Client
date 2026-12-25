@@ -64,6 +64,11 @@ public final class MapChange {
     /** Whether the room's is there alone. */
     boolean resting(boolean room) { return !running && only == room; }
 
+    /** For tests. */
+    @Override public String toString() {
+        return running ? String.format(java.util.Locale.ROOT, "%s over %s %.2f to %.0f", top ? "room" : "surface", top ? "surface" : "room", shown, to) : only ? "room" : "surface";
+    }
+
     /** How much of the room's map there is, 0 to 1. For what glides from one to the other. */
     public float room() { return !running ? only ? 1 : 0 : top ? shown : 1 - shown; }
 

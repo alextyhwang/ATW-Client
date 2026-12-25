@@ -435,6 +435,8 @@ public final class Minimap {
     /** Inside a cave or a house the map ends where the player could walk. */
     boolean indoors() { return inside.active(); }
 
+    public MapChange change() { return inside.change(); }
+
     void forgetWaypoints() { waypointsAge = 0; }
 
     /** Opens the pointer on the big map. */
