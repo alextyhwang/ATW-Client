@@ -29,7 +29,7 @@ python3 scripts/create_mac_package.py ATW-Mac --archive        # ATW-Mac.zip and
 | Which programs of the package run, and whether a file is open | `src/util/processes.*`, through libproc |
 | The key for the kept master password | `src/auth/keyring.*`: login Keychain, one entry for each program and package |
 | Sounds | `Output` in `src/util/uisounds.cpp`: an audio queue |
-| How far fingers moved on the trackpad, for 1.8.9 | `src/mac/scroll.mm`, as `runtime/libatw-scroll.dylib`. Without it 1.8.9 still scrolls, but takes a mouse with notches for fingers |
+| All pixels of a Retina screen for 1.8.9, and how far fingers moved on the trackpad | `src/mac/scroll.mm`, as `runtime/libatw-scroll.dylib`. Without it 1.8.9 draws in points and takes a mouse with notches for fingers |
 | Shader looks are written down for the Mac by themselves, as `apple`, `vulkan` or `metal` | `ShaderFiles::renderer` ([SHADERS.md](SHADERS.md)) |
 
 - **The game's folder.** Lunar and Weave look for libraries in `Library/Application Support/minecraft` below Java's `user.home`. `FS::linkMinecraftFolder()` links that to ours.
@@ -40,6 +40,19 @@ python3 scripts/create_mac_package.py ATW-Mac --archive        # ATW-Mac.zip and
 - **No name or picture from outside.** No program may change another's window. The name comes from the bundle around Java and from Lunar's own title.
 - **Java's setup outlives a launcher that was killed** by some seconds. It works in a folder of its own, so nothing breaks.
 - **Paths with accents** are written differently on the disk (`QFile::encodeName`). Compare them in that form.
+
+## All pixels in 1.8.9
+
+LWJGL 2 counts a Mac's window and mouse in points, of which a Retina screen has half as many each way as pixels, and macOS stretches the picture. `RetinaHook` in Rebrand changes that inside LWJGL's
+two classes for the Mac, so the game, Lunar and our pages see one window with more pixels and need to know nothing (`Retina`). It is on for every Mac; `-Datw.retina=false` in the Java arguments switches it off.
+
+- **LWJGL's own switch, `org.lwjgl.opengl.Display.enableHighDPI`, does nothing here.** Lunar's LWJGL for Apple Silicon tells macOS NO whatever the switch says, but reports two pixels per point: the game would
+  fill a quarter of its window. So `sharpen()` in `src/mac/scroll.mm` asks macOS itself after each new window, and only its answer switches the rest on. An older library or none leaves everything in points.
+- How far the mouse moved while it is caught stays as macOS says it, so looking around feels the same. Its place in menus is in pixels.
+- LWJGL's full screen has its size in pixels already. It gets the desktop's mode with all pixels, which macOS does not list (`Retina.modes`).
+- macOS calls LWJGL from its main thread while the game's thread may hold LWJGL's lock and wait for it. Nothing called from there may ask `Display`.
+- A window that goes to an ordinary screen is drawn in points again: macOS says the new scale, and that counts as a new size.
+- `-Datw.retina.pretend=2` makes Windows or Linux believe in such a window. The game's own pictures are right then, the window is not.
 
 ## Tests
 

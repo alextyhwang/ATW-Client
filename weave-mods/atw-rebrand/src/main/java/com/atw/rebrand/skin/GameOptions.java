@@ -1,6 +1,7 @@
 package com.atw.rebrand.skin;
 
 import com.atw.rebrand.ATWRebrand;
+import com.atw.rebrand.render.Retina;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -290,7 +291,7 @@ final class GameOptions {
 
         private static List<Integer> sizes() {
             Minecraft game = Minecraft.getMinecraft();
-            return GuiScale.sizes(game.displayWidth, game.displayHeight, game.isUnicode());
+            return GuiScale.sizes(Retina.points(game.displayWidth), Retina.points(game.displayHeight), game.isUnicode());
         }
 
         @Override String value() { return GuiScale.size(sizes(), settings().guiScale); }

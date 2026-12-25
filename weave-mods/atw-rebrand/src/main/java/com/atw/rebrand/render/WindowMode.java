@@ -11,6 +11,7 @@ public final class WindowMode {
 
     /** The mode the window gets when it is made anew, which the caller does next. */
     public static void next(DisplayMode mode) throws LWJGLException {
+        mode = Retina.sharp(mode);
         if (mode != null && Display.isCreated() && !Display.isFullscreen()) try {
             Field current = Display.class.getDeclaredField("current_mode");
             current.setAccessible(true);
@@ -26,6 +27,8 @@ public final class WindowMode {
     public static void resolution(DisplayMode mode) throws LWJGLException {
         // Lunar's borderless window is as large as the desktop.
         if (Boolean.getBoolean("org.lwjgl.opengl.Window.undecorated")) return;
+        // OptiFine asks for the desktop's size, which on a Retina screen is not all of its pixels.
+        if (Retina.sharp(mode) != mode && Retina.sharp(mode).equals(Display.getDisplayMode())) return;
         try {
             Field system = Display.class.getDeclaredField("display_impl");
             system.setAccessible(true);

@@ -25,6 +25,7 @@ The list is in `build.gradle.kts`; a hook that is not in it does nothing. `Lunar
 - `ConnectHook` with `connect/` lets the player leave "Connecting to the server" at any moment: [CONNECTING.md](../../docs/CONNECTING.md).
 - `SoundHook` hands every sound to `Sounds.replace`, which changes none today: buttons keep Minecraft's click.
 - `SessionLogRedactionHook` logs `<redacted by ATW>` instead of the access token in Minecraft's "(Session ID is ...)" line. The session is untouched.
+- `RetinaHook` gives 1.8.9 all pixels of a Mac's screen: [Mac package](../../docs/MAC_BUILD.md#all-pixels-in-189).
 - `ItemEntityLogHook` drops the "Item entity N has no item?!" error of `EntityItem.getEntityItem`, which Hypixel triggered 771 times in half an hour from the render path. The stone it returns is unchanged.
 
 ## Drawing over Lunar's menus

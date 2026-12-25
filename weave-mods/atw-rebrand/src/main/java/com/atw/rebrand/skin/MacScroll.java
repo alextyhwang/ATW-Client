@@ -1,9 +1,7 @@
 package com.atw.rebrand.skin;
 
 import com.atw.rebrand.ATWRebrand;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
+import com.atw.rebrand.render.MacLibrary;
 
 /** What macOS itself says about scrolling, from our small library (src/mac/scroll.mm). LWJGL 2 keeps neither the kind nor the momentum. Each number is what came since it was last asked. */
 final class MacScroll {
@@ -14,11 +12,8 @@ final class MacScroll {
     static boolean ready() {
         if (ready == null) {
             ready = false;
-            String explicit = System.getProperty("atw.scroll");
-            Path file = explicit != null ? Paths.get(explicit) : Paths.get(System.getProperty("user.home"), "..", "..", "runtime", "libatw-scroll.dylib").normalize();
             try {
-                if (Files.isRegularFile(file)) {
-                    System.load(file.toAbsolutePath().toString());
+                if (MacLibrary.ready()) {
                     start();
                     ready = true;
                 }
