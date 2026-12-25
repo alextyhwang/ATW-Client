@@ -44,6 +44,7 @@ Find your task, open that guide. Each stands on its own.
 | More frames, less memory; how to measure | [Performance](PERFORMANCE.md) |
 | A quicker start | [Fast starts](FAST_START.md) |
 | See what was tried, write down a trial | [Speed log](SPEED_LOG.md) |
+| Compare renderer candidates and version groups | [Renderer field](research/renderer-field.md) |
 | Choose or update mods for speed in newer versions | [Speed mods](SPEED_MODS.md) |
 | 1.8.9 on Vulkan under Windows | [Vulkan](VULKAN.md) |
 | Newer versions on Metal | [Metal](METAL.md) |
