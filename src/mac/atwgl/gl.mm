@@ -2,6 +2,7 @@
 #define GL_SILENCE_DEPRECATION
 #include "frame.h"
 #include "glsl.h"
+#include "window.h"
 #include <OpenGL/gl.h>
 #include <OpenGL/glext.h>
 #include <algorithm>
@@ -13,6 +14,7 @@
 using namespace atw;
 using Mat=simd_float4x4; using V4=simd_float4; using V3=simd_float3;
 
+static void fit();
 static const char* const FIXED=R"msl(#include <metal_stdlib>
 using namespace metal;
 struct FogState { float4 color; float density,start,end,scale; };
@@ -102,14 +104,14 @@ std::vector<Layout> layouts; std::unordered_map<std::string,uint32_t> layoutIds;
 id<MTLLibrary> fixedLibrary;
 
 void ready() {
-    static bool once=false; if (once) return; once=true;
+    static bool once=false; if (once) return; once=true; @autoreleasepool {
     frame.start();
     NSError* e=nil; auto o=[MTLCompileOptions new]; o.mathMode=MTLMathModeSafe;
     fixedLibrary=[frame.dev newLibraryWithSource:@(FIXED) options:o error:&e]; if (!fixedLibrary) fail("fixed shader",e);
     for (auto& k:stacks) k.push_back(matrix_identity_float4x4);
     layouts.push_back(Layout{});
     auto d=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm width:1 height:1 mipmapped:NO]; d.storageMode=MTLStorageModeShared;
-    white.t=[frame.dev newTextureWithDescriptor:d]; uint32_t all=~0u; [white.t replaceRegion:MTLRegionMake2D(0,0,1,1) mipmapLevel:0 withBytes:&all bytesPerRow:4]; white.w=white.h=1;
+    white.t=[frame.dev newTextureWithDescriptor:d]; uint32_t all=~0u; [white.t replaceRegion:MTLRegionMake2D(0,0,1,1) mipmapLevel:0 withBytes:&all bytesPerRow:4]; white.w=white.h=1; }
 }
 template<class T> std::string key(const T& v) { return {(const char*)&v,sizeof v}; }
 Mat& top() { auto& k=stacks[s.matrixMode==GL_MODELVIEW?0:s.matrixMode==GL_PROJECTION?1:2+s.unit]; return k.back(); }
@@ -332,7 +334,7 @@ void bake(unsigned mode,int first,int count) {
 #define LISTED(call) if (list) { list->push_back([=]{ call; }); return; }
 
 void clear(unsigned what) {
-    ready(); Target to=where(); bool color=(what&GL_COLOR_BUFFER_BIT)&&to.color[0]&&s.mask,depth=(what&(GL_DEPTH_BUFFER_BIT|GL_STENCIL_BUFFER_BIT))&&to.depth; if (!color&&!depth) return;
+    ready(); if (!framebuffer&&!windowColor.t) fit(); Target to=where(); bool color=(what&GL_COLOR_BUFFER_BIT)&&to.color[0]&&s.mask,depth=(what&(GL_DEPTH_BUFFER_BIT|GL_STENCIL_BUFFER_BIT))&&to.depth; if (!color&&!depth) return;
     bool full=!s.scissor||(s.scissorBox[0]<=0&&s.scissorBox[1]<=0&&s.scissorBox[2]>=to.w&&s.scissorBox[3]>=to.h); auto& p=frame.pass(to);
     if (p.from==frame.draws.size() && full && (!color||s.mask==15) && (!depth||(what&GL_DEPTH_BUFFER_BIT))) { if (color) { p.clearColor=true; memcpy(p.color,s.clear,16); } if (depth) { p.clearDepth=true; p.z=s.z; p.stencil=s.stencilClear; } return; }
     Draw d; memset(&d,0,sizeof d); Look k; memset(&k,0,sizeof k); k.program=~0u; k.mask=color?s.mask:0; k.color=to.depth?1:0; k.colors=(to.color[0]?1:0)+(to.color[1]?1:0);
@@ -494,7 +496,7 @@ API void glDrawBuffers(GLsizei n,const GLenum*) { target().outputs=std::min(n,2)
 
 // ---- Framebuffers ----
 API void glGenFramebuffers(GLsizei n,GLuint* o) { for (int i=0;i<n;++i) { o[i]=names++; fbos[o[i]]; } }
-API void glBindFramebuffer(GLenum,GLuint f) { ready(); framebuffer=f; }
+API void glBindFramebuffer(GLenum,GLuint f) { ready(); framebuffer=f; if (!f&&!windowColor.t) fit(); }
 API void glDeleteFramebuffers(GLsizei n,const GLuint* o) { for (int i=0;i<n;++i) { fbos.erase(o[i]); if (framebuffer==o[i]) framebuffer=0; } }
 API void glFramebufferTexture2D(GLenum,GLenum a,GLenum,GLuint t,GLint) { auto& f=target(); Texture* x=t&&textures.count(t)?textures[t].get():nullptr; if (a==GL_DEPTH_ATTACHMENT) f.depth={x,nullptr}; else if (a-GL_COLOR_ATTACHMENT0<2) f.color[a-GL_COLOR_ATTACHMENT0]={x,nullptr}; }
 API void glGenRenderbuffers(GLsizei n,GLuint* o) { for (int i=0;i<n;++i) { o[i]=names++; renders[o[i]]; } }
@@ -566,8 +568,15 @@ API const GLubyte* glGetString(GLenum n) { switch (n) { case GL_VENDOR:return (c
 // ---- Ends of frames, and clocks for tests ----
 API void glFlush(void) {}
 API void glFinish(void) { ready(); frame.send(false,true); }
+/** The window's framebuffer has the size of its pixels, and one of its own only until the frame ends. */
+static void fit() {
+    int w,h; if (!openWindow()||!windowSize(w,h)||w<1||h<1||(w==windowW&&h==windowH)) return; bool first=windowW==1&&windowH==1; windowW=w; windowH=h;
+    if (windowColor.t) { frame.keep.push_back(windowColor.t); frame.keep.push_back(windowDepth.t); }
+    windowColor.t=make(w,h,1,MTLPixelFormatBGRA8Unorm); windowDepth.t=make(w,h,1,MTLPixelFormatDepth32Float_Stencil8); windowDepth.depth=true; window.color[0].render=&windowColor; window.depth.render=&windowDepth; frame.window=windowColor.t;
+    if (first) { s.view[2]=s.scissorBox[2]=w; s.view[3]=s.scissorBox[3]=h; }
+}
 /** The frame is complete. In a test without a window that is all. */
-API void atwFrame(void) { ready(); frame.send(true,false); }
+API void atwFrame(void) { ready(); frame.send(true,false); fit(); }
 API uint64_t atwChipTime(void) { return frame.chipTime; }
 static uint64_t clockFrom;
 API void glGenQueries(GLsizei n,GLuint* o) { for (int i=0;i<n;++i) o[i]=names++; }

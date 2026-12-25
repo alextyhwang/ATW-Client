@@ -1,4 +1,5 @@
 #include "frame.h"
+#include "window.h"
 #include <set>
 
 namespace atw {
@@ -104,8 +105,26 @@ void Frame::encode(id<MTLRenderCommandEncoder> e,const Pass& p) {
     }
 }
 
-id<MTLCommandBuffer> Frame::send(bool end,bool wait) {
+/** A pass that only clears gives that to the next one with the same pictures, when nobody looks at them before. */
+void Frame::lighten() {
+    for (size_t i=0;i<steps.size();++i) {
+        if (steps[i].move) continue; Pass& p=passes[steps[i].at]; if (p.from!=p.until || (!p.clearColor&&!p.clearDepth)) continue;
+        for (size_t k=i+1;k<steps.size();++k) {
+            if (steps[k].move) { auto& m=moves[steps[k].at]; if (m.fromTexture==p.to.color[0]||m.fromTexture==p.to.depth||m.toTexture==p.to.color[0]) break; continue; }
+            Pass& q=passes[steps[k].at]; bool looks=false;
+            if (q.to==p.to) { if (!q.clearColor&&p.clearColor) { q.clearColor=true; memcpy(q.color,p.color,16); } if (!q.clearDepth&&p.clearDepth) { q.clearDepth=true; q.z=p.z; q.stencil=p.stencil; } p.clearColor=p.clearDepth=false; p.to.color[0]=p.to.color[1]=p.to.depth=nil; break; }
+            if (q.to.depth==p.to.depth || q.to.color[0]==p.to.color[0]) break;
+            for (uint32_t d=q.from;d<q.until&&!looks;++d) for (int t=0;t<draws[d].textures;++t) looks|=draws[d].tex[t]==p.to.color[0]||(p.to.color[1]&&draws[d].tex[t]==p.to.color[1]);
+            if (looks) break;
+        }
+    }
+}
+
+id<MTLCommandBuffer> Frame::send(bool end,bool wait) { @autoreleasepool {
     if (open) { passes.back().until=draws.size(); open=false; }
+    lighten();
+    void* shown=nullptr; id<MTLTexture> into=nil;
+    if (end && window) for (auto& p:passes) if (p.to.color[0]==window) { shown=picture(window.width,window.height,&into); break; }
     id<MTLCommandBuffer> work=[queue commandBuffer];
     id<MTLBlitCommandEncoder> blit=nil;
     if (!early.empty()) { blit=[work blitCommandEncoder]; for (auto& m:early) encode(blit,m); }
@@ -113,9 +132,10 @@ id<MTLCommandBuffer> Frame::send(bool end,bool wait) {
         if (steps[i].move) { if (!blit) blit=[work blitCommandEncoder]; encode(blit,moves[steps[i].at]); continue; }
         if (blit) { [blit endEncoding]; blit=nil; }
         const Pass& p=passes[steps[i].at];
+        if (!p.to.color[0] && !p.to.depth) continue;
         auto d=[MTLRenderPassDescriptor renderPassDescriptor];
         for (int c=0;c<2;++c) if (p.to.color[c]) {
-            auto a=d.colorAttachments[c]; a.texture=p.to.color[c]; a.loadAction=p.clearColor?MTLLoadActionClear:MTLLoadActionLoad; a.storeAction=MTLStoreActionStore;
+            auto a=d.colorAttachments[c]; a.texture=shown&&p.to.color[c]==window?into:p.to.color[c]; a.loadAction=p.clearColor?MTLLoadActionClear:MTLLoadActionLoad; a.storeAction=MTLStoreActionStore;
             a.clearColor=MTLClearColorMake(p.color[0],p.color[1],p.color[2],p.color[3]);
         }
         if (p.to.depth) {
@@ -134,7 +154,9 @@ id<MTLCommandBuffer> Frame::send(bool end,bool wait) {
         [e endEncoding];
     }
     if (blit) [blit endEncoding];
+    if (shown) [work addCompletedHandler:^(id<MTLCommandBuffer>) { finished(shown); }];
     [work commit];
+    if (shown) waitShown(shown);
     steps.clear(); passes.clear(); draws.clear(); moves.clear(); early.clear(); ranges.clear();
     auto count=[&](id<MTLCommandBuffer> b) { if (b.status==MTLCommandBufferStatusError) fail("the chip gave up:",b.error); chipTime+=uint64_t((b.GPUEndTime-b.GPUStartTime)*1e9); };
     if (wait) { [work waitUntilCompleted]; count(work); keep.clear(); if (!end) return work; }
@@ -147,5 +169,5 @@ id<MTLCommandBuffer> Frame::send(bool end,bool wait) {
     s.page=s.at=0;
     keep.clear();
     return work;
-}
+} }
 } // namespace atw

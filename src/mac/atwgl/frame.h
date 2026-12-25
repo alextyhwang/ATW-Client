@@ -67,7 +67,8 @@ struct Frame {
     std::vector<Step> steps; std::vector<Pass> passes; std::vector<Draw> draws; std::vector<Move> moves,early; std::vector<std::array<uint32_t,2>> ranges;
     std::vector<id> keep;    // replaced or deleted while this frame still needs it
     bool open=false; id<MTLBuffer> quads=nil; uint32_t quadRoom=0; id<MTLBuffer> fans=nil;
-    uint64_t begun=0;
+    /** Stands for the window's next picture, which is asked for only when the frame is complete. */
+    id<MTLTexture> window=nil;
 
     void start();
     Piece room(size_t bytes,size_t align);
@@ -77,6 +78,7 @@ struct Frame {
     id<MTLCommandBuffer> send(bool end,bool wait);
     id<MTLBuffer> quadIndices(uint32_t quads);
 private:
+    void lighten();
     void encode(id<MTLRenderCommandEncoder> e,const Pass& p);
     void encode(id<MTLBlitCommandEncoder> e,const Move& m);
 };
