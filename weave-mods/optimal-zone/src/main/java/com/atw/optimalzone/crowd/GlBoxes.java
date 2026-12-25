@@ -17,10 +17,10 @@ final class GlBoxes {
     private static final int DEPTH = GL14.GL_DEPTH_COMPONENT24;
 
     private static final class Program {
-        final int id, round, fog, screen, flash, atlas, others;
+        final int id, round, fog, screen, flash, atlas, others, way;
         Program(String vertex, String fragment) {
             id = Game.program(vertex, fragment, BoxShader.ATTRIBUTES);
-            round = at("round"); fog = at("fog"); screen = at("screen"); flash = at("flash"); atlas = at("atlas"); others = at("others");
+            round = at("round"); fog = at("fog"); screen = at("screen"); flash = at("flash"); atlas = at("atlas"); others = at("others"); way = at("way");
             GL20.glUseProgram(id);
             GL20.glUniform1i(at("skins"), 0);
             GL20.glUniform1i(at("lightmap"), 1);
@@ -32,7 +32,7 @@ final class GlBoxes {
 
     private static ContextCapabilities context;
     private static boolean core, able;
-    private static Program body, outline;
+    private static Program body, outline, shine;
     private static int cube, stream, copier;
     private static int world, worldWidth, worldHeight;
     /** Whether the world's depth of this frame is there. */
@@ -51,7 +51,7 @@ final class GlBoxes {
             context = now;
             core = now.OpenGL33;
             able = core || now.OpenGL20 && now.GL_ARB_draw_instanced && now.GL_ARB_instanced_arrays;
-            body = outline = null;
+            body = outline = shine = null;
             cube = stream = copier = world = picture = 0;
             atlas = null;
         }
@@ -123,7 +123,8 @@ final class GlBoxes {
 
     /** False when neither the other way out nor this OpenGL can: nothing is drawn then. */
     static boolean bodies() {
-        if (Bodies.bodies.count() > 0 && HandOver.boxes(Bodies.bodies, Crowds.BODIES_V1, picture, generation)) return true;
+        // Shining needs the very same depth, so it stays with whoever draws the bodies. Nobody else can yet.
+        if (Bodies.bodies.count() > 0 && Bodies.shines.count() == 0 && HandOver.boxes(Bodies.bodies, Crowds.BODIES_V1, picture, generation)) return true;
         if (!able) return Bodies.bodies.count() == 0;
         prepare();
         if (Bodies.through) world();
@@ -142,6 +143,7 @@ final class GlBoxes {
             float[] f = Bodies.flash;
             GL20.glUniform4f(body.flash, f[0], f[1], f[2], f[3]);
             stream(Bodies.bodies, true);
+            if (Bodies.shines.count() > 0) shine();
         } finally {
             GL20.glUseProgram(0);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, before);
@@ -149,6 +151,28 @@ final class GlBoxes {
             GlStateManager.enableCull();
         }
         return true;
+    }
+
+    /** Two moving pictures, added to the armor. */
+    private static void shine() {
+        use(shine);
+        float[] f = Bodies.flash;
+        GL20.glUniform4f(shine.flash, f[0], f[1], f[2], f[3]);
+        Minecraft.getMinecraft().getTextureManager().bindTexture(Game.SHINE);
+        GlStateManager.depthFunc(514);
+        GlStateManager.depthMask(false);
+        GlStateManager.blendFunc(768, 1);
+        try {
+            for (int i = 0; i < 2; i++) {
+                double turn = Math.toRadians(30 - i * 60);
+                GL20.glUniform3f(shine.way, (float) Math.cos(turn), (float) Math.sin(turn), (0.001F + i * 0.003F) * 20);
+                stream(Bodies.shines, true);
+            }
+        } finally {
+            GlStateManager.depthFunc(515);
+            GlStateManager.depthMask(true);
+            GlStateManager.blendFunc(770, 771);
+        }
     }
 
     /** First the shapes at their size, then the larger ones where those did not go. Each pixel takes one color only. */
@@ -200,6 +224,7 @@ final class GlBoxes {
     private static void prepare() {
         if (body != null) return;
         body = new Program(BoxShader.VERTEX, BoxShader.FRAGMENT);
+        shine = new Program(BoxShader.SHINE_VERTEX, BoxShader.FRAGMENT);
         outline = new Program(BoxShader.OUTLINE_VERTEX, BoxShader.OUTLINE_FRAGMENT);
         FloatBuffer mesh = BufferUtils.createFloatBuffer(Shape.mesh().length);
         mesh.put(Shape.mesh()).flip();

@@ -17,7 +17,11 @@ public final class BoxShader {
             + "uniform float round; varying float away; varying vec2 depth;\n"
             + "vec4 stand() { vec4 c = vec4(corner, 1.0); return vec4(dot(row0, c), dot(row1, c), dot(row2, c), 1.0); }\n";
 
+    /** Shining armor, over what was drawn just before at exactly the same depth. Its records hold the time in ticks where the atlas place stands, and the size of the model's texture as texels. */
+    public static final String SHINE_VERTEX;
+
     public static final String VERTEX = HEAD
+            + "invariant gl_Position;\n"
             + "uniform vec2 atlas; uniform sampler2D lightmap;\n"
             + "varying vec2 uv; varying vec4 color, behind; varying vec3 bright; varying vec2 marks;\n"
             + "void main() {\n"
@@ -40,6 +44,13 @@ public final class BoxShader {
             + "    vec3 eye = (gl_ModelViewMatrix * world).xyz;\n"
             + "    away = round > 0.5 ? length(eye) : abs(eye.z);\n"
             + "}\n";
+
+    static {
+        String skins = "    uv = (place.xy + texel * texels / 256.0 + inset * 0.02) / atlas;\n", lit = "    color = vec4(min(tint.rgb * lamps, vec3(1.0)), tint.a);\n";
+        SHINE_VERTEX = VERTEX.replace(lit, "    color = tint;\n").replace("uniform vec2 atlas;", "uniform vec3 way;").replace(skins,
+                // way: cosine and sine of the picture's turn, and how fast it moves.
+                "    vec2 at = texel / texels + vec2(0.0, (place.x + place.y / 65536.0) * way.z);\n    uv = vec2(way.x * at.x - way.y * at.y, way.y * at.x + way.x * at.y) / 3.0;\n");
+    }
 
     public static final String FRAGMENT = "#version 120\n"
             + "uniform sampler2D skins, world; uniform vec4 flash; uniform vec2 screen; uniform int fog;\n"

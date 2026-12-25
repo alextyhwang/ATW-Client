@@ -52,7 +52,7 @@ public final class Bodies {
         int pose, texels, color;
         Shape shape;
         Atlas.Slot slot;
-        boolean flash, solid;
+        boolean flash, solid, shine;
     }
 
     static final class Rig {
@@ -93,7 +93,7 @@ public final class Bodies {
 
     private static final IntHashMap<Rig> RIGS = new IntHashMap<>();
     private static final ArrayList<Rig> ALL = new ArrayList<>();
-    static final Boxes bodies = new Boxes(2048), fills = new Boxes(512), edges = new Boxes(512);
+    static final Boxes bodies = new Boxes(2048), fills = new Boxes(512), edges = new Boxes(512), shines = new Boxes(256);
     static boolean through;
     private static final ArrayList<Later> LATER = new ArrayList<>();
     private static int laters;
@@ -128,6 +128,7 @@ public final class Bodies {
         bodies.clear();
         fills.clear();
         edges.clear();
+        shines.clear();
         GlThings.things.begin();
         through = false;
         laters = 0;
@@ -262,7 +263,9 @@ public final class Bodies {
             boolean hurt = who.hurtTime > 0;
             if (hurt) flash(rig, partial);
             int plain = Boxes.state(block, sky, 0, marks), red = Boxes.state(block, sky, 1, marks);
-            for (Piece p : rig.pieces) bodies.add(p.shape, poses, p.pose * Pose.SIZE, p.slot.place(), p.texels, p.color, (hurt && p.flash ? red : plain) | (p.solid ? Boxes.SOLID << 24 : 0), hidden, p.turn);
+            int ticks = who.ticksExisted & 0xFFFF | (int) (partial * 65535) << 16;
+            for (Piece p : rig.pieces) if (p.shine) shines.add(p.shape, poses, p.pose * Pose.SIZE, ticks, p.texels, p.color, hurt && p.flash ? red : plain, 0, p.turn);
+            else bodies.add(p.shape, poses, p.pose * Pose.SIZE, p.slot.place(), p.texels, p.color, (hurt && p.flash ? red : plain) | (p.solid ? Boxes.SOLID << 24 : 0), hidden, p.turn);
             // The third matrix is the right arm.
             if (rig.thing >= 0) GlThings.things.add(rig.thing, poses, 2 * Pose.SIZE, rig.grip, plain);
         }
@@ -432,11 +435,16 @@ public final class Bodies {
                 if (kind instanceof LayerBipedArmor) {
                     boolean shining = false;
                     for (int i = 1; i < 5; i++) shining |= rig.things[i] != null && rig.things[i].hasEffect();
-                    if (shining) rest.add(layer);
-                    else {
-                        flashing = layer.shouldCombineTextures();
-                        layer.doRenderLayer(who, swing, amount, partial, age, head, pitch, PIXEL);
-                    }
+                    flashing = layer.shouldCombineTextures();
+                    int plain = found.size();
+                    boolean before2 = broken;
+                    broken = shining && HandOver.asked();
+                    shineAge = age;
+                    shines2 = 0;
+                    layer.doRenderLayer(who, swing, amount, partial, age, head, pitch, PIXEL);
+                    // Another way of shining, a setting of Lunar's: the game draws all of this armor.
+                    if (shining && (broken || shines2 == 0)) { found.subList(plain, found.size()).clear(); rest.add(layer); broken = before2; }
+                    else broken |= before2;
                 } else if (kind instanceof LayerHeldItem) { if (rig.things[0] != null && !hold(rig, layer, partial)) rest.add(layer); }
                 else if (kind instanceof LayerCustomHead) { if (rig.things[4] != null && !(rig.things[4].getItem() instanceof ItemArmor)) rest.add(layer); }
                 else if (kind instanceof LayerArrow) { if (who.getArrowCountInEntity() > 0) rest.add(layer); }
@@ -551,12 +559,18 @@ public final class Bodies {
         int color = Boxes.color(numbers.get(0), numbers.get(1), numbers.get(2), numbers.get(3)), texture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         boolean solid = !GL11.glIsEnabled(GL11.GL_BLEND);
         Atlas.Slot slot = null;
+        boolean shine = GL11.glGetInteger(GL11.GL_DEPTH_FUNC) == GL11.GL_EQUAL;
+        if (shine) {
+            // Both passes have the same boxes. The first one is kept, the second only looked at.
+            if (!shining(shines2 & 1)) { broken = true; return; }
+            if ((shines2++ & 1) == 1) return;
+        }
         for (int i = 0; i < parts.length; i++) {
             ModelRenderer part = parts[i];
             if (part.isHidden || !part.showModel) continue;
             Shape[] shapes = shapes(part);
             if (shapes == null) { broken = true; return; }
-            if (slot == null && (slot = GlBoxes.slot(texture)) == null) { broken = true; return; }
+            if (!shine && slot == null && (slot = GlBoxes.slot(texture)) == null) { broken = true; return; }
             // On which part of the main model does it hang? An outer layer turns with what it covers, a stand's extra sticks turn by themselves.
             int base = i < 6 ? i : i == 6 ? 0 : type == ModelPlayer.class ? i - 6 : i;
             ModelRenderer from = main[base];
@@ -569,13 +583,30 @@ public final class Bodies {
                 piece.turn = base > 5 || base < 2 ? 0 : 1 + (base & 1);
                 piece.shape = shape;
                 piece.slot = slot;
-                piece.texels = slot.texels(part.textureWidth, part.textureHeight);
+                piece.shine = shine;
+                piece.texels = shine ? (int) part.textureWidth | (int) part.textureHeight << 16 : slot.texels(part.textureWidth, part.textureHeight);
                 piece.color = color;
                 piece.flash = flashing;
                 piece.solid = solid;
                 found.add(piece);
             }
         }
+    }
+
+    private static float shineAge;
+    private static int shines2;
+
+    /** Whether the game shines as our shader does: which picture, how it is added, and where it is by now. */
+    private static boolean shining(int pass) {
+        if (GL11.glGetInteger(GL11.GL_BLEND_SRC) != GL11.GL_SRC_COLOR || GL11.glGetInteger(GL11.GL_BLEND_DST) != GL11.GL_ONE || GL11.glIsEnabled(GL11.GL_LIGHTING)
+                || GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D) != Minecraft.getMinecraft().getTextureManager().getTexture(Game.SHINE).getGlTextureId()) return false;
+        numbers.clear();
+        GL11.glGetFloat(GL11.GL_TEXTURE_MATRIX, numbers);
+        double turn = Math.toRadians(30 - pass * 60), c = Math.cos(turn) / 3, s = Math.sin(turn) / 3, way = shineAge * (0.001F + pass * 0.003F) * 20;
+        double[] want = {c, s, -s, c, -s * way, c * way};
+        int[] at = {0, 1, 4, 5, 12, 13};
+        for (int i = 0; i < 6; i++) if (Math.abs(numbers.get(at[i]) - want[i]) > 1e-3 * (1 + Math.abs(want[i]))) return false;
+        return true;
     }
 
     private static int hang(int base, float x, float y, float z) {

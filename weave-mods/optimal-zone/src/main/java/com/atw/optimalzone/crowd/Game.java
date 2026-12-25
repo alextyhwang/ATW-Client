@@ -18,6 +18,8 @@ public final class Game {
     private static final MethodHandle BLOCK = light("lastBrightnessX"), SKY = light("lastBrightnessY");
     private static MethodHandle shaders, pages;
 
+    static final ResourceLocation SHINE = new ResourceLocation("textures/misc/enchanted_item_glint.png");
+
     private Game() {}
 
     public static void use(OptimalZoneMod mod) { Bodies.mod = mod; }
