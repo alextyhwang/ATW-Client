@@ -38,8 +38,8 @@ Why it is faster: the Mac waits for its graphics chip. Apple's OpenGL gives it t
 - Squares that follow each other with the same state become one draw, in lists and in the frame (`listed`, `goesOn`).
 - **Ground and crowd can hand over many draws in one call**: `atw.gl.make` and `atw.gl.hand` in Java's properties, `struct Entry` in `gl.mm` for the bytes. It draws all or nothing and answers 0 when it did nothing; then the
   caller goes through OpenGL. Its Metal functions stand behind `HEAD` and have to compute the position as `fixedVertex` does, or depth does not match.
-- **Compiling a shader takes up to 0.4 s.** `looks` and `shaders/` beside the library list every pipeline a game needed. They are built on other threads while the next game loads. `shaders/` holds texts made from the game's and Lunar's
-  shaders: they belong into a package, never into this repository.
+- **Compiling a shader takes up to 0.4 s.** `looks` beside the library lists every pipeline a game needed, without any text. They are built on other threads while the next game loads: those of ours at once, those of the game's and
+  Lunar's shaders as soon as the game links them. `shaders/`, which the library writes for pipelines that were not in the list, holds texts made from those shaders: never into a package or this repository.
 
 ## The way back
 
@@ -84,6 +84,6 @@ Off by default. It shows only in 1.8.9 on a Mac whose package brings the library
 | Game | Settings, Performance: "Metal (new)", with "Next start" beside it while the choice does not count yet |
 | Start | `offlinelauncher.cpp`, before Weave: the agent and `-Datw.gl=metal`. `-Datw.metal.offered=true` tells the game that there is a switch, `atw.gl.on` that the library really draws |
 | Shader packs | A chosen pack wins: that start takes Apple's OpenGL. A pack picked while Metal draws is only written down and counts from the next start (`GameShaders.later`) |
-| Package | `create_mac_package.py --metal FOLDER` puts `atwgl.jar`, `libatwgl.dylib`, `looks` and `shaders/` into `runtime/metal189`. FOLDER is OUT of `build.py` after a test game ran with it, or the list is missing. The folder has to be writable, or the way back has no memory |
+| Package | `create_mac_package.py --metal FOLDER` puts `atwgl.jar`, `libatwgl.dylib` and `looks` into `runtime/metal189`, and `shaders/` when the folder has it, which a package for players must not. FOLDER is OUT of `build.py` after a test game ran with it, or the list is missing. The folder has to be writable, or the way back has no memory |
 
 The launcher's switch, its flight and the way back by itself were played on December 25; another resolution of the screen was not.

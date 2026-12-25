@@ -784,8 +784,8 @@ API void glGetAttachedShaders(GLuint p,GLsizei m,GLsizei* n,GLuint* o) { auto& v
 API void glBindAttribLocation(GLuint p,GLuint i,const GLchar* n) { programs[p].places[n]=i; }
 API void glLinkProgram(GLuint n) { ready(); auto& p=programs[n]; std::string v,f; for (auto i:p.shaders) (shaders[i].type==GL_VERTEX_SHADER?v:f)+=shaders[i].source; p.code=glsl::link(v,f,p.places); p.linked=p.code.error.empty(); if (!p.linked) doubt("a shader is not understood: "+p.code.error);
     p.values.assign(std::max(16,p.code.bytes),0); for (auto& u:p.code.uniforms) memcpy(p.values.data()+u.offset,u.first.data(),std::min(u.first.size()*4,size_t(u.size))); p.units.assign(p.code.samplers.size(),0); p.dirty=true; p.hash=hashOf(p.code.source);
-    // The list came without this text, or the text is not beside it any more. The game links while it loads, so there is time until its first draw.
-    if (!texts.count(p.hash) || texts[p.hash].empty()) { texts[p.hash]=p.code.source; for (auto& r:known) if (r.code==p.hash && r.look.program==1) prepare(r,p.code.source); } if (p.linked) for (auto& r:known) if (r.code==p.hash) prepare(r,p.code.source);
+    // Built from now on, beside the loading: the game links long before its first draw. So the list is enough, the texts need not come with it.
+    if (p.linked) for (auto& r:known) if (r.code==p.hash) prepare(r,p.code.source);
     unlearn(n); std::vector<std::string> old; for (auto& [k,q]:pipelines) if (((const Look*)k.data())->program==n) old.push_back(k); for (auto& k:old) pipelines.erase(k); }
 API void glGetProgramiv(GLuint n,GLenum w,GLint* o) { auto& p=programs[n]; *o=w==GL_LINK_STATUS||w==GL_VALIDATE_STATUS?p.linked:w==GL_ACTIVE_UNIFORMS?p.code.uniforms.size()+p.code.samplers.size():w==GL_ACTIVE_ATTRIBUTES?p.code.attributes.size():w==GL_ATTACHED_SHADERS?p.shaders.size():w==GL_ACTIVE_UNIFORM_MAX_LENGTH||w==GL_ACTIVE_ATTRIBUTE_MAX_LENGTH?64:0; }
 /** Every change of packs makes all programs anew. The pipelines themselves stay: the next program with the same text takes them. */
