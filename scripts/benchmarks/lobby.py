@@ -119,7 +119,7 @@ def recorder(package, out):
 def run(package, out, a, before, rounds, extra):
     """One start: the round the game joins in and one more that nobody counts, for Java to compile what it needs, then the rounds asked for. Gives the lines of each."""
     if a.game != '1.8.9':
-        if a.late or a.ticks or a.chip or a.allocations: sys.exit('--late, --chip and --allocations are for 1.8.9')
+        if a.late or a.chip or a.allocations: sys.exit('--late, --chip and --allocations are for 1.8.9')
         stop(package); hosts = out / 'hosts.txt'; hosts.write_text(f'127.0.0.1 localhost\n127.0.0.1 {socket.gethostname()}\n')
         return lobby_modern.run(package, out, a, before, rounds, extra, bool(DESKTOP and not a.visible), lambda: start(package, out, a, before), lambda: stop(package), lambda: of_version(package, a.game), [f'-Djdk.net.hosts.file={hosts.as_posix()}'])
     steps = [*FIRST, *extra, *(['show off'] if DESKTOP and not a.visible else [])]

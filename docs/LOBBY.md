@@ -63,7 +63,8 @@ python scripts/benchmarks/lobby.py PACKAGE --game 26.4.1 --driver MODS/ATW-26.4.
 ```
 
 PACKAGE needs 26.4.1 installed (`atw-launch --install 26.4.1`), WORLD is any saved world of that version. `--a`, `--b`, `--rounds`, `--picture` and the last words are the same; a variant is `set CLASS FIELD VALUE`, `outlines on`, `outlines off`,
-`jvm:-D...` or `env:`. `--profile` plays one more round with Java's recorder and leaves `lobby.jfr`. `--chip`, `--late`, `--ticks` and `--allocations` are for 1.8.9 only.
+`jvm:-D...` or `env:`. `--profile` plays one more round with Java's recorder and leaves `lobby.jfr`; `--ticks` works as in 1.8.9, and there
+`Minecraft.tick` is the tick, while `runTick` is a whole frame. `--chip`, `--late` and `--allocations` are for 1.8.9 only.
 
 `lobby_scene.py` writes the scene down as text, from the same list of events that 1.8.9's packets are made of. `Lobby.java` in the driver sets the blocks through the game's own server, 128 blocks higher, and plays
 the rest. **Do not set these numbers beside those of 1.8.9:** the players exist in this client only, so no network is in it; the world's own server runs in the same program; levels and marks beside names are missing.
