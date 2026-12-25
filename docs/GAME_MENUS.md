@@ -28,9 +28,9 @@ which of Lunar's screens may open: [BRANDING.md](BRANDING.md#lunars-look-never-s
 | Window, real pixels | One GUI pixel | Letters | On large buttons |
 | --- | --- | --- | --- |
 | 1280 x 720, and all below 1800 x 999 | 2 | 16 | 24 |
-| 1920 x 1080 | 3 | 24 | 32 |
+| 1920 x 1080 | 3 | 24 | 40 |
 | 2560 x 1440, 3440 x 1440 | 4 | 32 | 48 |
-| 3840 x 2160 | 6 | 48 | 64 |
+| 3840 x 2160 | 6 | 48 | 72 |
 
 - **The usual screens show the same picture**: each has 640 x 360 GUI pixels, just what a page with three cards needs (`Room.ACROSS`, `DOWN`). `DOWN` is a little less, so that a window with a title bar
   and a taskbar keeps the size of its full screen.
@@ -52,8 +52,9 @@ pack's font at the GUI scale (`GameText`); their edge and glow follow the GUI sc
 
 **The launcher's loading window is the game's loading screen**: `LaunchShow::cell` and the numbers above it are those of `Room`, and `RoomTest` compares them. Change both.
 
-**Large buttons have larger words** (`Type.BUTTON`): the main menu, the Esc menu and the question before quitting. A row's letters look thin on a face that wide. Theirs are a third larger, up to the
-next whole real pixel for a cell, with a shadow of one cell. They are the only thing not on whole GUI pixels, so they are put in the middle by real ones. Their size and edge are `MainMenu.HIGH` and `EDGE`.
+**Large buttons have larger words** (`Type.BUTTON`): the main menu, the Esc menu and the question before quitting. A row's letters look thin on a face that wide. Theirs are half as large again, up to the
+next whole real pixel for a cell, with a shadow of one cell. They are the only thing not on whole GUI pixels, so they are put in the middle by real ones. The face is `MainMenu.HIGH` and
+its edge `MainMenu.EDGE`. The bold of the font is not used there: beside the other words it looks like a second font.
 
 ### Rows
 

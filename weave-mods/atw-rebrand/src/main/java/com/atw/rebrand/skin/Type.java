@@ -56,8 +56,8 @@ final class Type {
 
     /** The real pixels for a size of the design in this window. */
     static float of(float design) {
-        // A third larger than a row, and up to the next real pixel: 3, 4, 6, 7 and 8 for GUI pixels of 2 to 6.
-        if (step(design) == BUTTON) return GRID * Math.max(1, (float) Math.ceil(Paint.cell() * 4 / 3 - 0.01f));
+        // Half as large again as a row, up to the next real pixel: 3, 5, 6, 8 and 9 for GUI pixels of 2 to 6.
+        if (step(design) == BUTTON) return GRID * Math.max(1, (float) Math.ceil(Paint.cell() * 1.5f - 0.01f));
         return Math.max(GRID, GRID * (float) Math.floor(step(design) * Paint.s / GRID + 0.001f));
     }
 
