@@ -95,7 +95,7 @@ It is 69 to 72 % busy at 550 FPS. The parts are measured with time stamps, which
 - **Many small draws cost the chip most, not pixels.** A quarter of the pixels saves 11 %. On the Mac it is the other way round.
 - **The 1% low is made of ticks.** 60 to 90 % of the slowest hundredth are frames with a tick. Two things in it can wait: the moving pictures of water and fire (`Animations.spread`) and the map's look at the ground
   (`PlayerMinimapRenderer.groundLater`), see the [speed log](SPEED_LOG.md).
-- **Frames over 8 ms are rare**: 7 of 52,148 on a quiet computer. In four Java stood still for its collector, in two the thread was pushed aside or waited, in one it worked. With other programs beside it there were six times as many.
+- **Frames over 8 ms are rare**: 7 of 52,148 on a quiet computer. In four Java stood still for its collector, in two the thread was pushed aside or waited, in one it worked. With other programs beside it they came nine times as often.
 
 ### Why the tables can be believed
 
