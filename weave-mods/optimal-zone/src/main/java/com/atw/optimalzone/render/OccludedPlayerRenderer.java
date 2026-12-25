@@ -2,6 +2,7 @@ package com.atw.optimalzone.render;
 
 import com.atw.optimalzone.OptimalZoneMod;
 import com.atw.optimalzone.OverlayPlayerClassifier;
+import com.atw.optimalzone.crowd.Bodies;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.AbstractClientPlayer;
 import net.minecraft.client.model.ModelBase;
@@ -61,7 +62,7 @@ public class OccludedPlayerRenderer {
     }
 
     public void renderPre(RenderLivingEvent.Pre event) {
-        if (renderingOverlayPass) {
+        if (renderingOverlayPass || Bodies.taking()) {
             return;
         }
 

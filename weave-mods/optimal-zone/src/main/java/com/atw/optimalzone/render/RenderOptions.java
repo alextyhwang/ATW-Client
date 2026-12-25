@@ -19,6 +19,7 @@ public final class RenderOptions {
     /** The hooks for crowds. The names can also be switched while the game runs ({@code crowd.Names.on}). */
     public static final boolean CROWD = enabled("ATW_CROWD", ZINK);
     public static final boolean CROWD_NAMES = CROWD && enabled("ATW_CROWD_NAMES", true);
+    public static final boolean CROWD_BODIES = CROWD && enabled("ATW_CROWD_BODIES", true);
     public static final boolean FAST_TERRAIN = enabled("ATW_FAST_TERRAIN", false);
 
     private RenderOptions() {}

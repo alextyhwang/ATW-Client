@@ -1,0 +1,512 @@
+package com.atw.optimalzone.crowd;
+
+import com.atw.fast.crowd.*;
+import com.atw.optimalzone.OptimalZoneMod;
+import com.atw.optimalzone.OverlayPlayerClassifier;
+import com.atw.optimalzone.render.OverlayColorResolver;
+import com.atw.optimalzone.render.RenderOptions;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.entity.AbstractClientPlayer;
+import net.minecraft.client.entity.EntityOtherPlayerMP;
+import net.minecraft.client.model.*;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.OpenGlHelper;
+import net.minecraft.client.renderer.entity.*;
+import net.minecraft.client.renderer.entity.layers.*;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.item.EntityArmorStand;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.ItemArmor;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.IntHashMap;
+import net.minecraft.util.ResourceLocation;
+import net.weavemc.api.event.EventBus;
+import net.weavemc.api.event.RenderLivingEvent;
+import org.lwjgl.BufferUtils;
+import org.lwjgl.opengl.GL11;
+
+import java.nio.FloatBuffer;
+import java.util.*;
+
+/**
+ * Players and armor stands, their armor and their outlines, in a handful of draws for all of them. What someone consists of (parts, textures, colors) is written down
+ * once a second and whenever something about them changes, by letting the game's own code draw them with its end cut off. Each frame the game's model still says how
+ * they stand; we only make the matrices. Whoever has anything unusual about them is drawn by the game as before, and so are single layers such as things in hands.
+ */
+public final class Bodies {
+    /** The switch. Can change at any time. */
+    public static boolean on = RenderOptions.CROWD_BODIES;
+    private static final long FRESH = 1_000_000_000L, GONE = 3_000_000_000L;
+    private static final float PIXEL = 0.0625F, LIFT = 1.5078125F, GROWN = 1.07F, FILL = 0.44F, EDGE = 0.72F, UNSEEN_FILL = 0.52F, UNSEEN_EDGE = 0.88F;
+
+    static final class Piece {
+        int pose, texels, color;
+        Shape shape;
+        Atlas.Slot slot;
+        boolean flash, solid;
+    }
+
+    static final class Rig {
+        final int id;
+        EntityLivingBase who;
+        RendererLivingEntity<EntityLivingBase> render;
+        ModelBiped model;
+        ModelRenderer[] bones;
+        long read, seen;
+        boolean refused, away, real, unseen, sneaks, uses;
+        float scale;
+        byte flags;
+        int left, right;
+        boolean aims;
+        ResourceLocation skin;
+        final ItemStack[] things = new ItemStack[5];
+        Piece[] pieces = {};
+        /** For each matrix: the part of the main model, and how far its hanging point lies from that part's. */
+        int[] parts = {};
+        float[] moved = {};
+        LayerRenderer<EntityLivingBase>[] rest;
+        Rig(int id) { this.id = id; }
+    }
+
+    /** A layer the game draws itself, once the bodies stand. */
+    private static final class Later {
+        Rig rig;
+        double x, y, z;
+        float partial, body, swing, amount, age, head, pitch;
+        int block, sky;
+        boolean through;
+    }
+
+    private static final IntHashMap<Rig> RIGS = new IntHashMap<>();
+    private static final ArrayList<Rig> ALL = new ArrayList<>();
+    static final Boxes bodies = new Boxes(2048), fills = new Boxes(512), edges = new Boxes(512);
+    static boolean through;
+    private static final ArrayList<Later> LATER = new ArrayList<>();
+    private static int laters;
+    private static long now, last;
+    private static int budget;
+    private static boolean open, writing, taking, reported;
+    private static Object world;
+    private static final float[] stand = new float[Pose.SIZE];
+    private static float[] poses = new float[Pose.SIZE * 16];
+    private static final IdentityHashMap<ModelRenderer, Shape[]> SHAPES = new IdentityHashMap<>();
+    private static final FloatBuffer numbers = BufferUtils.createFloatBuffer(16);
+    static final float[] flash = {1, 0, 0, 0.3F};
+    private static long flashed;
+    static OptimalZoneMod mod;
+
+    // What is being written down.
+    private static final ArrayList<Piece> found = new ArrayList<>();
+    private static final ArrayList<float[]> hung = new ArrayList<>();
+    private static ModelRenderer[] main;
+    private static boolean broken, flashing;
+
+    private Bodies() {}
+
+    static void begin() {
+        open = false;
+        if (!on || !GlBoxes.possible() || Game.custom()) return;
+        now = System.nanoTime();
+        Object where = Minecraft.getMinecraft().theWorld;
+        if (world != where) { clear(); world = where; }
+        budget = 1 + (int) Math.min(ALL.size(), ALL.size() * (double) (now - last) / FRESH);
+        last = now;
+        bodies.clear();
+        fills.clear();
+        edges.clear();
+        through = false;
+        laters = 0;
+        open = true;
+    }
+
+    static void clear() {
+        for (Rig rig : ALL) RIGS.removeObject(rig.id);
+        ALL.clear();
+    }
+
+    /** All textures got new places. */
+    static void restart() { for (Rig rig : ALL) rig.read = 0; }
+
+    public static boolean writing() { return writing; }
+    /** While true, our other outline code leaves the living thing of an event to us. */
+    public static boolean taking() { return taking; }
+
+    /** In place of the call that draws an entity. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static void draw(Render render, Entity who, double x, double y, double z, float yaw, float partial) {
+        if (!open || writing || !(who instanceof EntityOtherPlayerMP && render.getClass() == RenderPlayer.class || who.getClass() == EntityArmorStand.class && render.getClass() == ArmorStandRenderer.class)
+                || !take((RendererLivingEntity<EntityLivingBase>) render, (EntityLivingBase) who, x, y, z, partial)) render.doRender(who, x, y, z, yaw, partial);
+    }
+
+    private static boolean take(RendererLivingEntity<EntityLivingBase> render, EntityLivingBase who, double x, double y, double z, float partial) {
+        if (who.ridingEntity != null || who.deathTime > 0 || render.renderOutlines || who instanceof EntityPlayer && (who.isPlayerSleeping() || ((EntityPlayer) who).isSpectator())) return false;
+        Rig rig = RIGS.lookup(who.getEntityId());
+        if (rig == null) {
+            rig = new Rig(who.getEntityId());
+            RIGS.addKey(rig.id, rig);
+            ALL.add(rig);
+        }
+        rig.seen = now;
+        if (rig.who != who || rig.render != render || changed(rig, who) || now - rig.read > FRESH && budget-- > 0) {
+            rig.who = who;
+            rig.render = render;
+            rig.read = now;
+            boolean slots = GlBoxes.crowded();
+            rig.refused = !write(rig, partial, x, y, z);
+            if (!slots && GlBoxes.crowded()) { restart(); return false; }
+        }
+        if (rig.refused) return false;
+        if (rig.away) return true;
+        taking = true;
+        try {
+            RenderLivingEvent before = new RenderLivingEvent.Pre(render, who, x, y, z, partial);
+            EventBus.postEvent(before);
+            if (before.isCancelled()) return true;
+            if (rig.pieces.length + rig.rest.length > 0 || rig.unseen && rig.real) build(rig, x, y, z, partial);
+            Names.draw((Render) render, who, x, y, z);
+            EventBus.postEvent(new RenderLivingEvent.Post(render, who, x, y, z, partial));
+        } finally { taking = false; }
+        return true;
+    }
+
+    /** Cheap signs that somebody has to be written down anew at once. */
+    private static boolean changed(Rig rig, EntityLivingBase who) {
+        if (rig.flags != who.getDataWatcher().getWatchableObjectByte(0)) return true;
+        for (int i = 0; i < 5; i++) if (rig.things[i] != who.getEquipmentInSlot(i)) return true;
+        return who instanceof AbstractClientPlayer player && (rig.skin != player.getLocationSkin() || rig.uses != player.getItemInUseCount() > 0);
+    }
+
+    private static float between(float from, float to, float partial) {
+        float way = to - from;
+        while (way < -180) way += 360;
+        while (way >= 180) way -= 360;
+        return from + partial * way;
+    }
+
+    private static void pose(Rig rig, float swing, float amount, float age, float head, float pitch, float partial) {
+        ModelBiped model = rig.model;
+        model.swingProgress = rig.who.getSwingProgress(partial);
+        model.isRiding = model.isChild = false;
+        model.heldItemLeft = rig.left;
+        model.heldItemRight = rig.right;
+        model.aimedBow = rig.aims;
+        model.isSneak = rig.sneaks && rig.who instanceof EntityPlayer;
+        model.setLivingAnimations(rig.who, swing, amount, partial);
+        model.setRotationAngles(swing, amount, age, head, pitch, PIXEL, rig.who);
+    }
+
+    private static void build(Rig rig, double x, double y, double z, float partial) {
+        EntityLivingBase who = rig.who;
+        float body = between(who.prevRenderYawOffset, who.renderYawOffset, partial), head = between(who.prevRotationYawHead, who.rotationYawHead, partial) - body;
+        float pitch = who.prevRotationPitch + (who.rotationPitch - who.prevRotationPitch) * partial, age = who.ticksExisted + partial;
+        float amount = Math.min(1, who.prevLimbSwingAmount + (who.limbSwingAmount - who.prevLimbSwingAmount) * partial), swing = who.limbSwing - who.limbSwingAmount * (1 - partial);
+        boolean player = who instanceof EntityPlayer;
+        if (rig.sneaks && player) y -= 0.125;
+        int block = Game.light(true), sky = Game.light(false);
+        boolean shown = rig.real && (rig.unseen ? mod.shouldRenderInvisOverlay() : mod.shouldRenderChams());
+        if (rig.pieces.length > 0 || shown) {
+            pose(rig, swing, amount, age, head, pitch, partial);
+            ModelRenderer[] parts = rig.bones;
+            Pose.stand(stand, x, y, z, body, rig.scale, LIFT - (rig.sneaks ? 0.2F : 0));
+            int[] from = rig.parts;
+            if (poses.length < from.length * Pose.SIZE) poses = new float[from.length * Pose.SIZE];
+            for (int i = 0; i < from.length; i++) {
+                ModelRenderer p = parts[from[i]];
+                Pose.part(stand, poses, i * Pose.SIZE, p.rotationPointX * PIXEL + p.offsetX + rig.moved[i * 3], p.rotationPointY * PIXEL + p.offsetY + rig.moved[i * 3 + 1],
+                        p.rotationPointZ * PIXEL + p.offsetZ + rig.moved[i * 3 + 2], p.rotateAngleX, p.rotateAngleY, p.rotateAngleZ);
+            }
+            int hidden = 0, marks = 0;
+            if (shown) {
+                OverlayColorResolver.Color color = rig.unseen ? OverlayColorResolver.invisiblePlayer() : OverlayColorResolver.colorFor((EntityPlayer) who), dark = color.darker();
+                if (!rig.unseen) { hidden = Boxes.color(color.red, color.green, color.blue, FILL); marks = Boxes.SEEN_THROUGH; through = true; }
+                int state = Boxes.state(block, sky, 0, rig.unseen ? Boxes.FRONT : 0);
+                int fill = Boxes.color(color.red, color.green, color.blue, rig.unseen ? UNSEEN_FILL : FILL), edge = Boxes.color(dark.red, dark.green, dark.blue, rig.unseen ? UNSEEN_EDGE : EDGE);
+                float mx = (float) x, my = (float) y + rig.scale * LIFT, mz = (float) z;
+                // The first six matrices are the plain parts; around each lies its outer layer.
+                for (int i = 0; i < 6; i++) for (Shape shape : shapes(parts[6 + i])) {
+                    fills.plain(shape, poses, i * Pose.SIZE, 1, mx, my, mz, fill, state);
+                    edges.plain(shape, poses, i * Pose.SIZE, GROWN, mx, my, mz, edge, state);
+                }
+            }
+            boolean hurt = who.hurtTime > 0;
+            if (hurt) flash(rig, partial);
+            int plain = Boxes.state(block, sky, 0, marks), red = Boxes.state(block, sky, 1, marks);
+            for (Piece p : rig.pieces) bodies.add(p.shape, poses, p.pose * Pose.SIZE, p.slot.place(), p.texels, p.color, (hurt && p.flash ? red : plain) | (p.solid ? Boxes.SOLID << 24 : 0), hidden);
+        }
+        if (rig.rest.length > 0) {
+            if (laters == LATER.size()) LATER.add(new Later());
+            Later l = LATER.get(laters++);
+            l.rig = rig; l.x = x; l.y = y; l.z = z; l.partial = partial; l.body = body; l.swing = swing; l.amount = amount; l.age = age; l.head = head; l.pitch = pitch; l.block = block; l.sky = sky;
+            l.through = shown && !rig.unseen;
+        }
+    }
+
+    static void end() {
+        if (!open) return;
+        open = false;
+        try {
+            if (bodies.count() + fills.count() > 0) {
+                if (!reported) { reported = true; OptimalZoneMod.log("[ATW Overlay] Players, armor and outlines of a crowd in one buffer"); }
+                GlBoxes.bodies();
+            }
+            for (int i = 0; i < laters; i++) later(LATER.get(i));
+            if (laters > 0) { GlStateManager.disableBlend(); GlStateManager.enableCull(); GlStateManager.color(1, 1, 1, 1); }
+            if (fills.count() > 0) GlBoxes.outlines();
+        } catch (RuntimeException | LinkageError error) {
+            on = false;
+            OptimalZoneMod.log("[ATW Overlay] Players in the old way: " + error);
+        }
+        for (int i = 0; i < 4 && !ALL.isEmpty(); i++) {
+            Rig rig = ALL.remove(ALL.size() - 1);
+            if (now - rig.seen > GONE) RIGS.removeObject(rig.id);
+            else ALL.add(0, rig);
+        }
+    }
+
+    private static void later(Later l) {
+        Rig rig = l.rig;
+        RendererLivingEntity<EntityLivingBase> render = rig.render;
+        GlStateManager.pushMatrix();
+        GlStateManager.disableCull();
+        GlStateManager.enableBlend();
+        GlStateManager.blendFunc(770, 771);
+        OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, l.block, l.sky);
+        GlStateManager.color(1, 1, 1, 1);
+        GlStateManager.translate((float) l.x, (float) l.y, (float) l.z);
+        GlStateManager.rotate(180 - l.body, 0, 1, 0);
+        GlStateManager.enableRescaleNormal();
+        GlStateManager.scale(-rig.scale, -rig.scale, rig.scale);
+        GlStateManager.translate(0, -LIFT, 0);
+        GlStateManager.enableAlpha();
+        if (l.through) { GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL); GL11.glPolygonOffset(1, -1_100_000); }
+        try {
+            pose(rig, l.swing, l.amount, l.age, l.head, l.pitch, l.partial);
+            for (LayerRenderer<EntityLivingBase> layer : rig.rest) {
+                boolean bright = render.setBrightness(rig.who, l.partial, layer.shouldCombineTextures());
+                layer.doRenderLayer(rig.who, l.swing, l.amount, l.partial, l.age, l.head, l.pitch, PIXEL);
+                if (bright) render.unsetBrightness();
+            }
+        } finally {
+            if (l.through) { GL11.glPolygonOffset(0, 0); GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL); }
+            GlStateManager.disableRescaleNormal();
+            GlStateManager.popMatrix();
+        }
+    }
+
+    /** The color of a hit is a setting of Lunar's. Asked through the game's own code, once a second while somebody is hurt. */
+    private static void flash(Rig rig, float partial) {
+        if (now - flashed < FRESH) return;
+        flashed = now;
+        if (!rig.render.setBrightness(rig.who, partial, true)) return;
+        for (int i = 0; i < 4; i++) flash[i] = rig.render.brightnessBuffer.get(i);
+        rig.render.unsetBrightness();
+    }
+
+    // ---- Writing somebody down ----
+
+    /** The six plain parts, then those that lie around them in the same order, then what only a stand has. */
+    private static ModelRenderer[] parts(ModelBase model) {
+        ModelBiped b = (ModelBiped) model;
+        ModelRenderer[] all;
+        if (model.getClass() == ModelPlayer.class) {
+            ModelPlayer p = (ModelPlayer) model;
+            all = new ModelRenderer[]{b.bipedHead, b.bipedBody, b.bipedRightArm, b.bipedLeftArm, b.bipedRightLeg, b.bipedLeftLeg, b.bipedHeadwear, p.bipedBodyWear, p.bipedRightArmwear, p.bipedLeftArmwear, p.bipedRightLegwear, p.bipedLeftLegwear};
+        } else if (model.getClass() == ModelArmorStand.class) {
+            ModelArmorStand s = (ModelArmorStand) model;
+            all = new ModelRenderer[]{b.bipedHead, b.bipedBody, b.bipedRightArm, b.bipedLeftArm, b.bipedRightLeg, b.bipedLeftLeg, b.bipedHeadwear, s.standRightSide, s.standLeftSide, s.standWaist, s.standBase};
+        } else all = new ModelRenderer[]{b.bipedHead, b.bipedBody, b.bipedRightArm, b.bipedLeftArm, b.bipedRightLeg, b.bipedLeftLeg, b.bipedHeadwear};
+        return all;
+    }
+
+    private static boolean write(Rig rig, float partial, double x, double y, double z) {
+        EntityLivingBase who = rig.who;
+        RendererLivingEntity<EntityLivingBase> render = rig.render;
+        rig.flags = who.getDataWatcher().getWatchableObjectByte(0);
+        for (int i = 0; i < 5; i++) rig.things[i] = who.getEquipmentInSlot(i);
+        AbstractClientPlayer player = who instanceof AbstractClientPlayer p ? p : null;
+        rig.skin = player == null ? null : player.getLocationSkin();
+        rig.uses = player != null && player.getItemInUseCount() > 0;
+        rig.sneaks = who.isSneaking();
+        rig.unseen = who.isInvisible();
+        rig.real = player != null && OverlayPlayerClassifier.shouldTreatAsRealPlayer(player);
+        rig.pieces = new Piece[0];
+        rig.parts = new int[0];
+        rig.rest = none();
+        rig.away = false;
+        boolean bare = true;
+        for (ItemStack thing : rig.things) bare &= thing == null;
+        // A stand that only carries a name.
+        if (player == null && rig.unseen && bare) return true;
+        if (!(render.getMainModel() instanceof ModelBiped model) || model.getClass() != (player != null ? ModelPlayer.class : ModelArmorStand.class) || who.isChild()) return false;
+        if (rig.unseen && !who.isInvisibleToPlayer(Minecraft.getMinecraft().thePlayer)) return false;
+        rig.model = model;
+        rig.bones = main = parts(model);
+        boolean fan = player != null && Lunar.known(player);
+        if (fan && Lunar.dances(player)) return false;
+        found.clear();
+        hung.clear();
+        broken = false;
+        GL11.glPushMatrix();
+        int before = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        ArrayList<LayerRenderer<EntityLivingBase>> rest = new ArrayList<>();
+        try {
+            if (player != null) {
+                if (Lunar.hides(render, player, x, y, z, partial)) { rig.away = true; return true; }
+                ((RenderPlayer) (Object) render).setModelVisibilities(player);
+            }
+            rig.left = model.heldItemLeft;
+            rig.right = model.heldItemRight;
+            rig.aims = model.aimedBow;
+            if (!stands(rig, partial)) return false;
+            float age = who.ticksExisted + partial, swing = who.limbSwing, amount = Math.min(1, who.limbSwingAmount), head = who.rotationYawHead - who.renderYawOffset, pitch = who.rotationPitch;
+            pose(rig, swing, amount, age, head, pitch, partial);
+            // Outlines count on the first six matrices.
+            for (int i = 0; i < 6; i++) hung.add(new float[]{i, 0, 0, 0});
+            writing = true;
+            flashing = true;
+            GlStateManager.color(1, 1, 1, 1);
+            Lunar.model(render, who, swing, amount, age, head, pitch, PIXEL);
+            for (LayerRenderer<EntityLivingBase> layer : render.layerRenderers) {
+                Object kind = layer;
+                if (kind instanceof LayerBipedArmor) {
+                    boolean shining = false;
+                    for (int i = 1; i < 5; i++) shining |= rig.things[i] != null && rig.things[i].hasEffect();
+                    if (shining) rest.add(layer);
+                    else {
+                        flashing = layer.shouldCombineTextures();
+                        layer.doRenderLayer(who, swing, amount, partial, age, head, pitch, PIXEL);
+                    }
+                } else if (kind instanceof LayerHeldItem) { if (rig.things[0] != null) rest.add(layer); }
+                else if (kind instanceof LayerCustomHead) { if (rig.things[4] != null && !(rig.things[4].getItem() instanceof ItemArmor)) rest.add(layer); }
+                else if (kind instanceof LayerArrow) { if (who.getArrowCountInEntity() > 0) rest.add(layer); }
+                else if (kind instanceof LayerDeadmau5Head) { if ("deadmau5".equals(who.getName())) rest.add(layer); }
+                else if (kind instanceof LayerCape) { if (!rig.unseen && (fan || player.getLocationCape() != null)) rest.add(layer); }
+                else if (fan || !Lunar.theirs(layer)) rest.add(layer);
+            }
+        } finally {
+            writing = false;
+            GL11.glPopMatrix();
+            GlStateManager.bindTexture(before);
+            GlStateManager.color(1, 1, 1, 1);
+        }
+        if (broken) return false;
+        rig.pieces = found.toArray(new Piece[0]);
+        rig.rest = rest.toArray(none());
+        rig.parts = new int[hung.size()];
+        rig.moved = new float[hung.size() * 3];
+        for (int i = 0; i < hung.size(); i++) {
+            rig.parts[i] = (int) hung.get(i)[0];
+            System.arraycopy(hung.get(i), 1, rig.moved, i * 3, 3);
+        }
+        return true;
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"}) private static LayerRenderer<EntityLivingBase>[] none() { return new LayerRenderer[0]; }
+
+    /** Whether the game turns and scales this one as we do: names and servers can put somebody on their head. */
+    private static boolean stands(Rig rig, float partial) {
+        GL11.glPushMatrix();
+        GL11.glLoadIdentity();
+        rig.render.rotateCorpse(rig.who, rig.who.ticksExisted, 30, partial);
+        rig.render.preRenderCallback(rig.who, partial);
+        numbers.clear();
+        GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, numbers);
+        GL11.glPopMatrix();
+        rig.scale = numbers.get(5);
+        float c = (float) Math.cos(Math.toRadians(150)) * rig.scale, s = (float) Math.sin(Math.toRadians(150)) * rig.scale;
+        float[] want = {c, 0, -s, 0, 0, rig.scale, 0, 0, s, 0, c, 0, 0, 0, 0, 1};
+        for (int i = 0; i < 16; i++) if (Math.abs(numbers.get(i) - want[i]) > 1e-4) return false;
+        return rig.scale > 0;
+    }
+
+    /** Called by {@link com.atw.optimalzone.hook.CrowdHook} where a model would draw itself. */
+    public static void model(ModelBase model, Entity who, float swing, float amount, float age, float head, float pitch, float scale) {
+        if (broken) return;
+        if (!(model instanceof ModelBiped) || scale != PIXEL || model.isChild) { broken = true; return; }
+        model.setRotationAngles(swing, amount, age, head, pitch, scale, who);
+        Class<?> type = model.getClass();
+        if (type != ModelPlayer.class && type != ModelArmorStand.class && type != ModelBiped.class && !(model instanceof ModelArmorStandArmor)) { broken = true; return; }
+        ModelRenderer[] parts = parts(model);
+        numbers.clear();
+        GL11.glGetFloat(GL11.GL_CURRENT_COLOR, numbers);
+        int color = Boxes.color(numbers.get(0), numbers.get(1), numbers.get(2), numbers.get(3)), texture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        boolean solid = !GL11.glIsEnabled(GL11.GL_BLEND);
+        Atlas.Slot slot = null;
+        for (int i = 0; i < parts.length; i++) {
+            ModelRenderer part = parts[i];
+            if (part.isHidden || !part.showModel) continue;
+            Shape[] shapes = shapes(part);
+            if (shapes == null) { broken = true; return; }
+            if (slot == null && (slot = GlBoxes.slot(texture)) == null) { broken = true; return; }
+            // On which part of the main model does it hang? An outer layer turns with what it covers, a stand's extra sticks turn by themselves.
+            int base = i < 6 ? i : i == 6 ? 0 : type == ModelPlayer.class ? i - 6 : i;
+            ModelRenderer from = main[base];
+            if (from.rotateAngleX != part.rotateAngleX || from.rotateAngleY != part.rotateAngleY || from.rotateAngleZ != part.rotateAngleZ) { broken = true; return; }
+            int pose = hang(base, (part.rotationPointX - from.rotationPointX) * PIXEL + part.offsetX - from.offsetX, (part.rotationPointY - from.rotationPointY) * PIXEL + part.offsetY - from.offsetY,
+                    (part.rotationPointZ - from.rotationPointZ) * PIXEL + part.offsetZ - from.offsetZ);
+            for (Shape shape : shapes) {
+                Piece piece = new Piece();
+                piece.pose = pose;
+                piece.shape = shape;
+                piece.slot = slot;
+                piece.texels = slot.texels(part.textureWidth, part.textureHeight);
+                piece.color = color;
+                piece.flash = flashing;
+                piece.solid = solid;
+                found.add(piece);
+            }
+        }
+    }
+
+    private static int hang(int base, float x, float y, float z) {
+        for (int i = 0; i < hung.size(); i++) {
+            float[] h = hung.get(i);
+            if (h[0] == base && Math.abs(h[1] - x) + Math.abs(h[2] - y) + Math.abs(h[3] - z) < 1e-5) return i;
+        }
+        hung.add(new float[]{base, x, y, z});
+        return hung.size() - 1;
+    }
+
+    private static final Shape[] UNKNOWN = {};
+
+    /** The part's boxes by the common rule, or null when a corner is somewhere else. */
+    private static Shape[] shapes(ModelRenderer part) {
+        Shape[] known = SHAPES.get(part);
+        if (known == null) SHAPES.put(part, known = read(part));
+        return known == UNKNOWN ? null : known;
+    }
+
+    private static Shape[] read(ModelRenderer part) {
+        if (part.getClass() != ModelRenderer.class || part.childModels != null && !part.childModels.isEmpty() || Game.altered(part)) return UNKNOWN;
+        Shape[] all = new Shape[part.cubeList.size()];
+        for (int i = 0; i < all.length; i++) {
+            TexturedQuad[] quads = part.cubeList.get(i).quadList;
+            if (quads.length != 6) return UNKNOWN;
+            float[] low = {9e9F, 9e9F, 9e9F}, high = {-9e9F, -9e9F, -9e9F};
+            float[][] uv = new float[6][];
+            for (int q = 0; q < 6; q++) {
+                float[] r = uv[q] = new float[]{9e9F, 9e9F, -9e9F, -9e9F};
+                if (quads[q].vertexPositions.length != 4) return UNKNOWN;
+                for (PositionTextureVertex v : quads[q].vertexPositions) {
+                    float[] p = {(float) v.vector3D.xCoord, (float) v.vector3D.yCoord, (float) v.vector3D.zCoord};
+                    for (int k = 0; k < 3; k++) { low[k] = Math.min(low[k], p[k]); high[k] = Math.max(high[k], p[k]); }
+                    r[0] = Math.min(r[0], v.texturePositionX * part.textureWidth); r[1] = Math.min(r[1], v.texturePositionY * part.textureHeight);
+                    r[2] = Math.max(r[2], v.texturePositionX * part.textureWidth); r[3] = Math.max(r[3], v.texturePositionY * part.textureHeight);
+                }
+            }
+            int deep = Math.round(uv[1][2] - uv[1][0]), tall = Math.round(uv[1][3] - uv[1][1]), wide = Math.round(uv[4][2] - uv[4][0]), u = Math.round(uv[1][0]), v = Math.round(uv[2][1]);
+            Shape shape = null;
+            for (int turn = 0; turn < 2 && shape == null; turn++) {
+                Shape s = new Shape(low[0] * PIXEL, low[1] * PIXEL, low[2] * PIXEL, high[0] * PIXEL, high[1] * PIXEL, high[2] * PIXEL, turn == 1, u, v, wide, tall, deep);
+                boolean fits = true;
+                for (TexturedQuad quad : quads) for (PositionTextureVertex c : quad.vertexPositions)
+                    fits &= s.has((float) c.vector3D.xCoord * PIXEL, (float) c.vector3D.yCoord * PIXEL, (float) c.vector3D.zCoord * PIXEL, c.texturePositionX * part.textureWidth, c.texturePositionY * part.textureHeight);
+                if (fits) shape = s;
+            }
+            if (shape == null) return UNKNOWN;
+            all[i] = shape;
+        }
+        return all;
+    }
+}

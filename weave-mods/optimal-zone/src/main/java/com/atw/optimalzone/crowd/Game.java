@@ -1,7 +1,9 @@
 package com.atw.optimalzone.crowd;
 
+import com.atw.optimalzone.OptimalZoneMod;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.model.ModelRenderer;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
@@ -18,9 +20,14 @@ public final class Game {
 
     private Game() {}
 
-    public static void begin() { Names.begin(); }
+    public static void use(OptimalZoneMod mod) { Bodies.mod = mod; }
 
-    public static void end() { Names.end(); }
+    public static void begin() { Names.begin(); Bodies.begin(); }
+
+    public static void end() { Bodies.end(); Names.end(); }
+
+    /** The game deletes a texture. */
+    public static void gone(int texture) { GlBoxes.gone(texture); }
 
     private static MethodHandle light(String name) {
         try { return MethodHandles.publicLookup().findStaticGetter(OpenGlHelper.class, name, float.class); }
@@ -38,6 +45,29 @@ public final class Game {
             if (shaders == null) shaders = MethodHandles.publicLookup().findStatic(Class.forName("net.optifine.Config"), "isShaders", MethodType.methodType(boolean.class));
             return (boolean) shaders.invokeExact();
         } catch (Throwable unknown) { return true; }
+    }
+
+    private static MethodHandle glowing, custom;
+
+    /** A pack brings models of its own or parts that glow. */
+    static boolean custom() {
+        try {
+            if (custom == null) {
+                MethodType yes = MethodType.methodType(boolean.class);
+                glowing = MethodHandles.publicLookup().findStatic(Class.forName("net.optifine.EmissiveTextures"), "isActive", yes);
+                custom = MethodHandles.publicLookup().findStatic(Class.forName("net.optifine.entity.model.CustomEntityModels"), "isActive", yes);
+            }
+            return (boolean) glowing.invokeExact() || (boolean) custom.invokeExact();
+        } catch (Throwable unknown) { return true; }
+    }
+
+    /** OptiFine can give a part a texture, sprites, a script or a scale of its own. */
+    static boolean altered(ModelRenderer part) {
+        try {
+            for (String name : new String[]{"textureLocation", "modelUpdater"}) if (ModelRenderer.class.getField(name).get(part) != null) return true;
+            for (String name : new String[]{"scaleX", "scaleY", "scaleZ"}) if (ModelRenderer.class.getField(name).getFloat(part) != 1) return true;
+            return !((java.util.List<?>) ModelRenderer.class.getField("spriteList").get(part)).isEmpty();
+        } catch (ReflectiveOperationException other) { return true; }
     }
 
     static ResourceLocation letters(int page) {
