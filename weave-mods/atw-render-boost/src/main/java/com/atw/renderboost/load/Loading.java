@@ -25,7 +25,7 @@ public final class Loading {
     private static final long EARLY = 10_000_000L, FRAME = 4_000_000L, MOST = 20_000_000_000L;
     /** Not final, so that a test can compare within one game. */
     static boolean PACE = on("pace"), AIR = on("air"), AGAIN = on("again"), SEARCH = on("search");
-    private static final int BUILDERS = Math.max(1, Runtime.getRuntime().availableProcessors() - 2);
+    static final int BUILDERS = Math.max(1, Runtime.getRuntime().availableProcessors() - 2);
     /** Pieces that wait for a builder, and finished ones that wait to be sent. */
     private static final Field BUILD = PACE ? queue("queueChunkUpdates") : null, SEND = PACE ? queue("queueChunkUploads") : null;
     private static CompiledChunk air;
@@ -43,7 +43,7 @@ public final class Loading {
 
     private Loading() {}
 
-    public static boolean on(String part) { return ("," + System.getProperty("atw.ground.load", "place,again,search,air,pace,own") + ",").contains("," + part + ","); }
+    public static boolean on(String part) { return ("," + System.getProperty("atw.ground.load", "place,again,search,air,pace,own,spare") + ",").contains("," + part + ","); }
 
     /** True until the first view after a change of world is whole. Then a few long frames are fine. */
     static boolean first() {
@@ -60,6 +60,8 @@ public final class Loading {
      */
     public static int pace(int chosen, Set<?> open, Object builders) {
         if (!PACE) return chosen;
+        // By time and not by number, see there.
+        if (SpareTime.limited() && !first()) return 1000;
         long now = System.nanoTime(), took = now - before;
         before = now;
         if (open.size() <= 2) return chosen;
@@ -92,7 +94,7 @@ public final class Loading {
     }
 
     /** Until when finished pieces may be sent to the graphics card in this frame. OptiFine sends all there are; while playing there are few. */
-    public static long until(long theirs) { return PACE && first() ? Math.min(theirs, System.nanoTime() + EARLY) : theirs; }
+    public static long until(long theirs) { return PACE && first() ? Math.min(theirs, System.nanoTime() + EARLY) : SpareTime.until(theirs); }
 
     /**
      * A place of the renderer's grid now stands for another piece of ground. Minecraft forgets to have it built: one that was looked at before the server had

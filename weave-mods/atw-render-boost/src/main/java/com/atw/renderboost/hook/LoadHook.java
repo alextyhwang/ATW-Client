@@ -111,8 +111,12 @@ public final class LoadHook extends Hook implements Opcodes {
                 method.instructions.insert(insn, more);
                 done = 1;
             }
+            // The last of its two calls, where the pieces in view are handed out.
+            if (done == 1 && call.name.equals("updateChunkLater") && call.desc.equals("(L" + PIECE + ";)Z"))
+                method.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, OURS + "SpareTime", "later", "(L" + BUILDERS + ";L" + PIECE + ";)Z", false));
             if (call.name.equals("runChunkUploads") && call.desc.equals("(J)Z")) method.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, OURS + "Loading", "until", "(J)J", false));
         }
+        if (done == 1) for (AbstractInsnNode insn : method.instructions.toArray()) if (insn.getOpcode() == RETURN) method.instructions.insertBefore(insn, new MethodInsnNode(INVOKESTATIC, OURS + "SpareTime", "done", "()V", false));
         return done;
     }
 

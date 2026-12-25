@@ -193,6 +193,7 @@ public final class RenderRuntime {
         }
         NameProbeRuntime.frame(now);
         exportNameProbe();
+        com.atw.renderboost.load.SpareTime.begins(now);
         frameStarted = now;
         hudDepth = glyphDepth = 0;
         hudNs = 0;

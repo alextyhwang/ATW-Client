@@ -24,7 +24,7 @@ new Lunar or OptiFine must cost speed at worst, never a picture.
 | `RegionChoiceHook` | No Render Regions while a shader pack is on | OptiFine's option or the making of the pieces looks different; on a Mac | `-Datw.pack.regions=true`: with a pack too |
 | `SkyHook`, sky | Draws the sky after the solid ground, see [below](#the-sky-after-the-ground) | a shader pack, clouds, the Nether and the End, red and blue glasses, another order of drawing. Off on a Mac, where nobody measured it | `-Datw.sky.later=false`, on a Mac `=true` |
 | `SkyHook`, outlines | The picture into which glowing entities are drawn is not laid over the screen while it is empty (`OutlinePicture`) | Lunar does not note any more whether it is empty | `-Datw.outline.empty=false` |
-| `LoadHook` | All of the map appears after a change of world, and sooner, see [below](#how-the-ground-appears) | a field or a place in the code it needs is missing: that part only, and the log says how many were found | `-Datw.ground.load=` with the parts that stay on: `place,again,search,air,pace,own` |
+| `LoadHook` | All of the map appears after a change of world, and sooner, see [below](#how-the-ground-appears) | a field or a place in the code it needs is missing: that part only, and the log says how many were found | `-Datw.ground.load=` with the parts that stay on: `place,again,search,air,pace,own,spare` |
 | `LeavingHook` | Leaving a world of one's own cannot stand still any more (`Leaving`). Minecraft waits without end for a last task of its own server, which may have ended already. And an empty `usercache.json`, left by a computer that stopped while it was written, no longer keeps the game from starting | the place in the code looks different: that one stays as it is, and the log says UNAVAILABLE | none |
 | `StillHook`, wood | The wood of item frames is kept on the graphics card, one mesh for each model (`FrameWood`). Minecraft sends each of its sides as a draw of its own | a shader pack, a wood whose picture moves, a texture for each sprite (antialiasing, anisotropic filter) | `-Datw.ground.frames=false`, already so on a Mac |
 | `StillHook`, maps | The maps in item frames in one draw, from one texture for up to 64 of them (`FrameMaps`), and no throwaway entity for each. Behind the see-through part of a map the neighbor's wood now always shows; before, it depended on which frame came first | a shader pack, a map with marks on it, more maps in view than places | `-Datw.ground.maps=false` |
@@ -183,8 +183,21 @@ moves far enough or presses F3 + A. `Loading` holds the parts, `LoadHook` the pl
 | `air` | Only the ways through built pieces are known, so the search gets one piece further each time a builder is done. A piece without blocks needs no builder: it is what the builder would make of it at once |
 | `pace` | OptiFine gives the builders one or two pieces a frame, so a map takes as long as the frames do. Until the first view is whole, 20 s at most, they now get what they can work off, and finished pieces go to the graphics card for up to 10 ms a frame. Afterwards as many a second as at 250 FPS, and OptiFine sends them as ever: a limit there would make a block that changes near the player wait behind them |
 | `own` | A piece in which the player places or breaks a block has to show it in the frame of that tick, so OptiFine builds it in this frame, and everything waits. See [below](#the-players-own-blocks) |
+| `spare` | With a limit or VSync there are few frames, and each gives the builders little and sends once. See [below](#with-a-limit-or-vsync) |
 
 Nothing of this sends or holds back a packet. A shader pack changes nothing about it.
+
+### With a limit or VSync
+
+A limited frame is mostly waiting. So after a turn to new ground at 60 FPS it took 1.8 s until all was there, and without a limit 0.2 s on the same computer. `SpareTime` goes on with the ground while the game would wait: it sends
+finished pieces, which gives the builders their memory back, and hands them the next. With a limit that is after the window is shown, with VSync before, because there the waiting is in showing it.
+
+- It ends 1 ms before the next frame is due, with VSync a quarter of a frame, since the graphics card has to be done too. What a frame needs after its ground is known from the 32 before it.
+- The builders share the processor with the game's ticks. All of them busy made a tick on the laptop twice as long, and that was the late frame. So only as many pieces are under way as the longest frames leave room for
+  (`room`), and it gets fewer by itself when ticks get slower. At 144 FPS that is about half of the builders.
+- A single piece can take longer than the time that is left: when its region has to grow, or the card is behind. That happens no more often per turn than it did before, only within a shorter time.
+- With VSync the ground makes the window be handed over later within the same turn of the screen. Whoever measures between two such calls sees one longer frame at the beginning that nobody sees on the screen.
+- Without a limit nothing changes, and until the first view after a change of world is whole `pace` decides.
 
 ### The player's own blocks
 
