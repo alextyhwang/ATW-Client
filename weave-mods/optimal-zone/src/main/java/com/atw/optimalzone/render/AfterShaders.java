@@ -159,11 +159,13 @@ public final class AfterShaders {
         GlStateManager.depthMask(false);
         // The pack drew them with a program of its own, so the depth is the same but for the last digits.
         GlStateManager.enablePolygonOffset();
-        GlStateManager.doPolygonOffset(-2, -64);
+        GL11.glEnable(GL11.GL_POLYGON_OFFSET_LINE);
+        GlStateManager.doPolygonOffset(-0.5F, -16);
         boolean some;
         try { some = people.getAsBoolean(); }
         finally {
             GlStateManager.doPolygonOffset(0, 0);
+            GL11.glDisable(GL11.GL_POLYGON_OFFSET_LINE);
             GlStateManager.disablePolygonOffset();
         }
         if (some) {

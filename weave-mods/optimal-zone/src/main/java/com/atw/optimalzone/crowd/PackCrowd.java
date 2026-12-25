@@ -86,12 +86,19 @@ final class PackCrowd {
             GL11.glVertexPointer(3, GL11.GL_FLOAT, 56, 0L);
             GL11.glTexCoordPointer(2, GL11.GL_FLOAT, 56, 16L);
             GlStateManager.disableCull();
-            for (PackPiece piece : pieces) {
-                if (piece.kind != PackPiece.BODY && piece.kind != PackPiece.THING) continue;
-                GlStateManager.bindTexture(piece.texture);
-                GL14.glMultiDrawArrays(GL11.GL_QUADS, piece.first, piece.count);
+            // Once more by their edges: many packs shift each picture by part of a pixel, and a bright line would show beside them.
+            for (int way : new int[]{GL11.GL_FILL, GL11.GL_LINE}) {
+                GL11.glPolygonMode(GL11.GL_FRONT_AND_BACK, way);
+                if (way == GL11.GL_LINE) GL11.glLineWidth(3);
+                for (PackPiece piece : pieces) {
+                    if (piece.kind != PackPiece.BODY && piece.kind != PackPiece.THING) continue;
+                    GlStateManager.bindTexture(piece.texture);
+                    GL14.glMultiDrawArrays(GL11.GL_QUADS, piece.first, piece.count);
+                }
             }
         } finally {
+            GL11.glPolygonMode(GL11.GL_FRONT_AND_BACK, GL11.GL_FILL);
+            GL11.glLineWidth(1);
             GL11.glDisableClientState(VERTEX);
             GL11.glDisableClientState(PLACE);
             GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
