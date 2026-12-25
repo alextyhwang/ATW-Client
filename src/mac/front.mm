@@ -74,8 +74,3 @@ extern "C" __attribute__((visibility("default"))) int Agent_OnLoad(void* machine
     }
     return 0;
 }
-
-// For WindowMode.start.
-extern "C" __attribute__((visibility("default"))) unsigned char Java_com_atw_rebrand_render_WindowMode_front(void* env, void* self) {
-    @autoreleasepool { return Front::ours(); }
-}
