@@ -588,6 +588,7 @@ public final class Driver implements Runnable {
             //#endif
             //#if MC >= 12000
             case "connect": Watch.connect(with); break;
+            case "ground": Ground.next(with); break;
             case "servers": Mc.open(new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(new net.minecraft.client.gui.screens.TitleScreen())); break;
             case "places": Watch.buttons(); break;
             case "cancel": Watch.cancel(with.equals("esc")); break;
