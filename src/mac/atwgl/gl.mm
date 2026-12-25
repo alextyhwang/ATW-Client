@@ -9,6 +9,7 @@
 #include <functional>
 #include <future>
 #include <mutex>
+#include <set>
 #include <memory>
 #include <time.h>
 #include <simd/simd.h>
@@ -127,7 +128,10 @@ std::vector<Mat> stacks[10];    // model view, projection, then one for each tex
 bool dirty=true; Piece builtinAt{}; uint64_t builtinFrame=0;
 std::unordered_map<unsigned,std::unique_ptr<Texture>> textures; std::unordered_map<unsigned,Buffer> buffers; std::unordered_map<unsigned,Fbo> fbos; std::unordered_map<unsigned,Render> renders;
 std::unordered_map<unsigned,ShaderObject> shaders; std::unordered_map<unsigned,ProgramObject> programs; std::unordered_map<unsigned,std::vector<std::function<void()>>> lists; std::unordered_map<unsigned,std::vector<uint64_t>> queries;
-unsigned names=1,shaderNames=1,listNames=1,listBase=0,elementBuffer=0,framebuffer=0,renderbuffer=0,program=0,compiling=0; std::vector<std::function<void()>>* list=nullptr; GLenum error=0;
+unsigned names=1,shaderNames=1,listBase=0,elementBuffer=0,framebuffer=0,renderbuffer=0,program=0,compiling=0; std::vector<std::function<void()>>* list=nullptr; GLenum error=0;
+/** Numbers as other drivers give them: the lowest free one. Minecraft and Lunar keep some past their end and count on it. */
+struct Numbers { unsigned next=1; std::set<unsigned> free; unsigned take() { if (free.empty()) return next++; unsigned n=*free.begin(); free.erase(free.begin()); return n; } void give(unsigned n) { if (n && n<next) free.insert(n); } void mine(unsigned n) { free.erase(n); while (next<=n) { if (next<n) free.insert(next); ++next; } } };
+Numbers textureNumbers,bufferNumbers,listNumbers,fboNumbers,renderNumbers;
 int windowW=1,windowH=1; Fbo window; Render windowColor,windowDepth; struct { int row=0,skipRows=0,skipPixels=0,align=4; } unpack,pack;
 Mesh now; bool drawing=false; Texture white;
 std::vector<Layout> layouts; std::unordered_map<std::string,uint32_t> layoutIds; std::unordered_map<std::string,id<MTLRenderPipelineState>> pipelines; std::unordered_map<std::string,id<MTLDepthStencilState>> depths; std::unordered_map<unsigned,id<MTLSamplerState>> samplers;
@@ -533,11 +537,11 @@ API void glCallLists(GLsizei n,GLenum t,const GLvoid* p) { for (int i=0;i<n;++i)
 API void glListBase(GLuint b) { listBase=b; }
 API void glEnd(void) { drawing=false; if (!list) { show(now); return; } auto m=std::make_shared<Mesh>(now); if (!m->corners.empty()) m->b=[frame.dev newBufferWithBytes:m->corners.data() length:m->corners.size()*sizeof(Corner) options:MTLResourceStorageModeShared];
     V4 color=s.color; list->push_back([m,color]{ show(*m); if (m->has&1) { s.color=color; dirty=true; } }); }
-API GLuint glGenLists(GLsizei n) { GLuint f=listNames; listNames+=n; return f; }
+API GLuint glGenLists(GLsizei n) { GLuint f; if (n==1) f=listNumbers.take(); else { f=listNumbers.next; listNumbers.next+=n; } for (GLsizei i=0;i<n;++i) lists[f+i]; return f; }
 API void glNewList(GLuint n,GLenum m) { ready(); if (m!=GL_COMPILE) doubt("lists that draw at once"); lists[n].clear(); list=&lists[n]; compiling=n; }
 API void glEndList(void) { list=nullptr; compiling=0; }
 API void glCallList(GLuint n) { LISTED(glCallList(n)); auto f=lists.find(n); if (f==lists.end()) return; for (size_t i=0;i<f->second.size();++i) f->second[i](); }
-API void glDeleteLists(GLuint n,GLsizei many) { for (GLsizei i=0;i<many;++i) lists.erase(n+i); }
+API void glDeleteLists(GLuint n,GLsizei many) { for (GLsizei i=0;i<many;++i) if (lists.erase(n+i)) listNumbers.give(n+i); }
 
 // ---- Arrays and buffers ----
 static unsigned copyFrom,copyTo;
@@ -565,8 +569,8 @@ API void glCopyBufferSubData(GLenum a,GLenum b,GLintptr from,GLintptr to,GLsizei
     // In order with this frame's draws, and through memory in between, as the ranges of one buffer may overlap.
     auto q=frame.room(n,256); bool first=x.used!=frame.number&&y.used!=frame.number; Move m{}; m.fromBuffer=x.b; m.from=from; m.toBuffer=q.b; m.to=q.at; m.bytes=n; frame.move(m,first); Move k{}; k.fromBuffer=q.b; k.from=q.at; k.toBuffer=y.b; k.to=to; k.bytes=n; frame.move(k,first); x.used=std::max<uint64_t>(x.used,1); y.used=std::max<uint64_t>(y.used,1); }
 API GLboolean glIsBuffer(GLuint b) { return buffers.count(b); }
-API void glGenBuffers(GLsizei n,GLuint* o) { for (int i=0;i<n;++i) { o[i]=names++; buffers[o[i]]; } }
-API void glDeleteBuffers(GLsizei n,const GLuint* o) { for (int i=0;i<n;++i) { auto f=buffers.find(o[i]); if (f==buffers.end()) continue; if (f->second.b) frame.keep.push_back(f->second.b); buffers.erase(f); if (c.vbo==o[i]) c.vbo=0; } }
+API void glGenBuffers(GLsizei n,GLuint* o) { for (int i=0;i<n;++i) { o[i]=bufferNumbers.take(); buffers[o[i]]; } }
+API void glDeleteBuffers(GLsizei n,const GLuint* o) { for (int i=0;i<n;++i) { auto f=buffers.find(o[i]); if (f==buffers.end()) continue; if (f->second.b) frame.keep.push_back(f->second.b); buffers.erase(f); bufferNumbers.give(o[i]); if (c.vbo==o[i]) c.vbo=0; if (elementBuffer==o[i]) elementBuffer=0; } }
 API void glBindBuffer(GLenum t,GLuint b) { if (t==GL_COPY_READ_BUFFER) copyFrom=b; else if (t==GL_COPY_WRITE_BUFFER) copyTo=b; else if (t==GL_ARRAY_BUFFER) c.vbo=b; else if (t==GL_ELEMENT_ARRAY_BUFFER) elementBuffer=b; else doubt("buffer for "+std::to_string(t)); }
 static Buffer& buffer(GLenum t) { return buffers[t==GL_ELEMENT_ARRAY_BUFFER?elementBuffer:t==GL_COPY_READ_BUFFER?copyFrom:t==GL_COPY_WRITE_BUFFER?copyTo:c.vbo]; }
 API void glBufferData(GLenum t,GLsizeiptr n,const GLvoid* p,GLenum) { ready(); auto& b=buffer(t); if (b.b) frame.keep.push_back(b.b); b.size=n; b.b=[frame.dev newBufferWithLength:std::max<size_t>(n,16) options:MTLResourceStorageModeShared]; if (!b.b) fail("buffer"); if (p) memcpy(b.b.contents,p,n); b.used=0; }
@@ -577,9 +581,9 @@ API void glGetBufferSubData(GLenum t,GLintptr at,GLsizeiptr n,GLvoid* p) { auto&
 
 // ---- Textures ----
 API void glActiveTexture(GLenum t) { LISTED(glActiveTexture(t)); s.unit=(t-GL_TEXTURE0)&7; }
-API void glGenTextures(GLsizei n,GLuint* o) { for (int i=0;i<n;++i) { o[i]=names++; auto t=std::make_unique<Texture>(); t->name=o[i]; t->min=0x2702; textures[o[i]]=std::move(t); } }
-API void glBindTexture(GLenum k,GLuint n) { LISTED(glBindTexture(k,n)); if (k!=GL_TEXTURE_2D) { doubt("texture of kind "+std::to_string(k)); return; } if (!n) { s.bound[s.unit]=nullptr; return; } auto& t=textures[n]; if (!t) { t=std::make_unique<Texture>(); t->name=n; names=std::max(names,n+1); } s.bound[s.unit]=t.get(); }
-API void glDeleteTextures(GLsizei n,const GLuint* o) { for (int i=0;i<n;++i) { auto f=textures.find(o[i]); if (f==textures.end()) continue; auto* t=f->second.get(); for (auto& b:s.bound) if (b==t) b=nullptr; for (auto& k:kept) for (auto& b:k.second.bound) if (b==t) b=nullptr; for (auto& k:fbos) for (auto& a:k.second.color) if (a.texture==t) a.texture=nullptr; if (t->t) frame.keep.push_back(t->t); if (t->seen) frame.keep.push_back(t->seen); textures.erase(f); } }
+API void glGenTextures(GLsizei n,GLuint* o) { for (int i=0;i<n;++i) { o[i]=textureNumbers.take(); auto t=std::make_unique<Texture>(); t->name=o[i]; t->min=0x2702; textures[o[i]]=std::move(t); } }
+API void glBindTexture(GLenum k,GLuint n) { LISTED(glBindTexture(k,n)); if (k!=GL_TEXTURE_2D) { doubt("texture of kind "+std::to_string(k)); return; } if (!n) { s.bound[s.unit]=nullptr; return; } auto& t=textures[n]; if (!t) { t=std::make_unique<Texture>(); t->name=n; textureNumbers.mine(n); } s.bound[s.unit]=t.get(); }
+API void glDeleteTextures(GLsizei n,const GLuint* o) { for (int i=0;i<n;++i) { auto f=textures.find(o[i]); if (f==textures.end()) continue; auto* t=f->second.get(); for (auto& b:s.bound) if (b==t) b=nullptr; for (auto& k:kept) for (auto& b:k.second.bound) if (b==t) b=nullptr; for (auto& k:fbos) for (auto& a:k.second.color) if (a.texture==t) a.texture=nullptr; if (t->t) frame.keep.push_back(t->t); if (t->seen) frame.keep.push_back(t->seen); textures.erase(f); textureNumbers.give(o[i]); } }
 API void glTexParameterf(GLenum,GLenum p,GLfloat v) { auto* t=bound(); if (!t) return; unsigned i=v; switch (p) { case GL_TEXTURE_MIN_FILTER:t->min=i; break; case GL_TEXTURE_MAG_FILTER:t->mag=i; break; case GL_TEXTURE_WRAP_S:t->s=i; break; case GL_TEXTURE_WRAP_T:t->r=i; break; case GL_TEXTURE_MAX_LEVEL:t->most=i; break; case 0x84FE:t->aniso=v; break; case 0x884C:if (i) doubt("texture that compares"); break; case GL_TEXTURE_MIN_LOD:case GL_TEXTURE_MAX_LOD:case GL_TEXTURE_LOD_BIAS:if (p==GL_TEXTURE_LOD_BIAS&&v!=0) doubt("texture bias"); break; default:doubt("texture parameter "+std::to_string(p)); } t->sampler=nil; }
 API void glTexParameteri(GLenum k,GLenum p,GLint v) { glTexParameterf(k,p,v); }
 static int proxyW,proxyH;
@@ -609,15 +613,15 @@ API void glTexEnvfv(GLenum t,GLenum p,const GLfloat* v) { if (p==GL_TEXTURE_ENV_
 API void glGetTexEnviv(GLenum,GLenum p,GLint* o) { *o=p==GL_TEXTURE_ENV_MODE?envs[s.unit].mode:0; }
 
 // ---- Framebuffers ----
-API void glGenFramebuffers(GLsizei n,GLuint* o) { for (int i=0;i<n;++i) { o[i]=names++; fbos[o[i]]; } }
+API void glGenFramebuffers(GLsizei n,GLuint* o) { for (int i=0;i<n;++i) { o[i]=fboNumbers.take(); fbos[o[i]]; } }
 API void glBindFramebuffer(GLenum,GLuint f) { ready(); framebuffer=f; if (!f&&!windowColor.t) fit(); }
-API void glDeleteFramebuffers(GLsizei n,const GLuint* o) { for (int i=0;i<n;++i) { fbos.erase(o[i]); if (framebuffer==o[i]) framebuffer=0; } }
+API void glDeleteFramebuffers(GLsizei n,const GLuint* o) { for (int i=0;i<n;++i) { if (fbos.erase(o[i])) fboNumbers.give(o[i]); if (framebuffer==o[i]) framebuffer=0; } }
 API void glFramebufferTexture2D(GLenum,GLenum a,GLenum,GLuint t,GLint) { auto& f=target(); Texture* x=t&&textures.count(t)?textures[t].get():nullptr; if (a==GL_DEPTH_ATTACHMENT) f.depth={x,nullptr}; else if (a-GL_COLOR_ATTACHMENT0<2) f.color[a-GL_COLOR_ATTACHMENT0]={x,nullptr}; }
-API void glGenRenderbuffers(GLsizei n,GLuint* o) { for (int i=0;i<n;++i) { o[i]=names++; renders[o[i]]; } }
+API void glGenRenderbuffers(GLsizei n,GLuint* o) { for (int i=0;i<n;++i) { o[i]=renderNumbers.take(); renders[o[i]]; } }
 API void glBindRenderbuffer(GLenum,GLuint r) { renderbuffer=r; }
 API void glRenderbufferStorage(GLenum,GLenum f,GLsizei w,GLsizei h) { ready(); auto& r=renders[renderbuffer]; if (r.t) frame.keep.push_back(r.t); r.depth=f!=GL_RGBA8&&f!=GL_RGBA; r.w=w; r.h=h; r.t=make(w,h,1,r.depth?MTLPixelFormatDepth32Float_Stencil8:MTLPixelFormatBGRA8Unorm); }
 API void glFramebufferRenderbuffer(GLenum,GLenum a,GLenum,GLuint r) { auto& f=target(); Render* x=r?&renders[r]:nullptr; if (a==GL_COLOR_ATTACHMENT0) f.color[0]={nullptr,x}; else if (a==GL_DEPTH_ATTACHMENT||a==GL_DEPTH_STENCIL_ATTACHMENT) f.depth={nullptr,x}; }
-API void glDeleteRenderbuffers(GLsizei n,const GLuint* o) { for (int i=0;i<n;++i) { auto f=renders.find(o[i]); if (f==renders.end()) continue; for (auto& k:fbos) if (k.second.depth.render==&f->second) k.second.depth={}; if (f->second.t) frame.keep.push_back(f->second.t); renders.erase(f); } }
+API void glDeleteRenderbuffers(GLsizei n,const GLuint* o) { for (int i=0;i<n;++i) { auto f=renders.find(o[i]); if (f==renders.end()) continue; for (auto& k:fbos) if (k.second.depth.render==&f->second) k.second.depth={}; if (f->second.t) frame.keep.push_back(f->second.t); renders.erase(f); renderNumbers.give(o[i]); } }
 API GLenum glCheckFramebufferStatus(GLenum) { return target().color[0].t()?GL_FRAMEBUFFER_COMPLETE:GL_FRAMEBUFFER_INCOMPLETE_ATTACHMENT; }
 
 // ---- Programs ----
