@@ -3,7 +3,8 @@
     lobby_clock.py PID FILE      a clock outside the game, until the game ends: every millisecond the time and how far the game's thread has really run
     lobby_clock.py FOLDER        what the long frames of the rounds in FOLDER were
 
-Java's System.nanoTime and Python's perf_counter are the same counter of Windows, so both sides can be laid on each other. Java's own stops come from its log."""
+Java's System.nanoTime and Python's perf_counter are the same counter of Windows, so both sides can be laid on each other. Java's log of its own stops
+(-Xlog with timenanos) is on that counter too."""
 import bisect, collections, ctypes, re, sys, time
 from ctypes import wintypes
 from pathlib import Path
@@ -29,7 +30,7 @@ def watch(pid, file):
     # The one that draws is by far the busiest.
     game = open_[max((i for i in open_ if before[i] is not None and after[i] is not None), key=lambda i: after[i] - before[i])]
     with open(file, 'w') as out:
-        out.write(f'# {time.time_ns() - time.perf_counter_ns()}\n'); lines, written = [], time.perf_counter()
+        lines = []
         while True:
             now, ran = time.perf_counter_ns(), cycles(game)
             if ran is None or lines and ran == last_ran and now - moved > 5e9: break
@@ -40,11 +41,12 @@ def watch(pid, file):
 
 
 def report(folder, names=None, limit=12):
-    folder = Path(folder); raw = (folder / 'clock.txt').read_text().splitlines(); offset = int(raw[0][2:]); notes = [tuple(map(int, line.split())) for line in raw[1:] if line.count(' ') == 1]
+    folder = Path(folder); raw = (folder / 'clock.txt').read_text().splitlines(); notes = [tuple(map(int, line.split())) for line in raw if line.count(' ') == 1]
     at = [note[0] for note in notes]; fastest = sorted((b[1] - a[1]) / (b[0] - a[0]) for a, b in zip(notes, notes[20:]) if b[0] > a[0]); rate = fastest[int(len(fastest) * .98)]
-    stops = []
+    stops, loaded = [], []
     for line in (folder / 'java.log').read_text('utf8', 'replace').splitlines() if (folder / 'java.log').exists() else ():
-        if found := re.match(r'\[(\d+)ns\].*Safepoint "(\w+)".*Total: *(\d+) ns', line): end = int(found[1]) - offset; stops.append((end - int(found[3]), end, found[2]))
+        if found := re.match(r'\[(\d+)ns\].*Safepoint "(\w+)".*Total: *(\d+) ns', line): end = int(found[1]); stops.append((end - int(found[3]), end, found[2]))
+        elif found := re.match(r'\[(\d+)ns\] (\S+) source: ', line): loaded.append((int(found[1]), found[2]))
     seen = []
     for line in (folder / 'steps.txt.slow').read_text('utf8').splitlines() if (folder / 'steps.txt.slow').exists() else ():
         when, _, stack = line.partition(' '); seen.append((int(when), stack))
@@ -65,13 +67,14 @@ def report(folder, names=None, limit=12):
             inside = [stack for when, stack in seen if begin < when <= end + 2e6]
             where = collections.Counter(next(name for name, rule in lobby_profile.RULES if re.search(rule, stack)) for stack in inside).most_common(1)
             top = collections.Counter(stack.rsplit(';', 1)[-1] for stack in inside).most_common(1)
+            classes = [name for when, name in loaded if begin <= when <= end]
             lost = took / 1e6 * (1 - min(1, ran))
-            kind = 'Java stood still (collector and the like)' if java > lost * .5 and java > 2 else 'the thread worked' if ran > .75 else 'the whole computer stood' if hole > lost * .5 else 'the thread waited or was pushed aside'
+            kind = 'the thread worked' if ran > .75 else 'Java stood still (collector and the like)' if java > lost * .5 and java > 1 else 'the whole computer stood' if hole > lost * .5 else 'the thread waited or was pushed aside'
             kinds[kind] += 1; spent[kind] += took / 1e6
-            rows.append((took / 1e6, file.name.split('.')[2], int(place) / 1e6, kind, ran, java, hole, tick, where[0][0] if where else '-', lobby_profile.short(top[0][0]) if top else '-'))
+            rows.append((took / 1e6, file.name.split('.')[2], int(place) / 1e6, kind, ran, java, hole, tick, where[0][0] if where else '-', lobby_profile.short(top[0][0]) if top else '-', classes))
     print(f'\nFrames over {limit} ms: {len(rows)} of {total}' + ''.join(f'\n  {count:4} {spent[kind]:7.0f} ms  {kind}' for kind, count in kinds.most_common()))
     print('  the longest:  ms, round, second, what, share the thread ran, ms Java stood, longest hole of the clock outside, where')
-    for took, name, place, kind, ran, java, hole, tick, where, top in sorted(rows, reverse=True)[:14]: print(f'  {took:6.1f} {name:>4} {place:5.1f}  {kind:42} {ran * 100:3.0f} %  {java:5.1f}  {hole:5.1f}  {"tick, " if tick == "1" else ""}{where}: {top}')
+    for took, name, place, kind, ran, java, hole, tick, where, top, classes in sorted(rows, reverse=True)[:14]: print(f'  {took:6.1f} {name:>4} {place:5.1f}  {kind:42} {ran * 100:3.0f} %  {java:5.1f}  {hole:5.1f}  {"tick, " if tick == "1" else ""}{where}: {top}' + (f'; loaded {len(classes)} classes: {", ".join(name.rsplit(".", 1)[-1][-40:] for name in classes[-3:])}' if classes else ''))
     parts = collections.Counter((row[3], row[8]) for row in rows); print('  most often: ' + '; '.join(f'{count} x {kind}, {where}' for (kind, where), count in parts.most_common(6)))
 
 

@@ -122,7 +122,7 @@ def run(package, out, a, before, rounds, extra):
     steps = [one.strip().replace('PORT', str(a.port)) for step in steps for one in step.split(' ; ')]
     file, found = out / 'steps.txt', out / 'steps.txt.out'
     file.write_text('\n'.join([*steps, 'errors', 'quit']) + '\n'); found.unlink(missing_ok=True)
-    if a.late: before = {**before, 'jvm': [*before['jvm'], f'-Xlog:gc*,safepoint:file={(out / "java.log").as_posix()}:timenanos']}
+    if a.late: before = {**before, 'jvm': [*before['jvm'], f'-Xlog:gc*,safepoint,class+load:file={(out / "java.log").as_posix()}:timenanos']}
     stop(package); prepare(package, out, a, before)
     began, lines, recording, end, watch, times, busy = time.time(), [], False, start(package, out, a, before), None, {}, {}
     clock = None
