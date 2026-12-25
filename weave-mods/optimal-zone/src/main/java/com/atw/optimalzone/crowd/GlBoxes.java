@@ -33,7 +33,8 @@ final class GlBoxes {
     private static ContextCapabilities context;
     private static boolean core, able;
     private static Program body, outline, shine, flat, early;
-    private static int cube, stream, copier;
+    private static int cube, copier;
+    private static final java.util.IdentityHashMap<Boxes, int[]> STREAMS = new java.util.IdentityHashMap<>();
     private static int world, worldWidth, worldHeight;
     /** Whether the world's depth of this frame is there. */
     private static boolean depth;
@@ -52,7 +53,8 @@ final class GlBoxes {
             core = now.OpenGL33;
             able = core || now.OpenGL20 && now.GL_ARB_draw_instanced && now.GL_ARB_instanced_arrays;
             body = outline = shine = flat = early = null;
-            cube = stream = copier = world = picture = 0;
+            STREAMS.clear();
+            cube = copier = world = picture = 0;
             atlas = null;
         }
         return (able || HandOver.asked()) && !Game.shaders() && GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM) == 0 && OpenGlHelper.isFramebufferEnabled();
@@ -166,7 +168,7 @@ final class GlBoxes {
             for (int i = 0; i < 2; i++) {
                 double turn = Math.toRadians(30 - i * 60);
                 GL20.glUniform3f(shine.way, (float) Math.cos(turn), (float) Math.sin(turn), (0.001F + i * 0.003F) * 20);
-                stream(Bodies.shines, true);
+                stream(Bodies.shines, true, i > 0);
             }
         } finally {
             GlStateManager.depthFunc(515);
@@ -211,8 +213,8 @@ final class GlBoxes {
                 GL20.glUniform1f(early.others, 1);
                 GlStateManager.depthFunc(515);
                 GlStateManager.depthMask(true);
-                stream(Bodies.fills, false);
-                stream(Bodies.edges, false);
+                stream(Bodies.fills, false, true);
+                stream(Bodies.edges, false, true);
             }
         } finally { once(false); }
     }
@@ -273,7 +275,6 @@ final class GlBoxes {
         FloatBuffer mesh = BufferUtils.createFloatBuffer(Shape.mesh().length);
         mesh.put(Shape.mesh()).flip();
         cube = GL15.glGenBuffers();
-        stream = GL15.glGenBuffers();
         GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, cube);
         GL15.glBufferData(GL15.GL_ARRAY_BUFFER, mesh, GL15.GL_STATIC_DRAW);
         GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
@@ -287,14 +288,18 @@ final class GlBoxes {
         GL20.glUniform2f(p.screen, Math.max(1, worldWidth), Math.max(1, worldHeight));
     }
 
-    private static void stream(Boxes boxes, boolean textured) {
+    private static void stream(Boxes boxes, boolean textured) { stream(boxes, textured, false); }
+
+    /** Each list has a buffer of its own, so that a second pass needs no second copy. */
+    private static void stream(Boxes boxes, boolean textured, boolean again) {
         if (boxes.count() == 0) return;
+        int[] own = STREAMS.computeIfAbsent(boxes, none -> new int[]{GL15.glGenBuffers()});
         try {
             GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, cube);
             int[] sizes = {3, 4, 3, 2};
             for (int i = 0, at = 0; i < 4; at += sizes[i++] * 4) { GL20.glEnableVertexAttribArray(i); GL20.glVertexAttribPointer(i, sizes[i], GL11.GL_FLOAT, false, Shape.CORNER, at); }
-            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, stream);
-            GL15.glBufferData(GL15.GL_ARRAY_BUFFER, boxes.bytes(), GL15.GL_STREAM_DRAW);
+            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, own[0]);
+            if (!again) GL15.glBufferData(GL15.GL_ARRAY_BUFFER, boxes.bytes(), GL15.GL_STREAM_DRAW);
             for (int i = 0; i < 3; i++) once(4 + i, 4, GL11.GL_FLOAT, false, i * 16);
             if (textured) {
                 once(7, 4, GL11.GL_UNSIGNED_SHORT, false, 48);
