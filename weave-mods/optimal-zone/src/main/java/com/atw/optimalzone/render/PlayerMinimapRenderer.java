@@ -4,6 +4,7 @@ import com.atw.optimalzone.OptimalZoneMod;
 import com.atw.optimalzone.OverlayConfig;
 import com.atw.optimalzone.OverlayPlayerClassifier;
 import com.atw.optimalzone.lunar.LunarMap;
+import com.atw.optimalzone.map.AfterTick;
 import com.atw.optimalzone.map.AutoZoom;
 import com.atw.optimalzone.map.MapArt;
 import com.atw.optimalzone.map.MapMark;
@@ -289,29 +290,35 @@ public class PlayerMinimapRenderer {
     /** Off: in the tick itself. Can change while the game runs. */
     static boolean groundLater = Boolean.parseBoolean(System.getProperty("atwoverlay.groundLater", "true"));
     private double groundX, groundY, groundZ;
-    private int groundWaits;
     private long groundNanos;
 
     /**
-     * The map's look at the ground for the last tick, once. A tick's own frame has the most to do, so this happens in the next one, right before the map is drawn. Where that
-     * frame does not come before the next tick, or shows no map, the next tick does it first.
+     * The map's look at the ground for the last tick, right before the map is drawn: what is in view first, then the big map while it is only prepared.
      */
+    private final AfterTick ground = new AfterTick(1, this::lookAtGround, this::prepareBig);
+
+    private void prepareBig() {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.theWorld == null || mc.theWorld != tickWorld) return;
+        long start = System.nanoTime();
+        terrainManager.prepareBig();
+        groundNanos += System.nanoTime() - start;
+    }
+
     private void lookAtGround() {
-        if (groundWaits == 0) return;
-        groundWaits = 0;
         Minecraft mc = Minecraft.getMinecraft();
         if (mc.theWorld == null || mc.theWorld != tickWorld) return;
         long start = System.nanoTime();
         double wide = expandedMapOpen ? bigSize(mc) / 2 * terrainManager.bigScale(zoom.expandedScale()) : MapArt.SMALL / 2.0 * zoom.normalScale(autoZoom.wanted());
         terrainManager.tick(mc.theWorld, groundX, groundY, groundZ, expandedMapOpen, !expandedMapOpen && bedwarsBaseAlerts.hasBase(), wide);
-        groundNanos = System.nanoTime() - start;
+        groundNanos += System.nanoTime() - start;
     }
 
     public void onTick(TickEvent.Post event) {
         OverlayColorResolver.beginTick();
         long tickStartNanos = System.nanoTime();
         Minecraft mc = Minecraft.getMinecraft();
-        lookAtGround();
+        ground.rest();
 
         if (mc == null || mc.thePlayer == null || mc.theWorld == null) {
             if (tickWorld != null) {
@@ -353,12 +360,11 @@ public class PlayerMinimapRenderer {
             groundX = mc.thePlayer.posX + panX;
             groundY = mc.thePlayer.posY;
             groundZ = mc.thePlayer.posZ + panZ;
-            groundWaits = 2;
-            if (!groundLater) lookAtGround();
+            ground.begin(groundLater);
             recordTickProfile(System.nanoTime() - tickStartNanos + groundNanos, adaptiveEndNanos - adaptiveStartNanos, groundNanos);
             groundNanos = 0;
         } else {
-            groundWaits = 0;
+            ground.forget();
             markerSnapshotCount = 0;
             fireballSnapshotCount = 0;
             waypointsAge = 0;
@@ -429,10 +435,7 @@ public class PlayerMinimapRenderer {
         Minecraft mc = Minecraft.getMinecraft();
         // A world may change before its first snapshot tick. Never draw the previous world's map.
         if (!mod.shouldRenderMinimap() || mc.theWorld != tickWorld) return false;
-        if (groundWaits > 0 && --groundWaits == 0) {
-            groundWaits = 1;
-            lookAtGround();
-        }
+        ground.frame();
         float partialTicks = framePartialTicks(mc, eventPartialTicks);
         float yaw = turns ? cameraYaw(mc, partialTicks) : 180;
         resetCurrentRenderProfile();
@@ -575,6 +578,23 @@ public class PlayerMinimapRenderer {
     }
 
     /** Inside a cave or a house the map ends where the player could walk. */
+    /** The size the map was painted in last. */
+    private boolean paintedBig;
+    private double paintedBlocks;
+
+    /** Right before the world is drawn, after the mouse has turned the camera: the ground's picture for this frame. */
+    public void beforeWorld() {
+        if (!terrainManager.pictured()) return;
+        Minecraft mc = Minecraft.getMinecraft();
+        EntityPlayerSP player = mc.thePlayer;
+        if (player == null || mc.theWorld == null || mc.theWorld != tickWorld) return;
+        float partialTicks = framePartialTicks(mc, 0);
+        double yaw = Math.toRadians(turns ? cameraYaw(mc, partialTicks) : 180);
+        terrainManager.beforeWorld(pen, paintedBig, OptimalZoneMod.interpolate(player.lastTickPosX, player.posX, partialTicks) + (paintedBig ? panX : 0),
+                OptimalZoneMod.interpolate(player.lastTickPosY, player.posY, partialTicks), OptimalZoneMod.interpolate(player.lastTickPosZ, player.posZ, partialTicks) + (paintedBig ? panZ : 0),
+                partialTicks, Math.sin(yaw), Math.cos(yaw), paintedBlocks);
+    }
+
     boolean indoors() { return terrainManager.indoors(); }
 
     void forgetWaypoints() { waypointsAge = 0; }
@@ -600,6 +620,8 @@ public class PlayerMinimapRenderer {
         double yawSin = Math.sin(yawRadians);
         double yawCos = Math.cos(yawRadians);
 
+        paintedBig = expanded;
+        paintedBlocks = blocksPerPixel;
         pen.clear();
         MapArt.back(pen, centerX, centerY, mapRadius, round);
         pen.flush(0);

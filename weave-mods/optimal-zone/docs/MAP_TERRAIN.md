@@ -44,6 +44,19 @@ than 40 blocks above the ground the map stays on the ground below instead of sli
 - Rays are cut to the filled square before they read, because the ring repeats.
 - The top is one read. Only a side more than a block down reads the second texture.
 
+## The finished picture
+
+On 1.8.9 the shader does not run in every frame (`render/MapPicture`). It draws into a picture of the map's size, and other frames lay that over.
+
+- **When it draws:** something was sent to the textures or the opening changed: at once. The player only moved, turned or zoomed: after 16 ms, or 8 ms when a turn puts the highest thing more than
+  0.75 pixels beside its place. Who stands still draws nothing.
+- **In between** the picture moves along (`MapPose`). Seen from an angle without perspective, walking, jumping and zooming only shift and stretch it, exactly, at all heights. A turn is exact at the height of the feet.
+  Eight pixels more on each side cover what comes into view.
+- **Right before the world**, after the mouse has turned the camera (`AfterShaders.first`): the game's framebuffer is still empty, so on the Mac a pass of its own costs no store and load of the whole
+  screen. During the HUD it would.
+- Its pixels lie exactly on the screen's, so nothing is smoothed. During the change between surface and room, and when the picture does not reach far enough, the shader draws directly as before.
+- `-Datw.map.picture=false` switches it off. The [test mod](../../atw-render-boost/README.md)'s step `same` compares both.
+
 ## Light
 
 - It is fixed to the world and baked into the colors, so turning costs nothing. The sun stands in the west: shadows go east, west sides are bright.

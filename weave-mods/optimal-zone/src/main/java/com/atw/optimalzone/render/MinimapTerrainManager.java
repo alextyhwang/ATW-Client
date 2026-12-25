@@ -26,6 +26,7 @@ final class MinimapTerrainManager {
     private final Inside inside = new Inside(Sheet::new, OptimalZoneMod::log);
     private final LoadedGround ground = new LoadedGround();
     private final DioramaShader shader = new DioramaShader(OptimalZoneMod::log);
+    private final MapPicture picture = new MapPicture();
     final MapGpuTimer gpuTimer = new MapGpuTimer();
 
     private boolean terrainEnabled = true, rooms = true;
@@ -106,10 +107,15 @@ final class MinimapTerrainManager {
     void reset() {
         inside.reset();
         projection = MapProjection.FLAT;
+        picture.forget();
         normalCache.reset();
         expandedCache.reset();
         ground.in(null);
     }
+
+    private World bigIn;
+    private double bigX, bigY, bigZ;
+    private int bigIndoors;
 
     void tick(World world, double localX, double localY, double localZ, boolean expandedActive, boolean prewarmExpanded, double sight) {
         if (!terrainEnabled || world == null) {
@@ -117,6 +123,7 @@ final class MinimapTerrainManager {
         }
 
         long start = System.nanoTime();
+        bigIn = null;
         ground.in(world);
         if (rooms) inside.tick(world, ground, localX, localY, localZ, diorama);
         int indoors = rooms ? inside.opening(localY) : diorama ? TerrainCache.indoors(ground, localX, localY, localZ) : Ground.NONE;
@@ -134,12 +141,24 @@ final class MinimapTerrainManager {
         active.tick(world, ground, localX, localY, localZ, indoors, TerrainCache.BUDGET_NANOS, TerrainCache.MOST_SAMPLES);
         recordTerrainTick(active.work);
         if (rooms) inside.show(active, sight(expandedActive, sight));
-        // Once the small map is whole, the big one gets ready in the time that is left, so it opens whole. In Bed Wars it doesn't wait.
-        if (!expandedActive && (prewarmExpanded || normalCache.isWarm()) && System.nanoTime() - start <= TerrainCache.PREWARM_HEADROOM_NANOS) {
-            expandedCache.tick(world, ground, localX, localY, localZ, indoors, TerrainCache.PREWARM_NANOS, TerrainCache.PREWARM_SAMPLES);
-            recordPrewarmTick(expandedCache.work);
-        }
         maybeLogPerformance(System.nanoTime());
+        // Once the small map is whole, the big one gets ready in the time that is left, so it opens whole. In Bed Wars it doesn't wait.
+        if (expandedActive || !prewarmExpanded && !normalCache.isWarm() || System.nanoTime() - start > TerrainCache.PREWARM_HEADROOM_NANOS) return;
+        bigIn = world;
+        bigX = localX;
+        bigY = localY;
+        bigZ = localZ;
+        bigIndoors = indoors;
+    }
+
+    /** The second half of a tick, for the map that is not in view. Nothing when the first had no time to spare. */
+    void prepareBig() {
+        World world = bigIn;
+        bigIn = null;
+        if (world == null || !terrainEnabled) return;
+        ground.in(world);
+        expandedCache.tick(world, ground, bigX, bigY, bigZ, bigIndoors, TerrainCache.PREWARM_NANOS, TerrainCache.PREWARM_SAMPLES);
+        recordPrewarmTick(expandedCache.work);
     }
 
     /** wide is half of the map's side in blocks, seen from straight above. */
@@ -170,6 +189,14 @@ final class MinimapTerrainManager {
         MapChange change = inside.change();
         TerrainCache surface = expanded ? expandedCache : normalCache;
         MapProjection view = expanded ? MapProjection.EXPANDED : MapProjection.CORNER;
+        TerrainCache only = change.roomBelow() ? inside.cache() : surface;
+        if (change.running() || !diorama || only == null || !only.canDraw() || !shader.ready()) picture.forget();
+        else {
+            GL11.glEnable(GL11.GL_TEXTURE_2D);
+            boolean laid = picture.lay(pen, only, new MapPose(view, localX, localY, localZ, yawSin, yawCos, displayBlocksPerPixel), round, centerX, centerY, mapRadius);
+            GL11.glDisable(GL11.GL_TEXTURE_2D);
+            if (laid) return projection = view;
+        }
         for (int layer = 0; layer < (change.running() ? 2 : 1); layer++) {
             TerrainCache cache = change.roomBelow() == (layer == 0) ? inside.cache() : surface;
             if (cache == null || !cache.canDraw()) continue;
@@ -212,6 +239,18 @@ final class MinimapTerrainManager {
             }
         }
         return projection;
+    }
+
+    /** Whether the ground may be needed as a picture in this frame. */
+    boolean pictured() { return picture.asked(); }
+
+    /** Before the world. The place in the map's middle may differ a little from the one it is painted for. */
+    void beforeWorld(MapBatch pen, boolean expanded, double x, double feet, double z, float partialTicks, double yawSin, double yawCos, double blocks) {
+        TerrainCache cache = inside.change().roomBelow() ? inside.cache() : expanded ? expandedCache : normalCache;
+        if (inside.change().running() || !terrainEnabled || !diorama || cache == null || !cache.canDraw()) return;
+        Sheet surface = (Sheet) cache.surfaceSheet(), under = (Sheet) cache.spanSheet();
+        picture.renew(pen, shader, cache, surface.id(), under.id(), new MapPose(expanded ? MapProjection.EXPANDED : MapProjection.CORNER, x, feet, z, yawSin, yawCos, blocks), partialTicks,
+                surface.changes + under.changes);
     }
 
     void recordHudRender(long renderNanos) {
@@ -404,6 +443,8 @@ final class MinimapTerrainManager {
         private final DynamicTexture texture;
         private final int width;
         private int[] part = new int[1024];
+        /** How often something was sent. */
+        private int changes;
 
         private Sheet(String name, int width, int height) {
             texture = new DynamicTexture(width, height);
@@ -419,6 +460,7 @@ final class MinimapTerrainManager {
         }
 
         @Override public void upload(int x, int y, int w, int h) {
+            changes++;
             int[] from = data();
             if (w != width || y != 0) {
                 if (part.length < w * h) part = new int[Math.max(w * h, 2 * part.length)];

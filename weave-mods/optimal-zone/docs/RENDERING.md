@@ -133,8 +133,7 @@ A name costs Lunar about 60 calls to OpenGL. With `ATW_CROWD_NAMES` (on wherever
 
 - Lunar calls `paint` in every frame at the place and size of its HUD item. The HUD event draws only where Lunar's minimap is not the one we know. Menus other than the chat hide it.
 - Players, fireballs, mobs and waypoints are collected on ticks, frames move them between two ticks. After a change of world nothing is drawn until the first new collection.
-- The look at the ground for a tick, about half a millisecond, happens in the frame after it, right before the map is drawn, because a tick's own frame has the most to do already
-  (`PlayerMinimapRenderer.lookAtGround`). Where frames are rarer than ticks, or the map is hidden, the next tick does it first. `-Datwoverlay.groundLater=false` puts it back into the tick.
+- When the map looks at the ground, and why not in the tick: [the map's guide](../../../docs/MAP.md).
 - **The heading is the live camera's**, the same formula as `EntityRenderer.orientCamera`: Minecraft writes mouse movement into both ends of the tick before it draws. Smoothing or predicting on ticks would add
   a second, late heading. Only automatic zoom may ease.
 - Moving marks use decimal places. `Gui.drawRect` rounds to whole pixels, and players would jump from tick to tick.

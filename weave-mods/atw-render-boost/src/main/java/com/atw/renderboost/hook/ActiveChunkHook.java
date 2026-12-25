@@ -10,10 +10,18 @@ public final class ActiveChunkHook extends Hook {
     private static final String WORLD = "net/minecraft/world/World";
     private static final String CENTERS = "com/atw/renderboost/hook/ChunkCenters";
 
-    public ActiveChunkHook() { super(WORLD); }
+    static final String CLIENT = "net/minecraft/client/multiplayer/WorldClient";
+    private static final String BITS = "com/atw/renderboost/tick/ActiveChunks", VISITED = BITS + "$Visited", CHUNK = "net/minecraft/world/chunk/Chunk";
+
+    public ActiveChunkHook() { super(WORLD, CLIENT); }
 
     @Override public void transform(ClassNode node, AssemblerConfig config) {
         if (!Boolean.parseBoolean(System.getProperty("atw.renderboost.uniqueChunks", "true"))) return;
+        if (CLIENT.equals(node.name)) {
+            if (visits(node)) config.computeFrames();
+            else System.out.println("[ATW Render Boost] A tick's work stays as it was: another WorldClient");
+            return;
+        }
         for (MethodNode method : node.methods) {
             if ("setActivePlayerChunksAndCheckLight".equals(method.name) && "()V".equals(method.desc)
                     && patch(method)) {
@@ -21,6 +29,57 @@ public final class ActiveChunkHook extends Hook {
                 System.out.println("[ATW Render Boost] Installed client chunk center deduplication");
             }
         }
+    }
+
+    /** The client's world says when it begins, and visits its chunks through ActiveChunks. */
+    static boolean visits(ClassNode node) {
+        MethodNode update = null;
+        for (MethodNode method : node.methods) {
+            if (method.name.equals("atw$visit")) return false;
+            if (!NameParseHookStage.logicalName(method.name).equals("updateBlocks") || !method.desc.equals("()V")) continue;
+            if (update != null) return false;
+            update = method;
+        }
+        if (update == null) return false;
+        MethodInsnNode collect = null, visit = null;
+        for (AbstractInsnNode insn : update.instructions) if (insn instanceof MethodInsnNode) {
+            MethodInsnNode call = (MethodInsnNode) insn;
+            if (call.getOpcode() == INVOKESPECIAL && call.owner.equals(WORLD) && call.desc.equals("()V") && NameParseHookStage.logicalName(call.name).equals("updateBlocks")) {
+                if (collect != null) return false;
+                collect = call;
+            } else if (call.name.equals("playMoodSoundAndCheckLight")) {
+                if (visit != null) return false;
+                visit = call;
+            }
+        }
+        if (collect == null || visit == null || !visit.desc.equals("(IIL" + CHUNK + ";)V")) return false;
+        update.instructions.insert(new MethodInsnNode(INVOKESTATIC, BITS, "begin", "()V", false));
+        LabelNode sets = new LabelNode();
+        InsnList bits = new InsnList();
+        bits.add(new VarInsnNode(ALOAD, 0));
+        bits.add(new MethodInsnNode(INVOKESTATIC, BITS, "visit", "(L" + VISITED + ";)Z", false));
+        bits.add(new JumpInsnNode(IFEQ, sets));
+        bits.add(new InsnNode(RETURN));
+        bits.add(sets);
+        update.instructions.insert(collect, bits);
+        update.maxStack = Math.max(update.maxStack, 1);
+        MethodNode one = new MethodNode(ACC_PUBLIC | ACC_SYNTHETIC, "atw$visit", "(II)V", null, null);
+        one.visitVarInsn(ALOAD, 0);
+        for (int i = 1; i <= 2; i++) {
+            one.visitVarInsn(ILOAD, i);
+            one.visitInsn(ICONST_4);
+            one.visitInsn(ISHL);
+        }
+        one.visitVarInsn(ALOAD, 0);
+        one.visitVarInsn(ILOAD, 1);
+        one.visitVarInsn(ILOAD, 2);
+        one.visitMethodInsn(INVOKEVIRTUAL, node.name, "getChunkFromChunkCoords", "(II)L" + CHUNK + ";", false);
+        one.visitMethodInsn(INVOKEVIRTUAL, visit.owner, visit.name, visit.desc, false);
+        one.visitInsn(RETURN);
+        one.visitMaxs(6, 3);
+        node.methods.add(one);
+        node.interfaces.add(VISITED);
+        return true;
     }
 
     // Match the two nested radius loops up to the outer player increment. Retain

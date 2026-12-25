@@ -172,6 +172,9 @@ public final class Frames {
 
     /** Says whether the frame is not to be shown. */
     public static boolean swap() {
+        // This frame is drawn. Not all are swapped, so the camera for the next one is set here.
+        net.minecraft.client.Minecraft game = net.minecraft.client.Minecraft.getMinecraft();
+        if (game != null && game.thePlayer != null) Lobby.camera(game, game.thePlayer);
         if (window != null) { Runnable look = window; window = null; look.run(); }
         StateCheck.swap();
         Flip.swap();
@@ -179,6 +182,7 @@ public final class Frames {
         GroundBytes.swap(net.minecraft.client.Minecraft.getMinecraft());
         Sampler.swap();
         Chip.swap();
+        Calls.swap();
         if (limit == Limit.FINISH) GL11.glFinish();
         if (limit == Limit.FENCE) while (!FENCES.isEmpty()) { Object last = FENCES.poll(); await(last); delete(last); }
         else if (queue && name != null) {
@@ -196,6 +200,8 @@ public final class Frames {
         swapped += System.nanoTime() - swapFrom;
         swaps++;
         Slow.wait(false);
+        // Nothing is swapped, so nobody calls swapDone.
+        Flip.next();
         return true;
     }
 

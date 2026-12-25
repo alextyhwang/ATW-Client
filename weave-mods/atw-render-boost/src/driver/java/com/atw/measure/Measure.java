@@ -145,6 +145,12 @@ public final class Measure implements Runnable {
             case "mix": mixing = !w[1].equals("off"); turned = w[1].equals("even") ? 0 : 1; mixed = -1; break;
             // The next round notes what the chip does.
             case "chip": Chip.start(); break;
+            // calls NAME FRAMES: who makes which OpenGL calls in the next frames. Needs -Datw.measure.calls=true, and the game is slow meanwhile.
+            case "calls": Calls.start(w[1], Integer.parseInt(w[2]), plan); break;
+            // samechat NAME: the chat both ways, after the next frame.
+            case "samechat": Frames.window = () -> { try { Same.chat(w[1]); } catch (Exception | LinkageError failed) { say("ERROR samechat " + failed); } }; break;
+            // same NAME FRAMES CLASS FIELD: our map painted with that switch off and on in the same frame.
+            case "same": Same.start(w[1], Integer.parseInt(w[2]), w[3], w[4], plan); break;
             case "size":
                 Display.setDisplayMode(new DisplayMode(Integer.parseInt(w[1]), Integer.parseInt(w[2])));
                 java.lang.reflect.Method fit = Minecraft.class.getDeclaredMethod("resize", int.class, int.class);
@@ -444,7 +450,6 @@ public final class Measure implements Runnable {
             me.rotationYaw = me.prevRotationYaw = (float) (pin[3] + turn);
             me.rotationPitch = me.prevRotationPitch = (float) pin[4];
         }
-        if (me != null) Lobby.camera(Minecraft.getMinecraft(), me);
         Frames.frame();
     }
 

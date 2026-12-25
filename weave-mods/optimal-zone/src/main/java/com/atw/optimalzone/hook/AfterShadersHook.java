@@ -4,7 +4,7 @@ import net.weavemc.api.Hook;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.*;
 
-/** Tells {@link com.atw.optimalzone.render.AfterShaders} that the world is drawn, before the HUD. */
+/** Tells {@link com.atw.optimalzone.render.AfterShaders} that the world is about to be drawn, and that it is, before the HUD. */
 public final class AfterShadersHook extends Hook {
     private static final String RENDERER = "net/minecraft/client/renderer/EntityRenderer", BRIDGE = "com/atw/optimalzone/render/AfterShaders";
 
@@ -29,7 +29,8 @@ public final class AfterShadersHook extends Hook {
             }
         }
         if (world == null) return false;
-        // Takes no arguments and leaves the operand stack and frames unchanged.
+        // Both take no arguments and leave the operand stack and frames unchanged.
+        method.instructions.insertBefore(world, new MethodInsnNode(Opcodes.INVOKESTATIC, BRIDGE, "before", "()V", false));
         method.instructions.insert(world, new MethodInsnNode(Opcodes.INVOKESTATIC, BRIDGE, "draw", "()V", false));
         return true;
     }
