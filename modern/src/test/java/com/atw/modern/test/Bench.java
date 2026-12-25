@@ -48,6 +48,8 @@ public final class Bench {
         return sum;
     }
 
+    public static boolean listing() { return Driver.listing; }
+
     public static void frame() {
         Cost.frame();
         if (name == null) return;

@@ -122,6 +122,10 @@ public final class Driver implements Runnable {
                 break;
             case "bench": Bench.begin(with); wait = 1; break;
             case "crowd": crowd(Integer.parseInt(with)); break;
+            case "marked": marked(Integer.parseInt(with)); break;
+            case "onlunar": onLunar(with.split(" ")); break;
+            case "playerlist": listing = with.equals("on"); break;
+            case "marks": com.atw.rebrand.skin.Theme.marks(with.equals("on")); break;
             case "fly": fly(me); break;
             case "culling": Culling.report(fakes).forEach(Driver::say); break;
             case "escape":
@@ -677,13 +681,14 @@ public final class Driver implements Runnable {
     }
 
     /** fake NAME dx dy dz [invisible]: a player only this client knows, beside us. */
-    private void fake(String[] w) {
+    private void fake(String[] w) { fake(w, new GameProfile(UUID.nameUUIDFromBytes(w[0].getBytes()), w[0])); }
+
+    private void fake(String[] w, GameProfile who) {
         LocalPlayer me = Mc.mc().player;
-        UUID id = UUID.nameUUIDFromBytes(w[0].getBytes());
         //#if MC >= 11900 && MC < 11903
-        RemotePlayer p = new RemotePlayer(Mc.mc().level, new GameProfile(id, w[0]), null);
+        RemotePlayer p = new RemotePlayer(Mc.mc().level, who, null);
         //#else
-        RemotePlayer p = new RemotePlayer(Mc.mc().level, new GameProfile(id, w[0]));
+        RemotePlayer p = new RemotePlayer(Mc.mc().level, who);
         //#endif
         double x = me.getX() + Double.parseDouble(w[1]), y = me.getY() + Double.parseDouble(w[2]), z = me.getZ() + Double.parseDouble(w[3]);
         p.setPos(x, y, z);
@@ -699,6 +704,59 @@ public final class Driver implements Runnable {
         //#endif
         fakes.add(p);
         say("fake " + w[0]);
+    }
+
+    static boolean listing;
+
+    /** The players of the connect server's crowd (scripts/tests/connect/server.py), with ids as real accounts have them: all in the player list, 12 in front of us. */
+    private void marked(int many) throws Exception {
+        net.minecraft.client.multiplayer.ClientPacketListener link = Mc.mc().getConnection();
+        for (int i = 0; i < many; i++) {
+            GameProfile who = new GameProfile(rival("Rival" + i), "Rival" + i);
+            //#if MC >= 11903
+            net.minecraft.client.multiplayer.PlayerInfo info = new net.minecraft.client.multiplayer.PlayerInfo(who, false);
+            link.getListedOnlinePlayers().add(info);
+            for (Class<?> type = link.getClass(); type != Object.class; type = type.getSuperclass()) for (java.lang.reflect.Field field : type.getDeclaredFields()) if (field.getType() == java.util.Map.class && !java.lang.reflect.Modifier.isStatic(field.getModifiers())) {
+                field.setAccessible(true);
+                java.util.Map<Object, Object> map = (java.util.Map<Object, Object>) field.get(link);
+                if (map != null && !map.isEmpty() && map.values().iterator().next() instanceof net.minecraft.client.multiplayer.PlayerInfo) map.put(rival("Rival" + i), info);
+            }
+            //#endif
+            if (i < 12) fake(new String[] {"Rival" + i, String.valueOf((i % 6 - 2.5) * 2.2), "0", String.valueOf(5 + i / 6 * 3)}, who);
+        }
+        say("marked " + link.getOnlinePlayers().size());
+    }
+
+    private static UUID rival(String name) {
+        UUID id = UUID.nameUUIDFromBytes(name.getBytes());
+        return new UUID(id.getMostSignificantBits() & ~0xF000L | 0x4000L, id.getLeastSignificantBits());
+    }
+
+    /** Puts players into what Lunar keeps of its icons, as its service would. */
+    private static void onLunar(String[] names) throws Exception {
+        java.lang.reflect.Method services = Class.forName("com.atw.modern.link.LunarMods").getDeclaredMethod("services", java.util.function.Consumer.class);
+        java.lang.reflect.Method question = Class.forName("com.atw.modern.link.LunarIcons").getDeclaredMethod("question", Class.class);
+        services.setAccessible(true);
+        question.setAccessible(true);
+        java.util.function.Consumer<Object> each = service -> {
+            try {
+                if (service == null || question.invoke(null, service.getClass()) == null) return;
+                Class<?> icon = null;
+                for (java.lang.reflect.Method method : service.getClass().getDeclaredMethods()) if (method.getParameterCount() == 1 && method.getParameterTypes()[0] == UUID.class && !method.getReturnType().isPrimitive() && method.getReturnType() != Object.class) icon = method.getReturnType();
+                Object made = null;
+                for (java.lang.reflect.Constructor<?> maker : icon.getDeclaredConstructors()) if (maker.getParameterCount() == 3) { maker.setAccessible(true); made = maker.newInstance(0xFFFFFFFF, 0, null); }
+                for (java.lang.reflect.Field field : service.getClass().getDeclaredFields()) {
+                    field.setAccessible(true);
+                    Object cache = field.get(service);
+                    if (cache == null) continue;
+                    java.lang.reflect.Method put = null;
+                    for (Class<?> type : field.getType().getInterfaces().length == 0 ? new Class<?>[] {field.getType()} : field.getType().getInterfaces()) for (java.lang.reflect.Method method : type.getMethods()) if (method.getName().equals("put") && method.getParameterCount() == 2) put = method;
+                    if (put != null) for (String name : names) put.invoke(cache, rival(name), made);
+                    if (put != null) say("onlunar " + names.length + " as " + icon.getSimpleName());
+                }
+            } catch (ReflectiveOperationException wrong) { say("ERROR onlunar " + wrong); }
+        };
+        services.invoke(null, each);
     }
 
     /** Players only this client sees, in rows in front of us, as in a full lobby. */

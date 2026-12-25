@@ -11,7 +11,7 @@ public final class Account {
     }
 
     /** Offline sessions carry a short placeholder. Anything a header cannot hold is no token either. */
-    boolean signedIn() { return !id.isEmpty() && token.matches("[A-Za-z0-9._~+/=-]{20,8192}"); }
+    public boolean signedIn() { return !id.isEmpty() && token.matches("[A-Za-z0-9._~+/=-]{20,8192}"); }
 
     @Override public String toString() { return "Account"; }
 }

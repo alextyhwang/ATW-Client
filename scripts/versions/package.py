@@ -1,6 +1,6 @@
 """Tell an ATW package about the other Minecraft versions. The launcher downloads the one a player asks for.
 
-python scripts/versions/package.py PACKAGE --cache DIR --mods DIR [--packs DIR] [--server ADDRESS] [--java JAVA] [--install] [VERSION...]
+python scripts/versions/package.py PACKAGE --cache DIR --mods DIR [--packs DIR] [--server ADDRESS] [--marks ADDRESS] [--java JAVA] [--install] [VERSION...]
 
 Writes versions/catalog.json (what a version starts with, read at every start) and versions/files.json (every file it
 needs: where it goes, its hash and size, and who gives it out). Everything is pinned here, our own files too, so no server can
@@ -199,6 +199,7 @@ def main():
     parser.add_argument("--mods", type=Path, required=True)
     parser.add_argument("--packs", type=Path, help="where pack/convert.py put its ZIPs (private)")
     parser.add_argument("--server", default="", help="https address of our files")
+    parser.add_argument("--marks", help="wss address of services/marks, for the marks beside players' names")
     parser.add_argument("--java", type=Path, help="a Java of this computer, if the package is for another system")
     parser.add_argument("--install", action="store_true")
     parser.add_argument("versions", nargs="*")
@@ -315,6 +316,10 @@ def main():
                                                  "objects": [f"{name} {size} {lists:x}" for name, (size, lists) in sorted(listed.objects.items())], "keep": sorted(listed.keep & {row[0] for row in listed.files}),
                                                  "versions": [{"id": about["id"], **entry} for about, entry in catalog]}))
     write(package / "versions/catalog.json", rows({"format": 2, "versions": [about for about, _ in catalog]}))
+    # In a file of its own, so that no log shows it as part of Java's command line. The game reads it (docs/CLIENT_MARKS.md).
+    (package / "versions/marks.txt").unlink(missing_ok=True)
+    if options.marks:
+        (package / "versions/marks.txt").write_text(options.marks + "\n", "utf-8")
     classic = package / "data/home/.lunarclient/offline/multiver"
     if classic.exists() and subprocess.run([str(java), "-cp", str(setup), "com.atw.start.Patch", "--classic", str(classic)]).returncode:
         raise SystemExit("Lunar's files of 1.8.9 were not changed, see above")

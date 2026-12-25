@@ -20,7 +20,7 @@ import java.util.function.BooleanSupplier;
  */
 public enum Part {
     MINIMAP("Minimap"), PATHS("Projectile paths"), ZONE("Optimal zone"), ALERTS("Base alerts"), OUTLINES("Outlines"),
-    LEVEL_HEAD("Level Head"), SAFE_WALK("Safe Walk"), TEXTURES("Custom item textures");
+    LEVEL_HEAD("Level Head"), SAFE_WALK("Safe Walk"), TEXTURES("Custom item textures"), MARKS("Client badges");
 
     private static final int ERRORS = 5, STARTS = 3;
     private static final long WITHIN = 10_000_000_000L, GOOD = 120_000_000_000L;

@@ -76,6 +76,12 @@ public final class LunarNames {
     public static final String HUD_STEP = SETTINGS + "CIHOOIHOIROIIRCORCCHIOIIOCICCH$CIHOOIHOIROIIRCORCCHIOIIOCICCH";
     public static final String LOGIN = PARTS + "CIHOOIHOIROIIRCORCCHIOIIOCICCH/CHIRCOROIOHCCIIRRCCHOIHHHIOIOH";
 
+    /** Lunar's mod for the player list, which draws the icon there, and its second way to draw a name. */
+    public static final String LIST_MOD = "com/moonsworth/lunar/client/ICCOCRICROHCHHOOOOHHRRRCRRIHOC/CCIRCHROCOHOCHICRORRCIRCRRIOHR/CICHRRCICROICIHOOCIOHRCRIIHICR/CIHOOIHOIROIIRCORCCHIOIIOCICCH";
+    public static final String SECOND_LABEL = "com/moonsworth/lunar/OCCOIRIHCIHOCIOCICROCRHRHRIHCO/HHCCHRHORCRIHRIIHRIICIHHCOOCHR/HHCCHRHORCRIHRIIHRIICIHHCOOCHR";
+    /** One player's icon in Lunar's table of those it told this game about. */
+    public static final String ICON_ENTRY = "com/moonsworth/lunar/client/HHHHCCCHOOHIHHIOOIRICCIOIIIIIR/OCCOIRIHCIHOCIOCICROCRHRHRIHCO/HRROCOCRHOCIIIRRCRRIIOIIHHHCHO$CIHOOIHOIROIIRCORCCHIOIIOCICCH";
+
     /** Writes three lines of the F3 screen. */
     public static final String ASYNC_RESOURCES = "com/moonsworth/lunar/client/IIOICIIORRIICOHHOCHCICOHHIRHOO/CIHOOIHOIROIIRCORCCHIOIIOCICCH/CCIRCHROCOHOCHICRORRCIRCRRIOHR";
 

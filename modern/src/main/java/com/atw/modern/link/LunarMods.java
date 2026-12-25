@@ -341,6 +341,12 @@ public final class LunarMods {
         }
     }
 
+    /** Everything in Lunar's registry, for what is found there by another shape. */
+    static void services(Consumer<Object> each) throws ReflectiveOperationException {
+        String registry = System.getProperty("atw.lunar.registry");
+        if (registry != null) Class.forName(registry, true, Thread.currentThread().getContextClassLoader()).getMethod("forEach", Consumer.class).invoke(null, each);
+    }
+
     private static boolean mod(Class<?> type) {
         try {
             return type.getMethod("getId").getReturnType() == String.class && type.getMethod("isEnabled").getReturnType() == boolean.class && type.getMethod("updateEnabled") != null;

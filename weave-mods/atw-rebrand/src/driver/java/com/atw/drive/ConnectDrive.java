@@ -109,8 +109,45 @@ public final class ConnectDrive implements ModInitializer {
                             + (mc.thePlayer == null ? "" : " at " + Math.round(mc.thePlayer.posX) + " " + Math.round(mc.thePlayer.posY) + " " + Math.round(mc.thePlayer.posZ) + " in " + mc.thePlayer.dimension + " health " + mc.thePlayer.getHealth()));
                     break;
                 }
+                case "playerlist": net.minecraft.client.settings.KeyBinding.setKeyBindState(mc.gameSettings.keyBindPlayerList.getKeyCode(), with.equals("on")); break;
+                case "person": mc.gameSettings.thirdPersonView = Integer.parseInt(with); break;
+                case "marks": Class.forName("com.atw.rebrand.skin.Theme").getMethod("marks", boolean.class).invoke(null, with.equals("on")); break;
+                case "timelist": timeList(mc, Integer.parseInt(with)); break;
+                case "onlunar": onLunar(with.split(" ")); break;
                 default: say("unknown " + what);
             }
+        }
+
+        /** How long the player list takes to draw, without a limit of frames in the way: the middle of many. */
+        private static void timeList(Minecraft mc, int times) {
+            net.minecraft.client.gui.GuiPlayerTabOverlay list = mc.ingameGUI.getTabList();
+            int width = new net.minecraft.client.gui.ScaledResolution(mc).getScaledWidth();
+            long[] took = new long[times];
+            mc.entityRenderer.setupOverlayRendering();
+            org.lwjgl.opengl.GL11.glFinish();
+            for (int i = 0; i < times; i++) {
+                long begun = System.nanoTime();
+                list.renderPlayerlist(width, mc.theWorld.getScoreboard(), null);
+                if (i % 8 == 7) org.lwjgl.opengl.GL11.glFinish();
+                took[i] = System.nanoTime() - begun;
+            }
+            long all = java.util.Arrays.stream(took).sum();
+            java.util.Arrays.sort(took);
+            say("list " + took[times / 2] / 1000 + " us in the middle, " + all / times / 1000 + " us each");
+        }
+
+        /** Puts players into Lunar's own table of icons, as its service would. A name must have been drawn before. */
+        @SuppressWarnings("unchecked")
+        private static void onLunar(String[] names) throws Exception {
+            Field kept = Class.forName("com.atw.rebrand.marks.NameMarks").getDeclaredField("table"), unsafe = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe");
+            kept.setAccessible(true);
+            unsafe.setAccessible(true);
+            java.util.Map<Object, Object> table = (java.util.Map<Object, Object>) kept.get(null);
+            if (table == null) { say("ERROR Lunar's table is not known yet"); return; }
+            Class<?> entry = Class.forName(((String) Class.forName("com.atw.rebrand.hook.LunarNames").getField("ICON_ENTRY").get(null)).replace('/', '.'), true, table.getClass().getClassLoader() == null ? Minecraft.class.getClassLoader() : table.getClass().getClassLoader());
+            for (String name : names) for (net.minecraft.client.network.NetworkPlayerInfo each : Minecraft.getMinecraft().getNetHandler().getPlayerInfoMap())
+                if (each.getGameProfile().getName().equals(name)) table.put(each.getGameProfile().getId(), ((sun.misc.Unsafe) unsafe.get(null)).allocateInstance(entry));
+            say("onlunar " + table.size());
         }
 
         /** Minecraft's buttons, and what the last frame of one of our pages can be clicked on, in pixels of the window: a real click there has to do something. */

@@ -34,6 +34,7 @@ Find your task, open that guide. Each stands on its own.
 | Change packs, their conversion or custom item textures | [Resource packs](PACKS.md) |
 | Change how shaders are offered or loaded | [Shaders](SHADERS.md) |
 | Change what happens while connecting to a server | [Connecting](CONNECTING.md) |
+| Change the marks of players' clients beside names, or their service | [Client marks](CLIENT_MARKS.md), [how other clients do it](research/client-marks.md) |
 
 ## Speed
 

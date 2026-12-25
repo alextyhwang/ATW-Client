@@ -15,6 +15,9 @@
 #include <QVector>
 
 namespace VersionFiles {
+// The file with the address of services/marks, which the games read; empty in a package without one.
+QString marks(const QString& root);
+
 
 struct File {
     QString to;             // below the package; empty for one that is only read, such as an archive

@@ -39,6 +39,7 @@
 #include "core/packs/packselection.h"
 #include "core/shaders/shaderfiles.h"
 #include "core/versions/gameversions.h"
+#include "core/versions/versionfiles.h"
 #include "util/fs.h"
 #include "util/gamewindow.h"
 #include "util/javahost.h"
@@ -895,6 +896,8 @@ bool OfflineLauncher::launch() {
     args << "-Datw.version=" + BuildConfig::VERSION << "-Datw.minecraft=" + config.gameVersion;
     if (!ModTexts::pictures().isEmpty())
         args << "-Datw.mods=" + ModTexts::pictures();
+    if (const QString marks = VersionFiles::marks(FS::getPackageRoot()); !marks.isEmpty())
+        args << "-Datw.marks=" + marks;
     if (!showFolder.isEmpty())
         args << "-Datw.show=" + showFolder;
     if (reducedMotion)

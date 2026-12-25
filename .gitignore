@@ -295,3 +295,6 @@ __pycache__/
 # Pictures of Minecraft with each mod.
 /res/menu/mods/
 /branding/proposals/2026-12-21-client-identity/
+
+# What wrangler leaves beside a Worker while it is tried on this computer.
+.wrangler/
