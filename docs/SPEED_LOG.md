@@ -15,9 +15,82 @@ word one to two seconds earlier.
 
 | Change | What is known |
 |---|---|
+| 2026-12-25, C, 1.8.9 [Metal driver experiment](research/metal-1.8.9.md#private-metal-experiment) | Apple, 40 players at 2400×1560, one frame of 19,602 calls. Player loop 11,868 including 1,647 state queries, terrain 5,203, map 1,434. [Game trial below](#legacy-metal-driver). |
 | 1.8.9: skip neighbors already visited in the search for the ground in view (`ATW_FAST_TERRAIN=1`, off). That search is 24 to 40 % of the game's thread | one pair on B, flying 160 to 119 FPS, 40 players 89 to 52, but other programs ran. Not valid |
 | Java on Linux: compiler threads at a lower priority (`-XX:ThreadPriorityPolicy=1 -XX:CompilerThreadPriority=6`), transparent huge pages (`-XX:+UseTransparentHugePages`). Both work without root in Java 17, 21 and 25 | not measured. In 26.4.1 the three compiler threads take three times as much as the one that draws, while new land comes |
 | Versions other than 26.4.1: lists for preparations with the classes that come after the menu (below) | not measured. All lists have to be made again for each release |
+
+## Native Metal
+
+C, 2026-12-25. [Native crowd hand-off](research/metal-1.8.9.md#native-crowd-hand-off) is built and compiles
+against the reviewed crowd layout. The game trial is pending because another authorized Mac turn currently owns
+the screen. No crowd speed claim is made yet.
+
+C, 2026-12-25. [Native terrain in the driver](research/metal-1.8.9.md#native-terrain-inside-the-driver).
+Same game setup as [the driver](#legacy-metal-driver), including the fixed uniform cache. Two turns, Apple then
+hybrid, hybrid then Apple. All four completed with zero GL errors. No background disturbance flag on reported samples.
+The driver forces 120 Hz display sync. The first hybrid fight ended across a measurement file read and is excluded.
+
+| Trial | Apple | Metal with native terrain | Decision |
+|---|---|---|---|
+| 40 players, average / slowest 1% FPS | 216.1 / 106.6 and 221.8 / 124.5 | 120.0 / 89.3 and 120.0 / 91.9 | Keep Apple. Hybrid swap 2.25 and 2.23 ms, Apple 1.06 and 1.09. |
+| Fight | 221.5 / 133.2 and 217.5 / 116.3 | 77.8 / 61.5 | One clean hybrid sample. |
+| Same 19,443 calls in driver replay, native terrain off then on, 120 repeats | Driver alone, issue 7.62 ms, through finish 12.49 | Issue 4.56 ms, through finish 9.00 | First pair. The 406 terrain calls cost 3.092 then 0.107 ms in a separate profile. GPU query rose from 4.29 to 5.46 ms. |
+
+C, 2026-12-25. [Native scene](research/metal-1.8.9.md#native-scene-replay) from the same 19,443-call recording as
+the driver tests below. 40 players at 2400×1560, 300 prepared frames per run, Apple/Metal/Metal/Apple at nice 19,
+background CPU peaked at 1.04 cores. Wall interval in ms with up to three unfinished GL frames or two on Metal.
+GL includes recorded uploads. Metal reuses the prepared meshes and textures while copying state and poses per frame.
+No Java, presentation or window. These timings cannot be converted into in-game FPS.
+
+| Step | Apple | Native Metal | Scope |
+|---|---|---|---|
+| Full scene, compatible terrain ranges combined, other draws in original order | 4.601 and 4.568 | 2.985 and 2.973. Median submit 0.194 and 0.185, GPU 2.959 and 2.958 | About 35% less elapsed time for prepared work. Of 3,744,000 pixels, 3 differ by more than 8 in a channel, none by more than 32. Before trail blending, 2,377 and 161 respectively, mostly distant foliage. |
+
+C, 2026-12-25. [Body test](research/metal-1.8.9.md#native-body-test) from a 40-player recording, 2400×1560,
+two runs of 1,000 repeats after warmup, background CPU at most 1.50 cores. Times in ms. No window.
+
+| Step | Apple control | Native Metal | Scope |
+|---|---|---|---|
+| Instance 40 skinned bodies in one draw | 40 original body draws on black | Median submit 0.0084 both runs, GPU 0.1137 and 0.1135, mean frame interval 0.1324 and 0.1322 | 16 pixels differ, 12 by more than 8 in a channel. Isolated rendering cost only. No game speedup established. |
+
+## Legacy Metal driver
+
+C, 2026-12-25, 1.8.9 at 2400×1560, distance 12, Render Regions, map and outlines on. Four offline launches in Apple, Metal, Metal, Apple order.
+Both 40-player pictures and both fight pictures per driver showed 40 entities. The counter at the end of timing ranged from 36 to 40.
+All launches finished with zero GL errors, foreground throughout, no disturbance flag. Pairs are average FPS / slowest 1% FPS.
+
+| Trial | Apple | Metal via metalgldrv | Decision |
+|---|---|---|---|
+| 40 players, five seconds | 222.3 / 87.8 and 216.7 / 101.9 | 31.5 / 20.6 and 30.6 / 17.3 | Keep Apple. Roughly seven times faster. |
+| Fight, four seconds | 221.3 / 58.5 and 201.7 / 48.5 | 28.4 / 14.5 and 30.4 / 27.5 | Keep Apple. Short samples, especially for lows. |
+| [Same recorded calls](research/metal-1.8.9.md#replaying-a-frame), independent of timing | Zero RGB differences against the game's own crowd, fight and inventory screenshots | With saved client arrays in display lists and inverse-model-view normal rescaling, 699, 718 and 52 pixels respectively differ by more than 8 in any channel out of 3,744,000 | Good reference for the native renderer. Small edge differences remain. |
+
+Same computer, offscreen, 40 players, 2400×1560, 19,443 recorded calls, 200 repeats per run after warmup. Median ms, old/new/new/old.
+The most expensive calls before the change were display lists (12.36 ms), multi-draw terrain (7.27) and arrays (1.59). Profiling pointed to repeated lookup of built-in uniforms.
+
+| Step | Before | After | Decision |
+|---|---|---|---|
+| 2026-12-25, reuse unchanged fixed uniforms | Issue 23.05 and 23.35, through finish 29.96 and 30.41 | Issue 7.64 and 7.81, through finish 12.64 and 12.82 | Keep in the lab. Six frames including the menu, both terrain paths, fight and inventory identical between builds. Apple issues the crowd frame in 2.49 to 2.83. |
+
+2026-12-25, C, [back-to-back Apple replay](research/metal-1.8.9.md#finding-the-cost-of-a-pass), same 40-player frame. Four passes, forward/reverse/reverse/forward,
+96 repeats after 32 warmups per case. Background CPU peaked at 1.46 cores. Full median 4.20 ms (4.13–4.42). No window swap. Omissions are diagnostic only.
+The changes overlap and can alter occlusion, synchronization and clock speed. A slower result after omitting a stage cannot establish its individual cost.
+
+| Omitted or changed | Median ms | Difference from full, ms |
+|---|---|---|
+| Player loop including names and outlines | 3.12 | −1.08 |
+| Alpha-tested terrain, 1,000,836 of 1,237,320 vertices | 3.35 | −0.85 |
+| Sky | 4.11 | −0.09 |
+| Map | 4.13 | −0.07 |
+| Lunar HUD framebuffer and composite | 4.15 | −0.05 |
+| Outlines | 4.26 | +0.06 |
+| Three static terrain draws | 4.44 | +0.24 |
+| Names | 4.64 | +0.44 |
+| All terrain | 4.79 | +0.59 |
+| Three post effects | 4.99 | +0.79 |
+| Final copy | 5.06 | +0.86 |
+| One static terrain draw, wrong layer state | 5.15 | +0.95 |
 
 ## Starts of the newer versions
 
