@@ -14,6 +14,7 @@ weave {
         hooks = listOf(
             "com.atw.rebrand.hook.BrandingResourcesHook",
             "com.atw.rebrand.hook.SessionLogRedactionHook",
+            "com.atw.rebrand.hook.LeaveHook",
             "com.atw.rebrand.hook.ItemEntityLogHook",
             // Menu look only: Lunar's shared buttons and main menu, and vanilla buttons.
             "com.atw.rebrand.hook.LunarMenuHook",

@@ -41,7 +41,7 @@ final class GameRows {
             moved("fireHeight", SettingsSide.VIDEO, "Details"), moved("shieldHeight", SettingsSide.VIDEO, "Details"),
             moved("achievements", SettingsSide.GENERAL, "Game"), moved("mainMenuVolume", SettingsSide.SOUNDS, "Main menu"), moved("mainMenuMuted", SettingsSide.SOUNDS, "Main menu"),
             moved("rawMouseInput", SettingsSide.CONTROLS, "Mouse"), moved("disableHotbarScrolling", SettingsSide.CONTROLS, "Mouse"), moved("modernKeybindHandling", SettingsSide.CONTROLS, "Keyboard"),
-            moved("smartDisconnect", SettingsSide.ONLINE, "Servers"), moved("verifyTransfers", SettingsSide.ONLINE, "Servers"), moved("cycleModProfiles", SettingsSide.KEYS, "Client"));
+            moved("verifyTransfers", SettingsSide.ONLINE, "Servers"), moved("cycleModProfiles", SettingsSide.KEYS, "Client"));
 
     private static Map.Entry<String, String[]> moved(String id, String group, String heading) { return Map.entry(id, new String[]{group, heading}); }
 
