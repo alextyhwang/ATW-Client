@@ -27,10 +27,10 @@ which of Lunar's screens may open: [BRANDING.md](BRANDING.md#lunars-look-never-s
 
 | Window, real pixels | One GUI pixel | Letters | On large buttons |
 | --- | --- | --- | --- |
-| 1280 x 720, and all below 1800 x 999 | 2 | 16 | 24 |
-| 1920 x 1080 | 3 | 24 | 32 |
-| 2560 x 1440, 3440 x 1440 | 4 | 32 | 40 |
-| 3840 x 2160 | 6 | 48 | 64 |
+| 1280 x 720, and all below 1800 x 999 | 2 | 16 | 22 |
+| 1920 x 1080 | 3 | 24 | 30 |
+| 2560 x 1440, 3440 x 1440 | 4 | 32 | 38 |
+| 3840 x 2160 | 6 | 48 | 60 |
 
 - **The usual screens show the same picture**: each has 640 x 360 GUI pixels, just what a page with three cards needs (`Room.ACROSS`, `DOWN`). `DOWN` is a little less, so that a window with a title bar
   and a taskbar keeps the size of its full screen.
@@ -55,7 +55,7 @@ pack's font at the GUI scale (`GameText`); their edge and glow follow the GUI sc
 **The launcher's loading window is the game's loading screen**: `LaunchShow::cell` and the numbers above it are those of `Room`, and `RoomTest` compares them. Change both.
 
 **Large buttons have larger words** (`Type.BUTTON`): the main menu, the Esc menu and the question before quitting. A row's letters look thin on a face that wide. Theirs are a third larger, to the
-nearest whole real pixel for a cell, with a shadow of one cell. They, the name on the main menu (`Wordmark.menu`) and the mods' icons are the only things not on whole GUI pixels; they are put in the middle by real ones. The face is `MainMenu.HIGH` and
+nearest whole real pixel for a cell, and then about 7 % smaller: `Type.across` and `up` take a pixel from the rows and columns between the strokes, which stay sharp and equally thick. Their shadow is one cell and darker than others. They, the name on the main menu (`Wordmark.menu`) and the mods' icons are the only things not on whole GUI pixels; they are put in the middle by real ones. The face is `MainMenu.HIGH` and
 its edge `MainMenu.EDGE`. They are normal, not bold: only [names](UI_DESIGN.md#design-rules) are.
 
 ### Rows
