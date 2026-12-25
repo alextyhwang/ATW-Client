@@ -108,6 +108,7 @@ final class MinimapTerrainManager {
         inside.reset();
         projection = MapProjection.FLAT;
         picture.forget();
+        inParts = null;
         normalCache.reset();
         expandedCache.reset();
         ground.in(null);
@@ -117,13 +118,14 @@ final class MinimapTerrainManager {
     private double bigX, bigY, bigZ;
     private int bigIndoors;
 
-    void tick(World world, double localX, double localY, double localZ, boolean expandedActive, boolean prewarmExpanded, double sight) {
+    void tick(World world, double localX, double localY, double localZ, boolean expandedActive, boolean prewarmExpanded, double sight, int parts) {
         if (!terrainEnabled || world == null) {
             return;
         }
 
         long start = System.nanoTime();
         bigIn = null;
+        inParts = null;
         ground.in(world);
         if (rooms) inside.tick(world, ground, localX, localY, localZ, diorama);
         int indoors = rooms ? inside.opening(localY) : diorama ? TerrainCache.indoors(ground, localX, localY, localZ) : Ground.NONE;
@@ -138,8 +140,9 @@ final class MinimapTerrainManager {
             maybeLogPerformance(System.nanoTime());
             return;
         }
-        active.tick(world, ground, localX, localY, localZ, indoors, TerrainCache.BUDGET_NANOS, TerrainCache.MOST_SAMPLES);
-        recordTerrainTick(active.work);
+        active.tick(world, ground, localX, localY, localZ, indoors, TerrainCache.BUDGET_NANOS, TerrainCache.MOST_SAMPLES, parts);
+        inParts = active.unfinished() ? active : null;
+        if (inParts == null) recordTerrainTick(active.work);
         if (rooms) inside.show(active, sight(expandedActive, sight));
         maybeLogPerformance(System.nanoTime());
         // Once the small map is whole, the big one gets ready in the time that is left, so it opens whole. In Bed Wars it doesn't wait.
@@ -149,6 +152,18 @@ final class MinimapTerrainManager {
         bigY = localY;
         bigZ = localZ;
         bigIndoors = indoors;
+    }
+
+    private TerrainCache inParts;
+
+    /** One more part of the last tick's look at the ground. */
+    void lookOn(World world) {
+        if (inParts == null || !terrainEnabled) return;
+        ground.in(world);
+        inParts.more();
+        if (inParts.unfinished()) return;
+        recordTerrainTick(inParts.work);
+        inParts = null;
     }
 
     /** The second half of a tick, for the map that is not in view. Nothing when the first had no time to spare. */

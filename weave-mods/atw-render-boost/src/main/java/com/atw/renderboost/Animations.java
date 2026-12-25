@@ -8,13 +8,16 @@ import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 
 /**
- * Water, fire and the other moving block pictures. Minecraft sends the new ones of a tick to the graphics card all at once, which made one frame in each tick longer. Here the
- * same ones go out in the same order over the frames that follow, done after half a tick.
+ * Water, fire, compass, clock and the other moving block pictures. Minecraft sends the new ones of a tick to the graphics card at once, in the one frame of a tick that has the most to do.
+ * Here the same ones go out in the same order, all in the third frame after it. Not spread over more: with Zink the first change to a texture in a frame costs as much as all of them.
  */
 public final class Animations {
     /** Can change while the game runs. */
     public static boolean spread = Boolean.parseBoolean(System.getProperty("atw.renderboost.spreadAnimations", "true"));
+    /** Off: over the frames of half a tick, as before. */
+    public static boolean together = Boolean.parseBoolean(System.getProperty("atw.renderboost.animationsTogether", "true"));
     static final long TIME = 25_000_000L;
+    static final int FRAMES = 3;
 
     private static final class Picture {
         int[][] sizes;
@@ -22,7 +25,7 @@ public final class Animations {
     }
 
     private static Picture[] waiting = new Picture[64];
-    private static int count, sent, texture;
+    private static int count, sent, texture, frames;
     private static long since;
     private static boolean open;
     private static IntBuffer pixels;
@@ -33,7 +36,7 @@ public final class Animations {
     public static void open(int id) {
         // Where frames are slow, some are left. One picture's memory may be used again for its next, so they go first.
         send(count);
-        count = sent = 0;
+        count = sent = frames = 0;
         texture = id;
         since = System.nanoTime();
         open = spread && !Minecraft.getMinecraft().gameSettings.anaglyph;
@@ -60,7 +63,11 @@ public final class Animations {
 
     /** At the beginning of a frame, on the game's thread. */
     public static void frame() {
-        if (sent < count) send(due(count, System.nanoTime() - since));
+        frames++;
+        if (sent == count) return;
+        long after = System.nanoTime() - since;
+        // Where frames are long, half a tick is over first.
+        send(!together ? due(count, after) : frames >= FRAMES || after >= TIME ? count : 0);
     }
 
     /** How many have to be out after so long. */

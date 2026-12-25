@@ -1,5 +1,6 @@
 package com.atw.renderboost.hud;
 
+import com.atw.renderboost.MacOptions;
 import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
@@ -23,8 +24,8 @@ import org.lwjgl.opengl.GL12;
  * While a new line slides in, a line is scrambled or a screen is open, everything is drawn as before.
  */
 public final class ChatPicture {
-    /** Can change while the game runs. */
-    public static boolean kept = Boolean.parseBoolean(System.getProperty("atw.renderboost.chatPicture", "true"));
+    /** Can change while the game runs. Off on Macs, where it brought nothing. */
+    public static boolean kept = Boolean.parseBoolean(System.getProperty("atw.renderboost.chatPicture", String.valueOf(!MacOptions.mac())));
     private static final long GOOD = 50_000_000;
     private static final int BOUND = 0x8CA6, SHOWN = 200;
     /** Room around the lines, in the chat's own pixels: Lunar moves them up by a line at most, icons can stand behind them. */

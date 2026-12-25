@@ -175,6 +175,7 @@ public final class Frames {
         if (window != null) { Runnable look = window; window = null; look.run(); }
         StateCheck.swap();
         Flip.swap();
+        Factors.swap();
         Sampler.swap();
         Chip.swap();
         Calls.swap();
