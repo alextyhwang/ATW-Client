@@ -25,4 +25,5 @@ Numbers: [SPEED_LOG.md](../../docs/SPEED_LOG.md). The newer versions have `Spark
 Particles on Minimal and a third on Decreased, also those of Lunar's Particle Changer. Without them hits seem to be late.
 
 For tests: `-Datw.feel.off=input,press,hits,count,throws,sparks` switches parts off, `-Datw.feel.log=true` writes down every hit. `gradlew driverJar` builds the
-test driver, which never belongs into a package somebody plays with.
+test driver, which never belongs into a package somebody plays with. On a Mac it clicks through `src/driver/mac/hand.c`, which makes real clicks of the whole
+computer, with Control if asked. The driver only asks while the game has the mouse. `strike 3; control on; strike 3; control off` shows whether a click stays a hit.
