@@ -1,6 +1,6 @@
 """One short game that tells whether shader packs work here: it plays itself, takes the game's own pictures, counts frames and ends.
 
-python3 try_packs.py try.json [PLAN]       PLAN: places (the usual one), cost, keep, medium, packs, stress, plain, launcher; docs/METAL.md
+python3 try_packs.py try.json [PLAN]       PLAN: places (the usual one), cost, keep, scale, medium, packs, stress, plain, launcher; docs/METAL.md
 
 No made-up mouse or keys: the test driver in our mod (modern/build.py --test) does the steps. Whatever happens, the game is closed
 after four minutes, or "limit" seconds in try.json, by a second process of its own, so it also ends when this one is stopped. try.json says how the game starts:
@@ -82,7 +82,7 @@ def profile(pack, name):
 
 class Run:
     def __init__(self, about, folder):
-        self.about, self.folder, self.began = about, folder, time.time()
+        self.about, self.folder, self.began, self.done = about, folder, time.time(), set()
         self.limit = about.get("limit", LIMIT)
         self.game, self.steps = Path(about["game"]), Path(about["steps"])
         self.log = Path(about.get("log", folder / "game.log"))
@@ -266,6 +266,22 @@ class Run:
                 self.do(f"shader {file}; wait {self.about.get('warm', 60)}; pack", 60)
                 for way in self.about.get("ways", [""]):
                     self.do((f"keepshadow {way}; wait 10; " if way else "") + f"bench {name}{'-' + way if way else ''} {seconds} {self.about.get('motion', 'spin')} {self.about.get('timer', 'gpu')}; wait {seconds * 20 + 4}; look {LAND[1]}" + ("; keepshadow" if way else ""), 60)
+
+    def scale(self, packs):
+        """The world drawn smaller and scaled up, against full size, and the same pictures of each. "sizes": percent of each side, with the scaler and sharpening."""
+        name = self.about.get("only", ["reimagined-medium"])[0]
+        look, word = name.rsplit("-", 1)
+        file, levels = LOOKS[look]
+        (packs / (file + ".txt")).write_text(profile(packs / file, levels[("low", "medium", "high").index(word)]))
+        self.do((f"size {self.about['size']}; wait 20; " if "size" in self.about else "") + f"window; shader {file}; wait 60; settle 5; pack", 60)
+        for size in self.about.get("sizes", ["100", "67 METALFX LOW", "50 METALFX LOW", "50 METALFX LOW", "67 METALFX LOW", "100"]):
+            tag = f"{word}-{size.replace(' ', '-')}"
+            again = tag in self.done
+            self.done.add(tag)
+            self.do(f"worldscale {size}; wait 20; bench {tag}{'-again' if again else ''} 5 spin {self.about.get('timer', '')}; wait 104", 40)
+            for place, (at, way) in {"beach": LAND, "trees": ("168.5 64 214.5", "60 -4")}.items() if not again else ():
+                self.do(f"look {way}; wait 14; snap try-{tag}-{place}; wait 8", 20)
+            self.do(f"look {LAND[1]}", 10)
 
     def keep(self, packs):
         """The ground's shadow kept against drawn anew, in turns, and pictures of both while walking and turning. "only": one look and level."""

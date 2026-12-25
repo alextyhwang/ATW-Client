@@ -627,6 +627,15 @@ public final class Driver implements Runnable {
                 System.gc();
                 say("heap " + (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory() >> 20) + " MB after tidying");
                 break;
+            case "worldscale": {
+                // worldscale PERCENT [METALFX|BILINEAR] [OFF|LOW|HIGH]: Pure Metal draws the world smaller and scales it up. Not saved.
+                String[] w = with.split(" ");
+                Class<?> scale = Class.forName("io.github.imcinq.puremetal.scale.ScaleConfig");
+                for (int i = 1; i < w.length; i++) for (var set : scale.getMethods()) if (set.getName().equals(i == 1 ? "setUpscaler" : "setSharpening"))
+                    for (Object each : set.getParameterTypes()[0].getEnumConstants()) if (each.toString().equals(w[i])) set.invoke(null, each);
+                scale.getMethod("setScaleTransient", int.class).invoke(null, Integer.parseInt(w[0]));
+                break;
+            }
             case "ownlook": {
                 // ownlook OFF|LOW|MEDIUM|HIGH: Pure Metal's own looks.
                 Class<?> looks = Class.forName("io.github.imcinq.puremetal.visual.Shaders");
