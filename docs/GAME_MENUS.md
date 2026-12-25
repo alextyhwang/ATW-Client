@@ -14,34 +14,50 @@ which of Lunar's screens may open: [BRANDING.md](BRANDING.md#lunars-look-never-s
 
 ## Building blocks
 
-- **The page is 1440 x 810** and scaled to the window. `Paint` works in real pixels; `Paint.x`, `Paint.y` and `Paint.s` turn places on the page into them. `Paint.alpha` and `Paint.lift` fade and move
-  everything drawn while they are set. The main menu is a step smaller (`Paint.at(MainMenu.SIZE, ...)`), the loading screen is not, because the launcher draws the same picture.
+- **A few fixed sizes, nothing between them.** Every page is made of GUI pixels, squares of 2 to 6 real pixels, and a window only decides how many (`Room.cell`). Letters, rows, gaps, edges, icons and
+  panels all count in them, so a page is the same picture at every size and nothing in it is ever rounded alone. The space around a page takes the rest.
+- **`Room` decides alone**: how large a GUI pixel is, and the page's room. The numbers in the pages are design pixels, two for each GUI pixel, counted from the middle at 720, 405. So write even
+  sizes, even x and odd y, or something stands between two pixels; `RoomTest` finds it. `Paint` turns them into real pixels: `Paint.x`, `Paint.y`, `Paint.s`, and `Paint.loose` for what moves.
+  `Paint.alpha` and `Paint.lift` fade and move everything drawn while they are set.
 - `Surface` has raised buttons (the pointer brightens the face, a press lowers it) and the text colors (`TEXT`, `ON_ACCENT`, `LIT`, `QUIET`, `OFF`). `Icon`, `Sprites` and `Wordmark` are the other shapes.
 - `Page` has the controls. Drawing one also registers what a click on it does, so picture and click cannot drift apart.
 - `Theme` shares `config/theme.json` with the launcher and reads it again at most twice a second while a menu is drawn.
 
+### Sizes
+
+| Window, real pixels | One GUI pixel | Letters |
+| --- | --- | --- |
+| up to 1080 lines | 2 | 16 |
+| 2340 x 1320 and more, such as 2560 x 1440 | 3 | 24 |
+| 3120 x 1760 and more, such as 3840 x 2160 | 4 | 32 |
+| 3900 x 2200 and more; 4680 x 2640 and more | 5; 6 | 40; 48 |
+
+- **On a screen with more pixels for a point, such as a MacBook's, a GUI pixel has two points** where that leaves 540 x 320 of them: 4 real pixels in a window of 2400 x 1560 and also of 2400 x 1350.
+  With 3 a capital is 9 points tall, which is hard to read. The page takes less room before its letters get smaller. `Paint.screen` asks the game; `-Datw.pointScale=2` pretends in a test.
+- More room gives more, not larger: four cards in a row and more rows from about 1840 real pixels at 2. Less room takes away: two cards in a row, tabs without the mark beside them, no picture above a
+  mod's words, no hint in the Esc menu. Never make letters smaller.
+- While somebody drags the window's edge, the next larger size waits for 24 more pixels, so it cannot flicker between two.
+- World pictures, the minimap and Lunar's HUD have their own scale, and Minecraft's GUI scale stays the player's.
+
 ### Letters
 
-`Type` has few sizes: `NOTE` 17 for descriptions, hints and buttons in a list, `ROW` 20 for rows, their values and the window's tabs, `TITLE` 24, `HEAD` 28. `BAR` is as small as `NOTE`:
-sections, search and the groups at the side lead to the rows, so they are never louder. `Type.of` takes whatever a page asks for to the nearest of them, and on the screen to the largest
-multiple of 8 real pixels that is hardly larger than the design (`Type.over`: 7 % for small words, 10 % for rows, 12 % for titles), at least 16. In a small window rows and small words are
-therefore equally large, and color tells them apart. Never round up: a window of 1200 x 780 has only 16 and 24, and 24 for a row is too loud. **Everything that belongs to the font is in
-`Type.GRID` and `Type.LEAST`**; another font changes those, not the pages. `LaunchShow::typeSize` in the launcher has the same rule for the loading screen. Text the face cannot show, such as
-accented letters, stays in the original font. Minecraft's own buttons use the resource pack's font at the GUI scale (`GameText`); their edge and glow follow the GUI scale too.
+`Type`: a cell of the font is one GUI pixel in everything a page says, and two in the name on a large picture (`HEAD`). `ROW`, `BAR` and `NOTE` are equally large and say what a word is for; color tells
+them apart. Lines are ten cells apart (`Type.LINE`), with one free above the capitals. Words are measured in half cells, so they take the same share of a page at every size. **Another font changes the
+file, `Type.GRID` and `Type.LINE`**, and `kLetters` in the launcher; not the pages. Text the face cannot show, such as accented letters, stays in the original font. Minecraft's own buttons use the resource
+pack's font at the GUI scale (`GameText`); their edge and glow follow the GUI scale too.
 
-1.8.9 on a Mac draws all pixels of a Retina screen like the newer versions, two for each point ([how](MAC_BUILD.md#all-pixels-in-189)). Its window is the screen less 80 points, such as 1200 x 675, so on
-an ordinary screen beside the Mac it is that small. **Test that size** too, not only the large picture. Below 1440 x 810 the window with the tabs also takes the margin around it (`Paint.scale`), since the letters do not get smaller with it.
+**The launcher's loading window is the game's loading screen**: `LaunchShow::cell` and the numbers above it are those of `Room`, and `RoomTest` compares them. Change both.
 
 ### Rows
 
-- **One line per row.** Text, icons, switches and labels in a row have their middle on the same line: `ModsWindow.MIDDLE` in the bar, `y + ROW / 2` in a setting. Place text with `Page.line`, or with
+- **One line per row.** Text, icons, switches and labels in a row have their middle on the same line: `Room.middle` in the bar, `y + ROW / 2` in a setting. Place text with `Page.line`, or with
   `Page.top` where a y is asked for; both take the middle of the capitals. `Page.mark` draws the caret and the highlight from the same letters. Never type a y for text in a row by hand.
 - **`Columns` lays out a row of settings**: name from the left, control up to the right edge, and the sign for resetting, a note or a value between them. A slider gets shorter for a long name, then the
   name is cut and told in full beside the pointer. Never type an x for a part of a row by hand.
-- Everything begins 20 (`ModsWindow.INSET`) from the edge of its box. Headings begin where the names do; above cards they begin at the card's edge.
-- The window is short of height, so a page has one bar (`ModsWindow.BAR`) and its list goes down to the end of the window, with no line below it.
-- Cards are all the same: icon, name and switch in one row, one line below them, 16 to each edge.
-- The bar of a mod has the columns of the page below: back, icon and name above `ModSide`, and from `ModAbout.SEARCH` on the search field and the controls above the settings. The short line of the card
+- Everything begins 20 (`Room.INSET`) from the edge of its box. Headings begin where the names do; above cards they begin at the card's edge.
+- The window is short of height, so a page has one bar (`Room.BAR`) and its list goes down to the end of the window, with no line below it.
+- Cards are all the same: the icon at its own 24 x 24 pixels, beside it name and switch, and one line below the name, 12 to each edge.
+- The bar of a mod has the columns of the page below: back and name above `ModSide`, and from `ModAbout.search` on the search field and the controls above the settings. The short line of the card
   is not repeated there.
 
 ## Screens
@@ -88,7 +104,7 @@ menu's picture only. Inside a world the menus blur the game instead.
 
 ## Tests
 
-- `scripts/build_mods.ps1 -Modules atw-rebrand` runs the tests of the shared pages: `MenuSkinTest` (presets, letters, wordmark, contrast), `RowsTest` (rows of every kind in windows of many sizes, nothing may
+- `scripts/build_mods.ps1 -Modules atw-rebrand` runs the tests of the shared pages: `RoomTest` (which window has which size, every edge on a whole GUI pixel, the launcher's numbers), `MenuSkinTest` (presets, letters, wordmark, contrast), `RowsTest` (rows of every kind in windows of many sizes, nothing may
   touch), `PartsTest`, `ScrollTest`, `TextLineTest`, `ModAboutTest`, `ModSectionsTest`, `SearchTest`, `FoundModsTest`.
 - `RowTour` measures every real setting of a running game. Newer versions: driver step `rows ask`, later `rows`. In 1.8.9 put the test classes `RowTour` and `RowCheck` into the mod of a test package
   and call `RowTour.all`.
