@@ -97,13 +97,13 @@ public class AtwModTest {
 
     @Test void searchFindsSettingsAndOpensTheirHeading() throws Exception {
         AtwMod mod = find(Sample.class.getName()).get(0);
-        assertEquals("Zoom", mod.find("how close").name);
-        assertNull(mod.find("advanced"), "a heading is not a setting");
+        assertEquals("Zoom", mod.find(Search.of("how close")).name);
+        assertNull(mod.find(Search.of("advanced")), "a heading is not a setting");
         Set<AtwMod.Setting> unfolded = new HashSet<>();
-        assertEquals(List.of("Map", "Zoom", "Advanced"), names(AtwModPage.rows(mod, "", unfolded)));
-        assertEquals(List.of("Advanced", "Key"), names(AtwModPage.rows(mod, "code", unfolded)));
+        assertEquals(List.of("Map", "Zoom", "Advanced"), names(AtwModPage.rows(mod, Search.of(""), unfolded)));
+        assertEquals(List.of("Advanced", "Key"), names(AtwModPage.rows(mod, Search.of("code"), unfolded)));
         unfolded.add(mod.settings.get(2));
-        assertEquals(5, AtwModPage.rows(mod, "", unfolded).size());
+        assertEquals(5, AtwModPage.rows(mod, Search.of(""), unfolded).size());
     }
 
     private static List<String> names(List<AtwMod.Setting> rows) { return rows.stream().map(row -> row.name).toList(); }

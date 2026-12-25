@@ -39,6 +39,8 @@ final class ModsPage {
         final boolean ordered;
         final ModAbout about;
         final ModCard face = new ModCard();
+        /** What the search says about it. */
+        Search.Hit hit;
 
         Card(AtwMod own) {
             this.own = own;
@@ -142,7 +144,7 @@ final class ModsPage {
         ModsWindow.search(field, ModSections.HINT, ModsWindow.LEFT + ModsWindow.INSET, ModSections.room(NAMES, RIGHT));
         Page.icon(Icon.MOVE, 1196, ModsWindow.MIDDLE - 21, 42, 20, "Move what is on your screen", button -> HudEditor.open());
 
-        String wanted = Lunar.<String>call(field, "getText").trim().toLowerCase(Locale.ROOT), sort = Lunar.call(Lunar.call(settings, MENU_SORT), "get").toString().toLowerCase(Locale.ROOT);
+        String wanted = Lunar.<String>call(field, "getText").trim(), sort = Lunar.call(Lunar.call(settings, MENU_SORT), "get").toString().toLowerCase(Locale.ROOT);
         boolean compact = Lunar.<Boolean>call(Lunar.call(settings, MENU_COMPACT), "get"), custom = !sort.contains("alphabet") && !sort.contains("modified");
         List<Card> cards = cards(page);
         if (custom) cards.sort(Comparator.comparingInt(Card::index));
@@ -150,9 +152,9 @@ final class ModsPage {
         else cards.sort(Comparator.comparingLong(card -> -card.used()));
         boolean movable = custom && !SECTIONS.enabled() && wanted.isEmpty() && !Lunar.<Boolean>call(Lunar.call(settings, MENU_LOCKED), "get");
         cards.addAll(0, own());
-        cards.removeIf(card -> !matches(card, wanted));
-        // A mod called that comes before one that only mentions it.
-        if (!wanted.isEmpty()) cards.sort(Comparator.comparing(card -> !card.name.toLowerCase(Locale.ROOT).contains(wanted)));
+        if (SECTIONS.enabled()) cards.removeIf(card -> !card.on());
+        List<Card> all = cards;
+        if (!wanted.isEmpty()) cards = Search.rows(wanted, search -> all.stream().filter(card -> (card.hit = fit(card, search)) != null).sorted(Comparator.comparingInt(card -> card.hit.rank())).toList());
 
         float height = compact ? ModCard.COMPACT : ModCard.HEIGHT, step = height + 15;
         drag(cards, movable, step);
@@ -166,21 +168,21 @@ final class ModsPage {
                 if (y > ModsWindow.TOP && y < ModsWindow.END) OptionsPage.heading(part.name(), ModsWindow.LEFT, y);
                 y += ModSections.HEADING;
             }
-            grid(part.cards(), y, step, height, compact, wanted);
+            grid(part.cards(), y, step, height, compact, !wanted.isEmpty());
         }
-        if (dragging) card(held, design(Page.mouseX, true) - grabX, design(Page.mouseY, false) - grabY, height, compact, false, "");
+        if (dragging) card(held, design(Page.mouseX, true) - grabX, design(Page.mouseY, false) - grabY, height, compact, false, false);
         Page.unclip();
         SCROLL.bar(1256, ModsWindow.LIST, ModsWindow.VIEW);
         if (cards.isEmpty()) empty(field);
     }
 
-    private static void grid(List<Card> cards, float from, float step, float height, boolean compact, String wanted) {
+    private static void grid(List<Card> cards, float from, float step, float height, boolean compact, boolean searched) {
         for (int i = 0; i < cards.size(); i++) {
             float x = ModsWindow.LEFT + (ModCard.width() + ModCard.GAP) * (i % ModCard.columns()), y = from + step * (i / ModCard.columns());
             if (y > ModsWindow.END || y + height + 4 < ModsWindow.LIST) continue;
             Card card = cards.get(i);
             if (dragging && card == held) Page.rect(x, y, ModCard.width(), height, 0xFF1E1E21);
-            else card(card, x, y, height, compact, true, wanted);
+            else card(card, x, y, height, compact, true, searched);
         }
     }
 
@@ -189,14 +191,16 @@ final class ModsPage {
         Page.small("Clear filters", 654, 420, 132, false, "Clear filters", button -> { SECTIONS.reset(); Lunar.call(field, "setText", ""); });
     }
 
-    private static boolean matches(Card card, String wanted) {
-        if (SECTIONS.enabled() && !card.on()) return false;
-        if (ModCard.asksForOurs(wanted) && (card.own != null || card.page != null)) return true;
-        if (wanted.isEmpty() || card.name.toLowerCase(Locale.ROOT).contains(wanted) || card.about.line.toLowerCase(Locale.ROOT).contains(wanted)) return true;
-        return card.own != null ? card.own.find(wanted) != null : card.page != null && card.page.find(wanted) != null || Lunar.<Boolean>call(card.order, ORDER_MATCHES, wanted.replaceAll("\\s", ""));
+    private static Search.Hit fit(Card card, Search search) {
+        AtwMod ours = card.own != null ? card.own : card.page;
+        return ModCard.fit(search, card.id, card.name, card.about.line, ours != null, () -> {
+            AtwMod.Setting setting = ours == null ? null : ours.find(search);
+            // Lunar has a few search words of its own.
+            return setting != null ? setting.name : card.own == null && Lunar.<Boolean>call(card.order, ORDER_MATCHES, search.plain()) ? "" : null;
+        });
     }
 
-    private static void card(Card card, float x, float y, float height, boolean compact, boolean live, String wanted) {
+    private static void card(Card card, float x, float y, float height, boolean compact, boolean live, boolean searched) {
         boolean inside = live && !dragging && Page.over(x, y, ModCard.width(), height), locked = card.locked(), overSwitch = inside && card.switchable() && ModCard.overSwitch(x, y, height, compact);
         ModCard face = card.face;
         if (live) Page.area(x, y, ModCard.width(), height, button -> {
@@ -208,12 +212,11 @@ final class ModsPage {
             grabX = design(Page.mouseX, true) - x;
             grabY = design(Page.mouseY, false) - y;
         });
-        // Says why a card is here when neither its name nor its line does.
-        AtwMod.Setting found = card.own == null || wanted.isEmpty() || (card.name + " " + card.about.line).toLowerCase(Locale.ROOT).contains(wanted) ? null : card.own.find(wanted);
         face.icon = card.id;
         face.name = card.name;
         face.about = card.about;
-        face.state = locked ? "Locked by server" : found != null ? found.name : "";
+        face.state = locked ? "Locked by server" : "";
+        face.also = searched && card.hit != null ? card.hit.also() : "";
         face.on = card.on();
         face.switchable = card.switchable();
         face.ours = card.own != null || card.page != null;

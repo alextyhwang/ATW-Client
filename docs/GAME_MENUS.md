@@ -54,7 +54,7 @@ a point). Below 1440 x 810 the window with the tabs also takes the margin around
   have their middle a touch above the window's, at every size (`PartsTest`). There is no game menu of its own. In 1.8.9 the screen
   is `HudEditor`, with Hide grid, Reset (asks once more, Ctrl+Z undoes it) and Done. In the newer versions it is Lunar's HUD editor, whose own middle `com.atw.start.Patch` takes out;
   `PauseMenu.drawInEditor` draws ours there, and `PauseMenu` alone has the same look when Lunar is not ready.
-- **Settings** has every setting of Minecraft, OptiFine, Lunar and the speed mods in our rows, sorted by subject (`SettingsSide`), with one search over all of them. What cannot be a row is a row with a
+- **Settings** has every setting of Minecraft, OptiFine, Lunar and the speed mods in our rows, sorted by subject (`SettingsSide`), with one [search](SHARED_PAGES.md#searching) over all of them. What cannot be a row is a row with a
   button to Minecraft's own page.
 - The pages of Lunar's that are left on 1.8.9, such as waypoints, keep Lunar's layout inside our style.
 
@@ -88,7 +88,7 @@ menu's picture only. Inside a world the menus blur the game instead.
 ## Tests
 
 - `scripts/build_mods.ps1 -Modules atw-rebrand` runs the tests of the shared pages: `MenuSkinTest` (presets, letters, wordmark, contrast), `RowsTest` (rows of every kind in windows of many sizes, nothing may
-  touch), `PartsTest`, `ScrollTest`, `TextLineTest`, `ModAboutTest`, `ModSectionsTest`.
+  touch), `PartsTest`, `ScrollTest`, `TextLineTest`, `ModAboutTest`, `ModSectionsTest`, `SearchTest`.
 - `RowTour` measures every real setting of a running game. Newer versions: driver step `rows ask`, later `rows`. In 1.8.9 put the test classes `RowTour` and `RowCheck` into the mod of a test package
   and call `RowTour.all`.
 - `scripts/tests/menu_pictures.py` compares pictures of the pages with approved ones.

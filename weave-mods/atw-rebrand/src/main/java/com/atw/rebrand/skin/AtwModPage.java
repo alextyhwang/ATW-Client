@@ -5,7 +5,6 @@ import com.atw.rebrand.skin.AtwMod.Setting;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import org.lwjgl.input.Keyboard;
 
@@ -90,8 +89,8 @@ final class AtwModPage {
 
     static void draw() {
         Page.area(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.END - ModsWindow.TOP, then(button -> {}));
-        String wanted = search.text().trim().toLowerCase(Locale.ROOT);
-        List<Setting> rows = rows(mod, wanted, UNFOLDED);
+        String wanted = search.text().trim();
+        List<Setting> rows = Search.rows(wanted, typed -> rows(mod, typed, UNFOLDED));
         float total = 4 - OptionsPage.GAP;
         for (Setting row : rows) total += OptionsPage.GAP + height(row);
         SCROLL.measure(total, ModsWindow.VIEW);
@@ -99,7 +98,8 @@ final class AtwModPage {
         Page.clip(ModSide.START, ModsWindow.LIST, ModSide.END - ModSide.START, ModsWindow.VIEW);
         float y = ModsWindow.LIST - SCROLL.at();
         for (Setting row : rows) {
-            if (y < ModsWindow.END && y + height(row) > ModsWindow.LIST) row(row, y);
+            float top = y;
+            if (y < ModsWindow.END && y + height(row) > ModsWindow.LIST) Columns.also(also(row, wanted), () -> row(row, top));
             y += height(row) + OptionsPage.GAP;
         }
         Page.unclip();
@@ -111,24 +111,30 @@ final class AtwModPage {
         }
     }
 
+    /** The other word it was found by. */
+    private static String also(Setting row, String wanted) {
+        Search.Hit hit = row.heading() ? null : mod.fit(Search.of(wanted), row);
+        return hit == null ? "" : hit.also();
+    }
+
     private static float height(Setting row) { return row.heading() ? TITLE : OptionsPage.ROW; }
 
-    /** Everything under an open heading; while searching, only what fits and the headings above it. */
-    static List<Setting> rows(AtwMod mod, String wanted, Set<Setting> unfolded) {
+    /** Everything under an open heading; while searching, only what fits and the headings above it, the best first. */
+    static List<Setting> rows(AtwMod mod, Search wanted, Set<Setting> unfolded) {
         List<Setting> rows = new ArrayList<>();
         Setting heading = null;
         for (Setting setting : mod.settings) {
             if (setting.heading()) {
                 heading = setting;
-                if (wanted.isEmpty()) rows.add(setting);
-            } else if (wanted.isEmpty()) {
+                if (wanted.empty()) rows.add(setting);
+            } else if (wanted.empty()) {
                 if (heading == null || heading.kind == Kind.GROUP || unfolded.contains(heading)) rows.add(setting);
-            } else if (setting.matches(wanted)) {
+            } else if (mod.fit(wanted, setting) != null) {
                 if (heading != null && !rows.contains(heading)) rows.add(heading);
                 rows.add(setting);
             }
         }
-        return rows;
+        return wanted.empty() ? rows : Search.sorted(rows, row -> row.heading() ? 0 : 1, row -> row.heading() ? Integer.MAX_VALUE : mod.fit(wanted, row).rank());
     }
 
     private static void bar() {

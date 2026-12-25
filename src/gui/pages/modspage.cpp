@@ -4,8 +4,10 @@
 #include "core/mods/gamemods.h"
 #include "core/mods/modtexts.h"
 #include "core/mods/weavemods.h"
+#include "core/search/search.h"
 #include "gui/mods/modabout.h"
 #include "gui/mods/modlist.h"
+#include "gui/style/atwtheme.h"
 #include "core/versions/gameversions.h"
 #include "util/fs.h"
 #include "util/jarentry.h"
@@ -16,6 +18,7 @@
 #include <QFileDialog>
 #include <QFileSystemWatcher>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMimeData>
 #include <QPushButton>
 #include <QTimer>
@@ -123,6 +126,13 @@ QWidget* ModsPage::createMain() {
     });
     QHBoxLayout* footer = new QHBoxLayout();
     footer->setContentsMargins(0, 0, 0, 0);
+    search = new QLineEdit();
+    search->setFixedSize(176, AtwTheme::Metrics::FieldHeight);
+    search->setPlaceholderText(QStringLiteral("Search"));
+    search->setAccessibleName(QStringLiteral("Search mods"));
+    search->setMaxLength(100);
+    connect(search, &QLineEdit::textChanged, this, &ModsPage::refresh);
+    footer->addWidget(search);
     footer->addStretch();
     footer->addWidget(add);
     footer->addWidget(folder);
@@ -149,6 +159,7 @@ QVector<ModList::Entry> ModsPage::entries(const QList<Mod>& weave) const {
         const ModTexts::Text words = ModTexts::find(ModTexts::Group::Atw, id, old);
         ModList::Entry entry{ModTexts::shelf(ModTexts::Group::Atw, id) == ModTexts::Shelf::Speed ? Shelf::Speed : Shelf::Main, id, words.name, words.line, ModList::icon(id)};
         entry.ours = true;
+        entry.word = id;
         if (!old) {
             entry.instead = QStringLiteral("Set in the game");      // one jar has all of them
         } else {
@@ -177,6 +188,8 @@ QVector<ModList::Entry> ModsPage::entries(const QList<Mod>& weave) const {
             const ModTexts::Text words = ours ? ModTexts::find(ModTexts::Group::Agents, agentId(agent), true) : ModTexts::Text();
             ModList::Entry entry{ours ? Shelf::Speed : Shelf::Yours, kAgent + agent.path, ours ? words.name : agentId(agent), ours ? words.line : QStringLiteral("Java agent"),
                                  ModList::icon(ours ? ModTexts::agentIcon(agentId(agent)) : QString()), agent.enabled};
+            if (ours)
+                entry.word = agentId(agent);
             if (!QFileInfo::exists(QDir(FS::getPackageRoot()).absoluteFilePath(QDir::fromNativeSeparators(agent.path)))) {
                 entry.line = QStringLiteral("Its file is missing");
                 entry.usable = agent.enabled;       // it can still be turned off
@@ -188,6 +201,7 @@ QVector<ModList::Entry> ModsPage::entries(const QList<Mod>& weave) const {
             const ModTexts::Text words = ModTexts::find(ModTexts::Group::Fabric, mod.id, false);
             ModList::Entry entry{!mod.speed ? Shelf::Yours : ModTexts::shelf(ModTexts::Group::Fabric, mod.id) == ModTexts::Shelf::Speed ? Shelf::Speed : Shelf::Main, mod.file,
                                  words.name.isEmpty() ? mod.name : words.name, words.line.isEmpty() ? mod.file : words.line, ModList::icon(words.name.isEmpty() ? QString() : mod.id), mod.on};
+            entry.word = mod.id;
             entry.hint = mod.present ? mod.file : mod.on ? QStringLiteral("Downloads at the next start") : QStringLiteral("Not downloaded");
             all << entry;
         }
@@ -197,6 +211,26 @@ QVector<ModList::Entry> ModsPage::entries(const QList<Mod>& weave) const {
         return a.shelf != b.shelf ? a.shelf < b.shelf : a.shelf == Shelf::Main && a.instead.isEmpty() > b.instead.isEmpty();
     });
     return all;
+}
+
+QVector<ModList::Entry> ModsPage::found(const QVector<ModList::Entry>& all) const {
+    if (search->text().trimmed().isEmpty())
+        return all;
+    QVector<QPair<int, ModList::Entry>> hits;
+    Search::look(search->text(), [&](const Search& wanted) {
+        for (const ModList::Entry& entry : all)
+            if (const auto hit = wanted.fit(entry.word.isEmpty() ? QString() : QStringLiteral("mod:") + entry.word, entry.name, entry.line)) {
+                hits.append({hit->rank, entry});
+                hits.last().second.also = hit->also;
+                hits.last().second.shelf = ModList::Shelf::Main;
+            }
+        return !hits.isEmpty();
+    });
+    std::stable_sort(hits.begin(), hits.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    QVector<ModList::Entry> found;
+    for (const auto& hit : hits)
+        found << hit.second;
+    return found;
 }
 
 void ModsPage::turn(const QString& key, bool on) {
@@ -342,7 +376,7 @@ void ModsPage::dropEvent(QDropEvent* event) {
 void ModsPage::refresh() {
     const bool old = classic();
     const QList<Mod> all = old ? WeaveMods::list() : QList<Mod>();
-    list->show(entries(all));
+    list->show(found(entries(all)));
     add->setVisible(old);
 
     if (const QStringList before = fabricWatcher->files() + fabricWatcher->directories(); !before.isEmpty())

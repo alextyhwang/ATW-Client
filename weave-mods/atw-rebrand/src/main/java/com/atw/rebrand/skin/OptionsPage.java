@@ -33,8 +33,11 @@ public final class OptionsPage {
 
     enum Kind { TITLE, FOLD, SWITCH, PART, PARENT, SLIDER, CHOICE, KEY, COLOR, OWN }
 
-    record Row(Object component, Kind kind, String text, int depth, float height) {
+    /** id is the mod's and the option's, hit what a search said about it, or null. */
+    record Row(Object component, Kind kind, String id, String text, int depth, float height, Search.Hit hit) {
         boolean heading() { return kind == Kind.TITLE || kind == Kind.FOLD; }
+
+        int rank() { return hit == null || heading() ? Integer.MAX_VALUE : hit.rank(); }
     }
 
     private OptionsPage() {}
@@ -56,12 +59,11 @@ public final class OptionsPage {
         if (!Lunar.is(page, MOD_PAGE)) { lunarPage(page, matrix); return; }
         ShaderPictures.frame();
         Object field = Lunar.get(page, MOD_PAGE_SEARCH);
-        String wanted = Lunar.<String>call(field, "getText").trim().toLowerCase(Locale.ROOT);
-        rows = new ArrayList<>();
+        String wanted = Lunar.<String>call(field, "getText").trim();
         // Lunar adds and removes options here as others change.
         Lunar.bounds(page, 0, 0, 500, 300);
         about(page);
-        collect(Lunar.<List<Object>>get(page, PAGE_OPTIONS), 0, wanted);
+        rows = Search.rows(wanted, search -> Search.sorted(rows(Lunar.<List<Object>>get(page, PAGE_OPTIONS), search, aboutId), row -> row.heading() ? 0 : 1 + row.depth, Row::rank));
         float total = -GAP;
         for (Row row : rows) total += row.height + GAP;
         SCROLL.measure(total + 4, ModsWindow.VIEW);
@@ -71,7 +73,10 @@ public final class OptionsPage {
         for (Row row : rows) {
             // Rows out of view still need a place, because Lunar asks each option where it is.
             boolean visible = y < ModsWindow.END && y + row.height > ModsWindow.LIST;
-            String words = row(row, y, visible, matrix);
+            float top = y;
+            String[] said = new String[1];
+            Columns.also(row.hit == null ? "" : row.hit.also(), () -> said[0] = row(row, top, visible, matrix));
+            String words = said[0];
             if (words != null) ModSide.option(row.text, about.option(row.text, words));
             y += row.height + GAP;
         }
@@ -85,11 +90,14 @@ public final class OptionsPage {
     // ---- For the Settings tab ----
 
     /** The rows of some of Lunar's options as they are now: those that open have theirs below them. */
-    static List<Row> rows(List<Object> components, String wanted) {
+    static List<Row> rows(List<Object> components, Search wanted) { return rows(components, wanted, "general"); }
+
+    /** of is the id of the mod they belong to. */
+    static List<Row> rows(List<Object> components, Search wanted, String of) {
         List<Row> before = rows;
         rows = new ArrayList<>();
         try {
-            collect(components, 0, wanted);
+            collect(components, 0, wanted, of);
             return rows;
         } finally { rows = before; }
     }
@@ -169,22 +177,24 @@ public final class OptionsPage {
 
     private static boolean on(Object component) { return Boolean.TRUE.equals(Lunar.call(option(component), "get")); }
 
-    private static void collect(List<Object> components, int depth, String wanted) {
+    private static void collect(List<Object> components, int depth, Search wanted, String of) {
         for (Object component : ModsWindow.list(components)) {
             Object option = option(component);
             if (Boolean.TRUE.equals(Lunar.call(option, VALUE_HIDDEN))) continue;
             Kind kind = kind(component);
             String name = name(component, kind);
             boolean titled = kind == Kind.TITLE || kind == Kind.FOLD, group = titled || kind == Kind.PART || kind == Kind.PARENT;
-            boolean found = wanted.isEmpty() || !titled && matches(component, kind, name, wanted);
+            String id = kind == Kind.PART ? ModsPage.id(Lunar.call(Lunar.<Object>get(component, PART_MOD), MOD_DETAILS)) : of + "/" + Lunar.<String>call(option, "getId");
+            Search.Hit hit = wanted.empty() || titled ? null : wanted.fit(kind == Kind.PART ? Search.MOD + id : id, name, description(component, kind));
+            boolean found = wanted.empty() || hit != null;
             int before = rows.size();
-            if (titled ? wanted.isEmpty() || Lunar.is(component, SECTION_GROUP) || kind == Kind.FOLD : found)
-                rows.add(new Row(component, kind, name, depth, titled ? 26 : height(component, kind)));
+            if (titled ? wanted.empty() || Lunar.is(component, SECTION_GROUP) || kind == Kind.FOLD : found)
+                rows.add(new Row(component, kind, id, name, depth, titled ? 26 : height(component, kind), hit));
             int own = rows.size();
-            if (group && !Lunar.is(component, SECTION) && (open(component, kind) || !wanted.isEmpty()))
-                collect(Lunar.<List<Object>>call(component, GROUP_CHILDREN), kind == Kind.TITLE ? depth : depth + 1, found ? "" : wanted);
+            if (group && !Lunar.is(component, SECTION) && (open(component, kind) || !wanted.empty()))
+                collect(Lunar.<List<Object>>call(component, GROUP_CHILDREN), kind == Kind.TITLE ? depth : depth + 1, found ? Search.of("") : wanted, kind == Kind.PART ? id : of);
             // A heading with nothing under it says nothing.
-            if (titled && own > before && rows.size() == own && !wanted.isEmpty()) rows.remove(before);
+            if (titled && own > before && rows.size() == own && !wanted.empty()) rows.remove(before);
         }
         while (!rows.isEmpty() && rows.get(rows.size() - 1).kind == Kind.TITLE) rows.remove(rows.size() - 1);
     }
@@ -192,10 +202,6 @@ public final class OptionsPage {
     private static boolean open(Object component, Kind kind) {
         return kind == Kind.TITLE || kind == Kind.FOLD && on(component) || kind == Kind.PART && Lunar.<Boolean>get(component, PART_OPEN)
                 || kind == Kind.PARENT && Lunar.<Boolean>get(component, PARENT_OPEN);
-    }
-
-    private static boolean matches(Object component, Kind kind, String name, String wanted) {
-        return name.toLowerCase(Locale.ROOT).contains(wanted) || description(component, kind).toLowerCase(Locale.ROOT).contains(wanted);
     }
 
     private static String name(Object component, Kind kind) {
@@ -207,7 +213,7 @@ public final class OptionsPage {
     }
 
     /** Lunar returns the key itself when there is no text for it. */
-    private static String description(Object component, Kind kind) {
+    static String description(Object component, Kind kind) {
         String key = "description", text;
         if (kind == Kind.PART) text = Lunar.call(Lunar.call(Lunar.<Object>get(component, PART_MOD), MOD_DETAILS), "getDescription");
         else {
