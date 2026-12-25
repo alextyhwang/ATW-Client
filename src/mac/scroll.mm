@@ -41,8 +41,7 @@ JAVA(void, start) {
             os_unfair_lock_unlock(&lock);
             return event;
         }];
-        static id clicking;
-        clicking = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown handler:^NSEvent*(NSEvent* event) {
+        (void)[NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown handler:^NSEvent*(NSEvent* event) {
             if (!playing || !(event.modifierFlags & NSEventModifierFlagControl))
                 return event;
             NSEvent* plain = [NSEvent mouseEventWithType:event.type

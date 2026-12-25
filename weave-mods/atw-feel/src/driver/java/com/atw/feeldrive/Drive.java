@@ -70,7 +70,7 @@ public final class Drive implements ModInitializer {
 
     private static void sent(Packet<?> packet) {
         if (packet instanceof C0APacketAnimation) log.add(new long[]{SWING, System.nanoTime()});
-        if (packet instanceof C02PacketUseEntity) log.add(new long[]{ATTACK, System.nanoTime()});
+        if (packet instanceof C02PacketUseEntity && ((C02PacketUseEntity) packet).getAction() == C02PacketUseEntity.Action.ATTACK) log.add(new long[]{ATTACK, System.nanoTime()});
     }
 
     private void tick() {
@@ -106,6 +106,7 @@ public final class Drive implements ModInitializer {
                 case "state": say("state world=" + (mc.theWorld != null) + " screen=" + mc.currentScreen + " focus=" + mc.inGameHasFocus + " active=" + Display.isActive() + " fps=" + Minecraft.getDebugFPS()
                         + " rival=" + rival() + " me=" + (mc.thePlayer == null ? "" : mc.thePlayer.posX + "," + mc.thePlayer.posY + "," + mc.thePlayer.posZ) + " ping=" + com.atw.feel.Ping.ms()); break;
                 case "hz": shortest = 1000 / Double.parseDouble(a[1]); longest = Double.parseDouble(a[0]) == 0 ? 0 : 1000 / Double.parseDouble(a[0]); break;
+                case "control": control = with.equals("on"); if (!with.equals("on") && !with.equals("off")) { control(with); break; } hwnd(); button('C', control); break;
                 case "particles": mc.gameSettings.particleSetting = Integer.parseInt(with); break;
                 case "strike": strike(Integer.parseInt(a[0]), a.length > 1); break;
                 case "potions": { Field of = net.minecraft.client.settings.GameSettings.class.getField("ofPotionParticles"); of.set(mc.gameSettings, Boolean.parseBoolean(with)); break; }
@@ -135,8 +136,8 @@ public final class Drive implements ModInitializer {
                     say("off now: " + parts); break;
                 }
                 // Proof that the anticheat of the test server watches: hits without looking there, and hits after the movement of the tick.
-                case "control": control(with); break;
                 case "feel": say("feel " + feel()); break;
+                case "mark": say("MARK " + with); break;
                 case "quit": mc.shutdown(); break;
                 default: say("unknown " + what);
             }
@@ -161,7 +162,15 @@ public final class Drive implements ModInitializer {
             return null;
         }
 
+        private static final boolean MAC = System.getProperty("os.name", "").startsWith("Mac");
+        /** Control is held, as while sprinting. */
+        static boolean control;
+
         static void hwnd() throws Exception {
+            if (MAC) {
+                if (hand == null) { hand = new DatagramSocket(0, InetAddress.getLoopbackAddress()); hand.setSoTimeout(500); }
+                return;
+            }
             Method implementation = Display.class.getDeclaredMethod("getImplementation");
             implementation.setAccessible(true);
             Object display = implementation.invoke(null);
@@ -180,14 +189,18 @@ public final class Drive implements ModInitializer {
 
         static void set(Class<?> type, Object on, String name, Object value) throws Exception { Field field = type.getDeclaredField(name); field.setAccessible(true); field.set(on, value); }
 
-        /** A real message to the window, sent by tools of the test outside the game (hand.py). */
-        static void button(boolean left, boolean press) throws Exception {
-            ByteBuffer order = ByteBuffer.allocate(18).put((byte) (left ? 'L' : 'R')).put((byte) (press ? '1' : '0')).putLong(window).putInt(Display.getWidth() / 2).putInt(Display.getHeight() / 2);
+        /** A real message to the window, sent by tools of the test outside the game. On the Mac driver/mac/hand.c. */
+        static void button(boolean left, boolean press) throws Exception { button(left ? 'L' : 'R', press); }
+        static void button(char what, boolean press) throws Exception {
+            // On the Mac these are clicks of the whole computer: only while the game has the mouse.
+            if (MAC && press && !(Display.isActive() && org.lwjgl.input.Mouse.isGrabbed())) throw new IllegalStateException("the game does not have the mouse");
+            ByteBuffer order = ByteBuffer.allocate(18).put((byte) what).put((byte) (press ? '1' : '0')).putLong(window).putInt(Display.getWidth() / 2).putInt(Display.getHeight() / 2);
             hand.send(new DatagramPacket(order.array(), 18, InetAddress.getLoopbackAddress(), 25577));
             DatagramPacket done = new DatagramPacket(new byte[8], 8);
             hand.receive(done);
             long at = ByteBuffer.wrap(done.getData()).getLong();
             if (at < 0) throw new IllegalStateException("the window did not take the click");
+            if (what == 'C') return;
             if (press && aimed) log.add(new long[]{AIMED, at});
             if (press) log.add(new long[]{PRESS, at});
         }
@@ -335,7 +348,7 @@ public final class Drive implements ModInitializer {
                     nap(1100);
                 }
                 if (jump) mc.addScheduledTask(() -> KeyBinding.setKeyBindState(mc.gameSettings.keyBindJump.getKeyCode(), false));
-                say("strike particles=" + mc.gameSettings.particleSetting + (jump ? " falling" : "") + " | hits sent " + count(ATTACK) + " | most particles after a hit " + times(many) + " | first on screen after " + times(after));
+                say("strike particles=" + mc.gameSettings.particleSetting + (jump ? " falling" : "") + " | hits sent " + count(ATTACK) + ", blocking " + mc.thePlayer.isBlocking() + " | most particles after a hit " + times(many) + " | first on screen after " + times(after));
             });
         }
 
