@@ -8,7 +8,6 @@ The launcher shows the lines of a build once, right after it updated itself to i
 
 - [mac] Metal for 1.8.9, on the Game page
 - Leaving a world never freezes the game
-- [mac] Switch away while the game loads
 - [windows linux] Faster shaders in full lobbies
 
 ## v12
