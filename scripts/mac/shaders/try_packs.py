@@ -4,7 +4,9 @@ python3 try_packs.py try.json
 
 No made-up mouse or keys: the test driver in our mod (modern/build.py --test) does the steps. Whatever happens, the game is closed
 after four minutes, by a second process of its own, so it also ends when this one is stopped. try.json says how the game starts:
-java, args, cwd, env, game (its folder, with one world, the pack in shaderpacks, no servers) and steps (the driver's file).
+java, args, cwd, env, world (copied into the game before each run), game (its folder, with the pack in shaderpacks, no servers), steps
+(the driver's file), own (also Pure Metal's own Medium at the end) and, on a Mac, front (a program that brings the window of a process
+to the front).
 Everything worth reading is in a new folder results-TIME beside try.json; summary.txt first.
 """
 import json
@@ -22,8 +24,8 @@ from pathlib import Path
 LIMIT = 236
 PACK = "ComplementaryReimagined_r5.10.1.zip"
 SPIN = 7
-# x y z yaw pitch, in the world that comes with it: over grass towards the sea, and low over the water.
-LAND, WATER = "-1.5 73 -8.5 0 5", "-70 66 20 -70 10"
+# Places in the one world it is made for: a beach with trees and the sea to the south, and over that sea.
+LAND, WATER = ("168.5 64 214.5", "0 5"), ("168.5 69 236.5", "0 14")
 CLEAN = re.compile(r"(--accessToken[\"\s,]+|Session ID is |token[\"=: ]+)[^\s\"),]+", re.I)
 
 
@@ -85,6 +87,12 @@ class Run:
         self.steps.unlink(missing_ok=True)
         for old in (self.game / "screenshots").glob("try-*.png"):
             old.unlink()
+        # The same start every time: the world as it came, no pack.
+        if about.get("world"):
+            shutil.rmtree(self.game / "saves", ignore_errors=True)
+            shutil.copytree(about["world"], self.game / "saves/try")
+        (self.game / "config").mkdir(exist_ok=True)
+        (self.game / "config/iris.properties").write_text("enableShaders=false\ndisableUpdateMessage=true\nshaderPack=\n")
         env = {**os.environ, **about.get("env", {})}
         self.process = subprocess.Popen([about["java"], *about["args"]], cwd=about["cwd"], env=env, stdout=open(self.log, "w"), stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
         apart = {"creationflags": 0x00000208} if os.name == "nt" else {"start_new_session": True}
@@ -131,38 +139,51 @@ class Run:
         return good
 
     def look(self, name, before, wait=50):
+        """A look that goes wrong is written down, and the next one gets its turn."""
+        try:
+            self.one(name, before, wait)
+        except Exception as error:
+            self.say(f"  ! {name} failed: {error!r}")
+
+    def one(self, name, before, wait):
         """One look: load it, some seconds of turning with every frame counted, then a picture."""
         if self.left() < 22:
             self.say(f"{name}: no time left")
             return
         self.say(name)
         self.do(f"{before}; wait {wait}; pack; bench {name} {SPIN} spin; wait {SPIN * 20 + 10}", 45)
-        place = WATER if name.endswith("water") else LAND
-        self.do(f"look {' '.join(place.split()[3:])}; wait 12; snap try-{name}; wait 8", 20)
+        self.do(f"look {(WATER if name.endswith('water') else LAND)[1]}; wait 12; snap try-{name}; wait 8", 20)
 
     def play(self):
         if not self.wait("[ATWTEST] ready", 0, 100):
             self.say("  ! the menu never came")
             return
         self.say("menu")
+        if self.about.get("front"):
+            # macOS halves the frames of a window that is not in front. This only activates the game's own window, once.
+            told = subprocess.run([self.about["front"], str(self.process.pid)], capture_output=True, text=True, timeout=10)
+            self.say("    window: " + (told.stdout + told.stderr).strip()[:200])
         if not self.do("enter; wait 20", 60):
             return
         packs = self.game / "shaderpacks"
-        self.do("unlimit; server gamerule advance_time false; server gamerule advance_weather false; server weather clear; server time set 2500; server gamemode spectator @a;"
-                f"wait 10; server tp @a {LAND}; wait 20; settle 8; chams on; invis on; map on; map add; shader off", 40)
-        self.do("fake Rival 2 0 7; fake Ghost -2 0 7 invisible; wait 10; state; pack", 15)
+        self.do("unlimit; server gamerule advance_time false; server gamerule advance_weather false; server weather clear; server time set 2500; server gamemode creative @a; close;"
+                f"server tp @a {LAND[0]}; arrive {LAND[0]}; look {LAND[1]}; settle 8; chams on; invis on", 40)
+        # One within reach for the mark where to click, one further away, one nobody sees.
+        self.do("fake Near 1.2 0 2.4; fake Rival 3 0 9; fake Ghost -3 0 7 invisible; wait 10; state; pack", 15)
         self.look("off", "wait 1", 5)
         for level in ("LOW", "MEDIUM"):
             (packs / (PACK + ".txt")).write_text(profile(packs / PACK, level))
             # The same pack once more reads the new file. Off in between would build everything twice.
             self.look(level.lower(), f"shader {PACK}")
         self.look("medium-night", "server time set 18000", 30)
-        self.look("medium-water", f"server time set 2500; server tp @a {WATER}; wait 20; settle 6", 10)
+        self.look("medium-water", f"server time set 2500; server gamemode spectator @a; server tp @a {WATER[0]}; wait 20; settle 6", 10)
         if self.about.get("own"):
-            self.look("puremetal-medium", f"shader off; server tp @a {LAND}; ownlook MEDIUM; wait 20; settle 6", 40)
+            self.look("puremetal-medium", f"shader off; server tp @a {LAND[0]}; server gamemode creative @a; ownlook MEDIUM; wait 20; settle 6", 40)
         self.do("quit", 5)
 
     def finish(self):
+        if alive(self.process):
+            self.do("quit", 5)
         for _ in range(60):
             if not alive(self.process):
                 break
