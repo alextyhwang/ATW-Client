@@ -32,7 +32,7 @@ constexpr double kMoving = .92;                 // seconds after the click until
 constexpr double kUnknown = 16., kUnknownNewer = 27.;    // a first start
 
 double lastTime(const QString& name) {
-    QFile file(FS::combinePaths(FS::getPackageRoot(), QStringLiteral("data/tmp/launch-show/")) + name);
+    QFile file(FS::combinePaths(FS::getPackageRoot(), QStringLiteral("data/tmp/launch-show"), name));
     return file.open(QIODevice::ReadOnly) ? file.readAll().trimmed().toDouble() : 0;
 }
 }

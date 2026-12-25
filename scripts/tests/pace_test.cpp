@@ -1,12 +1,20 @@
 // The pace of the flight (launch/film.h) without a film: starts as short and as long as there are, right and wrong guesses. The camera always comes to rest on the
 // menu's picture, soon after the menu is ready, never backwards, never still, and never with a jump in its speed.
+// And which picture a real package begins with, from the files the last start left.
 //   pace_test [trace]
+#include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QProcess>
 #include <QTextStream>
 
 #include <algorithm>
 #include <cmath>
 
+#include "core/look/scenes.h"
 #include "launch/film.h"
+#include "util/fs.h"
 
 static int failures = 0;
 #define CHECK(condition) \
@@ -58,7 +66,57 @@ static void fly(const FilmPlan& films, const Case& each, double card, bool trace
     CHECK(pace.settled() > .9);
 }
 
+static void put(const QString& name, const QByteArray& text) {
+    const QString path = FS::combinePaths(FS::getPackageRoot(), name);
+    QDir().mkpath(QFileInfo(path).path());
+    QFile file(path);
+    CHECK(file.open(QIODevice::WriteOnly) && file.write(text) == text.size());
+}
+
+static void package() {
+    for (const char* name : {"branding/scenes/1.8.9.jpg", "branding/film/1.8.9.jpg", "branding/film/1.8.9-28.jpg", "branding/film/1.8.9-32.jpg", "branding/film/1.8.9-1440.film"})
+        put(QLatin1String(name), "x");
+    // No picture for 35: then it is no place to begin.
+    put(QStringLiteral("branding/film/1.8.9.json"), R"({"starts": [7, 28, 32, 35], "start": 7, "rooms": [0, 14.0], "ending": 28.0, "end": 42.983, "spawn": 43.0, "spawnEnd": 59.983})");
+    const QString last = QStringLiteral("data/tmp/launch-show/whole-1.8.9"), theme = QStringLiteral("config/theme.json");
+    const auto begins = [](double at, const char* picture) {
+        const FilmPlan plan = FilmPlan::of(QStringLiteral("1.8.9"));
+        const QString shown = Scenes::file(QStringLiteral("1.8.9"), Scenes::Kind::Cover);      // the launcher's own header
+        if (plan.start != at || !plan.cover().endsWith(QLatin1String(picture)) || shown != plan.cover())
+            QTextStream(stdout) << "begins at " << plan.start << " with " << QFileInfo(shown).fileName() << ", not " << at << Qt::endl;
+        CHECK(plan.start == at && plan.cover().endsWith(QLatin1String(picture)) && shown == plan.cover());
+    };
+    put(theme, "{}");
+    put(last, "8.1");
+    begins(32, "/1.8.9-32.jpg");
+    put(last, "4");
+    begins(32, "/1.8.9-32.jpg");
+    put(last, "12.5");
+    begins(28, "/1.8.9-28.jpg");
+    put(last, "30");
+    begins(7, "/1.8.9.jpg");
+    // Straight into Hypixel: that ending only follows a room.
+    put(last, "8.1");
+    put(theme, "{\"joinHypixel\": true}");
+    begins(7, "/1.8.9.jpg");
+}
+
 int main(int argc, char* argv[]) {
+    QCoreApplication app(argc, argv);
+    // A package is where its program is, so it makes a folder of its own.
+    if (const QDir here(QCoreApplication::applicationDirPath()); here.dirName() != QLatin1String("pace-package")) {
+        QDir folder(here.filePath(QStringLiteral("pace-package")));
+        folder.removeRecursively();
+        QDir().mkpath(folder.path());
+        const QString program = folder.filePath(QFileInfo(QCoreApplication::applicationFilePath()).fileName());
+        QProcess process;
+        process.setProcessChannelMode(QProcess::ForwardedChannels);
+        if (!QFile::copy(QCoreApplication::applicationFilePath(), program))
+            return 3;
+        process.start(program, QCoreApplication::arguments().mid(1));
+        return process.waitForFinished(60000) && process.exitStatus() == QProcess::NormalExit ? process.exitCode() : 3;
+    }
+    package();
     const bool trace = argc > 1 && !qstrcmp(argv[1], "trace");
     FilmPlan lobby, cave;
     lobby.name = QStringLiteral("1.8.9");
