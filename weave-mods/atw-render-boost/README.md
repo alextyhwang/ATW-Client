@@ -19,6 +19,7 @@ new Lunar or OptiFine must cost speed at worst, never a picture.
 | `StillHook`, wood | The wood of item frames is kept on the graphics card, one mesh for each model (`FrameWood`). Minecraft sends each of its sides as a draw of its own | a shader pack, a wood whose picture moves, a texture for each sprite (antialiasing, anisotropic filter) | `-Datw.ground.frames=false` |
 | `StillHook`, maps | The maps in item frames in one draw, from one texture for up to 64 of them (`FrameMaps`), and no throwaway entity for each. Behind the see-through part of a map the neighbor's wood now always shows; before, it depended on which frame came first | a shader pack, a map with marks on it, more maps in view than places | `-Datw.ground.maps=false` |
 | `StillHook`, shadows | The round shadows below entities in one draw after the last entity (`Shadows`). The lowest 1/64 block of a foot in somebody else's shadow is now always dark; that too depended on the order | a shader pack; entities in menus | `-Datw.ground.shadows=false` |
+| `MotionBlurHook` | Lunar's motion blur in one pass instead of three (`MotionBlur`). The game mixes this picture with the last into a spare one, copies that for the next frame, and copies it back. Here its own shader writes both pictures at once and the textures change places | a shader pack, another chain of effects, a shader that takes no second output | `-Datw.frame.blur=false`, `MotionBlur.on` |
 
 On a Mac also these, and the three of the next section ([why, and the numbers](../../docs/PERFORMANCE.md#189-on-the-mac)). `-Datw.mac.fast=false` switches them off (`MacOptions`):
 
@@ -28,7 +29,10 @@ On a Mac also these, and the three of the next section ([why, and the numbers](.
 | `RegionCopyHook` | OptiFine's Render Regions without `ARB_copy_buffer`: the few bytes that move are read back and written again. Where there are no regions, the option counts as off, so that OptiFine keeps its vertex buffers | OptiFine's class has another number of copies |
 | `MacFrameHook` | LWJGL tells OpenGL about the window for three seconds after it was made, when its size changed, and once a second | LWJGL's `update` begins otherwise |
 
+Because of the motion blur the number of the main framebuffer's texture changes from frame to frame. Ask `framebufferTexture` each time and never keep it.
+
 `gradlew driverJar` builds the measurement for `scripts/mac/classic_measure.py`, a mod of its own that never belongs into a package somebody plays with.
+Its step `flip NAME SECONDS CLASS FIELD` throws a switch at random every eight frames and compares what the graphics chip needs, on Apple's OpenGL too. `blur` draws the motion blur both ways and counts the pixels that differ.
 
 `FrameHook` and `HudHook` only tell the benchmark and the tests below where a frame and the HUD begin and end.
 
