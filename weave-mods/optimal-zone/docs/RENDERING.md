@@ -86,6 +86,8 @@ shining things), `ATW_CROWD_CALM` (rare asking); `0` before the start, or `Bodie
   whole where in view, flat behind blocks, and nothing over somebody who stands before the wall. Whoever is wholly hidden (`Sight`: rays through full blocks, asked again when somebody moved) is only the shape, without armor, things and
   layers; where a gap was missed, the shape shows in it. With whole players, outlines behind other players always show; the old way did that only for whoever happened to be drawn later.
 - **Layers the game still draws itself,** once the bodies stand: capes, arrows, blocks on the heads of players, built-in things in hands (chests, heads), bows being drawn, Lunar's cosmetics and its raised skins.
+- **What the pictures say** (`Cover`, once for each texture, where the game sends it): a box that shows nothing, such as a second layer nobody painted, is left out everywhere. On our Metal library a box without a hole is drawn without
+  mixing and only with the three sides toward the eye; not within three blocks, where the eye could be inside. A texture that came another way counts as unknown and is drawn whole.
 - **Drawn in the old way as a whole:** riding, sleeping, dying, spectators, children, somebody upside down, an emote, other model classes or boxes that do not follow Minecraft's rule for textures. Everybody: with OptiFine's own
   entity models or glowing textures. An error switches it off.
 - **With a shader pack** (`Packed`, `PackCrowd`) the pack draws everybody with programs of its own, into its shadow map and into the picture. Each person is worked out once a frame, in the first of the two that sees them, from the same
@@ -128,15 +130,16 @@ A name costs Lunar about 60 calls to OpenGL. With `ATW_CROWD_NAMES` (on wherever
   the plate, the second only where the name is in view. Lunar lifts letters
   a little over their shadow; how far is read from the matrix while a name is written down.
 - LevelHead's line over a name goes into the same buffer (`Names.level`, asked by name, because it is another jar: a failed call says so once in the log). Whether a player has a level is asked once in 50 ms, for each at a moment of their own.
-- **The old way for one name:** sneaking, magic letters (`§k`), Lunar's own icon, another font, other passes than these two. For all: a shader pack or a running shader program. An error switches it off.
+- **The old way for one name:** sneaking, magic letters (`§k`), Lunar's own icon, another font, other passes than these two. For all: a running shader program. With a shader pack the names wait until it has finished. An error switches it off.
+- Plates lie in a buffer of their own (`Quads.PLATES`) and come before all letters. A letter's square is as tight as its picture, because the graphics card works on empty points like on others; the font's picture is read once.
+  On our Metal library a faint letter is only drawn where something hides it. Elsewhere the solid one, at the same depth, covers it.
 - The names now come after all living things of a frame and not each after its own, so the plate of one no longer darkens the letters of another in front of it.
 
 ## The map on the screen (`PlayerMinimapRenderer`)
 
 - Lunar calls `paint` in every frame at the place and size of its HUD item. The HUD event draws only where Lunar's minimap is not the one we know. Menus other than the chat hide it.
 - Players, fireballs, mobs and waypoints are collected on ticks, frames move them between two ticks. After a change of world nothing is drawn until the first new collection.
-- The look at the ground for a tick, about half a millisecond, happens in the frame after it, right before the map is drawn, because a tick's own frame has the most to do already
-  (`PlayerMinimapRenderer.lookAtGround`). Where frames are rarer than ticks, or the map is hidden, the next tick does it first. `-Datwoverlay.groundLater=false` puts it back into the tick.
+- When the map looks at the ground, and why not in the tick: [the map's guide](../../../docs/MAP.md).
 - **The heading is the live camera's**, the same formula as `EntityRenderer.orientCamera`: Minecraft writes mouse movement into both ends of the tick before it draws. Smoothing or predicting on ticks would add
   a second, late heading. Only automatic zoom may ease.
 - Moving marks use decimal places. `Gui.drawRect` rounds to whole pixels, and players would jump from tick to tick.

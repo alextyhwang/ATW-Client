@@ -35,6 +35,17 @@ public final class Shape {
 
     public static float[] mesh() { return CUBE.clone(); }
 
+    /** Where one of the six sides, in the order of {@link #mesh}, lies in the model's texture: smallest u v, then largest. */
+    float[] side(int side) {
+        int width = size & 255, height = size >> 8 & 255, depth = size >> 16;
+        float[] at = {9e9F, 9e9F, -9e9F, -9e9F};
+        for (int i = side * 4 * FLOATS; i < (side + 1) * 4 * FLOATS; i += FLOATS) {
+            float u = (texture & 0xFFFF) + CUBE[i + 3] * depth + CUBE[i + 4] * width, v = (texture >> 16) + CUBE[i + 5] * depth + CUBE[i + 6] * height;
+            at[0] = Math.min(at[0], u); at[1] = Math.min(at[1], v); at[2] = Math.max(at[2], u); at[3] = Math.max(at[3], v);
+        }
+        return at;
+    }
+
     private static float[] cube() {
         // Four corners a face as ModelBox lists them, then u1 v1 u2 v2, each as (times depth, times width or height).
         int[][] faces = {

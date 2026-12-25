@@ -239,6 +239,8 @@ bool OfflineLauncher::launchModern(const Account& account) {
         args << "-Datw.marks=" + marks;
     if (!showFolder.isEmpty())
         args << "-Datw.show=" + showFolder;
+    if (preparing.isEmpty())
+        args << manners(showFolder);
     if (reducedMotion)
         args << QStringLiteral("-Datw.calm=true");
     args << QStringLiteral("-cp") << classPath.join(QDir::listSeparator()) << version.mainClass

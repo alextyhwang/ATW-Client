@@ -54,9 +54,12 @@ public final class Quads {
         page[count++] = (short) from;
     }
 
+    /** The page plates stand on, by themselves and before all others: they have no picture, and show under letters. */
+    public static final int PLATES = -2;
+
     /** A plate behind the text. Colors are red in the lowest byte, alpha in the highest, as the graphics chip reads them. */
     public void plate(float left, float top, float right, float bottom, int color) {
-        quad(PLATE, -1, color, left, top, left, bottom, right, bottom, right, top, 0, 0, 0, 0);
+        quad(PLATE, PLATES, color, left, top, left, bottom, right, bottom, right, top, 0, 0, 0, 0);
     }
 
     /** The same letters at the same places, whatever their alpha is? The two passes of a label differ in nothing else. */

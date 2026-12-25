@@ -17,7 +17,7 @@ import org.lwjgl.opengl.GL13;
  */
 public final class Direct {
     /** Can change at any time, for comparisons. */
-    public static boolean on = RenderOptions.CROWD_DIRECT;
+    public static boolean on = RenderOptions.CROWD_DIRECT, solid = true;
     private static final Handed HAND = new Handed();
     private static int[] recipes;
     private static boolean told;
@@ -36,6 +36,9 @@ public final class Direct {
         for (int recipe : recipes) if (recipe == 0) return false;
         return true;
     }
+
+    /** Whether solid boxes are drawn in a way of their own. */
+    static boolean apart() { return solid && Bodies.first && !Bodies.through && can(); }
 
     private static boolean send() {
         boolean drawn = HAND.send();
@@ -64,6 +67,9 @@ public final class Direct {
                 if (edges.count() > 0) shapes(recipe, edges, outer).texture(0, light);
             }
         }
+        Boxes closed = Bodies.closed;
+        if (closed.count() > 0) HAND.draw(recipes[CrowdMetal.CLOSED], Handed.QUADS, 12, 0, closed.count()).records(0, HAND.put(closed.bytes()))
+                .with(HAND.parameters(CrowdMetal.body(Bodies.flash, 0, 0, 0, GlBoxes.size()))).texture(0, GlBoxes.picture()).texture(1, light);
         if (bodies.count() > 0) boxes(CrowdMetal.BODY, bodies, HAND.put(bodies.bytes())).with(HAND.parameters(CrowdMetal.body(Bodies.flash, 0, 0, 0, GlBoxes.size()))).texture(0, GlBoxes.picture()).texture(1, light);
         if (shines.count() > 0) {
             int at = HAND.put(shines.bytes()), picture = Game.texture(Game.SHINE);
@@ -115,9 +121,9 @@ public final class Direct {
         java.nio.FloatBuffer to = HAND.records().asFloatBuffer();
         to.position(places / 4);
         to.put(at, 0, labels * 4);
-        for (int recipe = CrowdMetal.NAME_FAINT; recipe <= CrowdMetal.NAME; recipe++) for (int page : Names.PAGES) {
-            int quads = Names.bank(page).quads();
-            if (quads > 0) HAND.draw(recipes[recipe], Handed.QUADS, quads * 4, 0, 1).buffer(0, Labels.buffer(page), 0).records(1, places).with(parameters).texture(0, Game.texture(Game.letters(page))).texture(1, light);
+        for (int pass = CrowdMetal.NAME_FAINT; pass <= CrowdMetal.NAME; pass++) for (int page : Names.PAGES) {
+            int quads = Names.bank(page).quads(), recipe = page == Quads.PLATES ? CrowdMetal.PLATE : pass;
+            if (quads > 0 && (recipe != CrowdMetal.PLATE || pass == CrowdMetal.NAME_FAINT)) HAND.draw(recipes[recipe], Handed.QUADS, quads * 4, 0, 1).buffer(0, Labels.buffer(page), 0).records(1, places).with(parameters).texture(0, Game.texture(Game.letters(page))).texture(1, light);
         }
         return send();
     }

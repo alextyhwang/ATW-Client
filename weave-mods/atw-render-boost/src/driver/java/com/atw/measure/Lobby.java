@@ -53,7 +53,7 @@ final class Lobby {
 
     static int part() { return !on || began == 0 ? -1 : (int) Math.min(4, at() / 4); }
 
-    /** Once in every frame. Everything follows the clock, so a faster game sees the same way in more steps. */
+    /** Before every frame, as the mouse turns the camera before the world is drawn. Everything follows the clock, so a faster game sees the same way in more steps. */
     static void camera(Minecraft game, EntityPlayerSP me) {
         if (!on || began == 0) return;
         double t = at(), z = -11, yaw = 0, pitch = 4;

@@ -20,6 +20,7 @@
 #include <QVersionNumber>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <condition_variable>
 #include <mutex>
@@ -49,7 +50,7 @@
 #endif
 
 namespace {
-const char* const kFiles[] = {"pid", "stop", "go", "progress", "at", "drawn", "gone", "quit", "over", "doing", "film", "online", "join", "joining", "space"};
+const char* const kFiles[] = {"pid", "stop", "go", "progress", "at", "drawn", "gone", "quit", "over", "doing", "film", "online", "join", "joining", "space", "front"};
 
 // ---- Motion. Times are milliseconds, curves the ones in docs/MOTION.md. ----
 
@@ -160,6 +161,10 @@ constexpr int kPatience = 7000, kLastPatience = 2500, kSettled = 700;
 constexpr int kJoinLimit = 20000, kWorldFade = 400;
 // How long the game may take to answer a yes when its menu is there. It looks at least ten times a second.
 constexpr int kAnswer = 1000;
+#ifdef Q_OS_MACOS
+// How long the game may take to get its icon in the Dock. It looks every 50 ms.
+constexpr int kIcon = 160;
+#endif
 // A film that arrives by itself needs at most four seconds. The squares over a film that could not go on.
 constexpr double kFilmStuck = 5.5, kSquaresAlone = 900;
 const char* const kOffer = "Press Space to join Hypixel", * const kWillJoin = "Will join Hypixel", * const kCancel = "Space to cancel";
@@ -247,6 +252,7 @@ public:
         QString doing;
         int spaces = 0;
         quintptr window = 0;
+        bool under = false;     // on the Mac: this window lies under the game's
         QRect area;
     };
 
@@ -268,6 +274,9 @@ public:
         std::lock_guard<std::mutex> lock(mutex);
         texts[name] = text;
     }
+#ifdef Q_OS_MACOS
+    std::atomic<quintptr> own{0};
+#endif
     // For the next starts.
     void remember(bool joins) {
         std::lock_guard<std::mutex> lock(mutex);
@@ -305,9 +314,13 @@ private:
             if (next.joining && next.drawn)
                 next.seen = read("drawn").trimmed();
 #ifdef Q_OS_MACOS
-            window = window && GameWindow::exists(window) ? window : next.pid ? GameWindow::find(next.pid) : 0;
+            if (!GameWindow::shown(window)) {
+                const quintptr other = next.pid ? GameWindow::find(next.pid) : 0;
+                window = other || !GameWindow::exists(window) ? other : window;
+            }
             next.window = window;
             next.area = window ? GameWindow::area(window) : QRect();
+            next.under = window && own && MacDesktop::above(window, own);
 #endif
             lock.lock();
             now = next;
@@ -337,7 +350,12 @@ static void firstInLine(bool on) {
 #endif
 }
 
-LaunchShow::~LaunchShow() { firstInLine(false); }
+LaunchShow::~LaunchShow() {
+    firstInLine(false);
+#ifdef Q_OS_MACOS
+    MacDesktop::stayAwake(false);
+#endif
+}
 
 double LaunchShow::easeOut(double x) { return bezier(.23, 1, .32, 1, x); }
 
@@ -691,6 +709,9 @@ void LaunchShow::plan() {
 
 void LaunchShow::open() {
     firstInLine(true);
+#ifdef Q_OS_MACOS
+    MacDesktop::stayAwake(true);
+#endif
     clock.start();
     lastWatch.start();
     shape = snapped(from);
@@ -707,14 +728,16 @@ void LaunchShow::open() {
 void LaunchShow::appear() {
 #ifdef Q_OS_MACOS
     // Before it is shown: macOS lets a window grow into its place otherwise. And after, because Qt may set a level of its own.
-    MacDesktop::coverEverything(this);
+    const bool fills = game.size() == (QSizeF(QGuiApplication::primaryScreen()->size()) * dpr).toSize();
+    MacDesktop::ordinary(this, fills);
     // As the game's window has them, or all colors change where the menu takes over: since 26.2 Minecraft asks for sRGB, before that it takes the screen's.
     if (QVersionNumber::fromString(gameVersion) >= QVersionNumber(26, 2))
         MacDesktop::standardColors(this);
 #endif
     layered ? showFullScreen() : show();
 #ifdef Q_OS_MACOS
-    MacDesktop::coverEverything(this);
+    MacDesktop::ordinary(this, fills);
+    desk->own = MacDesktop::number(this);
 #endif
 }
 
@@ -786,8 +809,18 @@ void LaunchShow::giveKeyboard() {
     note("foreground");
 #else
     const qint64 front = GameWindow::activePid();
-    if (gameWindow && (front == 0 || front == QCoreApplication::applicationPid()))
-        GameWindow::activate(gameWindow);
+    if (!gameWindow || (front != 0 && front != QCoreApplication::applicationPid()))
+        return;
+#ifdef Q_OS_MACOS
+    if (handing.isValid())
+        return;
+    handing.start();                    // keepOrder goes on with it
+    given = false;
+    desk->write("front", {});
+    MacDesktop::hold(this, true);
+#else
+    GameWindow::activate(gameWindow);
+#endif
 #endif
 }
 
@@ -825,6 +858,11 @@ void LaunchShow::step() {
     if (leaving.isValid()) {
         const double k = leaving.elapsed() / double(fadeMs);
         if (k >= 1) {
+#ifdef Q_OS_MACOS
+            // Left early, with Esc: the game may not have the keyboard yet.
+            if (handing.isValid() && !given && GameWindow::activePid() == QCoreApplication::applicationPid())
+                GameWindow::activate(gameWindow);
+#endif
             timer->stop();
             hide();
             note("hide");
@@ -1164,8 +1202,12 @@ void LaunchShow::sing() {
 }
 
 void LaunchShow::watch() {
-    if (leaving.isValid())
+    if (leaving.isValid()) {
+#ifdef Q_OS_MACOS
+        keepOrder();        // it still fades
+#endif
         return;
+    }
     // The newer versions may need minutes when their mods have changed. If they end, someone says so.
     const bool classic = gameVersion == QLatin1String(GameVersions::kClassic);
     const Desk::Signs signs = desk->signs();
@@ -1199,14 +1241,21 @@ void LaunchShow::watch() {
 #else
     const auto find = [this]() { return GameWindow::find(gamePid); };
 #endif
+#ifdef Q_OS_MACOS
+    if (gameWindow && signs.window)     // another one in full screen
+        gameWindow = signs.window;
+#endif
     if (gameWindow && !GameWindow::exists(gameWindow))
         gameWindow = 0;
     if (gamePid && !gameWindow) {
         gameWindow = find();
         if (gameWindow) {
+#ifdef Q_OS_LINUX
+            // The Mac's opens behind this one, which keeps the keyboard until the end.
             const qint64 front = GameWindow::activePid();
             if (front == 0 || front == QCoreApplication::applicationPid())
                 GameWindow::activate(gameWindow);
+#endif
             if (!taken)
                 say(QStringLiteral("Loading the game"));
         }
@@ -1302,6 +1351,9 @@ void LaunchShow::watch() {
         ready = taken = menuFirst = true;
         told = 1;
         asked.start();      // a yes may have come at the same moment
+#ifdef Q_OS_MACOS
+        giveKeyboard();     // while the camera lands: macOS can take half a second for it
+#endif
     }
     patience();
 }
@@ -1346,23 +1398,41 @@ void LaunchShow::keepOrder() {
         elsewhere.start();
     if (elsewhere.elapsed() > 300 && GetWindowLongW(self, GWL_EXSTYLE) & WS_EX_TOPMOST)
         SetWindowPos(self, front, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+#elif defined(Q_OS_MACOS)
+    // An ordinary window: whatever the player goes to lies over it, and nothing here brings it back. Only the game's window, when that comes to lie over it, gets it on top again, at
+    // the place it has by then.
+    if (!gameWindow)
+        return;
+    if (handing.isValid()) {
+        const bool ours = GameWindow::activePid() == QCoreApplication::applicationPid();
+        if (ours && !given) {
+            if (handing.elapsed() < kIcon)
+                return;
+            given = true;
+            handing.start();
+            GameWindow::activate(gameWindow);
+            return;
+        }
+        if (ours && handing.elapsed() < 600)
+            return;
+        handing.invalidate();
+        MacDesktop::hold(this, false);
+        MacDesktop::putOver(this, gameWindow);
+    } else if (desk->signs().under) {
+        MacDesktop::putOver(this, gameWindow);
+    }
 #else
     if (!gameWindow || layered || leaving.isValid())
         return;
     const qint64 front = GameWindow::activePid();
     if (front == 0 || front == gamePid || front == QCoreApplication::applicationPid()) {
         elsewhere.invalidate();
-        if (!isVisible()) {
+        if (!isVisible())
             appear();
-        }
-#ifdef Q_OS_MACOS
-        MacDesktop::lift(this);     // the game keeps the keyboard, or both would take it from each other until the menu opens
-#else
         raise();
-#endif
         return;
     }
-    // Nothing goes below a window the window manager does not know, or one above everything as on the Mac, so it is gone while the player does something else.
+    // Nothing goes below a window the window manager does not know, so it is gone while the player does something else.
     if (!elsewhere.isValid())
         elsewhere.start();
     if (elsewhere.elapsed() > 300 && isVisible())

@@ -51,7 +51,17 @@ the letters of LAUNCH break into squares and become the title, and the button be
 - Both sides talk through small files in `data/tmp/launch-show`, listed in `launchshow.h`. How long the last start of a version took is kept there for the bar's pace.
 - The window appears once, at its final place, and always answers: a thread beside it (`Desk`) reads files and the Mac's list of windows, and nothing waits for the pictures.
 - It gives way to a game window of another size only after that size has stayed for 0.7 s. macOS lets every window grow into its place; ours and the game's do not
-  (`MacDesktop::coverEverything`, `openGamesStill`).
+  (`MacDesktop::ordinary`, `openGamesStill`).
+- **It is an ordinary window, and nothing of ours comes to the front by itself.** Whoever goes to another program in the middle of a start stays there; the game loads on behind.
+  - On the Mac the loading window is at the level of all others: in Mission Control, in Cmd+Tab and in the Dock. The launcher keeps the keyboard until the menu is ready, so the game's window opens under it. Only if the game's
+    window comes to lie over it does it go directly above that one (`keepOrder`), wherever that is.
+  - Java, Qt and macOS itself like to put a new program in front. `src/mac/front.mm` is loaded into every game as a Java agent, before Java's own window code: the game may only come forward while one of our
+    programs is there, and has no icon in the Dock before the launcher gives it the keyboard, so there is one icon and not two while it loads. It must have it by then: macOS gives the menu bar only to a program with an
+    icon, and when the launcher hides with the menu bar still its own, a third program comes to the front. `atw-launch` never comes forward beside the launcher, only when the player opened it by its own icon. A question it has to ask while the player is
+    somewhere else jumps in the Dock instead.
+  - A game that starts in full screen waits with that until the player is back (`WindowMode.start`, 1.8.9 on the Mac).
+  - When a game ended and macOS gave the front to whichever program was next, the launcher may take it: the player did not go there (`MacDesktop::inFront`). After Quit it comes at once.
+  - Windows keeps it on top only while the loading window or the game is in front.
 - Full screen is read from Lunar's `optionsLC.txt`, which wins over `options.txt`.
 - A sign-in or password window comes first: `AccountGate::asking` ends the animation, and it plays after the answer.
 - Esc or the end of the game end it, and so do 150 seconds on 1.8.9 and 10 minutes on newer versions, which may prepare their mods for minutes.

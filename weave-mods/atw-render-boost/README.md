@@ -19,7 +19,7 @@ new Lunar or OptiFine must cost speed at worst, never a picture.
 | `GroundHook`, sides | Leaves out the sides of blocks that look away from the camera | the same, and water. Off on a Mac, where it was slower | `-Datw.ground.sides=false`, on a Mac `=true` |
 | `GroundSearchHook` | Finds the ground in view without searching again whenever the camera turns, see [below](#the-ground-in-view) | a field or a place in the code it needs is missing; the camera above or below the world, a spectator, F3's switch for seeing through everything, the shadow of a shader pack | `-Datw.ground.search=false` |
 | `RegionGapsHook` | Pieces of ground go into gaps in OptiFine's Render Regions and are never moved, see [below](#pieces-that-never-move) | OptiFine's class looks different; on a Mac | `-Datw.ground.gaps=false` |
-| `RegionChoiceHook` | No Render Regions while a shader pack is on, where pieces would still be moved | OptiFine's option or the making of the pieces looks different; on a Mac | `-Datw.pack.regions=false`: never with a pack |
+| `RegionChoiceHook` | No Render Regions while a shader pack is on | OptiFine's option or the making of the pieces looks different; on a Mac | `-Datw.pack.regions=true`: with a pack too |
 | `SkyHook`, sky | Draws the sky after the solid ground, see [below](#the-sky-after-the-ground) | a shader pack, clouds, the Nether and the End, red and blue glasses, another order of drawing. Off on a Mac, where nobody measured it | `-Datw.sky.later=false`, on a Mac `=true` |
 | `SkyHook`, outlines | The picture into which glowing entities are drawn is not laid over the screen while it is empty (`OutlinePicture`) | Lunar does not note any more whether it is empty | `-Datw.outline.empty=false` |
 | `LoadHook` | All of the map appears after a change of world, and sooner, see [below](#how-the-ground-appears) | a field or a place in the code it needs is missing: that part only, and the log says how many were found | `-Datw.ground.load=` with the parts that stay on: `place,again,search,air,pace,own` |
@@ -30,9 +30,16 @@ new Lunar or OptiFine must cost speed at worst, never a picture.
 | `MotionBlurHook` | Lunar's motion blur in one pass instead of three (`MotionBlur`). The game mixes this picture with the last into a spare one, copies that for the next frame, and copies it back. Here its own shader writes both pictures at once and the textures change places | a shader pack, another chain of effects, a shader that takes no second output | `-Datw.frame.blur=false`, `MotionBlur.on` |
 | `AnimationHook` | Water, fire and other moving block pictures of a tick go to the graphics card over the frames of the next 25 ms, in the same order, in place of all in one frame. What still waits is dropped only when the block texture is made anew | red-and-blue 3D, pictures for shaders, another OptiFine: as before | `-Datw.renderboost.spreadAnimations=false` |
 | `ListHook` | Heads, hearts and pings of the player list go out together, one draw for each picture they come from (`ListIcons`). With the list open Lunar draws all of it in one frame every 50 ms. Before something is drawn over a waiting one, they go out first | a call in the list is missing or there more often | `-Datw.renderboost.listIcons=false` |
+| `ChatHook` | The chat is drawn into a picture 20 times a second, as Lunar's rest of the HUD, and at once when a line comes or goes; other frames lay it over (`ChatPicture`) | a line slides in or is scrambled, a screen is open, Lunar's own fields for it are missing | `-Datw.renderboost.chatPicture=false` |
+| `StatHook` | Armor, hearts, food and air, some fifty pieces of one picture, in one draw (`StatIcons`) each time Lunar draws the HUD anew | something else is drawn or set between them | `-Datw.renderboost.statIcons=false` |
 | `LessWorkHook`, letters | Lunar's own font makes its random letters for scrambled text when some is drawn, not a long string on every tick | the font's `tick` does anything else | `-Datw.renderboost.tick.letters=false` |
 | `LessWorkHook`, lines | The font looks for lines nobody draws any more once a second. While there is a line with scrambled text it does so on every tick, or that text would stand still | the font's `tick` or the making of a line differs | `-Datw.renderboost.tick.lines=false` |
 | `LessWorkHook`, clouds | A cloud first looks how far away each player is and only then whether they are a spectator. The same answer | the call is missing or there twice | `-Datw.renderboost.tick.clouds=false` |
+| `LookUpHook`, data | An entity's data (`DataWatcher`) stand in an array beside the game's map, which takes a lock and two objects for each look. Data are only ever added, and each keeps its object | the method that looks them up differs | `-Datw.renderboost.tick.data=false` |
+| `LookUpHook`, chunks | The chunk at a place, from an array instead of the hash map. Only for the game's own thread, which also loads and unloads them | loading or unloading changes the map in another way | `-Datw.renderboost.tick.chunks=false` |
+| `LookUpHook`, walls | An armor stand does not look whether it is stuck in a wall. On the client being hurt does nothing to it | the stand's `attackEntityFrom` does not end at once on the client | `-Datw.renderboost.tick.walls=false` |
+| `ActiveChunkHook`, bits | The chunks around all players, ten of which the game visits in each tick, as bits (`ActiveChunks`) and not as two sets of objects made anew each time | the client's tick visits them in another way; a view of more than 64 chunks | `-Datw.renderboost.tick.active=false` |
+| `PictureHook` | Lunar asks each picture it ever loaded in each tick whether it is loading or moving. Now only those that are (`Pictures`), and all of them every five seconds. With more than 32 MB of pictures Lunar takes another way, which stays | the pictures' `update` asks for something else, or a field it asks could be changed from outside | `-Datw.renderboost.tick.pictures=false` |
 | `TileHook` | Signs, banners and closed chests from one buffer, a draw for each picture, see [below](#signs-banners-and-chests) | a shader pack; OptiFine's own models, random or shining textures; a sign somebody writes on, text that moves or is underlined, an open chest: those are drawn as before | `-Datw.ground.tiles=false` |
 
 On a Mac also these, and the three of the next section ([why, and the numbers](../../docs/PERFORMANCE.md#189-on-the-mac)). `-Datw.mac.fast=false` switches them off (`MacOptions`):
@@ -41,11 +48,14 @@ On a Mac also these, and the three of the next section ([why, and the numbers](.
 | --- | --- | --- |
 | `ShaderPackHook` | Single words in shader packs that Apple's OpenGL or Mesa refuses, and new pictures of a pack that OptiFine does not clear ([why](../../docs/SHADERS.md#known-failures)). `-Datw.pack.words=false` and `-Datw.pack.fresh=false` switch them off | OptiFine's class hands its shaders over in another way |
 | `RegionCopyHook` | OptiFine's Render Regions without `ARB_copy_buffer`: the few bytes that move are read back and written again. Where there are no regions, the option counts as off, so that OptiFine keeps its vertex buffers | OptiFine's class has another number of copies |
+| `RegionGrowthHook` | OptiFine's Render Regions get larger without damage to the ground that is written next, see [below](#how-a-region-grows) | another OptiFine; on a Mac, where `RegionCopyHook` copies | `-Datw.ground.growth=false` |
 | `MacFrameHook` | LWJGL tells OpenGL about the window for three seconds after it was made, when its size changed, and once a second | LWJGL's `update` begins otherwise |
 
 Because of the motion blur the number of the main framebuffer's texture changes from frame to frame. Ask `framebufferTexture` each time and never keep it.
 
 `gradlew driverJar` builds the measurement for `scripts/mac/classic_measure.py`, a mod of its own that never belongs into a package somebody plays with.
+`same NAME FRAMES CLASS FIELD` paints our map twice in each frame, with a switch off and on, counts the pixels that differ and keeps the worst pair as a picture. With `-Datw.measure.calls=true`, `calls NAME FRAMES`
+writes down who makes which OpenGL calls. With `-Datw.measure.skip=true` the fields of `Skip` leave out a part altogether (chat, sky, particles and so on), to see what a change to it could bring at most.
 Its step `flip NAME SECONDS CLASS FIELD` throws a switch at random every eight frames and compares what the graphics chip needs, on Apple's OpenGL too. `blur NAME` takes four frames in a row, sends them through the game's three passes and through ours from the same beginning, compares every bit and saves both results.
 
 **After a pass of ours OpenGL has to be as `GlStateManager` believes it is**, or the fault shows somewhere else or in no picture at all. `check on`, some seconds of the scene, `check off` compares the two at each of
@@ -85,15 +95,28 @@ in one of the six directions is always drawn, and sides of one direction keep th
 ### Pieces that never move
 
 OptiFine closes the gaps in a region by moving one piece after each draw, inside the same buffer: each lands where the one before it came from. With Mesa on Vulkan (Zink) that order is lost, though the copies don't overlap and
-OpenGL reports no error. A piece then has corners of another: holes in the ground and long streaks, until it is built again. Shader packs showed it most, because every change of pack fills all regions anew.
+OpenGL reports no error. A piece then has corners of another: holes in the ground and long streaks, until it is built again. Shader packs showed it most, because every change of pack fills all regions anew. Without a pack about one in seven new worlds had such a piece.
 
 So here nothing moves (`RegionGaps`). A piece that has grown goes into the smallest gap that is large enough, or to the end of the buffer. A gap rests for 0.2 s first, so that the graphics card has finished with it. That also
-makes one draw a region possible with a shader pack, for the shadow map and for the picture (`Ground`).
+makes one draw a region possible with a shader pack, for the shadow map and for the picture (`Ground`): with `-Datw.pack.regions=true`, until it was tried with packs on every driver.
 
 - On a Mac OptiFine still moves pieces: `RegionCopyHook` reads each back and writes it again, in order.
-- `-Datw.ground.gaps=false` gives placing back to OptiFine. Then, and with `-Datw.pack.regions=false`, each piece has a buffer of its own while a pack is on (`RegionChoice`): right as well, but a draw for each piece.
+- With `-Datw.ground.gaps=false` OptiFine places. Then, and without `-Datw.pack.regions=true`, each piece has a buffer of its own while a pack is on (`RegionChoice`): right as well, but a draw for each piece.
 - The threads that build pieces ask OptiFine about regions too. So the answer changes only where OptiFine makes all pieces anew (`ViewFrustum`), when none of them builds.
 - The test mod's `bytes` steps compare every piece on the graphics card with what was sent.
+
+### How a region grows
+
+When a region is full, OptiFine lets the graphics card copy its buffer into one half as large again, all of it, and goes on writing at once. On an Intel laptop about half of the loadings then had one to three pieces
+whose first corners were wrong until they were built again, and Mesa on Vulkan once lost four whole pieces. OpenGL reports no error.
+
+Mesa writes a piece directly from the processor when it lies wholly where the buffer never held anything, and through the graphics card when it does not. The piece a region grows for began before the old end, so it went
+through the card, and its neighbor directly. Both share 64 bytes at the seam, and the card wrote back what had stood there before.
+
+- `RegionGrowth` copies only up to where pieces really lie, so everything new goes the direct way. With Mesa on Vulkan it also waits for the copy.
+- New pieces begin at a multiple of 64 bytes, which is every 16 corners.
+- A region grows to 32,768 corners at first, not in five small steps. That halves how often it happens.
+- Waiting *before* the copy does not help: it is what comes after it that gets lost.
 
 ## The ground in view
 

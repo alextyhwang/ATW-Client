@@ -40,7 +40,7 @@ void watchOver() {
 void Frame::start() {
     dev=MTLCreateSystemDefaultDevice(); queue=[dev newCommandQueue];
     if (!dev || !queue) fail("no Metal device");
-    writer=dispatch_queue_create("atw.metal.writer",dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL,QOS_CLASS_USER_INTERACTIVE,0)); for (auto& s:slots) { s.free=dispatch_semaphore_create(0); dispatch_semaphore_signal(s.free); } // from 0: one that is let go below its first value ends the program dispatch_semaphore_wait(slots[0].free,DISPATCH_TIME_FOREVER);
+    if (const char* o=getenv("ATW_GL_OFF")) better=~uint32_t(atoi(o)); writer=dispatch_queue_create("atw.metal.writer",dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL,QOS_CLASS_USER_INTERACTIVE,0)); for (auto& s:slots) { s.free=dispatch_semaphore_create(0); dispatch_semaphore_signal(s.free); } // from 0: one that is let go below its first value ends the program dispatch_semaphore_wait(slots[0].free,DISPATCH_TIME_FOREVER);
     atexit([] { dispatch_sync(frame.writer,^{}); frame.over=true; });
     uint16_t all[3*254]; for (int i=0;i<254;++i) { all[i*3]=0; all[i*3+1]=i+1; all[i*3+2]=i+2; }
     fans=[dev newBufferWithBytes:all length:sizeof all options:MTLResourceStorageModeShared];
@@ -137,7 +137,8 @@ void Frame::encode(id<MTLRenderCommandEncoder> e,const Pass& p,const Job& j) {
         for (uint32_t r=0;r<std::max(1u,d.rangeCount);++r) {
             uint32_t first=d.rangeCount?ranges[d.ranges+r][0]:d.first,count=d.rangeCount?ranges[d.ranges+r][1]:d.count;
             if (!count) continue;
-            if (d.kind==4) { if (count<4) continue; [e drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:count/4*6 indexType:MTLIndexTypeUInt32 indexBuffer:quads indexBufferOffset:0 instanceCount:d.instances baseVertex:first baseInstance:0]; }
+            if (d.kind==8) [e drawPrimitives:MTLPrimitiveTypeTriangle indirectBuffer:d.index indirectBufferOffset:0];
+            else if (d.kind==4) { if (count<4) continue; [e drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:count/4*6 indexType:MTLIndexTypeUInt32 indexBuffer:quads indexBufferOffset:0 instanceCount:d.instances baseVertex:first baseInstance:0]; }
             else if (d.kind==5) { if (count<3) continue; [e drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:(count-2)*3 indexType:MTLIndexTypeUInt16 indexBuffer:fans indexBufferOffset:0 instanceCount:d.instances baseVertex:first baseInstance:0]; }
             else if (d.kind>=6) [e drawIndexedPrimitives:d.kind==6?MTLPrimitiveTypeTriangle:MTLPrimitiveTypeTriangleStrip indexCount:count indexType:MTLIndexTypeUInt32 indexBuffer:d.index indexBufferOffset:d.indexAt instanceCount:d.instances baseVertex:0 baseInstance:0];
             else [e drawPrimitives:d.kind==0?MTLPrimitiveTypeTriangle:d.kind==1?MTLPrimitiveTypeTriangleStrip:d.kind==2?MTLPrimitiveTypeLine:MTLPrimitiveTypeLineStrip vertexStart:first vertexCount:count instanceCount:d.instances];
@@ -226,13 +227,12 @@ void Frame::skyLast(Pass& p) {
 
 /** ATW_GL_COMPARE=1 draws in one pass or not, at random every 16 frames, and says what the chip and the whole frame took. */
 static struct { bool on=getenv("ATW_GL_COMPARE")!=nullptr; int mode=1; uint64_t last=0; std::vector<float> chip[2],wall[2]; } trial;
-/** ATW_GL_OFF=N leaves improvements out, a bit each, and ATW_GL_COMPARE=N switches those of N: 1 the sky last, 2 the one pass. */
+/** ATW_GL_OFF=N leaves improvements out (`Frame::better`), and ATW_GL_COMPARE=N has those of N on and off at random. */
 static const int off=getenv("ATW_GL_OFF")?atoi(getenv("ATW_GL_OFF")):0; static const int tried=getenv("ATW_GL_COMPARE")?atoi(getenv("ATW_GL_COMPARE")):0;
-static bool with(int bit) { return !(off&bit) && (!(tried&bit) || trial.mode); }
 static float middle(std::vector<float>& v) { if (v.empty()) return 0; std::sort(v.begin(),v.end()); return v[v.size()/2]; }
 static void compare(uint64_t frames) {
     auto t=clock_gettime_nsec_np(CLOCK_UPTIME_RAW); if (trial.last && frames%16>=3) trial.wall[trial.mode].push_back((t-trial.last)/1e6f); trial.last=t;
-    if (frames%16==15) { trial.mode=arc4random()&1; if (tried&2) frame.joins=trial.mode; }
+    if (frames%16==15) { trial.mode=arc4random()&1; frame.better=~uint32_t(off|(trial.mode?0:tried)); if (tried&16) frame.untested=trial.mode; }
     if (frames%4096==0) { std::lock_guard<std::mutex> l(door); fprintf(stderr,"[ATW Metal] watch: without/with the change: chip %.3f/%.3f ms, frame %.3f/%.3f ms, %zu and %zu frames\n",middle(trial.chip[0]),middle(trial.chip[1]),middle(trial.wall[0]),middle(trial.wall[1]),trial.chip[0].size(),trial.chip[1].size()); for (int i=0;i<2;++i) { trial.chip[i].clear(); trial.wall[i].clear(); } }
 }
 
@@ -258,7 +258,9 @@ void Frame::write(Job& j) { @autoreleasepool {
     id<MTLCommandBuffer> work=[queue commandBuffer];
     id<MTLCounterSampleBuffer> marks=nil; std::vector<std::string> marked; if (times.on) { if (stamps(dev)) { auto m=[MTLCounterSampleBufferDescriptor new]; m.counterSet=stamps(dev); m.storageMode=MTLStorageModeShared; m.sampleCount=256; marks=[dev newCounterSampleBufferWithDescriptor:m error:nil]; } }
     id<MTLBlitCommandEncoder> blit=nil;
-    if (!early.empty()) { blit=[work blitCommandEncoder]; for (auto& m:early) encode(blit,m); }
+    for (auto& m:early) if (!m.look) { if (!blit) blit=[work blitCommandEncoder]; encode(blit,m); }
+    for (auto& m:early) if (m.look) { if (blit) { [blit endEncoding]; blit=nil; } auto e=[work computeCommandEncoder]; [e setComputePipelineState:finder]; [e setTexture:m.fromTexture atIndex:0]; [e setBuffer:m.toBuffer offset:0 atIndex:0];
+        [e dispatchThreads:MTLSizeMake((m.w+TILE-1)/TILE,(m.h+TILE-1)/TILE,1) threadsPerThreadgroup:MTLSizeMake(finder.threadExecutionWidth,1,1)]; [e endEncoding]; }
     for (size_t i=0;i<steps.size();++i) {
         if (steps[i].move) { if (!blit) blit=[work blitCommandEncoder]; encode(blit,moves[steps[i].at]); continue; }
         if (blit) { [blit endEncoding]; blit=nil; }
@@ -310,14 +312,15 @@ void Frame::write(Job& j) { @autoreleasepool {
 id<MTLCommandBuffer> Frame::send(bool end,bool wait) { @autoreleasepool {
     uint64_t t0=0,t1=0,shownFor=0; if (times.on) { t0=clock(); if (times.left) times.game+=t0-times.left; times.draws+=draws.size(); }
     if (open) { passes.back().until=draws.size(); open=false; }
-    lighten(); if (end) { join(); direct(); } if (with(1)) for (auto& p:passes) if (p.to.color[0]) skyLast(p);
+    lighten(); if (end) { if (better&2) join(); direct(); } if (better&1) for (auto& p:passes) if (p.to.color[0]) skyLast(p);
     void* shown=nullptr; id<MTLTexture> into=nil;
     if (end && window) for (auto& p:passes) if (p.to.color[0]==window) { { uint64_t w=times.on?clock():0; shown=picture(window.width,window.height,&into); if (w) shownFor=clock()-w; } break; }
     static const char* listing=getenv("ATW_GL_PASSES"); // the passes of this frame, for looking
     if (listing && end && frames && frames%uint64_t(std::max(1,atoi(listing)))==0) for (auto& s:steps) {
         if (s.move) { auto& m=moves[s.at]; fprintf(stderr,"  copy %s to %s %dx%d %zu bytes\n",m.fromTexture?(m.depth?"depth":"picture"):"memory",m.toTexture?"picture":"memory",m.w,m.h,m.bytes); continue; }
         auto& p=passes[s.at]; if (!p.to.color[0]&&!p.to.depth) continue; std::set<const void*> pipes; for (uint32_t i=p.from;i<p.until;++i) pipes.insert((__bridge const void*)draws[i].pipeline);
-        fprintf(stderr,"  pass into %p%s depth %p %dx%d: %u draws, %zu pipelines, %s color, %s depth\n",p.to.color[0],p.to.color[1]?" and another":"",p.to.depth,p.to.w,p.to.h,p.until-p.from,pipes.size(),p.clearColor?"clears":"loads",p.clearDepth?"clears":"loads"); }
+        uint32_t few=0; for (uint32_t i=p.from;i<p.until;++i) few+=draws[i].kind==8;
+        fprintf(stderr,"  pass into %p%s depth %p %dx%d: %u draws, %u of them by squares, %zu pipelines, %s color, %s depth\n",p.to.color[0],p.to.color[1]?" and another":"",p.to.depth,p.to.w,p.to.h,p.until-p.from,few,pipes.size(),p.clearColor?"clears":"loads",p.clearDepth?"clears":"loads"); }
     if (times.on) { t1=clock(); times.plan+=t1-t0-shownFor; times.picture+=shownFor; }
     if (moved && into) movedTo=into;
     // Two sets of lists go to and fro. The other one is free as soon as the frame before is written.

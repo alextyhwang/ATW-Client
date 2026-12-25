@@ -64,6 +64,53 @@ The lobby afterwards: 392/207 in one round. The run over 30 minutes has still to
 Sides of the ground that look away left out (`GroundSides`), in the game, switched at random: chip 2.155 instead of 2.292 ms, −6.0 % (−0.145 to −0.072 ms), rounds of 491 to 501 instead of 471 to 490 FPS, no ground pixel differs. Slower with Apple's
 OpenGL, so the agent switches it on only for this library.
 
+**Full screen before December 25, 11:30 showed nothing of ours**: the layer stayed on the closed window. The numbers above for 3024×1964 are therefore without the way to the screen. Since then the layer goes along.
+
+C, 2026-12-25, M3 Pro, 3024×1964, v11's mods, one start each. Where one frame goes, from `ATW_GL_TIMES`:
+
+| ms a frame | Landscape | Lobby |
+|---|---|---|
+| Frame | 1.89 | 1.86 |
+| The game's thread: Java and its calls | 0.63 | 1.11 to 1.27 |
+| The library at the frame's end | 0.13 | 0.25 to 0.35 |
+| Waiting for the chip | 1.14 | 0.25 to 0.53 |
+| Chip: corners / pixels, which overlap | 0.56 / 1.74 | 0.6 / 1.5 to 1.7 |
+
+What the landscape's frame of 1.58 ms saves without one kind of draw, left out at random in the running game (`ATW_GL_OMIT`). The parts do not add up: ground with holes 0.58 (700,000 corners), our map's relief 0.17 to 0.20, motion blur 0.14 to
+0.19, the custom sky's three layers about 0.2, Lunar's HUD picture 0.14 to 0.16, solid ground 0.11, the empty outline picture 0.07 to 0.09. With nothing drawn 0.24 remain for the chip. In the lobby the scene changes too much, small numbers there are chance.
+
+| Step | Lobby, full screen, FPS / 1% low | Pixels |
+|---|---|---|
+| The layer goes along, no copy of the whole picture | 537/268 | |
+| Encoding on a thread of its own, the sky after the solid ground, cheaper draws | 587/242 and 589/253 | four frames the same, in the replay |
+
+v12's mods, landscape at 3024×1964, each switched at random every 16 frames in one start, middle of about 1,600 frames each way, three blocks:
+
+| Step | Frame, ms, without and with |
+|---|---|
+| Colors in half precision; up to 2 of 255 differ | 1.175/1.164, 1.158/1.058, 1.138/1.089 |
+| Sky after the solid ground | 1.174/1.259 while the world still loaded, then 1.197/1.111, 1.156/1.095 |
+| Lunar's HUD picture and the empty outline picture only in squares that hold something | 1.080/0.972, 0.999/0.846, 1.019/0.942, 1.088/0.990 |
+
+The map's relief kept as a picture (`MapPicture`), landscape at 3024×1964, eight rounds of three seconds in turns: 719, 787, 703, 771 without, 896, 846, 752, 861 with it.
+
+The lobby in full screen with v12's mods: 707/276 with the version that went out, 724/285 with half precision and single squares in one draw, which makes 400 draws of 1,000. One start and one round each.
+
+**The long run**, 17 minutes, five rounds of 40 players, a fight, the inventory, other packs, full screen and back, another world: 760 to 870 FPS in the window at 2560×1560, 680 to 700 in full screen, no drift. The whole game 4.95, 5.10, 5.17, 5.24 and
+5.29 GB at the same point of each round. Not compared with Apple's OpenGL.
+
+A run before it stood still after 9.5 minutes. That was Minecraft: leaving a world waits without end for a server that has ended already (`LeavingHook`). In a loop of 50 times in and out, the hook was needed 7 times.
+
+The crowd's share, [the lobby](LOBBY.md), full screen, 2716×1698, v13, December 25, always on and off every half second within one start:
+
+| Step | FPS | Difference |
+|---|---|---|
+| Bodies and names [handed over in one call each](../fast/README.md#straight-to-metal) instead of through OpenGL | 687 to 698 | +1.4 %, +- 0.5. It spares the thread, and here the chip is the limit |
+| For comparison: the crowd worked out but not drawn | 693 to 893 | +29.2 %, +- 5.0, about 0.32 ms of 1.44 |
+| the same without bodies and armor; without names | 674 to 782; 679 to 734 | +16.1 %, +- 3.6; +8.1 %, +- 0.9 |
+| Boxes without a hole: not mixed, and only the three sides toward the eye | 681 to 707 | +4.2 %, +- 0.5. Same picture |
+| Names: faint letters only where something hides them, and each letter's square as tight as its picture. One round of six disturbed | 614 to 658, three quiet rounds at 736 on average | +3.4 %, +- 1.0. The first changes no pixel; the second 278 at edges of letters, where rounding tips the other way |
+
 ### One Metal pass
 
 C, 2026-12-25, 2400×1560, 40 players and 30 named stands, motion blur, map and outlines on. In the game with nightly and Apple's OpenGL: 244 to 250 FPS, 1% low 118 to 124, the game's thread 2.1 to 2.4 ms, the chip 92 to 97 % busy.
@@ -185,13 +232,17 @@ The changes overlap and can alter occlusion, synchronization and clock speed. A 
 
 | Change | Before | After | Kept |
 |---|---|---|---|
+| 1.8.9 with a shader pack, BSL, [the lobby](LOBBY.md), NVIDIA 596.49: [the crowd worked out once a frame by the graphics card](../weave-mods/optimal-zone/docs/RENDERING.md#a-crowd-in-a-handful-of-draws-crowdbodies) and drawn with the pack's programs into shadow map and picture. On and off every half second, eight rounds, two of them disturbed | A 95 FPS | 121, 36 % faster, +- 5; the slowest twentieth 34 %, +- 7 | yes. Same pictures with BSL and Reimagined by day, and on Silverbox with BSL on Low |
 | December 25: 1.8.9 with a shader pack on High, 2560x1440: a buffer for each piece of ground in place of OptiFine's Render Regions, which left holes in it. With, without, without, with; average and 1% low | A BSL in a forest 228, 158 and 228, 142; in flight 157, 67 and 154, 65. Mellow 354, 179 and 355, 230; 352, 101 and 352, 108 | A BSL 219, 161 and 220, 165; 153, 90 and 153, 95. Mellow 341, 222 and 343, 211; 344, 151 and 347, 196 | yes, for right pictures |
 | 1.8.9, [the lobby](LOBBY.md), v11, quiet: `groundLater` and `Animations.spread` together, on and off every half second, eight rounds. Their work lands in different frames, the pictures' mostly in the first after the tick, the map's in the second | A 638 FPS, 1% low 251 | 641, 279. Frames with a tick 27.0 % faster, +- 1.5; the slowest twentieth 17.3 %, +- 1.8; frames without a tick 1.4 % slower, +- 0.6, as they do that work now | yes |
 | The same way: the map's pictures from arrays (`MapBatch.arrays`) | A 543 FPS, 1% low 203 | 626, 230. Average 13.1 % faster, +- 1.3 | yes |
 | The same way: the font does not ask OpenGL for the color before each line (`TextColor.known`) | A 658 FPS, 1% low 317 | 661, 315. Average +0.5 %, +- 0.5: not decided | no, taken out again |
 | December 25: 1.8.9, a tick without idle housekeeping (`LessWork`: random letters when read, old lines of text once a second, clouds ask the distance first) and the player list's icons in one go (`ListIcons`), all together, 8 rounds in turns, other programs busy 19 % of the time | A 858 FPS, 1% low 195 | 865, 198. Frames with a tick +7.3 %, +- 3.7; average +0.4 %, +- 2.5, and slowest twentieth +4.2 %, +- 4.8: not decided | yes |
 | One drawing of the player list, 100 players, heads and hearts, in turns of 50 | A 0.45 and 0.61 ms; 0.69 before our own stripping of color codes went | B 0.31 and 0.45 ms, every pixel the same | yes |
-| Lunar's loop over its pictures (8 % of a tick) once a second instead of on every tick | It also moves its animated pictures and puts loaded ones in place | not tried | no |
+| December 25: 1.8.9, the map's 3D ground kept as a picture (`MapPicture`): its shader runs only when the ground looks different, before the world, and other frames lay the picture over. [The lobby](LOBBY.md) on the Mac with our Metal library, 2716x1698, on and off every half second, four rounds | C 843 FPS, 1% low 372 | 871, 386. Average 3.7 % faster, +- 1.1; the slowest twentieth 4.3 %, +- 2.0. Redrawn frames are the same to the pixel; in between 3 to 5 % of the map's pixels differ, at edges of cells | yes. The lobby is flat. In a landscape, where the shader walks farther, full screen 3024x1964, eight rounds of three seconds in turns: 745 to 839 FPS, about 0.15 ms a frame |
+| December 25: 1.8.9, a section of a chunk knows whether it holds any liquid, so entities do not search for water and lava where there is none, and the thousand random places around the player are read from the nine chunks at once. The profile gave both 16 % of a tick. [The lobby](LOBBY.md), quiet, on and off every half second, six rounds | A 1,208 FPS, 1% low 474 | 1,210, 516. Frames with a tick +0.8 %, +- 2.4; average 0.0 %, +- 1.2: not decided, though the answers were the same 286,000 times | no. The profile puts the wait for memory on whichever method is seen there: measure before believing a share |
+| What a part of a frame costs at most: left out at random every eight frames, 1.8.9, [the lobby](LOBBY.md), quiet, December 25, middle of a frame of 0.76 ms (`Skip` in the test mod) | A chat 0.035 to 0.041 ms, particles 0.010 to 0.060, sky 0.023, hand 0.018 | | clouds, light map, random blocks, hearts and sidebar: below 0.01 ms in such a frame. Work on them can only help the frames in which they are drawn anew |
+| December 25: 1.8.9, look-ups of a tick: entity data and chunks from arrays (`LookUps`), no look for walls around armor stands, the chunks around all players as bits (`ActiveChunks`), and Lunar's loop over all its pictures (12 % of a tick) only over those that load or move (`Pictures`). All together, [the lobby](LOBBY.md), on and off every half second, six rounds | A 1,183 FPS, 1% low 410 | 1,223, 485. Frames with a tick 16.4 % faster, +- 3.1; the slowest twentieth 9.7 %, +- 2.4; average 3.1 %, +- 1.1. The array look-ups and the stands alone, eight rounds: average +3.3 %, +- 2.0, frames with a tick +5.8 %, +- 4.0; drawing the crowd asks for entity data too. C with our Metal library, 833 FPS, hearts in one draw included, six rounds: frames with a tick +7.9 %, +- 1.9; average and slowest twentieth not decided | yes |
 | 26.4.1, [the lobby](LOBBY.md#in-2641), v11, Vulkan, 2560 x 1440: what the outlines through walls cost. Off and on every half second, four rounds | A without 345 FPS, 1% low 114 | with them 246, 88: 28.7 % slower, +- 4.3, and about 70 of 180 draws a frame | they stay, but this is the largest single thing to make cheaper |
 | 1.8.9, [the lobby](LOBBY.md), v11, quiet: `groundLater` and `Animations.spread` together, on and off every half second, eight rounds. Their work lands in different frames, the pictures' mostly in the first after the tick, the map's in the second | A 638 FPS, 1% low 251 | 641, 279. Frames with a tick 31.0 % faster, +- 2.0; the slowest twentieth 18.9 %, +- 2.1; frames without a tick 1.4 % slower, +- 0.5, as they do that work now | yes |
 | The same way: the map's pictures from arrays (`MapBatch.arrays`) | A 543 FPS, 1% low 203 | 626, 230. Average 14.0 % faster, +- 1.5 | yes |
@@ -224,6 +275,7 @@ The changes overlap and can alter occlusion, synchronization and clock speed. A 
 | 1.8.9: one pass over the pieces in view for all layers instead of one for each (`GroundLayers`), regions found by their place instead of by searching. Same pictures | B at 1280x720 229 FPS. A, NVIDIA 596.49, about 840 FPS | B 1.5 % more (+- 0.6), slowest twentieth the same (+- 1.4). A the same (+- 0.3), slowest twentieth 1.8 % less (+- 1.2) | not in: little for a new way through all of the ground. The code is on the branch `ground-lists` |
 | 1.8.9: pieces with the player's own blocks begun by helpers in the tick and collected in the same frame (`OwnBlocks`). A lobby with 16 others who build, a block laid or broken five times a second, December 25, 2026. The frame of such a tick, middle and nine of ten, in turns A B B A within one game | A 2.08 and 3.02, 1.95 and 3.00 ms, any frame with a tick 0.97; B 7.8 and 11.3, 7.8 and 14.0 ms, any with a tick 4.4 | A 1.04 and 1.29, 1.02 and 1.17 ms; B 4.4 and 5.4, 4.4 and 5.3 ms. Every block in the same frame as before, no edge half done | yes |
 | 1.8.9: what others build near the player, about 80 blocks a second | A frames with a tick 1.34 ms, those without 1.35 | | nothing to win: helpers build it |
+| 1.8.9: a Render Region grows by our own hand (`RegionGrowth`): only what is used is copied, and the first step is larger. December 25, 2026, all ground anew at 12 chunks | B 66 growths a loading, one or two pieces wrong in 15 of 24 loadings | B 35 growths, 0.14 ms each, the longest 5 ms; 0 of 24 | yes, for the damage and not for speed |
 | 1.8.9: `GroundSearch`, two rows below, while ground arrives: only what can be seen is built, and a walk because of a piece built for the first time waits until four times as long as the last walk has passed. December 25, 2026, turning round to ground nobody has looked at, 12 chunks, five times each way in turns, until all is there | B 1.74 to 1.95 s with the search as it was, 0.90 s with OptiFine's own; A 0.21 s with OptiFine's | B 0.87 s; A 0.18 s. On B after a change of world a lobby of 625 chunks 2.89 s, with OptiFine's 2.87, the line is the limit; a map of 25 chunks 0.30 and 0.29 s. 275 changes of world in all five orders, none with a hole. The gain in the lobby stays: A 9.6 % (+- 1.9) | yes. The first form was measured only with all ground built |
 | 1.8.9: `GroundSearch`, the next row, on C. The [lobby](LOBBY.md), December 25, 2026, switched at random every 24 frames, 1,505 times | C 5.18 ms a frame | C 0.37 ms less (+- 0.04) | yes |
 | 1.8.9: the search for the ground in view without the camera's direction, so that turning needs no new one (`GroundSearch`). It misses nothing OptiFine finds, in the lobby as over terrain; 250 changes of world, 50 in each order, all whole. December 25, the [lobby](LOBBY.md), turns of half a second over 8 rounds | A about 590 FPS | A 7.2 % more (+- 1.1), frames with a tick 3.6 % (+- 1.3), the slowest twentieth 6.9 % (+- 2.3). Where it comes from: that part of a frame takes 0.065 instead of 0.176 ms while walking and turning. An earlier form brought B 0.02 ms, within the noise | yes |

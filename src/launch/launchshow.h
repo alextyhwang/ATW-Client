@@ -55,6 +55,7 @@ public:
     //   doing     what the starting program does before the game, in the player's words
     //   film      how the flight went, or why there was none
     // Space on the loading screen of 1.8.9 (Join.java):
+    //   front     on the Mac: the game gets the keyboard next, so it needs its icon in the Dock
     //   space     how often it was pressed in the game's window, on the Mac
     //   online    somebody is signed in, so it is offered      join      1 or 0: what the player wants, until this window is gone
     //   joining   the game goes to the server instead of its menu; drawn then says "world" once the player stands there, or
@@ -211,6 +212,9 @@ private:
     // The player's wish, whether it can still be changed, and how long the way from the menu into the world takes: last time, and now.
     bool joins = false, joining = false, joinedLast = false, pressed = false, spaceDown = true;
     double joinUsual = 2.5, joinSeconds = 0, readySeconds = 0;
+    // On the Mac: the game was told that it gets the keyboard, and has been given it.
+    QElapsedTimer handing;
+    bool given = false;
     int spaces = 0;                     // of the file
     QElapsedTimer offered, joinTime, asked;     // asked: since the game could last read a new answer
     bool menuFirst = false;             // its menu was there before a yes, so the camera lands there

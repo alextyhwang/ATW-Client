@@ -4,6 +4,7 @@
 
 #include "setupdialog.h"
 
+#include <QCoreApplication>
 #include <QFrame>
 #include <QGuiApplication>
 #include <QHBoxLayout>
@@ -22,6 +23,7 @@
 #include "gui/widgets/customtitlebar.h"
 #include "gui/widgets/setupheader.h"
 #include "gui/widgets/windowframe.h"
+#include "util/macdesktop.h"
 
 using namespace AtwTheme;
 
@@ -108,6 +110,21 @@ void SetupDialog::showEvent(QShowEvent* event) {
     move(area.center() - QPoint(width() / 2, height() / 2));
     raise();
     activateWindow();
+#ifdef Q_OS_MACOS
+    // A question of atw-launch, which has no icon otherwise: the player must find it again, and may be somewhere else now.
+    if (!parentWidget()) {
+        MacDesktop::showInDock(true);
+        MacDesktop::inFront() ? MacDesktop::comeForward() : MacDesktop::callForPlayer();
+    }
+#endif
+}
+
+void SetupDialog::hideEvent(QHideEvent* event) {
+    QDialog::hideEvent(event);
+#ifdef Q_OS_MACOS
+    if (!event->spontaneous() && !parentWidget() && QCoreApplication::applicationName() == QLatin1String("atw-launch"))
+        MacDesktop::showInDock(false);
+#endif
 }
 
 void SetupDialog::setHeading(const QString& title, const QString& body) {

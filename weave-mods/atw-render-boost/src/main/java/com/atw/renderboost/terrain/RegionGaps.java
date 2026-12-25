@@ -79,6 +79,7 @@ public final class RegionGaps {
             if (to >= 0) inGaps++;
             else if (size > 0) {
                 atEnd++;
+                RegionGrowth.before(region);
                 to = region.positionTop;
                 region.positionTop += size;
                 if (region.positionTop > region.capacity) {

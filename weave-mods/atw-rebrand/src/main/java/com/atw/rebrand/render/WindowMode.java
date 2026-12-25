@@ -7,7 +7,33 @@ import org.lwjgl.opengl.DisplayMode;
 
 /** Called by {@link com.atw.rebrand.hook.FullScreenHook} in the place of Display.setDisplayMode. */
 public final class WindowMode {
+    private static boolean waits;
+
     private WindowMode() {}
+
+    /** At the end of loading, in the place of toggleFullscreen. Full screen lies over everything, so on the Mac it waits while the player is in another program. */
+    public static void start(net.minecraft.client.Minecraft game) {
+        waits = !there();
+        if (waits) System.out.println("[ATW Rebrand] Full screen waits until the player is back");
+        else game.toggleFullscreen();
+    }
+
+    /** Once a tick. */
+    public static void tick() {
+        if (!waits || !there()) return;
+        waits = false;
+        net.minecraft.client.Minecraft game = net.minecraft.client.Minecraft.getMinecraft();
+        if (!game.isFullScreen()) game.toggleFullscreen();
+    }
+
+    private static boolean there() {
+        if (!System.getProperty("os.name", "").startsWith("Mac")) return true;
+        try { return !MacLibrary.ready() || front(); }
+        catch (UnsatisfiedLinkError older) { return true; }
+    }
+
+    /** One of our programs has the front. From src/mac/front.mm. */
+    private static native boolean front();
 
     /** The mode the window gets when it is made anew, which the caller does next. */
     public static void next(DisplayMode mode) throws LWJGLException {

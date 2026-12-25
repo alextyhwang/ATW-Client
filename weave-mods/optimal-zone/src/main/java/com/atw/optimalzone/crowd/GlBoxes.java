@@ -31,6 +31,7 @@ final class GlBoxes {
     }
 
     private static ContextCapabilities context;
+    private static final Boxes NONE = new Boxes(1);
     private static boolean core, able;
     private static Program body, outline, shine, flat, early;
     private static int cube, copier;
@@ -90,6 +91,14 @@ final class GlBoxes {
     /** The game deletes a texture, and its number can come back for another one. */
     static void gone(int texture) { if (atlas != null) atlas.forget(texture); }
 
+    /** It gets another picture under the same number: ours is old, and so is what we know of whoever wears it. */
+    static void changed(int texture) {
+        Atlas.Slot slot = atlas == null ? null : atlas.find(texture);
+        if (slot == null) return;
+        slot.stale = true;
+        Bodies.restart();
+    }
+
     private static void atlas(int size) {
         if (picture != 0) GL11.glDeleteTextures(picture);
         int before = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
@@ -128,6 +137,8 @@ final class GlBoxes {
     static void bodies() {
         prepare();
         if (Bodies.through) world();
+        // They are apart when our Metal library should have drawn them and then said no.
+        if (Bodies.closed.count() > 0) bodies(Bodies.closed, Bodies.bodies.count() > 0 ? NONE : Bodies.shines);
         if (Bodies.bodies.count() > 0) bodies(Bodies.bodies, Bodies.shines);
     }
 

@@ -1,6 +1,7 @@
 package com.atw.optimalzone.crowd;
 
 import com.atw.fast.crowd.LabelBank;
+import com.atw.fast.crowd.Quads;
 import com.atw.fast.crowd.LabelShader;
 import net.minecraft.client.Minecraft;
 import com.atw.optimalzone.render.AfterShaders;
@@ -86,12 +87,12 @@ final class Labels {
                 else GlStateManager.disableDepth();
                 GlStateManager.depthMask(false);
                 GL20.glUniform1f(faint, 1);
-                pages();
+                pages(false);
                 if (late) GL11.glDepthRange(0, 1);
                 GlStateManager.enableDepth();
                 GlStateManager.depthMask(true);
                 GL20.glUniform1f(faint, 0);
-                pages();
+                pages(true);
             }
         } finally {
             for (int i = 0; i < 4; i++) GL20.glDisableVertexAttribArray(i);
@@ -118,10 +119,11 @@ final class Labels {
         low[2] = (float) (-s * Math.sin(b) * Math.cos(a));
     }
 
-    private static void pages() {
+    private static void pages(boolean solid) {
         for (int page : Names.PAGES) {
             int quads = Names.bank(page).quads();
-            if (quads == 0) continue;
+            // Plates only show in the pass through walls.
+            if (quads == 0 || solid && page == Quads.PLATES) continue;
             ResourceLocation letters = Game.letters(page);
             Minecraft.getMinecraft().getTextureManager().bindTexture(letters);
             GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, COPIES.get(page).buffer);
