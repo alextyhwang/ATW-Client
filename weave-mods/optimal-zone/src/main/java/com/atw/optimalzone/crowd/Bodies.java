@@ -6,6 +6,7 @@ import com.atw.optimalzone.OverlayPlayerClassifier;
 import com.atw.optimalzone.render.OverlayColorResolver;
 import com.atw.optimalzone.render.AfterShaders;
 import com.atw.optimalzone.render.RenderOptions;
+import com.atw.optimalzone.render.StencilSetup;
 import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.AbstractClientPlayer;
@@ -135,7 +136,7 @@ public final class Bodies {
     private static int laters;
     private static long now, last;
     private static double budget, turns;
-    private static boolean open, writing, taking, reported, packed, shadow;
+    private static boolean open, writing, taking, reported, packed, shadow, marking;
     /** With a shader pack too. */
     public static boolean packs = RenderOptions.CROWD_PACKS;
     private static Object world;
@@ -185,6 +186,8 @@ public final class Bodies {
         first = early && walls != FULL;
         laters = 0;
         if (packed) Packed.begin(shadow);
+        // Whole people behind walls are drawn after a pack in the old way, one by one.
+        marking = packed && !shadow && first && outlines && StencilSetup.ready();
         open = true;
     }
 
@@ -253,8 +256,7 @@ public final class Bodies {
         if (rig.away) return true;
         // The game lowers a sneaking player here, before anything else about them: name, outline and events go along.
         if (rig.sneaks && who instanceof EntityPlayer) y -= 0.125;
-        // The outlines wait for the pack to finish, in their own way.
-        taking = !packed;
+        taking = !packed || marking;
         try {
             RenderLivingEvent before = new RenderLivingEvent.Pre(render, who, x, y, z, partial);
             EventBus.postEvent(before);
@@ -380,23 +382,14 @@ public final class Bodies {
             }
             for (int i = 0; i < rig.heads.length; i += Pose.SIZE) Pose.times(poses, from.length * Pose.SIZE + i, poses, 0, rig.heads, i);
             Clock.out(Clock.MATRICES);
-            if (packed) { pack(rig, l, partial); l.body = body; l.swing = swing; l.amount = amount; l.age = age; l.head = head; l.pitch = pitch; return; }
+            if (packed) { if (marking && rig.real && (rig.unseen ? mod.shouldRenderInvisOverlay() : mod.shouldRenderChams())) shape(rig, l, parts, true, true); pack(rig, l, partial); l.body = body; l.swing = swing; l.amount = amount; l.age = age; l.head = head; l.pitch = pitch; return; }
             Clock.in(Clock.BOXES);
             int hidden = 0, marks = 0;
             if (shown) {
-                OverlayColorResolver.Color color = rig.unseen ? OverlayColorResolver.invisiblePlayer() : OverlayColorResolver.colorFor((EntityPlayer) who), dark = color.darker();
                 if (!rig.unseen && !first) through = true;
                 gaps |= !whole;
-                Boxes fills = first && rig.unseen ? frontFills : Bodies.fills, edges = first && rig.unseen ? frontEdges : Bodies.edges;
-                if (!rig.unseen && !flat) { hidden = Boxes.color(color.red, color.green, color.blue, FILL); marks = Boxes.SEEN_THROUGH; }
-                int state = Boxes.state(block, sky, 0, rig.unseen ? Boxes.FRONT : whole ? 0 : Boxes.WHOLE);
-                int fill = Boxes.color(color.red, color.green, color.blue, rig.unseen ? UNSEEN_FILL : !flat ? FILL : walls == FLAT ? SHAPE : 0), edge = flat && walls == EDGE_ONLY ? Boxes.color(color.red, color.green, color.blue, 1) : Boxes.color(dark.red, dark.green, dark.blue, rig.unseen ? UNSEEN_EDGE : EDGE);
-                float mx = (float) x, my = (float) y + rig.scale * LIFT, mz = (float) z;
-                // The first six matrices are the plain parts; around each lies its outer layer.
-                for (int i = 0; i < 6; i++) for (Shape shape : shapes(parts[6 + i])) {
-                    fills.plain(shape, poses, i * Pose.SIZE, 1, mx, my, mz, fill, state);
-                    edges.plain(shape, poses, i * Pose.SIZE, GROWN, mx, my, mz, edge, state);
-                }
+                if (!rig.unseen && !flat) { OverlayColorResolver.Color color = OverlayColorResolver.colorFor((EntityPlayer) who); hidden = Boxes.color(color.red, color.green, color.blue, FILL); marks = Boxes.SEEN_THROUGH; }
+                shape(rig, l, parts, flat, whole);
             }
             if (!whole) { Clock.out(Clock.BOXES); return; }
             boolean hurt = who.hurtTime > 0;
@@ -417,6 +410,21 @@ public final class Bodies {
             Clock.out(Clock.BOXES);
         }
         l.body = body; l.swing = swing; l.amount = amount; l.age = age; l.head = head; l.pitch = pitch;
+    }
+
+    /** The flat shape behind walls and its edge: the parts as they stand in poses. */
+    private static void shape(Rig rig, Later l, ModelRenderer[] parts, boolean flat, boolean whole) {
+        OverlayColorResolver.Color color = rig.unseen ? OverlayColorResolver.invisiblePlayer() : OverlayColorResolver.colorFor((EntityPlayer) rig.who), dark = color.darker();
+        Boxes fills = first && rig.unseen ? frontFills : Bodies.fills, edges = first && rig.unseen ? frontEdges : Bodies.edges;
+        int state = Boxes.state(l.block, l.sky, 0, rig.unseen ? Boxes.FRONT : whole ? 0 : Boxes.WHOLE);
+        int fill = Boxes.color(color.red, color.green, color.blue, rig.unseen ? UNSEEN_FILL : !flat ? FILL : walls == FLAT ? SHAPE : 0);
+        int edge = flat && walls == EDGE_ONLY ? Boxes.color(color.red, color.green, color.blue, 1) : Boxes.color(dark.red, dark.green, dark.blue, rig.unseen ? UNSEEN_EDGE : EDGE);
+        float x = (float) l.x, y = (float) l.y + rig.scale * LIFT, z = (float) l.z;
+        // The first six matrices are the plain parts; around each lies its outer layer.
+        for (int i = 0; i < 6; i++) for (Shape shape : shapes(parts[6 + i])) {
+            fills.plain(shape, poses, i * Pose.SIZE, 1, x, y, z, fill, state);
+            edges.plain(shape, poses, i * Pose.SIZE, GROWN, x, y, z, edge, state);
+        }
     }
 
     /** The same for a shader pack: who stands where, once a frame for both of its passes. */
@@ -508,7 +516,7 @@ public final class Bodies {
 
     private static void after(Later l) {
         if (Game.light(true) != l.block || Game.light(false) != l.sky) OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, l.block, l.sky);
-        taking = !packed;
+        taking = !packed || marking;
         try {
             Clock.in(Clock.NAME_PLACE);
             Names.draw(l.rig, l.x, l.y, l.z, l.block, l.sky);
@@ -528,7 +536,17 @@ public final class Bodies {
         for (int i = 0; i < laters; i++) if (LATER.get(i).rig.rest.length > 0) { PackCrowd.next(LATER.get(i).rig.who); later(LATER.get(i)); }
         if (laters > 0) { GlStateManager.disableBlend(); GlStateManager.enableCull(); GlStateManager.color(1, 1, 1, 1); }
         Clock.out(Clock.LAYERS);
+        // Shapes come over the finished picture. Nothing about them changes until the next frame begins.
+        if (fills.count() + frontFills.count() > 0) AfterShaders.add(Bodies::marks);
         for (int i = 0; i < laters; i++) after(LATER.get(i));
+    }
+
+    private static void marks() {
+        int before = Labels.light(Game.lightmap());
+        try {
+            if (fills.count() > 0) GlBoxes.shapes();
+            if (frontFills.count() > 0) GlBoxes.fronts();
+        } finally { Labels.light(before); }
     }
 
     private static void later(Later l) {

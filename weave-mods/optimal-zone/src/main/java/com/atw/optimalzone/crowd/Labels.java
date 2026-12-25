@@ -45,19 +45,19 @@ final class Labels {
 
     /** After a shader pack has finished its picture: with its depth, and with the light the game would have bound. */
     static void after(float[] at, int labels) {
-        int light = Game.lightmap();
-        GlStateManager.setActiveTexture(OpenGlHelper.lightmapTexUnit);
-        int before = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-        GlStateManager.bindTexture(light);
-        GlStateManager.setActiveTexture(OpenGlHelper.defaultTexUnit);
+        int before = light(Game.lightmap());
         late = true;
         try { draw(at, labels); }
-        finally {
-            late = false;
-            GlStateManager.setActiveTexture(OpenGlHelper.lightmapTexUnit);
-            GlStateManager.bindTexture(before);
-            GlStateManager.setActiveTexture(OpenGlHelper.defaultTexUnit);
-        }
+        finally { late = false; light(before); }
+    }
+
+    /** Binds the light of each level where our shaders look for it. Returns what was there. */
+    static int light(int texture) {
+        GlStateManager.setActiveTexture(OpenGlHelper.lightmapTexUnit);
+        int before = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        GlStateManager.bindTexture(texture);
+        GlStateManager.setActiveTexture(OpenGlHelper.defaultTexUnit);
+        return before;
     }
 
     static void draw(float[] at, int labels) {
