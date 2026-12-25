@@ -7,6 +7,36 @@ import java.nio.ByteOrder;
 import org.junit.jupiter.api.Test;
 
 class LabelsTest {
+    /** Each letter shows the same points of its picture at the same places, only its empty rim is gone. */
+    @Test void aTightSquareShowsTheSame() {
+        int[] picture = new int[128 * 128];
+        int a = Letters.PLAIN.indexOf('a'), left = a % 16 * 8, top = a / 16 * 8;
+        picture[(top + 2) * 128 + left + 1] = picture[(top + 6) * 128 + left + 4] = -1;
+        final float[][] points = Letters.points(picture, 128, 128);
+        assertArrayEquals(new float[]{1, 2, 5, 7}, points[a]);
+        Letters.Font tight = new Letters.Font() {
+            public float advance(int letter) { return FONT.advance(letter); }
+            public int columns(char sign) { return FONT.columns(sign); }
+            public boolean pagesOnly() { return false; }
+            public float bold() { return FONT.bold(); }
+            public int code(int number) { return FONT.code(number); }
+            public float[] points(int letter) { return points[letter]; }
+        };
+        for (String text : new String[]{"a", "\u00a7oa"}) {
+            Quads whole = new Quads(), cut = new Quads();
+            assertTrue(Letters.lay(whole, FONT, text, 3, 5, -1, false, 0));
+            assertTrue(Letters.lay(cut, tight, text + "b", 3, 5, -1, false, 0));
+            assertEquals(1, cut.count(), "b has no points");
+            for (int c = 0; c < 4; c++) {
+                float x = cut.corner(0, c, 0), y = cut.corner(0, c, 1), u = cut.corner(0, c, 2), v = cut.corner(0, c, 3);
+                // Where the whole square shows this place of the picture.
+                float down = (v - whole.corner(0, 0, 3)) / (whole.corner(0, 1, 3) - whole.corner(0, 0, 3)), over = (u - whole.corner(0, 0, 2)) / (whole.corner(0, 3, 2) - whole.corner(0, 0, 2));
+                assertEquals(whole.corner(0, 0, 1) + down * (whole.corner(0, 1, 1) - whole.corner(0, 0, 1)), y, 1e-4);
+                assertEquals(whole.corner(0, 0, 0) + down * (whole.corner(0, 1, 0) - whole.corner(0, 0, 0)) + over * (whole.corner(0, 3, 0) - whole.corner(0, 0, 0)), x, 1e-4);
+            }
+        }
+    }
+
     private static final Letters.Font FONT = new Letters.Font() {
         @Override public float advance(int letter) { return 6; }
         @Override public int columns(char sign) { return sign == '\u4e00' ? 0x0F : 0; }

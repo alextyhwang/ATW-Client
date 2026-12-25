@@ -452,6 +452,7 @@ public final class Names {
         private final FontRenderer from;
         private final float[] advance;
         private final float thick;
+        private final float[][] points;
         private Font(FontRenderer from) throws ReflectiveOperationException {
             this.from = from;
             if (widths == null) {
@@ -460,7 +461,18 @@ public final class Names {
             }
             advance = (float[]) widths.get(from);
             thick = bold.getFloat(from);
+            points = look(from);
         }
+
+        /** Once for each font. Whole squares when its picture cannot be read. */
+        private static float[][] look(FontRenderer from) {
+            try (java.io.InputStream in = Minecraft.getMinecraft().getResourceManager().getResource(from.locationFontTexture).getInputStream()) {
+                java.awt.image.BufferedImage image = javax.imageio.ImageIO.read(in);
+                int width = image.getWidth(), height = image.getHeight();
+                return width % 16 != 0 || height % 16 != 0 ? null : Letters.points(image.getRGB(0, 0, width, height, null, 0, width), width, height);
+            } catch (java.io.IOException | RuntimeException other) { return null; }
+        }
+        @Override public float[] points(int letter) { return points == null ? null : points[letter]; }
         static Font of(FontRenderer font) { return last; }
 
         /** Changes when the font does: another pack, Unicode on or off. */
