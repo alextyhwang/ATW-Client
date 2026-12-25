@@ -40,6 +40,10 @@ python scripts/versions/shaderlooks.py seen 26.4.1 vulkan mellow makeup reimagin
 | Mac, whose memory says little | Complementary | Low | Medium |
 | Mac, 1.8.9 | MakeUp | Low | Low |
 
+  On Windows a fast or large main screen lowers that, so that its rate holds. What counts is its pixels a second (2560x1440 at 144 Hz: 531 million). By the time its chip takes for the slowest frames in a hundred, an RTX 4070 does about 600 million on High, 720 on Medium and
+  1000 on Low with the heavy looks, and 720 on High with MakeUp; above 1000 MakeUp is "Best here". Only that card was measured. Others are reckoned from their memory: 0.35 of it below 6 GB, 0.55 below 10 GB, 1.5 from
+  20 GB (`ShaderDesk::demand`). On Linux the screen is not asked. On a Mac the size of the world follows the screen's rate instead ([Metal](METAL.md#iris-on-pure-metal)).
+
 - Below 50 FPS the page and one line in the chat offer something lighter: a lower step, then a lighter look, then Off. With less than 3 GB of graphics memory the
   page says "Too heavy here" for the heavy ones.
 
@@ -88,7 +92,8 @@ RTX 4070, Vulkan, 2560x1440, full size, High, with nothing else running:
 | Complementary Reimagined | 203 / 175 | 4.9 ms |
 | Complementary Unbound | 189 / 142 | 5.3 ms |
 
-So a screen with 144 Hz gets its frames there even on High, and nothing has to be drawn smaller.
+So a screen with 144 Hz gets its frames there on High, and nothing has to be drawn smaller; Unbound had 142 and 157 in two rounds. On Medium: MakeUp 534 / 299, BSL 285 / 184, Reimagined 229 / 171, Unbound 217 / 185. On
+Low: BSL 353 / 120, Reimagined 302 / 187, Unbound 293 / 223.
 
 **Names, signs, floating words and outlines are drawn at the screen's own size**, after the pack has finished (`FullSize` in `modern/`, 26.4.1). So they stay sharp when the world is drawn smaller, and names are no longer
 faint. Words take the depth of the pack's solid world and of the hand, so they stand behind walls, players and the hand, and can be read in water. Lunar puts its names into Minecraft's list itself, so they are caught at the
