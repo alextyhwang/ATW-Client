@@ -68,6 +68,7 @@ Players read [Windows](WINDOWS.md), [Linux](LINUX.md) and [Mac](MAC.md); each is
 | --- | --- |
 | Change names, icons or logos in programs and game; keep Lunar's look out | [Branding](BRANDING.md) |
 | Make a banner, a picture or something new with the logo | [Brand kit](../branding/README.md) |
+| Change a letter of our font, or test how readable a font is | [Fonts](../scripts/fonts/README.md) |
 | Work on the flight behind the loading bar | [Cinematic start](research/cinematic-launch.md), [what others did](research/cinematic-launch-prior-art.md) |
 
 Old plans, reviews and measurements are in the [archive](archive/README.md).

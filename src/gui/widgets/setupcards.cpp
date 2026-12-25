@@ -113,7 +113,7 @@ QPixmap ProgramLogo::picture() const {
 void ProgramLogo::paintEvent(QPaintEvent*) {
     QPainter painter(this);
     painter.drawPixmap(pictureRect().topLeft(), picture());
-    painter.setFont(AtwTheme::font(18));
+    painter.setFont(AtwTheme::font());
     const QFontMetricsF metrics(painter.font());
     const QString words = metrics.elidedText(name, Qt::ElideRight, width());
     shadowed(painter, {qreal(qRound((width() - metrics.horizontalAdvance(words)) / 2)), 100}, words, QColor(Color::ActiveText));
@@ -388,9 +388,9 @@ void VersionCard::paintContent(QPainter& painter, const QRectF& face, bool on) {
     painter.setOpacity(on ? 1 : 0.8);
     painter.drawPixmap(face.topLeft() + QPointF(9, 4), icon);
     painter.setOpacity(1);
-    painter.setFont(AtwTheme::font(24));
-    shadowed(painter, {face.left() + 68, face.top() + 27}, id, on ? QColor(Color::ActiveText) : QColor(0xC4, 0xC6, 0xCE));
-    painter.setFont(AtwTheme::font(16));
+    painter.setFont(AtwTheme::font(kHeadSize));
+    shadowed(painter, {face.left() + 68, face.top() + 26}, id, on ? QColor(Color::ActiveText) : QColor(0xC4, 0xC6, 0xCE));
+    painter.setFont(AtwTheme::font());
     const QFontMetricsF metrics(painter.font());
     shadowed(painter, {face.left() + 68, face.top() + 46}, metrics.elidedText(words, Qt::ElideRight, face.width() - 68 - 44), QColor(0xC4, 0xC6, 0xCE));
 }
@@ -418,9 +418,9 @@ void PackCard::paintContent(QPainter& painter, const QRectF& face, bool on) {
         painter.drawPixmap(frame, picture, QRectF(picture.rect()));
     }
     const qreal left = face.left() + 66, room = face.width() - 66 - 48;
-    painter.setFont(AtwTheme::font(18));
-    shadowed(painter, {left, face.top() + 26}, QFontMetricsF(painter.font()).elidedText(title, Qt::ElideRight, room), QColor(on ? Color::ActiveText : 0xD2D3D8));
-    painter.setFont(AtwTheme::font(16));
+    painter.setFont(AtwTheme::font(kTextSize, true));
+    shadowed(painter, {left, face.top() + 25}, QFontMetricsF(painter.font()).elidedText(title, Qt::ElideRight, room), QColor(on ? Color::ActiveText : 0xD2D3D8));
+    painter.setFont(AtwTheme::font());
     shadowed(painter, {left, face.top() + 46}, QFontMetricsF(painter.font()).elidedText(words, Qt::ElideRight, room), on ? mix(QColor(Color::ActiveText), tint(0x284780), 0.15) : QColor(0x96, 0x96, 0x9C));
 }
 
@@ -520,7 +520,7 @@ void DownloadBar::paintEvent(QPaintEvent* event) {
         painter.drawPixmap(QRectF(0, 0, wide, kBarHeight), cut, QRectF(0, 0, painted, cut.height()));
     if (wide < face.width())
         painter.fillRect(QRectF(qMax<qreal>(0, wide - 2), 0, 2, face.height()), tint(0x9DBEFF));
-    painter.setFont(AtwTheme::font(16));
+    painter.setFont(AtwTheme::font());
     const QFontMetricsF metrics(painter.font());
     const QString name = QStringLiteral("Minecraft ") + version;
     shadowed(painter, {12, 19}, name, QColor(Color::ActiveText));

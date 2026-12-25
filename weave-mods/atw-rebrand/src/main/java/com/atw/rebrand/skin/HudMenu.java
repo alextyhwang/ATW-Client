@@ -7,7 +7,7 @@ package com.atw.rebrand.skin;
 final class HudMenu {
     /** The numbers press gets. */
     static final int MODS = 0, SETTINGS = 1, BACK = 2, LEAVE = 3, ADVANCEMENTS = 4, STATISTICS = 5, HOST = 6;
-        private static final float WIDTH = 440, LEFT = 720 - WIDTH / 2, GAP = 12, HIGH = 52, STEP = HIGH + 4 + GAP, SMALL = 36, SMALL_EDGE = 4,
+    private static final float WIDTH = 440, LEFT = 720 - WIDTH / 2, GAP = 12, HIGH = MainMenu.HIGH, STEP = MainMenu.STEP, SMALL = 36, SMALL_EDGE = 4,
             /** Between the name and the buttons, and how far the middle of everything is above the window's. */
             BELOW = 30, LIFT = 10;
     /** The squares of the name. */
@@ -16,7 +16,7 @@ final class HudMenu {
     private HudMenu() {}
 
     /** The buttons, without the name above them. */
-    private static float height(boolean playing) { return playing ? 3 * STEP + SMALL + SMALL_EDGE : HIGH + 4; }
+    private static float height(boolean playing) { return playing ? 3 * STEP + SMALL + SMALL_EDGE : HIGH + MainMenu.EDGE; }
 
     /** Where the name begins, on a whole GUI pixel. */
     private static float start(boolean playing) { return 405 - 2 * (float) Math.floor((LIFT + (Wordmark.height(MARK) + BELOW + height(playing)) / 2) / 2); }
@@ -51,7 +51,7 @@ final class HudMenu {
     }
 
     private static void button(int number, String label, float x, float y, float width, boolean main, Page.Action press) {
-        Page.button(label, x, y, width, HIGH, Surface.Size.NORMAL, Type.ROW, main, "hud " + number, button -> press.run(number));
+        Page.button(label, x, y, width, HIGH, Surface.Size.LARGE, Type.BUTTON, main, "hud " + number, button -> press.run(number));
     }
 
     /** Small buttons side by side, as wide together as the ones above. Two have the same width; of three each has what its word needs and a share of the rest. */

@@ -20,7 +20,6 @@
 using namespace AtwTheme;
 
 namespace {
-constexpr int kType = 16, kSmallType = 10;
 constexpr int kName = 25;           // the line at the bottom
 constexpr int kSign = 26;
 constexpr int kRemove = 22, kRemoveGap = 5, kCross = 10;
@@ -99,15 +98,8 @@ QRect LookTiles::removeRect(int index) const {
     return {tile.right() + 1 - kRemove - kRemoveGap, tile.top() + kRemoveGap, kRemove, kRemove};
 }
 
-int LookTiles::labelSize(int index, int room) const {
-    int size = kType;
-    while (size > kSmallType && QFontMetrics(AtwTheme::font(size)).horizontalAdvance(tiles[index].name) > room)
-        --size;
-    return size;
-}
-
 QString LookTiles::label(int index, int room) const {
-    const QFontMetrics metrics(AtwTheme::font(labelSize(index, room)));
+    const QFontMetrics metrics(AtwTheme::font());
     QString text = tiles[index].name;
     if (metrics.horizontalAdvance(text) <= room)
         return text;
@@ -119,8 +111,8 @@ QString LookTiles::label(int index, int room) const {
 
 void LookTiles::paintEvent(QPaintEvent* event) {
     QPainter painter(this);
-    auto centered = [&](const QString& text, int size, const QRect& area, const QColor& color) {
-        painter.setFont(AtwTheme::font(size));
+    auto centered = [&](const QString& text, const QRect& area, const QColor& color) {
+        painter.setFont(AtwTheme::font());
         const QFontMetrics metrics(painter.font());
         const int x = area.left() + (area.width() - metrics.horizontalAdvance(text)) / 2, y = area.top() + (area.height() + metrics.ascent()) / 2;
         painter.setPen(QColor(0, 0, 0, 90));
@@ -160,7 +152,7 @@ void LookTiles::paintEvent(QPaintEvent* event) {
             painter.fillRect(QRect(x - kSign / 2, y - 3, kSign, 6), ink);
             painter.fillRect(QRect(x - 3, y - kSign / 2, 6, kSign), ink);
         }
-        centered(label(i, r.width() - 8), labelSize(i, r.width() - 8), QRect(r.left(), r.bottom() + 1 - kName, r.width(), kName - 4), ink);
+        centered(label(i, r.width() - 8), QRect(r.left(), r.bottom() + 1 - kName, r.width(), kName - 4), ink);
         if (removing) {
             const QRect button = removeRect(i);
             const bool aim = i == hot && onRemove;

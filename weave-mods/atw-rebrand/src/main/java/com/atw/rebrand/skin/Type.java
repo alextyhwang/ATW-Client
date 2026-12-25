@@ -14,7 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 
-/** The launcher's Minecraft face. Sizes are real pixels; one small texture is kept per label. */
+/** ATW Pixel, the font of launcher and game (scripts/fonts). Sizes are real pixels; one small texture is kept per label. */
 final class Type {
     private static final int LIMIT = 700, PAD = 1;
     private static final FontRenderContext CONTEXT = new FontRenderContext(null, true, true);
@@ -26,20 +26,19 @@ final class Type {
     private record Label(DynamicTexture texture, int width, int height) {}
 
     private static Font load() {
-        String other = System.getProperty("atw.font", "");
-        try (InputStream in = other.isEmpty() ? Type.class.getResourceAsStream("/atw-rebrand/Minecraft.ttf") : new java.io.FileInputStream(other)) {
+        try (InputStream in = Type.class.getResourceAsStream("/atw-rebrand/ATW-Pixel.ttf")) {
             return in == null ? null : Font.createFont(Font.TRUETYPE_FONT, in);
         } catch (Exception unavailable) {
             return null;
         }
     }
 
-    /** False for accents and other scripts the face lacks; callers keep the original text then. */
+    /** False for other scripts and signs the face lacks; callers keep the original text then. */
     static boolean canDraw(String text) { return FONT != null && !text.isEmpty() && FONT.canDisplayUpTo(text) < 0; }
 
     /** What belongs to the font: its letters are this many cells tall, with stems of one cell. Another font changes this number and the file. */
     static final int GRID = 8;
-    /** How many of its cells a capital is tall. The file says it, so that a page fits whatever font there is. -Datw.font=FILE tries another one. */
+    /** How many of its cells a capital is tall. The file says it, so that a page fits whatever font there is. */
     static final int CAPITALS = FONT == null ? 6 : (int) Math.round(-FONT.deriveFont(1024f).createGlyphVector(CONTEXT, "H").getVisualBounds().getY() * GRID / 1024);
     /** Cells from one line of text to the next; letters such as l may be one cell taller than a capital, so there is one free above. */
     static final int LINE = 11;
@@ -48,19 +47,28 @@ final class Type {
      * What belongs together is told apart by its color: a row (ROW), what leads through a page (BAR), and small words (NOTE).
      */
     static final float NOTE = 2 * GRID, ROW = NOTE, BAR = NOTE, HEAD = 2 * NOTE;
+    /** The words on the large buttons of the main menu, the Esc menu and the question before quitting. In between, so the one size whose cells are whole real pixels and not whole GUI pixels. */
+    static final float BUTTON = 1.5f * NOTE;
     /** Letters are never smaller than this, in real pixels. */
     static final int LEAST = Room.LEAST * GRID;
 
-    static float step(float design) { return design <= ROW ? ROW : HEAD; }
+    static float step(float design) { return design <= ROW ? ROW : design <= BUTTON ? BUTTON : HEAD; }
 
     /** The real pixels for a size of the design in this window. */
-    static float of(float design) { return Math.max(GRID, GRID * (float) Math.floor(step(design) * Paint.s / GRID + 0.001f)); }
+    static float of(float design) {
+        // Half as large again as a row, up to the next real pixel: 3, 5, 6, 8 and 9 for GUI pixels of 2 to 6.
+        if (step(design) == BUTTON) return GRID * Math.max(1, (float) Math.ceil(Paint.cell() * 1.5f - 0.01f));
+        return Math.max(GRID, GRID * (float) Math.floor(step(design) * Paint.s / GRID + 0.001f));
+    }
 
     /** The height of its capitals. */
     static float capitals(float size) { return size * CAPITALS / GRID; }
 
-    /** How far below the upper edge of something this tall its capitals begin when they are in the middle, on a whole GUI pixel. Small letters weigh more at the bottom, so an odd one goes above them. */
-    static float inside(float height, float size) { return (float) Math.floor((height - capitals(size)) / 2 / Paint.cell() + 0.01f) * Paint.cell(); }
+    /** How far below the upper edge of something this tall its capitals begin when they are in the middle, on a whole GUI pixel, or a real one for the letters of large buttons. Small letters weigh more at the bottom, so an odd one goes above them. */
+    static float inside(float height, float size) {
+        float grain = size == of(BUTTON) ? 1 : Paint.cell();
+        return (float) Math.floor((height - capitals(size)) / 2 / grain + 0.01f) * grain;
+    }
 
     /** For Minecraft's own screens, where everything follows its GUI scale and the smallest one is small. */
     static float small(float wanted) {
@@ -155,8 +163,8 @@ final class Type {
         return created;
     }
 
-    /** What a picture has above the capitals. */
-    private static int above(float size) { return PAD + (int) Math.ceil(size / GRID); }
+    /** What a picture has above the capitals: four cells, for the ring of an Å. */
+    private static int above(float size) { return PAD + 4 * (int) Math.ceil(size / GRID); }
 
     static BufferedImage raster(String text, float size) {
         BufferedImage image = new BufferedImage((int) Math.ceil(width(text, size)) + 2 * PAD, (int) Math.ceil(capitals(size) + size * 0.3f) + above(size) + PAD, BufferedImage.TYPE_INT_ARGB);
