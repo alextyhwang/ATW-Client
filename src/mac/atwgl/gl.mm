@@ -30,7 +30,9 @@ struct Builtin {
 constant bool hasColor [[function_constant(0)]]; constant bool hasUv0 [[function_constant(1)]]; constant bool hasUv1 [[function_constant(2)]]; constant bool hasUv1i [[function_constant(3)]];
 constant bool hasNormal [[function_constant(4)]]; constant bool tex0 [[function_constant(5)]]; constant bool tex1 [[function_constant(6)]]; constant bool lit [[function_constant(7)]];
 constant bool fog [[function_constant(8)]]; constant bool test [[function_constant(9)]]; constant bool material [[function_constant(10)]];
+constant bool combine [[function_constant(11)]];
 constant bool litNormal=lit&&hasNormal;
+struct Env { int4 what,rgb,rgbOf,alpha,alphaOf; float4 color; };
 struct In { float4 position [[attribute(16)]]; float4 color [[attribute(17),function_constant(hasColor)]]; float3 normal [[attribute(18),function_constant(litNormal)]];
     float4 uv0 [[attribute(19),function_constant(hasUv0)]]; float4 uv1 [[attribute(20),function_constant(hasUv1)]]; int2 uv1i [[attribute(21),function_constant(hasUv1i)]]; };
 struct Out { float4 position [[position,invariant]]; float4 color; float2 uv0 [[function_constant(tex0)]]; float2 uv1 [[function_constant(tex1)]]; float away [[function_constant(fog)]]; };
@@ -50,11 +52,20 @@ vertex Out fixedVertex(In in [[stage_in]],constant Builtin& b [[buffer(29)]]) {
     if (fog) o.away=abs((b.modelView*in.position).z);
     return o;
 }
+// The combiner of 2001. Minecraft makes the red flash of a hit with it.
+static float4 part(int from,int unit,float4 t0,float4 t1,float4 first,float4 last,float4 always) { return from==0x1702?(unit==0?t0:t1):from==0x84C0?t0:from==0x84C1?t1:from==0x8576?always:from==0x8577?first:last; }
+static float3 of(float4 c,int how) { return how==0x300?c.rgb:how==0x301?1-c.rgb:how==0x302?c.aaa:1-c.aaa; }
+template<class T> static T mixed(int how,T a,T b,T c) { return how==0x1E01?a:how==0x2100?a*b:how==0x104?a+b:how==0x8574?a+b-0.5f:how==0x8575?a*c+b*(1-c):a-b; }
 fragment float4 fixedPixel(Out in [[stage_in]],constant Builtin& b [[buffer(29)]],texture2d<float> t0 [[texture(0),function_constant(tex0)]],texture2d<float> t1 [[texture(1),function_constant(tex1)]],
-                           sampler s0 [[sampler(0),function_constant(tex0)]],sampler s1 [[sampler(1),function_constant(tex1)]]) {
-    float4 c=in.color;
-    if (tex0) c*=t0.sample(s0,in.uv0);
-    if (tex1) c*=t1.sample(s1,in.uv1);
+                           sampler s0 [[sampler(0),function_constant(tex0)]],sampler s1 [[sampler(1),function_constant(tex1)]],constant Env* env [[buffer(30),function_constant(combine)]]) {
+    float4 c=in.color,a=1,two=1;
+    if (tex0) a=t0.sample(s0,in.uv0);
+    if (tex1) two=t1.sample(s1,in.uv1);
+    if (combine) for (int u=0;u<3;++u) {
+        constant Env& e=env[u]; if (!e.what.x) continue; if (e.what.y) { c*=u==0?a:two; continue; }
+        float3 x[3]; float y[3]; for (int i=0;i<3;++i) { x[i]=of(part(e.rgb[i],u,a,two,in.color,c,e.color),e.rgbOf[i]); y[i]=of(part(e.alpha[i],u,a,two,in.color,c,e.color),e.alphaOf[i]).x; }
+        c=saturate(float4(mixed(e.what.z,x[0],x[1],x[2]),mixed(e.what.w,y[0],y[1],y[2])));
+    } else { if (tex0) c*=a; if (tex1) c*=two; }
     if (test && c.a<=b.cutoff) discard_fragment();
     if (fog) c.rgb=mix(b.fog.color.rgb,c.rgb,saturate((b.fog.end-in.away)*b.fog.scale));
     return c;
@@ -93,6 +104,12 @@ struct State {
     unsigned matrixMode=GL_MODELVIEW,unit=0,materialOf=GL_AMBIENT_AND_DIFFUSE; Texture* bound[8]={};
     State() { for (auto& u:uv) u=V4{0,0,0,1}; for (int i=0;i<8;++i) lights[i]={V4{0,0,0,1},i?V4{0,0,0,1}:V4{1,1,1,1},V4{0,0,1,0}}; }
 };
+struct EnvState { int mode=GL_MODULATE,rgb=GL_MODULATE,alpha=GL_MODULATE,from[3]={GL_TEXTURE,GL_PREVIOUS,GL_CONSTANT},of[3]={GL_SRC_COLOR,GL_SRC_COLOR,GL_SRC_ALPHA},alphaFrom[3]={GL_TEXTURE,GL_PREVIOUS,GL_CONSTANT},alphaOf[3]={GL_SRC_ALPHA,GL_SRC_ALPHA,GL_SRC_ALPHA}; V4 color{0,0,0,0};
+    /** Texture times what comes in, however it is written. */
+    bool plain(int unit) const { if (mode==GL_MODULATE) return true; if (mode!=GL_COMBINE||rgb!=GL_MODULATE||alpha!=GL_MODULATE) return false; auto t=[&](int f) { return f==GL_TEXTURE||f==GL_TEXTURE0+unit; }; auto c=[&](int f) { return f==GL_PREVIOUS||(unit==0&&f==GL_PRIMARY_COLOR); };
+        return ((t(from[0])&&c(from[1]))||(c(from[0])&&t(from[1])))&&of[0]==GL_SRC_COLOR&&of[1]==GL_SRC_COLOR&&((t(alphaFrom[0])&&c(alphaFrom[1]))||(c(alphaFrom[0])&&t(alphaFrom[1])))&&alphaOf[0]==GL_SRC_ALPHA&&alphaOf[1]==GL_SRC_ALPHA; } };
+struct Env { int what[4],rgb[4],rgbOf[4],alpha[4],alphaOf[4]; V4 color; };
+EnvState envs[8];
 struct Clients { Array a[Attributes]; unsigned unit=0,vbo=0; };
 
 State s; std::vector<std::pair<unsigned,State>> kept; Clients c; std::vector<std::pair<unsigned,Clients>> keptClients;
@@ -196,7 +213,7 @@ id<MTLRenderPipelineState> build(const Recipe& r,const std::string& text) { @aut
     const Look& k=r.look; const Layout& l=r.layout; NSError* e=nil; auto d=[MTLRenderPipelineDescriptor new];
     if (k.program==~0u) { d.vertexFunction=[fixedLibrary newFunctionWithName:@"clearVertex"]; if (k.mask) d.fragmentFunction=[fixedLibrary newFunctionWithName:@"clearPixel"]; }
     else if (!k.program) {
-        auto v=[MTLFunctionConstantValues new]; for (int i=0;i<11;++i) { bool b=k.fixed>>i&1; [v setConstantValue:&b type:MTLDataTypeBool atIndex:i]; }
+        auto v=[MTLFunctionConstantValues new]; for (int i=0;i<12;++i) { bool b=k.fixed>>i&1; [v setConstantValue:&b type:MTLDataTypeBool atIndex:i]; }
         d.vertexFunction=[fixedLibrary newFunctionWithName:@"fixedVertex" constantValues:v error:&e]; d.fragmentFunction=[fixedLibrary newFunctionWithName:@"fixedPixel" constantValues:v error:&e];
     } else { auto lib=library(headOf(k,l)+text); if (!lib) return nil; d.vertexFunction=[lib newFunctionWithName:@"vertexMain"]; d.fragmentFunction=[lib newFunctionWithName:@"fragmentMain"]; }
     if (!d.vertexFunction) { doubt(std::string("no such function: ")+(e.localizedDescription.UTF8String?:"")); return nil; }
@@ -288,6 +305,12 @@ void finish(Draw& d,Layout& l,uint32_t whole) {
         if (s.alpha && s.alphaFunc!=GL_GREATER && s.alphaFunc!=GL_ALWAYS) doubt("alpha test "+std::to_string(s.alphaFunc));
         if (s.fog && s.fogMode!=GL_LINEAR) doubt("fog of mode "+std::to_string(s.fogMode));
         if (s.lighting && s.material && s.materialOf!=GL_AMBIENT_AND_DIFFUSE) doubt("color material "+std::to_string(s.materialOf));
+        if (s.tex[2] || (t0&&!envs[0].plain(0)) || (t1&&!envs[1].plain(1))) {
+            k.fixed|=2048; auto p=frame.room(sizeof(Env)*3,256); auto* o=(Env*)p.cpu; memset(o,0,sizeof(Env)*3); d.uniforms=p.b; d.uniformsAt=p.at;
+            for (int u=0;u<3;++u) { auto& e=envs[u]; o[u].what[0]=u==0?t0:u==1?t1:s.tex[2]; o[u].what[1]=e.plain(u); o[u].what[2]=e.rgb; o[u].what[3]=e.alpha; o[u].color=e.color; for (int i=0;i<3;++i) { o[u].rgb[i]=e.from[i]; o[u].rgbOf[i]=e.of[i]; o[u].alpha[i]=e.alphaFrom[i]; o[u].alphaOf[i]=e.alphaOf[i]; }
+                if (o[u].what[0] && (e.mode!=GL_COMBINE&&e.mode!=GL_MODULATE)) doubt("texture environment "+std::to_string(e.mode));
+                if (u==2 && o[u].what[0]) { bool own=e.plain(2); for (int i=0;i<2;++i) own|=e.from[i]==GL_TEXTURE||e.from[i]==GL_TEXTURE2; if (own) doubt("a third texture"); } }
+        }
         if (t0) put(0,s.bound[0]); if (t1) { if (!t0) { d.tex[0]=white.t; d.sampler[0]=sampler(white); } put(1,s.bound[1]); }
     }
     Depth z; memset(&z,0,sizeof z); z.test=s.depth&&to.depth; if (z.test) { z.func=s.depthFunc; z.write=s.depthWrite; } if (s.stencil&&to.depth) { z.on=1; z.stencil=s.stencilFunc; z.fail=s.fail; z.zfail=s.zfail; z.pass=s.zpass; z.read=s.read; z.written=s.written; }
@@ -526,6 +549,13 @@ API void glGetTexImage(GLenum,GLint level,GLenum f,GLenum,GLvoid* p) { ready(); 
 API void glReadBuffer(GLenum) {}
 API void glDrawBuffer(GLenum) {}
 API void glDrawBuffers(GLsizei n,const GLenum*) { target().outputs=std::min(n,2); }
+
+API void glTexEnvi(GLenum t,GLenum p,GLint v) { if (t!=GL_TEXTURE_ENV) { if (v) doubt("texture environment of "+std::to_string(t)); return; } auto& e=envs[s.unit]; if (list) { doubt("texture environment in a list"); return; }
+    if (p==GL_TEXTURE_ENV_MODE) e.mode=v; else if (p==GL_COMBINE_RGB) e.rgb=v; else if (p==GL_COMBINE_ALPHA) e.alpha=v; else if (p>=GL_SOURCE0_RGB&&p<GL_SOURCE0_RGB+3) e.from[p-GL_SOURCE0_RGB]=v; else if (p>=GL_SOURCE0_ALPHA&&p<GL_SOURCE0_ALPHA+3) e.alphaFrom[p-GL_SOURCE0_ALPHA]=v;
+    else if (p>=GL_OPERAND0_RGB&&p<GL_OPERAND0_RGB+3) e.of[p-GL_OPERAND0_RGB]=v; else if (p>=GL_OPERAND0_ALPHA&&p<GL_OPERAND0_ALPHA+3) e.alphaOf[p-GL_OPERAND0_ALPHA]=v; else if ((p==GL_RGB_SCALE||p==GL_ALPHA_SCALE)&&v==1) {} else doubt("texture environment "+std::to_string(p)); }
+API void glTexEnvf(GLenum t,GLenum p,GLfloat v) { glTexEnvi(t,p,int(v)); }
+API void glTexEnvfv(GLenum t,GLenum p,const GLfloat* v) { if (p==GL_TEXTURE_ENV_COLOR) envs[s.unit].color=V4{v[0],v[1],v[2],v[3]}; else glTexEnvi(t,p,int(v[0])); }
+API void glGetTexEnviv(GLenum,GLenum p,GLint* o) { *o=p==GL_TEXTURE_ENV_MODE?envs[s.unit].mode:0; }
 
 // ---- Framebuffers ----
 API void glGenFramebuffers(GLsizei n,GLuint* o) { for (int i=0;i<n;++i) { o[i]=names++; fbos[o[i]]; } }
