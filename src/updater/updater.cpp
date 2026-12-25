@@ -555,7 +555,7 @@ UpdateNews Updater::justMade() {
         news.big = nightly || ready.big;
         // A launcher that knew nothing of our count has not shown it: then all of it happens here.
         news.retells = nightly && ready.inner.isEmpty();
-        news.name(nightly ? news.retells ? UpdateNews::before(ready.from) : ready.innerOld : QString(), nightly ? BuildConfig::VERSION_TAG : QString());
+        news.name(nightly ? news.retells ? UpdateNews::before(ready.from) : ready.innerOld : QString(), nightly ? news.retells ? BuildConfig::VERSION_TAG : ready.inner : QString());
     }
     return news;
 }

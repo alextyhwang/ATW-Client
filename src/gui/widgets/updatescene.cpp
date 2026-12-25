@@ -137,6 +137,7 @@ UpdateScene::UpdateScene(const UpdateNews& news, const QImage& picture, QWidget*
     });
     connect(later, &QAbstractButton::clicked, this, &UpdateScene::notNow);
     connect(start, &QAbstractButton::clicked, this, &UpdateScene::play);
+    setProperty("numbers", news.newName.isEmpty() ? QString() : news.oldName + QStringLiteral(" > ") + news.newName);      // for tests
     setGeometry(window->rect());
 }
 

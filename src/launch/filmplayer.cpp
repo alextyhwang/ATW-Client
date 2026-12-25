@@ -266,6 +266,7 @@ bool FilmPlayer::film() {
     bool seen = false;
     int counted = 0, slow = 0;
     double spent = 0;
+    const double whole = period;
     while (!stop) {
         // Whole steps of the monitor, not the measured time: that wavers by a few milliseconds while Java starts, and the camera would too.
         const double t = now();
@@ -282,9 +283,11 @@ bool FilmPlayer::film() {
             spent += real;
             slow += steps > 1;
             if (++counted == 40) {
-                // The monitor is slower than it says, such as while saving power: its real pace from now on.
+                // The monitor is slower than it says, such as while saving power, or the game has the card for itself just now: the real pace, and then the full one again.
                 if (slow > 16)
                     period = spent / counted;
+                else if (period > whole * 1.2 && !slow)
+                    period = std::max(whole, period / 1.5);
                 counted = slow = 0;
                 spent = 0;
             }
