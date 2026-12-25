@@ -162,8 +162,8 @@ class RoomTest {
                     page.getValue().run();
                 }
                 for (Paint.Mark mark : Paint.marks) {
-                    // The words of large buttons are the one thing on real pixels: they only have to be in the middle, which largeButtonsHaveLargeWords looks at.
-                    if (mark.what().equals("text") && mark.height() == Type.capitals(Type.of(Type.BUTTON))) continue;
+                    // The words of large buttons and the name above them are on real pixels: they only have to be in the middle, which largeButtonsHaveLargeWords looks at.
+                    if (mark.what().equals("logo") || mark.what().equals("text") && mark.height() == Type.capitals(Type.of(Type.BUTTON))) continue;
                     Paint.edges.add(new float[] {mark.x(), mark.y(), mark.what().equals("text") ? mark.x() : mark.x() + mark.width(), mark.y() + mark.height()});
                 }
                 assertFalse(Paint.edges.isEmpty(), page.getKey());

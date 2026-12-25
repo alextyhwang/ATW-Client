@@ -55,7 +55,7 @@ pack's font at the GUI scale (`GameText`); their edge and glow follow the GUI sc
 **The launcher's loading window is the game's loading screen**: `LaunchShow::cell` and the numbers above it are those of `Room`, and `RoomTest` compares them. Change both.
 
 **Large buttons have larger words** (`Type.BUTTON`): the main menu, the Esc menu and the question before quitting. A row's letters look thin on a face that wide. Theirs are a third larger, to the
-nearest whole real pixel for a cell, and then about 7 % smaller: `Type.across` and `up` take a pixel from the rows and columns between the strokes, which stay sharp and equally thick. Their shadow is one cell and darker than others. They, the name on the main menu (`Wordmark.menu`) and the mods' icons are the only things not on whole GUI pixels; they are put in the middle by real ones. The face is `MainMenu.HIGH` and
+nearest whole real pixel for a cell, and then about 7 % smaller: `Type.across` and `up` take a pixel from the rows and columns between the strokes, which stay sharp and equally thick. Their shadow is one cell and darker than others. They, the name on the main menu and above the Esc menu (`Wordmark.above`) and the mods' icons are the only things not on whole GUI pixels; they are put in the middle by real ones. The face is `MainMenu.HIGH` and
 its edge `MainMenu.EDGE`. They are normal, not bold: only [names](UI_DESIGN.md#design-rules) are.
 
 ### Rows
