@@ -127,7 +127,7 @@ Lunar's own code decides which label shows, where, with which score and color, a
 A name costs Lunar about 60 calls to OpenGL. With `ATW_CROWD_NAMES` (on wherever OpenGL 2.0 reads a texture in the vertex shader; `ATW_CROWD=0` takes away its hooks too) all names of a frame are two draws per picture of letters.
 
 - Lunar's code still says what stands there. A name is "written down": Lunar draws it as always, but the last step of each method (`CrowdHook`) hands us the plate and the texts instead of drawing. That happens
-  within 50 ms after something it is made of changed (team, own name, score below, distance step, invisible, somebody on top), else twice a second. A name that changed without such a sign is asked every 50 ms for five seconds
+  within 50 ms after something it is made of changed (team, own name, score below, distance step, invisible, somebody on top), else after half a second, and up to two seconds later while nothing is new. A name that changed without such a sign is asked every 50 ms for five seconds
   (moving colors). `Names.calm` off: all every 50 ms. A few names in each frame, so that the frame of a tick is not longer than the others. In between only the place and the light are new.
 - `Letters` lays the text out as Lunar's font does, `LabelBank` keeps all letters in one buffer and sends only the label that changed, `LabelShader` turns them to the eye. The first pass goes through walls with
   the plate, the second only where the name is in view. Lunar lifts letters
