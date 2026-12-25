@@ -4,7 +4,6 @@ import com.atw.modern.game.Mc;
 import com.atw.modern.link.Bridge;
 import com.atw.modern.menu.AtwScreen;
 import net.minecraft.SharedConstants;
-import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 
 /** The design's main menu, with the places and motion of the 1.8.9 client's. */
@@ -21,6 +20,9 @@ public final class MainMenu extends AtwScreen {
         return SharedConstants.getCurrentVersion().getName();
         //#endif
     }
+
+    /** On the screen, and done coming in. */
+    public boolean settled() { return drawn() && !Reveal.running(); }
 
     @Override protected boolean escapes() { return false; }
 
@@ -52,7 +54,7 @@ public final class MainMenu extends AtwScreen {
                 else Wordmark.draw("ATW CLIENT", Paint.x(720), Paint.y(238), 474 * Paint.s);
                 Reveal.arriving(Reveal.in(0, 200), 0, () -> footer(Version.NAME, corner(32), bottom(757), Type.of(20), Surface.TEXT));
                 Reveal.arriving(Reveal.in(680, 220), 0, MainMenu::hint);
-                stack("Multiplayer", 342, -1, () -> Mc.open(new JoinMultiplayerScreen(this)));
+                stack("Multiplayer", 342, -1, () -> com.atw.modern.menu.Menus.openServers(this));
                 stack("Singleplayer", 415, 0, () -> Mc.open(new SelectWorldScreen(this)));
                 stack("Settings", 488, 1, () -> ModsWindow.open(this, ModsWindow.SETTINGS));
                 icon(Icon.STAR, "Skin and capes", 1310, () -> ModsWindow.open(this, ModsWindow.SKIN));
