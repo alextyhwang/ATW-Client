@@ -24,12 +24,16 @@ public final class GpuTime {
     private static final Map<String, long[]> sums = new LinkedHashMap<>();
     private static final List<Long> frames = new ArrayList<>();
     private static int slot, counted, lost;
-    private static boolean on, writing;
+    private static boolean on, writing, counting;
     private static String stage = "before";
 
     private GpuTime() {}
 
     static void begin() {
+        if (RenderSystem.getDevice().getDeviceInfo().backendName().equals("Metal")) {
+            metal(true, "");
+            return;
+        }
         for (int i = 0; i < FRAMES; i++) {
             if (pools[i] == null) pools[i] = RenderSystem.getDevice().createTimestampQueryPool(MARKS);
             used[i] = 0;
@@ -97,8 +101,43 @@ public final class GpuTime {
         counted++;
     }
 
+    /** Pure Metal counts for itself when it starts with -Dpuremetal.passTiming=true. Each pass is then apart, so the sum is more than a frame takes without it. */
+    private static void metal(boolean start, String of) {
+        try {
+            String at = "io.github.imcinq.puremetal.";
+            if (start) {
+                // Its own report once a second would empty the counters.
+                var last = Class.forName(at + "bench.PassTiming").getDeclaredField("liveLastNs");
+                last.setAccessible(true);
+                last.setLong(null, Long.MAX_VALUE);
+                Class.forName(at + "backend.EncodeProfile").getMethod("resetPassTiming").invoke(null);
+                counting = true;
+                return;
+            }
+            counting = false;
+            var held = Class.forName(at + "backend.MetalDevice").getDeclaredField("current");
+            held.setAccessible(true);
+            Object device = held.get(null);
+            var handle = device.getClass().getDeclaredMethod("handle");
+            handle.setAccessible(true);
+            var take = Class.forName(at + "backend.MetalNative").getDeclaredMethod("takePassTiming", long.class, long.class, int.class);
+            take.setAccessible(true);
+            java.nio.ByteBuffer text = org.lwjgl.system.MemoryUtil.memAlloc(1 << 17);
+            int length = (int) take.invoke(null, handle.invoke(device), org.lwjgl.system.MemoryUtil.memAddress(text), text.capacity());
+            String lines = org.lwjgl.system.MemoryUtil.memUTF8(text.limit(Math.max(0, length)));
+            org.lwjgl.system.MemoryUtil.memFree(text);
+            int over = Math.max(1, Bench.frames());
+            lines.lines().map(line -> line.split("\t")).filter(line -> line.length == 5).sorted((a, b) -> Long.compare(Long.parseLong(b[4]), Long.parseLong(a[4]))).limit(24)
+                    .forEach(line -> System.out.println(String.format(Locale.ROOT, "[ATWTEST] GPU %s pass %.3f x%.1f vertex=%.3f fragment=%.3f %s", of, Long.parseLong(line[4]) / 1e6 / over,
+                            Double.parseDouble(line[1]) / over, Long.parseLong(line[2]) / 1e6 / over, Long.parseLong(line[3]) / 1e6 / over, line[0])));
+        } catch (ReflectiveOperationException | RuntimeException changed) {
+            System.out.println("[ATWTEST] GPU no times from Pure Metal: " + changed);
+        }
+    }
+
     /** Milliseconds per frame, by stage and by pass; small ones only within their stage. */
     static void report(String of) {
+        if (counting) metal(false, of);
         if (!on) return;
         on = false;
         if (counted == 0) {

@@ -20,6 +20,10 @@ public final class Bench {
 
     private Bench() {}
 
+    static int frames() {
+        return count - 1;
+    }
+
     static boolean running() {
         return name != null;
     }

@@ -6,6 +6,7 @@ import com.atw.modern.mixin.IrisPipelineAccess;
 import com.atw.modern.mixin.IrisShadowAccess;
 import com.atw.modern.mixin.IrisUniformsAccess;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
@@ -48,6 +49,11 @@ public final class KeptShadow {
     /** How long one map may take to grow, in seconds. What changes in the ground shows after one to two of these. */
     private static final double PERIOD = 0.05;
     private static final int MOST = 12;
+    /**
+     * The ground on all sides is about three times what Iris draws, the part that throws shadows into view. With few slices that costs more
+     * than it saves: on an M3 Pro three were slower and five the same. So it begins from about 130 FPS and ends below 100.
+     */
+    private static final double BEGIN = 6.5, END = 5;
     /** A jump of the camera in blocks, or of the sun, after which the whole map is drawn at once. */
     private static final double JUMP = 16, TURN = 0.03;
     private static final String[] MATRICES = {"shadowModelView", "iris_ShadowModelViewMatrix"};
@@ -67,6 +73,7 @@ public final class KeptShadow {
     private final Map<GpuTexture, GpuTextureView> instead = new IdentityHashMap<>();
     private UniformBufferManager uniforms;
     private ByteBuffer changed;
+    private GpuBuffer forSlice;
 
     private KeptShadow(IrisRenderingPipeline pipeline, ShadowRenderTargets targets) {
         this.pipeline = pipeline;
@@ -148,7 +155,8 @@ public final class KeptShadow {
 
     private void start() {
         drawing = slicing = false;
-        active = possible();
+        double room = PERIOD / frameTime;
+        active = room >= (active ? END : BEGIN) && possible();
         if (!active) {
             valid = false;
             return;
@@ -275,8 +283,11 @@ public final class KeptShadow {
     private void tell(Matrix4f matrix) {
         FrameUniforms frame = ((IrisPipelineAccess) pipeline).atw$frameUniforms();
         ByteBuffer own = ((IrisUniformsAccess) frame).atw$data();
+        // Metal does writes of a frame ahead of its passes, but keeps for each draw which buffer it reads: there the slice gets one of its own.
+        boolean metal = RenderSystem.getDevice().getDeviceInfo().backendName().equals("Metal");
         if (matrix == null) {
-            encoder().writeToBuffer(frame.snapshot(), own.duplicate().order(ByteOrder.nativeOrder()));
+            if (metal) ((IrisPipelineAccess) pipeline).atw$samplers().beginFrame(frame.snapshot());
+            else encoder().writeToBuffer(frame.snapshot(), own.duplicate().order(ByteOrder.nativeOrder()));
             return;
         }
         if (changed == null || changed.capacity() != own.remaining()) {
@@ -290,7 +301,16 @@ public final class KeptShadow {
             put(frame, name, matrix);
             put(frame, name + "Inverse", inverse);
         }
-        encoder().writeToBuffer(frame.snapshot(), changed);
+        if (!metal) {
+            encoder().writeToBuffer(frame.snapshot(), changed);
+            return;
+        }
+        if (forSlice == null || forSlice.size() < changed.remaining()) {
+            if (forSlice != null) forSlice.close();
+            forSlice = RenderSystem.getDevice().createBuffer(() -> "ATW kept shadow uniforms", 136, (long) changed.remaining());
+        }
+        encoder().writeToBuffer(forSlice.slice(), changed);
+        ((IrisPipelineAccess) pipeline).atw$samplers().beginFrame(forSlice.slice());
     }
 
     private void put(FrameUniforms frame, String name, Matrix4f value) {
@@ -340,7 +360,7 @@ public final class KeptShadow {
 
     /** What is kept, for the test driver. */
     public static String state() {
-        return failed ? "failed" : now == null ? "none" : now.active ? "kept in " + now.slices + " slices" : "not with this pack";
+        return failed ? "failed" : now == null ? "none" : now.active ? "kept in " + now.slices + " slices" : "not with this pack or at this frame rate";
     }
 
     public static void gone(ShadowRenderTargets targets) {
@@ -356,6 +376,7 @@ public final class KeptShadow {
     private static void drop() {
         now.closeMaps();
         MemoryUtil.memFree(now.changed);
+        if (now.forSlice != null) now.forSlice.close();
         now = null;
     }
 

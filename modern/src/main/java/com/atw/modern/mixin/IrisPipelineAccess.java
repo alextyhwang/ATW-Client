@@ -3,6 +3,7 @@ package com.atw.modern.mixin;
 
 import com.google.common.collect.ImmutableList;
 import net.irisshaders.iris.pipeline.IrisRenderingPipeline;
+import net.irisshaders.iris.samplers.PackSamplers;
 import net.irisshaders.iris.shadows.ShadowRenderTargets;
 import net.irisshaders.iris.shadows.ShadowRenderer;
 import net.irisshaders.iris.targets.ClearPass;
@@ -18,5 +19,6 @@ public interface IrisPipelineAccess {
     @Accessor("shadowRenderer") ShadowRenderer atw$shadows();
     @Accessor("shadowRenderTargets") ShadowRenderTargets atw$shadowTargets();
     @Accessor("shadowClearPasses") ImmutableList<ClearPass> atw$shadowClears();
+    @Accessor("packSamplers") PackSamplers atw$samplers();
     @Accessor("frameUniforms") FrameUniforms atw$frameUniforms();
 }
