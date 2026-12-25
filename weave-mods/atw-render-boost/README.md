@@ -18,7 +18,7 @@ new Lunar or OptiFine must cost speed at worst, never a picture.
 | `GroundHook`, regions | One draw for each of OptiFine's Render Regions and layer, see [below](#the-ground) | Render Regions off, a field or a place in the code it needs is missing | `-Datw.ground.regions=false` |
 | `GroundHook`, sides | Leaves out the sides of blocks that look away from the camera | the same, and water. Off on a Mac, where it was slower | `-Datw.ground.sides=false`, on a Mac `=true` |
 | `GroundSearchHook` | Finds the ground in view without searching again whenever the camera turns, see [below](#the-ground-in-view) | a field or a place in the code it needs is missing; the camera above or below the world, a spectator, F3's switch for seeing through everything, the shadow of a shader pack | `-Datw.ground.search=false` |
-| `RegionGapsHook` | Pieces of ground go into gaps in OptiFine's Render Regions and are never moved, see [below](#pieces-that-never-move) | OptiFine's class looks different; on a Mac | `-Datw.ground.gaps=false` |
+| `RegionGapsHook` | Pieces of ground go into gaps in OptiFine's Render Regions and are never moved, see [below](#pieces-that-never-move) | OptiFine's class looks different; on a Mac. **Off** until no piece is wrong after the first loading of a world | `-Datw.ground.gaps=true` switches it on |
 | `RegionChoiceHook` | No Render Regions while a shader pack is on, where pieces would still be moved | OptiFine's option or the making of the pieces looks different; on a Mac | `-Datw.pack.regions=false`: never with a pack |
 | `SkyHook`, sky | Draws the sky after the solid ground, see [below](#the-sky-after-the-ground) | a shader pack, clouds, the Nether and the End, red and blue glasses, another order of drawing. Off on a Mac, where nobody measured it | `-Datw.sky.later=false`, on a Mac `=true` |
 | `SkyHook`, outlines | The picture into which glowing entities are drawn is not laid over the screen while it is empty (`OutlinePicture`) | Lunar does not note any more whether it is empty | `-Datw.outline.empty=false` |
@@ -100,7 +100,7 @@ So here nothing moves (`RegionGaps`). A piece that has grown goes into the small
 makes one draw a region possible with a shader pack, for the shadow map and for the picture (`Ground`).
 
 - On a Mac OptiFine still moves pieces: `RegionCopyHook` reads each back and writes it again, in order.
-- `-Datw.ground.gaps=false` gives placing back to OptiFine. Then, and with `-Datw.pack.regions=false`, each piece has a buffer of its own while a pack is on (`RegionChoice`): right as well, but a draw for each piece.
+- Without `-Datw.ground.gaps=true` OptiFine places. Then, and with `-Datw.pack.regions=false`, each piece has a buffer of its own while a pack is on (`RegionChoice`): right as well, but a draw for each piece.
 - The threads that build pieces ask OptiFine about regions too. So the answer changes only where OptiFine makes all pieces anew (`ViewFrustum`), when none of them builds.
 - The test mod's `bytes` steps compare every piece on the graphics card with what was sent.
 

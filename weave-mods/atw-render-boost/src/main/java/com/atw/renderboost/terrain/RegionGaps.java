@@ -19,7 +19,7 @@ import org.lwjgl.opengl.GL15;
  */
 public final class RegionGaps {
     /** Not final, so that a test can compare within one game. */
-    public static boolean on = !"false".equals(System.getProperty("atw.ground.gaps"));
+    public static boolean on = "true".equals(System.getProperty("atw.ground.gaps"));     // off until no piece is wrong after the first loading of a world
     private static volatile boolean placed;
     /** Nanoseconds a gap rests: longer than the graphics card is ever behind. */
     static final long REST = 200_000_000L;
