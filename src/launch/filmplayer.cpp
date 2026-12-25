@@ -26,17 +26,28 @@ bool Reel::load(const QString& path) {
     if (size_t(all.size()) < sizeof head)
         return false;
     memcpy(&head, all.constData(), sizeof head);
-    if (memcmp(head.name, "ATWFILM1", 8) || head.table > quint32(all.size()) - sizeof head || !head.width || !head.height || !head.rate || !head.places || head.places > 16)
+    if ((memcmp(head.name, "ATWFILM1", 8) && memcmp(head.name, "ATWFILM2", 8)) || head.table > quint32(all.size()) - sizeof head || !head.width || !head.height || !head.rate || !head.places || head.places > 16)
         return false;
     table = qUncompress(reinterpret_cast<const uchar*>(all.constData()) + sizeof head, int(head.table));
     data = all.constData() + sizeof head + head.table;
     const quint64 size = quint64(all.constData() + all.size() - data);
     if (!head.count || quint64(table.size()) != head.count * sizeof(ReelEntry))
         return false;
-    for (quint32 i = 0; i < head.count; ++i)
-        if (quint64(entry(i)->at) + entry(i)->size > size || entry(i)->number >= head.count || (entry(i)->about.place & 127) >= head.places)
+    numbers.clear();
+    layers.clear();
+    // The two highest bits of a number say the layer.
+    auto* const entries = reinterpret_cast<ReelEntry*>(table.data());
+    for (quint32 i = 0; i < head.count; ++i) {
+        layers.push_back(quint8(entries[i].number >> 30));
+        entries[i].number &= 0x3fffffff;
+        if (quint64(entry(i)->at) + entry(i)->size > size || (entry(i)->about.place & 127) >= head.places)
             return false;
-    return head.check < head.count;
+        numbers.emplace_back(entry(i)->number, layers.back());
+    }
+    std::sort(numbers.begin(), numbers.end());
+    const auto same = [](const auto& a, const auto& b) { return a.first == b.first; };
+    const auto check = std::lower_bound(numbers.begin(), numbers.end(), std::make_pair(head.check, quint8(0)));
+    return std::adjacent_find(numbers.begin(), numbers.end(), same) == numbers.end() && check != numbers.end() && check->first == head.check && !check->second;
 }
 
 quint32 Reel::before(quint32 number) const {
@@ -79,24 +90,45 @@ QString FilmPlayer::report() {
 // One more picture. False at the end, or when it does not work.
 bool FilmPlayer::read(Tape& from, Picture& p) {
     while (!from.stop) {
+        while (from.turn < reel->numbers.size() && reel->numbers[from.turn].second > from.wanted(reel->numbers[from.turn].first))
+            ++from.turn;
+        if (from.turn >= reel->numbers.size())
+            return false;
+        from.show = reel->numbers[from.turn].first;
         const auto ready = from.early.find(from.show);
         if (ready != from.early.end()) {
-            p.at = from.show++ / double(reel->head.rate);
+            p.at = from.show / double(reel->head.rate);
             p.image = ready->second;
             from.early.erase(ready);
+            ++from.turn;
             return true;
         }
-        if (from.at >= reel->head.count || !decode(from, *reel->entry(from.at++)))
+        if (from.at >= reel->head.count)
+            return false;
+        const int layer = reel->layers[from.at];
+        const ReelEntry& next = *reel->entry(from.at++);
+        // Another detail begins behind a picture of the lowest layer: all that is shown before that is on its way already.
+        if (const int detail = from.detail; !layer && detail != (from.layers.empty() ? 0 : from.layers.back().second))
+            from.layers.emplace_back(next.number + 1, detail);
+        if (layer <= from.wanted(next.number) && !decode(from, next))
             return false;
     }
     return false;
 }
 
-FilmPlayer::TapeRef FilmPlayer::play(double from) {
+void FilmPlayer::turnTo(Tape& tape, quint32 number) const {
+    tape.turn = size_t(std::lower_bound(reel->numbers.begin(), reel->numbers.end(), std::make_pair(number, quint8(0))) - reel->numbers.begin());
+    tape.show = tape.turn < reel->numbers.size() ? reel->numbers[tape.turn].first : 0;
+    tape.at = reel->before(tape.show);
+}
+
+FilmPlayer::TapeRef FilmPlayer::play(double from, int detail) {
     TapeRef to = blank();
     to->ahead = kReady;
-    to->show = quint32(std::lround(from * reel->head.rate));
-    to->at = reel->before(to->show);
+    turnTo(*to, quint32(std::lround(from * reel->head.rate)));
+    to->detail = detail;
+    if (detail)
+        to->layers.emplace_back(0, detail);
     readers.emplace_back([this, to] {
         beginThread(false);
         bool good = open(*to);
@@ -189,30 +221,31 @@ bool FilmPlayer::quick(const QString& path) {
     const TapeRef trial = blank();
     Picture p;
     // From the check picture's group on, up to it. The first ones wake the card up and do not count.
-    trial->at = file->before(file->head.check);
-    trial->show = file->entry(trial->at)->number;
+    turnTo(*trial, file->entry(file->before(file->head.check))->number);
     if (!open(*trial))
         return false;
-    const quint32 begin = trial->show + 6;
     double from = 0;
-    bool good = true;
+    bool good = true, there = false;
+    int seen = 0, counted = 0;
     do {
-        if (trial->show == begin) {
+        if (seen++ == 6) {
             finish();
             from = now();
         }
+        counted += from > 0;
         good = !stop && read(*trial, p);
-        if (good && trial->show <= file->head.check) {
+        there = good && std::lround(p.at * file->head.rate) >= qint64(file->head.check);
+        if (good && !there) {
             std::lock_guard<std::mutex> hold(trial->lock);
             trial->spare.push_back(p.image);
         }
-    } while (good && trial->show <= file->head.check);
+    } while (good && !there);
     if (good) {
         finish();
-        speed = from > 0 ? (file->head.check - begin + 1) / std::max(1e-4, now() - from) / file->head.rate : 0;
+        speed = from > 0 ? counted / std::max(1e-4, now() - from) / 60 : 0;
         // Decoding is exact, so a picture is either the one pack.py saw or wrong.
-        const QByteArray seen = print(p);
-        good = !seen.isEmpty() && (seen == QByteArray::fromRawData(file->head.print, 16) || say("this graphics card decodes it wrong"));
+        const QByteArray looks = print(p);
+        good = !looks.isEmpty() && (looks == QByteArray::fromRawData(file->head.print, 16) || say("this graphics card decodes it wrong"));
     }
     shut(*trial);
     return good;
@@ -246,8 +279,8 @@ bool FilmPlayer::film() {
         return stop ? false : speed > 0 ? say("decoding is too slow") : false;
     // Again from its first picture. Where it may go on after this room waits beside it.
     FilmPace pace(plan);
-    tape = play(plan.start);
-    next = play(nextAt = pace.other());
+    tape = play(plan.start, std::min(1, pace.detail()));
+    next = play(nextAt = pace.other(), 0);
     // Seen only with its reserve full: starting two decoders beside Java takes a while, and the first pictures would wait for it.
     ahead(tape);
     if (!waitFor(tape, kAhead) || !waitFor(next, kReady))
@@ -266,6 +299,7 @@ bool FilmPlayer::film() {
     bool seen = false;
     int counted = 0, slow = 0;
     double spent = 0;
+    const double whole = period;
     while (!stop) {
         // Whole steps of the monitor, not the measured time: that wavers by a few milliseconds while Java starts, and the camera would too.
         const double t = now();
@@ -282,9 +316,11 @@ bool FilmPlayer::film() {
             spent += real;
             slow += steps > 1;
             if (++counted == 40) {
-                // The monitor is slower than it says, such as while saving power: its real pace from now on.
+                // The monitor is slower than it says, such as while saving power, or the game has the card for itself just now: the real pace, and then the full one again.
                 if (slow > 16)
                     period = spent / counted;
+                else if (period > whole * 1.2 && !slow)
+                    period = std::max(whole, period / 1.5);
                 counted = slow = 0;
                 spent = 0;
             }
@@ -292,10 +328,10 @@ bool FilmPlayer::film() {
         const double dt = seen ? std::min(.1, steps * period) : 0;
         seen = visible;
         if (expected >= 0)
-            pace.expect(expected.exchange(-1), sure);
+            pace.expect(expected.exchange(-1));
         pace.finale(toSpawn);
         if (hurried)
-            pace.hurry(std::min(10., speed * .75));      // what the card does beside a game that has just started
+            pace.hurry();
         const double before = pace.at();
         pace.step(dt);
         // Too far from the spawn: the game itself comes next, from any picture. Never so to the menu: two views do not fade into each other.
@@ -318,8 +354,13 @@ bool FilmPlayer::film() {
         }
         if (!pace.inEnding() && (!next || nextAt != pace.other())) {
             end(next);
-            next = play(nextAt = pace.other());
+            next = play(nextAt = pace.other(), 0);
         }
+        // As many pictures as 60 new ones a second need, and no more than half of what the card can do beside a starting game.
+        int detail = pace.detail();
+        while (detail && pace.speed() * (1 << detail) > speed * .5)
+            --detail;
+        tape->detail = detail;
         {
             std::lock_guard<std::mutex> hold(lock);
             for (int i = 0; i < Film::kLayers; ++i)

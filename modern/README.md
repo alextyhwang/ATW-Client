@@ -10,7 +10,8 @@ python modern/build.py --cache CACHE --out MODS --java JAVA25/bin/java.exe 26.4.
 ## One set of sources
 
 `src/main/java` serves every version. Lines between `//#if MC >= 12100` and `//#endif` are kept per version; 1.21 is 12100 and 26.4.1 is 260401. `//#only RULE` in
-the first line keeps a whole file to some versions. Keep these marks inside `game/` and `mixin/` where possible, so that features never ask for the version.
+the first line keeps a whole file to some versions. A place a mixin reaches for can be missing in one version and still compile, so every build looks
+them all up in that version's jar (`tools/Hooks.java`) and fails by name. Keep these marks inside `game/` and `mixin/` where possible, so that features never ask for the version.
 
 | Folder | What is in it |
 | --- | --- |
@@ -19,6 +20,7 @@ the first line keeps a whole file to some versions. Keep these marks inside `gam
 | `menu/` | `AtwScreen` passes frames, clicks and keys on; `Menus` puts our menus in the place of Minecraft's and Lunar's |
 | `link/` | everything that talks to Lunar and to other mods |
 | `mixin/` | the hooks. They only say where; the work is elsewhere |
+| `shaders/` | [what we change below a shader pack](../docs/SHADERS.md#below-a-pack). `tools/setup.py` fetches Iris and Sodium to compile against |
 | `cit/` | [custom item textures](../docs/PACKS.md#custom-item-textures) |
 | `old/`, `com/atw/rebrand/skin` | what the shared menu pages stand on |
 | `start/` (beside `src`) | [`ATW-start.jar`](../docs/FAST_START.md): caches and the changes in Lunar's own files |
@@ -105,6 +107,7 @@ To try a build in a package, let `package.py` write it in and `atw-launch --inst
 | `rows ask`, `list FILE` | every setting and mod into a file, for the [search](../docs/SHARED_PAGES.md#searching) |
 | `settings`, `group NAME`, `set ID flip` (or `step 1`, `slide 0.5`, `reset`, `press`, `write WORDS`) | the Settings tab: count, open a group, use one setting |
 | `fail MINIMAP PATHS`, `fail`, `works` | makes parts (or pages, such as `MainMenu`) throw, ends that, lists what is on |
+| `ground NAME` | waits for the next change of world, then says how many pieces of ground are drawn, and how many after building everything anew. Fewer means that some were lost |
 | `bench`, `culling`, `map ...`, `cost` | [measuring](../docs/PERFORMANCE.md#measure), [culling](../docs/SPEED_MODS.md#traps), [the map](../docs/MAP.md#test-and-measure) |
 
 The `BENCH` line includes the full sample and two subsets. `tickFrames` counts frame intervals that include at least one game tick.

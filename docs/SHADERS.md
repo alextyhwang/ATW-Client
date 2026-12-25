@@ -54,6 +54,30 @@ versions; without them the pages show colors. `scripts/scenes/lookset.py SHOTS O
 - Iris for 26.2 ends the game while it starts with Vulkan. So while Iris is on, 26.2 starts with OpenGL and the page says so (`ShaderFiles::beforeStart`).
 - Iris runs with Metal only on our own build of Pure Metal, on 26.4.1: [METAL.md](METAL.md#iris-on-pure-metal). `ShaderDesk::packsRun` asks for it, so looks seen with Metal are not offered without it.
 
+## Below a pack
+
+The packs stay as their makers give them out. What we change lies under them, on 26.4.1 with Iris so far.
+
+**Where a frame goes**, Complementary Reimagined, Medium, 2560x1440, the chip's own times. On the M3 Pro each pass is then apart, which adds a little:
+
+| | RTX 4070, Vulkan | M3 Pro, Metal |
+| --- | --- | --- |
+| Whole frame | 4.4 ms | 16.3 ms |
+| Passes over the screen | 1.9 | 7.0 |
+| Ground, players, water, sky | 1.6 | 6.1 |
+| Shadows | 0.66 | 2.6 |
+
+So on a Mac about four fifths grow with the number of pixels, and shadows alone cannot bring 144 FPS.
+
+**Names, signs, floating words and outlines are drawn at the screen's own size**, after the pack has finished (`FullSize` in `modern/`, 26.4.1). So they stay sharp when the world is drawn smaller, and names are no longer
+faint. Words take the depth of the pack's solid world and of the hand, so they stand behind walls, players and the hand, and can be read in water. Lunar puts its names into Minecraft's list itself, so they are caught at the
+list. `-Datw.words.full=false` leaves words to the pack, an error does too, and so does OpenGL, where nobody has looked yet (`=true` tries it). Outlines get a target of the screen's size and are laid on after the world was scaled up; Lunar draws them against the world's depth, which is
+brought to that size first.
+
+**The shadow map gets no sides of solid blocks that look away from the sun** (`SunSides`): behind them the map is dark already. Leaves and plants keep all sides. `-Datw.shadow.sides=false` sends them all.
+
+Measure with `try_packs.py`: `cost` for every look and level with the chip's times, `scale` for sizes, `compare` for one switch, `words` for names, signs and outlines with films of small movements. On a Mac start with `-Dpuremetal.passTiming=true`.
+
 ## Known failures
 
 - MakeUp has wrong colors on 1.16.5 and is white on 1.17.1. Mellow stays black on 1.16.5 and does nothing on 1.17.1.

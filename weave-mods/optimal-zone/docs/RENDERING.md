@@ -116,12 +116,19 @@ A name costs Lunar about 60 calls to OpenGL. With `ATW_CROWD_NAMES` (on where th
 
 - Lunar calls `paint` in every frame at the place and size of its HUD item. The HUD event draws only where Lunar's minimap is not the one we know. Menus other than the chat hide it.
 - Players, fireballs, mobs and waypoints are collected on ticks, frames move them between two ticks. After a change of world nothing is drawn until the first new collection.
+- Off until measured: `-Datwoverlay.groundLater=true` moves the look at the ground for a tick, about half a millisecond, into the frame after it, right before the map is drawn, because a tick's own frame
+  has the most to do already (`PlayerMinimapRenderer.lookAtGround`). Where frames are rarer than ticks, or the map is hidden, the next tick does it first.
 - **The heading is the live camera's**, the same formula as `EntityRenderer.orientCamera`: Minecraft writes mouse movement into both ends of the tick before it draws. Smoothing or predicting on ticks would add
   a second, late heading. Only automatic zoom may ease.
 - Moving marks use decimal places. `Gui.drawRect` rounds to whole pixels, and players would jump from tick to tick.
 - The frame stays straight and the ground turns inside, through its texture places. Turning the shape itself would show its corners.
 - Range counts across the ground only: height never removes a player. Whoever is below 0 falls into the void and turns gray. Invisible players that are loaded stay on the map.
 - Automatic zoom comes closer for players nearby, and waits before it goes back (`AutoZoom`). In a Bed Wars game your own team does not count, but players without a known team do.
-- With 8 to 255 heads on OpenGL 3.0 the faces are copied from 64 by 64 skins into one texture (`HeadAtlas`), at most eight per frame so that many joins at once do not make a long frame. Until all are
-  there, for other skins and other drivers each head is drawn alone. `-Datwoverlay.headAtlas=false` always does.
+- **Three draws, whatever is on the map**, and one more while it [changes between surface and room](../../../docs/MAP.md#caves-and-rooms) (`MapBatch`): what lies behind the ground, the ground with its shader, and everything above it. Shapes and faces go into one list of corners. Plain colors come from
+  a white texel in the faces' picture, so nothing has to change between them. Shapes that never change (`MapPen.stamp`) are kept as corners and only moved. `-Datwoverlay.mapArrays=false` sends the same list
+  corner by corner, OpenGL's oldest way, which is slower.
+- On OpenGL 3.0 the faces are copied from 64 by 64 skins into that picture (`HeadAtlas`), at most eight per frame so that many joins at once do not make a long frame. A skin keeps its place while others come
+  and go; in a lobby somebody does every second. Faces that are not there yet and skins of other sizes are drawn from the skin itself, each with a draw of its own, and so are all where the picture cannot be used.
+  `-Datwoverlay.headAtlas=false` always does.
+- A skin is known by its texture object and number together: OpenGL gives the numbers of deleted textures out again, and a player would get somebody else's face.
 - `HUD_STATE_MASK` and the two matrix stacks guard OpenGL's state around all of it. Use plain GL calls inside.

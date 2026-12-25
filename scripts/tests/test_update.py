@@ -8,6 +8,7 @@ them run at the same time. Without ATW_UPDATE_RUN only the parts that need no la
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -101,7 +102,8 @@ def listed(words):
 class Package:
     """An installed launcher, the server it came from, and a newer build there."""
 
-    def __init__(self, folder, starts=True, launcher=None):
+    def __init__(self, folder, starts=True, launcher=None, nightly=False):
+        self.nightly = nightly
         self.root, self.next, self.public = folder / "ATW Cliént", folder / "next", folder / "server/public"
         self.server, self.stopped = Server(self.public), 0
         program = (Path(PROGRAMS) / f"update_run{EXE}").read_bytes() if PROGRAMS else b"program"
@@ -149,10 +151,10 @@ class Package:
         known = json.loads(notes.read_text()) if notes.exists() else {}
         kept = small.version, small.news, small.inner, small.big
         with LOCK:
-            small.version, small.inner, small.big = lambda: version, lambda: version, lambda wanted: True
+            small.version, small.inner, small.big = lambda: version, lambda: "v77" if self.nightly and version == "1.0.3" else version, lambda wanted: not self.nightly
             small.news = lambda wanted, short: ["The launcher updates itself", "One line more"]
             try:
-                latest = small.updates(root, [path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_symlink() or path.is_file()], self.public, WINDOWS, f"{self.server.address}get/{CODE}", "windows", known.get("latest", {}))
+                latest = small.updates(root, [path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_symlink() or path.is_file()], self.public, WINDOWS, f"{self.server.address}get/{CODE}", "windows", known.get("latest", {}), self.nightly)
             finally:
                 small.version, small.news, small.inner, small.big = kept
         notes.write_text(json.dumps({"latest": latest}))
@@ -284,6 +286,7 @@ class Updating(unittest.TestCase):
         p = cls.package("click")
         first = p.start(until="button Play")
         yield "the new launcher shows the news", p.told("button Play")
+        yield "no numbers for players", not any(" numbers v" in line for line in p.notes())
         yield "the old one ended by itself", first.wait(10) == 0
         yield "the old files are cleaned up", p.quiet() and not p.state()
         yield "it closes", p.quiet()
@@ -294,6 +297,16 @@ class Updating(unittest.TestCase):
         yield "only what changed was asked for", len(p.server.asked) - 2 <= (12 if MAC else 9) and same
         told = json.dumps(p.server.headers)
         yield "no names were sent", "secret" not in told and os.environ.get("USERNAME", "?!") not in told
+
+    # Our own copies have the scene for every update, with our count in both launchers. Players never see it.
+    @classmethod
+    def do_a_nightly_copy_shows_our_own_numbers(cls):
+        p, tag = cls.package("nightly", nightly=True), re.search(r"LCQT_VERSION_TAG (v\d+)", (HERE.parents[1] / "CMakeLists.txt").read_text("utf-8"))[1]
+        p.start(until="button Play")
+        yield "the new launcher shows the news", p.told("button Play")
+        yield "both say the numbers", p.told(f"numbers {tag} > v77", 2, 1)
+        yield "it closes", p.quiet()
+        yield f"other files: {p.is_new()}", not p.is_new()
 
     # The connection breaks again and again, and only the rest comes the next time.
     @classmethod

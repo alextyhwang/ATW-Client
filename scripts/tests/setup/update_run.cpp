@@ -51,6 +51,7 @@ static void drive() {
             if (!scene || !scene->isVisible())
                 continue;
             once("scene");
+            once("numbers " + scene->property("numbers").toString());
             for (QAbstractButton* each : scene->findChildren<QAbstractButton*>())
                 if (each->isVisible() && once("button " + each->text() + (each->text() == "Not now" ? "" : ": " + scene->property("says").toString()))) {
                     if (each->text() == "Try again" && orders.contains("again"))
