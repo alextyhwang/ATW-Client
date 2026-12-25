@@ -51,6 +51,8 @@ public final class Measure implements Runnable {
     private String picture;
     private boolean ready;
 
+    static Path plan() { return plan; }
+
     static void say(String line) {
         System.out.println("[ATWMEASURE] " + line);
         try { Files.write(out, Collections.singletonList(line), StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND); }
@@ -85,6 +87,7 @@ public final class Measure implements Runnable {
         }
         Lobby.tick(game);
         Frames.tick();
+        if (mixing) mix(game);
         if (picture != null || Frames.busy()) return;
         if (wait > 0) { wait--; return; }
         while (!steps.isEmpty() && wait == 0 && picture == null && !Frames.busy()) {
@@ -133,6 +136,10 @@ public final class Measure implements Runnable {
             case "at": { double t = Lobby.at() - Double.parseDouble(w[1]); if (t < 0 || t > .2) { steps.addFirst(step(w)); wait = 1; } break; }
             // Without showing frames, as hidden desktops hold that back: at most two wait for the graphics chip.
             case "show": Frames.hidden = w[1].equals("off"); break;
+            case "side": mix.get(w[1].equals("a") ? 0 : 1).add(rest.substring(2)); break;
+            case "mix": mixing = !w[1].equals("off"); turned = w[1].equals("even") ? 0 : 1; mixed = -1; break;
+            case "late": Sampler.late(Long.parseLong(w[1]), Paths.get(plan + ".slow")); break;
+            case "burn": Frames.burn = Double.parseDouble(w[1]); break;
             case "set": set(w[1], w[2], w[3]); break;
             case "limit": Frames.limit = Frames.Limit.valueOf(w[1].toUpperCase(Locale.ROOT)); break;
             case "front": try { front(); } catch (UnsatisfiedLinkError none) { say("front: no library"); } break;
@@ -179,6 +186,18 @@ public final class Measure implements Runnable {
             case "quit": say("DONE"); game.shutdown(); break;
             default: say("ERROR unknown " + w[0]);
         }
+    }
+
+    /** Two lists of steps that take turns every half second, and in the next round the other way round. */
+    private final List<List<String>> mix = Arrays.asList(new ArrayList<String>(), new ArrayList<String>());
+    private boolean mixing;
+    private int turned, mixed = -1;
+
+    private void mix(Minecraft game) {
+        int now = (int) (Lobby.at() * 2) + turned & 1;
+        if (now == mixed) return;
+        Frames.side = mixed = now;
+        for (String step : mix.get(now)) try { step(game, step.split(" ")); } catch (Throwable error) { say("ERROR " + step + ": " + error); }
     }
 
     private static String step(String[] words) { return String.join(" ", words); }

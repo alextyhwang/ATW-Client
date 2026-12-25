@@ -16,14 +16,22 @@ public final class Frames {
     static volatile Limit limit = Limit.NONE;
     static volatile boolean hidden;
     static java.nio.file.Path profile;
+    /** Which of two variants draws now, and work nobody needs, in percent of each frame, to see whether a comparison notices it. */
+    static int side;
+    static double burn;
+    private static long worked;
+    /** When the last frame ended. */
+    static volatile long last;
     /** Asked for once: what stands in the window itself, just before it is shown. */
     static Runnable window;
     private static final long[] AT = new long[400_000];
     /** The part of the lobby a frame belongs to, and 8 more when a tick came before it. */
     private static final byte[] KIND = new byte[AT.length];
     private static final com.sun.management.ThreadMXBean THREADS = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
-    private static boolean ticked;
-    private static long made, cpu, paused, pauses;
+    private static volatile boolean ticked;
+    /** Where in the round a frame ended, in microseconds. */
+    private static final int[] PLACE = new int[AT.length];
+    private static long made, cpu, paused, pauses, compiling;
     private static final int[] LATER = new int[3];
     private static int turn;
     private static int count, inactive, waiting, asked;
@@ -41,6 +49,7 @@ public final class Frames {
         swapped = updated = swaps = 0;
         made = THREADS.getThreadAllocatedBytes(Thread.currentThread().getId());
         cpu = THREADS.getCurrentThreadCpuTime();
+        compiling = compiled();
         long[] gc = collector();
         pauses = gc[0];
         paused = gc[1];
@@ -48,6 +57,19 @@ public final class Frames {
     }
 
     static void tick() { ticked = true; }
+
+    /** Whether this frame had a tick. */
+    static boolean ticked() { return ticked; }
+
+    private static long compiled() { return ManagementFactory.getCompilationMXBean().getTotalCompilationTime(); }
+
+    /** Every frame for lobby.py: its place in the round in microseconds, how long it took in nanoseconds, whether a tick was in it, and the variant. */
+    private static void write(long[] took) {
+        StringBuilder all = new StringBuilder(took.length * 18).append("# ").append(Lobby.began()).append('\n');
+        for (int i = 0; i < took.length; i++) all.append(PLACE[i + 1]).append(' ').append(took[i]).append(' ').append(KIND[i + 1] >> 3 & 1).append(' ').append(KIND[i + 1] >> 4 & 1).append('\n');
+        try { java.nio.file.Files.write(java.nio.file.Paths.get(Measure.plan() + "." + name + ".frames"), all.toString().getBytes(java.nio.charset.StandardCharsets.US_ASCII)); }
+        catch (java.io.IOException full) { Measure.say("ERROR frames: " + full); }
+    }
 
     private static long[] collector() {
         long[] all = new long[2];
@@ -85,9 +107,11 @@ public final class Frames {
     static boolean busy() { return name != null; }
 
     static void frame() {
+        if (burn > 0 && worked != 0) for (long now = System.nanoTime(), until = now + (long) ((now - worked) * burn / 100); System.nanoTime() < until; ) { }
+        last = worked = System.nanoTime();
         if (name == null) return;
         long now = System.nanoTime();
-        if (count < AT.length) { KIND[count] = (byte) (Math.max(0, Lobby.part()) | (ticked ? 8 : 0)); AT[count++] = now; }
+        if (count < AT.length) { PLACE[count] = (int) (Lobby.at() * 1e6); KIND[count] = (byte) (Math.max(0, Lobby.part()) | (ticked ? 8 : 0) | side << 4); AT[count++] = now; }
         ticked = false;
         if (!Display.isActive()) inactive++;
         if (now < end) return;
@@ -99,11 +123,12 @@ public final class Frames {
         long[] gc = collector();
         double seconds = (AT[frames] - AT[0]) / 1e9;
         if (profile != null) { Sampler.stop(profile, frames, seconds); profile = null; }
-        if (Lobby.round()) parts(took, frames);
+        long compiler = compiled() - compiling;
+        if (Lobby.round()) { parts(took, frames); write(took); Sampler.late(); }
         Arrays.sort(took);
-        Measure.say(String.format(Locale.ROOT, "BENCH %s fps=%.1f low1=%.1f low01=%.1f longest=%.2f p50=%.3f p99=%.3f swap=%.3f update=%.3f ahead=%s inactive=%d%% drawn=%s frames=%d made=%.1fKB cpu=%.3f gc=%dx%dms", name, frames / seconds, low(took, 100), low(took, 1000), took[frames - 1] / 1e6,
+        Measure.say(String.format(Locale.ROOT, "BENCH %s fps=%.1f low1=%.1f low01=%.1f longest=%.2f p50=%.3f p99=%.3f swap=%.3f update=%.3f ahead=%s inactive=%d%% drawn=%s frames=%d made=%.1fKB cpu=%.3f gc=%dx%dms compiler=%dms", name, frames / seconds, low(took, 100), low(took, 1000), took[frames - 1] / 1e6,
                 took[frames / 2] / 1e6, took[(int) (frames * 0.99)] / 1e6, swapped / 1e6 / Math.max(1, swaps), updated / 1e6 / Math.max(1, swaps), queue ? String.format(Locale.ROOT, "%.2f", waiting / (double) Math.max(1, asked)) : "-",
-                100 * inactive / Math.max(1, count), Measure.seen(), frames, made / 1024.0 / frames, cpu / 1e6 / frames, gc[0] - pauses, gc[1] - paused));
+                100 * inactive / Math.max(1, count), Measure.seen(), frames, made / 1024.0 / frames, cpu / 1e6 / frames, gc[0] - pauses, gc[1] - paused, compiler));
         name = null;
         while (!FENCES.isEmpty()) delete(FENCES.poll());
     }

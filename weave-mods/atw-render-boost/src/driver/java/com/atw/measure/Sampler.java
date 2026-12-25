@@ -46,11 +46,42 @@ public final class Sampler {
         watcher.start();
     }
 
+    private static final List<String> LATE = new ArrayList<String>();
+    private static Path late;
+
+    /** From now on: when a frame has taken longer than this, what the game's thread is at, every two milliseconds until it ends. Other frames are not touched. */
+    static void late(long millis, Path file) {
+        game = Thread.currentThread();
+        late = file;
+        try { Files.deleteIfExists(file); } catch (IOException held) { Measure.say("ERROR " + held); }
+        Thread watch = new Thread(() -> {
+            while (true) {
+                java.util.concurrent.locks.LockSupport.parkNanos(2_000_000L);
+                if (Frames.last == 0 || !Frames.busy() || System.nanoTime() - Frames.last < millis * 1_000_000L) continue;
+                StackTraceElement[] stack = game.getStackTrace();
+                StringBuilder line = new StringBuilder(4096).append(System.nanoTime()).append(' ');
+                for (int i = stack.length - 1; i >= 0; i--) line.append(stack[i].getClassName()).append('.').append(stack[i].getMethodName()).append(stack[i].isNativeMethod() ? "*" : "").append(i == 0 ? "" : ";");
+                synchronized (LATE) { LATE.add(line.toString()); }
+            }
+        }, "ATW lobby late frames");
+        watch.setDaemon(true);
+        watch.setPriority(Thread.MAX_PRIORITY);
+        watch.start();
+    }
+
+    static void late() {
+        if (late == null) return;
+        synchronized (LATE) {
+            try { Files.write(late, LATE, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND); } catch (IOException full) { Measure.say("ERROR " + full); }
+            LATE.clear();
+        }
+    }
+
     private static void watch() {
         long next = System.nanoTime();
         while (on) {
             StackTraceElement[] stack = game.getStackTrace();
-            StringBuilder line = new StringBuilder(4096).append(Lobby.PARTS[Math.max(0, Lobby.part())]);
+            StringBuilder line = new StringBuilder(4096).append(Lobby.PARTS[Math.max(0, Lobby.part())]).append(Frames.ticked() ? "+" : "");
             for (int i = stack.length - 1; i >= 0; i--) line.append(';').append(stack[i].getClassName()).append('.').append(stack[i].getMethodName()).append(stack[i].isNativeMethod() ? "*" : "");
             STACKS.computeIfAbsent(line.toString(), k -> new int[1])[0]++;
             next += period;
