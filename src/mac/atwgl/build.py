@@ -18,7 +18,8 @@ for job, f in jobs:
     errors = job.communicate()[1]
     if job.returncode: bad = True; print(f.name, *[l for l in errors.splitlines() if 'error:' in l][:14], sep='\n')
 if bad: sys.exit(1)
-subprocess.run(['clang++', '-dynamiclib', *[str(out / f'{n}.o') for n in ('gl', 'frame', 'glsl', 'window', 'stubs')], '-framework', 'Metal', '-framework', 'Foundation', '-framework', 'QuartzCore', '-framework', 'AppKit', '-lcompression', '-o', str(out / 'libatwgl.dylib')], check=True)
+# A name of its own: without it the library carries the path of the folder it was made in.
+subprocess.run(['clang++', '-dynamiclib', '-install_name', '@rpath/libatwgl.dylib', *[str(out / f'{n}.o') for n in ('gl', 'frame', 'glsl', 'window', 'stubs')], '-framework', 'Metal', '-framework', 'Foundation', '-framework', 'QuartzCore', '-framework', 'AppKit', '-lcompression', '-o', str(out / 'libatwgl.dylib')], check=True)
 subprocess.run(['codesign', '--force', '--sign', '-', str(out / 'libatwgl.dylib')], check=True, capture_output=True)
 classes = out / 'classes'
 subprocess.run([str(JDK / 'bin/javac'), '-nowarn', '-source', '17', '-target', '17', '--add-exports', 'java.base/jdk.internal.org.objectweb.asm=ALL-UNNAMED', '-d', str(classes), str(HERE / 'Gl.java')], check=True, stderr=subprocess.DEVNULL)
