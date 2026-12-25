@@ -13,7 +13,9 @@ python scripts/fonts/readability.py OUT
   at a size in between, and a title is the same letters with a larger cell.
 - Capitals, digits and l are 7 cells high, small letters 5, and g, p and y go 2 below the line. So a line needs 9 cells and one free, and an accent stands up to 4 above the capitals.
 - e, a and s have three strokes and two gaps, so the small letters cannot have fewer than 5 cells. Minecraft's own font squeezes them there, and its e closes for the eye.
-- The launcher has a bold too (`ATW-Pixel-Bold.ttf`), made from the same grids: every stroke is one cell wider, but a gap of one cell stays open, or M and W would close up.
+- **The bold is a softer one than Minecraft's**, which doubles a stroke: 3 instead of 2 real pixels, 4 instead of 3, 6 instead of 4. The gap between two letters pays for it, so a name is as long as without.
+  The game adds the pixels itself (`Type.stronger`). For the launcher they are in files, and a cell of 3 or 5 real pixels has one of its own (`ATW-Pixel-Bold-3.ttf`), because half of it is no whole pixel.
+  [Which names are bold](../../docs/UI_DESIGN.md#design-rules).
 - Digits are equally wide, so a number that changes stands still.
 - **Names and codes are read too.** I has feet, l is a bare stroke, 1 has a flag and a foot. The zero has a stroke in it, or it would be an O. The 5 has square shoulders and a hook, the S neither.
 - The w has its feet drawn in at the bottom, or it is taken for a u.

@@ -118,7 +118,7 @@ final class ModAbout {
         float left = Room.left + Room.INSET, middle = Room.middle;
         // The arrow is narrower than its square; its tip is above the words of the page.
         Page.icon(Icon.LEFT, left - 16, middle - 22, 44, "All mods", back);
-        Page.line(Page.fit(name, Type.ROW, search() - left - 32 - 16), left + 32, middle, Type.ROW, Surface.TEXT);
+        Page.name(Page.fit(name, Type.ROW, search() - left - 32 - 16), left + 32, Page.top(middle, Type.ROW), Type.ROW, Surface.TEXT);
         if (!state.isEmpty()) Page.line(state, end - 16 - Page.width(state, Type.NOTE), middle, Type.NOTE, 0xFFFFB45E);
     }
 

@@ -267,7 +267,7 @@ public final class PacksPage {
         icon(row, left + 16, y + 8, ICON);
 
         float x = left + 80, end = right - 14 - (row.active ? 3 * 40 + 2 * 8 : 80) - 20;
-        name(row, row.name.isEmpty() ? List.of(new Span(row.text, -1, false)) : row.name, x, y + 14, end - x);
+        name(row, row.name.isEmpty() ? List.of(new Span(row.text, -1)) : row.name, x, y + 14, end - x);
         float at = x;
         at = part(row.version, at, y + 38, end, row.warn ? WARNING : 0xFF000000 | Theme.accent().top);
         at = part(row.what, at, y + 38, end, Surface.TEXT);
@@ -320,7 +320,7 @@ public final class PacksPage {
         return x + Page.wide(text, Type.NOTE) + 14;
     }
 
-    /** A name in its colors, cut with dots at the end of the room. Not in bold: between the letters there is one GUI pixel, which that would fill. */
+    /** A name in its colors, cut with dots at the end of the room. */
     static void name(Row row, List<Span> name, float x, float y, float room) {
         int plain = row.usable || row.active ? Surface.TEXT : FAINT;
         float end = x + room;
@@ -329,7 +329,7 @@ public final class PacksPage {
             String text = span.text();
             boolean cut = Page.wide(text, Type.ROW) > end - x;
             if (cut) text = Page.cut(text, Type.ROW, end - x);
-            Page.text(text, x, y, Type.ROW, color);
+            Page.name(text, x, y, Type.ROW, color);
             x += Page.wide(text, Type.ROW);
             if (cut) return;
         }

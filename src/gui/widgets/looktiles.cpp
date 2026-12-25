@@ -112,7 +112,7 @@ QString LookTiles::label(int index, int room) const {
 void LookTiles::paintEvent(QPaintEvent* event) {
     QPainter painter(this);
     auto centered = [&](const QString& text, const QRect& area, const QColor& color) {
-        painter.setFont(AtwTheme::font());
+        painter.setFont(AtwTheme::font(kTextSize, true));
         const QFontMetrics metrics(painter.font());
         const int x = area.left() + (area.width() - metrics.horizontalAdvance(text)) / 2, y = area.top() + (area.height() + metrics.ascent()) / 2;
         painter.setPen(QColor(0, 0, 0, 90));

@@ -60,6 +60,7 @@ PacksPage::PacksPage(Config& config, QWidget* parent) : ConfigurationPage(config
 
     status = new QLabel();
     status->setObjectName(QStringLiteral("setupStatus"));
+    status->setWordWrap(true);      // or a long line makes the page wider than the window
     QPushButton* openFolder = new QPushButton(QStringLiteral("Open Folder"));
     openFolder->setCursor(Qt::PointingHandCursor);
     connect(openFolder, &QPushButton::clicked, this, [this]() {

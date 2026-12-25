@@ -24,8 +24,8 @@ constexpr int kGap = 4;
 constexpr int kEdge = 3;
 constexpr int kButtons = 3 * kButton + 2 * kGap;
 
-// Draws one line, following color codes and bold, cut with "..." (the font has no ellipsis).
-void drawText(QPainter& painter, const QRectF& rect, const QString& text, const QColor& normal) {
+// Draws one line, following color codes, cut with "..." (the font has no ellipsis). A name is bold; bold letters are no wider than others.
+void drawText(QPainter& painter, const QRectF& rect, const QString& text, const QColor& normal, bool name = false) {
     const QFontMetricsF metrics(painter.font());
     const QString plain = PackText::plain(text);
     const QString dots = QStringLiteral("...");
@@ -42,9 +42,8 @@ void drawText(QPainter& painter, const QRectF& rect, const QString& text, const 
             run.chop(1);
         color = span.color < 0 ? normal : QColor(QRgb(span.color));
         painter.setPen(color);
+        painter.setFont(font(kTextSize, name));
         painter.drawText(QPointF(x, baseline), run);
-        if (span.bold)
-            painter.drawText(QPointF(x + 1, baseline), run);
         x += metrics.horizontalAdvance(run);
         if (run.size() < span.text.size())
             break;
@@ -53,6 +52,7 @@ void drawText(QPainter& painter, const QRectF& rect, const QString& text, const 
         painter.setPen(color);
         painter.drawText(QPointF(x, baseline), dots);
     }
+    painter.setFont(font());
 }
 
 // Stands in for a pack without an icon: a pixel block in the accent color.
@@ -137,7 +137,7 @@ public:
         const int right = r.right() + 1 - kPad - kButtons - 10;
         const bool lone = row.version.isEmpty() && row.note.isEmpty() && row.description.isEmpty();
         drawText(painter, QRectF(left, lone ? r.top() + (r.height() - 18) / 2 : r.top() + 5, right - left, 18), row.text,
-                 QColor(row.usable || row.active ? Color::ActiveText : Color::Label));
+                 QColor(row.usable || row.active ? Color::ActiveText : Color::Label), true);
 
         const QFontMetricsF metrics(painter.font());
         qreal x = left;

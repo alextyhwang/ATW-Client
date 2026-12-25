@@ -257,7 +257,7 @@ protected:
         painter.setOpacity(1);
         const QColor lit(Color::ActiveText);
         const qreal left = face.left() + 62, right = face.right() - 4 - fetchRoom();
-        painter.setFont(AtwTheme::font(kHeadSize));
+        painter.setFont(AtwTheme::font(kHeadSize, true));
         shadowed(painter, {left, face.top() + 25}, title, bright ? lit : QColor(Color::Label));
         painter.setFont(AtwTheme::font());
         const QFontMetricsF metrics(painter.font());
@@ -293,7 +293,7 @@ protected:
     void paintEvent(QPaintEvent*) override {
         QPainter painter(this);
         const QRectF face = paintFace(painter, kChipFace, kChipEdge);
-        painter.setFont(AtwTheme::font());
+        painter.setFont(AtwTheme::font(kTextSize, true));
         const QFontMetricsF metrics(painter.font());
         shadowed(painter, {face.left() + qRound((face.width() - fetchRoom() - metrics.horizontalAdvance(text())) / 2), face.top() + 19}, text(),
                  QColor(isChecked() ? Color::ActiveText : look.ready || look.loading ? Color::Value : 0x8A8A90));
