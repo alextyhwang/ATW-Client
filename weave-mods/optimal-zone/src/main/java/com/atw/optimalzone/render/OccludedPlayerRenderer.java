@@ -3,9 +3,11 @@ package com.atw.optimalzone.render;
 import com.atw.optimalzone.OptimalZoneMod;
 import com.atw.optimalzone.OverlayPlayerClassifier;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.entity.AbstractClientPlayer;
 import net.minecraft.client.model.ModelBase;
 import net.minecraft.client.model.ModelPlayer;
 import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.shader.Framebuffer;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
@@ -26,7 +28,7 @@ public class OccludedPlayerRenderer {
     private static final float CHAMS_POLYGON_OFFSET_FACTOR = 1.0F;
     private static final float CHAMS_POLYGON_OFFSET_UNITS = -1100000.0F;
     /** How much nearer than a player something has to be to hide them, in blocks, once their own body is part of the picture. */
-    private static final double BODY = 1.2;
+    private static final double BODY = 0.95;
     private static final int FILL_STENCIL_REF = 1;
     private static final int OUTLINE_STENCIL_REF = 2;
     private static final boolean RESOLVE_MASK = Boolean.parseBoolean(
@@ -195,6 +197,7 @@ public class OccludedPlayerRenderer {
             if (prepareStencilBuffer()) {
                 try {
                     writeSilhouetteStencil(event, player, maskDepthFunc);
+                    if (!invisible) drawHiddenSkin(event, player);
                     drawStencilSilhouette(event, player, color, fillAlpha, outlineAlpha);
                 } finally {
                     GL11.glStencilMask(0xFF);
@@ -208,6 +211,36 @@ public class OccludedPlayerRenderer {
             GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
             mod.setRenderingOccludedPlayerOverlay(false);
             renderingOverlayPass = false;
+        }
+    }
+
+    /**
+     * What shows through the wall without a pack, too: the player's skin, under the color. Only where the mask says that they are hidden, in the first hundredth of
+     * the depth, so that the body covers itself and nearer players cover farther ones. Lit as far as the place is, for a pack's own light is gone by now.
+     */
+    private void drawHiddenSkin(RenderLivingEvent event, EntityPlayer player) {
+        if (!(player instanceof AbstractClientPlayer)) return;
+        GL11.glEnable(GL11.GL_STENCIL_TEST);
+        GL11.glStencilMask(0);
+        GL11.glStencilFunc(GL11.GL_EQUAL, FILL_STENCIL_REF, 0xFF);
+        GL11.glDepthRange(0, 0.01);
+        try {
+            GlStateManager.colorMask(true, true, true, true);
+            GlStateManager.depthMask(true);
+            GlStateManager.depthFunc(GL11.GL_LEQUAL);
+            GlStateManager.enableTexture2D();
+            GlStateManager.disableBlend();
+            GlStateManager.enableAlpha();
+            GlStateManager.disableCull();
+            Minecraft.getMinecraft().getTextureManager().bindTexture(((AbstractClientPlayer) player).getLocationSkin());
+            RenderHelper.enableStandardItemLighting();
+            float light = 0.4F + 0.6F * Math.min(1, player.getBrightness(event.getPartialTicks()));
+            GlStateManager.color(light, light, light, 1);
+            renderBasePlayerModelPass(event, player, NORMAL_SCALE);
+        } finally {
+            RenderHelper.disableStandardItemLighting();
+            GL11.glDepthRange(0, 1);
+            GL11.glStencilMask(0xFF);
         }
     }
 

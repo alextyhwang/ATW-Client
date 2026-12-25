@@ -4,7 +4,7 @@ import net.weavemc.api.Hook;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.*;
 
-/** Hands OptiFine's finished shaders through {@link AppleShaders}, on a Mac only. */
+/** Hands OptiFine's finished shaders through {@link AppleShaders}. */
 public final class AppleShadersHook extends Hook {
     static final String SHADERS = "net/optifine/shaders/Shaders", GL = "org/lwjgl/opengl/ARBShaderObjects", OURS = "com/atw/renderboost/hook/AppleShaders";
 

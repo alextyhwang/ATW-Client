@@ -19,7 +19,7 @@ On a Mac also these, and the three of the next section ([why, and the numbers](.
 
 | Hook | What it does | Steps aside when |
 | --- | --- | --- |
-| `AppleShadersHook` | On a Mac: single words in shader packs that Apple's OpenGL refuses ([why](../../docs/SHADERS.md#known-failures)). `-Datw.apple.shaders=false` switches it off | OptiFine's class hands its shaders over in another way |
+| `AppleShadersHook` | Single words in shader packs that Apple's OpenGL or Mesa refuses ([why](../../docs/SHADERS.md#known-failures)). `-Datw.apple.shaders=false` switches it off | OptiFine's class hands its shaders over in another way |
 | `RegionCopyHook` | OptiFine's Render Regions without `ARB_copy_buffer`: the few bytes that move are read back and written again. Where there are no regions, the option counts as off, so that OptiFine keeps its vertex buffers | OptiFine's class has another number of copies |
 | `MacFrameHook` | LWJGL tells OpenGL about the window for three seconds after it was made, when its size changed, and once a second | LWJGL's `update` begins otherwise |
 

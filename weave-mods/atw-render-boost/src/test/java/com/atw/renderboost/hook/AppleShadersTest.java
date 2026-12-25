@@ -7,7 +7,7 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.*;
 
 class AppleShadersTest {
-    private static String fit(String source) { return AppleShaders.fit(source).toString(); }
+    private static String fit(String source) { return AppleShaders.apple(source).toString(); }
 
     @Test void whatAppleRefusesIsChanged() {
         assertEquals("/* a */\n#version 120\n#extension GL_EXT_gpu_shader4 : enable\nint a = b % 3;\n", fit("/* a */\n#version 130\nint a = b % 3;\n"));
@@ -19,6 +19,11 @@ class AppleShadersTest {
     @Test void everythingElseStays() {
         for (String same : new String[]{"#version 120\nvarying vec4 color; // flat\n", "#version 400 compatibility\nin vec2 a;\n", "attribute vec4 mc_Entity;\nuniform int blockEntityId;\n"})
             assertEquals(same, fit(same));
+    }
+
+    @Test void otherDriversGetTheOneWordAskedFor() {
+        assertEquals("#version 120\n#extension GL_EXT_gpu_shader4 : enable\nflat varying vec4 a;\n", AppleShaders.asked("#version 120\nflat varying vec4 a;\n").toString());
+        for (String same : new String[]{"#version 130\nflat varying vec4 a;\n", "#version 120\nattribute int blockEntityId;\n"}) assertEquals(same, AppleShaders.asked(same).toString());
     }
 
     @Test void everySourceGoesThroughIt() {
