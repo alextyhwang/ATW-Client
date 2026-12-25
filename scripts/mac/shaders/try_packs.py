@@ -1,6 +1,6 @@
 """One short game that tells whether shader packs work here: it plays itself, takes the game's own pictures, counts frames and ends.
 
-python3 try_packs.py try.json [PLAN]       PLAN: places (the usual one), cost, keep, scale, words, medium, packs, stress, plain, launcher; docs/METAL.md
+python3 try_packs.py try.json [PLAN]       PLAN: places (the usual one), cost, keep, scale, words, compare, medium, packs, stress, plain, launcher; docs/METAL.md
 
 No made-up mouse or keys: the test driver in our mod (modern/build.py --test) does the steps. Whatever happens, the game is closed
 after four minutes, or "limit" seconds in try.json, by a second process of its own, so it also ends when this one is stopped. try.json says how the game starts:
@@ -286,6 +286,19 @@ class Run:
             for place, (at, way) in {"beach": LAND, "trees": ("168.5 64 214.5", "60 -4")}.items() if not again else ():
                 self.do(f"look {way}; wait 14; snap try-{tag}-{place}; wait 8", 20)
             self.do(f"look {LAND[1]}", 10)
+
+    def compare(self, packs):
+        """One switch of the driver, off and on in turns with the chip's times, and the same pictures of both. "switch" names it, "scale" the size of the world."""
+        name, switch = self.about.get("only", ["reimagined-medium"])[0], self.about["switch"]
+        look, word = name.rsplit("-", 1)
+        file, levels = LOOKS[look]
+        (packs / (file + ".txt")).write_text(profile(packs / file, levels[("low", "medium", "high").index(word)]))
+        self.do((f"size {self.about['size']}; wait 20; " if "size" in self.about else "") + f"window; shader {file}; wait 60; settle 5; pack" + (f"; worldscale {self.about['scale']}" if "scale" in self.about else ""), 60)
+        for turn, way in enumerate(self.about.get("turns", ["off", "on", "on", "off"])):
+            self.do(f"{switch} {way}; look {LAND[1]}; wait 14; bench {switch}-{way}{turn} 5 spin {self.about.get('timer', '')}; wait 104", 40)
+        for time in () if self.about.get("nopictures") else (2500, 6000, 11500):
+            for way in ("off", "on"):
+                self.do(f"{switch} {way}; server time set {time}; look 60 20; wait 24; snap try-{switch}-{way}-{time}; wait 8", 30)
 
     def words(self, packs):
         """Names, a sign, floating words and outlines, by the pack and at full size, and films of small movements for shimmer. "only", "sizes", "films"."""

@@ -21,6 +21,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class SodiumListsMixin {
     @Unique
     private boolean atw$sliced;
+    @Unique
+    private int atw$sides = -1;
 
     @Shadow
     public abstract SortedRenderLists getRenderLists();
@@ -29,7 +31,9 @@ public abstract class SodiumListsMixin {
     private void atw$fresh(CallbackInfo info) {
         if (!net.irisshaders.iris.shadows.ShadowRenderingState.areShadowsCurrentlyBeingRendered()) return;
         boolean slicing = KeptShadow.slicing();
-        if (!slicing && !atw$sliced) return;
+        int sides = com.atw.modern.shaders.SunSides.facing();
+        if (!slicing && !atw$sliced && sides == atw$sides) return;
+        atw$sides = sides;
         atw$sliced = slicing;
         for (Iterator<ChunkRenderList> lists = getRenderLists().iterator(false); lists.hasNext(); ) {
             var region = lists.next().getRegion();
