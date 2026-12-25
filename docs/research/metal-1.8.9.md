@@ -61,6 +61,27 @@ For recording on either driver add `-Datw.gl.record=PRIVATE_PATH.gz`. This recor
 Keep captures private, including shader sources, textures and buffers. Check the log for missing input and unresolved capture coverage. A lookup alone does not mean the game called the function.
 The recorder handles the legacy path, including saved client arrays, with no guarantee for an arbitrary mod. Keep it out of FPS runs.
 
+### Replaying a frame
+
+Only use trusted captures from this build. On the Mac run the following from the private output directory. Each program creates a CGL context in memory.
+The width and height are framebuffer pixels, and frame 0 ends with the first swap. With only the driver argument, replay runs a small display list test.
+
+```sh
+export METALGLDRV_CONF=none
+nice -n 19 ./replay apple PRIVATE.gz FRAME WIDTH HEIGHT apple.ppm
+nice -n 19 ./replay ./libmetalgldrv.dylib PRIVATE.gz FRAME WIDTH HEIGHT metal.ppm
+```
+
+Replay starts from the beginning, remaps names and uniform locations, and uses a color and depth/stencil framebuffer for the window.
+It saves the first full-size game readback in the requested frame, otherwise the final bound framebuffer. Set `ATW_REPLAY_PICTURES=1` to save earlier full-size
+readbacks alongside it. Use [compare.py](../../src/mac/metal189/compare.py) with Pillow, first on the game's PNG and Apple replay, then on the two replays.
+Pass `--diff FILE.png` for a sixfold brighter picture of the difference. Inspect it for missing features even if the average error is small.
+
+An optional final integer repeats the prepared frame after 24 warmups. Choose a stable frame without object allocation or deletion.
+Each `calls` line gives nanoseconds to issue calls and total through `glFinish`. The separate `gpu` pass uses elapsed queries.
+Each `profile` line gives a function, calls per frame and mean total nanoseconds per frame under instrumentation. These trials exclude
+decompression, translation of object names, screenshot readbacks, presentation, Java and ticks. They cannot predict game FPS.
+
 ## Original alternatives
 
 **A. gl4es on ANGLE.** Two finished parts, one window to make, two places in LWJGL to turn. It shows soon whether the picture is right and how much Metal brings. Its ceiling is lower: every call still goes

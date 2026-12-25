@@ -15,10 +15,22 @@ word one to two seconds earlier.
 
 | Change | What is known |
 |---|---|
-| 2026-12-25, C, 1.8.9 [Metal driver experiment](research/metal-1.8.9.md#private-metal-experiment) | Apple, 40 players at 2400×1560, one frame of 19,602 calls. Player loop 11,868 including 1,647 state queries, terrain 5,203, map 1,434. Metal reached the world but dropped list geometry. No speed result until pictures agree. |
+| 2026-12-25, C, 1.8.9 [Metal driver experiment](research/metal-1.8.9.md#private-metal-experiment) | Apple, 40 players at 2400×1560, one frame of 19,602 calls. Player loop 11,868 including 1,647 state queries, terrain 5,203, map 1,434. [Game trial below](#legacy-metal-driver). |
 | 1.8.9: skip neighbors already visited in the search for the ground in view (`ATW_FAST_TERRAIN=1`, off). That search is 24 to 40 % of the game's thread | one pair on B, flying 160 to 119 FPS, 40 players 89 to 52, but other programs ran. Not valid |
 | Java on Linux: compiler threads at a lower priority (`-XX:ThreadPriorityPolicy=1 -XX:CompilerThreadPriority=6`), transparent huge pages (`-XX:+UseTransparentHugePages`). Both work without root in Java 17, 21 and 25 | not measured. In 26.4.1 the three compiler threads take three times as much as the one that draws, while new land comes |
 | Versions other than 26.4.1: lists for preparations with the classes that come after the menu (below) | not measured. All lists have to be made again for each release |
+
+## Legacy Metal driver
+
+C, 2026-12-25, 1.8.9 at 2400×1560, distance 12, Render Regions, map and outlines on. Four offline launches in Apple, Metal, Metal, Apple order.
+Both 40-player pictures and both fight pictures per driver showed 40 entities. The counter at the end of timing ranged from 36 to 40.
+All launches finished with zero GL errors, foreground throughout, no disturbance flag. Pairs are average FPS / slowest 1% FPS.
+
+| Trial | Apple | Metal via metalgldrv | Decision |
+|---|---|---|---|
+| 40 players, five seconds | 222.3 / 87.8 and 216.7 / 101.9 | 31.5 / 20.6 and 30.6 / 17.3 | Keep Apple. Roughly seven times faster. |
+| Fight, four seconds | 221.3 / 58.5 and 201.7 / 48.5 | 28.4 / 14.5 and 30.4 / 27.5 | Keep Apple. Short samples, especially for lows. |
+| [Same recorded calls](research/metal-1.8.9.md#replaying-a-frame), independent of timing | Zero RGB differences against the game's own crowd, fight and inventory screenshots | With saved client arrays in display lists and inverse-model-view normal rescaling, 699, 718 and 52 pixels respectively differ by more than 8 in any channel out of 3,744,000 | Good reference for the native renderer. Small edge differences remain. |
 
 ## Starts of the newer versions
 

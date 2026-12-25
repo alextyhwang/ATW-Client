@@ -46,6 +46,7 @@ def build(checkout, out):
         recorder = out / "record.dylib"
         run(*flags, "-dynamiclib", "-I", jdk / "include", "-I", jdk / "include/darwin",
             HERE / "record.cpp", "-o", recorder)
+        run(*flags, "-framework", "Foundation", HERE / "replay.mm", "-o", out / "replay")
         for lib in (recorder, driver):
             run("codesign", "--force", "--sign", "-", lib)
             run("codesign", "--verify", lib)

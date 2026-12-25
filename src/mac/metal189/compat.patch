@@ -45,7 +45,7 @@ index fb71983..81aac78 100644
  }
 
 diff --git a/src/gl/compat.mm b/src/gl/compat.mm
-index b7faa4c..0dd6ae8 100644
+index b7faa4c..fc84686 100644
 --- a/src/gl/compat.mm
 +++ b/src/gl/compat.mm
 @@ -9,12 +9,14 @@
@@ -127,30 +127,36 @@ index b7faa4c..0dd6ae8 100644
      cs->callDepth--;
  }
 
-@@ -1470,7 +1479,7 @@ struct AttribSnapshot {
+@@ -1469,8 +1478,8 @@ struct AttribSnapshot {
+     float polygonOffset[2];
      float lineWidth, pointSize;
      GLuint activeTexture;
-     bool lighting, fog, alphaTest, colorMaterial, normalize;
+-    bool lighting, fog, alphaTest, colorMaterial, normalize;
 -    GLenum alphaFunc, shadeModel, fogMode;
++    bool lighting, fog, alphaTest, colorMaterial, normalize, rescaleNormal;
 +    GLenum alphaFunc, shadeModel, fogMode, matrixMode;
      float alphaRef, fogDensity, fogStart, fogEnd, fogColor[4];
      float color[4];
      uint32_t texEnabled[8];
-@@ -1514,6 +1523,7 @@ API void APIENTRY glPushAttrib(GLbitfield mask) {
+@@ -1514,6 +1523,8 @@ API void APIENTRY glPushAttrib(GLbitfield mask) {
      s.alphaTest = cs->alphaTest;
      s.colorMaterial = cs->colorMaterial;
      s.normalize = cs->normalize;
++    s.rescaleNormal = cs->rescaleNormal;
 +    s.matrixMode = cs->matrixMode;
      s.alphaFunc = cs->alphaFunc;
      s.shadeModel = cs->shadeModel;
      s.fogMode = cs->fogMode;
-@@ -1602,14 +1612,37 @@ API void APIENTRY glPopAttrib(void) {
+@@ -1602,14 +1613,40 @@ API void APIENTRY glPopAttrib(void) {
              memcpy(cs->fogColor, s.fogColor, 16);
          }
      }
 -    if (mask & GL_TRANSFORM_BIT) cs->normalize = s.normalize;
 +    if (mask & GL_TRANSFORM_BIT) cs->matrixMode = s.matrixMode;
-+    if (mask & (GL_TRANSFORM_BIT | GL_ENABLE_BIT)) cs->normalize = s.normalize;
++    if (mask & (GL_TRANSFORM_BIT | GL_ENABLE_BIT)) {
++        cs->normalize = s.normalize;
++        cs->rescaleNormal = s.rescaleNormal;
++    }
      if (mask & GL_CURRENT_BIT) memcpy(cs->current[CA_COLOR], s.color, 16);
      if (mask & (GL_TEXTURE_BIT | GL_ENABLE_BIT)) memcpy(cs->texEnabled, s.texEnabled, sizeof s.texEnabled);
      if (mask & GL_TEXTURE_BIT) ctx->activeTexture = s.activeTexture;
@@ -185,7 +191,42 @@ index b7faa4c..0dd6ae8 100644
 
  // ---------------------------------------------------------------------------
  // fixed-function program generation
-@@ -2141,9 +2174,9 @@ static void bindCompatAttribs(Context* ctx, CompatState* cs, ProgramObj* p) {
+@@ -2028,7 +2065,8 @@ static void feedUniforms(Context* ctx, CompatState* cs, ProgramObj* p) {
+     writeMat(cs, p, "gl_ModelViewMatrix", mv);
+     writeMat(cs, p, "gl_ProjectionMatrix", pr);
+     writeMat(cs, p, "gl_ModelViewProjectionMatrix", mvp);
+-    if (findUniform(cs, p, "gl_NormalMatrix") >= 0 || findUniform(cs, p, "gl_ModelViewMatrixInverse") >= 0 ||
++    if (findUniform(cs, p, "gl_NormalScale") >= 0 || findUniform(cs, p, "gl_NormalMatrix") >= 0 ||
++        findUniform(cs, p, "gl_ModelViewMatrixInverse") >= 0 ||
+         findUniform(cs, p, "gl_ModelViewMatrixInverseTranspose") >= 0) {
+         Mat4 inv = inverse(mv);
+         Mat4 it = transpose(inv);
+@@ -2036,6 +2074,10 @@ static void feedUniforms(Context* ctx, CompatState* cs, ProgramObj* p) {
+         for (int c = 0; c < 3; c++)
+             for (int r = 0; r < 3; r++) nm[c * 3 + r] = it.at(r, c);
+         writeU(cs, p, "gl_NormalMatrix", nm, 9);
++        // RESCALE_NORMAL uses the length of row 2 of the inverse model-view matrix.
++        float len = sqrtf(nm[6]*nm[6] + nm[7]*nm[7] + nm[8]*nm[8]);
++        float scale = len > 0 ? 1.0f / len : 1.0f;
++        writeU(cs, p, "gl_NormalScale", &scale, 1);
+         writeMat(cs, p, "gl_ModelViewMatrixInverse", inv);
+         writeMat(cs, p, "gl_ModelViewMatrixInverseTranspose", it);
+     }
+@@ -2057,13 +2099,6 @@ static void feedUniforms(Context* ctx, CompatState* cs, ProgramObj* p) {
+             writeU(cs, p, std::string("gl_ObjectPlane") + C[c], g.objPlane[c], 4, u);
+         }
+     }
+-    float scale = 1;
+-    {
+-        float x = mv.at(0, 2), y = mv.at(1, 2), z = mv.at(2, 2);
+-        float l = sqrtf(x * x + y * y + z * z);
+-        if (l > 0) scale = 1 / l;
+-    }
+-    writeU(cs, p, "gl_NormalScale", &scale, 1);
+     for (int i = 0; i < 8; i++) writeU(cs, p, "gl_ClipPlane", cs->clipPlanes[i], 4, i);
+     float pt[7] = {ctx->pointSize, cs->pointSizeMin, cs->pointSizeMax, ctx->pointFadeThreshold, cs->pointAtt[0], cs->pointAtt[1], cs->pointAtt[2]};
+     const char* ptn[7] = {"size", "sizeMin", "sizeMax", "fadeThresholdSize", "distanceConstantAttenuation", "distanceLinearAttenuation",
+@@ -2141,9 +2176,9 @@ static void bindCompatAttribs(Context* ctx, CompatState* cs, ProgramObj* p) {
      VertexArray* vao = ctx->vao.get();
      bool isDefault = vao == ctx->defaultVao.get();
      for (const auto& a : p->refl.attributes) {
@@ -198,7 +239,7 @@ index b7faa4c..0dd6ae8 100644
          for (int k = 0; k < CA_COUNT; k++)
              if (a.name == kAttrNames[k]) idx = k;
          if (idx < 0) continue;
-@@ -2263,6 +2296,38 @@ ProgramObj* mglCompatPrepareDraw(Context* ctx, ProgramObj* prog) {
+@@ -2263,6 +2298,38 @@ ProgramObj* mglCompatPrepareDraw(Context* ctx, ProgramObj* prog) {
          prog = it->second.get();
          if (!prog) return nullptr;
      }
@@ -237,7 +278,7 @@ index b7faa4c..0dd6ae8 100644
      // GL_APPLE_vertex_point_size: fixed-function programs then write gl_PointSize, which the draw must use.
      ctx->compatVertexPointSize = !userProg && (cs->vertexPointSize || pointParamsActive(cs));
      feedUniforms(ctx, cs, prog);
-@@ -2312,7 +2377,6 @@ static void drawImmediate(Context* ctx, GLenum mode, const std::vector<ImmVertex
+@@ -2312,7 +2379,6 @@ static void drawImmediate(Context* ctx, GLenum mode, const std::vector<ImmVertex
          vao->bindings[i].stride = sizeof(ImmVertex);
      }
      if (cs->immGeneric) vao->version++;
@@ -245,7 +286,7 @@ index b7faa4c..0dd6ae8 100644
      mglDrawArraysInternal(ctx, mode, 0, (GLsizei)verts.size());
      if (cs->immGeneric) {
          for (int i = 0; i < kMaxVertexAttribs; i++)
-@@ -3135,6 +3199,54 @@ static const uint8_t* clientElement(const ClientArray& a, GLint i) {
+@@ -3135,6 +3201,54 @@ static const uint8_t* clientElement(const ClientArray& a, GLint i) {
      return base + (size_t)i * stride;
  }
 
