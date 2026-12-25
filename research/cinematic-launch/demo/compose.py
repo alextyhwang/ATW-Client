@@ -138,7 +138,7 @@ def both(name):
 def flight(name,trace,film,version):
     """The start as the launcher does it now: the picture in its header is where the flight begins, places from FilmPace (a trace, one a picture),
     each blended from the two pictures of the film around it. The film is read once, picture by picture; a jump back opens it again."""
-    at=[float(x)*60 for x in Path(trace).read_text().split()]; t0=1.33; n=len(at); path=S/'flight'/film
+    at=[float(x)*60 for x in Path(trace).read_text().split()]; t0=.92; n=len(at); path=S/'flight'/film
     ff=subprocess.Popen(['ffmpeg','-y','-v','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(R),'-i','-','-c:v','libx264','-preset','medium','-crf','19','-pix_fmt','yuv420p','-movflags','+faststart',str(O/f'{name}.mp4')],stdin=subprocess.PIPE)
     reader=None; here=-1; have={}
     def get(k):

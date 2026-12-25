@@ -951,6 +951,13 @@ int main(int argc, char *argv[]) {
         gamePid = launcher.pid();
         if (shows) {
             LaunchShow::put("pid", QByteArray::number(gamePid));
+            bool online = launcher.signedIn();
+#ifdef ATW_TESTING
+            online |= qEnvironmentVariableIsSet("ATW_TEST_ONLINE");
+#endif
+            // Space on the loading screen joins Hypixel, unless this start goes to a server anyway.
+            if (classic && online && !config.joinServerOnLaunch)
+                LaunchShow::put("online");
             words.follow(FS::combinePaths(FS::getLunarLogsPath(), QStringLiteral("renderer.log")), first);
         }
         if (!offline)

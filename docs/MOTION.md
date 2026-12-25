@@ -52,7 +52,7 @@ creeps on a little while there is no news.
 
 On Windows, a version with a film in `branding/film` has a camera flight through rooms instead of the squares, which comes to rest on the main menu's picture (`src/launch/film.*`).
 
-- The launcher shows the picture where the flight begins (`Scenes::Kind::Cover`), never its end. It fills the window after LAUNCH and begins to move once the letters have landed.
+- The launcher shows the picture where the flight begins (`Scenes::Kind::Cover`), never its end. It moves from the moment it fills the window, and the letters land over it: it never stands still.
 - `FilmPace` decides the speed and, in the gap after each room, whether the next room or the ending follows. All gaps look the same, so nobody sees the change. It aims at how long the
   last start took, goes no further into the ending than that says, never into the last 4.5 seconds before the game reports its own progress, and never stands still. Once the menu is drawn
   it arrives within half a second or fades.
@@ -62,8 +62,23 @@ On Windows, a version with a film in `branding/film` has a camera flight through
   picture, and Direct3D 11 hands that over. One picture is compared with its fingerprint before the film is shown. A driver that gets it wrong, or a card slower than 1.5 times the film's
   pace, gives the squares.
 - No film, no decoder, a player's own menu picture or less motion give the squares too. `data/tmp/launch-show/film` says why.
-- The menu's picture of such a version is the film's last picture. A film has two rooms of 11 seconds and an ending of 9, so a usual start sees each room once.
+- The menu's picture of such a version is the film's last picture. A usual start sees each room once.
+- A film can have a second ending (`spawn` in its `.json`), where a player appears on the server. `Film::finale` chooses, until the film is in an ending.
 - Making one: [research/cinematic-launch/scene](../research/cinematic-launch/scene/README.md). Why a film: [the research](research/cinematic-launch.md).
+
+### Straight into Hypixel
+
+In 1.8.9 one line below the bar offers to join Hypixel, and Space turns that on or off, whichever window has the keyboard. The last choice stays (`joinHypixel` in `config/theme.json`, off at
+first). The line is not there when the start is offline, nobody is signed in or a server was chosen in the settings.
+
+- `atw-launch` writes `online` when somebody is signed in, the launcher writes `join`. The game reads that once, when its menu would be drawn, writes `joining` and connects as a click on
+  Hypixel in the server list does (`Join.java`): once, without asking the other servers of the list and without sending a command.
+- The window stays over the connecting screens until the game writes `world` into `drawn`: the player has a place, and what is in view within 100 blocks is drawn (`Arrival.java`).
+  `joined-VERSION` keeps how long that took. The film fades into the game for 400 ms, because it has shaders and the game mostly has none.
+- Anything else uncovers the game at once with the screen it has: a refusal, an old sign-in, a question about a resource pack, an empty world, a game that ended, or 20 seconds. Launcher and
+  game both count those. Esc while the game loads leads to the menu, this once.
+- `show_test` plays all of it without a game. [scripts/tests/connect](../scripts/tests/connect/README.md) has a server for real starts, never Hypixel: `-Datw.join.test=127.0.0.1:PORT`
+  replaces the address and takes only this computer. `ATW_TEST_ONLINE` stands in for the sign-in, only in a build with `-DATW_TESTS=ON`.
 
 ## Closing
 

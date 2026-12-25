@@ -132,7 +132,7 @@ struct Film::Player {
     int width = 0, height = 0;
 
     std::thread thread;
-    std::atomic<bool> stop{false}, isReady{false}, hasFailed{false}, visible{false}, hasArrived{false}, hurried{false};
+    std::atomic<bool> stop{false}, isReady{false}, hasFailed{false}, visible{false}, hasArrived{false}, hurried{false}, toSpawn{false};
     std::atomic<double> expected{-1};
     std::atomic<bool> sure{false};
     std::mutex lock;
@@ -622,7 +622,28 @@ struct Film::Player {
         return true;
     }
 
-    bool draw(double place, float toLast) {
+    // What is in the picture right now, for the window that takes over.
+    void keep(ID3D11Texture2D* from) {
+        D3D11_TEXTURE2D_DESC d;
+        from->GetDesc(&d);
+        d.Usage = D3D11_USAGE_STAGING;
+        d.BindFlags = d.MiscFlags = 0;
+        d.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        Ref<ID3D11Texture2D> copy;
+        D3D11_MAPPED_SUBRESOURCE in{};
+        if (FAILED(device->CreateTexture2D(&d, nullptr, copy.put())))
+            return;
+        context->CopyResource(copy.get(), from);
+        if (FAILED(context->Map(copy.get(), 0, D3D11_MAP_READ, 0, &in)))
+            return;
+        QImage image = QImage(static_cast<const uchar*>(in.pData), int(d.Width), int(d.Height), int(in.RowPitch), QImage::Format_RGB32).copy();
+        context->Unmap(copy.get(), 0);
+        std::lock_guard<std::mutex> hold(lock);
+        kept = image;
+    }
+    QImage kept;
+
+    bool draw(double place, float toLast, bool there) {
         Picture first, second;
         double from = now();
         if (!around(tape, place, first, second))
@@ -639,6 +660,8 @@ struct Film::Player {
         if (old && around(old, oldPlace, first, second) && !drawPlace(target.get(), old, first, second, oldPlace, 2, float(oldLeft)))
             return false;
         lay(target.get(), final, QSize(width, height), toLast);
+        if (there)
+            keep(back.get());
         for (const Layer& layer : overlays)
             lay(target.get(), layer, layer.size, 1);
         from = now();
@@ -790,12 +813,15 @@ struct Film::Player {
             seen = visible;
             if (expected >= 0)
                 pace.expect(expected.exchange(-1), sure);
+            pace.finale(toSpawn);
             if (hurried)
                 pace.hurry();
             const double before = pace.at();
             if (fade <= 0)
                 pace.step(dt);
-            if (fade > 0 || (seen && pace.tooFar()))
+            // Too far from the menu's picture: fade to it. Too far from the spawn: the game itself comes next, from any picture.
+            const bool enough = seen && pace.tooFar() && toSpawn;
+            if (fade > 0 || (seen && pace.tooFar() && !enough))
                 fade += dt / .3;
             if (pace.jumps() != jumps) {
                 jumps = pace.jumps();
@@ -825,10 +851,11 @@ struct Film::Player {
                         over[i].changed = false;
                     }
             }
-            if (!draw(pace.at(), float(std::min(1., fade))))
+            const bool there = seen && !hasArrived && (enough || fade >= 1 || pace.arrived());
+            if (!draw(pace.at(), float(std::min(1., fade)), there))
                 return false;
             ++shown;
-            if (seen && (fade >= 1 || pace.arrived()))
+            if (there)
                 hasArrived = true;
         }
         return true;
@@ -887,6 +914,14 @@ void Film::expect(double seconds, bool sure) {
     player->expected = std::max(0., seconds);
 }
 void Film::hurry() { if (player) player->hurried = true; }
+void Film::finale(bool atSpawn) { if (player) player->toSpawn = atSpawn; }
+
+QImage Film::seen() const {
+    if (!player)
+        return {};
+    std::lock_guard<std::mutex> hold(player->lock);
+    return player->kept;
+}
 bool Film::arrived() const { return player && player->hasArrived; }
 
 QString Film::report() const {

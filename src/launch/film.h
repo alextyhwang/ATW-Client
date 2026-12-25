@@ -27,6 +27,7 @@ struct FilmPlan {
     double start = 0;           // the picture the launcher shows before; somewhere in the first room
     QVector<double> rooms;      // each starts in a gap
     double ending = 0, end = 0;
+    double spawn = 0, spawnEnd = 0;     // a second ending, where the player appears on a server; 0 without one
     QString folder, name;
 
     bool valid() const { return !rooms.isEmpty() && ending > rooms.last() && end > ending; }
@@ -48,16 +49,19 @@ public:
     void expect(double seconds, bool sure) { left = seconds; known = sure; }
     // The game is ready: arrive soon.
     void hurry() { hurried = true; }
+    // Which ending to fly to, if the film has two. In an ending it is too late to change.
+    void finale(bool spawn);
+    bool atSpawn() const { return goal > plan.ending; }
     // Moves on by dt seconds of real time.
     void step(double dt);
 
     double at() const { return place; }             // seconds in the film
     double speed() const { return rate; }
     // Where it would go on if it does not simply go on at the next gap: the ending, or after the last room the first one.
-    double other() const { return room + 1 < plan.rooms.size() ? plan.ending : plan.rooms.first(); }
+    double other() const { return room + 1 < plan.rooms.size() || (atSpawn() && !more) ? goal : plan.rooms.first(); }
     bool inEnding() const { return room < 0; }
     // The film comes to rest so gently that its last moments (kStill) already look like the menu's picture.
-    bool arrived() const { return inEnding() && place >= plan.end - (hurried ? kStill : 0) - 1e-6; }
+    bool arrived() const { return inEnding() && place >= goalEnd - (hurried ? kStill : 0) - 1e-6; }
     // Even flying fast it would keep the player waiting: fade to the last picture instead.
     bool tooFar() const;
     // Counts the jumps, so that a player knows when to change over; from is where the film was left.
@@ -67,9 +71,11 @@ private:
     static constexpr double kStill = .35;
     double roomEnd() const;
     double rest(int more) const;    // seconds of film to the end with so many rooms after this one
+    double goal, goalEnd;           // the ending it flies to
+    int more = 1;                   // rooms after this one, as far as is known now
 
     FilmPlan plan;
-    double place, rate = 0, left = 20;
+    double place, rate = 1, left = 20;      // it is seen moving, so it does not begin at a standstill
     int room = 0;                   // -1 in the ending
     int jumped = 0;
     bool hurried = false, known = false;
@@ -93,8 +99,12 @@ public:
     void overlay(int layer, const QImage& image, const QPoint& at);
     void expect(double seconds, bool sure);
     void hurry();
-    // At rest on the last picture.
+    // The ending at the server's spawn instead of the menu's picture.
+    void finale(bool atSpawn);
+    // At rest on the last picture. At the spawn also when the way there would take too long: the game shows itself then.
     bool arrived() const;
+    // What it showed when it arrived, without what lies on it.
+    QImage seen() const;
     // Out of sight at once. close() then waits for the decoder to end, which takes a moment.
     void hide();
     void close();

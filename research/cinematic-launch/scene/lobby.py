@@ -11,72 +11,85 @@ import numpy as np
 from scipy.interpolate import make_interp_spline
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'scripts/scenes'))
 from build import Scene
-from flight import SPEED, SWITCH, U, smooth
+from flight import SWITCH, U, smooth
 
-FINAL = (-17, 90.5, -39.5, 62, -5, 57)                     # where the old menu picture was taken (found by its trees), nearer and with a normal lens
-SECONDS, ENDING, LONG = 11 + 5 / 12, 10.5, 28           # of a room, of the ending; blocks of a cave
-LENS = 50                 # degrees from top to bottom: a normal video camera, about 26 mm
-AHEAD, DOWN = 9, 30       # how far ahead it looks; blocks of the island's file below a cave's beginning
+FINAL = (-17, 91, -39.5, 62, -3, 55)      # where the old menu picture was taken (found by its trees), nearer and with a normal lens
+# Where Hypixel puts a player who comes into this lobby: the eyes of somebody who stands there, with Minecraft's usual field of view.
+SPAWN = (-37.5, 73.62, .5, -90, 0, 70)
+# The camera slides: one tilt and one lens for the whole film (only at the spawn they become the player's), never a roll, and it turns only as much as the way needs.
+TILT, LENS = FINAL[4], FINAL[5]
+SPEED = 5.2                               # blocks a second in the caves
+SECONDS, ENDING, LONG = 14, {'e': 15, 'j': 17}, 28        # of a room, of the endings; blocks of a cave
+BEND, AHEAD, SOFT = 5.5, 8, 10              # how far a cave swings out; how far ahead it looks, and over how many blocks to each side it evens that out
+LEDGE = 1.5                               # how far a ledge reaches into the cave where it bends
+DOWN = 30                                 # blocks of the island's file below a cave's beginning
 CORNER = (16, DOWN, 34)
 # Where a cave begins (x, y, z), the places in between, where the next one begins.
-WAYS = {
-    'a': ((-125, 112, -26), [(-83, 111.5, -17), (-67, 109, -4), (-51, 106, -2)], (-36, 103, -10)),
-    'b': ((3, 106, 0), [(43, 107, -3), (57, 107, -5.5), (72, 106, -6)], (88, 105, -14)),
-    'e': ((-37, 92, -79), [(3, 93, -71), (4.5, 92.7, -60), (-.5, 91.5, -50)], None),
+WAYS = {        # a cave is left toward +z and entered toward -z, so the way between two is one arc
+    'a': ((-125, 109, -10), [(-83, 108, -6.2), (-69, 107.5, -5), (-55, 107, -6.2)], (-40, 106, -10)),
+    'b': ((0, 106, -10), [(43, 106.5, -6.2), (58, 106.5, -5), (73, 106.5, -6.2)], (88, 106, -10)),
+    # In the newest lobby (LOBBY3), a world of its own. Straight from behind something tall is in the way.
+    # It goes through between a tree and a post.
+    'j': ((-128, 89, -33), [(-78, 87, -29.5), (-64, 85.8, -24), (-52, 83.2, -16.2), (-46.4, 79.4, -8), (-41.5, 75, -1)], None),
+    'e': ((-41, 91, -79), [(-6.3, 91.6, -76.6), (.7, 91.6, -69.9), (3.1, 91.5, -60.9), (.7, 91.3, -51.9)], None),
 }
+# Blocks have whole places. A cave between them would be seen from elsewhere, and the picture would jump where the film goes on.
+assert all(q == int(q) for first, _, last in WAYS.values() for q in (*first, *(last or ())))
 
 
 def cave(u):
     """The way through a cave, from its beginning: a bend, so that no one looks through."""
     u = np.asarray(u, float)
-    return np.stack([u, .6 + .7 * np.sin(4 * np.pi * u / U + 1), -9 * np.sin(2 * np.pi * u / U)], -1)
+    return np.stack([u, np.full_like(u, .6), -BEND * np.sin(2 * np.pi * u / U)], -1)
 
 
 class Way:
     def __init__(s, name):
+        s.goal, s.seconds = SPAWN if name == 'j' else FINAL, ENDING.get(name)
         first, between, last = WAYS[name]
         before = cave(np.arange(-16, LONG + .1, 1.)) + first
         if last:
-            after = cave(np.arange(-3, 14.1, 1.)) + last
-        else:       # to rest on the menu's place, along its own look
-            y, p = math.radians(FINAL[3]), math.radians(FINAL[4])
+            after = cave(np.arange(-SOFT, LONG + .1, 1.)) + last
+        else:       # to rest at the goal, along its own look
+            y, p = math.radians(s.goal[3]), math.radians(s.goal[4])
             look = np.array([-math.sin(y) * math.cos(p), -math.sin(p), math.cos(y) * math.cos(p)])
-            after = np.array(FINAL[:3]) + look * np.arange(-12, 13, 2.)[:, None]
+            after = np.array(s.goal[:3]) + look * (np.arange(-2, 13, 2.) if name == 'j' else np.arange(-12, 13, 2.))[:, None]
         pts = np.vstack([before, between, after])
         at = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1) ** .8)])
         curve = make_interp_spline(at, pts, k=3)
-        p = curve(np.linspace(0, at[-1], 6000))
+        p = curve(np.linspace(0, at[-1], 60000))
         s.p, s.s = p, np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
         near = lambda q: float(s.s[np.linalg.norm(p - q, axis=1).argmin()])
         s.first, s.out = near(cave(SWITCH) + first), near(cave(LONG) + first)
-        s.last = near(cave(SWITCH) + last) if last else near(np.array(FINAL[:3]))
+        s.last = near(cave(SWITCH) + last) if last else near(np.array(s.goal[:3]))
         s.ends = not last
 
     def at(s, q):
         return np.array([np.interp(q, s.s, s.p[:, k]) for k in range(3)])
 
+    def heading(s):
+        """The direction along the way, evened out. In a cave it needs only what is the same in all of them."""
+        if not hasattr(s, 'yaw'):
+            q = np.arange(0, s.s[-1], .1)
+            a, b = (np.stack([np.interp(np.clip(q + d, 0, s.s[-1]), s.s, s.p[:, k]) for k in (0, 2)], -1) for d in (AHEAD - 4, AHEAD + 4))
+            yaw = np.degrees(np.unwrap(np.arctan2(-(b - a)[:, 0], (b - a)[:, 1])))
+            w = np.hanning(2 * SOFT * 10 + 1)
+            s.along, s.yaw = q, np.convolve(np.pad(yaw, SOFT * 10, 'edge'), w / w.sum(), 'valid')
+        return s.along, s.yaw
+
     def poses(s, qs, ks):
-        o = []
-        for q, k in zip(qs, ks):
-            here = s.at(q)
-            d = s.at(q + AHEAD) - here
-            d /= np.linalg.norm(d)
-            a, c = s.at(max(q - 5, 0)), s.at(q + 5)
-            u, v = here - a, c - here
-            turn = math.degrees(math.atan2(u[0] * v[2] - u[2] * v[0], u[0] * v[0] + u[2] * v[2]))
-            yaw, pitch = math.degrees(math.atan2(-d[0], d[2])), -math.degrees(math.asin(d[1])) * .7
-            yaw = FINAL[3] + ((yaw - FINAL[3] + 180) % 360 - 180) * (1 - k)
-            o.append(np.array([*here, yaw, FINAL[4] * k + pitch * (1 - k), turn * .16 * (1 - k), LENS + (FINAL[5] - LENS) * k]))
-        return o
+        yaw = np.interp(qs, *s.heading())
+        g = s.goal
+        return [np.array([*s.at(q), g[3] + ((y - g[3] + 180) % 360 - 180) * (1 - k), TILT + (g[4] - TILT) * k, 0, LENS + (g[5] - LENS) * k]) for q, y, k in zip(qs, yaw, ks)]
 
     def film(s, rate, sub):
         """The same speed in every cave; in the open, where everything is far away, a little faster."""
         if s.ends:
-            n = round(ENDING * rate) * sub
-            t, total, v = np.arange(n) / (n - 1), s.last - s.first, SPEED * ENDING / (s.last - s.first)
+            n = round(s.seconds * rate) * sub
+            t, total, v = np.arange(n) / (n - 1), s.last - s.first, SPEED * s.seconds / (s.last - s.first)
             f = v * t + (10 - 6 * v) * t ** 3 + (-15 + 8 * v) * t ** 4 + (6 - 3 * v) * t ** 5
             e = s.poses(s.first + total * f, smooth((t - .45) / .55))
-            e[-1] = np.array([*FINAL[:5], 0, FINAL[5]])
+            e[-1] = np.array([*s.goal[:5], 0, s.goal[5]])
             return e
         n = round(SECONDS * rate) * sub
         t = np.arange(n) / n * SECONDS
@@ -97,7 +110,7 @@ def island():
     s = Scene(LONG + 2 * pad, 56, 56, 1891)
     X, Y, Z = s.X - pad, s.Y - DOWN, s.Z - 34     # this cell is where the cave begins
     c = cave(X)
-    dy, dz = Y - c[..., 1], (Z - c[..., 2]) * np.cos(np.arctan(9 * 2 * np.pi / U * np.cos(2 * np.pi * X / U)))
+    dy, dz = Y - c[..., 1], (Z - c[..., 2]) * np.cos(np.arctan(BEND * 2 * np.pi / U * np.cos(2 * np.pi * X / U)))
     n1, n2, n3 = s.noise(9, 3), s.noise(14, 2), s.noise(5, 2)
     middle = (LONG - 1) / 2
     end = np.clip(np.minimum(X + 1, LONG - X) / 9, 0, 1) ** .55
@@ -108,7 +121,9 @@ def island():
     solid = np.where(dy > 0, (dy < 4.6 + 1.6 * end + 1.6 * n2) & (side < wide * (1 - .02 * dy ** 2)), (dy > -deep) & (side < wide * (1 - .55 * np.clip(-dy / deep, 0, 1) ** 1.6)))
     solid |= np.sqrt(dz ** 2 + dy ** 2) < 5.6
     solid &= (X >= -1 - 2 * np.clip(n1, -1, .9)) & (X <= LONG + 2 * np.clip(n1, -.9, 1))
-    hole = np.sqrt((dz / (3.3 + n3 * .9)) ** 2 + (dy / (3.1 + n3 * .7)) ** 2) < 1
+    # A ledge on the inner side of the bend, or daylight could be seen where one film part gives way to another.
+    ledge_ = LEDGE * np.exp(-((X - 14) / 7) ** 2) * (dz > 0)
+    hole = np.sqrt((dz / (3.3 + n3 * .9 - ledge_)) ** 2 + (dy / (3.1 + n3 * .7)) ** 2) < 1
     s.put(solid, 'stone')
     s.put(solid & (n2 > .25), 'andesite')
     s.put(solid & (n1 < -.55), 'cobblestone')
@@ -177,18 +192,18 @@ def island():
     s.save('lobbycave')
 
 
-def world():
+def world(name='a'):
     """The map with solid blocks where the camera must not be: (y, z, x) booleans and its corner."""
-    d = np.load(os.environ['LOBBY'])
+    d = np.load(os.environ['LOBBY3' if name == 'j' else 'LOBBY'])
     return (d['v'] > 0), d['at']
 
 
 def check():
     from scipy.ndimage import distance_transform_edt
-    solid, corner = world()
     pad = 45
-    far = distance_transform_edt(~np.pad(solid, pad))
     for name in WAYS:
+        solid, corner = world(name)
+        far = distance_transform_edt(~np.pad(solid, pad))
         w = Way(name)
         f = np.array(w.film(60, 1))
         i = np.floor(f[:, [1, 2, 0]] - corner[[1, 2, 0]] + pad).astype(int)
@@ -209,7 +224,7 @@ def plan(out):
     big = Image.new('RGB', (a.width + 600, a.height + 200), (14, 14, 30))
     big.paste(a, (400, 0))
     d = ImageDraw.Draw(big)
-    for name, c in (('a', (255, 230, 60)), ('b', (90, 230, 255)), ('e', (255, 140, 255))):
+    for name, c in (('j', (120, 255, 120)), ('a', (255, 230, 60)), ('b', (90, 230, 255)), ('e', (255, 140, 255))):
         f = np.array(Way(name).film(20, 1))
         xy = [((p[0] - corner[0]) * 9 + 400, (p[2] - corner[2]) * 9) for p in f]
         d.line(xy, fill=c, width=4)
