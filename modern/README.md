@@ -97,13 +97,19 @@ To try a build in a package, let `package.py` write it in and `atw-launch --inst
 | Steps | For |
 | --- | --- |
 | `enter`, `press LABEL`, `cmd /...`, `crowd 40`, `fake ...` | getting into the first world, pressing buttons, players only this client sees |
-| `settle SECONDS` | waits until every chunk in view is built. Before every measurement or picture |
+| `settle SECONDS` | waits for two seconds with every visible chunk built. Reports elapsed milliseconds including that confirmation. A timeout invalidates the run |
+| `unlimit`, `bench NAME SECONDS still`, `snap NAME` | uncap the world, time the scene, then save the game's own PNG in screenshots. Use `menu` on the title screen or `spin`, `sweep` and `fly` in the world. Reset the view between motions |
+| `fighters 40`, `fighters 80`, `traffic 10 8` | grow the local crowd to that many armored players, enable outlines and minimap, then apply ten rotation updates and emit eight critical particles per tick. `traffic 0 0` stops both. These calls exercise the client handler only |
 | `places`, `screen` | where everything that can be clicked lies, in pixels of the window, and which screen is open. For clicks from outside, with the system's own pointer: the steps below press inside the game, which also works when a real click does nothing |
 | `open`, `show`, `point`, `tap`, `find`, `use`, `size`, `scale`, `loadpacks` | the menus |
 | `rows ask`, `list FILE` | every setting and mod into a file, for the [search](../docs/SHARED_PAGES.md#searching) |
 | `settings`, `group NAME`, `set ID flip` (or `step 1`, `slide 0.5`, `reset`, `press`, `write WORDS`) | the Settings tab: count, open a group, use one setting |
 | `fail MINIMAP PATHS`, `fail`, `works` | makes parts (or pages, such as `MainMenu`) throw, ends that, lists what is on |
 | `bench`, `culling`, `map ...`, `cost` | [measuring](../docs/PERFORMANCE.md#measure), [culling](../docs/SPEED_MODS.md#traps), [the map](../docs/MAP.md#test-and-measure) |
+
+The `BENCH` line includes the full sample and two subsets. `tickFrames` counts frame intervals that include at least one game tick.
+`renderFrames` counts those in between. Each nonempty subset reports mean milliseconds and its own 1% low.
+Use the full `low1` for the decision. The split helps explain it.
 
 - Use a package of your own with an empty server list and volume 0. Settings copied from another package can name that package in `jvmArgs`; remove that, or the test
   writes there.

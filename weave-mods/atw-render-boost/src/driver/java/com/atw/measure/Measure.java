@@ -29,7 +29,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.BlockPos;
 import net.minecraft.world.WorldSettings;
 import net.minecraft.world.WorldType;
-import net.weavemc.api.ModInitializer;
 import net.weavemc.api.event.*;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.*;
@@ -38,7 +37,7 @@ import org.lwjgl.opengl.*;
  * Measures 1.8.9 by itself: does the steps of the file named by -Datw.measure, one in a line, writes what it finds beside it (.out), and ends. For
  * scripts/mac/classic_measure.py. Only ever in a throwaway package, with worlds on this computer.
  */
-public final class Measure implements ModInitializer {
+public final class Measure implements Runnable {
     private static Path plan, out;
     private static final Map<String, int[]> PICTURES = new HashMap<String, int[]>();
     private static final List<EntityOtherPlayerMP> CROWD = new ArrayList<EntityOtherPlayerMP>();
@@ -58,17 +57,16 @@ public final class Measure implements ModInitializer {
         catch (IOException full) { /* It is in the log too. */ }
     }
 
-    @Override public void init() {
+    public Measure() {
         String file = System.getProperty("atw.measure");
-        if (file == null) return;
         plan = Paths.get(file);
         out = Paths.get(file + ".out");
-        EventBus.subscribe(TickEvent.Post.class, e -> tick());
         EventBus.subscribe(RenderWorldEvent.class, e -> frame());
         EventBus.subscribe(RenderGameOverlayEvent.Post.class, e -> finished());
     }
 
-    private void tick() {
+    /** Once a tick, from Start. */
+    @Override public void run() {
         Minecraft game = Minecraft.getMinecraft();
         if (!ready) {
             if (game.currentScreen == null && game.theWorld == null) return;
@@ -85,6 +83,8 @@ public final class Measure implements ModInitializer {
             player.maxHurtTime = 10;
             player.setSneaking(fight && i % 7 == 3);
         }
+        Lobby.tick(game);
+        Frames.tick();
         if (picture != null || Frames.busy()) return;
         if (wait > 0) { wait--; return; }
         while (!steps.isEmpty() && wait == 0 && picture == null && !Frames.busy()) {
@@ -126,6 +126,14 @@ public final class Measure implements ModInitializer {
             case "ground": ground(game, w[1]); break;
             case "update": Class.forName("com.atw.renderboost.MacFrames").getField("lean").setBoolean(null, w[1].equals("lean")); break;
             case "engine": say("engine " + w[1] + " answered " + engine(w[1].equals("on") ? 1 : 0)); break;
+            // connect 127.0.0.1:PORT, then "entered" until the lobby is there, then "round NAME" for one round of it.
+            case "connect": Lobby.connect(game, w[1]); break;
+            case "entered": if (!Lobby.round()) { steps.addFirst(step(w)); wait = 1; } break;
+            case "round": if (Lobby.part() != 0 || Lobby.at() < 1 || Lobby.at() > 1.5) { steps.addFirst(step(w)); wait = 1; } else { say("ROUND " + w[1]); if (w.length > 2) Sampler.start(Long.parseLong(w[2])); Frames.profile = w.length > 2 ? Paths.get(plan + "." + w[1]) : null; Frames.begin(w[1], 19.9 - Lobby.at(), false); } break;
+            case "at": { double t = Lobby.at() - Double.parseDouble(w[1]); if (t < 0 || t > .2) { steps.addFirst(step(w)); wait = 1; } break; }
+            // Without showing frames, as hidden desktops hold that back: at most two wait for the graphics chip.
+            case "show": Frames.hidden = w[1].equals("off"); break;
+            case "set": set(w[1], w[2], w[3]); break;
             case "limit": Frames.limit = Frames.Limit.valueOf(w[1].toUpperCase(Locale.ROOT)); break;
             case "front": try { front(); } catch (UnsatisfiedLinkError none) { say("front: no library"); } break;
             case "library": System.load(rest); break;
@@ -171,6 +179,17 @@ public final class Measure implements ModInitializer {
             case "quit": say("DONE"); game.shutdown(); break;
             default: say("ERROR unknown " + w[0]);
         }
+    }
+
+    private static String step(String[] words) { return String.join(" ", words); }
+
+    /** A switch of a mod: static fields that are no constants. */
+    private static void set(String type, String name, String value) throws Exception {
+        Field field = Class.forName(type).getDeclaredField(name);
+        field.setAccessible(true);
+        Class<?> kind = field.getType();
+        field.set(null, kind == boolean.class ? (Object) Boolean.valueOf(value) : kind == int.class ? (Object) Integer.valueOf(value) : kind == long.class ? (Object) Long.valueOf(value)
+                : kind == float.class ? (Object) Float.valueOf(value) : kind == double.class ? (Object) Double.valueOf(value) : value);
     }
 
     /**
@@ -323,6 +342,7 @@ public final class Measure implements ModInitializer {
             me.rotationYaw = me.prevRotationYaw = (float) (pin[3] + turn);
             me.rotationPitch = me.prevRotationPitch = (float) pin[4];
         }
+        if (me != null) Lobby.camera(Minecraft.getMinecraft(), me);
         Frames.frame();
     }
 
