@@ -8,8 +8,8 @@ game in [GAME_MENUS.md](GAME_MENUS.md), the pages Mods, Packs and Skin in [SHARE
 Alex decided these. They hold for the launcher and the game.
 
 - **One font for everything**: ATW Pixel (`res/fonts/ATW-Pixel.ttf`), drawn by us with large square pixels ([its guide](../scripts/fonts/README.md)). A pixel of the font is one GUI pixel: a whole
-  number of real ones, never blurred or uneven. There are two sizes, normal text and a title twice as large, and a page needs the title seldom; everything else is told apart by its color.
-  Text takes `Type` in the game, `LaunchShow::words` in the launcher's scenes and `AtwTheme::font()` in its windows.
+  number of real ones, never blurred or uneven. The game's pages have one size, and twice
+  that for the name on a large picture; everything else is told apart by its color. Text takes `Type` in the game, `LaunchShow::words` in the launcher's scenes and `AtwTheme::font()` in its windows.
 - **The game's pages come in a few fixed sizes**, not one for every window: a GUI pixel is 2, 3, 4 or more real ones and everything is made of them. The usual screens show the same
   picture, with three mods in a row. [How](GAME_MENUS.md#sizes). The launcher's own window has one size and follows the system's scale.
 - **One wordmark**: ATW CLIENT on one line in raised pixel letters with a deep edge and a dark outline, ATW in the accent, CLIENT in white. Between letters 4/3 of a letter
@@ -53,7 +53,7 @@ because saving that writes the whole file from memory and would undo a choice ma
 ## Painting
 
 - Raised surfaces, the slider and the switches are painted, not bitmaps, so they stay sharp at every display scale.
-- The launcher's windows have 16 px for text and 32 for a name or a code that stands alone (`AtwTheme::kTextSize`, `kTitleSize`). `AtwTheme::typeSize` takes them to a size with whole real pixels: at 125 % the
+- The launcher's windows have 16 px for text, 24 for the tabs, headings and version numbers, and 32 for a name or a code that stands alone (`AtwTheme::kTextSize`, `kHeadSize`, `kTitleSize`). A name with a gray line below it is bold. `AtwTheme::typeSize` takes them to a size with whole real pixels: at 125 % the
   letters are those of 100 %, at 150 % one real pixel more for each of theirs. So never write a size into the stylesheet or a painter. Lines are 20 px apart. A row of two lines is 44 px high.
 - LAUNCH, CLOSE and ATW are outlined paths in `res/ui/launch-button` and `res/ui/window`, not letters of the font.
 - Text has grayscale antialiasing. ClearType colors the pixel letters on the translucent window.

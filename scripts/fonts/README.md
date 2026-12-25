@@ -10,9 +10,10 @@ python scripts/fonts/readability.py OUT
 ## Rules for a letter
 
 - **A cell is one pixel of the interface**: 2 to 6 real pixels, the same for everything on the screen. Every stroke and every gap is one cell, also the gap between two letters. Nothing is ever drawn
-  at a size in between, and a title is the same letters at twice the cell.
+  at a size in between, and a title is the same letters with a larger cell.
 - Capitals, digits and l are 7 cells high, small letters 5, and g, p and y go 2 below the line. So a line needs 9 cells and one free, and an accent stands up to 4 above the capitals.
 - e, a and s have three strokes and two gaps, so the small letters cannot have fewer than 5 cells. Minecraft's own font squeezes them there, and its e closes for the eye.
+- The launcher has a bold too (`ATW-Pixel-Bold.ttf`), made from the same grids: every stroke is one cell wider, but a gap of one cell stays open, or M and W would close up.
 - Digits are equally wide, so a number that changes stands still.
 - **Names and codes are read too.** I has feet, l is a bare stroke, 1 has a flag and a foot. The zero has a stroke in it, or it would be an O. The 5 has square shoulders and a hook, the S neither.
 - The w has its feet drawn in at the bottom, or it is taken for a u.
