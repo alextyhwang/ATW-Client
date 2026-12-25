@@ -117,7 +117,7 @@ def main():
         if options.metal:       # src/mac/atwgl: what its build.py made, and the list of a game that ran with it
             for name in ("atwgl.jar", "libatwgl.dylib", "looks"):
                 copy(options.metal / name, out / "runtime/metal189" / name)
-            tree(options.metal / "shaders", out / "runtime/metal189/shaders")
+            # FOLDER/shaders stays out: texts made from the game's own shaders. The library makes them again on the player's Mac.
         host(out, out / "runtime/java")
         copy(HERE.parent / "docs/MAC.md", out / "README.md")
         clean_package.clean(out)       # the base may be older than the script that made it

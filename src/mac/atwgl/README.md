@@ -71,6 +71,6 @@ Off by default. It shows only in 1.8.9 on a Mac whose package brings the library
 | Game | Settings, Performance: "Metal (new)", with "Next start" beside it while the choice does not count yet |
 | Start | `offlinelauncher.cpp`, before Weave: the agent and `-Datw.gl=metal`. `-Datw.metal.offered=true` tells the game that there is a switch, `atw.gl.on` that the library really draws |
 | Shader packs | A chosen pack wins: that start takes Apple's OpenGL. A pack picked while Metal draws is only written down and counts from the next start (`GameShaders.later`) |
-| Package | `create_mac_package.py --metal FOLDER` puts `atwgl.jar`, `libatwgl.dylib`, `looks` and `shaders/` into `runtime/metal189`. FOLDER is OUT of `build.py` after a test game ran with it, or the list is missing. The folder has to be writable, or the way back has no memory |
+| Package | `create_mac_package.py --metal FOLDER` puts `atwgl.jar`, `libatwgl.dylib` and `looks` into `runtime/metal189`, never `shaders/`: those texts are made from the game's own, and `looks` is enough to build all while the game loads. FOLDER is OUT of `build.py` after a test game ran with it, or the list is missing. The folder has to be writable, or the way back has no memory |
 
 No package has been made with it, and no game was started through the launcher's switch yet.
