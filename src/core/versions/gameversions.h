@@ -28,6 +28,9 @@ struct SpeedMod {
     qint64 size = 0;
     QStringList needs;          // ids of other speed mods it cannot start without
     QStringList without;        // ids of mods it cannot run beside: it draws the game itself (GameMods::holdBack)
+
+    // A build of our own, which comes with the version instead of from Modrinth: url is its place in the package.
+    bool here() const { return url == QLatin1String("versions/mods/") + file; }
 };
 
 struct Version {

@@ -54,9 +54,17 @@ def order(version):
     return tuple(int(part) for part in version.split("."))
 
 
-def speed_for(mods, system):
-    """The speed mods one system gets."""
-    return [{key: value for key, value in mod.items() if key != "system"} for mod in mods if mod.get("system", system) == system]
+def speed_for(mods, system, builds=None):
+    """The speed mods one system gets. A build of our own takes the place of Modrinth's file and comes with the version."""
+    chosen = []
+    for mod in mods:
+        if mod.get("system", system) != system:
+            continue
+        mod = {key: value for key, value in mod.items() if key != "system"}
+        if build := (builds or {}).get(mod["id"]):
+            mod.update(file=build.name, url="versions/mods/" + build.name, sha512=digest(build, "sha512"), size=build.stat().st_size)
+        chosen.append(mod)
+    return chosen
 
 
 def digest(path, kind="sha1"):
@@ -282,6 +290,8 @@ def main():
         files.append(listed.file(f"versions/mods/fabric-api-{name}.jar", value, cache.get(value, api).stat().st_size, api))
         files += [own(options.mods / each, "versions/mods/" + each) for each in (server.LOOK, f"ATW-{version}.jar")]
         files.append(own(setup, SETUP))
+        fast = speed_for(speed.get(version, []), system, server.builds_of(options.mods, version))
+        files += [own(options.mods / mod["file"], mod["url"]) for mod in fast if mod["url"].startswith("versions/")]
         if start := server.start_of(options.mods, version):
             files.append(own(start, f"versions/starts/{version}.txt.gz"))
         entry = {"files": sorted(files), "folders": folders, "jars": jars, "objects": listed.listing(listing)}
@@ -294,7 +304,7 @@ def main():
         catalog.append(({"id": version, "java": f"runtime/java-{major}", "assetIndex": assets["id"], "natives": native_key, "ui": ui["source"],
                          "mainClass": pin["mainClass"], "packFormat": pin["packFormat"], "vulkan": order(version) >= VULKAN_SINCE, "hudCaching": version not in BROKEN_HUD_CACHING,
                          "jvm": pin["jvm"], "classPath": list(classpath), "externalFiles": [n for k, n, *_ in pin["files"] if k == "EXTERNAL_FILE"],
-                         "mods": [f"fabric-api-{name}.jar", server.LOOK, f"ATW-{version}.jar"], "registry": registries[classpath[modern]], "speed": speed_for(speed.get(version, []), system)}, entry))
+                         "mods": [f"fabric-api-{name}.jar", server.LOOK, f"ATW-{version}.jar"], "registry": registries[classpath[modern]], "speed": fast}, entry))
 
     # 1.8.9 has no entry of its own here; its list lies in the package.
     if start := server.start_of(options.mods, "1.8.9"):

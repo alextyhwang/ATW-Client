@@ -8,7 +8,7 @@ there is [a plan for real Metal in 1.8.9](research/metal-1.8.9.md).
 
 ## How it is decided
 
-- **Iris and Pure Metal exclude each other.** Iris 1.12 knows OpenGL and Vulkan and ends the game on any other renderer. `speedmods.txt` says so with `~iris`, and
+- **Iris and Pure Metal exclude each other**, but for [our own build](#iris-on-pure-metal). Iris 1.12 knows OpenGL and Vulkan and ends the game on any other renderer. `speedmods.txt` says so with `~iris`, and
   `GameMods::holdBack` lets one of them wait before each start, by what `ShaderFiles::renderer` says. An Iris the player added always wins.
 - So the Shaders page says that shaders need OpenGL and offers it for the next start, if a look was seen with Apple's OpenGL on that version or the player has packs of their own. From there "Use Metal" leads back.
   Otherwise it says in one line that there are none yet (`ShaderDesk::openGlHelps`).
@@ -18,9 +18,10 @@ there is [a plan for real Metal in 1.8.9](research/metal-1.8.9.md).
 
 ## Iris on Pure Metal
 
-Not in any package yet: nobody has seen it in a game. Until then nothing about shaders changes for players. The way there is in [the plan](research/shaders-everywhere.md).
+On 26.4.1 shaders are drawn with Metal, by our own build of Pure Metal on which Iris 1.12 runs. **A package gets it when `pure-metal-VERSION+atw.N.jar` lies beside our mods** (MODS of `package.py`; `OWN_BUILDS` in
+`server.py` says for which versions). It then takes the place of Modrinth's file and comes with the version, from our server. Without it the package has the file from Pure Metal's makers, and the Shaders page offers no look on Metal.
 
-`scripts/mac/iris-on-metal/build.py` makes a build of the Pure Metal we ship on which Iris 1.12 runs, for 26.4.1. It fetches Pure Metal and [macos-metal-shaders](https://github.com/LaTruellePT/macos-metal-shaders), a copy of
+`scripts/mac/iris-on-metal/build.py` makes that build. It fetches Pure Metal and [macos-metal-shaders](https://github.com/LaTruellePT/macos-metal-shaders), a copy of
 it with the Iris part, both at fixed commits and under the Apache License 2.0, and puts `pure-metal.patch` on top.
 
 - **The patch leaves out what has nothing to do with Iris**: a third frame in flight, which shows clicks later, a pool of up to 4 GB for buffers and other thread priorities. Keep it so when a newer copy is taken in.
@@ -29,8 +30,21 @@ it with the Iris part, both at fixed commits and under the Apache License 2.0, a
   Pure Metal's makers does not say it, so nothing changes with that one.
 - While a pack is on, Pure Metal's own looks, its render scale and the simpler far ground rest. Its "Metal 4" is off as soon as Iris is there.
 - A new Iris can move the seven places the build hooks into (`mixin/iris`). A hook that finds nothing says so only in the log.
+- **Metal has no triangle fans.** The sky's dome is one, and drawn as triangles it leaves a flat grey sky and a dark hole at night (`MetalBackendBridge.drawFan`).
 
-`scripts/mac/shaders/try_packs.py` tries it: one game of at most four minutes that plays itself, with pictures, frames and a summary. The same script runs on Windows and Linux.
+M3 Pro, 2560x1440 in a window, 12 chunks, Complementary Reimagined at the same places, average FPS / 1% low, December 2026:
+
+| | Metal | Apple's OpenGL |
+| --- | --- | --- |
+| Low, day | 92 / 75 | 67 / 29 |
+| Medium, day | 63 / 56 | 48 / 22 |
+| Medium, night | 71 / 63 | 56 / 25 |
+| Medium, over water | 52 / 43 | 42 / 4 |
+
+On Medium the others reached, with Metal: Mellow 252, MakeUp 159, BSL 73, Complementary Unbound 56. With Apple's OpenGL the game crashed in Apple's driver when Complementary went from Low to Medium.
+
+`scripts/mac/shaders/try_packs.py` tries a build: a game that plays itself and ends itself, with pictures, frames and a summary. Its plans: `places` for the pictures and frames above, `packs` for the other packs, Nether, End, F3+T
+and window sizes, `stress` for memory. The same script runs on Windows and Linux. Compare the pictures with those of another renderer: names above heads are faint and the sea has small pale marks with Complementary everywhere.
 
 ## Measure
 

@@ -6,6 +6,7 @@
 //       src/core/mods/gamemods.cpp src/util/jarentry.cpp -lQt6Network -lQt6Core -lz
 #include "core/mods/gamemods.h"
 #include "launch/speedmods.h"
+#include "util/fs.h"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -245,6 +246,24 @@ int main(int argc, char** argv) {
             CHECK(GameMods::holdBack(mac, i.path, true).isEmpty() && GameMods::holdBack(mac, i.path).isEmpty() && i.jars() == before);
         }
         CHECK(!GameMods::besideInstead(f.path, "metal", "iris") && !GameMods::besideInstead(h.path, "metal", "iris"));
+    }
+    {   // A build of our own came with the version, so nothing is asked for on the network.
+        const QByteArray own = jar("metal");
+        const QString place = FS::combinePaths(FS::getPackageRoot(), QStringLiteral("versions/mods"));
+        QDir().mkpath(place);
+        Version mac = version;
+        mac.speed = {speed("metal", "own-build.jar", own)};
+        mac.speed[0].url = QStringLiteral("versions/mods/own-build.jar");
+        Folder f;
+        CHECK(mac.speed[0].here() && !version.speed[0].here());
+        run(mac, f);
+        CHECK(f.jars().isEmpty());
+        QFile file(place + "/own-build.jar");
+        CHECK(file.open(QIODevice::WriteOnly) && file.write(own) == own.size());
+        file.close();
+        run(mac, f);
+        CHECK(f.jars() == "own-build.jar");
+        file.remove();
     }
     {   // One is gone from the site, one was changed: neither gets in.
         server.files = {{"extra.jar", extra}};

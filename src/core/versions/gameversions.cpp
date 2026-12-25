@@ -31,14 +31,14 @@ bool plainPath(const QString& path) {
         && !path.contains(QLatin1Char('\\'));
 }
 
-// Only Modrinth's own files, by hash. A list with anything else in it is not ours.
+// Only Modrinth's own files, by hash, and what came with the version itself. A list with anything else in it is not ours.
 bool readSpeedMods(const QJsonArray& from, QVector<GameVersions::SpeedMod>& mods) {
     static const QRegularExpression name(QStringLiteral("^[^\\\\/:*?\"<>|]+\\.jar$")), hash(QStringLiteral("^[0-9a-f]{128}$"));
     for (const QJsonValue& value : from) {
         const QJsonObject each = value.toObject();
         GameVersions::SpeedMod mod{each["id"].toString(), each["name"].toString(), each["file"].toString(), each["url"].toString(),
                                    each["sha512"].toString().toLatin1(), qint64(each["size"].toDouble()), strings(each["needs"]), strings(each["without"])};
-        if (mod.id.isEmpty() || mod.name.isEmpty() || !name.match(mod.file).hasMatch() || !mod.url.startsWith(QLatin1String("https://cdn.modrinth.com/"))
+        if (mod.id.isEmpty() || mod.name.isEmpty() || !name.match(mod.file).hasMatch() || !(mod.url.startsWith(QLatin1String("https://cdn.modrinth.com/")) || mod.here())
                 || !hash.match(QString::fromLatin1(mod.sha512)).hasMatch() || mod.size <= 0)
             return false;
         mods << mod;

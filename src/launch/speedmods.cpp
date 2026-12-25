@@ -1,11 +1,13 @@
 #include "speedmods.h"
 
+#include <QFile>
 #include <QNetworkReply>
 #include <QUrl>
 
 #include <algorithm>
 
 #include "core/mods/gamemods.h"
+#include "util/fs.h"
 
 using namespace Atw::Core;
 
@@ -30,10 +32,26 @@ void SpeedMods::start() {
     notes << plan.notes;
     if (plan.missing.isEmpty())
         return end();
-    for (const GameVersions::SpeedMod& mod : plan.missing)
+    QVector<GameVersions::SpeedMod> away;
+    for (const GameVersions::SpeedMod& mod : plan.missing) {
+        if (!mod.here()) {
+            away << mod;
+            continue;
+        }
+        // One of our own builds: it came with the version.
+        QFile file(FS::combinePaths(FS::getPackageRoot(), mod.url));
+        QString error;
+        if (file.open(QIODevice::ReadOnly) && GameMods::install(mod, file.readAll(), folder, &error))
+            notes << QStringLiteral("Put %1 in.").arg(mod.file);
+        else
+            notes << QStringLiteral("%1 is missing: %2").arg(mod.name, error.isEmpty() ? file.errorString() : error);
+    }
+    if (away.isEmpty())
+        return end();
+    for (const GameVersions::SpeedMod& mod : away)
         total += mod.size;
     // Qt itself opens only a few connections at a time.
-    for (const GameVersions::SpeedMod& mod : plan.missing)
+    for (const GameVersions::SpeedMod& mod : away)
         get(mod);
     count();
     silence.start();

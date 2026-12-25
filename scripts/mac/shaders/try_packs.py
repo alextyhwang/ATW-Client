@@ -168,8 +168,9 @@ class Run:
         if not self.do("enter; wait 20", 60):
             return
         packs = self.game / "shaderpacks"
+        place = f"server tp @a {LAND[0]}; arrive {LAND[0]}; " if self.about.get("world") else ""
         self.do("unlimit; server gamerule advance_time false; server gamerule advance_weather false; server weather clear; server time set 2500; server gamemode creative @a; close;"
-                (f"server tp @a {LAND[0]}; arrive {LAND[0]}; " if self.about.get("world") else "") + f"look {LAND[1]}; settle 8; chams on; invis on", 40)
+                f"{place}look {LAND[1]}; settle 8; chams on; invis on", 40)
         # One within reach for the mark where to click, one further away, one nobody sees.
         self.do("fake Near 1.2 0 2.4; fake Rival 3 0 9; fake Ghost -3 0 7 invisible; wait 10; state; pack", 15)
         self.look("off", "wait 1", 5)
