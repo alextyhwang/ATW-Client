@@ -15,8 +15,18 @@ python scripts/benchmarks/lobby.py PACKAGE --allocations
 
 - PACKAGE is a throwaway copy without an account. Its own mods are kept in `lobby-own-mods` in it; each start puts them back, so a variant's jars never stay.
 - Build the test mod first: `scripts/build_mods.ps1 -Modules atw-render-boost -Tasks driverJar`.
-- A variant is a list with `;`: `jar:FILE`, `jvm:-Dx=y`, `env:NAME=VALUE`, or steps of the test mod. When only steps differ, A B B A is played within one start, which is quicker and quieter. A switch that a mod reads in
-  every frame is therefore worth having: `set CLASS FIELD VALUE` changes any static field that is not final.
+- A variant is a list with `;`: `jar:FILE`, `jvm:-Dx=y`, `env:NAME=VALUE`, or steps of the test mod such as `set CLASS FIELD VALUE`, which changes any static field that is not final.
+- **Give a new thing a switch that is read in every frame.** Then both variants run in one start and take turns every half second; the next round has them the other way round. The scene and other programs hit both alike.
+  Eight rounds take under four minutes. With files or Java arguments each round is a start of its own, and only large differences can be seen: equal rounds lie up to 20 % apart on a computer in use.
+- The answer is a difference with its reach, 19 times of 20: "B is faster", "B is slower", or "not decided", with the smallest difference that would have shown. The first tenth of a second after a change does not count.
+  A cache that needs longer to fill looks slower than it is.
+- `--a "burn 0" --b "burn 3"` makes B's frames 3 % longer on purpose: the test of the comparison itself. On December 25, 2026 it answered
+  -3.0 % +- 1.6 to that, and -0.9 % +- 2.4, "not decided", to two equal variants while other programs compiled.
+- `--rounds 4` without variants plays four rounds and gives their typical value: in each second of the scene the middle one of the four.
+- Each round says how many cores other programs used, which ones, and what the graphics chip ran at. More than one core is called DISTURBED. Averages of such rounds are too low; comparisons in turns stay sound.
+- The last words say it for the whole run: QUIET, and a number can stand alone, or DISTURBED with who and how much of the time, and then only a comparison in turns counts.
+- On Windows the game gets a higher priority while it is measured.
+- `--chip` says what the graphics chip does in a frame, at three window sizes; `--profile` the same for the game's thread; `--late 8` what frames over 8 ms were. The first two leave out moments in which another program had the chip.
 - `--picture` saves one picture of each part. Look at them when something was changed that draws.
 - On Windows `ATW_DESKTOP` names a program that keeps the game on a hidden desktop. Windows holds frames back there, so they are drawn but not shown, and at most two wait for the graphics chip. `--visible` shows them.
 
@@ -67,6 +77,7 @@ Milliseconds of the game's thread in a frame of 5.46 ms; the goal for all of it 
 
 - **About three fifths of the frame is spent inside OpenGL calls**, so fewer calls count for more than faster Java.
 - **A frame with a tick in it takes 8.7 ms, one without 5.1.** The 1% low is made of those: at 20 ticks a second and more than 160 FPS, every eighth or ninth frame has one.
+- **The graphics chip is not the limit**: 1280 x 720 instead of 2296 x 1292, a third of the pixels, gave no more frames (144 FPS in one start). At what rate the chip would become the limit is not known.
 - Turning at the edge of the crowd is the lightest part (307 FPS), standing, the fight and the list are the heaviest (125 to 136).
 - Garbage comes almost only from the game's thread. The largest single reason, at least an eighth of all of it, is `Entity.getHoverEvent`: the text for hovering over a name, made for names again in every frame.
 - The parts add up to more in some rounds than in others, by about a tenth between starts. Shares are steadier than milliseconds.

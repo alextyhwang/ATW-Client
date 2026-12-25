@@ -58,6 +58,9 @@ public final class Driver implements Runnable {
         Watch.tick();
         //#endif
         if (Bench.running()) return;
+        //#if MC >= 260400
+        if (Film.running()) return;
+        //#endif
         if (wait > 0) {
             wait--;
             return;
@@ -653,6 +656,25 @@ public final class Driver implements Runnable {
                 System.gc();
                 say("heap " + (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory() >> 20) + " MB after tidying");
                 break;
+            case "worldscale": {
+                // worldscale PERCENT [METALFX|BILINEAR] [OFF|LOW|HIGH]: Pure Metal draws the world smaller and scales it up. Not saved.
+                String[] w = with.split(" ");
+                Class<?> scale = Class.forName("io.github.imcinq.puremetal.scale.ScaleConfig");
+                if (w.length > 1) {
+                    Object way = null;
+                    for (Object each : scale.getMethod("upscaler").getReturnType().getEnumConstants()) if (each.toString().equals(w[1])) way = each;
+                    scale.getMethod("setUpscaler", way.getClass()).invoke(null, way);
+                }
+                if (w.length > 2) {
+                    // Without a public way to set it for one session, straight into the field.
+                    var sharp = scale.getDeclaredField("sharpening");
+                    sharp.setAccessible(true);
+                    for (Object each : sharp.getType().getEnumConstants()) if (each.toString().equals(w[2])) sharp.set(null, each);
+                }
+                scale.getMethod("setScaleTransient", int.class).invoke(null, Integer.parseInt(w[0]));
+                say("worldscale " + scale.getMethod("scale").invoke(null) + " " + scale.getMethod("upscaler").invoke(null) + " " + scale.getMethod("sharpening").invoke(null));
+                break;
+            }
             case "ownlook": {
                 // ownlook OFF|LOW|MEDIUM|HIGH: Pure Metal's own looks.
                 Class<?> looks = Class.forName("io.github.imcinq.puremetal.visual.Shaders");
@@ -711,6 +733,22 @@ public final class Driver implements Runnable {
                 }
                 break;
             }
+            //#if MC == 260401
+            case "film": Film.begin(with); wait = 1; break;
+            case "sunsides": com.atw.modern.shaders.SunSides.wanted = with.equals("on"); break;
+            case "fullwords": com.atw.modern.shaders.FullSize.wanted = with.equals("on"); break;
+            //#endif
+            //#if MC >= 260300
+            case "offscreen": {
+                // offscreen on|off: nothing goes to the window, so that a hidden desktop or a driver's limit does not set the pace.
+                for (String name : new String[]{"surfaceIsInvalid", "windowSurfaceNeedsReconfiguring"}) {
+                    var field = net.minecraft.client.Minecraft.class.getDeclaredField(name);
+                    field.setAccessible(true);
+                    field.setBoolean(Mc.mc(), with.equals("on") == name.equals("surfaceIsInvalid"));
+                }
+                break;
+            }
+            //#endif
             //#if MC >= 11900
             case "unlimit": Mc.mc().options.framerateLimit().set(260); Mc.mc().options.enableVsync().set(false); break;
             //#else
