@@ -111,12 +111,17 @@ final class MinimapTerrainManager {
         ground.in(null);
     }
 
+    private World bigIn;
+    private double bigX, bigY, bigZ;
+    private int bigIndoors;
+
     void tick(World world, double localX, double localY, double localZ, boolean expandedActive, boolean prewarmExpanded, double sight) {
         if (!terrainEnabled || world == null) {
             return;
         }
 
         long start = System.nanoTime();
+        bigIn = null;
         ground.in(world);
         if (rooms) inside.tick(world, ground, localX, localY, localZ, diorama);
         int indoors = rooms ? inside.opening(localY) : diorama ? TerrainCache.indoors(ground, localX, localY, localZ) : Ground.NONE;
@@ -134,12 +139,24 @@ final class MinimapTerrainManager {
         active.tick(world, ground, localX, localY, localZ, indoors, TerrainCache.BUDGET_NANOS, TerrainCache.MOST_SAMPLES);
         recordTerrainTick(active.work);
         if (rooms) inside.show(active, sight(expandedActive, sight));
-        // Once the small map is whole, the big one gets ready in the time that is left, so it opens whole. In Bed Wars it doesn't wait.
-        if (!expandedActive && (prewarmExpanded || normalCache.isWarm()) && System.nanoTime() - start <= TerrainCache.PREWARM_HEADROOM_NANOS) {
-            expandedCache.tick(world, ground, localX, localY, localZ, indoors, TerrainCache.PREWARM_NANOS, TerrainCache.PREWARM_SAMPLES);
-            recordPrewarmTick(expandedCache.work);
-        }
         maybeLogPerformance(System.nanoTime());
+        // Once the small map is whole, the big one gets ready in the time that is left, so it opens whole. In Bed Wars it doesn't wait.
+        if (expandedActive || !prewarmExpanded && !normalCache.isWarm() || System.nanoTime() - start > TerrainCache.PREWARM_HEADROOM_NANOS) return;
+        bigIn = world;
+        bigX = localX;
+        bigY = localY;
+        bigZ = localZ;
+        bigIndoors = indoors;
+    }
+
+    /** The second half of a tick, for the map that is not in view. Nothing when the first had no time to spare. */
+    void prepareBig() {
+        World world = bigIn;
+        bigIn = null;
+        if (world == null || !terrainEnabled) return;
+        ground.in(world);
+        expandedCache.tick(world, ground, bigX, bigY, bigZ, bigIndoors, TerrainCache.PREWARM_NANOS, TerrainCache.PREWARM_SAMPLES);
+        recordPrewarmTick(expandedCache.work);
     }
 
     /** wide is half of the map's side in blocks, seen from straight above. */

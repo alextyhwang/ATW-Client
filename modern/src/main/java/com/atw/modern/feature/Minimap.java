@@ -96,6 +96,7 @@ public final class Minimap {
 
     public void leave() {
         big = false;
+        pieces.forget();
         if (world == null) return;
         world = null;
         for (TerrainCache cache : caches) if (cache != null) cache.reset();
@@ -146,6 +147,8 @@ public final class Minimap {
 
     public void tick() {
         Config c = Config.get();
+        if (world == Mc.mc().level) pieces.rest();
+        else pieces.forget();
         if (!on()) return;
         if (chosenSmall != c.mapZoom) zoom.setLevel(false, chosenSmall = Math.max(0, Math.min(4, c.mapZoom)));
         if (chosenBig != c.mapBigZoom) zoom.setLevel(true, chosenBig = Math.max(0, Math.min(4, c.mapBigZoom)));
@@ -162,10 +165,30 @@ public final class Minimap {
             pointing = false;
         }
         LocalPlayer me = Mc.mc().player;
-        double x = me.getX() + panX, y = me.getY(), z = me.getZ() + panZ;
-        land.in(Mc.mc().level);
+        groundX = me.getX() + panX;
+        groundY = me.getY();
+        groundZ = me.getZ() + panZ;
         lunar(me);
         look(me);
+        pieces.begin(groundLater);
+    }
+
+    /** Off: in the tick itself. Can change while the game runs. */
+    public static boolean groundLater = Boolean.parseBoolean(System.getProperty("atw.groundLater", "false"));
+    /** The look at the ground for the last tick, at the beginning of the next frames, where nothing is being drawn yet: what is in view first, then the big map while it is only prepared. */
+    private final com.atw.optimalzone.map.AfterTick pieces = new com.atw.optimalzone.map.AfterTick(0, this::lookAtGround, this::prepareBig);
+    private double groundX, groundY, groundZ;
+    private int groundIndoors;
+    private boolean bigToo;
+
+    public void frame() { pieces.frame(); }
+
+    private void lookAtGround() {
+        bigToo = false;
+        if (world == null || world != Mc.mc().level) return;
+        Config c = Config.get();
+        double x = groundX, y = groundY, z = groundZ;
+        land.in(Mc.mc().level);
         int which = big ? BIG : SMALL;
         TerrainCache cache = cache(which);
         angled = c.map3d && Diorama.ready();
@@ -187,10 +210,14 @@ public final class Minimap {
         // Made here, or the first change would have to.
         if (inside.cache() != null && insideShader == null) insideShader = new Diorama("inside");
         // Once the small map is whole, the big one gets ready in the time that is left, so it opens whole. In Bed Wars it doesn't wait.
-        if (!big && (BaseAlert.base != null || cache.isWarm()) && System.nanoTime() - start <= TerrainCache.PREWARM_HEADROOM_NANOS) {
-            cache(BIG).setDiorama(angled);
-            cache(BIG).tick(world, land, x, y, z, indoors, TerrainCache.PREWARM_NANOS, TerrainCache.PREWARM_SAMPLES);
-        }
+        bigToo = !big && (BaseAlert.base != null || cache.isWarm()) && System.nanoTime() - start <= TerrainCache.PREWARM_HEADROOM_NANOS;
+        groundIndoors = indoors;
+    }
+
+    private void prepareBig() {
+        if (!bigToo || world == null || world != Mc.mc().level) return;
+        cache(BIG).setDiorama(angled);
+        cache(BIG).tick(world, land, groundX, groundY, groundZ, groundIndoors, TerrainCache.PREWARM_NANOS, TerrainCache.PREWARM_SAMPLES);
     }
 
     private final com.atw.optimalzone.map.MapPosition position = new com.atw.optimalzone.map.MapPosition();
