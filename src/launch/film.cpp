@@ -192,7 +192,7 @@ void FilmPace::step(double dt) {
     if (hurried)                    // to the spawn
         target = std::min(kSpawnFast, std::max(2., rest(0) / .25));
     else if (room < 0)              // the closer to the last stretch, the less of the way is given away
-        target = std::min(target, std::max(drift, ((known ? goalEnd - kKeep : std::max(goal + kTunnel, goalEnd - kKeep - left)) - place) / 1.6));
+        target = std::min(target, std::max(drift, ((known ? goalEnd - kKeep : std::max(goal + kTunnel, goalEnd - kKeep - .35 * left)) - place) / 1.2));
     if (!hurried || atSpawn())
         rate += (target - rate) * (1 - std::exp(-dt / (hurried ? .08 : .7)));
     place += rate * dt;
