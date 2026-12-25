@@ -25,6 +25,11 @@ public final class Bench {
         return count - 1;
     }
 
+    /** Frames are drawn but not shown (UnseenMixin). */
+    public static boolean unseen;
+    /** Counted by DrawCountMixin. */
+    public static long draws;
+
     static boolean running() {
         return name != null;
     }
@@ -65,6 +70,9 @@ public final class Bench {
 
     public static void frame() {
         Cost.frame();
+        //#if MC >= 260400
+        Lobby.frame();
+        //#endif
         //#if MC >= 260400
         GpuTime.frame();
         Film.frame();

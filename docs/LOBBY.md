@@ -1,6 +1,6 @@
 # The lobby
 
-A made-up lobby with the load of a large server's, for 1.8.9. It is the scene for the goal of 1,000 frames a second without shaders: change something, play the lobby, compare. It runs on this computer only and never touches
+A made-up lobby with the load of a large server's, for 1.8.9 and, [with some limits](#in-2641), 26.4.1. It is the scene for the goal of 1,000 frames a second without shaders: change something, play the lobby, compare. It runs on this computer only and never touches
 another server.
 
 ## Measure
@@ -26,9 +26,9 @@ python scripts/benchmarks/lobby.py PACKAGE --allocations
 - Each round says how many cores other programs used, which ones, and what the graphics chip ran at. More than one core is called DISTURBED. Averages of such rounds are too low; comparisons in turns stay sound.
 - The last words say it for the whole run: QUIET, and a number can stand alone, or DISTURBED with who and how much of the time, and then only a comparison in turns counts.
 - On Windows the game gets a higher priority while it is measured.
-- `--chip` says what the graphics chip does in a frame, at three window sizes; `--profile` the same for the game's thread; `--late 8` what frames over 8 ms were. The first two leave out moments in which another program had the chip.
+- `--chip` says what the graphics chip does in a frame, at three window sizes; `--profile` the same for the game's thread; `--late 8` what frames over 8 ms were, and what the slowest hundredth is made of. Start twice after new jars: the first start still loads classes that a player's package has prepared. The first two leave out moments in which another program had the chip.
 - `--picture` saves one picture of each part. Look at them when something was changed that draws.
-- On Windows `ATW_DESKTOP` names a program that keeps the game on a hidden desktop. Windows holds frames back there, so they are drawn but not shown, and at most two wait for the graphics chip. `--visible` shows them.
+- On Windows `ATW_DESKTOP` has to name a program that keeps the game on a hidden desktop; without it nothing starts. Windows holds frames back there, so they are drawn but not shown, and at most two wait for the graphics chip. Only `--visible` opens the game on the screen, whose rate then limits it.
 
 The round the game joins in and one more are played and not counted, because Java is still compiling. A round is 20 seconds, 18.8 of them measured. A start with one counted round takes about 80 seconds.
 
@@ -54,6 +54,20 @@ put in by the test mod (`Lobby.java`).
 | 8 to 12 | walks through the crowd |
 | 12 to 16 | a fight with six players |
 | 16 to 20 | stands with the player list open |
+
+## In 26.4.1
+
+```powershell
+python modern/build.py --test --cache CACHE --out MODS --java JAVA25/bin/java.exe 26.4.1
+python scripts/benchmarks/lobby.py PACKAGE --game 26.4.1 --driver MODS/ATW-26.4.1.jar --world WORLD
+```
+
+PACKAGE needs 26.4.1 installed (`atw-launch --install 26.4.1`), WORLD is any saved world of that version. `--a`, `--b`, `--rounds`, `--picture` and the last words are the same; a variant is `set CLASS FIELD VALUE`, `outlines on`, `outlines off`,
+`jvm:-D...` or `env:`. `--profile` plays one more round with Java's recorder and leaves `lobby.jfr`. `--chip`, `--late`, `--ticks` and `--allocations` are for 1.8.9 only.
+
+`lobby_scene.py` writes the scene down as text, from the same list of events that 1.8.9's packets are made of. `Lobby.java` in the driver sets the blocks through the game's own server, 128 blocks higher, and plays
+the rest. **Do not set these numbers beside those of 1.8.9:** the players exist in this client only, so no network is in it; the world's own server runs in the same program; levels and marks beside names are missing.
+On a hidden desktop Windows shows 128 frames a second there. So the test mod draws them without asking for the window's picture (`lobby show off`), as `show off` does in 1.8.9.
 
 ## Where a frame goes
 
