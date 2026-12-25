@@ -41,9 +41,6 @@ public final class FullSize {
     /** -Datw.words.full=false leaves words to the pack, as Iris does. The test driver changes it while playing. */
     public static boolean wanted = !"false".equals(System.getProperty("atw.words.full"));
 
-    /** Not looked at with OpenGL yet: there only with -Datw.words.full=true. */
-    private static final boolean ASKED = "true".equals(System.getProperty("atw.words.full"));
-
     private static final RenderPipeline DEPTH = RenderPipeline.builder()
             .withLocation(Mc.id("atw", "pipeline/words_depth"))
             .withVertexShader(Mc.id("minecraft", "core/screentriangle"))
@@ -70,7 +67,7 @@ public final class FullSize {
     /** The world begins: from here on words are ours, if a pack draws it. */
     public static void begin(Matrix4f viewRotation) {
         collecting = any = ready = false;
-        if (!Packs.IRIS || !wanted || failed || !ASKED && net.irisshaders.iris.pipeline.GraphicsBackend.isOpenGL() || !(Iris.getPipelineManager().getPipelineNullable() instanceof IrisRenderingPipeline)) return;
+        if (!Packs.IRIS || !wanted || failed || !(Iris.getPipelineManager().getPipelineNullable() instanceof IrisRenderingPipeline)) return;
         try {
             if (words == null) {
                 Minecraft mc = Mc.mc();

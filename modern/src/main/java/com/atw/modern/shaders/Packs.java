@@ -1,4 +1,4 @@
-//#only MC == 260401
+//#only MC == 260401 || MC == 12111
 package com.atw.modern.shaders;
 
 /** Whether Iris is in the game. Its classes may only be touched after asking: our hooks in Minecraft and Sodium run without it too. */

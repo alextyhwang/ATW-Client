@@ -301,8 +301,16 @@ class Run:
 
     def words(self, packs):
         """Names, a sign, floating words and outlines, by the pack and at full size, and films of small movements for shimmer. "only", "sizes", "films"."""
-        self.do("""server setblock 167 64 219 minecraft:oak_sign[rotation=8]{front_text:{messages:["One sign","with small","words on it","64 blocks"]}}; server setblock 170 64 220 minecraft:glass;"""
-                """server summon minecraft:text_display 169.6 66.5 221 {text:"Floating words",billboard:"center"}; server summon minecraft:text_display 172 65.4 223 {text:"Behind the wall, never seen",billboard:"center"}; server summon minecraft:text_display 167.3 64.35 216.0 {text:"Behind the hand",billboard:"center"}; server summon minecraft:text_display 167.5 63.2 238 {text:"Behind and in water",billboard:"center"}""", 20)
+        # In another world than the one it is made for, everything stands on a floor of its own, that much higher.
+        higher = self.about.get("higher", 0)
+        land = f"168.5 {64 + higher} 214.5"
+
+        def raised(steps):
+            return re.sub(r"(setblock|fill|text_display|minecraft:text_display) (\S+) ([\d.]+) (\S+)( \S+ [\d]+ \S+)?", lambda m: f"{m[1]} {m[2]} {float(m[3]) + higher:g} {m[4]}" + (" {} {} {}".format(m[5].split()[0], int(m[5].split()[1]) + higher, m[5].split()[2]) if m[5] and m[1] == "fill" else m[5] or ""), steps)
+        if higher:
+            self.do(raised("server fill 150 63 200 186 63 246 minecraft:sandstone; server fill 163 62 235 176 63 244 minecraft:water; wait 10") + f"; server tp @a {land}; arrive {land}; look 0 5; settle 8", 40)
+        self.do(raised("""server setblock 167 64 219 minecraft:oak_sign[rotation=8]{front_text:{messages:["One sign","with small","words on it","64 blocks"]}}; server setblock 170 64 220 minecraft:glass;"""
+                """server summon minecraft:text_display 169.6 66.5 221 {text:"Floating words",billboard:"center"}; server summon minecraft:text_display 172 65.4 223 {text:"Behind the wall, never seen",billboard:"center"}; server summon minecraft:text_display 167.3 64.35 216.0 {text:"Behind the hand",billboard:"center"}; server summon minecraft:text_display 167.5 63.2 238 {text:"Behind and in water",billboard:"center"}"""), 20)
         self.do((f"size {self.about['size']}; wait 20; " if "size" in self.about else "") + f"window", 30)
         many = len(self.about.get("only", [1]))
         for name in self.about.get("only", ["reimagined-medium"]):
@@ -317,7 +325,7 @@ class Run:
                 if self.about.get("night"):
                     self.do(f"server time set 18000; wait 24; snap try-words-{tag}-night; wait 8; server time set 2500; wait 10", 30)
                 for motion, view in (("turn", "60 -4"), ("walk", "60 -4")) if tag in self.about.get("films", ["100-full", "67-full"]) else ():
-                    self.do(f"server tp @a {LAND[0]}; look {view}; wait 16; film {motion}-{tag} 48 {motion} 1500 420 900 640; wait 5; server tp @a {LAND[0]}; arrive {LAND[0]}", 60)
+                    self.do(f"server tp @a {land}; look {view}; wait 16; film {motion}-{tag} 48 {motion} 1500 420 900 640; wait 5; server tp @a {land}; arrive {land}", 60)
 
     def places(self, packs):
         for level in ("LOW", "MEDIUM"):

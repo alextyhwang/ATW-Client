@@ -71,7 +71,7 @@ So on a Mac about four fifths grow with the number of pixels, and shadows alone 
 
 **Names, signs, floating words and outlines are drawn at the screen's own size**, after the pack has finished (`FullSize` in `modern/`, 26.4.1). So they stay sharp when the world is drawn smaller, and names are no longer
 faint. Words take the depth of the pack's solid world and of the hand, so they stand behind walls, players and the hand, and can be read in water. Lunar puts its names into Minecraft's list itself, so they are caught at the
-list. `-Datw.words.full=false` leaves words to the pack, an error does too, and so does OpenGL, where nobody has looked yet (`=true` tries it). Outlines get a target of the screen's size and are laid on after the world was scaled up; Lunar draws them against the world's depth, which is
+list. `-Datw.words.full=false` leaves words to the pack, and an error does too. Outlines get a target of the screen's size and are laid on after the world was scaled up; Lunar draws them against the world's depth, which is
 brought to that size first.
 
 **The shadow map gets no sides of solid blocks that look away from the sun** (`SunSides`): behind them the map is dark already. Leaves and plants keep all sides. `-Datw.shadow.sides=false` sends them all.
