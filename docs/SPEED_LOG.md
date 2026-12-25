@@ -90,6 +90,9 @@ v12's mods, landscape at 3024×1964, each switched at random every 16 frames in 
 |---|---|
 | Colors in half precision; up to 2 of 255 differ | 1.175/1.164, 1.158/1.058, 1.138/1.089 |
 | Sky after the solid ground | 1.174/1.259 while the world still loaded, then 1.197/1.111, 1.156/1.095 |
+| Lunar's HUD picture and the empty outline picture only in squares that hold something | 1.080/0.972, 0.999/0.846, 1.019/0.942, 1.088/0.990 |
+
+The map's relief kept as a picture (`MapPicture`), landscape at 3024×1964, eight rounds of three seconds in turns: 719, 787, 703, 771 without, 896, 846, 752, 861 with it.
 
 The lobby in full screen with v12's mods: 707/276 with the version that went out, 724/285 with half precision and single squares in one draw, which makes 400 draws of 1,000. One start and one round each.
 
