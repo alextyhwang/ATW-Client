@@ -6,8 +6,8 @@ package com.atw.optimalzone.map;
  */
 public final class MapChange {
     private static final boolean CALM = Boolean.getBoolean("atw.calm");
-    /** Milliseconds. The short one is a plain fade, for less motion. */
-    private static final int TIME = CALM ? 120 : 320;
+    /** Milliseconds. The short one is a plain fade, for less motion. Not final, so that a test can look at it slowly. */
+    static int time = CALM ? 120 : 340;
     /** How wide the soft edge is, in map pixels, and how much of the ground covers what lies below it. */
     private static final float SOFT = 14, COVERS = 240 / 255F;
     /** After so long without a picture nobody sees where it was. */
@@ -47,7 +47,7 @@ public final class MapChange {
     /** Once a frame, before anything is asked. */
     public void step(long now) {
         if (!running) return;
-        double part = (now - start) / 1e6 / (TIME * Math.max(0.4, Math.abs(to - from)));
+        double part = (now - start) / 1e6 / (time * Math.max(0.4, Math.abs(to - from)));
         if (part >= 1 || now - last > MISSED) {
             only = to == 1 == top;
             running = false;
@@ -106,13 +106,13 @@ public final class MapChange {
         to.at(MinimapCircle.x(segment) * away, MinimapCircle.y(segment) * away, in + (out - in) * Math.max(0, Math.min(1, (away - inner) / (outer - inner))));
     }
 
-    /** The one of the menus for what moves from one place to another: Reveal.inOut in ATW Rebrand. */
+    /** Slow at both ends, like the menus' own curve for what moves (Reveal.inOut in ATW Rebrand). That one makes most of its way within a tenth of a second, which on a map looks like a jump. */
     static float curve(double x) {
         if (x <= 0) return 0;
         if (x >= 1) return 1;
         double low = 0, high = 1, t = x;
         for (int i = 0; i < 20; i++) {
-            if (bezier(0.77, 0.175, t) < x) low = t; else high = t;
+            if (bezier(0.45, 0.25, t) < x) low = t; else high = t;
             t = (low + high) / 2;
         }
         return (float) bezier(0, 1, t);

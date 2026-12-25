@@ -302,7 +302,8 @@ public class PlayerMinimapRenderer {
         Minecraft mc = Minecraft.getMinecraft();
         if (mc.theWorld == null || mc.theWorld != tickWorld) return;
         long start = System.nanoTime();
-        terrainManager.tick(mc.theWorld, groundX, groundY, groundZ, expandedMapOpen, !expandedMapOpen && bedwarsBaseAlerts.hasBase());
+        double wide = expandedMapOpen ? bigSize(mc) / 2 * terrainManager.bigScale(zoom.expandedScale()) : MapArt.SMALL / 2.0 * zoom.normalScale(autoZoom.wanted());
+        terrainManager.tick(mc.theWorld, groundX, groundY, groundZ, expandedMapOpen, !expandedMapOpen && bedwarsBaseAlerts.hasBase(), wide);
         groundNanos = System.nanoTime() - start;
     }
 

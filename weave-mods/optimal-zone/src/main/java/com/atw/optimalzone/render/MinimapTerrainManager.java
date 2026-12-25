@@ -111,7 +111,7 @@ final class MinimapTerrainManager {
         ground.in(null);
     }
 
-    void tick(World world, double localX, double localY, double localZ, boolean expandedActive, boolean prewarmExpanded) {
+    void tick(World world, double localX, double localY, double localZ, boolean expandedActive, boolean prewarmExpanded, double sight) {
         if (!terrainEnabled || world == null) {
             return;
         }
@@ -127,19 +127,24 @@ final class MinimapTerrainManager {
             active.tick(world, ground, localX, localY, localZ, indoors, TerrainCache.PREWARM_NANOS, TerrainCache.PREWARM_SAMPLES);
             recordTerrainTick(inside.cache().work);
             recordPrewarmTick(active.work);
-            inside.show(active);
+            inside.show(active, sight(expandedActive, sight));
             maybeLogPerformance(System.nanoTime());
             return;
         }
         active.tick(world, ground, localX, localY, localZ, indoors, TerrainCache.BUDGET_NANOS, TerrainCache.MOST_SAMPLES);
         recordTerrainTick(active.work);
-        if (rooms) inside.show(active);
+        if (rooms) inside.show(active, sight(expandedActive, sight));
         // Once the small map is whole, the big one gets ready in the time that is left, so it opens whole. In Bed Wars it doesn't wait.
         if (!expandedActive && (prewarmExpanded || normalCache.isWarm()) && System.nanoTime() - start <= TerrainCache.PREWARM_HEADROOM_NANOS) {
             expandedCache.tick(world, ground, localX, localY, localZ, indoors, TerrainCache.PREWARM_NANOS, TerrainCache.PREWARM_SAMPLES);
             recordPrewarmTick(expandedCache.work);
         }
         maybeLogPerformance(System.nanoTime());
+    }
+
+    /** wide is half of the map's side in blocks, seen from straight above. */
+    private static int sight(boolean expanded, double wide) {
+        return (expanded ? MapProjection.EXPANDED : MapProjection.CORNER).sight(1, wide);
     }
 
     /** Once a frame, before the zoom is asked. */

@@ -19,8 +19,8 @@ public final class Inside {
     static final int AGAIN_TICKS = 15, AGAIN_WITHIN = 100;
     /** A place with a cover but no walls opens in the map of the surface after the first, and closes after the second. */
     private static final int COVER_TICKS = 30, UNCOVER_TICKS = 30;
-    /** The new map has to be known this many blocks around the player before it comes, but it is not waited for longer than so many ticks. */
-    static final int KNOWN = 48;
+    /** So many blocks around the player the room itself has to be found before its map comes. It is not waited for longer than so many ticks. */
+    static final int KNOWN = 32;
     private static final int WAIT_IN = 20, WAIT_OUT = 10;
     private static final int PROBE_EVERY = 4;
     /** How far a direction is followed, by the height of the ceiling, and how many columns under the sky end it. */
@@ -28,8 +28,8 @@ public final class Inside {
     /** The slice ends at least and at most this far above the feet. A change of its height has to last. */
     private static final int CUT_LEAST = 3, CUT_MOST = 12, CUT_TICKS = 8, CUT_JUMP = 4;
     /** What a tick may spend on finding the room: while its map is shown, and before that. */
-    private static final long FIND_NANOS = 150000, FIRST_NANOS = 300000, PREPARE_NANOS = 400000;
-    private static final int PREPARE_SAMPLES = 4096;
+    private static final long FIND_NANOS = 150000, FIRST_NANOS = 400000, PREPARE_NANOS = 1500000;
+    private static final int PREPARE_SAMPLES = TerrainCache.FILL_SAMPLES;
     /** A new pass comes early after this many blocks, but never sooner than after so many ticks. */
     private static final int WALKED = 8, PASS_TICKS = 8, REST_LEAST = 20, REST_MOST = 100;
     private static final double[] WAY_X = new double[WAYS], WAY_Z = new double[WAYS];
@@ -82,12 +82,12 @@ public final class Inside {
         return change.running() ? inside : change.resting(true);
     }
 
-    /** Once per tick, after the map of the surface: whether the map changes now. */
-    public void show(TerrainCache surface) {
+    /** Once per tick, after the map of the surface: whether the map changes now. sight is how many blocks away the farthest place on it is. */
+    public void show(TerrainCache surface, int sight) {
         if (world == null || change.resting(inside)) { waited = 0; return; }
         // Not while the player is within a block, where no room begins.
         if (inside && (slice.size() == 0 || !cache.canDraw()) || !surface.canDraw()) return;
-        boolean known = inside ? slice.knows(KNOWN) && cache.knows(KNOWN) : surface.knows(KNOWN);
+        boolean known = inside ? slice.knows(KNOWN) && cache.knows(sight) : surface.knows(sight);
         if (!change.running() && !known && ++waited < (inside ? WAIT_IN : WAIT_OUT)) return;
         waited = 0;
         change.aim(inside, System.nanoTime());

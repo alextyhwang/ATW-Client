@@ -22,6 +22,11 @@ public enum MapProjection {
         return screen / depth;
     }
 
+    /** How many blocks away the farthest place on a map is. radius is half of its side in map pixels, blocks is what one of them spans. */
+    public int sight(double radius, double blocks) {
+        return (int) Math.ceil(radius * blocks / scale / depth);
+    }
+
     // Preserve the horizontal detection range while keeping edge markers inside the frame.
     public float markerFit(float x, float y, float radius, boolean circle) {
         if (this == FLAT) return 1;

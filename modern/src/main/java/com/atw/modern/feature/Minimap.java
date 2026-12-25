@@ -170,6 +170,8 @@ public final class Minimap {
         TerrainCache cache = cache(which);
         angled = c.map3d && Diorama.ready();
         cache.setDiorama(angled);
+        double wide = size(big) / 2 * (big ? inside.bigScale(zoom.expandedScale()) : zoom.normalScale(auto.wanted()));
+        int sight = (!angled ? MapProjection.FLAT : big ? MapProjection.EXPANDED : MapProjection.CORNER).sight(1, wide);
         long start = System.nanoTime();
         if (c.mapRooms) inside.tick(world, land, x, y, z, angled);
         else inside.reset();
@@ -177,11 +179,11 @@ public final class Minimap {
         if (inside.active()) {
             // The surface stays ready for the way out.
             cache.tick(world, land, x, y, z, indoors, TerrainCache.PREWARM_NANOS, TerrainCache.PREWARM_SAMPLES);
-            inside.show(cache);
+            inside.show(cache, sight);
             return;
         }
         cache.tick(world, land, x, y, z, indoors, TerrainCache.BUDGET_NANOS, TerrainCache.MOST_SAMPLES);
-        if (c.mapRooms) inside.show(cache);
+        if (c.mapRooms) inside.show(cache, sight);
         // Made here, or the first change would have to.
         if (inside.cache() != null && insideShader == null) insideShader = new Diorama("inside");
         // Once the small map is whole, the big one gets ready in the time that is left, so it opens whole. In Bed Wars it doesn't wait.

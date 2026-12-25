@@ -19,14 +19,14 @@ class MapChangeTest {
             while (change.running()) {
                 float shown = frame();
                 assertTrue(room ? shown >= before : shown <= before);
-                assertTrue(Math.abs(shown - before) < 0.08F, "no jump: " + before + " to " + shown);
+                assertTrue(Math.abs(shown - before) < 0.035F, "no jump: " + before + " to " + shown);
                 before = shown;
                 frames++;
             }
             assertEquals(room ? 0 : 1, first);
             assertEquals(room ? 1 : 0, change.room());
             assertEquals(room, change.roomBelow());
-            assertEquals(320, frames * FRAME / 1e6, 8);
+            assertEquals(340, frames * FRAME / 1e6, 8);
         }
     }
 

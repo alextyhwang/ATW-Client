@@ -72,7 +72,7 @@ class InsideTest {
             inside.tick(world, blocks, x, feet, z, true);
             // As both clients do it. A frame long after ends a change at once.
             surface.tick(world, blocks, x, feet, z, inside.opening(feet), inside.active() ? TerrainCache.PREWARM_NANOS : TerrainCache.BUDGET_NANOS, inside.active() ? TerrainCache.PREWARM_SAMPLES : TerrainCache.MOST_SAMPLES);
-            inside.show(surface);
+            inside.show(surface, 60);
             inside.change().step(System.nanoTime() + 1_000_000_000L);
         }
     }
