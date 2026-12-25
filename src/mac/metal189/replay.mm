@@ -653,6 +653,7 @@ struct Replay {
     }
 };
 
+#include "crowd.inc"
 int main(int argc,char** argv) {
     if (argc!=2 && argc!=7 && argc!=8) {
         fprintf(stderr,"replay apple|DRIVER [TRACE FRAME WIDTH HEIGHT OUT.ppm [REPEATS]]\n");
@@ -678,6 +679,8 @@ int main(int argc,char** argv) {
         std::deque<Packet> storage;
         int iterations=argc>7 ? atoi(argv[7]) : 0;
         if (iterations<0 || iterations>5000) fail("invalid iteration count");
+        bool bodies=getenv("ATW_NATIVE_BODIES")!=nullptr;
+        if (bodies && (strcmp(argv[1],"apple") || !iterations)) fail("body test requires Apple and a repeat count");
         for (frame=0;frame<=unsigned(target);frame++) @autoreleasepool {
             replay.captured=false;
             for (ordinal=1;;++ordinal) {
@@ -706,6 +709,7 @@ int main(int argc,char** argv) {
         gzclose(in);
         if (iterations) {
             prepare=false;
+            if (bodies) { captureBodies(replay,iterations); return 0; }
             if (getenv("ATW_REPLAY_DUMP")) {
                 for (const auto& cmd:tape) {
                     auto& e=entries[cmd.op];

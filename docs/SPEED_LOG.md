@@ -20,6 +20,15 @@ word one to two seconds earlier.
 | Java on Linux: compiler threads at a lower priority (`-XX:ThreadPriorityPolicy=1 -XX:CompilerThreadPriority=6`), transparent huge pages (`-XX:+UseTransparentHugePages`). Both work without root in Java 17, 21 and 25 | not measured. In 26.4.1 the three compiler threads take three times as much as the one that draws, while new land comes |
 | Versions other than 26.4.1: lists for preparations with the classes that come after the menu (below) | not measured. All lists have to be made again for each release |
 
+## Native Metal
+
+C, 2026-12-25. [Body test](research/metal-1.8.9.md#native-body-test) from a 40-player recording, 2400×1560,
+two runs of 1,000 repeats after warmup, background CPU at most 1.50 cores. Times in ms. No window.
+
+| Step | Apple control | Native Metal | Scope |
+|---|---|---|---|
+| Instance 40 skinned bodies in one draw | 40 original body draws on black | Median submit 0.0084 both runs, GPU 0.1137 and 0.1135, mean frame interval 0.1324 and 0.1322 | 16 pixels differ, 12 by more than 8 in a channel. Isolated rendering cost only. No game speedup established. |
+
 ## Legacy Metal driver
 
 C, 2026-12-25, 1.8.9 at 2400×1560, distance 12, Render Regions, map and outlines on. Four offline launches in Apple, Metal, Metal, Apple order.

@@ -99,6 +99,27 @@ inclusive first and last call numbers to omit complete sections. Keep matrix sta
 `one` forces them into a single draw with the first layer's state, losing correct blending and alpha test. Both exclude rebuilding the buffers.
 These are counterfactuals. Output pictures come from the original frame before timing. No game or shipping renderer uses these omissions.
 
+### Native body test
+
+Choose a stable frame with the 36-byte skinned body vertices, two directional lights and a common lightmap.
+From the build directory, run
+
+```sh
+ATW_NATIVE_BODIES=body.metal nice -n 19 ./replay apple PRIVATE.gz FRAME WIDTH HEIGHT bodies.ppm 1000
+python3 /path/to/compare.py bodies.ppm bodies.ppm.metal.ppm --diff bodies-diff.png
+```
+
+[The extractor](../../src/mac/metal189/crowd.inc) reads meshes, skins, lightmap, matrices, poses and depth bias
+from the recorded game through Apple GL. It clears the target and draws just the original body calls for the control.
+The second image comes from [Metal](../../src/mac/metal189/native.mm) with one indexed draw, a skin texture array,
+the original two mesh variants and [pose evaluation on the GPU](../../src/mac/metal189/body.metal).
+Use an unhurt crowd without fog. This path assumes the regular body shader, common blend state and no shader pack.
+
+The timed loop alternates two shared pose buffers. `issue` includes copying poses, encoding and committing.
+`gpu` is the command buffer's end time minus its start time. `stream` includes waiting for both frames to finish.
+All three are in nanoseconds. Extraction, initial uploads, shader compilation and readback happen outside timing.
+The [result](../SPEED_LOG.md#native-metal) excludes ground, gear, names, outlines, hand, HUD and presentation.
+
 ## Original alternatives
 
 **A. gl4es on ANGLE.** Two finished parts, one window to make, two places in LWJGL to turn. It shows soon whether the picture is right and how much Metal brings. Its ceiling is lower: every call still goes
