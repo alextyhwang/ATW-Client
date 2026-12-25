@@ -32,7 +32,12 @@ public final class GroundBytes {
 
     static void step(Minecraft game, String[] w) throws Exception {
         switch (w[1]) {
-            case "note": noting = true; WRITTEN.clear(); break;
+            case "note":
+                noting = true;
+                WRITTEN.clear();
+                // Where Render Boost writes a piece itself, it says so: our hook in OptiFine's method may never be reached.
+                Class.forName("com.atw.renderboost.terrain.RegionGaps").getField("watcher").set(null, (java.util.function.BiConsumer<Object, ByteBuffer>) (range, data) -> wrote(data, range));
+                break;
             case "check": check(game); break;
             case "move":
                 moving = w[2].equals("on");

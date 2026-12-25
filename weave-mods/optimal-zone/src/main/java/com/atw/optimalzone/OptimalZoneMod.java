@@ -71,7 +71,7 @@ public class OptimalZoneMod implements ModInitializer {
         com.atw.optimalzone.crowd.Game.use(this);
         com.atw.optimalzone.crowd.Bodies.walls = config.behindWalls;
         java.util.function.Consumer<Runnable> outline = OverlayPart.OUTLINES.guard(Runnable::run);
-        occludedPlayerRenderer.later = work -> AfterShaders.add(() -> outline.accept(work));
+        occludedPlayerRenderer.later = work -> AfterShaders.behind(() -> outline.accept(work));
         bedwarsBaseAlertManager = new BedwarsBaseAlertManager(this);
         minimapRenderer = new PlayerMinimapRenderer(this, bedwarsBaseAlertManager);
         applyMapChoices();

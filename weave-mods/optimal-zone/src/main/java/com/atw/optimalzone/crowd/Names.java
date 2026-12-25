@@ -188,6 +188,7 @@ public final class Names {
     /** For somebody whose body is ours: they know their name's record and their light. */
     @SuppressWarnings("unchecked")
     static void draw(Bodies.Rig rig, double x, double y, double z, int block, int sky) {
+        if (skip) return;
         Render<Entity> render = (Render<Entity>) (Render<?>) rig.render;
         if (!open || writing || rig.sneaks) { old(render, rig.who, x, y, z); return; }
         if (rig.tag == null || rig.tag.gone) rig.tag = tag(rig.who);
@@ -322,7 +323,7 @@ public final class Names {
             for (int[] at : line.places) had |= at[0] == page;
             if (had) continue;
             for (int k = i; k < line.quads.count(); k++) if (line.quads.page(k) == page) quads++;
-            if (bank(page) == null) { BANKS.addKey(page + 1, new LabelBank()); PAGES.add(page); }
+            if (bank(page) == null) { BANKS.addKey(page + 1, new LabelBank()); PAGES.add(page == Quads.PLATES ? 0 : PAGES.size(), page); }
             line.places.add(new int[]{page, bank(page).put(line.quads, page, label), quads});
         }
     }
@@ -377,7 +378,7 @@ public final class Names {
         if (found.isEmpty()) { if (solid.count() + faint.count() > 0) no("nowhere"); return; }
         Line line = found.get(found.size() - 1);
         int plates = 0;
-        while (plates < faint.count() && faint.page(plates) == -1 && plates < 1) plates++;
+        while (plates < faint.count() && faint.page(plates) == Quads.PLATES && plates < 1) plates++;
         if (faint.count() != plates + solid.count() || !Quads.same(solid, 0, solid.count(), faint, plates)) no("passes differ " + solid.count() + "+" + plates + "/" + faint.count());
         if (!broken) faint.raise(solid, plates);
         line.quads = faint.copy();
@@ -451,6 +452,7 @@ public final class Names {
         private final FontRenderer from;
         private final float[] advance;
         private final float thick;
+        private final float[][] points;
         private Font(FontRenderer from) throws ReflectiveOperationException {
             this.from = from;
             if (widths == null) {
@@ -459,7 +461,18 @@ public final class Names {
             }
             advance = (float[]) widths.get(from);
             thick = bold.getFloat(from);
+            points = look(from);
         }
+
+        /** Once for each font. Whole squares when its picture cannot be read. */
+        private static float[][] look(FontRenderer from) {
+            try (java.io.InputStream in = Minecraft.getMinecraft().getResourceManager().getResource(from.locationFontTexture).getInputStream()) {
+                java.awt.image.BufferedImage image = javax.imageio.ImageIO.read(in);
+                int width = image.getWidth(), height = image.getHeight();
+                return width % 16 != 0 || height % 16 != 0 ? null : Letters.points(image.getRGB(0, 0, width, height, null, 0, width), width, height);
+            } catch (java.io.IOException | RuntimeException other) { return null; }
+        }
+        @Override public float[] points(int letter) { return points == null ? null : points[letter]; }
         static Font of(FontRenderer font) { return last; }
 
         /** Changes when the font does: another pack, Unicode on or off. */

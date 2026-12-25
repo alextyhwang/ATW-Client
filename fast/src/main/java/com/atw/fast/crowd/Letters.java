@@ -13,6 +13,26 @@ public final class Letters {
         float bold();
         /** RGB of a color code, 16 to 31 are the shadows. */
         int code(int number);
+        /** Where a letter of the plain picture has points, in eighths of its square: left, top, right, bottom. Null when nobody looked. */
+        default float[] points(int letter) { return null; }
+    }
+
+    /**
+     * For {@link Font#points}: looks through the plain picture, 16 letters in a row, its points as Java has them. A letter without any gets four zeros. Most letters fill
+     * less than half of their square, and the graphics card works on empty points like on others.
+     */
+    public static float[][] points(int[] argb, int width, int height) {
+        float[][] out = new float[256][];
+        int wide = width / 16, high = height / 16;
+        for (int letter = 0; letter < 256; letter++) {
+            int left = wide, top = high, right = 0, bottom = 0;
+            for (int y = 0; y < high; y++) for (int x = 0; x < wide; x++) {
+                if (argb[(letter / 16 * high + y) * width + letter % 16 * wide + x] >>> 24 == 0) continue;
+                left = Math.min(left, x); top = Math.min(top, y); right = Math.max(right, x + 1); bottom = Math.max(bottom, y + 1);
+            }
+            out[letter] = right == 0 ? new float[4] : new float[]{left * 8F / wide, top * 8F / high, right * 8F / wide, bottom * 8F / high};
+        }
+        return out;
     }
 
     /** The order of the plain picture, 16 in a row: the old code page 437 with Minecraft's own first rows. */
@@ -74,6 +94,16 @@ public final class Letters {
         float lean = italic ? 1 : 0;
         if (number != -1 && !pages) {
             float u = number % 16 * 8, v = number / 16 * 8, wide = 7.99F - 1;
+            float[] has = font.points(number);
+            if (has != null) {
+                float left = has[0], top = has[1], right = Math.min(wide, has[2]), bottom = Math.min(7.99F, has[3]);
+                if (right <= left || bottom <= top) return font.advance(number);
+                // The slant of the whole square, as far as it has gone there.
+                float high = lean * (1 - 2 * top / 7.99F), low = lean * (1 - 2 * bottom / 7.99F);
+                out.quad(Quads.LETTER + behind, -1, color, x + left + high, y + top, x + left + low, y + bottom, x + right + low, y + bottom, x + right + high, y + top,
+                        (u + left) / 128, (v + top) / 128, (u + right) / 128, (v + bottom) / 128);
+                return font.advance(number);
+            }
             out.quad(Quads.LETTER + behind, -1, color, x + lean, y, x - lean, y + 7.99F, x + wide - lean, y + 7.99F, x + wide + lean, y, u / 128, v / 128, (u + wide) / 128, (v + 7.99F) / 128);
             return font.advance(number);
         }

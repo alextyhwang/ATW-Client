@@ -5,6 +5,7 @@ import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
@@ -20,7 +21,9 @@ import org.lwjgl.opengl.GL20;
  * pack left it, by the same code as always. Without shaders nothing here runs but one question.
  */
 public final class AfterShaders {
-    private static final List<Runnable> WAITING = new ArrayList<>();
+    private static final List<Runnable> WAITING = new ArrayList<>(), BEHIND = new ArrayList<>();
+    /** Draws everybody of the picture once more, places only. False when there is nobody. */
+    public static BooleanSupplier people = () -> false;
     private static final FloatBuffer VIEW = BufferUtils.createFloatBuffer(16), LENS = BufferUtils.createFloatBuffer(16);
     private static Field loaded, shadow, depths;
     private static boolean looked, reached;
@@ -80,28 +83,34 @@ public final class AfterShaders {
         };
     }
 
-    public static void add(Runnable work) {
+    public static void add(Runnable work) { wait(work, WAITING); }
+
+    /** What shows somebody behind walls. It comes first, and never over people: whoever stands behind another player is hidden, as without a pack. */
+    public static void behind(Runnable work) { wait(work, BEHIND); }
+
+    private static void wait(Runnable work, List<Runnable> where) {
         if (shadows()) return;
-        if (WAITING.isEmpty()) {
+        if (WAITING.isEmpty() && BEHIND.isEmpty()) {
             VIEW.clear();
             GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, VIEW);
             LENS.clear();
             GL11.glGetFloat(GL11.GL_PROJECTION_MATRIX, LENS);
         }
-        WAITING.add(work);
+        where.add(work);
     }
 
     /** Right after the world was drawn, from AfterShadersHook. */
     public static void draw() {
         reached = true;
-        if (WAITING.isEmpty()) return;
-        List<Runnable> all = new ArrayList<>(WAITING);
+        if (WAITING.isEmpty() && BEHIND.isEmpty()) return;
+        List<Runnable> all = new ArrayList<>(WAITING), first = new ArrayList<>(BEHIND);
         WAITING.clear();
+        BEHIND.clear();
         if (!active()) return;
         Minecraft.getMinecraft().getFramebuffer().bindFramebuffer(true);
         GL20.glUseProgram(0);
         // First, because it may give the framebuffer another depth buffer.
-        OccludedPlayerRenderer.prepareStencilBuffer();
+        boolean stencil = OccludedPlayerRenderer.prepareStencilBuffer();
         fillDepth();
         GlStateManager.matrixMode(GL11.GL_PROJECTION);
         GlStateManager.pushMatrix();
@@ -118,6 +127,15 @@ public final class AfterShaders {
         GlStateManager.enableCull();
         GlStateManager.enableTexture2D();
         try {
+            if (!first.isEmpty()) {
+                boolean hollow = stencil && farPeople();
+                for (Runnable work : first) work.run();
+                if (hollow) {
+                    fillDepth();
+                    GlStateManager.depthFunc(GL11.GL_LEQUAL);
+                    GlStateManager.enableTexture2D();
+                }
+            }
             for (Runnable work : all) work.run();
         } finally {
             GlStateManager.matrixMode(GL11.GL_PROJECTION);
@@ -132,6 +150,67 @@ public final class AfterShaders {
             GlStateManager.depthFunc(GL11.GL_LEQUAL);
             GlStateManager.color(1, 1, 1, 1);
         }
+    }
+
+    private static final int PERSON = 0x80;
+
+    /** In our copy of the depth, whatever is a person in the picture becomes as far away as can be. Nothing can be behind it then. */
+    private static boolean farPeople() {
+        GL11.glEnable(GL11.GL_STENCIL_TEST);
+        GL11.glStencilMask(PERSON);
+        GL11.glClearStencil(0);
+        GlStateManager.clear(GL11.GL_STENCIL_BUFFER_BIT);
+        GL11.glStencilFunc(GL11.GL_ALWAYS, PERSON, PERSON);
+        GL11.glStencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_REPLACE);
+        GlStateManager.colorMask(false, false, false, false);
+        GlStateManager.depthMask(false);
+        // The pack drew them with a program of its own, so the depth is the same but for the last digits.
+        GlStateManager.enablePolygonOffset();
+        GlStateManager.doPolygonOffset(-2, -64);
+        boolean some;
+        try { some = people.getAsBoolean(); }
+        finally {
+            GlStateManager.doPolygonOffset(0, 0);
+            GlStateManager.disablePolygonOffset();
+        }
+        if (some) {
+            GL11.glStencilFunc(GL11.GL_EQUAL, PERSON, PERSON);
+            GL11.glStencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_ZERO);
+            GlStateManager.depthMask(true);
+            GlStateManager.depthFunc(GL11.GL_ALWAYS);
+            GlStateManager.disableTexture2D();
+            GlStateManager.disableCull();
+            GlStateManager.disableAlpha();
+            GL11.glDepthRange(1, 1);
+            GlStateManager.matrixMode(GL11.GL_PROJECTION);
+            GlStateManager.pushMatrix();
+            GlStateManager.loadIdentity();
+            GlStateManager.matrixMode(GL11.GL_MODELVIEW);
+            GlStateManager.pushMatrix();
+            GlStateManager.loadIdentity();
+            GL11.glBegin(GL11.GL_QUADS);
+            GL11.glVertex2f(-1, -1);
+            GL11.glVertex2f(1, -1);
+            GL11.glVertex2f(1, 1);
+            GL11.glVertex2f(-1, 1);
+            GL11.glEnd();
+            GlStateManager.matrixMode(GL11.GL_PROJECTION);
+            GlStateManager.popMatrix();
+            GlStateManager.matrixMode(GL11.GL_MODELVIEW);
+            GlStateManager.popMatrix();
+            GL11.glDepthRange(0, 1);
+            GlStateManager.enableAlpha();
+            GlStateManager.enableTexture2D();
+        }
+        GL11.glStencilMask(0xFF);
+        GL11.glStencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_KEEP);
+        GL11.glDisable(GL11.GL_STENCIL_TEST);
+        GlStateManager.colorMask(true, true, true, true);
+        GlStateManager.depthMask(true);
+        GlStateManager.depthFunc(GL11.GL_LEQUAL);
+        GlStateManager.enableCull();
+        GlStateManager.color(1, 1, 1, 1);
+        return some;
     }
 
     /** Everything drawn next covers the same pixels, but at this share of its distance from the eye. */

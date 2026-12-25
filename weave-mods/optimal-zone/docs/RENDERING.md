@@ -86,11 +86,13 @@ shining things), `ATW_CROWD_CALM` (rare asking); `0` before the start, or `Bodie
   whole where in view, flat behind blocks, and nothing over somebody who stands before the wall. Whoever is wholly hidden (`Sight`: rays through full blocks, asked again when somebody moved) is only the shape, without armor, things and
   layers; where a gap was missed, the shape shows in it. With whole players, outlines behind other players always show; the old way did that only for whoever happened to be drawn later.
 - **Layers the game still draws itself,** once the bodies stand: capes, arrows, blocks on the heads of players, built-in things in hands (chests, heads), bows being drawn, Lunar's cosmetics and its raised skins.
+- **What the pictures say** (`Cover`, once for each texture, where the game sends it): a box that shows nothing, such as a second layer nobody painted, is left out everywhere. On our Metal library a box without a hole is drawn without
+  mixing and only with the three sides toward the eye; not within three blocks, where the eye could be inside. A texture that came another way counts as unknown and is drawn whole.
 - **Drawn in the old way as a whole:** riding, sleeping, dying, spectators, children, somebody upside down, an emote, other model classes or boxes that do not follow Minecraft's rule for textures. Everybody: with OptiFine's own
   entity models or glowing textures. An error switches it off.
 - **With a shader pack** (`Packed`, `PackCrowd`) the pack draws everybody with programs of its own, into its shadow map and into the picture. Each person is worked out once a frame, in the first of the two that sees them, from the same
   records. The graphics card turns these into finished corners as OptiFine lays them out (`CornerShader`, transform feedback, OpenGL 3.1), in one buffer that both draw. What a pack asks for one by one, the number of the kind and the red
-  of a hit, is a piece of its own. Outlines and names wait until the pack has finished (`AfterShaders`). Everybody goes the old way without OpenGL 3.1, as on the Mac, or when a resource pack brings pictures of height or gloss for armor.
+  of a hit, is a piece of its own. Names and the shapes behind walls wait until the pack has finished (`AfterShaders`) and are drawn from the same buffers as without one; whole people behind walls (setting 0) one by one. Everybody goes the old way without OpenGL 3.1, as on the Mac, or when a resource pack brings pictures of height or gloss for armor.
   Switch: `ATW_CROWD_PACKS=0`, or `Bodies.packs` while the game runs.
 
 Traps:
@@ -102,9 +104,11 @@ Traps:
 - Parts that touch lie in one plane. `turn` in the record keeps the game's order there; without it armor has stripes between the legs.
 - With a shader pack somebody is only read while the picture is drawn: OptiFine leaves out in the shadow map what shines. Whoever has just changed goes the old way into the shadow map for one frame.
 - The shine on armor is drawn where the depth is the same to the last bit. So its corners come out of the same program as the armor's, with a switch, and not out of one of its own.
+- While a shader pack draws, its own framebuffers are bound. `StencilSetup.ready` adds a stencil to whatever is bound, and then the pack draws nothing but black. Ask it only after the pack.
 - With a shader pack the game's corners of an item are 56 bytes instead of 28, and the normal comes after the light (`Bodies.drawn`).
 - `-Datw.crowd.clock=log` writes every ten seconds where the time of a crowd goes, and what went the old way and why. Look there first: a level line drawn alone cost more than all names together, and nothing said so.
-- `Crowds.backend` gives the same records to another renderer (Metal). When it says no, OpenGL or the game draws in the same frame.
+- Where our Metal library draws, `Direct` gives it the same records in one call for bodies, things and shapes and one for names ([how](../../../fast/README.md#straight-to-metal)). When it says no, and for whole bodies behind walls and
+  everything in front, OpenGL draws in the same frame. `ATW_CROWD_DIRECT=0`, or `Direct.on` while the game runs, for comparisons.
 
 ## Name tags
 
@@ -126,7 +130,9 @@ A name costs Lunar about 60 calls to OpenGL. With `ATW_CROWD_NAMES` (on wherever
   the plate, the second only where the name is in view. Lunar lifts letters
   a little over their shadow; how far is read from the matrix while a name is written down.
 - LevelHead's line over a name goes into the same buffer (`Names.level`, asked by name, because it is another jar: a failed call says so once in the log). Whether a player has a level is asked once in 50 ms, for each at a moment of their own.
-- **The old way for one name:** sneaking, magic letters (`§k`), Lunar's own icon, another font, other passes than these two. For all: a shader pack or a running shader program. An error switches it off.
+- **The old way for one name:** sneaking, magic letters (`§k`), Lunar's own icon, another font, other passes than these two. For all: a running shader program. With a shader pack the names wait until it has finished. An error switches it off.
+- Plates lie in a buffer of their own (`Quads.PLATES`) and come before all letters. A letter's square is as tight as its picture, because the graphics card works on empty points like on others; the font's picture is read once.
+  On our Metal library a faint letter is only drawn where something hides it. Elsewhere the solid one, at the same depth, covers it.
 - The names now come after all living things of a frame and not each after its own, so the plate of one no longer darkens the letters of another in front of it.
 
 ## The map on the screen (`PlayerMinimapRenderer`)

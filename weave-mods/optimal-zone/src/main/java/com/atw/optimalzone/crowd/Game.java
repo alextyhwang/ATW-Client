@@ -22,14 +22,14 @@ public final class Game {
 
     private Game() {}
 
-    public static void use(OptimalZoneMod mod) { Bodies.mod = mod; }
+    public static void use(OptimalZoneMod mod) { Bodies.mod = mod; Direct.prepare(); }
 
     public static void begin() { Names.begin(); Bodies.begin(); }
 
     public static void end() { Bodies.end(); Names.end(); Clock.frame(); }
 
     /** The game deletes a texture. */
-    public static void gone(int texture) { GlBoxes.gone(texture); }
+    public static void gone(int texture) { GlBoxes.gone(texture); Covers.gone(texture); }
 
     private static MethodHandle light(String name) {
         try { return MethodHandles.publicLookup().findStaticGetter(OpenGlHelper.class, name, float.class); }

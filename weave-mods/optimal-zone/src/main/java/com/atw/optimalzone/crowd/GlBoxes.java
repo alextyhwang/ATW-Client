@@ -31,6 +31,7 @@ final class GlBoxes {
     }
 
     private static ContextCapabilities context;
+    private static final Boxes NONE = new Boxes(1);
     private static boolean core, able;
     private static Program body, outline, shine, flat, early;
     private static int cube, copier;
@@ -58,7 +59,7 @@ final class GlBoxes {
             cube = copier = world = picture = 0;
             atlas = null;
         }
-        return (able || HandOver.asked()) && !Game.shaders() && GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM) == 0 && OpenGlHelper.isFramebufferEnabled();
+        return able && !Game.shaders() && GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM) == 0 && OpenGlHelper.isFramebufferEnabled();
     }
 
     // ---- Textures ----
@@ -89,6 +90,14 @@ final class GlBoxes {
 
     /** The game deletes a texture, and its number can come back for another one. */
     static void gone(int texture) { if (atlas != null) atlas.forget(texture); }
+
+    /** It gets another picture under the same number: ours is old, and so is what we know of whoever wears it. */
+    static void changed(int texture) {
+        Atlas.Slot slot = atlas == null ? null : atlas.find(texture);
+        if (slot == null) return;
+        slot.stale = true;
+        Bodies.restart();
+    }
 
     private static void atlas(int size) {
         if (picture != 0) GL11.glDeleteTextures(picture);
@@ -125,16 +134,17 @@ final class GlBoxes {
 
     // ---- Drawing ----
 
-    /** False when neither the other way out nor this OpenGL can: nothing is drawn then. */
-    static boolean bodies() {
-        // Shining needs the very same depth, so it stays with whoever draws the bodies. Nobody else can yet.
-        if (Bodies.bodies.count() > 0 && Bodies.shines.count() == 0 && HandOver.boxes(Bodies.bodies, Crowds.BODIES_V1, picture, generation)) return true;
-        if (!able) return Bodies.bodies.count() == 0;
+    static void bodies() {
         prepare();
         if (Bodies.through) world();
+        // They are apart when our Metal library should have drawn them and then said no.
+        if (Bodies.closed.count() > 0) bodies(Bodies.closed, Bodies.bodies.count() > 0 ? NONE : Bodies.shines);
         if (Bodies.bodies.count() > 0) bodies(Bodies.bodies, Bodies.shines);
-        return true;
     }
+
+    /** The one large texture of all skins and armor, and how wide and high it is. */
+    static int picture() { return picture; }
+    static int size() { return atlas == null ? 1 : atlas.size; }
 
     private static void bodies(Boxes boxes, Boxes shining) {
         GlStateManager.enableDepth();
@@ -184,7 +194,6 @@ final class GlBoxes {
 
     /** First the shapes at their size, then the larger ones where those did not go. Each pixel takes one color only. */
     static void outlines() {
-        if (Bodies.walls == Bodies.FULL && HandOver.boxes(Bodies.fills, Crowds.FILLS_V1, 0, 0)) { HandOver.boxes(Bodies.edges, Crowds.EDGES_V1, 0, 0); return; }
         if (!able) return;
         prepare();
         if (Bodies.through && !depth) world();
@@ -332,10 +341,6 @@ final class GlBoxes {
     }
 
     static boolean able() { return able; }
-
-    /** The one large texture of all skins and armor, and how wide and high it is. */
-    static int picture() { return picture; }
-    static int size() { return atlas == null ? 1 : atlas.size; }
 
     static void many(int mode, int first, int corners, int many) {
         if (core) GL31.glDrawArraysInstanced(mode, first, corners, many);

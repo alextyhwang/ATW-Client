@@ -4,6 +4,8 @@ package net.optifine.util;
 public class LinkedList<T> {
     public native Node<T> getFirst();
     public native boolean isEmpty();
+    public native void addLast(Node<T> node);
+    public native Node<T> remove(Node<T> node);
 
     public static class Node<T> {
         public native T getItem();
