@@ -135,6 +135,7 @@ SHAPES = {
         public class Editor {
             private final Knob mods, looks, waves; private final Eye eye = new Eye(); private final String other = "addModsToRegion"; public final StringBuilder drawn = new StringBuilder();
             public Editor() { this(null); }
+            public int edge() { return 0x5500FFFF; }
             public Editor(String from) { mods = new Knob("mods"); looks = new Knob("btnCosmetics"); waves = new Knob("btnEmotes"); looks.when(() -> from == null); waves.when(() -> from == null); }
             private void logo(StringBuilder to) { to.append("LUNAR").append("CLIENT"); }
             public String draw() { drawn.setLength(0); for (Part k : new Part[] {mods, looks, waves, eye}) if (k.shown.getAsBoolean()) drawn.append(k.name); logo(drawn); return drawn.toString(); }
@@ -154,6 +155,8 @@ SHAPES = {
         }""",
     "com/moonsworth/lunar/client/Blank": """
         public class Blank { public static int ends; public static void look(int seconds) { try { if (seconds > 10) throw new IllegalStateException("ATW's main menu stayed blank"); } catch (IllegalStateException e) { ends++; } } }""",
+    "com/moonsworth/lunar/client/Leave": """
+        public class Leave { public static boolean on = true; public static int asked, others; public void join() { others++; } public void leave(Object world) { if (!on) return; String words = others > 0 ? "gui.closeWorldPrompt" : "gui.smartDisconnect"; asked += words.length(); } }""",
     "com/moonsworth/lunar/client/Profile": "public class Profile { public final String name; public Profile(String name) { this.name = name; } }",
     "com/moonsworth/lunar/client/Profiles": """
         import java.util.*;

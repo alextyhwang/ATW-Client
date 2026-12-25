@@ -97,7 +97,7 @@ final class TextBox {
         if (caret != other) {
             float a = start + part(visible, Math.min(caret, other) - from, type) * s, b = start + part(visible, Math.max(caret, other) - from, type) * s;
             // Every letter ends with a gap of an eighth of its size; the same gap goes in front.
-            Page.mark(a - size / 8, b - a + size / 8, y, type, 5, 0xB0000000 | Theme.accent().middle);
+            Page.mark(a - size / Type.GRID, b - a + size / Type.GRID, y, type, 5, 0xB0000000 | Theme.accent().middle);
         }
         if (!visible.isEmpty()) Page.text(visible, x, y, type, Surface.TEXT);
         if (focused && (System.nanoTime() - awake) / 500_000_000L % 2 == 0)

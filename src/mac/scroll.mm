@@ -9,6 +9,7 @@
 #import <AppKit/AppKit.h>
 #import <os/lock.h>
 #include <atomic>
+#include <objc/runtime.h>
 
 static os_unfair_lock lock = OS_UNFAIR_LOCK_INIT;
 static double fingers, after, wheel;
@@ -76,6 +77,47 @@ static NSView* gameView(NSView* view) {
     return nil;
 }
 
+// macOS renews the surface of a window whose size changes at once, on its main thread. The game's thread may be handing over a picture just then, and Java ended with a crash in Apple's
+// driver, now and then while somebody dragged the window's corner. So this renewal waits until the game's thread asks for it between two pictures (Retina.renew), which then stands still for it.
+static std::atomic<bool> renewed{true}, held{false};
+static bool renewing;       // main thread only
+static void (*renewNow)(id, SEL);
+
+static void renewLater(NSOpenGLContext* context, SEL name) {
+    if (held && !renewing && NSThread.isMainThread && context.view && gameView(context.view) == context.view)
+        renewed = false;
+    else
+        renewNow(context, name);
+}
+
+static void hold() {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        Method update = class_getInstanceMethod(NSOpenGLContext.class, @selector(update));
+        renewNow = (void (*)(id, SEL))method_getImplementation(update);
+        method_setImplementation(update, (IMP)renewLater);
+        held = true;
+    });
+}
+
+static void renew(NSView* view) {
+    if (![view respondsToSelector:@selector(openGLContext)])
+        return;
+    renewing = true;
+    [(NSOpenGLContext*)[(id)view openGLContext] update];
+    renewing = false;
+}
+
+extern "C" __attribute__((visibility("default"))) void Java_com_atw_rebrand_render_Retina_renew(void* env, void* self) {
+    if (renewed.exchange(true))
+        return;
+    dispatch_sync(dispatch_get_main_queue(), ^{
+        for (NSWindow* window in NSApp.windows)
+            if (NSView* view = gameView(window.contentView))
+                renew(view);
+    });
+}
+
 // Pixels per point in percent, 0 without a window. LWJGL has a switch for this, but Lunar's build for Apple Silicon always says NO here, whatever the switch says.
 // Retina.java calls it on the game's thread right after LWJGL made a window, as LWJGL itself does: the main thread is free then.
 extern "C" __attribute__((visibility("default"))) int Java_com_atw_rebrand_render_Retina_sharpen(void* env, void* self) {
@@ -87,8 +129,8 @@ extern "C" __attribute__((visibility("default"))) int Java_com_atw_rebrand_rende
                 continue;
             view.wantsBestResolutionOpenGLSurface = YES;
             // A window that is made anew keeps its context, which has to hear of it.
-            if ([view respondsToSelector:@selector(openGLContext)])
-                [(NSOpenGLContext*)[(id)view openGLContext] update];
+            hold();
+            renew(view);
             percent = int(lround([view convertSizeToBacking:NSMakeSize(100, 100)].width));
         }
     };

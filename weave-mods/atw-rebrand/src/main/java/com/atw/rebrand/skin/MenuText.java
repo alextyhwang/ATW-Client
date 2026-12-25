@@ -48,8 +48,8 @@ public final class MenuText {
         float unit = Paint.open(), size = titled ? Type.of(Type.ROW) : size(font, unit), middle = onButton ? MenuShapes.buttonMiddle() * unit : (float) (y + halfHeight) * unit;
         // Lunar draws a dark copy one unit away as a shadow; the design's falls further on buttons.
         if (dark) { argb = onButton ? Surface.TEXT_SHADOW : 0xB0171721; middle = middle - (onButton ? 0 : unit) + 2 * Paint.s; x -= 1; }
-        if (titled) Type.draw(clean, size, (float) x * unit, middle - size * 0.375f, argb, 2 * Paint.s, Surface.DROP);
-        else Type.draw(clean, size, (float) x * unit, middle - size * 0.375f, argb);
+        if (titled) Type.draw(clean, size, (float) x * unit, middle - Type.capitals(size) / 2, argb, 2 * Paint.s, Surface.DROP);
+        else Type.draw(clean, size, (float) x * unit, middle - Type.capitals(size) / 2, argb);
         Paint.close();
         return (float) x + Type.width(clean, size) / unit;
     }

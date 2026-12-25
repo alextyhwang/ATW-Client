@@ -14,7 +14,7 @@ which of Lunar's screens may open: [BRANDING.md](BRANDING.md#lunars-look-never-s
 
 ## Building blocks
 
-- **A few fixed sizes, nothing between them.** Every page is made of GUI pixels, squares of 2 to 6 real pixels, and a window only decides how many (`Room.cell`). Letters, rows, gaps, edges, icons and
+- **A few fixed sizes, nothing between them.** Every page is made of GUI pixels, squares of 2 real pixels and more, and a window only decides how many (`Room.cell`). Letters, rows, gaps, edges, icons and
   panels all count in them, so a page is the same picture at every size and nothing in it is ever rounded alone. The space around a page takes the rest.
 - **`Room` decides alone**: how large a GUI pixel is, and the page's room. The numbers in the pages are design pixels, two for each GUI pixel, counted from the middle at 720, 405. So write even
   sizes, even x and odd y, or something stands between two pixels; `RoomTest` finds it. `Paint` turns them into real pixels: `Paint.x`, `Paint.y`, `Paint.s`, and `Paint.loose` for what moves.
@@ -25,28 +25,36 @@ which of Lunar's screens may open: [BRANDING.md](BRANDING.md#lunars-look-never-s
 
 ### Sizes
 
-| Window, real pixels | One GUI pixel | Letters |
-| --- | --- | --- |
-| up to 1080 lines | 2 | 16 |
-| 2340 x 1320 and more, such as 2560 x 1440 | 3 | 24 |
-| 3120 x 1760 and more, such as 3840 x 2160 | 4 | 32 |
-| 3900 x 2200 and more; 4680 x 2640 and more | 5; 6 | 40; 48 |
+| Window, real pixels | One GUI pixel | Letters | On large buttons |
+| --- | --- | --- | --- |
+| 1280 x 720, and all below 1800 x 999 | 2 | 16 | 24 |
+| 1920 x 1080 | 3 | 24 | 40 |
+| 2560 x 1440, 3440 x 1440 | 4 | 32 | 48 |
+| 3840 x 2160 | 6 | 48 | 72 |
 
+- **The usual screens show the same picture**: each has 640 x 360 GUI pixels, just what a page with three cards needs (`Room.ACROSS`, `DOWN`). `DOWN` is a little less, so that a window with a title bar
+  and a taskbar keeps the size of its full screen.
+- **Three mods in a row, always.** Two only where three have no room. A window between two sizes gets wider cards, up to four fifths of it, and longer lists.
 - **On a screen with more pixels for a point, such as a MacBook's, a GUI pixel has two points** where that leaves 540 x 320 of them: 4 real pixels in a window of 2400 x 1560 and also of 2400 x 1350.
   With 3 a capital is 9 points tall, which is hard to read. The page takes less room before its letters get smaller. `Paint.screen` asks the game; `-Datw.pointScale=2` pretends in a test.
-- More room gives more, not larger: four cards in a row and more rows from about 1830 real pixels at 2. Less room takes away: two cards in a row, tabs without the mark beside them, no picture above a
-  mod's words, no hint in the Esc menu. Never make letters smaller.
+- Less room takes away: two cards in a row, tabs without the mark beside them, no picture above a
+  mod's words, no hint in the Esc menu, no choice between all and enabled mods. Never make letters smaller.
 - While somebody drags the window's edge, the next larger size waits for 24 more pixels, so it cannot flicker between two.
 - World pictures, the minimap and Lunar's HUD have their own scale, and Minecraft's GUI scale stays the player's.
 
 ### Letters
 
 `Type`: a cell of the font is one GUI pixel in everything a page says, and two in the name on a large picture (`HEAD`). `ROW`, `BAR` and `NOTE` are equally large and say what a word is for; color tells
-them apart. Lines are ten cells apart (`Type.LINE`), with one free above the capitals. Words are measured in half cells, so they take the same share of a page at every size. **Another font changes the
-file, `Type.GRID` and `Type.LINE`**, and `kLetters` in the launcher; not the pages. Text the face cannot show, such as accented letters, stays in the original font. Minecraft's own buttons use the resource
+them apart. Lines are eleven cells apart (`Type.LINE`), with one free above the capitals. Words are measured in half cells, so they take the same share of a page at every size. How tall a capital is comes from the file (`Type.CAPITALS`),
+and pages place words with `Page.line`, `Page.top` or `Type.inside`, never with a share of the size. **Another font changes the file, `Type.GRID` and `Type.LINE`**, and the launcher's numbers; not the
+pages. Text the face cannot show, such as Cyrillic or emoji, stays in the original font. Minecraft's own buttons use the resource
 pack's font at the GUI scale (`GameText`); their edge and glow follow the GUI scale too.
 
 **The launcher's loading window is the game's loading screen**: `LaunchShow::cell` and the numbers above it are those of `Room`, and `RoomTest` compares them. Change both.
+
+**Large buttons have larger words** (`Type.BUTTON`): the main menu, the Esc menu and the question before quitting. A row's letters look thin on a face that wide. Theirs are half as large again, up to the
+next whole real pixel for a cell, with a shadow of one cell. They are the only thing not on whole GUI pixels, so they are put in the middle by real ones. The face is `MainMenu.HIGH` and
+its edge `MainMenu.EDGE`. The bold of the font is not used there: beside the other words it looks like a second font.
 
 ### Rows
 
@@ -56,7 +64,7 @@ pack's font at the GUI scale (`GameText`); their edge and glow follow the GUI sc
   name is cut and told in full beside the pointer. Never type an x for a part of a row by hand.
 - Everything begins 20 (`Room.INSET`) from the edge of its box. Headings begin where the names do; above cards they begin at the card's edge.
 - The window is short of height, so a page has one bar (`Room.BAR`) and its list goes down to the end of the window, with no line below it.
-- Cards are all the same: the icon at its own 24 x 24 pixels, beside it name and switch, and one line below the name, 12 to each edge.
+- Cards are all the same: the icon at its own 24 x 24 pixels, name and switch in one row, one line below them over the whole card, 12 to the sides. Above and below there is the same room for the eye: most icons have two empty rows, so they begin 10 below the edge. Nothing on them is cut: `ModAboutTest`.
 - The bar of a mod has the columns of the page below: back and name above `ModSide`, and from `ModAbout.search` on the search field and the controls above the settings. The short line of the card
   is not repeated there.
 
@@ -64,7 +72,7 @@ pack's font at the GUI scale (`GameText`); their edge and glow follow the GUI sc
 
 - **Main menu**: Multiplayer, Singleplayer and one Settings button, which opens the Settings tab; the key in the corner opens Mods. The wordmark is as wide
   as the buttons. Accounts top left, Quit top right. No store, cosmetics or news.
-- **One window** has the tabs Mods, Settings, Packs, Shaders, Skin and Profiles (`ModsWindow`). It never moves or resizes between them. X and Escape lead back exactly one step.
+- **One window** has the tabs Mods, Settings, Packs, Shaders, Skin and Profiles (`ModsWindow`). It never moves or resizes between them. X closes it to where it was opened from. Escape goes one step at a time: from the page of a mod to the list, then out.
 - **ATW Options is the same in every version.** Esc and the menu key (Right Shift) in a world open one screen with the HUD around it to drag, and in the middle the order hands know from Minecraft: Back to
   Game in the accent, Mods and Settings, then Save and Quit to Title or Disconnect, and below that, small and quiet, Advancements, Statistics and Host World (`HudMenu`). Name and buttons together
   have their middle a touch above the window's, at every size (`PartsTest`). There is no game menu of its own. In 1.8.9 the screen

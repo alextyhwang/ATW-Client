@@ -196,7 +196,7 @@ void BlockPasswordEdit::paintEvent(QPaintEvent* event) {
     const int first = qMax(0, count - room);
     const qreal top = (height() - 3 - kBlock) / 2.0;
     if (!count) {
-        painter.setFont(AtwTheme::font(17));
+        painter.setFont(AtwTheme::font());
         painter.setPen(QColor(0x77, 0x77, 0x7E));
         painter.drawText(QRect(kInset + (hasFocus() ? 8 : 0), 2, width() - 90, height() - 3), Qt::AlignVCenter, placeholderText());
     }

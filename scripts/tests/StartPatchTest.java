@@ -47,6 +47,12 @@ public final class StartPatchTest {
         Class<?> blank = loader.loadClass("com.moonsworth.lunar.client.Blank"), messages = loader.loadClass("com.moonsworth.lunar.client.Messages"), message = loader.loadClass("com.moonsworth.lunar.client.Message");
         blank.getMethod("look", int.class).invoke(null, 60);
         check(blank.getField("ends").getInt(null) == 0, "an empty menu still ends the game");
+        Class<?> leave = loader.loadClass("com.moonsworth.lunar.client.Leave");
+        Object asks = leave.getConstructor().newInstance();
+        leave.getMethod("leave", Object.class).invoke(asks, "world");
+        leave.getMethod("join").invoke(asks);
+        leave.getMethod("leave", Object.class).invoke(asks, "world");
+        check(leave.getField("asked").getInt(null) == 0 && leave.getField("others").getInt(null) == 1, "leaving a world is still held back");
         Object corner = messages.getConstructor().newInstance(), one = message.getConstructor(String.class).newInstance("news");
         check(messages.getMethod("add", message).invoke(corner, one) == one, "whoever adds a message gets it back");
         messages.getMethod("friend", java.util.UUID.class, String.class).invoke(corner, null, "somebody");
@@ -135,7 +141,7 @@ public final class StartPatchTest {
         Path genesis = work.resolve("genesis-0.1.0-SNAPSHOT-all.jar"), fabric = work.resolve("lunar-fabric-mixins-0.1.0-SNAPSHOT-all.jar"), lunar = work.resolve("lunar.jar");
         jar(genesis, classes, "com/moonsworth/lunar/genesis/Deferred", "com/moonsworth/lunar/genesis/Baker", "com/moonsworth/lunar/genesis/GameLoader", "com/moonsworth/lunar/ichor/Stage", "com/moonsworth/lunar/ichor/StageLoader", "com/moonsworth/lunar/ichor/Manager", "com/moonsworth/lunar/ichor/Pipeline", "com/moonsworth/lunar/ichor/util/FileLogger", "com/moonsworth/lunar/ichor/util/Sums",
             boot, handle);
-        jar(lunar, classes, "com/moonsworth/lunar/client/Words", "com/moonsworth/lunar/client/Listed", "com/moonsworth/lunar/client/Pinned", "com/moonsworth/lunar/client/Knob", "com/moonsworth/lunar/client/Part", "com/moonsworth/lunar/client/Drag", "com/moonsworth/lunar/client/Eye", "com/moonsworth/lunar/client/Editor", "com/moonsworth/lunar/client/Route", "com/moonsworth/lunar/client/Browser", "com/moonsworth/lunar/client/Opener", "com/moonsworth/lunar/client/Around", "com/moonsworth/lunar/client/Blank", "com/moonsworth/lunar/client/Message", "com/moonsworth/lunar/client/Profile", "com/moonsworth/lunar/client/Profiles", "com/moonsworth/lunar/client/Messages", "com/moonsworth/lunar/client/Screen", "com/moonsworth/lunar/client/Item", "com/moonsworth/lunar/client/Mod", "com/moonsworth/lunar/client/MapMod", "com/moonsworth/lunar/client/MapItem", "com/moonsworth/lunar/client/MapChunks", "com/moonsworth/lunar/client/Catalog", "com/moonsworth/lunar/client/Catalog$Rule", "com/moonsworth/lunar/client/Catalog$Builder", "com/moonsworth/lunar/client/Page", "com/moonsworth/lunar/client/Shown");
+        jar(lunar, classes, "com/moonsworth/lunar/client/Words", "com/moonsworth/lunar/client/Listed", "com/moonsworth/lunar/client/Pinned", "com/moonsworth/lunar/client/Knob", "com/moonsworth/lunar/client/Part", "com/moonsworth/lunar/client/Drag", "com/moonsworth/lunar/client/Eye", "com/moonsworth/lunar/client/Editor", "com/moonsworth/lunar/client/Route", "com/moonsworth/lunar/client/Browser", "com/moonsworth/lunar/client/Opener", "com/moonsworth/lunar/client/Around", "com/moonsworth/lunar/client/Blank", "com/moonsworth/lunar/client/Leave", "com/moonsworth/lunar/client/Message", "com/moonsworth/lunar/client/Profile", "com/moonsworth/lunar/client/Profiles", "com/moonsworth/lunar/client/Messages", "com/moonsworth/lunar/client/Screen", "com/moonsworth/lunar/client/Item", "com/moonsworth/lunar/client/Mod", "com/moonsworth/lunar/client/MapMod", "com/moonsworth/lunar/client/MapItem", "com/moonsworth/lunar/client/MapChunks", "com/moonsworth/lunar/client/Catalog", "com/moonsworth/lunar/client/Catalog$Rule", "com/moonsworth/lunar/client/Catalog$Builder", "com/moonsworth/lunar/client/Page", "com/moonsworth/lunar/client/Shown");
         jar(fabric, classes, "com/moonsworth/fabric/Module");
         Patch.run(work.toString());
         byte[] once = Files.readAllBytes(genesis), other = Files.readAllBytes(fabric), third = Files.readAllBytes(lunar);
@@ -170,6 +176,7 @@ public final class StartPatchTest {
             check(words.getMethod("corner").invoke(null).toString().matches("ATW Client [0-9]+[.][0-9]+[.][0-9]+"), "the version line: " + words.getMethod("corner").invoke(null));
             Class<?> editor = loader.loadClass("com.moonsworth.lunar.client.Editor");
             Object hud = editor.getConstructor().newInstance();
+            check((Integer) editor.getMethod("edge").invoke(hud) >>> 24 == 0, "the frame around the screen can be seen");
             for (String asked : new String[] {"false", "true"}) {
                 System.setProperty("atw.lunar.middle", asked);
                 check("".equals(editor.getMethod("draw").invoke(hud)), "Lunar's middle of the editor is there");

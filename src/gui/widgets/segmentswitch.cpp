@@ -11,7 +11,6 @@
 using namespace AtwTheme;
 
 namespace {
-constexpr int kType = 16;
 constexpr int kHeight = 30;
 constexpr int kInset = 3;
 constexpr int kEdge = 3;
@@ -26,7 +25,7 @@ SegmentSwitch::SegmentSwitch(const QStringList& names, QWidget* parent)
 }
 
 QSize SegmentSwitch::sizeHint() const {
-    const QFontMetrics metrics(AtwTheme::font(kType));
+    const QFontMetrics metrics(AtwTheme::font());
     int widest = 0;
     for (const QString& name : names)
         widest = qMax(widest, metrics.horizontalAdvance(name));
@@ -56,7 +55,7 @@ void SegmentSwitch::pick(int index) {
 
 void SegmentSwitch::paintEvent(QPaintEvent*) {
     QPainter painter(this);
-    painter.setFont(AtwTheme::font(kType));
+    painter.setFont(AtwTheme::font());
     const QFontMetricsF metrics(painter.font());
     painter.fillRect(rect(), QColor(0x17171A));
     painter.fillRect(QRect(0, height() - 1, width(), 1), QColor(0x323236));

@@ -25,7 +25,7 @@ import org.lwjgl.input.Mouse;
  */
 final class LookPage {
     /** A tile is tall enough for a skin, or a cape, three GUI pixels for each of its own, and the name below. */
-    private static final float SKIN_HEIGHT = 238, CAPE_HEIGHT = 154, GAP = 10, STATUS = 52, WIDE = 132, NARROW = 110, REMOVE = 28;
+    private static final float SKIN_HEIGHT = 238, CAPE_HEIGHT = 154, GAP = 10, STATUS = 52, NARROW = 110, REMOVE = 28;
     private static final long RESULT_NANOS = 5_000_000_000L;
     private static final boolean MAC = System.getProperty("os.name", "").startsWith("Mac");
     private static final String[] TABS = {"Skins", "Capes"}, ARMS = {"Classic", "Slim"};
@@ -62,8 +62,8 @@ final class LookPage {
 
     private static float view() { return Room.end - grid(); }
 
-    /** Five in a row, more in a wide window and fewer in a narrow one. */
-    private static int columns() { return Math.max((int) ((across() + GAP) / (WIDE + GAP)), Math.min(5, (int) ((across() + GAP) / (NARROW + GAP)))); }
+    /** Five in a row, or fewer in a narrow window. */
+    private static int columns() { return Math.min(5, (int) ((across() + GAP) / (NARROW + GAP))); }
 
     private static float tile() { return 2 * (float) Math.floor((across() - (columns() - 1) * GAP) / columns() / 2); }
 
@@ -312,7 +312,7 @@ final class LookPage {
             icon.draw(Paint.x(x + tile() / 2 - 20), Paint.y(middle - 20), 40 * s, !live ? Surface.OFF : over ? Surface.LIT : QUIET, true);
             Paint.end();
         }
-        String text = Page.fit(label, Type.NOTE, tile() - 14);
+        String text = Page.fit(label, Type.NOTE, tile() - 6);
         if (over && !text.equals(label)) Page.tip(label);
         Page.text(text, x + (tile() - Page.wide(text, Type.NOTE)) / 2, y + height - 24, Type.NOTE, worn ? Surface.LIT : shown || over ? WHITE : QUIET);
         if (inside && remove != null) {

@@ -2218,7 +2218,6 @@ general/redString
 general/searchOptions
 general/shoes
 general/showHudInDebug
-general/smartDisconnect
 general/sortingOptions
 general/streamerMode
 general/stuckArrows

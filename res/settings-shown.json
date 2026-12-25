@@ -7,6 +7,7 @@
     "messages": "popupLocation, modToggleNotification, streamerModeNotification, fullbrightDisabledNotice, legacyLightingWarning, reducedDebugInfoWarning, apolloNotifications, markers/lunarNotify",
     "menus": "mainMenuStyle, hudLayoutColor, ingameUiTransparency, uiScrollSpeed, uiScrollMomentum, showUICursors, previewAntiAliasing, webUiSamples, limitMenuFps, vanillaLanguageMenu, packPreviews, transparentBackground",
     "icons": "nametagLogo, tabLogo",
+    "questions": "smartDisconnect",
     "debug": "showLunarCosmetics, showLunarJIT, showLunarResources, showLunarTurbo"
   },
   "out-newer": {

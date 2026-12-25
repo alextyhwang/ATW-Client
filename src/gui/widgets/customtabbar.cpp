@@ -17,7 +17,6 @@ using namespace AtwTheme;
 namespace {
 constexpr int kMinFaceWidth = 92;
 constexpr int kBarHeight = Metrics::TabFaceHeight + Metrics::TabEdge;   // 45 face + 4 edge
-constexpr int kCaptionPx = 24;
 }
 
 CustomTabBar::CustomTabBar(QWidget* parent) : QTabBar(parent) {
@@ -111,7 +110,7 @@ void CustomTabBar::focusOutEvent(QFocusEvent* event) {
 
 void CustomTabBar::paintEvent(QPaintEvent*) {
     QPainter painter(this);
-    painter.setFont(AtwTheme::font(kCaptionPx));
+    painter.setFont(AtwTheme::font(kHeadSize));
     const QFontMetricsF metrics(painter.font());
     for (int i = 0; i < count(); ++i) {
         const bool selected = i == currentIndex();

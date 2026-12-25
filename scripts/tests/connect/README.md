@@ -17,4 +17,6 @@ A made-up server and a runner for "Connecting to the server" in 1.8.9 and the ne
 Space on the launcher's loading screen (1.8.9): ports 25611 to 25617 are worlds and what can go wrong on the way into one. Start `atw-launch --offline` of a
 build with `-DATW_TESTS=ON` and `ATW_TEST_ONLINE=1`, with `-Datw.join.test=127.0.0.1:25611` among the Java arguments, and press Space.
 
+A server that wants to send the player on (1.8.9): `connect 127.0.0.1:25618`, the question comes after some seconds. The server log says `sent on: refused` or `accepted`, then a visit at 25611.
+
 Without an account Lunar shows its sign-in page in the place of the server list, so the tests put a stand-in behind the connecting screen.

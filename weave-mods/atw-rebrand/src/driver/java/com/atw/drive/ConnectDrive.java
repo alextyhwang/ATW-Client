@@ -100,6 +100,7 @@ public final class ConnectDrive implements ModInitializer {
                 case "title": mc.displayGuiScreen(new net.minecraft.client.gui.GuiMainMenu()); break;
                 case "leave": mc.theWorld.sendQuittingDisconnectingPacket(); mc.loadWorld(null); mc.displayGuiScreen(new net.minecraft.client.gui.GuiMainMenu()); break;
                 case "server": mc.getIntegratedServer().addScheduledTask(() -> mc.getIntegratedServer().getCommandManager().executeCommand(mc.getIntegratedServer(), with)); break;
+                case "slot": say("slot " + mc.thePlayer.inventory.currentItem); break;
                 case "loadpacks": mc.refreshResources(); break;
                 case "scale": mc.gameSettings.guiScale = Integer.parseInt(with); break;
                 case "snap": net.minecraft.util.ScreenShotHelper.saveScreenshot(mc.mcDataDir, with + ".png", mc.displayWidth, mc.displayHeight, mc.getFramebuffer()); say("snap " + with); break;

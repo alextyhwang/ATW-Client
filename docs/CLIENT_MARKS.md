@@ -69,6 +69,6 @@ python scripts/versions/package.py PACKAGE ... --marks wss://ADDRESS/v1
 
 - The address is only in packages, never in the repository, a log or a report.
 - `MarksTest` checks asking, remembering and failing, `MarkHookTest` the hooks on Lunar's finished classes (`ATW_BAKED`), `MarksLiveTest` the real connection to a service that stays (`ATW_MARKS_STAY`).
-- In a game: port 25618 of the [connect server](../scripts/tests/connect/README.md) has 80 players in the list, and the steps `onlunar NAMES`, `playerlist on`, `marks off` of both drivers and `marked 80` of the newer one.
+- In a game: port 25619 of the [connect server](../scripts/tests/connect/README.md) has 80 players in the list, and the steps `onlunar NAMES`, `playerlist on`, `marks off` of both drivers and `marked 80` of the newer one.
   `-Datw.marks=FILE` names a file with the service's address, `-Datw.look.test=http://127.0.0.1:8798` its stand-in for Mojang, `-Datw.marks.dawn=true -Datw.marks.dawn.test=` the same address for Dawn's.
 - A real sign-in cannot be tried without a player's account.

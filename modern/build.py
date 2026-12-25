@@ -21,7 +21,7 @@ SHARED = [LEVELHEAD / "com/atw/levelhead" / n for n in (
     "data/BedwarsFetchResult.java", "data/BedwarsStatFormatter.java", "data/HypixelBedwarsProvider.java")] + [REBRAND / n for n in (
     "connect/Attempt.java", "connect/Pulse.java",
     "hook/LunarNames.java", "look/Account.java", "look/Body.java", "look/Certificate.java", "look/Look.java", "look/LookException.java", "look/Problem.java", "look/Profile.java", "look/ProfileApi.java",
-    "look/IncludedSkins.java", "look/RecentSkins.java", "look/SkinImage.java", "look/SkinList.java", "marks/Answers.java", "marks/AtwService.java", "marks/DawnPresence.java", "marks/Mark.java", "marks/Marks.java", "skin/MarkRow.java", "skin/Columns.java", "skin/HudMenu.java", "skin/Icon.java", "skin/LauncherLink.java", "skin/LookPage.java", "skin/ModAbout.java", "skin/ModCard.java", "skin/Crown.java", "skin/QuitBox.java", "skin/ProfileKeys.java", "skin/ModSections.java", "skin/ModSide.java", "skin/PackLink.java", "skin/PackLooks.java", "skin/PackSide.java", "skin/PacksPage.java", "skin/Page.java", "skin/Pictures.java", "skin/Reveal.java",
+    "look/IncludedSkins.java", "look/RecentSkins.java", "look/SkinImage.java", "look/SkinList.java", "marks/Answers.java", "marks/AtwService.java", "marks/DawnPresence.java", "marks/Mark.java", "marks/Marks.java", "skin/MarkRow.java", "skin/Columns.java", "skin/HudMenu.java", "skin/Icon.java", "skin/LauncherLink.java", "skin/LookPage.java", "skin/ModAbout.java", "skin/ModCard.java", "skin/Crown.java", "skin/AskBox.java", "skin/Question.java", "skin/QuitBox.java", "skin/ProfileKeys.java", "skin/ModSections.java", "skin/ModSide.java", "skin/PackLink.java", "skin/PackLooks.java", "skin/PackSide.java", "skin/PacksPage.java", "skin/Page.java", "skin/Pictures.java", "skin/Reveal.java",
     "skin/GuiScale.java", "skin/Scroll.java", "skin/Search.java", "skin/FoundMods.java", "skin/Offered.java", "skin/Room.java", "skin/ShaderEngine.java", "skin/ShaderLink.java", "skin/ShaderPictures.java", "skin/ShaderPreview.java",
     "skin/Shaders.java", "skin/ShadersPage.java", "skin/ShaderTry.java", "skin/SettingsSide.java", "skin/Surface.java", "skin/TextBox.java", "skin/TextLine.java", "skin/Theme.java", "skin/Type.java", "skin/Version.java", "skin/Wheel.java", "skin/Wordmark.java")] + sorted((OVERLAY / "java/com/atw/optimalzone/map").glob("*.java"))
 # Needed to compile our copy of Mod Menu's API, but only Mod Menu itself brings it to the game.
@@ -91,7 +91,7 @@ def look(out):
     res = HERE.parent / "res"
     with zipfile.ZipFile(out / "ATW-look.jar", "w", zipfile.ZIP_DEFLATED) as jar:
         jar.writestr("fabric.mod.json", json.dumps({"schemaVersion": 1, "id": "atw-look", "version": "0.1.0", "name": "ATW Client look", "environment": "client"}, indent=1))
-        jar.write(res / "fonts/Minecraft.ttf", "atw-rebrand/Minecraft.ttf")
+        jar.write(res / "fonts/ATW-Pixel.ttf", "atw-rebrand/ATW-Pixel.ttf")
         for name in ("mod-texts.json", "mod-tabs.json", "search-words.json", "settings-shown.json"):
             jar.write(res / name, "atw-rebrand/" + name)
         for path in sorted((res / "menu").glob("*.jpg")):

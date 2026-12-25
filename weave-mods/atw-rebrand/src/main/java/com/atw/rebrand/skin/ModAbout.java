@@ -25,6 +25,8 @@ final class ModAbout {
     private static final Map<String, List<String>> WRAPPED = new HashMap<>();
 
     final String name, line;
+    /** A shorter name for a card where the whole one has no room, or empty. */
+    String brief = "";
     /** False for words from a mod's own file, which can be of any length. */
     final boolean ours;
     final List<Part> parts = new ArrayList<>();
@@ -52,6 +54,7 @@ final class ModAbout {
         if (mod == null) return null;
         JsonObject here = mod.has(client) ? mod.getAsJsonObject(client) : new JsonObject();
         ModAbout about = new ModAbout(word(mod, "name"), word(mod, "line"), true);
+        about.brief = word(mod, "short");
         for (String[] head : HEADS) {
             String text = here.has(head[0]) ? word(here, head[0]) : word(mod, head[0]);
             if (head[0].equals("see") && here.has("more")) text += " " + word(here, "more");

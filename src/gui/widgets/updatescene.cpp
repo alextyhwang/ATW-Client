@@ -105,7 +105,7 @@ private:
 }
 
 UpdateScene::UpdateScene(const UpdateNews& news, const QImage& picture, QWidget* window)
-    : QWidget(window), news(news), picture(picture), clock([this]() { tick(); }), calm(Motion::reduced()) {
+    : QWidget(window), news(news), picture(picture), clock([this]() { tick(); }), calm(Motion::reduced() || !news.big) {
     setObjectName(QStringLiteral("updateScene"));
     setAttribute(Qt::WA_NoSystemBackground);
     setFocusPolicy(Qt::StrongFocus);
@@ -244,7 +244,7 @@ void UpdateScene::tell(const UpdateNews& next, bool plays) {
     }
     const QString says = next.step == Step::Failed ? next.problem : next.step == Step::Waiting ? (plays ? QStringLiteral("Close Minecraft to update") : QStringLiteral("Just a moment")) : QString();
     setProperty("says", says);
-    setAccessibleName(says.isEmpty() ? QStringLiteral("Updating to ") + next.version : says);
+    setAccessibleName(says.isEmpty() ? QStringLiteral("Updating") : says);
     showButtons();
     if (calm) {
         released = std::floor(wanted * count);
@@ -735,9 +735,9 @@ void UpdateScene::paintWords(QPainter& painter) {
         return text(painter, words, size, {middle - across(words, size) / 2, y}, comes);
     }
     const bool whole = mood == Mood::Whole || mood == Mood::Folding || mood == Mood::Folded;
-    const QString words = whole ? calm ? QStringLiteral("Starting ") + news.version : news.version + QStringLiteral(" is ready")
-        : news.step == Step::Getting ? QStringLiteral("Downloading ") + news.version
-        : news.step == Step::Checking ? QStringLiteral("Checking the files") : QStringLiteral("Installing ") + news.version;
+    const QString words = whole ? calm ? QStringLiteral("Starting ATW Client") : QStringLiteral("ATW Client is ready")
+        : news.step == Step::Getting ? QStringLiteral("Downloading the update")
+        : news.step == Step::Checking ? QStringLiteral("Checking the files") : QStringLiteral("Installing the update");
     if (whole)
         return text(painter, words, size, {middle - across(words, size) / 2, y}, 1);
     // The number beside them changes its width and must not push the words.

@@ -29,7 +29,7 @@ protected:
         initStyleOption(&panel);
         style()->drawPrimitive(QStyle::PE_PanelLineEdit, &panel, &painter, this);
 
-        const QFont textFont = AtwTheme::font(16);
+        const QFont textFont = AtwTheme::font();
         const QFontMetricsF metrics(textFont);
         const qreal left = 5;
         const qreal available = width() - left - 6;

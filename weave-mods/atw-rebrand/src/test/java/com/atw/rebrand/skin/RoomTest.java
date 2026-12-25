@@ -29,10 +29,12 @@ class RoomTest {
     }
 
     @Test void everyWindowHasItsSize() {
-        float[][] windows = {{854, 480, 1, 2}, {1200, 780, 1, 2}, {1280, 720, 1, 2}, {1512, 982, 1, 2}, {1920, 1080, 1, 2}, {1920, 1200, 1, 2}, {2400, 1560, 1, 3}, {2560, 1369, 1, 3}, {2560, 1440, 1, 3}, {3440, 1440, 1, 3},
-                {3840, 2160, 1, 4}, {5120, 2880, 1, 6}, {7680, 4320, 1, 6},
+        float[][] windows = {{854, 480, 1, 2}, {1200, 780, 1, 2}, {1280, 720, 1, 2}, {1366, 768, 1, 2}, {1600, 900, 1, 2}, {1680, 1050, 1, 2}, {1920, 1080, 1, 3}, {1920, 1200, 1, 3}, {2560, 1440, 1, 4}, {3440, 1440, 1, 4},
+                {3840, 2160, 1, 6}, {5120, 2880, 1, 8}, {7680, 4320, 1, 12},
+                // With a title bar, and with the taskbar too.
+                {1920, 1017, 1, 3}, {1920, 1001, 1, 3}, {2560, 1421, 1, 4}, {2560, 1377, 1, 4}, {2560, 1361, 1, 4}, {3840, 2081, 1, 6},
                 // A MacBook, whose screen has two pixels for a point: two points for a GUI pixel, fewer only in a tiny window.
-                {1708, 960, 2, 3}, {2400, 1350, 2, 4}, {2400, 1560, 2, 4}, {3024, 1890, 2, 4}, {1600, 900, 2, 2}};
+                {1708, 960, 2, 3}, {2400, 1350, 2, 4}, {2400, 1560, 2, 4}, {3024, 1890, 2, 5}, {1600, 900, 2, 2}};
         for (float[] each : windows) assertEquals((int) each[3], Room.cell(each[0], each[1], each[2]), RowCheck.name(each) + " " + each[2]);
     }
 
@@ -64,10 +66,10 @@ class RoomTest {
     }
 
     @Test void theNextWindowDoesNotRememberTheLast() {
-        window(2330, 1400);
+        window(1790, 1200);
         window(3840, 2160);
-        assertEquals(2, Paint.s);
-        window(2345, 1330);
+        assertEquals(3, Paint.s);
+        window(1805, 1200);
         assertEquals(1.5f, Paint.s);
     }
 
@@ -76,10 +78,21 @@ class RoomTest {
             window(each);
             String where = RowCheck.name(each) + " at " + Paint.cell();
             assertTrue(Paint.x(Room.left - 24) >= 0 && Paint.x(Room.right + 24) <= each[0], where);
-            assertTrue(Paint.y(Room.top - 98) >= 0 && Paint.y(Room.end + 32) <= each[1], where);
+            assertTrue(Paint.y(Room.top - 98) >= 6 * Paint.cell() && Paint.y(Room.end + 32) <= each[1] - 5 * Paint.cell(), where);
             for (float edge : new float[] {Room.left, Room.right, Room.start, Room.side}) assertEquals(0, edge % 2, where);
             for (float edge : new float[] {Room.top, Room.end, Room.list}) assertEquals(1, edge % 2, where);
             assertTrue(Room.view >= 200, where + ": " + Room.view);
+        }
+    }
+
+    @Test void theUsualScreensShowTheSamePictureWithThreeCards() {
+        for (float[] each : new float[][] {{1280, 720}, {1920, 1080}, {2560, 1440}, {3840, 2160}}) {
+            window(each);
+            assertArrayEquals(new float[] {192, 1056, 171, 713}, new float[] {Room.left, Room.width, Room.top, Room.end}, RowCheck.name(each));
+        }
+        for (float[] each : RowCheck.WINDOWS) {
+            window(each);
+            assertEquals(each[0] / Paint.cell() < 552 ? 2 : 3, Room.columns(), RowCheck.name(each));
         }
     }
 
@@ -104,6 +117,7 @@ class RoomTest {
         pages.put("frame", () -> Room.frame(new String[] {"Mods", "Settings", "Packs", "Shaders", "Skin", "Profiles"}, 1, none, none));
         for (boolean own : new boolean[] {true, false}) pages.put("Esc menu " + own, () -> HudMenu.draw(true, own, "Advancements", true, none));
         pages.put("quit", () -> QuitBox.draw(() -> { }, () -> { }));
+        pages.put("ask", () -> AskBox.draw("play.a-server-with-a-very-long-name-of-many-letters.example.net", List.of("Another server wants you to join"), "Stay", "Join", () -> { }, () -> { }));
         pages.put("loading", Loading::track);
         pages.put("groups", () -> SettingsSide.draw(SettingsSide.ALL, 2, null, none));
         for (GameRow.Kind kind : GameRow.Kind.values()) if (kind != GameRow.Kind.LUNAR) for (String value : new String[] {"56", "Far, 32 chunks"}) pages.put("row " + kind + value, () -> SettingsPage.row(row(kind, value), Room.list + 64));
@@ -137,7 +151,7 @@ class RoomTest {
         for (Map.Entry<String, Runnable> page : pages().entrySet()) {
             List<float[]> first = null;
             for (int cell = Room.LEAST; cell <= Room.MOST; cell++) {
-                window(800 * cell, 450 * cell);
+                window(640 * cell, 360 * cell);
                 assertEquals(cell, Paint.cell());
                 Paint.edges = new ArrayList<>();
                 Paint.marks = new ArrayList<>();
@@ -147,7 +161,11 @@ class RoomTest {
                     Thread.sleep(4);
                     page.getValue().run();
                 }
-                for (Paint.Mark mark : Paint.marks) Paint.edges.add(new float[] {mark.x(), mark.y(), mark.what().equals("text") ? mark.x() : mark.x() + mark.width(), mark.y() + mark.height()});
+                for (Paint.Mark mark : Paint.marks) {
+                    // The words of large buttons are the one thing on real pixels: they only have to be in the middle, which largeButtonsHaveLargeWords looks at.
+                    if (mark.what().equals("text") && mark.height() == Type.capitals(Type.of(Type.BUTTON))) continue;
+                    Paint.edges.add(new float[] {mark.x(), mark.y(), mark.what().equals("text") ? mark.x() : mark.x() + mark.width(), mark.y() + mark.height()});
+                }
                 assertFalse(Paint.edges.isEmpty(), page.getKey());
                 for (float[] edge : Paint.edges) for (int i = 0; i < 4; i++) edge[i] /= cell;
                 for (float[] edge : Paint.edges) for (int i = 0; i < 4; i++) {
@@ -162,6 +180,23 @@ class RoomTest {
         assertTrue(wrong.isEmpty(), wrong.size() + ":\n" + String.join("\n", wrong.stream().limit(60).toList()));
     }
 
+    @Test void largeButtonsHaveLargeWords() {
+        for (float[] each : RowCheck.WINDOWS) {
+            window(each);
+            String where = RowCheck.name(each);
+            float size = Type.of(Type.BUTTON);
+            assertEquals(0, size % Type.GRID, where);
+            assertTrue(size >= Type.of(Type.ROW) * 3 / 2 && size <= Type.of(Type.ROW) * 5 / 3 + 0.01f, where + ": " + size);
+            List<Paint.Mark> marks = RowCheck.drawn(() -> HudMenu.draw(true, true, "Advancements", false, button -> { }));
+            for (String word : new String[] {"Back to Game", "Mods", "Settings", "Save and Quit to Title"}) {
+                Paint.Mark text = marks.stream().filter(mark -> mark.what().equals("text") && mark.words().equals(word)).reduce((shadow, letters) -> letters).orElseThrow(() -> new AssertionError(word + " is cut in " + where));
+                Paint.Mark face = marks.stream().filter(mark -> mark.what().equals("button") && mark.x() <= text.x() && mark.x() + mark.width() >= text.x() + text.width() && mark.y() <= text.y() && mark.y() + mark.height() >= text.y() + text.height()).findFirst().orElseThrow(() -> new AssertionError(word + " is beside its button in " + where));
+                assertEquals(face.y() + face.height() / 2, text.y() + text.height() / 2, 1.01f, word + " in " + where);
+                assertEquals(face.x() + face.width() / 2, text.x() + text.width() / 2, size / Type.GRID + 1, word + " in " + where);
+            }
+        }
+    }
+
     @Test void theTabsAndTheirWordsFit() {
         String[] tabs = {"Mods", "Settings", "Packs", "Shaders", "Skin", "Profiles"};
         for (float[] each : RowCheck.WINDOWS) {
@@ -174,7 +209,7 @@ class RoomTest {
 
     @Test void theLauncherTakesTheSameSizeAndDrawsTheSamePicture() throws IOException {
         String launcher = Files.readString(Path.of("../../src/launch/launchshow.cpp"));
-        for (String part : new String[] {"kLeast = " + Room.LEAST, "kMost = " + Room.MOST, "wide / 780, tall / 440", "wide >= cell * 540 && tall >= cell * 320", "kMark = " + Room.MARK, "kName = " + (int) Room.NAME, "kWords = " + (int) Room.WORDS,
+        for (String part : new String[] {"kLeast = " + Room.LEAST, "kMost = " + Room.MOST, "wide / 600, tall / 333", "wide >= cell * 540 && tall >= cell * 320", "kMark = " + Room.MARK, "kName = " + (int) Room.NAME, "kWords = " + (int) Room.WORDS,
                 "kTrack = " + (int) Room.TRACK, "kTrackWide = " + (int) Room.TRACK_WIDE, "kBarHigh = " + (int) Room.BAR_HIGH, "kLetters = " + 2 * Type.GRID, "game.height() - 52 * s"}) assertTrue(launcher.contains(part), part);
     }
 }

@@ -52,7 +52,7 @@ Servers get our own name and nothing that hides what runs. `DebugScreenHook` (1.
 - **What reads the brand.** Apollo, Lunar's features on servers, finds its players by the channels, so those go on working. Servers and plugins that look for `lunarclient` in the brand no longer count our players: a rank or
   message for Lunar players, a list of allowed clients, statistics.
 - **Players on Lunar Client still see ours as Lunar.** Lunar's service says so, because our game signs in there. That goes with the sign-in and stays.
-- Port 25619 of the [connect server](../scripts/tests/connect/README.md) writes down what a game says.
+- Port 25620 of the [connect server](../scripts/tests/connect/README.md) writes down what a game says.
 
 ## Lunar's look never shows
 
@@ -72,6 +72,12 @@ Nothing of ours falls back to Lunar's menus, and Lunar cannot open them by itsel
   One setting names Lunar on purpose: `MarkRow`, where it is the client of other players ([Client marks](CLIENT_MARKS.md)). Words nobody has looked at yet say "client" for Lunar. `test_settings_shown.py` checks the list against `scripts/tests/search/lunar.txt`, which is renewed with the
   [search lists](SHARED_PAGES.md#searching); `RowTour.list` names those left in a running game.
 - **`Menus.USED`, `USED` in `atw.js` and `Patch.SHUT` belong together.** Opening one can give settings in `res/settings-shown.json` a use again. To use another page of Lunar's, add its route to the first two and take it out of the third.
+- **What Lunar asks comes in our window.** All its questions are one class, with its lines and what hears the answer: a server that wants to send the player on (its setting "Verify transfers", on by
+  default), servers where leaving a game is punished, a crosshair code that replaces the player's. `skin/Question` knows that class by what it holds, in both games, and takes the words through
+  `Offered.plain`; for a transfer it shows the address with Stay and Join. `Menus.instead` and `Gate` put `AskScreen` in its place. Escape refuses, Enter agrees to nothing, and a click in the first half
+  second does not count, because a question can come up in a fight. Test: port 25618 of [the local server](../scripts/tests/connect/README.md) for 1.8.9, the driver's `sendon ADDRESS` in the others.
+- **Leaving a world is never held back.** Lunar would ask in its own window, with its setting "Smart disconnect" on or with friends in the world. `Patch.unasked` and `LeaveHook` (1.8.9) take the question out,
+  so a saved "on" does nothing, and the setting is not offered.
 - Lunar ends the game when its main menu stays empty for some seconds ("main menu stayed blank"). `Patch` takes that check out; without it, hiding the menu would be a crash.
 - Lunar's main menu, `/home`, opens unseen behind ours whenever the title screen is asked for, and Lunar's start waits for it. A page that is open gets every click and key, so `Patch.unheard` says
   no for that one; without it our buttons are dead after leaving a world. To test it: the driver's `open title`, then a real click.

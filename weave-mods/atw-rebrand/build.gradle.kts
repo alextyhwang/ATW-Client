@@ -14,6 +14,7 @@ weave {
         hooks = listOf(
             "com.atw.rebrand.hook.BrandingResourcesHook",
             "com.atw.rebrand.hook.SessionLogRedactionHook",
+            "com.atw.rebrand.hook.LeaveHook",
             "com.atw.rebrand.hook.ItemEntityLogHook",
             // Menu look only: Lunar's shared buttons and main menu, and vanilla buttons.
             "com.atw.rebrand.hook.LunarMenuHook",
@@ -63,7 +64,7 @@ tasks.jar {
 }
 tasks.processResources {
     from("../../res/lunar-overrides") { into("atw-branding") }
-    from("../../res/fonts/Minecraft.ttf") { into("atw-rebrand") }
+    from("../../res/fonts/ATW-Pixel.ttf") { into("atw-rebrand") }
     for (words in listOf("mod-texts", "mod-tabs", "search-words", "settings-shown")) from("../../res/$words.json") { into("atw-rebrand") }
     from("../../res/menu") { include("*.jpg", "CREDITS.txt"); into("atw-rebrand/menu") }
     from("../../res/marks/page.png") { rename { "marks.png" }; into("atw-rebrand") }

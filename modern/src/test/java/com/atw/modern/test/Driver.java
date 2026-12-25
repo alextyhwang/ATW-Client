@@ -397,6 +397,13 @@ public final class Driver implements Runnable {
                         Mc.grounded(me), c.safeWalk, fakes.size(), fakes.isEmpty() ? "-" : Outline.glows(fakes.get(0)), fakes.isEmpty() ? "-" : Integer.toHexString(Outline.color(fakes.get(0))),
                         fakes.stream().filter(f -> f.isInvisible()).map(Outline::glows).findFirst().orElse(null), Projectiles.path(1) == null ? "none" : "shown", System.getProperty("java.version")));
                 break;
+            case "turn":
+                // turn on|off ID...: Lunar's mods as their switches do. Without ids: which are on.
+                Pages.turn(with);
+                break;
+            case "actions": Pages.actions(with); break;
+            case "sendon": say("sendon " + SendOn.ask(with)); break;
+            case "shown": say("shown " + com.atw.modern.link.LunarMap.shows()); break;
             case "parts": say("parts " + com.atw.modern.link.LunarMods.describe(with)); break;
             case "point": Pages.point(number(with, 0, 0), number(with, 1, 0), number(with, 2, 1)); break;
             case "down": say("down " + Pages.down(number(with, 0, 0), number(with, 1, 0), number(with, 2, 1))); break;

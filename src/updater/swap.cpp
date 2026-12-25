@@ -102,7 +102,7 @@ Swap::Ready Swap::ready() const {
         return all;
     };
     Ready ready{qint64(o[QStringLiteral("from")].toDouble()), qint64(o[QStringLiteral("build")].toDouble()), o[QStringLiteral("old")].toString(),
-                o[QStringLiteral("version")].toString(), strings("news"), strings("put"), strings("remove"), {}};
+                o[QStringLiteral("version")].toString(), strings("news"), strings("put"), strings("remove"), {}, o[QStringLiteral("big")].toBool(true)};
     const QJsonObject sums = o[QStringLiteral("sums")].toObject();
     for (auto each = sums.begin(); each != sums.end(); ++each)
         ready.sums << qMakePair(each.key(), each.value().toString().toLatin1());
@@ -119,7 +119,7 @@ bool Swap::write(const Ready& ready) const {
         sums[each.first] = QString::fromLatin1(each.second);
     const QJsonObject o{{QStringLiteral("from"), double(ready.from)}, {QStringLiteral("build"), double(ready.build)}, {QStringLiteral("old"), ready.old},
                         {QStringLiteral("version"), ready.version}, {QStringLiteral("news"), list(ready.news)}, {QStringLiteral("put"), list(inOrder(ready.put))},
-                        {QStringLiteral("remove"), list(ready.remove)}, {QStringLiteral("sums"), sums}};
+                        {QStringLiteral("remove"), list(ready.remove)}, {QStringLiteral("sums"), sums}, {QStringLiteral("big"), ready.big}};
     settled();
     QSaveFile file(path(QStringLiteral("ready.json")));
     const QByteArray text = QJsonDocument(o).toJson();
