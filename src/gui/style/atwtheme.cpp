@@ -518,6 +518,22 @@ QLabel#signInName {
     color: #E7EDF9;
     font-size: %5;
 }
+QLineEdit#value {
+    background-color: transparent;
+    color: #BFBFBF;
+    border-bottom: 2px solid transparent;
+    padding: 0px 4px 0px 4px;
+}
+QLineEdit#value:hover {
+    background-color: #2B2B2E;
+    border-bottom-color: #45454B;
+    color: #E7EDF9;
+}
+QLineEdit#value:focus {
+    background-color: #1B1B1E;
+    border-bottom-color: #4779D8;
+    color: #E7EDF9;
+}
 QLineEdit#password, QLineEdit#password:focus, QLineEdit#password:hover {
     background-color: #1B1B1E;
     color: #E7EDF9;

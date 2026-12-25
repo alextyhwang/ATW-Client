@@ -317,9 +317,20 @@ public final class GameOptions {
             @Override public void flip() { put(!on(), true); }
 
             @Override public String value() {
-                if (held()) return "Full bright";
-                String plain = number(id, now());
-                return plain != null ? plain : slider ? amount(GameOptions.value(inside.atw$label().apply(now()), caption)) : GameOptions.value(inside.atw$label().apply(now()), caption);
+                return held() ? "Full bright" : words(now());
+            }
+
+            private String words(Object value) {
+                String plain = number(id, value), said = plain != null ? plain : GameOptions.value(inside.atw$label().apply(value), caption);
+                return plain == null && slider ? amount(said) : said;
+            }
+
+            @Override public String digits() { return kind != Kind.SLIDER ? null : held() ? "" : com.atw.rebrand.skin.Numbers.field(now(), share(), shape::at, this::words); }
+
+            @Override public void type(double number) {
+                Object value = com.atw.rebrand.skin.Numbers.nearest(number, shape::at, shape::share, this::words);
+                waiting = null;
+                if (value != null) put(value, true);
             }
 
             @Override public void step(int by) {
@@ -395,6 +406,10 @@ public final class GameOptions {
                 options().setSoundCategoryVolume(source, (float) share);
                 if (done) options().save();
             }
+
+            @Override public String digits() { return String.valueOf(Math.round(share() * 100)); }
+
+            @Override public void type(double number) { slide(Math.max(0, Math.min(1, number / 100)), true); }
 
             @Override public boolean plain() { return share() == 1; }
 

@@ -37,6 +37,7 @@ final class Page {
     }
 
     static boolean press(int button) {
+        NumberBox.clicked();
         for (int i = AREAS.size() - 1; i >= 0; i--) {
             Area area = AREAS.get(i);
             if (mouseX < area.left || mouseX >= area.right || mouseY < area.top || mouseY >= area.bottom) continue;

@@ -230,6 +230,10 @@ final class GameRows {
 
             @Override String value() { return share() == 0 ? "Off" : Math.round(share() * 100) + "%"; }
 
+            @Override String digits() { return String.valueOf(Math.round(share() * 100)); }
+
+            @Override void type(double number) { share(Math.max(0, Math.min(1, number / 100)), true); }
+
             @Override boolean plain() { return share() == 1; }
 
             @Override void reset() { share(1, true); }

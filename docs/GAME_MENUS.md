@@ -87,6 +87,11 @@ its edge `MainMenu.EDGE`. They are normal, not bold: only [names](UI_DESIGN.md#d
 
 **A slider or choice says what its value means**: a percentage, a resolution, seconds. Never Minecraft's place in a list, and no jokes ("*yawn*"). `GameOptions` of each game has the exceptions.
 
+**The value of a slider can be typed** (`NumberBox`, one for all rows of both games): a click selects the number, Enter or a click elsewhere takes it, Escape and nonsense leave the old one. While it is open every
+key belongs to it, also the menu's own. `Numbers` reads what was typed (a comma, a percent sign and a unit are fine) and finds the value whose words come closest; one between two steps is taken as it is
+where the game keeps it. A setting has a field if it says `digits`: in 1.8.9 `GameOptions.NUMBERS` knows how a value becomes its number, and the newer versions ask the game's own words. No field: names
+such as "Bilinear", full screen resolutions, and most of Minecraft's sliders before 1.19. The launcher's memory has the same (`ValueField`).
+
 **GUI scale**: our pages keep their size, so nothing on them moves when it changes. For two and a half seconds the game behind the window is clear and its hotbar shows the new size; on the main
 menu an empty hotbar is drawn (`GuiScale`). The row offers Auto and the sizes this window has room for.
 
