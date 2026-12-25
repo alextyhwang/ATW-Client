@@ -2,6 +2,8 @@
     <qresource prefix="/">
         <file>res/fonts/ATW-Pixel.ttf</file>
         <file>res/fonts/ATW-Pixel-Bold.ttf</file>
+        <file>res/fonts/ATW-Pixel-Bold-3.ttf</file>
+        <file>res/fonts/ATW-Pixel-Bold-5.ttf</file>
         <file>res/branding/accents/blue.png</file>
         <file>res/branding/accents/blue-launcher.png</file>
         <file>res/branding/accents/cyan.png</file>

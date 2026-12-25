@@ -128,7 +128,7 @@ final class LookPage {
         String name = Minecraft.getMinecraft().getSession().getUsername();
         if (state.profile() != null) name = state.profile().name();
         name = Page.fit(name, Type.ROW, Room.side - 30);
-        Page.text(name, Room.left + (Room.side - (Type.canDraw(name) ? Page.width(name, Type.ROW) : 0)) / 2, Room.top + 18, Type.ROW, WHITE);
+        Page.name(name, Room.left + (Room.side - (Type.canDraw(name) ? Page.width(name, Type.ROW) : 0)) / 2, Room.top + 18, Type.ROW, WHITE);
 
         float y = Room.end - 56, middle = (Room.top + 48 + y) / 2, model = Math.min(MODEL, (y - Room.top - 60) / 33);
         Page.area(Room.left, Room.top + 48, Room.side, y - Room.top - 56, button -> { turning = true; grabbed = Page.mouseX; });
@@ -314,7 +314,7 @@ final class LookPage {
         }
         String text = Page.fit(label, Type.NOTE, tile() - 6);
         if (over && !text.equals(label)) Page.tip(label);
-        Page.text(text, x + (tile() - Page.wide(text, Type.NOTE)) / 2, y + height - 24, Type.NOTE, worn ? Surface.LIT : shown || over ? WHITE : QUIET);
+        Page.name(text, x + (tile() - Page.wide(text, Type.NOTE)) / 2, y + height - 24, Type.NOTE, worn ? Surface.LIT : shown || over ? WHITE : QUIET);
         if (inside && remove != null) {
             boolean aim = Page.area(x + tile() - REMOVE - 6, y + 6, REMOVE, REMOVE, button -> remove.run());
             Page.rect(x + tile() - REMOVE - 6, y + 6, REMOVE, REMOVE, aim ? 0xFFD84747 : 0xFF1B1B1E);

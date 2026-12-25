@@ -86,7 +86,7 @@ final class ProfilesPage {
                 NAME.set(profile.shown());
                 NAME.focus(true);
             }));
-            Page.text(Page.fit(profile.shown(), Type.ROW, Room.width - 290), left, Page.top(y + 38, Type.ROW), Type.ROW, Surface.TEXT);
+            Page.name(Page.fit(profile.shown(), Type.ROW, Room.width - 290), left, Page.top(y + 38, Type.ROW), Type.ROW, Surface.TEXT);
         }
         Page.small(profile.active() ? "Active" : "Apply", x, y + 14, width, profile.active(), profile.name(), then(() -> { if (!profile.active()) use(profile); }));
         if (!LunarProfiles.removable(profile)) return;

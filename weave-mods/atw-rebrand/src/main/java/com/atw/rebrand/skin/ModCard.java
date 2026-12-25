@@ -55,7 +55,7 @@ final class ModCard {
         Sprites.draw(Sprites.has(icon) ? icon : "missing", Paint.x(x + PAD + ICON / 2) - icon() / 2f, Paint.y(middle) - icon() / 2f, icon(), true);
         float free = ours ? room - DOT - 8 : room;
         String shown = Page.fit(Page.wide(name, Type.ROW) > free && !about.brief.isEmpty() ? about.brief : name, Type.ROW, free);
-        Page.line(shown, x + NAME, middle, Type.ROW, Surface.TEXT);
+        Page.name(shown, x + NAME, Page.top(middle, Type.ROW), Type.ROW, Surface.TEXT);
         if (ours) {
             Paint.begin();
             Paint.rect(Paint.x(x + NAME + Page.width(shown, Type.ROW) + 8), Paint.y(middle - DOT / 2), DOT * s, DOT * s, 0xFF000000 | Theme.accent().top);

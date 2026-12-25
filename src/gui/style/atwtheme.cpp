@@ -146,7 +146,8 @@ void ensureFonts() {
     const int id = QFontDatabase::addApplicationFont(QStringLiteral(":/res/fonts/ATW-Pixel.ttf"));
     if (id < 0)
         return;
-    QFontDatabase::addApplicationFont(QStringLiteral(":/res/fonts/ATW-Pixel-Bold.ttf"));
+    for (const char* bold : {"", "-3", "-5"})
+        QFontDatabase::addApplicationFont(QStringLiteral(":/res/fonts/ATW-Pixel-Bold%1.ttf").arg(QLatin1String(bold)));
     const QStringList families = QFontDatabase::applicationFontFamilies(id);
     if (!families.isEmpty())
         g_fontFamily = families.first();
@@ -182,9 +183,15 @@ qreal typeSize(qreal wanted) {
     return kCells * qMax(2., std::floor(wanted * ratio / kCells + 0.02)) / ratio;
 }
 
+// The bold is half a cell stronger. Where a cell has three or five real pixels that is no whole one, so these have a file of their own.
+static QString boldFamily(qreal size) {
+    const int cell = qRound(size * (qGuiApp ? qGuiApp->devicePixelRatio() : 1) / kCells);
+    return cell == 3 || cell == 5 ? fontFamily() + QLatin1Char(' ') + QString::number(cell) : fontFamily();
+}
+
 QFont font(qreal wanted, bool bold) {
-    QFont result(fontFamily());
     const qreal size = typeSize(wanted);
+    QFont result(bold ? boldFamily(size) : fontFamily());
     if (size == qRound(size))
         result.setPixelSize(qRound(size));
     else
@@ -357,6 +364,7 @@ QLabel#setupBody {
 }
 QLabel#modName {
     color: #E7EDF9;
+    font-family: "%7";
     font-weight: 700;
 }
 QLabel#modText {
@@ -469,7 +477,6 @@ QLabel#setupStatus {
 }
 SetupView QPushButton#primary[tall="true"], SetupDialog QPushButton#primary[tall="true"] {
     min-height: 48px;
-    font-weight: 700;
 }
 QLabel#signInBig {
     color: #E7EDF9;
@@ -685,7 +692,7 @@ QMenu::separator {
     // %2: platform themes assign item views/headers their own fonts, which
     // QApplication::setFont does not override; the stylesheet does. The weight
     // is the font's own; with another one it would be made bold.
-    return tintStyleSheet(css.arg(fixedFontFamily(), fontFamily(), QLatin1String(kAccentButtons), inPoints(kTextSize), inPoints(kTitleSize), inPoints(kHeadSize)));
+    return tintStyleSheet(css.arg(fixedFontFamily(), fontFamily(), QLatin1String(kAccentButtons), inPoints(kTextSize), inPoints(kTitleSize), inPoints(kHeadSize), boldFamily(typeSize(kTextSize))));
 }
 
 // ---- Painting --------------------------------------------------------------

@@ -14,6 +14,7 @@ class PartsTest {
     @AfterEach void back() {
         Paint.pretended = null;
         Paint.marks = null;
+        Type.bolds = null;
         Paint.s = 1;
     }
 
@@ -80,6 +81,30 @@ class PartsTest {
     private static String pack(String name, String about, boolean active, boolean warn) {
         return "{\"kind\":\"pack\",\"name\":[{\"text\":\"" + name + "\",\"color\":-1,\"bold\":false}],\"version\":\"1.20.5 - 1.21.11\",\"what\":\"Skyblock items and blocks\",\"note\":\"Downloads\",\"description\":\"" + about + "\",\"usable\":true,\"active\":"
                 + active + ",\"warn\":" + warn + ",\"warning\":\"" + (warn ? "Some textures may be missing in 1.21.11." : "") + "\",\"path\":\"C:/packs/" + name + ".zip\",\"id\":\"" + name + active + warn + "\",\"key\":\"k\",\"installed\":\"\"}";
+    }
+
+    /** docs/UI_DESIGN.md: bold is the name of a thing in a list or on a card, and nothing else. */
+    @Test void onlyNamesAreBold() throws Exception {
+        Paint.pretended = RowCheck.WINDOWS[0];
+        Paint.measure();
+        Type.bolds = new java.util.HashSet<>();
+        RowCheck.drawn(() -> HudMenu.draw(true, true, "Advancements", true, button -> { }));
+        assertEquals(Set.of(), Type.bolds, "buttons and hints");
+        ModCard card = new ModCard();
+        card.name = "Aim Point";
+        card.icon = "atw-aim";
+        card.state = "";
+        card.about = ModAbout.find("atw", "atw-aim", "newer");
+        card.key = card;
+        card.toggle = card;
+        card.on = card.switchable = card.ours = true;
+        RowCheck.drawn(() -> card.draw(Room.left, Room.list, ModCard.HEIGHT, false, true, false));
+        assertEquals(Set.of("Aim Point"), Type.bolds, "a card");
+        Type.bolds.clear();
+        PackLink link = new PackLink();
+        link.take("{\"is\":\"rows\",\"packs\":[],\"incompatible\":[],\"rows\":[" + pack("One", "A few words", true, true) + "]}");
+        RowCheck.drawn(() -> PackSide.draw(link, link.state().rows().get(0), null, true));
+        assertEquals(Set.of("One"), Type.bolds, "a pack");
     }
 
     @Test void theSideOfAPackHoldsEverythingInEveryWindow() throws Exception {

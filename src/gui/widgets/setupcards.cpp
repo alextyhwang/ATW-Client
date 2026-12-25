@@ -113,7 +113,7 @@ QPixmap ProgramLogo::picture() const {
 void ProgramLogo::paintEvent(QPaintEvent*) {
     QPainter painter(this);
     painter.drawPixmap(pictureRect().topLeft(), picture());
-    painter.setFont(AtwTheme::font());
+    painter.setFont(AtwTheme::font(kTextSize, true));
     const QFontMetricsF metrics(painter.font());
     const QString words = metrics.elidedText(name, Qt::ElideRight, width());
     shadowed(painter, {qreal(qRound((width() - metrics.horizontalAdvance(words)) / 2)), 100}, words, QColor(Color::ActiveText));
@@ -170,7 +170,7 @@ ImportRow::ImportRow(const QString& title, bool on, QWidget* parent) : QWidget(p
     setCursor(Qt::PointingHandCursor);
     setFixedHeight(54);
     QLabel* name = new QLabel(title);
-    name->setObjectName(QStringLiteral("modName"));
+    name->setObjectName(QStringLiteral("found"));
     detail = new QLabel();
     detail->setObjectName(QStringLiteral("fieldValue"));
     toggle = new PixelToggle();
@@ -388,7 +388,7 @@ void VersionCard::paintContent(QPainter& painter, const QRectF& face, bool on) {
     painter.setOpacity(on ? 1 : 0.8);
     painter.drawPixmap(face.topLeft() + QPointF(9, 4), icon);
     painter.setOpacity(1);
-    painter.setFont(AtwTheme::font(kHeadSize));
+    painter.setFont(AtwTheme::font(kHeadSize, true));
     shadowed(painter, {face.left() + 68, face.top() + 26}, id, on ? QColor(Color::ActiveText) : QColor(0xC4, 0xC6, 0xCE));
     painter.setFont(AtwTheme::font());
     const QFontMetricsF metrics(painter.font());

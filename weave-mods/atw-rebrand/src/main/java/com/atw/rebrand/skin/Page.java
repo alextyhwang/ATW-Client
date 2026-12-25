@@ -90,12 +90,17 @@ final class Page {
     static float width(String text, float size) { return 2 * (float) Math.ceil(Type.share(text, size) / 2); }
 
     /** y is the top of the capitals. Game text falls back to the game's font when the pixel face lacks a character. */
-    static void text(String text, float x, float y, float size, int argb) {
+    static void text(String text, float x, float y, float size, int argb) { text(text, x, y, size, argb, false); }
+
+    /** The name of a thing in a list or on a card, in bold: a mod, a pack, a shader, a profile, a skin. Nothing else is. It is as long as without. */
+    static void name(String text, float x, float y, float size, int argb) { text(text, x, y, size, argb, true); }
+
+    private static void text(String text, float x, float y, float size, int argb, boolean bold) {
         if (text.isEmpty()) return;
         float pixels = Type.of(size);
         float top = Paint.y(y);
-        if (Type.canDraw(text)) Type.draw(text, pixels, Paint.x(x), top, argb, Paint.cell(), Surface.DROP);
-        else foreign(text, Paint.x(x), top, pixels, argb);
+        if (Type.canDraw(text)) Type.draw(text, pixels, Paint.x(x), top, argb, Paint.cell(), Surface.DROP, bold);
+        else foreign(text, Paint.x(x), top, pixels, argb, bold);
     }
 
     /** The y at which capitals of this size have their middle on the given line, where the icons and switches beside them have theirs. */
@@ -112,7 +117,7 @@ final class Page {
         Paint.end();
     }
 
-    private static void foreign(String text, float x, float y, float size, int argb) {
+    private static void foreign(String text, float x, float y, float size, int argb, boolean bold) {
         // One of its pixels is one of ours.
         float scale = size / Type.GRID;
         Paint.mark("text", text, x, y, net.minecraft.client.Minecraft.getMinecraft().fontRendererObj.getStringWidth(text) * scale, 7 * scale);
@@ -121,6 +126,7 @@ final class Page {
         net.minecraft.client.renderer.GlStateManager.translate(x, y, 0);
         net.minecraft.client.renderer.GlStateManager.scale(scale, scale, 1);
         net.minecraft.client.Minecraft.getMinecraft().fontRendererObj.drawStringWithShadow(text, 0, 0, argb);
+        if (bold) net.minecraft.client.Minecraft.getMinecraft().fontRendererObj.drawStringWithShadow(text, Type.stronger(size) / scale, 0, argb);
         net.minecraft.client.renderer.GlStateManager.popMatrix();
     }
 
@@ -254,7 +260,7 @@ final class Page {
         for (int i = 0; i < lines.size(); i++) {
             float size = Type.of(Type.NOTE), ty = y + (12 + LINE * i) * s;
             if (Type.canDraw(lines.get(i))) Type.draw(lines.get(i), size, x + 12 * s, ty, Surface.TEXT, 2 * s, 0xCC111116);
-            else foreign(lines.get(i), x + 12 * s, ty, size, Surface.TEXT);
+            else foreign(lines.get(i), x + 12 * s, ty, size, Surface.TEXT, false);
         }
     }
 }

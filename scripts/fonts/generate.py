@@ -13,8 +13,9 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 import letters
 
 FOLDER = Path(__file__).resolve().parents[2] / "res/fonts"
-FILES = {"ATW-Pixel.ttf": False, "ATW-Pixel-Bold.ttf": True}
-UNIT = 128      # font units for one cell
+# The bold is half a cell stronger, and a third or two fifths where a cell has 3 or 5 real pixels: a font file has no rounding of its own.
+FILES = {"ATW-Pixel.ttf": 0, "ATW-Pixel-Bold.ttf": 2, "ATW-Pixel-Bold-3.ttf": 3, "ATW-Pixel-Bold-5.ttf": 5}
+UNIT = 120      # font units for one cell
 
 
 def outlines(on):
@@ -53,23 +54,23 @@ def outlines(on):
 
 
 def build(target, bold):
-    family = "ATW Pixel"
+    family = f"ATW Pixel {bold}" if bold > 2 else "ATW Pixel"
+    parts, style = bold or 1, "Bold" if bold else "Regular"
     names, shapes, widths, codes = [".notdef", "space"], {}, {}, {32: "space", 160: "space"}
     shapes[".notdef"] = shapes["space"] = TTGlyphPen(None).glyph()
-    widths[".notdef"] = widths["space"] = ((letters.SPACE + bold) * UNIT, 0)
+    widths[".notdef"] = widths["space"] = (letters.SPACE * UNIT, 0)
     for sign in letters.LETTERS:
         picture, above, wide = letters.draw(sign)
-        if bold:
-            picture, wide = letters.bolder(picture), wide + 1
+        picture = letters.bolder(picture, parts)
         name, pen = f"uni{ord(sign):04X}", TTGlyphPen(None)
         for path in outlines(picture):
-            corners = [(x * UNIT, (above - y) * UNIT) for x, y in path]
+            corners = [(x * UNIT // parts, (above - y) * UNIT) for x, y in path]
             pen.moveTo(corners[0])
             for corner in corners[1:]:
                 pen.lineTo(corner)
             pen.closePath()
         names.append(name)
-        shapes[name], widths[name], codes[ord(sign)] = pen.glyph(), (wide * UNIT, int(np.where(picture.any(0))[0][0]) * UNIT), name
+        shapes[name], widths[name], codes[ord(sign)] = pen.glyph(), (wide * UNIT, int(np.where(picture.any(0))[0][0]) * UNIT // parts), name
     font = FontBuilder(letters.LINE * UNIT, isTTF=True)
     font.setupGlyphOrder(names)
     font.setupCharacterMap(codes)
@@ -77,12 +78,12 @@ def build(target, bold):
     font.setupHorizontalMetrics(widths)
     up, down = letters.CAP * UNIT, letters.LOW * UNIT
     font.setupHorizontalHeader(ascent=up, descent=-down, lineGap=UNIT)
-    font.setupNameTable({"familyName": family, "styleName": "Bold" if bold else "Regular", "psName": family.replace(" ", "") + "-Bold" * bold, "fullName": family + " Bold" * bold, "uniqueFontIdentifier": family + " Bold" * bold,
+    font.setupNameTable({"familyName": family, "styleName": style, "psName": family.replace(" ", "") + "-Bold" * bool(bold), "fullName": family + " Bold" * bool(bold), "uniqueFontIdentifier": family + " Bold" * bool(bold),
                          "copyright": "Drawn for ATW Client by scripts/fonts", "licenseDescription": "GNU General Public License, version 3, as ATW Client"})
     font.setupOS2(sTypoAscender=up, sTypoDescender=-down, sTypoLineGap=UNIT, usWinAscent=up, usWinDescent=down, sCapHeight=letters.CAP * UNIT, sxHeight=letters.X * UNIT, usWeightClass=700 if bold else 500, fsSelection=0x20 if bold else 0x40)
     font.setupPost(isFixedPitch=0)
     font.font["head"].created = font.font["head"].modified = 3849984000      # the same grids give the same file
-    font.font["head"].macStyle = int(bold)
+    font.font["head"].macStyle = int(bool(bold))
     font.font.recalcTimestamp = False
     font.save(target)
 

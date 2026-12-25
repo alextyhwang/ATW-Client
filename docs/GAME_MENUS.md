@@ -54,7 +54,7 @@ pack's font at the GUI scale (`GameText`); their edge and glow follow the GUI sc
 
 **Large buttons have larger words** (`Type.BUTTON`): the main menu, the Esc menu and the question before quitting. A row's letters look thin on a face that wide. Theirs are a third larger, to the
 nearest whole real pixel for a cell, with a shadow of one cell. They, the name on the main menu (`Wordmark.menu`) and the mods' icons are the only things not on whole GUI pixels; they are put in the middle by real ones. The face is `MainMenu.HIGH` and
-its edge `MainMenu.EDGE`. The bold of the font is not used there: beside the other words it looks like a second font.
+its edge `MainMenu.EDGE`. They are normal, not bold: only [names](UI_DESIGN.md#design-rules) are.
 
 ### Rows
 

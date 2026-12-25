@@ -151,7 +151,7 @@ public final class ShadersPage {
         float right = x + wide();
         if (!row.note.isEmpty()) chip(row.note, right -= Page.width(row.note, Type.NOTE) + 20, y, 0xD91B1B1E, Surface.TEXT);
         if (row.active) chip("In use", x, y, 0xFF000000 | accent.middle, Surface.ON_ACCENT);
-        Page.text(Page.fit(row.name, Type.HEAD, wide() - 32), x + 16, y + HIGH - (row.line.isEmpty() ? 44 : 68), Type.HEAD, Surface.LIT);
+        Page.name(Page.fit(row.name, Type.HEAD, wide() - 32), x + 16, y + HIGH - (row.line.isEmpty() ? 44 : 68), Type.HEAD, Surface.LIT);
         if (!row.line.isEmpty()) Page.text(Page.fit(row.line, Type.NOTE, wide() - 32), x + 16, y + HIGH - 26, Type.NOTE, Surface.TEXT);
         if (row.progress >= 0) Page.rect(x, y + HIGH - 6, wide() * (float) Math.min(1, row.progress), 6, 0xFF000000 | accent.top);
     }
@@ -168,7 +168,7 @@ public final class ShadersPage {
         Page.rect(Room.left, y, Room.width, ROW, Page.over(Room.left, y, Room.width, ROW) ? OVER : CARD);
         if (row.active) Page.rect(Room.left, y, 4, ROW, 0xFF000000 | Theme.accent().middle);
         String name = Page.fit(row.name, Type.ROW, 480);
-        Page.line(name, Room.left + 20, y + ROW / 2, Type.ROW, Surface.TEXT);
+        Page.name(name, Room.left + 20, Page.top(y + ROW / 2, Type.ROW), Type.ROW, Surface.TEXT);
         float after = Room.left + 20 + Page.wide(name, Type.ROW) + 18, end = Room.right - 14 - 80 - 20 - (row.active || !Shaders.canTry() ? 0 : 90);
         Page.line(Page.fit(row.line, Type.NOTE, end - after), after, y + ROW / 2, Type.NOTE, Surface.QUIET);
         if (row.active) { Page.text("In use", Room.right - 14 - Page.width("In use", Type.NOTE), Page.top(y + ROW / 2, Type.NOTE), Type.NOTE, 0xFF000000 | Theme.accent().top); return; }

@@ -320,7 +320,7 @@ public final class PacksPage {
         return x + Page.wide(text, Type.NOTE) + 14;
     }
 
-    /** A name in its colors, cut with dots at the end of the room. Not in bold: between the letters there is one GUI pixel, which that would fill. */
+    /** A name in its colors, cut with dots at the end of the room. */
     static void name(Row row, List<Span> name, float x, float y, float room) {
         int plain = row.usable || row.active ? Surface.TEXT : FAINT;
         float end = x + room;
@@ -329,7 +329,7 @@ public final class PacksPage {
             String text = span.text();
             boolean cut = Page.wide(text, Type.ROW) > end - x;
             if (cut) text = Page.cut(text, Type.ROW, end - x);
-            Page.text(text, x, y, Type.ROW, color);
+            Page.name(text, x, y, Type.ROW, color);
             x += Page.wide(text, Type.ROW);
             if (cut) return;
         }
