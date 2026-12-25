@@ -446,7 +446,8 @@ API void glColorMask(GLboolean r,GLboolean g,GLboolean b,GLboolean a) { LISTED(g
 API void glCullFace(GLenum f) { LISTED(glCullFace(f)); s.cullFace=f; }
 API void glFrontFace(GLenum f) { if (f!=GL_CCW) doubt("front face"); }
 API void glShadeModel(GLenum m) { LISTED(glShadeModel(m)); s.shade=m; }
-API void glLineWidth(GLfloat w) { LISTED(glLineWidth(w)); s.line=w; }
+// Apple's OpenGL draws lines of 16 pixels at most, and Lunar asks for 20.
+API void glLineWidth(GLfloat w) { LISTED(glLineWidth(w)); s.line=std::min(w,16.f); }
 API void glPolygonOffset(GLfloat f,GLfloat u) { LISTED(glPolygonOffset(f,u)); s.slope=f; s.units=u; }
 API void glPolygonMode(GLenum,GLenum m) { if (m!=GL_FILL) doubt("polygon mode"); }
 API void glHint(GLenum,GLenum) {}

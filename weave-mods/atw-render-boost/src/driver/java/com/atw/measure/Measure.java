@@ -188,6 +188,27 @@ public final class Measure implements Runnable {
             case "resize": size(Integer.parseInt(w[1]), Integer.parseInt(w[2])); break;
             case "inventory": game.displayGuiScreen(new net.minecraft.client.gui.inventory.GuiInventory(me)); break;
             case "close": game.displayGuiScreen(null); break;
+            // screen CLASS: any page of the game or of ours, by its class. With the page before it, or nothing.
+            case "screen": {
+                Object page = null;
+                for (java.lang.reflect.Constructor<?> make : Class.forName(w[1]).getDeclaredConstructors()) {
+                    Class<?>[] takes = make.getParameterTypes();
+                    Object[] with = new Object[takes.length];
+                    boolean fits = page == null;
+                    for (int i = 0; i < takes.length && fits; i++) if (takes[i].isInstance(game.currentScreen)) with[i] = game.currentScreen; else if (takes[i].isInstance(game.gameSettings)) with[i] = game.gameSettings; else if (takes[i].isPrimitive()) fits = false;
+                    if (!fits) continue;
+                    make.setAccessible(true);
+                    try { page = make.newInstance(with); } catch (java.lang.reflect.InvocationTargetException other) { /* The next one. */ }
+                }
+                if (page == null) say("ERROR no way to open " + w[1]); else game.displayGuiScreen((net.minecraft.client.gui.GuiScreen) page);
+                break;
+            }
+            case "debug": game.gameSettings.showDebugInfo = w[1].equals("on"); break;
+            case "reload": { long from = System.nanoTime(); game.refreshResources(); say("RELOADED in " + (System.nanoTime() - from) / 1_000_000 + " ms"); break; }
+            case "leave": game.theWorld.sendQuittingDisconnectingPacket(); game.loadWorld(null); game.displayGuiScreen(new net.minecraft.client.gui.GuiMainMenu()); CROWD.clear(); break;
+            case "shoot": say("SHOT " + net.minecraft.util.ScreenShotHelper.saveScreenshot(game.mcDataDir, w[1] + ".png", game.displayWidth, game.displayHeight, game.getFramebuffer()).getUnformattedText()); break;
+            case "vsync": Display.setVSyncEnabled(w[1].equals("on")); break;
+            case "memory": { System.gc(); Runtime all = Runtime.getRuntime(); say("MEMORY java " + (all.totalMemory() - all.freeMemory() >> 20) + " MB"); break; }
             case "watch": watching = System.nanoTime() + Long.parseLong(w[1]) * 1_000_000_000L; wait = 20 * Integer.parseInt(w[1]); say("WATCHING from " + Display.getX() + "," + Display.getY()); break;
             case "errors": { int errors = 0; while (GL11.glGetError() != 0) errors++; say("ERRORS " + errors); break; }
             case "quit": say("DONE"); game.shutdown(); break;
