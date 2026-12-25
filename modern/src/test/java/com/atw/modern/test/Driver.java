@@ -571,6 +571,17 @@ public final class Driver implements Runnable {
                 say("pack " + words + "front=" + Mc.mc().isWindowActive());
                 break;
             }
+            //#if MC >= 260300
+            case "full":
+                // full on|off: full screen, by the option that F11 changes too.
+                Mc.mc().options.fullscreen().set(with.equals("on"));
+                say("full " + Mc.mc().options.fullscreen().get());
+                break;
+            //#endif
+            case "heap":
+                System.gc();
+                say("heap " + (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory() >> 20) + " MB after tidying");
+                break;
             case "ownlook": {
                 // ownlook OFF|LOW|MEDIUM|HIGH: Pure Metal's own looks.
                 Class<?> looks = Class.forName("io.github.imcinq.puremetal.visual.Shaders");

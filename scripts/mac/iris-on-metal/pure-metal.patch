@@ -58,6 +58,39 @@ index 0aafe0ffbcae9dab743962b3fea5ae0cc7514e7f..32368c7d173628d0df00c223a242ba33
      }
  
      public static void setEnabled(final boolean value) {
+diff --git a/src/main/java/io/github/imcinq/puremetal/backend/MetalBackendBridge.java b/src/main/java/io/github/imcinq/puremetal/backend/MetalBackendBridge.java
+index d49aa2f701f28ff0aa614310483d9e1349579b16..17ab926683e00fa81cc0bfec7a8cf6ce59d830c8 100644
+--- a/src/main/java/io/github/imcinq/puremetal/backend/MetalBackendBridge.java
++++ b/src/main/java/io/github/imcinq/puremetal/backend/MetalBackendBridge.java
+@@ -1,3 +1,4 @@
++// Changed for ATW Client, so that Iris runs on it: see NOTICE.
+ package io.github.imcinq.puremetal.backend;
+ 
+ import com.mojang.renderpearl.api.buffers.GpuBuffer;
+@@ -136,6 +137,23 @@ public final class MetalBackendBridge {
+         device.encoder().reopenForIris(descriptor, betweenPasses);
+     }
+ 
++    /** Metal has no triangle fans, such as the sky's dome: drawn as a list of triangles, as MetalRenderPass does. The caller sets its index buffer again. */
++    public static void drawFan(final int vertexCount, final int instanceCount, final int firstVertex, final int firstInstance) {
++        MetalDevice device = MetalDevice.current;
++        int triangles = vertexCount - 2;
++        if (device == null || triangles <= 0) {
++            return;
++        }
++        var out = device.encoder().transientMemoryImpl().allocateGpuMapped(triangles * 12L, 4L, GpuBuffer.USAGE_INDEX);
++        var idx = out.data().asIntBuffer();
++        for (int t = 0; t < triangles; t++) {
++            idx.put(0).put(t + 1).put(t + 2);
++        }
++        MetalNative.passSetIndexBuffer(device.handle(), ((MetalBuffer) out.slice().buffer()).use().handle(), 1);
++        MetalNative.passDrawIndexed(device.handle(), MetalConst.PRIM_TRIANGLES, triangles * 3, instanceCount,
++            (int) (out.slice().offset() / 4L), firstVertex, firstInstance);
++    }
++
+     public static void label(final long handle, final @Nullable String text) {
+         if (handle == 0L || text == null || !debugLabels()) {
+             return;
 diff --git a/src/main/java/io/github/imcinq/puremetal/backend/MetalCommandEncoder.java b/src/main/java/io/github/imcinq/puremetal/backend/MetalCommandEncoder.java
 index d59a4af448d40b9b9ba56e15244e9a808b24ca3e..a1bb328059a9f404dba09824a33ff3d58fb4230c 100644
 --- a/src/main/java/io/github/imcinq/puremetal/backend/MetalCommandEncoder.java
@@ -662,6 +695,46 @@ index d1eb227fa61a9f84f998293c9498df838e23121e..a08f07639e29667b19480685aa4351e9
          for (String extra : System.getProperty("puremetal.incompatibleMods", "").split(",")) {
              if (!extra.isBlank()) {
                  ids.add(extra.strip());
+diff --git a/src/main/java/io/github/imcinq/puremetal/iris/MetalIrisGraphicsShader.java b/src/main/java/io/github/imcinq/puremetal/iris/MetalIrisGraphicsShader.java
+index 21915adec12dc7d4cf52ec9e5f36a22e255e4a59..04263e1815653cc1e1e8ad5092af268a6ab4c81d 100644
+--- a/src/main/java/io/github/imcinq/puremetal/iris/MetalIrisGraphicsShader.java
++++ b/src/main/java/io/github/imcinq/puremetal/iris/MetalIrisGraphicsShader.java
+@@ -1,3 +1,4 @@
++// Changed for ATW Client, so that Iris runs on it: see NOTICE.
+ package io.github.imcinq.puremetal.iris;
+ 
+ import com.mojang.blaze3d.pipeline.RenderPipeline;
+@@ -341,7 +342,8 @@ public final class MetalIrisGraphicsShader implements GraphicsShader {
+ 
+             return new CompiledPipeline(
+                 pso, depthHandle, primCode, cull, wireframe, biasConstant, biasSlope,
+-                zeroBinding, zeroBufferHandle, stages.needsBufferSizes(), fullOverwriteMask
++                zeroBinding, zeroBufferHandle, stages.needsBufferSizes(), fullOverwriteMask,
++                vanilla != null && vanilla.getPrimitiveTopology() == PrimitiveTopology.TRIANGLE_FAN
+             );
+         } finally {
+             if (tempPointsVert != 0L) {
+@@ -617,7 +619,8 @@ public final class MetalIrisGraphicsShader implements GraphicsShader {
+         int zeroVertexBinding,
+         long zeroVertexBuffer,
+         boolean needsBufferSizes,
+-        long fullOverwriteMask
++        long fullOverwriteMask,
++        boolean fan
+     ) {
+         void destroy() {
+             final long p = this.pso;
+@@ -662,6 +665,10 @@ public final class MetalIrisGraphicsShader implements GraphicsShader {
+             return 0L;
+         }
+ 
++        boolean fan() {
++            return this.await().fan();
++        }
++
+         public int bind(final MetalIrisWorldCommands pass) {
+             CompiledPipeline p = this.await();
+             long dev = MetalBackendBridge.deviceHandle();
 diff --git a/src/main/java/io/github/imcinq/puremetal/iris/MetalIrisRenderBackend.java b/src/main/java/io/github/imcinq/puremetal/iris/MetalIrisRenderBackend.java
 index 9bc92ee00f57029b2d5d05977c2bd00f8f736beb..6ed68865eceb63c74edb337c68e8f9346678f716 100644
 --- a/src/main/java/io/github/imcinq/puremetal/iris/MetalIrisRenderBackend.java
@@ -691,6 +764,55 @@ index 9bc92ee00f57029b2d5d05977c2bd00f8f736beb..6ed68865eceb63c74edb337c68e8f934
              t.setDaemon(true);
              return t;
          });
+diff --git a/src/main/java/io/github/imcinq/puremetal/iris/MetalIrisWorldCommands.java b/src/main/java/io/github/imcinq/puremetal/iris/MetalIrisWorldCommands.java
+index 7cb344fc382ef50d25cc76149109f8eaf0060e70..e6f3c332238907f3693ddb3dc79db3f6e3c8f657 100644
+--- a/src/main/java/io/github/imcinq/puremetal/iris/MetalIrisWorldCommands.java
++++ b/src/main/java/io/github/imcinq/puremetal/iris/MetalIrisWorldCommands.java
+@@ -1,3 +1,4 @@
++// Changed for ATW Client, so that Iris runs on it: see NOTICE.
+ package io.github.imcinq.puremetal.iris;
+ 
+ import com.mojang.renderpearl.api.GpuFormat;
+@@ -40,6 +41,9 @@ public final class MetalIrisWorldCommands extends ForwardingRenderPass implement
+     private @Nullable RenderPassDescriptor descriptor;
+     private int primitiveCode = MetalConst.PRIM_TRIANGLES;
+     private int indexSize = 4;
++    private boolean fan;
++    private @Nullable GpuBuffer indexBuffer;
++    private IndexType indexType = IndexType.INT;
+     private boolean closed;
+     private boolean ended;
+ 
+@@ -72,12 +76,15 @@ public final class MetalIrisWorldCommands extends ForwardingRenderPass implement
+     @Override
+     public void setIndexBuffer(final GpuBuffer buffer, final IndexType type) {
+         this.indexSize = type == IndexType.INT ? 4 : 2;
++        this.indexBuffer = buffer;
++        this.indexType = type;
+         super.setIndexBuffer(buffer, type);
+     }
+ 
+     @Override
+     public void bindPipeline(final GraphicsPipeline pipeline) {
+         this.primitiveCode = ((MetalIrisGraphicsShader.Pipeline) pipeline).bind(this);
++        this.fan = ((MetalIrisGraphicsShader.Pipeline) pipeline).fan();
+     }
+ 
+     /** Writes Iris draw uniforms at push-constant offset 0 and uploads the full 128-byte push block to slot 15. */
+@@ -154,6 +161,13 @@ public final class MetalIrisWorldCommands extends ForwardingRenderPass implement
+ 
+     @Override
+     public void draw(final int count, final int instances, final int first, final int firstInstance) {
++        if (this.fan) {
++            MetalBackendBridge.drawFan(count, instances, first, firstInstance);
++            if (this.indexBuffer != null) {
++                super.setIndexBuffer(this.indexBuffer, this.indexType);
++            }
++            return;
++        }
+         MetalNative.passDrawHandle(MetalBackendBridge.deviceHandle(), this.primitiveCode, count, instances, first, firstInstance);
+     }
+ 
 diff --git a/src/main/java/io/github/imcinq/puremetal/lod/TerrainLod.java b/src/main/java/io/github/imcinq/puremetal/lod/TerrainLod.java
 index 2966c8e43600ea0151b27904fc0a08dc3650f90d..9632113278d5aa8c3f087bba3ba3342e8b4fda69 100644
 --- a/src/main/java/io/github/imcinq/puremetal/lod/TerrainLod.java
@@ -798,7 +920,7 @@ index b64f6098866f5e322b6d33a28b867bbba0affe88..dad5d293d58a43821aae8ffeb063a58f
  // Pure Metal native bridge. Every object handed to Java is retained (+1) and released with pm_release.
  // Java owns ordering: all encoding happens on the render thread, in call order, into the device's current
  // command buffer. Enums arrive as Pure Metal codes (see MetalConst.java) and are mapped here by name.
-@@ -215,6 +216,7 @@ static const MTLPixelFormat PIXEL_FORMATS[] = {
+@@ -215,6 +216,7 @@ static void pm_copy_string(NSString *s, char *out, int cap) {
      MTLPixelFormatRGB10A2Unorm, MTLPixelFormatRGB10A2Uint, MTLPixelFormatRG11B10Float,
      MTLPixelFormatDepth32Float, MTLPixelFormatDepth32Float_Stencil8, MTLPixelFormatDepth32Float_Stencil8,
      MTLPixelFormatDepth16Unorm, MTLPixelFormatStencil8,
@@ -806,7 +928,7 @@ index b64f6098866f5e322b6d33a28b867bbba0affe88..dad5d293d58a43821aae8ffeb063a58f
  };
  
  static const MTLVertexFormat VERTEX_FORMATS[] = {
-@@ -232,6 +234,7 @@ static const MTLVertexFormat VERTEX_FORMATS[] = {
+@@ -232,6 +234,7 @@ static void pm_copy_string(NSString *s, char *out, int cap) {
      MTLVertexFormatFloat, MTLVertexFormatFloat2, MTLVertexFormatFloat3, MTLVertexFormatFloat4,
      MTLVertexFormatUInt1010102Normalized, MTLVertexFormatInvalid, MTLVertexFormatFloatRG11B10,
      MTLVertexFormatInvalid, MTLVertexFormatInvalid, MTLVertexFormatInvalid, MTLVertexFormatInvalid, MTLVertexFormatInvalid,
@@ -814,7 +936,7 @@ index b64f6098866f5e322b6d33a28b867bbba0affe88..dad5d293d58a43821aae8ffeb063a58f
  };
  
  #define FORMAT_COUNT ((int)(sizeof(PIXEL_FORMATS) / sizeof(PIXEL_FORMATS[0])))
-@@ -834,6 +837,23 @@ typedef struct PMDevice {
+@@ -834,6 +837,23 @@ static MTLPrimitiveTopologyClass topology_class(int c) {
      void *mtl4Compiler;      // id<MTL4Compiler>
      pthread_mutex_t compilerLock;
      void *byteCopyPipeline, *byteMovePipeline; // id<MTLComputePipelineState>, lazy compute kernels for unaligned copies
@@ -867,7 +989,7 @@ index b64f6098866f5e322b6d33a28b867bbba0affe88..dad5d293d58a43821aae8ffeb063a58f
          pm_release(d->mtl4Compiler);
          pm_release(d->upscaleDepthPipeline);
          pm_release(d->noDepthState);
-@@ -5002,6 +5037,7 @@ PM_EXPORT void *pm_texture_create(PMDevice *d, int format, int width, int height
+@@ -5002,6 +5037,7 @@ PM_EXPORT void pm_device_destroy(PMDevice *d) {
          // compressing the texture (render targets especially).
          MTLTextureUsage u = MTLTextureUsageShaderRead;
          if (usage & 8) u |= MTLTextureUsageRenderTarget;
@@ -875,7 +997,7 @@ index b64f6098866f5e322b6d33a28b867bbba0affe88..dad5d293d58a43821aae8ffeb063a58f
          desc.usage = u;
          return pm_retain([DEV_MTL(d) newTextureWithDescriptor:desc]);
      }
-@@ -5053,7 +5089,7 @@ PM_EXPORT void *pm_sampler_create(PMDevice *d, int addressU, int addressV, int m
+@@ -5053,7 +5089,7 @@ PM_EXPORT void pm_device_destroy(PMDevice *d) {
          desc.maxAnisotropy = (NSUInteger)(maxAnisotropy < 1 ? 1 : maxAnisotropy > 16 ? 16 : maxAnisotropy);
          desc.lodMinClamp = 0.0f;
          desc.lodMaxClamp = maxLod;
@@ -884,7 +1006,7 @@ index b64f6098866f5e322b6d33a28b867bbba0affe88..dad5d293d58a43821aae8ffeb063a58f
          return pm_retain([DEV_MTL(d) newSamplerStateWithDescriptor:desc]);
      }
  }
-@@ -5074,11 +5110,11 @@ PM_EXPORT void *pm_library_create(PMDevice *d, const char *source, char *err, in
+@@ -5074,11 +5110,11 @@ PM_EXPORT void pm_device_destroy(PMDevice *d) {
          // Older macOS: the only switch is the legacy fastMathEnabled, which also lets the compiler assume no NaN or
          // infinity, so Pure Metal does not turn relaxed math on by default there (see FastTerrainMath).
          if (@available(macOS 15.0, *)) {
@@ -898,7 +1020,7 @@ index b64f6098866f5e322b6d33a28b867bbba0affe88..dad5d293d58a43821aae8ffeb063a58f
  #pragma clang diagnostic pop
          }
          NSError *error = nil;
-@@ -5160,7 +5196,8 @@ PM_EXPORT void *pm_pipeline_create(PMDevice *d, void *vertexFn, void *fragmentFn
+@@ -5160,7 +5196,8 @@ PM_EXPORT void pm_device_destroy(PMDevice *d) {
              }
              MTLVertexBufferLayoutDescriptor *l = vd.layouts[(NSUInteger)(PM_VERTEX_BUFFER_BASE + cursor[0])];
              l.stride = (NSUInteger)cursor[1];

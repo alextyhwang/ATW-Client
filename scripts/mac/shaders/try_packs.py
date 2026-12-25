@@ -1,10 +1,10 @@
 """One short game that tells whether shader packs work here: it plays itself, takes the game's own pictures, counts frames and ends.
 
-python3 try_packs.py try.json
+python3 try_packs.py try.json [PLAN]       PLAN: places (the usual one), medium, packs, stress; docs/METAL.md
 
 No made-up mouse or keys: the test driver in our mod (modern/build.py --test) does the steps. Whatever happens, the game is closed
-after four minutes, by a second process of its own, so it also ends when this one is stopped. try.json says how the game starts:
-java, args, cwd, env, world (copied into the game before each run), game (its folder, with the pack in shaderpacks, no servers), steps
+after four minutes, or "limit" seconds in try.json, by a second process of its own, so it also ends when this one is stopped. try.json says how the game starts:
+java, args, cwd, env, world (copied into the game before each run; without it a new one is made), game (its folder, with the pack in shaderpacks, no servers), steps
 (the driver's file), own (also Pure Metal's own Medium at the end) and, on a Mac, front (a program that brings the window of a process
 to the front).
 Everything worth reading is in a new folder results-TIME beside try.json; summary.txt first.
@@ -23,6 +23,7 @@ from pathlib import Path
 
 LIMIT = 236
 PACK = "ComplementaryReimagined_r5.10.1.zip"
+OTHERS = {"unbound": ("ComplementaryUnbound_r5.10.1.zip", "MEDIUM"), "bsl": ("BSL_v10.1.10.zip", "MEDIUM"), "makeup": ("MakeUp-UltraFast-9.6b.zip", "shadowless_medium"), "mellow": ("Mellow v3.5.1.zip", "FANCY")}
 SPIN = 7
 # Places in the one world it is made for: a beach with trees and the sea to the south, and over that sea.
 LAND, WATER = ("168.5 64 214.5", "0 5"), ("168.5 69 236.5", "0 14")
@@ -80,6 +81,7 @@ def profile(pack, name):
 class Run:
     def __init__(self, about, folder):
         self.about, self.folder, self.began = about, folder, time.time()
+        self.limit = about.get("limit", LIMIT)
         self.game, self.steps = Path(about["game"]), Path(about["steps"])
         self.log = folder / "game.log"
         self.summary = open(folder / "summary.txt", "w", encoding="utf-8", buffering=1)
@@ -96,10 +98,10 @@ class Run:
         env = {**os.environ, **about.get("env", {})}
         self.process = subprocess.Popen([about["java"], *about["args"]], cwd=about["cwd"], env=env, stdout=open(self.log, "w"), stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
         apart = {"creationflags": 0x00000208} if os.name == "nt" else {"start_new_session": True}
-        self.guard = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "--guard", str(self.process.pid), str(self.began + LIMIT)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **apart)
+        self.guard = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "--guard", str(self.process.pid), str(self.began + self.limit)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **apart)
 
     def left(self):
-        return self.began + LIMIT - 6 - time.time()
+        return self.began + self.limit - 6 - time.time()
 
     def say(self, words):
         line = f"{time.time() - self.began:6.1f}  {words}"
@@ -154,7 +156,7 @@ class Run:
         self.do(f"{before}; wait {wait}; pack; bench {name} {SPIN} spin; wait {SPIN * 20 + 10}", 45)
         self.do(f"look {(WATER if name.endswith('water') else LAND)[1]}; wait 12; snap try-{name}; wait 8", 20)
 
-    def play(self):
+    def play(self, plan):
         if not self.wait("[ATWTEST] ready", 0, 100):
             self.say("  ! the menu never came")
             return
@@ -167,10 +169,63 @@ class Run:
             return
         packs = self.game / "shaderpacks"
         self.do("unlimit; server gamerule advance_time false; server gamerule advance_weather false; server weather clear; server time set 2500; server gamemode creative @a; close;"
-                f"server tp @a {LAND[0]}; arrive {LAND[0]}; look {LAND[1]}; settle 8; chams on; invis on", 40)
+                (f"server tp @a {LAND[0]}; arrive {LAND[0]}; " if self.about.get("world") else "") + f"look {LAND[1]}; settle 8; chams on; invis on", 40)
         # One within reach for the mark where to click, one further away, one nobody sees.
         self.do("fake Near 1.2 0 2.4; fake Rival 3 0 9; fake Ghost -3 0 7 invisible; wait 10; state; pack", 15)
         self.look("off", "wait 1", 5)
+        getattr(self, plan)(packs)
+        self.do("quit", 5)
+
+    def memory(self, when):
+        """All of the process, on a Mac with what it holds on the graphics chip, and Java's part."""
+        pid = str(self.process.pid)
+        whole = "?"
+        if sys.platform == "darwin":
+            told = subprocess.run(["footprint", pid], capture_output=True, text=True, timeout=30).stdout
+            found = re.search(r"Footprint: ([\d.]+ \w+)", told)
+            whole = found[1] if found else told[:80]
+        self.say(f"    memory {when}: {whole}")
+        self.do("heap", 15)
+
+    def packs(self, packs):
+        """The other four, Nether and End with the main one, and what players do with the window and the packs."""
+        for name, (file, level) in OTHERS.items():
+            if (packs / file).exists():
+                (packs / (file + ".txt")).write_text(profile(packs / file, level))
+                self.look(name, f"shader {file}")
+        (packs / (PACK + ".txt")).write_text(profile(packs / PACK, "MEDIUM"))
+        self.look("medium", f"shader {PACK}")
+        self.memory("with the main pack")
+        for name, step in (("reloaded", "loadpacks; wait 100"), ("small", "size 900 560; wait 30; window"), ("large", "size 1500 850; wait 30; window"), ("fullscreen", "full on; wait 60; window"), ("window-again", "full off; wait 60; window")):
+            if self.left() > 60:
+                self.do(f"{step}; pack; snap try-{name}; wait 8", 40)
+        self.do("server gamemode spectator @a")
+        for name, where in (("nether", "the_nether"), ("end", "the_end")):
+            if self.left() > 25:
+                self.say(name)
+                self.do(f"server execute in minecraft:{where} as @p run tp @s 60 75 0 90 10; wait 100; settle 6; pack; bench {name} 5 spin; wait 110; look 90 10; wait 10; snap try-{name}; wait 8", 60)
+        self.memory("at the end")
+
+    def stress(self, packs):
+        """As long as there is time: flying over new ground, back, the pack built again. What it holds must not grow from round to round."""
+        (packs / (PACK + ".txt")).write_text(profile(packs / PACK, "LOW"))
+        self.look("low", f"shader {PACK}")
+        self.memory("at first")
+        turn = 0
+        while self.left() > 50 and alive(self.process):
+            turn += 1
+            self.do(f"server gamemode spectator @a; server tp @a 168 110 214; wait 10; look -90 20; bench flight{turn} 20 fly; wait 410; server tp @a {LAND[0]}; look {LAND[1]}; wait 20; shader {PACK}; wait 60; pack", 60)
+            self.memory(f"after round {turn}")
+        self.do("snap try-after; wait 8")
+
+    def medium(self, packs):
+        """The places with Medium alone, for a renderer that does not survive a change of the pack."""
+        (packs / (PACK + ".txt")).write_text(profile(packs / PACK, "MEDIUM"))
+        self.look("medium", f"shader {PACK}")
+        self.look("medium-night", "server time set 18000", 30)
+        self.look("medium-water", f"server time set 2500; server gamemode spectator @a; server tp @a {WATER[0]}; wait 20; settle 6", 10)
+
+    def places(self, packs):
         for level in ("LOW", "MEDIUM"):
             (packs / (PACK + ".txt")).write_text(profile(packs / PACK, level))
             # The same pack once more reads the new file. Off in between would build everything twice.
@@ -179,7 +234,6 @@ class Run:
         self.look("medium-water", f"server time set 2500; server gamemode spectator @a; server tp @a {WATER[0]}; wait 20; settle 6", 10)
         if self.about.get("own"):
             self.look("puremetal-medium", f"shader off; server tp @a {LAND[0]}; server gamemode creative @a; ownlook MEDIUM; wait 20; settle 6", 40)
-        self.do("quit", 5)
 
     def finish(self):
         if alive(self.process):
@@ -222,7 +276,7 @@ def main():
     folder.mkdir()
     run = Run(json.loads(about.read_text("utf-8")), folder)
     try:
-        run.play()
+        run.play(sys.argv[2] if len(sys.argv) > 2 else "places")
     except Exception as error:
         run.say(f"  ! this script failed: {error!r}")
     finally:
