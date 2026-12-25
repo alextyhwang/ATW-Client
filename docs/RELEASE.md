@@ -11,6 +11,7 @@ Private things stay outside the repository: the server's address, the word in th
 - **Players see 1.0.0**, everywhere and after every update, until Alex says that it is time for another number. It stands in `CMakeLists.txt`, `modern/start/com/atw/start/Patch.java` and
   `weave-mods/atw-rebrand/.../skin/Version.java`; a test compares them.
 - **We count v1, v2, v3** (`LCQT_VERSION_TAG` in `CMakeLists.txt`): one more for every release, also a small one. Git tags, [NEWS.md](NEWS.md), logs and our notes use it, nothing a player reads does.
+  Our own copies show it in the launcher beside the log button, in the windows' titles and the game's menu: "v8 nightly" from the trial word's page (`small.py --nightly`), "v8 dev" without a page (`BuildConfig::shown`).
   v2 to v4 said 1.0.1 and 1.0.2 outside. The launcher makes its prepared starts anew when this number changes, so never forget it.
 - **`main` is the stable branch**: exactly what players have. **`nightly` is ours**: finished work is merged there, from a branch per task.
 - The trial word (step 5) is the channel of `nightly`: copies installed with it update themselves to every nightly, all others only to releases.
@@ -48,7 +49,7 @@ that place is Windows'.
 
 ## 5. Try it
 
-Make the small download of each system with a trial word (`small.py --code`), and upload the server's folder. Each word has its own page, archives and `latest.json`, so only copies that
+Make the small download of each system with a trial word (`small.py --code WORD --nightly`), and upload the server's folder. Each word has its own page, archives and `latest.json`, so only copies that
 were installed with the trial word see it. Then on each system, with an empty list of servers:
 
 - [ ] The pasted line installs it.
