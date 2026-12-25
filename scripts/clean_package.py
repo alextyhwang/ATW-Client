@@ -24,7 +24,7 @@ GAME_FILES = {"options.txt", "optionsLC.txt", "optionsof.txt", "optionsshaders.t
 GAME_FOLDERS = {"assets", "resourcepacks", "mods"}
 # Files the launcher makes on the computer it runs on.
 LAUNCHER = ("config/account.dat", "config/accounts", "config/unlock.dat", "config/unlock.key", "config/theme.json", "config/skins", "config/background.png", "logs", "data/cache",
-            "data/tmp", "data/replaced", "data/games", "data/lunar/settings", "data/lunar/atw-installation")
+            "data/tmp", "data/replaced", "data/games", "data/looks", "data/lunar/settings", "data/lunar/atw-installation")
 PROFILES = [{"name": "Default", "displayName": "Default", "default": True, "active": True, "iconName": "crossed-swords", "server": ""}]
 
 

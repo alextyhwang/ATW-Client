@@ -21,7 +21,7 @@ QString plainName(QString file) {
 }
 }
 
-ShaderDesk::ShaderDesk(const GraphicsCard& card, QObject* parent) : QObject(parent), card(card), files(QString(), QString()) {
+ShaderDesk::ShaderDesk(const GraphicsCard& card, QObject* parent, const QString& store) : QObject(parent), store(store), card(card), files(QString(), QString()) {
     silence.setSingleShot(true);
     silence.setInterval(kSilentMs);
     connect(&silence, &QTimer::timeout, this, [this]() {
@@ -66,7 +66,15 @@ QVector<ShaderRow> ShaderDesk::rows() const {
     off.active = active.isEmpty();
     rows << off;
     QStringList shown;
-    for (const ShaderLook& look : ShaderLooks::all()) {
+    const ShaderLook* first = best();
+    QVector<const ShaderLook*> looks;
+    if (first)
+        looks << first;
+    for (const ShaderLook& look : ShaderLooks::all())
+        if (&look != first)
+            looks << &look;
+    for (const ShaderLook* each : looks) {
+        const ShaderLook& look = *each;
         const ShaderLook::File* file = offered(look);
         if (!file)
             continue;
@@ -75,7 +83,7 @@ QVector<ShaderRow> ShaderDesk::rows() const {
         row.key = look.id;
         row.name = look.name;
         row.line = look.line;
-        row.note = look.weight == ShaderLook::Weight::Light ? QStringLiteral("Light") : weak() ? QStringLiteral("Too heavy here") : QStringLiteral("Heavy");
+        row.note = each == first ? QStringLiteral("Best here") : look.weight == ShaderLook::Weight::Light ? QStringLiteral("Light") : weak() ? QStringLiteral("Too heavy here") : QStringLiteral("Heavy");
         row.active = active == file->name;
         if (fetching && fetching->id == look.id) {
             row.progress = progress;
@@ -128,6 +136,16 @@ const ShaderLook* ShaderDesk::light() const {
         if (look.weight == ShaderLook::Weight::Light && offered(look))
             return &look;
     return nullptr;
+}
+
+// Light where frames are short, Complementary everywhere else (docs/SHADERS.md).
+const ShaderLook* ShaderDesk::best() const {
+    const bool little = weak() || (files.classic() && renderer == QLatin1String("apple"));
+    const ShaderLook* found = nullptr;
+    for (const ShaderLook& look : ShaderLooks::all())
+        if (offered(look) && look.id == (little ? QLatin1String("makeup") : QLatin1String("reimagined")))
+            found = &look;
+    return found || !little ? found : light();
 }
 
 // Whether what draws now lets packs run at all: Metal does only with our own build of the mod for it.
@@ -185,11 +203,16 @@ int ShaderDesk::level() const {
     return active.isEmpty() ? -1 : files.level(active);
 }
 
-// What a pack starts with: by the memory of the graphics card, one step more for a light one.
+// What a pack starts with, by the memory of the graphics card (docs/SHADERS.md has the table).
 int ShaderDesk::firstLevel(const ShaderLook* look) const {
+    const bool light = look && look->weight == ShaderLook::Weight::Light, apple = renderer == QLatin1String("apple");
+    if (weak() || (apple && files.classic()))
+        return 0;
     // A Mac shares its memory with the graphics chip, so its size says little: an M3 Pro draws Complementary at 92 FPS on Low and 63 on Medium.
-    const int level = weak() || renderer == QLatin1String(ShaderFiles::kMetal) ? 0 : card.megabytes < 7000 ? 1 : 2;
-    return look && look->weight == ShaderLook::Weight::Light ? qMin(2, level + 1) : level;
+    if (apple || renderer == QLatin1String(ShaderFiles::kMetal))
+        return light ? 1 : 0;
+    // Cards sold with 6 GB say a little less.
+    return light ? 2 : card.megabytes < 5900 ? 0 : card.megabytes < 10000 ? 1 : 2;
 }
 
 // ---- Choosing ----
@@ -214,6 +237,9 @@ void ShaderDesk::use(const QString& key) {
         const QString path = files.folder() + QLatin1Char('/') + file->name;
         if (same(path, *file))
             return choose(file->name, &look);
+        const QByteArray here = LookStore::take(store, *file);
+        if (!here.isEmpty())
+            return put(*file, here) ? choose(file->name, &look) : emit changed();
         return fetch(look, *file);
     }
     if (files.packs().contains(key))
@@ -330,11 +356,18 @@ void ShaderDesk::finish() {
                            : QStringLiteral("No internet. %1 has to be downloaded once.").arg(look->name);
         return emit changed();
     }
-    if (bytes.size() != wanted.size || QCryptographicHash::hash(bytes, QCryptographicHash::Sha512).toHex() != wanted.sha512) {
+    if (!LookStore::right(bytes, wanted)) {
         problem = QStringLiteral("%1 arrived damaged and was thrown away. Try again.").arg(look->name);
         return emit changed();
     }
-    const QString path = files.folder() + QLatin1Char('/') + wanted.name;
+    LookStore::keep(store, wanted, bytes);      // for the other versions
+    if (!put(wanted, bytes))
+        return emit changed();
+    choose(wanted.name, look);
+}
+
+bool ShaderDesk::put(const ShaderLook::File& pack, const QByteArray& bytes) {
+    const QString path = files.folder() + QLatin1Char('/') + pack.name;
     QDir().mkpath(files.folder());
     // A file of this name that is not the one we know belongs to the player, or was cut off once. It stays, under another name.
     if (QFileInfo::exists(path)) {
@@ -345,8 +378,8 @@ void ShaderDesk::finish() {
     }
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit()) {
-        problem = QStringLiteral("%1 could not be saved. Is the disk full?").arg(look->name);
-        return emit changed();
+        problem = QStringLiteral("%1 could not be saved. Is the disk full?").arg(nameOf(pack.name));
+        return false;
     }
-    choose(wanted.name, look);
+    return true;
 }

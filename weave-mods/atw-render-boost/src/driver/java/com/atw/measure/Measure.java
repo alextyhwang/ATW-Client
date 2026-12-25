@@ -135,6 +135,17 @@ public final class Measure implements ModInitializer {
             case "info": info(game); break;
             case "fps": game.gameSettings.limitFramerate = Integer.parseInt(w[1]); break;
             case "value": { Field field = Class.forName(w[1]).getDeclaredField(w[2]); field.setAccessible(true); say("VALUE " + w[2] + " " + field.get(null)); break; }
+            case "shaders": shaders(rest); break;
+            case "copy": { // copy FROM|TO, in the game's folder: another level of a pack, or what OptiFine made of it
+                Path from = game.mcDataDir.toPath().resolve(rest.substring(0, rest.indexOf('|'))), to = game.mcDataDir.toPath().resolve(rest.substring(rest.indexOf('|') + 1));
+                if (Files.isDirectory(from)) Files.move(from, to); else Files.copy(from, to, StandardCopyOption.REPLACE_EXISTING);
+                break;
+            }
+            case "dimension": {
+                net.minecraft.server.management.ServerConfigurationManager all = MinecraftServer.getServer().getConfigurationManager();
+                MinecraftServer.getServer().addScheduledTask(() -> all.transferPlayerToDimension(all.getPlayerList().get(0), Integer.parseInt(w[1])));
+                break;
+            }
             case "unpin": pin = null; break;
             case "play": game.displayGuiScreen(null); game.setIngameFocus(); break;
             case "active": // A click on the window's bar, until macOS sends the mouse and the keys here.
@@ -184,6 +195,21 @@ public final class Measure implements ModInitializer {
         handed = System.nanoTime() + 20_000_000_000L;
         say("HAND " + ++hands + " " + order);
         steps.addFirst("handed " + hands);
+    }
+
+    /** A pack by its file name, "off", or "?" for whether it draws: what a click on our Shaders page does in the end. */
+    private static void shaders(String pack) throws Exception {
+        Class<?> type = Class.forName("com.atw.rebrand.skin.GameShaders");
+        java.lang.reflect.Constructor<?> make = type.getDeclaredConstructor();
+        make.setAccessible(true);
+        Object engine = make.newInstance();
+        String asked = pack.equals("?") ? "works" : "use";
+        for (Method method : type.getDeclaredMethods()) if (method.getName().equals(asked)) {
+            method.setAccessible(true);
+            Object answer = asked.equals("works") ? method.invoke(engine) : method.invoke(engine, pack.equals("off") ? "" : pack);
+            say("SHADERS " + pack + (answer == null ? "" : " " + answer));
+            return;
+        }
     }
 
     private static Object field(Object of, String name) {

@@ -5,6 +5,7 @@
 #ifndef LUNAR_CLIENT_QT_MAINWINDOW_H
 #define LUNAR_CLIENT_QT_MAINWINDOW_H
 
+#include <QElapsedTimer>
 #include <QPointer>
 #include <QMainWindow>
 #include <QPushButton>
@@ -108,6 +109,8 @@ private:
     QStackedWidget* lower = nullptr;     // under LAUNCH: the tabs with their card, or the version panel
     VersionPanel* versionPanel = nullptr;
     VersionStore* versions = nullptr;
+    QStringList looksFor;                // the versions whose shader packs were asked for
+    QElapsedTimer sinceLooks;
     QString coming;                      // the one that is being downloaded
     QTimer* told = nullptr;              // the store told something: tellVersion() once for all of it
     QString startsWhenHere;              // LAUNCH was pressed on this version, which is being downloaded

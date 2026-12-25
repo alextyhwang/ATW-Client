@@ -12,7 +12,7 @@ weave {
         entryPoints = listOf("com.atw.renderboost.RenderBoostMod")
         hooks = listOf("com.atw.renderboost.hook.FrameHook", "com.atw.renderboost.hook.FrameErrorHook", "com.atw.renderboost.hook.FontHook", "com.atw.renderboost.hook.HudHook", "com.atw.renderboost.hook.TerrainHook", "com.atw.renderboost.hook.NameProbeHook", "com.atw.renderboost.hook.NameParseHook", "com.atw.renderboost.hook.NameEncodingHook", "com.atw.renderboost.hook.ForwardHoverHook", "com.atw.renderboost.hook.NamePrepHook", "com.atw.renderboost.hook.ChunkBufferHook", "com.atw.renderboost.hook.ActiveChunkHook",
             "com.atw.renderboost.hook.ParticleHook", "com.atw.renderboost.hook.TextureReadHook",
-            "com.atw.renderboost.hook.ParticleLightHook", "com.atw.renderboost.hook.RegionCopyHook", "com.atw.renderboost.hook.MacFrameHook")
+            "com.atw.renderboost.hook.ParticleLightHook", "com.atw.renderboost.hook.RegionCopyHook", "com.atw.renderboost.hook.AppleShadersHook", "com.atw.renderboost.hook.MacFrameHook")
         mcpMappings()
     }
     version("1.8.9")
