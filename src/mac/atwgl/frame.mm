@@ -5,6 +5,8 @@
 #include <time.h>
 #include <mutex>
 #include <dlfcn.h>
+#include <signal.h>
+#include <unistd.h>
 
 namespace atw {
 Frame frame;
@@ -23,6 +25,16 @@ std::string home() { static std::string at=[] { if (const char* f=getenv("ATW_GL
 void doubt(const std::string& why) {
     static std::mutex own; { std::lock_guard<std::mutex> l(own); static bool once=false; if (!once && getenv("ATW_GL_TRIAL")==nullptr) { once=true; if (auto* f=fopen((home()+"/apple").c_str(),"w")) { fputs(why.c_str(),f); fclose(f); } } }
     tell("not known: "+why+". The next start takes Apple's OpenGL.");
+}
+
+std::atomic<const char*> Waits::what{nullptr}; std::atomic<uint64_t> Waits::times{0}; static std::atomic<uint64_t> lastFrame{0};
+/**
+ * No frame for eight seconds: loading takes that long at times, but a game that stands still does too. Every thread then says once where it is; Java writes that into the game's log when asked by this signal.
+ * When the game waits for something of ours, and for the same thing three seconds later, that is our fault, and the next start takes Apple's OpenGL.
+ */
+void watchOver() {
+    auto t=[[NSThread alloc] initWithBlock:^{ uint64_t told=0; for (;;) { usleep(500000); uint64_t f=lastFrame,now=clock_gettime_nsec_np(CLOCK_UPTIME_RAW); if (!f || now<f || now-f<8000000000ull || told==f) continue; told=f;
+        const char* w=Waits::what; uint64_t n=Waits::times; if (w) { sleep(3); if (lastFrame!=f) continue; if (Waits::what!=w || Waits::times!=n) w=nullptr; } fprintf(stderr,"[ATW Metal] no frame for 8 seconds, %s%s. Where everybody stands:\n",w?"the game waits for ":"and not because of our library",w?w:""); if (w) doubt(std::string("stood still, waiting for ")+w); kill(getpid(),SIGQUIT); } }]; t.name=@"ATW watch"; [t start];
 }
 
 void Frame::start() {
@@ -309,16 +321,16 @@ id<MTLCommandBuffer> Frame::send(bool end,bool wait) { @autoreleasepool {
     if (times.on) { t1=clock(); times.plan+=t1-t0-shownFor; times.picture+=shownFor; }
     if (moved && into) movedTo=into;
     // Two sets of lists go to and fro. The other one is free as soon as the frame before is written.
-    dispatch_sync(writer,^{}); if (times.on) times.queue+=clock()-t1;
+    { Waits w("the writer"); dispatch_sync(writer,^{}); } if (times.on) times.queue+=clock()-t1;
     Job& j=jobs[turn^=1]; j.steps.swap(steps); j.passes.swap(passes); j.draws.swap(draws); j.moves.swap(moves); j.early.swap(early); j.ranges.swap(ranges); j.keep.swap(keep); j.quads=quads; j.end=end; j.shown=shown; j.into=into; j.window=window; j.slot=slot; j.frame=frames; j.mode=trial.mode;
     static const bool beside=!getenv("ATW_GL_WRITER") || *getenv("ATW_GL_WRITER")!='0';
     if (end && !wait && beside) { Job* own=&j; dispatch_async(writer,^{ write(*own); }); } else write(j);
     if (end && trial.on) compare(frames);
     if (shown) waitShown(shown);
-    id<MTLCommandBuffer> work=nil; if (wait) { work=j.work; [work waitUntilCompleted]; if (!end) { dispatch_semaphore_wait(slots[slot].free,DISPATCH_TIME_FOREVER); return work; } }
+    id<MTLCommandBuffer> work=nil; if (wait) { Waits w("the chip to finish"); work=j.work; [work waitUntilCompleted]; if (!end) { dispatch_semaphore_wait(slots[slot].free,DISPATCH_TIME_FOREVER); return work; } }
     if (end) { ++number; ++frames; }
     // The same memory goes on being used when a frame comes in two parts.
-    slot=(slot+1)%RING; auto& s=slots[slot];
+    lastFrame=clock(); slot=(slot+1)%RING; auto& s=slots[slot]; Waits w("a free frame");
     if (times.on) { auto w=clock(); bool there=!dispatch_semaphore_wait(s.free,DISPATCH_TIME_NOW); if (!there) { ++times.waits; dispatch_semaphore_wait(s.free,DISPATCH_TIME_FOREVER); } times.room+=clock()-w; } else dispatch_semaphore_wait(s.free,DISPATCH_TIME_FOREVER);
     // Loading a world needs far more than a frame of play. What has lain idle for 120 rounds goes back, page by page.
     if (s.pages.size()>s.page+2) { if (++s.idle>120) s.pages.pop_back(); } else s.idle=0;

@@ -17,6 +17,10 @@ namespace atw {
 void tell(const std::string& once);
 /** Something we do not know or cannot do. It is written down, and the next start takes Apple's OpenGL by itself. */
 void doubt(const std::string& why);
+/** While one of these lives, the game's thread waits for something of ours. */
+struct Waits { static std::atomic<const char*> what; static std::atomic<uint64_t> times; Waits(const char* w) { ++times; what=w; } ~Waits() { what=nullptr; } };
+/** Looks from a thread of its own whether frames still come. */
+void watchOver();
 /** The folder of this library, for what is kept from start to start. */
 std::string home();
 

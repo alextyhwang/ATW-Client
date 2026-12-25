@@ -37,6 +37,8 @@ Why it is faster: the Mac waits for its graphics chip. Apple's OpenGL gives it t
 `Gl.trust` decides at each start. Apple's OpenGL draws when `apple` is newer than the library, when the last game did not reach 600 frames, or when two games in a row did not end by themselves. The reason stands in the
 game's log, `This start takes Apple's OpenGL`. A newer library gets a new chance.
 
+No frame for 8 seconds: a watch (`watchOver`) has Java write down where every thread stands, in the launcher's `main.log`. When the game waits for something of ours all that time, that is written into `apple` too.
+
 ## Build and test
 
 `python3 build.py ENTRIES OUT` on a Mac with the command line tools and a JDK 17. ENTRIES is `entries.inc` from [generate.py](../metal189/generate.py). In a test package OUT's `atwgl.jar` becomes an agent before Weave, with `-Datw.gl=metal`.

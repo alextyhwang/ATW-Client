@@ -45,7 +45,8 @@ bool openWindow() {
         watched.push_back([all addObserverForName:NSViewFrameDidChangeNotification object:v queue:nil usingBlock:^(NSNotification*) { measure(); }]);
         measure();
     };
-    if (NSThread.isMainThread) make(); else dispatch_sync(dispatch_get_main_queue(),make);
+    if (first) watchOver();
+    Waits w("the window"); if (NSThread.isMainThread) make(); else dispatch_sync(dispatch_get_main_queue(),make);
     return true;
 }
 bool windowSize(int& w,int& h) { int64_t s=size; if (!s) return false; w=int(s>>32); h=int(s&0xffffffff); return true; }
@@ -82,7 +83,7 @@ static void show() {
 void* picture(int w,int h,id<MTLTexture>* into) {
     if (!layer) return nullptr;
     if (!changed) { changed=[NSCondition new]; layer.drawableSize=CGSizeMake(w,h); auto t=[[NSThread alloc] initWithBlock:^{ show(); }]; t.name=@"ATW pictures"; t.qualityOfService=NSQualityOfServiceUserInteractive; [t start]; }
-    [changed lock]; Picture* p=nullptr;
+    Waits w0("a picture of the window"); [changed lock]; Picture* p=nullptr;
     while (!p) { for (auto& q:pictures) if (q.state==Picture::Free) { p=&q; break; } if (!p) for (auto& q:pictures) if (q.state==Picture::Ready && (!p||q.number<p->number)) p=&q; if (!p) [changed wait]; }
     p->state=Picture::Drawn; p->number=++counted; [changed unlock];
     if (!p->t || int(p->t.width)!=w || int(p->t.height)!=h) { auto d=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm width:w height:h mipmapped:NO]; d.storageMode=MTLStorageModePrivate; d.usage=MTLTextureUsageShaderRead|MTLTextureUsageRenderTarget; p->t=[layer.device newTextureWithDescriptor:d]; }
@@ -90,7 +91,7 @@ void* picture(int w,int h,id<MTLTexture>* into) {
 }
 void finished(void* which) { auto* p=(Picture*)which; [changed lock]; p->state=Picture::Ready; [changed broadcast]; [changed unlock]; }
 /** With vsync the game goes on when its picture has got its place, or a newer one. */
-void waitShown(void* which) { if (!sync||!which) return; auto* p=(Picture*)which; auto n=p->number; [changed lock]; auto until=[NSDate dateWithTimeIntervalSinceNow:.1]; while (p->number==n && (p->state==Picture::Ready||p->state==Picture::Drawn)) if (![changed waitUntilDate:until]) break; [changed unlock]; }
+void waitShown(void* which) { if (!sync||!which) return; Waits w0("the screen"); auto* p=(Picture*)which; auto n=p->number; [changed lock]; auto until=[NSDate dateWithTimeIntervalSinceNow:.1]; while (p->number==n && (p->state==Picture::Ready||p->state==Picture::Drawn)) if (![changed waitUntilDate:until]) break; [changed unlock]; }
 void windowSync(bool on) { sync=on; }
 } // namespace atw
 
