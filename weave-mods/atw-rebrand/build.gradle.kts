@@ -74,6 +74,7 @@ tasks.test {
     // Keep config/cache writes from tests inside this staged module.
     systemProperty("user.home", layout.buildDirectory.dir("test-home").get().asFile.absolutePath)
     // Optional real-class check: point ATW_NAMED_JAR at Weave's mcp-named 1.8.9 jar.
+    systemProperty("atw.font", System.getenv("ATW_FONT") ?: "")
     systemProperty("atw.namedJar", System.getenv("ATW_NAMED_JAR") ?: "")
     // Optional: point ATW_LUNAR_JAR at the pinned lunar.jar to check the menu hooks on it.
     systemProperty("atw.lunarJar", System.getenv("ATW_LUNAR_JAR") ?: "")

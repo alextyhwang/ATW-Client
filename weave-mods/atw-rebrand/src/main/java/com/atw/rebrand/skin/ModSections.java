@@ -164,7 +164,9 @@ final class ModSections<T> {
             at[i] = x -= Page.width(names.get(i), Type.BAR) + 2 * pad;
             x -= gap;
         }
-        return new Bar(pad, wide, x - 10 - wide, at);
+        // A tiny window has no room for the choice between all and enabled.
+        if (x - 10 - wide - search() - 12 < Page.width(HINT, Type.BAR)) wide = 0;
+        return new Bar(pad, wide, wide == 0 ? x : x - 10 - wide, at);
     }
 
     /** How wide the text in the search field can be beside these names. */
@@ -196,6 +198,7 @@ final class ModSections<T> {
             boolean over = there && Page.area(bar.at[i], Room.top, wide[i], Room.BAR, button -> { click.run(); clear.run(); go(name); });
             Page.line(name, bar.at[i] + pad, Room.middle, Type.BAR, !there ? GONE : over || name.equals(now) ? Surface.LIT : Surface.QUIET);
         }
-        Page.segments(WHICH, enabled ? 1 : 0, bar.left, Room.top + 8, bar.wide, 36, Type.BAR, true, which, chosen -> { click.run(); enabled = chosen == 1; follow(); scroll.reset(); });
+        if (bar.wide == 0) enabled = false;
+        else Page.segments(WHICH, enabled ? 1 : 0, bar.left, Room.top + 8, bar.wide, 36, Type.BAR, true, which, chosen -> { click.run(); enabled = chosen == 1; follow(); scroll.reset(); });
     }
 }

@@ -150,7 +150,7 @@ final class Surface {
             wide = Type.width(text = text.substring(0, end).trim() + "...", size);
         }
         // Capitals are three quarters of the size tall.
-        text(text, x + Paint.whole((width - wide) / 2), y + Paint.whole((height - size * 0.75f) / 2), size, light, enabled);
+        text(text, x + Paint.whole((width - wide) / 2), y + Type.inside(height, size), size, light, enabled);
     }
 
     static void text(String text, float x, float y, float size, float light, boolean enabled) {

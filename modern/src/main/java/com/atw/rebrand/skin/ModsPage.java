@@ -323,7 +323,11 @@ final class ModsPage {
         if (shown.isEmpty()) {
             Page.text("No matching mods", 720 - Page.width("No matching mods", Type.ROW) / 2, 373, Type.ROW, Surface.TEXT);
             Page.small("Clear filters", 654, 409, 132, false, "Clear filters", button -> { SECTIONS.reset(); search.clear(); });
-        } else if (LUNAR.isEmpty() && wanted.isEmpty()) Page.text("Loading the mods...", Room.left + 2, Room.end - 14, Type.NOTE, Surface.QUIET);
+        } else if (LUNAR.isEmpty() && wanted.isEmpty()) {
+            // In a strip of its own, or it would stand on the cards.
+            Page.rect(Room.left - 4, Room.end - 28, Room.width + 8, 28, 0xFF252526);
+            Page.text("Loading the mods...", Room.left, Room.end - 18, Type.NOTE, Surface.QUIET);
+        }
     }
 
     private static void card(Card card, boolean searched, float x, float y) {

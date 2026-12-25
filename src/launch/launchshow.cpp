@@ -125,7 +125,7 @@ int markDepth(int square) { return qRound(square * 2.25f); }
 int markLine(int square) { return std::max(1, qRound(square / 2.f)); }
 
 // How large the game's pages are, and where its loading screen has its parts, in design pixels: Room.java has the same numbers.
-constexpr int kLeast = 2, kMost = 6, kMark = 3, kLetters = 16;
+constexpr int kLeast = 2, kMost = 12, kMark = 3, kLetters = 16;
 constexpr float kName = 307, kWords = 439, kTrack = 469, kTrackWide = 580, kBarHigh = 16;
 
 const QColor kOutline(0x15, 0x16, 0x1D), kWhiteEdge(0x6B, 0x73, 0x84), kPlain(0xE7, 0xED, 0xF9), kPlainEdge(0x32, 0x32, 0x3A);
@@ -551,7 +551,7 @@ int LaunchShow::markFor(float width) {
 
 // Real pixels for one GUI pixel, as Room.cell has it: few sizes, and on a screen with more pixels for a point two points where that leaves enough room.
 int LaunchShow::cell(int wide, int tall, float scale) {
-    const int calm = std::max(kLeast, std::min(kMost, std::min(wide / 780, tall / 440)));
+    const int calm = std::max(kLeast, std::min(kMost, std::min(wide / 600, tall / 333)));
     for (int cell = std::min(kMost, qRound(kLeast * scale)); cell > calm; --cell)
         if (wide >= cell * 540 && tall >= cell * 320)
             return cell;

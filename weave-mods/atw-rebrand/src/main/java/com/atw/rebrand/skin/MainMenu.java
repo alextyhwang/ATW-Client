@@ -131,7 +131,7 @@ public final class MainMenu {
             Paint.rect(left, middle + s / 2, half, half, 0xFF00A4EF);
             Paint.rect(left + half + s, middle + s / 2, half, half, 0xFFFFB900);
             Paint.end();
-            Surface.text(says, left + mark + 12 * s, middle - size * 0.375f - 1 * s, size, light, true);
+            Surface.text(says, left + mark + 12 * s, middle - Type.capitals(size) / 2 - 1 * s, size, light, true);
         });
     }
 

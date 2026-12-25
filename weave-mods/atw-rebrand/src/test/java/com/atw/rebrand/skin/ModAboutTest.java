@@ -47,6 +47,22 @@ class ModAboutTest {
         assertTrue(long_.isEmpty(), long_.size() + " too long:\n" + String.join("\n", long_));
     }
 
+    /** With its switch, and in its short form where it has one. */
+    @Test void noNameIsCutOnACard() throws Exception {
+        java.util.Set<String> long_ = new java.util.TreeSet<>();
+        for (float[] window : RowCheck.WINDOWS) {
+            Paint.pretended = window;
+            Paint.measure();
+            if (Room.card() < 344) continue;
+            for (String[] mod : all()) {
+                ModAbout about = ModAbout.find(mod[0], mod[1], "newer");
+                float room = ModCard.nameRoom(true) - (mod[0].equals("atw") ? 12 : 0);
+                if (Page.width(about.name, Type.ROW) > room && (about.brief.isEmpty() || Page.width(about.brief, Type.ROW) > room)) long_.add(about.name);
+            }
+        }
+        assertTrue(long_.isEmpty(), long_.toString());
+    }
+
     @Test void everyModHasALongerTextInLettersThePageCanDraw() throws Exception {
         for (String[] mod : all()) for (String client : new String[] {"1.8.9", "newer"}) {
             ModAbout about = ModAbout.find(mod[0], mod[1], client);
