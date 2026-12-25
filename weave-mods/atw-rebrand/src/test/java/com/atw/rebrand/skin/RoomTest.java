@@ -197,6 +197,22 @@ class RoomTest {
         }
     }
 
+    /** From the main menu to a screen of Minecraft's, whose buttons follow the GUI scale, and back. */
+    @Test void theMenuIsAsLargeAfterAnotherScreen() {
+        for (float[] each : new float[][] {{1280, 720, 1}, {1920, 1080, 1}, {2560, 1440, 1}, {3024, 1964, 2}, {2400, 1560, 2}, {1512, 982, 1}}) for (int scale = 1; scale <= 8; scale++) {
+            window(each);
+            String where = RowCheck.name(each) + " " + each[2] + " after a GUI scale of " + scale;
+            float size = Paint.s;
+            float[] first = MainMenu.area(MainMenu.FIRST);
+            Paint.open();
+            GameButtons.scale(20, scale);
+            Paint.close();
+            assertEquals(size, Paint.s, where);
+            // Lunar lays the menu out before anything asks for the size again.
+            assertArrayEquals(first, MainMenu.area(MainMenu.FIRST), where);
+        }
+    }
+
     /** The end of an address says whose it is. */
     @Test void aQuestionShowsAWholeAddress() throws Exception {
         String address = "play.a-server-with-a-very-long-name-of-many-letters.example.net";
