@@ -201,6 +201,8 @@ set(ATW_CORE_SOURCES
         src/core/mods/gamemods.cpp
         src/core/mods/modtexts.cpp
         src/core/mods/modtexts.h
+        src/core/search/search.cpp
+        src/core/search/search.h
         src/core/mods/gamemods.h
         src/util/jarentry.cpp
         src/util/jarentry.h
@@ -289,8 +291,6 @@ set(ATW_WIDGET_UI_SOURCES
         src/gui/pages/packspage.cpp
         src/gui/pages/packspage.h
         src/gui/pages/packlist.cpp
-        src/gui/pages/packpreview.cpp
-        src/gui/pages/packpreview.h
         src/gui/pages/packlist.h
         src/gui/pages/skinpage.cpp
         src/gui/pages/skinpage.h
@@ -308,6 +308,8 @@ set(ATW_WIDGET_UI_SOURCES
         src/gui/widgets/customtabbar.h
         src/gui/widgets/launchbutton.cpp
         src/gui/widgets/launchbutton.h
+        src/gui/widgets/fetchbutton.cpp
+        src/gui/widgets/fetchbutton.h
         src/gui/widgets/versionpanel.cpp
         src/gui/widgets/versionpanel.h
         src/gui/widgets/pixelslider.cpp

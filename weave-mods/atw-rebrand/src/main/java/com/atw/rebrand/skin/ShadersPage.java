@@ -175,7 +175,7 @@ public final class ShadersPage {
         if (Shaders.canTry()) Page.button("Try", RIGHT - 14 - 80 - 10 - 80, y + 7, 80, 32, Surface.Size.SMALL, 19, false, KEYS.computeIfAbsent("try" + row.key, ignored -> new Object()), button -> ShaderTry.start(row.key));
     }
 
-    private static void centered(String text) { Page.text(text, 720 - Page.width(text, 21) / 2, 382, 21, Surface.TEXT); }
+    private static void centered(String text) { Page.text(text, 720 - Page.width(text, Type.ROW) / 2, 382, Type.ROW, Surface.TEXT); }
 
     private static void settings() {
         // Whatever is chosen there is read again when the page comes back.

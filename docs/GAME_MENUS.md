@@ -22,9 +22,12 @@ which of Lunar's screens may open: [BRANDING.md](BRANDING.md#lunars-look-never-s
 
 ### Letters
 
-`Type` has few sizes: `NOTE` 17 for descriptions, hints and small buttons, `ROW` 20 for rows and their values, `BAR` 21 for the search, the words beside it and the tabs, `TITLE` 24, `HEAD` 28.
-`Type.of` takes whatever a page asks for to the nearest of them, and on the screen to a multiple of 8 real pixels, at least 16. Text the face cannot show, such as accented letters, stays in the
-original font. Minecraft's own buttons use the resource pack's font at the GUI scale (`GameText`); their edge and glow follow the GUI scale too.
+`Type` has few sizes: `NOTE` 17 for descriptions, hints and buttons in a list, `ROW` 20 for rows, their values and the window's tabs, `TITLE` 24, `HEAD` 28. `BAR` is as small as `NOTE`:
+sections, search and the groups at the side lead to the rows, so they are never louder. `Type.of` takes whatever a page asks for to the nearest of them, and on the screen to the largest
+multiple of 8 real pixels that is hardly larger than the design (`Type.over`: 7 % for small words, 10 % for rows, 12 % for titles), at least 16. In a small window rows and small words are
+therefore equally large, and color tells them apart. Never round up: a window of 1200 x 780 has only 16 and 24, and 24 for a row is too loud. **Everything that belongs to the font is in
+`Type.GRID` and `Type.LEAST`**; another font changes those, not the pages. `LaunchShow::typeSize` in the launcher has the same rule for the loading screen. Text the face cannot show, such as
+accented letters, stays in the original font. Minecraft's own buttons use the resource pack's font at the GUI scale (`GameText`); their edge and glow follow the GUI scale too.
 
 1.8.9 on a Mac draws one pixel for each point, and its window is the screen less 80 points, such as 1200 x 675. **Test that size**, not only the large picture of the newer versions (two pixels for
 a point). Below 1440 x 810 the window with the tabs also takes the margin around it (`Paint.scale`), since the letters do not get smaller with it.
@@ -47,10 +50,11 @@ a point). Below 1440 x 810 the window with the tabs also takes the margin around
   as the buttons. Accounts top left, Quit top right. No store, cosmetics or news.
 - **One window** has the tabs Mods, Settings, Packs, Shaders, Skin and Profiles (`ModsWindow`). It never moves or resizes between them. X and Escape lead back exactly one step.
 - **ATW Options is the same in every version.** Esc and the menu key (Right Shift) in a world open one screen with the HUD around it to drag, and in the middle the order hands know from Minecraft: Back to
-  Game, then Mods and Settings, icons for Advancements, Statistics and Host World, and Save and Quit to Title at the bottom (`HudMenu`). There is no game menu of its own. In 1.8.9 the screen
+  Game in the accent, Mods and Settings, then Save and Quit to Title or Disconnect, and below that, small and quiet, Advancements, Statistics and Host World (`HudMenu`). Name and buttons together
+  have their middle a touch above the window's, at every size (`PartsTest`). There is no game menu of its own. In 1.8.9 the screen
   is `HudEditor`, with Hide grid, Reset (asks once more, Ctrl+Z undoes it) and Done. In the newer versions it is Lunar's HUD editor, whose own middle `com.atw.start.Patch` takes out;
   `PauseMenu.drawInEditor` draws ours there, and `PauseMenu` alone has the same look when Lunar is not ready.
-- **Settings** has every setting of Minecraft, OptiFine, Lunar and the speed mods in our rows, sorted by subject (`SettingsSide`), with one search over all of them. What cannot be a row is a row with a
+- **Settings** has every setting of Minecraft, OptiFine, Lunar and the speed mods in our rows, sorted by subject (`SettingsSide`), with one [search](SHARED_PAGES.md#searching) over all of them. What cannot be a row is a row with a
   button to Minecraft's own page.
 - The pages of Lunar's that are left on 1.8.9, such as waypoints, keep Lunar's layout inside our style.
 
@@ -84,7 +88,7 @@ menu's picture only. Inside a world the menus blur the game instead.
 ## Tests
 
 - `scripts/build_mods.ps1 -Modules atw-rebrand` runs the tests of the shared pages: `MenuSkinTest` (presets, letters, wordmark, contrast), `RowsTest` (rows of every kind in windows of many sizes, nothing may
-  touch), `PartsTest`, `ScrollTest`, `TextLineTest`, `ModAboutTest`, `ModSectionsTest`.
+  touch), `PartsTest`, `ScrollTest`, `TextLineTest`, `ModAboutTest`, `ModSectionsTest`, `SearchTest`, `FoundModsTest`.
 - `RowTour` measures every real setting of a running game. Newer versions: driver step `rows ask`, later `rows`. In 1.8.9 put the test classes `RowTour` and `RowCheck` into the mod of a test package
   and call `RowTour.all`.
 - `scripts/tests/menu_pictures.py` compares pictures of the pages with approved ones.

@@ -7,6 +7,8 @@
 
 #include <QtGlobal>
 
+#include <functional>
+
 #ifdef Q_OS_MACOS
 class QWidget;
 
@@ -17,6 +19,12 @@ bool reducedMotion();
 // Lays a window over the menu bar, the Dock and a full-screen game, in every Space. Before show(), so that it opens without
 // macOS's zoom, and again after it, because Qt sets its own level then.
 void coverEverything(QWidget* widget);
+// Above our other windows, and the program in front stays in front. QWidget::raise() takes the keyboard from it.
+void lift(QWidget* widget);
+// Without a window a program has no business in the Dock or in Cmd+Tab. Starting it again or clicking it where it was kept there still reaches it.
+void showInDock(bool on);
+// Somebody clicked it in the Dock or started it again. That a program became the active one does not say so: macOS does that by itself too.
+void whenOpenedAgain(const std::function<void()>& opened);
 // Our bundle around Java (JavaHost) opens its windows at once at their place. macOS would let them grow for 0.3 s, and the picture over the game
 // would have to follow. A preference of that bundle alone, so it needs no code in the games.
 void openGamesStill();

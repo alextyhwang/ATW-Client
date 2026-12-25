@@ -16,7 +16,6 @@
 class QLabel;
 class QLineEdit;
 class QTimer;
-class PackPreview;
 class SegmentSwitch;
 
 class PacksPage : public ConfigurationPage {
@@ -49,7 +48,6 @@ private:
     bool shaders() const;
     void lookAtShaders();
 
-    PackPreview* preview;
     PackList* list;
     QLineEdit* search;
     QLabel* status;

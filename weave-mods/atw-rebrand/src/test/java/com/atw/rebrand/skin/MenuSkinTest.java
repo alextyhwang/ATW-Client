@@ -124,12 +124,12 @@ class MenuSkinTest {
         for (float wanted = 9; wanted < 90; wanted += 0.25f) {
             float size = Type.size(wanted);
             assertEquals(0, size % 8, "whole pixels per stem at " + wanted);
-            assertTrue(size > wanted * 0.67f && size < wanted + 8, wanted + " became " + size);
+            assertTrue(size == Type.LEAST || size > wanted - 8 && size <= wanted * 1.071f, wanted + " became " + size);
         }
         assertEquals(8, Type.small(17 * MenuText.GAME_SCALE), "Lunar's switches at GUI scale Small");
         assertEquals(16, Type.size(9), "never smaller in our own menus");
-        assertEquals(24, Type.size(24 * MainMenu.SIZE * 720 / 810), "the menus in a 720 line window");
-        assertEquals(40, Type.size(24 * MainMenu.SIZE * 1440 / 810));
+        assertEquals(16, Type.large(24 * MainMenu.SIZE * 720 / 810), "the menus in a 720 line window");
+        assertEquals(40, Type.large(24 * MainMenu.SIZE * 1440 / 810));
         // Every size, also an odd multiple of eight, has the same stem everywhere and no soft pixels.
         for (int size : new int[]{16, 24, 32, 40, 48}) {
             BufferedImage text = Type.raster("Multiplayer", size);
@@ -146,10 +146,10 @@ class MenuSkinTest {
 
     @Test void loadingScreenHasTheMainMenusLetters() throws IOException {
         // A window of 720, 1080, 1440 and 2160 lines.
-        assertArrayEquals(new float[]{16, 24, 32, 56}, new float[]{Type.loading(720 / 810f), Type.loading(1080 / 810f), Type.loading(1440 / 810f), Type.loading(2160 / 810f)});
+        assertArrayEquals(new float[]{16, 24, 32, 48}, new float[]{Type.loading(720 / 810f), Type.loading(1080 / 810f), Type.loading(1440 / 810f), Type.loading(2160 / 810f)});
         // launchshow.cpp draws the same words, with the numbers of Type.of(ROW).
         String launcher = Files.readString(Path.of("../../src/launch/launchshow.cpp"));
-        for (String part : new String[]{"kMenuSize = " + (MainMenu.SIZE + "f").substring(1), "wanted = 21 * s * kMenuSize", "size > 25 * s * kMenuSize", "wanted * 1.12f", "wanted * .85f", "game.height() - 53 * k", "400 * s"})
+        for (String part : new String[]{"kMenuSize = " + (MainMenu.SIZE + "f").substring(1), "wanted = 20 * s * kMenuSize", "wanted * 1.1f / 8", "game.height() - 53 * k", "400 * s"})
             assertTrue(launcher.contains(part), part);
     }
 

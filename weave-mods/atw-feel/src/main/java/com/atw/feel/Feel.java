@@ -14,7 +14,7 @@ import net.weavemc.api.event.WorldEvent;
  * and a click counts for what was under the crosshair when it was made. The parts decide by themselves when they are of use.
  */
 public final class Feel implements ModInitializer {
-    /** For tests only: -Datw.feel.off=input,press,hits,count,throws */
+    /** For tests only: -Datw.feel.off=input,press,hits,count,throws,sparks */
     private static final java.util.Set<String> OFF = new java.util.HashSet<>(Arrays.asList(System.getProperty("atw.feel.off", "").split(",")));
     private static NetworkManager connection;
 

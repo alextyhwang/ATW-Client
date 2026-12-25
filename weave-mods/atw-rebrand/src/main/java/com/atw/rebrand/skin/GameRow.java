@@ -4,10 +4,12 @@ import java.util.List;
 
 /** One line of the Settings tab. What it does is bound where it is made, see {@link GameRows}; {@link SettingsPage} draws it. */
 class GameRow {
-    enum Kind { HEADING, SWITCH, CHOICE, SLIDER, KEY, BUTTON, PICK, LUNAR }
+    enum Kind { HEADING, SWITCH, CHOICE, SLIDER, KEY, BUTTON, PICK, LUNAR, MOD }
 
     final Kind kind;
     final String name;
+    /** Names it for {@link Search}, the same in every language. Minecraft's own key where it has one. */
+    String id;
     /** What it does, for the search and beside the pointer. */
     String text = "";
     /** A heading the bar leads to: its word there. */
@@ -19,12 +21,20 @@ class GameRow {
     /** Lunar's own options. In a list that is drawn there is one, with its row; before that, all of a section. */
     List<Object> components;
     OptionsPage.Row lunar;
+    /** A mod or a setting inside one, among the results of a search. */
+    FoundMods.Entry mod;
     /** Lunar's group they come from: its page passes keys only to the options of one group. */
     Object group;
 
     GameRow(Kind kind, String name) {
         this.kind = kind;
         this.name = name;
+        id = name;
+    }
+
+    GameRow called(String key) {
+        id = key;
+        return this;
     }
 
     static GameRow heading(String name, String part) {
@@ -42,7 +52,15 @@ class GameRow {
 
     float height() { return lunar != null ? lunar.height() : kind == Kind.HEADING ? 26 : OptionsPage.ROW; }
 
-    boolean matches(String wanted) { return (name + "\n" + text).toLowerCase(java.util.Locale.ROOT).contains(wanted); }
+    /** What the last search said about it; everything fits an empty one. */
+    Search.Hit hit;
+
+    boolean fits(Search search) { return (hit = search.fit(id, name, text)) != null; }
+
+    /** For {@link Search#sorted}: the group, the headings in it, and the settings with what is below them. */
+    int level() { return kind == Kind.HEADING ? 0 : lunar == null ? 2 : lunar.heading() ? 1 : 2 + lunar.depth(); }
+
+    int rank() { return hit == null || heading() ? Integer.MAX_VALUE : hit.rank(); }
 
     // What the kinds need. A row fills in its own.
 

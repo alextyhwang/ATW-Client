@@ -1,5 +1,6 @@
 // The launcher's own window without a screen, clicked through: what the setup offers, and the launcher that hides for the game.
-//   setup_test packs|played|line|fast|hide|crash|open|settings|mods|tiles|looks [OUT]
+//   setup_test packs|played|line|fast|hide|crash|open|settings|mods|tiles|looks|fetch [OUT]
+// hide, crash and open work on a real screen too, with QT_QPA_PLATFORM=windows, xcb, wayland or cocoa: then the made-up game's window takes the keyboard.
 #include <QAbstractButton>
 #include <QBuffer>
 #include <QApplication>
@@ -22,8 +23,8 @@
 #include "gui/mainwindow.h"
 #include "gui/mods/modabout.h"
 #include "gui/pages/packlist.h"
-#include "gui/pages/packpreview.h"
 #include "gui/style/atwtheme.h"
+#include "gui/widgets/fetchbutton.h"
 #include "gui/widgets/launchbutton.h"
 #include "core/look/lookclient.h"
 #include "gui/widgets/crown.h"
@@ -250,7 +251,7 @@ static void hide() {
     window.show();
     rest(300);
     for (int i = 0; i < 2; ++i) {
-        Package::put("game.txt", "pid\ngo\n2600\ndrawn\n1500\nquit\n900\n");
+        Package::put("game.txt", "pid\ngo\n1200\nwindow\n1400\ndrawn\n1500\nquit\n900\n");
         launch(window)->click();
         CHECK(window.isVisible());
         CHECK(until([&]() { return !window.isVisible(); }));
@@ -310,7 +311,7 @@ static void open() {
     CHECK(window.isVisible());
 }
 
-// The Packs tab: a pack is shown above the list all the time. OUT gets pictures, of the packs in ATW_PACKS_FROM too.
+// The Packs tab: a plain list to use packs, order them and take them out, and the shaders in the same list. OUT gets pictures.
 static void looks(const QString& out) {
     ready();
     const auto tile = [](int seed) {
@@ -332,19 +333,15 @@ static void looks(const QString& out) {
         Package::put(packs + "Over/assets/minecraft/mcpatcher/cit/i" + name + ".png", tile(i + 120));
         Package::put(packs + "Over/assets/minecraft/mcpatcher/cit/i" + name + ".properties", "items=stick\nnbt.ExtraAttributes.id=THING_" + name.toLatin1());
     }
-    const QString from = qEnvironmentVariable("ATW_PACKS_FROM");
-    for (const QString& name : from.isEmpty() ? QStringList() : QDir(from).entryList({"*.zip"}, QDir::Files))
-        QFile::copy(from + '/' + name, Package::path(packs) + name);
     Package::put(game + "options.txt", "resourcePacks:[\"Blocks\"]\nincompatibleResourcePacks:[]\n");
     Package::put("config/settings.json", "{\"version\": \"1.8.9\"}");
     MainWindow window;
     window.show();
     window.resize(608, 785);
     window.findChild<QTabBar*>("mainTabBar")->setCurrentIndex(2);
-    PackPreview* preview = window.findChild<PackPreview*>();
     PackList* list = window.findChild<PackList*>();
-    CHECK(preview && list);
-    if (!preview || !list)
+    CHECK(list);
+    if (!list)
         return;
     const auto rowOf = [&](const QString& name) {
         for (int i = 0; i < list->model()->rowCount(); ++i)
@@ -372,34 +369,134 @@ static void looks(const QString& out) {
         painter.end();
         image.save(out + "/looks-" + name + ".png");
     };
-    // Nothing chosen: the pack in use.
-    CHECK(until([&]() { return preview->name() == "Blocks" && preview->ready() && rowOf("Over").isValid(); }));
+    const auto used = [&](const QStringList& packs) { return until([&]() { return PackSelection::read(Package::path(game)).packs == packs; }); };
+    CHECK(until([&]() { return rowOf("Blocks").isValid() && rowOf("Over").isValid(); }));
     picture("first");
-    press("Over", 0);
-    CHECK(preview->name() == "Over" && until([&]() { return preview->ready(); }));
-    picture("overlay");
-    // It goes above the other one, and stays the one that is shown.
+    // An overlay goes above the other one.
     press("Over", 30);
-    CHECK(until([&]() { return PackSelection::read(Package::path(game)).packs == QStringList({"Blocks", "Over"}); }));
-    CHECK(preview->name() == "Over");
+    CHECK(used({"Blocks", "Over"}));
     picture("used");
+    // Down with the middle one of its three buttons, then out with the last.
+    press("Over", 48);
+    CHECK(used({"Over", "Blocks"}));
+    press("Over", 20);
+    CHECK(used({"Blocks"}));
     QLineEdit* search = nullptr;
     for (QLineEdit* each : window.findChildren<QLineEdit*>())
         if (each->accessibleName() == "Search packs")
             search = each;
     CHECK(search);
+    // What is in use is never left out.
     search->setText("nothing like it");
-    CHECK(preview->isVisible() && !preview->name().isEmpty());
+    CHECK(rowOf("Blocks").isValid() && !rowOf("Over").isValid());
     search->clear();
-    if (!from.isEmpty())
-        for (int i = 0, shown = 0; i < list->model()->rowCount() && shown < 12; ++i) {
-            const QModelIndex index = list->model()->index(i, 0);
-            if (!(index.flags() & Qt::ItemIsEnabled))
-                continue;
-            list->setCurrentIndex(index);
-            until([&]() { return preview->ready(); });
-            picture(QString::number(shown++));
+    CHECK(rowOf("Over").isValid());
+    // The shaders take the place of the packs, without the search.
+    for (SegmentSwitch* each : window.findChildren<SegmentSwitch*>())
+        if (each->accessibleName() == "What to show") {
+            QKeyEvent right(QEvent::KeyPress, Qt::Key_Right, Qt::NoModifier);
+            QApplication::sendEvent(each, &right);
         }
+    rest(50);
+    CHECK(!rowOf("Blocks").isValid() && !search->isVisible());
+    picture("shaders");
+}
+
+// The arrows get a version at once, without picking it and one after the other, and end a download again. OUT gets pictures.
+static void fetch(const QString& out) {
+    ready();
+    MadeUpStore::size = 1000;
+    MainWindow window;
+    window.show();
+    window.resize(608, 1050);       // nothing is scrolled away
+    rest(300);
+    const auto find = [&](const QString& name) -> QAbstractButton* {
+        for (QAbstractButton* button : window.findChildren<QAbstractButton*>())
+            if (button->isVisible() && (button->accessibleName() == name || button->text() == name || button->objectName() == name))
+                return button;
+        return nullptr;
+    };
+    const auto mouse = [](QAbstractButton* button, QEvent::Type type) {
+        const QPointF at = button->rect().center();
+        QMouseEvent event(type, at, button->mapToGlobal(at), Qt::LeftButton, type == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(button, &event);
+    };
+    const auto click = [&](const QString& name) {
+        QAbstractButton* button = find(name);
+        if (!button)
+            QTextStream(stdout) << "There is no button " << name << Qt::endl;
+        CHECK(button);
+        if (!button)
+            return;
+        // The pointer meets the arrow and nothing above it.
+        CHECK(window.childAt(button->mapTo(&window, button->rect().center())) == button);
+        mouse(button, QEvent::MouseButtonPress);
+        mouse(button, QEvent::MouseButtonRelease);
+        rest(30);
+    };
+    const auto picture = [&](const QString& name) {
+        if (out.isEmpty())
+            return;
+        rest(600);
+        QImage image(window.size() * window.devicePixelRatioF(), QImage::Format_RGB32);
+        image.setDevicePixelRatio(window.devicePixelRatioF());
+        image.fill(QColor(0x1a, 0x1c, 0x22));
+        QPainter painter(&image);
+        window.render(&painter);
+        painter.end();
+        image.save(out + "/fetch-" + name + ".png");
+    };
+    const auto queue = [](const QStringList& wanted) { return MadeUpStore::queue == wanted; };
+
+    find("versionStrip")->click();
+    rest(300);
+    for (FetchButton* each : window.findChildren<FetchButton*>())
+        if (each->isVisible())
+            CHECK(each->width() >= 32 && each->height() >= 32);
+    CHECK(!find("Download Minecraft 1.8.9"));
+    picture("panel");
+    click("Download Minecraft 26.3");
+    CHECK(queue({"26.3"}) && startsWith() == "1.8.9" && find("Done"));
+    click("Download Minecraft 26.4.1");
+    CHECK(queue({"26.3", "26.4.1"}));
+    MadeUpStore::megabytesPerSecond = 2000;
+    rest(250);
+    MadeUpStore::megabytesPerSecond = 0;
+    CHECK(queue({"26.3", "26.4.1"}));
+    picture("coming");
+    // One that waits leaves the row, the running one stops.
+    click("Stop downloading Minecraft 26.4.1");
+    CHECK(queue({"26.3"}));
+    click("Stop downloading Minecraft 26.3");
+    CHECK(queue({}));
+    // Two quick clicks are one.
+    QAbstractButton* twice = find("Download Minecraft 26.3");
+    CHECK(twice);
+    if (twice)
+        for (const QEvent::Type type : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease, QEvent::MouseButtonDblClick, QEvent::MouseButtonRelease})
+            mouse(twice, type);
+    CHECK(queue({"26.3"}));
+    // The rest of the tile picks, and its smaller versions have arrows too.
+    click("Minecraft 1.21, Mounts of Mayhem");
+    CHECK(startsWith() == "1.21.11" && queue({"26.3"}));
+    click("Download Minecraft 1.21.4");
+    CHECK(startsWith() == "1.21.11" && queue({"26.3", "1.21.4"}));
+    picture("chips");
+    // The strip gets the chosen one without starting it.
+    click("Done");
+    picture("strip");
+    LaunchButton* button = launch(window);
+    const QString version = "1.21.11";
+    CHECK(button->fetchButton()->isVisible());
+    mouse(button->fetchButton(), QEvent::MouseButtonPress);
+    mouse(button->fetchButton(), QEvent::MouseButtonRelease);
+    CHECK(queue({"26.3", "1.21.4", version}));
+    picture("strip-waiting");
+    MadeUpStore::megabytesPerSecond = 9000;
+    CHECK(until([&]() { return MadeUpStore::here.contains(version); }));
+    rest(300);
+    CHECK(button->mode() == LaunchButton::Mode::Launch && !button->fetchButton()->isVisible());
+    CHECK(MadeUpStore::here.contains("26.3") && MadeUpStore::here.contains("1.21.4"));
 }
 
 static const char* const kWeave = "data/home/.weave/mods/";
@@ -491,6 +588,30 @@ static void mods(const QString& out) {
             if (before || !line)
                 continue;
             picture("closed");
+
+            // Every mod is found by other words too, also behind the closed line, and the list comes back as it was.
+            QLineEdit* search = nullptr;
+            for (QLineEdit* each : window.findChildren<QLineEdit*>())
+                if (each->isVisible() && each->accessibleName() == "Search mods")
+                    search = each;
+            CHECK(search);
+            if (!search)
+                continue;
+            for (const QString& typed : {QStringLiteral("chams"), QStringLiteral("optimal zone"), QStringLiteral("sens"), QStringLiteral("lag"), QStringLiteral("zzz")}) {
+                search->setText(typed);
+                rest(100);
+                CHECK(shows("Player Outlines") == (typed == "chams") && shows("Aim Point") == (typed == "optimal zone"));
+                CHECK(shows(old ? "Render Boost" : "Sodium") == (typed == "lag") && shows("Raw Input") == (old && typed == "sens"));
+                CHECK(!button("Performance, "));
+                picture("search-" + QString(typed).replace(' ', '-'));
+            }
+            search->setText("someones" + QString(old ? "" : " x"));
+            rest(100);
+            CHECK(shows("Someone's Mod") == old);
+            search->clear();
+            rest(100);
+            line = button("Performance, ");
+            CHECK(line && shows("Player Outlines") && !shows(old ? "Render Boost" : "Sodium"));
 
             if (old) {
                 // What always loads has no switch.
@@ -696,7 +817,7 @@ int main(int argc, char* argv[]) {
     MadeUpShop shop;
     qputenv("ATW_PACKS_TEST", shop.address.toUtf8());
     const QString part = QString::fromLocal8Bit(argv[1]);
-    Package::make();
+    Package::make(part == QLatin1String("fetch"));
     MadeUpStore::megabytesPerSecond = 0;
     AtwTheme::installApplicationTheme(app);
     if (part == QLatin1String("packs"))
@@ -717,6 +838,8 @@ int main(int argc, char* argv[]) {
         mods(QString::fromLocal8Bit(argc > 2 ? argv[2] : ""));
     else if (part == QLatin1String("looks"))
         looks(QString::fromLocal8Bit(argc > 2 ? argv[2] : ""));
+    else if (part == QLatin1String("fetch"))
+        fetch(QString::fromLocal8Bit(argc > 2 ? argv[2] : ""));
     else if (part == QLatin1String("settings"))
         settings();
     else if (part == QLatin1String("tiles"))

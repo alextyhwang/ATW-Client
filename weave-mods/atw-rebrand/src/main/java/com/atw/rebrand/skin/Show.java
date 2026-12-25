@@ -11,7 +11,7 @@ import org.lwjgl.opengl.Display;
  * screen. The two leave each other small files in the folder named by atw.show
  * (src/launch/launchshow.h). Without it nothing waits.
  */
-final class Show {
+public final class Show {
     private static final Path FOLDER = folder();
     /** Windows' animation setting, passed on by the launcher. */
     static final boolean CALM = Boolean.getBoolean("atw.calm");
@@ -20,6 +20,7 @@ final class Show {
     private static long since, drawn;
     private static int frames;
     private static String said = "";
+    private static boolean joins;
 
     private Show() {}
 
@@ -59,14 +60,28 @@ final class Show {
             boolean small = Minecraft.getMinecraft().gameSettings.fullScreen && Display.getWidth() < Display.getDesktopDisplayMode().getWidth();
             if (frames < 3 || small && now - since < SETTLE) return false;
             drawn = now;
-            tell("drawn", "");
+            // Space in the launcher: a server comes in the place of the menu, and the launcher stays until it can be seen.
+            joins = wants("join") && !told("gone") && Join.begin();
+            if (joins) Reveal.skip();
+            else tell("drawn", "");
         }
         return told("gone") || now - drawn > UNCOVER;
+    }
+
+    public static void tick() {
+        if (joins) joins = Join.goOn();
     }
 
     static void tell(String name, String text) {
         try { Files.writeString(FOLDER.resolve(name), text); }
         catch (IOException ignored) { /* The launcher stops waiting on its own. */ }
+    }
+
+    /** The player's answer in a file that the launcher writes anew with each change. */
+    static boolean wants(String name) {
+        if (!told(name)) return false;
+        try { return Files.readString(FOLDER.resolve(name)).trim().equals("1"); }
+        catch (IOException gone) { return false; }
     }
 
     static boolean told(String name) { return FOLDER != null && Files.exists(FOLDER.resolve(name)); }

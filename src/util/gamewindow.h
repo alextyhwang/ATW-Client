@@ -25,6 +25,8 @@ QRect area(quintptr window);
 qint64 activePid();
 quintptr active();
 void activate(quintptr window);
+// Whether Space is held down now, whoever has the keyboard.
+bool spaceDown();
 void hide(quintptr window);
 // Its name and pictures in the task bar.
 void brand(quintptr window, const QString& title, const QVector<QImage>& icons);

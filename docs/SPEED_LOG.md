@@ -53,6 +53,8 @@ word one to two seconds earlier.
 | Change | Before | After | Kept |
 |---|---|---|---|
 | 1.8.9, `atw-feel`: sure hits turn red at once. From the click to the red, middle of about 35 hits, made-up player on a server on this computer with added ping. One of 171 hits called sure in the last runs was wrong | A 60 ms ping 139 ms, 100 ms ping 203 to 230 ms | A 29 ms and 57 ms; 45 ms with 75 ms ping | yes |
+| 1.8.9, `atw-feel` as on a Mac: 58 to 76 uneven FPS, the second reading of the mouse off, other games running beside it. From the click to the red, middle, all parts off and on in turns | A 60 ms ping 150 to 172 ms, 30 ms ping 110 ms | A 16 to 54 ms and 35 to 54 ms, longer in the first seconds on a server. Click to swing: 28 to 31 ms without, 24 to 39 ms with it, the 39 while the PC was busy | yes |
+| The same: clicks made on the player that were sent as a hit, held for half of the time and for 8 ms, shorter than a frame (`Press.quick`) | A 89 of 104 and 117 of 130 | A 123 of 124 and 115 of 116 | yes |
 | 1.8.9, `atw-feel`: with an FPS limit the mouse is read again after its sleep. From the click to the swing, 56 to 90 clicks each | A 60 FPS 40.9 ms, 30 FPS 60.7 ms (no limit 27 ms) | A 27.2 ms and 31.3 ms | yes |
 | 1.8.9, `atw-feel`: a click counts for the player it was made on. 30 clicks on a player 2.5 blocks away while the crosshair runs over them at 250 degrees a second | A 17 of 30 sent as a hit | A 30 of 30 | yes |
 | 1.8.9: our ticks moved in steps of 12 ms, to arrive just before the server's. 15 hits each | A 85 ms from hit to answer | A 77, 98, 101 ms | no: nothing beyond the noise |

@@ -12,6 +12,7 @@
 
 #include "gui/style/accent.h"
 #include "gui/style/atwtheme.h"
+#include "gui/widgets/fetchbutton.h"
 #include "gui/widgets/hover.h"
 #include "core/versions/versiongroups.h"
 
@@ -24,6 +25,7 @@ constexpr qreal kWordHeight = Metrics::LaunchWordHeight;
 constexpr qreal kStripHeight = Metrics::LaunchStripHeight;
 constexpr qreal kEdge = Metrics::LaunchEdge;
 constexpr qreal kPressDepth = 4;
+constexpr qreal kFetchWidth = 38, kArrowRoom = 34;      // of the strip's right end: the download, then the arrow that opens the versions
 
 AtwTheme::Surface quieten(AtwTheme::Surface s, qreal pulse) {
     const QColor slate = tint(0x3A4760);
@@ -88,6 +90,7 @@ LaunchButton::LaunchButton(QWidget* parent) : QAbstractButton(parent), hover(new
 
     strip = new VersionStrip(this);
     connect(strip, &QAbstractButton::clicked, this, &LaunchButton::versionClicked);
+    fetch = new FetchButton(this);
 }
 
 void LaunchButton::setVersion(const QString& name, const QString& words) {
@@ -127,6 +130,8 @@ QRect LaunchButton::buttonRect() const {
 void LaunchButton::resizeEvent(QResizeEvent* event) {
     QAbstractButton::resizeEvent(event);
     strip->setGeometry(QRect(int(restRect().left()), int(restRect().top() + kWordHeight), int(kFaceWidth), int(kStripHeight)));
+    // As high as the lower edge too, so that it is easy to hit.
+    fetch->setGeometry(strip->geometry().right() + 1 - int(kArrowRoom + kFetchWidth), strip->y(), int(kFetchWidth), int(kStripHeight + kEdge));
 }
 
 QSize LaunchButton::sizeHint() const {
@@ -163,6 +168,7 @@ void LaunchButton::setMode(Mode mode) {
     }
     // The version belongs to the running game now.
     strip->setEnabled(mode == Mode::Launch);
+    fetch->setEnabled(mode == Mode::Launch);
     update();
 }
 
@@ -272,9 +278,10 @@ void LaunchButton::paintStrip(QPainter& painter, const QRectF& area) {
         painter.drawText(QPointF(x, base), words);
         return x + metrics.horizontalAdvance(words);
     };
-    const qreal right = area.right() - 34;
+    const qreal right = area.right() - kArrowRoom - (fetch->isHidden() ? 0 : kFetchWidth + 8);
     const qreal after = write(area.left() + 44, version, bright) + 10;
     write(after, metrics.elidedText(loading ? progressWords : remark, Qt::ElideRight, right - after), loading ? bright : dim);
+    fetch->paint(painter, QRectF(area.right() - kArrowRoom - kFetchWidth, area.top() + 2, kFetchWidth, area.height() - 2), dim, bright);
     painter.restore();
 
     if (strip->isEnabled()) {

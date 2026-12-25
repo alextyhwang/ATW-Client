@@ -7,8 +7,8 @@ Four pages the launcher and the game both have, and what a mod's words are. The 
 
 | | Engine | The launcher | The game |
 | --- | --- | --- | --- |
-| Mods | the words in `res/mod-texts.json` | `modspage`, `src/gui/mods`; words by `src/core/mods/modtexts` | `ModsPage`, `ModSections`, `ModCard`, `ModSide`; words by `ModAbout` |
-| Packs | `src/core/packs` (`PackBook` has the rows and every word in them) | `packspage`, `packlist`, `packpreview` | `PackLink` runs `atw-launch --packs` (`packservice.h` has the messages), `PacksPage` and `PackSide` draw |
+| Mods | the words in `res/mod-texts.json`, the search ([below](#searching)) | `modspage`, `src/gui/mods`; words by `src/core/mods/modtexts` | `ModsPage`, `ModSections`, `ModCard`, `ModSide`; words by `ModAbout` |
+| Packs | `src/core/packs` (`PackBook` has the rows and every word in them) | `packspage`, `packlist` | `PackLink` runs `atw-launch --packs` (`packservice.h` has the messages), `PacksPage` and `PackSide` draw |
 | Shaders | `src/core/shaders` (`ShaderDesk` has the rows and every word in them) | `packspage`, `packlist` | `ShaderLink` runs `atw-launch --shaders` (`shaderservice.h`), `ShadersPage` draws, `GameShaders` loads |
 | Skin | `com.atw.rebrand.look` in ATW Rebrand | `LookClient` runs `LookService` in the package's Java; `skinpage`, `playerview`, `looktiles` draw | `LookPage` draws |
 
@@ -59,17 +59,40 @@ Words and icons are built into three things: the launcher (`res.qrc`), `atw-rebr
 
 How a mod of ours hands over its settings: [MODULE_SETTINGS.md](../weave-mods/MODULE_SETTINGS.md).
 
+## Searching
+
+One search serves the Settings and Mods pages of both games, the settings of a mod, the launcher's Mods tab and the packs. `Search` in `weave-mods/atw-rebrand` is the game's, `src/core/search` the launcher's:
+**change both**. They have to give the same answers to `scripts/tests/search/questions.json`.
+
+`res/search-words.json` has the other words a thing is known by, such as "chams" for Player Outlines:
+
+| Part | |
+| --- | --- |
+| `mods` | By the id in `mod-texts.json` |
+| `settings` | By id: Minecraft's key (`options.fov`), `mod/setting` (`zoom/smoothZoom`), the setting alone for every mod that has it (`fireHeight`), or `sound_changer/*` for all of a mod |
+| `terms` | By what is in a name or an id, in the singular: `background` serves every "Background color" |
+
+- Write what players type: old names, names in other clients, everyday words, short forms. Two to six for each, English, small letters. Nothing that promises what the thing does not do.
+- Order: the name begins with it, the name has it, another word, a term, the description, for a mod one of its settings. Headings and what is below a setting move along with it (`Search.sorted`).
+- Every typed word has to fit. Spaces, signs, capitals and accents do not count. Only when nothing fits, one slip is forgiven in words of five letters or more, and never in a word the file knows:
+  "chams" must not find "chats".
+- The word that was meant stands quietly behind the name: `Columns.also` in a row, `ModCard.also` on a card, there in place of the line where the name leaves no room.
+- **The Settings search finds mods too** (`FoundMods`), below the settings: first the mods, then single settings inside them, with the mod's name in the row. A click opens the page on the Mods tab. A setting
+  whose name more than three mods have, such as "Scale", is left out, and one is only found by its name or its own words. The settings of all mods are read during the first search, a few a frame.
+- `python scripts/tests/test_search_words.py` fails for a mod or setting without words and for words of nothing. `scripts/tests/search/settings.txt` lists the settings. After a new Lunar, Sodium or
+  Minecraft let a test game write them (newer: driver steps `rows ask` until nothing is to come, then `list FILE`; 1.8.9: `RowTour.list` with the window open) and give the files to that test with `--read`.
+
 ## Packs
 
-The list has every resource pack in the known launcher folders and Downloads. Used packs are hard-linked into the package, else copied. The chosen pack is always shown next to the list,
-at first the top one in use: on the left in the game (`PackSide`), above the list in the launcher (`PackPreview`). Formats and how versions differ: [PACKS.md](PACKS.md).
+The list has every resource pack in the known launcher folders and Downloads. Used packs are hard-linked into the package, else copied. In the game the chosen pack is always
+shown on the left (`PackSide`), at first the top one in use. The launcher has only the list, on purpose: Alex wants the preview in the game alone. Formats and how versions differ: [PACKS.md](PACKS.md).
 
 - **`PackKind` finds what a pack is for from its files, never from its name**: how much of Minecraft's textures it replaces, and what it adds for special cases (cit, ctm and sky of OptiFine and
   MCPatcher, conditions such as `nbt.ExtraAttributes.id`, folders of other mods). That gives its words ("Blocks and items", "Skyblock items", "Sky"), whether it is an overlay, and its best pictures.
 - An overlay goes on top when it is used and stays there. "Works on top of another pack" stands in its row only where it is alone or below one.
 - All of it is found while the pack is scanned, with one walk through its files and at most 40 of its rules, and kept in `data/cache/packs.bin`. **After a change to `packkind.cpp`, count
   `kCacheVersion` in `packscanner.cpp` up**, or old answers stay.
-- Opening a pack reads only the chosen pictures (`PackReader::look`): items above blocks, up to 18 items of an overlay, a sky, or a page of the interface. `PackLooks` and `PackPreview` put them
+- Opening a pack reads only the chosen pictures (`PackReader::look`): items above blocks, up to 18 items of an overlay, a sky, or a page of the interface. `PackLooks` puts them
   together off the drawing thread, in the size they have on the screen.
 - `packs_test --kinds GAME OUT` writes what every pack of this computer is taken for, with times and pictures.
 - In the game the page takes the place of Minecraft's own, also when it is opened from elsewhere, and loads packs with the calls that screen makes. New choices load with Apply or on leaving the

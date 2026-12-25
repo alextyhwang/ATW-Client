@@ -68,3 +68,11 @@ bool AccentSetting::sounds() {
 bool AccentSetting::saveSounds(bool on) {
     return writeTheme(QStringLiteral("sounds"), on);
 }
+
+bool AccentSetting::joinsHypixel() {
+    return readTheme().value(QStringLiteral("joinHypixel")).toBool(false);
+}
+
+bool AccentSetting::saveJoinsHypixel(bool on) {
+    return writeTheme(QStringLiteral("joinHypixel"), on);
+}

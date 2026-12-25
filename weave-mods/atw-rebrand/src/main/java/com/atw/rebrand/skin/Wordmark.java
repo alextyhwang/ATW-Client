@@ -75,6 +75,8 @@ final class Wordmark {
     static void draw(String text, float centerX, float top, float room) {
         Theme.Accent accent = text.startsWith("ATW") ? Theme.accent() : null;
         int cell = cell(text, room);
+        Paint.mark("title", text, Math.round(centerX - across(text, cell) / 2f), Math.round(top), across(text, cell), height(text, room));
+        if (Paint.dry()) return;
         Baked baked = baked(text, cell, accent);
         Paint.texture(baked.texture.getGlTextureId(), Math.round(centerX - across(text, cell) / 2f) - baked.margin,
                 Math.round(top) - baked.margin, baked.width, baked.height, 0, 0, 1, 1, 0xFFFFFFFF);

@@ -36,14 +36,16 @@ atw_test(scroll SOURCES src/gui/widgets/smoothscroll.cpp src/gui/widgets/smooths
 atw_test(tarball SOURCES src/core/versions/tarball.cpp)
 atw_test(reportcleaner SOURCES src/launch/reportcleaner.cpp)
 atw_test(crashreport SOURCES src/launch/crashreport.cpp src/launch/modjars.cpp src/core/mods/gamemods.cpp src/core/mods/modtexts.cpp src/util/fs.cpp ${VERSION_FILE} src/util/jarentry.cpp)
+# The same questions as SearchTest.java in weave-mods/atw-rebrand.
+atw_test(search SOURCES src/core/search/search.cpp res.qrc ARGUMENTS scripts/tests/search/questions.json)
 atw_test(gamemods SOURCES src/launch/speedmods.cpp src/launch/speedmods.h src/core/mods/gamemods.cpp src/util/jarentry.cpp)
 atw_test(versionstore SOURCES src/core/versions/versionstore.cpp src/core/versions/versionstore.h src/core/versions/versioninstaller.cpp src/core/versions/versioninstaller.h
          src/core/versions/versionfiles.cpp src/core/versions/downloads.cpp src/core/versions/downloads.h src/core/versions/tarball.cpp src/util/processes.cpp src/util/javahost.cpp ${VERSIONS}
          ARGUMENTS res/minecraft.ico PARTS install line resume norange hash offline crash open list small)
-atw_test(packs SOURCES src/core/packs/packbook.cpp src/core/packs/packbook.h src/core/packs/packkind.cpp src/core/packs/packreader.cpp src/core/packs/packscanner.cpp src/core/packs/packscanner.h src/core/packs/packselection.cpp
+atw_test(packs SOURCES src/core/search/search.cpp src/core/packs/packbook.cpp src/core/packs/packbook.h src/core/packs/packkind.cpp src/core/packs/packreader.cpp src/core/packs/packscanner.cpp src/core/packs/packscanner.h src/core/packs/packselection.cpp
          src/core/packs/packversion.cpp src/util/processes.cpp src/util/fs.cpp ${VERSION_FILE} ${VERSIONS} ARGUMENTS ${SCRATCH})
 # What the first start finds, converts and copies. ATW_PACKAGE_MODE keeps every path of the client below the test's own folder.
-atw_test(onboard SOURCES src/core/onboard/sharedprofiles.cpp src/core/onboard/foundgames.cpp src/core/onboard/gameoptions.cpp src/core/onboard/nbt.cpp src/core/onboard/importer.cpp src/core/onboard/importer.h
+atw_test(onboard SOURCES src/core/search/search.cpp src/core/onboard/sharedprofiles.cpp src/core/onboard/foundgames.cpp src/core/onboard/gameoptions.cpp src/core/onboard/nbt.cpp src/core/onboard/importer.cpp src/core/onboard/importer.h
          src/core/onboard/packshop.cpp src/core/onboard/packshop.h src/config/config.cpp src/core/packs/packbook.cpp src/core/packs/packbook.h src/core/packs/packkind.cpp src/core/packs/packreader.cpp
          src/core/packs/packscanner.cpp src/core/packs/packscanner.h src/core/packs/packselection.cpp src/core/packs/packversion.cpp src/util/processes.cpp src/util/fs.cpp ${VERSION_FILE} ${VERSIONS}
          ARGUMENTS ${SCRATCH} PARTS options find import worlds shop profiles)
@@ -79,14 +81,22 @@ function(atw_window_test NAME)
 endfunction()
 atw_window_test(setup_motion scripts/tests/setup/motion.cpp)
 atw_window_test(setup_test scripts/tests/setup/setup_test.cpp)
+atw_window_test(show_test scripts/tests/setup/show_test.cpp)
 atw_window_test(update_scene scripts/tests/setup/update_scene.cpp)
 atw_window_test(update_run scripts/tests/setup/update_run.cpp)
 add_executable(setup_game EXCLUDE_FROM_ALL scripts/tests/setup/game.cpp)
-target_link_libraries(setup_game ${QT_VER}::Core)
+target_link_libraries(setup_game ${QT_VER}::Gui)
 set_target_properties(setup_game PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/setup_test-package" WIN32_EXECUTABLE OFF)
 add_dependencies(setup_test setup_game)
-foreach(PART packs played line fast hide crash open settings mods tiles crown looks)
+add_custom_command(TARGET show_test POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:setup_game> $<TARGET_FILE_DIR:show_test>)
+add_dependencies(show_test setup_game)
+foreach(PART packs played line fast hide crash open settings mods tiles crown looks fetch)
     add_test(NAME setup${PART} COMMAND setup_test ${PART})
     set_tests_properties(setup${PART} PROPERTIES TIMEOUT 120
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORM_PLUGIN_PATH=${Qt6_DIR}/../../../plugins/platforms")
+endforeach()
+foreach(PART toggle remembers keys offline off world other quit closed silent esc bar)
+    add_test(NAME show${PART} COMMAND show_test ${PART})
+    set_tests_properties(show${PART} PROPERTIES TIMEOUT 120
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORM_PLUGIN_PATH=${Qt6_DIR}/../../../plugins/platforms")
 endforeach()

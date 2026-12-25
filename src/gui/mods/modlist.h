@@ -35,6 +35,8 @@ public:
         QString hint = {};
         bool usable = true;     // the switch does something
         bool ours = false;      // no other client has it
+        QString word = {};      // its id in res/search-words.json
+        QString also = {};      // the other word a search found it by
 
         bool same(const Entry& o) const { return shelf == o.shelf && key == o.key && instead.isEmpty() == o.instead.isEmpty(); }
     };

@@ -19,7 +19,7 @@
 #include "util/fs.h"
 
 namespace {
-constexpr double kSlow = .55, kFast = 1.6;      // still looks like the same calm flight
+constexpr double kSlow = .55, kFast = 1.3;      // still looks like the same calm flight
 constexpr double kDrift = .06;                  // in the ending: it never stands still on the last picture before the game is there
 constexpr double kKeep = .5;                    // seconds of the ending that stay for that moment
 constexpr double kTunnel = 2.;                  // seconds of the ending before the last scene can be seen
@@ -42,6 +42,10 @@ FilmPlan FilmPlan::of(const QString& gameVersion) {
     plan.start = json[QStringLiteral("start")].toDouble();
     plan.ending = json[QStringLiteral("ending")].toDouble();
     plan.end = json[QStringLiteral("end")].toDouble();
+    plan.spawn = json[QStringLiteral("spawn")].toDouble();
+    plan.spawnEnd = json[QStringLiteral("spawnEnd")].toDouble();
+    if (plan.spawn < plan.end || plan.spawnEnd <= plan.spawn)
+        plan.spawn = plan.spawnEnd = 0;
     for (const QJsonValue& room : json[QStringLiteral("rooms")].toArray())
         plan.rooms << room.toDouble();
     return plan.valid() && !plan.files(0).isEmpty() && QFileInfo::exists(plan.cover()) ? plan : FilmPlan();
@@ -70,9 +74,16 @@ QString FilmPlan::cover() const { return folder + QLatin1Char('/') + name + QStr
 
 // ---- Pace ----
 
-FilmPace::FilmPace(const FilmPlan& plan) : plan(plan), place(plan.start) {}
+FilmPace::FilmPace(const FilmPlan& plan) : goal(plan.ending), goalEnd(plan.end), plan(plan), place(plan.start) {}
 
-double FilmPace::roomEnd() const { return room < 0 ? plan.end : room + 1 < plan.rooms.size() ? plan.rooms[room + 1] : plan.ending; }
+void FilmPace::finale(bool spawn) {
+    if (room < 0 || (spawn && !plan.spawn))
+        return;
+    goal = spawn ? plan.spawn : plan.ending;
+    goalEnd = spawn ? plan.spawnEnd : plan.end;
+}
+
+double FilmPace::roomEnd() const { return room < 0 ? goalEnd : room + 1 < plan.rooms.size() ? plan.rooms[room + 1] : plan.ending; }
 
 double FilmPace::rest(int more) const {
     double sum = roomEnd() - place;
@@ -82,7 +93,7 @@ double FilmPace::rest(int more) const {
         const int next = (room + i) % int(plan.rooms.size());
         sum += (next + 1 < plan.rooms.size() ? plan.rooms[next + 1] : plan.ending) - plan.rooms[next];
     }
-    return sum + plan.end - plan.ending;
+    return sum + goalEnd - goal;
 }
 
 bool FilmPace::tooFar() const { return hurried && rest(0) / kHurry > kPatience; }
@@ -92,8 +103,10 @@ void FilmPace::step(double dt) {
         return;
     left = std::max(0., left - dt);
     // As many rooms as bring the speed closest to normal.
-    int more = 0;
-    if (room >= 0 && !hurried) {
+    // Near the gap it stays with what it wanted: the pictures of the other way would not be there in time.
+    if (hurried || room < 0) {
+        more = 0;
+    } else if (roomEnd() - place > 1.6) {
         double best = 1e9;
         for (int n = 0; n < 40; ++n) {
             const double off = std::abs(std::log(rest(n) / std::max(.5, left)));
@@ -108,16 +121,16 @@ void FilmPace::step(double dt) {
     if (hurried)                    // the film slows down there by itself
         target = std::min(kHurry, std::max(2., rest(0) / .25));
     else if (room < 0)              // the closer to the end, the less of the way is given away
-        target = std::min(target, std::max(known ? kDrift : kDrift / 4, ((known ? plan.end - kKeep : std::max(plan.ending + kTunnel, plan.end - std::max(kHidden, left))) - place) / (known ? 2.2 : 1.6)));
+        target = std::min(target, std::max(known ? kDrift : kDrift / 4, ((known ? goalEnd - kKeep : std::max(goal + kTunnel, goalEnd - std::max(kHidden, left))) - place) / (known ? 2.2 : 1.6)));
     rate += (target - rate) * (1 - std::exp(-dt / (hurried ? .08 : .7)));
     place += rate * dt;
     if (room >= 0 && place >= roomEnd()) {
         const double over = place - roomEnd();
         if (!more) {
-            // The last room runs into the ending by itself; from the others it is a jump.
-            jumped += room + 1 < plan.rooms.size();
+            // The last room runs into the first ending by itself; all else is a jump.
+            jumped += room + 1 < plan.rooms.size() || atSpawn();
             room = -1;
-            place = plan.ending + over;
+            place = goal + over;
         } else if (room + 1 < plan.rooms.size()) {
             ++room;
         } else {
@@ -127,7 +140,7 @@ void FilmPace::step(double dt) {
         }
     }
     if (room < 0)
-        place = std::min(place, hurried ? plan.end : plan.end - kStill);
+        place = std::min(place, hurried ? goalEnd : goalEnd - kStill);
 }
 
 #ifndef Q_OS_WIN
@@ -142,6 +155,8 @@ void Film::show() {}
 void Film::overlay(int, const QImage&, const QPoint&) {}
 void Film::expect(double, bool) {}
 void Film::hurry() {}
+void Film::finale(bool) {}
+QImage Film::seen() const { return {}; }
 bool Film::arrived() const { return false; }
 void Film::hide() {}
 void Film::close() {}

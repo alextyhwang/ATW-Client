@@ -13,6 +13,8 @@ final class ModCard {
     ModAbout about;
     /** Only what is out of the ordinary, such as "Locked by server"; it takes the place of the line. Else empty. */
     String state;
+    /** The other word a search found this by, or empty. Beside the name, or in place of the line where the name leaves no room. */
+    String also = "";
     /** False when there is nothing the player should do about it. */
     boolean warns = true;
     boolean on, switchable;
@@ -21,8 +23,14 @@ final class ModCard {
     /** One object per card, for its hover and its switch. */
     Object key, toggle;
 
-    /** Whether a search is for the mods with the dot. */
-    static boolean asksForOurs(String wanted) { return wanted.length() > 2 && "atw client".startsWith(wanted); }
+    /** How well a mod fits a search, or null. "atw" finds the ones with the dot. inside names one of its settings that fits, or is empty for another reason, or null. */
+    static Search.Hit fit(Search search, String id, String name, String line, boolean ours, java.util.function.Supplier<String> inside) {
+        Search.Hit hit = search.fit(Search.MOD + id, name, line);
+        if (hit != null) return hit;
+        if (ours && search.plain().length() > 2 && "atwclient".startsWith(search.plain())) return new Search.Hit(Search.TEXT * 4 + 3, "");
+        String setting = inside.get();
+        return setting == null ? null : new Search.Hit(Search.INSIDE * 4, setting);
+    }
 
     /** Letters stop getting smaller with the window at some point; from there on two cards stand side by side instead of three. */
     static int columns() { return Paint.s < 0.8f ? 2 : 3; }
@@ -53,12 +61,15 @@ final class ModCard {
             Paint.rect(at, Math.round(Paint.y(middle) - dot / 2), dot, dot, 0xFF000000 | Theme.accent().top);
             Paint.end();
         }
+        float behind = Page.width(shown, letters) + (ours ? DOT + 9 : 0) + 12;
+        boolean beside = !also.isEmpty() && shown.equals(name) && behind + Page.width(also, Type.NOTE) <= room;
+        if (beside) Page.line(also, x + NAME + behind, middle, Type.NOTE, Surface.OFF);
         if (inside && !shown.equals(name)) Page.whole(name);
         else if (inside && ours) Page.tip(ONLY);
         boolean overSwitch = inside && switchable && overSwitch(x, y, height, compact);
         if (switchable) Surface.toggle(Paint.x(x + width() - 72), Paint.y(middle - 11.5f), on, Surface.flip(toggle, on), overSwitch ? 1 : 0);
         if (compact) return;
-        String words = state.isEmpty() ? about.line : state, line = Page.fit(words, Type.NOTE, width() - 2 * PAD);
+        String words = !state.isEmpty() ? state : also.isEmpty() || beside ? about.line : also, line = Page.fit(words, Type.NOTE, width() - 2 * PAD);
         if (inside && !line.equals(words)) Page.tip(words);
         // As far from the lower edge as the icon is from the upper one.
         Page.line(line, x + PAD, y + HEIGHT - PAD - Type.of(Type.NOTE) * 0.375f / s, Type.NOTE, state.isEmpty() ? Surface.QUIET : warns ? 0xFFFFB45E : Surface.OFF);

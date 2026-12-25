@@ -20,8 +20,8 @@ final class SettingsSide {
             float y = ModsWindow.LIST + high * i;
             boolean over = Page.area(left, y, ModSide.WIDTH, high, button -> choose.run(index)), chosen = hits == null && i == selected, found = hits != null && hits[i] > 0;
             if (chosen || over) Page.rect(left, y, ModSide.WIDTH, high, chosen ? 0xFF404046 : 0xFF343438);
-            Page.line(names.get(i), left + ModsWindow.INSET, y + high / 2, 20, chosen || over ? Surface.LIT : found ? Surface.TEXT : hits != null ? 0xFF77777F : Surface.QUIET);
-            if (found) Page.line(String.valueOf(hits[i]), left + ModSide.WIDTH - ModsWindow.INSET - Page.width(String.valueOf(hits[i]), 20), y + high / 2, 20, Surface.QUIET);
+            Page.line(names.get(i), left + ModsWindow.INSET, y + high / 2, Type.BAR, chosen || over ? Surface.LIT : found ? Surface.TEXT : hits != null ? 0xFF77777F : Surface.QUIET);
+            if (found) Page.line(String.valueOf(hits[i]), left + ModSide.WIDTH - ModsWindow.INSET - Page.width(String.valueOf(hits[i]), Type.BAR), y + high / 2, Type.BAR, Surface.QUIET);
         }
     }
 }

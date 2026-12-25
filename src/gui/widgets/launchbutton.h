@@ -2,7 +2,7 @@
 // LAUNCH hero button from the Figma reference, 322 px wide with a 6 px edge: blue (Launch),
 // red (Close, game running in-process) or busy. Not in Figma: the strip along the bottom of the
 // face names the Minecraft version. It is a button of its own that opens the version panel, and
-// shows a download.
+// shows a download. The arrow in it (fetchbutton.h) downloads the version without starting it.
 //
 
 #ifndef ATW_GUI_LAUNCHBUTTON_H
@@ -11,6 +11,7 @@
 #include <QAbstractButton>
 #include <QPixmap>
 
+class FetchButton;
 class Hover;
 class QVariantAnimation;
 
@@ -50,6 +51,9 @@ public:
     // Whether the version panel is open, which turns the arrow around.
     void setPanelOpen(bool open);
 
+    // The arrow, which the window tells what to get.
+    FetchButton* fetchButton() const { return fetch; }
+
     // The button and its strip as large as they are now, in this widget's coordinates.
     QRect buttonRect() const;
     QRect stripRect() const;
@@ -81,6 +85,7 @@ private:
     qreal cachedShadowDpr = 0;
 
     VersionStrip* strip = nullptr;
+    FetchButton* fetch = nullptr;
     QString version, remark, progressWords;
     QPixmap picture;
     qreal progress = -1;

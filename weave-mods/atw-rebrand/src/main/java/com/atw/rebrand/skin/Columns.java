@@ -19,15 +19,25 @@ final class Columns {
     /** The widest value a slider has had, so that its track does not move while the number changes. */
     private static final Map<Object, Float> VALUES = new HashMap<>();
     private static float valuesFor;
+    /** The other word the row that is drawn now was found by, or empty. It stands behind the name and keeps its room as the name does. */
+    private static String also = "";
 
     private Columns() {}
+
+    /** For the rows of a search: drawing is one row with this word behind its name. */
+    static void also(String word, Runnable drawing) {
+        also = word;
+        try { drawing.run(); } finally { also = ""; }
+    }
+
+    private static float wide(String name) { return Page.wide(name, Type.ROW) + (also.isEmpty() ? 0 : GAP + Page.wide(also, Type.NOTE)); }
 
     /** Where the track of a slider begins that ends at end. key is any object that stands for the setting. */
     static float slider(Object key, String name, float left, String value, float end) {
         if (valuesFor != Paint.s || VALUES.size() > 2000) VALUES.clear();
         valuesFor = Paint.s;
         float wide = VALUES.merge(key, Math.max(56, Math.min(WIDEST, Page.wide(value, Type.ROW))), Math::max);
-        float room = end - left - LEFT - Page.wide(name, Type.ROW) - 2 * GAP - RESET - wide - VALUE;
+        float room = end - left - LEFT - wide(name) - 2 * GAP - RESET - wide - VALUE;
         return end - Math.max(SHORT, Math.min(LONG, room));
     }
 
@@ -54,14 +64,14 @@ final class Columns {
 
     /** The button at the right end of a row. */
     static void button(String label, float y, boolean accent, Object key, Page.Action action) {
-        Page.button(label, RIGHT - BUTTON, y + (ROW - BUTTON_HIGH) / 2, BUTTON, BUTTON_HIGH, Surface.Size.SMALL, Type.ROW, accent, key, action);
+        Page.button(label, RIGHT - BUTTON, y + (ROW - BUTTON_HIGH) / 2, BUTTON, BUTTON_HIGH, Surface.Size.SMALL, Type.NOTE, accent, key, action);
     }
 
     static boolean overButton(float y) { return Page.over(RIGHT - BUTTON, y + (ROW - BUTTON_HIGH) / 2, BUTTON, BUTTON_HIGH); }
 
     static void apply(String label, float y, Object key, Page.Action action) {
         float top = y + (ROW - BUTTON_HIGH) / 2;
-        Page.button(label, RIGHT - APPLY, top, APPLY, BUTTON_HIGH, Surface.Size.SMALL, Type.ROW, false, key, action);
+        Page.button(label, RIGHT - APPLY, top, APPLY, BUTTON_HIGH, Surface.Size.SMALL, Type.NOTE, false, key, action);
         if (Page.over(RIGHT - APPLY, top, APPLY, BUTTON_HIGH)) Page.tip("Set this for all mods");
     }
 
@@ -74,7 +84,7 @@ final class Columns {
     /** Small words in front of a part that begins at free. Where they would push the name away, the shorter ones take their place. */
     static float note(String note, String shorter, String name, float left, float free, float y, int color) {
         if (note.isEmpty()) return free;
-        float room = free - GAP - (left + LEFT + Page.wide(name, Type.ROW) + GAP);
+        float room = free - GAP - (left + LEFT + wide(name) + GAP);
         if (Page.wide(note, Type.NOTE) > room) note = shorter;
         note = Page.fit(note, Type.NOTE, Math.max(room, 60));
         float at = free - GAP - Page.wide(note, Type.NOTE);
@@ -87,6 +97,9 @@ final class Columns {
         String shown = Page.fit(text, Type.ROW, free - GAP - left - LEFT);
         Page.line(shown, left + LEFT, y + ROW / 2, Type.ROW, Surface.TEXT);
         if (!shown.equals(text) && Page.over(left, y, free - left, ROW)) Page.whole(text);
+        float at = left + LEFT + Page.wide(shown, Type.ROW) + GAP;
+        // A word that is cut explains nothing.
+        if (!also.isEmpty() && shown.equals(text) && at + Page.wide(also, Type.NOTE) <= free - GAP) Page.line(also, at, y + ROW / 2, Type.NOTE, Surface.OFF);
     }
 
     static void heading(String text, float left, float y) { Page.text(text, left, y + 8, Type.NOTE, Surface.QUIET); }

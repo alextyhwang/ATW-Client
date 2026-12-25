@@ -7,12 +7,29 @@
 #include "macdesktop.h"
 
 #include <QGuiApplication>
+#include <QTimer>
 #include <QWidget>
 
 #import <AppKit/AppKit.h>
 #include <unistd.h>
 
+@interface AtwOpenedAgain : NSObject {
+@public
+    std::function<void()> opened;
+}
+@end
+
+@implementation AtwOpenedAgain
+- (void)hear:(NSAppleEventDescriptor*)event reply:(NSAppleEventDescriptor*)reply {
+    // After the event: macOS brings the program to the front meanwhile.
+    QTimer::singleShot(0, opened);
+}
+@end
+
 namespace {
+// Tests without a screen have no such windows and no place in the Dock.
+bool onScreen() { return QGuiApplication::platformName() == QLatin1String("cocoa"); }
+
 // Java's programs draw their title bar as it was before macOS 26, whatever macOS they run on.
 constexpr int kTitleBar = 28;
 
@@ -93,6 +110,8 @@ quintptr GameWindow::active() {
     return find(activePid());
 }
 
+bool GameWindow::spaceDown() { return CGEventSourceKeyState(kCGEventSourceStateCombinedSessionState, 49); }
+
 void GameWindow::activate(quintptr window) {
     @autoreleasepool {
         const pid_t owner = about(window).owner;
@@ -125,17 +144,41 @@ bool MacDesktop::reducedMotion() {
 }
 
 void MacDesktop::renewShadow(QWidget* widget) {
-    if (QGuiApplication::platformName() != QLatin1String("cocoa"))
-        return;     // tests without a screen have no such window
+    if (!onScreen())
+        return;
     [((__bridge NSView*)reinterpret_cast<void*>(widget->winId())).window invalidateShadow];
 }
 
 void MacDesktop::coverEverything(QWidget* widget) {
+    if (QGuiApplication::platformName() != QLatin1String("cocoa"))
+        return;
     NSWindow* window = ((__bridge NSView*)reinterpret_cast<void*>(widget->winId())).window;
     window.level = NSScreenSaverWindowLevel;
     window.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorFullScreenAuxiliary | NSWindowCollectionBehaviorStationary;
     window.hasShadow = NO;
     window.animationBehavior = NSWindowAnimationBehaviorNone;
+}
+
+void MacDesktop::lift(QWidget* widget) {
+    if (onScreen())
+        [((__bridge NSView*)reinterpret_cast<void*>(widget->winId())).window orderFrontRegardless];
+}
+
+void MacDesktop::showInDock(bool on) {
+    if (onScreen())
+        [NSApp setActivationPolicy:on ? NSApplicationActivationPolicyRegular : NSApplicationActivationPolicyAccessory];
+}
+
+void MacDesktop::whenOpenedAgain(const std::function<void()>& opened) {
+    if (!onScreen())
+        return;
+    static AtwOpenedAgain* const ear = [AtwOpenedAgain new];
+    ear->opened = opened;
+    // Once the program runs: AppKit sets its own answer while it starts.
+    QTimer::singleShot(0, []() {
+        [NSAppleEventManager.sharedAppleEventManager setEventHandler:ear andSelector:@selector(hear:reply:)
+                                                       forEventClass:kCoreEventClass andEventID:kAEReopenApplication];
+    });
 }
 
 void MacDesktop::openGamesStill() {

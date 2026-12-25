@@ -37,50 +37,48 @@ final class Type {
     static boolean canDraw(String text) { return FONT != null && !text.isEmpty() && FONT.canDisplayUpTo(text) < 0; }
 
     /**
-     * The sizes there are, in design pixels: small words such as descriptions and buttons, a row with its values, the bar with the search and the
-     * tabs above it, a title, and the name on a large picture. {@link #of} takes whatever a page asks for to the nearest of them, so that a list
-     * cannot have two. A bar is as large as a row, or one step smaller where its words would get in each other's way.
+     * The sizes there are, in design pixels: small words such as descriptions and buttons, a row with its values, a title, and the name on a large
+     * picture. {@link #of} takes whatever a page asks for to the nearest of them, so that a list cannot have two. BAR is for what leads through a
+     * page: its sections, its search, the groups at its side. They are quieter than the rows they lead to.
      */
-    static final float NOTE = 17, ROW = 20, BAR = 21, TITLE = 24, HEAD = 28;
-    /** Letters are never smaller than this, in real pixels: at 8 the face has one pixel for a stem and nobody can read it. */
-    static final int LEAST = 16;
+    static final float NOTE = 17, ROW = 20, TITLE = 24, HEAD = 28, BAR = NOTE;
+    /** What belongs to the font: its stems are an eighth of its size, so only multiples of GRID real pixels give all of them the same whole width. Below LEAST nobody can read it. */
+    static final int GRID = 8, LEAST = 16;
+    /** How much larger than the design a size may come out: hardly at all for small words, of which there are many, more for the few of a title or on a large button. */
+    static float over(float step) { return step == NOTE ? 0.07f : step == ROW ? 0.1f : 0.12f; }
 
-    static float step(float design) { return design < 19.5f ? NOTE : design == BAR ? BAR : design < 23 ? ROW : design < 26 ? TITLE : HEAD; }
+    static float step(float design) { return design < 19.5f ? NOTE : design < 23 ? ROW : design < 26 ? TITLE : HEAD; }
 
     /** The real pixels for a size of the design in this window. */
     static float of(float design) { return of(design, Paint.s); }
 
-    private static float of(float design, float s) {
-        float step = step(design), size = size((step == ROW ? BAR : step) * s), most = (step == NOTE ? 18.1f : step == ROW ? 25 : step == BAR ? 23 : step * 1.17f) * s;
-        // Rounded up, words would need more room than the design has for them.
-        return size > most && size > LEAST ? size - 8 : size;
-    }
+    private static float of(float design, float s) { return below(step(design) * s * (1 + over(step(design)))); }
 
-    /**
-     * The face's stems are an eighth of its size, so only multiples of eight give every stem the
-     * same whole width. Takes the next one up if that is at most 12% larger than the design, or
-     * if the one below would be much too small, as in a small window.
-     */
-    static float size(float wanted) { return Math.max(LEAST, small(wanted)); }
+    /** The largest size of the font that is hardly larger than this. The next one up where none is close would make small windows shout. */
+    static float size(float wanted) { return below(wanted * (1 + over(NOTE))); }
+
+    static float large(float wanted) { return below(wanted * (1 + over(HEAD))); }
+
+    private static float below(float most) { return Math.max(LEAST, GRID * (float) Math.floor(most / GRID)); }
 
     /** For Minecraft's own screens, where everything follows its GUI scale and the smallest one is small. */
     static float small(float wanted) {
-        float up = Math.max(1, (float) Math.ceil(wanted / 8 - 0.01f)) * 8;
-        if (up == 16) return wanted < 12 ? 8 : 16;
-        return up <= 8 || up <= wanted * 1.12f || up - 8 < wanted * 0.85f ? up : up - 8;
+        float up = Math.max(1, (float) Math.ceil(wanted / GRID - 0.01f)) * GRID;
+        if (up == 2 * GRID) return wanted < 1.5f * GRID ? GRID : up;
+        return up <= GRID || up <= wanted * 1.12f || up - GRID < wanted * 0.85f ? up : up - GRID;
     }
 
     /** One size for words that belong together, such as tabs: the largest, up to the design's, at which each fits its room. All in real pixels. */
     static float together(float design, float room, String... words) {
         float size = of(design);
-        for (String word : words) while (size > LEAST && canDraw(word) && width(word, size) > room) size -= 8;
+        for (String word : words) while (size > LEAST && canDraw(word) && width(word, size) > room) size -= GRID;
         return size;
     }
 
     /** All words of the loading screen are as large as the main menu's small ones. s is the page's scale; the launcher has the same (src/launch/launchshow.cpp). */
     static float loading(float s) { return of(ROW, s * MainMenu.SIZE); }
 
-    private static boolean onGrid(float size) { return size % 8 == 0; }
+    private static boolean onGrid(float size) { return size % GRID == 0; }
 
     /** Measuring takes far longer than drawing, and a page asks for the same words in every frame. */
     private static final java.util.Map<String, Float> WIDTHS = new java.util.concurrent.ConcurrentHashMap<>();

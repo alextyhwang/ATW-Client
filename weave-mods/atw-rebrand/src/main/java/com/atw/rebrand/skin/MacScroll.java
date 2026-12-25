@@ -4,12 +4,28 @@ import com.atw.rebrand.ATWRebrand;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import org.lwjgl.input.Mouse;
 
-/** What macOS itself says about scrolling, from our small library (src/mac/scroll.mm). LWJGL 2 keeps neither the kind nor the momentum. Each number is what came since it was last asked. */
-final class MacScroll {
+/**
+ * What macOS itself says about scrolling, from our small library (src/mac/scroll.mm). LWJGL 2 keeps neither the kind nor the momentum. Each number is what
+ * came since it was last asked. The library also keeps a left click one while Control, which sprints, is held.
+ */
+public final class MacScroll {
     private static Boolean ready;
+    private static boolean played, old;
 
     private MacScroll() {}
+
+    /** Once a tick: the library has to know whether the game has the mouse. In menus Control and a click stay a right click. */
+    public static void tick() {
+        if (!TextKeys.MAC || old) return;
+        boolean now = Mouse.isCreated() && Mouse.isGrabbed();
+        if (now == played || !ready()) return;
+        try {
+            playing(now);
+            played = now;
+        } catch (UnsatisfiedLinkError older) { old = true; }
+    }
 
     static boolean ready() {
         if (ready == null) {
@@ -28,6 +44,8 @@ final class MacScroll {
     }
 
     private static native void start();
+
+    private static native void playing(boolean on);
 
     /** Points the fingers moved. */
     static native double finger();
