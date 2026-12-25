@@ -154,7 +154,7 @@ public final class Frames {
         double seconds = (AT[frames] - AT[0]) / 1e9;
         if (profile != null) { Sampler.stop(profile, frames, seconds); profile = null; }
         long compiler = compiled() - compiling;
-        if (Lobby.round()) { parts(took, frames); write(took); Sampler.late(); }
+        if (Lobby.round()) { parts(took, frames); write(took); Sampler.late(); Chip.stop(java.nio.file.Paths.get(Measure.plan() + "." + name + ".chip")); }
         String slow = slow(took, frames);
         Arrays.sort(took);
         Measure.say(String.format(Locale.ROOT, "BENCH %s fps=%.1f low1=%.1f low01=%.1f longest=%.2f p50=%.3f p99=%.3f swap=%.3f update=%.3f ahead=%s inactive=%d%% drawn=%s frames=%d made=%.1fKB cpu=%.3f gc=%dx%dms compiler=%dms", name, frames / seconds, low(took, 100), low(took, 1000), took[frames - 1] / 1e6,
@@ -173,6 +173,7 @@ public final class Frames {
         StateCheck.swap();
         Flip.swap();
         Sampler.swap();
+        Chip.swap();
         if (limit == Limit.FINISH) GL11.glFinish();
         if (limit == Limit.FENCE) while (!FENCES.isEmpty()) { Object last = FENCES.poll(); await(last); delete(last); }
         else if (queue && name != null) {

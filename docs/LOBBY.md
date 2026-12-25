@@ -24,7 +24,9 @@ python scripts/benchmarks/lobby.py PACKAGE --allocations
   -3.0 % +- 1.6 to that, and -0.9 % +- 2.4, "not decided", to two equal variants while other programs compiled.
 - `--rounds 4` without variants plays four rounds and gives their typical value: in each second of the scene the middle one of the four.
 - Each round says how many cores other programs used, which ones, and what the graphics chip ran at. More than one core is called DISTURBED. Averages of such rounds are too low; comparisons in turns stay sound.
+- The last words say it for the whole run: QUIET, and a number can stand alone, or DISTURBED with who and how much of the time, and then only a comparison in turns counts.
 - On Windows the game gets a higher priority while it is measured.
+- `--chip` says what the graphics chip does in a frame, at three window sizes; `--profile` the same for the game's thread; `--late 8` what frames over 8 ms were. The first two leave out moments in which another program had the chip.
 - `--picture` saves one picture of each part. Look at them when something was changed that draws.
 - On Windows `ATW_DESKTOP` names a program that keeps the game on a hidden desktop. Windows holds frames back there, so they are drawn but not shown, and at most two wait for the graphics chip. `--visible` shows them.
 

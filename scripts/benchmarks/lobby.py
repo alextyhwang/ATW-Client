@@ -26,6 +26,8 @@ JAVA = 'java.exe' if WINDOWS else 'java'
 FIRST = ['free', 'scale 3', 'connect 127.0.0.1:PORT', 'wait 60', 'close', 'fps 260', 'settle 15', 'outline on', 'entered', 'info']
 # A program that keeps the game off the screen: open prints {"name"}, launch --desktop NAME --cwd DIR -- PROGRAM, close NAME.
 # ATW_DESKTOP_SHARED names one that is there already and stays.
+# The first is compared with the second: a quarter of the pixels. What costs the same there is not pixels.
+SIZES = ('2296x1292', '1148x646', '2560x1440')
 DESKTOP = os.environ.get('ATW_DESKTOP')
 
 
@@ -112,6 +114,7 @@ def run(package, out, a, before, rounds, extra):
     for number, (name, more) in enumerate(rounds):
         steps += [*more, *(['round warm'] if number == 0 else []), f'round {name}']
     if a.late: extra = [*extra]; steps.insert(len(FIRST), f'late {a.late}')
+    if a.chip: steps += [step for size in SIZES for step in (f'size {size.replace("x", " ")}', 'wait 20', 'chip', f'round chip{size}')]; before = {**before, 'jvm': [*before['jvm'], '-Datw.measure.chip=true']}
     if a.profile: steps += ['round profile 12']
     if a.allocations: steps += ['round recorded']
     # Pictures stop the game's clock for a moment, so they come last.
@@ -119,7 +122,7 @@ def run(package, out, a, before, rounds, extra):
     steps = [one.strip().replace('PORT', str(a.port)) for step in steps for one in step.split(' ; ')]
     file, found = out / 'steps.txt', out / 'steps.txt.out'
     file.write_text('\n'.join([*steps, 'errors', 'quit']) + '\n'); found.unlink(missing_ok=True)
-    if a.late: before = {**before, 'jvm': [*before['jvm'], f'-Xlog:gc*,safepoint:file={(out / "java.log").as_posix()}:timenanos']}
+    if a.late: before = {**before, 'jvm': [*before['jvm'], f'-Xlog:gc*,safepoint,class+load:file={(out / "java.log").as_posix()}:timenanos']}
     stop(package); prepare(package, out, a, before)
     began, lines, recording, end, watch, times, busy = time.time(), [], False, start(package, out, a, before), None, {}, {}
     clock = None
@@ -137,15 +140,15 @@ def run(package, out, a, before, rounds, extra):
             if time.time() - began > 40 and not (watch.alive() if watch else games(package)): print('  the game ended by itself; see logs/launcher in the package'); break
         else: print('  not finished in time')
     finally:
-        if watch: watch.end()
+        if watch: watch.end(out / 'steps.txt.watch')
         time.sleep(1); stop(package); end()
     # A test mod that loads Minecraft's classes too early takes our own changes out of them, and the numbers would be of another game.
     log = package / 'logs/launcher/renderer.log'
     if log.exists() and 'Installed client chunk center deduplication' not in log.read_text('utf8', 'replace'): print('  Render Boost did not get into the game. Do not believe these numbers.')
     for line in lines:
-        if line.startswith(('ERROR', 'EMPTY', 'INFO', 'NOT SETTLED')): print('  ' + line[:260])
+        if line.startswith(('ERROR', 'EMPTY', 'SIZE', 'INFO', 'NOT SETTLED')): print('  ' + line[:260])
     results = {}
-    for name in [name for name, _ in rounds] + ['profile'] * a.profile + ['recorded'] * a.allocations:
+    for name in [name for name, _ in rounds] + [f'chip{size}' for size in SIZES] * a.chip + ['profile'] * a.profile + ['recorded'] * a.allocations:
         results[name] = {kind: line for line in lines for kind in ('BENCH', 'PARTS') if line.startswith(f'{kind} {name} ')}
         if ('ROUND', name) in busy and ('BENCH', name) in busy:
             took = {who: used - busy['ROUND', name][who] for who, used in busy['BENCH', name].items() if who not in ('System Idle Process', 'ATW Client.exe')}
@@ -171,7 +174,7 @@ def main():
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument('package', type=Path); ask.add_argument('--a'); ask.add_argument('--b'); ask.add_argument('--rounds', type=int, help='8 when A and B take turns within one start, else 1'); ask.add_argument('--turns', default='ABBAABBA')
     ask.add_argument('--mods', nargs='*', default=[], help='jars for every variant'); ask.add_argument('--steps', default='', help='steps for every variant')
-    ask.add_argument('--profile', action='store_true'); ask.add_argument('--allocations', action='store_true'); ask.add_argument('--late', type=int, metavar='MS', help='what frames longer than this were: us, Java or the computer'); ask.add_argument('--picture', action='store_true'); ask.add_argument('--visible', action='store_true', help='on the screen, with frames shown')
+    ask.add_argument('--profile', action='store_true'); ask.add_argument('--allocations', action='store_true'); ask.add_argument('--chip', action='store_true', help='where the graphics chip spends a frame'); ask.add_argument('--late', type=int, metavar='MS', help='what frames longer than this were: us, Java or the computer'); ask.add_argument('--picture', action='store_true'); ask.add_argument('--visible', action='store_true', help='on the screen, with frames shown')
     ask.add_argument('--size', default='1440x900' if MAC else '2560x1440'); ask.add_argument('--chunks', type=int, default=12); ask.add_argument('--port', type=int, default=lobby_server.PORT)
     ask.add_argument('--driver', type=Path, default=ROOT / 'weave-mods/atw-render-boost/build/libs/ATWMeasure-0.1.0.jar'); ask.add_argument('--out', type=Path)
     a = ask.parse_args(); package = a.package.resolve(); out = (a.out or package.parent / (package.name + '-lobby')).resolve(); out.mkdir(parents=True, exist_ok=True)
@@ -204,9 +207,12 @@ def main():
     if a.late: lobby_clock.report(out, None, a.late)
     if a.b is not None and same: lobby_rounds.compare_turns(out, [name for name, found in results if name[0] == 'M' and 'BENCH' in found])
     elif a.b is not None: lobby_rounds.compare(out, names, [name for name, found in results if lobby_rounds.disturbed(found.get('seen'))])
+    print('\n' + lobby_rounds.word([(found.get('seen'), found.get('who')) for name, found in results if 'BENCH' in found and not name.startswith('chip')]))
     print(f'{time.time() - began:.0f} s, everything in {out}')
     # The shares hold, but looking costs a tenth of the frames, so the milliseconds are those of the round nobody looked at.
     if a.profile and (out / 'steps.txt.profile').exists(): lobby_profile.table(out / 'steps.txt.profile', None, 1000 / numbers(results[0][1]['BENCH'])['fps'])
+    noted = [out / f'steps.txt.chip{size}.chip' for size in SIZES]
+    if a.chip and all(file.exists() for file in noted): lobby_profile.chip(noted[0], noted[1]); lobby_profile.chip(noted[2])
     if a.allocations and (out / 'lobby.jfr').exists(): subprocess.run([str(package / 'runtime/java/bin' / JAVA), str(HERE / 'LobbyAllocations.java'), str(out / 'lobby.jfr')])
 
 

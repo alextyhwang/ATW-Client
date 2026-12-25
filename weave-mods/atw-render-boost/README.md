@@ -16,6 +16,7 @@ new Lunar or OptiFine must cost speed at worst, never a picture.
 | `TextureReadHook` | Reads the pixels of standard pictures directly for uploads, with every graphics driver | custom image classes, premultiplied alpha, parts of a picture: `getRGB` as before | `ATW_FAST_TEXTURE_READ=0` |
 | `GroundHook`, regions | One draw for each of OptiFine's Render Regions and layer, see [below](#the-ground) | a shader pack, Render Regions off, a field or a place in the code it needs is missing | `-Datw.ground.regions=false` |
 | `GroundHook`, sides | Leaves out the sides of blocks that look away from the camera | the same, and water. Off on a Mac, where it was slower | `-Datw.ground.sides=false`, on a Mac `=true` |
+| `LoadHook` | All of the map appears after a change of world, and sooner, see [below](#how-the-ground-appears) | a field or a place in the code it needs is missing: that part only, and the log says how many were found | `-Datw.ground.load=` with the parts that stay on: `place,again,search,air,pace` |
 | `StillHook`, wood | The wood of item frames is kept on the graphics card, one mesh for each model (`FrameWood`). Minecraft sends each of its sides as a draw of its own | a shader pack, a wood whose picture moves, a texture for each sprite (antialiasing, anisotropic filter) | `-Datw.ground.frames=false` |
 | `StillHook`, maps | The maps in item frames in one draw, from one texture for up to 64 of them (`FrameMaps`), and no throwaway entity for each. Behind the see-through part of a map the neighbor's wood now always shows; before, it depended on which frame came first | a shader pack, a map with marks on it, more maps in view than places | `-Datw.ground.maps=false` |
 | `StillHook`, shadows | The round shadows below entities in one draw after the last entity (`Shadows`). The lowest 1/64 block of a foot in somebody else's shadow is now always dark; that too depended on the order | a shader pack; entities in menus | `-Datw.ground.shadows=false` |
@@ -68,6 +69,28 @@ in one of the six directions is always drawn, and sides of one direction keep th
 - Where the picture is taken from comes from `ActiveRenderInfo`, not from the player: third person and view bobbing move it.
 - Both switches are static fields, so [the lobby](../../docs/LOBBY.md) can compare them within one start.
 
+## How the ground appears
+
+After a change of world the server sends the chunks and says where the player is, in any order. Minecraft and OptiFine lose ground in some of these orders, and it stays lost until the player
+moves far enough or presses F3 + A. `Loading` holds the parts, `LoadHook` the places in the code:
+
+| Part | What goes wrong without it |
+| --- | --- |
+| `place` | The renderer's grid moves along with the player. A place in it that now stands for other ground is not marked to be built. Looked at too early, it stays empty and hides what lies behind |
+| `again` | OptiFine remembers the chunk of a piece as long as that says it is loaded. A chunk that comes a second time, first empty and then with the map, leaves the old one "loaded", and the piece is built from the empty one. The old chunk is now told, and who stood in it moves over |
+| `search` | The search for ground in view runs only when the player moves or a piece was built. When blocks come to a piece that was empty, or the camera still glides to the new place, nobody searches again |
+| `air` | Only the ways through built pieces are known, so the search gets one piece further each time a builder is done. A piece without blocks needs no builder: it is what the builder would make of it at once |
+| `pace` | OptiFine gives the builders one or two pieces a frame, so a map takes as long as the frames do. Until the first view is whole, 20 s at most, they now get what they can work off, and finished pieces go to the graphics card for up to 10 ms a frame. Afterwards as many a second as at 250 FPS, and OptiFine sends them as ever: a limit there would make a block that changes near the player wait behind them |
+
+Nothing of this sends or holds back a packet. A shader pack changes nothing about it.
+
+**The line in the log.** Once the ground is there, or after 60 s, `Arrival` writes `Ground after a change of world: ...`: how many chunks came in what time, the longest gap, when the first and all
+of it was on the screen, and how often `place` (looked at too early) and `again` (empty at first) stepped in. A long time for the chunks is the line or the server; a long time after them is
+us. It names no server, player or place.
+
+`go`, `many`, `price` and `air` of the test driver of [`atw-feel`](../atw-feel/README.md) measure this: one change of world, how many of N stay incomplete, what playing costs with and without it, and
+whether `air` leaves out anything in view.
+
 ## The name parse cache
 
 Lunar turns each player's hover text into Minecraft's data format and parses it back, for every name in every frame. The cache keeps the strings of a parse that worked and builds fresh objects from
@@ -82,6 +105,13 @@ them. Nothing that can change is shared: every getter, event, warning and the fi
 tenth of the frames. On the Mac this was never checked. To find out what changed, start once with `-Datwboost.nameParseEvidenceOutput=<folder>`. It has to be this checkout's existing, empty
 `upgrade-work/environment-20261005/name-parse-cache/hookstage`, as a full path. One report per class lists what differs; it holds no code. Compare the new code by hand before you write new
 fingerprints, and never loosen the comparison: Weave renames conflicting methods while hooks run, which `NameParseHookStage` already undoes for the comparison only.
+
+## New, off until measured
+
+| Hook | What it does | Steps aside when | Switch it on |
+| --- | --- | --- | --- |
+| `TextColorHook` | Lunar asks OpenGL for the color before each line of text it has kept: every name, score and chat line, and once more for its shadow. The font has just set that color, so it is taken from there | the font has other fields, or the question is missing or there twice | `-Datw.renderboost.textColor=true` |
+| `AnimationHook` | Water, fire and other moving block pictures of a tick go to the graphics card over the frames of the next 25 ms, in the same order, in place of all in one frame | red-and-blue 3D, pictures for shaders, another OptiFine: as before | `-Datw.renderboost.spreadAnimations=true` |
 
 ## Off, and why they are still here
 

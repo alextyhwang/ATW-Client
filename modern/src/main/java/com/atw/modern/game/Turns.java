@@ -65,7 +65,9 @@ public final class Turns {
 
     /** own is the player's limit. */
     public static int frames(int limit, int own) {
-        if (Mc.mc().level != null || !Wheel.lively()) return limit;
+        if (Mc.mc().level != null) return limit;
+        if (com.atw.rebrand.skin.Show.frames(limit) < limit) return com.atw.rebrand.skin.Show.frames(limit);
+        if (!Wheel.lively()) return limit;
         return Math.max(limit, Math.min(own, Wheel.frames(limit, screen())));
     }
 }

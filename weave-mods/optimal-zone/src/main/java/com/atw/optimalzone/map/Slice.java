@@ -29,9 +29,12 @@ final class Slice {
     private final short[] floors = new short[SIZE * SIZE], roofs = new short[SIZE * SIZE];
     /** Steps since the sky, zero in the player's own room, or SKY. */
     private final byte[] steps = new byte[SIZE * SIZE];
-    /** A column comes twice at most: from outside, and then from the player's own room. */
+    /**
+     * A column comes twice at most: from outside, and then from the player's own room. That room is at the front and goes first. What was found under the sky and beyond it
+     * waits at the back, from the end downwards, or a landscape in front of a door would keep the next room waiting.
+     */
     private final int[] queue = new int[2 * SIZE * SIZE];
-    private int head, tail, pass, centerX, centerZ, level, cut, lowest, runFloor, runRoof;
+    private int head, tail, laterHead, laterTail, pass, before, centerX, centerZ, level, cut, lowest, runFloor, runRoof;
     private boolean running, swimming;
 
     Slice(Changes changes) {
@@ -41,7 +44,7 @@ final class Slice {
     void clear() {
         Arrays.fill(found, 0);
         running = false;
-        head = tail = pass = 0;
+        head = tail = laterHead = laterTail = pass = before = 0;
         cut = Ground.NONE;
     }
 
@@ -54,9 +57,28 @@ final class Slice {
         return pass > 1 || pass == 1 && !running;
     }
 
+    /** The player comes from elsewhere: what the passes until now found stays, but says nothing about the room they are in now. */
+    void renew() {
+        before = pass;
+    }
+
+    /** Whether a pass has begun since then. */
+    boolean begun() {
+        return pass > before;
+    }
+
+    /** Whether it knows the player's own room up to so many blocks away. It looks from the player outwards. */
+    boolean knows(int blocks) {
+        if (!begun()) return false;
+        if (pass > before + 1 || !running) return true;
+        if (head == tail) return true;
+        int dx = x(queue[head]) - centerX, dz = z(queue[head]) - centerZ;
+        return dx * dx + dz * dz > blocks * blocks;
+    }
+
     /** Columns looked at in this pass, or the last. */
     int size() {
-        return tail;
+        return tail + laterTail;
     }
 
     int centerX() {
@@ -106,7 +128,7 @@ final class Slice {
         centerX = x;
         centerZ = z;
         pass++;
-        head = tail = 0;
+        head = tail = laterHead = laterTail = 0;
         running = true;
         run(ground, x, y, z);
         add(x, z, (byte) (ground.top(x, z) <= runRoof ? SKY : 0));
@@ -121,7 +143,8 @@ final class Slice {
     void step(Ground ground, long deadline) {
         while (running && System.nanoTime() < deadline) {
             for (int i = 0; i < BATCH && head < tail; i++) spread(ground, queue[head++]);
-            if (head == tail) end();
+            for (int i = 0; i < BATCH && head == tail && laterHead < laterTail; i++) spread(ground, queue[queue.length - ++laterHead]);
+            if (head == tail && laterHead == laterTail) end();
         }
         ground.release();
     }
@@ -185,7 +208,8 @@ final class Slice {
         floors[slot] = (short) runFloor;
         roofs[slot] = (short) runRoof;
         steps[slot] = count;
-        queue[tail++] = slot;
+        if (count == 0) queue[tail++] = slot;
+        else queue[queue.length - ++laterTail] = slot;
         if (!same) changes.at(x, z);
     }
 

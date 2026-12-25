@@ -88,8 +88,9 @@ public class AboveHeadRenderer {
         if (!Together.ASKED) return false;
         try {
             boolean nicked = tag.isNicked();
-            return (boolean) Together.DRAW.invokeExact((Entity) player, x, y, z, nicked ? tag.getText() : tag.getHeader(), nicked ? NICKED_COLOR : HEADER_COLOR, nicked ? "" : tag.getFooter(), FOOTER_COLOR,
-                    mod.getConfig().isBackgroundEnabled());
+            // An exact call takes the types as they stand here: a choice written inside it would count as an Object.
+            String first = nicked ? tag.getText() : tag.getHeader(), second = nicked ? "" : tag.getFooter();
+            return (boolean) Together.DRAW.invokeExact((Entity) player, x, y, z, first, nicked ? NICKED_COLOR : HEADER_COLOR, second, FOOTER_COLOR, mod.getConfig().isBackgroundEnabled());
         } catch (Throwable other) { return false; }
     }
 
