@@ -262,7 +262,7 @@ class Run:
                     continue
                 (packs / (file + ".txt")).write_text(profile(packs / file, level))
                 self.say(name)
-seconds = self.about.get("seconds", SPIN)
+                seconds = self.about.get("seconds", SPIN)
                 self.do(f"shader {file}; wait {self.about.get('warm', 60)}; pack", 60)
                 for way in self.about.get("ways", [""]):
                     self.do((f"keepshadow {way}; wait 10; " if way else "") + f"bench {name}{'-' + way if way else ''} {seconds} {self.about.get('motion', 'spin')} gpu; wait {seconds * 20 + 4}; look {LAND[1]}" + ("; keepshadow" if way else ""), 60)
