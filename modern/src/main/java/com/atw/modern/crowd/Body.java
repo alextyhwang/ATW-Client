@@ -70,17 +70,20 @@ final class Body {
 
     /** Null for a model that somebody built in another way than the game. */
     static Body of(ModelPart root) {
-        if (STRANGE) return null;
-        ArrayList<ModelPart> all = new ArrayList<>(List.of(root));
-        ArrayList<Integer> hangs = new ArrayList<>(List.of(-1));
-        for (int i = 0; i < all.size(); i++) {
-            ModelPart part = all.get(i);
-            if (part.getClass() != ModelPart.class) return null;
-            for (ModelPart.Cube cube : access(part).atw$cubes()) if (cube.getClass() != ModelPart.Cube.class) return null;
-            for (ModelPart child : access(part).atw$children().values()) { all.add(child); hangs.add(i); }
-            if (all.size() > MOST) return null;
-        }
-        return new Body(all, hangs);
+        ArrayList<ModelPart> all = new ArrayList<>();
+        ArrayList<Integer> hangs = new ArrayList<>();
+        return !STRANGE && add(root, -1, all, hangs) ? new Body(all, hangs) : null;
+    }
+
+    /** In the order the game draws them: it shows where somebody is half see-through. */
+    private static boolean add(ModelPart part, int on, ArrayList<ModelPart> all, ArrayList<Integer> hangs) {
+        if (part.getClass() != ModelPart.class || all.size() == MOST) return false;
+        for (ModelPart.Cube cube : access(part).atw$cubes()) if (cube.getClass() != ModelPart.Cube.class) return false;
+        int me = all.size();
+        all.add(part);
+        hangs.add(on);
+        for (ModelPart child : access(part).atw$children().values()) if (!add(child, me, all, hangs)) return false;
+        return true;
     }
 
     int parts() { return parts.length; }
