@@ -106,6 +106,7 @@ public final class Turns {
     public static int frames(int limit) {
         net.minecraft.client.Minecraft game = net.minecraft.client.Minecraft.getMinecraft();
         if (game.theWorld != null) return limit;
+        if (Show.frames(limit) < limit) return Show.frames(limit);
         if (Living.moving()) limit = Math.max(limit, Math.min(60, game.gameSettings.limitFramerate));
         if (!Wheel.lively()) return limit;
         return Math.max(limit, Math.min(game.gameSettings.limitFramerate, Wheel.frames(limit, Display.getDisplayMode().getFrequency())));
