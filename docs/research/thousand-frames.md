@@ -5,30 +5,35 @@ Code was read in parts, so read a file whole before taking it.
 
 **In short**
 
-- **1,000 on average in a full lobby is just possible on the fast PC, and nobody has shown it.** Closest: [cesium](https://github.com/BrandonHowe/cesium) at 267 FPS in its copy of a hub with 150 players and 200 lines of text (RTX 2060); its 620 is a scene with 72 players. [Stein](https://github.com/stein-project/bridge) has 984 with 400 armored players standing still, without a server's load. [others]
-- **The 1 % low is another job.** At 1,000 FPS, 20 frames a second hold a game tick. That is 2 %, so the slowest 1 % are always ticks. In our lobby a frame with a tick takes 4.4 ms more than one without [us]. With 0.85 ms of drawing that would be about 190; 1 ms more gives about 540 [est]. Stein's fight: 946 to 1,018 on average, 250 to 262 at 1 % [others].
+- **1,000 on average in a full lobby is just possible on the fast PC by adding up estimates, and nobody has shown it. Today it is 183 [us].** Closest: [cesium](https://github.com/BrandonHowe/cesium) at 267 FPS in its copy of a hub with 150 players and 200 lines of text (RTX 2060); its 620 is a scene with 72 players. [Stein](https://github.com/stein-project/bridge) has 984 with 400 armored players standing still, without a server's load. [others]
+- **The 1 % low is another job.** At 1,000 FPS, 20 frames a second hold a game tick. That is 2 %, so the slowest 1 % are always ticks. In our lobby a frame with a tick takes 3.6 ms more than one without [us]. With 0.85 ms of drawing that would be about 225; 1 ms more gives about 540 [est]. Stein's fight: 946 to 1,018 on average, 250 to 262 at 1 % [others].
 - **144 as a 1 % low**: likely on the RTX 4070 at 1440p up to Medium. On the M3 Pro in all its pixels only Mellow; the heavier looks need half the resolution and shadows that are kept.
 
 ## 1. The millisecond
 
-1.8.9 on a 7800X3D and RTX 4070, 1440p, 80 players in front, 2,000 particles: 3.44 ms, 291 FPS [us, [stages](../archive/research/PLAYER_RENDERING_360.md)]. The last column is for 100 players and 150 stands [est].
+The lobby on a 7800X3D and RTX 4070 takes **5.46 ms** of the game's thread, 183 and 162 FPS in two starts, 1 % low 66 and 60 [us]. What of each part is needed every frame, once a tick or never stands in its guide, `docs/LOBBY.md` (branch
+`lobby-scene-benchmark`, 8cf37129). Here is what each idea can bring:
 
-| Part | Now, ms | Every frame | Only on a change or a tick | Never | At best |
-| --- | --- | --- | --- | --- | --- |
-| Outlines and stencil | 0.71 | place | color of the team | clearing and resolving per player | 0.05 |
-| Names | 0.66 | place, facing the camera | text, width, light | hover text, parsing it back | 0.05 |
-| Dispatch, events, setup of players | 0.48 | mixing two ticks' angles | which layers there are | empty layers, lists of listeners | 0.12 |
-| Models and layers | 0.43 | | armor, skin, light | a draw for each part | 0.08 |
-| Sky, ground, camera | 0.52 | camera | what is in view: when camera or chunks change | garbage of the search | 0.15 |
-| Particles | 0.30 | | place, light | four corners from the processor | 0.05 |
-| Showing the frame | 0.18 | yes | | | 0.10 |
-| Tick, HUD, input | 0.16 | input | scoreboard, list, chat, map | asking OpenGL for its state | 0.20 |
+| Part | Now, ms [us] | At best [est] | By |
+| --- | --- | --- | --- |
+| Names above 250 heads | 1.40 | 0.08 | finished text kept, one record each, one draw |
+| Armor, items in hands | 1.14 | 0.12 | one draw a picture over all wearers, matrices from the chip |
+| Outlines | 0.41 | 0.05 | in the same draw as the bodies |
+| Bodies of players and stands | 0.47 | 0.09 | as armor; stands that stand still in one buffer |
+| Item frames | 0.30 | 0.02 | one kept mesh |
+| Other entities, shadows | 0.24 | 0.05 | one draw for all round shadows |
+| Ground: drawing, search | 0.52 | 0.10 | one indirect draw a layer; search only on a change |
+| Ticks | 0.28 | 0.06 | the same work over more frames |
+| Map | 0.14 | 0.03 | one draw |
+| The rest | 0.56 | 0.20 | HUD and signs kept |
+| Together | 5.46 | 0.80 | |
 
-**In the full lobby** (`5b04e84e`, the same PC) frames without a tick take 6.5 ms, with one 10.9 [us, one round of 18.8 s]. So the whole way is from 6.5 to below 0.9, and the shares above come from a lighter scene. Of the 4.4 ms more, `runTick` is 2.28:
-moving block pictures 0.73, our Overlay 0.49 (the map's look at the ground about 0.4), entities 0.31, Lunar's listeners 0.28, particles 0.08. Packets are 0.13. About 2 ms are not explained. First suspect: Overlay keeps four things per player for one tick (the reference
-draw of the mask, the team's color, the label's width and its first conversion), so all of them are made anew in the same frame. Ticks also cost the average: 20 times 4.4 ms are 9 % of each second.
-
-The table's last column is together about 0.8 ms, plus what is unforeseen. The same place without players and particles takes 0.84 ms today, so the empty world has to become cheaper too.
+- **No part alone gets there.** All six rows of entities and names at their best: 1.9 ms, about 520 FPS. The ground too: 1.5 ms, 670. Only with map, ticks and the rest it is 0.8.
+- **Ideas for terrain pay least.** Mesh shaders, hiding by depth and visibility buffers touch 0.30 ms: drawing the ground for nothing would give about 194 instead of 183 FPS. Text and small models are half of the frame.
+- **Three fifths of the time is inside OpenGL calls** [us]. Fewer calls first, a second thread for what is left. Mesa's own second thread brought nothing [us].
+- **Frames with a tick take 8.7 ms, others 5.1** [us]. An earlier profile found the difference half in the tick (block pictures, our map's look at the ground) and half in drawing, above all names: Overlay's caches for them all end with the same tick. Give
+  each player their own moment, or let entries end when their content changes.
+- **The longest frames are something else:** single ones of 78 and 322 ms, in rounds where the collector took 12 to 13 ms in all [us]. Their cause is open. Garbage is 1.2 MB a frame, so 1.2 GB a second at 1,000 FPS if it stays.
 
 **On the Mac calls decide.** One frame with 40 players makes 19,602: players 11,868, ground 5,203, map 1,434, HUD 335 [us]. At 210 FPS that is at most 0.24 µs a call with all other work counted in. If calls may take 0.4 ms, about 1,600 are allowed. So no driver alone gets there, however good.
 
@@ -40,7 +45,7 @@ The table's last column is together about 0.8 ms, plus what is unforeseen. The s
 **Fastest known:** copy a few numbers per player, let a compute shader make all matrices, draw each part once for all players, skins in one texture array. Stein does it with the game's own sine table: 99.5 % of the matrices equal to the last bit. At most 2.5 µs a player, the whole frame counted in (Ryzen 8600G, RX 7600, 1080p) [others]; ours take about 29 [us].
 cesium keeps meshes but poses each player in the game's code: that is the gap between 267 and 984.
 
-- **Cost** [est]: about 1,600 corners a player with armor, glint and outline, so 160,000 for 100. Chip: 0.1 to 0.2 ms on an M3 Pro, below 0.1 on an RTX 4070. Game's thread: about 0.3 ms with 150 stands. In 2007 a GeForce 8800 drew 9,547 walking figures at 34 FPS [others, [GPU Gems 3](https://developer.nvidia.com/gpugems/gpugems3/part-i-geometry/chapter-2-animated-crowd-rendering)]. The chip was never the problem.
+- **Cost** [est]: about 1,600 corners a player with armor, glint and outline, so 160,000 for 100. Chip: 0.1 to 0.2 ms on an M3 Pro, below 0.1 on an RTX 4070. Game's thread: about 0.3 ms with 150 stands. The chip was never the problem.
 - **Names:** one record each over letters that stay on the chip, both passes from the same record.
 - **Outlines:** nobody has ours. Idea: a player's number in the stencil in the same draw, then one pass over the screen for all colors. Overlapping players are the hard case.
 - Only opaque parts may be regrouped. Glint and labels keep their order.
@@ -57,7 +62,6 @@ cesium keeps meshes but poses each player in the game's code: that is the gap be
 - **12 to 16 chunks:** one indirect draw a layer, whole face groups turned away left out, the search without garbage and only when something changed. No hiding by depth: it costs 0.09 ms and pays only above about 0.65 ms of ground on the chip [others, Meshelium].
 - **24 to 32:** add [two-phase hiding](https://advances.realtimerendering.com/s2015/aaltonenhaar_siggraph2015_combined_final_footer_220dpi.pdf): draw what was visible, test the rest against that depth. On an Xbox One 250,000 objects took 2.3 ms of the chip and 0.2 of the processor [others].
 - **Changing chunks** make the longest frames: 19 uploads at once took Stein 10.4 ms [others]. Limit uploads by time, about 0.3 ms a frame; a block the player changed goes first, always at once.
-- Visibility buffers pay for tiny triangles and costly materials. 1.8.9 has neither [est].
 
 ## 4. 144 with any shader
 
@@ -96,22 +100,22 @@ It rests beside OptiFine, so it cannot be our client. Its list executor, ground 
 
 ## 6. Order of building
 
-For 1.8.9 on the Mac. Gains are [est], for the frame with 40 players at 4.76 ms, and do not add up. Prove each in the [lobby](../PERFORMANCE.md#measure), A B B A, frames with and without a tick apart, pictures compared.
+For 1.8.9 on the Mac. Its lobby is not measured yet, so gains are [est] for the 5.46 ms of the PC. Steps 1 to 7 leave about 1.2 ms, 830 FPS; the last part has to come from the second thread and from "the rest". On the Mac the ground weighs more: 27 % of the calls. Prove each in the [lobby](../PERFORMANCE.md#measure), A B B A, frames with and without a tick apart, pictures compared.
 
 | | Step | Take from | Gain, ms | Effort | Risk | Also proven by |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | State and matrices answered from memory | cesium | 0.3 | days | a mod that changes state behind our back | 1,647 questions become 0 |
-| 2 | Names, signs and heads as kept meshes | cesium | 0.5 | 1 week | old text | calls for names: 2,200 to under 10 |
-| 3 | Players, armor, items in one buffer | Stein, cesium | 1.2 | 2 to 3 weeks | cosmetics, capes, other models: keep the old way | calls per player: 297 to under 5 |
-| 4 | Outlines in the same draw | ours | 0.4 | 1 week | overlapping players | masks equal |
-| 5 | Ground: one indirect draw a layer | metal189 | 0.6 | 2 weeks | OptiFine's own textures | calls: 5,203 to 4 |
-| 6 | Search without garbage, only on a change | metal189, cesium | 0.2 | 1 week | holes in the ground | same list as the game's |
-| 7 | Map and HUD as kept pictures | ours | 0.2 | 1 week | late numbers | picture right after each change |
-| 8 | Commands made on a second thread | cesium's recorder | 0.3 | 2 weeks | order, later input | click to picture no later |
+| 1 | Names, item frames, signs, heads as kept meshes | cesium | 1.6 | 1 to 2 weeks | old text | calls for names on the Mac: 2,200 to under 10 |
+| 2 | Armor and items, then bodies, stands, shadows in one buffer | Stein, cesium | 1.6 | 2 to 3 weeks | cosmetics, capes, other models: keep the old way | calls per player: 297 to under 5 |
+| 3 | Outlines in the same draw | ours | 0.35 | 1 week | overlapping players | masks equal |
+| 4 | Ground: one indirect draw a layer | metal189 | 0.25 | 2 weeks | OptiFine's own textures | calls: 5,203 to 4 |
+| 5 | Map and HUD as kept pictures | ours | 0.2 | 1 week | late numbers | picture right after each change |
+| 6 | Search without garbage, only on a change | metal189, cesium | 0.15 | 1 week | holes in the ground | same list as the game's |
+| 7 | State and matrices answered from memory | cesium | 0.1, more on the Mac | days | a mod that changes state behind our back | 1,647 questions become 0 |
+| 8 | Commands made on a second thread | cesium's recorder | part of what is left in calls | 2 weeks | order, later input | click to picture no later |
 | 9 | The tick: caches that do not all end at once, moving pictures and the map's ground spread out; then entities, particles, active chunks | ours; then cesium's `TickOpt` | 1 % low | 2 weeks | game rules: nothing a server sees | longest frame with a tick |
 | 10 | Packs: shadows of the ground kept, then scaling | Vitrail's idea | shaders only | 3 weeks | wrong shadows while walking | walking films, 1 % low |
 
-Steps 3, 5 and 8 need the Metal way out: Apple's OpenGL 2.1 has no compute shader and no indirect draws. 1, 2, 6, 7 and 9 help with it as well and can ship first.
+Steps 2, 4 and 8 need the Metal way out: Apple's OpenGL 2.1 has no compute shader and no indirect draws. 1, 5, 6, 7 and 9 help with it as well and can ship first.
 
 **What carries over**
 
@@ -127,4 +131,4 @@ Steps 3, 5 and 8 need the Metal way out: Apple's OpenGL 2.1 has no compute shade
 
 **Not reachable as asked:** a 1 % low of 1,000 in a lobby, because the tick alone would have to fit beside the drawing in one millisecond; and Complementary, BSL or MakeUp with 144 in all pixels of the MacBook.
 
-**Not known:** about 2 ms of the frames with a tick, OptiFine's shadow culling, the exact shares of each pack on the M3 Pro, the lobby on the Mac.
+**Not known:** where the longest frames come from, OptiFine's shadow culling, the exact shares of each pack on the M3 Pro, the lobby on the Mac.

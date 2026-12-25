@@ -36,6 +36,8 @@ public final class Driver implements Runnable {
     private final java.util.Set<String> failing = new java.util.HashSet<>();
     /** Ticks left to wait for the chunks, and how long all of them have been built. */
     private int settling, settled;
+    private long settleStart;
+    private int traffic, effects, sequence;
     private int wait, fpsLeft, fpsSum, fpsCount;
 
     public Driver() {
@@ -50,10 +52,15 @@ public final class Driver implements Runnable {
 
     @Override
     public void run() {
+        com.atw.measure.TickFrames.tick();
+        if (traffic != 0 || effects != 0) activity();
         //#if MC >= 12000
         Watch.tick();
         //#endif
         if (Bench.running()) return;
+        //#if MC >= 260400
+        if (Film.running()) return;
+        //#endif
         if (wait > 0) {
             wait--;
             return;
@@ -62,7 +69,7 @@ public final class Driver implements Runnable {
             settling--;
             settled = built() ? settled + 1 : 0;
             if (settled < 40 && settling > 0) return;
-            say(settled < 40 ? "NOT SETTLED: chunks are still being built" : "settled");
+            say(settled < 40 ? "NOT SETTLED: chunks are still being built" : "settled ms=" + (System.nanoTime() - settleStart) / 1_000_000L);
             settling = 0;
         }
         //#if MC >= 12000
@@ -117,11 +124,26 @@ public final class Driver implements Runnable {
             case "settle":
                 // settle SECONDS: goes on once every chunk in view has been built for two seconds.
                 settling = 20 * Integer.parseInt(with);
+                settleStart = System.nanoTime();
                 settled = 0;
                 wait = 1;
                 break;
             case "bench": Bench.begin(with); wait = 1; break;
             case "crowd": crowd(Integer.parseInt(with)); break;
+            case "fighters":
+                c.chams = c.minimap = true;
+                if (Mc.hudHidden()) throw new IllegalStateException("HUD hidden");
+                fighters(Integer.parseInt(with));
+                break;
+            case "traffic": {
+                String[] args = with.split(" ");
+                int moves = Integer.parseInt(args[0]), particles = Integer.parseInt(args[1]);
+                if (moves < 0 || moves > fakes.size() || particles < 0) throw new IllegalArgumentException(with);
+                traffic = moves;
+                effects = particles;
+                sequence = 0;
+                break;
+            }
             case "marked": marked(Integer.parseInt(with)); break;
             case "onlunar": onLunar(with.split(" ")); break;
             case "playerlist": listing = with.equals("on"); break;
@@ -318,19 +340,24 @@ public final class Driver implements Runnable {
             //#endif
             case "advancements": Mc.open(new net.minecraft.client.gui.screens.advancements.AdvancementsScreen(me.connection.getAdvancements())); break;
             case "ride": me.sendOpenInventory(); break;
-            //#if MC >= 12111
             case "snap":
                 // snap [NAME]: the game's own picture. Programs outside often see a Vulkan window black, and no more of a window than the screen has room for.
+                if (!with.isEmpty() && !with.matches("[a-zA-Z0-9_.-]+")) throw new IllegalArgumentException(with);
                 if (!with.isEmpty()) new java.io.File(Mc.mc().gameDirectory, "screenshots/" + with + ".png").delete();
                 net.minecraft.client.Screenshot.grab(Mc.mc().gameDirectory, with.isEmpty() ? null : with + ".png",
-                        //#if MC >= 260300
+                        //#if MC < 11700
+                        Mc.mc().getWindow().getWidth(), Mc.mc().getWindow().getHeight(),
+                        //#endif
+                        //#if MC >= 260200
                         Mc.mc().gameRenderer.mainRenderTarget(),
                         //#else
                         Mc.mc().getMainRenderTarget(),
                         //#endif
-                        1, said -> say("snap " + said.getString()));
+                        //#if MC >= 12106
+                        1,
+                        //#endif
+                        said -> say("snap " + said.getString()));
                 break;
-            //#endif
             case "picture": {
                 // The first button without words, such as the recipe book's.
                 for (GuiEventListener child : Mc.screen().children()) if (child instanceof net.minecraft.client.gui.components.ImageButton) {
@@ -541,8 +568,10 @@ public final class Driver implements Runnable {
                 // lan PORT: this world for a second game on the same computer, without accounts.
                 var host = Mc.mc().getSingleplayerServer();
                 host.setUsesAuthentication(false);
-                //#if MC >= 260200
+                //#if MC >= 260300
                 say("lan " + host.publishServer(net.minecraft.server.MinecraftServer.MultiplayerScope.LAN, false, Integer.parseInt(with)));
+                //#elif MC >= 260200
+                say("lan " + host.publishServer(net.minecraft.server.MinecraftServer.MultiplayerScope.LAN, Integer.parseInt(with)));
                 //#else
                 say("lan " + host.publishServer(net.minecraft.world.level.GameType.CREATIVE, false, Integer.parseInt(with)));
                 //#endif
@@ -704,8 +733,9 @@ public final class Driver implements Runnable {
                 }
                 break;
             }
-            //#if MC >= 12000
             //#if MC == 260401
+            case "film": Film.begin(with); wait = 1; break;
+            case "fullwords": com.atw.modern.shaders.FullSize.wanted = with.equals("on"); break;
             case "keepshadow":
                 // keepshadow on|off, or nothing to ask.
                 if (!with.isEmpty()) com.atw.modern.shaders.KeptShadow.wanted = with.equals("on");
@@ -723,7 +753,12 @@ public final class Driver implements Runnable {
                 break;
             }
             //#endif
+            //#if MC >= 11900
             case "unlimit": Mc.mc().options.framerateLimit().set(260); Mc.mc().options.enableVsync().set(false); break;
+            //#else
+            case "unlimit": Mc.mc().options.framerateLimit = 260; Mc.mc().options.enableVsync = false; break;
+            //#endif
+            //#if MC >= 12000
             case "fps": {
                 // The mean of the game's own counter over the given seconds.
                 fpsLeft = Integer.parseInt(with);
@@ -820,6 +855,78 @@ public final class Driver implements Runnable {
 
     static boolean listing;
 
+    private void fighters(int many) throws Exception {
+        var link = Mc.mc().getConnection();
+        for (int i = fakes.size(); i < many; i++) {
+            String name = "Rival" + i;
+            GameProfile who = new GameProfile(rival(name), name);
+            //#if MC >= 11903
+            var info = new net.minecraft.client.multiplayer.PlayerInfo(who, false);
+            link.getListedOnlinePlayers().add(info);
+            //#elif MC >= 11900
+            var update = new net.minecraft.network.protocol.game.ClientboundPlayerInfoPacket.PlayerUpdate(who, 40, net.minecraft.world.level.GameType.SURVIVAL, null, null);
+            var info = new net.minecraft.client.multiplayer.PlayerInfo(update, null, false);
+            //#elif MC >= 11700
+            var info = new net.minecraft.client.multiplayer.PlayerInfo(new net.minecraft.network.protocol.game.ClientboundPlayerInfoPacket.PlayerUpdate(who, 40, net.minecraft.world.level.GameType.SURVIVAL, null));
+            //#else
+            var packet = new net.minecraft.network.protocol.game.ClientboundPlayerInfoPacket();
+            var info = new net.minecraft.client.multiplayer.PlayerInfo(packet.new PlayerUpdate(who, 40, net.minecraft.world.level.GameType.SURVIVAL, null));
+            //#endif
+            register(link, rival(name), info);
+            fake(new String[]{name, String.valueOf(i % 8 * 2 - 7), "0", String.valueOf(5 + i / 8 * 1.4)}, who);
+            RemotePlayer p = fakes.get(i);
+            //#if MC >= 11900
+            p.syncPacketPositionCodec(p.getX(), p.getY(), p.getZ());
+            //#else
+            p.setPacketCoordinates(p.getX(), p.getY(), p.getZ());
+            //#endif
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD));
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_HELMET));
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE));
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_LEGGINGS));
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_BOOTS));
+        }
+    }
+
+    private void activity() {
+        var me = Mc.mc().player;
+        if (me == null) {
+            traffic = effects = 0;
+            return;
+        }
+        int tick = sequence++;
+        for (int i = 0; i < traffic; i++) {
+            int id = (tick * traffic + i) % fakes.size();
+            var p = fakes.get(id);
+            me.connection.handleMoveEntity(new net.minecraft.network.protocol.game.ClientboundMoveEntityPacket.Rot(
+                    p.getId(), (byte) (128 + (tick + id) % 31 - 15), (byte) 0, true));
+            if (id % 5 == 1) p.hurtTime = 8;
+            if (id % 7 == 3) p.setShiftKeyDown(tick % 40 < 20);
+            //#if MC >= 260300
+            if ((tick + id) % 4 == 0) p.swing(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
+            //#else
+            if ((tick + id) % 4 == 0) p.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+            //#endif
+        }
+        for (int i = 0; i < effects; i++) {
+            int n = tick * effects + i;
+            Mc.mc().particleEngine.createParticle(net.minecraft.core.particles.ParticleTypes.CRIT,
+                    me.getX() + (n % 43 - 21) * .21, me.getY() + .4 + n * 17 % 41 * .065, me.getZ() + 5.5 + n * 31 % 97 * .09, 0, .12, 0);
+        }
+    }
+
+    private static void register(net.minecraft.client.multiplayer.ClientPacketListener link, UUID id, net.minecraft.client.multiplayer.PlayerInfo info) throws Exception {
+        for (Class<?> type = link.getClass(); type != Object.class; type = type.getSuperclass()) for (java.lang.reflect.Field field : type.getDeclaredFields()) if (field.getType() == java.util.Map.class && !java.lang.reflect.Modifier.isStatic(field.getModifiers())) {
+            field.setAccessible(true);
+            java.util.Map<Object, Object> map = (java.util.Map<Object, Object>) field.get(link);
+            if (map != null && !map.isEmpty() && map.values().iterator().next() instanceof net.minecraft.client.multiplayer.PlayerInfo) {
+                map.put(id, info);
+                return;
+            }
+        }
+        throw new IllegalStateException("missing player list");
+    }
+
     /** The players of the connect server's crowd (scripts/tests/connect/server.py), with ids as real accounts have them: all in the player list, 12 in front of us. */
     private void marked(int many) throws Exception {
         net.minecraft.client.multiplayer.ClientPacketListener link = Mc.mc().getConnection();
@@ -828,11 +935,7 @@ public final class Driver implements Runnable {
             //#if MC >= 11903
             net.minecraft.client.multiplayer.PlayerInfo info = new net.minecraft.client.multiplayer.PlayerInfo(who, false);
             link.getListedOnlinePlayers().add(info);
-            for (Class<?> type = link.getClass(); type != Object.class; type = type.getSuperclass()) for (java.lang.reflect.Field field : type.getDeclaredFields()) if (field.getType() == java.util.Map.class && !java.lang.reflect.Modifier.isStatic(field.getModifiers())) {
-                field.setAccessible(true);
-                java.util.Map<Object, Object> map = (java.util.Map<Object, Object>) field.get(link);
-                if (map != null && !map.isEmpty() && map.values().iterator().next() instanceof net.minecraft.client.multiplayer.PlayerInfo) map.put(rival("Rival" + i), info);
-            }
+            register(link, rival("Rival" + i), info);
             //#endif
             if (i < 12) fake(new String[] {"Rival" + i, String.valueOf((i % 6 - 2.5) * 2.2), "0", String.valueOf(5 + i / 6 * 3)}, who);
         }

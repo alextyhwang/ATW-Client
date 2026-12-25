@@ -20,13 +20,6 @@ using namespace AtwTheme;
 namespace {
 constexpr int kBarHeight = 28, kBarBelow = 12, kLogo = 72;
 
-void shadowed(QPainter& painter, const QPointF& at, const QString& words, const QColor& color) {
-    painter.setPen(QColor(0, 0, 0, 90));
-    painter.drawText(at + QPointF(0, 2), words);
-    painter.setPen(color);
-    painter.drawText(at, words);
-}
-
 void cells(QPainter& painter, const char* const* rows, int count, const QPointF& at, qreal cell, const QHash<char, QColor>& colors) {
     for (int y = 0; y < count; ++y)
         for (int x = 0; rows[y][x]; ++x)

@@ -73,7 +73,7 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 # skin/Version.java and modern/start/com/atw/start/Patch.java; test_version_package.py checks that all are the same.
 set(LCQT_VERSION 1.0.0)
 # Our own count of the builds that went out, never shown to players (docs/RELEASE.md). One more for every release.
-set(LCQT_VERSION_TAG v7)
+set(LCQT_VERSION_TAG v10)
 
 message(STATUS "ATW Client version: ${LCQT_VERSION} (${LCQT_VERSION_TAG})")
 
@@ -304,6 +304,8 @@ set(ATW_WIDGET_UI_SOURCES
         src/gui/widgets/versionpanel.h
         src/gui/widgets/pixelslider.cpp
         src/gui/widgets/pixelslider.h
+        src/gui/widgets/valuefield.cpp
+        src/gui/widgets/valuefield.h
         src/gui/widgets/widgetutils.cpp
         src/gui/widgets/widgetutils.h
         src/buildconfig.h

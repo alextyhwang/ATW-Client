@@ -97,7 +97,7 @@ public final class Pixels {
     }
 
     /** Sends one part of a picture as large as this one. Nothing else may be painted here then: the copy in memory is not kept. */
-    void part(int[] argb, int x, int y, int w, int h) {
+    public void part(int[] argb, int x, int y, int w, int h) {
         //#if MC >= 12105
         java.nio.ByteBuffer bytes = org.lwjgl.system.MemoryUtil.memAlloc(4 * w * h);
         try {

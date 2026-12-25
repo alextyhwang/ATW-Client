@@ -1,0 +1,312 @@
+package com.atw.optimalzone.crowd;
+
+import com.atw.fast.crowd.*;
+import com.atw.optimalzone.render.StencilSetup;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.OpenGlHelper;
+import net.minecraft.client.shader.Framebuffer;
+import org.lwjgl.BufferUtils;
+import org.lwjgl.opengl.*;
+
+import java.nio.ByteBuffer;
+import java.nio.FloatBuffer;
+
+/** Sends boxes to OpenGL and draws them, and keeps their textures in one large one. OpenGL 3.3, or 2.1 with the two extensions for instances (Apple). */
+final class GlBoxes {
+    private static final int DEPTH = GL14.GL_DEPTH_COMPONENT24;
+
+    private static final class Program {
+        final int id, round, fog, screen, flash, atlas, others, way;
+        Program(String vertex, String fragment) {
+            id = Game.program(vertex, fragment, BoxShader.ATTRIBUTES);
+            round = at("round"); fog = at("fog"); screen = at("screen"); flash = at("flash"); atlas = at("atlas"); others = at("others"); way = at("way");
+            GL20.glUseProgram(id);
+            GL20.glUniform1i(at("skins"), 0);
+            GL20.glUniform1i(at("lightmap"), 1);
+            GL20.glUniform1i(at("world"), 3);
+            GL20.glUseProgram(0);
+        }
+        private int at(String name) { return GL20.glGetUniformLocation(id, name); }
+    }
+
+    private static ContextCapabilities context;
+    private static boolean core, able;
+    private static Program body, outline, shine, flat;
+    private static int cube, stream, copier;
+    private static int world, worldWidth, worldHeight;
+    /** Whether the world's depth of this frame is there. */
+    private static boolean depth;
+    private static Atlas atlas;
+    private static int picture;
+    private static int crowded;
+    private static long generation;
+
+    private GlBoxes() {}
+
+    static boolean possible() {
+        depth = false;
+        ContextCapabilities now = GLContext.getCapabilities();
+        if (context != now) {
+            context = now;
+            core = now.OpenGL33;
+            able = core || now.OpenGL20 && now.GL_ARB_draw_instanced && now.GL_ARB_instanced_arrays;
+            body = outline = shine = flat = null;
+            cube = stream = copier = world = picture = 0;
+            atlas = null;
+        }
+        return (able || HandOver.asked()) && !Game.shaders() && GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM) == 0 && OpenGlHelper.isFramebufferEnabled();
+    }
+
+    // ---- Textures ----
+
+    /** True once after all places changed. Whoever holds places asks before and after getting one. */
+    static boolean crowded() { boolean was = crowded > 0; crowded = 0; return was; }
+
+    /** The place of a texture that is bound now, copied when it is new. Null when it cannot have one. */
+    static Atlas.Slot slot(int texture) {
+        if (atlas == null) atlas(2048);
+        Atlas.Slot slot = atlas.find(texture);
+        if (slot == null) {
+            int width = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH), height = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT);
+            if (texture == 0 || width < 1 || height < 1 || width > 1024 || height > 1024) return null;
+            slot = atlas.add(texture, width, height);
+            if (slot == null) {
+                // Full: everybody gets a new place, in a larger one while that is possible.
+                int size = Math.min(atlas.size * 2, Math.min(4096, GL11.glGetInteger(GL11.GL_MAX_TEXTURE_SIZE)));
+                if (size > atlas.size) atlas(size); else atlas.clear();
+                crowded++;
+                slot = atlas.add(texture, width, height);
+                if (slot == null) return null;
+            }
+        }
+        if (slot.stale) copy(slot);
+        return slot;
+    }
+
+    /** The game deletes a texture, and its number can come back for another one. */
+    static void gone(int texture) { if (atlas != null) atlas.forget(texture); }
+
+    private static void atlas(int size) {
+        if (picture != 0) GL11.glDeleteTextures(picture);
+        int before = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        picture = GL11.glGenTextures();
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, picture);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, 0);
+        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, size, size, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, before);
+        atlas = new Atlas(size);
+    }
+
+    /** From texture to texture on the graphics chip. */
+    private static void copy(Atlas.Slot slot) {
+        int before = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        if (copier == 0) copier = OpenGlHelper.glGenFramebuffers();
+        OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, copier);
+        try {
+            OpenGlHelper.glFramebufferTexture2D(OpenGlHelper.GL_FRAMEBUFFER, OpenGlHelper.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, slot.texture, 0);
+            if (OpenGlHelper.glCheckFramebufferStatus(OpenGlHelper.GL_FRAMEBUFFER) != OpenGlHelper.GL_FRAMEBUFFER_COMPLETE) throw new IllegalStateException("a skin cannot be copied");
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, picture);
+            GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, slot.x, slot.y, 0, 0, slot.width, slot.height);
+            slot.stale = false;
+            generation++;
+        } finally {
+            OpenGlHelper.glFramebufferTexture2D(OpenGlHelper.GL_FRAMEBUFFER, OpenGlHelper.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, 0, 0);
+            Minecraft.getMinecraft().getFramebuffer().bindFramebuffer(false);
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, before);
+        }
+    }
+
+    // ---- Drawing ----
+
+    /** False when neither the other way out nor this OpenGL can: nothing is drawn then. */
+    static boolean bodies() {
+        // Shining needs the very same depth, so it stays with whoever draws the bodies. Nobody else can yet.
+        if (Bodies.bodies.count() > 0 && Bodies.shines.count() == 0 && HandOver.boxes(Bodies.bodies, Crowds.BODIES_V1, picture, generation)) return true;
+        if (!able) return Bodies.bodies.count() == 0;
+        prepare();
+        if (Bodies.through) world();
+        if (Bodies.bodies.count() == 0) return true;
+        GlStateManager.enableDepth();
+        GlStateManager.depthMask(true);
+        GlStateManager.depthFunc(515);
+        GlStateManager.enableBlend();
+        GlStateManager.blendFunc(770, 771);
+        GlStateManager.disableCull();
+        int before = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, picture);
+        try {
+            use(body);
+            GL20.glUniform2f(body.atlas, atlas.size, atlas.size);
+            float[] f = Bodies.flash;
+            GL20.glUniform4f(body.flash, f[0], f[1], f[2], f[3]);
+            stream(Bodies.bodies, true);
+            if (Bodies.shines.count() > 0) shine();
+        } finally {
+            GL20.glUseProgram(0);
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, before);
+            GlStateManager.disableBlend();
+            GlStateManager.enableCull();
+        }
+        return true;
+    }
+
+    /** Two moving pictures, added to the armor. */
+    private static void shine() {
+        use(shine);
+        float[] f = Bodies.flash;
+        GL20.glUniform4f(shine.flash, f[0], f[1], f[2], f[3]);
+        Minecraft.getMinecraft().getTextureManager().bindTexture(Game.SHINE);
+        GlStateManager.depthFunc(514);
+        GlStateManager.depthMask(false);
+        GlStateManager.blendFunc(768, 1);
+        try {
+            for (int i = 0; i < 2; i++) {
+                double turn = Math.toRadians(30 - i * 60);
+                GL20.glUniform3f(shine.way, (float) Math.cos(turn), (float) Math.sin(turn), (0.001F + i * 0.003F) * 20);
+                stream(Bodies.shines, true);
+            }
+        } finally {
+            GlStateManager.depthFunc(515);
+            GlStateManager.depthMask(true);
+            GlStateManager.blendFunc(770, 771);
+        }
+    }
+
+    /** First the shapes at their size, then the larger ones where those did not go. Each pixel takes one color only. */
+    static void outlines() {
+        if (Bodies.walls == Bodies.FULL && HandOver.boxes(Bodies.fills, Crowds.FILLS_V1, 0, 0)) { HandOver.boxes(Bodies.edges, Crowds.EDGES_V1, 0, 0); return; }
+        if (!able) return;
+        prepare();
+        if (Bodies.through && !depth) world();
+        boolean once = StencilSetup.ready();
+        GlStateManager.enableDepth();
+        GlStateManager.depthMask(false);
+        GlStateManager.depthFunc(515);
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        GlStateManager.disableCull();
+        GlStateManager.disableAlpha();
+        if (once) {
+            GL11.glEnable(GL11.GL_STENCIL_TEST);
+            GL11.glStencilMask(0xFF);
+            GL11.glClearStencil(0);
+            GL11.glClear(GL11.GL_STENCIL_BUFFER_BIT);
+            GL11.glStencilFunc(GL11.GL_EQUAL, 0, 0xFF);
+            GL11.glStencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_INCR);
+        }
+        try {
+            Program shapes = Bodies.walls == Bodies.FULL ? outline : flat;
+            use(shapes);
+            // Behind the world; whole bodies behind walls also show behind others.
+            for (int go = 0; go < (shapes == flat ? 1 : 2); go++) {
+                GL20.glUniform1f(shapes.others, go);
+                GlStateManager.depthFunc(go == 0 ? 515 : 516);
+                stream(Bodies.fills, false);
+                stream(Bodies.edges, false);
+            }
+        } finally {
+            GL20.glUseProgram(0);
+            if (once) {
+                GL11.glStencilFunc(GL11.GL_ALWAYS, 0, 0xFF);
+                GL11.glStencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_KEEP);
+                GL11.glDisable(GL11.GL_STENCIL_TEST);
+            }
+            GlStateManager.depthFunc(515);
+            GlStateManager.enableAlpha();
+            GlStateManager.disableBlend();
+            GlStateManager.depthMask(true);
+            GlStateManager.enableCull();
+        }
+    }
+
+    private static void prepare() {
+        if (body != null) return;
+        body = new Program(BoxShader.VERTEX, BoxShader.FRAGMENT);
+        shine = new Program(BoxShader.SHINE_VERTEX, BoxShader.FRAGMENT);
+        outline = new Program(BoxShader.OUTLINE_VERTEX, BoxShader.OUTLINE_FRAGMENT);
+        flat = new Program(BoxShader.OUTLINE_VERTEX, BoxShader.FLAT_FRAGMENT);
+        FloatBuffer mesh = BufferUtils.createFloatBuffer(Shape.mesh().length);
+        mesh.put(Shape.mesh()).flip();
+        cube = GL15.glGenBuffers();
+        stream = GL15.glGenBuffers();
+        GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, cube);
+        GL15.glBufferData(GL15.GL_ARRAY_BUFFER, mesh, GL15.GL_STATIC_DRAW);
+        GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
+    }
+
+    private static void use(Program p) {
+        GL20.glUseProgram(p.id);
+        int mode = GL11.glIsEnabled(GL11.GL_FOG) ? GL11.glGetInteger(GL11.GL_FOG_MODE) : 0;
+        GL20.glUniform1i(p.fog, mode);
+        GL20.glUniform1f(p.round, mode != 0 && context.GL_NV_fog_distance && GL11.glGetInteger(34138) == 34139 ? 1 : 0);
+        GL20.glUniform2f(p.screen, Math.max(1, worldWidth), Math.max(1, worldHeight));
+    }
+
+    private static void stream(Boxes boxes, boolean textured) {
+        if (boxes.count() == 0) return;
+        try {
+            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, cube);
+            int[] sizes = {3, 4, 3, 2};
+            for (int i = 0, at = 0; i < 4; at += sizes[i++] * 4) { GL20.glEnableVertexAttribArray(i); GL20.glVertexAttribPointer(i, sizes[i], GL11.GL_FLOAT, false, Shape.CORNER, at); }
+            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, stream);
+            GL15.glBufferData(GL15.GL_ARRAY_BUFFER, boxes.bytes(), GL15.GL_STREAM_DRAW);
+            for (int i = 0; i < 3; i++) once(4 + i, 4, GL11.GL_FLOAT, false, i * 16);
+            if (textured) {
+                once(7, 4, GL11.GL_UNSIGNED_SHORT, false, 48);
+                once(8, 4, GL11.GL_UNSIGNED_BYTE, false, 56);
+                once(9, 2, GL11.GL_UNSIGNED_SHORT, false, 60);
+                once(12, 4, GL11.GL_UNSIGNED_BYTE, true, 72);
+            } else once(7, 3, GL11.GL_FLOAT, false, 48);
+            once(10, 4, GL11.GL_UNSIGNED_BYTE, true, 64);
+            once(11, 4, GL11.GL_UNSIGNED_BYTE, false, 68);
+            many(GL11.GL_QUADS, 0, Shape.CORNERS, boxes.count());
+        } finally {
+            for (int i = 0; i < BoxShader.ATTRIBUTES.length; i++) {
+                GL20.glDisableVertexAttribArray(i);
+                if (i >= BoxShader.STILL) step(i, 0);
+            }
+            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
+        }
+    }
+
+    private static void once(int index, int size, int type, boolean unit, int at) {
+        GL20.glEnableVertexAttribArray(index);
+        GL20.glVertexAttribPointer(index, size, type, unit, Boxes.STRIDE, at);
+        step(index, 1);
+    }
+
+    static boolean able() { return able; }
+
+    static void many(int mode, int first, int corners, int many) {
+        if (core) GL31.glDrawArraysInstanced(mode, first, corners, many);
+        else ARBDrawInstanced.glDrawArraysInstancedARB(mode, first, corners, many);
+    }
+
+    static void step(int index, int boxes) {
+        if (core) GL33.glVertexAttribDivisor(index, boxes);
+        else ARBInstancedArrays.glVertexAttribDivisorARB(index, boxes);
+    }
+
+    /** The world's depth as it is before the crowd: what lies in front of a body hides it. */
+    private static void world() {
+        depth = true;
+        Framebuffer from = Minecraft.getMinecraft().getFramebuffer();
+        int width = from.framebufferWidth, height = from.framebufferHeight;
+        GL13.glActiveTexture(GL13.GL_TEXTURE3);
+        try {
+            if (world == 0) world = GL11.glGenTextures();
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, world);
+            if (width != worldWidth || height != worldHeight) {
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE, GL11.GL_NONE);
+                GL11.glCopyTexImage2D(GL11.GL_TEXTURE_2D, 0, DEPTH, 0, 0, width, height, 0);
+                worldWidth = width;
+                worldHeight = height;
+            } else GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+        } finally { GL13.glActiveTexture(GL13.GL_TEXTURE0); }
+    }
+}

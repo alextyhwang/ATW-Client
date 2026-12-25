@@ -9,7 +9,9 @@ import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 /** The design's main menu, with the places and motion of the 1.8.9 client's. */
 public final class MainMenu extends AtwScreen {
     /** The three buttons, as wide as the name above them, and their distance. */
-    static final float WIDE = 380, LEFT = 720 - WIDE / 2, HIGH = 48, EDGE = 4, FIRST = 363, STEP = HIGH + EDGE + 8, NAME = 275;
+    static final float WIDE = 380, LEFT = 720 - WIDE / 2, HIGH = 48, EDGE = 4, FIRST = 359, STEP = HIGH + EDGE + 8,
+            /** Where the name above them ends. */
+            NAME = FIRST - 30;
 
 
     public MainMenu() { super("ATW Client", null); }
@@ -44,7 +46,7 @@ public final class MainMenu extends AtwScreen {
             Loading.missed();
             Reveal.tick();
             if (Reveal.running()) Backdrop.arriving(Loading.done + (1 - Loading.done) * Math.min(1, Reveal.time() / 250));
-            else Backdrop.home();
+            else Living.draw(Backdrop::home);
             Page.begin(this);
             float moved = Reveal.moved();
             if (Reveal.running()) {

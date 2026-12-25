@@ -212,7 +212,7 @@ public final class ModsWindow {
             Object content = content();
             if (own >= 0) return false;
             if (Lunar.is(content, MODS_PAGE)) return AtwModPage.shown() && AtwModPage.typing();
-            if (Lunar.is(content, MOD_PAGE)) return Lunar.<Boolean>call(content, "isEditing") || OptionsPage.typing();
+            if (Lunar.is(content, MOD_PAGE)) return Lunar.<Boolean>call(content, "isEditing");
             return settings() && SettingsPage.typing();
         } catch (RuntimeException | LinkageError error) {
             ATWRebrand.log("Nobody knows whether something is typed: " + error);
@@ -225,7 +225,7 @@ public final class ModsWindow {
         Object inner = Lunar.get(shown, GAME_SCREEN);
         if (Lunar.is(inner, WRAPPED_MENU)) inner = Lunar.get(inner, WRAPPED_SCREEN);
         if (window == null || inner != Lunar.get(window, WINDOW_PARENT)) return false;
-        if (own < 0 && AtwModPage.stop() || TextBox.escape()) return true;
+        if (own < 0 && AtwModPage.stop() || NumberBox.cancel() || TextBox.escape()) return true;
         if (own == SHADERS && ShadersPage.back() || settings() && SettingsPage.back()) return true;
         if (own < 0 && tab() == SETTINGS && !settings()) showSettings();
         // From the page of a mod to the list, as its arrow does.
@@ -320,6 +320,7 @@ public final class ModsWindow {
 
     private static void turn(int amount) {
         guarded(() -> {
+            NumberBox.finish();
             if (tab() == PACKS) PacksPage.wheel(amount);
             else if (tab() == SHADERS) ShadersPage.wheel(amount);
             else if (tab() == SKIN) LookPage.wheel(amount);
@@ -332,7 +333,15 @@ public final class ModsWindow {
     }
 
     /** Typing would otherwise reach the page hidden behind Profiles or one of our own mods. key is Lunar's name for it. */
-    public static boolean ignoresKeys(Object key) { return (!drawn() || guarded(() -> closing(key)) || own == PACKS ? guarded(PacksPage::typed) || true : own == SHADERS ? guarded(() -> ShadersPage.key(org.lwjgl.input.Keyboard.getEventKey())) || true : own == SKIN ? guarded(() -> LookPage.key(org.lwjgl.input.Keyboard.getEventKey())) || true : own >= 0 || guarded(settings() ? SettingsPage::typed : AtwModPage::typed) || guarded(ModsWindow::lunarKey)); }
+    public static boolean ignoresKeys(Object key) { return drawn() && guarded(ModsWindow::number) || (!drawn() || guarded(() -> closing(key)) || own == PACKS ? guarded(PacksPage::typed) || true : own == SHADERS ? guarded(() -> ShadersPage.key(org.lwjgl.input.Keyboard.getEventKey())) || true : own == SKIN ? guarded(() -> LookPage.key(org.lwjgl.input.Keyboard.getEventKey())) || true : own >= 0 || guarded(settings() ? SettingsPage::typed : AtwModPage::typed) || guarded(ModsWindow::lunarKey)); }
+
+    /** A number that is typed gets every key, also the menu's own. */
+    private static boolean number() {
+        if (!NumberBox.open()) return false;
+        int code = org.lwjgl.input.Keyboard.getEventKey();
+        NumberBox.typed(org.lwjgl.input.Keyboard.getEventCharacter(), code, code == org.lwjgl.input.Keyboard.KEY_ESCAPE, code == org.lwjgl.input.Keyboard.KEY_RETURN || code == org.lwjgl.input.Keyboard.KEY_NUMPADENTER);
+        return true;
+    }
 
     static void closedByKey() { closedByKey = System.nanoTime(); }
 
@@ -350,7 +359,7 @@ public final class ModsWindow {
     /** Our field stands before those of Lunar's Mods page and of a mod's page, unless one of its options is being typed. */
     private static boolean lunarKey() {
         Object content = content();
-        return Lunar.is(content, MODS_PAGE) || Lunar.is(content, MOD_PAGE) && !Lunar.<Boolean>call(content, "isEditing") && !OptionsPage.typing() ? searches() : false;
+        return Lunar.is(content, MODS_PAGE) || Lunar.is(content, MOD_PAGE) && !Lunar.<Boolean>call(content, "isEditing") ? searches() : false;
     }
 
     static Object client(Object neighbor) { return Lunar.call(Lunar.type(neighbor, CLIENT), CLIENT_GET); }

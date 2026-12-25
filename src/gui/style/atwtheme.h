@@ -112,6 +112,8 @@ inline constexpr int kTextSize = 16, kHeadSize = 24, kTitleSize = 32;
 qreal typeSize(qreal wanted);       // the nearest size below at which a cell is whole real pixels, at least two
 QFont font(qreal wanted = kTextSize, bool bold = false);
 QFont outlines(int pixelSize);
+// Words with a hard shadow two pixels below. The bold's is half a cell of the font deeper, as in the game (Type.java).
+void shadowed(QPainter& painter, const QPointF& at, const QString& words, const QColor& color);
 // As many whole words as there is room for: a name such as "Caves & Cliffs II" is still one without its end, and dots look broken.
 QString wholeWords(const QString& words, const QFontMetricsF& metrics, qreal room);
 

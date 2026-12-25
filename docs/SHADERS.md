@@ -82,12 +82,15 @@ Measure with `try_packs.py`: `cost` for every look and level with the chip's tim
 - Mac: all five were seen on 26.4.1 (Metal and MoltenVK), 1.21.11 and 1.20.1 (Apple's OpenGL). On 1.16.5 none works ("Buffer blending is not supported on this platform"). The
   other versions were not looked at there, so they offer none.
 - Mac, 26.3 and 26.4.1 with Apple's OpenGL: packs are drawn, but the game crashed in Apple's driver (`GLEngine`) as soon as another pack or level was chosen, on both. So no look is offered there.
-- Mac, 1.8.9: Apple's OpenGL knows GLSL 1.20 only. Both Complementary (1.30) and Mellow (4.00) cannot work. BSL and MakeUp have single newer words, which `AppleShaders` in Render Boost
+- Mac, 1.8.9: Apple's OpenGL knows GLSL 1.20 only. Both Complementary (1.30) and Mellow (4.00) cannot work. BSL and MakeUp have single newer words, which `PackWords` in Render Boost
   changes on the way to the driver; without it players were black. `scripts/mac/shaders/apple_glsl.c` tells without a window whether a pack's finished shaders compile. On an M3 Pro
   in a window of 2400 x 1560: 175 FPS without, BSL 70 to 76 and MakeUp 67 on Low, 58 and 56 on High. Changing packs did not crash. In the Nether they were compiled, not looked at.
 - Mesa refuses programs of BSL that name an extension in the middle of a shader. The launcher sets `allow_glsl_extension_directive_midshader=true`.
 - 1.8.9: Fast Render, antialiasing and anisotropic filtering stop OptiFine's shaders, and its Render Quality above 1 draws the world at up to four times the pixels.
   They go off with a look and come back with Off.
+- 1.8.9 on Windows and Linux, which Mesa draws: BSL's `gbuffers_basic` (lines, such as leads and the frame around a block) uses `flat`, a word that Mesa wants asked for. OptiFine said "Invalid program
+  gbuffers_basic" in the chat and drew lines without the pack. `PackWords` asks for it.
+- 1.8.9: OptiFine does not clear a pack's new pictures. MakeUp never clears the one with its brightness, and right after BSL the world was black for some seconds (Linux, every time). `FreshBuffers` clears each one once.
 - 1.8.9: outlines, optimal zone and paths are drawn after the pack has finished its picture, against the pack's depth (`AfterShaders` in Overlay). Nothing of ours
   may touch the pack's framebuffers.
 

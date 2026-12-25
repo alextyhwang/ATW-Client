@@ -1,5 +1,6 @@
 package com.atw.optimalzone.render;
 
+import com.atw.optimalzone.crowd.Names;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.WorldRenderer;
@@ -83,6 +84,7 @@ public final class FastLabel {
         }
         if (!GLContext.getCapabilities().OpenGL20 || GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM) != 0) return false;
         float x = halfWidth + (badge ? 7 : 1);
+        if (Names.writing()) { Names.plate(-x, y - 1, x, y + 8, opacity); return true; }
         // Match WorldRenderer.color's truncation to normalized unsigned bytes.
         GL11.glColor4ub((byte) 0, (byte) 0, (byte) 0, (byte) (int) (opacity * 255f));
         GL11.glBegin(GL11.GL_QUADS);

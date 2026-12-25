@@ -1,6 +1,6 @@
 """One short game that tells whether shader packs work here: it plays itself, takes the game's own pictures, counts frames and ends.
 
-python3 try_packs.py try.json [PLAN]       PLAN: places (the usual one), cost, keep, scale, medium, packs, stress, plain, launcher; docs/METAL.md
+python3 try_packs.py try.json [PLAN]       PLAN: places (the usual one), cost, keep, scale, words, medium, packs, stress, plain, launcher; docs/METAL.md
 
 No made-up mouse or keys: the test driver in our mod (modern/build.py --test) does the steps. Whatever happens, the game is closed
 after four minutes, or "limit" seconds in try.json, by a second process of its own, so it also ends when this one is stopped. try.json says how the game starts:
@@ -142,6 +142,8 @@ class Run:
             elif re.search(r"\[ATW\].*(does not|did not|not work)|Failed to (compile|load|reload|create).*(shader|pack|pipeline)|(shader|pipeline).*(compilation failed|failed to)", line, re.I):
                 self.say("  ! " + CLEAN.sub(r"\1<removed>", line)[-300:])
         if not good:
+            # Nothing after a game that no longer answers is worth waiting for.
+            self.limit = 0
             self.say("  ! no answer to: " + steps[:120] + ("" if alive(self.process) else f"  (the game ended with {self.process.poll()})"))
         return good
 
@@ -283,6 +285,24 @@ class Run:
                 self.do(f"look {way}; wait 14; snap try-{tag}-{place}; wait 8", 20)
             self.do(f"look {LAND[1]}", 10)
 
+    def words(self, packs):
+        """Names, a sign, floating words and outlines, by the pack and at full size, and films of small movements for shimmer. "only", "sizes", "films"."""
+        name = self.about.get("only", ["reimagined-medium"])[0]
+        look, word = name.rsplit("-", 1)
+        file, levels = LOOKS[look]
+        (packs / (file + ".txt")).write_text(profile(packs / file, levels[("low", "medium", "high").index(word)]))
+        self.do("""server setblock 167 64 219 minecraft:oak_sign[rotation=8]{front_text:{messages:["One sign","with small","words on it","64 blocks"]}}; server setblock 170 64 220 minecraft:glass;"""
+                """server summon minecraft:text_display 169.6 66.5 221 {text:"Floating words",billboard:"center"}; server summon minecraft:text_display 172 65.4 223 {text:"Behind the wall, never seen",billboard:"center"}; server summon minecraft:text_display 167.2 65.1 216.2 {text:"Behind the hand",billboard:"center"}; server summon minecraft:text_display 167.5 63.2 238 {text:"Behind and in water",billboard:"center"}""", 20)
+        self.do((f"size {self.about['size']}; wait 20; " if "size" in self.about else "") + f"window; shader {file}; wait 60; settle 5; pack", 60)
+        for size in self.about.get("sizes", ["100 BILINEAR LOW pack", "100 BILINEAR LOW full", "67 BILINEAR LOW full"]):
+            *scale, way = size.split()
+            tag = f"{scale[0]}-{way}"
+            self.do((f"worldscale {' '.join(scale)}; " if self.about.get("metal", True) else "") + f"fullwords {'on' if way == 'full' else 'off'}; look 0 8; wait 24; snap try-words-{tag}; wait 8", 30)
+            if self.about.get("night"):
+                self.do(f"server time set 18000; wait 24; snap try-words-{tag}-night; wait 8; server time set 2500; wait 10", 30)
+            for motion, view in (("turn", "60 -4"), ("walk", "60 -4")) if tag in self.about.get("films", ["100-full", "67-full"]) else ():
+                self.do(f"server tp @a {LAND[0]}; look {view}; wait 16; film {motion}-{tag} 48 {motion} 1500 420 900 640; wait 5; server tp @a {LAND[0]}; arrive {LAND[0]}", 60)
+
     def keep(self, packs):
         """The ground's shadow kept against drawn anew, in turns, and pictures of both while walking and turning. "only": one look and level."""
         name = self.about.get("only", ["reimagined-medium"])[0]
@@ -318,6 +338,8 @@ class Run:
             time.sleep(0.1)
         self.say(f"the game {'had to be closed' if alive(self.process) else 'closed by itself, ' + str(self.process.poll())}")
         end(self.process.pid)
+        if (self.game / "screenshots/film").exists():
+            shutil.move(self.game / "screenshots/film", self.folder / "film")
         for picture in (self.game / "screenshots").glob("try-*.png"):
             shutil.copy(picture, self.folder)
         for pattern in ("logs/latest.log", "crash-reports/*", "hs_err*", "config/puremetal.properties", "config/iris.properties", "options.txt"):

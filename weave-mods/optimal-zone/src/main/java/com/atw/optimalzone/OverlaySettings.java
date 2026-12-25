@@ -22,6 +22,9 @@ public final class OverlaySettings {
     private static final List<Integer> COLORS = List.of(WHITE, 0xFF15151F, 0xFFFF5C5C, 0xFFFFAA3C, 0xFFFFE066, 0xFF6BEF94, 0xFF54DAFE, 0xFFC38BFF);
     static OptimalZoneMod mod;
 
+    private static final List<String> BEHIND = List.of("Shape", "Outline", "Whole player");
+    private static final List<Integer> BEHIND_ORDER = List.of(1, 2, 0);
+
     private OverlaySettings() {}
 
     public static List<Map<String, Object>> describe() {
@@ -33,6 +36,8 @@ public final class OverlaySettings {
         return List.of(
                 module("atw-outlines", "Player Outlines", "Shows players behind walls and invisible ones.", () -> config.outlines, on -> { config.outlines = on; mod.changed(); }, List.of(
                         toggle(mod, "Show players through walls", "Fills in hidden players with their team color.", () -> config.chams, on -> config.chams = on),
+                        row("choice", "Behind walls", "Shape is the fastest. Whole player also shows skin and armor.",
+                                () -> BEHIND.get(BEHIND_ORDER.indexOf(config.behindWalls)), how -> { config.behindWalls = BEHIND_ORDER.get(BEHIND.indexOf(how)); mod.changed(); }, "default", BEHIND.get(0), "choices", BEHIND),
                         toggle(mod, "Show invisible players", "Draws a cyan shape where an invisible player stands.", () -> config.invisible, on -> config.invisible = on),
                         Map.of("type", "fold", "name", "Advanced"),
                         button("Player in the crosshair", "Writes what is known about them to chat and the game log.", mod::debugTargetEntity))),

@@ -1,6 +1,7 @@
 package com.atw.modern.test;
 
 import com.atw.modern.game.Mc;
+import com.atw.measure.TickFrames;
 import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
 import java.util.Arrays;
@@ -9,7 +10,7 @@ import net.minecraft.client.player.LocalPlayer;
 
 /** Times every frame while the camera follows a fixed motion, so two runs see the same pictures. */
 public final class Bench {
-    private static final long[] at = new long[4_000_000];
+    private static final long[] at = new long[TickFrames.CAPACITY];
     private static int count;
     private static long start, end, collected;
     private static String name, motion;
@@ -66,10 +67,14 @@ public final class Bench {
         Cost.frame();
         //#if MC >= 260400
         GpuTime.frame();
+        Film.frame();
         //#endif
         if (name == null) return;
         long now = System.nanoTime();
-        if (count < at.length) at[count++] = now;
+        if (count < at.length) {
+            TickFrames.frame(count);
+            at[count++] = now;
+        }
         if (now >= end) {
             report();
             name = null;
@@ -109,15 +114,20 @@ public final class Bench {
 
     private static void report() {
         int n = count - 1;
+        if (n < 1 || count == at.length) {
+            System.out.println("[ATWTEST] ERROR incomplete frame sample");
+            return;
+        }
         long[] took = new long[n];
         for (int i = 0; i < n; i++) took[i] = at[i + 1] - at[i];
         double seconds = (at[n] - at[0]) / 1e9;
+        String split = TickFrames.report(took);
         Arrays.sort(took);
         int worst = Math.max(1, n / 100);
         long slow = 0;
         for (int i = n - worst; i < n; i++) slow += took[i];
         System.out.println(String.format(Locale.ROOT, "[ATWTEST] BENCH %s fps=%.1f low1=%.1f p50=%.3f p99=%.3f max=%.1f over16=%d over33=%d frames=%d gc=%dms",
-                name, n / seconds, worst * 1e9 / slow, took[n / 2] / 1e6, took[(int) (n * 0.99)] / 1e6, took[n - 1] / 1e6, over(took, 16_700_000), over(took, 33_400_000), n, collections() - collected));
+                name, n / seconds, worst * 1e9 / slow, took[n / 2] / 1e6, took[(int) (n * 0.99)] / 1e6, took[n - 1] / 1e6, over(took, 16_700_000), over(took, 33_400_000), n, collections() - collected) + split);
         //#if MC >= 260400
         GpuTime.report(name);
         //#endif

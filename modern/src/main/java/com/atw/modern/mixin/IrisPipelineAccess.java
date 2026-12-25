@@ -7,6 +7,7 @@ import net.irisshaders.iris.samplers.PackSamplers;
 import net.irisshaders.iris.shadows.ShadowRenderTargets;
 import net.irisshaders.iris.shadows.ShadowRenderer;
 import net.irisshaders.iris.targets.ClearPass;
+import net.irisshaders.iris.targets.RenderTargets;
 import net.irisshaders.iris.uniforms.buffer.FrameUniforms;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -20,5 +21,6 @@ public interface IrisPipelineAccess {
     @Accessor("shadowRenderTargets") ShadowRenderTargets atw$shadowTargets();
     @Accessor("shadowClearPasses") ImmutableList<ClearPass> atw$shadowClears();
     @Accessor("packSamplers") PackSamplers atw$samplers();
+    @Accessor("renderTargets") RenderTargets atw$targets();
     @Accessor("frameUniforms") FrameUniforms atw$frameUniforms();
 }

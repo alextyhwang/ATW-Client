@@ -162,8 +162,8 @@ class RoomTest {
                     page.getValue().run();
                 }
                 for (Paint.Mark mark : Paint.marks) {
-                    // The words of large buttons are the one thing on real pixels: they only have to be in the middle, which largeButtonsHaveLargeWords looks at.
-                    if (mark.what().equals("text") && mark.height() == Type.capitals(Type.of(Type.BUTTON))) continue;
+                    // The words of large buttons and the name above them are on real pixels: they only have to be in the middle, which largeButtonsHaveLargeWords looks at.
+                    if (mark.what().equals("logo") || mark.what().equals("text") && mark.height() == Type.capitals(Type.of(Type.BUTTON))) continue;
                     Paint.edges.add(new float[] {mark.x(), mark.y(), mark.what().equals("text") ? mark.x() : mark.x() + mark.width(), mark.y() + mark.height()});
                 }
                 assertFalse(Paint.edges.isEmpty(), page.getKey());
@@ -185,8 +185,10 @@ class RoomTest {
             window(each);
             String where = RowCheck.name(each);
             float size = Type.of(Type.BUTTON);
-            assertEquals(0, size % Type.GRID, where);
-            assertTrue(size >= Type.of(Type.ROW) * 5 / 4 && size <= Type.of(Type.ROW) * 3 / 2, where + ": " + size);
+            // Between a row and a third more, and a tad smaller than a whole size.
+            float whole = size + 0.5f, less = 1 - Type.capitals(size) / Type.capitals(whole);
+            assertEquals(0, whole % Type.GRID, where);
+            assertTrue(whole >= Type.of(Type.ROW) * 5 / 4 && whole <= Type.of(Type.ROW) * 3 / 2 && less > 0.05f && less < 0.1f, where + ": " + size + ", " + less);
             List<Paint.Mark> marks = RowCheck.drawn(() -> HudMenu.draw(true, true, "Advancements", false, button -> { }));
             for (String word : new String[] {"Back to Game", "Mods", "Settings", "Save and Quit to Title"}) {
                 Paint.Mark text = marks.stream().filter(mark -> mark.what().equals("text") && mark.words().equals(word)).reduce((shadow, letters) -> letters).orElseThrow(() -> new AssertionError(word + " is cut in " + where));
@@ -229,6 +231,33 @@ class RoomTest {
             assertTrue(marks.stream().anyMatch(mark -> mark.words().equals("Cancel")), where);
             assertNull(RowCheck.touching(marks, 720 - 178 + 24, 720 + 178 - 24), where);
         }
+    }
+
+    /** The letters of large buttons are smaller by what is between their strokes, so all strokes stay equally thick, on whole pixels. */
+    @Test void tightLettersKeepTheirStrokes() {
+        for (int cell : new int[] {3, 4, 5, 7, 8}) for (String word : new String[] {"H", "E", "T", "m", "n", "h", "u"}) {
+            java.awt.image.BufferedImage whole = Type.raster(word, 8 * cell), tight = Type.raster(word, 8 * cell - 0.5f);
+            for (java.awt.image.BufferedImage image : new java.awt.image.BufferedImage[] {whole, tight}) for (int y = 0; y < image.getHeight(); y++) for (int x = 0; x < image.getWidth(); x++) {
+                int alpha = image.getRGB(x, y) >>> 24;
+                assertTrue(alpha == 0 || alpha == 255, word + " is blurred at " + cell);
+            }
+            assertEquals(strokes(whole), strokes(tight), word + " at " + cell);
+            assertTrue(Type.width("Singleplayer", 8 * cell - 0.5f) < Type.width("Singleplayer", 8 * cell) * 0.96f);
+        }
+    }
+
+    /** The shortest runs across and down: how thick the strokes are. */
+    private static List<Integer> strokes(java.awt.image.BufferedImage image) {
+        int across = 999, down = 999;
+        for (int y = 0; y < image.getHeight(); y++) for (int x = 0, run = 0; x < image.getWidth(); x++) {
+            if (image.getRGB(x, y) >>> 24 != 0) run++;
+            else { if (run > 0) across = Math.min(across, run); run = 0; }
+        }
+        for (int x = 0; x < image.getWidth(); x++) for (int y = 0, run = 0; y < image.getHeight(); y++) {
+            if (image.getRGB(x, y) >>> 24 != 0) run++;
+            else { if (run > 0) down = Math.min(down, run); run = 0; }
+        }
+        return List.of(across, down);
     }
 
     @Test void theTabsAndTheirWordsFit() {

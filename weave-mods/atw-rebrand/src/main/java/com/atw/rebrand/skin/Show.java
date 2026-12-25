@@ -15,7 +15,7 @@ public final class Show {
     private static final Path FOLDER = folder();
     /** Windows' animation setting, passed on by the launcher. */
     static final boolean CALM = Boolean.getBoolean("atw.calm");
-    private static final long SETTLE = 1_500_000_000L, UNCOVER = 1_000_000_000L;
+    private static final long SETTLE = 1_500_000_000L, UNCOVER = 6_000_000_000L;
     private static float base = -1, told = -1;
     private static long since, drawn;
     private static int frames;
@@ -51,7 +51,7 @@ public final class Show {
         tell("at", done + " " + what);
     }
 
-    /** False while the launcher still covers the menu. It gets a full second at most. */
+    /** False while the launcher still covers the menu. Its camera flies the last stretch first; after six seconds nobody waits for it any more. */
     static boolean uncovered() {
         if (FOLDER == null) return true;
         long now = System.nanoTime();

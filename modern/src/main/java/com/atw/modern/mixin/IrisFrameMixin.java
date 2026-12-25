@@ -16,4 +16,9 @@ public class IrisFrameMixin {
     private void atw$begin(CallbackInfo info) {
         KeptShadow.begin((IrisRenderingPipeline) (Object) this);
     }
+
+    @Inject(method = "finalizeLevelRendering", at = @At("RETURN"))
+    private void atw$finished(CallbackInfo info) {
+        com.atw.modern.shaders.FullSize.finished((IrisRenderingPipeline) (Object) this);
+    }
 }
