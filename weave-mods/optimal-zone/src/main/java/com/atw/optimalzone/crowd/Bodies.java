@@ -133,6 +133,8 @@ public final class Bodies {
     private static final ArrayList<float[]> hung = new ArrayList<>();
     private static ModelRenderer[] main;
     private static boolean broken, flashing;
+    /** {@link Rig#outer} at the moment the body was drawn: afterwards Lunar changes it again. */
+    private static int worn;
 
     private Bodies() {}
 
@@ -246,11 +248,11 @@ public final class Bodies {
     /** What costs too much for every frame, ten times a second: raised skins become flat with distance, Lunar learns of somebody's cloak, teams change. */
     private static void look(Rig rig) {
         if (!(rig.who instanceof AbstractClientPlayer player) || rig.read == 0) return;
-        if (rig.real != OverlayPlayerClassifier.shouldTreatAsRealPlayer(player) || rig.fan != Lunar.known(player) || rig.cape != player.getLocationCape() || rig.arrows != player.getArrowCountInEntity()) again(rig);
-        if (rig.refused || rig.away || rig.bones == null) return;
+        if (rig.real != OverlayPlayerClassifier.shouldTreatAsRealPlayer(player) || rig.fan != Lunar.known(player) || rig.cape != player.getLocationCape() || rig.arrows != player.getArrowCountInEntity()) { if (Clock.ON) Clock.said = rig.real + " " + rig.fan + " " + rig.cape + " " + rig.arrows + " now " + Lunar.known(player) + player.getLocationCape() + player.getArrowCountInEntity(); again(rig); }
+        if (rig.refused || rig.away || rig.unseen || rig.bones == null) return;
         ((RenderPlayer) (Object) rig.render).setModelVisibilities(player);
         Lunar.body(rig.model, player, 0, 0, 0, 0, 0, PIXEL);
-        if (outer(rig.bones) != rig.outer) again(rig);
+        if (outer(rig.bones) != rig.outer) { Clock.count(Clock.OUTER); if (Clock.ON) Clock.said = outer(rig.bones) + " was " + rig.outer; again(rig); }
     }
 
     private static void again(Rig rig) { rig.read = 0; Clock.count(Clock.LOOKS); }
@@ -454,6 +456,7 @@ public final class Bodies {
             if (rig.outer != 63) look(rig);
             pose(rig, l.swing, l.amount, l.age, l.head, l.pitch, l.partial);
             for (LayerRenderer<EntityLivingBase> layer : rig.rest) {
+                if (Clock.ON) Clock.why("layer " + layer.getClass().getName().replaceAll(".*[.]", "") + (layer instanceof LayerHeldItem ? " " + rig.things[0].getItem().getUnlocalizedName() + (rig.things[0].hasEffect() ? " shines" : "") : layer instanceof LayerCustomHead ? " " + rig.things[4].getItem().getUnlocalizedName() : ""));
                 boolean bright = render.setBrightness(rig.who, l.partial, layer.shouldCombineTextures());
                 layer.doRenderLayer(rig.who, l.swing, l.amount, l.partial, l.age, l.head, l.pitch, PIXEL);
                 if (bright) render.unsetBrightness();
@@ -551,9 +554,10 @@ public final class Bodies {
             for (int i = 0; i < 6; i++) hung.add(new float[]{i, 0, 0, 0});
             writing = true;
             flashing = true;
+            worn = 63;
             GlStateManager.color(1, 1, 1, 1);
             Lunar.model(render, who, swing, amount, age, head, pitch, PIXEL);
-            rig.outer = player == null ? 63 : outer(rig.bones);
+            rig.outer = worn;
             for (LayerRenderer<EntityLivingBase> layer : render.layerRenderers) {
                 Object kind = layer;
                 if (kind instanceof LayerBipedArmor) {
@@ -684,6 +688,7 @@ public final class Bodies {
         Class<?> type = model.getClass();
         if (type != ModelPlayer.class && type != ModelArmorStand.class && type != ModelBiped.class && !(model instanceof ModelArmorStandArmor)) { broken = true; return; }
         ModelRenderer[] parts = parts(model);
+        if (type == ModelPlayer.class) worn = outer(parts);
         numbers.clear();
         GL11.glGetFloat(GL11.GL_CURRENT_COLOR, numbers);
         int color = Boxes.color(numbers.get(0), numbers.get(1), numbers.get(2), numbers.get(3)), texture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);

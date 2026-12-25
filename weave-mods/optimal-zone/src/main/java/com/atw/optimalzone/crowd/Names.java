@@ -57,6 +57,7 @@ public final class Names {
         /** When it was asked, when the signs were looked at, when it was on screen, and until when it is asked all the time. */
         long read, looked, seen, lively;
         boolean refused, gone;
+        String reason;
         /** What the name was made of when it was asked. */
         String custom, prefix, suffix;
         Team.EnumVisible visible;
@@ -110,6 +111,7 @@ public final class Names {
 
     // What is being written down.
     private static boolean writing, broken;
+    private static String reason;
     private static double baseX, baseY, baseZ;
     private static final ArrayList<Line> found = new ArrayList<>();
     private static final Quads solid = new Quads(), faint = new Quads();
@@ -158,6 +160,7 @@ public final class Names {
     private static final ArrayList<Old> OLD = new ArrayList<>();
 
     private static void old(Render<Entity> render, Entity who, double x, double y, double z) {
+        if (Clock.ON) Clock.why("name " + (!open ? "closed" : writing ? "writing" : !(render instanceof RendererLivingEntity) ? render.getClass().getSimpleName() : who.isSneaking() ? "sneaks" : "refused: " + reason));
         if (Bodies.waiting()) OLD.add(new Old(render, who, x, y, z));
         else render.renderName(who, x, y, z);
     }
@@ -190,12 +193,14 @@ public final class Names {
     private static void draw(Tag tag, Render<Entity> render, Entity who, double x, double y, double z, int block, int sky) {
         tag.seen = now;
         boolean other = tag.who != who;
-        if (tag.refused && !other && now - tag.read < REFUSED) { old(render, who, x, y, z); return; }
+        if (tag.refused && !other && now - tag.read < REFUSED) { reason = tag.reason; old(render, who, x, y, z); return; }
         boolean ask = other || tag.refused, unknown = false;
         if (!ask && now - tag.looked > FRESH && looks >= 1) {
             looks--;
             tag.looked = now;
+            Clock.in(Clock.SAME);
             ask = !calm || !tag.same(who) || now < tag.lively;
+            Clock.out(Clock.SAME);
             if (!ask && now - tag.read > SURE && asks >= 1) { asks--; ask = unknown = true; }
         }
         if (ask) {
@@ -270,6 +275,7 @@ public final class Names {
         try { render.renderName(who, x, y, z); }
         finally { writing = false; }
         finish();
+        tag.reason = broken ? reason : null;
         if (broken) { drop(tag.lines); tag.lines = new Line[0]; return false; }
         boolean same = found.size() == tag.lines.length;
         for (int i = 0; same && i < found.size(); i++) same = found.get(i).quads.same(tag.lines[i].quads);
@@ -324,9 +330,9 @@ public final class Names {
      * Faint and without a shadow through walls, solid with a shadow in view, as LevelHead does it.
      */
     public static boolean level(Entity who, double x, double y, double z, String first, int firstColor, String second, int secondColor, boolean plate) {
-        if (!open || writing) return false;
+        if (!open || writing) { Clock.why("level closed"); return false; }
         Tag tag = TAGS.lookup(who.getEntityId());
-        if (tag == null || tag.who != who) return false;
+        if (tag == null || tag.who != who) { Clock.why("level " + (tag == null ? "no tag" : "other")); return false; }
         int colors = firstColor * 31 + secondColor * 2 + (plate ? 1 : 0);
         if (tag.level.length == 0 || !first.equals(tag.first) || !second.equals(tag.second) || colors != tag.colors) {
             drop(tag.level);
@@ -342,7 +348,7 @@ public final class Names {
                 // First the shadow, which is only there in view, then the letters for both.
                 boolean fine = pass == 0 ? Letters.lay(line.quads, Font.of(letters), text, at + 1, 1, 0xFF000000 | (rgb & 0xFCFCFC) >> 2, true, Quads.CLEAR)
                         : Letters.lay(line.quads, Font.of(letters), text, at, 0, 0x35000000 | rgb & 0xFFFFFF, false, 0);
-                if (!fine) return false;
+                if (!fine) { Clock.why("level letters " + text); return false; }
             }
             keep(line);
             tag.level = new Line[]{line};
@@ -356,16 +362,18 @@ public final class Names {
 
     /** One label is complete: its plate, then the same letters faint and solid. */
     private static void finish() {
-        if (found.isEmpty()) { broken |= solid.count() + faint.count() > 0; return; }
+        if (found.isEmpty()) { if (solid.count() + faint.count() > 0) no("nowhere"); return; }
         Line line = found.get(found.size() - 1);
         int plates = 0;
         while (plates < faint.count() && faint.page(plates) == -1 && plates < 1) plates++;
-        if (faint.count() != plates + solid.count() || !Quads.same(solid, 0, solid.count(), faint, plates)) broken = true;
+        if (faint.count() != plates + solid.count() || !Quads.same(solid, 0, solid.count(), faint, plates)) no("passes differ " + solid.count() + "+" + plates + "/" + faint.count());
         if (!broken) faint.raise(solid, plates);
         line.quads = faint.copy();
         solid.clear();
         faint.clear();
     }
+
+    private static void no(String why) { if (!broken) reason = why; broken = true; }
 
     // ---- Called by the hooks while a name is written down ----
 
@@ -388,9 +396,11 @@ public final class Names {
         int color = (see ? (int) (letters.alpha * 255 + .5F) : 255) << 24 | (int) (letters.red * 255 + .5F) << 16 | (int) (letters.blue * 255 + .5F) << 8 | (int) (letters.green * 255 + .5F);
         int lift = lift();
         // The game's own numbers are far smaller than eight pixels, and nothing stands before its plate in the first pass.
-        if (see ? lift != 0 : Math.abs(lift) > 2000) broken = true;
+        if (see ? lift != 0 : Math.abs(lift) > 2000) no("lift");
         solid.lift = see ? 0 : lift;
-        if (!see && letters.alpha < .999F || renderer != font || !Letters.lay(see ? faint : solid, Font.of(letters), text, letters.posX, letters.posY, color, shadow, 0)) broken = true;
+        if (!see && letters.alpha < .999F) no("alpha");
+        else if (renderer != font) no("font");
+        else if (!Letters.lay(see ? faint : solid, Font.of(letters), text, letters.posX, letters.posY, color, shadow, 0)) no("letters");
     }
 
     private static final FloatBuffer matrix = BufferUtils.createFloatBuffer(16);
@@ -405,7 +415,7 @@ public final class Names {
     }
 
     public static void plate(float left, float top, float right, float bottom, float opacity) {
-        if (faint.count() > 0) broken = true;
+        if (faint.count() > 0) no("two plates");
         GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, matrix);
         for (int i = 0; i < 3; i++) { flat[i] = matrix.get(12 + i); flat[3 + i] = matrix.get(8 + i); }
         faint.lift = solid.lift = 0;
@@ -417,7 +427,7 @@ public final class Names {
         ByteBuffer data = quads.getByteBuffer();
         if (quads.getVertexCount() == 4 && quads.getVertexFormat() == DefaultVertexFormats.POSITION_COLOR)
             plate(data.getFloat(0), data.getFloat(4), data.getFloat(32), data.getFloat(20), (data.get(15) & 255) / 255F + .001F);
-        else broken = true;
+        else no("quads");
         quads.finishDrawing();
         quads.reset();
     }

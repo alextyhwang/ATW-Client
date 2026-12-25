@@ -30,6 +30,7 @@ public class AboveHeadRenderer {
     private static final long KEPT = 50_000_000L, NAMED = 500_000_000L;
 
     private final ATWLevelHead mod;
+    private boolean broken;
     private final Map<EntityPlayer, Known> tags = new WeakHashMap<>();
 
     public AboveHeadRenderer(ATWLevelHead mod) {
@@ -93,12 +94,17 @@ public class AboveHeadRenderer {
     }
 
     private boolean together(LevelTag tag, EntityPlayer player, double x, double y, double z) {
-        if (!Together.ASKED) return false;
+        if (!Together.ASKED || broken) return false;
         try {
             boolean nicked = tag.isNicked();
-            return (boolean) Together.DRAW.invokeExact((Entity) player, x, y, z, nicked ? tag.getText() : tag.getHeader(), nicked ? NICKED_COLOR : HEADER_COLOR, nicked ? "" : tag.getFooter(), FOOTER_COLOR,
-                    mod.getConfig().isBackgroundEnabled());
-        } catch (Throwable other) { return false; }
+            // An exact call takes the types as they stand here: a choice written inside it would count as an Object.
+            String first = nicked ? tag.getText() : tag.getHeader(), second = nicked ? "" : tag.getFooter();
+            return (boolean) Together.DRAW.invokeExact((Entity) player, x, y, z, first, nicked ? NICKED_COLOR : HEADER_COLOR, second, FOOTER_COLOR, mod.getConfig().isBackgroundEnabled());
+        } catch (Throwable other) {
+            broken = true;
+            System.out.println("[ATW LevelHead] Levels one by one: " + other);
+            return false;
+        }
     }
 
     private static final class Together {
