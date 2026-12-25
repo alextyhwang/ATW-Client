@@ -58,6 +58,10 @@ Linux keeps the squares: its package has no decoder for H.265, and what a system
   last start took, goes no further into the ending than that says, never into the last 4.5 seconds before the game reports its own progress, and never stands still. Once the menu is drawn
   it arrives within half a second or fades.
 - Every picture on the screen is blended from the two of the film around it, in whole steps of the monitor's refresh. Showing the nearest one stutters.
+- **The last picture of the launcher and the first of the game are the same**, so the change cannot be seen: name, words and bar on the same pixels (`RoomTest`), the film's last
+  picture is the menu's. On the Mac the colors have to mean the same too: up to 26.1 the game's window takes the screen's own, since 26.2 it asks for sRGB. `LaunchShow::appear` does as the
+  game does, and the film's layer as its window. Saved pictures do not show a difference there; only what macOS makes of a window does (`CGWindowListCreateImage`, which a program may ask about its own).
+- In full screen on the Mac the picture stands still for up to 0.2 s shortly before the menu, while macOS gives the game the whole screen.
 - `filmplayer.*` reads the file, keeps the pace and changes scenes for both systems. `film_win.cpp` and `film_mac.mm` only decode and draw.
 - Each place in the file has a reading thread of its own, and where the film may go on next is always read ahead, so a change of scene never waits for the disk.
 - The films are H.265 with 1440 lines. Windows often has no decoder for it, but nearly every graphics card since about 2015 does: `pack.py` writes down what the card has to know about each

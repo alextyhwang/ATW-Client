@@ -149,6 +149,11 @@ void MacDesktop::renewShadow(QWidget* widget) {
     [((__bridge NSView*)reinterpret_cast<void*>(widget->winId())).window invalidateShadow];
 }
 
+void MacDesktop::standardColors(QWidget* widget) {
+    if (onScreen())
+        ((__bridge NSView*)reinterpret_cast<void*>(widget->winId())).window.colorSpace = NSColorSpace.sRGBColorSpace;
+}
+
 void MacDesktop::coverEverything(QWidget* widget) {
     if (!onScreen())
         return;
