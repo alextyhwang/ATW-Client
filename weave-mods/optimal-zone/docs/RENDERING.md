@@ -130,7 +130,9 @@ A name costs Lunar about 60 calls to OpenGL. With `ATW_CROWD_NAMES` (on wherever
   the plate, the second only where the name is in view. Lunar lifts letters
   a little over their shadow; how far is read from the matrix while a name is written down.
 - LevelHead's line over a name goes into the same buffer (`Names.level`, asked by name, because it is another jar: a failed call says so once in the log). Whether a player has a level is asked once in 50 ms, for each at a moment of their own.
-- **The old way for one name:** sneaking, magic letters (`§k`), Lunar's own icon, another font, other passes than these two. For all: a shader pack or a running shader program. An error switches it off.
+- **The old way for one name:** sneaking, magic letters (`§k`), Lunar's own icon, another font, other passes than these two. For all: a running shader program. With a shader pack the names wait until it has finished. An error switches it off.
+- Plates lie in a buffer of their own (`Quads.PLATES`) and come before all letters. A letter's square is as tight as its picture, because the graphics card works on empty points like on others; the font's picture is read once.
+  On our Metal library a faint letter is only drawn where something hides it. Elsewhere the solid one, at the same depth, covers it.
 - The names now come after all living things of a frame and not each after its own, so the plate of one no longer darkens the letters of another in front of it.
 
 ## The map on the screen (`PlayerMinimapRenderer`)

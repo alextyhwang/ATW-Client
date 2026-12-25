@@ -72,6 +72,7 @@ The crowd's share, [the lobby](LOBBY.md), full screen, 2716×1698, v13, December
 | For comparison: the crowd worked out but not drawn | 693 to 893 | +29.2 %, +- 5.0, about 0.32 ms of 1.44 |
 | the same without bodies and armor; without names | 674 to 782; 679 to 734 | +16.1 %, +- 3.6; +8.1 %, +- 0.9 |
 | Boxes without a hole: not mixed, and only the three sides toward the eye | 681 to 707 | +4.2 %, +- 0.5. Same picture |
+| Names: faint letters only where something hides them, and each letter's square as tight as its picture. One round of six disturbed | 614 to 658, three quiet rounds at 736 on average | +3.4 %, +- 1.0. The first changes no pixel; the second 278 at edges of letters, where rounding tips the other way |
 
 ### One Metal pass
 
