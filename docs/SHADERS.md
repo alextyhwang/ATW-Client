@@ -78,17 +78,17 @@ So on a Mac about four fifths grow with the number of pixels. There the world is
 
 At 67 % the picture was compared with full size by day, at night, over water and in the Nether: the same light and shapes, with the ripples on water a little stronger.
 
-RTX 4070, Vulkan, 2560x1440, full size, Medium. Other games ran on the computer meanwhile, so only the average and the chip's time count here:
+RTX 4070, Vulkan, 2560x1440, full size, High, with nothing else running:
 
-| | Average FPS | Chip's time for a frame |
+| | Average / 1% low | Chip's time for a frame |
 | --- | --- | --- |
-| Mellow | 578 | 1.7 ms |
-| MakeUp | 393 | 2.5 ms |
-| BSL | 254 | 3.9 ms |
-| Complementary Reimagined | 223 | 4.5 ms |
-| Complementary Unbound | 206 | 4.9 ms |
+| Mellow | 628 / 239 | 1.6 ms |
+| MakeUp | 230 / 193 | 4.4 ms |
+| BSL | 227 / 145 | 4.4 ms |
+| Complementary Reimagined | 203 / 175 | 4.9 ms |
+| Complementary Unbound | 189 / 142 | 5.3 ms |
 
-144 FPS leave 6.9 ms, so nothing has to be drawn smaller there.
+So a screen with 144 Hz gets its frames there even on High, and nothing has to be drawn smaller.
 
 **Names, signs, floating words and outlines are drawn at the screen's own size**, after the pack has finished (`FullSize` in `modern/`, 26.4.1). So they stay sharp when the world is drawn smaller, and names are no longer
 faint. Words take the depth of the pack's solid world and of the hand, so they stand behind walls, players and the hand, and can be read in water. Lunar puts its names into Minecraft's list itself, so they are caught at the
