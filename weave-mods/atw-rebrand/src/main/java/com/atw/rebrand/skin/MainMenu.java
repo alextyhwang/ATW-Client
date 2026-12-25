@@ -49,8 +49,8 @@ public final class MainMenu {
             Lunar.onClick(settings, (x, y, button) -> ModsWindow.openMods(true));
 
             Object replays = Lunar.get(menu, LunarNames.REPLAYS);
-            if (replays != null) icon(replays, Icon.PLAY, "Replays", right(1308), corner(28));
-            icon(Lunar.get(menu, LunarNames.QUIT), Icon.POWER, "Quit", right(1364), corner(28));
+            if (replays != null) icon(replays, Icon.PLAY, "Replays", right(1308), upper());
+            icon(Lunar.get(menu, LunarNames.QUIT), Icon.POWER, "Quit", right(1364), upper());
             Lunar.onClick(Lunar.get(menu, LunarNames.QUIT), (x, y, button) -> { open(new QuitScreen(Minecraft.getMinecraft().currentScreen)); return true; });
             account(Lunar.get(menu, LunarNames.ACCOUNTS));
         } catch (RuntimeException | LinkageError error) {
@@ -63,6 +63,9 @@ public final class MainMenu {
 
     /** Corner controls keep their distance from the window's edges at any shape. */
     static float corner(float design) { return design * Paint.s; }
+
+    /** Where the parts in the upper corners begin; in a low window higher, clear of the name. */
+    private static float upper() { return corner(Room.low() ? 12 : 28); }
 
     static float right(float design) { return Paint.windowWidth() - (Paint.DESIGN_WIDTH - design) * Paint.s; }
 
@@ -107,7 +110,7 @@ public final class MainMenu {
 
     /** Lunar's account switcher. The list takes its row height and lettering from the name plate's. */
     private static void account(Object switcher) {
-        AccountList.layout(switcher, corner(32), corner(28), 44 * Paint.s, Type.ROW, unit);
+        AccountList.layout(switcher, corner(32), upper(), 44 * Paint.s, Type.ROW, unit);
     }
 
     /** Lunar writes the words under its button, where a solid one hides them. */

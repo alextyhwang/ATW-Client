@@ -81,6 +81,8 @@ public:
     static QImage wordmark(int square, int unit, float s, int& margin);
     // The largest square with which it is not wider than this, when a GUI pixel is a real one.
     static int markFor(float width);
+    // Real pixels for one GUI pixel in a picture of this many, on a screen with that many for a point.
+    static int cell(int wide, int tall, float scale);
 
     // No start of this version has reached its menu yet.
     static bool neverStarted(const QString& gameVersion);
@@ -154,8 +156,6 @@ private:
     void paintBlocks(QPainter& painter, double t);
     void paintFlying(QPainter& painter, const QRectF& base, const QRectF& small, double scale, float k, float s, const std::function<double(int)>& gone);
     int typeSize() const;
-    // Real pixels for one GUI pixel in a picture of this many, on a screen with that many for a point.
-    static int cell(int wide, int tall, float scale);
     // The track and the bar in it, in design pixels: a tiny window has less room.
     float trackWide() const;
     float barWide() const { return trackWide() - 12; }

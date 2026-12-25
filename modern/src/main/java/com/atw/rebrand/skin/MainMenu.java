@@ -59,12 +59,15 @@ public final class MainMenu extends AtwScreen {
             stack("Settings", FIRST + 2 * STEP, 1, () -> ModsWindow.open(this, ModsWindow.SETTINGS));
             icon(Icon.STAR, "Skin and capes", 1308, () -> ModsWindow.open(this, ModsWindow.SKIN));
             icon(Icon.POWER, "Quit", 1364, () -> Mc.open(new QuitScreen(this)));
-            AccountList.draw(corner(32), corner(28), 44 * Paint.s, Type.ROW);
+            AccountList.draw(corner(32), upper(), 44 * Paint.s, Type.ROW);
             Page.drawTip();
         } finally { Paint.close(); }
     }
 
     static float corner(float design) { return design * Paint.s; }
+
+    /** Where the parts in the upper corners begin; in a low window higher, clear of the name. */
+    private static float upper() { return corner(Room.low() ? 12 : 28); }
 
     static float right(float design) { return Paint.windowWidth() - (Paint.DESIGN_WIDTH - design) * Paint.s; }
 
@@ -91,7 +94,7 @@ public final class MainMenu extends AtwScreen {
 
     /** x counts from the right edge of the page, so the corner keeps its distance on wide windows. */
     private static void icon(Icon icon, String tooltip, float x, Runnable press) {
-        float s = Paint.s, left = right(x), top = corner(28), dx = Paint.design(left, true), dy = Paint.design(top, false);
+        float s = Paint.s, left = right(x), top = upper(), dx = Paint.design(left, true), dy = Paint.design(top, false);
         boolean hovered = Page.area(dx, dy, Page.SMALL, Page.SMALL, button -> { Sounds.play("click"); press.run(); });
         if (hovered) Page.tip(tooltip);
         Reveal.arriving(Reveal.in(560, 260), 0, () -> Surface.iconButton(icon, left, top, Page.SMALL * s, Page.SMALL * s, icon, hovered));
