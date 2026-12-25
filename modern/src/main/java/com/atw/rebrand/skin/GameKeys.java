@@ -9,6 +9,9 @@ import net.minecraft.client.Options;
 
 /** The newer versions' keys and mouse speed, named as in options.txt. */
 final class GameKeys {
+    /** For the few things shared code does differently in the versions after 1.8.9. */
+    static final boolean NEWER = true;
+
     private GameKeys() {}
 
     static Map<String, String> now() {

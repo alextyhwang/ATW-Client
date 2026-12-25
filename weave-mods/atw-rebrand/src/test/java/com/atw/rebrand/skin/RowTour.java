@@ -86,7 +86,7 @@ public final class RowTour {
         }
         java.nio.file.Files.write(java.nio.file.Path.of(file), lines);
         long bare = lines.stream().map(line -> line.split("\t")).filter(line -> Search.known(line[0], line[1]) < 2).count();
-        return lines.size() + " lines, " + bare + " without words";
+        return lines.size() + " lines, " + bare + " without words, " + lines.stream().map(line -> line.substring(line.indexOf('\t') + 1)).filter(line -> line.matches(".*\\b(Lunar|LC)\\b.*")).toList() + " name Lunar";
     }
 
     /** Also what is in groups that are closed. */

@@ -151,7 +151,7 @@ public final class ShadersPage {
         float right = x + wide();
         if (!row.note.isEmpty()) chip(row.note, right -= Page.width(row.note, Type.NOTE) + 20, y, 0xD91B1B1E, Surface.TEXT);
         if (row.active) chip("In use", x, y, 0xFF000000 | accent.middle, Surface.ON_ACCENT);
-        Page.text(Page.fit(row.name, Type.HEAD, wide() - 32), x + 16, y + HIGH - (row.line.isEmpty() ? 40 : 62), Type.HEAD, Surface.LIT);
+        Page.text(Page.fit(row.name, Type.HEAD, wide() - 32), x + 16, y + HIGH - (row.line.isEmpty() ? 44 : 68), Type.HEAD, Surface.LIT);
         if (!row.line.isEmpty()) Page.text(Page.fit(row.line, Type.NOTE, wide() - 32), x + 16, y + HIGH - 26, Type.NOTE, Surface.TEXT);
         if (row.progress >= 0) Page.rect(x, y + HIGH - 6, wide() * (float) Math.min(1, row.progress), 6, 0xFF000000 | accent.top);
     }

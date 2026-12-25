@@ -7,7 +7,7 @@ package com.atw.rebrand.skin;
 final class HudMenu {
     /** The numbers press gets. */
     static final int MODS = 0, SETTINGS = 1, BACK = 2, LEAVE = 3, ADVANCEMENTS = 4, STATISTICS = 5, HOST = 6;
-        private static final float WIDTH = 400, LEFT = 720 - WIDTH / 2, GAP = 12, HIGH = 52, STEP = HIGH + 4 + GAP, SMALL = 36, SMALL_EDGE = 4,
+        private static final float WIDTH = 440, LEFT = 720 - WIDTH / 2, GAP = 12, HIGH = 52, STEP = HIGH + 4 + GAP, SMALL = 36, SMALL_EDGE = 4,
             /** Between the name and the buttons, and how far the middle of everything is above the window's. */
             BELOW = 30, LIFT = 10;
     /** The squares of the name. */

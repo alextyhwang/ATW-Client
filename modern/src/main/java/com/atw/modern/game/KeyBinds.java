@@ -28,7 +28,7 @@ public final class KeyBinds {
         KeyMapping[] keys = GameOptions.options().keyMappings.clone();
         Arrays.sort(keys);
         Map<String, List<Setting>> all = new LinkedHashMap<>();
-        for (KeyMapping key : keys) all.computeIfAbsent(category(key), ignored -> new ArrayList<>()).add(of(key));
+        for (KeyMapping key : keys) if (!com.atw.rebrand.skin.Offered.out(key.getName())) all.computeIfAbsent(category(key), ignored -> new ArrayList<>()).add(of(key));
         return all;
     }
 

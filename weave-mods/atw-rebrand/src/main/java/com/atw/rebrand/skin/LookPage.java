@@ -312,7 +312,7 @@ final class LookPage {
             icon.draw(Paint.x(x + tile() / 2 - 20), Paint.y(middle - 20), 40 * s, !live ? Surface.OFF : over ? Surface.LIT : QUIET, true);
             Paint.end();
         }
-        String text = Page.fit(label, Type.NOTE, tile() - 14);
+        String text = Page.fit(label, Type.NOTE, tile() - 6);
         if (over && !text.equals(label)) Page.tip(label);
         Page.text(text, x + (tile() - Page.wide(text, Type.NOTE)) / 2, y + height - 24, Type.NOTE, worn ? Surface.LIT : shown || over ? WHITE : QUIET);
         if (inside && remove != null) {

@@ -60,7 +60,7 @@ public final class Retina {
     public static void opened() {
         if (pretended()) return;
         int percent = 0;
-        try { if (MacLibrary.ready()) percent = sharpen(); }
+        try { if (MacLibrary.ready()) { renew(); percent = sharpen(); } }
         catch (LinkageError older) { System.out.println("[ATW Rebrand] Our library for the Mac is an older one"); }
         sharp = percent >= 100;
         if (sharp) screen = percent / 100f;
@@ -70,6 +70,9 @@ public final class Retina {
 
     /** Pixels per point of the window in percent, 0 if there is none. From src/mac/scroll.mm. */
     private static native int sharpen();
+
+    /** Has macOS renew what the window draws on after its size changed, now that nothing is drawn. Costs nothing without a change. */
+    private static native void renew();
 
     /** Where a window goes, in points. Lunar works it out from the last window's size, which would now be too far. */
     public static int place(int at, int size, boolean across) {
@@ -84,8 +87,9 @@ public final class Retina {
         changed = true;
     }
 
-    /** A new scale is a new size too, and so is a new window: LWJGL starts it with the size in points. */
+    /** A new scale is a new size too, and so is a new window: LWJGL starts it with the size in points. Asked once for every picture, on the game's thread, after it was handed over. */
     public static boolean resized(boolean dragged) {
+        if (sharp && !pretended()) renew();
         boolean ours = changed;
         changed = false;
         return dragged || ours;
