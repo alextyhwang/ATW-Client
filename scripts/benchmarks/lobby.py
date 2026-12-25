@@ -192,7 +192,10 @@ def main():
     ask.add_argument('--profile', action='store_true'); ask.add_argument('--allocations', action='store_true'); ask.add_argument('--chip', action='store_true', help='where the graphics chip spends a frame'); ask.add_argument('--ticks', action='store_true', help='four rounds more in which only ticks are looked at, every look with its time'); ask.add_argument('--late', type=int, metavar='MS', help='what frames longer than this were: us, Java or the computer'); ask.add_argument('--game', default='1.8.9', help='a newer version that is installed in the package'); ask.add_argument('--world', type=Path, help='a saved world for the newer versions'); ask.add_argument('--picture', action='store_true'); ask.add_argument('--visible', action='store_true', help='on the screen, with frames shown')
     ask.add_argument('--size', default='1440x900' if MAC else '2560x1440'); ask.add_argument('--chunks', type=int, default=12); ask.add_argument('--port', type=int, default=lobby_server.PORT)
     ask.add_argument('--driver', type=Path, default=ROOT / 'weave-mods/atw-render-boost/build/libs/ATWMeasure-0.1.0.jar'); ask.add_argument('--out', type=Path)
-    a = ask.parse_args(); package = a.package.resolve(); out = (a.out or package.parent / (package.name + '-lobby')).resolve(); out.mkdir(parents=True, exist_ok=True)
+    a = ask.parse_args()
+    # Somebody may be using this screen, and frames shown on it are held to its rate.
+    if WINDOWS and not a.visible and not (DESKTOP and Path(DESKTOP).is_file()): sys.exit('ATW_DESKTOP has to name the program that keeps the game on a hidden desktop. Only --visible opens it on the screen.')
+    package = a.package.resolve(); out = (a.out or package.parent / (package.name + '-lobby')).resolve(); out.mkdir(parents=True, exist_ok=True)
     if [p for p in (package / 'config').iterdir() if 'account' in p.name.lower() or p.suffix == '.dat']: sys.exit('This package has an account. Take a copy without one.')
     if MAC: subprocess.run(['clang', '-O2', '-dynamiclib', '-framework', 'AppKit', '-framework', 'OpenGL', str(ROOT / 'scripts/mac/classic_measure.m'), '-o', str(out / 'measure.dylib')], check=True)
     log = (out / 'server.log').open('w')

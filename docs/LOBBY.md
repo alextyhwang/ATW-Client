@@ -28,7 +28,7 @@ python scripts/benchmarks/lobby.py PACKAGE --allocations
 - On Windows the game gets a higher priority while it is measured.
 - `--chip` says what the graphics chip does in a frame, at three window sizes; `--profile` the same for the game's thread; `--late 8` what frames over 8 ms were, and what the slowest hundredth is made of. Start twice after new jars: the first start still loads classes that a player's package has prepared. The first two leave out moments in which another program had the chip.
 - `--picture` saves one picture of each part. Look at them when something was changed that draws.
-- On Windows `ATW_DESKTOP` names a program that keeps the game on a hidden desktop. Windows holds frames back there, so they are drawn but not shown, and at most two wait for the graphics chip. `--visible` shows them.
+- On Windows `ATW_DESKTOP` has to name a program that keeps the game on a hidden desktop; without it nothing starts. Windows holds frames back there, so they are drawn but not shown, and at most two wait for the graphics chip. Only `--visible` opens the game on the screen, whose rate then limits it.
 
 The round the game joins in and one more are played and not counted, because Java is still compiling. A round is 20 seconds, 18.8 of them measured. A start with one counted round takes about 80 seconds.
 
