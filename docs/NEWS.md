@@ -4,6 +4,13 @@ The launcher shows the lines of a build once, right after it updated itself to i
 [whole scene](MOTION.md#update-scene). `scripts/versions/small.py` puts the lines on the server and makes no package without them. One to three lines for each system, at most 40 letters each, for people who only play: what they get, not how it was done. A line that begins with
 `[windows]` or `[mac linux]` is only for these.
 
+## v13
+
+- [mac] Metal for 1.8.9, on the Game page
+- Leaving a world never freezes the game
+- [mac] Switch away while the game loads
+- [windows linux] Faster shaders in full lobbies
+
 ## v12
 
 - Space joins Hypixel again
