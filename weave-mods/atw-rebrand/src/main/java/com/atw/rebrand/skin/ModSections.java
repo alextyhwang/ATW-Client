@@ -196,6 +196,6 @@ final class ModSections<T> {
             boolean over = there && Page.area(bar.at[i], Room.top, wide[i], Room.BAR, button -> { click.run(); clear.run(); go(name); });
             Page.line(name, bar.at[i] + pad, Room.middle, Type.BAR, !there ? GONE : over || name.equals(now) ? Surface.LIT : Surface.QUIET);
         }
-        Page.segments(WHICH, enabled ? 1 : 0, bar.left, Room.top + 6, bar.wide, 36, Type.BAR, true, which, chosen -> { click.run(); enabled = chosen == 1; follow(); scroll.reset(); });
+        Page.segments(WHICH, enabled ? 1 : 0, bar.left, Room.top + 8, bar.wide, 36, Type.BAR, true, which, chosen -> { click.run(); enabled = chosen == 1; follow(); scroll.reset(); });
     }
 }

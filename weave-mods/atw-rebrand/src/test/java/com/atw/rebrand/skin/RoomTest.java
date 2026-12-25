@@ -125,8 +125,8 @@ class RoomTest {
             int at = i;
             pages.put("card " + i, () -> card.draw(Room.left + (Room.card() + Room.GAP) * at, Room.list + 36 + ModCard.STEP, ModCard.HEIGHT, false, true, false));
         }
-        pages.put("small", () -> Page.small("Open folder", Room.right - 154, Room.top + 6, 146, false, "x", none));
-        pages.put("choices", () -> Page.segments(new String[] {"Low", "Medium", "High"}, 1, Room.right - 278, Room.top + 6, 270, 36, Type.NOTE, true, "levels", none));
+        pages.put("small", () -> Page.small("Open folder", Room.right - 154, Room.top + 8, 146, false, "x", none));
+        pages.put("choices", () -> Page.segments(new String[] {"Low", "Medium", "High"}, 1, Room.right - 278, Room.top + 8, 270, 36, Type.NOTE, true, "levels", none));
         pages.put("filters", () -> Page.filters(List.of("Game", "HUD", "Notifications", "Cosmetics", "All mods", "Minecraft"), 1, Room.left + 324, Room.right - 8, none));
         return pages;
     }

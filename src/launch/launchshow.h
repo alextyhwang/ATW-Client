@@ -77,7 +77,10 @@ public:
     // The color of a square; down runs from 0 at the top of a letter to 1.
     static Inks ink(bool accented, double down);
     // ATW CLIENT with its soft shadow, which takes this margin around it. s is the shadow's scale.
-    static QImage wordmark(int unit, int& margin);
+    // square is how many GUI pixels a square of its letters has, unit how many real pixels one of those.
+    static QImage wordmark(int square, int unit, float s, int& margin);
+    // The largest square with which it is not wider than this, when a GUI pixel is a real one.
+    static int markFor(float width);
 
     // No start of this version has reached its menu yet.
     static bool neverStarted(const QString& gameVersion);
@@ -110,7 +113,7 @@ private:
     struct Tile { QRect rect; float start; bool done; bool heard = false; };
     struct Art { QImage loading, home, title; int margin = 0; };    // loading: the start of the flight where there is one
 
-    static QVector<Block> title(float centerX, float top, int unit);
+    static QVector<Block> title(float centerX, float top, int square, int unit);
     static Art paintArt(const QString& gameVersion, const QString& cover, QSize size, int unit);
     void plan();
     void step();

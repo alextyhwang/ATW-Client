@@ -62,7 +62,7 @@ final class HudMenu {
             words += wide;
             widest = Math.max(widest, wide);
         }
-        boolean same = (widest + 12) * labels.length <= rest;
+        boolean same = (widest + 28) * labels.length <= rest;
         // In a tiny window the letters do not get smaller any more, so the row gets wider.
         float share = Math.max(12, 2 * (float) Math.floor((rest - words) / labels.length / 2)), whole = same ? rest : words + share * labels.length, x = 720 - (whole + GAP * (labels.length - 1)) / 2;
         for (int i = 0; i < labels.length; i++) {

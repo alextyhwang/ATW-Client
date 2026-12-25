@@ -530,8 +530,15 @@ QVector<LaunchShow::Block> LaunchShow::lay(const char* text, float x, float y, f
 }
 
 // As Wordmark.java places it.
-QVector<LaunchShow::Block> LaunchShow::title(float centerX, float top, int unit) {
-    return lay("ATW CLIENT", std::round(centerX - markWidth(kMark) * unit / 2.f), std::round(top), kMark * unit, markGap(kMark) * unit, markWord(kMark) * unit);
+QVector<LaunchShow::Block> LaunchShow::title(float centerX, float top, int square, int unit) {
+    return lay("ATW CLIENT", std::round(centerX - markWidth(square) * unit / 2.f), std::round(top), square * unit, markGap(square) * unit, markWord(square) * unit);
+}
+
+int LaunchShow::markFor(float width) {
+    int square = 1;
+    while (markWidth(square + 1) <= width)
+        ++square;
+    return square;
 }
 
 // Real pixels for one GUI pixel, as Room.cell has it: few sizes, and on a screen with more pixels for a point two points where that leaves enough room.
@@ -560,39 +567,39 @@ LaunchShow::Art LaunchShow::paintArt(const QString& gameVersion, const QString& 
     art.home = cover(Scenes::file(gameVersion, Scenes::Kind::Home));
     art.loading = cover(start.isEmpty() ? Scenes::file(gameVersion, Scenes::Kind::Loading) : start);
 
-    art.title = wordmark(unit, art.margin);
+    art.title = wordmark(kMark, unit, unit / 2.f, art.margin);
     return art;
 }
 
 // As Wordmark.java bakes it.
-QImage LaunchShow::wordmark(int unit, int& margin) {
-    margin = 15 * unit;
-    const int cell = kMark * unit, width = markWidth(kMark) * unit;
-    const int depth = markDepth(kMark) * unit, line = markLine(kMark) * unit, tall = kRows * cell;
-    const QVector<Block> blocks = title(margin + width / 2.f, margin, unit);
+QImage LaunchShow::wordmark(int square, int unit, float s, int& margin) {
+    margin = int(std::ceil(30 * s));
+    const int cell = square * unit, width = markWidth(square) * unit;
+    const int depth = markDepth(square) * unit, line = markLine(square) * unit, tall = kRows * cell;
+    const QVector<Block> blocks = title(margin + width / 2.f, margin, square, unit);
     const QSize box(width + 2 * margin, tall + depth + 2 * margin);
     QImage shadow(box, QImage::Format_ARGB32_Premultiplied);
     shadow.fill(Qt::transparent);
-    auto square = [](const Block& b, int c) { return QRect(qRound(b.x), qRound(b.y), c, c); };
+    auto place = [](const Block& b, int c) { return QRect(qRound(b.x), qRound(b.y), c, c); };
     {
         QPainter painter(&shadow);
         for (const Block& b : blocks)
-            painter.fillRect(square(b, cell).adjusted(0, 0, 0, depth), QColor(0x0C, 0x0D, 0x18));
+            painter.fillRect(place(b, cell).adjusted(0, 0, 0, depth), QColor(0x0C, 0x0D, 0x18));
     }
     // Three box passes stand in for the game's Gaussian with a deviation of 9 design pixels.
-    shadow = AtwTheme::blurred(shadow, std::max(1, qRound(4.5f * unit)));
+    shadow = AtwTheme::blurred(shadow, std::max(1, qRound(9 * s)));
     QImage picture(box, QImage::Format_ARGB32_Premultiplied);
     picture.fill(Qt::transparent);
     QPainter painter(&picture);
     painter.setOpacity(.6);
-    painter.drawImage(0, 2 * unit, shadow);
+    painter.drawImage(0, qRound(4 * s), shadow);
     painter.setOpacity(1);
     for (const Block& b : blocks)
-        painter.fillRect(square(b, cell).adjusted(-line, -line, line, depth + line), kOutline);
+        painter.fillRect(place(b, cell).adjusted(-line, -line, line, depth + line), kOutline);
     for (const Block& b : blocks)
-        painter.fillRect(square(b, cell).adjusted(0, 0, 0, depth), ink(b.ink == 'a', 0).edge);
+        painter.fillRect(place(b, cell).adjusted(0, 0, 0, depth), ink(b.ink == 'a', 0).edge);
     for (const Block& b : blocks) {
-        const QRect face = square(b, cell);
+        const QRect face = place(b, cell);
         for (int y = 0; y < cell; ++y)
             painter.fillRect(face.x(), face.y() + y, cell, 1, ink(b.ink == 'a', (b.row * cell + y) / unit * unit / double(tall - unit)).face);
         if (b.top)
@@ -606,7 +613,7 @@ QImage LaunchShow::wordmark(int unit, int& margin) {
 // theirs; the rest is built from the squares left over.
 void LaunchShow::plan() {
     const float middle = this->middle(), up = center();
-    target = title(middle, up + (kName - 405) * s, int(2 * s));
+    target = title(middle, up + (kName - 405) * s, kMark, int(2 * s));
     const float k = icon ? from.width() / 48 : button.width() / 322;
     source = icon ? lay("ATW", from.x() + 5.5f * k, from.y() + 14.8f * k, 1.384f * k, 1.98f * k, 0)
                   : lay("LAUNCH", button.x() + 52.2f * k, button.y() + 16.2f * k, 4.48f * k, 6.37f * k, 0);

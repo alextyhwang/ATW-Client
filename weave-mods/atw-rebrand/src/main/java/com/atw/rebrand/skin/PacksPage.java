@@ -213,9 +213,9 @@ public final class PacksPage {
         if (search.text().isEmpty() && !search.focused()) Page.line(state == null ? "Search" : state.hint(), Room.left + Room.INSET + 34, Room.middle, Type.BAR, 0xFFACACB7);
         else search.draw(Room.left + Room.INSET + 34, Page.top(Room.middle, Type.BAR), 280, Type.BAR, false);
 
-        Page.button("Open folder", Room.right - 8 - 146, Room.top + 6, 146, BUTTON, Surface.Size.SMALL, Type.NOTE, false, "packs.folder", button -> openFolder(repository().getDirResourcepacks()));
+        Page.button("Open folder", Room.right - 8 - 146, Room.top + 8, 146, BUTTON, Surface.Size.SMALL, Type.NOTE, false, "packs.folder", button -> openFolder(repository().getDirResourcepacks()));
         String note = applying > 0 ? "Loading your packs..." : waiting ? "" : state == null ? "Looking for packs..." : state.status();
-        if (waiting || applying > 0) button("Apply", Room.right - 8 - 146 - 10 - 100, Room.top + 6, 100, true, applying == 0 && !state.busy(), () -> applying = 1);
+        if (waiting || applying > 0) button("Apply", Room.right - 8 - 146 - 10 - 100, Room.top + 8, 100, true, applying == 0 && !state.busy(), () -> applying = 1);
         float end = Room.right - 8 - 146 - 18 - (waiting || applying > 0 ? 112 : 0);
         if (!note.isEmpty() && !LINK.failed()) {
             note = Page.fit(note, Type.NOTE, end - Room.left - 368);

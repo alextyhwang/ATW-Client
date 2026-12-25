@@ -441,7 +441,7 @@ void UpdateScene::lay() {
         }
     }
 
-    mark = LaunchShow::wordmark(float(300 * k() * dpr), float(0.8 * k() * dpr), markMargin);
+    mark = LaunchShow::wordmark(LaunchShow::markFor(float(300 * k() * dpr)), 1, float(0.8 * k() * dpr), markMargin);
     shine = mark;
     for (int y = 0; y < shine.height(); ++y) {
         QRgb* line = reinterpret_cast<QRgb*>(shine.scanLine(y));

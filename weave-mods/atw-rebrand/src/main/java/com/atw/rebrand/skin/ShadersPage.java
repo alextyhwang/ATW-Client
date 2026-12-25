@@ -102,14 +102,14 @@ public final class ShadersPage {
         Page.rect(Room.left, Room.top, Room.width, Room.BAR, 0xFF1B1B1E);
         float left = Room.left + 8, right = Room.right - 8;
         if (Shaders.ENGINE.present()) {
-            Page.button("All settings", left, Room.top + 6, 146, 32, Surface.Size.SMALL, Type.NOTE, false, "shaders.settings", button -> settings());
+            Page.button("All settings", left, Room.top + 8, 146, 32, Surface.Size.SMALL, Type.NOTE, false, "shaders.settings", button -> settings());
             left += 146 + 12;
-            Page.button("Open folder", left, Room.top + 6, 146, 32, Surface.Size.SMALL, Type.NOTE, false, "shaders.folder", button -> { if (state != null) PacksPage.openFolder(new java.io.File(state.folder())); });
+            Page.button("Open folder", left, Room.top + 8, 146, 32, Surface.Size.SMALL, Type.NOTE, false, "shaders.folder", button -> { if (state != null) PacksPage.openFolder(new java.io.File(state.folder())); });
             left += 146 + 20;
         }
         if (state != null && state.levels()) {
             right -= 270;
-            Page.segments(new String[]{"Low", "Medium", "High"}, Math.max(0, state.level()), right, Room.top + 6, 270, 36, Type.NOTE, !Shaders.busy(), LEVELS, choice -> Shaders.LINK.level(choice));
+            Page.segments(new String[]{"Low", "Medium", "High"}, Math.max(0, state.level()), right, Room.top + 8, 270, 36, Type.NOTE, !Shaders.busy(), LEVELS, choice -> Shaders.LINK.level(choice));
             right -= 20;
         } else right -= Room.INSET - 8;
         String words = !loading.isEmpty() ? loading : state == null ? Shaders.ENGINE.present() && !Shaders.LINK.failed() ? "Loading..." : "" : state.status();
