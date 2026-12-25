@@ -39,7 +39,8 @@ Words and icons are built into three things: the launcher (`res.qrc`), `atw-rebr
 
 | Key | |
 | --- | --- |
-| `name`, `line` | The card. The line has no full stop and has to fit one row, about 30 letters |
+| `name`, `line` | The card. The line has no full stop and as few words as it needs, about 25 letters; the whole text is on the mod's page |
+| `short` | A shorter name for the card, where the whole one has no room beside the switch |
 | `group` | `atw`, `extra` (gives the player something to see or use) or `speed` (behind "Performance") |
 | `tab` | The part of the game's page, for mods that are not Lunar's |
 | `icon` | Another icon than the one named after the id |

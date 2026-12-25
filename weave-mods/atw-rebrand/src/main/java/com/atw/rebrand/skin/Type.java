@@ -42,7 +42,7 @@ final class Type {
     /** How many of its cells a capital is tall. The file says it, so that a page fits whatever font there is. -Datw.font=FILE tries another one. */
     static final int CAPITALS = FONT == null ? 6 : (int) Math.round(-FONT.deriveFont(1024f).createGlyphVector(CONTEXT, "H").getVisualBounds().getY() * GRID / 1024);
     /** Cells from one line of text to the next; letters such as l may be one cell taller than a capital, so there is one free above. */
-    static final int LINE = 10;
+    static final int LINE = 11;
     /**
      * The sizes there are, in design pixels. A cell of the font is one GUI pixel in everything a page says, and two in the name on a large picture.
      * What belongs together is told apart by its color: a row (ROW), what leads through a page (BAR), and small words (NOTE).
