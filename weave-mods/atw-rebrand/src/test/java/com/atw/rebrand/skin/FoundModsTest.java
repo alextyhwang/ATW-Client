@@ -52,11 +52,11 @@ class FoundModsTest {
         Set<String> wrong = new TreeSet<>();
         for (float[] window : RowCheck.WINDOWS) {
             Paint.pretended = window;
-            Paint.roomy(true);
+            Paint.measure();
             for (String name : List.of("FPS", "Show players through walls", "Hide first person potion effect particles")) for (String mod : List.of("", "Player Outlines", "Hypixel Bedwars Upgrade Display"))
                 for (Boolean on : new Boolean[] {null, true}) for (String locked : List.of("", "Locked by server")) for (String also : List.of("", "see through walls")) {
                     FoundMods.Entry entry = entry("x", name, mod, on, locked);
-                    String touching = RowCheck.touching(RowCheck.drawn(() -> Columns.also(also, () -> FoundMods.draw(entry, 300, action -> action))), ModSide.START, Columns.RIGHT);
+                    String touching = RowCheck.touching(RowCheck.drawn(() -> Columns.also(also, () -> FoundMods.draw(entry, 300, action -> action))), Room.start, Columns.right());
                     if (touching != null) wrong.add((int) window[0] + " " + name + "/" + mod + "/" + on + "/" + locked + ": " + touching);
                 }
         }

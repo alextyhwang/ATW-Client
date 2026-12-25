@@ -15,7 +15,7 @@ import org.lwjgl.input.Mouse;
 final class ModsPage {
     private static final List<String> NAMES = ModSections.NAMES.stream().filter(name -> !name.equals(ModSections.YOURS)).toList();
     /** Where the names of the parts end. */
-    private static final float RIGHT = 1187;
+    private static float right() { return Room.right - 60; }
     private static final long HOLD_NANOS = 350_000_000L;
     private static final Map<Object, Card> CARDS = new WeakHashMap<>();
     private static final Scroll SCROLL = new Scroll();
@@ -140,9 +140,9 @@ final class ModsPage {
         ShaderPictures.frame();
         if (AtwModPage.shown()) { AtwModPage.draw(); return; }
         Object field = Lunar.get(page, PAGE_SEARCH), settings = menuSettings();
-        Page.rect(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.BAR, 0xFF1B1B1E);
-        ModsWindow.search(field, ModSections.HINT, ModsWindow.LEFT + ModsWindow.INSET, ModSections.room(NAMES, RIGHT));
-        Page.icon(Icon.MOVE, 1196, ModsWindow.MIDDLE - 21, 42, 20, "Move what is on your screen", button -> HudEditor.open());
+        Page.rect(Room.left, Room.top, Room.width, Room.BAR, 0xFF1B1B1E);
+        ModsWindow.search(field, ModSections.HINT, Room.left + Room.INSET, ModSections.room(NAMES, right()));
+        Page.icon(Icon.MOVE, Room.right - 52, Room.middle - 22, 44, "Move what is on your screen", button -> HudEditor.open());
 
         String wanted = Lunar.<String>call(field, "getText").trim(), sort = Lunar.call(Lunar.call(settings, MENU_SORT), "get").toString().toLowerCase(Locale.ROOT);
         boolean compact = Lunar.<Boolean>call(Lunar.call(settings, MENU_COMPACT), "get"), custom = !sort.contains("alphabet") && !sort.contains("modified");
@@ -156,39 +156,39 @@ final class ModsPage {
         List<Card> all = cards;
         if (!wanted.isEmpty()) cards = Search.rows(wanted, search -> all.stream().filter(card -> (card.hit = fit(card, search)) != null).sorted(Comparator.comparingInt(card -> card.hit.rank())).toList());
 
-        float height = compact ? ModCard.COMPACT : ModCard.HEIGHT, step = height + 15;
+        float height = compact ? ModCard.COMPACT : ModCard.HEIGHT, step = height + 12;
         drag(cards, movable, step);
         SECTIONS.lay(cards, card -> card.category, !wanted.isEmpty(), step, SCROLL);
-        SECTIONS.bar(NAMES, RIGHT, SCROLL, () -> Lunar.call(field, "setText", ""), () -> {});
+        SECTIONS.bar(NAMES, right(), SCROLL, () -> Lunar.call(field, "setText", ""), () -> {});
         // Room for a card that grows.
-        Page.clip(ModsWindow.LEFT - 5, ModsWindow.LIST - 5, ModsWindow.WIDTH + 10, ModsWindow.VIEW + 10);
+        Page.clip(Room.left - 4, Room.list - 4, Room.width + 8, Room.view + 8);
         for (ModSections.Part<Card> part : SECTIONS.parts()) {
-            float y = ModsWindow.LIST - SCROLL.at() + part.top();
+            float y = Room.list - SCROLL.at() + part.top();
             if (SECTIONS.headed()) {
-                if (y > ModsWindow.TOP && y < ModsWindow.END) OptionsPage.heading(part.name(), ModsWindow.LEFT, y);
+                if (y > Room.top && y < Room.end) OptionsPage.heading(part.name(), Room.left, y);
                 y += ModSections.HEADING;
             }
             grid(part.cards(), y, step, height, compact, !wanted.isEmpty());
         }
-        if (dragging) card(held, design(Page.mouseX, true) - grabX, design(Page.mouseY, false) - grabY, height, compact, false, false);
+        if (dragging) card(held, Paint.design(Page.mouseX, true) - grabX, Paint.design(Page.mouseY, false) - grabY, height, compact, false, false);
         Page.unclip();
-        SCROLL.bar(1256, ModsWindow.LIST, ModsWindow.VIEW);
+        SCROLL.bar( Room.list, Room.view);
         if (cards.isEmpty()) empty(field);
     }
 
     private static void grid(List<Card> cards, float from, float step, float height, boolean compact, boolean searched) {
         for (int i = 0; i < cards.size(); i++) {
-            float x = ModsWindow.LEFT + (ModCard.width() + ModCard.GAP) * (i % ModCard.columns()), y = from + step * (i / ModCard.columns());
-            if (y > ModsWindow.END || y + height + 4 < ModsWindow.LIST) continue;
+            float x = Room.left + (Room.card() + Room.GAP) * (i % Room.columns()), y = from + step * (i / Room.columns());
+            if (y > Room.end || y + height + 4 < Room.list) continue;
             Card card = cards.get(i);
-            if (dragging && card == held) Page.rect(x, y, ModCard.width(), height, 0xFF1E1E21);
+            if (dragging && card == held) Page.rect(x, y, Room.card(), height, 0xFF1E1E21);
             else card(card, x, y, height, compact, true, searched);
         }
     }
 
     private static void empty(Object field) {
-        Page.text("No matching mods", 720 - Page.width("No matching mods", 24) / 2, 372, 24, Surface.TEXT);
-        Page.small("Clear filters", 654, 420, 132, false, "Clear filters", button -> { SECTIONS.reset(); Lunar.call(field, "setText", ""); });
+        Page.text("No matching mods", 720 - Page.width("No matching mods", Type.ROW) / 2, 373, Type.ROW, Surface.TEXT);
+        Page.small("Clear filters", 654, 409, 132, false, "Clear filters", button -> { SECTIONS.reset(); Lunar.call(field, "setText", ""); });
     }
 
     private static Search.Hit fit(Card card, Search search) {
@@ -201,16 +201,16 @@ final class ModsPage {
     }
 
     private static void card(Card card, float x, float y, float height, boolean compact, boolean live, boolean searched) {
-        boolean inside = live && !dragging && Page.over(x, y, ModCard.width(), height), locked = card.locked(), overSwitch = inside && card.switchable() && ModCard.overSwitch(x, y, height, compact);
+        boolean inside = live && !dragging && Page.over(x, y, Room.card(), height), locked = card.locked(), overSwitch = inside && card.switchable() && ModCard.overSwitch(x, y, height, compact);
         ModCard face = card.face;
-        if (live) Page.area(x, y, ModCard.width(), height, button -> {
+        if (live) Page.area(x, y, Room.card(), height, button -> {
             held = card;
             onSwitch = overSwitch;
             heldSince = System.nanoTime();
             heldX = x;
             heldY = y;
-            grabX = design(Page.mouseX, true) - x;
-            grabY = design(Page.mouseY, false) - y;
+            grabX = Paint.design(Page.mouseX, true) - x;
+            grabY = Paint.design(Page.mouseY, false) - y;
         });
         face.icon = card.id;
         face.name = card.name;
@@ -227,10 +227,6 @@ final class ModsPage {
         else if (inside && compact) Page.tip(card.about.line);
     }
 
-    private static float design(float pixel, boolean across) {
-        return (pixel - (across ? Paint.windowWidth() : Paint.windowHeight()) / 2) / Paint.s + (across ? Paint.DESIGN_WIDTH : Paint.DESIGN_HEIGHT) / 2;
-    }
-
     /** Holding a card for a moment picks it up; the others of its part make room under the pointer. */
     private static void drag(List<Card> cards, boolean movable, float step) {
         if (held == null) return;
@@ -238,14 +234,14 @@ final class ModsPage {
         if (!dragging && (!movable || !held.ordered || System.nanoTime() - heldSince < HOLD_NANOS)) return;
         dragging = true;
         SECTIONS.follow();
-        float y = design(Page.mouseY, false), from = ModSections.HEADING;
-        if (y < ModsWindow.LIST + 20) SCROLL.by(-9);
-        else if (y > ModsWindow.END - 20) SCROLL.by(9);
+        float y = Paint.design(Page.mouseY, false), from = ModSections.HEADING;
+        if (y < Room.list + 20) SCROLL.by(-9);
+        else if (y > Room.end - 20) SCROLL.by(9);
         // The parts are where they were in the last frame: moving a card inside its own changes none of them.
         for (ModSections.Part<Card> part : SECTIONS.parts()) if (part.name().equals(held.category)) from += part.top();
-        int column = Math.max(0, Math.min(ModCard.columns() - 1, (int) ((design(Page.mouseX, true) - ModsWindow.LEFT) / (ModCard.width() + ModCard.GAP))));
-        int row = Math.max(0, (int) ((y - ModsWindow.LIST + SCROLL.at() - from) / step));
-        slot = row * ModCard.columns() + column;
+        int column = Math.max(0, Math.min(Room.columns() - 1, (int) ((Paint.design(Page.mouseX, true) - Room.left) / (Room.card() + Room.GAP))));
+        int row = Math.max(0, (int) ((y - Room.list + SCROLL.at() - from) / step));
+        slot = row * Room.columns() + column;
         place(cards);
     }
 
@@ -265,7 +261,7 @@ final class ModsPage {
         Card card = held;
         if (card == null || dragging) return false;
         held = null;
-        if (!Page.over(heldX, heldY, ModCard.width(), ModCard.HEIGHT)) return false;
+        if (!Page.over(heldX, heldY, Room.card(), ModCard.HEIGHT)) return false;
         if (onSwitch) card.turn(!card.on());
         else open(card, "");
         return true;

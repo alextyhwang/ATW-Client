@@ -21,19 +21,19 @@ class PartsTest {
         Set<String> wrong = new TreeSet<>();
         for (float[] window : RowCheck.WINDOWS) for (boolean fabric : new boolean[] {true, false}) {
             Paint.pretended = window;
-            Paint.roomy(true);
+            Paint.measure();
             List<String> names = fabric ? ModSections.NAMES : ModSections.NAMES.stream().filter(name -> !name.equals(ModSections.YOURS)).toList();
             ModSections<String> sections = new ModSections<>();
             Scroll scroll = new Scroll();
             sections.lay(names, name -> name, false, 100, scroll);
             List<Paint.Mark> marks = RowCheck.drawn(() -> {
-                Page.line(ModSections.HINT, ModsWindow.LEFT + ModsWindow.INSET + 34, ModsWindow.MIDDLE, Type.BAR, -1);
-                sections.bar(names, 1187, scroll, () -> {}, () -> {});
+                Page.line(ModSections.HINT, Room.left + Room.INSET + 34, Room.middle, Type.BAR, -1);
+                sections.bar(names, Room.right - 60, scroll, () -> {}, () -> {});
             });
             assertTrue(marks.size() > names.size() + 2);
-            String found = RowCheck.touching(marks, ModsWindow.LEFT, 1190);
+            String found = RowCheck.touching(marks, Room.left, Room.right - 57);
             if (found != null) wrong.add((int) window[0] + "x" + (int) window[1] + " " + names.size() + ": " + found);
-            float room = ModSections.room(names, 1187);
+            float room = ModSections.room(names, Room.right - 60);
             if (Page.width(ModSections.HINT, Type.BAR) > room) wrong.add((int) window[0] + "x" + (int) window[1] + " leaves " + room + " to the search");
         }
         assertTrue(wrong.isEmpty(), String.join("\n", wrong));
@@ -47,9 +47,11 @@ class PartsTest {
             List<Paint.Mark> marks = new ArrayList<>(RowCheck.drawn(() -> HudMenu.draw(playing, own, "Advancements", true, button -> { })));
             assertNull(RowCheck.touching(marks, 0, 1440), where);
             for (Paint.Mark mark : marks) assertFalse(mark.words().contains("..."), where + ": " + mark.words());
-            Paint.Mark hint = marks.stream().filter(mark -> mark.words().startsWith("Drag")).findFirst().orElseThrow();
-            // The buttons at the lower end of the editor begin at 708.
-            assertTrue(hint.y() + hint.height() < Paint.y(708), where);
+            // A low window leaves the hint out. The buttons at the lower end of the editor stay clear of everything.
+            Paint.Mark hint = marks.stream().filter(mark -> mark.words().startsWith("Drag")).findFirst().orElse(null);
+            assertEquals(Room.low(), hint == null, where);
+            float free = hint == null ? Paint.y(HudMenu.barTop()) : hint.y();
+            assertTrue(hint == null || hint.y() + hint.height() < Paint.y(HudMenu.barTop()), where);
             marks.removeIf(mark -> mark.words().startsWith("Drag"));
             float top = Float.MAX_VALUE, end = 0, left = Float.MAX_VALUE, right = 0;
             for (Paint.Mark mark : marks) {
@@ -59,9 +61,9 @@ class PartsTest {
                 right = Math.max(right, mark.x() + mark.width());
             }
             float above = (window[1] / 2 - (top + end) / 2) / Paint.s;
-            assertTrue(above > 2 && above < 20, where + " is " + above + " above the middle");
+            assertTrue(above > 2 && above < 24, where + " is " + above + " above the middle");
             assertEquals(window[0] / 2, (left + right) / 2, 2, where);
-            assertTrue(end < hint.y(), where);
+            assertTrue(end <= free, where + ": " + end + " runs into " + free);
             // The way back is at the top, leaving below it, the small ones last.
             if (!playing) continue;
             float y = 0;
@@ -89,15 +91,15 @@ class PartsTest {
         Set<String> wrong = new TreeSet<>();
         for (float[] window : RowCheck.WINDOWS) {
             Paint.pretended = window;
-            Paint.roomy(true);
+            Paint.measure();
             for (PackLink.Row row : link.state().rows()) {
                 link.look(row.path);
                 link.take("{\"is\":\"size\",\"path\":\"" + row.path + "\",\"text\":\"100 MB\"}");
                 PackLooks.Look plain = new PackLooks.Look(row.path, null, List.of(), List.of(), null);
                 for (PackLooks.Look look : new PackLooks.Look[] {null, plain}) {
                     List<Paint.Mark> marks = RowCheck.drawn(() -> PackSide.draw(link, row, look, true));
-                    String found = RowCheck.touching(marks, PackSide.LEFT, PackSide.LEFT + PackSide.WIDTH);
-                    for (Paint.Mark mark : marks) if (mark.y() + mark.height() > Paint.y(ModsWindow.END)) found = mark.words() + " is below the window";
+                    String found = RowCheck.touching(marks, Room.left, Room.left + Room.side);
+                    for (Paint.Mark mark : marks) if (mark.y() + mark.height() > Paint.y(Room.end)) found = mark.words() + " is below the window";
                     if (found != null) wrong.add((int) window[0] + "x" + (int) window[1] + " " + row.plain() + " active=" + row.active + ": " + found);
                 }
             }

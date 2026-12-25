@@ -23,8 +23,7 @@ import org.lwjgl.opengl.Display;
  * screen. Loading packs takes the game a moment, so choices wait until Apply or until the page is left.
  */
 public final class PacksPage {
-    private static final float LEFT = ModsWindow.LEFT, WIDTH = ModsWindow.WIDTH, RIGHT = LEFT + WIDTH, START = ModSide.START, LIST = ModsWindow.LIST, VIEW = ModsWindow.VIEW;
-    private static final float ROW = 66, STEP = 72, HEADING = 38, ICON = 48;
+    private static final float ROW = 64, STEP = ROW + 4 + 4, HEADING = 36, ICON = 48, BUTTON = 32;
     private static final int CARD = 0xFF313135, OVER = 0xFF3C3C41, CHOSEN = 0xFF46464D, FAINT = 0xFF96979F;
     static final int WARNING = 0xFFE8B65C;
     /** Minecraft's number for the Resource Packs button in its options. */
@@ -132,7 +131,7 @@ public final class PacksPage {
             picked = listed = true;
             float top = 0;
             for (int i = 0; i < at; i++) top += height(rows.get(i));
-            SCROLL.reveal(top, STEP, VIEW);
+            SCROLL.reveal(top, STEP, Room.view);
             break;
         }
         return true;
@@ -166,20 +165,20 @@ public final class PacksPage {
         boolean live = !state.busy() && applying == 0;
         float content = 0;
         for (Row row : state.rows()) content += height(row);
-        SCROLL.measure(content, VIEW);
-        Page.clip(START, LIST, RIGHT - START, VIEW);
-        float y = LIST - SCROLL.at();
+        SCROLL.measure(content, Room.view);
+        Page.clip(Room.start, Room.list, Room.right - Room.start, Room.view);
+        float y = Room.list - SCROLL.at();
         for (Row row : state.rows()) {
-            if (y < LIST + VIEW && y + height(row) > LIST) {
+            if (y < Room.list + Room.view && y + height(row) > Room.list) {
                 if (row.pack()) pack(row, y, live);
-                else if (row.kind.equals("header")) OptionsPage.heading(row.text, START, y);
-                else Page.text(row.text, START, y + 14, 18, Surface.QUIET);
+                else if (row.kind.equals("header")) OptionsPage.heading(row.text, Room.start, y);
+                else Page.text(row.text, Room.start, y + 14, Type.NOTE, Surface.QUIET);
             }
             y += height(row);
         }
         Page.unclip();
-        SCROLL.bar(1256, LIST, VIEW);
-        if (open == null) { Page.rect(LEFT, LIST, PackSide.WIDTH, VIEW, 0xFF2B2B2E); return; }
+        SCROLL.bar( Room.list, Room.view);
+        if (open == null) { Page.rect(Room.left, Room.list, Room.side, Room.view, 0xFF2B2B2E); return; }
         if (!open.path.equals(looked)) LINK.look(looked = open.path);
         PackLooks.Look look = LINK.look();
         PackSide.draw(LINK, open, look != null && look.path().equals(open.path) ? look : null, live);
@@ -205,29 +204,29 @@ public final class PacksPage {
     private static float height(Row row) { return row.pack() ? STEP : row.kind.equals("header") ? HEADING : 48; }
 
     private static void bar(State state) {
-        Page.rect(LEFT, ModsWindow.TOP, WIDTH, ModsWindow.BAR, 0xFF1B1B1E);
+        Page.rect(Room.left, Room.top, Room.width, Room.BAR, 0xFF1B1B1E);
         boolean waiting = state != null && !LINK.failed() && changed(state);
-        ModsWindow.searchIcon(LEFT + ModsWindow.INSET);
+        ModsWindow.searchIcon(Room.left + Room.INSET);
         // A click anywhere else on the page ends typing.
-        Page.area(LEFT, ModsWindow.TOP, WIDTH, ModsWindow.END - ModsWindow.TOP, button -> search.focus(false));
-        Page.area(201, ModsWindow.TOP, 330, ModsWindow.BAR, button -> search.focus(true));
-        if (search.text().isEmpty() && !search.focused()) Page.line(state == null ? "Search" : state.hint(), LEFT + ModsWindow.INSET + 34, ModsWindow.MIDDLE, Type.BAR, 0xFFACACB7);
-        else search.draw(LEFT + ModsWindow.INSET + 34, Page.top(ModsWindow.MIDDLE, Type.BAR), 280, Type.BAR, false);
+        Page.area(Room.left, Room.top, Room.width, Room.end - Room.top, button -> search.focus(false));
+        Page.area(Room.left + 8, Room.top, 330, Room.BAR, button -> search.focus(true));
+        if (search.text().isEmpty() && !search.focused()) Page.line(state == null ? "Search" : state.hint(), Room.left + Room.INSET + 34, Room.middle, Type.BAR, 0xFFACACB7);
+        else search.draw(Room.left + Room.INSET + 34, Page.top(Room.middle, Type.BAR), 280, Type.BAR, false);
 
-        Page.button("Open folder", RIGHT - 7 - 146, ModsWindow.TOP + 7, 146, 34, Surface.Size.SMALL, 19, false, "packs.folder", button -> openFolder(repository().getDirResourcepacks()));
+        Page.button("Open folder", Room.right - 8 - 146, Room.top + 6, 146, BUTTON, Surface.Size.SMALL, Type.NOTE, false, "packs.folder", button -> openFolder(repository().getDirResourcepacks()));
         String note = applying > 0 ? "Loading your packs..." : waiting ? "" : state == null ? "Looking for packs..." : state.status();
-        if (waiting || applying > 0) button("Apply", RIGHT - 7 - 146 - 10 - 100, ModsWindow.TOP + 7, 100, true, applying == 0 && !state.busy(), () -> applying = 1);
-        float end = RIGHT - 7 - 146 - 18 - (waiting || applying > 0 ? 112 : 0);
+        if (waiting || applying > 0) button("Apply", Room.right - 8 - 146 - 10 - 100, Room.top + 6, 100, true, applying == 0 && !state.busy(), () -> applying = 1);
+        float end = Room.right - 8 - 146 - 18 - (waiting || applying > 0 ? 112 : 0);
         if (!note.isEmpty() && !LINK.failed()) {
-            note = Page.fit(note, 18, end - 560);
-            Page.line(note, end - Page.width(note, 18), ModsWindow.MIDDLE, 18, Surface.QUIET);
+            note = Page.fit(note, Type.NOTE, end - Room.left - 368);
+            Page.line(note, end - Page.width(note, Type.NOTE), Room.middle, Type.NOTE, Surface.QUIET);
         }
     }
 
     static void button(String label, float x, float y, float width, boolean accent, boolean enabled, Runnable action) {
-        if (enabled) { Page.button(label, x, y, width, 34, Surface.Size.SMALL, 19, accent, ("packs." + label).intern(), button -> action.run()); return; }
-        Surface.raised(Paint.x(x), Paint.y(y), width * Paint.s, 34 * Paint.s, Surface.Size.SMALL, null, 0, false, false);
-        Surface.label(label, Paint.x(x), Paint.y(y), width * Paint.s, 34 * Paint.s, 19, 0.62f, false);
+        if (enabled) { Page.button(label, x, y, width, BUTTON, Surface.Size.SMALL, Type.NOTE, accent, ("packs." + label).intern(), button -> action.run()); return; }
+        Surface.raised(Paint.x(x), Paint.y(y), width * Paint.s, BUTTON * Paint.s, Surface.Size.SMALL, null, 0, false, false);
+        Surface.label(label, Paint.x(x), Paint.y(y), width * Paint.s, BUTTON * Paint.s, Type.NOTE, 0.62f, false);
     }
 
     /** Shows a folder in the system's file window. */
@@ -255,25 +254,25 @@ public final class PacksPage {
     /** Without the launcher's finder Minecraft's own screen still works. */
     private static void unavailable() {
         String text = "The pack list could not be opened.";
-        Page.text(text, 720 - Page.width(text, 24) / 2, 372, 24, Surface.TEXT);
-        Page.small("Use Minecraft's screen", 610, 420, 220, false, "packs.vanilla", button -> Minecraft.getMinecraft().displayGuiScreen(new GuiScreenResourcePacks(Minecraft.getMinecraft().currentScreen)));
+        Page.text(text, 720 - Page.width(text, Type.ROW) / 2, 373, Type.ROW, Surface.TEXT);
+        Page.small("Use Minecraft's screen", 610, 409, 220, false, "packs.vanilla", button -> Minecraft.getMinecraft().displayGuiScreen(new GuiScreenResourcePacks(Minecraft.getMinecraft().currentScreen)));
     }
 
     private static void pack(Row row, float y, boolean live) {
-        float left = START, right = RIGHT;
+        float left = Room.start, right = Room.right;
         boolean chosen = row == open, over = Page.area(left, y, right - left, ROW, button -> { search.focus(false); open = row; picked = true; });
-        Page.rect(left, y + ROW, right - left, 3, 0xFF1C1C20);
+        Page.rect(left, y + ROW, right - left, 4, 0xFF1C1C20);
         Page.rect(left, y, right - left, ROW, chosen ? CHOSEN : over ? OVER : CARD);
-        if (row.active) Page.rect(left, y, 5, ROW, 0xFF000000 | Theme.accent().middle);
-        icon(row, left + 16, y + 9, ICON);
+        if (row.active) Page.rect(left, y, 4, ROW, 0xFF000000 | Theme.accent().middle);
+        icon(row, left + 16, y + 8, ICON);
 
         float x = left + 80, end = right - 14 - (row.active ? 3 * 40 + 2 * 8 : 80) - 20;
-        name(row, row.name.isEmpty() ? List.of(new Span(row.text, -1, false)) : row.name, x, y + 13, end - x);
+        name(row, row.name.isEmpty() ? List.of(new Span(row.text, -1, false)) : row.name, x, y + 14, end - x);
         float at = x;
-        at = part(row.version, at, y + 41, end, row.warn ? WARNING : 0xFF000000 | Theme.accent().top);
-        at = part(row.what, at, y + 41, end, Surface.TEXT);
-        at = part(row.note, at, y + 41, end, Surface.QUIET);
-        part(row.about, at, y + 41, end, FAINT);
+        at = part(row.version, at, y + 38, end, row.warn ? WARNING : 0xFF000000 | Theme.accent().top);
+        at = part(row.what, at, y + 38, end, Surface.TEXT);
+        at = part(row.note, at, y + 38, end, Surface.QUIET);
+        part(row.about, at, y + 38, end, FAINT);
 
         if (row.active) {
             // From the right: remove, down, up, as in the launcher.
@@ -281,20 +280,20 @@ public final class PacksPage {
             small(Icon.DOWN, right - 14 - 88, y + 14, row.down, live && !row.last, () -> LINK.move(row, -1));
             small(Icon.UP, right - 14 - 136, y + 14, row.up, live && !row.first, () -> LINK.move(row, 1));
         } else if (row.usable && live) {
-            Page.button("Use", right - 14 - 80, y + 14, 80, 34, Surface.Size.SMALL, 19, false, row.use, button -> LINK.use(row));
+            Page.button("Use", right - 14 - 80, y + 14, 80, BUTTON, Surface.Size.SMALL, Type.NOTE, false, row.use, button -> LINK.use(row));
         }
     }
 
     static void small(Icon icon, float x, float y, Object key, boolean enabled, Runnable action) {
         float s = Paint.s;
         if (enabled) {
-            boolean over = Page.area(x, y, 40, 34, button -> action.run());
-            Surface.iconButton(icon, Paint.x(x), Paint.y(y), 40 * s, 34 * s, 14, key, over);
+            boolean over = Page.area(x, y, 40, BUTTON, button -> action.run());
+            Surface.iconButton(icon, Paint.x(x), Paint.y(y), 40 * s, BUTTON * s, key, over);
             return;
         }
-        Surface.raised(Paint.x(x), Paint.y(y), 40 * s, 34 * s, Surface.Size.SMALL, null, 0, false, false);
+        Surface.raised(Paint.x(x), Paint.y(y), 40 * s, BUTTON * s, Surface.Size.SMALL, null, 0, false, false);
         Paint.begin();
-        icon.draw(Paint.x(x + 13), Paint.y(y + 10), 14 * s, 0xFF65666E, false);
+        icon.draw(Paint.x(x + 8), Paint.y(y + 4), Icon.BOX * s, 0xFF65666E, false);
         Paint.end();
     }
 
@@ -316,9 +315,9 @@ public final class PacksPage {
 
     private static float part(String text, float x, float y, float end, int color) {
         if (text.isEmpty() || x > end - 30) return x;
-        text = Page.fit(text, 17, end - x);
-        Page.text(text, x, y, 17, color);
-        return x + Page.wide(text, 17) + 14;
+        text = Page.fit(text, Type.NOTE, end - x);
+        Page.text(text, x, y, Type.NOTE, color);
+        return x + Page.wide(text, Type.NOTE) + 14;
     }
 
     /** A name in its colors, cut with dots at the end of the room. */
@@ -328,11 +327,11 @@ public final class PacksPage {
         for (Span span : name) {
             int color = span.color() < 0 ? plain : 0xFF000000 | span.color();
             String text = span.text();
-            boolean cut = Page.wide(text, 20) > end - x;
-            if (cut) text = Page.cut(text, 20, end - x);
-            Page.text(text, x, y, 20, color);
-            if (span.bold()) Page.text(text, x + 1, y, 20, color);
-            x += Page.wide(text, 20);
+            boolean cut = Page.wide(text, Type.ROW) > end - x;
+            if (cut) text = Page.cut(text, Type.ROW, end - x);
+            Page.text(text, x, y, Type.ROW, color);
+            if (span.bold()) Page.text(text, x + 2, y, Type.ROW, color);
+            x += Page.wide(text, Type.ROW);
             if (cut) return;
         }
     }

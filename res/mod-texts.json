@@ -137,7 +137,7 @@
     "sodium": {
       "group": "speed",
       "name": "Sodium",
-      "line": "Makes the game run much faster",
+      "line": "Makes the game much faster",
       "see": "Replaces the way Minecraft draws the world with a much faster one.",
       "keys": "Its settings are in Minecraft's Video Settings."
     },
@@ -272,7 +272,7 @@
     "3d_skins": { "name": "3D Skins", "line": "Gives skins real depth", "see": "Makes hair, hats and jackets on skins stand out in 3D instead of lying flat.", "not": "Only you see it." },
     "action_bar": { "name": "Action Bar", "line": "Moves text above the hotbar", "see": "Moves and resizes the short text that servers show just above your hotbar." },
     "armorstatus": { "name": "Armor Status", "line": "Shows your armor and its wear", "see": "Shows your armor and the item in your hand, and how much each has left before it breaks." },
-    "attack_indicator": { "name": "Attack Indicator", "line": "Changes the attack cooldown sign", "see": "Changes the look of the small bar that shows when your next hit is at full strength." },
+    "attack_indicator": { "name": "Attack Indicator", "line": "Changes the attack cooldown", "see": "Changes the look of the small bar that shows when your next hit is at full strength." },
     "audio_subtitles": { "name": "Audio Subtitles", "line": "Moves the sound subtitles", "see": "Moves and restyles the subtitles that name nearby sounds, such as Footsteps.", "not": "Turn on Show Subtitles in Minecraft's own options first." },
     "auto_text_actions": { "name": "Auto Text Actions", "line": "Acts on words in chat", "see": "Watches chat for words you choose and then does what you set, such as showing you a message.", "not": "Some servers don't allow automatic replies." },
     "auto_text_hotkey": { "name": "Auto Text Hot Key", "line": "Sends a message with one key", "see": "Sends a saved message or command to chat with one key.", "keys": "Add your keys and messages in the settings." },
@@ -371,7 +371,7 @@
     "sticky_notes": { "name": "Sticky Notes", "line": "Your own notes on the screen", "see": "Keeps short notes on your screen while you play." },
     "stopwatch": { "name": "Stopwatch", "line": "Measures time on your screen", "see": "Puts stopwatches and timers on your screen.", "keys": "Set their keys in the settings." },
     "tab": { "name": "Tab Editor", "line": "Changes the list of players", "see": "Changes the player list that opens with Tab. It can show ping as a number instead of bars." },
-    "team_view": { "name": "Team View", "line": "Shows where your teammates are", "see": "Marks your teammates and how far away they are.", "not": "Works on servers that send your team to the client." },
+    "team_view": { "name": "Team View", "line": "Shows where teammates are", "see": "Marks your teammates and how far away they are.", "not": "Works on servers that send your team to the client." },
     "tier_tagger": { "name": "Tier Tagger", "line": "Shows how good a player is", "see": "Shows a player's tier, a rank from fighting tests, next to their name.", "keys": "/lctiers NAME looks up a player.", "not": "Players who never took a test have no tier." },
     "time_changer": { "name": "Time Changer", "line": "Keeps it day or night for you", "see": "Keeps the sky at the time of day you choose.", "not": "Monsters still come out when it's really night." },
     "titles": { "name": "Titles", "line": "Moves the big text in the middle", "see": "Moves and resizes the large text that servers show in the middle of the screen." },

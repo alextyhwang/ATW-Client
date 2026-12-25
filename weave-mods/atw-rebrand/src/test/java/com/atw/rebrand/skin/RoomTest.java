@@ -1,0 +1,180 @@
+package com.atw.rebrand.skin;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+/** The few sizes of our pages: which window takes which, that a page is the same picture at each, and that nothing in it is between two GUI pixels. */
+class RoomTest {
+    @AfterEach void back() {
+        Paint.pretended = null;
+        Paint.marks = null;
+        Paint.edges = null;
+        Paint.s = 1;
+    }
+
+    private static void window(float... size) {
+        Paint.pretended = size;
+        Paint.measure();
+    }
+
+    @Test void everyWindowHasItsSize() {
+        float[][] windows = {{854, 480, 1, 2}, {1200, 780, 1, 2}, {1280, 720, 1, 2}, {1512, 982, 1, 2}, {1920, 1080, 1, 2}, {1920, 1200, 1, 2}, {2400, 1560, 1, 3}, {2560, 1369, 1, 3}, {2560, 1440, 1, 3}, {3440, 1440, 1, 3},
+                {3840, 2160, 1, 4}, {5120, 2880, 1, 6}, {7680, 4320, 1, 6},
+                // A MacBook, whose screen has two pixels for a point: two points for a GUI pixel, fewer only in a tiny window.
+                {1708, 960, 2, 3}, {2400, 1350, 2, 4}, {2400, 1560, 2, 4}, {3024, 1890, 2, 4}, {1600, 900, 2, 2}};
+        for (float[] each : windows) assertEquals((int) each[3], Room.cell(each[0], each[1], each[2]), RowCheck.name(each) + " " + each[2]);
+    }
+
+    @Test void aLargerWindowNeverHasASmallerSize() {
+        for (float scale : new float[] {1, 1.5f, 2}) {
+            int last = 0;
+            for (float wide = 400; wide < 6000; wide += 7) {
+                int cell = Room.cell(wide, wide * 0.6f, scale);
+                assertTrue(cell >= last && cell >= Room.LEAST && cell <= Room.MOST, wide + ": " + cell);
+                last = cell;
+            }
+        }
+    }
+
+    /** A hand that drags the edge trembles. */
+    @Test void draggingTheEdgeChangesTheSizeOnceAndNotBack() {
+        for (float scale : new float[] {1, 2}) for (float limit = 1000; limit < 3600; limit++) {
+            if (Room.cell(limit, 4000, scale) == Room.cell(limit - 1, 4000, scale)) continue;
+            window(limit - 60, 4000, scale);
+            int changes = 0;
+            float before = Paint.s;
+            for (int step = 0; step < 400; step++) {
+                window(limit - 60 + step * 0.3f + (step % 4 < 2 ? 0 : 9), 4000, scale);
+                if (Paint.s != before) changes++;
+                before = Paint.s;
+            }
+            assertEquals(1, changes, "around " + limit);
+        }
+    }
+
+    @Test void theNextWindowDoesNotRememberTheLast() {
+        window(2330, 1400);
+        window(3840, 2160);
+        assertEquals(2, Paint.s);
+        window(2345, 1330);
+        assertEquals(1.5f, Paint.s);
+    }
+
+    @Test void thePageFitsIntoEveryWindowAndIsNeverSmallerThanItNeedsToBe() {
+        for (float[] each : RowCheck.WINDOWS) {
+            window(each);
+            String where = RowCheck.name(each) + " at " + Paint.cell();
+            assertTrue(Paint.x(Room.left - 24) >= 0 && Paint.x(Room.right + 24) <= each[0], where);
+            assertTrue(Paint.y(Room.top - 98) >= 0 && Paint.y(Room.end + 32) <= each[1], where);
+            for (float edge : new float[] {Room.left, Room.right, Room.start, Room.side}) assertEquals(0, edge % 2, where);
+            for (float edge : new float[] {Room.top, Room.end, Room.list}) assertEquals(1, edge % 2, where);
+            assertTrue(Room.view >= 200, where + ": " + Room.view);
+        }
+    }
+
+    private static GameRow row(GameRow.Kind kind, String value) {
+        GameRow row = new GameRow(kind, "Background width") {
+            @Override String value() { return value; }
+
+            @Override double share() { return 0; }
+
+            @Override boolean plain() { return false; }
+
+            @Override boolean clash() { return kind == Kind.KEY; }
+        };
+        row.label = "Open";
+        return row;
+    }
+
+    /** What can be drawn without a game. */
+    private static Map<String, Runnable> pages() throws Exception {
+        Map<String, Runnable> pages = new LinkedHashMap<>();
+        Page.Action none = button -> { };
+        pages.put("frame", () -> Room.frame(new String[] {"Mods", "Settings", "Packs", "Shaders", "Skin", "Profiles"}, 1, none, none));
+        for (boolean own : new boolean[] {true, false}) pages.put("Esc menu " + own, () -> HudMenu.draw(true, own, "Advancements", true, none));
+        pages.put("quit", () -> QuitBox.draw(() -> { }, () -> { }));
+        pages.put("loading", Loading::track);
+        pages.put("groups", () -> SettingsSide.draw(SettingsSide.ALL, 2, null, none));
+        for (GameRow.Kind kind : GameRow.Kind.values()) if (kind != GameRow.Kind.LUNAR) for (String value : new String[] {"56", "Far, 32 chunks"}) pages.put("row " + kind + value, () -> SettingsPage.row(row(kind, value), Room.list + 64));
+        List<String> names = ModSections.NAMES;
+        ModSections<String> sections = new ModSections<>();
+        Scroll scroll = new Scroll();
+        pages.put("sections", () -> {
+            sections.lay(names, name -> name, false, 100, scroll);
+            sections.bar(names, Room.right - 60, scroll, () -> { }, () -> { });
+        });
+        ModCard card = new ModCard();
+        card.icon = "fps";
+        card.name = "Armor Status";
+        card.about = ModAbout.of("Armor Status", "Shows your armor and its wear");
+        card.state = "";
+        card.switchable = card.ours = true;
+        card.key = card.toggle = card;
+        for (int i = 0; i < 3; i++) {
+            int at = i;
+            pages.put("card " + i, () -> card.draw(Room.left + (Room.card() + Room.GAP) * at, Room.list + 36 + ModCard.STEP, ModCard.HEIGHT, false, true, false));
+        }
+        pages.put("small", () -> Page.small("Open folder", Room.right - 154, Room.top + 6, 146, false, "x", none));
+        pages.put("choices", () -> Page.segments(new String[] {"Low", "Medium", "High"}, 1, Room.right - 278, Room.top + 6, 270, 36, Type.NOTE, true, "levels", none));
+        pages.put("filters", () -> Page.filters(List.of("Game", "HUD", "Notifications", "Cosmetics", "All mods", "Minecraft"), 1, Room.left + 324, Room.right - 8, none));
+        return pages;
+    }
+
+    /** One real pixel is not enough to see, but it adds up. */
+    @Test void aPageIsTheSamePictureAtEverySizeAndOnWholeGuiPixels() throws Exception {
+        Set<String> wrong = new TreeSet<>();
+        for (Map.Entry<String, Runnable> page : pages().entrySet()) {
+            List<float[]> first = null;
+            for (int cell = Room.LEAST; cell <= Room.MOST; cell++) {
+                window(800 * cell, 450 * cell);
+                assertEquals(cell, Paint.cell());
+                Paint.edges = new ArrayList<>();
+                Paint.marks = new ArrayList<>();
+                page.getValue().run();
+                // The question comes up slowly.
+                for (int again = 0; Paint.edges.isEmpty() && again < 50; again++) {
+                    Thread.sleep(4);
+                    page.getValue().run();
+                }
+                for (Paint.Mark mark : Paint.marks) Paint.edges.add(new float[] {mark.x(), mark.y(), mark.what().equals("text") ? mark.x() : mark.x() + mark.width(), mark.y() + mark.height()});
+                assertFalse(Paint.edges.isEmpty(), page.getKey());
+                for (float[] edge : Paint.edges) for (int i = 0; i < 4; i++) edge[i] /= cell;
+                for (float[] edge : Paint.edges) for (int i = 0; i < 4; i++) {
+                    if (Math.abs(edge[i] - Math.round(edge[i])) > 0.02f) wrong.add(page.getKey() + " at " + cell + ": " + "left top right end".split(" ")[i] + " " + java.util.Arrays.toString(edge));
+                }
+                if (first == null) first = Paint.edges;
+                else if (first.size() != Paint.edges.size()) wrong.add(page.getKey() + " has other parts at " + cell);
+                else for (int n = 0; n < first.size(); n++) for (int i = 0; i < 4; i++) if (Math.abs(first.get(n)[i] - Paint.edges.get(n)[i]) > 0.02f) wrong.add(page.getKey() + " moved at " + cell + ": " + java.util.Arrays.toString(first.get(n)) + " to " + java.util.Arrays.toString(Paint.edges.get(n)));
+                Paint.edges = null;
+            }
+        }
+        assertTrue(wrong.isEmpty(), wrong.size() + ":\n" + String.join("\n", wrong.stream().limit(60).toList()));
+    }
+
+    @Test void theTabsAndTheirWordsFit() {
+        String[] tabs = {"Mods", "Settings", "Packs", "Shaders", "Skin", "Profiles"};
+        for (float[] each : RowCheck.WINDOWS) {
+            window(each);
+            List<Paint.Mark> marks = RowCheck.drawn(() -> Room.frame(tabs, 0, button -> { }, button -> { }));
+            assertNull(RowCheck.touching(marks, Room.left, Room.right), RowCheck.name(each));
+            for (String tab : tabs) assertTrue(marks.stream().anyMatch(mark -> mark.words().equals(tab)), tab + " is cut at " + RowCheck.name(each));
+        }
+    }
+
+    @Test void theLauncherTakesTheSameSizeAndDrawsTheSamePicture() throws IOException {
+        String launcher = Files.readString(Path.of("../../src/launch/launchshow.cpp"));
+        for (String part : new String[] {"kLeast = " + Room.LEAST, "kMost = " + Room.MOST, "wide / 780, tall / 440", "wide >= cell * 540 && tall >= cell * 320", "kMark = " + Room.MARK, "kName = " + (int) Room.NAME, "kWords = " + (int) Room.WORDS,
+                "kTrack = " + (int) Room.TRACK, "kTrackWide = " + (int) Room.TRACK_WIDE, "kBarHigh = " + (int) Room.BAR_HIGH, "kLetters = " + 2 * Type.GRID, "game.height() - 52 * s"}) assertTrue(launcher.contains(part), part);
+    }
+}

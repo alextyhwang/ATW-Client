@@ -18,6 +18,8 @@ public final class Retina {
     private static final float PRETENDED = number(System.getProperty("atw.retina.pretend"));
     private static final boolean ON = on(System.getProperty("atw.retina"), System.getProperty("os.name", ""), PRETENDED);
 
+    /** -Datw.pointScale=2: the menus as on such a screen, in any window. For pictures and tests. */
+    private static final float TOLD = Float.parseFloat(System.getProperty("atw.pointScale", "0"));
     /** Whether the window really has the pixels ({@link #opened}). Until then everything stays in points. */
     private static volatile boolean sharp = PRETENDED > 1;
     /** What macOS says about the screen the window is on. */
@@ -101,7 +103,7 @@ public final class Retina {
     public static int point(int pixels) { return Math.round(pixels / windowed()); }
 
     /** Pixels per point of what is on the screen now. LWJGL's getPixelScaleFactor, which says 1 in its full screen. */
-    public static float scale() { return ON && sharp ? full ? filled : screen : 1; }
+    public static float scale() { return TOLD > 0 ? TOLD : ON && sharp ? full ? filled : screen : 1; }
 
     /** The modes for full screen, and one with all pixels of the screen, which macOS does not list. LWJGL never changes the screen's own mode, only how large its picture is. */
     public static DisplayMode[] modes(DisplayMode[] listed) {

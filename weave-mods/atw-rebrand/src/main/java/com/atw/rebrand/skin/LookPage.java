@@ -24,18 +24,14 @@ import org.lwjgl.input.Mouse;
  * the buttons that say Wear or Take off are the only ones that change the account.
  */
 final class LookPage {
-    private static final float LEFT = ModsWindow.LEFT, TOP = ModsWindow.TOP, BOTTOM = ModsWindow.END, PREVIEW = 330, X = 543, RIGHT = 1247, WIDTH = RIGHT - X;
-    private static final float GRID = 226, VIEW = BOTTOM - GRID, GAP = 12, STATUS = 54;
-    /** Rows that fill the list exactly: skins are taller than capes, and there are fewer of them. */
-    private static final int COLUMNS = 5, SKIN_ROWS = 2, CAPE_ROWS = 3;
-    private static final float SKIN_HEIGHT = height(SKIN_ROWS), CAPE_HEIGHT = height(CAPE_ROWS);
+    /** A tile is tall enough for a skin, or a cape, three GUI pixels for each of its own, and the name below. */
+    private static final float SKIN_HEIGHT = 238, CAPE_HEIGHT = 154, GAP = 10, STATUS = 52, WIDE = 132, NARROW = 110, REMOVE = 28;
     private static final long RESULT_NANOS = 5_000_000_000L;
-    private static final float TILE = (WIDTH - (COLUMNS - 1) * GAP) / COLUMNS, REMOVE = 30;
     private static final boolean MAC = System.getProperty("os.name", "").startsWith("Mac");
     private static final String[] TABS = {"Skins", "Capes"}, ARMS = {"Classic", "Slim"};
     private static final int PANEL = 0xFF1B1B1E, CARD = 0xFF343435, SHOWN = 0xFF4D4D54, QUIET = Surface.QUIET, WHITE = Surface.TEXT;
     /** The player's size, for each of its 32 pixels. */
-    private static final float FRONT = -24, BACK = 152, MODEL = 11.8f;
+    private static final float FRONT = -24, BACK = 152, MODEL = 12;
 
     private static final Scroll SKINS = new Scroll(), CAPES = new Scroll();
     private static final Map<Object, DynamicTexture> TEXTURES = new HashMap<>();
@@ -60,7 +56,16 @@ final class LookPage {
 
     private LookPage() {}
 
-    private static float height(int rows) { return (VIEW - (rows - 1) * GAP) / rows; }
+    private static float across() { return Room.right - Room.start; }
+
+    private static float grid() { return Room.top + 56; }
+
+    private static float view() { return Room.end - grid(); }
+
+    /** Five in a row, more in a wide window and fewer in a narrow one. */
+    private static int columns() { return Math.max((int) ((across() + GAP) / (WIDE + GAP)), Math.min(5, (int) ((across() + GAP) / (NARROW + GAP)))); }
+
+    private static float tile() { return 2 * (float) Math.floor((across() - (columns() - 1) * GAP) / columns() / 2); }
 
     static void reset() {
         SKINS.reset();
@@ -109,7 +114,7 @@ final class LookPage {
         String shownCape = tryingCape ? cape : worn;
 
         preview(state, shownSkin, shownCape);
-        Page.segments(TABS, onCapes ? 1 : 0, X, TOP, 236, 44, Type.BAR, true, TABS, chosen -> { onCapes = chosen == 1; placed = false; target = nearest(onCapes ? BACK : FRONT); });
+        Page.segments(TABS, onCapes ? 1 : 0, Room.start, Room.top, 240, 44, Type.BAR, true, TABS, chosen -> { onCapes = chosen == 1; placed = false; target = nearest(onCapes ? BACK : FRONT); });
         action(look, worn);
         if (onCapes) capes(state, shownCape, worn);
         else skins(look, state, shownSkin);
@@ -119,24 +124,24 @@ final class LookPage {
     // ---- The player ----
 
     private static void preview(Look.State state, SkinImage shownSkin, String shownCape) {
-        Page.rect(LEFT, TOP, PREVIEW, BOTTOM - TOP, PANEL);
+        Page.rect(Room.left, Room.top, Room.side, Room.end - Room.top, PANEL);
         String name = Minecraft.getMinecraft().getSession().getUsername();
         if (state.profile() != null) name = state.profile().name();
-        name = Page.fit(name, Type.ROW, PREVIEW - 30);
-        Page.text(name, LEFT + (PREVIEW - (Type.canDraw(name) ? Page.width(name, Type.ROW) : 0)) / 2, TOP + 19, Type.ROW, WHITE);
+        name = Page.fit(name, Type.ROW, Room.side - 30);
+        Page.text(name, Room.left + (Room.side - (Type.canDraw(name) ? Page.width(name, Type.ROW) : 0)) / 2, Room.top + 18, Type.ROW, WHITE);
 
-        float y = BOTTOM - 57, middle = (TOP + 48 + y) / 2;
-        Page.area(LEFT, TOP + 48, PREVIEW, y - TOP - 56, button -> { turning = true; grabbed = Page.mouseX; });
+        float y = Room.end - 56, middle = (Room.top + 48 + y) / 2, model = Math.min(MODEL, (y - Room.top - 60) / 33);
+        Page.area(Room.left, Room.top + 48, Room.side, y - Room.top - 56, button -> { turning = true; grabbed = Page.mouseX; });
         turn();
         BufferedImage pictured = shownCape == null ? null : state.capes().get(shownCape);
         // The crown is around the lower edge of the hair, a little below the top of the head.
-        float crown = middle - 14.5f * MODEL;
-        Crown.behind(LEFT + PREVIEW / 2, crown, MODEL);
-        LookModel.draw(skinTexture(shownSkin), slim(shownSkin), pictured == null ? 0 : texture(pictured), Paint.x(LEFT + PREVIEW / 2), Paint.y(middle), MODEL * Paint.s, yaw, 9);
-        Crown.front(LEFT + PREVIEW / 2, crown, MODEL);
+        float crown = middle - 14.5f * model;
+        Crown.behind(Room.left + Room.side / 2, crown, model);
+        LookModel.draw(skinTexture(shownSkin), slim(shownSkin), pictured == null ? 0 : texture(pictured), Paint.x(Room.left + Room.side / 2), Paint.y(middle), model * Paint.s, yaw, 9);
+        Crown.front(Room.left + Room.side / 2, crown, model);
 
         boolean armed = shownSkin != null && shownSkin != SkinImage.DEFAULT;
-        Page.segments(ARMS, slim(shownSkin) ? 1 : 0, LEFT + 12, y, PREVIEW - 24, 44, 18, armed && !state.busy(), ARMS, chosen -> arms(shownSkin, chosen == 1));
+        Page.segments(ARMS, slim(shownSkin) ? 1 : 0, Room.left + 12, y, Room.side - 24, 44, Type.NOTE, armed && !state.busy(), ARMS, chosen -> arms(shownSkin, chosen == 1));
     }
 
     private static void turn() {
@@ -168,34 +173,34 @@ final class LookPage {
         if (text == null) return;
         int color = problem ? 0xFFD84747 : 0xFF000000 | Theme.accent().middle;
         if (state.busy()) color = Paint.mix(0xFF26262C, color, 0.5f + 0.5f * (float) Math.sin(System.nanoTime() / 220_000_000.0));
-        float top = BOTTOM - STATUS;
+        float top = Room.end - STATUS;
         // Takes the clicks, so none reaches the tiles below it.
-        Page.area(X, top, WIDTH, STATUS, button -> read = look.state().done());
+        Page.area(Room.start, top, across(), STATUS, button -> read = look.state().done());
         Paint.begin();
-        Paint.softShadow(Paint.x(X), Paint.y(top), WIDTH * Paint.s, STATUS * Paint.s, 30 * Paint.s, 0xB0070612);
+        Paint.softShadow(Paint.x(Room.start), Paint.y(top), across() * Paint.s, STATUS * Paint.s, 30 * Paint.s, 0xB0070612);
         Paint.end();
-        Page.rect(X, top, WIDTH, STATUS, PANEL);
-        Page.rect(X, top, 5, STATUS, color);
-        List<String> lines = Page.wrap(text, 18, WIDTH - (again ? 170 : 40));
+        Page.rect(Room.start, top, across(), STATUS, PANEL);
+        Page.rect(Room.start, top, 4, STATUS, color);
+        List<String> lines = Page.wrap(text, Type.NOTE, across() - (again ? 170 : 40));
         int count = Math.min(2, lines.size());
-        for (int i = 0; i < count; i++) Page.text(lines.get(i), X + 20, top + STATUS / 2 - 11.5f * count + 5 + 23 * i, 18, WHITE);
+        for (int i = 0; i < count; i++) Page.text(lines.get(i), Room.start + 20, top + STATUS / 2 - 11 * count + 5 + 22 * i, Type.NOTE, WHITE);
         // Another account loads by itself.
-        if (state.problem() == Problem.SIGNED_OUT) button("Sign in", RIGHT - 126, top + 4, 120, true, !LookInGame.signingIn(), "look.again", LookInGame::signIn);
-        else if (again) button("Try again", RIGHT - 126, top + 4, 120, false, look.waiting() == 0, "look.again", look::again);
+        if (state.problem() == Problem.SIGNED_OUT) button("Sign in", Room.right - 126, top + 4, 120, true, !LookInGame.signingIn(), "look.again", LookInGame::signIn);
+        else if (again) button("Try again", Room.right - 126, top + 4, 120, false, look.waiting() == 0, "look.again", look::again);
     }
 
     /** The button at the top right: what is being tried on in this tab comes first, then in the other. */
     private static void action(Look look, String worn) {
         boolean wearSkin = skin != null && !(onCapes && tryingCape), wearCape = !wearSkin && tryingCape && cape != null;
-        if (wearSkin) button("Wear skin", RIGHT - 166, TOP, 166, true, look.ready(), "look.wear", () -> look.wear(skin));
-        else if (wearCape) button("Wear cape", RIGHT - 166, TOP, 166, true, look.ready(), "look.wear", () -> look.wearCape(cape));
+        if (wearSkin) button("Wear skin", Room.right - 166, Room.top, 166, true, look.ready(), "look.wear", () -> look.wear(skin));
+        else if (wearCape) button("Wear cape", Room.right - 166, Room.top, 166, true, look.ready(), "look.wear", () -> look.wearCape(cape));
         // Without a cape being tried on, the only thing left to do is to take the worn one off.
-        else if (onCapes || tryingCape) button("Take off", RIGHT - 166, TOP, 166, tryingCape, look.ready() && worn != null, "look.wear", () -> {
+        else if (onCapes || tryingCape) button("Take off", Room.right - 166, Room.top, 166, tryingCape, look.ready() && worn != null, "look.wear", () -> {
             cape = null;
             tryingCape = true;
             look.wearCape(null);
         });
-        else button("Wear skin", RIGHT - 166, TOP, 166, false, false, "look.wear", () -> { });
+        else button("Wear skin", Room.right - 166, Room.top, 166, false, false, "look.wear", () -> { });
     }
 
     // ---- Skins ----
@@ -214,7 +219,7 @@ final class LookPage {
             SkinImage each = choice.skin();
             boolean isWorn = each.same(worn);
             String name = choice.name() != null ? choice.name() : isWorn ? "Worn" : each.slim ? "Slim" : "Classic";
-            boolean over = tile(SKINS, SKIN_HEIGHT, i + 1, name, isWorn, each.same(seen), idle, each.front(), 92, 184, null, () -> { tryOn(each); if (Crown.WHO.equals(choice.name())) Crown.begin(each.picture); }, () -> remove(choice));
+            boolean over = tile(SKINS, SKIN_HEIGHT, i + 1, name, isWorn, each.same(seen), idle, each.front(), 96, 192, null, () -> { tryOn(each); if (Crown.WHO.equals(choice.name())) Crown.begin(each.picture); }, () -> remove(choice));
             if (over || aimed == null && skin != null && each.same(skin)) aimed = choice;
         }
         end(SKINS);
@@ -254,21 +259,21 @@ final class LookPage {
         Profile profile = state.profile();
         List<Profile.Cape> capes = profile == null ? List.of() : profile.capes();
         if (capes.isEmpty()) {
-            Page.rect(X, GRID, WIDTH, VIEW, 0xFF2A2A2C);
+            Page.rect(Room.start, grid(), across(), view(), 0xFF2A2A2C);
             String text = profile == null ? state.busy() ? "" : "Your capes show up here once they can be loaded." : "This account has no capes. Minecraft gives them out at events.";
-            if (!text.isEmpty()) Page.text(text, X + (WIDTH - Page.width(text, 18)) / 2, GRID + VIEW / 2 - 9, 18, QUIET);
+            if (!text.isEmpty()) Page.text(text, Room.start + (across() - Page.width(text, Type.NOTE)) / 2, grid() + 2 * Math.round(view() / 4), Type.NOTE, QUIET);
             return;
         }
         if (!placed) {
             placed = true;
-            for (int i = 0; i < capes.size(); i++) if (capes.get(i).worn()) CAPES.reveal((i + 1) / COLUMNS * (CAPE_HEIGHT + GAP), CAPE_HEIGHT + GAP, VIEW + GAP);
+            for (int i = 0; i < capes.size(); i++) if (capes.get(i).worn()) CAPES.reveal((i + 1) / columns() * (CAPE_HEIGHT + GAP), CAPE_HEIGHT + GAP, view() + GAP);
         }
         begin(CAPES, capes.size() + 1, CAPE_HEIGHT);
         tile(CAPES, CAPE_HEIGHT, 0, "No cape", worn == null, shown == null, !state.busy(), null, 0, 0, Icon.X, () -> tryCape(null), null);
         for (int i = 0; i < capes.size(); i++) {
             Profile.Cape each = capes.get(i);
             BufferedImage picture = state.capes().get(each.id());
-            tile(CAPES, CAPE_HEIGHT, i + 1, each.name(), each.worn(), each.id().equals(shown), !state.busy(), picture == null ? null : CAPES_OUTSIDE.computeIfAbsent(picture, SkinImage::outside), 65, 104, null, () -> tryCape(each.id()), null);
+            tile(CAPES, CAPE_HEIGHT, i + 1, each.name(), each.worn(), each.id().equals(shown), !state.busy(), picture == null ? null : CAPES_OUTSIDE.computeIfAbsent(picture, SkinImage::outside), 60, 96, null, () -> tryCape(each.id()), null);
         }
         end(CAPES);
     }
@@ -278,54 +283,51 @@ final class LookPage {
     // ---- Tiles ----
 
     private static void begin(Scroll scroll, int count, float height) {
-        scroll.measure((count + COLUMNS - 1) / COLUMNS * (height + GAP) - GAP, VIEW);
-        Page.clip(X, GRID, WIDTH, VIEW);
+        scroll.measure((count + columns() - 1) / columns() * (height + GAP) - GAP, view());
+        Page.clip(Room.start, grid(), across(), view());
     }
 
     private static void end(Scroll scroll) {
         Page.unclip();
-        scroll.bar(1256, GRID, VIEW);
+        scroll.bar( grid(), view());
     }
 
     /** One skin or cape, and whether the pointer is on it. The worn one has an outline in the accent color and a check, the one being looked at a lighter card. */
     private static boolean tile(Scroll scroll, float height, int index, String label, boolean worn, boolean shown, boolean live, BufferedImage picture, float wide, float tall, Icon icon, Runnable pick, Runnable remove) {
-        float x = X + index % COLUMNS * (TILE + GAP), y = GRID + index / COLUMNS * (height + GAP) - scroll.at(), s = Paint.s;
-        if (y >= GRID + VIEW || y + height <= GRID) return false;
-        boolean inside = Page.area(x, y, TILE, height, button -> { if (live) pick.run(); }), over = inside && live;
+        float x = Room.start + index % columns() * (tile() + GAP), y = grid() + index / columns() * (height + GAP) - scroll.at(), s = Paint.s;
+        if (y >= grid() + view() || y + height <= grid()) return false;
+        boolean inside = Page.area(x, y, tile(), height, button -> { if (live) pick.run(); }), over = inside && live;
         Theme.Accent accent = Theme.accent();
-        Page.rect(x, y, TILE, height, shown ? SHOWN : over ? 0xFF3C3C3E : CARD);
+        Page.rect(x, y, tile(), height, shown ? SHOWN : over ? 0xFF3C3C3E : CARD);
         Paint.begin();
         if (worn) {
-            Paint.innerGlow(Paint.x(x), Paint.y(y), TILE * s, height * s, 22 * s, 2 * s, 0x8C000000 | accent.middle);
-            Paint.outline(Paint.x(x), Paint.y(y), TILE * s, height * s, Math.max(1, Math.round(3 * s)), 0xFF000000 | accent.top);
-        } else if (shown) Paint.outline(Paint.x(x), Paint.y(y), TILE * s, height * s, Math.max(1, Math.round(2 * s)), 0xFF8E8F99);
+            Paint.innerGlow(Paint.x(x), Paint.y(y), tile() * s, height * s, 22 * s, 2 * s, 0x8C000000 | accent.middle);
+            Paint.outline(Paint.x(x), Paint.y(y), tile() * s, height * s, 2 * s, 0xFF000000 | accent.top);
+        } else if (shown) Paint.outline(Paint.x(x), Paint.y(y), tile() * s, height * s, 2 * s, 0xFF8E8F99);
         Paint.end();
         float middle = y + (height - 26) / 2 + 2;
-        if (picture != null) flat(picture, x + (TILE - wide) / 2, middle - tall / 2, wide, tall);
+        if (picture != null) flat(picture, x + (tile() - wide) / 2, middle - tall / 2, wide, tall);
         else if (icon != null) {
             Paint.begin();
-            icon.draw(Paint.x(x + TILE / 2 - 17), Paint.y(middle - 17), 34 * s, !live ? Surface.OFF : over ? Surface.LIT : QUIET, true);
+            icon.draw(Paint.x(x + tile() / 2 - 20), Paint.y(middle - 20), 40 * s, !live ? Surface.OFF : over ? Surface.LIT : QUIET, true);
             Paint.end();
         }
-        // A long name gets a little smaller before it is cut.
-        float size = 17;
-        while (size > 12 && Page.wide(label, size) > TILE - 14) size--;
-        String text = Page.fit(label, size, TILE - 14);
+        String text = Page.fit(label, Type.NOTE, tile() - 14);
         if (over && !text.equals(label)) Page.tip(label);
-        Page.text(text, x + (TILE - Page.wide(text, size)) / 2, y + height - 27 + (17 - size) * 0.375f, size, worn ? Surface.LIT : shown || over ? WHITE : QUIET);
+        Page.text(text, x + (tile() - Page.wide(text, Type.NOTE)) / 2, y + height - 24, Type.NOTE, worn ? Surface.LIT : shown || over ? WHITE : QUIET);
         if (inside && remove != null) {
-            boolean aim = Page.area(x + TILE - REMOVE - 6, y + 6, REMOVE, REMOVE, button -> remove.run());
-            Page.rect(x + TILE - REMOVE - 6, y + 6, REMOVE, REMOVE, aim ? 0xFFD84747 : 0xFF1B1B1E);
+            boolean aim = Page.area(x + tile() - REMOVE - 6, y + 6, REMOVE, REMOVE, button -> remove.run());
+            Page.rect(x + tile() - REMOVE - 6, y + 6, REMOVE, REMOVE, aim ? 0xFFD84747 : 0xFF1B1B1E);
             Paint.begin();
-            Icon.X.draw(Paint.x(x + TILE - REMOVE + 2), Paint.y(y + 14), 14 * s, aim ? 0xFFFFFFFF : QUIET, false);
+            Icon.X.draw(Paint.x(x + tile() - REMOVE - 4), Paint.y(y + 8), Icon.BOX * s, aim ? 0xFFFFFFFF : QUIET, false);
             Paint.end();
             return true;
         }
         if (!worn) return inside;
         // The check sits in the corner of the outline.
         Paint.begin();
-        Paint.rect(Paint.x(x + TILE - 28), Paint.y(y), 28 * s, 26 * s, 0xFF000000 | accent.top);
-        Icon.CHECK.draw(Paint.x(x + TILE - 21), Paint.y(y + 6), 14 * s, 0xFFFFFFFF, false);
+        Paint.rect(Paint.x(x + tile() - 28), Paint.y(y), 28 * s, 26 * s, 0xFF000000 | accent.top);
+        Icon.CHECK.draw(Paint.x(x + tile() - 26), Paint.y(y), Icon.BOX * s, 0xFFFFFFFF, false);
         Paint.end();
         return inside;
     }
@@ -336,10 +338,10 @@ final class LookPage {
     private static void button(String label, float x, float y, float width, boolean accent, boolean enabled, Object key, Runnable action) {
         if (enabled) { Page.small(label, x, y, width, accent, key, button -> action.run()); return; }
         // Takes the click, so nothing behind it gets it.
-        Page.area(x, y, width, 43, button -> { });
+        Page.area(x, y, width, Page.SMALL, button -> { });
         float s = Paint.s;
-        Surface.raised(Paint.x(x), Paint.y(y), width * s, 43 * s, Surface.Size.SMALL, null, 0, false, false);
-        Surface.label(label, Paint.x(x), Paint.y(y), width * s, 43 * s, 19, 0.62f, false);
+        Surface.raised(Paint.x(x), Paint.y(y), width * s, Page.SMALL * s, Surface.Size.SMALL, null, 0, false, false);
+        Surface.label(label, Paint.x(x), Paint.y(y), width * s, Page.SMALL * s, Type.NOTE, 0.62f, false);
     }
 
     private static boolean slim(SkinImage skin) { return skin == null || skin == SkinImage.DEFAULT ? "slim".equals(DefaultPlayerSkin.getSkinType(player())) : skin.slim; }

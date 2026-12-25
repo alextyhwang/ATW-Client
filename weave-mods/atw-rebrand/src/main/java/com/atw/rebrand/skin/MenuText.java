@@ -47,9 +47,9 @@ public final class MenuText {
         if (titled) argb = Surface.TEXT;
         float unit = Paint.open(), size = titled ? Type.of(Type.ROW) : size(font, unit), middle = onButton ? MenuShapes.buttonMiddle() * unit : (float) (y + halfHeight) * unit;
         // Lunar draws a dark copy one unit away as a shadow; the design's falls further on buttons.
-        if (dark) { argb = onButton ? Surface.TEXT_SHADOW : 0xB0171721; middle = middle - (onButton ? 0 : unit) + (onButton ? 4 : 2) * Paint.s * Math.min(1, size / Paint.s / 19); x -= 1; }
-        if (titled) Type.draw(clean, size, (float) x * unit, middle - size * 0.375f - 0.6f * Paint.s, argb, 3 * Paint.s, Surface.DROP);
-        else Type.draw(clean, size, (float) x * unit, middle - size * 0.375f - 0.6f * Paint.s, argb);
+        if (dark) { argb = onButton ? Surface.TEXT_SHADOW : 0xB0171721; middle = middle - (onButton ? 0 : unit) + 2 * Paint.s; x -= 1; }
+        if (titled) Type.draw(clean, size, (float) x * unit, middle - size * 0.375f, argb, 2 * Paint.s, Surface.DROP);
+        else Type.draw(clean, size, (float) x * unit, middle - size * 0.375f, argb);
         Paint.close();
         return (float) x + Type.width(clean, size) / unit;
     }
@@ -87,7 +87,7 @@ public final class MenuText {
         // Text is measured before it is drawn, when another page may have left its scale.
         float before = Paint.s;
         Paint.measure();
-        try { return design > 30 ? Type.large(design * Paint.s) : Type.of(design); }
+        try { return Type.of(design > 30 ? Type.HEAD : Type.ROW); }
         finally { Paint.s = before; }
     }
 

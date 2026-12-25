@@ -16,9 +16,11 @@ import org.junit.jupiter.api.Test;
 /** The words in res/mod-texts.json as the Mods page uses them. */
 class ModAboutTest {
     /** Width and height of windows, from the smallest one Minecraft opens to 4K. */
-    private static final float[][] WINDOWS = {{854, 480}, {1024, 768}, {1080, 607}, {1280, 720}, {1366, 768}, {1600, 900}, {1920, 1080}, {2560, 1440}, {3440, 1440}, {3840, 2160}};
 
-    @AfterEach void back() { Paint.s = 1; }
+    @AfterEach void back() {
+        Paint.pretended = null;
+        Paint.s = 1;
+    }
 
     private static List<String[]> all() throws Exception {
         List<String[]> all = new ArrayList<>();
@@ -31,14 +33,15 @@ class ModAboutTest {
 
     @Test void everyLineFitsItsCardInOneRowInEveryWindow() throws Exception {
         java.util.Set<String> long_ = new java.util.TreeSet<>();
-        for (float[] window : WINDOWS) {
-            Paint.s = Paint.scale(window[0], window[1], true);
-            // The smallest windows cut a line with dots rather than make its letters unreadable.
-            if (Paint.s < 0.88f) continue;
+        for (float[] window : RowCheck.WINDOWS) {
+            Paint.pretended = window;
+            Paint.measure();
+            // The smallest windows cut a line with dots.
+            if (Room.card() < 336) continue;
             for (String[] mod : all()) {
                 String line = ModAbout.find(mod[0], mod[1], "newer").line;
                 assertTrue(Type.canDraw(line), mod[1]);
-                if (Page.width(line, Type.NOTE) > ModCard.LINE) long_.add(line);
+                if (Page.width(line, Type.NOTE) > ModCard.lineRoom()) long_.add(line);
             }
         }
         assertTrue(long_.isEmpty(), long_.size() + " too long:\n" + String.join("\n", long_));
@@ -74,8 +77,9 @@ class ModAboutTest {
 
     @Test void theWordsHaveRoomBesideTheSettings() throws Exception {
         java.util.Set<String> long_ = new java.util.TreeSet<>();
-        for (float[] window : new float[][] {{1280, 720}, {1920, 1080}, {2560, 1440}}) {
-            Paint.s = window[1] / 810;
+        for (float[] window : new float[][] {{1280, 720}, {1920, 1080}, {2560, 1440}, {2400, 1560, 2}}) {
+            Paint.pretended = window;
+            Paint.measure();
             for (String[] mod : all()) for (String client : new String[] {"1.8.9", "newer"}) if (!ModSide.fits(ModAbout.find(mod[0], mod[1], client).add("", mod[1].equals("minimap") ? "Modified by ATW Overlay" : ""))) long_.add(mod[1] + " " + client + " " + window[1]);
         }
         assertTrue(long_.isEmpty(), long_.toString());

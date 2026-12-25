@@ -27,11 +27,12 @@ final class Sprites {
         DynamicTexture[] pair = textures(id);
         if (pair == null) pair = textures("missing");
         if (pair == null) return;
-        if (shadow) Paint.texture(pair[1].getGlTextureId(), Math.round(x), Math.round(y + 3 * Paint.s), Math.round(size), Math.round(size), 0, 0, 1, 1, SHADOW);
+        if (shadow) Paint.texture(pair[1].getGlTextureId(), Math.round(x), Math.round(y + Paint.cell()), Math.round(size), Math.round(size), 0, 0, 1, 1, SHADOW);
         Paint.texture(pair[0].getGlTextureId(), Math.round(x), Math.round(y), Math.round(size), Math.round(size), 0, 0, 1, 1, 0xFFFFFFFF);
     }
 
     private static DynamicTexture[] textures(String id) {
+        if (Paint.dry()) return null;
         if (SPRITES.containsKey(id)) return SPRITES.get(id);
         DynamicTexture[] pair = null;
         try (InputStream in = Sprites.class.getResourceAsStream("/atw-rebrand/icons/" + id + ".png")) {
@@ -45,7 +46,7 @@ final class Sprites {
         return pair;
     }
 
-    /** The signed-in player's face with the design's dark frame; the stock avatar until it has loaded. */
+    /** The signed-in player's face in a dark frame of one GUI pixel, 36 design pixels in all; the stock avatar until it has loaded. */
     static void face(float x, float y, float size) {
         Minecraft game = Minecraft.getMinecraft();
         String name = game.getSession() == null ? null : game.getSession().getUsername();
@@ -54,16 +55,22 @@ final class Sprites {
             skin = null;
             requestSkin(game);
         }
-        if (skin == null) { draw("avatar", x, y, size, false); return; }
-        float line = size / 24;
+        if (skin == null) { avatar(x, y, size); return; }
+        float line = size / 18;
         Paint.begin();
-        Paint.rect(x + line, y + line, size - 2 * line, size - 2 * line, 0xFF15151F);
+        Paint.rect(x, y, size, size, 0xFF15151F);
         Paint.end();
         game.getTextureManager().bindTexture(skin);
         int id = game.getTextureManager().getTexture(skin).getGlTextureId();
-        float in = 2 * line, side = size - 4 * line;
+        float in = line, side = size - 2 * line;
         Paint.texture(id, x + in, y + in, side, side, 8 / 64f, 8 / 64f, 16 / 64f, 16 / 64f, 0xFFFFFFFF);
         Paint.texture(id, x + in, y + in, side, side, 40 / 64f, 8 / 64f, 48 / 64f, 16 / 64f, 0xFFFFFFFF);
+    }
+
+    /** The stock face without its frame, 18 of its 24 pixels, in the place of a real one. */
+    static void avatar(float x, float y, float size) {
+        DynamicTexture[] pair = textures("avatar");
+        if (pair != null) Paint.texture(pair[0].getGlTextureId(), Math.round(x), Math.round(y), size, size, 3 / 24f, 3 / 24f, 21 / 24f, 21 / 24f, 0xFFFFFFFF);
     }
 
     /** The Skin page changed it; the owner stays the same, so nothing asks for the old one again. */

@@ -20,12 +20,8 @@ final class Pages {
         return new double[] {(Display.getWidth() / 2.0 + (x - 720) * s) / g, (Display.getHeight() / 2.0 + (y - 405) * s) / g};
     }
 
-    /** Real pixels for one of the design: the window with the tabs uses more of a small window than the other pages. */
-    static double scale(double notch) {
-        double w = Display.getWidth(), h = Display.getHeight(), s = Math.min(w / 1440, h / 810);
-        if (s < 1 && notch == 1 && Mc.screen() != null && Mc.screen().getClass().getSimpleName().equals("ModsWindow")) s = Math.max(s, Math.min(1, Math.min(w / 1136, h / 696)));
-        return s * notch;
-    }
+    /** Real pixels for one of the design. */
+    static double scale(double notch) { return com.atw.rebrand.skin.RowTour.scale(); }
 
     static void point(double x, double y, double notch) {
         double[] at = at(x, y, notch);

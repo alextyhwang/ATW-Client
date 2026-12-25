@@ -36,30 +36,22 @@ final class Type {
     /** False for accents and other scripts the face lacks; callers keep the original text then. */
     static boolean canDraw(String text) { return FONT != null && !text.isEmpty() && FONT.canDisplayUpTo(text) < 0; }
 
+    /** What belongs to the font: its letters are this many cells tall, with stems of one cell. Another font changes this number and the file. */
+    static final int GRID = 8;
+    /** Cells from one line of text to the next; letters such as l may be one cell taller than a capital, so there is one free above. */
+    static final int LINE = 10;
     /**
-     * The sizes there are, in design pixels: small words such as descriptions and buttons, a row with its values, a title, and the name on a large
-     * picture. {@link #of} takes whatever a page asks for to the nearest of them, so that a list cannot have two. BAR is for what leads through a
-     * page: its sections, its search, the groups at its side. They are quieter than the rows they lead to.
+     * The sizes there are, in design pixels. A cell of the font is one GUI pixel in everything a page says, and two in the name on a large picture.
+     * What belongs together is told apart by its color: a row (ROW), what leads through a page (BAR), and small words (NOTE).
      */
-    static final float NOTE = 17, ROW = 20, TITLE = 24, HEAD = 28, BAR = NOTE;
-    /** What belongs to the font: its stems are an eighth of its size, so only multiples of GRID real pixels give all of them the same whole width. Below LEAST nobody can read it. */
-    static final int GRID = 8, LEAST = 16;
-    /** How much larger than the design a size may come out: hardly at all for small words, of which there are many, more for the few of a title or on a large button. */
-    static float over(float step) { return step == NOTE ? 0.07f : step == ROW ? 0.1f : 0.12f; }
+    static final float NOTE = 2 * GRID, ROW = NOTE, BAR = NOTE, HEAD = 2 * NOTE;
+    /** Letters are never smaller than this, in real pixels. */
+    static final int LEAST = Room.LEAST * GRID;
 
-    static float step(float design) { return design < 19.5f ? NOTE : design < 23 ? ROW : design < 26 ? TITLE : HEAD; }
+    static float step(float design) { return design <= ROW ? ROW : HEAD; }
 
     /** The real pixels for a size of the design in this window. */
-    static float of(float design) { return of(design, Paint.s); }
-
-    private static float of(float design, float s) { return below(step(design) * s * (1 + over(step(design)))); }
-
-    /** The largest size of the font that is hardly larger than this. The next one up where none is close would make small windows shout. */
-    static float size(float wanted) { return below(wanted * (1 + over(NOTE))); }
-
-    static float large(float wanted) { return below(wanted * (1 + over(HEAD))); }
-
-    private static float below(float most) { return Math.max(LEAST, GRID * (float) Math.floor(most / GRID)); }
+    static float of(float design) { return Math.max(GRID, GRID * (float) Math.floor(step(design) * Paint.s / GRID + 0.001f)); }
 
     /** For Minecraft's own screens, where everything follows its GUI scale and the smallest one is small. */
     static float small(float wanted) {
@@ -67,16 +59,6 @@ final class Type {
         if (up == 2 * GRID) return wanted < 1.5f * GRID ? GRID : up;
         return up <= GRID || up <= wanted * 1.12f || up - GRID < wanted * 0.85f ? up : up - GRID;
     }
-
-    /** One size for words that belong together, such as tabs: the largest, up to the design's, at which each fits its room. All in real pixels. */
-    static float together(float design, float room, String... words) {
-        float size = of(design);
-        for (String word : words) while (size > LEAST && canDraw(word) && width(word, size) > room) size -= GRID;
-        return size;
-    }
-
-    /** All words of the loading screen are as large as the main menu's small ones. s is the page's scale; the launcher has the same (src/launch/launchshow.cpp). */
-    static float loading(float s) { return of(ROW, s * MainMenu.SIZE); }
 
     private static boolean onGrid(float size) { return size % GRID == 0; }
 
@@ -93,15 +75,31 @@ final class Type {
         return width;
     }
 
-    private static float measured(String text, float size) {
-        if (!onGrid(size)) return (float) FONT.deriveFont(size).getStringBounds(text, CONTEXT).getWidth();
-        int width = 0;
-        for (int i = 0; i < text.length(); i++) width += advance(text.charAt(i), size);
-        return width;
+    /** The same in design pixels, where a half cell is one: no rounding, and the same at every size. */
+    static float share(String text, float design) {
+        Integer known = SHARES.get(text);
+        if (known == null) {
+            if (SHARES.size() > 4000) SHARES.clear();
+            SHARES.put(text, known = before(text, text.length()));
+        }
+        return known * step(design) / STEPS;
     }
 
-    /** Whole pixels, or every letter after a narrow one would start between two. */
-    private static int advance(char letter, float size) { return Math.round(size * (float) FONT.deriveFont(1024f).getStringBounds(String.valueOf(letter), CONTEXT).getWidth() / 1024); }
+    private static final java.util.Map<String, Integer> SHARES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static float measured(String text, float size) {
+        if (!onGrid(size)) return (float) FONT.deriveFont(size).getStringBounds(text, CONTEXT).getWidth();
+        return (float) Math.ceil(before(text, text.length()) * size / STEPS);
+    }
+
+    /** Half cells, in which the letters of the face are measured. So words take the same share of a page at every size, and a page never changes its layout with it. */
+    private static final int STEPS = 2 * GRID;
+
+    private static int before(String text, int end) {
+        int width = 0;
+        for (int i = 0; i < end; i++) width += Math.round(STEPS * (float) FONT.deriveFont(1024f).getStringBounds(text.substring(i, i + 1), CONTEXT).getWidth() / 1024);
+        return width;
+    }
 
     /** A letter with every corner moved to a whole pixel. Stems span two of the face's sixteen steps, so all keep the same width. */
     private static Path2D letter(char letter, float size, double x, double y) {
@@ -125,7 +123,7 @@ final class Type {
             if (Paint.dry()) return;
         }
         Label label = label(text, size);
-        Paint.texture(label.texture.getGlTextureId(), Math.round(x) - PAD, Math.round(y) - PAD, label.width, label.height, 0, 0, 1, 1, argb);
+        Paint.texture(label.texture.getGlTextureId(), Math.round(x) - PAD, Math.round(y) - above(size), label.width, label.height, 0, 0, 1, 1, argb);
     }
 
     static void draw(String text, float size, float x, float y, int argb, float drop, int shadow) {
@@ -148,19 +146,19 @@ final class Type {
         return created;
     }
 
+    /** What a picture has above the capitals. */
+    private static int above(float size) { return PAD + (int) Math.ceil(size / GRID); }
+
     static BufferedImage raster(String text, float size) {
-        BufferedImage image = new BufferedImage((int) Math.ceil(width(text, size)) + 2 * PAD, (int) Math.ceil(size * 1.05f) + 2 * PAD, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage image = new BufferedImage((int) Math.ceil(width(text, size)) + 2 * PAD, (int) Math.ceil(size * 1.05f) + above(size) + PAD, BufferedImage.TYPE_INT_ARGB);
         Graphics2D out = image.createGraphics();
         out.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         out.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
         out.setFont(FONT.deriveFont(size));
         out.setColor(Color.WHITE);
-        int left = PAD, line = PAD + Math.round(size * 0.75f);
+        int left = PAD, line = above(size) + Math.round(size * 0.75f);
         if (!onGrid(size)) out.drawString(text, left, line);
-        else for (int i = 0; i < text.length(); i++) {
-            out.fill(letter(text.charAt(i), size, left, line));
-            left += advance(text.charAt(i), size);
-        }
+        else for (int i = 0; i < text.length(); i++) out.fill(letter(text.charAt(i), size, left + Math.round(before(text, i) * size / STEPS), line));
         out.dispose();
         // Fully transparent pixels stay white so filtering never darkens an edge.
         for (int y = 0; y < image.getHeight(); y++) for (int x = 0; x < image.getWidth(); x++)

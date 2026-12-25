@@ -49,24 +49,24 @@ final class ProfilesPage {
     static void draw() {
         List<Profile> all = LunarProfiles.all();
         boolean room = LunarProfiles.there() && all.size() < LunarProfiles.MOST;
-        SCROLL.measure((all.size() + (room ? 1 : 0)) * 89 - 12, ModsWindow.END - ModsWindow.TOP);
+        SCROLL.measure((all.size() + (room ? 1 : 0)) * 88 - 12, Room.end - Room.top);
         if (naming != null && !NAME.focused()) done();
-        Page.clip(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.END - ModsWindow.TOP);
-        float y = ModsWindow.TOP - SCROLL.at();
+        Page.clip(Room.left, Room.top, Room.width, Room.end - Room.top);
+        float y = Room.top - SCROLL.at();
         for (Profile each : all) {
             row(each, y);
-            y += 89;
+            y += 88;
         }
         if (room) {
-            boolean over = Page.area(ModsWindow.LEFT, y, ModsWindow.WIDTH, 77, then(LunarProfiles::add));
-            Page.rect(ModsWindow.LEFT, y, ModsWindow.WIDTH, 77, over ? 0xFF303032 : 0xFF2A2A2C);
+            boolean over = Page.area(Room.left, y, Room.width, 76, then(LunarProfiles::add));
+            Page.rect(Room.left, y, Room.width, 76, over ? 0xFF303032 : 0xFF2A2A2C);
             Paint.begin();
-            Icon.PLUS.draw(Paint.x(223), Paint.y(y + 29.5f), 18 * Paint.s, over ? Surface.LIT : Surface.QUIET, true);
+            Icon.PLUS.draw(Paint.x(Room.left + 26), Paint.y(y + 26), Icon.BOX * Paint.s, over ? Surface.LIT : Surface.QUIET, true);
             Paint.end();
-            Page.text("New profile from these settings", 269, Page.top(y + 38.5f, 22), 22, over ? Surface.LIT : Surface.QUIET);
+            Page.text("New profile from these settings", Room.left + 76, Page.top(y + 38, Type.ROW), Type.ROW, over ? Surface.LIT : Surface.QUIET);
         }
         Page.unclip();
-        SCROLL.bar(1256, ModsWindow.TOP, ModsWindow.END - ModsWindow.TOP);
+        SCROLL.bar( Room.top, Room.end - Room.top);
     }
 
     private static void use(Profile profile) {
@@ -76,22 +76,22 @@ final class ProfilesPage {
     }
 
     private static void row(Profile profile, float y) {
-        if (y > ModsWindow.END || y + 77 < ModsWindow.TOP) return;
-        Page.rect(ModsWindow.LEFT, y, ModsWindow.WIDTH, 77, 0xFF343435);
-        float left = 223, width = profile.active() ? 82.2f : 73.9f, x = 1227 - width;
-        if (profile.name().equals(naming)) NAME.draw(left, Page.top(y + 38.5f, 22), 560, 22, false);
+        if (y > Room.end || y + 76 < Room.top) return;
+        Page.rect(Room.left, y, Room.width, 76, 0xFF343435);
+        float left = Room.left + 30, width = profile.active() ? 84 : 76, x = Columns.right() - width;
+        if (profile.name().equals(naming)) NAME.draw(left, Page.top(y + 38, Type.ROW), Room.width - 290, Type.ROW, false);
         else {
-            Page.area(left, y, 560, 77, then(() -> {
+            Page.area(left, y, Room.width - 290, 76, then(() -> {
                 naming = profile.name();
                 NAME.set(profile.shown());
                 NAME.focus(true);
             }));
-            Page.text(Page.fit(profile.shown(), 22, 560), left, Page.top(y + 38.5f, 22), 22, Surface.TEXT);
+            Page.text(Page.fit(profile.shown(), Type.ROW, Room.width - 290), left, Page.top(y + 38, Type.ROW), Type.ROW, Surface.TEXT);
         }
-        Page.small(profile.active() ? "Active" : "Apply", x, y + 17, width, profile.active(), profile.name(), then(() -> { if (!profile.active()) use(profile); }));
+        Page.small(profile.active() ? "Active" : "Apply", x, y + 14, width, profile.active(), profile.name(), then(() -> { if (!profile.active()) use(profile); }));
         if (!LunarProfiles.removable(profile)) return;
         boolean sure = profile.name().equals(leaving) && System.nanoTime() - asked < SURE;
-        Page.small(sure ? "Sure?" : "Delete", x - 106, y + 17, 94, false, profile.name() + " delete", then(() -> {
+        Page.small(sure ? "Sure?" : "Delete", x - 106, y + 14, 94, false, profile.name() + " delete", then(() -> {
             if (sure) LunarProfiles.remove(profile);
             leaving = sure ? null : profile.name();
             asked = System.nanoTime();

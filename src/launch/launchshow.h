@@ -77,7 +77,7 @@ public:
     // The color of a square; down runs from 0 at the top of a letter to 1.
     static Inks ink(bool accented, double down);
     // ATW CLIENT with its soft shadow, which takes this margin around it. s is the shadow's scale.
-    static QImage wordmark(float width, float s, int& margin);
+    static QImage wordmark(int unit, int& margin);
 
     // No start of this version has reached its menu yet.
     static bool neverStarted(const QString& gameVersion);
@@ -110,8 +110,8 @@ private:
     struct Tile { QRect rect; float start; bool done; bool heard = false; };
     struct Art { QImage loading, home, title; int margin = 0; };    // loading: the start of the flight where there is one
 
-    static QVector<Block> title(float centerX, float top, float width);
-    static Art paintArt(const QString& gameVersion, const QString& cover, QSize size, float titleWidth, float s);
+    static QVector<Block> title(float centerX, float top, int unit);
+    static Art paintArt(const QString& gameVersion, const QString& cover, QSize size, int unit);
     void plan();
     void step();
     void watch();
@@ -151,6 +151,14 @@ private:
     void paintBlocks(QPainter& painter, double t);
     void paintFlying(QPainter& painter, const QRectF& base, const QRectF& small, double scale, float k, float s, const std::function<double(int)>& gone);
     int typeSize() const;
+    // Real pixels for one GUI pixel in a picture of this many, on a screen with that many for a point.
+    static int cell(int wide, int tall, float scale);
+    // The track and the bar in it, in design pixels: a tiny window has less room.
+    float trackWide() const;
+    float barWide() const { return trackWide() - 12; }
+    // The middle of the picture as the game counts it, on a whole pixel.
+    float middle() const { return float(game.x() + int(game.width()) / 2); }
+    float center() const { return float(game.y() + int(game.height()) / 2); }
     void words(QPainter& painter, const QString& text, int size, float x, float y, float drop, const QColor& color, float opacity) const;
     int wordsWidth(const QString& text, int size) const;
     void raised(QPainter& painter, QRectF face, float edge, float blur, float spread, float glow, float opacity) const;

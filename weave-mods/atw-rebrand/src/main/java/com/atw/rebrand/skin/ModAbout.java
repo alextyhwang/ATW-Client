@@ -24,8 +24,6 @@ final class ModAbout {
     private static final JsonObject WORDS = read();
     private static final Map<String, List<String>> WRAPPED = new HashMap<>();
 
-    private static float sizedFor, nameSize;
-
     final String name, line;
     /** False for words from a mod's own file, which can be of any length. */
     final boolean ours;
@@ -99,19 +97,6 @@ final class ModAbout {
 
     private static String word(JsonObject from, String key) { return from.has(key) ? from.get(key).getAsString() : ""; }
 
-    /** One size for the names of all cards: the larger one where nearly every name has room for it. In between, letters that only grow by whole pixels are too wide. */
-    static float nameSize() {
-        if (sizedFor == Paint.s) return nameSize;
-        sizedFor = Paint.s;
-        int all = 0, cut = 0;
-        for (java.util.Map.Entry<String, com.google.gson.JsonElement> group : WORDS.entrySet())
-            for (java.util.Map.Entry<String, com.google.gson.JsonElement> mod : group.getValue().getAsJsonObject().entrySet()) {
-                all++;
-                if (Page.width(word(mod.getValue().getAsJsonObject(), "name"), Type.ROW) > ModCard.nameRoom(true)) cut++;
-            }
-        return nameSize = cut * 25 <= all ? Type.ROW : Type.NOTE;
-    }
-
     /** Measuring letters is slow, and the same words are asked for in every frame. */
     static List<String> wrap(String text, float size, float room) {
         if (WRAPPED.size() > 600) WRAPPED.clear();
@@ -121,26 +106,27 @@ final class ModAbout {
     // ---- The page: ModSide has the words, this the bar above ----
 
     /**
-     * The bar of a mod's page has the columns of the page below it: back, icon and name above {@link ModSide}; from SEARCH on the
+     * The bar of a mod's page has the columns of the page below it: back and name above {@link ModSide}; from SEARCH on the
      * search field, a state such as "Locked by server", the actions and the switch above the settings. Everything has its middle on
      * {@link ModsWindow#MIDDLE}. end is where the controls on the right begin.
      */
-    static void bar(String icon, String name, String state, float end, Page.Action back) {
-        Page.rect(ModsWindow.LEFT, ModsWindow.TOP, ModsWindow.WIDTH, ModsWindow.BAR, 0xFF1B1B1E);
-        float left = ModsWindow.LEFT + ModsWindow.INSET, middle = ModsWindow.MIDDLE;
+    static void bar(String name, String state, float end, Page.Action back) {
+        Page.rect(Room.left, Room.top, Room.width, Room.BAR, 0xFF1B1B1E);
+        float left = Room.left + Room.INSET, middle = Room.middle;
         // The arrow is narrower than its square; its tip is above the words of the page.
-        Page.icon(Icon.LEFT, left - 15, middle - 21, 42, 20, "All mods", back);
-        Sprites.draw(Sprites.has(icon) ? icon : "missing", Paint.x(left + 34), Paint.y(middle - 16), 32 * Paint.s, true);
-        Page.line(Page.fit(name, Type.ROW, SEARCH - left - 78 - 16), left + 78, middle, Type.ROW, Surface.TEXT);
-        if (!state.isEmpty()) Page.line(state, end - 16 - Page.width(state, 17), middle, 17, 0xFFFFB45E);
+        Page.icon(Icon.LEFT, left - 16, middle - 22, 44, "All mods", back);
+        Page.line(Page.fit(name, Type.ROW, search() - left - 32 - 16), left + 32, middle, Type.ROW, Surface.TEXT);
+        if (!state.isEmpty()) Page.line(state, end - 16 - Page.width(state, Type.NOTE), middle, Type.NOTE, 0xFFFFB45E);
     }
 
     /** Where the search field begins, above the names of the settings, and how wide its text can be. */
-    static final float SEARCH = ModSide.START + ModsWindow.INSET, ROOM = 240;
+    static float search() { return Room.start + Room.INSET; }
+
+    static final float ROOM = 240;
 
     /** The mod's own switch at the right end of the bar, where the switches of its settings are too. */
     static void toggle(boolean on, Object key, Page.Action flip) {
-        boolean hovered = Page.area(1161, ModsWindow.TOP, 76, ModsWindow.BAR, flip);
-        Surface.toggle(Paint.x(1171), Paint.y(ModsWindow.MIDDLE - 11.5f), on, Surface.flip(key, on), hovered ? 1 : 0);
+        boolean hovered = Page.area(Columns.right() - 66, Room.top, 76, Room.BAR, flip);
+        Surface.toggle(Paint.x(Columns.right() - Columns.SWITCH), Paint.y(Room.middle - 12), on, Surface.flip(key, on), hovered ? 1 : 0);
     }
 }

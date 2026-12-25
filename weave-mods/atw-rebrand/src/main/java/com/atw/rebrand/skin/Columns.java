@@ -9,13 +9,13 @@ import java.util.Map;
  * long name, and a name that is still too long is cut. Design pixels.
  */
 final class Columns {
-    static final float ROW = 57, LEFT = ModsWindow.INSET, RIGHT = 1227;
+    static final float ROW = 56, LEFT = Room.INSET;
     /** Between two parts, and between a value and its slider. */
     private static final float GAP = 14, VALUE = 24;
-    static final float RESET = 38, SWITCH = 56, BUTTON = 200, BUTTON_HIGH = 36, KNOB = 26;
-    private static final float LONG = 267, SHORT = 130, WIDEST = 170;
+    static final float RESET = 36, SWITCH = 56, BUTTON = 200, BUTTON_HIGH = 32, ABOVE = (ROW - BUTTON_HIGH - 4) / 2, KNOB = 28;
+    private static final float LONG = 268, SHORT = 100, WIDEST = 170;
     /** The button behind a control that sets something for all mods at once, and where the control ends then. */
-    static final float APPLY = 98, BEFORE_APPLY = RIGHT - APPLY - 16;
+    static final float APPLY = 98;
     /** The widest value a slider has had, so that its track does not move while the number changes. */
     private static final Map<Object, Float> VALUES = new HashMap<>();
     private static float valuesFor;
@@ -23,6 +23,18 @@ final class Columns {
     private static String also = "";
 
     private Columns() {}
+
+    /** Where the controls of a row end, and where one ends that has the button for all mods behind it. */
+    static float right() { return Room.right - Room.INSET; }
+
+    static float beforeApply() { return right() - APPLY - 16; }
+
+    /** Where the arrows around a choice begin, and the middle between them. */
+    static float back() { return right() - 300; }
+
+    static float next() { return right() - 36; }
+
+    static float chosen() { return right() - 150; }
 
     /** For the rows of a search: drawing is one row with this word behind its name. */
     static void also(String word, Runnable drawing) {
@@ -38,7 +50,7 @@ final class Columns {
         valuesFor = Paint.s;
         float wide = VALUES.merge(key, Math.max(56, Math.min(WIDEST, Page.wide(value, Type.ROW))), Math::max);
         float room = end - left - LEFT - wide(name) - 2 * GAP - RESET - wide - VALUE;
-        return end - Math.max(SHORT, Math.min(LONG, room));
+        return end - 2 * (float) Math.floor(Math.max(SHORT, Math.min(LONG, room)) / 2);
     }
 
     /** Draws the value in front of a track that begins at from. Returns where the sign for resetting ends, which keeps its place. */
@@ -54,31 +66,31 @@ final class Columns {
         float s = Paint.s, middle = y + ROW / 2;
         Paint.mark("slider", "", Paint.x(from), Paint.y(middle - 12), (end - from) * s, 24 * s);
         Paint.begin();
-        Paint.rect(Paint.x(from), Paint.y(middle - 5), (end - from) * s, 11 * s, 0xFF222329);
-        Paint.rect(Paint.x(from), Paint.y(middle - 5), (end - from) * s, 3 * s, 0x52121317);
+        Paint.rect(Paint.x(from), Paint.y(middle - 6), (end - from) * s, 12 * s, 0xFF222329);
+        Paint.rect(Paint.x(from), Paint.y(middle - 6), (end - from) * s, 2 * s, 0x52121317);
         Paint.end();
-        Surface.raised(Paint.x(from + (end - from - KNOB) * (float) Math.max(0, Math.min(1, share))), Paint.y(middle - 11), KNOB * s, 22 * s, Surface.Size.SWITCH, Theme.accent(), lit ? 1 : 0, false, true);
+        Surface.raised(Paint.loose(from + (end - from - KNOB) * (float) Math.max(0, Math.min(1, share))), Paint.y(middle - 12), KNOB * s, 22 * s, Surface.Size.SWITCH, Theme.accent(), lit ? 1 : 0, false, true);
     }
 
-    static void toggle(float end, float y, boolean on, float progress, boolean hovered) { Surface.toggle(Paint.x(end - SWITCH), Paint.y(y + ROW / 2 - 11.5f), on, progress, hovered ? 1 : 0); }
+    static void toggle(float end, float y, boolean on, float progress, boolean hovered) { Surface.toggle(Paint.x(end - SWITCH), Paint.y(y + ROW / 2 - 12), on, progress, hovered ? 1 : 0); }
 
     /** The button at the right end of a row. */
     static void button(String label, float y, boolean accent, Object key, Page.Action action) {
-        Page.button(label, RIGHT - BUTTON, y + (ROW - BUTTON_HIGH) / 2, BUTTON, BUTTON_HIGH, Surface.Size.SMALL, Type.NOTE, accent, key, action);
+        Page.button(label, right() - BUTTON, y + ABOVE, BUTTON, BUTTON_HIGH, Surface.Size.SMALL, Type.NOTE, accent, key, action);
     }
 
-    static boolean overButton(float y) { return Page.over(RIGHT - BUTTON, y + (ROW - BUTTON_HIGH) / 2, BUTTON, BUTTON_HIGH); }
+    static boolean overButton(float y) { return Page.over(right() - BUTTON, y + ABOVE, BUTTON, BUTTON_HIGH); }
 
     static void apply(String label, float y, Object key, Page.Action action) {
-        float top = y + (ROW - BUTTON_HIGH) / 2;
-        Page.button(label, RIGHT - APPLY, top, APPLY, BUTTON_HIGH, Surface.Size.SMALL, Type.NOTE, false, key, action);
-        if (Page.over(RIGHT - APPLY, top, APPLY, BUTTON_HIGH)) Page.tip("Set this for all mods");
+        float top = y + ABOVE;
+        Page.button(label, right() - APPLY, top, APPLY, BUTTON_HIGH, Surface.Size.SMALL, Type.NOTE, false, key, action);
+        if (Page.over(right() - APPLY, top, APPLY, BUTTON_HIGH)) Page.tip("Set this for all mods");
     }
 
     /** The way back to the default, in front of a part that begins at free. Returns what is free then. */
     static float reset(float free, float y, Page.Action action) {
-        Page.icon(Icon.RESET, free - RESET - 5, y + (ROW - RESET) / 2, RESET, 16, "Reset to default", action);
-        return free - RESET - 5;
+        Page.icon(Icon.RESET, free - RESET - 4, y + (ROW - RESET) / 2, RESET, "Reset to default", action);
+        return free - RESET - 4;
     }
 
     /** Small words in front of a part that begins at free. Where they would push the name away, the shorter ones take their place. */

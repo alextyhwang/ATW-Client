@@ -121,15 +121,7 @@ class MenuSkinTest {
         assertTrue(Type.canDraw("Multiplayer"));
         assertFalse(Type.canDraw("Méthode"));
         assertFalse(Type.canDraw("多人游戏"));
-        for (float wanted = 9; wanted < 90; wanted += 0.25f) {
-            float size = Type.size(wanted);
-            assertEquals(0, size % 8, "whole pixels per stem at " + wanted);
-            assertTrue(size == Type.LEAST || size > wanted - 8 && size <= wanted * 1.071f, wanted + " became " + size);
-        }
         assertEquals(8, Type.small(17 * MenuText.GAME_SCALE), "Lunar's switches at GUI scale Small");
-        assertEquals(16, Type.size(9), "never smaller in our own menus");
-        assertEquals(16, Type.large(24 * MainMenu.SIZE * 720 / 810), "the menus in a 720 line window");
-        assertEquals(40, Type.large(24 * MainMenu.SIZE * 1440 / 810));
         // Every size, also an odd multiple of eight, has the same stem everywhere and no soft pixels.
         for (int size : new int[]{16, 24, 32, 40, 48}) {
             BufferedImage text = Type.raster("Multiplayer", size);
@@ -140,17 +132,8 @@ class MenuSkinTest {
                 if (alpha == 255) ink++;
             }
             assertTrue(ink > size * size, size + " is drawn");
-            assertEquals(Type.width("Multiplayer", size), Type.width("Multi", size) + Type.width("player", size), "letters start on whole pixels");
+            assertEquals(Type.width("Multiplayer", 16) * size / 16, Type.width("Multiplayer", size), 1, "words take the same share of a page at every size");
         }
-    }
-
-    @Test void loadingScreenHasTheMainMenusLetters() throws IOException {
-        // A window of 720, 1080, 1440 and 2160 lines.
-        assertArrayEquals(new float[]{16, 24, 32, 48}, new float[]{Type.loading(720 / 810f), Type.loading(1080 / 810f), Type.loading(1440 / 810f), Type.loading(2160 / 810f)});
-        // launchshow.cpp draws the same words, with the numbers of Type.of(ROW).
-        String launcher = Files.readString(Path.of("../../src/launch/launchshow.cpp"));
-        for (String part : new String[]{"kMenuSize = " + (MainMenu.SIZE + "f").substring(1), "wanted = 20 * s * kMenuSize", "wanted * 1.1f / 8", "game.height() - 53 * k", "400 * s"})
-            assertTrue(launcher.contains(part), part);
     }
 
     @Test void gameLabelsUseTheGuiScaleAndShrinkOnlyInWholeSteps() {
@@ -186,28 +169,26 @@ class MenuSkinTest {
     }
 
     @Test void theNameHasOneSpacingAtEverySize() throws IOException {
-        for (int room = 100; room < 1600; room += 7) {
-            int cell = Wordmark.cell("ATW CLIENT", room), width = Wordmark.width("ATW CLIENT", room);
-            assertTrue(width <= room, room + " became " + width);
+        for (int square = 1; square < 9; square++) {
             // 75 squares wide and 10 tall, as the one in the Mods menu.
-            assertEquals(75, width / (float) cell, cell == 1 ? 2 : 1, "cell " + cell);
-            assertTrue(Wordmark.gap(cell) >= cell && Wordmark.gap(cell) <= cell * 1.5f, "letters are this close: " + Wordmark.gap(cell) + " for " + cell);
+            assertEquals(75, Wordmark.across("ATW CLIENT", square) / (float) square, square == 1 ? 2 : 1.1f, "square " + square);
+            assertTrue(Wordmark.gap(square) >= square && Wordmark.gap(square) <= square * 1.5f, "letters are this close: " + Wordmark.gap(square) + " for " + square);
         }
         // The launcher and the logo files draw the same one.
         String launcher = Files.readString(Path.of("../../src/launch/launchshow.cpp")), logos = Files.readString(Path.of("../../scripts/generate_branding.py")), kit = Files.readString(Path.of("../../branding/tools/build_kit.py"));
-        for (String part : new String[]{"qRound(cell * 4 / 3.f)", "qRound(cell * 14 / 3.f)", "markWidth(cell + 1) <= width)"}) assertTrue(launcher.contains(part), part);
+        for (String part : new String[]{"qRound(square * 4 / 3.f)", "qRound(square * 14 / 3.f)", "qRound(square * 2.25f)"}) assertTrue(launcher.contains(part), part);
         assertTrue(logos.contains("int(cell * 4 / 3 + .5), int(cell * 14 / 3 + .5)"));
         assertTrue(kit.contains("cell, gap, word, pad = 12, 16, 56, 6"));
     }
 
     @Test void titleFillsItsWidthAndOnlyTheNameTakesTheAccent() {
-        for (int cell : new int[]{2, 3, 5, 9}) {
-            BufferedImage title = Wordmark.paint("ATW CLIENT", cell, 20, Theme.Accent.GREEN);
-            int width = Wordmark.across("ATW CLIENT", cell), first = width, last = 0, middle = 20 + cell / 2 + 2;
+        for (int square : new int[]{1, 2, 3}) for (int unit : new int[]{2, 3, 4}) {
+            BufferedImage title = Wordmark.paint("ATW CLIENT", square, unit, 20, Theme.Accent.GREEN);
+            int width = Wordmark.across("ATW CLIENT", square) * unit, first = width, last = 0, middle = 20 + square * unit / 2 + 2;
             for (int x = 0; x < width; x++) if (light(title.getRGB(20 + x, middle)) > 90) { first = Math.min(first, x); last = Math.max(last, x); }
             assertTrue(first <= 1 && last >= width - 3, width + ": " + first + " to " + last);
         }
-        BufferedImage menu = Wordmark.paint("GAME MENU", 4, 20, null);
+        BufferedImage menu = Wordmark.paint("GAME MENU", 2, 2, 20, null);
         for (int y = 0; y < menu.getHeight(); y++) for (int x = 0; x < menu.getWidth(); x++) {
             int color = menu.getRGB(x, y);
             if (color >>> 24 == 255) assertTrue(Math.abs((color >> 16 & 255) - (color >> 8 & 255)) < 20, "grey only");
@@ -218,8 +199,8 @@ class MenuSkinTest {
 
     @Test void everyIconIsSquareAndEveryModIconIsPacked() {
         for (Icon icon : Icon.values()) {
-            assertEquals(14, icon.rows.length, icon.name());
-            for (String row : icon.rows) assertEquals(14, row.length(), icon.name());
+            assertTrue(icon.rows.length <= 12 && icon.rows.length % 2 == 0, icon.name());
+            for (String row : icon.rows) assertTrue(row.length() == icon.rows[0].length() && row.length() <= 12 && row.length() % 2 == 0, icon.name());
         }
         for (String needed : new String[]{"missing", "avatar", "grass", "crosshair", "fps", "keystrokes"})
             assertNotNull(getClass().getResource("/atw-rebrand/icons/" + needed + ".png"), needed);

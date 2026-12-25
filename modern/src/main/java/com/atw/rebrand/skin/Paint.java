@@ -13,7 +13,6 @@ import com.atw.modern.old.Textures;
 final class Paint {
     static final float DESIGN_WIDTH = 1440, DESIGN_HEIGHT = 810;
     static float s = 1;
-    private static float notch = 1;
     /** Applied to everything drawn while a menu arrives or leaves. */
     static float alpha = 1, lift = 0;
     private static final Batch BATCH = new Batch(), PICTURE = new Batch();
@@ -23,49 +22,44 @@ final class Paint {
     /** A window of this size for tests: then nothing is drawn, only marked. */
     static float[] pretended;
 
+    /** Real pixels for a point of the screen the window is on: 2 on a MacBook, 1 elsewhere. A test names it behind its window, or with -Datw.pointScale in a game. */
+    static float screen() { return dry() ? pretended.length > 2 ? pretended[2] : 1 : Display.scale(); }
+
     static boolean dry() { return pretended != null; }
 
     static float windowWidth() { return dry() ? pretended[0] : Display.getWidth(); }
 
     static float windowHeight() { return dry() ? pretended[1] : Display.getHeight(); }
 
-    static float x(float design) { return windowWidth() / 2 + (design - DESIGN_WIDTH / 2) * s; }
+    /** Real pixels in one GUI pixel, of which everything is made; the design has two for each. */
+    static float cell() { return 2 * s; }
 
-    static float y(float design) { return windowHeight() / 2 + (design - DESIGN_HEIGHT / 2) * s; }
+    /** The nearest whole GUI pixel. */
+    static float whole(float real) { return Math.round(real / cell()) * cell(); }
 
-    /** Set while the window with the tabs draws or is clicked. Below the design's size it takes the margin around it too, because letters stay as large as they are. */
-    private static boolean roomy;
+    /** Design x measured from the middle, so wide windows keep the layout centered. Always on a whole GUI pixel, whatever the words before it measure. */
+    static float x(float design) { return (float) Math.floor(windowWidth() / 2) + whole((design - DESIGN_WIDTH / 2) * s); }
+
+    /** The same for what moves, such as the handle of a slider. */
+    static float loose(float design) { return (float) Math.floor(windowWidth() / 2) + (design - DESIGN_WIDTH / 2) * s; }
+
+    /** A list that moves stands on whole real pixels, so this does not round. */
+    static float y(float design) { return (float) Math.floor(windowHeight() / 2) + (design - DESIGN_HEIGHT / 2) * s; }
+
+    /** The other way round, for the pointer. */
+    static float design(float real, boolean across) { return (real - (float) Math.floor((across ? windowWidth() : windowHeight()) / 2)) / s + (across ? DESIGN_WIDTH : DESIGN_HEIGHT) / 2; }
+
     /** What was drawn where, for the tests; null in the game. */
     static java.util.List<Mark> marks;
+    /** The edges of every rectangle, left, top, right and bottom, for the test that all are on whole GUI pixels. */
+    static java.util.List<float[]> edges;
 
     /** Real pixels. what is "text", "button", "switch", "slider" or "icon". */
     record Mark(String what, String words, float x, float y, float width, float height) {}
 
     static void mark(String what, String words, float x, float y, float width, float height) { if (marks != null) marks.add(new Mark(what, words, x, y, width, height)); }
 
-    static void roomy(boolean on) {
-        roomy = on;
-        measure();
-    }
-
-    static float scale(float width, float height, boolean window) {
-        float page = Math.min(width / DESIGN_WIDTH, height / DESIGN_HEIGHT);
-        return Math.max(0.35f, window && page < 1 ? Math.max(page, Math.min(1, Math.min(width / 1136, height / 696))) : page);
-    }
-
-    static void measure() { s = notch * scale(windowWidth(), windowHeight(), roomy); }
-
-    static float notch() { return notch; }
-
-    static float full() { return s / notch; }
-
-    static void at(float size, Runnable painter) {
-        float was = notch;
-        notch = size;
-        measure();
-        try { painter.run(); }
-        finally { notch = was; measure(); }
-    }
+    static void measure() { s = Room.measure(windowWidth(), windowHeight(), screen()) / 2f; }
 
     /** Switches to real pixels. Returns the game's interface scale. */
     static float open() {
@@ -99,7 +93,7 @@ final class Paint {
 
     static void gradient(float x, float y, float width, float height, int top, int bottom) {
         float left = Math.round(x), up = Math.round(y), right = Math.round(x + width), down = Math.round(y + height);
-        if (right <= left || down <= up) return;
+        if (edges != null) edges.add(new float[] {x, y, x + width, y + height});
         quad(left, up, right, down, top, top, bottom, bottom);
     }
 

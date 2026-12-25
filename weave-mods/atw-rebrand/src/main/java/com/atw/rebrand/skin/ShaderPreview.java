@@ -72,7 +72,7 @@ final class ShaderPreview {
         Row row = looks.get(at);
         float s = Paint.s, wide = Paint.windowWidth(), tall = Paint.windowHeight();
         // The window's edges in design pixels.
-        float l = 720 - wide / 2 / s, r = 720 + wide / 2 / s, t = 405 - tall / 2 / s, b = 405 + tall / 2 / s;
+        float l = Paint.design(0, true), r = Paint.design(wide, true), t = Paint.design(0, false), b = Paint.design(tall, false);
         List<Integer> places = places();
         if (!places.isEmpty() && !places.contains(place)) place = places.get(0);
 
@@ -87,7 +87,7 @@ final class ShaderPreview {
             String[] names = new String[places.size()];
             for (int i = 0; i < names.length; i++) names[i] = NAMES[places.get(i)];
             float width = 104 * names.length + 8;
-            Page.segments(names, places.indexOf(place), 720 - width / 2, t + 24, width, 46, 19, true, SWITCH, chosen -> place = places.get(chosen));
+            Page.segments(names, places.indexOf(place), 720 - width / 2, t + 24, width, 44, Type.NOTE, true, SWITCH, chosen -> place = places.get(chosen));
         }
         if (looks.size() > 1) {
             arrow(Icon.LEFT, l + 24, looks, -1);
@@ -108,7 +108,7 @@ final class ShaderPreview {
         Paint.end();
         if (right == null) {
             String text = place == null ? "No picture" : "";
-            Page.text(text, 720 - Page.width(text, 22) / 2, 396, 22, Surface.TEXT);
+            Page.text(text, 720 - Page.width(text, Type.ROW) / 2, 397, Type.ROW, Surface.TEXT);
             return;
         }
         int a = ShaderPictures.texture(left, width, height), z = ShaderPictures.texture(right, width, height);
@@ -116,29 +116,29 @@ final class ShaderPreview {
         else Paint.texture(a, 0, 0, line, tall, 0, 0, line / wide, 1, 0xFFFFFFFF);
         if (z != 0) Paint.texture(z, line, 0, wide - line, tall, line / wide, 0, 1, 1, 0xFFFFFFFF);
         if (a == 0) return;
-        float s = Paint.s, grip = 26 * s;
+        float s = Paint.s, grip = 28 * s;
         Paint.begin();
         Paint.rect(line - 2 * s, 0, 4 * s, tall, 0xE6FFFFFF);
         Paint.softShadow(line - grip / 2, tall / 2 - grip, grip, 2 * grip, 10 * s, 0x66000000);
         Paint.rect(line - grip / 2, tall / 2 - grip, grip, 2 * grip, 0xFFF1F2F6);
-        Paint.rect(line - 5 * s, tall / 2 - 12 * s, 3 * s, 24 * s, 0xFF7B7D86);
-        Paint.rect(line + 2 * s, tall / 2 - 12 * s, 3 * s, 24 * s, 0xFF7B7D86);
+        Paint.rect(line - 6 * s, tall / 2 - 12 * s, 4 * s, 24 * s, 0xFF7B7D86);
+        Paint.rect(line + 2 * s, tall / 2 - 12 * s, 4 * s, 24 * s, 0xFF7B7D86);
         Paint.end();
-        float middle = 720 + (line - wide / 2) / s, y = 405 - tall / 2 / s + 96;
-        tag("Without", middle - 14 - Page.width("Without", 17) - 20, y);
+        float middle = Paint.design(line, true), y = Paint.design(0, false) + 96;
+        tag("Without", middle - 14 - Page.width("Without", Type.NOTE) - 20, y);
         tag("With", middle + 14, y);
     }
 
     private static void tag(String text, float x, float y) {
-        Page.rect(x, y, Page.width(text, 17) + 20, 32, 0xB3131316);
-        Page.text(text, x + 10, y + 10, 17, Surface.TEXT);
+        Page.rect(x, y, Page.width(text, Type.NOTE) + 20, 32, 0xB3131316);
+        Page.text(text, x + 10, y + 10, Type.NOTE, Surface.TEXT);
     }
 
     private static void arrow(Icon icon, float x, List<Row> looks, int by) {
         boolean over = Page.area(x, 405 - 40, 52, 80, button -> turn(looks, by));
         Page.rect(x, 405 - 40, 52, 80, over ? 0xE6313135 : 0x99131316);
         Paint.begin();
-        icon.draw(Paint.x(x + 15), Paint.y(405 - 11), 22 * Paint.s, over ? Surface.LIT : Surface.TEXT, true);
+        icon.draw(Paint.x(x + 6), Paint.y(405 - 20), 40 * Paint.s, over ? Surface.LIT : Surface.TEXT, true);
         Paint.end();
     }
 
@@ -150,11 +150,11 @@ final class ShaderPreview {
         Paint.rect(Paint.x(l), Paint.y(top), (r - l) * Paint.s, 84 * Paint.s + 1, 0xD9131316);
         Paint.end();
         float x = l + 32;
-        Page.text(row.name, x, top + 12, 28, Surface.LIT);
-        float after = x + Page.width(row.name, 28) + 16;
+        Page.text(row.name, x, top + 12, Type.HEAD, Surface.LIT);
+        float after = x + Page.width(row.name, Type.HEAD) + 16;
         if (!row.note.isEmpty()) {
-            Page.rect(after, top + 10, Page.width(row.note, 16) + 18, 26, 0xFF404046);
-            Page.text(row.note, after + 9, top + 17, 16, Surface.TEXT);
+            Page.rect(after, top + 10, Page.width(row.note, Type.NOTE) + 20, 28, 0xFF404046);
+            Page.text(row.note, after + 10, top + 18, Type.NOTE, Surface.TEXT);
         }
         String words = !loading.isEmpty() ? loading : row.active && !state.status().isEmpty() || row.progress >= 0 ? state.status() : row.line;
 
@@ -167,7 +167,7 @@ final class ShaderPreview {
         right -= 12 + 130;
         if (row.active) Page.small("Turn off", right, top + 16, 130, false, "preview.use", button -> Shaders.LINK.use(""));
         else Page.small("Use", right, top + 16, 130, true, "preview.use", button -> Shaders.LINK.use(row.key));
-        Page.text(Page.fit(words, 18, right - x - 24), x, top + 48, 18, Surface.QUIET);
-        if (row.progress >= 0) Page.rect(l, b - 5, (r - l) * (float) Math.min(1, row.progress), 5, 0xFF000000 | Theme.accent().top);
+        Page.text(Page.fit(words, Type.NOTE, right - x - 24), x, top + 52, Type.NOTE, Surface.QUIET);
+        if (row.progress >= 0) Page.rect(l, b - 4, (r - l) * (float) Math.min(1, row.progress), 4, 0xFF000000 | Theme.accent().top);
     }
 }

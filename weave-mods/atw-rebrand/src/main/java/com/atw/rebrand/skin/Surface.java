@@ -7,17 +7,17 @@ import org.lwjgl.input.Mouse;
 
 /** The raised button from the launcher and every size of it the design uses. Real pixels throughout. */
 final class Surface {
-    /** edge, glow blur, glow spread, shadow drop, shadow blur, label size: design pixels. */
+    /** edge, glow blur, glow spread, shadow drop, shadow blur: design pixels. */
     enum Size {
-        LARGE(6, 11, 4, 9, 18, 0x55121122, 27), NORMAL(5, 10, 3, 9, 13, 0x40090810, 24),
-        SMALL(4, 9, 2, 5, 10, 0x55070612, 19), SWITCH(3, 5, 2, 0, 0, 0, 0);
+        LARGE(6, 11, 4, 9, 18, 0x55121122), NORMAL(4, 10, 3, 9, 13, 0x40090810),
+        SMALL(4, 9, 2, 5, 10, 0x55070612), SWITCH(2, 5, 2, 0, 0, 0);
 
-        final float edge, blur, spread, drop, softness, label;
+        final float edge, blur, spread, drop, softness;
         final int shadow;
 
-        Size(float edge, float blur, float spread, float drop, float softness, int shadow, float label) {
+        Size(float edge, float blur, float spread, float drop, float softness, int shadow) {
             this.edge = edge; this.blur = blur; this.spread = spread; this.drop = drop;
-            this.softness = softness; this.shadow = shadow; this.label = label;
+            this.softness = softness; this.shadow = shadow;
         }
 
         /** The design's size for a face this tall, in design pixels. */
@@ -95,7 +95,7 @@ final class Surface {
 
     /** x, y, width and height are the face; the edge hangs below it. Returns how far a press moves it. */
     static float raised(float x, float y, float width, float height, Size size, Theme.Accent accent, float over, boolean pressed, boolean enabled) {
-        float s = Paint.s, light = light(over, pressed), move = pressed && enabled ? Math.max(1, Math.round(3 * s)) : 0, edge = Math.max(1, Math.round(size.edge * s));
+        float s = Paint.s, light = light(over, pressed), move = pressed && enabled ? Math.max(1, Math.round(2 * s)) : 0, edge = Math.max(1, Math.round(size.edge * s));
         // The bottom stays where it is.
         if (move > 0) edge = Math.max(1, edge - move);
         accented = accent != null;
@@ -109,7 +109,7 @@ final class Surface {
         Paint.mark("button", "", x, y, width, height);
         Paint.begin();
         if (size.shadow != 0) Paint.softShadow(x, y + size.drop * s, width, height, size.softness * s, size.shadow);
-        float bend = height * BEND, face = Math.round(y + height) - y;
+        float bend = Paint.whole(height * BEND), face = Math.round(y + height) - y;
         Paint.rect(x, y + face, width, edge, Paint.brighten(rim, light));
         Paint.gradient(x, y, width, bend, Paint.brighten(top, light), Paint.brighten(middle, light));
         Paint.gradient(x, y + bend, width, height - bend, Paint.brighten(middle, light), Paint.brighten(bottom, light));
@@ -121,7 +121,7 @@ final class Surface {
     /** The loading bar turning into the main menu's first button. grown is 0 for the bar and 1 for the button. */
     static void between(float x, float y, float width, float height, float grown, Theme.Accent accent) {
         Size bar = Size.SWITCH, button = Size.NORMAL;
-        float s = Paint.full() + (Paint.s - Paint.full()) * grown, edge = Math.max(1, Math.round((bar.edge + (button.edge - bar.edge) * grown) * s)), bend = height * BEND;
+        float s = Paint.s, edge = Math.max(1, Math.round((bar.edge + (button.edge - bar.edge) * grown) * s)), bend = Paint.whole(height * BEND);
         accented = true;
         // A short brightening as the bar fills up, gone by the time it is a button.
         float light = 1 + 0.12f * (1 - grown) * Math.min(1, Reveal.time() / 60);
@@ -140,24 +140,22 @@ final class Surface {
         labelAt(text, x, y, width, height, Type.of(designSize), Type.LEAST, light, enabled);
     }
 
-    /** size and least are real pixels. Words that are too long even at the least size are cut. */
+    /** size and least are real pixels. Words that are too long are cut; on Minecraft's own screens, where least is smaller, they get smaller first. */
     static void labelAt(String text, float x, float y, float width, float height, float size, float least, float light, boolean enabled) {
         float wide = Type.width(text, size), room = width - 4 * Paint.s;
-        if (wide > room && size > least) wide = Type.width(text, size = Math.max(least, 8 * (float) Math.floor(size * room / wide / 8)));
+        if (wide > room && size > least && least < Type.LEAST) wide = Type.width(text, size = Math.max(least, 8 * (float) Math.floor(size * room / wide / 8)));
         if (wide > room) {
             int end = text.length();
             while (end > 1 && Type.width(text.substring(0, end).trim() + "...", size) > room) end--;
             wide = Type.width(text = text.substring(0, end).trim() + "...", size);
         }
-        // Capitals are three quarters of the size tall; half of the shadow below them counts too.
-        text(text, x + (width - wide) / 2, y + (height - size * 0.75f - drop(size) / 2) / 2, size, light, enabled);
+        // Capitals are three quarters of the size tall.
+        text(text, x + Paint.whole((width - wide) / 2), y + Paint.whole((height - size * 0.75f) / 2), size, light, enabled);
     }
 
     static void text(String text, float x, float y, float size, float light, boolean enabled) {
-        Type.draw(text, size, x, y, ink(light, enabled), drop(size), TEXT_SHADOW);
+        Type.draw(text, size, x, y, ink(light, enabled), Paint.cell(), TEXT_SHADOW);
     }
-
-    private static float drop(float size) { return 4 * Paint.s * Math.min(1, size / Paint.s / 19); }
 
     /** Text and icons on the last face, for what {@link #light} gave it. */
     static int ink(float light, boolean enabled) {
@@ -178,8 +176,8 @@ final class Surface {
     }
 
     /** A button holding only an icon. */
-    static void iconButton(Icon icon, float x, float y, float width, float height, float iconSize, Object key, boolean hovered) {
-        float over = hover(key, hovered), size = iconSize * Paint.s;
+    static void iconButton(Icon icon, float x, float y, float width, float height, Object key, boolean hovered) {
+        float over = hover(key, hovered), size = Icon.BOX * Paint.s;
         boolean pressed = pressed(hovered);
         float move = raised(x, y, width, height, Size.of(height / Paint.s), null, over, pressed, true);
         Paint.begin();
@@ -188,27 +186,25 @@ final class Surface {
     }
 
     /**
-     * The recessed track and raised thumb with its two lines, as in the launcher (PixelToggle). x, y is the 56 x 23 box. The thumb is gray
+     * The recessed track and raised thumb with its two lines, as in the launcher (PixelToggle). x, y is the box of 56 x 24. The thumb is gray
      * where it is off and takes the accent on its way to the other side.
      */
     static void toggle(float x, float y, boolean on, float progress, float over) {
-        float s = Paint.s, thumb = 30 * s;
-        Paint.mark("switch", "", x, y, 56 * s, 23 * s);
+        float s = Paint.s, thumb = 28 * s;
+        Paint.mark("switch", "", x, y, 56 * s, 24 * s);
         Paint.begin();
-        Paint.rect(x, y, 56 * s, 23 * s, 0xFF222329);
-        Paint.rect(x, y, 56 * s, 3 * s, 0x52121317);
+        Paint.rect(x, y, 56 * s, 24 * s, 0xFF222329);
+        Paint.rect(x, y, 56 * s, 2 * s, 0x52121317);
         Paint.end();
         Theme.Accent accent = Theme.accent();
-        float light = light(over, false), left = x + 26 * s * progress, tall = 22 * s, bend = tall * BEND, face = Math.round(y + tall) - y;
+        float light = light(over, false), left = Math.round(x + 28 * s * progress), tall = 22 * s, bend = Paint.whole(tall * BEND), face = Math.round(y + tall) - y;
         int top = lit(TOP, accent.top, progress, light), middle = lit(MIDDLE, accent.middle, progress, light), bottom = lit(BOTTOM, accent.bottom, progress, light), rim = lit(EDGE, accent.edge, progress, light);
         Paint.begin();
         Paint.rect(left, y + face, thumb, Math.max(1, Math.round(Size.SWITCH.edge * s)), rim);
         Paint.gradient(left, y, thumb, bend, top, middle);
         Paint.gradient(left, y + bend, thumb, tall - bend, middle, bottom);
         Paint.innerGlow(left, y, thumb, tall, Size.SWITCH.blur * s, Size.SWITCH.spread * s, GLOW);
-        // Whole pixels, so both lines are equally wide.
-        float line = Math.max(1, Math.round(3 * s)), first = Math.round(left + 16.5f * s), from = Math.round(y + 5 * s), high = Math.round(12 * s);
-        for (float at : new float[] {first, first + 2 * line}) Paint.gradient(at, from, line, high, Paint.mix(rim, middle, 0.25f), rim);
+        for (float at : new float[] {left + 10 * s, left + 16 * s}) Paint.gradient(at, y + 6 * s, 2 * s, 10 * s, Paint.mix(rim, middle, 0.25f), rim);
         Paint.end();
     }
 

@@ -2,7 +2,7 @@ package com.atw.rebrand.skin;
 
 /** The question behind the Quit button, for both games. */
 final class QuitBox {
-    private static final float LEFT = 490, TOP = 310, WIDTH = 460, HEIGHT = 170, PAD = 30, BUTTON = (WIDTH - 2 * PAD - 16) / 2;
+    private static final float WIDTH = 400, HEIGHT = 144, LEFT = 720 - WIDTH / 2, TOP = 333, PAD = 24, BUTTON = (WIDTH - 2 * PAD - 12) / 2;
     private static final String WORDS = "Quit ATW Client?";
     private static final Object SHOWN = new Object(), QUIT = new Object(), STAY = new Object();
 
@@ -17,9 +17,9 @@ final class QuitBox {
             Paint.rect(Paint.x(LEFT), Paint.y(TOP + HEIGHT), WIDTH * s, 8 * s, 0xFF151519);
             Paint.rect(Paint.x(LEFT), Paint.y(TOP), WIDTH * s, HEIGHT * s, 0xFF252526);
             Paint.end();
-            Page.text(WORDS, 720 - Page.width(WORDS, 24) / 2, TOP + 34, 24, Surface.TEXT);
-            Page.button("Cancel", LEFT + PAD, TOP + 84, BUTTON, 52, Surface.Size.NORMAL, 24, false, STAY, button -> stay.run());
-            Page.button("Quit", LEFT + PAD + BUTTON + 16, TOP + 84, BUTTON, 52, Surface.Size.NORMAL, 24, true, QUIT, button -> quit.run());
+            Page.text(WORDS, 720 - Page.width(WORDS, Type.ROW) / 2, TOP + 28, Type.ROW, Surface.TEXT);
+            Page.button("Cancel", LEFT + PAD, TOP + 64, BUTTON, 52, Surface.Size.NORMAL, Type.ROW, false, STAY, button -> stay.run());
+            Page.button("Quit", LEFT + PAD + BUTTON + 12, TOP + 64, BUTTON, 52, Surface.Size.NORMAL, Type.ROW, true, QUIT, button -> quit.run());
         });
     }
 

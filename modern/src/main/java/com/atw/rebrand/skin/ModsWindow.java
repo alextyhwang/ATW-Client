@@ -14,9 +14,6 @@ import net.minecraft.client.gui.screens.Screen;
  * ({@link PauseMenu}) or the game, and closing it leads back there.
  */
 public final class ModsWindow extends AtwScreen {
-    static final float LEFT = 193, WIDTH = 1054, TOP = 170, END = 713,
-            /** The dark bar at the top of a page, and the list below it. */
-            BAR = 48, MIDDLE = TOP + BAR / 2, INSET = 20, LIST = TOP + BAR + 12, VIEW = END - LIST;
     private static final String[] TABS = {"Mods", "Settings", "Packs", "Shaders", "Skin", "Profiles"};
     static final int MODS = 0, SETTINGS = 1, PACKS = 2, SHADERS = 3, SKIN = 4, PROFILES = 5;
     private int tab;
@@ -108,12 +105,11 @@ public final class ModsWindow extends AtwScreen {
 
     @Override protected void paint() {
         Paint.open();
-        Paint.roomy(!(tab == SHADERS && ShadersPage.full()));
         try {
             Page.begin(this);
             if (tab == SHADERS && ShadersPage.full()) { ShadersPage.draw(); return; }
             Backdrop.window();
-            frame();
+            Room.frame(TABS, tab, this::choose, button -> { Sounds.play("click"); close(); });
             if (tab == PACKS) PacksPage.draw();
             else if (tab == SHADERS) ShadersPage.draw();
             else if (tab == SKIN) LookPage.draw();
@@ -122,31 +118,8 @@ public final class ModsWindow extends AtwScreen {
             else SettingsPage.draw();
             Page.drawTip();
         } finally {
-            // Clicks and the wheel come between two frames and need the scale of the last one.
-            float drawn = Paint.s;
-            Paint.roomy(false);
-            Paint.s = drawn;
             Paint.close();
         }
-    }
-
-    private void frame() {
-        float s = Paint.s, left = Paint.x(168), top = Paint.y(73), width = 1104 * s, height = 664 * s;
-        Paint.begin();
-        Paint.softShadow(left, top + 22 * s, width, height, 70 * s, 0x6606071E);
-        Paint.rect(left, top + height, width, 8 * s, 0xFF151519);
-        Paint.rect(left, top, width, height, 0xFF252526);
-        Paint.end();
-        // Level with the tabs beside it, raised edge included.
-        float room = 240 * s;
-        Wordmark.draw("ATW CLIENT", Paint.x(LEFT) + Wordmark.width("ATW CLIENT", room) / 2f, Paint.y(124.5f) - Wordmark.height("ATW CLIENT", room) / 2, room);
-        float letters = Type.together(Type.ROW, 90 * s, TABS);
-        for (int i = 0; i < TABS.length; i++) {
-            int chosen = i;
-            Page.lettered(TABS[i], 447 + 123 * i, 98, 113, 50, Surface.Size.NORMAL, letters, i == tab, TABS[i], button -> choose(chosen));
-        }
-        boolean over = Page.area(1204, 101.5f, 43, 43, button -> { Sounds.play("click"); close(); });
-        Surface.iconButton(Icon.X, Paint.x(1204), Paint.y(101.5f), 43 * s, 43 * s, 20, Icon.X, over);
     }
 
     private void choose(int next) {
@@ -172,7 +145,7 @@ public final class ModsWindow extends AtwScreen {
 
     static void searchIcon(float x) {
         Paint.begin();
-        Icon.SEARCH.draw(Paint.x(x), Paint.y(MIDDLE - 10), 20 * Paint.s, 1);
+        Icon.SEARCH.draw(Paint.x(x), Paint.y(Room.middle - 12), Icon.BOX * Paint.s, 1);
         Paint.end();
     }
 }
