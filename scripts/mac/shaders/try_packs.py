@@ -1,0 +1,212 @@
+"""One short game that tells whether shader packs work here: it plays itself, takes the game's own pictures, counts frames and ends.
+
+python3 try_packs.py try.json
+
+No made-up mouse or keys: the test driver in our mod (modern/build.py --test) does the steps. Whatever happens, the game is closed
+after four minutes, by a second process of its own, so it also ends when this one is stopped. try.json says how the game starts:
+java, args, cwd, env, game (its folder, with one world, the pack in shaderpacks, no servers) and steps (the driver's file).
+Everything worth reading is in a new folder results-TIME beside try.json; summary.txt first.
+"""
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import time
+import uuid
+import zipfile
+from pathlib import Path
+
+LIMIT = 236
+PACK = "ComplementaryReimagined_r5.10.1.zip"
+SPIN = 7
+# x y z yaw pitch, in the world that comes with it: over grass towards the sea, and low over the water.
+LAND, WATER = "-1.5 73 -8.5 0 5", "-70 66 20 -70 10"
+CLEAN = re.compile(r"(--accessToken[\"\s,]+|Session ID is |token[\"=: ]+)[^\s\"),]+", re.I)
+
+
+def alive(process):
+    return process.poll() is None
+
+
+def end(pid):
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    else:
+        try:
+            os.killpg(pid, signal.SIGKILL)
+        except OSError:
+            pass
+
+
+def guard(pid, until):
+    """The second process: waits for the end of the time, or of the game."""
+    while time.time() < until:
+        time.sleep(1)
+        try:
+            os.kill(pid, 0) if os.name != "nt" else None
+        except OSError:
+            return
+    end(pid)
+
+
+def profile(pack, name):
+    """A pack's own Low, Medium or High as the lines Iris reads, as ShaderFiles::setProfile writes them."""
+    with zipfile.ZipFile(pack) as files:
+        text = files.read(next(n for n in files.namelist() if n.endswith("shaders/shaders.properties"))).decode("utf-8", "replace")
+    text = re.sub(r"\\\r?\n\s*", "", text)
+    profiles = dict(re.findall(r"(?m)^\s*profile\.(\w+)\s*=\s*(.*?)\s*$", text))
+    values = {}
+
+    def add(which):
+        for word in profiles[which].split():
+            if word.startswith("profile."):
+                add(word[8:])
+            elif word.startswith("!"):
+                values[word[1:]] = "false"
+            elif "=" in word or ":" in word:
+                key, value = re.split("[=:]", word, maxsplit=1)
+                values[key] = value
+            else:
+                values[word] = "true"
+    add(name)
+    return "".join(f"{key}={value}\n" for key, value in values.items())
+
+
+class Run:
+    def __init__(self, about, folder):
+        self.about, self.folder, self.began = about, folder, time.time()
+        self.game, self.steps = Path(about["game"]), Path(about["steps"])
+        self.log = folder / "game.log"
+        self.summary = open(folder / "summary.txt", "w", encoding="utf-8", buffering=1)
+        self.steps.parent.mkdir(parents=True, exist_ok=True)
+        self.steps.unlink(missing_ok=True)
+        for old in (self.game / "screenshots").glob("try-*.png"):
+            old.unlink()
+        env = {**os.environ, **about.get("env", {})}
+        self.process = subprocess.Popen([about["java"], *about["args"]], cwd=about["cwd"], env=env, stdout=open(self.log, "w"), stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
+        apart = {"creationflags": 0x00000208} if os.name == "nt" else {"start_new_session": True}
+        self.guard = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "--guard", str(self.process.pid), str(self.began + LIMIT)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **apart)
+
+    def left(self):
+        return self.began + LIMIT - 6 - time.time()
+
+    def say(self, words):
+        line = f"{time.time() - self.began:6.1f}  {words}"
+        print(line, flush=True)
+        self.summary.write(line + "\n")
+
+    def text(self, since=0):
+        with open(self.log, "rb") as file:
+            file.seek(since)
+            return file.read().decode("utf-8", "replace")
+
+    def wait(self, words, since, seconds):
+        until = time.time() + min(seconds, max(0, self.left()))
+        while time.time() < until and alive(self.process):
+            if words in self.text(since):
+                return True
+            time.sleep(0.1)
+        return words in self.text(since)
+
+    def do(self, steps, seconds=30):
+        """Gives the driver steps and waits for its answer. What it says goes into the summary."""
+        if not alive(self.process) or self.left() <= 0:
+            return False
+        mark, since = uuid.uuid4().hex[:8], self.log.stat().st_size
+        part = self.steps.with_suffix(".part")
+        part.write_text("\n".join([s.strip() for s in steps.split(";") if s.strip()] + ["mark " + mark]) + "\n")
+        part.replace(self.steps)
+        good = self.wait("MARK " + mark, since, seconds)
+        for line in self.text(since).splitlines():
+            found = re.search(r"\[ATWTEST\] (?!MARK|WATCH)(.*)", line)
+            if found:
+                self.say("    " + found[1][:260])
+            elif re.search(r"\[ATW\].*(does not|did not|not work)|Failed to (compile|load|reload|create).*(shader|pack|pipeline)|(shader|pipeline).*(compilation failed|failed to)", line, re.I):
+                self.say("  ! " + CLEAN.sub(r"\1<removed>", line)[-300:])
+        if not good:
+            self.say("  ! no answer to: " + steps[:120] + ("" if alive(self.process) else f"  (the game ended with {self.process.poll()})"))
+        return good
+
+    def look(self, name, before, wait=50):
+        """One look: load it, some seconds of turning with every frame counted, then a picture."""
+        if self.left() < 22:
+            self.say(f"{name}: no time left")
+            return
+        self.say(name)
+        self.do(f"{before}; wait {wait}; pack; bench {name} {SPIN} spin; wait {SPIN * 20 + 10}", 45)
+        place = WATER if name.endswith("water") else LAND
+        self.do(f"look {' '.join(place.split()[3:])}; wait 12; snap try-{name}; wait 8", 20)
+
+    def play(self):
+        if not self.wait("[ATWTEST] ready", 0, 100):
+            self.say("  ! the menu never came")
+            return
+        self.say("menu")
+        if not self.do("enter; wait 20", 60):
+            return
+        packs = self.game / "shaderpacks"
+        self.do("unlimit; server gamerule advance_time false; server gamerule advance_weather false; server weather clear; server time set 2500; server gamemode spectator @a;"
+                f"wait 10; server tp @a {LAND}; wait 20; settle 8; chams on; invis on; map on; map add; shader off", 40)
+        self.do("fake Rival 2 0 7; fake Ghost -2 0 7 invisible; wait 10; state; pack", 15)
+        self.look("off", "wait 1", 5)
+        for level in ("LOW", "MEDIUM"):
+            (packs / (PACK + ".txt")).write_text(profile(packs / PACK, level))
+            # The same pack once more reads the new file. Off in between would build everything twice.
+            self.look(level.lower(), f"shader {PACK}")
+        self.look("medium-night", "server time set 18000", 30)
+        self.look("medium-water", f"server time set 2500; server tp @a {WATER}; wait 20; settle 6", 10)
+        if self.about.get("own"):
+            self.look("puremetal-medium", f"shader off; server tp @a {LAND}; ownlook MEDIUM; wait 20; settle 6", 40)
+        self.do("quit", 5)
+
+    def finish(self):
+        for _ in range(60):
+            if not alive(self.process):
+                break
+            time.sleep(0.1)
+        self.say(f"the game {'had to be closed' if alive(self.process) else 'closed by itself, ' + str(self.process.poll())}")
+        end(self.process.pid)
+        for picture in (self.game / "screenshots").glob("try-*.png"):
+            shutil.copy(picture, self.folder)
+        for pattern in ("logs/latest.log", "crash-reports/*", "hs_err*", "config/puremetal.properties", "config/iris.properties", "options.txt"):
+            for file in self.game.glob(pattern):
+                if file.is_file() and file.stat().st_mtime > self.began - 1:
+                    shutil.copy(file, self.folder)
+        for file in Path(self.about["cwd"]).glob("hs_err*"):
+            if file.stat().st_mtime > self.began:
+                shutil.copy(file, self.folder)
+        for file in self.folder.glob("*.log"):
+            file.write_text(CLEAN.sub(r"\1<removed>", file.read_text("utf-8", "replace")), "utf-8")
+        whole = (self.folder / "game.log").read_text("utf-8", "replace")
+        self.say("What the renderer and Iris said:")
+        seen = set()
+        for line in whole.splitlines():
+            if re.search(r"Using graphics backend|Pure Metal|\bIris\b|iris\]|Metal (shader|entry|render|compute)", line) and "ATWTEST" not in line and line[-120:] not in seen and len(seen) < 60:
+                seen.add(line[-120:])
+                self.summary.write("  " + line[:300] + "\n")
+        pictures = sorted(p.name for p in self.folder.glob("try-*.png"))
+        self.say(f"{len(pictures)} pictures: {', '.join(pictures)}")
+        self.say(f"done, all in {self.folder}")
+
+
+def main():
+    if sys.argv[1] == "--guard":
+        guard(int(sys.argv[2]), float(sys.argv[3]))
+        return
+    about = Path(sys.argv[1]).resolve()
+    folder = about.parent / time.strftime("results-%H%M%S")
+    folder.mkdir()
+    run = Run(json.loads(about.read_text("utf-8")), folder)
+    try:
+        run.play()
+    except Exception as error:
+        run.say(f"  ! this script failed: {error!r}")
+    finally:
+        run.finish()
+
+
+if __name__ == "__main__":
+    main()

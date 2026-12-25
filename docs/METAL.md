@@ -16,6 +16,22 @@ there is [a plan for real Metal in 1.8.9](research/metal-1.8.9.md).
   downloaded, held back) the launcher passes `--graphicsBackend opengl`, because 26.4's own choice, Vulkan through MoltenVK, stutters.
 - `ShaderFiles::renderer` and the shader looks say `apple` for Apple's OpenGL, `vulkan` for MoltenVK and `metal` for the mod.
 
+## Iris on Pure Metal
+
+Not in any package yet: nobody has seen it in a game. Until then nothing about shaders changes for players. The way there is in [the plan](research/shaders-everywhere.md).
+
+`scripts/mac/iris-on-metal/build.py` makes a build of the Pure Metal we ship on which Iris 1.12 runs, for 26.4.1. It fetches Pure Metal and [macos-metal-shaders](https://github.com/LaTruellePT/macos-metal-shaders), a copy of
+it with the Iris part, both at fixed commits and under the Apache License 2.0, and puts `pure-metal.patch` on top.
+
+- **The patch leaves out what has nothing to do with Iris**: a third frame in flight, which shows clicks later, a pool of up to 4 GB for buffers and other thread priorities. Keep it so when a newer copy is taken in.
+- **Read a newer copy before it is built.** It runs with the player's rights. The code of these commits was read: it opens no connection, starts no program and brings no finished library.
+- The build says about itself that it runs beside Iris: `"atw:beside": ["iris"]` under `custom` in its `fabric.mod.json`. The launcher then lets both in (`GameMods::besideInstead`, `ShaderFiles::metalRunsPacks`). The file from
+  Pure Metal's makers does not say it, so nothing changes with that one.
+- While a pack is on, Pure Metal's own looks, its render scale and the simpler far ground rest. Its "Metal 4" is off as soon as Iris is there.
+- A new Iris can move the seven places the build hooks into (`mixin/iris`). A hook that finds nothing says so only in the log.
+
+`scripts/mac/shaders/try_packs.py` tries it: one game of at most four minutes that plays itself, with pictures, frames and a summary. The same script runs on Windows and Linux.
+
 ## Measure
 
 macOS gives a window that is not the active program about half as many pictures, and Pure Metal shows a frame whenever there is a free one. **Bring the game to the

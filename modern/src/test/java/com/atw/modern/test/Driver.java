@@ -557,6 +557,29 @@ public final class Driver implements Runnable {
                 load.invoke(null, with.equals("off") ? "" : with);
                 break;
             }
+            case "pack": {
+                // What draws, the pack Iris has in use, whether it gave up on it, and whether the window is in front: macOS halves the frames of one that is not.
+                var engine = Class.forName("com.atw.rebrand.skin.GameShaders").getDeclaredConstructor();
+                engine.setAccessible(true);
+                Object shaders = engine.newInstance();
+                StringBuilder words = new StringBuilder();
+                for (String ask : new String[]{"renderer", "present", "pack", "works"}) {
+                    var method = shaders.getClass().getMethod(ask);
+                    method.setAccessible(true);
+                    words.append(ask).append('=').append(method.invoke(shaders)).append(' ');
+                }
+                say("pack " + words + "front=" + Mc.mc().isWindowActive());
+                break;
+            }
+            case "ownlook": {
+                // ownlook OFF|LOW|MEDIUM|HIGH: Pure Metal's own looks.
+                Class<?> looks = Class.forName("io.github.imcinq.puremetal.visual.Shaders");
+                for (var set : looks.getMethods()) if (set.getName().equals("setPreset") && set.getParameterCount() == 1) {
+                    for (Object each : set.getParameterTypes()[0].getEnumConstants()) if (each.toString().equalsIgnoreCase(with)) set.invoke(null, each);
+                }
+                say("ownlook " + looks.getMethod("preset").invoke(null));
+                break;
+            }
             case "options": {
                 // The page of one of our mods, with the Mods page open.
                 Pages.mod(with);

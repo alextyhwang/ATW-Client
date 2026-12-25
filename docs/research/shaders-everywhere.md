@@ -8,10 +8,8 @@ A plan, December 2026. It changes nothing that is [offered today](../SHADERS.md)
 **Main look: Complementary Reimagined, unchanged, on all three renderers.** OpenGL and Vulkan have it. For Metal, take over the Iris part of [macos-metal-shaders](https://github.com/LaTruellePT/macos-metal-shaders),
 a copy of the Pure Metal we ship on which Iris 1.12 runs. Until that was seen in a game, offer Pure Metal's own looks there.
 
-1. **Small, now: end the dead end on the Mac.** On 26.3 to 26.4.1 the page says "Shaders need OpenGL" and has no look to offer after that restart, because none was looked at there (read in `ShaderDesk`). Offer Pure Metal's
-   own Low, Medium and High instead: one line, `shaders=low`, in `config/puremetal.properties`. No Iris, no download.
-2. **Bring the Iris part to today's Pure Metal.** It stands on 1.1.2 for 26.4; we ship 1.4.0. A trial merge with 1.4.1 stopped at four places in code and three in texts. Then 26.4.1, and Iris allowed beside it (`~iris` in
-   `speedmods.txt`, `GameMods::holdBack`).
+1. **Pure Metal's own looks**, open: one line, `shaders=low`, in `config/puremetal.properties`. No Iris, no download. Where no look was seen with Apple's OpenGL, the page says that there are none yet.
+2. **The Iris part on the Pure Metal we ship**: built for 26.4.1, not in a package ([how](../METAL.md#iris-on-pure-metal)). The launcher is ready for it.
 3. **See it on a Mac** ([list](#to-try-on-a-mac)), then write `metal` into `shader-looks.json`.
 4. **Older versions on the Mac**: look at the packs with Apple's OpenGL. Only if they are too slow, [Mercury](https://github.com/pparanoiidd/mercury).
 

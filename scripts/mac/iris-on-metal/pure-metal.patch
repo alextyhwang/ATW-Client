@@ -1,0 +1,1546 @@
+diff --git a/NOTICE b/NOTICE
+index 8eef276b6a7b19b2d76589b2483ae0ec4022e165..9adf9114f7e014c2d9c1be75235a75153dce810f 100644
+--- a/NOTICE
++++ b/NOTICE
+@@ -2,3 +2,7 @@ Pure Metal
+ Copyright 2026 imCinq
+ 
+ This product includes software developed by imCinq (https://github.com/imCinq/pure-metal).
++
++This build was changed for ATW Client: Iris can run on it. The Iris part comes from macos-metal-shaders
++(https://github.com/LaTruellePT/macos-metal-shaders, Apache License 2.0), a fork of Pure Metal. It is not made or supported
++by the authors of Pure Metal, macos-metal-shaders or Iris.
+diff --git a/build.gradle b/build.gradle
+index 9ed063f19e481ee80d272cd45461637ebbd7e07b..edb65bc0a0a564c18ee80f4bcbc2706d04b8da0d 100644
+--- a/build.gradle
++++ b/build.gradle
+@@ -16,6 +16,7 @@ dependencies {
+ 	// Override only for compatibility checks; keep the stable development default.
+ 	def sodiumVersion = project.findProperty("sodiumVersion") ?: "mc26.4-0.9.4-fabric"
+ 	compileOnly "maven.modrinth:sodium:${sodiumVersion}"
++	compileOnly "maven.modrinth:iris:${project.findProperty("irisVersion") ?: "1.12.5+26.4.1-fabric"}"
+ 	if (project.hasProperty("sodium")) {
+ 		localRuntime "maven.modrinth:sodium:${sodiumVersion}"
+ 	}
+diff --git a/gradle.properties b/gradle.properties
+index dc4cc143059b24912697ede4c97c04f69cb249a3..ab41c8d3571da521c49f1a43ae31aa21743dc878 100644
+--- a/gradle.properties
++++ b/gradle.properties
+@@ -7,5 +7,5 @@ loom_version=1.19.7
+ neoforge_version=26.4.1.1-beta
+ moddev_version=2.0.150
+ 
+-version=1.4.0
++version=1.4.0+atw.1
+ group=io.github.imcinq
+diff --git a/src/main/java/io/github/imcinq/puremetal/backend/Metal4Config.java b/src/main/java/io/github/imcinq/puremetal/backend/Metal4Config.java
+index 0aafe0ffbcae9dab743962b3fea5ae0cc7514e7f..32368c7d173628d0df00c223a242ba3312b7c416 100644
+--- a/src/main/java/io/github/imcinq/puremetal/backend/Metal4Config.java
++++ b/src/main/java/io/github/imcinq/puremetal/backend/Metal4Config.java
+@@ -1,3 +1,4 @@
++// Changed for ATW Client, so that Iris runs on it: see NOTICE.
+ package io.github.imcinq.puremetal.backend;
+ 
+ import io.github.imcinq.puremetal.scale.ScaleConfig;
+@@ -55,7 +56,14 @@ public final class Metal4Config {
+ 
+     public static boolean effective() {
+         Boolean override = override();
+-        return override != null ? override : enabled;
++        if (override != null) {
++            return override;
++        }
++        // Iris's Metal shader backend uses Metal 3 indirect argument buffers and compute encoders directly.
++        if (io.github.imcinq.puremetal.ModPlatform.get().isModLoaded("iris")) {
++            return false;
++        }
++        return enabled;
+     }
+ 
+     public static void setEnabled(final boolean value) {
+diff --git a/src/main/java/io/github/imcinq/puremetal/backend/MetalCommandEncoder.java b/src/main/java/io/github/imcinq/puremetal/backend/MetalCommandEncoder.java
+index d59a4af448d40b9b9ba56e15244e9a808b24ca3e..a1bb328059a9f404dba09824a33ff3d58fb4230c 100644
+--- a/src/main/java/io/github/imcinq/puremetal/backend/MetalCommandEncoder.java
++++ b/src/main/java/io/github/imcinq/puremetal/backend/MetalCommandEncoder.java
+@@ -1,3 +1,4 @@
++// Changed for ATW Client, so that Iris runs on it: see NOTICE.
+ package io.github.imcinq.puremetal.backend;
+ 
+ import com.mojang.logging.LogUtils;
+@@ -67,6 +68,24 @@ final class MetalCommandEncoder implements CommandEncoderBackend {
+         return this.device;
+     }
+ 
++    long currentSubmitIndex() {
++        return this.currentSubmitIndex;
++    }
++
++    /** Ends the active native pass encoder, runs any pre-pass clears/syncs, and opens a new encoder for Iris. */
++    void reopenForIris(final RenderPassDescriptor descriptor, final @Nullable Runnable betweenPasses) {
++        if (this.currentRenderPass == null) {
++            throw new IllegalStateException("Cannot switch render pass attachments when no render pass is active");
++        }
++        MetalNative.passEnd(this.handle());
++        MetalNative.irisSync(this.handle());
++        if (betweenPasses != null) {
++            betweenPasses.run();
++        }
++        boolean[] started = new boolean[descriptor.attachments().size()];
++        this.beginSubpass(descriptor, 0, started);
++    }
++
+     /** Runs {@code action} once the GPU has finished every command recorded so far. */
+     void runWhenSubmitDone(final Runnable action) {
+         this.deferred.add(new Deferred(this.currentSubmitIndex, action));
+@@ -104,6 +123,7 @@ final class MetalCommandEncoder implements CommandEncoderBackend {
+     }
+ 
+     void destroy() {
++        MetalBackendBridge.notifyBeforeEncoderOp();
+         long last = this.currentSubmitIndex;
+         boolean drained;
+         try {
+@@ -134,6 +154,7 @@ final class MetalCommandEncoder implements CommandEncoderBackend {
+     @Override
+     public void submit() {
+         this.checkNotInRenderPass("submit");
++        MetalBackendBridge.notifyBeforeEncoderOp();
+         this.transientMemory.endSubmit();
+         MetalNative.submit(this.handle(), this.currentSubmitIndex);
+         Debug.endSubmit(this.currentSubmitIndex, Debug.ENABLED ? MetalNative.deviceAllocatedSize(this.device.handle()) : 0L);
+@@ -252,6 +273,7 @@ final class MetalCommandEncoder implements CommandEncoderBackend {
+     @Override
+     public RenderPassBackend createRenderPass(final RenderPassDescriptor descriptor) {
+         this.checkNotInRenderPass("start a render pass");
++        MetalBackendBridge.notifyBeforeEncoderOp();
+         // 26.4: one descriptor holds every attachment of its layout; each subpass names the ones it draws to. A pass with more than
+         // one subpass (vanilla OIT) cannot be split by the Shaders segments, which assume one color and one depth attachment.
+         boolean[] started = new boolean[descriptor.attachments().size()];
+@@ -378,6 +400,7 @@ final class MetalCommandEncoder implements CommandEncoderBackend {
+     @Override
+     public void clearColorTexture(final GpuTexture texture, final Vector4fc color) {
+         this.checkNotInRenderPass("clear a texture");
++        MetalBackendBridge.notifyBeforeEncoderOp();
+         ((MetalTexture)texture).beforeWrite(true);
+         MetalNative.clearTexture(this.handle(), ((MetalTexture)texture).handle(), color.x(), color.y(), color.z(), color.w(), -1.0);
+     }
+@@ -471,6 +494,7 @@ final class MetalCommandEncoder implements CommandEncoderBackend {
+     @Override
+     public void clearDepthTexture(final GpuTexture depthTexture, final double clearDepth) {
+         this.checkNotInRenderPass("clear a texture");
++        MetalBackendBridge.notifyBeforeEncoderOp();
+         MetalNative.clearTexture(this.handle(), ((MetalTexture)depthTexture).handle(), 0.0F, 0.0F, 0.0F, 0.0F, clearDepth);
+     }
+ 
+@@ -570,6 +594,7 @@ final class MetalCommandEncoder implements CommandEncoderBackend {
+         final int width, final int height
+     ) {
+         this.checkNotInRenderPass("write to a texture");
++        MetalBackendBridge.notifyBeforeEncoderOp();
+         int texel = destination.getFormat().blockSize();
+         GpuBufferSlice staging = this.transientMemory.uploadStaging(source, Math.max(4, texel), GpuBuffer.USAGE_COPY_SRC);
+         ((MetalTexture)destination).beforeWrite(false);
+@@ -595,6 +620,7 @@ final class MetalCommandEncoder implements CommandEncoderBackend {
+         final int arrayLayer
+     ) {
+         this.checkNotInRenderPass("copy to a texture");
++        MetalBackendBridge.notifyBeforeEncoderOp();
+         int texel = destination.getFormat().blockSize();
+         long skip = ((long)sourceX + (long)sourceY * sourceWidth) * texel;
+         ((MetalTexture)destination).beforeWrite(false);
+@@ -620,6 +646,7 @@ final class MetalCommandEncoder implements CommandEncoderBackend {
+         final int x, final int y, final int width, final int height
+     ) {
+         this.checkNotInRenderPass("copy from a texture");
++        MetalBackendBridge.notifyBeforeEncoderOp();
+         MetalBuffer target = ((MetalBuffer)destination).use();
+         MetalNative.copyTextureToBuffer(
+             this.handle(), ((MetalTexture)source).handle(), mipLevel, 0, x, y, width, height, target.handle(), offset, width * source.getFormat().blockSize()
+@@ -636,6 +663,7 @@ final class MetalCommandEncoder implements CommandEncoderBackend {
+         final int sourceX, final int sourceY, final int width, final int height
+     ) {
+         this.checkNotInRenderPass("copy a texture");
++        MetalBackendBridge.notifyBeforeEncoderOp();
+         // A blit needs equal formats. Only the Shaders HDR world target (RGBA16F while the world renders) can meet a different one
+         // here, from a mod that copies the world color: skipped (logged once) instead of recording an invalid blit.
+         GpuFormat sourceFormat = source.getFormat();
+diff --git a/src/main/java/io/github/imcinq/puremetal/backend/MetalConst.java b/src/main/java/io/github/imcinq/puremetal/backend/MetalConst.java
+index 673ec5fd98796e3be5f670be152b9250badd6c98..a5d2f3c8b5b2fa7952265e742fd31311e2d091d2 100644
+--- a/src/main/java/io/github/imcinq/puremetal/backend/MetalConst.java
++++ b/src/main/java/io/github/imcinq/puremetal/backend/MetalConst.java
+@@ -1,3 +1,4 @@
++// Changed for ATW Client, so that Iris runs on it: see NOTICE.
+ package io.github.imcinq.puremetal.backend;
+ 
+ import com.mojang.renderpearl.api.GpuFormat;
+@@ -11,7 +12,7 @@ import java.util.List;
+  * Pure Metal's own codes for the frontend's enums. Formats are matched by name, so a format added or reordered in a
+  * future Minecraft version shows up as "unsupported" instead of silently mapping to the wrong Metal format.
+  */
+-final class MetalConst {
++public final class MetalConst {
+     /** Order must match PIXEL_FORMATS / VERTEX_FORMATS in puremetal.m. */
+     static final List<String> FORMAT_NAMES = List.of(
+         "R8_UNORM", "R8_SNORM", "RG8_UNORM", "RG8_SNORM", "RGB8_UNORM", "RGB8_SNORM", "RGBA8_UNORM", "RGBA8_SNORM",
+@@ -21,7 +22,8 @@ final class MetalConst {
+         "R32_UINT", "R32_SINT", "RG32_UINT", "RG32_SINT", "RGB32_UINT", "RGB32_SINT", "RGBA32_UINT", "RGBA32_SINT",
+         "R16_FLOAT", "RG16_FLOAT", "RGB16_FLOAT", "RGBA16_FLOAT", "R32_FLOAT", "RG32_FLOAT", "RGB32_FLOAT", "RGBA32_FLOAT",
+         "RGB10A2_UNORM", "RGB10A2_UINT", "RG11B10_FLOAT",
+-        "D32_FLOAT", "D32_FLOAT_S8_UINT", "D24_UNORM_S8_UINT", "D16_UNORM", "S8_UINT"
++        "D32_FLOAT", "D32_FLOAT_S8_UINT", "D24_UNORM_S8_UINT", "D16_UNORM", "S8_UINT",
++        "IRIS_RGB565_UNORM", "IRIS_RGB5A1_UNORM", "IRIS_RGBA4_UNORM", "IRIS_RGB9E5_FLOAT"
+     );
+     static final int FORMAT_S8_UINT = FORMAT_NAMES.indexOf("S8_UINT");
+     private static final int[] FORMAT_CODES = new int[GpuFormat.values().length];
+@@ -33,7 +35,7 @@ final class MetalConst {
+     }
+ 
+     // Primitive codes understood by puremetal.m.
+-    static final int PRIM_TRIANGLES = 0;
++    public static final int PRIM_TRIANGLES = 0;
+     static final int PRIM_TRIANGLE_STRIP = 1;
+     static final int PRIM_LINES = 2;
+     static final int PRIM_LINE_STRIP = 3;
+@@ -43,7 +45,7 @@ final class MetalConst {
+     }
+ 
+     /** Pure Metal format code, or -1 if this Minecraft format is unknown to us. */
+-    static int format(final GpuFormat format) {
++    public static int format(final GpuFormat format) {
+         return FORMAT_CODES[format.ordinal()];
+     }
+ 
+@@ -55,16 +57,12 @@ final class MetalConst {
+         }
+     }
+ 
+-    static boolean isPixelFormatSupported(final GpuFormat format) {
++    public static boolean isPixelFormatSupported(final GpuFormat format) {
+         int code = format(format);
+         return code >= 0 && MetalNative.pixelFormatSupported(code) != 0;
+     }
+ 
+-    /**
+-     * Metal primitive for a topology. QUADS and LINES are drawn as indexed triangles by the frontend (it supplies the
+-     * quad index buffer), exactly like the Vulkan backend. TRIANGLE_FAN is rewritten by the render pass.
+-     */
+-    static int primitive(final PrimitiveTopology topology) {
++    public static int primitive(final PrimitiveTopology topology) {
+         return switch (topology) {
+             case LINES, QUADS, TRIANGLES, TRIANGLE_FAN -> PRIM_TRIANGLES;
+             case TRIANGLE_STRIP -> PRIM_TRIANGLE_STRIP;
+@@ -74,7 +72,7 @@ final class MetalConst {
+         };
+     }
+ 
+-    static int compare(final CompareOp op) {
++    public static int compare(final CompareOp op) {
+         return switch (op) {
+             case ALWAYS_PASS -> 0;
+             case LESS_THAN -> 1;
+@@ -87,7 +85,7 @@ final class MetalConst {
+         };
+     }
+ 
+-    static int blendFactor(final BlendFactor factor) {
++    public static int blendFactor(final BlendFactor factor) {
+         return switch (factor) {
+             case CONSTANT_ALPHA -> 0;
+             case CONSTANT_COLOR -> 1;
+@@ -107,7 +105,7 @@ final class MetalConst {
+         };
+     }
+ 
+-    static int blendOp(final BlendOp op) {
++    public static int blendOp(final BlendOp op) {
+         return switch (op) {
+             case ADD -> 0;
+             case SUBTRACT -> 1;
+diff --git a/src/main/java/io/github/imcinq/puremetal/backend/MetalDevice.java b/src/main/java/io/github/imcinq/puremetal/backend/MetalDevice.java
+index 621a23f59a7ec8a5d623d864399b18b3d55b681d..c3a23bb7f9087c87bd9cf167becc93a00b926194 100644
+--- a/src/main/java/io/github/imcinq/puremetal/backend/MetalDevice.java
++++ b/src/main/java/io/github/imcinq/puremetal/backend/MetalDevice.java
+@@ -1,3 +1,4 @@
++// Changed for ATW Client, so that Iris runs on it: see NOTICE.
+ package io.github.imcinq.puremetal.backend;
+ 
+ import io.github.imcinq.puremetal.Redact;
+@@ -336,6 +337,10 @@ final class MetalDevice implements GpuDeviceBackend {
+         return this.debugLabels;
+     }
+ 
++    MetalCommandEncoder encoder() {
++        return this.commandEncoder;
++    }
++
+     void label(final long object, final @Nullable String label) {
+         if (this.debugLabels && label != null && !label.isEmpty() && object != 0L) {
+             try (MemoryStack stack = MemoryStack.stackPush()) {
+diff --git a/src/main/java/io/github/imcinq/puremetal/backend/MetalNative.java b/src/main/java/io/github/imcinq/puremetal/backend/MetalNative.java
+index 920cea3f39acac9dc93f68121c604b8dcbbea30a..51b16909eb971706c7df5a5398a4e5072d2fa5c3 100644
+--- a/src/main/java/io/github/imcinq/puremetal/backend/MetalNative.java
++++ b/src/main/java/io/github/imcinq/puremetal/backend/MetalNative.java
+@@ -1,3 +1,4 @@
++// Changed for ATW Client, so that Iris runs on it: see NOTICE.
+ package io.github.imcinq.puremetal.backend;
+ 
+ import io.github.imcinq.puremetal.ModPlatform;
+@@ -59,6 +60,11 @@ public final class MetalNative {
+     // Surface.
+     private static MethodHandle H_surfaceCreate, H_surfaceConfigure, H_surfaceBlit, H_surfaceDestroy, H_surfaceTakeStats, H_surfaceTakePresentGpu, H_surfaceTextureBusy, H_surfaceSetPacing, H_surfaceDisplaySync, H_surfaceSetHdr, H_surfaceSetDisplayP3, H_surfaceSetHdrBoost, H_surfaceEdrHeadroom, H_surfaceEdrMax, H_surfaceHdrLinear, H_surfaceHdrState;
+     private static MethodHandle H_upscale, H_upscaleReset, H_clearAlpha, H_temporalSupported, H_temporalNativeAaSupported, H_temporalMarkOpaque, H_temporalPrewarm, H_temporalPrepare, H_temporalUpscale, H_temporalInfo, H_shadersLightPass, H_shadersSkyInpass, H_shadersLightRelease, H_shadersSunRelease, H_temporalPrepareSpec, H_shadersResolvePrepare, H_shadersResolve, H_texture3dCreate, H_copy3dBatch, H_shadersVoxelDebug, H_shadersSunPass, H_shadersSkyParams, H_shadersResolveGraded, H_clearAlphaGraded, H_clearAlphaScene, H_shadersPrewarm, H_shadersCloudsReady, H_shadersCloudParams, H_shadersCloudShadow, H_shadersClouds, H_shadersCloudsRelease, H_shadersWaterParams, H_shadersWaterFeatures, H_shadersWaterPrep, H_passBindWater, H_passBindWave, H_waveGrid, H_waveParams, H_wavePlayer, H_dhParams, H_passBindDh, H_shadersWaterSky, H_shadersWaterInpass, H_shadersWaterRelease, H_shadersAtmos, H_shadersAtmosRelease, H_shadersReflect, H_shadersReflectRelease, H_shadersUnderwater;
++    // Iris native bridge.
++    private static MethodHandle H_bufferGpuAddress, H_textureGpuResourceId, H_samplerGpuResourceId;
++    private static MethodHandle H_irisSamplerCreate, H_irisImageCreate, H_irisImageUpload, H_irisImageClear;
++    private static MethodHandle H_irisBufferFillZero, H_irisClearColorView, H_irisClearColorViews, H_irisInvalidateTexture, H_irisGenerateMipmaps, H_irisGenerateDepthMips;
++    private static MethodHandle H_irisComputePipelineCreate, H_irisPassUseResources, H_irisPassBindEx, H_irisComputeDispatch, H_irisSync;
+ 
+     private MetalNative() {
+     }
+@@ -259,6 +265,24 @@ public final class MetalNative {
+         H_waveParams = fn("pm_wave_params", false, I, L, L);
+         H_wavePlayer = fn("pm_wave_player", false, null, L, F, F);
+         H_dhParams = fn("pm_dh_params", false, I, L, L);
++        H_bufferGpuAddress = fn("pm_buffer_gpu_address", true, L, L);
++        H_textureGpuResourceId = fn("pm_texture_gpu_resource_id", true, L, L);
++        H_samplerGpuResourceId = fn("pm_sampler_gpu_resource_id", true, L, L);
++        H_irisSamplerCreate = fn("pm_iris_sampler_create", false, L, L, I, I, I, I, I);
++        H_irisImageCreate = fn("pm_iris_image_create", false, L, L, I, I, I, I, I, I);
++        H_irisImageUpload = fn("pm_iris_image_upload", false, null, L, L, I, I, I, I, L, L, I, I);
++        H_irisImageClear = fn("pm_iris_image_clear", false, null, L, L, I, I, I, I, I);
++        H_irisBufferFillZero = fn("pm_iris_buffer_fill_zero", false, null, L, L, L, L);
++        H_irisClearColorView = fn("pm_iris_clear_color_view", false, null, L, L, D, D, D, D);
++        H_irisClearColorViews = fn("pm_iris_clear_color_views", false, null, L, I, L, L);
++        H_irisInvalidateTexture = fn("pm_iris_invalidate_texture", false, null, L, L);
++        H_irisGenerateMipmaps = fn("pm_iris_generate_mipmaps", false, null, L, L, I, I);
++        H_irisGenerateDepthMips = fn("pm_iris_generate_depth_mips", false, null, L, L);
++        H_irisComputePipelineCreate = fn("pm_iris_compute_pipeline_create", false, L, L, L, L, L, I);
++        H_irisPassUseResources = fn("pm_iris_pass_use_resources", false, null, L, L, I, L, I, L);
++        H_irisPassBindEx = fn("pm_iris_pass_bind_ex", false, null, L, I, L, L, L, L);
++        H_irisComputeDispatch = fn("pm_iris_compute_dispatch", false, null, L, L, L, L, L, I, L, I, I, L, L, L, L, L, I, L, L, I, I, I, I, I, I, L, L);
++        H_irisSync = fn("pm_iris_sync", false, null, L);
+         H_passBindDh = fn("pm_pass_bind_dh", false, I, L);
+         H_shadersWaterSky = fn("pm_shaders_water_sky", false, I, L);
+         H_shadersWaterInpass = fn("pm_shaders_water_inpass", false, I, L, I);
+@@ -1581,7 +1605,7 @@ public final class MetalNative {
+         }
+     }
+ 
+-    static void passSetViewport(final long device, final int x, final int y, final int width, final int height) {
++    public static void passSetViewport(final long device, final int x, final int y, final int width, final int height) {
+         try {
+             H_passSetViewport.invokeExact(device, x, y, width, height);
+         } catch (Throwable t) {
+@@ -1589,6 +1613,249 @@ public final class MetalNative {
+         }
+     }
+ 
++    public static long bufferGpuAddress(final long buffer) {
++        try {
++            return (long) H_bufferGpuAddress.invokeExact(buffer);
++        } catch (Throwable t) {
++            throw rethrow(t);
++        }
++    }
++
++    public static long textureGpuResourceId(final long texture) {
++        try {
++            return (long) H_textureGpuResourceId.invokeExact(texture);
++        } catch (Throwable t) {
++            throw rethrow(t);
++        }
++    }
++
++    public static long samplerGpuResourceId(final long sampler) {
++        try {
++            return (long) H_samplerGpuResourceId.invokeExact(sampler);
++        } catch (Throwable t) {
++            throw rethrow(t);
++        }
++    }
++
++    public static long irisSamplerCreate(final long device, final int linear, final int linearMips, final int mipmapped, final int hardwareShadow, final int clamp) {
++        try {
++            return (long) H_irisSamplerCreate.invokeExact(device, linear, linearMips, mipmapped, hardwareShadow, clamp);
++        } catch (Throwable t) {
++            throw rethrow(t);
++        }
++    }
++
++    public static long irisImageCreate(final long device, final int type, final int format, final int width, final int height, final int depth, final int storage) {
++        try {
++            return (long) H_irisImageCreate.invokeExact(device, type, format, width, height, depth, storage);
++        } catch (Throwable t) {
++            throw rethrow(t);
++        }
++    }
++
++    public static void irisImageUpload(final long device, final long tex, final int type, final int width, final int height, final int depth,
++                                       final long stagingBuf, final long offset, final int bytesPerRow, final int bytesPerImage) {
++        try {
++            H_irisImageUpload.invokeExact(device, tex, type, width, height, depth, stagingBuf, offset, bytesPerRow, bytesPerImage);
++        } catch (Throwable t) {
++            throw rethrow(t);
++        }
++    }
++
++    public static void irisImageClear(final long device, final long tex, final int type, final int intKind, final int width, final int height, final int depth) {
++        try {
++            H_irisImageClear.invokeExact(device, tex, type, intKind, width, height, depth);
++        } catch (Throwable t) {
++            throw rethrow(t);
++        }
++    }
++
++    public static void irisBufferFillZero(final long device, final long buffer, final long offset, final long length) {
++        try {
++            H_irisBufferFillZero.invokeExact(device, buffer, offset, length);
++        } catch (Throwable t) {
++            throw rethrow(t);
++        }
++    }
++
++    public static void irisClearColorView(final long device, final long view, final double r, final double g, final double b, final double a) {
++        try {
++            H_irisClearColorView.invokeExact(device, view, r, g, b, a);
++        } catch (Throwable t) {
++            throw rethrow(t);
++        }
++    }
++
++    public static void irisGenerateMipmaps(final long device, final long texture, final int linear, final int intKind) {
++        try {
++            H_irisGenerateMipmaps.invokeExact(device, texture, linear, intKind);
++        } catch (Throwable t) {
++            throw rethrow(t);
++        }
++    }
++
++    public static void irisGenerateDepthMips(final long device, final long texture) {
++        try {
++            H_irisGenerateDepthMips.invokeExact(device, texture);
++        } catch (Throwable t) {
++            throw rethrow(t);
++        }
++    }
++
++    public static long irisComputePipelineCreate(final long device, final long computeFn, final long label, final long err, final int errCap) {
++        try {
++            return (long) H_irisComputePipelineCreate.invokeExact(device, computeFn, label, err, errCap);
++        } catch (Throwable t) {
++            throw rethrow(t);
++        }
++    }
++
++    public static void irisPassUseResources(final long device, final long readRes, final int readCount, final long rwRes, final int rwCount, final long residencyGen) {
++        try {
++            H_irisPassUseResources.invokeExact(device, readRes, readCount, rwRes, rwCount, residencyGen);
++        } catch (Throwable t) {
++            throw rethrow(t);
++        }
++    }
++
++    public static void irisPassBindEx(final long device, final int count, final long kinds, final long indices, final long objs, final long offsets) {
++        try {
++            H_irisPassBindEx.invokeExact(device, count, kinds, indices, objs, offsets);
++        } catch (Throwable t) {
++            throw rethrow(t);
++        }
++    }
++
++    public static void irisSync(final long device) {
++        try {
++            H_irisSync.invokeExact(device);
++        } catch (Throwable t) {
++            throw rethrow(t);
++        }
++    }
++
++    public static void irisComputeDispatch(
++        final long device, final long pipeline, final long heapBuf, final long heapOffset,
++        final long readRes, final int readCount, final long rwRes, final int rwCount,
++        final int bindCount, final long kinds, final long indices, final long objs, final long offsets,
++        final long pushBytes, final int pushLen, final long bufSizeBuf, final long bufSizeOffset,
++        final int gx, final int gy, final int gz, final int lx, final int ly, final int lz,
++        final long indirectBuf, final long indirectOffset
++    ) {
++        try {
++            H_irisComputeDispatch.invokeExact(
++                device, pipeline, heapBuf, heapOffset,
++                readRes, readCount, rwRes, rwCount,
++                bindCount, kinds, indices, objs, offsets,
++                pushBytes, pushLen, bufSizeBuf, bufSizeOffset,
++                gx, gy, gz, lx, ly, lz,
++                indirectBuf, indirectOffset
++            );
++        } catch (Throwable t) {
++            throw rethrow(t);
++        }
++    }
++
++    public static void irisClearColorViews(final long device, final int count, final long viewsPtr, final long rgbaPtr) {
++        try {
++            H_irisClearColorViews.invokeExact(device, count, viewsPtr, rgbaPtr);
++        } catch (Throwable t) {
++            throw rethrow(t);
++        }
++    }
++
++    public static void irisInvalidateTexture(final long device, final long texture) {
++        try {
++            H_irisInvalidateTexture.invokeExact(device, texture);
++        } catch (Throwable t) {
++            throw rethrow(t);
++        }
++    }
++
++    public static void releaseHandle(final long handle) {
++        release(handle);
++    }
++
++    public static long bufferCreateHandle(final long device, final long size) {
++        return bufferCreate(device, size);
++    }
++
++    public static long bufferContentsHandle(final long buffer) {
++        return bufferContents(buffer);
++    }
++
++    public static long bufferTextureHandle(final long buffer, final long offset, final long length, final int format, final int texelSize) {
++        return bufferTexture(buffer, offset, length, format, texelSize);
++    }
++
++    public static long libraryCreateHandle(final long device, final long source, final long err, final int errCap, final int safeMath) {
++        return libraryCreate(device, source, err, errCap, safeMath);
++    }
++
++    public static long libraryFunctionHandle(final long library, final long name) {
++        return libraryFunction(library, name);
++    }
++
++    public static long pipelineCreateHandle(final long device, final long vertexFn, final long fragmentFn, final long desc, final long label, final long err, final int errCap) {
++        return pipelineCreate(device, vertexFn, fragmentFn, desc, label, err, errCap);
++    }
++
++    public static long depthStateCreateHandle(final long device, final int enabled, final int compare, final int write) {
++        return depthStateCreate(device, enabled, compare, write);
++    }
++
++    public static void passSetPipelineHandle(final long device, final long pipeline, final long depthState, final int cull, final int wireframe, final float depthBiasConstant, final float depthBiasSlope) {
++        passSetPipeline(device, pipeline, depthState, cull, wireframe, depthBiasConstant, depthBiasSlope);
++    }
++
++    public static void passSetVertexBufferHandle(final long device, final int slot, final long buffer, final long offset) {
++        passSetVertexBuffer(device, slot, buffer, offset);
++    }
++
++    public static void passSetBytesHandle(final long device, final long data, final int length, final int index) {
++        passSetBytes(device, data, length, index);
++    }
++
++    public static void passDrawHandle(final long device, final int prim, final int vertexCount, final int instanceCount, final int firstVertex, final int firstInstance) {
++        passDraw(device, prim, vertexCount, instanceCount, firstVertex, firstInstance);
++    }
++
++    public static void passDrawIndexedHandle(final long device, final int prim, final int indexCount, final int instanceCount, final int firstIndex, final int vertexOffset, final int firstInstance) {
++        passDrawIndexed(device, prim, indexCount, instanceCount, firstIndex, vertexOffset, firstInstance);
++    }
++
++    public static void passDrawIndirectHandle(final long device, final int prim, final long args, final long offset, final int drawCount) {
++        passDrawIndirect(device, prim, args, offset, drawCount);
++    }
++
++    public static void passDrawIndexedIndirectHandle(final long device, final int prim, final long args, final long offset, final int drawCount) {
++        passDrawIndexedIndirect(device, prim, args, offset, drawCount);
++    }
++
++    public static int passMultiDrawHandle(final long device, final int prim, final long params, final int drawCount, final int instanceCount, final int firstInstance) {
++        return passMultiDraw(device, prim, params, drawCount, instanceCount, firstInstance);
++    }
++
++    public static int passMultiDrawIndexedHandle(final long device, final int prim, final long params, final int drawCount, final int instanceCount, final int firstInstance) {
++        return passMultiDrawIndexed(device, prim, params, drawCount, instanceCount, firstInstance);
++    }
++
++    public static int passMultiDrawSeparateHandle(final long device, final int prim, final long firsts, final long counts, final int drawCount) {
++        return passMultiDrawSeparate(device, prim, firsts, counts, drawCount);
++    }
++
++    public static int passMultiDrawIndexedSeparateHandle(final long device, final int prim, final long offsets, final long counts, final long bases, final int drawCount) {
++        return passMultiDrawIndexedSeparate(device, prim, offsets, counts, bases, drawCount);
++    }
++
++    public static void passEndHandle(final long device) {
++        passEnd(device);
++    }
++
++    public static void setLabelHandle(final long obj, final long label) {
++        setLabel(obj, label);
++    }
++
+     /** Rethrows anything a downcall throws; downcalls themselves never throw checked exceptions. */
+     static RuntimeException rethrow(final Throwable t) {
+         if (t instanceof RuntimeException r) {
+diff --git a/src/main/java/io/github/imcinq/puremetal/backend/MetalTexture.java b/src/main/java/io/github/imcinq/puremetal/backend/MetalTexture.java
+index 7594971ac7aeed23de44f07475dc321388ea476c..4ec46a82195fabb9114afc033136be439c5c86f9 100644
+--- a/src/main/java/io/github/imcinq/puremetal/backend/MetalTexture.java
++++ b/src/main/java/io/github/imcinq/puremetal/backend/MetalTexture.java
+@@ -1,3 +1,4 @@
++// Changed for ATW Client, so that Iris runs on it: see NOTICE.
+ package io.github.imcinq.puremetal.backend;
+ 
+ import com.mojang.renderpearl.api.GpuFormat;
+@@ -148,6 +149,7 @@ final class MetalTexture extends BaseGpuTexture {
+     @Override
+     public void close() {
+         if (!this.closed) {
++            MetalBackendBridge.notifyTextureDeleted(this);
+             this.closed = true;
+             if (Debug.ENABLED) Debug.textureCount(this.getLabel() + " " + this.getWidth(0) + "x" + this.getHeight(0), -1);
+             MetalNative.release(this.handle);
+diff --git a/src/main/java/io/github/imcinq/puremetal/backend/MetalTextureView.java b/src/main/java/io/github/imcinq/puremetal/backend/MetalTextureView.java
+index bbd1297b90017f69517c83a39e5541bcfa313fa4..ea62b276282f9e08d4bc9d9dccc729e5a2bfe61c 100644
+--- a/src/main/java/io/github/imcinq/puremetal/backend/MetalTextureView.java
++++ b/src/main/java/io/github/imcinq/puremetal/backend/MetalTextureView.java
+@@ -1,3 +1,4 @@
++// Changed for ATW Client, so that Iris runs on it: see NOTICE.
+ package io.github.imcinq.puremetal.backend;
+ 
+ import com.mojang.renderpearl.api.textures.GpuTexture;
+@@ -27,7 +28,7 @@ final class MetalTextureView extends BaseGpuTextureView {
+             throw new IllegalStateException("Texture view already closed");
+         }
+         MetalTexture texture = this.metalTexture();
+-        if (texture.generation != this.generation) {
++        if (!texture.isClosed() && texture.generation != this.generation) {
+             // The texture was rotated to a spare native texture (presented target): follow it. If the new view can't
+             // be created, keep the old one (its texture is still retained as a spare) and retry on the next call.
+             long next = MetalNative.textureView(texture.handle(), this.baseMip, this.mips, this.cube ? 1 : 0);
+@@ -53,7 +54,16 @@ final class MetalTextureView extends BaseGpuTextureView {
+     public void close() {
+         if (!this.closed) {
+             this.closed = true;
+-            MetalNative.release(this.handle);
++            long old = this.handle;
++            this.handle = 0L;
++            if (old != 0L) {
++                MetalBackendBridge.notifyTextureViewClosed(old);
++                if (MetalBackendBridge.hasIrisListeners()) {
++                    MetalBackendBridge.retire(() -> MetalNative.releaseHandle(old));
++                } else {
++                    MetalNative.release(old);
++                }
++            }
+         }
+     }
+ }
+diff --git a/src/main/java/io/github/imcinq/puremetal/backend/PureMetalBackend.java b/src/main/java/io/github/imcinq/puremetal/backend/PureMetalBackend.java
+index d1eb227fa61a9f84f998293c9498df838e23121e..a08f07639e29667b19480685aa4351e951741291 100644
+--- a/src/main/java/io/github/imcinq/puremetal/backend/PureMetalBackend.java
++++ b/src/main/java/io/github/imcinq/puremetal/backend/PureMetalBackend.java
+@@ -1,3 +1,4 @@
++// Changed for ATW Client, so that Iris runs on it: see NOTICE.
+ package io.github.imcinq.puremetal.backend;
+ 
+ import io.github.imcinq.puremetal.Redact;
+@@ -49,7 +50,7 @@ public final class PureMetalBackend implements GpuBackend {
+      * Mods that render through OpenGL themselves rather than Minecraft's graphics API; under Metal there is no GL
+      * context, so they would crash. Extra ids can be added with -Dpuremetal.incompatibleMods=id1,id2.
+      */
+-    private static final List<String> INCOMPATIBLE_MODS = List.of("iris", "distanthorizons", "voxy", "nvidium");
++    private static final List<String> INCOMPATIBLE_MODS = List.of("distanthorizons", "voxy", "nvidium");
+ 
+     private static @Nullable String conflictModId;
+ 
+@@ -69,6 +70,9 @@ public final class PureMetalBackend implements GpuBackend {
+             return null;
+         }
+         List<String> ids = new ArrayList<>(INCOMPATIBLE_MODS);
++        if (!MetalBackendBridge.irisCompatEnabled()) {
++            ids.add("iris");
++        }
+         for (String extra : System.getProperty("puremetal.incompatibleMods", "").split(",")) {
+             if (!extra.isBlank()) {
+                 ids.add(extra.strip());
+diff --git a/src/main/java/io/github/imcinq/puremetal/iris/MetalIrisRenderBackend.java b/src/main/java/io/github/imcinq/puremetal/iris/MetalIrisRenderBackend.java
+index 9bc92ee00f57029b2d5d05977c2bd00f8f736beb..6ed68865eceb63c74edb337c68e8f9346678f716 100644
+--- a/src/main/java/io/github/imcinq/puremetal/iris/MetalIrisRenderBackend.java
++++ b/src/main/java/io/github/imcinq/puremetal/iris/MetalIrisRenderBackend.java
+@@ -1,3 +1,4 @@
++// Changed for ATW Client, so that Iris runs on it: see NOTICE.
+ package io.github.imcinq.puremetal.iris;
+ 
+ import com.mojang.renderpearl.api.GpuFormat;
+@@ -11,7 +12,6 @@ import com.mojang.renderpearl.backend.api.RenderPassBackend;
+ import io.github.imcinq.puremetal.backend.MetalBackendBridge;
+ import io.github.imcinq.puremetal.backend.MetalConst;
+ import io.github.imcinq.puremetal.backend.MetalNative;
+-import io.github.imcinq.puremetal.perf.ThreadScheduler;
+ import java.nio.ByteBuffer;
+ import java.util.ArrayList;
+ import java.util.List;
+@@ -62,10 +62,7 @@ public final class MetalIrisRenderBackend implements RenderBackend {
+         int totalCpus = Runtime.getRuntime().availableProcessors();
+         int threads = Math.max(4, totalCpus);
+         this.compilerPool = Executors.newFixedThreadPool(threads, task -> {
+-            Thread t = new Thread(() -> {
+-                ThreadScheduler.promoteCompilerThread();
+-                task.run();
+-            }, "Pure Metal Iris Compiler #" + WORKER_ID.incrementAndGet());
++            Thread t = new Thread(task, "Pure Metal Iris Compiler #" + WORKER_ID.incrementAndGet());
+             t.setDaemon(true);
+             return t;
+         });
+diff --git a/src/main/java/io/github/imcinq/puremetal/lod/TerrainLod.java b/src/main/java/io/github/imcinq/puremetal/lod/TerrainLod.java
+index 2966c8e43600ea0151b27904fc0a08dc3650f90d..9632113278d5aa8c3f087bba3ba3342e8b4fda69 100644
+--- a/src/main/java/io/github/imcinq/puremetal/lod/TerrainLod.java
++++ b/src/main/java/io/github/imcinq/puremetal/lod/TerrainLod.java
+@@ -1,3 +1,4 @@
++// Changed for ATW Client, so that Iris runs on it: see NOTICE.
+ package io.github.imcinq.puremetal.lod;
+ 
+ import net.minecraft.client.Minecraft;
+@@ -39,7 +40,9 @@ public final class TerrainLod {
+         int cx = (int) Math.floor(cameraX) >> 4;
+         int cz = (int) Math.floor(cameraZ) >> 4;
+         Minecraft mc = Minecraft.getInstance();
+-        int r = fullRadius(mc.options.getEffectiveRenderDistance(), TerrainLodConfig.enabled() && MetalUpscaler.active(), TerrainLodConfig.ratioPercent());
++        int r = fullRadius(mc.options.getEffectiveRenderDistance(),
++            TerrainLodConfig.enabled() && MetalUpscaler.active() && !io.github.imcinq.puremetal.scale.TemporalUpscaler.shaderPackActive(),
++            TerrainLodConfig.ratioPercent());
+         Policy old = policy;
+         boolean changed = cx != old.cameraChunkX || cz != old.cameraChunkZ || r != old.radius;
+         if (changed) policy = new Policy(cx, cz, r);
+diff --git a/src/main/java/io/github/imcinq/puremetal/mixin/PureMetalMixinPlugin.java b/src/main/java/io/github/imcinq/puremetal/mixin/PureMetalMixinPlugin.java
+index a6eb6488a151a32bdcb30c77967c99f1b7b57c5b..e0fde757343e0997dd42b2464d02574ff059e6fb 100644
+--- a/src/main/java/io/github/imcinq/puremetal/mixin/PureMetalMixinPlugin.java
++++ b/src/main/java/io/github/imcinq/puremetal/mixin/PureMetalMixinPlugin.java
+@@ -1,3 +1,4 @@
++// Changed for ATW Client, so that Iris runs on it: see NOTICE.
+ package io.github.imcinq.puremetal.mixin;
+ 
+ import io.github.imcinq.puremetal.MixinHooks;
+@@ -16,6 +17,7 @@ public final class PureMetalMixinPlugin implements IMixinConfigPlugin {
+     private static final Logger LOGGER = LoggerFactory.getLogger("Pure Metal");
+     private static final java.util.concurrent.atomic.AtomicBoolean BOOT_APPLIED = new java.util.concurrent.atomic.AtomicBoolean();
+     private static final boolean SODIUM = ModPlatform.get().isModLoaded("sodium");
++    private static final boolean IRIS = ModPlatform.get().isModLoaded("iris");
+     private static Boolean sodiumMemoryTrimSupported;
+     private static Boolean sodiumOptionListSupported;
+     private static Boolean shaderToggleLiveSupported;
+@@ -35,6 +37,9 @@ public final class PureMetalMixinPlugin implements IMixinConfigPlugin {
+     @Override
+     public boolean shouldApplyMixin(final String targetClassName, final String mixinClassName) {
+         if (mixinClassName.contains(".instances.")) return Boolean.getBoolean("puremetal.residentModels");
++        if (mixinClassName.contains(".iris.")) {
++            return IRIS && io.github.imcinq.puremetal.backend.MetalBackendBridge.irisCompatEnabled();
++        }
+         if (mixinClassName.endsWith(".KeyboardShadersIsolateMixin")) {
+             return System.getProperty("puremetal.shadersDebug") != null; // debug only (ShadersIsolate)
+         }
+diff --git a/src/main/java/io/github/imcinq/puremetal/scale/RenderScale.java b/src/main/java/io/github/imcinq/puremetal/scale/RenderScale.java
+index 6f7cb4ff5bc5b4c056cb4a24fa9ce0f319a0c00f..99737c04057289320074dd991abf7232da093095 100644
+--- a/src/main/java/io/github/imcinq/puremetal/scale/RenderScale.java
++++ b/src/main/java/io/github/imcinq/puremetal/scale/RenderScale.java
+@@ -1,3 +1,4 @@
++// Changed for ATW Client, so that Iris runs on it: see NOTICE.
+ package io.github.imcinq.puremetal.scale;
+ 
+ import com.mojang.blaze3d.pipeline.RenderTarget;
+@@ -49,11 +50,11 @@ public final class RenderScale {
+ 
+     /** Render scale applies: below 100%, or 100% with MetalFX Temporal 1:1 anti-aliasing, on Pure Metal. */
+     public static boolean enabled() {
+-        return MetalUpscaler.active() && (ScaleConfig.scale() < ScaleConfig.MAX_SCALE || ScaleConfig.nativeAaActive());
++        return MetalUpscaler.active() && !TemporalUpscaler.shaderPackActive() && (ScaleConfig.scale() < ScaleConfig.MAX_SCALE || ScaleConfig.nativeAaActive());
+     }
+ 
+     private static boolean enabled(final RenderTarget main) {
+-        if (!MetalUpscaler.active()) {
++        if (!MetalUpscaler.active() || TemporalUpscaler.shaderPackActive()) {
+             return false;
+         }
+         if (ScaleConfig.scale() < ScaleConfig.MAX_SCALE) {
+@@ -65,7 +66,7 @@ public final class RenderScale {
+     }
+ 
+     public static int scaled(final int size) {
+-        if (!MetalUpscaler.active() || ScaleConfig.scale() >= ScaleConfig.MAX_SCALE) {
++        if (!MetalUpscaler.active() || TemporalUpscaler.shaderPackActive() || ScaleConfig.scale() >= ScaleConfig.MAX_SCALE) {
+             return size;
+         }
+         return Math.max(1, Math.round(size * ScaleConfig.worldFraction(ScaleConfig.scale())));
+diff --git a/src/main/java/io/github/imcinq/puremetal/visual/ShaderPasses.java b/src/main/java/io/github/imcinq/puremetal/visual/ShaderPasses.java
+index 09d70ed5d2a6fdfcf02fbb5cadb2148168c8a1a0..85afd946e3d7506ac1b18737022dd1733aa25c8a 100644
+--- a/src/main/java/io/github/imcinq/puremetal/visual/ShaderPasses.java
++++ b/src/main/java/io/github/imcinq/puremetal/visual/ShaderPasses.java
+@@ -1,3 +1,4 @@
++// Changed for ATW Client, so that Iris runs on it: see NOTICE.
+ package io.github.imcinq.puremetal.visual;
+ 
+ import com.mojang.renderpearl.api.commands.RenderPass;
+@@ -121,6 +122,9 @@ public final class ShaderPasses {
+ 
+     /** True when the Shaders plumbing must run. Cheap: a static boolean and a volatile read. */
+     public static boolean enabled() {
++        if (io.github.imcinq.puremetal.scale.TemporalUpscaler.shaderPackActive()) {
++            return false;
++        }
+         return SEGMENT_TEST || Shaders.preset() != Shaders.Preset.OFF;
+     }
+ 
+diff --git a/src/main/native/puremetal.m b/src/main/native/puremetal.m
+index b64f6098866f5e322b6d33a28b867bbba0affe88..dad5d293d58a43821aae8ffeb063a58f8f780d12 100644
+--- a/src/main/native/puremetal.m
++++ b/src/main/native/puremetal.m
+@@ -1,3 +1,4 @@
++// Changed for ATW Client, so that Iris runs on it: see NOTICE.
+ // Pure Metal native bridge. Every object handed to Java is retained (+1) and released with pm_release.
+ // Java owns ordering: all encoding happens on the render thread, in call order, into the device's current
+ // command buffer. Enums arrive as Pure Metal codes (see MetalConst.java) and are mapped here by name.
+@@ -215,6 +216,7 @@ static const MTLPixelFormat PIXEL_FORMATS[] = {
+     MTLPixelFormatRGB10A2Unorm, MTLPixelFormatRGB10A2Uint, MTLPixelFormatRG11B10Float,
+     MTLPixelFormatDepth32Float, MTLPixelFormatDepth32Float_Stencil8, MTLPixelFormatDepth32Float_Stencil8,
+     MTLPixelFormatDepth16Unorm, MTLPixelFormatStencil8,
++    MTLPixelFormatB5G6R5Unorm, MTLPixelFormatBGR5A1Unorm, MTLPixelFormatABGR4Unorm, MTLPixelFormatRGB9E5Float,
+ };
+ 
+ static const MTLVertexFormat VERTEX_FORMATS[] = {
+@@ -232,6 +234,7 @@ static const MTLVertexFormat VERTEX_FORMATS[] = {
+     MTLVertexFormatFloat, MTLVertexFormatFloat2, MTLVertexFormatFloat3, MTLVertexFormatFloat4,
+     MTLVertexFormatUInt1010102Normalized, MTLVertexFormatInvalid, MTLVertexFormatFloatRG11B10,
+     MTLVertexFormatInvalid, MTLVertexFormatInvalid, MTLVertexFormatInvalid, MTLVertexFormatInvalid, MTLVertexFormatInvalid,
++    MTLVertexFormatInvalid, MTLVertexFormatInvalid, MTLVertexFormatInvalid, MTLVertexFormatInvalid,
+ };
+ 
+ #define FORMAT_COUNT ((int)(sizeof(PIXEL_FORMATS) / sizeof(PIXEL_FORMATS[0])))
+@@ -834,6 +837,23 @@ typedef struct PMDevice {
+     void *mtl4Compiler;      // id<MTL4Compiler>
+     pthread_mutex_t compilerLock;
+     void *byteCopyPipeline, *byteMovePipeline; // id<MTLComputePipelineState>, lazy compute kernels for unaligned copies
++    // Iris shader backend helper pipelines (lazy, created only when Iris uses them).
++    void *irisHelperLib;
++    void *irisMipNearest[3];   // float, int, uint 2D nearest downsample compute pipelines
++    void *irisClearImg[9];     // (1D/2D/3D) x (float/int/uint) storage image clear compute pipelines
++    void *irisDepthMipPipe;    // MTLRenderPipelineState for D32F depth mip generation
++    void *irisDepthMipState;   // MTLDepthStencilState (always, write=YES)
++    void *irisLinearSampler;   // MTLSamplerState (linear clamp)
++    uint64_t irisEncoderSeq;
++    uint64_t irisLastResidencyEnc;
++    uint64_t irisLastResidencyGen;
++    struct {
++        void *texture;         // unretained key (invalidated on texture deletion)
++        uint32_t levels;
++        uint32_t lastUse;
++        void *views[16];       // retained single-level id<MTLTexture> views [0..levels-1]
++    } irisMipCache[8];
++    uint32_t irisMipCacheClock;
+     _Atomic int mtl4On, mtl4Warned, cbWarned; // cbWarned: no frame command buffer could be created (logged once)
+     bool m4Pipelines;
+     // Metal 4 command model, decided once in pm_device_create (opt-in). With m4 set, the command buffer, render and blit slots above hold
+@@ -3830,6 +3850,7 @@ static void end_parked_actions(PMDevice *d, MTLStoreAction depthStore, uint32_t
+         [PM_OBJ(id<MTLRenderCommandEncoder>, d->parked) endEncoding];
+         pm_release(d->parked);
+         d->parked = NULL;
++        d->irisLastResidencyEnc = 0;
+         encode_probe(d, d->parkedDepth);
+         d->parkedDepth = NULL;
+         memset(d->parkedColors, 0, sizeof(d->parkedColors));
+@@ -4817,6 +4838,20 @@ PM_EXPORT void pm_device_destroy(PMDevice *d) {
+         pm_release(d->bgDst);
+         pm_release(d->bgSrc);
+         pm_release(d->bgHdrScene);
++        pm_release(d->irisHelperLib);
++        for (int i = 0; i < 3; i++) pm_release(d->irisMipNearest[i]);
++        for (int i = 0; i < 9; i++) pm_release(d->irisClearImg[i]);
++        pm_release(d->irisDepthMipPipe);
++        pm_release(d->irisDepthMipState);
++        pm_release(d->irisLinearSampler);
++        for (int i = 0; i < 8; i++) {
++            for (uint32_t l = 0; l < d->irisMipCache[i].levels && l < 16u; l++) {
++                pm_release(d->irisMipCache[i].views[l]);
++                d->irisMipCache[i].views[l] = NULL;
++            }
++            d->irisMipCache[i].texture = NULL;
++            d->irisMipCache[i].levels = 0;
++        }
+         pm_release(d->mtl4Compiler);
+         pm_release(d->upscaleDepthPipeline);
+         pm_release(d->noDepthState);
+@@ -5002,6 +5037,7 @@ PM_EXPORT void *pm_texture_create(PMDevice *d, int format, int width, int height
+         // compressing the texture (render targets especially).
+         MTLTextureUsage u = MTLTextureUsageShaderRead;
+         if (usage & 8) u |= MTLTextureUsageRenderTarget;
++        if ((usage & (1 << 20)) && !has_depth_aspect(pf) && !is_stencil_format(pf)) u |= MTLTextureUsageShaderWrite;
+         desc.usage = u;
+         return pm_retain([DEV_MTL(d) newTextureWithDescriptor:desc]);
+     }
+@@ -5053,7 +5089,7 @@ PM_EXPORT void *pm_sampler_create(PMDevice *d, int addressU, int addressV, int m
+         desc.maxAnisotropy = (NSUInteger)(maxAnisotropy < 1 ? 1 : maxAnisotropy > 16 ? 16 : maxAnisotropy);
+         desc.lodMinClamp = 0.0f;
+         desc.lodMaxClamp = maxLod;
+-        desc.supportArgumentBuffers = d->m4 != 0; // argument tables bind samplers by resource ID
++        desc.supportArgumentBuffers = YES; // Apple Silicon supports argument buffer resource IDs on all samplers
+         return pm_retain([DEV_MTL(d) newSamplerStateWithDescriptor:desc]);
+     }
+ }
+@@ -5074,11 +5110,11 @@ PM_EXPORT void *pm_library_create(PMDevice *d, const char *source, char *err, in
+         // Older macOS: the only switch is the legacy fastMathEnabled, which also lets the compiler assume no NaN or
+         // infinity, so Pure Metal does not turn relaxed math on by default there (see FastTerrainMath).
+         if (@available(macOS 15.0, *)) {
+-            opts.mathMode = safeMath ? MTLMathModeSafe : MTLMathModeRelaxed;
++            opts.mathMode = (safeMath == 1) ? MTLMathModeSafe : MTLMathModeRelaxed;
+         } else {
+ #pragma clang diagnostic push
+ #pragma clang diagnostic ignored "-Wdeprecated-declarations"
+-            opts.fastMathEnabled = safeMath ? NO : YES;
++            opts.fastMathEnabled = (safeMath == 0) ? YES : NO;
+ #pragma clang diagnostic pop
+         }
+         NSError *error = nil;
+@@ -5160,7 +5196,8 @@ PM_EXPORT void *pm_pipeline_create(PMDevice *d, void *vertexFn, void *fragmentFn
+             }
+             MTLVertexBufferLayoutDescriptor *l = vd.layouts[(NSUInteger)(PM_VERTEX_BUFFER_BASE + cursor[0])];
+             l.stride = (NSUInteger)cursor[1];
+-            if (cursor[2] > 0) { l.stepFunction = MTLVertexStepFunctionPerInstance; l.stepRate = (NSUInteger)cursor[2]; }
++            if (cursor[2] < 0) { l.stepFunction = MTLVertexStepFunctionConstant; l.stepRate = 0; }
++            else if (cursor[2] > 0) { l.stepFunction = MTLVertexStepFunctionPerInstance; l.stepRate = (NSUInteger)cursor[2]; }
+             else { l.stepFunction = MTLVertexStepFunctionPerVertex; l.stepRate = 1; }
+         }
+         for (int i = 0; i < attrCount; i++, cursor += 4) {
+@@ -6149,6 +6186,8 @@ PM_EXPORT int pm_pass_begin(PMDevice *d, int colorCount, void **colors, const in
+         // therefore clockwise, matching VulkanRenderPipeline's frontFace(CLOCKWISE).
+         [enc setFrontFacingWinding:MTLWindingClockwise];
+         d->render = pm_retain(enc);
++        d->irisEncoderSeq++;
++        d->irisLastResidencyEnc = 0;
+         d->passViewport[0] = 0; d->passViewport[1] = 0; d->passViewport[2] = width; d->passViewport[3] = height;
+         d->passScissor[0] = sx; d->passScissor[1] = sy; d->passScissor[2] = sw; d->passScissor[3] = sh;
+         memcpy(d->passArea, d->passScissor, sizeof(d->passArea));
+@@ -6250,7 +6289,6 @@ PM_EXPORT void pm_pass_set_viewport(PMDevice *d, int x, int y, int w, int h) {
+     PM_ENC_SCOPE(PM_ENC_PASS);
+     @autoreleasepool {
+         if (!d->render || w <= 0 || h <= 0) return;
+-        if (d->passViewport[0] == x && d->passViewport[1] == y && d->passViewport[2] == w && d->passViewport[3] == h) return;
+         [REN(d) setViewport:(MTLViewport){ (double)x, (double)y, (double)w, (double)h, 0.0, 1.0 }];
+         d->passViewport[0] = x; d->passViewport[1] = y; d->passViewport[2] = w; d->passViewport[3] = h;
+     }
+@@ -6267,7 +6305,7 @@ PM_EXPORT void pm_pass_set_stencil_ref(PMDevice *d, int ref) {
+ PM_EXPORT void pm_pass_set_vertex_buffer(PMDevice *d, int slot, void *buffer, uint64_t offset) {
+     PM_ENC_SCOPE(PM_ENC_BIND);
+     @autoreleasepool {
+-        if (slot < 0 || slot >= 8) { set_error(d, @"invalid vertex buffer slot"); return; }
++        if (slot < 0 || slot >= 15) { set_error(d, @"invalid vertex buffer slot"); return; }
+         NSUInteger idx = (NSUInteger)(PM_VERTEX_BUFFER_BASE + slot);
+         uint32_t bit = 1u << idx;
+         d->inlineValid &= ~bit;
+@@ -21313,3 +21351,577 @@ PM_EXPORT int pm_surface_destroy(PMSurface *s) {
+     if (shownContext) shown_context_release(shownContext);
+     return 1;
+ }
++
++
++// ---------------------------------------------------------------------------------------------------------------
++// Iris native Metal bridge (Tier 2 argument buffers, compute shaders, custom images, mipmaps, storage buffers).
++
++PM_EXPORT uint64_t pm_buffer_gpu_address(void *buffer) {
++    @autoreleasepool {
++        if (!buffer) return 0;
++        return [PM_OBJ(id<MTLBuffer>, buffer) gpuAddress];
++    }
++}
++
++PM_EXPORT uint64_t pm_texture_gpu_resource_id(void *texture) {
++    @autoreleasepool {
++        if (!texture) return 0;
++        return [PM_OBJ(id<MTLTexture>, texture) gpuResourceID]._impl;
++    }
++}
++
++PM_EXPORT uint64_t pm_sampler_gpu_resource_id(void *sampler) {
++    @autoreleasepool {
++        if (!sampler) return 0;
++        return [PM_OBJ(id<MTLSamplerState>, sampler) gpuResourceID]._impl;
++    }
++}
++
++PM_EXPORT void *pm_iris_sampler_create(PMDevice *d, int linear, int linearMips, int mipmapped, int hardwareShadow, int clamp) {
++    @autoreleasepool {
++        MTLSamplerDescriptor *desc = [MTLSamplerDescriptor new];
++        MTLSamplerAddressMode addr = clamp ? MTLSamplerAddressModeClampToEdge : MTLSamplerAddressModeRepeat;
++        desc.sAddressMode = addr;
++        desc.tAddressMode = addr;
++        desc.rAddressMode = addr;
++        MTLSamplerMinMagFilter filter = linear ? MTLSamplerMinMagFilterLinear : MTLSamplerMinMagFilterNearest;
++        desc.minFilter = filter;
++        desc.magFilter = filter;
++        desc.mipFilter = !mipmapped ? MTLSamplerMipFilterNotMipmapped
++                       : (linearMips ? MTLSamplerMipFilterLinear : MTLSamplerMipFilterNearest);
++        desc.compareFunction = hardwareShadow ? MTLCompareFunctionLessEqual : MTLCompareFunctionNever;
++        desc.lodMinClamp = 0.0f;
++        desc.lodMaxClamp = mipmapped ? FLT_MAX : 0.0f;
++        desc.maxAnisotropy = 1;
++        desc.supportArgumentBuffers = YES;
++        return pm_retain([DEV_MTL(d) newSamplerStateWithDescriptor:desc]);
++    }
++}
++
++// type: 0 = 1D, 1 = 2D, 2 = 3D.
++PM_EXPORT void *pm_iris_image_create(PMDevice *d, int type, int format, int width, int height, int depth, int storage) {
++    @autoreleasepool {
++        MTLPixelFormat pf = pixel_format(format);
++        if (pf == MTLPixelFormatInvalid || width <= 0) return NULL;
++        MTLTextureDescriptor *desc = [MTLTextureDescriptor new];
++        desc.pixelFormat = pf;
++        desc.width = (NSUInteger)width;
++        desc.height = (NSUInteger)(height > 0 ? height : 1);
++        desc.depth = (NSUInteger)(depth > 0 ? depth : 1);
++        desc.mipmapLevelCount = 1;
++        desc.storageMode = MTLStorageModePrivate;
++        if (type == 0) {
++            desc.textureType = MTLTextureType1D;
++            desc.height = 1;
++            desc.depth = 1;
++        } else if (type == 2) {
++            desc.textureType = MTLTextureType3D;
++        } else {
++            desc.textureType = MTLTextureType2D;
++            desc.depth = 1;
++        }
++        MTLTextureUsage u = MTLTextureUsageShaderRead;
++        if (storage && !has_depth_aspect(pf) && !is_stencil_format(pf)) u |= MTLTextureUsageShaderWrite;
++        desc.usage = u;
++        return pm_retain([DEV_MTL(d) newTextureWithDescriptor:desc]);
++    }
++}
++
++PM_EXPORT void pm_iris_image_upload(PMDevice *d, void *tex, int type, int width, int height, int depth,
++                                    void *stagingBuf, uint64_t offset, int bytesPerRow, int bytesPerImage) {
++    PM_ENC_SCOPE(PM_ENC_COPY);
++    @autoreleasepool {
++        if (!tex || !stagingBuf || width <= 0) return;
++        id<MTLBlitCommandEncoder> blit = blit_encoder(d, 1);
++        if (!blit) return;
++        NSUInteger h = type == 0 ? 1 : (NSUInteger)(height > 0 ? height : 1);
++        NSUInteger dp = type == 2 ? (NSUInteger)(depth > 0 ? depth : 1) : 1;
++        NSUInteger bpr = type == 0 ? 0 : (NSUInteger)bytesPerRow;
++        NSUInteger bpi = type == 2 ? (NSUInteger)bytesPerImage : 0;
++        [blit copyFromBuffer:PM_OBJ(id<MTLBuffer>, stagingBuf)
++                sourceOffset:(NSUInteger)offset
++           sourceBytesPerRow:bpr
++         sourceBytesPerImage:bpi
++                  sourceSize:MTLSizeMake((NSUInteger)width, h, dp)
++                   toTexture:PM_OBJ(id<MTLTexture>, tex)
++            destinationSlice:0
++            destinationLevel:0
++           destinationOrigin:MTLOriginMake(0, 0, 0)];
++    }
++}
++
++PM_EXPORT void pm_iris_buffer_fill_zero(PMDevice *d, void *buffer, uint64_t offset, uint64_t length) {
++    PM_ENC_SCOPE(PM_ENC_COPY);
++    @autoreleasepool {
++        if (!buffer || length == 0) return;
++        id<MTLBlitCommandEncoder> blit = blit_encoder(d, 0);
++        if (!blit) return;
++        [blit fillBuffer:PM_OBJ(id<MTLBuffer>, buffer) range:NSMakeRange((NSUInteger)offset, (NSUInteger)length) value:0];
++    }
++}
++
++PM_EXPORT void pm_iris_clear_color_view(PMDevice *d, void *view, double r, double g, double b, double a) {
++    PM_ENC_SCOPE(PM_ENC_PASS);
++    @autoreleasepool {
++        if (!view) return;
++        end_blit(d);
++        id<MTLCommandBuffer> cb = current_cb(d);
++        if (!cb) return;
++        MTLRenderPassDescriptor *rp = new_pass_descriptor(d);
++        rp.colorAttachments[0].texture = PM_OBJ(id<MTLTexture>, view);
++        rp.colorAttachments[0].loadAction = MTLLoadActionClear;
++        rp.colorAttachments[0].storeAction = MTLStoreActionStore;
++        rp.colorAttachments[0].clearColor = MTLClearColorMake(r, g, b, a);
++        id<MTLRenderCommandEncoder> enc = [cb renderCommandEncoderWithDescriptor:rp];
++        [enc endEncoding];
++    }
++}
++
++// Clears up to PM_MAX_COLOR same-resolution color attachments in a single Metal render pass.
++PM_EXPORT void pm_iris_clear_color_views(PMDevice *d, int count, void **views, const float *rgba) {
++    PM_ENC_SCOPE(PM_ENC_PASS);
++    @autoreleasepool {
++        if (!d || !views || !rgba || count <= 0) return;
++        if (count > PM_MAX_COLOR) count = PM_MAX_COLOR;
++        end_blit(d);
++        id<MTLCommandBuffer> cb = current_cb(d);
++        if (!cb) return;
++        MTLRenderPassDescriptor *rp = new_pass_descriptor(d);
++        int attached = 0;
++        for (int i = 0; i < count; i++) {
++            if (!views[i]) continue;
++            MTLRenderPassColorAttachmentDescriptor *att = rp.colorAttachments[(NSUInteger)attached];
++            att.texture = PM_OBJ(id<MTLTexture>, views[i]);
++            att.loadAction = MTLLoadActionClear;
++            att.storeAction = MTLStoreActionStore;
++            att.clearColor = MTLClearColorMake((double)rgba[i * 4], (double)rgba[i * 4 + 1],
++                                               (double)rgba[i * 4 + 2], (double)rgba[i * 4 + 3]);
++            attached++;
++        }
++        if (attached == 0) return;
++        id<MTLRenderCommandEncoder> enc = [cb renderCommandEncoderWithDescriptor:rp];
++        if (d->debugLabels) enc.label = @"Iris Batched Clear";
++        [enc endEncoding];
++    }
++}
++
++static void iris_mip_cache_clear_slot(PMDevice *d, int slot) {
++    for (uint32_t l = 0; l < d->irisMipCache[slot].levels && l < 16u; l++) {
++        pm_release(d->irisMipCache[slot].views[l]);
++        d->irisMipCache[slot].views[l] = NULL;
++    }
++    d->irisMipCache[slot].texture = NULL;
++    d->irisMipCache[slot].levels = 0;
++    d->irisMipCache[slot].lastUse = 0;
++}
++
++PM_EXPORT void pm_iris_invalidate_texture(PMDevice *d, void *texture) {
++    @autoreleasepool {
++        if (!d || !texture) return;
++        for (int i = 0; i < 8; i++) {
++            if (d->irisMipCache[i].texture == texture) {
++                iris_mip_cache_clear_slot(d, i);
++            }
++        }
++    }
++}
++
++static void **iris_mip_cache_get(PMDevice *d, void *texture, id<MTLTexture> t, uint32_t *outLevels) {
++    uint32_t levels = (uint32_t)t.mipmapLevelCount;
++    if (levels > 16u) levels = 16u;
++    int slot = -1;
++    uint32_t oldest = UINT32_MAX;
++    int oldestSlot = 0;
++    for (int i = 0; i < 8; i++) {
++        if (d->irisMipCache[i].texture == texture && d->irisMipCache[i].levels == levels) {
++            d->irisMipCache[i].lastUse = ++d->irisMipCacheClock;
++            *outLevels = levels;
++            return d->irisMipCache[i].views;
++        }
++        if (!d->irisMipCache[i].texture && slot < 0) {
++            slot = i;
++        }
++        if (d->irisMipCache[i].lastUse < oldest) {
++            oldest = d->irisMipCache[i].lastUse;
++            oldestSlot = i;
++        }
++    }
++    if (slot < 0) {
++        slot = oldestSlot;
++        iris_mip_cache_clear_slot(d, slot);
++    }
++    d->irisMipCache[slot].texture = texture;
++    d->irisMipCache[slot].levels = levels;
++    d->irisMipCache[slot].lastUse = ++d->irisMipCacheClock;
++    for (uint32_t l = 0; l < levels; l++) {
++        id<MTLTexture> view = [t newTextureViewWithPixelFormat:t.pixelFormat textureType:MTLTextureType2D
++                                                        levels:NSMakeRange(l, 1) slices:NSMakeRange(0, 1)];
++        d->irisMipCache[slot].views[l] = pm_retain(view);
++    }
++    *outLevels = levels;
++    return d->irisMipCache[slot].views;
++}
++
++static bool iris_ensure_helpers(PMDevice *d) {
++    if (d->irisHelperLib) return true;
++    static NSString *const kIrisHelperSrc =
++        @"#include <metal_stdlib>\n"
++        @"using namespace metal;\n"
++        @"struct DepthMipOut { float4 pos [[position]]; float2 uv; };\n"
++        @"vertex DepthMipOut iris_depth_mip_vs(uint vid [[vertex_id]]) {\n"
++        @"    float2 p = float2((vid << 1) & 2, vid & 2);\n"
++        @"    DepthMipOut o;\n"
++        @"    o.pos = float4(p * 2.0 - 1.0, 0.0, 1.0);\n"
++        @"    o.uv = float2(p.x, 1.0 - p.y);\n"
++        @"    return o;\n"
++        @"}\n"
++        @"fragment float iris_depth_mip_fs(DepthMipOut in [[stage_in]], texture2d<float> src [[texture(0)]], sampler samp [[sampler(0)]]) {\n"
++        @"    return src.sample(samp, in.uv, level(0.0)).x;\n"
++        @"}\n"
++        @"kernel void iris_mip_nearest_f(texture2d<float, access::read> src [[texture(0)]], texture2d<float, access::write> dst [[texture(1)]], uint2 gid [[thread_position_in_grid]]) {\n"
++        @"    if (gid.x >= dst.get_width() || gid.y >= dst.get_height()) return;\n"
++        @"    uint2 sc = min(gid * 2, uint2(src.get_width() - 1, src.get_height() - 1));\n"
++        @"    dst.write(src.read(sc), gid);\n"
++        @"}\n"
++        @"kernel void iris_mip_nearest_i(texture2d<int, access::read> src [[texture(0)]], texture2d<int, access::write> dst [[texture(1)]], uint2 gid [[thread_position_in_grid]]) {\n"
++        @"    if (gid.x >= dst.get_width() || gid.y >= dst.get_height()) return;\n"
++        @"    uint2 sc = min(gid * 2, uint2(src.get_width() - 1, src.get_height() - 1));\n"
++        @"    dst.write(src.read(sc), gid);\n"
++        @"}\n"
++        @"kernel void iris_mip_nearest_u(texture2d<uint, access::read> src [[texture(0)]], texture2d<uint, access::write> dst [[texture(1)]], uint2 gid [[thread_position_in_grid]]) {\n"
++        @"    if (gid.x >= dst.get_width() || gid.y >= dst.get_height()) return;\n"
++        @"    uint2 sc = min(gid * 2, uint2(src.get_width() - 1, src.get_height() - 1));\n"
++        @"    dst.write(src.read(sc), gid);\n"
++        @"}\n"
++        @"kernel void iris_clear_1d_f(texture1d<float, access::write> dst [[texture(0)]], uint gid [[thread_position_in_grid]]) { if (gid < dst.get_width()) dst.write(float4(0.0), gid); }\n"
++        @"kernel void iris_clear_1d_i(texture1d<int, access::write> dst [[texture(0)]], uint gid [[thread_position_in_grid]]) { if (gid < dst.get_width()) dst.write(int4(0), gid); }\n"
++        @"kernel void iris_clear_1d_u(texture1d<uint, access::write> dst [[texture(0)]], uint gid [[thread_position_in_grid]]) { if (gid < dst.get_width()) dst.write(uint4(0), gid); }\n"
++        @"kernel void iris_clear_2d_f(texture2d<float, access::write> dst [[texture(0)]], uint2 gid [[thread_position_in_grid]]) { if (gid.x < dst.get_width() && gid.y < dst.get_height()) dst.write(float4(0.0), gid); }\n"
++        @"kernel void iris_clear_2d_i(texture2d<int, access::write> dst [[texture(0)]], uint2 gid [[thread_position_in_grid]]) { if (gid.x < dst.get_width() && gid.y < dst.get_height()) dst.write(int4(0), gid); }\n"
++        @"kernel void iris_clear_2d_u(texture2d<uint, access::write> dst [[texture(0)]], uint2 gid [[thread_position_in_grid]]) { if (gid.x < dst.get_width() && gid.y < dst.get_height()) dst.write(uint4(0), gid); }\n"
++        @"kernel void iris_clear_3d_f(texture3d<float, access::write> dst [[texture(0)]], uint3 gid [[thread_position_in_grid]]) { if (gid.x < dst.get_width() && gid.y < dst.get_height() && gid.z < dst.get_depth()) dst.write(float4(0.0), gid); }\n"
++        @"kernel void iris_clear_3d_i(texture3d<int, access::write> dst [[texture(0)]], uint3 gid [[thread_position_in_grid]]) { if (gid.x < dst.get_width() && gid.y < dst.get_height() && gid.z < dst.get_depth()) dst.write(int4(0), gid); }\n"
++        @"kernel void iris_clear_3d_u(texture3d<uint, access::write> dst [[texture(0)]], uint3 gid [[thread_position_in_grid]]) { if (gid.x < dst.get_width() && gid.y < dst.get_height() && gid.z < dst.get_depth()) dst.write(uint4(0), gid); }\n";
++    MTLCompileOptions *opts = [MTLCompileOptions new];
++    opts.languageVersion = MTLLanguageVersion3_0;
++    NSError *err = nil;
++    id<MTLLibrary> lib = [DEV_MTL(d) newLibraryWithSource:kIrisHelperSrc options:opts error:&err];
++    if (!lib) {
++        NSLog(@"Pure Metal Iris: failed to compile helper shaders: %@", err);
++        return false;
++    }
++    d->irisHelperLib = pm_retain(lib);
++    NSString *mipNames[3] = { @"iris_mip_nearest_f", @"iris_mip_nearest_i", @"iris_mip_nearest_u" };
++    for (int i = 0; i < 3; i++) {
++        id<MTLFunction> fn = [lib newFunctionWithName:mipNames[i]];
++        d->irisMipNearest[i] = pm_retain([DEV_MTL(d) newComputePipelineStateWithFunction:fn error:&err]);
++    }
++    NSString *clearNames[9] = {
++        @"iris_clear_1d_f", @"iris_clear_1d_i", @"iris_clear_1d_u",
++        @"iris_clear_2d_f", @"iris_clear_2d_i", @"iris_clear_2d_u",
++        @"iris_clear_3d_f", @"iris_clear_3d_i", @"iris_clear_3d_u"
++    };
++    for (int i = 0; i < 9; i++) {
++        id<MTLFunction> fn = [lib newFunctionWithName:clearNames[i]];
++        d->irisClearImg[i] = pm_retain([DEV_MTL(d) newComputePipelineStateWithFunction:fn error:&err]);
++    }
++    MTLRenderPipelineDescriptor *rp = [MTLRenderPipelineDescriptor new];
++    rp.vertexFunction = [lib newFunctionWithName:@"iris_depth_mip_vs"];
++    rp.fragmentFunction = [lib newFunctionWithName:@"iris_depth_mip_fs"];
++    rp.depthAttachmentPixelFormat = MTLPixelFormatDepth32Float;
++    d->irisDepthMipPipe = pm_retain([DEV_MTL(d) newRenderPipelineStateWithDescriptor:rp error:&err]);
++    MTLDepthStencilDescriptor *ds = [MTLDepthStencilDescriptor new];
++    ds.depthCompareFunction = MTLCompareFunctionAlways;
++    ds.depthWriteEnabled = YES;
++    d->irisDepthMipState = pm_retain([DEV_MTL(d) newDepthStencilStateWithDescriptor:ds]);
++    MTLSamplerDescriptor *sd = [MTLSamplerDescriptor new];
++    sd.minFilter = MTLSamplerMinMagFilterLinear;
++    sd.magFilter = MTLSamplerMinMagFilterLinear;
++    sd.mipFilter = MTLSamplerMipFilterNotMipmapped;
++    sd.sAddressMode = MTLSamplerAddressModeClampToEdge;
++    sd.tAddressMode = MTLSamplerAddressModeClampToEdge;
++    d->irisLinearSampler = pm_retain([DEV_MTL(d) newSamplerStateWithDescriptor:sd]);
++    return true;
++}
++
++// type: 0=1D, 1=2D, 2=3D; intKind: 0=float/unorm, 1=sint, 2=uint.
++PM_EXPORT void pm_iris_image_clear(PMDevice *d, void *tex, int type, int intKind, int width, int height, int depth) {
++    @autoreleasepool {
++        if (!tex || width <= 0 || type < 0 || type > 2 || intKind < 0 || intKind > 2) return;
++        id<MTLTexture> t = PM_OBJ(id<MTLTexture>, tex);
++        if (!(t.usage & MTLTextureUsageShaderWrite)) return;
++        if (!iris_ensure_helpers(d)) return;
++        void *pso = d->irisClearImg[type * 3 + intKind];
++        if (!pso) return;
++        end_blit(d);
++        id<MTLCommandBuffer> cb = current_cb(d);
++        if (!cb) return;
++        id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
++        [enc setComputePipelineState:PM_OBJ(id<MTLComputePipelineState>, pso)];
++        [enc setTexture:t atIndex:0];
++        if (type == 0) {
++            [enc dispatchThreads:MTLSizeMake((NSUInteger)width, 1, 1) threadsPerThreadgroup:MTLSizeMake(64, 1, 1)];
++        } else if (type == 1) {
++            [enc dispatchThreads:MTLSizeMake((NSUInteger)width, (NSUInteger)(height > 0 ? height : 1), 1) threadsPerThreadgroup:MTLSizeMake(8, 8, 1)];
++        } else {
++            [enc dispatchThreads:MTLSizeMake((NSUInteger)width, (NSUInteger)(height > 0 ? height : 1), (NSUInteger)(depth > 0 ? depth : 1)) threadsPerThreadgroup:MTLSizeMake(4, 4, 4)];
++        }
++        [enc endEncoding];
++    }
++}
++
++// intKind: 0=float/unorm, 1=sint, 2=uint.
++PM_EXPORT void pm_iris_generate_mipmaps(PMDevice *d, void *texture, int linear, int intKind) {
++    @autoreleasepool {
++        if (!texture) return;
++        id<MTLTexture> t = PM_OBJ(id<MTLTexture>, texture);
++        if (t.mipmapLevelCount <= 1) return;
++        if (linear && intKind == 0) {
++            id<MTLBlitCommandEncoder> blit = blit_encoder(d, 3);
++            if (!blit) return;
++            [blit generateMipmapsForTexture:t];
++            return;
++        }
++        if (!(t.usage & MTLTextureUsageShaderWrite)) {
++            if (intKind == 0) {
++                id<MTLBlitCommandEncoder> blit = blit_encoder(d, 3);
++                if (blit) [blit generateMipmapsForTexture:t];
++            }
++            return;
++        }
++        if (intKind < 0 || intKind > 2 || !iris_ensure_helpers(d)) return;
++        void *pso = d->irisMipNearest[intKind];
++        if (!pso) return;
++        end_blit(d);
++        id<MTLCommandBuffer> cb = current_cb(d);
++        if (!cb) return;
++        id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
++        [enc setComputePipelineState:PM_OBJ(id<MTLComputePipelineState>, pso)];
++        uint32_t cachedLevels = 0;
++        void **mipViews = iris_mip_cache_get(d, texture, t, &cachedLevels);
++        NSUInteger w = t.width, h = t.height;
++        for (uint32_t level = 1; level < cachedLevels; level++) {
++            w = w > 1 ? w / 2 : 1;
++            h = h > 1 ? h / 2 : 1;
++            [enc setTexture:PM_OBJ(id<MTLTexture>, mipViews[level - 1]) atIndex:0];
++            [enc setTexture:PM_OBJ(id<MTLTexture>, mipViews[level]) atIndex:1];
++            [enc dispatchThreads:MTLSizeMake(w, h, 1) threadsPerThreadgroup:MTLSizeMake(8, 8, 1)];
++        }
++        [enc endEncoding];
++    }
++}
++
++PM_EXPORT void pm_iris_generate_depth_mips(PMDevice *d, void *texture) {
++    @autoreleasepool {
++        if (!texture) return;
++        id<MTLTexture> t = PM_OBJ(id<MTLTexture>, texture);
++        if (t.mipmapLevelCount <= 1 || t.pixelFormat != MTLPixelFormatDepth32Float) return;
++        if (!iris_ensure_helpers(d) || !d->irisDepthMipPipe) return;
++        end_blit(d);
++        id<MTLCommandBuffer> cb = current_cb(d);
++        if (!cb) return;
++        uint32_t cachedLevels = 0;
++        void **mipViews = iris_mip_cache_get(d, texture, t, &cachedLevels);
++        id<MTLRenderPipelineState> pso = PM_OBJ(id<MTLRenderPipelineState>, d->irisDepthMipPipe);
++        id<MTLDepthStencilState> ds = PM_OBJ(id<MTLDepthStencilState>, d->irisDepthMipState);
++        id<MTLSamplerState> samp = PM_OBJ(id<MTLSamplerState>, d->irisLinearSampler);
++        NSUInteger w = t.width, h = t.height;
++        for (uint32_t level = 1; level < cachedLevels; level++) {
++            w = w > 1 ? w / 2 : 1;
++            h = h > 1 ? h / 2 : 1;
++            MTLRenderPassDescriptor *rp = new_pass_descriptor(d);
++            rp.depthAttachment.texture = PM_OBJ(id<MTLTexture>, mipViews[level]);
++            rp.depthAttachment.loadAction = MTLLoadActionDontCare;
++            rp.depthAttachment.storeAction = MTLStoreActionStore;
++            id<MTLRenderCommandEncoder> enc = [cb renderCommandEncoderWithDescriptor:rp];
++            if (d->debugLabels) enc.label = @"Iris Depth Mips";
++            [enc setRenderPipelineState:pso];
++            [enc setDepthStencilState:ds];
++            [enc setCullMode:MTLCullModeNone];
++            [enc setViewport:(MTLViewport){ 0, 0, (double)w, (double)h, 0.0, 1.0 }];
++            [enc setFragmentTexture:PM_OBJ(id<MTLTexture>, mipViews[level - 1]) atIndex:0];
++            [enc setFragmentSamplerState:samp atIndex:0];
++            [enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
++            [enc endEncoding];
++        }
++    }
++}
++
++PM_EXPORT void *pm_iris_compute_pipeline_create(PMDevice *d, void *computeFn, const char *label, char *err, int errCap) {
++    @autoreleasepool {
++        if (!computeFn) return NULL;
++        MTLComputePipelineDescriptor *desc = [MTLComputePipelineDescriptor new];
++        desc.computeFunction = PM_OBJ(id<MTLFunction>, computeFn);
++        if (label) desc.label = [NSString stringWithUTF8String:label];
++        NSError *error = nil;
++        id<MTLComputePipelineState> pso = [DEV_MTL(d) newComputePipelineStateWithDescriptor:desc options:MTLPipelineOptionNone reflection:nil error:&error];
++        if (!pso) {
++            pm_copy_string(error ? error.localizedDescription : @"unknown compute pipeline error", err, errCap);
++            return NULL;
++        }
++        return pm_retain(pso);
++    }
++}
++
++static void iris_use_resources_render(id<MTLRenderCommandEncoder> e, void **res, int count, MTLResourceUsage usage) {
++    if (count <= 0 || !res) return;
++    id<MTLResource> __unsafe_unretained stackBuf[256];
++    id<MTLResource> __unsafe_unretained *arr = count <= 256 ? stackBuf
++        : (id<MTLResource> __unsafe_unretained *)malloc((size_t)count * sizeof(id<MTLResource>));
++    if (!arr) return;
++    int n = 0;
++    for (int i = 0; i < count; i++) {
++        if (res[i]) arr[n++] = (__bridge id<MTLResource>)res[i];
++    }
++    if (n > 0) [e useResources:arr count:(NSUInteger)n usage:usage stages:MTLRenderStageVertex | MTLRenderStageFragment];
++    if (arr != stackBuf) free(arr);
++}
++
++static void iris_use_resources_compute(id<MTLComputeCommandEncoder> e, void **res, int count, MTLResourceUsage usage) {
++    if (count <= 0 || !res) return;
++    id<MTLResource> __unsafe_unretained stackBuf[256];
++    id<MTLResource> __unsafe_unretained *arr = count <= 256 ? stackBuf
++        : (id<MTLResource> __unsafe_unretained *)malloc((size_t)count * sizeof(id<MTLResource>));
++    if (!arr) return;
++    int n = 0;
++    for (int i = 0; i < count; i++) {
++        if (res[i]) arr[n++] = (__bridge id<MTLResource>)res[i];
++    }
++    if (n > 0) [e useResources:arr count:(NSUInteger)n usage:usage];
++    if (arr != stackBuf) free(arr);
++}
++
++PM_EXPORT void pm_iris_pass_use_resources(PMDevice *d, void **readRes, int readCount, void **rwRes, int rwCount, uint64_t residencyGen) {
++    @autoreleasepool {
++        if (!d->render) return;
++        if (residencyGen != 0 && d->irisLastResidencyEnc == d->irisEncoderSeq && d->irisLastResidencyGen == residencyGen) {
++            return;
++        }
++        id<MTLRenderCommandEncoder> e = REN(d);
++        iris_use_resources_render(e, readRes, readCount, MTLResourceUsageRead);
++        iris_use_resources_render(e, rwRes, rwCount, MTLResourceUsageRead | MTLResourceUsageWrite);
++        d->irisLastResidencyEnc = d->irisEncoderSeq;
++        d->irisLastResidencyGen = residencyGen;
++    }
++}
++
++// Extended bind for Iris passes: allows textures 0..127, buffers 0..30, samplers 0..15,
++// with per-encoder binding deduplication and fast offset-only updates.
++PM_EXPORT void pm_iris_pass_bind_ex(PMDevice *d, int count, const int *kinds, const int *indices, void **objs, const uint64_t *offsets) {
++    PM_ENC_SCOPE(PM_ENC_BIND);
++    @autoreleasepool {
++        if (!d->render) return;
++        id<MTLRenderCommandEncoder> e = REN(d);
++        PMBindingState *state = &d->bindings;
++        for (int i = 0; i < count; i++) {
++            NSUInteger idx = (NSUInteger)indices[i];
++            if (kinds[i] == 0) {
++                if (idx >= PM_BUFFER_BINDINGS) continue;
++                uint32_t bit = 1u << idx;
++                void *obj = objs[i];
++                uint64_t off = offsets[i];
++                bool inlineUsed = (d->inlineValid & bit) != 0;
++                if (inlineUsed || !(state->vertexBufferSet & bit) || state->vertexBuffers[idx] != obj || state->vertexOffsets[idx] != off) {
++                    if (!inlineUsed && (state->vertexBufferSet & bit) && obj && state->vertexBuffers[idx] == obj) {
++                        [e setVertexBufferOffset:(NSUInteger)off atIndex:idx];
++                    } else {
++                        [e setVertexBuffer:PM_OBJ(id<MTLBuffer>, obj) offset:(NSUInteger)off atIndex:idx];
++                    }
++                    state->vertexBuffers[idx] = obj;
++                    state->vertexOffsets[idx] = off;
++                    state->vertexBufferSet |= bit;
++                }
++                if (inlineUsed || !(state->fragmentBufferSet & bit) || state->fragmentBuffers[idx] != obj || state->fragmentOffsets[idx] != off) {
++                    if (!inlineUsed && (state->fragmentBufferSet & bit) && obj && state->fragmentBuffers[idx] == obj) {
++                        [e setFragmentBufferOffset:(NSUInteger)off atIndex:idx];
++                    } else {
++                        [e setFragmentBuffer:PM_OBJ(id<MTLBuffer>, obj) offset:(NSUInteger)off atIndex:idx];
++                    }
++                    state->fragmentBuffers[idx] = obj;
++                    state->fragmentOffsets[idx] = off;
++                    state->fragmentBufferSet |= bit;
++                }
++                d->inlineValid &= ~bit;
++            } else if (kinds[i] == 1) {
++                if (idx >= 128) continue;
++                void *obj = objs[i];
++                if (idx < PM_TEXTURE_BINDINGS) {
++                    uint32_t bit = 1u << idx;
++                    if ((state->textureSet & bit) && state->textures[idx] == obj) continue;
++                    state->textures[idx] = obj;
++                    state->textureSet |= bit;
++                }
++                id<MTLTexture> t = PM_OBJ(id<MTLTexture>, obj);
++                [e setVertexTexture:t atIndex:idx];
++                [e setFragmentTexture:t atIndex:idx];
++            } else if (kinds[i] == 2) {
++                if (idx >= PM_SAMPLER_BINDINGS) continue;
++                uint32_t bit = 1u << idx;
++                void *obj = objs[i];
++                if ((state->samplerSet & bit) && state->samplers[idx] == obj) continue;
++                id<MTLSamplerState> s = PM_OBJ(id<MTLSamplerState>, obj);
++                [e setVertexSamplerState:s atIndex:idx];
++                [e setFragmentSamplerState:s atIndex:idx];
++                state->samplers[idx] = obj;
++                state->samplerSet |= bit;
++            }
++        }
++    }
++}
++
++PM_EXPORT void pm_iris_sync(PMDevice *d) {
++    @autoreleasepool {
++        if (!d) return;
++        end_parked(d);
++        end_blit(d);
++    }
++}
++
++PM_EXPORT void pm_iris_compute_dispatch(
++    PMDevice *d, void *pipeline, void *heapBuf, uint64_t heapOffset,
++    void **readRes, int readCount, void **rwRes, int rwCount,
++    int bindCount, const int *kinds, const int *indices, void **objs, const uint64_t *offsets,
++    const void *pushBytes, int pushLen, void *bufSizeBuf, uint64_t bufSizeOffset,
++    int gx, int gy, int gz, int lx, int ly, int lz,
++    void *indirectBuf, uint64_t indirectOffset
++) {
++    @autoreleasepool {
++        if (!pipeline) return;
++        end_blit(d);
++        id<MTLCommandBuffer> cb = current_cb(d);
++        if (!cb) return;
++        id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
++        [enc setComputePipelineState:PM_OBJ(id<MTLComputePipelineState>, pipeline)];
++        if (heapBuf) {
++            [enc setBuffer:PM_OBJ(id<MTLBuffer>, heapBuf) offset:(NSUInteger)heapOffset atIndex:0];
++        }
++        iris_use_resources_compute(enc, readRes, readCount, MTLResourceUsageRead);
++        iris_use_resources_compute(enc, rwRes, rwCount, MTLResourceUsageRead | MTLResourceUsageWrite);
++        for (int i = 0; i < bindCount; i++) {
++            NSUInteger idx = (NSUInteger)indices[i];
++            if (kinds[i] == 0 && idx < PM_BUFFER_BINDINGS) {
++                [enc setBuffer:PM_OBJ(id<MTLBuffer>, objs[i]) offset:(NSUInteger)offsets[i] atIndex:idx];
++            } else if (kinds[i] == 1 && idx < 128) {
++                [enc setTexture:PM_OBJ(id<MTLTexture>, objs[i]) atIndex:idx];
++            } else if (kinds[i] == 2 && idx < PM_SAMPLER_BINDINGS) {
++                [enc setSamplerState:PM_OBJ(id<MTLSamplerState>, objs[i]) atIndex:idx];
++            }
++        }
++        if (bufSizeBuf) {
++            [enc setBuffer:PM_OBJ(id<MTLBuffer>, bufSizeBuf) offset:(NSUInteger)bufSizeOffset atIndex:14];
++        }
++        if (pushBytes && pushLen > 0) {
++            [enc setBytes:pushBytes length:(NSUInteger)pushLen atIndex:15];
++        }
++        MTLSize tpg = MTLSizeMake((NSUInteger)(lx > 0 ? lx : 1), (NSUInteger)(ly > 0 ? ly : 1), (NSUInteger)(lz > 0 ? lz : 1));
++        if (indirectBuf) {
++            [enc dispatchThreadgroupsWithIndirectBuffer:PM_OBJ(id<MTLBuffer>, indirectBuf)
++                                   indirectBufferOffset:(NSUInteger)indirectOffset
++                                  threadsPerThreadgroup:tpg];
++        } else if (gx > 0 && gy > 0 && gz > 0) {
++            [enc dispatchThreadgroups:MTLSizeMake((NSUInteger)gx, (NSUInteger)gy, (NSUInteger)gz)
++                threadsPerThreadgroup:tpg];
++        }
++        [enc endEncoding];
++    }
++}
+diff --git a/src/main/resources/fabric.mod.json b/src/main/resources/fabric.mod.json
+index 60aadcb25f39a4b134b3cf60cc56fcf7399ab4b8..dbbfbd623ff063186031cd1d0c699f26544fcf08 100644
+--- a/src/main/resources/fabric.mod.json
++++ b/src/main/resources/fabric.mod.json
+@@ -17,5 +17,6 @@
+   "accessWidener": "puremetal.accesswidener",
+   "mixins": ["puremetal.mixins.json", "puremetal.optional.mixins.json"],
+   "depends": { "fabricloader": ">=0.20.1", "minecraft": ">=26.4 <26.5-", "java": ">=25" },
+-  "suggests": { "sodium": "*" }
++  "suggests": { "sodium": "*", "iris": "*" },
++  "custom": { "atw:beside": ["iris"] }
+ }
+diff --git a/src/main/resources/puremetal.optional.mixins.json b/src/main/resources/puremetal.optional.mixins.json
+index 40310519083e51f8b92e1f9d0ab442422ab632bb..8821161cab6ee0096c9a4b8bdec16337d6bf1568 100644
+--- a/src/main/resources/puremetal.optional.mixins.json
++++ b/src/main/resources/puremetal.optional.mixins.json
+@@ -56,7 +56,14 @@
+     "lod.sodium.RenderSectionManagerMixin",
+     "visual.SnowOnLeavesAtlasMixin",
+     "voxel.ClientChunkCacheVoxelMixin",
+-    "voxel.LevelChunkVoxelMixin"
++    "voxel.LevelChunkVoxelMixin",
++    "iris.IrisCompositeProgramMixin",
++    "iris.IrisGraphicsBackendMixin",
++    "iris.IrisInitBackendMixin",
++    "iris.IrisLimitsMixin",
++    "iris.IrisRenderSystemMixin",
++    "iris.IrisRenderTargetsMixin",
++    "iris.IrisTransformPatcherMixin"
+   ],
+   "injectors": {
+     "defaultRequire": 0
