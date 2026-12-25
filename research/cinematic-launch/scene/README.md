@@ -15,4 +15,7 @@ on the main menu's picture. Films, pictures and the game stay in the lab folder 
 They go to `branding/film` in the package, the menu's picture to `branding/scenes/VERSION.jpg` (with its `-loading` and `-dim` from
 `scripts/generate_menu_backgrounds.py`).
 
+The [moving menu](../../../docs/MOTION.md#the-menu-in-motion) is filmed here too: 480 times the same place of the camera, `clock SECONDS` for the shaders' time where it begins and `alive loop SECONDS LEAD`
+for animals that come back to where they were. `../loop/loop.py` makes the menu's file of it.
+
 Traps: reload the shader pack (`pack`) before every `film`: a second one after another comes out black; the shaders' clock must never jump back; after a jump of the camera wait until all land is drawn (`settle`); an encode is only done when ffmpeg has ended.

@@ -107,6 +107,21 @@ first). The line is not there when the start is offline, nobody is signed in or 
 - `show_test` plays all of it without a game. [scripts/tests/connect](../scripts/tests/connect/README.md) has a server for real starts, never Hypixel: `-Datw.join.test=127.0.0.1:PORT`
   replaces the address and takes only this computer. `ATW_TEST_ONLINE` stands in for the sign-in, only in a build with `-DATW_TESTS=ON`.
 
+## The menu in motion
+
+The main menu's picture moves where `branding/scenes` has a `.loop` beside a version's `.jpg`: the camera stands still, and light, water, clouds, plants and animals go round in about 12 seconds.
+Snow, specks or sparks are drawn on top (`Air`), so they are sharp and never repeat. The loading screen, the pages and the HUD editor keep the still picture.
+
+- `MovingPicture` reads the file, `Living` shows it, the same code for all versions. A thread of its own works out ten pictures a second, only the squares that change, and the game sends them to its
+  textures a part with each frame. Every frame is a blend of two pictures, so it is as smooth as the monitor. In 1.8.9 the menu is drawn at least 60 times a second for it (`Turns`).
+- It comes in over 2 seconds on top of the still picture. Its first picture is the still one as closely as the game can film it again, so only clouds and light change softly.
+- A busy computer gets it slower, never in stops; one that is far too slow gets the still picture back. So do less motion, a player's own background, a missing or broken file. After 20 seconds on another
+  page or in a world its memory is given back.
+- What moves in the scene has to move slowly, a few pixels from one of the ten pictures to the next: in a blend of two, anything faster looks double.
+- The file is our own (`MovingPicture` describes it): a JPEG and, for each picture, the squares that changed. Java can play no film, and a decoder would be a library for each system.
+- Making one: `loop.py` in [research/cinematic-launch/loop](../research/cinematic-launch/loop/loop.py), from a film of the picture game with its steps `clock` and `alive loop`. Look at the light of the whole film first: one
+  flicker in it comes back in every round.
+
 ## Closing
 
 Quit, Alt+F4 and the window's X look the same from every screen: the game's last picture gets 5 percent smaller and fades in 0.3 seconds, with the launcher or the desktop behind it.

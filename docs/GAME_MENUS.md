@@ -92,7 +92,7 @@ menu an empty hotbar is drawn (`GuiScale`). The row offers Auto and the sizes th
 **Backgrounds**: every Minecraft update has a picture, taken in the game with shaders, and launcher, loading screen and main menu of a version show the same one. A version without one takes that of the
 nearest earlier update (`src/core/look/scenes.*`). `scripts/generate_menu_backgrounds.py` says how to make them. They show Minecraft and other people's builds, so Git ignores them; without
 them both programs use a plain dark background. Name each in `res/menu/CREDITS.txt`. The game gets its own with `-Datw.scene=.../branding/scenes/KEY`. A player's `config/background.png` replaces the main
-menu's picture only. Inside a world the menus blur the game instead.
+menu's picture only. Some versions' main menus [move](MOTION.md#the-menu-in-motion). Inside a world the menus blur the game instead.
 
 ## Scrolling and typing
 

@@ -257,16 +257,16 @@ public final class Scenes implements ClientModInitializer {
             if (round > 0) {
                 double a = once * now + own;
                 if (fish) {
-                    double r = 0.9 + 0.25 * Math.cos(own);
+                    double r = 0.55 + 0.15 * Math.cos(own);
                     x += r * (Math.cos(a) - Math.cos(own));
                     z += r * (Math.sin(a) - Math.sin(own));
                     y += 0.15 * (Math.sin(2 * once * now + own) - Math.sin(own));
                     turn = Math.toDegrees(Math.atan2(Math.sin(a), Math.cos(a)));
                 } else {
-                    double way = 0.35 * (Math.sin(a) - Math.sin(own));
+                    double way = 0.16 * (Math.sin(a) - Math.sin(own));
                     x += -Math.sin(yaw) * way;
                     z += Math.cos(yaw) * way;
-                    y += 0.14 * (Math.sin(2 * once * now + own) - Math.sin(own));
+                    y += 0.06 * (Math.sin(2 * once * now + own) - Math.sin(own));
                 }
             } else if (fish) {
                 // A loose round, each with its own pace.
