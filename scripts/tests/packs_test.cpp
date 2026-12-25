@@ -573,6 +573,11 @@ static void testBook() {
     CHECK(rows[2].last && rows[2].version == "File is missing");
     CHECK(book.rows("PACK 2").size() == 5 && book.searchHint() == "Search 4 packs");
     CHECK(book.rows("nothing like it").last().kind == PackRow::Kind::Hint);
+    PackBook few;
+    few.scanned = true;
+    CHECK(few.searchHint() == "Search");
+    few.catalog.add(found("C:/game/resourcepacks/Mine.zip", 1, "c", "ATW Client", 0));
+    CHECK(few.searchHint() == "Search 1 pack");
 
     PackSelection::Choice& choice = book.choice;
     PackBook::use(choice, "New.zip", false);
