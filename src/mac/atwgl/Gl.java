@@ -2,18 +2,21 @@ package com.atw.metal;
 
 import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.Instrumentation;
+import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.ProtectionDomain;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
+import java.util.function.ToIntBiFunction;
 import java.util.function.ToLongFunction;
 import jdk.internal.org.objectweb.asm.*;
 
 /** Java 17 agent, before Weave: LWJGL 2 gets its OpenGL functions from our library and ends its frames there. Classes of the game see only types of Java itself. */
 public final class Gl {
-    private static final String ASM = "jdk.internal.org.objectweb.asm", FIND = "atw.gl.find", END = "atw.gl.end", SYNC = "atw.gl.sync";
+    private static final String ASM = "jdk.internal.org.objectweb.asm", FIND = "atw.gl.find", END = "atw.gl.end", SYNC = "atw.gl.sync", MAKE = "atw.gl.make", HAND = "atw.gl.hand";
 
     public static void premain(String option, Instrumentation instrumentation) throws Exception {
         if (!"metal".equals(System.getProperty("atw.gl"))) return;
@@ -28,6 +31,9 @@ public final class Gl {
         System.getProperties().put(FIND, (ToLongFunction<String>) Gl::address);
         System.getProperties().put(END, (Runnable) Gl::frame);
         System.getProperties().put(SYNC, (Consumer<Integer>) on -> sync(on != 0));
+        // For our own mods: Metal functions of theirs, and many draws in one call. gl.mm says how a list looks.
+        System.getProperties().put(MAKE, (BiFunction<String[], int[], Integer>) Gl::make);
+        System.getProperties().put(HAND, (ToIntBiFunction<ByteBuffer, ByteBuffer>) Gl::hand);
         instrumentation.addTransformer(new Turn());
         System.setProperty("atw.gl.on", "true");
         System.err.println("[ATW Metal] our OpenGL is ready");
@@ -63,6 +69,8 @@ public final class Gl {
 
     private static native long address(String name);
     private static native void frame();
+    private static native int make(String[] words, int[] state);
+    private static native int hand(ByteBuffer list, ByteBuffer records);
     private static native void sync(boolean on);
 
     private static final class Turn implements ClassFileTransformer {

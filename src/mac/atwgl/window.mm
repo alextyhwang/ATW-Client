@@ -28,17 +28,21 @@ static void measure() { // on the main thread
     double scale=v.window.backingScaleFactor ?: 1; CGSize s=[v convertRectToBacking:v.bounds].size; if (![v wantsBestResolutionOpenGLSurface]) { s=v.bounds.size; scale=1; }
     layer.contentsScale=scale; size=int64_t(s.width)<<32|int64_t(s.height);
 }
+/** LWJGL makes a new view when the game goes to full screen and back. The layer goes along. */
 bool openWindow() {
-    if (layer) return true;
-    NSView* v=NSOpenGLContext.currentContext.view; if (!v) return false;
-    under=v; layer=[CAMetalLayer layer];
-    layer.device=frame.dev; layer.pixelFormat=MTLPixelFormatBGRA8Unorm; layer.framebufferOnly=YES; layer.opaque=YES; layer.maximumDrawableCount=3; layer.displaySyncEnabled=NO; layer.allowsNextDrawableTimeout=YES;
+    NSView* v=NSOpenGLContext.currentContext.view; if (!v) return layer!=nil; if (layer && v==under) return true;
+    bool first=!layer; static NSView* top; static std::vector<id> watched; under=v;
+    if (first) { layer=[CAMetalLayer layer];
+        layer.device=frame.dev; layer.pixelFormat=MTLPixelFormatBGRA8Unorm; layer.framebufferOnly=YES; layer.opaque=YES; layer.maximumDrawableCount=3; layer.displaySyncEnabled=NO; layer.allowsNextDrawableTimeout=YES; }
     void (^make)(void)=^{
-        auto top=[[AtwView alloc] initWithFrame:v.bounds]; top.autoresizingMask=NSViewWidthSizable|NSViewHeightSizable; top.wantsLayer=YES;
-        layer.frame=top.bounds; layer.autoresizingMask=kCALayerWidthSizable|kCALayerHeightSizable; [top.layer addSublayer:layer]; [v addSubview:top];
-        v.postsFrameChangedNotifications=YES;
-        [NSNotificationCenter.defaultCenter addObserverForName:NSViewFrameDidChangeNotification object:v queue:nil usingBlock:^(NSNotification*) { measure(); }];
-        [NSNotificationCenter.defaultCenter addObserverForName:NSWindowDidChangeBackingPropertiesNotification object:nil queue:nil usingBlock:^(NSNotification*) { measure(); }];
+        auto all=NSNotificationCenter.defaultCenter;
+        if (first) { top=[[AtwView alloc] initWithFrame:v.bounds]; top.autoresizingMask=NSViewWidthSizable|NSViewHeightSizable; top.wantsLayer=YES;
+            layer.autoresizingMask=kCALayerWidthSizable|kCALayerHeightSizable; [top.layer addSublayer:layer];
+            [all addObserverForName:NSWindowDidChangeBackingPropertiesNotification object:nil queue:nil usingBlock:^(NSNotification*) { measure(); }]; }
+        else { [top removeFromSuperview]; top.frame=v.bounds; tell("the window has a new view, and our layer went along"); }
+        layer.frame=top.bounds; [v addSubview:top];
+        for (id w:watched) [all removeObserver:w]; watched.clear(); v.postsFrameChangedNotifications=YES;
+        watched.push_back([all addObserverForName:NSViewFrameDidChangeNotification object:v queue:nil usingBlock:^(NSNotification*) { measure(); }]);
         measure();
     };
     if (NSThread.isMainThread) make(); else dispatch_sync(dispatch_get_main_queue(),make);
@@ -97,6 +101,13 @@ extern "C" __attribute__((visibility("default"))) jlong Java_com_atw_metal_Gl_ad
     // The names with a suffix that Apple has and LWJGL asks for are the same functions.
     if (!p) { std::string s=n; for (auto end:{"ARB","EXT"}) if (s.size()>3 && s.ends_with(end)) { p=dlsym(self,s.substr(0,s.size()-3).c_str()); break; } }
     env->ReleaseStringUTFChars(name,n); return (jlong)p;
+}
+int atwMake(const std::string& text,const std::string& vertex,const std::string& pixel,const int* state); bool atwHand(const char* list,size_t listed,const char* records,size_t recorded);
+extern "C" __attribute__((visibility("default"))) jint Java_com_atw_metal_Gl_make(JNIEnv* env,jclass,jobjectArray words,jintArray state) {
+    std::string w[3]; for (int i=0;i<3;++i) { auto s=(jstring)env->GetObjectArrayElement(words,i); const char* c=env->GetStringUTFChars(s,nullptr); w[i]=c; env->ReleaseStringUTFChars(s,c); } jint o[16]; env->GetIntArrayRegion(state,0,16,o); return atwMake(w[0],w[1],w[2],o);
+}
+extern "C" __attribute__((visibility("default"))) jint Java_com_atw_metal_Gl_hand(JNIEnv* env,jclass,jobject list,jobject records) {
+    auto* l=(const char*)env->GetDirectBufferAddress(list); auto* r=(const char*)env->GetDirectBufferAddress(records); return l&&r&&atwHand(l,env->GetDirectBufferCapacity(list),r,env->GetDirectBufferCapacity(records));
 }
 extern "C" void atwFrame(void);
 extern "C" __attribute__((visibility("default"))) void Java_com_atw_metal_Gl_frame(JNIEnv*,jclass) { @autoreleasepool { atwFrame(); } }
