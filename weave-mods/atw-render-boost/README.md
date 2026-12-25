@@ -23,6 +23,10 @@ new Lunar or OptiFine must cost speed at worst, never a picture.
 | `StillHook`, shadows | The round shadows below entities in one draw after the last entity (`Shadows`). The lowest 1/64 block of a foot in somebody else's shadow is now always dark; that too depended on the order | a shader pack; entities in menus | `-Datw.ground.shadows=false` |
 | `MotionBlurHook` | Lunar's motion blur in one pass instead of three (`MotionBlur`). The game mixes this picture with the last into a spare one, copies that for the next frame, and copies it back. Here its own shader writes both pictures at once and the textures change places | a shader pack, another chain of effects, a shader that takes no second output | `-Datw.frame.blur=false`, `MotionBlur.on` |
 | `AnimationHook` | Water, fire and other moving block pictures of a tick go to the graphics card over the frames of the next 25 ms, in the same order, in place of all in one frame. What still waits is dropped only when the block texture is made anew | red-and-blue 3D, pictures for shaders, another OptiFine: as before | `-Datw.renderboost.spreadAnimations=false` |
+| `ListHook` | Heads, hearts and pings of the player list go out together, one draw for each picture they come from (`ListIcons`). With the list open Lunar draws all of it in one frame every 50 ms. Before something is drawn over a waiting one, they go out first | a call in the list is missing or there more often | `-Datw.renderboost.listIcons=false` |
+| `LessWorkHook`, letters | Lunar's own font makes its random letters for scrambled text when some is drawn, not a long string on every tick | the font's `tick` does anything else | `-Datw.renderboost.tick.letters=false` |
+| `LessWorkHook`, lines | The font looks for lines nobody draws any more once a second. While there is a line with scrambled text it does so on every tick, or that text would stand still | the font's `tick` or the making of a line differs | `-Datw.renderboost.tick.lines=false` |
+| `LessWorkHook`, clouds | A cloud first looks how far away each player is and only then whether they are a spectator. The same answer | the call is missing or there twice | `-Datw.renderboost.tick.clouds=false` |
 | `TileHook` | Signs, banners and closed chests from one buffer, a draw for each picture, see [below](#signs-banners-and-chests) | a shader pack; OptiFine's own models, random or shining textures; a sign somebody writes on, text that moves or is underlined, an open chest: those are drawn as before | `-Datw.ground.tiles=false` |
 
 On a Mac also these, and the three of the next section ([why, and the numbers](../../docs/PERFORMANCE.md#189-on-the-mac)). `-Datw.mac.fast=false` switches them off (`MacOptions`):
@@ -131,12 +135,6 @@ them. Nothing that can change is shared: every getter, event, warning and the fi
 tenth of the frames. On the Mac this was never checked. To find out what changed, start once with `-Datwboost.nameParseEvidenceOutput=<folder>`. It has to be this checkout's existing, empty
 `upgrade-work/environment-20261005/name-parse-cache/hookstage`, as a full path. One report per class lists what differs; it holds no code. Compare the new code by hand before you write new
 fingerprints, and never loosen the comparison: Weave renames conflicting methods while hooks run, which `NameParseHookStage` already undoes for the comparison only.
-
-## New, off until measured
-
-| Hook | What it does | Steps aside when | Switch it on |
-| --- | --- | --- | --- |
-| `TextColorHook` | Lunar asks OpenGL for the color before each line of text it has kept: every name, score and chat line, and once more for its shadow. The font has just set that color, so it is taken from there | the font has other fields, or the question is missing or there twice | `-Datw.renderboost.textColor=true` |
 
 ## Off, and why they are still here
 

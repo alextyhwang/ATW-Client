@@ -22,13 +22,19 @@ final class AudioFollow {
     private static final String DISCONNECT_EXTENSION = "ALC_EXT_disconnect";
 
     private final SignalFile signal = SignalFile.fromEnvironment();
-    private final ReloadPolicy policy = new ReloadPolicy(signal == null ? 0L : signal.mtime());
+    private volatile long touched = signal == null ? 0L : signal.mtime();
+    private final ReloadPolicy policy = new ReloadPolicy(touched);
     private final IntBuffer connected = BufferUtils.createIntBuffer(1);
     private ALCdevice queriedDevice;
     private boolean disconnectSupported;
     private boolean narrowReloadFailed;
 
     void register() {
+        if (signal != null) {
+            Thread watch = new Thread(this::watch, "ATW sound output");
+            watch.setDaemon(true);
+            watch.start();
+        }
         EventBus.subscribe(TickEvent.Post.class, this::onTick);
         ATWAudioFollow.log(signal == null
                 ? "ProgramData is not set; only device-loss detection is active."
@@ -38,12 +44,24 @@ final class AudioFollow {
     private void onTick(TickEvent.Post event) {
         if (!policy.tick()) return;
         long now = System.nanoTime();
-        long mtime = signal == null ? 0L : signal.mtime();
+        long mtime = touched;
         // Skip the device query inside the debounce window: a reload may still be
         // reopening OpenAL on the sound system's starter thread.
         boolean lost = policy.canReload(now) && deviceLost();
         String reason = policy.check(now, mtime, lost);
         if (reason != null) reload(reason);
+    }
+
+    /** Beside the game: asking Windows for a file's date can take longer than everything else in a tick. */
+    private void watch() {
+        try {
+            while (true) {
+                Thread.sleep(250);
+                touched = signal.mtime();
+            }
+        } catch (InterruptedException end) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private boolean deviceLost() {
