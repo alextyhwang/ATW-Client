@@ -1,8 +1,9 @@
 // The game as an ordinary program of the Mac, for every version. Part of libatw-scroll.dylib, which the launcher gives to Java as an agent (-agentpath): so it is there before Java's own
 // window code, which takes the front as soon as it runs.
 //
-// While the launcher's loading window is there, that window stands for both: the game neither takes the front nor has an icon in the Dock. Afterwards it is an ordinary program with an icon,
-// and still never comes to the front while the player is in another one.
+// While the launcher's loading window is there, that window stands for both: the game neither takes the front nor has an icon in the Dock. It gets its icon right before the launcher gives it the
+// keyboard: the menu bar only goes to a program with an icon, and when the launcher hides while it still has the menu bar, macOS puts a third program in front.
+// Afterwards the game is an ordinary program, and still never comes to the front while the player is in another one.
 #include "front.h"
 
 #include <atomic>
@@ -29,16 +30,17 @@ static void look(int drawnFor, int times) {
         covered = false;
     // Java makes the application object itself, so only once it is there.
     if (NSApp) {
-        const NSInteger wanted = over ? NSApplicationActivationPolicyRegular : NSApplicationActivationPolicyAccessory;
+        const NSInteger wanted = over || has(@"front") ? NSApplicationActivationPolicyRegular : NSApplicationActivationPolicyAccessory;
         if ([NSApp activationPolicy] != wanted) {
             const bool had = [NSApp isActive];
-            [NSApp setActivationPolicy:(NSApplicationActivationPolicy)wanted];
-            // macOS may hand the front to the launcher while the game becomes a program with an icon.
+            policyNow(NSApp, @selector(setActivationPolicy:), wanted);
+            // macOS may hand the front to another program while the game becomes one with an icon. The game had it a moment ago, so it takes it back, whoever has it now; later only from ours.
             if (over && had)
-                for (int ms = 60; ms < 600; ms += 180)
+                for (int ms = 30; ms < 600; ms += 90)
                     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, ms * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
-                        if (![NSApp isActive])
-                            [NSApp activateIgnoringOtherApps:YES];
+                        if ([NSApp isActive])
+                            return;
+                        ms < 200 ? Front::activateNow(NSApp, @selector(activateIgnoringOtherApps:), YES) : [NSApp activateIgnoringOtherApps:YES];
                     });
         }
     }
@@ -71,4 +73,9 @@ extern "C" __attribute__((visibility("default"))) int Agent_OnLoad(void* machine
         }
     }
     return 0;
+}
+
+// For WindowMode.start.
+extern "C" __attribute__((visibility("default"))) unsigned char Java_com_atw_rebrand_render_WindowMode_front(void* env, void* self) {
+    @autoreleasepool { return Front::ours(); }
 }

@@ -11,6 +11,8 @@ import org.objectweb.asm.tree.*;
  * another, and then does the same again for full screen itself. The size alone is enough the first time.
  *
  * Then OptiFine sets the resolution the player chose. LWJGL throws the window away before it asks the system for it, so a refusal ended the game.
+ *
+ * And a game that starts in full screen asks first whether the player is there ({@link com.atw.rebrand.render.WindowMode#start}).
  */
 public final class FullScreenHook extends Hook {
     /** Lunar moves it there from the default package. */
@@ -21,6 +23,10 @@ public final class FullScreenHook extends Hook {
     @Override public void transform(@NotNull ClassNode node, @NotNull AssemblerConfig cfg) {
         // This method is only ever called right before full screen is turned on.
         boolean optifine = node.name.equals(OPTIFINE);
+        if (!optifine) for (MethodNode method : node.methods) if (method.name.equals("startGame"))
+            for (AbstractInsnNode insn : method.instructions.toArray())
+                if (insn.getOpcode() == INVOKEVIRTUAL && ((MethodInsnNode) insn).name.equals("toggleFullscreen"))
+                    method.instructions.set(insn, new MethodInsnNode(INVOKESTATIC, "com/atw/rebrand/render/WindowMode", "start", "(L" + CloseHook.GAME + ";)V", false));
         for (MethodNode method : node.methods) if (method.name.equals(optifine ? "checkDisplayMode" : "updateDisplayMode") && method.desc.equals("()V"))
             for (AbstractInsnNode insn : method.instructions.toArray()) {
                 if (insn.getOpcode() != INVOKESTATIC) continue;

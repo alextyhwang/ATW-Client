@@ -155,20 +155,30 @@ void MacDesktop::standardColors(QWidget* widget) {
         ((__bridge NSView*)reinterpret_cast<void*>(widget->winId())).window.colorSpace = NSColorSpace.sRGBColorSpace;
 }
 
-// The program that had the front before the one that has it now, and when that changed.
+// The program that had the front before the one that has it now, whether it was one of ours, and when that changed. A program that ended does not say any more what it was.
 static NSRunningApplication* before;
 static NSRunningApplication* now;
+static bool beforeOurs, nowOurs, endedThen;
 static NSDate* changed;
+constexpr double kEnds = .4;        // seconds until macOS says of a program that it ended
 
 void MacDesktop::waitToBeAsked(bool beside) {
     if (beside)
         Front::allowed = []() { return false; };
     Front::onlyWhenAllowed();
     now = NSWorkspace.sharedWorkspace.frontmostApplication;
+    nowOurs = Front::ours();
     [NSWorkspace.sharedWorkspace.notificationCenter addObserverForName:NSWorkspaceDidActivateApplicationNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification* note) {
         before = now;
+        beforeOurs = nowOurs;
         now = note.userInfo[NSWorkspaceApplicationKey];
-        changed = NSDate.date;
+        nowOurs = [now.bundleIdentifier hasPrefix:@"local.atw."];
+        NSDate* const moment = changed = NSDate.date;
+        // Whether that program ended with the change, and not some time after the player had left it.
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, int64_t(kEnds * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            if (changed == moment)
+                endedThen = before.terminated;
+        });
     }];
 }
 
@@ -177,7 +187,8 @@ bool MacDesktop::inFront() {
         if (Front::ours())
             return true;
         // The game ended, and macOS gave the front to whichever program was next. The player did not go there.
-        return before.terminated && [before.bundleIdentifier hasPrefix:@"local.atw."] && -changed.timeIntervalSinceNow < 5;
+        const double since = -changed.timeIntervalSinceNow;
+        return beforeOurs && since < 5 && (since < kEnds ? before.terminated : endedThen);
     }
 }
 

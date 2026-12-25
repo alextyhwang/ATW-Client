@@ -56,9 +56,11 @@ the letters of LAUNCH break into squares and become the title, and the button be
   - On the Mac the loading window is at the level of all others: in Mission Control, in Cmd+Tab and in the Dock. The launcher keeps the keyboard until the menu is ready, so the game's window opens under it. Only if the game's
     window comes to lie over it does it go directly above that one (`keepOrder`), wherever that is.
   - Java, Qt and macOS itself like to put a new program in front. `src/mac/front.mm` is loaded into every game as a Java agent, before Java's own window code: the game may only come forward while one of our
-    programs is there, and has no icon in the Dock before the loading window is gone, so there is one icon and not two. `atw-launch` never comes forward beside the launcher. A question it has to ask while the player is
+    programs is there, and has no icon in the Dock before the launcher gives it the keyboard, so there is one icon and not two while it loads. It must have it by then: macOS gives the menu bar only to a program with an
+    icon, and when the launcher hides with the menu bar still its own, a third program comes to the front. `atw-launch` never comes forward beside the launcher, only when the player opened it by its own icon. A question it has to ask while the player is
     somewhere else jumps in the Dock instead.
-  - When a game ended and macOS gave the front to whichever program was next, the launcher may take it: the player did not go there (`MacDesktop::inFront`).
+  - A game that starts in full screen waits with that until the player is back (`WindowMode.start`, 1.8.9 on the Mac).
+  - When a game ended and macOS gave the front to whichever program was next, the launcher may take it: the player did not go there (`MacDesktop::inFront`). After Quit it comes at once.
   - Windows keeps it on top only while the loading window or the game is in front.
 - Full screen is read from Lunar's `optionsLC.txt`, which wins over `options.txt`.
 - A sign-in or password window comes first: `AccountGate::asking` ends the animation, and it plays after the answer.

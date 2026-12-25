@@ -80,19 +80,18 @@ QRect rectFrom(const QString& text) {
 
 // The opening for a start without the launcher window. It has a process of its
 // own because this one is busy checking files and starting Java.
-int runShow(QApplication& app, const Config& config, const QRect& icon, qint64 owner) {
+int runShow(QApplication& app, const Config& config, const QRect& icon, qint64 owner, bool justOpened) {
 #ifdef Q_OS_MACOS
     MacDesktop::showInDock(true);       // for as long as this window is there; then the game has the icon
-    if (MacDesktop::inFront())
+    if (justOpened || MacDesktop::inFront())
         MacDesktop::comeForward();
+#else
+    Q_UNUSED(justOpened);
 #endif
     UiSounds::prepare();
     auto* show = new LaunchShow(LaunchShow::gameArea(config), {icon, QRect(), QImage()}, config.gameVersion);
     // The loading music still has to fade.
     QObject::connect(show, &LaunchShow::finished, &app, [&app]() {
-#ifdef Q_OS_MACOS
-        MacDesktop::showInDock(false);
-#endif
         QTimer::singleShot(UiSounds::kFadeMs, &app, &QCoreApplication::quit);
     });
     show->open();
@@ -823,7 +822,8 @@ int main(int argc, char *argv[]) {
     QCommandLineOption ownerOption("owner", QStringLiteral("Process the animation belongs to"), QStringLiteral("pid"));
     QCommandLineOption originOption("origin", QStringLiteral("The launcher that plays the animation: its frame"), QStringLiteral("x,y,w,h"));
     QCommandLineOption windowOption("launcher-window", QStringLiteral("The launcher that plays the animation: its window"), QStringLiteral("handle"));
-    for (QCommandLineOption option : {showOption, ownerOption, originOption, windowOption}) {
+    QCommandLineOption openedOption("just-opened", QStringLiteral("The player opened atw-launch itself a moment ago"));
+    for (QCommandLineOption option : {showOption, ownerOption, originOption, windowOption, openedOption}) {
         option.setFlags(QCommandLineOption::HiddenFromHelp);
         parser.addOption(option);
     }
@@ -877,7 +877,7 @@ int main(int argc, char *argv[]) {
     if (parser.isSet(versionOption))
         config.gameVersion = parser.value(versionOption);
     if (parser.isSet(showOption))
-        return runShow(app, config, rectFrom(parser.value(showOption)), parser.value(ownerOption).toLongLong());
+        return runShow(app, config, rectFrom(parser.value(showOption)), parser.value(ownerOption).toLongLong(), parser.isSet(openedOption));
 
     // The Weave checks belong to 1.8.9, the speed mods to every other version.
     const GameVersions::Version& version = GameVersions::find(config.gameVersion);
@@ -912,6 +912,14 @@ int main(int argc, char *argv[]) {
     // start when that window is closed by then.
     const bool shows = LaunchShow::supported();
     const bool fromLauncher = parser.isSet(originOption);
+#ifdef Q_OS_MACOS
+    // The player opened this program itself. macOS leaves one without an icon behind, and lets it come forward only with its first window: a question here, or the loading window
+    // of the other process.
+    if (!fromLauncher)
+        MacDesktop::comeForward();
+    QElapsedTimer sinceOpened;
+    sinceOpened.start();
+#endif
     auto launcherOpen = [&]() {
 #ifdef Q_OS_WIN
         return fromLauncher && IsWindow(HWND(quintptr(parser.value(windowOption).toULongLong())));
@@ -922,10 +930,16 @@ int main(int argc, char *argv[]) {
     const QRect origin = fromLauncher ? rectFrom(parser.value(originOption)) : LaunchShow::iconAtPointer().frame;
     QProcess helper;
     auto startShow = [&]() {
-        if (shows && !launcherOpen() && helper.state() == QProcess::NotRunning)
-            helper.start(QCoreApplication::applicationFilePath(),
-                         {QStringLiteral("--show"), rectText(origin), QStringLiteral("--game-version"), config.gameVersion,
-                          QStringLiteral("--owner"), QString::number(QCoreApplication::applicationPid())});
+        if (!shows || launcherOpen() || helper.state() != QProcess::NotRunning)
+            return;
+        QStringList arguments{QStringLiteral("--show"), rectText(origin), QStringLiteral("--game-version"), config.gameVersion,
+                              QStringLiteral("--owner"), QString::number(QCoreApplication::applicationPid())};
+#ifdef Q_OS_MACOS
+        // After a longer sign-in the player may be somewhere else.
+        if (!fromLauncher && sinceOpened.elapsed() < 2500)
+            arguments << QStringLiteral("--just-opened");
+#endif
+        helper.start(QCoreApplication::applicationFilePath(), arguments);
     };
     if (shows) {
         if (!fromLauncher)

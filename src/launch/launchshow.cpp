@@ -50,7 +50,7 @@
 #endif
 
 namespace {
-const char* const kFiles[] = {"pid", "stop", "go", "progress", "at", "drawn", "gone", "quit", "over", "doing", "film", "online", "join", "joining", "space"};
+const char* const kFiles[] = {"pid", "stop", "go", "progress", "at", "drawn", "gone", "quit", "over", "doing", "film", "online", "join", "joining", "space", "front"};
 
 // ---- Motion. Times are milliseconds, curves the ones in docs/MOTION.md. ----
 
@@ -161,6 +161,10 @@ constexpr int kPatience = 7000, kLastPatience = 2500, kSettled = 700;
 constexpr int kJoinLimit = 20000, kWorldFade = 400;
 // How long the game may take to answer a yes when its menu is there. It looks at least ten times a second.
 constexpr int kAnswer = 1000;
+#ifdef Q_OS_MACOS
+// How long the game may take to get its icon in the Dock. It looks every 50 ms.
+constexpr int kIcon = 160;
+#endif
 // A film that arrives by itself needs at most four seconds. The squares over a film that could not go on.
 constexpr double kFilmStuck = 5.5, kSquaresAlone = 900;
 const char* const kOffer = "Press Space to join Hypixel", * const kWillJoin = "Will join Hypixel", * const kCancel = "Space to cancel";
@@ -810,10 +814,13 @@ void LaunchShow::giveKeyboard() {
 #ifdef Q_OS_MACOS
     if (handing.isValid())
         return;
-    handing.start();
-    MacDesktop::hold(this, true);       // until it has it: keepOrder
-#endif
+    handing.start();                    // keepOrder goes on with it
+    given = false;
+    desk->write("front", {});
+    MacDesktop::hold(this, true);
+#else
     GameWindow::activate(gameWindow);
+#endif
 #endif
 }
 
@@ -851,6 +858,11 @@ void LaunchShow::step() {
     if (leaving.isValid()) {
         const double k = leaving.elapsed() / double(fadeMs);
         if (k >= 1) {
+#ifdef Q_OS_MACOS
+            // Left early, with Esc: the game may not have the keyboard yet.
+            if (handing.isValid() && !given && GameWindow::activePid() == QCoreApplication::applicationPid())
+                GameWindow::activate(gameWindow);
+#endif
             timer->stop();
             hide();
             note("hide");
@@ -1392,7 +1404,16 @@ void LaunchShow::keepOrder() {
     if (!gameWindow)
         return;
     if (handing.isValid()) {
-        if (GameWindow::activePid() == QCoreApplication::applicationPid() && handing.elapsed() < 600)
+        const bool ours = GameWindow::activePid() == QCoreApplication::applicationPid();
+        if (ours && !given) {
+            if (handing.elapsed() < kIcon)
+                return;
+            given = true;
+            handing.start();
+            GameWindow::activate(gameWindow);
+            return;
+        }
+        if (ours && handing.elapsed() < 600)
             return;
         handing.invalidate();
         MacDesktop::hold(this, false);
