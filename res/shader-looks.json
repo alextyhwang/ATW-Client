@@ -147,7 +147,7 @@
    "id": "makeup",
    "project": "makeup-ultra-fast-shaders",
    "name": "MakeUp Ultra Fast",
-   "line": "Moving plants and clear water, with shadows on High",
+   "line": "Moving plants, clear water, shadows on High",
    "weight": "light",
    "profiles": [
     "shadowless_low",
