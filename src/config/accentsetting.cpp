@@ -76,3 +76,11 @@ bool AccentSetting::joinsHypixel() {
 bool AccentSetting::saveJoinsHypixel(bool on) {
     return writeTheme(QStringLiteral("joinHypixel"), on);
 }
+
+bool AccentSetting::metal() {
+    return readTheme().value(QStringLiteral("metal")).toBool(false);
+}
+
+bool AccentSetting::saveMetal(bool on) {
+    return writeTheme(QStringLiteral("metal"), on);
+}

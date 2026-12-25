@@ -29,6 +29,7 @@ public final class Gl {
         System.getProperties().put(END, (Runnable) Gl::frame);
         System.getProperties().put(SYNC, (Consumer<Integer>) on -> sync(on != 0));
         instrumentation.addTransformer(new Turn());
+        System.setProperty("atw.gl.on", "true");
         System.err.println("[ATW Metal] our OpenGL is ready");
     }
 

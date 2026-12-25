@@ -10,6 +10,7 @@
 #include <QFileDialog>
 #include <QGroupBox>
 #include <QCheckBox>
+#include <QFileInfo>
 #include <QComboBox>
 
 #include "gui/style/atwtheme.h"
@@ -148,6 +149,25 @@ GamePage::GamePage(Config& config, QWidget *parent) : ConfigurationPage(config, 
     toggleLayout->addStretch();
     toggleLayout->addWidget(closeOnLaunch, 0, Qt::AlignVCenter);
 
+    // Only where a package brings it: 1.8.9 on a Mac. Shared with the game's own Settings, so it is saved at once and not with this page.
+    metalLayout = nullptr;
+#ifdef Q_OS_MACOS
+    if (QFileInfo::exists(FS::combinePaths(FS::getPackageRoot(), QStringLiteral("runtime/metal189"), QStringLiteral("atwgl.jar")))) {
+        metalLayout = new QHBoxLayout();
+        metalLayout->setSpacing(0);
+        metalLayout->addWidget(WidgetUtils::rowLabel(QStringLiteral("Metal for 1.8.9 (new)"), Metrics::ToggleHeight));
+        PixelToggle* metal = new PixelToggle();
+        metal->setAccessibleName(QStringLiteral("Metal for 1.8.9"));
+        metal->setChecked(AccentSetting::metal());
+        connect(metal, &QCheckBox::toggled, this, [metal](bool on) {
+            if (AccentSetting::metal() != on && !AccentSetting::saveMetal(on))
+                metal->setChecked(!on);
+        });
+        metalLayout->addStretch();
+        metalLayout->addWidget(metal, 0, Qt::AlignVCenter);
+    }
+#endif
+
     // Not in the Figma frame: the accent row takes its height from the JVM box.
     QHBoxLayout* accentLayout = new QHBoxLayout();
     accentLayout->setSpacing(0);
@@ -216,6 +236,8 @@ GamePage::GamePage(Config& config, QWidget *parent) : ConfigurationPage(config, 
     mainLayout->addLayout(accentLayout);
     mainLayout->addLayout(soundLayout);
     mainLayout->addLayout(toggleLayout);
+    if (metalLayout)
+        mainLayout->addLayout(metalLayout);
     mainLayout->addLayout(passwordLayout);
 
     setLayout(mainLayout);

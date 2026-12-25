@@ -1,6 +1,6 @@
 # Our OpenGL on Metal, for 1.8.9 on the Mac
 
-`libatwgl.dylib` answers the OpenGL 2.1 that Minecraft 1.8.9, OptiFine, Lunar and our mods use, and draws with Metal. No class of the game changes. **It is no part of a package yet** and is tried in test packages only.
+`libatwgl.dylib` answers the OpenGL 2.1 that Minecraft 1.8.9, OptiFine, Lunar and our mods use, and draws with Metal. No class of the game changes. **No package brings it yet**; it is tried in test packages only.
 The numbers are in the [speed log](../../../docs/SPEED_LOG.md#our-own-opengl-on-metal), how it came to this in the [research](../../../docs/research/metal-1.8.9.md).
 
 Why it is faster: the Mac waits for its graphics chip. Apple's OpenGL gives it the calls one by one. This library keeps a whole frame, then leaves out what nobody sees.
@@ -58,16 +58,17 @@ A run of 30 minutes with today's memory: with ours the game's graphics hold abou
 
 Shader packs of OptiFine, multisampling, textures of one and three dimensions, a picture on two graphics chips. Not tried: the launcher's flight into the first menu frame, and another screen while the game runs.
 
-## The switch, a proposal
+## The switch
 
-Off by default, on the Mac and for 1.8.9 only. It follows `macInputContinuity`:
+Off by default. It shows only in 1.8.9 on a Mac whose package brings the library.
 
 | Where | What |
 | --- | --- |
-| Setting | `macMetal`, true or false, in `config/settings.json`, read and written in `src/config/config.cpp` |
-| Page | Settings, Performance, in launcher and game: "Metal (new)". Counts from the next start |
-| Files | `runtime/metal189/`: `libatwgl.dylib`, `atwgl.jar`, `looks`, `shaders/`. Copied by `scripts/create_mac_package.py` like `libatw-scroll.dylib`, signed with the package. The folder has to be writable, or the way back has no memory |
-| Start | `offlinelauncher.cpp`, only in the part for macOS, before Weave's agent: `-javaagent:runtime/metal189/atwgl.jar` and `-Datw.gl=metal` |
-| Shader packs | While a pack is chosen the launcher leaves both out. In the game our Shaders page has to say that a pack counts from the next start, as on [the newer versions](../../../docs/METAL.md#how-it-is-decided) |
+| Setting | `metal` in `config/theme.json`, the file launcher and game share (`AccentSetting::metal`, `Theme.metal`). Not in `settings.json`: the launcher writes that whole file from memory and would undo a choice made in the game |
+| Launcher | "Metal for 1.8.9 (new)" on the Game page |
+| Game | Settings, Performance: "Metal (new)", with "Next start" beside it while the choice does not count yet |
+| Start | `offlinelauncher.cpp`, before Weave: the agent and `-Datw.gl=metal`. `-Datw.metal.offered=true` tells the game that there is a switch, `atw.gl.on` that the library really draws |
+| Shader packs | A chosen pack wins: that start takes Apple's OpenGL. A pack picked while Metal draws is only written down and counts from the next start (`GameShaders.later`) |
+| Package | `create_mac_package.py --metal FOLDER` puts `atwgl.jar`, `libatwgl.dylib`, `looks` and `shaders/` into `runtime/metal189`. FOLDER is OUT of `build.py` after a test game ran with it, or the list is missing. The folder has to be writable, or the way back has no memory |
 
-The launcher needs no other knowledge: the agent itself goes back to Apple's OpenGL.
+No package has been made with it, and no game was started through the launcher's switch yet.
