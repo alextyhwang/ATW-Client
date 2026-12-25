@@ -10,7 +10,7 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import org.lwjgl.opengl.GL14;
 
 /** What only OptiFine knows. Without an answer each says what costs speed, not picture. */
-final class OptiFine {
+public final class OptiFine {
     private static final MethodHandle SHADERS = find("net.optifine.Config", "isShaders"), DRAW = multi(), TEXTURES = find("net.optifine.Config", "isMultiTexture"), SPRITE = sprite();
 
     private OptiFine() {}
@@ -21,7 +21,7 @@ final class OptiFine {
     }
 
     /** Whether a shader pack is on. */
-    static boolean shaders() {
+    public static boolean shaders() {
         if (SHADERS == null) return true;
         try { return (boolean) SHADERS.invokeExact(); } catch (Throwable error) { return true; }
     }
