@@ -60,7 +60,7 @@ No frame for 8 seconds: a watch (`watchOver`) has Java write down where every th
 | `ATW_GL_PASSES=N` | lists the passes of every Nth frame |
 | `ATW_GL_WINDOW=1`, `ATW_REPLAY_AFTER=1` | treats the last picture of a replay as the window, and looks at it after the end of the frame |
 | `ATW_GL_OFF=N` | leaves improvements out, the sum of: 1 sky last, 2 one pass, 4 half precision, 8 empty squares |
-| `ATW_GL_COMPARE=1` or `2` | sky last or the one pass, on and off at random in a running game, with the chip's time |
+| `ATW_GL_COMPARE=N` | the improvements of N, the same sum, on and off at random in a running game, with the chip's time and the frame's |
 | `ATW_GL_TIMES=1` | every five seconds: the game's thread, the writer, all waits, the chip by pass |
 | `ATW_GL_OMIT=1` | leaves out one kind of draw at a time, at random, and says what the frame saves. Naming the draws slows the game's thread, so take only the chip's numbers. In a scene that changes, as the lobby, they scatter by 0.1 ms |
 | `ATW_GL_WRITER=0` | without the second thread |

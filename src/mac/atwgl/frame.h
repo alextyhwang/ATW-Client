@@ -94,6 +94,8 @@ struct Frame {
         std::vector<id<MTLBuffer>> pages; size_t page=0,at=0; int idle=0; } slots[RING];
     std::vector<Step> steps; std::vector<Pass> passes; std::vector<Draw> draws; std::vector<Move> moves,early; std::vector<std::array<uint32_t,2>> ranges;
     std::vector<id> keep;    // replaced or deleted while this frame still needs it
+    /** Which improvements are on, a bit each: 1 the sky last, 2 the one pass, 4 half precision, 8 the empty squares. */
+    uint32_t better=~0u;
     /** For ATW_GL_COMPARE=16: ground with holes without its test, to learn the most that sorting out sides without holes can bring. The picture is wrong then. */
     bool untested=false;
     /** The program ends: nothing new for the writer, and nothing to keep. */

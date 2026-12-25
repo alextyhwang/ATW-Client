@@ -289,7 +289,7 @@ id<MTLRenderPipelineState> build(const Recipe& r,const std::string& text) { @aut
     const Look& k=r.look; const Layout& l=r.layout; NSError* e=nil; auto d=[MTLRenderPipelineDescriptor new];
     if (k.program==~0u) { d.vertexFunction=[fixedLibrary newFunctionWithName:@"clearVertex"]; if (k.mask) d.fragmentFunction=[fixedLibrary newFunctionWithName:@"clearPixel"]; }
     else if (!k.program || k.program==3) {
-        auto v=[MTLFunctionConstantValues new]; for (int i=0;i<14;++i) { bool b=k.fixed>>i&1; [v setConstantValue:&b type:MTLDataTypeBool atIndex:i]; } int op=k.fixed>>16&15; [v setConstantValue:&op type:MTLDataTypeInt atIndex:14]; static const bool half=!(getenv("ATW_GL_OFF")&&atoi(getenv("ATW_GL_OFF"))&4); bool full=!half||k.fixed&(2048|4096|8192); [v setConstantValue:&full type:MTLDataTypeBool atIndex:15];
+        auto v=[MTLFunctionConstantValues new]; for (int i=0;i<14;++i) { bool b=k.fixed>>i&1; [v setConstantValue:&b type:MTLDataTypeBool atIndex:i]; } int op=k.fixed>>16&15; [v setConstantValue:&op type:MTLDataTypeInt atIndex:14]; bool full=!(k.fixed&16384); [v setConstantValue:&full type:MTLDataTypeBool atIndex:15];
         d.vertexFunction=[fixedLibrary newFunctionWithName:k.program?@"tileVertex":@"fixedVertex" constantValues:v error:&e]; d.fragmentFunction=[fixedLibrary newFunctionWithName:full?@"fixedPixel":@"leanPixel" constantValues:v error:&e];
     } else if (k.program==2) { auto end=text.find('\n'),gap=text.find(' '); auto lib=library(HEAD+text.substr(end+1)); if (!lib) return nil; d.vertexFunction=[lib newFunctionWithName:@(text.substr(0,gap).c_str())]; d.fragmentFunction=[lib newFunctionWithName:@(text.substr(gap+1,end-gap-1).c_str())];
     } else { auto lib=library(((k.color&4)?"#define TILE\n":"")+headOf(k,l)+text); if (!lib) return nil; d.vertexFunction=[lib newFunctionWithName:@"vertexMain"]; d.fragmentFunction=[lib newFunctionWithName:@"fragmentMain"]; }
@@ -417,9 +417,8 @@ bool goesOn(Draw& a,const Draw& d,uint32_t stride) {
 /** Lays a mostly empty picture over the whole target: true when only the squares that hold something need to be drawn. In the frame that draws the picture itself everything is as asked. */
 Texture* t0Bound() { return s.tex[0]?s.bound[0]:nullptr; }
 bool sparse(Draw& d,const Layout& l,Look& k,Texture* t,const Target& to) {
-    static const bool on=!(getenv("ATW_GL_OFF")&&atoi(getenv("ATW_GL_OFF"))&8);
-    if (!on || program || d.kind!=4 || d.count!=4 || d.rangeCount || d.textures!=1 || !t || !t->drawn || t->drawn==frame.number || t->seen || t->t.width!=NSUInteger(to.w) || t->t.height!=NSUInteger(to.h) || !s.blend || s.dst!=GL_ONE_MINUS_SRC_ALPHA || s.da!=GL_ONE_MINUS_SRC_ALPHA || (s.src!=GL_ONE&&s.src!=GL_SRC_ALPHA)
-        || (k.fixed&~(1u|2u|16u|32u|512u|1024u)) || s.view[0] || s.view[1] || s.view[2]!=to.w || s.view[3]!=to.h || !fills(d,l)) return false;
+    if (!(frame.better&8) || program || d.kind!=4 || d.count!=4 || d.rangeCount || d.textures!=1 || !t || !t->drawn || t->drawn==frame.number || t->seen || t->t.width!=NSUInteger(to.w) || t->t.height!=NSUInteger(to.h) || !s.blend || s.dst!=GL_ONE_MINUS_SRC_ALPHA || s.da!=GL_ONE_MINUS_SRC_ALPHA || (s.src!=GL_ONE&&s.src!=GL_SRC_ALPHA)
+        || (k.fixed&~(1u|2u|16u|32u|512u|1024u|16384u)) || s.view[0] || s.view[1] || s.view[2]!=to.w || s.view[3]!=to.h || !fills(d,l)) return false;
     auto corner=[&](int i,int a) { return (const char*)d.vertex[l.buffer[a]].contents+d.offset[l.buffer[a]]+size_t(d.first+i)*l.stride[l.buffer[a]]+l.offset[a]; };
     struct { V4 color; float w,h,z,none; } flat{s.color,float(to.w),float(to.h),0,0}; Mat both=matrix_multiply(stacks[1].back(),stacks[0].back()); for (int i=0;i<4;++i) { auto* x=(const float*)corner(i,Position); V4 c=matrix_multiply(both,V4{x[0],x[1],x[2],1}); if (i && (c.z+1)/2!=flat.z) return false; flat.z=(c.z+1)/2; }
     if (l.format[Color]) { uint32_t q[4]; for (int i=0;i<4;++i) memcpy(q+i,corner(i,Color),4); if (l.format[Color]!=MTLVertexFormatUChar4Normalized || q[0]!=q[1] || q[0]!=q[2] || q[0]!=q[3]) return false; for (int i=0;i<4;++i) flat.color[i]=(q[0]>>i*8&255)/255.f; }
@@ -455,6 +454,7 @@ void finish(Draw& d,Layout& l,uint32_t whole) {
                 if (o[u].what[0] && (e.mode!=GL_COMBINE&&e.mode!=GL_MODULATE)) doubt("texture environment "+std::to_string(e.mode));
                 if (u==2 && o[u].what[0]) { bool own=e.plain(2); for (int i=0;i<2;++i) own|=e.from[i]==GL_TEXTURE||e.from[i]==GL_TEXTURE2; if (own) doubt("a third texture"); } }
         }
+        if ((frame.better&4) && !(k.fixed&(2048|4096|8192))) k.fixed|=16384;
         if (t0) put(0,s.bound[0]); if (t1) { if (!t0) { d.tex[0]=white.t; d.sampler[0]=sampler(white); } put(1,s.bound[1]); }
     }
     Depth z; memset(&z,0,sizeof z); z.test=s.depth&&to.depth; if (z.test) { z.func=s.depthFunc; z.write=s.depthWrite; } if (s.stencil&&to.depth) { z.on=1; z.stencil=s.stencilFunc; z.fail=s.fail; z.zfail=s.zfail; z.pass=s.zpass; z.read=s.read; z.written=s.written; }
@@ -462,7 +462,7 @@ void finish(Draw& d,Layout& l,uint32_t whole) {
     d.pipeline=pipeline(k); if (!d.pipeline) return; d.recipe=lastBuilt; d.own=program?programs[program].code.own:-1; if (d.own>=0 && !(d.count==4 && d.instances==1 && !s.scissor && s.view[0]==0 && s.view[1]==0 && s.view[2]==to.w && s.view[3]==to.h && !s.blend && s.mask==15 && screenWide(d,l))) d.own=-1; d.depth=depthState(z); auto b=builtin(); d.builtin=b.b; d.builtinAt=b.at;
     memcpy(d.view,s.view,sizeof d.view); if (s.scissor) memcpy(d.scissor,s.scissorBox,sizeof d.scissor); else { d.scissor[0]=d.scissor[1]=0; d.scissor[2]=to.w; d.scissor[3]=to.h; }
     d.cull=few||!s.cull?0:s.cullFace==GL_BACK?1:2; d.bias=s.offset?s.units:0; d.slope=s.offset?s.slope:0; d.reference=s.reference;
-    d.copies=!program && d.kind==4 && !d.rangeCount && d.count==4 && d.textures==1 && !s.blend && !z.test && !z.on && !s.scissor && (s.mask&7)==7 && !(k.fixed&~(1u|2u|16u|32u|1024u)) && d.tex[0].width==NSUInteger(to.w) && d.tex[0].height==NSUInteger(to.h) && s.view[0]==0 && s.view[1]==0 && s.view[2]==to.w && s.view[3]==to.h && fills(d,l);
+    d.copies=!program && d.kind==4 && !d.rangeCount && d.count==4 && d.textures==1 && !s.blend && !z.test && !z.on && !s.scissor && (s.mask&7)==7 && !(k.fixed&~(1u|2u|16u|32u|1024u|16384u)) && d.tex[0].width==NSUInteger(to.w) && d.tex[0].height==NSUInteger(to.h) && s.view[0]==0 && s.view[1]==0 && s.view[2]==to.w && s.view[3]==to.h && fills(d,l);
     d.layer=(z.test&&(z.func==GL_LEQUAL||z.func==GL_LESS)?Draw::NEARER:z.test?Draw::ODD:0)|(z.write?Draw::WRITES:0)|(z.on?Draw::ODD:0)|(!s.blend&&k.mask==15&&!logic?Draw::SOLID:0);
     if (omits) { char b[260]; auto& t=d.tex[0]; snprintf(b,sizeof b,"%s %016llx%s%s%s%s%s, %s, depth %s%s%s%s, first picture %dx%d of %d",program?"shader":"fixed",program?programs[program].hash:(uint64_t)k.fixed,!program&&k.fixed&512?" tests alpha":"",!program&&k.fixed&256?" fog":"",!program&&k.fixed&128?" lit":"",!program&&k.fixed&64?" lightmap":"",!program&&k.fixed&2048?" combines":"",
             s.blend?("blend "+std::to_string(k.src)+"/"+std::to_string(k.dst)).c_str():"solid",z.test?(z.func==GL_ALWAYS?"always":"tests"):"off",z.write?" writes":"",z.on?" stencil":"",k.mask!=15?" mask":"",d.textures?int(t.width):0,d.textures?int(t.height):0,d.textures); if (to.w!=windowW||to.h!=windowH) strncat(b," into another picture",30); d.sort=sortOf(b); }
