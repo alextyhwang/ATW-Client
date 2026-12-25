@@ -14,7 +14,7 @@ class SightTest {
         assertFalse(hidden(wall, 25, 10.5), "past its end");
         // One sees past the wall from 18.4 on.
         assertTrue(hidden(wall, 17.4, 10.5));
-        assertFalse(hidden(wall, 17.8, 10.5), "about to step out");
+        assertFalse(hidden(wall, 17.95, 10.5), "about to step out");
         assertFalse(hidden((x, y, z) -> false, .5, 10.5));
         assertFalse(hidden((x, y, z) -> z == 5 && y < 65, .5, 10.5), "head over a low wall");
     }

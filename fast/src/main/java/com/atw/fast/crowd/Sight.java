@@ -18,9 +18,11 @@ public final class Sight {
         if (far < half + 1) return false;
         double sx = -dz / far, sz = dx / far;
         // Across the line of sight, through their middle: the side turned to the eye can lie inside a wall.
-        double body = wide / 2 + 0.05, top = y + high;
-        for (double a = 0; a <= half; a += a < body ? FINE : (half - body) / 2 + 1e-9) for (int side = a == 0 ? 1 : -1; side < 2; side += 2) {
-            boolean on = a <= body;
+        double top = y + high;
+        for (int i = 0; i < 5; i++) for (int side = i == 0 ? 1 : -1; side < 2; side += 2) {
+            // Three on the body, two on the way to where they may go.
+            boolean on = i < 3;
+            double a = on ? i * FINE : half - (4 - i) * (half - 2 * FINE) / 2;
             for (double h = top + margin; h >= y - margin; h -= on && h <= top + FINE && h > y ? FINE + 0.03 : WIDE)
                 if (open(blocks, ex, ey, ez, x + sx * a * side, h, z + sz * a * side)) return false;
         }
