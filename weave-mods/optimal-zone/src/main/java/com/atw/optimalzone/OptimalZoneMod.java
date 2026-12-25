@@ -69,6 +69,7 @@ public class OptimalZoneMod implements ModInitializer {
         trajectoryRenderer = new ProjectileTrajectoryRenderer(this);
         occludedPlayerRenderer = new OccludedPlayerRenderer(this);
         com.atw.optimalzone.crowd.Game.use(this);
+        com.atw.optimalzone.crowd.Bodies.walls = config.behindWalls;
         java.util.function.Consumer<Runnable> outline = OverlayPart.OUTLINES.guard(Runnable::run);
         occludedPlayerRenderer.later = work -> AfterShaders.add(() -> outline.accept(work));
         bedwarsBaseAlertManager = new BedwarsBaseAlertManager(this);
@@ -107,6 +108,7 @@ public class OptimalZoneMod implements ModInitializer {
 
     /** Call after changing the config: the change shows at once and lasts. */
     public void changed() {
+        com.atw.optimalzone.crowd.Bodies.walls = config.behindWalls;
         OverlayPart.retryAll();
         applyMapChoices();
         config.save();
