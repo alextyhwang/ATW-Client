@@ -49,7 +49,8 @@ python3 scripts/create_linux_package.py ATW-Linux --archive        # ATW-Linux.t
 The graphics driver's own OpenGL, not Zink as on Windows. On Intel Iris Xe it is twice as fast: 160 against 78 FPS looking around, 189 against 97 with 40 players. The drawing tricks our mods use on Zink
 bring nothing there ([numbers](archive/VERSIONS_MEASUREMENTS_2026-12.md#the-renderer-of-189-on-linux)). NVIDIA and AMD cards were not measured on Linux.
 
-To try Zink start with `MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink ./atw-launch --game-version 1.8.9`; the mods see the second name and turn their tricks on.
+To try Zink start with `MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink ./atw-launch --game-version 1.8.9`; the mods see the second name and turn their Zink tricks on. The crowd's
+buffers are on without that ([Overlay](../weave-mods/optimal-zone/docs/RENDERING.md#a-crowd-in-a-handful-of-draws-crowdbodies)); the other tricks together showed nothing certain with Mesa's own driver.
 The newer versions keep Minecraft's own choice: OpenGL, and Vulkan from 26.4.
 
 ## Tests

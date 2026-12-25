@@ -32,8 +32,9 @@ final class GlBoxes {
 
     private static ContextCapabilities context;
     private static boolean core, able;
-    private static Program body, outline, shine, flat;
-    private static int cube, stream, copier;
+    private static Program body, outline, shine, flat, early;
+    private static int cube, copier;
+    private static final java.util.IdentityHashMap<Boxes, int[]> STREAMS = new java.util.IdentityHashMap<>();
     private static int world, worldWidth, worldHeight;
     /** Whether the world's depth of this frame is there. */
     private static boolean depth;
@@ -50,9 +51,11 @@ final class GlBoxes {
         if (context != now) {
             context = now;
             core = now.OpenGL33;
-            able = core || now.OpenGL20 && now.GL_ARB_draw_instanced && now.GL_ARB_instanced_arrays;
-            body = outline = shine = flat = null;
-            cube = stream = copier = world = picture = 0;
+            able = (core || now.OpenGL20 && now.GL_ARB_draw_instanced && now.GL_ARB_instanced_arrays) && GL11.glGetInteger(GL20.GL_MAX_VERTEX_TEXTURE_IMAGE_UNITS) > 0
+                    && GL11.glGetInteger(GL20.GL_MAX_VERTEX_ATTRIBS) >= BoxShader.ATTRIBUTES.length;
+            body = outline = shine = flat = early = null;
+            STREAMS.clear();
+            cube = copier = world = picture = 0;
             atlas = null;
         }
         return (able || HandOver.asked()) && !Game.shaders() && GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM) == 0 && OpenGlHelper.isFramebufferEnabled();
@@ -128,7 +131,11 @@ final class GlBoxes {
         if (!able) return Bodies.bodies.count() == 0;
         prepare();
         if (Bodies.through) world();
-        if (Bodies.bodies.count() == 0) return true;
+        if (Bodies.bodies.count() > 0) bodies(Bodies.bodies, Bodies.shines);
+        return true;
+    }
+
+    private static void bodies(Boxes boxes, Boxes shining) {
         GlStateManager.enableDepth();
         GlStateManager.depthMask(true);
         GlStateManager.depthFunc(515);
@@ -142,19 +149,18 @@ final class GlBoxes {
             GL20.glUniform2f(body.atlas, atlas.size, atlas.size);
             float[] f = Bodies.flash;
             GL20.glUniform4f(body.flash, f[0], f[1], f[2], f[3]);
-            stream(Bodies.bodies, true);
-            if (Bodies.shines.count() > 0) shine();
+            stream(boxes, true);
+            if (shining.count() > 0) shine(shining);
         } finally {
             GL20.glUseProgram(0);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, before);
             GlStateManager.disableBlend();
             GlStateManager.enableCull();
         }
-        return true;
     }
 
     /** Two moving pictures, added to the armor. */
-    private static void shine() {
+    private static void shine(Boxes shining) {
         use(shine);
         float[] f = Bodies.flash;
         GL20.glUniform4f(shine.flash, f[0], f[1], f[2], f[3]);
@@ -166,7 +172,7 @@ final class GlBoxes {
             for (int i = 0; i < 2; i++) {
                 double turn = Math.toRadians(30 - i * 60);
                 GL20.glUniform3f(shine.way, (float) Math.cos(turn), (float) Math.sin(turn), (0.001F + i * 0.003F) * 20);
-                stream(Bodies.shines, true);
+                stream(shining, true, i > 0);
             }
         } finally {
             GlStateManager.depthFunc(515);
@@ -181,22 +187,7 @@ final class GlBoxes {
         if (!able) return;
         prepare();
         if (Bodies.through && !depth) world();
-        boolean once = StencilSetup.ready();
-        GlStateManager.enableDepth();
-        GlStateManager.depthMask(false);
-        GlStateManager.depthFunc(515);
-        GlStateManager.enableBlend();
-        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
-        GlStateManager.disableCull();
-        GlStateManager.disableAlpha();
-        if (once) {
-            GL11.glEnable(GL11.GL_STENCIL_TEST);
-            GL11.glStencilMask(0xFF);
-            GL11.glClearStencil(0);
-            GL11.glClear(GL11.GL_STENCIL_BUFFER_BIT);
-            GL11.glStencilFunc(GL11.GL_EQUAL, 0, 0xFF);
-            GL11.glStencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_INCR);
-        }
+        once(true);
         try {
             Program shapes = Bodies.walls == Bodies.FULL ? outline : flat;
             use(shapes);
@@ -207,9 +198,66 @@ final class GlBoxes {
                 stream(Bodies.fills, false);
                 stream(Bodies.edges, false);
             }
-        } finally {
+        } finally { once(false); }
+    }
+
+    /** Before the bodies: whatever of a living thing lies behind the world's surface. */
+    static void shapes() {
+        if (!able) return;
+        prepare();
+        once(true);
+        try {
+            use(early);
+            GL20.glUniform1f(early.others, 0);
+            GlStateManager.depthFunc(516);
+            stream(Bodies.fills, false);
+            stream(Bodies.edges, false);
+            if (Bodies.gaps) {
+                // They have no body, so in a gap of the wall the shape stands for it: whoever is behind stays behind.
+                GL20.glUniform1f(early.others, 1);
+                GlStateManager.depthFunc(515);
+                GlStateManager.depthMask(true);
+                stream(Bodies.fills, false, true);
+                stream(Bodies.edges, false, true);
+            }
+        } finally { once(false); }
+    }
+
+    /** After the bodies: the invisible, in front of everything. */
+    static void fronts() {
+        if (!able) return;
+        prepare();
+        once(true);
+        try {
+            use(early);
+            GL20.glUniform1f(early.others, 0);
+            GlStateManager.depthFunc(519);
+            stream(Bodies.frontFills, false);
+            stream(Bodies.frontEdges, false);
+        } finally { once(false); }
+        if (Bodies.frontBodies.count() > 0) bodies(Bodies.frontBodies, Bodies.frontShines);
+    }
+
+    /** Each pixel takes one color only, by the stencil. On, and everything back. */
+    private static void once(boolean begin) {
+        boolean stencil = StencilSetup.ready();
+        if (begin) {
+            GlStateManager.enableDepth();
+            GlStateManager.depthMask(false);
+            GlStateManager.enableBlend();
+            GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+            GlStateManager.disableCull();
+            GlStateManager.disableAlpha();
+            if (!stencil) return;
+            GL11.glEnable(GL11.GL_STENCIL_TEST);
+            GL11.glStencilMask(0xFF);
+            GL11.glClearStencil(0);
+            GL11.glClear(GL11.GL_STENCIL_BUFFER_BIT);
+            GL11.glStencilFunc(GL11.GL_EQUAL, 0, 0xFF);
+            GL11.glStencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_INCR);
+        } else {
             GL20.glUseProgram(0);
-            if (once) {
+            if (stencil) {
                 GL11.glStencilFunc(GL11.GL_ALWAYS, 0, 0xFF);
                 GL11.glStencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_KEEP);
                 GL11.glDisable(GL11.GL_STENCIL_TEST);
@@ -224,6 +272,7 @@ final class GlBoxes {
 
     private static void prepare() {
         if (body != null) return;
+        early = new Program(BoxShader.EARLY_VERTEX, BoxShader.EARLY_FRAGMENT);
         body = new Program(BoxShader.VERTEX, BoxShader.FRAGMENT);
         shine = new Program(BoxShader.SHINE_VERTEX, BoxShader.FRAGMENT);
         outline = new Program(BoxShader.OUTLINE_VERTEX, BoxShader.OUTLINE_FRAGMENT);
@@ -231,7 +280,6 @@ final class GlBoxes {
         FloatBuffer mesh = BufferUtils.createFloatBuffer(Shape.mesh().length);
         mesh.put(Shape.mesh()).flip();
         cube = GL15.glGenBuffers();
-        stream = GL15.glGenBuffers();
         GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, cube);
         GL15.glBufferData(GL15.GL_ARRAY_BUFFER, mesh, GL15.GL_STATIC_DRAW);
         GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
@@ -245,14 +293,18 @@ final class GlBoxes {
         GL20.glUniform2f(p.screen, Math.max(1, worldWidth), Math.max(1, worldHeight));
     }
 
-    private static void stream(Boxes boxes, boolean textured) {
+    private static void stream(Boxes boxes, boolean textured) { stream(boxes, textured, false); }
+
+    /** Each list has a buffer of its own, so that a second pass needs no second copy. */
+    private static void stream(Boxes boxes, boolean textured, boolean again) {
         if (boxes.count() == 0) return;
+        int[] own = STREAMS.computeIfAbsent(boxes, none -> new int[]{GL15.glGenBuffers()});
         try {
             GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, cube);
             int[] sizes = {3, 4, 3, 2};
             for (int i = 0, at = 0; i < 4; at += sizes[i++] * 4) { GL20.glEnableVertexAttribArray(i); GL20.glVertexAttribPointer(i, sizes[i], GL11.GL_FLOAT, false, Shape.CORNER, at); }
-            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, stream);
-            GL15.glBufferData(GL15.GL_ARRAY_BUFFER, boxes.bytes(), GL15.GL_STREAM_DRAW);
+            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, own[0]);
+            if (!again) GL15.glBufferData(GL15.GL_ARRAY_BUFFER, boxes.bytes(), GL15.GL_STREAM_DRAW);
             for (int i = 0; i < 3; i++) once(4 + i, 4, GL11.GL_FLOAT, false, i * 16);
             if (textured) {
                 once(7, 4, GL11.GL_UNSIGNED_SHORT, false, 48);

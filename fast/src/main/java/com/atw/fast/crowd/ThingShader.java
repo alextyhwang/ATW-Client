@@ -8,7 +8,7 @@ public final class ThingShader {
 
     private ThingShader() {}
 
-    public static final String VERTEX = "#version 120\n"
+    public static final String VERTEX = "#version 120\ninvariant gl_Position;\n"
             + "attribute vec3 at; attribute vec4 paint; attribute vec2 uv; attribute vec3 normal; attribute vec4 row0, row1, row2, state;\n"
             + "uniform sampler2D lightmap; uniform float round; varying vec2 place; varying vec4 color; varying vec3 bright; varying float away;\n"
             + "void main() {\n"
@@ -26,6 +26,11 @@ public final class ThingShader {
             + "    vec3 eye = (gl_ModelViewMatrix * world).xyz;\n"
             + "    away = round > 0.5 ? length(eye) : abs(eye.z);\n"
             + "}\n";
+
+    /** What shines, once more at exactly the same depth. way: cosine and sine of the picture's turn, and how far it has moved. */
+    public static final String SHINE_VERTEX = VERTEX.replace("uniform float round;", "uniform float round; uniform vec3 way; uniform vec4 tint;")
+            .replace("    color = vec4(min(paint.rgb * lamps, vec3(1.0)), paint.a);\n", "    color = tint;\n")
+            .replace("    place = uv;\n", "    place = 8.0 * vec2(way.x * uv.x - way.y * uv.y + way.z, way.y * uv.x + way.x * uv.y);\n");
 
     public static final String FRAGMENT = "#version 120\n"
             + "uniform sampler2D blocks; uniform int fog; varying vec2 place; varying vec4 color; varying vec3 bright; varying float away;\n"

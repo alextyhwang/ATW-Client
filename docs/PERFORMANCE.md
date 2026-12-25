@@ -16,7 +16,7 @@ newer versions run on [speed mods](SPEED_MODS.md). Starting quickly has [its own
 
 | What | Where | Why it is on |
 | --- | --- | --- |
-| Players, armor, things in hands and outlines in a handful of draws | [Overlay](../weave-mods/optimal-zone/docs/RENDERING.md) | 71 % more FPS in the lobby, on top of the names |
+| Players, armor, things in hands and outlines in a handful of draws | [Overlay](../weave-mods/optimal-zone/docs/RENDERING.md) | 71 % more FPS in the lobby, on top of the names; worn heads and shining things 23 % more. On Linux 84 to 210 FPS with the names |
 | Names above heads in one buffer | [Overlay](../weave-mods/optimal-zone/docs/RENDERING.md) | 166 to 210 FPS in the lobby, 1% low 57 to 86, half the garbage |
 | Name parse cache | [Render Boost](../weave-mods/atw-render-boost/README.md) | 473 to 532 FPS in Bed Wars Practice ([numbers](archive/NAME_PARSE_PERFORMANCE.md)) |
 | OptiFine's Render Regions | option in the package | 626 to 1,017 FPS over terrain on an RTX 4070 ([numbers](archive/RENDER_REGIONS_QUALIFICATION.md)), no difference on Intel Iris Xe. On the Mac see [below](#189-on-the-mac) |

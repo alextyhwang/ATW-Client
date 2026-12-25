@@ -28,6 +28,12 @@ public final class Pose {
         m[8] = s; m[9] = 0; m[10] = c; m[11] = (float) z;
     }
 
+    /** out[to] = a[at] * b[from]. */
+    public static void times(float[] out, int to, float[] a, int at, float[] b, int from) {
+        for (int row = 0; row < 12; row += 4) for (int c = 0; c < 4; c++)
+            out[to + row + c] = a[at + row] * b[from + c] + a[at + row + 1] * b[from + 4 + c] + a[at + row + 2] * b[from + 8 + c] + (c == 3 ? a[at + row + 3] : 0);
+    }
+
     /** out[at] = m * place * turn by z, then y, then x: how a part hangs on its model. */
     public static void part(float[] m, float[] out, int at, float px, float py, float pz, float ax, float ay, float az) {
         float r00 = 1, r01 = 0, r02 = 0, r10 = 0, r11 = 1, r12 = 0, r20 = 0, r21 = 0, r22 = 1;
