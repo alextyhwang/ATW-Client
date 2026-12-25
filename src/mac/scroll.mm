@@ -5,6 +5,8 @@
 // And the left click with Control held. LWJGL 2 makes a right click of it, as Macs do in menus. In the game Control sprints, so whoever ran
 // at somebody could not hit them. While the game has the mouse, the click goes on without its Control. MacScroll.playing says when.
 //
+// And Space while the game loads, for the launcher over it (Show.listen): macOS tells no other program what is pressed here, and it tells this one at once, however busy the game is.
+//
 // The functions only take and return numbers, so jni.h is not needed.
 #import <AppKit/AppKit.h>
 #import <os/lock.h>
@@ -14,6 +16,7 @@
 static os_unfair_lock lock = OS_UNFAIR_LOCK_INIT;
 static double fingers, after, wheel;
 static std::atomic<bool> playing{false};
+static std::atomic<int> spaces{0};
 
 static double take(double* from) {
     os_unfair_lock_lock(&lock);
@@ -56,11 +59,17 @@ JAVA(void, start) {
                                                 pressure:event.pressure];
             return plain ? plain : event;
         }];
+        (void)[NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown handler:^NSEvent*(NSEvent* event) {
+            if (event.keyCode == 49 && !event.isARepeat)
+                ++spaces;
+            return event;
+        }];
     });
 }
 
 extern "C" __attribute__((visibility("default"))) void Java_com_atw_rebrand_skin_MacScroll_playing(void* env, void* self, unsigned char on) { playing = on != 0; }
 
+JAVA(int, spaces) { return spaces.exchange(0); }
 JAVA(double, finger) { return take(&fingers); }
 JAVA(double, momentum) { return take(&after); }
 JAVA(double, lines) { return take(&wheel); }

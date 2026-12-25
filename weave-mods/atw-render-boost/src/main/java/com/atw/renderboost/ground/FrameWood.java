@@ -1,5 +1,6 @@
 package com.atw.renderboost.ground;
 
+import com.atw.renderboost.MacOptions;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -12,7 +13,8 @@ import org.lwjgl.opengl.GL11;
 
 /** The wood of item frames, kept on the graphics card. Minecraft writes it corner by corner and makes a draw of each of its sides, for every frame on a wall anew. */
 public final class FrameWood {
-    public static boolean on = !"false".equals(System.getProperty("atw.ground.frames"));
+    /** Not on a Mac: there a frame takes a little longer with it. */
+    public static boolean on = !"false".equals(System.getProperty("atw.ground.frames", String.valueOf(!MacOptions.mac())));
     /** For tests. */
     public static long kept, made;
     private static final int MOST = 16;
