@@ -27,6 +27,12 @@ public final class Quads {
     public int count() { return count; }
     public void clear() { count = 0; }
     public int page(int quad) { return page[quad]; }
+    /** Number PART (x y u v) of a corner. */
+    public float corner(int quad, int corner, int part) { return corners[quad * FLOATS + corner * 4 + part]; }
+    /** Red in the lowest byte. */
+    public int color(int quad) { return rgba[quad]; }
+    /** A letter, not a line through or under it, which has no picture. */
+    public boolean letter(int quad) { return (kind[quad] & 3) == LETTER; }
 
     void quad(int what, int from, int color, float x0, float y0, float x1, float y1, float x2, float y2, float x3, float y3, float u0, float v0, float u1, float v1) {
         if (count == kind.length) {

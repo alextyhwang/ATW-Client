@@ -7,11 +7,14 @@ import java.nio.IntBuffer;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.tileentity.TileEntitySign;
 import org.lwjgl.opengl.GL14;
 
 /** What only OptiFine knows. Without an answer each says what costs speed, not picture. */
 final class OptiFine {
-    private static final MethodHandle SHADERS = find("net.optifine.Config", "isShaders"), DRAW = multi(), TEXTURES = find("net.optifine.Config", "isMultiTexture"), SPRITE = sprite();
+    private static final MethodHandle SHADERS = find("net.optifine.Config", "isShaders"), DRAW = multi(), TEXTURES = find("net.optifine.Config", "isMultiTexture"), SPRITE = sprite(),
+            MODELS = find("net.optifine.Config", "isCustomEntityModels"), RANDOM = find("net.optifine.Config", "isRandomEntities"), SHINE = find("net.optifine.EmissiveTextures", "isActive"),
+            READ = find("net.minecraft.client.renderer.tileentity.TileEntitySignRenderer", "isRenderText", TileEntitySign.class), CUSTOM = find("net.optifine.Config", "isCustomColors"), INK = ink();
 
     private OptiFine() {}
 
@@ -52,6 +55,29 @@ final class OptiFine {
 
     private static MethodHandle sprite() {
         try { return MethodHandles.publicLookup().findVirtual(BakedQuad.class, "getSprite", MethodType.methodType(TextureAtlasSprite.class)); }
+        catch (ReflectiveOperationException | LinkageError other) { return null; }
+    }
+
+    /** OptiFine or its packs may give a sign or a chest another model, another picture or one that shines. A shader pack counts too. */
+    static boolean changesModels() {
+        if (MODELS == null || RANDOM == null || SHINE == null) return true;
+        try { return shaders() || (boolean) MODELS.invokeExact() || (boolean) RANDOM.invokeExact() || (boolean) SHINE.invokeExact(); } catch (Throwable error) { return true; }
+    }
+
+    /** Whether the text of a sign is near enough to be read. */
+    static boolean readable(TileEntitySign sign) {
+        if (READ == null) return true;
+        try { return (boolean) READ.invokeExact(sign); } catch (Throwable error) { return true; }
+    }
+
+    /** Black, or what a pack makes of it. */
+    static int signText() {
+        if (INK == null || CUSTOM == null) return 0;
+        try { return (boolean) CUSTOM.invokeExact() ? (int) INK.invokeExact(0) : 0; } catch (Throwable error) { return 0; }
+    }
+
+    private static MethodHandle ink() {
+        try { return MethodHandles.publicLookup().findStatic(Class.forName("net.optifine.CustomColors"), "getSignTextColor", MethodType.methodType(int.class, int.class)); }
         catch (ReflectiveOperationException | LinkageError other) { return null; }
     }
 }

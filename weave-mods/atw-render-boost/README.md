@@ -20,6 +20,7 @@ new Lunar or OptiFine must cost speed at worst, never a picture.
 | `StillHook`, wood | The wood of item frames is kept on the graphics card, one mesh for each model (`FrameWood`). Minecraft sends each of its sides as a draw of its own | a shader pack, a wood whose picture moves, a texture for each sprite (antialiasing, anisotropic filter) | `-Datw.ground.frames=false` |
 | `StillHook`, maps | The maps in item frames in one draw, from one texture for up to 64 of them (`FrameMaps`), and no throwaway entity for each. Behind the see-through part of a map the neighbor's wood now always shows; before, it depended on which frame came first | a shader pack, a map with marks on it, more maps in view than places | `-Datw.ground.maps=false` |
 | `StillHook`, shadows | The round shadows below entities in one draw after the last entity (`Shadows`). The lowest 1/64 block of a foot in somebody else's shadow is now always dark; that too depended on the order | a shader pack; entities in menus | `-Datw.ground.shadows=false` |
+| `TileHook` | Signs, banners and closed chests from one buffer, a draw for each picture, see [below](#signs-banners-and-chests) | a shader pack; OptiFine's own models, random or shining textures; a sign somebody writes on, text that moves or is underlined, an open chest: those are drawn as before | `-Datw.ground.tiles=false` |
 
 On a Mac also these, and the three of the next section ([why, and the numbers](../../docs/PERFORMANCE.md#189-on-the-mac)). `-Datw.mac.fast=false` switches them off (`MacOptions`):
 
@@ -82,6 +83,17 @@ us. It names no server, player or place.
 
 `go`, `many`, `price` and `air` of the test driver of [`atw-feel`](../atw-feel/README.md) measure this: one change of world, how many of N stay incomplete, what playing costs with and without it, and
 whether `air` leaves out anything in view.
+
+## Signs, banners and chests
+
+For each sign Minecraft sets two lamps with eight calls, several matrices and a texture, then draws the board and each line by itself. `StillTiles` keeps the corners of all of them in one buffer. They never turn, so what
+the lamps make of each side is worked out once and is part of its color; colored words are darkened as before. The words are laid out by the same `Letters` as names. Only the cloth of a banner sways and is written for each frame.
+
+- A few times a second, spread over the frames, each one still goes Minecraft's way up to the point where it would be drawn. There Lunar may hide it, and light, neighbors and pictures are looked at again. Words and a
+  chest that opens are looked at in every frame.
+- Cracks in a chest somebody breaks lie on top, so the buffer is drawn before them.
+- Heads stay as they were: Lunar draws the second layer of players' heads by itself.
+- Places count from a point near the camera that moves only after 1,024 blocks, or single numbers would get too coarse.
 
 ## The name parse cache
 
