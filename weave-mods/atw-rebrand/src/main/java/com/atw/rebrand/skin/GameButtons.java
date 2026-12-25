@@ -106,7 +106,7 @@ public final class GameButtons {
     private static float lit;
 
     /** Edge, glow and shadow follow the GUI scale here, not the window: an edge of two units on a button of twenty. */
-    private static void scale(int height, float unit) { Paint.s = unit / 2 * Math.min(1, height / 16f); }
+    static void scale(int height, float unit) { Paint.s = unit / 2 * Math.min(1, height / 16f); }
 
     private static float face(int height, float unit) { return height * unit - Math.max(1, Math.round(Surface.Size.SMALL.edge * Paint.s)); }
 

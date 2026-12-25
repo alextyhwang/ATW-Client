@@ -79,6 +79,7 @@ final class Paint {
     /** Switches the current matrix to real pixels and returns how many made one unit. */
     static float open() {
         measure();
+        if (dry()) return unit = 1;
         unit = unit();
         GlStateManager.pushMatrix();
         GlStateManager.scale(1 / unit, 1 / unit, 1);
@@ -88,7 +89,10 @@ final class Paint {
         return unit;
     }
 
+    /** Between open and close a painter may take another size, as buttons on Minecraft's screens do. It ends here, or the next page would be laid out with it. */
     static void close() {
+        measure();
+        if (dry()) return;
         GlStateManager.enableTexture2D();
         GlStateManager.enableAlpha();
         GlStateManager.color(1, 1, 1, 1);
