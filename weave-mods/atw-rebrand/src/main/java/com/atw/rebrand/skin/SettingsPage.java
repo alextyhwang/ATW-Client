@@ -41,6 +41,8 @@ final class SettingsPage {
 
     static void reset() {
         MADE.clear();
+        ModsPage.forget();
+        Search.warm();
         search = null;
         found = null;
         waiting = held = asked = null;
@@ -176,6 +178,8 @@ final class SettingsPage {
     }
 
     private static void find(List<String> groups, Object page, String wanted) {
+        // The settings inside the mods come in while the first search is shown.
+        ModsPage.readMore();
         long now = System.nanoTime();
         if (found != null && wanted.equals(foundFor) && hits.length == groups.size() && now - foundAt < AGAIN_NANOS) return;
         foundFor = wanted;
@@ -194,7 +198,16 @@ final class SettingsPage {
             found.add(GameRow.heading(groups.get(i), null));
             found.addAll(here);
         }
-        return Search.sorted(found, GameRow::level, GameRow::rank);
+        found = Search.sorted(found, GameRow::level, GameRow::rank);
+        List<FoundMods.Entry> mods = FoundMods.find(wanted, ModsPage.mods(), ModsPage.inside());
+        if (!mods.isEmpty()) found.add(GameRow.heading(FoundMods.HEADING, null));
+        for (FoundMods.Entry mod : mods) {
+            GameRow row = new GameRow(GameRow.Kind.MOD, mod.name);
+            row.mod = mod;
+            row.hit = mod.hit;
+            found.add(row);
+        }
+        return found;
     }
 
     // ---- Drawing ----
@@ -296,6 +309,7 @@ final class SettingsPage {
 
     static void row(GameRow row, float y) {
         float left = ModSide.START;
+        if (row.mod != null) { FoundMods.draw(row.mod, y, SettingsPage::then); return; }
         if (row.kind == GameRow.Kind.HEADING) { OptionsPage.heading(row.name, left + Columns.LEFT, y); return; }
         Page.rect(left, y, ModSide.END - left, OptionsPage.ROW, 0xFF343435);
         if (Page.over(left, y, 420, OptionsPage.ROW)) Page.tip(row.text);

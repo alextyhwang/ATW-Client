@@ -28,7 +28,7 @@ final class OptionRows {
     private static final Map<String, String> KEYS = Map.ofEntries(Map.entry("LSHIFT", "Left Shift"), Map.entry("RSHIFT", "R Shift"), Map.entry("LCONTROL", "Left Ctrl"), Map.entry("RCONTROL", "Right Ctrl"),
             Map.entry("LMENU", "Left Alt"), Map.entry("RMENU", "Right Alt"), Map.entry("BACK", "Backspace"), Map.entry("RETURN", "Enter"), Map.entry("GRAVE", "`"), Map.entry("NONE", "Not set"), Map.entry("NOT BOUND", "Not set"));
 
-    enum Kind { HEADING, SWITCH, CHOICE, SLIDER, COLOR, KEY, TEXT, PICK, BUTTON, LUNAR }
+    enum Kind { HEADING, SWITCH, CHOICE, SLIDER, COLOR, KEY, TEXT, PICK, BUTTON, LUNAR, MOD }
 
     /** One line. Everything it can do is already bound to where it came from. */
     abstract static class Row {
@@ -39,6 +39,8 @@ final class OptionRows {
         Option option;
         ModList.Row own;
         Setting setting;
+        /** A mod or a setting inside one, among the results of the Settings tab. */
+        FoundMods.Entry mod;
         /** The word in the bar that leads to this heading, or null. */
         String part;
         /** A button of ours: its words and what it does. */
@@ -124,6 +126,18 @@ final class OptionRows {
         row.id = from.id;
         return row;
     }
+
+    static Row of(FoundMods.Entry from) {
+        Row row = new Line();
+        row.kind = Kind.MOD;
+        row.name = from.name;
+        row.mod = from;
+        row.hit = from.hit;
+        return row;
+    }
+
+    /** Searches the open page for one of its settings. A short page shows all of them anyway. */
+    static void look(String setting) { if (searches()) search.set(setting); }
 
     static Row press(String name, String label, Runnable press) {
         Row row = new Line();
@@ -354,6 +368,21 @@ final class OptionRows {
             {"showCoordinates", "Coordinates", ""}, {"showBiome", "Biome", ""}, {"showClock", "Time", ""}, {"border", "Border", ""}, {"borderColor", "Border color", ""},
             {"Keys"}, {"Big map"}, {"Pointer on the big map"}, {"Zoom in"}, {"Zoom out"}, {"Reset zoom"}};
 
+    static List<Row> minimap(List<Option> options) { return minimap(options, Search.of("")); }
+
+    /** Every setting of a mod, also those below a switch that is off. */
+    static List<Row> all(List<Option> options) {
+        List<Row> rows = new ArrayList<>();
+        for (Option option : options) {
+            if (option.hidden) continue;
+            List<Row> made = new ArrayList<>();
+            if (!option.type.equals("category")) add(made, option, 0, Search.of(""));
+            if (!made.isEmpty()) rows.add(made.get(0));
+            rows.addAll(all(option.children));
+        }
+        return rows;
+    }
+
     /** Settings of Lunar's that its own drawing needed are left out: nothing would happen. */
     private static List<Row> minimap(List<Option> options, Search wanted) {
         Map<String, Row> ours = new java.util.HashMap<>();
@@ -496,6 +525,7 @@ final class OptionRows {
     static void heading(String text, float left, float y) { Columns.heading(text, left, y); }
 
     static void row(Row row, float y) {
+        if (row.mod != null) { FoundMods.draw(row.mod, y, OptionRows::then); return; }
         float inset = 24 * row.depth, left = ModSide.START + inset;
         if (row.kind == Kind.HEADING) {
             if (row.text.isEmpty()) { heading(row.name, left + Columns.LEFT, y); return; }

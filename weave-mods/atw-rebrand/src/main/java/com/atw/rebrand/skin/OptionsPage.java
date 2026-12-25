@@ -102,6 +102,16 @@ public final class OptionsPage {
         } finally { rows = before; }
     }
 
+    /** Every setting of a mod with its option, also in groups that are closed; for the search. */
+    static void inside(List<Object> components, String of, java.util.function.BiConsumer<Row, Object> each) {
+        for (Row row : rows(components, Search.of(""), of)) {
+            boolean part = row.kind == Kind.PART;
+            if (!row.heading() && !part) each.accept(row, option(row.component));
+            if (part || (row.kind == Kind.PARENT || row.kind == Kind.FOLD) && !open(row.component, row.kind))
+                inside(Lunar.<List<Object>>call(row.component, GROUP_CHILDREN), part ? row.id : of, each);
+        }
+    }
+
     /** The rows on screen, which clicks beside them have to reach too. */
     static void use(List<Row> shown) { rows = shown; }
 

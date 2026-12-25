@@ -113,6 +113,28 @@ public final class RowTour {
         return "settings: " + typed;
     }
 
+    /** "read" reads the settings of all mods and says how long that takes; "open" and "flip" do what a click on the row of that name in the Settings search does. */
+    public static String found(String what, String name) {
+        long from = System.nanoTime(), worst = 0;
+        if (what.equals("read")) {
+            for (boolean more = true; more;) {
+                long slice = System.nanoTime();
+                more = ModsPage.readMore();
+                worst = Math.max(worst, System.nanoTime() - slice);
+            }
+            return ModsPage.inside().size() + " settings in " + (System.nanoTime() - from) / 1_000_000 + " ms, the longest frame " + worst / 1_000_000 + " ms";
+        }
+        List<FoundMods.Entry> all = new java.util.ArrayList<>(ModsPage.mods());
+        all.addAll(ModsPage.inside());
+        for (FoundMods.Entry entry : all) if (entry.name.equals(name.replace('_', ' '))) {
+            Boolean before = entry.on();
+            if (what.equals("open")) entry.open();
+            else entry.flip();
+            return what + " " + entry.name + " of " + entry.mod + ": " + before + " to " + entry.on();
+        }
+        return "no " + name;
+    }
+
     /** Whether Lunar passes on a click everywhere in the window, in real pixels: its bounds and those of the picture. */
     public static String bounds() {
         Object window = ModsWindow.window();

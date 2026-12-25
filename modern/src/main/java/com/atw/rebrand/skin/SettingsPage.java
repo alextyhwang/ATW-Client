@@ -65,6 +65,7 @@ public final class SettingsPage {
     private SettingsPage() {}
 
     static void reset() {
+        Search.warm();
         group = SettingsSide.GENERAL;
         OptionRows.close();
         forget();
@@ -136,7 +137,11 @@ public final class SettingsPage {
             all.add(OptionRows.heading(groups.get(i), ""));
             all.addAll(here);
         }
-        return Search.sorted(all, Row::level, Row::rank);
+        all = Search.sorted(all, Row::level, Row::rank);
+        List<FoundMods.Entry> mods = FoundMods.find(wanted, ModsPage.mods(), ModsPage.inside());
+        if (!mods.isEmpty()) all.add(OptionRows.heading(FoundMods.HEADING, ""));
+        for (FoundMods.Entry mod : mods) all.add(OptionRows.of(mod));
+        return all;
     }
 
     // ---- What is in the groups ----
