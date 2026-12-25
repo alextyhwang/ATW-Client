@@ -16,8 +16,11 @@ public final class RenderOptions {
     public static final boolean FAST_LABELS = enabled("ATW_FAST_LABELS", ZINK);
     public static final boolean FAST_LABEL_ROOT = enabled("ATW_FAST_LABEL_ROOT", ZINK);
     public static final boolean CACHE_LABEL_BRIDGE = enabled("ATW_CACHE_LABEL_BRIDGE", ZINK);
-    /** The hooks for crowds. The names can also be switched while the game runs ({@code crowd.Names.on}). */
-    public static final boolean CROWD = enabled("ATW_CROWD", ZINK);
+    /**
+     * The hooks for crowds, on every driver: nothing here knows yet what OpenGL can do. {@code crowd.Labels} and {@code crowd.GlBoxes} ask it once the window is there, and
+     * whatever it cannot do, the game draws as before.
+     */
+    public static final boolean CROWD = enabled("ATW_CROWD", true);
     public static final boolean CROWD_NAMES = CROWD && enabled("ATW_CROWD_NAMES", true);
     /** Lunar is asked about somebody less often while nothing about them changes. */
     public static final boolean CROWD_CALM = enabled("ATW_CROWD_CALM", true);

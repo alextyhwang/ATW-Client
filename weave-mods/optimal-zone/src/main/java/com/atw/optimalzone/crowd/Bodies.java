@@ -117,13 +117,17 @@ public final class Bodies {
         double x, y, z;
         float partial, body, swing, amount, age, head, pitch;
         int block, sky;
-        boolean through, sneak, whole;
+        boolean through, sneak, whole, front;
     }
 
     private static final IntHashMap<Rig> RIGS = new IntHashMap<>();
     private static final ArrayList<Rig> ALL = new ArrayList<>();
-    static final Boxes bodies = new Boxes(2048), fills = new Boxes(512), edges = new Boxes(512), frontFills = new Boxes(64), frontEdges = new Boxes(64), shines = new Boxes(256);
+    static final Boxes bodies = new Boxes(2048), fills = new Boxes(512), edges = new Boxes(512), frontFills = new Boxes(64), frontEdges = new Boxes(64), frontBodies = new Boxes(128), frontShines = new Boxes(64), shines = new Boxes(256);
     static boolean through;
+    /** What the invisible carry comes a second time, over their shapes. */
+    private static final class Held { int model, state; float[] grip; final float[] hand = new float[Pose.SIZE]; }
+    private static final ArrayList<Held> HELD = new ArrayList<>();
+    private static int helds;
     private static final ArrayList<Later> LATER = new ArrayList<>();
     private static int laters;
     private static long now, last, denied;
@@ -165,6 +169,9 @@ public final class Bodies {
         GlThings.things.begin();
         frontFills.clear();
         frontEdges.clear();
+        frontBodies.clear();
+        frontShines.clear();
+        helds = 0;
         through = gaps = false;
         first = early && walls != FULL && !HandOver.asked();
         laters = 0;
@@ -340,6 +347,7 @@ public final class Bodies {
         // Behind walls a shape is enough. Where nobody could draw it, everybody stays whole.
         boolean flat = shown && !rig.unseen && walls != FULL && !HandOver.asked(), whole = !flat || !skip || !hidden(rig, x, y, z);
         l.whole = whole;
+        l.front = first && shown && rig.unseen;
         l.through = shown && !rig.unseen && !flat;
         if (rig.pieces.length > 0 || shown || rig.thing >= 0 || rig.hat >= 0) {
             Clock.in(Clock.POSE);
@@ -380,17 +388,44 @@ public final class Bodies {
             if (hurt) flash(rig, partial);
             int plain = Boxes.state(block, sky, 0, marks), red = Boxes.state(block, sky, 1, marks);
             int ticks = who.ticksExisted & 0xFFFF | (int) (partial * 65535) << 16;
-            for (Piece p : rig.pieces) if (p.shine) shines.add(p.shape, poses, p.pose * Pose.SIZE, ticks, p.texels, p.color, hurt && p.flash ? red : plain, 0, p.turn);
-            else bodies.add(p.shape, poses, p.pose * Pose.SIZE, p.slot.place(), p.texels, p.color, (hurt && p.flash ? red : plain) | (p.solid ? Boxes.SOLID << 24 : 0), hidden, p.turn);
-            if (rig.hat >= 0) GlThings.things.add(rig.hat, poses, 0, rig.brim, plain);
+            for (int again = l.front ? 1 : 0; again >= 0; again--) {
+                Boxes bodies = again == 1 ? frontBodies : Bodies.bodies, shines = again == 1 ? frontShines : Bodies.shines;
+                for (Piece p : rig.pieces) if (p.shine) shines.add(p.shape, poses, p.pose * Pose.SIZE, ticks, p.texels, p.color, hurt && p.flash ? red : plain, 0, p.turn);
+                else bodies.add(p.shape, poses, p.pose * Pose.SIZE, p.slot.place(), p.texels, p.color, (hurt && p.flash ? red : plain) | (p.solid ? Boxes.SOLID << 24 : 0), hidden, p.turn);
+            }
+            if (rig.hat >= 0) hang(l, rig.hat, 0, rig.brim, plain);
             // The third matrix is the right arm. Only the body itself bends down by another 0.2, what it holds does not.
             if (rig.thing >= 0) {
                 if (rig.sneaks) poses[2 * Pose.SIZE + 7] += 0.2F * rig.scale;
-                GlThings.things.add(rig.thing, poses, 2 * Pose.SIZE, rig.grip, plain);
+                hang(l, rig.thing, 2 * Pose.SIZE, rig.grip, plain);
             }
             Clock.out(Clock.BOXES);
         }
         l.body = body; l.swing = swing; l.amount = amount; l.age = age; l.head = head; l.pitch = pitch;
+    }
+
+    private static void hang(Later l, int model, int at, float[] grip, int state) {
+        GlThings.things.add(model, poses, at, grip, state);
+        if (!l.front) return;
+        if (helds == HELD.size()) HELD.add(new Held());
+        Held held = HELD.get(helds++);
+        held.model = model;
+        held.state = state;
+        held.grip = grip;
+        System.arraycopy(poses, at, held.hand, 0, Pose.SIZE);
+    }
+
+    /** The shapes of the invisible over everything, and their own things over these. */
+    private static void fronts() {
+        GlBoxes.fronts();
+        if (helds > 0) {
+            GlThings.things.begin();
+            for (int i = 0; i < helds; i++) { Held h = HELD.get(i); GlThings.things.add(h.model, h.hand, 0, h.grip, h.state); }
+            GlThings.draw();
+        }
+        boolean layers = false;
+        for (int i = 0; i < laters; i++) if (LATER.get(i).front && LATER.get(i).rig.rest.length > 0) { later(LATER.get(i)); layers = true; }
+        if (layers) { GlStateManager.disableBlend(); GlStateManager.enableCull(); GlStateManager.color(1, 1, 1, 1); }
     }
 
     static void end() {
@@ -417,7 +452,7 @@ public final class Bodies {
             if (laters > 0) { GlStateManager.disableBlend(); GlStateManager.enableCull(); GlStateManager.color(1, 1, 1, 1); }
             Clock.out(Clock.LAYERS);
             Clock.in(Clock.OUTLINES);
-            if (first) { if (frontFills.count() > 0) GlBoxes.fronts(); }
+            if (first) { if (frontFills.count() > 0) fronts(); }
             else if (fills.count() > 0) GlBoxes.outlines();
             Clock.out(Clock.OUTLINES);
             // What comes after somebody in the game, names and the events of other mods, has to find them drawn.

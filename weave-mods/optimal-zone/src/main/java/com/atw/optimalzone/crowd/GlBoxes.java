@@ -51,7 +51,8 @@ final class GlBoxes {
         if (context != now) {
             context = now;
             core = now.OpenGL33;
-            able = core || now.OpenGL20 && now.GL_ARB_draw_instanced && now.GL_ARB_instanced_arrays;
+            able = (core || now.OpenGL20 && now.GL_ARB_draw_instanced && now.GL_ARB_instanced_arrays) && GL11.glGetInteger(GL20.GL_MAX_VERTEX_TEXTURE_IMAGE_UNITS) > 0
+                    && GL11.glGetInteger(GL20.GL_MAX_VERTEX_ATTRIBS) >= BoxShader.ATTRIBUTES.length;
             body = outline = shine = flat = early = null;
             STREAMS.clear();
             cube = copier = world = picture = 0;
@@ -130,7 +131,11 @@ final class GlBoxes {
         if (!able) return Bodies.bodies.count() == 0;
         prepare();
         if (Bodies.through) world();
-        if (Bodies.bodies.count() == 0) return true;
+        if (Bodies.bodies.count() > 0) bodies(Bodies.bodies, Bodies.shines);
+        return true;
+    }
+
+    private static void bodies(Boxes boxes, Boxes shining) {
         GlStateManager.enableDepth();
         GlStateManager.depthMask(true);
         GlStateManager.depthFunc(515);
@@ -144,19 +149,18 @@ final class GlBoxes {
             GL20.glUniform2f(body.atlas, atlas.size, atlas.size);
             float[] f = Bodies.flash;
             GL20.glUniform4f(body.flash, f[0], f[1], f[2], f[3]);
-            stream(Bodies.bodies, true);
-            if (Bodies.shines.count() > 0) shine();
+            stream(boxes, true);
+            if (shining.count() > 0) shine(shining);
         } finally {
             GL20.glUseProgram(0);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, before);
             GlStateManager.disableBlend();
             GlStateManager.enableCull();
         }
-        return true;
     }
 
     /** Two moving pictures, added to the armor. */
-    private static void shine() {
+    private static void shine(Boxes shining) {
         use(shine);
         float[] f = Bodies.flash;
         GL20.glUniform4f(shine.flash, f[0], f[1], f[2], f[3]);
@@ -168,7 +172,7 @@ final class GlBoxes {
             for (int i = 0; i < 2; i++) {
                 double turn = Math.toRadians(30 - i * 60);
                 GL20.glUniform3f(shine.way, (float) Math.cos(turn), (float) Math.sin(turn), (0.001F + i * 0.003F) * 20);
-                stream(Bodies.shines, true, i > 0);
+                stream(shining, true, i > 0);
             }
         } finally {
             GlStateManager.depthFunc(515);
@@ -231,6 +235,7 @@ final class GlBoxes {
             stream(Bodies.frontFills, false);
             stream(Bodies.frontEdges, false);
         } finally { once(false); }
+        if (Bodies.frontBodies.count() > 0) bodies(Bodies.frontBodies, Bodies.frontShines);
     }
 
     /** Each pixel takes one color only, by the stencil. On, and everything back. */
