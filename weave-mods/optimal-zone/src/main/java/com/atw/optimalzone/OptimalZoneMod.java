@@ -87,6 +87,8 @@ public class OptimalZoneMod implements ModInitializer {
         EventBus.subscribe(RenderLivingEvent.Post.class, AfterShaders.later(OverlayPart.ZONE.guard(optimalZoneRenderer::render)));
         EventBus.subscribe(RenderWorldEvent.class, AfterShaders.later(OverlayPart.PATHS.guard(trajectoryRenderer::render)));
         EventBus.subscribe(RenderGameOverlayEvent.Post.class, OverlayPart.MAP.guard(minimapRenderer::render));
+        java.util.function.Consumer<Object> picture = OverlayPart.MAP.guard(nothing -> minimapRenderer.beforeWorld());
+        AfterShaders.first(() -> picture.accept(null));
         LunarMap.use(minimapRenderer::paint, this::profile, () -> !OverlayPart.MAP.isOff());
         EventBus.subscribe(KeyboardEvent.class, OverlayPart.MAP.guard(minimapRenderer::onKey));
         EventBus.subscribe(TickEvent.Post.class, OverlayPart.MAP.guard(minimapRenderer::onTick));

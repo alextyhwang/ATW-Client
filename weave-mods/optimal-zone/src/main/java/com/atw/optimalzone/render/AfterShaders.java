@@ -26,7 +26,14 @@ public final class AfterShaders {
     private static boolean looked;
     private static int program = -1;
 
+    private static Runnable first = () -> {};
+
     private AfterShaders() {}
+
+    /** What is drawn into pictures of its own right before the world, when the game's framebuffer is empty and nothing has to be kept for it. */
+    public static void first(Runnable work) { first = work; }
+
+    public static void before() { first.run(); }
 
     public static boolean active() {
         if (!looked) {

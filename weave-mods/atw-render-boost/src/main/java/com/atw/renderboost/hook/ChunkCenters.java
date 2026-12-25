@@ -1,15 +1,26 @@
 package com.atw.renderboost.hook;
 
+import com.atw.renderboost.tick.ActiveChunks;
+
 /** Per-invocation scratch space. Never shared across ticks, threads or worlds. */
 public final class ChunkCenters {
     private final long[] keys = new long[64];
     private int count, radius;
     private int minX, maxX, minZ, maxZ;
+    /** ActiveChunks keeps the places instead, and nothing goes into the set. */
+    private boolean bits;
 
-    public static ChunkCenters begin(boolean client) { return client ? new ChunkCenters() : null; }
+    public static ChunkCenters begin(boolean client) {
+        if (!client) return null;
+        ChunkCenters seen = new ChunkCenters();
+        seen.bits = ActiveChunks.take();
+        return seen;
+    }
 
     public static boolean duplicate(ChunkCenters seen, int x, int z, int distance) {
         if (seen == null) return false;
+        if (seen.bits && ActiveChunks.center(x, z, distance)) return true;
+        seen.bits = false;
         if (seen.radius != distance) {
             seen.radius = distance;
             seen.count = 0;

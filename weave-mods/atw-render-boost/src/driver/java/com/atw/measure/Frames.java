@@ -169,11 +169,15 @@ public final class Frames {
 
     /** Says whether the frame is not to be shown. */
     public static boolean swap() {
+        // This frame is drawn. Not all are swapped, so the camera for the next one is set here.
+        net.minecraft.client.Minecraft game = net.minecraft.client.Minecraft.getMinecraft();
+        if (game != null && game.thePlayer != null) Lobby.camera(game, game.thePlayer);
         if (window != null) { Runnable look = window; window = null; look.run(); }
         StateCheck.swap();
         Flip.swap();
         Sampler.swap();
         Chip.swap();
+        Calls.swap();
         if (limit == Limit.FINISH) GL11.glFinish();
         if (limit == Limit.FENCE) while (!FENCES.isEmpty()) { Object last = FENCES.poll(); await(last); delete(last); }
         else if (queue && name != null) {

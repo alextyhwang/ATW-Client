@@ -575,6 +575,23 @@ public class PlayerMinimapRenderer {
     }
 
     /** Inside a cave or a house the map ends where the player could walk. */
+    /** The size the map was painted in last. */
+    private boolean paintedBig;
+    private double paintedBlocks;
+
+    /** Right before the world is drawn, after the mouse has turned the camera: the ground's picture for this frame. */
+    public void beforeWorld() {
+        if (!terrainManager.pictured()) return;
+        Minecraft mc = Minecraft.getMinecraft();
+        EntityPlayerSP player = mc.thePlayer;
+        if (player == null || mc.theWorld == null || mc.theWorld != tickWorld) return;
+        float partialTicks = framePartialTicks(mc, 0);
+        double yaw = Math.toRadians(turns ? cameraYaw(mc, partialTicks) : 180);
+        terrainManager.beforeWorld(pen, paintedBig, OptimalZoneMod.interpolate(player.lastTickPosX, player.posX, partialTicks) + (paintedBig ? panX : 0),
+                OptimalZoneMod.interpolate(player.lastTickPosY, player.posY, partialTicks), OptimalZoneMod.interpolate(player.lastTickPosZ, player.posZ, partialTicks) + (paintedBig ? panZ : 0),
+                partialTicks, Math.sin(yaw), Math.cos(yaw), paintedBlocks);
+    }
+
     boolean indoors() { return terrainManager.indoors(); }
 
     void forgetWaypoints() { waypointsAge = 0; }
@@ -600,6 +617,8 @@ public class PlayerMinimapRenderer {
         double yawSin = Math.sin(yawRadians);
         double yawCos = Math.cos(yawRadians);
 
+        paintedBig = expanded;
+        paintedBlocks = blocksPerPixel;
         pen.clear();
         MapArt.back(pen, centerX, centerY, mapRadius, round);
         pen.flush(0);
