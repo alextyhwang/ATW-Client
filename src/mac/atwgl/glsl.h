@@ -13,6 +13,8 @@ struct Program {
     std::vector<Uniform> uniforms, samplers;
     int bytes=16, outputs=1;
     bool depth=false, place=false;
+    /** The sampler that is only read at the pixel being drawn, when the corners fill the target; -1 for none. Its picture may still lie in the tile. */
+    int own=-1;
 };
 Program link(const std::string& vertex,const std::string& fragment,const std::map<std::string,int>& places);
 }

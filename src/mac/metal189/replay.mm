@@ -665,7 +665,9 @@ struct Replay {
                     if (a[op==op_glBufferData ? 2 : 8]) fail("unrecorded storage data");
                     break;
                 case op_glDrawElements:case op_glDrawElementsInstanced:break; // an offset in the bound buffer
-                default:fail("missing or unsupported pointer");
+                default:
+                    if (name.starts_with("glGet")) return; // a question changes nothing
+                    fail("missing or unsupported pointer");
             }
         }
         invoke(op,a);

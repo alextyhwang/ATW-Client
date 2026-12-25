@@ -23,6 +23,7 @@ using namespace atw;
 using Mat=simd_float4x4; using V4=simd_float4; using V3=simd_float3;
 
 static void fit();
+namespace { id<MTLRenderPipelineState> other(uint32_t,bool); atw::Draw wipe(float,int,int,int); }
 namespace { std::string folder; void recall(); }
 static const char* const FIXED=R"msl(#include <metal_stdlib>
 using namespace metal;
@@ -140,7 +141,7 @@ id<MTLLibrary> fixedLibrary;
 
 void ready() {
     static bool once=false; if (once) return; once=true; @autoreleasepool {
-    frame.start();
+    frame.start(); frame.other=other; frame.wipe=wipe; frame.joins=getenv("ATW_GL_JOIN")!=nullptr;
     NSError* e=nil; auto o=[MTLCompileOptions new]; o.mathMode=MTLMathModeSafe;
     fixedLibrary=[frame.dev newLibraryWithSource:@(FIXED) options:o error:&e]; if (!fixedLibrary) fail("fixed shader",e);
     for (auto& k:stacks) k.push_back(matrix_identity_float4x4);
@@ -209,7 +210,7 @@ uint32_t layout(const Layout& l) { auto k=key(l); auto f=layoutIds.find(k); if (
 
 /** What a pipeline is made of, without the numbers of this session: written down, so that the next start builds it before it is needed. */
 struct Recipe { uint64_t code; Look look; Layout layout; };
-std::mutex gate; std::unordered_map<std::string,std::shared_future<id<MTLRenderPipelineState>>> made; std::unordered_map<std::string,std::shared_future<id<MTLLibrary>>> sources; std::vector<Recipe> known,fresh; std::unordered_map<uint64_t,std::string> texts; std::unordered_map<uint64_t,bool> stored;
+std::mutex gate; std::unordered_map<std::string,std::shared_future<id<MTLRenderPipelineState>>> made; std::unordered_map<std::string,std::shared_future<id<MTLLibrary>>> sources; std::vector<Recipe> known,fresh; struct Built { Recipe r; std::string text; std::shared_future<id<MTLRenderPipelineState>> beside[2]; }; std::vector<Built> built; std::unordered_map<std::string,uint32_t> builtIds; uint32_t lastBuilt=0; std::unordered_map<uint64_t,std::string> texts; std::unordered_map<uint64_t,bool> stored;
 dispatch_queue_t builders() { static dispatch_queue_t q=dispatch_queue_create("atw.metal.pipelines",dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_CONCURRENT,QOS_CLASS_USER_INITIATED,0)); return q; }
 uint64_t hashOf(const std::string& t) { uint64_t h=1469598103934665603ull; for (unsigned char c:t) h=(h^c)*1099511628211ull; return h; }
 std::string name(uint64_t h) { char b[24]; snprintf(b,sizeof b,"%016llx.metal",h); return b; }
@@ -232,10 +233,11 @@ id<MTLRenderPipelineState> build(const Recipe& r,const std::string& text) { @aut
     else if (!k.program) {
         auto v=[MTLFunctionConstantValues new]; for (int i=0;i<14;++i) { bool b=k.fixed>>i&1; [v setConstantValue:&b type:MTLDataTypeBool atIndex:i]; } int op=k.fixed>>16&15; [v setConstantValue:&op type:MTLDataTypeInt atIndex:14];
         d.vertexFunction=[fixedLibrary newFunctionWithName:@"fixedVertex" constantValues:v error:&e]; d.fragmentFunction=[fixedLibrary newFunctionWithName:@"fixedPixel" constantValues:v error:&e];
-    } else { auto lib=library(headOf(k,l)+text); if (!lib) return nil; d.vertexFunction=[lib newFunctionWithName:@"vertexMain"]; d.fragmentFunction=[lib newFunctionWithName:@"fragmentMain"]; }
+    } else { auto lib=library(((k.color&4)?"#define TILE\n":"")+headOf(k,l)+text); if (!lib) return nil; d.vertexFunction=[lib newFunctionWithName:@"vertexMain"]; d.fragmentFunction=[lib newFunctionWithName:@"fragmentMain"]; }
     if (!d.vertexFunction) { doubt(std::string("no such function: ")+(e.localizedDescription.UTF8String?:"")); return nil; }
     for (int i=0;i<k.colors;++i) { auto a=d.colorAttachments[i]; a.pixelFormat=MTLPixelFormatBGRA8Unorm; a.writeMask=((k.mask&1)?MTLColorWriteMaskRed:0)|((k.mask&2)?MTLColorWriteMaskGreen:0)|((k.mask&4)?MTLColorWriteMaskBlue:0)|((k.mask&8)?MTLColorWriteMaskAlpha:0);
         if (k.blend) { a.blendingEnabled=YES; a.sourceRGBBlendFactor=factor(k.src,false);a.destinationRGBBlendFactor=factor(k.dst,false);a.sourceAlphaBlendFactor=factor(k.sa,true);a.destinationAlphaBlendFactor=factor(k.da,true); } }
+    if (k.color&2) { d.colorAttachments[1].pixelFormat=MTLPixelFormatBGRA8Unorm; d.colorAttachments[1].writeMask=MTLColorWriteMaskNone; }
     if (k.color&1) d.depthAttachmentPixelFormat=d.stencilAttachmentPixelFormat=MTLPixelFormatDepth32Float_Stencil8;
     if (k.program!=~0u) { auto v=[MTLVertexDescriptor new];
         for (int i=0;i<Attributes;++i) if (l.format[i]) { v.attributes[i].format=MTLVertexFormat(l.format[i]); v.attributes[i].offset=l.offset[i]; v.attributes[i].bufferIndex=l.buffer[i]; }
@@ -264,13 +266,19 @@ void note() {
 id<MTLRenderPipelineState> pipeline(const Look& k) {
     static std::string lastKey; static __unsafe_unretained id<MTLRenderPipelineState> last=nil; auto asked=key(k);
     if (last && asked==lastKey) return last;
-    auto f=pipelines.find(asked); if (f!=pipelines.end()) { lastKey=asked; return last=f->second; }
+    auto f=pipelines.find(asked); if (f!=pipelines.end()) { lastKey=asked; lastBuilt=builtIds[asked]; return last=f->second; }
     Recipe r; memset(&r,0,sizeof r); r.look=k; r.look.layout=0; r.layout=k.program==~0u?layouts[0]:layouts[k.layout]; std::string text; if (k.program && k.program!=~0u) { auto& p=programs[k.program]; r.code=p.hash; r.look.program=1; text=p.code.source; }
     std::shared_future<id<MTLRenderPipelineState>> there; { std::lock_guard<std::mutex> l(gate); auto g=made.find(key(r)); if (g!=made.end()) there=g->second; }
     auto from=clock_gettime_nsec_np(CLOCK_UPTIME_RAW); id<MTLRenderPipelineState> p=there.valid()?there.get():build(r,text); float ms=(clock_gettime_nsec_np(CLOCK_UPTIME_RAW)-from)/1e6f;
     if (!there.valid()) { std::promise<id<MTLRenderPipelineState>> own; own.set_value(p); std::lock_guard<std::mutex> l(gate); made[key(r)]=own.get_future().share(); fresh.push_back(r); }
     if (ms>3) fprintf(stderr,"[ATW Metal] late: a pipeline took %.0f ms in frame %llu (%s, %s)\n",ms,frame.frames,k.program==~0u?"clear":k.program?"shader":"fixed",there.valid()?"waited":"new");
+    built.push_back({r,text,{}}); builtIds[asked]=lastBuilt=built.size()-1;
     lastKey=asked; return last=pipelines[asked]=p;
+}
+/** The same draw in a pass with a second picture, or reading its own pixel out of the tile. Built beside the game; nil until it is there. */
+id<MTLRenderPipelineState> other(uint32_t n,bool tile) {
+    auto& b=built[n]; auto& f=b.beside[tile]; if (!f.valid()) { Recipe r=b.r; r.look.color|=tile?5:2; auto own=std::make_shared<std::promise<id<MTLRenderPipelineState>>>(); f=own->get_future().share(); auto text=b.text; dispatch_async(builders(),^{ own->set_value(build(r,text)); }); return nil; }
+    if (f.wait_for(std::chrono::seconds(0))!=std::future_status::ready) return nil; return f.get();
 }
 id<MTLDepthStencilState> depthState(const Depth& k) {
     auto& r=depths[key(k)]; if (r) return r;
@@ -280,10 +288,13 @@ id<MTLDepthStencilState> depthState(const Depth& k) {
 }
 
 // ---- Draws ----
-void back();
+void back(); bool screenWide(const Draw& d,const Layout& l);
+/** A picture that stayed in the tiles is asked for after all. That must not happen; if it does, joining was wrong for this game. */
+void gone(id<MTLTexture> t) { auto& l=frame.left; auto f=std::find(l.begin(),l.end(),(__bridge const void*)t); if (f!=l.end()) { l.erase(f); frame.joins=false; doubt("a picture that was left in the tiles"); } }
+void anew(id<MTLTexture> t) { auto& l=frame.left; auto f=std::find(l.begin(),l.end(),(__bridge const void*)t); if (f!=l.end()) l.erase(f); }
 Target where(bool cleared=false) {
     auto& f=target(); if (frame.moved && f.color[0].t()==frame.moved) { if (cleared) frame.moved=nil; else back(); } Target t{}; Attachment* first=&f.color[0]; for (int i=0;i<f.outputs&&i<2;++i) t.color[i]=f.color[i].t(); t.depth=f.depth.t(); id<MTLTexture> any=first->t()?first->t():f.depth.t(); if (any) { t.w=any.width; t.h=any.height; }
-    for (auto& a:f.color) if (a.texture) a.texture->used=frame.number;
+    for (auto& a:f.color) if (a.texture) { a.texture->used=frame.number; if (!frame.left.empty()) anew(a.texture->t); }
     return t;
 }
 Piece builtin() {
@@ -319,6 +330,17 @@ bool fills(const Draw& d,const Layout& l) {
         if (fabsf(fabsf(c.x)-1)>1e-4f||fabsf(fabsf(c.y)-1)>1e-4f||fabsf(c.w-1)>1e-4f||fabsf(t.x-(c.x+1)/2)>1e-4f||fabsf(t.y-(c.y+1)/2)>1e-4f) return false; seen|=1<<((c.x>0?1:0)+(c.y>0?2:0)); }
     return seen==15;
 }
+/** Do these four corners go over the whole target, with OutSize as its size? Then the place on the screen is the pixel. */
+bool screenWide(const Draw& d,const Layout& l) {
+    auto& p=programs[program]; const float *size=nullptr,*proj=nullptr; for (auto& u:p.code.uniforms) { if (u.name=="OutSize") size=(const float*)(p.values.data()+u.offset); if (u.name=="ProjMat") proj=(const float*)(p.values.data()+u.offset); }
+    if (!size||!proj||int(size[0])!=s.view[2]||int(size[1])!=s.view[3]||l.format[0]!=MTLVertexFormatFloat3) return false; Mat m; memcpy(&m,proj,64); int seen=0; auto* at=(const char*)d.vertex[l.buffer[0]].contents; if (!at) return false;
+    for (int i=0;i<4;++i) { auto* x=(const float*)(at+d.offset[l.buffer[0]]+size_t(d.first+i)*l.stride[l.buffer[0]]+l.offset[0]); V4 c=matrix_multiply(m,V4{x[0],x[1],0,1}); float u=x[0]/size[0],v=1-x[1]/size[1]; if (fabsf(u-(c.x+1)/2)>1e-4f||fabsf(v-(c.y+1)/2)>1e-4f||fabsf(fabsf(c.x)-1)>1e-4f||fabsf(fabsf(c.y)-1)>1e-4f) return false; seen|=1<<((c.x>0?1:0)+(c.y>0?2:0)); }
+    return seen==15;
+}
+Draw wipe(float z,int stencil,int w,int h) {
+    Draw d; memset(&d,0,sizeof d); Look k; memset(&k,0,sizeof k); k.program=~0u; k.color=3; k.colors=1; d.pipeline=pipeline(k); d.recipe=lastBuilt; d.own=-1; Depth q; memset(&q,0,sizeof q); q.test=1; q.func=GL_ALWAYS; q.write=1; q.on=1; q.stencil=GL_ALWAYS; q.fail=q.zfail=q.pass=GL_REPLACE; q.read=q.written=255; d.reference=stencil; d.depth=depthState(q);
+    Builtin b{}; b.cutoff=z; auto at=frame.room(sizeof b,256); memcpy(at.cpu,&b,sizeof b); d.builtin=at.b; d.builtinAt=at.at; d.view[2]=d.scissor[2]=w; d.view[3]=d.scissor[3]=h; d.count=3; d.instances=1; return d;
+}
 /** Somebody looks at the game's picture after its frame has gone straight to the window. */
 void back() {
     if (!frame.moved) return; __unsafe_unretained id<MTLTexture> m=frame.moved; id<MTLTexture> from=frame.movedTo; frame.moved=nil; if (!from) return; Move k{}; k.fromTexture=from; k.toTexture=m; k.w=m.width; k.h=m.height; frame.keep.push_back(from); frame.move(k,false);
@@ -329,7 +351,7 @@ void finish(Draw& d,Layout& l,uint32_t whole) {
     Target to=where(); if (!to.color[0] && !to.depth) return;
     Look k; memset(&k,0,sizeof k); k.program=program; k.layout=layout(l); k.whole=whole; k.mask=s.mask; k.blend=s.blend; if (s.blend) { k.src=s.src;k.dst=s.dst;k.sa=s.sa;k.da=s.da; } k.color=to.depth?1:0; k.colors=(to.color[0]?1:0)+(to.color[1]?1:0);
     d.textures=0;
-    auto put=[&](int at,Texture* t) { if (!t || !t->t) t=&white; if (t->t==frame.moved) back(); t->used=frame.number; d.tex[at]=t->seen?t->seen:t->t; d.sampler[at]=sampler(*t); d.textures=at+1; };
+    auto put=[&](int at,Texture* t) { if (!t || !t->t) t=&white; if (t->t==frame.moved) back(); if (!frame.left.empty()) gone(t->t); t->used=frame.number; d.tex[at]=t->seen?t->seen:t->t; d.sampler[at]=sampler(*t); d.textures=at+1; };
     if (program) {
         auto& p=programs[program]; if (!p.linked) return;
         for (size_t i=0;i<p.units.size();++i) put(i,s.bound[p.units[i]&7]);
@@ -352,7 +374,7 @@ void finish(Draw& d,Layout& l,uint32_t whole) {
         if (t0) put(0,s.bound[0]); if (t1) { if (!t0) { d.tex[0]=white.t; d.sampler[0]=sampler(white); } put(1,s.bound[1]); }
     }
     Depth z; memset(&z,0,sizeof z); z.test=s.depth&&to.depth; if (z.test) { z.func=s.depthFunc; z.write=s.depthWrite; } if (s.stencil&&to.depth) { z.on=1; z.stencil=s.stencilFunc; z.fail=s.fail; z.zfail=s.zfail; z.pass=s.zpass; z.read=s.read; z.written=s.written; }
-    d.pipeline=pipeline(k); if (!d.pipeline) return; d.depth=depthState(z); auto b=builtin(); d.builtin=b.b; d.builtinAt=b.at;
+    d.pipeline=pipeline(k); if (!d.pipeline) return; d.recipe=lastBuilt; d.own=program?programs[program].code.own:-1; if (d.own>=0 && !(d.count==4 && d.instances==1 && !s.scissor && s.view[0]==0 && s.view[1]==0 && s.view[2]==to.w && s.view[3]==to.h && !s.blend && s.mask==15 && screenWide(d,l))) d.own=-1; d.depth=depthState(z); auto b=builtin(); d.builtin=b.b; d.builtinAt=b.at;
     memcpy(d.view,s.view,sizeof d.view); if (s.scissor) memcpy(d.scissor,s.scissorBox,sizeof d.scissor); else { d.scissor[0]=d.scissor[1]=0; d.scissor[2]=to.w; d.scissor[3]=to.h; }
     d.cull=!s.cull?0:s.cullFace==GL_BACK?1:2; d.bias=s.offset?s.units:0; d.slope=s.offset?s.slope:0; d.reference=s.reference;
     d.copies=!program && d.kind==4 && !d.rangeCount && d.count==4 && d.textures==1 && !s.blend && !z.test && !z.on && !s.scissor && (s.mask&7)==7 && !(k.fixed&~(1u|2u|16u|32u|1024u)) && d.tex[0].width==NSUInteger(to.w) && d.tex[0].height==NSUInteger(to.h) && s.view[0]==0 && s.view[1]==0 && s.view[2]==to.w && s.view[3]==to.h && fills(d,l);
@@ -435,11 +457,11 @@ void clear(unsigned what) {
     if (p.from==frame.draws.size() && full && (!color||s.mask==15) && (!depth||(what&GL_DEPTH_BUFFER_BIT))) { if (color) { p.clearColor=true; memcpy(p.color,s.clear,16); } if (depth) { p.clearDepth=true; p.z=s.z; p.stencil=s.stencilClear; } return; }
     Draw d; memset(&d,0,sizeof d); Look k; memset(&k,0,sizeof k); k.program=~0u; k.mask=color?s.mask:0; k.color=to.depth?1:0; k.colors=(to.color[0]?1:0)+(to.color[1]?1:0);
     Depth z; memset(&z,0,sizeof z); if (depth && (what&GL_DEPTH_BUFFER_BIT)) { z.test=1; z.func=GL_ALWAYS; z.write=s.depthWrite; } if (depth && (what&GL_STENCIL_BUFFER_BIT)) { z.on=1; z.stencil=GL_ALWAYS; z.fail=z.zfail=z.pass=GL_REPLACE; z.read=255; z.written=s.written; d.reference=s.stencilClear; }
-    d.pipeline=pipeline(k); d.depth=depthState(z); Builtin b{}; b.color=V4{s.clear[0],s.clear[1],s.clear[2],s.clear[3]}; b.cutoff=s.z; auto at=frame.room(sizeof b,256); memcpy(at.cpu,&b,sizeof b); d.builtin=at.b; d.builtinAt=at.at;
+    d.pipeline=pipeline(k); d.recipe=lastBuilt; d.own=-1; d.depth=depthState(z); Builtin b{}; b.color=V4{s.clear[0],s.clear[1],s.clear[2],s.clear[3]}; b.cutoff=s.z; auto at=frame.room(sizeof b,256); memcpy(at.cpu,&b,sizeof b); d.builtin=at.b; d.builtinAt=at.at;
     d.view[2]=to.w; d.view[3]=to.h; if (s.scissor) memcpy(d.scissor,s.scissorBox,sizeof d.scissor); else { d.scissor[2]=to.w; d.scissor[3]=to.h; } d.count=3; d.instances=1; frame.draws.push_back(d);
 }
 void read(id<MTLTexture> t,int level,int x,int y,int w,int h,void* out) {
-    if (t==frame.moved) back();
+    if (t==frame.moved) back(); if (!frame.left.empty()) gone(t);
     auto b=[frame.dev newBufferWithLength:size_t(w)*4*h options:MTLResourceStorageModeShared]; Move m{}; m.fromTexture=t; m.toBuffer=b; m.row=size_t(w)*4; m.level=level; m.fx=x;m.fy=y;m.w=w;m.h=h; frame.move(m,false); frame.keep.push_back(b); frame.send(false,true);
     int row=(pack.row?pack.row:w)*4; for (int j=0;j<h;++j) memcpy((char*)out+size_t(j+pack.skipRows)*row+pack.skipPixels*4,(const char*)b.contents+size_t(j)*w*4,size_t(w)*4);
 }

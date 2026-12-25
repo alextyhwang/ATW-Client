@@ -53,6 +53,8 @@ struct Draw {
     int view[4],scissor[4]; float bias,slope; uint8_t reference;
     /** Fills its target with its first picture, corner on corner, and changes no color: a copy. */
     bool copies;
+    /** Which recipe its pipeline comes from, and the texture it reads only at its own pixel, or -1. */
+    uint32_t recipe; int8_t own;
 };
 struct Target {
     __unsafe_unretained id<MTLTexture> color[2],depth; int w,h;
@@ -79,6 +81,13 @@ struct Frame {
     /** The game's own picture went straight to the window in the last frame. Whoever wants to read it finds it there. */
     __unsafe_unretained id<MTLTexture> moved=nil; id<MTLTexture> movedTo=nil; bool straight=true;
 
+    /** Another pipeline for the same draw, or nil while it is being built: with a second picture it leaves alone, and reading its own pixel from the tile. */
+    id<MTLRenderPipelineState> (*other)(uint32_t recipe,bool tile)=nullptr;
+    /** A draw that only clears depth, for the middle of a pass. */
+    Draw (*wipe)(float z,int stencil,int w,int h)=nullptr;
+    /** Pictures that were never written to memory, as nobody read them. */
+    std::vector<const void*> left; bool joins=true;
+
     void start();
     Piece room(size_t bytes,size_t align);
     Pass& pass(const Target& to);
@@ -89,6 +98,8 @@ struct Frame {
 private:
     void lighten();
     void direct();
+    void join();
+    bool only(__unsafe_unretained id<MTLTexture> m,size_t from,size_t until,std::vector<size_t>& into);
     void encode(id<MTLRenderCommandEncoder> e,const Pass& p);
     void encode(id<MTLBlitCommandEncoder> e,const Move& m);
 };

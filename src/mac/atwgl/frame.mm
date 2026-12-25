@@ -131,24 +131,58 @@ void Frame::lighten() {
 }
 
 /**
+ * World, motion blur and HUD in one pass. The blur reads the world's picture M only at its own pixel and writes two pictures, N for the next frame and X, on which the HUD is drawn.
+ * So M need never leave the tiles: the blur reads it there, writes X into the tile and N beside it, and the HUD goes on in the same tile.
+ */
+void Frame::join() {
+    if (!joins || !other || !wipe) return;
+    for (size_t i=0;i<steps.size();++i) {
+        if (steps[i].move) continue; Pass a=passes[steps[i].at]; if (!a.to.color[0] || a.to.color[1] || a.from==a.until) continue;
+        size_t at[2]; int n=0; for (size_t k=i+1;k<steps.size() && n<2;++k) { if (steps[k].move) break; auto& p=passes[steps[k].at]; if (p.to.color[0]) at[n++]=k; } if (n<2) continue;
+        Pass b=passes[steps[at[0]].at],d=passes[steps[at[1]].at]; __unsafe_unretained id<MTLTexture> m=a.to.color[0];
+        if (!b.to.color[1] || b.until-b.from!=1 || d.to.color[1] || d.clearColor || a.to.depth!=d.to.depth || a.to.w!=b.to.w || a.to.h!=b.to.h || d.to.w!=a.to.w || d.to.h!=a.to.h) continue;
+        std::vector<size_t> world,none; if (!only(m,0,i+1,world) || world.empty() || !only(b.to.color[0],0,i+1,none) || !only(b.to.color[1],0,i+1,none) || !none.empty()) continue;
+        const Draw& mix=draws[b.from]; if (mix.own<0 || mix.tex[mix.own]!=m || (d.to.color[0]!=b.to.color[0]&&d.to.color[0]!=b.to.color[1])) continue;
+        bool looks=false; for (size_t k=at[1];k<steps.size()&&!looks;++k) { if (steps[k].move) { auto& v=moves[steps[k].at]; looks=v.fromTexture==m; continue; } auto& p=passes[steps[k].at]; for (uint32_t q=p.from;q<p.until&&!looks;++q) for (int t=0;t<draws[q].textures;++t) looks|=draws[q].tex[t]==m; } if (looks) continue;
+        // All pipelines have to be there. Asking for them starts building.
+        bool all=true; auto turn=[&](uint32_t from,uint32_t until,bool tile) { for (uint32_t q=from;q<until;++q) if (!other(draws[q].recipe,tile)) all=false; }; turn(a.from,a.until,false); turn(b.from,b.until,true); turn(d.from,d.until,false); if (!all) continue;
+        uint32_t start=draws.size(); auto add=[&](uint32_t from,uint32_t until,bool tile) { for (uint32_t q=from;q<until;++q) { Draw x=draws[q]; x.pipeline=other(x.recipe,tile); if (tile) x.tex[x.own]=x.tex[x.own==0?1:0]; draws.push_back(x); } };
+        add(a.from,a.until,false); add(b.from,b.until,true); if (d.clearDepth && a.to.depth) { Draw w=wipe(d.z,d.stencil,a.to.w,a.to.h); if (!w.pipeline) { draws.resize(start); continue; } draws.push_back(w); } add(d.from,d.until,false);
+        for (size_t k:world) passes[steps[k].at].to.color[0]=d.to.color[0];
+        Pass& to=passes[steps[i].at]; to.to.color[1]=d.to.color[0]==b.to.color[0]?b.to.color[1]:b.to.color[0]; to.from=start; to.until=draws.size();
+        for (int k=0;k<2;++k) { auto& p=passes[steps[at[k]].at]; p.to.color[0]=p.to.color[1]=p.to.depth=nil; p.from=p.until; } left.push_back((__bridge const void*)m); return;
+    }
+}
+
+/**
  * The end of each frame copies the game's picture M into the window. When the pass before that drew into M, began by clearing it, and nothing reads M later, that pass can
  * draw into the window's picture itself. M is then old, which matters only to somebody who reads it before the next frame clears it: `moved` remembers where it is.
  */
+/** The passes into a picture among these steps, when nothing else has to do with it there and the first of them clears it. */
+bool Frame::only(__unsafe_unretained id<MTLTexture> m,size_t from,size_t until,std::vector<size_t>& into) {
+    for (size_t i=from;i<until;++i) {
+        if (steps[i].move) { auto& k=moves[steps[i].at]; if (k.fromTexture==m||k.toTexture==m) return false; continue; }
+        auto& p=passes[steps[i].at]; if (p.to.color[1]==m) return false; if (p.to.color[0]==m) { if (into.empty()&&!p.clearColor) return false; into.push_back(i); }
+        for (uint32_t d=p.from;d<p.until;++d) for (int k=0;k<draws[d].textures;++k) if (draws[d].tex[k]==m) return false;
+    }
+    for (auto& k:early) if (k.fromTexture==m||k.toTexture==m) return false;
+    return true;
+}
 void Frame::direct() {
     static const bool pretend=getenv("ATW_GL_WINDOW")!=nullptr; // tests have no window: the last target is one
     moved=nil; if (!straight || (!window && !pretend)) return; id<MTLTexture> window=this->window;
     int last=-1; for (int i=int(steps.size())-1;i>=0;--i) if (!steps[i].move && passes[steps[i].at].to.color[0]) { last=i; break; }
     if (last<1) return; Pass& w=passes[steps[last].at]; if (!window) window=w.to.color[0]; if (w.to.color[0]!=window || w.from==w.until || !draws[w.from].copies) return;
     __unsafe_unretained id<MTLTexture> m=draws[w.from].tex[0]; for (uint32_t d=w.from+1;d<w.until;++d) if (draws[d].count!=3) return; // only clears after it
-    int from=-1; for (int i=last-1;i>=0;--i) { if (steps[i].move) { auto& k=moves[steps[i].at]; if (k.fromTexture==m||k.toTexture==m) return; continue; } if (passes[steps[i].at].to.color[0]==m) { from=i; break; } }
-    if (from<0) return; Pass& p=passes[steps[from].at]; if (!p.clearColor || p.to.color[1] || p.to.w!=int(window.width) || p.to.h!=int(window.height) || m.pixelFormat!=window.pixelFormat) return;
-    for (int i=from;i<last;++i) if (!steps[i].move) { auto& q=passes[steps[i].at]; for (uint32_t d=q.from;d<q.until;++d) for (int k=0;k<draws[d].textures;++k) if (draws[d].tex[k]==m) return; if (i>from && q.to.color[0]==window) return; }
-    p.to.color[0]=window; w.to.color[0]=w.to.depth=nil; w.from=w.until; moved=m; movedTo=window;
+    std::vector<size_t> into; if (m.pixelFormat!=window.pixelFormat || m.width!=window.width || m.height!=window.height || !only(m,0,last,into) || into.empty()) return;
+    for (int i=0;i<last;++i) if (!steps[i].move && passes[steps[i].at].to.color[0]==window) return;
+    for (size_t i:into) passes[steps[i].at].to.color[0]=window;
+    w.to.color[0]=w.to.depth=nil; w.from=w.until; moved=m; movedTo=window;
 }
 
 id<MTLCommandBuffer> Frame::send(bool end,bool wait) { @autoreleasepool {
     if (open) { passes.back().until=draws.size(); open=false; }
-    lighten(); if (end) direct();
+    lighten(); if (end) { join(); direct(); }
     void* shown=nullptr; id<MTLTexture> into=nil;
     if (end && window) for (auto& p:passes) if (p.to.color[0]==window) { shown=picture(window.width,window.height,&into); break; }
     static const char* listing=getenv("ATW_GL_PASSES"); // the passes of this frame, for looking
@@ -164,9 +198,11 @@ id<MTLCommandBuffer> Frame::send(bool end,bool wait) { @autoreleasepool {
         if (blit) { [blit endEncoding]; blit=nil; }
         const Pass& p=passes[steps[i].at];
         if (!p.to.color[0] && !p.to.depth) continue;
+        bool whole=p.to.color[1] && p.until-p.from>1; // a joined pass: the blur writes all of its second picture
         auto d=[MTLRenderPassDescriptor renderPassDescriptor];
         for (int c=0;c<2;++c) if (p.to.color[c]) {
             auto a=d.colorAttachments[c]; a.texture=shown&&p.to.color[c]==window?into:p.to.color[c]; a.loadAction=p.clearColor?MTLLoadActionClear:MTLLoadActionLoad; a.storeAction=MTLStoreActionStore;
+            if (c && whole) a.loadAction=MTLLoadActionDontCare; // written whole by the blur
             a.clearColor=MTLClearColorMake(p.color[0],p.color[1],p.color[2],p.color[3]);
         }
         if (p.to.depth) {

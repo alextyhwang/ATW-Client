@@ -88,6 +88,7 @@ template<class T> inline auto lessThanEqual(T a,T b) { return a<=b; }
 inline float4 wide(float4 a) { return a; } inline float4 wide(int4 a) { return float4(a); } inline float4 wide(uint4 a) { return float4(a); }
 inline float4 wide(int2 a) { return float4(float2(a),0,1); } inline float4 wide(uint2 a) { return float4(float2(a),0,1); }
 struct sampler2D { texture2d<float> t; sampler s; };
+struct Tile { float4 c; };
 struct FogState { float4 color; float density,start,end,scale; };
 struct LightState { float4 ambient,diffuse,position; };
 struct ModelState { float4 ambient; };
@@ -129,6 +130,10 @@ Program link(const string& vertex,const string& fragment,const std::map<string,i
     bool oldPosition=has(v.code,"gl_Vertex")||has(v.code,"ftransform"),oldColor=has(v.code,"gl_Color"),oldNormal=has(v.code,"gl_Normal"),oldUv=has(v.code,"gl_MultiTexCoord0"),oldLight=has(v.code,"gl_MultiTexCoord1");
     bool coords=has(v.code,"gl_TexCoord")||has(f.code,"gl_TexCoord"),front=has(v.code,"gl_FrontColor")||has(f.code,"gl_Color");
     p.depth=has(f.code,"gl_FragDepth"); p.place=has(f.code,"gl_FragCoord");
+    // Position / OutSize with y turned round, as in all screen effects of the game: the place on the screen, from 0 to 1. A shader that reads a picture only there reads its own pixel.
+    std::smatch at_; if (std::regex_search(v.code,at_,std::regex(R"((\w+)\s*=\s*Position\.xy\s*/\s*OutSize\s*;\s*(\w+)\.y\s*=\s*1\.0\s*-\s*(\w+)\.y\s*;)")) && at_[1]==at_[2] && at_[1]==at_[3]) {
+        string place=at_[1]; for (size_t i=0;i<p.samplers.size()&&p.own<0;++i) { string n=p.samplers[i].name; std::regex any("\\b"+n+"\\b"),fine("\\btexture2D\\s*\\(\\s*"+n+"\\s*,\\s*"+place+"\\s*\\)");
+            auto count=[&](std::regex& r) { return std::distance(std::sregex_iterator(f.code.begin(),f.code.end(),r),std::sregex_iterator()); }; if (count(any)>0 && count(any)==count(fine)) p.own=i; } }
     std::regex data(R"(gl_FragData\s*\[\s*(\d)\s*\])");
     for (std::sregex_iterator i(f.code.begin(),f.code.end(),data),end;i!=end;++i) p.outputs=std::max(p.outputs,std::atoi((*i)[1].str().c_str())+1);
     // A type of whole numbers for arrays of them: INT_n is set by whoever knows the arrays.
@@ -149,9 +154,9 @@ Program link(const string& vertex,const string& fragment,const std::map<string,i
     auto body=[&](Part& part,const char* name,bool isVertex) {
         s+=string("struct ")+name+" {\n";
         if (isVertex) s+="    static float4 texture2DLod(sampler2D m,float2 uv,float l) { return m.t.sample(m.s,uv,level(l)); }\n    static float4 texture2D(sampler2D m,float2 uv) { return m.t.sample(m.s,uv,level(0)); }\n";
-        else s+="    static float4 texture2DLod(sampler2D m,float2 uv,float l) { return m.t.sample(m.s,uv,level(l)); }\n    static float4 texture2D(sampler2D m,float2 uv) { return m.t.sample(m.s,uv); }\n    static float4 texture2D(sampler2D m,float2 uv,float b) { return m.t.sample(m.s,uv,bias(b)); }\n";
+        else s+="    static float4 texture2DLod(sampler2D m,float2 uv,float l) { return m.t.sample(m.s,uv,level(l)); }\n    static float4 texture2D(sampler2D m,float2 uv) { return m.t.sample(m.s,uv); }\n    static float4 texture2D(sampler2D m,float2 uv,float b) { return m.t.sample(m.s,uv,bias(b)); }\n    static float4 texture2D(Tile m,float2) { return m.c; }\n";
         for (auto& u:p.uniforms) s+="    constant "+metal(u.type)+(u.count>1?" (&"+u.name+")["+std::to_string(u.count)+"];\n":"& "+u.name+";\n");
-        for (auto& u:p.samplers) s+="    sampler2D "+u.name+";\n";
+        for (size_t i=0;i<p.samplers.size();++i) if (!isVertex && int(i)==p.own) s+="#ifdef TILE\n    Tile "+p.samplers[i].name+";\n#else\n    sampler2D "+p.samplers[i].name+";\n#endif\n"; else s+="    sampler2D "+p.samplers[i].name+";\n";
         s+="    constant float4x4 &gl_ModelViewMatrix,&gl_ProjectionMatrix,&gl_ModelViewProjectionMatrix; constant float3x3& gl_NormalMatrix; constant float4x4 (&gl_TextureMatrix)[2];\n"
            "    constant LightState (&gl_LightSource)[2]; constant ModelState& gl_LightModel; constant FogState& gl_Fog;\n";
         if (isVertex) { for (auto& a:p.attributes) s+="    "+a.type+" "+a.name+";\n"; s+="    float4 gl_Position,gl_Vertex,gl_Color,gl_MultiTexCoord0,gl_MultiTexCoord1,gl_FrontColor; float3 gl_Normal; float4 ftransform() { return gl_ModelViewProjectionMatrix*gl_Vertex; }\n"; }
@@ -161,11 +166,11 @@ Program link(const string& vertex,const string& fragment,const std::map<string,i
         for (auto& [type,n]:v.varyings) s+="    "+type+" "+n.name+(n.count?"["+std::to_string(n.count)+"]":"")+";\n";
         s+=part.code+"\n};\n#undef main\n#undef gl_FragColor\n";
     };
-    auto refs=[&] { string r; for (auto& u:p.uniforms) r+="u."+u.name+","; int i=0; for (auto& t:p.samplers) { (void)t; r+="{t"+std::to_string(i)+",s"+std::to_string(i)+"},"; ++i; }
+    auto refs=[&](bool isVertex) { string r; for (auto& u:p.uniforms) r+="u."+u.name+","; int i=0; for (auto& t:p.samplers) { (void)t; string plain="{t"+std::to_string(i)+",s"+std::to_string(i)+"},"; r+=!isVertex&&i==p.own?"\n#ifdef TILE\n{tile},\n#else\n"+plain+"\n#endif\n":plain; ++i; }
         return r+"b.modelView,b.projection,b.both,b.normal,b.texture,b.light,b.model,b.fog"; };
     string textures; for (size_t i=0;i<p.samplers.size();++i) { string n=std::to_string(i); textures+=",texture2d<float> t"+n+" [[texture("+n+")]],sampler s"+n+" [[sampler("+n+")]]"; }
     body(v,"VertexCode",true);
-    s+="vertex Between vertexMain(VertexIn in [[stage_in]],constant U& u [[buffer(30)]],constant Builtin& b [[buffer(29)]]"+textures+") {\n    VertexCode c{"+refs()+"};\n";
+    s+="vertex Between vertexMain(VertexIn in [[stage_in]],constant U& u [[buffer(30)]],constant Builtin& b [[buffer(29)]]"+textures+") {\n    VertexCode c{"+refs(true)+"};\n";
     for (auto& a:p.attributes) s+="    c."+a.name+"="+a.type+"("+(a.type=="float"?"wide(in.a"+std::to_string(a.location)+").x":"wide(in.a"+std::to_string(a.location)+")"+(a.type=="vec2"?".xy":a.type=="vec3"?".xyz":""))+");\n";
     if (oldPosition) s+="    c.gl_Vertex=in.position;\n";
     s+="    c.gl_Color=b.color; c.gl_Normal=b.normalNow.xyz; c.gl_MultiTexCoord0=b.uv[0]; c.gl_MultiTexCoord1=b.uv[1]; c.gl_FrontColor=float4(1);\n";
@@ -179,7 +184,7 @@ Program link(const string& vertex,const string& fragment,const std::map<string,i
     s+="    return o;\n}\n";
     body(f,"FragmentCode",false);
     s+="struct Out {\n"; for (int i=0;i<p.outputs;++i) s+="    float4 c"+std::to_string(i)+" [[color("+std::to_string(i)+")]];\n"; if (p.depth) s+="    float depth [[depth(any)]];\n"; s+="};\n";
-    s+="fragment Out fragmentMain(Between in [[stage_in]],constant U& u [[buffer(30)]],constant Builtin& b [[buffer(29)]]"+textures+") {\n    FragmentCode c{"+refs()+"};\n    c.gl_FragCoord=float4(in.position.xyz,in.position.w);\n";
+    s+="fragment Out fragmentMain(Between in [[stage_in]],constant U& u [[buffer(30)]],constant Builtin& b [[buffer(29)]]"+textures+"\n#ifdef TILE\n,float4 tile [[color(0)]]\n#endif\n) {\n    FragmentCode c{"+refs(false)+"};\n    c.gl_FragCoord=float4(in.position.xyz,in.position.w);\n";
     if (p.depth) s+="    c.gl_FragDepth=in.position.z;\n";
     for (auto& [type,n]:v.varyings) for (int i=0;i<std::max(1,n.count);++i) s+="    c."+n.name+(n.count?"["+std::to_string(i)+"]":"")+"=in."+n.name+(n.count?"_"+std::to_string(i):"")+";\n";
     if (coords) s+="    c.gl_TexCoord[0]=in.coord0; c.gl_TexCoord[1]=in.coord1;\n";
