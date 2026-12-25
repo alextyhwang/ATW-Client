@@ -84,6 +84,8 @@ template<class T> inline auto greaterThan(T a,T b) { return a>b; }
 template<class T> inline auto lessThan(T a,T b) { return a<b; }
 template<class T> inline auto greaterThanEqual(T a,T b) { return a>=b; }
 template<class T> inline auto lessThanEqual(T a,T b) { return a<=b; }
+inline float4 wide(float4 a) { return a; } inline float4 wide(int4 a) { return float4(a); } inline float4 wide(uint4 a) { return float4(a); }
+inline float4 wide(int2 a) { return float4(float2(a),0,1); } inline float4 wide(uint2 a) { return float4(float2(a),0,1); }
 struct sampler2D { texture2d<float> t; sampler s; };
 struct FogState { float4 color; float density,start,end,scale; };
 struct LightState { float4 ambient,diffuse,position; };
@@ -161,7 +163,7 @@ Program link(const string& vertex,const string& fragment,const std::map<string,i
     string textures; for (size_t i=0;i<p.samplers.size();++i) { string n=std::to_string(i); textures+=",texture2d<float> t"+n+" [[texture("+n+")]],sampler s"+n+" [[sampler("+n+")]]"; }
     body(v,"VertexCode",true);
     s+="vertex Between vertexMain(VertexIn in [[stage_in]],constant U& u [[buffer(30)]],constant Builtin& b [[buffer(29)]]"+textures+") {\n    VertexCode c{"+refs()+"};\n";
-    for (auto& a:p.attributes) s+="    c."+a.name+"="+a.type+"("+(a.type=="float"?"in.a"+std::to_string(a.location)+".x":"float4(in.a"+std::to_string(a.location)+")"+(a.type=="vec2"?".xy":a.type=="vec3"?".xyz":""))+");\n";
+    for (auto& a:p.attributes) s+="    c."+a.name+"="+a.type+"("+(a.type=="float"?"wide(in.a"+std::to_string(a.location)+").x":"wide(in.a"+std::to_string(a.location)+")"+(a.type=="vec2"?".xy":a.type=="vec3"?".xyz":""))+");\n";
     if (oldPosition) s+="    c.gl_Vertex=in.position;\n";
     s+="    c.gl_Color=b.color; c.gl_Normal=b.normalNow.xyz; c.gl_MultiTexCoord0=b.uv[0]; c.gl_MultiTexCoord1=b.uv[1]; c.gl_FrontColor=float4(1);\n";
     if (oldColor) s+="#ifdef HAS_COLOR\n    c.gl_Color=in.color;\n#endif\n";

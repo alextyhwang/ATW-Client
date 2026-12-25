@@ -114,7 +114,19 @@ static void repeat(unsigned times, bool apple) {
 }
 
 
+/** Our own library says itself when a frame ends and how long the chip took. */
+static void (*ours)();
+static void streamOurs(unsigned times) {
+    auto chip=reinterpret_cast<uint64_t(*)()>(symbol("atwChipTime"));
+    for (int i=0;i<30;++i) @autoreleasepool { for (const auto& cmd:tape) dispatch(cmd.op,cmd.args); ours(); }
+    GL(glFinish)();
+    auto before=chip(),start=now(); uint64_t issue=0;
+    for (unsigned i=0;i<times;++i) @autoreleasepool { auto a=now(); for (const auto& cmd:tape) dispatch(cmd.op,cmd.args); issue+=now()-a; ours(); }
+    GL(glFinish)();
+    printf("stream %llu\nissue %llu\ngpu %llu\n",(now()-start)/times,issue/times,(chip()-before)/times);
+}
 static void stream(unsigned times, bool apple) {
+    if (ours) { streamOurs(times); return; }
     auto finish=GL(glFinish);
     auto flush=GL(glFlush);
     auto begin=GL(glBeginQuery);
@@ -281,6 +293,7 @@ static void start(const char* driver, int width, int height) {
     auto select = reinterpret_cast<int(*)(void*)>(symbol("CGLSetCurrentContext"));
     if (choose(attributes,&format,&n) || !n || create(format,nullptr,&context) || select(context))
         fail("cannot create legacy CGL context");
+    ours=reinterpret_cast<void(*)()>(dlsym(library,"atwFrame"));
     fprintf(stderr,"%s / %s\n",GL(glGetString)(GL_RENDERER),GL(glGetString)(GL_VERSION));
 
     GLuint rb[2];
@@ -725,7 +738,7 @@ int main(int argc,char** argv) {
                 }
             }
             if (frame==unsigned(target) && !replay.captured) replay.picture();
-            GL(glFlush)();
+            if (ours) ours(); else GL(glFlush)();
             if (auto error=GL(glGetError)()) {
                 fprintf(stderr,"GL error 0x%x\n",error);
                 fail("unexpected error at end of frame");

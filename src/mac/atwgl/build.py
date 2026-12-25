@@ -1,0 +1,22 @@
+#!/usr/bin/env python3
+"""build.py ENTRIES OUT: our OpenGL on Metal as a library. ENTRIES is the list of functions from src/mac/metal189/generate.py. What the sources do not answer gets a stand-in that says its name once."""
+import re, subprocess, sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+names = re.findall(r'ENTRY\(\d+, (\w+),', Path(sys.argv[1]).read_text())
+out = Path(sys.argv[2]).resolve(); out.mkdir(parents=True, exist_ok=True)
+have = set(re.findall(r'^API [^;{]*?\b(\w+)\(', (HERE / 'gl.mm').read_text(encoding='utf-8'), re.M))
+missing = [n for n in names if n not in have]
+(out / 'stubs.cpp').write_text('#include <string>\nnamespace atw { void tell(const std::string&); }\n' + ''.join(
+    f'extern "C" __attribute__((visibility("default"))) long {n}() {{ atw::tell("missing: {n}"); return 0; }}\n' for n in missing))
+flags = ['clang++', '-std=c++20', '-O2', '-fobjc-arc', '-fvisibility=hidden', '-Wno-deprecated-declarations', '-Wno-dangling-else', '-Wno-parentheses', '-Wno-logical-op-parentheses', '-mmacosx-version-min=13.0', '-c']
+jobs = [(subprocess.Popen([*flags, str(f), '-o', str(out / (f.stem + '.o'))], stderr=subprocess.PIPE, text=True), f) for f in (HERE / 'gl.mm', HERE / 'frame.mm', HERE / 'glsl.cpp', out / 'stubs.cpp')]
+bad = False
+for job, f in jobs:
+    errors = job.communicate()[1]
+    if job.returncode: bad = True; print(f.name, *[l for l in errors.splitlines() if 'error:' in l][:14], sep='\n')
+if bad: sys.exit(1)
+subprocess.run(['clang++', '-dynamiclib', *[str(out / f'{n}.o') for n in ('gl', 'frame', 'glsl', 'stubs')], '-framework', 'Metal', '-framework', 'Foundation', '-framework', 'QuartzCore', '-framework', 'AppKit', '-o', str(out / 'libatwgl.dylib')], check=True)
+subprocess.run(['codesign', '--force', '--sign', '-', str(out / 'libatwgl.dylib')], check=True, capture_output=True)
+print(f'built, {len(names) - len(missing)} functions answered, {len(missing)} with a stand-in')
