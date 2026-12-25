@@ -30,17 +30,15 @@ import java.util.Objects;
 
 /**
  * The names above heads in two draws for all of them. Lunar's own code still decides what stands there: a name is drawn in the old way with its end cut off,
- * and we write down the plate and the texts instead of drawing them ({@link CrowdHook}). That happens within 50 ms after anything a name is made of has changed, and after
- * half a second in any case, up to two seconds for a name that stays the same. One that changes for a reason we do not know (moving colors) is asked every 50 ms from then on. In the frames between, only its place moves.
+ * and we write down the plate and the texts instead of drawing them ({@link CrowdHook}). That happens within 50 ms after anything a name is made of has changed, and twice a
+ * second in any case. A name that changes for a reason we do not know (moving colors) is asked every 50 ms from then on. In the frames between, only its place moves.
  */
 public final class Names {
     /** The switch. Can change at any time. */
     public static boolean on = RenderOptions.CROWD_NAMES;
     /** Without this, all names are asked every 50 ms. */
     public static boolean calm = RenderOptions.CROWD_CALM;
-    /** Without this, each name is asked twice a second. */
-    public static boolean patient = true;
-    private static final long FRESH = 50_000_000L, SURE = 500_000_000L, SUREST = 2_000_000_000L, LIVELY = 5_000_000_000L, REFUSED = 1_000_000_000L, GONE = 3_000_000_000L;
+    private static final long FRESH = 50_000_000L, SURE = 500_000_000L, LIVELY = 5_000_000_000L, REFUSED = 1_000_000_000L, GONE = 3_000_000_000L;
 
     private static final class Line {
         float x, y, z;
@@ -59,8 +57,6 @@ public final class Names {
         int colors;
         /** When it was asked, when the signs were looked at, when it was on screen, and until when it is asked all the time. */
         long read, looked, seen, lively;
-        /** How long the name stays good without a sign of change: longer each time nothing was new. */
-        long sure = SURE;
         boolean refused, gone;
         String reason;
         /** What the name was made of when it was asked. */
@@ -210,7 +206,7 @@ public final class Names {
             Clock.in(Clock.SAME);
             ask = !calm || !tag.same(who) || now < tag.lively;
             Clock.out(Clock.SAME);
-            if (!ask && now - tag.read > (patient ? tag.sure : SURE) && asks >= 1) { asks--; ask = unknown = true; }
+            if (!ask && now - tag.read > SURE && asks >= 1) { asks--; ask = unknown = true; }
         }
         if (ask) {
             if (other) { tag.same(who); tag.looked = now; }
@@ -222,7 +218,6 @@ public final class Names {
             Clock.out(Clock.NAME_ASK);
             if (tag.refused) { old(render, who, x, y, z); return; }
             if (moved && (unknown || now < tag.lively)) tag.lively = now + LIVELY;
-            tag.sure = unknown && !moved ? Math.min(SUREST, tag.sure * 2) : SURE;
         }
         if (tag.lines.length == 0) return;
         float light = LabelShader.light(block, sky);
