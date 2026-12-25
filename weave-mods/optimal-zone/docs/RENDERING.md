@@ -86,6 +86,8 @@ shining things), `ATW_CROWD_CALM` (rare asking); `0` before the start, or `Bodie
   whole where in view, flat behind blocks, and nothing over somebody who stands before the wall. Whoever is wholly hidden (`Sight`: rays through full blocks, asked again when somebody moved) is only the shape, without armor, things and
   layers; where a gap was missed, the shape shows in it. With whole players, outlines behind other players always show; the old way did that only for whoever happened to be drawn later.
 - **Layers the game still draws itself,** once the bodies stand: capes, arrows, blocks on the heads of players, built-in things in hands (chests, heads), bows being drawn, Lunar's cosmetics and its raised skins.
+- **What the pictures say** (`Cover`, once for each texture, where the game sends it): a box that shows nothing, such as a second layer nobody painted, is left out everywhere. On our Metal library a box without a hole is drawn without
+  mixing and only with the three sides toward the eye; not within three blocks, where the eye could be inside. A texture that came another way counts as unknown and is drawn whole.
 - **Drawn in the old way as a whole:** riding, sleeping, dying, spectators, children, somebody upside down, an emote, other model classes or boxes that do not follow Minecraft's rule for textures. Everybody: with OptiFine's own
   entity models or glowing textures. An error switches it off.
 - **With a shader pack** (`Packed`, `PackCrowd`) the pack draws everybody with programs of its own, into its shadow map and into the picture. Each person is worked out once a frame, in the first of the two that sees them, from the same

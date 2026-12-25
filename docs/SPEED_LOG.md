@@ -64,6 +64,15 @@ The lobby afterwards: 392/207 in one round. The run over 30 minutes has still to
 Sides of the ground that look away left out (`GroundSides`), in the game, switched at random: chip 2.155 instead of 2.292 ms, −6.0 % (−0.145 to −0.072 ms), rounds of 491 to 501 instead of 471 to 490 FPS, no ground pixel differs. Slower with Apple's
 OpenGL, so the agent switches it on only for this library.
 
+The crowd's share, [the lobby](LOBBY.md), full screen, 2716×1698, v13, December 25, always on and off every half second within one start:
+
+| Step | FPS | Difference |
+|---|---|---|
+| Bodies and names [handed over in one call each](../fast/README.md#straight-to-metal) instead of through OpenGL | 687 to 698 | +1.4 %, +- 0.5. It spares the thread, and here the chip is the limit |
+| For comparison: the crowd worked out but not drawn | 693 to 893 | +29.2 %, +- 5.0, about 0.32 ms of 1.44 |
+| the same without bodies and armor; without names | 674 to 782; 679 to 734 | +16.1 %, +- 3.6; +8.1 %, +- 0.9 |
+| Boxes without a hole: not mixed, and only the three sides toward the eye | 681 to 707 | +4.2 %, +- 0.5. Same picture |
+
 ### One Metal pass
 
 C, 2026-12-25, 2400×1560, 40 players and 30 named stands, motion blur, map and outlines on. In the game with nightly and Apple's OpenGL: 244 to 250 FPS, 1% low 118 to 124, the game's thread 2.1 to 2.4 ms, the chip 92 to 97 % busy.
@@ -185,6 +194,7 @@ The changes overlap and can alter occlusion, synchronization and clock speed. A 
 
 | Change | Before | After | Kept |
 |---|---|---|---|
+| 1.8.9 with a shader pack, BSL, [the lobby](LOBBY.md), NVIDIA 596.49: [the crowd worked out once a frame by the graphics card](../weave-mods/optimal-zone/docs/RENDERING.md#a-crowd-in-a-handful-of-draws-crowdbodies) and drawn with the pack's programs into shadow map and picture. On and off every half second, eight rounds, two of them disturbed | A 95 FPS | 121, 36 % faster, +- 5; the slowest twentieth 34 %, +- 7 | yes. Same pictures with BSL and Reimagined by day, and on Silverbox with BSL on Low |
 | December 25: 1.8.9 with a shader pack on High, 2560x1440: a buffer for each piece of ground in place of OptiFine's Render Regions, which left holes in it. With, without, without, with; average and 1% low | A BSL in a forest 228, 158 and 228, 142; in flight 157, 67 and 154, 65. Mellow 354, 179 and 355, 230; 352, 101 and 352, 108 | A BSL 219, 161 and 220, 165; 153, 90 and 153, 95. Mellow 341, 222 and 343, 211; 344, 151 and 347, 196 | yes, for right pictures |
 | 1.8.9, [the lobby](LOBBY.md), v11, quiet: `groundLater` and `Animations.spread` together, on and off every half second, eight rounds. Their work lands in different frames, the pictures' mostly in the first after the tick, the map's in the second | A 638 FPS, 1% low 251 | 641, 279. Frames with a tick 27.0 % faster, +- 1.5; the slowest twentieth 17.3 %, +- 1.8; frames without a tick 1.4 % slower, +- 0.6, as they do that work now | yes |
 | The same way: the map's pictures from arrays (`MapBatch.arrays`) | A 543 FPS, 1% low 203 | 626, 230. Average 13.1 % faster, +- 1.3 | yes |
