@@ -84,6 +84,15 @@ What the landscape's frame of 1.58 ms saves without one kind of draw, left out a
 | The layer goes along, no copy of the whole picture | 537/268 | |
 | Encoding on a thread of its own, the sky after the solid ground, cheaper draws | 587/242 and 589/253 | four frames the same, in the replay |
 
+v12's mods, landscape at 3024×1964, each switched at random every 16 frames in one start, middle of about 1,600 frames each way, three blocks:
+
+| Step | Frame, ms, without and with |
+|---|---|
+| Colors in half precision; up to 2 of 255 differ | 1.175/1.164, 1.158/1.058, 1.138/1.089 |
+| Sky after the solid ground | 1.174/1.259 while the world still loaded, then 1.197/1.111, 1.156/1.095 |
+
+The lobby in full screen with v12's mods: 707/276 with the version that went out, 724/285 with half precision and single squares in one draw, which makes 400 draws of 1,000. One start and one round each.
+
 **The long run**, 17 minutes, five rounds of 40 players, a fight, the inventory, other packs, full screen and back, another world: 760 to 870 FPS in the window at 2560×1560, 680 to 700 in full screen, no drift. The whole game 4.95, 5.10, 5.17, 5.24 and
 5.29 GB at the same point of each round. Not compared with Apple's OpenGL.
 

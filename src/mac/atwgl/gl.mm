@@ -420,7 +420,7 @@ bool goesOn(Draw& a,const Draw& d,uint32_t stride) {
 /** Lays a mostly empty picture over the whole target: true when only the squares that hold something need to be drawn. In the frame that draws the picture itself everything is as asked. */
 Texture* t0Bound() { return s.tex[0]?s.bound[0]:nullptr; }
 bool sparse(Draw& d,const Layout& l,Look& k,Texture* t,const Target& to) {
-    if (!(frame.better&8) || program || d.kind!=4 || d.count!=4 || d.rangeCount || d.textures!=1 || !t || !t->drawn || t->drawn==frame.number || t->seen || t->t.width!=NSUInteger(to.w) || t->t.height!=NSUInteger(to.h) || !s.blend || s.dst!=GL_ONE_MINUS_SRC_ALPHA || s.da!=GL_ONE_MINUS_SRC_ALPHA || (s.src!=GL_ONE&&s.src!=GL_SRC_ALPHA)
+    if (!(frame.better&8) || program || d.kind!=4 || d.count!=4 || d.rangeCount || d.textures!=1 || !t || !t->drawn || t->drawn==frame.number || t->seen || t->t.width!=NSUInteger(to.w) || t->t.height!=NSUInteger(to.h) || !s.blend || s.dst!=GL_ONE_MINUS_SRC_ALPHA || (s.da!=GL_ONE_MINUS_SRC_ALPHA&&s.da!=GL_ONE) || (s.src!=GL_ONE&&s.src!=GL_SRC_ALPHA)
         || (k.fixed&~(1u|2u|16u|32u|512u|1024u|16384u)) || s.view[0] || s.view[1] || s.view[2]!=to.w || s.view[3]!=to.h || !fills(d,l)) return false;
     auto corner=[&](int i,int a) { return (const char*)d.vertex[l.buffer[a]].contents+d.offset[l.buffer[a]]+size_t(d.first+i)*l.stride[l.buffer[a]]+l.offset[a]; };
     struct { V4 color; float w,h,z,none; } flat{s.color,float(to.w),float(to.h),0,0}; Mat both=matrix_multiply(stacks[1].back(),stacks[0].back()); for (int i=0;i<4;++i) { auto* x=(const float*)corner(i,Position); V4 c=matrix_multiply(both,V4{x[0],x[1],x[2],1}); if (i && (c.z+1)/2!=flat.z) return false; flat.z=(c.z+1)/2; }

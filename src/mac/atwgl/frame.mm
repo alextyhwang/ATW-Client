@@ -137,10 +137,10 @@ void Frame::encode(id<MTLRenderCommandEncoder> e,const Pass& p,const Job& j) {
         for (uint32_t r=0;r<std::max(1u,d.rangeCount);++r) {
             uint32_t first=d.rangeCount?ranges[d.ranges+r][0]:d.first,count=d.rangeCount?ranges[d.ranges+r][1]:d.count;
             if (!count) continue;
-            if (d.kind==4) { if (count<4) continue; [e drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:count/4*6 indexType:MTLIndexTypeUInt32 indexBuffer:quads indexBufferOffset:0 instanceCount:d.instances baseVertex:first baseInstance:0]; }
+            if (d.kind==8) [e drawPrimitives:MTLPrimitiveTypeTriangle indirectBuffer:d.index indirectBufferOffset:0];
+            else if (d.kind==4) { if (count<4) continue; [e drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:count/4*6 indexType:MTLIndexTypeUInt32 indexBuffer:quads indexBufferOffset:0 instanceCount:d.instances baseVertex:first baseInstance:0]; }
             else if (d.kind==5) { if (count<3) continue; [e drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:(count-2)*3 indexType:MTLIndexTypeUInt16 indexBuffer:fans indexBufferOffset:0 instanceCount:d.instances baseVertex:first baseInstance:0]; }
             else if (d.kind>=6) [e drawIndexedPrimitives:d.kind==6?MTLPrimitiveTypeTriangle:MTLPrimitiveTypeTriangleStrip indexCount:count indexType:MTLIndexTypeUInt32 indexBuffer:d.index indexBufferOffset:d.indexAt instanceCount:d.instances baseVertex:0 baseInstance:0];
-            else if (d.kind==8) [e drawPrimitives:MTLPrimitiveTypeTriangle indirectBuffer:d.index indirectBufferOffset:0];
             else [e drawPrimitives:d.kind==0?MTLPrimitiveTypeTriangle:d.kind==1?MTLPrimitiveTypeTriangleStrip:d.kind==2?MTLPrimitiveTypeLine:MTLPrimitiveTypeLineStrip vertexStart:first vertexCount:count instanceCount:d.instances];
         }
     }
@@ -319,7 +319,8 @@ id<MTLCommandBuffer> Frame::send(bool end,bool wait) { @autoreleasepool {
     if (listing && end && frames && frames%uint64_t(std::max(1,atoi(listing)))==0) for (auto& s:steps) {
         if (s.move) { auto& m=moves[s.at]; fprintf(stderr,"  copy %s to %s %dx%d %zu bytes\n",m.fromTexture?(m.depth?"depth":"picture"):"memory",m.toTexture?"picture":"memory",m.w,m.h,m.bytes); continue; }
         auto& p=passes[s.at]; if (!p.to.color[0]&&!p.to.depth) continue; std::set<const void*> pipes; for (uint32_t i=p.from;i<p.until;++i) pipes.insert((__bridge const void*)draws[i].pipeline);
-        fprintf(stderr,"  pass into %p%s depth %p %dx%d: %u draws, %zu pipelines, %s color, %s depth\n",p.to.color[0],p.to.color[1]?" and another":"",p.to.depth,p.to.w,p.to.h,p.until-p.from,pipes.size(),p.clearColor?"clears":"loads",p.clearDepth?"clears":"loads"); }
+        uint32_t few=0; for (uint32_t i=p.from;i<p.until;++i) few+=draws[i].kind==8;
+        fprintf(stderr,"  pass into %p%s depth %p %dx%d: %u draws, %u of them by squares, %zu pipelines, %s color, %s depth\n",p.to.color[0],p.to.color[1]?" and another":"",p.to.depth,p.to.w,p.to.h,p.until-p.from,few,pipes.size(),p.clearColor?"clears":"loads",p.clearDepth?"clears":"loads"); }
     if (times.on) { t1=clock(); times.plan+=t1-t0-shownFor; times.picture+=shownFor; }
     if (moved && into) movedTo=into;
     // Two sets of lists go to and fro. The other one is free as soon as the frame before is written.
