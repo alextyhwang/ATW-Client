@@ -10,7 +10,9 @@ public final class MainMenu {
     /** The window's size and the GUI pixel that the menu was laid out for. */
     private static float wide, tall, size;
     /** The three buttons, as wide as the name above them, and their distance. */
-    static final float WIDE = 380, LEFT = 720 - WIDE / 2, HIGH = 48, EDGE = 4, FIRST = 363, STEP = HIGH + EDGE + 8, NAME = 275;
+    static final float WIDE = 380, LEFT = 720 - WIDE / 2, HIGH = 48, EDGE = 4, FIRST = 359, STEP = HIGH + EDGE + 8,
+            /** Where the name above them ends. */
+            NAME = FIRST - 30;
 
 
     private MainMenu() {}

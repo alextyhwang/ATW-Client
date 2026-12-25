@@ -272,10 +272,7 @@ void LaunchButton::paintStrip(QPainter& painter, const QRectF& area) {
     const QFontMetricsF metrics(painter.font());
     const qreal base = area.top() + qRound((area.height() + metrics.ascent()) / 2) - 1;
     auto write = [&](qreal x, const QString& words, const QColor& color) {
-        painter.setPen(QColor(0, 0, 0, 90));
-        painter.drawText(QPointF(x, base + 2), words);
-        painter.setPen(color);
-        painter.drawText(QPointF(x, base), words);
+        shadowed(painter, {x, base}, words, color);
         return x + metrics.horizontalAdvance(words);
     };
     const qreal right = area.right() - kArrowRoom - (fetch->isHidden() ? 0 : kFetchWidth + 8);

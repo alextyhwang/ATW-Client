@@ -37,6 +37,7 @@ final class Page {
     }
 
     static boolean press(int button) {
+        NumberBox.clicked();
         for (int i = AREAS.size() - 1; i >= 0; i--) {
             Area area = AREAS.get(i);
             if (mouseX < area.left || mouseX >= area.right || mouseY < area.top || mouseY >= area.bottom) continue;
@@ -186,21 +187,27 @@ final class Page {
         button(label, x, y, width, SMALL, Surface.Size.SMALL, Type.NOTE, accent, key, action);
     }
 
-    /** A recessed track with one raised part that slides to the chosen side. The parts are as wide as width has room for in whole GUI pixels; key is one object per switch. */
+    /** Around the raised part of a switch, and its lower edge. */
+    private static final float AROUND = 4, UNDER = 2;
+
+    /**
+     * A recessed track with one raised part that slides to the chosen side, as SegmentSwitch in the launcher: the same dark all around the part and its edge, and the words in the middle of
+     * the part. The parts are as wide as width has room for in whole GUI pixels; key is one object per switch.
+     */
     static void segments(String[] names, int selected, float x, float y, float width, float height, float type, boolean enabled, Object key, Action choose) {
-        float s = Paint.s, part = 2 * (float) Math.floor((width - 8) / names.length / 2), at = Surface.slide(key, selected), size = Type.of(type);
-        width = 8 + part * names.length;
+        float s = Paint.s, part = 2 * (float) Math.floor((width - 2 * AROUND) / names.length / 2), at = Surface.slide(key, selected), size = Type.of(type), face = height - 2 * AROUND - UNDER;
+        width = 2 * AROUND + part * names.length;
         Paint.begin();
-        Paint.rect(Paint.x(x), Paint.y(y) + 2 * s, width * s, height * s, 0x18FFFFFF);
         Paint.rect(Paint.x(x), Paint.y(y), width * s, height * s, 0xFF17171A);
+        Paint.rect(Paint.x(x), Paint.y(y + height), width * s, 2 * s, 0xFF2B2B2F);
         Paint.end();
-        Surface.raised(Paint.loose(x + 4 + part * at), Paint.y(y + 4), part * s, (height - 12) * s, Surface.Size.SWITCH, enabled ? Theme.accent() : null, 0, false, enabled);
+        Surface.raised(Paint.loose(x + AROUND + part * at), Paint.y(y + AROUND), part * s, face * s, Surface.Size.SWITCH, enabled ? Theme.accent() : null, 0, false, enabled);
         for (int i = 0; i < names.length; i++) {
             int index = i;
-            boolean over = area(x + 4 + part * i, y, part, height, button -> { if (enabled && index != selected) choose.run(index); }), chosen = i == selected;
-            float wide = Type.width(names[i], size);
+            boolean over = area(x + AROUND + part * i, y, part, height, button -> { if (enabled && index != selected) choose.run(index); }), chosen = i == selected;
+            float wide = Type.width(names[i], size) - size / Type.GRID;
             int color = !enabled ? Surface.OFF : chosen ? Surface.ON_ACCENT : over ? Surface.LIT : Surface.QUIET;
-            Type.draw(names[i], size, Paint.x(x + 4 + part * i) + Paint.whole((part * s - wide) / 2), Paint.y(y + 4) + Type.inside((height - 12) * s, size), color, Paint.cell(), Surface.TEXT_SHADOW);
+            Type.draw(names[i], size, Paint.x(x + AROUND + part * i) + Paint.whole((part * s - wide) / 2), Paint.y(y + AROUND) + Type.inside(face * s, size), color, Paint.cell(), Surface.TEXT_SHADOW);
         }
     }
 

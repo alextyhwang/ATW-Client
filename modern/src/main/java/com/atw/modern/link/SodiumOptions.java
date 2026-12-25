@@ -134,6 +134,19 @@ public final class SodiumOptions {
             waiting = done ? null : value;
             if (done && !now().equals(value)) set(value);
         }
+
+        private Object at(double share) {
+            int[] range = range();
+            return Math.min(range[1], range[0] + (int) Math.round(share * (range[1] - range[0]) / range[2]) * range[2]);
+        }
+
+        @Override public String digits() { return kind == Kind.SLIDER ? com.atw.rebrand.skin.Numbers.field(now(), share(), this::at, this::label) : null; }
+
+        @Override public void type(double number) {
+            Object value = com.atw.rebrand.skin.Numbers.<Object>nearest(number, this::at, each -> 0, this::label);
+            waiting = null;
+            if (value != null && !now().equals(value)) set(value);
+        }
     }
 
     // ---- From 0.8 on

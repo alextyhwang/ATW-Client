@@ -58,6 +58,7 @@ public final class ModsWindow extends AtwScreen {
     @Override protected boolean press(int button) { return tab == SETTINGS && OptionRows.mouse(button) || Press.at(button); }
 
     @Override protected void wheel(int amount) {
+        NumberBox.finish();
         if (tab == PACKS) PacksPage.wheel(amount);
         else if (tab == SHADERS) ShadersPage.wheel(amount);
         else if (tab == SKIN) LookPage.wheel(amount);

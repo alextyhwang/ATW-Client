@@ -304,6 +304,8 @@ set(ATW_WIDGET_UI_SOURCES
         src/gui/widgets/versionpanel.h
         src/gui/widgets/pixelslider.cpp
         src/gui/widgets/pixelslider.h
+        src/gui/widgets/valuefield.cpp
+        src/gui/widgets/valuefield.h
         src/gui/widgets/widgetutils.cpp
         src/gui/widgets/widgetutils.h
         src/buildconfig.h

@@ -36,6 +36,7 @@
 #include "gui/widgets/segmentswitch.h"
 #include "gui/widgets/setupcards.h"
 #include "gui/widgets/skeleton.h"
+#include "gui/widgets/valuefield.h"
 #include "package.h"
 #include "person.h"
 #include "shop.h"
@@ -723,6 +724,29 @@ static void settings() {
     CHECK(!Config::load().closeOnLaunch);
 }
 
+// The memory's number can be typed: Enter takes it, Escape and nonsense keep the old one.
+static void typedValue() {
+    ValueField field;
+    QStringList told;
+    QObject::connect(&field, &ValueField::entered, [&](double number, const QString& unit) { told << QString::number(number) + unit; });
+    const auto type = [&](const char* words, int end) {
+        field.setValue(QStringLiteral("4.0GB"));
+        field.setText(QString::fromLatin1(words));
+        QKeyEvent key(QEvent::KeyPress, end, Qt::NoModifier);
+        QApplication::sendEvent(&field, &key);
+        CHECK(field.text() == QLatin1String("4.0GB"));
+    };
+    type("6", Qt::Key_Return);
+    type("6,5 GB", Qt::Key_Enter);
+    type("5120mb", Qt::Key_Return);
+    CHECK(told == QStringList({"6", "6.5gb", "5120mb"}));
+    type("7", Qt::Key_Escape);
+    type("much", Qt::Key_Return);
+    type("", Qt::Key_Return);
+    type("4.0GB", Qt::Key_Return);
+    CHECK(told.size() == 3);
+}
+
 // A skin leaves the list by its small X or by Delete, and only that one.
 static void tiles() {
     LookTiles list({3, 2, 8, {16, 32}});
@@ -987,7 +1011,7 @@ int main(int argc, char* argv[]) {
     else if (part == QLatin1String("skeleton"))
         skeleton(QString::fromLocal8Bit(argc > 2 ? argv[2] : ""));
     else if (part == QLatin1String("settings"))
-        settings();
+        settings(), typedValue();
     else if (part == QLatin1String("tiles"))
         tiles();
     else if (part == QLatin1String("crown"))
