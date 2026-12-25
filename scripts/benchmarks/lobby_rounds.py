@@ -26,6 +26,8 @@ class Watch(threading.Thread):
         except OSError: self.asked = None
         if WINDOWS:
             # Before other programs, for both variants alike. It changes nothing on a quiet computer.
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'HARDWARE\DESCRIPTION\System\CentralProcessor\0') as chip: self.speed = winreg.QueryValueEx(chip, '~MHz')[0] * 1e6
             self.game = ctypes.windll.kernel32.OpenProcess(0x1000 | 0x200, False, pid); ctypes.windll.kernel32.SetPriorityClass(ctypes.c_void_p(self.game), 0x80)
 
     def listen(self):
@@ -42,10 +44,11 @@ class Watch(threading.Thread):
     def used(self):
         """Seconds of all cores together, and of the game."""
         if WINDOWS:
-            idle, kernel, user, _, k, u = (ctypes.c_ulonglong() for _ in range(6)); at = ctypes.byref
+            idle, kernel, user, ran = (ctypes.c_ulonglong() for _ in range(4)); at = ctypes.byref
             ctypes.windll.kernel32.GetSystemTimes(at(idle), at(kernel), at(user))
-            ctypes.windll.kernel32.GetProcessTimes(ctypes.c_void_p(self.game), at(_), at(_), at(k), at(u))
-            return (kernel.value + user.value - idle.value) / 1e7, (k.value + u.value) / 1e7
+            # Cycles, because Windows' times count in steps of a clock tick, and a sampler that keeps time with it hides the game's work.
+            ctypes.windll.kernel32.QueryProcessCycleTime(ctypes.c_void_p(self.game), at(ran))
+            return (kernel.value + user.value - idle.value) / 1e7, ran.value / self.speed
         tick = os.sysconf('SC_CLK_TCK')
         whole = list(map(int, Path('/proc/stat').read_text().split('\n', 1)[0].split()[1:9])); own = Path(f'/proc/{self.pid}/stat').read_text().rsplit(')', 1)[1].split()
         return (sum(whole) - whole[3] - whole[4]) / tick, (int(own[11]) + int(own[12])) / tick
