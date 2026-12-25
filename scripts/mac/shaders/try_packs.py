@@ -1,6 +1,6 @@
 """One short game that tells whether shader packs work here: it plays itself, takes the game's own pictures, counts frames and ends.
 
-python3 try_packs.py try.json [PLAN]       PLAN: places (the usual one), cost, scale, auto, words, compare, medium, packs, stress, plain, launcher; docs/METAL.md
+python3 try_packs.py try.json [PLAN]       PLAN: places (the usual one), cost, scale, auto, setting, words, compare, medium, packs, stress, plain, launcher; docs/METAL.md
 
 No made-up mouse or keys: the test driver in our mod (modern/build.py --test) does the steps. Whatever happens, the game is closed
 after four minutes, or "limit" seconds in try.json, by a second process of its own, so it also ends when this one is stopped. try.json says how the game starts:
@@ -295,6 +295,14 @@ class Run:
             (packs / (file + ".txt")).write_text(profile(packs / file, levels[("low", "medium", "high").index(word)]))
             self.do(f"shader {file}; wait 60; worldscale; look {LAND[1]}; bench {name}-first 14 sweep; wait 284; worldscale; bench {name}-then 8 spin; wait 164; worldscale", 70)
         self.do("shader off; wait 30; worldscale; bench off-again 4 spin; wait 84; worldscale", 40)
+
+    def setting(self, packs):
+        """The switch "Shaders at full size" on the Settings page, and what it does to the size."""
+        file, levels = LOOKS["reimagined"]
+        (packs / (file + ".txt")).write_text(profile(packs / file, levels[1]))
+        self.do((f"size {self.about['size']}; wait 20; " if "size" in self.about else "") + f"shader {file}; wait 60; look {LAND[1]}; wait 200; worldscale", 60)
+        self.do(f"tab {self.about.get('tab', 1)}; wait 20; group Performance; wait 20; snap try-setting-off; wait 8; set atw.shaders.full flip; wait 20; snap try-setting-on; wait 8; close; wait 60; worldscale", 40)
+        self.do("set atw.shaders.full flip; wait 240; worldscale", 40)
 
     def compare(self, packs):
         """One switch of the driver, off and on in turns with the chip's times, and the same pictures of both. "switch" names it, "scale" the size of the world."""
