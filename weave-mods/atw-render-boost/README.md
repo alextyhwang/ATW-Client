@@ -19,6 +19,8 @@ new Lunar or OptiFine must cost speed at worst, never a picture.
 | `GroundHook`, sides | Leaves out the sides of blocks that look away from the camera | the same, and water. Off on a Mac, where it was slower | `-Datw.ground.sides=false`, on a Mac `=true` |
 | `GroundSearchHook` | Finds the ground in view without searching again whenever the camera turns, see [below](#the-ground-in-view) | a field or a place in the code it needs is missing; the camera above or below the world, a spectator, F3's switch for seeing through everything, the shadow of a shader pack | `-Datw.ground.search=false` |
 | `RegionChoiceHook` | No Render Regions while a shader pack is on, see [below](#regions-and-shader-packs) | OptiFine's option or the making of the pieces looks different; on a Mac | `-Datw.pack.regions=true` |
+| `SkyHook`, sky | Draws the sky after the solid ground, see [below](#the-sky-after-the-ground) | a shader pack, clouds, the Nether and the End, red and blue glasses, another order of drawing. Off on a Mac, where nobody measured it | `-Datw.sky.later=false`, on a Mac `=true` |
+| `SkyHook`, outlines | The picture into which glowing entities are drawn is not laid over the screen while it is empty (`OutlinePicture`) | Lunar does not note any more whether it is empty | `-Datw.outline.empty=false` |
 | `LoadHook` | All of the map appears after a change of world, and sooner, see [below](#how-the-ground-appears) | a field or a place in the code it needs is missing: that part only, and the log says how many were found | `-Datw.ground.load=` with the parts that stay on: `place,again,search,air,pace,own` |
 | `StillHook`, wood | The wood of item frames is kept on the graphics card, one mesh for each model (`FrameWood`). Minecraft sends each of its sides as a draw of its own | a shader pack, a wood whose picture moves, a texture for each sprite (antialiasing, anisotropic filter) | `-Datw.ground.frames=false` |
 | `StillHook`, maps | The maps in item frames in one draw, from one texture for up to 64 of them (`FrameMaps`), and no throwaway entity for each. Behind the see-through part of a map the neighbor's wood now always shows; before, it depended on which frame came first | a shader pack, a map with marks on it, more maps in view than places | `-Datw.ground.maps=false` |
@@ -98,6 +100,16 @@ OptiFine walks from piece to piece of the ground through openings, anew for each
 - `GroundSearch.check` lets OptiFine search too and counts in `missed` what the wider answer lacks. After a new OptiFine or Lunar it has to stay 0 while turning and flying.
 - Minecraft learns the ways through ground while the walk is under way. The walk therefore asks `Loading.reached` for each piece it comes to, and tells `Loading.met` how many are still to be built, as
   OptiFine's own search does. Without the first, ground stays missing after [a change of world](#how-the-ground-appears): test all five orders of `many` there after a change here.
+
+## The sky after the ground
+
+Minecraft paints the sky over the whole picture first, a pack's sky in several layers, and then covers most of it with ground. `SkyLater` leaves it out there and draws it after the ground's three solid layers. Between
+the two places nothing else is drawn.
+
+- The sky is a small dome close to the camera. Drawn later, it would cover the ground, so all of it is put at the greatest depth there is: it passes only where nothing stands.
+- What is seen through, entities and rain still come after it and mix with it as before. Clouds below their height are drawn before the ground, so with clouds on everything stays in its old order.
+- The sky leaves some settings behind that the ground counts on, such as no blending. They are set where the sky is left out.
+- Its projection reaches further than the ground's. We note the four numbers when Minecraft sets it, because asking the driver for them could mean waiting for it.
 
 ## How the ground appears
 
