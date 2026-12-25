@@ -102,6 +102,13 @@ extern "C" __attribute__((visibility("default"))) jlong Java_com_atw_metal_Gl_ad
     if (!p) { std::string s=n; for (auto end:{"ARB","EXT"}) if (s.size()>3 && s.ends_with(end)) { p=dlsym(self,s.substr(0,s.size()-3).c_str()); break; } }
     env->ReleaseStringUTFChars(name,n); return (jlong)p;
 }
+int atwMake(const std::string& text,const std::string& vertex,const std::string& pixel,const int* state); bool atwHand(const char* list,size_t listed,const char* records,size_t recorded);
+extern "C" __attribute__((visibility("default"))) jint Java_com_atw_metal_Gl_make(JNIEnv* env,jclass,jobjectArray words,jintArray state) {
+    std::string w[3]; for (int i=0;i<3;++i) { auto s=(jstring)env->GetObjectArrayElement(words,i); const char* c=env->GetStringUTFChars(s,nullptr); w[i]=c; env->ReleaseStringUTFChars(s,c); } jint o[16]; env->GetIntArrayRegion(state,0,16,o); return atwMake(w[0],w[1],w[2],o);
+}
+extern "C" __attribute__((visibility("default"))) jint Java_com_atw_metal_Gl_hand(JNIEnv* env,jclass,jobject list,jobject records) {
+    auto* l=(const char*)env->GetDirectBufferAddress(list); auto* r=(const char*)env->GetDirectBufferAddress(records); return l&&r&&atwHand(l,env->GetDirectBufferCapacity(list),r,env->GetDirectBufferCapacity(records));
+}
 extern "C" void atwFrame(void);
 extern "C" __attribute__((visibility("default"))) void Java_com_atw_metal_Gl_frame(JNIEnv*,jclass) { @autoreleasepool { atwFrame(); } }
 extern "C" __attribute__((visibility("default"))) void Java_com_atw_metal_Gl_sync(JNIEnv*,jclass,jboolean on) { atw::windowSync(on); }

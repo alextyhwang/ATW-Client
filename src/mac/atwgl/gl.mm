@@ -26,15 +26,18 @@ using Mat=simd_float4x4; using V4=simd_float4; using V3=simd_float3;
 static void fit();
 namespace { id<MTLRenderPipelineState> other(uint32_t,bool); atw::Draw wipe(float,int,int,int); }
 namespace { std::string folder; void recall(); }
-static const char* const FIXED=R"msl(#include <metal_stdlib>
+/** What stands before each of our own Metal functions, also before those that ground and crowd hand over. */
+static const char* const HEAD=R"msl(#include <metal_stdlib>
 using namespace metal;
 struct FogState { float4 color; float density,start,end,scale; };
 struct LightState { float4 ambient,diffuse,position; };
 struct Builtin {
     float4x4 modelView,projection,both; float3x3 normal; float4x4 texture[2];
     LightState light[2]; float4 ambient; FogState fog;
-    float4 color,normalNow,uv[2],matAmbient,matDiffuse,line; float cutoff,rescale; float pad[2];
+    float4 color,normalNow,uv[2],matAmbient,matDiffuse,line; float cutoff,rescale; float pad[2]; // pad: how fog grows (0 straight, 1 exp, 2 exp2), and 1 when there is fog
 };
+)msl";
+static const char* const FIXED=R"msl(
 constant bool hasColor [[function_constant(0)]]; constant bool hasUv0 [[function_constant(1)]]; constant bool hasUv1 [[function_constant(2)]]; constant bool hasUv1i [[function_constant(3)]];
 constant bool hasNormal [[function_constant(4)]]; constant bool tex0 [[function_constant(5)]]; constant bool tex1 [[function_constant(6)]]; constant bool lit [[function_constant(7)]];
 constant bool fog [[function_constant(8)]]; constant bool test [[function_constant(9)]]; constant bool material [[function_constant(10)]];
@@ -105,6 +108,8 @@ struct Fbo { Attachment color[2],depth; int outputs=1; };
 struct Array { bool on=false; int size=4; unsigned type=GL_FLOAT; bool unit=false; int stride=0; const char* at=nullptr; unsigned vbo=0; int step=0; };
 struct Corner { float x,y,z; uint8_t color[4]; float nx,ny,nz,u,v,u1,v1; };
 struct Mesh { std::vector<Corner> corners; id<MTLBuffer> b=nil; uint32_t at=0; uint8_t has=0; unsigned mode=0; };
+/** A list can go while a frame that drew it is still being written down. */
+std::shared_ptr<Mesh> mesh() { return {new Mesh,[](Mesh* m) { if (m->b && !frame.over) frame.keep.push_back(m->b); delete m; }}; }
 struct ShaderObject { unsigned type; std::string source; };
 struct ProgramObject {
     std::vector<unsigned> shaders; std::map<std::string,int> places; glsl::Program code; bool linked=false;
@@ -146,7 +151,7 @@ void ready() {
     static bool once=false; if (once) return; once=true; @autoreleasepool {
     frame.start(); frame.other=other; frame.wipe=wipe; { const char* j=getenv("ATW_GL_JOIN"); frame.joins=!j||*j!='0'; }
     NSError* e=nil; auto o=[MTLCompileOptions new]; o.mathMode=MTLMathModeSafe;
-    fixedLibrary=[frame.dev newLibraryWithSource:@(FIXED) options:o error:&e]; if (!fixedLibrary) fail("fixed shader",e);
+    fixedLibrary=[frame.dev newLibraryWithSource:@((std::string(HEAD)+FIXED).c_str()) options:o error:&e]; if (!fixedLibrary) fail("fixed shader",e);
     for (auto& k:stacks) k.push_back(matrix_identity_float4x4);
     if (const char* f=getenv("ATW_GL_FOLDER")) folder=f; if (folder.empty()) folder=home(); recall();
     layouts.push_back(Layout{});
@@ -257,13 +262,14 @@ id<MTLRenderPipelineState> build(const Recipe& r,const std::string& text) { @aut
     else if (!k.program) {
         auto v=[MTLFunctionConstantValues new]; for (int i=0;i<14;++i) { bool b=k.fixed>>i&1; [v setConstantValue:&b type:MTLDataTypeBool atIndex:i]; } int op=k.fixed>>16&15; [v setConstantValue:&op type:MTLDataTypeInt atIndex:14];
         d.vertexFunction=[fixedLibrary newFunctionWithName:@"fixedVertex" constantValues:v error:&e]; d.fragmentFunction=[fixedLibrary newFunctionWithName:@"fixedPixel" constantValues:v error:&e];
+    } else if (k.program==2) { auto end=text.find('\n'),gap=text.find(' '); auto lib=library(HEAD+text.substr(end+1)); if (!lib) return nil; d.vertexFunction=[lib newFunctionWithName:@(text.substr(0,gap).c_str())]; d.fragmentFunction=[lib newFunctionWithName:@(text.substr(gap+1,end-gap-1).c_str())];
     } else { auto lib=library(((k.color&4)?"#define TILE\n":"")+headOf(k,l)+text); if (!lib) return nil; d.vertexFunction=[lib newFunctionWithName:@"vertexMain"]; d.fragmentFunction=[lib newFunctionWithName:@"fragmentMain"]; }
     if (!d.vertexFunction) { doubt(std::string("no such function: ")+(e.localizedDescription.UTF8String?:"")); return nil; }
     for (int i=0;i<k.colors;++i) { auto a=d.colorAttachments[i]; a.pixelFormat=MTLPixelFormatBGRA8Unorm; a.writeMask=((k.mask&1)?MTLColorWriteMaskRed:0)|((k.mask&2)?MTLColorWriteMaskGreen:0)|((k.mask&4)?MTLColorWriteMaskBlue:0)|((k.mask&8)?MTLColorWriteMaskAlpha:0);
         if (k.blend) { a.blendingEnabled=YES; a.sourceRGBBlendFactor=factor(k.src,false);a.destinationRGBBlendFactor=factor(k.dst,false);a.sourceAlphaBlendFactor=factor(k.sa,true);a.destinationAlphaBlendFactor=factor(k.da,true); } }
     if (k.color&2) { d.colorAttachments[1].pixelFormat=MTLPixelFormatBGRA8Unorm; d.colorAttachments[1].writeMask=MTLColorWriteMaskNone; }
     if (k.color&1) d.depthAttachmentPixelFormat=d.stencilAttachmentPixelFormat=MTLPixelFormatDepth32Float_Stencil8;
-    if (k.program!=~0u) { auto v=[MTLVertexDescriptor new];
+    if (k.program!=~0u && k.program!=2) { auto v=[MTLVertexDescriptor new];
         for (int i=0;i<Attributes;++i) if (l.format[i]) { v.attributes[i].format=MTLVertexFormat(l.format[i]); v.attributes[i].offset=l.offset[i]; v.attributes[i].bufferIndex=l.buffer[i]; }
         for (int i=0;i<4;++i) if (l.stride[i]) { v.layouts[i].stride=l.stride[i]; if (l.step[i]==255) { v.layouts[i].stepFunction=MTLVertexStepFunctionConstant; v.layouts[i].stepRate=0; } else if (l.step[i]) { v.layouts[i].stepFunction=MTLVertexStepFunctionPerInstance; v.layouts[i].stepRate=l.step[i]; } }
         d.vertexDescriptor=v; }
@@ -284,7 +290,7 @@ void recall() {
 void note() {
     if (fresh.empty()||folder.empty()) { fresh.clear(); return; } auto path=folder+"/looks"; bool there=false; if (!known.empty()) if (auto* f=fopen(path.c_str(),"rb")) { there=true; fclose(f); }
     if (auto* f=fopen(path.c_str(),there?"ab":"wb")) { if (!there) { uint32_t size=sizeof(Recipe); fwrite(VERSION,4,1,f); fwrite(&size,4,1,f); } fwrite(fresh.data(),sizeof(Recipe),fresh.size(),f); fclose(f); }
-    mkdir((folder+"/shaders").c_str(),0755); for (auto& r:fresh) if (r.code && !stored[r.code]) { stored[r.code]=true; for (auto& [n,p]:programs) if (p.hash==r.code) { if (auto* f=fopen((folder+"/shaders/"+name(r.code)).c_str(),"wb")) { fwrite(p.code.source.data(),1,p.code.source.size(),f); fclose(f); } break; } }
+    mkdir((folder+"/shaders").c_str(),0755); for (auto& r:fresh) if (r.code && !stored[r.code]) { stored[r.code]=true; if (auto own=texts.find(r.code); r.look.program==2 && own!=texts.end()) { if (auto* f=fopen((folder+"/shaders/"+name(r.code)).c_str(),"wb")) { fwrite(own->second.data(),1,own->second.size(),f); fclose(f); } continue; } for (auto& [n,p]:programs) if (p.hash==r.code) { if (auto* f=fopen((folder+"/shaders/"+name(r.code)).c_str(),"wb")) { fwrite(p.code.source.data(),1,p.code.source.size(),f); fclose(f); } break; } }
      known.insert(known.end(),fresh.begin(),fresh.end()); fresh.clear();
 }
 id<MTLRenderPipelineState> pipeline(const Look& k) {
@@ -327,7 +333,7 @@ Piece builtin() {
     simd_float3x3 m{b.modelView.columns[0].xyz,b.modelView.columns[1].xyz,b.modelView.columns[2].xyz}; auto in=simd_inverse(m); b.normal=simd_transpose(in); b.rescale=s.rescale?1/simd_length(V3{in.columns[0].z,in.columns[1].z,in.columns[2].z}):1;
     for (int i=0;i<2;++i) b.light[i]=s.light[i]?s.lights[i]:LightState{};
     b.ambient=s.ambient; b.fogColor=s.fogColor; b.density=s.density; b.start=s.start; b.end=s.end; b.scale=s.end==s.start?0:1/(s.end-s.start);
-    b.color=s.color; b.normalNow=s.normal; b.uv[0]=s.uv[0]; b.uv[1]=s.uv[1]; b.matAmbient=s.matAmbient; b.matDiffuse=s.matDiffuse; b.line=V4{s.line,0,0,0}; b.cutoff=s.cutoff; b.pad[0]=s.fogMode==GL_LINEAR?0:s.fogMode==GL_EXP?1:2; b.pad[1]=0;
+    b.color=s.color; b.normalNow=s.normal; b.uv[0]=s.uv[0]; b.uv[1]=s.uv[1]; b.matAmbient=s.matAmbient; b.matDiffuse=s.matDiffuse; b.line=V4{s.line,0,0,0}; b.cutoff=s.cutoff; b.pad[0]=s.fogMode==GL_LINEAR?0:s.fogMode==GL_EXP?1:2; b.pad[1]=s.fog;
     builtinAt=frame.room(sizeof b,256); memcpy(builtinAt.cpu,&b,sizeof b); builtinFrame=frame.number; dirty=false;
     return builtinAt;
 }
@@ -363,7 +369,7 @@ bool screenWide(const Draw& d,const Layout& l) {
 }
 Draw wipe(float z,int stencil,int w,int h) {
     Draw d; memset(&d,0,sizeof d); Look k; memset(&k,0,sizeof k); k.program=~0u; k.color=3; k.colors=1; d.pipeline=pipeline(k); d.recipe=lastBuilt; d.own=-1; Depth q; memset(&q,0,sizeof q); q.test=1; q.func=GL_ALWAYS; q.write=1; q.on=1; q.stencil=GL_ALWAYS; q.fail=q.zfail=q.pass=GL_REPLACE; q.read=q.written=255; d.reference=stencil; d.depth=depthState(q);
-    Builtin b{}; b.cutoff=z; auto at=frame.room(sizeof b,256); memcpy(at.cpu,&b,sizeof b); d.builtin=at.b; d.builtinAt=at.at; d.view[2]=d.scissor[2]=w; d.view[3]=d.scissor[3]=h; d.count=3; d.instances=1; return d;
+    Builtin b{}; b.cutoff=z; auto at=frame.room(sizeof b,256); memcpy(at.cpu,&b,sizeof b); d.builtin=at.b; d.builtinAt=at.at; d.view[2]=d.scissor[2]=w; d.view[3]=d.scissor[3]=h; d.count=3; d.instances=1; d.layer=Draw::ODD; return d;
 }
 /** Somebody looks at the game's picture after its frame has gone straight to the window. */
 void back() {
@@ -402,6 +408,9 @@ void finish(Draw& d,Layout& l,uint32_t whole) {
     memcpy(d.view,s.view,sizeof d.view); if (s.scissor) memcpy(d.scissor,s.scissorBox,sizeof d.scissor); else { d.scissor[0]=d.scissor[1]=0; d.scissor[2]=to.w; d.scissor[3]=to.h; }
     d.cull=!s.cull?0:s.cullFace==GL_BACK?1:2; d.bias=s.offset?s.units:0; d.slope=s.offset?s.slope:0; d.reference=s.reference;
     d.copies=!program && d.kind==4 && !d.rangeCount && d.count==4 && d.textures==1 && !s.blend && !z.test && !z.on && !s.scissor && (s.mask&7)==7 && !(k.fixed&~(1u|2u|16u|32u|1024u)) && d.tex[0].width==NSUInteger(to.w) && d.tex[0].height==NSUInteger(to.h) && s.view[0]==0 && s.view[1]==0 && s.view[2]==to.w && s.view[3]==to.h && fills(d,l);
+    d.layer=(z.test&&(z.func==GL_LEQUAL||z.func==GL_LESS)?Draw::NEARER:z.test?Draw::ODD:0)|(z.write?Draw::WRITES:0)|(z.on?Draw::ODD:0)|(!s.blend&&k.mask==15&&!logic?Draw::SOLID:0);
+    if (omits) { char b[260]; auto& t=d.tex[0]; snprintf(b,sizeof b,"%s %016llx%s%s%s%s%s, %s, depth %s%s%s%s, first picture %dx%d of %d",program?"shader":"fixed",program?programs[program].hash:(uint64_t)k.fixed,!program&&k.fixed&512?" tests alpha":"",!program&&k.fixed&256?" fog":"",!program&&k.fixed&128?" lit":"",!program&&k.fixed&64?" lightmap":"",!program&&k.fixed&2048?" combines":"",
+            s.blend?("blend "+std::to_string(k.src)+"/"+std::to_string(k.dst)).c_str():"solid",z.test?(z.func==GL_ALWAYS?"always":"tests"):"off",z.write?" writes":"",z.on?" stencil":"",k.mask!=15?" mask":"",d.textures?int(t.width):0,d.textures?int(t.height):0,d.textures); if (to.w!=windowW||to.h!=windowH) strncat(b," into another picture",30); d.sort=sortOf(b); }
     auto& pass=frame.pass(to); if (auto* z=target().depth.render; z && z->t && z->fresh) { if (pass.from==frame.draws.size()) { pass.clearDepth=true; pass.z=z->z; pass.stencil=z->stencil; } z->fresh=false; }
     frame.draws.push_back(d);
 }
@@ -470,7 +479,7 @@ void gather(Mesh* m,unsigned mode,int first,int count) {
 }
 /** Arrays inside a list are read now, not when the list is drawn. */
 void bake(unsigned mode,int first,int count) {
-    auto m=std::make_shared<Mesh>(); gather(m.get(),mode,first,count);
+    auto m=mesh(); gather(m.get(),mode,first,count);
     if (count) m->b=[frame.dev newBufferWithBytes:m->corners.data() length:count*sizeof(Corner) options:MTLResourceStorageModeShared];
     list->push_back([m]{ show(*m); });
 }
@@ -606,7 +615,7 @@ API void glMultiTexCoord2d(GLenum t,GLdouble u,GLdouble v) { glMultiTexCoord2f(t
 API GLboolean glIsList(GLuint n) { return lists.count(n); }
 API void glCallLists(GLsizei n,GLenum t,const GLvoid* p) { for (int i=0;i<n;++i) glCallList(listBase+(t==GL_UNSIGNED_INT||t==GL_INT?((const GLuint*)p)[i]:t==GL_UNSIGNED_SHORT||t==GL_SHORT?((const GLushort*)p)[i]:((const GLubyte*)p)[i])); }
 API void glListBase(GLuint b) { listBase=b; }
-API void glEnd(void) { drawing=false; if (!list) { show(now); return; } auto m=std::make_shared<Mesh>(now); if (!m->corners.empty()) m->b=[frame.dev newBufferWithBytes:m->corners.data() length:m->corners.size()*sizeof(Corner) options:MTLResourceStorageModeShared];
+API void glEnd(void) { drawing=false; if (!list) { show(now); return; } auto m=mesh(); *m=now; if (!m->corners.empty()) m->b=[frame.dev newBufferWithBytes:m->corners.data() length:m->corners.size()*sizeof(Corner) options:MTLResourceStorageModeShared];
     V4 color=s.color; list->push_back([m,color]{ show(*m); if (m->has&1) { s.color=color; dirty=true; } }); }
 API GLuint glGenLists(GLsizei n) { GLuint f; if (n==1) f=listNumbers.take(); else { f=listNumbers.next; listNumbers.next+=n; } for (GLsizei i=0;i<n;++i) lists[f+i]; return f; }
 API void glNewList(GLuint n,GLenum m) { ready(); if (m!=GL_COMPILE) doubt("lists that draw at once"); lists[n].clear(); list=&lists[n]; compiling=n; }
@@ -767,6 +776,47 @@ API void glGetTexParameteriv(GLenum,GLenum p,GLint* o) { auto* t=bound(); *o=!t?
 API GLboolean glIsTexture(GLuint n) { return textures.count(n); }
 API const GLubyte* glGetString(GLenum n) { switch (n) { case GL_VENDOR:return (const GLubyte*)"ATW"; case GL_RENDERER:return (const GLubyte*)"ATW Metal"; case GL_VERSION:return (const GLubyte*)"2.1 ATW Metal"; case GL_SHADING_LANGUAGE_VERSION:return (const GLubyte*)"1.20";
     case GL_EXTENSIONS:return (const GLubyte*)"GL_ARB_vertex_buffer_object GL_ARB_multitexture GL_ARB_texture_env_combine GL_ARB_framebuffer_object GL_EXT_framebuffer_object GL_EXT_blend_func_separate GL_ARB_shader_objects GL_ARB_vertex_shader GL_ARB_fragment_shader GL_ARB_shading_language_100 GL_ARB_draw_instanced GL_ARB_instanced_arrays GL_EXT_bgra GL_EXT_texture_filter_anisotropic GL_EXT_timer_query GL_ARB_texture_non_power_of_two GL_EXT_packed_depth_stencil GL_ARB_copy_buffer"; } return nullptr; }
+
+// ---- Draws handed over in one piece ----
+/** Ground and crowd bring their own Metal functions and draw with one call what took them dozens. OpenGL's state stays as it is. */
+namespace {
+struct Direct { uint32_t recipe; std::string key; id<MTLDepthStencilState> depth; uint8_t cull,layer; };
+std::vector<Direct> directs;
+int makeDirect(const std::string& text,const std::string& vertex,const std::string& pixel,const int* o) {
+    ready(); Recipe r; memset(&r,0,sizeof r); std::string all=vertex+" "+pixel+"\n"+text; r.code=hashOf(all); auto& k=r.look; k.program=2; k.colors=1; k.color=1; k.mask=o[7]; k.blend=o[0]; if (k.blend) { k.src=o[1]; k.dst=o[2]; k.sa=o[3]; k.da=o[4]; }
+    Depth z; memset(&z,0,sizeof z); if (o[5]) { z.test=1; z.func=o[5]; z.write=o[6]; } if (o[8]) { z.on=1; z.stencil=o[9]; z.fail=o[10]; z.zfail=o[11]; z.pass=o[12]; z.read=o[13]; z.written=o[14]; }
+    texts[r.code]=all; bool there; { std::lock_guard<std::mutex> l(gate); there=made.count(key(r)); } if (!there) { prepare(r,all); fresh.push_back(r); }
+    built.push_back({r,all,{}}); directs.push_back({uint32_t(built.size()-1),key(r),depthState(z),uint8_t(o[15]),uint8_t((o[5]==GL_LEQUAL||o[5]==GL_LESS?Draw::NEARER:o[5]?Draw::ODD:0)|(z.write?Draw::WRITES:0)|(z.on?Draw::ODD:0)|(!k.blend&&k.mask==15?Draw::SOLID:0))}); return directs.size();
+}
+id<MTLSamplerState> sharp() { static id<MTLSamplerState> r=[] { auto d=[MTLSamplerDescriptor new]; d.sAddressMode=d.tAddressMode=MTLSamplerAddressModeRepeat; return [frame.dev newSamplerStateWithDescriptor:d]; }(); return r; }
+struct Entry { int recipe,kind,corners,first,instances,ranges,rangeCount,own; struct { int name,at; } from[4]; int picture[4],sharp,reference,none[2]; }; static_assert(sizeof(Entry)==96);
+/** All or nothing: whether every entry can be drawn is known before the first one is. */
+bool handDirect(const char* list,size_t listed,const char* records,size_t recorded) {
+    auto* head=(const int*)list; if (listed<16 || head[0]!=1 || head[1]<0 || listed<16+size_t(head[1])*96 || head[2]<0 || size_t(head[2])>recorded) { doubt("a list of draws that is cut off"); return false; }
+    ready(); int n=head[1]; size_t bytes=head[2]; auto* e=(const Entry*)(list+16); static std::vector<id<MTLRenderPipelineState>> pipes; pipes.assign(n,nil);
+    for (int i=0;i<n;++i) { auto& x=e[i]; if (!x.recipe) continue; if (x.recipe<0||size_t(x.recipe)>directs.size()||(x.kind!=0&&x.kind!=1&&x.kind!=4)) { doubt("an unknown recipe"); return false; }
+        { auto& q=directs[x.recipe-1]; std::shared_future<id<MTLRenderPipelineState>> f; { std::lock_guard<std::mutex> l(gate); f=made[q.key]; } if (!f.valid() || f.wait_for(std::chrono::seconds(0))!=std::future_status::ready) return false; pipes[i]=f.get(); if (!pipes[i]) return false; }
+        if (x.ranges>=0 && (x.rangeCount<1 || size_t(x.ranges)+size_t(x.rangeCount)*8>bytes)) { doubt("ranges outside the records"); return false; } if (x.own>=0 && ((x.own&255)||size_t(x.own)>=bytes)) { doubt("parameters outside the records"); return false; }
+        for (auto& b:x.from) { if (b.name>0) { auto f=buffers.find(b.name); if (f==buffers.end()||!f->second.b) return false; } else if (!b.name && (b.at<0||size_t(b.at)>=bytes)) { doubt("a buffer outside the records"); return false; } }
+        for (int p:x.picture) if (p) { auto f=textures.find(p); if (f==textures.end()||!f->second->w) return false; } }
+    Target to=where(); if (!to.color[0] || to.color[1] || !to.depth) return false; Piece own{}; if (bytes) { own=frame.room(bytes,256); memcpy(own.cpu,records,bytes); } auto constants=builtin();
+    for (int i=0;i<n;++i) { auto& x=e[i]; Draw d; memset(&d,0,sizeof d);
+        if (!x.recipe) { d=wipe(0,0,to.w,to.h); Depth q; memset(&q,0,sizeof q); q.on=1; q.stencil=GL_ALWAYS; q.fail=q.zfail=q.pass=GL_REPLACE; q.read=q.written=255; d.depth=depthState(q); d.layer=Draw::ODD; }
+        else { auto& q=directs[x.recipe-1]; d.pipeline=pipes[i]; d.recipe=q.recipe; d.own=-1; d.depth=q.depth; d.cull=q.cull; d.layer=q.layer; d.reference=x.reference; d.kind=x.kind; d.count=x.corners; d.first=x.first; d.instances=x.instances; d.builtin=constants.b; d.builtinAt=constants.at;
+            if (x.own>=0) { d.uniforms=own.b; d.uniformsAt=own.at+x.own; }
+            for (int k=0;k<4;++k) if (x.from[k].name>=0) { if (x.from[k].name) { auto& b=buffers[x.from[k].name]; b.used=frame.number; d.vertex[k]=b.b; d.offset[k]=x.from[k].at; } else { d.vertex[k]=own.b; d.offset[k]=own.at+x.from[k].at; } d.buffers=k+1; } else { d.vertex[k]=constants.b; d.offset[k]=constants.at; }
+            for (int k=0;k<4;++k) { auto* t=x.picture[k]?textures[x.picture[k]].get():&white; if (!x.picture[k] && !(x.picture[0]|x.picture[1]|x.picture[2]|x.picture[3])) break; real(*t); if (t->t==frame.moved) back(); if (!frame.left.empty()) gone(t->t); t->used=frame.number; d.tex[k]=t->seen?t->seen:t->t; d.sampler[k]=x.sharp>>k&1?sharp():sampler(*t); if (x.picture[k]) d.textures=k+1; }
+            int most=x.first+x.corners; if (x.ranges>=0) { d.ranges=frame.ranges.size(); d.rangeCount=x.rangeCount; auto* r=(const uint32_t*)(records+x.ranges); int many=0; for (int k=0;k<x.rangeCount;++k) { frame.ranges.push_back({r[k*2],r[k*2+1]}); many=std::max(many,int(r[k*2+1])); } most=many; }
+            if (d.kind==4) frame.quadIndices(most/4+1);
+            memcpy(d.view,s.view,sizeof d.view); if (s.scissor) memcpy(d.scissor,s.scissorBox,sizeof d.scissor); else { d.scissor[2]=to.w; d.scissor[3]=to.h; }
+            if (omits) d.sort=sortOf("handed over: "+built[q.recipe].text.substr(0,built[q.recipe].text.find('\n'))); }
+        auto& pass=frame.pass(to); if (auto* z=target().depth.render; z && z->t && z->fresh) { if (pass.from==frame.draws.size()) { pass.clearDepth=true; pass.z=z->z; pass.stencil=z->stencil; } z->fresh=false; }
+        frame.draws.push_back(d); }
+    return true;
+}
+} // namespace
+int atwMake(const std::string& text,const std::string& vertex,const std::string& pixel,const int* state) { @autoreleasepool { return makeDirect(text,vertex,pixel,state); } }
+bool atwHand(const char* list,size_t listed,const char* records,size_t recorded) { return handDirect(list,listed,records,recorded); }
 
 // ---- Ends of frames, and clocks for tests ----
 API void glFlush(void) {}
