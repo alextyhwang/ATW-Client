@@ -325,7 +325,10 @@ void note() {
 }
 struct Found { __unsafe_unretained id<MTLRenderPipelineState> p; uint32_t recipe; };
 Found pipelineOf(const Look& k);
-id<MTLRenderPipelineState> pipeline(const Look& k) { static Near<Look,Found> near; auto f=near.get(k,[&]{ return pipelineOf(k); }); lastBuilt=f.recipe; return f.p; }
+Near<Look,Found> nearLooks;
+/** A program is gone or linked anew: what was found for it counts no more. */
+void unlearn(unsigned n) { for (auto& e:nearLooks.all) if (e.on && e.k.program==n) e.on=false; }
+id<MTLRenderPipelineState> pipeline(const Look& k) { auto f=nearLooks.get(k,[&]{ return pipelineOf(k); }); lastBuilt=f.recipe; return f.p; }
 Found pipelineOf(const Look& k) {
     auto asked=key(k); auto f=pipelines.find(asked); if (f!=pipelines.end()) return {f->second,builtIds[asked]};
     Recipe r; memset(&r,0,sizeof r); r.look=k; r.look.layout=0; r.layout=k.program==~0u?layouts[0]:layouts[k.layout]; std::string text; if (k.program && k.program!=~0u && k.program!=3) { auto& p=programs[k.program]; r.code=p.hash; r.look.program=1; text=p.code.source; }
@@ -780,12 +783,14 @@ API void glDetachShader(GLuint p,GLuint n) { auto& v=programs[p].shaders; v.eras
 API void glGetAttachedShaders(GLuint p,GLsizei m,GLsizei* n,GLuint* o) { auto& v=programs[p].shaders; int k=std::min<int>(m,v.size()); for (int i=0;i<k;++i) o[i]=v[i]; if (n) *n=k; }
 API void glBindAttribLocation(GLuint p,GLuint i,const GLchar* n) { programs[p].places[n]=i; }
 API void glLinkProgram(GLuint n) { ready(); auto& p=programs[n]; std::string v,f; for (auto i:p.shaders) (shaders[i].type==GL_VERTEX_SHADER?v:f)+=shaders[i].source; p.code=glsl::link(v,f,p.places); p.linked=p.code.error.empty(); if (!p.linked) doubt("a shader is not understood: "+p.code.error);
-    p.values.assign(std::max(16,p.code.bytes),0); for (auto& u:p.code.uniforms) memcpy(p.values.data()+u.offset,u.first.data(),std::min(u.first.size()*4,size_t(u.size))); p.units.assign(p.code.samplers.size(),0); p.dirty=true; p.hash=hashOf(p.code.source); if (p.linked) for (auto& r:known) if (r.code==p.hash) prepare(r,p.code.source);
-    std::vector<std::string> old; for (auto& [k,q]:pipelines) if (((const Look*)k.data())->program==n) old.push_back(k); for (auto& k:old) pipelines.erase(k); }
+    p.values.assign(std::max(16,p.code.bytes),0); for (auto& u:p.code.uniforms) memcpy(p.values.data()+u.offset,u.first.data(),std::min(u.first.size()*4,size_t(u.size))); p.units.assign(p.code.samplers.size(),0); p.dirty=true; p.hash=hashOf(p.code.source);
+    // The list came without this text, or the text is not beside it any more. The game links while it loads, so there is time until its first draw.
+    if (!texts.count(p.hash) || texts[p.hash].empty()) { texts[p.hash]=p.code.source; for (auto& r:known) if (r.code==p.hash && r.look.program==1) prepare(r,p.code.source); } if (p.linked) for (auto& r:known) if (r.code==p.hash) prepare(r,p.code.source);
+    unlearn(n); std::vector<std::string> old; for (auto& [k,q]:pipelines) if (((const Look*)k.data())->program==n) old.push_back(k); for (auto& k:old) pipelines.erase(k); }
 API void glGetProgramiv(GLuint n,GLenum w,GLint* o) { auto& p=programs[n]; *o=w==GL_LINK_STATUS||w==GL_VALIDATE_STATUS?p.linked:w==GL_ACTIVE_UNIFORMS?p.code.uniforms.size()+p.code.samplers.size():w==GL_ACTIVE_ATTRIBUTES?p.code.attributes.size():w==GL_ATTACHED_SHADERS?p.shaders.size():w==GL_ACTIVE_UNIFORM_MAX_LENGTH||w==GL_ACTIVE_ATTRIBUTE_MAX_LENGTH?64:0; }
 /** Every change of packs makes all programs anew. The pipelines themselves stay: the next program with the same text takes them. */
 API void glDeleteProgram(GLuint n) { auto f=programs.find(n); if (f==programs.end() || n==program) return; auto held=f->second.shaders; programs.erase(f); for (auto i:held) glDeleteShader(i);
-    std::vector<std::string> old; for (auto& [k,q]:pipelines) if (((const Look*)k.data())->program==n) old.push_back(k); for (auto& k:old) { pipelines.erase(k); builtIds.erase(k); } }
+    unlearn(n); std::vector<std::string> old; for (auto& [k,q]:pipelines) if (((const Look*)k.data())->program==n) old.push_back(k); for (auto& k:old) { pipelines.erase(k); builtIds.erase(k); } }
 API void glUseProgram(GLuint p) { program=p; }
 API void glValidateProgram(GLuint) {}
 API GLint glGetUniformLocation(GLuint p,const GLchar* n) { return uniformPlace(programs[p],n); }
