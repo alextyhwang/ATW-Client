@@ -55,6 +55,49 @@ final class Same {
         }));
     }
 
+    /** The chat over a gray screen after a frame, drawn by the game and laid down as a picture. */
+    static void chat(String as) throws Exception {
+        net.minecraft.client.Minecraft game = net.minecraft.client.Minecraft.getMinecraft();
+        Class<?> type = Class.forName("com.atw.renderboost.hud.ChatPicture");
+        Field lines = type.getDeclaredField("lines"), ready = type.getDeclaredField("ready");
+        field = type.getField("kept");
+        lines.setAccessible(true);
+        ready.setAccessible(true);
+        name = as;
+        left = 1;
+        frames = 0;
+        off = new double[1];
+        worst = -1;
+        file = new File(Measure.plan() + ".same-" + as + ".png");
+        int[][] out = new int[2][];
+        game.getFramebuffer().bindFramebuffer(true);
+        for (int on = 0; on < 2; on++) {
+            field.setBoolean(null, on == 1);
+            game.entityRenderer.setupOverlayRendering();
+            net.minecraft.client.renderer.GlStateManager.enableBlend();
+            net.minecraft.client.renderer.GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+            net.minecraft.client.renderer.GlStateManager.disableAlpha();
+            net.minecraft.client.renderer.GlStateManager.pushMatrix();
+            net.minecraft.client.renderer.GlStateManager.translate(0F, new net.minecraft.client.gui.ScaledResolution(game).getScaledHeight() - 48, 0F);
+            if (on == 1) {
+                lines.setInt(null, -1);
+                draw(game);
+                type.getMethod("before").invoke(null);
+            }
+            GL11.glClearColor(.4F, .5F, .3F, 1);
+            GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
+            draw(game);
+            net.minecraft.client.renderer.GlStateManager.popMatrix();
+            wide = game.displayWidth / 2;
+            high = game.displayHeight / 2;
+            out[on] = read(0, 0);
+        }
+        if (!ready.getBoolean(null)) Measure.say("ERROR no picture of the chat");
+        compare(out[0], out[1]);
+    }
+
+    private static void draw(net.minecraft.client.Minecraft game) { game.ingameGUI.getChatGUI().drawChat(game.ingameGUI.getUpdateCounter()); }
+
     private static int[] one(Object real, java.lang.reflect.Method method, Object[] with, boolean on) throws Exception {
         FloatBuffer model = BufferUtils.createFloatBuffer(16), lens = BufferUtils.createFloatBuffer(16);
         IntBuffer window = BufferUtils.createIntBuffer(16);
@@ -73,6 +116,10 @@ final class Same {
         GL11.glPopAttrib();
         field.setBoolean(null, on);
         method.invoke(real, with);
+        return read(px, py);
+    }
+
+    private static int[] read(int px, int py) {
         ByteBuffer read = BufferUtils.createByteBuffer(wide * high * 4);
         GL11.glReadPixels(px, py, wide, high, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, read);
         int[] out = new int[wide * high];

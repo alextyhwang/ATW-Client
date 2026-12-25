@@ -194,6 +194,8 @@ public final class Frames {
         if (++turn >= 3) GL33.glGetQueryObjectui64(LATER[turn % 3], GL15.GL_QUERY_RESULT);
         swapped += System.nanoTime() - swapFrom;
         swaps++;
+        // Nothing is swapped, so nobody calls swapDone.
+        Flip.next();
         return true;
     }
 

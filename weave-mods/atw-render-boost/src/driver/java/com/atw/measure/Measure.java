@@ -142,6 +142,8 @@ public final class Measure implements Runnable {
             case "chip": Chip.start(); break;
             // calls NAME FRAMES: who makes which OpenGL calls in the next frames. Needs -Datw.measure.calls=true, and the game is slow meanwhile.
             case "calls": Calls.start(w[1], Integer.parseInt(w[2]), plan); break;
+            // samechat NAME: the chat both ways, after the next frame.
+            case "samechat": Frames.window = () -> { try { Same.chat(w[1]); } catch (Exception | LinkageError failed) { say("ERROR samechat " + failed); } }; break;
             // same NAME FRAMES CLASS FIELD: our map painted with that switch off and on in the same frame.
             case "same": Same.start(w[1], Integer.parseInt(w[2]), w[3], w[4], plan); break;
             case "size":
