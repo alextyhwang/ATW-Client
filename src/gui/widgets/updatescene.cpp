@@ -221,9 +221,12 @@ void UpdateScene::leave(const QPixmap& behind) {
 
 void UpdateScene::tell(const UpdateNews& next, bool plays) {
     using Step = UpdateNews::Step;
+    playing = plays;
+    // This scene tells of an update that is done. Meanwhile the launcher asks whether there is a newer one, and the answer has no news for it.
+    if (arrives)
+        return showButtons();
     const Step before = news.step;
     news = next;
-    playing = plays;
     // What a download takes of the whole, when there is one.
     if (next.step == Step::Getting)
         had = 0.8;
