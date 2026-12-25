@@ -14,6 +14,8 @@ new Lunar or OptiFine must cost speed at worst, never a picture.
 | `ActiveChunkHook` | `World.setActivePlayerChunksAndCheckLight` skips chunks an earlier player already added. Same chunks, same order, same light checks | the two nested loops look different; past 64 players' places it runs the old loops | `-Datw.renderboost.uniqueChunks=false` |
 | `ChunkBufferHook` | Chunk building starts with small buffers. Minecraft enlarges one when a chunk needs it | a size is not Minecraft's own | `-Datw.renderboost.leanChunkBuffers=false` |
 | `TextureReadHook` | Reads the pixels of standard pictures directly for uploads, with every graphics driver | custom image classes, premultiplied alpha, parts of a picture: `getRGB` as before | `ATW_FAST_TEXTURE_READ=0` |
+| `GroundHook`, regions | One draw for each of OptiFine's Render Regions and layer, see [below](#the-ground) | a shader pack, Render Regions off, a field or a place in the code it needs is missing. Off on a Mac until it is measured there | `-Datw.ground.regions=false` |
+| `GroundHook`, sides | Leaves out the sides of blocks that look away from the camera | the same, and water | `-Datw.ground.sides=false` |
 
 On a Mac also these, and the three of the next section ([why, and the numbers](../../docs/PERFORMANCE.md#189-on-the-mac)). `-Datw.mac.fast=false` switches them off (`MacOptions`):
 
@@ -42,6 +44,18 @@ that a trick ran; `ready` at the start says no more than that the code was recog
 
 A mod that changes light during the particle pass would see old values: `ATW_PARTICLE_LIGHT=0`. In a throwaway copy `ATW_LAB_DISPOSABLE=1` with `ATW_LAB_CHECK_LIGHT=1` compares every hit with the
 real value and reports after 100,000. Never time such a run.
+
+## The ground
+
+OptiFine draws the pieces in the order in which it found them and begins a new draw whenever the next one lies in another region, hundreds of times a frame. `Ground` puts the pieces of a region together. The regions go from
+near to far by the number of cells between them and the camera, water from far to near. Along any line of sight that number only grows, so the order is a true one. Inside a region OptiFine's order stays.
+
+`GroundSides` sorts the sides of a piece by where they look when it is built, on the building thread. While drawing, those that all look away are not sent: the graphics chip would throw them away one by one. Whatever does not lie flat
+in one of the six directions is always drawn, and sides of one direction keep their order, because some lie on top of each other (grass on dirt).
+
+- A piece that moved to another place keeps its buffer. So one buffer can hold pieces of several regions: group by buffer **and** corner, or whole landscapes vanish.
+- Where the picture is taken from comes from `ActiveRenderInfo`, not from the player: third person and view bobbing move it.
+- Both switches are static fields, so [the lobby](../../docs/LOBBY.md) can compare them within one start.
 
 ## The name parse cache
 

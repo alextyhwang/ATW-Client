@@ -52,6 +52,10 @@ word one to two seconds earlier.
 
 | Change | Before | After | Kept |
 |---|---|---|---|
+| 1.8.9: sides of blocks that look away from the camera are not sent (`GroundSides`), on top of the next row. Same pictures at nine places | B over terrain, 12 chunks, turning: 297 and 307 FPS, 1% low 159 and 172, graphics chip 3.3 ms | 388 and 385 FPS, 202 and 199, 2.6 ms. A in the lobby: 0.02 ms more on the game's thread, the frame the same | yes |
+| 1.8.9: one draw for each Render Region and layer instead of one whenever the next piece lies in another region (`Ground`) | A in the lobby, drawing the ground 0.35 ms; B 0.66 ms | A 0.07 ms; B 0.25 ms | yes, off on the Mac until measured |
+| The same as triangles from a list the graphics card reads by itself, without the geometry shader Zink uses for quads | A in the lobby 0.074 ms | 0.072 ms | no: nothing beyond the noise |
+| 1.8.9: the search for the ground in view without the camera's direction, so that turning needs no new one. It misses nothing OptiFine finds | A in the lobby, all that belongs to it: 0.20 ms; B 0.73 ms | A 0.16 ms, surely less but the frame the same; B 0.71 ms, within the noise | not yet: little for what it risks. What else takes that time is open |
 | 1.8.9: all names above heads, with levels, from one buffer (`crowd.Names`); each name is asked anew about once in 50 ms at a moment of its own, not all in the frame of a tick. December 25, the [lobby](LOBBY.md), A B B A in one start | A 174 and 159 FPS, 1% low 62 and 51, 0.1% low 25 and 37, 1.25 MB of garbage a frame | A 193 and 228 FPS, 1% low 74 and 98, 0.1% low 59 and 76, 0.62 MB | yes. Equal rounds differ by up to 18 %, but both new ones beat both old ones |
 | 1.8.9 on the Mac, sharp picture with 40 players and outlines, 12 chunks; two to four rounds each, in turns. The ground from vertex buffers instead of display lists, which OptiFine takes while Render Regions are on and cannot work | C 70 FPS, 1% low 49 | 117, 56 | yes |
 | The same: players, labels and particles in fewer draws, as on Zink, with shaders for OpenGL 2.1; marks cleared around a player only. Same pixels | C 117 FPS | 143 to 168 | yes |
