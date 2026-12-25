@@ -24,6 +24,7 @@
 
 namespace {
 constexpr double kFast = 1.5, kSlow = .6;       // the same calm flight all the way
+constexpr double kRush = 2., kLongest = 5.;     // only for a menu that is there so much too soon that it would wait longer than this many seconds
 constexpr double kRoom = 1.;                    // never slower in a room: only the endings have more than 60 pictures a second
 constexpr double kGlide = .25;                  // in an ending, for a menu that comes much later than thought: its 240 pictures are 60 new ones a second then
 constexpr double kDrift = 16., kCreep = .04;     // that glide becomes slower in the last seconds of film, by this time constant, and never stands still
@@ -155,7 +156,7 @@ double FilmPace::rest(int more) const {
     return sum + goalEnd - goal;
 }
 
-bool FilmPace::tooFar() const { return hurried && (atSpawn() ? rest(0) / kSpawnFast > kSpawnPatience : rest(0) / kFast > kPatience); }
+bool FilmPace::tooFar() const { return hurried && (atSpawn() ? rest(0) / kSpawnFast > kSpawnPatience : rest(0) / kRush > kPatience); }
 
 double FilmPace::settled() const {
     const double over = hurried && inEnding() && !atSpawn() ? std::min(1., std::max(0., 1 - (goalEnd - place) / kStill)) : 0;
@@ -191,7 +192,7 @@ void FilmPace::step(double dt) {
         wanted = std::min(kSpawnFast, std::max(2., way / .25));
     } else if (hurried) {
         // Never faster than the flight is, however much is left: a menu that waits a second longer is better than a rush.
-        wanted = std::max(.95, std::min(kFast, way / 1.3));
+        wanted = std::max(.95, std::min(std::min(kRush, std::max(kFast, way / kLongest)), way / 1.3));
     } else if (room >= 0) {
         wanted = std::min(kFast, std::max(kRoom, even));
     } else {
