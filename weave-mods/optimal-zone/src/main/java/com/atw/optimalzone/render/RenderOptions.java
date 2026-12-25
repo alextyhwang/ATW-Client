@@ -19,6 +19,8 @@ public final class RenderOptions {
     /** The hooks for crowds. The names can also be switched while the game runs ({@code crowd.Names.on}). */
     public static final boolean CROWD = enabled("ATW_CROWD", ZINK);
     public static final boolean CROWD_NAMES = CROWD && enabled("ATW_CROWD_NAMES", true);
+    /** Lunar is asked about somebody less often while nothing about them changes. */
+    public static final boolean CROWD_CALM = enabled("ATW_CROWD_CALM", true);
     public static final boolean CROWD_BODIES = CROWD && enabled("ATW_CROWD_BODIES", true);
     public static final boolean CROWD_OUTLINES = CROWD_BODIES && enabled("ATW_CROWD_OUTLINES", true);
     public static final boolean FAST_TERRAIN = enabled("ATW_FAST_TERRAIN", false);

@@ -11,6 +11,11 @@ import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.client.renderer.entity.RendererLivingEntity;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.scoreboard.ScoreObjective;
+import net.minecraft.scoreboard.ScorePlayerTeam;
+import net.minecraft.scoreboard.Scoreboard;
+import net.minecraft.scoreboard.Team;
 import net.minecraft.util.IntHashMap;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
@@ -20,15 +25,19 @@ import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Objects;
 
 /**
- * The names above heads in two draws for all of them. Lunar's own code still decides what stands there: about once in 50 ms a name is drawn in the old way with its
- * end cut off, and we write down the plate and the texts instead of drawing them ({@link CrowdHook}). In the frames between, only its place moves.
+ * The names above heads in two draws for all of them. Lunar's own code still decides what stands there: a name is drawn in the old way with its end cut off,
+ * and we write down the plate and the texts instead of drawing them ({@link CrowdHook}). That happens within 50 ms after anything a name is made of has changed, and twice a
+ * second in any case. A name that changes for a reason we do not know (moving colors) is asked every 50 ms from then on. In the frames between, only its place moves.
  */
 public final class Names {
     /** The switch. Can change at any time. */
     public static boolean on = RenderOptions.CROWD_NAMES;
-    private static final long FRESH = 50_000_000L, REFUSED = 1_000_000_000L, GONE = 3_000_000_000L;
+    /** Without this, all names are asked every 50 ms. */
+    public static boolean calm = RenderOptions.CROWD_CALM;
+    private static final long FRESH = 50_000_000L, SURE = 500_000_000L, LIVELY = 5_000_000_000L, REFUSED = 1_000_000_000L, GONE = 3_000_000_000L;
 
     private static final class Line {
         float x, y, z;
@@ -37,7 +46,7 @@ public final class Names {
         final ArrayList<int[]> places = new ArrayList<>(2);    // page, first quad, quads
     }
 
-    private static final class Tag {
+    static final class Tag {
         final int id;
         Entity who;
         Line[] lines = {};
@@ -45,9 +54,41 @@ public final class Names {
         Line[] level = {};
         String first, second;
         int colors;
-        long read, seen;
-        boolean refused;
+        /** When it was asked, when the signs were looked at, when it was on screen, and until when it is asked all the time. */
+        long read, looked, seen, lively;
+        boolean refused, gone;
+        /** What the name was made of when it was asked. */
+        String custom, prefix, suffix;
+        Team.EnumVisible visible;
+        int signs, score;
         Tag(int id) { this.id = id; }
+
+        /** Compares the signs with the last ones and keeps them. */
+        boolean same(Entity who) {
+            String name = null, before = null, after = null;
+            Team.EnumVisible seen = null;
+            int points = 0, now = global * 32 + Float.floatToRawIntBits(who.height);
+            Minecraft game = Minecraft.getMinecraft();
+            if (who.isInvisible()) now ^= 1;
+            if (who.riddenByEntity != null) now ^= 2;
+            if (game.getRenderManager().pointedEntity == who) now ^= 4;
+            Entity eye = game.getRenderManager().livingPlayer;
+            double far = eye == null ? 0 : who.getDistanceSqToEntity(eye);
+            if (far < 100) now ^= 8;
+            if (far < 4096) now ^= 16;
+            if (who instanceof EntityPlayer player) {
+                Team team = player.getTeam();
+                if (team != null) seen = team.getNameTagVisibility();
+                if (team instanceof ScorePlayerTeam mine) { before = mine.getColorPrefix(); after = mine.getColorSuffix(); }
+                if (far < 100 && below != null) points = player.getWorldScoreboard().getValueFromObjective(player.getName(), below).getScorePoints();
+            } else {
+                name = who.getCustomNameTag();
+                if (who.getAlwaysRenderNameTag()) now ^= 1 << 31;
+            }
+            boolean same = now == signs && points == score && seen == visible && Objects.equals(name, custom) && Objects.equals(before, prefix) && Objects.equals(after, suffix);
+            signs = now; score = points; visible = seen; custom = name; prefix = before; suffix = after;
+            return same;
+        }
     }
 
     private static final IntHashMap<Tag> TAGS = new IntHashMap<>();
@@ -58,8 +99,12 @@ public final class Names {
     private static boolean[] taken = new boolean[256];
     private static int labels, shown;
     private static long now, last;
-    private static int budget;
-    private static boolean open, reported;
+    /** How many names may be looked at in this frame, and how many asked without a sign. The rest of a name goes over to the next frame. */
+    private static double looks, asks;
+    /** Changes with whatever counts for all names, and what stands below them. */
+    private static int global;
+    private static ScoreObjective below;
+    private static boolean open, reported, moved;
     private static Object world, font;
     private static int fontMark;
 
@@ -86,12 +131,20 @@ public final class Names {
             fontMark = mark;
         }
         // The same share of all names in every frame, so that no frame is longer than the others.
-        budget = 1 + (int) Math.min(ALL.size(), ALL.size() * (double) (now - last) / FRESH);
+        looks = share(looks, ALL.size(), now - last, FRESH);
+        asks = share(asks, ALL.size(), now - last, SURE);
         last = now;
+        Scoreboard board = game.theWorld == null ? null : game.theWorld.getScoreboard();
+        below = board == null ? null : board.getObjectiveInDisplaySlot(2);
+        Team own = game.thePlayer == null ? null : game.thePlayer.getTeam();
+        global = (below == null ? 0 : below.getDisplayName().hashCode()) * 31 + System.identityHashCode(own) * 4 + (game.gameSettings.hideGUI ? 1 : 0) + (game.gameSettings.thirdPersonView != 0 ? 2 : 0);
         for (int i = 3; i < labels * 4; i += 4) places[i] = LabelShader.HIDDEN;
         shown = 0;
         open = true;
     }
+
+    /** What may be done in this frame so that everybody has their turn once in that time: never two rounds at once, and never nothing for long. */
+    static double share(double left, int many, long passed, long time) { return Math.min(many + 1, Math.min(1, left) + Math.max(1, many) * Math.min(1, (double) passed / time)); }
 
     /** Names for the game to draw, once the bodies stand: before that, they would shine through whoever comes later. */
     private static final class Old {
@@ -112,22 +165,52 @@ public final class Names {
     /** In place of the call that draws an entity's name. */
     public static void draw(Render<Entity> render, Entity who, double x, double y, double z) {
         if (!open || writing || !(render instanceof RendererLivingEntity) || who.isSneaking()) { old(render, who, x, y, z); return; }
+        draw(tag(who), render, who, x, y, z, Game.light(true), Game.light(false));
+    }
+
+    private static Tag tag(Entity who) {
         Tag tag = TAGS.lookup(who.getEntityId());
         if (tag == null) {
             tag = new Tag(who.getEntityId());
             TAGS.addKey(tag.id, tag);
             ALL.add(tag);
         }
+        return tag;
+    }
+
+    /** For somebody whose body is ours: they know their name's record and their light. */
+    @SuppressWarnings("unchecked")
+    static void draw(Bodies.Rig rig, double x, double y, double z, int block, int sky) {
+        Render<Entity> render = (Render<Entity>) (Render<?>) rig.render;
+        if (!open || writing || rig.sneaks) { old(render, rig.who, x, y, z); return; }
+        if (rig.tag == null || rig.tag.gone) rig.tag = tag(rig.who);
+        draw(rig.tag, render, rig.who, x, y, z, block, sky);
+    }
+
+    private static void draw(Tag tag, Render<Entity> render, Entity who, double x, double y, double z, int block, int sky) {
         tag.seen = now;
         boolean other = tag.who != who;
         if (tag.refused && !other && now - tag.read < REFUSED) { old(render, who, x, y, z); return; }
-        if (other || tag.refused || now - tag.read > FRESH && budget-- > 0) {
+        boolean ask = other || tag.refused, unknown = false;
+        if (!ask && now - tag.looked > FRESH && looks >= 1) {
+            looks--;
+            tag.looked = now;
+            ask = !calm || !tag.same(who) || now < tag.lively;
+            if (!ask && now - tag.read > SURE && asks >= 1) { asks--; ask = unknown = true; }
+        }
+        if (ask) {
+            if (other) { tag.same(who); tag.looked = now; }
             tag.who = who;
             tag.read = now;
+            moved = false;
+            Clock.in(Clock.NAME_ASK);
             tag.refused = !write(tag, render, who, x, y, z);
+            Clock.out(Clock.NAME_ASK);
             if (tag.refused) { old(render, who, x, y, z); return; }
+            if (moved && (unknown || now < tag.lively)) tag.lively = now + LIVELY;
         }
-        float light = LabelShader.light(Game.light(true), Game.light(false));
+        if (tag.lines.length == 0) return;
+        float light = LabelShader.light(block, sky);
         for (Line line : tag.lines) show(line, x, y, z, light);
     }
 
@@ -144,22 +227,24 @@ public final class Names {
                 reported = true;
                 OptimalZoneMod.log("[ATW Overlay] Names of a crowd in one buffer");
             }
+            Clock.in(Clock.NAME_DRAW);
             try { Labels.draw(places, labels); }
             catch (RuntimeException | LinkageError error) {
                 on = false;
                 OptimalZoneMod.log("[ATW Overlay] Names in the old way: " + error);
             }
+            Clock.out(Clock.NAME_DRAW);
         }
         for (int i = ALL.size() - 1, looked = 0; i >= 0 && looked < 8; i--, looked++) {
             // A few in each frame, the list turns by itself.
             Tag tag = ALL.get(i);
-            if (now - tag.seen > GONE) { ALL.remove(i); TAGS.removeObject(tag.id); drop(tag.lines); drop(tag.level); }
+            if (now - tag.seen > GONE) { ALL.remove(i); TAGS.removeObject(tag.id); tag.gone = true; drop(tag.lines); drop(tag.level); }
         }
         if (ALL.size() > 8) ALL.add(0, ALL.remove(ALL.size() - 1));
     }
 
     static void clear() {
-        for (Tag tag : ALL) TAGS.removeObject(tag.id);
+        for (Tag tag : ALL) { TAGS.removeObject(tag.id); tag.gone = true; }
         ALL.clear();
         for (int page : PAGES) bank(page).clear();
         Arrays.fill(taken, false);
@@ -189,9 +274,14 @@ public final class Names {
         boolean same = found.size() == tag.lines.length;
         for (int i = 0; same && i < found.size(); i++) same = found.get(i).quads.same(tag.lines[i].quads);
         if (same) {
-            for (int i = 0; i < tag.lines.length; i++) { tag.lines[i].x = found.get(i).x; tag.lines[i].y = found.get(i).y; tag.lines[i].z = found.get(i).z; }
+            for (int i = 0; i < tag.lines.length; i++) {
+                Line a = tag.lines[i], b = found.get(i);
+                moved |= Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.z - b.z) > 1e-3;
+                tag.lines[i].x = found.get(i).x; tag.lines[i].y = found.get(i).y; tag.lines[i].z = found.get(i).z;
+            }
             return true;
         }
+        moved = true;
         drop(tag.lines);
         tag.lines = found.toArray(new Line[0]);
         for (Line line : tag.lines) keep(line);

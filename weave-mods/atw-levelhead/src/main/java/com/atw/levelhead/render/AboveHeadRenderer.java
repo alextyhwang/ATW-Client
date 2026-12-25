@@ -17,6 +17,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.potion.Potion;
+import net.minecraft.scoreboard.ScorePlayerTeam;
 import net.minecraft.scoreboard.Team;
 import net.weavemc.api.event.RenderLivingEvent;
 import org.lwjgl.opengl.GL11;
@@ -26,7 +27,7 @@ public class AboveHeadRenderer {
     private static final int FOOTER_COLOR = 0xFFFF55;
     private static final int NICKED_COLOR = 0xFF5555;
 
-    private static final long KEPT = 50_000_000L;
+    private static final long KEPT = 50_000_000L, NAMED = 500_000_000L;
 
     private final ATWLevelHead mod;
     private final Map<EntityPlayer, Known> tags = new WeakHashMap<>();
@@ -46,34 +47,41 @@ public class AboveHeadRenderer {
         }
 
         EntityPlayer player = (EntityPlayer) entity;
-        if (!shouldRender(player)) return;
-        LevelTag tag = tag(player);
-        if (tag == null) return;
+        if (player.riddenByEntity != null || player.isSneaking()) return;
+        Known known = known(player);
+        if (known.tag == null) return;
 
-        double yOffset = 0.32D;
-        if (player.worldObj != null
-                && player.worldObj.getScoreboard().getObjectiveInDisplaySlot(2) != null
-                && Minecraft.getMinecraft().thePlayer != null
-                && player.getDistanceSqToEntity(Minecraft.getMinecraft().thePlayer) < 100.0D) {
-            yOffset = 0.62D;
-        }
-
-        drawName(tag, player, event.getX(), event.getY() + yOffset, event.getZ());
+        double yOffset = known.lifted ? 0.62D : 0.32D;
+        drawName(known.tag, player, event.getX(), event.getY() + yOffset, event.getZ());
     }
 
-    /** Asked anew every 50 ms, for each player at a moment of their own: the name is a costly question, and the same one in every frame. */
-    private LevelTag tag(EntityPlayer player) {
+    /**
+     * Asked anew every 50 ms, for each player at a moment of their own: all of it is the same in every frame. The full name costs the most, because Lunar builds it anew each
+     * time: only when their team shows something else, and twice a second.
+     */
+    private Known known(EntityPlayer player) {
         long now = System.nanoTime();
         Known known = tags.get(player);
-        if (known != null && now - known.until < 0) return known.tag;
+        if (known != null && now - known.until < 0) return known;
         if (known == null) tags.put(player, known = new Known());
         known.until = now + KEPT - Math.floorMod(now - player.getEntityId() * 7_919_000L, KEPT);
         known.tag = null;
-        String name = ATWLevelHead.formattedName(player);
-        if (name == null || name.contains("\u00a7k") || ATWLevelHead.isHypixelNpcDisplayName(name)) return null;
+        if (!shouldRender(player)) return known;
+        Minecraft mc = Minecraft.getMinecraft();
+        known.lifted = player.worldObj != null && player.worldObj.getScoreboard().getObjectiveInDisplaySlot(2) != null && player.getDistanceSqToEntity(mc.thePlayer) < 100.0D;
+        ScorePlayerTeam team = player.getTeam() instanceof ScorePlayerTeam ? (ScorePlayerTeam) player.getTeam() : null;
+        String before = team == null ? "" : team.getColorPrefix(), after = team == null ? "" : team.getColorSuffix();
+        if (known.name == null || now - known.named > NAMED || !before.equals(known.before) || !after.equals(known.after)) {
+            known.name = ATWLevelHead.formattedName(player);
+            known.named = now;
+            known.before = before;
+            known.after = after;
+        }
+        String name = known.name;
+        if (name == null || name.contains("\u00a7k") || ATWLevelHead.isHypixelNpcDisplayName(name)) return known;
         known.tag = mod.getTag(player.getUniqueID());
         if (known.tag == null) mod.queueRenderedPlayer(player, name);
-        return known.tag;
+        return known;
     }
 
     /** Overlay draws all names of a frame at once and takes our line along. It is another jar and may be missing or switched off. */
@@ -99,7 +107,9 @@ public class AboveHeadRenderer {
     }
 
     private static final class Known {
-        long until;
+        long until, named;
+        String name, before, after;
+        boolean lifted;
         LevelTag tag;
     }
 
@@ -109,13 +119,10 @@ public class AboveHeadRenderer {
                 || ATWLevelHead.isHypixelNpcName(player.getName())) {
             return false;
         }
-        if (player.isInvisible() || player.isInvisibleToPlayer(mc.thePlayer) || player.isSneaking()) {
+        if (player.isInvisible() || player.isInvisibleToPlayer(mc.thePlayer)) {
             return false;
         }
         if (player.isPotionActive(Potion.invisibility)) {
-            return false;
-        }
-        if (player.riddenByEntity != null) {
             return false;
         }
         if (player.getDistanceSqToEntity(mc.thePlayer) > 4096.0D) {
