@@ -44,8 +44,8 @@ Why it is faster: the Mac waits for its graphics chip. Apple's OpenGL gives it t
 
 ## The way back
 
-`Gl.trust` decides at each start. Apple's OpenGL draws when `apple` is newer than the library, when the last game did not reach 600 frames, or when two games in a row did not end by themselves. The reason stands in the
-game's log, `This start takes Apple's OpenGL`. A newer library gets a new chance.
+`Gl.trust` decides at each start. Apple's OpenGL draws when there is a file `apple`, when the last game did not reach 600 frames, or when two games in a row did not end by themselves. The reason stands in the
+game's log, `This start takes Apple's OpenGL`. Another library gets a new chance: `library` holds the size and checksum of the last one. Not the date, as an update gives its files the date they were made.
 
 No frame for 8 seconds: a watch (`watchOver`) has Java write down where every thread stands, in the launcher's `main.log`. When the game waits for something of ours all that time, that is written into `apple` too.
 
