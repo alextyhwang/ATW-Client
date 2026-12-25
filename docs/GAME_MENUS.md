@@ -40,6 +40,8 @@ which of Lunar's screens may open: [BRANDING.md](BRANDING.md#lunars-look-never-s
 - Less room takes away: two cards in a row, tabs without the mark beside them, no picture above a
   mod's words, no hint in the Esc menu, no choice between all and enabled mods. Never make letters smaller.
 - While somebody drags the window's edge, the next larger size waits for 24 more pixels, so it cannot flicker between two.
+- **`Paint.s` is asked for in `Paint.open`, never kept.** Buttons on Minecraft's own screens borrow it for their GUI scale; `Paint.close` gives it back. What is laid out before anything is
+  drawn, such as Lunar's main menu, calls `Paint.measure` first (`MainMenu.arrange`), or it takes the size of the screen before. `RoomTest` goes there and back.
 - World pictures, the minimap and Lunar's HUD have their own scale, and Minecraft's GUI scale stays the player's.
 
 ### Letters
