@@ -34,7 +34,7 @@ which of Lunar's screens may open: [BRANDING.md](BRANDING.md#lunars-look-never-s
 
 - **On a screen with more pixels for a point, such as a MacBook's, a GUI pixel has two points** where that leaves 540 x 320 of them: 4 real pixels in a window of 2400 x 1560 and also of 2400 x 1350.
   With 3 a capital is 9 points tall, which is hard to read. The page takes less room before its letters get smaller. `Paint.screen` asks the game; `-Datw.pointScale=2` pretends in a test.
-- More room gives more, not larger: four cards in a row and more rows from about 1840 real pixels at 2. Less room takes away: two cards in a row, tabs without the mark beside them, no picture above a
+- More room gives more, not larger: four cards in a row and more rows from about 1830 real pixels at 2. Less room takes away: two cards in a row, tabs without the mark beside them, no picture above a
   mod's words, no hint in the Esc menu. Never make letters smaller.
 - While somebody drags the window's edge, the next larger size waits for 24 more pixels, so it cannot flicker between two.
 - World pictures, the minimap and Lunar's HUD have their own scale, and Minecraft's GUI scale stays the player's.

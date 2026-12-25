@@ -52,7 +52,7 @@ final class AccountList {
     static void draw(float left, float top, float plateFace, float lettering) {
         x = left; y = top; face = plateFace; letters = Type.of(lettering); scale = plateFace / DESIGN_FACE;
         String name = Mc.mc().getUser().getName(), id = Mc.userId().replace("-", "");
-        plate = (94 + Page.width(name, Type.ROW)) * scale;
+        plate = (98 + Page.width(name, Type.ROW)) * scale;
 
         List<Row> rows = new ArrayList<>();
         List<Bridge.Person> rest = new ArrayList<>();

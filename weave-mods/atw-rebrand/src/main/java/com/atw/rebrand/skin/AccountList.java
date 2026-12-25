@@ -59,7 +59,7 @@ public final class AccountList {
     /** Lunar returns to this size whenever the list closes. */
     private static void measure(Object switcher) {
         name = signedIn();
-        plate = (94 + Page.width(shownName(name), Type.ROW)) * scale;
+        plate = (98 + Page.width(shownName(name), Type.ROW)) * scale;
         Lunar.set(switcher, LunarNames.ACCOUNT_WIDTH, plate / unit);
         Lunar.set(switcher, LunarNames.ACCOUNT_HEIGHT, face / unit);
     }
