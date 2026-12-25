@@ -204,6 +204,38 @@ QFont font(qreal wanted, bool bold) {
     return result;
 }
 
+void shadowed(QPainter& painter, const QPointF& at, const QString& words, const QColor& color) {
+    const QPointF below = at + QPointF(0, 2);
+    if (!painter.font().bold()) {
+        painter.setPen(QColor(0, 0, 0, 90));
+        painter.drawText(below, words);
+    } else if (!words.isEmpty()) {
+        // Both layers are one picture in real pixels, or they would be darker where they lie over each other.
+        painter.save();
+        const QTransform there = painter.deviceTransform();
+        const QFontMetricsF metrics(painter.font());
+        const QRect area = there.mapRect(metrics.boundingRect(words).translated(below)).toAlignedRect().adjusted(-2, -2, 2, 6);
+        QImage layer(area.size(), QImage::Format_ARGB32_Premultiplied);
+        layer.fill(Qt::transparent);
+        QPainter ink(&layer);
+        ink.setPen(Qt::black);
+        const int cell = qRound(QFontInfo(painter.font()).pixelSize() * there.m22() / kCells);
+        for (int deeper = 0; deeper <= qMax(1, cell / 2); ++deeper) {
+            ink.setTransform(there * QTransform::fromTranslate(-area.left(), -area.top() + deeper));
+            ink.setFont(painter.font());
+            ink.drawText(below, words);
+        }
+        ink.end();
+        painter.setWorldTransform(QTransform());
+        painter.setRenderHint(QPainter::SmoothPixmapTransform, false);
+        painter.setOpacity(painter.opacity() * 90 / 255);
+        painter.drawImage(painter.deviceTransform().inverted().mapRect(QRectF(area)), layer);
+        painter.restore();
+    }
+    painter.setPen(color);
+    painter.drawText(at, words);
+}
+
 // ---- Application theme -----------------------------------------------------
 
 // The buttons in the accent's color.
@@ -485,6 +517,22 @@ QLabel#signInBig {
 QLabel#signInName {
     color: #E7EDF9;
     font-size: %5;
+}
+QLineEdit#value {
+    background-color: transparent;
+    color: #BFBFBF;
+    border-bottom: 2px solid transparent;
+    padding: 0px 4px 0px 4px;
+}
+QLineEdit#value:hover {
+    background-color: #2B2B2E;
+    border-bottom-color: #45454B;
+    color: #E7EDF9;
+}
+QLineEdit#value:focus {
+    background-color: #1B1B1E;
+    border-bottom-color: #4779D8;
+    color: #E7EDF9;
 }
 QLineEdit#password, QLineEdit#password:focus, QLineEdit#password:hover {
     background-color: #1B1B1E;

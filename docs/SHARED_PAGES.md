@@ -21,7 +21,8 @@ Four pages the launcher and the game both have, and what a mod's words are. The 
 ## Mods
 
 **In the launcher** the tab is one list for the chosen version. A dot marks the mods no other client has. What the game needs, or only gets faster by, is behind one line "Performance", closed
-until somebody opens it; it stays as it was left (`showSpeedMods`). "Add" is for 1.8.9 and takes Weave mods and Java agents. The ATW mods 1.8.9 needs say "Always on". In newer versions one jar has all
+until somebody opens it; it stays as it was left (`showSpeedMods`). "Add" is for 1.8.9 and takes Weave mods and Java agents. The ATW mods 1.8.9 needs say "Always on". A jar that is off is missing in the game's list too, so Level Head's
+switch writes its own `atw-levelhead.json`, and Safe Walk, which starts off each time, says "Set in the game". In newer versions one jar has all
 of ours, so they say "Set in the game". Which Weave mods can be switched: `src/core/mods/weavemods.cpp`.
 
 **In the game** the page is one list in parts: HUD, Combat, Players, World, Performance, and Yours for Fabric mods the player added (not on 1.8.9). The bar marks the part at the top while

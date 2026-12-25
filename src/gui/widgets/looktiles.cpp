@@ -160,10 +160,7 @@ void LookTiles::paintEvent(QPaintEvent* event) {
         painter.setFont(AtwTheme::font(kTextSize, true));
         const QFontMetrics metrics(painter.font());
         const int x = area.left() + (area.width() - metrics.horizontalAdvance(text)) / 2, y = area.top() + (area.height() + metrics.ascent()) / 2;
-        painter.setPen(QColor(0, 0, 0, 90));
-        painter.drawText(x, y + 2, text);
-        painter.setPen(color);
-        painter.drawText(x, y, text);
+        shadowed(painter, QPointF(x, y), text, color);
     };
     for (int i = 0; i < tiles.size(); ++i) {
         const LookTile& tile = tiles[i];

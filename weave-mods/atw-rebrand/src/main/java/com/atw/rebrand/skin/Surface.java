@@ -28,6 +28,8 @@ final class Surface {
     static final int TEXT = 0xFFE8E9EE, ON_ACCENT = 0xFFF7F8FB, LIT = 0xFFFFFFFF, QUIET = 0xFFBDBDC4, OFF = 0xFF96979F;
     /** Under labels on buttons, and under text on dark panels or the background. */
     static final int TEXT_SHADOW = 0xBA17171F, DROP = 0xCC171721;
+    /** Darker below the words of large buttons. */
+    static final int DARK = 0xE60A0B12;
     private static final int TOP = 0xFF53555D, MIDDLE = 0xFF3D3E45, BOTTOM = 0xFF292A30, EDGE = 0xFF191A1F, GLOW = 0x21D8E3FF;
     private static final float BEND = 0.543269f, FADE_MILLIS = 90f;
     /** Words that keep their capitals when Lunar's all-caps labels become sentence case. */
@@ -152,7 +154,7 @@ final class Surface {
         boolean large = size == Type.of(Type.BUTTON);
         float left = (width - wide) / 2;
         // The shadow is one cell of the letters.
-        Type.draw(text, size, x + (large ? Math.round(left) : Paint.whole(left)), y + Type.inside(height, size), ink(light, enabled), large ? size / Type.GRID : Paint.cell(), TEXT_SHADOW);
+        Type.draw(text, size, x + (large ? Math.round(left) : Paint.whole(left)), y + Type.inside(height, size), ink(light, enabled), large ? size / Type.GRID : Paint.cell(), large ? DARK : TEXT_SHADOW);
     }
 
     static void text(String text, float x, float y, float size, float light, boolean enabled) {

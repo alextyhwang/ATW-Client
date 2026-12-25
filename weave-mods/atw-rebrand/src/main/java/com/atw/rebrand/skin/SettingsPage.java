@@ -91,7 +91,7 @@ final class SettingsPage {
     // ---- Keys and clicks ----
 
     /** True while a key press means a letter or a new key, not a command. */
-    static boolean typing() { return waiting != null || search != null && search.focused() || Lunar.<Boolean>call(ModsWindow.content(), "isEditing") || OptionsPage.typing(); }
+    static boolean typing() { return waiting != null || search != null && search.focused() || Lunar.<Boolean>call(ModsWindow.content(), "isEditing"); }
 
     /** The key Minecraft is handing out now. False leaves it to Lunar's options. */
     static boolean typed() {
@@ -357,7 +357,7 @@ final class SettingsPage {
             heldFrom = from;
         }));
         Columns.track(from, Columns.right(), y, row.share(), hovered || held == row);
-        return Columns.value(row, value, from, y, Surface.TEXT);
+        return NumberBox.value(row, value, row.digits(), from, y, row::type, SettingsPage::finish);
     }
 
     private static float key(GameRow row, float y) {

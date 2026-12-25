@@ -10,8 +10,8 @@ final class HudMenu {
     private static final float WIDTH = 356, LEFT = 720 - WIDTH / 2, GAP = 12, HIGH = MainMenu.HIGH, STEP = MainMenu.STEP, SIDE = MainMenu.HIGH,
             /** Between the name and the buttons, and how far the middle of everything is above the window's. */
             BELOW = 26, LIFT = 10;
-    /** The squares of the name. */
-    private static final int MARK = 2;
+    /** The room for the name. */
+    private static final float NAME = 44;
 
     private HudMenu() {}
 
@@ -19,18 +19,18 @@ final class HudMenu {
     private static float height(boolean playing) { return playing ? 3 * STEP + SIDE + MainMenu.EDGE : HIGH + MainMenu.EDGE; }
 
     /** Where the name begins, on a whole GUI pixel. */
-    private static float start(boolean playing) { return 405 - 2 * (float) Math.floor((LIFT + (Wordmark.height(MARK) + BELOW + height(playing)) / 2) / 2); }
+    private static float start(boolean playing) { return 405 - 2 * (float) Math.floor((LIFT + (NAME + BELOW + height(playing)) / 2) / 2); }
 
     /** Where the buttons of the HUD editor begin at the lower end of the window. */
     static float barTop() { return Room.bottom() - (Room.low() ? 80 : 102); }
 
     /** What the buttons cover: left, top, width and height, for whoever has to tell a click on them from one on the HUD. */
-    static float[] area(boolean playing) { return new float[] {LEFT, start(playing) + Wordmark.height(MARK) + BELOW, WIDTH, height(playing)}; }
+    static float[] area(boolean playing) { return new float[] {LEFT, start(playing) + NAME + BELOW, WIDTH, height(playing)}; }
 
     /** playing is false on the main menu, own is true in the player's own world. advancements is "Achievements" on 1.8.9. hint is whether the HUD can be dragged now. */
     static void draw(boolean playing, boolean own, String advancements, boolean hint, Page.Action press) {
         float half = (WIDTH - GAP) / 2, y = area(playing)[1];
-        Wordmark.draw(Wordmark.NAME, Paint.x(720), Paint.y(start(playing)), MARK);
+        Wordmark.above(Paint.x(720), Paint.y(start(playing) + NAME), Wordmark.GAME);
         if (playing) {
             button(BACK, "Back to Game", LEFT, y, WIDTH, true, press);
             y += STEP;
