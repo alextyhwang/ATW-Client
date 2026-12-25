@@ -32,8 +32,8 @@ class NumbersTest {
         assertEquals(140, frames(144));
         assertEquals(10, frames(-5));
         assertEquals(260, frames(1000), "more than the last number is no limit");
-        assertEquals(2, Numbers.nearest(0, at -> 2 + (int) Math.round(at * 30), now -> (now - 2) / 30., now -> now + " chunks"));
-        assertEquals(32, Numbers.nearest(99, at -> 2 + (int) Math.round(at * 30), now -> (now - 2) / 30., now -> now + " chunks"));
+        assertEquals(2, (int) Numbers.<Integer>nearest(0, at -> 2 + (int) Math.round(at * 30), now -> (now - 2) / 30., now -> now + " chunks"));
+        assertEquals(32, (int) Numbers.<Integer>nearest(99, at -> 2 + (int) Math.round(at * 30), now -> (now - 2) / 30., now -> now + " chunks"));
     }
 
     @Test void theExactNumberCountsWhereTheSettingKeepsIt() {
