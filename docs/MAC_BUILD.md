@@ -25,11 +25,12 @@ python3 scripts/create_mac_package.py ATW-Mac --archive        # ATW-Mac.zip and
 | Two bundles beside the data; the window's is called "ATW Client.app" | `FS::getPackageRoot`, `FS::program`, `scripts/create_mac_package.py` |
 | `atw-launch.app` has no icon in the Dock | `cmake/MacAgent.plist.in` |
 | Java as "ATW Client" with its picture, and Game Mode | `src/util/javahost.*`: a small bundle around Java's launcher in each `runtime/java*` |
-| The game's window from outside, the animation above everything, less motion | `src/util/gamewindow_mac.mm`, `src/util/macdesktop.h` |
+| The game's window from outside, the order of our windows, less motion | `src/util/gamewindow_mac.mm`, `src/util/macdesktop.h` |
 | Which programs of the package run, and whether a file is open | `src/util/processes.*`, through libproc |
 | The key for the kept master password | `src/auth/keyring.*`: login Keychain, one entry for each program and package |
 | Sounds | `Output` in `src/util/uisounds.cpp`: an audio queue |
 | All pixels of a Retina screen for 1.8.9, and how far fingers moved on the trackpad | `src/mac/scroll.mm`, as `runtime/libatw-scroll.dylib`. Without it 1.8.9 draws in points and takes a mouse with notches for fingers |
+| The game comes to the front only when the player asks for it, all versions | `src/mac/front.mm` in the same library, given to Java with `-agentpath` ([MOTION.md](MOTION.md#launch-animation)) |
 | A left click with Control held stays one in the game | The same library for 1.8.9, `ControlClickMixin` for the versions before 26.3 |
 | Shader looks are written down for the Mac by themselves, as `apple`, `vulkan` or `metal` | `ShaderFiles::renderer` ([SHADERS.md](SHADERS.md)) |
 

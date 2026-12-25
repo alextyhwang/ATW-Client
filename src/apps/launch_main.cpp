@@ -81,10 +81,18 @@ QRect rectFrom(const QString& text) {
 // The opening for a start without the launcher window. It has a process of its
 // own because this one is busy checking files and starting Java.
 int runShow(QApplication& app, const Config& config, const QRect& icon, qint64 owner) {
+#ifdef Q_OS_MACOS
+    MacDesktop::showInDock(true);       // for as long as this window is there; then the game has the icon
+    if (MacDesktop::inFront())
+        MacDesktop::comeForward();
+#endif
     UiSounds::prepare();
     auto* show = new LaunchShow(LaunchShow::gameArea(config), {icon, QRect(), QImage()}, config.gameVersion);
     // The loading music still has to fade.
     QObject::connect(show, &LaunchShow::finished, &app, [&app]() {
+#ifdef Q_OS_MACOS
+        MacDesktop::showInDock(false);
+#endif
         QTimer::singleShot(UiSounds::kFadeMs, &app, &QCoreApplication::quit);
     });
     show->open();
@@ -731,6 +739,9 @@ int main(int argc, char *argv[]) {
 #endif
 #ifdef Q_OS_LINUX
     LinuxDesktop::beforeApplication();
+#endif
+#ifdef Q_OS_MACOS
+    MacDesktop::waitToBeAsked(true);
 #endif
     QApplication app(argc, argv);
 #ifdef Q_OS_LINUX

@@ -97,6 +97,13 @@ QScrollArea* wrapPage(QWidget* page) {
 }
 }
 
+#ifndef Q_OS_LINUX
+static quintptr gameWindow() {
+    QFile file(LaunchShow::file("pid"));
+    return file.open(QIODevice::ReadOnly) ? CloseFade::find(file.readAll().trimmed().toLongLong()) : 0;
+}
+#endif
+
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::load()), offlineLauncher(config, false, NULL){
 #ifdef ATW_CONFIG_ONLY
     setWindowTitle(QStringLiteral("ATW Config ") + BuildConfig::shown());
@@ -278,6 +285,16 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
     connect(handoffTimer, &QTimer::timeout, this, &MainWindow::pollHandoff);
 #ifdef Q_OS_MACOS
     MacDesktop::whenOpenedAgain([this]() { bringForward(); });
+    // The player was in another program when the game was ready. Coming back leads to the game, and only after that to this window.
+    connect(qApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
+        if (state != Qt::ApplicationActive || !std::exchange(gameFirst, false))
+            return;
+        // Not while macOS is still busy with this one.
+        QTimer::singleShot(60, this, []() {
+            if (const quintptr game = gameWindow())
+                GameWindow::activate(game);
+        });
+    });
 #endif
     // Nobody is asked to sign in here: the first start did, the button at the top left does, and LAUNCH asks before an online game.
 #endif
@@ -691,6 +708,10 @@ void MainWindow::pollHandoff() {
     if (logsPage)
         logsPage->stopPolling();
     comeBack(true);
+#ifdef Q_OS_MACOS
+    if (isVisible() && MacDesktop::inFront())
+        MacDesktop::comeForward();
+#endif
     // The game is over and this window is gone: nothing is left to stay for.
     if (!isVisible() && !launchShow)
         return QCoreApplication::quit();
@@ -724,7 +745,12 @@ void MainWindow::playShow(const QRect& frameRect) {
     }
     launchShow = new LaunchShow(LaunchShow::gameArea(config), {frameRect, button.translated(frameRect.topLeft()), panel, version, frame->sceneImage()}, config.gameVersion);
     // This window stays where it is, unseen, and is there again behind the game.
-    connect(launchShow, &LaunchShow::covered, this, [this]() { setWindowOpacity(0); });
+    connect(launchShow, &LaunchShow::covered, this, [this]() {
+        setWindowOpacity(0);
+#ifdef Q_OS_MACOS
+        MacDesktop::putAway(this, true);
+#endif
+    });
     connect(launchShow, &LaunchShow::finished, this, [this]() {
         launchShow = nullptr;
         // The next flight can begin somewhere else, now that it is known how long this start took.
@@ -734,6 +760,15 @@ void MainWindow::playShow(const QRect& frameRect) {
         if (config.closeOnLaunch && !stays && isVisible() && LaunchShow::has("drawn") && !LaunchShow::has("quit") && !LaunchShow::has("stop")) {
             hideForGame();
         } else if (isVisible()) {
+#ifdef Q_OS_MACOS
+            const quintptr game = gameWindow();
+            if (!game) {
+                MacDesktop::putAway(this, false);
+            } else {
+                MacDesktop::putUnder(this, game);
+                gameFirst = !MacDesktop::inFront();
+            }
+#endif
             setWindowOpacity(1);
             tellDoing(true);
         }
@@ -863,13 +898,6 @@ void MainWindow::arrive(const QRect& place) {
     // On the screen, and the program answers: that is as far as the old one has to look after it.
     QTimer::singleShot(80, this, []() { Updater::arrived(); });
 }
-
-#ifndef Q_OS_LINUX
-static quintptr gameWindow() {
-    QFile file(LaunchShow::file("pid"));
-    return file.open(QIODevice::ReadOnly) ? CloseFade::find(file.readAll().trimmed().toLongLong()) : 0;
-}
-#endif
 
 void MainWindow::hideForGame() {
     if (away || stays || !isVisible())

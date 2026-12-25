@@ -136,6 +136,7 @@ private:
     QFileSystemWatcher* signs = nullptr;    // the files of launchshow.h, while this window is away
     bool away = false;               // hidden for the game
     bool stays = false;              // brought back while it runs
+    bool gameFirst = false;             // on the Mac: the game got ready while the player was in another program
     LaunchShow* launchShow = nullptr;
     SetupView* setup = nullptr;      // also while it finishes something behind the launcher
     Passage* handover = nullptr;     // from the setup to the launcher

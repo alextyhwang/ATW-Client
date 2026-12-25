@@ -418,7 +418,8 @@ if(APPLE)
     set_target_properties(atw-config PROPERTIES MACOSX_BUNDLE_BUNDLE_NAME "ATW Client")
     set_target_properties(atw-launch PROPERTIES MACOSX_BUNDLE_BUNDLE_NAME "ATW Client")
     # What macOS says about scrolling, for 1.8.9. create_mac_package.py puts it into runtime.
-    add_library(atw-scroll SHARED src/mac/scroll.mm)
+    # With front.mm, the game's good manners, for every version.
+    add_library(atw-scroll SHARED src/mac/scroll.mm src/mac/front.mm)
     set_target_properties(atw-scroll PROPERTIES OBJCXX_VISIBILITY_PRESET hidden INSTALL_NAME_DIR "@rpath" BUILD_WITH_INSTALL_NAME_DIR ON
             LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
     target_compile_options(atw-scroll PRIVATE -fobjc-arc)

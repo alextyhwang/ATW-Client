@@ -21,6 +21,8 @@ public:
     // Skips accounts.json and starts with the offline "0" token.
     void setOfflineMode(bool offline) { offlineMode = offline; }
     // Lets the game answer the launch animation (launchshow.h) through files here.
+    // The Mac: our library in Java, so that the game comes to the front only when the player asks for it (src/mac/front.mm). Empty elsewhere.
+    static QStringList manners(const QString& showFolder);
     void setShow(const QString& folder, bool calm) { showFolder = folder; reducedMotion = calm; }
     // Lines for the log of the next start, which begins empty. Not for 1.8.9.
     void setNotes(const QStringList& lines) { notes = lines; }

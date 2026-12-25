@@ -211,6 +211,7 @@ private:
     // The player's wish, whether it can still be changed, and how long the way from the menu into the world takes: last time, and now.
     bool joins = false, joining = false, joinedLast = false, pressed = false, spaceDown = true;
     double joinUsual = 2.5, joinSeconds = 0, readySeconds = 0;
+    QElapsedTimer handing;              // on the Mac: since the game was given the keyboard
     int spaces = 0;                     // of the file
     QElapsedTimer offered, joinTime, asked;     // asked: since the game could last read a new answer
     bool menuFirst = false;             // its menu was there before a yes, so the camera lands there
