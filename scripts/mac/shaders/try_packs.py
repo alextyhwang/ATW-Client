@@ -1,6 +1,6 @@
 """One short game that tells whether shader packs work here: it plays itself, takes the game's own pictures, counts frames and ends.
 
-python3 try_packs.py try.json [PLAN]       PLAN: places (the usual one), cost, scale, words, compare, medium, packs, stress, plain, launcher; docs/METAL.md
+python3 try_packs.py try.json [PLAN]       PLAN: places (the usual one), cost, scale, auto, words, compare, medium, packs, stress, plain, launcher; docs/METAL.md
 
 No made-up mouse or keys: the test driver in our mod (modern/build.py --test) does the steps. Whatever happens, the game is closed
 after four minutes, or "limit" seconds in try.json, by a second process of its own, so it also ends when this one is stopped. try.json says how the game starts:
@@ -285,6 +285,16 @@ class Run:
             for place, (at, way) in {"beach": LAND, "trees": ("168.5 64 214.5", "60 -4")}.items() if not again else ():
                 self.do(f"look {way}; wait 14; snap try-{tag}-{place}; wait 8", 20)
             self.do(f"look {LAND[1]}", 10)
+
+    def auto(self, packs):
+        """The size the renderer picks by itself, look by look: what it is after a while, and the frames then."""
+        self.do((f"size {self.about['size']}; wait 20; " if "size" in self.about else "") + "window; worldscale", 30)
+        for name in self.about.get("only", ["reimagined-low", "reimagined-medium"]):
+            look, word = name.rsplit("-", 1)
+            file, levels = LOOKS[look]
+            (packs / (file + ".txt")).write_text(profile(packs / file, levels[("low", "medium", "high").index(word)]))
+            self.do(f"shader {file}; wait 60; worldscale; look {LAND[1]}; bench {name}-first 14 sweep; wait 284; worldscale; bench {name}-then 8 spin; wait 164; worldscale", 70)
+        self.do("shader off; wait 30; worldscale; bench off-again 4 spin; wait 84; worldscale", 40)
 
     def compare(self, packs):
         """One switch of the driver, off and on in turns with the chip's times, and the same pictures of both. "switch" names it, "scale" the size of the world."""
