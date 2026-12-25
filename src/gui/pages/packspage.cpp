@@ -27,14 +27,14 @@
 
 PacksPage::PacksPage(Config& config, QWidget* parent) : ConfigurationPage(config, parent) {
     search = new QLineEdit();
-    search->setFixedSize(176, AtwTheme::Metrics::FieldHeight);
+    search->setFixedSize(200, AtwTheme::Metrics::FieldHeight);
     search->setPlaceholderText(QStringLiteral("Search"));
     search->setAccessibleName(QStringLiteral("Search packs"));
     search->setMaxLength(100);
     connect(search, &QLineEdit::textChanged, this, &PacksPage::showRows);
     QHBoxLayout* header = new QHBoxLayout();
     header->setContentsMargins(0, 0, 0, 0);
-    kind = new SegmentSwitch({QStringLiteral("Resource packs"), QStringLiteral("Shaders")});
+    kind = new SegmentSwitch({QStringLiteral("Packs"), QStringLiteral("Shaders")});
     kind->setAccessibleName(QStringLiteral("What to show"));
     connect(kind, &SegmentSwitch::picked, this, [this]() {
         setProblem({});
