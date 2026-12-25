@@ -121,6 +121,7 @@ def lines():
         x, y = (-3 + i % 6, lobby.FLOOR + 2 + i // 6) if picture else (-20 + (i - 24) * 2 + (12 if i >= 32 else 0), lobby.FLOOR + 5)
         yield 'frame', i, x, y + UP, lobby.WALL - 1, f'map:{i}' if picture else ('diamond_sword', 'bow', 'golden_apple', 'red_bed', 'ender_pearl', 'fishing_rod', 'diamond', 'diamond_pickaxe')[i % 8]
     for i, line in enumerate(lobby.LINES): yield 'side', i, line
+    pieces = sorted(((x, z) for x in range(-lobby.FAR, lobby.FAR + 1) for z in range(-lobby.FAR, lobby.FAR + 1)), key=lambda at: at[0] ** 2 + at[1] ** 2)
     for tick, happens in enumerate(lobby.happens()):
         yield 'tick', tick
         for kind, *rest in happens:
@@ -133,6 +134,7 @@ def lines():
             elif kind == 'block': yield 'block', rest[0], rest[1] + UP, rest[2], block(rest[3])
             elif kind == 'blocks':
                 for x, y, z, state in rest[2]: yield 'block', rest[0] * 16 + x, y + UP, rest[1] * 16 + z, block(state)
+            elif kind == 'ground': yield 'ground', *pieces[60 + rest[0] * 3]       # the pieces lobby_server.scene sends once more
             elif kind != 'time': yield kind, *rest
 
 

@@ -66,6 +66,9 @@ public final class Bench {
     public static void frame() {
         Cost.frame();
         //#if MC >= 260400
+        Lobby.frame();
+        //#endif
+        //#if MC >= 260400
         GpuTime.frame();
         Film.frame();
         //#endif
