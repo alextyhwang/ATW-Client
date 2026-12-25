@@ -206,6 +206,13 @@ static void desk(const QString& dir) {
     // The launcher has no offers, so its list says it.
     metal.open("26.4.1", dir + "/m", ShaderFiles::kMetal, QString(), false);
     CHECK(metal.rows().size() == 2 && metal.rows().last().kind == ShaderRow::Kind::Hint);
+    // Without packs, and where no look was seen with OpenGL, a restart would lead to an empty page: one line and no offer.
+    for (const bool game : {true, false}) {
+        metal.open("no such version", dir + "/empty", ShaderFiles::kMetal, QString(), game);
+        CHECK(metal.rows().size() == 2 && metal.rows().last().name == "No shaders for this version on the Mac yet" && metal.offer().action == ShaderOffer::Action::None);
+    }
+    metal.open("26.4.1", dir + "/empty", ShaderFiles::kMetal, QString(), true);
+    CHECK((metal.offer().button == "Use OpenGL") == ShaderLooks::any("26.4.1", kGl));
     // Nothing to choose from: one short line. Packs of the player's own need no heading then.
     ShaderDesk bare(small);
     bare.open("no such version", dir + "/none", "opengl", QString(), true);

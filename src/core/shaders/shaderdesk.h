@@ -74,6 +74,7 @@ private:
     void fetch(const ShaderLook& look, const ShaderLook::File& file);
     void finish();
     QString nameOf(const QString& pack) const;
+    bool openGlHelps() const;
     int firstLevel(const ShaderLook* look) const;
     // Draws with the processor's own graphics, or with a small old card.
     const ShaderLook* light() const;
