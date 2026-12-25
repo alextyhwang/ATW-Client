@@ -399,7 +399,21 @@ PackCard::PackCard(const QString& title, const QString& words, QWidget* parent) 
     setAccessibleName(title);
 }
 
+void PackCard::expectPicture() {
+    soon.expect(true);
+}
+
+void PackCard::paintEvent(QPaintEvent* event) {
+    ChoiceCard::paintEvent(event);
+    if (!soon.shows() || !picture.isNull())
+        return;
+    // Over the kept picture of the card, so only the light is painted again and again.
+    QPainter painter(this);
+    Skeleton::paint(painter, this, QRectF(kRoom + 6, kRoomAbove + 5 + (isDown() ? 2 : 0), 48, 48), QColor(Color::Frame));
+}
+
 void PackCard::setPicture(const QPixmap& now) {
+    soon.expect(false);
     picture = now;
     renew(true);
 }
@@ -434,9 +448,9 @@ void PackPlaceholder::paintEvent(QPaintEvent*) {
     QPainter painter(this);
     painter.fillRect(rect(), QColor(Color::Frame));
     const QRect face(ChoiceCard::kRoom, ChoiceCard::kRoomAbove, width() - 2 * ChoiceCard::kRoom, 58);
-    painter.fillRect(face, QColor(0x2A, 0x2A, 0x2C));
+    Skeleton::paint(painter, this, face, QColor(0x2A, 0x2A, 0x2C));
     for (const QRect& part : {QRect(6, 5, 48, 48), QRect(66, 14, qMin(170, face.width() - 120), 11), QRect(66, 35, qMin(110, face.width() - 120), 9)})
-        painter.fillRect(part.translated(face.topLeft()), QColor(0x32, 0x32, 0x35));
+        Skeleton::paint(painter, this, part.translated(face.topLeft()), QColor(0x32, 0x32, 0x35));
 }
 
 // ---- A download ----

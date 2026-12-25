@@ -282,6 +282,8 @@ set(ATW_WIDGET_UI_SOURCES
         src/gui/pages/skinpage.h
         src/gui/widgets/playerview.cpp
         src/gui/widgets/playerview.h
+        src/gui/widgets/skeleton.cpp
+        src/gui/widgets/skeleton.h
         src/gui/widgets/looktiles.cpp
         src/gui/widgets/looktiles.h
         src/gui/widgets/segmentswitch.cpp

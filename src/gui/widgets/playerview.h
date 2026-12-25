@@ -10,6 +10,8 @@
 #include <QImage>
 #include <QWidget>
 
+#include "gui/style/motion.h"
+
 struct LookModel;
 struct LookSide;
 class QTimer;
@@ -23,7 +25,7 @@ public:
 
     // model must outlive this widget. An empty cape draws none.
     void setLook(const LookModel* model, const QImage& skin, bool slim, const QImage& cape);
-    // Without a skin: an outline where somebody is going to stand.
+    // While there is no skin: the shape of who is going to stand there.
     void setExpected(bool expected);
     // Turns there the short way round.
     void turnTo(float view);
@@ -47,12 +49,14 @@ protected:
 
 private:
     void step();
+    void turnShape();
     void turned();
 
     const LookModel* model = nullptr;
     QImage skin, cape, drawn;
     qreal crowned = 1000;           // seconds; long over
-    bool slim = false, still = false, expected = false;
+    bool slim = false, still = false, expected = false, shaped = false;
+    Motion there;                   // how far the shape has come, or what stands in its place
     float yaw = kFront, target = kFront;
     qreal grabbed = 0;
     QTimer* timer;

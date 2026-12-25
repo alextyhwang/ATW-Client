@@ -10,6 +10,7 @@
 
 #include "gui/style/accent.h"
 #include "gui/style/atwtheme.h"
+#include "gui/widgets/skeleton.h"
 
 using namespace AtwTheme;
 using Button = PackRow::Button;
@@ -22,6 +23,7 @@ constexpr int kButton = 24;     // height, and width of the square ones
 constexpr int kUse = 54;
 constexpr int kGap = 4;
 constexpr int kEdge = 3;
+constexpr QRgb kPiece = 0x3E3E41, kPieceName = 0x46464A;     // of the shapes
 constexpr int kButtons = 3 * kButton + 2 * kGap;
 
 // Draws one line, following color codes and bold, cut with "..." (the font has no ellipsis).
@@ -132,10 +134,12 @@ public:
             painter.fillRect(QRect(r.left(), r.top(), 3, r.height()), tint(Color::Accent));
 
         const QRect icon(r.left() + kPad + 2, r.top() + (r.height() - PackList::kIcon) / 2, PackList::kIcon, PackList::kIcon);
-        drawIcon(painter, icon, row.pack.info);
+        const bool pending = list->pending(row);
+        if (!pending)
+            drawIcon(painter, icon, row.pack.info);
         const int left = icon.right() + 1 + 10;
         const int right = r.right() + 1 - kPad - kButtons - 10;
-        const bool lone = row.version.isEmpty() && row.note.isEmpty() && row.description.isEmpty();
+        const bool lone = !pending && row.version.isEmpty() && row.note.isEmpty() && row.description.isEmpty();
         drawText(painter, QRectF(left, lone ? r.top() + (r.height() - 18) / 2 : r.top() + 5, right - left, 18), row.text,
                  QColor(row.usable || row.active ? Color::ActiveText : Color::Label));
 
@@ -235,7 +239,8 @@ Qt::ItemFlags PackListModel::flags(const QModelIndex& index) const {
 
 // ---- View --------------------------------------------------------------------
 
-PackList::PackList(PackListModel* model, QWidget* parent) : QListView(parent), packs(model) {
+PackList::PackList(PackListModel* model, QWidget* parent) : QListView(parent), packs(model), there([this]() { viewport()->update(); }) {
+    there.set(1);
     setModel(model);
     setItemDelegate(new PackDelegate(this));
     setFrameShape(QFrame::NoFrame);
@@ -266,6 +271,70 @@ void PackList::setRows(QVector<PackRow> rows) {
     verticalScrollBar()->setValue(scroll);
     if (viewport()->underMouse())
         setHot(spotAt(viewport()->mapFromGlobal(QCursor::pos())));
+}
+
+void PackList::setLooking(bool now, bool shapes, int rows) {
+    looking = now;
+    more = rows;
+    if (shapes)
+        measureShapes();
+    if (shapes != shaped) {
+        shaped = shapes;
+        there.set(0);
+        there.to(1, Motion::kShort);
+    }
+    viewport()->update();
+}
+
+int PackList::waiting() const {
+    return shaped ? int(grounds.size()) : 0;
+}
+
+void PackList::measureShapes() {
+    grounds.clear();
+    pieces.clear();
+    const int wide = viewport()->width();
+    int bottom = 0;
+    bool others = false;        // the second heading is there
+    const auto words = [&](const QRect& row, int turn) {
+        pieces.append({QRect(row.left() + kPad + 2 + kIcon + 10, row.top() + 31, turn % 3 == 0 ? 150 : turn % 3 == 1 ? 104 : 184, 8), kPiece});
+    };
+    const auto icon = [&](const QRect& row) { pieces.append({QRect(row.left() + kPad + 2, row.top() + (kRow - kIcon) / 2, kIcon, kIcon), kPiece}); };
+    for (int i = 0; i < packs->rowCount(); ++i) {
+        const QRect row = visualRect(packs->index(i));
+        bottom = row.bottom() + 1;
+        others |= i > 0 && packs->row(i).kind == PackRow::Kind::Header;
+        if (pending(packs->row(i))) {
+            icon(row);
+            words(row, i);
+        }
+    }
+    int count = more;
+    if (count > 0 && !others && bottom < viewport()->height()) {
+        pieces.append({QRect(0, bottom, wide, kHeader), Color::Edge});
+        pieces.append({QRect(kPad, bottom + 9, 74, 9), kPieceName});
+        bottom += kHeader;
+    }
+    for (; count > 0 && bottom < viewport()->height(); --count, bottom += kRow) {
+        const QRect row(0, bottom, wide, kRow);
+        grounds << row;
+        icon(row);
+        pieces.append({QRect(row.left() + kPad + 2 + kIcon + 10, row.top() + 11, count % 3 == 0 ? 128 : count % 3 == 1 ? 176 : 92, 9), kPieceName});
+        words(row, count);
+        pieces.append({buttonRect(row, Button::Use), kPiece});
+    }
+}
+
+void PackList::paintEvent(QPaintEvent* event) {
+    QListView::paintEvent(event);
+    if (!shaped && there.now() >= 1)
+        return;
+    QPainter painter(viewport());
+    painter.setOpacity(shaped ? there.now() : 1 - there.now());
+    for (const QRect& ground : grounds)
+        painter.fillRect(ground, QColor(Color::Body));
+    for (const auto& piece : pieces)
+        Skeleton::paint(painter, viewport(), piece.first, QColor(piece.second));
 }
 
 void PackList::setLocked(bool value) {

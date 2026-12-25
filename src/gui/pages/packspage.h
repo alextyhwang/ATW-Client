@@ -12,6 +12,7 @@
 #include "core/packs/packbook.h"
 #include "core/shaders/shaderdesk.h"
 #include "gui/pages/packlist.h"
+#include "gui/widgets/skeleton.h"
 
 class QLabel;
 class QLineEdit;
@@ -56,6 +57,7 @@ private:
 
     ShaderDesk desk;
     PackScanner scanner;
+    Skeleton soon{[this]() { showRows(); }};    // the shapes of packs while they are looked for the first time
     PackBook book;
     PackCatalog next;           // a repeated scan, shown once it is complete
     QElapsedTimer sinceScan;

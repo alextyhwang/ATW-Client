@@ -10,6 +10,8 @@
 #include "configurationpage.h"
 #include "core/look/lookclient.h"
 
+#include <memory>
+
 class AccountSession;
 class LookTiles;
 class Crown;
@@ -20,12 +22,14 @@ class QFrame;
 class TileScroll;
 class QStackedWidget;
 class SegmentSwitch;
+class Skeleton;
 class QTimer;
 
 class SkinPage : public ConfigurationPage {
     Q_OBJECT
 public:
     SkinPage(Config& config, AccountSession* session, QWidget* parent = nullptr);
+    ~SkinPage() override;
 
     QString title() override { return QStringLiteral("Skin"); }
     QString description() override { return QStringLiteral("Your skin and capes."); }
@@ -93,16 +97,20 @@ private:
     LookTiles* skins;
     LookTiles* capes;
 
+    std::unique_ptr<Skeleton> soon;     // the shapes of skins, capes and player while they load
+
     // What is being tried on; without it the player shows what the account wears.
     LookSkin skin, opened;
     QString cape;
     bool tryingSkin = false, tryingCape = false;
+    bool somebody = false;      // an account is there and nothing has to be typed first
     bool dismissed = false;     // the last result, once it was read or something else is tried on
     bool placed = false;        // the list of capes has been opened at the worn one
     bool renewed = false;       // Minecraft refused the token once; a second time in a row is a real problem
     bool ordered = false;       // a skin or cape was sent and has not been changed yet
     bool resend = false;        // it was refused with the old token and goes out again with the new one
     bool choosing = false;
+    QString known;              // the account's name, before Minecraft has answered
     QString problem;            // of the sign-in, before the engine is asked
     Need need = Need::Nothing;
     Wear wearing = Wear::Nothing;   // what the button at the top does now

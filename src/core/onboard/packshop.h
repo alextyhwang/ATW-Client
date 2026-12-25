@@ -35,7 +35,7 @@ public:
 
     // Answers with offers(), with an empty list when there is no internet and nothing is kept.
     void look(const QString& version);
-    // Answers with pictureCame() once it is here.
+    // Answers with pictureCame() once it is here, with nothing when it cannot be had.
     void askPicture(const PackOffer& offer);
     // Puts the pack into the folder. Answers with fetched(), whose name is empty when it did not work.
     void fetch(const QString& version, const PackOffer& offer, const QString& folder);

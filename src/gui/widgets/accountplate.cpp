@@ -27,6 +27,8 @@
 #include "gui/widgets/smoothscroll.h"
 #include "launch/launchshow.h"
 
+#include <algorithm>
+
 using namespace AtwTheme;
 
 namespace {
@@ -71,15 +73,22 @@ void words(QPainter& painter, const QString& text, qreal x, qreal top, const QCo
     painter.drawText(baseline, text);
 }
 
-void head(QPainter& painter, const QImage& face, qreal left, qreal top) {
-    const QRectF frame(left, top + (kFace - kHead) / 2.0, kHead, kHead);
+int textWidth(const QString& text) { return QFontMetrics(AtwTheme::font()).horizontalAdvance(text); }
+}
+
+// Empty while it is asked for; the unknown one only when none came.
+void AccountPlate::head(QPainter& painter, QWidget* on, const QString& uuid, qreal left, qreal top) {
+    const QRectF frame(left, top + (kFace - kHead) / 2.0, kHead, kHead), inside = frame.adjusted(1, 1, -1, -1);
+    const QImage face = uuid.isEmpty() ? QImage() : faces->face(uuid);
+    const bool coming = face.isNull() && faces->asking(uuid);
+    soon.expect(coming || std::any_of(accounts.begin(), accounts.end(), [this](const auto& each) { return faces->asking(each.uuid) && faces->face(each.uuid).isNull(); }));
     painter.fillRect(frame, QColor(0x15151F));
     painter.setRenderHint(QPainter::SmoothPixmapTransform, false);
     static const QImage unknown(QStringLiteral(":/res/mod-icons/avatar.png"));
-    painter.drawImage(frame.adjusted(1, 1, -1, -1), face.isNull() ? unknown : face);
-}
-
-int textWidth(const QString& text) { return QFontMetrics(AtwTheme::font()).horizontalAdvance(text); }
+    if (!coming)
+        painter.drawImage(inside, face.isNull() ? unknown : face);
+    else if (soon.shows())
+        Skeleton::paint(painter, on, inside, QColor(Color::Body));
 }
 
 // ---- The list ----
@@ -171,7 +180,7 @@ protected:
         const QRect r = rowRect(row);
         if (asks(row)) {
             paintSurface(painter, r, question(), kEdge);
-            head(painter, plate->faces->face(account(row).uuid), r.left() + kLeft, r.top());
+            plate->head(painter, this, account(row).uuid, r.left() + kLeft, r.top());
             words(painter, QStringLiteral("Remove?"), r.left() + kText, r.top(), QColor(0xF7F8FB));
             const int no = r.right() + 1 - answer("No"), yes = no - answer("Yes");
             for (const auto& [left, text, part] : {std::tuple{yes, "Yes", 2}, std::tuple{no, "No", 1}}) {
@@ -193,7 +202,7 @@ protected:
             words(painter, QStringLiteral("Add account"), r.left() + kText, r.top() + sink, ink);
             return;
         }
-        head(painter, plate->faces->face(account(row).uuid), r.left() + kLeft, r.top() + sink);
+        plate->head(painter, this, account(row).uuid, r.left() + kLeft, r.top() + sink);
         words(painter, account(row).name, r.left() + kText, r.top() + sink, ink);
         const bool onCross = hot == Spot{row, 1};
         if (onCross)
@@ -322,6 +331,12 @@ private:
 };
 
 // ---- The plate ----
+
+void AccountPlate::faceNews() {
+    update();
+    if (menu)
+        menu->update();
+}
 
 AccountPlate::AccountPlate(const Config& config, QWidget* parent) : QWidget(parent), config(config), faces(new FaceStore(this)), shared(new AccountSession(config.msaClientId, this)), hover(new Hover(this)) {
     setAttribute(Qt::WA_Hover);
@@ -525,7 +540,7 @@ void AccountPlate::paintEvent(QPaintEvent*) {
     hover->grow(painter, rest, kRoom);
     painter.translate(rest.topLeft());
     paintSurface(painter, QRectF(0, 0, width, kFace), plainSurface(menu ? 0.10 : 0), kEdge);
-    head(painter, isSignedIn() ? faces->face(accounts.first().uuid) : QImage(), kLeft, 0);
+    head(painter, this, isSignedIn() ? accounts.first().uuid : QString(), kLeft, 0);
     const QColor ink(menu ? 0xFFFFFF : 0xE8E9EE);
     words(painter, isSignedIn() ? accountName() : QStringLiteral("Sign in"), kText, 0, ink);
     if (isSignedIn())
