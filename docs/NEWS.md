@@ -6,9 +6,9 @@ The launcher shows the lines of a build once, right after it updated itself to i
 
 ## v11
 
-- Fewer stutters in full lobbies in 1.8.9
-- Looking around is faster in 1.8.9
-- Shaders pick a look that stays smooth
+- Far more FPS in full lobbies in 1.8.9
+- Smoother when you place blocks
+- No crash near much water with shaders
 
 ## v10 big
 
