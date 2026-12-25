@@ -63,7 +63,8 @@ class Watch(threading.Thread):
     def between(self, begin, end):
         some = [note for note in self.notes if begin + .3 <= note[0] <= end]
         if not some: return None
-        return {'others': statistics.mean(n[1] for n in some), 'peak': max(n[1] for n in some), 'game': statistics.mean(n[2] for n in some), 'clock': min(n[3] for n in some), 'busy': statistics.mean(n[4] for n in some)}
+        return {'others': statistics.mean(n[1] for n in some), 'peak': max(n[1] for n in some), 'game': statistics.mean(n[2] for n in some), 'clock': min(n[3] for n in some), 'busy': statistics.mean(n[4] for n in some),
+                'moments': [(n[1] > 2, n[2] < .85) for n in some]}
 
     def end(self, file=None):
         if file: file.write_text(''.join(f'{at} {own:.2f}\n' for at, own in self.clock))
@@ -91,6 +92,21 @@ def free(file):
 
 # More than this beside the game and a round is called disturbed: a core that belongs to somebody else for the whole round, or three for a moment.
 MANY, MOMENT = 1.0, 3.0
+
+
+def word(found):
+    """One word for all rounds: may a number stand alone, or does only the comparison count?"""
+    moments = [one for seen, _ in found if seen for one in seen['moments']]
+    if not moments: return 'not watched: nobody knows whether the computer was quiet'
+    share = 100 * sum(crowded or waited for crowded, waited in moments) / len(moments)
+    if share < 5: return 'QUIET: these numbers can stand alone'
+    names = collections.Counter()
+    for _, who in found:
+        for one in (who or '').split(', '):
+            name, _, cores = one.rpartition(' ')
+            if name: names[name.removesuffix('.exe')] += float(cores)
+    waited = 100 * sum(waited for _, waited in moments) / len(moments)
+    return f'DISTURBED {share:.0f} % of the time' + (f', most by {names.most_common(1)[0][0]}' if names else '') + (f' (the graphics chip was taken {waited:.0f} %)' if waited >= 5 else '') + ': only a comparison in turns counts, a number alone is too low'
 
 
 def disturbed(seen): return bool(seen) and (seen['others'] > MANY or seen['peak'] > MOMENT)

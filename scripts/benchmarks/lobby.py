@@ -207,6 +207,7 @@ def main():
     if a.late: lobby_clock.report(out, None, a.late)
     if a.b is not None and same: lobby_rounds.compare_turns(out, [name for name, found in results if name[0] == 'M' and 'BENCH' in found])
     elif a.b is not None: lobby_rounds.compare(out, names, [name for name, found in results if lobby_rounds.disturbed(found.get('seen'))])
+    print('\n' + lobby_rounds.word([(found.get('seen'), found.get('who')) for name, found in results if 'BENCH' in found and not name.startswith('chip')]))
     print(f'{time.time() - began:.0f} s, everything in {out}')
     # The shares hold, but looking costs a tenth of the frames, so the milliseconds are those of the round nobody looked at.
     if a.profile and (out / 'steps.txt.profile').exists(): lobby_profile.table(out / 'steps.txt.profile', None, 1000 / numbers(results[0][1]['BENCH'])['fps'])
