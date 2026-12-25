@@ -135,6 +135,16 @@ def compare(folder, names, marked=()):
         print(f'  {words:22} {middle:+6.1f} %  +- {off:.1f}   {("B is faster" if middle > 0 else "B is slower") if sure else "not decided"}   (pairs: {" ".join(f"{100 * (math.exp(p) - 1):+.1f}" for p in each)})')
 
 
+def typical(folder, names):
+    """Of several equal rounds: in each second of the scene the middle one, so that a second somebody else disturbed does not count."""
+    data = [frames(Path(folder) / f'steps.txt.{name}.frames') for name in names]
+    def middle(measure):
+        each = [measure(some) for some in data]; return statistics.mean(statistics.median(one[s] for one in each) for s in SECONDS)
+    plain, without, ticks = (middle(lambda some, only=only: seconds(some, only)) for only in (None, False, True))
+    whole = sorted(statistics.mean(sorted(t for _, t, *_ in some)[-max(1, len(some) // 100):]) for some in data)
+    print(f'\nTypical of {len(data)} rounds: {1000 / plain:.0f} FPS if every second counts the same, {plain:.2f} ms a frame, {without:.2f} without a tick, {ticks:.2f} with one; 1% low {1000 / statistics.median(whole):.0f}')
+
+
 # ---- Two variants in turns within a round ----
 
 HALF, FRESH = .5, .1       # seconds of a turn, and how much of its beginning does not count: the switch comes with a tick, and caches fill

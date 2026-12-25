@@ -71,13 +71,13 @@ def table(file, word=None, frame=None):
         if last.endswith('*'): native[name] += count
         ours = next((one for one in reversed(stack.split(';')) if not re.match(r'(java|jdk|sun|org\.lwjgl)\.', one)), last)
         tops[name][short(ours)] += count
-    split = all(many.values()); of = {kind: (lambda count, kind=kind: count * each * len(kinds) / many[kind]) if split else (lambda count: 0) for kind in many}
+    split = all(many.values()); of = {kind: (lambda count, kind=kind: f'{count * each * len(kinds) / many[kind]:.2f}') if split else (lambda count: '-') for kind in many}
     print(f'\nThe game\'s thread, {frame:.3f} ms a frame, {total} looks. "in OpenGL" is time inside the driver or the system.' + (f' One frame in {len(kinds) / many[True]:.1f} has a tick.' if split else ''))
     print('\n| Part | ms a frame | in OpenGL | without a tick | with a tick | stand, turn, walk, fight, list | most of it |\n| --- | --- | --- | --- | --- | --- | --- |')
     for name, count in sums.most_common():
         parts = ' '.join(f'{where[name][part] / max(1, per[part]) * 100:.0f}%' for part in ('stand', 'turn', 'walk', 'fight', 'list'))
-        print(f'| {name} | {count * each:.3f} | {native[name] * each:.3f} | {of[False](by[name][False]):.2f} | {of[True](by[name][True]):.2f} | {parts} | ' + ', '.join(f'{one} {n * each:.3f}' for one, n in tops[name].most_common(3)) + ' |')
-    if split: print(f'| **All** | {frame:.3f} | {sum(native.values()) * each:.3f} | {of[False](sum(one[False] for one in by.values())):.2f} | {of[True](sum(one[True] for one in by.values())):.2f} | | |')
+        print(f'| {name} | {count * each:.3f} | {native[name] * each:.3f} | {of[False](by[name][False])} | {of[True](by[name][True])} | {parts} | ' + ', '.join(f'{one} {n * each:.3f}' for one, n in tops[name].most_common(3)) + ' |')
+    if split: print(f'| **All** | {frame:.3f} | {sum(native.values()) * each:.3f} | {of[False](sum(one[False] for one in by.values()))} | {of[True](sum(one[True] for one in by.values()))} | | |')
     if chip: print('\nFrom each of Minecraft\'s sections to the next, by plain clocks in every 16th frame, ms on the game\'s thread / until the graphics chip had drawn it: ' + ', '.join(f'{name} {own:.3f}/{ms:.3f}' for ms, own, name in sorted(chip, key=lambda one: -one[1])[:14]))
     if threads:
         print(f'\nOther threads, share of one core: ' + ', '.join(f'{name} {seconds / about["seconds"] * 100:.0f}%' for seconds, name in sorted(threads, reverse=True)[:12]) +
