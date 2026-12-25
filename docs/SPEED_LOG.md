@@ -32,6 +32,13 @@ All launches finished with zero GL errors, foreground throughout, no disturbance
 | Fight, four seconds | 221.3 / 58.5 and 201.7 / 48.5 | 28.4 / 14.5 and 30.4 / 27.5 | Keep Apple. Short samples, especially for lows. |
 | [Same recorded calls](research/metal-1.8.9.md#replaying-a-frame), independent of timing | Zero RGB differences against the game's own crowd, fight and inventory screenshots | With saved client arrays in display lists and inverse-model-view normal rescaling, 699, 718 and 52 pixels respectively differ by more than 8 in any channel out of 3,744,000 | Good reference for the native renderer. Small edge differences remain. |
 
+Same computer, offscreen, 40 players, 2400×1560, 19,443 recorded calls, 200 repeats per run after warmup. Median ms, old/new/new/old.
+The most expensive calls before the change were display lists (12.36 ms), multi-draw terrain (7.27) and arrays (1.59). Profiling pointed to repeated lookup of built-in uniforms.
+
+| Step | Before | After | Decision |
+|---|---|---|---|
+| 2026-12-25, reuse unchanged fixed uniforms | Issue 23.05 and 23.35, through finish 29.96 and 30.41 | Issue 7.64 and 7.81, through finish 12.64 and 12.82 | Keep in the lab. Six frames including the menu, both terrain paths, fight and inventory identical between builds. Apple issues the crowd frame in 2.49 to 2.83. |
+
 ## Starts of the newer versions
 
 | Change | Before | After | Kept |

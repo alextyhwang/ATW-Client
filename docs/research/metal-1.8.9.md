@@ -82,6 +82,10 @@ Each `calls` line gives nanoseconds to issue calls and total through `glFinish`.
 Each `profile` line gives a function, calls per frame and mean total nanoseconds per frame under instrumentation. These trials exclude
 decompression, translation of object names, screenshot readbacks, presentation, Java and ticks. They cannot predict game FPS.
 
+The compatibility driver updates model-view and projection on each draw. Other fixed uniforms come from texture matrices, lighting,
+fog and related state. A byte comparison against the last inputs for that linked program skips rebuilding them when unchanged.
+Re-linking or a different uniform version invalidates the cache. The [timings](../SPEED_LOG.md#legacy-metal-driver) still favor Apple.
+
 ## Original alternatives
 
 **A. gl4es on ANGLE.** Two finished parts, one window to make, two places in LWJGL to turn. It shows soon whether the picture is right and how much Metal brings. Its ceiling is lower: every call still goes

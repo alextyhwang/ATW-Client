@@ -45,7 +45,7 @@ index fb71983..81aac78 100644
  }
 
 diff --git a/src/gl/compat.mm b/src/gl/compat.mm
-index b7faa4c..fc84686 100644
+index b7faa4c..b237b57 100644
 --- a/src/gl/compat.mm
 +++ b/src/gl/compat.mm
 @@ -9,12 +9,14 @@
@@ -86,7 +86,47 @@ index b7faa4c..fc84686 100644
      GLuint compilingList = 0;
      GLenum listMode = 0;
      std::vector<ListCmd> listBuf;
-@@ -555,7 +564,7 @@ API void APIENTRY glPushMatrix(void) {
+@@ -255,7 +264,38 @@ struct mgl::CompatState {
+     // ARB_vertex_program / ARB_fragment_program pairs (with fixed-function stages where only one is enabled)
+     std::unordered_map<std::string, Ref<ProgramObj>> arbPrograms;
+     // cached uniform indices per program: name -> index
+-    std::unordered_map<ProgramObj*, std::pair<uint32_t, std::unordered_map<std::string, int>>> uniformIdx;
++    struct Builtins {
++        std::weak_ptr<const glsl::LinkedProgram> executable;
++        uint32_t generation = 0;
++        std::unordered_map<std::string, int> names;
++        std::vector<uint8_t> fixed;
++        uint32_t version = 0;
++        bool matches(Context* ctx, CompatState* cs, ProgramObj* p) {
++            // Projection/model-view and their derivatives vary per draw. Compare the exact source
++            // bytes for all other built-ins, including state restored by attribute stacks.
++            size_t offset = 0;
++            bool same = !fixed.empty() && version == p->uniformVersion;
++            auto observe = [&](const auto& value) {
++                size_t end = offset + sizeof(value);
++                if (fixed.size() < end) fixed.resize(end);
++                auto* slot = fixed.data() + offset;
++                if (!same || memcmp(slot, &value, sizeof(value))) {
++                    memcpy(slot, &value, sizeof(value));
++                    same = false;
++                }
++                offset = end;
++            };
++            for (auto& stack : cs->texture) observe(stack.back());
++            observe(cs->texGen); observe(cs->texEnv); observe(cs->clipPlanes);
++            observe(ctx->pointSize); observe(ctx->pointFadeThreshold);
++            observe(cs->pointSizeMin); observe(cs->pointSizeMax); observe(cs->pointAtt);
++            observe(cs->material); observe(cs->lightModelAmbient); observe(cs->lights);
++            observe(cs->fogStart); observe(cs->fogEnd); observe(cs->fogDensity); observe(cs->fogColor);
++            version = p->uniformVersion + 1;
++            return same;
++        }
++    };
++    std::unordered_map<ProgramObj*, Builtins> uniformIdx;
+
+     CompatState() {
+         for (auto& t : texture) t.push_back(Mat4::identity());
+@@ -555,7 +595,7 @@ API void APIENTRY glPushMatrix(void) {
      CompatState* cs = compat(ctx);
      auto& s = cs->stack();
      size_t max = cs->matrixMode == GL_MODELVIEW ? 32 : 4;
@@ -95,7 +135,7 @@ index b7faa4c..fc84686 100644
      s.push_back(s.back());
  }
 
-@@ -564,7 +573,7 @@ API void APIENTRY glPopMatrix(void) {
+@@ -564,7 +604,7 @@ API void APIENTRY glPopMatrix(void) {
      RECORD(glPopMatrix());
      CompatState* cs = compat(ctx);
      auto& s = cs->stack();
@@ -104,7 +144,7 @@ index b7faa4c..fc84686 100644
      s.pop_back();
      cs->matrixVersion++;
  }
-@@ -1403,7 +1412,7 @@ API void APIENTRY glEndList(void) {
+@@ -1403,7 +1443,7 @@ API void APIENTRY glEndList(void) {
      MGL_CTX();
      CompatState* cs = compat(ctx);
      if (!cs->compilingList) return ctx->setError(GL_INVALID_OPERATION);
@@ -113,7 +153,7 @@ index b7faa4c..fc84686 100644
      cs->listBuf.clear();
      cs->compilingList = 0;
      cs->listMode = 0;
-@@ -1413,10 +1422,10 @@ static void callList(Context* ctx, GLuint list) {
+@@ -1413,10 +1453,10 @@ static void callList(Context* ctx, GLuint list) {
      CompatState* cs = compat(ctx);
      if (cs->callDepth >= 64) return;
      auto it = cs->lists.find(list);
@@ -127,7 +167,7 @@ index b7faa4c..fc84686 100644
      cs->callDepth--;
  }
 
-@@ -1469,8 +1478,8 @@ struct AttribSnapshot {
+@@ -1469,8 +1509,8 @@ struct AttribSnapshot {
      float polygonOffset[2];
      float lineWidth, pointSize;
      GLuint activeTexture;
@@ -138,7 +178,7 @@ index b7faa4c..fc84686 100644
      float alphaRef, fogDensity, fogStart, fogEnd, fogColor[4];
      float color[4];
      uint32_t texEnabled[8];
-@@ -1514,6 +1523,8 @@ API void APIENTRY glPushAttrib(GLbitfield mask) {
+@@ -1514,6 +1554,8 @@ API void APIENTRY glPushAttrib(GLbitfield mask) {
      s.alphaTest = cs->alphaTest;
      s.colorMaterial = cs->colorMaterial;
      s.normalize = cs->normalize;
@@ -147,7 +187,7 @@ index b7faa4c..fc84686 100644
      s.alphaFunc = cs->alphaFunc;
      s.shadeModel = cs->shadeModel;
      s.fogMode = cs->fogMode;
-@@ -1602,14 +1613,40 @@ API void APIENTRY glPopAttrib(void) {
+@@ -1602,14 +1644,40 @@ API void APIENTRY glPopAttrib(void) {
              memcpy(cs->fogColor, s.fogColor, 16);
          }
      }
@@ -191,7 +231,47 @@ index b7faa4c..fc84686 100644
 
  // ---------------------------------------------------------------------------
  // fixed-function program generation
-@@ -2028,7 +2065,8 @@ static void feedUniforms(Context* ctx, CompatState* cs, ProgramObj* p) {
+@@ -1972,20 +2040,22 @@ static Ref<ProgramObj> buildFFProgram(Context* ctx, CompatState* cs, const bool*
+ // ---------------------------------------------------------------------------
+ static int findUniform(CompatState* cs, ProgramObj* p, const std::string& name) {
+     auto& entry = cs->uniformIdx[p];
+-    if (entry.first != p->linkGeneration + 1 || entry.second.empty()) {
+-        entry.first = p->linkGeneration + 1;
+-        entry.second.clear();
++    if (entry.generation != p->linkGeneration || entry.names.empty() || entry.executable.expired()) {
++        entry.executable = p->program;
++        entry.fixed.clear();
++        entry.generation = p->linkGeneration;
++        entry.names.clear();
+         for (size_t i = 0; i < p->refl.uniforms.size(); i++) {
+             const auto& u = p->refl.uniforms[i];
+             if (u.blockIndex >= 0 || (u.name.compare(0, 3, "gl_") != 0 && u.name.compare(0, 4, "mgl_") != 0)) continue;
+-            entry.second[u.name] = (int)i;
++            entry.names[u.name] = (int)i;
+             // "gl_TextureMatrix[0]" also reachable as "gl_TextureMatrix"
+-            if (u.name.size() > 3 && u.name.compare(u.name.size() - 3, 3, "[0]") == 0) entry.second[u.name.substr(0, u.name.size() - 3)] = (int)i;
++            if (u.name.size() > 3 && u.name.compare(u.name.size() - 3, 3, "[0]") == 0) entry.names[u.name.substr(0, u.name.size() - 3)] = (int)i;
+         }
+-        entry.second["__init"] = -1;
++        entry.names["__init"] = -1;
+     }
+-    auto it = entry.second.find(name);
+-    return it == entry.second.end() ? -1 : it->second;
++    auto it = entry.names.find(name);
++    return it == entry.names.end() ? -1 : it->second;
+ }
+
+ // Writes `count` floats (vec/mat columns of `rows`) into a uniform, optionally an array element.
+@@ -2021,14 +2091,13 @@ static void feedUniforms(Context* ctx, CompatState* cs, ProgramObj* p) {
+     const Mat4& mv = cs->modelview.back();
+     const Mat4& pr = cs->projection.back();
+     Mat4 mvp = mul(pr, mv);
+-    bool any = false;
+-    for (auto& [n, i] : cs->uniformIdx[p].second)
+-        if (i >= 0) any = true;
+-    if (!any) return;
++    auto& builtins = cs->uniformIdx[p];
++    if (builtins.names.size() == 1) return;
      writeMat(cs, p, "gl_ModelViewMatrix", mv);
      writeMat(cs, p, "gl_ProjectionMatrix", pr);
      writeMat(cs, p, "gl_ModelViewProjectionMatrix", mvp);
@@ -201,7 +281,7 @@ index b7faa4c..fc84686 100644
          findUniform(cs, p, "gl_ModelViewMatrixInverseTranspose") >= 0) {
          Mat4 inv = inverse(mv);
          Mat4 it = transpose(inv);
-@@ -2036,6 +2074,10 @@ static void feedUniforms(Context* ctx, CompatState* cs, ProgramObj* p) {
+@@ -2036,6 +2105,10 @@ static void feedUniforms(Context* ctx, CompatState* cs, ProgramObj* p) {
          for (int c = 0; c < 3; c++)
              for (int r = 0; r < 3; r++) nm[c * 3 + r] = it.at(r, c);
          writeU(cs, p, "gl_NormalMatrix", nm, 9);
@@ -212,7 +292,18 @@ index b7faa4c..fc84686 100644
          writeMat(cs, p, "gl_ModelViewMatrixInverse", inv);
          writeMat(cs, p, "gl_ModelViewMatrixInverseTranspose", it);
      }
-@@ -2057,13 +2099,6 @@ static void feedUniforms(Context* ctx, CompatState* cs, ProgramObj* p) {
+@@ -2044,6 +2117,10 @@ static void feedUniforms(Context* ctx, CompatState* cs, ProgramObj* p) {
+     writeMat(cs, p, "gl_ModelViewProjectionMatrixTranspose", transpose(mvp));
+     if (findUniform(cs, p, "gl_ProjectionMatrixInverse") >= 0) writeMat(cs, p, "gl_ProjectionMatrixInverse", inverse(pr));
+     if (findUniform(cs, p, "gl_ModelViewProjectionMatrixInverse") >= 0) writeMat(cs, p, "gl_ModelViewProjectionMatrixInverse", inverse(mvp));
++    if (builtins.matches(ctx, cs, p)) {
++        p->uniformVersion++;
++        return;
++    }
+     for (int u = 0; u < 8; u++) {
+         const Mat4& tm = cs->texture[u].back();
+         writeMat(cs, p, "gl_TextureMatrix", tm, u);
+@@ -2057,13 +2134,6 @@ static void feedUniforms(Context* ctx, CompatState* cs, ProgramObj* p) {
              writeU(cs, p, std::string("gl_ObjectPlane") + C[c], g.objPlane[c], 4, u);
          }
      }
@@ -226,7 +317,7 @@ index b7faa4c..fc84686 100644
      for (int i = 0; i < 8; i++) writeU(cs, p, "gl_ClipPlane", cs->clipPlanes[i], 4, i);
      float pt[7] = {ctx->pointSize, cs->pointSizeMin, cs->pointSizeMax, ctx->pointFadeThreshold, cs->pointAtt[0], cs->pointAtt[1], cs->pointAtt[2]};
      const char* ptn[7] = {"size", "sizeMin", "sizeMax", "fadeThresholdSize", "distanceConstantAttenuation", "distanceLinearAttenuation",
-@@ -2141,9 +2176,9 @@ static void bindCompatAttribs(Context* ctx, CompatState* cs, ProgramObj* p) {
+@@ -2141,9 +2211,9 @@ static void bindCompatAttribs(Context* ctx, CompatState* cs, ProgramObj* p) {
      VertexArray* vao = ctx->vao.get();
      bool isDefault = vao == ctx->defaultVao.get();
      for (const auto& a : p->refl.attributes) {
@@ -239,7 +330,7 @@ index b7faa4c..fc84686 100644
          for (int k = 0; k < CA_COUNT; k++)
              if (a.name == kAttrNames[k]) idx = k;
          if (idx < 0) continue;
-@@ -2263,6 +2298,38 @@ ProgramObj* mglCompatPrepareDraw(Context* ctx, ProgramObj* prog) {
+@@ -2263,6 +2333,38 @@ ProgramObj* mglCompatPrepareDraw(Context* ctx, ProgramObj* prog) {
          prog = it->second.get();
          if (!prog) return nullptr;
      }
@@ -278,7 +369,7 @@ index b7faa4c..fc84686 100644
      // GL_APPLE_vertex_point_size: fixed-function programs then write gl_PointSize, which the draw must use.
      ctx->compatVertexPointSize = !userProg && (cs->vertexPointSize || pointParamsActive(cs));
      feedUniforms(ctx, cs, prog);
-@@ -2312,7 +2379,6 @@ static void drawImmediate(Context* ctx, GLenum mode, const std::vector<ImmVertex
+@@ -2312,7 +2414,6 @@ static void drawImmediate(Context* ctx, GLenum mode, const std::vector<ImmVertex
          vao->bindings[i].stride = sizeof(ImmVertex);
      }
      if (cs->immGeneric) vao->version++;
@@ -286,7 +377,7 @@ index b7faa4c..fc84686 100644
      mglDrawArraysInternal(ctx, mode, 0, (GLsizei)verts.size());
      if (cs->immGeneric) {
          for (int i = 0; i < kMaxVertexAttribs; i++)
-@@ -3135,6 +3201,54 @@ static const uint8_t* clientElement(const ClientArray& a, GLint i) {
+@@ -3135,6 +3236,54 @@ static const uint8_t* clientElement(const ClientArray& a, GLint i) {
      return base + (size_t)i * stride;
  }
 
