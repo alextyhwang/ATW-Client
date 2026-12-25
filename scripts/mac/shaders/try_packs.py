@@ -1,6 +1,6 @@
 """One short game that tells whether shader packs work here: it plays itself, takes the game's own pictures, counts frames and ends.
 
-python3 try_packs.py try.json [PLAN]       PLAN: places (the usual one), cost, scale, auto, setting, words, compare, medium, packs, stress, plain, launcher; docs/METAL.md
+python3 try_packs.py try.json [PLAN]       PLAN: places (the usual one), cost, scale, smaller, auto, setting, words, compare, medium, packs, stress, plain, launcher; docs/METAL.md
 
 No made-up mouse or keys: the test driver in our mod (modern/build.py --test) does the steps. Whatever happens, the game is closed
 after four minutes, or "limit" seconds in try.json, by a second process of its own, so it also ends when this one is stopped. try.json says how the game starts:
@@ -285,6 +285,20 @@ class Run:
             for place, (at, way) in {"beach": LAND, "trees": ("168.5 64 214.5", "60 -4")}.items() if not again else ():
                 self.do(f"look {way}; wait 14; snap try-{tag}-{place}; wait 8", 20)
             self.do(f"look {LAND[1]}", 10)
+
+    def smaller(self, packs):
+        """Night, water and the Nether at each of "sizes", from the same spot: whether a smaller world still looks right there."""
+        name = self.about.get("only", ["reimagined-medium"])[0]
+        look, word = name.rsplit("-", 1)
+        file, levels = LOOKS[look]
+        (packs / (file + ".txt")).write_text(profile(packs / file, levels[("low", "medium", "high").index(word)]))
+        self.do((f"size {self.about['size']}; wait 20; " if "size" in self.about else "") + f"window; shader {file}; wait 60; settle 5; pack", 60)
+        nether = "server time set 2500; server execute in minecraft:the_nether as @p run tp @s 60 75 0 90 10; wait 100; settle 6; look 90 10"
+        for place, there in (("day", f"look {LAND[1]}"), ("night", "server time set 18000; wait 30"),
+                             ("water", f"server time set 2500; server gamemode spectator @a; server tp @a {WATER[0]}; look {WATER[1]}; wait 20; settle 6"), ("nether", nether)):
+            self.do(there, 40)
+            for size in self.about.get("sizes", ["100", "67 BILINEAR LOW"]):
+                self.do(f"worldscale {size}; wait 24; snap try-{word}-{place}-{size.split()[0]}; wait 8", 20)
 
     def auto(self, packs):
         """The size the renderer picks by itself, look by look: what it is after a while, and the frames then."""
