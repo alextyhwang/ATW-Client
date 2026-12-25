@@ -138,9 +138,20 @@ const ShaderLook* ShaderDesk::light() const {
     return nullptr;
 }
 
+// How much one RTX 4070 draws in a second, in millions of pixels, by the chip's own time for its slowest frames in a hundred, measured with the slowest look of each kind (docs/SHADERS.md).
+static constexpr double kHeavyHigh = 600, kHeavyMedium = 720, kHeavyLow = 1000, kLightHigh = 720;
+
+// A stable 144 is the aim, also on a faster screen, which would cost the looks a level.
+static constexpr int kFastest = 144;
+
+// Only the RTX 4070 was measured. Its memory says roughly how other cards compare.
+double ShaderDesk::demand() const {
+    return card.screen * qMin(card.rate, kFastest) / (card.megabytes < 5900 ? 0.35 : card.megabytes < 10000 ? 0.55 : card.megabytes < 20000 ? 1 : 1.5);
+}
+
 // Light where frames are short, Complementary everywhere else (docs/SHADERS.md).
 const ShaderLook* ShaderDesk::best() const {
-    const bool little = weak() || (files.classic() && renderer == QLatin1String("apple"));
+    const bool little = weak() || demand() > kHeavyLow || (files.classic() && renderer == QLatin1String("apple"));
     const ShaderLook* found = nullptr;
     for (const ShaderLook& look : ShaderLooks::all())
         if (offered(look) && look.id == (little ? QLatin1String("makeup") : QLatin1String("reimagined")))
@@ -203,7 +214,7 @@ int ShaderDesk::level() const {
     return active.isEmpty() ? -1 : files.level(active);
 }
 
-// What a pack starts with, by the memory of the graphics card (docs/SHADERS.md has the table).
+// What a pack starts with, by the memory of the graphics card and what the screen asks of it (docs/SHADERS.md has the table).
 int ShaderDesk::firstLevel(const ShaderLook* look) const {
     const bool light = look && look->weight == ShaderLook::Weight::Light, apple = renderer == QLatin1String("apple");
     if (weak() || (apple && files.classic()))
@@ -212,7 +223,9 @@ int ShaderDesk::firstLevel(const ShaderLook* look) const {
     if (apple || renderer == QLatin1String(ShaderFiles::kMetal))
         return light ? 1 : 0;
     // Cards sold with 6 GB say a little less.
-    return light ? 2 : card.megabytes < 5900 ? 0 : card.megabytes < 10000 ? 1 : 2;
+    if (light)
+        return demand() > kLightHigh ? 1 : 2;
+    return qMin(card.megabytes < 5900 ? 0 : card.megabytes < 10000 ? 1 : 2, demand() > kHeavyMedium ? 0 : demand() > kHeavyHigh ? 1 : 2);
 }
 
 // ---- Choosing ----

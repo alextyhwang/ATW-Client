@@ -134,6 +134,13 @@ static void words(const QString& dir) {
     GraphicsCard laptop, strong;
     laptop.megabytes = 128;
     strong.megabytes = 12000;
+    auto screen = [](int megabytes, double pixels, int rate) {
+        GraphicsCard card;
+        card.megabytes = megabytes;
+        card.screen = pixels;
+        card.rate = rate;
+        return card;
+    };
     auto note = [&dir](const GraphicsCard& card, const QString& id) {
         ShaderDesk desk(card);
         desk.open("1.21.11", dir, "opengl", QString(), true);
@@ -150,6 +157,21 @@ static void words(const QString& dir) {
     CHECK(order.rows().value(1).key == "reimagined" && order.rows().size() == 6 && order.rows().first().active);
     order.open("1.8.9", dir, "apple", QString(), true);
     CHECK(order.rows().value(1).key == "makeup" && order.rows().value(1).note == "Best here" && order.rows().value(2).key == "bsl" && order.rows().value(3).kind != ShaderRow::Kind::Look);
+    // The level a look starts with follows the memory of the card and the main screen's pixels a second.
+    const auto first = [&](int megabytes, double pixels, int rate, const char* file) {
+        ShaderDesk desk(screen(megabytes, pixels, rate));
+        desk.open("1.21.11", dir, "opengl", QString(), true);
+        return desk.firstLevel(ShaderLooks::ofFile(file));
+    };
+    const char* const heavy = "BSL_v10.1.10.zip";
+    const char* const light = "Mellow v3.5.1.zip";
+    const double small = 1.92 * 1.08, middle = 2.56 * 1.44, large = 3.84 * 2.16;
+    CHECK(first(12000, 0, 0, heavy) == 2 && first(12000, middle, 144, heavy) == 2 && first(12000, large, 60, heavy) == 2 && first(12000, large, 80, heavy) == 1 && first(12000, large, 144, heavy) == 0);
+    CHECK(first(12000, middle, 240, heavy) == 2 && first(12000, middle, 240, light) == 2);       // 144 is enough on a faster screen
+    CHECK(first(8000, 0, 0, heavy) == 1 && first(8000, small, 144, heavy) == 1 && first(8000, middle, 144, heavy) == 0 && first(4000, small, 60, heavy) == 0 && first(2000, 0, 0, light) == 0);
+    CHECK(first(12000, large, 144, light) == 1 && first(8000, small, 240, light) == 2 && first(8000, middle, 144, light) == 1);
+    CHECK(note(screen(12000, large, 120), "reimagined") == "Best here|" && note(screen(12000, large, 144), "makeup") == "Best here|" && note(screen(12000, middle, 240), "reimagined") == "Best here|");
+    CHECK(note(screen(8000, large, 60), "reimagined") == "Best here|" && note(screen(8000, large, 144), "makeup") == "Best here|");
     // A look's own names for Low, Medium and High.
     const ShaderFiles files("1.21.11", dir);
     QDir().mkpath(dir + "/shaderpacks/Mellow v3.5.1.zip/shaders");

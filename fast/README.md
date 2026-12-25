@@ -4,6 +4,9 @@ Java 8 sources in [src/main/java/com/atw/fast](src/main/java/com/atw/fast) compi
 Use only Java types here. Weave and Fabric adapters read game objects on the render thread. Keep player and name code in
 `crowd`, HUD in `hud`, terrain in `terrain` and particles in `particles`. The version and driver [matrix](../docs/research/renderer-field.md#parts-by-family) lists the controls.
 
+**Two mods of 1.8.9 carry these classes**, Render Boost and Overlay, and the game takes them from whichever it loads first. So build and install both from the same source. Whoever adds a method catches
+`LinkageError` where it is first used, and goes the old way.
+
 ## Contract
 
 1. Prepare a reusable [Batch](src/main/java/com/atw/fast/Batch.java) in pass order. Reset between uses. Choose a versioned layout with a documented stride.

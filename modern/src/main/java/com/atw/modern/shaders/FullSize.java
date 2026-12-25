@@ -41,9 +41,6 @@ public final class FullSize {
     /** -Datw.words.full=false leaves words to the pack, as Iris does. The test driver changes it while playing. */
     public static boolean wanted = !"false".equals(System.getProperty("atw.words.full"));
 
-    /** Not looked at with OpenGL yet: there only with -Datw.words.full=true. */
-    private static final boolean ASKED = "true".equals(System.getProperty("atw.words.full"));
-
     private static final RenderPipeline DEPTH = RenderPipeline.builder()
             .withLocation(Mc.id("atw", "pipeline/words_depth"))
             .withVertexShader(Mc.id("minecraft", "core/screentriangle"))
@@ -70,7 +67,7 @@ public final class FullSize {
     /** The world begins: from here on words are ours, if a pack draws it. */
     public static void begin(Matrix4f viewRotation) {
         collecting = any = ready = false;
-        if (!Packs.IRIS || !wanted || failed || !ASKED && net.irisshaders.iris.pipeline.GraphicsBackend.isOpenGL() || !(Iris.getPipelineManager().getPipelineNullable() instanceof IrisRenderingPipeline)) return;
+        if (!Packs.IRIS || !wanted || failed || !(Iris.getPipelineManager().getPipelineNullable() instanceof IrisRenderingPipeline)) return;
         try {
             if (words == null) {
                 Minecraft mc = Mc.mc();
@@ -126,14 +123,14 @@ public final class FullSize {
         if (!any || failed) return;
         try {
             RenderTargets targets = ((IrisPipelineAccess) pipeline).atw$targets();
-            fill(targets.getDepthTextureView(0), targets.getDepthTextureView(1), targets.getDepthTextureView(2));
+            fill(targets.getDepthTextureView(0), targets.getDepthTextureView(1), targets.getDepthTextureView(2), Spot.words);
             ready = true;
         } catch (Throwable t) {
             fail(t);
         }
     }
 
-    private static void fill(GpuTextureView all, GpuTextureView solid, GpuTextureView beforeHand) {
+    private static void fill(GpuTextureView all, GpuTextureView solid, GpuTextureView beforeHand, Spot spot) {
         var window = Mc.mc().getWindow();
         int width = window.getWidth(), height = window.getHeight();
         if (depth == null || depth.getWidth(0) != width || depth.getHeight(0) != height) {
@@ -147,6 +144,7 @@ public final class FullSize {
             pass.setUniform("Sampler0", all, nearest);
             pass.setUniform("Sampler1", solid, nearest);
             pass.setUniform("Sampler2", beforeHand, nearest);
+            spot.limit(pass, width, height, 20);
             pass.draw(3, 1, 0, 0);
         }
     }
@@ -156,7 +154,7 @@ public final class FullSize {
         if (outlines.width == world.width && outlines.height == world.height || world.getDepthTextureView() == null) return;
         GpuTextureView small = world.getDepthTextureView();
         // Without this depth the pass cannot be drawn at all, so an error here is Minecraft's to report.
-        fill(small, small, small);
+        fill(small, small, small, Spot.outlines);
         outlined = small;
     }
 

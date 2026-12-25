@@ -287,7 +287,7 @@ public class PlayerMinimapRenderer {
     }
 
     /** Off: in the tick itself. Can change while the game runs. */
-    static boolean groundLater = Boolean.parseBoolean(System.getProperty("atwoverlay.groundLater", "false"));
+    static boolean groundLater = Boolean.parseBoolean(System.getProperty("atwoverlay.groundLater", "true"));
     private double groundX, groundY, groundZ;
     private int groundWaits;
     private long groundNanos;

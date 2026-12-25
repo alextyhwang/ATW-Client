@@ -30,6 +30,9 @@ class AnimationHookTest implements Opcodes {
         }
         code.visitInsn(RETURN);
         code.visitMaxs(1, 1);
+        MethodVisitor made = node.visitMethod(ACC_PUBLIC, "loadTextureAtlas", "(Lnet/minecraft/client/resources/IResourceManager;)V", null, null);
+        made.visitInsn(RETURN);
+        made.visitMaxs(0, 2);
         return node;
     }
 
@@ -43,7 +46,12 @@ class AnimationHookTest implements Opcodes {
         ClassNode node = map(true);
         assertTrue(AnimationHook.map(node));
         assertEquals("open bindTexture updateAnimation close isMultiTexture updateAnimation ", calls(node.methods.get(0)));
+        assertEquals("forget ", calls(node.methods.get(1)), "only a new texture makes the waiting ones worthless");
         assertFalse(AnimationHook.map(map(false)));
+        ClassNode other = map(true);
+        other.methods.remove(1);
+        assertFalse(AnimationHook.map(other), "nobody would say when the texture is new");
+        assertEquals("bindTexture updateAnimation isMultiTexture updateAnimation ", calls(other.methods.get(0)), "left as it was");
         assertFalse(AnimationHook.sprite(map(true)), "nothing is sent there");
     }
 
@@ -54,6 +62,7 @@ class AnimationHookTest implements Opcodes {
         try (ZipFile zip = new ZipFile(store)) {
             ClassNode map = read(zip, AnimationHook.MAP), sprite = read(zip, AnimationHook.SPRITE), font = read(zip, "net/minecraft/client/gui/FontRenderer");
             assertTrue(AnimationHook.map(map));
+            assertTrue(map.methods.stream().anyMatch(method -> method.name.contains("loadTextureAtlas") && calls(method).startsWith("forget ")));
             assertTrue(AnimationHook.sprite(sprite));
             assertTrue(TextColorHook.change(font));
             for (ClassNode node : new ClassNode[]{map, sprite, font}) for (MethodNode method : node.methods) {

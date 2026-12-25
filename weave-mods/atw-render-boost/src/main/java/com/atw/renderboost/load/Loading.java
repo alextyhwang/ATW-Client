@@ -115,6 +115,13 @@ public final class Loading {
     /** After a hitch the camera may still be on its way when the time is over. */
     private static boolean gliding(Entity eye) { return eye != null && (eye.lastTickPosX != eye.posX || eye.lastTickPosY != eye.posY || eye.lastTickPosZ != eye.posZ); }
 
+    /** What our own search ({@link com.atw.renderboost.ground.GroundSearch}) has in view: pieces with something in them, and pieces that are not finished yet. */
+    public static void met(int full, int open) {
+        drawn = full;
+        waiting = open;
+        looked = true;
+    }
+
     /** A search begins. */
     public static void search() { drawn = waiting = 0; looked = true; }
     /** Whether there was a search at all: without one, as in another OptiFine, the counts say nothing. */
