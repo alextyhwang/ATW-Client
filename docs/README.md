@@ -42,6 +42,7 @@ Find your task, open that guide. Each stands on its own.
 | Task | Guide |
 | --- | --- |
 | More frames, less memory; how to measure | [Performance](PERFORMANCE.md) |
+| Measure a full lobby on 1.8.9, or see where its frames go | [The lobby](LOBBY.md) |
 | A quicker start | [Fast starts](FAST_START.md) |
 | See what was tried, write down a trial | [Speed log](SPEED_LOG.md) |
 | Choose or update mods for speed in newer versions | [Speed mods](SPEED_MODS.md) |

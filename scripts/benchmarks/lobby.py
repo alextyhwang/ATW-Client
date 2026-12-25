@@ -1,0 +1,193 @@
+#!/usr/bin/env python3
+"""Plays the made-up lobby in a test package of 1.8.9 and says how fast it was. Windows, Linux and the Mac; docs/LOBBY.md explains it.
+
+    lobby.py PACKAGE                                              one round
+    lobby.py PACKAGE --a "set CLASS FIELD true" --b "set CLASS FIELD false"    A B B A within one start
+    lobby.py PACKAGE --a jar:old/ATWOverlay-0.1.0.jar --b jar:new/ATWOverlay-0.1.0.jar    A B B A, a start each
+    lobby.py PACKAGE --profile                                    where one frame goes, from one more round
+    lobby.py PACKAGE --allocations                                who makes garbage, from one more round with Java's recorder
+
+A variant is a list with ';' between its parts: jar:FILE takes the place of the mod with that name, jvm:-Dx=y is a Java argument, env:NAME=VALUE a variable
+for the game, and everything else is a step of the test mod (weave-mods/atw-render-boost/src/driver), such as "set" or "outline off".
+
+PACKAGE is a throwaway copy without an account. The game can reach no other computer. Nothing else may run on this one while it measures."""
+import argparse, json, os, re, shutil, socket, statistics, subprocess, sys, time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+sys.path.insert(0, str(ROOT / 'scripts' / 'mac'))
+import classic_measure as mac  # noqa: E402  its small helpers; the Mac's way to start a game
+sys.path.insert(0, str(HERE))
+import lobby_profile, lobby_server  # noqa: E402
+
+WINDOWS, MAC = os.name == 'nt', sys.platform == 'darwin'
+JAVA = 'java.exe' if WINDOWS else 'java'
+FIRST = ['free', 'scale 3', 'connect 127.0.0.1:PORT', 'wait 60', 'close', 'fps 260', 'settle 15', 'outline on', 'entered', 'info']
+# A program that keeps the game off the screen: open prints {"name"}, launch --desktop NAME --cwd DIR -- PROGRAM, close NAME.
+# ATW_DESKTOP_SHARED names one that is there already and stays.
+DESKTOP = os.environ.get('ATW_DESKTOP')
+
+
+def games(package):
+    """The game's own process. In a Windows package Java is called ATW Client.exe, so its folder counts, not its name."""
+    if MAC: return mac.games(package)
+    if WINDOWS:
+        ask = f"Get-Process | Where-Object {{ $_.Path -like '{package}\\runtime\\*' }} | ForEach-Object Id"
+        return [int(line) for line in subprocess.run(['powershell', '-NoProfile', '-c', ask], capture_output=True, text=True).stdout.split()]
+    found = []
+    for process in Path('/proc').glob('[0-9]*'):
+        try:
+            if os.readlink(process / 'exe').startswith(str(package) + '/') and os.readlink(process / 'exe').endswith('/java'): found.append(int(process.name))
+        except OSError: pass
+    return found
+
+
+def stop(package):
+    if not WINDOWS: return mac.stop(package) if MAC else [os.kill(pid, 9) for pid in games(package)]
+    subprocess.run(['powershell', '-NoProfile', '-c', f"Get-Process | Where-Object {{ $_.Path -like '{package}\\*' }} | Stop-Process -Force"], capture_output=True)
+
+
+def split(variant):
+    """What a variant changes before a start, and its steps while the game runs."""
+    parts = [part.strip() for part in (variant or '').split(';') if part.strip()]
+    before = {kind: [part[len(kind) + 1:] for part in parts if part.startswith(kind + ':')] for kind in ('jar', 'jvm', 'env')}
+    return before, [part for part in parts if not part.startswith(('jar:', 'jvm:', 'env:'))]
+
+
+def prepare(package, out, a, before):
+    game = package / 'data/home/AppData/Roaming/.minecraft/lunarclient'
+    (game / 'servers.dat').write_bytes(b'\x0a\x00\x00\x09\x00\x07servers\x0a\x00\x00\x00\x00\x00')
+    # Every byte as it is: Windows writes the pack's name in its own letters.
+    text = (game / 'options.txt').read_text('latin1')
+    for key, value in dict(soundCategory_master='0.0', soundCategory_music='0.0', pauseOnLostFocus='false', fullscreen='false', maxFps='260', enableVsync='false', renderDistance=str(a.chunks), guiScale='3').items():
+        text = mac.option(text, key, value)
+    (game / 'options.txt').write_text(text, 'latin1')
+    lunar = game / 'optionsLC.txt'
+    if lunar.exists():
+        saved = json.loads(lunar.read_text('utf8')); saved.update(fullscreen='false', pauseOnLostFocus='false'); lunar.write_text(json.dumps(saved, separators=(',', ':')), 'utf8')
+    hosts = out / 'hosts.txt'; hosts.write_text(f'127.0.0.1 localhost\n127.0.0.1 {socket.gethostname()}\n')
+    config = package / 'config/settings.json'; settings = json.loads(config.read_text('utf-8-sig'))
+    kept = settings.setdefault('lobbyKept', settings.get('jvmArgs', ''))
+    settings['jvmArgs'] = ' '.join([kept, f'-Djdk.net.hosts.file={hosts.as_posix()}', f'-Datw.measure={(out / "steps.txt").as_posix()}', *before['jvm']])
+    settings['windowWidth'], settings['windowHeight'] = map(int, a.size.split('x'))
+    config.write_text(json.dumps(settings, indent=1))
+    # The package's own mods are kept once, so that a variant's jars never stay behind.
+    mods, own = package / 'data/home/.weave/mods', package / 'lobby-own-mods'
+    if not own.exists(): shutil.copytree(mods, own)
+    for jar in mods.glob('*.jar'): jar.unlink()
+    for jar in [*own.glob('*.jar'), *map(Path, a.mods), *map(Path, before['jar']), a.driver]: shutil.copy(jar, mods / jar.name)
+
+
+def start(package, out, a, before):
+    """Starts the game and returns what ends its surroundings."""
+    values = {'ALSOFT_DRIVERS': 'null', 'ATW_LAUNCH_SHOW': '0', **dict(pair.split('=', 1) for pair in before['env'])}
+    if MAC:
+        os.environ.update(values)
+        return mac.desktop(package, out)
+    program = [str(package / ('atw-launch.exe' if WINDOWS else 'atw-launch')), '--offline', '--game-version', '1.8.9']
+    if DESKTOP and not a.visible:
+        script = out / 'game.cmd'
+        script.write_text('@echo off\n' + ''.join(f'set {key}={value}\n' for key, value in values.items()) + f'cd /d "{package}"\n{subprocess.list2cmdline(program)}\n')
+        shared = os.environ.get('ATW_DESKTOP_SHARED')
+        name = shared or json.loads(subprocess.check_output([sys.executable, DESKTOP, 'open', '--label', 'ATW lobby']))['name']
+        subprocess.check_output([sys.executable, DESKTOP, 'launch', '--desktop', name, '--cwd', str(package), '--', str(script)])
+        return (lambda: None) if shared else lambda: subprocess.run([sys.executable, DESKTOP, 'close', name], capture_output=True)
+    subprocess.Popen(program, cwd=package, env={**os.environ, **values}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return lambda: None
+
+
+def recorder(package, out, order):
+    """Java's own recorder, from outside, so that nothing of it runs in a measured round."""
+    pid = games(package)[0]
+    order = ['JFR.start', 'name=lobby', f'settings={HERE / "lobby.jfc"}'] if order == 'start' else ['JFR.stop', 'name=lobby', f'filename={out / "lobby.jfr"}']
+    done = subprocess.run([str(package / 'runtime/java/bin' / ('jcmd.exe' if WINDOWS else 'jcmd')), str(pid), *order], capture_output=True, text=True)
+    if done.returncode: print('  the recorder does not answer: ' + (done.stderr or done.stdout).strip()[:300])
+
+
+def run(package, out, a, before, rounds, extra):
+    """One start: a round that nobody counts, for Java to compile what it needs, then the rounds asked for. Gives the lines of each."""
+    steps = [*FIRST, *extra, *(['show off'] if DESKTOP and not a.visible else [])]
+    if MAC: steps = [f'library {out / "measure.dylib"}', 'front', *steps]
+    for number, (name, more) in enumerate(rounds):
+        steps += [*more, *(['round warm'] if number == 0 else []), f'round {name}']
+    if a.profile: steps += ['round profile sampled']
+    if a.allocations: steps += ['round recorded']
+    # Pictures stop the game's clock for a moment, so they come last.
+    if a.picture: steps += [f'at {second} ; picture lobby-{part}' for part, second in zip(('stand', 'turn', 'walk', 'fight', 'list'), (2, 5, 9.3, 14, 18))]
+    steps = [one.strip().replace('PORT', str(a.port)) for step in steps for one in step.split(' ; ')]
+    file, found = out / 'steps.txt', out / 'steps.txt.out'
+    file.write_text('\n'.join([*steps, 'errors', 'quit']) + '\n'); found.unlink(missing_ok=True)
+    stop(package); prepare(package, out, a, before)
+    began, lines, recording, end = time.time(), [], None, start(package, out, a, before)
+    try:
+        while time.time() - began < 110 + 21 * (len(rounds) + 6):
+            time.sleep(.3)
+            lines = found.read_text('utf8').splitlines() if found.exists() else []
+            if lines and lines[-1] == 'DONE': break
+            if a.allocations and 'ROUND recorded' in lines:
+                if recording is None: recorder(package, out, 'start'); recording = True
+                elif recording and any(line.startswith('BENCH recorded') for line in lines): recorder(package, out, 'stop'); recording = False
+            if time.time() - began > 40 and not games(package): print('  the game ended by itself; see logs/launcher in the package'); break
+        else: print('  not finished in time')
+    finally:
+        time.sleep(1); stop(package); end()
+    # A test mod that loads Minecraft's classes too early takes our own changes out of them, and the numbers would be of another game.
+    log = package / 'logs/launcher/renderer.log'
+    if log.exists() and 'Installed client chunk center deduplication' not in log.read_text('utf8', 'replace'): print('  Render Boost did not get into the game. Do not believe these numbers.')
+    for line in lines:
+        if line.startswith(('ERROR', 'EMPTY', 'INFO', 'NOT SETTLED')): print('  ' + line[:260])
+    return {name: {kind: line for line in lines for kind in ('BENCH', 'PARTS') if line.startswith(f'{kind} {name} ')} for name, _ in [*rounds, *([('profile', [])] if a.profile else []), *([('recorded', [])] if a.allocations else [])]}
+
+
+def numbers(line): return {key: float(value) for key, value in re.findall(r'(\w+)=([\d.]+)(?=[%\s]|ms|KB|$)', line)}
+
+
+def show(name, found):
+    if 'BENCH' not in found: return print(f'{name:>8}  nothing')
+    n = numbers(found['BENCH'])
+    gc = re.search(r'gc=(\S+)', found['BENCH'])[1]
+    print(f'{name:>8}  {n["fps"]:7.1f} FPS   1% low {n["low1"]:6.1f}   0.1% low {n["low01"]:6.1f}   longest {n["longest"]:6.2f} ms   {n["frames"]:.0f} frames   {n["made"]:.0f} KB a frame   collector {gc}   processor {n["cpu"]:.3f} ms')
+    print('          ' + found['PARTS'].split(' ', 2)[2])
+
+
+def main():
+    ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ask.add_argument('package', type=Path); ask.add_argument('--a'); ask.add_argument('--b'); ask.add_argument('--turns', default='ABBA')
+    ask.add_argument('--mods', nargs='*', default=[], help='jars for every variant'); ask.add_argument('--steps', default='', help='steps for every variant')
+    ask.add_argument('--profile', action='store_true'); ask.add_argument('--allocations', action='store_true'); ask.add_argument('--picture', action='store_true'); ask.add_argument('--visible', action='store_true', help='on the screen, with frames shown')
+    ask.add_argument('--size', default='1440x900' if MAC else '2560x1440'); ask.add_argument('--chunks', type=int, default=12); ask.add_argument('--port', type=int, default=lobby_server.PORT)
+    ask.add_argument('--driver', type=Path, default=ROOT / 'weave-mods/atw-render-boost/build/libs/ATWMeasure-0.1.0.jar'); ask.add_argument('--out', type=Path)
+    a = ask.parse_args(); package = a.package.resolve(); out = (a.out or package.parent / (package.name + '-lobby')).resolve(); out.mkdir(parents=True, exist_ok=True)
+    if [p for p in (package / 'config').iterdir() if 'account' in p.name.lower() or p.suffix == '.dat']: sys.exit('This package has an account. Take a copy without one.')
+    if MAC: subprocess.run(['clang', '-O2', '-dynamiclib', '-framework', 'AppKit', '-framework', 'OpenGL', str(ROOT / 'scripts/mac/classic_measure.m'), '-o', str(out / 'measure.dylib')], check=True)
+    log = (out / 'server.log').open('w')
+    server = subprocess.Popen([sys.executable, str(HERE / 'lobby_server.py'), '--port', str(a.port), '--file', str(out / 'lobby.packets')], stdout=log, stderr=subprocess.STDOUT)
+    extra = [step for step in a.steps.split(';') if step.strip()]
+    began, results = time.time(), []
+    try:
+        if a.b is None:
+            before, steps = split(a.a)
+            results = list(run(package, out, a, before, [('round', steps)], extra).items())
+        else:
+            variants = {'A': split(a.a), 'B': split(a.b)}
+            names = [(f'{letter}{a.turns[:i + 1].count(letter)}', letter) for i, letter in enumerate(a.turns)]
+            if variants['A'][0] == variants['B'][0]: results = list(run(package, out, a, variants['A'][0], [(name, variants[letter][1]) for name, letter in names], extra).items())
+            else:
+                for name, letter in names: results += run(package, out, a, variants[letter][0], [(name, variants[letter][1])], extra).items()
+    finally: server.terminate(); server.wait(); log.close()
+    print((out / 'server.log').read_text().splitlines()[0])
+    for name, found in results: show(name, found)
+    if a.b is not None:
+        for key, words in (('fps', 'average'), ('low1', '1% low'), ('low01', '0.1% low')):
+            sides = {side: [numbers(found['BENCH'])[key] for name, found in results if name[0] == side and 'BENCH' in found] for side in 'AB'}
+            if not all(sides.values()): continue
+            one, two = (statistics.mean(sides[side]) for side in 'AB')
+            apart = max(max(side) / min(side) - 1 for side in sides.values()) * 100
+            print(f'{words:>8}: A {one:.1f}, B {two:.1f}: B is {100 * (two / one - 1):+.1f} %. Equal rounds differ by up to {apart:.1f} %' + ('' if abs(two / one - 1) * 100 > apart else ', so this says nothing'))
+    print(f'{time.time() - began:.0f} s, everything in {out}')
+    if a.profile and (out / 'steps.txt.stacks').exists(): lobby_profile.table(out / 'steps.txt.stacks')
+    if a.allocations and (out / 'lobby.jfr').exists(): subprocess.run([str(package / 'runtime/java/bin' / JAVA), str(HERE / 'LobbyAllocations.java'), str(out / 'lobby.jfr')])
+
+
+if __name__ == '__main__': main()

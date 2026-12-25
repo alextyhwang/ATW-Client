@@ -1,5 +1,7 @@
 package com.atw.measure;
 
+import java.lang.management.GarbageCollectorMXBean;
+import java.lang.management.ManagementFactory;
 import java.nio.IntBuffer;
 import java.util.ArrayDeque;
 import java.util.Arrays;
@@ -12,9 +14,19 @@ public final class Frames {
     enum Limit { NONE, FENCE, FINISH }
 
     static volatile Limit limit = Limit.NONE;
+    static volatile boolean hidden;
+    static volatile String way = "on";
+    static java.nio.file.Path profile;
     /** Asked for once: what stands in the window itself, just before it is shown. */
     static Runnable window;
     private static final long[] AT = new long[400_000];
+    /** The part of the lobby a frame belongs to, and 8 more when a tick came before it. */
+    private static final byte[] KIND = new byte[AT.length];
+    private static final com.sun.management.ThreadMXBean THREADS = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
+    private static boolean ticked;
+    private static long made, cpu, paused, pauses;
+    private static final int[] LATER = new int[3];
+    private static int turn;
     private static int count, inactive, waiting, asked;
     private static long swapFrom, swapped, updateFrom, updated, swaps, end;
     private static String name;
@@ -28,7 +40,47 @@ public final class Frames {
         queue = fences;
         count = inactive = waiting = asked = 0;
         swapped = updated = swaps = 0;
+        made = THREADS.getThreadAllocatedBytes(Thread.currentThread().getId());
+        cpu = THREADS.getCurrentThreadCpuTime();
+        long[] gc = collector();
+        pauses = gc[0];
+        paused = gc[1];
         end = System.nanoTime() + (long) (seconds * 1e9);
+    }
+
+    static void tick() { ticked = true; }
+
+    private static long[] collector() {
+        long[] all = new long[2];
+        for (GarbageCollectorMXBean one : ManagementFactory.getGarbageCollectorMXBeans()) { all[0] += one.getCollectionCount(); all[1] += one.getCollectionTime(); }
+        return all;
+    }
+
+    /** Frames a second of the slowest share, by their mean time. */
+    private static double low(long[] sorted, int share) {
+        int worst = Math.max(1, sorted.length / share);
+        long slow = 0;
+        for (int i = sorted.length - worst; i < sorted.length; i++) slow += sorted[i];
+        return worst * 1e9 / slow;
+    }
+
+    /** Each part of the lobby, then frames with and without a tick: the mean time and the slowest hundredth. */
+    private static void parts(long[] took, int frames) {
+        StringBuilder line = new StringBuilder("PARTS " + name);
+        for (int part = 0; part < Lobby.PARTS.length + 2; part++) {
+            long[] own = new long[frames];
+            int n = 0;
+            long sum = 0;
+            for (int i = 0; i < frames; i++) {
+                int kind = KIND[i + 1];
+                if (part < Lobby.PARTS.length ? (kind & 7) == part : (kind & 8) != 0 == (part == Lobby.PARTS.length)) { sum += took[i]; own[n++] = took[i]; }
+            }
+            if (n == 0) continue;
+            own = Arrays.copyOf(own, n);
+            Arrays.sort(own);
+            line.append(String.format(Locale.ROOT, " %s=%.0f/%.0f/%.3fms", part < Lobby.PARTS.length ? Lobby.PARTS[part] : part == Lobby.PARTS.length ? "ticks" : "between", n * 1e9 / sum, low(own, 100), sum / 1e6 / n));
+        }
+        Measure.say(line.toString());
     }
 
     static boolean busy() { return name != null; }
@@ -36,28 +88,33 @@ public final class Frames {
     static void frame() {
         if (name == null) return;
         long now = System.nanoTime();
-        if (count < AT.length) AT[count++] = now;
+        if (count < AT.length) { KIND[count] = (byte) (Math.max(0, Lobby.part()) | (ticked ? 8 : 0)); AT[count++] = now; }
+        ticked = false;
         if (!Display.isActive()) inactive++;
         if (now < end) return;
         int frames = count - 1;
         long[] took = new long[frames];
         for (int i = 0; i < frames; i++) took[i] = AT[i + 1] - AT[i];
-        Arrays.sort(took);
-        long slow = 0;
-        int worst = Math.max(1, frames / 100);
-        for (int i = frames - worst; i < frames; i++) slow += took[i];
+        made = THREADS.getThreadAllocatedBytes(Thread.currentThread().getId()) - made;
+        cpu = THREADS.getCurrentThreadCpuTime() - cpu;
+        long[] gc = collector();
         double seconds = (AT[frames] - AT[0]) / 1e9;
-        Measure.say(String.format(Locale.ROOT, "BENCH %s fps=%.1f low1=%.1f p50=%.3f p99=%.3f swap=%.3f update=%.3f ahead=%s inactive=%d%% drawn=%s frames=%d", name, frames / seconds, worst * 1e9 / slow,
+        if (profile != null) { Sampler.stop(profile, frames, seconds); profile = null; }
+        if (Lobby.round()) parts(took, frames);
+        Arrays.sort(took);
+        Measure.say(String.format(Locale.ROOT, "BENCH %s fps=%.1f low1=%.1f low01=%.1f longest=%.2f p50=%.3f p99=%.3f swap=%.3f update=%.3f ahead=%s inactive=%d%% drawn=%s frames=%d made=%.1fKB cpu=%.3f gc=%dx%dms", name, frames / seconds, low(took, 100), low(took, 1000), took[frames - 1] / 1e6,
                 took[frames / 2] / 1e6, took[(int) (frames * 0.99)] / 1e6, swapped / 1e6 / Math.max(1, swaps), updated / 1e6 / Math.max(1, swaps), queue ? String.format(Locale.ROOT, "%.2f", waiting / (double) Math.max(1, asked)) : "-",
-                100 * inactive / Math.max(1, count), Measure.seen(), frames));
+                100 * inactive / Math.max(1, count), Measure.seen(), frames, made / 1024.0 / frames, cpu / 1e6 / frames, gc[0] - pauses, gc[1] - paused));
         name = null;
-        while (!FENCES.isEmpty()) delete(FENCES.poll());
+        if (!hidden) while (!FENCES.isEmpty()) delete(FENCES.poll());
     }
 
     // ---- Called by SwapHook ----
 
-    public static void swap() {
+    /** Says whether the frame is not to be shown. */
+    public static boolean swap() {
         if (window != null) { Runnable look = window; window = null; look.run(); }
+        Sampler.swap();
         if (limit == Limit.FINISH) GL11.glFinish();
         if (limit == Limit.FENCE) while (!FENCES.isEmpty()) { Object last = FENCES.poll(); await(last); delete(last); }
         else if (queue && name != null) {
@@ -66,6 +123,22 @@ public final class Frames {
             asked++;
         }
         swapFrom = System.nanoTime();
+        if (!hidden) return false;
+        if (way.equals("query")) {
+            if (LATER[0] == 0) for (int i = 0; i < LATER.length; i++) LATER[i] = GL15.glGenQueries();
+            GL33.glQueryCounter(LATER[turn % 3], GL33.GL_TIMESTAMP);
+            GL11.glFlush();
+            // The stamp of two frames ago: asking for it waits until it is there.
+            if (++turn >= 3) GL33.glGetQueryObjectui64(LATER[turn % 3], GL15.GL_QUERY_RESULT);
+        } else if (way.equals("off")) {
+            GL11.glFlush();
+            FENCES.add(fence());
+            GL11.glFlush();
+            while (FENCES.size() > 2) { Object last = FENCES.poll(); await(last); delete(last); }
+        } else GL11.glFlush();
+        swapped += System.nanoTime() - swapFrom;
+        swaps++;
+        return true;
     }
 
     public static void swapDone() {
