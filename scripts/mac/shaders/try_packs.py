@@ -1,6 +1,6 @@
 """One short game that tells whether shader packs work here: it plays itself, takes the game's own pictures, counts frames and ends.
 
-python3 try_packs.py try.json [PLAN]       PLAN: places (the usual one), medium, packs, stress, launcher; docs/METAL.md
+python3 try_packs.py try.json [PLAN]       PLAN: places (the usual one), medium, packs, stress, plain, launcher; docs/METAL.md
 
 No made-up mouse or keys: the test driver in our mod (modern/build.py --test) does the steps. Whatever happens, the game is closed
 after four minutes, or "limit" seconds in try.json, by a second process of its own, so it also ends when this one is stopped. try.json says how the game starts:
@@ -164,10 +164,7 @@ class Run:
             self.say("  ! the menu never came")
             return
         self.say("menu")
-        if self.about.get("front"):
-            # macOS halves the frames of a window that is not in front. This only activates the game's own window, once.
-            told = subprocess.run([self.about["front"], str(self.process.pid)], capture_output=True, text=True, timeout=10)
-            self.say("    window: " + (told.stdout + told.stderr).strip()[:200])
+        self.front()
         if not self.do("enter; wait 20", 60):
             return
         packs = self.game / "shaderpacks"
@@ -179,6 +176,12 @@ class Run:
         self.look("off", "wait 1", 5)
         getattr(self, plan)(packs)
         self.do("quit", 5)
+
+    def front(self):
+        """A covered window on a Mac gets no more frames than the screen shows. This only activates the game's own window."""
+        if self.about.get("front"):
+            told = subprocess.run([self.about["front"], str(self.process.pid)], capture_output=True, text=True, timeout=10)
+            self.say("    window: " + (told.stdout + told.stderr).strip()[:200])
 
     def memory(self, when):
         """All of the process, on a Mac with what it holds on the graphics chip, and Java's part."""
@@ -230,6 +233,14 @@ class Run:
         self.look("chosen", "wait 1", 5)
         self.memory("with the look")
         self.do("tab 3; wait 40; pick mellow; wait 160; looks; close; wait 30; pack; snap try-second; wait 8", 60)
+
+    def plain(self, packs):
+        """No pack: what a build costs those who never use one. Three times the same turn, once everything is built."""
+        self.do("settle 20; wait 40", 40)
+        for turn in range(1, 4):
+            self.front()
+            self.do(f"bench plain{turn} 10 spin; wait 210", 30)
+        self.memory("without a pack")
 
     def medium(self, packs):
         """The places with Medium alone, for a renderer that does not survive a change of the pack."""

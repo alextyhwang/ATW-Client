@@ -1,17 +1,18 @@
 # Shaders on every version and renderer
 
-A plan, December 2026. It changes nothing that is [offered today](../SHADERS.md). Statements about Metal are marked **read** (source, or what the makers report), **translated** (Apple's compiler accepted it) or
-**seen**. No game ran on Metal for this.
+A plan, December 2026. Its main step is done: on 26.4.1 Iris runs with Metal, and all five looks were seen there ([Metal](../METAL.md#iris-on-pure-metal)). Statements about other projects on Metal are marked **read** (source,
+or what the makers report), **translated** (Apple's compiler accepted it) or **seen**.
 
 ## Recommendation
 
-**Main look: Complementary Reimagined, unchanged, on all three renderers.** OpenGL and Vulkan have it. For Metal, take over the Iris part of [macos-metal-shaders](https://github.com/LaTruellePT/macos-metal-shaders),
-a copy of the Pure Metal we ship on which Iris 1.12 runs. Until that was seen in a game, offer Pure Metal's own looks there.
+**Main look: Complementary Reimagined, unchanged, on all three renderers.** OpenGL and Vulkan have it. On Metal it is drawn by
+the Iris part of [macos-metal-shaders](https://github.com/LaTruellePT/macos-metal-shaders), a copy of the Pure Metal we ship, in a build of our own.
 
-1. **Pure Metal's own looks**, open: one line, `shaders=low`, in `config/puremetal.properties`. No Iris, no download. Where no look was seen with Apple's OpenGL, the page says that there are none yet.
-2. **The Iris part on the Pure Metal we ship**: built for 26.4.1, not in a package ([how](../METAL.md#iris-on-pure-metal)). The launcher is ready for it.
-3. **See it on a Mac** ([list](#to-try-on-a-mac)), then write `metal` into `shader-looks.json`.
-4. **Older versions on the Mac**: look at the packs with Apple's OpenGL. Only if they are too slow, [Mercury](https://github.com/pparanoiidd/mercury).
+Open, in this order:
+
+1. **26.3 and later versions on Metal.** The build is for 26.4.1. 26.3 has another Pure Metal (1.1.1) and an older Iris.
+2. **Older versions on the Mac**: look at the packs with Apple's OpenGL. Only if they are too slow, [Mercury](https://github.com/pparanoiidd/mercury).
+3. **Pure Metal's own looks**, `shaders=low` in `config/puremetal.properties`, for versions without Iris on Metal: no download, but not Complementary. Medium drew 123 FPS where Complementary's Medium drew 63.
 
 ## What we have
 
@@ -25,7 +26,8 @@ The first four columns come from `python scripts/versions/shadertable.py`. Re, U
 | 1.19.2 to 26.1.2 | all 5 | the game has none | 1.20.1 and 1.21.11: all 5; others not looked at | Mercury (read) |
 | 26.2 | all 5 | Iris ends the game | not looked at | Mercury (read) |
 | 26.3 | all 5 | all 5 | not looked at | Mercury (read) |
-| 26.4, 26.4.1 | all 5 | all 5 | not looked at | the translator (translated) |
+| 26.4 | all 5 | all 5 | not looked at | not tried: our build is for 26.4.1 |
+| 26.4.1 | all 5 | all 5 | works, but crashed when the pack was changed | all 5 (seen) |
 
 "Not looked at" is only untested. Complementary and BSL work on all 32 versions, so no other pack is needed to fill a hole.
 
@@ -49,7 +51,7 @@ all are weeks old, by one or two people, and made with AI:
 - **Vulkan (seen)**: all five on 26.4.1 on Windows, with our map. OpenGL was seen before.
 - **Metal (translated)**: what Iris made of the packs for Vulkan on 26.4.1 went through the translator of macos-metal-shaders and Apple's compiler on an M3 Pro. All 2,032 shaders
   were built and all 1,016 pairs linked: the five packs in the Overworld, Complementary Reimagined also in the Nether and the End.
-- That is the language, not the picture. Targets, the order of passes, shadows, our outlines and marks, and the frames are open.
+- **Metal (seen)**: the picture is the one of Vulkan and OpenGL, 26 to 38 % faster than with Apple's OpenGL ([numbers](../METAL.md#iris-on-pure-metal)).
 - **1.8.9 (seen, without the game)**: WineMetalGL drew 2,000 display lists with light, fog and GLSL 1.20 into memory like Apple's OpenGL (0.008 % of the values differ visibly), but its calls took 4.8 ms instead of 1.6.
 
 The tools are in `scripts/mac/shaders`.
@@ -58,7 +60,7 @@ The tools are in `scripts/mac/shaders`.
 
 | | Looks | Frames | Effort | Risk |
 | --- | --- | --- | --- | --- |
-| **A. Iris on Pure Metal** | Complementary as everywhere | Unknown; similar projects report 10 to 20 % more than OpenGL | Middle, and again with each Iris, Pure Metal and Minecraft | One author; hooks into the inside of Iris |
+| **A. Iris on Pure Metal** | Complementary as everywhere | 26 to 38 % more than with Apple's OpenGL | Middle, and again with each Iris, Pure Metal and Minecraft | One author; hooks into the inside of Iris |
 | **B. Mercury** | The same, on more versions | Its makers: 1.4 to 1.7 times Apple's OpenGL | Small: one mod, 6 MB. It built from source here; the sources we use open no connection | Two weeks old, and everything is drawn through it |
 | **C. Pure Metal's own looks** | Good, not Complementary | Not measured by us | Small | 26.3 and later on the Mac only |
 | **D. Looks of our own** | Clearly behind Complementary | Cheap | Large | Ours to keep alive on 32 versions |
@@ -88,14 +90,13 @@ need its makers' yes. We do not need it.
 | Weak: built-in graphics, under 3 GB | MakeUp, Low | Mellow, Low |
 | Middle | Complementary, Low | MakeUp, High |
 | Strong, from about 6 GB | Complementary, Medium or High | Unbound, BSL |
-| Mac, 26.3 and later | Pure Metal's Medium; Complementary once A was seen | Pure Metal's Low |
+| Mac, 26.4.1 | Complementary, Low | MakeUp or Mellow, Medium |
 | 1.16.5, 1.17.1 | Complementary, Low | BSL |
 
 ## To try on a Mac
 
-When games may start there again; on 26.4.1 at one place, with the game's own pictures:
+When games may start there again, with [the script](../METAL.md#iris-on-pure-metal):
 
-1. Pure Metal's Low, Medium and High with our outlines, map and marks; frames.
-2. Way A with Iris, Sodium and our mods: day, night, water, Nether, End; frames against Iris on Apple's OpenGL.
-3. The five packs with Apple's OpenGL on 1.8.9, 26.3 and 26.4.1.
-4. Mercury on 1.21.11 and 26.4.1 against Apple's OpenGL.
+1. The five packs with Apple's OpenGL on 1.8.9 and 26.3.
+2. Our build on a Mac with 8 GB: the game takes 7 to 8 GB with a pack.
+3. Mercury on 1.21.11 against Apple's OpenGL.
