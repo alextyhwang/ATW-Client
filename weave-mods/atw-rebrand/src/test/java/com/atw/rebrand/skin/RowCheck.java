@@ -25,7 +25,7 @@ final class RowCheck {
         for (int i = 0; i < marks.size(); i++) {
             Paint.Mark a = marks.get(i);
             if (a.x() < Paint.x(left) - 1.5f || a.x() + a.width() > Paint.x(right) + 1.5f) return a.what() + " \"" + a.words() + "\" leaves the row";
-            if (a.what().equals("text") && a.height() < Type.LEAST * 0.75f) return "small letters: " + a.words();
+            if (a.what().equals("text") && a.height() < Type.capitals(Type.LEAST)) return "small letters: " + a.words();
             for (int j = i + 1; j < marks.size(); j++) {
                 Paint.Mark b = marks.get(j);
                 if (Math.min(a.x() + a.width(), b.x() + b.width()) - Math.max(a.x(), b.x()) < 0.5f || Math.min(a.y() + a.height(), b.y() + b.height()) - Math.max(a.y(), b.y()) < 0.5f) continue;

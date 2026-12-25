@@ -76,6 +76,6 @@ final class HudMenu {
         boolean hovered = Page.area(x, y, width, SMALL, button -> press.run(number));
         float s = Paint.s, over = Surface.hover("hud " + number, hovered), size = Type.of(Type.NOTE);
         float move = Surface.raised(Paint.x(x), Paint.y(y), width * s, SMALL * s, Surface.Size.SMALL, null, over, Surface.pressed(hovered), true);
-        Type.draw(label, size, Paint.x(x) + Paint.whole((width * s - Type.width(label, size)) / 2), Paint.y(y) + move + Paint.whole((SMALL * s - size * 0.75f) / 2), Paint.mix(Surface.QUIET, Surface.LIT, over), 2 * s, Surface.TEXT_SHADOW);
+        Type.draw(label, size, Paint.x(x) + Paint.whole((width * s - Type.width(label, size)) / 2), Paint.y(y) + move + Type.inside(SMALL * s, size), Paint.mix(Surface.QUIET, Surface.LIT, over), 2 * s, Surface.TEXT_SHADOW);
     }
 }
