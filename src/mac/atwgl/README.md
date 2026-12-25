@@ -27,6 +27,8 @@ Why it is faster: the Mac waits for its graphics chip. Apple's OpenGL gives it t
   corners. A picture that stayed in the tiles and is asked for after all goes through `gone`, which ends the joining and is a doubt.
 - A pass that begins because of a copy in the middle, as for the outlines' depth, costs a store and a load of everything. Without outlines a frame takes 1.10 instead of 1.59 ms.
 - The game's own picture goes straight to the window. Who reads it between two frames, as a screenshot does, goes through `back`.
+- **A texture gets its place on the chip when somebody first draws or reads it** (`real`), depth when a draw first uses it. Until then the pixels wait packed. So ask `w`, not `t`, whether a texture exists: the game ends itself when
+  a framebuffer that is there is called incomplete, and only the replay's check of that answer shows it before a game does.
 - **Compiling a shader takes up to 0.4 s.** `looks` and `shaders/` beside the library list every pipeline a game needed. They are built on other threads while the next game loads. `shaders/` holds texts made from the game's and Lunar's
   shaders: they belong into a package, never into this repository.
 
@@ -52,8 +54,7 @@ game's log, `This start takes Apple's OpenGL`. A newer library gets a new chance
 
 ## Not there yet
 
-**Memory first.** The game holds about 1.3 GB more than with Apple's OpenGL ([numbers](../../../docs/SPEED_LOG.md#our-own-opengl-on-metal)). Every texture gets its place on the chip at once, also the hundred that nobody ever draws; they should wait
-for their first draw. Every framebuffer gets its depth at once, though most effects never use it. Then a run of 30 minutes again.
+A run of 30 minutes with today's memory: with ours the game's graphics hold about 0.3 GB more than with Apple's OpenGL ([numbers](../../../docs/SPEED_LOG.md#our-own-opengl-on-metal)), and whether that stays flat is not known.
 
 Shader packs of OptiFine, multisampling, textures of one and three dimensions, a picture on two graphics chips. Not tried: the launcher's flight into the first menu frame, and another screen while the game runs.
 

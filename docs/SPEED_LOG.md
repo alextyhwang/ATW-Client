@@ -50,8 +50,16 @@ After the one pass, before the depth: 2560×1440 559/181, 573/283, 560/276, 586/
 
 **A long run**, 20 minutes in one start at 2400×1560: six rounds with a fight, the inventory, a change of packs, full screen, another world and back. 617 to 628 FPS at the start of each round, 602 to 639 at its end, 449 to 457 in full screen,
 1,801 to 1,818 over flat land. No drift, no late pipeline, no unknown call. The game's memory rose from 5.6 to 6.1 GB, ever slower. Two leaks were found and closed
-since: programs were never deleted, and memory of frames never went back (96 instead of up to 623 MB now). **It still holds more than Apple's OpenGL**: 5.8 against 4.5 GB after two worlds and two changes of packs, 0.9 GB of the difference in
-textures of the chip. 108 textures that were never drawn hold 443 MB of 757.
+since: programs were never deleted, and memory of frames never went back (96 instead of up to 623 MB now). Then the
+third and largest part: every texture had its place on the chip at once, also 108 large ones that nobody ever drew. Now they wait packed until their first draw, and depth until the first draw that uses it.
+
+| After two worlds and two changes of packs, one start each | Apple's OpenGL | Ours before | Ours now |
+|---|---|---|---|
+| The whole game | 4.50 and 5.07 GB | 5.79 | 5.27 |
+| Of that graphics, without Java's own share, which changes by half a gigabyte from start to start | 1.12 GB both times | 2.07 | 1.41 |
+| Textures on the chip | | 757 MB | 309, and 33 for 3,832 that wait |
+
+The lobby afterwards: 392/207 in one round. The run over 30 minutes has still to be made with this.
 
 Sides of the ground that look away left out (`GroundSides`), in the game, switched at random: chip 2.155 instead of 2.292 ms, −6.0 % (−0.145 to −0.072 ms), rounds of 491 to 501 instead of 471 to 490 FPS, no ground pixel differs. Slower with Apple's
 OpenGL, so the agent switches it on only for this library.
