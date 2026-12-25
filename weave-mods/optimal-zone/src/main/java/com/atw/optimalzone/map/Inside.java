@@ -19,9 +19,9 @@ public final class Inside {
     static final int AGAIN_TICKS = 15, AGAIN_WITHIN = 100;
     /** A place with a cover but no walls opens in the map of the surface after the first, and closes after the second. */
     private static final int COVER_TICKS = 30, UNCOVER_TICKS = 30;
-    /** So many blocks around the player the room itself has to be found before its map comes. It is not waited for longer than so many ticks. */
+    /** So many blocks around the player the room itself has to be found before its map comes. It is not waited for longer than so many ticks, which only a busy computer needs: the old map is right until then, the new one would have holes. */
     static final int KNOWN = 32;
-    private static final int WAIT_IN = 20, WAIT_OUT = 10;
+    private static final int WAIT_IN = 60, WAIT_OUT = 10;
     private static final int PROBE_EVERY = 4;
     /** How far a direction is followed, by the height of the ceiling, and how many columns under the sky end it. */
     private static final int NEAR = 8, FAR = 32, SKY_COLUMNS = 3;

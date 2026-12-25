@@ -69,7 +69,7 @@ dark. Walls have the color of the block one sees from the inside, and ores have 
 - **One change, not two.** The opening of 10 blocks in the map of the surface, for a cover without walls, is a state of its own. It waits while a room may still come,
   is gone after one, comes after 1.5 s under a cover, and stays 1.5 s without. Without these rules a house changed the map twice within a fifth of a second. It grows
   and closes by one sample a tick.
-- **The new map is ready first**: `Inside.show` waits until everything the map can show is known and sent, for a second at most: each place within 24 blocks, and every second
+- **The new map is ready first**: `Inside.show` waits until everything the map can show is known and sent, for three seconds at most on a busy computer (after one, places nobody had looked at were holes): each place within 24 blocks, and every second
   one farther away, from which the others are filled. Before this, half of the new map was dark for almost a second. The slice looks at the player's own room first and at what lies under the sky
   after it, because through an open door it runs over the whole landscape. Until the room is shown a tick may take 1.5 ms for it.
   What an earlier visit found does not count (`Slice.renew`), and on the way out the height of the cut stays, or the open sky would lift it over the roof: a house entered again
