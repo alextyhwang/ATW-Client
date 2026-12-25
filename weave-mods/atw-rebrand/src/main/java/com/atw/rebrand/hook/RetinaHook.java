@@ -11,15 +11,23 @@ import org.objectweb.asm.tree.*;
 public final class RetinaHook extends Hook {
     static final String RETINA = "com/atw/rebrand/render/Retina", WINDOW = "org/lwjgl/opengl/MacOSXDisplay", MOUSE = "org/lwjgl/opengl/MacOSXNativeMouse",
             LINES = "org/lwjgl/opengl/GL11", SCALED = "net/minecraft/client/gui/ScaledResolution";
+    /** Lunar's own copy of ScaledResolution, by its name in the pinned jar. Lunar's HUD, the crosshair and the chat are placed with it. */
+    static final String LUNAR_SCALED = "com/moonsworth/lunar/client/IIOICIIORRIICOHHOCHCICOHHIRHOO/HRICICROHOHHIHCCIIRHRHCOIIIOCI";
+    /** Lunar's crosshair, which has a size of its own and divides it by the GUI scale. */
+    static final String LUNAR_CROSSHAIR = "com/moonsworth/lunar/client/ICCOCRICROHCHHOOOOHHRRRCRRIHOC/CCIRCHROCOHOCHICRORRCIRCRRIOHR/IHHORHCROHCIHOCHRIIRRRCICIHHRI/CCIRCHROCOHOCHICRORRCIRCRRIOHR";
     /** The same places of LWJGL for Windows, for a window that pretends. */
     static final String TEST_WINDOW = "org/lwjgl/opengl/WindowsDisplay", TEST_MOUSE = "org/lwjgl/opengl/WindowsMouse";
 
-    public RetinaHook() { super(WINDOW, MOUSE, LINES, SCALED, CloseHook.GAME, TEST_WINDOW, TEST_MOUSE); }
+    public RetinaHook() { super(WINDOW, MOUSE, LINES, SCALED, LUNAR_SCALED, LunarNames.GRAPHICS, LUNAR_CROSSHAIR, CloseHook.GAME, TEST_WINDOW, TEST_MOUSE); }
 
     @Override public void transform(@NotNull ClassNode node, @NotNull AssemblerConfig cfg) {
         if (!Retina.on()) return;
         boolean pretended = Retina.pretended();
         if ((node.name.equals(TEST_WINDOW) || node.name.equals(TEST_MOUSE)) && !pretended) return;
+        if (node.name.startsWith("com/moonsworth/")) {
+            if (!lunars(node)) System.out.println("[ATW Rebrand] Lunar's HUD may have the wrong place or size: " + node.name + " is another one");
+            return;
+        }
         change(node);
         if (node.name.equals(SCALED)) cfg.computeFrames();
     }
@@ -137,6 +145,36 @@ public final class RetinaHook extends Hook {
             last.add(same);
             method.instructions.insertBefore(insn, last);
         }
+    }
+
+    /** False if one of Lunar's three classes does not look as it does in the pinned jar. */
+    static boolean lunars(ClassNode node) {
+        return node.name.equals(LUNAR_SCALED) ? lunar(node) : points(node, node.name.equals(LunarNames.GRAPHICS) ? TABLESWITCH : PUTFIELD) == 1;
+    }
+
+    /** Lunar asks for the wanted scale once, and then counts up to it as Minecraft does. */
+    static boolean lunar(ClassNode node) {
+        int asked = 0;
+        for (MethodNode method : node.methods) if (method.name.equals("<init>")) for (AbstractInsnNode insn : method.instructions.toArray())
+            if (insn instanceof MethodInsnNode call && call.name.equals("bridge$getGuiScale") && call.desc.equals("()I")) {
+                method.instructions.insert(insn, call("lunar", "(I)I"));
+                asked++;
+            }
+        return asked == 1;
+    }
+
+    /**
+     * Where Lunar needs the scale in points: a table for the scales 1 to 4 that keeps its HUD at one size, and the size of its crosshair. What comes right after
+     * its question tells these from the many places that want real pixels.
+     */
+    private static int points(ClassNode node, int next) {
+        int found = 0;
+        for (MethodNode method : node.methods) for (AbstractInsnNode insn : method.instructions.toArray())
+            if (insn instanceof MethodInsnNode call && call.owner.equals(LUNAR_SCALED) && call.desc.equals("()I") && call.getNext() != null && call.getNext().getOpcode() == next) {
+                method.instructions.insert(insn, call("points", "(I)I"));
+                found++;
+            }
+        return found;
     }
 
     private static void replace(MethodNode method, int at, int load, String name, String desc) {

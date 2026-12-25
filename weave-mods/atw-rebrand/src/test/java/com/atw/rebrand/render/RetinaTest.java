@@ -17,6 +17,8 @@ class RetinaTest {
         for (int[] window : windows) for (int wanted = 0; wanted <= 5; wanted++) for (boolean even : new boolean[]{false, true}) {
             int points = minecraft(window[0], window[1], wanted, even), pixels = Retina.gui(window[0] * 2, window[1] * 2, wanted, even, 2);
             assertEquals(points * 2, pixels, window[0] + "x" + window[1] + " " + wanted + " " + even);
+            // Lunar's own copy of the rule gets ours as the wish.
+            if (window[0] >= 320 && window[1] >= 240) assertEquals(pixels, minecraft(window[0] * 2, window[1] * 2, pixels, even));
             assertEquals((int) Math.ceil(window[0] / (double) points), (int) Math.ceil(window[0] * 2 / (double) pixels));
         }
     }
