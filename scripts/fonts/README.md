@@ -1,31 +1,29 @@
-# Our own pixel fonts
+# ATW Pixel, our own font
 
-Proposals: the launcher and the game still use `res/fonts/Minecraft.ttf`. `letters.py` has three designs at different distances from it, all with its large square pixels.
-
-| Design | Capitals | Small letters | What differs from today |
-| --- | --- | --- | --- |
-| Repaired | 6 cells | 5 | capitals as large as today; small letters half a cell taller, so that e, a, s and g have room |
-| Taller | 7 | 5 | higher capitals, small letters and digits one cell wider |
-| Halfway | 8 | 6 | one cell higher again, wider capitals |
+Launcher and game use `res/fonts/ATW-Pixel.ttf`. Its letters are grids in `letters.py`; `generate.py` writes the file, and `scripts/tests/test_font.py` checks that both belong together.
 
 ```
-python scripts/fonts/generate.py OUT
+python scripts/fonts/generate.py
 python scripts/fonts/readability.py OUT
 ```
 
 ## Rules for a letter
 
-- **A cell is one pixel of the interface**: 2, 3, 4 or more real pixels, the same for everything on the screen. Every stroke and every gap is one cell, also the gap between two letters. Nothing is ever drawn at
-  a size in between, and a title is the same letters at twice the cell.
-- Today's font breaks this in its small letters, which are 4½ cells high: the gap above the bar of its e is one real pixel at 16 and at 24, and closes for the eye.
-- e, a and s have three strokes and two gaps, so the small letters cannot have fewer than 5 cells.
-- Digits are equally wide, so a number that changes stands still. The zero is empty: with a dot in it, programs that read text took it for an 8.
+- **A cell is one pixel of the interface**: 2 to 6 real pixels, the same for everything on the screen. Every stroke and every gap is one cell, also the gap between two letters. Nothing is ever drawn
+  at a size in between, and a title is the same letters at twice the cell.
+- Capitals, digits and l are 7 cells high, small letters 5, and g, p and y go 2 below the line. So a line needs 9 cells and one free, and an accent stands up to 4 above the capitals.
+- e, a and s have three strokes and two gaps, so the small letters cannot have fewer than 5 cells. Minecraft's own font squeezes them there, and its e closes for the eye.
+- Digits are equally wide, so a number that changes stands still.
+- **Names and codes are read too.** I has feet, l is a bare stroke, 1 has a flag and a foot. The zero has a stroke in it, or it would be an O. The 5 has square shoulders and a hook, the S neither.
 - The w has its feet drawn in at the bottom, or it is taken for a u.
-- The letters are drawn on grids of our own, not traced. At this size there are few ways to draw an o or an H, so some look the same in every such font.
+- The font has Latin letters with the accents of Western Europe, and the signs our menus use. `Type.canDraw` says whether a text can be drawn; other scripts and emoji show in the game's or the
+  system's font.
 
-Neither a resource pack's letters nor pictures of them belong in the repository.
+All of it is drawn by us, nothing is traced from another font, and it has the license of ATW Client. Neither a resource pack's letters nor pictures of them belong in the repository.
 
-## The test
+`MapLetters` on the map is a set of its own: five by five pixels of the map, not text.
 
-`readability.py` compares the fonts in `faces.py`, drawn as the client draws them: three programs read words of our menus, a small network that only knows ordinary fonts reads single letters, and
-openings and widths are measured. A program is no eye. Its numbers rank fonts, they do not say how many letters a person gets wrong, and it does not notice whether a font has the right look.
+## Is a font easy to read
+
+`readability.py` compares ours with others (`--with FILE.ttf 8`), drawn as the client draws them: three programs read words of our menus, a small network that only knows ordinary fonts reads single
+letters, and openings and widths are measured. A program is no eye. Its numbers rank fonts, they do not say how many letters a person gets wrong, and it does not notice whether a font has the right look.

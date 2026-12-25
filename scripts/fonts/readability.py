@@ -1,9 +1,9 @@
 """How well our fonts can be read, measured the same way for each of them.
 
-python scripts/fonts/readability.py OUT [--part PART]
+python scripts/fonts/readability.py OUT [--part PART] [--with FILE.ttf 8]
 
 OUT is a folder; each part writes a file of its own there. Without --part all run beside each other, in five to ten minutes. EasyOCR takes
-most of it: --part EasyOCR --font Taller, one for each font, share it out.
+most of it: --part EasyOCR --font 'ATW Pixel', one for each font, share it out.
 
 PaddleOCR, EasyOCR, Windows   three programs for reading text read words of our menus and strings of letters that look alike, at real sizes
 letters   a small network that has only seen this computer's ordinary fonts reads single letters, sharp and as an eye at arm's length sees them
@@ -288,6 +288,7 @@ def main():
     ask = argparse.ArgumentParser()
     ask.add_argument("out", type=Path)
     ask.add_argument("--part", choices=("shapes", "letters", *READERS))
+    ask.add_argument("--with", dest="others", nargs=2, action="append", metavar=("FILE", "STEP"), help="another font, whose strokes are whole at multiples of STEP")
     ask.add_argument("--font", help="only this one, as in faces.candidates")
     given = ask.parse_args()
     given.out.mkdir(parents=True, exist_ok=True)
@@ -295,7 +296,7 @@ def main():
         parts = [p for p in ("shapes", "letters", *READERS) if p != "Windows" or sys.platform == "win32"]
         running = [subprocess.Popen([sys.executable, *sys.argv, "--part", p]) for p in parts]
         raise SystemExit(max(r.wait() for r in running))
-    fonts = faces.candidates()
+    fonts = faces.candidates(given.others or ())
     if given.font:
         fonts = {given.font: fonts[given.font]}
     result = {"shapes": shapes, "letters": alone}[given.part](fonts) if given.part not in READERS else lines(fonts, given.part)

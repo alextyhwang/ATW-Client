@@ -1,0 +1,1 @@
+`ATW-Pixel.ttf` was drawn for ATW Client and has its [license](../../LICENSE), the GNU General Public License, version 3. It is written by [`scripts/fonts/generate.py`](../../scripts/fonts/README.md); do not edit it.

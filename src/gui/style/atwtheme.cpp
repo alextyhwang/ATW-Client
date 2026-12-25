@@ -9,12 +9,14 @@
 #include <QApplication>
 #include <QFontDatabase>
 #include <QHash>
+#include <QGuiApplication>
 #include <QLinearGradient>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPalette>
 #include <QPixmap>
 #include <QPixmapCache>
+#include <QScreen>
 #include <QStyleFactory>
 #include <QSvgRenderer>
 #include <QTimer>
@@ -29,7 +31,7 @@ namespace AtwTheme {
 
 namespace {
 
-QString g_fontFamily = QStringLiteral("Minecraft");
+QString g_fontFamily = QStringLiteral("ATW Pixel");
 
 QColor rgb(QRgb value) {
     return QColor(value);
@@ -141,7 +143,7 @@ void ensureFonts() {
     if (loaded)
         return;
     loaded = true;
-    const int id = QFontDatabase::addApplicationFont(QStringLiteral(":/res/fonts/Minecraft.ttf"));
+    const int id = QFontDatabase::addApplicationFont(QStringLiteral(":/res/fonts/ATW-Pixel.ttf"));
     if (id < 0)
         return;
     const QStringList families = QFontDatabase::applicationFontFamilies(id);
@@ -154,14 +156,38 @@ QString fontFamily() {
     return g_fontFamily;
 }
 
+// The letters themselves, for paths: a cell is an eighth of this.
+QFont outlines(int pixelSize) {
+    QFont result(fontFamily());
+    result.setPixelSize(pixelSize);
+    result.setWeight(QFont::Medium);
+    return result;
+}
+
+static qreal points(qreal pixels) {
+    const QScreen* screen = QGuiApplication::primaryScreen();
+    return pixels * 72 / (screen ? screen->logicalDotsPerInchY() : 96);
+}
+
 QString fixedFontFamily() {
     return QFontDatabase::systemFont(QFontDatabase::FixedFont).family();
 }
 
-QFont font(qreal pixelSize) {
+// A cell of the font takes two real pixels or more, and always a whole number: at 125 % a word is a little smaller than the rest, not blurred.
+qreal typeSize(qreal wanted) {
+    const qreal ratio = qGuiApp ? qGuiApp->devicePixelRatio() : 1;
+    return kCells * qMax(2., std::floor(wanted * ratio / kCells + 0.02)) / ratio;
+}
+
+QFont font(qreal wanted) {
     QFont result(fontFamily());
-    result.setPixelSize(qMax(1, qRound(pixelSize)));
+    const qreal size = typeSize(wanted);
+    if (size == qRound(size))
+        result.setPixelSize(qRound(size));
+    else
+        result.setPointSizeF(points(size));     // the only way to a part of a pixel
     result.setWeight(QFont::Medium);
+    result.setHintingPreference(QFont::PreferNoHinting);
     // Grayscale antialiasing like the Figma render; subpixel (ClearType) fringes
     // colour the pixel glyphs on the translucent frameless window.
     result.setStyleStrategy(QFont::StyleStrategy(QFont::PreferAntialias | QFont::NoSubpixelAntialias));
@@ -203,7 +229,7 @@ static void applyAccentToApplication(QApplication& app);
 void installApplicationTheme(QApplication& app) {
     app.setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
     ensureFonts();
-    app.setFont(font(16));
+    app.setFont(font());
 
     QPalette palette;
     palette.setColor(QPalette::Window, rgb(Color::Frame));
@@ -274,6 +300,8 @@ static void applyAccentToApplication(QApplication& app) {
         widget->update();
 }
 
+static QString inPoints(qreal size) { return QString::number(points(typeSize(size)), 'f', 3) + QStringLiteral("pt"); }
+
 QString applicationStyleSheet() {
     // Figma tokens: #252526 frame/cards, #343435 body/inputs, #2C2C2C 3D edges,
     // #929292 labels, #BFBFBF values, #6C6C6C input text, #4779D8 accent.
@@ -282,65 +310,54 @@ QWidget {
     color: #929292;
     font-family: "%2";
     font-weight: 500;
-    font-size: 16px;
+    font-size: %4;
 }
 QToolTip {
     background-color: #252526;
     color: #BFBFBF;
     border: 1px solid #3F3F42;
     padding: 4px 6px;
-    font-size: 14px;
 }
 QDialog, QMessageBox {
     background-color: #252526;
 }
 QMessageBox QLabel {
     color: #BFBFBF;
-    font-size: 16px;
 }
 QLabel {
     color: #929292;
-    font-size: 18px;
     background: transparent;
 }
 QLabel#fieldValue {
     color: #BFBFBF;
-    font-size: 16px;
 }
 QLabel#setupTitle {
     color: #E7EDF9;
-    font-size: 24px;
 }
 QLabel#setupBody {
     color: #BFBFBF;
-    font-size: 16px;
 }
 QLabel#modName {
     color: #E7EDF9;
 }
 QLabel#modText {
     color: #BFBFBF;
-    font-size: 16px;
 }
 QScrollArea#modAbout, QWidget#modAboutPage {
     background: transparent;
 }
 QLabel#modNotice {
     color: #E8B65C;
-    font-size: 16px;
 }
 QLabel#emptyTitle {
     color: #929292;
-    font-size: 18px;
 }
 QLabel#emptyBody, QLabel#listHint {
     color: #6C6C6C;
-    font-size: 16px;
 }
 QLabel#toast {
     background-color: #252526;
     color: #BFBFBF;
-    font-size: 16px;
     padding: 2px 10px 1px 9px;
     border-left: 3px solid #4779D8;
 }
@@ -362,7 +379,6 @@ QLineEdit, QPlainTextEdit, QTextEdit {
     color: #8C8C92;
     border: none;
     border-radius: 0px;
-    font-size: 16px;
     selection-background-color: #4779D8;
     selection-color: #E7EDF9;
 }
@@ -400,7 +416,6 @@ QPushButton {
     border-bottom: 3px solid #2C2C2C;
     padding: 0px 10px;
     min-height: 20px;
-    font-size: 16px;
 }
 QPushButton:hover {
     background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #46464C, stop:1 #3B3B3E);
@@ -432,24 +447,21 @@ SetupDialog {
 }
 QLabel#setupStatus {
     color: #929292;
-    font-size: 16px;
 }
 SetupView QPushButton#primary[tall="true"], SetupDialog QPushButton#primary[tall="true"] {
     min-height: 48px;
-    font-size: 20px;
 }
 QLabel#signInBig {
     color: #E7EDF9;
-    font-size: 40px;
+    font-size: %5;
 }
 QLabel#signInName {
     color: #E7EDF9;
-    font-size: 32px;
+    font-size: %5;
 }
 QLineEdit#password, QLineEdit#password:focus, QLineEdit#password:hover {
     background-color: #1B1B1E;
     color: #E7EDF9;
-    font-size: 18px;
     border-bottom: 3px solid #343435;
 }
 QLineEdit#password:focus {
@@ -460,25 +472,21 @@ QLineEdit#password[wrong="true"], QLineEdit#password[wrong="true"]:focus {
 }
 QLabel#found {
     color: #E7EDF9;
-    font-size: 18px;
 }
 QToolButton#reveal {
     background: transparent;
     border: none;
     color: #8A8A90;
-    font-size: 15px;
 }
 QToolButton#reveal:hover {
     color: #E7EDF9;
 }
 SetupView QPushButton#quiet {
     min-height: 20px;
-    font-size: 16px;
 }
 SetupView QPushButton, SetupDialog QPushButton {
     min-height: 32px;
     padding: 0px 16px;
-    font-size: 18px;
 }
 QScrollBar:vertical {
     background: #2C2C2C;
@@ -533,7 +541,6 @@ QAbstractItemView {
     alternate-background-color: #38383C;
     color: #BFBFBF;
     border: none;
-    font-size: 16px;
     selection-background-color: #284780;
     selection-color: #E7EDF9;
 }
@@ -570,7 +577,6 @@ QHeaderView::section {
     color: #929292;
     border: none;
     padding: 2px 6px;
-    font-size: 16px;
 }
 QTableView {
     gridline-color: #2C2C2C;
@@ -599,7 +605,6 @@ QTabWidget#subTabs > QTabBar::tab {
     margin: 0px 6px 9px 0px;
     min-width: 48px;
     min-height: 20px;
-    font-size: 16px;
 }
 QTabWidget#subTabs > QTabBar::tab:hover:!selected {
     color: #929292;
@@ -616,7 +621,6 @@ QComboBox {
     border-bottom: 3px solid #2C2C2C;
     padding: 1px 6px 0px 6px;
     min-height: 17px;
-    font-size: 16px;
 }
 QComboBox:hover {
     background-color: #3A3A3D;
@@ -641,7 +645,6 @@ QMenu {
     color: #BFBFBF;
     border: 1px solid #3F3F42;
     padding: 4px 0px;
-    font-size: 16px;
 }
 QMenu::item {
     padding: 4px 18px;
@@ -661,9 +664,8 @@ QMenu::separator {
 )");
     // %2: platform themes assign item views/headers their own fonts, which
     // QApplication::setFont does not override; the stylesheet does. The weight
-    // is pinned to 500 because "Minecraft Ten" (the Figma LAUNCH face, weight
-    // 400) also registers as typographic family "Minecraft" where installed.
-    return tintStyleSheet(css.arg(fixedFontFamily(), fontFamily(), QLatin1String(kAccentButtons)));
+    // is the font's own; with another one it would be made bold.
+    return tintStyleSheet(css.arg(fixedFontFamily(), fontFamily(), QLatin1String(kAccentButtons), inPoints(kText), inPoints(kTitle)));
 }
 
 // ---- Painting --------------------------------------------------------------

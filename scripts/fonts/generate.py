@@ -1,9 +1,9 @@
-"""Writes our pixel fonts as TrueType files, one for each design: python scripts/fonts/generate.py OUT
+"""Writes res/fonts/ATW-Pixel.ttf from the grids in letters.py: python scripts/fonts/generate.py [--check]
 
-A file is called "ATW Repaired" and is sharp at every multiple of 8 real pixels from 16 on (Halfway: of 9), where a cell of its letters takes
-two, three, four and more pixels. The letters are in letters.py.
+At multiples of 8 real pixels from 16 on every corner stands on a whole pixel. --check only says whether the file is what the grids give.
 """
 import argparse
+import io
 from pathlib import Path
 
 import numpy as np
@@ -12,6 +12,7 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 
 import letters
 
+FILE = Path(__file__).resolve().parents[2] / "res/fonts/ATW-Pixel.ttf"
 UNIT = 128      # font units for one cell
 
 
@@ -50,13 +51,13 @@ def outlines(on):
     return paths
 
 
-def build(design, target):
-    family = f"ATW {design.name}"
+def build(target):
+    family = "ATW Pixel"
     names, shapes, widths, codes = [".notdef", "space"], {}, {}, {32: "space", 160: "space"}
     shapes[".notdef"] = shapes["space"] = TTGlyphPen(None).glyph()
-    widths[".notdef"] = widths["space"] = (design.space * UNIT, 0)
+    widths[".notdef"] = widths["space"] = (letters.SPACE * UNIT, 0)
     for sign in letters.LETTERS:
-        picture, above, wide = letters.draw(sign, design)
+        picture, above, wide = letters.draw(sign)
         name, pen = f"uni{ord(sign):04X}", TTGlyphPen(None)
         for path in outlines(picture):
             corners = [(x * UNIT, (above - y) * UNIT) for x, y in path]
@@ -66,28 +67,30 @@ def build(design, target):
             pen.closePath()
         names.append(name)
         shapes[name], widths[name], codes[ord(sign)] = pen.glyph(), (wide * UNIT, int(np.where(picture.any(0))[0][0]) * UNIT), name
-    font = FontBuilder(design.line * UNIT, isTTF=True)
+    font = FontBuilder(letters.LINE * UNIT, isTTF=True)
     font.setupGlyphOrder(names)
     font.setupCharacterMap(codes)
     font.setupGlyf(shapes)
     font.setupHorizontalMetrics(widths)
-    up, down = design.up * UNIT, 2 * UNIT
+    up, down = letters.CAP * UNIT, letters.LOW * UNIT
     font.setupHorizontalHeader(ascent=up, descent=-down)
-    font.setupNameTable({"familyName": family, "styleName": "Regular", "psName": family.replace(" ", ""), "fullName": family, "uniqueFontIdentifier": family})
-    font.setupOS2(sTypoAscender=up, sTypoDescender=-down, sTypoLineGap=0, usWinAscent=up, usWinDescent=down, sCapHeight=design.cap * UNIT, sxHeight=design.x * UNIT, usWeightClass=500)
+    font.setupNameTable({"familyName": family, "styleName": "Regular", "psName": family.replace(" ", ""), "fullName": family, "uniqueFontIdentifier": family,
+                         "copyright": "Drawn for ATW Client by scripts/fonts", "licenseDescription": "GNU General Public License, version 3, as ATW Client"})
+    font.setupOS2(sTypoAscender=up, sTypoDescender=-down, sTypoLineGap=0, usWinAscent=up, usWinDescent=down, sCapHeight=letters.CAP * UNIT, sxHeight=letters.X * UNIT, usWeightClass=500)
     font.setupPost(isFixedPitch=0)
-    path = target / f"{family.replace(' ', '-')}.ttf"
-    font.save(path)
-    return path
+    font.font["head"].created = font.font["head"].modified = 3849984000      # the same grids give the same file
+    font.font.recalcTimestamp = False
+    font.save(target)
 
 
 def main():
     ask = argparse.ArgumentParser()
-    ask.add_argument("out", type=Path)
-    given = ask.parse_args()
-    given.out.mkdir(parents=True, exist_ok=True)
-    for design in letters.DESIGNS:
-        print(build(design, given.out))
+    ask.add_argument("--check", action="store_true")
+    if ask.parse_args().check:
+        made = io.BytesIO()
+        build(made)
+        raise SystemExit(0 if made.getvalue() == FILE.read_bytes() else f"{FILE.name} is older than letters.py: run generate.py")
+    build(FILE)
 
 
 if __name__ == "__main__":

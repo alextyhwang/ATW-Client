@@ -257,15 +257,14 @@ protected:
         painter.setOpacity(1);
         const QColor lit(Color::ActiveText);
         const qreal left = face.left() + 68, right = face.right() - (fetchRoom() ? 4 : 10) - fetchRoom();
-        painter.setFont(AtwTheme::font(24));
-        shadowed(painter, {left, face.top() + 26}, title, bright ? lit : QColor(Color::Label));
-        painter.setFont(AtwTheme::font(16));
+        painter.setFont(AtwTheme::font());
+        shadowed(painter, {left, face.top() + 23}, title, bright ? lit : QColor(Color::Label));
         const QFontMetricsF metrics(painter.font());
         shadowed(painter, {left, face.top() + 44}, metrics.elidedText(look.waiting ? QStringLiteral("Waiting") : name, Qt::ElideRight, right - left),
                  isChecked() ? mix(lit, tint(0x284780), 0.15) : QColor(here ? 0xC4C6CE : 0x85858B));
         if (look.loading && !look.waiting) {
             const QString words = QString::number(int(look.progress * 100)) + QLatin1Char('%');
-            shadowed(painter, {right - metrics.horizontalAdvance(words), face.top() + 24}, words, lit);
+            shadowed(painter, {right - metrics.horizontalAdvance(words), face.top() + 23}, words, lit);
         }
         paintFetch(painter, face, bright ? lit : QColor(0x9A9AA2));
         paintArrival(painter);
@@ -293,7 +292,7 @@ protected:
     void paintEvent(QPaintEvent*) override {
         QPainter painter(this);
         const QRectF face = paintFace(painter, kChipFace, kChipEdge);
-        painter.setFont(AtwTheme::font(16));
+        painter.setFont(AtwTheme::font());
         const QFontMetricsF metrics(painter.font());
         shadowed(painter, {face.left() + qRound((face.width() - fetchRoom() - metrics.horizontalAdvance(text())) / 2), face.top() + 19}, text(),
                  QColor(isChecked() ? Color::ActiveText : look.ready || look.loading ? Color::Value : 0x8A8A90));

@@ -3,7 +3,7 @@
 Sources (never edited by this script):
   res/branding/atw.svg          app icon (dark raised tile, ATW lettering, blue bar)
   res/ui/window/label-atw.svg   outlined Figma "ATW" lettering
-  res/fonts/Minecraft.ttf       pixel face used for UI text
+  res/fonts/ATW-Pixel.ttf       pixel face used for UI text
   Wordmark.java in ATW Rebrand  the letters and spacing of ATW CLIENT
 
 Needs Python 3 with Pillow, plus ImageMagick 7 (`magick`) on PATH.
@@ -107,7 +107,7 @@ def write(path: Path, data):
 
 
 def pixel_text(text: str, size: int, fill: str) -> Image.Image:
-    font = ImageFont.truetype(str(RES / "fonts/Minecraft.ttf"), size)
+    font = ImageFont.truetype(str(RES / "fonts/ATW-Pixel.ttf"), size)
     box = font.getbbox(text)
     image = Image.new("RGBA", (box[2] - box[0] + 4, box[3] - box[1] + 4))
     ImageDraw.Draw(image).text((2 - box[0], 2 - box[1]), text, font=font, fill=fill)
@@ -140,8 +140,8 @@ def banner(size: tuple[int, int], tagline: str, background: Path | None) -> Imag
 
 
 def palette_sheet() -> Image.Image:
-    font = ImageFont.truetype(str(RES / "fonts/Minecraft.ttf"), 22)
-    small = ImageFont.truetype(str(RES / "fonts/Minecraft.ttf"), 16)
+    font = ImageFont.truetype(str(RES / "fonts/ATW-Pixel.ttf"), 22)
+    small = ImageFont.truetype(str(RES / "fonts/ATW-Pixel.ttf"), 16)
     cols, sw, sh, pad = 4, 260, 170, 24
     rows = (len(PALETTE) + cols - 1) // cols
     sheet = Image.new("RGB", (cols * sw + (cols + 1) * pad, rows * (sh + 70) + (rows + 1) * pad), C["body"])

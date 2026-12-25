@@ -119,7 +119,8 @@ class MenuSkinTest {
 
     @Test void pixelFaceStaysOnWholePixelsAndRefusesWhatItCannotDraw() {
         assertTrue(Type.canDraw("Multiplayer"));
-        assertFalse(Type.canDraw("Méthode"));
+        assertTrue(Type.canDraw("Méthode Ångström ß"), "Western Europe");
+        assertFalse(Type.canDraw("Привет"));
         assertFalse(Type.canDraw("多人游戏"));
         assertEquals(8, Type.small(17 * MenuText.GAME_SCALE), "Lunar's switches at GUI scale Small");
         // Every size, also an odd multiple of eight, has the same stem everywhere and no soft pixels.

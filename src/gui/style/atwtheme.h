@@ -105,7 +105,11 @@ enum class Glyph { Launch, Close, Atw, CloseCross };
 void ensureFonts();
 QString fontFamily();
 QString fixedFontFamily();
-QFont font(qreal pixelSize);
+// The font has one pixel size for a word: normal text, and twice that for a title. Everything else is told apart by its color.
+inline constexpr int kText = 16, kTitle = 32, kCells = 8;     // kCells: how many of its cells make its size
+qreal typeSize(qreal wanted);       // the nearest size below at which a cell is whole real pixels, at least two
+QFont font(qreal wanted = kText);
+QFont outlines(int pixelSize);
 
 // Application-wide look for atw-config (Fusion + palette + stylesheet).
 void installApplicationTheme(QApplication& app);

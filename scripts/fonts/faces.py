@@ -40,24 +40,16 @@ class Face:
 
 
 class Ours(Face):
-    """One of our designs. At size 16 a cell has two real pixels, at 24 three (HALFWAY: 18 and 27)."""
-
-    def __init__(self, design):
-        self.design = design
-        self.whole = tuple(design.line * n for n in letters.CELLS)
-
-    def cell(self, size):
-        """Real pixels for a cell: the most that fit into this size, but never one."""
-        return max(2, size // self.design.line)
+    whole = tuple(letters.LINE * n for n in (2, 3, 4, 5, 6))
 
     @lru_cache(None)
     def glyph(self, name, size):
-        n = self.cell(size)
+        n = max(2, size // letters.LINE)
         if name == " ":
-            return np.zeros((0, 0)), 0, 0, self.design.space * n
+            return np.zeros((0, 0)), 0, 0, letters.SPACE * n
         if name not in letters.LETTERS:
             return None
-        picture, above, wide = letters.draw(name, self.design)
+        picture, above, wide = letters.draw(name)
         return np.kron(picture, np.ones((n, n))), 0, above * n, wide * n
 
 
@@ -108,9 +100,9 @@ def inside(corners, size):
     return out
 
 
-def candidates(now=Path(__file__).resolve().parents[2] / "res/fonts/Minecraft.ttf"):
-    """The fonts to compare, under the names the pictures use."""
-    return {"Today": File(now, 8), **{design.name: Ours(design) for design in letters.DESIGNS}}
+def candidates(others=()):
+    """Ours, and TrueType files to compare it with as (file, multiples of which its strokes are whole at)."""
+    return {"ATW Pixel": Ours(), **{Path(path).stem: File(path, int(step)) for path, step in others}}
 
 
 def paint(face, words, size, ink=(255, 255, 255), ground=None, shadow=0, at=(4, 4)):

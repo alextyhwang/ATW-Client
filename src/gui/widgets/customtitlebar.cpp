@@ -44,7 +44,7 @@ void TitleBadge::paintEvent(QPaintEvent*) {
     QPixmap tile = appTile().scaled(qRound(kTile * dpr), qRound(kTile * dpr), Qt::KeepAspectRatio, Qt::SmoothTransformation);
     tile.setDevicePixelRatio(dpr);
     painter.drawPixmap(QPointF(0, 0), tile);
-    painter.setFont(AtwTheme::font(16));
+    painter.setFont(AtwTheme::font());
     painter.setPen(QColor(Color::Value));
     painter.drawText(QRectF(kTile + 10, 2, width() - kTile - 10, height()), Qt::AlignVCenter | Qt::AlignLeft,
                      QStringLiteral("ATW Client"));

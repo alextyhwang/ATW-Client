@@ -18,7 +18,7 @@ constexpr qreal kBreath = 1.6, kBreaths = 3;
 const char* const kArrow[] = {"...#...", "..###..", ".#####.", "#######", "..###..", "..###..", "..###.."};
 const QString kWord = QStringLiteral("Update");
 
-qreal wide() { return 40 + QFontMetricsF(AtwTheme::font(16)).horizontalAdvance(kWord) + 14; }
+qreal wide() { return 40 + QFontMetricsF(AtwTheme::font()).horizontalAdvance(kWord) + 14; }
 }
 
 UpdateSign::UpdateSign(QWidget* parent) : QAbstractButton(parent), hover(new Hover(this)), light([this]() { update(); }) {
@@ -91,7 +91,7 @@ void UpdateSign::paintEvent(QPaintEvent*) {
             for (int column = 0; column < 7; ++column)
                 if (kArrow[row][column] == '#')
                     painter.fillRect(QRectF(corner.x() + 2 * column, corner.y() + hop + 2 * row + (pass ? 0 : 2), 2, 2), pass ? ink : shadow);
-    painter.setFont(AtwTheme::font(16));
+    painter.setFont(AtwTheme::font());
     const QRectF words(top.left() + 36, top.top(), top.width() - 36, top.height());
     painter.setPen(shadow);
     painter.drawText(words.translated(0, 3), Qt::AlignVCenter | Qt::AlignLeft, kWord);

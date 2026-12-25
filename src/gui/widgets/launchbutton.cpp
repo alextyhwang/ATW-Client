@@ -268,7 +268,7 @@ void LaunchButton::paintStrip(QPainter& painter, const QRectF& area) {
     painter.setOpacity(busy ? 0.6 : 1);
     if (!picture.isNull())
         painter.drawPixmap(QPointF(area.left() + 12, area.top() + 2), picture);
-    painter.setFont(AtwTheme::font(16));
+    painter.setFont(AtwTheme::font());
     const QFontMetricsF metrics(painter.font());
     const qreal base = area.top() + qRound((area.height() + metrics.ascent()) / 2) - 1;
     auto write = [&](qreal x, const QString& words, const QColor& color) {
