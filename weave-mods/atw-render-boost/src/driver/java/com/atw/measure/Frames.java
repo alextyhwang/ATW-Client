@@ -178,6 +178,8 @@ public final class Frames {
         if (window != null) { Runnable look = window; window = null; look.run(); }
         StateCheck.swap();
         Flip.swap();
+        Factors.swap();
+        Events.swap();
         Slow.wait(true);
         GroundBytes.swap(net.minecraft.client.Minecraft.getMinecraft());
         Sampler.swap();

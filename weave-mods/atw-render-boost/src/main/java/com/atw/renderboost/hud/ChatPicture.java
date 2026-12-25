@@ -1,5 +1,6 @@
 package com.atw.renderboost.hud;
 
+import com.atw.renderboost.MacOptions;
 import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
@@ -23,8 +24,8 @@ import org.lwjgl.opengl.GL12;
  * While a new line slides in, a line is scrambled or a screen is open, everything is drawn as before.
  */
 public final class ChatPicture {
-    /** Can change while the game runs. */
-    public static boolean kept = Boolean.parseBoolean(System.getProperty("atw.renderboost.chatPicture", "true"));
+    /** Can change while the game runs. Off on Macs, where it brought nothing. */
+    public static boolean kept = Boolean.parseBoolean(System.getProperty("atw.renderboost.chatPicture", String.valueOf(!MacOptions.mac())));
     private static final long GOOD = 50_000_000;
     private static final int BOUND = 0x8CA6, SHOWN = 200;
     /** Room around the lines, in the chat's own pixels: Lunar moves them up by a line at most, icons can stand behind them. */
@@ -50,7 +51,24 @@ public final class ChatPicture {
     private static boolean empty;
     private static long drawn;
 
+    /** When Lunar last drew the rest of the HUD anew. */
+    private static long hud;
+    /** How often it was drawn, for the test mod. */
+    static int made;
+
     private ChatPicture() {}
+
+    /** Lunar draws its HUD anew now. */
+    public static void hud() { hud = System.nanoTime(); }
+
+    /**
+     * Whether a picture of this age is drawn anew, that long after the HUD. Both come every 50 ms: once in the same frame they would stay together, and that frame would pay for both. So the
+     * chat waits until the HUD is neither just done nor about to come. One that has waited for too long comes anyway.
+     */
+    static boolean due(long age, long afterHud) {
+        if (age < GOOD) return false;
+        return age >= GOOD + GOOD / 2 || afterHud >= 2 * GOOD || afterHud >= GOOD / 4 && afterHud <= GOOD * 3 / 4;
+    }
 
     /** In GuiNewChat.drawChat, before anything else. True when the picture stands for it. slid is how far Lunar has moved the lines, 1 when they are in their place. */
     public static boolean lay(GuiNewChat of, int now, List<ChatLine> all, int from, float slid) {
@@ -63,7 +81,7 @@ public final class ChatPicture {
         asked = slid >= 1 && game.currentScreen == null;
         // On a screen the chat can be scrolled, moved and set up anew. Look again afterwards.
         if (game.currentScreen != null) lines = -1;
-        if (!asked || !same || !ready || !still || System.nanoTime() - drawn > 3 * GOOD) return false;
+        if (!asked || !same || !ready || !still || System.nanoTime() - drawn > 4 * GOOD) return false;
         if (empty) return true;
         GlStateManager.enableTexture2D();
         GlStateManager.bindTexture(texture);
@@ -119,7 +137,7 @@ public final class ChatPicture {
         if (!asked || !kept || broken || !still) return;
         asked = false;
         long now = System.nanoTime();
-        if (ready && now - drawn < GOOD) return;
+        if (ready && !due(now - drawn, now - hud)) return;
         Minecraft game = Minecraft.getMinecraft();
         if (game.theWorld == null || !locks()) return;
         int bound = GL11.glGetInteger(BOUND), had = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D), mode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
@@ -167,6 +185,7 @@ public final class ChatPicture {
             empty = true;
             for (Object line : lines(chat)) if (tick - ((ChatLine) line).getUpdatedCounter() < SHOWN) { empty = false; break; }
             ready = true;
+            made++;
             drawn = now;
         } catch (ReflectiveOperationException wrong) {
             broken = true;

@@ -165,7 +165,10 @@ public final class RenderRuntime {
 
     public static void hudEnter() {
         if (Thread.currentThread() != renderThread) return;
-        if (hudDepth++ == 0) hudStarted = System.nanoTime();
+        if (hudDepth++ == 0) {
+            hudStarted = System.nanoTime();
+            com.atw.renderboost.hud.ChatPicture.hud();
+        }
     }
     public static void hudExit() {
         if (Thread.currentThread() != renderThread || hudDepth == 0) return;
@@ -178,6 +181,7 @@ public final class RenderRuntime {
     public static void frameStart() {
         renderThread = Thread.currentThread();
         Animations.frame();
+        com.atw.renderboost.tick.Later.frame();
         NameParseRuntime.frame(renderThread, NameParseRuntime.requested ? Minecraft.getMinecraft().theWorld : null);
         NameEncodingRuntime.frame(renderThread, NameEncodingRuntime.requested ? Minecraft.getMinecraft().theWorld : null);
         ForwardHoverRuntime.frame(renderThread, ForwardHoverRuntime.requested ? Minecraft.getMinecraft().theWorld : null);
@@ -193,6 +197,7 @@ public final class RenderRuntime {
         }
         NameProbeRuntime.frame(now);
         exportNameProbe();
+        com.atw.renderboost.load.SpareTime.begins(now);
         frameStarted = now;
         hudDepth = glyphDepth = 0;
         hudNs = 0;

@@ -38,6 +38,11 @@ final class Same {
         off = new double[count];
         worst = -1;
         file = new File(plan + ".same-" + as + ".png");
+        install();
+    }
+
+    /** Between Lunar's card and our map. */
+    static void install() throws Exception {
         if (installed) return;
         installed = true;
         Field painter = Class.forName("com.atw.optimalzone.lunar.LunarMap").getDeclaredField("painter");
@@ -45,6 +50,7 @@ final class Same {
         Object real = painter.get(null);
         painter.set(null, Proxy.newProxyInstance(real.getClass().getClassLoader(), new Class<?>[]{painter.getType()}, (proxy, method, with) -> {
             try {
+                if (Skip.map) return null;
                 if (left == 0 || !method.getName().equals("paint")) return method.invoke(real, with);
                 boolean before = field.getBoolean(null);
                 int[] a = one(real, method, with, false), b = one(real, method, with, true);

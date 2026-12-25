@@ -24,15 +24,15 @@ new Lunar or OptiFine must cost speed at worst, never a picture.
 | `RegionChoiceHook` | No Render Regions while a shader pack is on, where pieces would still be moved | OptiFine's option or the making of the pieces looks different; on a Mac | `-Datw.pack.regions=false`: never with a pack |
 | `SkyHook`, sky | Draws the sky after the solid ground, see [below](#the-sky-after-the-ground) | a shader pack, clouds, the Nether and the End, red and blue glasses, another order of drawing. Off on a Mac, where nobody measured it | `-Datw.sky.later=false`, on a Mac `=true` |
 | `SkyHook`, outlines | The picture into which glowing entities are drawn is not laid over the screen while it is empty (`OutlinePicture`) | Lunar does not note any more whether it is empty | `-Datw.outline.empty=false` |
-| `LoadHook` | All of the map appears after a change of world, and sooner, see [below](#how-the-ground-appears) | a field or a place in the code it needs is missing: that part only, and the log says how many were found | `-Datw.ground.load=` with the parts that stay on: `place,again,search,air,pace,own` |
+| `LoadHook` | All of the map appears after a change of world, and sooner, see [below](#how-the-ground-appears) | a field or a place in the code it needs is missing: that part only, and the log says how many were found | `-Datw.ground.load=` with the parts that stay on: `place,again,search,air,pace,own,spare` |
 | `LeavingHook` | Leaving a world of one's own cannot stand still any more (`Leaving`). Minecraft waits without end for a last task of its own server, which may have ended already. And an empty `usercache.json`, left by a computer that stopped while it was written, no longer keeps the game from starting | the place in the code looks different: that one stays as it is, and the log says UNAVAILABLE | none |
 | `StillHook`, wood | The wood of item frames is kept on the graphics card, one mesh for each model (`FrameWood`). Minecraft sends each of its sides as a draw of its own | a shader pack, a wood whose picture moves, a texture for each sprite (antialiasing, anisotropic filter) | `-Datw.ground.frames=false`, already so on a Mac |
 | `StillHook`, maps | The maps in item frames in one draw, from one texture for up to 64 of them (`FrameMaps`), and no throwaway entity for each. Behind the see-through part of a map the neighbor's wood now always shows; before, it depended on which frame came first | a shader pack, a map with marks on it, more maps in view than places | `-Datw.ground.maps=false` |
 | `StillHook`, shadows | The round shadows below entities in one draw after the last entity (`Shadows`). The lowest 1/64 block of a foot in somebody else's shadow is now always dark; that too depended on the order | a shader pack; entities in menus | `-Datw.ground.shadows=false` |
 | `MotionBlurHook` | Lunar's motion blur in one pass instead of three (`MotionBlur`). The game mixes this picture with the last into a spare one, copies that for the next frame, and copies it back. Here its own shader writes both pictures at once and the textures change places | a shader pack, another chain of effects, a shader that takes no second output | `-Datw.frame.blur=false`, `MotionBlur.on` |
-| `AnimationHook` | Water, fire and other moving block pictures of a tick go to the graphics card over the frames of the next 25 ms, in the same order, in place of all in one frame. What still waits is dropped only when the block texture is made anew | red-and-blue 3D, pictures for shaders, another OptiFine: as before | `-Datw.renderboost.spreadAnimations=false` |
+| `AnimationHook` | Water, fire, compass, clock and other moving block pictures of a tick go to the graphics card in the third frame after it, in the same order (`Animations`). The tick's own frame has the most to do. Not one by one over many frames: with Zink the first change to a texture in a frame costs as much as all of them. What still waits is dropped only when the block texture is made anew | red-and-blue 3D, pictures for shaders, another OptiFine: as before | `-Datw.renderboost.spreadAnimations=false`; `-Datw.renderboost.animationsTogether=false` spreads them over 25 ms |
 | `ListHook` | Heads, hearts and pings of the player list go out together, one draw for each picture they come from (`ListIcons`). With the list open Lunar draws all of it in one frame every 50 ms. Before something is drawn over a waiting one, they go out first | a call in the list is missing or there more often | `-Datw.renderboost.listIcons=false` |
-| `ChatHook` | The chat is drawn into a picture 20 times a second, as Lunar's rest of the HUD, and at once when a line comes or goes; other frames lay it over (`ChatPicture`) | a line slides in or is scrambled, a screen is open, Lunar's own fields for it are missing | `-Datw.renderboost.chatPicture=false` |
+| `ChatHook` | The chat is drawn into a picture 20 times a second, as Lunar's rest of the HUD, but never in the same frame as it, and at once when a line comes or goes; other frames lay it over (`ChatPicture`) | a line slides in or is scrambled, a screen is open, Lunar's own fields for it are missing; on a Mac, where it brings nothing | `-Datw.renderboost.chatPicture=false` |
 | `StatHook` | Armor, hearts, food and air, some fifty pieces of one picture, in one draw (`StatIcons`) each time Lunar draws the HUD anew | something else is drawn or set between them | `-Datw.renderboost.statIcons=false` |
 | `LessWorkHook`, letters | Lunar's own font makes its random letters for scrambled text when some is drawn, not a long string on every tick | the font's `tick` does anything else | `-Datw.renderboost.tick.letters=false` |
 | `LessWorkHook`, lines | The font looks for lines nobody draws any more once a second. While there is a line with scrambled text it does so on every tick, or that text would stand still | the font's `tick` or the making of a line differs | `-Datw.renderboost.tick.lines=false` |
@@ -41,6 +41,7 @@ new Lunar or OptiFine must cost speed at worst, never a picture.
 | `LookUpHook`, chunks | The chunk at a place, from an array instead of the hash map. Only for the game's own thread, which also loads and unloads them | loading or unloading changes the map in another way | `-Datw.renderboost.tick.chunks=false` |
 | `LookUpHook`, walls | An armor stand does not look whether it is stuck in a wall. On the client being hurt does nothing to it | the stand's `attackEntityFrom` does not end at once on the client | `-Datw.renderboost.tick.walls=false` |
 | `ActiveChunkHook`, bits | The chunks around all players, ten of which the game visits in each tick, as bits (`ActiveChunks`) and not as two sets of objects made anew each time | the client's tick visits them in another way; a view of more than 64 chunks | `-Datw.renderboost.tick.active=false` |
+| `LaterHook` | Random blocks around the player, the light check of ten chunks and the round over all chunks come one by one in the frames from the fourth after a tick on, once for each tick (`Later`). Nothing of movement, hits, keys or network | fewer than 12 frames between two ticks; another client world | `-Datw.renderboost.tick.later=false` |
 | `PictureHook` | Lunar asks each picture it ever loaded in each tick whether it is loading or moving. Now only those that are (`Pictures`), and all of them every five seconds. With more than 32 MB of pictures Lunar takes another way, which stays | the pictures' `update` asks for something else, or a field it asks could be changed from outside | `-Datw.renderboost.tick.pictures=false` |
 | `TileHook` | Signs, banners and closed chests from one buffer, a draw for each picture, see [below](#signs-banners-and-chests) | a shader pack; OptiFine's own models, random or shining textures; a sign somebody writes on, text that moves or is underlined, an open chest: those are drawn as before | `-Datw.ground.tiles=false` |
 
@@ -58,6 +59,8 @@ Because of the motion blur the number of the main framebuffer's texture changes 
 `gradlew driverJar` builds the measurement for `scripts/mac/classic_measure.py`, a mod of its own that never belongs into a package somebody plays with.
 `same NAME FRAMES CLASS FIELD` paints our map twice in each frame, with a switch off and on, counts the pixels that differ and keeps the worst pair as a picture. With `-Datw.measure.calls=true`, `calls NAME FRAMES`
 writes down who makes which OpenGL calls. With `-Datw.measure.skip=true` the fields of `Skip` leave out a part altogether (chat, sky, particles and so on), to see what a change to it could bring at most.
+`factors NAME SECONDS CLASS.FIELD ...` throws many switches at random for every tick (`scripts/benchmarks/lobby_factors.py` works out what each costs), and `events NAME SECONDS`
+notes for each frame whether it held a tick, a HUD redraw, a chat or a map picture (`lobby_events.py`: what the slowest frames consist of).
 Its step `flip NAME SECONDS CLASS FIELD` throws a switch at random every eight frames and compares what the graphics chip needs, on Apple's OpenGL too. `blur NAME` takes four frames in a row, sends them through the game's three passes and through ours from the same beginning, compares every bit and saves both results.
 
 **After a pass of ours OpenGL has to be as `GlStateManager` believes it is**, or the fault shows somewhere else or in no picture at all. `check on`, some seconds of the scene, `check off` compares the two at each of
@@ -127,6 +130,7 @@ through the card, and its neighbor directly. Both share 64 bytes at the seam, an
 - `RegionGrowth` copies only up to where pieces really lie, so everything new goes the direct way. With Mesa on Vulkan it also waits for the copy.
 - New pieces begin at a multiple of 64 bytes, which is every 16 corners.
 - A region grows to 32,768 corners at first, not in five small steps. That halves how often it happens.
+- With Mesa on Vulkan each growth is a wait of 2 to 20 ms, so a region doubles there and starts at 65,536 corners: 10 growths instead of 22 after a turn to new ground, for about a fifth more of the card's memory by calculation.
 - Waiting *before* the copy does not help: it is what comes after it that gets lost.
 
 ### Sides without holes
@@ -191,8 +195,21 @@ moves far enough or presses F3 + A. `Loading` holds the parts, `LoadHook` the pl
 | `air` | Only the ways through built pieces are known, so the search gets one piece further each time a builder is done. A piece without blocks needs no builder: it is what the builder would make of it at once |
 | `pace` | OptiFine gives the builders one or two pieces a frame, so a map takes as long as the frames do. Until the first view is whole, 20 s at most, they now get what they can work off, and finished pieces go to the graphics card for up to 10 ms a frame. Afterwards as many a second as at 250 FPS, and OptiFine sends them as ever: a limit there would make a block that changes near the player wait behind them |
 | `own` | A piece in which the player places or breaks a block has to show it in the frame of that tick, so OptiFine builds it in this frame, and everything waits. See [below](#the-players-own-blocks) |
+| `spare` | With a limit or VSync there are few frames, and each gives the builders little and sends once. See [below](#with-a-limit-or-vsync) |
 
 Nothing of this sends or holds back a packet. A shader pack changes nothing about it.
+
+### With a limit or VSync
+
+A limited frame is mostly waiting. So after a turn to new ground at 60 FPS it took 1.8 s until all was there, and without a limit 0.2 s on the same computer. `SpareTime` goes on with the ground while the game would wait: it sends
+finished pieces, which gives the builders their memory back, and hands them the next. With a limit that is after the window is shown, with VSync before, because there the waiting is in showing it.
+
+- It ends 1 ms before the next frame is due, with VSync a quarter of a frame, since the graphics card has to be done too. What a frame needs after its ground is known from the 32 before it.
+- The builders share the processor with the game's ticks. All of them busy made a tick on the laptop twice as long, and that was the late frame. So only as many pieces are under way as the longest frames leave room for
+  (`room`), and it gets fewer by itself when ticks get slower. At 144 FPS that is about half of the builders.
+- A single piece can take longer than the time that is left: when its region has to grow, or the card is behind. That happens no more often per turn than it did before, only within a shorter time.
+- With VSync the ground makes the window be handed over later within the same turn of the screen. Whoever measures between two such calls sees one longer frame at the beginning that nobody sees on the screen.
+- Without a limit nothing changes, and until the first view after a change of world is whole `pace` decides.
 
 ### The player's own blocks
 
