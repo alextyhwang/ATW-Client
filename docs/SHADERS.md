@@ -67,7 +67,14 @@ The packs stay as their makers give them out. What we change lies under them, on
 | Ground, players, water, sky | 1.6 | 6.1 |
 | Shadows | 0.66 | 2.6 |
 
-So on a Mac about four fifths grow with the number of pixels, and shadows alone cannot bring 144 FPS.
+So on a Mac about four fifths grow with the number of pixels. There the world is drawn smaller when it has to be ([Metal](METAL.md#iris-on-pure-metal)). M3 Pro, average / 1% low, at 67 % the mean of two rounds:
+
+| Complementary Reimagined | Full size | 67 % |
+| --- | --- | --- |
+| Low, 2560x1440 | 96 / 91 | 145 / 120 |
+| Medium, 2560x1440 | 66 / 62 | 102 / 88 |
+| Low, 3024x1842 | 71 / 65 | 110 / 93 |
+| Medium, 3024x1842 | 50 / 43 | 79 / 70 |
 
 **Names, signs, floating words and outlines are drawn at the screen's own size**, after the pack has finished (`FullSize` in `modern/`, 26.4.1). So they stay sharp when the world is drawn smaller, and names are no longer
 faint. Words take the depth of the pack's solid world and of the hand, so they stand behind walls, players and the hand, and can be read in water. Lunar puts its names into Minecraft's list itself, so they are caught at the
