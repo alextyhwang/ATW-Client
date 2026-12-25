@@ -69,12 +69,6 @@ QPixmap dimmed(const QPixmap& picture) {
     return QPixmap::fromImage(image);
 }
 
-void shadowed(QPainter& painter, const QPointF& at, const QString& words, const QColor& color) {
-    painter.setPen(QColor(0, 0, 0, 80));
-    painter.drawText(at + QPointF(0, 2), words);
-    painter.setPen(color);
-    painter.drawText(at, words);
-}
 }
 
 // What tiles and chips share: hover, focus and the raised face.

@@ -13,7 +13,7 @@
 #include <algorithm>
 
 namespace {
-enum class Need { Optional, Included, Required };
+enum class Need { Optional, Included, Required, InGame };
 
 struct AtwMod {
     const char* id;
@@ -22,11 +22,11 @@ struct AtwMod {
 };
 
 // Included mods always load too, but some packages leave them out on purpose:
-// Audio Follow is for Windows.
+// Audio Follow is for Windows. A mod whose jar is off is not in the game's list either, so Safe Walk, which starts off each time, always loads.
 constexpr AtwMod kAtwMods[] = {
     {"atw-overlay", "Overlay", Need::Optional},
     {"atw-levelhead", "Level Head", Need::Optional},
-    {"atw-safe-walk", "Safe Walk", Need::Optional},
+    {"atw-safe-walk", "Safe Walk", Need::InGame},
     {"atw-rebrand", "Rebrand", Need::Required},
     {"atw-render-boost", "Render Boost", Need::Required},
     {"rawinput", "Raw Input", Need::Required},
@@ -41,6 +41,7 @@ struct OverlayPart {
     const char* key;
 };
 constexpr const char* kOverlay = "atw-overlay";
+constexpr const char* kLevelHead = "atw-levelhead";
 constexpr OverlayPart kOverlayParts[] = {
     {"minimap", "minimap"}, {"atw-outlines", "outlines"}, {"atw-aim", "optimalZone"}, {"atw-paths", "projectiles"}, {"atw-alerts", "alerts"},
 };
@@ -66,6 +67,34 @@ QJsonObject overlaySwitches() {
         for (const OverlayPart& part : kOverlayParts)
             saved[QLatin1String(part.key)] = false;
     return saved;
+}
+
+// Level Head's own settings, with its switch among them. Empty when somebody else's hands made them unreadable.
+QString levelHeadFile() {
+    return QDir::cleanPath(FS::combinePaths(FS::getWeaveModsDirectory(), QStringLiteral("../atw-levelhead.json")));
+}
+
+bool levelHeadOn() {
+    QFile file(levelHeadFile());
+    return !file.open(QIODevice::ReadOnly) || QJsonDocument::fromJson(file.readAll()).object()[QStringLiteral("enabled")].toBool(true);
+}
+
+bool writeJson(const QString& path, const QJsonObject& saved) {
+    QSaveFile file(path);
+    const QByteArray text = QJsonDocument(saved).toJson(QJsonDocument::Compact);
+    return file.open(QIODevice::WriteOnly) && file.write(text) == text.size() && file.commit();
+}
+
+bool switchLevelHead(bool on) {
+    QFile file(levelHeadFile());
+    const QJsonDocument saved = file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()) : QJsonDocument(QJsonObject());
+    file.close();
+    // It holds the player's own key: what cannot be read is not written over.
+    if (!saved.isObject())
+        return false;
+    QJsonObject all = saved.object();
+    all[QStringLiteral("enabled")] = on;
+    return writeJson(levelHeadFile(), all);
 }
 
 const QString kOn = QStringLiteral(".jar");
@@ -131,11 +160,15 @@ Atw::Core::WeaveMods::State Atw::Core::WeaveMods::state(const QList<Mod>& mods, 
         return jar != State::On ? jar : overlaySwitches()[QLatin1String(part->key)].toBool(true) ? State::On : State::Off;
     }
     const QList<Mod> copies = copiesOf(mods, id);
-    return copies.isEmpty() ? State::Missing : countEnabled(copies) ? State::On : State::Off;
+    return copies.isEmpty() ? State::Missing : countEnabled(copies) && (id != QLatin1String(kLevelHead) || levelHeadOn()) ? State::On : State::Off;
 }
 
 bool Atw::Core::WeaveMods::optional(const QString& id) {
     return overlayPart(id) || std::any_of(std::begin(kAtwMods), std::end(kAtwMods), [&id](const AtwMod& atw) { return id == QLatin1String(atw.id) && atw.need == Need::Optional; });
+}
+
+bool Atw::Core::WeaveMods::inGame(const QString& id) {
+    return std::any_of(std::begin(kAtwMods), std::end(kAtwMods), [&id](const AtwMod& atw) { return id == QLatin1String(atw.id) && atw.need == Need::InGame; });
 }
 
 QStringList Atw::Core::WeaveMods::missing(const QList<Mod>& mods) {
@@ -145,6 +178,22 @@ QStringList Atw::Core::WeaveMods::missing(const QList<Mod>& mods) {
             names.append(QLatin1String(atw.name));
     }
     return names;
+}
+
+// The files of a mod: at most one copy is on.
+static bool setCopies(const QString& id, bool enabled) {
+    using namespace Atw::Core;
+    QList<Mod> copies = copiesOf(WeaveMods::list(), id);
+    if (copies.isEmpty())
+        return false;
+    // Of several copies the one in use stays, then the newest.
+    std::stable_sort(copies.begin(), copies.end(), [](const Mod& a, const Mod& b) {
+        return a.enabled != b.enabled ? a.enabled : QFileInfo(a.path).lastModified() > QFileInfo(b.path).lastModified();
+    });
+    bool done = true;
+    for (int i = enabled ? 1 : 0; i < copies.size(); ++i)
+        done = WeaveMods::setEnabled(copies[i], false) && done;
+    return done && (!enabled || WeaveMods::setEnabled(copies.first(), true));
 }
 
 bool Atw::Core::WeaveMods::setEnabled(const QString& id, bool enabled) {
@@ -159,23 +208,14 @@ bool Atw::Core::WeaveMods::setEnabled(const QString& id, bool enabled) {
                 saved[QLatin1String(other.key)] = false;
         }
         saved[QLatin1String(part->key)] = enabled;
-        QSaveFile file(overlayFile());
-        const QByteArray text = QJsonDocument(saved).toJson(QJsonDocument::Compact);
-        if (!file.open(QIODevice::WriteOnly) || file.write(text) != text.size() || !file.commit())
+        if (!writeJson(overlayFile(), saved))
             return false;
-        return jar == State::On || setEnabled(QLatin1String(kOverlay), true);
+        return jar == State::On || setCopies(QLatin1String(kOverlay), true);
     }
-    QList<Mod> copies = copiesOf(list(), id);
-    if (copies.isEmpty())
-        return false;
-    // Of several copies the one in use stays, then the newest.
-    std::stable_sort(copies.begin(), copies.end(), [](const Mod& a, const Mod& b) {
-        return a.enabled != b.enabled ? a.enabled : QFileInfo(a.path).lastModified() > QFileInfo(b.path).lastModified();
-    });
-    bool done = true;
-    for (int i = enabled ? 1 : 0; i < copies.size(); ++i)
-        done = setEnabled(copies[i], false) && done;
-    return done && (!enabled || setEnabled(copies.first(), true));
+    // Its jar stays on, so that the game lists it.
+    if (id == QLatin1String(kLevelHead))
+        return !copiesOf(list(), id).isEmpty() && (enabled == levelHeadOn() || switchLevelHead(enabled)) && setCopies(id, true);
+    return setCopies(id, enabled);
 }
 
 bool Atw::Core::WeaveMods::setEnabled(const Mod& mod, bool enabled) {
@@ -218,9 +258,13 @@ QStringList Atw::Core::WeaveMods::prepareForLaunch() {
             return atw.need != Need::Optional && mod.id == QLatin1String(atw.id);
         });
         if (on > 1)
-            report(mod, setEnabled(mod.id, true), QStringLiteral("%1 was there more than once. Only the newest copy is on now."));
+            report(mod, setCopies(mod.id, true), QStringLiteral("%1 was there more than once. Only the newest copy is on now."));
+        else if (on == 0 && mod.id == QLatin1String(kLevelHead) && (!levelHeadOn() || switchLevelHead(false)))
+            report(mod, setCopies(mod.id, true), QStringLiteral("%1 is off, and in the game's list again."));
+        else if (on == 0 && inGame(mod.id))
+            report(mod, setCopies(mod.id, true), QStringLiteral("%1 is in the game's list again."));
         else if (on == 0 && needed)
-            report(mod, setEnabled(mod.id, true), QStringLiteral("%1 was off. The game needs it, so it is on again."));
+            report(mod, setCopies(mod.id, true), QStringLiteral("%1 was off. The game needs it, so it is on again."));
     }
     for (const QString& name : missing(mods))
         changes.append(QStringLiteral("%1 is missing or damaged. Unpack ATW again to get it back.").arg(name));

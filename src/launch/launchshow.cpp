@@ -105,6 +105,7 @@ const char* const* letter(char c) {
         {"#######", "#######", "....###", "....###", "....###", "....###", "....###", "....###", "....###", "....###"},
         {"#######", "#######", "###.###", "###.###", "#######", "#######", "###.###", "###.###", "#######", "#######"},
         {"#######", "#######", "###.###", "###.###", "#######", "#######", "....###", "....###", "#######", "#######"}};
+    static const char* v[] = {".......", ".......", ".......", "###.###", "###.###", "###.###", "###.###", ".#####.", ".#####.", "..###.."};   // of "v10"
     static const char* dot[] = {"...", "...", "...", "...", "...", "...", "...", "###", "###", "###"};
     if (c >= '0' && c <= '9')
         return numbers[c - '0'];
@@ -112,7 +113,7 @@ const char* const* letter(char c) {
         return dot;
     switch (c) {
     case 'A': return A; case 'T': return T; case 'W': return W; case 'C': return C; case 'L': return L;
-    case 'I': return I; case 'E': return E; case 'N': return N; case 'U': return U; default: return H;
+    case 'I': return I; case 'E': return E; case 'N': return N; case 'U': return U; case 'v': return v; default: return H;
     }
 }
 
@@ -157,6 +158,8 @@ constexpr double kSceneStays = 520, kSceneGone = 1080;
 constexpr int kPatience = 7000, kLastPatience = 2500, kSettled = 700;
 // How long the way from the menu into the world may take, unseen.
 constexpr int kJoinLimit = 20000, kWorldFade = 400;
+// A film that arrives by itself needs at most four seconds. The squares over a film that could not go on.
+constexpr double kFilmStuck = 5.5, kSquaresAlone = 900;
 const char* const kOffer = "Press Space to join Hypixel", * const kWillJoin = "Will join Hypixel", * const kCancel = "Space to cancel";
 
 double number(const char* name) {
@@ -473,7 +476,7 @@ LaunchShow::LaunchShow(const QRect& wanted, const Origin& start, const QString& 
     // A version that was prepared after its download starts as fast the first time.
     longStart = !has(seconds) && gameVersion != QLatin1String(GameVersions::kClassic) && Preparation::wanted(GameVersions::find(gameVersion));
     if (!has(seconds))
-        usual = longStart ? 150 : 20;
+        usual = longStart ? 150 : gameVersion == QLatin1String(GameVersions::kClassic) ? 12 : 20;
 
     whole = std::max(usual + 1.5, number("whole-" + gameVersion.toLatin1()));
     if (!has("whole-" + gameVersion.toLatin1()))
@@ -708,6 +711,8 @@ void LaunchShow::say(const QString& words) {
 
 // The same step for long: say that it still goes on, so that nobody takes it for frozen.
 void LaunchShow::patience() {
+    if (ready)      // the camera arrives now, and nothing else changes
+        return;
     // The last step has no numbers of its own any more.
     const bool last = task == QLatin1String("Almost there");
     if (stepSince.elapsed() < (last ? kLastPatience : kPatience) || (!last && taken && lastTold.isValid() && lastTold.elapsed() < kPatience / 2))
@@ -865,7 +870,7 @@ void LaunchShow::step() {
             : joining ? aimEnd + (1 - aimEnd) * .96 * (1 - std::exp(-joinTime.elapsed() / 1000. / joinUsual * 1.6))
             : aimed(counted);
         progress += std::max(0., wanted - progress) * (1 - std::exp(-passed / (ready ? 70. : 140.)));
-        if (ready && progress > .996 && !leaving.isValid() && (!flying || film.arrived() || clock.elapsed() / 1000. - readySeconds > 1)) {     // the player never waits for the film
+        if (ready && squares() > .996 && !leaving.isValid() && (!flying || film.arrived() || clock.elapsed() / 1000. - readySeconds > kFilmStuck)) {
             progress = 1;
             arrived = true;
             if (flies())
@@ -889,6 +894,11 @@ void LaunchShow::step() {
     } else {
         if (tried && !landed) {     // today's squares instead, also when it ends in the middle
             landed = true;
+            if (flying) {
+                squaresSince.start();
+                if (const QImage seen = film.seen(); seen.size() == game.size())
+                    world = seen;
+            }
             flying = false;
             noFilm = film.report();
             desk->write("film", noFilm.toUtf8());
@@ -906,14 +916,15 @@ void LaunchShow::step() {
     if (flying)
         return;
     const double offer = offerSeen();
-    if (progress - shownProgress < .0005 && !moved && offer == shownOffer)
+    const double arriving = squares();
+    if (progress - shownProgress < .0005 && !moved && offer == shownOffer && !squaresSince.isValid())
         return;
     QRegion dirty;
     if (offer != shownOffer)
         dirty += offerArea().toAlignedRect();
     shownOffer = offer;
     for (const Tile& tile : tiles)
-        if (!flies() && !tile.done && progress > tile.start)
+        if (!flies() && !tile.done && arriving > tile.start)
             dirty += tile.rect.translated(game.topLeft());
     const float left = middle() - 292 * s, up = center() + (412 - 405) * s;
     dirty += QRectF(left, up, 584 * s, 96 * s).toAlignedRect();
@@ -1109,6 +1120,9 @@ void LaunchShow::land() {
     note("film hide");
 }
 
+// How far the squares are: as far as the bar, or after a film that could not go on at their own pace.
+double LaunchShow::squares() const { return squaresSince.isValid() ? std::min(progress, squaresSince.elapsed() / kSquaresAlone) : progress; }
+
 // A note for the squares that arrived since the last one, from where they are.
 void LaunchShow::sing() {
     if (leaving.isValid() || (lastNote.isValid() && lastNote.elapsed() < 175))
@@ -1116,7 +1130,7 @@ void LaunchShow::sing() {
     float side = 0;
     int count = 0;
     for (Tile& tile : tiles) {
-        if (tile.heard || progress <= tile.start)
+        if (tile.heard || squares() <= tile.start)
             continue;
         tile.heard = true;
         side += tile.rect.center().x() / float(game.width()) * 2 - 1;
@@ -1394,7 +1408,7 @@ void LaunchShow::paintWorld(QPainter& painter, double t, const QRegion& dirty) {
     {
         QPainter baked(&world);
         for (Tile& tile : tiles)
-            if (!flies() && !tile.done && progress >= tile.start + .075f) {
+            if (!flies() && !tile.done && squares() >= tile.start + .075f) {
                 baked.drawImage(tile.rect.topLeft(), art.home, tile.rect);
                 tile.done = true;
             }
@@ -1411,7 +1425,7 @@ void LaunchShow::paintWorld(QPainter& painter, double t, const QRegion& dirty) {
     painter.setOpacity(1);
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
     for (const Tile& tile : tiles) {
-        const double a = clamp((progress - tile.start) / .075);
+        const double a = clamp((squares() - tile.start) / .075);
         if (flies() || tile.done || a <= 0)
             continue;
         const double e = LaunchShow::easeOut(a), scale = calm ? 1 : mixed(.8, 1, e);

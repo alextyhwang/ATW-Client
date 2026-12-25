@@ -709,7 +709,7 @@ QString VersionInstaller::runSetup(const QStringList& jobs) {
 
 QString VersionInstaller::makeFolder(const Folder& folder) {
     const QString stage = temporary(), target = disk->path(folder.to);
-    if (!QDir().mkpath(stage) || !QDir().mkpath(QFileInfo(target).path()))
+    if (!persist([&]() { return QDir().mkpath(stage) && QDir().mkpath(QFileInfo(target).path()); }))
         return writeTrouble(target);
     QStringList unpack{QStringLiteral("unpack"), stage, QString::number(folder.strip)};
     for (const int number : folder.unpack) {
@@ -762,7 +762,7 @@ QString VersionInstaller::makeFolder(const Folder& folder) {
 
 QString VersionInstaller::makeJars(const QVector<int>& jars) {
     const QString stage = temporary();
-    if (!QDir().mkpath(stage))
+    if (!persist([&]() { return QDir().mkpath(stage); }))
         return writeTrouble(stage);
     QStringList jobs;
     bool patch = false;

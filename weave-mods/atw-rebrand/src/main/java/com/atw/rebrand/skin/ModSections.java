@@ -35,6 +35,8 @@ final class ModSections<T> {
     private static final String[] WHICH = {"All", "Enabled"};
     /** The design's room beside a name and between two. */
     private static final float PAD = 14, GAP = 6;
+    /** Between the switch and the names, which are two things: more than between two names. As high as the marked name. */
+    private static final float APART = 18, HIGH = 32;
     static final String HINT = "Search...";
 
     private final Object mark = new Object(), which = new Object();
@@ -154,7 +156,7 @@ final class ModSections<T> {
     /** The search keeps its room. In a window where the names would be in its way they come closer together. */
     private static Bar layout(List<String> names, float right) {
         // The switch is as wide as its longer word asks for.
-        float wide = Math.max(192, 2 * (Page.width("Enabled", Type.BAR) + 20) + 8), room = right - wide - 10 - search() - Page.width(HINT, Type.BAR) - 14;
+        float wide = 2 * (Page.width("Enabled", Type.BAR) + 20) + 8, room = right - wide - APART - search() - Page.width(HINT, Type.BAR) - 14;
         float words = 0;
         for (String name : names) words += Page.width(name, Type.BAR);
         float loose = Math.max(0.2f, Math.min(1, (room - words) / (names.size() * (2 * PAD + GAP)))), pad = 2 * Math.round(PAD * loose / 2), gap = 2 * (float) Math.floor(GAP * loose / 2);
@@ -165,8 +167,8 @@ final class ModSections<T> {
             x -= gap;
         }
         // A tiny window has no room for the choice between all and enabled.
-        if (x - 10 - wide - search() - 12 < Page.width(HINT, Type.BAR)) wide = 0;
-        return new Bar(pad, wide, wide == 0 ? x : x - 10 - wide, at);
+        if (x - APART - wide - search() - 12 < Page.width(HINT, Type.BAR)) wide = 0;
+        return new Bar(pad, wide, wide == 0 ? x : x - APART - wide, at);
     }
 
     /** How wide the text in the search field can be beside these names. */
@@ -199,6 +201,6 @@ final class ModSections<T> {
             Page.line(name, bar.at[i] + pad, Room.middle, Type.BAR, !there ? GONE : over || name.equals(now) ? Surface.LIT : Surface.QUIET);
         }
         if (bar.wide == 0) enabled = false;
-        else Page.segments(WHICH, enabled ? 1 : 0, bar.left, Room.top + 8, bar.wide, 36, Type.BAR, true, which, chosen -> { click.run(); enabled = chosen == 1; follow(); scroll.reset(); });
+        else Page.segments(WHICH, enabled ? 1 : 0, bar.left, Room.top + 8, bar.wide, HIGH, Type.BAR, true, which, chosen -> { click.run(); enabled = chosen == 1; follow(); scroll.reset(); });
     }
 }

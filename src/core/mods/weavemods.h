@@ -30,6 +30,8 @@ namespace Atw::Core::WeaveMods {
     State state(const QList<Mod>& mods, const QString& id);
     // Whether the player may switch one of ours. The others always load.
     bool optional(const QString& id);
+    // Always loaded, and switched in the game only.
+    bool inGame(const QString& id);
     // Names of the mods the game needs whose jar is gone or damaged.
     QStringList missing(const QList<Mod>& mods);
 

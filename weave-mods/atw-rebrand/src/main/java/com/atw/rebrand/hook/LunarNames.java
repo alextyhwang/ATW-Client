@@ -194,6 +194,8 @@ public final class LunarNames {
     public static final String ORDER_SET = "CHCICICHOORORHRCHRICROHHRCIRCC";
     public static final String ORDER_MATCHES = "OICHHCIIROIOIOROORCRCCOCIHRCOR";
     public static final String VALUE_SET = "RIHOCHCCHIOHCCRRIIOOHIRCIHCCOI";
+    /** Takes a number option's value as words, and keeps it between its least and its most. */
+    public static final String VALUE_READ = "IOCIOOIHOHOIHOCIOOORHOHCHICIIO";
     public static final String VALUE_HIDDEN = "RRIICIRROROOICCRCRRHHIIICIICCI";
     public static final String WINDOW_STAFF = "HCHOIOHHHCCOIOIIOCCHIRHHCRHCHH";
     public static final String PAGE_OPTIONS = "ICCIHIIRIOHCHRIIHORICHHCCRICII";

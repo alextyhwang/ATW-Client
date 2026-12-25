@@ -304,6 +304,27 @@ public class Canvas {
         //#endif
     }
 
+    /** Textures that are drawn larger than they are, without steps. Older versions have none. */
+    private static final java.util.Set<Object> SOFT = new java.util.HashSet<>();
+
+    public static void smooth(Object id) { SOFT.add(id); }
+
+    //#if MC >= 12111
+    public static final boolean SMOOTH = true;
+
+    //#if MC >= 260300
+    private static com.mojang.renderpearl.api.textures.GpuSampler soft() {
+        return com.mojang.blaze3d.systems.RenderSystem.getSamplerCache().getClampToEdge(com.mojang.renderpearl.api.textures.FilterMode.LINEAR);
+    }
+    //#else
+    private static com.mojang.blaze3d.textures.GpuSampler soft() {
+        return com.mojang.blaze3d.systems.RenderSystem.getSamplerCache().getClampToEdge(com.mojang.blaze3d.textures.FilterMode.LINEAR);
+    }
+    //#endif
+    //#else
+    public static final boolean SMOOTH = false;
+    //#endif
+
     /** Any shapes in one go. id is a texture, or null for plain colors. */
     public void draw(Batch batch, Object id) {
         if (batch.empty()) return;
@@ -313,10 +334,10 @@ public class Canvas {
         if (id != null) {
             //#if MC >= 260400
             var handle = Minecraft.getInstance().getTextureManager().getTexture((Identifier) id);
-            texture = TextureSetup.singleTexture(handle.textureView(), handle.sampler());
+            texture = TextureSetup.singleTexture(handle.textureView(), SOFT.contains(id) ? soft() : handle.sampler());
             //#elif MC >= 12111
             var handle = Minecraft.getInstance().getTextureManager().getTexture((Identifier) id);
-            texture = TextureSetup.singleTexture(handle.getTextureView(), handle.getSampler());
+            texture = TextureSetup.singleTexture(handle.getTextureView(), SOFT.contains(id) ? soft() : handle.getSampler());
             //#else
             texture = TextureSetup.singleTexture(Minecraft.getInstance().getTextureManager().getTexture((ResourceLocation) id).getTextureView());
             //#endif

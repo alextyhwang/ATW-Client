@@ -52,6 +52,8 @@ first start of 26.4.1 then takes 12 s instead of 30 to 50.
 
 - **The names of the classes** come from `versions/starts/<version>.txt.gz`. `scripts/versions/classlists.py MODS PACKAGE...` makes these lists from caches of real
   starts, and `package.py` and `server.py` take them from `MODS/starts`. An old list does no harm. Make them again when Lunar's build or our mods changed much.
+  The list of 1.8.9 only grows, because one session shows the menus and another a server. Before a release play a prepared package through [the lobby](LOBBY.md) and ask
+  `classlists.py --check MODS PACKAGE`; if it names classes, run it without `--check`, which adds them.
 - **Play those starts into a world**, with the mouse, our pages, animals and players, for a minute. The first class a cache lacks makes Lunar set up its whole
   renaming on the thread that draws: a standstill of one to three seconds on a weak laptop. `atw-late.txt` beside the cache notes what came after the menu.
 - **The loading is on one thread.** With several, Mixin's lock and a class's lock stopped each other for good in one of four runs, and while Mixin sets itself up a

@@ -159,6 +159,11 @@ def make(source, out, cache, public, scenes=None):
                 add([packing.plain(name), server.sha256(path), size, "", *(["", pieces] if pieces else [])], rows)
                 ours += size
                 continue
+        if name.startswith("branding/scenes/") and path.suffix == ".loop":
+            # The main menu's picture in motion: only with that version, on every system.
+            server.put([path], public)
+            add([packing.plain(name), server.sha256(path), size, ""], films.setdefault(path.stem, []))
+            continue
         if name.startswith("branding/film/"):
             # The flight while a version starts: only with that version, and not on Linux, which has no player for it.
             if system != systems.LINUX:
@@ -188,7 +193,7 @@ def make(source, out, cache, public, scenes=None):
     entry["key"] = hashlib.sha256(json.dumps([java["sha256"], [[name, listed["files"][number][1]] for name, number in inside]]).encode()).hexdigest()[:40]
     folder = len(listed["folders"])
     listed["folders"].append(entry)
-    # A version has the pictures, and so the film, of the last update that has some (Scenes::base).
+    # A version has the pictures, and so the film and the moving menu, of the last update that has some (Scenes::base).
     updates = sorted((path.stem for path in (source / "branding/scenes").glob("*.jpg") if "-" not in path.stem), key=order)
     film = lambda version: films.get(max((each for each in updates if order(each) <= order(version)), key=order, default=""), [])
     catalog = json.loads((source / "versions/catalog.json").read_text("utf-8"))
@@ -196,7 +201,7 @@ def make(source, out, cache, public, scenes=None):
     for version in listed["versions"]:
         version["files"] = sorted({*version["files"], *pictures, *film(version["id"])})
         version["folders"].append(folder)
-        if film(version["id"]):     # asked for again when only the film is another one
+        if film(version["id"]):     # asked for again when only these are other ones
             about[version["id"]]["pin"] = hashlib.sha256("\n".join([about[version["id"]]["pin"], *(listed["files"][number][1] for number in film(version["id"]))]).encode()).hexdigest()
     listed["versions"].append({"id": "1.8.9", "files": rows + pictures + film("1.8.9"), "folders": [folder], "jars": [], "objects": 31})
     parts = [sorted(listed["files"][number][:2] for number in rows + pictures + film("1.8.9")), entry["key"]]

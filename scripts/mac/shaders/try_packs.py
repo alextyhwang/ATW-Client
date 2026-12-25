@@ -1,6 +1,6 @@
 """One short game that tells whether shader packs work here: it plays itself, takes the game's own pictures, counts frames and ends.
 
-python3 try_packs.py try.json [PLAN]       PLAN: places (the usual one), medium, packs, stress, plain, launcher; docs/METAL.md
+python3 try_packs.py try.json [PLAN]       PLAN: places (the usual one), cost, scale, words, compare, medium, packs, stress, plain, launcher; docs/METAL.md
 
 No made-up mouse or keys: the test driver in our mod (modern/build.py --test) does the steps. Whatever happens, the game is closed
 after four minutes, or "limit" seconds in try.json, by a second process of its own, so it also ends when this one is stopped. try.json says how the game starts:
@@ -24,6 +24,8 @@ from pathlib import Path
 LIMIT = 236
 PACK = "ComplementaryReimagined_r5.10.1.zip"
 OTHERS = {"unbound": ("ComplementaryUnbound_r5.10.1.zip", "MEDIUM"), "bsl": ("BSL_v10.1.10.zip", "MEDIUM"), "makeup": ("MakeUp-UltraFast-9.6b.zip", "shadowless_medium"), "mellow": ("Mellow v3.5.1.zip", "FANCY")}
+LOOKS = {"mellow": ("Mellow v3.5.1.zip", ("FAST", "FANCY", "FABULOUS")), "makeup": ("MakeUp-UltraFast-9.6b.zip", ("shadowless_low", "shadowless_medium", "high")), "reimagined": (PACK, ("LOW", "MEDIUM", "HIGH")),
+         "unbound": ("ComplementaryUnbound_r5.10.1.zip", ("LOW", "MEDIUM", "HIGH")), "bsl": ("BSL_v10.1.10.zip", ("LOW", "MEDIUM", "HIGH"))}
 SPIN = 7
 # Places in the one world it is made for: a beach with trees and the sea to the south, and over that sea.
 LAND, WATER = ("168.5 64 214.5", "0 5"), ("168.5 69 236.5", "0 14")
@@ -80,7 +82,7 @@ def profile(pack, name):
 
 class Run:
     def __init__(self, about, folder):
-        self.about, self.folder, self.began = about, folder, time.time()
+        self.about, self.folder, self.began, self.done = about, folder, time.time(), set()
         self.limit = about.get("limit", LIMIT)
         self.game, self.steps = Path(about["game"]), Path(about["steps"])
         self.log = Path(about.get("log", folder / "game.log"))
@@ -140,6 +142,8 @@ class Run:
             elif re.search(r"\[ATW\].*(does not|did not|not work)|Failed to (compile|load|reload|create).*(shader|pack|pipeline)|(shader|pipeline).*(compilation failed|failed to)", line, re.I):
                 self.say("  ! " + CLEAN.sub(r"\1<removed>", line)[-300:])
         if not good:
+            # Nothing after a game that no longer answers is worth waiting for.
+            self.limit = 0
             self.say("  ! no answer to: " + steps[:120] + ("" if alive(self.process) else f"  (the game ended with {self.process.poll()})"))
         return good
 
@@ -160,7 +164,7 @@ class Run:
         self.do(f"look {(WATER if name.endswith('water') else LAND)[1]}; wait 12; snap try-{name}; wait 8", 20)
 
     def play(self, plan):
-        if not self.wait("[ATWTEST] ready", 0, 100):
+        if not self.wait("[ATWTEST] ready", 0, self.about.get("start", 100)):
             self.say("  ! the menu never came")
             return
         self.say("menu")
@@ -249,6 +253,72 @@ class Run:
         self.look("medium-night", "server time set 18000", 30)
         self.look("medium-water", f"server time set 2500; server gamemode spectator @a; server tp @a {WATER[0]}; wait 20; settle 6", 10)
 
+    def cost(self, packs):
+        """Every look and level: frames, and on Vulkan the chip's time for each pass. "only" in try.json names some of them, "size" the window."""
+        only = self.about.get("only")
+        self.do((f"size {self.about['size']}; wait 30; " if "size" in self.about else "") + ("offscreen on; " if self.about.get("offscreen") else "") + "window; settle 10", 30)
+        for look, (file, levels) in LOOKS.items():
+            for word, level in zip(("low", "medium", "high"), levels):
+                name = f"{look}-{word}"
+                if only and name not in only or not (packs / file).exists() or self.left() < 14:
+                    continue
+                (packs / (file + ".txt")).write_text(profile(packs / file, level))
+                self.say(name)
+                seconds = self.about.get("seconds", SPIN)
+                self.do(f"shader {file}; wait {self.about.get('warm', 60)}; pack", 60)
+                self.do(f"bench {name} {seconds} {self.about.get('motion', 'spin')} {self.about.get('timer', 'gpu')}; wait {seconds * 20 + 4}; look {LAND[1]}", 60)
+
+    def scale(self, packs):
+        """The world drawn smaller and scaled up, against full size, and the same pictures of each. "sizes": percent of each side, with the scaler and sharpening."""
+        name = self.about.get("only", ["reimagined-medium"])[0]
+        look, word = name.rsplit("-", 1)
+        file, levels = LOOKS[look]
+        (packs / (file + ".txt")).write_text(profile(packs / file, levels[("low", "medium", "high").index(word)]))
+        self.do((f"size {self.about['size']}; wait 20; " if "size" in self.about else "") + f"window; shader {file}; wait 60; settle 5; pack", 60)
+        for size in self.about.get("sizes", ["100", "67 METALFX LOW", "50 METALFX LOW", "50 METALFX LOW", "67 METALFX LOW", "100"]):
+            tag = f"{word}-{size.replace(' ', '-')}"
+            again = tag in self.done
+            self.done.add(tag)
+            self.do(f"worldscale {size}; wait 20; bench {tag}{'-again' if again else ''} 5 spin {self.about.get('timer', '')}; wait 104", 40)
+            if self.about.get("nopictures"):
+                continue
+            for place, (at, way) in {"beach": LAND, "trees": ("168.5 64 214.5", "60 -4")}.items() if not again else ():
+                self.do(f"look {way}; wait 14; snap try-{tag}-{place}; wait 8", 20)
+            self.do(f"look {LAND[1]}", 10)
+
+    def compare(self, packs):
+        """One switch of the driver, off and on in turns with the chip's times, and the same pictures of both. "switch" names it, "scale" the size of the world."""
+        name, switch = self.about.get("only", ["reimagined-medium"])[0], self.about["switch"]
+        look, word = name.rsplit("-", 1)
+        file, levels = LOOKS[look]
+        (packs / (file + ".txt")).write_text(profile(packs / file, levels[("low", "medium", "high").index(word)]))
+        self.do((f"size {self.about['size']}; wait 20; " if "size" in self.about else "") + f"window; shader {file}; wait 60; settle 5; pack" + (f"; worldscale {self.about['scale']}" if "scale" in self.about else ""), 60)
+        for turn, way in enumerate(self.about.get("turns", ["off", "on", "on", "off"])):
+            self.do(f"{switch} {way}; look {LAND[1]}; wait 14; bench {switch}-{way}{turn} 5 spin {self.about.get('timer', '')}; wait 104", 40)
+        for time in () if self.about.get("nopictures") else (2500, 6000, 11500):
+            for way in ("off", "on"):
+                self.do(f"{switch} {way}; server time set {time}; look 60 20; wait 24; snap try-{switch}-{way}-{time}; wait 8", 30)
+
+    def words(self, packs):
+        """Names, a sign, floating words and outlines, by the pack and at full size, and films of small movements for shimmer. "only", "sizes", "films"."""
+        self.do("""server setblock 167 64 219 minecraft:oak_sign[rotation=8]{front_text:{messages:["One sign","with small","words on it","64 blocks"]}}; server setblock 170 64 220 minecraft:glass;"""
+                """server summon minecraft:text_display 169.6 66.5 221 {text:"Floating words",billboard:"center"}; server summon minecraft:text_display 172 65.4 223 {text:"Behind the wall, never seen",billboard:"center"}; server summon minecraft:text_display 167.3 64.35 216.0 {text:"Behind the hand",billboard:"center"}; server summon minecraft:text_display 167.5 63.2 238 {text:"Behind and in water",billboard:"center"}""", 20)
+        self.do((f"size {self.about['size']}; wait 20; " if "size" in self.about else "") + f"window", 30)
+        many = len(self.about.get("only", [1]))
+        for name in self.about.get("only", ["reimagined-medium"]):
+            look, word = name.rsplit("-", 1)
+            file, levels = LOOKS[look]
+            (packs / (file + ".txt")).write_text(profile(packs / file, levels[("low", "medium", "high").index(word)]))
+            self.do(f"shader {file}; wait 60; settle 5; pack", 60)
+            for size in self.about.get("sizes", ["100 BILINEAR LOW pack", "100 BILINEAR LOW full", "67 BILINEAR LOW full"]):
+                *scale, way = size.split()
+                tag = f"{scale[0]}-{way}" if many < 2 else f"{look}-{scale[0]}-{way}"
+                self.do((f"worldscale {' '.join(scale)}; " if self.about.get("metal", True) else "") + f"fullwords {'on' if way == 'full' else 'off'}; look 0 8; wait 24; snap try-words-{tag}; wait 8", 30)
+                if self.about.get("night"):
+                    self.do(f"server time set 18000; wait 24; snap try-words-{tag}-night; wait 8; server time set 2500; wait 10", 30)
+                for motion, view in (("turn", "60 -4"), ("walk", "60 -4")) if tag in self.about.get("films", ["100-full", "67-full"]) else ():
+                    self.do(f"server tp @a {LAND[0]}; look {view}; wait 16; film {motion}-{tag} 48 {motion} 1500 420 900 640; wait 5; server tp @a {LAND[0]}; arrive {LAND[0]}", 60)
+
     def places(self, packs):
         for level in ("LOW", "MEDIUM"):
             (packs / (PACK + ".txt")).write_text(profile(packs / PACK, level))
@@ -268,6 +338,8 @@ class Run:
             time.sleep(0.1)
         self.say(f"the game {'had to be closed' if alive(self.process) else 'closed by itself, ' + str(self.process.poll())}")
         end(self.process.pid)
+        if (self.game / "screenshots/film").exists():
+            shutil.move(self.game / "screenshots/film", self.folder / "film")
         for picture in (self.game / "screenshots").glob("try-*.png"):
             shutil.copy(picture, self.folder)
         for pattern in ("logs/latest.log", "crash-reports/*", "hs_err*", "config/puremetal.properties", "config/iris.properties", "options.txt"):

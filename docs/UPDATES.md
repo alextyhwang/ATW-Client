@@ -25,7 +25,7 @@ update, so a launcher that missed it still plays the scene when a small one came
 - **Only the build decides what is newer**, never the version, which stays 1.0.0. The build is the time in minutes, so it grows on every computer that packs. The same files again keep the build and are no update; a version can be published as often as needed.
 - The three systems are packed on three computers, which use the same SERVER folder one after the other. `get-WORD.json` beside `public` carries their part of `latest.json`, and `small.scripts` writes it with the setup scripts.
 - `latest.json` is below `/get`, which is never cached (`HEADERS` in `server.py`): launchers see it at their next look, 2.5 s after they open and then every three hours.
-- An installed version puts its large pictures over the small ones in `branding/scenes`. Both hashes are in the list, so an update leaves them. Films are not in it at all: they belong to a version.
+- An installed version puts its large pictures over the small ones in `branding/scenes`. Both hashes are in the list, so an update leaves them. Films and the menu's moving pictures (`.loop`) are not in it at all: they belong to a version.
   When `versions/files.json` has another film or jar for an installed version, LAUNCH fetches that, as after every new package.
 - A name the launcher would not take, such as one of the player's folders, stops `small.py`.
 
