@@ -28,6 +28,7 @@
 #include "gui/widgets/fetchbutton.h"
 #include "gui/widgets/launchbutton.h"
 #include "core/look/facestore.h"
+#include "core/mods/weavemods.h"
 #include "core/look/lookclient.h"
 #include "gui/widgets/crown.h"
 #include "gui/widgets/looktiles.h"
@@ -641,6 +642,28 @@ static void mods(const QString& out) {
                 CHECK(QFile::exists(jar) && saved("projectiles") && !saved("minimap") && !saved("outlines") && saved("enabled"));
                 rest(500);
                 CHECK(button("Arrow Path")->isChecked() && !button("Minimap")->isChecked());
+                // Level Head's jar stays on, or the game would not list it. Its own settings stay too.
+                const QString level = Package::path(kWeave + QStringLiteral("atw-levelhead.jar")), own = Package::path("data/home/.weave/atw-levelhead.json");
+                Package::put("data/home/.weave/atw-levelhead.json", R"({"enabled": true, "displayMode": "bedwars", "hypixelApiKey": "k"})");
+                button("Level Head")->click();
+                auto levelHead = [&]() {
+                    QFile file(own);
+                    return file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).object() : QJsonObject();
+                };
+                CHECK(QFile::exists(level) && !levelHead()["enabled"].toBool(true) && levelHead()["hypixelApiKey"].toString() == "k");
+                rest(100);
+                CHECK(!button("Level Head")->isChecked());
+                button("Level Head")->click();
+                CHECK(levelHead()["enabled"].toBool() && levelHead()["displayMode"].toString() == "bedwars");
+                CHECK(!button("Safe Walk"));      // it starts off each time, so its switch is in the game
+                // Both jars off, as the versions before left them: they load again, and what was off stays off.
+                const QString walk = Package::path(kWeave + QStringLiteral("atw-safe-walk.jar"));
+                CHECK(QFile::rename(level, level + ".disabled") && QFile::rename(walk, walk + ".disabled"));
+                Atw::Core::WeaveMods::prepareForLaunch();
+                CHECK(QFile::exists(level) && QFile::exists(walk) && !levelHead()["enabled"].toBool(true));
+                rest(500);
+                CHECK(!button("Level Head")->isChecked());
+                button("Level Head")->click();
                 button("Someone's Mod")->click();
                 CHECK(QFile::exists(Package::path(kWeave + QStringLiteral("theirs.jar.disabled"))));
                 rest(500);
