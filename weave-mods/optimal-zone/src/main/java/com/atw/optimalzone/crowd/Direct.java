@@ -64,8 +64,8 @@ public final class Direct {
             int inner = HAND.put(fills.bytes()), outer = HAND.put(edges.bytes());
             HAND.clearStencil();
             for (int recipe = CrowdMetal.SHAPE; recipe <= (Bodies.gaps ? CrowdMetal.GAP : CrowdMetal.SHAPE); recipe++) {
-                boxes(recipe, fills, inner).texture(0, light);
-                if (edges.count() > 0) boxes(recipe, edges, outer).texture(0, light);
+                shapes(recipe, fills, inner).texture(0, light);
+                if (edges.count() > 0) shapes(recipe, edges, outer).texture(0, light);
             }
         }
         if (bodies.count() > 0) boxes(CrowdMetal.BODY, bodies, HAND.put(bodies.bytes())).with(HAND.parameters(CrowdMetal.body(Bodies.flash, 0, 0, 0, GlBoxes.size()))).texture(0, GlBoxes.picture()).texture(1, light);
@@ -102,6 +102,8 @@ public final class Direct {
         }
         return send();
     }
+
+    private static Handed shapes(int recipe, Boxes boxes, int at) { return HAND.draw(recipes[recipe], Handed.STRIP, CrowdMetal.STRIP_CORNERS, 0, boxes.count()).records(0, at); }
 
     private static Handed boxes(int recipe, Boxes boxes, int at) { return HAND.draw(recipes[recipe], Handed.QUADS, Shape.CORNERS, 0, boxes.count()).records(0, at); }
 

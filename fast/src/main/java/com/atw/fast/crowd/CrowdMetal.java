@@ -33,6 +33,10 @@ public final class CrowdMetal {
     /** Of names: to the right and down on the screen, and how many places there are. */
     public static float[] names(float[] right, float[] down, int places) { return new float[]{right[0], right[1], right[2], 0, down[0], down[1], down[2], 0, places}; }
 
+    /** A whole box in one strip of triangles, for what has one color and needs no sides: bit i is where corner i stands. */
+    static final int STRIP_X = 0x287A, STRIP_Y = 0x02AF, STRIP_Z = 0x31E3;
+    public static final int STRIP_CORNERS = 14;
+
     private static String cube() {
         StringBuilder out = new StringBuilder("constant Corner cube[24]={");
         float[] m = Shape.mesh();
@@ -67,7 +71,7 @@ public final class CrowdMetal {
 
             + "struct ShapeOut { float4 position [[position,invariant]]; float4 color; float away; };\n"
             + "static ShapeOut shape(const device Box& r,uint id,constant Builtin& b,texture2d<float> light,sampler s) {\n"
-            + "    float4 world=stand(r,cube[id%24].at); ShapeOut o; o.position=project(b.both*world); o.color=float4(r.color)/255.0f; o.color.rgb*=bright(light,s,r.state);\n"
+            + "    float4 world=stand(r,float3(uint3(" + STRIP_X + "," + STRIP_Y + "," + STRIP_Z + ")>>id&1)); ShapeOut o; o.position=project(b.both*world); o.color=float4(r.color)/255.0f; o.color.rgb*=bright(light,s,r.state);\n"
             + "    o.away=abs((b.modelView*world).z); return o;\n"
             + "}\n"
             + "vertex ShapeOut shapeVertex(uint id [[vertex_id]],uint copy [[instance_id]],const device Box* boxes [[buffer(0)]],constant Builtin& b [[buffer(29)]],\n"

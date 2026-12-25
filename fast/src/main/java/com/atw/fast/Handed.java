@@ -16,7 +16,7 @@ public final class Handed {
     public static final int STATE = 16;
     /** Bytes before the first draw and for each draw. */
     public static final int HEAD = 16, ENTRY = 96;
-    public static final int TRIANGLES = 0, QUADS = 4;
+    public static final int TRIANGLES = 0, STRIP = 1, QUADS = 4;
     private static final int VERSION = 1, PARAMETERS = 256;
 
     private ByteBuffer list = room(HEAD + 64 * ENTRY), records = room(1 << 16);
