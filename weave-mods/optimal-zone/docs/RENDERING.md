@@ -80,7 +80,9 @@ A name costs Lunar about 60 calls to OpenGL. With `ATW_CROWD_NAMES` (on where th
 - Lunar's code still says what stands there. About every 50 ms a name is "written down": Lunar draws it as always, but the last step of each method (`CrowdHook`) hands us the plate and the texts instead of
   drawing. A few names in each frame, so that the frame of a tick is not longer than the others. In between only the place and the light are new.
 - `Letters` lays the text out as Lunar's font does, `LabelBank` keeps all letters in one buffer and sends only the label that changed, `LabelShader` turns them to the eye. The first pass goes through walls with
-  the plate, the second only where the name is in view. A shadow lies a hair behind its letters: both share a plane, and rounding decided which one was seen.
+  the plate, the second only where the name is in view. Lunar lifts letters
+  a little over their shadow; how far is read from the matrix while a name is written down.
+- LevelHead's line over a name goes into the same buffer (`Names.level`, asked by name, because it is another jar). Whether a player has a level is asked once in 50 ms, for each at a moment of their own.
 - **The old way for one name:** sneaking, magic letters (`§k`), Lunar's own icon, another font, other passes than these two. For all: a shader pack or a running shader program. An error switches it off.
 - The names now come after all living things of a frame and not each after its own, so the plate of one no longer darkens the letters of another in front of it.
 

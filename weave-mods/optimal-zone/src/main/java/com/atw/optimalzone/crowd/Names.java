@@ -11,9 +11,12 @@ import net.minecraft.client.renderer.entity.RendererLivingEntity;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.IntHashMap;
+import org.lwjgl.BufferUtils;
+import org.lwjgl.opengl.GL11;
 
 import java.lang.reflect.Field;
 import java.nio.ByteBuffer;
+import java.nio.FloatBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
 
@@ -246,6 +249,7 @@ public final class Names {
         int plates = 0;
         while (plates < faint.count() && faint.page(plates) == -1 && plates < 1) plates++;
         if (faint.count() != plates + solid.count() || !Quads.same(solid, 0, solid.count(), faint, plates)) broken = true;
+        if (!broken) faint.raise(solid, plates);
         line.quads = faint.copy();
         solid.clear();
         faint.clear();
@@ -270,11 +274,29 @@ public final class Names {
         FontRenderer letters = (FontRenderer) renderer;
         boolean see = letters.alpha < .5F;
         int color = (see ? (int) (letters.alpha * 255 + .5F) : 255) << 24 | (int) (letters.red * 255 + .5F) << 16 | (int) (letters.blue * 255 + .5F) << 8 | (int) (letters.green * 255 + .5F);
+        int lift = lift();
+        // The game's own numbers are far smaller than eight pixels, and nothing stands before its plate in the first pass.
+        if (see ? lift != 0 : Math.abs(lift) > 2000) broken = true;
+        solid.lift = see ? 0 : lift;
         if (!see && letters.alpha < .999F || renderer != font || !Letters.lay(see ? faint : solid, Font.of(letters), text, letters.posX, letters.posY, color, shadow, 0)) broken = true;
+    }
+
+    private static final FloatBuffer matrix = BufferUtils.createFloatBuffer(16);
+    private static final float[] flat = new float[6];
+
+    /** How far the text now stands before its plate: Lunar lifts letters over their shadows. */
+    private static int lift() {
+        GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, matrix);
+        float way = 0, long2 = 0;
+        for (int i = 0; i < 3; i++) { way += (matrix.get(12 + i) - flat[i]) * flat[3 + i]; long2 += flat[3 + i] * flat[3 + i]; }
+        return Math.round(way / long2 * 256);
     }
 
     public static void plate(float left, float top, float right, float bottom, float opacity) {
         if (faint.count() > 0) broken = true;
+        GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, matrix);
+        for (int i = 0; i < 3; i++) { flat[i] = matrix.get(12 + i); flat[3 + i] = matrix.get(8 + i); }
+        faint.lift = solid.lift = 0;
         faint.plate(left, top, right, bottom, (int) (opacity * 255) << 24);
     }
 

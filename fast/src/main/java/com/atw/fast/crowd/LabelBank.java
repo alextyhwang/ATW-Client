@@ -6,7 +6,8 @@ import java.util.Arrays;
 
 /**
  * All labels of one texture in one buffer. Each label keeps a range; only the range of a label whose text changed is written and sent again, and a frame draws the
- * whole buffer. A corner is 24 bytes: x y u v as floats, color as four bytes, then the label's number and the kind of quad as two unsigned shorts.
+ * whole buffer. A corner is 24 bytes: x y u v as floats, color as four bytes, then the label's number, and the kind of quad (4 bits) with
+ * its height (12 bits, 2048 is none) as two unsigned shorts.
  */
 public final class LabelBank {
     public static final int STRIDE = 24, QUAD = STRIDE * 4;
@@ -34,7 +35,7 @@ public final class LabelBank {
         Arrays.fill(used, at, at + blocks, true);
         for (int i = 0; i < q.count; i++) {
             if (q.page[i] != page) continue;
-            int info = label & 0xFFFF | q.kind[i] << 16;
+            int info = label & 0xFFFF | (q.kind[i] | Math.max(-2048, Math.min(2047, q.rise[i])) + 2048 << 4) << 16;
             for (int c = 0; c < 4; c++, to += STRIDE) {
                 int from = i * Quads.FLOATS + c * 4;
                 data.putFloat(to, q.corners[from]).putFloat(to + 4, q.corners[from + 1]).putFloat(to + 8, q.corners[from + 2]).putFloat(to + 12, q.corners[from + 3]);

@@ -18,6 +18,10 @@ public final class Quads {
     byte[] kind = new byte[32];
     /** Which texture: -1 the plain letters, else a page of 256 signs. */
     short[] page = new short[32];
+    /** How far it stands before its label in the pass where the name is in view, in 1/256 of a label's pixel. */
+    short[] rise = new short[32];
+    /** What the next quads get. */
+    public int lift;
     int count;
 
     public int count() { return count; }
@@ -30,6 +34,7 @@ public final class Quads {
             rgba = Arrays.copyOf(rgba, count * 2);
             kind = Arrays.copyOf(kind, count * 2);
             page = Arrays.copyOf(page, count * 2);
+            rise = Arrays.copyOf(rise, count * 2);
         }
         float[] c = corners;
         int i = count * FLOATS;
@@ -39,6 +44,7 @@ public final class Quads {
         c[i + 12] = x3; c[i + 13] = y3; c[i + 14] = u1; c[i + 15] = v0;
         rgba[count] = color;
         kind[count] = (byte) what;
+        rise[count] = (short) lift;
         page[count++] = (short) from;
     }
 
@@ -58,7 +64,7 @@ public final class Quads {
 
     public boolean same(Quads b) {
         if (b.count != count) return false;
-        for (int i = 0; i < count; i++) if (rgba[i] != b.rgba[i]) return false;
+        for (int i = 0; i < count; i++) if (rgba[i] != b.rgba[i] || rise[i] != b.rise[i]) return false;
         return same(this, 0, count, b, 0);
     }
 
@@ -68,9 +74,13 @@ public final class Quads {
         q.rgba = Arrays.copyOf(rgba, Math.max(1, count));
         q.kind = Arrays.copyOf(kind, Math.max(1, count));
         q.page = Arrays.copyOf(page, Math.max(1, count));
+        q.rise = Arrays.copyOf(rise, Math.max(1, count));
         q.count = count;
         return q;
     }
+
+    /** The heights of the same quads of another pass, from the given one on. */
+    public void raise(Quads from, int at) { System.arraycopy(from.rise, 0, rise, at, from.count); }
 
     public void drop(int from) { count = from; }
 }
