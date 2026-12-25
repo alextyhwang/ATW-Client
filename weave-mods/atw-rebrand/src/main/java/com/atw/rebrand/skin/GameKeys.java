@@ -8,6 +8,9 @@ import net.minecraft.client.settings.KeyBinding;
 
 /** Minecraft 1.8.9's keys and mouse speed, named as in options.txt. */
 final class GameKeys {
+    /** For the few things shared code does differently in the versions after 1.8.9. */
+    static final boolean NEWER = false;
+
     private GameKeys() {}
 
     static Map<String, String> now() {

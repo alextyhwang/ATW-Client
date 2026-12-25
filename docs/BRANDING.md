@@ -51,7 +51,11 @@ Nothing of ours falls back to Lunar's menus, and Lunar cannot open them by itsel
 | Messages in the corner | never added | never added |
 | A hook finds nothing after an update | `atw.unfamiliar` is set and `Gate` opens `SafeScreen` | `Patch` stops the packaging with the name of the place |
 
-- **`Menus.USED`, `USED` in `atw.js` and `Patch.SHUT` belong together.** To use another page of Lunar's, add its route to the first two and take it out of the third.
+- **A setting for something that is shut is not offered.** `res/settings-shown.json` lists those by what is shut (`out`; `out-newer` for the versions after 1.8.9) and has our words for the ones whose
+  own words name Lunar. `skin/Offered` reads it for lists, key binds and search in both games. Saved values stay. What hides or eases what other players wear, their emotes and sprays, has a use and stays.
+  Words nobody has looked at yet say "client" for Lunar. `test_settings_shown.py` checks the list against `scripts/tests/search/lunar.txt`, which is renewed with the
+  [search lists](SHARED_PAGES.md#searching); `RowTour.list` names those left in a running game.
+- **`Menus.USED`, `USED` in `atw.js` and `Patch.SHUT` belong together.** Opening one can give settings in `res/settings-shown.json` a use again. To use another page of Lunar's, add its route to the first two and take it out of the third.
 - Lunar ends the game when its main menu stays empty for some seconds ("main menu stayed blank"). `Patch` takes that check out; without it, hiding the menu would be a crash.
 - Lunar's main menu, `/home`, opens unseen behind ours whenever the title screen is asked for, and Lunar's start waits for it. A page that is open gets every click and key, so `Patch.unheard` says
   no for that one; without it our buttons are dead after leaving a world. To test it: the driver's `open title`, then a real click.

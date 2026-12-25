@@ -1,0 +1,40 @@
+{
+  "out": {
+    "friends": "friendMenuKey, friendsMenu, friendsMenuLeft, friendOnlineStatus, showHudInShiftTab, markers/lunarFriends",
+    "emotes": "emoteWheelKeybind, joinEmoteKeybind, emote1Keybind, emote2Keybind, emote3Keybind, emote4Keybind, emote5Keybind, emote6Keybind, emote7Keybind, emote8Keybind, ownJamsVolume, pairedEmoteJoinRadius, pairedEmoteJoinRadiusColor, groupEmoteJoinRadius, groupEmoteJoinRadiusColor, Emote Wheel, Join Emote",
+    "sprays": "sprayWheelKeybind, sprayAlwaysSnap, removeSprayKeybind, spray1Keybind, spray2Keybind, spray3Keybind, spray4Keybind, spray5Keybind, spray6Keybind, spray7Keybind, spray8Keybind, Spray Wheel, Spray Snap Keybind",
+    "store": "showNewBubbles, hideLockedCosmetics",
+    "messages": "popupLocation, modToggleNotification, streamerModeNotification, fullbrightDisabledNotice, legacyLightingWarning, reducedDebugInfoWarning, apolloNotifications, markers/lunarNotify",
+    "menus": "mainMenuStyle, hudLayoutColor, ingameUiTransparency, uiScrollSpeed, uiScrollMomentum, showUICursors, previewAntiAliasing, webUiSamples, limitMenuFps, vanillaLanguageMenu, packPreviews, transparentBackground",
+    "debug": "showLunarCosmetics, showLunarJIT, showLunarResources, showLunarTurbo"
+  },
+  "out-newer": {
+    "menus": "searchOptions, sortingOptions, lockMods",
+    "uploads": "screenshot/uploadOption, screenshot/screenshotPrivacy"
+  },
+  "words": {
+    "cosmeticOptions": ["What others wear", ""],
+    "nametagLogo": ["", "The icon beside the names of players with this kind of client."],
+    "nametagBadge": ["", "The badge beside the names of some players."],
+    "tabLogo": ["", "The icon beside players with this kind of client in the player list."],
+    "tabBadge": ["", "The badge beside some players in the player list."],
+    "useMinecraftScale": ["", "All: mods and menus follow Minecraft's GUI scale. Mods: only the mods. Off: they keep a size of their own."],
+    "useMinecraftGUIScale": ["", "On follows Minecraft's GUI scale. Off keeps a size of its own."],
+    "highDPIScale": ["", "Makes the game and its mods larger on very sharp screens."],
+    "verifyTransfers": ["", "Asks before a server sends you to another one."],
+    "allowAnalyticsCollection": ["", "Sends how you use the game to the makers of the built-in mods."],
+    "lunarSoundsVolume": ["Volume of the mods' sounds", "Kill sounds and other sounds that mods play."],
+    "promptOnApolloLinkOpens": ["Ask before links of items open", "Asks before an item from a server opens a website."],
+    "showServerChatButtons": ["", "Buttons a server can put above the chat."],
+    "showServerInventoryButtons": ["", "Buttons a server can put around your inventory."],
+    "playJams": ["Music of emotes", "The music other players' emotes play."],
+    "jamsOthersVolume": ["Volume of emote music", ""],
+    "turboBoost": ["", "Faster drawing and less memory. Nothing looks different."],
+    "chatEmojiSendShortcodes": ["", "Sends :smile: as text. Players with other clients see the text instead of the emoji."],
+    "apolloTeams": ["Teams from the server", "Some servers say themselves who is in your team."],
+    "useLunarAlias": ["Short command /lcpv", ""],
+    "blurLunarToggle": ["Blur behind the client's menus", ""],
+    "blurLunarBackground": ["Color behind the client's menus", ""],
+    "showLunarIconsOnRight": ["Show client icons on the right", ""]
+  }
+}

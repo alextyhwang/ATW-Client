@@ -2,6 +2,7 @@ package com.atw.modern.link;
 
 import com.atw.modern.Atw;
 import com.atw.modern.game.Keys;
+import com.atw.rebrand.skin.Offered;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -285,14 +286,15 @@ public final class LunarMods {
         Option out = new Option();
         out.key = key;
         out.id = text(o, "id");
-        out.name = text(o, "name");
-        out.text = text(o, "text");
+        String id = key.toLowerCase(Locale.ROOT) + "/" + out.id;
+        out.name = Offered.name(id, text(o, "name"));
+        out.text = Offered.text(id, text(o, "text"));
         out.type = text(o, "type");
         out.kind = text(o, "kind");
         out.value = o.has("value") ? o.get("value") : new JsonPrimitive("");
         out.standard = o.get("def");
         out.plain = !o.has("plain") || o.get("plain").getAsBoolean();
-        out.hidden = o.has("hidden") && o.get("hidden").getAsBoolean();
+        out.hidden = Offered.out(id) || o.has("hidden") && o.get("hidden").getAsBoolean();
         out.clash = o.has("clash") && o.get("clash").isJsonPrimitive() && o.get("clash").getAsBoolean();
         out.min = number(o, "min");
         out.max = number(o, "max");
@@ -300,7 +302,7 @@ public final class LunarMods {
         if (o.has("choices") && o.get("choices").isJsonArray()) for (JsonElement e : o.getAsJsonArray("choices")) {
             Choice c = new Choice();
             c.id = text(e.getAsJsonObject(), "id");
-            c.name = text(e.getAsJsonObject(), "name");
+            c.name = Offered.plain(text(e.getAsJsonObject(), "name"));
             out.choices.add(c);
         }
         if (o.has("children")) for (JsonElement e : o.getAsJsonArray("children")) out.children.add(option(key, e.getAsJsonObject()));

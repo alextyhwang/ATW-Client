@@ -198,6 +198,7 @@ public final class OptionsPage {
             String name = name(component, kind);
             boolean titled = kind == Kind.TITLE || kind == Kind.FOLD, group = titled || kind == Kind.PART || kind == Kind.PARENT;
             String id = kind == Kind.PART ? ModsPage.id(Lunar.call(Lunar.<Object>get(component, PART_MOD), MOD_DETAILS)) : of + "/" + Lunar.<String>call(option, "getId");
+            if (Offered.out(id)) continue;
             Search.Hit hit = wanted.empty() || titled ? null : wanted.fit(kind == Kind.PART ? Search.MOD + id : id, name, description(component, kind));
             boolean found = wanted.empty() || hit != null;
             int before = rows.size();
@@ -222,6 +223,7 @@ public final class OptionsPage {
         Object option = option(component);
         if (option == Lunar.call(ModsPage.menuSettings(), MENU_COMPACT)) return "Compact mod list";
         String name = Surface.quiet(Surface.sentenceCase(kind == Kind.TITLE ? Lunar.call(option, SECTION_TITLE) : Lunar.<String>call(option, "getName")));
+        name = kind == Kind.TITLE ? Offered.plain(name) : Offered.name(Lunar.call(option, "getId"), name);
         return name.isEmpty() ? name : Character.toUpperCase(name.charAt(0)) + name.substring(1);
     }
 
@@ -234,7 +236,8 @@ public final class OptionsPage {
             key = Lunar.<String>call(option, "getId") + "Description";
             text = Lunar.call(option, TRANSLATE, key, new Object[0]);
         }
-        return text == null || text.equals(key) ? "" : text;
+        text = text == null || text.equals(key) ? "" : text;
+        return kind == Kind.PART ? Offered.plain(text) : Offered.text(Lunar.call(option(component), "getId"), text);
     }
 
     private static float height(Object component, Kind kind) {
@@ -370,7 +373,7 @@ public final class OptionsPage {
         arrow(Icon.LEFT, Columns.back(), y, back, button -> { Lunar.call(back, PRESS, 0f, 0f, 0); });
         arrow(Icon.RIGHT, Columns.next(), y, next, button -> { Lunar.call(next, PRESS, 0f, 0f, 0); });
         String value = String.valueOf(Lunar.<Object>call(option(component), "get"));
-        chosen(Surface.sentenceCase(value), y);
+        chosen(Offered.plain(Surface.sentenceCase(value)), y);
         reset(row, Columns.back(), y);
     }
 
