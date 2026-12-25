@@ -398,6 +398,7 @@ public final class Driver implements Runnable {
                 Pages.turn(with);
                 break;
             case "actions": Pages.actions(with); break;
+            case "sendon": say("sendon " + SendOn.ask(with)); break;
             case "shown": say("shown " + com.atw.modern.link.LunarMap.shows()); break;
             case "parts": say("parts " + com.atw.modern.link.LunarMods.describe(with)); break;
             case "point": Pages.point(number(with, 0, 0), number(with, 1, 0), number(with, 2, 1)); break;

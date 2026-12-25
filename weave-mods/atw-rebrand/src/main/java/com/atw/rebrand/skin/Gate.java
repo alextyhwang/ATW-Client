@@ -23,6 +23,8 @@ public final class Gate {
             Object inside = Lunar.get(wanted, GAME_SCREEN);
             if (inside != null && Lunar.is(inside, WRAPPED_MENU)) inside = Lunar.get(inside, WRAPPED_SCREEN);
             if (inside == null) return wanted;
+            Question question = Question.of(inside);
+            if (question != null) return new AskScreen(Minecraft.getMinecraft().currentScreen, question);
             String name = inside.getClass().getName().replace('.', '/');
             if (OURS.contains(name) && System.getProperty("atw.unfamiliar") != null) return new SafeScreen();
             if (!SHUT.contains(name)) return wanted;
