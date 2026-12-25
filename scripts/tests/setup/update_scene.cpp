@@ -217,6 +217,13 @@ int main(int argc, char* argv[]) {
         begin();
         stage.scene->arrive(before);
         go(7.5, nothing);
+        // Play comes by the real clock, and a film is made faster than that.
+        for (QElapsedTimer pause = QElapsedTimer(); !pause.isValid() || pause.elapsed() < 320;) {
+            if (!pause.isValid())
+                pause.start();
+            QCoreApplication::processEvents();
+        }
+        go(1.5, nothing);
         return 0;
     }
     begin();
