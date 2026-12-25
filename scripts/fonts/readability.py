@@ -1,9 +1,9 @@
 """How well our fonts can be read, measured the same way for each of them.
 
-python scripts/fonts/readability.py OUT [--pack ascii.png] [--part PART]
+python scripts/fonts/readability.py OUT [--part PART]
 
 OUT is a folder; each part writes a file of its own there. Without --part all run beside each other, in five to ten minutes. EasyOCR takes
-most of it: --part EasyOCR --font Soft, one for each font, share it out.
+most of it: --part EasyOCR --font Taller, one for each font, share it out.
 
 PaddleOCR, EasyOCR, Windows   three programs for reading text read words of our menus and strings of letters that look alike, at real sizes
 letters   a small network that has only seen this computer's ordinary fonts reads single letters, sharp and as an eye at arm's length sees them
@@ -30,12 +30,14 @@ from scipy.ndimage import gaussian_filter, grey_opening
 import faces
 
 THREADS = 3     # for each part; four of them run at once
-SIZES = (12, 14, 16, 20, 24, 32)
 GROUNDS = {"plain": 0, "picture": 0, "picture and shadow": 2}
 EYE = .8        # deviation in pixels: about what an eye makes of a 110 dpi screen from 60 cm
 LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
 SAME = str.maketrans("COSUVWXZ", "cosuvwxz")    # differ only in size, which a letter alone does not show
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def sizes(face): return face.whole[:3]     # two, three and four real pixels for a cell; a coarse font has no others
 
 
 def menu_words():
@@ -121,14 +123,14 @@ def lines(fonts, program):
     read, out = READERS[program](), {}
     kinds = {"words": menu_words(), "alike": codes()}
     for font, face in fonts.items():
-        for size in SIZES:
+        for size in sizes(face):
             for ground in GROUNDS:
                 row, mixed = {}, Counter()
                 for kind, texts in kinds.items():
                     counts = [compare(t, read(shown(face, t, size, ground, i)), mixed) for i, t in enumerate(texts)]
                     row[kind] = sum(c[0] for c in counts) / sum(c[1] for c in counts)
                 out[f"{font}|{size}|{ground}"] = {**row, "mixed": mixed.most_common(8)}
-        print(program, font, {s: round(float(np.mean([v["words"] for k, v in out.items() if k.startswith(f"{font}|{s}|")])), 3) for s in SIZES}, flush=True)
+        print(program, font, {s: round(float(np.mean([v["words"] for k, v in out.items() if k.startswith(f"{font}|{s}|")])), 3) for s in sizes(face)}, flush=True)
     return out
 
 
@@ -209,7 +211,7 @@ def alone(fonts):
         print("letters: trained on", known, "fonts,", round(time.time() - begun), "s", flush=True)
     noise = np.random.default_rng(5)
     for font, face in fonts.items():
-        for size in SIZES:
+        for size in sizes(face):
             for sight, blur, grain in (("sharp", 0, 0), ("arm's length", EYE, 0), ("arm's length, picture behind", EYE, .16)):
                 x, truth, times = [], [], 6 if grain else 1
                 for name in LETTERS:
@@ -233,7 +235,7 @@ def alone(fonts):
                         if not good:
                             mixed[f"{name} as {answer}"] += 1
                 out[f"{font}|{size}|{sight}"] = {"right": right / len(sure), "sure": float(np.mean(sure)), "mixed": mixed.most_common(10)}
-        print("letters", font, {s: round(out[f"{font}|{s}|arm's length"]["right"], 3) for s in SIZES}, flush=True)
+        print("letters", font, {s: round(out[f"{font}|{s}|arm's length"]["right"], 3) for s in sizes(face)}, flush=True)
     return out
 
 
@@ -254,7 +256,7 @@ def openings(cover):
 def shapes(fonts):
     out, words = {}, menu_words()
     for font, face in fonts.items():
-        for size in SIZES:
+        for size in sizes(face):
             thin, ink, stroke = 0, 0, stem(face, size)
             for name in LETTERS:
                 cover, _ = face.line(name, size, 4)
@@ -266,7 +268,7 @@ def shapes(fonts):
                 "stem": stroke, "whole": size in face.whole, "capitals": len(capital), "small letters": len(small), "thin": thin / ink,
                 "open": {n: round(openings(face.line(n, size)[0]), 3) for n in "easgB8"},
                 "width": sum(face.width(w, size) for w in words)}
-        print("shapes", font, {s: (out[f"{font}|{s}"]["stem"], round(float(out[f"{font}|{s}"]["thin"]), 3), float(out[f"{font}|{s}"]["open"]["e"])) for s in SIZES}, flush=True)
+        print("shapes", font, {s: (out[f"{font}|{s}"]["stem"], round(float(out[f"{font}|{s}"]["thin"]), 3), float(out[f"{font}|{s}"]["open"]["e"])) for s in sizes(face)}, flush=True)
     return out
 
 
@@ -285,7 +287,6 @@ def stem(face, size):
 def main():
     ask = argparse.ArgumentParser()
     ask.add_argument("out", type=Path)
-    ask.add_argument("--pack", type=Path)
     ask.add_argument("--part", choices=("shapes", "letters", *READERS))
     ask.add_argument("--font", help="only this one, as in faces.candidates")
     given = ask.parse_args()
@@ -294,7 +295,7 @@ def main():
         parts = [p for p in ("shapes", "letters", *READERS) if p != "Windows" or sys.platform == "win32"]
         running = [subprocess.Popen([sys.executable, *sys.argv, "--part", p]) for p in parts]
         raise SystemExit(max(r.wait() for r in running))
-    fonts = faces.candidates(given.pack)
+    fonts = faces.candidates()
     if given.font:
         fonts = {given.font: fonts[given.font]}
     result = {"shapes": shapes, "letters": alone}[given.part](fonts) if given.part not in READERS else lines(fonts, given.part)

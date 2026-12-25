@@ -1,7 +1,7 @@
-"""Writes our pixel fonts as TrueType files, one for each size: python scripts/fonts/generate.py OUT [--design soft|block] [--bold]
+"""Writes our pixel fonts as TrueType files, one for each design: python scripts/fonts/generate.py OUT
 
-A file is made for one size: at that many real pixels, and at two, three and four times as many, every corner stands on a whole pixel.
-Its family is called "ATW Soft 16". Nothing is scaled from another font; the letters are in letters.py.
+A file is called "ATW Repaired" and is sharp at every multiple of 8 real pixels from 16 on (Halfway: of 9), where a cell of its letters takes
+two, three, four and more pixels. The letters are in letters.py.
 """
 import argparse
 from pathlib import Path
@@ -12,7 +12,7 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 
 import letters
 
-UNIT = 64       # font units for one pixel
+UNIT = 128      # font units for one cell
 
 
 def outlines(on):
@@ -50,38 +50,31 @@ def outlines(on):
     return paths
 
 
-def build(size, soft, bold, target):
-    c = letters.CUTS[bold][size]
-    family = f"ATW {'Soft' if soft else 'Block'}{' Bold' if bold else ''} {size}"
+def build(design, target):
+    family = f"ATW {design.name}"
     names, shapes, widths, codes = [".notdef", "space"], {}, {}, {32: "space", 160: "space"}
-    empty = TTGlyphPen(None).glyph()
-    shapes[".notdef"] = shapes["space"] = empty
-    widths[".notdef"] = widths["space"] = ((letters.space(c) + c.gap) * UNIT, 0)
+    shapes[".notdef"] = shapes["space"] = TTGlyphPen(None).glyph()
+    widths[".notdef"] = widths["space"] = (design.space * UNIT, 0)
     for sign in letters.LETTERS:
-        picture, left, above, wide = letters.draw(sign, c, soft)
-        name = f"uni{ord(sign):04X}"
-        pen = TTGlyphPen(None)
+        picture, above, wide = letters.draw(sign, design)
+        name, pen = f"uni{ord(sign):04X}", TTGlyphPen(None)
         for path in outlines(picture):
-            corners = [((left + x) * UNIT, (above - y) * UNIT) for x, y in path]
+            corners = [(x * UNIT, (above - y) * UNIT) for x, y in path]
             pen.moveTo(corners[0])
             for corner in corners[1:]:
                 pen.lineTo(corner)
             pen.closePath()
         names.append(name)
-        shapes[name], widths[name], codes[ord(sign)] = pen.glyph(), ((wide + c.gap) * UNIT, left * UNIT), name
-    font = FontBuilder(size * UNIT, isTTF=True)
+        shapes[name], widths[name], codes[ord(sign)] = pen.glyph(), (wide * UNIT, int(np.where(picture.any(0))[0][0]) * UNIT), name
+    font = FontBuilder(design.line * UNIT, isTTF=True)
     font.setupGlyphOrder(names)
     font.setupCharacterMap(codes)
     font.setupGlyf(shapes)
     font.setupHorizontalMetrics(widths)
-    # Room for one line. The middle of the capitals stays where today's font has it.
-    up, down = (c.cap + 1) * UNIT, max(c.low, size - c.cap + 1) * UNIT
+    up, down = design.up * UNIT, 2 * UNIT
     font.setupHorizontalHeader(ascent=up, descent=-down)
     font.setupNameTable({"familyName": family, "styleName": "Regular", "psName": family.replace(" ", ""), "fullName": family, "uniqueFontIdentifier": family})
-    font.setupOS2(sTypoAscender=up, sTypoDescender=-down, sTypoLineGap=0, usWinAscent=up, usWinDescent=down, sCapHeight=c.cap * UNIT, sxHeight=c.x * UNIT, usWeightClass=500)
-    pairs = [(a, b, letters.closer(c, a, b)) for a in letters.LETTERS for b in letters.LETTERS]
-    rules = "\n".join(f"  pos {codes[ord(a)]} {codes[ord(b)]} {-by * UNIT};" for a, b, by in pairs if by)
-    font.addOpenTypeFeatures("feature kern {\n" + rules + "\n} kern;")
+    font.setupOS2(sTypoAscender=up, sTypoDescender=-down, sTypoLineGap=0, usWinAscent=up, usWinDescent=down, sCapHeight=design.cap * UNIT, sxHeight=design.x * UNIT, usWeightClass=500)
     font.setupPost(isFixedPitch=0)
     path = target / f"{family.replace(' ', '-')}.ttf"
     font.save(path)
@@ -91,12 +84,10 @@ def build(size, soft, bold, target):
 def main():
     ask = argparse.ArgumentParser()
     ask.add_argument("out", type=Path)
-    ask.add_argument("--design", choices=("soft", "block"), default="soft")
-    ask.add_argument("--bold", action="store_true")
     given = ask.parse_args()
     given.out.mkdir(parents=True, exist_ok=True)
-    made = [build(size, given.design == "soft", given.bold, given.out) for size in letters.CUTS[given.bold]]
-    print(f"{len(made)} files, {sum(p.stat().st_size for p in made) // 1024} KB, in {given.out}")
+    for design in letters.DESIGNS:
+        print(build(design, given.out))
 
 
 if __name__ == "__main__":
