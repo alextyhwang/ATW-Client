@@ -20,7 +20,7 @@ public final class Sampler {
     private static long process, period;
 
     // One frame's stamps, read some frames later.
-    private static final int MOST = 64;
+    private static final int MOST = 240;
     private static final int[] ids = new int[MOST];
     private static final long[] clock = new long[MOST];
     private static final String[] at = new String[MOST];
@@ -158,7 +158,16 @@ public final class Sampler {
         LOOKS.clear();
     }
 
+    /** OptiFine draws the ground and everybody into the shadow map through the same sections as into the picture. */
+    private static boolean shadow;
+    private static final Map<String, String> SHADOW = new HashMap<String, String>();
+
     public static void section(String name) {
+        if (Thread.currentThread() == game) {
+            if (name.equals("shadow pass")) shadow = true;
+            else if (name.equals("shadow postprocess")) shadow = false;
+            else if (shadow && !name.startsWith("shadow")) name = SHADOW.computeIfAbsent(name, one -> "shadow: " + one);
+        }
         Slow.section(name);
         if (onlyTicks && Thread.currentThread() == game) {
             if (name.equals("scheduledExecutables")) ticking = ++ticks;

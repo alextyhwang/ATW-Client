@@ -169,6 +169,11 @@ public final class Measure implements Runnable {
             case "fps": game.gameSettings.limitFramerate = Integer.parseInt(w[1]); break;
             case "value": { Field field = Class.forName(w[1]).getDeclaredField(w[2]); field.setAccessible(true); say("VALUE " + w[2] + " " + field.get(null)); break; }
             case "shaders": shaders(rest); break;
+            case "passes": // passes NAME SECONDS [MILLISECONDS between two looks at the thread]: where the chip and the thread spend a frame
+                Sampler.start(w.length > 3 ? Long.parseLong(w[3]) : 0);
+                Frames.profile = Paths.get(plan + "." + w[1] + ".passes");
+                Frames.begin(w[1], Double.parseDouble(w[2]), false);
+                break;
             case "slow": Slow.on = w[1].equals("on"); break;
             case "bytes": GroundBytes.step(game, w); break;
             case "drift": drift = Double.parseDouble(w[1]); break;
