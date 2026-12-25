@@ -84,9 +84,10 @@ def free(file):
     """Whether at a moment of the game's clock the game's thread ran without waiting: then nobody else had the graphics chip. A note covers the third of a second before it."""
     notes = [(int(at), float(own)) for at, own in (line.split() for line in Path(file).read_text().splitlines())] if Path(file).exists() else []
     times = [at for at, _ in notes]
-    def answer(moment):
+    # Stamps make the game itself wait now and then, so for the chip only a clear standstill counts.
+    def answer(moment, least=.85):
         i = bisect.bisect_left(times, moment)
-        return not notes or i < len(notes) and all(notes[k][1] > .85 for k in range(max(0, i - 1), min(len(notes), i + 2)))
+        return not notes or i < len(notes) and all(notes[k][1] > least for k in range(max(0, i - 1), min(len(notes), i + 2)))
     return answer
 
 

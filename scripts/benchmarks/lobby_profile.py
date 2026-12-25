@@ -98,9 +98,9 @@ CHIP = [
     ('Names: solid', r'Labels\.\w+:LAST'), ('Names: faint, through everything', r'Labels\.\w+:\d+'), ('Names: level tags and others drawn one by one', r'renderLivingLabel|drawLabel|AboveHead|renderName'),
     ('Outlines: copy of the depth', r'glCopyTex\w+ in .*(GlBoxes|Bodies|StencilArea)'), ('Outlines: clearing the stencil', r'glClear in .*(crowd|OccludedPlayer|StencilArea)'),
     ('Things in hands', r'GlThings'), ('Outlines: fill and edges', r'GlBoxes\.(walls|outlines?|edges|through)'), ('Armor: shine', r'GlBoxes\.(shine|glint)'), ('Bodies and armor', r'GlBoxes|crowd\.Bodies'),
-    ('Outlines: the rest', r'OccludedPlayer|Stencil'), ('Bodies, armor, items one by one', r'RenderPlayer|RendererLivingEntity|RenderItem\b.*renderEntities'),
+    ('Outlines: the rest', r'OccludedPlayer|Stencil'), ('Items one by one', r'RenderItem\b'), ('Bodies, armor, items one by one', r'RenderPlayer|RendererLivingEntity|RenderItem\b.*renderEntities'),
     ('Item frames', r'FrameWood|FrameMaps|RenderItemFrame'), ('Round shadows', r'Shadows|renderShadow'), ('Signs, banners, chests, heads', r'TileEntity'),
-    ('Our map', r'[mM]inimap|optimalzone[^<]*Map'), ('Ground: solid', r'in \S*[sS]olid'), ('Ground: cut-out', r'in \S*[cC]utout'), ('Ground: see-through', r'in \S*[tT]ranslucent'),
+    ('Our map', r'[mM]inimap|optimalzone[^<]*Map'), ('Ground: solid', r'in render_Solid'), ('Ground: cut-out', r'in render_\w* ?[cC]utout'), ('Ground: see-through', r'in \S*[tT]ranslucent'),
     ('Particles', r'EffectRenderer|[pP]article'), ('Sky and clouds', r'renderSky|renderClouds'), ('Own hand', r'renderHand|ItemRenderer'),
     ('Copy of the whole picture to the window', r'framebufferRender'), ('Post effects', r'ShaderGroup|\.Shader\.'), ('Clearing', r'glClear in'), ('Uploads: moving pictures and others', r'glTexSubImage|glCopyBuffer'),
     ('HUD: text and pictures', r'in (chat|expBar|overlay3d|health|food|air|armor|scoreboard)\b|renderGameOverlay|GuiIngame|GuiNewChat|Gui\w*\.|[hH]ud|EventBus'), ('The rest', r''),
@@ -115,9 +115,9 @@ def chip(file, second=None):
         for line in Path(path).read_text('utf8').splitlines():
             kind, _, rest = line.partition(' ')
             if kind == 'who': number, _, name = rest.partition(' '); who[int(number)] = name
-            elif kind in ('whole', 'frame') and not free(int(rest.split()[0])): left += 1
+            elif kind in ('whole', 'frame') and not free(int(rest.split()[0]), .5): left += 1
             elif kind == 'whole': whole.append(int(rest.split()[1]) / 1e6)
-            elif kind == 'frame': seen.append([tuple(map(int, one.split(':'))) for one in rest.split()[1:]])
+            elif kind == 'frame': seen.append([tuple(map(int, one.split(':'))) for one in rest.split()[2:]])       # not the first: until the first draw the chip is still at earlier frames
         print(f'{Path(path).name}: {len(whole) + len(seen)} frames, {left} more left out because somebody else had the chip')
         if len(seen) < 20 or len(whole) < 20: raise SystemExit('Too few left. Play it again.')
         passes = sorted({int(n) for name in who.values() for n in re.findall(r'crowd\.Labels\.(?!pages)\w+:(\d+)', name)})
