@@ -1,0 +1,23 @@
+accessWidener v2 mcp-named
+
+# Signs, banners and chests: the models and pictures the game itself would draw.
+accessible field net/minecraft/client/renderer/tileentity/TileEntitySignRenderer model Lnet/minecraft/client/model/ModelSign;
+accessible field net/minecraft/client/renderer/tileentity/TileEntitySignRenderer SIGN_TEXTURE Lnet/minecraft/util/ResourceLocation;
+accessible field net/minecraft/client/renderer/tileentity/TileEntityBannerRenderer bannerModel Lnet/minecraft/client/model/ModelBanner;
+accessible method net/minecraft/client/renderer/tileentity/TileEntityBannerRenderer func_178463_a (Lnet/minecraft/tileentity/TileEntityBanner;)Lnet/minecraft/util/ResourceLocation;
+accessible field net/minecraft/client/renderer/tileentity/TileEntityChestRenderer simpleChest Lnet/minecraft/client/model/ModelChest;
+accessible field net/minecraft/client/renderer/tileentity/TileEntityChestRenderer largeChest Lnet/minecraft/client/model/ModelChest;
+accessible field net/minecraft/client/renderer/tileentity/TileEntityChestRenderer isChristmas Z
+accessible field net/minecraft/client/renderer/tileentity/TileEntityChestRenderer textureNormal Lnet/minecraft/util/ResourceLocation;
+accessible field net/minecraft/client/renderer/tileentity/TileEntityChestRenderer textureNormalDouble Lnet/minecraft/util/ResourceLocation;
+accessible field net/minecraft/client/renderer/tileentity/TileEntityChestRenderer textureTrapped Lnet/minecraft/util/ResourceLocation;
+accessible field net/minecraft/client/renderer/tileentity/TileEntityChestRenderer textureTrappedDouble Lnet/minecraft/util/ResourceLocation;
+accessible field net/minecraft/client/renderer/tileentity/TileEntityChestRenderer textureChristmas Lnet/minecraft/util/ResourceLocation;
+accessible field net/minecraft/client/renderer/tileentity/TileEntityChestRenderer textureChristmasDouble Lnet/minecraft/util/ResourceLocation;
+accessible field net/minecraft/client/renderer/tileentity/TileEntityEnderChestRenderer field_147521_c Lnet/minecraft/client/model/ModelChest;
+accessible field net/minecraft/client/renderer/tileentity/TileEntityEnderChestRenderer ENDER_CHEST_TEXTURE Lnet/minecraft/util/ResourceLocation;
+accessible field net/minecraft/client/model/ModelBox quadList [Lnet/minecraft/client/model/TexturedQuad;
+accessible field net/minecraft/client/model/TexturedQuad invertNormal Z
+accessible field net/minecraft/client/gui/FontRenderer glyphWidth [B
+accessible field net/minecraft/client/gui/FontRenderer colorCode [I
+accessible field net/minecraft/client/gui/FontRenderer locationFontTexture Lnet/minecraft/util/ResourceLocation;

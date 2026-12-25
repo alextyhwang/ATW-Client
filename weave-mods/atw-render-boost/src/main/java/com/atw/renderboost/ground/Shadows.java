@@ -35,6 +35,7 @@ public final class Shadows {
         open = on && !OptiFine.shaders();
         any = false;
         FrameMaps.open();
+        StillTiles.open();
     }
 
     /** At the head of Render.renderShadow, with the size of this kind's shadow. True: it will be drawn at the end. */
