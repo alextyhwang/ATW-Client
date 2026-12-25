@@ -22,6 +22,8 @@ public final class RenderOptions {
     /** Lunar is asked about somebody less often while nothing about them changes. */
     public static final boolean CROWD_CALM = enabled("ATW_CROWD_CALM", true);
     public static final boolean CROWD_BODIES = CROWD && enabled("ATW_CROWD_BODIES", true);
+    /** Heads on stands and things that shine. */
+    public static final boolean CROWD_HEADS = CROWD_BODIES && enabled("ATW_CROWD_HEADS", true);
     public static final boolean CROWD_OUTLINES = CROWD_BODIES && enabled("ATW_CROWD_OUTLINES", true);
     public static final boolean FAST_TERRAIN = enabled("ATW_FAST_TERRAIN", false);
 

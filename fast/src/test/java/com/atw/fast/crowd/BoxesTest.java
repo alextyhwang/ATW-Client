@@ -67,9 +67,9 @@ class BoxesTest {
         Things things = new Things();
         byte[] sword = new byte[4 * Things.CORNER], bow = new byte[8 * Things.CORNER];
         bow[3] = 1;
-        assertEquals(0, things.model(sword));
-        assertEquals(1, things.model(bow));
-        assertEquals(1, things.model(bow.clone()));
+        assertEquals(0, things.model(sword, 0));
+        assertEquals(1, things.model(bow, 0));
+        assertEquals(1, things.model(bow.clone(), 0));
         assertArrayEquals(new int[]{4, 8, 2}, new int[]{things.first(1), things.corners(1), things.revision()});
         float[] m = {0, 1, 0, 5, 1, 0, 0, 6, 0, 0, 1, 7}, local = {2, 0, 0, 1, 0, 2, 0, 2, 0, 0, 2, 3};
         for (int i = 0; i < 9; i++) things.add(1, m, 0, local, i);
@@ -88,5 +88,27 @@ class BoxesTest {
         float[] f = new float[12];
         for (int i = 0; i < 12; i++) f[i] = b.getFloat(at + i * 4);
         return f;
+    }
+
+    /** The same thing with and without a shine are two. */
+    @Test
+    void whatShinesIsAModelOfItsOwn() {
+        Things things = new Things();
+        byte[] bow = new byte[Things.CORNER * 4];
+        assertEquals(0, things.model(bow, 0));
+        assertEquals(1, things.model(bow, 7));
+        assertEquals(7, things.shine(1));
+    }
+
+    @Test
+    void matricesFollowOneAnother() {
+        float[] all = new float[Pose.SIZE * 3], point = {0.3F, -0.7F, 1.1F}, once = new float[3], twice = new float[3];
+        Pose.stand(all, 1, 2, 3, 40, 0.9F, 1.5F);
+        float[] b = new float[Pose.SIZE];
+        Pose.stand(b, -2, 0.5, 4, -70, 1.2F, 0.1F);
+        Pose.times(all, Pose.SIZE, all, 0, b, 0);
+        for (int r = 0; r < 3; r++) once[r] = b[r * 4] * point[0] + b[r * 4 + 1] * point[1] + b[r * 4 + 2] * point[2] + b[r * 4 + 3];
+        for (int r = 0; r < 3; r++) twice[r] = all[r * 4] * once[0] + all[r * 4 + 1] * once[1] + all[r * 4 + 2] * once[2] + all[r * 4 + 3];
+        for (int r = 0, i = Pose.SIZE; r < 3; r++, i += 4) assertEquals(twice[r], all[i] * point[0] + all[i + 1] * point[1] + all[i + 2] * point[2] + all[i + 3], 1e-4);
     }
 }

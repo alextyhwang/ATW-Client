@@ -20,6 +20,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.item.EntityArmorStand;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.init.Items;
 import net.minecraft.item.ItemArmor;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.BlockPos;
@@ -51,6 +52,9 @@ public final class Bodies {
     public static boolean skip = true;
     private static final long LOOKED = 100_000_000L, SURE = 400_000_000L;
     private static final double MARGIN = 0.6;
+    /** Without this, worn heads and shining things are drawn by the game. */
+    public static boolean heads = RenderOptions.CROWD_HEADS;
+    private static boolean headed = heads;
     /** Without this, everybody is written down once a second. */
     public static boolean calm = RenderOptions.CROWD_CALM;
     private static final long LONGEST = 4_000_000_000L, LOOK = 100_000_000L;
@@ -96,8 +100,10 @@ public final class Bodies {
         float[] moved = {};
         LayerRenderer<EntityLivingBase>[] rest;
         /** The model in the hand, or -1, and how it lies there. */
-        int thing = -1;
-        final float[] grip = new float[Pose.SIZE];
+        int thing = -1, hat = -1;
+        final float[] grip = new float[Pose.SIZE], brim = new float[Pose.SIZE];
+        /** A head that is worn: matrices from the wearer's head to its boxes. They come after those of the parts. */
+        float[] heads = {};
         Rig(int id) { this.id = id; }
     }
 
@@ -144,6 +150,7 @@ public final class Bodies {
         now = System.nanoTime();
         Object where = Minecraft.getMinecraft().theWorld;
         if (world != where) { clear(); world = where; }
+        if (headed != heads) { headed = heads; restart(); }
         budget = Names.share(budget, ALL.size(), now - last, FRESH);
         turns = Names.share(turns, ALL.size(), now - last, LOOK);
         last = now;
@@ -204,7 +211,7 @@ public final class Bodies {
             if (changed) { Clock.count(Clock.SIGNS); rig.fresh = FRESH; } else budget--;
             Piece[] pieces = rig.pieces;
             LayerRenderer<EntityLivingBase>[] rest = rig.rest;
-            int thing = rig.thing;
+            int thing = rig.thing, hat = rig.hat;
             rig.who = who;
             rig.render = render;
             rig.read = now;
@@ -212,7 +219,7 @@ public final class Bodies {
             Clock.in(Clock.BODY_ASK);
             rig.refused = !write(rig, partial, x, y, z);
             Clock.out(Clock.BODY_ASK);
-            if (!changed) rig.fresh = calm && !rig.refused && thing == rig.thing && Arrays.equals(rest, rig.rest) && same(pieces, rig.pieces) ? Math.min(LONGEST, rig.fresh * 2) : FRESH;
+            if (!changed) rig.fresh = calm && !rig.refused && rig.heads.length == 0 && thing == rig.thing && hat == rig.hat && Arrays.equals(rest, rig.rest) && same(pieces, rig.pieces) ? Math.min(LONGEST, rig.fresh * 2) : FRESH;
             if (!slots && GlBoxes.crowded()) { restart(); return false; }
         }
         if (rig.refused || !outlines && rig.real && (rig.unseen ? mod.shouldRenderInvisOverlay() : mod.shouldRenderChams())) return false;
@@ -228,7 +235,7 @@ public final class Bodies {
             Later l = LATER.get(laters++);
             l.rig = rig; l.x = x; l.y = y; l.z = z; l.partial = partial; l.block = Game.light(true); l.sky = Game.light(false); l.through = false; l.whole = true;
             l.sneak = rig.sneaks && who instanceof EntityPlayer;
-            if (rig.pieces.length + rig.rest.length > 0 || rig.thing >= 0 || rig.unseen && rig.real) build(rig, l);
+            if (rig.pieces.length + rig.rest.length > 0 || rig.thing >= 0 || rig.hat >= 0 || rig.unseen && rig.real) build(rig, l);
         } finally { taking = false; }
         return true;
     }
@@ -327,7 +334,7 @@ public final class Bodies {
         boolean flat = shown && !rig.unseen && walls != FULL && !HandOver.asked(), whole = !flat || !skip || !hidden(rig, x, y, z);
         l.whole = whole;
         l.through = shown && !rig.unseen && !flat;
-        if (rig.pieces.length > 0 || shown || rig.thing >= 0) {
+        if (rig.pieces.length > 0 || shown || rig.thing >= 0 || rig.hat >= 0) {
             Clock.in(Clock.POSE);
             pose(rig, swing, amount, age, head, pitch, partial);
             Clock.out(Clock.POSE);
@@ -335,12 +342,14 @@ public final class Bodies {
             ModelRenderer[] parts = rig.bones;
             Pose.stand(stand, x, y, z, body, rig.scale, LIFT - (rig.sneaks ? 0.2F : 0));
             int[] from = rig.parts;
-            if (poses.length < from.length * Pose.SIZE) poses = new float[from.length * Pose.SIZE];
+            int all = from.length * Pose.SIZE + rig.heads.length;
+            if (poses.length < all) poses = new float[all];
             for (int i = 0; i < from.length; i++) {
                 ModelRenderer p = parts[from[i]];
                 Pose.part(stand, poses, i * Pose.SIZE, p.rotationPointX * PIXEL + p.offsetX + rig.moved[i * 3], p.rotationPointY * PIXEL + p.offsetY + rig.moved[i * 3 + 1],
                         p.rotationPointZ * PIXEL + p.offsetZ + rig.moved[i * 3 + 2], p.rotateAngleX, p.rotateAngleY, p.rotateAngleZ);
             }
+            for (int i = 0; i < rig.heads.length; i += Pose.SIZE) Pose.times(poses, from.length * Pose.SIZE + i, poses, 0, rig.heads, i);
             Clock.out(Clock.MATRICES);
             Clock.in(Clock.BOXES);
             int hidden = 0, marks = 0;
@@ -364,6 +373,7 @@ public final class Bodies {
             int ticks = who.ticksExisted & 0xFFFF | (int) (partial * 65535) << 16;
             for (Piece p : rig.pieces) if (p.shine) shines.add(p.shape, poses, p.pose * Pose.SIZE, ticks, p.texels, p.color, hurt && p.flash ? red : plain, 0, p.turn);
             else bodies.add(p.shape, poses, p.pose * Pose.SIZE, p.slot.place(), p.texels, p.color, (hurt && p.flash ? red : plain) | (p.solid ? Boxes.SOLID << 24 : 0), hidden, p.turn);
+            if (rig.hat >= 0) GlThings.things.add(rig.hat, poses, 0, rig.brim, plain);
             // The third matrix is the right arm. Only the body itself bends down by another 0.2, what it holds does not.
             if (rig.thing >= 0) {
                 if (rig.sneaks) poses[2 * Pose.SIZE + 7] += 0.2F * rig.scale;
@@ -522,7 +532,8 @@ public final class Bodies {
         rig.parts = new int[0];
         rig.rest = none();
         rig.away = false;
-        rig.thing = -1;
+        rig.thing = rig.hat = -1;
+        rig.heads = new float[0];
         boolean bare = true;
         for (ItemStack thing : rig.things) bare &= thing == null;
         // A stand that only carries a name.
@@ -573,8 +584,8 @@ public final class Bodies {
                     // Another way of shining, a setting of Lunar's: the game draws all of this armor.
                     if (shining && (broken || shines2 == 0)) { found.subList(plain, found.size()).clear(); rest.add(layer); broken = before2; }
                     else broken |= before2;
-                } else if (kind instanceof LayerHeldItem) { if (rig.things[0] != null && !hold(rig, layer, partial)) rest.add(layer); }
-                else if (kind instanceof LayerCustomHead) { if (rig.things[4] != null && !(rig.things[4].getItem() instanceof ItemArmor)) rest.add(layer); }
+                } else if (kind instanceof LayerHeldItem) { if (rig.things[0] != null && !hold(rig, layer, false, partial)) rest.add(layer); }
+                else if (kind instanceof LayerCustomHead) { if (rig.things[4] != null && !(rig.things[4].getItem() instanceof ItemArmor) && !hold(rig, layer, true, partial)) rest.add(layer); }
                 else if (kind instanceof LayerArrow) { if (who.getArrowCountInEntity() > 0) rest.add(layer); }
                 else if (kind instanceof LayerDeadmau5Head) { if ("deadmau5".equals(who.getName())) rest.add(layer); }
                 else if (kind instanceof LayerCape) { if (!rig.unseen && (fan || player.getLocationCape() != null)) rest.add(layer); }
@@ -588,6 +599,7 @@ public final class Bodies {
             GlStateManager.color(1, 1, 1, 1);
         }
         if (broken) return false;
+        for (Piece piece : found) if (piece.pose < 0) piece.pose = hung.size() - 1 - piece.pose;
         rig.pieces = found.toArray(new Piece[0]);
         rig.rest = rest.toArray(none());
         rig.parts = new int[hung.size()];
@@ -599,44 +611,107 @@ public final class Bodies {
         return true;
     }
 
-    private static boolean holding;
+    private static boolean holding, wearing;
     private static byte[] mesh;
+    private static int glints, glint;
+    private static float[] crowns;
     private static final float[] seen = new float[16];
 
-    /** Lets the game put the thing into a hand that hangs straight at the origin, and keeps what it would have drawn. */
-    private static boolean hold(Rig rig, LayerRenderer<EntityLivingBase> layer, float partial) {
-        ItemStack thing = rig.things[0];
-        // Shining, a bow being drawn, water in a hand, chests and heads: the game does these.
-        if (!GlBoxes.able() || rig.uses || thing.hasEffect() || rig.who instanceof EntityPlayer player && player.fishEntity != null
+    /** Lets the game put the thing into a hand or onto a head that hangs straight at the origin, and keeps what it would have drawn. */
+    private static boolean hold(Rig rig, LayerRenderer<EntityLivingBase> layer, boolean hat, float partial) {
+        ItemStack thing = rig.things[hat ? 4 : 0];
+        boolean skull = hat && thing.getItem() == Items.skull;
+        // A bow being drawn, water in a hand, chests, heads in a hand, a player with a block on their head (it would flash with them): the game does these.
+        if (!GlBoxes.able() || !heads && (hat || thing.hasEffect()) || hat && !skull && rig.who instanceof EntityPlayer || !hat && (rig.uses || rig.who instanceof EntityPlayer player && player.fishEntity != null)
                 || Block.getBlockFromItem(thing.getItem()) != null && Block.getBlockFromItem(thing.getItem()).getBlockLayer() == EnumWorldBlockLayer.TRANSLUCENT
-                || Minecraft.getMinecraft().getRenderItem().getItemModelMesher().getItemModel(thing).isBuiltInRenderer()) return false;
+                || !skull && Minecraft.getMinecraft().getRenderItem().getItemModelMesher().getItemModel(thing).isBuiltInRenderer()) return false;
         // The first use of a part builds its display list. Nothing may be caught meanwhile, or the list stays empty for good.
         writing = false;
         GL11.glPushMatrix();
-        rig.model.postRenderArm(PIXEL);
+        if (hat) rig.model.bipedHead.postRender(PIXEL); else rig.model.postRenderArm(PIXEL);
         GL11.glPopMatrix();
         writing = true;
-        ModelRenderer arm = rig.model.bipedRightArm;
+        ModelRenderer arm = hat ? rig.model.bipedHead : rig.model.bipedRightArm;
         float[] was = {arm.rotateAngleX, arm.rotateAngleY, arm.rotateAngleZ, arm.rotationPointX, arm.rotationPointY, arm.rotationPointZ};
         arm.rotateAngleX = arm.rotateAngleY = arm.rotateAngleZ = arm.rotationPointX = arm.rotationPointY = arm.rotationPointZ = 0;
         boolean before = broken;
         broken = false;
         mesh = null;
+        crowns = new float[0];
+        glints = 0;
+        int before2 = found.size();
         holding = true;
+        wearing = skull;
         GL11.glPushMatrix();
         GL11.glLoadIdentity();
         try { layer.doRenderLayer(rig.who, 0, 0, partial, 0, 0, 0, PIXEL); }
         finally {
             GL11.glPopMatrix();
-            holding = false;
+            holding = wearing = false;
             arm.rotateAngleX = was[0]; arm.rotateAngleY = was[1]; arm.rotateAngleZ = was[2]; arm.rotationPointX = was[3]; arm.rotationPointY = was[4]; arm.rotationPointZ = was[5];
         }
-        boolean fine = !broken && mesh != null;
+        boolean fine = !broken && (skull ? mesh == null && crowns.length > 0 : mesh != null && glints == (!hat && thing.hasEffect() || glints > 0 ? 2 : 0));
         broken = before;
-        if (!fine) return false;
-        for (int row = 0; row < 3; row++) for (int c = 0; c < 4; c++) rig.grip[row * 4 + c] = seen[c * 4 + row];
-        rig.thing = GlThings.things.model(mesh);
+        if (!fine) { found.subList(before2, found.size()).clear(); return false; }
+        // The layer bends down with a sneaking wearer, and so does the matrix of their head.
+        float bent = hat && rig.who.isSneaking() ? 0.2F : 0;
+        if (skull) {
+            for (int i = 7; i < crowns.length; i += Pose.SIZE) crowns[i] -= bent;
+            rig.heads = crowns;
+            return true;
+        }
+        float[] to = hat ? rig.brim : rig.grip;
+        for (int row = 0; row < 3; row++) for (int c = 0; c < 4; c++) to[row * 4 + c] = seen[c * 4 + row];
+        to[7] -= bent;
+        int model = GlThings.things.model(mesh, glints > 0 ? glint : 0);
+        if (hat) rig.hat = model; else rig.thing = model;
         return true;
+    }
+
+    /** Called where a head without a body would draw itself. Its boxes go with the others of whoever wears it. */
+    public static void skull(ModelBase model, Entity who, float swing, float amount, float age, float head, float pitch, float scale) {
+        if (broken || !wearing || scale != PIXEL || GL11.glGetInteger(GL11.GL_DEPTH_FUNC) == GL11.GL_EQUAL) { broken = true; return; }
+        model.setRotationAngles(swing, amount, age, head, pitch, scale, who);
+        numbers.clear();
+        GL11.glGetFloat(GL11.GL_CURRENT_COLOR, numbers);
+        int color = Boxes.color(numbers.get(0), numbers.get(1), numbers.get(2), numbers.get(3));
+        boolean solid = !GL11.glIsEnabled(GL11.GL_BLEND);
+        numbers.clear();
+        GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, numbers);
+        float[] stand = new float[Pose.SIZE];
+        for (int row = 0; row < 3; row++) for (int c = 0; c < 4; c++) stand[row * 4 + c] = numbers.get(c * 4 + row);
+        Atlas.Slot slot = GlBoxes.slot(GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D));
+        if (slot == null) { broken = true; return; }
+        for (ModelRenderer part : model.boxList) {
+            Shape[] shapes = shapes(part);
+            if (shapes == null || part.isHidden || !part.showModel) { broken = true; return; }
+            int at = crowns.length;
+            crowns = Arrays.copyOf(crowns, at + Pose.SIZE);
+            Pose.part(stand, crowns, at, part.rotationPointX * PIXEL + part.offsetX, part.rotationPointY * PIXEL + part.offsetY, part.rotationPointZ * PIXEL + part.offsetZ, part.rotateAngleX, part.rotateAngleY, part.rotateAngleZ);
+            for (Shape shape : shapes) {
+                Piece piece = new Piece();
+                piece.pose = -1 - at / Pose.SIZE;
+                piece.shape = shape;
+                piece.slot = slot;
+                piece.texels = slot.texels(part.textureWidth, part.textureHeight);
+                piece.color = color;
+                piece.flash = flashing;
+                piece.solid = solid;
+                found.add(piece);
+            }
+        }
+    }
+
+    /** Whether an item shines as {@link GlThings} does it. */
+    private static boolean glints(int pass, int color) {
+        if (pass > 1 || pass == 1 && color != glint || GL11.glGetInteger(GL11.GL_BLEND_SRC) != GL11.GL_SRC_COLOR || GL11.glGetInteger(GL11.GL_BLEND_DST) != GL11.GL_ONE || GL11.glIsEnabled(GL11.GL_LIGHTING)
+                || GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D) != Minecraft.getMinecraft().getTextureManager().getTexture(Game.SHINE).getGlTextureId()) return false;
+        glint = color;
+        numbers.clear();
+        GL11.glGetFloat(GL11.GL_TEXTURE_MATRIX, numbers);
+        double turn = Math.toRadians(GlThings.turn(pass)), c = Math.cos(turn) * 8, s = Math.sin(turn) * 8;
+        double late = Math.abs(numbers.get(12) - GlThings.way(pass) * 8);
+        return Math.abs(numbers.get(0) - c) + Math.abs(numbers.get(1) - s) + Math.abs(numbers.get(4) + s) + Math.abs(numbers.get(5) - c) + Math.abs(numbers.get(13)) < 1e-3 && (late < 0.05 || late > 0.95);
     }
 
     /** Called where the game would draw a finished buffer of corners. */
@@ -644,12 +719,20 @@ public final class Bodies {
         int size = quads.getVertexCount() * Things.CORNER;
         if (!holding || quads.getVertexFormat() != DefaultVertexFormats.ITEM || quads.getDrawMode() != GL11.GL_QUADS) broken = true;
         else if (size > 0) {
+            boolean shines = GL11.glGetInteger(GL11.GL_DEPTH_FUNC) == GL11.GL_EQUAL;
+            if (glints > 0 && !shines || mesh == null && shines) broken = true;
             numbers.clear();
             GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, numbers);
             for (int i = 0; i < 16; i++) {
                 float v = numbers.get(i);
                 if (mesh != null && v != seen[i]) broken = true;
                 seen[i] = v;
+            }
+            if (shines) {
+                if (size != mesh.length || !glints(glints++, quads.getByteBuffer().getInt(12))) broken = true;
+                quads.finishDrawing();
+                quads.reset();
+                return;
             }
             int from = mesh == null ? 0 : mesh.length;
             mesh = mesh == null ? new byte[size] : Arrays.copyOf(mesh, from + size);
