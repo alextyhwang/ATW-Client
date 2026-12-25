@@ -20,6 +20,7 @@ new Lunar or OptiFine must cost speed at worst, never a picture.
 | `StillHook`, wood | The wood of item frames is kept on the graphics card, one mesh for each model (`FrameWood`). Minecraft sends each of its sides as a draw of its own | a shader pack, a wood whose picture moves, a texture for each sprite (antialiasing, anisotropic filter) | `-Datw.ground.frames=false` |
 | `StillHook`, maps | The maps in item frames in one draw, from one texture for up to 64 of them (`FrameMaps`), and no throwaway entity for each. Behind the see-through part of a map the neighbor's wood now always shows; before, it depended on which frame came first | a shader pack, a map with marks on it, more maps in view than places | `-Datw.ground.maps=false` |
 | `StillHook`, shadows | The round shadows below entities in one draw after the last entity (`Shadows`). The lowest 1/64 block of a foot in somebody else's shadow is now always dark; that too depended on the order | a shader pack; entities in menus | `-Datw.ground.shadows=false` |
+| `AnimationHook` | Water, fire and other moving block pictures of a tick go to the graphics card over the frames of the next 25 ms, in the same order, in place of all in one frame. What still waits is dropped only when the block texture is made anew | red-and-blue 3D, pictures for shaders, another OptiFine: as before | `-Datw.renderboost.spreadAnimations=false` |
 
 On a Mac also these, and the three of the next section ([why, and the numbers](../../docs/PERFORMANCE.md#189-on-the-mac)). `-Datw.mac.fast=false` switches them off (`MacOptions`):
 
@@ -103,7 +104,6 @@ fingerprints, and never loosen the comparison: Weave renames conflicting methods
 | Hook | What it does | Steps aside when | Switch it on |
 | --- | --- | --- | --- |
 | `TextColorHook` | Lunar asks OpenGL for the color before each line of text it has kept: every name, score and chat line, and once more for its shadow. The font has just set that color, so it is taken from there | the font has other fields, or the question is missing or there twice | `-Datw.renderboost.textColor=true` |
-| `AnimationHook` | Water, fire and other moving block pictures of a tick go to the graphics card over the frames of the next 25 ms, in the same order, in place of all in one frame | red-and-blue 3D, pictures for shaders, another OptiFine: as before | `-Datw.renderboost.spreadAnimations=true` |
 
 ## Off, and why they are still here
 

@@ -13,7 +13,7 @@ import org.lwjgl.opengl.GL11;
  */
 public final class Animations {
     /** Can change while the game runs. */
-    public static boolean spread = Boolean.parseBoolean(System.getProperty("atw.renderboost.spreadAnimations", "false"));
+    public static boolean spread = Boolean.parseBoolean(System.getProperty("atw.renderboost.spreadAnimations", "true"));
     static final long TIME = 25_000_000L;
 
     private static final class Picture {
