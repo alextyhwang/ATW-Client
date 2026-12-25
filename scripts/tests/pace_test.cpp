@@ -198,7 +198,22 @@ int main(int argc, char* argv[]) {
         const Flight f = fly(classic ? lobby : cave, StartGuess({}, "v1", thought, classic), steps, real);
         if (show)
             QTextStream(stdout) << QStringLiteral("  a very first start of %1 s%7, guessed %8: from %2, speed %3 to %4, %5 new pictures, wait %6 s").arg(real).arg(f.begins).arg(f.slowest, 0, 'f', 2).arg(f.fastest, 0, 'f', 2).arg(f.fewest, 0, 'f', 0).arg(f.wait, 0, 'f', 1).arg(classic ? QString() : QStringLiteral(" of a newer version")).arg(thought) << Qt::endl;
-        CHECK(f.arrived && !f.tooFar && f.fastest < 1.55 && f.wait < 4 && f.fewest > 50);
+        CHECK(f.arrived && !f.tooFar && f.fastest < 1.55 && f.wait < 4 && f.fewest > (real >= 25 ? 38 : 58));     // it glides there
+    }
+    // Real starts of a busy PC with Windows: a first one of 48 s when nobody knows, and after it one of 34 s whose first moments took a tenth of the cold ones.
+    {
+        const std::vector<QPair<QByteArray, double>> cold = {{"java Starting Minecraft", .9}, {"java", 2.6}, {"java Loading mods", 6.}, {"java Setting up the game", 21.}, {"window", 29.}, {"game", 35.}, {"game 25", 35.}, {"game 50", 43.}, {"game 75", 45.}, {"game 90", 46.}},
+            warm = {{"java Starting Minecraft", .06}, {"java", .37}, {"java Loading mods", .64}, {"java Setting up the game", 8.98}, {"window", 17.35}, {"game", 22.67}, {"game 25", 22.67}, {"game 50", 29.61}, {"game 75", 30.52}, {"game 90", 31.09}};
+        StartGuess first({}, "v1", 12, true);
+        const Flight f = fly(lobby, first, cold, 48.4);
+        for (const auto& step : cold)
+            first.reached(step.first, step.second);
+        const Flight then = fly(lobby, StartGuess(first.save(48.4), "v1", 12, true), warm, 33.6);
+        if (show)
+            for (const Flight& each : {f, then})
+                QTextStream(stdout) << QStringLiteral("  a busy PC: from %1, speed %2 to %3, wait %4 s").arg(each.begins).arg(each.slowest, 0, 'f', 2).arg(each.fastest, 0, 'f', 2).arg(each.wait, 0, 'f', 1) << Qt::endl;
+        CHECK(f.arrived && f.slowest > .03 && f.fastest < 1.55 && f.wait < 5);
+        CHECK(then.arrived && then.slowest > .55 && then.fastest < 1.55 && then.wait < 3);
     }
     FilmPlan plan = lobby;
     plan.begin(8.1, true);      // the way to the spawn begins in a room

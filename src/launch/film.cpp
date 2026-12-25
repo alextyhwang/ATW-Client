@@ -26,6 +26,7 @@ namespace {
 constexpr double kFast = 1.5, kSlow = .6;       // the same calm flight all the way
 constexpr double kRoom = 1.;                    // never slower in a room: only the endings have more than 60 pictures a second
 constexpr double kGlide = .25;                  // in an ending, for a menu that comes much later than thought: its 240 pictures are 60 new ones a second then
+constexpr double kDrift = 16., kCreep = .04;     // that glide becomes slower in the last seconds of film, by this time constant, and never stands still
 constexpr double kLast = 1.95;                  // seconds of film that are left when the menu comes as thought
 constexpr double kTurns = .55, kTurnsNow = .4;  // how gently the speed changes, before the menu is there and after
 constexpr double kPatience = 7.;                // no player waits longer than this for the camera
@@ -195,8 +196,10 @@ void FilmPace::step(double dt) {
         wanted = std::min(kFast, std::max(kRoom, even));
     } else {
         // Slow, but not slower, as long as the menu can come any moment; the glide is for one that is long overdue.
-        const bool soon = even >= kSlow * .7 || (way - kLast < kSlow * 1.2 && way > 1.35);
-        wanted = std::min(soon ? std::min(kFast, std::max(kSlow, even)) : std::max(kGlide, even), std::max(0., (way - .2) / 1.6));
+        // After a few seconds of gliding it stays with that: faster and slower again for a menu that still does not come would only look nervous.
+        const bool glides = even < kSlow * .6 && (glided > 4 || way - kLast >= kSlow * 1.2);
+        glided += glides ? dt : 0;
+        wanted = glides ? std::max(kCreep, std::min(std::max(kGlide, even), way / kDrift)) : std::min(std::min(kFast, std::max(kSlow, even)), std::max(std::min(kCreep, (way - .1) / 5), (way - .6) / 1.3));
     }
     const double most = hurried ? atSpawn() ? 40. : 1.6 : .9, pull = (wanted - rate) / (hurried ? atSpawn() ? .08 : kTurnsNow : kTurns);
     rate = std::max(.004, rate + std::min(most, std::max(-most, pull)) * dt);

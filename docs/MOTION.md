@@ -71,9 +71,11 @@ Linux keeps the squares: its package has no decoder for H.265, and what a system
   it: it never stands still.
 - **It flies between .6 and 1.5 times the film's own speed** and changes that gently, from the first second to the landing: no creeping and no rush. `FilmPace` decides the speed and, in the gap after each room, whether the
   next room or the ending follows. All gaps look the same, so nobody sees the change. When the menu is there about two seconds of film are left, and the menu waits for them; the camera comes to rest on the film's last
-  picture. Nothing fades from one view to another. Only a menu that comes more than twice as late as thought gets a glide at .25.
+  picture. Nothing fades from one view to another. Only a menu that comes more than twice as late as thought gets a glide at .25, slower still in its last
+  seconds: it never stands still, however long the game takes.
 - **`StartGuess` says when the menu comes.** It keeps the times of the last five starts (`start-VERSION` in `data/tmp/launch-show`) and of the steps on the way: Java, the window, what the game loads. Each step of this start
-  that comes sooner or later corrects the guess, so a slow start is known early. The first start of a new build counts apart. A very first one is compared with usual steps.
+  that comes sooner or later corrects the guess, so a slow start is known early. A step in the first fifth counts less when it is sooner:
+  Java begins ten times as fast when its files were read lately, and the rest does not. The first start of a new build counts apart. A very first one is compared with usual steps.
 - At least 60 new pictures reach the screen every second. Rooms have 60 for a second of film and are never flown slower than that. The endings have 240 in three layers, and the reader decodes only the layers the speed
   needs (`FilmPace::detail`, `Reel::layers`).
 - `pace_test table` prints speeds, new pictures and waits for menus after 8 to 38 seconds, guessed right and 30 % off both ways. In a real start `ATW_FILM_OUT` and `ATW_FILM_ALL=1` (below) save every picture with
@@ -84,7 +86,9 @@ Linux keeps the squares: its package has no decoder for H.265, and what a system
 - **The last picture of the launcher and the first of the game are the same**, so the change cannot be seen: name, words and bar on the same pixels (`RoomTest`), the film's last
   picture is the menu's, also where the menu's is darker in the middle (`NIGHT` in `encode.sh`). So a film and `branding/scenes/VERSION.jpg` are made together and go into every package together. On the Mac the colors have to mean the same too: up to 26.1 the game's window takes the screen's own, since 26.2 it asks for sRGB. `LaunchShow::appear` does as the
   game does, and the film's layer as its window. Saved pictures do not show a difference there; only what macOS makes of a window does (`CGWindowListCreateImage`, which a program may ask about its own).
-- In full screen on the Mac the picture stands still for up to 0.2 s shortly before the menu, while macOS gives the game the whole screen.
+- In full screen on the Mac (off by default) the last seconds stutter: 5 to 15 pictures a second. macOS turns on its Game Mode the moment the game fills the screen, and lets other programs work only now and
+  then. Without `LSSupportsGameMode` in the game's bundle it is smooth, but then the game has no Game Mode at all. Marking the launcher as a game, a real-time thread, and keeping or taking back the front do not help:
+  the game takes the front itself. What is left to try is a game that fills the screen only when the camera has landed.
 - While the camera still flies over the game's menu, the game draws only 12 pictures a second (`Show.frames`): in full screen on a Mac it else takes the chip for pictures nobody sees, and the film gets 10 a second.
 - `filmplayer.*` reads the file, keeps the pace and changes scenes for both systems. `film_win.cpp` and `film_mac.mm` only decode and draw.
 - Each place in the file has a reading thread of its own, and where the film may go on next is always read ahead, so a change of scene never waits for the disk.

@@ -6,6 +6,7 @@ namespace {
 constexpr int kStarts = 5;          // so many are remembered
 constexpr double kFirst = 1.15;     // the first start of a build against a usual one, when nobody knows
 constexpr double kTrust = .6;       // how much one step moves the guess
+constexpr double kTell = .2;        // a step before this part of a start makes it less short: Java itself begins ten times as fast when its files were read lately, and the rest does not
 constexpr double kEarly = .8;       // steps before that say little: they are late by half a second for nothing
 constexpr double kGrace = .4;       // so much a step may be late before that means anything
 constexpr double kLeast = .4;       // there is always something left before the menu is drawn
@@ -73,7 +74,8 @@ void StartGuess::reached(const QByteArray& step, double seconds) {
         return;
     // How fast it is on the way so far, and on the last part of it.
     const double all = seconds / was, part = was - from > .4 ? (seconds - at) / (was - from) : all;
-    scale += (std::min(6., std::max(.4, .5 * all + .5 * part)) - scale) * kTrust;
+    const double found = std::min(6., std::max(.4, .5 * all + .5 * part));
+    scale += (found - scale) * kTrust * (found < scale ? std::min(1., was / (kTell * thenWhole)) : 1.);
     from = was;
     at = seconds;
 }
