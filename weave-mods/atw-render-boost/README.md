@@ -18,7 +18,7 @@ new Lunar or OptiFine must cost speed at worst, never a picture.
 | `GroundHook`, regions | One draw for each of OptiFine's Render Regions and layer, see [below](#the-ground) | Render Regions off, a field or a place in the code it needs is missing | `-Datw.ground.regions=false` |
 | `GroundHook`, sides | Leaves out the sides of blocks that look away from the camera | the same, and water. Off on a Mac, where it was slower | `-Datw.ground.sides=false`, on a Mac `=true` |
 | `GroundSearchHook` | Finds the ground in view without searching again whenever the camera turns, see [below](#the-ground-in-view) | a field or a place in the code it needs is missing; the camera above or below the world, a spectator, F3's switch for seeing through everything, the shadow of a shader pack | `-Datw.ground.search=false` |
-| `RegionGapsHook` | Pieces of ground go into gaps in OptiFine's Render Regions and are never moved, see [below](#pieces-that-never-move) | OptiFine's class looks different; on a Mac. **Off** until no piece is wrong after the first loading of a world | `-Datw.ground.gaps=true` switches it on |
+| `RegionGapsHook` | Pieces of ground go into gaps in OptiFine's Render Regions and are never moved, see [below](#pieces-that-never-move) | OptiFine's class looks different; on a Mac | `-Datw.ground.gaps=false` |
 | `RegionChoiceHook` | No Render Regions while a shader pack is on, where pieces would still be moved | OptiFine's option or the making of the pieces looks different; on a Mac | `-Datw.pack.regions=false`: never with a pack |
 | `SkyHook`, sky | Draws the sky after the solid ground, see [below](#the-sky-after-the-ground) | a shader pack, clouds, the Nether and the End, red and blue glasses, another order of drawing. Off on a Mac, where nobody measured it | `-Datw.sky.later=false`, on a Mac `=true` |
 | `SkyHook`, outlines | The picture into which glowing entities are drawn is not laid over the screen while it is empty (`OutlinePicture`) | Lunar does not note any more whether it is empty | `-Datw.outline.empty=false` |
@@ -48,6 +48,7 @@ On a Mac also these, and the three of the next section ([why, and the numbers](.
 | --- | --- | --- |
 | `ShaderPackHook` | Single words in shader packs that Apple's OpenGL or Mesa refuses, and new pictures of a pack that OptiFine does not clear ([why](../../docs/SHADERS.md#known-failures)). `-Datw.pack.words=false` and `-Datw.pack.fresh=false` switch them off | OptiFine's class hands its shaders over in another way |
 | `RegionCopyHook` | OptiFine's Render Regions without `ARB_copy_buffer`: the few bytes that move are read back and written again. Where there are no regions, the option counts as off, so that OptiFine keeps its vertex buffers | OptiFine's class has another number of copies |
+| `RegionGrowthHook` | OptiFine's Render Regions get larger without damage to the ground that is written next, see [below](#how-a-region-grows) | another OptiFine; on a Mac, where `RegionCopyHook` copies | `-Datw.ground.growth=false` |
 | `MacFrameHook` | LWJGL tells OpenGL about the window for three seconds after it was made, when its size changed, and once a second | LWJGL's `update` begins otherwise |
 
 Because of the motion blur the number of the main framebuffer's texture changes from frame to frame. Ask `framebufferTexture` each time and never keep it.
@@ -94,15 +95,28 @@ in one of the six directions is always drawn, and sides of one direction keep th
 ### Pieces that never move
 
 OptiFine closes the gaps in a region by moving one piece after each draw, inside the same buffer: each lands where the one before it came from. With Mesa on Vulkan (Zink) that order is lost, though the copies don't overlap and
-OpenGL reports no error. A piece then has corners of another: holes in the ground and long streaks, until it is built again. Shader packs showed it most, because every change of pack fills all regions anew.
+OpenGL reports no error. A piece then has corners of another: holes in the ground and long streaks, until it is built again. Shader packs showed it most, because every change of pack fills all regions anew. Without a pack about one in seven new worlds had such a piece.
 
 So here nothing moves (`RegionGaps`). A piece that has grown goes into the smallest gap that is large enough, or to the end of the buffer. A gap rests for 0.2 s first, so that the graphics card has finished with it. That also
 makes one draw a region possible with a shader pack, for the shadow map and for the picture (`Ground`).
 
 - On a Mac OptiFine still moves pieces: `RegionCopyHook` reads each back and writes it again, in order.
-- Without `-Datw.ground.gaps=true` OptiFine places. Then, and with `-Datw.pack.regions=false`, each piece has a buffer of its own while a pack is on (`RegionChoice`): right as well, but a draw for each piece.
+- With `-Datw.ground.gaps=false` OptiFine places. Then, and with `-Datw.pack.regions=false`, each piece has a buffer of its own while a pack is on (`RegionChoice`): right as well, but a draw for each piece.
 - The threads that build pieces ask OptiFine about regions too. So the answer changes only where OptiFine makes all pieces anew (`ViewFrustum`), when none of them builds.
 - The test mod's `bytes` steps compare every piece on the graphics card with what was sent.
+
+### How a region grows
+
+When a region is full, OptiFine lets the graphics card copy its buffer into one half as large again, all of it, and goes on writing at once. On an Intel laptop about half of the loadings then had one to three pieces
+whose first corners were wrong until they were built again, and Mesa on Vulkan once lost four whole pieces. OpenGL reports no error.
+
+Mesa writes a piece directly from the processor when it lies wholly where the buffer never held anything, and through the graphics card when it does not. The piece a region grows for began before the old end, so it went
+through the card, and its neighbor directly. Both share 64 bytes at the seam, and the card wrote back what had stood there before.
+
+- `RegionGrowth` copies only up to where pieces really lie, so everything new goes the direct way. With Mesa on Vulkan it also waits for the copy.
+- New pieces begin at a multiple of 64 bytes, which is every 16 corners.
+- A region grows to 32,768 corners at first, not in five small steps. That halves how often it happens.
+- Waiting *before* the copy does not help: it is what comes after it that gets lost.
 
 ## The ground in view
 
