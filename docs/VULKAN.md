@@ -13,7 +13,7 @@ Windows finds beside the game's Java before its own.
 
 | Variable | Why |
 | --- | --- |
-| `GALLIUM_DRIVER=zink`, `MESA_LOADER_DRIVER_OVERRIDE=zink` | Choose Zink. Our mods also read the first one and turn their Zink tricks on |
+| `GALLIUM_DRIVER=zink`, `MESA_LOADER_DRIVER_OVERRIDE=zink` | Choose Zink. Our mods also read the first one and turn their Zink tricks on. The crowd's buffers do not need it |
 | `VK_LOADER_DRIVERS_SELECT=nv*`, only where Windows lists an NVIDIA card | Otherwise the integrated graphics may be taken on a computer with two |
 | `allow_glsl_extension_directive_midshader=true` | Without it Mesa refuses two programs of the BSL shader pack, and the look has no shadows |
 

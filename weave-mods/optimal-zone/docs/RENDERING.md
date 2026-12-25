@@ -67,7 +67,8 @@ draw for that run. The shape is all it compares: look at skins, armor and cosmet
 
 ## A crowd in a handful of draws (`crowd/Bodies`)
 
-Players and armor stands with armor, shine, things in hands and outlines, on where the faster paths above are. Switches: `ATW_CROWD_BODIES`, `ATW_CROWD_OUTLINES`, `ATW_CROWD_HEADS` (worn heads and
+Players and armor stands with armor, shine, things in hands and outlines, on every driver that can: OpenGL 3.3, or 2.1 with instances (Apple). `GlBoxes.possible` asks OpenGL itself, never the driver's name, and a shader that cannot be made
+switches back to the game's way. Switches: `ATW_CROWD_BODIES`, `ATW_CROWD_OUTLINES`, `ATW_CROWD_HEADS` (worn heads and
 shining things), `ATW_CROWD_CALM` (rare asking); `0` before the start, or `Bodies.on`, `outlines`, `heads` and `calm` while the game runs. Without outlines in the new way, only those who show one are drawn in the old way.
 
 - **When something about them changes, and after one to four seconds in any case, somebody is "written down":** the game's own code draws them while `CrowdHook` catches the last step of each method. We keep which boxes there are, on which part of the body they hang,
@@ -79,7 +80,7 @@ shining things), `ATW_CROWD_CALM` (rare asking); `0` before the start, or `Bodie
   once more for each moving picture: the game has two, Lunar one that moves the other way. Any other way of shining stays with the game.
 - **Worn heads** (`skull`) are boxes like all others, with a matrix of their own from the wearer's head. Their skin can come late, so whoever wears one is written down every second.
 - **Outlines** are the same boxes again, first at their size, then larger, each pixel taking one color only. Shapes and edges behind walls come
-  before the bodies, on the bare world with the depth test turned round: they show behind its surface, and whoever stands before it covers them later. The invisible come after the bodies, over everything. Whole players behind walls, or
+  before the bodies, on the bare world with the depth test turned round: they show behind its surface, and whoever stands before it covers them later. The invisible come after the bodies, over everything, and what they hold and wear once more over that. Whole players behind walls, or
   `Bodies.early` off (`ATW_CROWD_EARLY=0`), take a copy of the world's depth instead, which costs the chip more than all bodies.
 - **Behind walls** (`OverlayConfig.behindWalls`, the setting of that name): a flat shape in the team's color (1, as it comes), only its edge (2), or the whole player as before (0). The shape lies on the wall's own surface, so each pixel decides:
   whole where in view, flat behind blocks, and nothing over somebody who stands before the wall. Whoever is wholly hidden (`Sight`: rays through full blocks, asked again when somebody moved) is only the shape, without armor, things and
@@ -107,7 +108,7 @@ Lunar's own code decides which label shows, where, with which score and color, a
 
 ### All names in one buffer (`crowd/Names`, and `fast/` for every version)
 
-A name costs Lunar about 60 calls to OpenGL. With `ATW_CROWD_NAMES` (on where the other faster paths are, `ATW_CROWD=0` takes away its hooks too) all names of a frame are two draws per picture of letters.
+A name costs Lunar about 60 calls to OpenGL. With `ATW_CROWD_NAMES` (on wherever OpenGL 2.0 reads a texture in the vertex shader; `ATW_CROWD=0` takes away its hooks too) all names of a frame are two draws per picture of letters.
 
 - Lunar's code still says what stands there. A name is "written down": Lunar draws it as always, but the last step of each method (`CrowdHook`) hands us the plate and the texts instead of drawing. That happens
   within 50 ms after something it is made of changed (team, own name, score below, distance step, invisible, somebody on top), else twice a second. A name that changed without such a sign is asked every 50 ms for five seconds
