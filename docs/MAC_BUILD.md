@@ -33,6 +33,8 @@ python3 scripts/create_mac_package.py ATW-Mac --archive        # ATW-Mac.zip and
 | A left click with Control held stays one in the game | The same library for 1.8.9, `ControlClickMixin` for the versions before 26.3 |
 | Shader looks are written down for the Mac by themselves, as `apple`, `vulkan` or `metal` | `ShaderFiles::renderer` ([SHADERS.md](SHADERS.md)) |
 
+- **Resizing the window of 1.8.9.** macOS renews what a window draws on in the moment its size changes, on its main thread. The game's thread could be handing over a picture just then, and Java crashed in
+  Apple's driver (`GLRDrawable::dealloc`) after a few drags of the corner. `scroll.mm` holds that renewal back, and `Retina.renew` asks for it between two pictures. Test it with quick drags, not one.
 - **The game's folder.** Lunar and Weave look for libraries in `Library/Application Support/minecraft` below Java's `user.home`. `FS::linkMinecraftFolder()` links that to ours.
 - **`HOME` stays the player's**, as on Linux.
 - **Keychain.** macOS lets only the program that made an entry read it without a question, and a program that was built again is another one. So only `atw-launch` opens the saved sign-in
