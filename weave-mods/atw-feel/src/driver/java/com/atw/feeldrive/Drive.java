@@ -46,6 +46,7 @@ public final class Drive implements ModInitializer {
     static final Random random = new Random(42);
     /** What the running step does in every frame, and in every tick. */
     static volatile Runnable frame, tick, start;
+    static final ConcurrentLinkedQueue<String> clicks = new ConcurrentLinkedQueue<>();
     static final ConcurrentLinkedQueue<long[]> log = new ConcurrentLinkedQueue<>();
     static final int PRESS = 0, SWING = 1, ATTACK = 2, FLASH = 3, SPAWN = 4, SHOWN = 5, AIMED = 6;
     static volatile boolean busy;
@@ -73,6 +74,7 @@ public final class Drive implements ModInitializer {
     }
 
     private static void sent(Packet<?> packet) {
+        if (packet instanceof net.minecraft.network.play.client.C0EPacketClickWindow && Steps.many()) clicks.add((System.nanoTime() / 1000000 % 100000) + ":" + ((net.minecraft.network.play.client.C0EPacketClickWindow) packet).getSlotId() + "/" + ((net.minecraft.network.play.client.C0EPacketClickWindow) packet).getMode());
         if (packet instanceof C0APacketAnimation) log.add(new long[]{SWING, System.nanoTime()});
         if (packet instanceof C02PacketUseEntity && ((C02PacketUseEntity) packet).getAction() == C02PacketUseEntity.Action.ATTACK) log.add(new long[]{ATTACK, System.nanoTime()});
     }
@@ -114,6 +116,8 @@ public final class Drive implements ModInitializer {
                 case "crowd": crowd(Integer.parseInt(with)); break;
                 case "slots": slots(); break;
                 case "pages": pages(); break;
+                case "rows": rows(); break;
+                case "corner": hwnd(); apart(() -> { order('W', 0, 0); nap(900); say("corner pulled, game " + mc.displayWidth + "x" + mc.displayHeight + " window " + Display.getWidth() + "x" + Display.getHeight()); }); break;
                 case "focus": hwnd(); button('F', true); break;
                 case "turn": { int often = Integer.parseInt(with); hwnd(); apart(() -> {
                     float from = mc.thePlayer.rotationYaw; int left = skipped(); moving(-often); nap(3000); moving(0); nap(400);
@@ -219,6 +223,7 @@ public final class Drive implements ModInitializer {
             if (press) log.add(new long[]{PRESS, at});
         }
 
+        static boolean many() { return clicks.size() < 9; }
         /** The last frame had the other player under the crosshair. */
         static volatile boolean aimed;
         static boolean aimed() { return mc.objectMouseOver != null && mc.objectMouseOver.entityHit instanceof EntityOtherPlayerMP; }
@@ -294,8 +299,10 @@ public final class Drive implements ModInitializer {
             final int many = moves;
             apart(() -> {
                 Field left = net.minecraft.client.gui.inventory.GuiContainer.class.getDeclaredField("guiLeft"), top = net.minecraft.client.gui.inventory.GuiContainer.class.getDeclaredField("guiTop"); left.setAccessible(true); top.setAccessible(true);
-                nap(500);
-                java.util.function.BiFunction<Character, Integer, Boolean> to = (what, i) -> { try { order(what, (left.getInt(gui) + slot.apply(i).xDisplayPosition + 8) * 10000 / gui.width, (top.getInt(gui) + slot.apply(i).yDisplayPosition + 8) * 10000 / gui.height); return true; } catch (Exception error) { throw new IllegalStateException(error); } };
+                clicks.clear(); nap(500);
+                java.util.function.BiFunction<Character, Integer, Boolean> to = (what, i) -> { try {
+                    // With a potion the game moves the inventory aside for a moment in each tick, so it is asked between two of them.
+                    return mc.addScheduledTask(() -> { order(what, (left.getInt(gui) + slot.apply(i).xDisplayPosition + 8) * 10000 / gui.width, (top.getInt(gui) + slot.apply(i).yDisplayPosition + 8) * 10000 / gui.height); return true; }).get(); } catch (Exception error) { throw new IllegalStateException(error); } };
                 // The wool may be anywhere: 9 to 35 are the rows, 36 to 44 the hand's.
                 java.util.function.IntSupplier wool = () -> { for (int i = 9; i < 45; i++) if (slot.apply(i).getHasStack() && slot.apply(i).getStack().getItem() == net.minecraft.item.Item.getItemById(35) && slot.apply(i).getStack().stackSize == 64) return i; return -1; };
                 List<Double> take = new ArrayList<>(), send = new ArrayList<>(); int right = 0, spread = 0;
@@ -303,7 +310,10 @@ public final class Drive implements ModInitializer {
                 for (int i = 0; i < 6; i++) {
                     int at = wool.getAsInt(); if (at < 0) break;
                     to.apply('P', at); nap(120);
-                    long from = press(); nap(50); button(true, false); take.add(until(() -> mc.thePlayer.inventory.getItemStack() != null, from)); nap(400);      // sooner it would be a double click
+                    long from = press(); nap(50); button(true, false); take.add(until(() -> mc.thePlayer.inventory.getItemStack() != null, from));
+                    if (take.get(take.size() - 1) >= 1000) say("  nothing taken from slot " + at + ": pointer " + org.lwjgl.input.Mouse.getX() + "," + (mc.displayHeight - 1 - org.lwjgl.input.Mouse.getY()) + ", the slot at " + (left.getInt(gui) + slot.apply(at).xDisplayPosition + 8) * mc.displayWidth / gui.width + "," + (top.getInt(gui) + slot.apply(at).yDisplayPosition + 8) * mc.displayHeight / gui.height
+                            + ", screen " + (mc.currentScreen == gui) + ", in the slot " + slot.apply(at).getStack() + ", focus " + Display.isActive() + ", grabbed " + org.lwjgl.input.Mouse.isGrabbed());
+                    nap(400);      // sooner it would be a double click
                     from = press(); nap(50); button(true, false); take.add(until(() -> mc.thePlayer.inventory.getItemStack() == null, from)); nap(300);
                 }
                 button('S', true); nap(150);
@@ -326,10 +336,77 @@ public final class Drive implements ModInitializer {
                     for (int k : new int[]{10, 26, 26, 11}) { to.apply('P', k); nap(k == 26 ? 30 : 400); button(true, true); nap(40); button(true, false); nap(k == 26 ? 60 : 500); }
                 }
                 if (many > 0) moving(0);
+                for (int i = 0; i < take.size(); i++) if (take.get(i) > 150) say("  click " + i + (i % 2 == 0 ? ", take, " : ", put, ") + Math.round(take.get(i)) + " ms");
+                long worst = 0; synchronized (frames) { for (int i = 1; i < frames.size(); i++) worst = Math.max(worst, frames.get(i) - frames.get(i - 1)); }
+                say("  first clicks sent, ms:slot/kind " + clicks);
+                say("  longest frame " + worst / 1000000 + " ms");
                 say("slots, " + many + " movements a second | take or put " + lost(take));
                 say("  with Shift " + lost(send));
                 say("  spread over nine: " + right + " places right in " + spread + " tries");
                 nap(200); mc.addScheduledTask(() -> mc.thePlayer.closeScreen());
+            });
+        }
+
+        private static String settings() {
+            StringBuilder all = new StringBuilder();
+            for (Field one : net.minecraft.client.settings.GameSettings.class.getFields()) if (one.getType().isPrimitive() && !java.lang.reflect.Modifier.isStatic(one.getModifiers()))
+                try { all.append(one.getName()).append('=').append(one.get(mc.gameSettings)).append(' '); } catch (IllegalAccessException error) { throw new IllegalStateException(error); }
+            return all.toString();
+        }
+        private static String changed(String before, String after) {
+            java.util.Set<String> now = new java.util.LinkedHashSet<>(java.util.Arrays.asList(after.split(" "))); now.removeAll(java.util.Arrays.asList(before.split(" "))); return now.toString();
+        }
+
+        private static String pointer() throws Exception {
+            Field px = menu("Page").getDeclaredField("mouseX"), py = menu("Page").getDeclaredField("mouseY"); px.setAccessible(true); py.setAccessible(true);
+            return "page " + px.get(null) + "," + py.get(null) + " mouse " + org.lwjgl.input.Mouse.getX() + "," + (mc.displayHeight - 1 - org.lwjgl.input.Mouse.getY()) + " down " + org.lwjgl.input.Mouse.isButtonDown(0);
+        }
+
+        /** Our Settings: the first switch and the first slider of the open group. */
+        static void rows() throws Exception {
+            run(menu("ModsWindow"), "openSettings", "Controls", null);
+            final int many = moves;
+            final Field areas = menu("Page").getDeclaredField("AREAS"), held = menu("SettingsPage").getDeclaredField("held"); areas.setAccessible(true); held.setAccessible(true);
+            apart(() -> {
+                nap(1200);
+                final int[][] place = new int[2][]; final java.util.concurrent.CountDownLatch found = new java.util.concurrent.CountDownLatch(1);
+                mc.addScheduledTask(() -> { try {
+                    // By their shape, without pressing anything: a switch takes the whole row, a slider is lower and wide.
+                    float row = 0;
+                    for (int turn = 0; turn < 2; turn++) for (Object area : new ArrayList<Object>((List<?>) areas.get(null))) {
+                        float[] edge = new float[4]; int k = 0;
+                        for (String side : new String[]{"left", "top", "right", "bottom"}) { Method m = area.getClass().getDeclaredMethod(side); m.setAccessible(true); edge[k++] = (Float) m.invoke(area); }
+                        float wide = edge[2] - edge[0], high = edge[3] - edge[1];
+                        if (edge[0] < mc.displayWidth * .3f || high > mc.displayHeight * .15f || wide < high * 4) continue;
+                        if (turn == 0) { row = Math.max(row, high); continue; }
+                        int[] middle = {(int) ((edge[0] + edge[2]) / 2 * 10000 / mc.displayWidth), (int) ((edge[1] + edge[3]) / 2 * 10000 / mc.displayHeight), (int) (edge[0] * 10000 / mc.displayWidth), (int) (edge[2] * 10000 / mc.displayWidth)};
+                        int kind = high > row * .9f ? 0 : high > row * .6f ? 1 : 2;
+                        if (kind < 2 && place[kind] == null) place[kind] = middle;
+                    }
+                } catch (Exception error) { say("ERROR rows " + error); } found.countDown(); });
+                found.await(); nap(300);
+                List<Double> flip = new ArrayList<>(), grab = new ArrayList<>(); StringBuilder ends = new StringBuilder(); String name = "";
+                if (many > 0) moving(many);
+                for (int i = 0; i < 12 && place[0] != null; i++) {
+                    order('P', place[0][0], place[0][1]); nap(120); String was = settings();
+                    if (i == 0) say("  switch at " + java.util.Arrays.toString(place[0]) + ", " + pointer());
+                    long from = press(); nap(50); button(true, false); flip.add(until(() -> !was.equals(settings()), from)); name = changed(was, settings()); nap(150);
+                }
+                for (int i = 0; i < 4 && place[1] != null; i++) {
+                    int wide = place[1][3] - place[1][2]; String was = settings();
+                    order('P', place[1][2] + wide / 4, place[1][1]); nap(150);
+                    if (i == 0) say("  asked for " + (place[1][2] + wide / 4) * mc.displayWidth / 10000 + "," + place[1][1] * mc.displayHeight / 10000 + ", " + pointer());
+                    long from = press(); grab.add(until(() -> { try { return held.get(null) != null; } catch (IllegalAccessException error) { return false; } }, from));
+                    if (i == 0 && grab.get(0) >= 1000) {
+                        say("slider " + java.util.Arrays.toString(place[1]) + " " + pointer());
+                        for (Object area : new ArrayList<Object>((List<?>) areas.get(null))) if (area.toString().contains("SettingsPage")) say("  " + area.toString().replaceAll("action=.*", ""));
+                    }
+                    order('D', place[1][2] + wide * 3 / 4, place[1][1]); nap(450); button(true, false); nap(250); ends.append(i == 0 ? changed(was, settings()) : was.equals(settings()) ? " same" : " " + changed(was, settings()));
+                }
+                if (many > 0) moving(0);
+                say("rows, " + many + " movements a second | switch " + name + " " + lost(flip));
+                say("  slider held " + lost(grab) + " | ends at " + ends);
+                nap(200); mc.addScheduledTask(() -> mc.displayGuiScreen(null));
             });
         }
 
