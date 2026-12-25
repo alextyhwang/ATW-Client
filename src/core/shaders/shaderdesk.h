@@ -14,6 +14,7 @@
 #include <QVector>
 
 #include "graphicscard.h"
+#include "lookstore.h"
 #include "shaderfiles.h"
 #include "shaderlooks.h"
 
@@ -39,7 +40,7 @@ struct ShaderOffer {
 class ShaderDesk : public QObject {
     Q_OBJECT
 public:
-    explicit ShaderDesk(const GraphicsCard& card = GraphicsCard::best(), QObject* parent = nullptr);
+    explicit ShaderDesk(const GraphicsCard& card = GraphicsCard::best(), QObject* parent = nullptr, const QString& store = LookStore::place());
 
     // Looks at a version again. renderer is what draws now; inGame is false in the launcher, where a choice counts from the next start.
     void open(const QString& version, const QString& gameDir, const QString& renderer, const QString& active, bool inGame);
@@ -73,6 +74,7 @@ private:
     void choose(const QString& pack, const ShaderLook* look);
     void fetch(const ShaderLook& look, const ShaderLook::File& file);
     void finish();
+    bool put(const ShaderLook::File& file, const QByteArray& bytes);
     QString nameOf(const QString& pack) const;
     bool packsRun() const;
     const ShaderLook::File* offered(const ShaderLook& look) const;
@@ -80,9 +82,12 @@ private:
     int firstLevel(const ShaderLook* look) const;
     // Draws with the processor's own graphics, or with a small old card.
     const ShaderLook* light() const;
+    // The one this computer should try first.
+    const ShaderLook* best() const;
     bool weak() const { return card.megabytes < 3000; }
     static bool same(const QString& path, const ShaderLook::File& file);
 
+    const QString store;
     GraphicsCard card;
     ShaderFiles files;
     QString renderer, active, problem, waiting;    // waiting: the renderer from the next start on

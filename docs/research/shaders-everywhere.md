@@ -20,7 +20,7 @@ The first four columns come from `python scripts/versions/shadertable.py`. Re, U
 
 | Versions | OpenGL (Windows, Linux) | Vulkan (Windows, Linux) | OpenGL (Mac) | Complementary on Metal |
 | --- | --- | --- | --- | --- |
-| 1.8.9 (OptiFine) | all 5 | all 5 (Zink) | not looked at | no Iris; only with OpenGL on Metal, and slower ([trial](#what-the-trials-showed)) |
+| 1.8.9 (OptiFine) | all 5 | all 5 (Zink) | BSL, MakeUp | no Iris; only with OpenGL on Metal, and slower ([trial](#what-the-trials-showed)) |
 | 1.16.5 | Re Un BSL, broken: Me Ma | the game has none | broken: all | not possible: Mercury starts at 1.19 |
 | 1.17.1, 1.18.2 | 1.17.1: Re Un BSL, broken: Me Ma; 1.18.2: all 5 | the game has none | not looked at | not possible, as above |
 | 1.19.2 to 26.1.2 | all 5 | the game has none | 1.20.1 and 1.21.11: all 5; others not looked at | Mercury (read) |
@@ -97,6 +97,6 @@ need its makers' yes. We do not need it.
 
 When games may start there again, with [the script](../METAL.md#iris-on-pure-metal):
 
-1. The five packs with Apple's OpenGL on 1.8.9.
+1. Done: BSL and MakeUp work with Apple's OpenGL on 1.8.9 ([why only these](../SHADERS.md#known-failures)).
 2. Our build on a Mac with 8 GB: the game takes 7 to 8 GB with a pack.
 3. Mercury on 1.21.11 against Apple's OpenGL.

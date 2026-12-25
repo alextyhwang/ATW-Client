@@ -88,6 +88,7 @@ Use a copy of a package, alone on a quiet computer. A forgotten game in the back
 | --- | --- |
 | Newer versions | A package with the test driver (`modern/build.py --test`): `settle`, `unlimit`, then `bench NAME SECONDS spin`, `sweep`, `fly` or `still`; `crowd 40` for players |
 | Is it real | `scripts/benchmarks/rounds.py`: three runs each in turns. It judges average and 1% low; for collectors also compare `p99`, `max` and `over33` |
+| 1.8.9 with everything a large lobby has, any computer | [The lobby](LOBBY.md): one command, two variants in turns, and where a frame goes |
 | 1.8.9 with a crowd, fast Windows PC | The [lab probe](VULKAN.md#measure-with-the-lab-probe) |
 | 1.8.9 on the Mac | [`scripts/mac/classic_measure.py`](../scripts/mac/classic_measure.py) in a copy of a package without an account: about eight minutes, no hands, also over SSH. It compares its pictures too and says when one is empty or when other programs disturbed a run |
 | 1.8.9 terrain or one spot | [`/atwboost bench 30 10 moving`](../weave-mods/atw-render-boost/README.md#benchmark) in a loaded world |

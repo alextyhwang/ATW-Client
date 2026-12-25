@@ -130,6 +130,8 @@ set(ATW_CORE_SOURCES
         src/core/versions/versiongroups.h
         src/core/shaders/graphicscard.cpp
         src/core/shaders/graphicscard.h
+        src/core/shaders/lookstore.cpp
+        src/core/shaders/lookstore.h
         src/core/shaders/shaderdesk.cpp
         src/core/shaders/shaderdesk.h
         src/core/shaders/shaderfiles.cpp
