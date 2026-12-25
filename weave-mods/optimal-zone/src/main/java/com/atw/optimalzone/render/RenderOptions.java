@@ -16,6 +16,9 @@ public final class RenderOptions {
     public static final boolean FAST_LABELS = enabled("ATW_FAST_LABELS", ZINK);
     public static final boolean FAST_LABEL_ROOT = enabled("ATW_FAST_LABEL_ROOT", ZINK);
     public static final boolean CACHE_LABEL_BRIDGE = enabled("ATW_CACHE_LABEL_BRIDGE", ZINK);
+    /** The hooks for crowds. The names can also be switched while the game runs ({@code crowd.Names.on}). */
+    public static final boolean CROWD = enabled("ATW_CROWD", ZINK);
+    public static final boolean CROWD_NAMES = CROWD && enabled("ATW_CROWD_NAMES", true);
     public static final boolean FAST_TERRAIN = enabled("ATW_FAST_TERRAIN", false);
 
     private RenderOptions() {}

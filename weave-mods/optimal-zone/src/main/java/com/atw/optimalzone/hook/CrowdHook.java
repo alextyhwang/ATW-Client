@@ -1,0 +1,88 @@
+package com.atw.optimalzone.hook;
+
+import com.atw.optimalzone.render.RenderOptions;
+import net.weavemc.api.Hook;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.tree.*;
+
+/** Leads living things and their names into our buffers. A method that looks unknown stays as it is, and then nothing here runs. */
+public final class CrowdHook extends Hook implements Opcodes {
+    private static final String R = "net/minecraft/client/renderer/", E = R + "entity/", CROWD = "com/atw/optimalzone/crowd/", NAMES = CROWD + "Names", ENTITY = "Lnet/minecraft/entity/Entity;";
+
+    public CrowdHook() { super(R + "RenderGlobal", E + "Render", E + "RendererLivingEntity", R + "Tessellator", "net/minecraft/client/gui/FontRenderer"); }
+
+    @Override public void transform(ClassNode node, AssemblerConfig config) {
+        if (!RenderOptions.CROWD) return;
+        boolean done = false;
+        for (MethodNode m : node.methods) done |= install(node.name, m);
+        if (done) config.computeFrames();
+        if (!done) System.out.println("[ATW Overlay] No place for crowds in " + node.name);
+    }
+
+    static boolean install(String owner, MethodNode m) {
+        switch (owner.substring(owner.lastIndexOf('/') + 1)) {
+            case "RenderGlobal": return m.name.equals("renderEntities") && m.desc.endsWith("F)V") && around(m);
+            case "Render": return m.name.equals("doRender") && m.desc.equals("(" + ENTITY + "DDDFF)V") && name(m);
+            case "RendererLivingEntity": if (!m.name.endsWith("impl$setupLabelTransform") || !m.desc.equals("(DDD)V")) return false;
+                InsnList place = new InsnList();
+                for (int i = 1; i < 6; i += 2) place.add(new VarInsnNode(DLOAD, i));
+                place.add(new MethodInsnNode(INVOKESTATIC, NAMES, "place", "(DDD)V", false));
+                m.instructions.insert(place);
+                return true;
+            case "Tessellator": if (!m.name.equals("draw") || !m.desc.equals("()V")) return false;
+                InsnList quads = new InsnList();
+                quads.add(new VarInsnNode(ALOAD, 0));
+                quads.add(new FieldInsnNode(GETFIELD, owner, "worldRenderer", "L" + R + "WorldRenderer;"));
+                quads.add(new MethodInsnNode(INVOKESTATIC, NAMES, "drawn", "(L" + R + "WorldRenderer;)V", false));
+                return early(m, quads);
+            case "FontRenderer": if (!m.name.endsWith("renderStringAtPos") || !m.desc.equals("(Ljava/lang/String;ZI)V") || (m.access & ACC_STATIC) != 0) return false;
+                InsnList text = new InsnList();
+                text.add(new VarInsnNode(ALOAD, 0));
+                text.add(new VarInsnNode(ALOAD, 1));
+                text.add(new VarInsnNode(ILOAD, 2));
+                text.add(new MethodInsnNode(INVOKESTATIC, NAMES, "text", "(Ljava/lang/Object;Ljava/lang/String;Z)V", false));
+                return early(m, text);
+            default: return false;
+        }
+    }
+
+    /** While a name is written down: this, and nothing else of the method. */
+    private static boolean early(MethodNode m, InsnList instead) {
+        LabelNode usual = new LabelNode();
+        InsnList code = new InsnList();
+        code.add(new MethodInsnNode(INVOKESTATIC, NAMES, "writing", "()Z", false));
+        code.add(new JumpInsnNode(IFEQ, usual));
+        code.add(instead);
+        code.add(new InsnNode(RETURN));
+        code.add(usual);
+        m.instructions.insert(code);
+        return true;
+    }
+
+    private static boolean name(MethodNode m) {
+        MethodInsnNode only = null;
+        for (AbstractInsnNode n : m.instructions) if (n instanceof MethodInsnNode call && call.name.equals("renderName") && call.desc.equals("(" + ENTITY + "DDD)V")) {
+            if (only != null) return false;
+            only = call;
+        }
+        if (only == null || only.getOpcode() != INVOKEVIRTUAL) return false;
+        m.instructions.set(only, new MethodInsnNode(INVOKESTATIC, NAMES, "draw", "(L" + E + "Render;" + ENTITY + "DDD)V", false));
+        return true;
+    }
+
+    /** Between OptiFine's setup for entities and the first tile entity. */
+    private static boolean around(MethodNode m) {
+        MethodInsnNode begin = null, end = null;
+        boolean blocks = false;
+        for (AbstractInsnNode n : m.instructions) {
+            if (n instanceof LdcInsnNode text && "blockentities".equals(text.cst)) blocks = true;
+            if (!(n instanceof MethodInsnNode call)) continue;
+            if (call.name.equals("updateItemRenderDistance") && call.owner.endsWith("RenderItemFrame")) { if (begin != null) return false; begin = call; }
+            if (blocks && end == null && call.name.equals("enableStandardItemLighting")) end = call;
+        }
+        if (begin == null || end == null) return false;
+        m.instructions.insert(begin, new MethodInsnNode(INVOKESTATIC, CROWD + "Game", "begin", "()V", false));
+        m.instructions.insert(end, new MethodInsnNode(INVOKESTATIC, CROWD + "Game", "end", "()V", false));
+        return true;
+    }
+}

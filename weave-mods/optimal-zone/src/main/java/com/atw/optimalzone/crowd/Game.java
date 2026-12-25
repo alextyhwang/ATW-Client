@@ -1,0 +1,75 @@
+package com.atw.optimalzone.crowd;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.renderer.OpenGlHelper;
+import net.minecraft.util.ResourceLocation;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL20;
+
+import java.lang.invoke.*;
+import java.lang.reflect.Method;
+
+/** What a crowd asks of 1.8.9, OptiFine and OpenGL. {@link CrowdHook} calls begin and end around the living things of a frame. */
+public final class Game {
+    /** The light the game asked for last. OptiFine's fields, so only by name; constants, so that Java makes plain reads of them. */
+    private static final MethodHandle BLOCK = light("lastBrightnessX"), SKY = light("lastBrightnessY");
+    private static MethodHandle shaders, pages;
+
+    private Game() {}
+
+    public static void begin() { Names.begin(); }
+
+    public static void end() { Names.end(); }
+
+    private static MethodHandle light(String name) {
+        try { return MethodHandles.publicLookup().findStaticGetter(OpenGlHelper.class, name, float.class); }
+        catch (ReflectiveOperationException other) { Names.on = false; return MethodHandles.constant(float.class, 240F); }
+    }
+
+    static int light(boolean block) {
+        try { return (int) (block ? (float) BLOCK.invokeExact() : (float) SKY.invokeExact()); }
+        catch (Throwable impossible) { return 240; }
+    }
+
+    /** A shader pack is on: it draws the world with programs of its own, and we stay away. */
+    static boolean shaders() {
+        try {
+            if (shaders == null) shaders = MethodHandles.publicLookup().findStatic(Class.forName("net.optifine.Config"), "isShaders", MethodType.methodType(boolean.class));
+            return (boolean) shaders.invokeExact();
+        } catch (Throwable unknown) { return true; }
+    }
+
+    static ResourceLocation letters(int page) {
+        FontRenderer font = Minecraft.getMinecraft().fontRendererObj;
+        if (page < 0) return font.locationFontTexture;
+        try {
+            if (pages == null) {
+                Method asked = null;
+                for (Method m : FontRenderer.class.getDeclaredMethods()) if (m.getName().equals("getUnicodePageLocation") && m.getParameterCount() == 1) asked = m;
+                asked.setAccessible(true);
+                pages = MethodHandles.lookup().unreflect(asked);
+            }
+            return (ResourceLocation) pages.invoke(font, page);
+        } catch (Throwable unknown) { throw new IllegalStateException("pages of the font", unknown); }
+    }
+
+    static int program(String vertex, String fragment, String... attributes) {
+        int v = GL20.glCreateShader(GL20.GL_VERTEX_SHADER), f = GL20.glCreateShader(GL20.GL_FRAGMENT_SHADER), program = GL20.glCreateProgram();
+        try {
+            for (int part : new int[]{v, f}) {
+                GL20.glShaderSource(part, part == v ? vertex : fragment);
+                GL20.glCompileShader(part);
+                if (GL20.glGetShaderi(part, GL20.GL_COMPILE_STATUS) == GL11.GL_FALSE) throw new IllegalStateException(GL20.glGetShaderInfoLog(part, 900));
+                GL20.glAttachShader(program, part);
+            }
+            for (int i = 0; i < attributes.length; i++) GL20.glBindAttribLocation(program, i, attributes[i]);
+            GL20.glLinkProgram(program);
+            if (GL20.glGetProgrami(program, GL20.GL_LINK_STATUS) == GL11.GL_FALSE) throw new IllegalStateException(GL20.glGetProgramInfoLog(program, 900));
+            return program;
+        } finally {
+            GL20.glDeleteShader(v);
+            GL20.glDeleteShader(f);
+        }
+    }
+}
