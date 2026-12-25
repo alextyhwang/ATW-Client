@@ -54,5 +54,8 @@ class HooksTest {
         assertEquals("[onUpdate>burst, onUpdate>burstDone]", calls(new BurstHook(), "net/minecraft/client/particle/EntityParticleEmitter").toString());
         assertEquals("[spawnEntityFX>anywhere]", calls(new ParticleHook(), "net/minecraft/client/renderer/RenderGlobal").toString());
     }
+    @Test void moves() throws Exception {
+        for (String system : new String[]{"MacOSXNativeMouse", "LinuxMouse", "WindowsMouse"}) assertEquals("[putMouseEventWithCoords>needless]", calls(new MoveHook(), "org/lwjgl/opengl/" + system).toString());
+    }
     @Test void show() throws Exception { assertEquals(1, calls(new ShowHook(), "net/minecraft/client/renderer/entity/RenderManager").size()); }
 }

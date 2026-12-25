@@ -8,7 +8,7 @@ weave {
         name = "ATW Low Ping Feel"
         modId = "atw-feel"
         entryPoints = listOf("com.atw.feel.Feel")
-        hooks = listOf("GameHook", "PickHook", "PlayerHook", "HurtHook", "ServerHook", "ShowHook", "BurstHook", "ParticleHook").map { "com.atw.feel.hook.$it" }
+        hooks = listOf("GameHook", "PickHook", "PlayerHook", "HurtHook", "ServerHook", "ShowHook", "BurstHook", "ParticleHook", "MoveHook").map { "com.atw.feel.hook.$it" }
         mcpMappings()
     }
     version("1.8.9")
