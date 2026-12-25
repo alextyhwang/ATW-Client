@@ -176,6 +176,8 @@ public final class Bodies {
         }
         if (rig.refused || !outlines && rig.real && (rig.unseen ? mod.shouldRenderInvisOverlay() : mod.shouldRenderChams())) return false;
         if (rig.away) return true;
+        // The game lowers a sneaking player here, before anything else about them: name, outline and events go along.
+        if (rig.sneaks && who instanceof EntityPlayer) y -= 0.125;
         taking = true;
         try {
             RenderLivingEvent before = new RenderLivingEvent.Pre(render, who, x, y, z, partial);
@@ -234,7 +236,6 @@ public final class Bodies {
         float pitch = who.prevRotationPitch + (who.rotationPitch - who.prevRotationPitch) * partial, age = who.ticksExisted + partial;
         float amount = Math.min(1, who.prevLimbSwingAmount + (who.limbSwingAmount - who.prevLimbSwingAmount) * partial), swing = who.limbSwing - who.limbSwingAmount * (1 - partial);
         boolean player = who instanceof EntityPlayer;
-        if (rig.sneaks && player) y -= 0.125;
         int block = Game.light(true), sky = Game.light(false);
         boolean shown = rig.real && (rig.unseen ? mod.shouldRenderInvisOverlay() : mod.shouldRenderChams());
         if (rig.pieces.length > 0 || shown || rig.thing >= 0) {
@@ -267,8 +268,11 @@ public final class Bodies {
             int ticks = who.ticksExisted & 0xFFFF | (int) (partial * 65535) << 16;
             for (Piece p : rig.pieces) if (p.shine) shines.add(p.shape, poses, p.pose * Pose.SIZE, ticks, p.texels, p.color, hurt && p.flash ? red : plain, 0, p.turn);
             else bodies.add(p.shape, poses, p.pose * Pose.SIZE, p.slot.place(), p.texels, p.color, (hurt && p.flash ? red : plain) | (p.solid ? Boxes.SOLID << 24 : 0), hidden, p.turn);
-            // The third matrix is the right arm.
-            if (rig.thing >= 0) GlThings.things.add(rig.thing, poses, 2 * Pose.SIZE, rig.grip, plain);
+            // The third matrix is the right arm. Only the body itself bends down by another 0.2, what it holds does not.
+            if (rig.thing >= 0) {
+                if (rig.sneaks) poses[2 * Pose.SIZE + 7] += 0.2F * rig.scale;
+                GlThings.things.add(rig.thing, poses, 2 * Pose.SIZE, rig.grip, plain);
+            }
         }
         if (rig.rest.length > 0 || HandOver.asked()) {
             if (laters == LATER.size()) LATER.add(new Later());
