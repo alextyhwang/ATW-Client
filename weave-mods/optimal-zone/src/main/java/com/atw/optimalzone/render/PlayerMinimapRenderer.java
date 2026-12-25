@@ -7,7 +7,6 @@ import com.atw.optimalzone.lunar.LunarMap;
 import com.atw.optimalzone.map.AutoZoom;
 import com.atw.optimalzone.map.MapArt;
 import com.atw.optimalzone.map.MapMark;
-import com.atw.optimalzone.map.MapPen;
 import com.atw.optimalzone.map.MapPosition;
 import com.atw.optimalzone.map.MapProjection;
 import com.atw.optimalzone.map.MapZoom;
@@ -39,10 +38,8 @@ import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.UUID;
 
 public class PlayerMinimapRenderer {
@@ -63,7 +60,6 @@ public class PlayerMinimapRenderer {
     private final OptimalZoneMod mod;
     private final BedwarsBaseAlertManager bedwarsBaseAlerts;
     private final HeadAtlas atlas = new HeadAtlas();
-    private boolean batchingHeads;
     private final MinimapTerrainManager terrainManager = new MinimapTerrainManager();
     private final ProfileUuidSet previousLoadedPlayerIds = new ProfileUuidSet();
     private final ProfileUuidSet currentLoadedPlayerIds = new ProfileUuidSet();
@@ -93,7 +89,7 @@ public class PlayerMinimapRenderer {
     private int guiScale;
     private boolean unicode;
     private final AutoZoom autoZoom = new AutoZoom();
-    private final GlPen pen = new GlPen();
+    private final MapBatch pen = new MapBatch();
     private boolean expandedMapOpen;
     private final MapZoom zoom = new MapZoom();
     private long lastProfileRenderStartNanos;
@@ -290,10 +286,32 @@ public class PlayerMinimapRenderer {
         zoom.setLevel(big, level);
     }
 
+    /** Off: in the tick itself. Can change while the game runs. */
+    static boolean groundLater = Boolean.parseBoolean(System.getProperty("atwoverlay.groundLater", "false"));
+    private double groundX, groundY, groundZ;
+    private int groundWaits;
+    private long groundNanos;
+
+    /**
+     * The map's look at the ground for the last tick, once. A tick's own frame has the most to do, so this happens in the next one, right before the map is drawn. Where that
+     * frame does not come before the next tick, or shows no map, the next tick does it first.
+     */
+    private void lookAtGround() {
+        if (groundWaits == 0) return;
+        groundWaits = 0;
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.theWorld == null || mc.theWorld != tickWorld) return;
+        long start = System.nanoTime();
+        double wide = expandedMapOpen ? bigSize(mc) / 2 * terrainManager.bigScale(zoom.expandedScale()) : MapArt.SMALL / 2.0 * zoom.normalScale(autoZoom.wanted());
+        terrainManager.tick(mc.theWorld, groundX, groundY, groundZ, expandedMapOpen, !expandedMapOpen && bedwarsBaseAlerts.hasBase(), wide);
+        groundNanos = System.nanoTime() - start;
+    }
+
     public void onTick(TickEvent.Post event) {
         OverlayColorResolver.beginTick();
         long tickStartNanos = System.nanoTime();
         Minecraft mc = Minecraft.getMinecraft();
+        lookAtGround();
 
         if (mc == null || mc.thePlayer == null || mc.theWorld == null) {
             if (tickWorld != null) {
@@ -332,23 +350,15 @@ public class PlayerMinimapRenderer {
             long adaptiveEndNanos = System.nanoTime();
             updateMarkerSnapshots(mc);
             readLunar(mc);
-            boolean prewarmExpandedMap = !expandedMapOpen && bedwarsBaseAlerts.hasBase();
-            long terrainTickStartNanos = System.nanoTime();
-            terrainManager.tick(
-                    mc.theWorld,
-                    mc.thePlayer.posX + panX,
-                    mc.thePlayer.posY,
-                    mc.thePlayer.posZ + panZ,
-                    expandedMapOpen,
-                    prewarmExpandedMap
-            );
-            long tickEndNanos = System.nanoTime();
-            recordTickProfile(
-                    tickEndNanos - tickStartNanos,
-                    adaptiveEndNanos - adaptiveStartNanos,
-                    tickEndNanos - terrainTickStartNanos
-            );
+            groundX = mc.thePlayer.posX + panX;
+            groundY = mc.thePlayer.posY;
+            groundZ = mc.thePlayer.posZ + panZ;
+            groundWaits = 2;
+            if (!groundLater) lookAtGround();
+            recordTickProfile(System.nanoTime() - tickStartNanos + groundNanos, adaptiveEndNanos - adaptiveStartNanos, groundNanos);
+            groundNanos = 0;
         } else {
+            groundWaits = 0;
             markerSnapshotCount = 0;
             fireballSnapshotCount = 0;
             waypointsAge = 0;
@@ -405,7 +415,7 @@ public class PlayerMinimapRenderer {
             float half = MapArt.SMALL / 2F, radius = half - MapArt.PADDING;
             MapArt.back(pen, left + half, top + half, radius, LunarMap.round());
             MapArt.frame(pen, left + half, top + half, radius, LunarMap.round());
-            pen.flush();
+            pen.flush(0);
         } finally { GL11.glPopAttrib(); }
     }
 
@@ -419,9 +429,14 @@ public class PlayerMinimapRenderer {
         Minecraft mc = Minecraft.getMinecraft();
         // A world may change before its first snapshot tick. Never draw the previous world's map.
         if (!mod.shouldRenderMinimap() || mc.theWorld != tickWorld) return false;
+        if (groundWaits > 0 && --groundWaits == 0) {
+            groundWaits = 1;
+            lookAtGround();
+        }
         float partialTicks = framePartialTicks(mc, eventPartialTicks);
         float yaw = turns ? cameraYaw(mc, partialTicks) : 180;
         resetCurrentRenderProfile();
+        terrainManager.step(renderStartNanos);
 
         terrainManager.gpuTimer.begin();
         GL11.glPushAttrib(HUD_STATE_MASK);
@@ -585,10 +600,12 @@ public class PlayerMinimapRenderer {
         double yawSin = Math.sin(yawRadians);
         double yawCos = Math.cos(yawRadians);
 
+        pen.clear();
         MapArt.back(pen, centerX, centerY, mapRadius, round);
-        pen.flush();
+        pen.flush(0);
         long terrainDrawStartNanos = System.nanoTime();
         MapProjection view = terrainManager.draw(
+                pen,
                 expanded,
                 round,
                 centerX,
@@ -626,39 +643,21 @@ public class PlayerMinimapRenderer {
             MapArt.waypoint(pen, mark, centerX, centerY, mapRadius, round, view, mark.x - localX, mark.y - feet, mark.z - localZ, yawSin, yawCos, pixelsPerBlock, farWaypoints);
         }
         if (compass) MapArt.compass(pen, centerX, centerY, mapRadius + 1, round, yawSin, yawCos, view.depth, compassColor == 0 ? 0xFFFFFFFF : 0xFF000000 | compassColor);
-        pen.flush();
 
         long markerStartNanos = System.nanoTime();
-        batchingHeads = atlas.prepare(markerSnapshotCount);
-        for (int i = 0; batchingHeads && i < markerSnapshotCount; i++) {
-            batchingHeads = atlas.ensure(i, markerSnapshots[i].skinTextureId);
-        }
-        if (batchingHeads) {
-            GL11.glEnable(GL11.GL_TEXTURE_2D);
-            GL11.glBegin(GL11.GL_QUADS);
-            HeadAtlas.solid();
-            pen.open = true;
-        }
-        try {
-            for (int index = 0; index < markerSnapshotCount; index++) {
-                MarkerSnapshot marker = markerSnapshots[index];
-                double playerX = OptimalZoneMod.interpolate(marker.lastX, marker.x, partialTicks);
-                double playerY = OptimalZoneMod.interpolate(marker.lastY, marker.y, partialTicks);
-                double playerZ = OptimalZoneMod.interpolate(marker.lastZ, marker.z, partialTicks);
-                double deltaX = playerX - localX;
-                double deltaZ = playerZ - localZ;
-                float mapX = (float) ((-deltaX * yawCos - deltaZ * yawSin) * pixelsPerBlock);
-                float mapY = (float) (view.screenY(deltaX * yawSin - deltaZ * yawCos, playerY - localY) * pixelsPerBlock);
-                float fit = view.markerFit(mapX, mapY, mapRadius, round);
-                currentMarkersDrawn++;
-                drawPlayerHead(index, marker, centerX + mapX * fit, centerY + mapY * fit, playerY - localY, playerY < VOIDING_PLAYER_Y_THRESHOLD);
-            }
-        } finally {
-            pen.flush();
-            if (batchingHeads) {
-                GL11.glDisable(GL11.GL_TEXTURE_2D);
-                batchingHeads = false;
-            }
+        int faces = markerSnapshotCount == 0 ? 0 : atlas.begin();
+        for (int index = 0; index < markerSnapshotCount; index++) {
+            MarkerSnapshot marker = markerSnapshots[index];
+            double playerX = OptimalZoneMod.interpolate(marker.lastX, marker.x, partialTicks);
+            double playerY = OptimalZoneMod.interpolate(marker.lastY, marker.y, partialTicks);
+            double playerZ = OptimalZoneMod.interpolate(marker.lastZ, marker.z, partialTicks);
+            double deltaX = playerX - localX;
+            double deltaZ = playerZ - localZ;
+            float mapX = (float) ((-deltaX * yawCos - deltaZ * yawSin) * pixelsPerBlock);
+            float mapY = (float) (view.screenY(deltaX * yawSin - deltaZ * yawCos, playerY - localY) * pixelsPerBlock);
+            float fit = view.markerFit(mapX, mapY, mapRadius, round);
+            currentMarkersDrawn++;
+            drawPlayerHead(faces, marker, centerX + mapX * fit, centerY + mapY * fit, playerY - localY, playerY < VOIDING_PLAYER_Y_THRESHOLD);
         }
         for (int index = 0; index < fireballSnapshotCount; index++) {
             FireballSnapshot fireball = fireballSnapshots[index];
@@ -686,7 +685,8 @@ public class PlayerMinimapRenderer {
             float away = (float) Math.sqrt(mapX * mapX + mapY * mapY), fit = Math.min(1, (mapRadius - 11) / away);
             MapArt.self(pen, centerX + mapX * fit, centerY + mapY * fit, turn);
         } else MapArt.self(pen, centerX, centerY, turn);
-        pen.flush();
+        pen.flush(faces);
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
     }
 
     private ScaledResolution expandedResolution(Minecraft mc) {
@@ -818,7 +818,7 @@ public class PlayerMinimapRenderer {
             marker.update(
                     player,
                     OverlayColorResolver.colorFor(player),
-                    cachedSkinTextureId(mc, player),
+                    skin(mc, player),
                     invisible
             );
         }
@@ -905,39 +905,30 @@ public class PlayerMinimapRenderer {
         float baseMapY = centerY + (float) (view.screenY(deltaX * yawSin - deltaZ * yawCos, base.y - localY) * pixelsPerBlock);
         MapArt.zone(pen, centerX, centerY, mapRadius, baseMapX, baseMapY, (float) (bedwarsBaseAlerts.outerZoneBlocks() * pixelsPerBlock), (float) view.depth, MapArt.OUTER_ZONE);
         MapArt.zone(pen, centerX, centerY, mapRadius, baseMapX, baseMapY, (float) (bedwarsBaseAlerts.innerZoneBlocks() * pixelsPerBlock), (float) view.depth, MapArt.INNER_ZONE);
-        pen.flush();
     }
 
-    private void drawPlayerHead(int slot, MarkerSnapshot marker, float centerX, float centerY, double heightDelta, boolean voiding) {
+    /** faces is the picture with everybody's face, or 0 where there is none. */
+    private void drawPlayerHead(int faces, MarkerSnapshot marker, float centerX, float centerY, double heightDelta, boolean voiding) {
         int borderColor = (voiding ? VOID_COLOR : marker.color).argb();
         MapArt.headFrame(pen, centerX, centerY, borderColor, marker.invisible);
-        float halfHead = MapArt.HEAD * 0.5F;
+        float halfHead = MapArt.HEAD * 0.5F, x = centerX - halfHead, y = centerY - halfHead;
         if (marker.skinTextureId <= 0) {
             currentFallbackHeads++;
             MapArt.square(pen, centerX, centerY, halfHead, marker.fallbackColor.argb());
-            MapArt.heightArrow(pen, centerX, centerY, heightDelta, borderColor);
-            return;
-        }
-
-        currentSkinHeads++;
-        if (!batchingHeads) {
-            pen.flush();
-            GL11.glEnable(GL11.GL_TEXTURE_2D);
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, marker.skinTextureId);
-            GL11.glBegin(GL11.GL_QUADS);
-        }
-        GL11.glColor4f(1, 1, 1, 1);
-        float x = centerX - halfHead, y = centerY - halfHead;
-        if (batchingHeads) {
-            int u = HeadAtlas.x(slot), v = HeadAtlas.y(slot);
-            skinQuad(x, y, u, v, HeadAtlas.WIDTH, HeadAtlas.HEIGHT);
-            skinQuad(x, y, u + 8, v, HeadAtlas.WIDTH, HeadAtlas.HEIGHT);
-            HeadAtlas.solid();
         } else {
-            skinQuad(x, y, 8, 8, 64, 64);
-            skinQuad(x, y, 40, 8, 64, 64);
-            GL11.glEnd();
-            GL11.glDisable(GL11.GL_TEXTURE_2D);
+            currentSkinHeads++;
+            int slot = faces == 0 ? -1 : (marker.slot = atlas.slot(marker.skinTextureId, marker.skin, marker.slot));
+            if (slot >= 0) {
+                int u = HeadAtlas.x(slot), v = HeadAtlas.y(slot);
+                pen.face(x, y, u, v, HeadAtlas.WIDTH, HeadAtlas.HEIGHT);
+                pen.face(x, y, u + 8, v, HeadAtlas.WIDTH, HeadAtlas.HEIGHT);
+            } else {
+                // From the skin itself: one that has just come, or of another size.
+                pen.flush(faces);
+                pen.face(x, y, 8, 8, 64, 64);
+                pen.face(x, y, 40, 8, 64, 64);
+                pen.flush(marker.skinTextureId);
+            }
         }
         MapArt.heightArrow(pen, centerX, centerY, heightDelta, borderColor);
     }
@@ -960,81 +951,10 @@ public class PlayerMinimapRenderer {
         return info;
     }
 
-    private int cachedSkinTextureId(Minecraft mc, EntityPlayer player) {
+    private ITextureObject skin(Minecraft mc, EntityPlayer player) {
         NetworkPlayerInfo info = playerInfo(mc, player);
         ResourceLocation skin = info == null ? null : info.getLocationSkin();
-        if (skin == null) {
-            return -1;
-        }
-
-        ITextureObject skinTexture = mc.getTextureManager().getTexture(skin);
-        return skinTexture == null ? -1 : skinTexture.getGlTextureId();
-    }
-
-    /** Collects shapes in one draw until something else is drawn. */
-    private static final class GlPen implements MapPen {
-        private boolean open;
-
-        @Override public void quad(float x1, float y1, float x2, float y2, float x3, float y3, float x4, float y4, int argb) {
-            if (!open) {
-                GL11.glBegin(GL11.GL_QUADS);
-                open = true;
-            }
-            GL11.glColor4ub((byte) (argb >> 16), (byte) (argb >> 8), (byte) argb, (byte) (argb >>> 24));
-            GL11.glVertex2f(x1, y1);
-            GL11.glVertex2f(x2, y2);
-            GL11.glVertex2f(x3, y3);
-            GL11.glVertex2f(x4, y4);
-        }
-
-        private void flush() {
-            if (open) GL11.glEnd();
-            open = false;
-        }
-
-        /** Recorded once, a stamp costs a few calls instead of five for each of its shapes. */
-        private final Map<Long, Integer> stamps = new HashMap<>();
-        private boolean recording;
-
-        @Override public void stamp(long key, float x, float y, Stamp shapes) {
-            if (recording) { shapes.draw(this, x, y); return; }
-            flush();
-            Integer list = stamps.get(key);
-            if (list == null) {
-                // Each color a player tries out leaves one behind.
-                if (stamps.size() >= 256) {
-                    for (int old : stamps.values()) GL11.glDeleteLists(old, 1);
-                    stamps.clear();
-                }
-                stamps.put(key, list = GL11.glGenLists(1));
-                GL11.glNewList(list, GL11.GL_COMPILE);
-                recording = true;
-                try {
-                    shapes.draw(this, 0, 0);
-                    flush();
-                } finally {
-                    recording = false;
-                    GL11.glEndList();
-                }
-            }
-            GL11.glTranslatef(x, y, 0);
-            GL11.glCallList(list);
-            GL11.glTranslatef(-x, -y, 0);
-        }
-    }
-
-    private static void skinQuad(float left, float top, int x, int y, float width, float height) {
-        float right = left + MapArt.HEAD, bottom = top + MapArt.HEAD;
-        float u1 = x / width, v1 = y / height;
-        float u2 = (x + 8) / width, v2 = (y + 8) / height;
-        GL11.glTexCoord2f(u1, v2);
-        GL11.glVertex2f(left, bottom);
-        GL11.glTexCoord2f(u2, v2);
-        GL11.glVertex2f(right, bottom);
-        GL11.glTexCoord2f(u2, v1);
-        GL11.glVertex2f(right, top);
-        GL11.glTexCoord2f(u1, v1);
-        GL11.glVertex2f(left, top);
+        return skin == null ? null : mc.getTextureManager().getTexture(skin);
     }
 
     private void resetCurrentRenderProfile() {
@@ -1230,10 +1150,11 @@ public class PlayerMinimapRenderer {
         private double z;
         private OverlayColorResolver.Color color = OverlayColorResolver.fallback();
         private OverlayColorResolver.Color fallbackColor;
-        private int skinTextureId = -1;
+        private ITextureObject skin;
+        private int skinTextureId = -1, slot = -1;
         private boolean invisible;
 
-        private void update(EntityPlayer player, OverlayColorResolver.Color color, int skinTextureId, boolean invisible) {
+        private void update(EntityPlayer player, OverlayColorResolver.Color color, ITextureObject skin, boolean invisible) {
             lastX = player.lastTickPosX;
             lastY = player.lastTickPosY;
             lastZ = player.lastTickPosZ;
@@ -1241,7 +1162,8 @@ public class PlayerMinimapRenderer {
             y = player.posY;
             z = player.posZ;
             this.color = color;
-            this.skinTextureId = skinTextureId;
+            this.skin = skin;
+            skinTextureId = skin == null ? -1 : skin.getGlTextureId();
             this.fallbackColor = skinTextureId <= 0 ? color.darker(0.72F) : null;
             this.invisible = invisible;
         }
