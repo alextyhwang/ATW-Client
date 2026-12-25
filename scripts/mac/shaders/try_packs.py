@@ -1,6 +1,6 @@
 """One short game that tells whether shader packs work here: it plays itself, takes the game's own pictures, counts frames and ends.
 
-python3 try_packs.py try.json [PLAN]       PLAN: places (the usual one), cost, scale, words, compare, medium, packs, stress, plain, launcher; docs/METAL.md
+python3 try_packs.py try.json [PLAN]       PLAN: places (the usual one), cost, scale, smaller, auto, setting, words, compare, medium, packs, stress, plain, launcher; docs/METAL.md
 
 No made-up mouse or keys: the test driver in our mod (modern/build.py --test) does the steps. Whatever happens, the game is closed
 after four minutes, or "limit" seconds in try.json, by a second process of its own, so it also ends when this one is stopped. try.json says how the game starts:
@@ -286,6 +286,38 @@ class Run:
                 self.do(f"look {way}; wait 14; snap try-{tag}-{place}; wait 8", 20)
             self.do(f"look {LAND[1]}", 10)
 
+    def smaller(self, packs):
+        """Night, water and the Nether at each of "sizes", from the same spot: whether a smaller world still looks right there."""
+        name = self.about.get("only", ["reimagined-medium"])[0]
+        look, word = name.rsplit("-", 1)
+        file, levels = LOOKS[look]
+        (packs / (file + ".txt")).write_text(profile(packs / file, levels[("low", "medium", "high").index(word)]))
+        self.do((f"size {self.about['size']}; wait 20; " if "size" in self.about else "") + f"window; shader {file}; wait 60; settle 5; pack", 60)
+        nether = "server time set 2500; server execute in minecraft:the_nether as @p run tp @s 60 75 0 90 10; wait 100; settle 6; look 90 10"
+        for place, there in (("day", f"look {LAND[1]}"), ("night", "server time set 18000; wait 30"),
+                             ("water", f"server time set 2500; server gamemode spectator @a; server tp @a {WATER[0]}; look {WATER[1]}; wait 20; settle 6"), ("nether", nether)):
+            self.do(there, 40)
+            for size in self.about.get("sizes", ["100", "67 BILINEAR LOW"]):
+                self.do(f"worldscale {size}; wait 24; snap try-{word}-{place}-{size.split()[0]}; wait 8", 20)
+
+    def auto(self, packs):
+        """The size the renderer picks by itself, look by look: what it is after a while, and the frames then."""
+        self.do((f"size {self.about['size']}; wait 20; " if "size" in self.about else "") + "window; worldscale", 30)
+        for name in self.about.get("only", ["reimagined-low", "reimagined-medium"]):
+            look, word = name.rsplit("-", 1)
+            file, levels = LOOKS[look]
+            (packs / (file + ".txt")).write_text(profile(packs / file, levels[("low", "medium", "high").index(word)]))
+            self.do(f"shader {file}; wait 60; worldscale; look {LAND[1]}; bench {name}-first 14 sweep; wait 284; worldscale; bench {name}-then 8 spin; wait 164; worldscale", 70)
+        self.do("shader off; wait 30; worldscale; bench off-again 4 spin; wait 84; worldscale", 40)
+
+    def setting(self, packs):
+        """The switch "Shaders at full size" on the Settings page, and what it does to the size."""
+        file, levels = LOOKS["reimagined"]
+        (packs / (file + ".txt")).write_text(profile(packs / file, levels[1]))
+        self.do((f"size {self.about['size']}; wait 20; " if "size" in self.about else "") + f"shader {file}; wait 60; look {LAND[1]}; wait 200; worldscale", 60)
+        self.do(f"tab {self.about.get('tab', 1)}; wait 20; group Performance; wait 20; snap try-setting-off; wait 8; set atw.shaders.full flip; wait 20; snap try-setting-on; wait 8; close; wait 60; worldscale", 40)
+        self.do("set atw.shaders.full flip; wait 240; worldscale", 40)
+
     def compare(self, packs):
         """One switch of the driver, off and on in turns with the chip's times, and the same pictures of both. "switch" names it, "scale" the size of the world."""
         name, switch = self.about.get("only", ["reimagined-medium"])[0], self.about["switch"]
@@ -297,13 +329,23 @@ class Run:
             self.do(f"{switch} {way}; look {LAND[1]}; wait 14; bench {switch}-{way}{turn} 5 spin {self.about.get('timer', '')}; wait 104", 40)
         for time in () if self.about.get("nopictures") else (2500, 6000, 11500):
             for way in ("off", "on"):
-                self.do(f"{switch} {way}; server time set {time}; look 60 20; wait 24; snap try-{switch}-{way}-{time}; wait 8", 30)
+                self.do(f"{switch} {way}; server time set {time}; look {self.about.get('view', '60 20')}; wait 24; snap try-{switch}-{way}-{time}; wait 8", 30)
 
     def words(self, packs):
         """Names, a sign, floating words and outlines, by the pack and at full size, and films of small movements for shimmer. "only", "sizes", "films"."""
-        self.do("""server setblock 167 64 219 minecraft:oak_sign[rotation=8]{front_text:{messages:["One sign","with small","words on it","64 blocks"]}}; server setblock 170 64 220 minecraft:glass;"""
-                """server summon minecraft:text_display 169.6 66.5 221 {text:"Floating words",billboard:"center"}; server summon minecraft:text_display 172 65.4 223 {text:"Behind the wall, never seen",billboard:"center"}; server summon minecraft:text_display 167.3 64.35 216.0 {text:"Behind the hand",billboard:"center"}; server summon minecraft:text_display 167.5 63.2 238 {text:"Behind and in water",billboard:"center"}""", 20)
+        # In another world than the one it is made for, everything stands on a floor of its own, that much higher.
+        higher = self.about.get("higher", 0)
+        land = f"168.5 {64 + higher} 214.5"
+
+        def raised(steps):
+            return re.sub(r"(setblock|fill|text_display|minecraft:text_display) (\S+) ([\d.]+) (\S+)( \S+ [\d]+ \S+)?", lambda m: f"{m[1]} {m[2]} {float(m[3]) + higher:g} {m[4]}" + (" {} {} {}".format(m[5].split()[0], int(m[5].split()[1]) + higher, m[5].split()[2]) if m[5] and m[1] == "fill" else m[5] or ""), steps)
+        if higher:
+            self.do(raised("server fill 150 63 200 186 63 246 minecraft:sandstone; server fill 163 62 235 176 63 244 minecraft:water; wait 10") + f"; server tp @a {land}; arrive {land}; look 0 5; settle 8; fake Closer 1.2 0 2.4; fake Farther 3 0 9; wait 10", 40)
+        self.do(raised("""server setblock 167 64 219 minecraft:oak_sign[rotation=8]{front_text:{messages:["One sign","with small","words on it","64 blocks"]}}; server setblock 170 64 220 minecraft:glass; server fill 171 64 221 173 66 221 minecraft:stone;"""
+                """server summon minecraft:text_display 169.6 66.5 221 {text:"Floating words",billboard:"center"}; server summon minecraft:text_display 172 65.4 223 {text:"Behind the wall, never seen",billboard:"center"}; server summon minecraft:text_display 167.3 64.35 216.0 {text:"Behind the hand",billboard:"center"}; server summon minecraft:text_display 167.5 63.2 238 {text:"Behind and in water",billboard:"center"}"""), 20)
         self.do((f"size {self.about['size']}; wait 20; " if "size" in self.about else "") + f"window", 30)
+        # Without a pack first: what is missing there is no fault of the words.
+        self.do("look 0 8; wait 30; snap try-words-nopack; wait 8", 20)
         many = len(self.about.get("only", [1]))
         for name in self.about.get("only", ["reimagined-medium"]):
             look, word = name.rsplit("-", 1)
@@ -317,7 +359,7 @@ class Run:
                 if self.about.get("night"):
                     self.do(f"server time set 18000; wait 24; snap try-words-{tag}-night; wait 8; server time set 2500; wait 10", 30)
                 for motion, view in (("turn", "60 -4"), ("walk", "60 -4")) if tag in self.about.get("films", ["100-full", "67-full"]) else ():
-                    self.do(f"server tp @a {LAND[0]}; look {view}; wait 16; film {motion}-{tag} 48 {motion} 1500 420 900 640; wait 5; server tp @a {LAND[0]}; arrive {LAND[0]}", 60)
+                    self.do(f"server tp @a {land}; look {view}; wait 16; film {motion}-{tag} 48 {motion} 1500 420 900 640; wait 5; server tp @a {land}; arrive {land}", 60)
 
     def places(self, packs):
         for level in ("LOW", "MEDIUM"):

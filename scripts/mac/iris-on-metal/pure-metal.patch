@@ -860,6 +860,120 @@ index a6eb6488a151a32bdcb30c77967c99f1b7b57c5b..e0fde757343e0997dd42b2464d02574f
          if (mixinClassName.endsWith(".KeyboardShadersIsolateMixin")) {
              return System.getProperty("puremetal.shadersDebug") != null; // debug only (ShadersIsolate)
          }
+diff --git a/src/main/java/io/github/imcinq/puremetal/scale/AutoScale.java b/src/main/java/io/github/imcinq/puremetal/scale/AutoScale.java
+index d590bd730dee7a12dcfdcf45349a98f75eee4a42..4f16e73e04f3bf223e30c6e1372f356c0befff8e 100644
+--- a/src/main/java/io/github/imcinq/puremetal/scale/AutoScale.java
++++ b/src/main/java/io/github/imcinq/puremetal/scale/AutoScale.java
+@@ -1,3 +1,4 @@
++// Changed for ATW Client, so that Iris runs on it: see NOTICE.
+ package io.github.imcinq.puremetal.scale;
+ 
+ import com.mojang.blaze3d.platform.Window;
+@@ -18,6 +19,12 @@ import net.minecraft.client.gui.screens.Screen;
+  */
+ public final class AutoScale {
+     private static final int[] STEPS = {100, 85, 70, 60};
++    /** ATW: with a shader pack no smaller than this. Below it leaves and vines run together. */
++    static final int[] PACK_STEPS = {100, 85, 67};
++    /** ATW: a pack's slow frames take about this much longer than its usual ones, and those should hold the screen's rate too. */
++    private static final double PACK_RESERVE = 0.87;
++    /** ATW: every step builds a pack's pictures anew, which is a short stop. So it goes up again only after a while. */
++    private static final long PACK_UP_NS = 30_000_000_000L;
+     private static final long WINDOW_NS = 2_000_000_000L;
+     private static final long COOLDOWN_NS = 3_000_000_000L;
+     private static final long REFRESH_RECHECK_NS = 1_000_000_000L;
+@@ -38,6 +45,7 @@ public final class AutoScale {
+     private static final int SETTLE_FRAMES = 5;
+ 
+     private static int step;
++    private static boolean pack;
+     /** Set after a step down: the next evaluation compares its GPU time with beforeMs. */
+     private static boolean checking;
+     private static double beforeMs;
+@@ -65,6 +73,7 @@ public final class AutoScale {
+     /** Auto Render Scale was turned on or off: start again from 100%. */
+     static void restart() {
+         step = 0;
++        pack = false;
+         resetMemory();
+         active = false;
+         lastChangeNs = System.nanoTime() - COOLDOWN_NS;
+@@ -73,7 +82,7 @@ public final class AutoScale {
+     /** Forgets what stepping down did: the conditions it was measured under changed. */
+     private static void resetMemory() {
+         checking = false;
+-        maxStep = STEPS.length - 1;
++        maxStep = steps().length - 1;
+         blockUntilNs = 0L;
+         blockNs = BLOCK_MIN_NS;
+     }
+@@ -94,11 +103,17 @@ public final class AutoScale {
+     static void frame(final boolean hasLevel) {
+         Minecraft mc = Minecraft.getInstance();
+         Screen screen = mc.gui.screen();
+-        if (BLOCKED || !ScaleConfig.autoScale() || !hasLevel || !MetalUpscaler.active() || screen != null && screen.isPauseScreen()) {
++        if (BLOCKED || !ScaleConfig.autoActive() || !hasLevel || !MetalUpscaler.active() || screen != null && screen.isPauseScreen()) {
+             active = false; // paused: the current step stays
+             return;
+         }
+         long now = System.nanoTime();
++        if (pack != ScaleConfig.packAuto()) {
++            pack = !pack;
++            active = false;
++            step = pack ? ScaleConfig.packStep : 0;
++            ScaleConfig.setAutoStep(steps()[step]);
++        }
+         Window window = mc.getWindow();
+         int fps = targetFps(mc, now);
+         // Battery Saver never changes the scale, but Auto should not chase a rate the cap will never show. A cap change changes
+@@ -134,7 +149,7 @@ public final class AutoScale {
+             // Command buffer spans overlap while the GPU is saturated, so their sum can exceed the time that passed. The GPU
+             // cannot be busier than the window was long: when the sum reaches it, the frame time itself is the GPU's cost.
+             double gpuMs = Math.min(gpuNs, now - windowStartNs) / 1.0e6 / frames;
+-            double budgetMs = 1000.0 / target;
++            double budgetMs = 1000.0 / target * (pack ? PACK_RESERVE : 1.0);
+             int next = step;
+             boolean blocked = blockUntilNs != 0L && now - blockUntilNs < 0L;
+             if (checking) {
+@@ -149,14 +164,14 @@ public final class AutoScale {
+                     blockNs = BLOCK_MIN_NS;
+                 }
+             } else if (gpuMs > budgetMs) {
+-                next = Math.min(step + 1, blocked ? maxStep : STEPS.length - 1);
++                next = Math.min(step + 1, blocked ? maxStep : steps().length - 1);
+                 if (next != step) {
+                     checking = true;
+                     beforeMs = gpuMs;
+                 }
+-            } else if (step > 0) {
++            } else if (step > 0 && (!pack || now - lastChangeNs >= PACK_UP_NS)) {
+                 // GPU time follows the pixel count, so it grows with the square of the size ratio.
+-                double ratio = fraction(STEPS[step - 1]) / fraction(STEPS[step]);
++                double ratio = fraction(steps()[step - 1]) / fraction(steps()[step]);
+                 if (gpuMs * ratio * ratio < HEADROOM * budgetMs) {
+                     next = step - 1;
+                 }
+@@ -164,12 +179,19 @@ public final class AutoScale {
+             if (next != step) {
+                 step = next;
+                 lastChangeNs = now;
+-                ScaleConfig.setAutoStep(STEPS[step]);
++                ScaleConfig.setAutoStep(steps()[step]);
++                if (pack) {
++                    ScaleConfig.rememberPackStep(step);
++                }
+             }
+         }
+         startWindow(now);
+     }
+ 
++    private static int[] steps() {
++        return pack ? PACK_STEPS : STEPS;
++    }
++
+     private static void startWindow(final long now) {
+         gpuNs = 0L;
+         frames = 0;
 diff --git a/src/main/java/io/github/imcinq/puremetal/scale/RenderScale.java b/src/main/java/io/github/imcinq/puremetal/scale/RenderScale.java
 index 6f7cb4ff5bc5b4c056cb4a24fa9ce0f319a0c00f..2c62a48e9d79759ed2d67842765ed9e334fb487f 100644
 --- a/src/main/java/io/github/imcinq/puremetal/scale/RenderScale.java
@@ -888,6 +1002,82 @@ index 6f7cb4ff5bc5b4c056cb4a24fa9ce0f319a0c00f..2c62a48e9d79759ed2d67842765ed9e3
          ensureWorldTarget(main, w, h);
      }
  
+diff --git a/src/main/java/io/github/imcinq/puremetal/scale/ScaleConfig.java b/src/main/java/io/github/imcinq/puremetal/scale/ScaleConfig.java
+index fec9736f282fb30a1841edb43e829260321f1ef1..1f7f5c01a35142921b9260c1a7d931c4a20b80fe 100644
+--- a/src/main/java/io/github/imcinq/puremetal/scale/ScaleConfig.java
++++ b/src/main/java/io/github/imcinq/puremetal/scale/ScaleConfig.java
+@@ -1,3 +1,4 @@
++// Changed for ATW Client, so that Iris runs on it: see NOTICE.
+ package io.github.imcinq.puremetal.scale;
+ 
+ import io.github.imcinq.puremetal.ModPlatform;
+@@ -74,6 +75,10 @@ public final class ScaleConfig {
+     private static boolean autoScale;
+     /** The step Auto Render Scale picked; session-only. */
+     private static int autoStep = MAX_SCALE;
++    /** ATW: with a shader pack the size follows the screen's rate by itself, unless the player wants it full (packScale=full). */
++    private static boolean packScale = true;
++    /** ATW: the step packs ended at the last time, so that the next start begins there. */
++    static int packStep;
+     private static Upscaler upscaler = Upscaler.BILINEAR;
+     private static Sharpening sharpening = Sharpening.LOW;
+     /**
+@@ -115,7 +120,31 @@ public final class ScaleConfig {
+ 
+     /** Auto is on and actually drives the scale (the bench and profiler keep the saved one). */
+     public static boolean autoActive() {
+-        return autoScale && !AutoScale.BLOCKED;
++        return (autoScale || packAuto()) && !AutoScale.BLOCKED;
++    }
++
++    /** ATW: a shader pack draws and its size is left to {@link AutoScale}. */
++    static boolean packAuto() {
++        return packScale && TemporalUpscaler.shaderPackActive();
++    }
++
++    public static boolean packScale() {
++        return packScale;
++    }
++
++    public static void setPackScale(final boolean automatic) {
++        if (automatic == packScale) {
++            return;
++        }
++        packScale = automatic;
++        AutoScale.restart();
++        RenderScale.markDirty();
++        writeProperties(p -> p.setProperty("packScale", automatic ? "auto" : "full"));
++    }
++
++    static void rememberPackStep(final int step) {
++        packStep = step;
++        writeProperties(p -> p.setProperty("packStep", Integer.toString(step)));
+     }
+ 
+     /** Keeps the temporal scaler warm across 100% steps while Auto Render Scale (or a multi-scale bench) drives the scale. */
+@@ -257,6 +286,9 @@ public final class ScaleConfig {
+     /** Re-evaluates what runs (shader pack toggles, MetalFX turning itself off, the display's density). True if it changed. */
+     static boolean refreshEffective() {
+         Upscaler now = upscaler == Upscaler.TEMPORAL && TemporalUpscaler.unavailableReason() != null ? Upscaler.BILINEAR : upscaler;
++        if (packAuto()) {
++            now = Upscaler.BILINEAR; // ATW: closest to full size with packs; MetalFX makes leaves harsh and gives letters halos
++        }
+         float output = computeOutputScale();
+         boolean changed = now != effective || output != outputScaleNow;
+         effective = now;
+@@ -354,6 +386,12 @@ public final class ScaleConfig {
+         }
+         scale = newScale;
+         autoScale = Boolean.parseBoolean(p.getProperty("renderScaleAuto", "false").trim());
++        packScale = !"full".equals(p.getProperty("packScale", "auto").trim());
++        try {
++            packStep = Math.clamp(Integer.parseInt(p.getProperty("packStep", "0").trim()), 0, AutoScale.PACK_STEPS.length - 1);
++        } catch (NumberFormatException e) {
++            packStep = 0;
++        }
+         upscaler = newUpscaler;
+         sharpening = newSharpening;
+         temporalOutputScale = newOutputScale;
 diff --git a/src/main/java/io/github/imcinq/puremetal/visual/ShaderPasses.java b/src/main/java/io/github/imcinq/puremetal/visual/ShaderPasses.java
 index 09d70ed5d2a6fdfcf02fbb5cadb2148168c8a1a0..85afd946e3d7506ac1b18737022dd1733aa25c8a 100644
 --- a/src/main/java/io/github/imcinq/puremetal/visual/ShaderPasses.java

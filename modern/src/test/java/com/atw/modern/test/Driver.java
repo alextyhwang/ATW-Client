@@ -666,7 +666,7 @@ public final class Driver implements Runnable {
                 say("heap " + (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory() >> 20) + " MB after tidying");
                 break;
             case "worldscale": {
-                // worldscale PERCENT [METALFX|BILINEAR] [OFF|LOW|HIGH]: Pure Metal draws the world smaller and scales it up. Not saved.
+                // worldscale PERCENT [METALFX|BILINEAR] [OFF|LOW|HIGH]: Pure Metal draws the world smaller and scales it up. Not saved. Alone: what is in use.
                 String[] w = with.split(" ");
                 Class<?> scale = Class.forName("io.github.imcinq.puremetal.scale.ScaleConfig");
                 if (w.length > 1) {
@@ -680,8 +680,8 @@ public final class Driver implements Runnable {
                     sharp.setAccessible(true);
                     for (Object each : sharp.getType().getEnumConstants()) if (each.toString().equals(w[2])) sharp.set(null, each);
                 }
-                scale.getMethod("setScaleTransient", int.class).invoke(null, Integer.parseInt(w[0]));
-                say("worldscale " + scale.getMethod("scale").invoke(null) + " " + scale.getMethod("upscaler").invoke(null) + " " + scale.getMethod("sharpening").invoke(null));
+                if (!with.isEmpty()) scale.getMethod("setScaleTransient", int.class).invoke(null, Integer.parseInt(w[0]));
+                say("worldscale " + scale.getMethod("scale").invoke(null) + " " + scale.getMethod("effectiveUpscaler").invoke(null) + " " + scale.getMethod("sharpening").invoke(null));
                 break;
             }
             case "ownlook": {
@@ -744,6 +744,7 @@ public final class Driver implements Runnable {
             }
             //#if MC == 260401
             case "film": Film.begin(with); wait = 1; break;
+            case "spots": com.atw.modern.shaders.Spot.wanted = with.equals("on"); break;
             case "sunsides": com.atw.modern.shaders.SunSides.wanted = with.equals("on"); break;
             case "fullwords": com.atw.modern.shaders.FullSize.wanted = with.equals("on"); break;
             //#endif
