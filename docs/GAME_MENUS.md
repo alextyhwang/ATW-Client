@@ -47,7 +47,7 @@ which of Lunar's screens may open: [BRANDING.md](BRANDING.md#lunars-look-never-s
 `Type`: a cell of the font is one GUI pixel in everything a page says, and two in the name on a large picture (`HEAD`). `ROW`, `BAR` and `NOTE` are equally large and say what a word is for; color tells
 them apart. Lines are eleven cells apart (`Type.LINE`), with one free above the capitals. Words are measured in half cells, so they take the same share of a page at every size. How tall a capital is comes from the file (`Type.CAPITALS`),
 and pages place words with `Page.line`, `Page.top` or `Type.inside`, never with a share of the size. **Another font changes the file, `Type.GRID` and `Type.LINE`**, and the launcher's numbers; not the
-pages. `-Datw.font=FILE`, or `ATW_FONT` for the tests, tries one. Text the face cannot show, such as accented letters, stays in the original font. Minecraft's own buttons use the resource
+pages. Text the face cannot show, such as Cyrillic or emoji, stays in the original font. Minecraft's own buttons use the resource
 pack's font at the GUI scale (`GameText`); their edge and glow follow the GUI scale too.
 
 **The launcher's loading window is the game's loading screen**: `LaunchShow::cell` and the numbers above it are those of `Room`, and `RoomTest` compares them. Change both.

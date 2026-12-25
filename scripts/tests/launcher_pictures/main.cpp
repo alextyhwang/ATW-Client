@@ -36,7 +36,9 @@ int main(int argc, char* argv[]) {
     };
     auto picture = [&](const QString& name) {
         settle(700);     // pictures arrive from another thread and fade in
-        QImage image(window.size(), QImage::Format_RGB32);
+        const qreal ratio = window.devicePixelRatioF();      // QT_SCALE_FACTOR=1.5 shows what 150 % does to the letters
+        QImage image((QSizeF(window.size()) * ratio).toSize(), QImage::Format_RGB32);
+        image.setDevicePixelRatio(ratio);
         image.fill(QColor(0x1a, 0x1c, 0x22));
         QPainter painter(&image);
         window.render(&painter);

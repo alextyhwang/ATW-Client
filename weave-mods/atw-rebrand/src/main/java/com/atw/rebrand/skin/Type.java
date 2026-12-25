@@ -14,7 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 
-/** The launcher's Minecraft face. Sizes are real pixels; one small texture is kept per label. */
+/** ATW Pixel, the font of launcher and game (scripts/fonts). Sizes are real pixels; one small texture is kept per label. */
 final class Type {
     private static final int LIMIT = 700, PAD = 1;
     private static final FontRenderContext CONTEXT = new FontRenderContext(null, true, true);
@@ -26,20 +26,19 @@ final class Type {
     private record Label(DynamicTexture texture, int width, int height) {}
 
     private static Font load() {
-        String other = System.getProperty("atw.font", "");
-        try (InputStream in = other.isEmpty() ? Type.class.getResourceAsStream("/atw-rebrand/Minecraft.ttf") : new java.io.FileInputStream(other)) {
+        try (InputStream in = Type.class.getResourceAsStream("/atw-rebrand/ATW-Pixel.ttf")) {
             return in == null ? null : Font.createFont(Font.TRUETYPE_FONT, in);
         } catch (Exception unavailable) {
             return null;
         }
     }
 
-    /** False for accents and other scripts the face lacks; callers keep the original text then. */
+    /** False for other scripts and signs the face lacks; callers keep the original text then. */
     static boolean canDraw(String text) { return FONT != null && !text.isEmpty() && FONT.canDisplayUpTo(text) < 0; }
 
     /** What belongs to the font: its letters are this many cells tall, with stems of one cell. Another font changes this number and the file. */
     static final int GRID = 8;
-    /** How many of its cells a capital is tall. The file says it, so that a page fits whatever font there is. -Datw.font=FILE tries another one. */
+    /** How many of its cells a capital is tall. The file says it, so that a page fits whatever font there is. */
     static final int CAPITALS = FONT == null ? 6 : (int) Math.round(-FONT.deriveFont(1024f).createGlyphVector(CONTEXT, "H").getVisualBounds().getY() * GRID / 1024);
     /** Cells from one line of text to the next; letters such as l may be one cell taller than a capital, so there is one free above. */
     static final int LINE = 11;
@@ -164,8 +163,8 @@ final class Type {
         return created;
     }
 
-    /** What a picture has above the capitals. */
-    private static int above(float size) { return PAD + (int) Math.ceil(size / GRID); }
+    /** What a picture has above the capitals: four cells, for the ring of an Å. */
+    private static int above(float size) { return PAD + 4 * (int) Math.ceil(size / GRID); }
 
     static BufferedImage raster(String text, float size) {
         BufferedImage image = new BufferedImage((int) Math.ceil(width(text, size)) + 2 * PAD, (int) Math.ceil(capitals(size) + size * 0.3f) + above(size) + PAD, BufferedImage.TYPE_INT_ARGB);

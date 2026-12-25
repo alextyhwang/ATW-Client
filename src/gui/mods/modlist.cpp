@@ -21,7 +21,7 @@
 using namespace AtwTheme;
 
 namespace {
-constexpr int kRow = 38, kIcon = 24, kEdge = 6, kGap = 10, kHead = 24, kFold = 32, kDot = 5;
+constexpr int kRow = 44, kIcon = 24, kEdge = 6, kGap = 10, kHead = 24, kFold = 32, kDot = 5;
 const QColor kUnderPointer(0x2E, 0x2E, 0x31);
 
 void ring(QPainter& painter, const QRect& rect) {
@@ -75,32 +75,31 @@ protected:
         painter.setOpacity(dim ? 0.45 : 1);
         painter.drawPixmap(QRect(kEdge, (height() - kIcon) / 2, kIcon, kIcon), entry.icon);
         painter.setOpacity(1);
-        const QFont large = AtwTheme::font(18), small = AtwTheme::font(16);
+        painter.setFont(AtwTheme::font());
         const int left = kEdge + kIcon + kGap;
         int right = width() - kEdge - (toggle ? toggle->width() + kGap : 0);
         // The same words in every row would be all there is to see, so they wait for the pointer.
         if (!toggle && underMouse()) {
-            painter.setFont(small);
             painter.setPen(QColor(Color::InputText));
             const int words = painter.fontMetrics().horizontalAdvance(entry.instead);
-            painter.drawText(right - words, 25, entry.instead);
+            painter.drawText(right - words, (kRow + 14) / 2, entry.instead);
             right -= words + kGap;
         }
-        painter.setFont(large);
+        painter.setFont(AtwTheme::font(kTextSize, true));
         painter.setPen(dim ? QColor(0xA8, 0xAA, 0xB2) : QColor(Color::ActiveText));
         const QString name = painter.fontMetrics().elidedText(entry.name, Qt::ElideRight, right - left - (entry.ours ? kDot + 8 : 0));
-        painter.drawText(left, 17, name);
+        painter.drawText(left, 18, name);
         if (entry.ours) {
             painter.setOpacity(dim ? 0.6 : 1);
             painter.fillRect(QRect(left + painter.fontMetrics().horizontalAdvance(name) + 8, 9, kDot, kDot), tint(Color::AccentLight));
             painter.setOpacity(1);
         }
         const int behind = left + painter.fontMetrics().horizontalAdvance(name) + (entry.ours ? kDot + 8 : 0) + 12;
-        painter.setFont(small);
+        painter.setFont(AtwTheme::font());
         painter.setPen(QColor(Color::Label));
         if (!entry.also.isEmpty() && behind + painter.fontMetrics().horizontalAdvance(entry.also) <= right)
-            painter.drawText(behind, 17, entry.also);
-        painter.drawText(left, 33, painter.fontMetrics().elidedText(entry.line, Qt::ElideRight, right - left));
+            painter.drawText(behind, 18, entry.also);
+        painter.drawText(left, 38, painter.fontMetrics().elidedText(entry.line, Qt::ElideRight, right - left));
         if (hasFocus())
             ring(painter, rect());
     }
@@ -151,12 +150,11 @@ protected:
         for (int i = 0; i < 5; ++i)
             painter.fillRect(QRectF(-3 + 2 * (i < 3 ? i : 4 - i), -5 + 2 * i, 2, 2), QColor(Color::Value));
         painter.restore();
-        painter.setFont(AtwTheme::font(18));
+        painter.setFont(AtwTheme::font());
         painter.setPen(QColor(Color::Value));
-        painter.drawText(kEdge + kIcon + kGap, 22, text());
-        painter.setFont(AtwTheme::font(16));
+        painter.drawText(kEdge + kIcon + kGap, (kFold + 14) / 2, text());
         painter.setPen(QColor(Color::Label));
-        painter.drawText(width() - kEdge - painter.fontMetrics().horizontalAdvance(count), 22, count);
+        painter.drawText(width() - kEdge - painter.fontMetrics().horizontalAdvance(count), (kFold + 14) / 2, count);
         if (hasFocus())
             ring(painter, rect());
     }

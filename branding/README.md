@@ -39,7 +39,7 @@ banners also show an earlier look. Take new pictures before using them for somet
 Dark, slightly warm gray with one blue accent; gray text on gray, white and blue only for what matters. `palette.json` has the values. The launcher's `AtwTheme::Color` (`src/gui/style/atwtheme.h`) is where they come from, so
 change both together.
 
-All text is in [`res/fonts/Minecraft.ttf`](../res/fonts/Minecraft.ttf). ATW, LAUNCH and CLOSE are outlined paths in `res/ui`. Set what has to look exact as paths too.
+All text is in [`res/fonts/ATW-Pixel.ttf`](../res/fonts/ATW-Pixel.ttf). ATW, LAUNCH and CLOSE are outlined paths in `res/ui`. Set what has to look exact as paths too.
 
 New artwork should look as if it belonged beside the launcher: a flat face, a soft inner glow and a hard darker edge below, like a Minecraft button seen in 3D.
 
