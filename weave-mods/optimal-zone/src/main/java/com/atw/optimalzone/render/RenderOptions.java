@@ -33,6 +33,8 @@ public final class RenderOptions {
     public static final boolean CROWD_PACKS = CROWD_BODIES && enabled("ATW_CROWD_PACKS", true);
     /** One call for all of it where our Metal library draws. */
     public static final boolean CROWD_DIRECT = CROWD && enabled("ATW_CROWD_DIRECT", true);
+    /** One record for each person, and the graphics chip works out how they stand: with the Metal library and with OpenGL 3.3. Otherwise a record for each box. */
+    public static final boolean CROWD_PEOPLE = CROWD_BODIES && enabled("ATW_CROWD_PEOPLE", true);
     public static final boolean CROWD_OUTLINES = CROWD_BODIES && enabled("ATW_CROWD_OUTLINES", true);
     public static final boolean FAST_TERRAIN = enabled("ATW_FAST_TERRAIN", false);
 

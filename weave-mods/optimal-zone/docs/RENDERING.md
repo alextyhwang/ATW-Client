@@ -74,8 +74,10 @@ shining things), `ATW_CROWD_CALM` (rare asking); `0` before the start, or `Bodie
 - **When something about them changes, and after one to four seconds in any case, somebody is "written down":** the game's own code draws them while `CrowdHook` catches the last step of each method. We keep which boxes there are, on which part of the body they hang,
   their texture and color. A few people in each frame. The signs of a change: sneaking, burning, things, skin and using something are looked at in each frame;
   cloak, arrows, team and Lunar's own table ten times a second. What Lunar, a server or a pack changes about them is in it by itself.
-- **Each frame** the game's model still says how they stand (`setRotationAngles`); we make a matrix for each part and a record of 76 bytes for each box (`fast/`, `Boxes`). `BoxShader` draws all of them at once, with light, the flash of a hit
-  and the color of an outline in the record. Skins and armor lie in one texture (`Atlas`).
+- **Each frame** the game's model still says how they stand (`setRotationAngles`). The graphics chip does the rest (`fast/`, `People`): the boxes somebody consists of stay in a buffer until they change, and a frame only brings one record for
+  each person, the place and turn of their parts, and a list of which box belongs to whom. Skins and armor lie in one texture (`Atlas`).
+- **A record for each box** (`Boxes`, 76 bytes, with a matrix worked out here) is still how these are drawn: the invisible, whoever wears a head, whole players behind walls, everybody with a shader pack, below OpenGL 3.3, and all of them in a frame
+  or on a driver where the new way says no. `BoxShader` and `CrowdMetal` draw both with the same code. `ATW_CROWD_PEOPLE=0`, or `Direct.people` while the game runs, for comparisons.
 - **Things in hands and blocks on the heads of stands** are caught with the arm or head at zero (`Things`): equal ones are one model and one draw. What shines is drawn over itself
   once more for each moving picture: the game has two, Lunar one that moves the other way. Any other way of shining stays with the game.
 - **Worn heads** (`skull`) are boxes like all others, with a matrix of their own from the wearer's head. Their skin can come late, so whoever wears one is written down every second.
@@ -101,6 +103,7 @@ Traps:
 - Lunar hides the outer layer of a skin and shows it again inside its own events (3D Skins). What counts is how it stands at the moment the body is drawn, not before and not after.
 - After an item in a frame, `GlStateManager` believes that both lights and the color material are off, and OpenGL has them on: Minecraft's `RenderItemFrame` puts OpenGL back with `popAttrib`, past that memory. It has always been so and nothing
   looks wrong, because `GL_LIGHTING` itself is right. Ask OpenGL, not the memory, when it matters.
+- What somebody consists of is only sent again when `write` found something new. Whatever a box shows has to be in `Bodies.same` or in the comparison beside it, or the old one stays.
 - Parts that touch lie in one plane. `turn` in the record keeps the game's order there; without it armor has stripes between the legs.
 - With a shader pack somebody is only read while the picture is drawn: OptiFine leaves out in the shadow map what shines. Whoever has just changed goes the old way into the shadow map for one frame.
 - The shine on armor is drawn where the depth is the same to the last bit. So its corners come out of the same program as the armor's, with a switch, and not out of one of its own.
@@ -124,7 +127,7 @@ Lunar's own code decides which label shows, where, with which score and color, a
 A name costs Lunar about 60 calls to OpenGL. With `ATW_CROWD_NAMES` (on wherever OpenGL 2.0 reads a texture in the vertex shader; `ATW_CROWD=0` takes away its hooks too) all names of a frame are two draws per picture of letters.
 
 - Lunar's code still says what stands there. A name is "written down": Lunar draws it as always, but the last step of each method (`CrowdHook`) hands us the plate and the texts instead of drawing. That happens
-  within 50 ms after something it is made of changed (team, own name, score below, distance step, invisible, somebody on top), else twice a second. A name that changed without such a sign is asked every 50 ms for five seconds
+  within 50 ms after something it is made of changed (team, own name, score below, distance step, invisible, somebody on top), else after half a second, and up to two seconds later while nothing is new. A name that changed without such a sign is asked every 50 ms for five seconds
   (moving colors). `Names.calm` off: all every 50 ms. A few names in each frame, so that the frame of a tick is not longer than the others. In between only the place and the light are new.
 - `Letters` lays the text out as Lunar's font does, `LabelBank` keeps all letters in one buffer and sends only the label that changed, `LabelShader` turns them to the eye. The first pass goes through walls with
   the plate, the second only where the name is in view. Lunar lifts letters
