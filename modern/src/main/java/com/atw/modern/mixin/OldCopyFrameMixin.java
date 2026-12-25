@@ -8,9 +8,12 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** The beginning of a frame's world, for {@link CopiesOld}. */
+/** The beginning and the end of a frame's world, for {@link CopiesOld}. */
 @Mixin(LevelRenderer.class)
 public class OldCopyFrameMixin {
     @Inject(method = "renderLevel", at = @At("HEAD"))
     private void atw$frame(CallbackInfo info) { CopiesOld.frame(); }
+
+    @Inject(method = "renderLevel", at = @At("RETURN"))
+    private void atw$done(CallbackInfo info) { CopiesOld.worldDone(); }
 }
