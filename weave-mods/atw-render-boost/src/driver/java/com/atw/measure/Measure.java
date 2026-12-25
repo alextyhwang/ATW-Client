@@ -203,6 +203,15 @@ public final class Measure implements Runnable {
                 if (page == null) say("ERROR no way to open " + w[1]); else game.displayGuiScreen((net.minecraft.client.gui.GuiScreen) page);
                 break;
             }
+            // Text in the first field of the open page, all of it selected.
+            case "select": for (Class<?> type = game.currentScreen.getClass(); type != null; type = type.getSuperclass()) for (Field field : type.getDeclaredFields()) if (net.minecraft.client.gui.GuiTextField.class.isAssignableFrom(field.getType())) {
+                field.setAccessible(true);
+                net.minecraft.client.gui.GuiTextField text = (net.minecraft.client.gui.GuiTextField) field.get(game.currentScreen);
+                text.setText(rest);
+                text.setCursorPositionEnd();
+                text.setSelectionPos(0);
+            }
+                break;
             case "debug": game.gameSettings.showDebugInfo = w[1].equals("on"); break;
             case "reload": { long from = System.nanoTime(); game.refreshResources(); say("RELOADED in " + (System.nanoTime() - from) / 1_000_000 + " ms"); break; }
             case "leave": game.theWorld.sendQuittingDisconnectingPacket(); game.loadWorld(null); game.displayGuiScreen(new net.minecraft.client.gui.GuiMainMenu()); CROWD.clear(); break;
