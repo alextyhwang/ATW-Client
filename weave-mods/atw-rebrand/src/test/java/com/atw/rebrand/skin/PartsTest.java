@@ -67,12 +67,13 @@ class PartsTest {
             // The way back is at the top, leaving below it, the small ones last.
             if (!playing) continue;
             float y = 0;
-            for (String word : new String[] {"Back to Game", "Settings", own ? "Save and Quit to Title" : "Disconnect", "Statistics"}) {
+            for (String word : new String[] {"Back to Game", "Settings", own ? "Save and Quit to Title" : "Disconnect"}) {
                 float next = marks.stream().filter(mark -> mark.words().equals(word)).findFirst().orElseThrow().y();
                 assertTrue(next > y, where + ": " + word);
                 y = next;
             }
-            assertEquals(own, marks.stream().anyMatch(mark -> mark.words().equals("Host World")));
+            float leave = y, side = MainMenu.HIGH * Paint.s;
+            assertEquals(own ? 3 : 2, marks.stream().filter(mark -> mark.what().equals("button") && mark.width() == side && mark.height() == side && mark.y() > leave).count(), where);
         }
     }
 

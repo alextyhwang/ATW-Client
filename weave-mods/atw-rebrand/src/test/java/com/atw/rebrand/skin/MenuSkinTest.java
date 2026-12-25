@@ -119,6 +119,8 @@ class MenuSkinTest {
 
     @Test void pixelFaceStaysOnWholePixelsAndRefusesWhatItCannotDraw() {
         assertTrue(Type.canDraw("Multiplayer"));
+        assertTrue(Type.canDraw("Méthode Ångström ß"), "Western Europe");
+        assertFalse(Type.canDraw("Привет"));
         assertFalse(Type.canDraw("多人游戏"));
         assertEquals(8, Type.small(17 * MenuText.GAME_SCALE), "Lunar's switches at GUI scale Small");
         // Every size, also an odd multiple of eight, has the same stem everywhere and no soft pixels.
@@ -198,8 +200,9 @@ class MenuSkinTest {
 
     @Test void everyIconIsSquareAndEveryModIconIsPacked() {
         for (Icon icon : Icon.values()) {
-            assertTrue(icon.rows.length <= 12 && icon.rows.length % 2 == 0, icon.name());
-            for (String row : icon.rows) assertTrue(row.length() == icon.rows[0].length() && row.length() <= 12 && row.length() % 2 == 0, icon.name());
+            int most = (int) (java.util.EnumSet.of(Icon.TROPHY, Icon.CHART, Icon.GLOBE).contains(icon) ? Icon.LARGE : Icon.BOX) / 2;
+            assertTrue(icon.rows.length <= most && icon.rows.length % 2 == 0, icon.name());
+            for (String row : icon.rows) assertTrue(row.length() == icon.rows[0].length() && row.length() <= most && row.length() % 2 == 0, icon.name());
         }
         for (String needed : new String[]{"missing", "avatar", "grass", "crosshair", "fps", "keystrokes"})
             assertNotNull(getClass().getResource("/atw-rebrand/icons/" + needed + ".png"), needed);

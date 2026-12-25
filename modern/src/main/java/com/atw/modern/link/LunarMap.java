@@ -155,8 +155,8 @@ public final class LunarMap {
         }
     }
 
-    /** Once per frame: whether Lunar shows its minimap now, wherever it is. */
-    public static boolean shows() { return item != null && (++frames < FRAMES || System.nanoTime() - heard < WHILE); }
+    /** Once per frame: whether Lunar shows its minimap now, wherever it is. Under F3 it stops, unless its HUD is to stay there; then so does ours, without waiting. */
+    public static boolean shows() { return item != null && (++frames < (Mc.debugging() ? 3 : FRAMES) || !Mc.debugging() && System.nanoTime() - heard < WHILE); }
 
     public static boolean editing() { return editor; }
 

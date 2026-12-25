@@ -65,7 +65,6 @@ private:
     void point(const QPoint& position);
     void drop(int index);
     // The size at which a name fits, a little smaller for long ones.
-    int labelSize(int index, int room) const;
     QString label(int index, int room) const;
 
     Shape shape;

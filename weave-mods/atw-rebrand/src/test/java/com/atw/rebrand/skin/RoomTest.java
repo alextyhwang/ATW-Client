@@ -117,6 +117,7 @@ class RoomTest {
         pages.put("frame", () -> Room.frame(new String[] {"Mods", "Settings", "Packs", "Shaders", "Skin", "Profiles"}, 1, none, none));
         for (boolean own : new boolean[] {true, false}) pages.put("Esc menu " + own, () -> HudMenu.draw(true, own, "Advancements", true, none));
         pages.put("quit", () -> QuitBox.draw(() -> { }, () -> { }));
+        pages.put("ask", () -> AskBox.draw("play.a-server-with-a-very-long-name-of-many-letters.example.net", List.of("Another server wants you to join"), "Stay", "Join", () -> { }, () -> { }));
         pages.put("loading", Loading::track);
         pages.put("groups", () -> SettingsSide.draw(SettingsSide.ALL, 2, null, none));
         for (GameRow.Kind kind : GameRow.Kind.values()) if (kind != GameRow.Kind.LUNAR) for (String value : new String[] {"56", "Far, 32 chunks"}) pages.put("row " + kind + value, () -> SettingsPage.row(row(kind, value), Room.list + 64));
@@ -160,7 +161,11 @@ class RoomTest {
                     Thread.sleep(4);
                     page.getValue().run();
                 }
-                for (Paint.Mark mark : Paint.marks) Paint.edges.add(new float[] {mark.x(), mark.y(), mark.what().equals("text") ? mark.x() : mark.x() + mark.width(), mark.y() + mark.height()});
+                for (Paint.Mark mark : Paint.marks) {
+                    // The words of large buttons are the one thing on real pixels: they only have to be in the middle, which largeButtonsHaveLargeWords looks at.
+                    if (mark.what().equals("text") && mark.height() == Type.capitals(Type.of(Type.BUTTON))) continue;
+                    Paint.edges.add(new float[] {mark.x(), mark.y(), mark.what().equals("text") ? mark.x() : mark.x() + mark.width(), mark.y() + mark.height()});
+                }
                 assertFalse(Paint.edges.isEmpty(), page.getKey());
                 for (float[] edge : Paint.edges) for (int i = 0; i < 4; i++) edge[i] /= cell;
                 for (float[] edge : Paint.edges) for (int i = 0; i < 4; i++) {
@@ -173,6 +178,41 @@ class RoomTest {
             }
         }
         assertTrue(wrong.isEmpty(), wrong.size() + ":\n" + String.join("\n", wrong.stream().limit(60).toList()));
+    }
+
+    @Test void largeButtonsHaveLargeWords() {
+        for (float[] each : RowCheck.WINDOWS) {
+            window(each);
+            String where = RowCheck.name(each);
+            float size = Type.of(Type.BUTTON);
+            assertEquals(0, size % Type.GRID, where);
+            assertTrue(size >= Type.of(Type.ROW) * 5 / 4 && size <= Type.of(Type.ROW) * 3 / 2, where + ": " + size);
+            List<Paint.Mark> marks = RowCheck.drawn(() -> HudMenu.draw(true, true, "Advancements", false, button -> { }));
+            for (String word : new String[] {"Back to Game", "Mods", "Settings", "Save and Quit to Title"}) {
+                Paint.Mark text = marks.stream().filter(mark -> mark.what().equals("text") && mark.words().equals(word)).reduce((shadow, letters) -> letters).orElseThrow(() -> new AssertionError(word + " is cut in " + where));
+                Paint.Mark face = marks.stream().filter(mark -> mark.what().equals("button") && mark.x() <= text.x() && mark.x() + mark.width() >= text.x() + text.width() && mark.y() <= text.y() && mark.y() + mark.height() >= text.y() + text.height()).findFirst().orElseThrow(() -> new AssertionError(word + " is beside its button in " + where));
+                assertEquals(face.y() + face.height() / 2, text.y() + text.height() / 2, 1.01f, word + " in " + where);
+                assertEquals(face.x() + face.width() / 2, text.x() + text.width() / 2, size / Type.GRID + 1, word + " in " + where);
+            }
+        }
+    }
+
+    /** The end of an address says whose it is. */
+    @Test void aQuestionShowsAWholeAddress() throws Exception {
+        String address = "play.a-server-with-a-very-long-name-of-many-letters.example.net";
+        for (float[] each : RowCheck.WINDOWS) {
+            window(each);
+            String where = RowCheck.name(each);
+            assertEquals(address, String.join("", AskBox.wrap(address)), where);
+            List<Paint.Mark> marks = RowCheck.drawn(() -> AskBox.draw(address, List.of(), "Cancel", "Join", () -> { }, () -> { }));
+            // It comes up slowly.
+            for (int again = 0; marks.isEmpty() && again < 50; again++) {
+                Thread.sleep(4);
+                marks = RowCheck.drawn(() -> AskBox.draw(address, List.of(), "Cancel", "Join", () -> { }, () -> { }));
+            }
+            assertTrue(marks.stream().anyMatch(mark -> mark.words().equals("Cancel")), where);
+            assertNull(RowCheck.touching(marks, 720 - 178 + 24, 720 + 178 - 24), where);
+        }
     }
 
     @Test void theTabsAndTheirWordsFit() {

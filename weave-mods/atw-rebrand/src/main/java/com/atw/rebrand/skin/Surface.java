@@ -149,8 +149,10 @@ final class Surface {
             while (end > 1 && Type.width(text.substring(0, end).trim() + "...", size) > room) end--;
             wide = Type.width(text = text.substring(0, end).trim() + "...", size);
         }
-        // Capitals are three quarters of the size tall.
-        text(text, x + Paint.whole((width - wide) / 2), y + Type.inside(height, size), size, light, enabled);
+        boolean large = size == Type.of(Type.BUTTON);
+        float left = (width - wide) / 2;
+        // The shadow is one cell of the letters.
+        Type.draw(text, size, x + (large ? Math.round(left) : Paint.whole(left)), y + Type.inside(height, size), ink(light, enabled), large ? size / Type.GRID : Paint.cell(), TEXT_SHADOW);
     }
 
     static void text(String text, float x, float y, float size, float light, boolean enabled) {
@@ -176,8 +178,11 @@ final class Surface {
     }
 
     /** A button holding only an icon. */
-    static void iconButton(Icon icon, float x, float y, float width, float height, Object key, boolean hovered) {
-        float over = hover(key, hovered), size = Icon.BOX * Paint.s;
+    static void iconButton(Icon icon, float x, float y, float width, float height, Object key, boolean hovered) { iconButton(icon, Icon.BOX, x, y, width, height, key, hovered); }
+
+    /** box is the square the icon fits in, in design pixels. */
+    static void iconButton(Icon icon, float box, float x, float y, float width, float height, Object key, boolean hovered) {
+        float over = hover(key, hovered), size = box * Paint.s;
         boolean pressed = pressed(hovered);
         float move = raised(x, y, width, height, Size.of(height / Paint.s), null, over, pressed, true);
         Paint.begin();

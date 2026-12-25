@@ -14,6 +14,7 @@ weave {
         hooks = listOf(
             "com.atw.rebrand.hook.BrandingResourcesHook",
             "com.atw.rebrand.hook.SessionLogRedactionHook",
+            "com.atw.rebrand.hook.LeaveHook",
             "com.atw.rebrand.hook.ItemEntityLogHook",
             // Menu look only: Lunar's shared buttons and main menu, and vanilla buttons.
             "com.atw.rebrand.hook.LunarMenuHook",
@@ -61,7 +62,7 @@ tasks.jar {
 }
 tasks.processResources {
     from("../../res/lunar-overrides") { into("atw-branding") }
-    from("../../res/fonts/Minecraft.ttf") { into("atw-rebrand") }
+    from("../../res/fonts/ATW-Pixel.ttf") { into("atw-rebrand") }
     for (words in listOf("mod-texts", "mod-tabs", "search-words", "settings-shown")) from("../../res/$words.json") { into("atw-rebrand") }
     from("../../res/menu") { include("*.jpg", "CREDITS.txt"); into("atw-rebrand/menu") }
     from("../../res/sounds") { include("techno.ogg", "ready.ogg"); into("atw-rebrand/sounds") }
@@ -74,7 +75,6 @@ tasks.test {
     // Keep config/cache writes from tests inside this staged module.
     systemProperty("user.home", layout.buildDirectory.dir("test-home").get().asFile.absolutePath)
     // Optional real-class check: point ATW_NAMED_JAR at Weave's mcp-named 1.8.9 jar.
-    systemProperty("atw.font", System.getenv("ATW_FONT") ?: "")
     systemProperty("atw.namedJar", System.getenv("ATW_NAMED_JAR") ?: "")
     // Optional: point ATW_LUNAR_JAR at the pinned lunar.jar to check the menu hooks on it.
     systemProperty("atw.lunarJar", System.getenv("ATW_LUNAR_JAR") ?: "")

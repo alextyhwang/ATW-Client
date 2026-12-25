@@ -71,27 +71,11 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 # ---------------------------- Get current version and tag --------------------------------
 # The version of ATW Client: the launcher shows it and hands it to the game (-Datw.version). Java falls back to the number in
 # skin/Version.java and modern/start/com/atw/start/Patch.java; test_version_package.py checks that all are the same.
-set(LCQT_VERSION 1.0.2)
-set(LCQT_VERSION_TAG v1.0.2)
+set(LCQT_VERSION 1.0.0)
+# Our own count of the builds that went out, never shown to players (docs/RELEASE.md). One more for every release.
+set(LCQT_VERSION_TAG v5)
 
-# Version is set above; git tags can override if desired
-if(Git_FOUND)
-    execute_process(
-            COMMAND ${GIT_EXECUTABLE} describe --tags --match "v[0-9]*"
-            OUTPUT_VARIABLE tag
-            OUTPUT_STRIP_TRAILING_WHITESPACE
-            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-    )
-    if(tag AND tag MATCHES "^v([0-9]+)\\.([0-9]+)\\.([0-9]+)")
-        set(LCQT_VERSION ${CMAKE_MATCH_1}.${CMAKE_MATCH_2}.${CMAKE_MATCH_3})
-        if(tag MATCHES "^v([0-9]+)\\.([0-9]+)\\.([0-9]+)\\.([0-9]+)")
-            set(LCQT_VERSION ${CMAKE_MATCH_1}.${CMAKE_MATCH_2}.${CMAKE_MATCH_3}.${CMAKE_MATCH_4})
-        endif()
-        set(LCQT_VERSION_TAG v${LCQT_VERSION})
-        message(STATUS "Version from git tag: ${LCQT_VERSION_TAG}")
-    endif()
-endif()
-message(STATUS "ATW Client version: ${LCQT_VERSION_TAG}")
+message(STATUS "ATW Client version: ${LCQT_VERSION} (${LCQT_VERSION_TAG})")
 
 # ----------------------- Parse json config file -----------------------------
 

@@ -205,7 +205,7 @@ public:
 class NotHereDialog : public SetupDialog {
 public:
     explicit NotHereDialog(const QString& id)
-        : SetupDialog(QStringLiteral("Minecraft %1 is not here yet").arg(id),
+        : SetupDialog(QStringLiteral("Minecraft %1 is missing").arg(id),
                       QStringLiteral("Open ATW Client and press LAUNCH to download it.")) {
         setWindowTitle(QStringLiteral("ATW Client"));
         QPushButton* close = button(QStringLiteral("Close"), false);

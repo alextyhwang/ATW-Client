@@ -30,7 +30,6 @@
 using namespace AtwTheme;
 
 namespace {
-constexpr int kType = 16;
 constexpr int kFace = 31;       // height of a raised face; the edge hangs below it
 constexpr int kEdge = 3;
 constexpr int kRoom = 2;        // around the button, to grow into under the pointer
@@ -80,7 +79,7 @@ void head(QPainter& painter, const QImage& face, qreal left, qreal top) {
     painter.drawImage(frame.adjusted(1, 1, -1, -1), face.isNull() ? unknown : face);
 }
 
-int textWidth(const QString& text) { return QFontMetrics(AtwTheme::font(kType)).horizontalAdvance(text); }
+int textWidth(const QString& text) { return QFontMetrics(AtwTheme::font()).horizontalAdvance(text); }
 }
 
 // ---- The list ----
@@ -152,7 +151,7 @@ protected:
         QPainter painter(this);
         painter.setOpacity(shown);
         painter.translate(0, -5 * (1 - shown));
-        painter.setFont(AtwTheme::font(kType));
+        painter.setFont(AtwTheme::font());
         // A panel under the whole list with a soft shadow: it lies over other buttons.
         const QRect all = rowRect(0).united(rowRect(rows() - 1)).adjusted(0, 0, 0, kEdge);
         for (int i = 6; i > 0; --i)
@@ -520,7 +519,7 @@ bool AccountPlate::event(QEvent* event) {
 
 void AccountPlate::paintEvent(QPaintEvent*) {
     QPainter painter(this);
-    painter.setFont(AtwTheme::font(kType));
+    painter.setFont(AtwTheme::font());
     const int width = this->width() - 2 * kRoom;
     const QRectF rest(kRoom, kRoom, width, kFace + kEdge);
     hover->grow(painter, rest, kRoom);

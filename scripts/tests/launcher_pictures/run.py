@@ -49,7 +49,7 @@ def main():
     home = work / "home"
     home.mkdir(exist_ok=True)
     empty = {name: str(home) for name in ("USERPROFILE", "HOME", "APPDATA", "LOCALAPPDATA")}
-    done = subprocess.run([str(program), str(out)], env={**os.environ, **empty, "QT_QPA_PLATFORM": "offscreen", "QT_SCALE_FACTOR": "1"}, timeout=90)
+    done = subprocess.run([str(program), str(out)], env={**os.environ, **empty, "QT_QPA_PLATFORM": "offscreen", "QT_SCALE_FACTOR": os.environ.get("QT_SCALE_FACTOR", "1")}, timeout=90)
     print(f"{len(list(out.glob('*.png')))} pictures in {out}")
     if done.returncode:
         raise SystemExit(f"The launcher ended with {done.returncode}: that many buttons were not there, or it crashed. Is PACKAGE as new as BUILD?")

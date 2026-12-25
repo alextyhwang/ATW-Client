@@ -39,7 +39,7 @@ def title(width):
         for k in range(cell): v=(r*cell+k)/(10*cell-1); d.rectangle((x,y+k,x+cell-1,y+k),fill=ramp(v,*(((133,171,255),(97,144,240),(71,121,216)) if a else ((255,255,255),(241,244,250),(198,206,221))))+(255,))
         if t: d.rectangle((x,y,x+cell-1,y+line-1),fill=(190,210,255,255) if a else (255,255,255,255))
     return im,m
-FONT=str(REPO/'res/fonts/Minecraft.ttf')
+FONT=str(REPO/'res/fonts/ATW-Pixel.ttf')
 def text(im,x,y,words,size,alpha=1.,right=False,middle=False):
     f=ImageFont.truetype(FONT,size); w=f.getlength(words); x=x-w if right else x-w/2 if middle else x; la=Image.new('RGBA',im.size); d=ImageDraw.Draw(la)
     d.text((round(x),round(y)+2),words,font=f,fill=(23,23,33,round(204*alpha))); d.text((round(x),round(y)),words,font=f,fill=(255,255,255,round(255*alpha))); im.alpha_composite(la)

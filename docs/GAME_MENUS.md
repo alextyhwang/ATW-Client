@@ -25,12 +25,12 @@ which of Lunar's screens may open: [BRANDING.md](BRANDING.md#lunars-look-never-s
 
 ### Sizes
 
-| Window, real pixels | One GUI pixel | Letters |
-| --- | --- | --- |
-| 1280 x 720, and all below 1800 x 999 | 2 | 16 |
-| 1920 x 1080 | 3 | 24 |
-| 2560 x 1440, 3440 x 1440 | 4 | 32 |
-| 3840 x 2160 | 6 | 48 |
+| Window, real pixels | One GUI pixel | Letters | On large buttons |
+| --- | --- | --- | --- |
+| 1280 x 720, and all below 1800 x 999 | 2 | 16 | 24 |
+| 1920 x 1080 | 3 | 24 | 32 |
+| 2560 x 1440, 3440 x 1440 | 4 | 32 | 40 |
+| 3840 x 2160 | 6 | 48 | 64 |
 
 - **The usual screens show the same picture**: each has 640 x 360 GUI pixels, just what a page with three cards needs (`Room.ACROSS`, `DOWN`). `DOWN` is a little less, so that a window with a title bar
   and a taskbar keeps the size of its full screen.
@@ -47,10 +47,14 @@ which of Lunar's screens may open: [BRANDING.md](BRANDING.md#lunars-look-never-s
 `Type`: a cell of the font is one GUI pixel in everything a page says, and two in the name on a large picture (`HEAD`). `ROW`, `BAR` and `NOTE` are equally large and say what a word is for; color tells
 them apart. Lines are eleven cells apart (`Type.LINE`), with one free above the capitals. Words are measured in half cells, so they take the same share of a page at every size. How tall a capital is comes from the file (`Type.CAPITALS`),
 and pages place words with `Page.line`, `Page.top` or `Type.inside`, never with a share of the size. **Another font changes the file, `Type.GRID` and `Type.LINE`**, and the launcher's numbers; not the
-pages. `-Datw.font=FILE`, or `ATW_FONT` for the tests, tries one. Text the face cannot show, such as accented letters, stays in the original font. Minecraft's own buttons use the resource
+pages. Text the face cannot show, such as Cyrillic or emoji, stays in the original font. Minecraft's own buttons use the resource
 pack's font at the GUI scale (`GameText`); their edge and glow follow the GUI scale too.
 
 **The launcher's loading window is the game's loading screen**: `LaunchShow::cell` and the numbers above it are those of `Room`, and `RoomTest` compares them. Change both.
+
+**Large buttons have larger words** (`Type.BUTTON`): the main menu, the Esc menu and the question before quitting. A row's letters look thin on a face that wide. Theirs are a third larger, to the
+nearest whole real pixel for a cell, with a shadow of one cell. They, the name on the main menu (`Wordmark.menu`) and the mods' icons are the only things not on whole GUI pixels; they are put in the middle by real ones. The face is `MainMenu.HIGH` and
+its edge `MainMenu.EDGE`. The bold of the font is not used there: beside the other words it looks like a second font.
 
 ### Rows
 
@@ -60,17 +64,17 @@ pack's font at the GUI scale (`GameText`); their edge and glow follow the GUI sc
   name is cut and told in full beside the pointer. Never type an x for a part of a row by hand.
 - Everything begins 20 (`Room.INSET`) from the edge of its box. Headings begin where the names do; above cards they begin at the card's edge.
 - The window is short of height, so a page has one bar (`Room.BAR`) and its list goes down to the end of the window, with no line below it.
-- Cards are all the same: the icon at its own 24 x 24 pixels, name and switch in one row, one line below them over the whole card, 12 to each edge. Nothing on them is cut: `ModAboutTest`.
+- Cards are all the same: the icon at 24 x 24 pixels a little smaller than the GUI's (`ModCard.icon`), or it would outweigh the name, name and switch in one row, one line below them over the whole card, 12 to the sides. Above and below there is the same room for the eye; most icons have two empty rows, which count. Nothing on them is cut: `ModAboutTest`.
 - The bar of a mod has the columns of the page below: back and name above `ModSide`, and from `ModAbout.search` on the search field and the controls above the settings. The short line of the card
   is not repeated there.
 
 ## Screens
 
-- **Main menu**: Multiplayer, Singleplayer and one Settings button, which opens the Settings tab; the key in the corner opens Mods. The wordmark is as wide
-  as the buttons. Accounts top left, Quit top right. No store, cosmetics or news.
+- **Main menu**: Multiplayer, Singleplayer and one Settings button, which opens the Settings tab; the key in the corner opens Mods. The wordmark is a little narrower
+  than the buttons, and gets there from the larger one of the loading screen. Accounts top left, Quit top right. No store, cosmetics or news.
 - **One window** has the tabs Mods, Settings, Packs, Shaders, Skin and Profiles (`ModsWindow`). It never moves or resizes between them. X closes it to where it was opened from. Escape goes one step at a time: from the page of a mod to the list, then out.
 - **ATW Options is the same in every version.** Esc and the menu key (Right Shift) in a world open one screen with the HUD around it to drag, and in the middle the order hands know from Minecraft: Back to
-  Game in the accent, Mods and Settings, then Save and Quit to Title or Disconnect, and below that, small and quiet, Advancements, Statistics and Host World (`HudMenu`). Name and buttons together
+  Game in the accent, Mods and Settings, then Save and Quit to Title or Disconnect, and at the bottom, as icons that say their name under the pointer, Advancements, Statistics and Host World (`HudMenu`). Name and buttons together
   have their middle a touch above the window's, at every size (`PartsTest`). There is no game menu of its own. In 1.8.9 the screen
   is `HudEditor`, with Hide grid, Reset (asks once more, Ctrl+Z undoes it) and Done. In the newer versions it is Lunar's HUD editor, whose own middle `com.atw.start.Patch` takes out;
   `PauseMenu.drawInEditor` draws ours there, and `PauseMenu` alone has the same look when Lunar is not ready.

@@ -9,6 +9,7 @@
 
 #include <QColor>
 #include <QFont>
+#include <QFontMetricsF>
 #include <QImage>
 #include <QRectF>
 #include <QString>
@@ -105,7 +106,13 @@ enum class Glyph { Launch, Close, Atw, CloseCross };
 void ensureFonts();
 QString fontFamily();
 QString fixedFontFamily();
-QFont font(qreal pixelSize);
+// Three sizes: text, the tabs with headings and version numbers, and a name or a code that stands alone. Bold is for the name in a row with a line below it.
+inline constexpr int kTextSize = 16, kHeadSize = 24, kTitleSize = 32;
+qreal typeSize(qreal wanted);       // the nearest size below at which a cell is whole real pixels, at least two
+QFont font(qreal wanted = kTextSize, bool bold = false);
+QFont outlines(int pixelSize);
+// As many whole words as there is room for: a name such as "Caves & Cliffs II" is still one without its end, and dots look broken.
+QString wholeWords(const QString& words, const QFontMetricsF& metrics, qreal room);
 
 // Application-wide look for atw-config (Fusion + palette + stylesheet).
 void installApplicationTheme(QApplication& app);
