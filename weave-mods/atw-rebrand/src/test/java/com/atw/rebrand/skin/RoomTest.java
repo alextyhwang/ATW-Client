@@ -251,6 +251,6 @@ class RoomTest {
     @Test void onTheMacFilmLauncherAndGameMeanTheSameColors() throws IOException {
         String launcher = Files.readString(Path.of("../../src/launch/launchshow.cpp")), film = Files.readString(Path.of("../../src/launch/film_mac.mm"));
         assertTrue(film.contains("layer.colorspace = over.window.colorSpace.CGColorSpace"), "the film takes its window's colors");
-        assertTrue(launcher.replaceAll("\s+", " ").contains("if (QVersionNumber::fromString(gameVersion) >= QVersionNumber(26, 2)) MacDesktop::standardColors(this)"), "the window takes the game's");
+        assertTrue(launcher.replaceAll("\\s+", " ").contains("if (QVersionNumber::fromString(gameVersion) >= QVersionNumber(26, 2)) MacDesktop::standardColors(this)"), "the window takes the game's");
     }
 }
