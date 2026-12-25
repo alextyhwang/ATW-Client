@@ -21,8 +21,7 @@ struct Out {
 };
 vertex Out regionVertex(uint id [[vertex_id]],const device Corner* vertices [[buffer(0)]],
                         constant Params& p [[buffer(1)]]) {
-    constexpr uint quad[6]={0,1,2,0,2,3};
-    const device Corner& v=vertices[(id/6)*4+quad[id%6]];
+    const device Corner& v=vertices[id];
     float4 clip=p.projection*(p.view*float4(float3(v.position),1));
     Out o;
     o.position=float4(clip.x,-clip.y,(clip.z+clip.w)*0.5f,clip.w);

@@ -11,6 +11,7 @@ static_assert(offsetof(RegionParams,cutoff)==288);
 struct RegionCache {
     id<MTLDevice> device=nil;
     id<MTLLibrary> library=nil;
+    id<MTLBuffer> indices=nil;
     id<MTLRenderPipelineState> opaque=nil,water=nil;
     MTLPixelFormat color=MTLPixelFormatInvalid,depth=MTLPixelFormatInvalid,stencil=MTLPixelFormatInvalid;
     bool failed=false;
@@ -28,6 +29,15 @@ struct RegionCache {
         if (cf!=color || df!=depth || sf!=stencil) {
             opaque=water=nil;
             color=cf;depth=df;stencil=sf;
+        }
+        if (!indices) {
+            // Reuse the same quad diagonal as the compatibility driver. Base vertex selects
+            // a range in the bound VBO. The index buffer is shared by all draws on this device.
+            indices=ctx->dev->newBuffer(6*16384*sizeof(uint16_t));
+            if (!indices) return nil;
+            auto* out=(uint16_t*)indices.contents;
+            for (unsigned q=0;q<65536;q+=4)
+                for (auto corner:{0,1,3,1,2,3}) *out++=q+corner;
         }
         auto& result=blend?water:opaque;
         if (result) return result;
@@ -118,8 +128,13 @@ bool atwRegions(Context* ctx,const GLint* first,const GLsizei* count,GLsizei ran
     [table setAddress:mesh->gpuAddress() atIndex:0];
     [table setAddress:block.gpu atIndex:1];
     for (int i=0;i<ranges;++i) if (count[i]) {
-        [encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:NSUInteger(first[i]/4)*6
-            vertexCount:NSUInteger(count[i]/4)*6 instanceCount:1 baseInstance:0];
+        auto indices=regionCache.indices;
+        for (int64_t base=0;base<count[i];base+=65536) {
+            auto corners=std::min<int64_t>(65536,count[i]-base);
+            [encoder drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:corners/4*6
+                indexType:MTLIndexTypeUInt16 indexBuffer:indices.gpuAddress indexBufferLength:indices.length
+                instanceCount:1 baseVertex:first[i]+base baseInstance:0];
+        }
         regionCache.vertices+=count[i];
     }
     if (!regionCache.calls++) MGL_INFO("ATW native regions active, GL textures %u and %u",
