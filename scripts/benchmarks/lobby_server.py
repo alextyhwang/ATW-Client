@@ -55,7 +55,7 @@ def meta(*entries):
 
 # ---- The ground ----
 
-def world():
+def land():
     """A square of patterns with houses, trees and water around it, in chunks of four sections."""
     dice = random.Random(8)
     chance = [[dice.random() for _ in range(64)] for _ in range(64)]
@@ -99,8 +99,14 @@ def world():
         if cz == 1 and -2 <= cx <= 1:
             for x in range(16):
                 for y in range(7): put(x, FLOOR + y, 9, 98 << 4 | (x + y) % 3)
+        out.append((cx, cz, cells))
+    return out
+
+
+def world():
+    out, light = [], bytes(2048 * 4)
+    for cx, cz, cells in land():
         if sys.byteorder == 'big': cells.byteswap()
-        light = bytes(2048 * 4)
         out.append(packet(0x21, struct.pack('>iibH', cx, cz, 1, 0b1111000) + varint(4 * 12288 + 256) + cells.tobytes() + light + b'\xff' * (2048 * 4) + b'\1' * 256))
     return out
 
@@ -259,78 +265,99 @@ def own():
 
 # ---- What changes ----
 
-def rounds():
-    """What is sent in each tick of a round, as a list of packets."""
+def happens():
+    """What happens in each tick of a round, as tuples that belong to no version. A player's or a stand's number is its own, not the packet's."""
     ticks = [[] for _ in range(ROUND)]
     here = {}
     def move(number, tick):
         x, y, z, yaw, pitch = at(number, tick)
-        now = fixed(x), fixed(y), fixed(z)
-        was = here[number]
-        far = [a - b for a, b in zip(now, was)]
-        here[number] = now
-        if any(abs(d) > 127 for d in far): return packet(0x18, varint(PLAYER + number) + struct.pack('>iii', *now) + turn(yaw) + turn(pitch) + b'\1') + packet(0x19, varint(PLAYER + number) + turn(yaw))
-        return packet(0x17, varint(PLAYER + number) + struct.pack('bbb', *far) + turn(yaw) + turn(pitch) + b'\1') + packet(0x19, varint(PLAYER + number) + turn(yaw))
+        was, here[number] = here[number], (fixed(x), fixed(y), fixed(z))
+        return 'move', number, was, here[number], (x, y, z), yaw, pitch
 
     pool = [STEADY + i for i in range(POOL)]
     inside = set(range(STEADY)) | set(pool[:POOL // 2])
     for number in inside: here[number] = tuple(map(fixed, at(number, 0)[:3]))
     for tick, out in enumerate(ticks):
-        if tick % 20 == 0: out.append(packet(0x03, struct.pack('>qq', tick, -6000)))
+        if tick % 20 == 0: out.append(('time', tick))
         if tick % 10 == 5:      # one comes, one goes
             turn_of = tick // 10
             gone, new = pool[turn_of % POOL], pool[(turn_of + POOL // 2) % POOL]
-            out.append(goes(gone)); inside.discard(gone)
-            out.append(listed([new]) + appears(new, tick)); inside.add(new)
+            out.append(('goes', gone)); inside.discard(gone)
+            out.append(('comes', new, tick)); inside.add(new)
             here[new] = tuple(map(fixed, at(new, tick)[:3]))
         for number in sorted(inside):
             moves = number < MOVERS or number >= STEADY
             if (tick + number) % (2 if moves else 10) == 0: out.append(move(number, tick))
-            if (tick * 7 + number * 13) % 97 == 0: out.append(packet(0x0B, varint(PLAYER + number) + b'\0'))
+            if (tick * 7 + number * 13) % 97 == 0: out.append(('swing', number))
         if tick == 0:       # exactly the same beginning in every round
-            for number in sorted(inside):
-                x, y, z, yaw, pitch = at(number, 0)
-                out.append(packet(0x18, varint(PLAYER + number) + struct.pack('>iii', *here[number]) + turn(yaw) + turn(pitch) + b'\1'))
+            for number in sorted(inside): out.append(('place', number, here[number], *at(number, 0)))
         for n in range(TURNING):
-            if (tick + n) % 2 == 0: out.append(packet(0x16, varint(STAND + HOLOGRAMS + n * 3) + turn(tick * 3.6 + n * 40) + b'\0\1'))
+            if (tick + n) % 2 == 0: out.append(('turn', HOLOGRAMS + n * 3, tick * 3.6 + n * 40))
         for n in range(0, HOLOGRAMS, 9):
-            if (tick + n) % 20 == 0: out.append(packet(0x1C, varint(STAND + n + 1) + meta((2, 4, f'\u00a7a{100 + n * 13 + tick // 20} players'))))
+            if (tick + n) % 20 == 0: out.append(('rename', n + 1, f'\u00a7a{100 + n * 13 + tick // 20} players'))
         if tick % 4 == 0:       # the title moves, as they do
             name, bright = 'LOBBY', tick // 4 % 10
-            title = '\u00a7e\u00a7l' + name if bright > 4 else '\u00a76\u00a7l' + name[:bright] + '\u00a7f\u00a7l' + name[bright] + '\u00a7e\u00a7l' + name[bright + 1:]
-            out.append(packet(0x3B, text('SBoard') + b'\2' + text(title) + text('integer')))
+            out.append(('title', '\u00a7e\u00a7l' + name if bright > 4 else '\u00a76\u00a7l' + name[:bright] + '\u00a7f\u00a7l' + name[bright] + '\u00a7e\u00a7l' + name[bright + 1:]))
         if tick % 20 == 10:
             for i, value in ((2, 'MVP\u00a7c+'), (3, f'\u00a7e{900 + tick}'), (4, '\u00a7337'), (6, f'\u00a7aL{tick // 40 + 1}'), (7, f'\u00a7a{40000 + tick * 3:,}'), (9, f'\u00a76{1000 + tick * 10:,}'), (10, f'\u00a72{tick}')):
-                out.append(packet(0x3E, text(f'team_{i}') + b'\2' + text(f'team_{i}') + text(LINES[i][:16]) + text(value[:16]) + b'\0' + text('always') + b'\x0f'))
-            out.append(packet(0x47, words('\u00a7bYou are in a made-up lobby') + words(f'\u00a7aRanks, boosters and more, {tick // 20}')))
-        if tick % 100 == 50:
-            who = sorted(inside)
-            out.append(packet(0x38, varint(2) + varint(len(who)) + b''.join(rival(n)[1].bytes + varint(20 + (n * 37 + tick) % 260) for n in who)))
-        if tick % 40 == 20: out.append(packet(0x3C, text(rival(tick // 40)[0]) + b'\0' + text('health') + varint(20)))
+                out.append(('line', i, value[:16]))
+            out.append(('around', '\u00a7bYou are in a made-up lobby', f'\u00a7aRanks, boosters and more, {tick // 20}'))
+        if tick % 100 == 50: out.append(('pings', [(n, 20 + (n * 37 + tick) % 260) for n in sorted(inside)]))
+        if tick % 40 == 20: out.append(('health', tick // 40))
         for n in range(10):       # particles
-            if (tick + n) % 4 == 0:
-                kind = (26, 21, 30, 3, 10, 34, 29, 24, 13, 26)[n]
-                x, z = 12 * math.sin(n * .63), 12 * math.cos(n * .63)
-                out.append(packet(0x2A, struct.pack('>i?fffffffi', kind, False, x, FLOOR + 1.2, z, .5, .6, .5, .02, 8)))
+            if (tick + n) % 4 == 0: out.append(('sparks', n, 12 * math.sin(n * .63), FLOOR + 1.2, 12 * math.cos(n * .63)))
         if tick % 5 == 0:       # single blocks, then sixteen at once, then a whole piece of ground
             i = tick // 5
-            out.append(packet(0x23, place(-12 + i * 5 % 25, FLOOR - 1, -12 + i * 7 % 25) + varint(35 << 4 | i % 16)))
+            out.append(('block', -12 + i * 5 % 25, FLOOR - 1, -12 + i * 7 % 25, 35 << 4 | i % 16))
         if tick % 10 == 0:
             i = tick // 10
-            out.append(packet(0x22, struct.pack('>ii', (0, -1, 1, 0)[i % 4], (1, 0, 0, -1)[i % 4]) + varint(16) + b''.join(bytes([n % 4 + 6 << 4 | n // 4 + 6, FLOOR - 1]) + varint(159 << 4 | (n + i) % 16) for n in range(16))))
+            out.append(('blocks', (0, -1, 1, 0)[i % 4], (1, 0, 0, -1)[i % 4], [(n % 4 + 6, FLOOR - 1, n // 4 + 6, 159 << 4 | (n + i) % 16) for n in range(16)]))
         if tick % 40 == 30: out.append(('ground', tick // 40))
-        if tick % 5 == 2: out.append(packet(0x29, text(('random.click', 'note.pling', 'mob.villager.idle', 'random.orb')[tick // 5 % 4]) + struct.pack('>iiifB', 40, FLOOR * 8, 40, .5, 63)))
+        if tick % 5 == 2: out.append(('sound', tick // 5 % 4))
         if tick % 20 == 7:
             n = tick // 20 * 11 % STEADY
-            out.append(packet(0x02, text(json.dumps({'text': '', 'extra': [{'text': RANKS[n % 6] + rival(n)[0]}, {'text': '\u00a7f: anyone for a game? \u00a7bthis is line ' + str(tick // 20)}]})) + b'\0'))
-        if tick % 40 == 0: out.append(packet(0x02, words(f'\u00a7e+{tick // 40} coins') + b'\2'))
+            out.append(('chat', RANKS[n % 6] + rival(n)[0], '\u00a7f: anyone for a game? \u00a7bthis is line ' + str(tick // 20)))
+        if tick % 40 == 0: out.append(('bar', f'\u00a7e+{tick // 40} coins'))
         if 240 <= tick < 320:        # the fight: strikes, red players, sparks
             for n in range(FIGHTERS):
-                if (tick + n * 3) % 5 == 0: out.append(packet(0x0B, varint(PLAYER + n) + b'\0'))
-                if (tick + n * 2) % 10 == 0: out.append(packet(0x1A, struct.pack('>ib', PLAYER + n, 2)) + packet(0x0B, varint(PLAYER + n) + b'\4') + packet(0x0B, varint(PLAYER + n) + b'\5'))
-            if tick % 12 == 0: out.append(packet(0x06, struct.pack('>f', 20 - tick // 12 % 5) + varint(20) + struct.pack('>f', 5)) + packet(0x1A, struct.pack('>ib', 7, 2)))
-        if tick == 320: out.append(packet(0x06, struct.pack('>f', 20) + varint(20) + struct.pack('>f', 5)))
+                if (tick + n * 3) % 5 == 0: out.append(('swing', n))
+                if (tick + n * 2) % 10 == 0: out.append(('hit', n))
+            if tick % 12 == 0: out.append(('hurt', 20 - tick // 12 % 5))
+        if tick == 320: out.append(('well',))
     return ticks
+
+
+def rounds():
+    """The same as 1.8.9's packets."""
+    who = lambda number: varint(PLAYER + number)
+    def move(number, was, now, _, yaw, pitch):
+        far = [a - b for a, b in zip(now, was)]
+        if any(abs(d) > 127 for d in far): return packet(0x18, who(number) + struct.pack('>iii', *now) + turn(yaw) + turn(pitch) + b'\1') + packet(0x19, who(number) + turn(yaw))
+        return packet(0x17, who(number) + struct.pack('bbb', *far) + turn(yaw) + turn(pitch) + b'\1') + packet(0x19, who(number) + turn(yaw))
+    write = {
+        'time': lambda tick: packet(0x03, struct.pack('>qq', tick, -6000)),
+        'goes': goes, 'comes': lambda number, tick: listed([number]) + appears(number, tick), 'move': move,
+        'swing': lambda number: packet(0x0B, who(number) + b'\0'),
+        'place': lambda number, now, x, y, z, yaw, pitch: packet(0x18, who(number) + struct.pack('>iii', *now) + turn(yaw) + turn(pitch) + b'\1'),
+        'turn': lambda number, yaw: packet(0x16, varint(STAND + number) + turn(yaw) + b'\0\1'),
+        'rename': lambda number, name: packet(0x1C, varint(STAND + number) + meta((2, 4, name))),
+        'title': lambda name: packet(0x3B, text('SBoard') + b'\2' + text(name) + text('integer')),
+        'line': lambda i, value: packet(0x3E, text(f'team_{i}') + b'\2' + text(f'team_{i}') + text(LINES[i][:16]) + text(value) + b'\0' + text('always') + b'\x0f'),
+        'around': lambda above, below: packet(0x47, words(above) + words(below)),
+        'pings': lambda all_: packet(0x38, varint(2) + varint(len(all_)) + b''.join(rival(n)[1].bytes + varint(ping) for n, ping in all_)),
+        'health': lambda number: packet(0x3C, text(rival(number)[0]) + b'\0' + text('health') + varint(20)),
+        'sparks': lambda n, x, y, z: packet(0x2A, struct.pack('>i?fffffffi', (26, 21, 30, 3, 10, 34, 29, 24, 13, 26)[n], False, x, y, z, .5, .6, .5, .02, 8)),
+        'block': lambda x, y, z, state: packet(0x23, place(x, y, z) + varint(state)),
+        'blocks': lambda cx, cz, all_: packet(0x22, struct.pack('>ii', cx, cz) + varint(len(all_)) + b''.join(bytes([x << 4 | z, y]) + varint(state) for x, y, z, state in all_)),
+        'ground': lambda n: ('ground', n),
+        'sound': lambda n: packet(0x29, text(('random.click', 'note.pling', 'mob.villager.idle', 'random.orb')[n]) + struct.pack('>iiifB', 40, FLOOR * 8, 40, .5, 63)),
+        'chat': lambda name, said: packet(0x02, text(json.dumps({'text': '', 'extra': [{'text': name}, {'text': said}]})) + b'\0'),
+        'bar': lambda said: packet(0x02, words(said) + b'\2'),
+        'hit': lambda n: packet(0x1A, struct.pack('>ib', PLAYER + n, 2)) + packet(0x0B, who(n) + b'\4') + packet(0x0B, who(n) + b'\5'),
+        'hurt': lambda health: packet(0x06, struct.pack('>f', health) + varint(20) + struct.pack('>f', 5)) + packet(0x1A, struct.pack('>ib', 7, 2)),
+        'well': lambda: packet(0x06, struct.pack('>f', 20) + varint(20) + struct.pack('>f', 5)),
+    }
+    return [[write[kind](*rest) for kind, *rest in tick] for tick in happens()]
 
 
 def whole(raw):
