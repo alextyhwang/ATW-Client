@@ -25,9 +25,9 @@ The first four columns come from `python scripts/versions/shadertable.py`. Re, U
 | 1.17.1, 1.18.2 | 1.17.1: Re Un BSL, broken: Me Ma; 1.18.2: all 5 | the game has none | not looked at | not possible, as above |
 | 1.19.2 to 26.1.2 | all 5 | the game has none | 1.20.1 and 1.21.11: all 5; others not looked at | Mercury (read) |
 | 26.2 | all 5 | Iris ends the game | not looked at | Mercury (read) |
-| 26.3 | all 5 | all 5 | not looked at | Mercury (read) |
+| 26.3 | all 5 | all 5 | crashes when the pack is changed | Mercury (read) |
 | 26.4 | all 5 | all 5 | not looked at | not tried: our build is for 26.4.1 |
-| 26.4.1 | all 5 | all 5 | works, but crashed when the pack was changed | all 5 (seen) |
+| 26.4.1 | all 5 | all 5 | crashes when the pack is changed | all 5 (seen) |
 
 "Not looked at" is only untested. Complementary and BSL work on all 32 versions, so no other pack is needed to fill a hole.
 
@@ -97,6 +97,6 @@ need its makers' yes. We do not need it.
 
 When games may start there again, with [the script](../METAL.md#iris-on-pure-metal):
 
-1. The five packs with Apple's OpenGL on 1.8.9 and 26.3.
+1. The five packs with Apple's OpenGL on 1.8.9.
 2. Our build on a Mac with 8 GB: the game takes 7 to 8 GB with a pack.
 3. Mercury on 1.21.11 against Apple's OpenGL.

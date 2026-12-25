@@ -47,6 +47,7 @@ versions; without them the pages show colors. `scripts/scenes/lookset.py SHOTS O
 - BSL works on 1.16.5 with NVIDIA, not with Mesa on Linux, where the page turns it off again.
 - Mac: all five were seen on 26.4.1 (Metal and MoltenVK), 1.21.11 and 1.20.1 (Apple's OpenGL). On 1.16.5 none works ("Buffer blending is not supported on this platform"). The
   other versions were not looked at there, so they offer none.
+- Mac, 26.3 and 26.4.1 with Apple's OpenGL: packs are drawn, but the game crashed in Apple's driver (`GLEngine`) as soon as another pack or level was chosen, on both. So no look is offered there.
 - Mesa refuses programs of BSL that name an extension in the middle of a shader. The launcher sets `allow_glsl_extension_directive_midshader=true`.
 - 1.8.9: Fast Render, antialiasing and anisotropic filtering stop OptiFine's shaders, and its Render Quality above 1 draws the world at up to four times the pixels.
   They go off with a look and come back with Off.

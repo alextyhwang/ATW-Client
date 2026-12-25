@@ -41,7 +41,7 @@ M3 Pro, 2560x1440 in a window, 12 chunks, Complementary Reimagined at the same p
 | Medium, night | 71 / 63 | 56 / 25 |
 | Medium, over water | 52 / 43 | 42 / 4 |
 
-On Medium the others reached, with Metal: Mellow 252, MakeUp 159, BSL 73, Complementary Unbound 56. With Apple's OpenGL the game crashed in Apple's driver when Complementary went from Low to Medium.
+On Medium the others reached, with Metal: Mellow 252, MakeUp 159, BSL 73, Complementary Unbound 56. With Apple's OpenGL the game [crashes when the pack is changed](SHADERS.md#known-failures).
 
 **Without a pack it costs nothing**: 625 / 261 with our build and Iris in the game, 615 / 281 with the one from Pure Metal's makers.
 
