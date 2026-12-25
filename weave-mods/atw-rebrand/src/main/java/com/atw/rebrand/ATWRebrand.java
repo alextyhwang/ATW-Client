@@ -19,7 +19,7 @@ implements ModInitializer {
     }
 
     @Override public void init() {
-        net.weavemc.api.event.EventBus.subscribe(net.weavemc.api.event.TickEvent.Post.class, event -> { if (!begun) begin(); com.atw.rebrand.skin.Shaders.tick(); title(); com.atw.rebrand.skin.PauseMenu.tick(); com.atw.rebrand.skin.Show.tick(); });
+        net.weavemc.api.event.EventBus.subscribe(net.weavemc.api.event.TickEvent.Post.class, event -> { if (!begun) begin(); com.atw.rebrand.skin.Shaders.tick(); title(); com.atw.rebrand.skin.PauseMenu.tick(); com.atw.rebrand.skin.Show.tick(); com.atw.rebrand.skin.MacScroll.tick(); });
     }
 
     private static boolean begun;

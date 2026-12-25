@@ -33,8 +33,8 @@ class CleanPackage(unittest.TestCase):
         for name in STAYS + GOES:
             self.put(name)
         manager = self.put(LUNAR + "profile_manager.json", json.dumps([{"name": "Practice", "active": True}]).encode())
-        options = self.put(GAME + "options.txt", b"fov:0.5\r\nkey_key.sprint:23\r\nkey_Freelook:34\r\nmouseSensitivity:0.12\r\nlastServer:play.example.org\r\nresourcePacks:[\"\xa7b.zip\"]\r\n")
-        lunar = self.put(GAME + "optionsLC.txt", '{"fov":"0.5","key_key.hotbar.9":"33","key_key.sneak":"key.keyboard.x","lastServer":"play.example.org","x":"\u00a7"}'.encode("cp1252"))
+        options = self.put(GAME + "options.txt", b"fov:0.5\r\nparticles:1\r\nkey_key.sprint:23\r\nkey_Freelook:34\r\nmouseSensitivity:0.12\r\nlastServer:play.example.org\r\nresourcePacks:[\"\xa7b.zip\"]\r\n")
+        lunar = self.put(GAME + "optionsLC.txt", '{"fov":"0.5","particles":"1","key_key.hotbar.9":"33","key_key.sneak":"key.keyboard.x","lastServer":"play.example.org","x":"\u00a7"}'.encode("cp1252"))
         self.assertGreater(len(clean_package.check(self.package)), 15)
         clean_package.clean(self.package)
         self.assertEqual(clean_package.check(self.package), [])
@@ -43,8 +43,8 @@ class CleanPackage(unittest.TestCase):
         for name in GOES:
             self.assertFalse((self.package / name).exists(), name)
         self.assertEqual(json.loads(manager.read_text())[0]["name"], "Default")
-        self.assertEqual(options.read_bytes(), b"fov:0.5\r\nkey_key.sprint:29\r\nkey_Freelook:34\r\nmouseSensitivity:0.5\r\nlastServer:\r\nresourcePacks:[\"\xa7b.zip\"]\r\n")
-        self.assertEqual(json.loads(lunar.read_text("utf-8")), {"fov": "0.5", "key_key.hotbar.9": "10", "key_key.sneak": "key.keyboard.x", "lastServer": "", "x": "\u00a7"})
+        self.assertEqual(options.read_bytes(), b"fov:0.5\r\nparticles:0\r\nkey_key.sprint:29\r\nkey_Freelook:34\r\nmouseSensitivity:0.5\r\nlastServer:\r\nresourcePacks:[\"\xa7b.zip\"]\r\n")
+        self.assertEqual(json.loads(lunar.read_text("utf-8")), {"fov": "0.5", "particles": "0", "key_key.hotbar.9": "10", "key_key.sneak": "key.keyboard.x", "lastServer": "", "x": "\u00a7"})
 
     def test_a_clean_package_does_not_change(self):
         for name in STAYS:

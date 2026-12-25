@@ -47,7 +47,7 @@ public final class Drive implements ModInitializer {
     /** What the running step does in every frame, and in every tick. */
     static volatile Runnable frame, tick, start;
     static final ConcurrentLinkedQueue<long[]> log = new ConcurrentLinkedQueue<>();
-    static final int PRESS = 0, SWING = 1, ATTACK = 2, FLASH = 3, SPAWN = 4, SHOWN = 5;
+    static final int PRESS = 0, SWING = 1, ATTACK = 2, FLASH = 3, SPAWN = 4, SHOWN = 5, AIMED = 6;
     static volatile boolean busy;
 
     static void say(String line) { System.out.println("[ATWTEST] " + line); }
@@ -56,9 +56,16 @@ public final class Drive implements ModInitializer {
         if (System.getProperty("atw.selftest") == null) return;
         EventBus.subscribe(TickEvent.Post.class, event -> tick());
         EventBus.subscribe(TickEvent.Pre.class, event -> { Runnable run = start; if (run != null) run.run(); });
-        EventBus.subscribe(RenderWorldEvent.class, event -> { Runnable run = frame; if (run != null) run.run(); });
+        EventBus.subscribe(RenderWorldEvent.class, event -> { Runnable run = frame; if (run != null) run.run(); pace(); });
         EventBus.subscribe(PacketEvent.Send.class, event -> sent(event.getPacket()));
         EventBus.subscribe(PacketEvent.Receive.class, event -> { if (event.getPacket() instanceof S0EPacketSpawnObject) log.add(new long[]{SPAWN, System.nanoTime()}); });
+    }
+
+    /** Frames as uneven as those of a slower computer: each takes a random time between the two, in ms. 0 is off. */
+    static volatile double shortest, longest; private static long drawn; private static final Random uneven = new Random(7);
+    private static void pace() {
+        if (longest > 0) Steps.nap((drawn - System.nanoTime()) / 1e6 + shortest + uneven.nextDouble() * (longest - shortest));
+        drawn = System.nanoTime();
     }
 
     private static void sent(Packet<?> packet) {
@@ -98,8 +105,13 @@ public final class Drive implements ModInitializer {
                 case "close": mc.displayGuiScreen(null); mc.setIngameFocus(); break;
                 case "state": say("state world=" + (mc.theWorld != null) + " screen=" + mc.currentScreen + " focus=" + mc.inGameHasFocus + " active=" + Display.isActive() + " fps=" + Minecraft.getDebugFPS()
                         + " rival=" + rival() + " me=" + (mc.thePlayer == null ? "" : mc.thePlayer.posX + "," + mc.thePlayer.posY + "," + mc.thePlayer.posZ) + " ping=" + com.atw.feel.Ping.ms()); break;
+                case "hz": shortest = 1000 / Double.parseDouble(a[1]); longest = Double.parseDouble(a[0]) == 0 ? 0 : 1000 / Double.parseDouble(a[0]); break;
+                case "particles": mc.gameSettings.particleSetting = Integer.parseInt(with); break;
+                case "strike": strike(Integer.parseInt(a[0]), a.length > 1); break;
+                case "potions": { Field of = net.minecraft.client.settings.GameSettings.class.getField("ofPotionParticles"); of.set(mc.gameSettings, Boolean.parseBoolean(with)); break; }
+                case "count": count10(Integer.parseInt(with)); break;
                 case "slot": mc.thePlayer.inventory.currentItem = Integer.parseInt(with); break;
-                case "fight": fight(Double.parseDouble(a[0]), Double.parseDouble(a[1])); break;
+                case "fight": fight(Double.parseDouble(a[0]), Double.parseDouble(a[1]), a.length > 2 ? Double.parseDouble(a[2]) : 0); break;
                 case "sweep": sweep(Double.parseDouble(a[0]), Integer.parseInt(a[1])); break;
                 case "place": place(Integer.parseInt(a[0]), Integer.parseInt(a[1])); break;
                 case "use": use(Integer.parseInt(a[0]), Integer.parseInt(a[1])); break;
@@ -113,6 +125,8 @@ public final class Drive implements ModInitializer {
                     break;
                 }
                 case "pic": net.minecraft.util.ScreenShotHelper.saveScreenshot(mc.mcDataDir, with + ".png", mc.displayWidth, mc.displayHeight, mc.getFramebuffer()); break;
+                case "size": Display.setDisplayMode(new org.lwjgl.opengl.DisplayMode(Integer.parseInt(a[0]), Integer.parseInt(a[1]))); { Method resize = Minecraft.class.getDeclaredMethod("resize", int.class, int.class); resize.setAccessible(true); resize.invoke(mc, Integer.parseInt(a[0]), Integer.parseInt(a[1])); } break;
+                case "fov": mc.gameSettings.fovSetting = Float.parseFloat(with); mc.gameSettings.viewBobbing = false; break;
                 case "snap": snap(a[0], Integer.parseInt(a[1])); break;
                 case "off": case "on": {
                     Field off = com.atw.feel.Feel.class.getDeclaredField("OFF"); off.setAccessible(true);
@@ -174,8 +188,13 @@ public final class Drive implements ModInitializer {
             hand.receive(done);
             long at = ByteBuffer.wrap(done.getData()).getLong();
             if (at < 0) throw new IllegalStateException("the window did not take the click");
+            if (press && aimed) log.add(new long[]{AIMED, at});
             if (press) log.add(new long[]{PRESS, at});
         }
+
+        /** The last frame had the other player under the crosshair. */
+        static volatile boolean aimed;
+        static boolean aimed() { return mc.objectMouseOver != null && mc.objectMouseOver.entityHit instanceof EntityOtherPlayerMP; }
 
         static void nap(double ms) {
             long end = System.nanoTime() + (long) (ms * 1e6);
@@ -215,8 +234,8 @@ public final class Drive implements ModInitializer {
             return String.format("n=%d mean=%.1f p10=%.1f p50=%.1f p90=%.1f", all.size(), sum / all.size(), all.get(all.size() / 10), all.get(all.size() / 2), all.get(all.size() * 9 / 10));
         }
 
-        /** Follows the other player with an unsteady hand and clicks. */
-        static void fight(double cps, double seconds) throws Exception {
+        /** Follows the other player with an unsteady hand and clicks. hold: how long the button is down, in ms; 0 is half of the time. */
+        static void fight(double cps, double seconds, double hold) throws Exception {
             final EntityOtherPlayerMP rival = rival();
             final int[] flash = {0};
             final long start = System.nanoTime();
@@ -226,6 +245,7 @@ public final class Drive implements ModInitializer {
                 look(to[0] + (float) (13 * Math.sin(t * 5.1) + 4 * Math.sin(t * 13)), to[1] + (float) (3 * Math.sin(t * 3)));
                 if (rival.hurtTime > flash[0]) log.add(new long[]{FLASH, System.nanoTime()});
                 flash[0] = rival.hurtTime;
+                aimed = aimed();
             };
             String before = feel();
             apart(() -> {
@@ -233,10 +253,10 @@ public final class Drive implements ModInitializer {
                 long end = System.nanoTime() + (long) (seconds * 1e9);
                 while (System.nanoTime() < end) {
                     double gap = Math.max(45, 1000 / cps + random.nextGaussian() * 120 / cps);
-                    button(true, true); nap(gap * .5); button(true, false); nap(gap * .5);
+                    double down = hold > 0 ? hold : gap * .5; button(true, true); nap(down); button(true, false); nap(gap - down);
                 }
                 nap(500);
-                report("fight " + cps + " limit " + mc.gameSettings.limitFramerate + " fps " + Minecraft.getDebugFPS());
+                report("fight " + cps + (hold > 0 ? " held " + hold : "") + " limit " + mc.gameSettings.limitFramerate + " fps " + Minecraft.getDebugFPS());
                 say("before " + before); say("after  " + feel());
             });
         }
@@ -261,7 +281,62 @@ public final class Drive implements ModInitializer {
             }
             name += " | shown at once " + early;
             say(name + " | presses " + press.size() + " swings " + swing.size() + " attacks " + attack.size() + " flashes " + flash.size());
+            List<Double> toAttack = new ArrayList<>(); int clicked = 0; List<Long> on = new ArrayList<>(); for (long[] one : log) if (one[0] == AIMED) on.add(one[1]);
+            // Every click made on the player, and the first hit sent after it that no earlier click can claim.
+            int from = 0;
+            for (long at : on) {
+                clicked++;
+                while (from < attack.size() && attack.get(from) < at) from++;
+                if (from < attack.size() && attack.get(from) - at < 150e6) toAttack.add((attack.get(from++) - at) / 1e6);
+            }
+            say("  clicks on the player " + clicked + ", sent as a hit " + toAttack.size() + " | press to hit sent " + times(toAttack));
             say("  press to swing " + times(toSwing)); say("  press to flash " + times(toFlash)); say("  attack to flash " + times(sinceAttack));
+        }
+
+        private static int sparks() {
+            int found = 0;
+            try {
+                Field layers = net.minecraft.client.particle.EffectRenderer.class.getDeclaredField("fxLayers"); layers.setAccessible(true);
+                for (Object[] some : (Object[][]) layers.get(mc.effectRenderer)) for (Object list : some) for (Object one : (Iterable<?>) list) if (one instanceof net.minecraft.client.particle.EntityCrit2FX) found++;
+            } catch (ReflectiveOperationException error) { throw new IllegalStateException(error); }
+            return found;
+        }
+
+        /** All particles by kind that are there in this many seconds, the most at once. */
+        static void count10(int seconds) throws Exception {
+            final java.util.Map<String, Integer> most = new java.util.TreeMap<>();
+            Field layers = net.minecraft.client.particle.EffectRenderer.class.getDeclaredField("fxLayers"); layers.setAccessible(true);
+            frame = () -> {
+                java.util.Map<String, Integer> now = new java.util.TreeMap<>();
+                try { for (Object[] some : (Object[][]) layers.get(mc.effectRenderer)) for (Object list : some) for (Object one : (Iterable<?>) list) now.merge(one.getClass().getSimpleName(), 1, Integer::sum); }
+                catch (ReflectiveOperationException error) { throw new IllegalStateException(error); }
+                now.forEach((kind, many) -> most.merge(kind, many, Math::max));
+            };
+            apart(() -> { nap(seconds * 1000.0); EntityOtherPlayerMP r = rival(); say("particles=" + mc.gameSettings.particleSetting + " invisible=" + r.isInvisible() + " " + Math.round(mc.thePlayer.getDistanceToEntity(r)) + " blocks away: " + most); });
+        }
+
+        /** Single hits with time between them: how many crit and sharpness particles there are and when the first is on screen. jump: falling, so that they are crits. */
+        static void strike(int times, boolean jump) throws Exception {
+            final EntityOtherPlayerMP rival = rival();
+            final int[] seen = {0}; final long[] first = {0};
+            frame = () -> {
+                float[] to = aim(rival); look(to[0], to[1]); aimed = aimed();
+                int now = sparks(); if (now > 0 && first[0] == 0) first[0] = System.nanoTime(); seen[0] = Math.max(seen[0], now);
+            };
+            if (jump) tick = () -> KeyBinding.setKeyBindState(mc.gameSettings.keyBindJump.getKeyCode(), busy);
+            apart(() -> {
+                List<Double> after = new ArrayList<>(), many = new ArrayList<>();
+                nap(500);
+                for (int i = 0; i < times; i++) {
+                    if (jump) while (mc.thePlayer.onGround || mc.thePlayer.motionY > -.12) nap(1);
+                    seen[0] = 0; first[0] = 0; long at = System.nanoTime();
+                    button(true, true); nap(60); button(true, false); nap(340);
+                    many.add((double) seen[0]); if (first[0] != 0) after.add((first[0] - at) / 1e6);
+                    nap(1100);
+                }
+                if (jump) mc.addScheduledTask(() -> KeyBinding.setKeyBindState(mc.gameSettings.keyBindJump.getKeyCode(), false));
+                say("strike particles=" + mc.gameSettings.particleSetting + (jump ? " falling" : "") + " | hits sent " + count(ATTACK) + " | most particles after a hit " + times(many) + " | first on screen after " + times(after));
+            });
         }
 
         /** The crosshair runs over the other player, the click comes while it is on them. */

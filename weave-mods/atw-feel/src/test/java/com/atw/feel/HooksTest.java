@@ -45,10 +45,14 @@ class HooksTest {
         List<String> calls = calls(new PlayerHook(), "net/minecraft/client/multiplayer/PlayerControllerMP");
         for (String one : new String[]{"attackEntity>attacked", "sendUseItem>use", "onStoppedUsingItem>release", "onPlayerRightClick>placing", "onPlayerRightClick>placed"}) assertTrue(calls.contains(one), one + " in " + calls);
     }
-    @Test void hurt() throws Exception { assertEquals("[handleStatusUpdate>hurting, handleStatusUpdate>hurtDone]", calls(new HurtHook(), "net/minecraft/entity/EntityLivingBase").toString()); }
+    @Test void hurt() throws Exception { assertEquals("[handleStatusUpdate>hurting, handleStatusUpdate>hurtDone, updatePotionEffects>swirls, updatePotionEffects>swirlsDone]", calls(new HurtHook(), "net/minecraft/entity/EntityLivingBase").stream().sorted((a, b) -> a.split(">")[0].compareTo(b.split(">")[0])).collect(java.util.stream.Collectors.toList()).toString()); }
     @Test void server() throws Exception {
         List<String> calls = calls(new ServerHook(), "net/minecraft/client/network/NetHandlerPlayClient");
         assertTrue(calls.contains("handleSetSlot>old") && calls.contains("handleSpawnObject>spawned"), calls.toString());
+    }
+    @Test void particles() throws Exception {
+        assertEquals("[onUpdate>burst, onUpdate>burstDone]", calls(new BurstHook(), "net/minecraft/client/particle/EntityParticleEmitter").toString());
+        assertEquals("[spawnEntityFX>anywhere]", calls(new ParticleHook(), "net/minecraft/client/renderer/RenderGlobal").toString());
     }
     @Test void show() throws Exception { assertEquals(1, calls(new ShowHook(), "net/minecraft/client/renderer/entity/RenderManager").size()); }
 }
