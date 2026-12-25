@@ -273,7 +273,7 @@ id<MTLRenderPipelineState> pipeline(const Look& k) {
     auto from=clock_gettime_nsec_np(CLOCK_UPTIME_RAW); id<MTLRenderPipelineState> p=there.valid()?there.get():build(r,text); float ms=(clock_gettime_nsec_np(CLOCK_UPTIME_RAW)-from)/1e6f;
     if (!there.valid()) { std::promise<id<MTLRenderPipelineState>> own; own.set_value(p); std::lock_guard<std::mutex> l(gate); made[key(r)]=own.get_future().share(); fresh.push_back(r); }
     if (ms>3) fprintf(stderr,"[ATW Metal] late: a pipeline took %.0f ms in frame %llu (%s, %s)\n",ms,frame.frames,k.program==~0u?"clear":k.program?"shader":"fixed",there.valid()?"waited":"new");
-    built.push_back({r,text,{}}); builtIds[asked]=lastBuilt=built.size()-1;
+    static std::unordered_map<std::string,uint32_t> byRecipe; auto [at,first]=byRecipe.try_emplace(key(r),built.size()); if (first) built.push_back({r,text,{}}); builtIds[asked]=lastBuilt=at->second;
     lastKey=asked; return last=pipelines[asked]=p;
 }
 /** The same draw in a pass with a second picture, or reading its own pixel out of the tile. Built beside the game; nil until it is there. */
@@ -677,7 +677,7 @@ API void glShaderSource(GLuint n,GLsizei many,const GLchar* const* p,const GLint
 API void glCompileShader(GLuint) {}
 API void glGetShaderiv(GLuint n,GLenum p,GLint* o) { *o=p==GL_SHADER_TYPE?shaders[n].type:p==GL_SHADER_SOURCE_LENGTH?shaders[n].source.size()+1:p==GL_INFO_LOG_LENGTH?0:1; }
 API void glGetShaderSource(GLuint n,GLsizei m,GLsizei* l,GLchar* o) { auto& t=shaders[n].source; int k=std::min<int>(m-1,t.size()); memcpy(o,t.data(),k); o[k]=0; if (l) *l=k; }
-API void glDeleteShader(GLuint) {}    // A program may still hold it; a few kilobytes in all.
+API void glDeleteShader(GLuint n) { for (auto& [k,p]:programs) for (auto i:p.shaders) if (i==n) return; shaders.erase(n); }    // Goes with the program that still holds it.
 API GLuint glCreateProgram(void) { programs[shaderNames]; return shaderNames++; }
 API void glAttachShader(GLuint p,GLuint n) { programs[p].shaders.push_back(n); }
 API void glDetachShader(GLuint p,GLuint n) { auto& v=programs[p].shaders; v.erase(std::remove(v.begin(),v.end(),n),v.end()); }
@@ -687,7 +687,9 @@ API void glLinkProgram(GLuint n) { ready(); auto& p=programs[n]; std::string v,f
     p.values.assign(std::max(16,p.code.bytes),0); for (auto& u:p.code.uniforms) memcpy(p.values.data()+u.offset,u.first.data(),std::min(u.first.size()*4,size_t(u.size))); p.units.assign(p.code.samplers.size(),0); p.dirty=true; p.hash=hashOf(p.code.source); if (p.linked) for (auto& r:known) if (r.code==p.hash) prepare(r,p.code.source);
     std::vector<std::string> old; for (auto& [k,q]:pipelines) if (((const Look*)k.data())->program==n) old.push_back(k); for (auto& k:old) pipelines.erase(k); }
 API void glGetProgramiv(GLuint n,GLenum w,GLint* o) { auto& p=programs[n]; *o=w==GL_LINK_STATUS||w==GL_VALIDATE_STATUS?p.linked:w==GL_ACTIVE_UNIFORMS?p.code.uniforms.size()+p.code.samplers.size():w==GL_ACTIVE_ATTRIBUTES?p.code.attributes.size():w==GL_ATTACHED_SHADERS?p.shaders.size():w==GL_ACTIVE_UNIFORM_MAX_LENGTH||w==GL_ACTIVE_ATTRIBUTE_MAX_LENGTH?64:0; }
-API void glDeleteProgram(GLuint) {}
+/** Every change of packs makes all programs anew. The pipelines themselves stay: the next program with the same text takes them. */
+API void glDeleteProgram(GLuint n) { auto f=programs.find(n); if (f==programs.end() || n==program) return; auto held=f->second.shaders; programs.erase(f); for (auto i:held) glDeleteShader(i);
+    std::vector<std::string> old; for (auto& [k,q]:pipelines) if (((const Look*)k.data())->program==n) old.push_back(k); for (auto& k:old) { pipelines.erase(k); builtIds.erase(k); } }
 API void glUseProgram(GLuint p) { program=p; }
 API void glValidateProgram(GLuint) {}
 API GLint glGetUniformLocation(GLuint p,const GLchar* n) { return uniformPlace(programs[p],n); }

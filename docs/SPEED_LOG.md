@@ -48,6 +48,9 @@ ours, ours, Apple at the first size and ours, Apple, Apple, ours at the next two
 After the one pass, before the depth: 2560×1440 559/181, 573/283, 560/276, 586/299 against 240/82, 253/118, 251/119, 246/116 with Apple's OpenGL in turns. Full screen 3024×1964 360/106 and 366/133 with a compiler beside it, then 406/239 and
 413/176, against 180/92, 182/102, 182/96, 181/74.
 
+**A long run**, 20 minutes in one start at 2400×1560: six rounds with a fight, the inventory, a change of packs, full screen, another world and back. 617 to 628 FPS at the start of each round, 602 to 639 at its end, 449 to 457 in full screen,
+1,801 to 1,818 over flat land. No drift, no late pipeline, no unknown call. The game's memory rose from 5.6 to 6.1 GB, ever slower.
+
 Sides of the ground that look away left out (`GroundSides`), in the game, switched at random: chip 2.155 instead of 2.292 ms, −6.0 % (−0.145 to −0.072 ms), rounds of 491 to 501 instead of 471 to 490 FPS, no ground pixel differs. Slower with Apple's
 OpenGL, so the agent switches it on only for this library.
 

@@ -72,7 +72,7 @@ struct Frame {
     static constexpr int RING=3;
     id<MTLDevice> dev; id<MTLCommandQueue> queue;
     uint64_t number=1; int slot=0; uint64_t chipTime=0,frames=0;
-    struct Slot { id<MTLCommandBuffer> work=nil; std::vector<id<MTLBuffer>> pages; size_t page=0,at=0; } slots[RING];
+    struct Slot { id<MTLCommandBuffer> work=nil; std::vector<id<MTLBuffer>> pages; size_t page=0,at=0; int idle=0; } slots[RING];
     std::vector<Step> steps; std::vector<Pass> passes; std::vector<Draw> draws; std::vector<Move> moves,early; std::vector<std::array<uint32_t,2>> ranges;
     std::vector<id> keep;    // replaced or deleted while this frame still needs it
     bool open=false; id<MTLBuffer> quads=nil; uint32_t quadRoom=0; id<MTLBuffer> fans=nil;

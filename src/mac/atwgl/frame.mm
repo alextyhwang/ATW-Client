@@ -247,6 +247,8 @@ id<MTLCommandBuffer> Frame::send(bool end,bool wait) { @autoreleasepool {
     } else { ++number; ++frames; slot=(slot+1)%RING; }
     auto& s=slots[slot];
     if (s.work) { [s.work waitUntilCompleted]; count(s.work); s.work=nil; }
+    // Loading a world needs far more than a frame of play. What has lain idle for 120 rounds goes back, page by page.
+    if (s.pages.size()>s.page+2) { if (++s.idle>120) s.pages.pop_back(); } else s.idle=0;
     s.page=s.at=0;
     keep.clear();
     return work;
