@@ -1,12 +1,12 @@
-"""Long frames: is it us, the game, Java or the computer? Windows only.
+"""Long frames: is it us, the game, Java or the computer? Windows and Linux.
 
     lobby_clock.py PID FILE      a clock outside the game, until the game ends: every millisecond the time and how far the game's thread has really run
     lobby_clock.py FOLDER        what the long frames of the rounds in FOLDER were
 
-Java's System.nanoTime and Python's perf_counter are the same counter of Windows, so both sides can be laid on each other. Java's log of its own stops
+Java's System.nanoTime and Python's perf_counter are the same counter of the system, so both sides can be laid on each other. Java's log of its own stops
 (-Xlog with timenanos) is on that counter too."""
-import bisect, collections, ctypes, re, sys, time
-from ctypes import wintypes
+import bisect, collections, ctypes, os, re, sys, time
+if os.name == 'nt': from ctypes import wintypes
 from pathlib import Path
 
 
@@ -22,7 +22,22 @@ def threads(pid):
     return k, out
 
 
+def linux(pid, file):
+    """The same from /proc: nanoseconds the thread has run instead of cycles."""
+    def ran(thread):
+        try: return int(Path(f'/proc/{pid}/task/{thread}/schedstat').read_text().split()[0])
+        except (OSError, IndexError): return None
+    ids = os.listdir(f'/proc/{pid}/task'); before = {i: ran(i) for i in ids}; time.sleep(1); after = {i: ran(i) for i in ids}
+    game = max((i for i in ids if before[i] is not None and after[i] is not None), key=lambda i: after[i] - before[i])
+    with open(f'/proc/{pid}/task/{game}/schedstat', 'rb', buffering=0) as seen, open(file, 'w') as out:
+        while True:
+            try: seen.seek(0); one = int(seen.read(64).split()[0])
+            except (OSError, IndexError): break
+            out.write(f'{time.perf_counter_ns()} {one}\n'); time.sleep(.001)
+
+
 def watch(pid, file):
+    if sys.platform.startswith('linux'): return linux(pid, file)
     k, ids = threads(pid); count = ctypes.c_ulonglong()
     def cycles(handle): return count.value if k.QueryThreadCycleTime(handle, ctypes.byref(count)) else None
     open_ = {i: wintypes.HANDLE(k.OpenThread(0x0800, False, i)) for i in ids}

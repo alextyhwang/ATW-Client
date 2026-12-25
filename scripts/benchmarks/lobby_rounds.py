@@ -16,6 +16,37 @@ SECONDS = range(1, 20)
 SURE = {1: 12.71, 2: 4.30, 3: 3.18, 4: 2.78, 5: 2.57, 6: 2.45, 7: 2.36, 8: 2.31, 9: 2.26, 10: 2.23, 11: 2.20}
 
 
+class Intel:
+    """For Intel's chips on Linux what nvidia-smi says elsewhere: the chip's clock and how long it worked for the game. And what a laptop is about: the clock of the fastest core and which brake is on."""
+    HEAT = ('prochot', 'thermal', 'ratl', 'vr_thermalert')
+
+    def __init__(self, pid):
+        self.gt = next(iter(sorted(Path('/sys/class/drm').glob('card*/gt/gt0'))), None)
+        if not self.gt or not (self.gt / 'rps_act_freq_mhz').exists(): raise OSError('no Intel chip')
+        self.pid, self.files, self.count, self.mhz, self.last = pid, [], 0, 0, None
+
+    def worked(self):
+        """Nanoseconds so far. The game has its connection to the chip open several times: each is counted once."""
+        if self.count % 20 == 0: self.files = [file for file in Path(f'/proc/{self.pid}/fdinfo').iterdir() if 'drm-engine-render' in file.read_text()]
+        self.count += 1; seen = {}
+        for file in self.files:
+            try: text = file.read_text()
+            except OSError: continue
+            who, ran = re.search(r'drm-client-id:\s*(\d+)', text), re.search(r'drm-engine-render:\s*(\d+)', text)
+            if who and ran: seen[who[1]] = int(ran[1])
+        return sum(seen.values())
+
+    def look(self):
+        now, at = self.worked(), time.perf_counter_ns()
+        busy = 100 * max(0, now - self.last[0]) / (at - self.last[1]) if self.last else 0
+        self.last = now, at
+        # 0 while it sleeps between two frames.
+        self.mhz = int((self.gt / 'rps_act_freq_mhz').read_text()) or self.mhz
+        on = [file.name.removeprefix('throttle_reason_') for file in self.gt.glob('throttle_reason_*') if file.name != 'throttle_reason_status' and file.read_text().strip() == '1']
+        core = max((int(file.read_text()) for file in Path('/sys/devices/system/cpu').glob('cpu[0-9]*/cpufreq/scaling_cur_freq')), default=0) // 1000
+        return self.mhz, busy, (core, any(one.startswith('pl') for one in on), any(one in self.HEAT for one in on))
+
+
 class Watch(threading.Thread):
     """Notes three times a second how many cores the game and the others use, and what the graphics chip runs at."""
     def __init__(self, pid):
@@ -24,6 +55,10 @@ class Watch(threading.Thread):
             self.asked = subprocess.Popen(['nvidia-smi', '--query-gpu=clocks.gr,utilization.gpu', '--format=csv,noheader,nounits', '-lms', '400'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
             threading.Thread(target=self.listen, daemon=True).start()
         except OSError: self.asked = None
+        self.intel = None
+        if sys.platform.startswith('linux') and not self.asked:
+            try: self.intel = Intel(pid)
+            except OSError: pass
         if WINDOWS:
             # Before other programs, for both variants alike. It changes nothing on a quiet computer.
             import winreg
@@ -60,14 +95,19 @@ class Watch(threading.Thread):
             time.sleep(.33)
             try: now, then = self.used(), time.perf_counter()
             except (OSError, IndexError): return
+            laptop = None
+            if self.intel:
+                try: *self.chip, laptop = self.intel.look()
+                except (OSError, ValueError): pass
             others, own = ((b - a) / (then - at) for a, b in zip(last, now))
-            self.notes.append((time.time(), max(0, others), own, *self.chip)); self.clock.append((time.perf_counter_ns(), own)); last, at = now, then
+            self.notes.append((time.time(), max(0, others), own, *self.chip, laptop)); self.clock.append((time.perf_counter_ns(), own)); last, at = now, then
 
     def between(self, begin, end):
         some = [note for note in self.notes if begin + .3 <= note[0] <= end]
         if not some: return None
         return {'others': statistics.mean(n[1] for n in some), 'peak': max(n[1] for n in some), 'game': statistics.mean(n[2] for n in some), 'clock': min(n[3] for n in some), 'busy': statistics.mean(n[4] for n in some),
-                'moments': [(n[1] > 2, n[2] < .85) for n in some]}
+                'moments': [(n[1] > 2, n[2] < .85) for n in some],
+                'laptop': [statistics.median(n[5][0] for n in some if n[5]), *(100 * statistics.mean(n[5][k] for n in some if n[5]) for k in (1, 2))] if any(n[5] for n in some) else None}
 
     def end(self, file=None):
         if file: file.write_text(''.join(f'{at} {own:.2f}\n' for at, own in self.clock))
