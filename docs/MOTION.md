@@ -66,6 +66,9 @@ On Windows, a version with a film in `branding/film` has a camera flight through
 - A film can have a second ending (`spawn` in its `.json`), where a player appears on the server. `Film::finale` chooses, until the film is in an ending.
 - Making one: [research/cinematic-launch/scene](../research/cinematic-launch/scene/README.md). Why a film: [the research](research/cinematic-launch.md).
 
+The picture goes when our main menu has been drawn. Another page can come first: a server chosen in the settings, a question of Minecraft's. Then `Show.other` (1.8.9: `Show.tick`) uncovers the game;
+otherwise the picture would stay for minutes. Minecraft's own welcome page is left out (`Menus.instead`).
+
 ### Straight into Hypixel
 
 In 1.8.9 one line below the bar offers to join Hypixel, and Space turns that on or off, whichever window has the keyboard. The last choice stays (`joinHypixel` in `config/theme.json`, off at

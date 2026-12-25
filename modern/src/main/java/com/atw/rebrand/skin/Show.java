@@ -60,6 +60,9 @@ public final class Show {
         return told("gone") || now - drawn > UNCOVER;
     }
 
+    /** Another page than our menu is on the screen. Asked every tick. */
+    public static void other() { if (FOLDER != null && drawn == 0) uncovered(); }
+
     static void tell(String name, String text) {
         try { Files.writeString(FOLDER.resolve(name), text); }
         catch (IOException ignored) { /* The launcher stops waiting on its own. */ }
