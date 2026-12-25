@@ -32,7 +32,7 @@ final class GlBoxes {
 
     private static ContextCapabilities context;
     private static boolean core, able;
-    private static Program body, outline, shine;
+    private static Program body, outline, shine, flat;
     private static int cube, stream, copier;
     private static int world, worldWidth, worldHeight;
     /** Whether the world's depth of this frame is there. */
@@ -51,7 +51,7 @@ final class GlBoxes {
             context = now;
             core = now.OpenGL33;
             able = core || now.OpenGL20 && now.GL_ARB_draw_instanced && now.GL_ARB_instanced_arrays;
-            body = outline = shine = null;
+            body = outline = shine = flat = null;
             cube = stream = copier = world = picture = 0;
             atlas = null;
         }
@@ -177,7 +177,7 @@ final class GlBoxes {
 
     /** First the shapes at their size, then the larger ones where those did not go. Each pixel takes one color only. */
     static void outlines() {
-        if (HandOver.boxes(Bodies.fills, Crowds.FILLS_V1, 0, 0)) { HandOver.boxes(Bodies.edges, Crowds.EDGES_V1, 0, 0); return; }
+        if (Bodies.walls == Bodies.FULL && HandOver.boxes(Bodies.fills, Crowds.FILLS_V1, 0, 0)) { HandOver.boxes(Bodies.edges, Crowds.EDGES_V1, 0, 0); return; }
         if (!able) return;
         prepare();
         if (Bodies.through && !depth) world();
@@ -198,10 +198,11 @@ final class GlBoxes {
             GL11.glStencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_INCR);
         }
         try {
-            use(outline);
-            // Behind the world, then behind others.
-            for (int go = 0; go < 2; go++) {
-                GL20.glUniform1f(outline.others, go);
+            Program shapes = Bodies.walls == Bodies.FULL ? outline : flat;
+            use(shapes);
+            // Behind the world; whole bodies behind walls also show behind others.
+            for (int go = 0; go < (shapes == flat ? 1 : 2); go++) {
+                GL20.glUniform1f(shapes.others, go);
                 GlStateManager.depthFunc(go == 0 ? 515 : 516);
                 stream(Bodies.fills, false);
                 stream(Bodies.edges, false);
@@ -226,6 +227,7 @@ final class GlBoxes {
         body = new Program(BoxShader.VERTEX, BoxShader.FRAGMENT);
         shine = new Program(BoxShader.SHINE_VERTEX, BoxShader.FRAGMENT);
         outline = new Program(BoxShader.OUTLINE_VERTEX, BoxShader.OUTLINE_FRAGMENT);
+        flat = new Program(BoxShader.OUTLINE_VERTEX, BoxShader.FLAT_FRAGMENT);
         FloatBuffer mesh = BufferUtils.createFloatBuffer(Shape.mesh().length);
         mesh.put(Shape.mesh()).flip();
         cube = GL15.glGenBuffers();

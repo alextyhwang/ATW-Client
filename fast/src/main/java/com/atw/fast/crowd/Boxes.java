@@ -21,8 +21,8 @@ import java.util.Arrays;
  */
 public final class Boxes {
     public static final int INTS = 19, STRIDE = INTS * 4;
-    /** Marks: drawn before the whole world; no blending with what is behind; shown in front of everything. */
-    public static final int SEEN_THROUGH = 1, SOLID = 2, FRONT = 4;
+    /** Marks: drawn before the whole world; no blending with what is behind; shown in front of everything; all there is of somebody. */
+    public static final int SEEN_THROUGH = 1, SOLID = 2, FRONT = 4, WHOLE = 8;
 
     private int[] data;
     private int end;

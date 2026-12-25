@@ -75,10 +75,10 @@ public final class BoxShader {
             + "    vec4 world = stand();\n"
             + "    vec4 clip = gl_ModelViewProjectionMatrix * world;\n"
             + "    depth = clip.zw;\n"
-            + "    always = state.w > 3.5 ? 1.0 : 0.0;\n"
+            + "    always = mod(floor(state.w / 4.0), 2.0) > 0.5 ? 1.0 : state.w > 7.5 ? 0.5 : 0.0;\n"
             + "    float middle = (gl_ModelViewMatrix * vec4(place.xyz, 1.0)).z;\n"
             + "    vec4 plane = gl_ProjectionMatrix * vec4(0.0, 0.0, others > 0.5 ? min(middle + 1.0, -0.06) : middle - 1.0, 1.0);\n"
-            + "    gl_Position = vec4(clip.xy, (always > 0.5 ? -0.999 : max(-0.999, plane.z / plane.w - " + NEARER + ")) * clip.w, clip.w);\n"
+            + "    gl_Position = vec4(clip.xy, (always > 0.75 ? -0.999 : max(-0.999, plane.z / plane.w - " + NEARER + ")) * clip.w, clip.w);\n"
             + "    color = vec4(tint.rgb * texture2DLod(lightmap, (state.xy + 8.0) / 256.0, 0.0).rgb, tint.a);\n"
             + "    vec3 eye = (gl_ModelViewMatrix * world).xyz;\n"
             + "    away = round > 0.5 ? length(eye) : abs(eye.z);\n"
@@ -87,7 +87,22 @@ public final class BoxShader {
     public static final String OUTLINE_FRAGMENT = "#version 120\n"
             + "uniform sampler2D world; uniform vec2 screen; uniform int fog; uniform float others; varying vec4 color; varying float always, away; varying vec2 depth;\n"
             + "void main() {\n"
-            + "    if (always < 0.5 && others < 0.5 && depth.x / depth.y * 0.5 + 0.5 <= texture2D(world, gl_FragCoord.xy / screen).r) discard;\n"
+            + "    if (always < 0.75 && others < 0.5 && depth.x / depth.y * 0.5 + 0.5 <= texture2D(world, gl_FragCoord.xy / screen).r) discard;\n"
+            + "    vec4 c = color;\n"
+            + Fog.APPLY
+            + "    gl_FragColor = c;\n"
+            + "}\n";
+
+    /**
+     * Shapes in place of bodies behind walls. A pixel lies where the world's own surface is, so it only shows where nobody of the crowd stands before that. Somebody
+     * who is nothing but a shape ({@link Boxes#WHOLE}) also shows in a gap of the wall, at their own depth.
+     */
+    public static final String FLAT_FRAGMENT = "#version 120\n"
+            + "uniform sampler2D world; uniform vec2 screen; uniform int fog; uniform float others; varying vec4 color; varying float always, away; varying vec2 depth;\n"
+            + "void main() {\n"
+            + "    float wall = texture2D(world, gl_FragCoord.xy / screen).r, own = depth.x / depth.y * 0.5 + 0.5;\n"
+            + "    if (own <= wall) { if (always < 0.25) discard; gl_FragDepth = always > 0.75 ? 0.0 : own; }\n"
+            + "    else gl_FragDepth = always > 0.75 ? 0.0 : wall - 0.000001;\n"
             + "    vec4 c = color;\n"
             + Fog.APPLY
             + "    gl_FragColor = c;\n"

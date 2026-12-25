@@ -22,6 +22,7 @@ import net.minecraft.entity.item.EntityArmorStand;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemArmor;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.BlockPos;
 import net.minecraft.util.EnumWorldBlockLayer;
 import net.minecraft.util.IntHashMap;
 import net.minecraft.util.ResourceLocation;
@@ -43,8 +44,15 @@ public final class Bodies {
     public static boolean on = RenderOptions.CROWD_BODIES;
     /** Without this, whoever has an outline is drawn in the old way as long as the overlay shows one for them. */
     public static boolean outlines = RenderOptions.CROWD_OUTLINES;
+    /** How somebody behind a wall is shown: with all they wear, as one flat shape in their team's color, or only its edge. */
+    public static final int FULL = 0, FLAT = 1, EDGE_ONLY = 2;
+    public static int walls = FLAT;
+    /** Leaves out everything but the shape of those who are wholly hidden. Only a test turns it off. */
+    public static boolean skip = true;
+    private static final long LOOKED = 50_000_000L;
+    private static final double MARGIN = 0.6;
     private static final long FRESH = 1_000_000_000L, GONE = 3_000_000_000L;
-    private static final float PIXEL = 0.0625F, LIFT = 1.5078125F, GROWN = 1.07F, FILL = 0.44F, EDGE = 0.72F, UNSEEN_FILL = 0.52F, UNSEEN_EDGE = 0.88F;
+    private static final float PIXEL = 0.0625F, LIFT = 1.5078125F, GROWN = 1.07F, FILL = 0.44F, EDGE = 0.72F, UNSEEN_FILL = 0.52F, UNSEEN_EDGE = 0.88F, SHAPE = 0.6F;
 
     static final class Piece {
         /** The arms and legs meet the body and each other in one plane. The game draws right ones before left ones. */
@@ -62,7 +70,8 @@ public final class Bodies {
         ModelBiped model;
         ModelRenderer[] bones;
         long read, seen;
-        boolean refused, away, real, unseen, sneaks, uses;
+        boolean refused, away, real, unseen, sneaks, uses, hidden;
+        long looked;
         float scale, yaw;
         byte flags;
         int left, right;
@@ -88,7 +97,7 @@ public final class Bodies {
         double x, y, z;
         float partial, body, swing, amount, age, head, pitch;
         int block, sky;
-        boolean through, sneak;
+        boolean through, sneak, whole;
     }
 
     private static final IntHashMap<Rig> RIGS = new IntHashMap<>();
@@ -187,7 +196,7 @@ public final class Bodies {
             if (before.isCancelled()) return true;
             if (laters == LATER.size()) LATER.add(new Later());
             Later l = LATER.get(laters++);
-            l.rig = rig; l.x = x; l.y = y; l.z = z; l.partial = partial; l.block = Game.light(true); l.sky = Game.light(false); l.through = false;
+            l.rig = rig; l.x = x; l.y = y; l.z = z; l.partial = partial; l.block = Game.light(true); l.sky = Game.light(false); l.through = false; l.whole = true;
             l.sneak = rig.sneaks && who instanceof EntityPlayer;
             if (rig.pieces.length + rig.rest.length > 0 || rig.thing >= 0 || rig.unseen && rig.real) build(rig, l);
         } finally { taking = false; }
@@ -234,6 +243,23 @@ public final class Bodies {
         model.setRotationAngles(swing, amount, age, head, pitch, PIXEL, rig.who);
     }
 
+    private static final BlockPos.MutableBlockPos place = new BlockPos.MutableBlockPos();
+    private static final Sight.Blocks BLOCKS = (x, y, z) -> {
+        net.minecraft.world.World in = Minecraft.getMinecraft().theWorld;
+        return y >= 0 && y < 256 && in.getBlockState(place.set(x, y, z)).getBlock().isOpaqueCube();
+    };
+
+    /** Asked for each at a moment of their own, about once in 50 ms. */
+    private static boolean hidden(Rig rig, double x, double y, double z) {
+        if (now - rig.looked < 0) return rig.hidden;
+        rig.looked = now + LOOKED - Math.floorMod(now - rig.id * 7_919_000L, LOOKED);
+        RenderManager view = Minecraft.getMinecraft().getRenderManager();
+        Entity eye = Minecraft.getMinecraft().getRenderViewEntity();
+        // The camera can stand behind the player or in front of them.
+        if (Minecraft.getMinecraft().gameSettings.thirdPersonView != 0) return rig.hidden = false;
+        return rig.hidden = Sight.hidden(BLOCKS, view.viewerPosX, view.viewerPosY + eye.getEyeHeight(), view.viewerPosZ, view.viewerPosX + x, view.viewerPosY + y, view.viewerPosZ + z, 2, 0.8, MARGIN);
+    }
+
     private static void build(Rig rig, Later l) {
         EntityLivingBase who = rig.who;
         double x = l.x, y = l.y, z = l.z;
@@ -243,6 +269,10 @@ public final class Bodies {
         float amount = Math.min(1, who.prevLimbSwingAmount + (who.limbSwingAmount - who.prevLimbSwingAmount) * partial), swing = who.limbSwing - who.limbSwingAmount * (1 - partial);
         int block = l.block, sky = l.sky;
         boolean shown = rig.real && (rig.unseen ? mod.shouldRenderInvisOverlay() : mod.shouldRenderChams());
+        // Behind walls a shape is enough. Where nobody could draw it, everybody stays whole.
+        boolean flat = shown && !rig.unseen && walls != FULL && !HandOver.asked(), whole = !flat || !skip || !hidden(rig, x, y, z);
+        l.whole = whole;
+        l.through = shown && !rig.unseen && !flat;
         if (rig.pieces.length > 0 || shown || rig.thing >= 0) {
             pose(rig, swing, amount, age, head, pitch, partial);
             ModelRenderer[] parts = rig.bones;
@@ -257,9 +287,10 @@ public final class Bodies {
             int hidden = 0, marks = 0;
             if (shown) {
                 OverlayColorResolver.Color color = rig.unseen ? OverlayColorResolver.invisiblePlayer() : OverlayColorResolver.colorFor((EntityPlayer) who), dark = color.darker();
-                if (!rig.unseen) { hidden = Boxes.color(color.red, color.green, color.blue, FILL); marks = Boxes.SEEN_THROUGH; through = true; }
-                int state = Boxes.state(block, sky, 0, rig.unseen ? Boxes.FRONT : 0);
-                int fill = Boxes.color(color.red, color.green, color.blue, rig.unseen ? UNSEEN_FILL : FILL), edge = Boxes.color(dark.red, dark.green, dark.blue, rig.unseen ? UNSEEN_EDGE : EDGE);
+                if (!rig.unseen) through = true;
+                if (!rig.unseen && !flat) { hidden = Boxes.color(color.red, color.green, color.blue, FILL); marks = Boxes.SEEN_THROUGH; }
+                int state = Boxes.state(block, sky, 0, rig.unseen ? Boxes.FRONT : whole ? 0 : Boxes.WHOLE);
+                int fill = Boxes.color(color.red, color.green, color.blue, rig.unseen ? UNSEEN_FILL : !flat ? FILL : walls == FLAT ? SHAPE : 0), edge = Boxes.color(dark.red, dark.green, dark.blue, rig.unseen ? UNSEEN_EDGE : EDGE);
                 float mx = (float) x, my = (float) y + rig.scale * LIFT, mz = (float) z;
                 // The first six matrices are the plain parts; around each lies its outer layer.
                 for (int i = 0; i < 6; i++) for (Shape shape : shapes(parts[6 + i])) {
@@ -267,6 +298,7 @@ public final class Bodies {
                     edges.plain(shape, poses, i * Pose.SIZE, GROWN, mx, my, mz, edge, state);
                 }
             }
+            if (!whole) return;
             boolean hurt = who.hurtTime > 0;
             if (hurt) flash(rig, partial);
             int plain = Boxes.state(block, sky, 0, marks), red = Boxes.state(block, sky, 1, marks);
@@ -280,7 +312,6 @@ public final class Bodies {
             }
         }
         l.body = body; l.swing = swing; l.amount = amount; l.age = age; l.head = head; l.pitch = pitch;
-        l.through = shown && !rig.unseen;
     }
 
     static void end() {
@@ -292,7 +323,7 @@ public final class Bodies {
                 if (!GlBoxes.bodies()) { again(); return; }
             }
             GlThings.draw();
-            for (int i = 0; i < laters; i++) if (LATER.get(i).rig.rest.length > 0) later(LATER.get(i));
+            for (int i = 0; i < laters; i++) if (LATER.get(i).whole && LATER.get(i).rig.rest.length > 0) later(LATER.get(i));
             if (laters > 0) { GlStateManager.disableBlend(); GlStateManager.enableCull(); GlStateManager.color(1, 1, 1, 1); }
             if (fills.count() > 0) GlBoxes.outlines();
             // What comes after somebody in the game, names and the events of other mods, has to find them drawn.
