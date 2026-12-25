@@ -24,15 +24,15 @@ word one to two seconds earlier.
 
 ### Our own OpenGL on Metal
 
-C, 2026-12-25. [Our library](../src/mac/atwgl/README.md) in the running game against Apple's OpenGL: 40 players, 30 named stands, motion blur, map and outlines on, 12 chunks. Average FPS / 1% low, two seconds a round. One start each, so the
-order was Apple, ours, ours, Apple at the first size and ours, Apple at the next two.
+C, 2026-12-25. [Our library](../src/mac/atwgl/README.md) in the running game against Apple's OpenGL: 40 players, 30 named stands, motion blur, map and outlines on, 12 chunks. Average FPS / 1% low, two seconds a round. Two starts each: Apple,
+ours, ours, Apple at the first size and ours, Apple, Apple, ours at the next two.
 
 | Picture | Apple's OpenGL | Ours |
 |---|---|---|
 | 2400×1560 | 262/86, 262/119, 264/123, 257/109, 268/89, 257/124 | 458/250, 477/213, 424/31, 476/263, 455/184, 473/259. The 31 was one shader compiled in play, built beforehand since |
-| 2560×1440 | 267/122, 262/124 | 463/252, 476/263 |
-| 3024×1964, full screen | 199/100, 194/99 | 349/209, 360/140 |
-| 2716×1698, [the lobby](LOBBY.md), one round of 19 s each | 193/104 | 368/197 |
+| 2560×1440 | 267/122, 262/124, 244/125, 243/83 | 463/252, 476/263, 456/246, 472/185 |
+| 3024×1964, full screen | 199/100, 194/99, 184/97, 182/97 | 349/209, 360/140, 347/206, 359/196 |
+| 2716×1698, [the lobby](LOBBY.md), one start and one round of 19 s each | 193/104 | 368/197 |
 
 | Step, one frame of the older recording, replayed back to back | Per frame, ms | Pixels |
 |---|---|---|
