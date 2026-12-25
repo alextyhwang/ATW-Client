@@ -49,6 +49,8 @@ public final class Measure implements Runnable {
     private boolean pressed, fight;
     private double[] pin;
     private String picture;
+    private double drift;
+    private long drifted;
     private boolean ready;
 
     static Path plan() { return plan; }
@@ -167,6 +169,8 @@ public final class Measure implements Runnable {
             case "fps": game.gameSettings.limitFramerate = Integer.parseInt(w[1]); break;
             case "value": { Field field = Class.forName(w[1]).getDeclaredField(w[2]); field.setAccessible(true); say("VALUE " + w[2] + " " + field.get(null)); break; }
             case "shaders": shaders(rest); break;
+            case "bytes": GroundBytes.step(game, w); break;
+            case "drift": drift = Double.parseDouble(w[1]); break;
             case "copy": { // copy FROM|TO, in the game's folder: another level of a pack, or what OptiFine made of it
                 Path from = game.mcDataDir.toPath().resolve(rest.substring(0, rest.indexOf('|'))), to = game.mcDataDir.toPath().resolve(rest.substring(rest.indexOf('|') + 1));
                 if (Files.isDirectory(from)) Files.move(from, to); else Files.copy(from, to, StandardCopyOption.REPLACE_EXISTING);
@@ -398,6 +402,10 @@ public final class Measure implements Runnable {
         EntityPlayerSP me = Minecraft.getMinecraft().thePlayer;
         if (pin != null && me != null) {
             double turn = Frames.busy() ? 25 * Math.sin(System.nanoTime() / 1e9 * 0.9) : 0;
+            // Flight over new ground while it measures: so many blocks a second to the south.
+            long now = System.nanoTime();
+            if (drift != 0 && Frames.busy()) pin[2] += drift * Math.min(0.1, (now - drifted) / 1e9);
+            drifted = now;
             me.capabilities.isFlying = true;
             me.motionX = me.motionY = me.motionZ = 0;
             me.setPosition(pin[0], pin[1], pin[2]);

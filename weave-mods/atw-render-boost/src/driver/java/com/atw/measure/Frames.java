@@ -172,6 +172,7 @@ public final class Frames {
         if (window != null) { Runnable look = window; window = null; look.run(); }
         StateCheck.swap();
         Flip.swap();
+        GroundBytes.swap(net.minecraft.client.Minecraft.getMinecraft());
         Sampler.swap();
         Chip.swap();
         if (limit == Limit.FINISH) GL11.glFinish();

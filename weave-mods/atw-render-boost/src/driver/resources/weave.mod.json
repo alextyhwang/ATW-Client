@@ -2,7 +2,7 @@
     "name": "ATW measurement",
     "modId": "atw-measure",
     "entryPoints": ["com.atw.measure.Start"],
-    "hooks": ["com.atw.measure.SwapHook", "com.atw.measure.SectionHook", "com.atw.measure.DrawHook"],
+    "hooks": ["com.atw.measure.SwapHook", "com.atw.measure.SectionHook", "com.atw.measure.DrawHook", "com.atw.measure.GroundBytesHook"],
     "namespace": "mcp-named",
     "compiledFor": "1.8.9"
 }
