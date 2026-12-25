@@ -43,6 +43,8 @@ M3 Pro, 2560x1440 in a window, 12 chunks, Complementary Reimagined at the same p
 
 On Medium the others reached, with Metal: Mellow 252, MakeUp 159, BSL 73, Complementary Unbound 56. With Apple's OpenGL the game crashed in Apple's driver when Complementary went from Low to Medium.
 
+The whole game takes 7 to 8 GB with a pack, its part on the graphics chip included. It stayed there over seven rounds of flying and building the pack again. A Mac with 8 GB was not tried.
+
 `scripts/mac/shaders/try_packs.py` tries a build: a game that plays itself and ends itself, with pictures, frames and a summary. Its plans: `places` for the pictures and frames above, `packs` for the other packs, Nether, End, F3+T
 and window sizes, `stress` for memory. The same script runs on Windows and Linux. Compare the pictures with those of another renderer: names above heads are faint and the sea has small pale marks with Complementary everywhere.
 

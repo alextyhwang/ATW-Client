@@ -580,7 +580,7 @@ public final class Driver implements Runnable {
             }
             case "looks":
             case "pick": {
-                // looks: what the Shaders page offers, asked as the page asks. pick ID: as a click on that look.
+                // With the Shaders page open (tab 3). looks: what it offers. pick ID: as a click on that look.
                 Class<?> pages = Class.forName("com.atw.rebrand.skin.Shaders");
                 var held = pages.getDeclaredField("LINK");
                 held.setAccessible(true);
@@ -591,17 +591,25 @@ public final class Driver implements Runnable {
                     use.invoke(link, with);
                     break;
                 }
-                if (with.equals("open")) {
-                    var engine = pages.getDeclaredField("ENGINE");
-                    engine.setAccessible(true);
-                    var open = link.getClass().getDeclaredMethod("open", Class.forName("com.atw.rebrand.skin.ShaderEngine"));
-                    open.setAccessible(true);
-                    open.invoke(link, engine.get(null));
-                    break;
-                }
                 var state = link.getClass().getDeclaredMethod("state");
                 state.setAccessible(true);
-                say("looks " + state.invoke(link));
+                Object now = state.invoke(link);
+                StringBuilder all = new StringBuilder(now == null ? "none yet" : "");
+                if (now != null) {
+                    var list = now.getClass().getDeclaredMethod("rows");
+                    list.setAccessible(true);
+                    for (Object row : (List<?>) list.invoke(now)) for (String part : new String[]{"name", "note", "active"}) {
+                        var field = row.getClass().getDeclaredField(part);
+                        field.setAccessible(true);
+                        all.append(part.equals("name") ? "; " : " ").append(field.get(row));
+                    }
+                    for (String part : new String[]{"offer", "level", "status"}) {
+                        var get = now.getClass().getDeclaredMethod(part);
+                        get.setAccessible(true);
+                        all.append(" | ").append(get.invoke(now));
+                    }
+                }
+                say("looks " + all);
                 break;
             }
             //#if MC >= 260300

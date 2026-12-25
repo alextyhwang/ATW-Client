@@ -183,6 +183,8 @@ class Run:
     def memory(self, when):
         """All of the process, on a Mac with what it holds on the graphics chip, and Java's part."""
         pid = str(self.process.pid)
+        if "log" in self.about:
+            pid = (subprocess.run(["pgrep", "-n", "-f", str(self.game.parents[2]) + "/runtime/"], capture_output=True, text=True).stdout.split() or [pid])[0]
         whole = "?"
         if sys.platform == "darwin":
             told = subprocess.run(["footprint", pid], capture_output=True, text=True, timeout=30).stdout
@@ -224,11 +226,10 @@ class Run:
 
     def launcher(self, packs):
         """What a player does: started by the launcher, the look chosen as on the Shaders page."""
-        self.do("looks open; wait 100; looks", 20)
-        self.look("picked", "pick reimagined; wait 200")
+        self.do("tab 3; wait 80; looks; snap try-page; wait 8; pick reimagined; wait 260; looks; snap try-page-chosen; wait 8; close; wait 10", 60)
+        self.look("chosen", "wait 1", 5)
         self.memory("with the look")
-        self.do("looks; pick mellow; wait 200; pack; looks; snap try-second; wait 8", 40)
-        self.do("pick; wait 60; pack", 20)
+        self.do("tab 3; wait 40; pick mellow; wait 160; looks; close; wait 30; pack; snap try-second; wait 8", 60)
 
     def medium(self, packs):
         """The places with Medium alone, for a renderer that does not survive a change of the pack."""
