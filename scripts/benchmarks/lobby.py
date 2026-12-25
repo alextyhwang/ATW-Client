@@ -27,7 +27,7 @@ FIRST = ['free', 'scale 3', 'connect 127.0.0.1:PORT', 'wait 60', 'close', 'fps 2
 # A program that keeps the game off the screen: open prints {"name"}, launch --desktop NAME --cwd DIR -- PROGRAM, close NAME.
 # ATW_DESKTOP_SHARED names one that is there already and stays.
 # The first is compared with the second: a quarter of the pixels. What costs the same there is not pixels.
-SIZES = ('2296x1292', '1148x646', '2560x1440')
+SIZES = ('2296x1292', '1148x646', '2560x1440') if WINDOWS else ('1280x720', '640x360', '1920x1080')
 DESKTOP = os.environ.get('ATW_DESKTOP')
 
 
@@ -183,6 +183,7 @@ def show(name, found):
     if 'draws' in n: print(f'          {n["draws"]:.0f} draws a frame')
     seen = found.get('seen')
     if seen: print(f'          others used {seen["others"]:.1f} cores, at most {seen["peak"]:.1f}; the game {seen["game"]:.1f}; chip {seen["busy"]:.0f} % busy, never below {seen["clock"]} MHz; Java compiled {n["compiler"] / 1000:.1f} s' + ('   DISTURBED' if lobby_rounds.disturbed(seen) else '') + ('   WAITED FOR THE CHIP: is another program drawing?' if seen['game'] < .85 else '') + (f' by {found["who"]}' if found.get('who') else ''))
+    if seen and seen.get('laptop'): core, power, heat = seen['laptop']; print(f'          fastest core at {core:.0f} MHz; the chip was braked by its power limit {power:.0f} % of the time, by heat {heat:.0f} %')
 
 
 def main():
