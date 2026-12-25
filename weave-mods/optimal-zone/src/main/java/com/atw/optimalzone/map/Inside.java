@@ -145,6 +145,7 @@ public final class Inside {
             coverTicks = Math.min(0, coverTicks);
             if (++uncoverTicks >= UNCOVER_TICKS) opened = false;
         }
+        boolean tried = trying;
         trying = false;
         int again = ++sinceChange < AGAIN_WITHIN ? AGAIN_TICKS : 0;
         if (inside) {
@@ -156,6 +157,7 @@ public final class Inside {
             coverTicks = -AGAIN_TICKS;
         } else if (covered && closed >= ENTER) {
             trying = true;
+            if (!tried && change.resting(false)) slice.renew();
             if (++enterTicks < (closed >= SURE ? SURE_TICKS : ENTER_TICKS) + again) return;
             inside = true;
             trying = false;
@@ -191,6 +193,8 @@ public final class Inside {
             }
             if (wall || sky < SKY_COLUMNS) closed++;
         }
+        // On the way out there is no ceiling to go by, and the room is still in the picture.
+        if (!covered || closed < STAY) return;
         // Half of the ceiling around is lower than this. A stairwell or a gap does not lift it to the next floor.
         Arrays.sort(ceilings, 0, count);
         want(at, Math.max(at + CUT_LEAST, Math.min(at + CUT_MOST, ceilings[(count - 1) / 2] - 1)));
@@ -203,7 +207,7 @@ public final class Inside {
 
     /** A jump must not move the slice, stairs must. */
     private void want(int at, int height) {
-        if (cut == Ground.NONE || Math.abs(at - level) >= CUT_JUMP) cutTicks = CUT_TICKS;
+        if (cut == Ground.NONE || !inside && !trying || Math.abs(at - level) >= CUT_JUMP) cutTicks = CUT_TICKS;
         else if (at == level && height == cut) cutTicks = 0;
         else cutTicks += PROBE_EVERY;
         if (cutTicks < CUT_TICKS) return;
@@ -227,7 +231,7 @@ public final class Inside {
         int bx = floor(x), bz = floor(z);
         sincePass++;
         int away = Math.max(Math.abs(bx - slice.centerX()), Math.abs(bz - slice.centerZ()));
-        boolean due = !slice.whole() && !slice.running() || sincePass >= PASS_TICKS && (stale || away >= WALKED)
+        boolean due = !slice.begun() || !slice.whole() && !slice.running() || sincePass >= PASS_TICKS && (stale || away >= WALKED)
                 || !slice.running() && (away > 0 || sincePass >= Math.max(REST_LEAST, Math.min(REST_MOST, slice.size() / 200)));
         if (due) {
             int before = slice.cut();

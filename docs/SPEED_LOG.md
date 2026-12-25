@@ -52,6 +52,8 @@ word one to two seconds earlier.
 
 | Change | Before | After | Kept |
 |---|---|---|---|
+| December 25: 1.8.9, our map in three draws of one list of corners (`MapBatch`) instead of about five calls for each corner. The map's own time per frame, middle of 9,000 frames with four players on it; with 100 players in the lobby. Same picture | A 0.034 ms; 0.24 to 0.28 ms | A 0.020 ms; 0.09 to 0.15 ms, its look at the ground included | yes |
+| The map of a room made on joining a world instead of at the first door (`Inside.make`). The first tick inside, replayed without a game | A 9 to 40 ms | A 6 ms at most, middle of the first second 3 | yes |
 | 1.8.9: the wood of item frames kept as one mesh (`FrameWood`) instead of a draw for each of its sides | A in the lobby, 40 frames 0.34 ms; B 0.54 ms; C all entities 8.6 ms | A 0.09 ms, the whole frame 0.37 ms less, 3 standard errors; B 0.19 ms; C 7.9 ms, 3 standard errors | yes |
 | 1.8.9: maps in item frames in one draw from one texture (`FrameMaps`) | A in the lobby, 24 maps: 0.24 ms for all frames; B, 50 maps in view, all entities 0.51 and 0.50 ms | A 0.20 ms; B 0.23 and 0.22 ms | yes |
 | 1.8.9: round shadows in one draw (`Shadows`). In the lobby on A the difference is lost in the noise | B, 64 animals, all entities 2.31 and 2.31 ms | 1.95 and 2.00 ms | yes |

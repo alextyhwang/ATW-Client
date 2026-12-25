@@ -124,9 +124,9 @@ A name costs Lunar about 60 calls to OpenGL. With `ATW_CROWD_NAMES` (on where th
 - The frame stays straight and the ground turns inside, through its texture places. Turning the shape itself would show its corners.
 - Range counts across the ground only: height never removes a player. Whoever is below 0 falls into the void and turns gray. Invisible players that are loaded stay on the map.
 - Automatic zoom comes closer for players nearby, and waits before it goes back (`AutoZoom`). In a Bed Wars game your own team does not count, but players without a known team do.
-- **Three draws, whatever is on the map** (`MapBatch`): what lies behind the ground, the ground with its shader, and everything above it. Shapes and faces go into one list of corners. Plain colors come from
-  a white texel in the faces' picture, so nothing has to change between them. Shapes that never change (`MapPen.stamp`) are kept as corners and only moved. Until it is measured the list goes out
-  corner by corner, OpenGL's oldest way, which is slow; `-Datwoverlay.mapArrays=true` sends it in one go.
+- **Three draws, whatever is on the map**, and one more while it [changes between surface and room](../../../docs/MAP.md#caves-and-rooms) (`MapBatch`): what lies behind the ground, the ground with its shader, and everything above it. Shapes and faces go into one list of corners. Plain colors come from
+  a white texel in the faces' picture, so nothing has to change between them. Shapes that never change (`MapPen.stamp`) are kept as corners and only moved. `-Datwoverlay.mapArrays=false` sends the same list
+  corner by corner, OpenGL's oldest way, which is slower.
 - On OpenGL 3.0 the faces are copied from 64 by 64 skins into that picture (`HeadAtlas`), at most eight per frame so that many joins at once do not make a long frame. A skin keeps its place while others come
   and go; in a lobby somebody does every second. Faces that are not there yet and skins of other sizes are drawn from the skin itself, each with a draw of its own, and so are all where the picture cannot be used.
   `-Datwoverlay.headAtlas=false` always does.

@@ -72,6 +72,8 @@ dark. Walls have the color of the block one sees from the inside, and ores have 
 - **The new map is ready first**: `Inside.show` waits until everything the map can show is known and sent, for a second at most: each place within 24 blocks, and every second
   one farther away, from which the others are filled. Before this, half of the new map was dark for almost a second. The slice looks at the player's own room first and at what lies under the sky
   after it, because through an open door it runs over the whole landscape. Until the room is shown a tick may take 1.5 ms for it.
+  What an earlier visit found does not count (`Slice.renew`), and on the way out the height of the cut stays, or the open sky would lift it over the roof: a house entered again
+  showed its roof for a second.
 - **The change** (`MapChange`) takes 340 ms, slow at both ends (the menus' own curve is too quick in its middle, on a map it looks like a jump): the new map grows from the player outwards, with a soft edge, over the old one. Who turns round
   halfway sees it go back from where it is. The big map's zoom glides along; players, frame and compass are drawn once, over both, and never jump. With "less motion"
   (`-Datw.calm`) it is a plain fade of 120 ms. Only while it runs the ground is drawn twice. Where the shader does not work there is no change to see.

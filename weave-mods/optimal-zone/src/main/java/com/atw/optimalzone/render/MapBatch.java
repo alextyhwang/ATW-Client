@@ -19,7 +19,7 @@ import java.util.Map;
 final class MapBatch implements MapPen {
     static final int CORNER = 5;
     /** The way back, also while the game runs: corner by corner, as OpenGL's oldest calls do it. */
-    static boolean arrays = Boolean.parseBoolean(System.getProperty("atwoverlay.mapArrays", "false"));
+    static boolean arrays = Boolean.parseBoolean(System.getProperty("atwoverlay.mapArrays", "true"));
     private static final int WHITE_U = Float.floatToRawIntBits(1 - 0.5F / HeadAtlas.WIDTH), WHITE_V = Float.floatToRawIntBits(1 - 0.5F / HeadAtlas.HEIGHT);
     private static final boolean LITTLE = ByteOrder.nativeOrder() == ByteOrder.LITTLE_ENDIAN;
 

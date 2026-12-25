@@ -34,7 +34,7 @@ final class Slice {
      * waits at the back, from the end downwards, or a landscape in front of a door would keep the next room waiting.
      */
     private final int[] queue = new int[2 * SIZE * SIZE];
-    private int head, tail, laterHead, laterTail, pass, centerX, centerZ, level, cut, lowest, runFloor, runRoof;
+    private int head, tail, laterHead, laterTail, pass, before, centerX, centerZ, level, cut, lowest, runFloor, runRoof;
     private boolean running, swimming;
 
     Slice(Changes changes) {
@@ -44,7 +44,7 @@ final class Slice {
     void clear() {
         Arrays.fill(found, 0);
         running = false;
-        head = tail = laterHead = laterTail = pass = 0;
+        head = tail = laterHead = laterTail = pass = before = 0;
         cut = Ground.NONE;
     }
 
@@ -57,10 +57,20 @@ final class Slice {
         return pass > 1 || pass == 1 && !running;
     }
 
+    /** The player comes from elsewhere: what the passes until now found stays, but says nothing about the room they are in now. */
+    void renew() {
+        before = pass;
+    }
+
+    /** Whether a pass has begun since then. */
+    boolean begun() {
+        return pass > before;
+    }
+
     /** Whether it knows the player's own room up to so many blocks away. It looks from the player outwards. */
     boolean knows(int blocks) {
-        if (whole()) return true;
-        if (pass == 0) return false;
+        if (!begun()) return false;
+        if (pass > before + 1 || !running) return true;
         if (head == tail) return true;
         int dx = x(queue[head]) - centerX, dz = z(queue[head]) - centerZ;
         return dx * dx + dz * dz > blocks * blocks;

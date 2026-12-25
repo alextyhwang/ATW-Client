@@ -245,6 +245,52 @@ class InsideTest {
         shown(63, 5, 0);
     }
 
+    /** Goes there and says how many places between the corners are not yet as they will be when the map changes. */
+    private int unfinished(double toX, double toZ, int x1, int z1, int x2, int z2) {
+        x = toX;
+        z = toZ;
+        until(true, 60);
+        int wide = x2 - x1 + 1;
+        int[] first = new int[wide * (z2 - z1 + 1)];
+        for (int i = 0; i < first.length; i++) first[i] = pixel(x1 + i % wide, z1 + i / wide);
+        ticks(300);
+        int wrong = 0;
+        for (int i = 0; i < first.length; i++) if (first[i] != pixel(x1 + i % wide, z1 + i / wide)) wrong++;
+        return wrong;
+    }
+
+    @Test void theRoomIsWholeWhenItsMapComesOnEveryVisit() {
+        blocks.house(-10, -8, 10, 8, 63, 4);
+        blocks.house(-10, -8, 10, 8, 68, 4);
+        blocks.fill(0, 64, 8, 0, 65, 8, AIR);
+        blocks.house(16, -8, 30, 8, 63, 7);
+        z = 16.5;
+        ticks(200);
+        for (int visit = 1; visit <= 3; visit++) {
+            assertEquals(0, unfinished(0.5, 0.5, -10, -8, 10, 8), "visit " + visit);
+            z = 16.5;
+            until(false, 60);
+            ticks(visit * 60);
+        }
+        assertEquals(0, unfinished(23.5, 0.5, 16, -8, 30, 8), "the house next door");
+    }
+
+    @Test void whatAnEarlierVisitFoundIsNotTheRoomOneIsIn() {
+        blocks.house(-4, -4, 4, 4, 63, 3);
+        Slice slice = new Slice((px, pz) -> {});
+        assertFalse(slice.knows(8));
+        slice.begin(blocks, 0, 64, 0, 66);
+        assertFalse(slice.knows(8), "nothing looked at yet");
+        slice.step(blocks, Long.MAX_VALUE);
+        assertTrue(slice.knows(8));
+        slice.renew();
+        assertFalse(slice.knows(8), "found before");
+        slice.begin(blocks, 0, 64, 0, 66);
+        assertFalse(slice.knows(8));
+        slice.step(blocks, Long.MAX_VALUE);
+        assertTrue(slice.knows(8));
+    }
+
     @Test void hillsAndRoofsAroundFollowTheHeightOfTheFloorWithinASecond() {
         blocks.house(-4, -4, 4, 4, 63, 4);
         blocks.house(-4, -4, 4, 4, 68, 4);
