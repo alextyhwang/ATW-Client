@@ -197,7 +197,10 @@ public final class SettingsPage {
             part(rows, place[1], settings);
         }
         switch (group) {
-            case SettingsSide.GENERAL -> part(rows, "New in this version", lost());
+            case SettingsSide.GENERAL -> {
+                part(rows, "Names", List.of(com.atw.modern.feature.NameMarks.row()));
+                part(rows, "New in this version", lost());
+            }
             case SettingsSide.PERFORMANCE -> SodiumOptions.all().forEach((mod, settings) -> {
                 int at = rows.size();
                 part(rows, mod, settings);

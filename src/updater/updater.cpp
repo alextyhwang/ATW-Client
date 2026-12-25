@@ -83,6 +83,7 @@ void UpdateWork::tell(UpdateNews::Step step, double done, const QString& problem
     now.old = package.version;
     now.version = ready.valid() ? ready.version : latest.version;
     now.news = ready.valid() ? ready.news : latest.news;
+    now.big = ready.valid() ? ready.big : latest.big > package.build;
     emit changed(now);
 }
 
@@ -258,7 +259,7 @@ void UpdateWork::look() {
         if (place != each.name)
             places.insert(each.name, place);
     }
-    Swap::Ready plan{package.build, latest.build, package.version, latest.version, latest.news, {}, {}, {}};
+    Swap::Ready plan{package.build, latest.build, package.version, latest.version, latest.news, {}, {}, {}, latest.big > package.build};
     for (const QString& old : package.files)
         if (Update::allowed(old) && !names.contains(old)) {
             if (unit(old) != old)
@@ -356,7 +357,7 @@ bool UpdateWork::make(const Update::File& file) {
 }
 
 void UpdateWork::build() {
-    Swap::Ready plan{package.build, latest.build, package.version, latest.version, latest.news, ready.put, ready.remove, {}};
+    Swap::Ready plan{package.build, latest.build, package.version, latest.version, latest.news, ready.put, ready.remove, {}, latest.big > package.build};
     ready = {};
     QDir(swap.path(QStringLiteral("new"))).removeRecursively();
     qint64 all = 0, done = 0;
@@ -515,7 +516,7 @@ void Updater::rest(bool on) {
 }
 
 void Updater::undo() {
-    const QString why = QStringLiteral("%1 did not start. You still have the old one.").arg(now.version);
+    const QString why = QStringLiteral("The update did not start. You still have the old one.");
     QMetaObject::invokeMethod(work, [work = work, why]() { work->undo(why); });
 }
 
@@ -537,6 +538,7 @@ UpdateNews Updater::justMade() {
         news.old = ready.old;
         news.version = ready.version;
         news.news = ready.news;
+        news.big = ready.big;
     }
     return news;
 }

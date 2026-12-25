@@ -155,6 +155,7 @@
     "zoom": "optifine zoom, magnify, spyglass, scope, binoculars, closer"
   },
   "settings": {
+    "atw/clientMarks": "lunar, client logo, client icon, who uses, nametag icon",
     "options.fov": "field of view, camera angle, view angle, wide, vision",
     "options.fovEffectScale": "dynamic fov, sprint fov, speed fov, bow zoom, motion sickness",
     "of.options.DYNAMIC_FOV": "sprint fov, speed fov, fov effects, bow zoom, zoom out",
@@ -362,7 +363,6 @@
     "shieldHeight": "low shield, small shield, block, hand",
     "overlay_mod/waterSourceOutline": "water block, source block, liquid, find water",
     "overlay_mod/oreOutlines": "ores, diamonds, highlight ore, glowing ores",
-    "general/smartDisconnect": "leave confirm, are you sure, quit warning, disconnect",
     "general/verifyTransfers": "server transfer, redirect, security, cookies",
     "general/autoReconnect": "rejoin, kicked, lost connection, disconnected",
     "general/streamerMode": "hide ip, recording, obs, twitch, privacy",

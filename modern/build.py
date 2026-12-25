@@ -20,8 +20,8 @@ SHARED = [LEVELHEAD / "com/atw/levelhead" / n for n in (
     "config/LevelHeadConfig.java", "data/LevelheadProvider.java", "data/LevelTag.java", "data/HttpJsonClient.java", "data/BedwarsPlayerStats.java",
     "data/BedwarsFetchResult.java", "data/BedwarsStatFormatter.java", "data/HypixelBedwarsProvider.java")] + [REBRAND / n for n in (
     "connect/Attempt.java", "connect/Pulse.java",
-    "hook/LunarNames.java", "look/Account.java", "look/Body.java", "look/Look.java", "look/LookException.java", "look/Problem.java", "look/Profile.java", "look/ProfileApi.java",
-    "look/IncludedSkins.java", "look/RecentSkins.java", "look/SkinImage.java", "look/SkinList.java", "skin/Columns.java", "skin/HudMenu.java", "skin/Icon.java", "skin/LauncherLink.java", "skin/LookPage.java", "skin/ModAbout.java", "skin/ModCard.java", "skin/Crown.java", "skin/QuitBox.java", "skin/ProfileKeys.java", "skin/ModSections.java", "skin/ModSide.java", "skin/PackLink.java", "skin/PackLooks.java", "skin/PackSide.java", "skin/PacksPage.java", "skin/Page.java", "skin/Pictures.java", "skin/Reveal.java",
+    "hook/LunarNames.java", "look/Account.java", "look/Body.java", "look/Certificate.java", "look/Look.java", "look/LookException.java", "look/Problem.java", "look/Profile.java", "look/ProfileApi.java",
+    "look/IncludedSkins.java", "look/RecentSkins.java", "look/SkinImage.java", "look/SkinList.java", "marks/Answers.java", "marks/AtwService.java", "marks/DawnPresence.java", "marks/Mark.java", "marks/Marks.java", "skin/MarkRow.java", "skin/Columns.java", "skin/HudMenu.java", "skin/Icon.java", "skin/LauncherLink.java", "skin/LookPage.java", "skin/ModAbout.java", "skin/ModCard.java", "skin/Crown.java", "skin/AskBox.java", "skin/Question.java", "skin/QuitBox.java", "skin/ProfileKeys.java", "skin/ModSections.java", "skin/ModSide.java", "skin/PackLink.java", "skin/PackLooks.java", "skin/PackSide.java", "skin/PacksPage.java", "skin/Page.java", "skin/Pictures.java", "skin/Reveal.java",
     "skin/GuiScale.java", "skin/Living.java", "skin/Air.java", "skin/MovingPicture.java", "skin/Scroll.java", "skin/Search.java", "skin/FoundMods.java", "skin/Offered.java", "skin/Room.java", "skin/ShaderEngine.java", "skin/ShaderLink.java", "skin/ShaderPictures.java", "skin/ShaderPreview.java",
     "skin/Shaders.java", "skin/ShadersPage.java", "skin/ShaderTry.java", "skin/SettingsSide.java", "skin/Surface.java", "skin/TextBox.java", "skin/TextLine.java", "skin/Theme.java", "skin/Type.java", "skin/Version.java", "skin/Wheel.java", "skin/Wordmark.java")] + sorted((OVERLAY / "java/com/atw/optimalzone/map").glob("*.java"))
 # Needed to compile our copy of Mod Menu's API, but only Mod Menu itself brings it to the game.
@@ -91,7 +91,7 @@ def look(out):
     res = HERE.parent / "res"
     with zipfile.ZipFile(out / "ATW-look.jar", "w", zipfile.ZIP_DEFLATED) as jar:
         jar.writestr("fabric.mod.json", json.dumps({"schemaVersion": 1, "id": "atw-look", "version": "0.1.0", "name": "ATW Client look", "environment": "client"}, indent=1))
-        jar.write(res / "fonts/Minecraft.ttf", "atw-rebrand/Minecraft.ttf")
+        jar.write(res / "fonts/ATW-Pixel.ttf", "atw-rebrand/ATW-Pixel.ttf")
         for name in ("mod-texts.json", "mod-tabs.json", "search-words.json", "settings-shown.json"):
             jar.write(res / name, "atw-rebrand/" + name)
         for path in sorted((res / "menu").glob("*.jpg")):
@@ -99,6 +99,9 @@ def look(out):
         for path in sorted((res / "mod-icons").glob("*.png")):
             if path.name != "sheet.png":
                 jar.write(path, "atw-rebrand/icons/" + path.name)
+        # The marks beside players' names, as letters of a font (marks/Mark.java).
+        jar.write(res / "marks/row.png", "assets/atw/textures/font/marks.png")
+        jar.writestr("assets/atw/font/marks.json", json.dumps({"providers": [{"type": "bitmap", "file": "atw:font/marks.png", "height": 8, "ascent": 7, "chars": ["\uf5a0\uf5a2\uf5a4"]}]}))
         sounds = ("techno", "ready")
         jar.writestr("assets/atw/sounds.json", json.dumps({name: {"sounds": ["atw:" + name]} for name in sounds}, indent=1))
         for name in sounds:

@@ -24,7 +24,7 @@ public final class BrandingResources implements IResourcePack {
     private String path(ResourceLocation location) {
         // The menu's sounds, from scripts/generate_sounds.py.
         if ("atw".equals(location.getResourceDomain()))
-            return location.getResourcePath().matches("sounds\\.json|sounds/[a-z]+\\.ogg") ? "/atw-rebrand/" + location.getResourcePath() : null;
+            return location.getResourcePath().matches("sounds\\.json|marks\\.png|sounds/[a-z]+\\.ogg") ? "/atw-rebrand/" + location.getResourcePath() : null;
         if (!"lunar".equals(location.getResourceDomain())) return null;
         String path = location.getResourcePath();
         if (path.contains("..") || path.startsWith("/")) return null;

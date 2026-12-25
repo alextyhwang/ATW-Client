@@ -41,7 +41,7 @@ final class GameRows {
             moved("fireHeight", SettingsSide.VIDEO, "Details"), moved("shieldHeight", SettingsSide.VIDEO, "Details"),
             moved("achievements", SettingsSide.GENERAL, "Game"), moved("mainMenuVolume", SettingsSide.SOUNDS, "Main menu"), moved("mainMenuMuted", SettingsSide.SOUNDS, "Main menu"),
             moved("rawMouseInput", SettingsSide.CONTROLS, "Mouse"), moved("disableHotbarScrolling", SettingsSide.CONTROLS, "Mouse"), moved("modernKeybindHandling", SettingsSide.CONTROLS, "Keyboard"),
-            moved("smartDisconnect", SettingsSide.ONLINE, "Servers"), moved("verifyTransfers", SettingsSide.ONLINE, "Servers"), moved("cycleModProfiles", SettingsSide.KEYS, "Client"));
+            moved("verifyTransfers", SettingsSide.ONLINE, "Servers"), moved("cycleModProfiles", SettingsSide.KEYS, "Client"));
 
     private static Map.Entry<String, String[]> moved(String id, String group, String heading) { return Map.entry(id, new String[]{group, heading}); }
 
@@ -164,8 +164,9 @@ final class GameRows {
         return row.says(text);
     }
 
-    private static void after(List<GameRow> rows, String heading, GameRow... more) {
-        for (int i = 0; i < rows.size(); i++) if (rows.get(i).kind == GameRow.Kind.HEADING && rows.get(i).name.equals(heading)) { rows.addAll(i + 1, List.of(more)); return; }
+    private static boolean after(List<GameRow> rows, String heading, GameRow... more) {
+        for (int i = 0; i < rows.size(); i++) if (rows.get(i).kind == GameRow.Kind.HEADING && rows.get(i).name.equals(heading)) return rows.addAll(i + 1, List.of(more));
+        return false;
     }
 
     /** One of the game's own pages. It leads back here. */
@@ -175,6 +176,16 @@ final class GameRows {
 
     private static void general(List<GameRow> rows) {
         Minecraft game = Minecraft.getMinecraft();
+        GameRow marks = new GameRow(GameRow.Kind.SWITCH, MarkRow.NAME) {
+            @Override boolean on() { return Theme.marks(); }
+
+            @Override void flip() { Theme.marks(!Theme.marks()); }
+
+            @Override boolean plain() { return Theme.marks(); }
+
+            @Override void reset() { Theme.marks(true); }
+        }.called(MarkRow.ID).says(MarkRow.TEXT);
+        if (!after(rows, "What others wear", marks)) rows.add(marks);
         rows.add(button("Snooper data", "What Minecraft knows about your computer.", "Show", () -> open(new GuiSnooper(here(), game.gameSettings))));
         GameRow secret = new GameRow(GameRow.Kind.BUTTON, "Super secret settings") {
             @Override void press() { game.entityRenderer.activateNextShader(); }

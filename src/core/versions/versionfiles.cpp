@@ -86,6 +86,11 @@ QString VersionFiles::List::address(const Object& object) const {
     return address(QStringLiteral("https://resources.download.minecraft.net/%1/%2").arg(QString::fromLatin1(object.hash.left(2)), QString::fromLatin1(object.hash)), object.hash);
 }
 
+QString VersionFiles::marks(const QString& root) {
+    const QString file = root + QStringLiteral("/versions/marks.txt");
+    return QFile::exists(file) ? file : QString();
+}
+
 VersionFiles::List VersionFiles::List::load(const QString& root) {
     QFile file(root + QStringLiteral("/versions/files.json"));
     if (!file.open(QIODevice::ReadOnly))

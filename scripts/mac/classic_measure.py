@@ -59,7 +59,7 @@ def plan(old):
 
 
 STARTS = {'points': ['-Datw.retina=false', '-Datw.mac.fast=regions'], 'sharp': ['-Datw.mac.fast=regions'], 'players': ['-Datw.mac.fast=players,regions'],
-          'shipped': ['-Datw.retina=false', '-Datw.mac.fast=false'], 'now': [],    # 1.0.2 against what is on by itself today
+          'shipped': ['-Datw.retina=false', '-Datw.mac.fast=false'], 'now': [],    # v4 against what is on by itself today
           'looks-old': ['-Datw.mac.fast=false'], 'looks-new': ['-Datw.mac.fast=true'], 'looks-points': ['-Datw.retina=false'],    # pictures only
           'mouse': [], 'mouse-before': ['-Datw.retina=false', '-Datw.feel.off=moves'],    # a real mouse in menus and in a world
           'close': ['-Datw.mac.fast=players,regions']}    # the last two once more, in turns

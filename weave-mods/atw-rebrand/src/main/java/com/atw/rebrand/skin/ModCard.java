@@ -5,9 +5,9 @@ package com.atw.rebrand.skin;
  * edges and sizes. The page that owns it handles the clicks.
  */
 final class ModCard {
-    /** An icon has 24 x 24 pixels, each one of the GUI's. A card in the compact list has only its first row. */
-    static final float HEIGHT = 72, STEP = HEIGHT + 4 + 8, COMPACT = 52, PAD = 12;
-    private static final float ICON = 48, NAME = PAD + ICON + 12, DOT = 4;
+    /** Icon, name and switch in one row, and one line below them over the whole card. What is seen has the same room above and below. An icon has 24 x 24 pixels, each a little less than one of the GUI's, but whole real ones (icon). A card in the compact list has only the first row. */
+    static final float HEIGHT = 90, STEP = HEIGHT + 4 + 8, COMPACT = 52, PAD = 12;
+    private static final float ICON = 36, NAME = PAD + ICON + 14, DOT = 4;
     static final String ONLY = "Only in ATW Client";
 
     String icon, name;
@@ -33,11 +33,14 @@ final class ModCard {
         return setting == null ? null : new Search.Hit(Search.INSIDE * 4, setting);
     }
 
-    static boolean overSwitch(float x, float y, float height, boolean compact) { return Page.over(x + Room.card() - 80, y, 80, compact ? height : height / 2); }
+    static boolean overSwitch(float x, float y, float height, boolean compact) { return Page.over(x + Room.card() - 80, y, 80, compact ? height : PAD + ICON); }
 
-    static float nameRoom(boolean switchable) { return Room.card() - NAME - PAD - (switchable ? 56 + 12 : 0); }
+    /** An icon's side in real pixels. At the GUI's own size it outweighs the name beside it, so each of its pixels has 2, 2, 3, 4 and 4 real ones for GUI pixels of 2 to 6. */
+    static int icon() { return 24 * Math.max(2, (int) Math.floor(Paint.cell() * 0.8f)); }
 
-    static float lineRoom() { return Room.card() - NAME - PAD; }
+    static float nameRoom(boolean switchable) { return Room.card() - NAME - PAD - (switchable ? 56 + 8 : 0); }
+
+    static float lineRoom() { return Room.card() - 2 * PAD; }
 
     /** inside is whether the pointer is on the card, live is false for the one being dragged. */
     void draw(float x, float y, float height, boolean compact, boolean live, boolean inside) {
@@ -48,9 +51,10 @@ final class ModCard {
         Paint.rect(left, top + tall, wide, 4 * s, 0xFF19191D);
         Paint.gradient(left, top, wide, tall, 0xFF3C3C41, 0xFF313136);
         Paint.end();
-        float middle = compact ? y + height / 2 : y + PAD + 14, room = nameRoom(switchable);
-        Sprites.draw(Sprites.has(icon) ? icon : "missing", Paint.x(x + PAD), Paint.y(y + (height - ICON) / 2), ICON * s, true);
-        String shown = Page.fit(name, Type.ROW, ours ? room - DOT - 8 : room);
+        float middle = compact ? y + height / 2 : y + PAD + ICON / 2, room = nameRoom(switchable);
+        Sprites.draw(Sprites.has(icon) ? icon : "missing", Paint.x(x + PAD + ICON / 2) - icon() / 2f, Paint.y(middle) - icon() / 2f, icon(), true);
+        float free = ours ? room - DOT - 8 : room;
+        String shown = Page.fit(Page.wide(name, Type.ROW) > free && !about.brief.isEmpty() ? about.brief : name, Type.ROW, free);
         Page.line(shown, x + NAME, middle, Type.ROW, Surface.TEXT);
         if (ours) {
             Paint.begin();
@@ -67,6 +71,6 @@ final class ModCard {
         if (compact) return;
         String words = !state.isEmpty() ? state : also.isEmpty() || beside ? about.line : also, line = Page.fit(words, Type.NOTE, lineRoom());
         if (inside && !line.equals(words)) Page.tip(words);
-        Page.line(line, x + NAME, y + HEIGHT - PAD - 14, Type.NOTE, state.isEmpty() ? Surface.QUIET : warns ? 0xFFFFB45E : Surface.OFF);
+        Page.text(line, x + PAD, y + PAD + ICON + 12, Type.NOTE, state.isEmpty() ? Surface.QUIET : warns ? 0xFFFFB45E : Surface.OFF);
     }
 }

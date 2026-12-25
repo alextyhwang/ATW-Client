@@ -118,6 +118,19 @@ class SpeedMods(unittest.TestCase):
         self.assertEqual((["iris", "metal"], ["iris"]), ([m["id"] for m in mine], mine[1]["without"]))
         self.assertNotIn("system", mine[1])
 
+    def test_a_build_of_our_own_comes_with_the_version(self):
+        mods = [{"id": "iris", "file": "iris.jar", "url": "https://cdn.modrinth.com/iris.jar"},
+                {"id": "puremetal", "file": "theirs.jar", "url": "https://cdn.modrinth.com/theirs.jar", "without": ["iris"], "system": "darwin/arm64"}]
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertEqual({}, server.builds_of(folder, "26.4.1"))
+            jar = Path(folder) / "pure-metal-1.4.0+atw.1.jar"
+            jar.write_bytes(b"ours")
+            self.assertEqual({}, server.builds_of(folder, "26.3"))
+            theirs, ours = package.speed_for(mods, "darwin/arm64", server.builds_of(folder, "26.4.1"))
+            self.assertEqual("https://cdn.modrinth.com/iris.jar", theirs["url"])
+            self.assertEqual(("versions/mods/" + jar.name, jar.name, 4, ["iris"]), (ours["url"], ours["file"], ours["size"], ours["without"]))
+            self.assertEqual(hashlib.sha512(b"ours").hexdigest(), ours["sha512"])
+
     def test_an_older_sodium_is_taken_for_iris(self):
         self.shop.put("sodium", ("release", jar(id="sodium", version="0.9.1"), []), ("beta", jar(id="sodium", version="0.9.2-beta.1"), []),
                       ("release", jar(id="sodium", version="0.9.3", breaks={"iris": "<2"}), []), ("release", jar(id="sodium", version="0.9.4", breaks={"iris": "<2"}), []))
@@ -167,7 +180,7 @@ class SpeedMods(unittest.TestCase):
 
     def test_every_mod_has_a_short_line_and_a_longer_text(self):
         groups = json.loads((ROOT / "res/mod-texts.json").read_text("utf-8"))
-        known = {"name", "line", "group", "tab", "icon", "only", "see", "keys", "cost", "not", "more", "pictures", "options", "1.8.9", "newer"}
+        known = {"name", "line", "group", "tab", "icon", "only", "see", "keys", "cost", "not", "more", "pictures", "options", "short", "1.8.9", "newer"}
         for group, mods in groups.items():
             for mod, text in mods.items():
                 for client in ({}, text.get("1.8.9", {}), text.get("newer", {})):

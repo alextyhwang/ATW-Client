@@ -1,6 +1,6 @@
 """Tell an ATW package about the other Minecraft versions. The launcher downloads the one a player asks for.
 
-python scripts/versions/package.py PACKAGE --cache DIR --mods DIR [--packs DIR] [--server ADDRESS] [--java JAVA] [--install] [VERSION...]
+python scripts/versions/package.py PACKAGE --cache DIR --mods DIR [--packs DIR] [--server ADDRESS] [--marks ADDRESS] [--java JAVA] [--install] [VERSION...]
 
 Writes versions/catalog.json (what a version starts with, read at every start) and versions/files.json (every file it
 needs: where it goes, its hash and size, and who gives it out). Everything is pinned here, our own files too, so no server can
@@ -54,9 +54,17 @@ def order(version):
     return tuple(int(part) for part in version.split("."))
 
 
-def speed_for(mods, system):
-    """The speed mods one system gets."""
-    return [{key: value for key, value in mod.items() if key != "system"} for mod in mods if mod.get("system", system) == system]
+def speed_for(mods, system, builds=None):
+    """The speed mods one system gets. A build of our own takes the place of Modrinth's file and comes with the version."""
+    chosen = []
+    for mod in mods:
+        if mod.get("system", system) != system:
+            continue
+        mod = {key: value for key, value in mod.items() if key != "system"}
+        if build := (builds or {}).get(mod["id"]):
+            mod.update(file=build.name, url="versions/mods/" + build.name, sha512=digest(build, "sha512"), size=build.stat().st_size)
+        chosen.append(mod)
+    return chosen
 
 
 def digest(path, kind="sha1"):
@@ -199,6 +207,7 @@ def main():
     parser.add_argument("--mods", type=Path, required=True)
     parser.add_argument("--packs", type=Path, help="where pack/convert.py put its ZIPs (private)")
     parser.add_argument("--server", default="", help="https address of our files")
+    parser.add_argument("--marks", help="wss address of services/marks, for the marks beside players' names")
     parser.add_argument("--java", type=Path, help="a Java of this computer, if the package is for another system")
     parser.add_argument("--install", action="store_true")
     parser.add_argument("versions", nargs="*")
@@ -282,6 +291,8 @@ def main():
         files.append(listed.file(f"versions/mods/fabric-api-{name}.jar", value, cache.get(value, api).stat().st_size, api))
         files += [own(options.mods / each, "versions/mods/" + each) for each in (server.LOOK, f"ATW-{version}.jar")]
         files.append(own(setup, SETUP))
+        fast = speed_for(speed.get(version, []), system, server.builds_of(options.mods, version))
+        files += [own(options.mods / mod["file"], mod["url"]) for mod in fast if mod["url"].startswith("versions/")]
         if start := server.start_of(options.mods, version):
             files.append(own(start, f"versions/starts/{version}.txt.gz"))
         entry = {"files": sorted(files), "folders": folders, "jars": jars, "objects": listed.listing(listing)}
@@ -294,7 +305,7 @@ def main():
         catalog.append(({"id": version, "java": f"runtime/java-{major}", "assetIndex": assets["id"], "natives": native_key, "ui": ui["source"],
                          "mainClass": pin["mainClass"], "packFormat": pin["packFormat"], "vulkan": order(version) >= VULKAN_SINCE, "hudCaching": version not in BROKEN_HUD_CACHING,
                          "jvm": pin["jvm"], "classPath": list(classpath), "externalFiles": [n for k, n, *_ in pin["files"] if k == "EXTERNAL_FILE"],
-                         "mods": [f"fabric-api-{name}.jar", server.LOOK, f"ATW-{version}.jar"], "registry": registries[classpath[modern]], "speed": speed_for(speed.get(version, []), system)}, entry))
+                         "mods": [f"fabric-api-{name}.jar", server.LOOK, f"ATW-{version}.jar"], "registry": registries[classpath[modern]], "speed": fast}, entry))
 
     # 1.8.9 has no entry of its own here; its list lies in the package.
     if start := server.start_of(options.mods, "1.8.9"):
@@ -315,6 +326,10 @@ def main():
                                                  "objects": [f"{name} {size} {lists:x}" for name, (size, lists) in sorted(listed.objects.items())], "keep": sorted(listed.keep & {row[0] for row in listed.files}),
                                                  "versions": [{"id": about["id"], **entry} for about, entry in catalog]}))
     write(package / "versions/catalog.json", rows({"format": 2, "versions": [about for about, _ in catalog]}))
+    # In a file of its own, so that no log shows it as part of Java's command line. The game reads it (docs/CLIENT_MARKS.md).
+    (package / "versions/marks.txt").unlink(missing_ok=True)
+    if options.marks:
+        (package / "versions/marks.txt").write_text(options.marks + "\n", "utf-8")
     classic = package / "data/home/.lunarclient/offline/multiver"
     if classic.exists() and subprocess.run([str(java), "-cp", str(setup), "com.atw.start.Patch", "--classic", str(classic)]).returncode:
         raise SystemExit("Lunar's files of 1.8.9 were not changed, see above")

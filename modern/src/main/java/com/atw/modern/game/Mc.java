@@ -100,6 +100,15 @@ public final class Mc {
         //#endif
     }
 
+    /** Whether the F3 screen is open. */
+    public static boolean debugging() {
+        //#if MC >= 12002
+        return mc().getDebugOverlay().showDebugScreen();
+        //#else
+        return mc().options.renderDebug;
+        //#endif
+    }
+
     // ---- the controls on Minecraft's screens
 
     //#if MC >= 11903
@@ -221,6 +230,14 @@ public final class Mc {
         return player.getGameProfile().name();
         //#else
         return player.getGameProfile().getName();
+        //#endif
+    }
+
+    public static java.util.UUID id(PlayerInfo player) {
+        //#if MC >= 12109
+        return player.getProfile().id();
+        //#else
+        return player.getProfile().getId();
         //#endif
     }
 

@@ -207,6 +207,28 @@ final class Pages {
         return out.toString();
     }
 
+    static void turn(String words) {
+        List<String> w = java.util.Arrays.asList(words.split(" "));
+        StringBuilder on = new StringBuilder();
+        for (LunarMods.Mod mod : LunarMods.all()) {
+            if (w.size() > 1 && w.contains(mod.id)) mod.turn(w.get(0).equals("on"));
+            if (mod.on()) on.append(' ').append(mod.id);
+        }
+        System.out.println("[ATWTEST] on" + on);
+    }
+
+    /** Lunar's settings that are a button, after "rows ask"; with MOD ID one of them is pressed. */
+    static void actions(String words) {
+        java.util.ArrayDeque<LunarMods.Option> left = new java.util.ArrayDeque<>();
+        List<String> keys = new java.util.ArrayList<>(LunarMods.GROUPS);
+        for (LunarMods.Mod mod : LunarMods.all()) { keys.add(mod.id); for (LunarMods.Mod child : mod.children) keys.add(child.id); }
+        for (String key : keys) if (LunarMods.options(key) != null) left.addAll(LunarMods.options(key));
+        for (LunarMods.Option o; (o = left.poll()) != null; left.addAll(o.children)) if (o.type.equals("button")) {
+            if (words.isEmpty()) System.out.println("[ATWTEST] action " + o.key + " " + o.id + " " + o.name + (com.atw.rebrand.skin.Offered.out(o.key.toLowerCase(java.util.Locale.ROOT) + "/" + o.id) ? " (not offered)" : ""));
+            else if (words.equals(o.key + " " + o.id)) o.press();
+        }
+    }
+
     static String list() {
         StringBuilder out = new StringBuilder();
         for (LunarMods.Mod mod : LunarMods.all()) out.append(mod.id.toLowerCase()).append(' ');

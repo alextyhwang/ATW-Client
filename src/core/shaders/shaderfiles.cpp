@@ -316,6 +316,13 @@ QString ShaderFiles::usualRenderer() const {
 #endif
 }
 
+bool ShaderFiles::metalRunsPacks() const {
+    const auto& speed = GameVersions::find(id).speed;
+    return std::any_of(speed.begin(), speed.end(), [this](const GameVersions::SpeedMod& mod) {
+        return mod.without.contains(QStringLiteral("iris")) && Atw::Core::GameMods::besideInstead(dir + QStringLiteral("/mods"), mod.id, QStringLiteral("iris"));
+    });
+}
+
 QString ShaderFiles::chosenRenderer() const {
     if (!canChoose(id))
         return {};

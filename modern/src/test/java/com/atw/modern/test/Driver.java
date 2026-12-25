@@ -122,6 +122,10 @@ public final class Driver implements Runnable {
                 break;
             case "bench": Bench.begin(with); wait = 1; break;
             case "crowd": crowd(Integer.parseInt(with)); break;
+            case "marked": marked(Integer.parseInt(with)); break;
+            case "onlunar": onLunar(with.split(" ")); break;
+            case "playerlist": listing = with.equals("on"); break;
+            case "marks": com.atw.rebrand.skin.Theme.marks(with.equals("on")); break;
             case "fly": fly(me); break;
             case "culling": Culling.report(fakes).forEach(Driver::say); break;
             case "escape":
@@ -393,6 +397,13 @@ public final class Driver implements Runnable {
                         Mc.grounded(me), c.safeWalk, fakes.size(), fakes.isEmpty() ? "-" : Outline.glows(fakes.get(0)), fakes.isEmpty() ? "-" : Integer.toHexString(Outline.color(fakes.get(0))),
                         fakes.stream().filter(f -> f.isInvisible()).map(Outline::glows).findFirst().orElse(null), Projectiles.path(1) == null ? "none" : "shown", System.getProperty("java.version")));
                 break;
+            case "turn":
+                // turn on|off ID...: Lunar's mods as their switches do. Without ids: which are on.
+                Pages.turn(with);
+                break;
+            case "actions": Pages.actions(with); break;
+            case "sendon": say("sendon " + SendOn.ask(with)); break;
+            case "shown": say("shown " + com.atw.modern.link.LunarMap.shows()); break;
             case "parts": say("parts " + com.atw.modern.link.LunarMods.describe(with)); break;
             case "point": Pages.point(number(with, 0, 0), number(with, 1, 0), number(with, 2, 1)); break;
             case "down": say("down " + Pages.down(number(with, 0, 0), number(with, 1, 0), number(with, 2, 1))); break;
@@ -557,6 +568,74 @@ public final class Driver implements Runnable {
                 load.invoke(null, with.equals("off") ? "" : with);
                 break;
             }
+            case "pack": {
+                // What draws, the pack Iris has in use, whether it gave up on it, and whether the window is in front: macOS halves the frames of one that is not.
+                var engine = Class.forName("com.atw.rebrand.skin.GameShaders").getDeclaredConstructor();
+                engine.setAccessible(true);
+                Object shaders = engine.newInstance();
+                StringBuilder words = new StringBuilder();
+                for (String ask : new String[]{"renderer", "present", "pack", "works"}) {
+                    var method = shaders.getClass().getMethod(ask);
+                    method.setAccessible(true);
+                    words.append(ask).append('=').append(method.invoke(shaders)).append(' ');
+                }
+                say("pack " + words + "front=" + Mc.mc().isWindowActive());
+                break;
+            }
+            case "looks":
+            case "pick": {
+                // With the Shaders page open (tab 3). looks: what it offers. pick ID: as a click on that look.
+                Class<?> pages = Class.forName("com.atw.rebrand.skin.Shaders");
+                var held = pages.getDeclaredField("LINK");
+                held.setAccessible(true);
+                Object link = held.get(null);
+                if (what.equals("pick")) {
+                    var use = link.getClass().getDeclaredMethod("use", String.class);
+                    use.setAccessible(true);
+                    use.invoke(link, with);
+                    break;
+                }
+                var state = link.getClass().getDeclaredMethod("state");
+                state.setAccessible(true);
+                Object now = state.invoke(link);
+                StringBuilder all = new StringBuilder(now == null ? "none yet" : "");
+                if (now != null) {
+                    var list = now.getClass().getDeclaredMethod("rows");
+                    list.setAccessible(true);
+                    for (Object row : (List<?>) list.invoke(now)) for (String part : new String[]{"name", "note", "active"}) {
+                        var field = row.getClass().getDeclaredField(part);
+                        field.setAccessible(true);
+                        all.append(part.equals("name") ? "; " : " ").append(field.get(row));
+                    }
+                    for (String part : new String[]{"offer", "level", "status"}) {
+                        var get = now.getClass().getDeclaredMethod(part);
+                        get.setAccessible(true);
+                        all.append(" | ").append(get.invoke(now));
+                    }
+                }
+                say("looks " + all);
+                break;
+            }
+            //#if MC >= 260300
+            case "full":
+                // full on|off: full screen, by the option that F11 changes too.
+                Mc.mc().options.fullscreen().set(with.equals("on"));
+                say("full " + Mc.mc().options.fullscreen().get());
+                break;
+            //#endif
+            case "heap":
+                System.gc();
+                say("heap " + (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory() >> 20) + " MB after tidying");
+                break;
+            case "ownlook": {
+                // ownlook OFF|LOW|MEDIUM|HIGH: Pure Metal's own looks.
+                Class<?> looks = Class.forName("io.github.imcinq.puremetal.visual.Shaders");
+                for (var set : looks.getMethods()) if (set.getName().equals("setPreset") && set.getParameterCount() == 1) {
+                    for (Object each : set.getParameterTypes()[0].getEnumConstants()) if (each.toString().equalsIgnoreCase(with)) set.invoke(null, each);
+                }
+                say("ownlook " + looks.getMethod("preset").invoke(null));
+                break;
+            }
             case "options": {
                 // The page of one of our mods, with the Mods page open.
                 Pages.mod(with);
@@ -677,13 +756,14 @@ public final class Driver implements Runnable {
     }
 
     /** fake NAME dx dy dz [invisible]: a player only this client knows, beside us. */
-    private void fake(String[] w) {
+    private void fake(String[] w) { fake(w, new GameProfile(UUID.nameUUIDFromBytes(w[0].getBytes()), w[0])); }
+
+    private void fake(String[] w, GameProfile who) {
         LocalPlayer me = Mc.mc().player;
-        UUID id = UUID.nameUUIDFromBytes(w[0].getBytes());
         //#if MC >= 11900 && MC < 11903
-        RemotePlayer p = new RemotePlayer(Mc.mc().level, new GameProfile(id, w[0]), null);
+        RemotePlayer p = new RemotePlayer(Mc.mc().level, who, null);
         //#else
-        RemotePlayer p = new RemotePlayer(Mc.mc().level, new GameProfile(id, w[0]));
+        RemotePlayer p = new RemotePlayer(Mc.mc().level, who);
         //#endif
         double x = me.getX() + Double.parseDouble(w[1]), y = me.getY() + Double.parseDouble(w[2]), z = me.getZ() + Double.parseDouble(w[3]);
         p.setPos(x, y, z);
@@ -699,6 +779,59 @@ public final class Driver implements Runnable {
         //#endif
         fakes.add(p);
         say("fake " + w[0]);
+    }
+
+    static boolean listing;
+
+    /** The players of the connect server's crowd (scripts/tests/connect/server.py), with ids as real accounts have them: all in the player list, 12 in front of us. */
+    private void marked(int many) throws Exception {
+        net.minecraft.client.multiplayer.ClientPacketListener link = Mc.mc().getConnection();
+        for (int i = 0; i < many; i++) {
+            GameProfile who = new GameProfile(rival("Rival" + i), "Rival" + i);
+            //#if MC >= 11903
+            net.minecraft.client.multiplayer.PlayerInfo info = new net.minecraft.client.multiplayer.PlayerInfo(who, false);
+            link.getListedOnlinePlayers().add(info);
+            for (Class<?> type = link.getClass(); type != Object.class; type = type.getSuperclass()) for (java.lang.reflect.Field field : type.getDeclaredFields()) if (field.getType() == java.util.Map.class && !java.lang.reflect.Modifier.isStatic(field.getModifiers())) {
+                field.setAccessible(true);
+                java.util.Map<Object, Object> map = (java.util.Map<Object, Object>) field.get(link);
+                if (map != null && !map.isEmpty() && map.values().iterator().next() instanceof net.minecraft.client.multiplayer.PlayerInfo) map.put(rival("Rival" + i), info);
+            }
+            //#endif
+            if (i < 12) fake(new String[] {"Rival" + i, String.valueOf((i % 6 - 2.5) * 2.2), "0", String.valueOf(5 + i / 6 * 3)}, who);
+        }
+        say("marked " + link.getOnlinePlayers().size());
+    }
+
+    private static UUID rival(String name) {
+        UUID id = UUID.nameUUIDFromBytes(name.getBytes());
+        return new UUID(id.getMostSignificantBits() & ~0xF000L | 0x4000L, id.getLeastSignificantBits());
+    }
+
+    /** Puts players into what Lunar keeps of its icons, as its service would. */
+    private static void onLunar(String[] names) throws Exception {
+        java.lang.reflect.Method services = Class.forName("com.atw.modern.link.LunarMods").getDeclaredMethod("services", java.util.function.Consumer.class);
+        java.lang.reflect.Method question = Class.forName("com.atw.modern.link.LunarIcons").getDeclaredMethod("question", Class.class);
+        services.setAccessible(true);
+        question.setAccessible(true);
+        java.util.function.Consumer<Object> each = service -> {
+            try {
+                if (service == null || question.invoke(null, service.getClass()) == null) return;
+                Class<?> icon = null;
+                for (java.lang.reflect.Method method : service.getClass().getDeclaredMethods()) if (method.getParameterCount() == 1 && method.getParameterTypes()[0] == UUID.class && !method.getReturnType().isPrimitive() && method.getReturnType() != Object.class) icon = method.getReturnType();
+                Object made = null;
+                for (java.lang.reflect.Constructor<?> maker : icon.getDeclaredConstructors()) if (maker.getParameterCount() == 3) { maker.setAccessible(true); made = maker.newInstance(0xFFFFFFFF, 0, null); }
+                for (java.lang.reflect.Field field : service.getClass().getDeclaredFields()) {
+                    field.setAccessible(true);
+                    Object cache = field.get(service);
+                    if (cache == null) continue;
+                    java.lang.reflect.Method put = null;
+                    for (Class<?> type : field.getType().getInterfaces().length == 0 ? new Class<?>[] {field.getType()} : field.getType().getInterfaces()) for (java.lang.reflect.Method method : type.getMethods()) if (method.getName().equals("put") && method.getParameterCount() == 2) put = method;
+                    if (put != null) for (String name : names) put.invoke(cache, rival(name), made);
+                    if (put != null) say("onlunar " + names.length + " as " + icon.getSimpleName());
+                }
+            } catch (ReflectiveOperationException wrong) { say("ERROR onlunar " + wrong); }
+        };
+        services.invoke(null, each);
     }
 
     /** Players only this client sees, in rows in front of us, as in a full lobby. */

@@ -14,6 +14,7 @@ weave {
         hooks = listOf(
             "com.atw.rebrand.hook.BrandingResourcesHook",
             "com.atw.rebrand.hook.SessionLogRedactionHook",
+            "com.atw.rebrand.hook.LeaveHook",
             "com.atw.rebrand.hook.ItemEntityLogHook",
             // Menu look only: Lunar's shared buttons and main menu, and vanilla buttons.
             "com.atw.rebrand.hook.LunarMenuHook",
@@ -29,7 +30,9 @@ weave {
             "com.atw.rebrand.hook.IconHook", "com.atw.rebrand.hook.RetinaHook", "com.atw.rebrand.hook.CornerHook",
             "com.atw.rebrand.hook.AnswerHook",
             "com.atw.rebrand.hook.FramesHook",
-            "com.atw.rebrand.hook.KeysHook"
+            "com.atw.rebrand.hook.KeysHook",
+            // The mark of a player's client after the name.
+            "com.atw.rebrand.hook.MarkHook"
         )
         mcpMappings()
     }
@@ -61,9 +64,10 @@ tasks.jar {
 }
 tasks.processResources {
     from("../../res/lunar-overrides") { into("atw-branding") }
-    from("../../res/fonts/Minecraft.ttf") { into("atw-rebrand") }
+    from("../../res/fonts/ATW-Pixel.ttf") { into("atw-rebrand") }
     for (words in listOf("mod-texts", "mod-tabs", "search-words", "settings-shown")) from("../../res/$words.json") { into("atw-rebrand") }
     from("../../res/menu") { include("*.jpg", "CREDITS.txt"); into("atw-rebrand/menu") }
+    from("../../res/marks/page.png") { rename { "marks.png" }; into("atw-rebrand") }
     from("../../res/sounds") { include("techno.ogg", "ready.ogg"); into("atw-rebrand/sounds") }
     from("../../res/mod-icons") { include("*.png"); exclude("sheet.png"); into("atw-rebrand/icons") }
     // The plugin generates the authoritative 1.4.1 metadata from weave.configure.
@@ -77,6 +81,8 @@ tasks.test {
     systemProperty("atw.namedJar", System.getenv("ATW_NAMED_JAR") ?: "")
     // Optional: point ATW_LUNAR_JAR at the pinned lunar.jar to check the menu hooks on it.
     systemProperty("atw.lunarJar", System.getenv("ATW_LUNAR_JAR") ?: "")
+    // Optional: point ATW_BAKED at a package's bake.cache to check the marks of players' clients on Lunar's finished classes.
+    systemProperty("atw.baked", System.getenv("ATW_BAKED") ?: "")
     // Optional: point ATW_OPTIFINE_JAR at an mcp-named game with OptiFine in it to check its options.
     systemProperty("atw.optifineJar", System.getenv("ATW_OPTIFINE_JAR") ?: "")
 }

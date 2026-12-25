@@ -138,6 +138,8 @@ public final class Menus {
     private static Screen lunars(Screen screen) {
         String path = path(screen);
         boolean playing = Mc.mc().level != null;
+        Screen question = path == null ? com.atw.rebrand.skin.AskScreen.of(inside(screen), Mc.screen()) : null;
+        if (question != null) return question;
         if (path != null && USED.contains(path)) {
             page = path;
             // The web page may be there already.

@@ -43,6 +43,7 @@ the first line keeps a whole file to some versions. Keep these marks inside `gam
 | Player Outlines, Aim Point, Arrow Path, Base Alerts | as on 1.8.9, but outlines instead of filled silhouettes |
 | Level Head | Bed Wars stats above players. Tab list tags, chat lookups and the game overview exist only on 1.8.9 |
 | Safe Walk | the same |
+| Client badges | [the same](../docs/CLIENT_MARKS.md), a setting and no mod |
 | No Hit Delay | removes the wait after a miss. The attack cooldown of 1.9 stays, because the server decides it |
 | Raw Input, Audio Follow | not here: part of Minecraft since 1.13 and 1.18 |
 | Render Boost | not here: it rewrites 1.8.9's renderer. [Speed mods](../docs/SPEED_MODS.md) do this |

@@ -53,6 +53,9 @@ bool install(const GameVersions::SpeedMod& mod, const QByteArray& jar, const QSt
 // game itself (SpeedMod::without) goes first, otherwise the others do. A mod the player added always goes first.
 // Returns lines for the log.
 QStringList holdBack(const GameVersions::Version& version, const QString& folder, bool ownRenderer = false);
+// Whether every copy of a mod that is there and on says about itself ("atw:beside" under "custom") that it runs beside another one after
+// all. Our own build of Pure Metal does so for Iris (scripts/mac/iris-on-metal).
+bool besideInstead(const QString& folder, const QString& id, const QString& other);
 // The mod that draws the game itself, if this version has one, it is not switched off and the player added nothing it cannot
 // run beside. Null otherwise. It may still have to be downloaded; ready says that it is there and on.
 const GameVersions::SpeedMod* rendererOf(const GameVersions::Version& version, const QString& folder, bool ready = false);

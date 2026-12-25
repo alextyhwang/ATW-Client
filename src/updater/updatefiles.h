@@ -31,6 +31,7 @@ struct Latest {
     QStringList news;
     QByteArray list;        // SHA-256 of the packed list
     qint64 size = 0;
+    qint64 big = 0;         // the build of the last big update: who is older sees the whole scene
 
     bool valid() const { return build > 0; }
     static Latest read(const QByteArray& json, const QString& system);

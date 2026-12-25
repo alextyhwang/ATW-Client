@@ -6,11 +6,19 @@ One version goes out for Windows, Linux and the Mac. People get the small downlo
 Private things stay outside the repository: the server's address, the word in the download line, finished packages, the changed Lunar jars, shared profiles, and the server's folder.
 **Keep the server's folder between releases.** Launchers people have still ask for old files by name.
 
+## Numbers and branches
+
+- **Players see 1.0.0**, everywhere and after every update, until Alex says that it is time for another number. It stands in `CMakeLists.txt`, `modern/start/com/atw/start/Patch.java` and
+  `weave-mods/atw-rebrand/.../skin/Version.java`; a test compares them.
+- **We count v1, v2, v3** (`LCQT_VERSION_TAG` in `CMakeLists.txt`): one more for every release, also a small one. Git tags, [NEWS.md](NEWS.md), logs and our notes use it, nothing a player reads does.
+  v2 to v4 said 1.0.1 and 1.0.2 outside. The launcher makes its prepared starts anew when this number changes, so never forget it.
+- **`main` is the stable branch**: exactly what players have. **`nightly` is ours**: finished work is merged there, from a branch per task.
+- The trial word (step 5) is the channel of `nightly`: copies installed with it update themselves to every nightly, all others only to releases.
+
 ## 1. Prepare
 
-- [ ] The number is the same in `CMakeLists.txt`, `modern/start/com/atw/start/Patch.java` and `weave-mods/atw-rebrand/.../skin/Version.java`. A test compares them.
-      A version can be published again with the same number; the build time tells them apart.
-- [ ] `docs/NEWS.md` has one to three lines for it. `small.py` stops without them.
+- [ ] `LCQT_VERSION_TAG` is one more than on `main`.
+- [ ] `docs/NEWS.md` has one to three lines for it, and `big` behind its number if the scene shall play. `small.py` stops without them.
 - [ ] `python scripts/versions/check.py PACKAGE`: Lunar still gives out every pinned file. If not, pin again ([VERSIONS.md](VERSIONS.md)).
       Ask twice before you believe it: right after an upload some answers fail.
 - [ ] Nothing private in the commits since the last release: paths with a user name, mail addresses, the server's address, the word.
@@ -28,7 +36,7 @@ Start from a copy of the last clean package, never from one somebody plays with.
 - [ ] Copy in the two programs, `java/agents/ATWLunarEnable.jar`, 1.8.9's mods, `branding/`, and `docs/WINDOWS.md` as `README.md`.
 - [ ] `python scripts/clean_package.py PACKAGE` takes out everything personal.
 - [ ] `python scripts/patch_lunar_branding.py PACKAGE/data/home/.lunarclient/offline/multiver` changes Lunar's names and pictures in 1.8.9's jar.
-- [ ] `scripts/versions/server.py FOLDER --mods DIR --packs DIR` fills the server's folder. Then `scripts/versions/package.py PACKAGE ... --server ADDRESS` writes the lists of versions.
+- [ ] `scripts/versions/server.py FOLDER --mods DIR --packs DIR` fills the server's folder. Then `scripts/versions/package.py PACKAGE ... --server ADDRESS --marks ADDRESS` writes the lists of versions; `--marks` is the address of [services/marks](CLIENT_MARKS.md#test-it-and-put-it-online).
 - [ ] Record the starts: play a copy as `scripts/versions/starts.py` describes, twice, once into a world, and let `starts.py COPY PACKAGE` take the caches over. Skipping this makes the first start slow.
 
 ## 4. Linux and Mac
@@ -53,10 +61,9 @@ prepares the version again in the background.
 
 ## 6. Publish
 
-- [ ] Take the trial word's folder and its `get-WORD.json` out of the server's folder, but none of the files by hash.
 - [ ] `scripts/versions/small.py` with the real word for each system. It writes `latest.json`, the list of files and the setup scripts. Films are in the ones for Windows and the Mac.
 - [ ] Upload the server's folder. From here on people get it.
 - [ ] Install it once with the pasted line on each system.
-- [ ] Push the source to `main`.
+- [ ] Bring `nightly` to `main`, tag it with our number (`v5`), and push both branches and the tag.
 - [ ] Copies people play with are brought up to date with `scripts/update_copy.py NEW COPY --backup FOLDER`. It leaves everything of the player alone.
       With an installed small download as NEW (1.8.9 downloaded), COPY updates itself from then on. A full package does not.

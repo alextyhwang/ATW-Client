@@ -41,6 +41,7 @@ void ShaderDesk::open(const QString& version, const QString& gameDir, const QStr
         fps = -1;
     }
     files = next;
+    metalRunsPacks = files.metalRunsPacks();
     renderer = now;
     active = pack;
     inGame = game;
@@ -66,7 +67,7 @@ QVector<ShaderRow> ShaderDesk::rows() const {
     rows << off;
     QStringList shown;
     for (const ShaderLook& look : ShaderLooks::all()) {
-        const ShaderLook::File* file = look.file(files.version(), renderer);
+        const ShaderLook::File* file = offered(look);
         if (!file)
             continue;
         ShaderRow row;
@@ -83,8 +84,11 @@ QVector<ShaderRow> ShaderDesk::rows() const {
         shown << file->name;
         rows << row;
     }
-    // Iris is not in the game then, so a pack could not be loaded either. The game's page has the offer to change that.
-    if (renderer == QLatin1String(ShaderFiles::kMetal))
+    // With Metal Iris is not in the game, so a pack could not be loaded either. The game's page has the offer to change that, if a restart leads to anything.
+    const bool without = !packsRun();
+    if (without && !openGlHelps())
+        return rows.size() > 1 ? rows : rows << ShaderRow{ShaderRow::Kind::Hint, {}, QStringLiteral("No shaders for this version on the Mac yet")};
+    if (without)
         return inGame ? rows : rows << ShaderRow{ShaderRow::Kind::Hint, {}, QStringLiteral("Shaders need OpenGL. The game's Shaders page turns it on.")};
     QVector<ShaderRow> own;
     for (const QString& name : files.packs()) {
@@ -121,17 +125,30 @@ QString ShaderDesk::status() const {
 // The lightest look this version has, or nothing.
 const ShaderLook* ShaderDesk::light() const {
     for (const ShaderLook& look : ShaderLooks::all())
-        if (look.weight == ShaderLook::Weight::Light && look.file(files.version(), renderer))
+        if (look.weight == ShaderLook::Weight::Light && offered(look))
             return &look;
     return nullptr;
+}
+
+// Whether what draws now lets packs run at all: Metal does only with our own build of the mod for it.
+bool ShaderDesk::packsRun() const {
+    return renderer != QLatin1String(ShaderFiles::kMetal) || metalRunsPacks;
+}
+
+const ShaderLook::File* ShaderDesk::offered(const ShaderLook& look) const {
+    return packsRun() ? look.file(files.version(), renderer) : nullptr;
+}
+
+// Whether a start with OpenGL has a look or a pack of the player's own to offer.
+bool ShaderDesk::openGlHelps() const {
+    return ShaderLooks::any(files.version(), QString::fromLatin1(ShaderFiles::kOpenGl)) || (!packsRun() && !files.packs().isEmpty());
 }
 
 ShaderOffer ShaderDesk::offer() const {
     using Action = ShaderOffer::Action;
     const QString gl = QString::fromLatin1(ShaderFiles::kOpenGl);
-    const bool openGl = ShaderFiles::canChoose(files.version()) && renderer != gl && waiting.isEmpty()
-        && (ShaderLooks::any(files.version(), gl) || renderer == QLatin1String(ShaderFiles::kMetal));
-    if (openGl && !ShaderLooks::any(files.version(), renderer))
+    const bool openGl = ShaderFiles::canChoose(files.version()) && renderer != gl && waiting.isEmpty() && openGlHelps();
+    if (openGl && !(ShaderLooks::any(files.version(), renderer) && packsRun()))
         return {QStringLiteral("Shaders need OpenGL on this version."), QStringLiteral("Use OpenGL"), Action::OpenGl};
     if (openGl && troubled)
         return {QStringLiteral("Shaders may work better with OpenGL."), QStringLiteral("Use OpenGL"), Action::OpenGl};
@@ -170,7 +187,8 @@ int ShaderDesk::level() const {
 
 // What a pack starts with: by the memory of the graphics card, one step more for a light one.
 int ShaderDesk::firstLevel(const ShaderLook* look) const {
-    const int level = weak() ? 0 : card.megabytes < 7000 ? 1 : 2;
+    // A Mac shares its memory with the graphics chip, so its size says little: an M3 Pro draws Complementary at 92 FPS on Low and 63 on Medium.
+    const int level = weak() || renderer == QLatin1String(ShaderFiles::kMetal) ? 0 : card.megabytes < 7000 ? 1 : 2;
     return look && look->weight == ShaderLook::Weight::Light ? qMin(2, level + 1) : level;
 }
 
@@ -190,7 +208,7 @@ void ShaderDesk::use(const QString& key) {
     for (const ShaderLook& look : ShaderLooks::all()) {
         if (look.id != key)
             continue;
-        const ShaderLook::File* file = look.file(files.version(), renderer);
+        const ShaderLook::File* file = offered(look);
         if (!file)
             return;
         const QString path = files.folder() + QLatin1Char('/') + file->name;

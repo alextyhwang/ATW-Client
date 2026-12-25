@@ -112,7 +112,7 @@ public:
         const QRect r = option.rect;
         QPainter& painter = *p;
         painter.save();
-        painter.setFont(font(16));
+        painter.setFont(font());
         if (row.kind == PackRow::Kind::Header) {
             painter.fillRect(r, QColor(Color::Edge));
             drawText(painter, QRectF(r).adjusted(kPad, 0, -kPad, 0), row.text, QColor(Color::Label));

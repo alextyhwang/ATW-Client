@@ -99,14 +99,14 @@ final class Page {
     }
 
     /** The y at which capitals of this size have their middle on the given line, where the icons and switches beside them have theirs. */
-    static float top(float middle, float size) { return middle - Type.step(size) * 0.375f; }
+    static float top(float middle, float size) { return middle - 2 * (float) Math.ceil(Type.CAPITALS * Type.step(size) / Type.GRID / 4 - 0.01f); }
 
     /** Text in a row with icons or controls: placed by the middle of its capitals. */
     static void line(String text, float x, float middle, float size, int argb) { text(text, x, top(middle, size), size, argb); }
 
     /** The caret or the highlight of text at y: as far above its capitals as below them, for letters such as g. x and width are real pixels. */
     static void mark(float x, float width, float y, float size, float beyond, int color) {
-        float capitals = Math.round(Type.of(size) * 0.75f), top = Math.round(Paint.y(y)), more = Math.round(beyond * Paint.s);
+        float capitals = Math.round(Type.capitals(Type.of(size))), top = Math.round(Paint.y(y)), more = Math.round(beyond * Paint.s);
         Paint.begin();
         Paint.rect(x, top - more, width, capitals + 2 * more, color);
         Paint.end();
@@ -194,7 +194,7 @@ final class Page {
             boolean over = area(x + 4 + part * i, y, part, height, button -> { if (enabled && index != selected) choose.run(index); }), chosen = i == selected;
             float wide = Type.width(names[i], size);
             int color = !enabled ? Surface.OFF : chosen ? Surface.ON_ACCENT : over ? Surface.LIT : Surface.QUIET;
-            Type.draw(names[i], size, Paint.x(x + 4 + part * i) + Paint.whole((part * s - wide) / 2), Paint.y(y + 4 + (height - 12) / 2) - size * 0.375f, color, Paint.cell(), Surface.TEXT_SHADOW);
+            Type.draw(names[i], size, Paint.x(x + 4 + part * i) + Paint.whole((part * s - wide) / 2), Paint.y(y + 4) + Type.inside((height - 12) * s, size), color, Paint.cell(), Surface.TEXT_SHADOW);
         }
     }
 

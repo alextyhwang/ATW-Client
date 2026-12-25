@@ -36,7 +36,7 @@ public final class Theme {
     private static final long CHECK_NANOS = 500_000_000L;
     private static Path file = defaultFile();
     private static Accent accent = Accent.BLUE;
-    private static boolean sounds = true;
+    private static boolean sounds = true, marks = true;
     private static long nextCheck;
     private static long stamp = Long.MIN_VALUE;
 
@@ -51,7 +51,7 @@ public final class Theme {
 
     static Path folder() { return file.getParent(); }
 
-    static void useFile(Path path) { file = path; accent = Accent.BLUE; sounds = true; stamp = Long.MIN_VALUE; nextCheck = 0; }
+    static void useFile(Path path) { file = path; accent = Accent.BLUE; sounds = marks = true; stamp = Long.MIN_VALUE; nextCheck = 0; }
 
     /** Called only while a menu is drawn; looks at the file at most twice a second. */
     public static Accent accent() {
@@ -63,6 +63,12 @@ public final class Theme {
     public static boolean sounds() {
         check();
         return sounds;
+    }
+
+    /** Whether names show which client a player uses: one switch for all versions. */
+    public static boolean marks() {
+        check();
+        return marks;
     }
 
     private static void check() {
@@ -79,6 +85,7 @@ public final class Theme {
             if (modified == stamp) return;
             JsonObject theme = read();
             sounds = !theme.has("sounds") || theme.get("sounds").getAsBoolean();
+            marks = !theme.has("marks") || theme.get("marks").getAsBoolean();
             if (theme.has("accent")) accent = Accent.of(theme.get("accent").getAsString());
             stamp = modified;
         } catch (NoSuchFileException missing) {
@@ -101,6 +108,12 @@ public final class Theme {
     public static boolean sounds(boolean on) {
         if (!save("sounds", new JsonPrimitive(on))) return false;
         sounds = on;
+        return true;
+    }
+
+    public static boolean marks(boolean on) {
+        if (!save("marks", new JsonPrimitive(on))) return false;
+        marks = on;
         return true;
     }
 

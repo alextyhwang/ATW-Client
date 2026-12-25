@@ -1027,7 +1027,6 @@ any/nameShadow
 any/nameTextColor
 any/nametagBackgroundOpacity
 any/nametagBadge
-any/nametagLogo
 any/nametagShadow
 any/nametagToggleKeybind
 any/nearbyAlert
@@ -1957,7 +1956,6 @@ any/switchTierSource
 any/systemAudioRecording
 any/tabBadge
 any/tabKeybind
-any/tabLogo
 any/tabToggleKeybind
 any/tallerCrops
 any/targetTicks
@@ -2137,6 +2135,7 @@ atw-render-boost/Reuse terrain setup
 atw-safe-walk/Key
 atw-safe-walk/On and off key
 atw-safe-walk/Server corrections
+atw/clientMarks
 bbe:animation.bell
 bbe:animation.chest
 bbe:animation.decoratedpot
@@ -2219,7 +2218,6 @@ general/redString
 general/searchOptions
 general/shoes
 general/showHudInDebug
-general/smartDisconnect
 general/sortingOptions
 general/streamerMode
 general/stuckArrows

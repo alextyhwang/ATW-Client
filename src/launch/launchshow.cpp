@@ -125,7 +125,7 @@ int markDepth(int square) { return qRound(square * 2.25f); }
 int markLine(int square) { return std::max(1, qRound(square / 2.f)); }
 
 // How large the game's pages are, and where its loading screen has its parts, in design pixels: Room.java has the same numbers.
-constexpr int kLeast = 2, kMost = 6, kMark = 3, kLetters = 16;
+constexpr int kLeast = 2, kMost = 12, kMark = 3, kLetters = 16;
 constexpr float kName = 307, kWords = 439, kTrack = 469, kTrackWide = 580, kBarHigh = 16;
 
 const QColor kOutline(0x15, 0x16, 0x1D), kWhiteEdge(0x6B, 0x73, 0x84), kPlain(0xE7, 0xED, 0xF9), kPlainEdge(0x32, 0x32, 0x3A);
@@ -551,7 +551,7 @@ int LaunchShow::markFor(float width) {
 
 // Real pixels for one GUI pixel, as Room.cell has it: few sizes, and on a screen with more pixels for a point two points where that leaves enough room.
 int LaunchShow::cell(int wide, int tall, float scale) {
-    const int calm = std::max(kLeast, std::min(kMost, std::min(wide / 780, tall / 440)));
+    const int calm = std::max(kLeast, std::min(kMost, std::min(wide / 600, tall / 333)));
     for (int cell = std::min(kMost, qRound(kLeast * scale)); cell > calm; --cell)
         if (wide >= cell * 540 && tall >= cell * 320)
             return cell;
@@ -1546,7 +1546,7 @@ int LaunchShow::typeSize() const { return qRound(kLetters * s); }
 float LaunchShow::trackWide() const { return 4 * std::floor(std::min(kTrackWide, float(game.width()) / s - 40) / 4); }
 
 // In half cells, so that words take the same share of the picture at every size.
-static int advance(QChar letter) { return qRound(kLetters * QFontMetricsF(AtwTheme::font(1024)).horizontalAdvance(letter) / 1024); }
+static int advance(QChar letter) { return qRound(kLetters * QFontMetricsF(AtwTheme::outlines(1024)).horizontalAdvance(letter) / 1024); }
 
 static QPainterPath lettered(const QString& text, int size) {
     QPainterPath path;
@@ -1555,7 +1555,7 @@ static QPainterPath lettered(const QString& text, int size) {
     for (const QChar letter : text) {
         const int left = qRound(before * size / double(kLetters));
         QPainterPath one;
-        one.addText(0, 0, AtwTheme::font(1024), letter);
+        one.addText(0, 0, AtwTheme::outlines(1024), letter);
         for (QPolygonF shape : one.toSubpathPolygons()) {
             for (QPointF& at : shape)
                 at = {left + std::floor(at.x() * size / 1024 + .501), std::floor(at.y() * size / 1024 + .501)};
@@ -1580,7 +1580,7 @@ void LaunchShow::words(QPainter& painter, const QString& text, int size, float x
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing, false);
     painter.setOpacity(opacity);
-    painter.translate(std::round(x), std::round(y) + size * 3 / 4);
+    painter.translate(std::round(x), std::round(y) + size * 7 / 8);
     painter.fillPath(path.translated(0, std::max(1.f, std::round(drop))), QColor(0x17, 0x17, 0x21, 0xCC));
     painter.fillPath(path, color);
     painter.restore();

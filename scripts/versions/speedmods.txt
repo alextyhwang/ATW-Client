@@ -26,5 +26,6 @@ indium !1.16.5
 continuity
 entitytexturefeatures
 # Draws with Metal instead of OpenGL or Vulkan, which is what makes the Mac fast (docs/METAL.md). Iris ends the game on a
-# renderer it does not know, so the launcher lets one of the two wait (src/core/mods/gamemods.cpp).
+# renderer it does not know, so the launcher lets one of the two wait (src/core/mods/gamemods.cpp). Our own build, which can
+# do both, says so itself (scripts/mac/iris-on-metal) and is not offered yet.
 pure-metal @darwin/arm64 ~iris

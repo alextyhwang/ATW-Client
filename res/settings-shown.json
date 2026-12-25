@@ -6,6 +6,8 @@
     "store": "showNewBubbles, hideLockedCosmetics",
     "messages": "popupLocation, modToggleNotification, streamerModeNotification, fullbrightDisabledNotice, legacyLightingWarning, reducedDebugInfoWarning, apolloNotifications, markers/lunarNotify",
     "menus": "mainMenuStyle, hudLayoutColor, ingameUiTransparency, uiScrollSpeed, uiScrollMomentum, showUICursors, previewAntiAliasing, webUiSamples, limitMenuFps, vanillaLanguageMenu, packPreviews, transparentBackground",
+    "icons": "nametagLogo, tabLogo",
+    "questions": "smartDisconnect",
     "debug": "showLunarCosmetics, showLunarJIT, showLunarResources, showLunarTurbo"
   },
   "out-newer": {
@@ -14,9 +16,7 @@
   },
   "words": {
     "cosmeticOptions": ["What others wear", ""],
-    "nametagLogo": ["", "The icon beside the names of players with this kind of client."],
     "nametagBadge": ["", "The badge beside the names of some players."],
-    "tabLogo": ["", "The icon beside players with this kind of client in the player list."],
     "tabBadge": ["", "The badge beside some players in the player list."],
     "useMinecraftScale": ["", "All: mods and menus follow Minecraft's GUI scale. Mods: only the mods. Off: they keep a size of their own."],
     "useMinecraftGUIScale": ["", "On follows Minecraft's GUI scale. Off keeps a size of its own."],

@@ -268,7 +268,7 @@ void LaunchButton::paintStrip(QPainter& painter, const QRectF& area) {
     painter.setOpacity(busy ? 0.6 : 1);
     if (!picture.isNull())
         painter.drawPixmap(QPointF(area.left() + 12, area.top() + 2), picture);
-    painter.setFont(AtwTheme::font(16));
+    painter.setFont(AtwTheme::font());
     const QFontMetricsF metrics(painter.font());
     const qreal base = area.top() + qRound((area.height() + metrics.ascent()) / 2) - 1;
     auto write = [&](qreal x, const QString& words, const QColor& color) {
@@ -279,8 +279,13 @@ void LaunchButton::paintStrip(QPainter& painter, const QRectF& area) {
         return x + metrics.horizontalAdvance(words);
     };
     const qreal right = area.right() - kArrowRoom - (fetch->isHidden() ? 0 : kFetchWidth + 8);
-    const qreal after = write(area.left() + 44, version, bright) + 10;
-    write(after, metrics.elidedText(loading ? progressWords : remark, Qt::ElideRight, right - after), loading ? bright : dim);
+    painter.setFont(AtwTheme::font(kTextSize, true));
+    const qreal after = area.left() + 44 + QFontMetricsF(painter.font()).horizontalAdvance(version) + 8;
+    write(area.left() + 44, version, bright);
+    painter.setFont(AtwTheme::font());
+    // The bar already shows that something comes, so the number alone will do.
+    const bool narrow = loading && metrics.horizontalAdvance(progressWords) > right - after;
+    write(after, wholeWords(narrow ? progressWords.section(QLatin1Char(' '), -1) : loading ? progressWords : remark, metrics, right - after), loading ? bright : dim);
     fetch->paint(painter, QRectF(area.right() - kArrowRoom - kFetchWidth, area.top() + 2, kFetchWidth, area.height() - 2), dim, bright);
     painter.restore();
 

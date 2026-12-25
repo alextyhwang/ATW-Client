@@ -74,6 +74,9 @@ private:
     void fetch(const ShaderLook& look, const ShaderLook::File& file);
     void finish();
     QString nameOf(const QString& pack) const;
+    bool packsRun() const;
+    const ShaderLook::File* offered(const ShaderLook& look) const;
+    bool openGlHelps() const;
     int firstLevel(const ShaderLook* look) const;
     // Draws with the processor's own graphics, or with a small old card.
     const ShaderLook* light() const;
@@ -84,7 +87,7 @@ private:
     ShaderFiles files;
     QString renderer, active, problem, waiting;    // waiting: the renderer from the next start on
     QStringList profiles;
-    bool inGame = false, troubled = false;
+    bool inGame = false, troubled = false, metalRunsPacks = false;
     int fps = -1;
 
     QNetworkAccessManager network;
