@@ -132,7 +132,7 @@ public final class Measure implements Runnable {
             // connect 127.0.0.1:PORT, then "entered" until the lobby is there, then "round NAME" for one round of it.
             case "connect": Lobby.connect(game, w[1]); break;
             case "entered": if (!Lobby.round()) { steps.addFirst(step(w)); wait = 1; } break;
-            case "round": if (Lobby.part() != 0 || Lobby.at() < 1 || Lobby.at() > 1.5) { steps.addFirst(step(w)); wait = 1; } else { say("ROUND " + w[1]); if (w.length > 2) Sampler.start(Long.parseLong(w[2])); Frames.profile = w.length > 2 ? Paths.get(plan + "." + w[1]) : null; Frames.begin(w[1], 19.9 - Lobby.at(), false); } break;
+            case "round": if (Lobby.part() != 0 || Lobby.at() < 1 || Lobby.at() > 1.5) { steps.addFirst(step(w)); wait = 1; } else { say("ROUND " + w[1]); boolean only = w.length > 2 && w[2].equals("ticks"); if (only) Sampler.startTicks(); else if (w.length > 2) Sampler.start(Long.parseLong(w[2])); Frames.profile = w.length > 2 && !only ? Paths.get(plan + "." + w[1]) : null; Frames.begin(w[1], 19.9 - Lobby.at(), false); } break;
             case "at": { double t = Lobby.at() - Double.parseDouble(w[1]); if (t < 0 || t > .2) { steps.addFirst(step(w)); wait = 1; } break; }
             // Without showing frames, as hidden desktops hold that back: at most two wait for the graphics chip.
             case "show": Frames.hidden = w[1].equals("off"); break;

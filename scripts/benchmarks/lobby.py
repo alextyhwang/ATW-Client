@@ -117,7 +117,7 @@ def recorder(package, out):
 def run(package, out, a, before, rounds, extra):
     """One start: the round the game joins in and one more that nobody counts, for Java to compile what it needs, then the rounds asked for. Gives the lines of each."""
     if a.game != '1.8.9':
-        if a.profile or a.late or a.chip or a.allocations: sys.exit('--profile, --late, --chip and --allocations are for 1.8.9')
+        if a.profile or a.late or a.ticks or a.chip or a.allocations: sys.exit('--profile, --late, --chip and --allocations are for 1.8.9')
         stop(package); hosts = out / 'hosts.txt'; hosts.write_text(f'127.0.0.1 localhost\n127.0.0.1 {socket.gethostname()}\n')
         return lobby_modern.run(package, out, a, before, rounds, extra, lambda: start(package, out, a, before), lambda: stop(package), lambda: of_version(package, a.game), [f'-Djdk.net.hosts.file={hosts.as_posix()}'])
     steps = [*FIRST, *extra, *(['show off'] if DESKTOP and not a.visible else [])]
@@ -125,6 +125,7 @@ def run(package, out, a, before, rounds, extra):
     for number, (name, more) in enumerate(rounds):
         steps += [*more, *(['round warm'] if number == 0 else []), f'round {name}']
     if a.late: extra = [*extra]; steps.insert(len(FIRST), f'late {a.late}')
+    if a.ticks: steps += [f'round ticks{i + 1} ticks' for i in range(4)]
     if a.chip: steps += [step for size in SIZES for step in (f'size {size.replace("x", " ")}', 'wait 20', 'chip', f'round chip{size}')]; before = {**before, 'jvm': [*before['jvm'], '-Datw.measure.chip=true']}
     if a.profile: steps += ['round profile 12']
     if a.allocations: steps += ['round recorded']
@@ -159,7 +160,7 @@ def run(package, out, a, before, rounds, extra):
     for line in lines:
         if line.startswith(('ERROR', 'EMPTY', 'SIZE', 'INFO', 'NOT SETTLED')): print('  ' + line[:260])
     results = {}
-    for name in [name for name, _ in rounds] + [f'chip{size}' for size in SIZES] * a.chip + ['profile'] * a.profile + ['recorded'] * a.allocations:
+    for name in [name for name, _ in rounds] + [f'chip{size}' for size in SIZES] * a.chip + [f'ticks{i + 1}' for i in range(4) if a.ticks] + ['profile'] * a.profile + ['recorded'] * a.allocations:
         results[name] = {kind: line for line in lines for kind in ('BENCH', 'PARTS') if line.startswith(f'{kind} {name} ')}
         if ('ROUND', name) in busy and ('BENCH', name) in busy:
             took = {who: used - busy['ROUND', name][who] for who, used in busy['BENCH', name].items() if who not in ('System Idle Process', 'ATW Client.exe')}
@@ -185,7 +186,7 @@ def main():
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument('package', type=Path); ask.add_argument('--a'); ask.add_argument('--b'); ask.add_argument('--rounds', type=int, help='8 when A and B take turns within one start, else 1'); ask.add_argument('--turns', default='ABBAABBA')
     ask.add_argument('--mods', nargs='*', default=[], help='jars for every variant'); ask.add_argument('--steps', default='', help='steps for every variant')
-    ask.add_argument('--profile', action='store_true'); ask.add_argument('--allocations', action='store_true'); ask.add_argument('--chip', action='store_true', help='where the graphics chip spends a frame'); ask.add_argument('--late', type=int, metavar='MS', help='what frames longer than this were: us, Java or the computer'); ask.add_argument('--game', default='1.8.9', help='a newer version that is installed in the package'); ask.add_argument('--world', type=Path, help='a saved world for the newer versions'); ask.add_argument('--picture', action='store_true'); ask.add_argument('--visible', action='store_true', help='on the screen, with frames shown')
+    ask.add_argument('--profile', action='store_true'); ask.add_argument('--allocations', action='store_true'); ask.add_argument('--chip', action='store_true', help='where the graphics chip spends a frame'); ask.add_argument('--ticks', action='store_true', help='four rounds more in which only ticks are looked at, every look with its time'); ask.add_argument('--late', type=int, metavar='MS', help='what frames longer than this were: us, Java or the computer'); ask.add_argument('--game', default='1.8.9', help='a newer version that is installed in the package'); ask.add_argument('--world', type=Path, help='a saved world for the newer versions'); ask.add_argument('--picture', action='store_true'); ask.add_argument('--visible', action='store_true', help='on the screen, with frames shown')
     ask.add_argument('--size', default='1440x900' if MAC else '2560x1440'); ask.add_argument('--chunks', type=int, default=12); ask.add_argument('--port', type=int, default=lobby_server.PORT)
     ask.add_argument('--driver', type=Path, default=ROOT / 'weave-mods/atw-render-boost/build/libs/ATWMeasure-0.1.0.jar'); ask.add_argument('--out', type=Path)
     a = ask.parse_args(); package = a.package.resolve(); out = (a.out or package.parent / (package.name + '-lobby')).resolve(); out.mkdir(parents=True, exist_ok=True)
